@@ -45,7 +45,16 @@ function shut(r: Room, why: unknown) {
 }
 
 const MOST = 1024; // only what sets up a call may be longer
-const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+// Past this many connections new ones aren't compressed, to bound its work and memory. Before `wss`, which reads the header.
+http.on('upgrade', req => { if (wss.clients.size >= LIMITS.compressed) delete req.headers['sec-websocket-extensions']; });
+const wss = new WebSocketServer({
+  server: http, maxPayload: MAX_SIGNAL + MOST, // also once decompressed
+  perMessageDeflate: {
+    serverMaxWindowBits: 12, // not clientMaxWindowBits: ws turns away browsers that don't offer it
+    concurrencyLimit: 64, // every input is a job too, and ws's 10 can't keep up on a busy machine
+    zlibDeflateOptions: { memLevel: 5, chunkSize: 4096 }, zlibInflateOptions: { chunkSize: 1024 },
+  },
+});
 wss.on('connection', (ws, req) => {
   const ip = visitor(req), open = online.get(ip) ?? 0;
   const refuse = (text: string) => {
@@ -80,7 +89,11 @@ wss.on('connection', (ws, req) => {
     // One visitor's bad message must never take the server down for everyone.
     try { receive(String(data)); } catch (e) { console.error(e); ws.terminate(); }
   });
-  const deliver = (s: string) => { if (ws.bufferedAmount < 65536) ws.send(s); else ws.terminate(); };
+  const deliver = (s: string) => {
+    if (ws.bufferedAmount >= 65536) return ws.terminate();
+    // Anything not yet on the socket is being compressed, or waiting to be. Then this goes as it is, so compressing can't fall ever further behind.
+    ws.send(s, { compress: ws.bufferedAmount === req.socket.writableLength });
+  };
   const wait = (code: string) => {
     const queue = waiting.get(code) ?? new Set();
     if (queue.size >= MAX_SPECTATORS) return fail('That room has too many spectators.');

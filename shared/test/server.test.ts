@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import WebSocket from 'ws';
+import { LIMITS } from '../server/limits.ts';
 import { buildOf } from '../server/web.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
@@ -19,7 +20,7 @@ async function serve() {
       Room.prototype[on] = function (...a) { if (this.code === code) throw new Error('rigged'); return real.apply(this, a); };
     }`;
   const child = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(rig), new URL('../server/main.ts', import.meta.url).pathname],
-    { env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'ignore'] });
+    { env: { ...process.env, PORT: String(port), TRUST_PROXY: '1' }, stdio: ['ignore', 'pipe', 'ignore'] });
   await Promise.race([once(child.stdout!, 'data'), once(child, 'exit').then(() => { throw new Error('server did not start'); })]);
   child.stdout!.resume();
   return { child, port };
@@ -91,6 +92,48 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     eye.ws.send(JSON.stringify({ t: 'leave' }));
     await eye.closed;
     assert.equal(safe.ws.readyState, WebSocket.OPEN);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});
+
+test('views are compressed, in order and within limits, for browsers that can', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const opened: WebSocket[] = [];
+  const open = async (ip: number, perMessageDeflate: object | false) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { 'x-forwarded-for': `10.0.0.${ip}` }, perMessageDeflate });
+    opened.push(ws);
+    await once(ws, 'open');
+    return ws;
+  };
+  try {
+    // Like Safari and Firefox, this offers no client_max_window_bits.
+    const ws = await open(0, { threshold: 0, clientMaxWindowBits: false }), small = await open(0, { threshold: 0 }), plain = await open(0, false);
+    assert.equal(ws.extensions, 'permessage-deflate'); assert.equal(small.extensions, 'permessage-deflate'); assert.equal(plain.extensions, '');
+    let bytes = 0, views = 0; const order: number[] = [];
+    const done = new Promise<void>(end => ws.on('message', d => {
+      const m = JSON.parse(String(d));
+      bytes += (d as Buffer).length;
+      if (m.t === 'sync') order.push(m.at);
+      else if (m.t === 'view') { ws.send(JSON.stringify({ t: 'sync', at: views })); if (++views === 60) end(); }
+    }));
+    const before = (ws as any)._socket.bytesRead;
+    for (const m of [join('A', 'AAA'), { t: 'pick', game: 'boom-party' }, { t: 'start' }]) ws.send(JSON.stringify(m));
+    await done;
+    const wire = (ws as any)._socket.bytesRead - before;
+    assert.ok(wire < bytes / 2, `${wire} of ${bytes} bytes`);
+    assert.ok(order.length > 30); assert.deepEqual(order, order.map((_, i) => i));
+    assert.equal((await say(port, join('B', 'AAA'))).reply.t, 'joined');
+    // A little that becomes a lot is still too long.
+    const closed = once(small, 'close');
+    small.send(JSON.stringify({ ...join('A', 'AAA'), token: 'a'.repeat(1_000_000) }));
+    assert.equal((await closed)[0], 1009);
+    for (const s of opened.splice(0)) s.terminate();
+    let on = 0;
+    for (let i = 0; i < LIMITS.compressed + 10; i++) if ((await open(1 + Math.floor(i / 20), {})).extensions) on++;
+    assert.ok(on > LIMITS.compressed - 10 && on <= LIMITS.compressed, `${on} compressed`);
+    assert.equal(child.exitCode, null);
   } finally {
     for (const ws of opened) ws.terminate();
     child.kill();

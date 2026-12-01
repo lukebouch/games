@@ -82,5 +82,3 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
-
-  # Temporary: why a tap on Clear right after a box drag does nothing on Linux. Remove before merging.

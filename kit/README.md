@@ -83,6 +83,7 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
 - Merges: `edges('f')` (pecking-order), `edges('f', 'j')` (repo-derby) and `edges('d')` (hand-me-downs), as those answer to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`. Short Circuit has nothing to lose.
 - Smooth by game: short-circuit wraps as it comes. repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`, hand-me-downs `angle: (o, w, c) => o + angle(w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. last-cage-up forgets its offset while riding. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
+- Inbox runs one control a tick. What a stall leaves waiting is skipped, one every other tick, until two are left. A merge sees every skip.
 - `paintball/inbox.ts` and Last Cage Up's Inbox stay as they are.
 
 ### `kit/robots.ts`, `kit/match`

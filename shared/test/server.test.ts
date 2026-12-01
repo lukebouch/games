@@ -84,7 +84,7 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     await reopened;
     const eye = await watch('aaa');
     assert.deepEqual(eye.reply, { t: 'watching', code: 'AAA', build });
-    for (const m of [{ t: 'pick', game: 'boom-party' }, join('Sneak', 'AAA'), { t: 'start' }, { t: 'host', id: 1 }, { t: 'input', data: 1 }]) eye.ws.send(JSON.stringify(m));
+    for (const m of [{ t: 'pick', game: 'boom-party' }, join('Sneak', 'AAA'), { t: 'start' }, { t: 'host', id: 1 }, { t: 'input', match: 0, data: 1 }]) eye.ws.send(JSON.stringify(m));
     const back = new Promise<any[]>(done => { const all: any[] = []; eye.ws.on('message', d => { const r = JSON.parse(String(d)); all.push(r); if (r.t === 'sync') done(all); }); });
     eye.ws.send(JSON.stringify({ t: 'sync', at: 1 }));
     assert.ok((await back).every(r => r.t === 'sync' || (r.t === 'room' && r.room.phase === 'pick')));

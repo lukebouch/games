@@ -57,6 +57,6 @@ export type ClientMsg =
   | { t: 'host'; id: number } // host: make someone else the host, outside a match
   | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
-  | { t: 'input'; data: unknown }
+  | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference
   | { t: 'leave' };

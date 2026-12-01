@@ -18,7 +18,7 @@ const KINDS = [
   kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}),
   kind('call', { on: flag, muted: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
-  kind('input', { data: raw }),
+  kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
 ];
 const by = new Map<unknown, (typeof KINDS)[number][1]>(KINDS);

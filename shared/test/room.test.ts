@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
 import { MAX_SPECTATORS, type RoomView, type ServerMsg } from '../protocol.ts';
+import { IDLE, pack } from '../../games/paintball/protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
 
@@ -83,6 +84,29 @@ test('a disconnected player returns with their token; the host passes on only on
   assert.deepEqual(room.players, [b]);
   assert.equal(room.host, b.id);
   assert.deepEqual(match().calls, [['leave', 1], ['join', 1], ['leave', 1], ['remove', 1]]);
+});
+
+test('an input reaches only the match it was meant for', () => {
+  const { room, ps: [a, b], match } = setup(2);
+  room.input(a, 0, 'early');
+  room.pick(a, 'one'); room.start(a);
+  room.input(b, 1, 'one');
+  room.leave(b); room.join('p1', 't1', () => {});
+  room.input(b, 1, 'back'); // before they have been told anything of the room
+  for (const n of [0, 2, undefined as any]) room.input(b, n, 'stray');
+  assert.deepEqual(match().calls, [['input', 2, 'one'], ['leave', 2], ['join', 2], ['input', 2, 'back']]);
+  match().result = 'done'; room.tick(); room.start(a);
+  room.input(b, 1, 'late'); room.input(b, 2, 'two');
+  assert.deepEqual(match().calls, [['input', 2, 'two']]);
+});
+
+test('paintball: a control left over from the match before does not freeze anyone in the next', () => {
+  const room = new Room('TST', games), a = room.join('p', 't', () => {}) as Player;
+  const send = (match: number, seq: number) => room.input(a, match, { a: 'run', k: [pack(seq, { ...IDLE, fwd: 1 })] });
+  room.pick(a, 'paintball'); room.start(a); room.toSetup(a); room.start(a);
+  send(1, 2000);
+  for (let seq = 1; seq <= 600; seq++) { send(2, seq); room.tick(); }
+  assert.equal((room.match!.viewFor!(a.id) as { ack: number }).ack, 600);
 });
 
 test('only the host hands over the role, and only to someone else who is here', () => {

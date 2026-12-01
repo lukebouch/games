@@ -34,25 +34,25 @@ export class Play {
   }
   open(g: Manifest) {
     this.close();
-    const c = (this.closing = new AbortController()), it = partOf(g);
-    if (it.now) return this.show(g, it.now, c.signal);
+    const c = (this.closing = new AbortController()), it = partOf(g), send = this.s.sender();
+    if (it.now) return this.show(g, it.now, c.signal, send);
     showLoading($('stage'), g.info.name, it, () => this.closing === c, game => {
       // Too late to catch up from what was held, and old ones can't just be left out: some games' views say only what has
       // changed, and nothing here knows which. Coming back in gets everything afresh.
       if (!this.held) return this.s.reconnect();
       const early = this.held;
       $('stage').replaceChildren();
-      this.show(g, game, c.signal);
+      this.show(g, game, c.signal, send);
       replay(early, ([v, o]) => this.screen?.view(v, o));
     });
   }
-  private show(g: Manifest, game: ClientGame, signal: AbortSignal) {
+  private show(g: Manifest, game: ClientGame, signal: AbortSignal, send: (data: unknown) => void) {
     const { s } = this;
     try {
       this.screen = game.open({
         stage: $('stage'), myId: s.id, spectating: s.spectating, settings: s.room!.settings, signal,
         players: () => s.room?.players ?? [],
-        send: data => !s.spectating && s.send({ t: 'input', data }),
+        send,
         clock: t => text($('clock'), t), hint: t => text($('hint'), t), banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },

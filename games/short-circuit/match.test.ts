@@ -145,3 +145,30 @@ test('dropping again and again holds nobody up for long', () => {
   for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; tick(); }
   assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
 });
+test('back on the grid, or before a race nobody was there for has started, they drive it', () => {
+  for (const n of [1, 2]) for (const fill of [0, 4]) for (const left of [5, 0.1, -3]) {
+    const { m, until, land, run, leave, join, input, p, tick } = setup(n, { track: -2, fill });
+    until('race'); land(...[1, 2].slice(0, n)); until('card'); for (let id = 1; id <= n; id++) leave(id);
+    until('grid'); assert.ok(p(1).car.out); const ids = m.racers.list.map(r => r.id);
+    run(G.GRID - left); join(1);
+    assert.deepEqual([p(1).car.out, p(1).car.id, m.racers.list.map(r => r.id)], [false, 1, ids]);
+    if (left > 0) assert.ok(m.phase.is('grid'));
+    until('race'); input(1, { a: 'run', seq: 1, st: 0, gas: -1 }); tick();
+    assert.ok(m.phase.is('race')); assert.equal(p(1).control.gas, -1);
+    if (n > 1) { join(2); assert.ok(p(2).car.out); }
+  }
+});
+test('a race is lined up for those who may yet be back, whoever else comes, but not for those who took too long', () => {
+  for (const when of ['card', 'grid'] as const) for (const fill of [0, 4]) for (const other of [false, true]) {
+    const { m, until, land, run, leave, join, tick, input, p } = setup(2, { track: -2, fill });
+    until('race'); land(1, 2); until(when); m.phase.left = 1;
+    leave(2); until('grid'); if (other) join(9);
+    assert.ok(!p(2).car.out); assert.equal(p(2).car.id, 2);
+    m.phase.left = Math.min(m.phase.left, 2); until('race'); run(0.5); assert.ok(p(2).control.gas > 0);
+    join(2); input(2, { a: 'run', seq: 1, st: 0, gas: -1 }); tick();
+    assert.ok(m.phase.is('race') && !p(2).car.out); assert.equal(p(2).control.gas, -1);
+    assert.equal(m.racers.list.filter(r => r.id === 2).length, 1);
+  }
+  const late = setup(2, { track: -2 }); late.until('race'); late.land(1, 2); late.until('card'); late.leave(2); late.until('race'); late.run(1); late.join(2); late.tick();
+  assert.ok(late.p(2).car.out); late.land(1); assert.equal(late.m.phase.name, 'card');
+});

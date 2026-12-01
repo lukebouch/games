@@ -66,9 +66,10 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   join(id: number, color: number) {
     this.changed = true;
     const back = this.players.find(id);
-    if (back) { back.inbox.reset(); back.control = P.IDLE; back.bird.ghost = false; return; }
-    this.players.add(id, color);
-    if (this.phase.is('grid')) this.lineUp();
+    if (back) { back.inbox.reset(); back.control = P.IDLE; back.bird.ghost = false; }
+    const p = back ?? this.players.add(id, color);
+    // Not only on the grid: a lap nobody was there for hasn't started either.
+    if (p.bird.life === 'out' && (back ? !this.t : this.phase.is('grid'))) this.lineUp();
   }
   leave(id: number) {
     const p = this.players.find(id);
@@ -82,14 +83,15 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (id === this.editor && this.phase.is('edit')) { this.editor = 0; this.finishEdit(); }
   }
 
-  /** Everyone with a connection lines up, the bottom of the standings a little ahead. */
+  /** Everyone who is here or may yet be back lines up, the bottom of the standings a little ahead. */
   private lineUp() {
-    const on = this.standings().filter(p => this.players.connected(p.id)), n = on.length, m = this.course.middle(C.START);
+    const on = this.standings().filter(p => this.away.waits(p.id)), n = on.length, m = this.course.middle(C.START);
     // Spread by join order, so nobody is stuck beside the same fence for being good.
     const seats = [...on].sort((a, b) => (a.id + this.lap * 3) % 8 - (b.id + this.lap * 3) % 8);
     for (const p of this.players.list) {
       p.gain = 0; p.finished = null;
       p.bird = P.newBird(p.id, m, C.START);
+      p.bird.ghost = !this.players.connected(p.id);
       if (!on.includes(p)) { p.bird.life = 'out'; continue; }
       p.bird.x = m + (seats.indexOf(p) - (n - 1) / 2) * 2;
       p.bird.y = p.bird.best = C.START + (n > 1 ? on.indexOf(p) / (n - 1) - 1 : 0) * 1.5;

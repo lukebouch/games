@@ -52,11 +52,12 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   join(id: number, color: number) {
     const back = this.racers.find(id);
-    if (back) return this.letGo(back);
+    if (back) this.letGo(back);
     // They take over the last bot still racing, or wait for the next race.
     const free = () => (this.phase.is('grid', 'race') ? this.order().findLast(r => isRobot(r.id) && !r.car.out && !r.car.done) : undefined);
-    const r = this.racers.newcomer(id, color, free, r => { r.car.id = r.id; this.letGo(r); });
-    if (r.car.out && this.phase.is('grid')) this.lineUp();
+    const r = back ?? this.racers.newcomer(id, color, free, r => { r.car.id = r.id; this.letGo(r); });
+    // Not only on the grid: a race nobody was there for hasn't started either.
+    if (r.car.out && (back ? !this.t : this.phase.is('grid'))) this.lineUp();
   }
   // A bot drives for them until they are back.
   leave(id: number) { const r = this.racers.find(id); if (r) this.letGo(r); }
@@ -71,7 +72,7 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
       r.gain = r.place = r.laps = r.lapAt = r.best = 0; r.near = false; r.control = P.IDLE;
       const { s, d } = grid(i, line.length, { start: -3, row: 4.1, wide: 2, apart: 4, stagger: 1.2 });
       r.car = P.newCar(r.id, this.track, s, d);
-      r.car.out = !racers.here(r.id);
+      r.car.out = !isRobot(r.id) && !this.away.waits(r.id);
     });
   }
   /** Best first: home, then whoever has gone furthest. */

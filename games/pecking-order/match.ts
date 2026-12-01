@@ -12,7 +12,7 @@ import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { Inbox } from '../../kit/net/inbox.ts';
+import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { faster } from '../../kit/racing/race.ts';
 
 type Player = G.PlayerView & { bird: P.Bird; inbox: Inbox<P.Control>; control: P.Control; finished: number | null; clucked: number };
@@ -58,7 +58,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { list } = this.players, score = list.length ? Math.min(...list.map(p => p.score)) : 0;
     const bird = P.newBird(id, 0, C.START);
     bird.life = 'out';
-    return { id, color, score, gain: 0, place: 0, time: null, best: null, raced: false, bird, inbox: new Inbox(P.IDLE), control: P.IDLE, finished: null, clucked: -9 };
+    return { id, color, score, gain: 0, place: 0, time: null, best: null, raced: false, bird, inbox: new Inbox(P.IDLE, edges('f')), control: P.IDLE, finished: null, clucked: -9 };
   }
   join(id: number, color: number) {
     this.changed = true;

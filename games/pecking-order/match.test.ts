@@ -183,3 +183,11 @@ test('eight simulated players play a whole match on every course, editing as the
     assert.ok(m.players.list.every(p => p.best !== null), `${course}`);
   }
 });
+test('a flap inside a burst still flaps', () => {
+  const { until, p, input, tick } = setup(1);
+  until('race');
+  for (let seq = 1; seq <= 25; seq++) input(1, { a: 'run', seq, dx: 0, dy: 0, f: seq === 3 });
+  let flaps = 0;
+  for (let i = 0; i < 25; i++) { tick(); flaps += +p(1).control.f; }
+  assert.equal(flaps, 1);
+});

@@ -185,8 +185,8 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.ctx.music.cue('stroll');
     }
   }
-  /** The lowest in the standings who ran this lap and is here to draw. */
-  lastPlace(): Player | undefined { return this.standings().findLast(p => p.raced && this.players.connected(p.id)); }
+  /** The lowest in the standings who ran this lap and is here to draw, or may yet be back. */
+  lastPlace(): Player | undefined { return this.standings().findLast(p => p.raced && this.away.waits(p.id)); }
 
   private startEdit() {
     // They may have left while the results were up. Ask before `start` forgives the waiting already done.

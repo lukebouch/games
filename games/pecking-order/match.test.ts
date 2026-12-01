@@ -138,6 +138,12 @@ test('an editor who drops while the results are up keeps their turn, for what is
   late.until('grid', 6);
   const gone = dropped(2); gone.remove(3); gone.tick(); assert.equal(gone.m.editor, 0);
 });
+test('last place offline as the lap ends keeps the edit if they are back in time, and is passed over if not', () => {
+  const ended = () => { const t = setup(3); t.until('race'); t.leave(3); t.land(1, 2, 3); t.until('card'); return t; };
+  const a = ended(); assert.equal(a.m.editor, 3); a.run(1); a.join(3); a.until('edit'); assert.equal(a.m.editor, 3); a.place(3); assert.equal(a.m.used, 1);
+  const b = ended(); b.until('edit'); assert.equal(b.m.editor, 2);
+  const c = ended(); c.remove(3); c.until('edit'); assert.equal(c.m.editor, 2);
+});
 test('an editor who is out of grace as editing begins is passed over', () => {
   const a = setup(3); a.lap(1, 2, 3); a.until('card'); a.leave(3); a.run(a.m.phase.left - 0.1); a.m.phase.left = 1; a.until('edit'); assert.equal(a.m.editor, 2);
   // Out of it from the race, however lately they dropped again.

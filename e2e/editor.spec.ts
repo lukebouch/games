@@ -142,7 +142,7 @@ for (const [way, width, height] of [['landscape', 1180, 820], ['portrait', 820, 
     // A box, then more, then nothing.
     await btn('Box').tap(); await drag([at(0.02, 0.2), at(0.98, 0.8)]);
     expect((await ed(page, e => e.sel)).length).toBeGreaterThan(0);
-    await btn('Select nothing').tap();
+    await btn('Select nothing').tap(); expect(await ed(page, e => e.sel)).toEqual([]);
     await btn('Select more').tap(); await tap(mid); expect(await ed(page, e => e.sel)).toContain(0); await tap(mid); expect(await ed(page, e => e.sel)).not.toContain(0); await btn('Select more').tap();
     // From the library: dragging looks about, a tap puts it down.
     await page.locator('.pe-card', { hasText: 'Cottage' }).first().tap();

@@ -189,8 +189,8 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   lastPlace(): Player | undefined { return this.standings().findLast(p => p.raced && this.players.connected(p.id)); }
 
   private startEdit() {
-    // They may have left while the results were up.
-    if (!this.players.connected(this.editor)) this.editor = this.lastPlace()?.id ?? 0;
+    // They may have left while the results were up. Ask before `start` forgives the waiting already done.
+    if (!this.away.waits(this.editor)) this.editor = this.lastPlace()?.id ?? 0;
     this.phase.enter('edit', this.settings.time); this.away.start(); this.used = 0; this.ended = false;
     this.before = []; this.draft = null;
     if (!this.editor) this.finishEdit();

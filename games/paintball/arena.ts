@@ -33,8 +33,6 @@ import type { Input as Sent } from './wire.ts';
 import { click, effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
 import { MAX, onVolume, setVolume, volume } from '../../shared/client/volume.ts';
 
-/** Others are drawn this far behind: the server tests paint against where they were then. */
-const BEHIND = 0.1;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
 const baked = new Map<number, Scene>();
 /** How long you see yourself fall before you watch whoever did it. */
@@ -130,6 +128,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   let chased = 0, fallen: { x: number; y: number; z: number; vy: number; floor: number; yaw: number; pitch: number; crouch: number; at: number; paint: string; c: string; team: number; outfit: number; body: boolean; from: number } | null = null;
   const clock = () => (snap ? snap.clock + performance.now() / 1000 - arrived : 0);
   const tickNow = () => (performance.now() / 1000 - offset) / TICK;
+  /** The server tick that others are drawn at now, as `move` does it. */
+  const shownTick = () => { const { a, b, f } = past.at(performance.now() / 1000, G.BEHIND); return Math.round(mix(a.time, b.time, f) / TICK); };
   const player = (id: number) => snap?.players.find(p => p.id === id);
   const teams = () => isTeams(snap!.mode), isTeams = G.isTeams;
   const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0 }); return b; };
@@ -381,7 +381,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       k.yaw = input.yaw; k.pitch = input.pitch;
     }
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0;
-    const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take();
+    const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take(shownTick());
     if (i) ctx.send(i);
     if (!m || snap.phase !== 'play') return;
     if (ball) {
@@ -440,7 +440,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   let lostShown = false;
   /** Where everyone else is drawn, a moment ago. */
   function move(now: number, dt: number) {
-    const { a, b, f } = past.at(now, BEHIND);
+    const { a, b, f } = past.at(now, G.BEHIND);
     for (const p of snap!.players) {
       const d = body(p.id);
       d.kick = Math.max(0, d.kick - dt * 7);
@@ -681,7 +681,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   }
   /** Grenades and sentries, a moment ago like everyone else, and where a sentry of yours would go. */
   function kits(now: number) {
-    const t = field.things, r = t.rig, { a, b, f } = past.at(now, BEHIND), lit = (x: number, y: number, z: number) => { field.light(x, y, z, scratch); t.light = scratch; };
+    const t = field.things, r = t.rig, { a, b, f } = past.at(now, G.BEHIND), lit = (x: number, y: number, z: number) => { field.light(x, y, z, scratch); t.light = scratch; };
     for (const p of b.v.nades ?? []) {
       const q = a.v.nades?.find(o => o.id === p.id) ?? p, x = mix(q.p[0], p.p[0], f), y = mix(q.p[1], p.p[1], f), z = mix(q.p[2], p.p[2], f);
       t.light = AIR;
@@ -712,7 +712,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   function chopper(now: number, dt: number) {
     const q = snap!.copter, t = field.things, r = t.rig;
     if (!q || q.state === 'coming' && (q.left ?? 0) > COMING) return;
-    const { a, b, f } = past.at(now, BEHIND), qa = a.v.copter ?? q, qb = b.v.copter ?? q, d = q.by ? bodies.get(q.by) : undefined, h = whirly;
+    const { a, b, f } = past.at(now, G.BEHIND), qa = a.v.copter ?? q, qb = b.v.copter ?? q, d = q.by ? bodies.get(q.by) : undefined, h = whirly;
     const mine = q.by === myId && !!ahead.me?.fly;
     if (mine) { h.x = me.x; h.y = me.y; h.z = me.z; h.yaw = input.yaw; }
     else if (qa.state === 'coming' || q.state === 'coming') { const l = clamp(q.state === 'coming' ? (q.left ?? 0) - (performance.now() / 1000 - arrived) : 0, 0, COMING); [h.x, h.y, h.z] = q.p; h.y += l * l * 0.8; h.yaw = q.yaw + l * 0.3; }

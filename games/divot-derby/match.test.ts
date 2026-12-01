@@ -28,7 +28,7 @@ test('courses have the holes asked for, without repeats', () => {
 });
 
 test('a shot counts once, only at rest, and only with sane numbers', () => {
-  const { m, run, hit, input, a } = setup(2);
+  const { run, hit, input, a } = setup(2);
   for (const bad of [null, 5, {}, { a: 'shot' }, { a: 'taunt', n: 99 }, { a: 'taunt', n: '__proto__' }, { a: 'shot', hole: 0, strokes: 0, angle: NaN, power: 1 }, { a: 'shot', hole: 0, strokes: 0, angle: 0, power: '1' }, { a: 'shot', hole: 1, strokes: 0, angle: 0, power: 1 }]) input(a.id, bad);
   assert.equal(a.strokes, 0);
   hit(a, Math.PI, 99);

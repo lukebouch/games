@@ -16,7 +16,7 @@ import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
 import { byDay, falls, glows, shining } from './night.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, cast, groundAt, sees, wadeDepth, type World } from './world.ts';
+import { baseAt, cast, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { Timeline } from '../../shared/client/timeline.ts';

@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import * as T from './track.ts';
 import { repoDerby } from './match.ts';
 import { tracks } from './tracks/index.ts';
 import { TICK, allowed } from '../../shared/protocol.ts';
@@ -19,7 +18,7 @@ function setup(n: number, change: Partial<G.Settings> = {}) {
 }
 
 test('nobody moves until the countdown ends', () => {
-  const { m, p, run, go, input } = setup(2), x = p(1).truck.x;
+  const { p, run, go, input } = setup(2), x = p(1).truck.x;
   input(1, { a: 'drive', seq: 1, dx: 0, dy: -1, f: false, j: false });
   run(2); assert.equal(p(1).truck.x, x);
   go();
@@ -106,14 +105,14 @@ test('a wreck nobody goes for is moved somewhere fair', () => {
   assert.ok(Math.abs(m.track.gap(m.world.wreck.s, 300)) < 1);
 });
 test('garbage is ignored', () => {
-  const { m, go, run, p, input } = setup(2);
+  const { go, run, p, input } = setup(2);
   go();
   for (const d of [null, 5, 'x', [], {}, { a: 'drive' }, { a: 'drive', seq: 'x' }, { a: 'drive', seq: 1e300 }, { a: 'drive', seq: 1, dx: NaN, dy: {}, f: 1, j: 'y' }, { a: 'drive', seq: 2, dx: 1e9, dy: -Infinity }, { a: '__proto__' }]) { input(1, d); input(77, d); }
   run(1);
   assert.ok([p(1).truck.x, p(1).truck.y, p(1).truck.a].every(Number.isFinite)); assert.ok(P.speed(p(1).truck) < 1);
 });
 test('views are small, and events go out once', () => {
-  const { m, go, run, view } = setup(1, { bots: 8 });
+  const { go, run, view } = setup(1, { bots: 8 });
   go(); run(20);
   const v = view(); assert.ok(JSON.stringify({ ...v, events: [] }).length < 6500, `${JSON.stringify(v).length}`);
   assert.deepEqual(view().events, []);

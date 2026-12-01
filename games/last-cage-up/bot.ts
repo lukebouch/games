@@ -86,7 +86,7 @@ export class Brain {
   private tx = 0; private ty = 0;
   private lastX = 0; private lastY = 0; private still = 0; private wiggle = 0; private jams = 0; private hops = 0; private jamX = 0; private jamY = 0; private wx = 0; private wy = 0;
   private bad = new Map<number, number>(); // cells that proved hard to get to, until when
-  private want = false; private ramNow = false; private ramX = 0; private ramY = 0; private dump = false; private dyn = false;
+  private ramNow = false; private ramX = 0; private ramY = 0; private dump = false; private dyn = false;
   private trip = 0; private full = 10; private bold = false;
   private rested = 0; private seed: number; private dumpAt = 0;
   private shed = 99; private thrown = 0; private thrownAt = -99; // how light to get for something better, and what went over the side
@@ -98,7 +98,7 @@ export class Brain {
     const b = s.body, taste = TASTE[this.kind], { cx, stops } = v.mine, c = v.cage, stop = stops[Math.min(v.trip, stops.length) - 1];
     const w = P.load(b);
     if (v.trip !== this.trip) { this.trip = v.trip; this.full = Math.min(19, Math.max(3, Math.round((c.limit / Math.max(1, v.players.length) - G.PERSON) * taste.keen * (v.trip === v.trips ? 0.6 : 0.7) * (0.75 + this.rnd() * 0.5)))); this.bold = this.kind === 0 && this.rnd() < 0.2; }
-    this.dump = this.dyn = this.ramNow = this.want = false;
+    this.dump = this.dyn = this.ramNow = false;
     if (b.ride) { this.weigh(v, s, w); this.path = []; this.goal = ''; return; }
     const inCage = Math.abs(b.x - cx - 0.5) < 2.9 && b.y < stop && b.y > stop - TALL, before = v.left - (c.state === 'overload' || c.state === 'rising' ? -1 : 0);
     // Ram whoever is worth ramming and lined up.
@@ -186,7 +186,7 @@ export class Brain {
       }
     }
     if (taste.hunt && cap >= 4 && (!done || this.kind === 1)) for (const o of s.seen) if (!o.ride && !o.safe && o.load >= 6 && Math.hypot(o.x - b.x, o.y - b.y) > 2) { const [a, d] = P.lane(o); consider(d * W + a, o.load * 0.5 * taste.hunt, 0, 'prey'); }
-    if (best >= 0) { if (why === 'ore' || why === 'loot') this.want = true; if (need && cost[best] < 50) this.shed = Math.max(0, (done ? Math.max(this.full, 4) : P.CART) - need); go(best, why); this.mark(best); return; }
+    if (best >= 0) { if (need && cost[best] < 50) this.shed = Math.max(0, (done ? Math.max(this.full, 4) : P.CART) - need); go(best, why); this.mark(best); return; }
     // Nothing in sight: dig on towards the level of the next stop, or after a sound.
     const noise = this.kind === 1 && w < 12 ? s.noise.filter(n => n.k !== 'blast').sort((p, q) => q.loud - p.loud)[0] : undefined;
     let gx: number, gy: number;

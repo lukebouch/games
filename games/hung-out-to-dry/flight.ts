@@ -8,7 +8,7 @@ import { Director } from './director.ts';
 import { Engine } from './engine.ts';
 import { GAP, LEAD, Trail, falling } from './line.ts';
 import { World, build, type Built } from './scene.ts';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { COLORS } from '../../shared/protocol.ts';
 import { effect, type Kit } from '../../shared/client/audio.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { replaying } from '../../shared/client/replay.ts';

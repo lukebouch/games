@@ -8,6 +8,7 @@ import { tracks } from './tracks/index.ts';
 import { COLORS, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -44,10 +45,12 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   private waiting: { id: number; color: number }[] = [];
   private order: Racer[];
   private events = new Events<G.GameEvent>();
+  private away: Away;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
     const racers = this.racers = new Seats(ctx, (id, color) => this.newRacer(id, color)), from = shuffle([...COLORS.keys()]);
     racers.addPeople();
@@ -137,8 +140,12 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   tick() {
-    const { phase } = this, up = phase.tick();
+    const { phase } = this;
     this.time += TICK;
+    // With nobody connected, everything stops until someone is back or they are all gone for good.
+    if (phase.is('race') && this.away.nobody) return;
+    const up = phase.tick();
+    this.away.tick();
     for (const r of this.racers.people) r.control = this.racers.connected(r.id) ? r.inbox.next() : P.IDLE;
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
@@ -147,7 +154,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     else if (up) this.result ??= this.outcome();
   }
   private go() {
-    this.phase.enter('race', G.LAP_LIMIT); this.t = 0;
+    this.phase.enter('race', G.LAP_LIMIT); this.away.start(); this.t = 0;
     this.ctx.music.cue(this.lap === this.settings.laps ? 'hurry' : 'battle', undefined, generated());
   }
   private race() {
@@ -165,8 +172,8 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     const on = list.filter(r => this.car(r.id)?.life === 'run');
     if (!this.rush && on.length && list.some(r => r.finished !== null)) this.rush = phase.hurry(G.RUSH);
-    // Nobody waits long just to watch robots come in.
-    if (on.length && !on.some(r => racers.connected(r.id))) phase.hurry(4);
+    // Nobody waits long just to watch robots come in, unless someone is back after all.
+    if (on.some(r => this.away.waits(r.id))) phase.restore(); else if (on.length) phase.short(4);
     if (!on.length || !phase.left) this.finishLap();
   }
   /** Best first: finishers by time, then everyone else by how far they got. */

@@ -100,6 +100,9 @@ class Seats<S extends { id; color }>(ctx, make: (id, color) => S, names = [])
   vacate(s, hand?)                              // a robot takes their seat
 // phase.ts
 class Phases<P>(phase, left = 0): name  left  t  is(...phases)  enter(phase, left?)  tick(dt?): out of time  hurry(seconds): changed
+  short(seconds): changed   restore(): changed   // a hurry that can be taken back
+// away.ts
+class Away(ctx)   start()  tick()  waits(id): boolean  nobody: boolean
 // standings.ts (keys: higher is better)
 ranked(list, ...keys): T[]   leaders(list, ...keys): T[]   placeOf(list, t, ...keys): number
 outcome(names, { win?(a), pair?(a, b), tie?(n), none? }): string
@@ -123,7 +126,8 @@ class Events<E>(most = 80): add(e)  must(...e)  latest(e)  take(): E[]  size
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
 - `events`: `add` for what physics makes, `must` for what a browser can't miss.
-- `const up = phase.tick()` comes first in `tick`. A view is `tidy({ ...body, ...control })` for each.
+- Away gives someone who drops 5 seconds to come back (10 in all from one `start` to the next). `start` each race, `tick` every tick, and end early once there's nobody it `waits` for. While `nobody` is connected, return before `phase.tick()` and `away.tick()`: the room removes them 15 seconds on. Being removed counts at once.
+- `const up = phase.tick()` comes first in `tick`, but for that. A view is `tidy({ ...body, ...control })` for each.
 
 ### `kit/racing`
 

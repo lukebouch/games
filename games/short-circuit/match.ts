@@ -7,6 +7,7 @@ import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { round, tidy } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -30,10 +31,12 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
   result: string | null = null;
   readonly races: number;
   private events = new Events<G.GameEvent>();
+  private away: Away;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
     const pick = this.settings.track;
     this.index = pick >= 0 ? pick : pick === -2 ? 0 : Math.floor(Math.random() * tracks.length);
@@ -82,8 +85,12 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   tick() {
-    const { phase } = this, up = phase.tick(), cars = this.racers.list.map(r => r.car);
+    const { phase } = this, cars = this.racers.list.map(r => r.car);
     this.time += TICK;
+    // With nobody connected, everything stops until someone is back or they are all gone for good.
+    if (phase.is('race') && this.away.nobody) return;
+    const up = phase.tick();
+    this.away.tick();
     for (const r of this.racers.list) {
       const on = this.racers.connected(r.id), next = on ? r.inbox.next() : P.IDLE;
       r.control = phase.is('grid') ? P.IDLE : on && !r.car.done && phase.is('race') ? next : this.auto(r, cars);
@@ -108,7 +115,7 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
   private canFlip() { return this.settings.lights > 0 && !this.lights.off && !this.lights.rest && this.t > G.FIRST; }
 
   private go() {
-    this.phase.enter('race', G.LIMIT); this.t = 0; this.rush = false;
+    this.phase.enter('race', G.LIMIT); this.away.start(); this.t = 0; this.rush = false;
     this.lights = { off: 0, by: 0, rest: 0 };
     this.ctx.music.cue(this.race === this.races && this.races > 1 ? 'duel' : 'battle', undefined, generated());
   }
@@ -148,8 +155,8 @@ export class ShortCircuitMatch implements GameMatch<G.View, G.Own, G.Input> {
       }
       r.near = near;
     }
-    const { racers } = this, going = racers.list.filter(r => !r.car.done && !r.car.out), people = going.filter(r => racers.connected(r.id));
-    if (!this.rush && racers.list.some(r => r.car.done)) this.rush = this.phase.hurry(G.RUSH);
+    const going = this.racers.list.filter(r => !r.car.done && !r.car.out), people = going.filter(r => this.away.waits(r.id));
+    if (!this.rush && this.racers.list.some(r => r.car.done)) this.rush = this.phase.hurry(G.RUSH);
     // Bots don't keep people waiting.
     if (!this.phase.left || !people.length) this.finishRace();
   }

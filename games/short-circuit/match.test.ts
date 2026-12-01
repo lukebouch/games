@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import { steer } from './bot.ts';
 import { shortCircuit } from './match.ts';
 import { tracks } from './tracks/index.ts';
+import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}) {
@@ -118,4 +119,29 @@ for (const track of tracks.keys()) test(`eight people race ${tracks[track].name}
     if (seq % 2) assert.ok(JSON.stringify(m.view()).length < 12_000);
   }
   assert.ok(m.result); assert.ok(m.racers.list.filter(r => r.car.done).length >= 4); assert.ok(m.time < 180, `${m.time}`);
+});
+test('a race with nobody connected stops where it is until they are back or gone for good', () => {
+  for (const fill of [0, 4]) {
+    const { m, tick, join, leave, remove, until, run, p } = setup(1, { fill });
+    until('race'); run(2); const { t } = m, { left } = m.phase, prog = m.racers.list.map(r => r.car.prog);
+    leave(1); tick(); assert.equal(m.phase.name, 'race'); run(14);
+    assert.deepEqual([m.t, m.phase.left, m.racers.list.map(r => r.car.prog)], [t, left, prog]);
+    join(1); run(1); assert.ok(m.phase.is('race') && m.t > t && m.phase.left < left && p(1));
+    leave(1); run(1); remove(1); tick(); assert.equal(m.phase.name, 'over');
+  }
+});
+test('a race waits a while for the last person out, unless they are gone for good', () => {
+  for (const fill of [0, 4]) {
+    const a = setup(2, { fill }); a.until('race'); a.leave(2); a.land(1); a.run(GRACE - 0.2); assert.equal(a.m.phase.name, 'race');
+    a.join(2); a.run(1); a.leave(2); a.run(GRACE - 0.2); assert.equal(a.m.phase.name, 'race');
+    a.run(0.4); assert.equal(a.m.phase.name, 'over');
+    const b = setup(2, { fill }); b.until('race'); b.leave(2); b.land(1); b.tick(); assert.equal(b.m.phase.name, 'race'); b.remove(2); b.tick(); assert.equal(b.m.phase.name, 'over');
+  }
+});
+test('dropping again and again holds nobody up for long', () => {
+  const { m, tick, join, leave, until, land } = setup(2);
+  until('race'); land(1);
+  let off = 0;
+  for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; tick(); }
+  assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
 });

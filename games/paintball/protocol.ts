@@ -65,7 +65,7 @@ export type PlayerView = {
   /** Their own points: splats, or on the hill modes seconds held, or with flags captures. */
   score: number; splats: number; outs: number;
   f: number;
-  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are never ALIVE. */
+  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are ALIVE for a while. */
   p?: [x: number, y: number, z: number, yaw: number, pitch: number];
   /** Which life this is, so nobody is interpolated from where they were splatted to where they came back. */
   life: number;
@@ -174,7 +174,7 @@ export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.
 export type Own = {
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
-  /** Exact, unrounded state to carry on predicting from. Left out while out or away. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
+  /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
   me?: Body & Marker;
   /** Matches PlayerView.life. When it changes, take `me` as it is and forget any smoothing. */
   life?: number;
@@ -184,7 +184,7 @@ export type Own = {
   board?: number;
   /** Ticks of protection left. */
   shield?: number;
-  /** Ticks until they come back, and who splatted them. Only while out. */
+  /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */
   back?: number; by?: number;
   /** The gun they will come back with. Only while out. */
   gun?: Gun;

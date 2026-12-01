@@ -138,7 +138,8 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     board.show({ clock: mmss(going ? v.left : v.phase === 'ready' ? ctx.settings.minutes * 60 : 0), hurry: going && v.left <= G.HURRY, teams: v.teams, mine: plane(myId)?.team ?? -1, rows: table.slice(0, v.teams.length ? 0 : 8).map(p => ({ id: p.id, name: p.id === myId ? 'You' : who(p.id), score: p.score, color: p.color, team: p.team })) });
     const mine = plane(myId);
     lineBox.show(mine ? { n: mine.kinds.length } : null);
-    ctx.hint(spectating ? `${director.hoop ? 'The hoop' : `Watching ${who(watched)}`}. ${forDevice({ keys: `Left and right change who you watch.${director.auto ? '' : ' Space goes back to choosing for you.'}`, pad: `Left and right change who you watch.${director.auto ? '' : ' A goes back to choosing for you.'}`, touch: 'Tap to change who you watch.' })}` : going ? forDevice(HINT) : '');
+    // Views stop on the result, so it couldn't keep up with the camera.
+    ctx.hint(v.phase === 'over' ? '' : spectating ? `${director.hoop ? 'The hoop' : `Watching ${who(watched)}`}. ${forDevice({ keys: `Left and right change who you watch.${director.auto ? '' : ' Space goes back to choosing for you.'}`, pad: `Left and right change who you watch.${director.auto ? '' : ' A goes back to choosing for you.'}`, touch: 'Tap to change who you watch.' })}` : going ? forDevice(HINT) : '');
     ctx.marks(new Map(v.players.map(p => [p.id, { note: String(p.score) }])));
     intro.show(v.phase === 'ready' ? { left, team: mine?.team ?? -1 } : null);
     card.show(v.phase === 'over' ? { teams: v.teams, rows: (v.teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : table).map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score) })) } : null);

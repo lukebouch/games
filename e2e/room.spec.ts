@@ -291,3 +291,23 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
     await g.page.locator('#change').tap();
   }
 });
+
+test('someone watching Hung Out to Dry is told who they see, until the match is over', async ({ visit }) => {
+  const host = await visit('Host', { viewport: { width: 640, height: 420 } }), fan = await visit('Fan', { viewport: { width: 640, height: 420 } });
+  // Lets the fan's browser take the match to be over, rather than wait minutes for it.
+  await fan.page.addInitScript(() => {
+    const parse = JSON.parse, w = window as any;
+    JSON.parse = (...a) => { const m = parse(...a); if (w.over && m?.t === 'view') m.view.phase = 'over'; return m; };
+  });
+  await create(host);
+  await pick(host, 'Hung Out to Dry');
+  await watch(fan, host.code);
+  await start(host, [host, fan]);
+  await drawn(fan);
+  const hint = fan.page.locator('#hint'), over = (is: boolean) => fan.page.evaluate(is => { (window as any).over = is; }, is);
+  await expect(hint).toContainText('Left and right change who you watch.');
+  await over(true);
+  await expect(hint).toBeEmpty();
+  await over(false);
+  await expect(hint).toContainText('Left and right change who you watch.');
+});

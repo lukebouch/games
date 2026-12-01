@@ -85,6 +85,8 @@ for (const [way, width, height] of [['landscape', 1180, 820], ['portrait', 820, 
   const drag = async (...fingers: [P, P][]) => {
     for (let n = 1; n <= fingers.length; n++) await send('touchStart', fingers.slice(0, n).map(f => f[0]));
     for (let s = 1; s <= 6; s++) await send('touchMove', fingers.map(([a, b]) => [a[0] + (b[0] - a[0]) * s / 6, a[1] + (b[1] - a[1]) * s / 6]));
+    // Held still before letting go. Chromium on Linux makes no click of the tap after a drag that was let go at speed.
+    await page.waitForTimeout(200); await send('touchMove', fingers.map(f => f[1]));
     await send('touchEnd', []);
   };
   const shot = (n: string) => process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/touch-${way}-${n}.png` }) : null;

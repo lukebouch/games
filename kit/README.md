@@ -78,7 +78,7 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
 ```
 
 - Pecking-order, repo-derby, short-circuit and hand-me-downs: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
-- Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
+- Spectators are never answered: `ahead.send(k, !ctx.spectating)`. Nor is anyone waiting for a seat in hand-me-downs, whose `drive` keeps and sends only while seated. `off.get(id)` is never undefined.
 - Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Last Cage Up doesn't send at all when full. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
 - Repo Derby: `new Inbox(P.IDLE, (next, skipped) => ({ ...next, f: next.f || skipped.f }))`.

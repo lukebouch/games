@@ -4,8 +4,10 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { drive } from './bot.ts';
 import { handMeDowns, stock, type HandMeDownsMatch } from './match.ts';
+import * as N from './predict.ts';
 import { RIDES } from './rides.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { lagged } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 1) {
@@ -90,6 +92,26 @@ test('a newcomer takes over a robot at the next garage, or brings another ride',
   a.until('race'); assert.ok(a.car(5));
   const b = setup(2); b.until('race'); b.join(3); b.lap(1, 2); b.until('grid');
   assert.equal(b.m.garage.length, 3); assert.ok(b.car(3)); assert.equal(b.r(3).score, 0);
+});
+test('behind lag, a latecomer waiting for a seat is no further ahead of the server than anyone, and drives once they have one', () => {
+  const t = testMatch(handMeDowns, 2, { track: 0, fill: 0 }), { m } = t;
+  t.until(m => m.phase.is('race')); t.join(9);
+  const client = (id: number) => {
+    const ahead = N.predict(id, () => m.track);
+    let snap: G.View | null = null;
+    return { ahead, sent: 0, acks: 0, worst: 0, view(v: G.View, own: G.Own) { snap = v; this.acks = own.ack; ahead.snap(v.cars, v.t, own.ack, v.phase === 'race'); }, tick() {
+      let out: unknown = null;
+      if (snap && (snap.phase === 'race' || snap.phase === 'grid')) N.drive(ahead, id, snap, { x: 0, y: 1, d: false }, k => { out = { a: 'run', ...k }; this.sent++; });
+      return out;
+    } };
+  };
+  const one = client(1), late = client(9), net = lagged(t, { 1: one, 9: late }, { delay: 0.04 });
+  net.run(3, () => { for (const c of [one, late]) c.worst = Math.max(c.worst, c.ahead.t - m.t); });
+  assert.ok(one.worst < 0.1, `seated: ${one.worst}`); assert.ok(late.worst < 0.1, `waiting: ${late.worst}`);
+  assert.equal(late.sent, 0);
+  for (const c of m.cars) c.prog = m.track.length + 1;
+  assert.ok(t.until(m => m.phase.is('grid'), 200)); net.run(1);
+  assert.ok(late.sent > 50 && late.acks > 0 && late.ahead.keys.pending.length < 12);
 });
 test('a robot drives for anyone who drops out, they come straight back, and the match survives anyone leaving at any time', () => {
   const a = setup(2); a.until('race'); a.leave(2); a.run(3); assert.ok(a.car(2).prog > 10); a.join(2); a.input(2, { a: 'run', seq: 1, x: 0, y: -1, d: false }); a.run(0.1); assert.equal(a.r(2).control.y, -1);

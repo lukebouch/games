@@ -38,7 +38,7 @@ export type RoomView = {
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
   | { t: 'room'; room: RoomView }
-  | { t: 'view'; view: unknown; own: unknown } // 30 times a second while a match is on; only its game knows what is inside
+  | { t: 'view'; view: unknown; own: unknown } // 30 times a second while a match is on, and on its result only when there is something new; only its game knows what is inside
   | { t: 'sync'; at: number; clock: number }
   | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
   | { t: 'watching'; code: string; build?: string }

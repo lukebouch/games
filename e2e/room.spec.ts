@@ -184,6 +184,16 @@ test('a match that ends by itself shows the result, and Rematch plays another', 
   await until(g, s => s.view.phase === 'over', () => hold(g, ['Space'], 100), 20);
   await told(g, () => g.room!.phase === 'ended', 'a result');
   await expect(g.page.locator('#champ')).toHaveText('Practice over');
+  // Anyone coming back, or only now, is shown it too, long after the last view.
+  const fan = await visit('Fan');
+  await g.page.waitForTimeout(1500);
+  const n = g.views; await g.page.waitForTimeout(500);
+  expect(g.views).toBe(n);
+  await g.page.reload();
+  g.room = g.last = null;
+  await g.page.locator('#enter').click();
+  await watch(fan, g.code);
+  for (const x of [g, fan]) { await told(x, () => x.room?.phase === 'ended' && x.last?.view.phase === 'over', 'the result'); await drawn(x); await expect(x.page.locator('#champ')).toHaveText('Practice over'); }
   await g.page.locator('#rematch').click();
   await told(g, () => g.room!.matches === 2 && g.room!.phase === 'match', 'another match');
   await drawn(g);

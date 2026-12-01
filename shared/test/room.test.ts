@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
-import { MAX_SPECTATORS, type RoomView, type ServerMsg } from '../protocol.ts';
+import { MAX_SPECTATORS, SPECTATOR, type RoomView, type ServerMsg } from '../protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
 
@@ -184,4 +184,55 @@ for (const game of games) test(`${game.info.name}: a spectator arriving mid-matc
   if (game.info.id === 'pecking-order') assert.ok(view.strokes);
   if (game.info.id === 'off-beat') assert.equal(own, null);
   if (game.info.id === 'night-shift') { assert.equal(own.role, 'spectator'); assert.deepEqual([own.posed, own.decoys, own.me], [undefined, undefined, undefined]); }
+});
+
+test('a result is shown to everyone, then again only when someone comes or goes', () => {
+  const { room, ps: [a, b], got, run, match } = setup(2), seen: ServerMsg[] = [], late: ServerMsg[] = [], again: ServerMsg[] = [];
+  const views = (g: ServerMsg[]) => g.filter(m => m.t === 'view').length, into = (g: ServerMsg[]) => (m: string) => { g.push(JSON.parse(m)); };
+  let events = ['last'];
+  room.watch({ send: into(seen), close() {} });
+  room.pick(a, 'one'); room.start(a); run(0.5);
+  Object.assign(match(), { view: () => ({ events: events.splice(0) }), result: 'done' });
+  const all = [...got, seen], before = all.map(views);
+  run(1.5);
+  all.forEach((g, i) => {
+    const after = g.slice(g.findLastIndex(m => m.t === 'room'));
+    assert.deepEqual(after[1], { t: 'view', view: { events: ['last'] }, own: null });
+    assert.equal(views(g) - before[i], 30);
+  });
+  const n = views(got[0]);
+  run(10); assert.equal(views(got[0]), n);
+  room.leave(b); run(0.5); assert.equal(views(got[0]), n + 1);
+  room.join('p1', 't1', into(again)); run(0.5);
+  assert.deepEqual(again.map(m => m.t), ['room', 'view']);
+  assert.equal((again[0] as { room: RoomView }).room.result, 'done');
+  room.watch({ send: into(late), close() {} }); run(0.5);
+  assert.deepEqual(late.map(m => m.t), ['room', 'view']);
+  room.start(a); run(1);
+  assert.ok(views(got[0]) > n + 25);
+});
+
+test('a view is written out once, and sent as it always was', () => {
+  const { room, ps, run, match } = setup(8), sent: string[] = [], owns = [undefined, null, 0, '', { ack: 1, gone: undefined }, [undefined], '"}', { '</': '\u2028' }, { role: 'spectator' }];
+  let written = 0;
+  const view = { name: '"é\u2028', none: undefined, n: NaN };
+  room.pick(ps[0], 'one'); room.start(ps[0]); run(0.1);
+  for (const p of ps) p.send = s => sent.push(s);
+  room.watch({ send: s => sent.push(s), close() {} });
+  Object.assign(match(), { view: () => ({ ...view, toJSON() { written++; return view; } }), viewFor: (id: number) => owns[id === SPECTATOR ? 8 : id - 1] });
+  room.tick(); room.tick();
+  assert.equal(written, 1);
+  assert.deepEqual(sent.filter(s => s.includes('"t":"view"')), owns.map(own => JSON.stringify({ t: 'view', view, own: own ?? null })));
+});
+
+for (const game of games) test(`${game.info.name}: what one player is told changes nothing in what everyone is`, () => {
+  const room = new Room('TST', [game]), n = Math.max(2, game.info.players[0]);
+  const ps = Array.from({ length: n }, (_, i) => room.join('p' + i, 't' + i, () => {}) as Player);
+  room.pick(ps[0], game.info.id); room.start(ps[0]);
+  for (let i = 0; i < 600; i++) {
+    room.match!.tick();
+    const view = room.match!.view(), before = JSON.stringify(view);
+    for (const id of [...ps.map(p => p.id), SPECTATOR]) room.match!.viewFor?.(id);
+    assert.equal(JSON.stringify(view), before);
+  }
 });

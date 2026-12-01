@@ -6,6 +6,11 @@ import { deliver } from '../../kit/game.ts';
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number };
 export type Spectator = { send: (s: string) => void; close: () => void };
 
+/** Views still sent once a match is over, a second of them: some screens only clear things away when one arrives. */
+const TAIL = 30;
+/** A view as it is sent. What everyone sees is written out only once, and `own` for each. */
+const viewMsg = (view: string, own: unknown) => `{"t":"view","view":${view},"own":${JSON.stringify(own ?? null)}}`;
+
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
   players: Player[] = [];
@@ -22,6 +27,7 @@ export class Room {
   private calls = 0;
   private ticks = 0;
   private dirty = true;
+  private tail = 0;
   constructor(code: string, games: ServerGame[], now: () => number = clock) {
     this.code = code; this.games = games; this.music = new Music(now); this.music.cue('lobby');
   }
@@ -133,7 +139,7 @@ export class Room {
 
     if (this.phase === 'match') {
       this.match!.tick();
-      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; }
+      if (this.match!.result) { this.phase = 'ended'; this.tail = TAIL; this.dirty = true; }
     }
     if (++this.ticks % 2 === 0) this.broadcast();
   }
@@ -151,12 +157,14 @@ export class Room {
       for (const p of this.players) p.send?.(msg);
       for (const s of this.spectators) s.send(msg);
       this.dirty = this.music.dirty = false;
+      this.tail ||= 1; // whoever came or went may change what a result shows
     }
-    if (!this.match) return;
-    const view = this.match.view();
-    for (const p of this.players) p.send?.(JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(p.id) ?? null } satisfies ServerMsg));
+    if (!this.match || (this.phase === 'ended' && !this.tail)) return;
+    if (this.phase === 'ended') this.tail--;
+    const view = JSON.stringify(this.match.view());
+    for (const p of this.players) p.send?.(viewMsg(view, this.match.viewFor?.(p.id)));
     if (!this.spectators.size) return;
-    const seen = JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(SPECTATOR) ?? null } satisfies ServerMsg);
+    const seen = viewMsg(view, this.match.viewFor?.(SPECTATOR));
     for (const s of this.spectators) s.send(seen);
   }
 }

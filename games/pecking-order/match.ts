@@ -108,7 +108,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     } else if (this.phase.is('edit') && id === this.editor && !this.ended) this.edit(i);
   }
   private edit(i: Exclude<G.Input, { a: 'run' | 'cluck' }>) {
-    if (i.a === 'draft') this.draft = { brush: i.brush, pts: i.pts, x: round(i.x), y: round(clamp(i.y, 0, this.course.length)) };
+    if (i.a === 'draft') this.draft = { brush: i.brush, pts: E.trace(this.course, i.brush, i.pts)?.pts ?? [], x: round(clamp(i.x, -this.course.length, this.course.length)), y: round(clamp(i.y, 0, this.course.length)) };
     else if (i.lap !== this.lap) return; // meant for an earlier edit
     else if (i.a === 'place') {
       if (this.used >= this.settings.strokes || this.time - this.placed < 0.15) return;

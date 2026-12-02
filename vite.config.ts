@@ -5,7 +5,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin, type Rolldown } from 'vite';
-import { pruneThree } from './scripts/prune-three.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -101,7 +100,7 @@ const server = `http://localhost:${process.env.PORT ?? 3000}`;
 export default defineConfig({
   root: join(root, 'shared/client'),
   base: './', // works wherever the page is served from
-  plugins: [svgText, gameInfo, pruneThree(), preact(), chunkList, onlyWoff2, precompress, build],
+  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build],
   build: {
     outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.

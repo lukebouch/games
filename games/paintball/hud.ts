@@ -3,7 +3,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { chance } from './chance.ts';
 import { colorOf } from './look.ts';
-import { POSE, fighter } from './models.ts';
+import { POSE, fighter, machine, pistol, sniper, standard } from './models.ts';
 import { Sketch } from './sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { ranked } from '../../kit/match/standings.ts';
@@ -42,6 +42,8 @@ export type State = {
   gun: G.Gun; item: G.Item; scoped: boolean;
   /** Looking through the binoculars. */
   thermal: boolean;
+  /** How warm it is just past each side of the binoculars' view, left then right, from 0 to 1. */
+  heat: readonly [number, number] | null;
   /** Whether a light of theirs is on, or null by day. */
   light: boolean | null; ammo: number; reload: number; alive: boolean;
   /** Who is being watched, by a spectator. 0 is the whole field. */
@@ -51,8 +53,8 @@ export type State = {
   safe: boolean;
   /** Out, and watching whoever did it. */
   cam: boolean;
-  /** The gun chosen so far, while there is a choice. */
-  pick: G.Gun | null;
+  /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
+  pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
   /** Where they could get into the helicopter: which button, and how far along they are. */
   board: { key: string; done: number } | null;
@@ -60,9 +62,37 @@ export type State = {
   flying: { fuel: number; hull: number; key: string; /** Which buttons take it up and down. */ lift: string } | null;
 };
 
-/** The guns, to choose one of for this life. */
-export const Guns = ({ on, choose }: { on: G.Gun; choose: (g: G.Gun) => void }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10'][i]))));
+/** Each gun's model, and the space it fills: from the muzzle at -z to the end of the stock, and from the bottom of the grip to the top. */
+const MODEL = [[standard, -0.87, 0.66, -0.42, 0.29], [sniper, -1.52, 0.8, -0.3, 0.3], [pistol, -0.55, 0.22, -0.36, 0.2], [machine, -1.06, 0.68, -0.42, 0.3]] as const;
+/** A gun as it is on the field, from its right and a little above and behind, filling the canvas whatever its length. Only drawn again when that changes. */
+function gunPicture(e: HTMLCanvasElement | null, gun: G.Gun, c: string) {
+  const key = `${gun}${c}`, g = e?.getContext('2d');
+  if (!e || !g || e.dataset.drawn === key) return;
+  e.dataset.drawn = key;
+  g.clearRect(0, 0, e.width, e.height);
+  const [draw, z0, z1, y0, y1] = MODEL[gun], mid = (z0 + z1) / 2, fov = 24, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * e.width / e.height), (y1 - y0) * 0.62 / t);
+  const s = new Sketch(g, e.width, e.height);
+  s.look(d * 0.98, (y0 + y1) / 2 + d * 0.16, mid + d * 0.12, 0, (y0 + y1) / 2, mid, fov);
+  draw(s.rig.reset(), c);
+  s.paint();
+}
+const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
+/** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
+const STATS = (() => {
+  const of: [string, (g: (typeof G.GUNS)[number], i: number) => number][] = [['Range', (_, i) => G.reachOf(i as G.Gun)], ['Rate', g => 1 / g.fire], ['Hopper', g => g.hopper], ['Move', g => g.pace]];
+  return of.map(([name, f]) => {
+    const v = G.GUNS.map(f), lo = Math.log(Math.min(...v)), hi = Math.log(Math.max(...v));
+    return { name, n: v.map(x => hi > lo ? 1 + Math.round(4 * (Math.log(x) - lo) / (hi - lo)) : 3) };
+  });
+})();
+/** The guns, to choose one of for this life. `keys` shows which number takes each. */
+export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
+    keys && h('kbd', null, i + 1),
+    h('b', null, g.name),
+    h('canvas', { width: 240, height: 100, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
+    h('small', null, `${ROLE[i]} · ${g.hopper}`),
+    h('div', { class: 'stats', 'aria-hidden': 'true' }, STATS.map(t => [h('span', null, t.name), h('span', null, [1, 2, 3, 4, 5].map(k => h('i', { class: k <= t.n[i] ? 'f' : '' })))])))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
@@ -76,7 +106,8 @@ function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: 
   s.paint();
 }
 /** What to wear, for everyone to see. It stays chosen on this device. */
-export const Outfits = ({ on, c, team, pad, choose }: { on: number; c: string; team: number; pad: boolean; choose: (n: number) => void }) => h('div', { class: 'pb-outfits', role: 'group', 'aria-label': 'What you wear' },
+export const Outfits = ({ on, c, team, pad, big, choose }: { on: number; c: string; team: number; pad: boolean; /** Also shows the one worn, large. */ big?: boolean; choose: (n: number) => void }) => h('div', { class: 'pb-outfits', role: 'group', 'aria-label': 'What you wear' },
+  big && h('div', { class: 'pb-worn' }, h('canvas', { width: 320, height: 400, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, on, c, team) })),
   G.OUTFIT_NAMES.map((n, i) => h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i) }, h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, i, c, team) }), n)),
   pad && h('p', null, 'Left and right change what you wear'));
 
@@ -88,7 +119,8 @@ export class Hud {
   private count = el('span', '');
   private ammo = el('div', 'pb-ammo', el('div', '', ...this.cells), this.count);
   private scope = el('div', 'pb-scope');
-  private lenses = el('div', 'pb-lenses');
+  /** The dark around the two views, and the warmth just past each side, shown inside their rims. */
+  private lenses = el('div', 'pb-lenses', el('b', ''), el('i', ''));
   /** The hill's marker, or one for each flag, and the helicopter's. */
   private marks = [0, 1, 2].map(() => el('div', 'pb-mark', el('i', ''), el('span', '')));
   private tags = new Map<number, HTMLElement>();
@@ -121,11 +153,13 @@ export class Hud {
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<G.Gun>('pb-pick', on => h(Guns, { on, choose }));
+    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
+    // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
+    for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
   }
   private part<D>(cls: string, draw: (data: D) => ComponentChild) { const m = mount<D>(this.root, this.signal, draw, { cls }); m.root.hidden = true; return m; }
   /** What opens the scores when it is tapped. */
@@ -179,6 +213,7 @@ export class Hud {
     show(this.cross, mine && !s.thermal && !!s.aim);
     if (s.aim) this.cross.style.transform = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
     show(this.lenses, mine && s.thermal);
+    if (s.heat) { css(this.lenses, '--hl', s.heat[0].toFixed(2)); css(this.lenses, '--hr', s.heat[1].toFixed(2)); }
     this.wide += (s.gap - this.wide) * 0.4;
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
@@ -186,8 +221,10 @@ export class Hud {
     show(this.scope, mine && s.scoped); this.root.classList.toggle('scoped', mine && s.scoped);
     if (mine) {
       css(this.ammo, '--c', colorOf(me));
-      const g = G.GUNS[s.gun], n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * g.hopper) : s.ammo;
-      this.cells.forEach((e, i) => { show(e, i < g.hopper); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
+      // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
+      const g = G.GUNS[s.gun], k = Math.min(g.hopper, this.cells.length);
+      const n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * k) : Math.ceil(s.ammo / g.hopper * k);
+      this.cells.forEach((e, i) => { show(e, i < k); const on = i < n;if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
       text(this.count, s.reload > 0 ? '…' : String(s.ammo));
       this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
     }
@@ -195,7 +232,7 @@ export class Hud {
     this.copter.show(at ? { words: at.fuel <= 0 ? 'No power: going down' : at.hull * G.HULL <= G.HULL_WILD ? `Out of control! Hold ${at.key} to bail out` : `${at.lift}. Hold ${at.key} to get out`, bars: [{ name: 'Fuel', k: at.fuel / (G.FUEL / 60), low: at.fuel < 10 }, { name: 'Hull', k: at.hull, low: at.hull <= 0.3 }] }
       : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] } : null);
     this.copter.root.classList.toggle('ask', !at);
-    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count = [null, null, null, kit.grenades, kit.sentries, null];
+    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
@@ -204,7 +241,7 @@ export class Hud {
     else if (v.phase === 'over') big = verdict(v.won ?? []);
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
-      sub = own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+      sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > s.settings.minutes * 60 - 0.9) big = 'Go!';
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : ''}`;

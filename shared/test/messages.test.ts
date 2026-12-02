@@ -10,12 +10,13 @@ test('names, codes and tokens are tidied, and anything else in their place count
 });
 test('what only the room or a game can judge arrives as it was', () => {
   for (const v of [null, 1, 'x', [1], { a: { b: 1 } }]) {
-    assert.deepEqual(say({ t: 'input', data: v }), { t: 'input', data: v });
+    assert.deepEqual(say({ t: 'input', match: 1, data: v }), { t: 'input', match: 1, data: v });
     assert.deepEqual(say({ t: 'pick', game: v, settings: v }), { t: 'pick', game: v, settings: v });
     assert.deepEqual(say({ t: 'set', key: v, value: v }), { t: 'set', key: v, value: v });
     assert.deepEqual(say({ t: 'host', id: v }), { t: 'host', id: v });
   }
-  for (const t of ['start', 'reset', 'setup', 'leave', 'pick', 'set', 'host', 'input']) assert.equal(say({ t })?.t, t);
+  for (const t of ['start', 'reset', 'setup', 'leave', 'pick', 'set', 'host']) assert.equal(say({ t })?.t, t);
+  for (const match of [undefined, null, '1', 0.5]) assert.equal(say({ t: 'input', match, data: 1 }), null); // such as from an older page
 });
 test('calls are read, and what sets them up is not too long', () => {
   assert.deepEqual(say({ t: 'call', on: 1, muted: true }), { t: 'call', on: false, muted: true });

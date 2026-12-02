@@ -5,6 +5,7 @@ import * as P from './physics.ts';
 import type { Part } from './level.ts';
 import { levels } from './levels/index.ts';
 import { divotDerby } from './match.ts';
+import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}) {
@@ -98,9 +99,9 @@ test('the stroke limit ends a hole, and time running out does too', () => {
 test('the last one left gets a short clock, and leaving does not hold everyone up', () => {
   const { m, people, run, sink, a } = setup(3);
   sink(a); assert.equal(m.rush, false);
-  people[2].connected = false; run(0.1);
+  people[2].connected = false; run(GRACE - 0.1); assert.equal(m.rush, false); run(0.2);
   assert.ok(m.rush && m.phase.left <= G.RUSH);
-  people[1].connected = false; run(1.5);
+  people[1].connected = false; run(GRACE); assert.equal(m.phase.name, 'play'); run(1.5);
   assert.equal(m.phase.name, 'card');
 });
 test('someone who arrives late plays on, and pays the worst score for holes they missed', () => {
@@ -124,4 +125,31 @@ test('goodies: one effect for one shot, and gone until it comes back', () => {
   assert.equal(a.perk, null); assert.ok(a.ball.mass > 1);
   run(4); assert.equal(a.ball.mass, 1);
   run(G.GOODY_BACK); assert.ok(!m.view().taken.includes(i));
+});
+test('a hole with nobody connected stops where it is until they are back or gone for good', () => {
+  const { m, tick, run, hit, join, leave, remove, a } = setup(1, { course: 3 });
+  hit(a, 0, 0.5); run(0.2); const { t } = m, { left } = m.phase, { x } = a.ball;
+  leave(1); run(14);
+  assert.deepEqual([m.phase.name, m.t, m.phase.left, a.ball.x], ['play', t, left, x]);
+  join(1); tick(); assert.ok(m.phase.left < left && a.ball.x !== x && a.life === 'play');
+  leave(1); run(1); remove(1); run(1.3); assert.equal(m.phase.name, 'card');
+});
+test('a hole waits a while for whoever drops, and again if they were back, but not once they are gone for good', () => {
+  const s = setup(2); s.sink(s.a); s.leave(2); s.run(GRACE - 0.2); s.join(2); s.run(0.1); s.leave(2); s.run(GRACE - 0.2);
+  assert.ok(s.m.phase.is('play') && s.b.life === 'play'); s.run(1.6); assert.equal(s.m.phase.name, 'card');
+  const r = setup(2); r.sink(r.a); r.leave(2); r.remove(2); r.run(1.3); assert.equal(r.m.phase.name, 'card');
+});
+test('a clock shortened because others dropped out is given back when one returns, but not if they are gone for good', () => {
+  const s = setup(3); s.sink(s.a); const { left } = s.m.phase;
+  s.leave(3); s.run(GRACE + 2); assert.ok(s.m.rush && s.m.phase.left <= G.RUSH);
+  s.join(3); s.tick(); assert.ok(!s.m.rush && Math.abs(s.m.phase.left - (left - GRACE - 2)) < 0.1);
+  s.leave(3); s.remove(3); s.tick(); assert.ok(s.m.rush);
+  s.join(); s.run(0.1); assert.ok(s.m.rush && s.m.phase.left <= G.RUSH);
+});
+test('dropping again and again holds nobody up for long', () => {
+  const { m, tick, join, leave, sink, a } = setup(2);
+  sink(a); m.phase.left = 60;
+  let off = 0;
+  for (let i = 0; i < 60 * 60 && m.phase.is('play'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; tick(); }
+  assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
 });

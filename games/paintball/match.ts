@@ -4,8 +4,8 @@ import * as P from './physics.ts';
 import * as Gear from './gear.ts';
 import { Copter } from './copter.ts';
 import { Flags } from './flags.ts';
-import { Inbox } from './inbox.ts';
-import { peering, shining } from './night.ts';
+import { Inbox, type Step } from './inbox.ts';
+import { peering, shineOf } from './night.ts';
 import { Crew } from './robot.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
@@ -18,13 +18,18 @@ import { Events } from '../../kit/match/events.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { shuffle } from '../../kit/math.ts';
+import { clamp, shuffle, toward } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 
-/** Ticks that others are drawn behind, so balls are tested against where everyone was then. */
-export const REWIND = 6;
+/** Ticks that others are drawn behind with no lag, so balls are tested against where everyone was at least that long ago. */
+export const REWIND = G.ticks(G.BEHIND);
+/** Ticks that anyone's lag can make that. */
+export const MOST_REWIND = G.ticks(0.25);
+/** How far one control can move a player's rewind, in ticks. They say what it should be, so it only follows slowly: what they say with a shot hardly counts for that shot, and one late control doesn't throw the rest out. From least to most takes 3 seconds, as long as the countdown. */
+export const FOLLOW = 0.05;
 
-type Spot = { x: number; y: number; z: number; crouch: boolean; fly: boolean };
+type Spot = { x: number; y: number; z: number; crouch: boolean; fly: boolean; shield: boolean };
+const ago = <T>(trail: readonly T[], ticks: number): T | undefined => trail[Math.max(0, trail.length - 1 - ticks)];
 export type Player = {
   id: number; color: number; /** A robot's name, or ''. */ bot: string; team: number; splats: number; outs: number;
   /** Which of OUTFIT_NAMES they wear: their own choice, or a robot's by its id. */
@@ -39,24 +44,28 @@ export type Player = {
   yaw: number; pitch: number;
   /** Where they were at the end of the last few ticks of this life, latest last. */
   trail: Spot[];
+  /** Ticks between when they saw what they shoot at and when the server gets their controls. Between REWIND, as robots' always is, and MOST_REWIND. */
+  rewind: number;
   fired: boolean;
   /** A light of theirs is on, and they are holding up their binoculars. Only at night. */
-  lit: boolean; peers: boolean;
+  peers: boolean;
+  /** What their light shows of it in PlayerView.f, and 0 while it is off. */
+  shine: number;
   /** Splats since they were last out, and what those have earned. Being out costs only the streak. */
   streak: number; grenades: number; sentries: number;
   /** Ticks until they can throw or place again. */
   busy: number;
   /** Controls for which they have held the button to get in or out of the helicopter, or -1 until they let go. */
   hold: number;
-  /** Hasn't left their base or fired in this life, so they may still choose another gun. */
+  /** Hasn't left their base or fired in this life, so they may still choose another gun. With teams, being back in their base lets them as well. */
   fresh: boolean;
-  /** Left while in play, so this life is waiting for them. */
-  kept: boolean;
+  /** Ticks that this life can still go on without them. Coming back doesn't put any back. */
+  grace: number;
 };
-type Flying = P.Ball & { view: K.BallView; team: number; c: number };
+type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], fired: false, lit: false, peers: false, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, kept: false });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, grace: 0 });
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -141,9 +150,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
     p.inbox.reset();
     p.away = false;
-    // A second tab takes over as they are. Leaving while out doesn't bring anyone back sooner.
-    if (p.kept) { p.alive = true; p.kept = false; p.trail = []; this.holders(); } // just as they were, so leaving is no way out of trouble
-    else if (!p.alive && !p.back && !this.phase.is('over')) this.spawn(p);
+    // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
+    if (p.alive) this.holders();
+    else if (!p.back && !this.phase.is('over')) this.spawn(p);
   }
   /** The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven. */
   private seat(): Player | undefined {
@@ -169,7 +178,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (!p) return;
     p.away = true; p.inbox.reset();
     this.flags?.drop(p); this.copter?.leave(p); p.hold = 0;
-    if (p.alive) { p.alive = false; p.kept = true; }
+    // Their body stands where it is for a while, so leaving is no way out of trouble.
     if (!this.phase.is('over')) this.holders();
   }
   remove(id: number) {
@@ -185,7 +194,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
 
   input(id: number, i: Input) {
     const p = this.find(id);
-    if (p && !p.away) p.inbox.push(i.k);
+    if (p && !p.away) p.inbox.push(i.k, i.t);
   }
 
   private spawn(p: Player) {
@@ -196,7 +205,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun); p.trail = []; p.fresh = true; p.hold = 0;
+    p.marker = P.newMarker(p.marker.gun); p.trail = []; p.fresh = true; p.hold = 0; p.grace = G.GRACE;
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -212,12 +221,13 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     else if (up && !this.result) this.result = this.headline;
   }
   private run(p: Player, shots: Flying[]) {
-    if (p.away) return;
-    for (const { seq, k } of isRobot(p.id) ? this.crew!.steps(p) : p.inbox.next()) {
+    const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    for (const { seq, k, t } of steps) {
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; if (!isRobot(p.id)) p.outfit = K.outfitOf(k); }
+      if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       const item = K.itemOf(k);
       if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item);
-      if (this.night) { p.lit = shining(k.b, p.marker.gun, p.marker.reload); p.peers = peering(k.b); }
+      if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
       P.step(this.world, p.body, k, p.marker.gun);
       // Made-up controls say nothing of what is held.
@@ -229,10 +239,12 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
-  /** Whether they may choose a gun: in the countdown, while out, and until they first leave their base or, without teams, their shield is gone. */
-  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (p.alive ? p.fresh : !p.kept); }
+  /** Whether they may choose a gun: in the countdown, while out, until they first leave their base or, without teams, their shield is gone, and with teams whenever they are back in their own base. */
+  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (!p.alive || p.fresh || this.home(p)); }
+  /** Standing in their own side's base, and not flying. */
+  private home(p: Player) { const { x, y, z, fly } = p.body; return this.teams && !fly && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
-  private safe(p: Player) { const { x, y, z } = p.body, t = p.trail[0]; return !!baseAt(this.world, x, y, z) || !!t && !!baseAt(this.world, t.x, t.y, t.z); }
+  private safe(p: Player, rewind = REWIND) { const { x, y, z } = p.body, t = ago(p.trail, rewind); return !!baseAt(this.world, x, y, z) || !!t && !!baseAt(this.world, t.x, t.y, t.z); }
   /** Throws or places what is in hand. */
   private use(p: Player, k: K.Control) {
     const item = K.itemOf(k), at = (o: { x: number; y: number; z: number }): K.Vec => [K.mm(o.x), K.mm(o.y), K.mm(o.z)];
@@ -260,23 +272,25 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private fired(p: Player, b: P.Ball, seq: number, gun: G.Gun, sentry = false): Flying {
     const view: K.BallView = { b: ++this.ballId, by: p.id, seq, tick: this.ticks, at: [K.mm(b.x), K.mm(b.y), K.mm(b.z)], v: [K.mm(b.vx), K.mm(b.vy), K.mm(b.vz)], gun, ...(sentry ? { sentry: 1 as const } : {}), ...(b.air !== undefined ? { air: b.air as 0 | 1 } : {}) };
     this.say({ e: 'shot', ...view });
-    return { ...b, view, team: p.team, c: this.teams ? p.team : p.color };
+    return { ...b, view, team: p.team, c: this.teams ? p.team : p.color, rewind: sentry ? REWIND : Math.round(p.rewind) };
   }
 
   private play(shots: Flying[], up: boolean) {
     for (const p of this.players) {
       if (p.back && !--p.back && !p.away) this.spawn(p);
       if (!p.alive) continue;
+      // Gone too long: this life is over, though nobody splatted them.
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.back = G.ticks(this.settings.respawn); continue; }
       if (p.fresh && !baseAt(this.world, p.body.x, p.body.y, p.body.z) && (this.teams || !p.shield)) p.fresh = false;
-      p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, fly: p.body.fly });
-      if (p.trail.length > REWIND + 1) p.trail.shift();
+      p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, fly: p.body.fly, shield: p.shield > 0 });
+      if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
     }
-    if (this.copter) { this.copter.tick(this.find(this.copter.by)); if (this.copter.trail.length > REWIND + 1) this.copter.trail.shift(); }
+    if (this.copter) { this.copter.tick(this.find(this.copter.by)); if (this.copter.trail.length > MOST_REWIND + 1) this.copter.trail.shift(); }
     this.fly();
     this.blow();
     this.guard(shots);
     this.balls.push(...shots);
-    for (const p of this.players) if (p.shield && !p.away && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
+    for (const p of this.players) if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
     if (this.onHill) this.hold();
     for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; }
     const goal = G.goalOf(this.settings);
@@ -298,11 +312,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const n of off) {
       const p = this.find(n.by)!, at: K.Vec = [K.mm(n.x), K.mm(n.y), K.mm(n.z)];
       this.say({ e: 'boom', by: p.id, at });
-      const c = this.copter, t = c?.trail[0];
+      const c = this.copter, t = c && ago(c.trail, REWIND);
       if (c?.by && t && n.by !== c.by && Gear.blasts(this.world, n, { ...P.hullOf(t), crouch: true })) this.clang(++this.ballId, p.id, p.team, at, [0, 1, 0], G.HULL_BLAST);
       for (const h of Gear.sprayed(this.world, n)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
-      // Tested where the thrower saw them, as paint is, and it does the thrower no harm.
-      for (const o of this.players) if (o !== p && o.alive && o.trail.length && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, o.trail[0])) && !(o.trail[0].fly && n.y < o.trail[0].y + G.HULL_TALL)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, from: n }, o, [K.mm(o.trail[0].x), K.mm(o.trail[0].y + 1), K.mm(o.trail[0].z)], [0, 1, 0]);
+      // Grenades are drawn as far behind as everyone else, so lag makes no difference. It does the thrower no harm.
+      for (const o of this.players) {
+        const s = ago(o.trail, REWIND);
+        if (s && o !== p && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s)) && !(s.fly && n.y < s.y + G.HULL_TALL)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
+      }
     }
   }
   /** Paint on the helicopter. Its own side's doesn't count, unless friendly fire is on. */
@@ -318,11 +335,12 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
   }
   private fly() {
-    const targets = this.players.filter(p => p.alive).map(p => P.targetOf(p.id, p.trail[0])), c = this.copter;
-    if (c && c.state !== 'coming' && c.trail.length) targets.push(P.hullOf(c.trail[0]));
-    const still: Flying[] = [];
+    const c = this.copter, still: Flying[] = [];
     for (const b of this.balls) {
-      const hit = P.stepBall(this.world, b, targets.filter(t => t.id !== b.view.by && !(t.id === P.COPTER && c!.by === b.view.by)));
+      // A trail is only of this life, so there is nowhere earlier to be hit.
+      const targets = this.players.filter(p => p.alive && p.id !== b.view.by).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
+      if (c && c.state !== 'coming' && c.trail.length && c.by !== b.view.by) targets.push(P.hullOf(ago(c.trail, b.rewind)!));
+      const hit = P.stepBall(this.world, b, targets);
       if (!hit) { still.push(b); continue; }
       if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
       const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
@@ -332,17 +350,18 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         // Robots notice paint landing close by, as people do.
         this.crew?.paint(at, this.find(b.view.by), { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry });
       } else if (hit.on === P.COPTER) this.clang(b.view.b, b.view.by, b.team, at, n, 1);
-      else if (this.strike({ b: b.view.b, by: b.view.by, team: b.team, sentry: !!b.view.sentry, air: b.air !== undefined, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry } }, this.find(hit.on)!, at, n)) targets.splice(targets.findIndex(t => t.id === hit.on), 1);
+      else this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, sentry: !!b.view.sentry, air: b.air !== undefined, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry } }, this.find(hit.on)!, at, n);
     }
     this.balls = still;
   }
-  /** True if it put them out. */
-  private strike(b: { b: number; by: number; team: number; sentry?: boolean; air?: boolean; /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean } }, p: Player, at: K.Vec, n: K.Vec): boolean {
-    const mate = this.teams && b.team === p.team, safe = p.shield > 0 || this.safe(p) || mate && !this.settings.friendly;
+  private strike(b: { b: number; by: number; team: number; rewind?: number; sentry?: boolean; air?: boolean; /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean } }, p: Player, at: K.Vec, n: K.Vec) {
+    const { rewind = REWIND } = b;
+    // A shield that only lag shows still counts, as it looked to whoever fired.
+    const mate = this.teams && b.team === p.team, safe = p.shield > 0 || rewind > REWIND && ago(p.trail, rewind)!.shield || this.safe(p, rewind) || mate && !this.settings.friendly;
     const by = b.by;
     this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
     // Robots feel paint that a shield stops too, as people do.
-    if (safe) { this.crew?.paint(at, this.find(by), b.from); return false; }
+    if (safe) { this.crew?.paint(at, this.find(by), b.from); return; }
     p.alive = false; p.outs++; p.streak = 0; p.by = by; p.back = G.ticks(this.settings.respawn);
     this.flags?.drop(p); this.copter?.leave(p); p.hold = 0;
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
@@ -354,12 +373,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (q) { q.splats++; if (!b.sentry && !b.air) this.reward(q); }
       if (this.teams && !this.onHill && !this.flags) this.tally[b.team]++;
     }
-    return true;
   }
 
-  /** Not for a sentry's paint or any from the helicopter, nor for any that lands while its owner is out: there is no streak to add to. */
+  /** Not for a sentry's paint or any from the helicopter, nor for any that lands while its owner is out or away: there is no streak to add to. */
   private reward(p: Player) {
-    if (!p.alive) return;
+    if (!p.alive || p.away) return;
     p.streak++;
     if (p.streak % G.GRENADE_STREAK === 0) p.grenades++;
     if (p.streak % G.SENTRY_STREAK === 0) p.sentries++;
@@ -368,7 +386,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** Who is on the hill now. */
   private holders() {
     if (!this.onHill) return;
-    const on = this.players.filter(p => p.alive && !p.body.fly && inZone(this.world.zone, p.body.x, p.body.y, p.body.z));
+    const on = this.players.filter(p => p.alive && !p.away && !p.body.fly && inZone(this.world.zone, p.body.x, p.body.y, p.body.z));
     this.hill.holders = [...new Set(on.map(p => this.teams ? p.team : p.id))].sort((a, b) => a - b);
     this.hill.state = !this.hill.holders.length ? 'empty' : this.hill.holders.length > 1 ? 'contested' : 'held';
     return on;
@@ -403,7 +421,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const players = this.players.map((p): K.PlayerView => {
       const b = p.body;
       let f = p.away ? K.AWAY : 0;
-      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | (p.marker.heat > G.STEAM ? K.STEAMING : 0) | (p.lit ? K.SHINING : 0) | (p.peers ? K.PEERING : 0) | (b.fly ? K.FLYING : 0);
+      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | (p.marker.heat > G.STEAM ? K.STEAMING : 0) | p.shine | (p.peers ? K.PEERING : 0) | (b.fly ? K.FLYING : 0);
       return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };

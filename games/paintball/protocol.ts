@@ -1,20 +1,25 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
 import type { Body, Marker } from './physics.ts';
-import { OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, and LIGHT while their flashlight is on. OUTFIT is two bits for what they wear, sent the same way. ACT is held to get in or out of the helicopter. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, OUTFIT = 3072, ACT = 4096, BUTTONS = 8191;
+/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. OUTFIT is two bits for what they wear, sent the same way. ACT is held to get in or out of the helicopter. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, OUTFIT = 3072, ACT = 4096, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, BUTTONS = 1048575;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => (k.b & ITEM) >> 4 as Item;
 export const wearing = (outfit: number) => outfit << 10 & OUTFIT;
+export const bright = (level: number) => level << 13 & BRIGHT;
+export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
+/** Untrusted: past the brightest is the brightest. */
+export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT) >> 13);
+export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** Untrusted: one that isn't in OUTFIT_NAMES is the first. */
 export const outfitOf = (k: { b: number }) => { const o = (k.b & OUTFIT) >> 10; return o < OUTFIT_NAMES.length ? o : 0; };
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | OUTFIT. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | OUTFIT | ACT | BRIGHT | GUN_LIGHT | GUN_BRIGHT. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;
@@ -29,8 +34,8 @@ export function tidy(k: Control): Control {
 }
 /** [seq, buttons, side * 100, fwd * 100, yaw * 1e4, pitch * 1e4], all whole numbers. */
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
-/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. */
-export type Input = { a: 'run'; k: Packed[] };
+/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
+export type Input = { a: 'run'; k: Packed[]; t?: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];
@@ -51,11 +56,17 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, neither being the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is a light of theirs being on, and PEERING is holding up their binoculars, both only at night. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
+/** Either light of theirs is on. */
+export const LIT = SHINING | GUNLIT;
+export const glare = (level: number) => level << 16 & GLARE;
+export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
+export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
+export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
 export const GUN_BITS = SNIPING | PISTOLING;
-export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : 0;
-export const gunOf = (f: number): Gun => f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : STANDARD;
+export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? GUN_BITS : 0;
+export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : STANDARD;
 export type PlayerView = {
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;
@@ -70,7 +81,7 @@ export type PlayerView = {
   /** Their own points: splats, or on the hill modes seconds held, or with flags captures. */
   score: number; splats: number; outs: number;
   f: number;
-  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are never ALIVE. */
+  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are ALIVE for a while. */
   p?: [x: number, y: number, z: number, yaw: number, pitch: number];
   /** Which life this is, so nobody is interpolated from where they were splatted to where they came back. */
   life: number;
@@ -179,7 +190,7 @@ export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.
 export type Own = {
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
-  /** Exact, unrounded state to carry on predicting from. Left out while out or away. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
+  /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
   me?: Body & Marker;
   /** Matches PlayerView.life. When it changes, take `me` as it is and forget any smoothing. */
   life?: number;
@@ -189,7 +200,7 @@ export type Own = {
   board?: number;
   /** Ticks of protection left. */
   shield?: number;
-  /** Ticks until they come back, and who splatted them. Only while out. */
+  /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */
   back?: number; by?: number;
   /** The gun they will come back with. Only while out. */
   gun?: Gun;

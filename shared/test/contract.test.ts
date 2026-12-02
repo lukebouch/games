@@ -17,11 +17,6 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'play', roster: players, colors: true,
     inputs: (v, _o, id, seq) => [{ a: 'shot', hole: v?.hole ?? 0, strokes: v?.players.find((p: any) => p.id === id)?.strokes ?? 0, angle: seq / 7, power: 0.3 }, { a: 'taunt', n: seq % 4 }],
   },
-  'off-beat': {
-    play: 'play', roster: v => v.fighters, robots: { bots: 7 }, colors: true,
-    inputs: (v, _o, id, seq) => [{ a: ['step', 'strike', 'block'][seq % 3], d: (seq + id) % 4, t: v?.clock ?? 0 }, { a: 'pass', b: v?.next ?? 0 }],
-    watching: own => assert.equal(own, null),
-  },
   'pecking-order': {
     play: 'race', roster: players, ack, colors: true,
     inputs: (v, _o, id, seq) => [
@@ -41,10 +36,6 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
   'repo-derby': {
     play: 'race', roster: players, ack, robots: { bots: 8 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'drive', seq, dx: way(seq, id), dy: -1, f: seq % 40 === 3, j: seq % 90 > 60 }],
-  },
-  'short-circuit': {
-    play: 'race', roster: players, ack, robots: { fill: 8 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ a: 'run', seq, st: way(seq, id) / 2, gas: 1, slide: seq % 80 > 50, push: seq % 90 > 70 }, { a: 'honk' }],
   },
   'hand-me-downs': {
     play: 'race', roster: v => v.racers, ack, robots: { fill: 8 }, colors: true,

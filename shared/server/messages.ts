@@ -12,13 +12,15 @@ const kind = <T extends string, S extends Parameters<typeof message>[0]>(t: T, s
 const KINDS = [
   kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
   kind('watch', { code }),
+  kind('tv', { key: word.transform(s => s.slice(0, 64)), tv: code, code }),
+  kind('cast', { tv: code }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),
   kind('host', { id: raw }),
   kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}),
   kind('call', { on: flag, muted: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
-  kind('input', { data: raw }),
+  kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
   kind('report', {
     what: z.enum(['error', 'voice']), where: z.string().max(40), text: z.string().max(400), stack: z.string().max(900).optional(), build: z.string().max(40),

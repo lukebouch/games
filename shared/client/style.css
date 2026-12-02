@@ -19,7 +19,7 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 #tools{justify-self:end;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}#tools button{padding:.25em .75em;font-size:.95rem}[data-screen=lobby] #share,[data-watching] #share{display:none}
 /* A phone held upright has no room for this and a way out. */
 @media(max-width:560px){[data-phase=match] #share{display:none}}
-[data-screen=join] #bar,body:not([data-screen=join]) #join,body:not([data-screen=waiting]) #waiting,body:not([data-screen=lobby]) #lobby,body:not([data-screen=game]) #game{display:none}
+[data-screen=join] #bar,[data-screen=pair] #bar,body:not([data-screen=pair]) #pair,body:not([data-screen=join]) #join,body:not([data-screen=waiting]) #waiting,body:not([data-screen=lobby]) #lobby,body:not([data-screen=game]) #game{display:none}
 /* A held finger plays the game. It must not select text or open the iOS menu. Fields stay selectable, since iOS can't type in them otherwise. */
 [data-screen=game]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 [data-screen=game] input{-webkit-user-select:text;user-select:text}
@@ -32,7 +32,7 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 
 .tiles{display:flex;gap:.6rem;position:relative;width:max-content}
 .tiles i{display:grid;place-items:center;width:1.5em;height:1.6em;border:1px solid var(--line);border-radius:.5rem;background:var(--field);color:inherit;font:700 2.4rem/1 var(--body)}
-#title{display:flex;align-items:center;gap:.7rem;min-width:0}#badge{background:var(--go);color:var(--go-ink);font-weight:700;font-size:.9rem;padding:.1em .7em;border-radius:1em}#crowd:not(:empty):before{content:" · "}#gamecrowd:empty{display:none}#gamecrowd{margin-top:.7rem;font-size:.9rem;opacity:.85}
+#title{display:flex;align-items:center;gap:.7rem;min-width:0}#place{font-size:1.05rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#place:before{content:"· "}#badge{background:var(--go);color:var(--go-ink);font-weight:700;font-size:.9rem;padding:.1em .7em;border-radius:1em}#crowd:not(:empty):before{content:" · "}#gamecrowd:empty{display:none}#gamecrowd{margin-top:.7rem;font-size:.9rem;opacity:.85}
 
 /* Players get full screen where fingers play: there are no keys for it. Only an icon, as bars are short of room. */
 #full .icon{display:block}[data-watching] #full .icon,body:not([data-watching]) #full span{display:none}body:not(.touch,[data-watching]) #full{display:none}
@@ -64,6 +64,15 @@ h1{font:700 2.5rem/1.05 var(--body);letter-spacing:-.03em;margin-bottom:.3rem}
 #waiting{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(1rem,3.5vh,2.4rem);padding:1rem 1.2rem 2rem;text-align:center}
 #waitcode i{font-size:clamp(3.4rem,9vw,7rem)}#waithead{font-size:clamp(1.8rem,4vw,3.4rem)}#waitstatus{margin-top:.5rem;font-size:clamp(1.05rem,1.6vw,1.5rem);color:var(--sub);max-width:44ch;text-wrap:balance}
 #waitbar{width:14rem;height:4px;border-radius:4px;background:var(--soft);overflow:hidden}#waitbar:after{content:"";display:block;width:40%;height:100%;background:var(--text);animation:wait 1.2s ease-in-out infinite alternate}@keyframes wait{to{translate:150%}}
+
+/* ---- a TV with no room ---- Its code, read from the couch. */
+#pair{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(1rem,4vh,2.6rem);padding:1rem 1.2rem 2rem;text-align:center}
+#pairhead{font-size:clamp(1.6rem,3.4vw,3rem)}#paircode i{font-size:clamp(3.4rem,10vw,9rem)}#pairhow{font-size:clamp(1.1rem,2vw,2rem);max-width:36ch;text-wrap:balance}#pairstatus:empty,#pairfull:empty{display:none}#pairstatus,#pairfull{font-size:clamp(1rem,1.4vw,1.4rem);color:var(--sub)}
+#tvbadge{font-size:.9rem;font-weight:700;padding:.1em .7em;border:1px solid var(--line);border-radius:1em;white-space:nowrap}
+[data-tv] #invite button{display:none}
+[data-watching][data-still],[data-watching][data-still] *{cursor:none!important}
+#castform{display:grid;grid-template-columns:1fr auto auto;gap:.4rem;align-items:center}#castform label{grid-column:1/-1;font-weight:700}#tvcode{font:700 1.4rem/1 var(--body);letter-spacing:.3em;text-transform:uppercase;min-width:0;width:100%;padding:.3em .4em}
+@media(max-width:860px){#castform,#cast{grid-column:1/-1}}
 
 /* ---- lobby ---- The room and who is in it on the left, and the games on the right. */
 [data-screen=lobby] #bar{border-bottom:1px solid var(--soft)}

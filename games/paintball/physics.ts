@@ -187,7 +187,7 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   if (!m.reload && m.ammo < g.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = g.reload;
   if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
-  if (m.gun === G.STANDARD) { m.heat = Math.min(G.HOT, m.heat + 1); m.warm = G.COOL_AFTER; }
+  if (g.heat) { m.heat = Math.min(G.HOT, m.heat + g.heat); m.warm = G.COOL_AFTER; }
   if (--m.ammo === 0) m.reload = g.reload;
   return true;
 }

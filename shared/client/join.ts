@@ -5,7 +5,7 @@ import { comingBack } from './fresh.ts';
 import { startAudio } from './audio.ts';
 import { games } from './games.ts';
 import { linked } from './links.ts';
-import { names } from './memory.ts';
+import { lastRoom, names } from './memory.ts';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 
@@ -16,8 +16,8 @@ function showTiles() {
   codeBox.value = codeBox.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   tiles.forEach((t, i) => { t.textContent = codeBox.value[i] ?? ''; t.className = i === Math.min(codeBox.value.length, 2) ? 'at' : ''; });
 }
-/** Types in the code from the address. */
-export function showCode() { codeBox.value = linked(); showTiles(); }
+/** Types in the code from the address, or else the last room this browser was in. */
+export function showCode() { codeBox.value = linked() || lastRoom.get(); showTiles(); }
 function showMode() {
   const on = watching;
   $('who').hidden = $('create').hidden = nameBox.disabled = on;

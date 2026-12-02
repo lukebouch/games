@@ -1,5 +1,6 @@
 // Puts a game on screen.
 import { el, text } from '../../kit/ui/dom.ts';
+import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest } from './game.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
@@ -11,51 +12,75 @@ import { benched } from './facts.ts';
 import { reportError } from './report.ts';
 
 const HOLD = 300, LINES = 6;
+/** How many times in a row a piece of a game may fail before the game is given up on. */
+const FAILS = 30;
 export class Play {
   screen: GameScreen | null = null;
   marks: Marks = new Map();
+  /** What the game says goes after its name in the top bar. */
+  place = '';
   private closing: AbortController | null = null;
   /** Views that came before the game was ready for them. It may need them all, as each can carry events of its own. */
   private held: [view: unknown, own: unknown][] | null = [];
+  private pieces = { view: contain(), tick: contain(), frame: contain() };
+  private name = '';
   private s: Session;
   /** Runs when a game marks players. */
   private marked: () => void;
-  constructor(s: Session, marked: () => void) { this.s = s; this.marked = marked; }
+  private placed: () => void;
+  constructor(s: Session, marked: () => void, placed: () => void) { this.s = s; this.marked = marked; this.placed = placed; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   close() {
     this.closing?.abort(); this.closing = null; this.screen = null; this.held = []; this.marks = new Map();
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
+    if (this.place) { this.place = ''; this.placed(); }
   }
   feed(s: string) { if (replaying()) return; $('feed').prepend(el('p', '', s)); while ($('feed').children.length > LINES) $('feed').lastChild!.remove(); }
   banner(s: string) { text($('banner'), s); }
   seen(view: unknown, own: unknown) {
-    if (this.screen) this.screen.view(view, own);
+    const { screen } = this;
+    if (screen) this.run('view', () => screen.view(view, own));
     else if (this.closing && this.held && this.held.push([view, own]) > HOLD) this.held = null;
+  }
+  tick() { const { screen } = this; if (screen?.tick) this.run('tick', () => screen.tick!()); }
+  frame(now: number, dt: number, part: number) { const { screen } = this; if (screen?.frame) this.run('frame', () => screen.frame!(now, dt, part)); }
+  private run(piece: keyof Play['pieces'], what: () => void) {
+    if (this.pieces[piece](what) < FAILS) return;
+    const c = this.closing;
+    this.close(); this.marked();
+    this.closing = c; this.held = null; // still on, or the next word of the room would open it again
+    const e = el('div', 'loading', ...trouble(`${this.name} stopped working.`, () => this.s.reconnect()));
+    e.role = 'status';
+    $('stage').replaceChildren(e);
   }
   open(g: Manifest) {
     this.close();
-    const c = (this.closing = new AbortController()), it = partOf(g);
-    if (it.now) return this.show(g, it.now, c.signal);
+    const c = (this.closing = new AbortController()), it = partOf(g), send = this.s.sender();
+    if (it.now) return this.show(g, it.now, c.signal, send);
     showLoading($('stage'), g.info.name, it, () => this.closing === c, game => {
       // Too late to catch up from what was held, and old ones can't just be left out: some games' views say only what has
       // changed, and nothing here knows which. Coming back in gets everything afresh.
       if (!this.held) return this.s.reconnect();
       const early = this.held;
       $('stage').replaceChildren();
-      this.show(g, game, c.signal);
-      replay(early, ([v, o]) => this.screen?.view(v, o));
+      this.show(g, game, c.signal, send);
+      replay(early, ([v, o]) => this.seen(v, o));
     });
   }
-  private show(g: Manifest, game: ClientGame, signal: AbortSignal) {
+  private show(g: Manifest, game: ClientGame, signal: AbortSignal, send: (data: unknown) => void) {
     const { s } = this, spectating = s.spectating || benched(s.room!, s.id);
+    this.name = g.info.name;
+    this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({
         stage: $('stage'), myId: s.id, spectating, settings: s.room!.settings, signal,
         players: () => s.room?.players ?? [],
-        send: data => !spectating && s.send({ t: 'input', data }),
-        clock: t => text($('clock'), t), hint: t => text($('hint'), t), banner: t => this.banner(t),
+        send: data => { if (!spectating) send(data); },
+        clock: t => text($('clock'), t), hint: t => text($('hint'), t),
+        place: t => { if (signal.aborted || t === this.place) return; this.place = t; this.placed(); },
+        banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
       });

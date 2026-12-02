@@ -11,7 +11,7 @@ import { crowded, placeFor } from './gear.ts';
 import { Hand, bell } from './hand.ts';
 import { camp, choose, clears, flank, lob, open, outlook, overlook, perch, weigh, type Kind } from './plan.ts';
 import { daring, Mood, SKILLS, skillOf, STYLES, temperOf, type Skill, type Style, type Temper } from './temper.ts';
-import { falls, glows } from './night.ts';
+import { falls, glows, lampsIn } from './night.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Step } from './inbox.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
@@ -58,11 +58,16 @@ export function edge(w: World, x: number, y: number, z: number, way: number): nu
 /** How far off they could make someone out. At night that takes a light, one they carry or one that falls on them, unless they are close. */
 export function visible(m: PaintballMatch, p: Player, o: Player, far: number): number {
   // The helicopter is lit and loud.
-  if (!m.night || o.lit || o.fired || o.body.fly) return far;
+  if (!m.night || o.shine || o.fired || o.body.fly) return far;
   const { x, z } = o.body, y = o.body.y + (o.body.crouch ? 0.7 : 1.1), near = Math.min(far, G.DARK_NEAR);
   if (Math.hypot(x - p.body.x, z - p.body.z) < near) return near;
   if (glows(m.world, x, y, z)) return far;
-  return m.players.some(q => q !== o && q.alive && q.lit && falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch }, x, y, z, TORCH)) ? far : near;
+  return m.players.some(q => q !== o && q.alive && q.shine && lit(m, q, x, y, z)) ? far : near;
+}
+
+/** Whether someone's lights fall on a point near enough for a robot to make out who is there. */
+function lit(m: PaintballMatch, q: Player, x: number, y: number, z: number) {
+  return lampsIn(q.shine | K.gunBits(q.marker.gun)).some(l => falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch, ...l }, x, y, z, TORCH * l.far / G.BEAM_FAR));
 }
 
 /** Finds ways a bit at a time, in turn with the rest of the crew. */
@@ -177,11 +182,12 @@ export class Robot {
     if (by?.alive && by !== p) this.note(by.body);
     this.gun = this.pick(by);
   }
-  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick. */
+  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.marker.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
     if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
-    return this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4)) ? G.PISTOL : G.STANDARD;
+    if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4))) return G.PISTOL;
+    return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.STANDARD;
   }
   private last(t: Trace | null) { this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */
@@ -384,7 +390,7 @@ export class Robot {
       // On to find the way or to see who it is, and off now and then so as not to be seen. With the Sniper the scope does for a fight, or holding a spot.
       if (--this.dwell <= 0) { this.dwell = G.ticks(this.r(3, 8)); this.torch = this.chance(0.75 - 0.4 * this.temper.patient); }
       const scoped = this.gun === G.SNIPER && (foe?.alive || this.waiting);
-      if (!scoped && (this.torch || foe?.alive)) light = K.LIGHT;
+      if (!scoped && (this.torch || foe?.alive)) light = K.LIGHT | K.bright(G.LEVEL);
     }
     return K.tidy({ b: k.b & ~K.ITEM | K.holding(hand) | light, side: side * Math.cos(a) + fwd * Math.sin(a), fwd: fwd * Math.cos(a) - side * Math.sin(a), yaw: h.yaw, pitch: h.pitch });
   }

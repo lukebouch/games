@@ -67,6 +67,22 @@ test('the Pistol runs faster, and moving loosens its aim less', () => {
   for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.STANDARD) * G.GUNS[G.STANDARD].tight);
   assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.STANDARD) / 2);
 });
+test('the Machine Gun walks slower, fires faster, and heats less a ball', () => {
+  const w = make(() => {}), b = P.newBody(-9, 0, 0), c = K.tidy({ ...K.IDLE, fwd: 1, yaw: E });
+  for (let i = 0; i < 30; i++) P.step(w, b, c, G.MACHINE);
+  close(b.vx, G.RUN * G.GUNS[G.MACHINE].pace, 0.01); assert.ok(b.vx < G.RUN * 0.7);
+  const stood = { ...P.newBody(0, 0, 0), ground: true }, burst = (gun: G.Gun, n: number) => {
+    const m = P.newMarker(gun), k = { ...K.IDLE, b: K.FIRE | K.holding(gun) };
+    let shots = 0;
+    for (let i = 0; i < n; i++) if (P.trigger(m, k, stood)) shots++;
+    return { m, shots };
+  };
+  const mg = burst(G.MACHINE, 60), st = burst(G.STANDARD, 60);
+  assert.ok(mg.shots >= st.shots * 2, `${mg.shots} against ${st.shots}`);
+  assert.ok(mg.m.heat < st.m.heat && mg.m.heat > 0);
+  assert.ok(G.GUNS[G.MACHINE].hopper >= 3 * G.HOPPER);
+  assert.equal(K.gunOf(K.gunBits(G.MACHINE)), G.MACHINE);
+});
 
 test('water slows, and going off things falls', () => {
   const w = make(k => { k.dig(-10, -10, 10, 10, -1); k.water(-10, -10, 10, 10, -0.6); k.box(2, 3, 2, '#fff', -8, -1, 0); }), b = P.newBody(-8, 2, 0);

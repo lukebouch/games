@@ -1,5 +1,5 @@
 // Games load when they are picked. What happens when that is slow, or goes wrong.
-import { create, drawn, endMatch, expect, join, pick, start, test, told, watch, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, hold, join, pick, start, test, told, until, watch, type Guest } from './kit.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
 /** Holds up a game's files until told to let them through. */
@@ -35,6 +35,23 @@ test('a match that starts first is caught up on, and missed by nobody', async ({
   for (const g of go) g();
   for (const g of [guest, fan]) { await drawn(g); await expect(loading(g)).toHaveCount(0); }
   await expect(guest.page.locator('#howto')).toContainText('How to play Boom Party');
+});
+
+test('a rematch that starts while it loads is the one played, and still is after a reconnect', async ({ visit }) => {
+  const host = await visit('Host'), guest = await visit('Guest'), go = await slow(guest), sent: unknown[] = [];
+  guest.page.on('websocket', ws => ws.on('framesent', f => { const m = JSON.parse(String(f.payload)); if (m.t === 'input') sent.push(m.match); }));
+  await join(guest, await create(host));
+  await pick(host, 'Boom Party'); await start(host, [host, guest]);
+  await endMatch(host); await start(host, [host, guest]);
+  await expect(loading(guest)).toBeVisible();
+  go();
+  const drives = async () => { await drawn(guest); const at = sent.length; await until(guest, s => sent.length > at && s.own?.ack > 0, () => hold(guest, ['KeyD'], 100)); };
+  await drives();
+  guest.room = guest.last = null;
+  await guest.page.evaluate(() => (window as any).dropAll());
+  await told(guest, () => guest.room && guest.last, 'back');
+  await drives();
+  expect([...new Set(sent)]).toEqual([2]);
 });
 
 test('one that takes very long comes back in afresh', async ({ visit }) => {

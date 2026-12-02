@@ -278,7 +278,7 @@ test('over a match each has a way of playing of its own, which changes, and team
 });
 
 test('on every map some lives are played with the Sniper, fought from further off, and they still splat people with it', async () => {
-  const far = [0, 0, 0], ticks = [0, 0, 0], lives = [new Set<string>(), new Set<string>(), new Set<string>()], splats = [0, 0, 0];
+  const far = [0, 0, 0, 0], ticks = [0, 0, 0, 0], lives = G.GUNS.map(() => new Set<string>()), splats = [0, 0, 0, 0];
   for (const [map] of MAPS.entries()) for (const seed of [2, 3]) {
     const w = worldOf(map);
     await learn(w);

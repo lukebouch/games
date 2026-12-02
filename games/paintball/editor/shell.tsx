@@ -9,7 +9,7 @@ import { folded, keepFolded } from './panels.ts';
 import { typing, type PlanCanvas } from './plan.tsx';
 import { snap, stepFor } from './snap.ts';
 import { onSeams, panels, views } from './seams.ts';
-import { line } from './text.ts';
+import { arePieces, line } from './text.ts';
 import { TouchBar } from './touch-bar.tsx';
 import { STOREYS, known, type Editor } from './store.ts';
 
@@ -156,7 +156,7 @@ function keys(ed: Editor, inDialog: () => boolean, show: (d: Dialog) => void, fo
     let ps: Placed[] = ed.clip;
     if (text.trim()) try {
       const v = JSON.parse(`[${text.trim().replace(/,\s*$/, '')}]`).flat();
-      if (v.every((p: Placed) => typeof p?.piece === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z))) ps = v;
+      if (arePieces(v)) ps = v;
     } catch { /* not pieces: what was copied here, if anything */ }
     if (!ps.length) return ed.say('There is nothing to paste.');
     // Onto the pointer if it is on the plan, or else beside where they were.

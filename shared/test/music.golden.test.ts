@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as M from '../music.ts';
-import '../../games/off-beat/music.ts';
 import '../../games/repo-derby/music.ts';
 import '../../games/hung-out-to-dry/music.ts';
 
@@ -15,7 +14,6 @@ const GOLDEN: Record<Exclude<M.Mode, 'skirmish' | 'skirmishEnd'>, string> = {
   battle: 'e1eb9f913973270e',
   duel: '38a5ca0c971c1e4b',
   hurry: 'a73bde67f01add9a',
-  brawl: '43e1db842a687d5d',
   win: '6fb58cfbc0b5ee24',
   champ: '7086aee25f3df488',
   draw: 'c1c5d5ccbe4f8dd0',

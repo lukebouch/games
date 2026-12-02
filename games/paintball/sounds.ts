@@ -15,6 +15,11 @@ export const snipe = (vol: number) => ({ t, out, tone, hiss, noise }: Kit) => {
   tone({ wave: 'triangle', from: 1100, to: 110, t, len: 0.13, vol: vol * 0.4, out }); tone({ wave: 'sine', from: 150, to: 50, t, len: 0.18, vol: vol * 0.5, out });
   hiss(noise, t, 0.2, vol * 0.26, out, ['bandpass', 3200, 500]);
 };
+/** The machine gun's: short and low, so a stream of them doesn't grate. */
+export const rattle = (vol: number) => ({ t, out, tone, hiss, noise }: Kit) => {
+  tone({ wave: 'triangle', from: 480, to: 130, t, len: 0.045, vol: vol * 0.28, out }); tone({ wave: 'sine', from: 170, to: 80, t, len: 0.06, vol: vol * 0.36, out });
+  hiss(noise, t, 0.04, vol * 0.16, out, ['bandpass', 1900, 900]);
+};
 /** A grenade leaves the hand, and goes off. */
 export const toss = (vol: number) => ({ t, out, hiss, noise }: Kit) => { hiss(noise, t, 0.16, vol * 0.2, out, ['bandpass', 500, 1500]); };
 export const boom = (vol: number) => ({ t, out, tone, hiss, noise, crunch }: Kit) => {

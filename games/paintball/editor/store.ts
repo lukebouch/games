@@ -125,3 +125,5 @@ export class Editor {
 /** The working level, kept in this browser so that it is there next time. The editor works without it. */
 export function save(l: Level) { try { localStorage.setItem(SAVE, write(l)); } catch { /* private window, or full */ } }
 export function saved(): string | null { try { return localStorage.getItem(SAVE); } catch { return null; } }
+/** Keeps a working level that couldn't be read, which the next change would save over. */
+export function keep(text: string) { try { localStorage.setItem(SAVE + ':unread', text); } catch { /* private window, or full */ } }

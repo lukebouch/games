@@ -166,10 +166,10 @@ test('your own chicken answers at once and is hardly ever corrected, on good and
 test('controls cannot be sped up, replayed or left held down forever', () => {
   const box = new Inbox(P.IDLE), right = { dx: 1, dy: 0, f: false };
   for (let i = 1; i <= 500; i++) box.push(i, right);
-  assert.equal(box.next().dx, 1); assert.equal(box.ack, 1);
+  assert.equal(box.next().dx, 1); assert.equal(box.ack, 481);
   for (const bad of [1, 0, -1, 1.5, NaN, '9', null, 2 ** 60]) box.push(bad, right);
-  let n = 1; while (box.ack < 20 && n < 100) { box.next(); n++; }
-  assert.equal(box.ack, 20);
+  let n = 1; while (box.ack < 500 && n < 100) { box.next(); n++; }
+  assert.equal(box.ack, 500);
   for (let i = 0; i < 40; i++) box.next();
   assert.deepEqual(box.next(), P.IDLE);
 });

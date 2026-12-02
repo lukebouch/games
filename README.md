@@ -6,6 +6,7 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
+- For a TV, open `/tv` once in its browser (a Fire TV Stick's Silk works) and bookmark it. It shows a 4-letter code, which stays the same from night to night. Anyone in a room chooses Show on TV in the lobby and types it, and the TV follows that room, as a spectator, until it closes or Stop showing is pressed; then it shows its code again. Any press of the remote goes full screen. It keeps trying to reach the server, and reloads itself onto a new version. Spectators' screens stay awake (over `https` only) and hide the pointer when it stops moving.
 - The host chooses a game, sets it up, and can end a match, switch games, or (from the lobby) make someone else the host. Anyone can leave partway through a match, which carries on without them. Sound has sliders for music and effects, remembered for each game and for the lobby. M and N turn either off and back on.
 - Join call starts talking with everyone else in the room's call, which lasts from game to game until you hang up or leave. J, or Mic on, mutes you. During a call, Sound has a slider for each other person in it, which changes only what you hear and is remembered by their name. Browsers send the sound straight to each other (WebRTC, in `shared/client/voice.ts`), so each can see the others' network address, and the server only introduces them. Public STUN servers help them find each other, and nothing is relayed, so some networks can't connect. Microphones need `https` or `localhost`. Spectators aren't in the call.
 - Xbox controllers plugged in over USB work on Windows and Mac: click into the page and press any button. Outside a match the stick moves, A selects, B goes back, and LB and RB change a setting. Browsers only allow controllers on `https` or `localhost`, and each player needs their own browser.
@@ -57,17 +58,6 @@ Competitive mini golf. Everyone putts at once, balls knock each other around, an
 - Levels are one data file each. See [adding a level](games/divot-derby/levels/README.md).
 - Rules and the host's options (`SETTINGS`) are in `games/divot-derby/rules.ts`; ball physics in `physics.ts`.
 
-## Off Beat
-
-<img src="games/off-beat/icon.svg" width="64" height="64" alt="">
-
-A brawl between percussion instruments on a drum machine. Moves only count on the beat, and each section of the song changes the floor.
-
-- WASD steps, arrows strike, Space blocks. A block stops a strike, stepping into someone shoves them through a block, and a strike stops a shove. Pressing off the beat trips you; resting is safe. Staying on the beat earns a solo strike.
-- Controller: D-pad or stick steps, face buttons strike, bumpers block. Touch: two pads and Block.
-- Everyone's moves for a beat happen together once all have arrived, or 0.2 seconds after its window shuts. Browsers report when a key went down, so ping doesn't change a verdict.
-- The soundcheck moves your beat if you are steadily early or late, such as on Bluetooth. `[` and `]` move it by hand.
-- Songs are in `games/off-beat/music.ts`. Rules, section set lists, and the host's options (`SETTINGS`) are in `games/off-beat/rules.ts`.
 
 ## Pecking Order
 
@@ -117,26 +107,12 @@ Tow trucks on a looping track fight over one prized wreck. Only laps completed w
 - W gas, S brake, A/D steer, Space fires the hook, Shift (or K or X) drifts, and letting go burns the gas that built up. T switches to pointing where to go. The view follows you but never turns.
 - Controller: left stick steers, RT gas, LT brake, X or LB hook, RB or Y drift. Touch: left thumb steers with the gas always on, and there are Hook and Drift buttons.
 - A loose wreck is hooked at once. A towed one takes a line that holds for 0.9 seconds, so it can be outrun or swung away. A thief is safe for 5 seconds (longer in a crowd) and the victim can't fire for 4.
-- A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on.
+- A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on, with 5 seconds to come back if they drop out.
 - Robots fill empty seats and give them up to people. Alone without them, it's a time trial.
 - Songs are in `games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
 - Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a truck belongs in `physics.ts`.
 - Tracks are one data file each. See [adding a track](games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
 
-## Short Circuit
-
-<img src="games/short-circuit/icon.svg" width="64" height="64" alt="">
-
-Toy cars race round one room, seen whole from straight above. Batteries drain, and anyone but the leader can turn out the lights.
-
-- W or up drives, A/D or left and right steer (relative to your car), S or down brakes. Hold Space to drift, which fills your boost, and Shift or E to use it. H or a click honks. Your car has the white ring.
-- Controller: left stick steers, A, RT drives, B, LT brakes, X, RB drifts, Y, LB boosts, D-pad up honks.
-- Touch: the left thumb steers and pulls back to brake, the car drives itself, and the right thumb drifts and boosts.
-- Green pads charge but drag. Bumping someone takes some of their charge. A flat battery means a crawl, not the end. Drafting halves the drain.
-- A switch darkens the room for 7 seconds, leaving headlights. Steals double, the leader can't reach it, and whoever hit it gets long beams. It then rests for 18 seconds.
-- Bots fill the grid, drive for anyone who drops, and hand their car to latecomers. Alone with no bots it is a time trial.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a car belongs in `physics.ts`.
-- Rooms are one data file each. See [adding a track](games/short-circuit/tracks/README.md). Rules and the host's options (`SETTINGS`) are in `rules.ts`; lighting is in `scene.ts` and `light.ts`.
 
 ## Hand-Me-Downs
 
@@ -174,12 +150,13 @@ Paintball, in first or third person, over five blocky maps full of tunnels, roof
 - Click the game to play. WASD moves, the mouse looks, click fires, Space jumps, C or Shift crouches, R reloads, 1 to 3 or Q select from the hotbar (1 is the gun, 2 grenades, 3 sentries, and 1 again switches guns while there is a choice), right-click or F uses it (guns zoom in, grenades are thrown, sentries are placed), hold Tab for scores while playing. V goes from first person to third person, then to facing yourself, and round again (`behind.ts`). Zooming in is always first person, and balls always leave from your eye, so the crosshair moves to where one would land. Esc opens the menu, which has look speed, field of view and what you wear (Pro, Trooper or Rookie, kept on that device and seen by everyone; robots each wear one by their id); `[` and `]` change look speed while playing.
 - Controller: sticks move and look, RT fires, A jumps, B crouches, LT uses the selected item, LB selects the next, X reloads, Down changes the view, Y shows scores, the Menu button opens the menu, where left and right change what you wear. Touch: drag on the left to move and on the right to look, with buttons for the rest.
 - Each life has one gun, the standard or the sniper (`GUNS` in `rules.ts`), chosen in the countdown, while out, or until you fire or first leave your base (without teams, until your shield is gone). While out you watch whoever splatted you.
+- Someone whose connection drops stays in play for `GRACE` (5 seconds, over a whole life), standing still, and can be splatted. They let go of a flag or the helicopter and don't hold the hill. Back in time, they carry on. After that the life is over, without a splat or an out, and they come back after the usual wait. Leaving the game takes them out at once.
 - Without teams everyone comes in at places all over the map (`free-for-all-spawn`), and nobody starts in a base. On teams each side comes in inside its base (`spawn-base`). Only that side can enter it, or anyone without teams, and no paint gets in or out. Every 3 splats in a row earn a grenade and every 10 a sentry (`gear.ts`), which the server alone runs. A sentry lasts 90 seconds, its splats don't add to the streak, and it can't be put near its own side's others or the other side's base. Robots only use the marker.
 - In Capture the Flag (`flags.ts`), touch the other side's flag to take it and bring it to your own stand, with your own flag there, to score. A carrier who is splatted, leaves or goes into a base drops it. Its own side sends it home by touching it, and it goes by itself after 20 seconds. Everyone sees where both flags are. Score to win is a fifth of the number chosen: 2, 5 or 10.
 - On teams one helicopter (`copter.ts`) lands on the map's pad (`helipad`) after 30 seconds, unless the host turns it off. Hold E, Left or Right on a controller, or Fly on touch beside it to get in, and again to get out. Space and C go up and down. Its pilot keeps the gun they came with and nothing else. It is moved in `physics.ts` like a player, as the body of its pilot, and burns fuel (40 seconds) whenever it is flown off its pad. Splatting the pilot drops it for anyone to take. Each hit on the hull makes it answer slower, stray and drift more (`harm` in `physics.ts`, `HARM` and `WILD` in `rules.ts`). After 8 it flies out of control until it crashes, and after 10, or out of fuel, it has no power and sinks. It keeps 20 metres from the other side's base, and so does its paint. Splats from it don't add to the streak, and it doesn't hold the hill. Robots fight over it and shoot at it, but don't fly. Its numbers are in `rules.ts`.
 - The host can make it night (`time` in `rules.ts`). Lanterns (`Kit.lantern`, `bracket`, `hang`, `post`) hang on every map and are lit only then. T, or Up on a controller, turns on a flashlight others can see, 4 takes out thermal binoculars, zooming the standard turns on its light, and the sniper's scope has night vision. What can be made out in the dark is in `night.ts`, and how it looks in `scene.ts`.
 - How far a ball may stray depends on stance, speed, zoom and barrel heat (`looseOf` and `spreadOf` in `physics.ts`, numbers in `rules.ts`), and the crosshair shows it. Zoom is part of each control, so both sides agree on it.
-- Balls are real and take time to arrive. The server tests them against where everyone was 0.1 seconds earlier, because that is where browsers draw them: keep `REWIND` in `match.ts` and `BEHIND` in `arena.ts` the same.
+- Balls are real and take time to arrive. Browsers draw everyone else `BEHIND` (in `rules.ts`) in the past, plus however long the network takes, and say with their controls which moment that was. The server tests balls against where everyone was then, from `REWIND` to `MOST_REWIND` in `match.ts`, following what each browser says only slowly. Grenades, sentries and robots have no lag, so theirs is always `REWIND`.
 - Each browser runs its own player ahead of the server (`predict.ts`), so anything that moves a player or a ball belongs in `physics.ts`. What the two say to each other is in `protocol.ts`.
 - It draws with three.js. `client.ts` loads `arena.ts` and all it imports the first time the game is opened. Nothing else may import `arena.ts`, `scene.ts` or three.js, or everyone would download them.
 - Robots (`robot.ts`) play by the same physics and rules, and see, hear and turn like people. By default three join someone who is alone. They find their way with `nav.ts`, which is slow to work out, so a match does it a few milliseconds at a time and keeps it for every room. `bot.ts` is only for tests.

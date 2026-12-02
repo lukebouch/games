@@ -12,6 +12,7 @@ import { picks } from './memory.ts';
 import { HomeTip } from './home.tsx';
 import type { Session } from './session.ts';
 import type { Talk, Voice } from './voice.ts';
+import { CastTv } from './tv.tsx';
 
 /** What the lobby draws from. Its parts are only drawn once there is a room. */
 type In = { s: Session; room: RoomView };
@@ -30,6 +31,7 @@ export const Party = ({ s, room, v }: In & { v: Voice }) => <>
   <div id="invite">
     <p>Room code<span id="crowd">{crowd(room)}</span></p><div class="tiles" id="bigcode"><Tiles code={s.code} /></div>
     <Copy id="copy" link={() => inviteLink(s.code)}>Copy invite link</Copy><Copy id="copywatch" link={() => watchLink(s.code)}>Copy spectator link</Copy>
+    {!s.spectating && <CastTv s={s} />}
   </div>
   <ul id="seats" aria-label="Players">
     {room.players.map(p => <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />)}

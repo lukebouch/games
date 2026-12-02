@@ -339,12 +339,12 @@ test('a king who is gone for good no longer holds anything', () => {
 
 // ---- Coming and going
 
-test('a disconnected player is off the field, and comes back with controls numbered from 1', () => {
+test('a disconnected player is away but still there, and comes back with controls numbered from 1', () => {
   const { m, go, leave, join } = setup(3);
   go({}, 30);
   leave(2); go({}, 5);
   let v = m.view().players[1];
-  assert.deepEqual([v.f, v.p], [K.AWAY, undefined]);
+  assert.ok(v.f & K.AWAY && v.f & K.ALIVE && v.p);
   m.input(2, { a: 'run', k: [packed(50)] }); go(); assert.equal(m.viewFor(2).ack, 0);
   const life = v.life;
   join(2); go({ 2: { fwd: 1 } });
@@ -362,15 +362,14 @@ test('taking over in another tab restarts the numbering and nothing else', () =>
   go(); assert.equal(m.viewFor(1).ack, 1);
 });
 
-test('leaving and coming back mid-life changes nothing, so a refresh is no use', () => {
+test('leaving and coming back in time changes nothing, so a refresh is no use', () => {
   const { m, go, put, leave, join } = setup(2), p = put(2, 5, 5);
-  Object.assign(p, { shield: 30 }); p.marker = { ...P.newMarker(), ammo: 3, reload: 40 };
-  const was = structuredClone({ body: p.body, marker: p.marker });
-  leave(2); go({}, 300); m.view();
-  assert.ok(!p.alive && !m.viewFor(2).me);
+  go(); Object.assign(p, { shield: 30 }); p.marker = { ...P.newMarker(), ammo: 3 };
+  const { x, y, z } = p.body;
+  leave(2); go({}, 20); m.view();
   join(2);
-  assert.deepEqual({ body: p.body, marker: p.marker }, was);
-  assert.deepEqual([p.alive, p.shield, p.life], [true, 30, 1]);
+  assert.deepEqual([p.body.x, p.body.y, p.body.z, p.marker.ammo], [x, y, z, 3]);
+  assert.deepEqual([p.alive, p.shield, p.life], [true, 10, 1]);
   assert.ok(!m.view().events.some(e => e.e === 'back'));
   leave(2); leave(2); join(2); join(2); assert.equal(p.life, 1);
 });
@@ -446,7 +445,7 @@ test('a team that is gone ends the match for those still here, one only disconne
   const { m, go, leave, remove, join, end } = setup(4), red = ids(m, 0);
   m.tally = [5, 0];
   for (const id of red) leave(id);
-  go({}, 300); assert.equal(m.phase.name, 'play');
+  go({}, G.GRACE + G.ticks(m.settings.respawn) + 1); assert.equal(m.phase.name, 'play');
   join(red[0]); go(); assert.ok(m.find(red[0])!.alive);
   remove(red[1]); assert.equal(m.phase.name, 'play');
   remove(red[0]); assert.equal(m.phase.name, 'over');

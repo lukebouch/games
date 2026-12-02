@@ -69,6 +69,8 @@ export type HouseOptions = {
   /** A crate in a corner. */
   inner?: boolean;
   floor?: string;
+  /** A flat roof's colour, if not the floors', and how high its parapet is. Over 1.15 it can't be jumped onto. */
+  deck?: string; parapet?: number;
 };
 export type KitOptions = {
   name: string; w: number; d: number;
@@ -344,8 +346,8 @@ export class Kit {
       if (f === 0 && inner && Math.min(w, d) > 5) this.crate(x + (was === 'e' ? -1 : 1) * (w / 2 - 1.1), z + (was === 'n' ? 1 : -1) * (d / 2 - 1.1), 1.1, base);
       if (!last) this.slab([x0, z0, x1, z1], y + FLOOR, floor, holes);
       else if (r === 'flat') {
-        this.slab([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, floor, holes, 0.3);
-        this.railing([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, gaps, 0.8, c, 0.3);
+        this.slab([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, o.deck ?? floor, holes, 0.3);
+        this.railing([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, gaps, o.parapet ?? 0.8, c, 0.3);
       }
     }
     const y = base + fl * FLOOR;

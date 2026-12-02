@@ -1,5 +1,6 @@
 // What a piece for a level is. Pieces are built round 0, 0 on ground at 0, with their front to the south, and put down turned by quarters.
 import type { Kit, Opening, Side } from '../kit.ts';
+import type { GROUPS } from './groups.ts';
 
 export type Field =
   | { kind: 'number'; is: number; min: number; max: number; step: number }
@@ -27,7 +28,6 @@ type Values<F extends Fields> = { [K in keyof F]: F[K]['is'] };
 export type Layer = 'ground' | 'underground' | 'both' | 'marker';
 /** In the order they are built, so that what order a level lists them in matters only within one. */
 const PHASES = ['Landforms', 'Terrain and water', 'Underground', 'Connectors'];
-export const GROUPS = ['Buildings', 'Building parts', 'Furniture', 'Walls and forts', 'Getting about', 'Cover and props', 'Nature and rock', 'Landforms', 'Terrain and water', 'Underground', 'Connectors', 'Mine and sewer dressing', 'Lights', 'Landmarks', 'City', 'Gameplay markers'] as const;
 export type Piece = {
   id: string; name: string; group: typeof GROUPS[number]; layer: Layer;
   fields: Fields;

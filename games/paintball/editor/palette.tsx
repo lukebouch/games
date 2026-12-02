@@ -1,6 +1,7 @@
 // The library along the bottom: a picture of every piece, by group, to click and then put down, or to drag into a view.
 import { useEffect, useState } from 'preact/hooks';
-import { GROUPS, PIECES } from '../pieces/index.ts';
+import { PIECES } from '../pieces/index.ts';
+import { GROUPS } from '../pieces/groups.ts';
 import { part } from '../../../shared/client/load.ts';
 import { dragPiece, setDragging } from './plan.tsx';
 import type { Editor } from './store.ts';

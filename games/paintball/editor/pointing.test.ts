@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { History, carry, duplicate, type Doc } from './doc.ts';
-import { WheelKind, around, combine, hull, takes, touches, type Pt } from './pointing.ts';
+import { around, combine, hull, takes, touches, type Pt } from './pointing.ts';
+import { WheelKind } from '../wheel.ts';
 
 const diamond: Pt[] = hull([[0, -5], [5, 0], [0, 5], [-5, 0], [0, 0]]);
 test('a marquee takes what it touches, but not what it is drawn within', () => {

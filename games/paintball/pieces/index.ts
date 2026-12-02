@@ -3,4 +3,4 @@ import './buildings.ts';
 import './outdoors.ts';
 import './underground.ts';
 import './city.ts';
-export { GROUPS, PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';
+export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';

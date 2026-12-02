@@ -234,7 +234,7 @@ test('a reconnecting player is sent the map again and their inputs restart; a la
 });
 
 test('junk from a browser is ignored', () => {
-  const { room, ps, input } = setup(2), queue = () => (ps[0].inbox as any).queue;
+  const { ps, input } = setup(2), queue = () => (ps[0].inbox as any).queue;
   for (const junk of [null, undefined, 'x', 5, [], {}, { seq: 'a' }, { seq: 1.5 }]) input(1, junk);
   input(99, { seq: 1, dx: 1, dy: 0, a: true });
   assert.equal(queue().length, 0);

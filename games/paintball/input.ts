@@ -46,7 +46,8 @@ export class Input {
   lamps = 0;
   /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
   private get scoped() { return this.zoom && isGun(this.item); }
-  private wheels = new WheelKind(); private spun = 0;
+  /** The wheel's kind and part-scrolled amount, and its steps toward brighter not yet applied. */
+  private wheels = new WheelKind(); private spun = 0; private dial = 0;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
   choosing = true; only = false;
   /** At the stick of the helicopter. */
@@ -92,7 +93,7 @@ export class Input {
     document.addEventListener('mousedown', e => { if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
     document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse = false; else if (e.button === 2) this.sighting = false; }, { signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
-    // At night the wheel makes the light in use brighter or dimmer, scrolling down for brighter unless they chose up: a notch a step, or a good push on a trackpad.
+    // At night the wheel makes the light in use brighter or dimmer, or turns it off past the dimmest and on again from off, scrolling down for brighter unless they chose up: a notch a step, or a good push on a trackpad.
     document.addEventListener('wheel', e => {
       if (!this.locked && !(this.mousing && e.target === canvas)) return;
       e.preventDefault();
@@ -105,8 +106,7 @@ export class Input {
       const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
-      const key = this.scoped && this.prefs.scopeLight ? 'gunLevel' : 'torchLevel';
-      this.set({ [key]: lim(this.prefs[key] + steps, [0, LEVELS - 1]) });
+      this.dial += steps;
     }, { passive: false, signal });
     addEventListener('keydown', e => {
       const k = MOVE[e.code];
@@ -234,6 +234,13 @@ export class Input {
     // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was.
     const scoped = this.scoped;
     if (flick && this.active && this.night) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
+    // The wheel runs from off through each brightness, so a light turns off below the dimmest and on at the dimmest from off. Looking down a gun, it works the gun's light.
+    if (this.dial && this.active && this.night) {
+      const key = scoped ? 'gunLevel' : 'torchLevel', on = scoped ? this.prefs.scopeLight : this.light;
+      const was = on ? this.prefs[key] : -1, at = lim(was + this.dial, [-1, LEVELS - 1]);
+      if (at !== was) { if (!scoped) this.light = at >= 0; this.set(at < 0 ? (scoped ? { scopeLight: false } : {}) : { [key]: at, ...(scoped ? { scopeLight: true } : {}) }); }
+    }
+    this.dial = 0;
     this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
     b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };

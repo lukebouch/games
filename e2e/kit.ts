@@ -3,11 +3,12 @@ import { test as base, expect, type Browser, type BrowserContext, type BrowserCo
 import type { RoomView, Wire } from '../shared/protocol.ts';
 import { Views } from '../shared/client/views.ts';
 import { wire as paintball } from '../games/paintball/protocol.ts';
+import { wire as hungOutToDry } from '../games/hung-out-to-dry/wire.ts';
 
 export { expect };
 type Seen = { view: any; own: any };
 /** The games whose views travel in another shape: what a guest has seen is as the game's screen is handed it. */
-const WIRES: Record<string, Wire> = { paintball };
+const WIRES: Record<string, Wire> = { paintball, 'hung-out-to-dry': hungOutToDry };
 /** One person's browser. */
 export type Guest = {
   page: Page; ctx: BrowserContext; name: string;

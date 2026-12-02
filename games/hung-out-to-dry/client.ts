@@ -4,6 +4,7 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import * as G from './rules.ts';
 import { tutorial } from './tutorial.ts';
+import { wire } from './wire.ts';
 import art from './art.svg';
 import type { Context, Screen } from '../../kit/game.ts';
 import { mount } from '../../kit/ui/mount.ts';
@@ -51,4 +52,4 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   };
 }
 
-export const hungOutToDry = G.GAME.client({ art, tutorial, open });
+export const hungOutToDry = G.GAME.client({ art, tutorial, open, wire });

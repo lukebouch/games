@@ -148,13 +148,13 @@ export const tutorial = (s: G.Settings): Tutorial => {
   return {
     goal: `You have ${plural(s.minutes, 'minute')}. Collect laundry on your clothesline and fly it through the hoop. ${teams ? 'The team' : 'The player'} who delivers the most wins.`,
     controls: [
-      ['Steer', '[W] [A] [S] [D] or the arrow keys. [W] goes up.'],
+      ['Steer', '[W] [A] [S] [D] or the arrow keys. [W] goes up and [S] goes down.'],
       ['Boost', 'Hold [Shift].'],
       ['Fire a clothespin', '[Space]'],
       ['Barrel roll', '[Q] or [E].'],
-      ['Options', '[I] swaps up and down. [T] turns mouse steering on and off. With it on, click to fire and right-click to boost.'],
-      ['Controller', 'The left stick steers. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
-      ['Touch', 'Drag on the left to steer. The buttons on the right are Boost, Pin and Roll.'],
+      ['Options', '[I] swaps up and down, and so does the ⚙︎ menu. [T] turns mouse steering on and off. With it on, click the game and it holds the mouse. Move the crosshair to steer, click to fire and right-click to boost. [Esc] lets the mouse go.'],
+      ['Controller', 'The left stick steers. Push up to climb and pull down to dive. A or RT boosts. X fires. LB, RB or B rolls. The Menu button swaps up and down.'],
+      ['Touch', 'Drag on the left to steer. Drag up to climb and down to dive. The buttons on the right are Boost, Pin and Roll.'],
     ],
     chapters: [
       { title: 'Laundry', steps: [
@@ -172,7 +172,7 @@ export const tutorial = (s: G.Settings): Tutorial => {
         { title: 'Barrel roll', text: 'Clothespins miss you while you roll. You also slide a little to the side.', picture: roll },
         { title: 'Don’t crash', text: `If you hit a mountain, a house or the bridge, you drop your whole line. You come back after ${G.OUT} seconds, and nobody can cut your line for the next ${G.SHIELD}. You can skim the sea, and slide over gentle hills.`, picture: crash },
       ] },
-      ...(teams ? [{ title: 'Teams', steps: [{ title: 'Red and Blue', text: 'Planes are painted in their team’s color. You can’t cut your own team’s lines. Everything your team delivers counts together.', picture: sides }] }] : []),
+      ...(teams ? [{ title: 'Teams', steps: [{ title: 'Red and Blue', text: 'Planes are painted in their team’s color. You can’t cut your own team’s lines. Everything your team delivers counts together. If the teams would be uneven, a robot joins the smaller one.', picture: sides }] }] : []),
     ],
     tips: [
       'Your line always hangs to your right. Turn left to keep it away from someone on that side.',

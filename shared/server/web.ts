@@ -15,8 +15,14 @@ export function buildOf(dist = DIST) {
 /** Nobody may remember that something wasn't there: the next version may have it. */
 const say = (res: FastifyReply, code: number, text: string) => res.code(code).header('cache-control', 'no-store').type('text/plain; charset=utf-8').send(text);
 
-/** Anyone's address is worked out from the request itself, in limits.ts: Fastify isn't told to trust a proxy. */
-export async function web(dist = DIST) {
+/** Only from inside the container: visitors, the tunnel and Caddy all arrive through Docker's port, from another address. */
+const INSIDE = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
+
+/**
+ * Anyone's address is worked out from the request itself, in limits.ts: Fastify isn't told to trust a proxy.
+ * `status` answers GET /status, which the deploy asks to find out whether anyone is still playing.
+ */
+export async function web(dist = DIST, status?: () => object) {
   // A request has no body, and has to arrive in good time. An idle connection is let go as quickly as Node would.
   const app = fastify({
     bodyLimit: 1024, requestTimeout: 30_000, keepAliveTimeout: 5000, exposeHeadRoutes: true,
@@ -29,6 +35,10 @@ export async function web(dist = DIST) {
     allowedPath: path => PAGE.test(path) || BUILT.test(path),
     setHeaders: (res, path) => { res.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'); },
   });
+  // The page for a TV, at an address short enough to type with a remote.
+  app.get('/tv', (_req, res) => res.header('cache-control', 'no-cache').sendFile('/index.html'));
+  app.get('/tv/', (_req, res) => res.redirect('/tv'));
+  if (status) app.get('/status', (req, res) => INSIDE.test(req.socket.remoteAddress ?? '') ? res.header('cache-control', 'no-store').send(status()) : say(res, 404, 'Not found'));
   app.setNotFoundHandler((req, res) => {
     const unbuilt = req.method === 'GET' && PAGE.test(req.url.split('?')[0]);
     return unbuilt ? say(res, 500, 'Run npm run build first') : say(res, 404, 'Not found');

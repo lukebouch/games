@@ -104,15 +104,27 @@ export async function start(host: Guest, everyone: Guest[] = [host]) {
   await hit(host, host.page.locator('#start'));
   for (const g of everyone) await told(g, () => g.room!.matches === n + 1 && g.last, 'the match started');
 }
+/** Both clicks from inside the page. On a CI machine a trip to it and back takes three seconds, by when the button no longer waits for the second. */
+async function pressTwice(b: Locator) {
+  const asked = await b.evaluate(async (e: HTMLElement) => {
+    e.click();
+    const end = performance.now() + 2500;
+    while (e.textContent !== 'End for everyone?' && performance.now() < end) await new Promise(r => setTimeout(r, 10));
+    const text = e.textContent;
+    if (text === 'End for everyone?') e.click();
+    return text;
+  });
+  expect(asked).toBe('End for everyone?');
+}
 /** It takes a second click, so nobody does it by mistake. */
 export async function endMatch(host: Guest) {
   const b = host.page.locator('#endmatch');
   await expect(async () => {
     // It only waits three seconds for the second click, which a browser that is busy drawing can miss.
     // Pressed without waiting for a moment when nothing on the page is moving, which such a browser may not have.
-    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await b.dispatchEvent('click'); await expect(b).toHaveText('End for everyone?', { timeout: 1000 }); await b.dispatchEvent('click'); }
+    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await (process.env.CI ? pressTwice(b) : (async () => { await b.dispatchEvent('click'); await expect(b).toHaveText('End for everyone?', { timeout: 1000 }); await b.dispatchEvent('click'); })()); }
     expect(await b.isHidden() && host.room!.phase).toBe('setup');
-  }).toPass({ timeout: 40_000, intervals: [400] });
+  }).toPass({ timeout: process.env.CI ? 120_000 : 40_000, intervals: [400] });
 }
 
 /** How many different colors are in a picture of it, roughly. Something blank has one or two. */
@@ -141,7 +153,7 @@ export const painted = (g: Guest): Promise<number> => g.page.evaluate(() => new 
   for (let i = 0; i < d.length; i += 4) seen.add((d[i] >> 4 << 8) | (d[i + 1] >> 4 << 4) | d[i + 2] >> 4);
   done(seen.size);
 })));
-const WEBGL = ['paintball', 'hung-out-to-dry'];
+const WEBGL = ['paintball', 'hung-out-to-dry', 'jailbreak'];
 /** The game is on screen: something drawn on a canvas, or a page with things on it. */
 export async function drawn(g: Guest) {
   const stage = g.page.locator('#stage');
@@ -177,11 +189,14 @@ export async function finger(g: Guest, from: Spot, to: Spot, ms: number) {
 /** Where each button is in the standard layout. */
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, up: 12, down: 13, left: 14, right: 15, menu: 9 };
 export async function pad(g: Guest, held: (keyof typeof PAD)[], ms: number, [x, y]: Spot = [0, 0]) {
-  const set = (axes: number[], b: number[]) => g.page.evaluate(([a, b]) => (window as any).fakePad.set(a, b), [axes, b] as const);
-  await set([x, y, 0, 0], held.map(b => PAD[b]));
-  await g.page.waitForTimeout(ms);
-  await set([0, 0, 0, 0], []);
-  await g.page.waitForTimeout(80);
+  // Timed in the page: the page reads the controller once a frame, so each state lasts `ms` and a frame at least, and no longer.
+  // Timed from here, a slow machine's round trips held a press past the menus' first repeat, and one press stepped twice.
+  await g.page.evaluate(async ([axes, b, ms]) => {
+    const frame = () => new Promise(done => requestAnimationFrame(done));
+    const hold = async (ms: number) => { const end = performance.now() + ms; do await frame(); while (performance.now() < end); };
+    (window as any).fakePad.set(axes, b); await hold(ms);
+    (window as any).fakePad.set([0, 0, 0, 0], []); await hold(80);
+  }, [[x, y, 0, 0], held.map(b => PAD[b]), ms] as const);
 }
 /** Keeps at it until the server says it worked. */
 export async function until(g: Guest, worked: (s: Seen, id: number) => unknown, act: () => Promise<unknown>, seconds = 40) {

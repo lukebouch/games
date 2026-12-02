@@ -16,6 +16,8 @@ export type GameContext = {
   signal: AbortSignal;
   clock: (text: string) => void;
   hint: (text: string) => void;
+  /** Shown after the game's name in the top bar, such as the map being played. Empty for none. */
+  place: (text: string) => void;
   banner: (text: string) => void;
   /** Adds a line under the player list. */
   feed: (text: string) => void;

@@ -43,25 +43,28 @@ function state(t: ReturnType<typeof testMatch<ReturnType<typeof boomParty.start>
 }
 
 // Recorded from the match before anything was rounded for the view: what is sent may change, how the match plays may not.
-const PLAYED = [
-  '1144 Cinder wins! c4f096dfc14cf721',
-  '3282 Sprocket wins! ca00388cea302c51',
-  '2513 Sprocket wins! b59883ff890fa449',
-];
+const PLAYED = ['1144 Cinder wins!', '3282 Sprocket wins!', '2513 Sprocket wins!'];
 
-test('rounding what is sent leaves the match itself exactly as it was', () => {
+/** Plays every match through, taking views as the room does or not at all. The hash of every tick's state differs between machines, so it is only compared within one run. */
+function play(viewing: boolean) {
   const got: string[] = [];
   for (const { t, step } of matches()) {
     const h = createHash('sha256');
     for (let i = 0; !t.over && i < 60 * 400; i++) {
       step();
       // The room asks for a view every other tick, and each person's own part.
-      if (i % 2) { t.view(); for (const p of t.people) t.own(p.id); }
+      if (viewing && i % 2) { t.view(); for (const p of t.people) t.own(p.id); }
       h.update(state(t));
     }
-    got.push(`${t.ticks} ${t.m.result} ${h.digest('hex').slice(0, 16)}`);
+    got.push(`${t.ticks} ${t.m.result} ${h.digest('hex')}`);
   }
-  assert.deepEqual(got, PLAYED);
+  return got;
+}
+
+test('rounding what is sent leaves the match itself exactly as it was', () => {
+  const viewed = play(true);
+  assert.deepEqual(viewed, play(false));
+  assert.deepEqual(viewed.map(s => s.slice(0, s.lastIndexOf(' '))), PLAYED);
 });
 
 /** Places in the view whose numbers go exact, and why. Every other number has at most 3 decimals, which the room sends as small steps. */

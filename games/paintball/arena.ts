@@ -91,6 +91,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
         slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => input.set({ sens })),
         slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
         h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
+        night && d === 'keys' && h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.wheelUp, onChange: (e: Event) => input.set({ wheelUp: (e.currentTarget as HTMLInputElement).checked }) }), 'Scroll up for a brighter light'),
         h('div', { class: 'pb-keys' },
           h('h3', null, 'Controls'),
           h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b))))))),

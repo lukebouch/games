@@ -13,13 +13,13 @@ import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** `outfit` is which of OUTFIT_NAMES they wear. */
-export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** The map is up. */ map: boolean };
+export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, map: false }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), map: p.map === true };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true };
 });
 
 export class Input {
@@ -92,7 +92,7 @@ export class Input {
     document.addEventListener('mousedown', e => { if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
     document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse = false; else if (e.button === 2) this.sighting = false; }, { signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
-    // At night the wheel makes the light in use brighter or dimmer: a notch a step, or a good push on a trackpad.
+    // At night the wheel makes the light in use brighter or dimmer, scrolling down for brighter unless they chose up: a notch a step, or a good push on a trackpad.
     document.addEventListener('wheel', e => {
       if (!this.locked && !(this.mousing && e.target === canvas)) return;
       e.preventDefault();
@@ -100,7 +100,7 @@ export class Input {
       const mouse = this.wheels.mouse(e);
       if (mouse || Math.sign(this.spun) !== Math.sign(e.deltaY)) this.spun = 0;
       this.spun += e.deltaY;
-      const steps = mouse ? -Math.sign(e.deltaY) : -Math.trunc(this.spun / 60);
+      const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(e.deltaY) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
       const key = this.scoped ? 'gunLevel' : 'torchLevel';

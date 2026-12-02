@@ -397,3 +397,35 @@ test('an object goes as steps exactly when that is shorter: rounding, ties and t
   // Inside lists inside objects.
   assert.equal(go({ l: [{ x: 1.5, y: 2.5, id: 7 }] }, { l: [{ x: 1.502, y: 2.5, id: 7 }] }), '{"l":{"0":[0,2,0,0]}}');
 });
+
+test('a list of numbers goes as steps, member by member or whole, as it always has: pinned', () => {
+  const go = (a: unknown, b: unknown) => { const t = new Tracker(); t.update(a); const p = t.update(b)!; assert.equal(JSON.stringify(apply(a, JSON.parse(p))), JSON.stringify(b)); return p; };
+  const top = (1e12 - 1) / 1000, below = (1e12 - 2) / 1000, zeros = (n: number) => Array.from({ length: n }, () => 0);
+  const cases: [unknown, unknown, string][] = [
+    [[1.005, 2.5, -3.25], [1.006, 2.5, -3.249], '[0,1,0,1]'], // a tie that rounds, one that stays, a negative
+    [[0, -0, 5], [-0, 0.001, 5], '[0,0,1,0]'],
+    [[-1.5, -2.5, 0.5, 4], [-1.499, -2.501, -0.5, 4], '[0,1,-1,-1000,0]'],
+    [[top, -top, 1], [below, -below, 1.001], '[0,-1,1,1]'], // at the bound
+    [[top, 1, 2], [1e9, 1.001, 2.001], '[[1000000000,1.001,2.001]]'], // past it
+    [[1, 2, 3], [1, 2, 3.0001], '{"2":3.0001}'], // 4 decimals
+    [[1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 9], '{"7":9}'],
+    [Array.from({ length: 40 }, (_, i) => i), Array.from({ length: 40 }, (_, i) => (i === 37 ? 1000 : i)), '{"37":1000}'],
+    [[123.456, ...zeros(35), 7.5], [123.457, ...zeros(35), 7.501], '{"0":123.457,"36":7.501}'], // steps no shorter than by name
+    [[0.001, 0.002], [-0.001, -0.002], '[0,-2,-4]'],
+    [[5000.5, 6000.5], [5000, 6000], '[[5000,6000]]'], // as long either way
+    // Longer, shorter, and what isn't a number of at most 3 decimals, coming or staying.
+    [[1.5, 2.5, 3.5], [1.501, 2.501, 3.501, 4], '[[1.501,2.501,3.501,4]]'],
+    [[1.5, 2.5, 3.5, 4.5], [1.501, 2.501], '[[1.501,2.501]]'],
+    [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10.5, true, false], '{"9":10.5,"10":true,"11":false}'],
+    [[1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6, 'a string long enough to count'], '{"6":"a string long enough to count"}'],
+    [[1.5, 2.5, 3.5], [1.501, 'x', 3.501], '[[1.501,"x",3.501]]'],
+    [[1.5, 2.5, 3.5, 4.5, 5.5, 6.5], [1.5, 2.5, null, 4.5, 5.5, 6.5], '{"2":null}'],
+    [[1.5, 2.5, 3.5, 4.5, 5.5], [1.5, 2.5, NaN, 4.5, 5.5], '{"2":null}'],
+    [[1.5, 2.5, 'x', 4.5], [1.501, 2.501, 'x', 4.501], '[[1.501,2.501,"x",4.501]]'],
+    [[5, 6, 7], [5, 6, 7, { a: 1 }], '{"3":[{"a":1}]}'],
+    // In an object whose numbers move by steps too, which weighs what the list costs.
+    [{ x: 1.5, y: 2.5, l: [1, 2, 3] }, { x: 1.501, y: 2.501, l: [1, 2, 3, 'a long string that is added to it'] }, '[0,1,1,{"l":{"3":"a long string that is added to it"}}]'],
+    [{ x: 1.5, y: 2.5, l: [1.5, 2.5, 3.5, 4.5] }, { x: 1.501, y: 2.5, l: [1.502, 2.502, 3.5, 4.502] }, '[0,1,0,{"l":[0,2,2,0,2]}]'],
+  ];
+  for (const [a, b, p] of cases) assert.equal(go(a, b), p, JSON.stringify([a, b]));
+});

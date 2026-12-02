@@ -141,66 +141,114 @@ function milli(v: unknown): number {
 /** How long JSON writes the number of `m` thousandths. */
 function mlen(m: number) {
   const a = m < 0 ? -m : m, w = Math.floor(a / 1000);
-  return (m < 0 ? 1 : 0) + digits(w) + FRAC[a - w * 1000].length;
+  return (m < 0 ? 1 : 0) + wide(w) + FL[a - w * 1000];
 }
-
+/** How many digits a whole number at least 0 has, by table when it can. */
+const wide = (a: number) => (a < 1000 ? WIDE[a] : digits(a));
 /**
- * The rest of `flat` for a list as long as before, something in it changed, whose `c` is counted: if it is all numbers of
- * at most 3 decimals before and after, and saying how many thousandths each moved is shorter than either other way to
- * write it, that patch, with `old` made into `x`; else null, and nothing touched.
+ * How long JSON writes the numbers of `old` from `lo` to `hi` that `x` has as they were, or NaN if one of them isn't a number
+ * of at most 3 decimals.
  */
-function steps(old: Snap[], x: unknown[], c: number): string | null {
-  const n = old.length;
-  // How long each way is as text: [0,k,…], [[v,…]] and {"i":v,…}.
-  let s = 3 + n, w = 3 + n, m = 1;
-  for (let i = 0; i < n; i++) {
-    const a = milli(old[i]), b = milli(x[i]);
-    if (b !== b || a !== a) return null;
-    const k = b - a, l = mlen(b);
-    s += (k < 0 ? 1 + digits(-k) : digits(k));
-    w += l;
-    if (k !== 0) m += 4 + digits(i) + l;
-  }
-  if (s >= w || s >= m) return null;
-  let p = '[0';
-  for (let i = 0; i < n; i++) {
-    const v = x[i] as number, o = old[i] as number;
-    p += `,${Math.round(v * 1000) - Math.round(o * 1000)}`;
-    old[i] = v + 0;
-  }
-  fresh = old; cost = c; pcost = (c + 1) * s / w;
-  return p + ']';
+function kept(old: Snap[], x: unknown[], lo: number, hi: number): number {
+  let w = 0;
+  for (let i = lo; i < hi; i++) if (x[i] === old[i]) { const a = milli(old[i]); if (a !== a) return NaN; w += mlen(a); }
+  return w;
 }
+/** Where `changed` found its list changed, in order, so that it needn't walk it again to write those. */
+const CH: number[] = [];
 
 /**
- * A list of numbers, strings and booleans, like a position, as one: how much changed is counted first, so that one most of
- * which changed is written once, whole, rather than item by item and then whole. Null if it holds anything else.
+ * A list of numbers, strings and booleans, like a position, as one, in one walk; null if it holds anything else. Written
+ * whole if most of it changed, as cheap and quicker to read; else member by member, as `diffList` would. But as long as
+ * before and all numbers of at most 3 decimals before and after, as how many thousandths each moved, [0, k1, …, kn], if that
+ * is shorter than either.
  */
 function flat(old: Snap[], x: unknown[]): string | undefined | null {
   const was = old.length, now = x.length, both = was < now ? was : now;
-  let c = 1, pc = 1;
-  for (let i = 0; i < both; i++) {
-    const v = x[i], o = old[i];
-    if (v === o) { c += typeof v === 'string' ? 1 + (v.length >> 3) : 1; continue; }
-    if (isBox(o) || (typeof v === 'object' && v !== null)) return null;
-    const w = json(v, i);
-    if (isBox(w)) return null;
-    const l = leaf(w === OMIT ? null : w as Prim);
-    c += l;
-    if (w !== o && !(w === OMIT && o === null)) pc += 1 + l;
+  // Most lists, short ones, didn't change at all: that much is seen to here, small enough to be part of its caller.
+  let c = 1, i = 0;
+  for (; i < both; i++) {
+    const v = x[i];
+    if (v !== old[i]) break;
+    c += typeof v === 'string' ? 1 + (v.length >> 3) : 1;
   }
-  for (let i = was; i < now; i++) { const v = x[i]; if (typeof v === 'object' && v !== null) return null; c += 1; pc += 3; }
+  if (i === now && was === now) { fresh = old; cost = c; return undefined; }
+  // As quick to say no to a list of lists or objects.
+  if (i < both && (isBox(old[i]) || (typeof x[i] === 'object' && x[i] !== null))) return null;
+  return changed(old, x, i, c);
+}
+
+/** The rest of `flat`, from `from`, the first place that may have changed, `c` counted up to it. */
+function changed(old: Snap[], x: unknown[], from: number, c: number): string | undefined | null {
+  const was = old.length, now = x.length, both = was < now ? was : now;
+  let pc = 1, ch = 0;
+  // While it can still go as steps, how long each way is as text so far: [0,k,…], s, [[v,…]], w, and {"i":v,…}, m; the
+  // steps but the zeros at their end, ks, and how many those are, z. Whether a number that didn't change moves by steps is
+  // seen to only while steps are shorter than member by member so far, and else left, from `lo` to `hi`, until they are,
+  // so that for a change or two in a long list, which go member by member, next to nothing is spent on it.
+  let st = was === now, s = 3 + 2 * from, w = 3 + now, m = 1, ks = '', z = from, lo = 0, hi = from;
+  for (let i = from; i < both; i++) {
+    const v = x[i], o = old[i];
+    if (v === o) {
+      c += typeof v === 'string' ? 1 + (v.length >> 3) : 1;
+      if (!st) continue;
+      if (typeof v !== 'number') { st = false; continue; }
+      s += 2; z++;
+      if (s >= m) { if (lo === hi) lo = i; hi = i + 1; continue; }
+      const l = kept(old, x, lo === hi ? i : lo, i + 1);
+      lo = hi = 0;
+      if (l === l) w += l; else st = false;
+      continue;
+    }
+    if (isBox(o) || (typeof v === 'object' && v !== null)) return null;
+    const j = json(v, i), l = leaf(j === OMIT ? null : j as Prim);
+    c += l;
+    if (j !== o && !(j === OMIT && o === null)) { pc += 1 + l; CH[ch++] = i; }
+    if (!st) continue;
+    const b = milli(v), a = milli(o);
+    if (b !== b || a !== a) { st = false; continue; }
+    const k = b - a, bl = mlen(b);
+    w += bl;
+    if (k === 0) { s += 2; z++; continue; }
+    s += k < 0 ? 2 + wide(-k) : 1 + wide(k);
+    m += 4 + wide(i) + bl;
+    ks = z === 0 ? ks + step(k) : ks + zeros(z) + step(k);
+    z = 0;
+  }
+  let more = 0;
+  for (let i = was; i < now; i++) {
+    const v = x[i];
+    if (typeof v === 'object' && v !== null) return null;
+    c += 1; pc += 3;
+    if (typeof v === 'string') more += v.length >> 3;
+  }
   if (now < was) pc += 2;
   else if (now === was) {
     if (pc === 1) { fresh = old; cost = c; return undefined; }
-    const s = steps(old, x, c);
-    if (s !== null) return s;
+    if (st && s < m && lo < hi) { const l = kept(old, x, lo, hi); if (l === l) w += l; else st = false; }
+    if (st && s < m && s < w) {
+      for (let r = 0; r < ch; r++) old[CH[r]] = (x[CH[r]] as number) + 0;
+      fresh = old; cost = c; pcost = (c + 1) * s / w;
+      return `[0${ks}${zeros(z)}]`;
+    }
   }
-  if (pc < c) return null;
+  fresh = old;
+  if (pc < c) {
+    // Member by member, as `diffList` writes it, and costs it: there a string added counts as long as it is.
+    let p = '';
+    for (let r = 0; r < ch; r++) {
+      const i = CH[r], j = json(x[i], i), v = j === OMIT ? null : j as Prim;
+      old[i] = v; p += `,"${i}":${text(v)}`;
+    }
+    for (let i = was; i < now; i++) { const j = json(x[i], i), v = j === OMIT ? null : j as Prim; old.push(v); p += `,"${i}":${text(v)}`; }
+    if (now < was) { old.length = now; p += `,"n":${now}`; }
+    cost = c + more; pcost = pc + more;
+    return `{${p.slice(1)}}`;
+  }
   // Most of it changed: kept as it is now, and sent whole.
-  for (let i = 0; i < now; i++) { const w = json(x[i], i); old[i] = w === OMIT ? null : w as Prim; }
+  for (let i = 0; i < now; i++) { const j = json(x[i], i); old[i] = j === OMIT ? null : j as Prim; }
   old.length = now;
-  fresh = old; cost = c; pcost = c + 1;
+  cost = c; pcost = c + 1;
   return `[${JSON.stringify(old)}]`;
 }
 

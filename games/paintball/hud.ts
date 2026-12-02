@@ -186,8 +186,10 @@ export class Hud {
     show(this.scope, mine && s.scoped); this.root.classList.toggle('scoped', mine && s.scoped);
     if (mine) {
       css(this.ammo, '--c', colorOf(me));
-      const g = G.GUNS[s.gun], n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * g.hopper) : s.ammo;
-      this.cells.forEach((e, i) => { show(e, i < g.hopper); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
+      // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
+      const g = G.GUNS[s.gun], k = Math.min(g.hopper, this.cells.length);
+      const n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * k) : Math.ceil(s.ammo / g.hopper * k);
+      this.cells.forEach((e, i) => { show(e, i < k); const on = i < n;if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
       text(this.count, s.reload > 0 ? '…' : String(s.ammo));
       this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
     }

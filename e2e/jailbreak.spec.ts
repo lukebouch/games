@@ -83,7 +83,15 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }
     }
     throw new Error(`couldn’t look there: ${JSON.stringify(sent(g).at(-1))}`);
   };
-  const walk = (ok: () => boolean) => until(g, ok, () => finger(g, [0.15, 0.75], [0.15, 0.62], 120));
+  // The finger stays on the stick until the server says it's far enough: one swipe at a time overshoots the door to the farm on a slow machine.
+  const walk = async (ok: () => boolean) => {
+    const r = (await g.page.locator('#stage').boundingBox())!, at = (x: number, y: number) => ({ x: Math.round(r.x + r.width * x), y: Math.round(r.y + r.height * y) });
+    const cdp = await g.ctx.newCDPSession(g.page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    await touch('touchStart', at(0.15, 0.75));
+    for (let i = 1; i <= 5; i++) await touch('touchMove', at(0.15, 0.75 - 0.13 * i / 5));
+    try { await told(g, ok, 'walked there', 40_000); } finally { await touch('touchEnd'); await cdp.detach(); }
+    await told(g, () => !sent(g).at(-1).dy, 'stopped');
+  };
   await walk(() => me(g).y < 42.6);
   await face(Math.PI / 2, 0.6);
   await walk(() => me(g).x > 21.6);

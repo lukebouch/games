@@ -19,7 +19,11 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
   await g.page.locator('.hd-gear').tap(); await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible();
   for (const id of ['#leave', '#hangup', '#endmatch']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
   await g.page.locator('.hd-gear').tap();
-  const all = []; for (const at of ['.hd-line', '.hd-fuel', '.hd-board', '.hd-gear', '#mic', '.kit-stick .stick', '.hd-boost', '.hd-fire', '.hd-roll']) all.push(await box(g, at));
+  // Nobody is flying, so the plane may crash, which hides its panels until it has a new one: they are all measured at once, while it flies.
+  const panels = ['.hd-line', '.hd-fuel', '.hd-board', '.hd-gear', '#mic', '.kit-stick .stick', '.hd-boost', '.hd-fire', '.hd-roll'];
+  const measure = () => g.page.evaluate(ats => ats.map(at => { const e = document.querySelector(at), r = e?.getBoundingClientRect(); return r?.width ? { at, l: r.x, t: r.y, r: r.right, b: r.bottom } : null; }), panels);
+  let all: { at: string; l: number; t: number; r: number; b: number }[] = [];
+  await expect.poll(async () => (all = (await measure()).filter(a => !!a)).length, { timeout: 60_000 }).toBe(panels.length);
   await g.page.screenshot({ path: info.outputPath('play.png') });
   for (const [i, a] of all.entries()) {
     expect.soft(a.l >= notch && a.r <= width - notch && a.t >= 0 && a.b <= height, `${a.at} is clear of the notch`).toBe(true);

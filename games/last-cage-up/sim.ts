@@ -10,7 +10,7 @@ const runs = Number(process.argv[2]) || 50, sizes = (process.argv[3] ?? '2,4,6,8
 const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
 const pct = (a: number, b: number) => `${Math.round(a / (b || 1) * 100)}%`;
 for (const n of sizes) {
-  const met: number[] = [], weights: [number, number][][] = [[], [], [], []], lengths: number[] = [], rows: number[][] = [];
+  const met: number[] = [], weights: [number, number][][] = [[], [], [], []], lengths: number[] = [];
   const wins = [0, 0, 0], seats = [0, 0, 0], banked = [0, 0, 0];
   let zero = 0, spills = 0, steals = 0, rammed = 0, cuts = 0, missed = 0, rides = 0, still = 0, shakes = 0, ticks = 0, rode = 0, longest = 0, tops = 0;
   const missTrip = [0, 0, 0, 0], gain = [0, 0, 0, 0], t0 = performance.now();

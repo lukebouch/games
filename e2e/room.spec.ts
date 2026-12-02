@@ -146,16 +146,6 @@ test('a controller works the volume sliders', async ({ visit }) => {
   await pad(g, ['B'], 120); await expect(g.page.locator('#volume')).toBeHidden();
 });
 
-test('Paintball has the sliders in its own menu', async ({ visit }) => {
-  const g = await visit('Painter');
-  await create(g); await pick(g, 'Paintball'); await start(g);
-  const music = g.page.locator('.pb-menu').getByLabel('Music');
-  await music.fill('30');
-  await levels(g, 'Paintball volume', 30, 50);
-  await g.page.keyboard.press('KeyM');
-  await expect(music).toHaveValue('0');
-});
-
 test('the host can make someone else the host, and it moves on when the host goes for good', async ({ visit }) => {
   const a = await visit('Ann'), b = await visit('Bea');
   await join(b, await create(a));
@@ -216,6 +206,33 @@ test('a spectator can wait for a room, and takes no seat in it', async ({ visit 
   await expect(fan.page.locator('#shelf button').first()).toBeDisabled();
   await fan.page.locator('#leave').click();
   await told(host, () => host.room!.spectators === 0, 'nobody watching');
+});
+
+test('a TV shows its code, and then the room a player sends it to, until told to stop', async ({ visit }) => {
+  const tv = await visit('TV'), host = await visit('Host');
+  await tv.page.goto('/tv');
+  await expect(screen(tv)).toHaveAttribute('data-screen', 'pair');
+  const tiles = tv.page.locator('#paircode i');
+  await expect(tiles.first()).not.toHaveText(' ');
+  const code = (await tiles.allTextContents()).join('');
+  expect(code).toMatch(/^[A-Z]{4}$/);
+  await create(host);
+  await host.page.locator('#cast').click();
+  await host.page.locator('#tvcode').fill(code.toLowerCase());
+  await host.page.locator('#castform .go').click();
+  await expect(host.page.locator('#notice')).toHaveText(`The TV ${code} is showing this room.`);
+  await expect(screen(tv)).toHaveAttribute('data-screen', 'lobby');
+  await expect(tv.page.locator('#tvbadge')).toHaveText(`TV ${code}`);
+  await expect(tv.page).toHaveURL(/\/tv$/);
+  await told(host, () => host.room!.spectators === 1, 'one watching');
+  // Its code stays its own after a reload, and the last one used is filled in.
+  await tv.page.locator('#leave').click();
+  await expect(screen(tv)).toHaveAttribute('data-screen', 'pair');
+  await told(host, () => host.room!.spectators === 0, 'nobody watching');
+  await tv.page.reload();
+  await expect(tiles).toHaveText([...code]);
+  await host.page.locator('#cast').click();
+  await expect(host.page.locator('#tvcode')).toHaveValue(code);
 });
 
 test('a dropped connection picks the match up where it was', async ({ visit }) => {

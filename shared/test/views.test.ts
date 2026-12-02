@@ -28,6 +28,13 @@ const moves = (p: unknown): boolean =>
 /** For a game whose views travel in another shape: how often the match's view() and the game's pack() were called, and the last view(). */
 const calls = { views: 0, packs: 0, last: null as unknown };
 
+/** Whether a patch somewhere moves the numbers of an object, `base` being what it patches. */
+const bodies = (p: unknown, base: unknown): boolean => {
+  if (!p || typeof p !== 'object' || !base || typeof base !== 'object') return false;
+  if (Array.isArray(p)) return p.length > 1 && p[0] === 0 && !Array.isArray(base);
+  return Object.entries(p).some(([k, q]) => bodies(q, (base as Record<string, unknown>)[k]));
+};
+
 /** What the match meant at the last call of each: its view and the last own it gave, as JSON. */
 type Meant = { view: string; own: string };
 
@@ -40,6 +47,10 @@ class Browser {
   heard = 0; fulls: number[] = [];
   /** Changes that moved a list of numbers by thousandths, and of those the list of everyone's places at the top of a packed view. */
   moved = 0; stepped = 0;
+  /** Changes that moved the numbers of an object by thousandths. */
+  bodies = 0;
+  /** The last view and own as sent, before any unpack. */
+  private sent: { view: unknown; own: unknown } | null = null;
   /** Whole views that came packed, with a list of places at the top. */
   packed = 0;
   /** Set by a test to lose the next message. */
@@ -53,19 +64,21 @@ class Browser {
     this.views = new Views(() => { this.resyncs++; resync(); });
   }
   /** As main.ts says before anything else on a new socket. */
-  enter(id = this.id) { this.id = id; this.views.forget(); }
+  enter(id = this.id) { this.id = id; this.views.forget(); this.sent = null; }
   got(s: string, meant: Meant) {
     if (this.lose) { this.lose = false; return; }
     const m = JSON.parse(s) as ServerMsg;
     if (m.t !== 'view' && m.t !== 'v') return;
     if (m.t === 'view') this.full++; else this.changes++;
     if (m.t === 'v' && (moves(m.d) || moves(m.o))) this.moved++;
-    const top = (m.t === 'v' ? m.d : null) as { p?: unknown } | null;
+    // The top of the view, or what is left of it once its own numbers moved by steps.
+    const d = m.t === 'v' ? m.d : null, top = (Array.isArray(d) && d.length > 1 && d[0] === 0 ? d[d.length - 1] : d) as { p?: unknown } | null;
     if (this.wire && top && Array.isArray(top.p) && top.p.length > 1 && top.p[0] === 0) this.stepped++;
     if (this.wire && m.t === 'view' && Array.isArray((m.view as { p?: unknown }).p)) this.packed++;
     if (m.t === 'view') this.fulls.push(this.heard);
     this.heard++;
-    const seen = this.views.take(m);
+    if (m.t === 'v' && this.sent && (('d' in m && bodies(m.d, this.sent.view)) || ('o' in m && bodies(m.o, this.sent.own)))) this.bodies++;
+    const seen = this.sent = this.views.take(m);
     if (!seen) { this.nothing++; return; }
     freeze(seen);
     // Frozen, so an unpack that changed what it was given, the base of the next change, would throw.
@@ -211,6 +224,8 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
     }
     // Where players move, their positions go as how far they moved.
     if (plan.game === 'paintball') assert.ok(people[0].moved > FIRST / 4, `${people[0].moved} changes moved a list`);
+    // Where bodies move, their numbers go as how far they moved, with no names.
+    if (plan.game === 'repo-derby' || plan.game === 'hand-me-downs') assert.ok(people[0].bodies > FIRST / 4, `${people[0].bodies} changes moved an object`);
     // A game whose views travel in another shape packs each view once, and paintball's go with everyone's places in one list.
     if (game.wire) assert.equal(calls.packs, calls.views);
     if (plan.game === 'paintball') {

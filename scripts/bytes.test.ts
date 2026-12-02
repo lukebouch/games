@@ -37,6 +37,20 @@ test('a position that moved by thousandths is the position\'s bytes', () => {
   assert.equal(sum([...parts.values()]), utf8(JSON.stringify(d)));
 });
 
+test('a body whose numbers moved by steps gives each step to its number\'s field, and the rest as usual', () => {
+  const t = new Tracker(), view = { clock: 3.5, trucks: [{ id: 1, x: 10.5, y: -3.25, vx: 0.5, name: 'Rusty', hit: false }] };
+  const was = apply(null, JSON.parse(t.update(view)!));
+  view.clock = 3.501; view.trucks[0] = { ...view.trucks[0], x: 10.75, y: -3.5, vx: 0.625, hit: true };
+  const d = JSON.parse(t.update(view)!), now = apply(was, d), parts = patchBytes(d, now, new Map(), 'view.', was);
+  assert.deepEqual(d, [0, 1, { trucks: { 0: [0, 0, 250, -250, 125, { hit: true }] } }]);
+  assert.equal(sum([...parts.values()]), utf8(JSON.stringify(d)));
+  assert.deepEqual(Object.fromEntries(parts), {
+    'view.clock': 1, 'view.{}': utf8('[0,,{"trucks":}]'),
+    'view.trucks.id': 1, 'view.trucks.x': 3, 'view.trucks.y': 4, 'view.trucks.vx': 3, 'view.trucks.hit': 4,
+    'view.trucks.[]': utf8('{"0":[0,,,,,{"hit":}]}'),
+  });
+});
+
 test('deflating by hand matches a stream flushed after each message', async () => {
   const messages = ['{"t":"view","view":{"x":1}}', '{"t":"view","view":{"x":1}}', '{"t":"room","room":{"phase":"match"}}'];
   const d = deflater(), mine = messages.map(d);

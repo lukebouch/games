@@ -1,5 +1,6 @@
 // Counting bytes: how big a message is as sent, and as permessage-deflate would send it.
 import zlib from 'node:zlib';
+import { steppy } from '../../shared/delta.ts';
 
 export const utf8 = (s: string) => Buffer.byteLength(s, 'utf8');
 
@@ -63,6 +64,20 @@ function list(v: Record<string, unknown>[], name: string, add: Add) {
   add(`${name}.[]`, inner);
 }
 
+/** A patch that moves an object's numbers by steps, [0, k1, …, kn] or [0, k1, …, kn, {…}] (shared/delta.ts). */
+const isSteps = (q: unknown, was: unknown): q is unknown[] => Array.isArray(q) && q.length > 1 && q[0] === 0 && isObject(was);
+/**
+ * Gives each step's bytes to `name.key`, the key of the member of `was` it moves, and the patch at the end, if any, as
+ * `members` would; and says how many the brackets, the 0, commas and what `members` says of the patch at the end take.
+ */
+function steps(q: unknown[], was: Record<string, unknown>, name: string, add: Add) {
+  const last = q[q.length - 1], rest = isObject(last) ? last : null, n = q.length - (rest ? 2 : 1);
+  let j = 0, around = 3 + n;
+  for (const k of Object.keys(was)) if (steppy(was[k])) add(`${name}.${k}`, bytes(q[++j]));
+  if (rest) around += 1 + members(rest, name, add);
+  return around;
+}
+
 /**
  * Where the bytes of a JSON value go: `parts` gives each key's value its bytes, and `overhead` is the braces, commas and
  * key names around them, so that the two add up to the whole. A key whose value is a list of objects is split one level
@@ -82,18 +97,26 @@ export function fieldBytes(o: Record<string, unknown>, into: Map<string, number>
 }
 
 /**
- * The same for a patch (shared/delta.ts) of such a value, `now` being the value it made: each field gets the bytes of
- * its part of the patch. A list of objects that is patched item by item gives each item's patched members to `key.sub`,
- * and its indices and punctuation to `key.[]`.
+ * The same for a patch (shared/delta.ts) of such a value, `now` being the value it made from `was`: each field gets the
+ * bytes of its part of the patch. A list of objects that is patched item by item gives each item's patched members to
+ * `key.sub`, and its indices and punctuation to `key.[]`. A number moved by a step is that number's field's.
  */
-export function patchBytes(p: unknown, now: unknown, into: Map<string, number> = new Map(), prefix = ''): Map<string, number> {
+export function patchBytes(p: unknown, now: unknown, into: Map<string, number> = new Map(), prefix = '', was?: unknown): Map<string, number> {
   const add = adder(into), top = prefix ? `${prefix.slice(0, -1)}.{}` : '{}';
   if (Array.isArray(p) && p.length === 1 && isObject(p[0])) { add(top, 2); return fieldBytes(p[0], into, prefix); }
+  if (isSteps(p, was)) {
+    const last = p[p.length - 1], rest = isObject(last) ? last : null, n = p.length - (rest ? 2 : 1), o = was as Record<string, unknown>;
+    let j = 0;
+    for (const k of Object.keys(o)) if (steppy(o[k])) add(prefix + k, bytes(p[++j]));
+    add(top, 3 + n + (rest ? 1 : 0));
+    return rest ? patchBytes(rest, now, into, prefix, was) : into;
+  }
   if (!isObject(p) || !isObject(now)) { add(top, bytes(p)); return into; }
   const keys = Object.keys(p);
   let overhead = 2 + Math.max(0, keys.length - 1);
+  const before = isObject(was) ? was : {};
   for (const k of keys) {
-    const q = p[k], name = prefix + k, v = now[k];
+    const q = p[k], name = prefix + k, v = now[k], old = before[k];
     overhead += utf8(JSON.stringify(k)) + 1;
     if (!isList(v)) add(name, bytes(q));
     else if (Array.isArray(q)) { add(`${name}.[]`, 2); list(v, name, add); } // the whole list, [[...]]
@@ -105,6 +128,7 @@ export function patchBytes(p: unknown, now: unknown, into: Map<string, number> =
         const e = q[i];
         inner += utf8(JSON.stringify(i)) + 1;
         if (isObject(e)) inner += members(e, name, add);
+        else if (Array.isArray(old) && isSteps(e, old[Number(i)])) inner += steps(e, old[Number(i)] as Record<string, unknown>, name, add);
         else if (Array.isArray(e) && e.length === 1 && isObject(e[0])) inner += 2 + members(e[0], name, add);
         else inner += bytes(e);
       }

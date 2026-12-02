@@ -9,7 +9,10 @@
 //   index at or past the old length adds to the end, and "n" is the new length when it got shorter;
 // - [0, k1, …, kn]: the old value is a list of n numbers, each with at most 3 decimals and less than 1e9 either way, and
 //   each moved by its k, a whole number of thousandths: the new i-th is (Math.round(old_i * 1000) + k_i) / 1000, exactly
-//   the number JSON would have given, since a whole number over 1000 is the double nearest that decimal.
+//   the number JSON would have given, since a whole number over 1000 is the double nearest that decimal;
+// - [0, k1, …, kn] or [0, k1, …, kn, {…}]: the old value is an object, and its n members that are such numbers, in its
+//   order, each moved by its k as above, 0 if it didn't. The object at the end, if there is one, is then a patch for it as
+//   above, for the rest: members that are anything else, come or go, or stop being such numbers (their k being 0).
 // What both sides end up with is the value as JSON has it: JSON.parse(JSON.stringify(value)), key order included.
 //
 // What a Tracker takes: plain data, as kit/testing/contract.ts `sound()` asks of every view. That is null, booleans, strings,
@@ -29,6 +32,10 @@ class Obj {
   keys: string[];
   vals: Snap[];
   q: (string | undefined)[];
+  /** Which of its values move by steps (see `steppy`), as 1 or 0, once it was needed. */
+  sm: number[] | undefined;
+  /** Whether it last went as steps. */
+  st = false;
   constructor(keys: string[], vals: Snap[], q: (string | undefined)[]) { this.keys = keys; this.vals = vals; this.q = q; }
   toJSON() {
     const o = {} as Record<string, Snap>;
@@ -59,7 +66,7 @@ const isBox = (v: unknown): v is object => v !== null && typeof v === 'object';
 const leaf = (v: Prim) => (typeof v === 'string' ? 1 + (v.length >> 3) : 1);
 /** A number, string, boolean or null as JSON writes it, once in a template: a number as it is, which is quickest. */
 const text = (v: Prim): string | number | boolean | null => (typeof v === 'string' ? JSON.stringify(v) : v);
-const FRAC = Array.from({ length: 1000 }, (_, f) => (f ? String(f / 1000).slice(1) : ''));
+const FRAC = /* @__PURE__ */ Array.from({ length: 1000 }, (_, f) => (f ? String(f / 1000).slice(1) : ''));
 /** A patch that sets a place to `v`, as JSON. */
 const whole = (v: unknown) => (isBox(v) ? `[${JSON.stringify(v)}]` : `${text(v as Prim)}`);
 
@@ -246,31 +253,78 @@ function diffList(old: Snap[], x: unknown[]): string | undefined {
   return patch + '}';
 }
 
+// An object whose numbers moved can go as how many thousandths each did, [0, k1, …, kn, {…}], with no names. The walks below
+// write the steps as they go, `ks`, but for the zeros at their end, `z`, and the patch member by member, `patch`, as before;
+// but for an object that last went as steps (`Obj.st`), they leave out of `patch` the members that moved by a step, and keep
+// them aside, so that it is the rest of the patch, and the patch member by member is written only if that is shorter after
+// all. Otherwise, from the first member that moved by a step, they write the rest too, `rest`. Each way, what isn't used is
+// as little as can be:
+// - `ml`: how long the members kept aside are written member by member, a comma each included;
+// - from `base` to `rtop` in RI, RM and RL, in order: which member it is, how many thousandths it has now, and how far into
+//   `patch` it goes. A stack, each object's above those it is in, so that a walk allocates nothing for it.
+const RI: number[] = [], RM: number[] = [], RL: number[] = [];
+let rtop = 0;
+/** Whether a value is a number of at most 3 decimals and less than 1e9 either way: whether it moves by steps. */
+export function steppy(v: unknown) { const m = milli(v); return m === m; }
+/** Which of these values move by steps, as 1 or 0. */
+function mask(vals: Snap[]) {
+  const sm: number[] = new Array(vals.length);
+  for (let i = 0; i < vals.length; i++) sm[i] = steppy(vals[i]) ? 1 : 0;
+  return sm;
+}
+// Tables only a Tracker uses, marked so that a browser, which only applies patches, isn't sent them.
+/** ",k" for a step k from -999 to 999, and ",0" over and over, written once. */
+const STEP = /* @__PURE__ */ Array.from({ length: 1999 }, (_, i) => `,${i - 999}`), ZEROS = /* @__PURE__ */ Array.from({ length: 33 }, (_, i) => ',0'.repeat(i));
+const step = (s: number) => (s > -1000 && s < 1000 ? STEP[s + 999] : `,${s}`);
+const zeros = (z: number) => (z < 33 ? ZEROS[z] : ',0'.repeat(z));
+/** How long a whole number at least 0 below 1000 is, and each 3 decimals. */
+const WIDE = /* @__PURE__ */ Uint8Array.from({ length: 1000 }, (_, i) => String(i).length), FL = /* @__PURE__ */ Uint8Array.from(FRAC, f => f.length);
+
 function diffObject(old: Obj, x: Record<string, unknown>): string | undefined {
-  const keys = old.keys, vals = old.vals, n = keys.length;
-  let patch: string | undefined, c = 1, pc = 1, i = 0;
+  const keys = old.keys, vals = old.vals, n = keys.length, sm = old.sm ?? (old.sm = mask(vals)), aside = old.st, base = rtop;
+  let patch: string | undefined, rest: string | undefined, ks = '', stepped = false, both = false, c = 1, pc = 1, i = 0, z = 0, ml = 0;
   for (const k in x) {
     // The same keys in the same order, as nearly always: anything else is left to `reshape`.
-    if (i >= n || keys[i] !== k) return reshape(old, x, i, patch, c, pc);
+    if (i >= n || keys[i] !== k) return reshape(old, x, i, patch, rest, ks, stepped, both, z, ml, base, c, pc);
     let v = x[k];
     const o = vals[i];
-    if (v === o) { c += typeof v === 'string' ? 2 + (v.length >> 3) : 2; i++; continue; }
+    if (v === o) { c += typeof v === 'string' ? 2 + (v.length >> 3) : 2; z += sm[i]; i++; continue; }
     // A number that changed, which is most of what does.
     if (typeof v === 'number' && v - v === 0) {
       vals[i] = v; c += 2; pc += 2;
       const name = old.q[i] ?? (old.q[i] = JSON.stringify(k) + ':');
       const m = Math.round(v * 1000);
-      if (m / 1000 === v && m < 1e9 && m > -1e9) {
+      if (m / 1000 === v && m < 1e12 && m > -1e12) {
         const a = m < 0 ? -m : m, w = Math.floor(a / 1000);
+        if (sm[i] === 1) {
+          // It moves by a step.
+          ks = z === 0 ? ks + step(m - Math.round((o as number) * 1000)) : ks + zeros(z) + step(m - Math.round((o as number) * 1000));
+          z = 0; stepped = true;
+          if (aside) {
+            ml += (m < 0 ? 2 : 1) + name.length + (w < 1000 ? WIDE[w] : digits(w)) + FL[a - w * 1000];
+            RI[rtop] = i; RM[rtop] = m; RL[rtop++] = patch === undefined ? 1 : patch.length;
+          } else {
+            if (!both) { both = true; rest = patch; }
+            patch = patch === undefined ? `{${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}` : `${patch},${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}`;
+          }
+          i++;
+          continue;
+        }
+        sm[i] = 1;
         patch = patch === undefined ? `{${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}` : `${patch},${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}`;
-      } else patch = patch === undefined ? `{${name}${v}` : `${patch},${name}${v}`;
+        if (both) rest = rest === undefined ? `{${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}` : `${rest},${name}${m < 0 ? '-' : ''}${w}${FRAC[a - w * 1000]}`;
+      } else {
+        if (sm[i] === 1) { z++; sm[i] = 0; }
+        patch = patch === undefined ? `{${name}${v}` : `${patch},${name}${v}`;
+        if (both) rest = rest === undefined ? `{${name}${v}` : `${rest},${name}${v}`;
+      }
       i++;
       continue;
     }
     let box = container(v);
     if (!box) {
       v = json(v, k);
-      if (v === OMIT) return reshape(old, x, i, patch, c, pc);
+      if (v === OMIT) return reshape(old, x, i, patch, rest, ks, stepped, both, z, ml, base, c, pc);
       box = isBox(v) ? v : null;
     }
     let p: string | number | boolean | null;
@@ -283,16 +337,19 @@ function diffObject(old: Obj, x: Record<string, unknown>): string | undefined {
     } else {
       const l = leaf(v as Prim);
       c += 1 + l;
-      if (o === v) { i++; continue; }
+      if (o === v) { z += sm[i]; i++; continue; }
       vals[i] = v as Prim; p = text(v as Prim);
       pc += 1 + l;
     }
+    if (sm[i] === 1) { z++; sm[i] = 0; }
     const name = old.q[i] ?? (old.q[i] = JSON.stringify(k) + ':');
     patch = patch === undefined ? `{${name}${p}` : `${patch},${name}${p}`;
+    if (both) rest = rest === undefined ? `{${name}${p}` : `${rest},${name}${p}`;
     i++;
   }
-  if (i < n) return reshape(old, x, i, patch, c, pc);
+  if (i < n) return reshape(old, x, i, patch, rest, ks, stepped, both, z, ml, base, c, pc);
   fresh = old; cost = c;
+  if (stepped) return choose(old, old.q, x, patch, rest, ks, z, ml, base, c, pc);
   // Written member by member, an object is a little smaller than whole if every member changed, and the same to read.
   if (patch !== undefined && pc > c) { pcost = c + 1; return `[${JSON.stringify(x)}]`; }
   pcost = pc;
@@ -300,12 +357,44 @@ function diffObject(old: Obj, x: Record<string, unknown>): string | undefined {
 }
 
 /**
+ * The patch for an object once walked, some member of which moved by a step: as steps, if that is shorter than member by
+ * member or whole, as it would have gone otherwise. `q` is its names before. Sets `pcost` and `old.st`, and gives back the
+ * stack.
+ */
+function choose(old: Obj, q: (string | undefined)[], x: object, patch: string | undefined, rest: string | undefined, ks: string, z: number, ml: number, base: number, c: number, pc: number): string {
+  const whole = pc > c ? `[${JSON.stringify(x)}]` : undefined, aside = old.st;
+  if (aside) rest = patch;
+  // As steps: "[0", the steps, the rest and "]".
+  const s = 3 + ks.length + 2 * z + (rest === undefined ? 0 : rest.length + 2);
+  const than = whole !== undefined ? whole.length : aside ? (patch === undefined ? 1 : patch.length + 1) + ml : patch!.length + 1;
+  old.st = s < than;
+  if (s < than) {
+    rtop = base;
+    pcost = (whole === undefined ? pc : c + 1) * s / than;
+    return `[0${ks}${zeros(z)}${rest === undefined ? '' : `,${rest}}`}]`;
+  }
+  pcost = whole === undefined ? pc : c + 1;
+  if (whole !== undefined || !aside) { rtop = base; return whole ?? patch! + '}'; }
+  // Member by member after all: the rest, with those kept aside in their places.
+  let p = '{', at = 1, some = false;
+  for (let r = base; r < rtop; r++) {
+    const to = RL[r], m = RM[r], b = m < 0 ? -m : m, w = Math.floor(b / 1000);
+    if (to > at) { p += some && at === 1 ? `,${patch!.slice(at, to)}` : patch!.slice(at, to); some = true; at = to; }
+    p += `${some ? ',' : ''}${q[RI[r]]}${m < 0 ? '-' : ''}${w}${FRAC[b - w * 1000]}`;
+    some = true;
+  }
+  if (patch !== undefined && patch.length > at) p += at === 1 ? `,${patch.slice(1)}` : patch.slice(at);
+  rtop = base;
+  return p + '}';
+}
+
+/**
  * The rest of `diffObject` once its keys differ from before, from the `done`th, the ones before it having been the same and
  * already seen to: a key added, gone, or moved. A patch can't move keys, so then the object goes whole.
  */
-function reshape(old: Obj, x: Record<string, unknown>, done: number, patch: string | undefined, c: number, pc: number): string | undefined {
-  const keys = old.keys, vals = old.vals, q = old.q, n = keys.length;
-  const nk = keys.slice(0, done), nv = vals.slice(0, done), nq = q.slice(0, done), kept = new Uint8Array(n);
+function reshape(old: Obj, x: Record<string, unknown>, done: number, patch: string | undefined, rest: string | undefined, ks: string, stepped: boolean, both: boolean, z: number, ml: number, base: number, c: number, pc: number): string | undefined {
+  const keys = old.keys, vals = old.vals, q = old.q, sm = old.sm!, n = keys.length, aside = old.st;
+  const nk = keys.slice(0, done), nv = vals.slice(0, done), nq = q.slice(0, done), nm = sm.slice(0, done), kept = new Uint8Array(n);
   /** Where the last kept key was, and whether one was added yet. */
   let index: Map<string, number> | null = null, at = done, added = false, moved = false, skip = done;
   for (const k in x) {
@@ -321,20 +410,23 @@ function reshape(old: Obj, x: Record<string, unknown>, done: number, patch: stri
     nk.push(k);
     if (j < 0) {
       const name = JSON.stringify(k) + ':', p = whole(v);
-      nv.push(copy(v)); nq.push(name);
+      nv.push(copy(v)); nq.push(name); nm.push(steppy(v) ? 1 : 0);
       patch = patch === undefined ? `{${name}${p}` : `${patch},${name}${p}`;
+      if (both) rest = rest === undefined ? `{${name}${p}` : `${rest},${name}${p}`;
       c += 1 + cost; pc += 2 + cost;
       added = true;
       continue;
     }
     kept[j] = 1;
-    if (j < at || added) moved = true; else at = j + 1;
+    if (j < at || added) moved = true;
+    else { for (let r = at; r < j; r++) z += sm[r]; at = j + 1; } // those passed over are gone
     const o = vals[j];
     let p: string | number | boolean | null;
     if (isBox(v)) {
       const d = diff(o, v);
       c += 1 + cost;
-      nv.push(fresh); nq.push(q[j]);
+      nv.push(fresh); nq.push(q[j]); nm.push(0);
+      z += sm[j];
       if (d === undefined) continue;
       p = d;
       pc += 1 + pcost;
@@ -342,22 +434,45 @@ function reshape(old: Obj, x: Record<string, unknown>, done: number, patch: stri
       const l = leaf(v as Prim);
       c += 1 + l;
       nv.push(v as Prim); nq.push(q[j]);
-      if (o === v) continue;
+      if (o === v) { nm.push(sm[j]); z += sm[j]; continue; }
       p = text(v as Prim);
       pc += 1 + l;
+      const now = steppy(v);
+      nm.push(now ? 1 : 0);
+      if (now && sm[j] === 1) {
+        // It moves by a step.
+        const m = Math.round((v as number) * 1000), name = q[j] ?? (q[j] = JSON.stringify(k) + ':');
+        nq[nq.length - 1] = name;
+        ks = ks + zeros(z) + step(m - Math.round((o as number) * 1000));
+        z = 0; stepped = true;
+        if (aside) {
+          const b = m < 0 ? -m : m, w = Math.floor(b / 1000);
+          ml += (m < 0 ? 2 : 1) + name.length + (w < 1000 ? WIDE[w] : digits(w)) + FL[b - w * 1000];
+          RI[rtop] = j; RM[rtop] = m; RL[rtop++] = patch === undefined ? 1 : patch.length;
+        } else {
+          if (!both) { both = true; rest = patch; }
+          patch = patch === undefined ? `{${name}${p}` : `${patch},${name}${p}`;
+        }
+        continue;
+      }
+      z += sm[j];
     }
     const name = nq[nq.length - 1] ?? (nq[nq.length - 1] = JSON.stringify(k) + ':');
     patch = patch === undefined ? `{${name}${p}` : `${patch},${name}${p}`;
+    if (both) rest = rest === undefined ? `{${name}${p}` : `${rest},${name}${p}`;
   }
   // Those not seen again are gone.
   for (let r = done; r < n; r++) if (!kept[r]) {
     const name = q[r] ?? JSON.stringify(keys[r]) + ':';
     patch = patch === undefined ? `{${name}[]` : `${patch},${name}[]`;
+    if (both) rest = rest === undefined ? `{${name}[]` : `${rest},${name}[]`;
     pc += 2;
   }
-  old.keys = nk; old.vals = nv; old.q = nq;
+  for (let r = at; r < n; r++) z += sm[r];
+  old.keys = nk; old.vals = nv; old.q = nq; old.sm = nm;
   fresh = old; cost = c;
-  if (moved || (patch !== undefined && pc > c)) { pcost = c + 1; return `[${JSON.stringify(x)}]`; }
+  if (moved || (!stepped && patch !== undefined && pc > c)) { rtop = base; pcost = c + 1; return `[${JSON.stringify(x)}]`; }
+  if (stepped) return choose(old, q, x, patch, rest, ks, z, ml, base, c, pc);
   pcost = pc;
   return patch === undefined ? undefined : patch + '}';
 }
@@ -375,6 +490,7 @@ export class Tracker {
   update(next: unknown): string | undefined {
     let v = json(next, '');
     if (v === OMIT) v = null;
+    rtop = 0;
     if (!this.had) { this.had = true; this.snap = copy(v); return whole(v); }
     if (!isBox(v)) { const same = this.snap === v; this.snap = v as Prim; return same ? undefined : `${text(v as Prim)}`; }
     const p = diff(this.snap, v);
@@ -407,12 +523,35 @@ function moved(base: unknown, p: unknown[]): number[] {
   return out;
 }
 
+/** The object a [0, k1, …, kn] or [0, k1, …, kn, {…}] patch makes of `base`. */
+function stepped(base: unknown, p: unknown[]): Record<string, unknown> {
+  if (!isBox(base) || Array.isArray(base)) throw new Error('Not an object to move');
+  const last = p[p.length - 1], rest = isBox(last) && !Array.isArray(last) ? last as Record<string, unknown> : null;
+  const n = p.length - (rest ? 2 : 1), out = {} as Record<string, unknown>;
+  let j = 0;
+  for (const k in base) {
+    let v = (base as Record<string, unknown>)[k];
+    const a = milli(v);
+    if (a === a) {
+      const s = p[++j], m = a + (s as number);
+      if (j > n || !Number.isInteger(s) || !(m < 1e12 && m > -1e12)) throw new Error('Not a number to move');
+      v = m / 1000;
+    }
+    const q = rest === null ? undefined : own(rest, k);
+    if (q === undefined) put(out, k, v);
+    else if (!(Array.isArray(q) && q.length === 0)) put(out, k, apply(v, q));
+  }
+  if (j !== n) throw new Error('Not as many to move');
+  if (rest) for (const k in rest) if (!Object.hasOwn(base, k)) put(out, k, value(rest[k]));
+  return out;
+}
+
 /**
  * The value `patch` makes of `base`, as a new value: `base` and everything in it stay as they were, and what didn't change is
  * shared with it. Throws on a patch that doesn't fit `base`.
  */
 export function apply(base: unknown, patch: unknown): unknown {
-  if (Array.isArray(patch) && patch.length > 1 && patch[0] === 0) return moved(base, patch);
+  if (Array.isArray(patch) && patch.length > 1 && patch[0] === 0) return Array.isArray(base) ? moved(base, patch) : stepped(base, patch);
   if (!isBox(patch) || Array.isArray(patch)) return value(patch);
   if (Array.isArray(base)) {
     const p = patch as Record<string, unknown>, n = own(p, 'n'), was = base.length;

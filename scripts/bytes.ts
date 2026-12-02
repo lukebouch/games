@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Views } from '../shared/client/views.ts';
+import { Views, type Seen } from '../shared/client/views.ts';
 import { TICK, type ServerMsg } from '../shared/protocol.ts';
 import { worldOf, MAPS } from '../games/paintball/maps/index.ts';
 import { guideOf } from '../games/paintball/nav.ts';
@@ -76,21 +76,22 @@ function fields() {
     }
   };
   /** Each person's views made whole, as their browser makes them. */
-  const views: Views[] = [];
+  const views: Views[] = [], last: (Seen | undefined)[] = [];
   const listen = (i: number, s: string) => {
     const m = JSON.parse(s) as ServerMsg;
     if (m.t !== 'view' && m.t !== 'v') return;
     people = Math.max(people, i + 1);
-    const seen = (views[i] ??= new Views(() => {})).take(m);
+    const before = last[i], seen = (views[i] ??= new Views(() => {})).take(m);
     if (!seen) throw new Error('Out of step');
+    last[i] = seen;
     const n = utf8(s), parts = new Map<string, number>();
     // A whole view by its fields, and a change by the fields it changes.
     if (m.t === 'view') {
       fieldBytes(m.view as Record<string, unknown>, parts, 'view.');
       if (m.own) fieldBytes(m.own as Record<string, unknown>, parts, 'own.'); else parts.set('own', 4);
     } else {
-      if ('d' in m) patchBytes(m.d, seen.view, parts, 'view.');
-      if ('o' in m) patchBytes(m.o, seen.own, parts, 'own.');
+      if ('d' in m) patchBytes(m.d, seen.view, parts, 'view.', before?.view);
+      if ('o' in m) patchBytes(m.o, seen.own, parts, 'own.', before?.own);
     }
     parts.set('message', n - sum([...parts.values()]));
     for (const [k, b] of parts) bytes.set(k, (bytes.get(k) ?? 0) + b);

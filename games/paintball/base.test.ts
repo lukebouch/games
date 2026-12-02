@@ -88,6 +88,23 @@ test('a gun is chosen in the countdown, in the base until leaving it, and while 
   assert.ok(a.alive && (a.marker.gun as number) === G.SNIPER && a.marker.ammo === G.GUNS[G.SNIPER].hopper);
   pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
   pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
-  // Once they fire there is no going back, even without leaving.
-  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.STANDARD); assert.equal(a.marker.gun, G.SNIPER);
+  // Firing doesn't stop it while they are still in their base.
+  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.STANDARD); assert.equal(a.marker.gun, G.STANDARD);
+});
+
+test('with teams, coming back into their own base lets them change gun again', () => {
+  const s = setup(), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases.find(b => b.side === a.team)!;
+  play(s);
+  s.put(a, 0, 0); s.go(); pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.STANDARD);
+  s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go(); assert.equal(s.m.viewFor(a.id).pick, 1);
+  pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
+  s.put(a, 0, 0); s.go(); assert.equal(s.m.viewFor(a.id).pick, undefined);
+  pick(G.PISTOL, 3); assert.equal(a.marker.gun, G.SNIPER);
+});
+
+test('without teams, a base gives no second choice', () => {
+  const s = setup({ mode: G.FREE_FOR_ALL }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases[0];
+  play(s);
+  s.put(a, 0, 0); s.go(); s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go();
+  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.STANDARD);
 });

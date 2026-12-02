@@ -48,7 +48,7 @@ export type Player = {
   busy: number;
   /** Controls for which they have held the button to get in or out of the helicopter, or -1 until they let go. */
   hold: number;
-  /** Hasn't left their base or fired in this life, so they may still choose another gun. */
+  /** Hasn't left their base or fired in this life, so they may still choose another gun. With teams, being back in their base lets them as well. */
   fresh: boolean;
   /** Left while in play, so this life is waiting for them. */
   kept: boolean;
@@ -229,8 +229,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
-  /** Whether they may choose a gun: in the countdown, while out, and until they first leave their base or, without teams, their shield is gone. */
-  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (p.alive ? p.fresh : !p.kept); }
+  /** Whether they may choose a gun: in the countdown, while out, until they first leave their base or, without teams, their shield is gone, and with teams whenever they are back in their own base. */
+  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (p.alive ? p.fresh || this.home(p) : !p.kept); }
+  /** Standing in their own side's base, and not flying. */
+  private home(p: Player) { const { x, y, z, fly } = p.body; return this.teams && !fly && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
   private safe(p: Player) { const { x, y, z } = p.body, t = p.trail[0]; return !!baseAt(this.world, x, y, z) || !!t && !!baseAt(this.world, t.x, t.y, t.z); }
   /** Throws or places what is in hand. */

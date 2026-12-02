@@ -127,6 +127,8 @@ export class Hud {
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
+    // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
+    for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
   }
   private part<D>(cls: string, draw: (data: D) => ComponentChild) { const m = mount<D>(this.root, this.signal, draw, { cls }); m.root.hidden = true; return m; }
   /** What opens the scores when it is tapped. */

@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { isGun } from './physics.ts';
-import { sees, type World } from './world.ts';
+import { cast, sees, type World } from './world.ts';
 
 /** What a control's lights show of it in PlayerView.f: the flashlight, and the light on their gun while they look down it. Both may be on. */
 export const shineOf = (b: number) => (b & K.LIGHT ? K.SHINING | K.glare(K.brightOf({ b })) : 0) | (b & K.GUN_LIGHT && b & K.ZOOM && isGun(K.itemOf({ b })) ? K.GUNLIT | K.gunGlare(K.gunBrightOf({ b })) : 0);
@@ -32,4 +32,24 @@ export function byDay(w: World): World {
   let d = days.get(w);
   if (!d) days.set(w, d = { ...w, lamps: w.lamps.filter(l => !l.night) });
   return d;
+}
+/** The colours leaves are drawn in, by the kit and on the land round about: green, and autumn's. */
+const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57']);
+const leafy = new WeakMap<World, Uint8Array>();
+/** Whether nothing but leaves stands between two points, so the binoculars see someone's warmth through them. */
+export function throughLeaves(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  let l = leafy.get(w);
+  if (!l) leafy.set(w, l = Uint8Array.from(w.boxes, q => +LEAVES.has(q.c.toLowerCase())));
+  const d = Math.hypot(bx - ax, by - ay, bz - az), dx = (bx - ax) / d, dy = (by - ay) / d, dz = (bz - az) / d, b = w.grid.b;
+  let x = ax, y = ay, z = az, left = d;
+  for (let i = 0; i < 8 && left > 0; i++) {
+    const h = cast(w, x, y, z, dx, dy, dz, left);
+    if (!h) return true;
+    if (h.box < 0 || !l[h.box]) return false;
+    // On past the far side of those leaves.
+    const o = h.box * 6, out = (lo: number, hi: number, p: number, v: number) => v > 0 ? (hi - p) / v : v < 0 ? (lo - p) / v : Infinity;
+    const t = Math.min(out(b[o], b[o + 3], x, dx), out(b[o + 1], b[o + 4], y, dy), out(b[o + 2], b[o + 5], z, dz)) + 0.01;
+    x += dx * t; y += dy * t; z += dz * t; left -= t;
+  }
+  return left <= 0;
 }

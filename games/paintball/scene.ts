@@ -116,6 +116,8 @@ class Boxes {
   readonly mesh: InstancedMesh;
   readonly rig: Rig;
   light: Light = [0, 0, 0, 1];
+  /** A colour for every box added while it is set, in place of their own. */
+  shade: string | null = null;
   private n = 0;
   private max: number;
   private lights: InstancedBufferAttribute;
@@ -132,7 +134,7 @@ class Boxes {
   }
   add(m: Frame, w: number, h: number, d: number, c: string) {
     if (this.n >= this.max) return;
-    const a = this.mesh.instanceMatrix.array as Float32Array, o = this.n * 16, k = this.mesh.instanceColor!.array as Float32Array, q = rgb(c), l = this.lights.array as Float32Array;
+    const a = this.mesh.instanceMatrix.array as Float32Array, o = this.n * 16, k = this.mesh.instanceColor!.array as Float32Array, q = rgb(this.shade ?? c), l = this.lights.array as Float32Array;
     for (let i = 0; i < 3; i++) { a[o + i] = m[i] * w; a[o + 4 + i] = m[3 + i] * h; a[o + 8 + i] = m[6 + i] * d; a[o + 12 + i] = m[9 + i]; k[this.n * 3 + i] = q[i]; }
     a[o + 15] = 1;
     for (let i = 0; i < 4; i++) l[this.n * 4 + i] = this.light[i];
@@ -270,6 +272,8 @@ export class Field {
   /** Your own hands and marker, drawn over the rest. */
   readonly hands: Boxes;
   readonly shades: Boxes;
+  /** Heat seen through leaves with the binoculars, drawn over whatever is in front. */
+  readonly ghosts: Boxes;
   private gl: WebGLRenderer;
   private scene = new Scene();
   private near = new Scene();
@@ -310,7 +314,8 @@ export class Field {
     // Up to 56, midway through a reload.
     this.hands = new Boxes(120, lit(new MeshLambertMaterial()));
     this.shades = new Boxes(40, new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-    this.scene.add(this.things.mesh, this.shades.mesh);
+    this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 2;
+    this.scene.add(this.things.mesh, this.shades.mesh, this.ghosts.mesh);
     this.nearSun.position.set(...SUN);
     this.near.add(this.nearSun, this.nearSky, this.hands.mesh);
     this.cam.rotation.order = this.nearCam.rotation.order = 'YXZ';
@@ -416,6 +421,8 @@ export class Field {
     const [sky, sun] = LIT[!this.night ? 'day' : v === SCOPE ? 'scope' : this.watching ? 'watching' : 'night'];
     this.sky.intensity = sky; this.sun.intensity = sun;
     if (this.night) (this.scene.background as Color).set(v === SCOPE ? '#03240c' : v === THERMAL ? '#07090b' : NIGHT.sky), (this.scene.fog as Fog).color.set(v === SCOPE ? '#1c2c22' : NIGHT.sky);
+    // Bare eyes see little further than a bright light reaches. The scope and the binoculars see through the dark, and whoever is watching sees more.
+    if (this.night) { const f = this.scene.fog as Fog, short = v === EYES && !this.watching; f.near = short ? 12 : 25; f.far = short ? 65 : 130; }
     for (const m of this.heavens) m.visible = v === EYES || v === SCOPE && m instanceof Points;
   }
   /** Every light that is on. */
@@ -454,7 +461,7 @@ export class Field {
     this.cam.updateProjectionMatrix();
     seen.grain.value = still() ? 0 : Math.floor(performance.now() / 50) % 97;
     this.gl.info.reset(); this.gl.clear();
-    this.things.end(); this.shades.end();
+    this.things.end(); this.shades.end(); this.ghosts.end();
     if (this.dome) { this.dome.position.copy(this.cam.position); this.dome.updateMatrix(); }
     this.gl.render(this.scene, this.cam);
     this.paint.sent();
@@ -480,7 +487,7 @@ export class Field {
   stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio }; }
   dispose() {
     this.clearWorld();
-    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.paint.dispose(); this.ripples.dispose();
+    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.ripples.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();
   }

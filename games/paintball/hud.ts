@@ -42,6 +42,8 @@ export type State = {
   gun: G.Gun; item: G.Item; scoped: boolean;
   /** Looking through the binoculars. */
   thermal: boolean;
+  /** How warm it is just past each side of the binoculars' view, left then right, from 0 to 1. */
+  heat: readonly [number, number] | null;
   /** Whether a light of theirs is on, or null by day. */
   light: boolean | null; ammo: number; reload: number; alive: boolean;
   /** Who is being watched, by a spectator. 0 is the whole field. */
@@ -182,6 +184,7 @@ export class Hud {
     show(this.cross, mine && !s.thermal && !!s.aim);
     if (s.aim) this.cross.style.transform = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
     show(this.lenses, mine && s.thermal);
+    if (s.heat) { css(this.lenses, '--hl', s.heat[0].toFixed(2)); css(this.lenses, '--hr', s.heat[1].toFixed(2)); }
     this.wide += (s.gap - this.wide) * 0.4;
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);

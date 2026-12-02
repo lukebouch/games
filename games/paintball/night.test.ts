@@ -7,7 +7,7 @@ import { PaintballMatch, paintball } from './match.ts';
 import { Kit } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
-import { byDay, falls, glows, lampsIn, lampOf, shineOf } from './night.ts';
+import { byDay, falls, glows, lampsIn, lampOf, shineOf, throughLeaves } from './night.ts';
 import { plain, visible } from './robot.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -89,4 +89,17 @@ test('every map has lanterns that are lit only at night and hang in the open', (
     assert.equal(byDay(w).lamps.length, w.lamps.length - all.length);
     assert.ok(all.some(l => glows(w, l.x, l.y - 1, l.z)));
   });
+});
+
+test('the binoculars see warmth through a bush, but not through a wall or a bush and a wall', () => {
+  const k = new Kit({ name: 't', w: 64, d: 32 });
+  k.zone(0, 0, 20, 6, 6); k.spawn(0, -28, 0); k.spawn(1, 28, 0);
+  k.bush(0, 0, 2);
+  k.box(1, 3, 4, '#b9b4a8', 0, 0, 10);
+  const w = k.done();
+  assert.ok(throughLeaves(w, -10, 1, 0, 10, 1, 0));
+  assert.ok(!throughLeaves(w, -10, 1, 10, 10, 1, 10));
+  assert.ok(throughLeaves(w, -10, 1, -8, 10, 1, -8));
+  k.box(1, 3, 4, '#b9b4a8', 5, 0, 0);
+  assert.ok(!throughLeaves(k.done(), -10, 1, 0, 10, 1, 0));
 });

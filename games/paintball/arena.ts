@@ -15,7 +15,7 @@ import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
-import { byDay, falls, glows, lampsIn, shineOf } from './night.ts';
+import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, cast, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -38,6 +38,8 @@ import { effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
 const SOUND: Record<G.Gun, typeof S.shot> = { [G.STANDARD]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
 /** Others are drawn this far behind: the server tests paint against where they were then. */
 const BEHIND = 0.1;
+/** How far off the binoculars feel someone's warmth just out of view. */
+const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
 const baked = new Map<number, Scene>();
 /** How long you see yourself fall before you watch whoever did it. */
@@ -674,7 +676,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   function paintThings(now: number, dt: number) {
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();
-    t.begin(); field.shades.begin();
+    t.begin(); field.shades.begin(); field.ghosts.begin();
     let turnLight = 0;
     for (const p of snap!.players) {
       const d = body(p.id);
@@ -686,9 +688,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;
-      const sits = !!(f & K.FLYING);
+      const sits = !!(f & K.FLYING), other = p.id !== myId && d.out < 0;
       if (sits) { pose.crouch = 1; pose.stride = pose.pace = 0; }
+      // In the dark, without light enough to tell who they are, only a shape. The helicopter is lit.
+      if (night && !warm && !spectating && other && !sits && !known(p, d)) { t.light = UNSEEN; t.shade = SHAPE; }
       fighter(r.reset().move(d.x, d.y + (sits ? 0.5 : 0), d.z).ry(d.yaw), pose);
+      t.shade = null;
+      // Their warmth shows through leaves, though not through anything solid.
+      if (warm && other) { const y = d.y + (d.crouch > 0.5 ? 0.9 : 1.2); if (!sees(w, cam.x, cam.y, cam.z, d.x, y, d.z) && throughLeaves(w, cam.x, cam.y, cam.z, d.x, y, d.z)) fighter(field.ghosts.rig.reset().move(d.x, d.y + (sits ? 0.5 : 0), d.z).ry(d.yaw), pose); }
       // Under their gun, or on their chest while their hands are full.
       if (f & K.LIT) { r.m.set(LAMP); torch(r); t.light = LENS; r.box(0.09, 0.09, 0.02, '#fff6df', 0, 0, -0.16); }
       const g = sits ? null : cast(w, d.x, d.y + 0.4, d.z, 0, -1, 0, 3.4);
@@ -857,8 +864,23 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const y = d.y + (d.crouch > 0.5 ? 0.7 : 1.1);
     return scoped() || !!(p.f & K.LIT) || (ahead.me && !spectating ? Math.hypot(d.x - eye.x, y - eye.y, d.z - eye.z) : Math.hypot(d.x - cam.x, y - cam.y, d.z - cam.z)) < G.DARK_NEAR || glows(world!, d.x, y, d.z) || beams.some(b => falls(world!, b, d.x, y, d.z));
   };
+  /** How warm it is just past each side of the binoculars' view, left then right: someone of the other side there, in sight or behind leaves, the nearer the warmer. */
+  function heat(): [number, number] | null {
+    if (!peers()) return null;
+    const out: [number, number] = [0, 0], mine = me0(snap!), half = Math.atan(Math.tan(field.cam.fov * Math.PI / 360) * field.cam.aspect);
+    for (const p of snap!.players) {
+      const d = bodies.get(p.id);
+      if (p.id === myId || !d?.shown || d.out >= 0 || !!mine && mine.team >= 0 && mine.team === p.team) continue;
+      const dx = d.x - cam.x, dz = d.z - cam.z, far = Math.hypot(dx, dz), a = turn(Math.atan2(-dx, -dz) - cam.yaw), y = d.y + 1.1;
+      if (far > HEAT_FAR || Math.abs(a) < half || Math.abs(a) > half + 1.2) continue;
+      if (!sees(world!, cam.x, cam.y, cam.z, d.x, y, d.z) && !throughLeaves(world!, cam.x, cam.y, cam.z, d.x, y, d.z)) continue;
+      const i = a > 0 ? 0 : 1;
+      out[i] = Math.max(out[i], 1 - far / HEAT_FAR);
+    }
+    return out;
+  }
   let sway = 0;
-  const scratch = new Float32Array(4), AIR = night ? [0.07, 0.07, 0.07, 1] as const : [0, 0, 0, 1] as const, DIM = [0.25, 0.2, 0.12, 0.5] as const, GLOW = [0.5, 0.5, 0.5, 1] as const, /** Of someone who can't be hit, and of a light itself. */ SHIELD = night ? [0.08, 0.08, 0.08, 1] as const : GLOW, LENS = [0.8, 0.8, 0.8, 0] as const;
+  const scratch = new Float32Array(4), AIR = night ? [0.07, 0.07, 0.07, 1] as const : [0, 0, 0, 1] as const, DIM = [0.25, 0.2, 0.12, 0.5] as const, GLOW = [0.5, 0.5, 0.5, 1] as const, /** Of someone who can't be hit, and of a light itself. */ SHIELD = night ? [0.08, 0.08, 0.08, 1] as const : GLOW, LENS = [0.8, 0.8, 0.8, 0] as const, /** Of someone in the dark. */ UNSEEN = [0, 0, 0, 0.25] as const, SHAPE = '#141820';
 
   /** Onto the screen, in pixels. False if it is behind. */
   function project(x: number, y: number, z: number, w: number, h: number, out: { x: number; y: number; z: number }) {
@@ -954,7 +976,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const duckWords = m?.fly ? 'Down' : 'Crouch', jumpWords = m?.fly ? 'Up' : 'Jump';
     if (zones.duck.textContent !== duckWords) { zones.duck.textContent = zones.duck.ariaLabel = duckWords; zones.jump.textContent = zones.jump.ariaLabel = jumpWords; }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu ? input.gun : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
+    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu ? input.gun : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

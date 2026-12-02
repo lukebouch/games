@@ -359,24 +359,24 @@ export class Kit {
     const a = STAIR_W / 2, b = STAIR_L / 2;
     return along ? [v - a, m - b, v + a, m + b] : [m - b, v - a, m + b, v + a];
   }
-  /** A lookout with a ladder on one side. Its floor is at y + h + 0.3. Gaps are in its railing, besides the ladder's. */
-  tower(x: number, z: number, h = 4, rc: string = C.red, side: Side = 's', y = 0, gaps: [Side, number, number][] = []) {
+  /** A lookout with a ladder on one side. Its floor is at y + h + 0.3. Gaps are in its railing, besides the ladder's. Unlit, no lantern hangs under its roof. */
+  tower(x: number, z: number, h = 4, rc: string = C.red, side: Side = 's', y = 0, gaps: [Side, number, number][] = [], lit = true) {
     for (const i of [-1, 1]) for (const j of [-1, 1]) this.off(0.3, h + 2.4, 0.3, C.dark, x + i * 1.66, y, z + j * 1.66);
     this.box(3.6, 0.3, 3.6, C.wood, x, y + h, z);
     this.railing([x - 1.8, z - 1.8, x + 1.8, z + 1.8], y + h + 0.3, [[side, 0, 1.4], ...gaps], 0.7, C.wood);
     this.off(4.2, 0.4, 4.2, rc, x, y + h + 2.4, z); this.off(2.6, 0.4, 2.6, rc, x, y + h + 2.8, z);
-    this.hang(x, y + h + 2.4, z, 0.5);
+    if (lit) this.hang(x, y + h + 2.4, z, 0.5);
     const [i, j] = OUT[side];
     this.ladder(x + i * 1.8, z + j * 1.8, y, y + h + 0.3, side);
   }
-  /** A platform round a tree with a ladder, its floor at y + 4.3. */
-  treehouse(x: number, z: number, side: Side = 's', gaps: [Side, number, number][] = [], y = 0) {
+  /** A platform round a tree with a ladder, its floor at y + 4.3. Unlit, it has no lanterns. */
+  treehouse(x: number, z: number, side: Side = 's', gaps: [Side, number, number][] = [], y = 0, lit = true) {
     this.off(1.4, 8, 1.4, C.trunk, x, y, z);
     for (const [a, b, c, d] of cut([x - 2.5, z - 2.5, x + 2.5, z + 2.5], [[x - 0.7, z - 0.7, x + 0.7, z + 0.7]])) this.span(a, y + 4, b, c, y + 4.3, d, C.wood);
     this.railing([x - 2.5, z - 2.5, x + 2.5, z + 2.5], y + 4.3, [[side, 0, 1.4], ...gaps], 0.8, C.dark);
     this.off(6.4, 2.2, 6.4, C.leaf, x, y + 7.2, z); this.off(4.4, 1.8, 4.4, C.leaf2, x, y + 9.4, z); this.off(2.2, 1.2, 2.2, C.leaf3, x, y + 11.2, z);
     const [i, j] = OUT[side];
-    this.hang(x - i * 1.8, y + 4, z - j * 1.8, 0.7); this.bracket(x + i * 0.7, y + 6.2, z + j * 0.7, side);
+    if (lit) { this.hang(x - i * 1.8, y + 4, z - j * 1.8, 0.7); this.bracket(x + i * 0.7, y + 6.2, z + j * 0.7, side); }
     this.ladder(x + i * 2.5, z + j * 2.5, y, y + 4.3, side);
   }
   /** Teeth along the top of a wall. */

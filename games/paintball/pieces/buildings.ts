@@ -33,8 +33,8 @@ piece('Buildings', 'ground', 'Workmen hut', { roof: colour(C.blue) }, (k, v) => 
   k.off(0.5, 3, 0.5, IRON, 2, 3.2, -0.6); k.deco(0.8, 0.2, 0.8, C.ink, 2, 6.1, -0.6);
 });
 piece('Buildings', 'ground', 'Spawn base', { team: choice<'red' | 'blue'>('red', 'red', 'blue') }, (k, v) => k.base(v.team === 'red' ? 0 : 1, 0, 0, 's'));
-piece('Buildings', 'ground', 'Lookout tower', { h: num(4, 2.5, 8, 0.5), roof: colour(C.red) }, (k, v) => k.tower(0, 0, v.h, v.roof));
-piece('Buildings', 'ground', 'Treehouse', { gaps: gaps() }, (k, v) => k.treehouse(0, 0, 's', v.gaps));
+piece('Buildings', 'ground', 'Lookout tower', { h: num(4, 2.5, 8, 0.5), roof: colour(C.red), lanterns: yes() }, (k, v) => k.tower(0, 0, v.h, v.roof, 's', 0, [], v.lanterns));
+piece('Buildings', 'ground', 'Treehouse', { gaps: gaps(), lanterns: yes() }, (k, v) => k.treehouse(0, 0, 's', v.gaps, 0, v.lanterns));
 piece('Buildings', 'ground', 'Market stall', { awning: colour(C.red), goods: yes() }, (k, v) => {
   k.stall(0, 0, v.awning);
   if (v.goods) for (let i = 0; i < 4; i++) k.deco(0.5, 0.2, 0.5, [C.red, C.yellow, C.leaf3, '#e8863c'][i], -1 + i * 0.66, 1.1, 0.1);

@@ -11,7 +11,7 @@ import { crowded, placeFor } from './gear.ts';
 import { Hand, bell } from './hand.ts';
 import { camp, choose, clears, flank, lob, open, outlook, overlook, perch, weigh, type Kind } from './plan.ts';
 import { daring, Mood, SKILLS, skillOf, STYLES, temperOf, type Skill, type Style, type Temper } from './temper.ts';
-import { falls, glows, lampIn } from './night.ts';
+import { falls, glows, lampsIn } from './night.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Step } from './inbox.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
@@ -65,10 +65,9 @@ export function visible(m: PaintballMatch, p: Player, o: Player, far: number): n
   return m.players.some(q => q !== o && q.alive && q.shine && lit(m, q, x, y, z)) ? far : near;
 }
 
-/** Whether someone's light falls on a point near enough for a robot to make out who is there. */
+/** Whether someone's lights fall on a point near enough for a robot to make out who is there. */
 function lit(m: PaintballMatch, q: Player, x: number, y: number, z: number) {
-  const l = lampIn(q.shine | K.gunBits(q.marker.gun))!;
-  return falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch, ...l }, x, y, z, TORCH * l.far / G.BEAM_FAR);
+  return lampsIn(q.shine | K.gunBits(q.marker.gun)).some(l => falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch, ...l }, x, y, z, TORCH * l.far / G.BEAM_FAR));
 }
 
 /** Finds ways a bit at a time, in turn with the rest of the crew. */

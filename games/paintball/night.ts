@@ -4,10 +4,8 @@ import * as K from './protocol.ts';
 import { isGun } from './physics.ts';
 import { sees, type World } from './world.ts';
 
-/** Whether a control has a light on: the flashlight, or the light on their gun while they look down it. */
-export const shining = (b: number) => !!(b & K.LIGHT);
-/** What a control's light shows of it in PlayerView.f. */
-export const shineOf = (b: number) => shining(b) ? K.SHINING | K.glare(K.brightOf({ b })) | (b & K.ZOOM && isGun(K.itemOf({ b })) ? K.GUNLIT : 0) : 0;
+/** What a control's lights show of it in PlayerView.f: the flashlight, and the light on their gun while they look down it. Both may be on. */
+export const shineOf = (b: number) => (b & K.LIGHT ? K.SHINING | K.glare(K.brightOf({ b })) : 0) | (b & K.GUN_LIGHT && b & K.ZOOM && isGun(K.itemOf({ b })) ? K.GUNLIT | K.gunGlare(K.gunBrightOf({ b })) : 0);
 /** How a light shines: half how wide in radians, how far, how strongly, and how soft its edge. */
 export type Lamp = { angle: number; far: number; power: number; soft: number };
 /** Dim lights are broad and soft, and bright ones narrow to a hot spot that reaches further. A gun's light is narrower than a flashlight, and the Sniper's a pencil. */
@@ -15,8 +13,8 @@ export function lampOf(level: number, gun: G.Gun | null): Lamp {
   const t = level / (G.LEVELS - 1), wide = gun === null ? 1 : gun === G.SNIPER ? 0.16 : 0.5;
   return { angle: G.BEAM * wide * (1.25 - 0.6 * t), far: G.BEAM_FAR * (0.6 + 0.7 * t) * (gun === null ? 1 : 1.2), power: 7 * (0.35 + 1.3 * t) * (gun === null ? 1 : gun === G.SNIPER ? 1.6 : 1.25), soft: 0.95 - 0.6 * t };
 }
-/** The light shown in PlayerView.f, if one is on. */
-export const lampIn = (f: number): Lamp | null => f & K.SHINING ? lampOf(K.glareOf(f), f & K.GUNLIT ? K.gunOf(f) : null) : null;
+/** The lights shown in PlayerView.f that are on: the flashlight first. */
+export const lampsIn = (f: number): Lamp[] => [...f & K.SHINING ? [lampOf(K.glareOf(f), null)] : [], ...f & K.GUNLIT ? [lampOf(K.gunGlareOf(f), K.gunOf(f))] : []];
 /** Whether a control is looking through the thermal binoculars. */
 export const peering = (b: number) => !!(b & K.ZOOM) && K.itemOf({ b }) === G.THERMAL;
 export type Shining = { x: number; y: number; z: number; yaw: number; pitch: number; angle: number; far: number };

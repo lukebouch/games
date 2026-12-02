@@ -5,19 +5,21 @@ import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, and LIGHT while their flashlight is on. OUTFIT is two bits for what they wear, sent the same way. ACT is held to get in or out of the helicopter. BRIGHT is three bits for how bright their light is, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, OUTFIT = 3072, ACT = 4096, BRIGHT = 57344, BUTTONS = 65535;
+/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. OUTFIT is two bits for what they wear, sent the same way. ACT is held to get in or out of the helicopter. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, OUTFIT = 3072, ACT = 4096, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, BUTTONS = 1048575;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => (k.b & ITEM) >> 4 as Item;
 export const wearing = (outfit: number) => outfit << 10 & OUTFIT;
 export const bright = (level: number) => level << 13 & BRIGHT;
+export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
 export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT) >> 13);
+export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** Untrusted: one that isn't in OUTFIT_NAMES is the first. */
 export const outfitOf = (k: { b: number }) => { const o = (k.b & OUTFIT) >> 10; return o < OUTFIT_NAMES.length ? o : 0; };
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | OUTFIT | ACT | BRIGHT. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | OUTFIT | ACT | BRIGHT | GUN_LIGHT | GUN_BRIGHT. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;
@@ -54,10 +56,14 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is a light of theirs being on, and PEERING is holding up their binoculars, both only at night. GUNLIT is that light being the one on their gun, and GLARE is three bits for how bright it is. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
+/** Either light of theirs is on. */
+export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
+export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
+export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
 export const GUN_BITS = SNIPING | PISTOLING;
 export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? GUN_BITS : 0;
 export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : STANDARD;

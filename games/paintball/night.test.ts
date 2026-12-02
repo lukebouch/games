@@ -7,7 +7,7 @@ import { PaintballMatch, paintball } from './match.ts';
 import { Kit } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
-import { byDay, falls, glows, lampIn, lampOf, shineOf } from './night.ts';
+import { byDay, falls, glows, lampsIn, lampOf, shineOf } from './night.ts';
 import { plain, visible } from './robot.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -22,7 +22,7 @@ function setup(change: Partial<G.Settings> = {}, f: (k: Kit) => void = () => {})
   let seq = 0;
   const go = (b: number, ticks = 1) => { for (let i = 0; i < ticks; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b, yaw: E }))] }); t.tick(); } };
   const put = (id: number, x: number, z: number) => { const p = m.find(id)!; p.body = P.newBody(x, 0, z); p.body.ground = true; p.trail = []; p.shield = 0; p.yaw = E; return p; };
-  const flags = () => m.view().players.find(p => p.id === 1)!.f & (K.SHINING | K.PEERING);
+  const flags = () => m.view().players.find(p => p.id === 1)!.f & (K.LIT | K.PEERING);
   return { w, m, go, put, flags };
 }
 
@@ -32,6 +32,10 @@ test('a flashlight shows, as does the light on a gun being looked down when turn
   is(K.LIGHT, K.SHINING);
   is(K.ZOOM, 0);
   is(K.ZOOM | K.LIGHT, K.SHINING);
+  is(K.GUN_LIGHT, 0);
+  is(K.ZOOM | K.GUN_LIGHT, K.GUNLIT);
+  is(K.ZOOM | K.GUN_LIGHT | K.LIGHT, K.LIT);
+  is(K.ZOOM | K.GUN_LIGHT | K.holding(G.THERMAL), K.PEERING);
   is(K.ZOOM | K.holding(G.THERMAL), K.PEERING);
   is(K.ZOOM | K.LIGHT | K.holding(G.THERMAL), K.PEERING | K.SHINING);
   is(K.ZOOM | K.holding(G.SENTRY), 0);
@@ -46,13 +50,14 @@ test('a brighter light is narrower and reaches further, a gun’s narrower than 
 });
 test('how bright a light is, and whether it is on a gun, reaches everyone', () => {
   const { go, m } = setup(), f = () => m.view().players.find(p => p.id === 1)!.f;
-  go(K.LIGHT | K.bright(4)); assert.deepEqual(lampIn(f()), lampOf(4, null));
-  go(K.LIGHT | K.ZOOM | K.bright(1)); assert.deepEqual(lampIn(f()), lampOf(1, G.STANDARD));
-  go(K.ZOOM | K.bright(1)); assert.equal(lampIn(f()), null);
+  go(K.LIGHT | K.bright(4)); assert.deepEqual(lampsIn(f()), [lampOf(4, null)]);
+  go(K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(1, G.STANDARD)]);
+  go(K.LIGHT | K.bright(4) | K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(4, null), lampOf(1, G.STANDARD)]);
+  go(K.ZOOM | K.bright(1) | K.gunBright(1)); assert.deepEqual(lampsIn(f()), []);
 });
 test('by day nobody has any of it', () => {
   const { go, flags } = setup({ time: 0 });
-  go(K.LIGHT | K.ZOOM); assert.equal(flags(), 0);
+  go(K.LIGHT | K.GUN_LIGHT | K.ZOOM); assert.equal(flags(), 0);
   go(K.ZOOM | K.holding(G.THERMAL)); assert.equal(flags(), 0);
 });
 test('nothing is fired, thrown or placed with the binoculars, or with items there are none of', () => {

@@ -15,7 +15,7 @@ import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
-import { byDay, falls, glows, lampIn, shineOf } from './night.ts';
+import { byDay, falls, glows, lampsIn, shineOf } from './night.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, cast, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -488,7 +488,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     d.stride += (m.climb ? climbing ? 9 : 0 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0) * (m.vx * -Math.sin(d.yaw) + m.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1)) * dt;
     d.crouch += (+m.crouch - d.crouch) * Math.min(1, dt * 14);
     d.kick = still() ? 0 : kick; d.load = m.reload ? 1 - m.reload / G.GUNS[m.gun].reload : -1;
-    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.SHINING | K.GUNLIT | K.GLARE | K.FLYING;
+    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.LIT | K.GLARE | K.GUN_GLARE | K.FLYING;
     d.f = p.f & ~mine | (m.fly ? K.FLYING : 0) | (m.crouch ? K.CROUCHED : 0) | (m.ground || !go ? K.GROUNDED : 0) | (m.climb ? K.CLIMBING : 0) | K.gunBits(m.gun) | (night ? myShine() : 0);
   }
   let eyed: G.Item = G.STANDARD;
@@ -630,7 +630,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       if (sits) { pose.crouch = 1; pose.stride = pose.pace = 0; }
       fighter(r.reset().move(d.x, d.y + (sits ? 0.5 : 0), d.z).ry(d.yaw), pose);
       // Under their gun, or on their chest while their hands are full.
-      if (f & K.SHINING) { r.m.set(LAMP); torch(r); t.light = LENS; r.box(0.09, 0.09, 0.02, '#fff6df', 0, 0, -0.16); }
+      if (f & K.LIT) { r.m.set(LAMP); torch(r); t.light = LENS; r.box(0.09, 0.09, 0.02, '#fff6df', 0, 0, -0.16); }
       const g = sits ? null : cast(w, d.x, d.y + 0.4, d.z, 0, -1, 0, 3.4);
       if (g && d.out < 0) { const s = 1 - (g.dist - 0.4) / 3.4; field.shades.rig.reset().move(d.x, g.y + 0.012, d.z).ry(d.yaw).box(0.82 * s, 0.004, 0.62 * s, '#000'); }
     }
@@ -775,7 +775,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const scoped = () => ahead.me?.gun === G.SNIPER && input.item === G.SNIPER && zoom > 0.6;
   /** Looking through the binoculars. */
   const peers = () => !!ahead.me && !spectating && input.item === G.THERMAL && zoom > 0.6;
-  /** Whether a light of yours is on. */
+  /** Your lights that are on. */
   const myShine = () => ahead.me && !spectating ? shineOf(input.lamps | (input.zoom ? K.ZOOM : 0) | K.holding(input.item)) : 0;
   const litUp = () => !!myShine();
   const beams: Beam[] = [];
@@ -784,8 +784,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     beams.length = 0;
     for (const p of snap!.players) {
       const d = bodies.get(p.id);
-      if (p.id === myId && ahead.me && !spectating) { const l = lampIn(myShine() | K.gunBits(ahead.me.gun)); if (l) beams.push({ ...eye, ...l, mine: !outside() }); }
-      else if (d?.shown && d.out < 0 && d.f & K.SHINING) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, ...lampIn(d.f)!, mine: false });
+      if (p.id === myId && ahead.me && !spectating) { for (const l of lampsIn(myShine() | K.gunBits(ahead.me.gun))) beams.push({ ...eye, ...l, mine: !outside() }); }
+      else if (d?.shown && d.out < 0) for (const l of lampsIn(d.f)) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, ...l, mine: false });
     }
     field.look(peers() ? THERMAL : scoped() ? SCOPE : EYES);
     field.shine(beams);
@@ -795,7 +795,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     if (!night) return true;
     if (peers()) return false;
     const y = d.y + (d.crouch > 0.5 ? 0.7 : 1.1);
-    return scoped() || !!(p.f & K.SHINING) || (ahead.me && !spectating ? Math.hypot(d.x - eye.x, y - eye.y, d.z - eye.z) : Math.hypot(d.x - cam.x, y - cam.y, d.z - cam.z)) < G.DARK_NEAR || glows(world!, d.x, y, d.z) || beams.some(b => falls(world!, b, d.x, y, d.z));
+    return scoped() || !!(p.f & K.LIT) || (ahead.me && !spectating ? Math.hypot(d.x - eye.x, y - eye.y, d.z - eye.z) : Math.hypot(d.x - cam.x, y - cam.y, d.z - cam.z)) < G.DARK_NEAR || glows(world!, d.x, y, d.z) || beams.some(b => falls(world!, b, d.x, y, d.z));
   };
   let sway = 0;
   const scratch = new Float32Array(4), AIR = night ? [0.07, 0.07, 0.07, 1] as const : [0, 0, 0, 1] as const, DIM = [0.25, 0.2, 0.12, 0.5] as const, GLOW = [0.5, 0.5, 0.5, 1] as const, /** Of someone who can't be hit, and of a light itself. */ SHIELD = night ? [0.08, 0.08, 0.08, 1] as const : GLOW, LENS = [0.8, 0.8, 0.8, 0] as const;

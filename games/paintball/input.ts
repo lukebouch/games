@@ -1,5 +1,5 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
-import { ACT, CROUCH, FIRE, JUMP, LIGHT, bright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
+import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
 import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
@@ -42,7 +42,7 @@ export class Input {
   stock = [1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */
   light = false;
-  /** LIGHT and BRIGHT as last sent: whether a light of theirs is on, and how bright. */
+  /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
   lamps = 0;
   /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
   private get scoped() { return this.zoom && isGun(this.item); }
@@ -105,7 +105,7 @@ export class Input {
       const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
-      const key = this.scoped ? 'gunLevel' : 'torchLevel';
+      const key = this.scoped && this.prefs.scopeLight ? 'gunLevel' : 'torchLevel';
       this.set({ [key]: lim(this.prefs[key] + steps, [0, LEVELS - 1]) });
     }, { passive: false, signal });
     addEventListener('keydown', e => {
@@ -231,10 +231,10 @@ export class Input {
     }
     this.wasFire = fire; this.wasSight = sight;
     this.zoom = this.active && this.looks && !this.spent && (this.zoomed || sight);
-    // Looking down a gun, the light is off unless they turned it on the last time they did. The flashlight waits until they look up.
+    // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was.
     const scoped = this.scoped;
     if (flick && this.active && this.night) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
-    this.lamps = (scoped ? this.prefs.scopeLight : this.light) ? LIGHT | bright(scoped ? this.prefs.gunLevel : this.prefs.torchLevel) : 0;
+    this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
     b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }

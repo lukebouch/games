@@ -1,5 +1,5 @@
 // The server's side of a player's controls: used in order and at real speed, however unevenly they arrive.
-import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, ITEM, LIGHT, OUTFIT, ZOOM, type Control } from './protocol.ts';
+import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, OUTFIT, ZOOM, type Control } from './protocol.ts';
 
 /** `seq` is 0 for a tick made up because nothing arrived. */
 export type Step = { seq: number; k: Control };
@@ -43,7 +43,7 @@ export class Inbox {
     } else this.dry++;
     // Otherwise someone could hang in the air by going quiet, or by only whispering. Nothing is fired or jumped for them, and after a while they stop.
     this.behind = Math.max(0, this.behind + 1 - out.length);
-    if (this.behind > SLACK) { this.behind--; out.push({ seq: 0, k: { ...this.held, b: this.held.b & (CROUCH | ITEM | ZOOM | LIGHT | BRIGHT | OUTFIT), ...(this.dry > SLACK ? { side: 0, fwd: 0 } : {}) } }); }
+    if (this.behind > SLACK) { this.behind--; out.push({ seq: 0, k: { ...this.held, b: this.held.b & (CROUCH | ITEM | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | OUTFIT), ...(this.dry > SLACK ? { side: 0, fwd: 0 } : {}) } }); }
     // Old gaps are forgiven slowly, so that ordinary lateness long after one is still exact.
     else if (out.length) this.behind = Math.max(0, this.behind - 0.1);
     this.owed -= out.length;

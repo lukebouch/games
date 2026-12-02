@@ -4,7 +4,7 @@ import type { Input } from './wire.ts';
 import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek'];
+export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge'];
 /** Which of them is for large teams. A surprise is only that one when there are as many as it wants, and always when the rest are too small. */
 export const LARGE = 4, LARGE_FROM = 10;
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */

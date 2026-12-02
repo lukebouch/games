@@ -2,7 +2,7 @@
 // Nothing here is heavy, as the server loads it too.
 import type { Palette } from './world.ts';
 
-export type Surroundings = 'valley' | 'alpine' | 'canyon' | 'coast';
+export type Surroundings = 'valley' | 'alpine' | 'canyon' | 'coast' | 'city';
 export type Tree = 'leafy' | 'autumn' | 'pine' | 'palm' | 'cactus';
 /** Something on the land. Places are for a map of 126 by 110 m, and move out or in with the fence. */
 export type Feature = { kind: string; x: number; z: number; turn: number; v: Record<string, unknown> };
@@ -35,9 +35,39 @@ const village = (x: number, z: number, r: number, houses: number, style = 'count
 const rocks = (x: number, z: number, n: number, k: number, c: string) => put('rocks', x, z, { n, k, c });
 const boat = (x: number, z: number, c: string, k = 1.8, turn = 0) => put('boat', x, z, { c, k }, turn);
 const balloon = (x: number, z: number, h: number, c: string) => put('balloon', x, z, { h, c });
-const DIRT = '#d9bf85', SAND = '#c99c62', GRAVEL = '#bfb59c';
+const towers = (x: number, z: number, w: number, d: number, tall: number) => put('towers', x, z, { w, d, tall });
+const bridge = (x: number, z: number, l: number, h: number, turn = 0) => put('bridge', x, z, { l, h }, turn);
+const DIRT = '#d9bf85', SAND = '#c99c62', GRAVEL = '#bfb59c', ASPHALT = '#4a4d55';
+
+/** Streets on a grid round the field, the nearest of them all round its fence, a block of towers between each, taller the farther out, and a river to the north. */
+function city(): Feature[] {
+  const out: Feature[] = [], X = [-560, -300, -215, -150, -100, -70, -38, 0, 38, 70, 100, 150, 215, 300, 560], Z = [-560, -330, -250, -195, -105, -62, 0, 62, 108, 160, 225, 310, 560];
+  const N = -186, S = -114, field = (x: number, z: number) => Math.abs(x) < 70 && Math.abs(z) < 62;
+  // Avenues stop at the river and at the field.
+  for (const x of X.slice(1, -1)) for (const [a, b] of [[-560, N], [S, Math.abs(x) < 70 ? -62 : 560], ...(Math.abs(x) < 70 ? [[62, 560]] : [])]) out.push(road(9, ASPHALT, [x, a], [x, b]));
+  for (const z of Z.slice(1, -1)) for (const [a, b] of Math.abs(z) < 62 ? [[-560, -70], [70, 560]] : [[-560, 560]]) out.push(road(8, ASPHALT, [a, z], [b, z]));
+  for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Z.length; j++) {
+    const x0 = X[i] + 7, x1 = X[i + 1] - 7, z0 = Z[j] + 6, z1 = Z[j + 1] - 6, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    if (field(x, z) || z0 < S + 8 && z1 > N - 8 || Math.hypot(x - 258, z - 268) < 60) continue;
+    out.push(towers(x, z, x1 - x0, z1 - z0, 16 + Math.min(1, Math.hypot(x, z) / 380) * 180));
+  }
+  return out;
+}
 
 export const PLACES: Record<Surroundings, Place> = {
+  city: {
+    name: 'Big City', palette: { sky: '#7fbde6', fog: '#c9d4dc', sun: '#fff2dc', hemiGround: '#8d8f94' },
+    water: -1.5, grass: ['#8e9096', '#888a90', '#95979c', '#7c7f85'], shore: '#a39d92', rock: '#8f8a80', rock2: '#7d7870', wild: 'leafy', thick: 0.04, seed: 21,
+    fence: { post: 2.4, thick: 0.05, rails: [0.1, 0.5, 0.9, 1.3, 1.7, 2.1, 2.35], c: '#a7adb5', wood: '#7d838c' },
+    features: [
+      ...city(),
+      // The river to the north, with a bridge over it either side.
+      river(56, [-1100, -158], [-500, -150], [-200, -146], [0, -150], [200, -154], [500, -150], [1100, -142]), bridge(-150, -150, 110, 9, 1), bridge(150, -152, 110, 9, 1),
+      boat(-40, -140, '#d9463a', 2.4, 1), boat(70, -162, '#2f7de0', 2, 3),
+      // A park off to the southeast.
+      forest(258, 268, 70, 70, 'leafy', 0.9),
+    ],
+  },
   valley: {
     name: 'Green Valley', palette: { sky: '#58b4ec', fog: '#bfe3f0' },
     water: -0.6, grass: ['#78bd4e', '#6aae49', '#8cc65a', '#5f9f49'], shore: '#dcc088', rock: '#9a958a', rock2: '#87837c', wild: 'leafy', thick: 0.5, seed: 3,

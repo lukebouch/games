@@ -43,6 +43,14 @@ test('a dash makes the other drop one, which is left lying there', () => {
   assert.deepEqual([bump.id, bump.to, bump.lost], [1, 2, true]);
   assert.ok(at(1).carry + m.acorns.length > 0);
 });
+test('a dash inside a burst still happens', () => {
+  const { t, go, at } = setup(1);
+  go();
+  for (let seq = 1; seq <= 25; seq++) t.input(1, { seq, dx: 1, dy: 0, dash: seq === 3 });
+  let dashes = 0;
+  for (let i = 0; i < 25; i++) { t.tick(); dashes += +at(1).k.dash; }
+  assert.equal(dashes, 1);
+});
 test('controls are brought within bounds, and rubbish is dropped', () => {
   const { t, go, at } = setup(1);
   go(); t.input(1, { seq: 1, dx: 99, dy: 'x', dash: 1 });

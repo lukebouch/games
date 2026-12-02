@@ -9,12 +9,13 @@ import { derbyOf } from './music.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { mmss, plural } from '../../kit/format.ts';
 import { clamp, round, tidy } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { NotTwice, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, ranked } from '../../kit/match/standings.ts';
-import { Inbox } from '../../kit/net/inbox.ts';
+import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { grid } from '../../kit/racing/race.ts';
 import { byId, freeName, isRobot } from '../../kit/robots.ts';
 
@@ -36,10 +37,12 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   private hurried = false;
   private seed = Math.floor(Math.random() * 1e8);
   private events = new Events<G.GameEvent>(60);
+  private away: Away;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
     this.rules = G.rulesFor(this.settings);
     this.index = this.settings.track >= 0 ? this.settings.track : Math.floor(Math.random() * tracks.length);
@@ -62,7 +65,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.world.trucks.push(truck);
     return {
       id, color, name: robot ? freeName(G.BOTS, [...list, ...this.ctx.players()].map(p => p.name)) : '', bot: robot ? new Bot(this.settings.skill, robots.length) : null,
-      truck, inbox: new Inbox(P.IDLE, (next, skipped) => ({ ...next, f: next.f || skipped.f })), control: P.IDLE, steals: 0, whams: 0, spot: null,
+      truck, inbox: new Inbox(P.IDLE, edges('f', 'j')), control: P.IDLE, steals: 0, whams: 0, spot: null,
     };
   }
   private drop(p: Player) {
@@ -110,13 +113,26 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     // No sooner able to fire than if they had stayed.
     Object.assign(p.truck, { ghost: 2, cool: Math.max(p.truck.cool, 1), held: false });
   }
-  leave(id: number) { const p = this.players.find(id); if (p) this.park(p); }
+  leave(id: number) {
+    const p = this.players.find(id);
+    // On the last haul they may yet be back. Until then they coast, and can be robbed like anyone.
+    if (p && this.lastHaul && this.world.wreck.by === id && this.away.waits(id)) p.control = P.IDLE;
+    else if (p) this.park(p);
+  }
   remove(id: number) { const p = this.players.find(id); if (p) this.drop(p); }
 
   input(id: number, { a: _, seq, ...k }: G.Input) { this.players.find(id)?.inbox.push(seq, { ...k, dy: Math.sign(k.dy) }); }
 
   tick() {
-    const { phase, players } = this, up = phase.tick();
+    const { phase, players } = this;
+    // With nobody connected, the last haul stops until someone is back or they are all gone for good.
+    if (this.lastHaul && this.away.nobody) return;
+    const up = phase.tick();
+    if (this.lastHaul) {
+      this.away.tick();
+      const p = players.find(this.holder);
+      if (p && !isRobot(p.id) && !this.away.waits(p.id)) this.park(p);
+    }
     for (const p of players.list) p.control = players.connected(p.id) ? p.inbox.next() : P.IDLE;
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
@@ -145,6 +161,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     if (!phase.left || !o.by || o.by !== this.holder || this.lapsOf(o.by) > this.holding) this.finish();
   }
+  private get lastHaul() { return this.last && this.phase.is('race'); }
   private holder = 0; private holding = 0;
   private lapsOf(id: number) { return this.players.find(id)?.truck.laps ?? 0; }
   private say(h: P.Hit) { this.events.add(tidy(h)); }

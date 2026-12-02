@@ -28,7 +28,7 @@ export class AcornRushMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
-    this.seats = new Seats(ctx, (id, color): Seat => ({ ...P.newBody(id, this.freeSlot()), color, score: 0, inbox: new Inbox(P.IDLE), k: P.IDLE }), G.NAMES);
+    this.seats = new Seats(ctx, (id, color): Seat => ({ ...P.newBody(id, this.freeSlot()), color, score: 0, inbox: new Inbox(P.IDLE, (next, skipped) => ({ ...next, dash: next.dash || skipped.dash })), k: P.IDLE }), G.NAMES);
     this.seats.addPeople();
     this.seats.staff(ctx.settings.robots);
     this.grow();

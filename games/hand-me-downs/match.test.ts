@@ -6,6 +6,7 @@ import { drive } from './bot.ts';
 import { handMeDowns, stock, type HandMeDownsMatch } from './match.ts';
 import { RIDES } from './rides.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 1) {
@@ -151,4 +152,31 @@ test('a newcomer never shares a color with the last driver, who left for good', 
   assert.equal(m.racers.find(3)!.color, 0);
   const worn = m.view().racers.map(r => r.color);
   assert.equal(new Set(worn).size, worn.length, worn.join());
+});
+test('a lap with nobody connected stops where it is until they are back', () => {
+  const { m, tick, join, leave, remove, until, run } = setup(1);
+  until('race'); run(2); const { t } = m, { left } = m.phase, at = m.cars.map(c => c.prog);
+  leave(1); tick(); run(14);
+  assert.deepEqual([m.phase.name, m.t, m.phase.left, m.cars.map(c => c.prog)], ['race', t, left, at]);
+  join(1); run(1); assert.ok(m.t > t && m.phase.left < left && m.phase.left > left - 1.1);
+  leave(1); tick(); assert.equal(m.phase.left > 100, true); remove(1); tick(); assert.ok(m.phase.left <= 4);
+});
+test('a lap is cut short once someone has been gone a while, and given back if they return', () => {
+  const { m, leave, join, lap, run } = setup(2);
+  lap(1); const { left } = m.phase;
+  leave(2); run(GRACE - 0.2); assert.ok(m.phase.left > 10);
+  run(0.4); assert.ok(m.phase.left <= 4); run(2); assert.ok(m.phase.is('race') && m.phase.left <= 2.1);
+  join(2); run(0.1); assert.ok(Math.abs(m.phase.left - (left - GRACE - 2.3)) < 0.1, `${m.phase.left}`);
+  // Someone in while the lap is cut short still starts the hurry.
+  const b = setup(3); b.until('race'); const all = b.m.phase.left;
+  b.leave(2); b.leave(3); b.run(1); assert.ok(b.m.phase.left > all - 1.1);
+  Object.assign(b.car(1), { life: 'done' }); b.run(GRACE); assert.ok(b.m.phase.left <= 4);
+  b.r(1).finished = b.m.t; b.tick(); b.join(2); b.tick(); assert.ok(b.m.rush && b.m.phase.left <= G.RUSH && b.m.phase.left > G.RUSH - 1);
+});
+test('dropping again and again gives a lap no more time than it has', () => {
+  const { m, tick, join, leave, lap, car } = setup(2);
+  lap(1); let off = 0, short = 0;
+  for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; car(2).prog = 20; tick(); if (!short && m.phase.left <= 4) short = off / 60; }
+  assert.ok(short > MOST - 0.5 && short < MOST + 1, `${short}`);
+  assert.equal(m.phase.name, 'card'); assert.ok(m.t < G.RUSH + 1, `${m.t}`);
 });

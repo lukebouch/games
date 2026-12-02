@@ -5,6 +5,7 @@ import * as E from './edit.ts';
 import * as G from './rules.ts';
 import { steer } from './bot.ts';
 import { peckingOrder } from './match.ts';
+import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}) {
@@ -133,7 +134,7 @@ test('an editor who drops out gets a moment to come back, then the farmer takes 
   leave(3); run(3); join(3); run(1); assert.equal(m.editor, 3);
   place(3); assert.equal(m.used, 1);
   input(3, { a: 'undo', lap: 1 });
-  leave(3); run(G.GRACE + 0.1); assert.equal(m.editor, 0);
+  leave(3); run(GRACE + 0.1); assert.equal(m.editor, 0);
   until('grid', 6);
 });
 test('an editor who leaves for good hands over at once, and one gone before editing is skipped', () => {
@@ -146,7 +147,8 @@ test('leaving mid-race does not hold everyone up, and coming back gives the chic
   until('race'); run(1); leave(2); assert.ok(p(2).bird.ghost);
   const y = p(2).bird.y; run(1); assert.ok(p(2).bird.y > y);
   join(2); assert.ok(!p(2).bird.ghost && p(2).bird.life === 'run'); assert.ok(view().strokes);
-  leave(2); land(1, 3); tick(); assert.equal(m.phase.name, 'card');
+  leave(2); land(1, 3); tick(); assert.equal(m.phase.name, 'race');
+  run(GRACE + 0.1); assert.equal(m.phase.name, 'card');
   assert.equal(p(2).gain, 0);
 });
 test('removing players at any moment never breaks the match', () => {
@@ -200,4 +202,24 @@ test('eight simulated players play a whole match on every course, editing as the
     assert.ok(m.result);
     assert.ok(m.players.list.every(p => p.best !== null), `${course}`);
   }
+});
+test('a lap with nobody connected stops where it is until they are back or gone for good', () => {
+  const { m, tick, join, leave, remove, until, run, p } = setup(1);
+  until('race'); run(2); const { t } = m, { left } = m.phase, { y } = p(1).bird;
+  leave(1); tick(); assert.equal(m.phase.name, 'race'); run(14);
+  assert.deepEqual([m.t, m.phase.left, p(1).bird.y], [t, left, y]);
+  join(1); run(1); assert.ok(m.phase.is('race') && m.t > t && m.phase.left < left);
+  leave(1); run(1); remove(1); tick(); assert.equal(m.phase.name, 'card');
+});
+test('a lap waits for whoever drops again, but not for those gone for good', () => {
+  const a = setup(2); a.until('race'); a.leave(2); a.land(1); a.run(GRACE - 1); a.join(2); a.run(0.1);
+  Object.assign(a.p(2).bird, { y: 20, best: 20 }); a.leave(2); a.run(GRACE - 1); assert.equal(a.m.phase.name, 'race');
+  a.remove(2); a.tick(); assert.equal(a.m.phase.name, 'card');
+});
+test('dropping again and again holds nobody up for long', () => {
+  const { m, tick, join, leave, until, land, p } = setup(2);
+  until('race'); land(1); m.phase.left = 60;
+  let off = 0;
+  for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; p(2).bird.y = 20; tick(); }
+  assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
 });

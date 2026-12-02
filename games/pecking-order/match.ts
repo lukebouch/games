@@ -7,6 +7,7 @@ import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { clamp, round, tidy } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -31,13 +32,15 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   readonly solo: boolean;
   private before: C.Stroke[][] = []; // the hill before each of this edit's strokes, for undo
   private draft: G.Draft | null = null;
-  private away = 0; private placed = -9; private ended = false;
+  private away: Away;
+  private placed = -9; private ended = false;
   private changed = true;
   private events = new Events<G.GameEvent>();
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
     this.index = this.settings.course >= 0 ? this.settings.course : Math.floor(Math.random() * courses.length);
     this.course = C.build(courses[this.index]);
@@ -131,8 +134,12 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   tick() {
-    const { phase, players } = this, up = phase.tick();
+    const { phase, players } = this;
     this.time += TICK;
+    // With nobody connected, everything stops until someone is back or they are all gone for good.
+    if (phase.is('race') && this.away.nobody) return;
+    const up = phase.tick();
+    this.away.tick();
     for (const p of players.list) p.control = players.connected(p.id) ? p.inbox.next() : P.IDLE;
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
@@ -142,7 +149,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   private go() {
-    this.phase.enter('race', G.LAP_LIMIT); this.t = 0; this.rush = false;
+    this.phase.enter('race', G.LAP_LIMIT); this.away.start(); this.t = 0; this.rush = false;
     this.ctx.music.cue(this.lap === this.settings.laps ? 'hurry' : 'battle', undefined, generated());
   }
   private race() {
@@ -153,7 +160,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.events.add({ ...h, x: round(h.x), y: round(h.y) });
     }
     for (const p of list) if (P.rescue(this.route, p.bird)) this.events.must({ e: 'rescue', id: p.id, x: round(p.bird.x), y: round(p.bird.y) });
-    const still = list.filter(p => p.bird.life === 'run' && players.connected(p.id));
+    const still = list.filter(p => p.bird.life === 'run' && this.away.waits(p.id));
     if (!this.rush && still.length && list.some(p => p.finished !== null)) this.rush = phase.hurry(G.RUSH);
     if (!still.length || !phase.left) this.finishLap();
   }
@@ -184,14 +191,13 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   private startEdit() {
     // They may have left while the results were up.
     if (!this.players.connected(this.editor)) this.editor = this.lastPlace()?.id ?? 0;
-    this.phase.enter('edit', this.settings.time); this.used = 0; this.away = 0; this.ended = false;
+    this.phase.enter('edit', this.settings.time); this.away.start(); this.used = 0; this.ended = false;
     this.before = []; this.draft = null;
     if (!this.editor) this.finishEdit();
   }
   private editing(up: boolean) {
     if (this.ended) { if (up) this.nextLap(); return; }
-    this.away = this.players.connected(this.editor) ? 0 : this.away + TICK;
-    if (up || this.away >= G.GRACE) this.finishEdit();
+    if (up || !this.away.waits(this.editor)) this.finishEdit();
     else if (this.used >= this.settings.strokes && this.time - this.placed > 4) this.finishEdit(); // time to undo
   }
   private finishEdit() {

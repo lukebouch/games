@@ -96,3 +96,7 @@ test('the rake clears what it passes over and leaves the rest', () => {
 test('the farmer always finds something to draw', () => {
   for (const def of courses) for (let i = 0; i < 10; i++) { const k = C.build(def), s = E.farmer(k, random(i + 1)); assert.ok(s && E.tryEdit(k, s, 0, 1)); }
 });
+test('filling in a line takes a limited number of points, however long it is', () => {
+  for (const far of [1e4, 1e300, Number.MAX_VALUE]) assert.ok(C.dense([[0, 0], [far, -far]]).length < 1000);
+  assert.equal(C.dense([[0, 0], [0, 8]]).length, 11);
+});

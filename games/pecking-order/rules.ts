@@ -1,5 +1,5 @@
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
-import type { Stroke } from './course.ts';
+import type { Pt, Stroke } from './course.ts';
 import { courses } from './courses/index.ts';
 import type { Brush } from './edit.ts';
 import type { Input } from './input.ts';
@@ -43,7 +43,7 @@ export type GameEvent =
   | { e: 'cluck'; id: number }
   | { e: 'drew'; by: number; brush: Brush }
   | { e: 'undid' | 'refused' };
-export type Draft = { brush: Brush; pts: [number, number][]; x: number; y: number };
+export type Draft = { brush: Brush; pts: Pt[]; x: number; y: number };
 export type View = {
   time: number; clock: number; phase: Phase; left: number; t: number; lap: number; laps: number; course: number;
   /** Only when it has changed or someone has just arrived. */

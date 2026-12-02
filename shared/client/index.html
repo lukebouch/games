@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Bonus Room</title><link rel="icon" href="data:,"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#f4f5f6"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#16181b">
+<title>Bonus Room</title><meta name="apple-mobile-web-app-title" content="Bonus Room"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="./home.png"><link rel="manifest" href="./home.webmanifest"></head>
 <body data-screen="join">
 <header id="bar">
   <div id="title"></div><div id="clock" aria-label="Time left"></div>
@@ -24,12 +24,14 @@
   <div id="covers" aria-hidden="true"></div>
 </section>
 <section id="waiting"></section>
+<section id="pair"></section>
 
 <section id="lobby">
   <div id="party"></div>
   <p id="notice" role="status"></p>
   <div id="pick"></div>
   <div id="setup"></div>
+  <p id="lobbybuilt" class="built"></p>
 </section>
 
 <main id="game">
@@ -39,6 +41,7 @@
   <aside><ol id="roster"></ol><p id="gamecrowd"></p><div id="feed" aria-live="polite"></div></aside>
   <p id="hint"></p>
 </main>
+<p id="built" class="built"></p>
 <dialog id="volume" aria-labelledby="volumehead"></dialog>
 <dialog id="heirs" aria-labelledby="heirshead"><h2 id="heirshead">Who should be host?</h2><p>They’ll choose games and settings, and start and end matches.</p><ul id="heirlist"></ul><button id="keephost">Cancel</button></dialog>
 <script type="module" src="./main.tsx"></script></body></html>

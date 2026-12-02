@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from './course.ts';
+import * as E from './edit.ts';
 import * as G from './rules.ts';
 import { steer } from './bot.ts';
 import { peckingOrder } from './match.ts';
@@ -84,6 +85,23 @@ test('bad input of any kind changes nothing and never throws', () => {
   for (const d of odd) { run(0.2); for (const id of [1, 2, 99]) input(id, d); }
   assert.equal(JSON.stringify(m.course.strokes), before); assert.equal(m.phase.name, 'edit');
   JSON.stringify(view());
+});
+test('everyone sees a line as it is drawn, but never one that could not be', () => {
+  const { m, until, lap, line, place, input, seen, view } = setup(2);
+  lap(1, 2); until('edit');
+  const draft = (pts: unknown, brush = 'hedge', x = 1) => { input(2, { a: 'draft', brush, pts, x, y: 40 }); return seen(1)[0].view.draft!; };
+  for (const brush of E.BRUSHES) for (const n of [0, 1, 2, 9]) assert.deepEqual(draft(line(100, n), brush), { brush, pts: line(100, n), x: 1, y: 40 });
+  const mid = m.course.middle(100), strokes = JSON.stringify(m.course.strokes);
+  for (const far of [1e4, 1e9, 1e300, -1e300, Number.MAX_VALUE]) for (const bad of [[far, 100], [mid, far], [far, far]]) for (const brush of ['hedge', 'rake']) {
+    draft(line());
+    assert.deepEqual(draft([[mid, 100], bad], brush, far).pts, []);
+    assert.ok(Math.abs(view().draft!.x) <= m.course.length);
+    place(2, brush, [[mid, 100], bad]);
+    assert.equal(JSON.stringify(m.course.strokes), strokes);
+  }
+  // Nor one longer than the brush can draw.
+  const along = draft([[mid, 60], [mid, 160]]).pts;
+  assert.ok(E.lengthOf(along) <= E.REACH.hedge + 1e-9);
 });
 test('a hedge that would close the hill is refused and costs nothing', () => {
   const { m, until, lap, place, view } = setup(2, { strokes: 3 });
@@ -232,4 +250,29 @@ test('dropping again and again holds nobody up for long', () => {
   let off = 0;
   for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; p(2).bird.y = 20; tick(); }
   assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
+});
+test('back on the grid, or before a lap nobody was there for has started, they run it', () => {
+  for (const n of [1, 2]) for (const left of [2.5, 0.1, -3]) {
+    const { m, until, lap, run, leave, join, p, tick } = setup(n);
+    lap(...[1, 2].slice(0, n)); until('edit'); for (let id = 1; id <= n; id++) leave(id);
+    run(GRACE + 0.1); until('grid'); assert.equal(p(1).bird.life, 'out');
+    run(G.GRID - left); join(1);
+    assert.deepEqual([p(1).bird.life, p(1).bird.ghost, p(1).bird.y], ['run', false, C.START]);
+    if (left > 0) assert.ok(m.phase.is('grid'));
+    until('race'); run(1); assert.ok(m.phase.is('race') && p(1).bird.y > C.START);
+    if (n > 1) { join(2); tick(); assert.equal(p(2).bird.life, 'out'); }
+  }
+});
+test('a lap is lined up for those who may yet be back, whoever else comes, but not for those who took too long', () => {
+  for (const when of ['edit', 'grid'] as const) for (const other of [false, true]) {
+    const { m, until, lap, run, leave, join, p } = setup(3);
+    lap(1, 2, 3); until('edit'); until('grid'); lap(1, 2, 3); until(when);
+    if (when === 'edit') { m.phase.left = 0.5; m.editor = 1; assert.ok(m.phase.is('edit')); (m as any).ended = true; } else m.phase.left = 1;
+    leave(2); until('grid'); if (other) join(9);
+    assert.deepEqual([p(2).bird.life, p(2).bird.ghost], ['run', true]);
+    m.phase.left = Math.min(m.phase.left, 2); until('race'); run(0.5); join(2); run(0.5);
+    assert.ok(m.phase.is('race')); assert.deepEqual([p(2).bird.life, p(2).bird.ghost], ['run', false]);
+  }
+  const late = setup(2); late.lap(1, 2); late.until('card'); late.leave(2); late.until('race'); late.run(1); late.join(2); late.run(0.1);
+  assert.equal(late.p(2).bird.life, 'out'); late.land(1); assert.equal(late.m.phase.name, 'card');
 });

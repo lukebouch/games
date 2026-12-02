@@ -49,7 +49,7 @@ export function startAudio() {
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (ctx && ctx.state !== 'running') void ctx.resume(); });
 document.addEventListener('visibilitychange', () => pump());
 
-/** Holds down peaks, which volumes above normal can push past what speakers take. */
+/** Holds down peaks, which music and effects together can push past what speakers take. */
 function limiter(c: AudioContext) {
   const hold = c.createDynamicsCompressor(), trim = c.createGain(), clip = c.createWaveShaper();
   hold.threshold.value = -3; hold.knee.value = 0; hold.ratio.value = 20; hold.attack.value = 0.001; hold.release.value = 0.1;

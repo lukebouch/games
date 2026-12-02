@@ -13,19 +13,23 @@ const HOLD = 300, LINES = 6;
 export class Play {
   screen: GameScreen | null = null;
   marks: Marks = new Map();
+  /** What the game says goes after its name in the top bar. */
+  place = '';
   private closing: AbortController | null = null;
   /** Views that came before the game was ready for them. It may need them all, as each can carry events of its own. */
   private held: [view: unknown, own: unknown][] | null = [];
   private s: Session;
   /** Runs when a game marks players. */
   private marked: () => void;
-  constructor(s: Session, marked: () => void) { this.s = s; this.marked = marked; }
+  private placed: () => void;
+  constructor(s: Session, marked: () => void, placed: () => void) { this.s = s; this.marked = marked; this.placed = placed; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   close() {
     this.closing?.abort(); this.closing = null; this.screen = null; this.held = []; this.marks = new Map();
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
+    if (this.place) { this.place = ''; this.placed(); }
   }
   feed(s: string) { if (replaying()) return; $('feed').prepend(el('p', '', s)); while ($('feed').children.length > LINES) $('feed').lastChild!.remove(); }
   banner(s: string) { text($('banner'), s); }
@@ -54,7 +58,9 @@ export class Play {
         stage: $('stage'), myId: s.id, spectating, settings: s.room!.settings, signal,
         players: () => s.room?.players ?? [],
         send: data => !spectating && s.send({ t: 'input', data }),
-        clock: t => text($('clock'), t), hint: t => text($('hint'), t), banner: t => this.banner(t),
+        clock: t => text($('clock'), t), hint: t => text($('hint'), t),
+        place: t => { if (signal.aborted || t === this.place) return; this.place = t; this.placed(); },
+        banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
       });

@@ -35,7 +35,7 @@ const s = new Session({
   now, later: (run, ms) => void setTimeout(run, ms), tokens,
   clock: { reset: A.resetClock, sample: A.clockSample },
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
-const play = new Play(s, roster);
+const play = new Play(s, roster, draw);
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
 
@@ -94,7 +94,7 @@ function draw() {
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
   drawSound(voice);
-  put('title', <Title s={s} />);
+  put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);
   drawHeirs(s);

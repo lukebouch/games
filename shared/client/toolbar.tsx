@@ -12,8 +12,8 @@ import { Voice } from './voice.ts';
 /** What the page is called: the game being played, if there is one. */
 export const pageName = ({ room }: Session) => (room && inGame(room) && gameOf(room.game)?.info.name) || 'Bonus Room';
 
-export const Title = ({ s }: { s: Session }) => <>
-  <b id="mark">{pageName(s)}</b><span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>
+export const Title = ({ s, place }: { s: Session; place: string }) => <>
+  <b id="mark">{pageName(s)}</b>{place && <span id="place">{place}</span>}<span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>
 </>;
 
 /** For what can't be taken back partway through a match, so it takes a second click. */

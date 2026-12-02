@@ -148,7 +148,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
-    if (wanted !== v.map) { wanted = v.map; void build(v.map); }
+    if (wanted !== v.map) { wanted = v.map; ctx.place(MAPS[v.map]?.name ?? ''); void build(v.map); }
     if (!world) { queue.push([v, o]); return; }
     take(v, o);
   }

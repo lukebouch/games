@@ -32,7 +32,7 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 
 .tiles{display:flex;gap:.6rem;position:relative;width:max-content}
 .tiles i{display:grid;place-items:center;width:1.5em;height:1.6em;border:1px solid var(--line);border-radius:.5rem;background:var(--field);color:inherit;font:700 2.4rem/1 var(--body)}
-#title{display:flex;align-items:center;gap:.7rem;min-width:0}#badge{background:var(--go);color:var(--go-ink);font-weight:700;font-size:.9rem;padding:.1em .7em;border-radius:1em}#crowd:not(:empty):before{content:" · "}#gamecrowd:empty{display:none}#gamecrowd{margin-top:.7rem;font-size:.9rem;opacity:.85}
+#title{display:flex;align-items:center;gap:.7rem;min-width:0}#place{font-size:1.05rem;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#place:before{content:"· "}#badge{background:var(--go);color:var(--go-ink);font-weight:700;font-size:.9rem;padding:.1em .7em;border-radius:1em}#crowd:not(:empty):before{content:" · "}#gamecrowd:empty{display:none}#gamecrowd{margin-top:.7rem;font-size:.9rem;opacity:.85}
 
 /* Players get full screen where fingers play: there are no keys for it. Only an icon, as bars are short of room. */
 #full .icon{display:block}[data-watching] #full .icon,body:not([data-watching]) #full span{display:none}body:not(.touch,[data-watching]) #full{display:none}

@@ -1,6 +1,6 @@
 // What every game must get right, whatever it is about. Each function plays matches and throws if something is wrong.
 import assert from 'node:assert/strict';
-import { COLORS, MAX_PLAYERS, SPECTATOR, TICK, type Settings } from '../../shared/protocol.ts';
+import { COLORS, SEATS, SPECTATOR, TICK, type Setting, type Settings } from '../../shared/protocol.ts';
 import type { ServerGame } from '../../shared/server/match.ts';
 import { testMatch, type TestMatch } from './match.ts';
 import { lagged } from './lag.ts';
@@ -76,7 +76,7 @@ export function joinsMidMatch(p: Profile) {
     plays(p, t, 2);
     everyoneSees(t);
     // Until the room is full, as many as fit.
-    while (t.people.length < MAX_PLAYERS) t.join();
+    while (t.people.length < SEATS) t.join();
     plays(p, t, 2);
     everyoneSees(t);
     t.remove(q.id);
@@ -123,7 +123,7 @@ export function removes(p: Profile) {
     t.lucky(() => t.m.leave(id)); t.lucky(() => t.m.remove(id)); t.lucky(() => t.m.remove(424242));
     t.tick(2); everyoneSees(t);
     // Someone else has their color now.
-    if (t.people.length < MAX_PLAYERS) { t.join(); plays(p, t, 1); everyoneSees(t); }
+    if (t.people.length < SEATS) { t.join(); plays(p, t, 1); everyoneSees(t); }
   }
 }
 /** The room empties, one at a time or all at once, for good or not. */
@@ -223,7 +223,7 @@ export function survivesGarbage(p: Profile, throughout: 'raw' | 'fields' = 'raw'
 
 /** Every setting at its first and last choice, on its own and all together, with robots and without. */
 export function viewsAreSound(p: Profile) {
-  const s = p.game.info.settings, ends = (pick: (o: [number, string][]) => [number, string]) => Object.fromEntries(Object.entries(s).map(([k, x]) => [k, pick(x.options)[0]]));
+  const s = p.game.info.settings, ends = (pick: (o: Setting['options']) => Setting['options'][number]) => Object.fromEntries(Object.entries(s).map(([k, x]) => [k, pick(x.options)[0]]));
   for (const settings of [{}, ends(o => o[0]), ends(o => o.at(-1)!), ...Object.entries(s).flatMap(([k, x]) => x.options.map(o => ({ [k]: o[0] }))).filter((_, i) => i % 3 === 0)]) {
     const t = start(p, 2, settings);
     everyoneSees(t); t.tick(30); everyoneSees(t);
@@ -275,12 +275,12 @@ export function colorsDiffer(p: Profile) {
     const look = (why: string) => {
       const on = p.roster(t.view()).filter(r => r.color !== undefined), human = on.filter(r => t.people.some(q => q.id === r.id));
       // With more people and robots than there are colors, robots have to wear what's left.
-      const worn = (on.length > COLORS.length ? human : on).map(r => r.color!);
+      const worn = (on.length > SEATS ? human : on).map(r => r.color!);
       assert.equal(new Set(worn).size, worn.length, `${at(p)} colors ${why}: ${worn}`);
-      assert.ok(worn.every(c => Number.isInteger(c) && c >= 0 && c < COLORS.length), `${at(p)} colors ${why}: ${worn}`);
+      assert.ok(worn.every(c => Number.isInteger(c) && c >= 0 && c < SEATS), `${at(p)} colors ${why}: ${worn}`);
     };
     look('at the start'); toPlay(p, t); look('in play');
-    while (t.people.length < MAX_PLAYERS) { t.join(); look('as someone joins'); t.run(0.5); look('once they have'); }
+    while (t.people.length < SEATS) { t.join(); look('as someone joins'); t.run(0.5); look('once they have'); }
     for (const q of t.people.slice(0, 3)) { t.remove(q.id); look('as someone goes'); t.run(0.5); look('once they have'); t.join(); t.run(0.5); look('once another has come'); }
   }
 }

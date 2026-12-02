@@ -1,7 +1,7 @@
 import * as V from '../../kit/validate.ts';
-import { MAX_PLAYERS } from '../../shared/protocol.ts';
+import { SEATS } from '../../shared/protocol.ts';
 
-const ride = { lap: V.finite, slot: V.index(MAX_PLAYERS) };
+const ride = { lap: V.finite, slot: V.index(SEATS) };
 export const read = V.messages({
   run: { seq: V.seq, x: V.stick(10), y: V.step, d: V.flag },
   honk: {},

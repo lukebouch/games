@@ -12,7 +12,7 @@ import { Room, type Player } from '../../shared/server/room.ts';
 /** A match on a clock the test moves, by less than a tick where it matters, which kit/testing can't do. Bots are off unless asked for. */
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 1) {
   let t = 100;
-  const people = COLORS.slice(0, n).map((_, i) => ({ id: i + 1, name: 'p' + (i + 1), color: i, connected: true }));
+  const people = Array.from({ length: n }).map((_, i) => ({ id: i + 1, name: 'p' + (i + 1), color: i, connected: true }));
   const music = new Music(() => t);
   const m = new BeatMatch({ players: () => people, settings: { ...G.defaults(), song: 1, ...change }, music }, seeded(seed));
   const T = m.timing, when = (b: number) => G.beatTime(T, b);

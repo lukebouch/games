@@ -2,7 +2,7 @@ import * as G from './rules.ts';
 import { LEAD, stepLen } from '../../shared/music.ts';
 import { BRAWLS } from './music.ts';
 import { read } from './input.ts';
-import { COLORS, MAX_PLAYERS } from '../../shared/protocol.ts';
+import { COLORS, SEATS } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { round } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
@@ -24,7 +24,7 @@ type Fighter = {
 };
 const songs = new NotTwice();
 /** Robots start from the far end, away from the colors people get. */
-const BACKWARD = [...COLORS.keys()].reverse();
+const BACKWARD = [...Array(SEATS).keys()].reverse();
 
 export class BeatMatch implements GameMatch<G.View, G.Own, G.Input> {
   seats: Seats<Fighter>;
@@ -59,7 +59,7 @@ export class BeatMatch implements GameMatch<G.View, G.Own, G.Input> {
       blocked: -9, hitBy: 0, hitAt: -99, moves: new Map(), heard: -99, verdict: null, away: false,
     }), G.BOT_NAMES);
     this.seats.addPeople();
-    const people = this.fighters.length, bots = Math.min(MAX_PLAYERS - people, this.settings.bots || (people === 1 ? 1 : 0));
+    const people = this.fighters.length, bots = Math.min(SEATS - people, this.settings.bots || (people === 1 ? 1 : 0));
     this.floor = G.floorFor(this.song, ...G.sizeFor(people + bots));
     for (let i = 0; i < bots; i++) this.seats.addRobot(this.seats.spare({ from: BACKWARD }));
     for (const f of this.fighters) this.place(f);

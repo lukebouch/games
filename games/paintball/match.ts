@@ -98,7 +98,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.ctx = ctx; this.rnd = rnd;
     this.settings = ctx.settings;
     const crowd = ctx.players().filter(p => p.connected).length;
-    this.map = this.settings.map >= 0 ? this.settings.map : Math.floor(rnd() * (crowd + Math.max(0, this.settings.robots) < G.LARGE_FROM ? G.LARGE : MAPS.length));
+    this.map = this.settings.map >= 0 ? this.settings.map : crowd > G.MOST ? G.LARGE : Math.floor(rnd() * (crowd + Math.max(0, this.settings.robots) < G.LARGE_FROM ? G.LARGE : MAPS.length));
     this.world = world ?? worldOf(this.map);
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);

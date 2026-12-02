@@ -12,7 +12,7 @@ import { Music } from '../../shared/server/music.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 7) {
-  const people = COLORS.slice(0, n).map((_, i) => ({ id: i + 1, name: 'p' + i, color: i, connected: true }));
+  const people = Array.from({ length: n }).map((_, i) => ({ id: i + 1, name: 'p' + i, color: i, connected: true }));
   const m = new CageMatch({ players: () => people, settings: { ...G.defaults(), fill: 0, ...change }, music: new Music(() => 0) }, seed);
   let seq = 0;
   while (m.phase.is('intro')) m.tick();

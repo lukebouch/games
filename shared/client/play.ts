@@ -7,6 +7,7 @@ import type { Marks } from './match.tsx';
 import { $ } from './page.ts';
 import { replay, replaying } from './replay.ts';
 import type { Session } from './session.ts';
+import { benched } from './facts.ts';
 
 const HOLD = 300, LINES = 6;
 export class Play {
@@ -47,12 +48,12 @@ export class Play {
     });
   }
   private show(g: Manifest, game: ClientGame, signal: AbortSignal) {
-    const { s } = this;
+    const { s } = this, spectating = s.spectating || benched(s.room!, s.id);
     try {
       this.screen = game.open({
-        stage: $('stage'), myId: s.id, spectating: s.spectating, settings: s.room!.settings, signal,
+        stage: $('stage'), myId: s.id, spectating, settings: s.room!.settings, signal,
         players: () => s.room?.players ?? [],
-        send: data => !s.spectating && s.send({ t: 'input', data }),
+        send: data => !spectating && s.send({ t: 'input', data }),
         clock: t => text($('clock'), t), hint: t => text($('hint'), t), banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },

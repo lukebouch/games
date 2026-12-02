@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, type Person, type Phase, type ServerMsg, type Settings } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -21,6 +21,9 @@ export class Room {
   private nextId = 1;
   private calls = 0;
   private ticks = 0;
+  /** Who has a seat in the match, and how many it has. Everyone else in the room watches it. */
+  private seated = new Set<number>();
+  private seats = 0;
   private dirty = true;
   constructor(code: string, games: ServerGame[], now: () => number = clock) {
     this.code = code; this.games = games; this.music = new Music(now); this.music.cue('lobby');
@@ -36,14 +39,14 @@ export class Room {
     if (back) Object.assign(back, { send, connected: true, gone: 0, name, voice: 0 });
     else this.players.push(p);
     if (!this.players.some(q => q.id === this.host)) this.host = p.id;
-    this.match?.join(p.id, p.color);
+    if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
     this.dirty = true;
     return p;
   }
 
   leave(p: Player, forGood = false) {
     Object.assign(p, { send: null, connected: false, gone: forGood ? Infinity : 0, voice: 0 });
-    this.match?.leave(p.id);
+    if (this.seated.has(p.id)) this.match?.leave(p.id);
     this.dirty = true;
   }
 
@@ -81,11 +84,31 @@ export class Room {
 
   start(p: Player) {
     if (p.id !== this.host || (this.phase !== 'setup' && this.phase !== 'ended')) return;
-    const [min, max] = this.game!.info.players, count = this.players.filter(q => q.connected).length;
-    if (count < min || count > max) return;
-    this.match = this.game!.start({ players: () => this.players, settings: { ...this.settings }, music: this.music });
+    const [min] = this.game!.info.players, count = this.players.filter(q => q.connected).length, seats = seatsFor(this.game!.info, this.settings);
+    if (count < min || count > seats) return;
+    // Those away keep a seat too while there is one, as they always have; those here come first.
+    this.seated = new Set(); this.seats = seats;
+    for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
+    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
     this.phase = 'match'; this.matches++;
     this.dirty = true;
+  }
+
+  /**
+   * Gives them a seat in the match, if one is free. A seat's color is one the game knows: below SEATS, or its most if that is more.
+   * Someone without a seat gives theirs up for it, so everyone in the room still wears their own.
+   */
+  private seat(p: Player) {
+    if (this.seated.size >= this.seats) return false;
+    if (p.color >= Math.max(SEATS, this.seats)) {
+      const worn = this.players.filter(q => this.seated.has(q.id)).map(q => q.color), c = [...Array(MAX_PLAYERS).keys()].find(c => !worn.includes(c))!;
+      const other = this.players.find(q => q.color === c);
+      if (other) other.color = p.color;
+      p.color = c;
+    }
+    this.seated.add(p.id);
+    this.dirty = true;
+    return true;
   }
 
   /** After a match, or partway through to end it early for everyone. */
@@ -116,7 +139,8 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  input(p: Player, data: unknown) { if (this.phase === 'match') deliver(this.game!, this.match!, p.id, data); }
+  /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
+  input(p: Player, match: number, data: unknown) { if (this.phase === 'match' && match === this.matches && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
 
   tick() {
     this.empty = this.players.some(p => p.connected) ? 0 : this.empty + TICK;
@@ -124,7 +148,9 @@ export class Room {
     const gone = this.players.filter(p => p.gone >= 15);
     if (gone.length) {
       this.players = this.players.filter(p => p.gone < 15);
-      for (const p of gone) this.match?.remove(p.id);
+      for (const p of gone) if (this.seated.delete(p.id)) this.match?.remove(p.id);
+      // A seat given up goes to whoever is here watching for one.
+      if (this.match) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
       this.dirty = true;
     }
     // The host keeps the role through a refresh; it passes on only once they are gone for good.
@@ -146,6 +172,7 @@ export class Room {
           spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, host: this.host, matches: this.matches,
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
           players: this.players.map(({ id, name, color, connected, voice, muted }) => ({ id, name, color, connected, ...(voice && { voice, muted }) })),
+          ...(this.match && { seated: [...this.seated] }),
         },
       } satisfies ServerMsg);
       for (const p of this.players) p.send?.(msg);
@@ -154,7 +181,7 @@ export class Room {
     }
     if (!this.match) return;
     const view = this.match.view();
-    for (const p of this.players) p.send?.(JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(p.id) ?? null } satisfies ServerMsg));
+    for (const p of this.players) p.send?.(JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(this.seated.has(p.id) ? p.id : SPECTATOR) ?? null } satisfies ServerMsg));
     if (!this.spectators.size) return;
     const seen = JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(SPECTATOR) ?? null } satisfies ServerMsg);
     for (const s of this.spectators) s.send(seen);

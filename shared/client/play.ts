@@ -8,6 +8,7 @@ import type { Marks } from './match.tsx';
 import { $ } from './page.ts';
 import { replay, replaying } from './replay.ts';
 import type { Session } from './session.ts';
+import { benched } from './facts.ts';
 
 const HOLD = 300, LINES = 6;
 /** How many times in a row a piece of a game may fail before the game is given up on. */
@@ -15,6 +16,8 @@ const FAILS = 30;
 export class Play {
   screen: GameScreen | null = null;
   marks: Marks = new Map();
+  /** What the game says goes after its name in the top bar. */
+  place = '';
   private closing: AbortController | null = null;
   /** Views that came before the game was ready for them. It may need them all, as each can carry events of its own. */
   private held: [view: unknown, own: unknown][] | null = [];
@@ -23,13 +26,15 @@ export class Play {
   private s: Session;
   /** Runs when a game marks players. */
   private marked: () => void;
-  constructor(s: Session, marked: () => void) { this.s = s; this.marked = marked; }
+  private placed: () => void;
+  constructor(s: Session, marked: () => void, placed: () => void) { this.s = s; this.marked = marked; this.placed = placed; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   close() {
     this.closing?.abort(); this.closing = null; this.screen = null; this.held = []; this.marks = new Map();
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
+    if (this.place) { this.place = ''; this.placed(); }
   }
   feed(s: string) { if (replaying()) return; $('feed').prepend(el('p', '', s)); while ($('feed').children.length > LINES) $('feed').lastChild!.remove(); }
   banner(s: string) { text($('banner'), s); }
@@ -51,28 +56,30 @@ export class Play {
   }
   open(g: Manifest) {
     this.close();
-    const c = (this.closing = new AbortController()), it = partOf(g);
-    if (it.now) return this.show(g, it.now, c.signal);
+    const c = (this.closing = new AbortController()), it = partOf(g), send = this.s.sender();
+    if (it.now) return this.show(g, it.now, c.signal, send);
     showLoading($('stage'), g.info.name, it, () => this.closing === c, game => {
       // Too late to catch up from what was held, and old ones can't just be left out: some games' views say only what has
       // changed, and nothing here knows which. Coming back in gets everything afresh.
       if (!this.held) return this.s.reconnect();
       const early = this.held;
       $('stage').replaceChildren();
-      this.show(g, game, c.signal);
+      this.show(g, game, c.signal, send);
       replay(early, ([v, o]) => this.seen(v, o));
     });
   }
-  private show(g: Manifest, game: ClientGame, signal: AbortSignal) {
-    const { s } = this;
+  private show(g: Manifest, game: ClientGame, signal: AbortSignal, send: (data: unknown) => void) {
+    const { s } = this, spectating = s.spectating || benched(s.room!, s.id);
     this.name = g.info.name;
     this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({
-        stage: $('stage'), myId: s.id, spectating: s.spectating, settings: s.room!.settings, signal,
+        stage: $('stage'), myId: s.id, spectating, settings: s.room!.settings, signal,
         players: () => s.room?.players ?? [],
-        send: data => !s.spectating && s.send({ t: 'input', data }),
-        clock: t => text($('clock'), t), hint: t => text($('hint'), t), banner: t => this.banner(t),
+        send: data => { if (!spectating) send(data); },
+        clock: t => text($('clock'), t), hint: t => text($('hint'), t),
+        place: t => { if (signal.aborted || t === this.place) return; this.place = t; this.placed(); },
+        banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
       });

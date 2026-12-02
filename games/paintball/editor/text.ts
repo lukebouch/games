@@ -1,5 +1,8 @@
 // A level as the words in its file, both ways. Written exactly as the shipped levels are: the settings, then one piece to a line.
+// Zod is checked with here, and only here in a browser: the editor is loaded by itself, so nobody playing fetches it.
+import * as z from 'zod/mini';
 import type { Level, Placed } from '../level.ts';
+import { pieceOf, type Field } from '../pieces/index.ts';
 
 const HEAD = ['name', 'w', 'd', 'ground', 'soil', 'lining', 'palette', 'surroundings'] as const;
 export const PALETTE = ['sky', 'fog', 'ground', 'sun', 'hemiSky', 'hemiGround'] as const;
@@ -23,8 +26,68 @@ export function write(l: Level): string {
 }
 
 export type Read = { level: Level; wrong?: undefined } | { level?: undefined; wrong: string[] };
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+
+/** Metres along a side of the map, at most. */
+const SIZE = 400;
+/** No number in a level is further than this from 0. Far off any map, as what has been left out there is still the maker's to fetch back. */
+const FAR = 10000;
+const num = (wrong: string, far = wrong) => z.number(wrong).check(z.minimum(-FAR, far), z.maximum(FAR, far));
+const n = num('');
+const LISTS = {
+  openings: z.nullable(z.array(z.tuple([n, n, n, n]))),
+  gaps: z.array(z.tuple([z.enum(['n', 'e', 's', 'w']), n, n])),
+  points: z.array(z.tuple([n, n])).check(z.minLength(2)),
+};
+const SHOULD = {
+  openings: 'Openings are [[middle along, width, bottom, top], …], or null to leave it to the piece.',
+  gaps: 'Gaps are [["n", middle along, width], …], with a side of n, e, s or w.',
+  points: 'Points are [[x, z], [x, z], …], two or more.',
+};
+const isList = (k: Field['kind']): k is keyof typeof LISTS => Object.hasOwn(LISTS, k);
+/** What is wrong with a value for a field of this kind, or null. Only lists: the rest are for `faults`. */
+export const wrongFor = (k: Field['kind'], v: unknown) => (!isList(k) || LISTS[k].safeParse(v).success ? null : SHOULD[k]);
+const fieldsOf = (id: string) => { try { return pieceOf(id).fields; } catch { return {}; } };
+
+const XZ = 'needs numbers for "x" and "z".', xz = num(XZ, `has an "x" or "z" more than ${FAR} m from the middle.`);
+const piece = z.strictObject({
+  piece: z.string('needs "piece", the name of one.'),
+  x: xz, z: xz,
+  y: z.optional(num('has a "y" that isn’t a number.', `has a "y" more than ${FAR} m up or down.`)),
+  turn: z.optional(z.int('has a "turn" that isn’t 0, 1, 2 or 3.')),
+  set: z.optional(z.looseObject({}, 'has a "set" that isn’t { … }.')),
+}, 'should be { … }.').check(c => {
+  const fields = fieldsOf(c.value.piece);
+  for (const [k, v] of Object.entries(c.value.set ?? {})) {
+    const wrong = Object.hasOwn(fields, k) ? wrongFor(fields[k].kind, v) : null;
+    if (wrong) c.issues.push({ code: 'custom', input: v, message: `has a “${k}” that won’t do. ${wrong}` });
+  }
+});
+/** Whether these can be put in a level that `read` will take back. */
+export const arePieces = (v: unknown): v is Placed[] => z.array(piece).safeParse(v).success;
+
+const side = (k: string, what: string) => { const m = `It needs "${k}", its ${what} in metres.`; return z.number(m).check(z.positive(m), z.maximum(SIZE, `"${k}" can’t be more than ${SIZE} metres.`)); };
+const colour = (wrong: string) => z.optional(z.string(wrong));
+const GROUND = '"ground" should be two colours, like ["#78bd4e", "#83c957"].';
+const level = z.strictObject({
+  name: z.string('It needs a "name" in quotes.'),
+  w: side('w', 'width'), d: side('d', 'depth'),
+  ground: z.optional(z.tuple([z.string(GROUND), z.string(GROUND)], GROUND)),
+  soil: colour('"soil" should be a colour in quotes.'), lining: colour('"lining" should be a colour in quotes.'),
+  palette: z.optional(z.strictObject(Object.fromEntries(PALETTE.map(k => [k, colour(`The palette’s ${k} should be a colour in quotes.`)])), '"palette" should be { … } of colours.')),
+  surroundings: z.optional(z.string('"surroundings" should be a name in quotes, like "valley".')),
+  pieces: z.array(piece, 'It needs "pieces": [ … ].'),
+});
+
+/** What Zod found, in words. */
+function words(v: { pieces?: unknown }, i: z.core.$ZodIssue): string[] {
+  const [part, at] = i.path, keys = i.code === 'unrecognized_keys' ? i.keys : null;
+  if (part === 'pieces' && at !== undefined) {
+    const id = (v.pieces as ({ piece?: unknown } | null)[])[at as number]?.piece, who = `Piece ${+String(at) + 1}${typeof id === 'string' ? ` (${id})` : ''}`;
+    return keys ? keys.map(k => `${who} has “${k}”, which a piece doesn’t.`) : [`${who} ${i.message}`];
+  }
+  if (!keys) return [i.message];
+  return keys.map(k => (part === 'palette' ? `The palette has no “${k}”. It has ${PALETTE.join(', ')}.` : `A level has no “${k}”.`));
+}
 
 /** Where in the text a JSON.parse error points, in words. */
 function whereIs(text: string, e: Error): string {
@@ -39,32 +102,10 @@ export function read(text: string): Read {
   if (!text.trim()) return { wrong: ['There is nothing there.'] };
   let v: unknown;
   try { v = JSON.parse(text); } catch (e) { return { wrong: [`It isn’t written as JSON should be${whereIs(text, e as Error)}. Check for a missing comma, quote or bracket.`] }; }
-  if (!isObj(v)) return { wrong: ['It should be one { … } with the level in it.'] };
-  const wrong: string[] = [];
-  for (const k of Object.keys(v)) if (![...HEAD, 'pieces'].includes(k as never)) wrong.push(`A level has no “${k}”.`);
-  if (typeof v.name !== 'string') wrong.push('It needs a "name" in quotes.');
-  for (const k of ['w', 'd'] as const) if (!num(v[k]) || (v[k] as number) <= 0) wrong.push(`It needs "${k}", its ${k === 'w' ? 'width' : 'depth'} in metres.`);
-  if (v.ground !== undefined && !(Array.isArray(v.ground) && v.ground.length === 2 && v.ground.every(c => typeof c === 'string'))) wrong.push('"ground" should be two colours, like ["#78bd4e", "#83c957"].');
-  for (const k of ['soil', 'lining'] as const) if (v[k] !== undefined && typeof v[k] !== 'string') wrong.push(`"${k}" should be a colour in quotes.`);
-  if (v.palette !== undefined) {
-    if (!isObj(v.palette)) wrong.push('"palette" should be { … } of colours.');
-    else for (const [k, c] of Object.entries(v.palette)) {
-      if (!PALETTE.includes(k as never)) wrong.push(`The palette has no “${k}”. It has ${PALETTE.join(', ')}.`);
-      else if (typeof c !== 'string') wrong.push(`The palette’s ${k} should be a colour in quotes.`);
-    }
-  }
-  if (v.surroundings !== undefined && typeof v.surroundings !== 'string') wrong.push('"surroundings" should be a name in quotes, like "valley".');
-  if (!Array.isArray(v.pieces)) wrong.push('It needs "pieces": [ … ].');
-  else v.pieces.forEach((p: unknown, i) => {
-    const at = `Piece ${i + 1}`;
-    if (!isObj(p)) return void wrong.push(`${at} should be { … }.`);
-    const name = typeof p.piece === 'string' ? `${at} (${p.piece})` : at;
-    if (typeof p.piece !== 'string') wrong.push(`${at} needs "piece", the name of one.`);
-    for (const k of Object.keys(p)) if (!PIECE.includes(k as never)) wrong.push(`${name} has “${k}”, which a piece doesn’t.`);
-    if (!num(p.x) || !num(p.z)) wrong.push(`${name} needs numbers for "x" and "z".`);
-    if (p.y !== undefined && !num(p.y)) wrong.push(`${name} has a "y" that isn’t a number.`);
-    if (p.turn !== undefined && !Number.isInteger(p.turn)) wrong.push(`${name} has a "turn" that isn’t 0, 1, 2 or 3.`);
-    if (p.set !== undefined && !isObj(p.set)) wrong.push(`${name} has a "set" that isn’t { … }.`);
-  });
-  return wrong.length ? { wrong: wrong.length > 12 ? [...wrong.slice(0, 12), `…and ${wrong.length - 12} more.`] : wrong } : { level: v as Level };
+  const r = level.safeParse(v);
+  if (r.success) return { level: v as Level };
+  if (r.error.issues.some(i => !i.path.length && i.code === 'invalid_type')) return { wrong: ['It should be one { … } with the level in it.'] };
+  // A piece's x and z, or a wrong pair of colours, say the same thing twice.
+  const wrong = [...new Set(r.error.issues.flatMap(i => words(v as object, i)))];
+  return { wrong: wrong.length > 12 ? [...wrong.slice(0, 12), `…and ${wrong.length - 12} more.`] : wrong };
 }

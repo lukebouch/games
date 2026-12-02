@@ -1,5 +1,6 @@
 import './style.css';
 import './load.css';
+import './touch.ts'; // says whether a finger is used, before any game has loaded
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
@@ -7,7 +8,8 @@ import { TICK, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
 import { contain } from './contain.ts';
-import { crowd, inGame, moved } from './facts.ts';
+import { comingBack, updated } from './fresh.ts';
+import { benched, crowd, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
@@ -16,7 +18,7 @@ import { part, showLoading } from './load.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
-import { names, tokens } from './memory.ts';
+import { lastRoom, names, tokens, tvMemory } from './memory.ts';
 import { menu } from './menu.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
@@ -27,14 +29,15 @@ import { Title, Tools, pageName } from './toolbar.tsx';
 import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
+import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 
 const now = () => performance.now() / 1000;
 const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + (import.meta.env.DEV ? '/ws' : '')),
-  now, later: (run, ms) => void setTimeout(run, ms), tokens,
+  now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample },
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
-const play = new Play(s, roster);
+const play = new Play(s, roster, draw);
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
 
@@ -42,13 +45,18 @@ const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 function entered() {
   voice.entered();
   play.close(); // a reconnect starts the game's screen afresh
-  history.replaceState(null, '', s.spectating ? watchLink(s.code) : inviteLink(s.code));
+  // A TV's address stays /tv, so that it can be bookmarked.
+  if (!s.isTv) {
+    history.replaceState(null, '', s.spectating ? watchLink(s.code) : inviteLink(s.code));
+    lastRoom.set(s.code);
+  }
   document.body.toggleAttribute('data-watching', s.spectating);
-  if (!s.waiting) return;
+  const pairing = s.isTv && !s.code;
+  if (!s.waiting && !pairing) return;
   useVolume(LOBBY);
   A.stopMusic(); // the room may have just closed
   document.body.dataset.game = '';
-  document.body.dataset.screen = 'waiting';
+  document.body.dataset.screen = pairing ? 'pair' : 'waiting';
   blur();
 }
 function update(room: RoomView, was: RoomView | null) {
@@ -68,9 +76,11 @@ function update(room: RoomView, was: RoomView | null) {
     blur();
   }
   if (!playing) play.close();
-  else if (!play.on || was?.matches !== room.matches) play.open(g);
+  // Someone given a seat partway through stops watching and plays.
+  else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
 }
 function left() {
+  lastRoom.set(s.code); // the hour counts from leaving
   closeSound(); useVolume(LOBBY);
   voice.leave();
   A.stopMusic(); play.close();
@@ -83,16 +93,23 @@ function leave() {
   s.leave();
 }
 
+/** A screen that only watches is left alone, so it shouldn't go to sleep. */
+const awake = () => stayAwake(s.isTv || (s.spectating && s.joined));
+document.addEventListener('visibilitychange', awake);
+hidePointer();
+
 // ---- drawing ----
 const put = (id: string, what: ComponentChild) => render(what, $(id));
 function draw() {
   const { room } = s;
   text($('error'), s.error); text($('notice'), s.notice);
+  awake();
+  if (s.isTv && !s.code) put('pair', <Pair s={s} />);
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
   drawSound(voice);
-  put('title', <Title s={s} />);
+  put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);
   drawHeirs(s);
@@ -123,7 +140,14 @@ if (new URLSearchParams(location.search).has('edit')) {
   const box = document.body.appendChild(document.createElement('main'));
   box.id = 'edit';
   showLoading(box, 'The level editor', editor, () => true, it => it.open(box));
+} else if (onTv()) {
+  document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
+  pressToFill();
+  A.startAudio(); // silent until something is pressed
+  s.showTv(comingBack()?.code); // back to the room it showed before reloading itself
+  draw();
 } else {
+  for (const e of document.querySelectorAll<HTMLElement>('.built')) text(e, updated());
   draw();
   joinScreen(s);
 }

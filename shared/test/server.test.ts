@@ -84,13 +84,81 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     await reopened;
     const eye = await watch('aaa');
     assert.deepEqual(eye.reply, { t: 'watching', code: 'AAA', build });
-    for (const m of [{ t: 'pick', game: 'boom-party' }, join('Sneak', 'AAA'), { t: 'start' }, { t: 'host', id: 1 }, { t: 'input', data: 1 }]) eye.ws.send(JSON.stringify(m));
+    for (const m of [{ t: 'pick', game: 'boom-party' }, join('Sneak', 'AAA'), { t: 'start' }, { t: 'host', id: 1 }, { t: 'input', match: 0, data: 1 }]) eye.ws.send(JSON.stringify(m));
     const back = new Promise<any[]>(done => { const all: any[] = []; eye.ws.on('message', d => { const r = JSON.parse(String(d)); all.push(r); if (r.t === 'sync') done(all); }); });
     eye.ws.send(JSON.stringify({ t: 'sync', at: 1 }));
     assert.ok((await back).every(r => r.t === 'sync' || (r.t === 'room' && r.room.phase === 'pick')));
     eye.ws.send(JSON.stringify({ t: 'leave' }));
     await eye.closed;
     assert.equal(safe.ws.readyState, WebSocket.OPEN);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});
+
+test('a TV keeps its code, and shows whichever room a player sends it', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const opened: WebSocket[] = [];
+  /** Opens a socket that keeps everything it hears, and says one thing. */
+  const go = async (m: object) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    opened.push(ws);
+    ws.on('message', d => all.push(JSON.parse(String(d))));
+    await once(ws, 'open');
+    ws.send(JSON.stringify(m));
+    const seen = (t: string, from: number) => async () => { for (;;) { const i = all.findIndex((x, j) => j >= from && x.t === t); if (i >= 0) return all[i]; await new Promise(r => setTimeout(r, 10)); } };
+    /** The next message of that kind from now on, unless `since` says from where. */
+    const next = (t: string, since = all.length) => seen(t, since)();
+    return { ws, all, next };
+  };
+  const first = async (m: object, t: string) => { const r = await go(m); return { ...r, reply: await r.next(t, 0) }; };
+  try {
+    const build = buildOf();
+    const tv = await first({ t: 'tv', key: 'k1', tv: '', code: '' }, 'tv');
+    assert.match(tv.reply.tv, /^[A-HJ-NP-Z]{4}$/); assert.equal(tv.reply.build, build);
+    const code = tv.reply.tv, none = code === 'ZZZZ' ? 'YYYY' : 'ZZZZ';
+    // Someone else can't take its code.
+    assert.notEqual((await first({ t: 'tv', key: 'k2', tv: code, code: '' }, 'tv')).reply.tv, code);
+    assert.notEqual((await first({ t: 'tv', key: '', tv: code, code: '' }, 'tv')).reply.tv, code);
+
+    const host = await first(join('Host', 'TVA'), 'joined');
+    const cast = (p: typeof host, tv: unknown) => { const r = p.next('cast'); p.ws.send(JSON.stringify({ t: 'cast', tv })); return r.then(m => m.text); };
+    assert.equal(await cast(host, 'ab'), 'A TV’s code is 4 letters.');
+    assert.equal(await cast(host, none), `No TV has the code ${none}. Open /tv on the TV to see its code.`);
+    let watching = tv.next('watching');
+    assert.equal(await cast(host, code.toLowerCase()), `The TV ${code} is showing this room.`);
+    assert.deepEqual(await watching, { t: 'watching', code: 'TVA', build });
+
+    // To another room, leaving the first.
+    const other = await first(join('Other', 'TVB'), 'joined');
+    watching = tv.next('watching');
+    assert.equal(await cast(other, code), `The TV ${code} is showing this room.`);
+    assert.equal((await watching).code, 'TVB');
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(host.all.filter(m => m.t === 'room').at(-1).room.spectators, 0);
+
+    // A TV only listens. Told to stop, it shows its code again, on the same socket.
+    for (const m of [join('Sneak', 'TVB'), { t: 'start' }, { t: 'cast', tv: code }, { t: 'watch', code: 'TVA' }]) tv.ws.send(JSON.stringify(m));
+    const idle = tv.next('tv');
+    tv.ws.send(JSON.stringify({ t: 'leave' }));
+    assert.equal((await idle).tv, code);
+    assert.equal(tv.ws.readyState, WebSocket.OPEN);
+
+    // Reconnecting, it has its code back and the room it showed.
+    tv.ws.terminate();
+    await new Promise(r => setTimeout(r, 100));
+    const again = await first({ t: 'tv', key: 'k1', tv: code, code: 'TVB' }, 'tv');
+    assert.equal(again.reply.tv, code);
+    assert.equal((await again.next('watching', 0)).code, 'TVB');
+    // When the room closes, it goes back to its code. BYE breaks when someone leaves.
+    const bye = await first(join('Bye', 'BYE'), 'joined');
+    watching = again.next('watching');
+    await cast(bye, code); await watching;
+    const closed = again.next('tv');
+    bye.ws.close();
+    assert.equal((await closed).tv, code);
+    assert.equal(child.exitCode, null);
   } finally {
     for (const ws of opened) ws.terminate();
     child.kill();

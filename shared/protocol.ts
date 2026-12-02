@@ -2,15 +2,23 @@
 import type { Cue } from './music.ts';
 
 export const TICK = 1 / 60;
-export const MAX_PLAYERS = 8;
+/** How many people a room holds. Each game seats only so many of them: see seatsFor. */
+export const MAX_PLAYERS = 24;
+/** The most most games seat, and the colors a match of one of them goes round. A seat's color is always below this, or below the game's most if that is more. */
+export const SEATS = 8;
 export const MAX_SPECTATORS = 20;
 /** Stands in for a player's id on a spectator's screen. Never anyone's id, bots included. */
 export const SPECTATOR = -1000;
 export const CODE = /^[A-Z0-9]{3}$/;
-export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#8ed04b', '#f5f1e6', '#f08a24'];
+/** What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code. */
+export const TV_CODE = /^[A-HJ-NP-Z]{4}$/;
+/** One for each person a room holds. Those in a match of SEATS or fewer wear only the first SEATS. */
+export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#8ed04b', '#f5f1e6', '#f08a24',
+  '#2fb8a8', '#3b5bd6', '#9a6a3c', '#c6e04a', '#d94fb0', '#a33a4e', '#8fe3c0', '#d9a521',
+  '#c3a8f0', '#ff7a5c', '#2f8a4a', '#6f7f99', '#ffc49a', '#5fd6f0', '#7a4a9e', '#8a8a3a'];
 
-/** One thing the host can change. Only the listed values are ever accepted. */
-export type Setting = { label: string; value: number; options: [value: number, text: string][] };
+/** One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many. */
+export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][] };
 export type Settings = Record<string, number>;
 export type GameInfo = {
   id: string; name: string; tagline: string; about: string;
@@ -20,6 +28,9 @@ export type GameInfo = {
 export const defaultsOf = (s: Record<string, Setting>): Settings => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
 export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown): key is string =>
   typeof key === 'string' && Object.hasOwn(s, key) && s[key].options.some(o => o[0] === value);
+/** How many a match with these settings seats: the game's most, or fewer if a chosen option says so. */
+export const seatsFor = (g: GameInfo, s: Settings) =>
+  Math.min(g.players[1], ...Object.entries(g.settings).map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity));
 /** Only the valid entries of something untrusted. */
 export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
@@ -34,6 +45,8 @@ export const MAX_SIGNAL = 12_000;
 export type RoomView = {
   phase: Phase; game: string; settings: Settings; host: number; players: Person[];
   spectators: number; matches: number; result: string | null; music: Cue[]; clock: number;
+  /** Who has a seat in the match, while there is one. Anyone else in the room only watches it. */
+  seated?: number[];
 };
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
@@ -43,12 +56,16 @@ export type ServerMsg =
   | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
   | { t: 'watching'; code: string; build?: string }
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
+  | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
+  | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number } // they are in the voice call
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type ClientMsg =
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` never starts a new room
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
+  | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
+  | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'set'; key: string; value: number } // host
   | { t: 'reset' } // host: default settings
@@ -57,6 +74,6 @@ export type ClientMsg =
   | { t: 'host'; id: number } // host: make someone else the host, outside a match
   | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
-  | { t: 'input'; data: unknown }
+  | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference
-  | { t: 'leave' };
+  | { t: 'leave' }; // a TV stops showing its room

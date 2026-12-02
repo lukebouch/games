@@ -2,6 +2,11 @@
 declare const __BUILD__: string;
 /** This page's build, put there by the bundler. Nothing in development. */
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : '';
+declare const __BUILT__: number;
+/** When this page was built, which is when the games were last deployed. 0 in development. */
+export const BUILT = typeof __BUILT__ === 'number' ? __BUILT__ : 0;
+/** "Updated Dec 1, 2026, 3:42 PM", in the reader's own language and time zone. Nothing in development. */
+export const updated = (at = BUILT) => at ? `Updated ${new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '';
 
 /** What to do about the server being on another build: say so, or reload by itself. That only happens in the lobby, and once for each build, so that it can't go round in circles. */
 export function stale(mine: string, theirs: string, screen: string | undefined, tried: string | null): '' | 'say' | 'reload' {

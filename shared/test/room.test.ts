@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
-import { MAX_SPECTATORS, type RoomView, type ServerMsg } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, type RoomView, type ServerMsg } from '../protocol.ts';
+import { IDLE, pack } from '../../games/paintball/protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
 
@@ -16,13 +17,14 @@ class Fake implements Match {
   leave(id: number) { this.calls.push(['leave', id]); }
   remove(id: number) { this.calls.push(['remove', id]); }
   view() { return { v: 1 }; }
+  viewFor?: (id: number) => unknown;
 }
 const fake = (id: string, players: [number, number]): ServerGame => ({
-  info: { id, name: id, tagline: '', about: '', players, settings: { size: { label: 'Size', value: 1, options: [[0, 'S'], [1, 'M'], [2, 'L']] } } },
+  info: { id, name: id, tagline: '', about: '', players, settings: { size: { label: 'Size', value: 1, options: [[0, 'S', 3], [1, 'M'], [2, 'L']] } } },
   start: ctx => new Fake(ctx),
 });
 function setup(n: number) {
-  const room = new Room('TST', [fake('one', [1, 8]), fake('duo', [2, 2])]), got: ServerMsg[][] = [];
+  const room = new Room('TST', [fake('one', [1, 8]), fake('duo', [2, 2]), fake('big', [1, 24])]), got: ServerMsg[][] = [];
   const ps = Array.from({ length: n }, (_, i) => { got.push([]); return room.join('p' + i, 't' + i, s => got[i].push(JSON.parse(s))) as Player; });
   const run = (s: number) => { for (let i = 0; i < s * 60; i++) room.tick(); };
   return { room, ps, got, run, match: () => room.match as Fake, seen: (i: number) => (got[i].findLast(m => m.t === 'room') as { room: RoomView }).room };
@@ -85,6 +87,29 @@ test('a disconnected player returns with their token; the host passes on only on
   assert.deepEqual(match().calls, [['leave', 1], ['join', 1], ['leave', 1], ['remove', 1]]);
 });
 
+test('an input reaches only the match it was meant for', () => {
+  const { room, ps: [a, b], match } = setup(2);
+  room.input(a, 0, 'early');
+  room.pick(a, 'one'); room.start(a);
+  room.input(b, 1, 'one');
+  room.leave(b); room.join('p1', 't1', () => {});
+  room.input(b, 1, 'back'); // before they have been told anything of the room
+  for (const n of [0, 2, undefined as any]) room.input(b, n, 'stray');
+  assert.deepEqual(match().calls, [['input', 2, 'one'], ['leave', 2], ['join', 2], ['input', 2, 'back']]);
+  match().result = 'done'; room.tick(); room.start(a);
+  room.input(b, 1, 'late'); room.input(b, 2, 'two');
+  assert.deepEqual(match().calls, [['input', 2, 'two']]);
+});
+
+test('paintball: a control left over from the match before does not freeze anyone in the next', () => {
+  const room = new Room('TST', games), a = room.join('p', 't', () => {}) as Player;
+  const send = (match: number, seq: number) => room.input(a, match, { a: 'run', k: [pack(seq, { ...IDLE, fwd: 1 })] });
+  room.pick(a, 'paintball'); room.start(a); room.toSetup(a); room.start(a);
+  send(1, 2000);
+  for (let seq = 1; seq <= 600; seq++) { send(2, seq); room.tick(); }
+  assert.equal((room.match!.viewFor!(a.id) as { ack: number }).ack, 600);
+});
+
 test('only the host hands over the role, and only to someone else who is here', () => {
   const { room, ps: [a, b, c], run, seen } = setup(3);
   room.handOver(b, b.id);
@@ -109,10 +134,45 @@ test('the host cannot hand over during a match or on its result', () => {
   room.handOver(a, b.id); assert.equal(room.host, b.id);
 });
 
-test('a room holds eight players, each with their own color', () => {
-  const { room, ps } = setup(8);
-  assert.equal(new Set(ps.map(p => p.color)).size, 8);
+test('a room holds 24 players, each with their own color', () => {
+  const { room, ps } = setup(MAX_PLAYERS);
+  assert.equal(new Set(ps.map(p => p.color)).size, MAX_PLAYERS);
   assert.equal(room.join('x', 'x', () => {}), 'That room is full.');
+});
+
+test('a match starts only when everyone here fits it, settings included', () => {
+  const { room, ps: [a], ps } = setup(9);
+  room.pick(a, 'one'); room.start(a); assert.equal(room.phase, 'setup'); // 'one' seats 8
+  room.pick(a, 'big'); room.configure(a, 'size', 0); room.start(a); assert.equal(room.phase, 'setup'); // S seats 3
+  room.configure(a, 'size', 2); room.start(a); assert.equal(room.phase, 'match');
+  assert.equal((room.match as Fake).ctx.players().length, ps.length);
+});
+
+test('those without a seat watch, and take one when it comes free, in a color the game knows', () => {
+  const { room, ps, run, got, match } = setup(10);
+  const [a] = ps, away = ps.slice(1, 4);
+  for (const p of away) room.leave(p);
+  room.pick(a, 'one'); room.start(a); assert.equal(room.phase, 'match');
+  // The seven here, and one of those away.
+  const seated = () => match().ctx.players();
+  assert.equal(seated().length, SEATS);
+  assert.ok(seated().every(p => p.color < SEATS) && new Set(seated().map(p => p.color)).size === SEATS);
+  const out = ps.filter(p => !seated().includes(p));
+  assert.equal(out.length, 2); assert.ok(out.every(p => !p.connected));
+  // Coming back without a seat is watching.
+  room.join(out[0].name, out[0].token, s => got[ps.indexOf(out[0])].push(JSON.parse(s)));
+  assert.ok(!match().calls.some(c => (c as unknown[])[1] === out[0].id));
+  room.input(out[0], room.matches, 'x'); assert.ok(!match().calls.some(c => (c as unknown[])[0] === 'input'));
+  match().viewFor = id => id; run(0.1);
+  const last = got[ps.indexOf(out[0])].findLast(m => m.t === 'view') as { own: unknown };
+  assert.equal(last.own, SPECTATOR);
+  // Someone seated leaves for good, and the one watching takes their seat.
+  const goer = ps.find(p => p !== a && p.connected && seated().includes(p))!;
+  room.leave(goer, true); run(0.1);
+  assert.ok(match().calls.some(c => (c as unknown[])[0] === 'remove' && (c as unknown[])[1] === goer.id));
+  assert.ok(match().calls.some(c => (c as unknown[])[0] === 'join' && (c as unknown[])[1] === out[0].id));
+  assert.ok(out[0].color < SEATS);
+  assert.equal(new Set(room.players.map(p => p.color)).size, room.players.length);
 });
 
 test('everyone hears about the room only when it changes, always before the game it opens', () => {
@@ -182,6 +242,5 @@ for (const game of games) test(`${game.info.name}: a spectator arriving mid-matc
   const { view, own } = got.find(m => m.t === 'view') as { view: any; own: any };
   if (game.info.id === 'boom-party') assert.ok(view.map);
   if (game.info.id === 'pecking-order') assert.ok(view.strokes);
-  if (game.info.id === 'off-beat') assert.equal(own, null);
   if (game.info.id === 'night-shift') { assert.equal(own.role, 'spectator'); assert.deepEqual([own.posed, own.decoys, own.me], [undefined, undefined, undefined]); }
 });

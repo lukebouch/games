@@ -5,7 +5,7 @@ import { BoxGeometry, Color, EdgesGeometry, Group, LineBasicMaterial, LineSegmen
 import { bake, type Scene } from '../bake.ts';
 import { Climb } from '../climb.ts';
 import { Input } from '../input.ts';
-import { byDay } from '../night.ts';
+import { byDay, lampOf } from '../night.ts';
 import { fits, newBody, step, unstick, type Body } from '../physics.ts';
 import { tidy } from '../protocol.ts';
 import { EDGE, EYE, EYE_LOW } from '../rules.ts';
@@ -521,7 +521,7 @@ export class Preview {
     this.eyeY += ((b.crouch ? EYE_LOW : EYE) - this.eyeY) * Math.min(1, dt * 16);
     cam.position.set(p.x + (b.x - p.x) * f, p.y + (b.y - p.y) * f + this.eyeY + this.climb.at(f), p.z + (b.z - p.z) * f);
     cam.rotation.set(input.pitch, input.yaw, 0); cam.fov = input.prefs.fov;
-    this.field.shine(input.light ? [{ x: cam.position.x, y: cam.position.y, z: cam.position.z, yaw: input.yaw, pitch: input.pitch, mine: true }] : []);
+    this.field.shine(input.light ? [{ x: cam.position.x, y: cam.position.y, z: cam.position.z, yaw: input.yaw, pitch: input.pitch, ...lampOf(input.prefs.torchLevel, null), mine: true }] : []);
   }
 
   // ---- drawing, only when something changed, or every frame while walking

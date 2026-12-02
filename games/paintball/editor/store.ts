@@ -116,7 +116,7 @@ export class Editor {
     if (!q) return true;
     if (q.layer === 'underground') return s === 'under';
     if (q.layer === 'both') return s !== 'up';
-    if (q.phase === 0) return s === 'ground' || s === 'top';
+    if (q.phase <= 1) return s === 'ground' || s === 'top';
     const y = this.yOf(i), sh = this.shape(i), lo = y + sh.y0, hi = y + Math.max(sh.y1, sh.y0 + 0.2);
     return s === 'under' ? lo < -0.5 : s === 'ground' ? lo < 2.5 && hi > -0.5 : s === 'up' ? hi > 3.2 && lo < 5.5 : hi > -0.5;
   }
@@ -125,3 +125,5 @@ export class Editor {
 /** The working level, kept in this browser so that it is there next time. The editor works without it. */
 export function save(l: Level) { try { localStorage.setItem(SAVE, write(l)); } catch { /* private window, or full */ } }
 export function saved(): string | null { try { return localStorage.getItem(SAVE); } catch { return null; } }
+/** Keeps a working level that couldn't be read, which the next change would save over. */
+export function keep(text: string) { try { localStorage.setItem(SAVE + ':unread', text); } catch { /* private window, or full */ } }

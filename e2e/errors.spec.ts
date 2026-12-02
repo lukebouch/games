@@ -11,11 +11,11 @@ const BREAK = `(() => {
   const C = CanvasRenderingContext2D.prototype, parse = JSON.parse;
   wrap(document, 'querySelector', ([q]) => { if (q.startsWith('#stage :is(.loading')) trip('menu'); });
   wrap(C, 'setTransform', (_, g) => { if (g.canvas.closest?.('#howto')) trip('pictures'); });
-  wrap(C, 'drawImage', (_, g) => { if (!g.canvas.closest?.('#stage')) return; trip('frame'); window.drawings++; });
+  wrap(C, 'setLineDash', ([dash], g) => { if (!dash.length || !g.canvas.closest?.('#stage')) return; trip('frame'); window.drawings++; }); // once a frame, at the map's edge
   wrap(WebSocket.prototype, 'send', ([m]) => { if (parse(m).t === 'input') trip('tick'); });
-  JSON.parse = (...a) => { const m = parse(...a); if (m?.t === 'view' && broken.view > 0) { broken.view--; m.view = { get track() { throw new Error('injected view'); } }; } return m; };
+  JSON.parse = (...a) => { const m = parse(...a); if (m?.t === 'view' && broken.view > 0) { broken.view--; m.view = new Proxy({}, { get() { throw new Error('injected view'); } }); } return m; };
 })()`;
-const GAME = 'Short Circuit';
+const GAME = 'Boom Party';
 const set = (g: Guest, piece: Piece, times: number) => g.page.evaluate(([p, n]) => { (window as any).broken[p] = n; }, [piece, times] as const);
 const left = (g: Guest, piece: Piece) => g.page.evaluate(p => (window as any).broken[p] as number, piece);
 /** The game draws on, and is heard from. */
@@ -52,7 +52,7 @@ for (const piece of ['view', 'tick', 'frame'] as const) test(`a game whose ${pie
   await g.page.addInitScript(BREAK);
   await create(g); await pick(g, GAME); await start(g); await drawn(g);
   await set(g, piece, 1e9);
-  await expect(trouble).toContainText('Short Circuit stopped working.');
+  await expect(trouble).toContainText(`${GAME} stopped working.`);
   // What the room says meanwhile leaves it be.
   const n = g.views; await told(g, () => g.views > n + 40, 'still connected');
   await expect(again).toBeVisible();
@@ -60,7 +60,7 @@ for (const piece of ['view', 'tick', 'frame'] as const) test(`a game whose ${pie
   let sock = g.sock;
   await again.click();
   await told(g, () => g.sock !== sock, 'came back in');
-  await expect(trouble).toContainText('Short Circuit stopped working.');
+  await expect(trouble).toContainText(`${GAME} stopped working.`);
   // Mended.
   await set(g, piece, 0);
   sock = g.sock; await again.click();

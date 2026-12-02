@@ -95,6 +95,23 @@ test('a lost connection is tried again, and comes back as the same player', () =
   first.hears({ t: 'view', view: 'late', own: null }); first.dies();
   assert.deepEqual(p.take(), []);
 });
+test('inputs say which match their screen was opened for, and go nowhere but over its connection', () => {
+  const p = inRoom(), sent = () => p.sock().said.filter(m => m.t === 'input');
+  const back = (matches: number) => { p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room({ phase: 'match', matches }) }); };
+  back(3);
+  const first = p.s.sender();
+  first('a');
+  p.sock().hears({ t: 'room', room: room({ phase: 'match', matches: 4 }) });
+  const second = p.s.sender();
+  first('late'); second('b');
+  assert.deepEqual(sent(), [{ t: 'input', match: 3, data: 'a' }, { t: 'input', match: 3, data: 'late' }, { t: 'input', match: 4, data: 'b' }]);
+  // Back in, perhaps in a new room that has got to the same number. What the old screen says, before or after, is not for it.
+  p.sock().dies(); p.wait(); p.sock().opens();
+  second('before');
+  back(4);
+  second('after'); p.s.sender()('c');
+  assert.deepEqual(sent(), [{ t: 'input', match: 4, data: 'c' }]);
+});
 test('it gives up after twelve tries, counted afresh once one works', () => {
   const p = inRoom();
   const fail = (n: number) => { for (let i = 0; i < n; i++) { p.sock().dies(); p.wait(); } };

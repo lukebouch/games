@@ -82,6 +82,11 @@ export class Session {
   }
   get connected() { return this.link.ready; }
   send(m: ClientMsg) { this.link.send(m); }
+  /** Sends inputs for the match that is on now, and only over this connection: the next may be to another room, or to a seat whose count starts afresh. */
+  sender() {
+    const match = this.room!.matches, here = this.link.mark();
+    return (data: unknown) => { if (!this.spectating && here()) this.send({ t: 'input', match, data }); };
+  }
   /** No code makes one up. */
   enter(o: { code: string; spectating: boolean; name?: string }) {
     this.code = o.code; this.spectating = o.spectating; this.name = o.name ?? this.name;

@@ -139,7 +139,8 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  input(p: Player, data: unknown) { if (this.phase === 'match' && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
+  /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
+  input(p: Player, match: number, data: unknown) { if (this.phase === 'match' && match === this.matches && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
 
   tick() {
     this.empty = this.players.some(p => p.connected) ? 0 : this.empty + TICK;

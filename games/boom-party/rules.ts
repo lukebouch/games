@@ -16,6 +16,8 @@ export const TANK_RADIUS = 0.4; // tanks are drawn round, so shots hit a circle;
 export const BOMB_RADIUS = 0.3; // how close to the middle of a bomb a shot has to come
 export const SHOT_ARM = 1; // a shot can hit its own tank only once it has been this far away
 export const SHIELD = 2; // seconds a tank that just came back can't be bombed or shot, unless it shoots first
+export const BLINK = 0.6; // seconds of shield left when it starts to blink
+export const SHOUT = 0.8; // seconds "GO!" shows when a match starts
 export const RIM = 1; // how far outside the map ghosts ride
 export const MAX_PLAYERS = 8;
 
@@ -100,12 +102,39 @@ export type View = {
   players: PlayerView[]; bombs: BombView[]; lobs: LobView[]; shots: ShotView[]; gas: Gas | null; events: GameEvent[];
   map?: { w: number; h: number; cells: number[] };
 };
-/** `ack`: the last of their inputs that was used. */
-export type Own = { ack: number };
+/**
+ * `ack`: the last of their inputs that was used. `me`: their tank or ghost as the match has it, while it can move, which is
+ * what their screen predicts from. Everyone's view has it only to the thousandth.
+ */
+export type Own = { ack: number; me: (Body & { reload: number }) | null };
 /** What is held. No aim points the turret straight ahead. */
 export type Control = Omit<Input, 'seq'>;
 export type { Input };
+
+/** A view as it travels: the time as a count of ticks, which a time to the thousandth would only come near. */
+type WireView = Omit<View, 'time'> & { tick: number };
+/** The same keys in the same order, with one swapped for another. */
+function swap<T extends object>(o: object, from: string, to: string, v: unknown): T {
+  const out = {} as Record<string, unknown>;
+  for (const [k, w] of Object.entries(o)) out[k === from ? to : k] = k === from ? v : w;
+  return out as T;
+}
+export const wire = {
+  pack(v: View): View | WireView {
+    const tick = Math.round(v.time / TICK);
+    return tick * TICK === v.time && 'time' in v && !('tick' in v) ? swap<WireView>(v, 'time', 'tick', tick) : v;
+  },
+  unpack(w: View | WireView): View { return 'tick' in w ? swap<View>(w, 'tick', 'time', w.tick * TICK) : w; },
+};
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);
+
+/** What a bomb's picture makes of its fuse besides how much is left: whether it flashes, its spark, and how many of its 8 bars are lit. */
+export function fuseLook(fuse: number, full: number) {
+  const left = fuse / full;
+  let lit = 0;
+  while (lit < 8 && lit < left * 8) lit++;
+  return { hot: Math.sin((fuse * fuse * -6 + fuse * 2) * 4) > 0.2 || fuse < 0.2, spark: Math.floor(fuse * 10) % 2, lit };
+}
 
 export type Body = Vec & { angle: number; go: number }; // go is the share of full speed it has built up
 

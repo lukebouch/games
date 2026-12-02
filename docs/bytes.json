@@ -10,8 +10,8 @@
   },
   "score": {
     "about": "Raw view and room bytes a second for one player, plus brotli bytes of first load. Phase 1: Paintball (full room) + the lobby + picking Paintball. Phase 2: every game's rate + the lobby + picking every game.",
-    "phase1": 366055.4,
-    "phase2": 1163014.5
+    "phase1": 366031.4,
+    "phase2": 1153898.3
   },
   "games": {
     "boom-party": {
@@ -25,13 +25,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 23160.9,
-          "deflatedPerSec": 4728,
+          "bytesPerSec": 13920.7,
+          "deflatedPerSec": 2967.1,
           "msgsPerSec": 30,
-          "mean": 772,
-          "p95": 1135,
-          "deflatedMean": 157.6,
-          "deflatedP95": 249
+          "mean": 464,
+          "p95": 734,
+          "deflatedMean": 98.9,
+          "deflatedP95": 178
         },
         "room": {
           "bytesPerSec": 8.3,
@@ -44,24 +44,24 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 20.4,
+          "deflatedPerSec": 14.2,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 32.2,
-          "deflatedP95": 39
+          "deflatedMean": 22.4,
+          "deflatedP95": 40
         },
         "total": {
-          "bytesPerSec": 23202.9,
-          "deflatedPerSec": 4753.1
+          "bytesPerSec": 13962.7,
+          "deflatedPerSec": 2986
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 4122,
-        "beforeAndFirstViewDeflated": 1232,
-        "firstView": 3454,
-        "firstViewDeflated": 857
+        "beforeAndFirstView": 3568,
+        "beforeAndFirstViewDeflated": 1089,
+        "firstView": 2900,
+        "firstViewDeflated": 714
       },
       "up": {
         "bytesPerSec": 5858.3,
@@ -1178,11 +1178,11 @@
         "assets/bricolage-grotesque-latin-400-normal-A6LyuA6R.woff2": 22364,
         "assets/bricolage-grotesque-latin-700-normal-gtcctNPv.woff2": 22384,
         "assets/home-3v7zRQVE.webmanifest": 165,
-        "assets/index-Cp4-Wbhp.js": 57856,
+        "assets/index-CGBrEh8q.js": 57871,
         "assets/index-tMZtkMzA.css": 5385,
-        "index.html": 1998
+        "index.html": 2004
       },
-      "total": 134528
+      "total": 134549
     },
     "games": {
       "boom-party": {
@@ -1190,24 +1190,24 @@
           "games/boom-party/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/boom-party-DHdMhlWN.js": 12256,
+          "assets/boom-party-BL0865_6.js": 12396,
           "assets/client-DHhJTfxC.css": 1267,
           "assets/courier-prime-latin-400-normal-BbyBr73r.woff2": 18640,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/math-DmEhMJ3v.js": 289,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BqPIA-bG.js": 737
+          "assets/view-B04YTtCD.js": 734
         },
-        "total": 73191
+        "total": 73319
       },
       "paintball": {
         "parts": [
@@ -1215,27 +1215,27 @@
           "games/paintball/client.ts"
         ],
         "files": {
-          "assets/arena-DiRLpLc2.js": 23077,
+          "assets/arena-lMRxNCh4.js": 23019,
           "assets/castle-creek-BPfpVHOG.json": 8312,
           "assets/client-BMx9Nlbs.css": 4632,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/level-BIsP04CJ.js": 24913,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/level-B9gP3Te5.js": 24896,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/night-Cp4xa5zs.js": 25306,
-          "assets/paintball-DxK9VKvO.js": 10965,
-          "assets/protocol-CkjNcMc8.js": 2375,
-          "assets/rig-D2EU9_rx.js": 5256,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/night-B9-aUtIW.js": 25347,
+          "assets/paintball-BYg_fJQW.js": 10958,
+          "assets/protocol-CvjYps_w.js": 2378,
+          "assets/rig-DQhRJPBM.js": 5240,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-JRbWIAEO.js": 106091,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 214731,
+        "total": 214686,
         "oneOf": {
           "assets/castle-creek-BPfpVHOG.json": 8312,
           "assets/fort-paintball-upikv0u8.json": 2718,
@@ -1251,178 +1251,178 @@
           "games/night-shift/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
           "assets/client-4gLwTno6.css": 1399,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/night-shift-DFoBCag9.js": 15079,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/night-shift-7MtRb05-.js": 15117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BqPIA-bG.js": 737
+          "assets/view-B04YTtCD.js": 734
         },
-        "total": 26263
+        "total": 26294
       },
       "dead-weight": {
         "parts": [
           "games/dead-weight/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
           "assets/client-8dO9woRn.css": 1070,
-          "assets/dead-weight-Cm2kkSZ3.js": 17636,
-          "assets/device-DKLY224t.js": 109,
+          "assets/dead-weight-BSrSYxZP.js": 17638,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
-          "assets/view-BqPIA-bG.js": 737
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
+          "assets/view-B04YTtCD.js": 734
         },
-        "total": 28112
+        "total": 28107
       },
       "pecking-order": {
         "parts": [
           "games/pecking-order/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/ahead-DCT4xhSt.js": 294,
+          "assets/ahead-aZKKKcqM.js": 293,
           "assets/client-fwiZbOt7.css": 1106,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/pecking-order-B4FQFjut.js": 20733,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/pecking-order-IT8UWQmH.js": 20776,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 30954
+        "total": 30992
       },
       "divot-derby": {
         "parts": [
           "games/divot-derby/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
           "assets/client-CwtLU5oP.css": 754,
-          "assets/device-DKLY224t.js": 109,
-          "assets/divot-derby-C7Nlbc1q.js": 16000,
+          "assets/device-CSLDKfQu.js": 109,
+          "assets/divot-derby-DoQU745-.js": 16007,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BqPIA-bG.js": 737
+          "assets/view-B04YTtCD.js": 734
         },
-        "total": 25863
+        "total": 25856
       },
       "repo-derby": {
         "parts": [
           "games/repo-derby/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/ahead-DCT4xhSt.js": 294,
+          "assets/ahead-aZKKKcqM.js": 293,
           "assets/client-DCVmTVhv.css": 1014,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/loop-CQvU5DsH.js": 1025,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/loop-D9FQgOiK.js": 1027,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/repo-derby-B0DGlgnj.js": 27888,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/repo-derby-CqrdX7CT.js": 27839,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258
         },
-        "total": 39008
+        "total": 38955
       },
       "hand-me-downs": {
         "parts": [
           "games/hand-me-downs/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/ahead-DCT4xhSt.js": 294,
+          "assets/ahead-aZKKKcqM.js": 293,
           "assets/client-CJ_dNOWB.css": 1981,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/hand-me-downs-CUGLoY0D.js": 29595,
-          "assets/loop-CQvU5DsH.js": 1025,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/hand-me-downs-C0jTqUsS.js": 29562,
+          "assets/loop-D9FQgOiK.js": 1027,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 41834
+        "total": 41797
       },
       "chess-club": {
         "parts": [
           "games/chess-club/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/chess-club-CzyHAMfa.js": 25554,
+          "assets/chess-club-CaBYU8Lz.js": 25556,
           "assets/client-D0DkczJD.css": 5259,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210
+          "assets/mount-DMHX1tfr.js": 1214
         },
-        "total": 55893
+        "total": 55887
       },
       "last-cage-up": {
         "parts": [
           "games/last-cage-up/client.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
           "assets/client-CbwQm_lu.css": 4044,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/last-cage-up-BWE1o0Ew.js": 33879,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/last-cage-up-CwsGzOKH.js": 33908,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/smooth-DqRlUL4q.js": 676,
-          "assets/stage-McWgRzUL.js": 2261,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/smooth-BWaQ9CzQ.js": 683,
+          "assets/stage-CGraFe_b.js": 2258,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BqPIA-bG.js": 737
+          "assets/view-B04YTtCD.js": 734
         },
-        "total": 61544
+        "total": 61566
       },
       "hung-out-to-dry": {
         "parts": [
@@ -1430,25 +1430,25 @@
           "games/hung-out-to-dry/flight.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-C4XRFC7b.css": 2655,
-          "assets/device-DKLY224t.js": 109,
-          "assets/flight-DVWR3DiV.js": 21733,
+          "assets/device-CSLDKfQu.js": 109,
+          "assets/flight-NYYl92kw.js": 21817,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/hung-out-to-dry-B8mAQwxv.js": 11666,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/hung-out-to-dry-B1hRFZU7.js": 11689,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-JRbWIAEO.js": 106091,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 149577
+        "total": 149682
       },
       "jailbreak": {
         "parts": [
@@ -1456,23 +1456,23 @@
           "games/jailbreak/prison.ts"
         ],
         "files": {
+          "assets/actions-BTo0DavU.js": 2647,
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-D_56rTCj.js": 2658,
-          "assets/ahead-DCT4xhSt.js": 294,
+          "assets/ahead-aZKKKcqM.js": 293,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-D0xZj9S1.css": 1977,
-          "assets/device-DKLY224t.js": 109,
+          "assets/device-CSLDKfQu.js": 109,
           "assets/game-CbGbigED.js": 129,
-          "assets/jailbreak-CASdMTRb.js": 3645,
-          "assets/math-CuSE8lSt.js": 290,
+          "assets/jailbreak-Ds5IHb1x.js": 3643,
+          "assets/math-DmEhMJ3v.js": 289,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-BI_gclVu.js": 1210,
-          "assets/prison-7FBM7Fr9.js": 16765,
-          "assets/robots-DZaH_M7N.js": 118,
-          "assets/smooth-DqRlUL4q.js": 676,
+          "assets/mount-DMHX1tfr.js": 1214,
+          "assets/prison-o2IID5Ag.js": 16702,
+          "assets/robots-DwjJilmu.js": 117,
+          "assets/smooth-BWaQ9CzQ.js": 683,
           "assets/three.module-JRbWIAEO.js": 106091
         },
-        "total": 135629
+        "total": 135561
       }
     },
     "paintballMusic": {
@@ -1502,17 +1502,17 @@
     }
   },
   "cpu": {
-    "boom-party": 49.7,
-    "paintball": 125.3,
-    "night-shift": 15.1,
-    "dead-weight": 12,
-    "pecking-order": 8.3,
-    "divot-derby": 3.4,
+    "boom-party": 50.6,
+    "paintball": 125.2,
+    "night-shift": 14.4,
+    "dead-weight": 11.9,
+    "pecking-order": 8.1,
+    "divot-derby": 3.5,
     "repo-derby": 12.2,
-    "hand-me-downs": 16,
+    "hand-me-downs": 15.9,
     "chess-club": 2.4,
-    "last-cage-up": 45.7,
-    "hung-out-to-dry": 17.9,
-    "jailbreak": 32.7
+    "last-cage-up": 45.1,
+    "hung-out-to-dry": 14.4,
+    "jailbreak": 33.1
   }
 }

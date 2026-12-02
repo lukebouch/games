@@ -224,7 +224,7 @@ test('a reconnecting player is sent the map again and their inputs restart; a la
   room.view();
   assert.equal(room.view().map, undefined);
   room.leave(1); room.join(1, 0);
-  assert.deepEqual(room.viewFor(1), { ack: 0 });
+  assert.equal(room.viewFor(1).ack, 0);
   assert.ok(room.view().map);
   assert.equal(ps[0].life, 'alive');
   room.join(9, 2);

@@ -104,15 +104,27 @@ export async function start(host: Guest, everyone: Guest[] = [host]) {
   await hit(host, host.page.locator('#start'));
   for (const g of everyone) await told(g, () => g.room!.matches === n + 1 && g.last, 'the match started');
 }
+/** Both clicks from inside the page. On a CI machine a trip to it and back takes three seconds, by when the button no longer waits for the second. */
+async function pressTwice(b: Locator) {
+  const asked = await b.evaluate(async (e: HTMLElement) => {
+    e.click();
+    const end = performance.now() + 2500;
+    while (e.textContent !== 'End for everyone?' && performance.now() < end) await new Promise(r => setTimeout(r, 10));
+    const text = e.textContent;
+    if (text === 'End for everyone?') e.click();
+    return text;
+  });
+  expect(asked).toBe('End for everyone?');
+}
 /** It takes a second click, so nobody does it by mistake. */
 export async function endMatch(host: Guest) {
   const b = host.page.locator('#endmatch');
   await expect(async () => {
     // It only waits three seconds for the second click, which a browser that is busy drawing can miss.
     // Pressed without waiting for a moment when nothing on the page is moving, which such a browser may not have.
-    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await b.dispatchEvent('click'); await expect(b).toHaveText('End for everyone?', { timeout: 1000 }); await b.dispatchEvent('click'); }
+    if (host.room!.phase === 'match') { await expect(b).toBeVisible(); await (process.env.CI ? pressTwice(b) : (async () => { await b.dispatchEvent('click'); await expect(b).toHaveText('End for everyone?', { timeout: 1000 }); await b.dispatchEvent('click'); })()); }
     expect(await b.isHidden() && host.room!.phase).toBe('setup');
-  }).toPass({ timeout: 40_000, intervals: [400] });
+  }).toPass({ timeout: process.env.CI ? 120_000 : 40_000, intervals: [400] });
 }
 
 /** How many different colors are in a picture of it, roughly. Something blank has one or two. */

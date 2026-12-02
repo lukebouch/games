@@ -91,7 +91,8 @@ export class Hud {
   private count = el('span', '');
   private ammo = el('div', 'pb-ammo', el('div', '', ...this.cells), this.count);
   private scope = el('div', 'pb-scope');
-  private lenses = el('div', 'pb-lenses');
+  /** The dark around the two views, and the warmth just past each side, shown inside their rims. */
+  private lenses = el('div', 'pb-lenses', el('b', ''), el('i', ''));
   /** The hill's marker, or one for each flag, and the helicopter's. */
   private marks = [0, 1, 2].map(() => el('div', 'pb-mark', el('i', ''), el('span', '')));
   private tags = new Map<number, HTMLElement>();

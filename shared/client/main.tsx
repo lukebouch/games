@@ -30,6 +30,9 @@ import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
+import { catchAll, flush, reportTo } from './report.ts';
+
+catchAll();
 
 const now = () => performance.now() / 1000;
 const s = new Session({
@@ -40,9 +43,11 @@ const s = new Session({
 const play = new Play(s, roster, draw);
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
+reportTo(() => s.connected, m => s.send(m));
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 function entered() {
+  flush();
   voice.entered();
   play.close(); // a reconnect starts the game's screen afresh
   // A TV's address stays /tv, so that it can be bookmarked.

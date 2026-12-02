@@ -8,11 +8,15 @@ import { Room, type Player, type Spectator } from './room.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
+import { errorOf, log, who } from './log.ts';
+
+// Written down before the process goes. Docker starts it again.
+for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
 
 const port = Number(process.env.PORT ?? 3000);
 const rooms = new Map<string, Room>();
 // A room stays open for a minute after its last player leaves, in case they come back.
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }));
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)));
 const build = buildOf();
 
 const creator = new Map<Room, string>();
@@ -42,7 +46,7 @@ function newTv(): string {
 
 /** Closes a room whose game broke, so the others carry on. */
 function shut(r: Room, why: unknown) {
-  console.error(`Room ${r.code} closed:`, why);
+  log('error', 'room.crash', { ...r.facts(), ...errorOf(why) });
   if (rooms.get(r.code) === r) rooms.delete(r.code);
   creator.delete(r);
   for (const s of r.spectators) s.close();
@@ -56,8 +60,9 @@ function shut(r: Room, why: unknown) {
 const MOST = 1024; // only what sets up a call may be longer
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
 wss.on('connection', (ws, req) => {
-  const ip = visitor(req), open = online.get(ip) ?? 0;
+  const ip = visitor(req), open = online.get(ip) ?? 0, ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {
+    log('warn', 'refused', { why: text, who: who(ip) });
     ws.on('error', () => ws.terminate());
     ws.send(JSON.stringify({ t: 'error', text })); ws.close(1013);
     setTimeout(() => ws.terminate(), 2000);
@@ -68,6 +73,8 @@ wss.on('connection', (ws, req) => {
   // Sockets that never join a room don't get to hold a slot.
   const joinBy = setTimeout(() => { if (!me && !spectator && !unwait && !tv) ws.terminate(); }, 10_000);
   let room: Room | undefined, me: Player | undefined, spectator: Spectator | undefined, unwait: (() => void) | undefined, budget = 200, signals = 100_000, alive = true;
+  /** What was being read, for when it goes wrong. Reports are only taken so often. */
+  let doing = '', reports = 40;
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
   let tv = '';
   const refill = setInterval(() => { budget = 200; signals = Math.min(100_000, signals + 20_000); }, 1000);
@@ -90,7 +97,7 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('message', data => {
     // One visitor's bad message must never take the server down for everyone.
-    try { receive(String(data)); } catch (e) { console.error(e); ws.terminate(); }
+    try { receive(String(data)); } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
   });
   const deliver = (s: string) => { if (ws.bufferedAmount < 65536) ws.send(s); else ws.terminate(); };
   const wait = (code: string) => {
@@ -124,6 +131,13 @@ wss.on('connection', (ws, req) => {
     const m = read(data);
     if (data.length > MOST && m?.t !== 'signal') { ws.close(1009); return; }
     if (!m) return;
+    doing = m.t;
+    if (m.t === 'report') {
+      if (--reports < 0) return;
+      const { what, where, text, stack, build: page, detail } = m;
+      return log(what === 'voice' ? (detail?.outcome === 'connected' ? 'info' : 'warn') : 'error', what === 'voice' ? 'voice' : 'client.error',
+        { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
+    }
     if (m.t === 'sync' && (spectator || tv || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
     else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
@@ -155,15 +169,16 @@ wss.on('connection', (ws, req) => {
       if (badCodes.full(ip)) return fail('Too many tries. Try again in a minute.');
       // An unused code starts a new room, so refused ones count as guesses at other people's codes.
       if (!rooms.has(code)) {
-        const no = (text: string) => { if (code) badCodes.take(ip); fail(text); };
+        const no = (text: string) => { if (code) badCodes.take(ip); fail(text); log('warn', 'refused', { why: text, who: who(ip) }); };
         if (m.back) return no('That room has closed.');
         if (rooms.size >= 200) return no('The server is full. Try again soon.');
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, games);
+        const made = new Room(code, games, undefined, log);
         rooms.set(code, made); creator.set(made, ip);
         created = true;
+        log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });
       }
       room = rooms.get(code)!;
       const token = m.token || randomUUID();
@@ -210,11 +225,13 @@ setInterval(() => {
   for (; owed >= TICK; owed -= TICK)
     for (const r of rooms.values()) {
       try { r.tick(); } catch (e) { shut(r, e); continue; }
-      if (r.empty > 60) { rooms.delete(r.code); creator.delete(r); for (const s of r.spectators) s.close(); }
+      if (r.empty > 60) { rooms.delete(r.code); creator.delete(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
     }
 }, 4);
 
 http.listen(port, () => {
+  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null });
+  if (!process.stdout.isTTY) return;
   console.log(`Games: http://localhost:${port}`);
   for (const a of Object.values(networkInterfaces()).flat()) if (a?.family === 'IPv4' && !a.internal) console.log(`  on network: http://${a.address}:${port}`);
 });

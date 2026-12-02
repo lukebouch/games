@@ -8,6 +8,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
+import { report } from '../../shared/client/report.ts';
 
 type Light = readonly [number, number, number, number] | Float32Array;
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
@@ -301,7 +302,8 @@ export class Field {
     this.gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
+    const gpu = (() => { try { const g = this.gl.getContext(); return String(g.getParameter(g.RENDERER)).slice(0, 80); } catch { return ''; } })();
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu } }); });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.sunlight(); });
     const s = this.sun;
     s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.normalBias = 0.03; s.shadow.radius = 1.5;

@@ -20,9 +20,9 @@ const INSIDE = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
 
 /**
  * Anyone's address is worked out from the request itself, in limits.ts: Fastify isn't told to trust a proxy.
- * `status` answers GET /status, which the deploy asks to find out whether anyone is still playing.
+ * `status` answers GET /status, which the deploy asks to find out whether anyone is still playing. `failed` hears of anything that broke.
  */
-export async function web(dist = DIST, status?: () => object) {
+export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error) {
   // A request has no body, and has to arrive in good time. An idle connection is let go as quickly as Node would.
   const app = fastify({
     bodyLimit: 1024, requestTimeout: 30_000, keepAliveTimeout: 5000, exposeHeadRoutes: true,
@@ -45,7 +45,7 @@ export async function web(dist = DIST, status?: () => object) {
   });
   app.setErrorHandler((e: { statusCode?: number }, _req, res) => {
     const code = e.statusCode ?? 500;
-    if (code >= 500) console.error(e);
+    if (code >= 500) failed(e);
     return say(res, code, code >= 500 ? 'Something went wrong' : 'Not found');
   });
   await app.ready();

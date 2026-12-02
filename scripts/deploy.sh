@@ -39,6 +39,10 @@ main() {
     [ "$from" = "$root" ] || echo "Warning: the live version came from $from. Anything in it that isn't on main goes offline." >&2
   fi
 
+  # The server writes its logs here, as the container's node user (uid 1000).
+  mkdir -p logs && { [ "$(stat -c %u logs)" = 1000 ] || chmod 0777 logs; } ||
+    echo "Warning: logs/ can't be made writable, so the server will log only to Docker." >&2
+
   # Built while the old server keeps running, so players are only cut off for the swap.
   docker compose build game || stop "the build failed."
   # Checked here rather than before the build, so nobody can start a game in between.

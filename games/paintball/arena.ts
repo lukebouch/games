@@ -20,6 +20,7 @@ import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, cast, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
+import { reportError } from '../../shared/client/report.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { onKey, onLeave, playable } from '../../kit/input/guard.ts';
@@ -188,7 +189,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       if (signal.aborted || wanted !== map) return;
       field.setWorld(w, b, night, spectating);
       world = w;
-    } catch (e) { console.error(e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
+    } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
     cam.x = 0; cam.z = c * 0.6; cam.y = c * 0.5;

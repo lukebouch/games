@@ -29,3 +29,12 @@ test('anything that is not a message is nothing', () => {
   for (const s of ['', '{', 'undefined', '{"t":"sync","at":1e999}', '[[[[']) assert.equal(read(s), null, s);
   assert.deepEqual(say({ t: 'sync', at: -1.5 }), { t: 'sync', at: -1.5 });
 });
+
+test('reports from browsers are read, and kept short', () => {
+  const r = { t: 'report', what: 'voice', where: 'peer', text: 'failed', build: 'abc', detail: { outcome: 'failed', after: 10.2, retried: true } };
+  assert.deepEqual(say(r), r);
+  const { detail: _, ...plain } = r;
+  assert.deepEqual(say({ ...plain, stack: 'at x' }), { ...plain, stack: 'at x' });
+  for (const bad of [{ what: 'other' }, { text: 'x'.repeat(401) }, { stack: 1 }, { build: undefined }, { detail: { a: {} } }, { detail: Object.fromEntries('abcdefghi'.split('').map(k => [k, 1])) }])
+    assert.equal(say({ ...r, ...bad }), null, JSON.stringify(bad));
+});

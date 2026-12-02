@@ -2,6 +2,7 @@
 import type { ClientMsg, Person, RoomView } from '../protocol.ts';
 import { gainOf } from './volume.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
+import { report, reportError } from './report.ts';
 
 /** Tells a browser its own address from outside, so others can reach it. Nothing is relayed, so some networks can't connect. */
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -29,6 +30,10 @@ class Peer {
   private mixer: AudioContext | null = null;
   private amp: { from: MediaStreamAudioSourceNode; gain: GainNode } | null = null;
   private post: (n: Note) => void;
+  /** For the server's log: when this began, which kinds of address each side offered, and what has been said of it. */
+  private began = performance.now() / 1000;
+  private routes = { mine: new Set<string>(), theirs: new Set<string>() };
+  private told: '' | 'connected' | 'failed' = '';
   constructor(call: number, offers: boolean, mic: MediaStream | null, post: (n: Note) => void, changed: () => void) {
     this.call = call; this.offers = offers; this.post = post;
     const { pc, audio } = this, track = mic?.getAudioTracks()[0];
@@ -36,8 +41,12 @@ class Peer {
     if (track) pc.addTrack(track, mic!); else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); this.unplug(); this.loud(this.gain, this.mixer); this.play(); };
     // Sent in batches: each costs a message, and the server only takes so many.
-    pc.onicecandidate = e => { if (e.candidate) { this.out.push(e.candidate.toJSON()); this.timer ||= window.setTimeout(() => this.flush(), 60); } };
-    pc.onconnectionstatechange = () => { if (this.connected) this.lost = false; if (pc.connectionState === 'failed') this.lost = true; changed(); };
+    pc.onicecandidate = e => { if (e.candidate) { if (e.candidate.type) this.routes.mine.add(e.candidate.type); this.out.push(e.candidate.toJSON()); this.timer ||= window.setTimeout(() => this.flush(), 60); } };
+    pc.onconnectionstatechange = () => {
+      if (this.connected) { this.lost = false; this.tell('connected'); }
+      if (pc.connectionState === 'failed') this.gaveUp();
+      changed();
+    };
     if (offers) this.offer(); else this.tried = performance.now() / 1000;
   }
   get connected() { return this.pc.connectionState === 'connected'; }
@@ -75,8 +84,34 @@ class Peer {
         }
       }
       // Ones from before a restart are of no use, and refused.
-      for (const c of Array.isArray(n.ice) ? n.ice : []) await this.pc.addIceCandidate(c).catch(() => {});
+      for (const c of Array.isArray(n.ice) ? n.ice : []) {
+        const type = /\btyp (\w+)/.exec(typeof c?.candidate === 'string' ? c.candidate : '')?.[1];
+        if (type) this.routes.theirs.add(type);
+        await this.pc.addIceCandidate(c).catch(() => {});
+      }
     });
+  }
+  /** Took too long or fell apart. */
+  gaveUp() { this.lost = true; this.tell('failed'); }
+  /** Each only once: the first time it fails, and if it then connects. */
+  private tell(outcome: 'connected' | 'failed') {
+    if (this.told === outcome || (outcome === 'failed' && this.told)) return;
+    const was = this.told, list = (s: Set<string>) => [...s].sort().join(' ') || 'none';
+    this.told = outcome;
+    const detail = { outcome, call: this.call, after: Math.round((performance.now() / 1000 - this.began) * 10) / 10, mine: list(this.routes.mine), theirs: list(this.routes.theirs), state: this.pc.iceConnectionState, ...(was && { retried: true }) };
+    if (outcome === 'failed') return report('voice', 'peer', outcome, { detail });
+    void this.route().then(route => report('voice', 'peer', outcome, { detail: { ...detail, ...route } }));
+  }
+  /** Which kinds of address the call goes between. */
+  private async route(): Promise<{ via?: string }> {
+    try {
+      const stats = await this.pc.getStats();
+      let pair: any;
+      stats.forEach(s => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = stats.get(s.selectedCandidatePairId); });
+      if (!pair) stats.forEach(s => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
+      const kind = (id: unknown) => stats.get(id as string)?.candidateType ?? '?';
+      return pair ? { via: `${kind(pair.localCandidateId)}-${kind(pair.remoteCandidateId)}` } : {};
+    } catch { return {}; }
   }
   level() { return Math.max(0, ...this.pc.getReceivers().flatMap(r => r.getSynchronizationSources().map(s => s.audioLevel ?? 0))); }
   close() { clearTimeout(this.timer); this.pc.close(); this.unplug(); this.audio.srcObject = null; }
@@ -87,7 +122,7 @@ class Peer {
   }
   /** One at a time, in the order they came. What another browser sent may be nonsense. */
   private then(run: () => Promise<void>) {
-    this.queue = this.queue.then(async () => { if (this.pc.connectionState !== 'closed') await run(); }).catch(e => { if (this.pc.connectionState !== 'closed') console.warn('Voice:', e); });
+    this.queue = this.queue.then(async () => { if (this.pc.connectionState !== 'closed') await run(); }).catch(e => { if (this.pc.connectionState !== 'closed') { console.warn('Voice:', e); reportError('voice signal', e); } });
   }
 }
 
@@ -130,6 +165,7 @@ export class Voice {
       else mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
       why = (e as Error).name === 'NotAllowedError' ? 'Your browser didn’t allow the microphone.' : 'No microphone could be used.';
+      report('voice', 'mic', String((e as Error).name ?? e));
     }
     if (n !== this.tries) { for (const t of mic?.getTracks() ?? []) t.stop(); return; } // they left again meanwhile
     this.mic = mic; this.listening = !mic; this.muted = !mic;
@@ -237,7 +273,7 @@ export class Voice {
     for (const p of this.peers.values()) {
       if (p.connected) { if (p.level() > LOUD) p.heard = now; continue; }
       if (now - p.tried < RETRY) continue;
-      p.lost = true;
+      p.gaveUp();
       if (p.offers) p.offer(); else p.tried = now;
       this.ports.changed();
     }

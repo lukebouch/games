@@ -298,3 +298,14 @@ test('on a phone, every button fits beside a match', async ({ visit }) => {
     await g.page.locator('#change').tap();
   }
 });
+
+test('a browser and the server compress what they send each other', async ({ visit }) => {
+  const g = await visit();
+  await create(g);
+  const how = await g.page.evaluate(() => new Promise<string>((done, fail) => {
+    const ws = new WebSocket(location.origin.replace(/^http/, 'ws'));
+    ws.onopen = () => { done(ws.extensions); ws.close(); };
+    ws.onerror = () => fail(new Error('no socket'));
+  }));
+  expect(how).toContain('permessage-deflate');
+});

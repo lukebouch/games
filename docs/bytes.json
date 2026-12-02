@@ -2,16 +2,21 @@
   "about": {
     "run": "3600 ticks (60 s) of a match per game in a real Room, seed 1, from the start of the match. A view goes out every second tick.",
     "down": "Per seated person in the plan, averaged over them. view: t:'view' messages (whole views) and t:'v' (what changed since the one before). room: t:'room'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.",
-    "deflated": "ws permessage-deflate with context takeover: one raw-deflate stream per recipient (zlib level 6, 15-bit window, memLevel 8), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed (no 1 KiB threshold). Payload only, no frame headers.",
+    "deflated": "What goes over the socket, which main.ts compresses (ws permessage-deflate with context takeover): one raw-deflate stream per recipient (zlib level 6, 13-bit window, memLevel 7, as shared/server/deflate.ts), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed. Payload only, no frame headers. Up, it is the browser that compresses, modelled as zlib's defaults (level 6, 15-bit window, memLevel 8).",
     "lateJoiner": "Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.",
-    "up": "What the plan's people's browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game's how for whether it is the real input, a script, or a fixture at the client's rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.",
+    "up": "What the plan's people's browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s; deflatedPerSec is that as the browser compresses it. See each game's how for whether it is the real input, a script, or a fixture at the client's rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.",
     "firstLoad": "Brotli bytes (the build's .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has. Paintball fetches the level of the map a match is on by itself: its total counts the one the plan plays, and oneOf has each.",
     "cpu": "µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of 9 runs of 1800 ticks after 1 warm-up, replaying the measured run's inputs. Noisy, and ignored by --check."
   },
   "score": {
     "about": "Raw view and room bytes a second for one player, plus brotli bytes of first load. Phase 1: Paintball (full room) + the lobby + picking Paintball. Phase 2: every game's rate + the lobby + picking every game.",
-    "phase1": 366127.4,
-    "phase2": 1142423.1
+    "phase1": 366131.4,
+    "phase2": 1142770.1,
+    "sent": {
+      "about": "View and room bytes a second for one player as the socket sends them, compressed: Paintball, and every game added up.",
+      "paintball": 5230.7,
+      "all": 34542.7
+    }
   },
   "games": {
     "boom-party": {
@@ -26,12 +31,12 @@
       "down": {
         "view": {
           "bytesPerSec": 13920.7,
-          "deflatedPerSec": 2967.1,
+          "deflatedPerSec": 3223.8,
           "msgsPerSec": 30,
           "mean": 464,
           "p95": 734,
-          "deflatedMean": 98.9,
-          "deflatedP95": 178
+          "deflatedMean": 107.5,
+          "deflatedP95": 204
         },
         "room": {
           "bytesPerSec": 8.3,
@@ -44,16 +49,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 14.2,
+          "deflatedPerSec": 22.5,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 22.4,
-          "deflatedP95": 40
+          "deflatedMean": 35.5,
+          "deflatedP95": 43
         },
         "total": {
           "bytesPerSec": 13962.7,
-          "deflatedPerSec": 2986
+          "deflatedPerSec": 3251
         }
       },
       "lateJoiner": {
@@ -65,6 +70,7 @@
       },
       "up": {
         "bytesPerSec": 5858.3,
+        "deflatedPerSec": 1316.8,
         "msgsPerSec": 57.6,
         "resyncs": 0
       }
@@ -81,12 +87,12 @@
       "down": {
         "view": {
           "bytesPerSec": 16787.7,
-          "deflatedPerSec": 5194.8,
+          "deflatedPerSec": 5226.4,
           "msgsPerSec": 30,
           "mean": 559.6,
           "p95": 844.3,
-          "deflatedMean": 173.2,
-          "deflatedP95": 248.3
+          "deflatedMean": 174.2,
+          "deflatedP95": 255.3
         },
         "room": {
           "bytesPerSec": 8.7,
@@ -99,27 +105,28 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 18.9,
+          "deflatedPerSec": 21.5,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 29.8,
-          "deflatedP95": 39.5
+          "deflatedMean": 33.9,
+          "deflatedP95": 41
         },
         "total": {
           "bytesPerSec": 16830.1,
-          "deflatedPerSec": 5218
+          "deflatedPerSec": 5252.2
         }
       },
       "lateJoiner": {
         "seated": true,
         "beforeAndFirstView": 23150,
-        "beforeAndFirstViewDeflated": 5089,
+        "beforeAndFirstViewDeflated": 5051,
         "firstView": 22455,
-        "firstViewDeflated": 4741
+        "firstViewDeflated": 4703
       },
       "up": {
         "bytesPerSec": 4450.4,
+        "deflatedPerSec": 750.2,
         "msgsPerSec": 60.6,
         "resyncs": 0
       }
@@ -133,12 +140,12 @@
       "down": {
         "view": {
           "bytesPerSec": 5883.5,
-          "deflatedPerSec": 1250.9,
+          "deflatedPerSec": 1273.8,
           "msgsPerSec": 30,
           "mean": 196.1,
           "p95": 248.4,
-          "deflatedMean": 41.7,
-          "deflatedP95": 55.1
+          "deflatedMean": 42.5,
+          "deflatedP95": 56.1
         },
         "room": {
           "bytesPerSec": 11.8,
@@ -151,16 +158,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 11.7,
+          "deflatedPerSec": 17.8,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 18.5,
+          "deflatedMean": 28.1,
           "deflatedP95": 38.8
         },
         "total": {
           "bytesPerSec": 5929,
-          "deflatedPerSec": 1267.3
+          "deflatedPerSec": 1296.3
         }
       },
       "lateJoiner": {
@@ -172,6 +179,7 @@
       },
       "up": {
         "bytesPerSec": 5509,
+        "deflatedPerSec": 525.9,
         "msgsPerSec": 55.6,
         "resyncs": 0
       }
@@ -185,12 +193,12 @@
       "down": {
         "view": {
           "bytesPerSec": 8840.1,
-          "deflatedPerSec": 2389.8,
+          "deflatedPerSec": 2452,
           "msgsPerSec": 30,
           "mean": 294.7,
           "p95": 435.3,
-          "deflatedMean": 79.7,
-          "deflatedP95": 124.3
+          "deflatedMean": 81.7,
+          "deflatedP95": 126
         },
         "room": {
           "bytesPerSec": 9.5,
@@ -203,16 +211,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 12.1,
+          "deflatedPerSec": 17.8,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 19.1,
+          "deflatedMean": 28.1,
           "deflatedP95": 38.7
         },
         "total": {
           "bytesPerSec": 8883.3,
-          "deflatedPerSec": 2406.1
+          "deflatedPerSec": 2474
         }
       },
       "lateJoiner": {
@@ -224,6 +232,7 @@
       },
       "up": {
         "bytesPerSec": 3609.8,
+        "deflatedPerSec": 448.4,
         "msgsPerSec": 56.6,
         "resyncs": 0
       }
@@ -237,34 +246,34 @@
       "down": {
         "view": {
           "bytesPerSec": 10037.3,
-          "deflatedPerSec": 2258.2,
+          "deflatedPerSec": 2289.6,
           "msgsPerSec": 30,
           "mean": 334.6,
           "p95": 654,
-          "deflatedMean": 75.3,
-          "deflatedP95": 154
+          "deflatedMean": 76.3,
+          "deflatedP95": 158
         },
         "room": {
           "bytesPerSec": 37.6,
-          "deflatedPerSec": 10.8,
+          "deflatedPerSec": 15.3,
           "msgsPerSec": 0,
           "mean": 751.3,
           "p95": 783,
-          "deflatedMean": 216.2,
-          "deflatedP95": 317
+          "deflatedMean": 305.3,
+          "deflatedP95": 320
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 14.7,
+          "deflatedPerSec": 15.4,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 23.3,
+          "deflatedMean": 24.3,
           "deflatedP95": 38.8
         },
         "total": {
           "bytesPerSec": 10108.6,
-          "deflatedPerSec": 2283.7
+          "deflatedPerSec": 2320.3
         }
       },
       "lateJoiner": {
@@ -276,6 +285,7 @@
       },
       "up": {
         "bytesPerSec": 2714.2,
+        "deflatedPerSec": 270.2,
         "msgsPerSec": 35.9,
         "resyncs": 0
       }
@@ -289,12 +299,12 @@
       "down": {
         "view": {
           "bytesPerSec": 4151.2,
-          "deflatedPerSec": 941.9,
+          "deflatedPerSec": 966.8,
           "msgsPerSec": 30,
           "mean": 138.4,
           "p95": 244,
-          "deflatedMean": 31.4,
-          "deflatedP95": 60
+          "deflatedMean": 32.2,
+          "deflatedP95": 64
         },
         "room": {
           "bytesPerSec": 11.7,
@@ -307,16 +317,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 11.7,
+          "deflatedPerSec": 17.3,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 18.5,
-          "deflatedP95": 38.8
+          "deflatedMean": 27.3,
+          "deflatedP95": 39
         },
         "total": {
           "bytesPerSec": 4196.6,
-          "deflatedPerSec": 958.3
+          "deflatedPerSec": 988.8
         }
       },
       "lateJoiner": {
@@ -328,6 +338,7 @@
       },
       "up": {
         "bytesPerSec": 33.6,
+        "deflatedPerSec": 12.1,
         "msgsPerSec": 0.8,
         "resyncs": 0
       }
@@ -343,34 +354,34 @@
       "down": {
         "view": {
           "bytesPerSec": 14598.3,
-          "deflatedPerSec": 5448.6,
+          "deflatedPerSec": 5507.9,
           "msgsPerSec": 30,
           "mean": 486.6,
           "p95": 651,
-          "deflatedMean": 181.6,
-          "deflatedP95": 237
+          "deflatedMean": 183.6,
+          "deflatedP95": 245
         },
         "room": {
           "bytesPerSec": 13.2,
-          "deflatedPerSec": 4.3,
+          "deflatedPerSec": 7.8,
           "msgsPerSec": 0,
           "mean": 394.5,
           "p95": 428,
-          "deflatedMean": 129,
-          "deflatedP95": 225
+          "deflatedMean": 235,
+          "deflatedP95": 245
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 15.2,
+          "deflatedPerSec": 22.2,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 24,
-          "deflatedP95": 40
+          "deflatedMean": 35.1,
+          "deflatedP95": 42
         },
         "total": {
           "bytesPerSec": 14645.2,
-          "deflatedPerSec": 5468.1
+          "deflatedPerSec": 5537.9
         }
       },
       "lateJoiner": {
@@ -382,6 +393,7 @@
       },
       "up": {
         "bytesPerSec": 5415.1,
+        "deflatedPerSec": 442.7,
         "msgsPerSec": 60.6,
         "resyncs": 0
       }
@@ -397,34 +409,34 @@
       "down": {
         "view": {
           "bytesPerSec": 15668.5,
-          "deflatedPerSec": 4443.4,
+          "deflatedPerSec": 4568,
           "msgsPerSec": 30,
           "mean": 522.3,
           "p95": 746,
-          "deflatedMean": 148.1,
-          "deflatedP95": 224
+          "deflatedMean": 152.3,
+          "deflatedP95": 239
         },
         "room": {
           "bytesPerSec": 12.3,
-          "deflatedPerSec": 4.2,
+          "deflatedPerSec": 7.5,
           "msgsPerSec": 0,
           "mean": 369.5,
           "p95": 404,
-          "deflatedMean": 126,
-          "deflatedP95": 209
+          "deflatedMean": 224.5,
+          "deflatedP95": 240
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 16.2,
+          "deflatedPerSec": 18,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 25.6,
+          "deflatedMean": 28.4,
           "deflatedP95": 39
         },
         "total": {
           "bytesPerSec": 15714.5,
-          "deflatedPerSec": 4463.8
+          "deflatedPerSec": 4593.5
         }
       },
       "lateJoiner": {
@@ -436,6 +448,7 @@
       },
       "up": {
         "bytesPerSec": 4590,
+        "deflatedPerSec": 440.2,
         "msgsPerSec": 60.6,
         "resyncs": 0
       }
@@ -449,11 +462,11 @@
       "down": {
         "view": {
           "bytesPerSec": 1958.8,
-          "deflatedPerSec": 202.9,
+          "deflatedPerSec": 215.5,
           "msgsPerSec": 30,
           "mean": 65.3,
           "p95": 63,
-          "deflatedMean": 6.8,
+          "deflatedMean": 7.2,
           "deflatedP95": 8
         },
         "room": {
@@ -467,16 +480,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 11.6,
+          "deflatedPerSec": 11.8,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 18.2,
+          "deflatedMean": 18.6,
           "deflatedP95": 39
         },
         "total": {
           "bytesPerSec": 1999.8,
-          "deflatedPerSec": 218.4
+          "deflatedPerSec": 231.2
         }
       },
       "lateJoiner": {
@@ -488,6 +501,7 @@
       },
       "up": {
         "bytesPerSec": 29.4,
+        "deflatedPerSec": 7.8,
         "msgsPerSec": 0.8,
         "resyncs": 0
       }
@@ -503,34 +517,34 @@
       "down": {
         "view": {
           "bytesPerSec": 7250.3,
-          "deflatedPerSec": 1625.3,
+          "deflatedPerSec": 1754.9,
           "msgsPerSec": 30,
           "mean": 241.7,
           "p95": 551,
-          "deflatedMean": 54.2,
-          "deflatedP95": 136
+          "deflatedMean": 58.5,
+          "deflatedP95": 148
         },
         "room": {
           "bytesPerSec": 26.2,
-          "deflatedPerSec": 11.9,
+          "deflatedPerSec": 15.2,
           "msgsPerSec": 0.1,
           "mean": 393,
           "p95": 414,
-          "deflatedMean": 178,
-          "deflatedP95": 230
+          "deflatedMean": 227.8,
+          "deflatedP95": 242
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 11.9,
+          "deflatedPerSec": 21,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 18.8,
-          "deflatedP95": 39
+          "deflatedMean": 33.1,
+          "deflatedP95": 42
         },
         "total": {
           "bytesPerSec": 7310.2,
-          "deflatedPerSec": 1649.1
+          "deflatedPerSec": 1791.1
         }
       },
       "lateJoiner": {
@@ -542,6 +556,7 @@
       },
       "up": {
         "bytesPerSec": 5297.3,
+        "deflatedPerSec": 428.2,
         "msgsPerSec": 56.6,
         "resyncs": 0
       }
@@ -557,12 +572,12 @@
       "down": {
         "view": {
           "bytesPerSec": 10524.7,
-          "deflatedPerSec": 3384.2,
+          "deflatedPerSec": 3489.1,
           "msgsPerSec": 30,
           "mean": 350.8,
           "p95": 463,
-          "deflatedMean": 112.8,
-          "deflatedP95": 147
+          "deflatedMean": 116.3,
+          "deflatedP95": 159
         },
         "room": {
           "bytesPerSec": 6.2,
@@ -575,27 +590,28 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 12.2,
+          "deflatedPerSec": 22.9,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 19.2,
-          "deflatedP95": 39
+          "deflatedMean": 36.1,
+          "deflatedP95": 44
         },
         "total": {
           "bytesPerSec": 10564.6,
-          "deflatedPerSec": 3400
+          "deflatedPerSec": 3515.6
         }
       },
       "lateJoiner": {
         "seated": true,
         "beforeAndFirstView": 14263,
-        "beforeAndFirstViewDeflated": 5596,
+        "beforeAndFirstViewDeflated": 5605,
         "firstView": 13719,
-        "firstViewDeflated": 5285
+        "firstViewDeflated": 5294
       },
       "up": {
         "bytesPerSec": 6122.9,
+        "deflatedPerSec": 678,
         "msgsPerSec": 57.6,
         "resyncs": 0
       }
@@ -611,12 +627,12 @@
       "down": {
         "view": {
           "bytesPerSec": 13666.2,
-          "deflatedPerSec": 3364.8,
+          "deflatedPerSec": 3495.5,
           "msgsPerSec": 30,
           "mean": 455.5,
           "p95": 671,
-          "deflatedMean": 112.2,
-          "deflatedP95": 165
+          "deflatedMean": 116.5,
+          "deflatedP95": 178
         },
         "room": {
           "bytesPerSec": 6,
@@ -629,16 +645,16 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 13,
+          "deflatedPerSec": 18.7,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 20.5,
+          "deflatedMean": 29.5,
           "deflatedP95": 39
         },
         "total": {
           "bytesPerSec": 13705.9,
-          "deflatedPerSec": 3381.3
+          "deflatedPerSec": 3517.7
         }
       },
       "lateJoiner": {
@@ -650,6 +666,7 @@
       },
       "up": {
         "bytesPerSec": 8682.2,
+        "deflatedPerSec": 1306.7,
         "msgsPerSec": 57.6,
         "resyncs": 0
       }
@@ -979,12 +996,12 @@
         "down": {
           "view": {
             "bytesPerSec": 16787.7,
-            "deflatedPerSec": 5194.8,
+            "deflatedPerSec": 5226.4,
             "msgsPerSec": 30,
             "mean": 559.6,
             "p95": 844.3,
-            "deflatedMean": 173.2,
-            "deflatedP95": 248.3
+            "deflatedMean": 174.2,
+            "deflatedP95": 255.3
           },
           "room": {
             "bytesPerSec": 8.7,
@@ -997,27 +1014,28 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 18.9,
+            "deflatedPerSec": 21.5,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 29.8,
-            "deflatedP95": 39.5
+            "deflatedMean": 33.9,
+            "deflatedP95": 41
           },
           "total": {
             "bytesPerSec": 16830.1,
-            "deflatedPerSec": 5218
+            "deflatedPerSec": 5252.2
           }
         },
         "lateJoiner": {
           "seated": true,
           "beforeAndFirstView": 23150,
-          "beforeAndFirstViewDeflated": 5089,
+          "beforeAndFirstViewDeflated": 5051,
           "firstView": 22455,
-          "firstViewDeflated": 4741
+          "firstViewDeflated": 4703
         },
         "up": {
           "bytesPerSec": 4450.4,
+          "deflatedPerSec": 750.2,
           "msgsPerSec": 60.6,
           "resyncs": 0
         }
@@ -1034,11 +1052,11 @@
         "down": {
           "view": {
             "bytesPerSec": 5754.6,
-            "deflatedPerSec": 1867.6,
+            "deflatedPerSec": 1914.3,
             "msgsPerSec": 30,
             "mean": 191.8,
             "p95": 300,
-            "deflatedMean": 62.3,
+            "deflatedMean": 63.8,
             "deflatedP95": 103
           },
           "room": {
@@ -1052,16 +1070,16 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 11.9,
+            "deflatedPerSec": 19.1,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 18.8,
-            "deflatedP95": 39
+            "deflatedMean": 30.1,
+            "deflatedP95": 40
           },
           "total": {
             "bytesPerSec": 5794.5,
-            "deflatedPerSec": 1883.1
+            "deflatedPerSec": 1937
           }
         },
         "lateJoiner": {
@@ -1073,6 +1091,7 @@
         },
         "up": {
           "bytesPerSec": 4549.7,
+          "deflatedPerSec": 752.2,
           "msgsPerSec": 60.6,
           "resyncs": 0
         }
@@ -1090,12 +1109,12 @@
         "down": {
           "view": {
             "bytesPerSec": 16732.3,
-            "deflatedPerSec": 5167.8,
+            "deflatedPerSec": 5206.3,
             "msgsPerSec": 30,
             "mean": 557.7,
             "p95": 795,
-            "deflatedMean": 172.3,
-            "deflatedP95": 239
+            "deflatedMean": 173.5,
+            "deflatedP95": 246.5
           },
           "room": {
             "bytesPerSec": 8.7,
@@ -1108,27 +1127,28 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 18.8,
+            "deflatedPerSec": 21.3,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 29.7,
-            "deflatedP95": 39.5
+            "deflatedMean": 33.6,
+            "deflatedP95": 40
           },
           "total": {
             "bytesPerSec": 16774.7,
-            "deflatedPerSec": 5190.9
+            "deflatedPerSec": 5231.9
           }
         },
         "lateJoiner": {
           "seated": true,
           "beforeAndFirstView": 23329,
-          "beforeAndFirstViewDeflated": 5256,
+          "beforeAndFirstViewDeflated": 5218,
           "firstView": 22634,
-          "firstViewDeflated": 4907
+          "firstViewDeflated": 4869
         },
         "up": {
           "bytesPerSec": 4490.5,
+          "deflatedPerSec": 766.1,
           "msgsPerSec": 60.6,
           "resyncs": 0
         }
@@ -1138,12 +1158,12 @@
         "down": {
           "view": {
             "bytesPerSec": 13517.1,
-            "deflatedPerSec": 3944.3,
+            "deflatedPerSec": 4023.5,
             "msgsPerSec": 30,
             "mean": 450.6,
             "p95": 727,
-            "deflatedMean": 131.5,
-            "deflatedP95": 204
+            "deflatedMean": 134.1,
+            "deflatedP95": 208
           },
           "room": {
             "bytesPerSec": 8.7,
@@ -1156,16 +1176,16 @@
           },
           "other": {
             "bytesPerSec": 32.6,
-            "deflatedPerSec": 13.4,
+            "deflatedPerSec": 21.7,
             "msgsPerSec": 0.6,
             "mean": 51.4,
             "p95": 52,
-            "deflatedMean": 21.1,
-            "deflatedP95": 39
+            "deflatedMean": 34.2,
+            "deflatedP95": 43
           },
           "total": {
             "bytesPerSec": 13558.4,
-            "deflatedPerSec": 3961.9
+            "deflatedPerSec": 4049.4
           }
         }
       }
@@ -1178,11 +1198,11 @@
         "assets/bricolage-grotesque-latin-400-normal-A6LyuA6R.woff2": 22364,
         "assets/bricolage-grotesque-latin-700-normal-gtcctNPv.woff2": 22384,
         "assets/home-3v7zRQVE.webmanifest": 165,
-        "assets/index-Bn2isigv.js": 57873,
+        "assets/index-G4Qq6nzT.js": 57900,
         "assets/index-tMZtkMzA.css": 5385,
-        "index.html": 2015
+        "index.html": 2009
       },
-      "total": 134562
+      "total": 134583
     },
     "games": {
       "boom-party": {
@@ -1191,23 +1211,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/boom-party-DMCx6r-p.js": 12440,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/boom-party-C7_dD2QS.js": 12428,
           "assets/client-DHhJTfxC.css": 1267,
           "assets/courier-prime-latin-400-normal-BbyBr73r.woff2": 18640,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/math-_SbX-hoA.js": 292,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-mjMNM_s5.js": 736
+          "assets/view-Mg9fZ5Hi.js": 737
         },
-        "total": 73347
+        "total": 73359
       },
       "paintball": {
         "parts": [
@@ -1215,27 +1235,27 @@
           "games/paintball/client.ts"
         ],
         "files": {
-          "assets/arena-TGvno7hp.js": 23070,
+          "assets/arena-jR343OpD.js": 23031,
           "assets/castle-creek-BPfpVHOG.json": 8312,
           "assets/client-BMx9Nlbs.css": 4632,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/level-DDuQKVkN.js": 24890,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/level-BIIa7oa6.js": 24933,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/night-VnO9NUK0.js": 25390,
-          "assets/paintball-B1wJMqbk.js": 10968,
-          "assets/protocol-q8gJKOUu.js": 2378,
-          "assets/rig-CkHFAFhI.js": 5237,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/night-DHsmBmpf.js": 25354,
+          "assets/paintball-BGW1zuDs.js": 10979,
+          "assets/protocol-UHP4avJZ.js": 2365,
+          "assets/rig-BffBAhF6.js": 5242,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-JRbWIAEO.js": 106091,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 214769,
+        "total": 214752,
         "oneOf": {
           "assets/castle-creek-BPfpVHOG.json": 8312,
           "assets/fort-paintball-upikv0u8.json": 2718,
@@ -1252,22 +1272,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
+          "assets/actions-BmoyyREn.js": 2656,
           "assets/client-4gLwTno6.css": 1399,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/night-shift-l5J3q1Zy.js": 15110,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/night-shift-DTcL6qt9.js": 15085,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-mjMNM_s5.js": 736
+          "assets/view-Mg9fZ5Hi.js": 737
         },
-        "total": 26271
+        "total": 26270
       },
       "dead-weight": {
         "parts": [
@@ -1275,20 +1295,20 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
+          "assets/actions-BmoyyREn.js": 2656,
           "assets/client-8dO9woRn.css": 1070,
-          "assets/dead-weight-D6ZrufWW.js": 17684,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/dead-weight-BSiWaDTQ.js": 17700,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
-          "assets/view-mjMNM_s5.js": 736
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
+          "assets/view-Mg9fZ5Hi.js": 737
         },
-        "total": 28137
+        "total": 28177
       },
       "pecking-order": {
         "parts": [
@@ -1296,21 +1316,21 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/ahead-DJW8p391.js": 288,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/ahead-BNB0v-8C.js": 303,
           "assets/client-fwiZbOt7.css": 1106,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/pecking-order-DZfXOq0R.js": 20761,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/pecking-order-DIJgaALL.js": 20773,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 30954
+        "total": 31004
       },
       "divot-derby": {
         "parts": [
@@ -1318,21 +1338,21 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
+          "assets/actions-BmoyyREn.js": 2656,
           "assets/client-CwtLU5oP.css": 754,
-          "assets/device-Dbwdgvzj.js": 110,
-          "assets/divot-derby-eeO9ajDc.js": 16045,
+          "assets/device-6A5N0-t9.js": 111,
+          "assets/divot-derby-DfAQGbXm.js": 16014,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-mjMNM_s5.js": 736
+          "assets/view-Mg9fZ5Hi.js": 737
         },
-        "total": 25884
+        "total": 25876
       },
       "repo-derby": {
         "parts": [
@@ -1340,22 +1360,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/ahead-DJW8p391.js": 288,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/ahead-BNB0v-8C.js": 303,
           "assets/client-DCVmTVhv.css": 1014,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/loop-DYIGUZeA.js": 1025,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/loop-CnuboXIm.js": 1028,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/repo-derby-DiXRTy3o.js": 28701,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/repo-derby-UxacFojx.js": 28638,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254
         },
-        "total": 39789
+        "total": 39770
       },
       "hand-me-downs": {
         "parts": [
@@ -1363,23 +1383,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/ahead-DJW8p391.js": 288,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/ahead-BNB0v-8C.js": 303,
           "assets/client-CJ_dNOWB.css": 1981,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/hand-me-downs-DRLQ4y0Z.js": 30075,
-          "assets/loop-DYIGUZeA.js": 1025,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/hand-me-downs-DkRAUQsg.js": 30091,
+          "assets/loop-CnuboXIm.js": 1028,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 42282
+        "total": 42342
       },
       "chess-club": {
         "parts": [
@@ -1387,18 +1407,18 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/chess-club-tUcMAcO6.js": 25578,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/chess-club-XrvaKPz5.js": 25592,
           "assets/client-D0DkczJD.css": 5259,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
-          "assets/mount-BCet4o-D.css": 697
+          "assets/math-_SbX-hoA.js": 292,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-BM_Wg0As.js": 1214
         },
-        "total": 55905
+        "total": 55937
       },
       "last-cage-up": {
         "parts": [
@@ -1406,23 +1426,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
+          "assets/actions-BmoyyREn.js": 2656,
           "assets/client-CbwQm_lu.css": 4044,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/last-cage-up-fBRn2Pbk.js": 33935,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/last-cage-up-DFchzCzQ.js": 33982,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/smooth-Csdodpwb.js": 677,
-          "assets/stage-pwWiiQEH.js": 2250,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/smooth-CElflv7S.js": 678,
+          "assets/stage-DgbooLLm.js": 2254,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-mjMNM_s5.js": 736
+          "assets/view-Mg9fZ5Hi.js": 737
         },
-        "total": 61577
+        "total": 61648
       },
       "hung-out-to-dry": {
         "parts": [
@@ -1431,24 +1451,24 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
+          "assets/actions-BmoyyREn.js": 2656,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-C4XRFC7b.css": 2655,
-          "assets/device-Dbwdgvzj.js": 110,
-          "assets/flight-DtgLgYfE.js": 21821,
+          "assets/device-6A5N0-t9.js": 111,
+          "assets/flight-D6Ih5tyg.js": 21813,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-CbGbigED.js": 129,
-          "assets/hung-out-to-dry-cEYxTy5Z.js": 11961,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/hung-out-to-dry-FmqNt_s1.js": 11988,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-JRbWIAEO.js": 106091,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 149945
+        "total": 149986
       },
       "jailbreak": {
         "parts": [
@@ -1457,22 +1477,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CDsNTMm3.js": 2646,
-          "assets/ahead-DJW8p391.js": 288,
+          "assets/actions-BmoyyREn.js": 2656,
+          "assets/ahead-BNB0v-8C.js": 303,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-D0xZj9S1.css": 1977,
-          "assets/device-Dbwdgvzj.js": 110,
+          "assets/device-6A5N0-t9.js": 111,
           "assets/game-CbGbigED.js": 129,
-          "assets/jailbreak-CeaApxCH.js": 3652,
-          "assets/math-Q8u4svJp.js": 288,
-          "assets/mount-1W-eX87P.js": 1211,
+          "assets/jailbreak-DzNs-oN5.js": 3647,
+          "assets/math-_SbX-hoA.js": 292,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/prison-CPzDWaON.js": 16705,
-          "assets/robots-DQcHbWVc.js": 114,
-          "assets/smooth-Csdodpwb.js": 677,
+          "assets/mount-BM_Wg0As.js": 1214,
+          "assets/prison-h-wTImEU.js": 16738,
+          "assets/robots-CxWKiHkv.js": 117,
+          "assets/smooth-CElflv7S.js": 678,
           "assets/three.module-JRbWIAEO.js": 106091
         },
-        "total": 135555
+        "total": 135620
       }
     },
     "paintballMusic": {
@@ -1502,17 +1522,17 @@
     }
   },
   "cpu": {
-    "boom-party": 50.7,
-    "paintball": 124,
-    "night-shift": 14.6,
-    "dead-weight": 11.9,
-    "pecking-order": 8.1,
-    "divot-derby": 3.5,
-    "repo-derby": 13,
-    "hand-me-downs": 16.3,
-    "chess-club": 2.3,
-    "last-cage-up": 45,
-    "hung-out-to-dry": 14.3,
-    "jailbreak": 33.2
+    "boom-party": 53.3,
+    "paintball": 141.8,
+    "night-shift": 15.4,
+    "dead-weight": 12.8,
+    "pecking-order": 8.7,
+    "divot-derby": 3.9,
+    "repo-derby": 16.7,
+    "hand-me-downs": 22.2,
+    "chess-club": 2.7,
+    "last-cage-up": 49.1,
+    "hung-out-to-dry": 19.2,
+    "jailbreak": 37
   }
 }

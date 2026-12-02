@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { clock } from './music.ts';
+import { DEFLATE } from './deflate.ts';
 import { Room, type Player, type Spectator } from './room.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
@@ -58,7 +59,11 @@ function shut(r: Room, why: unknown) {
 }
 
 const MOST = 1024; // only what sets up a call may be longer
-const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
+// A browser that takes compression compresses what it sends as well, and what it sends unpacks to no more than maxPayload.
+const wss = new WebSocketServer({
+  server: http, maxPayload: MAX_SIGNAL + MOST,
+  perMessageDeflate: { zlibDeflateOptions: { level: DEFLATE.level, memLevel: DEFLATE.memLevel }, serverMaxWindowBits: DEFLATE.windowBits },
+});
 wss.on('connection', (ws, req) => {
   const ip = visitor(req), open = online.get(ip) ?? 0, ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {

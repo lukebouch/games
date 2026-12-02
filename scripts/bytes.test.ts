@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { firstLoad, fromHtml, staticImports } from './bytes/load.ts';
+import { DEFLATE } from '../shared/server/deflate.ts';
 import { deflater, fieldBytes, patchBytes, percentile, sum, utf8 } from './bytes/wire.ts';
 import { Tracker, apply } from '../shared/delta.ts';
 
@@ -54,7 +55,7 @@ test('a body whose numbers moved by steps gives each step to its number\'s field
 test('deflating by hand matches a stream flushed after each message', async () => {
   const messages = ['{"t":"view","view":{"x":1}}', '{"t":"view","view":{"x":1}}', '{"t":"room","room":{"phase":"match"}}'];
   const d = deflater(), mine = messages.map(d);
-  const z = createDeflateRaw(), theirs: number[] = [];
+  const z = createDeflateRaw(DEFLATE), theirs: number[] = [];
   let got = 0;
   z.on('data', (c: Buffer) => { got += c.length; });
   for (const m of messages) await new Promise<void>(done => { z.write(m); z.flush(constants.Z_SYNC_FLUSH, () => { theirs.push(got - 4); got = 0; done(); }); });

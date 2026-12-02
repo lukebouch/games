@@ -2,7 +2,7 @@
 import { Views, type ViewMsg } from '../../shared/client/views.ts';
 import { receive, write } from '../../shared/client/wire.ts';
 import { TICK, type ClientMsg, type RoomView, type Wire } from '../../shared/protocol.ts';
-import { deflater, utf8 } from './wire.ts';
+import { BROWSER, deflater, utf8 } from './wire.ts';
 
 export type Kind = 'view' | 'room' | 'other';
 /** Bytes and deflated bytes of every message of one kind, in order. */
@@ -28,12 +28,14 @@ export class Headless {
   /** Up: what was sent, and its bytes as written to the socket. */
   readonly said: ClientMsg[] = [];
   readonly up: number[] = [];
+  readonly upDeflated: number[] = [];
   /** Off once the measured part is over. Messages still arrive, but go uncounted. */
   counting = true;
   /** Bytes of everything up to and including the first view, raw and deflated, and of that view alone. */
   first: { raw: number; deflated: number; view: number; viewDeflated: number } | null = null;
   ticks = 0;
   private deflate = deflater();
+  private deflateUp = deflater(BROWSER);
   private before = { raw: 0, deflated: 0 };
   /** As session.ts makes views whole, asking for everything when out of step. */
   private views = new Views(() => this.send({ t: 'resync' }));
@@ -80,7 +82,8 @@ export class Headless {
     if (f) this.send(f, false);
   }
   send(m: ClientMsg, deliver = true) {
-    if (this.counting) { this.said.push(m); this.up.push(utf8(write(m))); }
+    const s = write(m), deflated = this.deflateUp(s);
+    if (this.counting) { this.said.push(m); this.up.push(utf8(s)); this.upDeflated.push(deflated); }
     if (deliver || m.t === 'sync') this.out(m);
   }
 }

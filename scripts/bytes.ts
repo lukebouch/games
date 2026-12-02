@@ -52,7 +52,7 @@ function down(cs: Headless[]) {
 }
 /** `resyncs` is every time any of them lost track of the views and asked for everything: none, in a healthy run. */
 const up = (cs: Headless[]) => ({
-  bytesPerSec: perSec(mean(cs.map(c => sum(c.up)))), msgsPerSec: perSec(mean(cs.map(c => c.up.length))),
+  bytesPerSec: perSec(mean(cs.map(c => sum(c.up)))), deflatedPerSec: perSec(mean(cs.map(c => sum(c.upDeflated)))), msgsPerSec: perSec(mean(cs.map(c => c.up.length))),
   resyncs: sum(cs.map(c => c.said.filter(m => m.t === 'resync').length)),
 });
 function late(p: Played) {
@@ -186,10 +186,12 @@ log('CPU…');
 const cpuTimes = Object.fromEntries(PLANS.map(plan => [plan.game, cpu(plan, played.get(plan.game)!).usPerTick]));
 
 const rate = (g: ReturnType<typeof summary>) => g.down.view.bytesPerSec + g.down.room.bytesPerSec;
+const sent = (g: ReturnType<typeof summary>) => g.down.view.deflatedPerSec + g.down.room.deflatedPerSec;
 const score = {
   about: 'Raw view and room bytes a second for one player, plus brotli bytes of first load. Phase 1: Paintball (full room) + the lobby + picking Paintball. Phase 2: every game\'s rate + the lobby + picking every game.',
   phase1: r1(rate(games.paintball) + load.lobby.total + load.games.paintball.total),
   phase2: r1(sum(Object.values(games).map(rate)) + load.lobby.total + sum(Object.values(load.games).map(g => g.total))),
+  sent: { about: 'View and room bytes a second for one player as the socket sends them, compressed: Paintball, and every game added up.', paintball: r1(sent(games.paintball)), all: r1(sum(Object.values(games).map(sent))) },
 };
 
 const result = {
@@ -198,7 +200,7 @@ const result = {
     down: 'Per seated person in the plan, averaged over them. view: t:\'view\' messages (whole views) and t:\'v\' (what changed since the one before). room: t:\'room\'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.',
     deflated: DEFLATE_MODEL,
     lateJoiner: 'Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.',
-    up: 'What the plan\'s people\'s browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game\'s how for whether it is the real input, a script, or a fixture at the client\'s rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.',
+    up: 'What the plan\'s people\'s browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s; deflatedPerSec is that as the browser compresses it. See each game\'s how for whether it is the real input, a script, or a fixture at the client\'s rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.',
     firstLoad: 'Brotli bytes (the build\'s .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has. Paintball fetches the level of the map a match is on by itself: its total counts the one the plan plays, and oneOf has each.',
     cpu: `µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of ${CPU.repeats} runs of ${CPU.ticks} ticks after ${CPU.warm} warm-up, replaying the measured run's inputs. Noisy, and ignored by --check.`,
   },
@@ -212,8 +214,8 @@ const result = {
 // ---- the table ----
 
 const pad = (s: unknown, n: number) => String(s).padStart(n);
-const rows = [['game', 'raw B/s', 'defl B/s', 'room B/s', 'mean', 'p95', 'late B', 'late view', 'msg/s', 'cpu µs', 'up B/s', 'ended']];
-for (const [id, g] of Object.entries(games)) rows.push([id, g.down.view.bytesPerSec + g.down.room.bytesPerSec, g.down.view.deflatedPerSec + g.down.room.deflatedPerSec, g.down.room.bytesPerSec, g.down.view.mean, g.down.view.p95, g.lateJoiner.beforeAndFirstView, g.lateJoiner.firstView, g.down.view.msgsPerSec + g.down.room.msgsPerSec, cpuTimes[id], g.up.bytesPerSec, g.endedAtTick ?? '-'].map(v => typeof v === 'number' ? String(r1(v)) : String(v)));
+const rows = [['game', 'raw B/s', 'defl B/s', 'room B/s', 'mean', 'p95', 'late B', 'late view', 'msg/s', 'cpu µs', 'up B/s', 'up defl', 'ended']];
+for (const [id, g] of Object.entries(games)) rows.push([id, g.down.view.bytesPerSec + g.down.room.bytesPerSec, g.down.view.deflatedPerSec + g.down.room.deflatedPerSec, g.down.room.bytesPerSec, g.down.view.mean, g.down.view.p95, g.lateJoiner.beforeAndFirstView, g.lateJoiner.firstView, g.down.view.msgsPerSec + g.down.room.msgsPerSec, cpuTimes[id], g.up.bytesPerSec, g.up.deflatedPerSec, g.endedAtTick ?? '-'].map(v => typeof v === 'number' ? String(r1(v)) : String(v)));
 const widths = rows[0].map((_, i) => Math.max(...rows.map(r => r[i].length)));
 console.log(rows.map(r => r.map((c, i) => (i ? pad(c, widths[i]) : c.padEnd(widths[i]))).join('  ')).join('\n'));
 console.log('\nPaintball by field (per player over the run):');

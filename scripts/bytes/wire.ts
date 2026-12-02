@@ -1,18 +1,21 @@
 // Counting bytes: how big a message is as sent, and as permessage-deflate would send it.
 import zlib from 'node:zlib';
 import { steppy } from '../../shared/delta.ts';
+import { DEFLATE } from '../../shared/server/deflate.ts';
 
 export const utf8 = (s: string) => Buffer.byteLength(s, 'utf8');
 
 /** What the deflated numbers model, written into the results. */
-export const DEFLATE_MODEL = 'ws permessage-deflate with context takeover: one raw-deflate stream per recipient (zlib level 6, 15-bit window, memLevel 8), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed (no 1 KiB threshold). Payload only, no frame headers.';
+export const DEFLATE_MODEL = `What goes over the socket, which main.ts compresses (ws permessage-deflate with context takeover): one raw-deflate stream per recipient (zlib level ${DEFLATE.level}, ${DEFLATE.windowBits}-bit window, memLevel ${DEFLATE.memLevel}, as shared/server/deflate.ts), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed. Payload only, no frame headers. Up, it is the browser that compresses, modelled as zlib's defaults (level 6, 15-bit window, memLevel 8).`;
+/** zlib's own settings, as a browser compresses what it sends. */
+export const BROWSER = { level: 6, windowBits: 15, memLevel: 8 } as const;
 
 /**
  * One raw-deflate stream with context takeover, flushed after each message, as ws keeps one per socket.
  * Node only offers this asynchronously, so this drives zlib's handle by hand, the way zlib's own sync functions do, without closing it.
  */
-export function deflater() {
-  const d = zlib.createDeflateRaw() as unknown as { _handle: { writeSync(...a: unknown[]): void }; _writeState: Uint32Array };
+export function deflater(how: zlib.ZlibOptions = DEFLATE) {
+  const d = zlib.createDeflateRaw(how) as unknown as { _handle: { writeSync(...a: unknown[]): void }; _writeState: Uint32Array };
   const out = Buffer.allocUnsafe(64 * 1024);
   /** The bytes this message adds to the stream. */
   return (s: string) => {

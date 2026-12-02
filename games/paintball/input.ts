@@ -1,6 +1,6 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './editor/pointing.ts';
@@ -46,6 +46,8 @@ export class Input {
   lamps = 0;
   /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
   private get scoped() { return this.zoom && isGun(this.item); }
+  /** Looking down the Sniper, which has no light to work: its scope sees in the dark. */
+  private get sniping() { return this.zoom && this.item === SNIPER; }
   /** The wheel's kind and part-scrolled amount, and its steps toward brighter not yet applied. */
   private wheels = new WheelKind(); private spun = 0; private dial = 0;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
@@ -231,17 +233,17 @@ export class Input {
     }
     this.wasFire = fire; this.wasSight = sight;
     this.zoom = this.active && this.looks && !this.spent && (this.zoomed || sight);
-    // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was.
-    const scoped = this.scoped;
-    if (flick && this.active && this.night) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
+    // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was. Down the Sniper there is nothing to work.
+    const scoped = this.scoped, works = this.active && this.night && !this.sniping;
+    if (flick && works) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
     // The wheel runs from off through each brightness, so a light turns off below the dimmest and on at the dimmest from off. Looking down a gun, it works the gun's light.
-    if (this.dial && this.active && this.night) {
+    if (this.dial && works) {
       const key = scoped ? 'gunLevel' : 'torchLevel', on = scoped ? this.prefs.scopeLight : this.light;
       const was = on ? this.prefs[key] : -1, at = lim(was + this.dial, [-1, LEVELS - 1]);
       if (at !== was) { if (!scoped) this.light = at >= 0; this.set(at < 0 ? (scoped ? { scopeLight: false } : {}) : { [key]: at, ...(scoped ? { scopeLight: true } : {}) }); }
     }
     this.dial = 0;
-    this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
+    this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
     b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }

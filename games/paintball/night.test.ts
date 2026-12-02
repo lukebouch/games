@@ -40,13 +40,15 @@ test('a flashlight shows, as does the light on a gun being looked down when turn
   is(K.ZOOM | K.LIGHT | K.holding(G.THERMAL), K.PEERING | K.SHINING);
   is(K.ZOOM | K.holding(G.SENTRY), 0);
   p.fresh = true; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.marker.gun, G.SNIPER);
+  is(K.ZOOM | K.GUN_LIGHT | K.holding(G.SNIPER), 0);
+  is(K.ZOOM | K.GUN_LIGHT | K.LIGHT | K.holding(G.SNIPER), K.SHINING);
 });
-test('a brighter light is narrower and reaches further, a gun’s narrower than a flashlight, and the Sniper’s narrowest', () => {
+test('a brighter light is narrower and reaches further, and a gun’s narrower than a flashlight', () => {
   const at = (level: number, gun: G.Gun | null) => lampOf(level, gun);
-  for (const gun of [null, G.STANDARD, G.SNIPER] as const) for (let l = 1; l < G.LEVELS; l++) {
+  for (const gun of [null, G.STANDARD] as const) for (let l = 1; l < G.LEVELS; l++) {
     assert.ok(at(l, gun).angle < at(l - 1, gun).angle && at(l, gun).far > at(l - 1, gun).far && at(l, gun).power > at(l - 1, gun).power);
   }
-  for (let l = 0; l < G.LEVELS; l++) assert.ok(at(l, G.SNIPER).angle < at(l, G.STANDARD).angle && at(l, G.STANDARD).angle < at(l, null).angle);
+  for (let l = 0; l < G.LEVELS; l++) assert.ok(at(l, G.STANDARD).angle < at(l, null).angle);
 });
 test('how bright a light is, and whether it is on a gun, reaches everyone', () => {
   const { go, m } = setup(), f = () => m.view().players.find(p => p.id === 1)!.f;

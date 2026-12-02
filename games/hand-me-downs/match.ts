@@ -150,7 +150,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
     else if (phase.is('card')) { if (up) this.startPick(); }
-    else if (phase.is('pick')) { if (up) this.timeUp(); }
+    else if (phase.is('pick')) { this.hold(); if (!phase.left) this.timeUp(); }
     else if (up) this.result ??= this.outcome();
   }
   private go() {
@@ -197,7 +197,6 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   private startPick() {
-    this.phase.enter('pick');
     for (const g of this.garage) { g.by = 0; g.cond = Math.min(100, g.cond + this.settings.mend); }
     this.seat();
     for (const r of this.racers.list) r.slot = -1;
@@ -210,7 +209,14 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   private nextTurn() {
     this.look = this.favorite();
     const [id] = this.turns;
-    this.phase.left = !id ? G.SHOW : this.turns.length === 1 ? G.LAST_PICK : this.racers.connected(id) ? this.settings.pick : G.BOT_PICK;
+    this.phase.enter('pick', !id ? G.SHOW : this.turns.length === 1 ? G.LAST_PICK : this.settings.pick);
+    this.hold();
+  }
+  /** A turn is cut short for robots, and for anyone who has been gone a while until they are back. */
+  private hold() {
+    const { turns: [id], phase } = this;
+    if (!id) return;
+    if (this.away.waits(id)) phase.restore(); else phase.short(G.BOT_PICK);
   }
   private choose(slot: number) {
     const r = this.racers.find(this.turns[0])!;

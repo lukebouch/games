@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Field } from '../pieces/index.ts';
 import { round } from './doc.ts';
 import { fieldEditor, type FieldProps } from './seams.ts';
+import { wrongFor } from './text.ts';
 
 /** A number box that only says what it holds once it is a number, and gives it back between `min` and `max` when let go. */
 export function NumberBox({ value, min, max, step, onChange, onDone, label, placeholder }: { value: number | undefined; min?: number; max?: number; step: number; onChange(v: number): void; onDone?(): void; label: string; placeholder?: string }) {
@@ -46,14 +47,6 @@ fieldEditor('choice', ({ field, name, value, onChange }) => <select aria-label={
 </select>);
 fieldEditor('yes', ({ name, value, onChange }) => <input type="checkbox" aria-label={name} checked={!!value} onChange={e => onChange(e.currentTarget.checked)} />);
 
-const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
-/** What is wrong with a value for a field of this kind, or null. */
-export function wrongFor(kind: Field['kind'], v: unknown): string | null {
-  if (kind === 'openings') return v === null || (Array.isArray(v) && v.every(o => Array.isArray(o) && o.length === 4 && o.every(n))) ? null : 'Openings are [[middle along, width, bottom, top], …], or null to leave it to the piece.';
-  if (kind === 'gaps') return Array.isArray(v) && v.every(g => Array.isArray(g) && g.length === 3 && ['n', 'e', 's', 'w'].includes(g[0]) && n(g[1]) && n(g[2])) ? null : 'Gaps are [["n", middle along, width], …], with a side of n, e, s or w.';
-  if (kind === 'points') return Array.isArray(v) && v.length >= 2 && v.every(p => Array.isArray(p) && p.length === 2 && p.every(n)) ? null : 'Points are [[x, z], [x, z], …], two or more.';
-  return null;
-}
 /** Until something better is registered: the value as JSON, checked before it is used. */
 function JsonField({ field, name, value, onChange, context }: FieldProps) {
   const shown = JSON.stringify(value), [text, setText] = useState(shown);

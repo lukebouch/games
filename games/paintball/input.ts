@@ -12,13 +12,13 @@ import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** `outfit` is which of OUTFIT_NAMES they wear. */
-export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number };
+export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** The map is up. */ map: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0 }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, map: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])) };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), map: p.map === true };
 });
 
 export class Input {
@@ -161,6 +161,7 @@ export class Input {
     this.scores = down.has('scores');
     let press = this.tapped.has('zoom'), flick = this.tapped.has('light');
     if (this.active && this.tapped.has('view')) this.turnView();
+    if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
     if (this.tapped.has('slot1')) this.pick(this.choosing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);

@@ -67,3 +67,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 @container(max-width:1300px){.pb-bar:has(>:nth-child(6)){bottom:calc(3.3% + 3.4rem)}}
 @container(max-width:900px){.pb-copter{bottom:calc(3.3% + 6.6rem)}.pb-bar{bottom:calc(3.3% + 3.4rem)}}
 @media(max-width:600px){.touch:not(.pad,[data-watching])[data-game=paintball] .board{right:8.4rem;bottom:17.8rem;height:3.4rem}.pb-top{width:13.5rem;left:50%}.pb-feed{top:calc(8% + 4.4rem)}.pb-menu label{grid-template-columns:5.6rem 1fr 2.6rem}.pb-status{font-size:.8rem}.pb-ammo i{width:6px;border-width:1px}.pb-ammo div{gap:2px}}
+/* ---- the map, over a darkened game ---- */
+.pb-map{inset:0;background:#161c29d9;padding:clamp(3.5rem,13cqh,7rem) 4% 4%;z-index:1}.pb-map canvas{display:block;width:100%;height:100%}
+/* No keys to turn it off or change it with, and no room beside the thumbs yet. */
+.touch:not(.pad) .pb-map{display:none}

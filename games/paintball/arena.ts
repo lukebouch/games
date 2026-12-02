@@ -12,6 +12,7 @@ import { FOV, Input, SENS, type Prefs } from './input.ts';
 import { colorOf, paintColor } from './look.ts';
 import { LAMP, OUT_FOR, POSE, cloth, fighter, grenade, hands, helicopter, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
+import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
 import { byDay, falls, glows, shining } from './night.ts';
@@ -43,7 +44,7 @@ const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
 const LYING = OUT_FOR - 0.3;
 const CONTROLS = {
-  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Helicopter', 'Hold E by it, then Space and C'], ['See yourself', 'V'], ['Scores', 'Tab'], ['Menu', 'Esc']],
+  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Helicopter', 'Hold E by it, then Space and C'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
   pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['Helicopter', 'Hold Left by it, then A and B'], ['See yourself', 'Down'], ['Scores', 'Y'], ['Menu', 'Menu button']],
   touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['See yourself', 'View'], ['Helicopter', 'Hold Fly by it, then Jump and Crouch']],
 };
@@ -67,6 +68,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
   const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g));
+  const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
   const viewer = button('pb-gear pb-view', () => input.turnView(), 'View');
@@ -104,7 +106,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   const choose = (g: G.Gun) => { if (pickable()) { input.pick(g); cover(); } };
   input.night = night;
-  let soundedSens = input.prefs.sens, shownView = input.prefs.view;
+  let soundedSens = input.prefs.sens, shownView = input.prefs.view
   function cover() {
     const on = playing() && !input.active, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
@@ -804,6 +806,28 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     out.x = w / 2 + rx * q; out.y = h / 2 - u * q;
     return f > 0.1;
   }
+  /** When each of the other side was last in plain sight. */
+  const sighted = new Map<number, number>();
+  function drawMap(now: number) {
+    const v = snap!, p = input.prefs, m = ahead.me, mine = me0(v);
+    if (spectating || !p.map || v.phase === 'over' || !input.active) { minimap.hide(); return; }
+    const dots: Dot[] = [], pins: Pin[] = [];
+    for (const q of v.players) {
+      const d = bodies.get(q.id);
+      if (q.id === myId || !d?.shown || d.out >= 0) continue;
+      const mate = !!mine && mine.team >= 0 && mine.team === q.team, seen = sighted.get(q.id);
+      if (mate) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'mate', name: hud.name(q.id) });
+      else if (seen !== undefined && now - seen < 2.5) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'foe', a: Math.min(1, (2.5 - (now - seen)) / 1) });
+    }
+    if (m) dots.push({ x: m.x, z: m.z, yaw: cam.yaw, c: colorOf(mine), kind: 'me' });
+    const hl = v.hill, z = world!.zone;
+    if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
+    if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
+    v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
+    const q = v.copter;
+    if (q && !(q.state === 'coming' && (q.left ?? 0) > 10)) pins.push(q.state === 'coming' ? { x: q.p[0], z: q.p[2], kind: 'heli', c: '#f0a23c' } : { x: whirly.x, z: whirly.z, kind: 'heli', c: q.by ? colorOf(player(q.by)) : '#f0a23c' });
+    minimap.draw(world!, { dots, pins });
+  }
   function overlay(now: number, w: number, h: number) {
     const m = ahead.me, mine = me0(snap!), alive = !!m;
     // From outside, the crosshair goes where a ball would. Facing yourself there is nothing to aim at.
@@ -823,6 +847,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       const on = project(d.x, d.y + (d.f & K.FLYING ? 3.2 : d.crouch > 0.5 ? 1.45 : 2.02), d.z, w, h, v3), dist = v3.z;
       if (!on || v3.x < -60 || v3.x > w + 60 || v3.y < -20 || v3.y > h + 20) continue;
       const mate = spectating || !!mine && mine.team >= 0 && mine.team === p.team;
+      // On the map for a moment after being in plain sight.
+      if (!mate && check && sees(world!, cam.x, cam.y, cam.z, d.x, d.y + 1.2, d.z) && known(p, d)) sighted.set(p.id, now);
       const x = v3.x, y = v3.y, off = aim ? Math.hypot(x - w / 2 - aim.x, project(d.x, d.y + 1, d.z, w, h, v3) ? v3.y - h / 2 - aim.y : 0) : Infinity, near = off < Math.max(h * 0.09, h * 0.62 / Math.max(1, dist));
       if (!mate && !near) continue;
       // Looked up now and then: it is a ray to the head and one to the chest.
@@ -833,6 +859,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       hud.tag(p, x, y - 4, !clear, mate);
     }
     hud.endTags();
+    drawMap(now);
     const seen = snap!.phase !== 'over' && !(spectating && !watching);
     /** A marker over a place, kept on the screen. */
     const mark = (i: number, px: number, py: number, pz: number, c: string, label = '') => {

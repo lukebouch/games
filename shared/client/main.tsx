@@ -7,6 +7,7 @@ import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
+import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
 import { benched, crowd, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
@@ -152,14 +153,15 @@ if (new URLSearchParams(location.search).has('edit')) {
 }
 
 let last = performance.now(), owed = 0;
+const menus = contain(), pictures = contain();
 function frame(ms: number) {
+  requestAnimationFrame(frame); // first, so that nothing below can be the end of them
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
-  menu(ms / 1000);
-  drawPictures(ms / 1000);
-  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.connected) play.screen?.tick?.();
-  play.screen?.frame?.(now(), dt, owed / TICK);
-  requestAnimationFrame(frame);
+  menus(() => menu(ms / 1000));
+  pictures(() => drawPictures(ms / 1000));
+  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.connected) play.tick();
+  play.frame(now(), dt, owed / TICK);
 }
 requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);

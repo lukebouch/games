@@ -8,7 +8,7 @@ import { Director } from './director.ts';
 import { Engine } from './engine.ts';
 import { GAP, LEAD, Trail, falling } from './line.ts';
 import { World, build, type Built } from './scene.ts';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { COLORS } from '../../shared/protocol.ts';
 import { effect, type Kit } from '../../shared/client/audio.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { replaying } from '../../shared/client/replay.ts';
@@ -17,9 +17,9 @@ import { still } from '../../kit/canvas/motion.ts';
 import { mmss, nth, plural } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, aim, button, stick } from '../../kit/input/actions.ts';
+import { capture } from '../../kit/input/capture.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { onKey } from '../../kit/input/guard.ts';
-import { pointIn } from '../../kit/input/pointer.ts';
 import { preference } from '../../kit/input/store.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
 import { angle, clamp, lerp } from '../../kit/math.ts';
@@ -35,9 +35,11 @@ const BEHIND = 0.1;
 const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
 /** Your own laundry shrinks away from here to here as it nears the camera. */
 const HIDE = [7, 13] as const;
-type Prefs = { invert: boolean; mouse: boolean };
-const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false }, v => { const p = (v ?? {}) as Partial<Prefs>; return { invert: p.invert === true, mouse: p.mouse === true }; });
-const HINT = { keys: 'WASD or arrows steer, Shift boosts, Space fires, Q or E rolls. I inverts up and down, T steers with the mouse.', pad: 'Left stick steers, A or RT boosts, X fires, LB or RB rolls. Menu inverts up and down.', touch: '' };
+/** `pull` is whether S and the down arrow climb. `invert` is for everything but keys.
+ * Kept before version 2, both were about pulling back to climb being usual, so they are let go and only the mouse is kept. */
+type Prefs = { invert: boolean; mouse: boolean; pull: boolean };
+const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false, pull: false }, v => { const p = (v ?? {}) as Partial<Prefs & { version: number }>, now = p.version === 2; return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true }; });
+const HINT = { keys: 'WASD or arrows steer, Shift boosts, Space fires, Q or E rolls. I swaps up and down, T steers with the mouse, and Esc lets go of it.', pad: 'Left stick steers, A or RT boosts, X fires, LB or RB rolls. Menu inverts up and down.', touch: '' };
 type Drawn = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; roll: number; side: number; v: number; f: number; on: boolean; life: number; trail: Trail; hang: number[]; /** Where each wingtip has been lately, while boosting. */ tips: number[][] };
 type Scrap = { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; spin: number; t: number; life: number; c: string };
 type Shot = { by: number; x: number; y: number; z: number; v: G.Vec; t: number; said: boolean };
@@ -63,16 +65,35 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const box = el('div', 'hd-box', canvas), hud = el('div', 'hd-hud');
   ctx.stage.append(box);
   let prefs = { ...kept.get() };
-  const set = (p: Partial<Prefs>, words: string) => { prefs = { ...prefs, ...p }; kept.set(prefs); toast(words); gear.show(opts()); };
+  const set = (p: Partial<Prefs>, words: string) => { prefs = { ...prefs, ...p }; kept.set({ ...prefs, version: 2 } as Prefs); toast(words); gear.show(opts()); };
+  const pull = () => set({ pull: !prefs.pull }, prefs.pull ? 'W goes up, S goes down' : 'S goes up, W goes down');
   const invert = () => set({ invert: !prefs.invert }, prefs.invert ? 'Up and down are the usual way' : 'Up and down are inverted');
-  const mouse = () => set({ mouse: !prefs.mouse }, prefs.mouse ? 'Keys steer' : 'The mouse steers');
+  const mouse = () => { set({ mouse: !prefs.mouse }, prefs.mouse ? 'Keys steer' : 'The mouse steers'); grab(); };
+  // ---- the mouse, held while it steers ----
+  /** Where the crosshair is, -1 to 1 each way from the middle, where the plane flies straight. */
+  const point = { x: 0, y: 0 }, center = () => { point.x = point.y = 0; };
+  /** How far from the middle the crosshair goes, on the page. */
+  const reach = () => Math.max(1, Math.min(box.clientWidth, box.clientHeight) * 0.42);
+  const wanted = () => prefs.mouse && !spectating && !!snap && snap.phase !== 'over';
+  const push = (x: number, y: number) => { point.x = clamp(x, -1, 1); point.y = clamp(y, -1, 1); };
+  const held = capture(canvas, {
+    moved: (x, y) => push(point.x + x / reach(), point.y + y / reach()),
+    changed: () => { center(); if (!held.locked) return; if (wanted()) canvas.focus({ preventScroll: true }); else held.free(); },
+  }, signal);
+  const steering = () => wanted() && device() === 'keys' && (held.locked || held.loose);
+  /** Takes the mouse if it is to steer, and otherwise lets it go. Call from a click or a key. */
+  const grab = () => { if (!wanted()) held.free(); else if (device() === 'keys') { canvas.focus({ preventScroll: true }); held.take(); } };
+  // The click that takes the mouse isn't one to fire with.
+  const toTake = () => wanted() && device() === 'keys' && !held.locked && !held.loose;
+  canvas.addEventListener('mousedown', e => { if (e.button === 0 && toTake()) { e.stopImmediatePropagation(); e.preventDefault(); } }, { signal, capture: true });
+  canvas.addEventListener('click', () => { if (toTake()) grab(); }, { signal });
   const input = actions(ctx, {
     way: stick({ touch: { label: 'Steer' } }),
     aim: aim({ pad: 'none' }),
     boost: button({ keys: ['ShiftLeft', 'ShiftRight'], pad: ['A', 'RT'], mouse: 2, touch: { label: 'Boost', text: 'Boost', in: 'hd-pads', cls: 'hd-pad hd-boost' } }),
     fire: button({ keys: ['Space'], pad: ['X'], mouse: 0, touch: { label: 'Fire a clothespin', text: 'Pin', in: 'hd-pads', cls: 'hd-pad hd-fire' } }),
     roll: button({ keys: ['KeyQ', 'KeyE'], pad: ['LB', 'RB', 'B'], touch: { label: 'Barrel roll', text: 'Roll', in: 'hd-pads', cls: 'hd-pad hd-roll' } }),
-    invert: button({ keys: ['KeyI'], pad: ['menu'], run: invert }),
+    invert: button({ keys: ['KeyI'], pad: ['menu'], run: () => (device() === 'keys' && !prefs.mouse ? pull() : invert()) }),
     mouse: button({ keys: ['KeyT'], run: mouse }),
   }, { surface: canvas });
 
@@ -80,18 +101,19 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   ctx.stage.append(hud);
   const tags = el('div', 'hd-tags'); hud.append(tags);
   const lineBox = mount<{ n: number }>(hud, signal, m => [h('b', null, m.n), ' on your line'], { cls: 'hd-line' });
-  const board = mount<{ clock: string; hurry: boolean; teams: number[]; mine: number; rows: { id: number; name: string; score: number; color: number; team: number }[] }>(hud, signal, m => [h('b', { class: m.hurry ? 'hurry' : '' }, m.clock), m.teams.map((n, i) => h('div', { key: `t${i}`, class: i === m.mine ? 'hd-team mine' : 'hd-team', style: { '--t': G.TEAM_COLORS[i] } }, G.TEAM_NAMES[i], h('b', null, n))), m.rows.map(r => h('p', { key: r.id, class: r.id === myId ? 'me' : '' }, h('i', { style: { background: COLORS[r.color] } }), `${r.name} ${r.score}`))], { cls: 'hd-board' });
+  const board = mount<{ clock: string; hurry: boolean; teams: number[]; mine: number; rows: { id: number; name: string; score: number; color: number; team: number }[] }>(hud, signal, m => [h('b', { class: m.hurry ? 'hurry' : '' }, m.clock), m.teams.map((n, i) => h('div', { key: `t${i}`, class: i === m.mine ? 'hd-team mine' : 'hd-team', style: { '--t': G.TEAM_COLORS[i] } }, G.TEAM_NAMES[i], h('b', null, n))), m.rows.map(r => h('p', { key: r.id, class: r.id === myId ? 'me' : '' }, h('i', { style: { background: COLORS[r.color] } }), h('span', null, r.name), ` ${r.score}`))], { cls: 'hd-board' });
   const fuel = mount<{ fuel: number; dry: boolean; pins: number; next: number }>(hud, signal, m => [
     h('div', { class: m.dry ? 'dry' : '' }, 'Boost', h('s', null, h('u', { style: { width: `${m.fuel}%` } }))),
     h('div', null, 'Pins', h('em', { role: 'img', 'aria-label': plural(m.pins, 'clothespin') }, Array.from({ length: G.PINS }, (_, i) => h('i', { key: i, style: { '--f': i < m.pins ? 1 : i === m.pins ? m.next : 0 } })))),
   ], { cls: 'hd-fuel' });
   const word = el('div', 'hd-word'), small = el('div', 'hd-toast'); hud.append(word, small);
-  type Opts = { invert: boolean; mouse: boolean; open: boolean };
+  const cross = el('div', 'hd-cross'), middle = el('div', 'hd-middle'), ask = el('div', 'hd-ask', 'Click to steer with the mouse'); cross.hidden = middle.hidden = ask.hidden = true; hud.append(middle, cross, ask);
+  type Opts = { invert: boolean; mouse: boolean; pull: boolean; open: boolean };
   let opened = false;
-  const opts = (): Opts => ({ invert: prefs.invert, mouse: prefs.mouse, open: opened });
+  const opts = (): Opts => ({ invert: prefs.invert, mouse: prefs.mouse, pull: prefs.pull, open: opened });
   const gear = mount<Opts>(ctx.stage, signal, o => [
-    h(Button, { cls: 'hd-gear', label: 'Flying options', pressed: o.open, act: () => { opened = !opened; gear.show(opts()); }, children: '⚙︎' }),
-    o.open && h('div', { class: 'hd-opts' }, h(Button, { act: invert, pressed: o.invert, children: `Invert up and down: ${o.invert ? 'on' : 'off'}` }), device() !== 'touch' && h(Button, { act: mouse, pressed: o.mouse, children: `Mouse steers: ${o.mouse ? 'on' : 'off'}` })),
+    h(Button, { cls: 'hd-gear', label: 'Options', pressed: o.open, act: () => { opened = !opened; gear.show(opts()); }, children: '⚙︎' }),
+    o.open && h('div', { class: 'hd-opts' }, device() === 'keys' && h(Button, { act: pull, pressed: o.pull, children: `S goes up, W goes down: ${o.pull ? 'on' : 'off'}` }), (device() !== 'keys' || o.mouse) && h(Button, { act: invert, pressed: o.invert, children: `Invert ${device() === 'keys' ? 'the mouse' : 'up and down'}: ${o.invert ? 'on' : 'off'}` }), device() !== 'touch' && h(Button, { act: mouse, pressed: o.mouse, children: `Mouse steers: ${o.mouse ? 'on' : 'off'}` })),
   ], { cls: 'hd-menu' });
   if (!spectating) gear.show(opts());
   const intro = mount<{ left: number; team: number }>(ctx.stage, signal, ({ left, team }) => [left > 1 ? Intro({ over: team >= 0 ? `You are on the ${G.TEAM_NAMES[team]} team` : undefined, name: 'Fill your line. Fly it through the hoop.', tip: spectating ? '' : forDevice({ keys: 'Cut other lines with your wing, or fire pins with Space.', pad: 'Cut other lines with your wing, or fire pins with X.', touch: 'Cut other lines with your wing, or tap Pin.' }) }) : null, Countdown({ left, from: 3 })], { cls: 'hd-intro' });
@@ -143,6 +165,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     intro.show(v.phase === 'ready' ? { left, team: mine?.team ?? -1 } : null);
     card.show(v.phase === 'over' ? { teams: v.teams, rows: (v.teams.length ? ranked(v.players, p => v.teams[p.team], p => -p.team, p => p.score) : table).map(p => ({ id: p.id, color: p.color, score: p.score, team: p.team, name: who(p.id), place: placeOf(v.players, p, q => q.score) })) } : null);
     input.show(going);
+    if (!wanted()) held.free();
   }
   function burst(p: G.Vec, n: number, c: string, speed: number, r: number) {
     if (replaying()) return;
@@ -173,12 +196,12 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   /** The controls as they are this tick. */
   function controls(): P.Control {
     const { way, aim: at, boost, fire, roll } = input.read();
-    let x = way.x, y = -way.y;
-    if (prefs.mouse && device() === 'keys' && !way.x && !way.y && at.cursor) {
-      const r = canvas.getBoundingClientRect(), p = pointIn(canvas, { clientX: at.cursor.x, clientY: at.cursor.y }), s = Math.min(canvas.width, canvas.height * 1.4) * 0.36, ease = (v: number) => Math.sign(v) * Math.max(0, Math.min(1, Math.abs(v)) - 0.06) / 0.94;
-      if (r.width) { x = ease((p.x - canvas.width / 2) / s); y = ease(-(p.y - canvas.height / 2) / s); }
-    }
-    if (prefs.invert) y = -y;
+    // Up goes up on everything, unless the keys are set to pull back to climb.
+    let x = way.x, y = way.from === 'keys' && prefs.pull ? way.y : -way.y;
+    if (held.loose && at.cursor) { const r = canvas.getBoundingClientRect(); push((at.cursor.x - r.left - r.width / 2) / reach(), (at.cursor.y - r.top - r.height / 2) / reach()); }
+    // Near enough the middle is straight on.
+    if (steering() && !way.x && !way.y) { const ease = (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.06) / 0.94; x = ease(point.x); y = -ease(point.y); }
+    if (prefs.invert && way.from !== 'keys') y = -y;
     if (fire.hit && !own.pins && own.me) tell(S.empty);
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), boost: boost.on, fire: fire.on, roll: roll.on };
   }
@@ -333,6 +356,17 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   // ---- over it all ----
   const gaps = new Map<number, { far: number; said: boolean }>();
   const labels = new Map<string, HTMLElement>(), used = new Set<string>();
+  type Rect = { l: number; r: number; t: number; b: number };
+  /** Where the panels and buttons are, looked at now and then, and the hoop's tag. The hoops' tags keep clear of them. */
+  let panels: Rect[] = [], panelsAt = 0, hoopAt: Rect | null = null;
+  function measure() {
+    const now = performance.now();
+    hoopAt = null;
+    if (now < panelsAt) return;
+    panelsAt = now + 500;
+    const o = hud.getBoundingClientRect();
+    panels = [...ctx.stage.querySelectorAll('.hd-line,.hd-board,.hd-fuel,.hd-gear,.hd-opts,.hd-pad'), ...document.querySelectorAll('#tools button')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0).map(r => ({ l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top }));
+  }
   function tag(key: string, words: string, x: number, y: number, z: number, cls: string, w: number, ht: number, edge = false) {
     spot3.set(x, y, z).applyMatrix4(world.cam.matrixWorldInverse);
     const behind = spot3.z > -0.5;
@@ -342,7 +376,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     if (off && !edge) return;
     let way = '';
     if (off) {
-      const cx = w / 2, cy = ht / 2, dx = sx - cx, dy = behind ? Math.abs(sy - cy) + 1 : sy - cy, k = Math.min((cx - 90) / Math.max(1, Math.abs(dx)), (cy - 74) / Math.max(1, Math.abs(dy)));
+      const cx = w / 2, cy = ht / 2, dx = sx - cx, dy = behind ? Math.abs(sy - cy) + 1 : sy - cy, k = Math.min((cx - 90 - notch) / Math.max(1, Math.abs(dx)), (cy - 74) / Math.max(1, Math.abs(dy)));
       sx = cx + dx * k; sy = cy + dy * k;
       // Clear of the panels in the corners.
       if (Math.abs(sx - cx) > cx - 250) sy = clamp(sy, Math.min(ht * 0.5, 230), Math.max(ht * 0.5, ht - 260));
@@ -353,10 +387,27 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     used.add(key);
     if (e.className !== cls) e.className = cls;
     const text = way + words; if (e.textContent !== text) e.textContent = text;
-    e.hidden = false; e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
+    e.hidden = false;
+    if (cls.startsWith('hd-hoop')) {
+      const tw = e.offsetWidth, th = e.offsetHeight;
+      // Whole, though it is held by its middle.
+      sx = clamp(sx, Math.min(w / 2, tw / 2 + 12 + notch), Math.max(w / 2, w - tw / 2 - 12 - notch));
+      // Up or down to the nearest room there is, clear of the panels and of the other hoop's. Where there is none, further in.
+      const others = [...panels, ...(hoopAt && key !== 'hoop' ? [hoopAt] : [])], from = sx;
+      for (let i = 0; i < 12; i++) {
+        const x = from + Math.sign(w / 2 - from) * Math.min(i * 40, Math.abs(w / 2 - from)), hits = others.filter(p => x - tw / 2 < p.r + 6 && x + tw / 2 > p.l - 6);
+        const free = (y: number) => y - th >= 4 && y <= ht - 4 && hits.every(p => y - th >= p.b + 5 || y <= p.t - 5), ys = [sy, ...hits.flatMap(p => [p.b + th + 6, p.t - 6])].filter(free);
+        if (ys.length) { sx = x; sy = ys.reduce((a, b) => (Math.abs(b - sy) < Math.abs(a - sy) ? b : a)); break; }
+      }
+      const l = sx - tw / 2;
+      if (key === 'hoop') hoopAt = { l, r: l + tw, t: sy - th, b: sy };
+    }
+    e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
   }
+  let notch = 0, notchAt = 0;
   function overlay(w: number, ht: number) {
-    used.clear();
+    if (w !== notchAt) { notchAt = w; notch = parseFloat(getComputedStyle(tags).paddingLeft) || 0; }
+    used.clear(); measure();
     const { hoop } = snap!, at = L.spots()[hoop.at], to = L.spots()[hoop.next], far = (s: { x: number; y: number; z: number }) => Math.round(Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z) / 10) * 10, going = snap!.phase !== 'over';
     for (const p of snap!.players) {
       const d = all.get(p.id);
@@ -373,6 +424,9 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
     const t = performance.now();
     if (t > wordTill) word.classList.remove('on');
     if (t > toastTill) small.classList.remove('on');
+    cross.hidden = middle.hidden = !steering() || !me && snap!.phase === 'play'; ask.hidden = !toTake();
+    canvas.style.cursor = cross.hidden ? '' : 'none';
+    if (!cross.hidden) cross.style.transform = `translate(${(w / 2 + point.x * reach()).toFixed(1)}px,${(ht / 2 + point.y * reach()).toFixed(1)}px)`;
   }
   function frame(now: number, dt: number, part: number) {
     if (!snap || signal.aborted) return;

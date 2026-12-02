@@ -2,7 +2,7 @@ import * as C from './chess.ts';
 import * as G from './rules.ts';
 import { read } from './input.ts';
 import { STUCK, Thinker, pace, rescue } from './bot.ts';
-import { MAX_PLAYERS, SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { SEATS, SPECTATOR, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { list } from '../../kit/format.ts';
 import { round, shuffle } from '../../kit/math.ts';
@@ -177,7 +177,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** Makes sure there's a seat for everyone, including whoever is standing, should they want it. */
   private grow() {
     const people = this.seats.filter(s => s.id).length + this.standing().length;
-    while (people > this.seats.length && this.seats.length + this.size <= MAX_PLAYERS) this.addTable();
+    while (people > this.seats.length && this.seats.length + this.size <= SEATS) this.addTable();
   }
   /** Connected people without a seat. */
   private standing() { return this.ctx.players().filter(p => p.connected && this.known.has(p.id) && this.seatOf(p.id) < 0).map(p => ({ id: p.id, ready: this.watching.has(p.id) })); }

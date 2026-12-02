@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import * as T from './track.ts';
 import { repoDerby } from './match.ts';
 import { tracks } from './tracks/index.ts';
 import { TICK, allowed } from '../../shared/protocol.ts';
@@ -19,7 +18,7 @@ function setup(n: number, change: Partial<G.Settings> = {}) {
 }
 
 test('nobody moves until the countdown ends', () => {
-  const { m, p, run, go, input } = setup(2), x = p(1).truck.x;
+  const { p, run, go, input } = setup(2), x = p(1).truck.x;
   input(1, { a: 'drive', seq: 1, dx: 0, dy: -1, f: false, j: false });
   run(2); assert.equal(p(1).truck.x, x);
   go();
@@ -85,14 +84,42 @@ test('alone without robots, it is a time trial', () => {
   go(); m.world.t = 83; p(1).truck.laps = 2; run(G.OVER + 0.2);
   assert.equal(m.result, '2 laps in 1:23');
 });
-test('leaving drops the wreck, and coming back puts you behind it, unable to touch anyone for a moment', () => {
+test('leaving drops the wreck, and coming back puts you where you were, unable to touch anyone for a moment', () => {
   const { m, p, go, give, leave, run, join, remove } = setup(3);
   go(); run(1); give(1); p(1).truck.tow = m.track.length * 0.6; leave(1);
   assert.equal(m.world.wreck.by, 0); assert.equal(p(1).truck.on, false); assert.equal(p(1).truck.tow, m.track.length * 0.5);
+  const at = p(1).truck.s;
   join(1);
-  assert.ok(p(1).truck.on && p(1).truck.ghost > 1); assert.ok(Math.abs(m.track.gap(m.world.wreck.s, p(1).truck.s) - 60) < 2);
+  assert.ok(p(1).truck.on && p(1).truck.ghost > 1); assert.ok(Math.abs(m.track.gap(p(1).truck.s, at)) < 0.1);
+  assert.equal(p(1).truck.tow, m.track.length * 0.5); assert.equal(m.world.wreck.by, 0);
   p(1).truck.laps = 1; leave(1); join(1); assert.equal(p(1).truck.laps, 1);
   leave(1); remove(1); assert.equal(m.players.list.length, 2); assert.equal(m.world.trucks.length, 2);
+});
+test('a refresh moves nobody up the track, and leaves them stopped on the road', () => {
+  for (let track = 0; track < tracks.length; track++) for (const side of [-1, 0, 1]) {
+    const { m, p, go, run, leave, join } = setup(2, { track }), b = p(1).truck;
+    go(); P.putTruck(m.track, b, m.world.wreck.s - 306, side * (m.track.half + 2));
+    Object.assign(b, { vx: 20, vy: 5, w: 1, cool: P.ROBBED, held: true });
+    const { s, laps, tow, hauled } = b;
+    leave(1); run(1); join(1);
+    assert.ok(Math.abs(m.track.gap(b.s, s)) < 0.1, `${m.track.gap(b.s, s)}m`); assert.ok(Math.abs(b.off) < m.track.half); assert.equal(Math.sign(b.off), side);
+    assert.ok(P.speed(b) === 0 && b.w === 0); assert.deepEqual([b.ghost, b.cool, b.held], [2, P.ROBBED, false], 'and no sooner able to fire');
+    assert.deepEqual([b.laps, b.tow, b.hauled], [laps, tow, hauled]);
+  }
+});
+test('refreshing over and over while hauling gets nobody any of a lap', () => {
+  const { m, p, go, run, give, leave, join } = setup(2), q = m.track.length / P.QUARTERS;
+  go(); P.putTruck(m.track, p(1).truck, 100, 0); give(1); p(1).truck.tow = q * 2 - 1;
+  for (let i = 0; i < 5; i++) { leave(1); run(0.2); join(1); run(0.2); assert.deepEqual([p(1).truck.laps, p(1).truck.tow, m.world.wreck.by], [0, q, 0]); give(1); }
+});
+test('anyone new to the race, or away since before it, starts behind the wreck', () => {
+  const { m, people, p, go, join, leave } = setup(1), behind = (id: number) => assert.ok(Math.abs(m.track.gap(m.world.wreck.s, p(id).truck.s) - 60) < 2);
+  people.push({ id: 9, name: 'p9', color: 5, connected: false }); m.players.add(9, 5);
+  go(); P.put(m.track, m.world.wreck, 300, 0);
+  join(9); behind(9);
+  join(8); behind(8);
+  // Where they have been since is theirs to come back to.
+  P.putTruck(m.track, p(8).truck, 50, 0); leave(8); leave(8); join(8); assert.ok(Math.abs(m.track.gap(p(8).truck.s, 50)) < 0.1);
 });
 test('a wreck nobody goes for is moved somewhere fair', () => {
   const { m, run, go, p } = setup(2);
@@ -106,14 +133,14 @@ test('a wreck nobody goes for is moved somewhere fair', () => {
   assert.ok(Math.abs(m.track.gap(m.world.wreck.s, 300)) < 1);
 });
 test('garbage is ignored', () => {
-  const { m, go, run, p, input } = setup(2);
+  const { go, run, p, input } = setup(2);
   go();
   for (const d of [null, 5, 'x', [], {}, { a: 'drive' }, { a: 'drive', seq: 'x' }, { a: 'drive', seq: 1e300 }, { a: 'drive', seq: 1, dx: NaN, dy: {}, f: 1, j: 'y' }, { a: 'drive', seq: 2, dx: 1e9, dy: -Infinity }, { a: '__proto__' }]) { input(1, d); input(77, d); }
   run(1);
   assert.ok([p(1).truck.x, p(1).truck.y, p(1).truck.a].every(Number.isFinite)); assert.ok(P.speed(p(1).truck) < 1);
 });
 test('views are small, and events go out once', () => {
-  const { m, go, run, view } = setup(1, { bots: 8 });
+  const { go, run, view } = setup(1, { bots: 8 });
   go(); run(20);
   const v = view(); assert.ok(JSON.stringify({ ...v, events: [] }).length < 6500, `${JSON.stringify(v).length}`);
   assert.deepEqual(view().events, []);

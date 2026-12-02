@@ -28,7 +28,7 @@ export const GUARD_SPEED = 3.1, THIEF_SPEED = 3; // squares a second
 /** A lone thief is easier on the guard: slower with loot, and the alarm goes off sooner. */
 export const carrySpeed = (thieves: number) => (thieves === 1 ? 2.3 : 2.5);
 export const RANGE = 7.5, GLOW = 1.7; // how far the flashlight reaches, and the dim light around the guard
-export const GRAB_THIEF = 1, GRAB_STATUE = 1.5, GRAB_ANGLE = 0.95, GRAB_COOL = 0.7;
+export const GRAB_THIEF = 1.5, GRAB_STATUE = 1.5, GRAB_ANGLE = 0.95, GRAB_COOL = 0.7;
 export const STUN = 3; // for grabbing real art
 export const LIGHTS = 1.8, LIGHTS_COOL = 18;
 export const STEAL_REACH = 1.25, STEAL_TIME = 3.5;

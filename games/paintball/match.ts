@@ -404,7 +404,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       const b = p.body;
       let f = p.away ? K.AWAY : 0;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | (p.marker.heat > G.STEAM ? K.STEAMING : 0) | (p.lit ? K.SHINING : 0) | (p.peers ? K.PEERING : 0) | (b.fly ? K.FLYING : 0);
-      return { id: p.id, ...(p.bot ? { bot: p.bot } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;

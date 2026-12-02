@@ -26,12 +26,12 @@ const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { key: number; name: string; n: number | null; on: boolean };
 type Bar = { slots: Slot[]; streak: number; light: boolean | null };
-type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
+type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
 const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
   h('tr', { class: 'head', style: { background: g.color } }, h('th', null, g.label), [...(points ? [points] : []), 'Splats', 'Out'].map(s => h('td', null, s))),
   g.rows.map(p => h('tr', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}` },
-    h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name),
+    h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name, p.style && h('small', null, p.style)),
     p.nums.map(n => h('td', null, n)))))));
 export type State = {
   v: K.View; own: K.Own; now: number; myId: number; spectating: boolean;
@@ -244,7 +244,7 @@ export class Hud {
   }
   private rows({ v, myId }: State): Board {
     const hill = G.isHill(v.mode), flag = G.isFlag(v.mode), group = (label: string, list: K.PlayerView[], color?: string) => ({ label, color, rows: ranked(list, p => p.score, p => p.splats, p => -p.outs).map(p =>
-      ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
+      ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
     return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.SETTINGS.mode.options[v.mode][1], v.players)] };
   }
   /** The hill's marker or a flag's, always in reach of the eye. */

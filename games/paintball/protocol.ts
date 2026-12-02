@@ -59,6 +59,8 @@ export const gunOf = (f: number): Gun => f & SNIPING ? SNIPER : f & PISTOLING ? 
 export type PlayerView = {
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;
+  /** The sort of player a robot is, such as Rusher or Marksman. */
+  style?: string;
   /** Their room colour, an index into COLORS. Teams wear TEAM_COLORS instead. */
   color: number;
   /** RED, BLUE, or SOLO (-1). */

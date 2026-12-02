@@ -50,7 +50,7 @@ test('where nothing can be stored, levels last until a reload', async () => {
   v.setVolume('music', 30, true); v.useVolume('golf'); v.useVolume('lobby');
   assert.equal(v.volume('music'), 30);
 });
-test('the middle changes nothing, and the top is four times as loud', async () => {
+test('the top changes nothing, and halfway is a quarter as loud', async () => {
   const { gainOf } = await load();
-  assert.deepEqual([0, 50, 100].map(gainOf), [0, 1, 4]);
+  assert.deepEqual([0, 50, 100].map(gainOf), [0, 0.25, 1]);
 });

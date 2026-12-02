@@ -25,4 +25,6 @@ export class Predictor<C extends object> {
     if (step) for (const p of this.list) step(p);
   }
   clear() { this.list = []; }
+  /** On a new connection the server counts our controls afresh, from 1. Those it never used are forgotten. */
+  restart() { this.seq = 0; this.list = []; }
 }

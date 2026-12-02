@@ -77,6 +77,8 @@ export class Predictor {
     return hits;
   }
   fade(dt: number) { this.smooth.fade(dt); }
+  /** On a new connection the server counts our controls from 1 again. Those it never used are forgotten, and what they dug is undone by the next view, which is whole. */
+  restart() { this.keys.restart(); }
 }
 
 /** The server's side: inputs in order, one a tick on average, so replaying them gives exactly what happened here. */

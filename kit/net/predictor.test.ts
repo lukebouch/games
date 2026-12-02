@@ -126,3 +126,11 @@ test('anything can start from where something else was drawn, and the resting of
   assert.ok(!s.has(1));
   assert.throws(() => { (s.get(9) as { x: number }).x = 1; });
 });
+
+test('after a reconnect our controls are counted afresh, and those never used are forgotten', () => {
+  const p = new Predictor<{ x: number }>();
+  for (let i = 0; i < 5; i++) p.send({ x: i });
+  p.restart();
+  assert.equal(p.pending.length, 0);
+  assert.equal(p.send({ x: 9 }).seq, 1);
+});

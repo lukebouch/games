@@ -31,6 +31,8 @@ import { Button, Card, Countdown, Intro, Scores, h } from '../../kit/ui/parts.ts
 
 /** Others are drawn this far behind. */
 const BEHIND = 0.1;
+/** When views are late, the others fly on as they were for this long before they stop. */
+const GUESS_AHEAD = 0.1;
 /** Where the camera is from the plane, how quickly it follows, how much of the plane's lean and pitch it shares, and how far down it looks. */
 const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
 /** Your own laundry shrinks away from here to here as it nears the camera. */
@@ -228,7 +230,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
 
   // ---- every frame ----
   function place(now: number, dt: number, part: number) {
-    const { a, b, f } = past.at(performance.now() / 1000, BEHIND);
+    const { a, b, f } = past.at(performance.now() / 1000, BEHIND, GUESS_AHEAD);
     for (const p of snap!.players) {
       const d = drawn(p.id), mine = p.id === myId && !spectating ? ahead.at(part) : null;
       if (mine) {
@@ -242,7 +244,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         const x = lerp(from.p[0], to.p[0], f), y = lerp(from.p[1], to.p[1], f), z = lerp(from.p[2], to.p[2], f);
         if (dt) d.v += (clamp(Math.hypot(x - d.x, y - d.y, z - d.z) / dt, 0, 120) - d.v) * Math.min(1, dt * 4);
         const r0 = from.p[6], r1 = to.p[6];
-        Object.assign(d, { x, y, z, yaw: from.p[3] + angle(to.p[3] - from.p[3]) * f, pitch: lerp(from.p[4], to.p[4], f), w: lerp(from.p[5], to.p[5], f), roll: r1 > r0 ? r1 : lerp(r0, r1, f), side: to.f & G.LEFT ? -1 : 1, f: to.f });
+        Object.assign(d, { x, y, z, yaw: from.p[3] + angle(to.p[3] - from.p[3]) * f, pitch: lerp(from.p[4], to.p[4], f), w: lerp(from.p[5], to.p[5], f), roll: r1 > r0 ? r1 : Math.max(0, lerp(r0, r1, f)), side: to.f & G.LEFT ? -1 : 1, f: to.f });
       }
       if (!d.on) continue;
       d.trail.push(d.x, d.y, d.z, LEAD + GAP * G.FULL);
@@ -453,5 +455,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const pads = padReader();
   // For measuring from outside.
   (globalThis as { hungOutToDry?: unknown }).hungOutToDry = { stats: () => world.stats() };
-  return { view, tick, frame };
+  /** Back on a new connection to the same match. */
+  function rejoined() { ahead.restart(); }
+  return { view, tick, frame, rejoined };
 }

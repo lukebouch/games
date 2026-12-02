@@ -48,6 +48,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (waiting.length > 600) { const keep = waiting.splice(0, 300), l = keep.findLast(([v]) => v.loose)?.[0].loose; if (l) waiting[0][0] = { ...waiting[0][0], loose: waiting[0][0].loose ?? l }; }
     },
     tick() { screen?.tick?.(); },
+    // Before the island is up there is nothing to keep: what was waiting is stale, and the next view is whole.
+    rejoined() { if (screen) screen.rejoined?.(); else waiting = []; },
     frame(now, dt, part) { screen?.frame?.(now, dt, part); },
   };
 }

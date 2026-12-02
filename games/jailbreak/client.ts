@@ -45,6 +45,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (waiting.length > 600) waiting = waiting.slice(-300);
     },
     tick() { screen?.tick?.(); },
+    // Before the prison is up there is nothing to keep: what was waiting is stale, and the next view is whole.
+    rejoined() { if (screen) screen.rejoined?.(); else waiting = []; },
     frame(now, dt, part) { screen?.frame?.(now, dt, part); },
   };
 }

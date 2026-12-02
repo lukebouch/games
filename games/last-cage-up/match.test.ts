@@ -278,6 +278,9 @@ test('terrain: a full map on joining and on coming back, small changes in betwee
   people[0].connected = false; m.leave(1); m.tick(); people[0].connected = true; m.join(1, 0);
   const back = m.viewFor(1);
   assert.deepEqual(M.unpack(back.map!, m.mine.cells.length), a.known); assert.deepEqual(back.cells, []);
+  // Someone slow missed views, and the changes in them: the next whole view brings the whole map again.
+  go(1, { dx: 1 }, 4); m.viewFor(1); m.watch();
+  assert.deepEqual(M.unpack(m.viewFor(1).map!, m.mine.cells.length), a.known);
 });
 
 test('loose ore and lit dynamite behind rock are not seen, however near', () => {
@@ -353,6 +356,17 @@ test('a wrong guess about the terrain is put right', () => {
   me.snap(wire(m.view()), wire({ ...m.viewFor(1), ack: 40 }));
   assert.equal(me.body!.x, a.body.x);
   assert.equal(me.ground.cells[25 * m.mine.W + 13], M.HARD); assert.equal(me.ground.cells[25 * m.mine.W + 12], M.DIRT);
+});
+test('back on a new connection, our controls count from 1 again and those never used are forgotten', () => {
+  const { m, a, put, fill, carve } = setup(1), me = new Predictor();
+  fill(4, 18, 60, 40); carve(10, 24, 11, 25); put(a, 11, 25.2);
+  me.snap(wire(m.view()), wire(m.viewFor(1)));
+  for (let i = 0; i < 20; i++) me.tick({ ...P.IDLE, dx: 1 }); // lost on the old connection
+  assert.ok(me.body!.x > 12);
+  me.restart();
+  m.join(1, 0); me.snap(wire(m.view()), wire(m.viewFor(1)));
+  assert.equal(me.body!.x, a.body.x); assert.equal(me.ground.cells[25 * m.mine.W + 12], M.DIRT);
+  assert.equal(me.tick({ ...P.IDLE }).input?.seq, 1);
 });
 test('nobody outruns the clock by sending more, and silence lets go', () => {
   const box = new Inbox();

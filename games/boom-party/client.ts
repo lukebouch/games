@@ -29,6 +29,7 @@ import { el } from '../../kit/ui/dom.ts';
 const TOUCH_CELL = 14; // page pixels a square keeps on a touch screen; if the map won't fit, the view follows the tank
 const RED = '#e2402b';
 const DELAY = 0.07; // how far in the past other tanks are drawn: views come every 1/30 s, so one can be a little late
+const AHEAD = 0.1; // how long other tanks keep going past the newest view, when the next is later still
 const EDGE = 2.2; // squares kept around the map, for the rim
 type SeenPlayer = G.PlayerView & { name: string; connected: boolean };
 type Seen = Omit<G.View, 'players'> & { players: SeenPlayer[] };
@@ -320,7 +321,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
 
     // Others are drawn as they were a moment ago, including when they die, so a shot reaches them before they go.
-    const t = server - DELAY, { a: A, b: B, f } = timeline.at(now, DELAY);
+    const t = server - DELAY, { a: A, b: B, f } = timeline.at(now, DELAY, AHEAD);
     off.fade(dt);
     for (const p of snap.players) {
       if (p.id === myId) {
@@ -348,7 +349,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
   }
 
-  return { view, tick, frame: draw };
+  /** The same match on a new connection, which counts our controls from 1 again. Shots fired here the server never confirmed are let go. */
+  function rejoined() { keys.restart(); mine = mine.filter(s => s.id !== undefined); }
+
+  return { view, tick, frame: draw, rejoined };
 }
 
 export const boomParty = G.GAME.client({ art, tutorial, open, wire: G.wire });

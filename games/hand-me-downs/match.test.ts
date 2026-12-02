@@ -253,3 +253,11 @@ test('dropping again and again never makes the garage last longer than idling, a
   const t = garage(); t.leave(3); t.run(GRACE - 0.5); t.join(3); t.tick(); t.leave(3); t.run(GRACE - 0.5); t.join(3); t.tick();
   t.leave(3); t.run(1.1); near(t.m.phase.left, G.BOT_PICK - 0.1);
 });
+test('back on a new connection, even before the old one is seen to drop, controls are counted afresh from 1', () => {
+  const a = setup(2); a.until('race');
+  for (let seq = 1; seq <= 40; seq++) { a.input(1, { a: 'run', seq, x: 0, y: 1, d: false }); a.tick(); }
+  assert.ok(a.own(1).ack > 30);
+  a.join(1); assert.equal(a.own(1).ack, 0);
+  a.input(1, { a: 'run', seq: 1, x: 0, y: -1, d: false }); a.run(0.1);
+  assert.equal(a.r(1).control.y, -1); assert.equal(a.own(1).ack, 1);
+});

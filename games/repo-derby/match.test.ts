@@ -254,3 +254,12 @@ test('firing, and letting go of a drift, inside a burst still count', () => {
   for (let i = 0; i < 25; i++) { tick(); fired += +p(1).control.f; loose += +!p(1).control.j; }
   assert.deepEqual([fired, loose], [1, 1]);
 });
+test('back on a new connection, even before the old one is seen to drop, controls are counted afresh from 1', () => {
+  const { go, input, tick, run, own, join, p } = setup(2);
+  go();
+  for (let seq = 1; seq <= 40; seq++) { input(1, { a: 'drive', seq, dx: 0, dy: -1, f: false, j: false }); tick(); }
+  assert.ok(own(1).ack > 30);
+  join(1); assert.equal(own(1).ack, 0); assert.ok(p(1).truck.on);
+  input(1, { a: 'drive', seq: 1, dx: 1, dy: -1, f: false, j: false }); run(0.1);
+  assert.equal(p(1).control.dx, 1); assert.equal(own(1).ack, 1);
+});

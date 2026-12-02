@@ -2,9 +2,10 @@ import { GAMES, type Row } from './games.ts';
 import { colors, create, drawn, endMatch, expect, join, pick, screen, start, test, told, until, watch, type Guest } from './kit.ts';
 
 type How = 'keys' | 'touch' | 'pad';
-async function play(row: Row, g: Guest, how: How) {
+/** `again` is the same match carrying on, so whatever gets a player ready is done already. */
+async function play(row: Row, g: Guest, how: How, again = false) {
   const was = {}, act = row[how]!;
-  await row.ready?.(g, how);
+  if (!again) await row.ready?.(g, how);
   await told(g, () => g.last?.view.phase === row.play, `the match got to ${row.play}`, (row.wait ?? 8) * 1000 + 20_000);
   await until(g, (s, id) => row.heard(s, id, was), () => act(g, g.last!));
 }
@@ -38,6 +39,15 @@ for (const row of GAMES) test.describe(row.name, () => {
     await fan.page.keyboard.press('KeyW'); await fan.page.keyboard.press('Space');
     const n = fan.views; await told(fan, () => fan.views > n + 5, 'still being shown');
     expect(fan.inputs).toEqual([]);
+
+    // A dropped connection carries on with the same screen, and what is done afterwards counts.
+    await host.page.evaluate(() => { (window as any).shown = document.querySelector('#stage')!.firstElementChild; });
+    const sock = host.sock;
+    await host.page.evaluate(() => (window as any).dropAll());
+    await told(host, () => host.sock !== sock, 'trying again'); host.last = null;
+    await told(host, () => host.last, 'back');
+    expect(await host.page.evaluate(() => document.querySelector('#stage')!.firstElementChild === (window as any).shown), 'the game is not opened afresh').toBe(true);
+    await play(row, host, 'keys', true);
 
     // A reload comes back to the same seat and goes on with it.
     const id = host.id, was = host.room!.matches;

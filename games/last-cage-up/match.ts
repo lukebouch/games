@@ -120,7 +120,8 @@ export class CageMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seats.drop(m);
     this.cage.cut = this.cage.cut.filter(c => c !== id);
   }
-  watch() { this.spectators = true; }
+  /** A spectator arrived, or someone slow missed views and so the map changes in them: everyone is sent the whole map once. */
+  watch() { for (const m of this.miners) m.fresh = true; this.spectators = true; this.told.clear(); }
 
   input(id: number, i: G.Input) {
     const m = this.find(id);

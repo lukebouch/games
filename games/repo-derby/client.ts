@@ -316,7 +316,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     else if (!towing && b.cool > 1.3) D.text(`Rewinding the hook ${Math.ceil(b.cool)}`, w / 2, h - 40 * u, 20, '#ff8a70', 'center', BODY);
     if (towing && shown.some(q => q.b.tug > 0)) D.text('SWING IT!', w / 2, h * 0.27, 34, Math.floor(n * 6) % 2 ? '#ffb45a' : '#fff', 'center');
   }
-  return { view, tick, frame };
+  /** The same match on a new connection, which counts our controls afresh. Those it never used are forgotten: the whole view brings what it did. */
+  function rejoined() { ahead.keys.restart(); }
+  return { view, tick, frame, rejoined };
 }
 
 export const repoDerby = G.GAME.client({ art, tutorial, open, wire });

@@ -482,5 +482,7 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
     cross.className = t ? 'ld-cross on' : 'ld-cross';
     ctx.hint(forDevice(menu ? MENU_HINT : HINT));
   }
-  return { view, tick, frame };
+  /** Back on a new connection to the same match: the server counts our controls from 1 again, so those it never used are forgotten. */
+  function rejoined() { ahead.keys.restart(); }
+  return { view, tick, frame, rejoined };
 }

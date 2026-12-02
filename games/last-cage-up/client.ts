@@ -26,6 +26,8 @@ import { clamp } from '../../kit/math.ts';
 import { el } from '../../kit/ui/dom.ts';
 
 const BEHIND = 0.085;
+/** When views are late, others go on as they were going for this long before they stop. */
+const GUESS_AHEAD = 0.1;
 type Snap = { time: number; v: G.View; own: G.Own; loot: Map<number, G.Loot> };
 /** Someone as drawn. The cart trails after them on its rope. */
 type Actor = { id: number; x: number; y: number; vx: number; vy: number; a: number; here: boolean; walk: number; face: number; load: number; dig: boolean; dx: number; dy: number; climb: boolean; ram: boolean; stun: boolean; safe: boolean; ride: boolean; kinds: number[]; cart: { x: number; y: number; vy: number; roll: number; tilt: number; set: boolean } };
@@ -304,7 +306,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const { v } = snap, { W, H, cx, stops } = v.mine;
     if (later.length) { const due = later.filter(l => l.at <= now); later = later.filter(l => l.at > now); for (const l of due) l.run(); }
     acc = Math.min(TICK, acc + dt); me.fade(dt);
-    const { a: s0, b: s1, f } = timeline.at(now, BEHIND);
+    const { a: s0, b: s1, f } = timeline.at(now, BEHIND, GUESS_AHEAD);
     const lerp = (a: number, b: number) => a + (b - a) * f, jump = Math.abs(s1.v.cage.floor - s0.v.cage.floor) > 6, wasFloor = floor;
     floor = jump ? s1.v.cage.floor : lerp(s0.v.cage.floor, s1.v.cage.floor);
     wheel += (floor - wasFloor) * 0.9; sway = Math.max(-0.35, Math.min(0.35, sway)); sway += ((still() ? 0 : Math.sin(now * 1.7) * 0.1 + (floor - wasFloor) * 0.4) - sway) * Math.min(1, dt * 4);
@@ -515,7 +517,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const lx = px - c * size * 2.9, ly = py - s * size * 2;
     words(g, urgent ? 'CAGE!' : boarding ? 'Cage' : 'Next stop', lx, ly - size * 0.32, size * 0.56, '#fff6e0'); words(g, `${far * 2} ft`, lx, ly + size * 0.32, size * 0.52, col);
   }
-  return { view, tick, frame };
+  /** Back on a new connection to the same match. */
+  function rejoined() { me.restart(); }
+  return { view, tick, frame, rejoined };
 }
 
 export const lastCageUp = G.GAME.client({ art, tutorial, open });

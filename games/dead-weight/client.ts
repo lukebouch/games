@@ -198,7 +198,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     for (const m of crew) if (!m.away) labelAt(g, who(m.id), m.x, m.y - 0.6, 0.36, { ...ink, color: m.id === myId ? '#fff' : PAPER });
     words.draw(g, v.at, now, { ...ink, min: 15 * stage.dpr });
   }
-  return { view, tick, frame };
+  /** The same match on a new connection. The server counts our inputs, and our presses of the grab key, from 0 again. */
+  function rejoined() { keys.restart(); presses = applied = 0; }
+
+  return { view, tick, frame, rejoined };
 }
 
 export const deadWeight = G.GAME.client({ art, tutorial, open });

@@ -284,3 +284,12 @@ test('a lap is lined up for those who may yet be back, whoever else comes, but n
   const late = setup(2); late.lap(1, 2); late.until('card'); late.leave(2); late.until('race'); late.run(1); late.join(2); late.run(0.1);
   assert.equal(late.p(2).bird.life, 'out'); late.land(1); assert.equal(late.m.phase.name, 'card');
 });
+test('back on a new connection, even before the old one is seen to drop, controls are counted afresh from 1', () => {
+  const { until, input, tick, run, own, join, p } = setup(2);
+  until('race');
+  for (let seq = 1; seq <= 40; seq++) { input(1, { a: 'run', seq, dx: 0, dy: 1, f: false }); tick(); }
+  assert.ok(own(1).ack > 30);
+  join(1); assert.equal(own(1).ack, 0);
+  input(1, { a: 'run', seq: 1, dx: 1, dy: 1, f: false }); run(0.1);
+  assert.equal(p(1).control.dx, 1); assert.equal(own(1).ack, 1);
+});

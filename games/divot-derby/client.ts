@@ -314,7 +314,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, null> {
       g.restore();
     }
   }
-  return { view, tick, frame };
+  /** The same match on a new connection. A putt sent in the gap was lost, so it can be taken again; the server turns away one it already took. */
+  function rejoined() { sent = ''; }
+
+  return { view, tick, frame, rejoined };
 }
 
 export const divotDerby = G.GAME.client({ art, tutorial, open });

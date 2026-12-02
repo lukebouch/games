@@ -782,7 +782,17 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     for (const u of units) if (u.place && m.boards[u.board]) paint(u, t);
     paintAir(t);
   }
-  return { view, frame };
+  /**
+   * The same match on a new connection. A move still waiting for word may have been lost in the gap, so it goes again: the
+   * server only plays it at the same ply, so it can't count twice. Anything else sent in the gap is simply asked for again.
+   */
+  function rejoined() {
+    if (!pending) return;
+    const { board, ply, move, n } = pending;
+    pending.waited = 0;
+    send({ a: 'move', board, ply, move, n });
+  }
+  return { view, frame, rejoined };
 }
 
 export const chessClub = G.GAME.client({ art, tutorial, open });

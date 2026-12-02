@@ -40,6 +40,8 @@ export class Ahead {
     return sent;
   }
   fade(dt: number) { this.off.fade(dt); }
+  /** On a new connection the server counts our controls from 1 again, so those it never used are forgotten. */
+  restart() { this.keys.restart(); }
   /** How to draw it, `f` of the way through this tick. */
   at(f: number) {
     const { me, was } = this, o = this.off.get(0);

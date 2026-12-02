@@ -336,7 +336,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.strokeStyle = '#ffffff55'; g.lineWidth = Math.max(2, h * 0.004);
     for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + i * 0.7, u = (now * 2.6 + i * 0.37) % 1, r0 = 0.42 + u * 0.4; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * w * r0, h * 0.45 + Math.sin(a) * h * r0); g.lineTo(w / 2 + Math.cos(a) * w * (r0 + 0.09), h * 0.45 + Math.sin(a) * h * (r0 + 0.09)); g.stroke(); }
   }
-  return { view, tick, frame };
+  /** The same match on a new connection, which counts our controls afresh. Those it never used are forgotten: the whole view brings what it did. */
+  function rejoined() { ahead.keys.restart(); }
+  return { view, tick, frame, rejoined };
 }
 
 export const handMeDowns = G.GAME.client({ art, tutorial, open, wire });

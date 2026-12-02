@@ -422,7 +422,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const loud = [...clucks].filter(([, t]) => now - t < 0.9);
     loud.forEach(([id], i) => { write(`${who(id)}: Cluck!`, w / 2, h - bar - (16 + i * 22) * dpr, 16 * dpr, color(id)); });
   }
-  return { view, tick, frame };
+  /** The same match on a new connection, which counts our controls afresh. Those it never used are forgotten: the whole view brings what it did. */
+  function rejoined() { ahead.keys.restart(); }
+  return { view, tick, frame, rejoined };
 }
 
 export const peckingOrder = G.GAME.client({ art, tutorial, open });

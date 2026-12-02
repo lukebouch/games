@@ -32,6 +32,7 @@ import { Icon, Scores, h } from '../../kit/ui/parts.ts';
 
 type Snap = { time: number; v: G.View; own: G.Own };
 const INK: Ink = { font: BODY, edge: '#0c0d1c', base: 'alphabetic' };
+const AHEAD = 0.1; // how long others keep walking past the newest view, when the next is late
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const { myId, signal, settings } = ctx;
@@ -245,7 +246,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
 
   function draw(now: number, dt: number) {
     if (!stage.begin() || !snap) return;
-    const { v, own } = snap, m = maps[v.map], { a: before, b: after, f } = timeline.at(now), reduced = still();
+    const { v, own } = snap, m = maps[v.map], { a: before, b: after, f } = timeline.at(now, 0.1, AHEAD), reduced = still();
     eye = fitWorld(stage, { x: 0, y: 0, w: m.W, h: m.H }, { room: 0.2 });
     const all = role === 'thief' || v.phase === 'over';
     off.fade(dt);
@@ -331,7 +332,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
   }
 
-  return { view, tick, frame: draw };
+  /** The same match on a new connection, which counts our steps from 1 again. */
+  function rejoined() { keys.restart(); }
+
+  return { view, tick, frame: draw, rejoined };
 }
 
 export const nightShift = G.GAME.client({ art, tutorial, open });

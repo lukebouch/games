@@ -171,7 +171,7 @@ export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
   return (still ? b.crouch ? L.low : L.stand : b.crouch ? L.creep : L.run) * (zoom ? G.ZOOM_STEADY : 1);
 }
 /** How far a ball fired now may stray. */
-export const spreadOf = (m: Marker) => m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE;
+export const spreadOf = (m: Marker) => (m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE) * G.GUNS[m.gun].tight;
 /** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));

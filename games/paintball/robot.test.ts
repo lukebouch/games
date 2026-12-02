@@ -155,7 +155,7 @@ test('their aim settles: the first balls are further off than later ones, and Ha
       if (shots++ < 3) { early += off; ne++; } else if (i > 120) { late += off; nl++; }
     }
   }
-  assert.ok(ne && nl && early / ne > late / nl * 1.3, `first shots ${early / ne}, later ${late / nl}`);
+  assert.ok(ne && nl && early / ne > late / nl * 1.25, `first shots ${early / ne}, later ${late / nl}`);
   assert.ok(hits[0] < hits[1] && hits[1] < hits[2], `hits ${hits}`);
 });
 

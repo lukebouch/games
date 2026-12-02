@@ -105,7 +105,7 @@ test('balls drop, hit walls and players swept, and run out', () => {
   let n = 0, hit: ReturnType<typeof P.stepBall> = null;
   while (!hit) { hit = P.stepBall(w, ball); n++; }
   assert.ok(hit !== 'gone' && hit.on === null && hit.nx === -1 && hit.y < 1.65);
-  close(n, 16 / 45 * 60, 1.5);
+  close(n, 16 / G.BALL_SPEED * 60, 1.5);
   const b = P.fire(me, steady, k, 1, 5); let who: ReturnType<typeof P.stepBall> = null;
   while (!who) who = P.stepBall(w, b, [{ id: 4, x: 2, y: 0, z: 0, crouch: false }]);
   assert.ok(who !== 'gone' && who.on === 4 && who.x < 2);
@@ -124,7 +124,7 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
   assert.equal(loose({ ground: false }, true), L.air);
   assert.deepEqual([loose({}, true, G.SNIPER), loose({}, false, G.SNIPER), loose(run, false, G.SNIPER)], [0, L.stand, L.run]);
   const m = P.newMarker(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.run);
-  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > 0.027);
+  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > L.run - (L.run - L.stand) * 0.2);
   for (let i = 0; i < 18; i++) P.trigger(m, K.IDLE, stood);
   assert.ok(m.loose < L.stand * 1.1);
   const s = P.newMarker(G.SNIPER), zoom = { ...K.IDLE, b: K.ZOOM | K.holding(G.SNIPER) };
@@ -135,7 +135,7 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
 });
 test('a long burst heats the barrel, and a second cools it', () => {
   const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
-  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) - G.LOOSE.stand);
+  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) / G.GUNS[G.STANDARD].tight - G.LOOSE.stand);
   for (const [n, want] of [[1, 0], [4, 0], [8, 0.01], [12, 0.02], [16, 0.03]]) close(at[n - 1], want, 1e-9);
   assert.equal(m.heat, G.HOT);
   for (let i = 0; i < G.COOL_AFTER - 10; i++) P.trigger(m, K.IDLE, stood);

@@ -2,7 +2,7 @@ import * as G from './rules.ts';
 import { LEAD, stepLen } from '../../shared/music.ts';
 import { BRAWLS } from './music.ts';
 import { read } from './input.ts';
-import { COLORS, SEATS } from '../../shared/protocol.ts';
+import { SEATS } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { round } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';

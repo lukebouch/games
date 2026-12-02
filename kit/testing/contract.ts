@@ -1,6 +1,6 @@
 // What every game must get right, whatever it is about. Each function plays matches and throws if something is wrong.
 import assert from 'node:assert/strict';
-import { COLORS, SEATS, SPECTATOR, TICK, type Setting, type Settings } from '../../shared/protocol.ts';
+import { SEATS, SPECTATOR, TICK, type Setting, type Settings } from '../../shared/protocol.ts';
 import type { ServerGame } from '../../shared/server/match.ts';
 import { testMatch, type TestMatch } from './match.ts';
 import { lagged } from './lag.ts';

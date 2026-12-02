@@ -3,7 +3,7 @@
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
 - Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26+.
-- Test: `npm test`, `npm run check` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
+- Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
 - The host chooses a game, sets it up, and can end a match, switch games, or (from the lobby) make someone else the host. Anyone can leave partway through a match, which carries on without them. Sound has sliders for music and effects, remembered for each game and for the lobby. M and N turn either off and back on.
@@ -28,7 +28,7 @@ Terms are defined in [CONTEXT.md](CONTEXT.md).
 1. `npm run new -- moon-race` copies a small whole game (`kit/template/`) to `games/moon-race/` and lists it in `games/server.ts`, the contract tests and the e2e tests. The lobby finds its `manifest.ts` by itself. Its place on the shelf is in `games/shelf.ts`.
 2. Change its rules, art and [pieces from the kit](kit/README.md). The settings screen is built from `SETTINGS` in `rules.ts`, the card from `art.svg` (500x200), and how to play from `tutorial.ts`, drawn with the game's own art and rules.
 3. `npm run dev` serves the page and reloads it as you work. Run `npm start` beside it for the server, and again after changing what the server runs.
-4. `npm test`, `npm run check`, and `npm run e2e` (once `npx playwright install chromium` has been run).
+4. `npm test`, `npm run check`, `npm run lint`, and `npm run e2e` (once `npx playwright install chromium` has been run).
 
 ## Boom Party
 

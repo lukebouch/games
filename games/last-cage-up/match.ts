@@ -6,7 +6,7 @@ import * as V from './sight.ts';
 import { Brain, KINDS } from './bot.ts';
 import { Inbox } from './predict.ts';
 import { read } from './input.ts';
-import { COLORS, SEATS, SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { SEATS, SPECTATOR, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';

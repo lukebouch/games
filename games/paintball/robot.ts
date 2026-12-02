@@ -613,7 +613,7 @@ export class Robot {
   }
   /** About the field, towards what was heard, or to the hill. */
   private roam(p: Player, f: Feet): K.Control {
-    const { c } = this, b = p.body;
+    const b = p.body;
     if (this.shake > 0) { this.shake--; this.still = 0; return { ...K.IDLE, b: this.shake % 40 > 30 ? K.JUMP : 0, side: this.side, fwd: 1 }; }
     if (f.lost) { f.lost = false; this.push(f); }
     if (f.idle) {

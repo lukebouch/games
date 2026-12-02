@@ -10,10 +10,11 @@
     "dev": "vite",
     "start": "npm run build && node shared/server/main.ts",
     "check": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives shared kit games e2e scripts playwright.config.ts vite.config.ts",
     "test": "node --test shared/test/*.test.ts kit/*.test.ts kit/*/*.test.ts scripts/*.test.ts games/*/*.test.ts games/*/*/*.test.ts",
     "test:levels": "node --test games/dead-weight/levels.slow.ts",
     "e2e": "playwright test",
-    "verify": "npm ci && npm run check && npm test && npm run build && playwright install chromium && npm run e2e",
+    "verify": "npm ci && npm run check && npm run lint && npm test && npm run build && playwright install chromium && npm run e2e",
     "new": "node scripts/new-game.ts"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
     "chess.js": "^1.4.0",
+    "oxlint": "^1.94.0",
     "three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"

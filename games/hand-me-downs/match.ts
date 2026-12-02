@@ -5,7 +5,7 @@ import { drive } from './bot.ts';
 import { read } from './input.ts';
 import { RIDES, worth } from './rides.ts';
 import { tracks } from './tracks/index.ts';
-import { COLORS, SEATS, TICK } from '../../shared/protocol.ts';
+import { SEATS, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';

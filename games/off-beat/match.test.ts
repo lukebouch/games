@@ -5,7 +5,7 @@ import { BeatMatch, offBeat } from './match.ts';
 import { deliver } from '../../kit/game.ts';
 import { seeded } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { TICK } from '../../shared/protocol.ts';
 import { Music } from '../../shared/server/music.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
 

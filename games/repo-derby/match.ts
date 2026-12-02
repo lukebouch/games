@@ -4,6 +4,7 @@ import * as T from './track.ts';
 import { Bot } from './bot.ts';
 import { tracks } from './tracks/index.ts';
 import { read } from './input.ts';
+import { wire } from './wire.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { derbyOf } from './music.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -190,4 +191,4 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   viewFor(id: number): G.Own { return { ack: this.players.find(id)?.inbox.ack ?? 0 }; }
 }
 
-export const repoDerby = G.GAME.server({ input: read, start: ctx => new DerbyMatch(ctx) });
+export const repoDerby = G.GAME.server({ input: read, start: ctx => new DerbyMatch(ctx), wire });

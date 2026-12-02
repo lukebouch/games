@@ -55,18 +55,6 @@ Competitive mini golf. Everyone putts at once, balls knock each other around, an
 - Levels are one data file each. See [adding a level](games/divot-derby/levels/README.md).
 - Rules and the host's options (`SETTINGS`) are in `games/divot-derby/rules.ts`; ball physics in `physics.ts`.
 
-## Off Beat
-
-<img src="games/off-beat/icon.svg" width="64" height="64" alt="">
-
-A brawl between percussion instruments on a drum machine. Moves only count on the beat, and each section of the song changes the floor.
-
-- WASD steps, arrows strike, Space blocks. A block stops a strike, stepping into someone shoves them through a block, and a strike stops a shove. Pressing off the beat trips you; resting is safe. Staying on the beat earns a solo strike.
-- Controller: D-pad or stick steps, face buttons strike, bumpers block. Touch: two pads and Block.
-- Everyone's moves for a beat happen together once all have arrived, or 0.2 seconds after its window shuts. Browsers report when a key went down, so ping doesn't change a verdict.
-- The soundcheck moves your beat if you are steadily early or late, such as on Bluetooth. `[` and `]` move it by hand.
-- Songs are in `games/off-beat/music.ts`. Rules, section set lists, and the host's options (`SETTINGS`) are in `games/off-beat/rules.ts`.
-
 ## Pecking Order
 
 <img src="games/pecking-order/icon.svg" width="64" height="64" alt="">
@@ -120,21 +108,6 @@ Tow trucks on a looping track fight over one prized wreck. Only laps completed w
 - Songs are in `games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
 - Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a truck belongs in `physics.ts`.
 - Tracks are one data file each. See [adding a track](games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
-
-## Short Circuit
-
-<img src="games/short-circuit/icon.svg" width="64" height="64" alt="">
-
-Toy cars race round one room, seen whole from straight above. Batteries drain, and anyone but the leader can turn out the lights.
-
-- W or up drives, A/D or left and right steer (relative to your car), S or down brakes. Hold Space to drift, which fills your boost, and Shift or E to use it. H or a click honks. Your car has the white ring.
-- Controller: left stick steers, A, RT drives, B, LT brakes, X, RB drifts, Y, LB boosts, D-pad up honks.
-- Touch: the left thumb steers and pulls back to brake, the car drives itself, and the right thumb drifts and boosts.
-- Green pads charge but drag. Bumping someone takes some of their charge. A flat battery means a crawl, not the end. Drafting halves the drain.
-- A switch darkens the room for 7 seconds, leaving headlights. Steals double, the leader can't reach it, and whoever hit it gets long beams. It then rests for 18 seconds.
-- Bots fill the grid, drive for anyone who drops, and hand their car to latecomers. Alone with no bots it is a time trial.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a car belongs in `physics.ts`.
-- Rooms are one data file each. See [adding a track](games/short-circuit/tracks/README.md). Rules and the host's options (`SETTINGS`) are in `rules.ts`; lighting is in `scene.ts` and `light.ts`.
 
 ## Hand-Me-Downs
 

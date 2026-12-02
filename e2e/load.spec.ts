@@ -59,11 +59,11 @@ test('changes of mind while a game loads leave the right one showing', async ({ 
   await endMatch(host);
   await expect(host.page.locator('#stage')).toBeEmpty();
   await host.page.locator('#change').click();
-  await pick(host, 'Off Beat');
-  await expect(host.page.locator('#howto')).toContainText('How to play Off Beat');
+  await pick(host, 'Divot Derby');
+  await expect(host.page.locator('#howto')).toContainText('How to play Divot Derby');
   go();
   await host.page.waitForTimeout(800);
-  await expect(host.page.locator('#howto')).toContainText('How to play Off Beat');
+  await expect(host.page.locator('#howto')).toContainText('How to play Divot Derby');
   await expect(host.page.locator('#stage')).toBeEmpty();
   await host.page.locator('#change').click();
   await pick(host, 'Boom Party');

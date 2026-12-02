@@ -4,12 +4,10 @@
 //                  keyboard                                      touch                                   pad
 //  boom-party      WASD/arrows, Space bomb, F fire (or mouse)    drive, aim and bomb thumbs              yes
 //  divot-derby     arrows aim, Space hits, 1-4 taunt, Esc        drag on the hole                        yes
-//  off-beat        WASD steps, arrows strike, Space blocks, [ ]  step, strike and block pads             yes
 //  pecking-order   WASD/arrows, Space flap, 1-7 brushes          sides steer, middle flaps, drag draws   yes
 //  night-shift     WASD/arrows, Space, E, Q (mouse aims)         walk and aim thumbs, three buttons      yes
 //  dead-weight     WASD/arrows, Space                            walk and rope thumbs                    yes
 //  repo-derby      WASD/arrows, Space, Shift/K/X drift, T, H     steer, hook and drift thumbs            yes
-//  short-circuit   WASD/arrows, Space drift, Shift/E boost, H    steer, drift and boost thumbs           yes
 //  hand-me-downs   WASD/arrows, Space drift, H, Enter picks      steer, drift, brake and honk thumbs     yes
 //  chess-club      arrows, Enter/Space, 1-5, Shift 1-5, ZXCVB    tap or drag                             yes
 //  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons, Fly by the helicopter  yes
@@ -78,14 +76,6 @@ export const GAMES: Row[] = [
     heard: (s, id) => by(s.view.players, id)?.strokes > 0,
   },
   {
-    id: 'off-beat', name: 'Off Beat', play: 'play', wait: 10,
-    // Never in step with the music for long, so now and then it's on the beat.
-    keys: async g => { await hold(g, [four[turn++ % 4]], 30); await g.page.waitForTimeout(230 + (turn * 97) % 260); },
-    touch: async g => { const r = (await g.page.locator('#stage .ob-step').boundingBox())!, [x, y] = ([[0.5, 0.1], [0.9, 0.5], [0.5, 0.9], [0.1, 0.5]] as const)[turn++ % 4]; await g.page.touchscreen.tap(r.x + r.width * x, r.y + r.height * y); await g.page.waitForTimeout(230 + (turn * 97) % 260); },
-    pad: async g => { await pad(g, [(['up', 'right', 'down', 'left'] as const)[turn++ % 4]], 60); await g.page.waitForTimeout(150 + (turn * 97) % 260); },
-    heard: (s, id, was) => { was.ok ||= s.own?.ok; return moved(by(s.view.fighters, id), was) && was.ok; },
-  },
-  {
     id: 'pecking-order', name: 'Pecking Order', play: 'race', wait: 15,
     // A hill moves them anyway, so this looks for what they held.
     keys: g => hold(g, ['KeyD'], 250), touch: g => finger(g, [0.9, 0.5], [0.9, 0.5], 250), pad: g => pad(g, [], 250, [1, 0]),
@@ -109,11 +99,6 @@ export const GAMES: Row[] = [
     id: 'repo-derby', name: 'Repo Derby', play: 'race', wait: 12,
     keys: g => hold(g, ['KeyW'], 400), touch: g => finger(g, [0.15, 0.75], [0.15, 0.65], 400), pad: g => pad(g, ['RT'], 400),
     heard: (s, id, was) => acked(s) && s.view.phase === 'race' && moved(by(s.view.trucks, id), was, 2),
-  },
-  {
-    id: 'short-circuit', name: 'Short Circuit', play: 'race', wait: 15,
-    keys: g => hold(g, ['KeyW'], 400), touch: g => finger(g, [0.15, 0.75], [0.15, 0.7], 400), pad: g => pad(g, ['RT'], 400),
-    heard: (s, id, was) => acked(s) && s.view.phase === 'race' && moved(by(s.view.cars, id), was, 2),
   },
   {
     id: 'hand-me-downs', name: 'Hand-Me-Downs', play: 'race', wait: 15,

@@ -76,7 +76,8 @@ function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: 
   s.paint();
 }
 /** What to wear, for everyone to see. It stays chosen on this device. */
-export const Outfits = ({ on, c, team, pad, choose }: { on: number; c: string; team: number; pad: boolean; choose: (n: number) => void }) => h('div', { class: 'pb-outfits', role: 'group', 'aria-label': 'What you wear' },
+export const Outfits = ({ on, c, team, pad, big, choose }: { on: number; c: string; team: number; pad: boolean; /** Also shows the one worn, large. */ big?: boolean; choose: (n: number) => void }) => h('div', { class: 'pb-outfits', role: 'group', 'aria-label': 'What you wear' },
+  big && h('div', { class: 'pb-worn' }, h('canvas', { width: 320, height: 400, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, on, c, team) })),
   G.OUTFIT_NAMES.map((n, i) => h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i) }, h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, i, c, team) }), n)),
   pad && h('p', null, 'Left and right change what you wear'));
 

@@ -78,15 +78,23 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
   type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; pick: G.Gun | null; c: string; team: number };
   const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, pick, c, team }) => [
-    h('h2', null, 'Paintball'),
-    people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.'),
-    pick !== null && h(Guns, { on: pick, choose: g => choose(g) }),
-    h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', choose: outfit => input.set({ outfit }) }),
-    h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) }),
-    slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => input.set({ sens })),
-    slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
-    h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
-    h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))),
+    h('header', null,
+      h('h2', null, 'Paintball'),
+      people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
+    h('div', { class: 'pb-cols' },
+      pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, choose: g => choose(g) })),
+      h('section', null, h('h3', null, 'Outfit'), h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', big: true, choose: outfit => input.set({ outfit }) })),
+      h('section', null,
+        h('h3', null, 'Settings'),
+        slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => input.set({ sens })),
+        slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
+        h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
+        h('div', { class: 'pb-keys' },
+          h('h3', null, 'Controls'),
+          h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b))))))),
+    h('footer', null,
+      h('span', null, [pick !== null && G.GUNS[pick].name, G.OUTFIT_NAMES[p.outfit]].filter(Boolean).join(' · ')),
+      h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
   ], { cls: 'pb-menu' });
   menu.root.hidden = true;
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;

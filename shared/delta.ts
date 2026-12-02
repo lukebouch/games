@@ -6,7 +6,10 @@
 // - [x]: the new value is x, whatever it is;
 // - []: only as an object's member: that key is gone;
 // - an object: the old value is an object or an array, and each member is a patch for that key or index. For an array an
-//   index at or past the old length adds to the end, and "n" is the new length when it got shorter.
+//   index at or past the old length adds to the end, and "n" is the new length when it got shorter;
+// - [0, k1, …, kn]: the old value is a list of n numbers, each with at most 3 decimals and less than 1e9 either way, and
+//   each moved by its k, a whole number of thousandths: the new i-th is (Math.round(old_i * 1000) + k_i) / 1000, exactly
+//   the number JSON would have given, since a whole number over 1000 is the double nearest that decimal.
 // What both sides end up with is the value as JSON has it: JSON.parse(JSON.stringify(value)), key order included.
 //
 // What a Tracker takes: plain data, as kit/testing/contract.ts `sound()` asks of every view. That is null, booleans, strings,
@@ -116,6 +119,52 @@ function diff(old: Snap, x: object): string | undefined {
   return `[${JSON.stringify(x)}]`;
 }
 
+/** How many digits a whole number at least 0 has. */
+function digits(a: number) {
+  let d = 1;
+  for (let p = 10; a >= p; p *= 10) d++;
+  return d;
+}
+/** As many thousandths as a number has, if it has no more than 3 decimals and is less than 1e9 either way; else NaN. */
+function milli(v: unknown): number {
+  if (typeof v !== 'number') return NaN;
+  const m = Math.round(v * 1000);
+  return m / 1000 === v && m < 1e12 && m > -1e12 ? m : NaN;
+}
+/** How long JSON writes the number of `m` thousandths. */
+function mlen(m: number) {
+  const a = m < 0 ? -m : m, w = Math.floor(a / 1000);
+  return (m < 0 ? 1 : 0) + digits(w) + FRAC[a - w * 1000].length;
+}
+
+/**
+ * The rest of `flat` for a list as long as before, something in it changed, whose `c` is counted: if it is all numbers of
+ * at most 3 decimals before and after, and saying how many thousandths each moved is shorter than either other way to
+ * write it, that patch, with `old` made into `x`; else null, and nothing touched.
+ */
+function steps(old: Snap[], x: unknown[], c: number): string | null {
+  const n = old.length;
+  // How long each way is as text: [0,k,…], [[v,…]] and {"i":v,…}.
+  let s = 3 + n, w = 3 + n, m = 1;
+  for (let i = 0; i < n; i++) {
+    const a = milli(old[i]), b = milli(x[i]);
+    if (b !== b || a !== a) return null;
+    const k = b - a, l = mlen(b);
+    s += (k < 0 ? 1 + digits(-k) : digits(k));
+    w += l;
+    if (k !== 0) m += 4 + digits(i) + l;
+  }
+  if (s >= w || s >= m) return null;
+  let p = '[0';
+  for (let i = 0; i < n; i++) {
+    const v = x[i] as number, o = old[i] as number;
+    p += `,${Math.round(v * 1000) - Math.round(o * 1000)}`;
+    old[i] = v + 0;
+  }
+  fresh = old; cost = c; pcost = (c + 1) * s / w;
+  return p + ']';
+}
+
 /**
  * A list of numbers, strings and booleans, like a position, as one: how much changed is counted first, so that one most of
  * which changed is written once, whole, rather than item by item and then whole. Null if it holds anything else.
@@ -135,7 +184,11 @@ function flat(old: Snap[], x: unknown[]): string | undefined | null {
   }
   for (let i = was; i < now; i++) { const v = x[i]; if (typeof v === 'object' && v !== null) return null; c += 1; pc += 3; }
   if (now < was) pc += 2;
-  else if (pc === 1 && now === was) { fresh = old; cost = c; return undefined; }
+  else if (now === was) {
+    if (pc === 1) { fresh = old; cost = c; return undefined; }
+    const s = steps(old, x, c);
+    if (s !== null) return s;
+  }
   if (pc < c) return null;
   // Most of it changed: kept as it is now, and sent whole.
   for (let i = 0; i < now; i++) { const w = json(x[i], i); old[i] = w === OMIT ? null : w as Prim; }
@@ -342,11 +395,24 @@ function value(p: unknown): unknown {
   return p[0];
 }
 
+/** The list a [0, k1, …, kn] patch makes of `base`. */
+function moved(base: unknown, p: unknown[]): number[] {
+  if (!Array.isArray(base) || base.length !== p.length - 1) throw new Error('Not a list to move');
+  const out = new Array<number>(base.length);
+  for (let i = 0; i < out.length; i++) {
+    const k = p[i + 1], m = milli(base[i]) + (k as number);
+    if (!Number.isInteger(k) || !(m < 1e12 && m > -1e12)) throw new Error('Not a number to move');
+    out[i] = m / 1000;
+  }
+  return out;
+}
+
 /**
  * The value `patch` makes of `base`, as a new value: `base` and everything in it stay as they were, and what didn't change is
  * shared with it. Throws on a patch that doesn't fit `base`.
  */
 export function apply(base: unknown, patch: unknown): unknown {
+  if (Array.isArray(patch) && patch.length > 1 && patch[0] === 0) return moved(base, patch);
   if (!isBox(patch) || Array.isArray(patch)) return value(patch);
   if (Array.isArray(base)) {
     const p = patch as Record<string, unknown>, n = own(p, 'n'), was = base.length;

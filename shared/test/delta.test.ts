@@ -160,6 +160,75 @@ test('a key named __proto__ is the value\'s own, and no prototype is touched', (
 });
 
 test('patches that do not fit are refused', () => {
-  for (const [base, p] of [[1, { a: 1 }], [null, { a: 1 }], [[1], { 3: 1 }], [[1], { n: 5 }], [[1], { x: 1 }], [{}, []], [{}, [1, 2]], [{}, { a: { b: 1 } }]] as const)
+  for (const [base, p] of [[1, { a: 1 }], [null, { a: 1 }], [[1], { 3: 1 }], [[1], { n: 5 }], [[1], { x: 1 }], [{}, []], [{}, [1, 2]], [{}, { a: { b: 1 } }],
+    [[1, 2], [0, 1]], [[1, 2], [0, 1, 2, 3]], [[1, 'a'], [0, 1, 1]], [[1, 0.0001], [0, 1, 1]], [[1, 2], [0, 1, 0.5]], [[1, 2], [0, 1, '1']], [{ 0: 1, 1: 2 }, [0, 1, 1]], [5, [0, 1]], [[1e9 - 0.001], [0, 1]], [{}, { a: [0, 1] }], [[], { 0: [0, 1] }]] as const)
     assert.throws(() => apply(base, p), JSON.stringify([base, p]));
+});
+
+test('a list of numbers of at most 3 decimals can go as how many thousandths each moved, and comes out exact', () => {
+  let stepped = 0, patches = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const random = dice(seed), int = (n: number) => Math.floor(random() * n), t = new Tracker();
+    const num = (): unknown => {
+      const r = random();
+      if (r < 0.05) return -0;
+      if (r < 0.1) return 0;
+      if (r < 0.15) return (random() < 0.5 ? -1 : 1) * (1e12 - 1 - int(3)) / 1000; // just inside the bound
+      if (r < 0.18) return (random() < 0.5 ? -1 : 1) * (1e12 + int(3)) / 1000; // just outside
+      return (int(200_001) - 100_000) / 1000;
+    };
+    const list = (): unknown[] => Array.from({ length: 1 + int(7) }, num);
+    let live: any = { a: list(), b: [list(), list()], c: [list(), 'x'] }, had = freeze(apply(null, JSON.parse(t.update(live)!)));
+    const lists = () => [live.a, live.b[0], live.b[1], live.c[0]] as unknown[][];
+    for (let step = 0; step < 100; step++) {
+      for (const l of lists()) {
+        if (random() < 0.3) continue;
+        const r = random();
+        for (let i = 0; i < l.length; i++) if (random() < 0.7) {
+          // A few thousandths, often across a whole number or 0, now and then far.
+          const d = r < 0.9 ? int(41) - 20 : int(2e6) - 1e6;
+          l[i] = Math.round((l[i] as number) * 1000 + d) / 1000;
+          if (Object.is(l[i], 0) && random() < 0.3) l[i] = -0;
+        }
+        if (r < 0.03) l.push(num());
+        else if (r < 0.06) l.pop();
+        else if (r < 0.08 && l.length) l[int(l.length)] = random() < 0.5 ? 'x' : null;
+        else if (r < 0.1 && l.length) l[int(l.length)] = int(1e6) / 1e4 + 0.0001; // 4 decimals
+        else if (r < 0.12 && l.length) l[int(l.length)] = random() < 0.5 ? NaN : Infinity;
+        else if (r < 0.13) l.splice(0, l.length, ...list());
+      }
+      if (random() < 0.02) live = { a: list(), b: [list(), list()], c: [list(), 'x'] };
+      for (const l of lists()) for (let i = 0; i < l.length; i++) if (typeof l[i] !== 'number' && random() < 0.5) l[i] = num(); // back to numbers
+      const want = JSON.stringify(live), p = t.update(live);
+      assert.equal(JSON.stringify(t.value), want);
+      const now = p === undefined ? had : wire(had, p);
+      assert.equal(JSON.stringify(now), want, `seed ${seed} step ${step}: ${p}`);
+      shared(had, now, p === undefined ? undefined : JSON.parse(p));
+      if (p !== undefined) { patches++; if (p.includes('[0,')) stepped++; }
+      had = now;
+    }
+  }
+  assert.ok(stepped > patches / 2, `${stepped} of ${patches} moved`);
+});
+
+test('a position that moved a little goes as how far, and only when that is shorter', () => {
+  const t = new Tracker(), live = { players: [{ id: 1, p: [-123.456, 0, 45.678, 1.234, -0.1] }] };
+  const had = freeze(apply(null, JSON.parse(t.update(live)!)) as any);
+  live.players[0].p = [-123.451, 0, 45.67, 1.236, -0.1];
+  const p = t.update(live)!;
+  assert.equal(p, '{"players":{"0":{"p":[0,5,0,-8,2,0]}}}');
+  assert.ok('[0,5,0,-8,2,0]'.length < '[[-123.451,0,45.67,1.236,-0.1]]'.length);
+  const now = wire(had, p) as any;
+  assert.equal(JSON.stringify(now), JSON.stringify(live));
+  assert.deepEqual(had.players[0].p, [-123.456, 0, 45.678, 1.234, -0.1]); // the old view is as it was
+  // One that moved far, or one member of a long list, goes as before.
+  live.players[0].p = [5, 0, 45.67, 1.236, -0.1];
+  assert.equal(t.update(live), '{"players":{"0":{"p":{"0":5}}}}');
+  live.players[0].p = [1000.5, 2000.5, 3000.5, 4000.5, 5000.5];
+  assert.ok(!t.update(live)!.includes('[0,'));
+  // A whole list that moved.
+  const u = new Tracker();
+  u.update([1.5, 2.5]);
+  assert.equal(u.update([1.499, 2.501]), '[0,-1,1]');
+  assert.equal(u.update([1.499, 2.5011]), '[[1.499,2.5011]]'); // 4 decimals
 });

@@ -24,6 +24,16 @@ test('the parts of a change add up to the whole of it, each where it changed', (
   assert.equal(parts.get('view.players.p'), utf8('[[5,5,5]]') + utf8('[1,1,1]')); // one changed whole, one new
 });
 
+test('a position that moved by thousandths is the position\'s bytes', () => {
+  const t = new Tracker(), view = { tick: 3, players: [{ id: 1, p: [10.5, 0, -3.25] }] };
+  const was = apply(null, JSON.parse(t.update(view)!));
+  view.tick = 4; view.players[0].p = [10.502, 0, -3.249];
+  const d = JSON.parse(t.update(view)!), now = apply(was, d), parts = patchBytes(d, now, new Map(), 'view.');
+  assert.deepEqual(d.players[0].p, [0, 2, 0, 1]);
+  assert.equal(parts.get('view.players.p'), utf8('[0,2,0,1]'));
+  assert.equal(sum([...parts.values()]), utf8(JSON.stringify(d)));
+});
+
 test('deflating by hand matches a stream flushed after each message', async () => {
   const messages = ['{"t":"view","view":{"x":1}}', '{"t":"view","view":{"x":1}}', '{"t":"room","room":{"phase":"match"}}'];
   const d = deflater(), mine = messages.map(d);

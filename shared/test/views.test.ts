@@ -20,6 +20,10 @@ function freeze<T>(v: T): T {
   return v;
 }
 
+/** Whether a patch somewhere says how many thousandths a list of numbers moved. */
+const moves = (p: unknown): boolean =>
+  Array.isArray(p) ? p.length > 1 && p[0] === 0 : !!p && typeof p === 'object' && Object.values(p).some(moves);
+
 /** What the match meant at the last call of each: its view and the last own it gave, as JSON. */
 type Meant = { view: string; own: string };
 
@@ -30,6 +34,8 @@ class Browser {
   handed = 0; nothing = 0; resyncs = 0; full = 0; changes = 0;
   /** Views heard, and which of them were whole. */
   heard = 0; fulls: number[] = [];
+  /** Changes that moved a list of numbers by thousandths. */
+  moved = 0;
   /** Set by a test to lose the next message. */
   lose = false;
   readonly name: string;
@@ -46,6 +52,7 @@ class Browser {
     const m = JSON.parse(s) as ServerMsg;
     if (m.t !== 'view' && m.t !== 'v') return;
     if (m.t === 'view') this.full++; else this.changes++;
+    if (m.t === 'v' && (moves(m.d) || moves(m.o))) this.moved++;
     if (m.t === 'view') this.fulls.push(this.heard);
     this.heard++;
     const seen = this.views.take(m);
@@ -181,6 +188,8 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
       assert.ok(b.handed > 200, `${b.name} handed ${b.handed}`);
       assert.ok(b === people[0] ? b.changes > FIRST / 2 : b.changes > 50, `${b.name}: ${b.changes} changes`);
     }
+    // Where players move, their positions go as how far they moved.
+    if (plan.game === 'paintball') assert.ok(people[0].moved > FIRST / 4, `${people[0].moved} changes moved a list`);
   });
 });
 

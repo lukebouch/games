@@ -62,7 +62,7 @@ export type State = {
 
 /** The guns, to choose one of for this life. */
 export const Guns = ({ on, choose }: { on: G.Gun; choose: (g: G.Gun) => void }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10'][i]))));
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10', 'Fires fastest and holds 60, but slows you'][i]))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {

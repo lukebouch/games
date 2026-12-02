@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, PISTOL, RED, SENTRY, SNIPER, STANDARD, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, STANDARD, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from './rig.ts';
 
@@ -66,10 +66,25 @@ export function pistol(r: Rig, c: string, ammo?: number) {
   else for (let i = 0; i < Math.min(10, ammo); i++) r.box(0.06, 0.07, 0.06, (i * 3 + (i >> 1)) % 3 ? c : tint(c, 1.24), (i % 2 - 0.5) * 0.065, 0.13, Math.floor(i / 2) * 0.07 - 0.16);
   r.box(0.03, 0.1, 0.4, ink, -0.075, 0.13, -0.02).box(0.15, 0.1, 0.03, ink, 0, 0.13, 0.19);
 }
+/** A heavy marker: a long barrel in a vented jacket, a second grip ahead, and a big box hopper on top. Of its sixty balls up to twenty-four show, in two layers of twelve. */
+export function machine(r: Rig, c: string, ammo?: number) {
+  r.box(0.13, 0.13, 0.12, c, 0, 0.03, -1).box(0.07, 0.07, 0.3, STEEL, 0, 0.03, -0.82).box(0.14, 0.14, 0.5, ink, 0, 0.03, -0.5);
+  for (let i = 0; i < 4; i++) r.box(0.15, 0.04, 0.05, STEEL, 0, 0.06, -0.68 + i * 0.1);
+  r.box(0.085, 0.24, 0.085, STEEL, 0, -0.18, -0.4).box(0.18, 0.2, 0.6, ink, 0, -0.01, 0).box(0.19, 0.05, 0.46, c, 0, 0.04, -0.02);
+  handle(r); r.box(0.28, 0.05, 0.36, ink, 0, 0.115, 0).box(0.28, 0.17, 0.03, ink, 0, 0.205, -0.165).box(0.03, 0.17, 0.33, ink, 0.125, 0.205, 0);
+  if (ammo === undefined) r.box(0.22, 0.13, 0.3, c, 0, 0.205, 0);
+  else for (let i = 0, n = Math.ceil(Math.min(60, ammo) * 24 / 60); i < n; i++) {
+    const k = i % 12;
+    r.box(0.06, 0.06, 0.06, (i * 7 + (i >> 2)) % 3 ? c : tint(c, 1.24), (k % 3 - 1) * 0.075, i < 12 ? 0.175 : 0.24, (Math.floor(k / 3) - 1.5) * 0.08);
+  }
+  r.box(0.03, 0.17, 0.33, ink, -0.125, 0.205, 0).box(0.28, 0.17, 0.03, ink, 0, 0.205, 0.165);
+  r.push().move(0, -0.1, 0.3).rx(0.2).box(0.16, 0.18, 0.36, ink, 0, 0, 0.18).box(0.165, 0.185, 0.08, c, 0, 0, 0.3).pop();
+}
 const HELD: Record<Gun, Held> = {
   [STANDARD]: { draw: standard, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
   [SNIPER]: { draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
   [PISTOL]: { draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
+  [MACHINE]: { draw: machine, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4] },
 };
 
 // What else is on the hotbar.

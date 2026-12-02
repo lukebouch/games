@@ -33,7 +33,7 @@ import type { Input as Sent } from './wire.ts';
 import { effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
-const SOUND: Record<G.Gun, typeof S.shot> = { [G.STANDARD]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop };
+const SOUND: Record<G.Gun, typeof S.shot> = { [G.STANDARD]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
 /** Others are drawn this far behind: the server tests paint against where they were then. */
 const BEHIND = 0.1;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */

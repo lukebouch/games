@@ -45,7 +45,7 @@ test('by day nobody has any of it', () => {
 test('nothing is fired, thrown or placed with the binoculars, or with items there are none of', () => {
   const { m, go, put } = setup(), p = put(1, 0, 0);
   p.grenades = p.sentries = 1;
-  for (const i of [G.THERMAL, 6, 7]) go(K.FIRE | K.USE | K.holding(i as G.Item), 3);
+  for (const i of [G.THERMAL, 7]) go(K.FIRE | K.USE | K.holding(i as G.Item), 3);
   assert.deepEqual([m.balls.length, m.nades.length, m.sentries.length, p.marker.ammo], [0, 0, 0, G.HOPPER]);
 });
 test('a beam falls on what is in front of it and near enough, and not through a wall', () => {

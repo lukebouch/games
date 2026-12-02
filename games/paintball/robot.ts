@@ -177,11 +177,12 @@ export class Robot {
     if (by?.alive && by !== p) this.note(by.body);
     this.gun = this.pick(by);
   }
-  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick. */
+  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.marker.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
     if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
-    return this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4)) ? G.PISTOL : G.STANDARD;
+    if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4))) return G.PISTOL;
+    return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.STANDARD;
   }
   private last(t: Trace | null) { this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */

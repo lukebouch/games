@@ -76,25 +76,26 @@ export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, ai
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
-/** The standard gun's barrel heats by one a ball, up to HOT. Past WARM, each adds HEAT_LOOSE. It starts to cool COOL_AFTER ticks after a ball, and is cold again in a second at most. */
+/** A barrel heats by its gun's `heat` a ball, up to HOT. Past WARM, each adds HEAT_LOOSE. It starts to cool COOL_AFTER ticks after a ball, and is cold again in a second at most. */
 export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), COOL = HOT / 60;
 /** Hot enough to steam. */
 export const STEAM = 8;
-/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, and `shake` how hard firing it jolts the view, in radians. */
+/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `heat` how much a ball heats its barrel. */
 export const GUNS = [
-  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02 },
-  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4, shake: 0.003 },
+  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006, heat: 1 },
+  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, heat: 0 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4, shake: 0.003, heat: 0 },
+  { name: 'Machine Gun', hopper: 60, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, heat: 0.3 },
 ] as const;
-export const STANDARD = 0, SNIPER = 1, PISTOL = 2;
-export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL;
+export const STANDARD = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
+export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL | typeof MACHINE;
 /** How far a gun's balls carry, in metres, before they are gone. */
 export const reachOf = (g: Gun) => GUNS[g].speed * GUNS[g].life * TICK;
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
-export const GRENADE = 3, SENTRY = 4, THERMAL = 5;
+export const GRENADE = 4, SENTRY = 5, THERMAL = 6;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Standard', 'Sniper', 'Pistol', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Standard', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */

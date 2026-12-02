@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the latest main. Exits 1 if nothing was deployed, 2 if the new version didn't start.
+# Deploys the latest main, and writes its commit to .git/deployed. Exits 1 if nothing was deployed, 2 if the new version didn't start.
 set -uo pipefail
 
 stop() { echo "Not deployed: $*" >&2; exit 1; }
@@ -51,6 +51,8 @@ main() {
     exit 2
   fi
 
+  # For anything that needs to know what's live, such as an automatic deploy.
+  git rev-parse HEAD >"$common/deployed"
   echo "Live: $(git log -1 --format='%h %s')"
   curl -fsS -o /dev/null --retry 3 --retry-all-errors --max-time 10 https://games.lukebouch.com/ ||
     echo "Warning: the container is healthy, but https://games.lukebouch.com isn't answering." >&2

@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, type Ladder, overlaps, type World } from './world.ts';
+import { type Base, isLarge, type Ladder, lieAt, overlaps, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap';
@@ -188,7 +188,7 @@ export function check(world: World, { cell = 0.5, min = 4, nav = buildNav(world,
     if (n.off[i]) continue;
     nodes++; reached += reach[i];
     if (!reach[i]) lost.push(i);
-    const level = n.y[i] < -1.3 ? 'under' : n.y[i] > 1.3 ? 'up' : 'ground', x = Math.floor(n.x[i] / 8) * 8, z = Math.floor(n.z[i] / 8) * 8, k = `${level} ${x} ${z}`;
+    const up = n.y[i] - lieAt(world, n.x[i], n.z[i]), level = up < -1.3 ? 'under' : up > 1.3 ? 'up' : 'ground', x = Math.floor(n.x[i] / 8) * 8, z = Math.floor(n.z[i] / 8) * 8, k = `${level} ${x} ${z}`;
     const a = areas.get(k) ?? { level, x, z, n: 0, reached: 0, fraction: 0 };
     a.n++; a.reached += reach[i]; a.fraction = a.reached / a.n; areas.set(k, a);
   }
@@ -233,7 +233,8 @@ export function* pathSteps(n: Nav, from: number, to: number, { g, came, f, done 
   if (from < 0 || to < 0) return null;
   g.fill(Infinity); came.fill(-1); f.fill(0); done.fill(0);
   const heap: number[] = [from];
-  const h = (i: number) => Math.hypot(n.x[i] - n.x[to], n.z[i] - n.z[to]);
+  // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
+  const keen = isLarge(n.world) ? 1.25 : 1, h = (i: number) => keen * Math.hypot(n.x[i] - n.x[to], n.z[i] - n.z[to]);
   const push = (i: number) => { heap.push(i); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (f[heap[p]] <= f[heap[k]]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
   const pop = () => {
     const top = heap[0], last = heap.pop()!;
@@ -251,7 +252,8 @@ export function* pathSteps(n: Nav, from: number, to: number, { g, came, f, done 
     done[i] = 1;
     if (++count % 64 === 0) yield;
     for (let e = n.first[i]; e < n.first[i + 1]; e++) {
-      const t = n.to[e], c = g[i] + n.cost[e];
+      // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
+      const t = n.to[e], c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
       if (n.kind[e] === LEAP || done[t] || c >= g[t]) continue;
       if (shut.some(q => inside(q, n, t, R))) continue;
       g[t] = c; came[t] = e; f[t] = c + h(t); push(t);
@@ -266,11 +268,66 @@ export function* pathSteps(n: Nav, from: number, to: number, { g, came, f, done 
     while (lo < hi - 1) { const m = (lo + hi) >> 1; if (n.first[m] <= e) lo = m; else hi = m; }
     i = lo;
   }
-  return out.reverse();
+  return straighten(n, from, out.reverse(), shut);
+}
+
+type Spot = { x: number; y: number; z: number };
+/** Extra cost for each way on foot missing from a node, as next to a wall or an edge. */
+const TIGHT = 0.07;
+const snugs = new WeakMap<Nav, Uint8Array>();
+/** How many of the eight ways on foot are missing from a node, worked out the first time it is asked for. */
+function snug(n: Nav, i: number): number {
+  let s = snugs.get(n);
+  if (!s) snugs.set(n, s = new Uint8Array(n.x.length).fill(255));
+  if (s[i] === 255) { let k = 0; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] === WALK && Math.abs(n.y[n.to[e]] - n.y[i]) < 0.3) k++; s[i] = Math.max(0, 8 - k); }
+  return s[i];
+}
+/** A standing node in a grid column near height `y`, or -1. */
+function standAt(n: Nav, i: number, k: number, y: number): number {
+  if (i < 0 || k < 0 || i >= n.nx || k >= n.nz) return -1;
+  const c = k * n.nx + i;
+  for (let q = n.column[c]; q < n.column[c + 1]; q++) if (Math.abs(n.y[q] - y) <= G.STEP_UP + E && !n.low[q] && !n.off[q]) return q;
+  return -1;
+}
+/** Whether a body can walk straight from `a` to `b`: standing room at every grid point round the line, no step bigger than a stair, and kept out of `shut`. */
+function straight(n: Nav, a: Spot, b: Spot, shut: Base[]): boolean {
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, d = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(d / (n.cell / 2)));
+  let y = a.y;
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, gi = (x - ox) / n.cell, gk = (z - oz) / n.cell, i0 = Math.floor(gi + E), k0 = Math.floor(gk + E);
+    let top = -Infinity;
+    // A body anywhere in a cell fits if it fits at all four of its corners, as a cell is no wider than a body.
+    for (const [i, k] of [[i0, k0], [i0 + 1, k0], [i0, k0 + 1], [i0 + 1, k0 + 1]]) {
+      // On a grid line the far corners don't matter.
+      if (i > i0 && Math.abs(gi - i0) < E || k > k0 && Math.abs(gk - k0) < E) continue;
+      const q = standAt(n, i, k, y);
+      // Away from its ends a short cut keeps off walls and edges, where a body brushing past could be caught or tip off.
+      if (q < 0 || snug(n, q) > 1 && t * d > 0.6 && (1 - t) * d > 0.6) return false;
+      top = Math.max(top, n.y[q]);
+    }
+    if (Math.abs(top - y) > G.STEP_UP + E) return false;
+    y = top;
+    if (shut.some(q => x > q.x0 - R && x < q.x1 + R && z > q.z0 - R && z < q.z1 + R && y > q.y0 - 0.5 && y < q.y1)) return false;
+  }
+  return Math.abs(y - b.y) <= G.STEP_UP + E;
+}
+/** Cuts out the grid's zigzags: on foot they go straight to the furthest way they can walk to directly. Jumps, drops, ladders and crawling are kept as they are. */
+function straighten(n: Nav, from: number, ways: Way[], shut: Base[]): Way[] {
+  const out: Way[] = [], plain = (w: Way) => w.by === 'walk' && !w.low && !w.ladder;
+  let a: Spot = { x: n.x[from], y: n.y[from], z: n.z[from] }, low = !!n.low[from];
+  for (let i = 0; i < ways.length;) {
+    let j = i;
+    // The last step before a jump, a drop or a crawl is kept, so they come up to it square on as the grid has it.
+    if (plain(ways[i]) && !low) for (let k = i + 1; k < ways.length && k < i + 32 && k - j <= 4; k++) { if (!plain(ways[k]) || ways[k + 1] && !plain(ways[k + 1])) break; if (straight(n, a, ways[k], shut)) j = k; }
+    out.push(ways[j]); a = ways[j]; low = ways[j].low; i = j + 1;
+  }
+  return out;
 }
 
 const inside = (q: Base, n: Nav, i: number, by = 0) => n.x[i] > q.x0 - by && n.x[i] < q.x1 + by && n.z[i] > q.z0 - by && n.z[i] < q.z1 + by && n.y[i] > q.y0 - 0.5 && n.y[i] < q.y1;
 
+/** Further than this from the next way, a walker heads straight at it. */
+const STRAIGHT = 0.7;
 /** Walks a body somewhere by giving the controls for each tick, like a player would. Pass a yaw to look somewhere else on the way, and add FIRE and pitch as you please. */
 export class Walker {
   readonly nav: Nav;
@@ -319,9 +376,16 @@ export class Walker {
     if (t.by === 'jump' && b.ground && far(t) < 1.2) buttons |= K.JUMP;
     // Harder while crouched, which is slow, or an edge is never quite stepped off.
     const push = buttons & K.CROUCH && b.ground ? G.TUCK / G.CROUCH : 1;
-    // Each axis by itself, so being a hair out of line with a gap is soon put right.
-    const pull = (d: number) => Math.abs(d) < 1e-4 ? 0 : Math.sign(d) * Math.max(0.02 * push, Math.min(1, Math.abs(d) * k * push));
-    let wx = pull(tx - b.x), wz = pull(tz - b.z);
+    let wx: number, wz: number;
+    if (careful || rung || this.back > 0 || far(t) < STRAIGHT) {
+      // Each axis by itself, so being a hair out of line with a gap is soon put right.
+      const pull = (d: number) => Math.abs(d) < 1e-4 ? 0 : Math.sign(d) * Math.max(0.02 * push, Math.min(1, Math.abs(d) * k * push));
+      wx = pull(tx - b.x); wz = pull(tz - b.z);
+    } else {
+      // On foot along a long stretch, straight at it rather than first one way and then the other.
+      const dx = tx - b.x, dz = tz - b.z, l = Math.hypot(dx, dz);
+      wx = dx / l; wz = dz / l;
+    }
     const len = Math.hypot(wx, wz), look = yaw ?? (this.slow > 10 || !len ? 0 : Math.atan2(-wx, -wz)), s = Math.sin(look), c = Math.cos(look);
     if (len > 1) { wx /= len; wz /= len; }
     return K.tidy({ b: buttons, side: wx * c - wz * s, fwd: -wx * s - wz * c, yaw: look, pitch: 0 });
@@ -337,7 +401,7 @@ function* guideSteps(w: World): Generator<void, Guide> {
   for (const s of w.spawns) starts.push(nodeAt(nav, s.x, s.y, s.z));
   const reach = yield* floodSteps(nav, starts), home = yield* floodSteps(nav, starts, true);
   const under: number[] = [], ground: number[] = [], up: number[] = [], good = new Uint8Array(nav.x.length);
-  for (let i = 0; i < nav.x.length; i++) if (reach[i] && home[i] && !w.bases.some(q => inside(q, nav, i, R))) { good[i] = 1; if (!nav.off[i] && !nav.low[i]) (nav.y[i] < -1.3 ? under : nav.y[i] > 1.3 ? up : ground).push(i); }
+  for (let i = 0; i < nav.x.length; i++) if (reach[i] && home[i] && !w.bases.some(q => inside(q, nav, i, R))) { good[i] = 1; if (!nav.off[i] && !nav.low[i]) { const h = nav.y[i] - lieAt(w, nav.x[i], nav.z[i]); (h < -1.3 ? under : h > 1.3 ? up : ground).push(i); } }
   return { nav, under, ground, up, good };
 }
 function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint8Array> {

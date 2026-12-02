@@ -1,5 +1,5 @@
 // Who is in a match: people, and robots for the seats they leave empty.
-import { COLORS, MAX_PLAYERS, type Person } from '../../shared/protocol.ts';
+import { SEATS, type Person } from '../../shared/protocol.ts';
 import { isRobot, robotId, robotName } from '../robots.ts';
 
 export type Seat = { id: number; color: number };
@@ -24,7 +24,7 @@ export class Seats<S extends Seat> {
   /** What to call them, or '' for someone who has left the room. */
   name(id: number) { return isRobot(id) ? (this.names.length ? robotName(this.names, id) : '') : this.person(id)?.name ?? ''; }
   /** A color worn by nobody in the match or the room, or -1. `but` is about to give theirs up, and `not` is spoken for. */
-  spare({ not = -1, but, from = [...COLORS.keys()] }: { not?: number; but?: S; from?: readonly number[] } = {}) {
+  spare({ not = -1, but, from = [...Array(SEATS).keys()] }: { not?: number; but?: S; from?: readonly number[] } = {}) {
     const people = this.room.players();
     return from.find(c => c !== not && !this.list.some(s => s !== but && s.color === c) && !people.some(p => p.color === c)) ?? -1;
   }
@@ -47,7 +47,7 @@ export class Seats<S extends Seat> {
    */
   staff(want: number, { worst = r => r.at(-1)!, gone = () => {} }: { worst?: (robots: S[]) => S; gone?: (s: S) => void } = {}) {
     for (let r = this.robots; r.length > Math.max(0, want); r = this.robots) { const s = worst(r); gone(s); this.drop(s); }
-    for (let n = this.robots.length; n < want && this.list.length < MAX_PLAYERS; n++) {
+    for (let n = this.robots.length; n < want && this.list.length < SEATS; n++) {
       const c = this.spare();
       if (c < 0) break;
       this.addRobot(c);

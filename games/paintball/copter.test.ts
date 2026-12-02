@@ -241,7 +241,7 @@ test('robots go for it, and shoot down whoever flies it', async () => {
   for (let i = 0; i < MAPS.length; i++) {
     const w = worldOf(i);
     while (!guideOf(w, 200)) await new Promise(f => setTimeout(f, 11));
-    const { m, c, go, fly, red } = setup(1, { robots: 7, minutes: 3, skill: 2, map: i }, w, 4), me = red ?? m.players[0];
+    const { m, c, go, fly, red } = setup(1, { robots: 7, minutes: 3, skill: 2, map: i }, w, 5), me = red ?? m.players[0];
     let near = 0, hits = 0, splat = 0;
     for (let t = 0; t < 50 * 60; t++) { go(); if (m.players.some(p => p.id < 0 && p.alive && Math.hypot(p.body.x - c.pad.x, p.body.z - c.pad.z) < 8)) near++; }
     assert.ok(near > 60, `${w.name}: ${near} ticks near it`);

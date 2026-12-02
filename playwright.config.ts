@@ -3,20 +3,25 @@ import { defineConfig } from '@playwright/test';
 // Workers read this file too, and have to agree with the runner.
 const port = (process.env.E2E_PORT ??= String(20_000 + Math.floor(Math.random() * 20_000)));
 
+// A CI machine has two cores and no graphics card, so it draws one page at a time, and games that use WebGL take a second or more a frame.
+const ci = !!process.env.CI;
+
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'node_modules/.cache/e2e',
-  workers: 2,
+  workers: ci ? 1 : 2,
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
+  forbidOnly: ci,
   retries: 0,
-  timeout: 180_000,
-  expect: { timeout: 15_000 },
+  timeout: ci ? 420_000 : 180_000,
+  expect: { timeout: ci ? 45_000 : 15_000 },
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${port}`,
     viewport: { width: 1000, height: 700 },
-    actionTimeout: 20_000,
+    actionTimeout: ci ? 60_000 : 20_000,
+    // Screenshots would have it draw still more.
+    trace: ci ? { mode: 'retain-on-failure', screenshots: false, snapshots: true } : 'off',
     launchOptions: { args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
   },
   webServer: {

@@ -97,10 +97,12 @@ export class Input {
       if (!this.locked && !(this.mousing && e.target === canvas)) return;
       e.preventDefault();
       if (!this.active || !this.night) return;
-      const mouse = this.wheels.mouse(e);
-      if (mouse || Math.sign(this.spun) !== Math.sign(e.deltaY)) this.spun = 0;
-      this.spun += e.deltaY;
-      const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(e.deltaY) : Math.trunc(this.spun / 60));
+      // Sideways counts as down and up, right as down, so it works with Shift held, which turns a Mac's wheel sideways.
+      const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), dy = side ? e.deltaX : e.deltaY;
+      const mouse = this.wheels.mouse(side ? { deltaX: 0, deltaY: dy, deltaMode: e.deltaMode, timeStamp: e.timeStamp, wheelDeltaY: (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX } : e);
+      if (mouse || Math.sign(this.spun) !== Math.sign(dy)) this.spun = 0;
+      this.spun += dy;
+      const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
       const key = this.scoped ? 'gunLevel' : 'torchLevel';

@@ -14,7 +14,7 @@ import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
-import { Inbox } from '../../kit/net/inbox.ts';
+import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { faster, grid } from '../../kit/racing/race.ts';
 import { byId, freeName, isRobot } from '../../kit/robots.ts';
 
@@ -65,7 +65,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private newRacer(id: number, color: number): Racer {
     const skill = G.SKILL[this.settings.skill] + (Math.random() - 0.5) * 0.14, name = isRobot(id) ? freeName(NAMES, this.racers.list.map(r => r.name), Math.random) : this.racers.name(id);
-    return { id, color, name, score: 0, gain: 0, place: 0, time: null, best: null, slot: -1, from: 100, inbox: new Inbox(P.IDLE), control: P.IDLE, finished: null, tried: false, honked: -9, skill };
+    return { id, color, name, score: 0, gain: 0, place: 0, time: null, best: null, slot: -1, from: 100, inbox: new Inbox(P.IDLE, edges('d')), control: P.IDLE, finished: null, tried: false, honked: -9, skill };
   }
   private car(id: number) { return this.cars.find(c => c.id === id); }
   private take(r: Racer, slot: number) { r.slot = slot; r.from = this.garage[slot].cond; this.garage[slot].by = r.id; }

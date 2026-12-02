@@ -15,7 +15,7 @@ import { NotTwice, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, ranked } from '../../kit/match/standings.ts';
-import { Inbox } from '../../kit/net/inbox.ts';
+import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { grid } from '../../kit/racing/race.ts';
 import { byId, freeName, isRobot } from '../../kit/robots.ts';
 
@@ -65,7 +65,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.world.trucks.push(truck);
     return {
       id, color, name: robot ? freeName(G.BOTS, [...list, ...this.ctx.players()].map(p => p.name)) : '', bot: robot ? new Bot(this.settings.skill, robots.length) : null,
-      truck, inbox: new Inbox(P.IDLE, (next, skipped) => ({ ...next, f: next.f || skipped.f })), control: P.IDLE, steals: 0, whams: 0, spot: null,
+      truck, inbox: new Inbox(P.IDLE, edges('f', 'j')), control: P.IDLE, steals: 0, whams: 0, spot: null,
     };
   }
   private drop(p: Player) {

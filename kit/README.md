@@ -55,7 +55,7 @@ oneOf(words), text(most)
 ### `kit/net`
 
 ```ts
-class Inbox<C>(idle: C, merge?: (next: C, skipped: C) => C)      // the five racers
+class Inbox<C>(idle: C, merge?: (next: C, skipped: C, last: C) => C)    // the five racers
   push(seq: unknown, k: C): void   next(): C   reset(): void   ack: number
 class Metered<C>({ queue = 12, credit = 12, perTick = 2, cushion = 1, full = 'oldest' })   // boom-party, night-shift
   push(seq: unknown, k: C): void   drain(apply: (k: C) => void): void   drop(): void   reset(): void   ack
@@ -81,7 +81,7 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
 - Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
 - Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Last Cage Up doesn't send at all when full. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
-- Repo Derby: `new Inbox(P.IDLE, (next, skipped) => ({ ...next, f: next.f || skipped.f }))`.
+- Merges: `edges('f')` (pecking-order), `edges('f', 'j')` (repo-derby) and `edges('d')` (hand-me-downs), as those answer to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
 - Smooth by game: repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`, hand-me-downs `angle: (o, w, c) => o + angle(w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. last-cage-up forgets its offset while riding. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
 - `paintball/inbox.ts` and Last Cage Up's Inbox stay as they are.
 

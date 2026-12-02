@@ -244,3 +244,12 @@ test('a room can play it', () => {
   const view = got.findLast(m => m.t === 'view');
   assert.equal(view.view.phase, 'grid'); assert.equal(view.own.ack, 0); assert.equal(view.view.trucks.length, 4); assert.ok(TICK > 0);
 });
+test('firing, and letting go of a drift, inside a burst still count', () => {
+  const { p, go, input, tick } = setup(1);
+  go();
+  input(1, { a: 'drive', seq: 1, dx: 1, dy: -1, f: false, j: true }); tick();
+  for (let seq = 2; seq <= 26; seq++) input(1, { a: 'drive', seq, dx: 1, dy: -1, f: seq === 4, j: seq !== 4 });
+  let fired = 0, loose = 0;
+  for (let i = 0; i < 25; i++) { tick(); fired += +p(1).control.f; loose += +!p(1).control.j; }
+  assert.deepEqual([fired, loose], [1, 1]);
+});

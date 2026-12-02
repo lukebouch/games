@@ -153,6 +153,15 @@ test('a newcomer never shares a color with the last driver, who left for good', 
   const worn = m.view().racers.map(r => r.color);
   assert.equal(new Set(worn).size, worn.length, worn.join());
 });
+test('letting go of a drift inside a burst still counts', () => {
+  const { until, r, input, tick } = setup(1);
+  until('race');
+  input(1, { a: 'run', seq: 1, x: 1, y: 1, d: true }); tick();
+  for (let seq = 2; seq <= 26; seq++) input(1, { a: 'run', seq, x: 1, y: 1, d: seq !== 4 });
+  let loose = 0;
+  for (let i = 0; i < 25; i++) { tick(); loose += +!r(1).control.d; }
+  assert.equal(loose, 1);
+});
 test('a lap with nobody connected stops where it is until they are back', () => {
   const { m, tick, join, leave, remove, until, run } = setup(1);
   until('race'); run(2); const { t } = m, { left } = m.phase, at = m.cars.map(c => c.prog);

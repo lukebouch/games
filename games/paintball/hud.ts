@@ -53,6 +53,8 @@ export type State = {
   safe: boolean;
   /** Out, and watching whoever did it. */
   cam: boolean;
+  /** Which key puts up the guns, while there is a choice and they aren't up. */
+  change: string | null;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
   pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
@@ -230,7 +232,8 @@ export class Hud {
     }
     const at = mine ? s.flying : null, get = mine ? s.board : null;
     this.copter.show(at ? { words: at.fuel <= 0 ? 'No power: going down' : at.hull * G.HULL <= G.HULL_WILD ? `Out of control! Hold ${at.key} to bail out` : `${at.lift}. Hold ${at.key} to get out`, bars: [{ name: 'Fuel', k: at.fuel / (G.FUEL / 60), low: at.fuel < 10 }, { name: 'Hull', k: at.hull, low: at.hull <= 0.3 }] }
-      : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] } : null);
+      : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] }
+      : mine && s.change ? { words: `Press ${s.change} to change your gun`, bars: [] } : null);
     this.copter.root.classList.toggle('ask', !at);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);

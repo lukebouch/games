@@ -56,8 +56,10 @@ export class Input {
   picking = false;
   /** The mouse was let go for picking, so losing it doesn't open the menu. */
   private freeing = false;
-  /** Guns can be changed now: with the mouse, only while the cards or the menu are up. */
-  private get changing() { return this.choosing && (this.picking || this.menu || device() !== 'keys'); }
+  /** Guns can be changed now: with the mouse, only while the cards or the menu are up, or before play has caught the mouse. */
+  private get changing() { return this.choosing && (this.picking || !this.active || device() !== 'keys'); }
+  /** E gets into the helicopter here, so it can't put up the guns. */
+  boarding = false;
   /** At the stick of the helicopter. */
   flying = false;
   /** Whether they want to look down the gun. */
@@ -121,14 +123,16 @@ export class Input {
       if (!on() || !playable(e, this.locked)) return;
       if (e.code === 'BracketLeft' || e.code === 'BracketRight') { this.set({ sens: lim(Math.round((this.prefs.sens + (e.code === 'BracketLeft' ? -0.1 : 0.1)) * 10) / 10, SENS) }); return; }
       if (e.code === 'Escape' && this.mousing) { this.menu = true; this.release(); changed(); return; }
-      // While the cards are up, 1 to 4 take a gun and go, Space or Enter keep the one in hand, and Esc is the menu.
+      // While the cards are up, 1 to 4 take a gun and go, Space, Enter or E keep the one in hand, and Esc is the menu.
       if (this.picking && !this.menu && on()) {
         const n = /^Digit([1-4])$/.exec(e.code)?.[1];
         if (n) { e.preventDefault(); this.pick(+n - 1 as Gun); this.resume(); }
-        else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); this.resume(); }
+        else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); this.resume(); }
         else if (e.code === 'Escape') this.openMenu();
         return;
       }
+      // E puts up the guns while there is a choice, unless it would get into the helicopter.
+      if (e.code === 'KeyE' && this.choosing && !this.boarding && this.active && !e.repeat) { e.preventDefault(); this.openPick(); return; }
       // Tab is for getting about the page unless the mouse is playing.
       if (!k || !this.active || k === 'scores' && !this.locked && !this.mousing) return;
       e.preventDefault();

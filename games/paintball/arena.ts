@@ -50,7 +50,7 @@ const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
 const LYING = OUT_FOR - 0.3;
 const CONTROLS = {
-  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Helicopter', 'Hold E by it, then Space and C'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
+  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Change gun', 'E in your base'], ['Helicopter', 'Hold E by it, then Space and C'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
   pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['Helicopter', 'Hold Left by it, then A and B'], ['See yourself', 'Down'], ['Scores', 'Y'], ['Menu', 'Menu button']],
   touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['See yourself', 'View'], ['Helicopter', 'Hold Fly by it, then Jump and Crouch']],
 };
@@ -113,7 +113,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
-  /** Whether there was a choice last time, so the cards come up each time one opens: on dying, and on walking into their own base. */
+  /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
   input.night = night;
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
@@ -239,7 +239,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
     if (o.me) { if (held !== null && held !== o.me.gun) { draw = 1; kick = 0; tell(S.swap); } held = o.me.gun; } else held = null;
     input.choosing = pickable();
-    if (!input.choosing) input.closePick(); else if (!couldPick && input.active) input.openPick();
+    if (!input.choosing) input.closePick(); else if (!couldPick && input.active && !o.me) input.openPick();
     couldPick = input.choosing; input.only = !o.me || o.me.fly || v.phase === 'ready';
     input.flying = !!o.me?.fly;
     if (input.flying && !P.isGun(input.item)) input.pick(input.gun);
@@ -999,11 +999,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else off(2);
     const key = forDevice({ keys: 'E', pad: 'Left', touch: 'Fly' }, device());
     show(zones.board, near || !!m?.fly);
+    input.boarding = near || !!m?.fly;
     const boardWords = m?.fly ? 'Out' : 'Fly'; if (zones.board.textContent !== boardWords) zones.board.textContent = boardWords;
     const duckWords = m?.fly ? 'Down' : 'Crouch', jumpWords = m?.fly ? 'Up' : 'Jump';
     if (zones.duck.textContent !== duckWords) { zones.duck.textContent = zones.duck.ariaLabel = duckWords; zones.jump.textContent = zones.jump.ariaLabel = jumpWords; }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
+    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: alive && !near && device() === 'keys' && pickable() && !input.picking && !input.menu ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

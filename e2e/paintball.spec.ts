@@ -1,0 +1,26 @@
+// Choosing a gun, as a mouse and keyboard player does.
+import { create, expect, pick, start, test, told } from './kit.ts';
+
+test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({ visit }) => {
+  const g = await visit('Host');
+  await create(g);
+  await pick(g, 'Paintball');
+  await start(g);
+  const menu = g.page.locator('.pb-menu');
+  await expect(menu.getByRole('button', { name: /^Sniper:/ })).toBeVisible({ timeout: 30_000 });
+  await menu.getByRole('button', { name: /^Sniper:/ }).click();
+  await expect(menu.getByRole('button', { name: /^Sniper:/ })).toHaveAttribute('aria-pressed', 'true');
+  await told(g, () => g.last?.own.me?.gun === 1, 'the server gave them the Sniper');
+
+  await menu.getByRole('button', { name: /to play$/ }).click();
+  await expect(menu).toBeHidden();
+  // Still where they began, so the guns are a key away and not in the way.
+  const cards = g.page.locator('.pb-pick');
+  await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
+  await expect(cards).toBeHidden();
+  await g.page.keyboard.press('KeyE');
+  await expect(cards).toBeVisible();
+  await g.page.keyboard.press('Digit3');
+  await told(g, () => g.last?.own.me?.gun === 2, 'the server gave them the Pistol');
+  await expect(cards).toBeHidden();
+});

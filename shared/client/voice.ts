@@ -42,7 +42,7 @@ class Peer {
   }
   get connected() { return this.pc.connectionState === 'connected'; }
   play() { if (this.audio.srcObject) void this.audio.play().catch(() => {}); }
-  /** Sets how loud they are. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything between off and normal, or above, is mixed. */
+  /** Sets how loud they are. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything between off and normal, is mixed. */
   loud(gain: number, mixer: AudioContext | null) {
     this.gain = gain; this.mixer = mixer;
     const { audio } = this, stream = audio.srcObject as MediaStream | null, mixed = !!gain && gain !== 1 && mixer?.state === 'running';

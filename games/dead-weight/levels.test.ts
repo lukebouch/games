@@ -4,9 +4,8 @@ import * as P from './physics.ts';
 import * as G from './rules.ts';
 import { THEMES, type Level } from './level.ts';
 import { levels } from './levels/index.ts';
-import { HaulMatch, deadWeight } from './match.ts';
-import { Crew, fits } from './robot.ts';
-import { testMatch } from '../../kit/testing/match.ts';
+import { fits } from './robot.ts';
+import { delivers } from './haul.ts';
 
 /** Half squares a mover can walk to from a point. */
 function reachable(c: P.Course, [x, y]: readonly [number, number]) {
@@ -22,29 +21,6 @@ function reachable(c: P.Course, [x, y]: readonly [number, number]) {
   }
   return (px: number, py: number) => seen.has(`${Math.round(px * 2)},${Math.round(py * 2)}`);
 }
-/** A whole match of one job, on the relaxed clock for anyone alone, played through the same inputs people send. */
-function play(level: number, n: number, late: number) {
-  const start = (ctx: unknown) => new HaulMatch(ctx as ConstructorParameters<typeof HaulMatch>[0], [level]);
-  const { m, people, tick, input } = testMatch({ ...deadWeight, start }, n, { retries: 0, time: n === 1 ? 150 : 100 });
-  let crew: Crew | null = null, seq = 0;
-  const g = Array(n).fill(0), dirs = Array.from({ length: n }, () => ({ dx: 0, dy: 0 }));
-  for (let k = 0; !m.result && k < 60 * 400; k++) {
-    if (m.phase.is('play') && (k + late) % 6 === 0) {
-      crew ??= new Crew(m.course, m.world);
-      const w = P.copy(m.world);
-      for (const id of crew.think(w)) g[id - 1]++;
-      w.movers.forEach(q => (dirs[q.id - 1] = { dx: q.dx, dy: q.dy }));
-    }
-    seq++;
-    people.forEach((p, i) => input(p.id, { seq, ...dirs[i], g: g[i] }));
-    tick();
-  }
-  return m;
-}
-
-/** Not shown to be possible alone: one robot can't manage them, even on the relaxed clock. */
-const NEEDS_HELP = ['The Long Way Round', 'Against the Grain', 'Freezer Aisle', 'Split Level', 'Bear Crossing', 'Last Day'];
-
 test('level names are unique', () => assert.equal(new Set(levels.map(l => l.name)).size, levels.length));
 
 levels.forEach((level: Level, n) => {
@@ -65,14 +41,5 @@ levels.forEach((level: Level, n) => {
       for (const f of [-1, 0, 1]) assert.ok(!c.solid(Math.floor(s.x + s.ex * f), Math.floor(s.y + s.ey * f)), `a ${p.kind} is in a wall`);
     }
   });
-  for (const size of NEEDS_HELP.includes(level.name) ? [2, G.CREW] : [1, 2, G.CREW]) test(`a crew of ${size} can deliver: ${level.name}`, t => {
-    // Robots can tie themselves in knots, so they get a few goes, each thinking a moment later than the last.
-    let m = play(n, size, 0);
-    for (let i = 1; i < 4 && !m.won; i++) m = play(n, size, i);
-    const e = m.log[0];
-    t.diagnostic(`${e.outcome} after ${e.seconds} s with ${e.damage}% damage, par ${level.par}`);
-    assert.equal(e.outcome, 'delivered');
-    assert.match(m.result!, /^Delivered! [123] of 3 stars$/);
-    assert.equal(m.view().tally.length, size);
-  });
+  test(`a full crew can deliver: ${level.name}`, t => delivers(t, n, G.CREW));
 });

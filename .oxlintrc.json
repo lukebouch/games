@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-unused-vars": ["error", { "args": "none", "varsIgnorePattern": "^_", "ignoreRestSiblings": true, "caughtErrorsIgnorePattern": "^_" }],
+    "array-callback-return": "error",
+    "no-fallthrough": "error",
+    "no-template-curly-in-string": "error",
+    "no-throw-literal": "error",
+    "no-var": "error",
+    "no-unused-expressions": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off"
+  },
+  "overrides": [{ "files": ["shared/client/voice.ts"], "rules": { "unicorn/no-thenable": "off" } }]
+}

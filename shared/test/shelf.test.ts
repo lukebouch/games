@@ -19,5 +19,5 @@ test('what the lobby is told of a game survives being written down', async () =>
   }
 });
 test('a game that has no place on the shelf yet comes last', () => {
-  assert.deepEqual(onShelf({ './zebra/manifest.ts': 'z', './boom-party/manifest.ts': 'b', './aardvark/manifest.ts': 'a', './off-beat/manifest.ts': 'o' }), ['b', 'o', 'a', 'z']);
+  assert.deepEqual(onShelf({ './zebra/manifest.ts': 'z', './boom-party/manifest.ts': 'b', './aardvark/manifest.ts': 'a', './paintball/manifest.ts': 'p' }), ['b', 'p', 'a', 'z']);
 });

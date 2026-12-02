@@ -1,5 +1,6 @@
 // Parts of the page that load when they are first needed: each game, and the heavy half of some.
 import { el } from '../../kit/ui/dom.ts';
+import { reportError } from './report.ts';
 
 /** What each part is made of, by its file's path. Put there by the build; empty in development. */
 const chunks: Record<string, string[]> = JSON.parse(document.getElementById('chunks')?.textContent || '{}');
@@ -56,7 +57,7 @@ export function showLoading<T>(box: HTMLElement, name: string, p: Part<T>, still
   const go = () => {
     say(el('p', '', `Loading ${name}…`));
     p().catch(e => {
-      console.error(e);
+      console.error(e); reportError(`load ${name}`, e);
       if (!still()) return off();
       say(...trouble(e instanceof Outdated ? `${name} didn’t load. Bonus Room may have been updated.` : `${name} didn’t load. Check your connection.`,
       e instanceof Outdated ? null : go));

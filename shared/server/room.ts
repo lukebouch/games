@@ -2,6 +2,7 @@ import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSett
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { quiet, type Log } from './log.ts';
 
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number };
 export type Spectator = { send: (s: string) => void; close: () => void };
@@ -25,8 +26,19 @@ export class Room {
   private seated = new Set<number>();
   private seats = 0;
   private dirty = true;
-  constructor(code: string, games: ServerGame[], now: () => number = clock) {
-    this.code = code; this.games = games; this.music = new Music(now); this.music.cue('lobby');
+  /** The tick the match started on. */
+  private began = 0;
+  private log: Log;
+  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet) {
+    this.code = code; this.games = games; this.log = log; this.music = new Music(now); this.music.cue('lobby');
+  }
+
+  /** What is written down with anything that happens in it. Never anyone's name. */
+  facts() {
+    return {
+      room: this.code, game: this.game?.info.id ?? '', phase: this.phase, players: this.players.filter(p => p.connected).length,
+      spectators: this.spectators.size, matches: this.matches, ...(this.match && { matchSeconds: Math.round((this.ticks - this.began) * TICK) }),
+    };
   }
 
   get settings(): Settings { return this.game ? this.saved.get(this.game.info.id)! : {}; }
@@ -90,8 +102,9 @@ export class Room {
     this.seated = new Set(); this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
-    this.phase = 'match'; this.matches++;
+    this.phase = 'match'; this.matches++; this.began = this.ticks;
     this.dirty = true;
+    this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
 
   /**
@@ -114,7 +127,7 @@ export class Room {
   /** After a match, or partway through to end it early for everyone. */
   toSetup(p: Player) {
     if (p.id !== this.host || (this.phase !== 'match' && this.phase !== 'ended')) return;
-    if (this.phase === 'match') this.music.cue('lobby'); // once ended, lobby music is already on
+    if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); } // once ended, lobby music is already on
     this.phase = 'setup'; this.match = null;
     this.dirty = true;
   }
@@ -158,7 +171,7 @@ export class Room {
 
     if (this.phase === 'match') {
       this.match!.tick();
-      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; }
+      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts()); }
     }
     if (++this.ticks % 2 === 0) this.broadcast();
   }

@@ -3,6 +3,7 @@ import './style.css';
 import './recordings.ts';
 import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
+import { reportError } from '../../shared/client/report.ts';
 import { GAME, type Settings } from './rules.ts';
 import type { Own, View } from './protocol.ts';
 import type { Input } from './wire.ts';
@@ -28,7 +29,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
     card.show({ words: 'Getting the field ready…' });
     let arena: Arena;
     try { arena = await field(); } catch (e) {
-      console.error(e);
+      console.error(e); reportError('paintball load', e);
       if (!gone && e instanceof Outdated) card.show({ words: 'The field didn’t load. Reload the page to try again.' }); else if (!gone) card.show({ words: 'The field didn’t load. Check your connection.', retry: true });
       return;
     }
@@ -38,7 +39,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       replay(waiting, ([v, o]) => s.view(v, o));
       waiting = []; screen = s;
     } catch (e) {
-      console.error(e);
+      console.error(e); reportError('paintball webgl', e);
       card.show({ words: 'This game needs WebGL, which your browser has turned off or doesn’t have. Try turning on hardware acceleration, or another browser.' });
     }
   }

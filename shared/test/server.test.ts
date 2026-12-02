@@ -4,6 +4,9 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import WebSocket from 'ws';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as path } from 'node:path';
 import { buildOf } from '../server/web.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
@@ -18,11 +21,14 @@ async function serve() {
       const real = Room.prototype[on];
       Room.prototype[on] = function (...a) { if (this.code === code) throw new Error('rigged'); return real.apply(this, a); };
     }`;
+  const logs = mkdtempSync(path(tmpdir(), 'logs-'));
   const child = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(rig), new URL('../server/main.ts', import.meta.url).pathname],
-    { env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'ignore'] });
+    { env: { ...process.env, PORT: String(port), LOG_DIR: logs }, stdio: ['ignore', 'pipe', 'ignore'] });
   await Promise.race([once(child.stdout!, 'data'), once(child, 'exit').then(() => { throw new Error('server did not start'); })]);
   child.stdout!.resume();
-  return { child, port };
+  /** Everything it has written down so far. */
+  const logged = () => readdirSync(logs).flatMap(f => readFileSync(path(logs, f), 'utf8').trimEnd().split('\n')).map(l => JSON.parse(l));
+  return { child, port, logged };
 }
 /** Sends one message and returns the first thing that comes back and how to watch the socket. */
 async function say(port: number, msg: object) {
@@ -36,7 +42,7 @@ async function say(port: number, msg: object) {
 const join = (name: unknown, code: unknown) => ({ t: 'join', name, code, token: '' });
 
 test('bad messages and broken rooms never take the server down', { timeout: 20_000 }, async () => {
-  const { child, port } = await serve();
+  const { child, port, logged } = await serve();
   const opened: WebSocket[] = [];
   const go = async (m: object) => { const r = await say(port, m); opened.push(r.ws); return r; };
   try {
@@ -91,6 +97,17 @@ test('bad messages and broken rooms never take the server down', { timeout: 20_0
     eye.ws.send(JSON.stringify({ t: 'leave' }));
     await eye.closed;
     assert.equal(safe.ws.readyState, WebSocket.OPEN);
+
+    // What went wrong is written down, with the room it was in, and a browser can say what went wrong for it.
+    const report = { t: 'report', what: 'error', where: 'promise', text: 'TypeError: x is undefined', build: 'old' };
+    safe.ws.send(JSON.stringify(report)); safe.ws.send(JSON.stringify({ t: 'sync', at: 1 }));
+    await new Promise<void>(done => safe.ws.on('message', d => { if (JSON.parse(String(d)).t === 'sync') done(); }));
+    const lines = logged(), of = (event: string) => lines.filter(l => l.event === event);
+    assert.equal(of('server.start').length, 1);
+    assert.deepEqual(of('room.crash').map(l => [l.room, l.error]), [['BAD', 'Error: rigged'], ['BYE', 'Error: rigged'], ['BYE', 'Error: rigged']]); // BYE is opened twice
+    const [said] = of('client.error');
+    assert.deepEqual([said.room, said.text, said.page, said.stale, said.level], ['AAA', report.text, 'old', true, 'error']);
+    assert.ok(lines.every(l => !JSON.stringify(l).includes('Safe')), 'nobody’s name is written down');
   } finally {
     for (const ws of opened) ws.terminate();
     child.kill();

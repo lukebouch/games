@@ -221,3 +221,19 @@ for (const game of games) test(`${game.info.name}: a spectator arriving mid-matc
   if (game.info.id === 'off-beat') assert.equal(own, null);
   if (game.info.id === 'night-shift') { assert.equal(own.role, 'spectator'); assert.deepEqual([own.posed, own.decoys, own.me], [undefined, undefined, undefined]); }
 });
+
+test('matches are written down as they start and end, without names', () => {
+  const lines: [string, string, Record<string, unknown>][] = [];
+  const room = new Room('LOG', [fake('one', [1, 8])], undefined, (level, event, fields = {}) => lines.push([level, event, fields]));
+  const a = room.join('Ann', 'ta', () => {}) as Player;
+  room.pick(a, 'one'); room.start(a);
+  for (let i = 0; i < 120; i++) room.tick();
+  (room.match as Fake).result = 'Ann wins';
+  room.tick();
+  room.toSetup(a); room.start(a); room.toSetup(a);
+  assert.deepEqual(lines.map(([, e, f]) => [e, f.matchSeconds, f.early]), [
+    ['match.start', 0, undefined], ['match.end', 2, undefined], ['match.start', 0, undefined], ['match.end', 0, true],
+  ]);
+  assert.deepEqual(lines[0][2], { room: 'LOG', game: 'one', phase: 'match', players: 1, spectators: 0, matches: 1, matchSeconds: 0, seats: 8, seated: 1, settings: { size: 1 } });
+  assert.ok(!JSON.stringify(lines).includes('Ann'));
+});

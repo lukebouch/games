@@ -70,4 +70,13 @@ export type ClientMsg =
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; data: unknown }
   | { t: 'sync'; at: number } // measures the clock difference
+  | Report
   | { t: 'leave' };
+/**
+ * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says which part of the page,
+ * `build` is the page's own. The whole message is at most 1024 characters, like any but a signal.
+ */
+export type Report = {
+  t: 'report'; what: 'error' | 'voice'; where: string; text: string; stack?: string; build: string;
+  detail?: Record<string, string | number | boolean>;
+};

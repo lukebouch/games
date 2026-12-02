@@ -8,6 +8,7 @@ import { $ } from './page.ts';
 import { replay, replaying } from './replay.ts';
 import type { Session } from './session.ts';
 import { benched } from './facts.ts';
+import { reportError } from './report.ts';
 
 const HOLD = 300, LINES = 6;
 export class Play {
@@ -59,7 +60,7 @@ export class Play {
         marks: m => { this.marks = m; this.marked(); },
       });
     } catch (e) {
-      console.error(e);
+      console.error(e); reportError(`open ${g.info.id}`, e);
       $('stage').replaceChildren(el('div', 'loading', ...trouble(`${g.info.name} couldn’t start in this browser.`, null)));
     }
   }

@@ -142,6 +142,34 @@ test('an editor who leaves for good hands over at once, and one gone before edit
   const two = setup(3); two.lap(1, 2, 3); two.until('card'); two.remove(3); two.until('edit'); assert.equal(two.m.editor, 2);
   const three = setup(2); three.lap(1, 2); three.until('card'); three.leave(1); three.leave(2); three.until('edit'); three.until('grid', 12);
 });
+test('an editor who drops while the results are up keeps their turn, for what is left of their grace', () => {
+  const dropped = (left: number, n = 3) => { const t = setup(n); t.lap(...[1, 2, 3].slice(0, n)); t.until('card'); t.run(t.m.phase.left - left); t.leave(n); t.until('edit'); return t; };
+  for (const n of [3, 1]) {
+    const { m, view, run, join, place, input, until } = dropped(2, n); assert.equal(view().editor, n);
+    run(GRACE - 2.2); join(n); run(1); assert.equal(m.editor, n);
+    place(n); assert.equal(m.used, 1);
+    input(n, { a: 'done', lap: 1 }); until('grid', 4); assert.equal(m.editor, n);
+  }
+  const late = dropped(4); assert.equal(late.m.editor, 3);
+  late.run(0.8); assert.equal(late.m.editor, 3); late.run(0.4); assert.equal(late.m.editor, 0);
+  assert.ok(late.view().events.some((e: G.GameEvent) => e.e === 'drew' && e.by === 0));
+  late.until('grid', 6);
+  const gone = dropped(2); gone.remove(3); gone.tick(); assert.equal(gone.m.editor, 0);
+});
+test('last place offline as the lap ends keeps the edit if they are back in time, and is passed over if not', () => {
+  const ended = () => { const t = setup(3); t.until('race'); t.leave(3); t.land(1, 2, 3); t.until('card'); return t; };
+  const a = ended(); assert.equal(a.m.editor, 3); a.run(1); a.join(3); a.until('edit'); assert.equal(a.m.editor, 3); a.place(3); assert.equal(a.m.used, 1);
+  const b = ended(); b.until('edit'); assert.equal(b.m.editor, 2);
+  const c = ended(); c.remove(3); c.until('edit'); assert.equal(c.m.editor, 2);
+});
+test('an editor who is out of grace as editing begins is passed over', () => {
+  const a = setup(3); a.lap(1, 2, 3); a.until('card'); a.leave(3); a.run(a.m.phase.left - 0.1); a.m.phase.left = 1; a.until('edit'); assert.equal(a.m.editor, 2);
+  // Out of it from the race, however lately they dropped again.
+  const b = setup(3); b.until('race'); b.m.phase.left = 60;
+  for (let i = 0; i < MOST; i++) { b.leave(3); b.run(1); b.join(3); b.run(0.1); }
+  b.land(1, 2, 3); b.until('card'); assert.equal(b.m.editor, 3);
+  b.run(b.m.phase.left - 1); b.leave(3); b.until('edit'); assert.equal(b.m.editor, 2);
+});
 test('leaving mid-race does not hold everyone up, and coming back gives the chicken back', () => {
   const { m, until, land, leave, join, run, p, view, tick } = setup(3);
   until('race'); run(1); leave(2); assert.ok(p(2).bird.ghost);

@@ -223,3 +223,28 @@ test('dropping again and again holds nobody up for long', () => {
   for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; p(2).bird.y = 20; tick(); }
   assert.ok(off / 60 > MOST - 0.5 && off / 60 < MOST + 2, `${off / 60}`);
 });
+test('back on the grid, or before a lap nobody was there for has started, they run it', () => {
+  for (const n of [1, 2]) for (const left of [2.5, 0.1, -3]) {
+    const { m, until, lap, run, leave, join, p, tick } = setup(n);
+    lap(...[1, 2].slice(0, n)); until('edit'); for (let id = 1; id <= n; id++) leave(id);
+    run(GRACE + 0.1); until('grid'); assert.equal(p(1).bird.life, 'out');
+    run(G.GRID - left); join(1);
+    assert.deepEqual([p(1).bird.life, p(1).bird.ghost, p(1).bird.y], ['run', false, C.START]);
+    if (left > 0) assert.ok(m.phase.is('grid'));
+    until('race'); run(1); assert.ok(m.phase.is('race') && p(1).bird.y > C.START);
+    if (n > 1) { join(2); tick(); assert.equal(p(2).bird.life, 'out'); }
+  }
+});
+test('a lap is lined up for those who may yet be back, whoever else comes, but not for those who took too long', () => {
+  for (const when of ['edit', 'grid'] as const) for (const other of [false, true]) {
+    const { m, until, lap, run, leave, join, p } = setup(3);
+    lap(1, 2, 3); until('edit'); until('grid'); lap(1, 2, 3); until(when);
+    if (when === 'edit') { m.phase.left = 0.5; m.editor = 1; assert.ok(m.phase.is('edit')); (m as any).ended = true; } else m.phase.left = 1;
+    leave(2); until('grid'); if (other) join(9);
+    assert.deepEqual([p(2).bird.life, p(2).bird.ghost], ['run', true]);
+    m.phase.left = Math.min(m.phase.left, 2); until('race'); run(0.5); join(2); run(0.5);
+    assert.ok(m.phase.is('race')); assert.deepEqual([p(2).bird.life, p(2).bird.ghost], ['run', false]);
+  }
+  const late = setup(2); late.lap(1, 2); late.until('card'); late.leave(2); late.until('race'); late.run(1); late.join(2); late.run(0.1);
+  assert.equal(late.p(2).bird.life, 'out'); late.land(1); assert.equal(late.m.phase.name, 'card');
+});

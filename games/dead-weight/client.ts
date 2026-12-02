@@ -6,7 +6,7 @@ import { levels } from './levels/index.ts';
 import { HIVIS, INK, PAPER, paintBelts, paintCourse, paintLoad, paintMover, paintPart, paintRope } from './board.ts';
 import { tutorial } from './tutorial.ts';
 import art from './art.svg';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { TICK } from '../../shared/protocol.ts';
 import * as A from '../../shared/client/audio.ts';
 import { pen } from '../../shared/client/draw.ts';
 import { Floats, Particles, Shake } from '../../kit/canvas/fx.ts';

@@ -3,7 +3,7 @@ import * as M from './mine.ts';
 import * as P from './physics.ts';
 import { glint, oreSprite, paintCart, paintMiner, paintOperator } from './folk.ts';
 import { Dark, World, paintCageBack, paintCageFront, paintPithead, paintSky, paintWater, type Eye, type Lamp } from './scene.ts';
-import { COLORS, TICK, type Settings } from '../../shared/protocol.ts';
+import { COLORS, type Settings } from '../../shared/protocol.ts';
 import { along, film, ramp, type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
 
 // A little mountain of its own, with the real rules.

@@ -27,7 +27,7 @@ deliver(game, match, id, data): void   // what the room does with an input: pars
 - `rules.ts` must export `INFO` and load without the DOM: the build runs it to make the manifest.
 - Take `a` and `seq` off a control before `inbox.push`: controls are spread into views.
 
-Own is what `viewFor` returns, for spectators too. An off-beat heartbeat (`{}` or nothing) counts as news, so a game like that gives its own `Parse`.
+Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing) counts as news, so a game like that gives its own `Parse`.
 
 ### `kit/validate.ts` (Zod, server only)
 
@@ -37,7 +37,7 @@ messages({ a: shape }): Parse<Out>    // told apart by `a`; {} for a kind with n
 type Parsed<typeof parser>
 // forgive: wrong or missing becomes nothing pressed
 step                 // -1 | 0 | 1, else 0 (typed as number)
-axis(per)            // -1..1 to the nearest 1/per; out of range becomes 0   (short-circuit: 16)
+axis(per)            // -1..1 to the nearest 1/per; out of range becomes 0
 stick(per)           // the same, but out of range is clamped                 (hand-me-downs: 10, repo-derby: 100)
 flag                 // only true is true
 aim                  // finite number, else null
@@ -77,12 +77,12 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
   snap(bodies, t, ack, going)   send(k, keep): k & { seq }   run(sent): H[]
 ```
 
-- Pecking-order, repo-derby, short-circuit and hand-me-downs: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
+- Pecking-order, repo-derby and hand-me-downs: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
 - Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
 - Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Last Cage Up doesn't send at all when full. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
 - Repo Derby: `new Inbox(P.IDLE, (next, skipped) => ({ ...next, f: next.f || skipped.f }))`.
-- Smooth by game: short-circuit wraps as it comes. repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`, hand-me-downs `angle: (o, w, c) => o + angle(w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. last-cage-up forgets its offset while riding. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
+- Smooth by game: repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`, hand-me-downs `angle: (o, w, c) => o + angle(w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. last-cage-up forgets its offset while riding. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
 - `paintball/inbox.ts` and Last Cage Up's Inbox stay as they are.
 
 ### `kit/robots.ts`, `kit/match`
@@ -121,7 +121,7 @@ class Events<E>(most = 80): add(e)  must(...e)  latest(e)  take(): E[]  size
 - Make Seats in the constructor, after whatever its `make` reads.
 - `connected(id)` is false for robots, so `!connected(id)` is "a robot drives". `here(id)` counts robots in.
 - A race that restarts the same song at once is not `shift`, which waits for the bar line.
-- Seats decides nothing about when. Policies: take over at once (short-circuit, last-cage-up: give `take`), wait (hand-me-downs: call `newcomer` when the waiting is over), or replace (paintball, repo-derby: `drop` then `add`).
+- Seats decides nothing about when. Policies: take over at once (last-cage-up: give `take`), wait (hand-me-downs: call `newcomer` when the waiting is over), or replace (paintball, repo-derby: `drop` then `add`).
 - `hand` runs after the seat has its new id and color. Move whatever else is filed under the old id there. `newcomer` trades colors with the robot taken over.
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
@@ -147,10 +147,9 @@ eased(points, column?): f   table(n, cell, f): { values, at }   read(values, cel
 
 To the last digit, on every track there is:
 
-- short-circuit: `new Loop(sample(knots.map(k => [k[0], k[1], k[2] ?? 0, k[3] ?? half]), [centripetal, centripetal, eased, eased]), 1.5)`, `scan(x, y)` or `scan(x, y, Math.round(near / step), 4)`.
 - hand-me-downs: `us` made by `for (let u = 0; u < 1; u += 0.01)`, then `new Loop(soften(sample(path, [uniform, uniform, straight], us), 26, 2), 2)`, `walk(x, y, from)`, `scan` when there is no hint (wrap what it returns).
 - repo-derby: `new Loop(sample(path, [uniform, uniform, uniform]), 1)`, `walk(x, y, from, 60)`. It keeps its own TX and TY, and reads with `seek(s, s - Math.floor(s / length) * length)`. Its `gap(t, a, b)` is `loop.gap(b, a)`.
-- Grids: short-circuit `{ start: -3, row: 4.1, wide: 2, apart: 4, stagger: 1.2 }`, hand-me-downs `{ start: -5, row: 8, wide: 2, apart: 2 * half, stagger: 4 }`, repo-derby `{ start: -5, row: 7, wide: 4, apart: 3.2, center: true }`.
+- Grids: hand-me-downs `{ start: -5, row: 8, wide: 2, apart: 2 * half, stagger: 4 }`, repo-derby `{ start: -5, row: 7, wide: 4, apart: 3.2, center: true }`.
 - Courses: pecking-order `table(n, 0.5, eased(edge, column))`.
 - `scan` gives a sample outside 0..n on purpose. Wrapping it moves the last digit.
 - What is left to a game: refining what `scan` or `walk` found, ramps, zones, walls and rises in the ground.

@@ -140,7 +140,7 @@ test('tables joining up keep partners together, whoever else has to move', () =>
   assert.equal(b.seats.length, 4); assert.equal(G.partnerOf(at(3)), at(6)); assert.ok(at(1) >= 0 && at(2) >= 0);
 });
 test('there is always a seat for whoever is standing, up to eight', () => {
-  const { m, come, at, people } = setup(4);
+  const { m, come, at } = setup(4);
   deliver(chessClub, m, 1, { a: 'sit', seat: -1 }); come(5); assert.ok(at(5) >= 0); assert.equal(at(1), -1);
   assert.equal(m.seats.length, 8); deliver(chessClub, m, 1, { a: 'sit', seat: m.seats.findIndex(s => !s.id) }); assert.ok(at(1) >= 0);
   const c = setup(4, { mode: G.CHESS }); for (const id of [1, 2, 3, 4]) c.input(id, { a: 'sit', seat: -1 });

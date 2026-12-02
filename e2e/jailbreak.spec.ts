@@ -83,18 +83,27 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 390, height: 844 }
     }
     throw new Error(`couldn’t look there: ${JSON.stringify(sent(g).at(-1))}`);
   };
-  // The finger stays on the stick until the server says it's far enough: one swipe at a time overshoots the door to the farm on a slow machine.
-  const walk = async (ok: () => boolean) => {
-    const r = (await g.page.locator('#stage').boundingBox())!, at = (x: number, y: number) => ({ x: Math.round(r.x + r.width * x), y: Math.round(r.y + r.height * y) });
-    const cdp = await g.ctx.newCDPSession(g.page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
-    await touch('touchStart', at(0.15, 0.75));
-    for (let i = 1; i <= 5; i++) await touch('touchMove', at(0.15, 0.75 - 0.13 * i / 5));
-    try { await told(g, ok, 'walked there', 40_000); } finally { await touch('touchEnd'); await cdp.detach(); }
-    await told(g, () => !sent(g).at(-1).dy, 'stopped');
+  // Short pushes on the stick, each watched to a stop and then put right: a slow machine lets go of a held stick late, past the door to the farm.
+  const still = async () => {
+    await told(g, () => !sent(g).at(-1).dx && !sent(g).at(-1).dy, 'stopped');
+    let was = '';
+    await expect.poll(() => { const p = me(g), now = `${p.x},${p.y}`, same = now === was; was = now; return same; }, { message: 'came to a stop', intervals: [300], timeout: 20_000 }).toBe(true);
   };
-  await walk(() => me(g).y < 42.6);
+  const walk = async (along: () => number, lo: number, hi: number) => {
+    for (let i = 0; i < 30; i++) {
+      await still();
+      const off = (lo + hi) / 2 - along();
+      if (along() >= lo && along() <= hi) return;
+      // The stick pushed `px` of its 48 goes that much of full speed, 5.2 m/s: slower the nearer it gets, so each push misses by less.
+      const r = (await g.page.locator('#stage').boundingBox())!, px = Math.max(14, Math.min(48, Math.abs(off) * 6));
+      await finger(g, [0.15, 0.75], [0.15, 0.75 - Math.sign(off) * px / r.height], Math.min(3000, Math.abs(off) / (5.2 * px / 48) * 700));
+    }
+    throw new Error(`couldn’t walk there: ${JSON.stringify(me(g))}`);
+  };
+  // The door to the farm is from 40 to 44 down.
+  await walk(() => -me(g).y, -43, -41);
   await face(Math.PI / 2, 0.6);
-  await walk(() => me(g).x > 21.6);
+  await walk(() => me(g).x, 21.6, 24);
   const at = me(g), far = (c: { x: number; y: number }) => Math.hypot(c.x - at.x, c.y - at.y);
   const crop = CROPS.filter(c => far(c) > 1.2).sort((a, b) => far(a) - far(b))[0];
   await face(Math.atan2(crop.x - at.x, crop.y - at.y), Math.atan2(1.3, far(crop)));

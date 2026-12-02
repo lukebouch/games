@@ -87,10 +87,11 @@ let id = '';
 /**
  * Tells the page which build it is, and leaves the same where the server reads it (shared/server/web.ts). Nobody is served that file.
  * Also when it was built, which the lobby shows as when the games were last updated. Docker reuses a build whose files haven't changed, so a deploy without changes keeps its time.
+ * BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
  */
 const build: Plugin = {
   name: 'build-id',
-  async config(_config, { command }) { id = command === 'build' ? await buildId() : ''; return { define: { __BUILD__: JSON.stringify(id), __BUILT__: JSON.stringify(command === 'build' ? Date.now() : 0) } }; },
+  async config(_config, { command }) { id = command === 'build' ? await buildId() : ''; return { define: { __BUILD__: JSON.stringify(id), __BUILT__: JSON.stringify(command === 'build' ? Number(process.env.BUILT_AT || Date.now()) : 0) } }; },
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'build.txt', source: id }); },
 };
 

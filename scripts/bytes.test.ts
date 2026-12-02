@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { constants, createDeflateRaw } from 'node:zlib';
+import { fromHtml, staticImports } from './bytes/load.ts';
+import { deflater, fieldBytes, percentile, sum, utf8 } from './bytes/wire.ts';
+
+test('the parts of a view add up to the whole of it', () => {
+  const view = { tick: 3, players: [{ id: 1, p: [1, 2, 3] }, { id: -1, bot: 'Chalk' }], events: [], name: 'Lé' }, own = { ack: 9 };
+  const s = JSON.stringify({ t: 'view', view, own }), parts = fieldBytes(view, new Map(), 'view.');
+  fieldBytes(own, parts, 'own.');
+  assert.deepEqual([...parts.keys()].sort(), ['own.ack', 'own.{}', 'view.events', 'view.name', 'view.players.[]', 'view.players.bot', 'view.players.id', 'view.players.p', 'view.tick', 'view.{}']);
+  assert.equal(parts.get('view.players.p'), 7);
+  assert.equal(sum([...parts.values()]) + utf8('{"t":"view","view":,"own":}'), utf8(s));
+});
+
+test('deflating by hand matches a stream flushed after each message', async () => {
+  const messages = ['{"t":"view","view":{"x":1}}', '{"t":"view","view":{"x":1}}', '{"t":"room","room":{"phase":"match"}}'];
+  const d = deflater(), mine = messages.map(d);
+  const z = createDeflateRaw(), theirs: number[] = [];
+  let got = 0;
+  z.on('data', (c: Buffer) => { got += c.length; });
+  for (const m of messages) await new Promise<void>(done => { z.write(m); z.flush(constants.Z_SYNC_FLUSH, () => { theirs.push(got - 4); got = 0; done(); }); });
+  assert.deepEqual(mine, theirs);
+  assert.ok(mine[1] < mine[0]); // the second is mostly a back-reference
+});
+
+test('percentiles are nearest-rank', () => {
+  assert.equal(percentile([5, 1, 4, 2, 3], 95), 5);
+  assert.equal(percentile(Array.from({ length: 100 }, (_, i) => i + 1), 95), 95);
+  assert.equal(percentile([], 95), 0);
+});
+
+test('first load follows the page head and static imports, never import()', () => {
+  const html = '<script type="module" crossorigin src="./assets/index-a.js"></script><link rel="stylesheet" href="./assets/index-b.css"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="./assets/home.png"><link rel="preload" as="font" href="./assets/f.woff2">';
+  assert.deepEqual(fromHtml(html), ['assets/index-a.js', 'assets/index-b.css', 'assets/f.woff2']);
+  assert.deepEqual(staticImports('import{a as b}from"./x-1.js";import"./y-2.js";const c=()=>import("./z-3.js")', 'assets/index-a.js'), ['assets/x-1.js', 'assets/y-2.js']);
+});

@@ -22,7 +22,7 @@ import { placeOf, ranked } from '../../kit/match/standings.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
 import { el } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { Card, Countdown, Intro, Meter, Scores, h } from '../../kit/ui/parts.ts';
+import { Card, Countdown, Intro, Meter, Scores } from '../../kit/ui/parts.ts';
 
 const HINT = { keys: 'Run with WASD or arrows. Space dashes.', pad: 'Run with the left stick. A dashes.', touch: 'Drag on the left to run. Tap Dash to dash.' };
 

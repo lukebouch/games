@@ -25,6 +25,7 @@ function page() {
     open: () => { const f = fake(); socks.push(f); return f; },
     now: () => 5, later: (run, ms) => { due.push([run, ms]); },
     tokens: { get: c => kept.get(c) ?? '', set: (c, t) => { kept.set(c, t); } },
+    tv: { key: () => 'k', get: () => kept.get('tv') ?? '', set: c => { kept.set('tv', c); } },
     clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
   }, {
     changed: () => log.push('changed'), entered: () => log.push('entered'), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
@@ -160,4 +161,23 @@ test('what follows from a room', () => {
   assert.ok(canHandOver({ room: r, id: 1 }) && !canHandOver({ room: r, id: 2 }) && !canHandOver({ room: { ...r, phase: 'match' }, id: 1 }));
   assert.ok(!canHandOver({ room: room({ players: [person(1), person(2, false)] }), id: 1 }));
   assert.ok(moved(null, r) && !moved(r, { ...r, spectators: 3 }) && moved(r, { ...r, matches: 1 }) && moved(r, { ...r, phase: 'setup' }) && moved(r, { ...r, game: 'x' }));
+});
+test('a TV asks for its old code, shows rooms it is sent, and never gives up on the server', () => {
+  const p = page();
+  p.kept.set('tv', 'WXYZ');
+  p.s.showTv();
+  p.sock().opens();
+  assert.deepEqual(p.sock().said, [{ t: 'tv', key: 'k', tv: 'WXYZ', code: '' }]);
+  p.sock().hears({ t: 'tv', tv: 'ABCD' });
+  assert.deepEqual([p.s.tv, p.kept.get('tv'), p.s.code, p.s.joined, p.s.spectating, p.s.id], ['ABCD', 'ABCD', '', true, true, SPECTATOR]);
+  p.sock().hears({ t: 'watching', code: 'ROO' });
+  assert.equal(p.s.code, 'ROO');
+  // Whatever goes wrong, it stays a TV.
+  p.sock().hears({ t: 'error', text: 'That room has too many spectators.' });
+  assert.deepEqual([p.s.joined, p.s.notice], [true, 'That room has too many spectators.']);
+  p.s.leave();
+  assert.deepEqual([p.sock().said.at(-1), p.s.joined], [{ t: 'leave' }, true]);
+  for (let i = 0; i < 20; i++) { p.sock().dies(); p.wait(); p.sock().opens(); }
+  assert.deepEqual(p.sock().said, [{ t: 'tv', key: 'k', tv: 'ABCD', code: 'ROO' }]);
+  assert.equal(p.log.includes('left'), false);
 });

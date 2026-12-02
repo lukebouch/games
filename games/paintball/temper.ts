@@ -18,6 +18,8 @@ export const SKILLS: Skill[] = [
 
 /** Each is 0 to 1, a half being usual, except `knack`. */
 export type Temper = {
+  /** The sort of player they are, which most of the rest leans towards. */
+  style: Style;
   /** Pushes, stays out in the open, takes a hit as a reason to fight. */
   bold: number;
   /** Waits, holds a spot, takes the careful shot. */
@@ -51,11 +53,32 @@ export type Temper = {
   grenades: number; sentries: number;
 };
 const KEYS = ['bold', 'patient', 'steady', 'quick', 'jumpy', 'restless', 'spray', 'eager', 'tidy', 'range', 'high', 'under', 'company', 'sly', 'grenades', 'sentries'] as const;
+type Key = typeof KEYS[number];
 
-/** A new robot's temper. Jumpy ones are seldom also bold. */
-export function temperOf(rnd: () => number): Temper {
-  const t = { knack: rnd() + rnd() - 1 } as Temper;
-  for (const k of KEYS) t[k] = rnd();
+/** Sorts of player. Leaning each trait the same way, rather than each by chance, is what makes one robot play visibly unlike another. A Wildcard is anyone. */
+export const STYLES = ['Rusher', 'Anchor', 'Lurker', 'Support', 'Marksman', 'Wildcard'] as const;
+export type Style = typeof STYLES[number];
+const LEANS: Record<Style, Partial<Record<Key, number>>> = {
+  /** Straight at people, on the move, trigger held down. */
+  Rusher: { bold: 0.88, patient: 0.12, restless: 0.85, spray: 0.8, eager: 0.75, range: 0.15, jumpy: 0.2, sly: 0.3, company: 0.3, tidy: 0.3, grenades: 0.65 },
+  /** Picks a spot and holds it. */
+  Anchor: { patient: 0.88, bold: 0.3, steady: 0.75, restless: 0.15, spray: 0.3, range: 0.6, high: 0.65, sentries: 0.85, tidy: 0.8, sly: 0.2 },
+  /** The long way round, to come at people from the side. */
+  Lurker: { sly: 0.92, patient: 0.55, bold: 0.45, restless: 0.35, spray: 0.35, quick: 0.65, under: 0.65, company: 0.08, grenades: 0.55 },
+  /** Sticks with a teammate and backs them up. */
+  Support: { company: 0.92, tidy: 0.75, patient: 0.5, bold: 0.45, steady: 0.55, grenades: 0.75, sentries: 0.65, sly: 0.2 },
+  /** Far off and careful. */
+  Marksman: { range: 0.92, steady: 0.85, patient: 0.75, spray: 0.1, high: 0.7, restless: 0.2, eager: 0.3, bold: 0.35, company: 0.25 },
+  Wildcard: {},
+};
+/** How far a trait strays from its style's lean. */
+const STRAY = 0.5;
+
+/** A new robot's temper, of a style chosen by chance unless given. Jumpy ones are seldom also bold. */
+export function temperOf(rnd: () => number, style: Style = STYLES[Math.floor(rnd() * STYLES.length)]): Temper {
+  const lean = LEANS[style];
+  const t = { style, knack: rnd() + rnd() - 1 } as Temper;
+  for (const k of KEYS) { const u = rnd(), l = lean[k]; t[k] = l === undefined ? u : clamp(l + (u - 0.5) * STRAY, 0, 1); }
   t.jumpy = clamp(t.jumpy - (t.bold - 0.5) * 0.4, 0, 1);
   return t;
 }
@@ -87,8 +110,12 @@ export class Mood {
   hot = 0;
   /** Who splatted them last, or 0. */
   by = 0;
-  tick() { this.shaken *= 0.994; this.sore *= 0.9985; }
+  /** Splatted again and again without splatting anyone, and playing recklessly for it. Fades over a minute or so, and a splat of their own soon mends it. */
+  tilt = 0;
+  tick() { this.shaken *= 0.994; this.sore *= 0.9985; this.tilt *= 0.9998; }
+  /** Out, having splatted `got` this life. The jumpy tilt quicker and the steady slower. */
+  out(t: Temper, got: number) { this.tilt = got ? this.tilt * 0.4 : Math.min(1, this.tilt + 0.25 + 0.2 * t.jumpy - 0.15 * t.steady); }
 }
 
 /** How ready they are to push and stand in the open just now: who they are and what they feel. */
-export const daring = (t: Temper, m: Mood) => clamp(t.bold + 0.25 * m.hot - 0.3 * m.shaken * t.jumpy + 0.5 * m.sore * off(t.bold), 0, 1);
+export const daring = (t: Temper, m: Mood) => clamp(t.bold + 0.25 * m.hot - 0.3 * m.shaken * t.jumpy + 0.5 * m.sore * off(t.bold) + 0.35 * m.tilt, 0, 1);

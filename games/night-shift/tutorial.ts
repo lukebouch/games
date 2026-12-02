@@ -89,7 +89,7 @@ export function tutorial(s: G.Settings): Tutorial {
       ] },
       { title: 'Being the guard', steps: [
         { title: 'You see only what’s lit', text: 'Aim the flashlight with the mouse. You can only see raccoons that are in the beam or in the small glow around you. All other raccoons are invisible. The museum’s walls block the light.', picture: beam(s.beam) },
-        { title: 'Grab', text: `Click or press [Space] when a raccoon is right in front of you. You are only a little faster than the raccoons, so try to get in front of them and block their way. You can reach ${G.GRAB_THIEF} square to grab a raccoon. You can reach ${G.GRAB_STATUE} squares to grab something on a plinth.`, picture: grab },
+        { title: 'Grab', text: `Click or press [Space] when a raccoon is right in front of you. You are only a little faster than the raccoons, so try to get in front of them and block their way. You can reach ${G.GRAB_THIEF} squares to grab a raccoon. You can reach ${G.GRAB_STATUE} squares to grab something on a plinth.`, picture: grab },
         { title: 'Which statue is breathing?', text: 'Real statues never move or change. Remember which plinths were empty. Remember which way each statue was facing. If there is one more statue than last time, it is a raccoon.', picture: lookout },
         { title: 'Don’t grab real art', text: `If you grab a real statue${s.decoys ? ' or a decoy' : ''}, you are stunned for ${G.STUN} seconds and your light goes out. Everyone hears it happen.`, picture: fooled },
         ...(s.lights ? [{ title: 'Room lights', text: `Press [E] or right click to light up the whole room you are in for ${G.LIGHTS} seconds. You can do this once every ${G.LIGHTS_COOL} seconds.`, picture: lights }] : []),

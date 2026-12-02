@@ -37,7 +37,8 @@ function ready(f: Feature): Ready {
   } else if (f.kind === 'ridge') reach = of(f, 'l') / 2 + of(f, 'w');
   else if (ROUND.includes(f.kind)) reach = f.kind === 'lake' ? Math.max(of(f, 'w'), of(f, 'd')) / 2 + 60 : of(f, 'r') * 1.2;
   else if (f.kind === 'village') reach = of(f, 'r') + 12;
-  else if (f.kind === 'forest' || f.kind === 'crops' || f.kind === 'mesa') reach = Math.hypot(of(f, 'w'), of(f, 'd')) / 2 + 12;
+  else if (f.kind === 'forest' || f.kind === 'crops' || f.kind === 'mesa' || f.kind === 'towers') reach = Math.hypot(of(f, 'w'), of(f, 'd')) / 2 + 12;
+  else if (f.kind === 'bridge') reach = of(f, 'l') / 2 + 12;
   return { ...f, reach, cx, cz, pts };
 }
 const local = (f: Feature, x: number, z: number): Pt => spin(x - f.x, z - f.z, (4 - f.turn) % 4);
@@ -52,9 +53,55 @@ function offLine(pts: Pt[], x: number, z: number) {
 }
 // ---- What is built on it
 
-export type Block = { w: number; h: number; d: number; c: string; x: number; y: number; z: number };
+/** `glow` is lit from within, like a window at night. */
+export type Block = { w: number; h: number; d: number; c: string; x: number; y: number; z: number; glow?: boolean };
 const WALLS = ['#f4ecd6', '#f2d9a8', '#e9c9b1', '#dfe4e0', '#e8d7c3'], ROOFS = ['#c4503c', '#a8573f', '#b96a3e', '#5f7f9c', '#8c5a35'];
-type Put = (w: number, h: number, d: number, c: string, x: number, y: number, z: number) => void;
+type Put = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, glow?: boolean) => void;
+const STONES = ['#b9b2a4', '#a8a39a', '#c9c2b2', '#8f96a0', '#7f93a8', '#9aa7b4', '#6d7682'], GLASS = ['#3c4a5c', '#2f3a48', '#4d6178', '#45535f'], BRICKS = ['#a2624c', '#8e4f3c', '#9a6a4c', '#b9805f', '#c9b48f'];
+/** A city block of towers, w by d, some of them old brick ones with a tank on the roof. The farther off, the plainer. */
+function towers(b: Put, w: number, d: number, tall: number, far: number, at: (n: number) => number) {
+  const lot = 24 + far * 0.08, nx = Math.max(1, Math.min(5, Math.round(w / lot))), nz = Math.max(1, Math.min(5, Math.round(d / lot))), lw = w / nx, ld = d / nz;
+  const plain = far > 260, bare = far > 460, F = 3.6;
+  /** One storey after another of a block, with bands of glass, piers between its windows, and some lit. */
+  const body = (W: number, H: number, D: number, c: string, glass: string, x: number, y: number, z: number, n: number) => {
+    b(W, H, D, c, x, y, z);
+    const step = bare ? F * 4 : plain ? F * 2 : F;
+    for (let u = Math.max(y, 0) + 1.2; u < y + H - 1.4; u += step) b(W + 0.12, 1.6, D + 0.12, glass, x, u, z);
+    if (!plain) {
+      for (let i = 1, k = Math.max(2, Math.round(W / 4)); i < k; i++) b(0.5, H - 0.6, D + 0.24, c, x - W / 2 + i * W / k, y + 0.3, z);
+      for (let i = 1, k = Math.max(2, Math.round(D / 4)); i < k; i++) b(W + 0.24, H - 0.6, 0.5, c, x, y + 0.3, z - D / 2 + i * D / k);
+    }
+    if (bare) return;
+    for (let i = 0; i < Math.min(12, H / 6); i++) {
+      const r = at(n + i * 3), side = Math.floor(r * 4), u = Math.floor(at(n + i * 3 + 1) * Math.max(1, (H - 3) / step)) * step + Math.max(y, 0) + 1.2, along = (at(n + i * 3 + 2) - 0.5) * 0.7, l = 2 + r * 2;
+      if (u > y + H - 2) continue;
+      if (side < 2) b(0.08, 1.4, l, '#ffe2a0', x + (side ? 1 : -1) * (W / 2 + 0.1), u + 0.1, z + along * D, true);
+      else b(l, 1.4, 0.08, '#ffe2a0', x + along * W, u + 0.1, z + (side === 2 ? 1 : -1) * (D / 2 + 0.1), true);
+    }
+  };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const n = (i * 7 + j) * 40, r = at(n), x = -w / 2 + lw * (i + 0.5), z = -d / 2 + ld * (j + 0.5), W = Math.max(6, lw - 3 - at(n + 1) * 4), D = Math.max(6, ld - 3 - at(n + 2) * 4);
+    if (r < 0.3) {
+      // Old brick, with a water tower.
+      const H = 12 + Math.floor(at(n + 3) * 6) * 3, c = BRICKS[Math.floor(at(n + 4) * BRICKS.length)];
+      body(W, H, D, c, '#3a3f4c', x, -3, z, n + 5); b(W + 0.4, 0.8, D + 0.4, '#8f8a80', x, H - 3, z);
+      if (at(n + 6) > 0.35 && !plain) { for (const s of [-1, 1]) for (const t of [-1, 1]) b(0.3, 2.4, 0.3, '#2a2b30', x + s * 1.2, H - 2.2, z + t * 1.2); b(3, 2.8, 3, '#8a5a36', x, H + 0.2, z); b(3.4, 0.6, 3.4, '#5b3a22', x, H + 3, z); b(2, 0.6, 2, '#5b3a22', x, H + 3.6, z); }
+      continue;
+    }
+    // Taller the farther out, and some much taller still, in tiers with a spire on the tallest.
+    const H = 22 + tall * (0.2 + 0.8 * at(n + 3) ** 2), c = STONES[Math.floor(at(n + 4) * STONES.length)], g = GLASS[Math.floor(at(n + 5) * GLASS.length)];
+    const tiers = H > 120 ? 3 : H > 65 ? 2 : 1;
+    let y = -3, k = 1;
+    for (let t = 0; t < tiers; t++) {
+      const h = t === tiers - 1 ? H + 3 - (y + 3) : (H + 3) * (t ? 0.25 : 0.55);
+      body(W * k, h, D * k, c, g, x, y, z, n + 10 + t * 50);
+      y += h; k *= 0.72;
+      b(W * k / 0.72 + 0.3, 0.7, D * k / 0.72 + 0.3, c, x, y - 0.3, z);
+    }
+    if (tiers === 3) { b(2.4, 8, 2.4, c, x, y, z); b(0.5, 18, 0.5, '#d0d4da', x, y + 8, z); }
+    else b(W * k * 0.5, 3, D * k * 0.4, '#8d929a', x, y, z);
+  }
+}
 /** A house by the middle of its floor, with a stepped roof along its longer side. */
 function house(b: Put, x: number, z: number, w: number, d: number, h: number, wall: string, roof: string, chimney = true) {
   b(w, h + 3, d, wall, x, -3, z); b(w + 0.2, 3.4, d + 0.2, '#8f8a80', x, -3, z);
@@ -87,7 +134,7 @@ function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, ti
 }
 /** What a feature builds, round 0, 0 on ground at 0. `ground` is how high the land is at a place, for what spreads over it. */
 export function boxesOf(f: Feature, ground: (x: number, z: number) => number = () => 0): Block[] {
-  const out: Block[] = [], b: Put = (w, h, d, c, x, y, z) => { out.push({ w, h, d, c, x, y, z }); }, v = f.v;
+  const out: Block[] = [], b: Put = (w, h, d, c, x, y, z, glow) => { out.push(glow ? { w, h, d, c, x, y, z, glow } : { w, h, d, c, x, y, z }); }, v = f.v;
   const at = (n: number) => hash(Math.round(f.x) + n * 7, Math.round(f.z) - n * 13, 5);
   switch (f.kind) {
     case 'village': {
@@ -193,6 +240,20 @@ export function boxesOf(f: Feature, ground: (x: number, z: number) => number = (
       for (let x = -l / 2 + 6; x < l / 2; x += 13) { b(2, h + 24, 3.6, '#a4764a', x, -24, 0); b(6, 1.6, 4, '#8a5f3c', x, h - 1.6, 0); b(10, 0.8, 0.5, '#8a5f3c', x + 1, h * 0.5, 0); }
       break;
     }
+    case 'towers': towers(b, v.w as number, v.d as number, v.tall as number, Math.hypot(f.x, f.z), at); break;
+    case 'bridge': {
+      // A suspension bridge along x, its deck h up, coming down to the streets at its ends.
+      const l = v.l as number, h = v.h as number, R = 22, top = h + 34, cable = (u: number) => Math.abs(u) > l * 0.3 ? top - (top - h - 1) * Math.min(1, (Math.abs(u) - l * 0.3) / (l * 0.2)) : h + 2 + (top - h - 2) * (u / (l * 0.3)) ** 2;
+      for (let u = -l / 2; u < l / 2; u += 2) { const y = Math.min(h, (l / 2 - Math.abs(u + 1)) * h / R); b(2, 1.4, 14, '#6f6a62', u + 1, y - 1.4, 0); b(2, 0.1, 11, '#4a4d55', u + 1, y, 0); for (const s of [-1, 1]) b(2, 1, 0.3, '#8f8a80', u + 1, y, s * 6.6); }
+      for (const t of [-1, 1]) {
+        const u = t * l * 0.3;
+        for (const s of [-1, 1]) b(2.6, top + 14, 2.6, '#9c958a', u, -12, s * 6.6);
+        for (const y of [h + 8, top - 4]) b(2.4, 2, 15.8, '#9c958a', u, y, 0);
+        b(2.4, 3, 15.8, '#9c958a', u, top - 0.5, 0);
+      }
+      for (let u = -l / 2 + 1; u < l / 2; u += 2) for (const s of [-1, 1]) { b(2.1, 0.45, 0.45, '#5f6874', u, cable(u), s * 6.6); if (Math.abs(u) < l * 0.3 && Math.round(u + l) % 6 === 1) b(0.12, cable(u) - h, 0.12, '#5f6874', u, h, s * 6.6); }
+      break;
+    }
     case 'balloon': {
       const c = v.c as string, y = v.h as number, w = [4, 8, 11, 12, 12, 10.5, 7.5, 4];
       w.forEach((s, i) => b(s, 2.1, s, i % 2 ? '#fff6e0' : c, 0, y + 6 + i * 2, 0));
@@ -218,7 +279,9 @@ export class Country {
     // What is off to a side keeps its distance from the fence, whatever size the map is.
     const out = (v: number, half: number, as: number) => (Math.abs(v) <= as ? v * half / as : v + Math.sign(v) * (half - as));
     const at = ([x, z]: Pt): Pt => [out(x, this.w, 63), out(z, this.d, 55)];
-    this.all = [...p.features, ...this.creeks(w)].map(f => { const [x, z] = at([f.x, f.z]); return ready(f.kind === 'river' || f.kind === 'road' ? { ...f, v: f.v.own ? f.v : { ...f.v, course: (f.v.course as Pt[]).map(at) } } : { ...f, x, z }); });
+    // A block of towers beside a narrower field is narrower too.
+    const fit = (f: Feature): Feature => f.kind !== 'towers' ? f : { ...f, v: { ...f.v, w: of(f, 'w') * (Math.abs(f.x) <= 63 ? Math.min(1, this.w / 63) : 1), d: of(f, 'd') * (Math.abs(f.z) <= 55 ? Math.min(1, this.d / 55) : 1) } };
+    this.all = [...p.features, ...this.creeks(w)].map(f => { const [x, z] = at([f.x, f.z]); return ready(f.kind === 'river' || f.kind === 'road' ? { ...f, v: f.v.own ? f.v : { ...f.v, course: (f.v.course as Pt[]).map(at) } } : { ...fit(f), x, z }); });
     for (const f of this.all) if (f.kind in PADS) {
       const r = f.kind === 'village' ? of(f, 'r') * 0.9 : PADS[f.kind];
       this.pads.push({ x: f.x, z: f.z, r, y: Math.max(this.ground.water + 1.5, Math.round(this.smooth(f.x, f.z))) });
@@ -250,6 +313,7 @@ export class Country {
       case 'valley': return k * (smooth(8, 90, D) * 26 * Math.max(0, fbm(x / 95, z / 95, s) - 0.3) + smooth(240, 560, D) * (14 + 120 * ridged(x / 260, z / 260, s + 9) ** 1.4));
       case 'alpine': { const south = smooth(-0.1, 0.8, z / (Math.hypot(x, z) || 1)); return k * (smooth(8, 70, D) * 14 * Math.max(0, fbm(x / 60, z / 60, s) - 0.28) + smooth(60, 340, D) * (1 - 0.72 * south) * (22 + 190 * ridged(x / 230, z / 230, s + 5) ** 1.35)); }
       case 'canyon': { const n = fbm(x / 120, z / 120, s) - 0.06 + 0.2 * smooth(60, 340, D), e = smooth(40, 120, D); return k * e * (smooth(0.54, 0.56, n) * 10 + smooth(0.60, 0.62, n) * 15 + smooth(0.67, 0.69, n) * 18 + smooth(0.74, 0.76, n) * 20) + smooth(8, 40, D) * 2.6 * noise(x / 24, z / 24, s + 3); }
+      case 'city': return 0;
       case 'coast': {
         const north = smooth(0.15, 0.95, -z / (Math.hypot(x, z) || 1)), shore = D - (16 + 48 * noise(x / 75, z / 75, s + 2) + 22 * noise(x / 23, z / 23, s) + north * 330);
         if (shore > 0) return -smooth(0, 46, shore) * 16 - 0.4;
@@ -275,7 +339,8 @@ export class Country {
     const low = this.ground.water;
     for (const f of this.all) {
       if (Math.abs(x - f.cx) > f.reach || Math.abs(z - f.cz) > f.reach) continue;
-      if (f.kind === 'river') {
+      if (f.kind === 'river' && this.base === 'city') { if (offLine(f.pts, x, z) < of(f, 'w') / 2) h = Math.min(h, low - 1.6); }
+      else if (f.kind === 'river') {
         // As the creek pieces cut theirs, so one runs on into the other at the fence.
         const q = offLine(f.pts, x, z) + (D > 10 ? (noise(x / 11, z / 11, this.seed) - 0.5) * 5 * smooth(10, 40, D) : 0), w = of(f, 'w') / 2;
         if (low < -2) { if (q < w + 26) h = Math.min(h, q < w ? low - 1.6 : low - 1 + Math.max(0, q - w) * 0.35 + smooth(w + 3, w + 5, q) * 5 + smooth(w + 9, w + 11, q) * 5 + smooth(w + 17, w + 26, q) * 30); }
@@ -303,6 +368,7 @@ export class Country {
       if (Math.abs(x - f.cx) > f.reach || Math.abs(z - f.cz) > f.reach) continue;
       if (f.kind === 'road') { if (offLine(f.pts, x, z) < of(f, 'w') / 2 + (this.out(x, z) > 20 ? 0.5 : 0)) { road = f.v.c as string; keep = true; } else if (offLine(f.pts, x, z) < of(f, 'w') / 2 + 3) keep = true; }
       else if (f.kind === 'river') { if (offLine(f.pts, x, z) < of(f, 'w') / 2 + 4) keep = true; }
+      else if (f.kind === 'towers') { const [a, b] = local(f, x, z); if (Math.abs(a) < of(f, 'w') / 2 + 2 && Math.abs(b) < of(f, 'd') / 2 + 2) keep = true; }
       else if (f.kind === 'crops') { const [a, b] = local(f, x, z); if (Math.abs(a) < of(f, 'w') / 2 + 1.5 && Math.abs(b) < of(f, 'd') / 2 + 1.5) keep = true; if (Math.abs(a) < of(f, 'w') / 2 && Math.abs(b) < of(f, 'd') / 2) crop = CROPS[f.v.crop as string][Math.floor(b / 4) & 1]; }
       else if (f.kind === 'forest') { const [a, b] = local(f, x, z), q = Math.hypot(a / of(f, 'w'), b / of(f, 'd')) * 2 + (noise(x / 16, z / 16, this.seed + 2) - 0.5) * 0.5; if (q < 1) wood = { kind: f.v.kind as Tree, thick: of(f, 'thick') * (1.15 - q * q * 0.5) }; }
     }
@@ -358,31 +424,32 @@ class Mesh {
   n = 0; cap = 1 << 12;
   pos = new Float32Array(this.cap * 3); nor = new Int8Array(this.cap * 4); col = new Uint16Array(this.cap * 4); light = new Uint8Array(this.cap * 4);
   idx: number[] = [];
-  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly number[], a: number) {
+  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly number[], a: number, glow = false) {
     if (this.n === this.cap) { this.cap *= 2; const g = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(o: T, n: T) => { n.set(o as never); return n; }; this.pos = g(this.pos, new Float32Array(this.cap * 3)); this.nor = g(this.nor, new Int8Array(this.cap * 4)); this.col = g(this.col, new Uint16Array(this.cap * 4)); this.light = g(this.light, new Uint8Array(this.cap * 4)); }
     const n = this.n++;
     this.pos[n * 3] = x; this.pos[n * 3 + 1] = y; this.pos[n * 3 + 2] = z;
     this.nor[n * 4] = nx * 127; this.nor[n * 4 + 1] = ny * 127; this.nor[n * 4 + 2] = nz * 127;
     for (let i = 0; i < 3; i++) this.col[n * 4 + i] = Math.min(1, c[i]) * 65535;
-    this.col[n * 4 + 3] = 65535; this.light[n * 4 + 3] = a * 255;
+    this.col[n * 4 + 3] = 65535; this.light[n * 4 + 3] = glow ? 0 : a * 255;
+    if (glow) this.light[n * 4] = this.light[n * 4 + 1] = this.light[n * 4 + 2] = 204;
   }
-  quad(f: number, p: number[], c: readonly number[], l: number[]) {
+  quad(f: number, p: number[], c: readonly number[], l: number[], glow = false) {
     const a = this.n, nx = f === 0 ? 1 : f === 1 ? -1 : 0, ny = f === 2 ? 1 : 0, nz = f === 4 ? 1 : f === 5 ? -1 : 0;
-    for (let i = 0; i < 4; i++) this.vert(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], nx, ny, nz, c, l[i]);
+    for (let i = 0; i < 4; i++) this.vert(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], nx, ny, nz, c, l[i], glow);
     if (l[0] + l[2] >= l[1] + l[3]) this.idx.push(a, a + 1, a + 2, a, a + 2, a + 3); else this.idx.push(a + 1, a + 2, a + 3, a + 1, a + 3, a);
   }
   /** A side of a block facing `f`, along the edge at `at` from u to u + s. */
-  wall(f: number, at: number, u: number, s: number, y0: number, y1: number, c: readonly number[], lo: number, hi: number) {
+  wall(f: number, at: number, u: number, s: number, y0: number, y1: number, c: readonly number[], lo: number, hi: number, glow = false) {
     const v = u + s;
-    if (f === 0) this.quad(f, [at, y0, v, at, y0, u, at, y1, u, at, y1, v], c, [lo, lo, hi, hi]);
-    else if (f === 1) this.quad(f, [at, y0, u, at, y0, v, at, y1, v, at, y1, u], c, [lo, lo, hi, hi]);
-    else if (f === 4) this.quad(f, [u, y0, at, v, y0, at, v, y1, at, u, y1, at], c, [lo, lo, hi, hi]);
-    else this.quad(f, [v, y0, at, u, y0, at, u, y1, at, v, y1, at], c, [lo, lo, hi, hi]);
+    if (f === 0) this.quad(f, [at, y0, v, at, y0, u, at, y1, u, at, y1, v], c, [lo, lo, hi, hi], glow);
+    else if (f === 1) this.quad(f, [at, y0, u, at, y0, v, at, y1, v, at, y1, u], c, [lo, lo, hi, hi], glow);
+    else if (f === 4) this.quad(f, [u, y0, at, v, y0, at, v, y1, at, u, y1, at], c, [lo, lo, hi, hi], glow);
+    else this.quad(f, [v, y0, at, u, y0, at, u, y1, at, v, y1, at], c, [lo, lo, hi, hi], glow);
   }
-  box(w: number, h: number, d: number, c: readonly number[], x: number, y: number, z: number, under: boolean) {
+  box(w: number, h: number, d: number, c: readonly number[], x: number, y: number, z: number, under: boolean, glow = false) {
     const a = x - w / 2, b = x + w / 2, p = z - d / 2, q = z + d / 2, t = y + h, l = [1, 1, 1, 1];
-    this.quad(2, [a, t, p, a, t, q, b, t, q, b, t, p], c, l);
-    this.wall(0, b, p, d, y, t, c, 0.82, 1); this.wall(1, a, p, d, y, t, c, 0.82, 1); this.wall(4, q, a, w, y, t, c, 0.82, 1); this.wall(5, p, a, w, y, t, c, 0.82, 1);
+    this.quad(2, [a, t, p, a, t, q, b, t, q, b, t, p], c, l, glow);
+    this.wall(0, b, p, d, y, t, c, 0.82, 1, glow); this.wall(1, a, p, d, y, t, c, 0.82, 1, glow); this.wall(4, q, a, w, y, t, c, 0.82, 1, glow); this.wall(5, p, a, w, y, t, c, 0.82, 1, glow);
     if (under) { const i = this.n; for (const [X, Z] of [[a, p], [b, p], [b, q], [a, q]]) this.vert(X, y, Z, 0, -1, 0, c, 0.6); this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   }
   done(): Baked { const n = this.n; return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), light: this.light.slice(0, n * 4), idx: new Uint32Array(this.idx) }; }
@@ -465,10 +532,10 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   }
   for (const f of c.features()) {
     const spot = (x: number, z: number) => { const D = c.out(x, z), s = D < 14 ? 1 : D < 60 ? 2 : D < 160 ? 4 : D < 420 ? 8 : 16; return c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s); };
-    const afloat = f.kind === 'boat' || f.kind === 'pier', base = afloat ? low : f.kind === 'viaduct' ? 0 : Math.max(spot(f.x, f.z), low), m = meshAt(f.x, f.z);
+    const afloat = f.kind === 'boat' || f.kind === 'pier', base = afloat ? low : f.kind === 'viaduct' || f.kind === 'bridge' ? 0 : Math.max(spot(f.x, f.z), low), m = meshAt(f.x, f.z);
     for (const b of boxesOf(f, (x, z) => { const [a, e] = spin(x, z, f.turn); return Math.max(spot(f.x + a, f.z + e), low) - base; })) {
       const [x, z] = spin(b.x, b.z, f.turn), [W, d] = f.turn % 2 ? [b.d, b.w] : [b.w, b.d];
-      m.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, true);
+      m.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, true, b.glow);
     }
   }
   const vista: Vista = { parts: parts.filter(m => m.n).map(m => m.done()), water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null };

@@ -1,8 +1,9 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
-import { ACT, CROUCH, FIRE, JUMP, LIGHT, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, ITEMS, OUTFIT_NAMES, STANDARD, SENTRY, SNIPER, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
+import { WheelKind } from './editor/pointing.ts';
 import { MOVE, heldOf } from './held.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { touchButton, touchStick } from '../../shared/client/touch.ts';
@@ -12,13 +13,13 @@ import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** `outfit` is which of OUTFIT_NAMES they wear. */
-export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number };
+export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0 }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])) };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true };
 });
 
 export class Input {
@@ -38,11 +39,25 @@ export class Input {
   item: Item = STANDARD;
   gun: Gun = STANDARD;
   /** How many of each item there are. Guns never run out. */
-  stock = [1, 1, 0, 0, 0];
+  stock = [1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */
   light = false;
+  /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
+  lamps = 0;
+  /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
+  private get scoped() { return this.zoom && isGun(this.item); }
+  /** Looking down the Sniper, which has no light to work: its scope sees in the dark. */
+  private get sniping() { return this.zoom && this.item === SNIPER; }
+  /** The wheel's kind and part-scrolled amount, and its steps toward brighter not yet applied. */
+  private wheels = new WheelKind(); private spun = 0; private dial = 0;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
   choosing = true; only = false;
+  /** The mouse is let go so a gun can be clicked. Choosing one, or clicking the field, captures it again. */
+  picking = false;
+  /** The mouse was let go for picking, so losing it doesn't open the menu. */
+  private freeing = false;
+  /** Guns can be changed now: with the mouse, only while the cards or the menu are up. */
+  private get changing() { return this.choosing && (this.picking || this.menu || device() !== 'keys'); }
   /** At the stick of the helicopter. */
   flying = false;
   /** Whether they want to look down the gun. */
@@ -73,7 +88,7 @@ export class Input {
       z.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; this.turn((e.clientX - x) * 2.4, (e.clientY - y) * 2.4); x = e.clientX; y = e.clientY; }, { signal });
       for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) z.addEventListener(k, e => { if (e.pointerId === finger) finger = null; }, { signal });
     }
-    document.addEventListener('pointerlockchange', () => { this.asking = false; this.at = performance.now(); this.moved = 0; if (!this.locked) { this.release(); if (on() && device() === 'keys') this.menu = true; } else this.menu = false; changed(); }, { signal });
+    document.addEventListener('pointerlockchange', () => { this.asking = false; this.at = performance.now(); this.moved = 0; if (!this.locked) { this.release(); if (this.freeing) this.freeing = false; else if (on() && device() === 'keys') { this.menu = true; this.picking = false; } } else { this.menu = false; this.picking = false; } changed(); }, { signal });
     document.addEventListener('pointerlockerror', () => this.refused?.(), { signal });
     document.addEventListener('mousemove', e => {
       if (!this.locked && !this.mousing) return;
@@ -86,11 +101,34 @@ export class Input {
     document.addEventListener('mousedown', e => { if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
     document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse = false; else if (e.button === 2) this.sighting = false; }, { signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+    // At night the wheel makes the light in use brighter or dimmer, or turns it off past the dimmest and on again from off, scrolling down for brighter unless they chose up: a notch a step, or a good push on a trackpad.
+    document.addEventListener('wheel', e => {
+      if (!this.locked && !(this.mousing && e.target === canvas)) return;
+      e.preventDefault();
+      if (!this.active || !this.night) return;
+      // Sideways counts as down and up, right as down, so it works with Shift held, which turns a Mac's wheel sideways.
+      const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), dy = side ? e.deltaX : e.deltaY;
+      const mouse = this.wheels.mouse(side ? { deltaX: 0, deltaY: dy, deltaMode: e.deltaMode, timeStamp: e.timeStamp, wheelDeltaY: (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX } : e);
+      if (mouse || Math.sign(this.spun) !== Math.sign(dy)) this.spun = 0;
+      this.spun += dy;
+      const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
+      if (!steps) return;
+      this.spun = 0;
+      this.dial += steps;
+    }, { passive: false, signal });
     addEventListener('keydown', e => {
       const k = MOVE[e.code];
       if (!on() || !playable(e, this.locked)) return;
       if (e.code === 'BracketLeft' || e.code === 'BracketRight') { this.set({ sens: lim(Math.round((this.prefs.sens + (e.code === 'BracketLeft' ? -0.1 : 0.1)) * 10) / 10, SENS) }); return; }
       if (e.code === 'Escape' && this.mousing) { this.menu = true; this.release(); changed(); return; }
+      // While the cards are up, 1 to 4 take a gun and go, Space or Enter keep the one in hand, and Esc is the menu.
+      if (this.picking && !this.menu && on()) {
+        const n = /^Digit([1-4])$/.exec(e.code)?.[1];
+        if (n) { e.preventDefault(); this.pick(+n - 1 as Gun); this.resume(); }
+        else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); this.resume(); }
+        else if (e.code === 'Escape') this.openMenu();
+        return;
+      }
       // Tab is for getting about the page unless the mouse is playing.
       if (!k || !this.active || k === 'scores' && !this.locked && !this.mousing) return;
       e.preventDefault();
@@ -106,18 +144,27 @@ export class Input {
   }
   get locked() { return document.pointerLockElement === this.canvas; }
   /** The mouse plays without being captured. */
-  private get mousing() { return this.loose && !this.menu && this.on() && device() !== 'touch'; }
+  private get mousing() { return this.loose && !this.menu && !this.picking && this.on() && device() !== 'touch'; }
   /** Whether what you do reaches the game. */
-  get active() { return !this.menu && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
+  get active() { return !this.menu && !this.picking && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
   set(p: Partial<Prefs>) { Object.assign(this.prefs, p); kept.set(this.prefs); this.changed(); }
   release() { this.keys.clear(); this.lower(); this.scores = this.ducked = false; this.tapped.clear(); this.mouse = this.clicked = false; }
   unlock() { this.release(); if (this.locked) document.exitPointerLock(); }
   /** The next way to see yourself. */
   turnView() { this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
-  openMenu() { this.menu = true; this.unlock(); this.changed(); }
+  openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
+  /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
+  openPick() {
+    if (device() !== 'keys' || this.menu || this.picking) return;
+    this.picking = true; this.release();
+    if (this.locked) { this.freeing = true; document.exitPointerLock(); }
+    this.changed();
+  }
+  /** Takes the guns down without catching the mouse, when there is no longer a choice. */
+  closePick() { if (this.picking) { this.picking = false; this.changed(); } }
   /** Call from a click. */
   resume() {
-    this.menu = false; this.release();
+    this.menu = this.picking = false; this.release();
     if (device() !== 'keys' || this.locked) { this.changed(); return; }
     if (!this.canvas.requestPointerLock) { this.loose = true; this.changed(); return; }
     this.asking = true; this.at = performance.now();
@@ -161,9 +208,10 @@ export class Input {
     this.scores = down.has('scores');
     let press = this.tapped.has('zoom'), flick = this.tapped.has('light');
     if (this.active && this.tapped.has('view')) this.turnView();
+    if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
-    // The first slot is the gun, and pressing it again is the other gun while there is a choice.
-    if (this.tapped.has('slot1')) this.pick(this.choosing && isGun(this.item) ? this.item === STANDARD ? SNIPER : STANDARD : this.gun);
+    // The first slot is the gun, and pressing it again is the next gun while there is a choice.
+    if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
     for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;
@@ -194,7 +242,6 @@ export class Input {
       if (t.jump && this.ducked) this.ducked = false;
     }
     if (!this.active) { side = fwd = b = 0; }
-    if (flick && this.active && this.night) this.light = !this.light;
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
     const fire = !!(b & FIRE);
     if (!fire && !sight) this.spent = false;
@@ -209,7 +256,18 @@ export class Input {
     }
     this.wasFire = fire; this.wasSight = sight;
     this.zoom = this.active && this.looks && !this.spent && (this.zoomed || sight);
-    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | (this.light ? LIGHT : 0) | wearing(this.prefs.outfit);
+    // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was. Down the Sniper there is nothing to work.
+    const scoped = this.scoped, works = this.active && this.night && !this.sniping;
+    if (flick && works) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
+    // The wheel runs from off through each brightness, so a light turns off below the dimmest and on at the dimmest from off. Looking down a gun, it works the gun's light.
+    if (this.dial && works) {
+      const key = scoped ? 'gunLevel' : 'torchLevel', on = scoped ? this.prefs.scopeLight : this.light;
+      const was = on ? this.prefs[key] : -1, at = lim(was + this.dial, [-1, LEVELS - 1]);
+      if (at !== was) { if (!scoped) this.light = at >= 0; this.set(at < 0 ? (scoped ? { scopeLight: false } : {}) : { [key]: at, ...(scoped ? { scopeLight: true } : {}) }); }
+    }
+    this.dial = 0;
+    this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
+    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }
   /** Something to look through is in hand. */
@@ -218,10 +276,10 @@ export class Input {
   get night() { return this.stock[THERMAL] > 0; }
   set night(on: boolean) { this.stock[THERMAL] = +on; }
   /** Selects something, if they have it. The sights come down. */
-  pick(i: Item) { if (isGun(i) && !this.choosing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
+  pick(i: Item) { if (isGun(i) && !this.changing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
   /** The next thing they have. */
   private swap() { let i = this.item; do i = (i + 1) % ITEMS.length as Item; while (!this.has(i)); this.pick(i); }
-  private has(i: Item) { return isGun(i) ? this.choosing || i === this.gun : !this.only && this.stock[i] > 0; }
+  private has(i: Item) { return isGun(i) ? this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
   /** The gun they have, whatever they chose. */
   own(g: Gun) { if (isGun(this.item) && this.item !== g) { this.item = g; this.zoomed = false; } this.gun = g; }
   /** What they carry now. Back to the gun when the last of something is gone. */

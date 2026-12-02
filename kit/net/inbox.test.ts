@@ -1,21 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seeded } from '../math.ts';
-import { Inbox, Metered } from './inbox.ts';
+import { Pipe, type Lag } from '../testing/lag.ts';
+import { edges, Inbox, Metered } from './inbox.ts';
 
 // As the racers had it, before there was one of these for all of them. `keep` is the line that only Repo Derby's differed in.
 type K = { dx: number; f: boolean };
 const IDLE: K = { dx: 0, f: false };
 class Was {
   ack = 0;
-  private queue: (K & { seq: number })[] = [];
+  queue: (K & { seq: number })[] = [];
   private held: K = IDLE;
   private dry = 0; private spare = 0; private least = 0;
   private keep: boolean;
   constructor(keep: boolean) { this.keep = keep; }
   push(seq: unknown, k: K) {
-    if (!Number.isSafeInteger(seq) || (seq as number) <= (this.queue.at(-1)?.seq ?? this.ack) || this.queue.length >= 20) return;
+    if (!Number.isSafeInteger(seq) || (seq as number) <= (this.queue.at(-1)?.seq ?? this.ack)) return;
     this.queue.push({ seq: seq as number, ...k });
+    if (this.queue.length > 20) { const p = this.queue.shift()!; this.queue[0].f ||= this.keep && p.f; }
   }
   next(): K {
     const p = this.queue.shift();
@@ -32,20 +34,68 @@ class Was {
   private use({ seq, ...k }: K & { seq: number }) { this.ack = seq; this.held = k; }
   reset() { this.ack = 0; this.queue = []; this.held = IDLE; this.dry = this.spare = this.least = 0; }
 }
-for (const keep of [false, true]) test(`an inbox does what the racers' did, ${keep ? 'merging' : 'dropping'} what it skips`, () => {
+for (const keep of [false, true]) test(`short of a stall, an inbox does what the racers' did, ${keep ? 'merging' : 'dropping'} what it skips`, () => {
   let skips = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const r = seeded(seed), was = new Was(keep), now = new Inbox<K>(IDLE, keep ? (k, skipped) => (skips++, { ...k, f: k.f || skipped.f }) : k => (skips++, k));
-    const pace = 0.2 + r() * 1.4;
+    const pace = 0.2 + r() * 3;
     for (let t = 0, seq = 0, owed = 0; t < 900; t++) {
       owed += pace * (r() < 0.1 ? 8 * r() : r());
-      for (; owed >= 1; owed--) { const k = { dx: Math.floor(r() * 3) - 1, f: r() < 0.2 }, s = r() < 0.03 ? [seq, -1, 1.5, '9', null, NaN][Math.floor(r() * 6)] : ++seq; was.push(s, k); now.push(s, k); }
+      for (; owed >= 1; owed--) { const k = { dx: Math.floor(r() * 3) - 1, f: r() < 0.2 }, s = r() < 0.03 ? [seq, -1, 1.5, '9', null, NaN][Math.floor(r() * 6)] : ++seq; if (was.queue.length < 7) { was.push(s, k); now.push(s, k); } }
       if (r() < 0.004) { was.reset(); now.reset(); seq = 0; }
       if (r() < 0.004) owed = -50;
       assert.deepEqual(now.next(), was.next()); assert.equal(now.ack, was.ack);
     }
   }
   assert.ok(skips > 20);
+});
+
+/** The controls that were run, given them all at once. */
+const burst = (fs: number[], merge = edges<K>('f')) => {
+  const box = new Inbox<K>(IDLE, merge), ran: boolean[] = [];
+  box.push(1, { dx: 0, f: !!fs[0] }); ran.push(box.next().f);
+  fs.slice(1).forEach((f, i) => box.push(i + 2, { dx: 0, f: !!f }));
+  for (let ack = box.ack; ack < fs.length; ack = box.ack) { ran.push(box.next().f); assert.ok(box.ack > ack); }
+  return ran;
+};
+const presses = (fs: boolean[]) => fs.filter((f, i) => f && !fs[i - 1]).length;
+test('a press is run wherever in a burst it is', () => {
+  const or = (next: K, skipped: K) => ({ ...next, f: next.f || skipped.f });
+  for (let at = 1; at < 60; at++) for (const merge of [or, edges<K>('f')]) assert.equal(presses(burst(Array.from({ length: 60 }, (_, i) => +(i === at)), merge)), 1, `press in slot ${at}`);
+});
+test('letting go inside a burst is run, and doesn’t hide the press after it', () => {
+  for (let at = 1; at < 12; at++) assert.equal(presses(burst(Array.from({ length: 40 }, (_, i) => +(i < at || i > at + 3)))), 2, `let go in slot ${at}`);
+});
+test('a burst too long costs the oldest, and nothing is answered before it is run', () => {
+  const box = new Inbox<K>(IDLE);
+  for (let i = 1; i <= 25; i++) { box.push(i, { dx: i, f: false }); assert.equal(box.ack, 0); }
+  for (let i = 6; i <= 25; i++) assert.deepEqual([box.next().dx, box.ack], [i, i]);
+});
+
+/** A minute of one-tick taps, so many ticks apart, behind a connection that stalls for a while at 30 s. `ack` is what had been run, tick by tick. */
+const minute = (lag: Lag, stall = 0, every = 6) => {
+  const box = new Inbox<K>(IDLE, edges('f')), wire = new Pipe<number>(lag), ack = [0], ran: boolean[] = [];
+  let late: number[] = [];
+  for (let t = 1; t <= 3600; t++) {
+    wire.push(t / 60, t); late.push(...wire.take(t / 60));
+    if (t < 1800 || t >= 1800 + stall) { for (const s of late) box.push(s, { dx: 0, f: s <= 3500 && s % every === 0 }); late = []; }
+    ran.push(box.next().f); ack.push(box.ack);
+  }
+  return { ack, presses: presses(ran) };
+};
+const skipped = (ack: number[]) => ack.reduce((n, a, i) => n + Math.max(0, a - (ack[i - 1] ?? 0) - 1), 0);
+test('a stall is made up for within a second, a control at a time', () => {
+  for (const jitter of [0, 0.1]) for (const stall of jitter ? [20, 30, 60] : [10, 15, 20, 30, 60]) for (let seed = 1; seed <= 20; seed++) {
+    const { ack } = minute({ delay: 0.03, jitter, seed }, stall), was = 1799 - ack[1799], end = 1800 + stall, at = `${stall} ticks, ${jitter} s of jitter, seed ${seed}`;
+    assert.ok(end + 60 - ack[end + 60] <= was + 3, `${at}: ${end + 60 - ack[end + 60]} behind, from ${was}`);
+    for (let t = 1; t < ack.length; t++) assert.ok(ack[t] >= ack[t - 1] && (t <= end || jitter || ack[t] - ack[t - 1] <= 2), `${at}: tick ${t}`);
+  }
+});
+test('every press outlasts making up for a stall', () => {
+  for (let every = 4; every <= 13; every++) for (let stall = 10; stall <= 20; stall++) assert.equal(minute({ delay: 0.04 }, stall, every).presses, Math.floor(3500 / every), `every ${every} ticks, stalled for ${stall}`);
+});
+test('steady jitter skips nothing', () => {
+  for (const jitter of [0, 0.05, 0.1, 0.15]) for (let seed = 1; seed <= 20; seed++) assert.equal(skipped(minute({ delay: 0.03, jitter, seed }).ack), 0, `${jitter} s, seed ${seed}`);
 });
 
 // As Boom Party and Night Shift had it.

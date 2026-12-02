@@ -206,7 +206,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     else if (first && o.gun !== undefined) input.own(o.gun);
     if (fresh && o.me) arrive(v, first);
     if (!o.me && !dead && ahead.life < 0) { dead = true; diedAt = now; killer = o.by ?? 0; chased = 0; fallen = null; input.stand(); input.pick(input.gun); }
-    if (o.me) { dead = false; chased = 0; fallen = null; }
+    if (o.me) { dead = false; chased = 0; fallen = null; looked.yaw = looked.pitch = 0; }
     if (v.phase === 'ready' && Math.ceil(v.left) < beeped) { beeped = Math.ceil(v.left); tell(S.tick); }
     if (was?.phase === 'ready' && v.phase === 'play') tell(S.go);
     if (was?.phase === 'play' && v.phase === 'over') tell(S.over);
@@ -525,13 +525,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       chased = known && (known.life >= 0 || known.shown) ? killer : placed ? myId : 0;
       if (!chased) return false;
       hud.wipe();
+      // The mouse turns the camera around them from here.
+      lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0;
     }
     const p = player(chased), d = bodies.get(chased);
     if (!fallen && d && (!p || !(p.f & K.ALIVE) || d.out >= 0)) fall(d, p, cut);
-    if (fallen) { lie(fallen, dt, cut); return true; }
-    if (d) { last = d; follow(d, dt, cut); return true; }
-    if (last) { fall(last, undefined, cut); lie(fallen!, dt, cut); }
+    const oy = input.yaw - lookFrom, op = input.pitch;
+    if (fallen) { lie(fallen, dt, cut, oy, op); return true; }
+    if (d) { last = d; follow(d, dt, cut, oy, op); return true; }
+    if (last) { fall(last, undefined, cut); lie(fallen!, dt, cut, oy, op); }
     return true;
+  }
+  /** How far you have turned the camera yourself while watching who splatted you, measured from `lookFrom`, and how much of that the camera has taken up. */
+  let lookFrom = 0;
+  const looked = { yaw: 0, pitch: 0 };
+  /** Eases the camera toward where it would look on its own, with your own turning on top at once. */
+  function aim(yaw: number, pitch: number, k: number, kp: number, oy: number, op: number) {
+    const c = cam;
+    c.yaw -= looked.yaw; c.pitch -= looked.pitch;
+    c.yaw += turn(yaw - c.yaw) * k; c.pitch += (pitch - c.pitch) * kp;
+    c.yaw += oy; c.pitch += op; looked.yaw = oy; looked.pitch = op;
   }
   let last: Body | null = null;
   function fall(d: Body, p: K.PlayerView | undefined, cut: boolean) {
@@ -548,24 +561,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const body = !!p && (d.out >= 0 || !(p.f & K.AWAY));
     fallen = { x: d.x, y: d.y, z: d.z, vy: 0, floor: floor ? d.y + 0.4 - floor.dist : d.y, yaw: d.yaw, pitch: d.pitch, crouch: d.crouch, at: d.out >= 0 ? d.out : LYING, paint: d.paint, c: colorOf(p), team: p?.team ?? G.SOLO, outfit: p?.outfit ?? 0, body, from };
   }
-  function lie(d: NonNullable<typeof fallen>, dt: number, cut: boolean) {
+  function lie(d: NonNullable<typeof fallen>, dt: number, cut: boolean, oy = 0, op = 0) {
     // Nobody is left hanging in the air or on a ladder.
     d.at = Math.min(LYING, d.at + dt);
     if (d.y > d.floor) { d.vy += G.GRAVITY * dt; d.y = Math.max(d.floor, d.y - d.vy * dt); } else d.y = d.floor;
-    const c = cam, s = Math.sin(d.from) * 0.8, q = Math.cos(d.from) * 0.8, h = cast(world!, d.x, d.y + 0.4, d.z, s, 0.6, q, 3.4), l = Math.max(0.3, (h ? h.dist : 3.4) - 0.3);
-    const k = cut || still() ? 1 : Math.min(1, dt * 5);
-    c.x += (d.x + s * l - c.x) * k; c.y += (d.y + 0.4 + 0.6 * l - c.y) * k; c.z += (d.z + q * l - c.z) * k;
-    c.yaw += turn(d.from - c.yaw) * k; c.pitch += (-Math.atan2(0.6, 0.8) - c.pitch) * k;
+    const rise = Math.atan2(0.6, 0.8), up = clamp(rise - op, 0.05, 1.4), op2 = rise - up, a = d.from + oy;
+    const c = cam, s = Math.sin(a) * Math.cos(up), q = Math.cos(a) * Math.cos(up), y = Math.sin(up), h = cast(world!, d.x, d.y + 0.4, d.z, s, y, q, 3.4), l = Math.max(0.3, (h ? h.dist : 3.4) - 0.3);
+    const k = cut || still() ? 1 : Math.min(1, dt * 5), kc = cut || still() ? 1 : Math.min(1, dt * 14);
+    c.x += (d.x + s * l - c.x) * kc; c.y += (d.y + 0.4 + y * l - c.y) * kc; c.z += (d.z + q * l - c.z) * kc;
+    aim(d.from, -rise, k, k, oy, op2);
   }
   /** Over someone's shoulder. */
-  function follow(b: Body, dt: number, cut = false) {
-    const w = world!, c = cam;
-    const s = Math.sin(b.yaw), q = Math.cos(b.yaw), up = b.crouch > 0.5 ? 1.5 : 2, cp = Math.cos(b.pitch * 0.5), dx = s * cp * 0.97 + q * 0.2, dy = 0.14 - Math.sin(b.pitch * 0.5), dz = q * cp * 0.97 - s * 0.2, l = Math.hypot(dx, dy, dz);
+  function follow(b: Body, dt: number, cut = false, oy = 0, op = 0) {
+    const w = world!, c = cam, yaw = b.yaw + oy, pitch = clamp(b.pitch + op, -K.MAX_PITCH, K.MAX_PITCH);
+    const s = Math.sin(yaw), q = Math.cos(yaw), up = b.crouch > 0.5 ? 1.5 : 2, cp = Math.cos(pitch * 0.5), dx = s * cp * 0.97 + q * 0.2, dy = 0.14 - Math.sin(pitch * 0.5), dz = q * cp * 0.97 - s * 0.2, l = Math.hypot(dx, dy, dz);
     const h = cast(w, b.x, b.y + up, b.z, dx / l, dy / l, dz / l, 3.7), d = Math.max(0.3, (h ? h.dist : 3.7) - 0.3);
     spot.x = b.x + dx / l * d; spot.y = b.y + up + dy / l * d; spot.z = b.z + dz / l * d;
     const far = cut || Math.hypot(spot.x - c.x, spot.z - c.z) > 8, k = far ? 1 : Math.min(1, dt * 14);
     c.x += (spot.x - c.x) * k; c.y += (spot.y - c.y) * k; c.z += (spot.z - c.z) * k;
-    c.yaw += turn(b.yaw - c.yaw) * (far ? 1 : Math.min(1, dt * 9)); c.pitch += (b.pitch * 0.7 - 0.04 - c.pitch) * (far ? 1 : Math.min(1, dt * 9));
+    const k2 = far ? 1 : Math.min(1, dt * 9), seen = clamp(b.pitch * 0.7 - 0.04 + op, -K.MAX_PITCH, K.MAX_PITCH) - b.pitch * 0.7 + 0.04;
+    aim(b.yaw, b.pitch * 0.7 - 0.04, k2, k2, oy, seen);
   }
   /** Over the whole field, or behind one player. Left alone, it goes where things are happening. */
   function watch(now: number, dt: number) {

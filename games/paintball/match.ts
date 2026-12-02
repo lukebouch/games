@@ -452,4 +452,4 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 }
 
-export const paintball = G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx) });
+export const paintball = G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire });

@@ -1,5 +1,6 @@
 // Views sent as changes, through the real Room, for every game: whoever is sent them, and whatever happens to them on the
-// way, the game in their browser is handed exactly what the match meant, or nothing.
+// way, the game in their browser is handed exactly what the match meant, or nothing. For a game whose views travel in another
+// shape, that is what its unpack makes of what was rebuilt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
@@ -8,7 +9,7 @@ import { sound } from '../../kit/testing/contract.ts';
 import type { Headless, Script } from '../../scripts/bytes/client.ts';
 import { PLANS } from '../../scripts/bytes/plans.ts';
 import { fixed } from '../../scripts/bytes/room.ts';
-import { TICK, seatsFor, type ClientMsg, type ServerMsg, type Settings } from '../protocol.ts';
+import { TICK, seatsFor, type ClientMsg, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import { Room, type Player, type Spectator } from '../server/room.ts';
 import { Views } from '../client/views.ts';
 
@@ -24,6 +25,9 @@ function freeze<T>(v: T): T {
 const moves = (p: unknown): boolean =>
   Array.isArray(p) ? p.length > 1 && p[0] === 0 : !!p && typeof p === 'object' && Object.values(p).some(moves);
 
+/** For a game whose views travel in another shape: how often the match's view() and the game's pack() were called, and the last view(). */
+const calls = { views: 0, packs: 0, last: null as unknown };
+
 /** What the match meant at the last call of each: its view and the last own it gave, as JSON. */
 type Meant = { view: string; own: string };
 
@@ -34,15 +38,18 @@ class Browser {
   handed = 0; nothing = 0; resyncs = 0; full = 0; changes = 0;
   /** Views heard, and which of them were whole. */
   heard = 0; fulls: number[] = [];
-  /** Changes that moved a list of numbers by thousandths. */
-  moved = 0;
+  /** Changes that moved a list of numbers by thousandths, and of those the list of everyone's places at the top of a packed view. */
+  moved = 0; stepped = 0;
+  /** Whole views that came packed, with a list of places at the top. */
+  packed = 0;
   /** Set by a test to lose the next message. */
   lose = false;
   readonly name: string;
   private views: Views;
   private script: Script;
-  constructor(name: string, script: Script, resync: () => void) {
-    this.name = name; this.script = script;
+  private wire: Wire | undefined;
+  constructor(name: string, script: Script, resync: () => void, wire: Wire | undefined) {
+    this.name = name; this.script = script; this.wire = wire;
     this.views = new Views(() => { this.resyncs++; resync(); });
   }
   /** As main.ts says before anything else on a new socket. */
@@ -53,15 +60,20 @@ class Browser {
     if (m.t !== 'view' && m.t !== 'v') return;
     if (m.t === 'view') this.full++; else this.changes++;
     if (m.t === 'v' && (moves(m.d) || moves(m.o))) this.moved++;
+    const top = (m.t === 'v' ? m.d : null) as { p?: unknown } | null;
+    if (this.wire && top && Array.isArray(top.p) && top.p.length > 1 && top.p[0] === 0) this.stepped++;
+    if (this.wire && m.t === 'view' && Array.isArray((m.view as { p?: unknown }).p)) this.packed++;
     if (m.t === 'view') this.fulls.push(this.heard);
     this.heard++;
     const seen = this.views.take(m);
     if (!seen) { this.nothing++; return; }
     freeze(seen);
-    assert.equal(JSON.stringify(seen.view), meant.view, `${this.name}: the view`);
+    // Frozen, so an unpack that changed what it was given, the base of the next change, would throw.
+    const view = this.wire ? this.wire.unpack(seen.view) : seen.view;
+    assert.equal(JSON.stringify(view), meant.view, `${this.name}: the view`);
     assert.equal(JSON.stringify(seen.own), meant.own, `${this.name}: their own`);
-    this.view = seen.view; this.own = seen.own; this.handed++;
-    this.script.view?.(this as unknown as Headless, seen.view, seen.own);
+    this.view = view; this.own = seen.own; this.handed++;
+    this.script.view?.(this as unknown as Headless, view, seen.own);
   }
   tick(): ClientMsg | null { this.ticks++; return this.script.tick?.(this as unknown as Headless) ?? null; }
 }
@@ -73,10 +85,11 @@ class Browser {
 function rig(id: string, settings: Settings) {
   const clock = { time: 0 }, meant: Meant = { view: '', own: 'null' };
   const game = games.find(g => g.info.id === id)!, room = new Room('TST', games, () => clock.time);
+  Object.assign(calls, { views: 0, packs: 0, last: null });
   /** Records what the match returns, when it returns it, without calling either any more often. Only plain data will do. */
   const wrap = () => {
     const m = room.match!, view = m.view.bind(m), viewFor = m.viewFor?.bind(m);
-    m.view = () => { const v = view(); sound(v); meant.view = JSON.stringify(v) ?? 'null'; return v; };
+    m.view = () => { const v = view(); sound(v); meant.view = JSON.stringify(v) ?? 'null'; calls.views++; calls.last = v; return v; };
     if (viewFor) m.viewFor = id => { const o = viewFor(id); sound(o, 'own'); meant.own = JSON.stringify(o ?? null); return o; };
     else meant.own = 'null';
   };
@@ -84,7 +97,7 @@ function rig(id: string, settings: Settings) {
   /** `ask` is what becomes of a resync: by default the room has it at once. */
   const browser = (name: string, script: Script = {}, who?: () => Spectator | undefined, ask?: (resync: () => void) => void) => {
     const resync = () => { const w = who ? who() : players.get(b); if (w) room.resync(w); };
-    const b: Browser = new Browser(name, script, () => (ask ? ask(resync) : resync()));
+    const b: Browser = new Browser(name, script, () => (ask ? ask(resync) : resync()), game.wire);
     all.push(b);
     return b;
   };
@@ -123,6 +136,14 @@ function rig(id: string, settings: Settings) {
   return { game, room, players, all, browser, join, fan, begin, start, run, awayFor: () => { away = true; for (const [b, p] of players) { room.leave(p); p.send = sender(b); } } };
 }
 
+/** Counts each pack of a game whose views travel in another shape, and checks it is of what view() just returned, while `f` runs. */
+function spied<T>(id: string, f: () => T): T {
+  const game = games.find(g => g.info.id === id)!, wire = game.wire;
+  if (!wire) return f();
+  game.wire = { pack: v => { assert.equal(v, calls.last, 'packs what view() returned'); calls.packs++; return wire.pack(v); }, unpack: w => wire.unpack(w) };
+  try { return f(); } finally { game.wire = wire; }
+}
+
 /** The whole views a browser heard, by how many views it had heard before each: never two less than a second apart. */
 function spaced(b: Browser) {
   for (let i = 2; i < b.fulls.length; i++) assert.ok(b.fulls[i] - b.fulls[i - 1] >= 30, `${b.name}: whole views at ${b.fulls}`);
@@ -131,7 +152,7 @@ function spaced(b: Browser) {
 test('every game has a plan to play it by', () => assert.deepEqual(PLANS.map(p => p.game), games.map(g => g.info.id)));
 
 for (const plan of PLANS) test(`${plan.game}: every browser is handed what the match meant, through joins, drops, losses and a rematch`, () => {
-  fixed(7, { time: 0 }, () => {
+  spied(plan.game, () => fixed(7, { time: 0 }, () => {
     const { game, room, players, all, browser, join, fan, begin, start, run, awayFor } = rig(plan.game, plan.settings);
     const people = Array.from({ length: plan.people }, (_, i) => browser(`p${i + 1}`, plan.script?.(dice(7000 + i))));
     for (const [i, b] of people.entries()) join(b, `token-${i}`);
@@ -190,7 +211,13 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
     }
     // Where players move, their positions go as how far they moved.
     if (plan.game === 'paintball') assert.ok(people[0].moved > FIRST / 4, `${people[0].moved} changes moved a list`);
-  });
+    // A game whose views travel in another shape packs each view once, and paintball's go with everyone's places in one list.
+    if (game.wire) assert.equal(calls.packs, calls.views);
+    if (plan.game === 'paintball') {
+      assert.ok(all.every(b => b.packed === b.full), 'every whole view came packed');
+      assert.ok(people[0].stepped > FIRST / 4, `${people[0].stepped} changes moved everyone's places at once`);
+    }
+  }));
 });
 
 test('asking again and again gets a player or spectator no more than one whole view a second', () => {

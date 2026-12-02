@@ -83,7 +83,7 @@ export function play(run: Run): Played {
       if (i >= 0) (sent[i][now] ??= []).push(m);
     };
     const make = (script: Script | undefined, to: () => Player | null, i = -1) => {
-      const c: Headless = new Headless(script, m => heard(c, to(), i, m));
+      const c: Headless = new Headless(script, m => heard(c, to(), i, m), game.wire);
       return c;
     };
     for (let i = 0; i < plan.people; i++) {

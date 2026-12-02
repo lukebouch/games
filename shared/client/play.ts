@@ -2,6 +2,7 @@
 import { el, text } from '../../kit/ui/dom.ts';
 import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest } from './game.ts';
+import type { Wire } from '../protocol.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
 import type { Marks } from './match.tsx';
@@ -16,6 +17,8 @@ const HOLD = 300, LINES = 6;
 const FAILS = 30;
 export class Play {
   screen: GameScreen | null = null;
+  /** The game's on screen, if its views travel in another shape: each is unpacked once, as the screen is handed it. */
+  private wire: Wire | undefined;
   marks: Marks = new Map();
   /** What the game says goes after its name in the top bar. */
   place = '';
@@ -32,7 +35,7 @@ export class Play {
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   close() {
-    this.closing?.abort(); this.closing = null; this.screen = null; this.held = []; this.marks = new Map();
+    this.closing?.abort(); this.closing = null; this.screen = null; this.wire = undefined; this.held = []; this.marks = new Map();
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
     if (this.place) { this.place = ''; this.placed(); }
@@ -40,8 +43,8 @@ export class Play {
   feed(s: string) { if (replaying()) return; $('feed').prepend(el('p', '', s)); while ($('feed').children.length > LINES) $('feed').lastChild!.remove(); }
   banner(s: string) { text($('banner'), s); }
   seen(view: unknown, own: unknown) {
-    const { screen } = this;
-    if (screen) this.run('view', () => screen.view(view, own));
+    const { screen, wire } = this;
+    if (screen) this.run('view', () => screen.view(wire ? wire.unpack(view) : view, own));
     else if (this.closing && this.held && this.held.push([view, own]) > HOLD) this.held = null;
   }
   tick() { const { screen } = this; if (screen?.tick) this.run('tick', () => screen.tick!()); }
@@ -71,7 +74,7 @@ export class Play {
   }
   private show(g: Manifest, game: ClientGame, signal: AbortSignal, send: (data: unknown) => void) {
     const { s } = this, spectating = s.spectating || benched(s.room!, s.id);
-    this.name = g.info.name;
+    this.name = g.info.name; this.wire = game.wire;
     this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({

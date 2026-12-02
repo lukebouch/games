@@ -35,6 +35,14 @@ export const seatsFor = (g: GameInfo, s: Settings) =>
 export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
 
+/**
+ * For a game whose views go over the wire in another shape than its match makes them, to cost less: the room sends
+ * `pack(view)` in its place, and the browser hands the game `unpack` of what it rebuilt. Neither may change what it is
+ * given, and the JSON of `unpack(JSON.parse(JSON.stringify(pack(v))))` must be the JSON of `v`, key order included.
+ * `pack` may share parts with the view. Only the view: own goes as it is.
+ */
+export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): View };
+
 /** pick: the host chooses a game. setup: they choose its settings. */
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
 /** `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. */

@@ -1,10 +1,13 @@
 // Drives real browsers against the real server, by what a player can see, and listens in on what the two say to each other.
 import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import type { RoomView } from '../shared/protocol.ts';
+import type { RoomView, Wire } from '../shared/protocol.ts';
 import { Views } from '../shared/client/views.ts';
+import { wire as paintball } from '../games/paintball/protocol.ts';
 
 export { expect };
 type Seen = { view: any; own: any };
+/** The games whose views travel in another shape: what a guest has seen is as the game's screen is handed it. */
+const WIRES: Record<string, Wire> = { paintball };
 /** One person's browser. */
 export type Guest = {
   page: Page; ctx: BrowserContext; name: string;
@@ -61,7 +64,9 @@ export const test = base.extend<{ visit: (name?: string, o?: BrowserContextOptio
           else if (m.t === 'watching' || m.t === 'waiting') g.code = m.code;
           else if (m.t === 'room') g.room = m.room;
           else if (m.t === 'view' || m.t === 'v') {
-            const seen = views.take(m);
+            const made = views.take(m), wire = WIRES[g.room?.game ?? ''];
+            // A new one: what Views keeps is the base for the next change.
+            const seen = made && wire ? { view: wire.unpack(made.view), own: made.own } : made;
             if (seen) { g.views++; g.last = seen; g.onView?.(seen); }
           }
         });

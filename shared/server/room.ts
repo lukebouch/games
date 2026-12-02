@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -22,17 +22,20 @@ type Seen = {
 const unseen = (): Seen => ({ at: -1, changed: false, asked: -RESYNC, waits: false });
 
 /**
- * What one match has sent: the view as it was last, each player's own (one for all spectators, who are sent the same), and
- * what each has been sent. Only someone sent the one before gets a change: everyone else gets everything.
+ * What one match has sent: the view as it was last (in its game's wire shape, if it has one), each player's own (one for all
+ * spectators, who are sent the same), and what each has been sent. Only someone sent the one before gets a change: everyone
+ * else gets everything.
  */
 class Sent {
   readonly match: Match;
+  /** Its game's, if its views travel in another shape. */
+  readonly wire: Wire | undefined;
   count = 0;
   readonly view = new Tracker();
   readonly players = new WeakMap<Player, Seen & { own: Tracker }>();
   readonly watchers = new Tracker();
   readonly spectators = new WeakMap<Spectator, Seen>();
-  constructor(match: Match) { this.match = match; }
+  constructor(match: Match, wire: Wire | undefined) { this.match = match; this.wire = wire; }
   /** Whether they are sent the next view whole, a resync that has waited long enough included. */
   behind(r: Seen | undefined) {
     if (!r) return true;
@@ -243,8 +246,8 @@ export class Room {
     }
     const m = this.match;
     if (!m) return;
-    if (this.sent?.match !== m) this.sent = new Sent(m);
-    const sent = this.sent, count = ++sent.count, n = count % 10, view = m.view();
+    if (this.sent?.match !== m) this.sent = new Sent(m, this.game!.wire);
+    const sent = this.sent, count = ++sent.count, n = count % 10, made = m.view(), view = sent.wire ? sent.wire.pack(made) : made;
     // Anyone sent it whole has it as it is now, before any viewFor, which may change what it holds.
     let whole = '';
     for (const p of this.players) if (p.send && sent.behind(sent.players.get(p))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }

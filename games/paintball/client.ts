@@ -5,7 +5,7 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
 import { GAME, type Settings } from './rules.ts';
-import type { Own, View } from './protocol.ts';
+import { wire, type Own, type View } from './protocol.ts';
 import type { Input } from './wire.ts';
 import { tutorial } from './tutorial.ts';
 import { prefetchLevel } from './maps/fetch.ts';
@@ -62,4 +62,4 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
 
 // The lobby shows how to play for everyone, with the room's settings, from when the game is chosen and again whenever they change.
 // So that is when the level of the map they name is fetched, along with the field.
-export const paintball = GAME.client({ art, tutorial: s => { prefetchLevel(s.map); return tutorial(s); }, open });
+export const paintball = GAME.client({ art, tutorial: s => { prefetchLevel(s.map); return tutorial(s); }, open, wire });

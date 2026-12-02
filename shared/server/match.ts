@@ -1,4 +1,4 @@
-import type { GameInfo, Person, Settings } from '../protocol.ts';
+import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
 import type { Music } from './music.ts';
 
 export type MatchContext = {
@@ -27,5 +27,5 @@ export interface Match {
   /** The headline once the match is over. */
   readonly result: string | null;
 }
-/** `parse` turns untrusted input into what the match takes, or null to drop it. */
-export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown };
+/** `parse` turns untrusted input into what the match takes, or null to drop it. `wire` is how its views travel, if not as they are. */
+export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire };

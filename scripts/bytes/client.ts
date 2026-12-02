@@ -1,7 +1,7 @@
 // A browser without a page: it reads what the server sends through the real wire code, counts it, and says what a browser would say back.
 import { Views, type ViewMsg } from '../../shared/client/views.ts';
 import { receive, write } from '../../shared/client/wire.ts';
-import { TICK, type ClientMsg, type RoomView } from '../../shared/protocol.ts';
+import { TICK, type ClientMsg, type RoomView, type Wire } from '../../shared/protocol.ts';
 import { deflater, utf8 } from './wire.ts';
 
 export type Kind = 'view' | 'room' | 'other';
@@ -40,7 +40,9 @@ export class Headless {
   private script: Script;
   /** Where what this browser says goes: the room, or nowhere for someone who only watches. */
   private out: (m: ClientMsg) => void;
-  constructor(script: Script = {}, out: (m: ClientMsg) => void = () => {}) { this.script = script; this.out = out; }
+  /** The game's, if its views travel in another shape: the script is handed them unpacked, as a page's game is. */
+  private wire: Wire | undefined;
+  constructor(script: Script = {}, out: (m: ClientMsg) => void = () => {}, wire?: Wire) { this.script = script; this.out = out; this.wire = wire; }
 
   /**
    * The one place a message from the server arrives. Anything a browser would answer with (a resync, when out of step) is
@@ -52,7 +54,7 @@ export class Headless {
     const view = (m: ViewMsg) => {
       kind = 'view';
       const seen = this.views.take(m);
-      if (seen) { this.view = seen.view; this.own = seen.own; whole = true; }
+      if (seen) { this.view = this.wire ? this.wire.unpack(seen.view) : seen.view; this.own = seen.own; whole = true; }
     };
     receive(s, {
       view, v: view,

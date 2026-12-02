@@ -341,7 +341,8 @@ function diffObject(old: Obj, x: Record<string, unknown>): string | undefined {
       vals[i] = v as Prim; p = text(v as Prim);
       pc += 1 + l;
     }
-    if (sm[i] === 1) { z++; sm[i] = 0; }
+    // Written by name, a zero step if it was a number that could have moved by one; and it may be one now, from toJSON.
+    z += sm[i]; sm[i] = box === null && steppy(v) ? 1 : 0;
     const name = old.q[i] ?? (old.q[i] = JSON.stringify(k) + ':');
     patch = patch === undefined ? `{${name}${p}` : `${patch},${name}${p}`;
     if (both) rest = rest === undefined ? `{${name}${p}` : `${rest},${name}${p}`;

@@ -291,7 +291,7 @@ test('an object\'s numbers of at most 3 decimals can go as how many thousandths 
       if (r < 0.66) return 'abcdefghijk'.slice(0, int(12));
       if (r < 0.72) return random() < 0.5;
       if (r < 0.78) return null;
-      if (r < 0.8) return undefined;
+      if (r < 0.8) { const n = num(); return random() < 0.5 ? undefined : { toJSON: () => n }; } // as a number only once written
       if (depth > 0 && r < 0.9) return body(depth - 1);
       if (r < 0.95) return Array.from({ length: int(4) }, () => (depth > 0 && random() < 0.3 ? body(depth - 1) : num()));
       return int(10);
@@ -324,13 +324,23 @@ test('an object\'s numbers of at most 3 decimals can go as how many thousandths 
     };
     const make = () => ({ bodies: Array.from({ length: 1 + int(5) }, () => body(1)), one: body(1), deep: { list: [{ body: body(2) }] } });
     let live: any = make(), had = freeze(apply(null, JSON.parse(t.update(live)!)));
+    // A twin, now and then led away and back, which leaves it knowing other things of the same value.
+    const twin = new Tracker();
+    let was = JSON.stringify(twin.update(live) && live);
     for (let step = 0; step < 80; step++) {
       for (const b of live.bodies) if (random() < 0.9) move(b, 1);
       if (random() < 0.9) move(live.one, 1);
       if (random() < 0.5) move(live.deep.list[0].body, 2);
       if (random() < 0.03) live.bodies.push(body(1));
       if (random() < 0.01) live = make();
+      if (random() < 0.3) { twin.update(JSON.parse(was, (_, v) => (typeof v === 'number' && random() < 0.5 ? v + 1 : v))); twin.update(JSON.parse(was)); }
       const want = JSON.stringify(live), p = t.update(live);
+      // What goes depends on the last value and this one alone, not on what came before.
+      const fresh = new Tracker();
+      fresh.update(JSON.parse(was));
+      assert.equal(fresh.update(live), p, `seed ${seed} step ${step}: as from a fresh tracker`);
+      assert.equal(twin.update(live), p, `seed ${seed} step ${step}: as from the twin`);
+      was = want;
       assert.equal(JSON.stringify(t.value), want);
       const now = p === undefined ? had : wire(had, p);
       assert.equal(JSON.stringify(now), want, `seed ${seed} step ${step}: ${p}`);
@@ -378,6 +388,12 @@ test('an object goes as steps exactly when that is shorter: rounding, ties and t
   const odd = JSON.parse('{"0":1.5,"n":2.5,"__proto__":3.5,"s":"x"}');
   assert.equal(go(odd, JSON.parse('{"0":1.501,"n":2.499,"__proto__":3.501,"s":"y"}')), '[0,1,-1,1,{"s":"y"}]');
   assert.equal(go({ a: -0, b: 5.5 }, { a: 0.001, b: -0 }), '[0,1,-5500]');
+  // A member that becomes a number only once written, by toJSON, and goes on from there.
+  const later = new Tracker(), sees = (v: unknown, had: unknown) => { const p = later.update(v)!; const now = apply(had, JSON.parse(p)); assert.equal(JSON.stringify(now), JSON.stringify(v)); return now; };
+  sees({ a: 1.6, b: 2.6 }, sees({ a: { toJSON: () => 1.6 }, b: 2.5 }, sees({ a: 1.5, b: 2.5 }, null)));
+  // A number that becomes an object after a key is gone: its step is a zero.
+  assert.equal(go({ c: 'x', a: 1.5, b: 2.5, d: 3.5, e: 4.5, f: 'long long long string' }, { a: { q: 1 }, b: 2.6, d: 3.6, e: 4.6, f: 'long long long string' }),
+    '[0,0,100,100,100,{"a":[{"q":1}],"c":[]}]');
   // Inside lists inside objects.
   assert.equal(go({ l: [{ x: 1.5, y: 2.5, id: 7 }] }, { l: [{ x: 1.502, y: 2.5, id: 7 }] }), '{"l":{"0":[0,2,0,0]}}');
 });

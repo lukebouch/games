@@ -85,29 +85,29 @@ test('each person has their own volume, kept when they come back and after a rel
   expect(await output(a)).toEqual({ loudest: 0, muted: [false, false] });
 
   await sound.click();
-  await expect(slider(b)).toHaveValue('50'); await expect(slider(a)).toHaveCount(0);
+  await expect(slider(b)).toHaveValue('100'); await expect(slider(a)).toHaveCount(0);
   await slider(b).fill('0');
   expect(await output(a)).toEqual({ loudest: 0, muted: expect.arrayContaining([true, false]) });
   await expect(speaking(a, b)).toHaveCount(1);
   await slider(b).fill('25');
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);
   const quiet = (await output(a)).loudest;
-  await slider(b).fill('100');
-  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 8);
-  await expect(slider(c)).toHaveValue('50');
+  await slider(b).fill('50');
+  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
+  await expect(slider(c)).toHaveValue('100');
 
   // Someone leaving or coming back while it is open.
   await b.page.locator('#hangup').click(); await expect(slider(b)).toHaveCount(0);
   await a.page.evaluate(() => { (window as any).mixed.length = 0; });
-  await b.page.locator('#call').click(); await expect(slider(b)).toHaveValue('100');
+  await b.page.locator('#call').click(); await expect(slider(b)).toHaveValue('50');
   await expect(speaking(a, b)).toHaveCount(1);
-  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 8);
+  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await a.page.locator('#closevolume').click();
   await a.page.reload(); await join(a, code);
   await a.page.locator('#call').click();
-  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 8);
+  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await expect.poll(async () => (await output(a)).muted.filter(m => m).length).toBe(1);
-  await sound.click(); await expect(slider(b)).toHaveValue('100'); await expect(slider(c)).toHaveValue('50');
+  await sound.click(); await expect(slider(b)).toHaveValue('50'); await expect(slider(c)).toHaveValue('100');
   await a.page.setViewportSize({ width: 360, height: 400 });
   expect(await a.page.locator('#volume').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
 });

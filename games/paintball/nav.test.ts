@@ -5,6 +5,7 @@ import * as P from './physics.ts';
 import { Kit, win } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { testYard } from './maps/test-yard.ts';
+import * as G from './rules.ts';
 import { MAP_NAMES } from './rules.ts';
 import type { World } from './world.ts';
 
@@ -62,4 +63,24 @@ test('a walker can look elsewhere on the way', () => {
 test('every map is listed in order, and is built once', () => {
   assert.deepEqual(MAPS.map(m => m.name), MAP_NAMES);
   MAPS.forEach((m, i) => { assert.equal(worldOf(i).name, m.name); assert.equal(worldOf(i), worldOf(i)); });
+});
+
+test('on foot a way goes straight where it can, keeps off walls, and a walker on it takes no zigzags', () => {
+  const w = make(k => k.box(1, 3, 8, '#fff', 0, 0, -2)), nav = N.buildNav(w);
+  // Across open ground: one way, straight there, at any angle.
+  const open = N.path(nav, N.nodeAt(nav, -8, 0, 4), N.nodeAt(nav, 7, 0, 9))!;
+  assert.equal(open.length, 1);
+  // Round the end of a wall: a couple of turns, and never brushing it.
+  const round = N.path(nav, N.nodeAt(nav, -4, 0, -4), N.nodeAt(nav, 4, 0, -4))!;
+  assert.ok(round.length <= 4, `${round.length} ways`);
+  const gap = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x) - 0.5), Math.max(0, -6 - z, z - 2));
+  for (const p of round) assert.ok(gap(p.x, p.z) > G.HALF + 0.2, `brushes the wall at ${p.x}, ${p.z}`);
+  const walker = new N.Walker(nav), b = P.newBody(-4, 0, -4);
+  assert.ok(walker.go(b, 4, 0, -4));
+  let went = 0;
+  for (let t = 0; t < 1200 && !walker.arrived; t++) { const x = b.x, z = b.z; P.step(w, b, walker.control(b)); went += Math.hypot(b.x - x, b.z - z); }
+  assert.ok(walker.arrived);
+  // Round the near end of the wall, with room to spare.
+  const best = 2 * Math.hypot(4, 2 + G.HALF);
+  assert.ok(went < best * 1.2, `walked ${went.toFixed(1)} m where ${best.toFixed(1)} would do`);
 });

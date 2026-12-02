@@ -5,3 +5,5 @@ interface ImportMeta { glob<T>(files: string, how: { eager: true; import: string
 declare module '*?info' { const info: import('../protocol.ts').GameInfo; export default info; }
 /** This page's build, put there by vite.config.ts. '' in development, and undefined under node:test. */
 declare const __BUILD__: string;
+/** When this page was built, in ms since 1970. 0 in development, and undefined under node:test. */
+declare const __BUILT__: number;

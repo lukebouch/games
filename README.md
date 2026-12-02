@@ -2,16 +2,18 @@
 
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
-- Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 22.18+.
-- Test: `npm test`, `npm run check` and `npm run e2e`
+- Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26+.
+- Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
+- For a TV, open `/tv` once in its browser (a Fire TV Stick's Silk works) and bookmark it. It shows a 4-letter code, which stays the same from night to night. Anyone in a room chooses Show on TV in the lobby and types it, and the TV follows that room, as a spectator, until it closes or Stop showing is pressed; then it shows its code again. Any press of the remote goes full screen. It keeps trying to reach the server, and reloads itself onto a new version. Spectators' screens stay awake (over `https` only) and hide the pointer when it stops moving.
 - The host chooses a game, sets it up, and can end a match, switch games, or (from the lobby) make someone else the host. Anyone can leave partway through a match, which carries on without them. Sound has sliders for music and effects, remembered for each game and for the lobby. M and N turn either off and back on.
 - Join call starts talking with everyone else in the room's call, which lasts from game to game until you hang up or leave. J, or Mic on, mutes you. During a call, Sound has a slider for each other person in it, which changes only what you hear and is remembered by their name. Browsers send the sound straight to each other (WebRTC, in `shared/client/voice.ts`), so each can see the others' network address, and the server only introduces them. Public STUN servers help them find each other, and nothing is relayed, so some networks can't connect. Microphones need `https` or `localhost`. Spectators aren't in the call.
 - Xbox controllers plugged in over USB work on Windows and Mac: click into the page and press any button. Outside a match the stick moves, A selects, B goes back, and LB and RB change a setting. Browsers only allow controllers on `https` or `localhost`, and each player needs their own browser.
 - Music is generated from a seed in `shared/music.ts` and played against the server's clock, so everyone hears the same thing at once.
 - Each Boom Party match plays one of the songs in `shared/songs.ts`, or a generated one, never the same twice in a row.
 - Docker: `docker compose up -d --build`. Set `HOST_BIND=0.0.0.0` to allow other computers (add `TRUST_PROXY=1` only if a proxy is the only way in), and `HOST_PORT` to change the port.
+- Deploy: `scripts/deploy.sh` pulls `main` into the main checkout, builds, swaps the container, and goes back to the previous version if the new one doesn't start. The commit it put live is in `.git/deployed`. It exits 0 when deployed, 1 when nothing changed on the server, 2 when the new version failed. It doesn't check who's playing unless given `--when-empty`, which builds first, then waits until no rooms are open before swapping. To find out yourself, ask from inside the container: `docker compose exec -T game wget -qO- http://127.0.0.1:3000/status` gives `{"rooms":N,"players":N}`, and anything outside the container gets a 404. A room stays open for a minute after its last player leaves.
 - Per-visitor connection and room limits are in `shared/server/limits.ts`.
 
 ## Layout
@@ -27,7 +29,7 @@ Terms are defined in [CONTEXT.md](CONTEXT.md).
 1. `npm run new -- moon-race` copies a small whole game (`kit/template/`) to `games/moon-race/` and lists it in `games/server.ts`, the contract tests and the e2e tests. The lobby finds its `manifest.ts` by itself. Its place on the shelf is in `games/shelf.ts`.
 2. Change its rules, art and [pieces from the kit](kit/README.md). The settings screen is built from `SETTINGS` in `rules.ts`, the card from `art.svg` (500x200), and how to play from `tutorial.ts`, drawn with the game's own art and rules.
 3. `npm run dev` serves the page and reloads it as you work. Run `npm start` beside it for the server, and again after changing what the server runs.
-4. `npm test`, `npm run check`, and `npm run e2e` (once `npx playwright install chromium` has been run).
+4. `npm test`, `npm run check`, `npm run lint`, and `npm run e2e` (once `npx playwright install chromium` has been run).
 
 ## Boom Party
 
@@ -55,17 +57,6 @@ Competitive mini golf. Everyone putts at once, balls knock each other around, an
 - Levels are one data file each. See [adding a level](games/divot-derby/levels/README.md).
 - Rules and the host's options (`SETTINGS`) are in `games/divot-derby/rules.ts`; ball physics in `physics.ts`.
 
-## Off Beat
-
-<img src="games/off-beat/icon.svg" width="64" height="64" alt="">
-
-A brawl between percussion instruments on a drum machine. Moves only count on the beat, and each section of the song changes the floor.
-
-- WASD steps, arrows strike, Space blocks. A block stops a strike, stepping into someone shoves them through a block, and a strike stops a shove. Pressing off the beat trips you; resting is safe. Staying on the beat earns a solo strike.
-- Controller: D-pad or stick steps, face buttons strike, bumpers block. Touch: two pads and Block.
-- Everyone's moves for a beat happen together once all have arrived, or 0.2 seconds after its window shuts. Browsers report when a key went down, so ping doesn't change a verdict.
-- The soundcheck moves your beat if you are steadily early or late, such as on Bluetooth. `[` and `]` move it by hand.
-- Songs are in `games/off-beat/music.ts`. Rules, section set lists, and the host's options (`SETTINGS`) are in `games/off-beat/rules.ts`.
 
 ## Pecking Order
 
@@ -115,26 +106,12 @@ Tow trucks on a looping track fight over one prized wreck. Only laps completed w
 - W gas, S brake, A/D steer, Space fires the hook, Shift (or K or X) drifts, and letting go burns the gas that built up. T switches to pointing where to go. The view follows you but never turns.
 - Controller: left stick steers, RT gas, LT brake, X or LB hook, RB or Y drift. Touch: left thumb steers with the gas always on, and there are Hook and Drift buttons.
 - A loose wreck is hooked at once. A towed one takes a line that holds for 0.9 seconds, so it can be outrun or swung away. A thief is safe for 5 seconds (longer in a crowd) and the victim can't fire for 4.
-- A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on.
+- A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on, with 5 seconds to come back if they drop out.
 - Robots fill empty seats and give them up to people. Alone without them, it's a time trial.
 - Songs are in `games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
 - Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a truck belongs in `physics.ts`.
 - Tracks are one data file each. See [adding a track](games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
 
-## Short Circuit
-
-<img src="games/short-circuit/icon.svg" width="64" height="64" alt="">
-
-Toy cars race round one room, seen whole from straight above. Batteries drain, and anyone but the leader can turn out the lights.
-
-- W or up drives, A/D or left and right steer (relative to your car), S or down brakes. Hold Space to drift, which fills your boost, and Shift or E to use it. H or a click honks. Your car has the white ring.
-- Controller: left stick steers, A, RT drives, B, LT brakes, X, RB drifts, Y, LB boosts, D-pad up honks.
-- Touch: the left thumb steers and pulls back to brake, the car drives itself, and the right thumb drifts and boosts.
-- Green pads charge but drag. Bumping someone takes some of their charge. A flat battery means a crawl, not the end. Drafting halves the drain.
-- A switch darkens the room for 7 seconds, leaving headlights. Steals double, the leader can't reach it, and whoever hit it gets long beams. It then rests for 18 seconds.
-- Bots fill the grid, drive for anyone who drops, and hand their car to latecomers. Alone with no bots it is a time trial.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a car belongs in `physics.ts`.
-- Rooms are one data file each. See [adding a track](games/short-circuit/tracks/README.md). Rules and the host's options (`SETTINGS`) are in `rules.ts`; lighting is in `scene.ts` and `light.ts`.
 
 ## Hand-Me-Downs
 
@@ -167,7 +144,7 @@ Chess for up to eight at once, or Bughouse: two against two, where every piece y
 
 <img src="games/paintball/icon.svg" width="64" height="64" alt="">
 
-Paintball, in first or third person, over four blocky maps full of tunnels, rooftops and ladders. Splat the other side, hold the hill, or capture their flag. Play it alone against robots for practice.
+Paintball, in first or third person, over five blocky maps full of tunnels, rooftops and ladders. Splat the other side, hold the hill, or capture their flag. Play it alone against robots for practice.
 
 - Click the game to play. WASD moves, the mouse looks, click fires, Space jumps, C or Shift crouches, R reloads, 1 to 3 or Q select from the hotbar (1 is the gun, 2 grenades, 3 sentries, and 1 again switches guns while there is a choice), right-click or F uses it (guns zoom in, grenades are thrown, sentries are placed), hold Tab for scores while playing. V goes from first person to third person, then to facing yourself, and round again (`behind.ts`). Zooming in is always first person, and balls always leave from your eye, so the crosshair moves to where one would land. Esc opens the menu, which has look speed, field of view and what you wear (Pro, Trooper or Rookie, kept on that device and seen by everyone; robots each wear one by their id); `[` and `]` change look speed while playing.
 - Controller: sticks move and look, RT fires, A jumps, B crouches, LT uses the selected item, LB selects the next, X reloads, Down changes the view, Y shows scores, the Menu button opens the menu, where left and right change what you wear. Touch: drag on the left to move and on the right to look, with buttons for the rest.
@@ -182,6 +159,7 @@ Paintball, in first or third person, over four blocky maps full of tunnels, roof
 - It draws with three.js. `client.ts` loads `arena.ts` and all it imports the first time the game is opened. Nothing else may import `arena.ts`, `scene.ts` or three.js, or everyone would download them.
 - Robots (`robot.ts`) play by the same physics and rules, and see, hear and turn like people. By default three join someone who is alone. They find their way with `nav.ts`, which is slow to work out, so a match does it a few milliseconds at a time and keeps it for every room. `bot.ts` is only for tests.
 - Each map has a song of recorded layers (`songs/`, made by `music/paintball`). The server's clock keeps everyone at the same moment of it, and `tension.ts` decides how many layers each player hears, from the state of the match, their streak, and the enemies near them. Its weights are at the top. Other games can do the same with `record` (`shared/client/stems.ts`) and `setIntensity` (`shared/client/audio.ts`).
+- Castle Creek is a large map (`isLarge` in `world.ts`): 320 by 280 m, with hills. On teams it seats 24 (`mostFor` in `rules.ts`), people and robots together. The other maps, and Free-for-All and King of the Hill anywhere, seat 8, so with more people in the room those choices are greyed out and the match can't start on them. A surprise is only that map when there are at least 10 to play, and always when more than 8 people are. On maps with hills, upstairs and underground are told by `lieAt`, not by height alone.
 - Light is baked into each map's corners when it loads (`bake.ts`), and its shadow map is drawn once. Maps are data: see [levels](games/paintball/levels/README.md). Their pieces are in `pieces/`, made with `kit.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
 
 ## Last Cage Up
@@ -205,9 +183,25 @@ Biplanes over a fjord island trail clotheslines. Take laundry from the lines str
 
 - WASD or arrows steer, Shift boosts, Space fires a clothespin, Q or E rolls. I inverts up and down, T steers with the mouse (click fires, right-click boosts). Both are kept on that device.
 - Controller: left stick steers, A or RT boosts, X fires, LB, RB or B rolls, Menu inverts up and down. Touch: drag on the left to steer, with Boost, Pin and Roll on the right, and a button for options.
-- A wing or a pin through a line drops everything behind it. Pins pass by someone who is rolling. Crashing drops the whole line. The hoop moves every `STAY` seconds and says where to `WARN` seconds before. On a team nobody can cut their own side's lines, and what a team has delivered outlasts whoever did.
+- A wing or a pin through a line drops everything behind it. Pins pass by someone who is rolling. Crashing drops the whole line. The hoop moves every `STAY` seconds and says where to `WARN` seconds before. On a team nobody can cut their own side's lines, and what a team has delivered outlasts whoever did. Teams are always even: a robot fills the gap, even with robots off (`robotsFor`, `even`), unless one person chose to fly alone. Which team starts at which end of the row is down to luck.
 - A line goes exactly the way its plane went, out to its right (`line.ts`), so browsers work it out for themselves and are only told what hangs on it. Falling laundry is sent once, as how it started (`falling`).
 - Each browser runs its own plane ahead of the server (`predict.ts`), so anything that moves a plane belongs in `physics.ts`, which has the flight feel at its top. The camera's is at the top of `flight.ts`. The ground, village, bridge and lines are in `land.ts`, the same on both sides.
 - It draws with three.js. Only `flight.ts`, `scene.ts`, `craft.ts` and `paint.ts` may import it, and only `client.ts` may load `flight.ts`. The palette is in `look.ts`, and the paint and ink in `paint.ts`. What it should look like is in [docs/hung-out-to-dry](docs/hung-out-to-dry/README.md). A slow machine loses resolution first, then the brush, and never the ink (`pace.ts`).
 - The tutorial draws the same island, planes and laundry flat (`sketch.ts`), and flies them by the same physics. Someone watching sees whatever `director.ts` finds most interesting.
 - Robots (`robot.ts`) use the same controls and see what everyone is sent. `node games/hung-out-to-dry/sim.ts` plays whole matches of them to tune the numbers in `rules.ts` and how good each skill is (`sim.ts 40 5 mixed` has all three in one sky). The host's options (`SETTINGS`) are in `rules.ts`, and its songs in `music.ts`.
+
+## JailBreak
+
+<img src="games/jailbreak/icon.svg" width="64" height="64" alt="">
+
+Blocky inmates work their way out of prison: farm, mine and smelt for money, buy keycards to get further in, beat the Warden, then get through town to the getaway car. Up to 8 players.
+
+- WASD moves, the mouse looks (click to lock it, or drag), click uses what you hold, right click wears armor or the disguise and eats burgers, 1-9 or the wheel pick from the hotbar, E opens the inventory, Space jumps, V switches between first person and over the shoulder.
+- Controller: sticks move and look, RT or X uses, LT wears or eats, LB and RB pick, A jumps, Y opens the inventory. In a menu the stick or D-pad moves, A chooses and B closes. Touch: drag on the left to move and anywhere else to look, tap a slot to hold it, with buttons for the rest.
+- Money: the Trader buys wheat (16 for $1), seeds (32 for $1), coal ($2), iron ore ($4) and iron ingots ($8), and sells a wooden pickaxe ($100, coal only) and a stone one ($200, iron too). Furnaces smelt iron ore into ingots, 4 seconds each. The Money setting multiplies what selling pays, for testing.
+- Keycard 1 ($50, Chill room) opens the No Guards room, which sells Keycard 2 ($300); its door leads to Room 3, which sells Keycard 3 ($500), for the No Escape Zone. The Angry Man trades iron ingots for the aggressive sword (10) and armor (5 a piece).
+- Past the red line the guards attack; they stay down once beaten. The Warden fights without them in his room, and is tougher the more people (not robots) the match starts with. Once he is down everyone gets an escape key as soon as they are up and have room for it, latecomers too. It opens the way out to the road and the town.
+- In town, police on patrol chase anyone not in disguise back to the Hall (inventory kept). Clothes Carla sells the disguise ($75), Burger Bob burgers ($5, right click to eat), and Mechanic Mo car keys ($150) and gas ($50). Clicking the getaway car with both wins.
+- It draws with three.js. Only `prison.ts`, `scene.ts` and `models.ts` may import it, and only `client.ts` may load `prison.ts`.
+- Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
+- Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.

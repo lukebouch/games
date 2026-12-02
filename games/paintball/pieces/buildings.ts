@@ -8,13 +8,13 @@ type Of = { w?: number; d?: number; storeys?: number; roof?: 'gable' | 'flat' | 
 const house = ({ w = 7, d = 6, storeys = 1, roof = 'gable', walls, top = C.red, n = [win()], e = [win()], s = [door()], west = [win()] }: Of) => ({
   w: num(w, 4, 16, 0.5), d: num(d, 4, 16, 0.5), storeys: num(storeys, 1, 4, 1), roof: choice<'gable' | 'flat' | 'none'>(roof, 'gable', 'flat', 'none'), walls: colour(walls), top: colour(top),
   n: openings(...n), e: openings(...e), s: openings(...s), west: openings(...west), upN: upstairs(), upE: upstairs(), upS: upstairs(), upWest: upstairs(),
-  stair: choice<Side | 'any'>('any', 'any', 'n', 'e', 's', 'w'), hatch: yes(), gaps: gaps(), ceiling: yes(), lamp: yes(), crate: yes(false),
+  stair: choice<Side | 'any'>('any', 'any', 'n', 'e', 's', 'w'), hatch: yes(), gaps: gaps(), deck: colour(C.wood), parapet: num(0.8, 0.5, 1.5), ceiling: yes(), lamp: yes(), crate: yes(false),
 });
 type House = { [K in keyof ReturnType<typeof house>]: ReturnType<typeof house>[K]['is'] };
 function build(k: Kit, v: House) {
   const up: Partial<Record<Side, Opening[]>> = {};
   for (const [s, o] of [['n', v.upN], ['e', v.upE], ['s', v.upS], ['w', v.upWest]] as const) if (o) up[s] = o;
-  const h = k.house(0, 0, v.w, v.d, { fl: v.storeys, r: v.roof, c: v.walls, rc: v.top, n: v.n, e: v.e, s: v.s, w: v.west, up, stair: v.stair === 'any' ? undefined : v.stair, noHatch: !v.hatch, gaps: v.gaps, inner: v.crate });
+  const h = k.house(0, 0, v.w, v.d, { fl: v.storeys, r: v.roof, c: v.walls, rc: v.top, n: v.n, e: v.e, s: v.s, w: v.west, up, stair: v.stair === 'any' ? undefined : v.stair, noHatch: !v.hatch, gaps: v.gaps, deck: v.deck, parapet: v.parapet, inner: v.crate });
   if (v.ceiling && v.roof === 'gable') k.deco(v.w - 0.8, 0.05, v.d - 0.8, C.cream, 0, h - 0.04, 0);
   if (v.lamp && v.roof !== 'none') for (let f = 0; f < v.storeys; f++) k.lamp(0, f * FLOOR + (f === v.storeys - 1 ? 2.76 : 2.6) - (v.roof === 'flat' ? 0.26 : 0), 0, 5);
   return h;

@@ -6,6 +6,7 @@ import { drive } from './bot.ts';
 import { handMeDowns, stock, type HandMeDownsMatch } from './match.ts';
 import { RIDES } from './rides.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 1) {
@@ -160,4 +161,73 @@ test('letting go of a drift inside a burst still counts', () => {
   let loose = 0;
   for (let i = 0; i < 25; i++) { tick(); loose += +!r(1).control.d; }
   assert.equal(loose, 1);
+});
+test('a lap with nobody connected stops where it is until they are back', () => {
+  const { m, tick, join, leave, remove, until, run } = setup(1);
+  until('race'); run(2); const { t } = m, { left } = m.phase, at = m.cars.map(c => c.prog);
+  leave(1); tick(); run(14);
+  assert.deepEqual([m.phase.name, m.t, m.phase.left, m.cars.map(c => c.prog)], ['race', t, left, at]);
+  join(1); run(1); assert.ok(m.t > t && m.phase.left < left && m.phase.left > left - 1.1);
+  leave(1); tick(); assert.equal(m.phase.left > 100, true); remove(1); tick(); assert.ok(m.phase.left <= 4);
+});
+test('a lap is cut short once someone has been gone a while, and given back if they return', () => {
+  const { m, leave, join, lap, run } = setup(2);
+  lap(1); const { left } = m.phase;
+  leave(2); run(GRACE - 0.2); assert.ok(m.phase.left > 10);
+  run(0.4); assert.ok(m.phase.left <= 4); run(2); assert.ok(m.phase.is('race') && m.phase.left <= 2.1);
+  join(2); run(0.1); assert.ok(Math.abs(m.phase.left - (left - GRACE - 2.3)) < 0.1, `${m.phase.left}`);
+  // Someone in while the lap is cut short still starts the hurry.
+  const b = setup(3); b.until('race'); const all = b.m.phase.left;
+  b.leave(2); b.leave(3); b.run(1); assert.ok(b.m.phase.left > all - 1.1);
+  Object.assign(b.car(1), { life: 'done' }); b.run(GRACE); assert.ok(b.m.phase.left <= 4);
+  b.r(1).finished = b.m.t; b.tick(); b.join(2); b.tick(); assert.ok(b.m.rush && b.m.phase.left <= G.RUSH && b.m.phase.left > G.RUSH - 1);
+});
+test('dropping again and again gives a lap no more time than it has', () => {
+  const { m, tick, join, leave, lap, car } = setup(2);
+  lap(1); let off = 0, short = 0;
+  for (let i = 0; i < 60 * 60 && m.phase.is('race'); i++) { if (i % 30 === 0) join(2); else if (i % 30 === 1) leave(2); if (i % 30) off++; car(2).prog = 20; tick(); if (!short && m.phase.left <= 4) short = off / 60; }
+  assert.ok(short > MOST - 0.5 && short < MOST + 1, `${short}`);
+  assert.equal(m.phase.name, 'card'); assert.ok(m.t < G.RUSH + 1, `${m.t}`);
+});
+/** Three people and a robot, in the garage with the first of them to pick. */
+function garage(change: Partial<G.Settings> = {}) {
+  const t = setup(3, { fill: 4, pick: 12, ...change }), robot = t.m.racers.robots[0].id;
+  t.lap(robot, 1, 2, 3); t.until('pick'); assert.deepEqual(t.m.turns, [3, 2, 1, robot]);
+  /** How long until somebody's turn is over. */
+  const turn = () => { const n = t.m.turns.length; let on = 0; while (t.m.turns.length === n && on < 60 * 60) { t.tick(); on++; } return on / 60; };
+  return { ...t, turn };
+}
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.1, `${a}, not ${b}`);
+test('someone who drops before their turn to pick, or during it, is waited for', () => {
+  const a = garage(); a.run(1); a.leave(2); a.pick(3, a.m.look); near(a.turn(), GRACE + G.BOT_PICK);
+  const b = garage(); b.run(6); b.leave(3); near(b.turn(), GRACE + G.BOT_PICK);
+  // Never past the end of a turn, and the last to pick has no choice to wait for.
+  const c = garage(); c.run(9); c.leave(3); near(c.turn(), 3);
+  const d = garage({ pick: 5 }); d.leave(3); near(d.turn(), 5);
+  const e = setup(2); e.lap(1, 2); e.until('pick'); e.pick(2, e.m.look); e.leave(1); e.run(G.LAST_PICK + 0.1); assert.equal(e.m.turns.length, 0);
+});
+test('someone back during their turn to pick has what is left of it', () => {
+  for (const s of [GRACE - 1, GRACE + 0.5]) {
+    const { m, leave, join, pick, run } = garage();
+    leave(2); pick(3, m.look); run(s); assert.equal(m.turns[0], 2);
+    join(2); run(0.1); near(m.phase.left, 12 - s - 0.1);
+    const slot = m.garage.findIndex(g => !g.by); pick(2, slot); assert.equal(m.garage[slot].by, 2);
+    near(m.phase.left, 12); // none of it carries over
+  }
+});
+test('robots, whoever was gone long before their turn, and whoever leaves for good are not waited for', () => {
+  const a = garage(); a.leave(2); a.run(GRACE + 0.1); a.pick(3, a.m.look); near(a.turn(), G.BOT_PICK);
+  const b = garage(); b.leave(2); b.pick(3, b.m.look); b.run(1); b.remove(2); b.tick(); assert.equal(b.m.turns[0], 1); near(b.m.phase.left, 12);
+  // Nor does a turn that had been cut short add anything to the next.
+  const c = garage(); c.leave(3); c.run(GRACE + 0.5); c.remove(3); c.tick(); near(c.m.phase.left, 12);
+  const d = setup(1); d.lap(...d.m.racers.list.map(r => r.id)); d.until('pick'); assert.ok(isRobot(d.m.turns[0])); near(d.m.phase.left, G.BOT_PICK);
+});
+test('dropping again and again never makes the garage last longer than idling, and with nobody connected it carries on', () => {
+  const length = (each: (t: ReturnType<typeof garage>, n: number) => void) => { const t = garage(); let n = 0; while (t.m.phase.is('pick') && n < 60 * 99) { each(t, n++); t.tick(); } return n / 60; };
+  const idle = length(() => {}); near(idle, 12 * 3 + G.LAST_PICK + G.SHOW);
+  for (const every of [2, 30, 240, 360]) assert.ok(length((t, n) => { if (n % every === 0) for (const id of [1, 2, 3]) t.people.find(p => p.id === id)!.connected ? t.leave(id) : t.join(id); }) <= idle);
+  near(length((t, n) => { if (!n) for (const id of [1, 2, 3]) t.leave(id); }), GRACE + 3 * G.BOT_PICK + G.LAST_PICK + G.SHOW);
+  // The limit on being waited for is for the lap and the garage after it together.
+  const t = garage(); t.leave(3); t.run(GRACE - 0.5); t.join(3); t.tick(); t.leave(3); t.run(GRACE - 0.5); t.join(3); t.tick();
+  t.leave(3); t.run(1.1); near(t.m.phase.left, G.BOT_PICK - 0.1);
 });

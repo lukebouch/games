@@ -14,8 +14,8 @@ export const lengthOf = (pts: readonly C.Pt[]) => pts.reduce((n, p, i) => n + (i
 /** Where on the hill drawing is allowed. */
 export const drawable = (c: C.Course, x: number, y: number) => y >= C.SAFE_START && y <= c.length - C.SAFE_END && Math.abs(x - c.middle(y)) <= c.half(y) + 0.5;
 
-/** The stroke someone meant, cut off at the brush's reach, or nothing if it makes no sense. */
-export function clean(c: C.Course, brush: unknown, raw: unknown): { brush: Brush; pts: C.Pt[] } | null {
+/** A line as far as it has been drawn, cut off at the brush's reach, or nothing if it makes no sense. */
+export function trace(c: C.Course, brush: unknown, raw: unknown): { brush: Brush; pts: C.Pt[] } | null {
   if (!isBrush(brush) || !Array.isArray(raw) || !raw.length || raw.length > MAX_POINTS) return null;
   const pts: C.Pt[] = [];
   let left = REACH[brush];
@@ -31,7 +31,12 @@ export function clean(c: C.Course, brush: unknown, raw: unknown): { brush: Brush
     left -= d;
     pts.push([p[0], p[1]]);
   }
-  return pts.length > 1 && lengthOf(pts) >= MIN_LENGTH ? { brush, pts } : null;
+  return { brush, pts };
+}
+/** The stroke someone meant, or nothing if it makes no sense or is too short. */
+export function clean(c: C.Course, brush: unknown, raw: unknown): { brush: Brush; pts: C.Pt[] } | null {
+  const s = trace(c, brush, raw);
+  return s && s.pts.length > 1 && lengthOf(s.pts) >= MIN_LENGTH ? s : null;
 }
 
 /** The hill's strokes after one more. A rake clears what it passes over; everything else is added on top. */

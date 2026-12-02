@@ -5,9 +5,10 @@ import { drive } from './bot.ts';
 import { read } from './input.ts';
 import { RIDES, worth } from './rides.ts';
 import { tracks } from './tracks/index.ts';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { SEATS, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -44,12 +45,14 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   private waiting: { id: number; color: number }[] = [];
   private order: Racer[];
   private events = new Events<G.GameEvent>();
+  private away: Away;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
-    const racers = this.racers = new Seats(ctx, (id, color) => this.newRacer(id, color)), from = shuffle([...COLORS.keys()]);
+    const racers = this.racers = new Seats(ctx, (id, color) => this.newRacer(id, color)), from = shuffle([...Array(SEATS).keys()]);
     racers.addPeople();
     const n = racers.list.length;
     for (let bots = Math.max(n === 1 ? G.ALONE : 0, this.settings.fill) - n; bots > 0; bots--) racers.addRobot(racers.spare({ from }));
@@ -137,17 +140,21 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   tick() {
-    const { phase } = this, up = phase.tick();
+    const { phase } = this;
     this.time += TICK;
+    // With nobody connected, everything stops until someone is back or they are all gone for good.
+    if (phase.is('race') && this.away.nobody) return;
+    const up = phase.tick();
+    this.away.tick();
     for (const r of this.racers.people) r.control = this.racers.connected(r.id) ? r.inbox.next() : P.IDLE;
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
     else if (phase.is('card')) { if (up) this.startPick(); }
-    else if (phase.is('pick')) { if (up) this.timeUp(); }
+    else if (phase.is('pick')) { this.hold(); if (!phase.left) this.timeUp(); }
     else if (up) this.result ??= this.outcome();
   }
   private go() {
-    this.phase.enter('race', G.LAP_LIMIT); this.t = 0;
+    this.phase.enter('race', G.LAP_LIMIT); this.away.start(); this.t = 0;
     this.ctx.music.cue(this.lap === this.settings.laps ? 'hurry' : 'battle', undefined, generated());
   }
   private race() {
@@ -165,8 +172,8 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     const on = list.filter(r => this.car(r.id)?.life === 'run');
     if (!this.rush && on.length && list.some(r => r.finished !== null)) this.rush = phase.hurry(G.RUSH);
-    // Nobody waits long just to watch robots come in.
-    if (on.length && !on.some(r => racers.connected(r.id))) phase.hurry(4);
+    // Nobody waits long just to watch robots come in, unless someone is back after all.
+    if (on.some(r => this.away.waits(r.id))) phase.restore(); else if (on.length) phase.short(4);
     if (!on.length || !phase.left) this.finishLap();
   }
   /** Best first: finishers by time, then everyone else by how far they got. */
@@ -190,7 +197,6 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   private startPick() {
-    this.phase.enter('pick');
     for (const g of this.garage) { g.by = 0; g.cond = Math.min(100, g.cond + this.settings.mend); }
     this.seat();
     for (const r of this.racers.list) r.slot = -1;
@@ -203,7 +209,14 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   private nextTurn() {
     this.look = this.favorite();
     const [id] = this.turns;
-    this.phase.left = !id ? G.SHOW : this.turns.length === 1 ? G.LAST_PICK : this.racers.connected(id) ? this.settings.pick : G.BOT_PICK;
+    this.phase.enter('pick', !id ? G.SHOW : this.turns.length === 1 ? G.LAST_PICK : this.settings.pick);
+    this.hold();
+  }
+  /** A turn is cut short for robots, and for anyone who has been gone a while until they are back. */
+  private hold() {
+    const { turns: [id], phase } = this;
+    if (!id) return;
+    if (this.away.waits(id)) phase.restore(); else phase.short(G.BOT_PICK);
   }
   private choose(slot: number) {
     const r = this.racers.find(this.turns[0])!;

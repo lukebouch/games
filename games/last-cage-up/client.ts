@@ -16,7 +16,6 @@ import { replaying } from '../../shared/client/replay.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import { Shake } from '../../kit/canvas/fx.ts';
 import { still } from '../../kit/canvas/motion.ts';
-import { ease } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
 import { widthOf } from '../../kit/canvas/text.ts';
 import { Camera } from '../../kit/canvas/view.ts';

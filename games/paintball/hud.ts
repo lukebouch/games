@@ -3,7 +3,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { chance } from './chance.ts';
 import { colorOf } from './look.ts';
-import { POSE, fighter } from './models.ts';
+import { POSE, fighter, machine, pistol, sniper, standard } from './models.ts';
 import { Sketch } from './sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { ranked } from '../../kit/match/standings.ts';
@@ -54,7 +54,7 @@ export type State = {
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
-  pick: { on: G.Gun; keys: boolean } | null;
+  pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
   /** Where they could get into the helicopter: which button, and how far along they are. */
   board: { key: string; done: number } | null;
@@ -62,13 +62,20 @@ export type State = {
   flying: { fuel: number; hull: number; key: string; /** Which buttons take it up and down. */ lift: string } | null;
 };
 
-/** Each gun's outline, drawn facing right in a box 120 by 40. */
-const OUTLINE = [
-  'M6 14h70l4-6h14v6h20v8H90l-6 4H46l-6 12H28l4-12H14l-8-4zM48 2h16v12H48z',
-  'M2 18h96v5H62l-6 4H40l-5 11H25l3-11H12L2 23zM34 8h34v7H34zM30 6h6v11h-6zM66 6h6v11h-6zM98 19h20v3H98z',
-  'M30 10h56v10H58l-4 18H40l4-18h-8l-6-4zM50 4h14v7H50z',
-  'M2 12h12v-2h70v4h34v6H84v6H62l-4 12H46l3-12H24l-10 4H2zM30 0h30v11H30zM66 26h10v12H66z',
-] as const;
+/** Each gun's model, and the space it fills: from the muzzle at -z to the end of the stock, and from the bottom of the grip to the top. */
+const MODEL = [[standard, -0.87, 0.66, -0.42, 0.29], [sniper, -1.52, 0.8, -0.3, 0.3], [pistol, -0.55, 0.22, -0.36, 0.2], [machine, -1.06, 0.68, -0.42, 0.3]] as const;
+/** A gun as it is on the field, from its right and a little above and behind, filling the canvas whatever its length. Only drawn again when that changes. */
+function gunPicture(e: HTMLCanvasElement | null, gun: G.Gun, c: string) {
+  const key = `${gun}${c}`, g = e?.getContext('2d');
+  if (!e || !g || e.dataset.drawn === key) return;
+  e.dataset.drawn = key;
+  g.clearRect(0, 0, e.width, e.height);
+  const [draw, z0, z1, y0, y1] = MODEL[gun], mid = (z0 + z1) / 2, fov = 24, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * e.width / e.height), (y1 - y0) * 0.62 / t);
+  const s = new Sketch(g, e.width, e.height);
+  s.look(d * 0.98, (y0 + y1) / 2 + d * 0.16, mid + d * 0.12, 0, (y0 + y1) / 2, mid, fov);
+  draw(s.rig.reset(), c);
+  s.paint();
+}
 const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
 /** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
 const STATS = (() => {
@@ -79,11 +86,11 @@ const STATS = (() => {
   });
 })();
 /** The guns, to choose one of for this life. `keys` shows which number takes each. */
-export const Guns = ({ on, choose, keys = false }: { on: G.Gun; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
+export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
   h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
     keys && h('kbd', null, i + 1),
     h('b', null, g.name),
-    h('svg', { viewBox: '0 0 120 40', 'aria-hidden': 'true' }, h('path', { d: OUTLINE[i] })),
+    h('canvas', { width: 240, height: 100, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
     h('small', null, `${ROLE[i]} · ${g.hopper}`),
     h('div', { class: 'stats', 'aria-hidden': 'true' }, STATS.map(t => [h('span', null, t.name), h('span', null, [1, 2, 3, 4, 5].map(k => h('i', { class: k <= t.n[i] ? 'f' : '' })))])))));
 
@@ -146,7 +153,7 @@ export class Hud {
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<{ on: G.Gun; keys: boolean }>('pb-pick', ({ on, keys }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, choose, keys })]);
+    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);

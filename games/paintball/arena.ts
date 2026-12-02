@@ -30,8 +30,7 @@ import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import type { Input as Sent } from './wire.ts';
-import { click, effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
-import { MAX, onVolume, setVolume, volume } from '../../shared/client/volume.ts';
+import { effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
 const SOUND: Record<G.Gun, typeof S.shot> = { [G.STANDARD]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop };
@@ -77,18 +76,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
     h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
-  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; music: number; effects: number; pick: G.Gun | null; c: string; team: number };
-  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, music, effects, pick, c, team }) => [
+  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; pick: G.Gun | null; c: string; team: number };
+  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, pick, c, team }) => [
     h('h2', null, 'Paintball'),
     people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.'),
     pick !== null && h(Guns, { on: pick, choose: g => choose(g) }),
     h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', choose: outfit => input.set({ outfit }) }),
     h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) }),
-    h('div', { class: 'pb-views', role: 'group', 'aria-label': 'How you see yourself' }, VIEWS.map((n, i) => h('button', { type: 'button', class: i === p.view ? 'on' : '', 'aria-pressed': i === p.view, onClick: () => input.set({ view: i }) }, n))),
     slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => input.set({ sens })),
     slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
-    slider('Music', music, [0, MAX], 1, music ? `${music}%` : 'Off', n => setVolume('music', n), n => setVolume('music', n, true)),
-    slider('Effects', effects, [0, MAX], 1, effects ? `${effects}%` : 'Off', n => setVolume('effects', n), n => { setVolume('effects', n, true); click(); }),
     h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
     h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))),
   ], { cls: 'pb-menu' });
@@ -100,12 +96,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   const choose = (g: G.Gun) => { if (pickable()) { input.pick(g); cover(); } };
   input.night = night;
-  onVolume(() => cover(), signal);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
     const on = playing() && !input.active, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
-    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, music: volume('music'), effects: volume('effects'), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
+    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);

@@ -146,16 +146,6 @@ test('a controller works the volume sliders', async ({ visit }) => {
   await pad(g, ['B'], 120); await expect(g.page.locator('#volume')).toBeHidden();
 });
 
-test('Paintball has the sliders in its own menu', async ({ visit }) => {
-  const g = await visit('Painter');
-  await create(g); await pick(g, 'Paintball'); await start(g);
-  const music = g.page.locator('.pb-menu').getByLabel('Music');
-  await music.fill('30');
-  await levels(g, 'Paintball volume', 30, 50);
-  await g.page.keyboard.press('KeyM');
-  await expect(music).toHaveValue('0');
-});
-
 test('the host can make someone else the host, and it moves on when the host goes for good', async ({ visit }) => {
   const a = await visit('Ann'), b = await visit('Bea');
   await join(b, await create(a));

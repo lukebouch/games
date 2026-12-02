@@ -62,7 +62,7 @@ export type State = {
 
 /** The guns, to choose one of for this life. */
 export const Guns = ({ on, choose }: { on: G.Gun; choose: (g: G.Gun) => void }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i !== on && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5'][i]))));
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10'][i]))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
@@ -195,8 +195,8 @@ export class Hud {
     this.copter.show(at ? { words: at.fuel <= 0 ? 'No power: going down' : at.hull * G.HULL <= G.HULL_WILD ? `Out of control! Hold ${at.key} to bail out` : `${at.lift}. Hold ${at.key} to get out`, bars: [{ name: 'Fuel', k: at.fuel / (G.FUEL / 60), low: at.fuel < 10 }, { name: 'Hull', k: at.hull, low: at.hull <= 0.3 }] }
       : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] } : null);
     this.copter.root.classList.toggle('ask', !at);
-    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count = [null, null, kit.grenades, kit.sentries, null];
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i > G.SNIPER || i === s.gun), light: s.light, streak: kit.streak } : null);
+    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count = [null, null, null, kit.grenades, kit.sentries, null];
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined;

@@ -5,6 +5,11 @@ export const shot = (vol: number) => ({ t, out, tone, hiss, noise }: Kit) => {
   tone({ wave: 'triangle', from: 620, to: 150, t, len: 0.07, vol: vol * 0.34, out }); tone({ wave: 'sine', from: 210, to: 90, t, len: 0.09, vol: vol * 0.4, out });
   hiss(noise, t, 0.06, vol * 0.2, out, ['bandpass', 2400, 900]);
 };
+/** The pistol's: higher and snappier, with less air behind it. */
+export const pop = (vol: number) => ({ t, out, tone, hiss, noise }: Kit) => {
+  tone({ wave: 'triangle', from: 900, to: 240, t, len: 0.05, vol: vol * 0.3, out }); tone({ wave: 'sine', from: 320, to: 140, t, len: 0.06, vol: vol * 0.3, out });
+  hiss(noise, t, 0.04, vol * 0.18, out, ['bandpass', 3000, 900]);
+};
 /** The sniper's: a sharper crack, and a longer tail. */
 export const snipe = (vol: number) => ({ t, out, tone, hiss, noise }: Kit) => {
   tone({ wave: 'triangle', from: 1100, to: 110, t, len: 0.13, vol: vol * 0.4, out }); tone({ wave: 'sine', from: 150, to: 50, t, len: 0.18, vol: vol * 0.5, out });

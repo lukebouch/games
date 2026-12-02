@@ -80,20 +80,23 @@ export const ZOOM_STEADY = 0.8;
 export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), COOL = HOT / 60;
 /** Hot enough to steam. */
 export const STEAM = 8;
-/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray. */
+/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, and `sway` how much of the extra stray from moving or being in the air it keeps. */
 export const GUNS = [
-  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1 },
+  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1 },
+  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4 },
 ] as const;
-export const STANDARD = 0, SNIPER = 1;
-export type Gun = typeof STANDARD | typeof SNIPER;
+export const STANDARD = 0, SNIPER = 1, PISTOL = 2;
+export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL;
+/** How far a gun's balls carry, in metres, before they are gone. */
+export const reachOf = (g: Gun) => GUNS[g].speed * GUNS[g].life * TICK;
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
-export const GRENADE = 2, SENTRY = 3, THERMAL = 4;
+export const GRENADE = 3, SENTRY = 4, THERMAL = 5;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Standard', 'Sniper', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Standard', 'Sniper', 'Pistol', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
-export const slotOf = (i: Item) => Math.max(1, i);
+export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 /** Ticks between two uses. */

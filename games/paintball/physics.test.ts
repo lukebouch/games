@@ -58,6 +58,16 @@ test('a ladder is climbed by walking at it, held on to, and climbed down', () =>
   run(w, b, 5, { fwd: 0 }); run(w, b, 70, { fwd: -1, yaw: E }); assert.ok(b.y < 4);
 });
 
+test('the Pistol runs faster, and moving loosens its aim less', () => {
+  const w = make(() => {}), b = P.newBody(-9, 0, 0), c = K.tidy({ ...K.IDLE, fwd: 1, yaw: E });
+  for (let i = 0; i < 30; i++) P.step(w, b, c, G.PISTOL);
+  close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
+  const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
+  assert.equal(at({}, G.PISTOL), L.stand);
+  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.STANDARD) * G.GUNS[G.STANDARD].tight);
+  assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.STANDARD) / 2);
+});
+
 test('water slows, and going off things falls', () => {
   const w = make(k => { k.dig(-10, -10, 10, 10, -1); k.water(-10, -10, 10, 10, -0.6); k.box(2, 3, 2, '#fff', -8, -1, 0); }), b = P.newBody(-8, 2, 0);
   run(w, b, 90, { fwd: 1, yaw: E }); close(b.y, -1); assert.ok(b.wade); close(b.vx, G.RUN * G.WADE, 0.01);

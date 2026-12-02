@@ -151,10 +151,11 @@ export class Robot {
     if (by?.alive && by !== p) this.note(by.body);
     this.gun = this.pick(by);
   }
-  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. */
+  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick. */
   private pick(by: Player | undefined): G.Gun {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.marker.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
-    return this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0)) ? G.SNIPER : G.STANDARD;
+    if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
+    return this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4)) ? G.PISTOL : G.STANDARD;
   }
   private last(t: Trace | null) { this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */
@@ -378,7 +379,7 @@ export class Robot {
         // Planted, they wait for the aim to settle; never in the air, unless very eager. Tappers start a burst only on a cool barrel, sprayers on a warm one too.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
         const ready = settled && landed && (!sn || tracked > 0.2) && (this.burst > 0 || p.marker.heat < G.WARM + 6 * t.spray);
-        if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && plain(m, p, foe)) {
+        if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
           if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
           if (!p.marker.cool && !--this.burst) {

@@ -1,6 +1,6 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 import { ACT, CROUCH, FIRE, JUMP, LIGHT, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, ITEMS, OUTFIT_NAMES, STANDARD, SENTRY, SNIPER, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, GUNS, ITEMS, OUTFIT_NAMES, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { MOVE, heldOf } from './held.ts';
@@ -38,7 +38,7 @@ export class Input {
   item: Item = STANDARD;
   gun: Gun = STANDARD;
   /** How many of each item there are. Guns never run out. */
-  stock = [1, 1, 0, 0, 0];
+  stock = [1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */
   light = false;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
@@ -162,8 +162,8 @@ export class Input {
     let press = this.tapped.has('zoom'), flick = this.tapped.has('light');
     if (this.active && this.tapped.has('view')) this.turnView();
     if (this.tapped.has('swap')) this.swap();
-    // The first slot is the gun, and pressing it again is the other gun while there is a choice.
-    if (this.tapped.has('slot1')) this.pick(this.choosing && isGun(this.item) ? this.item === STANDARD ? SNIPER : STANDARD : this.gun);
+    // The first slot is the gun, and pressing it again is the next gun while there is a choice.
+    if (this.tapped.has('slot1')) this.pick(this.choosing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
     for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;

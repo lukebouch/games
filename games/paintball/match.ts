@@ -4,7 +4,7 @@ import * as P from './physics.ts';
 import * as Gear from './gear.ts';
 import { Copter } from './copter.ts';
 import { Flags } from './flags.ts';
-import { Inbox } from './inbox.ts';
+import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
 import { Crew } from './robot.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
@@ -59,13 +59,13 @@ export type Player = {
   hold: number;
   /** Hasn't left their base or fired in this life, so they may still choose another gun. With teams, being back in their base lets them as well. */
   fresh: boolean;
-  /** Left while in play, so this life is waiting for them. */
-  kept: boolean;
+  /** Ticks that this life can still go on without them. Coming back doesn't put any back. */
+  grace: number;
 };
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, kept: false });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, grace: 0 });
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -150,9 +150,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
     p.inbox.reset();
     p.away = false;
-    // A second tab takes over as they are. Leaving while out doesn't bring anyone back sooner.
-    if (p.kept) { p.alive = true; p.kept = false; p.trail = []; this.holders(); } // just as they were, so leaving is no way out of trouble
-    else if (!p.alive && !p.back && !this.phase.is('over')) this.spawn(p);
+    // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
+    if (p.alive) this.holders();
+    else if (!p.back && !this.phase.is('over')) this.spawn(p);
   }
   /** The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven. */
   private seat(): Player | undefined {
@@ -178,7 +178,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (!p) return;
     p.away = true; p.inbox.reset();
     this.flags?.drop(p); this.copter?.leave(p); p.hold = 0;
-    if (p.alive) { p.alive = false; p.kept = true; }
+    // Their body stands where it is for a while, so leaving is no way out of trouble.
     if (!this.phase.is('over')) this.holders();
   }
   remove(id: number) {
@@ -205,7 +205,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun); p.trail = []; p.fresh = true; p.hold = 0;
+    p.marker = P.newMarker(p.marker.gun); p.trail = []; p.fresh = true; p.hold = 0; p.grace = G.GRACE;
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -221,8 +221,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     else if (up && !this.result) this.result = this.headline;
   }
   private run(p: Player, shots: Flying[]) {
-    if (p.away) return;
-    for (const { seq, k, t } of isRobot(p.id) ? this.crew!.steps(p) : p.inbox.next()) {
+    const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    for (const { seq, k, t } of steps) {
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; if (!isRobot(p.id)) p.outfit = K.outfitOf(k); }
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       const item = K.itemOf(k);
@@ -240,7 +240,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
   }
   /** Whether they may choose a gun: in the countdown, while out, until they first leave their base or, without teams, their shield is gone, and with teams whenever they are back in their own base. */
-  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (p.alive ? p.fresh || this.home(p) : !p.kept); }
+  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (!p.alive || p.fresh || this.home(p)); }
   /** Standing in their own side's base, and not flying. */
   private home(p: Player) { const { x, y, z, fly } = p.body; return this.teams && !fly && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
@@ -279,6 +279,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const p of this.players) {
       if (p.back && !--p.back && !p.away) this.spawn(p);
       if (!p.alive) continue;
+      // Gone too long: this life is over, though nobody splatted them.
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.back = G.ticks(this.settings.respawn); continue; }
       if (p.fresh && !baseAt(this.world, p.body.x, p.body.y, p.body.z) && (this.teams || !p.shield)) p.fresh = false;
       p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, fly: p.body.fly, shield: p.shield > 0 });
       if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
@@ -288,7 +290,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.blow();
     this.guard(shots);
     this.balls.push(...shots);
-    for (const p of this.players) if (p.shield && !p.away && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
+    for (const p of this.players) if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
     if (this.onHill) this.hold();
     for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; }
     const goal = G.goalOf(this.settings);
@@ -373,9 +375,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
   }
 
-  /** Not for a sentry's paint or any from the helicopter, nor for any that lands while its owner is out: there is no streak to add to. */
+  /** Not for a sentry's paint or any from the helicopter, nor for any that lands while its owner is out or away: there is no streak to add to. */
   private reward(p: Player) {
-    if (!p.alive) return;
+    if (!p.alive || p.away) return;
     p.streak++;
     if (p.streak % G.GRENADE_STREAK === 0) p.grenades++;
     if (p.streak % G.SENTRY_STREAK === 0) p.sentries++;
@@ -384,7 +386,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** Who is on the hill now. */
   private holders() {
     if (!this.onHill) return;
-    const on = this.players.filter(p => p.alive && !p.body.fly && inZone(this.world.zone, p.body.x, p.body.y, p.body.z));
+    const on = this.players.filter(p => p.alive && !p.away && !p.body.fly && inZone(this.world.zone, p.body.x, p.body.y, p.body.z));
     this.hill.holders = [...new Set(on.map(p => this.teams ? p.team : p.id))].sort((a, b) => a - b);
     this.hill.state = !this.hill.holders.length ? 'empty' : this.hill.holders.length > 1 ? 'contested' : 'held';
     return on;

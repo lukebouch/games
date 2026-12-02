@@ -120,6 +120,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const painted = new Set<number>();
   const climb = new Climb(), tension = new Tension(settings, myId);
   signal.addEventListener('abort', () => setIntensity(0));
+  /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
+  let linger = 0;
   let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
@@ -393,6 +395,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
       kick = 1; sound(SOUND[m.gun], cam.x, cam.y, cam.z, 0.8);
+      if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
     }
     if (!could && m.reload > 0) tell(S.reload(0.9, G.GUNS[m.gun].reload * TICK));
     if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
@@ -486,7 +489,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const spot = { x: 0, y: 0, z: 0 };
   function camera(now: number, dt: number) {
     const m = ahead.me, w = world!, c = cam;
-    const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || !m.reload && m.gun === input.item) && snap!.phase !== 'over';
+    // The last ball out of the Sniper is watched through the scope until it lands, and the reload is under way meanwhile.
+    linger = !m || !input.zoom || input.item !== G.SNIPER ? 0 : Math.max(0, linger - dt);
+    if (linger > 0 && linger < G.GUNS[G.SNIPER].life * TICK - 0.3 && !balls.some(b => b.mine && b.gun === G.SNIPER && !b.spent)) linger = 0;
+    const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item) && snap!.phase !== 'over';
     zoom = still() ? +up : clamp(zoom + (up ? dt : -dt) * 7, 0, 1);
     if (input.item !== eyed) { eyed = input.item; if (!up) zoom = 0; }
     const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.STANDARD].zoom) - 1) * zoom;

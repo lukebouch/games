@@ -30,8 +30,10 @@ const list = (dist: string, files: Iterable<string>): Files => {
   return { files: sizes, total: Object.values(sizes).reduce((a, b) => a + b, 0) };
 };
 
+/** Files a game fetches itself, outside the chunks list, a match only one of, such as Paintball's levels. `counted` is the one its total counts; each is listed with its size, so that the largest can be seen. */
+export type OneOf = { files: string[]; counted: string };
 /** The lobby, and per game what more picking it and playing a match brings: its client and the parts it loads itself (Paintball's field, say). */
-export function firstLoad(dist: string, games: string[]) {
+export function firstLoad(dist: string, games: string[], oneOf: Record<string, OneOf> = {}) {
   const html = readFileSync(join(dist, 'index.html'), 'utf8');
   const lobby = new Set(['index.html']), todo = fromHtml(html);
   for (let f; (f = todo.pop());) {
@@ -42,8 +44,9 @@ export function firstLoad(dist: string, games: string[]) {
   const chunks: Record<string, string[]> = JSON.parse(html.match(/<script type="application\/json" id="chunks">(.*?)<\/script>/s)![1]);
   const extra = Object.fromEntries(games.map(id => {
     // The editor is its own page (?edit), never fetched in a match.
-    const parts = Object.keys(chunks).filter(k => k.startsWith(`games/${id}/`) && !k.includes('/editor/'));
-    return [id, { parts: parts.sort(), ...list(dist, parts.flatMap(k => chunks[k]).filter(f => !lobby.has(f))) }];
+    const parts = Object.keys(chunks).filter(k => k.startsWith(`games/${id}/`) && !k.includes('/editor/')), one = oneOf[id];
+    const game = { parts: parts.sort(), ...list(dist, [...parts.flatMap(k => chunks[k]), ...one ? [one.counted] : []].filter(f => !lobby.has(f))) };
+    return [id, one ? { ...game, oneOf: list(dist, one.files).files } : game];
   }));
   return { lobby: list(dist, lobby), games: extra };
 }

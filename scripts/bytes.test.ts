@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { constants, createDeflateRaw } from 'node:zlib';
-import { fromHtml, staticImports } from './bytes/load.ts';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { firstLoad, fromHtml, staticImports } from './bytes/load.ts';
 import { deflater, fieldBytes, patchBytes, percentile, sum, utf8 } from './bytes/wire.ts';
 import { Tracker, apply } from '../shared/delta.ts';
 
@@ -55,4 +58,15 @@ test('first load follows the page head and static imports, never import()', () =
   const html = '<script type="module" crossorigin src="./assets/index-a.js"></script><link rel="stylesheet" href="./assets/index-b.css"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="./assets/home.png"><link rel="preload" as="font" href="./assets/f.woff2">';
   assert.deepEqual(fromHtml(html), ['assets/index-a.js', 'assets/index-b.css', 'assets/f.woff2']);
   assert.deepEqual(staticImports('import{a as b}from"./x-1.js";import"./y-2.js";const c=()=>import("./z-3.js")', 'assets/index-a.js'), ['assets/x-1.js', 'assets/y-2.js']);
+});
+
+test('of files a game fetches only one of, first load counts the one and lists each', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'bytes-'));
+  mkdirSync(join(dist, 'assets'));
+  const chunks = { 'games/g/client.ts': ['assets/g.js'], 'games/g/field.ts': ['assets/field.js', 'assets/g.js'], 'games/h/client.ts': ['assets/h.js'] };
+  writeFileSync(join(dist, 'index.html'), `<script type="application/json" id="chunks">${JSON.stringify(chunks)}</script>`);
+  for (const [f, n] of [['assets/g.js', 100], ['assets/field.js', 1000], ['assets/a.json', 10], ['assets/b.json', 30], ['assets/h.js', 7]] as const) writeFileSync(join(dist, f), 'x'.repeat(n));
+  const { games } = firstLoad(dist, ['g', 'h'], { g: { files: ['assets/a.json', 'assets/b.json'], counted: 'assets/a.json' } });
+  assert.deepEqual(games.g, { parts: ['games/g/client.ts', 'games/g/field.ts'], files: { 'assets/a.json': 10, 'assets/field.js': 1000, 'assets/g.js': 100 }, total: 1110, oneOf: { 'assets/a.json': 10, 'assets/b.json': 30 } });
+  assert.deepEqual(games.h, { parts: ['games/h/client.ts'], files: { 'assets/h.js': 7 }, total: 7 });
 });

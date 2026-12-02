@@ -11,6 +11,8 @@ import { worldOf, MAPS } from '../games/paintball/maps/index.ts';
 import { guideOf } from '../games/paintball/nav.ts';
 import type { Headless, Kind } from './bytes/client.ts';
 import { firstLoad } from './bytes/load.ts';
+import { FILES } from '../games/paintball/maps/files.ts';
+import { LARGE } from '../games/paintball/rules.ts';
 import { PLANS } from './bytes/plans.ts';
 import { play, type Plan, type Played } from './bytes/room.ts';
 import { DEFLATE_MODEL, fieldBytes, patchBytes, mean, percentile, r1, sum, utf8 } from './bytes/wire.ts';
@@ -172,7 +174,10 @@ const paintball = {
 };
 
 log('First load…');
-const load = firstLoad(dist, PLANS.map(p => p.game));
+// A Paintball match fetches the level of its map alone: counted is the one the plan plays, which is what a surprise is for a full room.
+const built = readdirSync(join(dist, 'assets')), levelFiles = FILES.map(f => `assets/${built.find(b => b.startsWith(f + '-') && b.endsWith('.json'))!}`);
+const pbMap = PLANS.find(p => p.game === 'paintball')!.settings.map;
+const load = firstLoad(dist, PLANS.map(p => p.game), { paintball: { files: levelFiles, counted: levelFiles[pbMap >= 0 ? pbMap : LARGE] } });
 const songs = readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.mp3')).sort();
 const music = Object.fromEntries(songs.map(f => [`assets/${f}`, statSync(join(dist, 'assets', f)).size]));
 
@@ -193,7 +198,7 @@ const result = {
     deflated: DEFLATE_MODEL,
     lateJoiner: 'Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.',
     up: 'What the plan\'s people\'s browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game\'s how for whether it is the real input, a script, or a fixture at the client\'s rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.',
-    firstLoad: 'Brotli bytes (the build\'s .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has.',
+    firstLoad: 'Brotli bytes (the build\'s .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has. Paintball fetches the level of the map a match is on by itself: its total counts the one the plan plays, and oneOf has each.',
     cpu: `µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of ${CPU.repeats} runs of ${CPU.ticks} ticks after ${CPU.warm} warm-up, replaying the measured run's inputs. Noisy, and ignored by --check.`,
   },
   score,

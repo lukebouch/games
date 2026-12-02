@@ -1,18 +1,19 @@
 // The scoreboard for what the server sends each browser: `npm run bytes` writes docs/bytes.json and prints a table.
 // `npm run bytes -- --check` measures again and fails if anything but the cpu section differs from the committed file.
-// `--no-build` reads dist as it is. Otherwise it builds first, with the build time pinned so that two builds are the same.
+// `--cpu-only` prints only the cpu section, as JSON, and writes nothing. `--no-build` reads dist as it is. Otherwise it builds first, with the build time pinned so that two builds are the same.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TICK } from '../shared/protocol.ts';
+import { Views } from '../shared/client/views.ts';
+import { TICK, type ServerMsg } from '../shared/protocol.ts';
 import { worldOf, MAPS } from '../games/paintball/maps/index.ts';
 import { guideOf } from '../games/paintball/nav.ts';
 import type { Headless, Kind } from './bytes/client.ts';
 import { firstLoad } from './bytes/load.ts';
 import { PLANS } from './bytes/plans.ts';
 import { play, type Plan, type Played } from './bytes/room.ts';
-import { DEFLATE_MODEL, fieldBytes, mean, median, percentile, r1, sum, utf8 } from './bytes/wire.ts';
+import { DEFLATE_MODEL, fieldBytes, patchBytes, mean, percentile, r1, sum, utf8 } from './bytes/wire.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist'), out = join(root, 'docs/bytes.json');
 const args = new Set(process.argv.slice(2)), check = args.has('--check');
@@ -20,7 +21,8 @@ const args = new Set(process.argv.slice(2)), check = args.has('--check');
 const TICKS = 3600, SECONDS = TICKS * TICK, SEED = 1;
 /** A real timestamp's length, so the lobby's "updated" date costs what it does. */
 const BUILT_AT = '1767225600000';
-const CPU = { warm: 1, repeats: 5, ticks: 1800 };
+/** The least of the repeats is what is kept: a busy machine only ever makes a run slower. */
+const CPU = { warm: 1, repeats: 9, ticks: 1800 };
 const t0 = performance.now();
 const log = (s: string) => process.stderr.write(s + '\n');
 
@@ -46,7 +48,11 @@ function down(cs: Headless[]) {
     total: { bytesPerSec: r1(view.bytesPerSec + room.bytesPerSec + other.bytesPerSec), deflatedPerSec: r1(view.deflatedPerSec + room.deflatedPerSec + other.deflatedPerSec) },
   };
 }
-const up = (cs: Headless[]) => ({ bytesPerSec: perSec(mean(cs.map(c => sum(c.up)))), msgsPerSec: perSec(mean(cs.map(c => c.up.length))) });
+/** `resyncs` is every time any of them lost track of the views and asked for everything: none, in a healthy run. */
+const up = (cs: Headless[]) => ({
+  bytesPerSec: perSec(mean(cs.map(c => sum(c.up)))), msgsPerSec: perSec(mean(cs.map(c => c.up.length))),
+  resyncs: sum(cs.map(c => c.said.filter(m => m.t === 'resync').length)),
+});
 function late(p: Played) {
   const c = p.late!, f = c.first!;
   return { seated: !!c.room?.seated?.includes(c.id), beforeAndFirstView: f.raw, beforeAndFirstViewDeflated: f.deflated, firstView: f.view, firstViewDeflated: f.viewDeflated };
@@ -67,17 +73,28 @@ function fields() {
       else into.set(`${prefix}${k}`, JSON.stringify(v));
     }
   };
+  /** Each person's views made whole, as their browser makes them. */
+  const views: Views[] = [];
   const listen = (i: number, s: string) => {
-    const m = JSON.parse(s);
-    if (m.t !== 'view') return;
+    const m = JSON.parse(s) as ServerMsg;
+    if (m.t !== 'view' && m.t !== 'v') return;
     people = Math.max(people, i + 1);
-    const n = utf8(s), parts = fieldBytes(m.view, new Map(), 'view.');
-    if (m.own) fieldBytes(m.own, parts, 'own.'); else parts.set('own', 4);
+    const seen = (views[i] ??= new Views(() => {})).take(m);
+    if (!seen) throw new Error('Out of step');
+    const n = utf8(s), parts = new Map<string, number>();
+    // A whole view by its fields, and a change by the fields it changes.
+    if (m.t === 'view') {
+      fieldBytes(m.view as Record<string, unknown>, parts, 'view.');
+      if (m.own) fieldBytes(m.own as Record<string, unknown>, parts, 'own.'); else parts.set('own', 4);
+    } else {
+      if ('d' in m) patchBytes(m.d, seen.view, parts, 'view.');
+      if ('o' in m) patchBytes(m.o, seen.own, parts, 'own.');
+    }
     parts.set('message', n - sum([...parts.values()]));
     for (const [k, b] of parts) bytes.set(k, (bytes.get(k) ?? 0) + b);
     total += n;
     const now = new Map<string, string>(), was = firsts[i];
-    columns('view.', m.view, now); columns('own.', m.own, now);
+    columns('view.', seen.view as Record<string, unknown>, now); columns('own.', seen.own as Record<string, unknown>, now);
     if (!was) { firsts[i] = now; return; }
     for (const k of new Set([...was.keys(), ...now.keys()])) if (was.get(k) !== now.get(k)) moved.add(k);
   };
@@ -111,7 +128,16 @@ function cpu(plan: Plan, p: Played) {
     play({ plan, ticks: CPU.ticks, seed: SEED, stub: s => { sent += s.length; }, replay: p.sent, timer });
     if (i >= CPU.warm) times.push(Number(spent) / 1000 / CPU.ticks);
   }
-  return { usPerTick: r1(median(times)), sent };
+  return { usPerTick: r1(Math.min(...times)), sent };
+}
+
+// --cpu-only: only the cpu section, as one JSON object on stdout. No build, and nothing written.
+if (args.has('--cpu-only')) {
+  for (const [i] of MAPS.entries()) guideOf(worldOf(i), Infinity);
+  const only: Record<string, number> = {};
+  for (const plan of PLANS) only[plan.game] = cpu(plan, play({ plan, ticks: TICKS, seed: SEED })).usPerTick;
+  console.log(JSON.stringify(only));
+  process.exit(0);
 }
 
 if (!args.has('--no-build')) {
@@ -163,12 +189,12 @@ const score = {
 const result = {
   about: {
     run: `${TICKS} ticks (${SECONDS} s) of a match per game in a real Room, seed ${SEED}, from the start of the match. A view goes out every second tick.`,
-    down: 'Per seated person in the plan, averaged over them. view: t:\'view\' messages. room: t:\'room\'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.',
+    down: 'Per seated person in the plan, averaged over them. view: t:\'view\' messages (whole views) and t:\'v\' (what changed since the one before). room: t:\'room\'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.',
     deflated: DEFLATE_MODEL,
-    lateJoiner: 'Someone new joins after the last tick: everything they are sent up to and including their first view, and that view alone.',
-    up: 'What the plan\'s people\'s browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game\'s how for whether it is the real input, a script, or a fixture at the client\'s rate.',
+    lateJoiner: 'Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.',
+    up: 'What the plan\'s people\'s browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game\'s how for whether it is the real input, a script, or a fixture at the client\'s rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.',
     firstLoad: 'Brotli bytes (the build\'s .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has.',
-    cpu: `µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: median of ${CPU.repeats} runs of ${CPU.ticks} ticks after ${CPU.warm} warm-up, replaying the measured run's inputs. Noisy, and ignored by --check.`,
+    cpu: `µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of ${CPU.repeats} runs of ${CPU.ticks} ticks after ${CPU.warm} warm-up, replaying the measured run's inputs. Noisy, and ignored by --check.`,
   },
   score,
   games,

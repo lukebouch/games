@@ -1,17 +1,17 @@
 {
   "about": {
     "run": "3600 ticks (60 s) of a match per game in a real Room, seed 1, from the start of the match. A view goes out every second tick.",
-    "down": "Per seated person in the plan, averaged over them. view: t:'view' messages. room: t:'room'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.",
+    "down": "Per seated person in the plan, averaged over them. view: t:'view' messages (whole views) and t:'v' (what changed since the one before). room: t:'room'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.",
     "deflated": "ws permessage-deflate with context takeover: one raw-deflate stream per recipient (zlib level 6, 15-bit window, memLevel 8), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed (no 1 KiB threshold). Payload only, no frame headers.",
-    "lateJoiner": "Someone new joins after the last tick: everything they are sent up to and including their first view, and that view alone.",
-    "up": "What the plan's people's browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game's how for whether it is the real input, a script, or a fixture at the client's rate.",
+    "lateJoiner": "Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.",
+    "up": "What the plan's people's browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game's how for whether it is the real input, a script, or a fixture at the client's rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.",
     "firstLoad": "Brotli bytes (the build's .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has.",
-    "cpu": "µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: median of 5 runs of 1800 ticks after 1 warm-up, replaying the measured run's inputs. Noisy, and ignored by --check."
+    "cpu": "µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of 9 runs of 1800 ticks after 1 warm-up, replaying the measured run's inputs. Noisy, and ignored by --check."
   },
   "score": {
     "about": "Raw view and room bytes a second for one player, plus brotli bytes of first load. Phase 1: Paintball (full room) + the lobby + picking Paintball. Phase 2: every game's rate + the lobby + picking every game.",
-    "phase1": 502899.8,
-    "phase2": 1924397.5
+    "phase1": 413427.7,
+    "phase2": 1271632.5
   },
   "games": {
     "boom-party": {
@@ -25,13 +25,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 73694.5,
-          "deflatedPerSec": 6064.9,
+          "bytesPerSec": 23823.7,
+          "deflatedPerSec": 4915.3,
           "msgsPerSec": 30,
-          "mean": 2456.5,
-          "p95": 2903,
-          "deflatedMean": 202.2,
-          "deflatedP95": 303
+          "mean": 794.1,
+          "p95": 1160,
+          "deflatedMean": 163.8,
+          "deflatedP95": 257
         },
         "room": {
           "bytesPerSec": 8.5,
@@ -44,28 +44,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 19.2,
+          "deflatedPerSec": 17.6,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 30.3,
+          "deflatedMean": 27.8,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 73736.7,
-          "deflatedPerSec": 6088.8
+          "bytesPerSec": 23865.9,
+          "deflatedPerSec": 4937.6
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 4138,
-        "beforeAndFirstViewDeflated": 1232,
-        "firstView": 3459,
-        "firstViewDeflated": 853
+        "beforeAndFirstView": 4144,
+        "beforeAndFirstViewDeflated": 1235,
+        "firstView": 3465,
+        "firstViewDeflated": 856
       },
       "up": {
-        "bytesPerSec": 5288.7,
-        "msgsPerSec": 57.6
+        "bytesPerSec": 5858.3,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
       }
     },
     "paintball": {
@@ -79,13 +80,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 125196.9,
-          "deflatedPerSec": 10077,
+          "bytesPerSec": 33853.8,
+          "deflatedPerSec": 9359.9,
           "msgsPerSec": 30,
-          "mean": 4173.2,
-          "p95": 4371.3,
-          "deflatedMean": 335.9,
-          "deflatedP95": 414
+          "mean": 1128.5,
+          "p95": 1378,
+          "deflatedMean": 312,
+          "deflatedP95": 387.3
         },
         "room": {
           "bytesPerSec": 8.9,
@@ -98,28 +99,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 18.4,
+          "deflatedPerSec": 17.6,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 29,
+          "deflatedMean": 27.8,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 125239.5,
-          "deflatedPerSec": 10099.7
+          "bytesPerSec": 33896.4,
+          "deflatedPerSec": 9381.8
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 23298,
-        "beforeAndFirstViewDeflated": 5130,
-        "firstView": 22592,
-        "firstViewDeflated": 4779
+        "beforeAndFirstView": 23304,
+        "beforeAndFirstViewDeflated": 5135,
+        "firstView": 22598,
+        "firstViewDeflated": 4784
       },
       "up": {
-        "bytesPerSec": 3850.7,
-        "msgsPerSec": 60.6
+        "bytesPerSec": 4450.4,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
       }
     },
     "night-shift": {
@@ -130,13 +132,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 40319.2,
-          "deflatedPerSec": 2075.7,
+          "bytesPerSec": 6852,
+          "deflatedPerSec": 1649,
           "msgsPerSec": 30,
-          "mean": 1344,
-          "p95": 1366.6,
-          "deflatedMean": 69.2,
-          "deflatedP95": 92.1
+          "mean": 228.4,
+          "p95": 293.6,
+          "deflatedMean": 55,
+          "deflatedP95": 75.6
         },
         "room": {
           "bytesPerSec": 12,
@@ -149,28 +151,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 18.5,
+          "deflatedPerSec": 11.8,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 29.3,
+          "deflatedMean": 18.6,
           "deflatedP95": 38.8
         },
         "total": {
-          "bytesPerSec": 40364.9,
-          "deflatedPerSec": 2099
+          "bytesPerSec": 6897.7,
+          "deflatedPerSec": 1665.6
         }
       },
       "lateJoiner": {
         "seated": false,
-        "beforeAndFirstView": 1535,
-        "beforeAndFirstViewDeflated": 636,
-        "firstView": 646,
-        "firstViewDeflated": 258
+        "beforeAndFirstView": 1541,
+        "beforeAndFirstViewDeflated": 639,
+        "firstView": 652,
+        "firstViewDeflated": 261
       },
       "up": {
-        "bytesPerSec": 4959.4,
-        "msgsPerSec": 55.6
+        "bytesPerSec": 5509,
+        "msgsPerSec": 55.6,
+        "resyncs": 0
       }
     },
     "dead-weight": {
@@ -181,13 +184,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 41661.1,
-          "deflatedPerSec": 2973.1,
+          "bytesPerSec": 9259.6,
+          "deflatedPerSec": 2509,
           "msgsPerSec": 30,
-          "mean": 1388.7,
-          "p95": 1437,
-          "deflatedMean": 99.1,
-          "deflatedP95": 146.2
+          "mean": 308.7,
+          "p95": 450,
+          "deflatedMean": 83.6,
+          "deflatedP95": 129
         },
         "room": {
           "bytesPerSec": 9.8,
@@ -200,28 +203,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 18.5,
+          "deflatedPerSec": 12.3,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 29.2,
+          "deflatedMean": 19.4,
           "deflatedP95": 38.7
         },
         "total": {
-          "bytesPerSec": 41704.6,
-          "deflatedPerSec": 2995.8
+          "bytesPerSec": 9303.1,
+          "deflatedPerSec": 2525.5
         }
       },
       "lateJoiner": {
         "seated": false,
-        "beforeAndFirstView": 2135,
-        "beforeAndFirstViewDeflated": 748,
-        "firstView": 1381,
-        "firstViewDeflated": 401
+        "beforeAndFirstView": 2141,
+        "beforeAndFirstViewDeflated": 753,
+        "firstView": 1387,
+        "firstViewDeflated": 406
       },
       "up": {
-        "bytesPerSec": 3050.1,
-        "msgsPerSec": 56.6
+        "bytesPerSec": 3609.8,
+        "msgsPerSec": 56.6,
+        "resyncs": 0
       }
     },
     "pecking-order": {
@@ -232,47 +236,48 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 79096.2,
-          "deflatedPerSec": 4451.4,
+          "bytesPerSec": 13692.1,
+          "deflatedPerSec": 3314.7,
           "msgsPerSec": 30,
-          "mean": 2636.5,
-          "p95": 2739,
-          "deflatedMean": 148.4,
-          "deflatedP95": 270
+          "mean": 456.4,
+          "p95": 921,
+          "deflatedMean": 110.5,
+          "deflatedP95": 226
         },
         "room": {
           "bytesPerSec": 38.2,
-          "deflatedPerSec": 14.5,
+          "deflatedPerSec": 10.9,
           "msgsPerSec": 0,
           "mean": 763.3,
           "p95": 794,
-          "deflatedMean": 289.5,
-          "deflatedP95": 293
+          "deflatedMean": 218.2,
+          "deflatedP95": 315
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 19.5,
+          "deflatedPerSec": 15,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 30.9,
+          "deflatedMean": 23.6,
           "deflatedP95": 38.8
         },
         "total": {
-          "bytesPerSec": 79168.1,
-          "deflatedPerSec": 4485.4
+          "bytesPerSec": 13764,
+          "deflatedPerSec": 3340.6
         }
       },
       "lateJoiner": {
         "seated": false,
-        "beforeAndFirstView": 3697,
-        "beforeAndFirstViewDeflated": 1029,
-        "firstView": 2733,
-        "firstViewDeflated": 623
+        "beforeAndFirstView": 3703,
+        "beforeAndFirstViewDeflated": 1032,
+        "firstView": 2739,
+        "firstViewDeflated": 626
       },
       "up": {
-        "bytesPerSec": 2361.6,
-        "msgsPerSec": 35.9
+        "bytesPerSec": 2714.2,
+        "msgsPerSec": 35.9,
+        "resyncs": 0
       }
     },
     "divot-derby": {
@@ -283,13 +288,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 44154.7,
-          "deflatedPerSec": 1606.3,
+          "bytesPerSec": 4794.7,
+          "deflatedPerSec": 1103.1,
           "msgsPerSec": 30,
-          "mean": 1471.8,
-          "p95": 1506,
-          "deflatedMean": 53.5,
-          "deflatedP95": 91
+          "mean": 159.8,
+          "p95": 278,
+          "deflatedMean": 36.8,
+          "deflatedP95": 71
         },
         "room": {
           "bytesPerSec": 11.9,
@@ -302,28 +307,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 19,
+          "deflatedPerSec": 11.6,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 30,
+          "deflatedMean": 18.3,
           "deflatedP95": 38.8
         },
         "total": {
-          "bytesPerSec": 44200.3,
-          "deflatedPerSec": 1630
+          "bytesPerSec": 4840.3,
+          "deflatedPerSec": 1119.4
         }
       },
       "lateJoiner": {
         "seated": false,
-        "beforeAndFirstView": 2387,
-        "beforeAndFirstViewDeflated": 697,
-        "firstView": 1505,
-        "firstViewDeflated": 320
+        "beforeAndFirstView": 2393,
+        "beforeAndFirstViewDeflated": 700,
+        "firstView": 1511,
+        "firstViewDeflated": 323
       },
       "up": {
-        "bytesPerSec": 32,
-        "msgsPerSec": 0.8
+        "bytesPerSec": 33.6,
+        "msgsPerSec": 0.8,
+        "resyncs": 0
       }
     },
     "repo-derby": {
@@ -336,47 +342,48 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 102267.6,
-          "deflatedPerSec": 10944.5,
+          "bytesPerSec": 31769.5,
+          "deflatedPerSec": 9212.8,
           "msgsPerSec": 30,
-          "mean": 3408.9,
-          "p95": 3526,
-          "deflatedMean": 364.8,
-          "deflatedP95": 441
+          "mean": 1059,
+          "p95": 1314,
+          "deflatedMean": 307.1,
+          "deflatedP95": 380
         },
         "room": {
           "bytesPerSec": 13.6,
-          "deflatedPerSec": 7.5,
+          "deflatedPerSec": 4.4,
           "msgsPerSec": 0,
           "mean": 407,
           "p95": 439,
-          "deflatedMean": 226,
+          "deflatedMean": 131.5,
           "deflatedP95": 227
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 20,
+          "deflatedPerSec": 18.3,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 31.6,
+          "deflatedMean": 28.9,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 102314.9,
-          "deflatedPerSec": 10972
+          "bytesPerSec": 31816.8,
+          "deflatedPerSec": 9235.5
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 4028,
-        "beforeAndFirstViewDeflated": 1201,
-        "firstView": 3417,
-        "firstViewDeflated": 860
+        "beforeAndFirstView": 4034,
+        "beforeAndFirstViewDeflated": 1204,
+        "firstView": 3423,
+        "firstViewDeflated": 863
       },
       "up": {
-        "bytesPerSec": 4815.4,
-        "msgsPerSec": 60.6
+        "bytesPerSec": 5415.1,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
       }
     },
     "hand-me-downs": {
@@ -389,47 +396,48 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 114012.7,
-          "deflatedPerSec": 9018,
+          "bytesPerSec": 27671,
+          "deflatedPerSec": 7356.9,
           "msgsPerSec": 30,
-          "mean": 3800.4,
-          "p95": 3932,
-          "deflatedMean": 300.6,
-          "deflatedP95": 390
+          "mean": 922.4,
+          "p95": 1256,
+          "deflatedMean": 245.2,
+          "deflatedP95": 328
         },
         "room": {
           "bytesPerSec": 12.7,
-          "deflatedPerSec": 7.1,
+          "deflatedPerSec": 4.3,
           "msgsPerSec": 0,
           "mean": 382,
           "p95": 415,
-          "deflatedMean": 213,
-          "deflatedP95": 214
+          "deflatedMean": 129.5,
+          "deflatedP95": 212
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 19,
+          "deflatedPerSec": 17.7,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 30,
+          "deflatedMean": 28,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 114059.1,
-          "deflatedPerSec": 9044.1
+          "bytesPerSec": 27717.4,
+          "deflatedPerSec": 7378.9
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 4346,
-        "beforeAndFirstViewDeflated": 1211,
-        "firstView": 3759,
-        "firstViewDeflated": 874
+        "beforeAndFirstView": 4352,
+        "beforeAndFirstViewDeflated": 1214,
+        "firstView": 3765,
+        "firstViewDeflated": 877
       },
       "up": {
-        "bytesPerSec": 3990.3,
-        "msgsPerSec": 60.6
+        "bytesPerSec": 4590,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
       }
     },
     "chess-club": {
@@ -440,13 +448,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 31618.3,
-          "deflatedPerSec": 634.9,
+          "bytesPerSec": 2186.4,
+          "deflatedPerSec": 380.6,
           "msgsPerSec": 30,
-          "mean": 1053.9,
-          "p95": 1128,
-          "deflatedMean": 21.2,
-          "deflatedP95": 24
+          "mean": 72.9,
+          "p95": 71,
+          "deflatedMean": 12.7,
+          "deflatedP95": 14
         },
         "room": {
           "bytesPerSec": 8,
@@ -459,28 +467,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 22.1,
+          "deflatedPerSec": 11.8,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 34.9,
-          "deflatedP95": 40
+          "deflatedMean": 18.7,
+          "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 31660,
-          "deflatedPerSec": 661
+          "bytesPerSec": 2228.1,
+          "deflatedPerSec": 396.4
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 1781,
-        "beforeAndFirstViewDeflated": 788,
-        "firstView": 1132,
-        "firstViewDeflated": 449
+        "beforeAndFirstView": 1787,
+        "beforeAndFirstViewDeflated": 791,
+        "firstView": 1138,
+        "firstViewDeflated": 452
       },
       "up": {
-        "bytesPerSec": 27.8,
-        "msgsPerSec": 0.8
+        "bytesPerSec": 29.4,
+        "msgsPerSec": 0.8,
+        "resyncs": 0
       }
     },
     "last-cage-up": {
@@ -493,47 +502,48 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 50615.3,
-          "deflatedPerSec": 2561.4,
+          "bytesPerSec": 8580.3,
+          "deflatedPerSec": 2039.8,
           "msgsPerSec": 30,
-          "mean": 1687.2,
-          "p95": 2342,
-          "deflatedMean": 85.4,
-          "deflatedP95": 171
+          "mean": 286,
+          "p95": 626,
+          "deflatedMean": 68,
+          "deflatedP95": 152
         },
         "room": {
           "bytesPerSec": 27.6,
-          "deflatedPerSec": 14.4,
+          "deflatedPerSec": 12.3,
           "msgsPerSec": 0.1,
           "mean": 413.8,
           "p95": 435,
-          "deflatedMean": 215.3,
-          "deflatedP95": 217
+          "deflatedMean": 184.3,
+          "deflatedP95": 241
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 18.6,
+          "deflatedPerSec": 12.3,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 29.3,
+          "deflatedMean": 19.4,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 50676.6,
-          "deflatedPerSec": 2594.4
+          "bytesPerSec": 8641.6,
+          "deflatedPerSec": 2064.4
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 5690,
-        "beforeAndFirstViewDeflated": 1542,
-        "firstView": 5083,
-        "firstViewDeflated": 1205
+        "beforeAndFirstView": 5696,
+        "beforeAndFirstViewDeflated": 1546,
+        "firstView": 5089,
+        "firstViewDeflated": 1209
       },
       "up": {
-        "bytesPerSec": 4737.6,
-        "msgsPerSec": 56.6
+        "bytesPerSec": 5297.3,
+        "msgsPerSec": 56.6,
+        "resyncs": 0
       }
     },
     "hung-out-to-dry": {
@@ -546,13 +556,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 40043.6,
-          "deflatedPerSec": 6336.8,
+          "bytesPerSec": 18981.3,
+          "deflatedPerSec": 5899.2,
           "msgsPerSec": 30,
-          "mean": 1334.8,
-          "p95": 1390,
-          "deflatedMean": 211.2,
-          "deflatedP95": 252
+          "mean": 632.7,
+          "p95": 748,
+          "deflatedMean": 196.6,
+          "deflatedP95": 236
         },
         "room": {
           "bytesPerSec": 6.4,
@@ -565,28 +575,29 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 17.9,
+          "deflatedPerSec": 17.6,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 28.2,
+          "deflatedMean": 27.7,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 40083.7,
-          "deflatedPerSec": 6358.3
+          "bytesPerSec": 19021.4,
+          "deflatedPerSec": 5920.4
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 14310,
-        "beforeAndFirstViewDeflated": 5606,
-        "firstView": 13755,
-        "firstViewDeflated": 5291
+        "beforeAndFirstView": 14316,
+        "beforeAndFirstViewDeflated": 5608,
+        "firstView": 13761,
+        "firstViewDeflated": 5293
       },
       "up": {
-        "bytesPerSec": 5553.2,
-        "msgsPerSec": 57.6
+        "bytesPerSec": 6122.9,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
       }
     },
     "jailbreak": {
@@ -599,13 +610,13 @@
       "endedAtTick": null,
       "down": {
         "view": {
-          "bytesPerSec": 109023.6,
-          "deflatedPerSec": 5276.8,
+          "bytesPerSec": 15301.3,
+          "deflatedPerSec": 3874.9,
           "msgsPerSec": 30,
-          "mean": 3634.1,
-          "p95": 3721,
-          "deflatedMean": 175.9,
-          "deflatedP95": 245
+          "mean": 510,
+          "p95": 779,
+          "deflatedMean": 129.2,
+          "deflatedP95": 185
         },
         "room": {
           "bytesPerSec": 6.2,
@@ -618,291 +629,182 @@
         },
         "other": {
           "bytesPerSec": 33.7,
-          "deflatedPerSec": 19.6,
+          "deflatedPerSec": 14.3,
           "msgsPerSec": 0.6,
           "mean": 53.2,
           "p95": 53,
-          "deflatedMean": 31,
+          "deflatedMean": 22.6,
           "deflatedP95": 39
         },
         "total": {
-          "bytesPerSec": 109063.5,
-          "deflatedPerSec": 5299.9
+          "bytesPerSec": 15341.2,
+          "deflatedPerSec": 3892.7
         }
       },
       "lateJoiner": {
         "seated": true,
-        "beforeAndFirstView": 4153,
-        "beforeAndFirstViewDeflated": 997,
-        "firstView": 3609,
-        "firstViewDeflated": 689
+        "beforeAndFirstView": 4159,
+        "beforeAndFirstViewDeflated": 1001,
+        "firstView": 3615,
+        "firstViewDeflated": 693
       },
       "up": {
-        "bytesPerSec": 8112.5,
-        "msgsPerSec": 57.6
+        "bytesPerSec": 8682.2,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
       }
     }
   },
   "paintball": {
     "fields": [
       {
-        "field": "view.players.[]",
-        "bytes": 4016725,
-        "bytesPerSec": 66945.4,
-        "share": 53.5
+        "field": "view.players.p",
+        "bytes": 1110824,
+        "bytesPerSec": 18513.7,
+        "share": 54.7
       },
       {
-        "field": "view.players.p",
-        "bytes": 1206610,
-        "bytesPerSec": 20110.2,
-        "share": 16.1
+        "field": "view.players.[]",
+        "bytes": 444467,
+        "bytesPerSec": 7407.8,
+        "share": 21.9
       },
       {
         "field": "own.me",
-        "bytes": 477833,
-        "bytesPerSec": 7963.9,
-        "share": 6.4
-      },
-      {
-        "field": "view.players.bot",
-        "bytes": 324000,
-        "bytesPerSec": 5400,
-        "share": 4.3,
-        "constant": true
-      },
-      {
-        "field": "view.players.style",
-        "bytes": 318600,
-        "bytesPerSec": 5310,
-        "share": 4.2,
-        "constant": true
+        "bytes": 155293,
+        "bytesPerSec": 2588.2,
+        "share": 7.6
       },
       {
         "field": "view.{}",
-        "bytes": 162008,
-        "bytesPerSec": 2700.1,
-        "share": 2.2
-      },
-      {
-        "field": "view.copter",
-        "bytes": 119720,
-        "bytesPerSec": 1995.3,
-        "share": 1.6
-      },
-      {
-        "field": "view.players.f",
-        "bytes": 118376,
-        "bytesPerSec": 1972.9,
-        "share": 1.6
-      },
-      {
-        "field": "view.players.id",
-        "bytes": 99000,
-        "bytesPerSec": 1650,
-        "share": 1.3,
-        "constant": true
-      },
-      {
-        "field": "own.{}",
-        "bytes": 71169,
-        "bytesPerSec": 1186.2,
-        "share": 0.9
-      },
-      {
-        "field": "own.kit",
-        "bytes": 68400,
-        "bytesPerSec": 1140,
-        "share": 0.9
-      },
-      {
-        "field": "message",
-        "bytes": 48600,
-        "bytesPerSec": 810,
-        "share": 0.6
+        "bytes": 83574,
+        "bytesPerSec": 1392.9,
+        "share": 4.1
       },
       {
         "field": "view.events.[]",
-        "bytes": 44278,
-        "bytesPerSec": 738,
-        "share": 0.6
+        "bytes": 45044,
+        "bytesPerSec": 750.7,
+        "share": 2.2
       },
       {
-        "field": "view.players.color",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6,
-        "constant": true
-      },
-      {
-        "field": "view.players.life",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6
-      },
-      {
-        "field": "view.players.outfit",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6,
-        "constant": true
-      },
-      {
-        "field": "view.players.outs",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6
-      },
-      {
-        "field": "view.players.score",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6
-      },
-      {
-        "field": "view.players.splats",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6
-      },
-      {
-        "field": "view.players.team",
-        "bytes": 43200,
-        "bytesPerSec": 720,
-        "share": 0.6,
-        "constant": true
+        "field": "message",
+        "bytes": 45008,
+        "bytesPerSec": 750.1,
+        "share": 2.2
       },
       {
         "field": "view.clock",
         "bytes": 31248,
         "bytesPerSec": 520.8,
-        "share": 0.4
+        "share": 1.5
+      },
+      {
+        "field": "own.{}",
+        "bytes": 25607,
+        "bytesPerSec": 426.8,
+        "share": 1.3
       },
       {
         "field": "view.events.at",
-        "bytes": 17393,
-        "bytesPerSec": 289.9,
-        "share": 0.2
+        "bytes": 17454,
+        "bytesPerSec": 290.9,
+        "share": 0.9
+      },
+      {
+        "field": "view.copter",
+        "bytes": 12627,
+        "bytesPerSec": 210.5,
+        "share": 0.6
       },
       {
         "field": "view.left",
         "bytes": 11102,
         "bytesPerSec": 185,
-        "share": 0.1
-      },
-      {
-        "field": "view.phase",
-        "bytes": 10889,
-        "bytesPerSec": 181.5,
-        "share": 0.1
+        "share": 0.5
       },
       {
         "field": "view.events.v",
-        "bytes": 9424,
-        "bytesPerSec": 157.1,
-        "share": 0.1
-      },
-      {
-        "field": "view.teams",
-        "bytes": 9366,
-        "bytesPerSec": 156.1,
-        "share": 0.1
+        "bytes": 9450,
+        "bytesPerSec": 157.5,
+        "share": 0.5
       },
       {
         "field": "view.tick",
         "bytes": 6648,
         "bytesPerSec": 110.8,
-        "share": 0.1
+        "share": 0.3
       },
       {
         "field": "own.ack",
         "bytes": 6645,
         "bytesPerSec": 110.8,
-        "share": 0.1
+        "share": 0.3
       },
       {
         "field": "view.events.e",
-        "bytes": 6049,
-        "bytesPerSec": 100.8,
-        "share": 0.1
+        "bytes": 5817,
+        "bytesPerSec": 97,
+        "share": 0.3
+      },
+      {
+        "field": "view.players.f",
+        "bytes": 3541,
+        "bytesPerSec": 59,
+        "share": 0.2
       },
       {
         "field": "view.events.n",
-        "bytes": 3620,
-        "bytesPerSec": 60.3,
-        "share": 0
+        "bytes": 3528,
+        "bytesPerSec": 58.8,
+        "share": 0.2
       },
       {
         "field": "view.events.id",
         "bytes": 2736,
         "bytesPerSec": 45.6,
-        "share": 0
-      },
-      {
-        "field": "view.events",
-        "bytes": 2520,
-        "bytesPerSec": 42,
-        "share": 0
+        "share": 0.1
       },
       {
         "field": "view.events.b",
         "bytes": 2364,
         "bytesPerSec": 39.4,
-        "share": 0
-      },
-      {
-        "field": "own.shield",
-        "bytes": 2105,
-        "bytesPerSec": 35.1,
-        "share": 0
-      },
-      {
-        "field": "view.map",
-        "bytes": 1800,
-        "bytesPerSec": 30,
-        "share": 0,
-        "constant": true
-      },
-      {
-        "field": "view.mode",
-        "bytes": 1800,
-        "bytesPerSec": 30,
-        "share": 0,
-        "constant": true
-      },
-      {
-        "field": "own.life",
-        "bytes": 1725,
-        "bytesPerSec": 28.8,
-        "share": 0
-      },
-      {
-        "field": "view.events.seq",
-        "bytes": 1720,
-        "bytesPerSec": 28.7,
-        "share": 0
+        "share": 0.1
       },
       {
         "field": "view.events.tick",
         "bytes": 1720,
         "bytesPerSec": 28.7,
-        "share": 0
+        "share": 0.1
+      },
+      {
+        "field": "view.events.seq",
+        "bytes": 1700,
+        "bytesPerSec": 28.3,
+        "share": 0.1
       },
       {
         "field": "view.events.by",
-        "bytes": 1507,
-        "bytesPerSec": 25.1,
+        "bytes": 1499,
+        "bytesPerSec": 25,
+        "share": 0.1
+      },
+      {
+        "field": "view.events",
+        "bytes": 916,
+        "bytesPerSec": 15.3,
         "share": 0
       },
       {
         "field": "view.events.gun",
-        "bytes": 430,
-        "bytesPerSec": 7.2,
+        "bytes": 421,
+        "bytesPerSec": 7,
         "share": 0
       },
       {
         "field": "view.events.c",
-        "bytes": 384,
-        "bytesPerSec": 6.4,
+        "bytes": 367,
+        "bytesPerSec": 6.1,
         "share": 0
       },
       {
@@ -918,27 +820,99 @@
         "share": 0
       },
       {
-        "field": "own.by",
-        "bytes": 188,
+        "field": "view.teams",
+        "bytes": 183,
         "bytesPerSec": 3.1,
         "share": 0
       },
       {
-        "field": "own.pick",
-        "bytes": 149,
-        "bytesPerSec": 2.5,
+        "field": "view.players.bot",
+        "bytes": 180,
+        "bytesPerSec": 3,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.style",
+        "bytes": 177,
+        "bytesPerSec": 3,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "own.shield",
+        "bytes": 162,
+        "bytesPerSec": 2.7,
         "share": 0
       },
       {
-        "field": "own.gun",
-        "bytes": 75,
-        "bytesPerSec": 1.3,
+        "field": "own.kit",
+        "bytes": 97,
+        "bytesPerSec": 1.6,
+        "share": 0
+      },
+      {
+        "field": "view.players.id",
+        "bytes": 55,
+        "bytesPerSec": 0.9,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.outs",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.score",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.splats",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.life",
+        "bytes": 46,
+        "bytesPerSec": 0.8,
         "share": 0
       },
       {
         "field": "view.full",
-        "bytes": 42,
+        "bytes": 44,
         "bytesPerSec": 0.7,
+        "share": 0
+      },
+      {
+        "field": "view.players.color",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.outfit",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.team",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.phase",
+        "bytes": 13,
+        "bytesPerSec": 0.2,
         "share": 0
       },
       {
@@ -951,6 +925,44 @@
         "field": "view.events.did",
         "bytes": 6,
         "bytesPerSec": 0.1,
+        "share": 0
+      },
+      {
+        "field": "own.pick",
+        "bytes": 4,
+        "bytesPerSec": 0.1,
+        "share": 0
+      },
+      {
+        "field": "own.life",
+        "bytes": 2,
+        "bytesPerSec": 0,
+        "share": 0
+      },
+      {
+        "field": "own.by",
+        "bytes": 1,
+        "bytesPerSec": 0,
+        "share": 0
+      },
+      {
+        "field": "view.map",
+        "bytes": 1,
+        "bytesPerSec": 0,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.mode",
+        "bytes": 1,
+        "bytesPerSec": 0,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "own.gun",
+        "bytes": 1,
+        "bytesPerSec": 0,
         "share": 0
       }
     ],
@@ -966,13 +978,13 @@
         "endedAtTick": null,
         "down": {
           "view": {
-            "bytesPerSec": 125196.9,
-            "deflatedPerSec": 10077,
+            "bytesPerSec": 33853.8,
+            "deflatedPerSec": 9359.9,
             "msgsPerSec": 30,
-            "mean": 4173.2,
-            "p95": 4371.3,
-            "deflatedMean": 335.9,
-            "deflatedP95": 414
+            "mean": 1128.5,
+            "p95": 1378,
+            "deflatedMean": 312,
+            "deflatedP95": 387.3
           },
           "room": {
             "bytesPerSec": 8.9,
@@ -985,28 +997,29 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 18.4,
+            "deflatedPerSec": 17.6,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 29,
+            "deflatedMean": 27.8,
             "deflatedP95": 39
           },
           "total": {
-            "bytesPerSec": 125239.5,
-            "deflatedPerSec": 10099.7
+            "bytesPerSec": 33896.4,
+            "deflatedPerSec": 9381.8
           }
         },
         "lateJoiner": {
           "seated": true,
-          "beforeAndFirstView": 23298,
-          "beforeAndFirstViewDeflated": 5130,
-          "firstView": 22592,
-          "firstViewDeflated": 4779
+          "beforeAndFirstView": 23304,
+          "beforeAndFirstViewDeflated": 5135,
+          "firstView": 22598,
+          "firstViewDeflated": 4784
         },
         "up": {
-          "bytesPerSec": 3850.7,
-          "msgsPerSec": 60.6
+          "bytesPerSec": 4450.4,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
         }
       },
       "minimal": {
@@ -1020,13 +1033,13 @@
         "endedAtTick": null,
         "down": {
           "view": {
-            "bytesPerSec": 25193,
-            "deflatedPerSec": 2760.9,
+            "bytesPerSec": 7891.4,
+            "deflatedPerSec": 2512.8,
             "msgsPerSec": 30,
-            "mean": 839.8,
-            "p95": 917,
-            "deflatedMean": 92,
-            "deflatedP95": 136
+            "mean": 263,
+            "p95": 379,
+            "deflatedMean": 83.8,
+            "deflatedP95": 126
           },
           "room": {
             "bytesPerSec": 6.4,
@@ -1039,28 +1052,29 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 18.5,
+            "deflatedPerSec": 12.1,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 29.2,
+            "deflatedMean": 19.1,
             "deflatedP95": 39
           },
           "total": {
-            "bytesPerSec": 25233.1,
-            "deflatedPerSec": 2783
+            "bytesPerSec": 7931.5,
+            "deflatedPerSec": 2528.5
           }
         },
         "lateJoiner": {
           "seated": true,
-          "beforeAndFirstView": 3786,
-          "beforeAndFirstViewDeflated": 1235,
-          "firstView": 3231,
-          "firstViewDeflated": 916
+          "beforeAndFirstView": 3792,
+          "beforeAndFirstViewDeflated": 1238,
+          "firstView": 3237,
+          "firstViewDeflated": 919
         },
         "up": {
-          "bytesPerSec": 3950,
-          "msgsPerSec": 60.6
+          "bytesPerSec": 4549.7,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
         }
       },
       "night": {
@@ -1075,13 +1089,13 @@
         "endedAtTick": null,
         "down": {
           "view": {
-            "bytesPerSec": 125778.1,
-            "deflatedPerSec": 10103.8,
+            "bytesPerSec": 33794.5,
+            "deflatedPerSec": 9360.8,
             "msgsPerSec": 30,
-            "mean": 4192.6,
-            "p95": 4375,
-            "deflatedMean": 336.8,
-            "deflatedP95": 414.5
+            "mean": 1126.5,
+            "p95": 1356,
+            "deflatedMean": 312,
+            "deflatedP95": 384.8
           },
           "room": {
             "bytesPerSec": 8.9,
@@ -1094,41 +1108,42 @@
           },
           "other": {
             "bytesPerSec": 33.7,
-            "deflatedPerSec": 18.4,
+            "deflatedPerSec": 17.6,
             "msgsPerSec": 0.6,
             "mean": 53.2,
             "p95": 53,
-            "deflatedMean": 29.1,
+            "deflatedMean": 27.8,
             "deflatedP95": 39
           },
           "total": {
-            "bytesPerSec": 125820.7,
-            "deflatedPerSec": 10126.5
+            "bytesPerSec": 33837.1,
+            "deflatedPerSec": 9382.7
           }
         },
         "lateJoiner": {
           "seated": true,
-          "beforeAndFirstView": 23459,
-          "beforeAndFirstViewDeflated": 5295,
-          "firstView": 22753,
-          "firstViewDeflated": 4943
+          "beforeAndFirstView": 23465,
+          "beforeAndFirstViewDeflated": 5299,
+          "firstView": 22759,
+          "firstViewDeflated": 4947
         },
         "up": {
-          "bytesPerSec": 3890.9,
-          "msgsPerSec": 60.6
+          "bytesPerSec": 4490.5,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
         }
       },
       "spectator": {
         "how": "As full, with a spectator watching from the start. These are what the spectator is sent.",
         "down": {
           "view": {
-            "bytesPerSec": 114992.1,
-            "deflatedPerSec": 8657.6,
+            "bytesPerSec": 30570.5,
+            "deflatedPerSec": 8123.1,
             "msgsPerSec": 30,
-            "mean": 3833.1,
-            "p95": 4024,
-            "deflatedMean": 288.6,
-            "deflatedP95": 357
+            "mean": 1019,
+            "p95": 1253,
+            "deflatedMean": 270.8,
+            "deflatedP95": 337
           },
           "room": {
             "bytesPerSec": 8.9,
@@ -1141,16 +1156,16 @@
           },
           "other": {
             "bytesPerSec": 32.6,
-            "deflatedPerSec": 18,
+            "deflatedPerSec": 16.9,
             "msgsPerSec": 0.6,
             "mean": 51.4,
             "p95": 52,
-            "deflatedMean": 28.4,
+            "deflatedMean": 26.7,
             "deflatedP95": 39
           },
           "total": {
-            "bytesPerSec": 115033.6,
-            "deflatedPerSec": 8679.9
+            "bytesPerSec": 30612,
+            "deflatedPerSec": 8144.3
           }
         }
       }
@@ -1163,11 +1178,11 @@
         "assets/bricolage-grotesque-latin-400-normal-A6LyuA6R.woff2": 22364,
         "assets/bricolage-grotesque-latin-700-normal-gtcctNPv.woff2": 22384,
         "assets/home-3v7zRQVE.webmanifest": 165,
-        "assets/index-CHk2Vmyb.js": 56411,
+        "assets/index-CPw0MddH.js": 58099,
         "assets/index-tMZtkMzA.css": 5385,
-        "index.html": 2011
+        "index.html": 2015
       },
-      "total": 133096
+      "total": 134788
     },
     "games": {
       "boom-party": {
@@ -1176,23 +1191,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/boom-party-EPzdqEvr.js": 12227,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/boom-party-D4ydvw43.js": 12261,
           "assets/client-DHhJTfxC.css": 1267,
           "assets/courier-prime-latin-400-normal-BbyBr73r.woff2": 18640,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BIIVzoMr.js": 740
+          "assets/view-q8wjBVUH.js": 738
         },
-        "total": 73142
+        "total": 73169
       },
       "paintball": {
         "parts": [
@@ -1200,26 +1215,26 @@
           "games/paintball/client.ts"
         ],
         "files": {
-          "assets/arena-D4-vlxXk.js": 22777,
+          "assets/arena-BUVsoC4X.js": 22890,
           "assets/client-BMx9Nlbs.css": 4632,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/maps-Bs14BBBG.js": 51047,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/maps-B_n2SXCq.js": 51021,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/night-DIx-7ojh.js": 25250,
-          "assets/paintball-2Q14tkmI.js": 10653,
-          "assets/rig-CNHrLzWa.js": 5239,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/rules-DQLbgEh6.js": 1611,
-          "assets/smooth-CFQEGtjz.js": 677,
+          "assets/night-BBjf7mIN.js": 25321,
+          "assets/paintball-P1UL-tb5.js": 10673,
+          "assets/rig-B5chy5jp.js": 5233,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/rules-D1WWo_rU.js": 1611,
+          "assets/smooth-BHdJDlDH.js": 678,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-CnLkKvi6.js": 119597,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 244598
+        "total": 244777
       },
       "night-shift": {
         "parts": [
@@ -1227,22 +1242,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
+          "assets/actions-CCF3GFpX.js": 2647,
           "assets/client-4gLwTno6.css": 1399,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/night-shift-DtRPONKZ.js": 15082,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/night-shift-BHtdnsPE.js": 15116,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BIIVzoMr.js": 740
+          "assets/view-q8wjBVUH.js": 738
         },
-        "total": 26243
+        "total": 26280
       },
       "dead-weight": {
         "parts": [
@@ -1250,20 +1265,20 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
+          "assets/actions-CCF3GFpX.js": 2647,
           "assets/client-8dO9woRn.css": 1070,
-          "assets/dead-weight-BYSTQqqO.js": 17667,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/dead-weight-ky0nBC1_.js": 17716,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
-          "assets/view-BIIVzoMr.js": 740
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
+          "assets/view-q8wjBVUH.js": 738
         },
-        "total": 28120
+        "total": 28172
       },
       "pecking-order": {
         "parts": [
@@ -1271,21 +1286,21 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/ahead-CwYQ1eSg.js": 305,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/ahead-CtE1Enuh.js": 293,
           "assets/client-fwiZbOt7.css": 1106,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/pecking-order-BdT0vqn_.js": 20763,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/pecking-order-C14jGEVH.js": 20742,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 30969
+        "total": 30941
       },
       "divot-derby": {
         "parts": [
@@ -1293,21 +1308,21 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
+          "assets/actions-CCF3GFpX.js": 2647,
           "assets/client-CwtLU5oP.css": 754,
-          "assets/device-C_VL3OTE.js": 115,
-          "assets/divot-derby-DirKRfSJ.js": 15983,
+          "assets/device-D02RFnKC.js": 118,
+          "assets/divot-derby-C8RDhi05.js": 16018,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BIIVzoMr.js": 740
+          "assets/view-q8wjBVUH.js": 738
         },
-        "total": 25822
+        "total": 25859
       },
       "repo-derby": {
         "parts": [
@@ -1315,22 +1330,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/ahead-CwYQ1eSg.js": 305,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/ahead-CtE1Enuh.js": 293,
           "assets/client-DCVmTVhv.css": 1014,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/loop-BcgJPEPM.js": 1026,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/loop-CAYPGm8k.js": 1024,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/repo-derby-2TqbT9qe.js": 27837,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254
+          "assets/repo-derby-Q5G0uo6i.js": 27837,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253
         },
-        "total": 38943
+        "total": 38931
       },
       "hand-me-downs": {
         "parts": [
@@ -1338,23 +1353,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/ahead-CwYQ1eSg.js": 305,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/ahead-CtE1Enuh.js": 293,
           "assets/client-CJ_dNOWB.css": 1981,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/hand-me-downs-yHsVFBWc.js": 29547,
-          "assets/loop-BcgJPEPM.js": 1026,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/hand-me-downs-zNJ3Yv-x.js": 29619,
+          "assets/loop-CAYPGm8k.js": 1024,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/standings-3YdO7u6D.js": 152
         },
-        "total": 41772
+        "total": 41832
       },
       "chess-club": {
         "parts": [
@@ -1362,18 +1377,18 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/chess-club-BL6aJ3Hq.js": 25531,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/chess-club-CsADCY7-.js": 25533,
           "assets/client-D0DkczJD.css": 5259,
           "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/math-O4niVoSR.js": 290,
-          "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
+          "assets/mount-BCet4o-D.css": 697
         },
-        "total": 55850
+        "total": 55857
       },
       "last-cage-up": {
         "parts": [
@@ -1381,23 +1396,23 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
+          "assets/actions-CCF3GFpX.js": 2647,
           "assets/client-CbwQm_lu.css": 4044,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/last-cage-up-CXYtKG9R.js": 33887,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/last-cage-up-DgeKQTmT.js": 33929,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/smooth-CFQEGtjz.js": 677,
-          "assets/stage-BWPaQH35.js": 2254,
+          "assets/smooth-BHdJDlDH.js": 678,
+          "assets/stage-5XAuFOnc.js": 2253,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
           "assets/timeline-D-cr38CW.js": 227,
-          "assets/view-BIIVzoMr.js": 740
+          "assets/view-q8wjBVUH.js": 738
         },
-        "total": 61529
+        "total": 61574
       },
       "hung-out-to-dry": {
         "parts": [
@@ -1406,24 +1421,24 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
+          "assets/actions-CCF3GFpX.js": 2647,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-C4XRFC7b.css": 2655,
-          "assets/device-C_VL3OTE.js": 115,
-          "assets/flight-AFqe_mNp.js": 21735,
+          "assets/device-D02RFnKC.js": 118,
+          "assets/flight-C-UliyWU.js": 21791,
           "assets/format-COPc3LZt.js": 196,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/hung-out-to-dry-jF8GVblo.js": 11843,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/hung-out-to-dry-dRWLCvK-.js": 11855,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/smooth-CFQEGtjz.js": 677,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/smooth-BHdJDlDH.js": 678,
           "assets/standings-3YdO7u6D.js": 152,
           "assets/three.module-CnLkKvi6.js": 119597,
           "assets/timeline-D-cr38CW.js": 227
         },
-        "total": 163243
+        "total": 163314
       },
       "jailbreak": {
         "parts": [
@@ -1432,22 +1447,22 @@
         ],
         "files": {
           "assets/actions-BhTrP53B.css": 443,
-          "assets/actions-CeYde65L.js": 2651,
-          "assets/ahead-CwYQ1eSg.js": 305,
+          "assets/actions-CCF3GFpX.js": 2647,
+          "assets/ahead-CtE1Enuh.js": 293,
           "assets/capture-Bd0vBRvI.js": 527,
           "assets/client-D0xZj9S1.css": 1977,
-          "assets/device-C_VL3OTE.js": 115,
+          "assets/device-D02RFnKC.js": 118,
           "assets/game-Cm3UH6FB.js": 113,
-          "assets/jailbreak-B1GvKZw8.js": 3784,
-          "assets/math-O4niVoSR.js": 290,
+          "assets/jailbreak-mjz4iS7g.js": 3771,
+          "assets/math-DKihJjxC.js": 289,
+          "assets/mount-B1XwG35b.js": 1214,
           "assets/mount-BCet4o-D.css": 697,
-          "assets/mount-yUWwPzxO.js": 1207,
-          "assets/prison-9TAoStCD.js": 16702,
-          "assets/robots-DzYq9-w-.js": 118,
-          "assets/smooth-CFQEGtjz.js": 677,
+          "assets/prison-Cc3Al_LH.js": 16730,
+          "assets/robots-aZed77oB.js": 115,
+          "assets/smooth-BHdJDlDH.js": 678,
           "assets/three.module-CnLkKvi6.js": 119597
         },
-        "total": 149203
+        "total": 149209
       }
     },
     "paintballMusic": {
@@ -1477,17 +1492,17 @@
     }
   },
   "cpu": {
-    "boom-party": 48.4,
-    "paintball": 125.5,
-    "night-shift": 14.3,
-    "dead-weight": 14.7,
-    "pecking-order": 17.3,
-    "divot-derby": 7.7,
-    "repo-derby": 12.4,
-    "hand-me-downs": 15.8,
-    "chess-club": 2.7,
-    "last-cage-up": 44.7,
-    "hung-out-to-dry": 14.1,
-    "jailbreak": 32.5
+    "boom-party": 49.9,
+    "paintball": 124,
+    "night-shift": 14.2,
+    "dead-weight": 11.7,
+    "pecking-order": 13,
+    "divot-derby": 3.3,
+    "repo-derby": 12.1,
+    "hand-me-downs": 15.6,
+    "chess-club": 2.3,
+    "last-cage-up": 44.5,
+    "hung-out-to-dry": 14,
+    "jailbreak": 32
   }
 }

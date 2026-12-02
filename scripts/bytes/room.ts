@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { games } from '../../games/server.ts';
 import { dice } from '../../kit/testing/match.ts';
 import { TICK, seatsFor, type ClientMsg, type ServerMsg, type Settings } from '../../shared/protocol.ts';
-import { Room, type Player } from '../../shared/server/room.ts';
+import { Room, type Player, type Spectator } from '../../shared/server/room.ts';
 import { Headless, type Script } from './client.ts';
 
 /** How seats get filled and who says what. */
@@ -72,13 +72,14 @@ export function play(run: Run): Played {
     const players: Player[] = [], people: Headless[] = [], sent: ClientMsg[][][] = [];
     const say = (c: Headless, m: ServerMsg) => c.got(JSON.stringify(m));
     const to = (i: number, s: string) => { people[i].got(s); if (people[i].counting) run.listen?.(i, s); };
-    let now = 0;
+    let now = 0, watcher: Spectator | null = null;
     /** What the server does with something a browser says. Inputs are kept, to replay. */
     const heard = (c: Headless, p: Player | null, i: number, m: ClientMsg) => {
       const back = answer(m, clock.time);
       if (back) return run.stub ? run.stub(JSON.stringify(back)) : say(c, back);
+      if (m.t === 'resync') { const who = p ?? (c === spectator ? watcher : null); if (who) room.resync(who); return; }
       if (m.t !== 'input' || !p || (plan.away && !p.connected)) return;
-      room.input(p, m.data);
+      room.input(p, m.match, m.data);
       if (i >= 0) (sent[i][now] ??= []).push(m);
     };
     const make = (script: Script | undefined, to: () => Player | null, i = -1) => {
@@ -92,6 +93,7 @@ export function play(run: Run): Played {
       players.push(p); people.push(c); sent.push([]);
       if (!run.stub) say(c, { t: 'joined', id: p.id, code: room.code, token: TOKEN, created: i === 0, build: BUILD });
     }
+    let spectator: Headless | null = null;
     const host = players[0];
     room.pick(host, plan.game, plan.settings);
     for (const [k, v] of Object.entries(plan.settings)) room.configure(host, k, v);
@@ -99,10 +101,9 @@ export function play(run: Run): Played {
     if (room.phase !== 'match') throw new Error(`${plan.game} did not start`);
     if (plan.away) for (const [i, p] of players.entries()) { room.leave(p); p.send = run.stub ?? (s => to(i, s)); }
 
-    let spectator: Headless | null = null;
     if (run.spectator) {
       const s = spectator = make(undefined, () => null);
-      room.watch({ send: run.stub ?? (m => s.got(m)), close() {} });
+      room.watch(watcher = { send: run.stub ?? (m => s.got(m)), close() {} });
       if (!run.stub) say(s, { t: 'watching', code: room.code, build: BUILD });
     }
 

@@ -6,6 +6,7 @@ import { repoDerby } from './match.ts';
 import { tracks } from './tracks/index.ts';
 import { TICK, allowed } from '../../shared/protocol.ts';
 import { Room } from '../../shared/server/room.ts';
+import { listen } from '../../shared/client/views.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';
@@ -237,7 +238,7 @@ test('robots haul laps on every track', () => {
   }
 });
 test('a room can play it', () => {
-  const room = new Room('ABC', [repoDerby]), got: any[] = [], p = room.join('Ann', 't', s => got.push(JSON.parse(s)));
+  const room = new Room('ABC', [repoDerby]), got: any[] = [], p = room.join('Ann', 't', listen(m => got.push(m)));
   assert.ok(typeof p !== 'string');
   room.pick(p, 'repo-derby'); room.start(p);
   for (let i = 0; i < 60; i++) room.tick();

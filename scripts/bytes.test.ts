@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { constants, createDeflateRaw } from 'node:zlib';
 import { fromHtml, staticImports } from './bytes/load.ts';
-import { deflater, fieldBytes, percentile, sum, utf8 } from './bytes/wire.ts';
+import { deflater, fieldBytes, patchBytes, percentile, sum, utf8 } from './bytes/wire.ts';
+import { Tracker, apply } from '../shared/delta.ts';
 
 test('the parts of a view add up to the whole of it', () => {
   const view = { tick: 3, players: [{ id: 1, p: [1, 2, 3] }, { id: -1, bot: 'Chalk' }], events: [], name: 'Lé' }, own = { ack: 9 };
@@ -11,6 +12,16 @@ test('the parts of a view add up to the whole of it', () => {
   assert.deepEqual([...parts.keys()].sort(), ['own.ack', 'own.{}', 'view.events', 'view.name', 'view.players.[]', 'view.players.bot', 'view.players.id', 'view.players.p', 'view.tick', 'view.{}']);
   assert.equal(parts.get('view.players.p'), 7);
   assert.equal(sum([...parts.values()]) + utf8('{"t":"view","view":,"own":}'), utf8(s));
+});
+
+test('the parts of a change add up to the whole of it, each where it changed', () => {
+  const t = new Tracker(), view = { tick: 3, players: [{ id: 1, p: [1, 2, 3] }, { id: -1, p: [0, 0, 0], bot: 'Chalk' }], events: [] as unknown[] };
+  const was = apply(null, JSON.parse(t.update(view)!));
+  view.tick = 4; view.players[1].p = [5, 5, 5]; view.players.push({ id: 2, p: [1, 1, 1] }); view.events = [{ e: 'pop' }];
+  const d = JSON.parse(t.update(view)!), now = apply(was, d), parts = patchBytes(d, now, new Map(), 'view.');
+  assert.equal(sum([...parts.values()]), utf8(JSON.stringify(d)));
+  assert.deepEqual([...parts.keys()].sort(), ['view.events.[]', 'view.events.e', 'view.players.[]', 'view.players.id', 'view.players.p', 'view.tick', 'view.{}']);
+  assert.equal(parts.get('view.players.p'), utf8('[[5,5,5]]') + utf8('[1,1,1]')); // one changed whole, one new
 });
 
 test('deflating by hand matches a stream flushed after each message', async () => {

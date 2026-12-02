@@ -8,6 +8,7 @@ import { robber } from './robber.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import { Music } from '../../shared/server/music.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
+import { listen } from '../../shared/client/views.ts';
 
 const OPEN = { map: 0, guard: 0 };
 let seed = 0; // a different night every time
@@ -332,7 +333,7 @@ test('alarms and the count reach the guard late, and say no more than the galler
 });
 test('through a real room, the guard is never sent a thief the light does not touch', () => {
   const room = new Room('TST', [nightShift], () => 0);
-  const got: any[][] = [], ps = [0, 1, 2, 3].map(i => { got.push([]); return room.join('p' + i, 't' + i, s => got[i].push(JSON.parse(s))) as Player; });
+  const got: any[][] = [], ps = [0, 1, 2, 3].map(i => { got.push([]); return room.join('p' + i, 't' + i, listen(m => got[i].push(m))) as Player; });
   room.pick(ps[0], 'night-shift'); room.start(ps[0]);
   const night = room.match as NightMatch, guard = ps.findIndex(p => p.id === night.guard.id), robbers = night.thieves.map(t => robber(t.id));
   let seq = 0, hidden = 0, shown = 0;
@@ -341,7 +342,7 @@ test('through a real room, the guard is never sent a thief the light does not to
     // Dropped beside a thief now and then, so there is something to see.
     const near = night.thieves.find(t => !t.jailed && t.plinth < 0);
     if (near && seq % 90 === 60) stand(night.guard, night.museum, near, 2.5, true);
-    room.input(ps[guard], { ...G.NO_INPUT, seq: ++seq, aim: seq % 90 > 60 ? night.guard.aim : night.time, dx: Math.sin(night.time) > 0 ? 1 : -1 });
+    room.input(ps[guard], room.matches, { ...G.NO_INPUT, seq: ++seq, aim: seq % 90 > 60 ? night.guard.aim : night.time, dx: Math.sin(night.time) > 0 ? 1 : -1 });
     room.tick();
     if (night.winner) break;
     const last = got[guard].findLast(x => x.t === 'view');

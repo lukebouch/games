@@ -17,11 +17,15 @@ const KINDS = [
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),
   kind('host', { id: raw }),
-  kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}),
+  kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}), kind('resync', {}),
   kind('call', { on: flag, muted: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
-  kind('input', { data: raw }),
+  kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
+  kind('report', {
+    what: z.enum(['error', 'voice']), where: z.string().max(40), text: z.string().max(400), stack: z.string().max(900).optional(), build: z.string().max(40),
+    detail: z.record(z.string().max(20), z.union([z.string().max(80), z.number(), z.boolean()])).refine(d => Object.keys(d).length <= 8).optional(),
+  }),
 ];
 const by = new Map<unknown, (typeof KINDS)[number][1]>(KINDS);
 /** Null for anything that isn't a message, or is one that means nothing. */

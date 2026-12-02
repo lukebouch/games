@@ -34,8 +34,8 @@ export function tidy(k: Control): Control {
 }
 /** [seq, buttons, side * 100, fwd * 100, yaw * 1e4, pitch * 1e4], all whole numbers. */
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
-/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. */
-export type Input = { a: 'run'; k: Packed[] };
+/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
+export type Input = { a: 'run'; k: Packed[]; t?: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];
@@ -81,7 +81,7 @@ export type PlayerView = {
   /** Their own points: splats, or on the hill modes seconds held, or with flags captures. */
   score: number; splats: number; outs: number;
   f: number;
-  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are never ALIVE. */
+  /** [x, y, z, yaw, pitch], rounded. Left out when not ALIVE. AWAY players are ALIVE for a while. */
   p?: [x: number, y: number, z: number, yaw: number, pitch: number];
   /** Which life this is, so nobody is interpolated from where they were splatted to where they came back. */
   life: number;
@@ -190,7 +190,7 @@ export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.
 export type Own = {
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
-  /** Exact, unrounded state to carry on predicting from. Left out while out or away. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
+  /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
   me?: Body & Marker;
   /** Matches PlayerView.life. When it changes, take `me` as it is and forget any smoothing. */
   life?: number;
@@ -200,7 +200,7 @@ export type Own = {
   board?: number;
   /** Ticks of protection left. */
   shield?: number;
-  /** Ticks until they come back, and who splatted them. Only while out. */
+  /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */
   back?: number; by?: number;
   /** The gun they will come back with. Only while out. */
   gun?: Gun;

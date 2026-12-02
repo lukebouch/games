@@ -1,4 +1,5 @@
 // A browser without a page: it reads what the server sends through the real wire code, counts it, and says what a browser would say back.
+import { Views, type ViewMsg } from '../../shared/client/views.ts';
 import { receive, write } from '../../shared/client/wire.ts';
 import { TICK, type ClientMsg, type RoomView } from '../../shared/protocol.ts';
 import { deflater, utf8 } from './wire.ts';
@@ -14,7 +15,7 @@ export type Script = {
   deliver?: false;
   /** Also only counted: what a player would send that this one doesn't. */
   fixture?(c: Headless): ClientMsg | null;
-  /** Called with each view, after the client has it. */
+  /** Called with each view, after the client has it, made whole. */
   view?(c: Headless, view: any, own: any): void;
 };
 
@@ -34,22 +35,30 @@ export class Headless {
   ticks = 0;
   private deflate = deflater();
   private before = { raw: 0, deflated: 0 };
+  /** As session.ts makes views whole, asking for everything when out of step. */
+  private views = new Views(() => this.send({ t: 'resync' }));
   private script: Script;
   /** Where what this browser says goes: the room, or nowhere for someone who only watches. */
   private out: (m: ClientMsg) => void;
   constructor(script: Script = {}, out: (m: ClientMsg) => void = () => {}) { this.script = script; this.out = out; }
 
   /**
-   * The one place a message from the server arrives. Anything a browser would answer with (an ack, say, once views are
-   * sent as changes) is sent from in here, so it is counted with the rest of what goes up.
+   * The one place a message from the server arrives. Anything a browser would answer with (a resync, when out of step) is
+   * sent from in here, so it is counted with the rest of what goes up. Both kinds of view message count as views.
    */
   got(s: string) {
     const raw = utf8(s), deflated = this.deflate(s);
-    let kind = 'other' as Kind;
+    let kind = 'other' as Kind, whole = false;
+    const view = (m: ViewMsg) => {
+      kind = 'view';
+      const seen = this.views.take(m);
+      if (seen) { this.view = seen.view; this.own = seen.own; whole = true; }
+    };
     receive(s, {
-      view: m => { kind = 'view'; this.view = m.view; this.own = m.own; },
+      view, v: view,
       room: m => { kind = 'room'; this.room = m.room; },
-      sync: () => {}, joined: m => { this.id = m.id; }, watching: () => {}, waiting: () => {}, tv: () => {}, cast: () => {}, call: () => {}, signal: () => {}, error: () => {},
+      sync: () => {}, joined: m => { this.id = m.id; this.views.forget(); }, watching: () => this.views.forget(), waiting: () => this.views.forget(), tv: () => this.views.forget(),
+      cast: () => {}, call: () => {}, signal: () => {}, error: () => {},
     });
     const t = this.down[kind];
     if (this.counting) { t.raw.push(raw); t.deflated.push(deflated); }
@@ -57,7 +66,7 @@ export class Headless {
       if (kind === 'view') this.first = { raw: this.before.raw + raw, deflated: this.before.deflated + deflated, view: raw, viewDeflated: deflated };
       else { this.before.raw += raw; this.before.deflated += deflated; }
     }
-    if (kind === 'view') this.script.view?.(this, this.view, this.own);
+    if (whole) this.script.view?.(this, this.view, this.own);
   }
   /** One TICK of the page's own loop. */
   tick() {

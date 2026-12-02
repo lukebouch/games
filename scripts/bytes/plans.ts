@@ -8,7 +8,8 @@ import { STANDARD } from '../../games/paintball/rules.ts';
 import type { Headless, Script } from './client.ts';
 import type { Plan } from './room.ts';
 
-const input = (data: unknown): ClientMsg => ({ t: 'input', data });
+/** For the first match in the room, the only one a plan plays. */
+const input = (data: unknown): ClientMsg => ({ t: 'input', match: 1, data });
 /** Seconds to ticks. */
 const s = (n: number) => Math.round(n * 60);
 

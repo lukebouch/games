@@ -176,3 +176,14 @@ for (const [way, width, height] of [['landscape', 1180, 820], ['portrait', 820, 
   await ed(page, e => e.select([0])); await expect(page.locator('.pe-inspector')).toBeVisible(); await shot('settings');
   await page.locator('.pe-left .pe-fold').tap(); await expect(page.locator('.pe-list')).toBeVisible(); await shot('objects');
 });
+
+test('a draft that can’t be read is kept, and not saved over', async ({ page }) => {
+  const draft = JSON.stringify({ name: 'Huge', w: 8000, d: 8000, pieces: [] });
+  await page.addInitScript(d => localStorage.setItem('paintball-editor', d), draft);
+  await page.goto('/?edit');
+  await page.waitForFunction(() => (globalThis as any).levelEditor);
+  await expect(page.locator('body')).toContainText('it has been kept');
+  await page.evaluate(() => (globalThis as any).levelEditor.do((d: any) => ({ ...d, level: { ...d.level, name: 'Changed' } })));
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('paintball-editor'))).toContain('Changed');
+  expect(await page.evaluate(() => localStorage.getItem('paintball-editor:unread'))).toBe(draft);
+});

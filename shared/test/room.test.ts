@@ -2,8 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { games } from '../../games/server.ts';
 import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, type RoomView, type ServerMsg } from '../protocol.ts';
+import { IDLE, pack } from '../../games/paintball/protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
+import { Views, type Seen } from '../client/views.ts';
+
+/** The views a browser would have made of these messages. */
+function views(got: ServerMsg[]): Seen[] {
+  const v = new Views(() => { throw new Error('out of step'); }), all: Seen[] = [];
+  for (const m of got) if (m.t === 'view' || m.t === 'v') { const s = v.take(m); if (s) all.push(s); }
+  return all;
+}
 
 class Fake implements Match {
   result: string | null = null;
@@ -86,6 +95,29 @@ test('a disconnected player returns with their token; the host passes on only on
   assert.deepEqual(match().calls, [['leave', 1], ['join', 1], ['leave', 1], ['remove', 1]]);
 });
 
+test('an input reaches only the match it was meant for', () => {
+  const { room, ps: [a, b], match } = setup(2);
+  room.input(a, 0, 'early');
+  room.pick(a, 'one'); room.start(a);
+  room.input(b, 1, 'one');
+  room.leave(b); room.join('p1', 't1', () => {});
+  room.input(b, 1, 'back'); // before they have been told anything of the room
+  for (const n of [0, 2, undefined as any]) room.input(b, n, 'stray');
+  assert.deepEqual(match().calls, [['input', 2, 'one'], ['leave', 2], ['join', 2], ['input', 2, 'back']]);
+  match().result = 'done'; room.tick(); room.start(a);
+  room.input(b, 1, 'late'); room.input(b, 2, 'two');
+  assert.deepEqual(match().calls, [['input', 2, 'two']]);
+});
+
+test('paintball: a control left over from the match before does not freeze anyone in the next', () => {
+  const room = new Room('TST', games), a = room.join('p', 't', () => {}) as Player;
+  const send = (match: number, seq: number) => room.input(a, match, { a: 'run', k: [pack(seq, { ...IDLE, fwd: 1 })] });
+  room.pick(a, 'paintball'); room.start(a); room.toSetup(a); room.start(a);
+  send(1, 2000);
+  for (let seq = 1; seq <= 600; seq++) { send(2, seq); room.tick(); }
+  assert.equal((room.match!.viewFor!(a.id) as { ack: number }).ack, 600);
+});
+
 test('only the host hands over the role, and only to someone else who is here', () => {
   const { room, ps: [a, b, c], run, seen } = setup(3);
   room.handOver(b, b.id);
@@ -138,10 +170,9 @@ test('those without a seat watch, and take one when it comes free, in a color th
   // Coming back without a seat is watching.
   room.join(out[0].name, out[0].token, s => got[ps.indexOf(out[0])].push(JSON.parse(s)));
   assert.ok(!match().calls.some(c => (c as unknown[])[1] === out[0].id));
-  room.input(out[0], 'x'); assert.ok(!match().calls.some(c => (c as unknown[])[0] === 'input'));
+  room.input(out[0], room.matches, 'x'); assert.ok(!match().calls.some(c => (c as unknown[])[0] === 'input'));
   match().viewFor = id => id; run(0.1);
-  const last = got[ps.indexOf(out[0])].findLast(m => m.t === 'view') as { own: unknown };
-  assert.equal(last.own, SPECTATOR);
+  assert.equal(views(got[ps.indexOf(out[0])]).at(-1)!.own, SPECTATOR);
   // Someone seated leaves for good, and the one watching takes their seat.
   const goer = ps.find(p => p !== a && p.connected && seated().includes(p))!;
   room.leave(goer, true); run(0.1);
@@ -192,7 +223,8 @@ test('spectators see the room and the match but take no part in it', () => {
   assert.equal(room.players.length, 8);
   assert.equal(seen(0).spectators, 1);
   room.pick(a, 'one'); room.start(a); run(0.1);
-  assert.deepEqual(got.at(-1), { t: 'view', view: { v: 1 }, own: null });
+  assert.deepEqual(views(got).at(-1), { view: { v: 1 }, own: null });
+  assert.deepEqual(got.at(-1), { t: 'v', n: 3 }); // nothing changed, but it still comes
   assert.deepEqual((room.match as Fake).calls, []);
   room.unwatch(s); run(0.1);
   const n = got.length; run(0.1);
@@ -219,4 +251,20 @@ for (const game of games) test(`${game.info.name}: a spectator arriving mid-matc
   if (game.info.id === 'boom-party') assert.ok(view.map);
   if (game.info.id === 'pecking-order') assert.ok(view.strokes);
   if (game.info.id === 'night-shift') { assert.equal(own.role, 'spectator'); assert.deepEqual([own.posed, own.decoys, own.me], [undefined, undefined, undefined]); }
+});
+
+test('matches are written down as they start and end, without names', () => {
+  const lines: [string, string, Record<string, unknown>][] = [];
+  const room = new Room('LOG', [fake('one', [1, 8])], undefined, (level, event, fields = {}) => lines.push([level, event, fields]));
+  const a = room.join('Ann', 'ta', () => {}) as Player;
+  room.pick(a, 'one'); room.start(a);
+  for (let i = 0; i < 120; i++) room.tick();
+  (room.match as Fake).result = 'Ann wins';
+  room.tick();
+  room.toSetup(a); room.start(a); room.toSetup(a);
+  assert.deepEqual(lines.map(([, e, f]) => [e, f.matchSeconds, f.early]), [
+    ['match.start', 0, undefined], ['match.end', 2, undefined], ['match.start', 0, undefined], ['match.end', 0, true],
+  ]);
+  assert.deepEqual(lines[0][2], { room: 'LOG', game: 'one', phase: 'match', players: 1, spectators: 0, matches: 1, matchSeconds: 0, seats: 8, seated: 1, settings: { size: 1 } });
+  assert.ok(!JSON.stringify(lines).includes('Ann'));
 });

@@ -7,6 +7,7 @@ import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
+import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
 import { benched, crowd, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
@@ -29,6 +30,9 @@ import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
+import { catchAll, flush, reportTo } from './report.ts';
+
+catchAll();
 
 const now = () => performance.now() / 1000;
 const s = new Session({
@@ -39,9 +43,11 @@ const s = new Session({
 const play = new Play(s, roster, draw);
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
+reportTo(() => s.connected, m => s.send(m));
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 function entered() {
+  flush();
   voice.entered();
   play.close(); // a reconnect starts the game's screen afresh
   // A TV's address stays /tv, so that it can be bookmarked.
@@ -152,14 +158,15 @@ if (new URLSearchParams(location.search).has('edit')) {
 }
 
 let last = performance.now(), owed = 0;
+const menus = contain(), pictures = contain();
 function frame(ms: number) {
+  requestAnimationFrame(frame); // first, so that nothing below can be the end of them
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
-  menu(ms / 1000);
-  drawPictures(ms / 1000);
-  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.connected) play.screen?.tick?.();
-  play.screen?.frame?.(now(), dt, owed / TICK);
-  requestAnimationFrame(frame);
+  menus(() => menu(ms / 1000));
+  pictures(() => drawPictures(ms / 1000));
+  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.connected) play.tick();
+  play.frame(now(), dt, owed / TICK);
 }
 requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);

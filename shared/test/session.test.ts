@@ -92,8 +92,25 @@ test('a lost connection is tried again, and comes back as the same player', () =
   assert.deepEqual(p.sock().said, [{ t: 'join', name: 'Ann', code: 'ABC', token: 'key', back: true }]);
   p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false });
   assert.deepEqual([p.s.notice, p.s.room, p.take()], ['', null, ['reset', 'entered', 'changed']]);
-  first.hears({ t: 'view', view: 'late', own: null }); first.dies();
+  first.hears({ t: 'view', n: 0, view: 'late', own: null }); first.dies();
   assert.deepEqual(p.take(), []);
+});
+test('inputs say which match their screen was opened for, and go nowhere but over its connection', () => {
+  const p = inRoom(), sent = () => p.sock().said.filter(m => m.t === 'input');
+  const back = (matches: number) => { p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.sock().hears({ t: 'room', room: room({ phase: 'match', matches }) }); };
+  back(3);
+  const first = p.s.sender();
+  first('a');
+  p.sock().hears({ t: 'room', room: room({ phase: 'match', matches: 4 }) });
+  const second = p.s.sender();
+  first('late'); second('b');
+  assert.deepEqual(sent(), [{ t: 'input', match: 3, data: 'a' }, { t: 'input', match: 3, data: 'late' }, { t: 'input', match: 4, data: 'b' }]);
+  // Back in, perhaps in a new room that has got to the same number. What the old screen says, before or after, is not for it.
+  p.sock().dies(); p.wait(); p.sock().opens();
+  second('before');
+  back(4);
+  second('after'); p.s.sender()('c');
+  assert.deepEqual(sent(), [{ t: 'input', match: 4, data: 'c' }]);
 });
 test('it gives up after twelve tries, counted afresh once one works', () => {
   const p = inRoom();
@@ -138,9 +155,24 @@ test('the server saying no: before getting in, and after', () => {
 });
 test('views, the clock, and words from a newer server', () => {
   const p = inRoom();
-  p.sock().hears({ t: 'view', view: 'v', own: 'o' }); p.sock().hears({ t: 'sync', at: 1, clock: 2 });
+  p.sock().hears({ t: 'view', n: 0, view: 'v', own: 'o' }); p.sock().hears({ t: 'sync', at: 1, clock: 2 });
   for (const t of ['hats', 'constructor', undefined]) p.sock().hears({ t } as any);
   assert.deepEqual(p.take(), ['view v o', 'sample 1 2']);
+});
+test('changes are made whole; out of step, nothing is shown and everything is asked for, once', () => {
+  const p = inRoom(), sock = p.sock(), resyncs = () => sock.said.filter(m => m.t === 'resync').length;
+  sock.hears({ t: 'v', n: 1, d: 2 });
+  assert.deepEqual([p.take(), resyncs()], [[], 1]); // nothing to change yet
+  sock.hears({ t: 'view', n: 8, view: 1, own: 'a' }); sock.hears({ t: 'v', n: 9, d: 2 }); sock.hears({ t: 'v', n: 0, o: 'b' }); sock.hears({ t: 'v', n: 1 });
+  assert.deepEqual(p.take(), ['view 1 a', 'view 2 a', 'view 2 b', 'view 2 b']);
+  sock.hears({ t: 'v', n: 3, d: 4 }); sock.hears({ t: 'v', n: 4, d: 5 });
+  assert.deepEqual([p.take(), resyncs()], [[], 2]); // one went missing
+  sock.hears({ t: 'view', n: 4, view: 5, own: 'b' }); sock.hears({ t: 'v', n: 5, d: 6 });
+  assert.deepEqual([p.take(), resyncs()], [['view 5 b', 'view 6 b'], 2]);
+  // In again: what came before is no base.
+  sock.hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false }); p.take();
+  sock.hears({ t: 'v', n: 6, d: 7 });
+  assert.deepEqual([p.take(), resyncs()], [[], 3]);
 });
 test('a new host is news, and a notice goes once the room moves on', () => {
   const p = inRoom();

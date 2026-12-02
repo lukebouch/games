@@ -51,7 +51,11 @@ export type RoomView = {
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
   | { t: 'room'; room: RoomView }
-  | { t: 'view'; view: unknown; own: unknown } // 30 times a second while a match is on; only its game knows what is inside
+  // 30 times a second while a match is on; only its game knows what is inside. `view` is everything, sent first and whenever
+  // the browser may not have the one before; `v` is what changed since that one (shared/delta.ts), with `d` for the view and
+  // `o` for their own left out if it didn't. `n` counts the match's views, modulo 10: a change follows the view one before it.
+  | { t: 'view'; n: number; view: unknown; own: unknown }
+  | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
   | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
   | { t: 'watching'; code: string; build?: string }
@@ -74,6 +78,16 @@ export type ClientMsg =
   | { t: 'host'; id: number } // host: make someone else the host, outside a match
   | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
-  | { t: 'input'; data: unknown }
+  | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference
+  | { t: 'resync' } // this browser lost track of the views: send the next one in full
+  | Report
   | { t: 'leave' }; // a TV stops showing its room
+/**
+ * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says which part of the page,
+ * `build` is the page's own. The whole message is at most 1024 characters, like any but a signal.
+ */
+export type Report = {
+  t: 'report'; what: 'error' | 'voice'; where: string; text: string; stack?: string; build: string;
+  detail?: Record<string, string | number | boolean>;
+};

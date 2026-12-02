@@ -10,12 +10,14 @@ test('names, codes and tokens are tidied, and anything else in their place count
 });
 test('what only the room or a game can judge arrives as it was', () => {
   for (const v of [null, 1, 'x', [1], { a: { b: 1 } }]) {
-    assert.deepEqual(say({ t: 'input', data: v }), { t: 'input', data: v });
+    assert.deepEqual(say({ t: 'input', match: 1, data: v }), { t: 'input', match: 1, data: v });
     assert.deepEqual(say({ t: 'pick', game: v, settings: v }), { t: 'pick', game: v, settings: v });
     assert.deepEqual(say({ t: 'set', key: v, value: v }), { t: 'set', key: v, value: v });
     assert.deepEqual(say({ t: 'host', id: v }), { t: 'host', id: v });
   }
-  for (const t of ['start', 'reset', 'setup', 'leave', 'pick', 'set', 'host', 'input']) assert.equal(say({ t })?.t, t);
+  for (const t of ['start', 'reset', 'setup', 'leave', 'resync', 'pick', 'set', 'host']) assert.equal(say({ t })?.t, t);
+  assert.deepEqual(say({ t: 'resync', n: 3 }), { t: 'resync' });
+  for (const match of [undefined, null, '1', 0.5]) assert.equal(say({ t: 'input', match, data: 1 }), null); // such as from an older page
 });
 test('calls are read, and what sets them up is not too long', () => {
   assert.deepEqual(say({ t: 'call', on: 1, muted: true }), { t: 'call', on: false, muted: true });
@@ -27,4 +29,13 @@ test('anything that is not a message is nothing', () => {
   for (const m of [null, 1, 'x', true, [], {}, [{ t: 'start' }], { t: 1 }, { t: ['start'] }, { t: 'nope' }, { t: '__proto__' }, { t: 'constructor' }, { t: 'sync' }, { t: 'sync', at: '1' }, { t: 'sync', at: null }]) assert.equal(say(m), null, JSON.stringify(m));
   for (const s of ['', '{', 'undefined', '{"t":"sync","at":1e999}', '[[[[']) assert.equal(read(s), null, s);
   assert.deepEqual(say({ t: 'sync', at: -1.5 }), { t: 'sync', at: -1.5 });
+});
+
+test('reports from browsers are read, and kept short', () => {
+  const r = { t: 'report', what: 'voice', where: 'peer', text: 'failed', build: 'abc', detail: { outcome: 'failed', after: 10.2, retried: true } };
+  assert.deepEqual(say(r), r);
+  const { detail: _, ...plain } = r;
+  assert.deepEqual(say({ ...plain, stack: 'at x' }), { ...plain, stack: 'at x' });
+  for (const bad of [{ what: 'other' }, { text: 'x'.repeat(401) }, { stack: 1 }, { build: undefined }, { detail: { a: {} } }, { detail: Object.fromEntries('abcdefghi'.split('').map(k => [k, 1])) }])
+    assert.equal(say({ ...r, ...bad }), null, JSON.stringify(bad));
 });

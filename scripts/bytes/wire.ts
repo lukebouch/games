@@ -43,31 +43,74 @@ export const median = (l: readonly number[]) => {
 /** Rounded for the results file, so they read well and never differ in the last digit of a float. */
 export const r1 = (n: number) => Math.round(n * 10) / 10;
 
+type Add = (field: string, bytes: number) => void;
+const adder = (into: Map<string, number>): Add => (k, n) => { into.set(k, (into.get(k) ?? 0) + n); };
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+/** A list of objects, which is split one level deeper. */
+const isList = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && !!v.length && v.every(isObject);
+const bytes = (v: unknown) => utf8(JSON.stringify(v ?? null));
+/** Gives each member's bytes to `name.key`, and says how many the braces, commas and key names around them take. */
+function members(o: Record<string, unknown>, name: string, add: Add) {
+  const keys = Object.keys(o).filter(k => o[k] !== undefined);
+  let around = 2 + Math.max(0, keys.length - 1);
+  for (const k of keys) { around += utf8(JSON.stringify(k)) + 1; add(`${name}.${k}`, bytes(o[k])); }
+  return around;
+}
+/** A list of objects: its members' bytes by key, and the rest in `name.[]`. */
+function list(v: Record<string, unknown>[], name: string, add: Add) {
+  let inner = 2 + v.length - 1;
+  for (const x of v) inner += members(x, name, add);
+  add(`${name}.[]`, inner);
+}
+
 /**
  * Where the bytes of a JSON value go: `parts` gives each key's value its bytes, and `overhead` is the braces, commas and
  * key names around them, so that the two add up to the whole. A key whose value is a list of objects is split one level
  * deeper, as `key.sub`, with its brackets, commas, braces and inner key names in `key.[]`.
  */
 export function fieldBytes(o: Record<string, unknown>, into: Map<string, number> = new Map(), prefix = ''): Map<string, number> {
-  const add = (k: string, n: number) => into.set(k, (into.get(k) ?? 0) + n);
-  const keys = Object.keys(o).filter(k => o[k] !== undefined);
+  const add = adder(into), keys = Object.keys(o).filter(k => o[k] !== undefined);
   let overhead = 2 + Math.max(0, keys.length - 1); // {} and commas
   for (const k of keys) {
     const v = o[k], name = prefix + k;
     overhead += utf8(JSON.stringify(k)) + 1; // "key":
-    if (Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
-      let inner = 2 + v.length - 1; // [] and commas
-      for (const x of v) {
-        const sub = Object.keys(x).filter(s => (x as Record<string, unknown>)[s] !== undefined);
-        inner += 2 + Math.max(0, sub.length - 1);
-        for (const s of sub) {
-          inner += utf8(JSON.stringify(s)) + 1;
-          add(`${name}.${s}`, utf8(JSON.stringify((x as Record<string, unknown>)[s])));
-        }
-      }
-      add(`${name}.[]`, inner);
-    } else add(name, utf8(JSON.stringify(v ?? null)));
+    if (isList(v)) list(v, name, add);
+    else add(name, bytes(v));
   }
   add(prefix ? `${prefix.slice(0, -1)}.{}` : '{}', overhead);
+  return into;
+}
+
+/**
+ * The same for a patch (shared/delta.ts) of such a value, `now` being the value it made: each field gets the bytes of
+ * its part of the patch. A list of objects that is patched item by item gives each item's patched members to `key.sub`,
+ * and its indices and punctuation to `key.[]`.
+ */
+export function patchBytes(p: unknown, now: unknown, into: Map<string, number> = new Map(), prefix = ''): Map<string, number> {
+  const add = adder(into), top = prefix ? `${prefix.slice(0, -1)}.{}` : '{}';
+  if (Array.isArray(p) && p.length === 1 && isObject(p[0])) { add(top, 2); return fieldBytes(p[0], into, prefix); }
+  if (!isObject(p) || !isObject(now)) { add(top, bytes(p)); return into; }
+  const keys = Object.keys(p);
+  let overhead = 2 + Math.max(0, keys.length - 1);
+  for (const k of keys) {
+    const q = p[k], name = prefix + k, v = now[k];
+    overhead += utf8(JSON.stringify(k)) + 1;
+    if (!isList(v)) add(name, bytes(q));
+    else if (Array.isArray(q)) { add(`${name}.[]`, 2); list(v, name, add); } // the whole list, [[...]]
+    else if (!isObject(q)) add(name, bytes(q));
+    else {
+      const at = Object.keys(q);
+      let inner = 2 + Math.max(0, at.length - 1);
+      for (const i of at) {
+        const e = q[i];
+        inner += utf8(JSON.stringify(i)) + 1;
+        if (isObject(e)) inner += members(e, name, add);
+        else if (Array.isArray(e) && e.length === 1 && isObject(e[0])) inner += 2 + members(e[0], name, add);
+        else inner += bytes(e);
+      }
+      add(`${name}.[]`, inner);
+    }
+  }
+  add(top, overhead);
   return into;
 }

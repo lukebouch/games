@@ -57,6 +57,11 @@ export const ticks = (seconds: number) => Math.round(seconds / TICK);
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */
 export const SOLO_SHIELD = 5;
+/** Ticks that a body stays in play without its player, over a whole life. */
+export const GRACE = ticks(5);
+
+/** Seconds that browsers draw others behind the server's clock, and the least that paint is tested behind it. */
+export const BEHIND = 0.1;
 
 // The player, in metres and seconds. `y` is always the feet.
 export const HALF = 0.3, TALL = 1.8, LOW = 1.2, EYE = 1.65, EYE_LOW = 1.05;

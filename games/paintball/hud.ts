@@ -241,7 +241,7 @@ export class Hud {
     else if (v.phase === 'over') big = verdict(v.won ?? []);
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
-      sub = own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+      sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > s.settings.minutes * 60 - 0.9) big = 'Go!';
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : ''}`;

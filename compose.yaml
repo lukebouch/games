@@ -10,10 +10,14 @@ services:
       TRUST_PROXY: "${TRUST_PROXY:-}"
       HOST_BIND: "${HOST_BIND:-127.0.0.1}"
       TUNNEL_HOST: games.lukebouch.com
+      LOG_DIR: /app/logs
     ports:
       # Local only by default. HOST_BIND=0.0.0.0 opens it to the network.
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
     read_only: true
+    # A file of JSON lines for each day, kept for 14, in logs/ beside this file. Unlike Docker's own, they outlast a deploy.
+    volumes:
+      - ./logs:/app/logs
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m

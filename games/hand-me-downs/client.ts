@@ -5,7 +5,7 @@ import * as S from './sounds.ts';
 import * as T from './track.ts';
 import { condColor, paintHud } from './hud.ts';
 import { drawRide, portrait } from './models.ts';
-import { predict, type Ran } from './predict.ts';
+import { drive, predict, type Ran } from './predict.ts';
 import { RIDES, stats } from './rides.ts';
 import { INK, grow, makeEye, paintSky, paintWorld, type Eye, type Item, type Land } from './scene.ts';
 import { tracks } from './tracks/index.ts';
@@ -80,9 +80,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (snap.phase === 'race' || snap.phase === 'grid') {
       // Sticks needn't be pushed quite all the way, and thumbs less far still. A thumb is always on the gas.
       const reach = way.from === 'touch' ? 1.4 : way.from === 'pad' ? 1.1 : 1, k = { x: clamp(round(way.x * reach, 10), -1, 1), y: gas || +(device() === 'touch'), d: drift.on };
-      const sent = ahead.send(k, !ctx.spectating);
-      ctx.send({ a: 'run', ...sent });
-      if (snap.phase === 'race') for (const h of ahead.run(sent)) if (h.id === myId && OWN.has(h.e)) feel(h);
+      for (const h of drive(ahead, myId, snap, k, sent => ctx.send({ a: 'run', ...sent }))) if (h.id === myId && OWN.has(h.e)) feel(h);
       if (way.hit && way.dx && (doneAt || !ahead.find(myId))) {
         const rest = ahead.bodies.filter(q => q.life === 'run'), i = rest.findIndex(q => q.id === watching);
         if (rest.length) watching = rest[(i + way.dx + rest.length) % rest.length].id;

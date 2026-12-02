@@ -6,7 +6,7 @@ import * as V from './sight.ts';
 import { Brain, KINDS } from './bot.ts';
 import { Inbox } from './predict.ts';
 import { read } from './input.ts';
-import { COLORS, SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { SEATS, SPECTATOR, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic, generated } from '../../kit/match/music.ts';
@@ -62,7 +62,7 @@ export class CageMatch implements GameMatch<G.View, G.Own, G.Input> {
     const secret = () => randomInt(2 ** 32) / 2 ** 32;
     this.ctx = ctx; this.rnd = seed === undefined ? secret : seeded(seed ^ 0x5bd1e995);
     this.settings = ctx.settings;
-    const people = ctx.players().filter(p => p.connected), n = Math.min(COLORS.length, Math.max(1, people.length, this.settings.fill));
+    const people = ctx.players().filter(p => p.connected), n = Math.min(SEATS, Math.max(1, people.length, this.settings.fill));
     this.mine = M.generate(seed ?? secret, n, this.settings.trips, this.settings.ore);
     this.water = this.mine.H;
     this.nextKind = Math.floor(this.rnd() * KINDS.length);
@@ -97,7 +97,7 @@ export class CageMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.told.delete(id);
     if (this.phase.is('over')) return;
     // They take over the bot that has banked least, or start at the surface.
-    if (!this.seats.robots.length && this.miners.length >= COLORS.length) return;
+    if (!this.seats.robots.length && this.miners.length >= SEATS) return;
     this.seats.newcomer(id, color, r => leaders(r, m => -m.banked)[0], (m, from) => { this.hand(m, from); m.brain = null; m.quiet = 0; });
   }
   /** Gives a seat's new owner everything in the old one's name. */

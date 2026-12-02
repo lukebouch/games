@@ -17,7 +17,7 @@ import { part, showLoading } from './load.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
-import { names, tokens } from './memory.ts';
+import { lastRoom, names, tokens } from './memory.ts';
 import { menu } from './menu.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
@@ -44,6 +44,7 @@ function entered() {
   voice.entered();
   play.close(); // a reconnect starts the game's screen afresh
   history.replaceState(null, '', s.spectating ? watchLink(s.code) : inviteLink(s.code));
+  lastRoom.set(s.code);
   document.body.toggleAttribute('data-watching', s.spectating);
   if (!s.waiting) return;
   useVolume(LOBBY);
@@ -73,6 +74,7 @@ function update(room: RoomView, was: RoomView | null) {
   else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
 }
 function left() {
+  lastRoom.set(s.code); // the hour counts from leaving
   closeSound(); useVolume(LOBBY);
   voice.leave();
   A.stopMusic(); play.close();

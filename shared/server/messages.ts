@@ -12,6 +12,8 @@ const kind = <T extends string, S extends Parameters<typeof message>[0]>(t: T, s
 const KINDS = [
   kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
   kind('watch', { code }),
+  kind('tv', { key: word.transform(s => s.slice(0, 64)), tv: code, code }),
+  kind('cast', { tv: code }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),
   kind('host', { id: raw }),

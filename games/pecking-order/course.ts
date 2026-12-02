@@ -42,11 +42,12 @@ export type Course = {
 };
 type Shape = Omit<Course, 'strokes'> & { base: Stroke[] };
 
-/** The same line with a point at least every `gap`, so it can be partly cleared. */
+const MOST = 512; // longer than any hill
+/** The same line with a point at least every `gap`, so it can be partly cleared. However long it is, the work has a limit. */
 export function dense(pts: readonly Pt[], gap = 0.8): Pt[] {
   const out: Pt[] = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
-    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / gap));
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.min(MOST, Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / gap)));
     for (let k = 1; k <= n; k++) out.push([lerp(ax, bx, k / n), lerp(ay, by, k / n)]);
   }
   return out;

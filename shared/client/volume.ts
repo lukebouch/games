@@ -3,23 +3,24 @@ import { preference } from '../../kit/input/store.ts';
 
 export type Channel = 'music' | 'effects';
 export const CHANNELS = ['music', 'effects'] as const;
-export const LOBBY = 'lobby', MAX = 100, NORMAL = 50;
+/** MAX is normal loudness: nothing goes above it. START is where music and effects begin, low enough to hear people in a call over them. */
+export const LOBBY = 'lobby', MAX = 100, START = 50;
 /** `back` is what each returns to when turned back on. */
 type Levels = Record<Channel, number> & { back: Record<Channel, number> };
 
-/** How much to multiply the sound by: 1 at NORMAL, 4 at MAX. */
-export const gainOf = (level: number) => (level / NORMAL) ** 2;
+/** How much to multiply the sound by: 1 at MAX, a quarter halfway. */
+export const gainOf = (level: number) => (level / MAX) ** 2;
 
 const level = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(MAX, Math.max(0, v))) : or);
 /** Music and effects used to be only on or off, the same in every game, and before that one setting covered both. */
 function before(ch: Channel) {
-  try { return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : NORMAL; } catch { return NORMAL; }
+  try { return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : START; } catch { return START; }
 }
 function clean(v: unknown): Levels {
   const p = (v && typeof v === 'object' ? v : {}) as Partial<Levels>, b = (p.back && typeof p.back === 'object' ? p.back : {}) as Partial<Levels['back']>;
   return {
     music: level(p.music, before('music')), effects: level(p.effects, before('effects')),
-    back: { music: level(b.music, 0) || NORMAL, effects: level(b.effects, 0) || NORMAL },
+    back: { music: level(b.music, 0) || START, effects: level(b.effects, 0) || START },
   };
 }
 

@@ -5,7 +5,7 @@ import { buildLevel, type Level } from '../level.ts';
 import { MAPS } from '../maps/index.ts';
 import { History, add, blank, duplicate, move, remove, reorder, select, setField, setY, settle, tidy, turn, valueOf, type Doc } from './doc.ts';
 import { build, place, shapeOf } from './shape.ts';
-import { read, write } from './text.ts';
+import { PALETTE, arePieces, read, write } from './text.ts';
 
 const dir = new URL('../levels/', import.meta.url);
 const files = readdirSync(dir).filter(f => f.endsWith('.json'));
@@ -23,6 +23,45 @@ test('what is wrong with a file is said in words, never thrown', () => {
   }
   assert.match(read('{\n"name": "x",\n"w": 10\n"d": 4}').wrong![0], /line 4/);
   assert.equal(read(write(blank())).level?.name, 'New level');
+});
+
+const withPieces = (...pieces: unknown[]) => JSON.stringify({ name: 'x', w: 10, d: 10, pieces });
+const creek = (course: unknown) => withPieces({ piece: 'creek', x: 0, z: 0, set: { course } });
+test('a map too big to build is refused', () => {
+  const size = (w: number, d: number) => read(JSON.stringify({ name: 'x', w, d, pieces: [] })).wrong;
+  assert.equal(size(400, 400), undefined);
+  assert.deepEqual(size(8000, 402), ['"w" can’t be more than 400 metres.', '"d" can’t be more than 400 metres.']);
+});
+test('points, gaps and openings are read to the bottom', () => {
+  for (const course of [[['a']], [[0, 0]], [[0, 0], [1]], [[0, 0], [1, 2, 3]], [[0, 0], [1, null]], [[0, 0], [1, 10001]], 'a']) assert.match(read(creek(course)).wrong?.[0] ?? '', /^Piece 1 \(creek\) has a “course” that won’t do. Points are/, JSON.stringify(course));
+  assert.match(read(creek([[0, 0], [1, 7]]).replace('7', '1e999')).wrong?.[0] ?? '', /Points are/);
+  assert.equal(read(creek([[0, 0], [1, 2]])).wrong, undefined);
+  const set = (piece: string, set: object) => read(withPieces({ piece, x: 0, z: 0, set })).wrong?.[0] ?? '';
+  for (const gaps of [[['x', 0, 1]], [['n', 0]], [['n', '0', 1]], [0]]) assert.match(set('treehouse', { gaps }), /Gaps are/);
+  for (const holes of [[[0, 1, 2]], [[0, 1, 2, '3']], [0]]) assert.match(set('wall', { holes }), /Openings are/);
+  assert.equal(set('treehouse', { gaps: [['n', 0, 1]] }) + set('wall', { holes: [[0, 1, 0, 2]] }) + set('wall', { holes: null }), '');
+});
+test('a piece is somewhere, and not absurdly far off', () => {
+  for (const at of ['"x":1e999,"z":0', '"x":0,"z":-1e5', '"x":0,"z":0,"y":1e5']) assert.match(read(`{"name":"x","w":10,"d":10,"pieces":[{"piece":"crate",${at}}]}`).wrong?.[0] ?? '', /^Piece 1 \(crate\) /, at);
+  assert.equal(read(withPieces({ piece: 'crate', x: 10000, z: -300, y: 50 })).wrong, undefined);
+});
+test('pieces that a draft couldn’t be read back with aren’t pasted', () => {
+  assert.ok(arePieces([{ piece: 'nobody-knows', x: 0, z: 0, set: { a: 1 } }]));
+  for (const p of [null, 1, { piece: 'crate', x: 0 }, { piece: 'crate', x: 1e5, z: 0 }, { piece: 'creek', x: 0, z: 0, set: { course: [['a']] } }]) assert.ok(!arePieces([p]), JSON.stringify(p));
+});
+test('each thing wrong is said once, in the words it always was', () => {
+  const says = (v: unknown) => read(JSON.stringify(v)).wrong, same = (a: string[] | undefined, b: string[]) => assert.deepEqual([...a!].sort(), b.sort());
+  same(says([]), ['It should be one { … } with the level in it.']);
+  same(says({}), ['It needs a "name" in quotes.', 'It needs "w", its width in metres.', 'It needs "d", its depth in metres.', 'It needs "pieces": [ … ].']);
+  same(says({ name: 'x', w: 10, d: -1, ground: [1, 2], soil: 1, lining: 1, palette: { sky: 1, skyy: 1 }, surroundings: 1, pieces: [], colour: 1, sky: 1 }), [
+    'It needs "d", its depth in metres.', '"ground" should be two colours, like ["#78bd4e", "#83c957"].', '"soil" should be a colour in quotes.', '"lining" should be a colour in quotes.',
+    'The palette’s sky should be a colour in quotes.', `The palette has no “skyy”. It has ${PALETTE.join(', ')}.`, '"surroundings" should be a name in quotes, like "valley".', 'A level has no “colour”.', 'A level has no “sky”.',
+  ]);
+  same(read(withPieces(null, {}, { piece: 'crate', x: 'a', z: 0, y: 'a', turn: 0.5, set: [], a: 1 })).wrong, [
+    'Piece 1 should be { … }.', 'Piece 2 needs "piece", the name of one.', 'Piece 2 needs numbers for "x" and "z".', 'Piece 3 (crate) needs numbers for "x" and "z".',
+    'Piece 3 (crate) has a "y" that isn’t a number.', 'Piece 3 (crate) has a "turn" that isn’t 0, 1, 2 or 3.', 'Piece 3 (crate) has a "set" that isn’t { … }.', 'Piece 3 (crate) has “a”, which a piece doesn’t.',
+  ]);
+  assert.equal(read(withPieces(...Array(20).fill(null))).wrong?.at(-1), '…and 8 more.');
 });
 
 test('a piece is written with only what differs from its own', () => {

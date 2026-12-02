@@ -8,7 +8,7 @@ import './plan.tsx';
 import './fields.tsx';
 import './add-ons.ts';
 import { Shell } from './shell.tsx';
-import { Editor, saved } from './store.ts';
+import { Editor, keep, saved } from './store.ts';
 import { read } from './text.ts';
 import { watchTouch } from './touch.ts';
 
@@ -16,6 +16,7 @@ import { watchTouch } from './touch.ts';
 export function open(box: HTMLElement) {
   const back = saved(), r = back ? read(back) : null;
   const ed = new Editor(r?.level ?? structuredClone(MAPS[0].level));
+  if (back && r?.wrong) { keep(back); ed.say(`Your last level couldn’t be opened, but it has been kept. ${r.wrong[0]}`); }
   document.title = 'Paintball level editor';
   // For tests and the console.
   (globalThis as { levelEditor?: Editor }).levelEditor = ed;

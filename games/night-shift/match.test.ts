@@ -245,7 +245,7 @@ test('surprise me never repeats a museum', () => {
 /** Everything the guard's browser would be sent. */
 const wire = (n: NightMatch, id = n.guard.id) => JSON.stringify([n.view(), n.viewFor(id)]);
 test('an unseen thief changes nothing the guard is sent, wherever they are and whatever they do', () => {
-  const { night, m, g, ts: [t], go, park, beside, tap, pose } = setup(3);
+  const { night, m, g, ts: [t], go, beside, tap, pose } = setup(3);
   const dark: string[] = [];
   const stamp = () => { const was = { time: night.time, left: night.phase.left }; night.time = 10; night.phase.left = 100; g.lightsIn = 0; const s = wire(night).replace(/"clock":[\d.]+/, ''); night.time = was.time; night.phase.left = was.left; dark.push(s); };
   for (const q of night.thieves) Object.assign(q, m.exits[0]);

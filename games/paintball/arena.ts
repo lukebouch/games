@@ -106,7 +106,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   const choose = (g: G.Gun) => { if (pickable()) { input.pick(g); cover(); } };
   input.night = night;
-  let soundedSens = input.prefs.sens, shownView = input.prefs.view, shownTorch = input.prefs.torchLevel, shownGun = input.prefs.gunLevel;
+  let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
     const on = playing() && !input.active, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
@@ -115,10 +115,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
     if (shownView !== input.prefs.view && !on) hud.say(VIEWS[input.prefs.view], performance.now() / 1000);
-    const level = (n: number) => `${n + 1} of ${G.LEVELS}`;
-    if (shownTorch !== input.prefs.torchLevel && !on) hud.say(`Flashlight brightness ${level(input.prefs.torchLevel)}`, performance.now() / 1000);
-    if (shownGun !== input.prefs.gunLevel && !on) hud.say(`Gun light brightness ${level(input.prefs.gunLevel)}`, performance.now() / 1000);
-    soundedSens = input.prefs.sens; shownView = input.prefs.view; shownTorch = input.prefs.torchLevel; shownGun = input.prefs.gunLevel;
+    soundedSens = input.prefs.sens; shownView = input.prefs.view;
   }
 
   // ---- state ----

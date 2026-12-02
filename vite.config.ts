@@ -103,6 +103,8 @@ export default defineConfig({
   plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build],
   build: {
     outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
+    // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.
+    modulePreload: false,
     // Named after the game it is for.
     rolldownOptions: { output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
   },

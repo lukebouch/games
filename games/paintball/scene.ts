@@ -7,6 +7,7 @@ import { squares } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
+import type { Lamp, Shining } from './night.ts';
 
 type Light = readonly [number, number, number, number] | Float32Array;
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
@@ -188,8 +189,8 @@ class Paintwork {
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); }
 }
 
-/** Someone's light, from their eye. `mine` is the one at the camera, which needs no shadows: whatever it can't reach can't be seen. */
-export type Beam = { x: number; y: number; z: number; yaw: number; pitch: number; mine: boolean };
+/** Someone's light, from their eye, and how it shines. `mine` is the one at the camera, which needs no shadows: whatever it can't reach can't be seen. */
+export type Beam = Shining & Lamp & { mine: boolean };
 /** Other people's lights that light things up. Any more are only seen shining. */
 const CAST = 4, SHAFTS = 7, SHAFT = 6;
 /** The lights that are on, and what can be seen of them. */
@@ -219,14 +220,14 @@ class Beams {
       this.shafts.push({ cone, flare }); scene.add(cone, flare);
     }
   }
-  private aim(s: SpotLight, b: Beam) { const c = Math.cos(b.pitch); s.position.set(b.x, b.y, b.z); s.target.position.set(b.x - Math.sin(b.yaw) * c, b.y + Math.sin(b.pitch), b.z - Math.cos(b.yaw) * c); }
+  private aim(s: SpotLight, b: Beam) { s.angle = b.angle; s.distance = b.far; s.penumbra = b.soft; s.intensity = b.power; const c = Math.cos(b.pitch); s.position.set(b.x, b.y, b.z); s.target.position.set(b.x - Math.sin(b.yaw) * c, b.y + Math.sin(b.pitch), b.z - Math.cos(b.yaw) * c); }
   show(w: World, all: readonly Beam[], cam: { x: number; y: number; z: number }, vision: Vision) {
     const mine = all.find(b => b.mine), rest = all.filter(b => !b.mine).map(b => ({ b, d: Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z) })).sort((p, q) => p.d - q.d);
-    this.own.intensity = mine ? 7 : 0;
+    this.own.intensity = 0;
     if (mine) this.aim(this.own, mine);
     this.spots.forEach((s, i) => {
       const b = rest[i]?.b;
-      s.intensity = b ? 7 : 0;
+      s.intensity = 0;
       if (!b) return;
       this.aim(s, b); s.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true;
     });
@@ -238,9 +239,11 @@ class Beams {
       const { b, d } = r, c = Math.cos(b.pitch), dx = -Math.sin(b.yaw) * c, dy = Math.sin(b.pitch), dz = -Math.cos(b.yaw) * c, h = cast(w, b.x, b.y, b.z, dx, dy, dz, SHAFT + 1), out = Math.min(0.9, Math.max(0, (h ? h.dist : 9) - 0.05)), x = b.x + dx * out, y = b.y - 0.3 + dy * out, z = b.z + dz * out;
       cone.position.set(x, y, z); cone.rotation.set(b.pitch, b.yaw, 0);
       const l = Math.max(0.02, Math.min(1, ((h ? h.dist : SHAFT + 1) - out) / SHAFT));
-      cone.scale.set(l, l, l);
+      // The haze is as wide as the beam's bright middle.
+      const wide = Math.tan(Math.min(1.2, b.angle * 0.39)) / Math.tan(0.31);
+      cone.scale.set(l * wide, l * wide, l);
       // Blinding when it points at you, and only a lit lens from the side.
-      const to = d ? (dx * (cam.x - x) + dy * (cam.y - y) + dz * (cam.z - z)) / Math.max(0.1, Math.hypot(cam.x - x, cam.y - y, cam.z - z)) : 0, size = to > -0.2 ? 0.3 + 2.4 * Math.max(0, to) ** 6 * Math.min(1, 0.4 + d / 14) : 0;
+      const to = d ? (dx * (cam.x - x) + dy * (cam.y - y) + dz * (cam.z - z)) / Math.max(0.1, Math.hypot(cam.x - x, cam.y - y, cam.z - z)) : 0, size = to > -0.2 ? (0.3 + 2.4 * Math.max(0, to) ** (6 * BEAM / b.angle) * Math.min(1, 0.4 + d / 14)) * Math.sqrt(b.power / 7) : 0;
       flare.visible = size > 0;
       const near = Math.min(0.3, d / 4) / Math.max(0.1, d);
       flare.position.set(x + (cam.x - x) * near, y + (cam.y - y) * near, z + (cam.z - z) * near); flare.scale.set(size, size, 1);

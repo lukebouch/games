@@ -15,7 +15,7 @@ import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
-import { byDay, falls, glows, shining } from './night.ts';
+import { byDay, falls, glows, lampIn, shineOf } from './night.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, cast, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -106,7 +106,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   const choose = (g: G.Gun) => { if (pickable()) { input.pick(g); cover(); } };
   input.night = night;
-  let soundedSens = input.prefs.sens, shownView = input.prefs.view
+  let soundedSens = input.prefs.sens, shownView = input.prefs.view, shownTorch = input.prefs.torchLevel, shownGun = input.prefs.gunLevel;
   function cover() {
     const on = playing() && !input.active, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
@@ -115,7 +115,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
     if (shownView !== input.prefs.view && !on) hud.say(VIEWS[input.prefs.view], performance.now() / 1000);
-    soundedSens = input.prefs.sens; shownView = input.prefs.view;
+    const level = (n: number) => `${n + 1} of ${G.LEVELS}`;
+    if (shownTorch !== input.prefs.torchLevel && !on) hud.say(`Flashlight brightness ${level(input.prefs.torchLevel)}`, performance.now() / 1000);
+    if (shownGun !== input.prefs.gunLevel && !on) hud.say(`Gun light brightness ${level(input.prefs.gunLevel)}`, performance.now() / 1000);
+    soundedSens = input.prefs.sens; shownView = input.prefs.view; shownTorch = input.prefs.torchLevel; shownGun = input.prefs.gunLevel;
   }
 
   // ---- state ----
@@ -376,8 +379,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     if (!world || !snap) return;
     acc -= TICK;
     climb.tick(0);
-    const lit = input.light, k = input.tick(TICK);
-    if (input.light !== lit) tell(S.click);
+    const lit = input.prefs.scopeLight, flashlight = input.light, k = input.tick(TICK);
+    if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click);
     if (input.menu && device() === 'pad') { if (k.go) input.resume(); else if (k.dx && !spectating) input.set({ outfit: (input.prefs.outfit + k.dx + G.OUTFIT_NAMES.length) % G.OUTFIT_NAMES.length }); }
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
@@ -487,8 +490,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     d.stride += (m.climb ? climbing ? 9 : 0 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0) * (m.vx * -Math.sin(d.yaw) + m.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1)) * dt;
     d.crouch += (+m.crouch - d.crouch) * Math.min(1, dt * 14);
     d.kick = still() ? 0 : kick; d.load = m.reload ? 1 - m.reload / G.GUNS[m.gun].reload : -1;
-    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.SHINING | K.FLYING;
-    d.f = p.f & ~mine | (m.fly ? K.FLYING : 0) | (m.crouch ? K.CROUCHED : 0) | (m.ground || !go ? K.GROUNDED : 0) | (m.climb ? K.CLIMBING : 0) | K.gunBits(m.gun) | (night && litUp() ? K.SHINING : 0);
+    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.SHINING | K.GUNLIT | K.GLARE | K.FLYING;
+    d.f = p.f & ~mine | (m.fly ? K.FLYING : 0) | (m.crouch ? K.CROUCHED : 0) | (m.ground || !go ? K.GROUNDED : 0) | (m.climb ? K.CLIMBING : 0) | K.gunBits(m.gun) | (night ? myShine() : 0);
   }
   let eyed: G.Item = G.STANDARD;
   const spot = { x: 0, y: 0, z: 0 };
@@ -775,15 +778,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   /** Looking through the binoculars. */
   const peers = () => !!ahead.me && !spectating && input.item === G.THERMAL && zoom > 0.6;
   /** Whether a light of yours is on. */
-  const litUp = () => !!ahead.me && !spectating && shining((input.light ? K.LIGHT : 0) | (input.zoom ? K.ZOOM : 0) | K.holding(input.item), ahead.me.gun, ahead.me.reload);
+  const myShine = () => ahead.me && !spectating ? shineOf(input.lamps | (input.zoom ? K.ZOOM : 0) | K.holding(input.item)) : 0;
+  const litUp = () => !!myShine();
   const beams: Beam[] = [];
   /** Every light that is on, for a frame, and what it is all looked at with. */
   function darkness() {
     beams.length = 0;
     for (const p of snap!.players) {
       const d = bodies.get(p.id);
-      if (p.id === myId && ahead.me && !spectating) { if (litUp()) beams.push({ ...eye, mine: !outside() }); }
-      else if (d?.shown && d.out < 0 && d.f & K.SHINING) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, mine: false });
+      if (p.id === myId && ahead.me && !spectating) { const l = lampIn(myShine() | K.gunBits(ahead.me.gun)); if (l) beams.push({ ...eye, ...l, mine: !outside() }); }
+      else if (d?.shown && d.out < 0 && d.f & K.SHINING) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, ...lampIn(d.f)!, mine: false });
     }
     field.look(peers() ? THERMAL : scoped() ? SCOPE : EYES);
     field.shine(beams);

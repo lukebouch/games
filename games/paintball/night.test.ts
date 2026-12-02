@@ -7,7 +7,7 @@ import { PaintballMatch, paintball } from './match.ts';
 import { Kit } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
-import { byDay, falls, glows } from './night.ts';
+import { byDay, falls, glows, lampIn, lampOf, shineOf } from './night.ts';
 import { plain, visible } from './robot.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -26,16 +26,29 @@ function setup(change: Partial<G.Settings> = {}, f: (k: Kit) => void = () => {})
   return { w, m, go, put, flags };
 }
 
-test('a flashlight shows, as does the light of a standard gun being looked down, and binoculars and a scope show no light', () => {
+test('a flashlight shows, as does the light on a gun being looked down when turned on, and binoculars and a scope show no light by themselves', () => {
   const { go, flags, m } = setup(), p = m.find(1)!, is = (b: number, f: number) => { go(b); assert.equal(flags(), f); };
   is(0, 0);
   is(K.LIGHT, K.SHINING);
-  is(K.ZOOM, K.SHINING);
+  is(K.ZOOM, 0);
+  is(K.ZOOM | K.LIGHT, K.SHINING);
   is(K.ZOOM | K.holding(G.THERMAL), K.PEERING);
   is(K.ZOOM | K.LIGHT | K.holding(G.THERMAL), K.PEERING | K.SHINING);
   is(K.ZOOM | K.holding(G.SENTRY), 0);
-  p.marker.reload = 50; is(K.ZOOM, 0); p.marker.reload = 0;
   p.fresh = true; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.marker.gun, G.SNIPER);
+});
+test('a brighter light is narrower and reaches further, a gun’s narrower than a flashlight, and the Sniper’s narrowest', () => {
+  const at = (level: number, gun: G.Gun | null) => lampOf(level, gun);
+  for (const gun of [null, G.STANDARD, G.SNIPER] as const) for (let l = 1; l < G.LEVELS; l++) {
+    assert.ok(at(l, gun).angle < at(l - 1, gun).angle && at(l, gun).far > at(l - 1, gun).far && at(l, gun).power > at(l - 1, gun).power);
+  }
+  for (let l = 0; l < G.LEVELS; l++) assert.ok(at(l, G.SNIPER).angle < at(l, G.STANDARD).angle && at(l, G.STANDARD).angle < at(l, null).angle);
+});
+test('how bright a light is, and whether it is on a gun, reaches everyone', () => {
+  const { go, m } = setup(), f = () => m.view().players.find(p => p.id === 1)!.f;
+  go(K.LIGHT | K.bright(4)); assert.deepEqual(lampIn(f()), lampOf(4, null));
+  go(K.LIGHT | K.ZOOM | K.bright(1)); assert.deepEqual(lampIn(f()), lampOf(1, G.STANDARD));
+  go(K.ZOOM | K.bright(1)); assert.equal(lampIn(f()), null);
 });
 test('by day nobody has any of it', () => {
   const { go, flags } = setup({ time: 0 });
@@ -49,7 +62,7 @@ test('nothing is fired, thrown or placed with the binoculars, or with items ther
   assert.deepEqual([m.balls.length, m.nades.length, m.sentries.length, p.marker.ammo], [0, 0, 0, G.HOPPER]);
 });
 test('a beam falls on what is in front of it and near enough, and not through a wall', () => {
-  const { w } = setup({}, k => k.box(0.4, 3, 4, '#fff', 10, 0, 0)), l = { x: 0, y: 1.65, z: 0, yaw: E, pitch: 0 };
+  const { w } = setup({}, k => k.box(0.4, 3, 4, '#fff', 10, 0, 0)), l = { x: 0, y: 1.65, z: 0, yaw: E, pitch: 0, angle: G.BEAM, far: G.BEAM_FAR };
   assert.ok(falls(w, l, 8, 1, 0) && falls(w, l, 8, 1, 5));
   assert.ok(!falls(w, l, 12, 1, 0) && !falls(w, l, -3, 1, 0) && !falls(w, l, 2, 1, 8) && !falls(w, l, G.BEAM_FAR + 1, 1, 8));
 });
@@ -57,8 +70,9 @@ test('robots make someone out at night only close by, under a lamp, in a beam, o
   const { m, put } = setup({}, k => k.post(12, 10, 's')), a = put(1, -8, 0), b = put(2, 8, 0), far = () => visible(m, a, b, 31);
   assert.ok(plain(m, a, b));
   assert.equal(far(), G.DARK_NEAR);
-  b.lit = true; assert.equal(far(), 31); b.lit = false;
-  a.lit = true; assert.equal(far(), 31); a.lit = false;
+  const on = shineOf(K.LIGHT | K.bright(G.LEVEL));
+  b.shine = on; assert.equal(far(), 31); b.shine = 0;
+  a.shine = on; assert.equal(far(), 31); a.shine = 0;
   put(2, 12.5, 11.2); assert.equal(far(), 31);
   const day = setup({ time: 0 }); assert.equal(visible(day.m, day.put(1, -8, 0), day.put(2, 8, 0), 31), 31);
 });

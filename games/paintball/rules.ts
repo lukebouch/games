@@ -143,8 +143,10 @@ export const COPTER_KEEP = 20;
 
 // At night. Everyone has a flashlight and thermal binoculars, the standard gun lights up when they look down it, and the sniper's scope sees in the dark.
 export const isNight = (s: { time: number }) => s.time === 1;
-/** Half of how wide a light shines, in radians, and how far. */
+/** Half of how wide a flashlight shines, in radians, and how far, at the middle brightness. */
 export const BEAM = 0.8, BEAM_FAR = 32;
+/** How many brightnesses a light has, dim and broad to bright and narrow, and which it starts at. */
+export const LEVELS = 5, LEVEL = 2;
 /** How near to a lamp someone has to be to show, and how near to you with no light at all. */
 export const LAMP_NEAR = 4.5, DARK_NEAR = 6;
 /** How many times nearer the binoculars bring things. Their view is narrow, and the sniper's narrower still. */

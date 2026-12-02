@@ -1,8 +1,9 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
-import { ACT, CROUCH, FIRE, JUMP, LIGHT, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, OUTFIT_NAMES, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { ACT, CROUCH, FIRE, JUMP, LIGHT, bright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
+import { WheelKind } from './editor/pointing.ts';
 import { MOVE, heldOf } from './held.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { touchButton, touchStick } from '../../shared/client/touch.ts';
@@ -12,13 +13,13 @@ import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
 /** `outfit` is which of OUTFIT_NAMES they wear. */
-export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** The map is up. */ map: boolean };
+export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** The map is up. */ map: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, map: false }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, map: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), map: p.map === true };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), map: p.map === true };
 });
 
 export class Input {
@@ -41,6 +42,11 @@ export class Input {
   stock = [1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */
   light = false;
+  /** LIGHT and BRIGHT as last sent: whether a light of theirs is on, and how bright. */
+  lamps = 0;
+  /** Looking down a gun, where the gun's light is the one that T and the wheel work. */
+  private get scoped() { return this.zoom && isGun(this.item); }
+  private wheels = new WheelKind(); private spun = 0;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
   choosing = true; only = false;
   /** At the stick of the helicopter. */
@@ -86,6 +92,20 @@ export class Input {
     document.addEventListener('mousedown', e => { if (e.button === 0 && (this.locked || this.mousing && e.target === canvas)) { this.mouse = this.clicked = true; if (this.locked) e.preventDefault(); } else if (e.button === 2 && (this.locked || this.mousing && e.target === canvas)) { this.sighting = this.sighted = true; e.preventDefault(); } }, { signal });
     document.addEventListener('mouseup', e => { if (e.button === 0) this.mouse = false; else if (e.button === 2) this.sighting = false; }, { signal });
     canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+    // At night the wheel makes the light in use brighter or dimmer: a notch a step, or a good push on a trackpad.
+    document.addEventListener('wheel', e => {
+      if (!this.locked && !(this.mousing && e.target === canvas)) return;
+      e.preventDefault();
+      if (!this.active || !this.night) return;
+      const mouse = this.wheels.mouse(e);
+      if (mouse || Math.sign(this.spun) !== Math.sign(e.deltaY)) this.spun = 0;
+      this.spun += e.deltaY;
+      const steps = mouse ? -Math.sign(e.deltaY) : -Math.trunc(this.spun / 60);
+      if (!steps) return;
+      this.spun = 0;
+      const key = this.scoped ? 'gunLevel' : 'torchLevel';
+      this.set({ [key]: lim(this.prefs[key] + steps, [0, LEVELS - 1]) });
+    }, { passive: false, signal });
     addEventListener('keydown', e => {
       const k = MOVE[e.code];
       if (!on() || !playable(e, this.locked)) return;
@@ -195,7 +215,6 @@ export class Input {
       if (t.jump && this.ducked) this.ducked = false;
     }
     if (!this.active) { side = fwd = b = 0; }
-    if (flick && this.active && this.night) this.light = !this.light;
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
     const fire = !!(b & FIRE);
     if (!fire && !sight) this.spent = false;
@@ -210,7 +229,11 @@ export class Input {
     }
     this.wasFire = fire; this.wasSight = sight;
     this.zoom = this.active && this.looks && !this.spent && (this.zoomed || sight);
-    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | (this.light ? LIGHT : 0) | wearing(this.prefs.outfit);
+    // Looking down a gun, the light is off unless they turned it on the last time they did. The flashlight waits until they look up.
+    const scoped = this.scoped;
+    if (flick && this.active && this.night) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }
+    this.lamps = (scoped ? this.prefs.scopeLight : this.light) ? LIGHT | bright(scoped ? this.prefs.gunLevel : this.prefs.torchLevel) : 0;
+    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }
   /** Something to look through is in hand. */

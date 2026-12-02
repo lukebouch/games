@@ -10,10 +10,11 @@ import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
 
 const port = Number(process.env.PORT ?? 3000);
-const http = await web();
+const rooms = new Map<string, Room>();
+// A room stays open for a minute after its last player leaves, in case they come back.
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }));
 const build = buildOf();
 
-const rooms = new Map<string, Room>();
 const creator = new Map<Room, string>();
 const online = new Map<string, number>();
 const connects = new Window(LIMITS.connectsPerMin, 60_000);

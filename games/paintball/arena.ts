@@ -17,12 +17,13 @@ import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
 import { byDay, falls, glows, lampsIn, shineOf } from './night.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, cast, sees, type World } from './world.ts';
+import { baseAt, cast, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import type { Context, Screen } from '../../kit/game.ts';
-import { onKey } from '../../kit/input/guard.ts';
+import { onKey, onLeave, playable } from '../../kit/input/guard.ts';
+import { padReader } from '../../shared/client/pad.ts';
 import { button, drawn, el, show } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { Button, h } from '../../kit/ui/parts.ts';
@@ -372,7 +373,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   }
 
   // ---- every tick ----
-  let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0, spin = 0.6;
+  let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
   function tick() {
     if (!world || !snap) return;
     acc -= TICK;
@@ -382,7 +383,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     if (input.menu && device() === 'pad') { if (k.go) input.resume(); else if (k.dx && !spectating) input.set({ outfit: (input.prefs.outfit + k.dx + G.OUTFIT_NAMES.length) % G.OUTFIT_NAMES.length }); }
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
-    if (spectating) { if (k.dx) cycle(k.dx); if (k.go) { auto = true; watching = 0; } return; }
+    if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
     // A hit helicopter won't hold still under you, and out of control it spins.
     const at = ahead.me;
     if (at?.fly && !at.ground && at.harm > 0 && input.active && snap.phase === 'play') {
@@ -426,7 +427,71 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const ids = [0, ...snap!.players.filter(p => !(p.f & K.AWAY)).map(p => p.id)], i = ids.indexOf(auto ? 0 : watching);
     auto = false; watching = ids[(Math.max(0, i) + d + ids.length) % ids.length];
   }
-  if (spectating) canvas.onclick = () => { if (snap) cycle(1); };
+  /** Space: to fly over the field, or from there back to letting it choose. */
+  function soar() {
+    if (!auto && !watching) { auto = true; hopAt = 0; } else { auto = false; watching = 0; }
+  }
+  if (spectating) canvas.onclick = () => { if (drag.moved > 6) drag.moved = 0; else if (snap) cycle(1); };
+
+  // ---- flying over the field, for a spectator ----
+  /** On its own it circles the field, looking in. Steered, it goes where it's told, and a while after it is let go it circles again from there. */
+  const flyer = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, steeredAt: -Infinity, on: false };
+  const FLY: Record<string, true> = { KeyW: true, ArrowUp: true, KeyS: true, ArrowDown: true, KeyA: true, KeyD: true, KeyE: true, KeyQ: true, ShiftLeft: true, ShiftRight: true };
+  const flyKeys = new Set<string>(), flyPad = padReader();
+  /** A mouse or finger dragged over the field: how far, and the turning not yet taken up. */
+  const drag = { id: -1, x: 0, y: 0, moved: 0, yaw: 0, pitch: 0 };
+  if (spectating) {
+    addEventListener('keydown', e => { if (FLY[e.code] && playable(e)) { flyKeys.add(e.code); if (!watching && e.code.startsWith('Arrow')) e.preventDefault(); } }, { signal });
+    addEventListener('keyup', e => flyKeys.delete(e.code), { signal });
+    onLeave(() => flyKeys.clear(), signal);
+    canvas.addEventListener('pointerdown', e => { if (drag.id >= 0 || e.button) return; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0; }, { signal });
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y, s = 0.005 * input.prefs.sens;
+      drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.hypot(dx, dy);
+      if (!watching && drag.moved > 6) { drag.yaw -= dx * s; drag.pitch -= dy * s * (input.prefs.invert ? -1 : 1); }
+    }, { signal });
+    for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, e => { if (e.pointerId === drag.id) drag.id = -1; }, { signal });
+  }
+  /** Moves it, but not into anything. */
+  function glide(dx: number, dy: number, dz: number) {
+    const w = world!, f = flyer, far = Math.max(w.w, w.d) * 0.5 + 30, top = Math.max(w.w, w.d) * 0.8 + 20, R = 0.3;
+    const free = (x: number, y: number, z: number) => !overlaps(w, x - R, y - R, z - R, x + R, y + R, z + R), stuck = !free(f.x, f.y, f.z);
+    const x = clamp(f.x + dx, -far, far); if (stuck || free(x, f.y, f.z)) f.x = x;
+    const y = clamp(f.y + dy, 0.6, top); if (stuck || free(f.x, y, f.z)) f.y = y;
+    const z = clamp(f.z + dz, -far, far); if (stuck || free(f.x, f.y, z)) f.z = z;
+  }
+  function flyOver(now: number, dt: number) {
+    const w = world!, f = flyer, c = cam, size = Math.max(w.w, w.d);
+    // From wherever the camera was.
+    if (!f.on) { f.on = true; f.x = c.x; f.y = c.y; f.z = c.z; f.yaw = c.yaw; f.pitch = c.pitch; }
+    let side = 0, fwd = 0, lift = 0, fast = false, look = 0;
+    if (spectating) {
+      const held = (...k: string[]) => k.some(x => flyKeys.has(x)), p = flyPad();
+      side = +held('KeyD') - +held('KeyA'); fwd = +held('KeyW', 'ArrowUp') - +held('KeyS', 'ArrowDown'); lift = +held('KeyE') - +held('KeyQ'); fast = held('ShiftLeft', 'ShiftRight');
+      if (p) {
+        if (p.left.x || p.left.y) { side = p.left.x; fwd = -p.left.y; }
+        lift ||= +p.held('RT') - +p.held('LT');
+        const s = 2.4 * input.prefs.sens * dt;
+        drag.yaw -= p.right.x * s; drag.pitch -= p.right.y * s * 0.72 * (input.prefs.invert ? -1 : 1);
+      }
+      look = Math.abs(drag.yaw) + Math.abs(drag.pitch);
+      f.yaw += drag.yaw; f.pitch = clamp(f.pitch + drag.pitch, -1.45, 1.45); drag.yaw = drag.pitch = 0;
+    }
+    if (side || fwd || lift || look) { f.steeredAt = now; auto = false; }
+    if (now - f.steeredAt < 5) {
+      const v = Math.max(9, size * 0.12) * (fast ? 3 : 1) * dt, s = Math.sin(f.yaw), q = Math.cos(f.yaw), cp = Math.cos(f.pitch), sp = Math.sin(f.pitch);
+      glide((-s * cp * fwd + q * side) * v, (sp * fwd + lift) * v, (-q * cp * fwd - s * side) * v);
+    } else {
+      // Toward a spot a little further round the field, high enough to see across it, and looking at the middle.
+      const a = Math.atan2(f.x, f.z) + (still() ? 0 : 0.3), r = size * 0.45, k = Math.min(1, dt * 0.4);
+      glide((Math.sin(a) * r - f.x) * k, (size * 0.22 + 6 - f.y) * k, (Math.cos(a) * r - f.z) * k);
+      const k2 = Math.min(1, dt * 0.8);
+      f.yaw += turn(Math.atan2(f.x, f.z) - f.yaw) * k2; f.pitch += (-Math.atan2(f.y - 1, Math.hypot(f.x, f.z) + 1) - f.pitch) * k2;
+    }
+    c.x = f.x; c.y = f.y; c.z = f.z; c.yaw = f.yaw; c.pitch = f.pitch;
+    field.cam.fov = 60;
+  }
 
   // ---- drawing ----
   const pose: Pose = { ...POSE }, hold: Hold = { c: '#fff', outfit: 0, ammo: 20, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.STANDARD, aim: 0 };
@@ -595,21 +660,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   }
   /** Over the whole field, or behind one player. Left alone, it goes where things are happening. */
   function watch(now: number, dt: number) {
-    const w = world!, c = cam, up = snap!.players.filter(p => bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
+    const up = snap!.players.filter(p => bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
     if (auto && now > hopAt) {
       // A spell with whoever splatted last, then a look at everything.
       const next = watching === 0 && up.length ? (now - focusAt < 6 && up.some(p => p.id === watched) ? watched : up[Math.floor(Math.random() * up.length)].id) : 0;
-      watching = next; hopAt = now + (next ? 11 : 6);
+      watching = next; hopAt = now + (next ? 11 : 9);
     }
     if (auto && watching && now - focusAt < 0.4 && now > hopAt - 8 && up.some(p => p.id === watched)) { watching = watched; hopAt = now + 9; }
     const b = watching ? bodies.get(watching) : undefined;
-    if (b && (b.shown || b.out >= 0)) follow(b, dt);
-    else {
-      spin += dt * (still() ? 0 : 0.05);
-      const r = Math.max(w.w, w.d) * 0.88, k = Math.max(1, (w.w / w.d) / (field.cam.aspect || 1.6));
-      c.x = Math.sin(spin) * r * k; c.z = Math.cos(spin) * r * k; c.y = r * 0.82 * k; c.yaw = spin; c.pitch = -Math.atan2(c.y - 1, r * k);
-      field.cam.fov = 48;
-    }
+    if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt); }
+    else flyOver(now, dt);
   }
   function paintThings(now: number, dt: number) {
     const t = field.things, r = t.rig, w = world!;
@@ -895,18 +955,21 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     if (zones.duck.textContent !== duckWords) { zones.duck.textContent = zones.duck.ariaLabel = duckWords; zones.jump.textContent = zones.jump.ariaLabel = jumpWords; }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
     hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu ? input.gun : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
-    if (spectating) ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'The whole field'}. ${forDevice({
-      keys: `Left and right change who you watch${auto ? '' : ', Space lets it choose'}. B shows the scores.`,
-      pad: `Left and right change who you watch${auto ? '' : ', A lets it choose'}. Y shows the scores.`,
-      touch: 'Tap to change who you watch, or tap the scores for the rest.',
-    })}`);
+    if (spectating) {
+      const flying = !watching, choose = !auto && flying;
+      ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
+        keys: flying ? `WASD flies, E and Q up and down, drag to look. Left and right watch someone, Space ${choose ? 'lets it choose' : 'stays here'}. B shows the scores.` : 'Left and right change who you watch, Space flies over the field. B shows the scores.',
+        pad: flying ? `The sticks fly, the triggers go up and down. Left and right watch someone, A ${choose ? 'lets it choose' : 'stays here'}. Y shows the scores.` : 'Left and right change who you watch, A flies over the field. Y shows the scores.',
+        touch: `${flying ? 'Drag to look around. ' : ''}Tap to change who you watch, or tap the scores for the rest.`,
+      })}`);
+    }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom); zones.light.classList.toggle('on', input.light);
     const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
   }
   // On touch there is no Tab, so the scores at the top open the rest.
   hud.scores.addEventListener('click', () => { boardOn = !boardOn; }, { signal });
   const turnTo = (d: number) => () => { if (snap) cycle(d); };
-  if (spectating) onKey(signal, { ArrowRight: turnTo(1), KeyD: turnTo(1), ArrowLeft: turnTo(-1), KeyA: turnTo(-1), Space() { auto = true; watching = 0; hopAt = 0; }, KeyB() { boardOn = !boardOn; } });
+  if (spectating) onKey(signal, { ArrowRight: turnTo(1), KeyD() { if (watching) turnTo(1)(); }, ArrowLeft: turnTo(-1), KeyA() { if (watching) turnTo(-1)(); }, Space: soar, KeyB() { boardOn = !boardOn; } });
   signal.addEventListener('abort', () => field.dispose());
   if (signal.aborted) field.dispose();
   return { view, tick, frame };

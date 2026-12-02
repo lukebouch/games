@@ -24,6 +24,10 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 [data-screen=game]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 [data-screen=game] input{-webkit-user-select:text;user-select:text}
 
+/* When the games were last deployed, out of the way in a corner, everywhere but in a game. A phone's lobby scrolls under that corner, so there it is at the bottom of the lobby instead. */
+.built{font-size:.75rem;color:var(--sub)}.built:empty,body:is([data-screen=game],[data-screen=edit]) #built,#lobbybuilt{display:none}
+#built{position:fixed;left:calc(.6rem + env(safe-area-inset-left));bottom:calc(.4rem + env(safe-area-inset-bottom));z-index:1;pointer-events:none}
+@media(max-width:860px){[data-screen=lobby] #built{display:none}#lobbybuilt:not(:empty){display:block;background:var(--soft);padding:0 1rem calc(.8rem + env(safe-area-inset-bottom))}}
 #update:empty{display:none}#update{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1rem;padding:.5rem 1rem;background:var(--go);color:var(--go-ink);font-weight:700;text-align:center}#update button{padding:.25em .9em}#update :focus-visible,body.pad #update :focus{outline-color:var(--go-ink)}#update kbd{font:inherit}body:not(.pad) #update kbd{display:none}
 
 .tiles{display:flex;gap:.6rem;position:relative;width:max-content}

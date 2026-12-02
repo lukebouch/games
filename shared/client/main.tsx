@@ -7,6 +7,7 @@ import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
+import { updated } from './fresh.ts';
 import { benched, crowd, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
@@ -125,6 +126,7 @@ if (new URLSearchParams(location.search).has('edit')) {
   box.id = 'edit';
   showLoading(box, 'The level editor', editor, () => true, it => it.open(box));
 } else {
+  for (const e of document.querySelectorAll<HTMLElement>('.built')) text(e, updated());
   draw();
   joinScreen(s);
 }

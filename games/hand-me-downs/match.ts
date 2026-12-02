@@ -5,6 +5,7 @@ import { drive } from './bot.ts';
 import { read } from './input.ts';
 import { RIDES, worth } from './rides.ts';
 import { tracks } from './tracks/index.ts';
+import { wire } from './wire.ts';
 import { SEATS, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
@@ -252,4 +253,4 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   viewFor(id: number): G.Own { return { ack: this.racers.find(id)?.inbox.ack ?? 0 }; }
 }
 
-export const handMeDowns = G.GAME.server({ input: read, start: ctx => new HandMeDownsMatch(ctx) });
+export const handMeDowns = G.GAME.server({ input: read, start: ctx => new HandMeDownsMatch(ctx), wire });

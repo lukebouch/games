@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
-import { COLORS, MAX_PLAYERS, type Person, type RoomView } from '../protocol.ts';
+import { COLORS, SEATS, type Person, type RoomView } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { blocked, crowd, headcount, hostName, isHost, range } from './facts.ts';
 import type { Manifest } from './game.ts';
-import { games, partOf } from './games.ts';
+import { gameOf, games, partOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
 import { inviteLink, watchLink } from './links.ts';
 import { picks } from './memory.ts';
@@ -33,7 +33,7 @@ export const Party = ({ s, room, v }: In & { v: Voice }) => <>
   </div>
   <ul id="seats" aria-label="Players">
     {room.players.map(p => <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />)}
-    {Array.from({ length: MAX_PLAYERS - room.players.length }, (_, i) => <li key={`free${i}`} class="free" aria-hidden="true"><i /></li>)}
+    {Array.from({ length: Math.max(0, (gameOf(room.game)?.info.players[1] ?? SEATS) - room.players.length) }, (_, i) => <li key={`free${i}`} class="free" aria-hidden="true"><i /></li>)}
   </ul>
 </>;
 
@@ -71,17 +71,24 @@ function Choices({ s, room, g: { info } }: In & { g: Manifest }) {
     picks(info).set({ ...picks(info).get(), [k]: value });
     s.send({ t: 'set', key: k, value });
   };
+  const n = headcount(room);
   return <>{Object.entries(info.settings).map(([k, { label, options }]) => <label key={k}>{label}
     <select value={String(room.settings[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
-      {options.map(([v, words]) => <option key={v} value={String(v)}>{words}</option>)}
+      {options.map(([v, words, most]) => {
+        // Too small for everyone here. Still shown if chosen, so the host can see why they can't start.
+        const small = most !== undefined && n > most;
+        return <option key={v} value={String(v)} disabled={small}>{small ? `${words} (fits ${most})` : words}</option>;
+      })}
     </select>
   </label>)}</>;
 }
+/** Which choices seat fewer than this many, as one string, so the settings are redrawn only when that changes. */
+const tooSmall = (info: Manifest['info'], n: number) => Object.entries(info.settings).flatMap(([k, v]) => v.options.filter(o => o[2] !== undefined && n > o[2]).map(o => `${k}=${o[0]}`)).join();
 /** Keyed by its game, so each one starts afresh. */
 export function Setup({ s, room, g }: In & { g: Manifest }) {
   const { info } = g, host = isHost(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null);
   // Redrawn only on a real change, so a choice doesn't flicker back while it is on its way to the server. Preact skips a component that is the very same one as before, but not plain elements.
-  const settings = useMemo(() => <Choices s={s} room={room} g={g} />, [key]);
+  const settings = useMemo(() => <Choices s={s} room={room} g={g} />, [key, tooSmall(info, headcount(room))]);
   useLayoutEffect(() => teach(howto.current!, info.name, partOf(g), () => room.settings), [key]);
   useLayoutEffect(() => { const box = howto.current!; return () => clear(box); }, []);
   return <>

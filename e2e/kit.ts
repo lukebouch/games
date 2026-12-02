@@ -190,10 +190,12 @@ export async function finger(g: Guest, from: Spot, to: Spot, ms: number) {
 export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, up: 12, down: 13, left: 14, right: 15, menu: 9 };
 export async function pad(g: Guest, held: (keyof typeof PAD)[], ms: number, [x, y]: Spot = [0, 0]) {
   const set = (axes: number[], b: number[]) => g.page.evaluate(([a, b]) => (window as any).fakePad.set(a, b), [axes, b] as const);
+  // The page reads the controller once a frame, and a slow machine can take longer than `ms` over one: each state lasts two frames at least, so none is missed.
+  const frames = () => g.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await set([x, y, 0, 0], held.map(b => PAD[b]));
-  await g.page.waitForTimeout(ms);
+  await g.page.waitForTimeout(ms); await frames();
   await set([0, 0, 0, 0], []);
-  await g.page.waitForTimeout(80);
+  await g.page.waitForTimeout(80); await frames();
 }
 /** Keeps at it until the server says it worked. */
 export async function until(g: Guest, worked: (s: Seen, id: number) => unknown, act: () => Promise<unknown>, seconds = 40) {

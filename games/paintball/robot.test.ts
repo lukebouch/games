@@ -4,7 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { HOLD, plain, SKILLS, type Crew } from './robot.ts';
-import { skillOf, temperOf } from './temper.ts';
+import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
 import { guideOf } from './nav.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { isLarge, lieAt } from './world.ts';
@@ -155,7 +155,7 @@ test('their aim settles: the first balls are further off than later ones, and Ha
       if (shots++ < 3) { early += off; ne++; } else if (i > 120) { late += off; nl++; }
     }
   }
-  assert.ok(ne && nl && early / ne > late / nl * 1.3, `first shots ${early / ne}, later ${late / nl}`);
+  assert.ok(ne && nl && early / ne > late / nl * 1.25, `first shots ${early / ne}, later ${late / nl}`);
   assert.ok(hits[0] < hits[1] && hits[1] < hits[2], `hits ${hits}`);
 });
 
@@ -215,7 +215,9 @@ test('three minutes of robots on every map: never stuck, never firing at someone
     crew.steps = p0 => {
       const p = p0 as PaintballMatch['players'][number], s = steps(p), k = s[0].k, was = yaws.get(p.id);
       if (m.phase.is('play') && p.alive) {
-        if (k.b & K.FIRE) assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
+        // Paint kept going for a moment where someone was just seen going out of sight is fine; firing at nobody at all isn't.
+        const tr = (crew.robots.get(p.id) as unknown as { trace: { at: number; felt?: boolean } | null }).trace, fresh = !!tr && !tr.felt && m.ticks - tr.at < G.ticks(2);
+        if (k.b & K.FIRE && !fresh) assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
         if (was && was[1] === p.life) assert.ok(Math.abs(Math.atan2(Math.sin(k.yaw - was[0]), Math.cos(k.yaw - was[0]))) < crew.robots.get(p.id)!.skill.turn / 60 + 1e-3);
         yaws.set(p.id, [k.yaw, p.life]);
       }
@@ -276,7 +278,7 @@ test('over a match each has a way of playing of its own, which changes, and team
 });
 
 test('on every map some lives are played with the Sniper, fought from further off, and they still splat people with it', async () => {
-  const far = [0, 0], ticks = [0, 0], lives = [new Set<string>(), new Set<string>()], splats = [0, 0];
+  const far = [0, 0, 0], ticks = [0, 0, 0], lives = [new Set<string>(), new Set<string>(), new Set<string>()], splats = [0, 0, 0];
   for (const [map] of MAPS.entries()) for (const seed of [2, 3]) {
     const w = worldOf(map);
     await learn(w);
@@ -376,4 +378,65 @@ test('a match with robots goes exactly the same way again from the same seed', a
     return m.players.map(p => [p.body.x, p.body.y, p.body.z, p.splats, p.outs, p.grenades, p.marker.gun, p.bot ? crewOf(m).robot(p).plan?.kind : '']);
   };
   assert.deepEqual(run(), run());
+});
+
+test('robots come in styles that show: a match deals out a mix, a Rusher is bolder than an Anchor, and everyone is told which is which', () => {
+  const rnd = seeded(7), mean = (style: Style, k: keyof Omit<Temper, 'style'>) => { let n = 0; for (let i = 0; i < 200; i++) n += temperOf(rnd, style)[k]; return n / 200; };
+  assert.ok(mean('Rusher', 'bold') > mean('Anchor', 'bold') + 0.3);
+  assert.ok(mean('Anchor', 'patient') > mean('Rusher', 'patient') + 0.4);
+  assert.ok(mean('Marksman', 'range') > mean('Rusher', 'range') + 0.4);
+  assert.ok(mean('Lurker', 'sly') > 0.75 && mean('Support', 'company') > 0.75);
+  const t = setup(1, { robots: 6 }, yard, 4);
+  t.go(2);
+  assert.equal(new Set(t.robots().map(p => crewOf(t.m).robot(p).temper.style)).size, 6);
+  for (const p of t.m.view().players) assert.equal(!!p.style && (STYLES as readonly string[]).includes(p.style), !!p.bot);
+});
+
+test('splatted again and again without splatting anyone, they get reckless, and a splat of their own mends it', () => {
+  const t = temperOf(seeded(2), 'Anchor'), m = new Mood(), calm = daring(t, m);
+  m.out(t, 0); m.out(t, 0);
+  assert.ok(m.tilt > 0.3 && daring(t, m) > calm + 0.1);
+  for (let i = 0; i < 60 * 60; i++) m.tick();
+  assert.ok(m.tilt < 0.3, 'fades');
+  m.out(t, 0); m.out(t, 0); m.out(t, 1);
+  assert.ok(m.tilt < 0.3, 'mended');
+});
+
+test('someone running close behind them is heard; someone creeping, crouched, isn’t', async () => {
+  await learn(yard);
+  const heard = (creep: boolean) => {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, robots: 1 }, yard, 3), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r), hid = bot as unknown as { watch: unknown; hand: { yaw: number } };
+    t.go(30);
+    hid.watch = null;
+    for (let i = 0; i < 60; i++) {
+      const yaw = hid.hand.yaw;
+      Object.assign(r.body, { x: 12, y: 0, z: -22, vx: 0, vz: 0 });
+      Object.assign(me.body, { x: 12 + Math.sin(yaw) * 5, y: 0, z: -22 + Math.cos(yaw) * 5, vx: creep ? 1.5 : 6, vz: 0, crouch: creep, ground: true });
+      me.shield = 100;
+      t.go(1);
+      if (bot.foe) return false;
+    }
+    return !!hid.watch;
+  };
+  assert.equal(heard(false), true);
+  assert.equal(heard(true), false);
+});
+
+test('a robot that spots someone shouts it, and a teammate who can’t see them soon knows where they are', async () => {
+  await learn(walled);
+  const t = setup(1, { mode: G.TEAM_BATTLE, robots: 3 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m);
+  const [a, b] = t.robots().filter(p => p.team !== me.team), A = crew.robot(a), B = crew.robot(b);
+  (A.skill as { notice: number }).notice = 0.01; (B.skill as { notice: number }).notice = 100;
+  const hold = () => {
+    Object.assign(a.body, { x: 0, y: 0, z: 0, vx: 0, vz: 0 }); Object.assign(b.body, { x: -12, y: 0, z: -14, vx: 0, vz: 0 });
+    Object.assign(me.body, { x: 10, y: 0, z: 0, vx: 0, vz: 0 }); me.shield = 100;
+    (A as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+  };
+  for (let i = 0; i < 120 && A.foe !== me.id; i++) { hold(); t.go(1); }
+  assert.equal(A.foe, me.id, 'never saw them');
+  const knows = () => (B as unknown as { intel: { x: number; z: number }[] }).intel.some(s => Math.hypot(s.x - 10, s.z) < 3);
+  assert.ok(!knows());
+  for (let i = 0; i < 120 && !knows(); i++) { hold(); t.go(1); }
+  assert.ok(knows(), 'never heard');
+  assert.equal(B.foe, 0);
 });

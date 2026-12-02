@@ -86,6 +86,8 @@ test('a gun is chosen in the countdown, in the base until leaving it, and while 
   pick(G.SNIPER); assert.equal(s.m.viewFor(a.id).gun, G.SNIPER);
   for (let i = 0; i < 400 && !a.alive; i++) pick(G.SNIPER);
   assert.ok(a.alive && (a.marker.gun as number) === G.SNIPER && a.marker.ammo === G.GUNS[G.SNIPER].hopper);
+  pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
+  pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
   // Once they fire there is no going back, even without leaving.
   s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.STANDARD); assert.equal(a.marker.gun, G.SNIPER);
 });

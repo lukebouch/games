@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
+import { seatsFor } from '../../shared/protocol.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { BURST, Inbox, SLACK } from './inbox.ts';
@@ -253,7 +254,7 @@ test('hits are judged by where people were drawn, only in this life and never th
   };
   // It arrives on the ninth tick, so what counts is where they were at the end of the third.
   for (const [moves, hit] of [[3, false], [4, true]] as const) {
-    const s = run(field(), 17);
+    const s = run(field(), 19);
     s.go({ 1: { b: K.FIRE, yaw: -Math.PI / 2 } });
     for (let t = 1; t < 14; t++) { if (t === moves) s.q.body.z = 3; s.go(); }
     assert.equal(s.q.alive, !hit, `moved on tick ${moves}`);
@@ -546,4 +547,11 @@ test('the large map seats two teams of twelve, evenly, and gives robots’ place
 test('a surprise is the large map only for a crowd', () => {
   const on = (n: number, robots: number) => new Set(Array.from({ length: 60 }, (_, seed) => testMatch(paintball, n, { map: -1, robots }, { seed: seed + 1 }).m.map));
   assert.ok(!on(2, 7).has(G.LARGE)); assert.ok(!on(1, -1).has(G.LARGE)); assert.ok(on(3, 11).has(G.LARGE));
+});
+test('more people than the other maps fit play on the large map, and only it lets them start', () => {
+  const m = testMatch(paintball, 9, { map: -1 }).m;
+  assert.equal(m.map, G.LARGE); assert.equal(m.seats.people.length, 9);
+  const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
+  assert.equal(fits({ map: G.LARGE }), 24); assert.equal(fits({ map: -1 }), 24);
+  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE, mode: G.FREE_FOR_ALL }), 8);
 });

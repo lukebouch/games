@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, RED, SENTRY, SNIPER, STANDARD, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, GUNS, PISTOL, RED, SENTRY, SNIPER, STANDARD, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from './rig.ts';
 
@@ -57,9 +57,19 @@ export function sniper(r: Rig, c: string, ammo?: number) {
   r.box(0.12, 0.12, 0.01, lens, 0, 0.22, -0.385).box(0.16, 0.16, 0.14, ink, 0, 0.22, -0.31).box(0.1, 0.1, 0.5, ink, 0, 0.22, 0).box(0.14, 0.14, 0.1, ink, 0, 0.22, 0.27).box(0.1, 0.1, 0.01, lens, 0, 0.22, 0.322);
   r.box(0.08, 0.07, 0.4, ink, 0, 0.03, 0.54).box(0.05, 0.05, 0.34, STEEL, 0, -0.14, 0.58).box(0.1, 0.28, 0.05, ink, 0, -0.04, 0.76);
 }
+/** A light marker: a short barrel, a slide in their colour and a stick feed of ten balls along its top, five pairs. */
+export function pistol(r: Rig, c: string, ammo?: number) {
+  r.box(0.1, 0.1, 0.1, c, 0, 0.03, -0.5).box(0.07, 0.07, 0.3, STEEL, 0, 0.03, -0.32);
+  r.box(0.13, 0.15, 0.42, ink, 0, 0.01, -0.02).box(0.14, 0.04, 0.3, c, 0, 0.07, -0.06).box(0.03, 0.03, 0.16, ink, 0, -0.13, 0.01);
+  handle(r); r.box(0.03, 0.1, 0.4, ink, 0.075, 0.13, -0.02);
+  if (ammo === undefined) r.box(0.12, 0.07, 0.34, c, 0, 0.13, -0.02);
+  else for (let i = 0; i < Math.min(10, ammo); i++) r.box(0.06, 0.07, 0.06, (i * 3 + (i >> 1)) % 3 ? c : tint(c, 1.24), (i % 2 - 0.5) * 0.065, 0.13, Math.floor(i / 2) * 0.07 - 0.16);
+  r.box(0.03, 0.1, 0.4, ink, -0.075, 0.13, -0.02).box(0.15, 0.1, 0.03, ink, 0, 0.13, 0.19);
+}
 const HELD: Record<Gun, Held> = {
   [STANDARD]: { draw: standard, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
   [SNIPER]: { draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
+  [PISTOL]: { draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
 };
 
 // What else is on the hotbar.
@@ -301,10 +311,10 @@ export function hands(r: Rig, h: Hold) {
     r.pop();
     return;
   }
-  const g = HELD[h.item === SNIPER ? SNIPER : STANDARD];
+  const gun = h.item < GRENADE ? h.item as Gun : STANDARD, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  g.draw(r, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * (h.item === SNIPER ? 5 : 20))));
+  g.draw(r, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)));
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

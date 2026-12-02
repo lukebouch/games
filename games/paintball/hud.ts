@@ -26,12 +26,12 @@ const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { key: number; name: string; n: number | null; on: boolean };
 type Bar = { slots: Slot[]; streak: number; light: boolean | null };
-type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
+type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
 const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
   h('tr', { class: 'head', style: { background: g.color } }, h('th', null, g.label), [...(points ? [points] : []), 'Splats', 'Out'].map(s => h('td', null, s))),
   g.rows.map(p => h('tr', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}` },
-    h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name),
+    h('th', null, p.team >= 0 ? h(Badge, { team: p.team }) : h('i', { class: 'dot', style: { background: p.color } }), p.name, p.style && h('small', null, p.style)),
     p.nums.map(n => h('td', null, n)))))));
 export type State = {
   v: K.View; own: K.Own; now: number; myId: number; spectating: boolean;
@@ -62,7 +62,7 @@ export type State = {
 
 /** The guns, to choose one of for this life. */
 export const Guns = ({ on, choose }: { on: G.Gun; choose: (g: G.Gun) => void }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i !== on && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5'][i]))));
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10'][i]))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
@@ -195,8 +195,8 @@ export class Hud {
     this.copter.show(at ? { words: at.fuel <= 0 ? 'No power: going down' : at.hull * G.HULL <= G.HULL_WILD ? `Out of control! Hold ${at.key} to bail out` : `${at.lift}. Hold ${at.key} to get out`, bars: [{ name: 'Fuel', k: at.fuel / (G.FUEL / 60), low: at.fuel < 10 }, { name: 'Hull', k: at.hull, low: at.hull <= 0.3 }] }
       : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] } : null);
     this.copter.root.classList.toggle('ask', !at);
-    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count = [null, null, kit.grenades, kit.sentries, null];
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i > G.SNIPER || i === s.gun), light: s.light, streak: kit.streak } : null);
+    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count = [null, null, null, kit.grenades, kit.sentries, null];
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined;
@@ -244,7 +244,7 @@ export class Hud {
   }
   private rows({ v, myId }: State): Board {
     const hill = G.isHill(v.mode), flag = G.isFlag(v.mode), group = (label: string, list: K.PlayerView[], color?: string) => ({ label, color, rows: ranked(list, p => p.score, p => p.splats, p => -p.outs).map(p =>
-      ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
+      ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
     return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.SETTINGS.mode.options[v.mode][1], v.players)] };
   }
   /** The hill's marker or a flag's, always in reach of the eye. */

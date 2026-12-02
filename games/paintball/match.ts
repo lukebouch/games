@@ -98,7 +98,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.ctx = ctx; this.rnd = rnd;
     this.settings = ctx.settings;
     const crowd = ctx.players().filter(p => p.connected).length;
-    this.map = this.settings.map >= 0 ? this.settings.map : Math.floor(rnd() * (crowd + Math.max(0, this.settings.robots) < G.LARGE_FROM ? G.LARGE : MAPS.length));
+    this.map = this.settings.map >= 0 ? this.settings.map : crowd > G.MOST ? G.LARGE : Math.floor(rnd() * (crowd + Math.max(0, this.settings.robots) < G.LARGE_FROM ? G.LARGE : MAPS.length));
     this.world = world ?? worldOf(this.map);
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
@@ -219,7 +219,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item);
       if (this.night) { p.lit = shining(k.b, p.marker.gun, p.marker.reload); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
-      P.step(this.world, p.body, k);
+      P.step(this.world, p.body, k, p.marker.gun);
       // Made-up controls say nothing of what is held.
       if (seq && !isRobot(p.id) && this.copter?.act(p, !!(k.b & K.ACT))) { this.flags?.drop(p); this.holders(); }
       const loading = p.marker.reload > 0;
@@ -403,8 +403,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const players = this.players.map((p): K.PlayerView => {
       const b = p.body;
       let f = p.away ? K.AWAY : 0;
-      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | (p.marker.gun === G.SNIPER ? K.SNIPING : 0) | (p.marker.heat > G.STEAM ? K.STEAMING : 0) | (p.lit ? K.SHINING : 0) | (p.peers ? K.PEERING : 0) | (b.fly ? K.FLYING : 0);
-      return { id: p.id, ...(p.bot ? { bot: p.bot } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | (p.marker.heat > G.STEAM ? K.STEAMING : 0) | (p.lit ? K.SHINING : 0) | (p.peers ? K.PEERING : 0) | (b.fly ? K.FLYING : 0);
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;

@@ -5,13 +5,15 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 
 /** In the order of MAPS in maps/index.ts. */
 export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek'];
-/** Which of them is for large teams. A surprise is only that one when there are as many as it wants. */
+/** Which of them is for large teams. A surprise is only that one when there are as many as it wants, and always when the rest are too small. */
 export const LARGE = 4, LARGE_FROM = 10;
+/** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
+export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
-  mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All'], [2, 'Capture the Hill'], [3, 'King of the Hill'], [4, 'Capture the Flag']] },
-  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string] => [i, n])] },
+  mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All', MOST], [2, 'Capture the Hill'], [3, 'King of the Hill', MOST], [4, 'Capture the Flag']] },
+  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => i === LARGE ? [i, n] : [i, n, MOST])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
-  minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [10, '10 min']] },
+  minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
   goal: { label: 'Score to win', value: 0, options: [[0, 'No limit'], [10, '10'], [25, '25'], [50, '50']] },
   respawn: { label: 'Respawn', value: 5, options: [[3, '3 sec'], [5, '5 sec']] },
   robots: { label: 'Robots', value: -1, options: [[-1, 'A few, only when alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, '7'], [11, '11 on the large map'], [15, '15 on the large map'], [23, '23 on the large map']] },
@@ -22,7 +24,7 @@ export const SETTINGS = {
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
-  id: 'paintball', name: 'Paintball', players: [1, 8], settings: SETTINGS,
+  id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
   about: 'First-person paintball over five blocky maps full of tunnels, rooftops and ladders, one of them huge, with hills and valleys for two big teams. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
@@ -35,10 +37,9 @@ export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 /** Points that end the match, or 0 for no limit. On the hill modes a point is a second held, and with flags it is a capture. */
 export const goalOf = (s: Settings) => isFlag(s.mode) ? s.goal / 5 : s.goal * (isHill(s.mode) ? 4 : 1);
 
-/** How many robots play when a match starts with this many people. */
-export const MOST = 8, MOST_LARGE = 24;
-/** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
+/** How many may play on a map, large or not. */
 export const mostFor = (large: boolean, mode: number) => (large && isTeams(mode) ? MOST_LARGE : MOST);
+/** How many robots play when a match starts with this many people. */
 export const robotsFor = (s: Settings, people: number, large = s.map === LARGE) => Math.min(Math.max(0, mostFor(large, s.mode) - people), s.robots < 0 ? (people > 1 ? 0 : large ? 11 : 3) : s.robots);
 /** Robots have ids from -1 down. */
 export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair', 'Lemonade', 'Picnic', 'Wheelbarrow', 'Marmalade', 'Hammock', 'Crumpet', 'Kettle', 'Thimble', 'Gravel', 'Parsnip', 'Doormat', 'Trellis', 'Custard', 'Bobbin', 'Wicket', 'Turnip', 'Lantern', 'Pickle', 'Teapot'];
@@ -68,9 +69,9 @@ export const EDGE = 0.5;
 
 // The standard gun and its balls.
 export const HOPPER = 20, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
-export const BALL_SPEED = 45, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
+export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by what whoever fires it is doing. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
-export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.0225, run: 0.03, air: 0.08, fly: 0.03, hover: 0.022, scope: 0.008 }, STEADY = 0.15;
+export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, air: 0.0602, fly: 0.03, hover: 0.022, scope: 0.008 }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
@@ -79,20 +80,23 @@ export const ZOOM_STEADY = 0.8;
 export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), COOL = HOT / 60;
 /** Hot enough to steam. */
 export const STEAM = 8;
-/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. */
+/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, and `sway` how much of the extra stray from moving or being in the air it keeps. */
 export const GUNS = [
-  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 110, gravity: 2, life: ticks(2.5), zoom: 4 },
+  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1 },
+  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4 },
 ] as const;
-export const STANDARD = 0, SNIPER = 1;
-export type Gun = typeof STANDARD | typeof SNIPER;
+export const STANDARD = 0, SNIPER = 1, PISTOL = 2;
+export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL;
+/** How far a gun's balls carry, in metres, before they are gone. */
+export const reachOf = (g: Gun) => GUNS[g].speed * GUNS[g].life * TICK;
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
-export const GRENADE = 2, SENTRY = 3, THERMAL = 4;
+export const GRENADE = 3, SENTRY = 4, THERMAL = 5;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Standard', 'Sniper', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Standard', 'Sniper', 'Pistol', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
-export const slotOf = (i: Item) => Math.max(1, i);
+export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 /** Ticks between two uses. */

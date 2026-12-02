@@ -3,7 +3,7 @@
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
 - Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26+.
-- Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
+- Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
 - The host chooses a game, sets it up, and can end a match, switch games, or (from the lobby) make someone else the host. Anyone can leave partway through a match, which carries on without them. Sound has sliders for music and effects, remembered for each game and for the lobby. M and N turn either off and back on.
@@ -12,6 +12,7 @@ Multiplayer browser games that friends play together in a room. The server runs 
 - Music is generated from a seed in `shared/music.ts` and played against the server's clock, so everyone hears the same thing at once.
 - Each Boom Party match plays one of the songs in `shared/songs.ts`, or a generated one, never the same twice in a row.
 - Docker: `docker compose up -d --build`. Set `HOST_BIND=0.0.0.0` to allow other computers (add `TRUST_PROXY=1` only if a proxy is the only way in), and `HOST_PORT` to change the port.
+- Deploy: `scripts/deploy.sh` pulls `main` into the main checkout, builds, swaps the container, and goes back to the previous version if the new one doesn't start. The commit it put live is in `.git/deployed`. It exits 0 when deployed, 1 when nothing changed on the server, 2 when the new version failed. It doesn't check who's playing unless given `--when-empty`, which builds first, then waits until no rooms are open before swapping. To find out yourself, ask from inside the container: `docker compose exec -T game wget -qO- http://127.0.0.1:3000/status` gives `{"rooms":N,"players":N}`, and anything outside the container gets a 404. A room stays open for a minute after its last player leaves.
 - Per-visitor connection and room limits are in `shared/server/limits.ts`.
 
 ## Layout
@@ -182,7 +183,7 @@ Paintball, in first or third person, over five blocky maps full of tunnels, roof
 - It draws with three.js. `client.ts` loads `arena.ts` and all it imports the first time the game is opened. Nothing else may import `arena.ts`, `scene.ts` or three.js, or everyone would download them.
 - Robots (`robot.ts`) play by the same physics and rules, and see, hear and turn like people. By default three join someone who is alone. They find their way with `nav.ts`, which is slow to work out, so a match does it a few milliseconds at a time and keeps it for every room. `bot.ts` is only for tests.
 - Each map has a song of recorded layers (`songs/`, made by `music/paintball`). The server's clock keeps everyone at the same moment of it, and `tension.ts` decides how many layers each player hears, from the state of the match, their streak, and the enemies near them. Its weights are at the top. Other games can do the same with `record` (`shared/client/stems.ts`) and `setIntensity` (`shared/client/audio.ts`).
-- Castle Creek is a large map (`isLarge` in `world.ts`): 320 by 280 m, with hills. On teams it seats 24 (`mostFor` in `rules.ts`), though a room still holds 8 people, so robots fill the rest. A surprise is only that map when there are at least 10 to play. On maps with hills, upstairs and underground are told by `lieAt`, not by height alone.
+- Castle Creek is a large map (`isLarge` in `world.ts`): 320 by 280 m, with hills. On teams it seats 24 (`mostFor` in `rules.ts`), people and robots together. The other maps, and Free-for-All and King of the Hill anywhere, seat 8, so with more people in the room those choices are greyed out and the match can't start on them. A surprise is only that map when there are at least 10 to play, and always when more than 8 people are. On maps with hills, upstairs and underground are told by `lieAt`, not by height alone.
 - Light is baked into each map's corners when it loads (`bake.ts`), and its shadow map is drawn once. Maps are data: see [levels](games/paintball/levels/README.md). Their pieces are in `pieces/`, made with `kit.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
 
 ## Last Cage Up

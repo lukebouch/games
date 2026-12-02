@@ -13,7 +13,7 @@ export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; l
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side, fly: false, fuel: 0, harm: 0, sway: 0 });
 export const newMarker = (gun: G.Gun = G.STANDARD): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.stand, heat: 0, warm: 0 });
 /** Whether something is a gun, rather than thrown or placed. */
-export const isGun = (i: G.Item): i is G.Gun => i <= G.SNIPER;
+export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
 export const eyeOf = (b: { y: number; crouch: boolean }) => b.y + (b.crouch ? G.EYE_LOW : G.EYE);
 const R = G.HALF;
@@ -55,8 +55,8 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
   b[axis === 0 ? 'vx' : 'vz'] = 0;
 }
 
-/** Moves a player one tick. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control): void {
+/** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.STANDARD): void {
   if (b.fly) { pilot(w, b, k); return; }
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;
@@ -69,7 +69,7 @@ export function step(w: World, b: Body, k: K.Control): void {
   if (len > 1) { side /= len; fwd /= len; }
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
-  const speed = (b.crouch ? b.ground ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1), wx = dx * speed, wz = dz * speed;
+  const speed = (b.crouch ? b.ground ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
   if (b.ground || b.climb || len) {
     const a = (b.ground || b.climb ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
@@ -165,13 +165,15 @@ const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
   const L = G.LOOSE;
   if (b.fly) { const still = Math.hypot(b.vx, b.vy, b.vz) < G.STILL; return (still ? zoom && gun === G.SNIPER ? L.scope : L.hover : L.fly) * (zoom ? G.ZOOM_STEADY : 1) + b.harm * G.HARM.loose; }
-  if (!b.ground || b.climb) return L.air;
+  // A light gun keeps less of what moving adds.
+  const { sway } = G.GUNS[gun], moved = (l: number) => L.stand + (l - L.stand) * sway;
+  if (!b.ground || b.climb) return moved(L.air);
   const still = Math.hypot(b.vx, b.vz) < G.STILL;
   if (gun === G.SNIPER && still) return zoom ? 0 : L.stand;
-  return (still ? b.crouch ? L.low : L.stand : b.crouch ? L.creep : L.run) * (zoom ? G.ZOOM_STEADY : 1);
+  return (still ? b.crouch ? L.low : L.stand : moved(b.crouch ? L.creep : L.run)) * (zoom ? G.ZOOM_STEADY : 1);
 }
 /** How far a ball fired now may stray. */
-export const spreadOf = (m: Marker) => m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE;
+export const spreadOf = (m: Marker) => (m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE) * G.GUNS[m.gun].tight;
 /** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));

@@ -58,6 +58,16 @@ test('a ladder is climbed by walking at it, held on to, and climbed down', () =>
   run(w, b, 5, { fwd: 0 }); run(w, b, 70, { fwd: -1, yaw: E }); assert.ok(b.y < 4);
 });
 
+test('the Pistol runs faster, and moving loosens its aim less', () => {
+  const w = make(() => {}), b = P.newBody(-9, 0, 0), c = K.tidy({ ...K.IDLE, fwd: 1, yaw: E });
+  for (let i = 0; i < 30; i++) P.step(w, b, c, G.PISTOL);
+  close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
+  const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
+  assert.equal(at({}, G.PISTOL), L.stand);
+  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.STANDARD) * G.GUNS[G.STANDARD].tight);
+  assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.STANDARD) / 2);
+});
+
 test('water slows, and going off things falls', () => {
   const w = make(k => { k.dig(-10, -10, 10, 10, -1); k.water(-10, -10, 10, 10, -0.6); k.box(2, 3, 2, '#fff', -8, -1, 0); }), b = P.newBody(-8, 2, 0);
   run(w, b, 90, { fwd: 1, yaw: E }); close(b.y, -1); assert.ok(b.wade); close(b.vx, G.RUN * G.WADE, 0.01);
@@ -105,7 +115,7 @@ test('balls drop, hit walls and players swept, and run out', () => {
   let n = 0, hit: ReturnType<typeof P.stepBall> = null;
   while (!hit) { hit = P.stepBall(w, ball); n++; }
   assert.ok(hit !== 'gone' && hit.on === null && hit.nx === -1 && hit.y < 1.65);
-  close(n, 16 / 45 * 60, 1.5);
+  close(n, 16 / G.BALL_SPEED * 60, 1.5);
   const b = P.fire(me, steady, k, 1, 5); let who: ReturnType<typeof P.stepBall> = null;
   while (!who) who = P.stepBall(w, b, [{ id: 4, x: 2, y: 0, z: 0, crouch: false }]);
   assert.ok(who !== 'gone' && who.on === 4 && who.x < 2);
@@ -124,7 +134,7 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
   assert.equal(loose({ ground: false }, true), L.air);
   assert.deepEqual([loose({}, true, G.SNIPER), loose({}, false, G.SNIPER), loose(run, false, G.SNIPER)], [0, L.stand, L.run]);
   const m = P.newMarker(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.run);
-  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > 0.027);
+  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > L.run - (L.run - L.stand) * 0.2);
   for (let i = 0; i < 18; i++) P.trigger(m, K.IDLE, stood);
   assert.ok(m.loose < L.stand * 1.1);
   const s = P.newMarker(G.SNIPER), zoom = { ...K.IDLE, b: K.ZOOM | K.holding(G.SNIPER) };
@@ -135,7 +145,7 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
 });
 test('a long burst heats the barrel, and a second cools it', () => {
   const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
-  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) - G.LOOSE.stand);
+  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) / G.GUNS[G.STANDARD].tight - G.LOOSE.stand);
   for (const [n, want] of [[1, 0], [4, 0], [8, 0.01], [12, 0.02], [16, 0.03]]) close(at[n - 1], want, 1e-9);
   assert.equal(m.heat, G.HOT);
   for (let i = 0; i < G.COOL_AFTER - 10; i++) P.trigger(m, K.IDLE, stood);

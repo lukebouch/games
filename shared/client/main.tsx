@@ -7,7 +7,7 @@ import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
-import { crowd, inGame, moved } from './facts.ts';
+import { benched, crowd, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
@@ -68,7 +68,8 @@ function update(room: RoomView, was: RoomView | null) {
     blur();
   }
   if (!playing) play.close();
-  else if (!play.on || was?.matches !== room.matches) play.open(g);
+  // Someone given a seat partway through stops watching and plays.
+  else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
 }
 function left() {
   closeSound(); useVolume(LOBBY);

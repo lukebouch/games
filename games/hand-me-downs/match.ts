@@ -5,7 +5,7 @@ import { drive } from './bot.ts';
 import { read } from './input.ts';
 import { RIDES, worth } from './rides.ts';
 import { tracks } from './tracks/index.ts';
-import { COLORS, TICK } from '../../shared/protocol.ts';
+import { SEATS, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
@@ -49,7 +49,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
     this.settings = ctx.settings;
-    const racers = this.racers = new Seats(ctx, (id, color) => this.newRacer(id, color)), from = shuffle([...COLORS.keys()]);
+    const racers = this.racers = new Seats(ctx, (id, color) => this.newRacer(id, color)), from = shuffle([...Array(SEATS).keys()]);
     racers.addPeople();
     const n = racers.list.length;
     for (let bots = Math.max(n === 1 ? G.ALONE : 0, this.settings.fill) - n; bots > 0; bots--) racers.addRobot(racers.spare({ from }));

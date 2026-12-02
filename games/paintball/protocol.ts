@@ -1,7 +1,7 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
 import type { Body, Marker } from './physics.ts';
-import { OUTFIT_NAMES, type Gun, type Item } from './rules.ts';
+import { OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
@@ -51,11 +51,16 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'over';
 
-/** Bits of PlayerView.f. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is a light of theirs being on, and PEERING is holding up their binoculars, both only at night. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, neither being the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is a light of theirs being on, and PEERING is holding up their binoculars, both only at night. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384;
+export const GUN_BITS = SNIPING | PISTOLING;
+export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : 0;
+export const gunOf = (f: number): Gun => f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : STANDARD;
 export type PlayerView = {
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;
+  /** The sort of player a robot is, such as Rusher or Marksman. */
+  style?: string;
   /** Their room colour, an index into COLORS. Teams wear TEAM_COLORS instead. */
   color: number;
   /** RED, BLUE, or SOLO (-1). */

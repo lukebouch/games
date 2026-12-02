@@ -108,11 +108,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   /** Whether there is a gun to choose. */
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
-  const choose = (g: G.Gun) => { if (pickable()) { input.pick(g); cover(); } };
+  /** Taking a gun from the cards catches the mouse again, to aim with it. */
+  const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
+  /** Whether there was a choice last time, so the cards come up each time one opens: on dying, and on walking into their own base. */
+  let couldPick = false;
   input.night = night;
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
-    const on = playing() && !input.active, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
+    const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
     menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
@@ -213,7 +216,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     // Balls we fired but the server never did.
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
     if (o.me) { if (held !== null && held !== o.me.gun) { draw = 1; kick = 0; tell(S.swap); } held = o.me.gun; } else held = null;
-    input.choosing = pickable(); input.only = !o.me || o.me.fly || v.phase === 'ready';
+    input.choosing = pickable();
+    if (!input.choosing) input.closePick(); else if (!couldPick && input.active) input.openPick();
+    couldPick = input.choosing; input.only = !o.me || o.me.fly || v.phase === 'ready';
     input.flying = !!o.me?.fly;
     if (input.flying && !P.isGun(input.item)) input.pick(input.gun);
     if (o.me && !o.pick) input.own(o.me.gun);
@@ -976,7 +981,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const duckWords = m?.fly ? 'Down' : 'Crouch', jumpWords = m?.fly ? 'Up' : 'Jump';
     if (zones.duck.textContent !== duckWords) { zones.duck.textContent = zones.duck.ariaLabel = duckWords; zones.jump.textContent = zones.jump.ariaLabel = jumpWords; }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu ? input.gun : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
+    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.STANDARD, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking } : null, settings, board: near ? { key, done: own.board ?? 0 } : null, flying: m?.fly ? { fuel: Math.max(0, m.fuel) / 60, hull: (q?.hull ?? 0) / G.HULL, key: forDevice({ keys: 'E', pad: 'Left', touch: 'Out' }, device()), lift: forDevice({ keys: 'Space up, C down', pad: 'A up, B down', touch: 'Up and Down' }, device()) } : null });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

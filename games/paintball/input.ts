@@ -52,6 +52,12 @@ export class Input {
   private wheels = new WheelKind(); private spun = 0; private dial = 0;
   /** Another gun can be chosen, and while `only` nothing but a gun. */
   choosing = true; only = false;
+  /** The mouse is let go so a gun can be clicked. Choosing one, or clicking the field, captures it again. */
+  picking = false;
+  /** The mouse was let go for picking, so losing it doesn't open the menu. */
+  private freeing = false;
+  /** Guns can be changed now: with the mouse, only while the cards or the menu are up. */
+  private get changing() { return this.choosing && (this.picking || this.menu || device() !== 'keys'); }
   /** At the stick of the helicopter. */
   flying = false;
   /** Whether they want to look down the gun. */
@@ -82,7 +88,7 @@ export class Input {
       z.addEventListener('pointermove', e => { if (e.pointerId !== finger) return; this.turn((e.clientX - x) * 2.4, (e.clientY - y) * 2.4); x = e.clientX; y = e.clientY; }, { signal });
       for (const k of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) z.addEventListener(k, e => { if (e.pointerId === finger) finger = null; }, { signal });
     }
-    document.addEventListener('pointerlockchange', () => { this.asking = false; this.at = performance.now(); this.moved = 0; if (!this.locked) { this.release(); if (on() && device() === 'keys') this.menu = true; } else this.menu = false; changed(); }, { signal });
+    document.addEventListener('pointerlockchange', () => { this.asking = false; this.at = performance.now(); this.moved = 0; if (!this.locked) { this.release(); if (this.freeing) this.freeing = false; else if (on() && device() === 'keys') { this.menu = true; this.picking = false; } } else { this.menu = false; this.picking = false; } changed(); }, { signal });
     document.addEventListener('pointerlockerror', () => this.refused?.(), { signal });
     document.addEventListener('mousemove', e => {
       if (!this.locked && !this.mousing) return;
@@ -115,6 +121,14 @@ export class Input {
       if (!on() || !playable(e, this.locked)) return;
       if (e.code === 'BracketLeft' || e.code === 'BracketRight') { this.set({ sens: lim(Math.round((this.prefs.sens + (e.code === 'BracketLeft' ? -0.1 : 0.1)) * 10) / 10, SENS) }); return; }
       if (e.code === 'Escape' && this.mousing) { this.menu = true; this.release(); changed(); return; }
+      // While the cards are up, 1 to 4 take a gun and go, Space or Enter keep the one in hand, and Esc is the menu.
+      if (this.picking && !this.menu && on()) {
+        const n = /^Digit([1-4])$/.exec(e.code)?.[1];
+        if (n) { e.preventDefault(); this.pick(+n - 1 as Gun); this.resume(); }
+        else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); this.resume(); }
+        else if (e.code === 'Escape') this.openMenu();
+        return;
+      }
       // Tab is for getting about the page unless the mouse is playing.
       if (!k || !this.active || k === 'scores' && !this.locked && !this.mousing) return;
       e.preventDefault();
@@ -130,18 +144,27 @@ export class Input {
   }
   get locked() { return document.pointerLockElement === this.canvas; }
   /** The mouse plays without being captured. */
-  private get mousing() { return this.loose && !this.menu && this.on() && device() !== 'touch'; }
+  private get mousing() { return this.loose && !this.menu && !this.picking && this.on() && device() !== 'touch'; }
   /** Whether what you do reaches the game. */
-  get active() { return !this.menu && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
+  get active() { return !this.menu && !this.picking && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
   set(p: Partial<Prefs>) { Object.assign(this.prefs, p); kept.set(this.prefs); this.changed(); }
   release() { this.keys.clear(); this.lower(); this.scores = this.ducked = false; this.tapped.clear(); this.mouse = this.clicked = false; }
   unlock() { this.release(); if (this.locked) document.exitPointerLock(); }
   /** The next way to see yourself. */
   turnView() { this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
-  openMenu() { this.menu = true; this.unlock(); this.changed(); }
+  openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
+  /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
+  openPick() {
+    if (device() !== 'keys' || this.menu || this.picking) return;
+    this.picking = true; this.release();
+    if (this.locked) { this.freeing = true; document.exitPointerLock(); }
+    this.changed();
+  }
+  /** Takes the guns down without catching the mouse, when there is no longer a choice. */
+  closePick() { if (this.picking) { this.picking = false; this.changed(); } }
   /** Call from a click. */
   resume() {
-    this.menu = false; this.release();
+    this.menu = this.picking = false; this.release();
     if (device() !== 'keys' || this.locked) { this.changed(); return; }
     if (!this.canvas.requestPointerLock) { this.loose = true; this.changed(); return; }
     this.asking = true; this.at = performance.now();
@@ -188,7 +211,7 @@ export class Input {
     if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
-    if (this.tapped.has('slot1')) this.pick(this.choosing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
+    if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
     for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;
@@ -253,10 +276,10 @@ export class Input {
   get night() { return this.stock[THERMAL] > 0; }
   set night(on: boolean) { this.stock[THERMAL] = +on; }
   /** Selects something, if they have it. The sights come down. */
-  pick(i: Item) { if (isGun(i) && !this.choosing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
+  pick(i: Item) { if (isGun(i) && !this.changing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
   /** The next thing they have. */
   private swap() { let i = this.item; do i = (i + 1) % ITEMS.length as Item; while (!this.has(i)); this.pick(i); }
-  private has(i: Item) { return isGun(i) ? this.choosing || i === this.gun : !this.only && this.stock[i] > 0; }
+  private has(i: Item) { return isGun(i) ? this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
   /** The gun they have, whatever they chose. */
   own(g: Gun) { if (isGun(this.item) && this.item !== g) { this.item = g; this.zoomed = false; } this.gun = g; }
   /** What they carry now. Back to the gun when the last of something is gone. */

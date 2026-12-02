@@ -53,8 +53,8 @@ export type State = {
   safe: boolean;
   /** Out, and watching whoever did it. */
   cam: boolean;
-  /** The gun chosen so far, while there is a choice. */
-  pick: G.Gun | null;
+  /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
+  pick: { on: G.Gun; keys: boolean } | null;
   settings: G.Settings;
   /** Where they could get into the helicopter: which button, and how far along they are. */
   board: { key: string; done: number } | null;
@@ -62,9 +62,30 @@ export type State = {
   flying: { fuel: number; hull: number; key: string; /** Which buttons take it up and down. */ lift: string } | null;
 };
 
-/** The guns, to choose one of for this life. */
-export const Guns = ({ on, choose }: { on: G.Gun; choose: (g: G.Gun) => void }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i as G.Gun) }, h('b', null, i === (on + 1) % G.GUNS.length && h('kbd', null, 1), g.name), h('span', null, ['Fast, holds 20', 'Long range, holds 5', 'Run faster, holds 10', 'Fires fastest and holds 60, but slows you'][i]))));
+/** Each gun's outline, drawn facing right in a box 120 by 40. */
+const OUTLINE = [
+  'M6 14h70l4-6h14v6h20v8H90l-6 4H46l-6 12H28l4-12H14l-8-4zM48 2h16v12H48z',
+  'M2 18h96v5H62l-6 4H40l-5 11H25l3-11H12L2 23zM34 8h34v7H34zM30 6h6v11h-6zM66 6h6v11h-6zM98 19h20v3H98z',
+  'M30 10h56v10H58l-4 18H40l4-18h-8l-6-4zM50 4h14v7H50z',
+  'M2 12h12v-2h70v4h34v6H84v6H62l-4 12H46l3-12H24l-10 4H2zM30 0h30v11H30zM66 26h10v12H66z',
+] as const;
+const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
+/** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
+const STATS = (() => {
+  const of: [string, (g: (typeof G.GUNS)[number], i: number) => number][] = [['Range', (_, i) => G.reachOf(i as G.Gun)], ['Rate', g => 1 / g.fire], ['Hopper', g => g.hopper], ['Move', g => g.pace]];
+  return of.map(([name, f]) => {
+    const v = G.GUNS.map(f), lo = Math.log(Math.min(...v)), hi = Math.log(Math.max(...v));
+    return { name, n: v.map(x => hi > lo ? 1 + Math.round(4 * (Math.log(x) - lo) / (hi - lo)) : 3) };
+  });
+})();
+/** The guns, to choose one of for this life. `keys` shows which number takes each. */
+export const Guns = ({ on, choose, keys = false }: { on: G.Gun; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
+    keys && h('kbd', null, i + 1),
+    h('b', null, g.name),
+    h('svg', { viewBox: '0 0 120 40', 'aria-hidden': 'true' }, h('path', { d: OUTLINE[i] })),
+    h('small', null, `${ROLE[i]} · ${g.hopper}`),
+    h('div', { class: 'stats', 'aria-hidden': 'true' }, STATS.map(t => [h('span', null, t.name), h('span', null, [1, 2, 3, 4, 5].map(k => h('i', { class: k <= t.n[i] ? 'f' : '' })))])))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
@@ -125,7 +146,7 @@ export class Hud {
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<G.Gun>('pb-pick', on => h(Guns, { on, choose }));
+    this.picks = this.part<{ on: G.Gun; keys: boolean }>('pb-pick', ({ on, keys }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);

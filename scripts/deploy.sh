@@ -17,8 +17,8 @@ main() {
   git fetch origin main || stop "git fetch failed."
   git merge-base --is-ancestor HEAD FETCH_HEAD || stop "local main has commits that aren't pushed."
 
-  # Left stashed: putting them back could conflict. This skill stays, or it could stash itself.
-  local paths=(. ':(exclude).claude/skills/deploy') dirty
+  # Left stashed: putting them back could conflict. This script stays, or it could stash itself.
+  local paths=(. ':(exclude)scripts/deploy.sh') dirty
   dirty=$(git status --porcelain -- "${paths[@]}") || stop "git status failed."
   if [ -n "$dirty" ]; then
     git stash push -q -u -m "Before deploy $(date '+%F %T')" -- "${paths[@]}" || stop "couldn't stash the uncommitted changes."

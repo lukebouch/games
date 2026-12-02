@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, type ServerMsg } from '../protocol.ts';
+import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { clock } from './music.ts';
 import { Room, type Player, type Spectator } from './room.ts';
@@ -31,6 +31,14 @@ function newCode(): string {
     if (!rooms.has(c)) return c;
   }
 }
+/** TVs that are connected, by their code. Whoever has the `key` a code was given with can have it back. `show` puts a room on it. */
+const screens = new Map<string, { key: string; ws: WebSocket; show: (r: Room) => string | null }>();
+function newTv(): string {
+  for (;;) {
+    const c = Array.from({ length: 4 }, () => letters[randomInt(24)]).join(''); // letters only
+    if (!screens.has(c)) return c;
+  }
+}
 
 /** Closes a room whose game broke, so the others carry on. */
 function shut(r: Room, why: unknown) {
@@ -58,8 +66,10 @@ wss.on('connection', (ws, req) => {
   if (open >= LIMITS.perIp || !connects.take(ip)) return refuse('Too many connections from your network. Try again in a minute.');
   online.set(ip, open + 1);
   // Sockets that never join a room don't get to hold a slot.
-  const joinBy = setTimeout(() => { if (!me && !spectator && !unwait) ws.terminate(); }, 10_000);
+  const joinBy = setTimeout(() => { if (!me && !spectator && !unwait && !tv) ws.terminate(); }, 10_000);
   let room: Room | undefined, me: Player | undefined, spectator: Spectator | undefined, unwait: (() => void) | undefined, budget = 200, signals = 100_000, alive = true;
+  /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
+  let tv = '';
   const refill = setInterval(() => { budget = 200; signals = Math.min(100_000, signals + 20_000); }, 1000);
   const beat = setInterval(() => { if (!alive) ws.terminate(); alive = false; ws.ping(); }, 10000);
   const fail = (text: string) => ws.send(JSON.stringify({ t: 'error', text }));
@@ -72,6 +82,7 @@ wss.on('connection', (ws, req) => {
     clearInterval(refill); clearInterval(beat);
     unwait?.();
     if (spectator) room!.unwatch(spectator);
+    if (screens.get(tv)?.ws === ws) screens.delete(tv);
     if (me && sockets.get(me) === ws) {
       sockets.delete(me);
       try { room!.leave(me); } catch (e) { shut(room!, e); }
@@ -85,32 +96,55 @@ wss.on('connection', (ws, req) => {
   const wait = (code: string) => {
     const queue = waiting.get(code) ?? new Set();
     if (queue.size >= MAX_SPECTATORS) return fail('That room has too many spectators.');
-    const ready = (r: Room) => { unwait = undefined; watch(r); };
+    const ready = (r: Room) => { unwait = undefined; const no = watch(r); if (no) fail(no); };
     unwait = () => { queue.delete(ready); if (!queue.size && waiting.get(code) === queue) waiting.delete(code); };
     waiting.set(code, queue.add(ready));
     deliver(JSON.stringify({ t: 'waiting', code, build } satisfies ServerMsg));
   };
-  const watch = (found: Room) => {
-    // When the room closes, they wait on the same socket for the next one with its code.
-    const close = () => { room = spectator = undefined; if (ws.readyState === ws.OPEN) wait(found.code); };
+  const idle = () => deliver(JSON.stringify({ t: 'tv', tv, build } satisfies ServerMsg));
+  /** Why they can't watch it, if they can't. */
+  const watch = (found: Room): string | null => {
+    // When the room closes, they wait on the same socket for the next one with its code. A TV goes back to showing its code.
+    const close = () => { room = spectator = undefined; if (ws.readyState === ws.OPEN) { if (tv) idle(); else wait(found.code); } };
     const s: Spectator = { send: deliver, close }, no = found.watch(s);
-    if (no) return fail(no);
+    if (no) return no;
     room = found; spectator = s;
     deliver(JSON.stringify({ t: 'watching', code: found.code, build } satisfies ServerMsg));
+    return null;
+  };
+  /** Moves a TV to another room, leaving the one it showed only once it is in. */
+  const show = (r: Room) => {
+    if (r === room) return null;
+    const was = room, seen = spectator, no = watch(r);
+    if (!no && seen) was!.unwatch(seen);
+    return no;
   };
   const receive = (data: string) => {
     if (--budget < 0) { ws.close(4002, 'too many messages'); return; }
     const m = read(data);
     if (data.length > MOST && m?.t !== 'signal') { ws.close(1009); return; }
     if (!m) return;
-    if (m.t === 'sync' && (spectator || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    if (m.t === 'sync' && (spectator || tv || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
-    else if (m.t === 'watch' && !me) {
+    else if (m.t === 'tv' && !me) {
+      const had = screens.get(m.tv);
+      // Its code back, unless another TV has it now. Another tab with the same one gives it up.
+      tv = m.key && TV_CODE.test(m.tv) && (!had || had.key === m.key) ? m.tv : newTv();
+      screens.set(tv, { key: m.key, ws, show });
+      idle();
+      // Back after reconnecting, to the room it was showing, if that is still open.
+      if (!m.code || !CODE.test(m.code) || badCodes.full(ip)) return;
+      const found = rooms.get(m.code);
+      if (!found) { badCodes.take(ip); return; }
+      const no = watch(found);
+      if (no) fail(no);
+    } else if (m.t === 'watch' && !me) {
       const { code } = m;
       if (!CODE.test(code)) return fail('Room codes are 3 letters or numbers.');
       if (badCodes.full(ip)) return fail('Too many tries. Try again in a minute.');
       const found = rooms.get(code);
-      if (found) return watch(found);
+      if (found) { const no = watch(found); if (no) fail(no); return; }
       badCodes.take(ip); // waiting also tells them nobody is using it
       wait(code);
     } else if (m.t === 'join' && !me) {
@@ -155,6 +189,14 @@ wss.on('connection', (ws, req) => {
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
       else if (m.t === 'input') room.input(me, m.data);
+      else if (m.t === 'cast') {
+        const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));
+        if (!TV_CODE.test(m.tv)) return say('A TV’s code is 4 letters.');
+        if (badCodes.full(ip)) return say('Too many tries. Try again in a minute.');
+        const screen = screens.get(m.tv);
+        if (!screen) { badCodes.take(ip); return say(`No TV has the code ${m.tv}. Open /tv on the TV to see its code.`); }
+        say(screen.show(room) ?? `The TV ${m.tv} is showing this room.`);
+      }
       else if (m.t === 'leave') { sockets.delete(me); room.leave(me, true); me = undefined; ws.close(); }
     }
   };

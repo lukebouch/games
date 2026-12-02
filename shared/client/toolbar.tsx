@@ -13,7 +13,7 @@ import { Voice } from './voice.ts';
 export const pageName = ({ room }: Session) => (room && inGame(room) && gameOf(room.game)?.info.name) || 'Bonus Room';
 
 export const Title = ({ s, place }: { s: Session; place: string }) => <>
-  <b id="mark">{pageName(s)}</b>{place && <span id="place">{place}</span>}<span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>
+  <b id="mark">{pageName(s)}</b>{place && <span id="place">{place}</span>}<span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>{s.isTv && s.tv && <span id="tvbadge">{`TV ${s.tv}`}</span>}
 </>;
 
 /** For what can't be taken back partway through a match, so it takes a second click. */
@@ -41,6 +41,6 @@ export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOve
     <Copy id="share" title="Copy invite link" link={() => inviteLink(s.code)} blur>Code <b id="code">{s.code}</b></Copy>
     {!s.spectating && room?.phase === 'match'
       ? <Twice key="sure" id="leave" sure="Sure?" act={leave}>Leave</Twice>
-      : <button key="leave" id="leave" onClick={leave}>{s.spectating ? (s.waiting ? 'Stop waiting' : 'Stop watching') : 'Leave room'}</button>}
+      : <button key="leave" id="leave" onClick={leave}>{s.isTv ? 'Stop showing' : s.spectating ? (s.waiting ? 'Stop waiting' : 'Stop watching') : 'Leave room'}</button>}
   </>;
 }

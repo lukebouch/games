@@ -23,7 +23,7 @@ test('serves what was built and nothing else', async () => {
   http.listen(0); await once(http, 'listening');
   const { port } = http.address() as AddressInfo;
   try {
-    for (const path of ['/', '/?watch', '/?a=../x']) {
+    for (const path of ['/', '/?watch', '/?a=../x', '/tv', '/tv?x']) {
       const r = await get(port, path);
       assert.deepEqual([r.code, r.headers['cache-control'], String(r.body)], [200, 'no-cache', page]);
       assert.match(r.headers['content-type'], /^text\/html/);
@@ -36,6 +36,8 @@ test('serves what was built and nothing else', async () => {
     assert.equal(String(plain.body), js);
     assert.equal(small.headers['content-encoding'], 'gzip'); assert.equal(String(gunzipSync(small.body)), js);
     assert.equal((await get(port, '/', {}, 'HEAD')).code, 200);
+    const slash = await get(port, '/tv/');
+    assert.deepEqual([slash.code, slash.headers.location], [302, '/tv']);
     for (const path of ['/assets/b.js', '/assets', '/assets/', '/assets/.env', '/.env', '/%2eenv', '/notes.txt', '/../secret.js', '/assets/../../secret.js', '/assets/%2e%2e/%2e%2e/secret.js', '/assets/..%2f..%2fsecret.js', '/assets/..\\..\\secret.js',
       '//etc/passwd', '/%00', '/%', '/assets/a-1B_2.js%00', '/index.html/']) {
       const r = await get(port, path);

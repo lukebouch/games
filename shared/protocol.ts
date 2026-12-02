@@ -10,6 +10,8 @@ export const MAX_SPECTATORS = 20;
 /** Stands in for a player's id on a spectator's screen. Never anyone's id, bots included. */
 export const SPECTATOR = -1000;
 export const CODE = /^[A-Z0-9]{3}$/;
+/** What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code. */
+export const TV_CODE = /^[A-HJ-NP-Z]{4}$/;
 /** One for each person a room holds. Those in a match of SEATS or fewer wear only the first SEATS. */
 export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#8ed04b', '#f5f1e6', '#f08a24',
   '#2fb8a8', '#3b5bd6', '#9a6a3c', '#c6e04a', '#d94fb0', '#a33a4e', '#8fe3c0', '#d9a521',
@@ -54,12 +56,16 @@ export type ServerMsg =
   | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
   | { t: 'watching'; code: string; build?: string }
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
+  | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
+  | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number } // they are in the voice call
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type ClientMsg =
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` never starts a new room
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
+  | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
+  | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'set'; key: string; value: number } // host
   | { t: 'reset' } // host: default settings
@@ -70,4 +76,4 @@ export type ClientMsg =
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; data: unknown }
   | { t: 'sync'; at: number } // measures the clock difference
-  | { t: 'leave' };
+  | { t: 'leave' }; // a TV stops showing its room

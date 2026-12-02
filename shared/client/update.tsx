@@ -2,7 +2,9 @@
 import { BUILD, reload, stale, tried } from './fresh.ts';
 import type { Session } from './session.ts';
 
-const now = (s: Session) => (s.joined ? stale(BUILD, s.build, document.body.dataset.screen, tried()) : '');
+/** A TV showing its code loses nothing by reloading either. */
+const screen = () => (document.body.dataset.screen === 'pair' ? 'lobby' : document.body.dataset.screen);
+const now = (s: Session) => (s.joined ? stale(BUILD, s.build, screen(), tried()) : '');
 const go = (s: Session) => reload({ code: s.code, spectating: s.spectating, name: s.name }, s.build);
 export const Update = ({ s }: { s: Session }) => now(s) ? <>
   <span>The game was updated. Reload to keep playing.</span>

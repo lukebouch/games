@@ -35,6 +35,9 @@ export async function web(dist = DIST, status?: () => object) {
     allowedPath: path => PAGE.test(path) || BUILT.test(path),
     setHeaders: (res, path) => { res.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'); },
   });
+  // The page for a TV, at an address short enough to type with a remote.
+  app.get('/tv', (_req, res) => res.header('cache-control', 'no-cache').sendFile('/index.html'));
+  app.get('/tv/', (_req, res) => res.redirect('/tv'));
   if (status) app.get('/status', (req, res) => INSIDE.test(req.socket.remoteAddress ?? '') ? res.header('cache-control', 'no-store').send(status()) : say(res, 404, 'Not found'));
   app.setNotFoundHandler((req, res) => {
     const unbuilt = req.method === 'GET' && PAGE.test(req.url.split('?')[0]);

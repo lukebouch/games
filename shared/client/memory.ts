@@ -1,5 +1,5 @@
 // What this browser remembers between visits.
-import { CODE, cleanSettings, type GameInfo, type Settings } from '../protocol.ts';
+import { CODE, TV_CODE, cleanSettings, type GameInfo, type Settings } from '../protocol.ts';
 import { preference } from '../../kit/input/store.ts';
 
 const load = (k: string) => { try { return sessionStorage.getItem(k) ?? ''; } catch { return ''; } };
@@ -26,3 +26,19 @@ export function picks(g: GameInfo) {
   if (!kept.has(g.id)) kept.set(g.id, preference<Settings>('settings:' + g.id, {}, v => cleanSettings(g.settings, v)));
   return kept.get(g.id)!;
 }
+
+const tvCode = (v: unknown) => (typeof v === 'string' && TV_CODE.test(v) ? v : undefined);
+const key = preference('tv:key', '', v => (typeof v === 'string' && /^[0-9a-f]{32}$/.test(v) ? v : undefined));
+const code = preference('tv:code', '', tvCode);
+/** What this browser keeps as a TV: its code, and the key that has the server give it the same one again. */
+export const tvMemory = {
+  key() {
+    let k = key.get();
+    // Not randomUUID, which only works over https.
+    if (!k) key.set(k = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''));
+    return k;
+  },
+  get: code.get, set: code.set,
+};
+/** The TV this browser last showed a room on. */
+export const lastTv = preference('tv:last', '', tvCode);

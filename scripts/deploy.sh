@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Deploys the latest main, and writes its commit to .git/deployed. Exits 1 if nothing was deployed, 2 if the new version didn't start.
+# With --when-empty, it builds, then waits until no rooms are open before swapping, however long that takes.
 set -uo pipefail
 
 stop() { echo "Not deployed: $*" >&2; exit 1; }
 
 # A function, so bash has read all of it before the pull can change this file.
 main() {
-  local root old common
+  local root old common when_empty=
+  [ "${1:-}" = --when-empty ] && when_empty=1
   common=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir) || stop "can't find the repo."
   root=$(dirname "$common")
   cd "$root" || stop "can't open $root."
@@ -39,6 +41,17 @@ main() {
 
   # Built while the old server keeps running, so players are only cut off for the swap.
   docker compose build game || stop "the build failed."
+  # Checked here rather than before the build, so nobody can start a game in between.
+  # A room stays open for a minute after its last player leaves, so they can come back.
+  if [ -n "$when_empty" ]; then
+    local rooms said=
+    while [ -n "$(docker compose ps -q --status running game)" ]; do
+      rooms=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null | grep -o '"rooms":[0-9]*' | cut -d: -f2)
+      [ "$rooms" = 0 ] && break
+      [ "$rooms" = "$said" ] || { echo "Waiting to swap: ${rooms:-?} room(s) open."; said=$rooms; }
+      sleep 5
+    done
+  fi
   if ! docker compose up -d --no-build --wait --wait-timeout 90 game; then
     docker compose logs --tail 50 game
     [ -n "$old" ] || { echo "The new version didn't start, and there was no previous one." >&2; exit 2; }

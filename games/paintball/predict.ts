@@ -50,12 +50,12 @@ export class Predictor {
     return P.trigger(me, k, me) ? P.fire(me, me, k, id, seq) : null;
   }
   private hold() { if (this.me) { this.was.x = this.me.x; this.was.y = this.me.y; this.was.z = this.me.z; } }
-  /** Controls to send now. */
-  take(): K.Input | null {
+  /** Controls to send now. `t` is as in Input. */
+  take(t?: number): K.Input | null {
     if (!this.unsent.length) return null;
     const k = this.unsent;
     this.unsent = [];
-    return { a: 'run', k };
+    return { a: 'run', k, t };
   }
   fade(dt: number) { this.offs.fade(dt); }
   /** Where to draw your feet, `f` of the way through this tick. */

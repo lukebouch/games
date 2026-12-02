@@ -41,7 +41,7 @@ export class Bot {
     const foe = m.players.find(p => p.id === this.foe && p.alive);
     if (foe) {
       // Leads them, and allows for the drop and for being tested against where they were.
-      const dx0 = foe.body.x - b.x, dz0 = foe.body.z - b.z, t = Math.hypot(dx0, dz0) / G.BALL_SPEED, lead = t - 0.1;
+      const dx0 = foe.body.x - b.x, dz0 = foe.body.z - b.z, t = Math.hypot(dx0, dz0) / G.BALL_SPEED, lead = t - G.BEHIND;
       const dx = dx0 + foe.body.vx * lead, dz = dz0 + foe.body.vz * lead, dy = foe.body.y + 1 - eyeOf(b) + G.BALL_GRAVITY * t * t / 2;
       const ready = ++this.aware > 12;
       return K.tidy({ b: ready ? K.FIRE : 0, side: this.strafe, fwd: 0, yaw: Math.atan2(-dx, -dz) + this.wild, pitch: Math.atan2(dy, Math.hypot(dx, dz)) + this.tall });

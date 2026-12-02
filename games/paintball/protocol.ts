@@ -34,8 +34,8 @@ export function tidy(k: Control): Control {
 }
 /** [seq, buttons, side * 100, fwd * 100, yaw * 1e4, pitch * 1e4], all whole numbers. */
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
-/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. */
-export type Input = { a: 'run'; k: Packed[] };
+/** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
+export type Input = { a: 'run'; k: Packed[]; t?: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];

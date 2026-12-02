@@ -1,8 +1,8 @@
 // The server's side of a player's controls: used in order and at real speed, however unevenly they arrive.
 import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, OUTFIT, ZOOM, type Control } from './protocol.ts';
 
-/** `seq` is 0 for a tick made up because nothing arrived. */
-export type Step = { seq: number; k: Control };
+/** `seq` is 0 for a tick made up because nothing arrived, and `t` as in Input. */
+export type Step = { seq: number; k: Control; t?: number | null };
 /** Ticks of silence that can be made up for later, and after which a body goes on without its player. */
 export const SLACK = 12;
 /** Controls run in one tick when catching up. */
@@ -21,13 +21,13 @@ export class Inbox {
   private span = 0; private least = Infinity;
 
   /** Untrusted. */
-  push(k: unknown) {
+  push(k: unknown, t?: number | null) {
     if (!Array.isArray(k) || k.length > MAX_BATCH) return;
     for (const p of k) {
       const c = unpack(p);
       if (!c || c.seq <= this.last || c.seq > this.last + LEAP) continue;
       this.last = c.seq;
-      this.queue.push(c);
+      this.queue.push({ ...c, t });
     }
     // After a long gap only the newest can still be run in time.
     if (this.queue.length > 2 * SLACK) this.queue.splice(0, this.queue.length - SLACK);

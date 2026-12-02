@@ -117,7 +117,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
   signal.addEventListener('abort', () => setIntensity(0));
   /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
   let linger = 0;
-  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
+  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -389,7 +389,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       const s = Math.sin(input.yaw), q = Math.cos(input.yaw), low = Math.sin(input.pitch);
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
-      kick = 1; sound(SOUND[m.gun], cam.x, cam.y, cam.z, 0.8);
+      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake); sound(SOUND[m.gun], cam.x, cam.y, cam.z, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
     }
     if (!could && m.reload > 0) tell(S.reload(0.9, G.GUNS[m.gun].reload * TICK));
@@ -493,7 +493,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
     const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.STANDARD].zoom) - 1) * zoom;
     input.scale = 1 / near;
     field.cam.fov = Math.atan(Math.tan(input.prefs.fov * Math.PI / 360) / near) * 360 / Math.PI;
-    climb.fade(dt); dip *= Math.exp(-dt * 13); kick = Math.max(0, kick - dt * 8); draw = Math.max(0, draw - dt * 3.2);
+    climb.fade(dt); dip *= Math.exp(-dt * 13); kick = Math.max(0, kick - dt * 8); shake *= Math.exp(-dt * 14); draw = Math.max(0, draw - dt * 3.2);
     if (m && !spectating) {
       eyeY += ((m.crouch ? G.EYE_LOW : G.EYE) - eyeY) * Math.min(1, dt * 16);
       const v = m.ground && !m.fly && snap!.phase === 'play' ? Math.hypot(m.vx, m.vz) : 0;
@@ -512,7 +512,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
       const h = cast(w, b.x, b.y + up, b.z, s, 0, q, back + 0.25), d = Math.max(0, (h ? h.dist : back + 0.25) - 0.25);
       c.x = b.x + s * d; c.y = b.y + up; c.z = b.z + q * d; c.yaw = input.yaw; c.pitch = input.pitch;
     } else watch(now, dt);
-    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch, c.yaw, 0);
+    // Firing jolts the view, harder the heavier the gun; mostly up, as the barrel climbs. Down a scope it is magnified, so it is cut back, though not all the way.
+    const j = m && !spectating ? shake / Math.sqrt(near) : 0;
+    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2));
   }
   /** Once you have fallen, behind whoever splatted you, or over where they fell. False if it isn't time yet, or there is nobody to watch. */
   function chase(now: number, dt: number) {

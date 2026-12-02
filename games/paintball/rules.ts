@@ -80,11 +80,11 @@ export const ZOOM_STEADY = 0.8;
 export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), COOL = HOT / 60;
 /** Hot enough to steam. */
 export const STEAM = 8;
-/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, and `sway` how much of the extra stray from moving or being in the air it keeps. */
+/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, and `shake` how hard firing it jolts the view, in radians. */
 export const GUNS = [
-  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1 },
-  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4 },
+  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006 },
+  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4, shake: 0.003 },
 ] as const;
 export const STANDARD = 0, SNIPER = 1, PISTOL = 2;
 export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL;

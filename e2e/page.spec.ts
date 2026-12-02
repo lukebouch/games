@@ -108,6 +108,7 @@ test('what happened while a game loaded is not all told at once', async ({ visit
   go();
   await drawn(late);
   expect(await late.page.evaluate(() => (window as any).sounds)).toBeLessThan(2);
+  await host.page.waitForTimeout(1000); // the server takes one a second
   await host.page.keyboard.press('Digit1');
   await expect.poll(() => late.page.evaluate(() => (window as any).sounds)).toBeGreaterThan(0);
 });

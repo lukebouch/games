@@ -7,12 +7,12 @@ import { CageMatch, lastCageUp, type Miner } from './match.ts';
 import { Inbox, Predictor } from './predict.ts';
 import { heard, loudness } from './sight.ts';
 import { deliver } from '../../kit/game.ts';
-import { COLORS, SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import { Music } from '../../shared/server/music.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 7) {
-  const people = COLORS.slice(0, n).map((_, i) => ({ id: i + 1, name: 'p' + i, color: i, connected: true }));
+  const people = Array.from({ length: n }).map((_, i) => ({ id: i + 1, name: 'p' + i, color: i, connected: true }));
   const m = new CageMatch({ players: () => people, settings: { ...G.defaults(), fill: 0, ...change }, music: new Music(() => 0) }, seed);
   let seq = 0;
   while (m.phase.is('intro')) m.tick();
@@ -291,7 +291,7 @@ test('loose ore and lit dynamite behind rock are not seen, however near', () => 
 });
 test('the leader is heard from farther off', () => {
   for (const lead of [false, true]) {
-    const { m, a, b, go, put, carve, fill } = setup(2);
+    const { a, b, go, put, carve, fill } = setup(2);
     fill(4, 18, 60, 40); carve(6, 20, 9, 21); carve(6 + 9, 24, 40, 25); put(a, 8, 21.2); put(b, 16, 25.2);
     a.banked = lead ? 0 : 5; b.banked = lead ? 5 : 0;
     a.noise = []; go(2, { dx: 1 }, 3); put(b, 16, 25.2); b.body.vx = 5;

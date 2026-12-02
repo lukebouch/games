@@ -58,7 +58,7 @@ test('nothing moves until the job starts, and untrusted inputs are ignored', () 
   assert.ok(m.players.list[0].seq < 900);
 });
 test('flooding inputs is no faster, and a quiet browser stops walking', () => {
-  const { m, until, run, mover, input } = setup(2);
+  const { until, run, mover, input } = setup(2);
   until('play');
   const x = mover(1).x;
   for (let i = 1; i < 500; i++) input(1, { seq: i, dx: 1, dy: 0, g: 0 });
@@ -90,7 +90,7 @@ test('delivering every job wins, with stars and a headline', () => {
   assert.equal(m.result, 'Delivered! 9 of 9 stars');
 });
 test('passing through the drop-off too fast, or only partly in, is no delivery', () => {
-  const { m, until, input } = setup(2);
+  const { m, until } = setup(2);
   until('play');
   for (let i = 0; i < 120; i++) { Object.assign(m.world.load, { x: 19, y: 13, vx: 2, vy: 0 }); m.tick(); }
   assert.equal(m.phase.name, 'play');
@@ -194,7 +194,7 @@ test('the clock waits while everyone is gone, and one left behind can play on', 
   assert.equal(m.world.movers.length, 1);
 });
 test('late joiners start clear of each other and the load', () => {
-  const { m, people, until, input } = setup(2);
+  const { m, people, until } = setup(2);
   until('play');
   for (let id = 3; id < 7; id++) { people.push({ id, name: 'l', color: id, connected: true }); m.join(id, id - 1); }
   const qs = m.world.movers;

@@ -1,5 +1,5 @@
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
-import type { Stroke } from './course.ts';
+import type { Pt, Stroke } from './course.ts';
 import { courses } from './courses/index.ts';
 import type { Brush } from './edit.ts';
 import type { Input } from './input.ts';
@@ -28,7 +28,7 @@ export const INFO: GameInfo = {
 export type Phase = 'grid' | 'race' | 'card' | 'edit' | 'over';
 export const GRID = 4, FIRST_GRID = 6, CARD = 5, OVER = 6, RUSH = 12, LAP_LIMIT = 80;
 /** How long an editor's connection can be gone before the farmer takes over, and how long the last stroke stays on show. */
-export const GRACE = 5, SHOW = 2;
+export const SHOW = 2;
 
 /** Last place always gets nothing, so being there is never worth points. */
 export const points = (place: number, racers: number, double: boolean) => Math.max(0, racers - place + (place === 1 && racers > 2 ? 1 : 0)) * (double ? 2 : 1);
@@ -43,7 +43,7 @@ export type GameEvent =
   | { e: 'cluck'; id: number }
   | { e: 'drew'; by: number; brush: Brush }
   | { e: 'undid' | 'refused' };
-export type Draft = { brush: Brush; pts: [number, number][]; x: number; y: number };
+export type Draft = { brush: Brush; pts: Pt[]; x: number; y: number };
 export type View = {
   time: number; clock: number; phase: Phase; left: number; t: number; lap: number; laps: number; course: number;
   /** Only when it has changed or someone has just arrived. */

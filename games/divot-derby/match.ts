@@ -5,6 +5,7 @@ import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round } from '../../kit/math.ts';
+import { Away } from '../../kit/match/away.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
@@ -30,10 +31,12 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
   private taken = new Map<number, number>(); // goody to seconds until it is back
   private settle = 0;
   private events = new Events<G.GameEvent>(60);
+  private away: Away;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
+    this.away = new Away(ctx);
     this.settings = ctx.settings;
     this.holes = G.holesFor(this.settings);
     this.solo = ctx.players().filter(p => p.connected).length === 1;
@@ -85,11 +88,15 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
   }
 
   tick() {
-    const { phase } = this, up = phase.tick();
+    const { phase } = this;
     this.time += TICK;
+    // With nobody connected, everything stops until someone is back or they are all gone for good.
+    if (phase.is('play') && this.away.nobody) return;
+    const up = phase.tick();
+    this.away.tick();
     if (phase.is('play')) this.play();
     else if (!up) return;
-    else if (phase.is('intro')) phase.enter('play', this.settings.time);
+    else if (phase.is('intro')) { phase.enter('play', this.settings.time); this.away.start(); }
     else if (phase.is('card')) { this.hole++; this.tee(); }
     else this.result = this.outcome();
   }
@@ -98,16 +105,19 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     this.t += TICK;
     for (const [i, s] of this.taken) if (s <= TICK) this.taken.delete(i); else this.taken.set(i, s - TICK);
     const absent = new Set(this.settings.goodies ? this.taken.keys() : this.course.parts.keys());
-    const { phase, players: { list }, players } = this, balls = list.filter(p => p.life === 'play').map(p => p.ball);
+    const { phase, players: { list } } = this, balls = list.filter(p => p.life === 'play').map(p => p.ball);
     // Nobody is knocked off the tee before their first shot.
     for (const p of list) if (!p.strokes) p.ball.ghost = true;
     for (const h of P.step(this.course, balls, this.t - TICK, TICK, absent, !!this.settings.knocks)) this.onHit(h);
 
-    const still = list.filter(p => p.life === 'play' && players.connected(p.id));
+    const playing = list.filter(p => p.life === 'play'), still = playing.filter(p => this.away.waits(p.id));
     const finished = list.some(p => p.life === 'in');
-    // Once one player is holding up the rest, they get a short clock.
-    if (!this.rush && finished && still.length === 1) this.rush = phase.hurry(G.RUSH);
-    if (!still.length) this.settle += TICK; else this.settle = 0;
+    // Once one player is holding up the rest, they get a short clock. If it's only because others dropped out, it goes back when they do.
+    if (finished && still.length === 1) {
+      if (phase.short(G.RUSH)) this.rush = true;
+      if (playing.length === 1) phase.hurry(phase.left);
+    } else if (still.length > 1 && phase.restore()) this.rush = false;
+    if (!still.length) this.settle += TICK; // adds up, so coming and going can't put it off
     if (this.settle > 1.2 || phase.left === 0) this.finishHole();
   }
 

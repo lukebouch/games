@@ -8,7 +8,9 @@ test('the level editor: a marquee, a grab, the trackpad and the library, in the 
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto('/?edit');
   const card = page.locator('.pe-card', { hasText: 'Cottage' });
-  await expect(page.locator('.pe-card img')).toHaveCount(118, { timeout: 60_000 });
+  // Every piece in the library has its picture: the search box says how many there are.
+  const pieces = Number((await page.getByRole('searchbox', { name: 'Find a piece' }).getAttribute('placeholder'))!.match(/\d+/)![0]);
+  await expect(page.locator('.pe-card img')).toHaveCount(pieces, { timeout: 60_000 });
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/plan.png' });
   for (const view of ['Plan', '3D']) {
     await page.getByRole('button', { name: view, exact: true }).click();
@@ -85,6 +87,8 @@ for (const [way, width, height] of [['landscape', 1180, 820], ['portrait', 820, 
   const drag = async (...fingers: [P, P][]) => {
     for (let n = 1; n <= fingers.length; n++) await send('touchStart', fingers.slice(0, n).map(f => f[0]));
     for (let s = 1; s <= 6; s++) await send('touchMove', fingers.map(([a, b]) => [a[0] + (b[0] - a[0]) * s / 6, a[1] + (b[1] - a[1]) * s / 6]));
+    // Held still before letting go. Chromium on Linux makes no click of the tap after a drag that was let go at speed.
+    await page.waitForTimeout(200); await send('touchMove', fingers.map(f => f[1]));
     await send('touchEnd', []);
   };
   const shot = (n: string) => process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/touch-${way}-${n}.png` }) : null;
@@ -142,7 +146,7 @@ for (const [way, width, height] of [['landscape', 1180, 820], ['portrait', 820, 
     // A box, then more, then nothing.
     await btn('Box').tap(); await drag([at(0.02, 0.2), at(0.98, 0.8)]);
     expect((await ed(page, e => e.sel)).length).toBeGreaterThan(0);
-    await btn('Select nothing').tap();
+    await btn('Select nothing').tap(); expect(await ed(page, e => e.sel)).toEqual([]);
     await btn('Select more').tap(); await tap(mid); expect(await ed(page, e => e.sel)).toContain(0); await tap(mid); expect(await ed(page, e => e.sel)).not.toContain(0); await btn('Select more').tap();
     // From the library: dragging looks about, a tap puts it down.
     await page.locator('.pe-card', { hasText: 'Cottage' }).first().tap();

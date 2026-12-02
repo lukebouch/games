@@ -77,7 +77,7 @@ export function stepSentry(w: World, s: Sentry, foes: Iterable<P.Body>): boolean
   let yaw = s.yaw, pitch = 0;
   if (best) {
     // Leads them, and allows for the drop and for being tested against where they were.
-    const t = near / G.BALL_SPEED, lead = t - 0.1, dx = best.x + best.vx * lead - s.x, dz = best.z + best.vz * lead - s.z;
+    const t = near / G.BALL_SPEED, lead = t - G.BEHIND, dx = best.x + best.vx * lead - s.x, dz = best.z + best.vz * lead - s.z;
     yaw = Math.atan2(-dx, -dz);
     pitch = Math.atan2(best.y + P.heightOf(best) * 0.6 - y + G.BALL_GRAVITY * t * t / 2, Math.hypot(dx, dz));
   }

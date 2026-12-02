@@ -2,7 +2,7 @@
 import { el, text } from '../../kit/ui/dom.ts';
 import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest } from './game.ts';
-import type { Wire } from '../protocol.ts';
+import type { RoomView, Wire } from '../protocol.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
 import type { Marks } from './match.tsx';
@@ -23,6 +23,10 @@ export class Play {
   /** What the game says goes after its name in the top bar. */
   place = '';
   private closing: AbortController | null = null;
+  /** Where what the screen says goes: over the connection it was opened on, or the one it carried on over. */
+  private out: (data: unknown) => void = () => {};
+  /** The match it was opened for, and whether only to watch it. */
+  private opened = { matches: -1, benched: false };
   /** Views that came before the game was ready for them. It may need them all, as each can carry events of its own. */
   private held: [view: unknown, own: unknown][] | null = [];
   private pieces = { view: contain(), tick: contain(), frame: contain() };
@@ -34,8 +38,10 @@ export class Play {
   constructor(s: Session, marked: () => void, placed: () => void) { this.s = s; this.marked = marked; this.placed = placed; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
+  /** Whether what is on screen is a game that can carry on through a reconnect, rather than one loading or broken. */
+  get lasting() { return !!this.closing && !!this.screen?.rejoined; }
   close() {
-    this.closing?.abort(); this.closing = null; this.screen = null; this.wire = undefined; this.held = []; this.marks = new Map();
+    this.closing?.abort(); this.closing = null; this.screen = null; this.wire = undefined; this.held = []; this.marks = new Map(); this.out = () => {};
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
     if (this.place) { this.place = ''; this.placed(); }
@@ -58,9 +64,23 @@ export class Play {
     e.role = 'status';
     $('stage').replaceChildren(e);
   }
+  /**
+   * Back in the same room on a new connection: the screen carries on, if it is on screen for the match that is on now and
+   * knows how. False if it has to be opened afresh.
+   */
+  resume(room: RoomView): boolean {
+    const { screen } = this;
+    if (!this.lasting || this.opened.matches !== room.matches || this.opened.benched !== benched(room, this.s.id)) return false;
+    this.out = this.s.sender();
+    this.banner('');
+    this.run('view', () => screen!.rejoined!());
+    return !!this.screen; // unless that broke it
+  }
   open(g: Manifest) {
     this.close();
-    const c = (this.closing = new AbortController()), it = partOf(g), send = this.s.sender();
+    const c = (this.closing = new AbortController()), it = partOf(g), room = this.s.room!;
+    this.out = this.s.sender(); this.opened = { matches: room.matches, benched: benched(room, this.s.id) };
+    const send = (data: unknown) => { if (!c.signal.aborted) this.out(data); };
     if (it.now) return this.show(g, it.now, c.signal, send);
     showLoading($('stage'), g.info.name, it, () => this.closing === c, game => {
       // Too late to catch up from what was held, and old ones can't just be left out: some games' views say only what has

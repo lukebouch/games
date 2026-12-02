@@ -195,6 +195,11 @@ export class Voice {
 
   /** In the room on a new connection, where the server has forgotten the call. */
   entered() { this.drop(); this.room = null; if (this.timer && this.on) this.say(); }
+  /**
+   * Back in the same room on a new connection, where the server kept our place in the call: those we were talking to may
+   * never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
+   */
+  again() { if (this.timer || !this.on) this.say(); }
   /** The server let us in. Everyone hears of it after this. */
   joined(call: number) {
     if (!this.on || call === this.call) return;

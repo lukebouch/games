@@ -5,8 +5,9 @@ import { deliver } from '../../kit/game.ts';
 import { Tracker } from '../delta.ts';
 import { quiet, type Log } from './log.ts';
 
-export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number };
-export type Spectator = { send: (s: string) => void; close: () => void };
+/** `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead. */
+export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean };
+export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
 /** How often a browser's resync is honoured at most, in broadcasts: once a second. */
 const RESYNC = 30;
@@ -18,8 +19,12 @@ type Seen = {
   changed: boolean;
   /** When a resync of its was last honoured, and whether another waits for a second to have passed since. */
   asked: number; waits: boolean;
+  /** Views were left out while its connection was slow, and with them their events: the next must carry everything. */
+  missed: boolean;
 };
-const unseen = (): Seen => ({ at: -1, changed: false, asked: -RESYNC, waits: false });
+/** Leaves a view out, so the next is sent whole. */
+const skip = (r: Seen) => { r.at = -1; r.changed = false; r.waits = false; r.missed = true; };
+const unseen = (): Seen => ({ at: -1, changed: false, asked: -RESYNC, waits: false, missed: false });
 
 /**
  * What one match has sent: the view as it was last (in its game's wire shape, if it has one), each player's own (one for all
@@ -81,13 +86,15 @@ export class Room {
 
   get settings(): Settings { return this.game ? this.saved.get(this.game.info.id)! : {}; }
 
-  join(name: string, token: string, send: (s: string) => void): Player | string {
+  /** `slow` is as for Player. `again` is the same page on a new connection, still in the voice call it was in, if any. */
+  join(name: string, token: string, send: (s: string) => void, slow?: () => boolean, again = false): Player | string {
     const back = this.players.find(p => p.token === token);
     if (!back && this.players.length >= MAX_PLAYERS) return 'That room is full.';
     const used = this.players.map(p => p.color);
-    const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, connected: true, gone: 0 };
+    const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, slow, connected: true, gone: 0 };
     if (back) {
-      Object.assign(back, { send, connected: true, gone: 0, name, voice: 0 });
+      // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
+      Object.assign(back, { send, slow, connected: true, gone: 0, name, ...(!again && { voice: 0 }) });
       const r = this.sent?.players.get(back);
       if (r) r.at = -1; // on another socket, so it has nothing to build on
     }
@@ -98,8 +105,9 @@ export class Room {
     return p;
   }
 
+  /** Someone only disconnected keeps their place in the call for when they are back: they may still hear it meanwhile. */
   leave(p: Player, forGood = false) {
-    Object.assign(p, { send: null, connected: false, gone: forGood ? Infinity : 0, voice: 0 });
+    Object.assign(p, { send: null, slow: undefined, connected: false, gone: forGood ? Infinity : 0, ...(forGood && { voice: 0 }) });
     if (this.seated.has(p.id)) this.match?.leave(p.id);
     this.dirty = true;
   }
@@ -247,11 +255,15 @@ export class Room {
     const m = this.match;
     if (!m) return;
     if (this.sent?.match !== m) this.sent = new Sent(m, this.game!.wire);
-    const sent = this.sent, count = ++sent.count, n = count % 10, made = m.view(), view = sent.wire ? sent.wire.pack(made) : made;
+    const sent = this.sent;
+    // Anyone whose views were left out while they were slow lost those views' events too, so this one carries everything.
+    const back = (r: Seen | undefined, slow?: () => boolean) => !!r?.missed && !slow?.();
+    if (this.players.some(p => p.send && back(sent.players.get(p), p.slow)) || [...this.spectators].some(s => back(sent.spectators.get(s), s.slow))) m.watch?.();
+    const count = ++sent.count, n = count % 10, made = m.view(), view = sent.wire ? sent.wire.pack(made) : made;
     // Anyone sent it whole has it as it is now, before any viewFor, which may change what it holds.
     let whole = '';
-    for (const p of this.players) if (p.send && sent.behind(sent.players.get(p))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
-    if (!whole) for (const s of this.spectators) if (sent.behind(sent.spectators.get(s))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
+    for (const p of this.players) if (p.send && !p.slow?.() && sent.behind(sent.players.get(p))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
+    if (!whole) for (const s of this.spectators) if (!s.slow?.() && sent.behind(sent.spectators.get(s))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
     // The change is written once, and put together for each.
     const d = sent.view.update(view), change = `{"t":"v","n":${n}` + (d === undefined ? '' : `,"d":${d}`);
     for (const p of this.players) {
@@ -261,6 +273,9 @@ export class Room {
       let r = sent.players.get(p);
       if (!r) sent.players.set(p, r = { ...unseen(), own: new Tracker() });
       const behind = sent.behind(r), o = r.own.update(own);
+      // A slow connection is sent nothing rather than more to wait behind, and the next it is sent is whole and as things are then.
+      if (p.slow?.()) { skip(r); continue; }
+      r.missed = false;
       r.at = count; r.changed = !behind; // before sending, so that a resync it brings about stands
       if (behind) r.waits = false;
       send(behind ? whole + (JSON.stringify(own) ?? 'null') + '}' : o === undefined ? change + '}' : `${change},"o":${o}}`);
@@ -272,6 +287,8 @@ export class Room {
       let r = sent.spectators.get(s);
       if (!r) sent.spectators.set(s, r = unseen());
       const behind = sent.behind(r);
+      if (s.slow?.()) { skip(r); continue; }
+      r.missed = false;
       r.at = count; r.changed = !behind;
       if (behind) r.waits = false;
       s.send(behind ? (anew ||= whole + (JSON.stringify(own) ?? 'null') + '}') : told);

@@ -211,3 +211,21 @@ test('a field that isn’t drawn is taken for a blank screen', async ({ visit })
   await g.page.evaluate(() => { (window as any).blank = false; document.querySelector<HTMLElement>('#stage canvas')!.style.opacity = '0'; });
   expect(await painted(g)).toBe(0);
 });
+
+test('paintball carries on through a dropped connection, on the same field, and its controls count again', async ({ visit }) => {
+  const g = await visit();
+  await create(g); await pick(g, 'Paintball'); await start(g); await drawn(g);
+  await told(g, () => g.last?.view.phase === 'play', 'under way', 40_000);
+  await g.page.evaluate(() => { (window as any).field = document.querySelector('#stage canvas'); });
+  const { sock } = g;
+  await g.page.evaluate(() => (window as any).dropAll());
+  await told(g, () => g.sock !== sock, 'trying again'); g.last = null;
+  await told(g, () => g.last, 'back');
+  expect(await g.page.evaluate(() => document.querySelector('#stage canvas') === (window as any).field), 'the field is not drawn afresh').toBe(true);
+  await expect(g.page.locator('#banner')).toHaveText('');
+  g.inputs.length = 0;
+  await expect.poll(() => g.inputs.length).toBeGreaterThan(0);
+  // Counted afresh, as the server now counts them.
+  expect((g.inputs[0] as { k: number[][] }).k[0][0]).toBeLessThan(120);
+  await expect.poll(() => (g.last?.own as { ack?: number } | undefined)?.ack ?? 0, { message: 'the server uses them' }).toBeGreaterThan(0);
+});

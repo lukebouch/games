@@ -68,6 +68,7 @@ h1{font:700 2.5rem/1.05 var(--body);letter-spacing:-.03em;margin-bottom:.3rem}
 /* ---- a TV with no room ---- Its code, read from the couch. */
 #pair{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(1rem,4vh,2.6rem);padding:1rem 1.2rem 2rem;text-align:center}
 #pairhead{font-size:clamp(1.6rem,3.4vw,3rem)}#paircode i{font-size:clamp(3.4rem,10vw,9rem)}#pairhow{font-size:clamp(1.1rem,2vw,2rem);max-width:36ch;text-wrap:balance}#pairstatus:empty,#pairfull:empty{display:none}#pairstatus,#pairfull{font-size:clamp(1rem,1.4vw,1.4rem);color:var(--sub)}
+#net{font-size:.85rem;font-weight:700;padding:.1em .7em;border-radius:1em;white-space:nowrap;background:#f2c14e;color:#1d1712}#net[data-weak]{background:#e0533d;color:#fff}
 #tvbadge{font-size:.9rem;font-weight:700;padding:.1em .7em;border:1px solid var(--line);border-radius:1em;white-space:nowrap}
 [data-tv] #invite button{display:none}
 [data-watching][data-still],[data-watching][data-still] *{cursor:none!important}

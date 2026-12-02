@@ -55,6 +55,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       if (waiting.length > 900) waiting = [...waiting.filter(([w]) => w.full).slice(-1), ...waiting.slice(-450)];
     },
     tick() { screen?.tick?.(); },
+    rejoined() { if (screen) screen.rejoined?.(); else waiting = []; },
     // Newer platforms also say how far into a tick this is. The field keeps its own count.
     frame(now: number, dt: number, part = 0) { (screen?.frame as ((now: number, dt: number, part: number) => void) | undefined)?.(now, dt, part); },
   };

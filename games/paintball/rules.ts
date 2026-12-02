@@ -62,6 +62,12 @@ export const GRACE = ticks(5);
 
 /** Seconds that browsers draw others behind the server's clock, and the least that paint is tested behind it. */
 export const BEHIND = 0.1;
+/**
+ * Seconds that others carry on as they were going once the views run out, rather than stop dead. Drawing them further
+ * behind instead would let fewer views run out, but would put what is seen past the server's rewind (MOST_REWIND), so
+ * that good aim misses.
+ */
+export const GUESS_AHEAD = 0.1;
 
 // The player, in metres and seconds. `y` is always the feet.
 export const HALF = 0.3, TALL = 1.8, LOW = 1.2, EYE = 1.65, EYE_LOW = 1.05;

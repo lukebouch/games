@@ -17,8 +17,11 @@ export type Ports = {
 /** What the page does about it. `changed` comes last, whenever there is something new to draw. */
 export type Hooks = {
   changed: () => void;
-  /** In a room or waiting for one, the first time or again. Any game on screen starts afresh. */
-  entered: () => void;
+  /**
+   * In a room or waiting for one, the first time or again. `again` is the same room as the same player or spectator, on a
+   * new connection: a game on screen may carry on, if it can.
+   */
+  entered: (again: boolean) => void;
   room: (now: RoomView, was: RoomView | null) => void;
   view: (view: unknown, own: unknown) => void;
   news: (text: string) => void;
@@ -30,6 +33,14 @@ export type Hooks = {
   left: () => void;
 };
 const TRIES = 12, OTHER_TAB = 4001;
+/**
+ * Seconds. The server is asked something once a second (see `sync`), and anything it says is an answer. Unanswered for
+ * WEAK the connection is shown as weak; for DEAD it is given up on and another tried, as a browser may not notice for
+ * minutes that one has gone, as when a phone moves from wifi to its own network.
+ */
+export const WEAK = 1.5, DEAD = 6;
+/** Seconds the server may take to answer before the connection is shown as slow. */
+export const SLUGGISH = 0.25;
 
 export class Session {
   name = '';
@@ -51,7 +62,15 @@ export class Session {
   status = '';
   /** What build of Bonus Room the server said it was. */
   build = '';
+  /** How long, in seconds, the server lately takes to answer, or 0 before it first has. */
+  ping = 0;
+  /** It has been a while since the server last said anything. */
+  weak = false;
   private token = '';
+  /** When the server was asked something that is still unanswered, or 0. Opening a connection counts. */
+  private asked = 0;
+  /** When it was last asked. */
+  private pinged = 0;
   private tries = 0;
   private ports: Ports;
   private hooks: Hooks;
@@ -64,19 +83,26 @@ export class Session {
       hello: () => (this.isTv ? { t: 'tv', key: ports.tv.key(), tv: this.tv || ports.tv.get(), code: this.code }
         : this.spectating ? { t: 'watch', code: this.code } : { t: 'join', name: this.name, code: this.code, token: this.token, back: this.joined }),
       lost: code => this.lost(code),
+      alive: () => { this.asked = 0; if (this.weak) { this.weak = false; hooks.changed(); } },
       heard: {
         view: m => this.seen(m),
         v: m => this.seen(m),
         call: m => hooks.call(m.call),
         signal: m => hooks.signal(m.from, m.call, m.data),
-        sync: m => ports.clock.sample(m.at, m.clock),
+        sync: m => {
+          ports.clock.sample(m.at, m.clock);
+          const took = ports.now() - m.at, shown = (s: Session) => s.sluggish ? Math.round(s.ping * 20) : 0, was = shown(this);
+          if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
+          if (shown(this) !== was) hooks.changed(); // in steps of 50 ms, while it is shown
+        },
         error: m => { if (this.isTv) this.tell(m.text); else if (this.joined) this.exit(m.text); else this.complain(m.text); },
         joined: m => {
+          const again = this.joined && !this.waiting && this.code === m.code && this.id === m.id;
           this.build = m.build ?? ''; this.id = m.id; this.token = m.token; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
-          this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '');
+          this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
         },
-        watching: m => { this.build = m.build ?? ''; this.entered(m.code); },
+        watching: m => { const again = this.joined && !this.waiting && this.code === m.code; this.build = m.build ?? ''; this.entered(m.code, '', false, again); },
         waiting: m => { this.build = m.build ?? ''; this.entered(m.code, '', true); },
         tv: m => { this.build = m.build ?? ''; this.tv = m.tv; ports.tv.set(m.tv); this.entered(''); },
         cast: m => this.tell(m.text),
@@ -85,6 +111,8 @@ export class Session {
     });
   }
   get connected() { return this.link.ready; }
+  /** Answers come slowly enough to be felt. */
+  get sluggish() { return this.ping > SLUGGISH; }
   send(m: ClientMsg) { this.link.send(m); }
   /** Sends inputs for the match that is on now, and only over this connection: the next may be to another room, or to a seat whose count starts afresh. */
   sender() {
@@ -96,26 +124,59 @@ export class Session {
     this.code = o.code; this.spectating = o.spectating; this.name = o.name ?? this.name;
     this.token = this.ports.tokens.get(o.code);
     this.complain('');
-    this.link.connect();
+    this.connect();
   }
   /** Makes this page a TV, showing that room again if it was before. */
   showTv(code = '') {
     this.isTv = this.spectating = true; this.code = code;
-    this.link.connect();
+    this.connect();
   }
   /** Leaves the connection and comes back in on another, to get everything afresh. */
-  reconnect() { this.link.connect(); }
+  reconnect() { this.connect(); }
+  /**
+   * The network may be back, or the page was asleep and its connection may have gone meanwhile. One being waited for is
+   * tried now, and one that is open is asked whether it is still there.
+   */
+  nudge() {
+    if (!this.joined && !this.isTv) return;
+    if (!this.connected) this.connect();
+    else this.ping1();
+  }
   /** A TV only stops showing the room, and shows its code again. */
   leave() { this.send({ t: 'leave' }); if (!this.isTv) this.exit(''); }
   complain(error: string) { this.error = error; this.hooks.changed(); }
   tell(notice: string) { this.notice = notice; this.hooks.changed(); }
-  sync() { if (this.joined) this.send({ t: 'sync', at: this.ports.now() }); }
+  sync() { if (this.joined) this.ping1(); }
+  private ping1() {
+    if (!this.connected) return;
+    const now = this.ports.now();
+    this.send({ t: 'sync', at: now });
+    this.pinged = now;
+    if (!this.asked) this.asked = now;
+  }
+  /** A new connection, watched over for as long as it is the one. */
+  private connect() {
+    this.link.connect();
+    this.asked = this.pinged = this.ports.now();
+    this.watch(this.link.mark());
+  }
+  private watch(here: () => boolean) {
+    this.ports.later(() => {
+      if (!here()) return;
+      const now = this.ports.now();
+      if (this.asked && now - this.asked > DEAD) { this.link.drop(); return this.lost(0); }
+      const weak = (this.joined || this.isTv) && !!this.asked && now - this.asked > WEAK;
+      if (weak !== this.weak) { this.weak = weak; this.hooks.changed(); }
+      if (now - this.pinged >= 1) this.sync();
+      this.watch(here);
+    }, 500);
+  }
 
   private seen(m: ViewMsg) {
     const s = this.views.take(m);
     if (s) this.hooks.view(s.view, s.own);
   }
-  private entered(code: string, notice = '', waiting = false) {
+  private entered(code: string, notice = '', waiting = false, again = false) {
     this.views.forget();
     this.ports.clock.reset();
     const here = this.link.mark();
@@ -124,7 +185,7 @@ export class Session {
     if (this.spectating) this.id = SPECTATOR;
     this.error = ''; this.notice = notice;
     this.status = waiting ? 'Nobody is using this code right now. The room will show up here as soon as someone creates it.' : '';
-    this.hooks.entered(); this.hooks.changed();
+    this.hooks.entered(again); this.hooks.changed();
   }
   private update(room: RoomView) {
     const was = this.room;
@@ -144,13 +205,15 @@ export class Session {
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
     if (++this.tries > TRIES && !tv) return this.exit('Lost the connection.');
     this.notice = this.status = tv && !this.joined ? 'Can’t reach the server. Trying again…' : 'Reconnecting…';
+    this.weak = false; this.asked = 0; // nothing is waited for on a connection that has gone
     this.hooks.adrift(); this.hooks.changed();
     const here = this.link.mark();
-    this.ports.later(() => { if ((this.joined || tv) && here()) this.link.connect(); }, tv ? Math.min(30, this.tries) * 1000 : 1000);
+    // At once the first time, as most drops are a moment's.
+    this.ports.later(() => { if ((this.joined || tv) && here()) this.connect(); }, tv ? Math.min(30, this.tries) * 1000 : this.tries === 1 ? 0 : 1000);
   }
   private exit(error: string) {
     this.link.drop();
-    this.joined = this.waiting = false; this.room = null; this.error = error;
+    this.joined = this.waiting = this.weak = false; this.room = null; this.error = error; this.ping = 0;
     this.hooks.left(); this.hooks.changed();
   }
 }

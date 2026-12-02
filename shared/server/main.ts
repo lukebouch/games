@@ -58,6 +58,10 @@ function shut(r: Room, why: unknown) {
 }
 
 const MOST = 1024; // only what sets up a call may be longer
+/** Bytes waiting to go out to a browser beyond which it is sent no views, and beyond which it is let go. */
+const SLOW = 16_384, MOST_BUFFERED = 1 << 20;
+/** How long a connection may stay slow before it is let go. The browser comes back in on a new one. */
+const STUCK_MS = 15_000;
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
 wss.on('connection', (ws, req) => {
   const ip = visitor(req), open = online.get(ip) ?? 0, ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
@@ -99,7 +103,16 @@ wss.on('connection', (ws, req) => {
     // One visitor's bad message must never take the server down for everyone.
     try { receive(String(data)); } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
   });
-  const deliver = (s: string) => { if (ws.bufferedAmount < 65536) ws.send(s); else ws.terminate(); };
+  // A connection that stalls for a moment is sent no views until it drains (see Room), rather than dropped: the rest is
+  // small. Only one that has been stuck for long, or holds more than anyone should, goes, as no browser is reading it.
+  let stuck = 0;
+  const slow = () => ws.bufferedAmount > SLOW;
+  const deliver = (s: string) => {
+    if (ws.bufferedAmount < SLOW) stuck = 0;
+    else if (!stuck) stuck = Date.now();
+    if (ws.bufferedAmount > MOST_BUFFERED || (stuck && Date.now() - stuck > STUCK_MS)) return ws.terminate();
+    ws.send(s);
+  };
   const wait = (code: string) => {
     const queue = waiting.get(code) ?? new Set();
     if (queue.size >= MAX_SPECTATORS) return fail('That room has too many spectators.');
@@ -113,7 +126,7 @@ wss.on('connection', (ws, req) => {
   const watch = (found: Room): string | null => {
     // When the room closes, they wait on the same socket for the next one with its code. A TV goes back to showing its code.
     const close = () => { room = spectator = undefined; if (ws.readyState === ws.OPEN) { if (tv) idle(); else wait(found.code); } };
-    const s: Spectator = { send: deliver, close }, no = found.watch(s);
+    const s: Spectator = { send: deliver, close, slow }, no = found.watch(s);
     if (no) return no;
     room = found; spectator = s;
     deliver(JSON.stringify({ t: 'watching', code: found.code, build } satisfies ServerMsg));
@@ -138,7 +151,8 @@ wss.on('connection', (ws, req) => {
       return log(what === 'voice' ? (detail?.outcome === 'connected' ? 'info' : 'warn') : 'error', what === 'voice' ? 'voice' : 'client.error',
         { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
-    if (m.t === 'sync' && (spectator || tv || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
+    if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
     else if (m.t === 'resync') { if (spectator) room!.resync(spectator); else if (me && room && sockets.get(me) === ws) room.resync(me); }
     else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
@@ -183,7 +197,7 @@ wss.on('connection', (ws, req) => {
       }
       room = rooms.get(code)!;
       const token = m.token || randomUUID();
-      const r = room.join(name, token, deliver);
+      const r = room.join(name, token, deliver, slow, m.back === true);
       if (typeof r === 'string') return fail(r);
       const old = sockets.get(r);
       me = r; sockets.set(me, ws);

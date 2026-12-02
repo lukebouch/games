@@ -71,3 +71,17 @@ test('guessing stops while the server is silent', () => {
   for (let i = 0; i < 200; i++) p.tick(w, K.tidy({ ...K.IDLE, fwd: 0.2, yaw: Math.PI / 2 }), true, 1);
   assert.ok(Math.abs(p.me!.x) < 0.2 * 6 * (AHEAD + 1) / 60);
 });
+
+test('on a new connection it counts afresh, as the server does, and forgets what was never used', () => {
+  const ahead = new Predictor(), me = { ...P.newBody(0, 0, -24), ...P.newMarker(), ground: true };
+  ahead.snap(w, { ack: 0, me, life: 1 }, true);
+  for (let i = 0; i < 60; i++) ahead.tick(w, K.tidy({ ...K.IDLE, fwd: 1 }), true, 7);
+  assert.equal(ahead.seq, 60);
+  ahead.restart();
+  assert.deepEqual([ahead.seq, ahead.take()], [0, null]);
+  ahead.tick(w, K.tidy({ ...K.IDLE, fwd: 1 }), true, 7);
+  assert.deepEqual(ahead.take()!.k.map(p => K.unpack(p)!.seq), [1]);
+  // The server's whole view, as of before any of the new ones, is not run on top of the old ones.
+  ahead.snap(w, { ack: 0, me, life: 1 }, true);
+  assert.ok(Math.abs(ahead.me!.z - me.z) < 0.5);
+});

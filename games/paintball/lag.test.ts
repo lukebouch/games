@@ -34,7 +34,7 @@ function shoot(rtt: number, jitter = 0, says = true) {
     view(v: K.View, own: K.Own) { view = v; past.push({ time: v.tick * TICK, v }, now); ahead.snap(m.world, own, v.phase === 'play'); },
     tick() {
       if (!view) return ahead.take();
-      const { a, b, f } = past.at(now, G.BEHIND), at = (a.time + (b.time - a.time) * f) / TICK, lead = FAR / G.BALL_SPEED;
+      const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD), at = (a.time + (b.time - a.time) * f) / TICK, lead = FAR / G.BALL_SPEED;
       const going = view.phase === 'play' && view.tick > 250 && shots < 29, due = going && at % TURN > 25 && at % TURN < 85 && ++aim % 37 === 0;
       const from = a.v.players.find(o => o.id === q.id)!.p, to = b.v.players.find(o => o.id === q.id)!.p;
       const dz = from && to ? from[2] + (to[2] - from[2]) * f + V * lead : 0, far = Math.hypot(FAR, dz), s = far / G.BALL_SPEED;

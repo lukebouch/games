@@ -13,8 +13,15 @@ import { Voice } from './voice.ts';
 export const pageName = ({ room }: Session) => (room && inGame(room) && gameOf(room.game)?.info.name) || 'Bonus Room';
 
 export const Title = ({ s, place }: { s: Session; place: string }) => <>
-  <b id="mark">{pageName(s)}</b>{place && <span id="place">{place}</span>}<span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>{s.isTv && s.tv && <span id="tvbadge">{`TV ${s.tv}`}</span>}
+  <b id="mark">{pageName(s)}</b>{place && <span id="place">{place}</span>}<span id="badge" hidden={!s.spectating}>{s.waiting ? `Waiting for ${s.code}` : `Spectating ${s.code}`}</span>{s.isTv && s.tv && <span id="tvbadge">{`TV ${s.tv}`}</span>}<Net s={s} />
 </>;
+
+/** Says so when the connection is the trouble, so nobody blames the game, or their own aim. Nothing while it is fine. */
+function Net({ s }: { s: Session }) {
+  if (!s.joined || !s.connected || !(s.weak || s.sluggish)) return null;
+  const words = s.weak ? 'Weak connection' : `Slow connection · ${Math.round(s.ping * 1000)} ms`;
+  return <span id="net" role="status" data-weak={s.weak || undefined} title="Your connection to the server">{words}</span>;
+}
 
 /** For what can't be taken back partway through a match, so it takes a second click. */
 function Twice({ id, sure, act, children }: { id: string; sure: string; act: () => void; children: string }) {

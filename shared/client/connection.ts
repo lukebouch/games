@@ -13,6 +13,8 @@ type Events = {
   heard: Handlers;
   /** It closed, and not because we let go of it. */
   lost: (code: number) => void;
+  /** Anything at all came, which says it is still there. Before it is handled. */
+  alive?: () => void;
 };
 /** One connection at a time. Whatever an earlier one still has to say is ignored. */
 export class Connection {
@@ -26,7 +28,7 @@ export class Connection {
     this.drop();
     const ws = (this.ws = this.open());
     ws.onopen = () => { if (ws === this.ws) this.send(this.on.hello()); };
-    ws.onmessage = e => { if (ws === this.ws) receive(String(e.data), this.on.heard); };
+    ws.onmessage = e => { if (ws === this.ws) { this.on.alive?.(); receive(String(e.data), this.on.heard); } };
     ws.onclose = e => { if (ws === this.ws) this.on.lost(e.code); };
   }
   drop() { const ws = this.ws; this.ws = null; ws?.close(); }

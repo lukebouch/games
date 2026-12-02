@@ -74,7 +74,7 @@ export type ServerMsg =
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type ClientMsg =
-  | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` never starts a new room
+  | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
   | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any
   | { t: 'cast'; tv: string } // a player: show this room on that TV
@@ -87,7 +87,7 @@ export type ClientMsg =
   | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
-  | { t: 'sync'; at: number } // measures the clock difference
+  | { t: 'sync'; at: number } // measures the clock difference, and whether the connection is still there
   | { t: 'resync' } // this browser lost track of the views: send the next one in full
   | Report
   | { t: 'leave' }; // a TV stops showing its room

@@ -20,19 +20,21 @@ const person = (id: number, connected = true) => ({ id, name: `P${id}`, color: i
 const room = (o: Partial<RoomView> = {}): RoomView => ({ phase: 'pick', game: '', settings: {}, host: 1, players: [person(1), person(2)], spectators: 0, matches: 0, result: null, music: [], clock: 0, ...o });
 function page() {
   const socks: Fake[] = [], log: string[] = [], kept = new Map<string, string>();
-  let due: [() => void, number][] = [];
+  let due: [() => void, number][] = [], clock = 5;
   const s = new Session({
     open: () => { const f = fake(); socks.push(f); return f; },
-    now: () => 5, later: (run, ms) => { due.push([run, ms]); },
+    now: () => clock, later: (run, ms) => { due.push([run, ms]); },
     tokens: { get: c => kept.get(c) ?? '', set: (c, t) => { kept.set(c, t); } },
     tv: { key: () => 'k', get: () => kept.get('tv') ?? '', set: c => { kept.set('tv', c); } },
     clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
   }, {
-    changed: () => log.push('changed'), entered: () => log.push('entered'), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
+    changed: () => log.push('changed'), entered: again => log.push(again ? 'entered again' : 'entered'), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
     view: (v, own) => log.push(`view ${v} ${own}`), news: t => log.push(`news ${t}`), call: c => log.push(`call ${c}`), signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`), adrift: () => log.push('adrift'), left: () => log.push('left'),
   });
   const sock = () => socks.at(-1)!;
-  return { s, socks, sock, log, kept, take: () => log.splice(0), wait: () => { const d = due; due = []; for (const [run] of d) run(); } };
+  /** Runs what is due. `ms` runs only what was due that soon. */
+  const wait = (ms = Infinity) => { const d = due.filter(([, t]) => t <= ms); due = due.filter(([, t]) => t > ms); for (const [run] of d) run(); };
+  return { s, socks, sock, log, kept, take: () => log.splice(0), wait, at: (t: number) => { clock = t; } };
 }
 function inRoom(code = 'ABC') {
   const p = page();
@@ -91,9 +93,61 @@ test('a lost connection is tried again, and comes back as the same player', () =
   p.sock().opens();
   assert.deepEqual(p.sock().said, [{ t: 'join', name: 'Ann', code: 'ABC', token: 'key', back: true }]);
   p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false });
-  assert.deepEqual([p.s.notice, p.s.room, p.take()], ['', null, ['reset', 'entered', 'changed']]);
+  assert.deepEqual([p.s.notice, p.s.room, p.take()], ['', null, ['reset', 'entered again', 'changed']]);
   first.hears({ t: 'view', n: 0, view: 'late', own: null }); first.dies();
   assert.deepEqual(p.take(), []);
+});
+test('the first try is at once, as most drops are a moment\'s; the rest a second apart', () => {
+  const p = inRoom();
+  p.sock().dies(); p.wait(0);
+  assert.equal(p.socks.length, 2);
+  p.sock().dies(); p.wait(0);
+  assert.equal(p.socks.length, 2);
+  p.wait(1000);
+  assert.equal(p.socks.length, 3);
+});
+test('back in the same room as the same player is again; anywhere else, or as someone else, is not', () => {
+  const p = inRoom(), back = (m: Partial<Extract<ServerMsg, { t: 'joined' }>> = {}) => { p.sock().dies(); p.wait(); p.sock().opens(); p.take(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false, ...m }); return p.take().filter(l => l.startsWith('entered')); };
+  assert.deepEqual(back(), ['entered again']);
+  assert.deepEqual(back({ id: 2 }), ['entered']); // forgotten meanwhile
+  assert.deepEqual(back({ code: 'XYZ' }), ['entered']);
+  const q = page();
+  q.s.enter({ code: 'ABC', spectating: true }); q.sock().opens(); q.sock().hears({ t: 'watching', code: 'ABC' });
+  q.sock().dies(); q.wait(); q.sock().opens(); q.take(); q.sock().hears({ t: 'watching', code: 'ABC' });
+  assert.ok(q.take().includes('entered again'));
+});
+test('a connection the server has gone quiet on is shown as weak, and then given up for another', () => {
+  const p = inRoom(), first = p.sock();
+  p.wait(); p.at(6); p.wait();
+  assert.equal(first.said.filter(m => m.t === 'sync' && m.at === 6).length, 1, 'asked once a second');
+  p.take();
+  p.at(6.6); p.wait();
+  assert.deepEqual([p.s.weak, p.take()], [true, ['changed']]);
+  first.hears({ t: 'sync', at: 6, clock: 0 });
+  assert.deepEqual([p.s.weak, Math.round(p.s.ping * 1000), p.s.sluggish], [false, 600, true]);
+  p.at(7); p.wait(); p.at(13); p.wait();
+  assert.deepEqual([p.socks.length, first.closed, p.s.weak, p.s.notice], [1, false, true, '']);
+  p.at(13.1); p.wait();
+  assert.deepEqual([first.closed, p.s.weak, p.s.notice, p.s.joined], [true, false, 'Reconnecting…', true]);
+  p.wait(0);
+  assert.equal(p.socks.length, 2);
+});
+test('a connection that never opens is given up too, and the first one says so', () => {
+  const p = page();
+  p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
+  p.at(11.1); p.wait();
+  assert.deepEqual([p.sock().closed, p.s.error], [true, "Can't reach the server. Try again."]);
+});
+test('a nudge tries a lost connection at once, and asks an open one if it is still there', () => {
+  const p = inRoom();
+  p.s.nudge();
+  assert.deepEqual(p.sock().said.at(-1), { t: 'sync', at: 5 });
+  p.sock().dies(); p.s.nudge();
+  assert.equal(p.socks.length, 2);
+  p.wait(0);
+  assert.equal(p.socks.length, 2, 'the try that was due is not made as well');
+  const q = page(); q.s.nudge();
+  assert.equal(q.socks.length, 0);
 });
 test('inputs say which match their screen was opened for, and go nowhere but over its connection', () => {
   const p = inRoom(), sent = () => p.sock().said.filter(m => m.t === 'input');
@@ -157,7 +211,7 @@ test('views, the clock, and words from a newer server', () => {
   const p = inRoom();
   p.sock().hears({ t: 'view', n: 0, view: 'v', own: 'o' }); p.sock().hears({ t: 'sync', at: 1, clock: 2 });
   for (const t of ['hats', 'constructor', undefined]) p.sock().hears({ t } as any);
-  assert.deepEqual(p.take(), ['view v o', 'sample 1 2']);
+  assert.deepEqual(p.take(), ['view v o', 'sample 1 2', 'changed']); // four seconds to answer is slow, and shown
 });
 test('changes are made whole; out of step, nothing is shown and everything is asked for, once', () => {
   const p = inRoom(), sock = p.sock(), resyncs = () => sock.said.filter(m => m.t === 'resync').length;

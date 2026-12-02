@@ -27,8 +27,13 @@ export type GameContext = {
 export type GameScreen = {
   /** `view` and `own` come from this game's own match on the server. */
   view: (view: any, own: any) => void;
-  /** 60 times a second while connected and a match is on. */
+  /** 60 times a second while a match is on, also while the connection is briefly gone. What is sent meanwhile is lost. */
   tick?: () => void;
+  /**
+   * For a game that can carry on through a reconnect, rather than be opened afresh. It is the same match, but the server
+   * counts this browser's inputs afresh, and the next view is whole.
+   */
+  rejoined?: () => void;
   /** `part` is how far it is from the last tick to the next one, 0 to 1, for drawing smoothly between them. */
   frame?: (now: number, dt: number, part: number) => void;
 };

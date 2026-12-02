@@ -46,10 +46,14 @@ s.name = names.get();
 reportTo(() => s.connected, m => s.send(m));
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
-function entered() {
+/** Back on a new connection, as the same player in the same room: until its first word, the game on screen may carry on. */
+let again = false;
+function entered(back: boolean) {
   flush();
-  voice.entered();
-  play.close(); // a reconnect starts the game's screen afresh
+  // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
+  if (back) voice.again(); else voice.entered();
+  again = back && play.lasting;
+  if (!again) play.close(); // otherwise it waits for the room, to see whether it can carry on
   // A TV's address stays /tv, so that it can be bookmarked.
   if (!s.isTv) {
     history.replaceState(null, '', s.spectating ? watchLink(s.code) : inviteLink(s.code));
@@ -80,7 +84,10 @@ function update(room: RoomView, was: RoomView | null) {
     $('lobby').scrollTop = 0;
     blur();
   }
+  const back = again;
+  again = false;
   if (!playing) play.close();
+  else if (back && play.resume(room)) return;
   // Someone given a seat partway through stops watching and plays.
   else if (!play.on || was?.matches !== room.matches || (was && benched(was, s.id) !== benched(room, s.id))) play.open(g);
 }
@@ -101,6 +108,9 @@ function leave() {
 /** A screen that only watches is left alone, so it shouldn't go to sleep. */
 const awake = () => stayAwake(s.isTv || (s.spectating && s.joined));
 document.addEventListener('visibilitychange', awake);
+// The network is back, or the page is looked at again after a sleep that may have taken its connection with it.
+addEventListener('online', () => s.nudge());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') s.nudge(); });
 hidePointer();
 
 // ---- drawing ----
@@ -165,7 +175,8 @@ function frame(ms: number) {
   last = ms; owed += dt;
   menus(() => menu(ms / 1000));
   pictures(() => drawPictures(ms / 1000));
-  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.connected) play.tick();
+  // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
+  for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.joined) play.tick();
   play.frame(now(), dt, owed / TICK);
 }
 requestAnimationFrame(frame);

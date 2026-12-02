@@ -210,9 +210,41 @@ test('the voice call outlasts matches, and only those in it can signal each othe
   assert.deepEqual([seen(1).players[0].voice, seen(1).players[0].muted], [1, true]);
   room.call(a, false, false); room.call(a, true, false);
   assert.equal(a.voice, 3);
+  room.join('p0', 't0', () => {}, undefined, true); assert.equal(a.voice, 3); // the same page, back on a new connection
   room.join('p0', 't0', () => {}); assert.equal(a.voice, 0); // another page
+  // Only disconnected, they may come back to it, and those talking to them may still hear them meanwhile.
   room.leave(b); run(0.1);
+  assert.equal(seen(2).players[1].voice, 2);
+  room.join('p1', 't1', () => {}, undefined, true); room.leave(b, true); run(0.1);
   assert.equal(seen(2).players[1].voice, undefined);
+});
+
+test('a slow connection is sent no views until it drains, and then one that carries everything', () => {
+  const { room, ps: [a, b], got, run } = setup(2);
+  let slow = false, watched = 0;
+  room.join('p1', 't1', s => got[1].push(JSON.parse(s)), () => slow, true);
+  room.pick(a, 'one'); room.start(a);
+  const m = room.match as Fake;
+  let n = 0;
+  m.view = () => ({ v: ++n });
+  (m as Match).watch = () => { watched++; };
+  run(0.1);
+  const views1 = () => got[1].filter(m => m.t === 'view' || m.t === 'v');
+  const before = views1().length, them = got[0].length;
+  slow = true; run(0.5);
+  assert.equal(views1().length, before, 'nothing more to wait behind');
+  assert.ok(got[0].length > them, 'everyone else carries on');
+  assert.equal(watched, 0);
+  room.input(b, room.matches, 'still heard'); assert.deepEqual(m.calls.at(-1), ['input', b.id, 'still heard']);
+  slow = false; run(1 / 30);
+  assert.equal(watched, 1, 'the match is asked for everything, as the views left out had events in them');
+  const next = views1().slice(before);
+  assert.deepEqual(next.map(v => v.t), ['view']);
+  assert.deepEqual(views(views1()).at(-1)!.view, { v: n });
+  run(0.1);
+  assert.equal(watched, 1);
+  assert.ok(views1().slice(before + 1).every(v => v.t === 'v'), 'and then only changes again');
+  views(views1()); // never out of step
 });
 
 test('spectators see the room and the match but take no part in it', () => {

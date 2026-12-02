@@ -150,7 +150,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const clock = () => (snap ? snap.clock + performance.now() / 1000 - arrived : 0);
   const tickNow = () => (performance.now() / 1000 - offset) / TICK;
   /** The server tick that others are drawn at now, as `move` does it. */
-  const shownTick = () => { const { a, b, f } = past.at(performance.now() / 1000, G.BEHIND); return Math.round(mix(a.time, b.time, f) / TICK); };
+  const shownTick = () => { const { a, b, f } = past.at(performance.now() / 1000, G.BEHIND, G.GUESS_AHEAD); return Math.round(mix(a.time, b.time, f) / TICK); };
   const player = (id: number) => snap?.players.find(p => p.id === id);
   const teams = () => isTeams(snap!.mode), isTeams = G.isTeams;
   const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0 }); return b; };
@@ -543,9 +543,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     overlay(now, w, h);
   }
   let lostShown = false;
-  /** Where everyone else is drawn, a moment ago. */
+  /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */
   function move(now: number, dt: number) {
-    const { a, b, f } = past.at(now, G.BEHIND);
+    const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD);
     for (const p of snap!.players) {
       const d = body(p.id);
       d.kick = Math.max(0, d.kick - dt * 7);
@@ -1022,5 +1022,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   if (spectating) onKey(signal, { ArrowRight: turnTo(1), KeyD() { if (watching) turnTo(1)(); }, ArrowLeft: turnTo(-1), KeyA() { if (watching) turnTo(-1)(); }, Space: soar, KeyB() { boardOn = !boardOn; } });
   signal.addEventListener('abort', () => field.dispose());
   if (signal.aborted) field.dispose();
-  return { view, tick, frame };
+  /** The same match on a new connection. What was held for a field still being drawn is no base for the whole view to come. */
+  function rejoined() {
+    ahead.restart(); queue = [];
+    // Our balls the server never said it fired are let go: the whole view brings those it did.
+    for (const b of balls) if (!b.b) { b.spent = true; b.seq = 0; }
+  }
+  return { view, tick, frame, rejoined };
 }

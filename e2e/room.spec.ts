@@ -241,9 +241,10 @@ test('a dropped connection picks the match up where it was', async ({ visit }) =
   await pick(g, 'Last Cage Up'); await start(g, [g, other]);
   await told(g, () => g.last!.view.phase === 'play', 'under way');
   const id = g.id;
-  // Closing the socket from inside, as a network would.
+  // Closing the socket from inside, as a network would. It is tried again at once, so others may never see them away.
+  const { sock } = g;
   await g.page.evaluate(() => (window as any).dropAll());
-  await told(other, () => other.room!.players.some(p => p.id === id && !p.connected), 'seen to be away');
+  await told(g, () => g.sock !== sock, 'trying again');
   g.last = null;
   await told(g, () => g.last, 'back');
   expect(g.id).toBe(id);

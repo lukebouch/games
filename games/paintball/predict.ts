@@ -57,6 +57,8 @@ export class Predictor {
     this.unsent = [];
     return { a: 'run', k, t };
   }
+  /** On a new connection the server counts our controls afresh, from 1. Those it never used are forgotten. */
+  restart() { this.keys = new Keys<K.Control>(); this.unsent = []; }
   fade(dt: number) { this.offs.fade(dt); }
   /** Where to draw your feet, `f` of the way through this tick. */
   at(f: number, out: { x: number; y: number; z: number }) {

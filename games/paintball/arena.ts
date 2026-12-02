@@ -16,11 +16,13 @@ import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
-import { MAPS, worldOf } from './maps/index.ts';
+import { levelOf } from './maps/fetch.ts';
+import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
+import { Outdated } from '../../shared/client/load.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { onKey, onLeave, playable } from '../../kit/input/guard.ts';
@@ -41,6 +43,8 @@ const SOUND: Record<G.Gun, typeof S.shot> = { [G.STANDARD]: S.shot, [G.SNIPER]: 
 const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
 const baked = new Map<number, Scene>();
+/** Finished maps, built once from their level. Never change one. */
+const worlds = new Map<number, World>();
 /** How long you see yourself fall before you watch whoever did it. */
 const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
@@ -59,8 +63,8 @@ type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** W
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number };
 type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string; /** Steam, which rises. */ rise?: true };
 
-/** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game. */
-export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null) => void): Screen<K.View, K.Own> {
+/** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
+export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
   const { myId, signal, spectating } = ctx, { settings } = ctx, night = G.isNight(settings);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
@@ -166,16 +170,33 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null)
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
-    if (wanted !== v.map) { wanted = v.map; ctx.place(MAPS[v.map]?.name ?? ''); void build(v.map); }
-    if (!world) { queue.push([v, o]); return; }
+    if (wanted !== v.map) { wanted = v.map; ctx.place(G.MAP_NAMES[v.map] ?? ''); world = null; queue = []; void build(v.map); }
+    if (!world) {
+      queue.push([v, o]);
+      // While a level that didn't arrive waits to be tried again. Only what happened lately matters, but a whole view must not be lost.
+      if (queue.length > 900) queue = [...queue.filter(([w]) => w.full).slice(-1), ...queue.slice(-450)];
+      return;
+    }
     take(v, o);
   }
   /** Bakes the map a slice at a time, so the page stays alive. */
   async function build(map: number) {
-    world = null; queue = [];
     say('Mowing the grass…');
+    let level: Level | null = null;
+    if (!worlds.has(map)) {
+      // Usually fetched already, when the room's settings named this map.
+      try { level = await levelOf(map); } catch (e) {
+        console.error(e); reportError(`paintball level ${map}`, e);
+        if (signal.aborted || wanted !== map) return;
+        if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map));
+        return;
+      }
+      if (signal.aborted || wanted !== map) return;
+    }
     try {
-      const key = map + (night ? MAPS.length : 0), w = night ? worldOf(map) : byDay(worldOf(map));
+      let day = worlds.get(map);
+      if (!day) worlds.set(map, day = buildLevel(level!));
+      const key = map + (night ? G.MAP_NAMES.length : 0), w = night ? day : byDay(day);
       let b = baked.get(key);
       if (!b) {
         const it = bake(w);

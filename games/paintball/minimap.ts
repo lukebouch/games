@@ -1,5 +1,5 @@
 // The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, the hill and the helicopter.
-import { drawWorld, flagGlyph, INK } from './editor/draw.ts';
+import { drawWorld, flagGlyph, INK } from './from-above.ts';
 import type { World } from './world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */

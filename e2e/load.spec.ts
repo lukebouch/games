@@ -1,4 +1,7 @@
 // Games load when they are picked. What happens when that is slow, or goes wrong.
+import { readFileSync, readdirSync } from 'node:fs';
+import { FILES } from '../games/paintball/maps/files.ts';
+import { LARGE, MAP_NAMES } from '../games/paintball/rules.ts';
 import { create, drawn, endMatch, expect, hold, join, pick, start, test, told, until, watch, type Guest } from './kit.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
@@ -76,11 +79,11 @@ test('changes of mind while a game loads leave the right one showing', async ({ 
   await endMatch(host);
   await expect(host.page.locator('#stage')).toBeEmpty();
   await host.page.locator('#change').click();
-  await pick(host, 'Off Beat');
-  await expect(host.page.locator('#howto')).toContainText('How to play Off Beat');
+  await pick(host, 'Night Shift');
+  await expect(host.page.locator('#howto')).toContainText('How to play Night Shift');
   go();
   await host.page.waitForTimeout(800);
-  await expect(host.page.locator('#howto')).toContainText('How to play Off Beat');
+  await expect(host.page.locator('#howto')).toContainText('How to play Night Shift');
   await expect(host.page.locator('#stage')).toBeEmpty();
   await host.page.locator('#change').click();
   await pick(host, 'Boom Party');
@@ -129,4 +132,66 @@ test('half of a game that did not arrive can be tried again too', async ({ visit
   await g.page.locator('#stage').getByRole('button', { name: 'Try again' }).click();
   await drawn(g);
   forgive(g);
+});
+
+/** Paintball's levels, by the file each is fetched as. */
+const LEVEL = new RegExp(`/assets/(${FILES.join('|')})-[^/]*\\.json$`);
+/** Which levels a page asks for, in order. */
+const levelsFetched = (g: Guest) => { const got: string[] = []; g.page.on('request', r => { const m = r.url().match(LEVEL); if (m) got.push(m[1]); }); return got; };
+const map = (g: Guest) => g.page.getByRole('combobox', { name: 'Map', exact: true });
+
+test('a paintball match fetches the level of its map with the field, and no other', async ({ visit }) => {
+  const host = await visit('Host'), guest = await visit('Guest'), got = [levelsFetched(host), levelsFetched(guest)];
+  await join(guest, await create(host));
+  await pick(host, 'Paintball');
+  await map(host).selectOption({ label: 'Mill Creek' });
+  // Everybody has the game once it is picked, so the level comes before the match does.
+  await expect.poll(() => got).toEqual([['mill-creek'], ['mill-creek']]);
+  await start(host, [host, guest]);
+  for (const g of [host, guest]) { await drawn(g); await expect(g.page.locator('#place')).toHaveText('Mill Creek'); }
+  expect(got).toEqual([['mill-creek'], ['mill-creek']]);
+});
+
+test('a paintball match on another map than the settings named shows the one it is on', async ({ visit }) => {
+  const g = await visit('Field', { viewport: { width: 500, height: 350 } }), got = levelsFetched(g);
+  await create(g); await pick(g, 'Paintball');
+  await map(g).selectOption({ label: 'Castle Creek' });
+  await expect.poll(() => got).toEqual(['castle-creek']);
+  // A surprise for one is never the large map, so the first view names another.
+  await map(g).selectOption({ label: 'Surprise me' });
+  await start(g);
+  const on = g.last!.view.map as number;
+  expect(on).not.toBe(LARGE);
+  await drawn(g);
+  await expect(g.page.locator('#place')).toHaveText(MAP_NAMES[on]);
+  expect(got).toEqual(['castle-creek', FILES[on]]);
+});
+
+test('a paintball level that did not arrive can be tried again', async ({ visit }) => {
+  const g = await visit('Field', { viewport: { width: 500, height: 350 } });
+  await create(g);
+  await g.page.route(LEVEL, r => r.abort());
+  await pick(g, 'Paintball');
+  await map(g).selectOption({ label: 'Old Town' });
+  await start(g);
+  await expect(g.page.locator('#stage')).toContainText('The field didn’t load. Check your connection.');
+  await g.page.unroute(LEVEL);
+  await g.page.locator('#stage').getByRole('button', { name: 'Try again' }).click();
+  await drawn(g);
+  await expect(g.page.locator('#place')).toHaveText('Old Town');
+  forgive(g);
+});
+
+test('every paintball level is in the build, known to the game, and served compressed', async ({ visit }) => {
+  const g = await visit(), dist = new URL('../dist/', import.meta.url), built = readdirSync(new URL('assets/', dist));
+  const chunks: Record<string, string[]> = JSON.parse(readFileSync(new URL('index.html', dist), 'utf8').match(/id="chunks">(.*?)<\/script>/s)![1]);
+  const game = chunks['games/paintball/client.ts'].filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, dist), 'utf8')).join('\n');
+  for (const f of FILES) {
+    const file = built.filter(b => b.startsWith(f + '-') && b.endsWith('.json'));
+    expect(file, f).toHaveLength(1);
+    expect(game).toContain(file[0]);
+    const r = await g.page.request.get(`/assets/${file[0]}`, { headers: { 'accept-encoding': 'br' } });
+    expect([r.status(), r.headers()['content-encoding'], r.headers()['cache-control']]).toEqual([200, 'br', 'public, max-age=31536000, immutable']);
+    expect(await r.json()).toEqual(JSON.parse(readFileSync(new URL(`../games/paintball/levels/${f}.json`, import.meta.url), 'utf8')));
+  }
 });

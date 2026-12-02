@@ -35,6 +35,14 @@ export const seatsFor = (g: GameInfo, s: Settings) =>
 export const cleanSettings = (s: Record<string, Setting>, raw: unknown): Settings =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => allowed(s, k, v)));
 
+/**
+ * For a game whose views go over the wire in another shape than its match makes them, to cost less: the room sends
+ * `pack(view)` in its place, and the browser hands the game `unpack` of what it rebuilt. Neither may change what it is
+ * given, and the JSON of `unpack(JSON.parse(JSON.stringify(pack(v))))` must be the JSON of `v`, key order included.
+ * `pack` may share parts with the view. Only the view: own goes as it is.
+ */
+export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): View };
+
 /** pick: the host chooses a game. setup: they choose its settings. */
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
 /** `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. */
@@ -51,7 +59,11 @@ export type RoomView = {
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
   | { t: 'room'; room: RoomView }
-  | { t: 'view'; view: unknown; own: unknown } // 30 times a second while a match is on; only its game knows what is inside
+  // 30 times a second while a match is on; only its game knows what is inside. `view` is everything, sent first and whenever
+  // the browser may not have the one before; `v` is what changed since that one (shared/delta.ts), with `d` for the view and
+  // `o` for their own left out if it didn't. `n` counts the match's views, modulo 10: a change follows the view one before it.
+  | { t: 'view'; n: number; view: unknown; own: unknown }
+  | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
   | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
   | { t: 'watching'; code: string; build?: string }
@@ -76,6 +88,7 @@ export type ClientMsg =
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference
+  | { t: 'resync' } // this browser lost track of the views: send the next one in full
   | Report
   | { t: 'leave' }; // a TV stops showing its room
 /**

@@ -11,6 +11,7 @@ import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome } from '../../kit/match/standings.ts';
 import { Metered } from '../../kit/net/inbox.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { round } from '../../kit/math.ts';
 
 type Player = G.PlayerView & { dying: number; inbox: Metered<G.Control>; held: boolean; holding: number };
 type Bomb = G.BombView & { owner: number };
@@ -270,18 +271,48 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.events.must({ e: 'drop', cell });
   }
 
+  /**
+   * Numbers go to the thousandth (see `near`): below a pixel however big the board is drawn, and below anything a countdown
+   * shows. Kept exact: shots, which each screen flies on through walls itself; a lob's time left, which flings it across the
+   * map; a ghost's charge, which picks the square its lob is aimed at. Each player's own tank goes exact in `viewFor`, as
+   * that is what their screen predicts from. view.test.ts holds all of this.
+   */
   view(): G.View {
-    const players: G.PlayerView[] = this.players.list.map(({ id, color, x, y, angle, go, life, cooldown, charge, gas, aim, reload, lives, kills, shield }) => ({ id, color, x, y, angle, go, life, cooldown, charge, gas, aim, reload, lives, kills, shield }));
+    const { settings, gas: cloud } = this, full = (b: G.BombView) => (b.ghost ? G.LOB_FUSE : settings.fuse), shout = settings.time - G.SHOUT;
+    const players: G.PlayerView[] = this.players.list.map(({ id, color, x, y, angle, go, life, cooldown, charge, gas, aim, reload, lives, kills, shield }) => ({
+      id, color, x: round(x), y: round(y), angle: round(angle), go: round(go), life, cooldown: near(cooldown), charge, gas: near(gas),
+      aim: round(aim), reload: near(reload), lives, kills, shield: near(shield, (a, b) => a < G.BLINK === b < G.BLINK),
+    }));
     const view: G.View = {
-      time: this.time, clock: this.ctx.music.now(), phase: this.phase.name, left: this.phase.left, winner: this.winner, solo: this.size === 1,
-      players, bombs: this.bombs.map(({ owner, ...b }) => b), lobs: this.lobs.map(({ owner, ...l }) => l), shots: this.shots.map(({ owner, armed, ...s }) => s), gas: this.gas, events: this.events.take(),
+      time: Math.round(this.time / TICK) * TICK, clock: round(this.ctx.music.now()), phase: this.phase.name,
+      left: near(this.phase.left, (a, b) => a > shout === b > shout), winner: this.winner, solo: this.size === 1, players,
+      bombs: this.bombs.map(({ owner, ...b }) => ({ ...b, fuse: near(b.fuse, (x, y) => same(G.fuseLook(x, full(b)), G.fuseLook(y, full(b)))) })),
+      lobs: this.lobs.map(({ owner, ...l }) => ({ ...l, from: { x: round(l.from.x), y: round(l.from.y) } })),
+      shots: this.shots.map(({ owner, armed, ...s }) => s), gas: cloud && { ...cloud, radius: near(cloud.radius), wait: near(cloud.wait) }, events: this.events.take(),
       ...(this.mapDirty ? { map: { w: this.grid.W, h: this.grid.H, cells: this.map } } : {}),
     };
     this.mapDirty = false;
     return view;
   }
   watch() { this.mapDirty = true; }
-  viewFor(id: number): G.Own { return { ack: this.players.find(id)?.inbox.ack ?? 0 }; }
+  viewFor(id: number): G.Own {
+    const p = this.players.find(id), moving = p?.life === 'alive' || p?.life === 'ghost';
+    return { ack: p?.inbox.ack ?? 0, me: p && moving ? { x: p.x, y: p.y, angle: p.angle, go: p.go, reload: p.reload } : null };
+  }
 }
 
-export const boomParty = G.GAME.server({ input: read, start: ctx => new BoomMatch(ctx) });
+/**
+ * `v` to the thousandth, or the next one up or down when that would take it past a whole number or change what `same` says.
+ * So a countdown shown in whole seconds, or tested against 0, changes on the very tick it did.
+ */
+export function near(v: number, same = (_a: number, _b: number) => true) {
+  const k = Math.round(v * 1000);
+  for (const c of [k, k + 1, k - 1]) {
+    const r = c / 1000;
+    if (Math.floor(r) === Math.floor(v) && Math.ceil(r) === Math.ceil(v) && same(r, v)) return r;
+  }
+  return v;
+}
+const same = (a: ReturnType<typeof G.fuseLook>, b: ReturnType<typeof G.fuseLook>) => a.hot === b.hot && a.spark === b.spark && a.lit === b.lit;
+
+export const boomParty = G.GAME.server({ input: read, start: ctx => new BoomMatch(ctx), wire: G.wire });

@@ -13,7 +13,20 @@ const BREAK = `(() => {
   wrap(C, 'setTransform', (_, g) => { if (g.canvas.closest?.('#howto')) trip('pictures'); });
   wrap(C, 'setLineDash', ([dash], g) => { if (!dash.length || !g.canvas.closest?.('#stage')) return; trip('frame'); window.drawings++; }); // once a frame, at the map's edge
   wrap(WebSocket.prototype, 'send', ([m]) => { if (parse(m).t === 'input') trip('tick'); });
-  JSON.parse = (...a) => { const m = parse(...a); if (m?.t === 'view' && broken.view > 0) { broken.view--; m.view = new Proxy({}, { get() { throw new Error('injected view'); } }); } return m; };
+  // A view that throws when read, whole or as a change. What comes after a broken one can't be built on it, so the change after
+  // it is made to look out of step, and the page asks for everything again.
+  let after = false;
+  JSON.parse = (...a) => {
+    const m = parse(...a);
+    if (m?.t !== 'view' && m?.t !== 'v') return m;
+    if (broken.view > 0) {
+      broken.view--; after = true;
+      const bad = new Proxy({ x: 0 }, { get() { throw new Error('injected view'); } });
+      if (m.t === 'view') m.view = bad; else m.d = [bad];
+    } else if (after && m.t === 'v') { after = false; m.n = -1; }
+    else if (m.t === 'view') after = false;
+    return m;
+  };
 })()`;
 const GAME = 'Boom Party';
 const set = (g: Guest, piece: Piece, times: number) => g.page.evaluate(([p, n]) => { (window as any).broken[p] = n; }, [piece, times] as const);

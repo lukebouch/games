@@ -1,5 +1,6 @@
 // The editor as it is now: the doc and its undo, the one shared build of it, what is on screen, and what is wrong. Everything on the page reads this and changes it through it.
-import { faults, type Level, type Placed } from '../level.ts';
+import type { Level, Placed } from '../level.ts';
+import { faults } from '../faults.ts';
 import { pieceOf, type Piece } from '../pieces/index.ts';
 import { groundAt } from '../world.ts';
 import { History, select, type Doc } from './doc.ts';

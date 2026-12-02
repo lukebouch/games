@@ -233,6 +233,25 @@ export function viewsAreSound(p: Profile) {
     toPlay(p, t); plays(p, t, 4); everyoneSees(t);
   }
 }
+/**
+ * A game whose views travel in another shape can unpack what it packs, and each view comes back as JSON has it, key order
+ * included, with nothing either was given changed. Nothing to keep for any other game.
+ */
+export function unpacks(p: Profile) {
+  const w = p.game.wire;
+  if (!w) return;
+  assert.equal(typeof w.pack, 'function', `${at(p)} has no pack`); assert.equal(typeof w.unpack, 'function', `${at(p)} packs its views but can't unpack them`);
+  const t = start(p, max(p), p.robots);
+  const check = (v: unknown) => {
+    const was = JSON.stringify(v), sent = JSON.stringify(w.pack(v)), got = JSON.parse(sent);
+    assert.equal(JSON.stringify(v), was, `${at(p)}: pack changed the view`);
+    assert.equal(JSON.stringify(w.unpack(got)), was, `${at(p)}: unpacked`);
+    assert.equal(JSON.stringify(got), sent, `${at(p)}: unpack changed what it was sent`);
+  };
+  check(t.view()); toPlay(p, t);
+  for (let i = 0; i < 8; i++) { plays(p, t, 2); check(t.view()); }
+  t.join(); check(t.view()); check(t.watch().view);
+}
 /** A spectator is sent the same things as everyone else, and nothing only one player knows. */
 export function spectatorsSee(p: Profile) {
   const t = start(p, 3), first = Object.keys(t.view());

@@ -4,6 +4,7 @@ import * as P from './physics.ts';
 import { GAP, LEAD, Trail, falling, lengthOf, nearest } from './line.ts';
 import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
+import { wire } from './wire.ts';
 import { FLIGHTS } from './music.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -314,4 +315,4 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 }
 
-export const hungOutToDry = G.GAME.server({ input: read, start: ctx => new HungOutToDryMatch(ctx) });
+export const hungOutToDry = G.GAME.server({ input: read, start: ctx => new HungOutToDryMatch(ctx), wire });

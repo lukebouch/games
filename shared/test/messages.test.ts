@@ -15,7 +15,8 @@ test('what only the room or a game can judge arrives as it was', () => {
     assert.deepEqual(say({ t: 'set', key: v, value: v }), { t: 'set', key: v, value: v });
     assert.deepEqual(say({ t: 'host', id: v }), { t: 'host', id: v });
   }
-  for (const t of ['start', 'reset', 'setup', 'leave', 'pick', 'set', 'host']) assert.equal(say({ t })?.t, t);
+  for (const t of ['start', 'reset', 'setup', 'leave', 'resync', 'pick', 'set', 'host']) assert.equal(say({ t })?.t, t);
+  assert.deepEqual(say({ t: 'resync', n: 3 }), { t: 'resync' });
   for (const match of [undefined, null, '1', 0.5]) assert.equal(say({ t: 'input', match, data: 1 }), null); // such as from an older page
 });
 test('calls are read, and what sets them up is not too long', () => {

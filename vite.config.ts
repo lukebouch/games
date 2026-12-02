@@ -55,7 +55,8 @@ const chunkList: Plugin = {
       const entry = all(chunks.find(c => c.isEntry)!), assets = [...entry].flatMap(c => [...meta(c).importedAssets]);
       const list = Object.fromEntries(chunks.filter(c => c.isDynamicEntry && c.facadeModuleId).map(c => {
         const files = [...all(c)].filter(d => !entry.has(d)).flatMap(d => [d.fileName, ...meta(d).importedCss, ...meta(d).importedAssets]);
-        return [relative(root, c.facadeModuleId!), [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3)$/.test(f))];
+        // Songs and data a game fetches itself, when it wants them.
+        return [relative(root, c.facadeModuleId!), [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json)$/.test(f))];
       }));
       return [
         ...assets.filter(a => a.endsWith('.woff2')).map(href => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: './' + href }, injectTo: 'head' as const })),
@@ -69,7 +70,7 @@ const chunkList: Plugin = {
 const precompress: Plugin = {
   name: 'precompress', apply: 'build',
   async writeBundle({ dir }) {
-    for (const f of await readdir(dir!, { recursive: true })) if (/\.(js|css|html|svg)$/.test(f)) {
+    for (const f of await readdir(dir!, { recursive: true })) if (/\.(js|css|html|svg|json)$/.test(f)) {
       const at = join(dir!, f), raw = await readFile(at);
       await Promise.all([writeFile(at + '.br', brotliCompressSync(raw)), writeFile(at + '.gz', gzipSync(raw, { level: 9 }))]);
     }
@@ -87,10 +88,11 @@ let id = '';
 /**
  * Tells the page which build it is, and leaves the same where the server reads it (shared/server/web.ts). Nobody is served that file.
  * Also when it was built, which the lobby shows as when the games were last updated. Docker reuses a build whose files haven't changed, so a deploy without changes keeps its time.
+ * BUILT_AT pins that time, so that two builds of the same files are the same to the byte (scripts/bytes.ts).
  */
 const build: Plugin = {
   name: 'build-id',
-  async config(_config, { command }) { id = command === 'build' ? await buildId() : ''; return { define: { __BUILD__: JSON.stringify(id), __BUILT__: JSON.stringify(command === 'build' ? Date.now() : 0) } }; },
+  async config(_config, { command }) { id = command === 'build' ? await buildId() : ''; return { define: { __BUILD__: JSON.stringify(id), __BUILT__: JSON.stringify(command === 'build' ? Number(process.env.BUILT_AT || Date.now()) : 0) } }; },
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'build.txt', source: id }); },
 };
 
@@ -101,6 +103,8 @@ export default defineConfig({
   plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build],
   build: {
     outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
+    // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.
+    modulePreload: false,
     // Named after the game it is for.
     rolldownOptions: { output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
   },

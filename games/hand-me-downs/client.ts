@@ -10,6 +10,7 @@ import { RIDES, stats } from './rides.ts';
 import { INK, grow, makeEye, paintSky, paintWorld, type Eye, type Item, type Land } from './scene.ts';
 import { tracks } from './tracks/index.ts';
 import { tutorial } from './tutorial.ts';
+import { wire } from './wire.ts';
 import art from './art.svg';
 import { COLORS } from '../../shared/protocol.ts';
 import * as A from '../../shared/client/audio.ts';
@@ -338,4 +339,4 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   return { view, tick, frame };
 }
 
-export const handMeDowns = G.GAME.client({ art, tutorial, open });
+export const handMeDowns = G.GAME.client({ art, tutorial, open, wire });

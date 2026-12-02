@@ -2,7 +2,8 @@
 import * as G from './rules.ts';
 import * as N from './nav.ts';
 import * as P from './physics.ts';
-import { buildLevel, faults, pieceFaults, type Level } from './level.ts';
+import { buildLevel, type Level } from './level.ts';
+import { faults, pieceFaults } from './faults.ts';
 import { groundAt, isLarge, lieAt, nearBase, overlaps, sees, type Spawn, type World } from './world.ts';
 
 /** Which check found a problem, in the order they run. */

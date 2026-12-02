@@ -10,6 +10,7 @@ import { deliver } from '../../kit/game.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import { Music } from '../../shared/server/music.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
+import { listen } from '../../shared/client/views.ts';
 
 function setup(n: number, change: Partial<G.Settings> = {}, seed = 7) {
   const people = Array.from({ length: n }).map((_, i) => ({ id: i + 1, name: 'p' + i, color: i, connected: true }));
@@ -484,7 +485,7 @@ test('a latecomer with no bot to replace starts at the surface', () => {
   assert.ok(m.find(7)!.body.y < M.SKY);
 });
 test('through a real room, alone, to a result', () => {
-  const room = new Room('TST', [lastCageUp]), got: any[] = [], p = room.join('Ann', 't', s => got.push(JSON.parse(s))) as Player;
+  const room = new Room('TST', [lastCageUp]), got: any[] = [], p = room.join('Ann', 't', listen(m => got.push(m))) as Player;
   room.pick(p, 'last-cage-up'); room.start(p);
   for (let i = 0; i < 60 * 6; i++) room.tick();
   const views = got.filter(v => v.t === 'view');

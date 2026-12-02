@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Kit } from './kit.ts';
-import { GROUPS, PIECES } from './pieces/index.ts';
+import { PIECES } from './pieces/index.ts';
+import { GROUPS } from './pieces/groups.ts';
 
 for (const p of PIECES) test(`${p.name} builds, at every end of every number and with every choice`, () => {
   const build = (v?: Record<string, unknown>) => { const k = new Kit({ name: p.name, w: 100, d: 100 }); p.build(k, v); if (p.id !== 'hill-zone') k.zone(40, 0, 40, 3, 3); return k.done(); };

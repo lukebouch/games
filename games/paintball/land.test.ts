@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bake } from './bake.ts';
 import { countryOf, vistaOf } from './land.ts';
-import { buildLevel, faults, type Level } from './level.ts';
+import { buildLevel, type Level } from './level.ts';
+import { faults } from './faults.ts';
 import { PLACES, type Surroundings } from './surroundings.ts';
 import { read, write } from './editor/text.ts';
 

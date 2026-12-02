@@ -1,11 +1,48 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { Tracker } from '../delta.ts';
 import { quiet, type Log } from './log.ts';
 
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number };
 export type Spectator = { send: (s: string) => void; close: () => void };
+
+/** How often a browser's resync is honoured at most, in broadcasts: once a second. */
+const RESYNC = 30;
+/** What one browser has been sent of a match. */
+type Seen = {
+  /** The count of the last view it was sent. Only if that was the one before is it sent a change; -1 sends the next whole. */
+  at: number;
+  /** Whether it was sent a change since its last whole view: only then can it be out of step. */
+  changed: boolean;
+  /** When a resync of its was last honoured, and whether another waits for a second to have passed since. */
+  asked: number; waits: boolean;
+};
+const unseen = (): Seen => ({ at: -1, changed: false, asked: -RESYNC, waits: false });
+
+/**
+ * What one match has sent: the view as it was last (in its game's wire shape, if it has one), each player's own (one for all
+ * spectators, who are sent the same), and what each has been sent. Only someone sent the one before gets a change: everyone
+ * else gets everything.
+ */
+class Sent {
+  readonly match: Match;
+  /** Its game's, if its views travel in another shape. */
+  readonly wire: Wire | undefined;
+  count = 0;
+  readonly view = new Tracker();
+  readonly players = new WeakMap<Player, Seen & { own: Tracker }>();
+  readonly watchers = new Tracker();
+  readonly spectators = new WeakMap<Spectator, Seen>();
+  constructor(match: Match, wire: Wire | undefined) { this.match = match; this.wire = wire; }
+  /** Whether they are sent the next view whole, a resync that has waited long enough included. */
+  behind(r: Seen | undefined) {
+    if (!r) return true;
+    if (r.waits && this.count - r.asked >= RESYNC) { r.waits = false; r.asked = this.count; r.at = -1; }
+    return r.at !== this.count - 1;
+  }
+}
 
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
@@ -26,6 +63,7 @@ export class Room {
   private seated = new Set<number>();
   private seats = 0;
   private dirty = true;
+  private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
   private log: Log;
@@ -48,7 +86,11 @@ export class Room {
     if (!back && this.players.length >= MAX_PLAYERS) return 'That room is full.';
     const used = this.players.map(p => p.color);
     const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, connected: true, gone: 0 };
-    if (back) Object.assign(back, { send, connected: true, gone: 0, name, voice: 0 });
+    if (back) {
+      Object.assign(back, { send, connected: true, gone: 0, name, voice: 0 });
+      const r = this.sent?.players.get(back);
+      if (r) r.at = -1; // on another socket, so it has nothing to build on
+    }
     else this.players.push(p);
     if (!this.players.some(q => q.id === this.host)) this.host = p.id;
     if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
@@ -71,13 +113,22 @@ export class Room {
     return null;
   }
   unwatch(s: Spectator) { if (this.spectators.delete(s)) this.dirty = true; }
+  /**
+   * Their browser lost track of the views, so the next is sent whole: unless it can't have, never having been sent a change
+   * since its last whole view, and at most once a second, a later one waiting for its turn. Asking costs a whole view.
+   */
+  resync(who: Player | Spectator) {
+    const sent = this.sent, r = sent?.players.get(who as Player) ?? sent?.spectators.get(who as Spectator);
+    if (!sent || !r || !r.changed || r.at < 0) return;
+    if (sent.count + 1 - r.asked >= RESYNC) { r.asked = sent.count + 1; r.at = -1; r.waits = false; } else r.waits = true;
+  }
 
   /** `picks` are the host's remembered settings, used the first time this room opens the game. */
   pick(p: Player, id: unknown, picks?: unknown) {
     if (p.id !== this.host || this.phase === 'match') return;
     const game = this.games.find(g => g.info.id === id);
     if (!game && id !== '') return;
-    this.game = game ?? null; this.match = null; this.phase = game ? 'setup' : 'pick';
+    this.game = game ?? null; this.match = this.sent = null; this.phase = game ? 'setup' : 'pick';
     if (game && !this.saved.has(game.info.id)) this.saved.set(game.info.id, { ...defaultsOf(game.info.settings), ...cleanSettings(game.info.settings, picks) });
     this.dirty = true;
   }
@@ -101,6 +152,7 @@ export class Room {
     // Those away keep a seat too while there is one, as they always have; those here come first.
     this.seated = new Set(); this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
+    this.sent = null;
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
     this.phase = 'match'; this.matches++; this.began = this.ticks;
     this.dirty = true;
@@ -128,7 +180,7 @@ export class Room {
   toSetup(p: Player) {
     if (p.id !== this.host || (this.phase !== 'match' && this.phase !== 'ended')) return;
     if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); } // once ended, lobby music is already on
-    this.phase = 'setup'; this.match = null;
+    this.phase = 'setup'; this.match = this.sent = null;
     this.dirty = true;
   }
 
@@ -192,11 +244,37 @@ export class Room {
       for (const s of this.spectators) s.send(msg);
       this.dirty = this.music.dirty = false;
     }
-    if (!this.match) return;
-    const view = this.match.view();
-    for (const p of this.players) p.send?.(JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(this.seated.has(p.id) ? p.id : SPECTATOR) ?? null } satisfies ServerMsg));
+    const m = this.match;
+    if (!m) return;
+    if (this.sent?.match !== m) this.sent = new Sent(m, this.game!.wire);
+    const sent = this.sent, count = ++sent.count, n = count % 10, made = m.view(), view = sent.wire ? sent.wire.pack(made) : made;
+    // Anyone sent it whole has it as it is now, before any viewFor, which may change what it holds.
+    let whole = '';
+    for (const p of this.players) if (p.send && sent.behind(sent.players.get(p))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
+    if (!whole) for (const s of this.spectators) if (sent.behind(sent.spectators.get(s))) { whole = `{"t":"view","n":${n},"view":${JSON.stringify(view) ?? 'null'},"own":`; break; }
+    // The change is written once, and put together for each.
+    const d = sent.view.update(view), change = `{"t":"v","n":${n}` + (d === undefined ? '' : `,"d":${d}`);
+    for (const p of this.players) {
+      const send = p.send;
+      if (!send) continue;
+      const own = m.viewFor?.(this.seated.has(p.id) ? p.id : SPECTATOR) ?? null;
+      let r = sent.players.get(p);
+      if (!r) sent.players.set(p, r = { ...unseen(), own: new Tracker() });
+      const behind = sent.behind(r), o = r.own.update(own);
+      r.at = count; r.changed = !behind; // before sending, so that a resync it brings about stands
+      if (behind) r.waits = false;
+      send(behind ? whole + (JSON.stringify(own) ?? 'null') + '}' : o === undefined ? change + '}' : `${change},"o":${o}}`);
+    }
     if (!this.spectators.size) return;
-    const seen = JSON.stringify({ t: 'view', view, own: this.match.viewFor?.(SPECTATOR) ?? null } satisfies ServerMsg);
-    for (const s of this.spectators) s.send(seen);
+    const own = m.viewFor?.(SPECTATOR) ?? null, o = sent.watchers.update(own), told = o === undefined ? change + '}' : `${change},"o":${o}}`;
+    let anew = '';
+    for (const s of this.spectators) {
+      let r = sent.spectators.get(s);
+      if (!r) sent.spectators.set(s, r = unseen());
+      const behind = sent.behind(r);
+      r.at = count; r.changed = !behind;
+      if (behind) r.waits = false;
+      s.send(behind ? (anew ||= whole + (JSON.stringify(own) ?? 'null') + '}') : told);
+    }
   }
 }

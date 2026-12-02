@@ -1,4 +1,4 @@
-import type { GameInfo, Person, Settings } from '../protocol.ts';
+import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /** What the platform gives a game while it is on screen. */
@@ -39,6 +39,8 @@ export type ClientGame = {
   /** How to play with these settings. */
   tutorial(settings: Settings): Tutorial;
   open(ctx: GameContext): GameScreen;
+  /** How its views travel, if not as they are: the screen is handed each one unpacked. The same as its server half's. */
+  wire?: Wire;
 };
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {

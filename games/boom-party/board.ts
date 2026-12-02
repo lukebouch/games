@@ -48,8 +48,7 @@ export function paintTank(g: Ctx, p: Pick<G.PlayerView, 'id' | 'color' | 'life' 
 /** `fuse` seconds left of `full`. */
 export function paintBomb(g: Ctx, x: number, y: number, fuse: number, full: number, ghost: boolean, color: number, scale = 1) {
   const { box, disc, ring, pixels } = pen(g);
-  const hot = Math.sin((fuse * fuse * -6 + fuse * 2) * 4) > 0.2 || fuse < 0.2;
-  const left = fuse / full, c = COLORS[color];
+  const { hot, spark, lit } = G.fuseLook(fuse, full), left = fuse / full, c = COLORS[color];
   g.save(); g.translate(x, y); g.scale(scale, scale);
   if (ghost) {
     // A skull ball; the dashed ring is the fuse left.
@@ -60,8 +59,8 @@ export function paintBomb(g: Ctx, x: number, y: number, fuse: number, full: numb
   } else {
     // A pixel bomb; the bar underneath is the fuse left.
     pixels(['........y...', '.......f....', '......f.....', '....kkkk....', '...kkkkkk...', '..kkwkkkkk..', '..kwkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..', '...kkkkkk...', '....kkkk....', '............'],
-      { k: hot ? KRAFT : c, w: hot ? '#fff' : shade(c, 0.5), f: '#c9a36a', y: Math.floor(fuse * 10) % 2 ? '#f2c230' : '#fff' }, 0.84);
-    for (let i = 0; i < 8; i++) box(-0.28 + i * 0.07, 0.37, 0.06, 0.06, i < left * 8 ? '#f2c230' : '#3a3a3a');
+      { k: hot ? KRAFT : c, w: hot ? '#fff' : shade(c, 0.5), f: '#c9a36a', y: spark ? '#f2c230' : '#fff' }, 0.84);
+    for (let i = 0; i < 8; i++) box(-0.28 + i * 0.07, 0.37, 0.06, 0.06, i < lit ? '#f2c230' : '#3a3a3a');
   }
   g.restore();
 }

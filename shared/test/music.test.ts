@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../music.ts';
 import { TRACKS } from '../songs.ts';
+import { Music, clock } from '../server/music.ts';
 
 const MODES: M.Mode[] = ['lobby', 'stroll', 'countdown', 'battle', 'duel', 'hurry', 'champ', 'draw'];
 test('every seed gives playable notes, and joining late gives the same notes', () => {
@@ -34,4 +35,19 @@ test('a song keeps its place and key through every change of tempo', () => {
     assert.ok(M.stepLen(duel) < M.stepLen(c));
     assert.equal(M.chordTone(duel, start, 0), M.chordTone(c, start + 1e-6, 0));
   }
+});
+test('the room\'s clock is to the millisecond, never goes back, and moves with the clock it was given', () => {
+  const decimals = (t: number) => (String(t).split('.')[1] ?? '').length;
+  let t = 1234.5678901234567;
+  const music = new Music(() => t), seen: number[] = [];
+  for (let i = 0; i < 5000; i++, t += 1 / 60 + (i % 7) * 1e-5) seen.push(music.now());
+  for (const [i, s] of seen.entries()) {
+    assert.ok(decimals(s) <= 3, String(s));
+    if (i) assert.ok(s - seen[i - 1] >= 1 / 60 - 0.0011, `${seen[i - 1]} → ${s}`);
+  }
+  for (const step of [0.001, 0.0015, 0.25]) { t = 99.9994; const a = music.now(); t += step; assert.ok(music.now() > a, `${step}`); }
+  const real = Array.from({ length: 200 }, clock);
+  for (const [i, s] of real.entries()) { assert.ok(decimals(s) <= 3, String(s)); if (i) assert.ok(s >= real[i - 1]); }
+  const a = clock(), until = performance.now() + 2; while (performance.now() < until);
+  assert.ok(clock() > a);
 });

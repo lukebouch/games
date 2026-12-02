@@ -71,14 +71,16 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
 
   const nameOf = (id: number) => (isRobot(id) ? robotName(G.ROBOTS, id) : ctx.players().find(p => p.id === id)?.name ?? '');
 
-  function view(m: G.View, own: { ack: number }) {
+  function view(m: G.View, own: G.Own) {
     const now = performance.now() / 1000, room = ctx.players();
     if (m.map) {
       map = m.map.cells;
       if (grid.W !== m.map.w || grid.H !== m.map.h) grid = G.makeGrid(m.map.w, m.map.h);
       gasDist = m.gas ? grid.gasDistances(map, m.gas.center) : [];
     }
-    snap = { ...m, players: m.players.map(p => { const who = room.find(q => q.id === p.id); return { ...p, name: nameOf(p.id), connected: isRobot(p.id) || !!who?.connected }; }) };
+    // Your own tank as the match has it, not to the thousandth, since it is what you are predicted from.
+    const exact = (p: G.PlayerView) => (p.id === myId && own.me ? { ...p, ...own.me } : p);
+    snap = { ...m, players: m.players.map(p => { const who = room.find(q => q.id === p.id); return { ...exact(p), name: nameOf(p.id), connected: isRobot(p.id) || !!who?.connected }; }) };
     timeline.push(snap, now);
     for (const e of m.events) onEvent(e, now, m);
     reconcile(snap, own.ack);
@@ -155,7 +157,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const over = s.phase === 'over' && s.left === 0; // the platform's result panel takes over
     ctx.banner(s.phase === 'countdown' ? String(Math.max(1, t))
       : s.phase === 'over' && !over ? (win ? `${win.name} wins!` : s.solo ? 'Boom! Practice over' : 'Draw!')
-      : s.phase === 'play' && s.left > settings.time - 0.8 ? settings.boxes ? 'DIG!' : 'GO!' : '');
+      : s.phase === 'play' && s.left > settings.time - G.SHOUT ? settings.boxes ? 'DIG!' : 'GO!' : '');
     ctx.stage.dataset.life = me?.life ?? '';
     ctx.hint(!me || over ? '' : choking ? 'You are in the gas! Get back to clear ground.' : me.life === 'alive' ? forDevice(PLAY)
       : me.life === 'ghost' ? (me.cooldown > 0 ? `Next lob in ${Math.ceil(me.cooldown)}` : `You are a ghost. Drive around the rim, hold ${forDevice({ keys: 'Space', pad: 'A', touch: 'the bomb' })} to aim, release to lob.`)
@@ -194,7 +196,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.translate(x, y + (p.life === 'ghost' ? Math.sin(now * 3 + p.id) * 0.08 : 0));
     paintTank(g, p, angle, aim, now, !!settings.turrets, p.id === myId);
     g.globalAlpha = p.connected ? 1 : 0.5;
-    if (p.shield > 0) { disc(0, 0, 0.6, '#8fe3ff33'); ring(0, 0, 0.6, p.shield < 0.6 && Math.floor(now * 8) % 2 ? '#8fe3ff44' : '#8fe3ff', 0.06); }
+    if (p.shield > 0) { disc(0, 0, 0.6, '#8fe3ff33'); ring(0, 0, 0.6, p.shield < G.BLINK && Math.floor(now * 8) % 2 ? '#8fe3ff44' : '#8fe3ff', 0.06); }
     if (p.gas > 0 && p.life === 'alive') { box(-0.42, 0.46, 0.84, 0.16, '#1d1712'); box(-0.38, 0.5, 0.76 * Math.max(0, 1 - p.gas / G.GAS_LIMIT), 0.08, '#d6e04f'); }
     const min = device() === 'touch' ? 9 * stage.dpr : 12;
     labelAt(g, p.name, 0, -0.55, 0.48, { font: 'Courier Prime', edge: INK, thick: 4 / Math.max(min, eye.k * 0.48), min, base: 'alphabetic' });
@@ -349,4 +351,4 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   return { view, tick, frame: draw };
 }
 
-export const boomParty = G.GAME.client({ art, tutorial, open });
+export const boomParty = G.GAME.client({ art, tutorial, open, wire: G.wire });

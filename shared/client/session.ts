@@ -2,6 +2,7 @@
 import { SPECTATOR, type ClientMsg, type RoomView } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
+import { Views, type ViewMsg } from './views.ts';
 
 export type Ports = {
   open: () => Socket;
@@ -55,6 +56,8 @@ export class Session {
   private ports: Ports;
   private hooks: Hooks;
   private link: Connection;
+  /** Made whole here, before anything else may leave one out: each change needs the view before it. */
+  private views = new Views(() => this.send({ t: 'resync' }));
   constructor(ports: Ports, hooks: Hooks) {
     this.ports = ports; this.hooks = hooks;
     this.link = new Connection(ports.open, {
@@ -62,7 +65,8 @@ export class Session {
         : this.spectating ? { t: 'watch', code: this.code } : { t: 'join', name: this.name, code: this.code, token: this.token, back: this.joined }),
       lost: code => this.lost(code),
       heard: {
-        view: m => hooks.view(m.view, m.own),
+        view: m => this.seen(m),
+        v: m => this.seen(m),
         call: m => hooks.call(m.call),
         signal: m => hooks.signal(m.from, m.call, m.data),
         sync: m => ports.clock.sample(m.at, m.clock),
@@ -107,7 +111,12 @@ export class Session {
   tell(notice: string) { this.notice = notice; this.hooks.changed(); }
   sync() { if (this.joined) this.send({ t: 'sync', at: this.ports.now() }); }
 
+  private seen(m: ViewMsg) {
+    const s = this.views.take(m);
+    if (s) this.hooks.view(s.view, s.own);
+  }
   private entered(code: string, notice = '', waiting = false) {
+    this.views.forget();
     this.ports.clock.reset();
     const here = this.link.mark();
     for (let i = 0; i < 8; i++) this.ports.later(() => { if (here()) this.sync(); }, i * 120);

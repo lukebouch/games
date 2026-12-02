@@ -75,7 +75,7 @@ function Export({ ed, done }: { ed: Editor; done(): void }) {
     <h2>Export</h2>
     {faults.length > 0 && <div class="pe-warn" role="alert"><b>This level has {faults.length} fault{faults.length > 1 ? 's' : ''}.</b> It can be saved, but the game’s tests will refuse it until they are fixed:<ul>{faults.slice(0, 5).map((f, i) => <li key={i}>{f}</li>)}{faults.length > 5 && <li>…and {faults.length - 5} more.</li>}</ul></div>}
     {plays && <div class="pe-warn" role="status"><b>It hasn’t passed the check.</b> {plays}</div>}
-    <p>To put it in the game, save it as <code>games/paintball/levels/{name}</code>, list it in <code>games/paintball/maps/index.ts</code>, and run <code>node --test games/paintball/level.test.ts</code>.</p>
+    <p>To put it in the game, save it as <code>games/paintball/levels/{name}</code>, list it in <code>games/paintball/maps/index.ts</code> and <code>files.ts</code> beside it, and run <code>node --test games/paintball/level.test.ts</code>.</p>
     <textarea class="pe-text" rows={14} readOnly spellcheck={false} value={text} onFocus={e => e.currentTarget.select()} />
     <div class="pe-menu"><span role="status">{said}</span><span /><button type="button" onClick={done}>Close</button><button type="button" onClick={download}>Download .json</button><button type="button" class="pe-go" onClick={copy}>Copy</button></div>
   </div>;

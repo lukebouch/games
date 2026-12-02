@@ -85,7 +85,7 @@ const CHECKS: [keyof typeof K, string][] = [
   ['joinsMidMatch', 'takes people who turn up at any point'], ['leavesAndRejoins', 'takes back people who drop out, reload or open another tab'],
   ['removes', 'carries on without people who leave for good'], ['allLeave', 'survives an empty room'], ['everyoneReplaced', 'survives everyone being replaced'],
   ['viewsAreSound', 'sends only sound views, whatever the settings'], ['spectatorsSee', 'shows spectators everything but secrets'],
-  ['robotIds', 'never numbers a robot like a person'], ['colorsDiffer', 'dresses nobody the same'], ['hearsThroughLag', 'hears every input through lag'],
+  ['robotIds', 'never numbers a robot like a person'], ['unpacks', 'gets back each view it packs for the wire'], ['colorsDiffer', 'dresses nobody the same'], ['hearsThroughLag', 'hears every input through lag'],
 ];
 /** What new games start from keeps them too, though it isn't one. */
 const all = [...games, acornRush];

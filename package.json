@@ -15,7 +15,8 @@
     "test:levels": "node --test games/dead-weight/levels.slow.ts",
     "e2e": "playwright test",
     "verify": "npm ci && npm run check && npm run lint && npm test && npm run build && playwright install chromium && npm run e2e",
-    "new": "node scripts/new-game.ts"
+    "new": "node scripts/new-game.ts",
+    "bytes": "node scripts/bytes.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

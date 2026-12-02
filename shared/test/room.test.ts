@@ -5,6 +5,14 @@ import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, type RoomView, type Serv
 import { IDLE, pack } from '../../games/paintball/protocol.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
 import { Room, type Player } from '../server/room.ts';
+import { Views, type Seen } from '../client/views.ts';
+
+/** The views a browser would have made of these messages. */
+function views(got: ServerMsg[]): Seen[] {
+  const v = new Views(() => { throw new Error('out of step'); }), all: Seen[] = [];
+  for (const m of got) if (m.t === 'view' || m.t === 'v') { const s = v.take(m); if (s) all.push(s); }
+  return all;
+}
 
 class Fake implements Match {
   result: string | null = null;
@@ -164,8 +172,7 @@ test('those without a seat watch, and take one when it comes free, in a color th
   assert.ok(!match().calls.some(c => (c as unknown[])[1] === out[0].id));
   room.input(out[0], room.matches, 'x'); assert.ok(!match().calls.some(c => (c as unknown[])[0] === 'input'));
   match().viewFor = id => id; run(0.1);
-  const last = got[ps.indexOf(out[0])].findLast(m => m.t === 'view') as { own: unknown };
-  assert.equal(last.own, SPECTATOR);
+  assert.equal(views(got[ps.indexOf(out[0])]).at(-1)!.own, SPECTATOR);
   // Someone seated leaves for good, and the one watching takes their seat.
   const goer = ps.find(p => p !== a && p.connected && seated().includes(p))!;
   room.leave(goer, true); run(0.1);
@@ -216,7 +223,8 @@ test('spectators see the room and the match but take no part in it', () => {
   assert.equal(room.players.length, 8);
   assert.equal(seen(0).spectators, 1);
   room.pick(a, 'one'); room.start(a); run(0.1);
-  assert.deepEqual(got.at(-1), { t: 'view', view: { v: 1 }, own: null });
+  assert.deepEqual(views(got).at(-1), { view: { v: 1 }, own: null });
+  assert.deepEqual(got.at(-1), { t: 'v', n: 3 }); // nothing changed, but it still comes
   assert.deepEqual((room.match as Fake).calls, []);
   room.unwatch(s); run(0.1);
   const n = got.length; run(0.1);

@@ -1,16 +1,23 @@
 // Drives real browsers against the real server, by what a player can see, and listens in on what the two say to each other.
 import { test as base, expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import type { RoomView } from '../shared/protocol.ts';
+import type { RoomView, Wire } from '../shared/protocol.ts';
+import { Views } from '../shared/client/views.ts';
+import { wire as paintball } from '../games/paintball/protocol.ts';
+import { wire as hungOutToDry } from '../games/hung-out-to-dry/wire.ts';
+import { wire as repoDerby } from '../games/repo-derby/wire.ts';
+import { wire as handMeDowns } from '../games/hand-me-downs/wire.ts';
 
 export { expect };
 type Seen = { view: any; own: any };
+/** The games whose views travel in another shape: what a guest has seen is as the game's screen is handed it. */
+const WIRES: Record<string, Wire> = { paintball, 'hung-out-to-dry': hungOutToDry, 'repo-derby': repoDerby, 'hand-me-downs': handMeDowns };
 /** One person's browser. */
 export type Guest = {
   page: Page; ctx: BrowserContext; name: string;
   /** Their id in the room, 0 until they have one. */
   id: number; code: string;
   room: RoomView | null; last: Seen | null;
-  /** How many views have arrived, and inputs been sent. */
+  /** How many views have been made whole from what arrived, as the page makes them (`last` is the latest), and inputs sent. */
   views: number; inputs: unknown[];
   /** Called with every view. */
   onView: ((s: Seen) => void) | null;
@@ -50,14 +57,21 @@ export const test = base.extend<{ visit: (name?: string, o?: BrowserContextOptio
       g.page.on('console', m => { if (m.type() === 'error') g.problems.push(`${name}: ${m.text()} (${m.location().url})`); });
       g.page.on('websocket', ws => {
         const sock = (g.sock = {}); // what an old one still has to say is of no interest
+        const views = new Views(() => {}); // the page asks for everything itself
         ws.on('framesent', f => { const m = JSON.parse(String(f.payload)); if (m.t === 'input') { g.inputs.push(m.data); if (g.inputs.length > 600) g.inputs.splice(0, 300); } });
         ws.on('framereceived', f => {
           if (g.sock !== sock) return;
           const m = JSON.parse(String(f.payload));
+          if (m.t === 'joined' || m.t === 'watching' || m.t === 'waiting' || m.t === 'tv') views.forget();
           if (m.t === 'joined') { g.id = m.id; g.code = m.code; }
           else if (m.t === 'watching' || m.t === 'waiting') g.code = m.code;
           else if (m.t === 'room') g.room = m.room;
-          else if (m.t === 'view') { g.views++; g.last = { view: m.view, own: m.own }; g.onView?.(g.last); }
+          else if (m.t === 'view' || m.t === 'v') {
+            const made = views.take(m), wire = WIRES[g.room?.game ?? ''];
+            // A new one: what Views keeps is the base for the next change.
+            const seen = made && wire ? { view: wire.unpack(made.view), own: made.own } : made;
+            if (seen) { g.views++; g.last = seen; g.onView?.(seen); }
+          }
         });
       });
       return g;

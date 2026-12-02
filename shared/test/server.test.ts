@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
 import { buildOf } from '../server/web.ts';
+import { Views } from '../client/views.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
 async function serve() {
@@ -175,6 +176,79 @@ test('a TV keeps its code, and shows whichever room a player sends it', { timeou
     const closed = again.next('tv');
     bye.ws.close();
     assert.equal((await closed).tv, code);
+    assert.equal(child.exitCode, null);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});
+
+test('a player or spectator who lost track of the views asks, and is sent the next one whole', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const opened: WebSocket[] = [];
+  const go = async (m: object) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    opened.push(ws);
+    ws.on('message', d => all.push(JSON.parse(String(d))));
+    await once(ws, 'open');
+    ws.send(JSON.stringify(m));
+    /** The next message of that kind from now on, unless `from` says from where. */
+    const next = async (t: string, from = all.length) => { for (;;) { const i = all.findIndex((x, j) => j >= from && x.t === t); if (i >= 0) return all[i]; await new Promise(r => setTimeout(r, 10)); } };
+    return { ws, all, next };
+  };
+  try {
+    const host = await go(join('Host', 'RSY'));
+    await host.next('room');
+    for (const m of [{ t: 'pick', game: 'chess-club' }, { t: 'start' }]) host.ws.send(JSON.stringify(m));
+    const fan = await go({ t: 'watch', code: 'RSY' });
+    for (const p of [host, fan]) {
+      await p.next('view', 0); // the first is whole
+      await p.next('v'); // and then come changes
+      const whole = p.next('view');
+      p.ws.send(JSON.stringify({ t: 'resync' }));
+      assert.equal((await whole).t, 'view');
+    }
+    assert.equal(child.exitCode, null);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});
+
+test('a TV sent from one room to another and back on one socket is sent each room whole first, and never loses step', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const opened: WebSocket[] = [];
+  const go = async (m: object) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    opened.push(ws);
+    ws.on('message', d => all.push(JSON.parse(String(d))));
+    await once(ws, 'open');
+    ws.send(JSON.stringify(m));
+    const next = async (t: string, from = all.length) => { for (;;) { const i = all.findIndex((x, j) => j >= from && x.t === t); if (i >= 0) return all[i]; await new Promise(r => setTimeout(r, 10)); } };
+    return { ws, all, next };
+  };
+  try {
+    const tv = await go({ t: 'tv', key: 'k1', tv: '', code: '' }), code = (await tv.next('tv', 0)).tv;
+    const rooms = await Promise.all([['A', 'TVX', 'chess-club'], ['B', 'TVY', 'repo-derby']].map(async ([name, room, game]) => {
+      const p = await go(join(name, room));
+      await p.next('joined', 0);
+      for (const m of [{ t: 'pick', game }, { t: 'start' }]) p.ws.send(JSON.stringify(m));
+      await p.next('view', 0);
+      return p;
+    }));
+    for (const p of [rooms[0], rooms[1], rooms[0], rooms[1]]) {
+      const from = tv.all.length;
+      p.ws.send(JSON.stringify({ t: 'cast', tv: code }));
+      await tv.next('watching', from);
+      const at = tv.all.findIndex((m, j) => j >= from && m.t === 'watching');
+      // A few changes after it, so that it has settled in.
+      for (let i = 0; i < 3; i++) await tv.next('v');
+      const views = tv.all.slice(at).filter(m => m.t === 'view' || m.t === 'v');
+      assert.equal(views[0].t, 'view');
+      // As the page has them: forgotten on 'watching', then each made whole on the one before. It never has to ask.
+      const decode = new Views(() => assert.fail('asked to resync'));
+      for (const m of views) assert.ok(decode.take(m));
+    }
     assert.equal(child.exitCode, null);
   } finally {
     for (const ws of opened) ws.terminate();

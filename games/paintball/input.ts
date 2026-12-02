@@ -3,7 +3,7 @@ import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH
 import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
-import { WheelKind } from './editor/pointing.ts';
+import { WheelKind } from './wheel.ts';
 import { MOVE, heldOf } from './held.ts';
 import { padReader } from '../../shared/client/pad.ts';
 import { touchButton, touchStick } from '../../shared/client/touch.ts';

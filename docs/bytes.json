@@ -1,0 +1,1518 @@
+{
+  "about": {
+    "run": "3600 ticks (60 s) of a match per game in a real Room, seed 1, from the start of the match. A view goes out every second tick.",
+    "down": "Per seated person in the plan, averaged over them. view: t:'view' messages (whole views) and t:'v' (what changed since the one before). room: t:'room'. other: what main.ts says outside the room (joined, answers to sync). bytesPerSec is UTF-8 bytes over match seconds; mean and p95 are per message.",
+    "deflated": "ws permessage-deflate with context takeover: one raw-deflate stream per recipient (zlib level 6, 15-bit window, memLevel 8), Z_SYNC_FLUSH after every message, trailing 00 00 ff ff dropped. Every message is compressed (no 1 KiB threshold). Payload only, no frame headers.",
+    "lateJoiner": "Someone new joins after the last tick: everything they are sent up to and including their first view, which is whole, and that view alone.",
+    "up": "What the plan's people's browsers write to the socket, as shared/client/wire.ts writes it, including a sync every 2 s. See each game's how for whether it is the real input, a script, or a fixture at the client's rate. resyncs: how many times any of them lost track of the views and asked for a whole one: none, in a healthy run.",
+    "firstLoad": "Brotli bytes (the build's .br files) of js, css, html and svg, and fonts and the manifest as they are. lobby: index.html and what it loads before it is usable. games: what picking one fetches, from the chunks list, with the parts the game loads itself in a match (not the map editor), less what the lobby has. Paintball fetches the level of the map a match is on by itself: its total counts the one the plan plays, and oneOf has each.",
+    "cpu": "µs of room.tick() a tick, broadcast and JSON included, sends stubbed to a counter: the least of 9 runs of 1800 ticks after 1 warm-up, replaying the measured run's inputs. Noisy, and ignored by --check."
+  },
+  "score": {
+    "about": "Raw view and room bytes a second for one player, plus brotli bytes of first load. Phase 1: Paintball (full room) + the lobby + picking Paintball. Phase 2: every game's rate + the lobby + picking every game.",
+    "phase1": 379703.4,
+    "phase2": 1183215.1
+  },
+  "games": {
+    "boom-party": {
+      "how": "1 person with a scripted browser (wanders, fires, drops bombs) and 7 robots: robots fill to 8 tanks at most. 10 lives each, as with 1 life the match is over by 23 s.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "robots": 7,
+        "lives": 10
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 13920.7,
+          "deflatedPerSec": 2967.1,
+          "msgsPerSec": 30,
+          "mean": 464,
+          "p95": 734,
+          "deflatedMean": 98.9,
+          "deflatedP95": 178
+        },
+        "room": {
+          "bytesPerSec": 8.3,
+          "deflatedPerSec": 4.7,
+          "msgsPerSec": 0,
+          "mean": 495,
+          "p95": 495,
+          "deflatedMean": 279,
+          "deflatedP95": 279
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 14.2,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 22.4,
+          "deflatedP95": 40
+        },
+        "total": {
+          "bytesPerSec": 13962.7,
+          "deflatedPerSec": 2986
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 3568,
+        "beforeAndFirstViewDeflated": 1089,
+        "firstView": 2900,
+        "firstViewDeflated": 714
+      },
+      "up": {
+        "bytesPerSec": 5858.3,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
+      }
+    },
+    "paintball": {
+      "how": "4 people with scripted browsers (run at and shoot the nearest enemy, through the real Predictor and packing) and 20 robots on Castle Creek, the large map: all 24 seats, Team Battle, day.",
+      "seats": 24,
+      "people": 4,
+      "settings": {
+        "map": 4,
+        "robots": 23
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 16787.7,
+          "deflatedPerSec": 5194.8,
+          "msgsPerSec": 30,
+          "mean": 559.6,
+          "p95": 844.3,
+          "deflatedMean": 173.2,
+          "deflatedP95": 248.3
+        },
+        "room": {
+          "bytesPerSec": 8.7,
+          "deflatedPerSec": 4.3,
+          "msgsPerSec": 0,
+          "mean": 522,
+          "p95": 522,
+          "deflatedMean": 255.8,
+          "deflatedP95": 255.8
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 18.9,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 29.8,
+          "deflatedP95": 39.5
+        },
+        "total": {
+          "bytesPerSec": 16830.1,
+          "deflatedPerSec": 5218
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 23150,
+        "beforeAndFirstViewDeflated": 5089,
+        "firstView": 22455,
+        "firstViewDeflated": 4741
+      },
+      "up": {
+        "bytesPerSec": 4450.4,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
+      }
+    },
+    "night-shift": {
+      "how": "8 people with scripted browsers (wander, grab, pose and light switches): Night Shift has no robot thieves, only a robot guard for a guard who is away. The first person in turn is the guard.",
+      "seats": 8,
+      "people": 8,
+      "settings": {},
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 5883.5,
+          "deflatedPerSec": 1250.9,
+          "msgsPerSec": 30,
+          "mean": 196.1,
+          "p95": 248.4,
+          "deflatedMean": 41.7,
+          "deflatedP95": 55.1
+        },
+        "room": {
+          "bytesPerSec": 11.8,
+          "deflatedPerSec": 4.7,
+          "msgsPerSec": 0,
+          "mean": 707,
+          "p95": 707,
+          "deflatedMean": 284.6,
+          "deflatedP95": 284.6
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 11.7,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 18.5,
+          "deflatedP95": 38.8
+        },
+        "total": {
+          "bytesPerSec": 5929,
+          "deflatedPerSec": 1267.3
+        }
+      },
+      "lateJoiner": {
+        "seated": false,
+        "beforeAndFirstView": 1519,
+        "beforeAndFirstViewDeflated": 639,
+        "firstView": 641,
+        "firstViewDeflated": 265
+      },
+      "up": {
+        "bytesPerSec": 5509,
+        "msgsPerSec": 55.6,
+        "resyncs": 0
+      }
+    },
+    "dead-weight": {
+      "how": "6 people (every seat) with scripted browsers (wander, grab now and then): Dead Weight has no robots.",
+      "seats": 6,
+      "people": 6,
+      "settings": {},
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 8840.1,
+          "deflatedPerSec": 2389.8,
+          "msgsPerSec": 30,
+          "mean": 294.7,
+          "p95": 435.3,
+          "deflatedMean": 79.7,
+          "deflatedP95": 124.3
+        },
+        "room": {
+          "bytesPerSec": 9.5,
+          "deflatedPerSec": 4.2,
+          "msgsPerSec": 0,
+          "mean": 572,
+          "p95": 572,
+          "deflatedMean": 252.5,
+          "deflatedP95": 252.5
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 12.1,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 19.1,
+          "deflatedP95": 38.7
+        },
+        "total": {
+          "bytesPerSec": 8883.3,
+          "deflatedPerSec": 2406.1
+        }
+      },
+      "lateJoiner": {
+        "seated": false,
+        "beforeAndFirstView": 2119,
+        "beforeAndFirstViewDeflated": 752,
+        "firstView": 1376,
+        "firstViewDeflated": 409
+      },
+      "up": {
+        "bytesPerSec": 3609.8,
+        "msgsPerSec": 56.6,
+        "resyncs": 0
+      }
+    },
+    "pecking-order": {
+      "how": "8 people (every seat) with scripted browsers that steer about and flap: Pecking Order has no robots. Nobody draws in the edit phase, which waits out its time.",
+      "seats": 8,
+      "people": 8,
+      "settings": {},
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 10037.3,
+          "deflatedPerSec": 2258.2,
+          "msgsPerSec": 30,
+          "mean": 334.6,
+          "p95": 654,
+          "deflatedMean": 75.3,
+          "deflatedP95": 154
+        },
+        "room": {
+          "bytesPerSec": 37.6,
+          "deflatedPerSec": 10.8,
+          "msgsPerSec": 0,
+          "mean": 751.3,
+          "p95": 783,
+          "deflatedMean": 216.2,
+          "deflatedP95": 317
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 14.7,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 23.3,
+          "deflatedP95": 38.8
+        },
+        "total": {
+          "bytesPerSec": 10108.6,
+          "deflatedPerSec": 2283.7
+        }
+      },
+      "lateJoiner": {
+        "seated": false,
+        "beforeAndFirstView": 3683,
+        "beforeAndFirstViewDeflated": 1033,
+        "firstView": 2728,
+        "firstViewDeflated": 629
+      },
+      "up": {
+        "bytesPerSec": 2714.2,
+        "msgsPerSec": 35.9,
+        "resyncs": 0
+      }
+    },
+    "divot-derby": {
+      "how": "8 people (every seat) with scripted browsers that putt at the cup, give or take, 1 to 3 s after their ball stops: Divot Derby has no robots.",
+      "seats": 8,
+      "people": 8,
+      "settings": {},
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 4151.2,
+          "deflatedPerSec": 941.9,
+          "msgsPerSec": 30,
+          "mean": 138.4,
+          "p95": 244,
+          "deflatedMean": 31.4,
+          "deflatedP95": 60
+        },
+        "room": {
+          "bytesPerSec": 11.7,
+          "deflatedPerSec": 4.7,
+          "msgsPerSec": 0,
+          "mean": 700,
+          "p95": 700,
+          "deflatedMean": 281.9,
+          "deflatedP95": 281.9
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 11.7,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 18.5,
+          "deflatedP95": 38.8
+        },
+        "total": {
+          "bytesPerSec": 4196.6,
+          "deflatedPerSec": 958.3
+        }
+      },
+      "lateJoiner": {
+        "seated": false,
+        "beforeAndFirstView": 2371,
+        "beforeAndFirstViewDeflated": 699,
+        "firstView": 1500,
+        "firstViewDeflated": 326
+      },
+      "up": {
+        "bytesPerSec": 33.6,
+        "msgsPerSec": 0.8,
+        "resyncs": 0
+      }
+    },
+    "repo-derby": {
+      "how": "1 person whose connection drops at the start, and 7 robot trucks (fill to 8). A person who drops is parked, not driven, so 7 of the 8 trucks race. Up: a fixture at the client's rate, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "bots": 8
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 14598.3,
+          "deflatedPerSec": 5448.6,
+          "msgsPerSec": 30,
+          "mean": 486.6,
+          "p95": 651,
+          "deflatedMean": 181.6,
+          "deflatedP95": 237
+        },
+        "room": {
+          "bytesPerSec": 13.2,
+          "deflatedPerSec": 4.3,
+          "msgsPerSec": 0,
+          "mean": 394.5,
+          "p95": 428,
+          "deflatedMean": 129,
+          "deflatedP95": 225
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 15.2,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 24,
+          "deflatedP95": 40
+        },
+        "total": {
+          "bytesPerSec": 14645.2,
+          "deflatedPerSec": 5468.1
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 3361,
+        "beforeAndFirstViewDeflated": 1110,
+        "firstView": 2760,
+        "firstViewDeflated": 773
+      },
+      "up": {
+        "bytesPerSec": 5415.1,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
+      }
+    },
+    "hand-me-downs": {
+      "how": "1 person who stays connected but sends nothing, and 7 robot cars (fill to 8). Dropping them would have a robot drive their car, but with nobody connected the game hurries every phase on (races of 4 s), so they stay. Up: a fixture at the client's rate, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "fill": 8
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 15668.5,
+          "deflatedPerSec": 4443.4,
+          "msgsPerSec": 30,
+          "mean": 522.3,
+          "p95": 746,
+          "deflatedMean": 148.1,
+          "deflatedP95": 224
+        },
+        "room": {
+          "bytesPerSec": 12.3,
+          "deflatedPerSec": 4.2,
+          "msgsPerSec": 0,
+          "mean": 369.5,
+          "p95": 404,
+          "deflatedMean": 126,
+          "deflatedP95": 209
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 16.2,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 25.6,
+          "deflatedP95": 39
+        },
+        "total": {
+          "bytesPerSec": 15714.5,
+          "deflatedPerSec": 4463.8
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 4342,
+        "beforeAndFirstViewDeflated": 1168,
+        "firstView": 3765,
+        "firstViewDeflated": 832
+      },
+      "up": {
+        "bytesPerSec": 4590,
+        "msgsPerSec": 60.6,
+        "resyncs": 0
+      }
+    },
+    "chess-club": {
+      "how": "1 person who stands up and says they are just watching, so robots play all 4 seats of one Bughouse board pair (a match of robots alone has one table). Up: their two messages, then a move every 7.5 s as a fixture, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {},
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 1958.8,
+          "deflatedPerSec": 202.9,
+          "msgsPerSec": 30,
+          "mean": 65.3,
+          "p95": 63,
+          "deflatedMean": 6.8,
+          "deflatedP95": 8
+        },
+        "room": {
+          "bytesPerSec": 7.3,
+          "deflatedPerSec": 3.9,
+          "msgsPerSec": 0,
+          "mean": 438,
+          "p95": 438,
+          "deflatedMean": 232,
+          "deflatedP95": 232
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 11.6,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 18.2,
+          "deflatedP95": 39
+        },
+        "total": {
+          "bytesPerSec": 1999.8,
+          "deflatedPerSec": 218.4
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 1749,
+        "beforeAndFirstViewDeflated": 782,
+        "firstView": 1138,
+        "firstViewDeflated": 450
+      },
+      "up": {
+        "bytesPerSec": 29.4,
+        "msgsPerSec": 0.8,
+        "resyncs": 0
+      }
+    },
+    "last-cage-up": {
+      "how": "1 person who stays connected but goes quiet, and 7 robots (fill to 8): after 2 quiet seconds a robot digs for them, and they are still sent their view as a connected browser would be. Up: a fixture at the client's rate, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "fill": 8
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 7250.3,
+          "deflatedPerSec": 1625.3,
+          "msgsPerSec": 30,
+          "mean": 241.7,
+          "p95": 551,
+          "deflatedMean": 54.2,
+          "deflatedP95": 136
+        },
+        "room": {
+          "bytesPerSec": 26.2,
+          "deflatedPerSec": 11.9,
+          "msgsPerSec": 0.1,
+          "mean": 393,
+          "p95": 414,
+          "deflatedMean": 178,
+          "deflatedP95": 230
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 11.9,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 18.8,
+          "deflatedP95": 39
+        },
+        "total": {
+          "bytesPerSec": 7310.2,
+          "deflatedPerSec": 1649.1
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 5650,
+        "beforeAndFirstViewDeflated": 1530,
+        "firstView": 5078,
+        "firstViewDeflated": 1206
+      },
+      "up": {
+        "bytesPerSec": 5297.3,
+        "msgsPerSec": 56.6,
+        "resyncs": 0
+      }
+    },
+    "hung-out-to-dry": {
+      "how": "1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client's rate, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "robots": 7
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 10524.7,
+          "deflatedPerSec": 3384.2,
+          "msgsPerSec": 30,
+          "mean": 350.8,
+          "p95": 463,
+          "deflatedMean": 112.8,
+          "deflatedP95": 147
+        },
+        "room": {
+          "bytesPerSec": 6.2,
+          "deflatedPerSec": 3.6,
+          "msgsPerSec": 0,
+          "mean": 371,
+          "p95": 371,
+          "deflatedMean": 214,
+          "deflatedP95": 214
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 12.2,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 19.2,
+          "deflatedP95": 39
+        },
+        "total": {
+          "bytesPerSec": 10564.6,
+          "deflatedPerSec": 3400
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 14263,
+        "beforeAndFirstViewDeflated": 5596,
+        "firstView": 13719,
+        "firstViewDeflated": 5285
+      },
+      "up": {
+        "bytesPerSec": 6122.9,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
+      }
+    },
+    "jailbreak": {
+      "how": "1 person whose connection drops at the start, so a robot plays them, and 7 robots: all 8 seats. Up: a fixture at the client's rate, not fed to the match.",
+      "seats": 8,
+      "people": 1,
+      "settings": {
+        "robots": 7
+      },
+      "endedAtTick": null,
+      "down": {
+        "view": {
+          "bytesPerSec": 13666.2,
+          "deflatedPerSec": 3364.8,
+          "msgsPerSec": 30,
+          "mean": 455.5,
+          "p95": 671,
+          "deflatedMean": 112.2,
+          "deflatedP95": 165
+        },
+        "room": {
+          "bytesPerSec": 6,
+          "deflatedPerSec": 3.5,
+          "msgsPerSec": 0,
+          "mean": 360,
+          "p95": 360,
+          "deflatedMean": 209,
+          "deflatedP95": 209
+        },
+        "other": {
+          "bytesPerSec": 33.7,
+          "deflatedPerSec": 13,
+          "msgsPerSec": 0.6,
+          "mean": 53.2,
+          "p95": 53,
+          "deflatedMean": 20.5,
+          "deflatedP95": 39
+        },
+        "total": {
+          "bytesPerSec": 13705.9,
+          "deflatedPerSec": 3381.3
+        }
+      },
+      "lateJoiner": {
+        "seated": true,
+        "beforeAndFirstView": 4137,
+        "beforeAndFirstViewDeflated": 1002,
+        "firstView": 3604,
+        "firstViewDeflated": 697
+      },
+      "up": {
+        "bytesPerSec": 8682.2,
+        "msgsPerSec": 57.6,
+        "resyncs": 0
+      }
+    }
+  },
+  "paintball": {
+    "fields": [
+      {
+        "field": "view.p",
+        "bytes": 578795,
+        "bytesPerSec": 9646.6,
+        "share": 57.5
+      },
+      {
+        "field": "own.me",
+        "bytes": 155287,
+        "bytesPerSec": 2588.1,
+        "share": 15.4
+      },
+      {
+        "field": "view.{}",
+        "bytes": 52372,
+        "bytesPerSec": 872.9,
+        "share": 5.2
+      },
+      {
+        "field": "message",
+        "bytes": 45008,
+        "bytesPerSec": 750.1,
+        "share": 4.5
+      },
+      {
+        "field": "view.events.[]",
+        "bytes": 42523,
+        "bytesPerSec": 708.7,
+        "share": 4.2
+      },
+      {
+        "field": "own.{}",
+        "bytes": 24185,
+        "bytesPerSec": 403.1,
+        "share": 2.4
+      },
+      {
+        "field": "view.events.at",
+        "bytes": 17296,
+        "bytesPerSec": 288.3,
+        "share": 1.7
+      },
+      {
+        "field": "view.players.[]",
+        "bytes": 17121,
+        "bytesPerSec": 285.4,
+        "share": 1.7
+      },
+      {
+        "field": "view.copter",
+        "bytes": 11627,
+        "bytesPerSec": 193.8,
+        "share": 1.2
+      },
+      {
+        "field": "view.events.v",
+        "bytes": 9353,
+        "bytesPerSec": 155.9,
+        "share": 0.9
+      },
+      {
+        "field": "view.tick",
+        "bytes": 7197,
+        "bytesPerSec": 120,
+        "share": 0.7
+      },
+      {
+        "field": "own.ack",
+        "bytes": 6706,
+        "bytesPerSec": 111.8,
+        "share": 0.7
+      },
+      {
+        "field": "view.left",
+        "bytes": 5405,
+        "bytesPerSec": 90.1,
+        "share": 0.5
+      },
+      {
+        "field": "view.events.e",
+        "bytes": 5256,
+        "bytesPerSec": 87.6,
+        "share": 0.5
+      },
+      {
+        "field": "view.clock",
+        "bytes": 3603,
+        "bytesPerSec": 60.1,
+        "share": 0.4
+      },
+      {
+        "field": "view.events.n",
+        "bytes": 3549,
+        "bytesPerSec": 59.2,
+        "share": 0.4
+      },
+      {
+        "field": "view.players.f",
+        "bytes": 3541,
+        "bytesPerSec": 59,
+        "share": 0.4
+      },
+      {
+        "field": "view.events.id",
+        "bytes": 2862,
+        "bytesPerSec": 47.7,
+        "share": 0.3
+      },
+      {
+        "field": "view.events.b",
+        "bytes": 2518,
+        "bytesPerSec": 42,
+        "share": 0.2
+      },
+      {
+        "field": "view.events.by",
+        "bytes": 1877,
+        "bytesPerSec": 31.3,
+        "share": 0.2
+      },
+      {
+        "field": "view.map",
+        "bytes": 1800,
+        "bytesPerSec": 30,
+        "share": 0.2,
+        "constant": true
+      },
+      {
+        "field": "view.mode",
+        "bytes": 1800,
+        "bytesPerSec": 30,
+        "share": 0.2,
+        "constant": true
+      },
+      {
+        "field": "view.events.tick",
+        "bytes": 1720,
+        "bytesPerSec": 28.7,
+        "share": 0.2
+      },
+      {
+        "field": "view.events.seq",
+        "bytes": 1692,
+        "bytesPerSec": 28.2,
+        "share": 0.2
+      },
+      {
+        "field": "view.events",
+        "bytes": 916,
+        "bytesPerSec": 15.3,
+        "share": 0.1
+      },
+      {
+        "field": "view.events.gun",
+        "bytes": 575,
+        "bytesPerSec": 9.6,
+        "share": 0.1
+      },
+      {
+        "field": "view.events.c",
+        "bytes": 433,
+        "bytesPerSec": 7.2,
+        "share": 0
+      },
+      {
+        "field": "own.shield",
+        "bytes": 385,
+        "bytesPerSec": 6.4,
+        "share": 0
+      },
+      {
+        "field": "own.back",
+        "bytes": 376,
+        "bytesPerSec": 6.3,
+        "share": 0
+      },
+      {
+        "field": "view.events.on",
+        "bytes": 238,
+        "bytesPerSec": 4,
+        "share": 0
+      },
+      {
+        "field": "view.teams",
+        "bytes": 183,
+        "bytesPerSec": 3.1,
+        "share": 0
+      },
+      {
+        "field": "view.players.bot",
+        "bytes": 180,
+        "bytesPerSec": 3,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.style",
+        "bytes": 177,
+        "bytesPerSec": 3,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "own.kit",
+        "bytes": 78,
+        "bytesPerSec": 1.3,
+        "share": 0
+      },
+      {
+        "field": "own.life",
+        "bytes": 78,
+        "bytesPerSec": 1.3,
+        "share": 0
+      },
+      {
+        "field": "own.by",
+        "bytes": 77,
+        "bytesPerSec": 1.3,
+        "share": 0
+      },
+      {
+        "field": "own.gun",
+        "bytes": 77,
+        "bytesPerSec": 1.3,
+        "share": 0
+      },
+      {
+        "field": "view.players.id",
+        "bytes": 55,
+        "bytesPerSec": 0.9,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.outs",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.score",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.splats",
+        "bytes": 48,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.players.life",
+        "bytes": 46,
+        "bytesPerSec": 0.8,
+        "share": 0
+      },
+      {
+        "field": "view.full",
+        "bytes": 44,
+        "bytesPerSec": 0.7,
+        "share": 0
+      },
+      {
+        "field": "view.players.color",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.outfit",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.players.team",
+        "bytes": 24,
+        "bytesPerSec": 0.4,
+        "share": 0,
+        "constant": true
+      },
+      {
+        "field": "view.phase",
+        "bytes": 13,
+        "bytesPerSec": 0.2,
+        "share": 0
+      },
+      {
+        "field": "view.events.safe",
+        "bytes": 12,
+        "bytesPerSec": 0.2,
+        "share": 0
+      },
+      {
+        "field": "view.events.did",
+        "bytes": 6,
+        "bytesPerSec": 0.1,
+        "share": 0
+      },
+      {
+        "field": "own.pick",
+        "bytes": 5,
+        "bytesPerSec": 0.1,
+        "share": 0
+      }
+    ],
+    "runs": {
+      "full": {
+        "how": "4 people with scripted browsers (run at and shoot the nearest enemy, through the real Predictor and packing) and 20 robots on Castle Creek, the large map: all 24 seats, Team Battle, day.",
+        "seats": 24,
+        "people": 4,
+        "settings": {
+          "map": 4,
+          "robots": 23
+        },
+        "endedAtTick": null,
+        "down": {
+          "view": {
+            "bytesPerSec": 16787.7,
+            "deflatedPerSec": 5194.8,
+            "msgsPerSec": 30,
+            "mean": 559.6,
+            "p95": 844.3,
+            "deflatedMean": 173.2,
+            "deflatedP95": 248.3
+          },
+          "room": {
+            "bytesPerSec": 8.7,
+            "deflatedPerSec": 4.3,
+            "msgsPerSec": 0,
+            "mean": 522,
+            "p95": 522,
+            "deflatedMean": 255.8,
+            "deflatedP95": 255.8
+          },
+          "other": {
+            "bytesPerSec": 33.7,
+            "deflatedPerSec": 18.9,
+            "msgsPerSec": 0.6,
+            "mean": 53.2,
+            "p95": 53,
+            "deflatedMean": 29.8,
+            "deflatedP95": 39.5
+          },
+          "total": {
+            "bytesPerSec": 16830.1,
+            "deflatedPerSec": 5218
+          }
+        },
+        "lateJoiner": {
+          "seated": true,
+          "beforeAndFirstView": 23150,
+          "beforeAndFirstViewDeflated": 5089,
+          "firstView": 22455,
+          "firstViewDeflated": 4741
+        },
+        "up": {
+          "bytesPerSec": 4450.4,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
+        }
+      },
+      "minimal": {
+        "how": "1 person with a scripted browser and 1 robot on Old Town: the smallest match with someone to play against.",
+        "seats": 8,
+        "people": 1,
+        "settings": {
+          "map": 0,
+          "robots": 1
+        },
+        "endedAtTick": null,
+        "down": {
+          "view": {
+            "bytesPerSec": 5754.6,
+            "deflatedPerSec": 1867.6,
+            "msgsPerSec": 30,
+            "mean": 191.8,
+            "p95": 300,
+            "deflatedMean": 62.3,
+            "deflatedP95": 103
+          },
+          "room": {
+            "bytesPerSec": 6.2,
+            "deflatedPerSec": 3.6,
+            "msgsPerSec": 0,
+            "mean": 371,
+            "p95": 371,
+            "deflatedMean": 215,
+            "deflatedP95": 215
+          },
+          "other": {
+            "bytesPerSec": 33.7,
+            "deflatedPerSec": 11.9,
+            "msgsPerSec": 0.6,
+            "mean": 53.2,
+            "p95": 53,
+            "deflatedMean": 18.8,
+            "deflatedP95": 39
+          },
+          "total": {
+            "bytesPerSec": 5794.5,
+            "deflatedPerSec": 1883.1
+          }
+        },
+        "lateJoiner": {
+          "seated": true,
+          "beforeAndFirstView": 3764,
+          "beforeAndFirstViewDeflated": 1240,
+          "firstView": 3220,
+          "firstViewDeflated": 923
+        },
+        "up": {
+          "bytesPerSec": 4549.7,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
+        }
+      },
+      "night": {
+        "how": "As full, at night.",
+        "seats": 24,
+        "people": 4,
+        "settings": {
+          "map": 4,
+          "robots": 23,
+          "time": 1
+        },
+        "endedAtTick": null,
+        "down": {
+          "view": {
+            "bytesPerSec": 16732.3,
+            "deflatedPerSec": 5167.8,
+            "msgsPerSec": 30,
+            "mean": 557.7,
+            "p95": 795,
+            "deflatedMean": 172.3,
+            "deflatedP95": 239
+          },
+          "room": {
+            "bytesPerSec": 8.7,
+            "deflatedPerSec": 4.3,
+            "msgsPerSec": 0,
+            "mean": 522,
+            "p95": 522,
+            "deflatedMean": 256.8,
+            "deflatedP95": 256.8
+          },
+          "other": {
+            "bytesPerSec": 33.7,
+            "deflatedPerSec": 18.8,
+            "msgsPerSec": 0.6,
+            "mean": 53.2,
+            "p95": 53,
+            "deflatedMean": 29.7,
+            "deflatedP95": 39.5
+          },
+          "total": {
+            "bytesPerSec": 16774.7,
+            "deflatedPerSec": 5190.9
+          }
+        },
+        "lateJoiner": {
+          "seated": true,
+          "beforeAndFirstView": 23329,
+          "beforeAndFirstViewDeflated": 5256,
+          "firstView": 22634,
+          "firstViewDeflated": 4907
+        },
+        "up": {
+          "bytesPerSec": 4490.5,
+          "msgsPerSec": 60.6,
+          "resyncs": 0
+        }
+      },
+      "spectator": {
+        "how": "As full, with a spectator watching from the start. These are what the spectator is sent.",
+        "down": {
+          "view": {
+            "bytesPerSec": 13517.1,
+            "deflatedPerSec": 3944.3,
+            "msgsPerSec": 30,
+            "mean": 450.6,
+            "p95": 727,
+            "deflatedMean": 131.5,
+            "deflatedP95": 204
+          },
+          "room": {
+            "bytesPerSec": 8.7,
+            "deflatedPerSec": 4.2,
+            "msgsPerSec": 0,
+            "mean": 522,
+            "p95": 522,
+            "deflatedMean": 254,
+            "deflatedP95": 254
+          },
+          "other": {
+            "bytesPerSec": 32.6,
+            "deflatedPerSec": 13.4,
+            "msgsPerSec": 0.6,
+            "mean": 51.4,
+            "p95": 52,
+            "deflatedMean": 21.1,
+            "deflatedP95": 39
+          },
+          "total": {
+            "bytesPerSec": 13558.4,
+            "deflatedPerSec": 3961.9
+          }
+        }
+      }
+    }
+  },
+  "firstLoad": {
+    "lobby": {
+      "files": {
+        "assets/bagel-fat-one-latin-400-normal-CB1T13M1.woff2": 24376,
+        "assets/bricolage-grotesque-latin-400-normal-A6LyuA6R.woff2": 22364,
+        "assets/bricolage-grotesque-latin-700-normal-gtcctNPv.woff2": 22384,
+        "assets/home-3v7zRQVE.webmanifest": 165,
+        "assets/index-JIEJds3A.js": 57939,
+        "assets/index-tMZtkMzA.css": 5385,
+        "index.html": 2003
+      },
+      "total": 134616
+    },
+    "games": {
+      "boom-party": {
+        "parts": [
+          "games/boom-party/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/boom-party-DQXw6_8f.js": 12429,
+          "assets/client-DHhJTfxC.css": 1267,
+          "assets/courier-prime-latin-400-normal-BbyBr73r.woff2": 18640,
+          "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
+          "assets/timeline-D-cr38CW.js": 227,
+          "assets/view-DZfGPtR0.js": 734
+        },
+        "total": 73351
+      },
+      "paintball": {
+        "parts": [
+          "games/paintball/arena.ts",
+          "games/paintball/client.ts"
+        ],
+        "files": {
+          "assets/arena-ZcAGMMUq.js": 23076,
+          "assets/castle-creek-BPfpVHOG.json": 8312,
+          "assets/client-BMx9Nlbs.css": 4632,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/level-C95j6a86.js": 24926,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/night-CFjhiAZJ.js": 25371,
+          "assets/paintball-BYB0DfTv.js": 10979,
+          "assets/protocol-B8UKOzyz.js": 2362,
+          "assets/rig-BAU13Ssi.js": 5231,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/standings-3YdO7u6D.js": 152,
+          "assets/three.module-CnLkKvi6.js": 119597,
+          "assets/timeline-D-cr38CW.js": 227
+        },
+        "total": 228291,
+        "oneOf": {
+          "assets/castle-creek-BPfpVHOG.json": 8312,
+          "assets/fort-paintball-upikv0u8.json": 2718,
+          "assets/midtown-XNUpbYJs.json": 3929,
+          "assets/mill-creek-DsAUhgCw.json": 2774,
+          "assets/old-town-AF5M2tRj.json": 3321,
+          "assets/park-edge-XqHBBvq_.json": 5410,
+          "assets/red-rock-quarry-It_v1ua0.json": 3273
+        }
+      },
+      "night-shift": {
+        "parts": [
+          "games/night-shift/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/client-4gLwTno6.css": 1399,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/night-shift-CdWQhRRE.js": 15117,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/standings-3YdO7u6D.js": 152,
+          "assets/timeline-D-cr38CW.js": 227,
+          "assets/view-DZfGPtR0.js": 734
+        },
+        "total": 26294
+      },
+      "dead-weight": {
+        "parts": [
+          "games/dead-weight/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/client-8dO9woRn.css": 1070,
+          "assets/dead-weight-F4vbKJg6.js": 17657,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/view-DZfGPtR0.js": 734
+        },
+        "total": 28126
+      },
+      "pecking-order": {
+        "parts": [
+          "games/pecking-order/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/ahead-wY7Tg2B3.js": 322,
+          "assets/client-fwiZbOt7.css": 1106,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/pecking-order-D7hCPdZt.js": 20719,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/standings-3YdO7u6D.js": 152
+        },
+        "total": 30964
+      },
+      "divot-derby": {
+        "parts": [
+          "games/divot-derby/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/client-CwtLU5oP.css": 754,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/divot-derby-BTP5u197.js": 16017,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/standings-3YdO7u6D.js": 152,
+          "assets/timeline-D-cr38CW.js": 227,
+          "assets/view-DZfGPtR0.js": 734
+        },
+        "total": 25871
+      },
+      "repo-derby": {
+        "parts": [
+          "games/repo-derby/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/ahead-wY7Tg2B3.js": 322,
+          "assets/client-DCVmTVhv.css": 1014,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/loop-BU4Yv9y1.js": 1027,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/repo-derby-CHCHiqDn.js": 28642,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257
+        },
+        "total": 39785
+      },
+      "hand-me-downs": {
+        "parts": [
+          "games/hand-me-downs/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/ahead-wY7Tg2B3.js": 322,
+          "assets/client-CJ_dNOWB.css": 1981,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/hand-me-downs-B_vaf-LD.js": 30081,
+          "assets/loop-BU4Yv9y1.js": 1027,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/standings-3YdO7u6D.js": 152
+        },
+        "total": 42343
+      },
+      "chess-club": {
+        "parts": [
+          "games/chess-club/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/chess-club-BYmzIRVq.js": 25606,
+          "assets/client-D0DkczJD.css": 5259,
+          "assets/courier-prime-latin-700-normal-D1YCjmaD.woff2": 19348,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213
+        },
+        "total": 55943
+      },
+      "last-cage-up": {
+        "parts": [
+          "games/last-cage-up/client.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/client-CbwQm_lu.css": 4044,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/last-cage-up-D9CWcvXw.js": 33913,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/stage-P1ylxMz0.js": 2257,
+          "assets/standings-3YdO7u6D.js": 152,
+          "assets/stardos-stencil-latin-700-normal-BK95YeTL.woff2": 13836,
+          "assets/timeline-D-cr38CW.js": 227,
+          "assets/view-DZfGPtR0.js": 734
+        },
+        "total": 61571
+      },
+      "hung-out-to-dry": {
+        "parts": [
+          "games/hung-out-to-dry/client.ts",
+          "games/hung-out-to-dry/flight.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/capture-Bd0vBRvI.js": 527,
+          "assets/client-C4XRFC7b.css": 2655,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/flight-C6zfQVNa.js": 21828,
+          "assets/format-COPc3LZt.js": 196,
+          "assets/game-CbGbigED.js": 129,
+          "assets/hung-out-to-dry-DTZWika3.js": 11971,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/standings-3YdO7u6D.js": 152,
+          "assets/three.module-CnLkKvi6.js": 119597,
+          "assets/timeline-D-cr38CW.js": 227
+        },
+        "total": 163480
+      },
+      "jailbreak": {
+        "parts": [
+          "games/jailbreak/client.ts",
+          "games/jailbreak/prison.ts"
+        ],
+        "files": {
+          "assets/actions-7lh5iNwz.js": 2654,
+          "assets/actions-BhTrP53B.css": 443,
+          "assets/ahead-wY7Tg2B3.js": 322,
+          "assets/capture-Bd0vBRvI.js": 527,
+          "assets/client-D0xZj9S1.css": 1977,
+          "assets/device-D4mwOoFX.js": 111,
+          "assets/game-CbGbigED.js": 129,
+          "assets/jailbreak-BdGyFCWt.js": 3651,
+          "assets/math-BzqnTxTS.js": 287,
+          "assets/mount-BCet4o-D.css": 697,
+          "assets/mount-D2fGyG1-.js": 1213,
+          "assets/prison-qjbuWxH1.js": 16733,
+          "assets/robots-DFJxnNyp.js": 115,
+          "assets/smooth-CnMBz3YQ.js": 678,
+          "assets/three.module-CnLkKvi6.js": 119597
+        },
+        "total": 149134
+      }
+    },
+    "paintballMusic": {
+      "about": "Paintball's songs, 5 files for the one a match plays, fetched only with sound on. Not in the totals.",
+      "files": {
+        "assets/covert-1-BsHvEJbo.mp3": 1042772,
+        "assets/covert-2-C-Uao5ZM.mp3": 1407021,
+        "assets/covert-3-a2gCdP8N.mp3": 960471,
+        "assets/covert-4-D40eTUS5.mp3": 1103402,
+        "assets/covert-end-DjH2G1fN.mp3": 94214,
+        "assets/iron-gate-1-Dm8e2hxJ.mp3": 876402,
+        "assets/iron-gate-2-SmaG7bP-.mp3": 1056963,
+        "assets/iron-gate-3-CDexmumP.mp3": 1033831,
+        "assets/iron-gate-4-Cs3N5sVz.mp3": 1206291,
+        "assets/iron-gate-end-DM7YRa08.mp3": 85953,
+        "assets/last-stand-1-Cmqi1C3f.mp3": 1128818,
+        "assets/last-stand-2-rC1etOAm.mp3": 1517375,
+        "assets/last-stand-3-D8Eyf3CG.mp3": 1088005,
+        "assets/last-stand-4-15xC69wS.mp3": 1326320,
+        "assets/last-stand-end-DD2XHzIC.mp3": 77489,
+        "assets/warpath-1-BETah2wj.mp3": 851297,
+        "assets/warpath-2-IoHILHgj.mp3": 1071113,
+        "assets/warpath-3-DrxRJ3Yb.mp3": 972180,
+        "assets/warpath-4-CeL9ZoyO.mp3": 1212669,
+        "assets/warpath-end-DfD0geHp.mp3": 85528
+      }
+    }
+  },
+  "cpu": {
+    "boom-party": 51.9,
+    "paintball": 128.9,
+    "night-shift": 14.9,
+    "dead-weight": 12.2,
+    "pecking-order": 8.3,
+    "divot-derby": 3.5,
+    "repo-derby": 13.5,
+    "hand-me-downs": 16.8,
+    "chess-club": 2.4,
+    "last-cage-up": 46.1,
+    "hung-out-to-dry": 18.2,
+    "jailbreak": 33
+  }
+}

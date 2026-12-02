@@ -17,7 +17,7 @@ const KINDS = [
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('set', { key: raw, value: raw }),
   kind('host', { id: raw }),
-  kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}),
+  kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}), kind('resync', {}),
   kind('call', { on: flag, muted: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
   kind('input', { match: id, data: raw }),

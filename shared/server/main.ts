@@ -139,6 +139,7 @@ wss.on('connection', (ws, req) => {
         { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
     if (m.t === 'sync' && (spectator || tv || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    else if (m.t === 'resync') { if (spectator) room!.resync(spectator); else if (me && room && sockets.get(me) === ws) room.resync(me); }
     else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
     else if (m.t === 'tv' && !me) {

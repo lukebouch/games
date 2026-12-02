@@ -9,6 +9,7 @@ import { tracks } from './tracks/index.ts';
 import { rig, type Rig } from './rig.ts';
 import { Predictor, WRECK, type Ran } from './predict.ts';
 import { tutorial } from './tutorial.ts';
+import { wire } from './wire.ts';
 import art from './art.svg';
 import { COLORS } from '../../shared/protocol.ts';
 import * as A from '../../shared/client/audio.ts';
@@ -318,4 +319,4 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   return { view, tick, frame };
 }
 
-export const repoDerby = G.GAME.client({ art, tutorial, open });
+export const repoDerby = G.GAME.client({ art, tutorial, open, wire });

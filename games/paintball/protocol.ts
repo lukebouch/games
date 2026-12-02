@@ -1,5 +1,6 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
+import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Marker } from './physics.ts';
 import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type Item } from './rules.ts';
 
@@ -182,6 +183,42 @@ export type View = {
   full?: Full;
   /** Who won, decided once, in the "over" phase. Several is a tie. */
   won?: string[];
+};
+/**
+ * A View as it travels: each player without `p`, and every `p` in one list at the end, five numbers a player, for those
+ * ALIVE, in order. While the same players stay alive it stays as long, so one patch says how far each number moved, rather
+ * than one per player who moved. ALIVE says exactly who has a `p`; a view in which it doesn't, or a `p` isn't its player's
+ * last key, travels as it is.
+ */
+export type WireView = Omit<View, 'players'> & { players: Omit<PlayerView, 'p'>[]; p: number[] };
+export const wire: Wire<View> = {
+  pack(v): View | WireView {
+    const players = v.players, n = players.length, list: Omit<PlayerView, 'p'>[] = new Array(n), p: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const pl = players[i], o = {} as Record<string, unknown>;
+      let last = '';
+      for (const k in pl) { if (k !== 'p') o[k] = pl[k as keyof PlayerView]; last = k; }
+      const at = pl.p;
+      if ((at !== undefined) !== !!(pl.f & ALIVE)) return v;
+      if (at !== undefined) { if (last !== 'p' || !Array.isArray(at) || at.length !== 5) return v; p.push(at[0], at[1], at[2], at[3], at[4]); }
+      list[i] = o as Omit<PlayerView, 'p'>;
+    }
+    return { ...v, players: list, p };
+  },
+  unpack(w: View | WireView): View {
+    if (!('p' in w)) return w;
+    const p = w.p, view = {} as Record<string, unknown>;
+    let j = 0;
+    for (const k in w) {
+      if (k === 'p') continue;
+      view[k] = k !== 'players' ? w[k as keyof WireView] : w.players.map(pl => {
+        const o: PlayerView = { ...pl };
+        if (pl.f & ALIVE) { o.p = [p[j], p[j + 1], p[j + 2], p[j + 3], p[j + 4]]; j += 5; }
+        return o;
+      });
+    }
+    return view as View;
+  },
 };
 /** Whether a browser that has seen events up to `seen` already has all of a view's `full`, which may be for somebody else's sake. */
 export const keptUp = (was: View | null, seen: number, v: View) => !!was && !!v.full && v.tick >= was.tick && seen >= v.full.last;

@@ -1,0 +1,2 @@
+// The groups the editor's library shows pieces under, in its order. A match never reads it, so it is kept apart.
+export const GROUPS = ['Buildings', 'Building parts', 'Furniture', 'Walls and forts', 'Getting about', 'Cover and props', 'Nature and rock', 'Landforms', 'Terrain and water', 'Underground', 'Connectors', 'Mine and sewer dressing', 'Lights', 'Landmarks', 'City', 'Gameplay markers'] as const;

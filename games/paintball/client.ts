@@ -5,9 +5,10 @@ import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
 import { GAME, type Settings } from './rules.ts';
-import type { Own, View } from './protocol.ts';
+import { wire, type Own, type View } from './protocol.ts';
 import type { Input } from './wire.ts';
 import { tutorial } from './tutorial.ts';
+import { prefetchLevel } from './maps/fetch.ts';
 import art from './art.svg';
 import type { Context, Screen } from '../../kit/game.ts';
 import { mount } from '../../kit/ui/mount.ts';
@@ -19,8 +20,10 @@ const field = part('games/paintball/arena.ts', (): Promise<Arena> => import('./a
 field.prefetch(); // this game has been picked, so it will be wanted soon
 
 function open(ctx: Context<Settings, Input>): Screen<View, Own> {
-  const card = mount<{ words: string; retry?: boolean }>(ctx.stage, ctx.signal, m => [
-    h('p', null, m.words), m.retry && h(Button, { act: () => void start(), children: 'Try again' }),
+  // The map is the one the settings name, unless they leave it to the server, which then says in the first view.
+  prefetchLevel(ctx.settings.map);
+  const card = mount<{ words: string; retry?: () => void }>(ctx.stage, ctx.signal, m => [
+    h('p', null, m.words), m.retry && h(Button, { act: m.retry, children: 'Try again' }),
   ], { cls: 'pb-load' });
   card.root.role = 'status';
   let screen: Screen<View, Own> | null = null, waiting: [View, Own][] = [], gone = false;
@@ -30,12 +33,12 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
     let arena: Arena;
     try { arena = await field(); } catch (e) {
       console.error(e); reportError('paintball load', e);
-      if (!gone && e instanceof Outdated) card.show({ words: 'The field didn’t load. Reload the page to try again.' }); else if (!gone) card.show({ words: 'The field didn’t load. Check your connection.', retry: true });
+      if (!gone && e instanceof Outdated) card.show({ words: 'The field didn’t load. Reload the page to try again.' }); else if (!gone) card.show({ words: 'The field didn’t load. Check your connection.', retry: () => void start() });
       return;
     }
     if (gone) return;
     try {
-      const s = arena.arena(ctx, words => card.show(words === null ? null : { words }));
+      const s = arena.arena(ctx, (words, retry) => card.show(words === null ? null : { words, retry }));
       replay(waiting, ([v, o]) => s.view(v, o));
       waiting = []; screen = s;
     } catch (e) {
@@ -57,4 +60,6 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   };
 }
 
-export const paintball = GAME.client({ art, tutorial, open });
+// The lobby shows how to play for everyone, with the room's settings, from when the game is chosen and again whenever they change.
+// So that is when the level of the map they name is fetched, along with the field.
+export const paintball = GAME.client({ art, tutorial: s => { prefetchLevel(s.map); return tutorial(s); }, open, wire });

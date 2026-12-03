@@ -33,13 +33,13 @@ const UNDER = [0, -0.13, -0.36] as const;
 
 function handle(r: Rig) { r.push().move(0, -0.07, 0.15).rx(-0.24).box(0.1, 0.26, 0.12, ink, 0, -0.1, 0).pop(); }
 
-/** A tournament marker, with a grip under the barrel, a hopper on top and an air tank for a stock. Of its twenty balls eight are below and twelve over them. */
+/** A tournament marker, with a grip under the barrel, a hopper on top and an air tank for a stock. Of its thirty balls up to twenty show, eight below and twelve over them. */
 export function rifle(r: Rig, c: string, ammo?: number) {
   r.box(0.115, 0.115, 0.14, c, 0, 0.03, -0.8).box(0.09, 0.09, 0.55, STEEL, 0, 0.03, -0.53);
   r.box(0.085, 0.24, 0.085, STEEL, 0, -0.18, -0.2).box(0.16, 0.17, 0.56, ink).box(0.17, 0.05, 0.44, c, 0, 0.02, -0.02);
   handle(r); r.box(0.26, 0.05, 0.36, ink, 0, 0.115, 0.02).box(0.26, 0.17, 0.03, ink, 0, 0.205, -0.145).box(0.03, 0.17, 0.3, ink, 0.115, 0.205, 0.02);
   if (ammo === undefined) r.box(0.2, 0.13, 0.28, c, 0, 0.205, 0.02);
-  else for (let i = 0; i < Math.min(20, ammo); i++) {
+  else for (let i = 0, n = Math.ceil(Math.min(30, ammo) * 20 / 30); i < n; i++) {
     const n = i < 8 ? i : i - 8, x = i < 8 ? (n % 2 - 0.5) * 0.1 : (n % 3 - 1) * 0.068, z = i < 8 ? Math.floor(n / 2) * 0.078 - 0.09 : Math.floor(n / 3) * 0.078 - 0.1;
     r.box(0.06, 0.07, 0.06, (i * 7 + (i >> 2)) % 3 ? c : tint(c, 1.24), x, i < 8 ? 0.175 : 0.24, z);
   }

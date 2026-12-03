@@ -147,7 +147,7 @@ export class Hud {
   readonly root = el('div', 'pb-hud');
   private cross = el('div', 'pb-cross', el('s', ''), el('s', ''), el('s', ''), el('s', ''), el('i', ''));
   private wide = 0;
-  private cells = Array.from({ length: G.HOPPER }, () => el('i', ''));
+  private cells = Array.from({ length: 20 }, () => el('i', ''));
   private count = el('span', '');
   private ammo = el('div', 'pb-ammo', el('div', '', ...this.cells), this.count);
   private scope = el('div', 'pb-scope');

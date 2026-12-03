@@ -22,7 +22,7 @@ const crate = (s: Sketch, x: number, z: number, w = 1.4) => { s.rig.reset().up(w
 const cover = (s: Sketch, x: number, z: number, w: number, d: number, c: string, h = 1.3) => { s.rig.reset().up(w, h, d, c, x, 0, z).up(w + 0.12, 0.14, d + 0.12, C.cream, x, h - 0.02, z); };
 const tree = (s: Sketch, x: number, z: number, k = 1) => { s.rig.reset().up(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', x, 0, z).up(3 * k, 1.6 * k, 3 * k, '#3f9148', x, 2 * k, z).up(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', x, 3.5 * k, z).up(k, 0.8 * k, k, '#66bd5c', x, 4.8 * k, z); };
 const fence = (s: Sketch, z: number) => { for (let x = -14; x <= 14; x += 2.5) s.rig.reset().up(0.25, 1.5, 0.25, C.cream, x, 0, z); for (const y of [0.5, 1.1]) s.rig.reset().up(28, 0.2, 0.1, C.cream, 0, y, z); };
-const HOLD: Hold = { c: BLUE, outfit: 0, ammo: 20, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
+const HOLD: Hold = { c: BLUE, outfit: 0, ammo: G.HOPPER, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
 /** Your own hands, drawn over everything painted so far. */
 const mine = (s: Sketch, h: Partial<Hold>) => { s.paint(); s.eye(0, 0, 0, 0, 0, 62); s.stacked = true; hands(s.rig.reset(), { ...HOLD, ...h }); s.paint(); };
 const cross = (k: Kit, hit = false) => {
@@ -32,7 +32,7 @@ const cross = (k: Kit, hit = false) => {
   if (hit) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.line(x + i * 20, y + j * 20, x + i * 32, y + j * 32, '#fff', 6);
 };
 const blot = (s: Sketch, x: number, y: number, z: number, c: string, seed: number, size = 0.09) => { const r = chance(seed); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i, j) + r() * 1.8 - 0.9 < 3.2) s.rig.reset().box(size, size, 0.02, c, x + i * size, y + j * size, z); };
-const ammoBar = (k: Kit, n: number, c: string) => { for (let i = 0; i < 20; i++) { k.box(26 + i * 17, 500, 13, 34, C.navy); k.box(29 + i * 17, 503, 7, 28, i < n ? c : '#ffffff88'); } k.box(374, 494, 66, 46, C.navy); k.say(String(n), 407, 518, { size: 3.4, edge: null }); };
+const ammoBar = (k: Kit, n: number, c: string) => { for (let i = 0; i < 20; i++) { k.box(26 + i * 17, 500, 13, 34, C.navy); k.box(29 + i * 17, 503, 7, 28, i < Math.ceil(n * 20 / G.HOPPER) ? c : '#ffffff88'); } k.box(374, 494, 66, 46, C.navy); k.say(String(n), 407, 518, { size: 3.4, edge: null }); };
 const pic = (loop: number, at: number, draw: Picture['draw']): Picture => ({ view: VIEW, loop, still: at, draw });
 
 const walk = pic(4, 1.2, (k, t) => {
@@ -53,14 +53,14 @@ const shoot = pic(2.4, 0.75, (k, t) => {
     ground(s); fence(s, -13); tree(s, -7, -11, 1.4); tree(s, 8, -11, 1.2); cover(s, -3.4, -3, 3, 0.8, BLUE); blot(s, -3, 0.7, -2.55, RED, 5); crate(s, 3.6, -2.6);
     man(s, 0.1, 0, -3.5, 0.2, hit ? { c: RED, team: 0, outfit: 1, out: Math.min(1.1, t - 0.9), paint: BLUE } : { c: RED, team: 0, outfit: 1 });
     for (let i = 0; i < n; i++) { const u = (t - i / 6) / 0.3; if (u > 0 && u < 1 && !(hit && i > 3)) s.rig.reset().move(0.3 * (1 - u), 1.35 + u * 0.1 + Math.sin(u * 3) * 0.1, 5.2 - u * 8.4).ry(i + t * 8).box(0.14, 0.14, 0.14, BLUE); }
-    mine(s, { ammo: 20 - n, kick });
+    mine(s, { ammo: G.HOPPER - n, kick });
   });
-  cross(k, hit && t < 1.4); ammoBar(k, 20 - n, BLUE);
+  cross(k, hit && t < 1.4); ammoBar(k, G.HOPPER - n, BLUE);
 });
 const reload = pic(3.4, 1.9, (k, t) => {
-  const u = t < 0.8 ? -1 : t < 2.8 ? (t - 0.8) / 2 : -1, n = t < 0.8 ? 4 - Math.floor(t * 6) : t < 2.8 ? 0 : 20;
+  const u = t < 0.8 ? -1 : t < 2.8 ? (t - 0.8) / 2 : -1, n = t < 0.8 ? 4 - Math.floor(t * 6) : t < 2.8 ? 0 : G.HOPPER;
   field(k, s => { s.eye(0, 1.65, 6, 0, 0, 62); ground(s); fence(s, -13); cover(s, 1, -4, 4, 0.8, BLUE); tree(s, -6, -10, 1.3); mine(s, { ammo: Math.max(0, n), reload: u, kick: t < 0.66 ? 1 - (t * 6) % 1 : 0 }); });
-  cross(k); ammoBar(k, u >= 0 ? Math.floor(u * 20) : Math.max(0, n), BLUE); k.key('R', 120, 420, t > 0.7 && t < 1.1);
+  cross(k); ammoBar(k, u >= 0 ? Math.floor(u * G.HOPPER) : Math.max(0, n), BLUE); k.key('R', 120, 420, t > 0.7 && t < 1.1);
 });
 const snipe = pic(4, 2, (k, t) => {
   const up = ramp(t, 1, 1.15) - ramp(t, 3.3, 3.45), n = t < 2.4 ? 5 : 4, hit = t > 2.5;

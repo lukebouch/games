@@ -92,7 +92,7 @@ export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 export const EDGE = 0.5;
 
 // The rifle and its balls.
-export const HOPPER = 20, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
+export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by what whoever fires it is doing. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
 export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, air: 0.0602, fly: 0.03, hover: 0.022, scope: 0.008 }, STEADY = 0.15;
@@ -106,9 +106,9 @@ export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), C
 export const STEAM = 8;
 /** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `heat` how much a ball heats its barrel. */
 export const GUNS = [
-  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006, heat: 1 },
+  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, heat: 1 },
   { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, heat: 0 },
-  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4, shake: 0.003, heat: 0 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.15, shake: 0.003, heat: 0 },
   { name: 'Machine Gun', hopper: 60, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, heat: 0.3 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;

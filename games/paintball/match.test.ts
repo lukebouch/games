@@ -227,11 +227,11 @@ test('friendly fire is off or on, and never earns points', () => {
 test('hoppers empty and refill, and a held trigger through silence fires nothing', () => {
   const { m, put, go } = setup(2);
   const p = put(1, 0, 0);
-  m.view(); go({ 1: { b: K.FIRE, yaw: 0, pitch: 1 } }, 191);
+  m.view(); go({ 1: { b: K.FIRE, yaw: 0, pitch: 1 } }, 291);
   assert.equal(p.marker.ammo, 0);
   const e = m.view().events;
-  assert.deepEqual([e.filter(q => q.e === 'shot').length, e.filter(q => q.e === 'reload').length], [20, 1]);
-  go({}, 125); assert.equal(p.marker.ammo, 20);
+  assert.deepEqual([e.filter(q => q.e === 'shot').length, e.filter(q => q.e === 'reload').length], [30, 1]);
+  go({}, 125); assert.equal(p.marker.ammo, 30);
   go({ 1: { b: K.FIRE } }); m.view();
   for (let i = 0; i < 60; i++) m.tick();
   assert.equal(m.view().events.filter(q => q.e === 'shot').length, 0);

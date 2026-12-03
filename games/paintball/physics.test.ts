@@ -80,7 +80,7 @@ test('the Machine Gun walks slower, fires faster, and heats less a ball', () => 
   const mg = burst(G.MACHINE, 60), st = burst(G.RIFLE, 60);
   assert.ok(mg.shots >= st.shots * 2, `${mg.shots} against ${st.shots}`);
   assert.ok(mg.m.heat < st.m.heat && mg.m.heat > 0);
-  assert.ok(G.GUNS[G.MACHINE].hopper >= 3 * G.HOPPER);
+  assert.ok(G.GUNS[G.MACHINE].hopper >= 2 * G.HOPPER);
   assert.equal(K.gunOf(K.gunBits(G.MACHINE)), G.MACHINE);
 });
 
@@ -115,11 +115,11 @@ test('controls survive packing, and nonsense is refused', () => {
 });
 
 const stood: P.Body = { ...P.newBody(0, 0, 0), ground: true }, steady = P.newMarker();
-test('the rifle fires 6 a second, empties after 20 and reloads by itself', () => {
+test('the rifle fires 6 a second, empties after 30 and reloads by itself', () => {
   const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
-  for (let i = 0; i < 340; i++) if (P.trigger(m, k, stood)) at.push(i);
+  for (let i = 0; i < 440; i++) if (P.trigger(m, k, stood)) at.push(i);
   assert.equal(at[1] - at[0], 10);
-  assert.equal(at[20] - at[19], G.RELOAD_TICKS);
+  assert.equal(at[30] - at[29], G.RELOAD_TICKS);
   const n = P.newMarker(); P.trigger(n, k, stood);
   for (let i = 0; i < G.RELOAD_TICKS + 1; i++) P.trigger(n, { ...k, b: K.RELOAD }, stood);
   assert.equal(n.ammo, G.HOPPER);

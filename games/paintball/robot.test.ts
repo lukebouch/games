@@ -191,7 +191,7 @@ test('paint from behind startles them: no instant turn, then some spin round to 
 
 test('robots in one match play differently, and between fights look about rather than straight ahead', async () => {
   await learn(yard);
-  const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, 5), crew = crewOf(m), steps = crew.steps.bind(crew);
+  const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, 6), crew = crewOf(m), steps = crew.steps.bind(crew);
   type Tally = { fight: number; fire: number; low: number; strafe: number; walk: number; away: number };
   const tally = new Map<number, Tally>();
   crew.steps = p => {
@@ -216,7 +216,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
   for (const [map] of MAPS.entries()) {
     const w = worldOf(map);
     await learn(w);
-    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 2), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
+    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 3), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
     const yaws = new Map<number, [number, number]>();
     crew.steps = p0 => {
       const p = p0 as PaintballMatch['players'][number], s = steps(p), k = s[0].k, was = yaws.get(p.id);

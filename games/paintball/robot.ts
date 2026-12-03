@@ -536,7 +536,7 @@ export class Robot {
     if (this.errand) { this.last(null); this.duck = null; }
     const { c } = this, t = this.temper, h = this.hand, b = p.body, f = this.feet, tr = this.trace;
     let buttons = 0, k: K.Control = K.IDLE;
-    if (p.marker.ammo < Math.round((3 + 15 * t.tidy) * G.GUNS[p.marker.gun].hopper / G.HOPPER) && !p.marker.reload) buttons |= K.RELOAD;
+    if (p.marker.ammo < Math.round((3 + 15 * t.tidy) * G.GUNS[p.marker.gun].hopper / 20) && !p.marker.reload) buttons |= K.RELOAD;
     // A sentry that shot at them: whoever put it there is likely near it.
     if (this.nest && p.grenades && this.chance(0.3 + 0.7 * t.grenades)) this.toss(p, this.nest);
     this.nest = null;

@@ -5,12 +5,12 @@ import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, nearBase, overlaps, segment, slide, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; /** At the stick of the helicopter, with the skids at y. */ fly: boolean; /** Ticks of fuel it has left, or BROKEN. */ fuel: number; /** How hard to fly it is, as harmOf has it. */ harm: number; /** Ticks it has flown, for what damage makes it do. Both sides count them, so they agree on all of it. */ sway: number };
+export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** How far their gun is put away for sprinting, from 0 (out) to G.STOWED. */ stow: number; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; /** At the stick of the helicopter, with the skids at y. */ fly: boolean; /** Ticks of fuel it has left, or BROKEN. */ fuel: number; /** How hard to fly it is, as harmOf has it. */ harm: number; /** Ticks it has flown, for what damage makes it do. Both sides count them, so they agree on all of it. */ sway: number };
 /** Fuel of one shot down, which nothing puts back. */
 export const BROKEN = -1;
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand, `heat` how hot its barrel is, and `warm` the ticks until that starts to cool. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; heat: number; warm: number };
-export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side, fly: false, fuel: 0, harm: 0, sway: 0 });
+export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, stow: 0, crouch: false, ground: false, climb: false, wade: false, side, fly: false, fuel: 0, harm: 0, sway: 0 });
 export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.stand, heat: 0, warm: 0 });
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
@@ -57,7 +57,7 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
 export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): void {
-  if (b.fly) { pilot(w, b, k); return; }
+  if (b.fly) { b.stow = 0; pilot(w, b, k); return; }
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
@@ -70,7 +70,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   if (len > 1) { side /= len; fwd /= len; }
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
-  const speed = (b.crouch ? b.ground ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
+  const fast = sprints(b, k, gun), speed = (b.crouch ? b.ground ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace * (fast ? G.SPRINT : 1), wx = dx * speed, wz = dz * speed;
   if (b.ground || b.climb || len) {
     const a = (b.ground || b.climb ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
@@ -106,6 +106,16 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   if (b.ground) b.climb = false;
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
 }
+
+/** Puts the gun away or gets it out for one tick, and whether they go at a sprint. They sprint going forward and standing, while not firing or looking down the gun, once the gun is away. */
+function sprints(b: Body, k: K.Control, gun: G.Gun): boolean {
+  const wants = !!(k.b & K.SPRINT) && k.fwd > 0 && !b.crouch && !(k.b & (K.FIRE | K.ZOOM));
+  if (gun === G.PISTOL) { b.stow = 0; return wants; }
+  b.stow = wants ? Math.min(G.STOWED, b.stow + G.DRAW) : Math.max(0, b.stow - G.STOW);
+  return b.stow === G.STOWED;
+}
+/** How far their gun is put away, 0 to 1. */
+export const stowOf = (b: { stow: number }) => b.stow / G.STOWED;
 
 /** Whether the helicopter is down on its pad. */
 export const onPad = (w: World, b: Body) => b.ground && w.pads.some(p => Math.hypot(p.x - b.x, p.z - b.z) < 3 && Math.abs(p.y - b.y) < 1);
@@ -198,7 +208,7 @@ export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
 export const spreadOf = (m: Marker) => (m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE) * G.GUNS[m.gun].tight;
 /** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Marker, k: K.Control, b: Body): boolean {
-  const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));
+  const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && !b.stow && isGun(K.itemOf(k)));
   m.loose = m.loose - to < 0.0005 ? to : m.loose + (to - m.loose) * G.STEADY;
   if (m.warm > 0) m.warm--;
   else m.heat = Math.max(0, m.heat - G.COOL);
@@ -207,7 +217,7 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const g = G.GUNS[m.gun];
   if (m.reload > 0 && --m.reload === 0) { m.ammo = g.hopper; m.heat = 0; }
   if (!m.reload && m.ammo < g.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = g.reload;
-  if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
+  if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo || b.stow) return false;
   m.cool = g.fire;
   if (g.heat) { m.heat = Math.min(G.HOT, m.heat + g.heat); m.warm = G.COOL_AFTER; }
   if (--m.ammo === 0) m.reload = g.reload;

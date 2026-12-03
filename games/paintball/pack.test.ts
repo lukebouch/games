@@ -61,8 +61,12 @@ test('every view of a robot match unpacks to what the match made, through deaths
   const c = m.copter!;
   assert.ok(t.until(() => c.state === 'ready', 60));
   const p = m.find(me)!;
-  if (p.alive) { p.body = P.newBody(c.body.x + 2, c.body.y, c.body.z, p.team); p.body.ground = true; }
-  for (let i = 0; i < G.COPTER_BOARD && !(p.alive && p.body.fly); i++) step({ b: K.ACT });
+  // Again if they were splatted on the way in.
+  for (let tries = 0; tries < 5 && !(p.alive && p.body.fly); tries++) {
+    assert.ok(t.until(() => p.alive && c.state === 'ready', 60));
+    p.body = P.newBody(c.body.x + 2, c.body.y, c.body.z, p.team); p.body.ground = true;
+    for (let i = 0; i < G.COPTER_BOARD && !(p.alive && p.body.fly); i++) step({ b: K.ACT });
+  }
   for (let i = 0; i < 30 * 20 && !t.over; i++) step({ fwd: 1, b: i < 30 ? K.JUMP : 0 });
   for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k}: ${n}`);
   assert.ok(seen.steady > seen.views / 2, `the list kept its length in ${seen.steady} of ${seen.views}`);

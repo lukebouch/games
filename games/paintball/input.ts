@@ -1,5 +1,5 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
-import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
+import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, SPRINT, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
 import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
@@ -69,7 +69,7 @@ export class Input {
   private zoomed = false; private sighting = false; private sighted = false; private wasSight = false; private wasFire = false; private spent = false; private touchedZoom = false; private touchedSwap = false; private touchedLight = false;
   private keys = new Set<string>();
   private tapped = new Set<string>();
-  private mouse = false; private clicked = false; private asking = false; private asleep = false; private moved = 0; private movedAt = 0; private ducked = false; private at = 0;
+  private mouse = false; private clicked = false; private asking = false; private asleep = false; private moved = 0; private movedAt = 0; private ducked = false; private dashing = false; private at = 0;
   private read = padReader();
   private stick: () => { x: number; y: number };
   private buttons: Record<'fire' | 'jump' | 'duck' | 'reload' | 'zoom' | 'swap' | 'light' | 'board', () => boolean>;
@@ -152,7 +152,7 @@ export class Input {
   /** Whether what you do reaches the game. */
   get active() { return !this.menu && !this.picking && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys'); }
   set(p: Partial<Prefs>) { Object.assign(this.prefs, p); kept.set(this.prefs); this.changed(); }
-  release() { this.keys.clear(); this.lower(); this.scores = this.ducked = false; this.tapped.clear(); this.mouse = this.clicked = false; }
+  release() { this.keys.clear(); this.lower(); this.scores = this.ducked = this.dashing = false; this.tapped.clear(); this.mouse = this.clicked = false; }
   unlock() { this.release(); if (this.locked) document.exitPointerLock(); }
   /** The next way to see yourself. */
   turnView() { this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
@@ -207,7 +207,7 @@ export class Input {
   /** What is held this tick. */
   tick(dt: number): Control & { dx: number; go: boolean } {
     const down = heldOf(this.keys), has = (x: string) => down.has(x) || this.tapped.has(x), pad = this.read(), touch = device() === 'touch';
-    let side = +has('r') - +has('l'), fwd = +has('u') - +has('d'), b = (has('jump') ? JUMP : 0) | (has('crouch') ? CROUCH : 0) | (has('reload') ? RELOAD : 0) | (this.mouse || this.clicked ? FIRE : 0) | (has('board') ? ACT : 0);
+    let side = +has('r') - +has('l'), fwd = +has('u') - +has('d'), b = (has('jump') ? JUMP : 0) | (has('crouch') ? CROUCH : 0) | (has('reload') ? RELOAD : 0) | (this.mouse || this.clicked ? FIRE : 0) | (has('board') ? ACT : 0) | (has('sprint') ? SPRINT : 0);
     let go = this.tapped.has('jump') || this.clicked, dx = +this.tapped.has('r') - +this.tapped.has('l');
     this.scores = down.has('scores');
     let press = this.tapped.has('zoom'), flick = this.tapped.has('light');
@@ -230,6 +230,8 @@ export class Input {
       b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT', 'RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0) | (pad.held('left', 'right') ? ACT : 0);
       if (pad.held('Y')) this.scores = true;
       if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) this.swap(); flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); }
+      // Clicking the left stick sprints until they stop going forward.
+      if (pad.hit('LS')) this.dashing = true;
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
     }
     const ts = this.stick(), t = { fire: this.buttons.fire(), jump: this.buttons.jump(), duck: this.buttons.duck(), reload: this.buttons.reload(), zoom: this.buttons.zoom(), swap: this.buttons.swap(), light: this.buttons.light(), board: this.buttons.board() };
@@ -245,6 +247,10 @@ export class Input {
       flick ||= t.light && !this.touchedLight; this.touchedLight = t.light;
       if (t.jump && this.ducked) this.ducked = false;
     }
+    // On a touch screen, pushing the stick all the way forward sprints.
+    if (touch && fwd > 0.9) b |= SPRINT;
+    if (fwd <= 0) this.dashing = false;
+    if (this.dashing) b |= SPRINT;
     if (!this.active) { side = fwd = b = 0; }
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
     const fire = !!(b & FIRE);

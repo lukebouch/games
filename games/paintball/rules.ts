@@ -88,6 +88,10 @@ export const HALF = 0.3, TALL = 1.8, LOW = 1.2, EYE = 1.65, EYE_LOW = 1.05;
 export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
+/** Sprinting is SPRINT times as fast, once the gun is put away, which takes STOW ticks. Getting it out again takes DRAW, and it fires only once it is out. A Pistol is never put away, so it sprints and fires at once. */
+export const SPRINT = 1.35, STOW = ticks(0.3), DRAW = ticks(0.4);
+/** Body.stow when the gun is all the way away. */
+export const STOWED = STOW * DRAW;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
 

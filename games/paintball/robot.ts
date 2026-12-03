@@ -637,7 +637,10 @@ export class Robot {
       this.was = { ...b }; this.still = 0;
       if (went < 0.8) this.push(f);
     }
-    return f.ways.length ? f.control(b, this.hand.yaw) : K.IDLE;
+    if (!f.ways.length) return K.IDLE;
+    // Out of a fight, along open ground, at a sprint.
+    const k = f.control(b, this.hand.yaw);
+    return f.open ? { ...k, b: k.b | K.SPRINT } : k;
   }
   /** Standing on purpose. At a spot to hold: which way to watch, and perhaps a sentry to put down facing it. */
   private stand(p: Player): K.Control {

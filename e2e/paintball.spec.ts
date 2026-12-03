@@ -1,5 +1,5 @@
 // Choosing a gun, as a mouse and keyboard player does.
-import { create, expect, pick, start, test, told } from './kit.ts';
+import { create, expect, pick, settings, start, test, told } from './kit.ts';
 
 test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({ visit }) => {
   const g = await visit('Host');
@@ -29,6 +29,7 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
   const g = await visit('Host');
   await create(g);
   await pick(g, 'Paintball');
+  await settings(g);
   await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Last One Standing' });
   await start(g);
   await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);

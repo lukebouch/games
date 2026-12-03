@@ -64,8 +64,8 @@ test('the Pistol runs faster, and moving loosens its aim less', () => {
   close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
   const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
   assert.equal(at({}, G.PISTOL), L.stand);
-  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.STANDARD) * G.GUNS[G.STANDARD].tight);
-  assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.STANDARD) / 2);
+  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.RIFLE) * G.GUNS[G.RIFLE].tight);
+  assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.RIFLE) / 2);
 });
 test('the Machine Gun walks slower, fires faster, and heats less a ball', () => {
   const w = make(() => {}), b = P.newBody(-9, 0, 0), c = K.tidy({ ...K.IDLE, fwd: 1, yaw: E });
@@ -77,7 +77,7 @@ test('the Machine Gun walks slower, fires faster, and heats less a ball', () => 
     for (let i = 0; i < n; i++) if (P.trigger(m, k, stood)) shots++;
     return { m, shots };
   };
-  const mg = burst(G.MACHINE, 60), st = burst(G.STANDARD, 60);
+  const mg = burst(G.MACHINE, 60), st = burst(G.RIFLE, 60);
   assert.ok(mg.shots >= st.shots * 2, `${mg.shots} against ${st.shots}`);
   assert.ok(mg.m.heat < st.m.heat && mg.m.heat > 0);
   assert.ok(G.GUNS[G.MACHINE].hopper >= 3 * G.HOPPER);
@@ -115,7 +115,7 @@ test('controls survive packing, and nonsense is refused', () => {
 });
 
 const stood: P.Body = { ...P.newBody(0, 0, 0), ground: true }, steady = P.newMarker();
-test('the standard gun fires 6 a second, empties after 20 and reloads by itself', () => {
+test('the rifle fires 6 a second, empties after 20 and reloads by itself', () => {
   const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
   for (let i = 0; i < 340; i++) if (P.trigger(m, k, stood)) at.push(i);
   assert.equal(at[1] - at[0], 10);
@@ -144,7 +144,7 @@ test('balls drop, hit walls and players swept, and run out', () => {
 });
 
 test('how they stand decides how far paint strays, and it settles in about 0.3 seconds', () => {
-  const L = G.LOOSE, loose = (b: Partial<P.Body>, zoom = false, gun: G.Gun = G.STANDARD) => P.looseOf({ ...stood, ...b }, gun, zoom), run = { vx: 6 }, creep = { vx: 2, crouch: true };
+  const L = G.LOOSE, loose = (b: Partial<P.Body>, zoom = false, gun: G.Gun = G.RIFLE) => P.looseOf({ ...stood, ...b }, gun, zoom), run = { vx: 6 }, creep = { vx: 2, crouch: true };
   assert.deepEqual([{ crouch: true }, {}, creep, run, { ground: false }, { climb: true }].map(b => loose(b)), [L.low, L.stand, L.creep, L.run, L.air, L.air]);
   assert.ok(loose({}, true) < loose({}) && loose({}, true) > loose({ crouch: true }));
   assert.equal(loose({ ground: false }, true), L.air);
@@ -161,7 +161,7 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
 });
 test('a long burst heats the barrel, and a second cools it', () => {
   const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
-  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) / G.GUNS[G.STANDARD].tight - G.LOOSE.stand);
+  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) / G.GUNS[G.RIFLE].tight - G.LOOSE.stand);
   for (const [n, want] of [[1, 0], [4, 0], [8, 0.01], [12, 0.02], [16, 0.03]]) close(at[n - 1], want, 1e-9);
   assert.equal(m.heat, G.HOT);
   for (let i = 0; i < G.COOL_AFTER - 10; i++) P.trigger(m, K.IDLE, stood);

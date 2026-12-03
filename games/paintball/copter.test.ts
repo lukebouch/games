@@ -64,7 +64,7 @@ test('holding the button beside it for long enough gets in, once, and ends a shi
 });
 
 test('you keep the gun you came with, and nothing else', () => {
-  for (const gun of [G.STANDARD, G.SNIPER] as const) {
+  for (const gun of [G.RIFLE, G.SNIPER] as const) {
     const { m, go, put, land, red, blue } = setup();
     land(); put(red.id, 2, 0); put(blue.id, 40, 20); red.marker = P.newMarker(gun); red.marker.ammo = 3; red.grenades = red.sentries = 1;
     go({ [red.id]: { b: K.ACT | K.holding(gun) } }, G.COPTER_BOARD); go();
@@ -136,7 +136,7 @@ test('the more it is hit, the worse it flies', () => {
     go({ [red.id]: { fwd: 1, yaw: 0 } }, 30); fall.push(Math.hypot(red.body.vx, red.body.vz));
     red.body.x = red.body.z = 0; red.body.y = 8; red.body.vx = red.body.vz = 0;
     for (let i = 0; i < 180; i++) { go({ [red.id]: {} }); off = Math.max(off, Math.hypot(red.body.x, red.body.z)); up = Math.max(up, Math.abs(red.body.y - 8)); }
-    lost.push(off + up); spread.push(P.looseOf(red.body, G.STANDARD, false));
+    lost.push(off + up); spread.push(P.looseOf(red.body, G.RIFLE, false));
     assert.ok(red.body.fly && c.state === 'flown', 'it can still be flown');
   }
   for (let i = 1; i < 4; i++) { assert.ok(fall[i] < fall[i - 1], `answers slower: ${fall}`); assert.ok(lost[i] > lost[i - 1], `strays further: ${lost}`); assert.ok(spread[i] > spread[i - 1], `${spread}`); }

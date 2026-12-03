@@ -11,7 +11,7 @@ export const BROKEN = -1;
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand, `heat` how hot its barrel is, and `warm` the ticks until that starts to cool. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; heat: number; warm: number };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side, fly: false, fuel: 0, harm: 0, sway: 0 });
-export const newMarker = (gun: G.Gun = G.STANDARD): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.stand, heat: 0, warm: 0 });
+export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.stand, heat: 0, warm: 0 });
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -56,7 +56,7 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 }
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.STANDARD): void {
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): void {
   if (b.fly) { pilot(w, b, k); return; }
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;

@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, STANDARD, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from './rig.ts';
 
@@ -34,7 +34,7 @@ const UNDER = [0, -0.13, -0.36] as const;
 function handle(r: Rig) { r.push().move(0, -0.07, 0.15).rx(-0.24).box(0.1, 0.26, 0.12, ink, 0, -0.1, 0).pop(); }
 
 /** A tournament marker, with a grip under the barrel, a hopper on top and an air tank for a stock. Of its twenty balls eight are below and twelve over them. */
-export function standard(r: Rig, c: string, ammo?: number) {
+export function rifle(r: Rig, c: string, ammo?: number) {
   r.box(0.115, 0.115, 0.14, c, 0, 0.03, -0.8).box(0.09, 0.09, 0.55, STEEL, 0, 0.03, -0.53);
   r.box(0.085, 0.24, 0.085, STEEL, 0, -0.18, -0.2).box(0.16, 0.17, 0.56, ink).box(0.17, 0.05, 0.44, c, 0, 0.02, -0.02);
   handle(r); r.box(0.26, 0.05, 0.36, ink, 0, 0.115, 0.02).box(0.26, 0.17, 0.03, ink, 0, 0.205, -0.145).box(0.03, 0.17, 0.3, ink, 0.115, 0.205, 0.02);
@@ -81,7 +81,7 @@ export function machine(r: Rig, c: string, ammo?: number) {
   r.push().move(0, -0.1, 0.3).rx(0.2).box(0.16, 0.18, 0.36, ink, 0, 0, 0.18).box(0.165, 0.185, 0.08, c, 0, 0, 0.3).pop();
 }
 const HELD: Record<Gun, Held> = {
-  [STANDARD]: { draw: standard, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
+  [RIFLE]: { draw: rifle, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
   [SNIPER]: { draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
   [PISTOL]: { draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
   [MACHINE]: { draw: machine, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4] },
@@ -254,7 +254,7 @@ export type Pose = {
   /** Holding up their binoculars. */
   peer?: boolean;
 };
-export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: STANDARD };
+export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
 export const OUT_FOR = 1.5;
 /** Where the last fighter drawn carries a light, looking along -z: under their gun's barrel, or else on their chest. */
@@ -326,7 +326,7 @@ export function hands(r: Rig, h: Hold) {
     r.pop();
     return;
   }
-  const gun = h.item < GRENADE ? h.item as Gun : STANDARD, g = HELD[gun];
+  const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
   g.draw(r, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)));

@@ -2,7 +2,7 @@
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Marker } from './physics.ts';
-import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, STANDARD, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
@@ -57,7 +57,7 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Standard. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle. FLYING is at the stick of the helicopter, whose place is theirs. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
 export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, FLYING = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
@@ -67,7 +67,7 @@ export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
 export const GUN_BITS = SNIPING | PISTOLING;
 export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? GUN_BITS : 0;
-export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : STANDARD;
+export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;

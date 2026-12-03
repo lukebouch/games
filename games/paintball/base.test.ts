@@ -78,9 +78,9 @@ test('a gun is chosen in the countdown, in the base until leaving it, and while 
   const s = setup(), [a, b] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
   pick(G.SNIPER); assert.deepEqual([a.marker.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
   play(s);
-  pick(G.STANDARD); assert.equal(a.marker.gun, G.STANDARD);
+  pick(G.RIFLE); assert.equal(a.marker.gun, G.RIFLE);
   s.put(a, 0, 0); s.go(); assert.equal(s.m.viewFor(a.id).pick, undefined);
-  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.STANDARD);
+  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
   s.put(b, -3, 0); s.go({}, 2); s.put(b, -3, 0); s.go({ [b.id]: { b: K.FIRE, yaw: E } }); s.go({}, 12);
   assert.ok(!a.alive);
   pick(G.SNIPER); assert.equal(s.m.viewFor(a.id).gun, G.SNIPER);
@@ -89,13 +89,13 @@ test('a gun is chosen in the countdown, in the base until leaving it, and while 
   pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
   pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
   // Firing doesn't stop it while they are still in their base.
-  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.STANDARD); assert.equal(a.marker.gun, G.STANDARD);
+  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.RIFLE); assert.equal(a.marker.gun, G.RIFLE);
 });
 
 test('with teams, coming back into their own base lets them change gun again', () => {
   const s = setup(), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases.find(b => b.side === a.team)!;
   play(s);
-  s.put(a, 0, 0); s.go(); pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.STANDARD);
+  s.put(a, 0, 0); s.go(); pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
   s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go(); assert.equal(s.m.viewFor(a.id).pick, 1);
   pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
   s.put(a, 0, 0); s.go(); assert.equal(s.m.viewFor(a.id).pick, undefined);
@@ -106,5 +106,5 @@ test('without teams, a base gives no second choice', () => {
   const s = setup({ mode: G.FREE_FOR_ALL }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases[0];
   play(s);
   s.put(a, 0, 0); s.go(); s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go();
-  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.STANDARD);
+  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
 });

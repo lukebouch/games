@@ -98,7 +98,7 @@ export class Robot {
   /** What they are about between fights. */
   plan: Plan | null = null;
   /** The gun they took for this life. */
-  gun: G.Gun = G.STANDARD;
+  gun: G.Gun = G.RIFLE;
   private c: Crew;
   private hand: Hand;
   private life = -1;
@@ -187,7 +187,7 @@ export class Robot {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.marker.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
     if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
     if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4))) return G.PISTOL;
-    return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.STANDARD;
+    return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.RIFLE;
   }
   private last(t: Trace | null) { this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */

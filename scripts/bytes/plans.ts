@@ -4,7 +4,7 @@ import { levels as holes } from '../../games/divot-derby/levels/index.ts';
 import * as PB from '../../games/paintball/protocol.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
-import { STANDARD } from '../../games/paintball/rules.ts';
+import { RIFLE } from '../../games/paintball/rules.ts';
 import type { Headless, Script } from './client.ts';
 import type { Plan } from './room.ts';
 
@@ -51,7 +51,7 @@ function paintballer(random: () => number): Script {
       const foes = me && mine ? v.players.filter(p => p.p && p.id !== c.id && (mine.team < 0 || p.team !== mine.team)) : [];
       const near = me && foes.sort((a, b) => Math.hypot(a.p![0] - me.x, a.p![2] - me.z) - Math.hypot(b.p![0] - me.x, b.p![2] - me.z))[0];
       const { dx, dy } = move();
-      let b = PB.holding(STANDARD), fwd = dy, side = dx;
+      let b = PB.holding(RIFLE), fwd = dy, side = dx;
       if (me && near) {
         const x = near.p![0] - me.x, y = near.p![1] - me.y, z = near.p![2] - me.z, far = Math.hypot(x, z);
         yaw = Math.atan2(-x, -z) + (random() - 0.5) * 0.08; pitch = Math.atan2(y, far);

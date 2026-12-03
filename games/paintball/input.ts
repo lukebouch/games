@@ -1,6 +1,6 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 import { ACT, CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, STANDARD, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './wheel.ts';
@@ -36,8 +36,8 @@ export class Input {
   /** Slows a controller's aim when someone is under it. */
   drag = 1;
   /** What is selected, and the gun to go back to from something that isn't one. */
-  item: Item = STANDARD;
-  gun: Gun = STANDARD;
+  item: Item = RIFLE;
+  gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
   stock = [1, 1, 1, 0, 0, 0];
   /** The flashlight is on. */

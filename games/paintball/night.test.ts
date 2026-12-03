@@ -45,16 +45,16 @@ test('a flashlight shows, as does the light on a gun being looked down when turn
 });
 test('a brighter light is narrower and reaches further, and a gun’s narrower than a flashlight', () => {
   const at = (level: number, gun: G.Gun | null) => lampOf(level, gun);
-  for (const gun of [null, G.STANDARD] as const) for (let l = 1; l < G.LEVELS; l++) {
+  for (const gun of [null, G.RIFLE] as const) for (let l = 1; l < G.LEVELS; l++) {
     assert.ok(at(l, gun).angle < at(l - 1, gun).angle && at(l, gun).far > at(l - 1, gun).far && at(l, gun).power > at(l - 1, gun).power);
   }
-  for (let l = 0; l < G.LEVELS; l++) assert.ok(at(l, G.STANDARD).angle < at(l, null).angle);
+  for (let l = 0; l < G.LEVELS; l++) assert.ok(at(l, G.RIFLE).angle < at(l, null).angle);
 });
 test('how bright a light is, and whether it is on a gun, reaches everyone', () => {
   const { go, m } = setup(), f = () => m.view().players.find(p => p.id === 1)!.f;
   go(K.LIGHT | K.bright(4)); assert.deepEqual(lampsIn(f()), [lampOf(4, null)]);
-  go(K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(1, G.STANDARD)]);
-  go(K.LIGHT | K.bright(4) | K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(4, null), lampOf(1, G.STANDARD)]);
+  go(K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(1, G.RIFLE)]);
+  go(K.LIGHT | K.bright(4) | K.GUN_LIGHT | K.ZOOM | K.gunBright(1)); assert.deepEqual(lampsIn(f()), [lampOf(4, null), lampOf(1, G.RIFLE)]);
   go(K.ZOOM | K.bright(1) | K.gunBright(1)); assert.deepEqual(lampsIn(f()), []);
 });
 test('by day nobody has any of it', () => {

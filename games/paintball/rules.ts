@@ -30,7 +30,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over five blocky maps full of tunnels, rooftops and ladders, one of them huge, with hills and valleys for two big teams. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over seven blocky maps full of tunnels, rooftops and ladders, one of them huge, with hills and valleys for two big teams. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4;
@@ -89,7 +89,7 @@ export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
 
-// The standard gun and its balls.
+// The rifle and its balls.
 export const HOPPER = 20, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by what whoever fires it is doing. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
@@ -104,20 +104,20 @@ export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), C
 export const STEAM = 8;
 /** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `heat` how much a ball heats its barrel. */
 export const GUNS = [
-  { name: 'Standard', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006, heat: 1 },
+  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.8, pace: 1, sway: 1, shake: 0.006, heat: 1 },
   { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, heat: 0 },
   { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.4, shake: 0.003, heat: 0 },
   { name: 'Machine Gun', hopper: 60, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, heat: 0.3 },
 ] as const;
-export const STANDARD = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
-export type Gun = typeof STANDARD | typeof SNIPER | typeof PISTOL | typeof MACHINE;
+export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
+export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
 /** How far a gun's balls carry, in metres, before they are gone. */
 export const reachOf = (g: Gun) => GUNS[g].speed * GUNS[g].life * TICK;
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
 export const GRENADE = 4, SENTRY = 5, THERMAL = 6;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Standard', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
@@ -163,7 +163,7 @@ export const COPTER_REACH = 2.8, COPTER_BOARD = ticks(1.5), COPTER_OUT = ticks(0
 /** How far it, and paint fired from it, keep from the other side's base. */
 export const COPTER_KEEP = 20;
 
-// At night. Everyone has a flashlight and thermal binoculars, the standard gun lights up when they look down it, and the sniper's scope sees in the dark.
+// At night. Everyone has a flashlight and thermal binoculars, the rifle lights up when they look down it, and the sniper's scope sees in the dark.
 export const isNight = (s: { time: number }) => s.time === 1;
 /** Half of how wide a flashlight shines, in radians, and how far, at the middle brightness. */
 export const BEAM = 0.8, BEAM_FAR = 32;

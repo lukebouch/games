@@ -76,7 +76,11 @@ piece('Cover and props', 'ground', 'Lobster pots', {}, k => {
 piece('Landmarks', 'ground', 'Lighthouse', { storeys: num(4, 2, 4, 1), walls: colour(C.cream), stripes: colour(C.red) }, (k, v) => {
   const s = 7.6, up = { n: [win(0, 1)], s: [win(0, 1)], e: [win(0, 1)], w: [win(0, 1)] };
   const top = k.house(0, 0, s, s, { fl: v.storeys, r: 'flat', c: v.walls, n: [door()], s: [door()], e: [win(0, 1)], w: [win(0, 1)], up, inner: false, parapet: 1.1, deck: '#8d97a8' });
-  for (let f = 0; f < v.storeys; f++) k.deco(s + 0.08, 0.6, s + 0.08, v.stripes, 0, f * 3 + 2.4, 0);
+  // Bands round the outside only: a box through the tower would meet the floor above it, and flicker there.
+  for (let f = 0; f < v.storeys; f++) for (const i of [-1, 1]) {
+    k.deco(s + 0.08, 0.6, 0.12, v.stripes, 0, f * 3 + 2.4, i * (s / 2 - 0.02));
+    k.deco(0.12, 0.6, s - 0.16, v.stripes, i * (s / 2 - 0.02), f * 3 + 2.4, 0);
+  }
   for (let f = 0; f < v.storeys; f++) k.lamp(0.8, f * 3 + 2.7, 0.8, 5);
   // The lamp room, in the middle of the roof, clear of the hatch along a wall.
   for (const i of [-1, 1]) for (const j of [-1, 1]) k.off(0.25, 2.2, 0.25, C.ink, i * 1.2, top, j * 1.2);

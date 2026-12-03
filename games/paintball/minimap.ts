@@ -1,16 +1,16 @@
-// The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, the hill and the helicopter.
+// The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, the hill, the center and its forward spawns, and the helicopter.
 import { drawWorld, flagGlyph, INK } from './from-above.ts';
 import type { World } from './world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'heli'; /** The hill's size. */ w?: number; d?: number };
+export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'heli' | 'center' | 'forward'; /** The hill's size. */ w?: number; d?: number; /** How far out the center reaches, in metres. */ r?: number };
 /** Elimination's ring, as it is now. */
 export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number } };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
-const UNDER: Pin['kind'][] = ['hill', 'stand', 'heli', 'flag'];
+const UNDER: Pin['kind'][] = ['center', 'hill', 'forward', 'stand', 'heli', 'flag'];
 
 export class Minimap {
   readonly root: HTMLDivElement;
@@ -65,6 +65,14 @@ export class Minimap {
         g.fillStyle = p.c; g.globalAlpha = 0.6; g.fillRect(x - hw / 2, y - hd / 2, hw, hd);
         g.globalAlpha = 1; g.lineWidth = 5 * u; g.strokeStyle = INK; g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
         g.lineWidth = 2.5 * u; g.strokeStyle = p.c; g.strokeRect(x - hw / 2, y - hd / 2, hw, hd);
+      } else if (p.kind === 'center') {
+        // The ground a side stands on to take it, in its holder's colour.
+        g.beginPath(); g.arc(x, y, (p.r ?? 15) * s, 0, Math.PI * 2);
+        g.fillStyle = p.c; g.globalAlpha = 0.18; g.fill(); g.globalAlpha = 1;
+        g.setLineDash([6 * u, 4 * u]); g.lineWidth = 2 * u; g.strokeStyle = p.c; g.stroke();
+      } else if (p.kind === 'forward') {
+        g.translate(x, y); g.scale(u, u);
+        g.beginPath(); g.moveTo(0, -6); g.lineTo(5.5, 4); g.lineTo(-5.5, 4); g.closePath(); g.fillStyle = p.c; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke();
       } else if (p.kind === 'stand') {
         g.translate(x, y); g.scale(u, u);
         g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = p.c; g.stroke();

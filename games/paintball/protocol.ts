@@ -121,6 +121,8 @@ export type GameEvent = { id: number } & (
   | { e: 'copter'; did: CopterDid; by: number }
   /** Ball `b` hit its hull. */
   | { e: 'clang'; b: number; by: number; at: Vec; n: Vec }
+  /** A side took the center (see Center.by). */
+  | { e: 'center'; by: number }
   /** The hill changed hands (see Hill.by). */
   | { e: 'hill'; by: number }
   | { e: 'reload'; by: number });
@@ -132,6 +134,16 @@ export type Hill = {
   /** held: `by` is scoring. contested: several sides are in it. empty: nobody is. */
   state: 'held' | 'contested' | 'empty';
   holders: number[];
+};
+
+/** The center of a large map on teams (CENTER in rules.ts), whose holders come in at the forward spawns. */
+export type Center = {
+  /** The side that last took it, or null. */
+  by: number | null;
+  /** The other side is in it, so nobody comes in forward just now. */
+  hot?: 1;
+  /** The side that is alone in it and taking it. */
+  taker?: number;
 };
 
 /** coming: not here yet. ready: on its pad. flown: by someone. falling: with nobody in it. down: on the ground away from its pad, or no longer fit to fly. */
@@ -173,6 +185,8 @@ export type View = {
   teams?: [number, number];
   /** On hill modes. */
   hill?: Hill;
+  /** Where forward respawns are played. */
+  center?: Center;
   /** Red's flag and blue's, in Capture the Flag. */
   flags?: [FlagView, FlagView];
   /** Left out when there is none on this map or in this mode. */

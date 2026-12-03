@@ -29,9 +29,12 @@ export function rate(w: World, s: Place, a: Around): number {
   for (const p of a.used) if (dist(s, p) < 1) score -= 15 * Math.max(0, 1 - p.ago / MEMORY);
   return score;
 }
-/** A side comes in at its own spawns. `side` -1 is scattered over the map, or on a map without places for that uses any spawn. */
-export function pickSpawn(w: World, side: number, a: Around, rnd: () => number = Math.random): Place {
-  const own: Place[] = side < 0 ? w.scattered : w.spawns.filter(s => s.side === side), list = own.length ? own : w.spawns;
+/** Whether a forward spawn can be used: there is no base round it, so no enemy may see it or be within NEAR. */
+export const clear = (w: World, s: Place, a: Around) => a.enemies.every(e => dist(s, e) >= NEAR && !exposed(w, s, e));
+/** A side comes in at its own spawns, or with `forward` at its forward spawns if any is clear. `side` -1 is scattered over the map, or on a map without places for that uses any spawn. */
+export function pickSpawn(w: World, side: number, a: Around, rnd: () => number = Math.random, forward = false): Place {
+  const ahead = forward ? w.forward.filter(s => s.side === side && clear(w, s, a)) : [];
+  const own: Place[] = ahead.length ? ahead : side < 0 ? w.scattered : w.spawns.filter(s => s.side === side), list = own.length ? own : w.spawns;
   let best = list[0], top = -Infinity;
   for (const s of list) {
     const r = rate(w, s, a) + rnd() * 6;

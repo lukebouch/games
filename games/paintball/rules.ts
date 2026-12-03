@@ -139,6 +139,16 @@ export const RING_PACE = 1.5;
 /** How long someone may stay outside the ring before they are out. Back inside, it starts again. */
 export const RING_OUT = ticks(5);
 
+/**
+ * Forward respawns, on teams on a large map. The center is the ground within CENTER metres of the hill's middle, and no more than CENTER_TALL above or
+ * below it. A side with someone in it, and nobody of the other side, for CENTER_TAKE ticks takes it, and keeps it until the other side does the same.
+ * While it holds it and no enemy is in it, its people come in at the map's forward spawns (`forward-spawn`), where they may change guns for
+ * FORWARD_PICK ticks or until they are FORWARD_STRAY metres from where they came in. In Capture the Hill, where the side that holds the hill is the
+ * one scoring, whoever goes out while their side can come in forward waits FORWARD_WAIT ticks longer, and only they come in forward.
+ */
+export const CENTER = 15, CENTER_TALL = 6, CENTER_TAKE = ticks(8), FORWARD_PICK = ticks(5), FORWARD_STRAY = 6, FORWARD_WAIT = ticks(10);
+export const hasForward = (mode: number, large: boolean) => large && isTeams(mode) && !isElimination(mode);
+
 /** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
 export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);
 

@@ -67,6 +67,13 @@ type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
 const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, grace: 0 });
 
+/** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
+export function surprise(s: G.Settings, people: number, rnd: () => number): number {
+  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(m => people <= G.mostFor(m.large, s.mode));
+  const some = s.fill ? fits : fits.filter(m => !m.large).length ? fits.filter(m => !m.large) : fits;
+  return some[Math.floor(rnd() * some.length)].i;
+}
+
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
   readonly settings: G.Settings;
@@ -107,7 +114,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.ctx = ctx; this.rnd = rnd;
     this.settings = ctx.settings;
     const crowd = ctx.players().filter(p => p.connected).length;
-    this.map = this.settings.map >= 0 ? this.settings.map : crowd > G.MOST ? G.LARGE : Math.floor(rnd() * (crowd + Math.max(0, this.settings.robots) < G.LARGE_FROM ? G.LARGE : MAPS.length));
+    this.map = this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
     this.world = world ?? worldOf(this.map);
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
@@ -118,7 +125,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);
     const first = rnd() < 0.5 ? 0 : 1;
-    const robots = G.robotsFor(this.settings, who.length, isLarge(this.world));
+    const robots = G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, isLarge(this.world));
     this.roam = who.length === 1 && !robots;
     if (this.teams) who.forEach((p, i) => { p.team = (order.indexOf(i) + first) % 2; });
     const names = [...G.ROBOTS];

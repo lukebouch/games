@@ -14,7 +14,7 @@ import { testMatch } from '../../kit/testing/match.ts';
 const E = -Math.PI / 2, V = 6, FAR = 9, TURN = 120;
 const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.spawn(0, -28, 0); k.spawn(1, 28, 0); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); k.pad(0, 0); return k.done(); };
 function setup(change: Partial<G.Settings> = {}) {
-  const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, 2, { map: 0, mode: G.FREE_FOR_ALL, minutes: 10, robots: 0, ...change }), { m } = t;
+  const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, 2, { map: 0, mode: G.FREE_FOR_ALL, minutes: 10, fill: 0, ...change }), { m } = t;
   const [p, q] = m.players;
   const put = (o: typeof p, x: number, z: number) => { o.body = P.newBody(x, 0, z, o.team); o.body.ground = true; o.trail = []; o.shield = 0; return o; };
   let seq = 0;
@@ -158,7 +158,7 @@ test('grenades, sentries and robots have no lag, whatever their owner says', () 
     s.m.nades.push({ id: 900, by: s.p.id, x: 5, y: 0.5, z: 1, vx: 0, vy: 0, vz: 0, t: 1 }); s.go(MOST_REWIND);
     assert.equal(s.q.alive, moved > REWIND);
   }
-  const s = setup({ robots: 2, skill: 2 }); s.play(); s.go(MOST_REWIND, {}, 200);
+  const s = setup({ fill: 1, skill: 2 }); s.play(); s.go(MOST_REWIND, {}, 200);
   s.put(s.p, 0, 0); s.put(s.q, 5, 0);
   s.m.sentries.push({ id: 901, by: s.p.id, x: 0, y: 0, z: 1, yaw: E, aim: E, pitch: 0, cool: 0, left: G.SENTRY_LIFE });
   let shots = 0;

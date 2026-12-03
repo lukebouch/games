@@ -18,7 +18,7 @@ const yard = (f: (k: Kit) => void = () => {}): World => {
   return k.done();
 };
 function setup(change: Partial<G.Settings> = {}, w = yard(), n = 2) {
-  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, n, { map: 0, mode: 1, robots: 0, ...change }), { m } = t;
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, n, { map: 0, mode: 1, fill: 0, ...change }), { m } = t;
   while (m.phase.is('ready')) t.tick();
   let seq = 0;
   const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) { seq++; for (const p of m.players) m.input(p.id, { a: 'run', k: [K.pack(seq, K.tidy({ ...K.IDLE, yaw: p.yaw, ...ks[p.id] }))] }); t.tick(); } };

@@ -3,6 +3,7 @@ import { Kit, SUNNY, type KitOptions } from './kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { PLACES, type Surroundings } from './surroundings.ts';
 import type { World } from './world.ts';
+import type { Crowds } from './rules.ts';
 
 export type Placed = {
   piece: string; x: number; z: number;
@@ -19,6 +20,8 @@ export type Level = {
   palette?: Record<string, string>;
   /** What lies beyond the fence, for looks, and the light over it. A flat meadow if left out. */
   surroundings?: Surroundings;
+  /** How many players, robots included, the map wants for each robots setting. Robots fill up to it, and give their places to people. */
+  robots?: Crowds;
   pieces: Placed[];
 };
 

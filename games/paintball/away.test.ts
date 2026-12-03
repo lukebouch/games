@@ -15,7 +15,7 @@ const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
 const yard = () => { const k = new Kit({ name: 't', w: 100, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -40, 0, 'e'); k.base(1, 40, 0, 'w'); k.stand(0, -10, -15); k.stand(1, 10, 15); k.pad(0, 0); for (let i = 0; i < 4; i++) k.spawn(i % 2 as 0 | 1, 0, -22 + i, 0); return k.done(); };
 /** `p` is the one who goes, and `q` is on the other side. */
 function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
-  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, yard(), rnd) }, n, { map: 0, mode: G.TEAM_BATTLE, robots: 0, ...change }), { m } = t;
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, yard(), rnd) }, n, { map: 0, mode: G.TEAM_BATTLE, fill: 0, ...change }), { m } = t;
   t.tick(G.ticks(G.COUNTDOWN));
   const p = m.players[0], q = m.players.find(o => o !== p && (!m.teams || o.team !== p.team))!;
   const seq = new Map<number, number>();
@@ -65,7 +65,7 @@ test('paint, blasts and sentries splat it, and all of it counts', () => {
 
 test('robots go after it', async () => {
   // Their aim wanders at random, so a random that never changes sends it all one way.
-  const s = setup({ mode: G.FREE_FOR_ALL, robots: 1, skill: 2 }, 1, seeded(1)), r = s.m.seats.robots[0];
+  const s = setup({ mode: G.FREE_FOR_ALL, fill: 1, skill: 2 }, 1, seeded(1)), r = s.m.seats.robots[0];
   while (!guideOf(s.m.world, 200)) await new Promise(f => setTimeout(f, 11));
   s.go({}, 2); s.put(s.p, 0, 10); s.put(r, 0, 4); (s.m as any).crew.robot(r).hand.reset(Math.PI); s.gone();
   for (let i = 0; i < G.GRACE - 10 && s.p.alive; i++) s.go();
@@ -167,9 +167,9 @@ test('leaving for good takes them out at once', () => {
 });
 
 test('the countdown costs nobody their five seconds, and a new match owes nothing to the last', () => {
-  const t = testMatch(paintball, 2, { map: 0, robots: 0 }); t.leave(1); t.tick(G.ticks(G.COUNTDOWN));
+  const t = testMatch(paintball, 2, { map: 0, fill: 0 }); t.leave(1); t.tick(G.ticks(G.COUNTDOWN));
   assert.ok(t.m.phase.is('play')); const p = (t.m as PaintballMatch).find(1)!;
   assert.deepEqual([p.alive, p.grace], [true, G.GRACE]);
   t.tick(G.GRACE); assert.ok(p.alive); t.tick(); assert.ok(!p.alive);
-  const again = testMatch(paintball, 2, { map: 0, robots: 0 }, { music: t.music }); assert.equal((again.m as PaintballMatch).find(1)!.grace, G.GRACE);
+  const again = testMatch(paintball, 2, { map: 0, fill: 0 }, { music: t.music }); assert.equal((again.m as PaintballMatch).find(1)!.grace, G.GRACE);
 });

@@ -10,6 +10,7 @@ import { Bot } from './bot.ts';
 import { Kit } from './kit.ts';
 import { buildNav } from './nav.ts';
 import { testYard } from './maps/test-yard.ts';
+import { MAPS } from './maps/index.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
@@ -23,7 +24,7 @@ const field = (f: (k: Kit) => void = () => {}): World => {
 };
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
 function setup(n: number, change: Partial<G.Settings> = {}, w = field(), skip = true) {
-  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(5)) }, n, { map: 0, ...change }), { m, people } = t;
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(5)) }, n, { map: 0, fill: 0, ...change }), { m, people } = t;
   while (skip && m.phase.is('ready')) t.tick();
   const seq = new Map<number, number>();
   /** One tick with these controls for some, and nothing pressed for the rest. */
@@ -53,7 +54,7 @@ const ids = (m: PaintballMatch, t: number) => m.players.filter(p => p.team === t
 const packed = (seq: number, k: Partial<K.Control> = {}) => K.pack(seq, K.tidy({ ...K.IDLE, ...k }));
 
 test('everyone sees what each person wears, anything else is the first, and robots differ by id', () => {
-  const { m, go } = setup(2, { robots: 3 });
+  const { m, go } = setup(2, { fill: 2 });
   const wears = (id: number) => m.view().players.find(p => p.id === id)!.outfit;
   go({ 1: { b: K.wearing(2) }, 2: { b: K.wearing(1) } });
   assert.deepEqual([wears(1), wears(2)], [2, 1]);
@@ -62,7 +63,7 @@ test('everyone sees what each person wears, anything else is the first, and robo
   go({ 1: { b: K.wearing(1) } }, 30);
   assert.equal(wears(1), 1, 'kept through silence and on');
   const robots = m.players.filter(p => p.id < 0);
-  assert.equal(new Set(robots.map(p => wears(p.id))).size, 3);
+  assert.equal(new Set(robots.map(p => wears(p.id))).size, 2);
   for (const p of robots) assert.equal(wears(p.id), G.robotOutfit(p.id));
 });
 
@@ -376,7 +377,7 @@ test('leaving and coming back in time changes nothing, so a refresh is no use', 
 
 test('the shield lasts five seconds without teams, and two with them', () => {
   for (const [mode, seconds] of [[G.FREE_FOR_ALL, 5], [G.KING_HILL, 5], [G.TEAM_BATTLE, 2]]) {
-    const { m, go } = setup(2, { mode, robots: 0 }), p = m.players[0];
+    const { m, go } = setup(2, { mode, fill: 0 }), p = m.players[0];
     assert.ok(p.shield > 0);
     go({}, G.ticks(seconds) - 2); assert.ok(p.shield > 0, `${mode}`);
     go({}, 3); assert.equal(p.shield, 0);
@@ -471,7 +472,7 @@ test('the winner leaving over the final scores still won', () => {
 test('every setting starts, on every map', () => {
   for (const mode of [0, 1, 2, 3, 4]) for (const map of [-1, 0, 1, 2, 3]) {
     // The third is in the room, but their connection is down.
-    const t = testMatch({ ...paintball, start: ctx => { ctx.players()[2].connected = false; return paintball.start(ctx); } }, 3, { mode, map }), { m } = t;
+    const t = testMatch({ ...paintball, start: ctx => { ctx.players()[2].connected = false; return paintball.start(ctx); } }, 3, { mode, map, fill: 0 }), { m } = t;
     t.tick(240);
     const v = m.view();
     assert.equal(v.players.length, 2); assert.equal(!!v.teams, G.isTeams(mode)); assert.equal(!!v.hill, G.isHill(mode)); assert.equal(!!v.flags, G.isFlag(mode));
@@ -533,19 +534,19 @@ test('someone else arriving does not start a browser over, but missing anything 
 });
 
 test('the large map seats two teams of twelve, evenly, and gives robots’ places up to people', () => {
-  const t = testMatch(paintball, 1, { map: G.LARGE, robots: 23, mode: G.TEAM_BATTLE }), { m } = t;
+  const t = testMatch(paintball, 1, { map: G.LARGE, fill: 3, mode: G.TEAM_BATTLE }), { m } = t;
   const sides = () => [0, 1].map(s => m.players.filter(p => p.team === s).length);
   assert.deepEqual(sides(), [12, 12]);
   assert.equal(new Set(m.players.map(p => p.bot)).size, 24);
   t.join(); assert.deepEqual(sides(), [12, 12]);
   assert.equal(m.seats.people.length, 2);
   // Without teams there are only so many colours, and the other maps have only so much room.
-  assert.equal(testMatch(paintball, 1, { map: G.LARGE, robots: 23, mode: G.FREE_FOR_ALL }).m.players.length, 8);
-  assert.equal(testMatch(paintball, 1, { map: 0, robots: 23, mode: G.TEAM_BATTLE }).m.players.length, 8);
+  assert.equal(testMatch(paintball, 1, { map: G.LARGE, fill: 3, mode: G.FREE_FOR_ALL }).m.players.length, 8);
+  assert.equal(testMatch(paintball, 1, { map: 0, fill: 3, mode: G.TEAM_BATTLE }).m.players.length, 8);
 });
-test('a surprise is the large map only for a crowd', () => {
-  const on = (n: number, robots: number) => new Set(Array.from({ length: 60 }, (_, seed) => testMatch(paintball, n, { map: -1, robots }, { seed: seed + 1 }).m.map));
-  assert.ok(!on(2, 7).has(G.LARGE)); assert.ok(!on(1, -1).has(G.LARGE)); assert.ok(on(3, 11).has(G.LARGE));
+test('a surprise is any map when robots fill it, and the large one without them only for a crowd', () => {
+  const on = (n: number, fill: number) => new Set(Array.from({ length: 80 }, (_, seed) => testMatch(paintball, n, { map: -1, fill }, { seed: seed + 1 }).m.map));
+  assert.equal(on(1, 1).size, MAPS.length); assert.ok(!on(2, 0).has(G.LARGE));
 });
 test('more people than the other maps fit play on the large map, and only it lets them start', () => {
   const m = testMatch(paintball, 9, { map: -1 }).m;

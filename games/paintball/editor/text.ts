@@ -3,8 +3,9 @@
 import * as z from 'zod/mini';
 import type { Level, Placed } from '../level.ts';
 import { pieceOf, type Field } from '../pieces/index.ts';
+import { FILLS, MOST_LARGE } from '../rules.ts';
 
-const HEAD = ['name', 'w', 'd', 'ground', 'soil', 'lining', 'palette', 'surroundings'] as const;
+const HEAD = ['name', 'w', 'd', 'ground', 'soil', 'lining', 'palette', 'surroundings', 'robots'] as const;
 export const PALETTE = ['sky', 'fog', 'ground', 'sun', 'hemiSky', 'hemiGround'] as const;
 const PIECE = ['piece', 'x', 'z', 'y', 'turn', 'set'] as const;
 
@@ -67,6 +68,8 @@ export const arePieces = (v: unknown): v is Placed[] => z.array(piece).safeParse
 
 const side = (k: string, what: string) => { const m = `It needs "${k}", its ${what} in metres.`; return z.number(m).check(z.positive(m), z.maximum(SIZE, `"${k}" can’t be more than ${SIZE} metres.`)); };
 const colour = (wrong: string) => z.optional(z.string(wrong));
+const ROBOTS = '"robots" should be how many play, robots included, for each setting, like {"few": 2, "normal": 4, "lots": 8}.';
+const crowd = z.int(ROBOTS).check(z.minimum(1, ROBOTS), z.maximum(MOST_LARGE, ROBOTS));
 const GROUND = '"ground" should be two colours, like ["#78bd4e", "#83c957"].';
 const level = z.strictObject({
   name: z.string('It needs a "name" in quotes.'),
@@ -75,6 +78,7 @@ const level = z.strictObject({
   soil: colour('"soil" should be a colour in quotes.'), lining: colour('"lining" should be a colour in quotes.'),
   palette: z.optional(z.strictObject(Object.fromEntries(PALETTE.map(k => [k, colour(`The palette’s ${k} should be a colour in quotes.`)])), '"palette" should be { … } of colours.')),
   surroundings: z.optional(z.string('"surroundings" should be a name in quotes, like "valley".')),
+  robots: z.optional(z.strictObject(Object.fromEntries(FILLS.map(k => [k, crowd])) as Record<(typeof FILLS)[number], typeof crowd>, ROBOTS)),
   pieces: z.array(piece, 'It needs "pieces": [ … ].'),
 });
 

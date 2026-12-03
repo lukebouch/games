@@ -9,6 +9,11 @@
   "soil": "#8f8c88",
   "lining": "#d9d6cc",
   "surroundings": "city",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"road-or-plaza","x":0,"z":0,"set":{"w":10,"d":112,"c":"#43464d"}},
     {"piece":"road-or-plaza","x":0,"z":0,"set":{"w":126,"d":8,"c":"#43464d"}},

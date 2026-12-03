@@ -17,7 +17,7 @@ function setup(change: Partial<G.Settings> = {}, f: (k: Kit) => void = () => {})
   k.zone(0, 0, 20, 6, 6);
   for (let i = 0; i < 8; i++) { k.spawn(0, -28, -14 + i * 4); k.spawn(1, 28, -14 + i * 4); }
   f(k);
-  const w = k.done(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, 2, { map: 0, mode: 1, robots: 0, time: 1, ...change }), { m } = t;
+  const w = k.done(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, 2, { map: 0, mode: 1, fill: 0, time: 1, ...change }), { m } = t;
   while (m.phase.is('ready')) t.tick();
   let seq = 0;
   const go = (b: number, ticks = 1) => { for (let i = 0; i < ticks; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b, yaw: E }))] }); t.tick(); } };

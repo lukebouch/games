@@ -3,6 +3,11 @@
   "w": 126,
   "d": 110,
   "surroundings": "alpine",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"rolling-ground","x":0,"z":0,"set":{"w":122,"d":106,"h":2,"size":36,"seed":7}},
     {"piece":"hill","x":-48,"z":-40,"set":{"w":44,"d":36,"h":4,"top":0.3}},

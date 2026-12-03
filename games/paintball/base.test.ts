@@ -14,7 +14,7 @@ import { testMatch } from '../../kit/testing/match.ts';
 const E = -Math.PI / 2;
 const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); return k.done(); };
 function setup(change: Partial<G.Settings> = {}, n = 2) {
-  const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, n, { map: 0, robots: 0, mode: G.TEAM_BATTLE, ...change }), { m } = t, seq = new Map<number, number>();
+  const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, n, { map: 0, fill: 0, mode: G.TEAM_BATTLE, ...change }), { m } = t, seq = new Map<number, number>();
   const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) { for (const p of m.players) { const s = (seq.get(p.id) ?? 0) + 1; seq.set(p.id, s); m.input(p.id, { a: 'run', k: [K.pack(s, K.tidy({ ...K.IDLE, yaw: p.yaw, b: K.holding(p.marker.gun), ...ks[p.id] }))] }); } t.tick(); } };
   const put = (p: (typeof m.players)[number], x: number, z: number) => { p.body = P.newBody(x, 0, z, p.team); p.body.ground = true; p.trail = []; p.shield = 0; return p; };
   return { w, m, go, put, t };

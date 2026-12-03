@@ -5,6 +5,11 @@
   "soil": "#8f8a80",
   "lining": "#ddd8ca",
   "surroundings": "city",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"hill","x":-44,"z":6,"set":{"w":22,"d":14,"h":1.5,"top":0.3}},
     {"piece":"hill","x":44,"z":-6,"turn":2,"set":{"w":22,"d":14,"h":1.5,"top":0.3}},

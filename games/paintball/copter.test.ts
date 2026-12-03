@@ -17,7 +17,7 @@ mock.method(performance, 'now', () => 0);
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
 const yard = () => { const k = new Kit({ name: 't', w: 100, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -40, 0, 'e'); k.base(1, 40, 0, 'w'); k.stand(0, -10, -15); k.stand(1, 10, 15); k.pad(0, 0); return k.done(); };
 function setup(n = 2, change: Partial<G.Settings> = {}, w: World = yard(), seed = 5) {
-  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(seed)) }, n, { map: 0, mode: G.TEAM_BATTLE, robots: 0, ...change }), { m } = t;
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(seed)) }, n, { map: 0, mode: G.TEAM_BATTLE, fill: 0, ...change }), { m } = t;
   while (m.phase.is('ready')) t.tick();
   const seq = new Map<number, number>();
   const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) {
@@ -241,7 +241,7 @@ test('robots go for it, and shoot down whoever flies it', async () => {
   for (let i = 0; i < MAPS.length; i++) {
     const w = worldOf(i);
     while (!guideOf(w, 200)) await new Promise(f => setTimeout(f, 11));
-    const { m, c, go, fly, red } = setup(1, { robots: 7, minutes: 3, skill: 2, map: i }, w, 5), me = red ?? m.players[0];
+    const { m, c, go, fly, red } = setup(1, { fill: 3, minutes: 3, skill: 2, map: i }, w, 5), me = red ?? m.players[0];
     let near = 0, hits = 0, splat = 0;
     for (let t = 0; t < 50 * 60; t++) { go(); if (m.players.some(p => p.id < 0 && p.alive && Math.hypot(p.body.x - c.pad.x, p.body.z - c.pad.z) < 8)) near++; }
     assert.ok(near > 60, `${w.name}: ${near} ticks near it`);

@@ -168,7 +168,7 @@ const paintball = {
   fields: pb.result(),
   runs: {
     full: games.paintball,
-    minimal: variant({ ...full, settings: { map: 0, robots: 1 }, people: 1, how: '1 person with a scripted browser and 1 robot on Old Town: the smallest match with someone to play against.' }),
+    minimal: variant({ ...full, settings: { map: 0, fill: 1 }, people: 1, how: '1 person with a scripted browser and 1 robot on Old Town: the smallest match with someone to play against.' }),
     night: variant({ ...full, settings: { ...full.settings, time: 1 }, how: 'As full, at night.' }),
     spectator: { how: 'As full, with a spectator watching from the start. These are what the spectator is sent.', down: down([spectating.p.spectator!]) },
   },

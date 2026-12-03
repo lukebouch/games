@@ -6,8 +6,8 @@ import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
 export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge'];
-/** Which of them is for large teams. A surprise is only that one when there are as many as it wants, and always when the rest are too small. */
-export const LARGE = 4, LARGE_FROM = 10;
+/** Which of them is for large teams. */
+export const LARGE = 4;
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
@@ -17,7 +17,8 @@ export const SETTINGS = {
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
   goal: { label: 'Score to win', value: 0, options: [[0, 'No limit'], [10, '10'], [25, '25'], [50, '50']] },
   respawn: { label: 'Respawn', value: 5, options: [[3, '3 sec'], [5, '5 sec']] },
-  robots: { label: 'Robots', value: -1, options: [[-1, 'A few, only when alone'], [0, 'None'], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [7, '7'], [11, '11 on the large map'], [15, '15 on the large map'], [23, '23 on the large map']] },
+  /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
+  fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
   copter: { label: 'Helicopter, on teams', value: 1, options: [[1, 'On'], [0, 'Off']] },
   friendly: { label: 'Friendly fire', value: 0, options: [[0, 'Off'], [1, 'On']] },
@@ -42,8 +43,15 @@ export const goalOf = (s: Settings) => isFlag(s.mode) ? s.goal / 5 : s.goal * (i
 
 /** How many may play on a map, large or not. */
 export const mostFor = (large: boolean, mode: number) => (large && isTeams(mode) ? MOST_LARGE : MOST);
-/** How many robots play when a match starts with this many people. */
-export const robotsFor = (s: Settings, people: number, large = s.map === LARGE) => Math.min(Math.max(0, mostFor(large, s.mode) - people), s.robots < 0 ? (people > 1 ? 0 : large ? 11 : 3) : s.robots);
+/** The `fill` options after None, as a level names them. */
+export const FILLS = ['few', 'normal', 'lots'] as const;
+/** How many players, robots included, a map wants for each `fill`. */
+export type Crowds = Record<(typeof FILLS)[number], number>;
+/** For a level that doesn't say. */
+export const CROWDS: Crowds = { few: 2, normal: 4, lots: MOST };
+/** How many robots play when a match starts with this many people, on a map that wants these crowds. */
+export const robotsFor = (s: Settings, people: number, crowds: Crowds, large: boolean) =>
+  s.fill > 0 ? Math.max(0, Math.min(mostFor(large, s.mode), crowds[FILLS[s.fill - 1]]) - people) : 0;
 /** Robots have ids from -1 down. */
 export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair', 'Lemonade', 'Picnic', 'Wheelbarrow', 'Marmalade', 'Hammock', 'Crumpet', 'Kettle', 'Thimble', 'Gravel', 'Parsnip', 'Doormat', 'Trellis', 'Custard', 'Bobbin', 'Wicket', 'Turnip', 'Lantern', 'Pickle', 'Teapot'];
 

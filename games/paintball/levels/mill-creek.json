@@ -3,6 +3,11 @@
   "w": 128,
   "d": 110,
   "surroundings": "valley",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"rolling-ground","x":0,"z":0,"set":{"w":124,"d":106,"h":2,"size":40,"seed":7}},
     {"piece":"ridge","x":0,"z":0,"set":{"course":[[-58,-42],[-30,-46],[0,-46],[30,-46],[58,-40]],"w":44,"h":8}},

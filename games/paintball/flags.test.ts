@@ -15,7 +15,7 @@ mock.method(performance, 'now', () => 0);
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
 const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); k.stand(0, -10, -15); k.stand(1, 10, 15); k.box(4, 3, 4, '#fff', 0, 0, -20); return k.done(); };
 function setup(n = 2, change: Partial<G.Settings> = {}, w: World = yard(), seed = 5) {
-  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(seed)) }, n, { map: 0, mode: G.CAPTURE_FLAG, robots: 0, ...change }), { m } = t;
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, seeded(seed)) }, n, { map: 0, mode: G.CAPTURE_FLAG, fill: 0, ...change }), { m } = t;
   while (m.phase.is('ready')) t.tick();
   const go = (n = 1) => { for (let i = 0; i < n; i++) t.tick(); };
   const put = (p: { id: number }, x: number, z: number, y = 0) => { const q = m.find(p.id)!; q.body = P.newBody(x, y, z, q.team); q.body.ground = true; q.trail = []; q.shield = 0; go(); return q; };
@@ -115,7 +115,7 @@ test('robots go for the flag on every map, and bring some home', async () => {
     while (!guideOf(w, 200)) await new Promise(f => setTimeout(f, 11));
     let here = 0;
     for (const seed of [3, 4]) {
-      const { m } = setup(1, { robots: 7, minutes: 3 }, w, seed);
+      const { m } = setup(1, { fill: 3, minutes: 3 }, w, seed);
       for (let t = 0; t < 180 * 60 && !m.phase.is('over'); t++) { m.tick(); if (t % 2) here += m.view().events.filter(e => e.e === 'flag' && e.did === 'take').length; }
       caps += m.tally[0] + m.tally[1];
     }

@@ -13,6 +13,11 @@
     "hemiGround": "#a8834f"
   },
   "surroundings": "canyon",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"rolling-ground","x":0,"z":0,"set":{"w":122,"d":108,"h":2,"size":34,"seed":3}},
     {"piece":"hill","x":-20,"z":-40,"set":{"w":54,"d":34,"h":6.5,"top":0.2}},

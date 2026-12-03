@@ -7,7 +7,7 @@ import { HOLD, plain, SKILLS, type Crew } from './robot.ts';
 import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
 import { guideOf } from './nav.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { isLarge, lieAt } from './world.ts';
+import { lieAt } from './world.ts';
 import { testYard } from './maps/test-yard.ts';
 import { Kit } from './kit.ts';
 import type { Kind } from './plan.ts';
@@ -31,9 +31,9 @@ function setup(n: number, change: Partial<G.Settings> = {}, w = yard, seed = 3) 
 test('how many robots play', () => {
   const s = G.defaults();
   assert.equal(paintball.info.players[0], 1);
-  for (const [robots, n, want] of [[-1, 1, 3], [-1, 2, 0], [0, 1, 0], [2, 1, 2], [5, 4, 4], [7, 1, 7], [7, 8, 0]]) {
-    assert.equal(G.robotsFor({ ...s, robots }, n), want);
-    const t = setup(n, { robots });
+  for (const [fill, n, want] of [[1, 1, 1], [2, 1, 3], [2, 2, 2], [2, 5, 0], [0, 1, 0], [3, 1, 7], [3, 5, 3], [3, 8, 0]]) {
+    assert.equal(G.robotsFor({ ...s, fill }, n, G.CROWDS, false), want);
+    const t = setup(n, { fill });
     assert.equal(t.robots().length, want);
     const v = t.m.view();
     assert.equal(new Set(v.players.map(p => p.id)).size, n + want);
@@ -41,11 +41,17 @@ test('how many robots play', () => {
     assert.equal(new Set(v.players.map(p => p.color)).size, n + want, 'colours');
     const red = v.players.filter(p => p.team === 0).length; assert.ok(Math.abs(red * 2 - n - want) <= 1, 'balance');
   }
+  // Each map says how full it wants to be, but no more than it seats.
+  const large = { few: 6, normal: 12, lots: 24 };
+  assert.equal(G.robotsFor({ ...s, fill: 2 }, 1, large, true), 11);
+  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, true), 23);
+  assert.equal(G.robotsFor({ ...s, fill: 3, mode: G.FREE_FOR_ALL }, 1, large, true), 7);
+  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, false), 7);
 });
 
 test('alone with robots: splat one, be splatted, win, lose and go again', async () => {
   await learn(yard);
-  const { m, go } = setup(1, { mode: G.FREE_FOR_ALL, robots: 1, goal: 10 }), me = m.find(1)!, r = m.find(-1)!;
+  const { m, go } = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, goal: 10 }), me = m.find(1)!, r = m.find(-1)!;
   const duel = () => { me.body = { ...me.body, x: 10, y: 0, z: -20 }; };
   let seq = 0;
   // They are put face to face until each has splatted the other.
@@ -59,7 +65,7 @@ test('alone with robots: splat one, be splatted, win, lose and go again', async 
   }
   assert.ok(me.splats, 'never splatted the robot');
   me.splats = 10; go(1); assert.equal(m.phase.name, 'over'); assert.deepEqual(m.view().won, ['p1']);
-  const again = setup(1, { mode: G.FREE_FOR_ALL, robots: 1, goal: 10 }); again.m.find(-1)!.splats = 10; again.go(1);
+  const again = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, goal: 10 }); again.m.find(-1)!.splats = 10; again.go(1);
   assert.deepEqual(again.m.view().won, [again.robots()[0].bot]);
   for (let i = 0; i < 400 && !again.m.result; i++) again.m.tick();
   assert.match(again.m.result!, new RegExp(again.robots()[0].bot));
@@ -68,7 +74,7 @@ test('alone with robots: splat one, be splatted, win, lose and go again', async 
 
 test('alone with no robots there is nothing to forfeit, and it ends when time is up', () => {
   for (const mode of [0, 1, 2, 3, 4]) {
-    const { m } = setup(1, { mode, robots: 0, minutes: 3 });
+    const { m } = setup(1, { mode, fill: 0, minutes: 3 });
     for (let i = 0; i < 180 * 60 - 1; i++) m.tick();
     assert.equal(m.phase.name, 'play'); m.tick(); assert.equal(m.phase.name, 'over'); assert.equal(m.view().won!.length, 1);
     while (!m.result) m.tick();
@@ -76,19 +82,18 @@ test('alone with no robots there is nothing to forfeit, and it ends when time is
 });
 
 test('people leaving: on while someone has an opponent, over when nobody is left', () => {
-  const a = setup(2, { robots: 2 }); a.gone(1); assert.equal(a.m.phase.name, 'play'); a.gone(2); assert.equal(a.m.phase.name, 'over'); a.m.view();
-  const b = setup(2, { robots: 0 }); b.gone(1); assert.equal(b.m.phase.name, 'over');
-  const c = setup(1, { robots: 0 }); c.come(2); c.gone(2); assert.equal(c.m.phase.name, 'play'); c.gone(1); assert.equal(c.m.phase.name, 'over');
+  const a = setup(2, { fill: 2 }); a.gone(1); assert.equal(a.m.phase.name, 'play'); a.gone(2); assert.equal(a.m.phase.name, 'over'); a.m.view();
+  const b = setup(2, { fill: 0 }); b.gone(1); assert.equal(b.m.phase.name, 'over');
+  const c = setup(1, { fill: 0 }); c.come(2); c.gone(2); assert.equal(c.m.phase.name, 'play'); c.gone(1); assert.equal(c.m.phase.name, 'over');
 });
 
 test('a late joiner takes a robot’s place when the field is full or the teams would be uneven', () => {
-  const a = setup(1, { robots: 7 }); a.m.tally = [4, 2]; a.come(2);
+  const a = setup(1, { fill: 3 }); a.m.tally = [4, 2]; a.come(2);
   assert.equal(a.m.players.length, 8); assert.equal(a.robots().length, 6); assert.deepEqual(a.m.tally, [4, 2]);
   assert.equal(a.m.players.filter(p => p.team === 0).length, 4); assert.ok(a.m.find(2)!.alive);
   assert.notEqual(a.m.find(1)!.team, a.m.find(2)!.team);
-  const b = setup(1, { robots: 3 }); b.come(2); assert.equal(b.m.players.length, 4);
-  const c = setup(1, { robots: 2 }); c.come(2); assert.equal(c.m.players.length, 4); assert.equal(c.robots().length, 2);
-  const d = setup(1, { robots: 2, mode: G.FREE_FOR_ALL }); d.come(2); assert.equal(d.robots().length, 2);
+  const b = setup(1, { fill: 2 }); b.come(2); assert.equal(b.m.players.length, 4);
+  const d = setup(1, { fill: 2, mode: G.FREE_FOR_ALL }); d.come(2); assert.equal(d.robots().length, 3);
   for (let i = 2; i <= 8; i++) if (!a.m.find(i)) a.come(i);
   assert.equal(a.robots().length, 0); assert.equal(new Set(a.m.players.map(p => p.color)).size, 8);
   a.go(60);
@@ -103,7 +108,7 @@ const yawOf = (k: { yaw: number }, from: { x: number; z: number }, to: { x: numb
 
 test('each robot is its own: a temper of its own that lasts the match, and the same again from the same seed', async () => {
   await learn(yard);
-  const tempers = (seed: number) => { const t = setup(1, { robots: 7 }, yard, seed); t.go(30); return t.robots().map(p => crewOf(t.m).robot(p)); };
+  const tempers = (seed: number) => { const t = setup(1, { fill: 3 }, yard, seed); t.go(30); return t.robots().map(p => crewOf(t.m).robot(p)); };
   const a = tempers(3), b = tempers(3), c = tempers(4);
   assert.deepEqual(a.map(r => r.temper), b.map(r => r.temper));
   assert.notDeepEqual(a.map(r => r.temper), c.map(r => r.temper));
@@ -114,7 +119,7 @@ test('each robot is its own: a temper of its own that lasts the match, and the s
   const notice = a.map(r => r.skill.notice);
   assert.ok(Math.max(...notice) / Math.min(...notice) > 1.3, 'some notice sooner than others');
   // Splatted and back, still the same robot.
-  const t = setup(1, { robots: 1 }), r = t.robots()[0], was = crewOf(t.m).robot(r).temper;
+  const t = setup(1, { fill: 1 }), r = t.robots()[0], was = crewOf(t.m).robot(r).temper;
   r.alive = false; r.back = 1; t.go(3);
   assert.ok(r.life > 1); assert.equal(crewOf(t.m).robot(r).temper, was);
   assert.ok(crewOf(t.m).robot(r).mood.sore > 0.9, 'sore after a splat');
@@ -131,7 +136,7 @@ test('on the whole Easy, Normal and Hard keep their order, though one robot may 
 
 /** A robot facing someone standing in the open a few metres off, who is back on their feet at once when splatted. Each control it gives, and the hits. */
 function duel(skill: number, seed: number, ticks = 360) {
-  const t = setup(1, { mode: G.FREE_FOR_ALL, robots: 1, skill }, yard, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m), steps = crew.steps.bind(crew);
+  const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, skill }, yard, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m), steps = crew.steps.bind(crew);
   const ks: K.Control[] = [];
   crew.steps = p => { const s = steps(p); ks.push(s[0].k); return s; };
   const d = 8 + seed % 7, a = r.yaw + (seed % 5 - 2) * 0.2;
@@ -163,7 +168,7 @@ test('paint from behind startles them: no instant turn, then some spin round to 
   await learn(yard);
   let spun = 0, ran = 0;
   for (let seed = 1; seed <= 16; seed++) {
-    const t = setup(1, { mode: G.FREE_FOR_ALL, robots: 1 }, yard, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m), steps = crew.steps.bind(crew);
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m), steps = crew.steps.bind(crew);
     let last: K.Control = K.IDLE;
     crew.steps = p => { const s = steps(p); last = s[0].k; return s; };
     t.go(30);
@@ -185,7 +190,7 @@ test('paint from behind startles them: no instant turn, then some spin round to 
 
 test('robots in one match play differently, and between fights look about rather than straight ahead', async () => {
   await learn(yard);
-  const { m } = setup(1, { mode: G.FREE_FOR_ALL, robots: 7, minutes: 3 }, yard, 5), crew = crewOf(m), steps = crew.steps.bind(crew);
+  const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, 5), crew = crewOf(m), steps = crew.steps.bind(crew);
   type Tally = { fight: number; fire: number; low: number; strafe: number; walk: number; away: number };
   const tally = new Map<number, Tally>();
   crew.steps = p => {
@@ -210,7 +215,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
   for (const [map] of MAPS.entries()) {
     const w = worldOf(map);
     await learn(w);
-    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, robots: isLarge(w) ? 23 : 7, minutes: 3 }, w, map + 2), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
+    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 2), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
     const yaws = new Map<number, [number, number]>();
     crew.steps = p0 => {
       const p = p0 as PaintballMatch['players'][number], s = steps(p), k = s[0].k, was = yaws.get(p.id);
@@ -248,14 +253,14 @@ test('in hill modes they hold it', async () => {
   await learn(w);
   // Some minutes they only fight on the way up, as people do, but not most.
   let held = 0;
-  for (const seed of [3, 4, 5, 6]) { const { m, go } = setup(1, { mode: G.KING_HILL, robots: 3 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
+  for (const seed of [3, 4, 5, 6]) { const { m, go } = setup(1, { mode: G.KING_HILL, fill: 2 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
   assert.equal(held, 4, `held it in ${held} of 4`);
 });
 
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {
   const w = worldOf(1);
   await learn(w);
-  const { m } = setup(1, { mode: G.TEAM_BATTLE, robots: 7, minutes: 3 }, w, 8), crew = crewOf(m);
+  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 8), crew = crewOf(m);
   const time = new Map<number, Partial<Record<Kind, number>>>();
   let same = 0, looks = 0;
   for (let t = 0; m.phase.is('play'); t++) {
@@ -282,7 +287,7 @@ test('on every map some lives are played with the Sniper, fought from further of
   for (const [map] of MAPS.entries()) for (const seed of [2, 3]) {
     const w = worldOf(map);
     await learn(w);
-    const { m } = setup(1, { map, mode: (map + seed) % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, robots: 7, minutes: 3 }, w, seed), crew = crewOf(m), steps = crew.steps.bind(crew), chose = new Map<number, string>();
+    const { m } = setup(1, { map, mode: (map + seed) % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, seed), crew = crewOf(m), steps = crew.steps.bind(crew), chose = new Map<number, string>();
     crew.steps = p => {
       // The gun they chose a tick ago took.
       if (chose.get(p.id)?.startsWith(`${p.life} `)) assert.equal(chose.get(p.id), `${p.life} ${p.marker.gun}`);
@@ -311,7 +316,7 @@ test('a robot with a grenade lobs it after someone who ducks out of sight, near 
   let thrown = 0, near = 0;
   const off: number[] = [];
   for (let seed = 1; seed <= 6; seed++) {
-    const t = setup(1, { mode: G.FREE_FOR_ALL, robots: 1 }, walled, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, walled, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
     r.grenades = 1; bot.temper.grenades = 1;
     (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
     const at = (x: number, z: number, vx = 0, vz = 0) => Object.assign(me.body, { x, y: 0, z, vx, vz });
@@ -338,7 +343,7 @@ test('a robot with a sentry on the hill modes puts it down covering the hill', a
   for (const map of [0, 2]) for (const seed of [1, 2, 3]) {
     const w = worldOf(map);
     await learn(w);
-    const t = setup(1, { map, mode: G.KING_HILL, robots: 1 }, w, seed), { m } = t, r = t.robots()[0];
+    const t = setup(1, { map, mode: G.KING_HILL, fill: 1 }, w, seed), { m } = t, r = t.robots()[0];
     m.leave(1);
     r.sentries = 1;
     for (let i = 0; i < G.ticks(40) && !m.sentries.length; i++) t.go(1);
@@ -352,7 +357,8 @@ test('a robot with a sentry on the hill modes puts it down covering the hill', a
 test('who they go after: whoever splatted them last, over someone a little nearer', async () => {
   await learn(yard);
   const first = (grudge: boolean) => {
-    const t = setup(2, { mode: G.FREE_FOR_ALL, robots: 1 }, yard, 5), { m } = t, r = t.robots()[0], bot = crewOf(m).robot(r), a = m.find(1)!, b = m.find(2)!;
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, 5); t.come(2); // two people and a robot
+    const { m } = t, r = t.robots()[0], bot = crewOf(m).robot(r), a = m.find(1)!, b = m.find(2)!;
     t.go(1);
     if (grudge) { bot.mood.by = 2; bot.mood.sore = 1; }
     (bot.skill as { notice: number }).notice = 0.01;
@@ -372,7 +378,7 @@ test('a match with robots goes exactly the same way again from the same seed', a
   const w = worldOf(2);
   await learn(w);
   const run = () => {
-    const { m, go } = setup(1, { mode: G.TEAM_BATTLE, robots: 7 }, w, 9);
+    const { m, go } = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, w, 9);
     for (const p of m.players) if (p.bot) p.grenades = 1;
     go(G.ticks(60));
     return m.players.map(p => [p.body.x, p.body.y, p.body.z, p.splats, p.outs, p.grenades, p.marker.gun, p.bot ? crewOf(m).robot(p).plan?.kind : '']);
@@ -386,7 +392,7 @@ test('robots come in styles that show: a match deals out a mix, a Rusher is bold
   assert.ok(mean('Anchor', 'patient') > mean('Rusher', 'patient') + 0.4);
   assert.ok(mean('Marksman', 'range') > mean('Rusher', 'range') + 0.4);
   assert.ok(mean('Lurker', 'sly') > 0.75 && mean('Support', 'company') > 0.75);
-  const t = setup(1, { robots: 6 }, yard, 4);
+  const t = setup(1, { fill: 3 }, yard, 4);
   t.go(2);
   assert.equal(new Set(t.robots().map(p => crewOf(t.m).robot(p).temper.style)).size, 6);
   for (const p of t.m.view().players) assert.equal(!!p.style && (STYLES as readonly string[]).includes(p.style), !!p.bot);
@@ -405,7 +411,7 @@ test('splatted again and again without splatting anyone, they get reckless, and 
 test('someone running close behind them is heard; someone creeping, crouched, isn’t', async () => {
   await learn(yard);
   const heard = (creep: boolean) => {
-    const t = setup(1, { mode: G.FREE_FOR_ALL, robots: 1 }, yard, 3), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r), hid = bot as unknown as { watch: unknown; hand: { yaw: number } };
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, 3), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r), hid = bot as unknown as { watch: unknown; hand: { yaw: number } };
     t.go(30);
     hid.watch = null;
     for (let i = 0; i < 60; i++) {
@@ -424,7 +430,7 @@ test('someone running close behind them is heard; someone creeping, crouched, is
 
 test('a robot that spots someone shouts it, and a teammate who can’t see them soon knows where they are', async () => {
   await learn(walled);
-  const t = setup(1, { mode: G.TEAM_BATTLE, robots: 3 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m);
+  const t = setup(1, { mode: G.TEAM_BATTLE, fill: 2 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m);
   const [a, b] = t.robots().filter(p => p.team !== me.team), A = crew.robot(a), B = crew.robot(b);
   (A.skill as { notice: number }).notice = 0.01; (B.skill as { notice: number }).notice = 100;
   const hold = () => {

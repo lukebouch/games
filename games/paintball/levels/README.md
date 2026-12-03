@@ -7,6 +7,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 ```
 
 - `surroundings` is what lies beyond the fence: `valley`, `alpine`, `canyon`, `coast` or `city`, or a flat meadow if left out. Each brings its own sky, fence and scenery, only to look at, and fits any size of map. They are in `../surroundings.ts`, and `../land.ts` draws them. A creek that leaves the map runs on into the valley and the peaks.
+- `robots` is how many play, robots included, for each Robots setting: `{"few": 2, "normal": 4, "lots": 8}`. Robots fill up to it, no more than the map seats, and give their places to people who join. A level without it gets those numbers.
 - `x` is east and `z` south, from the middle of the map. Pieces that dig stand on whole metres.
 - `turn` is quarter turns clockwise, as seen from above. A piece's front is to the south until it is turned.
 - `y` is what it stands on. Leave it out for things on the ground. Anything underground or upstairs needs one.

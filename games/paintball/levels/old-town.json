@@ -5,6 +5,11 @@
   "soil": "#a19c92",
   "lining": "#a19c92",
   "surroundings": "coast",
+  "robots": {
+    "few": 2,
+    "normal": 4,
+    "lots": 8
+  },
   "pieces": [
     {"piece":"rolling-ground","x":0,"z":0,"set":{"w":122,"d":108,"h":2,"size":38,"seed":3}},
     {"piece":"hill","x":-44,"z":-34,"set":{"w":44,"d":46,"h":6.5,"top":0.35}},

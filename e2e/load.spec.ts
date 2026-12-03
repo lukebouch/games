@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { LARGE, MAP_NAMES } from '../games/paintball/rules.ts';
-import { create, drawn, endMatch, expect, hold, join, pick, start, test, told, until, watch, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, hold, join, pick, settings, start, test, told, until, watch, type Guest } from './kit.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
 /** Holds up a game's files until told to let them through. */
@@ -144,6 +144,7 @@ test('a paintball match fetches the level of its map with the field, and no othe
   const host = await visit('Host'), guest = await visit('Guest'), got = [levelsFetched(host), levelsFetched(guest)];
   await join(guest, await create(host));
   await pick(host, 'Paintball');
+  await settings(host);
   await map(host).selectOption({ label: 'Mill Creek' });
   // Everybody has the game once it is picked, so the level comes before the match does.
   await expect.poll(() => got).toEqual([['mill-creek'], ['mill-creek']]);
@@ -154,7 +155,7 @@ test('a paintball match fetches the level of its map with the field, and no othe
 
 test('a paintball match on another map than the settings named shows the one it is on', async ({ visit }) => {
   const g = await visit('Field', { viewport: { width: 500, height: 350 } }), got = levelsFetched(g);
-  await create(g); await pick(g, 'Paintball');
+  await create(g); await pick(g, 'Paintball'); await settings(g);
   await map(g).selectOption({ label: 'Castle Creek' });
   await expect.poll(() => got).toEqual(['castle-creek']);
   // A surprise for one is never a large map, so the first view names another.
@@ -172,6 +173,7 @@ test('a paintball level that did not arrive can be tried again', async ({ visit 
   await create(g);
   await g.page.route(LEVEL, r => r.abort());
   await pick(g, 'Paintball');
+  await settings(g);
   await map(g).selectOption({ label: 'Old Town' });
   await start(g);
   await expect(g.page.locator('#stage')).toContainText('The field didn’t load. Check your connection.');

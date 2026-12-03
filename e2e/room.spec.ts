@@ -1,5 +1,5 @@
 import { GAMES } from './games.ts';
-import { card, create, drawn, endMatch, expect, hold, join, pad, pick, screen, start, test, told, until, watch, type Guest } from './kit.ts';
+import { card, create, drawn, endMatch, expect, hold, join, pad, pick, screen, settings, start, test, told, until, watch, type Guest } from './kit.ts';
 
 test('every game on the shelf has a row here', async ({ visit }) => {
   const g = await visit();
@@ -16,6 +16,7 @@ test('settings reach everyone, only the host sets them, and they come back in th
   const lives = (g: typeof host) => g.page.getByLabel('Lives');
   await expect(lives(guest)).toBeDisabled();
   await expect(guest.page.locator('#start')).toBeHidden();
+  await settings(host);
   await expect(host.page.locator('#reset')).toBeDisabled();
   const before = await lives(host).inputValue(), other = await lives(host).locator('option').evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
   await lives(host).selectOption(other);
@@ -32,6 +33,7 @@ test('settings reach everyone, only the host sets them, and they come back in th
   await create(host);
   await pick(host, 'Boom Party');
   await expect(lives(host)).toHaveValue(other);
+  await settings(host);
   await host.page.locator('#reset').click();
   await expect(lives(host)).toHaveValue(before);
 });
@@ -61,6 +63,7 @@ test('a choice on its way to the server stays put when the room is redrawn', asy
   });
   const code = await create(host);
   await pick(host, 'Boom Party');
+  await settings(host);
   const lives = host.page.getByLabel('Lives'), before = await lives.inputValue(), other = await lives.locator('option').evaluateAll((o, was) => o.map(x => (x as HTMLOptionElement).value).find(v => v !== was)!, before);
   await host.page.evaluate(() => { (window as any).hold = true; });
   await lives.selectOption(other);
@@ -168,7 +171,7 @@ test('the host can make someone else the host, and it moves on when the host goe
 
 test('a match that ends by itself shows the result, and Rematch plays another', async ({ visit }) => {
   const g = await visit('Solo');
-  await create(g); await pick(g, 'Boom Party'); await g.page.getByLabel(/^Robots(?! are)/).selectOption('0'); await start(g);
+  await create(g); await pick(g, 'Boom Party'); await settings(g); await g.page.getByLabel(/^Robots(?! are)/).selectOption('0'); await start(g);
   await told(g, () => g.last!.view.phase === 'play', 'under way');
   // Standing on your own bomb.
   await until(g, s => s.view.phase === 'over', () => hold(g, ['Space'], 100), 20);
@@ -189,6 +192,12 @@ test('a controller gets around the lobby', async ({ visit }) => {
   await told(g, () => g.room!.phase === 'setup', 'picked');
   await pad(g, ['A'], 120);
   await expect(g.page.locator('#start')).toBeFocused();
+  await pad(g, [], 120, [1, 0]); // the gear, to its right
+  await expect(g.page.locator('#gear')).toBeFocused();
+  await pad(g, ['A'], 120);
+  await expect(g.page.locator('#rules')).toBeVisible();
+  await pad(g, ['B'], 120);
+  await expect(g.page.locator('#rules')).toBeHidden();
   await pad(g, ['B'], 120);
   await told(g, () => g.room!.phase === 'pick', 'back on the shelf');
 });

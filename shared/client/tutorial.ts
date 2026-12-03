@@ -1,4 +1,4 @@
-// How to play, below a game's settings: words, and moving pictures drawn with the game's own artwork. The page it makes is in howto.tsx.
+// How to play, below a game's description: words, and moving pictures drawn with the game's own artwork. The page it makes is in howto.tsx.
 import { pen } from './draw.ts';
 
 /** Draws one moment of a picture. `t` counts up to the picture's `loop` in seconds, then starts again. */

@@ -93,22 +93,26 @@ h1{font:700 2.5rem/1.05 var(--body);letter-spacing:-.03em;margin-bottom:.3rem}
 button.cover:hover:enabled{translate:0 -5px;box-shadow:0 12px 0 var(--lip)}button.cover:hover:enabled svg{scale:1.06}button.cover:active:enabled{translate:0 5px;box-shadow:0 2px 0 var(--lip)}
 button.cover:focus-visible{outline-width:4px;outline-offset:9px}.unfit .art{filter:grayscale(1)}
 #setup{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem 1.6rem;align-items:start;align-content:start;container-type:inline-size}
-#chosen{display:grid;grid-template-columns:minmax(0,1fr);gap:1.2rem 2rem;align-items:start}@container(min-width:34rem){#chosen{grid-template-columns:minmax(0,1fr) auto}#box{grid-column:1/-1}#more{flex-wrap:nowrap}}
+#chosen{display:grid;grid-template-columns:minmax(0,1fr);gap:1.2rem 2rem;align-items:start}@container(min-width:34rem){#chosen{grid-template-columns:minmax(0,1fr) auto}#box{grid-column:1/-1}#play{grid-column:2;grid-row:2/4}#more{flex-wrap:nowrap}}
 #box{margin:-1.6rem calc(-1 * var(--pad)) .2rem}#box .cover{aspect-ratio:21/8;min-height:15rem;max-height:50vh;border-radius:0;box-shadow:none;padding:4.5rem var(--pad) 1.6rem;justify-content:flex-end}
 #box .cover:after{background:linear-gradient(0deg,#000c,#0000 55%),linear-gradient(90deg,#0008,#0000 50%)}#box .cover b{font-size:clamp(2.2rem,7cqi,4.4rem);max-width:none}#box .cover span{max-width:40ch;font-size:1.05rem}#box .cover small{margin-top:.5rem}
 #change{position:absolute;top:1.2rem;left:var(--pad);z-index:1;display:flex;align-items:center;gap:.5em;border:0;border-radius:999px;padding:.45em .9em .45em .7em;color:#fff;background:#0006;backdrop-filter:blur(8px)}#change:hover{background:#000a}#change svg{margin-left:-.16em;width:1.2em;height:1.2em}
 #about{margin:0;max-width:52ch;text-wrap:pretty}#more{display:flex;flex-wrap:wrap;gap:.6rem}
-#rules{background:var(--card);color:var(--card-ink);border-radius:.6rem;padding:1.4rem;display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem}
-#settings{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.5rem 2rem}#settings label{display:grid;grid-template-columns:minmax(6.8rem,1fr) minmax(0,12.5rem);align-items:center;gap:.8rem;min-height:2.5rem}
+/* Start, and the settings behind the gear to its right. */
+#play{display:grid;gap:.6rem;justify-items:end}#go{display:flex;align-items:center;gap:.6rem}#gear{flex:none;display:grid;place-items:center;width:3.2rem;height:3.2rem;padding:0;border-color:var(--line)}#gear:hover{background:var(--soft)}#gear svg{width:1.45rem;height:1.45rem}
+#wait,#why{font-weight:700;color:var(--sub);text-wrap:balance}#why{max-width:22rem;text-align:right;font-size:.95rem}#start:disabled{opacity:1;background:var(--soft);color:var(--sub);border-color:var(--soft)}
+@container(max-width:34rem){#play{justify-items:stretch}#start{flex:1}#why{text-align:left}}
+/* Its buttons stay in sight, and the settings scroll between them. Side by side where there is room. */
+#rules{width:min(48rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:hidden;flex-direction:column;border:0;border-radius:.8rem;padding:1.6rem 1.8rem;background:var(--card);color:var(--card-ink);box-shadow:0 8px 40px #0006}#rules[open]{display:flex}#rules::backdrop{background:#0009}#rules h2{margin-bottom:.3rem}#rules p{color:var(--sub)}#rules :focus-visible,body.pad #rules :focus{outline-color:var(--card-ink)}
+#settings{margin:1rem -.5rem 0;padding:0 .5rem .2rem;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.4rem 2rem}#settings label{display:grid;grid-template-columns:minmax(6.8rem,1fr) minmax(0,12.5rem);align-items:center;gap:.8rem;min-height:2.5rem;font-weight:700}
 select{width:100%;min-height:2.5rem;border:1px solid var(--line,currentColor);border-radius:.5rem;appearance:none;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808890' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") right .75rem center/.75rem no-repeat;padding:.4em 1.9rem .4em .75rem;text-overflow:ellipsis}
 select:disabled{opacity:1;border-color:#0000;background:none;padding-inline:0;text-align:right;text-align-last:right;color:inherit}
-#reset{position:relative;grid-row:1;grid-column:2;font-size:.95rem;padding:.2em .7em}#reset:before{content:"";position:absolute;inset:-6px 0}#reset:disabled{opacity:.4}#rules .go,#wait{grid-column:1/-1}#wait{text-align:center;font-weight:700}#wait:empty{display:none}
-/* Settings can be taller than the screen. */
-@media(min-width:1000px){#start{position:sticky;bottom:1rem;z-index:1;box-shadow:0 0 0 1rem var(--card)}}#start:disabled{opacity:1;background:var(--soft);color:var(--sub);border-color:var(--soft)}#lobby{scroll-padding-bottom:5.5rem}
+#rulesbtns{flex:none;display:flex;justify-content:flex-end;gap:.6rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--soft)}#reset{margin-right:auto}#reset:disabled{opacity:.4}#closerules{padding:.5em 1.4em;font-size:1rem}
+body.pad #settings:has(select:enabled):after{content:"Controller: LB and RB change a setting, A selects, B goes back";grid-column:1/-1;font-size:.95rem}
 body.pad #settings:has(select:enabled):after{content:"Controller: LB and RB change a setting, A selects, B goes back";grid-column:1/-1;font-size:.95rem}
 
 /* The shelf scrolls on under the home indicator, and stops clear of it. */
-body[data-screen=lobby]{padding-bottom:0}#pick,#setup{padding-bottom:calc(3rem + env(safe-area-inset-bottom))}@media(min-width:1000px){#start{bottom:calc(1rem + env(safe-area-inset-bottom))}}
+body[data-screen=lobby]{padding-bottom:0}#pick,#setup{padding-bottom:calc(3rem + env(safe-area-inset-bottom))}
 
 /* ---- how to play ---- */
 #howto{grid-column:1/-1;margin-top:1.4rem;padding-top:2rem;border-top:1px solid color-mix(in srgb,var(--line) 50%,#0000);scroll-margin-top:-1rem;outline:0}#howto>header{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(17rem,34%)),1fr));grid-template-rows:auto 1fr;gap:1rem 1.6rem;align-items:start}#howto .goal{grid-column:1;font-size:1.1rem;max-width:44ch;text-wrap:pretty}
@@ -140,7 +144,7 @@ body[data-screen=lobby]{padding-bottom:0}#pick,#setup{padding-bottom:calc(3rem +
 @media(max-width:860px){#lobby{grid-template:auto/minmax(0,1fr);grid-auto-rows:auto;align-content:start;background:linear-gradient(var(--bg),var(--bg))}#party,#notice,#pick,#setup{grid-area:auto}#party,#notice,#pick{position:static}#pick,#setup{background:var(--soft)}#invite{grid-template-columns:1fr 1fr}#invite p,#invite .tiles{grid-column:1/-1}#seats li:not(.free){width:auto;min-width:40%}#seats{gap:.35rem 1.4rem}#seats small{margin-left:0}#join{grid-template-columns:minmax(0,1fr)}#covers{display:none}
 #bar{grid-template-columns:1fr auto;padding:.7rem 1rem}#tools{grid-column:1/-1;justify-self:stretch;justify-content:flex-start}[data-screen=lobby] #clock{display:none}
 #game{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr)}#hint{grid-row:2}#feed{display:none}#roster{display:flex;flex-wrap:wrap;gap:0 1rem}}
-@media(max-width:560px){#bar{grid-template-columns:1fr}#tools button{padding:.2em .55em}#party{padding:1rem;gap:1rem}#seats .free{display:none}#rules{padding:1.2rem}#endbtns{grid-template-columns:1fr}.cover{padding:1rem 1.1rem}}
+@media(max-width:560px){#bar{grid-template-columns:1fr}#tools button{padding:.2em .55em}#party{padding:1rem;gap:1rem}#seats .free{display:none}#rules{padding:1.2rem}#settings label{grid-template-columns:minmax(0,1fr) minmax(0,10rem)}#endbtns{grid-template-columns:1fr}.cover{padding:1rem 1.1rem}}
 /* ---- spectating ---- Read from across a room: a wide scoreboard beside the game, and what just happened under it. */
 body[data-watching]{--side:clamp(15rem,20vw,24rem)}
 [data-watching] #clock{font-size:clamp(1.5rem,2.4vw,2.8rem)}[data-watching] #hint:empty{display:none}

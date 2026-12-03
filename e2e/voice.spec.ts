@@ -1,5 +1,5 @@
 // The voice call, between real browsers with a pretend microphone that beeps.
-import { create, drawn, endMatch, expect, join, pick, start, test, told, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, join, pick, settings, start, test, told, type Guest } from './kit.ts';
 
 const hearing = (g: Guest) => g.page.evaluate(async () => {
   const w = window as any;
@@ -127,6 +127,7 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   await hears(a, 1);
   await pick(a, 'Paintball');
   const choose = (g: Guest, where: string, label: string, to: string) => g.page.locator(`${where} label`, { hasText: label }).locator('select').selectOption({ label: to });
+  await settings(a);
   await choose(a, '#settings', 'Voices carry', 'Not far');
   await start(a, [a, b]);
   await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);

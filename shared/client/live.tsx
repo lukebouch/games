@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { liveOf } from '../protocol.ts';
 import { inGame, isHost } from './facts.ts';
 import { gameOf } from './games.ts';
-import { Choices } from './lobby.tsx';
+import { Choices, outside } from './lobby.tsx';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
 
@@ -32,9 +32,6 @@ function draw() {
     <button id="closelive" onClick={closeLive}>Done</button>
   </>, dialog);
 }
-dialog.addEventListener('pointerdown', e => {
-  const r = dialog.getBoundingClientRect();
-  if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) closeLive();
-});
+dialog.addEventListener('pointerdown', outside);
 // The browser gives focus back to the button, where Space would press it again instead of going to the game.
 dialog.addEventListener('close', () => { if (document.body.dataset.screen === 'game') (document.activeElement as HTMLElement | null)?.blur(); });

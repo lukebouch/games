@@ -112,8 +112,15 @@ export async function pick(g: Guest, title: string) {
   await hit(g, card(g, title));
   await expect(screen(g)).toHaveAttribute('data-phase', 'setup');
 }
+/** Opens the game's settings, behind the gear beside Start. */
+export async function settings(g: Guest) {
+  await hit(g, g.page.locator('#gear'));
+  await expect(g.page.locator('#rules')).toBeVisible();
+}
+/** Closes the settings, if they are open, and starts. */
 export async function start(host: Guest, everyone: Guest[] = [host]) {
   const n = host.room!.matches;
+  if (await host.page.locator('#rules').isVisible()) await hit(host, host.page.locator('#closerules'));
   for (const g of everyone) g.last = null;
   await hit(host, host.page.locator('#start'));
   for (const g of everyone) await told(g, () => g.room!.matches === n + 1 && g.last, 'the match started');

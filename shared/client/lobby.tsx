@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
 import { COLORS, SEATS, liveOf, type Person, type RoomView } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
@@ -87,22 +87,45 @@ export function Choices({ s, room, g: { info }, live }: In & { g: Manifest; live
 }
 /** Which choices seat fewer than this many, as one string, so the settings are redrawn only when that changes. */
 const tooSmall = (info: Manifest['info'], n: number) => Object.entries(info.settings).flatMap(([k, v]) => v.options.filter(o => o[2] !== undefined && n > o[2]).map(o => `${k}=${o[0]}`)).join();
-/** Keyed by its game, so each one starts afresh. */
+const GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z';
+/** A click on the dim around a dialog closes it. */
+export const outside = (e: PointerEvent) => {
+  const d = e.currentTarget as HTMLDialogElement, r = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+};
+/** Keyed by its game, so each one starts afresh. The page is about the game: its cover, what it is, and how to play. Settings are in a dialog behind the gear, which everyone can open and only the host can change. */
 export function Setup({ s, room, g }: In & { g: Manifest }) {
-  const { info } = g, host = isHost(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null);
+  const { info } = g, host = isHost(at({ s, room })), why = blocked(room, info), key = same([room.settings, host]), howto = useRef<HTMLElement>(null), box = useRef<HTMLDialogElement>(null);
   // Redrawn only on a real change, so a choice doesn't flicker back while it is on its way to the server. Preact skips a component that is the very same one as before, but not plain elements.
   const settings = useMemo(() => <Choices s={s} room={room} g={g} />, [key, tooSmall(info, headcount(room))]);
   useLayoutEffect(() => teach(howto.current!, info.name, partOf(g), () => room.settings), [key]);
   useLayoutEffect(() => { const box = howto.current!; return () => clear(box); }, []);
+  // The match started, or the host changed, while it was open.
+  useEffect(() => { if (room.phase !== 'setup') box.current?.close(); }, [room.phase]);
   return <>
     <button id="change" hidden={!host} onClick={() => s.send({ t: 'pick', game: '' })}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H4m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>Back to games</button>
-    <div id="chosen"><div id="box"><div class="cover"><Cover g={g} note={range(info.players)} /></div></div><p id="about">{info.about}</p><div id="more"><button id="learn" onClick={learn}>How to play</button>{g.extra && <button id="extra" title="Opens in a new tab" onClick={() => window.open(g.extra!.href, '_blank', 'noopener')}>{g.extra.label}</button>}</div></div>
-    <div id="rules">
-      <h2>Settings</h2><div id="settings" role="group" aria-label="Game settings">{settings}</div>
-      <button id="reset" hidden={!host} disabled={Object.entries(info.settings).every(([k, v]) => room.settings[k] === v.value)} onClick={() => { picks(info).set({}); s.send({ t: 'reset' }); }}>Reset settings</button>
-      <button id="start" class="go" hidden={!host} disabled={!!why} onClick={() => s.send({ t: 'start' })}>{headcount(room) > 1 || why ? 'Start game' : 'Practice alone'}</button>
-      <p id="wait" role="status">{why || (host ? '' : `Waiting for ${hostName(room)} to start`)}</p>
+    <div id="chosen">
+      <div id="box"><div class="cover"><Cover g={g} note={range(info.players)} /></div></div>
+      <p id="about">{info.about}</p>
+      <div id="play">
+        <div id="go">
+          {host && <button id="start" class="go" disabled={!!why} onClick={() => s.send({ t: 'start' })}>{headcount(room) > 1 || why ? 'Start game' : 'Practice alone'}</button>}
+          {!host && <p id="wait" role="status">{why || `Waiting for ${hostName(room)} to start`}</p>}
+          <button id="gear" title="Settings" aria-label="Settings" aria-haspopup="dialog" onClick={() => box.current!.showModal()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={GEAR} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        </div>
+        {host && why && <p id="why" role="status">{why}</p>}
+      </div>
+      <div id="more"><button id="learn" onClick={learn}>How to play</button>{g.extra && <button id="extra" title="Opens in a new tab" onClick={() => window.open(g.extra!.href, '_blank', 'noopener')}>{g.extra.label}</button>}</div>
     </div>
+    <dialog id="rules" ref={box} aria-labelledby="ruleshead" onPointerDown={outside}>
+      <h2 id="ruleshead">Settings</h2>
+      {!host && <p>Only {hostName(room)} can change these.</p>}
+      <div id="settings" role="group" aria-label="Game settings">{settings}</div>
+      <div id="rulesbtns">
+        {host && <button id="reset" disabled={Object.entries(info.settings).every(([k, v]) => room.settings[k] === v.value)} onClick={() => { picks(info).set({}); s.send({ t: 'reset' }); }}>Reset</button>}
+        <button id="closerules" class="go" onClick={() => box.current!.close()}>Done</button>
+      </div>
+    </dialog>
     <article id="howto" tabIndex={-1} ref={howto} />
   </>;
 }

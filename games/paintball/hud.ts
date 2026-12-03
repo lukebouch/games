@@ -172,8 +172,8 @@ export class Hud {
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
     stage.append(this.root);
     this.root.append(this.scope, this.lenses, this.tagBox, ...this.marks, this.splash, this.cross);
-    this.top = this.part<{ left: Score | null; right: Score | null; time: string; hurry: boolean }>('pb-top', m => [
-      h(Score, { cls: 'l', side: m.left }), h('b', { class: m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
+    this.top = this.part<{ left: Score | null; right: Score | null; time: string; hurry: boolean; extra: boolean }>('pb-top', m => [
+      h(Score, { cls: 'l', side: m.left }), h('b', { class: m.extra ? 'hurry extra' : m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
     this.status = this.part<string>('pb-status', s => s);
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
@@ -239,7 +239,7 @@ export class Hud {
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = ranked(v.players, p => p.score), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30 });
+    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
     // Your own things.
     const mine = !s.spectating && s.alive && v.phase !== 'over';
@@ -276,12 +276,13 @@ export class Hud {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
+    else if (own.stay !== undefined && s.alive) { big = `Leave the base! ${Math.max(1, Math.ceil(own.stay / 60))}`; sub.words = 'It puts you out when your time in it is up'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > s.settings.minutes * 60 - 0.9) big = 'Go!';
     this.big.show(big || null);
-    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
+    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : (own.outside || own.stay !== undefined) && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
     this.board.show(s.scores && v.phase !== 'over' ? this.rows(s) : null);
@@ -292,6 +293,8 @@ export class Hud {
     const { v } = s, goal = G.goalOf(s.settings);
     if (v.phase === 'ready') return `${G.SETTINGS.mode.options[v.mode][1]}${goal ? `: first to ${goal}` : ''}`;
     if (v.phase === 'over') return '';
+    if (s.own.shut && s.alive) return `Out of time in the base: it lets you back in ${Math.ceil(s.own.shut / 60)} s`;
+    if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
     if (v.hill) {
       const h = v.hill, team = G.isTeams(v.mode), who = h.by === null ? '' : team ? G.TEAM_NAMES[h.by] : h.by === s.myId ? 'You' : this.name(h.by);
       if (h.state === 'contested') return 'The hill is contested';

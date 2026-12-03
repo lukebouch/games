@@ -254,6 +254,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (v.phase === 'ready' && Math.ceil(v.left) < beeped) { beeped = Math.ceil(v.left); tell(S.tick); }
     if (was?.phase === 'ready' && v.phase === 'play') tell(S.go);
     if (was?.phase === 'play' && v.phase === 'over') tell(S.over);
+    if (was && !was.overtime && v.overtime && !replaying()) { hud.say(`Overtime! ${v.hill ? 'The hill is still in play' : v.flags ? 'A flag is still out' : 'The next splat wins'}`, now); tell(S.overtime); }
     if (was?.hill && v.hill && me0(was)?.score !== me0(v)?.score && !spectating) tell(S.point);
     for (const id of bodies.keys()) if (!v.players.some(p => p.id === id)) bodies.delete(id);
     ctx.marks(new Map(v.players.map(p => [p.id, { out: !(p.f & K.ALIVE), note: String(p.score) }])));

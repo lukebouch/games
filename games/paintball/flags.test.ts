@@ -91,6 +91,26 @@ test('a base is no place for one, taking one ends a shield, and those who leave 
   remove(blue.id); assert.equal(rf.state, 'dropped');
 });
 
+test('overtime: a flag that is out when time is up plays on until it is home, one way or the other', () => {
+  const timeUp = (m: PaintballMatch) => { m.phase.left = 1; m.tick(); };
+  // Carried home: the capture counts, and that is the end.
+  let s = setup();
+  s.put(s.red, 10, 15); timeUp(s.m); s.go(120);
+  assert.ok(s.m.phase.is('play') && s.m.overtime && s.m.view().overtime === 1);
+  s.put(s.red, -10, -15);
+  assert.ok(s.m.phase.is('over')); assert.deepEqual(s.m.tally, [1, 0]);
+  s.tick(400); assert.equal(s.m.result, 'Red wins at Paintball!');
+  // Dropped: its carrier is out for good, and it ends when the flag goes home.
+  s = setup();
+  s.put(s.red, 10, 15); timeUp(s.m);
+  s.splat(s.blue, s.red);
+  assert.deepEqual([s.bf.state, s.m.viewFor(s.red.id).out, s.m.phase.name], ['dropped', 'splat', 'play']);
+  s.go(G.FLAG_HOME); assert.deepEqual([s.bf.state, s.m.phase.name], ['home', 'over']);
+  // Both at home: no overtime, though the score is level.
+  s = setup(); timeUp(s.m);
+  assert.ok(s.m.phase.is('over') && !s.m.overtime);
+});
+
 test('a fifth of the score to win is how many captures win', () => {
   const { m, put, red } = setup(2, { goal: 10 });
   for (let i = 0; i < 2; i++) { assert.ok(m.phase.is('play')); put(red, 10, 15); put(red, -10, -15); }

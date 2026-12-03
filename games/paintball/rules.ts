@@ -149,6 +149,20 @@ export const RING_OUT = ticks(5);
 export const CENTER = 15, CENTER_TALL = 6, CENTER_TAKE = ticks(8), FORWARD_PICK = ticks(5), FORWARD_STRAY = 6, FORWARD_WAIT = ticks(10);
 export const hasForward = (mode: number, large: boolean) => large && isTeams(mode) && !isElimination(mode);
 
+/** Seconds anyone may spend in a base before it puts them out, which is all they have when they come in after a splat. Those in a base nobody may go into: see `Body.side`. */
+export const BASE_STAY = ticks(12);
+/** How much of that each tick out of a base puts back: a third, so all of it takes 36 seconds. */
+export const BASE_BACK = 1 / 3;
+/** How much of it has to be back before a base that put them out lets them in again, which is also the least anyone comes in with. */
+export const BASE_LEAST = ticks(4);
+/** With this much left or less they are shown it counting down. */
+export const BASE_WARN = ticks(5);
+/** `Body.side` of someone no base lets in. */
+export const NOBODY = 2;
+
+/** The longest a match goes on past its clock while its outcome is still in play (match.ts `open`), in seconds. Nobody splatted in it comes back. */
+export const OVERTIME = 60;
+
 /** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
 export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);
 

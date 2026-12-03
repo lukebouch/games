@@ -47,6 +47,16 @@ test('each player has their own, by who is near them and for how long', () => {
   assert.ok(Math.abs(level - alone) < 0.02, 'nor while out');
   assert.ok(most < 1 / 30 / Math.min(RISE, FALL), 'never a jump');
 });
+test('overtime is the peak, however long it has left', () => {
+  const s = { ...testMatch(paintball, 1).m.settings, minutes: 5 }, t = new Tension(s, 1), base = { tick: 0, clock: 0, map: 0, mode: 0, players: [], events: [] };
+  let level = 0;
+  for (let now = 1; now < 60; now++) level = t.view({ ...base, phase: 'play', left: 60, overtime: 1 } as View, { ack: 0 } as Own, now, false);
+  assert.ok(level > 0.9, `${level}`);
+  const calm = new Tension(s, 1);
+  for (let now = 1; now < 60; now++) level = calm.view({ ...base, phase: 'play', left: 240 } as View, { ack: 0 } as Own, now, false);
+  assert.ok(level < 0.3, `${level}`);
+});
+
 test('a side’s own players are no danger', () => {
   const settings = { minutes: 5, goal: 0, mode: 0 } as Settings, level = (team: number) => {
     const t = new Tension(settings, 1), v = { ...view(6), teams: [0, 0] } as View;

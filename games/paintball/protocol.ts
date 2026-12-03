@@ -94,7 +94,7 @@ export type BallView = { b: number; by: number; seq: number; tick: number; at: V
 /** A mark left on the world. `by` gives the colour, and `c` is that colour's index: team in team modes, else room colour, so it outlives a player who left. */
 export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec };
 export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1 };
-/** How someone went out of Elimination for good: splatted, caught outside the ring, away too long, or they came after it began. */
+/** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, away too long, or they came after it began. */
 export type Fate = 'splat' | 'ring' | 'away' | 'late';
 
 /** Each has an `id` one higher than the one before, over the whole match. Ignore any id not above the highest seen. */
@@ -177,6 +177,8 @@ export type View = {
   phase: Phase;
   /** Seconds left in this phase. */
   left: number;
+  /** The clock ran out with the outcome still in play, so `play` goes on until it is settled, and `left` is the most that can take. Nobody splatted now comes back. */
+  overtime?: 1;
   /** Index into MAPS, and a mode from rules.ts. Never change during a match. */
   map: number; mode: number;
   /** In join order. */
@@ -264,6 +266,10 @@ export type Own = {
   pick?: 1;
   /** In Elimination: ticks left to get back inside the ring, while outside it. */
   outside?: number;
-  /** In Elimination: how they went out, for the rest of the match. */
+  /** Ticks they may still stay in the base they are in before it puts them out, once that is few enough to show. */
+  stay?: number;
+  /** A base has put them out: ticks until one lets them in again. */
+  shut?: number;
+  /** In Elimination, or in overtime: how they went out, for the rest of the match. */
   out?: Fate;
 };

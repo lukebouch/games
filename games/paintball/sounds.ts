@@ -61,4 +61,6 @@ export const land = ({ t, out, tone }: Kit) => { tone({ wave: 'triangle', from: 
 export const foot = (vol: number, wet: boolean) => ({ t, out, hiss, noise, tone }: Kit) => { if (wet) hiss(noise, t, 0.12, vol * 0.16, out, ['bandpass', 1100, 500]); else { hiss(noise, t, 0.035, vol * 0.1, out, ['lowpass', 700]); tone({ wave: 'sine', from: 110, to: 60, t, len: 0.04, vol: vol * 0.16, out }); } };
 export const tick = ({ t, out, n, tone }: Kit) => { tone({ wave: 'p50', from: n(3), t, len: 0.1, vol: 0.2, out }); };
 export const go = ({ t, out, n, tone }: Kit) => { for (const k of [3, 5, 7]) tone({ wave: 'p25', from: n(k), t, len: 0.5, vol: 0.14, out, hold: true }); };
+/** The clock has run out, and it isn't over. */
+export const overtime = ({ t, out, n, tone, duck }: Kit) => { [8, 5, 8, 10].forEach((k, i) => tone({ wave: 'sawtooth', from: n(k), t: t + i * 0.13, len: i === 3 ? 0.5 : 0.1, vol: 0.2, out, hold: true })); duck(); };
 export const over = ({ t, out, n, tone, duck }: Kit) => { [7, 7, 8].forEach((k, i) => tone({ wave: 'sawtooth', from: n(k), t: t + i * 0.16, len: i === 2 ? 0.6 : 0.12, vol: 0.2, out, hold: true })); duck(); };

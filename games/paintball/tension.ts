@@ -17,7 +17,7 @@ const DUG_IN = 20, RECOVER = 10;
 /** Seconds for what is heard to come most of the way to what it should be, louder and quieter. Nobody should notice it move. */
 export const RISE = 6, FALL = 10;
 
-/** 0 at the start to 1 in the closing seconds: slowly at first, then through the last minutes, or as a side nears the goal. */
+/** 0 at the start to 1 in the closing seconds, and all through overtime: slowly at first, then through the last minutes, or as a side nears the goal. */
 export function gameWeight(left: number, total: number, scores: number[], goal: number) {
   const late = Math.min(LATE, total / 2), final = Math.min(FINALE, late / 1.5);
   const clock = left > late ? lerp(0, 0.12, clamp((total - left) / (total - late), 0, 1))
@@ -52,7 +52,7 @@ export class Tension {
     const b = v.phase === 'play' && !safe ? o.me : undefined;
     const near = b ? nearness(v.players.filter(p => p.p && p.id !== this.me && (p.team === G.SOLO || p.team !== me?.team)).map(p => Math.hypot(p.p![0] - b.x, p.p![1] - b.y, p.p![2] - b.z))) : 0;
     this.dug += (near - this.dug) * (1 - Math.exp(-dt / (near > this.dug ? DUG_IN : RECOVER)));
-    const game = v.phase === 'ready' ? 0 : gameWeight(v.phase === 'over' ? 0 : v.left, this.settings.minutes * 60, v.teams ?? v.players.map(p => p.score), G.goalOf(this.settings));
+    const game = v.phase === 'ready' ? 0 : gameWeight(v.phase === 'over' || v.overtime ? 0 : v.left, this.settings.minutes * 60, v.teams ?? v.players.map(p => p.score), G.goalOf(this.settings));
     const want = intensity(game, streakWeight(o.kit?.streak ?? 0), dangerWeight(near, this.dug));
     this.level += (want - this.level) * (1 - Math.exp(-dt / (want > this.level ? RISE : FALL)));
     return this.level;

@@ -5,7 +5,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, nearBase, overlaps, segment, slide, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; /** At the stick of the helicopter, with the skids at y. */ fly: boolean; /** Ticks of fuel it has left, or BROKEN. */ fuel: number; /** How hard to fly it is, as harmOf has it. */ harm: number; /** Ticks it has flown, for what damage makes it do. Both sides count them, so they agree on all of it. */ sway: number };
+export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; /** At the stick of the helicopter, with the skids at y. */ fly: boolean; /** Ticks of fuel it has left, or BROKEN. */ fuel: number; /** How hard to fly it is, as harmOf has it. */ harm: number; /** Ticks it has flown, for what damage makes it do. Both sides count them, so they agree on all of it. */ sway: number };
 /** Fuel of one shot down, which nothing puts back. */
 export const BROKEN = -1;
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand, `heat` how hot its barrel is, and `warm` the ticks until that starts to cool. */
@@ -62,6 +62,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
   const h = heightOf(b);
+  if (b.side >= 0) putOut(w, b);
   if (!fits(w, b.x, b.y, b.z, h)) unstick(w, b);
 
   let { side, fwd } = k;
@@ -147,6 +148,27 @@ export function glide(w: World, b: Body, k: K.Control, power: boolean): void {
   if (got !== dy) b.vy = 0;
 }
 
+/** Puts a body that is in a base it is kept out of just outside its walls, at the nearest place there is room to stand. */
+export function putOut(w: World, b: Body): void {
+  const h = heightOf(b), q = w.bases.find(q => q.side !== b.side && b.x > q.x0 && b.x < q.x1 && b.z > q.z0 && b.z < q.z1 && b.y < q.y1 && b.y + h > q.y0);
+  if (!q) return;
+  // Just clear of the wall, which is as thick again outside as the base is drawn within it, or further off where something is in the way all round.
+  for (const m of [R + 0.3, R + 1, R + 2, R + 4]) {
+    const spots: [number, number][] = [];
+    for (let x = q.x0 - m; x < q.x1 + m; x += 0.5) spots.push([x, q.z0 - m], [x, q.z1 + m]);
+    for (let z = q.z0 - m; z < q.z1 + m; z += 0.5) spots.push([q.x0 - m, z], [q.x1 + m, z]);
+    spots.sort((s, t) => Math.hypot(s[0] - b.x, s[1] - b.z) - Math.hypot(t[0] - b.x, t[1] - b.z));
+    for (const [x, z] of spots) {
+      if (Math.abs(x) > w.w / 2 - G.EDGE || Math.abs(z) > w.d / 2 - G.EDGE || w.bases.some(o => o.side !== b.side && x + R > o.x0 && x - R < o.x1 && z + R > o.z0 && z - R < o.z1)) continue;
+      for (let up = 0; up <= 1; up += 0.25) {
+        const y = Math.max(b.y, groundAt(w, x, z)) + up;
+        if (!fits(w, x, y, z, h)) continue;
+        b.x = x; b.y = y; b.z = z; b.vx = b.vy = b.vz = 0; b.ground = b.climb = false;
+        return;
+      }
+    }
+  }
+}
 /** Puts a body that is inside something in the nearest clear place, preferring straight up a little. */
 export function unstick(w: World, b: Body): void {
   const h = heightOf(b);

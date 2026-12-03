@@ -16,7 +16,7 @@
 .pb-cross i{position:absolute;inset:-8px;opacity:0;--c:#fff;background:conic-gradient(from 45deg,#0000 0) ,linear-gradient(45deg,#0000 47%,var(--c) 47% 53%,#0000 53%),linear-gradient(-45deg,#0000 47%,var(--c) 47% 53%,#0000 53%);-webkit-mask:radial-gradient(circle,#0000 12px,#000 13px);mask:radial-gradient(circle,#0000 12px,#000 13px)}
 .pb-cross.out i{animation:pb-hit .3s}.pb-cross.out i{--c:#ffcf3f;inset:-12px;animation-duration:.55s}.pb-cross.safe s{animation:pb-safe .8s}@keyframes pb-safe{0%,50%{background:#b9b4a8}}@keyframes pb-hit{0%{opacity:1;scale:1.25}60%{opacity:1;scale:1}to{opacity:0}}
 .pb-ammo{left:1.9%;bottom:3.3%;display:flex;align-items:end;gap:.6rem;font-size:clamp(1.2rem,3.8cqh,2.1rem)}.pb-ammo div{display:flex;gap:clamp(2px,.35cqw,5px)}.pb-ammo i{width:clamp(7px,.95cqw,14px);height:clamp(22px,4.2cqh,38px);border:clamp(2px,.3cqw,4px) solid var(--ink);background:var(--c)}.pb-ammo .e{background:#ffffff66}.pb-ammo span{background:var(--ink);min-width:2em;text-align:center;padding:.04em .3em;line-height:1.4}.pb-ammo.low span{color:#ffcf3f}
-.pb-big{left:0;right:0;top:27%;text-align:center;font-size:clamp(2rem,11cqh,6rem);line-height:1;text-shadow:0 .06em 0 var(--ink),0 0 .12em var(--ink)}.pb-big.ready{font-size:clamp(4rem,24cqh,13rem);top:25%}.pb-big.back{font-size:clamp(1.4rem,7cqh,4rem);top:39%}.pb-big.over{top:14%}.pb-big.warn{font-size:clamp(1.4rem,7cqh,4rem);top:12%;color:#ff8fb5}.pb-big.warn+.pb-sub{top:22%}
+.pb-big{left:0;right:0;top:27%;text-align:center;font-size:clamp(2rem,11cqh,6rem);line-height:1;text-shadow:0 .06em 0 var(--ink),0 0 .12em var(--ink)}.pb-big.ready{font-size:clamp(4rem,24cqh,13rem);top:25%}.pb-big.back{font-size:clamp(1.4rem,7cqh,4rem);top:39%}.pb-big.warn{font-size:clamp(1.4rem,7cqh,4rem);top:12%;color:#ff8fb5}.pb-big.warn+.pb-sub{top:22%}
 .pb-sub{left:0;right:0;top:54%;text-align:center;font-size:clamp(1.1rem,4.4cqh,2.6rem);text-shadow:0 .07em 0 var(--ink),0 0 .14em var(--ink)}.pb-sub b{font-weight:400}.pb-big.back+.pb-sub{top:30%}.pb-sub .pb-badge{margin-right:.25em}
 .pb-hud.cam .pb-big.back{top:23%}.pb-hud.cam .pb-big.back+.pb-sub{top:17%}
 @media(max-width:600px){.pb-hud.cam .pb-big.back{top:37%}.pb-hud.cam .pb-big.back+.pb-sub{top:33%}}
@@ -26,7 +26,6 @@
 .pb-note{left:50%;top:60%;translate:-50% 0;background:var(--ink);padding:.15em .7em;font-size:1.1rem}
 .pb-board{left:50%;top:50%;translate:-50% -44%;max-height:74%;overflow:auto;background:#20283af2;padding:.7rem;font:700 clamp(.85rem,2.5cqh,1.25rem)/1.3 var(--body);z-index:3;pointer-events:auto}.pb-board table{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:min(26rem,80cqw)}.pb-board :is(td,th){padding:.16em .7em;text-align:right}.pb-board th{text-align:left;font-weight:700}.pb-board .head{font-family:var(--display);font-weight:400}.pb-board .head th{font-weight:400;font-size:1.15em}.pb-board .head td{font-weight:400;font-size:.85em}.pb-board .me{background:#ffffff26}.pb-board .away{opacity:.5}.pb-board th small{margin-left:.5em;font-size:.75em;font-weight:400;opacity:.65}.pb-board .dot{display:inline-block;width:.75em;height:.75em;margin-right:.5em}.pb-board th .pb-badge{margin-right:.5em;width:.7em;height:.7em}.pb-board th .pb-badge.t1{border-width:.22em 0}
 .pb-board:has(tbody tr:nth-child(8)){font-size:clamp(.55rem,1.62cqh,1rem)}
-.pb-hud.over .pb-board{top:54%}
 .pb-tags{inset:0}.pb-tags span{position:absolute;left:0;top:0;background:#20283acc;padding:0 .45em;font-size:clamp(.72rem,2cqh,1.05rem);white-space:nowrap;line-height:1.35;will-change:transform}.pb-tags .pb-badge{margin-right:.3em}
 .pb-mark{left:0;top:0;width:0;height:0;will-change:transform;z-index:1}.pb-mark i{position:absolute;left:-13px;top:-26px;width:26px;height:26px;background:var(--c);border:4px solid var(--ink);rotate:45deg;translate:0 -10px}.pb-mark span{position:absolute;left:-3rem;width:6rem;top:2px;text-align:center;font-size:.85rem;text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink)}.pb-mark.edge i{border-style:dashed}
 .pb-splash{inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;opacity:0}.pb-splash.full{opacity:.92;animation:pb-splash .12s}.pb-splash.off{opacity:0;transition:opacity .35s}@keyframes pb-splash{from{scale:1.25;opacity:0}}
@@ -44,7 +43,31 @@
 body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-gear.pb-view{left:3.8rem;width:auto;padding:0 .6rem;font:.85rem/1 var(--display)}
 
-[data-phase=ended] .pb-hud>:not(.pb-board){display:none}[data-phase=ended] .pb-hud .pb-board{top:1rem;translate:-50% 0;max-height:calc(100% - 17rem);padding:.4rem;font-size:.95rem}[data-phase=ended][data-game=paintball] #end{top:auto;bottom:.8rem;translate:-50% 0;padding:1.1rem 1.8rem 1.3rem;border-radius:0;border:5px solid #20283a;box-shadow:none}[data-phase=ended][data-game=paintball] #end h2{font-size:2.2rem;margin-bottom:.8rem}
+[data-phase=ended] .pb-hud>:not(.pb-end){display:none}body:has(.pb-end:not([hidden])) :is(.pb-touch,.pb-gear){display:none}
+/* ---- the end: the winner's colour over the whole screen, the best three on a podium, and the host's buttons in a bar along the bottom ---- */
+.pb-end{inset:0;z-index:5;pointer-events:auto;overflow:auto;font-family:var(--display)}
+.pb-end section{min-height:100%;box-sizing:border-box;padding:clamp(1rem,4cqh,2.5rem) 1rem calc(clamp(5rem,14cqh,7.5rem) + var(--below,0px));display:flex;flex-direction:column;align-items:center;gap:clamp(.6rem,2.5cqh,1.4rem);text-align:center;background:radial-gradient(#0000 1.5px,#0002 2px) 0 0/9px 9px,linear-gradient(var(--w),color-mix(in srgb,var(--w) 55%,#20283a));animation:pb-end .35s ease-out}
+@keyframes pb-end{from{opacity:0;scale:1.04}}
+.pb-end header{display:grid;gap:.3rem;justify-items:center}
+.pb-end h2{font:400 clamp(2.6rem,13cqh,8rem)/.95 var(--display);letter-spacing:0;text-shadow:0 .07em 0 var(--ink);overflow-wrap:anywhere}
+.pb-end .you{font:800 clamp(.85rem,2.4cqh,1.3rem) var(--body);text-transform:uppercase;letter-spacing:.15em;padding:.2em .8em;background:var(--ink)}.pb-end .you.won{color:#ffcf3f}
+.pb-end .tally{display:flex;gap:.5em;font-size:clamp(1.5rem,5cqh,3rem);background:var(--ink);padding:0 .5em}.pb-end .tally b+b::before{content:'–';color:#fff;margin-right:.5em}
+.pb-end .about{font:600 clamp(.8rem,2.2cqh,1.1rem) var(--body);text-transform:uppercase;letter-spacing:.08em;opacity:.85}
+.pb-end .steps{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:clamp(.4rem,1.5cqw,1.2rem)}
+.pb-end .step{display:flex;flex-direction:column;align-items:center;width:clamp(7.5rem,18cqw,14rem)}.pb-end .step.away{opacity:.55}
+.pb-end .step canvas,#stage .pb-end .step canvas{width:min(70%,15cqh);height:auto;margin-bottom:-.4rem;filter:drop-shadow(0 6px 0 #0003)}
+.pb-end .step div{width:100%;box-sizing:border-box;border:5px solid var(--ink);display:grid;align-content:start;gap:.1rem;padding:.6rem .4rem;box-shadow:inset 0 -.5rem 0 #0002}
+.pb-end .step b{font-size:clamp(1.6rem,6cqh,3.4rem);line-height:1}.pb-end .step span{font:800 1.05rem var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb-end .step small{font:600 .9rem var(--body);opacity:.85}
+.pb-end .pb-badge{margin-right:.3em}.pb-end .s1 div{min-height:clamp(5.5rem,20cqh,12rem)}.pb-end .s2 div{min-height:clamp(4.5rem,14cqh,8.5rem)}.pb-end .s3 div{min-height:clamp(3.5rem,10cqh,6rem)}
+.pb-end .step.me div{outline:4px solid #ffcf3f;outline-offset:2px}
+.pb-end ol{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;max-width:min(64rem,96%)}
+.pb-end li{display:flex;align-items:center;gap:.35em;background:var(--ink);padding:.25em .7em;font:700 .95rem var(--body);border-left:.4em solid var(--c)}.pb-end li i{font-style:normal;opacity:.6;margin-right:.2em}.pb-end li b{margin-left:.4em;color:#ffcf3f}.pb-end li.me{outline:3px solid #ffcf3f}.pb-end li.away{opacity:.55}
+/* A match the host ended early has no end screen, and keeps the usual box. */
+[data-phase=ended][data-game=paintball]:has(.pb-end:not([hidden])) #end{inset:auto 0 var(--below,0px);translate:none;width:auto;max-width:none;margin:0;padding:clamp(.6rem,2cqh,.9rem) 1rem;border:0;border-radius:0;box-shadow:none;background:#20283af0;color:#f4ecd6;display:flex;justify-content:center;align-items:center}
+[data-game=paintball]:has(.pb-end:not([hidden])) #champ{display:none}[data-game=paintball]:has(.pb-end:not([hidden])) #endbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}[data-game=paintball]:has(.pb-end:not([hidden])) #endbtns .go{order:1}[data-game=paintball] #endbtns[hidden]{display:none}
+/* A short screen keeps only the podium's blocks, above the room's bar where that comes down to the bottom. */
+@container (max-height:480px){.pb-end .step canvas,#stage .pb-end .step canvas{display:none}.pb-end :is(.s1,.s2,.s3) div{min-height:0}.pb-end .s1 div{padding-block:1rem}}
+@media(max-height:500px){.touch:not(.pad,[data-watching])[data-game=paintball]{--below:2.9rem}}
 [data-watching] .pb-ammo,[data-watching] .pb-cross{display:none}
 /* ---- touch ---- */
 .pb-touch{display:none}

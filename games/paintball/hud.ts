@@ -6,7 +6,7 @@ import { colorOf } from './look.ts';
 import { POSE, fighter, machine, pistol, rifle, sniper } from './models.ts';
 import { Sketch } from './sketch.ts';
 import { mmss } from '../../kit/format.ts';
-import { ranked } from '../../kit/match/standings.ts';
+import { placeOf, ranked } from '../../kit/match/standings.ts';
 import { el, replay, show, text } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { h, type ComponentChild } from '../../kit/ui/parts.ts';
@@ -113,6 +113,36 @@ export const Outfits = ({ on, c, team, pad, big, choose }: { on: number; c: stri
   G.OUTFIT_NAMES.map((n, i) => h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i) }, h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, i, c, team) }), n)),
   pad && h('p', null, 'Left and right change what you wear'));
 
+/** Someone at the end, best first. `points` says what they scored, in words. */
+type Finisher = { id: number; name: string; team: number; color: string; outfit: number; place: number; points: string; short: string; me: boolean; away: boolean };
+type End = {
+  headline: string;
+  /** How it went for whoever is looking, unless they only watched. */
+  you: 'won' | 'tied' | 'lost' | null;
+  /** The winner's colour, which fills the screen. */
+  color: string;
+  /** Red's and blue's, on teams. */
+  tally: [number, number] | null;
+  about: string;
+  players: Finisher[];
+};
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+const Step = ({ p, rank }: { p: Finisher; rank: number }) => h('div', { class: `step s${rank}${p.me ? ' me' : ''}${p.away ? ' away' : ''}` },
+  h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, p.outfit, p.color, p.team) }),
+  h('div', { style: { background: p.color, color: dark(p.color) ? '#fff' : '#20283a' } }, h('b', null, ordinal(p.place)), h('span', null, h(Badge, { team: p.team }), p.name), h('small', null, p.points)));
+/** The end of the match, over the whole screen: who won, the best three on a podium, and everyone else after them. */
+const End = (m: End) => {
+  const [first, second, third] = m.players, rest = m.players.slice(3);
+  return h('section', { style: { '--w': m.color }, 'aria-label': 'Final scores' },
+    h('header', null,
+      m.you && h('p', { class: `you ${m.you}` }, `You ${m.you}`),
+      h('h2', null, m.headline),
+      m.tally && h('p', { class: 'tally' }, m.tally.map((n, t) => h('b', { key: t, style: { color: G.TEAM_COLORS[t] } }, n))),
+      h('p', { class: 'about' }, m.about)),
+    h('div', { class: 'steps' }, second && h(Step, { p: second, rank: 2 }), first && h(Step, { p: first, rank: 1 }), third && h(Step, { p: third, rank: 3 })),
+    rest.length > 0 && h('ol', null, rest.map(p => h('li', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`, style: { '--c': p.color } }, h('i', null, p.place), h(Badge, { team: p.team }), p.name, h('b', null, p.short)))));
+};
+
 export class Hud {
   readonly root = el('div', 'pb-hud');
   private cross = el('div', 'pb-cross', el('s', ''), el('s', ''), el('s', ''), el('s', ''), el('i', ''));
@@ -135,7 +165,7 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private copter;
+  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private copter; private end;
   constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
@@ -159,6 +189,7 @@ export class Hud {
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);
+    this.end = this.part<End>('pb-end', m => h(End, m));
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
     for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
@@ -241,7 +272,6 @@ export class Hud {
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
     if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves'; }
-    else if (v.phase === 'over') big = verdict(v.won ?? []);
     else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
@@ -254,8 +284,9 @@ export class Hud {
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
-    this.board.show(s.scores || v.phase === 'over' ? this.rows(s) : null);
-    this.root.classList.toggle('over', v.phase === 'over'); this.root.classList.toggle('cam', s.cam);
+    this.board.show(s.scores && v.phase !== 'over' ? this.rows(s) : null);
+    this.end.show(v.phase === 'over' ? this.ending(s, me) : null);
+    this.root.classList.toggle('cam', s.cam);
   }
   private line(s: State, me: K.PlayerView | undefined): string {
     const { v } = s, goal = G.goalOf(s.settings);
@@ -294,6 +325,23 @@ export class Hud {
     const hill = G.isHill(v.mode), flag = G.isFlag(v.mode), group = (label: string, list: K.PlayerView[], color?: string) => ({ label, color, rows: ranked(list, p => p.score, p => p.splats, p => -p.outs).map(p =>
       ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
     return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.SETTINGS.mode.options[v.mode][1], v.players)] };
+  }
+  private ending({ v, myId, spectating, settings }: State, me: K.PlayerView | undefined): End {
+    const won = v.won ?? [], teams = G.isTeams(v.mode);
+    // Last One Standing is won by lasting, not splats, so whoever did comes first.
+    const lasted = (p: K.PlayerView) => (!teams && G.isElimination(v.mode) && won.includes(this.name(p.id)) ? 1 : 0);
+    const keys = [lasted, (p: K.PlayerView) => p.score, (p: K.PlayerView) => p.splats, (p: K.PlayerView) => -p.outs];
+    const order = ranked(v.players, ...keys), mine = me && !spectating ? (teams ? G.TEAM_NAMES[me.team] : this.name(me.id)) : null;
+    const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const points = (p: K.PlayerView) => (G.isHill(v.mode) ? `${p.score}s on the hill` : G.isFlag(v.mode) ? plural(p.score, 'flag') : plural(p.splats, 'splat'));
+    const winner = won.length === 1 ? (teams ? G.TEAM_NAMES.indexOf(won[0]) : -1) : -1;
+    const color = won.length !== 1 ? '#3b4660' : teams ? G.TEAM_COLORS[winner] ?? '#3b4660' : colorOf(order.find(p => this.name(p.id) === won[0]));
+    return {
+      headline: verdict(won), color, tally: teams ? v.teams ?? [0, 0] : null,
+      you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
+      about: `${G.SETTINGS.mode.options[v.mode][1]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
+      players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: p.outfit, place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
+    };
   }
   /** The hill's marker or a flag's, always in reach of the eye. */
   mark(i: number, on: boolean, x: number, y: number, edge: boolean, c: string, label: string) {

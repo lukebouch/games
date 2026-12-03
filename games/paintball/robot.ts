@@ -184,7 +184,7 @@ export class Robot {
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
     if (by?.alive && by !== p) this.note(by.body);
-    this.gun = this.pick(by);
+    this.gun = this.c.arms?.(p) ?? this.pick(by);
   }
   /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
@@ -789,6 +789,8 @@ export class Crew {
   /** The match's skill, before each robot's temper. */
   readonly skill: Skill;
   guide: Guide | null = null;
+  /** The gun each robot takes, whatever its temper, for sim.ts to compare guns fairly. Real matches leave it unset. */
+  arms: ((p: Player) => G.Gun) | null = null;
   private robots = new Map<number, Robot>();
   private search: { it: Generator<void, Way[] | null>; r: Robot; node: number; life: number } | null = null;
   private space: Scratch | null = null;

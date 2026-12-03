@@ -12,6 +12,8 @@ import { Hand, bell } from './hand.ts';
 import { camp, choose, clears, flank, lob, open, outlook, overlook, perch, weigh, type Kind } from './plan.ts';
 import { daring, Mood, SKILLS, skillOf, STYLES, temperOf, type Skill, type Style, type Temper } from './temper.ts';
 import { falls, glows, lampsIn } from './night.ts';
+import { radiusOf } from './ring.ts';
+import { TICK } from '../../shared/protocol.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Step } from './inbox.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
@@ -28,6 +30,8 @@ const SCOPE = 1.6;
 const TORCH = 18, NARROW = 0.16;
 /** Ticks between looks round, as seeing is the costly part. */
 const LOOK = 6;
+/** Seconds ahead that robots keep out of the ring's way. */
+const SOON = 20;
 /** Milliseconds of a tick that may go on learning a map, and on finding ways. */
 const LEARN = 4, SEEK = 1;
 /** The longest they hold one spot, in seconds. */
@@ -372,7 +376,7 @@ export class Robot {
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
     if ((m.ticks + this.id * 5) % LOOK === 0) this.look(p);
-    if ((m.flags || m.copter) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.flags) this.duty(p); if (!this.errand) this.contest(p); this.off(was); }
+    if ((m.flags || m.copter || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); if (!this.errand) this.contest(p); this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
     // Someone close in a fight is no time to be holding anything but the gun.
     const a0 = this.act;
@@ -718,6 +722,14 @@ export class Robot {
     else if (theirs.state === 'home' && this.plan?.kind === 'raid' && far(theirs) < 12) this.errand = go('grab', theirs);
   }
   /** Some of them make for the helicopter when there is one to be had, or run to where it came down, and fight for it. They don't fly it, but nobody else gets it for nothing. */
+  /** In Elimination, into the ring before it closes on them: once it will reach them soon, to somewhere well inside where it will be by then. A place already chosen does while it is still well inside. */
+  private squeeze(p: Player, was: { what: string; to: Spot } | null) {
+    const m = this.c.m, q = m.ring!, b = p.body, soon = radiusOf(q, m.phase.left * TICK - SOON), far = (s: Spot) => Math.hypot(s.x - q.x, s.z - q.z);
+    if (far(b) < soon - 4) return;
+    if (was?.what === 'ring' && far(was.to) < soon * 0.7) { this.errand = was; return; }
+    const k = soon * this.r(0.2, 0.5) / Math.max(far(b), 1);
+    this.errand = { what: 'ring', to: { x: q.x + (b.x - q.x) * k, y: b.y, z: q.z + (b.z - q.z) * k } };
+  }
   private contest(p: Player) {
     const { c } = this, m = c.m, q = m.copter, b = p.body;
     if (!q || !c.guide || !q.free && !(q.state === 'coming' && q.left < G.ticks(10)) || p.body.fly) return;

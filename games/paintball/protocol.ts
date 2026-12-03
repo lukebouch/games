@@ -2,6 +2,7 @@
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Marker } from './physics.ts';
+import type { Ring } from './ring.ts';
 import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
@@ -92,7 +93,9 @@ export type PlayerView = {
 export type BallView = { b: number; by: number; seq: number; tick: number; at: Vec; v: Vec; gun: Gun; /** A sentry's of theirs fired it, so no control of theirs did. */ sentry?: 1; /** Fired from the helicopter by this side, so it keeps clear of the other's base. */ air?: 0 | 1 };
 /** A mark left on the world. `by` gives the colour, and `c` is that colour's index: team in team modes, else room colour, so it outlives a player who left. */
 export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec };
-export type Splat = { by: number; on: number };
+export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1 };
+/** How someone went out of Elimination for good: splatted, caught outside the ring, away too long, or they came after it began. */
+export type Fate = 'splat' | 'ring' | 'away' | 'late';
 
 /** Each has an `id` one higher than the one before, over the whole match. Ignore any id not above the highest seen. */
 export type GameEvent = { id: number } & (
@@ -174,6 +177,8 @@ export type View = {
   flags?: [FlagView, FlagView];
   /** Left out when there is none on this map or in this mode. */
   copter?: CopterView;
+  /** Elimination's ring, the same all match. How far it reaches now is worked out from `left` (ring.ts). */
+  ring?: Ring;
   /** Grenades in the air. Left out if there are none. */
   nades?: { id: number; by: number; p: Vec }[];
   /** `yaw` is the middle of its arc, `aim` and `pitch` are where it points, and `end` is there once it is about to go. Left out if there are none. */
@@ -243,4 +248,8 @@ export type Own = {
   gun?: Gun;
   /** They may still choose their gun, by holding the other. Left out while out, when they always may. */
   pick?: 1;
+  /** In Elimination: ticks left to get back inside the ring, while outside it. */
+  outside?: number;
+  /** In Elimination: how they went out, for the rest of the match. */
+  out?: Fate;
 };

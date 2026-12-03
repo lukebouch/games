@@ -4,6 +4,7 @@ import * as P from './physics.ts';
 import * as Gear from './gear.ts';
 import { Copter } from './copter.ts';
 import { Flags } from './flags.ts';
+import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
 import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
 import { Crew } from './robot.ts';
@@ -61,11 +62,13 @@ export type Player = {
   fresh: boolean;
   /** Ticks that this life can still go on without them. Coming back doesn't put any back. */
   grace: number;
+  /** In Elimination: ticks they have been outside the ring, and how they went out for the rest of the match and on which tick, or `''` and -1 while they are still in. */
+  outside: number; fate: K.Fate | ''; lasted: number;
 };
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, grace: 0 });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, hold: 0, fresh: false, grace: 0, outside: 0, fate: '', lasted: -1 });
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
@@ -84,6 +87,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly night: boolean;
   /** In Capture the Flag. */
   readonly flags: Flags | null;
+  /** In Elimination, the ring closing in. */
+  readonly ring: Ring | null;
   /** The one helicopter, on teams if the host has it on and the map has a pad. */
   readonly copter: Copter | null;
   /** Its `left` is in ticks. */
@@ -115,7 +120,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.settings = ctx.settings;
     const crowd = ctx.players().filter(p => p.connected).length;
     this.map = this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
-    this.world = world ?? worldOf(this.map);
+    this.world = fieldFor(world ?? worldOf(this.map), this.settings.mode);
+    this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
     this.night = G.isNight(this.settings);
@@ -149,17 +155,18 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.full = true;
     let p = this.find(id);
     if (!p) {
-      // The robot goes, and the newcomer starts afresh on its side.
-      const seat = this.seat(), team = seat ? seat.team : this.teams ? this.smaller() : G.SOLO;
+      // The robot goes, and the newcomer starts afresh on its side. Once Elimination is under way there is no starting afresh: they watch until the next match.
+      const late = !!this.ring && !this.phase.is('ready'), seat = late ? undefined : this.seat(), team = seat ? seat.team : this.teams ? this.smaller() : G.SOLO;
       if (seat) this.drop(seat);
       p = this.seats.newcomer(id, color);
       p.team = team;
+      if (late) this.eliminate(p, 'late');
     }
     p.inbox.reset();
     p.away = false;
     // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
     if (p.alive) this.holders();
-    else if (!p.back && !this.phase.is('over')) this.spawn(p);
+    else if (!p.back && !p.fate && !this.phase.is('over')) this.spawn(p);
   }
   /** The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven. */
   private seat(): Player | undefined {
@@ -287,8 +294,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (p.back && !--p.back && !p.away) this.spawn(p);
       if (!p.alive) continue;
       // Gone too long: this life is over, though nobody splatted them.
-      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.back = G.ticks(this.settings.respawn); continue; }
-      if (p.fresh && !baseAt(this.world, p.body.x, p.body.y, p.body.z) && (this.teams || !p.shield)) p.fresh = false;
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; if (this.ring) this.eliminate(p, 'away'); else p.back = G.ticks(this.settings.respawn); continue; }
+      if (this.ring && this.outside(p)) continue;
+      if (p.fresh && !baseAt(this.world, p.body.x, p.body.y, p.body.z) && (this.teams && !this.ring || !p.shield)) p.fresh = false;
       p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, fly: p.body.fly, shield: p.shield > 0 });
       if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
     }
@@ -301,8 +309,31 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.onHill) this.hold();
     for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; }
     const goal = G.goalOf(this.settings);
-    if (up || goal && this.tops().some(n => n >= goal)) this.finish();
+    // In Elimination time running out only closes the ring, and whoever is left is soon out of it.
+    if (this.ring ? this.decided() : up || goal && this.tops().some(n => n >= goal)) this.finish();
   }
+
+  /** Counts down someone outside the ring, and takes them out when it runs out. True if it did. */
+  private outside(p: Player) {
+    if (inRing(this.ring!, this.phase.left * TICK, p.body.x, p.body.z)) { p.outside = 0; return false; }
+    if (++p.outside < G.RING_OUT) return false;
+    p.alive = false; p.streak = 0; p.by = 0;
+    this.flags?.drop(p); this.copter?.leave(p); p.hold = 0;
+    this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
+    this.feed.push({ by: p.id, on: p.id, ring: 1 }); this.newFeed++;
+    if (this.feed.length > G.FEED_KEPT) this.feed.shift();
+    this.say({ e: 'out', by: p.id, on: p.id, ring: 1 });
+    this.eliminate(p, 'ring');
+    return true;
+  }
+  /** Out of Elimination for the rest of the match. */
+  private eliminate(p: Player, fate: K.Fate) { p.fate = fate; p.lasted = this.ticks; p.back = 0; p.outside = 0; }
+  /** A side: a team, or without teams a player. */
+  private sideOf(p: Player) { return this.teams ? p.team : p.id; }
+  /** Sides with anyone still in. */
+  private standing() { return new Set(this.players.filter(p => !p.fate).map(p => this.sideOf(p))); }
+  /** Elimination is over when one side is left, or none, or with nobody to play against, when they are out too. */
+  private decided() { const n = this.standing().size; return n === 0 || n === 1 && !this.roam; }
 
   private foes(p: Player, o: Player) { return o.alive && o !== p && !(this.teams && o.team === p.team); }
   private guard(shots: Flying[]) {
@@ -369,7 +400,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
     // Robots feel paint that a shield stops too, as people do.
     if (safe) { this.crew?.paint(at, this.find(by), b.from); return; }
-    p.alive = false; p.outs++; p.streak = 0; p.by = by; p.back = G.ticks(this.settings.respawn);
+    p.alive = false; p.outs++; p.streak = 0; p.by = by;
+    if (this.ring) this.eliminate(p, 'splat'); else p.back = G.ticks(this.settings.respawn);
     this.flags?.drop(p); this.copter?.leave(p); p.hold = 0;
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
     this.feed.push({ by, on: p.id }); this.newFeed++;
@@ -407,7 +439,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 
   scoreOf(p: Player) { return this.onHill ? Math.floor(p.held * TICK + 1e-6) : this.flags ? p.caps : p.splats; }
-  get teamScores(): [number, number] { return this.onHill ? this.tally.map(n => Math.floor(n * TICK + 1e-6)) as [number, number] : [...this.tally]; }
+  get teamScores(): [number, number] {
+    // In Elimination, how many each side has still in.
+    if (this.ring) return [G.RED, G.BLUE].map(t => this.players.filter(p => p.team === t && !p.fate).length) as [number, number];
+    return this.onHill ? this.tally.map(n => Math.floor(n * TICK + 1e-6)) as [number, number] : [...this.tally]; }
   private tops() { return this.teams ? this.teamScores : this.players.map(p => this.scoreOf(p)); }
   private finish() {
     this.phase.enter('over', G.ticks(G.OVER));
@@ -417,9 +452,15 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
     this.ctx.music.cue('lobby', this.ctx.music.cue('skirmishEnd', undefined, this.map).start + G.OVER);
   }
-  /** By score, unless only one side is still here. */
+  /** By score, unless only one side is still here. In Elimination, whoever lasted longest. */
   private winners(): string[] {
     const on = this.players.filter(p => isRobot(p.id) || this.seats.person(p.id)), score = this.teamScores;
+    if (this.ring) {
+      const on = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
+      const last = (side: number) => Math.max(...on.filter(p => this.sideOf(p) === side).map(p => p.fate ? p.lasted : Infinity));
+      const sides = leaders([...new Set(on.map(p => this.sideOf(p)))], last);
+      return sides.map(s => this.teams ? G.TEAM_NAMES[s] : (p => p.bot || this.seats.name(p.id))(this.find(s)!));
+    }
     return this.teams ? leaders([G.RED, G.BLUE].filter(t => on.some(p => p.team === t)), t => score[t]).map(t => G.TEAM_NAMES[t])
       : leaders(on, p => this.scoreOf(p)).map(p => p.bot || this.seats.name(p.id));
   }
@@ -433,6 +474,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;
+    if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s) };
     if (this.phase.is('over')) view.won = this.won;
     if (this.nades.length) view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
     if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.left < G.SENTRY_ENDS ? { end: 1 as const } : {}) }));
@@ -454,7 +496,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
     const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries };
-    if (p.alive) return { ack: p.inbox.ack, kit, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.hold > 0 && !p.body.fly ? { board: K.mm(p.hold / G.COPTER_BOARD) } : {}) };
+    if (p.alive) return { ack: p.inbox.ack, kit, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.hold > 0 && !p.body.fly ? { board: K.mm(p.hold / G.COPTER_BOARD) } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
+    if (p.fate) return { ack: p.inbox.ack, kit, out: p.fate, by: p.by };
     return { ack: p.inbox.ack, kit, ...(p.back ? { back: p.back, by: p.by, gun: p.marker.gun } : {}) };
   }
 }

@@ -20,7 +20,7 @@ const Badge = ({ team }: { team: number }) => (team < 0 ? null : h('i', { class:
 type Who = { name: string; team: number; color: string };
 const Who = ({ name, team, color }: Who) => h('b', { style: { color: tint(color) } }, h(Badge, { team }), name);
 
-type Line = { key: number; me: boolean; by: Who; on: Who | null; x: number };
+type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; x: number };
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
@@ -146,7 +146,7 @@ export class Hud {
       h(Score, { cls: 'l', side: m.left }), h('b', { class: m.hurry ? 'hurry' : '' }, m.time), h(Score, { cls: 'r', side: m.right }),
     ]);
     this.status = this.part<string>('pb-status', s => s);
-    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
+    this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
     this.root.append(this.ammo);
     this.bar = this.part<Bar>('pb-bar', m => [
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}` }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
@@ -173,7 +173,7 @@ export class Hud {
   name(id: number) { return this.robots.get(id) ?? this.people().find(p => p.id === id)?.name ?? 'Someone'; }
   private who(v: K.View, id: number): Who { const p = v.players.find(q => q.id === id); return { name: this.name(id), team: p?.team ?? -1, color: colorOf(p) }; }
   splat(v: K.View, s: K.Splat, now: number) {
-    this.lines.push({ key: this.made++, me: s.by === this.myId || s.on === this.myId, by: this.who(v, s.by), on: s.by === s.on ? null : this.who(v, s.on), x: now + 6 });
+    this.lines.push({ key: this.made++, me: s.by === this.myId || s.on === this.myId, by: this.who(v, s.by), on: s.by === s.on ? null : this.who(v, s.on), ring: !!s.ring, x: now + 6 });
     if (this.lines.length > 5) this.lines.shift();
   }
   clearFeed() { this.lines = []; }
@@ -239,15 +239,19 @@ export class Hud {
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
-    const out = !s.spectating && own.back !== undefined;
-    if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : 'Everyone for themselves'; }
+    const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
+    if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves'; }
     else if (v.phase === 'over') big = verdict(v.won ?? []);
+    else if (gone) {
+      big = gone === 'late' ? 'Watching' : 'Out';
+      sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
+    } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > s.settings.minutes * 60 - 0.9) big = 'Go!';
     this.big.show(big || null);
-    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : ''}`;
+    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
     this.board.show(s.scores || v.phase === 'over' ? this.rows(s) : null);
@@ -262,6 +266,10 @@ export class Hud {
       if (h.state === 'contested') return 'The hill is contested';
       if (h.by === null) return 'Nobody holds the hill';
       return h.state === 'held' ? `${who} ${who === 'You' ? 'hold' : 'holds'} the hill` : `${who} held the hill`;
+    }
+    if (v.ring) {
+      const n = G.isTeams(v.mode) ? null : v.players.filter(p => p.f & K.ALIVE).length, closing = v.left <= v.ring.s;
+      return `${n === null ? '' : `${n} left · `}${closing ? 'The ring is closing' : `The ring closes in ${mmss(v.left - v.ring.s)}`}`;
     }
     const said = this.flagLine(s, me);
     if (said) return said;

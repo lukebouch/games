@@ -470,7 +470,7 @@ test('the winner leaving over the final scores still won', () => {
 });
 
 test('every setting starts, on every map', () => {
-  for (const mode of [0, 1, 2, 3, 4]) for (const map of [-1, 0, 1, 2, 3]) {
+  for (const mode of [0, 1, 2, 3, 4, 5, 6]) for (const map of [-1, 0, 1, 2, 3]) {
     // The third is in the room, but their connection is down.
     const t = testMatch({ ...paintball, start: ctx => { ctx.players()[2].connected = false; return paintball.start(ctx); } }, 3, { mode, map, fill: 0 }), { m } = t;
     t.tick(240);
@@ -554,4 +554,83 @@ test('more people than the other maps fit play on a large map, and only those le
   const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
   for (const map of G.LARGE) assert.equal(fits({ map }), 24); assert.equal(fits({ map: -1 }), 24);
   assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], mode: G.FREE_FOR_ALL }), 8);
+});
+
+// ---- Elimination
+
+test('elimination: splatted is out for the match, and the last team in wins', () => {
+  const { m, splat, go, end } = setup(4, { mode: G.ELIMINATION }), [r1, r2] = ids(m, 0), [b1] = ids(m, 1);
+  splat(b1, r1);
+  const p = m.find(r1)!, own = m.viewFor(r1);
+  assert.deepEqual([own.out, own.by, own.back], ['splat', b1, undefined]);
+  go({}, G.ticks(10)); assert.ok(!p.alive, 'never back');
+  assert.deepEqual(m.view().teams![0], 1, 'red has one left');
+  splat(b1, r2);
+  assert.equal(m.phase.name, 'over');
+  assert.equal(end(), 'Blue wins at Paintball!');
+});
+
+test('elimination: bases are ordinary ground', () => {
+  const k = new Kit({ name: 't', w: 64, d: 56 });
+  k.zone(0, 0, 20, 6, 6);
+  for (let i = 0; i < 4; i++) { k.spawn(0, -28, -6 + i * 4); k.spawn(1, 28, -6 + i * 4); }
+  const w = k.done();
+  w.bases.push({ side: 0, x0: -32, z0: -10, x1: -20, z1: 10, y0: 0, y1: 4 });
+  assert.equal(setup(2, { mode: G.TEAM_BATTLE }, w).m.world.bases.length, 1);
+  const a = setup(2, { mode: G.ELIMINATION }, w).m.world, b = setup(2, { mode: G.ELIMINATION }, w).m.world;
+  assert.deepEqual(a.bases, []);
+  assert.equal(a, b, 'the same field each match, so what is worked out from it is kept');
+});
+
+test('elimination: outside the ring counts down, back inside starts again, and running out is out', () => {
+  const { m, put, go } = setup(3, { mode: G.LAST_STANDING }), q = m.ring!;
+  m.phase.left = G.ticks(q.s / 2);
+  // Half closed: inside near the middle, outside near where it began.
+  const far = (k: number) => [q.x + q.r * k, q.z] as const;
+  put(1, ...far(0.1)); put(2, ...far(0.9)); put(3, q.x - q.r * 0.1, q.z);
+  go({}, 60);
+  assert.ok(!m.viewFor(1).outside);
+  assert.ok(m.viewFor(2).outside! < G.RING_OUT && m.viewFor(2).outside! > G.RING_OUT - 70);
+  put(2, ...far(0.1)); go();
+  assert.equal(m.viewFor(2).outside, undefined, 'back in, it starts again');
+  put(2, ...far(0.9));
+  go({}, G.RING_OUT + 1);
+  assert.equal(m.viewFor(2).out, 'ring');
+  assert.ok(m.view().events.some(e => e.e === 'out' && e.on === 2 && e.ring));
+  assert.equal(m.phase.name, 'play', 'two are still in');
+});
+
+test('elimination: when the ring is gone, whoever lasted longest wins, and together is a tie', () => {
+  const s = setup(2, { mode: G.LAST_STANDING }), q = s.m.ring!;
+  s.put(1, q.x, q.z); s.put(2, q.x, q.z);
+  s.m.phase.left = 0;
+  s.go({}, G.RING_OUT - 1); s.put(1, q.x, q.z); s.m.find(1)!.outside = 0;
+  s.go({}, 2);
+  assert.equal(s.m.viewFor(2).out, 'ring');
+  assert.equal(s.m.phase.name, 'over', 'the one still in wins, though the ring would soon have had them too');
+  assert.equal(s.end(), 'p1 wins at Paintball!');
+  const t = setup(2, { mode: G.LAST_STANDING }), r = t.m.ring!;
+  t.put(1, r.x, r.z); t.put(2, r.x, r.z); t.m.phase.left = 0;
+  t.go({}, G.RING_OUT + 1);
+  assert.deepEqual([t.m.viewFor(1).out, t.m.viewFor(2).out], ['ring', 'ring']);
+  assert.equal(t.end(), 'p1 and p2 share the win at Paintball!');
+});
+
+test('elimination: late joiners watch until the next match, and take no robot\'s place', () => {
+  const { m, join, go } = setup(1, { mode: G.ELIMINATION, fill: 2 });
+  const robots = m.seats.robots.length;
+  join(7); go();
+  const p = m.find(7)!;
+  assert.deepEqual([p.alive, m.viewFor(7).out, m.seats.robots.length], [false, 'late', robots]);
+  const t = setup(1, { mode: G.ELIMINATION, fill: 2 }, field(), false);
+  t.join(7); t.go();
+  assert.ok(t.m.find(7)!.alive, 'in the countdown they play');
+});
+
+test('elimination: away too long is out for good', () => {
+  const { m, leave, join, go } = setup(3, { mode: G.LAST_STANDING });
+  leave(2); go({}, G.GRACE + 2);
+  assert.equal(m.viewFor(2).out, 'away');
+  join(2); go({}, 400);
+  assert.ok(!m.find(2)!.alive);
 });

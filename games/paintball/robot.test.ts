@@ -6,6 +6,7 @@ import { PaintballMatch, paintball } from './match.ts';
 import { HOLD, plain, SKILLS, type Crew } from './robot.ts';
 import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
 import { guideOf } from './nav.ts';
+import { fieldFor, radiusOf } from './ring.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { lieAt } from './world.ts';
 import { testYard } from './maps/test-yard.ts';
@@ -445,4 +446,17 @@ test('a robot that spots someone shouts it, and a teammate who can’t see them 
   for (let i = 0; i < 120 && !knows(); i++) { hold(); t.go(1); }
   assert.ok(knows(), 'never heard');
   assert.equal(B.foe, 0);
+});
+
+test('elimination: robots get into the ring before it closes on them', async () => {
+  const w = fieldFor(yard, G.LAST_STANDING);
+  await learn(w);
+  const { m, go } = setup(1, { mode: G.LAST_STANDING, fill: 1 }, w), me = m.find(1)!, r = m.find(-1)!, q = m.ring!;
+  // A third of the way through closing, with the robot near its edge and nobody to fight.
+  m.phase.left = G.ticks(q.s * 0.66);
+  const edge = radiusOf(q, q.s * 0.66) - 2, a = Math.atan2(r.body.z - q.z, r.body.x - q.x);
+  r.body = { ...r.body, x: q.x + Math.cos(a) * edge, z: q.z + Math.sin(a) * edge, y: lieAt(yard, q.x + Math.cos(a) * edge, q.z + Math.sin(a) * edge) };
+  for (let i = 0; i < G.ticks(q.s * 0.5) && r.alive; i++) { me.body = { ...me.body, x: q.x, z: q.z }; me.shield = 9999; r.shield = 9999; go(1); }
+  assert.ok(r.alive, 'caught outside');
+  assert.ok(Math.hypot(r.body.x - q.x, r.body.z - q.z) < radiusOf(q, m.phase.left / 60));
 });

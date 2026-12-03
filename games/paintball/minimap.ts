@@ -6,7 +6,8 @@ import type { World } from './world.ts';
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
 export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'heli'; /** The hill's size. */ w?: number; d?: number };
-export type Frame = { dots: Dot[]; pins: Pin[] };
+/** Elimination's ring, as it is now. */
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number } };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'heli', 'flag'];
@@ -76,6 +77,17 @@ export class Minimap {
       }
       g.restore();
     };
+    if (f.ring) {
+      // Shade all that is outside it, and draw its edge.
+      const r = f.ring, x = px(r.x), y = pz(r.z), rr = Math.max(0, r.r * s);
+      g.save();
+      g.beginPath(); g.rect(ox, oz, w.w * s, w.d * s); g.clip();
+      g.beginPath(); g.rect(ox, oz, w.w * s, w.d * s); g.arc(x, y, rr, 0, Math.PI * 2, true);
+      g.fillStyle = 'rgba(255, 61, 127, 0.3)'; g.fill('evenodd');
+      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2);
+      g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = '#ff3d7f'; g.stroke();
+      g.restore();
+    }
     for (const p of pins) if (p.kind !== 'flag') pin(p);
     // You on top of everyone else.
     for (const d of [...f.dots].sort((a, b) => +(a.kind === 'me') - +(b.kind === 'me'))) {

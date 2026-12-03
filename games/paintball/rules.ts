@@ -11,7 +11,7 @@ export const LARGE = [4, 7, 8, 9];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
-  mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All', MOST], [2, 'Capture the Hill'], [3, 'King of the Hill', MOST], [4, 'Capture the Flag']] },
+  mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All', MOST], [2, 'Capture the Hill'], [3, 'King of the Hill', MOST], [4, 'Capture the Flag'], [5, 'Elimination'], [6, 'Last One Standing', MOST]] },
   map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => LARGE.includes(i) ? [i, n] : [i, n, MOST])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
@@ -30,16 +30,18 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over ten blocky maps full of tunnels, rooftops and ladders, four of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, a fort on a mountain pass, and two old towns across a harbour. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over ten blocky maps full of tunnels, rooftops and ladders, four of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, a fort on a mountain pass, and two old towns across a harbour. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
 
-export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4;
-export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTURE_HILL || mode === CAPTURE_FLAG;
+export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6;
+export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTURE_HILL || mode === CAPTURE_FLAG || mode === ELIMINATION;
+/** One life each, inside a ring that closes to nothing as the match runs out (ring.ts). Bases are ordinary ground, and the last side in wins. */
+export const isElimination = (mode: number) => mode === ELIMINATION || mode === LAST_STANDING;
 export const isHill = (mode: number) => mode === CAPTURE_HILL || mode === KING_HILL;
 export const hasCopter = (s: Settings) => isTeams(s.mode) && !!s.copter;
 export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 /** Points that end the match, or 0 for no limit. On the hill modes a point is a second held, and with flags it is a capture. */
-export const goalOf = (s: Settings) => isFlag(s.mode) ? s.goal / 5 : s.goal * (isHill(s.mode) ? 4 : 1);
+export const goalOf = (s: Settings) => isElimination(s.mode) ? 0 : isFlag(s.mode) ? s.goal / 5 : s.goal * (isHill(s.mode) ? 4 : 1);
 
 /** How many may play on a map, large or not. */
 export const mostFor = (large: boolean, mode: number) => (large && isTeams(mode) ? MOST_LARGE : MOST);
@@ -131,6 +133,11 @@ export const SENTRY_RANGE = 20, SENTRY_ARC = 20 * Math.PI / 180, SENTRY_TURN = 2
 export const SENTRY_LIFE = ticks(90), SENTRY_ENDS = ticks(10);
 /** Metres along the ground between sentries of one side, and from the walls of any base its owner may be kept out of. Without teams that is both. */
 export const SENTRY_GAP = 15, SENTRY_BASE = 10;
+
+/** How fast the ring's edge closes in, in metres a second: a slow walk. */
+export const RING_PACE = 1.5;
+/** How long someone may stay outside the ring before they are out. Back inside, it starts again. */
+export const RING_OUT = ticks(5);
 
 /** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
 export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);

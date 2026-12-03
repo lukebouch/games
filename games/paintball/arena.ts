@@ -17,6 +17,7 @@ import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
+import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -198,7 +199,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     try {
       let day = worlds.get(map);
       if (!day) worlds.set(map, day = buildLevel(level!));
-      const key = map + (night ? G.MAP_NAMES.length : 0), w = night ? day : byDay(day);
+      const key = map + (night ? G.MAP_NAMES.length : 0), w = fieldFor(night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
       if (!b) {
         const it = bake(w);
@@ -539,12 +540,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     paintThings(now, dt);
     const w = box.clientWidth, h = box.clientHeight;
     if (night) darkness();
+    const ring = snap.ring;
+    field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
     field.render(dt, !spectating && !!ahead.me && !outside(), w, h);
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
     lostShown = field.lost;
     overlay(now, w, h);
   }
   let lostShown = false;
+  /** Seconds of the match left, for the ring, as smoothly as the clock goes. */
+  const ringLeft = () => (snap!.phase === 'ready' ? Infinity : snap!.phase === 'over' ? 0 : snap!.left - (performance.now() / 1000 - arrived));
   /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */
   function move(now: number, dt: number) {
     const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD);
@@ -629,20 +634,34 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const cut = !chased;
     if (cut) {
       const known = killer !== myId && player(killer) && bodies.get(killer);
-      chased = known && (known.life >= 0 || known.shown) ? killer : placed ? myId : 0;
+      chased = known && (known.life >= 0 || known.shown) ? killer : placed ? myId : own.out ? nextUp() : 0;
       if (!chased) return false;
       hud.wipe();
       // The mouse turns the camera around them from here.
       lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0;
     }
+    // Out for the rest of Elimination: a moment after whoever is watched goes down, on to someone still in, a teammate first.
+    if (own.out && fallen && now - Math.max(diedAt, fellAt) > NEXT_AFTER) {
+      const next = nextUp();
+      if (next) { chased = next; fallen = null; last = null; lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0; }
+    }
     const p = player(chased), d = bodies.get(chased);
-    if (!fallen && d && (!p || !(p.f & K.ALIVE) || d.out >= 0)) fall(d, p, cut);
+    if (!fallen && d && (!p || !(p.f & K.ALIVE) || d.out >= 0)) { fall(d, p, cut); fellAt = now; }
     const oy = input.yaw - lookFrom, op = input.pitch;
     if (fallen) { lie(fallen, dt, cut, oy, op); return true; }
     if (d) { last = d; follow(d, dt, cut, oy, op); return true; }
     if (last) { fall(last, undefined, cut); lie(fallen!, dt, cut, oy, op); }
     return true;
   }
+  /** Someone still in to watch, a teammate first, or 0. */
+  function nextUp() {
+    const mine = me0(snap!), up = snap!.players.filter(q => q.id !== myId && q.f & K.ALIVE && bodies.get(q.id)?.shown);
+    return (up.find(q => !!mine && mine.team >= 0 && q.team === mine.team) ?? up[0])?.id ?? 0;
+  }
+  /** When whoever is watched went down. */
+  let fellAt = 0;
+  /** Seconds to see them lie there before watching someone else, once out of Elimination. */
+  const NEXT_AFTER = 3;
   /** How far you have turned the camera yourself while watching who splatted you, measured from `lookFrom`, and how much of that the camera has taken up. */
   let lookFrom = 0;
   const looked = { yaw: 0, pitch: 0 };
@@ -939,7 +958,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
     const q = v.copter;
     if (q && !(q.state === 'coming' && (q.left ?? 0) > 10)) pins.push(q.state === 'coming' ? { x: q.p[0], z: q.p[2], kind: 'heli', c: '#f0a23c' } : { x: whirly.x, z: whirly.z, kind: 'heli', c: q.by ? colorOf(player(q.by)) : '#f0a23c' });
-    minimap.draw(world!, { dots, pins });
+    const ring = v.ring;
+    minimap.draw(world!, { dots, pins, ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}) });
   }
   function overlay(now: number, w: number, h: number) {
     const m = ahead.me, mine = me0(snap!), alive = !!m;

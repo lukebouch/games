@@ -289,6 +289,8 @@ export class Field {
   private land: Mesh[] = [];
   private extras: (Mesh | Points)[] = [];
   private beams: Beams | null = null;
+  /** Elimination's ring, as a wall from deep underground to high in the sky, scaled to its size each frame. */
+  private wall = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false }));
   /** Nothing of these is warm. */
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
@@ -318,6 +320,7 @@ export class Field {
     this.shades = new Boxes(40, new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 2;
     this.scene.add(this.things.mesh, this.shades.mesh, this.ghosts.mesh);
+    this.wall.visible = false; this.wall.renderOrder = 1; this.scene.add(this.wall);
     this.nearSun.position.set(...SUN);
     this.near.add(this.nearSun, this.nearSky, this.hands.mesh);
     this.cam.rotation.order = this.nearCam.rotation.order = 'YXZ';
@@ -477,6 +480,16 @@ export class Field {
     this.gl.clearDepth();
     this.gl.render(this.near, this.nearCam);
   }
+  /** Where Elimination's ring is now, or null for none. */
+  ring(q: { x: number; z: number; r: number; closing: boolean } | null) {
+    const m = this.wall, w = this.world;
+    m.visible = !!q && !!w && q.r > 0.05;
+    if (!m.visible || !q || !w) return;
+    // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
+    (m.material as MeshBasicMaterial).opacity = q.closing ? 0.3 : 0.1;
+    const lo = -12, hi = w.ceiling + 40;
+    m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
+  }
   /** Fewer pixels if this machine can't keep up. */
   private pace(dt: number) {
     if (dt > 1 / 40) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.7);
@@ -489,6 +502,7 @@ export class Field {
   stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio }; }
   dispose() {
     this.clearWorld();
+    this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.ripples.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();

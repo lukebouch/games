@@ -24,3 +24,14 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await told(g, () => g.last?.own.me?.gun === 2, 'the server gave them the Pistol');
   await expect(cards).toBeHidden();
 });
+
+test('paintball elimination tells when the ring closes', async ({ visit }) => {
+  const g = await visit('Host');
+  await create(g);
+  await pick(g, 'Paintball');
+  await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Last One Standing' });
+  await start(g);
+  await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);
+  await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  await expect(g.page.getByText(/The ring closes in \d+:\d\d/)).toBeVisible();
+});

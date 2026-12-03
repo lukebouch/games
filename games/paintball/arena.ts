@@ -308,7 +308,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
       case 'toss': sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'placed': sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
-      case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); burst(e.at, [0, 1, 0], ballColor(e.by), 40); break;
+      case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); burst(e.at, [0, 1, 0], ballColor(e.by), 90, G.BLAST * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
@@ -401,12 +401,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (q && q.state !== 'coming' && q.by !== myId) marks.push(P.hullOf(whirly));
     return marks;
   }
-  function burst(at: readonly number[], n: readonly number[], c: string, count: number) {
+  /** `wide` is how many times further than a ball's the drops fly out to the sides. */
+  function burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1) {
     if (replaying()) return;
     if (still()) count = Math.min(count, 4);
     for (let i = 0; i < count; i++) {
       const s = 0.04 + Math.random() * 0.07;
-      drops.push({ x: at[0] + n[0] * 0.08, y: at[1] + n[1] * 0.08, z: at[2] + n[2] * 0.08, vx: n[0] * 2.2 + (Math.random() - 0.5) * 4.4, vy: n[1] * 2.2 + Math.random() * 3.4, vz: n[2] * 2.2 + (Math.random() - 0.5) * 4.4, s, at: 0, life: 0.35 + Math.random() * 0.4, c });
+      drops.push({ x: at[0] + n[0] * 0.08, y: at[1] + n[1] * 0.08, z: at[2] + n[2] * 0.08, vx: n[0] * 2.2 + (Math.random() - 0.5) * 4.4 * wide, vy: n[1] * 2.2 + Math.random() * 3.4, vz: n[2] * 2.2 + (Math.random() - 0.5) * 4.4 * wide, s, at: 0, life: 0.35 + Math.random() * 0.4, c });
     }
     if (drops.length > 260) drops.splice(0, drops.length - 260);
   }
@@ -626,8 +627,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else if (!spectating && dead && chase(now, dt)) {
       // Watching whoever did it.
     } else if (!spectating && dead && placed && bodies.get(myId)) {
-      // Drawn back from where you fell, free to look around.
-      const b = bodies.get(myId)!, back = Math.min(2.6, (now - diedAt) * 6), up = 1.55, s = Math.sin(input.yaw), q = Math.cos(input.yaw);
+      // Drawn back from where you fell, swinging round to face whoever did it, with you between.
+      const b = bodies.get(myId)!, back = Math.min(2.6, (now - diedAt) * 6), up = 1.55;
+      const k = killer !== myId && player(killer) && bodies.get(killer);
+      if (k && k.shown) {
+        const dx = k.x - b.x, dy = k.y + 1.2 - (b.y + up), dz = k.z - b.z, e = still() ? 1 : Math.min(1, dt * 10);
+        input.yaw += turn(Math.atan2(-dx, -dz) - input.yaw) * e;
+        input.pitch += (clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 0.6) - input.pitch) * e;
+      }
+      const s = Math.sin(input.yaw), q = Math.cos(input.yaw);
       const h = cast(w, b.x, b.y + up, b.z, s, 0, q, back + 0.25), d = Math.max(0, (h ? h.dist : back + 0.25) - 0.25);
       c.x = b.x + s * d; c.y = b.y + up; c.z = b.z + q * d; c.yaw = input.yaw; c.pitch = input.pitch;
     } else watch(now, dt);
@@ -644,19 +652,32 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       chased = known && (known.life >= 0 || known.shown) ? killer : placed ? myId : own.out ? nextUp() : 0;
       if (!chased) return false;
       hud.wipe();
+      // From where you fell to over their shoulder, rather than a cut.
+      const b = bodies.get(chased);
+      swoop = chased === killer && placed && b && !still() ? { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, at: now, for: SWOOP + Math.min(0.4, Math.hypot(b.x - cam.x, b.z - cam.z) / 150) } : null;
       // The mouse turns the camera around them from here.
       lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0;
     }
     // Out for the rest of Elimination: a moment after whoever is watched goes down, on to someone still in, a teammate first.
     if (own.out && fallen && now - Math.max(diedAt, fellAt) > NEXT_AFTER) {
       const next = nextUp();
-      if (next) { chased = next; fallen = null; last = null; lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0; }
+      if (next) { chased = next; fallen = null; last = null; swoop = null; lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0; }
     }
     const p = player(chased), d = bodies.get(chased);
     if (!fallen && d && (!p || !(p.f & K.ALIVE) || d.out >= 0)) { fall(d, p, cut); fellAt = now; }
     const oy = input.yaw - lookFrom, op = input.pitch;
     if (fallen) { lie(fallen, dt, cut, oy, op); return true; }
-    if (d) { last = d; follow(d, dt, cut, oy, op); return true; }
+    if (d) {
+      last = d;
+      const g = swoop && (now - swoop.at) / swoop.for;
+      if (!swoop || g! >= 1) { swoop = null; follow(d, dt, cut, oy, op); return true; }
+      // Where following them would put the camera, then only part of the way there from where it started.
+      follow(d, dt, true, oy, op);
+      const e = g! * g! * (3 - 2 * g!), c = cam;
+      c.x = mix(swoop.x, c.x, e); c.y = mix(swoop.y, c.y, e); c.z = mix(swoop.z, c.z, e);
+      c.yaw = swoop.yaw + turn(c.yaw - swoop.yaw) * e; c.pitch = mix(swoop.pitch, c.pitch, e);
+      return true;
+    }
     if (last) { fall(last, undefined, cut); lie(fallen!, dt, cut, oy, op); }
     return true;
   }
@@ -680,6 +701,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     c.yaw += oy; c.pitch += op; looked.yaw = oy; looked.pitch = op;
   }
   let last: Body | null = null;
+  /** The camera's way from where you fell to behind whoever did it: where it set off, when, and over how many seconds. */
+  let swoop: { x: number; y: number; z: number; yaw: number; pitch: number; at: number; for: number } | null = null;
+  /** Seconds of that swoop, and a little more the further they are. */
+  const SWOOP = 0.5;
   function fall(d: Body, p: K.PlayerView | undefined, cut: boolean) {
     const w = world!, floor = cast(w, d.x, d.y + 0.4, d.z, 0, -1, 0, 40);
     // From the side it is already seen from, unless a wall is in the way there.

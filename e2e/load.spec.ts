@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { LARGE, MAP_NAMES } from '../games/paintball/rules.ts';
-import { create, drawn, endMatch, expect, hold, join, pick, settings, start, test, told, until, watch, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, hit, hold, join, pick, settings, start, test, told, until, watch, type Guest } from './kit.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
 /** Holds up a game's files until told to let them through. */
@@ -138,14 +138,20 @@ test('half of a game that did not arrive can be tried again too', async ({ visit
 const LEVEL = new RegExp(`/assets/(${FILES.join('|')})-[^/]*\\.json$`);
 /** Which levels a page asks for, in order. */
 const levelsFetched = (g: Guest) => { const got: string[] = []; g.page.on('request', r => { const m = r.url().match(LEVEL); if (m) got.push(m[1]); }); return got; };
-const map = (g: Guest) => g.page.getByRole('combobox', { name: 'Map', exact: true });
+/** Steps the settings' pictures of the maps round to this one, the shorter way. */
+async function chooseMap(g: Guest, name: string) {
+  const all = ['Surprise me', ...MAP_NAMES], shown = g.page.locator('#showcase h3'), from = all.indexOf((await shown.textContent())!), to = all.indexOf(name);
+  const ahead = (to - from + all.length) % all.length, arrow = g.page.getByRole('button', { name: ahead <= all.length / 2 ? 'Next map' : 'Previous map' });
+  for (let i = from; i !== to; i = (i + (ahead <= all.length / 2 ? 1 : -1) + all.length) % all.length) await hit(g, arrow);
+  await expect(shown).toHaveText(name);
+}
 
 test('a paintball match fetches the level of its map with the field, and no other', async ({ visit }) => {
   const host = await visit('Host'), guest = await visit('Guest'), got = [levelsFetched(host), levelsFetched(guest)];
   await join(guest, await create(host));
   await pick(host, 'Paintball');
   await settings(host);
-  await map(host).selectOption({ label: 'Mill Creek' });
+  await chooseMap(host, 'Mill Creek');
   // Everybody has the game once it is picked, so the level comes before the match does.
   await expect.poll(() => got).toEqual([['mill-creek'], ['mill-creek']]);
   await start(host, [host, guest]);
@@ -156,10 +162,11 @@ test('a paintball match fetches the level of its map with the field, and no othe
 test('a paintball match on another map than the settings named shows the one it is on', async ({ visit }) => {
   const g = await visit('Field', { viewport: { width: 500, height: 350 } }), got = levelsFetched(g);
   await create(g); await pick(g, 'Paintball'); await settings(g);
-  await map(g).selectOption({ label: 'Castle Creek' });
+  await chooseMap(g, 'Castle Creek');
   await expect.poll(() => got).toEqual(['castle-creek']);
-  // A surprise for one is never a large map, so the first view names another.
-  await map(g).selectOption({ label: 'Surprise me' });
+  // A surprise for one without robots is never a large map, so the first view names another.
+  await g.page.getByRole('combobox', { name: 'Robots', exact: true }).selectOption({ label: 'None' });
+  await chooseMap(g, 'Surprise me');
   await start(g);
   const on = g.last!.view.map as number;
   expect(LARGE).not.toContain(on);
@@ -174,7 +181,7 @@ test('a paintball level that did not arrive can be tried again', async ({ visit 
   await g.page.route(LEVEL, r => r.abort());
   await pick(g, 'Paintball');
   await settings(g);
-  await map(g).selectOption({ label: 'Old Town' });
+  await chooseMap(g, 'Old Town');
   await start(g);
   await expect(g.page.locator('#stage')).toContainText('The field didn’t load. Check your connection.');
   await g.page.unroute(LEVEL);

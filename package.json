@@ -16,7 +16,8 @@
     "e2e": "playwright test",
     "verify": "npm ci && npm run check && npm run lint && npm test && npm run build && playwright install chromium && npm run e2e",
     "new": "node scripts/new-game.ts",
-    "bytes": "node scripts/bytes.ts"
+    "bytes": "node scripts/bytes.ts",
+    "pictures": "node scripts/paintball-pictures.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

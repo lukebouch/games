@@ -31,5 +31,10 @@ export function menu(now: number) {
   if (at instanceof HTMLSelectElement) {
     const by = +p.hit('A', 'RB') - +p.hit('LB');
     if (by) { at.selectedIndex = (at.selectedIndex + by + at.length) % at.length; at.dispatchEvent(new Event('change')); }
+  } else if (at.closest('#showcase')) {
+    // LB and RB step through a showcase too, from either arrow.
+    const by = +p.hit('RB') - +p.hit('LB');
+    if (by) document.querySelector<HTMLButtonElement>(`#showcase .${by > 0 ? 'next' : 'prev'}`)?.click();
+    else if (p.hit('A')) at.click();
   } else if (p.hit('A')) at.click();
 }

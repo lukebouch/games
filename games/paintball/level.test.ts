@@ -7,6 +7,7 @@ import { faults } from './faults.ts';
 import { judge, type Check } from './judge.ts';
 import { MAPS } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
+import { isLarge } from './world.ts';
 import { readFileSync } from 'node:fs';
 
 const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, pieces: [{ piece: 'hill-zone', x: 15, z: 15 }, ...pieces] });
@@ -96,6 +97,10 @@ test('a tunnel through a hill has a roof where there is room for one, and is ope
 test('a room under a hill is no taller for it', () => {
   const ceiling = (...l: Level['pieces']) => { const w = hills(...l, { piece: 'room', x: 0, z: 0 }); return Math.min(...w.boxes.filter(b => !b.deco && b.x0 <= 0.5 && b.x1 >= 0.5 && b.z0 <= 0.5 && b.z1 >= 0.5).map(b => b.y0)); };
   assert.equal(ceiling({ piece: 'hill', x: 0, z: 0, set: { h: 8 } }), ceiling());
+});
+
+test('the maps for large teams are those big enough to be', () => {
+  assert.deepEqual(MAPS.flatMap((m, i) => isLarge(m.level) ? [i] : []), G.LARGE);
 });
 
 test('the browser fetches each map as the level of the same place', () => {

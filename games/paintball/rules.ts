@@ -5,9 +5,9 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge', 'Lakeside Camp'];
+export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge', 'Lakeside Camp', 'Alpine Pass'];
 /** Which of them are for large teams. */
-export const LARGE = [4, 7];
+export const LARGE = [4, 7, 8];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
@@ -30,7 +30,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over eight blocky maps full of tunnels, rooftops and ladders, two of them huge for two big teams: a castle among hills and valleys, and two summer camps across a lake. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over nine blocky maps full of tunnels, rooftops and ladders, three of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, and a fort on a mountain pass. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4;

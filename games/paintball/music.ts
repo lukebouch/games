@@ -16,6 +16,8 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Lakeside Camp creeps through the woods to Mill Creek's.
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  // Alpine Pass climbs to the quarry's.
+  { name: 'last-stand', bpm: 112, root: 52, loop: 3024000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

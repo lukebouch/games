@@ -72,13 +72,17 @@ function gunPicture(e: HTMLCanvasElement | null, gun: G.Gun, c: string) {
   if (!e || !g || e.dataset.drawn === key) return;
   e.dataset.drawn = key;
   g.clearRect(0, 0, e.width, e.height);
-  const [draw, z0, z1, y0, y1] = MODEL[gun], mid = (z0 + z1) / 2, fov = 24, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * e.width / e.height), (y1 - y0) * 0.62 / t);
-  const s = new Sketch(g, e.width, e.height);
+  drawGun(g, e.width, e.height, gun, c);
+}
+/** A gun from its right and a little above and behind, filling `w` by `h` from the canvas's origin. */
+export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: G.Gun, c: string) {
+  const [draw, z0, z1, y0, y1] = MODEL[gun], mid = (z0 + z1) / 2, fov = 24, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * w / h), (y1 - y0) * 0.62 / t);
+  const s = new Sketch(g, w, h);
   s.look(d * 0.98, (y0 + y1) / 2 + d * 0.16, mid + d * 0.12, 0, (y0 + y1) / 2, mid, fov);
   draw(s.rig.reset(), c);
   s.paint();
 }
-const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
+export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
 /** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
 const STATS = (() => {
   const of: [string, (g: (typeof G.GUNS)[number], i: number) => number][] = [['Range', (_, i) => G.reachOf(i as G.Gun)], ['Rate', g => 1 / g.fire], ['Hopper', g => g.hopper], ['Move', g => g.pace]];

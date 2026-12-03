@@ -63,7 +63,7 @@ test('everyone sees what each person wears, anything else is the first, and robo
   go({ 1: { b: K.wearing(1) } }, 30);
   assert.equal(wears(1), 1, 'kept through silence and on');
   const robots = m.players.filter(p => p.id < 0);
-  assert.equal(new Set(robots.map(p => wears(p.id))).size, 2);
+  assert.equal(new Set(robots.map(p => wears(p.id))).size, 3);
   for (const p of robots) assert.equal(wears(p.id), G.robotOutfit(p.id));
 });
 

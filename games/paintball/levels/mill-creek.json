@@ -5,7 +5,7 @@
   "surroundings": "valley",
   "robots": {
     "few": 2,
-    "normal": 4,
+    "normal": 6,
     "lots": 8
   },
   "pieces": [

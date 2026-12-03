@@ -50,7 +50,7 @@ export const FILLS = ['few', 'normal', 'lots'] as const;
 /** How many players, robots included, a map wants for each `fill`. */
 export type Crowds = Record<(typeof FILLS)[number], number>;
 /** For a level that doesn't say. */
-export const CROWDS: Crowds = { few: 2, normal: 4, lots: MOST };
+export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
 /** How many robots play when a match starts with this many people, on a map that wants these crowds. */
 export const robotsFor = (s: Settings, people: number, crowds: Crowds, large: boolean) =>
   s.fill > 0 ? Math.max(0, Math.min(mostFor(large, s.mode), crowds[FILLS[s.fill - 1]]) - people) : 0;
@@ -130,7 +130,7 @@ export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);
-export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 5;
+export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 8;
 /** How far a sentry sees, how far it turns to either side (so 40 degrees in all), and how fast. */
 export const SENTRY_RANGE = 20, SENTRY_ARC = 20 * Math.PI / 180, SENTRY_TURN = 2.5, SENTRY_FIRE = ticks(0.4), SENTRY_SPREAD = 0.008;
 /** How long a sentry lasts, unless its owner leaves, and how long before its end it blinks. */

@@ -32,7 +32,7 @@ function setup(n: number, change: Partial<G.Settings> = {}, w = yard, seed = 3) 
 test('how many robots play', () => {
   const s = G.defaults();
   assert.equal(paintball.info.players[0], 1);
-  for (const [fill, n, want] of [[1, 1, 1], [2, 1, 3], [2, 2, 2], [2, 5, 0], [0, 1, 0], [3, 1, 7], [3, 5, 3], [3, 8, 0]]) {
+  for (const [fill, n, want] of [[1, 1, 1], [2, 1, 5], [2, 2, 4], [2, 5, 1], [0, 1, 0], [3, 1, 7], [3, 5, 3], [3, 8, 0]]) {
     assert.equal(G.robotsFor({ ...s, fill }, n, G.CROWDS, false), want);
     const t = setup(n, { fill });
     assert.equal(t.robots().length, want);
@@ -93,8 +93,8 @@ test('a late joiner takes a robot’s place when the field is full or the teams 
   assert.equal(a.m.players.length, 8); assert.equal(a.robots().length, 6); assert.deepEqual(a.m.tally, [4, 2]);
   assert.equal(a.m.players.filter(p => p.team === 0).length, 4); assert.ok(a.m.find(2)!.alive);
   assert.notEqual(a.m.find(1)!.team, a.m.find(2)!.team);
-  const b = setup(1, { fill: 2 }); b.come(2); assert.equal(b.m.players.length, 4);
-  const d = setup(1, { fill: 2, mode: G.FREE_FOR_ALL }); d.come(2); assert.equal(d.robots().length, 3);
+  const b = setup(1, { fill: 2 }); b.come(2); assert.equal(b.m.players.length, 6);
+  const d = setup(1, { fill: 2, mode: G.FREE_FOR_ALL }); d.come(2); assert.equal(d.robots().length, 5);
   for (let i = 2; i <= 8; i++) if (!a.m.find(i)) a.come(i);
   assert.equal(a.robots().length, 0); assert.equal(new Set(a.m.players.map(p => p.color)).size, 8);
   a.go(60);

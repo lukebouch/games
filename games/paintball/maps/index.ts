@@ -9,9 +9,10 @@ import midtown from '../levels/midtown.json' with { type: 'json' };
 import parkEdge from '../levels/park-edge.json' with { type: 'json' };
 import lakesideCamp from '../levels/lakeside-camp.json' with { type: 'json' };
 import alpinePass from '../levels/alpine-pass.json' with { type: 'json' };
+import harbourTown from '../levels/harbour-town.json' with { type: 'json' };
 
 /** An id, as used in View.map and the `map` setting, is a place in this list. Its names are in the order of MAP_NAMES. */
-export const MAPS: { name: string; level: Level }[] = ([oldTown, redRockQuarry, fortPaintball, millCreek, castleCreek, midtown, parkEdge, lakesideCamp, alpinePass] as Level[]).map(level => ({ name: level.name, level }));
+export const MAPS: { name: string; level: Level }[] = ([oldTown, redRockQuarry, fortPaintball, millCreek, castleCreek, midtown, parkEdge, lakesideCamp, alpinePass, harbourTown] as Level[]).map(level => ({ name: level.name, level }));
 const built = new Map<number, World>();
 /** The finished map, built once. Never change it. */
 export function worldOf(id: number): World {

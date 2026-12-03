@@ -30,7 +30,7 @@ function roundTrip(v: K.View): K.WireView {
 }
 
 test('every view of a robot match unpacks to what the match made, through deaths, a late join, a spectator and the helicopter', () => {
-  const t = testMatch<PaintballMatch>(paintball, 1, { map: G.LARGE, fill: 3, mode: G.TEAM_BATTLE, copter: 1 }, { seed: 3 }), { m } = t;
+  const t = testMatch<PaintballMatch>(paintball, 1, { map: G.LARGE[0], fill: 3, mode: G.TEAM_BATTLE, copter: 1 }, { seed: 3 }), { m } = t;
   const seen = { views: 0, full: 0, deaths: 0, backs: 0, copter: 0, flying: 0, steady: 0 };
   let last: K.WireView | null = null;
   const check = (v: K.View) => {

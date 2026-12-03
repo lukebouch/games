@@ -533,25 +533,25 @@ test('someone else arriving does not start a browser over, but missing anything 
   assert.ok(!K.keptUp({ ...was, tick: v.tick + 1 }, seen, v), 'a new match');
 });
 
-test('the large map seats two teams of twelve, evenly, and gives robots’ places up to people', () => {
-  const t = testMatch(paintball, 1, { map: G.LARGE, fill: 3, mode: G.TEAM_BATTLE }), { m } = t;
+for (const large of G.LARGE) test(`${G.MAP_NAMES[large]} seats two teams of twelve, evenly, and gives robots’ places up to people`, () => {
+  const t = testMatch(paintball, 1, { map: large, fill: 3, mode: G.TEAM_BATTLE }), { m } = t;
   const sides = () => [0, 1].map(s => m.players.filter(p => p.team === s).length);
   assert.deepEqual(sides(), [12, 12]);
   assert.equal(new Set(m.players.map(p => p.bot)).size, 24);
   t.join(); assert.deepEqual(sides(), [12, 12]);
   assert.equal(m.seats.people.length, 2);
   // Without teams there are only so many colours, and the other maps have only so much room.
-  assert.equal(testMatch(paintball, 1, { map: G.LARGE, fill: 3, mode: G.FREE_FOR_ALL }).m.players.length, 8);
+  assert.equal(testMatch(paintball, 1, { map: large, fill: 3, mode: G.FREE_FOR_ALL }).m.players.length, 8);
   assert.equal(testMatch(paintball, 1, { map: 0, fill: 3, mode: G.TEAM_BATTLE }).m.players.length, 8);
 });
-test('a surprise is any map when robots fill it, and the large one without them only for a crowd', () => {
+test('a surprise is any map when robots fill it, and a large one without them only for a crowd', () => {
   const on = (n: number, fill: number) => new Set(Array.from({ length: 80 }, (_, seed) => testMatch(paintball, n, { map: -1, fill }, { seed: seed + 1 }).m.map));
-  assert.equal(on(1, 1).size, MAPS.length); assert.ok(!on(2, 0).has(G.LARGE));
+  assert.equal(on(1, 1).size, MAPS.length); assert.ok(G.LARGE.every(l => !on(2, 0).has(l)));
 });
-test('more people than the other maps fit play on the large map, and only it lets them start', () => {
+test('more people than the other maps fit play on a large map, and only those let them start', () => {
   const m = testMatch(paintball, 9, { map: -1 }).m;
-  assert.equal(m.map, G.LARGE); assert.equal(m.seats.people.length, 9);
+  assert.ok(G.LARGE.includes(m.map)); assert.equal(m.seats.people.length, 9);
   const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
-  assert.equal(fits({ map: G.LARGE }), 24); assert.equal(fits({ map: -1 }), 24);
-  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE, mode: G.FREE_FOR_ALL }), 8);
+  for (const map of G.LARGE) assert.equal(fits({ map }), 24); assert.equal(fits({ map: -1 }), 24);
+  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], mode: G.FREE_FOR_ALL }), 8);
 });

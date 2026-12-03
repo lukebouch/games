@@ -5,14 +5,14 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge'];
-/** Which of them is for large teams. */
-export const LARGE = 4;
+export const MAP_NAMES = ['Old Town', 'Red Rock Quarry', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Park Edge', 'Lakeside Camp'];
+/** Which of them are for large teams. */
+export const LARGE = [4, 7];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
   mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All', MOST], [2, 'Capture the Hill'], [3, 'King of the Hill', MOST], [4, 'Capture the Flag']] },
-  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => i === LARGE ? [i, n] : [i, n, MOST])] },
+  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => LARGE.includes(i) ? [i, n] : [i, n, MOST])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
   goal: { label: 'Score to win', value: 0, options: [[0, 'No limit'], [10, '10'], [25, '25'], [50, '50']] },
@@ -30,7 +30,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over seven blocky maps full of tunnels, rooftops and ladders, one of them huge, with hills and valleys for two big teams. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over eight blocky maps full of tunnels, rooftops and ladders, two of them huge for two big teams: a castle among hills and valleys, and two summer camps across a lake. Splat the other side, hold the hill, or capture their flag. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4;

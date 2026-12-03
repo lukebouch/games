@@ -178,7 +178,7 @@ log('First load…');
 // A Paintball match fetches the level of its map alone: counted is the one the plan plays, which is what a surprise is for a full room.
 const built = readdirSync(join(dist, 'assets')), levelFiles = FILES.map(f => `assets/${built.find(b => b.startsWith(f + '-') && b.endsWith('.json'))!}`);
 const pbMap = PLANS.find(p => p.game === 'paintball')!.settings.map;
-const load = firstLoad(dist, PLANS.map(p => p.game), { paintball: { files: levelFiles, counted: levelFiles[pbMap >= 0 ? pbMap : LARGE] } });
+const load = firstLoad(dist, PLANS.map(p => p.game), { paintball: { files: levelFiles, counted: levelFiles[pbMap >= 0 ? pbMap : LARGE[0]] } });
 const songs = readdirSync(join(dist, 'assets')).filter(f => f.endsWith('.mp3')).sort();
 const music = Object.fromEntries(songs.map(f => [`assets/${f}`, statSync(join(dist, 'assets', f)).size]));
 

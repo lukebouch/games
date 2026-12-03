@@ -22,6 +22,18 @@ piece('Cover and props', 'ground', 'Pipe', { l: num(7, 3, 20), c: colour(C.steel
 piece('Cover and props', 'ground', 'Log pile', {}, k => k.logs(0, 0));
 piece('Cover and props', 'ground', 'Hay bale', {}, k => { k.off(1.5, 0.9, 1.1, '#e3b94a', 0, 0, 0); for (const i of [-1, 1]) k.deco(0.1, 0.92, 1.12, C.dark, i * 0.4, 0, 0); });
 piece('Cover and props', 'ground', 'Mine cart', {}, k => k.cart(0, 0));
+/** Lying along x, pulled up on a shore or upturned on a rack. */
+piece('Cover and props', 'ground', 'Canoe', { c: colour(C.red), upturned: yes(false) }, (k, v) => {
+  k.off(3.4, 0.5, 0.9, v.c, 0, 0, 0); for (const i of [-1, 1]) k.off(0.5, 0.4, 0.5, v.c, i * 1.95, 0.05, 0);
+  if (v.upturned) k.deco(3.2, 0.06, 0.6, C.dark, 0, 0.5, 0);
+  else { k.deco(3, 0.05, 0.6, C.dark, 0, 0.46, 0); for (const i of [-0.9, 0.9]) k.deco(0.25, 0.08, 0.86, C.wood, i, 0.48, 0); }
+});
+/** A straw boss on legs, its face to the south. */
+piece('Cover and props', 'ground', 'Archery target', {}, k => {
+  for (const i of [-0.6, 0.6]) k.off(0.15, 1.2, 0.15, C.dark, i, 0, 0.3);
+  k.off(1.7, 1.7, 0.5, '#e3b94a', 0, 0.6, 0);
+  [['#f4ecd6', 1.3], [C.ink, 1], ['#2f7de0', 0.75], [C.red, 0.5], [C.yellow, 0.25]].forEach(([c, s], i) => k.deco(+s, +s, 0.04, String(c), 0, 1.45 - +s / 2, 0.26 + i * 0.01));
+});
 piece('Cover and props', 'ground', 'Low stone edge', { l: num(4.6, 1, 12) }, (k, v) => k.off(v.l, 0.3, 0.3, C.stone, 0, 0, 0));
 piece('Cover and props', 'ground', 'Block', { w: num(2, 0.1, 30), h: num(2, 0.1, 15), d: num(2, 0.1, 30), c: colour(C.yellow), kind: choice<'solid' | 'decoration' | 'unseen'>('solid', 'solid', 'decoration', 'unseen'), standable: yes() }, (k, v) => v.kind === 'solid' ? k.box(v.w, v.h, v.d, v.c, 0, 0, 0, v.standable ? {} : { off: true }) : v.kind === 'decoration' ? k.deco(v.w, v.h, v.d, v.c, 0, 0, 0) : k.barrier(v.w, v.h, v.d, 0, 0, 0));
 
@@ -86,6 +98,29 @@ piece('Landforms', 'ground', 'Level ground', { w: num(20, 4, 160, 2), d: num(20,
 piece('Terrain and water', 'ground', 'Pit', { w: num(8, 2, 30, 2), d: num(6, 2, 30, 2), depth: num(1.5, 0.5, 6, 0.5), c: colour(C.dirt), stepped: yes() }, (k, v) => k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => -Math.min(v.depth, v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99), v.c));
 piece('Terrain and water', 'ground', 'Raised ground', { w: num(8, 2, 30, 2), d: num(6, 2, 30, 2), h: num(1.5, 0.5, 6, 0.5), stepped: yes(), c: colour(C.grass2) }, (k, v) => k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => Math.min(v.h, v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99), v.c));
 piece('Terrain and water', 'ground', 'Pond', { w: num(10, 4, 30, 2), d: num(8, 4, 30, 2), bank: colour('#dcc088') }, (k, v) => { k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => -Math.min(1.3, (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.45), v.bank); k.water(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, -0.6); });
+/**
+ * An oval lake, waded all over, its bed shelving to 1.3 m no steeper than can be walked. An island in its middle, `island` of the
+ * lake across, comes up out of it to `rise`. Only the oval is touched, so whatever is round it stays as it was.
+ */
+piece('Terrain and water', 'ground', 'Lake', { w: num(60, 16, 240, 2), d: num(40, 16, 240, 2), island: num(0, 0, 0.6, 0.05), rise: num(1, 0.5, 3, 0.5), bank: colour('#dcc088') }, (k, v) => {
+  const a = v.w / 2, b = v.d / 2, near = Math.min(a, b);
+  /** How far inside an oval of this share of the lake a column's middle is, in metres, less than 0 outside it. */
+  const inside = (x: number, z: number, s: number) => (1 - Math.hypot((x + 0.5) / (a * s), (z + 0.5) / (b * s))) * near * s;
+  for (let z = -b; z < b; z++) {
+    let run: number | null = null;
+    for (let x = -a; x <= a; x++) {
+      const o = x < a ? inside(x, z, 1) : -1;
+      let wet = false;
+      if (o >= 0) {
+        const bed = -Math.min(1.3, 0.1 + o * 0.4), land = v.island ? Math.min(v.rise, -1.3 + inside(x, z, v.island) * 0.45) : -Infinity;
+        if (land > bed && land > -0.5) k.dig(x, z, x + 1, z + 1, land);
+        else { k.dig(x, z, x + 1, z + 1, Math.max(bed, land), v.bank); wet = true; }
+      }
+      if (wet && run === null) run = x;
+      if (!wet && run !== null) { k.water(run, z, x, z + 1, -0.6); run = null; }
+    }
+  }
+});
 /** Runs east along a line of points, which go from west to east. Every step of its bed is low enough to climb out by. */
 piece('Terrain and water', 'ground', 'Creek', { course: points([-10, 2], [-4, -2], [4, 2], [10, 0]), w: num(8, 6, 14, 2), bank: colour('#dcc088') }, (k, v) => {
   const c = v.course, mid = (x: number) => { const i = Math.max(1, c.findIndex(p => p[0] >= x)), [x0, z0] = c[i - 1], [x1, z1] = c[i]; return Math.round(z0 + (z1 - z0) * (x - x0) / (x1 - x0)); };

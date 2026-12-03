@@ -157,11 +157,11 @@ test('a paintball match on another map than the settings named shows the one it 
   await create(g); await pick(g, 'Paintball');
   await map(g).selectOption({ label: 'Castle Creek' });
   await expect.poll(() => got).toEqual(['castle-creek']);
-  // A surprise for one is never the large map, so the first view names another.
+  // A surprise for one is never a large map, so the first view names another.
   await map(g).selectOption({ label: 'Surprise me' });
   await start(g);
   const on = g.last!.view.map as number;
-  expect(on).not.toBe(LARGE);
+  expect(LARGE).not.toContain(on);
   await drawn(g);
   await expect(g.page.locator('#place')).toHaveText(MAP_NAMES[on]);
   expect(got).toEqual(['castle-creek', FILES[on]]);

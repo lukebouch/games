@@ -141,11 +141,17 @@ export class Room {
     this.dirty = true;
   }
 
-  /** Only during setup, so the rules never change mid-match. */
+  /** During setup, or a `live` one partway through, so the rules of a match never change unless the game says they may. */
   configure(p: Player, key: unknown, value: unknown) {
-    if (p.id !== this.host || this.phase !== 'setup' || !allowed(this.game!.info.settings, key, value)) return;
+    if (p.id !== this.host || this.phase === 'pick' || !allowed(this.game!.info.settings, key, value)) return;
+    if (this.phase !== 'setup' && !this.game!.info.settings[key].live) return;
+    if (this.settings[key] === value) return;
     this.settings[key] = value as number;
     this.dirty = true;
+    if (this.phase === 'match') {
+      this.match!.configure?.({ ...this.settings });
+      this.log('info', 'match.configure', { ...this.facts(), key, value: value as number });
+    }
   }
   reset(p: Player) {
     if (p.id !== this.host || this.phase !== 'setup') return;

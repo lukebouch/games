@@ -26,9 +26,10 @@ class Fake implements Match {
   remove(id: number) { this.calls.push(['remove', id]); }
   view() { return { v: 1 }; }
   viewFor?: (id: number) => unknown;
+  configure(s: unknown) { this.calls.push(['configure', s]); }
 }
 const fake = (id: string, players: [number, number]): ServerGame => ({
-  info: { id, name: id, tagline: '', about: '', players, settings: { size: { label: 'Size', value: 1, options: [[0, 'S', 3], [1, 'M'], [2, 'L']] } } },
+  info: { id, name: id, tagline: '', about: '', players, settings: { size: { label: 'Size', value: 1, options: [[0, 'S', 3], [1, 'M'], [2, 'L']] }, loud: { label: 'Loud', value: 1, options: [[0, 'Off'], [1, 'On']], live: true } } },
   start: ctx => new Fake(ctx),
 });
 function setup(n: number) {
@@ -64,16 +65,32 @@ test('only the host picks, configures, starts, rematches, and ends a match', () 
   room.pick(a, ''); assert.equal(room.phase, 'pick');
 });
 
+test('only live settings change partway through a match, and the match is told', () => {
+  const { room, ps: [a, b], match } = setup(2);
+  room.pick(a, 'one'); room.start(a);
+  room.configure(a, 'size', 2); room.configure(b, 'loud', 0); room.configure(a, 'loud', 1);
+  assert.deepEqual(room.settings, { size: 1, loud: 1 }); assert.deepEqual(match().calls, []);
+  room.configure(a, 'loud', 0);
+  assert.deepEqual(room.settings, { size: 1, loud: 0 }); assert.deepEqual(match().calls, [['configure', { size: 1, loud: 0 }]]);
+  match().result = 'done'; room.tick();
+  room.configure(a, 'loud', 1); room.configure(a, 'size', 0);
+  assert.deepEqual(room.settings, { size: 1, loud: 1 });
+});
+
+test('no live setting can seat fewer', () => {
+  for (const { info } of games) for (const [k, s] of Object.entries(info.settings)) if (s.live) assert.ok(s.options.every(o => o[2] === undefined), `${info.id} ${k}`);
+});
+
 test('settings take only listed values, and each game keeps its own', () => {
   const { room, ps: [a] } = setup(1);
   room.pick(a, 'one', { size: 2, evil: 1, __proto__: { x: 1 } });
-  assert.deepEqual(room.settings, { size: 2 });
+  assert.deepEqual(room.settings, { size: 2, loud: 1 });
   for (const [k, v] of [['size', 9], ['size', '0'], ['__proto__', 1], ['toString', 0], [null, 0]]) room.configure(a, k, v);
-  assert.deepEqual(room.settings, { size: 2 });
+  assert.deepEqual(room.settings, { size: 2, loud: 1 });
   room.configure(a, 'size', 0);
-  room.pick(a, 'duo', 'junk'); assert.deepEqual(room.settings, { size: 1 });
-  room.pick(a, 'one', { size: 2 }); assert.deepEqual(room.settings, { size: 0 });
-  room.reset(a); assert.deepEqual(room.settings, { size: 1 });
+  room.pick(a, 'duo', 'junk'); assert.deepEqual(room.settings, { size: 1, loud: 1 });
+  room.pick(a, 'one', { size: 2 }); assert.deepEqual(room.settings, { size: 0, loud: 1 });
+  room.reset(a); assert.deepEqual(room.settings, { size: 1, loud: 1 });
 });
 
 test('a match starts only with a number of players it allows', () => {
@@ -297,6 +314,6 @@ test('matches are written down as they start and end, without names', () => {
   assert.deepEqual(lines.map(([, e, f]) => [e, f.matchSeconds, f.early]), [
     ['match.start', 0, undefined], ['match.end', 2, undefined], ['match.start', 0, undefined], ['match.end', 0, true],
   ]);
-  assert.deepEqual(lines[0][2], { room: 'LOG', game: 'one', phase: 'match', players: 1, spectators: 0, matches: 1, matchSeconds: 0, seats: 8, seated: 1, settings: { size: 1 } });
+  assert.deepEqual(lines[0][2], { room: 'LOG', game: 'one', phase: 'match', players: 1, spectators: 0, matches: 1, matchSeconds: 0, seats: 8, seated: 1, settings: { size: 1, loud: 1 } });
   assert.ok(!JSON.stringify(lines).includes('Ann'));
 });

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
-import { COLORS, SEATS, type Person, type RoomView } from '../protocol.ts';
+import { COLORS, SEATS, liveOf, type Person, type RoomView } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { blocked, crowd, headcount, hostName, isHost, range } from './facts.ts';
@@ -67,14 +67,15 @@ function learn() {
   e.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   e.focus({ preventScroll: true });
 }
-function Choices({ s, room, g: { info } }: In & { g: Manifest }) {
+/** `live` shows only those the host can change partway through a match. */
+export function Choices({ s, room, g: { info }, live }: In & { g: Manifest; live?: boolean }) {
   const host = isHost(at({ s, room }));
   const set = (k: string, value: number) => {
     picks(info).set({ ...picks(info).get(), [k]: value });
     s.send({ t: 'set', key: k, value });
   };
   const n = headcount(room);
-  return <>{Object.entries(info.settings).map(([k, { label, options }]) => <label key={k}>{label}
+  return <>{(live ? liveOf(info.settings) : Object.entries(info.settings)).map(([k, { label, options }]) => <label key={k}>{label}
     <select value={String(room.settings[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
       {options.map(([v, words, most]) => {
         // Too small for everyone here. Still shown if chosen, so the host can see why they can't start.

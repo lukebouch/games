@@ -35,6 +35,8 @@ import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import type { Input as Sent } from './wire.ts';
+import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
+import { walls } from './earshot.ts';
 import { effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
@@ -1022,6 +1024,20 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   if (spectating) onKey(signal, { ArrowRight: turnTo(1), KeyD() { if (watching) turnTo(1)(); }, ArrowLeft: turnTo(-1), KeyA() { if (watching) turnTo(-1)(); }, Space: soar, KeyB() { boardOn = !boardOn; } });
   signal.addEventListener('abort', () => field.dispose());
   if (signal.aborted) field.dispose();
+  // ---- the voice call ----
+  /** Where someone's head is, as last drawn: where they fell, for a while after. */
+  function head(id: number): Head | null {
+    const p = player(id), d = bodies.get(id);
+    if (!p || !d || !(d.shown || d.out >= 0)) return null;
+    return { x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, team: teams() ? p.team : G.SOLO, out: !(p.f & K.ALIVE) };
+  }
+  // Spectators hear everyone, as does everyone once the match is over.
+  if (!spectating) ctx.hearing(id => {
+    const mine = snap && player(myId), w = world;
+    if (!snap || !mine || !w || snap.phase === 'over') return 1;
+    const ear: Ear = { x: eye.x, y: eye.y, z: eye.z, yaw: cam.yaw, team: teams() ? mine.team : G.SOLO, out: !(mine.f & K.ALIVE) };
+    return hear(settings, ear, head(id), (a, b) => walls(w, a, b));
+  });
   /** The same match on a new connection. What was held for a field still being drawn is no base for the whole view to come. */
   function rejoined() {
     ahead.restart(); queue = [];

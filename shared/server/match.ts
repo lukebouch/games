@@ -19,6 +19,8 @@ export interface Match {
   leave(id: number): void;
   /** They are gone for good. */
   remove(id: number): void;
+  /** The host changed `live` settings partway through. Without this, the match keeps those it started with. */
+  configure?(settings: Settings): void;
   /** A spectator arrived, so the next view must carry everything. Only for games that don't always send it all. */
   watch?(): void;
   /** What everyone sees, and anything extra for one player. Spectators get the extra for SPECTATOR, which must give no secrets away. */

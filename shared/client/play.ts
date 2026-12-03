@@ -2,7 +2,8 @@
 import { el, text } from '../../kit/ui/dom.ts';
 import { contain } from './contain.ts';
 import type { ClientGame, GameScreen, Manifest } from './game.ts';
-import type { RoomView, Wire } from '../protocol.ts';
+import type { RoomView, Settings, Wire } from '../protocol.ts';
+import type { Hearing } from './game.ts';
 import { partOf } from './games.ts';
 import { showLoading, trouble } from './load.ts';
 import type { Marks } from './match.tsx';
@@ -35,16 +36,27 @@ export class Play {
   /** Runs when a game marks players. */
   private marked: () => void;
   private placed: () => void;
-  constructor(s: Session, marked: () => void, placed: () => void) { this.s = s; this.marked = marked; this.placed = placed; }
+  private hear: (of: ((id: number) => Hearing) | null) => void;
+  /** The settings the screen was given, kept up to date. */
+  private settings: Settings = {};
+  constructor(s: Session, marked: () => void, placed: () => void, hear: (of: ((id: number) => Hearing) | null) => void) { this.s = s; this.marked = marked; this.placed = placed; this.hear = hear; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   /** Whether what is on screen is a game that can carry on through a reconnect, rather than one loading or broken. */
   get lasting() { return !!this.closing && !!this.screen?.rejoined; }
   close() {
+    if (this.closing) this.hear(null);
     this.closing?.abort(); this.closing = null; this.screen = null; this.wire = undefined; this.held = []; this.marks = new Map(); this.out = () => {};
     $('stage').replaceChildren(); $('feed').replaceChildren();
     for (const id of ['clock', 'hint', 'banner']) text($(id), '');
     if (this.place) { this.place = ''; this.placed(); }
+  }
+  /** The room's settings, which the host may have changed partway through. */
+  saw(room: RoomView) {
+    const { screen, settings } = this;
+    if (!this.closing || Object.entries(room.settings).every(([k, v]) => settings[k] === v)) return;
+    Object.assign(settings, room.settings);
+    if (screen?.settings) this.run('view', () => screen.settings!(settings));
   }
   feed(s: string) { if (replaying()) return; $('feed').prepend(el('p', '', s)); while ($('feed').children.length > LINES) $('feed').lastChild!.remove(); }
   banner(s: string) { text($('banner'), s); }
@@ -98,7 +110,7 @@ export class Play {
     this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({
-        stage: $('stage'), myId: s.id, spectating, settings: s.room!.settings, signal,
+        stage: $('stage'), myId: s.id, spectating, settings: (this.settings = { ...s.room!.settings }), signal,
         players: () => s.room?.players ?? [],
         send: data => { if (!spectating) send(data); },
         clock: t => text($('clock'), t), hint: t => text($('hint'), t),
@@ -106,6 +118,7 @@ export class Play {
         banner: t => this.banner(t),
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
+        hearing: of => { if (!signal.aborted) this.hear(of); },
       });
     } catch (e) {
       console.error(e); reportError(`open ${g.info.id}`, e);

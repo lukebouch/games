@@ -17,8 +17,11 @@ export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#
   '#2fb8a8', '#3b5bd6', '#9a6a3c', '#c6e04a', '#d94fb0', '#a33a4e', '#8fe3c0', '#d9a521',
   '#c3a8f0', '#ff7a5c', '#2f8a4a', '#6f7f99', '#ffc49a', '#5fd6f0', '#7a4a9e', '#8a8a3a'];
 
-/** One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many. */
-export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][] };
+/**
+ * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many.
+ * A `live` one the host can also change partway through a match, so it may never have an option with `most`.
+ */
+export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true };
 export type Settings = Record<string, number>;
 export type GameInfo = {
   id: string; name: string; tagline: string; about: string;
@@ -28,6 +31,8 @@ export type GameInfo = {
 export const defaultsOf = (s: Record<string, Setting>): Settings => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
 export const allowed = (s: Record<string, Setting>, key: unknown, value: unknown): key is string =>
   typeof key === 'string' && Object.hasOwn(s, key) && s[key].options.some(o => o[0] === value);
+/** Those the host can change partway through a match. */
+export const liveOf = (s: Record<string, Setting>) => Object.entries(s).filter(([, v]) => v.live);
 /** How many a match with these settings seats: the game's most, or fewer if a chosen option says so. */
 export const seatsFor = (g: GameInfo, s: Settings) =>
   Math.min(g.players[1], ...Object.entries(g.settings).map(([k, v]) => v.options.find(o => o[0] === s[k])?.[2] ?? Infinity));

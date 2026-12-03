@@ -6,6 +6,7 @@ import { Call } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { inviteLink } from './links.ts';
 import { openSound, soundLabel } from './sound.tsx';
+import { canTweak, openLive } from './live.tsx';
 import type { Session } from './session.ts';
 import { Voice } from './voice.ts';
 
@@ -41,6 +42,7 @@ export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOve
   const full = (e: { currentTarget: HTMLElement }) => { e.currentTarget.blur(); void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {}); };
   return <>
     {here && canHandOver(here) && <button id="handover" onClick={handOver}>Change host</button>}
+    {canTweak(s) && <button id="tweak" title="Settings you can change during the match" onClick={e => { e.currentTarget.blur(); openLive(s); }}>Settings</button>}
     {here && isHost(here) && room.phase === 'match' && <Twice id="endmatch" sure="End for everyone?" act={() => s.send({ t: 'setup' })}>End match</Twice>}
     <button id="full" hidden={!here && !s.spectating || !document.fullscreenEnabled} aria-label={fullName} onClick={full}><Icon d={EXPAND} /><span>{fullName}</span></button>
     {Voice.works && here && !s.spectating && <Call v={v} />}

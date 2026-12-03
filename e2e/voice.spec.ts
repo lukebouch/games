@@ -60,22 +60,28 @@ const output = (g: Guest) => g.page.evaluate(async () => {
   // The newest mixed voice, and whether each person's own <audio> is muted. Chrome's own count of sound received stops for one that is.
   const w = window as any, rms = (n: AnalyserNode) => { const d = new Float32Array(n.fftSize); n.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length); };
   let loudest = 0;
-  for (let i = 0; i < 60; i++) { const n = (w.mixed as AnalyserNode[]).at(-1); if (n) loudest = Math.max(loudest, rms(n)); await new Promise(go => setTimeout(go, 30)); }
+  // For a while rather than so many times: a page busy drawing a game may get round to it only now and then.
+  for (const end = performance.now() + 1800; performance.now() < end;) { const n = (w.mixed as AnalyserNode[]).at(-1); if (n) loudest = Math.max(loudest, rms(n)); await new Promise(go => setTimeout(go, 30)); }
   return { loudest, muted: (w.sounds as HTMLAudioElement[]).filter(a => a.srcObject).map(a => a.muted) };
+});
+/** Listens to each voice where it leaves the mixer, after everything has been done to it. */
+const tapMixer = (g: Guest) => g.page.addInitScript(() => {
+  const w = window as any, RealAudio = Audio, source = AudioContext.prototype.createMediaStreamSource, connect = AudioNode.prototype.connect as any, voices = new WeakSet<AudioNode>();
+  w.sounds = []; w.mixed = [];
+  w.Audio = function () { const e = new RealAudio(); w.sounds.push(e); return e; };
+  AudioContext.prototype.createMediaStreamSource = function (s) { const n = source.call(this, s); voices.add(n); return n; };
+  AudioNode.prototype.connect = function (this: AudioNode, to: any, ...rest: any[]) {
+    if (voices.has(this) && to instanceof AudioNode) {
+      if (to === this.context.destination) { const tap = this.context.createAnalyser(); connect.call(this, tap); w.mixed.push(tap); }
+      else voices.add(to);
+    }
+    return connect.call(this, to, ...rest);
+  } as any;
 });
 test('each person has their own volume, kept when they come back and after a reload', async ({ visit }) => {
   const a = await visit('Ann'), b = await visit('Bea'), c = await visit('Cal'), all = [a, b, c];
   for (const g of all) await listenIn(g);
-  await a.page.addInitScript(() => {
-    const w = window as any, RealAudio = Audio, source = AudioContext.prototype.createMediaStreamSource, connect = AudioNode.prototype.connect as any, voices = new WeakSet<AudioNode>();
-    w.sounds = []; w.mixed = [];
-    w.Audio = function () { const e = new RealAudio(); w.sounds.push(e); return e; };
-    AudioContext.prototype.createMediaStreamSource = function (s) { const n = source.call(this, s); voices.add(n); return n; };
-    AudioNode.prototype.connect = function (this: AudioNode, to: any, ...rest: any[]) {
-      if (voices.has(this) && to instanceof GainNode) { const tap = this.context.createAnalyser(); connect.call(to, tap); w.mixed.push(tap); }
-      return connect.call(this, to, ...rest);
-    } as any;
-  });
+  await tapMixer(a);
   const code = await create(a);
   await join(b, code); await join(c, code);
   const slider = (g: Guest) => a.page.locator(`#volume [data-voice="${g.id}"]`), sound = a.page.locator('#sound');
@@ -110,6 +116,27 @@ test('each person has their own volume, kept when they come back and after a rel
   await sound.click(); await expect(slider(b)).toHaveValue('50'); await expect(slider(c)).toHaveValue('100');
   await a.page.setViewportSize({ width: 360, height: 400 });
   expect(await a.page.locator('#volume').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+});
+
+test('in Paintball, the other team out of earshot is silent until the host turns proximity chat off mid-match', async ({ visit }) => {
+  const a = await visit('Ann'), b = await visit('Bea');
+  for (const g of [a, b]) await listenIn(g);
+  await tapMixer(a);
+  await join(b, await create(a));
+  for (const g of [a, b]) await g.page.locator('#call').click();
+  await hears(a, 1);
+  await pick(a, 'Paintball');
+  const choose = (g: Guest, where: string, label: string, to: string) => g.page.locator(`${where} label`, { hasText: label }).locator('select').selectOption({ label: to });
+  await choose(a, '#settings', 'Voices carry', 'Not far');
+  await start(a, [a, b]);
+  await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);
+  await expect(b.page.locator('#tweak')).toHaveCount(0);
+  await a.page.locator('#tweak').click();
+  await expect(a.page.locator('#live select')).toHaveCount(3);
+  await choose(a, '#live', 'Proximity chat', 'Off');
+  await expect(b.page.locator('#feed')).toContainText('Ann set Proximity chat to Off');
+  await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);
+  await a.page.locator('#closelive').click();
 });
 
 test('someone without a microphone can still listen', async ({ visit }) => {

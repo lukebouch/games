@@ -4,12 +4,12 @@ import './touch.ts'; // says whether a finger is used, before any game has loade
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
-import { TICK, type RoomView } from '../protocol.ts';
+import { TICK, liveOf, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
 import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
-import { benched, crowd, inGame, moved } from './facts.ts';
+import { benched, crowd, hostName, inGame, moved } from './facts.ts';
 import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
@@ -25,6 +25,7 @@ import { Play } from './play.ts';
 import { Session } from './session.ts';
 import { MUTE_KEY } from './call.tsx';
 import { MUTES, closeSound, drawSound } from './sound.tsx';
+import { closeLive, drawLive } from './live.tsx';
 import { Title, Tools, pageName } from './toolbar.tsx';
 import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
@@ -40,7 +41,7 @@ const s = new Session({
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample },
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
-const play = new Play(s, roster, draw);
+const play = new Play(s, roster, draw, of => voice.hearing(of));
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
 reportTo(() => s.connected, m => s.send(m));
@@ -79,13 +80,19 @@ function update(room: RoomView, was: RoomView | null) {
   dataset.phase = room.phase;
   dataset.game = playing ? g.info.id : '';
   if (moved(was, room)) {
-    closeSound();
+    closeSound(); closeLive();
     scrollTo(0, 0);
     $('lobby').scrollTop = 0;
     blur();
   }
   const back = again;
   again = false;
+  if (playing && was && inGame(was) && was.matches === room.matches) for (const [k, { label, options }] of liveOf(g.info.settings)) {
+    if (was.settings[k] === room.settings[k]) continue;
+    const words = options.find(o => o[0] === room.settings[k])?.[1];
+    if (words) play.feed(`${room.host === s.id ? 'You' : hostName(room)} set ${label} to ${words}`);
+  }
+  play.saw(room);
   if (!playing) play.close();
   else if (back && play.resume(room)) return;
   // Someone given a seat partway through stops watching and plays.
@@ -93,7 +100,7 @@ function update(room: RoomView, was: RoomView | null) {
 }
 function left() {
   lastRoom.set(s.code); // the hour counts from leaving
-  closeSound(); useVolume(LOBBY);
+  closeSound(); closeLive(); useVolume(LOBBY);
   voice.leave();
   A.stopMusic(); play.close();
   document.body.dataset.screen = 'join'; delete document.body.dataset.watching;
@@ -123,7 +130,7 @@ function draw() {
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
-  drawSound(voice);
+  drawSound(voice); drawLive(s);
   put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);

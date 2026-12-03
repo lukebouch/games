@@ -1,5 +1,6 @@
 // The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound passes through it.
 import type { ClientMsg, Person, RoomView } from '../protocol.ts';
+import type { Hearing } from './game.ts';
 import { gainOf } from './volume.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
@@ -12,6 +13,40 @@ const RETRY = 10, LOUD = 0.02, HOLD = 0.35; // seconds, a level from 0 to 1, and
 type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
 type Ports = { send: (m: ClientMsg) => void; changed: () => void; tell: (text: string) => void };
 export type Talk = '' | 'on' | 'muted' | 'connecting' | 'unreachable';
+/** How someone sounds right now: the listener's own level for them, times what the game makes of it. */
+type Sound = { gain: number; pan: number; muffle: number; radio: number };
+const PLAIN: Sound = { gain: 1, pan: 0, muffle: 0, radio: 0 };
+/** Quieter than this, they don't light up as speaking: the game has them out of earshot. */
+const HEARD = 0.03;
+/** Hz: what is left of a voice through the most walls, and the band a walkie-talkie carries. */
+const MUFFLED = 700, OPEN = 20_000, BAND = [500, 2800];
+function soundOf(h: Hearing, gain: number): Sound {
+  const n = (v: unknown, lo: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(lo, v)) : or);
+  if (typeof h === 'number') return { ...PLAIN, gain: gain * n(h, 0, 1) };
+  return { gain: gain * n(h?.gain, 0, 1), pan: n(h?.pan, -1, 0), muffle: n(h?.muffle, 0, 0), radio: h?.radio ? 1 : 0 };
+}
+/** A little crunch, as from a cheap speaker. */
+let crunch: Float32Array<ArrayBuffer> | null = null;
+function crunchy() {
+  if (crunch) return crunch;
+  crunch = new Float32Array(1024);
+  for (let i = 0; i < crunch.length; i++) { const x = i / 511.5 - 1; crunch[i] = Math.tanh(3 * x) / Math.tanh(3); }
+  return crunch;
+}
+/** One person's voice on its way through the mixer: plain or over the radio, then muffled, placed left or right, and turned up or down. */
+type Amp = { from: MediaStreamAudioSourceNode; plain: GainNode; radio: GainNode; muffle: BiquadFilterNode; pan: StereoPannerNode; gain: GainNode; all: AudioNode[] };
+function amp(mixer: AudioContext, stream: MediaStream): Amp {
+  const from = mixer.createMediaStreamSource(stream), plain = mixer.createGain(), radio = mixer.createGain(), muffle = mixer.createBiquadFilter();
+  const low = mixer.createBiquadFilter(), high = mixer.createBiquadFilter(), shape = mixer.createWaveShaper(), pan = mixer.createStereoPanner(), gain = mixer.createGain();
+  muffle.type = 'lowpass'; muffle.frequency.value = OPEN;
+  high.type = 'highpass'; high.frequency.value = BAND[0]; low.type = 'lowpass'; low.frequency.value = BAND[1];
+  shape.curve = crunchy();
+  radio.gain.value = 0;
+  from.connect(plain).connect(muffle);
+  from.connect(high).connect(low).connect(shape).connect(radio).connect(muffle);
+  muffle.connect(pan).connect(gain).connect(mixer.destination);
+  return { from, plain, radio, muffle, pan, gain, all: [from, plain, radio, muffle, low, high, shape, pan, gain] };
+}
 
 /** The connection to one other person, for as long as both of their calls last. */
 class Peer {
@@ -26,9 +61,11 @@ class Peer {
   private queue = Promise.resolve();
   private out: RTCIceCandidateInit[] = [];
   private timer = 0;
-  private gain = 1;
+  private sound = PLAIN;
+  /** Whether the game shapes how they sound, so they always go through the mixer. */
+  private shaped = false;
   private mixer: AudioContext | null = null;
-  private amp: { from: MediaStreamAudioSourceNode; gain: GainNode } | null = null;
+  private amp: Amp | null = null;
   private post: (n: Note) => void;
   /** For the server's log: when this began, which kinds of address each side offered, and what has been said of it. */
   private began = performance.now() / 1000;
@@ -39,7 +76,7 @@ class Peer {
     const { pc, audio } = this, track = mic?.getAudioTracks()[0];
     audio.autoplay = true;
     if (track) pc.addTrack(track, mic!); else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
-    pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); this.unplug(); this.loud(this.gain, this.mixer); this.play(); };
+    pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); this.unplug(); this.loud(this.sound, this.shaped, this.mixer); this.play(); };
     // Sent in batches: each costs a message, and the server only takes so many.
     pc.onicecandidate = e => { if (e.candidate) { if (e.candidate.type) this.routes.mine.add(e.candidate.type); this.out.push(e.candidate.toJSON()); this.timer ||= window.setTimeout(() => this.flush(), 60); } };
     pc.onconnectionstatechange = () => {
@@ -51,22 +88,31 @@ class Peer {
   }
   get connected() { return this.pc.connectionState === 'connected'; }
   play() { if (this.audio.srcObject) void this.audio.play().catch(() => {}); }
-  /** Sets how loud they are. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything between off and normal, is mixed. */
-  loud(gain: number, mixer: AudioContext | null) {
-    this.gain = gain; this.mixer = mixer;
-    const { audio } = this, stream = audio.srcObject as MediaStream | null, mixed = !!gain && gain !== 1 && mixer?.state === 'running';
-    if (mixed && stream && !this.amp) {
-      const from = mixer.createMediaStreamSource(stream), amp = mixer.createGain();
-      amp.gain.value = gain;
-      from.connect(amp).connect(mixer.destination);
-      this.amp = { from, gain: amp };
-    }
+  /** Whether the game has them in earshot, to light up as speaking. Turned down by the listener themselves, they still are. */
+  earshot = true;
+  /**
+   * Sets how they sound. An <audio> can't go above normal, and on iPhone can't be turned down either, so anything between off
+   * and normal is mixed, as is everyone while a game shapes how they sound: it changes all the time, and moving between the two would click.
+   */
+  loud(sound: Sound, shaped: boolean, mixer: AudioContext | null) {
+    const fresh = !this.amp;
+    this.sound = sound; this.shaped = shaped; this.mixer = mixer;
+    const { audio } = this, stream = audio.srcObject as MediaStream | null, { gain } = sound;
+    const mixed = (shaped || (!!gain && gain !== 1)) && mixer?.state === 'running';
+    if (mixed && stream && !this.amp) this.amp = amp(mixer, stream);
     if (!mixed) this.unplug();
-    this.amp?.gain.gain.setTargetAtTime(gain, mixer!.currentTime, 0.02);
+    const a = this.amp;
+    if (a) {
+      // Straight to where they are when it starts, then smoothly as they move.
+      const t = mixer!.currentTime, to = (p: AudioParam, v: number, k: number) => (fresh ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, k));
+      to(a.gain.gain, gain, 0.05); to(a.pan.pan, sound.pan, 0.1);
+      to(a.muffle.frequency, OPEN * (MUFFLED / OPEN) ** sound.muffle, 0.1);
+      to(a.plain.gain, 1 - sound.radio, 0.05); to(a.radio.gain, sound.radio, 0.05);
+    }
     // It has to keep playing even so, or Chrome mixes silence. Until mixing can start, they are at their normal level.
-    audio.muted = !gain || !!this.amp;
+    audio.muted = !gain || !!a;
   }
-  private unplug() { this.amp?.from.disconnect(); this.amp?.gain.disconnect(); this.amp = null; }
+  private unplug() { for (const n of this.amp?.all ?? []) n.disconnect(); this.amp = null; }
   offer() {
     this.tried = performance.now() / 1000;
     this.then(async () => {
@@ -145,6 +191,8 @@ export class Voice {
   private room: RoomView | null = null;
   private id = 0;
   private ports: Ports;
+  /** What the game on screen makes of how each person sounds, if it says. */
+  private shape: ((id: number) => Hearing) | null = null;
   constructor(ports: Ports) {
     this.ports = ports;
     // A browser may not let sound start by itself.
@@ -228,12 +276,19 @@ export class Voice {
   /** Everyone else in our call. */
   others(): Person[] { return this.on ? this.room?.players.filter(p => p.voice && p.id !== this.id) ?? [] : []; }
   setLevel(name: string, level: number) { setVoiceLevel(name, level); this.levels(); this.ports.changed(); }
+  /** For the game on screen: see GameContext.hearing. */
+  hearing(of: ((id: number) => Hearing) | null) { this.shape = of; this.levels(); }
 
-  private levels() {
+  private levels(): void {
+    const { shape } = this;
     for (const { id, name } of this.others()) {
-      const gain = gainOf(voiceLevel(name)), p = this.peers.get(id);
-      if (gain && gain !== 1 && !this.mixer) this.startMixer();
-      p?.loud(gain, this.mixer);
+      const level = gainOf(voiceLevel(name)), p = this.peers.get(id);
+      let sound = PLAIN;
+      if (shape) try { sound = soundOf(shape(id), 1); } catch (e) { this.shape = null; reportError('voice hearing', e); return this.levels(); }
+      if (p) p.earshot = sound.gain >= HEARD;
+      if (level !== 1) sound = { ...sound, gain: sound.gain * level };
+      if ((shape || (sound.gain && sound.gain !== 1)) && !this.mixer) this.startMixer();
+      p?.loud(sound, !!shape, this.mixer);
     }
   }
   private startMixer() {
@@ -270,6 +325,7 @@ export class Voice {
   }
   private watch() {
     const now = performance.now() / 1000;
+    if (this.shape) this.levels();
     if (this.meter && !this.muted) {
       const { node, data } = this.meter;
       node.getFloatTimeDomainData(data);
@@ -288,7 +344,7 @@ export class Voice {
   private show() {
     const now = performance.now() / 1000;
     for (const e of document.querySelectorAll<HTMLElement>('[data-who]')) {
-      const id = Number(e.dataset.who), at = id === this.id ? this.spoke : this.peers.get(id)?.heard ?? -1;
+      const id = Number(e.dataset.who), peer = this.peers.get(id), at = id === this.id ? this.spoke : peer?.earshot ? peer.heard : -1;
       e.toggleAttribute('data-speaking', this.on && at >= 0 && now - at < HOLD && this.talk(id) === 'on');
     }
   }

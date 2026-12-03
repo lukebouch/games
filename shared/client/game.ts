@@ -1,6 +1,13 @@
 import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
 import type { Tutorial } from './tutorial.ts';
 
+/**
+ * How someone in the voice call sounds to this player, as the game would have it. A number is only `gain`.
+ * `gain` is 0 (not heard) to 1 (as loud as the listener set them). `pan` is -1 (left) to 1 (right). `muffle` is 0 to 1, as
+ * through ever more walls. `radio` makes them sound as over a walkie-talkie.
+ */
+export type Hearing = number | { gain: number; pan?: number; muffle?: number; radio?: boolean };
+
 /** What the platform gives a game while it is on screen. */
 export type GameContext = {
   /** Empty element to draw in. */
@@ -9,6 +16,7 @@ export type GameContext = {
   myId: number;
   /** Someone looking on with no part in the match. Nothing they send arrives: show no controls, and a view worth putting on a big screen. */
   spectating: boolean;
+  /** Kept up to date: the host can change a `live` setting partway through a match. */
   settings: Settings;
   players: () => readonly Person[];
   send: (data: unknown) => void;
@@ -23,6 +31,11 @@ export type GameContext = {
   feed: (text: string) => void;
   /** Marks players in the list, e.g. as out, with an optional note after their name. */
   marks: (marks: ReadonlyMap<number, { out?: boolean; note?: string }>) => void;
+  /**
+   * Shapes the voice call while the game is on screen, as by who is near whom. `of` is asked about each other person in the
+   * call several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
+   */
+  hearing: (of: ((id: number) => Hearing) | null) => void;
 };
 export type GameScreen = {
   /** `view` and `own` come from this game's own match on the server. */
@@ -34,6 +47,8 @@ export type GameScreen = {
    * counts this browser's inputs afresh, and the next view is whole.
    */
   rejoined?: () => void;
+  /** The host changed a `live` setting. `ctx.settings` already has it. */
+  settings?: (settings: Settings) => void;
   /** `part` is how far it is from the last tick to the next one, 0 to 1, for drawing smoothly between them. */
   frame?: (now: number, dt: number, part: number) => void;
 };

@@ -31,6 +31,23 @@ Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing)
 
 A view whose patches would be mostly overhead can travel in another shape: give both halves the same `wire: { pack, unpack }` (`Wire` in shared/protocol.ts). The room sends `pack(view)`, the screen is handed `unpack` of what the browser rebuilt, and nothing else sees the difference. Paintball's `wire` in protocol.ts puts every player's place in one list, so that a view where everyone moved is one patch. The contract holds `unpack` to giving back exactly what was packed.
 
+### Live settings and `kit/proximity.ts`: who hears whom in the voice call
+
+```ts
+Setting.live: true                      // the host can change it mid-match, from Settings in the bar. Never with a `most`
+match.configure?(settings)              // server: told of the change. Without it, the match keeps what it started with
+ctx.settings                            // browser: always up to date. screen.settings?(settings) if it must act at once
+ctx.hearing((id) => Hearing | null)     // shapes the voice call while the game is on screen; asked ~8 times a second
+Hearing = number | { gain, pan?, muffle?, radio? }   // gain 0..1 on top of the listener's own level for them
+PROXIMITY, TEAM_RADIO                   // live settings to spread into a game's own
+hear(settings, ear | null, mouth | null, walls?): Hearing
+```
+
+- Paintball (`arena.ts`, `earshot.ts`) is the example: heads from where everyone is drawn, `sees` for walls.
+- Spectators register nothing, so they hear everyone. Return 1 once the match is over.
+- `null` for the ear hears everyone; `null` for the mouth (not in the match) is silent while proximity is on.
+- Someone `out` neither hears nor is heard. A teammate out of earshot comes over the radio, which sounds like one.
+
 ### `kit/validate.ts` (Zod, server only)
 
 ```ts

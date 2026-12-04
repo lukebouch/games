@@ -1,6 +1,6 @@
 import * as G from './rules.ts';
 import { C } from './look.ts';
-import { POSE, cloth, fighter, grenade, hands, helicopter, sentry, banner, type Hold, type Pose } from './models.ts';
+import { POSE, cloth, fighter, grenade, hands, sentry, banner, type Hold, type Pose } from './models.ts';
 import { Sketch } from './sketch.ts';
 import { ROLE, drawGun } from './hud.ts';
 import { chance } from './chance.ts';
@@ -330,51 +330,6 @@ const heat = pic(5.4, 2.4, (k, t) => {
   k.key('4', 120, 490, t > 0.15 && t < 0.4); k.key('F', 200, 490, t > 0.9 && t < 1.15 || t > 4.4 && t < 4.65);
 });
 
-/** Hold E beside it until you are in, then up it goes. */
-const board = pic(6, 1, (k, t) => {
-  const done = ramp(t, 0.2, 0.2 + G.COPTER_BOARD / 60), inside = done >= 1, up = span(t, 2, 3.4), y = up * 2.2;
-  field(k, s => {
-    s.look(6.5, 3.4, 8.5, 0, 2, 0, 44); ground(s); fence(s, -13); tree(s, -8, -8, 1.4); tree(s, 8, -9, 1.2);
-    s.layer = 1; s.rig.reset().up(4.4, 0.06, 4.4, C.yellow, 0, 0, 0).up(4, 0.08, 4, '#8d97a8', 0, 0, 0);
-    s.layer = 2; helicopter(s.rig.reset().move(0, 0.08 + y, 0).ry(0.5 + up * 0.4), inside ? BLUE : '#f0a23c', t * (inside ? 8 : 0), inside);
-    s.layer = 3; if (!inside) man(s, 1.9, 0, 1.2, 1, { c: BLUE, team: 1 }); else man(s, 0, 0.58 + y, 0, 0.5 + up * 0.4, { c: BLUE, team: 1, crouch: 1 });
-    s.paint();
-  });
-  k.key('E', 120, 490, t > 0.2 && !inside);
-  if (!inside && t > 0.2) { k.tag('Hold E to fly', 760, 460, { size: 4.4, color: C.navy, ink: '#fff' }); k.box(640, 496, 240, 26, C.navy); k.box(645, 501, 230 * done, 16, '#8ee06f'); }
-});
-/** Space up, W ahead, C down, S back: flown like walking. */
-const fly = pic(7, 2.4, (k, t) => {
-  const W_ = [1.8, 3.4], S_ = [5.2, 6.7], UP = [0.3, 1.5], DOWN = [3.7, 4.9], held = ([a, b]: number[]) => t > a - 0.05 && t < b - 0.1;
-  const y = 0.5 + 2.2 * span(t, UP[0], UP[1]) - 2.2 * span(t, DOWN[0], DOWN[1]), x = 2.6 - 5.2 * span(t, W_[0], W_[1]) + 5.2 * span(t, S_[0], S_[1]);
-  const lean = held(W_) ? -0.12 : held(S_) ? 0.12 : 0;
-  field(k, s => {
-    s.look(0, 3.2, 11, 0, 2, 0, 46); ground(s); fence(s, -13); tree(s, -8, -8, 1.4); tree(s, 7, -9, 1.2); tree(s, 1, -10, 1);
-    s.layer = 2; helicopter(s.rig.reset().move(x, y, 0).ry(Math.PI / 2).rx(lean), BLUE, t * 8, true);
-    s.layer = 3; fighter(s.rig.reset().move(x, y, 0).ry(Math.PI / 2).rx(lean).move(0, 0.58, 0), { ...POSE, c: BLUE, team: 1, crouch: 1 });
-    s.paint();
-  });
-  k.key('W', 70, 420, held(W_)); k.key('S', 70, 495, held(S_)); k.key('Space', 205, 495, held(UP)); k.key('C', 330, 495, held(DOWN));
-});
-const HULL_HITS = [0.6, 1, 1.4];
-/** Paint on the body makes it hard to fly; paint on the pilot brings it down. */
-const shootDown = pic(6.5, 2.2, (k, t) => {
-  const P = [-0.6, 2.8, -1.2], G_ = [4.4, 0, -2.6], pilotHit = 3.1, wild = ramp(t, 1.4, 1.8), fall = span(t, pilotHit + 0.2, pilotHit + 1.6);
-  const y = P[1] * (1 - fall) + 0.04, sway = wild * (1 - fall) * Math.sin(t * 6), out = t > pilotHit;
-  field(k, s => {
-    s.look(7.4, 2, 5.2, 0.8, 1.9, -1.3, 50); ground(s); fence(s, -13); tree(s, -9, -5, 1.4); tree(s, 6, -11, 1.2);
-    s.layer = 2; const ride = () => s.rig.reset().move(P[0] + sway * 0.4, y, P[2]).ry(Math.PI / 2 + sway * 0.25).rz(sway * 0.12);
-    helicopter(ride(), BLUE, t * 8, true);
-    fighter(ride().move(0, 0.58, 0), { ...POSE, c: BLUE, team: 1, crouch: 1, ...(out ? { out: Math.min(1.1, t - pilotHit), paint: RED } : {}) });
-    s.layer = 3; man(s, G_[0], 0, G_[2], facing(G_[0], G_[2], P[0], P[2]), { c: RED, team: 0, outfit: 1, pitch: 0.5, kick: kickAt(t, [...HULL_HITS, pilotHit].map(a => a - 0.3)) });
-    for (const a of HULL_HITS) { shot(s, t, a - 0.3, [G_[0] - 0.4, 1.6, G_[2] - 0.4], [P[0] + 0.6, P[1] + 0.5, P[2] + 0.4], RED); burst(s, t, a, P[0] + 0.6, P[1] + 0.5, P[2] + 0.4, RED); }
-    shot(s, t, pilotHit - 0.3, [G_[0] - 0.4, 1.6, G_[2] - 0.4], [P[0], P[1] + 1.3, P[2]], RED);
-    s.paint();
-  });
-  const n = HULL_HITS.filter(a => t > a).length;
-  k.tag(out ? 'Pilot splatted: down it comes' : n ? `Hits on the body: ${n}. Harder to fly` : 'Shoot the helicopter', 500, 505, { size: 4.6, color: out ? RED : C.navy, ink: '#fff' });
-});
-
 /** Splat whoever has your flag, then touch it to send it home. */
 const flagBack = pic(6, 1.2, (k, t) => {
   const hit = 1.3, hx = -1.4 + hit * 1.2, x = Math.min(hx, -1.4 + t * 1.2), walk = ramp(t, 1.9, 3.4), home = walk >= 1, bx = lerp(-3.8, hx - 0.6, ease(walk));
@@ -434,11 +389,6 @@ export function tutorial(all: Settings): Tutorial {
         { title: 'Climb', text: 'Walk into a ladder to climb it. Almost every roof, tower, fort wall and treehouse has a way up. You can jump off anything and you will not get hurt.', picture: climb },
         { title: 'Go underground', text: 'Every field has tunnels. They are a safe way to cross the field, unless someone is waiting at the other end.', picture: under },
       ] },
-      ...(G.hasCopter(s) ? [{ title: 'The helicopter', steps: [
-        { title: 'Get to it first', text: `One **helicopter** lands on its pad after ${G.COPTER_FIRST / 60} seconds. Either team can take it. Stand next to it and hold [E] for ${G.COPTER_BOARD / 60} seconds to get in. You can be splatted while you get in, and your protection ends. If you are carrying a flag, you drop it.`, picture: board },
-        { title: 'Fly it', text: `You move the same way you do on foot. Press [Space] to go up and [C] to go down. You have the **gun you came with**, and nothing else. A full tank lasts **${G.FUEL / 60} seconds**. It fills up again on the pad. You can’t fly near the other team’s base or shoot into it. You can’t hold the hill from the helicopter. Splats from the air add to your score, but they don’t earn grenades or sentries. Hold [E] again to get out.`, picture: fly },
-        { title: 'Bring it down', text: `**One hit** on the pilot splats them. Then the helicopter comes down, and anyone can take it. From below, the body of the helicopter blocks your shots at the pilot. But every hit on the body makes it harder to fly. It is slower to do what the pilot wants, and it drifts and swings around. After **${G.HULL - G.HULL_WILD} hits**, it flies out of control until it crashes. After ${G.HULL} hits, it has no power left. The pilot can always get out. After ${G.COPTER_DOWN / 60} seconds on the ground, the helicopter disappears. A new one lands on the pad ${G.COPTER_AGAIN / 60} seconds later.`, picture: shootDown },
-      ] }] : []),
       ...(G.isNight(s) ? [{ title: 'At night', steps: after }] : []),
       { title: hills || flag ? 'Scoring' : 'Teams and scores', steps: modes },
     ].map(c => ({ ...c, title: c.title === 'Teams and scores' && !team ? 'Scores' : c.title })),

@@ -165,7 +165,6 @@
     {"piece":"lantern-post","x":-22.68,"z":-7.5,"turn":3},
     {"piece":"lantern-post","x":-18.9,"z":13.25},
     {"piece":"lantern-post","x":18.9,"z":-13.25,"turn":2},
-    {"piece":"helipad","x":0,"z":19.5},
     {"piece":"market-stall","x":11,"z":-8,"turn":1,"set":{"awning":"#3f9148"}},
     {"piece":"market-stall","x":-11,"z":8,"turn":3,"set":{"awning":"#3f9148"}},
     {"piece":"market-stall","x":-14.5,"z":-4.5,"set":{"awning":"#3f9148"}},

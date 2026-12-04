@@ -50,7 +50,6 @@
     {"piece":"wall-stairs","x":-21.6,"z":9,"turn":3},
     {"piece":"wall-stairs","x":21.6,"z":-9,"turn":1},
     {"piece":"hill-zone","x":0,"z":0,"set":{"w":9,"d":9}},
-    {"piece":"helipad","x":0,"z":15.5},
     {"piece":"ruined-wall","x":-8,"z":-3,"turn":1,"set":{"l":5,"h":1.4}},
     {"piece":"ruined-wall","x":8,"z":3,"turn":3,"set":{"l":5,"h":1.4}},
     {"piece":"ruined-wall","x":3,"z":-8,"set":{"l":5,"h":1.4}},

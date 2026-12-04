@@ -61,8 +61,7 @@ export function edge(w: World, x: number, y: number, z: number, way: number): nu
 
 /** How far off they could make someone out. At night that takes a light, one they carry or one that falls on them, unless they are close. */
 export function visible(m: PaintballMatch, p: Player, o: Player, far: number): number {
-  // The helicopter is lit and loud.
-  if (!m.night || o.shine || o.fired || o.body.fly) return far;
+  if (!m.night || o.shine || o.fired) return far;
   const { x, z } = o.body, y = o.body.y + (o.body.crouch ? 0.7 : 1.1), near = Math.min(far, G.DARK_NEAR);
   if (Math.hypot(x - p.body.x, z - p.body.z) < near) return near;
   if (glows(m.world, x, y, z)) return far;
@@ -143,8 +142,6 @@ export class Robot {
   private torch = false; private dwell = 0;
   /** Business with a flag that won't wait, as somewhere to run, and what it is. */
   private errand: { what: string; to: Spot } | null = null;
-  /** Whether they are after the helicopter, until when, and where they stand to fight for it. `n` is its round, as they make up their mind once for each. */
-  private keen: { n: number; until: number; to: Spot | null } = { n: -1, until: 0, to: null };
   /** When they may next think again about where to put a sentry. */
   private mull = 0;
   /** How often each of the other side has splatted them this match: someone to be wary of, or out for. */
@@ -376,7 +373,7 @@ export class Robot {
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
     if ((m.ticks + this.id * 5) % LOOK === 0) this.look(p);
-    if ((m.flags || m.copter || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); if (!this.errand) this.contest(p); this.off(was); }
+    if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
     // Someone close in a fight is no time to be holding anything but the gun.
     const a0 = this.act;
@@ -418,10 +415,10 @@ export class Robot {
     // Which way they think someone is going takes a moment to catch up when that changes.
     const catchUp = 1 / G.ticks(0.15 - 0.08 * t.quick - 0.03 * t.knack);
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
-    // Each gun its own lead and drop. Something in the air is harder to judge.
+    // Each gun its own lead and drop.
     const gun = G.GUNS[p.marker.gun], sn = p.marker.gun === G.SNIPER;
-    const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.fly ? 1.4 : o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / gun.speed, lead = fly * s.lead * (o.fly ? 0.8 : 1);
-    const ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + (o.fly ? o.vy * lead : 0) + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / gun.speed, lead = fly * s.lead;
+    const ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     if (this.seen === 1) {
       this.tvy = this.tvp = 0;
       // The first shots are usually off, often past where they meant, and walked on after.
@@ -430,7 +427,7 @@ export class Robot {
     this.ty = ty; this.tp = tp;
     // Better the longer they have been on someone; worse on the move, just turned, or shaken.
     const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN;
-    h.drift(s.wild * (sn ? 0.25 : 0.42) * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy) * (o.fly ? 1.6 : 1), 0.25 + 0.5 * t.steady, c.rnd);
+    h.drift(s.wild * (sn ? 0.25 : 0.42) * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy), 0.25 + 0.5 * t.steady, c.rnd);
     // A fight they would lose, they may walk away from: reloading, outnumbered, or a Sniper with someone close.
     if ((m.ticks + this.id * 5) % LOOK === 0 && !this.duck && this.seen > G.ticks(0.5)) {
       const mates = m.teams ? m.players.filter(q => q !== p && q.alive && q.team === p.team && Math.hypot(q.body.x - b.x, q.body.z - b.z) < 12).length : 0;
@@ -656,7 +653,7 @@ export class Robot {
   /** Where to go when nothing more pressing calls: towards what was heard, or the next step of the plan, or a new plan. */
   private next(p: Player): number {
     const { c } = this, m = c.m;
-    if (this.errand) { this.loiter = this.errand.what === 'wait' || this.errand.what === 'copter' ? G.ticks(1) : 0; return c.node(this.errand.to); }
+    if (this.errand) { this.loiter = this.errand.what === 'wait' ? G.ticks(1) : 0; return c.node(this.errand.to); }
     if (this.rumour) return c.node(this.rumour);
     let pl = this.plan;
     // A sentry just earned is worth a rethink, but not every moment when there is nowhere it is allowed.
@@ -721,7 +718,6 @@ export class Robot {
     else if (theirs.state === 'dropped' && (far(theirs) < 15 || near(theirs))) this.errand = go('grab', theirs);
     else if (theirs.state === 'home' && this.plan?.kind === 'raid' && far(theirs) < 12) this.errand = go('grab', theirs);
   }
-  /** Some of them make for the helicopter when there is one to be had, or run to where it came down, and fight for it. They don't fly it, but nobody else gets it for nothing. */
   /** In Elimination, into the ring before it closes on them: once it will reach them soon, to somewhere well inside where it will be by then. A place already chosen does while it is still well inside. */
   private squeeze(p: Player, was: { what: string; to: Spot } | null) {
     const m = this.c.m, q = m.ring!, b = p.body, soon = radiusOf(q, m.phase.left * TICK - SOON), far = (s: Spot) => Math.hypot(s.x - q.x, s.z - q.z);
@@ -730,25 +726,6 @@ export class Robot {
     const k = soon * this.r(0.2, 0.5) / Math.max(far(b), 1);
     this.errand = { what: 'ring', to: { x: q.x + (b.x - q.x) * k, y: b.y, z: q.z + (b.z - q.z) * k } };
   }
-  private contest(p: Player) {
-    const { c } = this, m = c.m, q = m.copter, b = p.body;
-    if (!q || !c.guide || !q.free && !(q.state === 'coming' && q.left < G.ticks(10)) || p.body.fly) return;
-    // Its coming and its landing are the one occasion.
-    const n = q.state === 'coming' ? q.round + 1 : q.round, k = this.keen;
-    if (k.n !== n) {
-      const on = c.mates(p).filter(o => isRobot(o.id) && c.robot(o).after(n)).length, d = Math.hypot(q.body.x - b.x, q.body.z - b.z);
-      this.keen = { n, until: 0, to: null };
-      if (on < 2 && d < 60 && this.chance(0.35 + 0.5 * this.temper.bold)) {
-        const a = this.r(0, 6.283), r = this.r(3, 6), x = q.body.x + Math.cos(a) * r, z = q.body.z + Math.sin(a) * r, i = nodeAt(c.guide.nav, x, q.body.y, z);
-        // Up on something they can't get to, it is left alone.
-        if (i >= 0 && c.guide.good[i] && Math.abs(c.guide.nav.y[i] - q.body.y) < 3) this.keen = { n, until: m.ticks + G.ticks(this.r(18, 30)), to: c.at(i) };
-      }
-    }
-    const { to, until } = this.keen;
-    if (to && m.ticks < until) this.errand = { what: 'copter', to };
-  }
-  /** Whether they are making for the helicopter this time. */
-  after(n: number) { return this.keen.n === n && !!this.keen.to && this.c.m.ticks < this.keen.until; }
   private off(was: { what: string; to: Spot } | null) {
     const e = this.errand;
     // Off at once on something new, and again when whoever they are after has got away from where they were headed.

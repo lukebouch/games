@@ -212,7 +212,6 @@
     {"piece":"lantern-post","x":40,"z":98.5,"turn":2},
     {"piece":"wall-lantern","x":-116,"z":5.1},
     {"piece":"wall-lantern","x":116,"z":5.1},
-    {"piece":"helipad","x":0,"z":15},
     {"piece":"log-pile","x":0,"z":-100},
     {"piece":"log-pile","x":-12,"z":-102},
     {"piece":"log-pile","x":12,"z":-102},

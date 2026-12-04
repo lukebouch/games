@@ -12,7 +12,7 @@ import { testMatch } from '../../kit/testing/match.ts';
 mock.method(performance, 'now', () => 0);
 const E = -Math.PI / 2;
 const seeded = (s: number) => () => (s = s * 16807 % 2147483647) / 2147483647;
-const yard = () => { const k = new Kit({ name: 't', w: 100, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -40, 0, 'e'); k.base(1, 40, 0, 'w'); k.stand(0, -10, -15); k.stand(1, 10, 15); k.pad(0, 0); for (let i = 0; i < 4; i++) k.spawn(i % 2 as 0 | 1, 0, -22 + i, 0); return k.done(); };
+const yard = () => { const k = new Kit({ name: 't', w: 100, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -40, 0, 'e'); k.base(1, 40, 0, 'w'); k.stand(0, -10, -15); k.stand(1, 10, 15); for (let i = 0; i < 4; i++) k.spawn(i % 2 as 0 | 1, 0, -22 + i, 0); return k.done(); };
 /** `p` is the one who goes, and `q` is on the other side. */
 function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
   const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, yard(), rnd) }, n, { map: 0, mode: G.TEAM_BATTLE, fill: 0, ...change }), { m } = t;
@@ -144,20 +144,6 @@ test('it takes and returns no flags, holds no hill, and earns no streak', () => 
   h.put(h.q, 0, -10); h.go(); assert.equal(h.m.hill.state, 'empty'); h.join(); assert.equal(h.m.hill.state, 'held');
   const r = setup(); r.put(r.p, 0, 10); r.put(r.q, 5, 10); r.go({ [r.p.id]: { b: K.FIRE, yaw: E } }); r.t.leave(r.p.id); r.go({}, 20);
   assert.deepEqual([r.q.alive, r.p.splats, r.p.streak], [false, 1, 0]);
-});
-
-test('a pilot falls from the helicopter, and can be hit on the way', () => {
-  for (const hit of [false, true]) {
-    const s = setup(), c = s.m.copter!; c.left = 1; s.go(); s.put(s.q, 0, -20);
-    s.put(s.p, 2, 0); s.go({ [s.p.id]: { b: K.ACT } }, G.COPTER_BOARD); assert.ok(s.p.body.fly);
-    s.p.body.y = 10; s.p.body.ground = false; s.go();
-    s.t.leave(s.p.id); assert.deepEqual([c.by, c.state, s.p.body.fly], [0, 'falling', false]);
-    s.go({}, 10); assert.ok(s.p.body.y < 10 && s.p.alive);
-    if (hit) { const { y } = s.p.body; s.m.nades.push({ id: 900, by: s.q.id, x: 1, y, z: 1, vx: 0, vy: 0, vz: 0, t: 1 }); s.go(); }
-    else s.go({}, 60);
-    assert.equal(s.p.alive, !hit);
-    if (!hit) assert.ok(s.p.body.ground);
-  }
 });
 
 test('leaving for good takes them out at once', () => {

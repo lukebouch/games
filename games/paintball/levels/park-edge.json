@@ -900,7 +900,6 @@
     {"piece":"billboard","x":-8,"z":52,"y":6,"turn":2,"set":{"w":8,"h":1.2,"c":"#3df0ff"}},
     {"piece":"billboard","x":-19,"z":-52,"y":6,"set":{"w":7,"h":1.2,"c":"#ffe23d"}},
     {"piece":"billboard","x":19,"z":52,"y":6,"turn":2,"set":{"w":7,"h":1.2,"c":"#ffe23d"}},
-    {"piece":"helipad","x":12,"z":-15},
     {"piece":"free-for-all-spawn","x":-58,"z":-54.5,"turn":1},
     {"piece":"free-for-all-spawn","x":58,"z":54.5,"turn":3},
     {"piece":"free-for-all-spawn","x":-12,"z":-54.5,"turn":1},

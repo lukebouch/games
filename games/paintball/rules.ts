@@ -20,7 +20,6 @@ export const SETTINGS = {
   /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
-  copter: { label: 'Helicopter, on teams', value: 1, options: [[1, 'On'], [0, 'Off']] },
   friendly: { label: 'Friendly fire', value: 0, options: [[0, 'Off'], [1, 'On']] },
   ...PROXIMITY,
   radio: { ...TEAM_RADIO.radio, label: 'Team radio, on teams' },
@@ -38,7 +37,6 @@ export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTUR
 /** One life each, inside a ring that closes to nothing as the match runs out (ring.ts). Bases are ordinary ground, and the last side in wins. */
 export const isElimination = (mode: number) => mode === ELIMINATION || mode === LAST_STANDING;
 export const isHill = (mode: number) => mode === CAPTURE_HILL || mode === KING_HILL;
-export const hasCopter = (s: Settings) => isTeams(s.mode) && !!s.copter;
 export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 /** Points that end the match, or 0 for no limit. On the hill modes a point is a second held, and with flags it is a capture. */
 export const goalOf = (s: Settings) => isElimination(s.mode) ? 0 : isFlag(s.mode) ? s.goal / 5 : s.goal * (isHill(s.mode) ? 4 : 1);
@@ -90,12 +88,14 @@ export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
+/** How high the sky goes over a map's ground, as far as the ring's wall reaches. */
+export const CEILING = 16;
 
 // The rifle and its balls.
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by what whoever fires it is doing. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
-export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, air: 0.0602, fly: 0.03, hover: 0.022, scope: 0.008 }, STEADY = 0.15;
+export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, air: 0.0602, }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
@@ -165,34 +165,6 @@ export const OVERTIME = 60;
 
 /** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
 export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);
-
-// The helicopter. `y` of its pilot is the bottom of its skids.
-/** How fast it goes along, up and down, and down by itself, and how quickly it gets to that. */
-export const FLY = 10, RISE = 5, SINK = 4, FLY_ACCEL = 14, RISE_ACCEL = 16;
-/** The highest it goes. */
-export const CEILING = 16;
-/** The room it takes up: half as wide, and as high. */
-export const COPTER_HALF = 1.15, COPTER_TALL = 3;
-/** What stops paint: half as wide, and as high as its sides. Its pilot shows above that. */
-export const HULL_HALF = 1.1, HULL_TALL = 0.75, SEAT = 0.7;
-/** Paint it takes, and how much of that a blast is. */
-export const HULL = 10, HULL_BLAST = 4;
-/** With this much hull left or less it can't be flown: it goes where it likes until it hits the ground. */
-export const HULL_WILD = 2;
-/** How hard to fly it is, from 0 with a whole hull to 1 once it is out of control. */
-export const harmOf = (hull: number) => Math.min(1, (HULL - hull) / (HULL - HULL_WILD));
-/** What damage comes to just short of that: how much of its answer to the controls is lost, how far off its heading strays in radians, how fast it drifts by itself, along and up and down, and how much wider paint from it goes. */
-export const HARM = { answer: 0.75, stray: 0.7, drift: 4.5, heave: 2.5, loose: 0.04 };
-/** Out of control: how fast it goes round, and how fast it comes down on the whole. */
-export const WILD = { speed: 9, sink: 1.8, heave: 3.5 };
-/** Ticks it flies on a full tank, and how many a tick on its pad puts back. */
-export const FUEL = ticks(40), REFUEL = 5;
-/** Until it first lands, how long it lies away from its pad, and how long until another comes. */
-export const COPTER_FIRST = ticks(30), COPTER_DOWN = ticks(20), COPTER_AGAIN = ticks(20);
-/** How near to get in, and how long to hold the button to get in and out. */
-export const COPTER_REACH = 2.8, COPTER_BOARD = ticks(1.5), COPTER_OUT = ticks(0.4);
-/** How far it, and paint fired from it, keep from the other side's base. */
-export const COPTER_KEEP = 20;
 
 // At night. Everyone has a flashlight and thermal binoculars, the rifle lights up when they look down it, and the sniper's scope sees in the dark.
 export const isNight = (s: { time: number }) => s.time === 1;

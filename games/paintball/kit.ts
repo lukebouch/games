@@ -1,5 +1,5 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
-import { CAP, indexWorld, type Base, type Box, type Flag, type Ladder, type Lamp, type Palette, type Place, type Spawn, type Pad, type Stand, type Water, type World, type Zone } from './world.ts';
+import { CAP, indexWorld, type Base, type Box, type Flag, type Ladder, type Lamp, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
 import { PLACES, type Surroundings } from './surroundings.ts';
 
@@ -97,7 +97,6 @@ export class Kit {
   readonly forwards: Spawn[] = [];
   readonly bases: Base[] = [];
   readonly stands: Stand[] = [];
-  readonly pads: Pad[] = [];
   private hill: Zone | null = null;
   private h: Float64Array;
   private dug: (string | undefined)[];
@@ -465,13 +464,6 @@ export class Kit {
     this.stands.push({ x, y, z, side });
     this.deco(1.8, 0.05, 1.8, side ? C.blue : C.red, x, y, z); this.deco(1.4, 0.07, 1.4, C.stone, x, y, z);
   }
-  /** Where the helicopter lands, which needs open sky. */
-  pad(x: number, z: number, y = this.floor(x, z)) {
-    this.pads.push({ x, y, z });
-    this.deco(4.4, 0.04, 4.4, C.yellow, x, y, z); this.deco(4, 0.05, 4, C.steel, x, y, z);
-    for (const s of [-1, 1]) this.deco(0.4, 0.06, 2, C.cream, x + s * 0.75, y, z);
-    this.deco(1.2, 0.06, 0.4, C.cream, x, y, z);
-  }
   /** Where everyone comes in without teams, and the way they look. Best out of sight of each other, and clear of the bases and the hill. */
   scatter(l: [x: number, z: number, front: Side][]) { for (const [x, z, front] of l) this.scattered.push({ x, y: this.floor(x, z), z, yaw: yawOf(front) }); }
 
@@ -493,7 +485,7 @@ export class Kit {
   /** Builds round 0, 0 and puts it down turned clockwise, as seen from above, by quarters. Ground is dug that far below `y`. Keep x and z to whole metres for anything that digs. */
   placed(x: number, y: number, z: number, turn: number, f: () => void) {
     if (this.frame) throw new Error('Already placing something');
-    const lists = [this.boxes, this.ladders, this.waters, this.bases] as Span[][], points = [this.lamps, this.flags, this.spawns, this.scattered, this.forwards, this.stands, this.pads] as Spot[][];
+    const lists = [this.boxes, this.ladders, this.waters, this.bases] as Span[][], points = [this.lamps, this.flags, this.spawns, this.scattered, this.forwards, this.stands] as Spot[][];
     const from = lists.map(l => l.length), at = points.map(l => l.length), timbers = this.timbers.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
     this.frame = { x, y, z, turn: q };
     try { f(); } finally { this.frame = null; }
@@ -554,7 +546,7 @@ export class Kit {
     }
     const clouds = [], far = Math.max(85, w * 0.95);
     for (let i = 0; i < 10; i++) { const a = (i + this.rnd(0, 0.7)) * 0.628; clouds.push({ x: Math.cos(a) * far, y: 26 + this.rnd(0, 12), z: Math.sin(a) * far, k: this.rnd(1.1, 1.7) }); }
-    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, forward: this.forwards, bases: this.bases, stands: this.stands, pads: this.pads, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
+    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, forward: this.forwards, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
   }
   /** Rectangles of columns that share a key. */
   private merge(key: (c: number) => string | undefined, put: (x0: number, z0: number, x1: number, z1: number, k: string) => void) {

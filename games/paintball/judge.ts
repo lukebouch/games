@@ -4,11 +4,11 @@ import * as N from './nav.ts';
 import * as P from './physics.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults, pieceFaults } from './faults.ts';
-import { baseAt, groundAt, isLarge, lieAt, nearBase, overlaps, sees, type Spawn, type World } from './world.ts';
+import { baseAt, groundAt, isLarge, lieAt, overlaps, sees, type Spawn, type World } from './world.ts';
 
 /** Which check found a problem, in the order they run. */
-export type Check = 'written' | 'builds' | 'spawns' | 'sight' | 'reach' | 'trap' | 'ladder' | 'hill' | 'flags' | 'pad' | 'forward' | 'storeys' | 'walker';
-export const CHECKS: Check[] = ['written', 'builds', 'spawns', 'sight', 'reach', 'trap', 'ladder', 'hill', 'flags', 'pad', 'forward', 'storeys', 'walker'];
+export type Check = 'written' | 'builds' | 'spawns' | 'sight' | 'reach' | 'trap' | 'ladder' | 'hill' | 'flags' | 'forward' | 'storeys' | 'walker';
+export const CHECKS: Check[] = ['written', 'builds', 'spawns', 'sight', 'reach', 'trap', 'ladder', 'hill', 'flags', 'forward', 'storeys', 'walker'];
 export type Spot = { x: number; y: number; z: number };
 /** One thing wrong, and where on the map when there is somewhere. */
 export type Problem = { check: Check; text: string; at?: Spot };
@@ -116,19 +116,6 @@ export function* judgeSteps(l: Level): Generator<Progress, Problem[]> {
         for (const [side, d] of [a, b].entries()) if (Number.isNaN(d)) say('flags', `There is no way for the ${SIDE[side]} side to ${whose} flag stand.`, stands[to(side)][0]);
         if (Math.abs(a - b) >= most) say('flags', `The red side has ${m(a)} m to go to ${whose} flag stand and blue ${m(b)} m. They must be within ${most} m of each other.`);
       }
-    }
-
-    doing = 'pad';
-    yield { doing, done: 0.44 };
-    if (w.pads.length !== 1) say('pad', `There are ${w.pads.length} helipads and there must be one.`, w.pads[1]);
-    else if (sides.every(l => l.length)) {
-      const p = w.pads[0], what = `The helipad at ${xz(p)}`, H = 2.2;
-      if (overlaps(w, p.x - H, p.y + 0.3, p.z - H, p.x + H, p.y + G.CEILING, p.z + H)) say('pad', `${what} needs 4.4 m square of open sky over it.`, p);
-      if (nearBase(w, 0, p.x, p.z, G.COPTER_KEEP + 4) || nearBase(w, 1, p.x, p.z, G.COPTER_KEEP + 4)) say('pad', `${what} is within ${G.COPTER_KEEP + 4} m of a base, which it must keep clear of.`, p);
-      for (const [q, name] of [[w.zone, 'the hill'], ...w.stands.map(s => [s, 'a flag stand'] as const)] as const) if (q && Math.hypot(q.x - p.x, q.z - p.z) < 15) say('pad', `${what} is within 15 m of ${name}. Put it where going for it costs something.`, p);
-      const [a, b] = [0, 1].map(side => way(side, p));
-      if (Number.isNaN(a) || Number.isNaN(b)) say('pad', `${what} can't be walked to from both sides.`, p);
-      else if (Math.abs(a - b) >= 6) say('pad', `The red side has ${m(a)} m to go to the helipad and blue ${m(b)} m. They must be within 6 m of each other.`, p);
     }
 
     doing = 'forward';

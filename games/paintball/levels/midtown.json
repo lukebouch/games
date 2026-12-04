@@ -22,7 +22,6 @@
     {"piece":"pillared-hall","x":0,"z":0,"set":{"w":18,"d":14,"depth":4,"floor":"#9c9890","pillars":"#2f6b4f"}},
     {"piece":"block","x":0,"z":0,"set":{"w":12,"h":2,"d":6,"c":"#c8312c"}},
     {"piece":"hill-zone","x":0,"z":0,"y":2,"set":{"w":6,"d":4}},
-    {"piece":"helipad","x":24,"z":-30},
     {"piece":"road-or-plaza","x":-38,"z":0,"set":{"w":10,"d":112,"c":"#43464d"}},
     {"piece":"road-or-plaza","x":38,"z":0,"turn":2,"set":{"w":10,"d":112,"c":"#43464d"}},
     {"piece":"road-or-plaza","x":0,"z":-30,"set":{"w":126,"d":8,"c":"#43464d"}},

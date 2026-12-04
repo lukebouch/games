@@ -46,7 +46,7 @@ function tally() {
     matches: 0, ticks: 0, ms: 0,
     lives: [0, 0, 0, 0], splats: [0, 0, 0, 0], outs: [0, 0, 0, 0], alive: [0, 0, 0, 0], bands: G.GUNS.map(() => [0, 0, 0]), dist: G.GUNS.map((): number[] => []),
     /** Splats not from a marker in hand. */
-    other: { grenade: 0, sentry: 0, copter: 0 },
+    other: { grenade: 0, sentry: 0 },
     wins: [0, 0, 0], sideWins: [0, 0, 0, 0], sideScore: G.GUNS.map((): number[] => []), score: [[] as number[], [] as number[]],
     seen: [] as number[], fired: [] as number[], length: [] as number[], early: 0, bare: 0, ended: 0, unseen: 0, lives_: 0,
     /** Seconds between one splat and the next in a match, and the share of match time with nobody firing for 10 seconds. */
@@ -61,7 +61,7 @@ function tally() {
 type Tally = ReturnType<typeof tally>;
 
 type Life = { start: number; gun: G.Gun; seen: number; fired: number; shieldEnd: number; trip: number };
-type Ball = { by: number; gun: G.Gun; at: K.Vec; sentry: boolean; air: boolean; earned: Earned };
+type Ball = { by: number; gun: G.Gun; at: K.Vec; sentry: boolean; earned: Earned };
 
 function play(map: number, mode: number, r: number, t: Tally) {
   const world = worldOf(map), level = MAPS[map].level, was = level.robots;
@@ -103,8 +103,8 @@ function play(map: number, mode: number, r: number, t: Tally) {
     t.ticks++;
     const playing = m.phase.is('play');
     for (const e of events.take()) {
-      if (e.e === 'shot') { balls.set(e.b, { by: e.by, gun: e.gun as G.Gun, at: e.at, sentry: !!e.sentry, air: e.air !== undefined, earned: e.sentry ? placed.get(e.by) ?? 'level' : 'level' }); if (!e.sentry) lastShot = m.ticks; }
-      else if (e.e === 'paint' || e.e === 'gone' || e.e === 'clang') balls.delete(e.b);
+      if (e.e === 'shot') { balls.set(e.b, { by: e.by, gun: e.gun as G.Gun, at: e.at, sentry: !!e.sentry, earned: e.sentry ? placed.get(e.by) ?? 'level' : 'level' }); if (!e.sentry) lastShot = m.ticks; }
+      else if (e.e === 'paint' || e.e === 'gone') balls.delete(e.b);
       else if (e.e === 'hit') { if (hit) balls.delete(hit.b); hit = e.safe ? null : { b: e.b, on: e.on, at: e.at }; if (e.safe) balls.delete(e.b); }
       // The first life starts when the countdown ends.
       else if (e.e === 'back') lives.set(e.on, { start: Math.max(m.ticks, G.ticks(G.COUNTDOWN)), gun: m.find(e.on)!.marker.gun, seen: -1, fired: -1, shieldEnd: -1, trip: -1 });
@@ -121,7 +121,6 @@ function play(map: number, mode: number, r: number, t: Tally) {
           const b = hit && hit.on === e.on ? balls.get(hit.b) ?? null : null;
           if (!b) { t.other.grenade++; t.by.grenade[thrown.get(e.by) ?? 'level']++; }
           else if (b.sentry) { t.other.sentry++; t.by.sentry[b.earned]++; }
-          else if (b.air) t.other.copter++;
           else {
             t.splats[b.gun]++;
             const d = Math.hypot(hit!.at[0] - b.at[0], hit!.at[1] - b.at[1], hit!.at[2] - b.at[2]);
@@ -179,12 +178,12 @@ function play(map: number, mode: number, r: number, t: Tally) {
 }
 
 function report(title: string, t: Tally, mode: number) {
-  const mins = t.play / SEC / 60, all = sum(t.splats) + t.other.grenade + t.other.sentry + t.other.copter;
+  const mins = t.play / SEC / 60, all = sum(t.splats) + t.other.grenade + t.other.sentry;
   console.log(`\n${title}: ${t.matches} matches, ${(t.ms / t.matches / 1000).toFixed(1)} s each to play (${Math.round(t.ticks / (t.ms / 1000))} ticks/s, ${Math.round(t.ticks / 60 / (t.ms / 1000))}x real time)`);
   console.log(`  gun          lives  splats  outs  splats/life  splats/min  <${BANDS[0]}m  ${BANDS[0]}-${BANDS[1]}m  >${BANDS[1]}m  median m`);
   for (let g = 0; g < G.GUNS.length; g++) if (t.lives[g] || t.splats[g])
     console.log(`  ${NAMES[g].padEnd(12)}${pad(t.lives[g], 6)}${pad(t.splats[g], 8)}${pad(t.outs[g], 6)}${pad(f2(t.splats[g] / t.lives[g]), 13)}${pad(f2(t.splats[g] / (t.alive[g] / SEC / 60)), 12)}${pad(t.bands[g][0], 6)}${pad(t.bands[g][1], 8)}${pad(t.bands[g][2], 6)}${pad(f1(median(t.dist[g])), 10)}`);
-  console.log(`  other        grenades ${t.other.grenade}, sentries ${t.other.sentry}, helicopter ${t.other.copter}; ${f1(all / t.matches)} splats a match`);
+  console.log(`  other        grenades ${t.other.grenade}, sentries ${t.other.sentry}; ${f1(all / t.matches)} splats a match`);
   if (G.isTeams(mode) && forced?.length === 2) console.log(`  by gun       ${forced.map(g => `${NAMES[g]} side wins ${pct(t.sideWins[g], t.matches)}, scores ${f1(mean(t.sideScore[g]))}`).join('; ')}`);
   if (G.isTeams(mode)) console.log(`  sides        red wins ${pct(t.wins[0], t.matches)}, blue ${pct(t.wins[1], t.matches)}, drawn ${pct(t.wins[2], t.matches)}; mean score ${f1(mean(t.score[0]))} to ${f1(mean(t.score[1]))}`);
   console.log(`  pacing       to an enemy in sight ${f1(median(t.seen))} s median (${pct(t.unseen, t.lives_)} of lives never), to first firing ${f1(median(t.fired))} s, life ${f1(median(t.length))} s median ${f1(mean(t.length))} mean`);

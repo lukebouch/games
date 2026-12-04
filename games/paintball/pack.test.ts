@@ -3,7 +3,6 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import * as P from './physics.ts';
 import { paintball, type PaintballMatch } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -29,16 +28,14 @@ function roundTrip(v: K.View): K.WireView {
   return w;
 }
 
-test('every view of a robot match unpacks to what the match made, through deaths, a late join, a spectator and the helicopter', () => {
-  const t = testMatch<PaintballMatch>(paintball, 1, { map: G.LARGE[0], fill: 3, mode: G.TEAM_BATTLE, copter: 1 }, { seed: 3 }), { m } = t;
-  const seen = { views: 0, full: 0, deaths: 0, backs: 0, copter: 0, flying: 0, steady: 0 };
+test('every view of a robot match unpacks to what the match made, through deaths, a late join and a spectator', () => {
+  const t = testMatch<PaintballMatch>(paintball, 1, { map: G.LARGE[0], fill: 3, mode: G.TEAM_BATTLE }, { seed: 3 });
+  const seen = { views: 0, full: 0, deaths: 0, backs: 0, steady: 0 };
   let last: K.WireView | null = null;
   const check = (v: K.View) => {
     const w = roundTrip(v);
     seen.views++;
     if (v.full) seen.full++;
-    if (v.copter) seen.copter++;
-    if (v.players.some(p => p.f & K.FLYING)) seen.flying++;
     for (const e of v.events) { if (e.e === 'out') seen.deaths++; if (e.e === 'back') seen.backs++; }
     if (last && last.p.length === w.p.length) seen.steady++;
     last = w;
@@ -57,13 +54,6 @@ test('every view of a robot match unpacks to what the match made, through deaths
   const fan = t.watch();
   check(fan.view);
   assert.deepEqual(fan.own, { ack: 0 });
-  // Into the helicopter, once it is on its pad.
-  const c = m.copter!;
-  assert.ok(t.until(() => c.state === 'ready', 60));
-  const p = m.find(me)!;
-  if (p.alive) { p.body = P.newBody(c.body.x + 2, c.body.y, c.body.z, p.team); p.body.ground = true; }
-  for (let i = 0; i < G.COPTER_BOARD && !(p.alive && p.body.fly); i++) step({ b: K.ACT });
-  for (let i = 0; i < 30 * 20 && !t.over; i++) step({ fwd: 1, b: i < 30 ? K.JUMP : 0 });
   for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k}: ${n}`);
   assert.ok(seen.steady > seen.views / 2, `the list kept its length in ${seen.steady} of ${seen.views}`);
 });

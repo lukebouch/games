@@ -12,7 +12,7 @@ import { lagged } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const E = -Math.PI / 2, V = 6, FAR = 9, TURN = 120;
-const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.spawn(0, -28, 0); k.spawn(1, 28, 0); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); k.pad(0, 0); return k.done(); };
+const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.spawn(0, -28, 0); k.spawn(1, 28, 0); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); return k.done(); };
 function setup(change: Partial<G.Settings> = {}) {
   const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, 2, { map: 0, mode: G.FREE_FOR_ALL, minutes: 10, fill: 0, ...change }), { m } = t;
   const [p, q] = m.players;
@@ -138,18 +138,6 @@ test('nobody is hurt as they were in a base, or once they are in one', () => {
     (s.m as any).strike({ b: 1, by: s.p.id, team: s.p.team, rewind: MOST_REWIND, from: s.p.body }, s.q, [0, 0, 0], [0, 1, 0]);
     assert.ok(s.q.alive, `${was} to ${now}`);
   }
-});
-test('the hull is where the shooter sees it', () => {
-  const s = setup({ mode: G.TEAM_BATTLE }); s.play();
-  const c = s.m.copter!; c.state = 'ready'; c.left = 0; c.by = 0;
-  s.put(s.p, 0, 6); s.put(s.q, 25, 20);
-  s.go(MOST_REWIND, {}, 200); s.put(s.p, 0, 6); s.m.view();
-  s.go(MOST_REWIND, { b: K.FIRE, yaw: 0, pitch: -0.2 }); c.body.x = 10; s.go(MOST_REWIND, {}, 10);
-  assert.ok(s.m.view().events.some(e => e.e === 'clang'));
-  // And without lag it is where everyone else sees it.
-  s.p.rewind = REWIND; c.body.x = 0; s.go(REWIND, {}, 20); s.put(s.p, 0, 6); s.m.view();
-  c.body.x = 10; s.go(REWIND, {}, 8); s.go(REWIND, { b: K.FIRE, yaw: 0, pitch: -0.2 }); s.go(REWIND, {}, 10);
-  assert.ok(!s.m.view().events.some(e => e.e === 'clang'));
 });
 test('grenades, sentries and robots have no lag, whatever their owner says', () => {
   for (const moved of [5, 9]) {

@@ -58,10 +58,6 @@ export type State = {
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
   pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
-  /** Where they could get into the helicopter: which button, and how far along they are. */
-  board: { key: string; done: number } | null;
-  /** At the stick: seconds of fuel, the hull's share that is left, and which button gets out. */
-  flying: { fuel: number; hull: number; key: string; /** Which buttons take it up and down. */ lift: string } | null;
 };
 
 /** Each gun's model, and the space it fills: from the muzzle at -z to the end of the stock, and from the bottom of the grip to the top. */
@@ -157,8 +153,8 @@ export class Hud {
   private scope = el('div', 'pb-scope');
   /** The dark around the two views, and the warmth just past each side, shown inside their rims. */
   private lenses = el('div', 'pb-lenses', el('b', ''), el('i', ''));
-  /** The hill's marker, or one for each flag, and the helicopter's. */
-  private marks = [0, 1, 2].map(() => el('div', 'pb-mark', el('i', ''), el('span', '')));
+  /** The hill's marker, or one for each flag. */
+  private marks = [0, 1].map(() => el('div', 'pb-mark', el('i', ''), el('span', '')));
   private tags = new Map<number, HTMLElement>();
   private tagBox = el('div', 'pb-tags');
   private splash = document.createElement('canvas');
@@ -169,7 +165,7 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private copter; private end;
+  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private end;
   constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
@@ -192,7 +188,7 @@ export class Hud {
     this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
-    this.copter = this.part<{ words: string; bars: { name: string; k: number; low: boolean }[] }>('pb-copter', m => [h('p', null, m.words), m.bars.map(b => h('div', { key: b.name, class: b.low ? 'low' : '' }, b.name, h('i', null, h('s', { style: { width: `${Math.round(b.k * 100)}%` } }))))]);
+    this.ask = this.part<string>('pb-ask', m => h('p', null, m));
     this.end = this.part<End>('pb-end', m => h(End, m));
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
@@ -265,11 +261,7 @@ export class Hud {
       text(this.count, s.reload > 0 ? '…' : String(s.ammo));
       this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
     }
-    const at = mine ? s.flying : null, get = mine ? s.board : null;
-    this.copter.show(at ? { words: at.fuel <= 0 ? 'No power: going down' : at.hull * G.HULL <= G.HULL_WILD ? `Out of control! Hold ${at.key} to bail out` : `${at.lift}. Hold ${at.key} to get out`, bars: [{ name: 'Fuel', k: at.fuel / (G.FUEL / 60), low: at.fuel < 10 }, { name: 'Hull', k: at.hull, low: at.hull <= 0.3 }] }
-      : get ? { words: `Hold ${get.key} to fly`, bars: get.done > 0 ? [{ name: '', k: get.done, low: false }] : [] }
-      : mine && s.change ? { words: `Press ${s.change} to change your gun`, bars: [] } : null);
-    this.copter.root.classList.toggle('ask', !at);
+    this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.

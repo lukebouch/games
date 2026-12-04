@@ -253,8 +253,6 @@ export type Pose = {
   gun: Gun;
   /** Holding up their binoculars. */
   peer?: boolean;
-  /** 0 to 1, how far their gun is down for sprinting. */
-  stow?: number;
 };
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
@@ -292,8 +290,7 @@ export function fighter(r: Rig, p: Pose) {
   else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a);
   else {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
-    const st = p.stow ?? 0;
-    r.push().move(0, top - 0.08, 0).rx(p.pitch * (1 - st) - st * 0.85 + lean - re * 0.35).move(0, 0, p.kick * 0.06);
+    r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);
     arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a);
     r.push().move(0, gy, gz).scale(G); g.draw(r, c); r.move(...UNDER); LAMP.set(r.m); r.pop();
     arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a);

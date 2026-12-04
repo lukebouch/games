@@ -10,7 +10,7 @@
 //  repo-derby      WASD/arrows, Space, Shift/K/X drift, T, H     steer, hook and drift thumbs            yes
 //  hand-me-downs   WASD/arrows, Space drift, H, Enter picks      steer, drift, brake and honk thumbs     yes
 //  chess-club      arrows, Enter/Space, 1-5, Shift 1-5, ZXCVB    tap or drag                             yes
-//  paintball       WASD, Space, C, Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons, Fly by the helicopter  yes
+//  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons, Fly by the helicopter  yes
 //  hung-out-to-dry WASD/arrows, Shift, Space, Q/E, I, T (or mouse)  steer drag, boost, pin and roll       yes
 //  last-cage-up    WASD/arrows, Space ram, E dump, Q dynamite    move drag, ram, dump and dynamite       yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';

@@ -19,22 +19,6 @@ test('runs at 6 m/s, crouches at 2, and no faster diagonally', () => {
   run(w, b, 30, { fwd: 1, yaw: Math.PI / 2, b: K.CROUCH }); close(b.vx, -2, 0.01); assert.ok(b.crouch);
 });
 
-test('sprinting puts the gun away first, then goes faster, and the gun fires only once it is out again, unless it is a Pistol', () => {
-  const w = make(() => {}), b = P.newBody(-9, 0, 0), m = P.newMarker(G.RIFLE), go = K.tidy({ ...K.IDLE, fwd: 1, yaw: E, b: K.SPRINT });
-  const tick = (k: K.Control, gun: G.Gun = G.RIFLE) => { P.step(w, b, k, gun); return P.trigger(m, k, b); };
-  for (let i = 0; i < G.STOW - 1; i++) tick(go);
-  close(b.vx, 6, 0.01);
-  tick(go); for (let i = 0; i < 30; i++) tick(go);
-  close(b.vx, 6 * G.SPRINT, 0.01); assert.equal(P.stowOf(b), 1);
-  const shoot = K.tidy({ ...go, b: K.SPRINT | K.FIRE });
-  for (let i = 0; i < G.DRAW - 1; i++) assert.ok(!tick(shoot), `fired ${i} ticks into getting the gun out`);
-  assert.ok(tick(shoot)); assert.ok(b.vx < 6 * G.SPRINT);
-  const p = P.newBody(-9, 0, 0), pm = P.newMarker(G.PISTOL);
-  for (let i = 0; i < 30; i++) P.step(w, p, go, G.PISTOL);
-  close(p.vx, 6 * G.GUNS[G.PISTOL].pace * G.SPRINT, 0.01);
-  const k = K.tidy({ ...go, b: K.SPRINT | K.FIRE }); P.step(w, p, k, G.PISTOL); assert.ok(P.trigger(pm, k, p));
-});
-
 test('a jump clears 1.15 m but not much more, and steps are climbed without one', () => {
   for (const [h, jump, over] of [[1.15, true, true], [1.25, true, false], [0.55, false, true], [0.6, false, false]] as const) {
     const w = make(k => k.box(4, h, 4, '#fff', 5, 0, 0)), b = P.newBody(0, 0, 0);

@@ -347,8 +347,6 @@ export class Walker {
     this.goal = p ? node : -1; this.ways = p ?? []; this.best = Infinity; this.slow = 0; this.last = { x: b.x, z: b.z };
     return !!p;
   }
-  /** Whether the way ahead is open ground for a while, where it is safe to sprint: no jumps, drops, ladders or crawl spaces, and not backing off. */
-  get open() { return this.back <= 0 && this.ways.length >= 4 && this.ways.slice(0, 4).every(w => w.by === 'walk' && !w.low && !w.ladder); }
   control(b: Body, yaw?: number): K.Control {
     let t = this.ways[0];
     const far = (q: Way) => Math.hypot(q.x - b.x, q.z - b.z);

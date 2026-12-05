@@ -200,7 +200,8 @@ test('robots in one match play differently, and between fights look about rather
     if (!m.phase.is('play') || !p.alive) return s;
     const n = tally.get(p.id) ?? { fight: 0, fire: 0, low: 0, strafe: 0, walk: 0, away: 0 };
     tally.set(p.id, n);
-    if (r.foe) { n.fight++; if (k.b & K.FIRE) n.fire++; if (k.b & K.CROUCH) n.low++; n.strafe += Math.abs(k.side); }
+    // Fighting someone in sight, rather than someone just gone behind something.
+    if (r.foe) { const o = m.find(r.foe); if (!o || !plain(m, p, o)) return s; n.fight++; if (k.b & K.FIRE) n.fire++; if (k.b & K.CROUCH) n.low++; n.strafe += Math.abs(k.side); }
     else if (Math.hypot(b.vx, b.vz) > 3 && b.ground) { n.walk++; if (Math.abs(Math.atan2(Math.sin(k.yaw - Math.atan2(-b.vx, -b.vz)), Math.cos(k.yaw - Math.atan2(-b.vx, -b.vz)))) > 0.7) n.away++; }
     return s;
   };
@@ -339,6 +340,26 @@ test('a robot with a grenade lobs it after someone who ducks out of sight, near 
   assert.ok(thrown >= 4, `threw ${thrown} of 6`);
   // Judged by eye, so no two land alike.
   assert.ok(near >= thrown / 2 && Math.max(...off) - Math.min(...off) > 1, `${near} of ${thrown} near enough, landing ${off.map(d => d.toFixed(1))} m off`);
+});
+
+test('a robot with a grenade that loses someone too far off to throw at goes after them and throws once near enough', async () => {
+  await learn(walled);
+  let thrown = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, skill: 2 }, walled, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
+    r.grenades = 1; r.marker.gun = G.RIFLE; Object.assign(bot.temper, { grenades: 1, bold: 1, patient: 0 });
+    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    const at = (z: number) => { me.shield = 100; Object.assign(me.body, { x: 16, y: 0, z, vx: 0, vz: 0 }); };
+    // Seen in the open 30 m off, then behind the wall.
+    for (let i = 0; i < 300 && !bot.foe; i++) { at(-3); Object.assign(r.body, { x: -14, y: 0, z: 0, vx: 0, vz: 0 }); t.go(1); }
+    assert.ok(bot.foe, 'never saw them');
+    let from = Infinity;
+    for (let i = 0; i < G.ticks(10) && from === Infinity; i++) { at(4); t.go(1); for (const e of m.view().events) if (e.e === 'toss' && e.by === r.id) from = Math.hypot(e.at[0] - 16, e.at[2] - 4); }
+    if (from === Infinity) continue;
+    thrown++;
+    assert.ok(from < 20 && from > G.BLAST, `thrown from ${from} m`);
+  }
+  assert.ok(thrown >= 3, `threw ${thrown} of 6`);
 });
 
 test('someone out of sight behind a wall for a moment is still the one they are on, and someone gone for longer is let go', async () => {

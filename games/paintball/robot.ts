@@ -136,6 +136,10 @@ export class Robot {
   /** Where they were splatted lately and what they were about, and where they last saw or heard the other side. */
   private deaths: (Spot & { kind: Kind | null })[] = []; private intel: (Spot & { at: number })[] = []; private out = -1;
   private act: Act | null = null;
+  /** Ticks left of meaning to throw a grenade after whoever they are after, once near enough. */
+  private nade = 0;
+  /** When a grenade of their own goes off, before which they keep back from it. */
+  private boom = 0;
   /** Ticks until the gun is back up after putting something away. */
   private swap = 0;
   /** A fight walked away from, not to be taken up again soon unless pressed. */
@@ -204,7 +208,7 @@ export class Robot {
     if (this.life >= 1) { this.mood.sore = 1; this.mood.by = p.by; }
     this.life = p.life; this.hand.reset(p.yaw); this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
-    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = 0;
+    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = 0;
     this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = null; this.reloading = false; this.was = { ...p.body };
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
@@ -219,7 +223,7 @@ export class Robot {
     if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4))) return G.PISTOL;
     return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.RIFLE;
   }
-  private last(t: Trace | null) { this.trace = t; this.watch = t; }
+  private last(t: Trace | null) { if (t?.id !== this.trace?.id) this.nade = 0; this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */
   private note(s: Spot) { this.intel.push({ x: s.x, y: s.y, z: s.z, at: this.c.m.ticks }); if (this.intel.length > 6) this.intel.shift(); }
   hear(p: Player, o: Spot) {
@@ -271,7 +275,7 @@ export class Robot {
     const m = this.c.m, s = this.skill, t = this.temper, b = p.body, was = this.foe, zone = m.world.zone;
     const far = s.far * (p.marker.gun === G.SNIPER ? SCOPE : 1);
     let best: Player | null = null, score = Infinity, most = 0.3, many = 0, kept = false;
-    const crowd = { n: 0, x: 0, y: 0, z: 0 };
+    const crowd = { n: 0, x: 0, y: 0, z: 0 }, seen: Spot[] = [];
     this.peer = null;
     for (const o of m.players) {
       if (o === p || !o.alive || m.teams && o.team === p.team) continue;
@@ -292,7 +296,7 @@ export class Robot {
         this.aware.set(o.id, { a, roll });
         if (a < 1) { if (a > most) { most = a; this.peer = { x: q.x, y: q.y + 1.2, z: q.z }; } continue; }
       }
-      many++; if (o.id === was) kept = true;
+      many++; seen.push(q); if (o.id === was) kept = true;
       if (m.onHill && inZone(zone, q.x, q.y, q.z)) { crowd.n++; crowd.x += q.x; crowd.y = q.y; crowd.z += q.z; }
       // The one they are on, unless another is more pressing: nearer, shooting at them, reloading, looking the other way, or whoever splatted them last.
       const facing = Math.abs(spin(o.yaw - toward(q, b))), aimed = fired && facing < 0.3;
@@ -301,8 +305,13 @@ export class Robot {
       if (sc < score) { score = sc; best = o; }
     }
     this.many = many;
-    // A knot of them on the hill is what a grenade is for.
+    // A knot of them on the hill, or anywhere standing close together, is what a grenade is for.
     if (crowd.n >= 2 && p.grenades && !this.act && !inZone(zone, b.x, b.y, b.z) && this.chance(0.1 + 0.4 * t.grenades)) this.toss(p, { x: crowd.x / crowd.n, y: crowd.y, z: crowd.z / crowd.n });
+    else if (seen.length >= 2 && p.grenades && !this.act) {
+      let knot: Spot[] = [];
+      for (const a of seen) { const l = seen.filter(q => Math.hypot(q.x - a.x, q.z - a.z) < 4); if (l.length > knot.length) knot = l; }
+      if (knot.length >= 2 && this.chance(0.1 + 0.4 * t.grenades)) this.toss(p, { x: knot.reduce((v, q) => v + q.x, 0) / knot.length, y: knot[0].y, z: knot.reduce((v, q) => v + q.z, 0) / knot.length });
+    }
     if (kept) this.gone = 0;
     // Gone for a moment, out of sight but not far off, they stay on them, aiming where they went, unless someone else is in plain view.
     const o = was && !kept ? m.find(was) : undefined;
@@ -352,12 +361,13 @@ export class Robot {
     this.lost = { id: o.id, seen: this.seen, at: this.c.m.ticks }; this.gone = 0;
     this.aware.set(o.id, { a: 1, roll: 1 }); this.note(o.body);
     this.last({ id: o.id, x: o.body.x, y: o.body.y + 1.2, z: o.body.z, vx: this.ev.x * wrong, vz: this.ev.z * wrong, at: this.c.m.ticks, sure: 1, chased: false,
-      hold: this.duck ? 0 : G.ticks(this.r(0.4, 1.6) * (0.5 + t.patient) * (1.4 - this.daring(p))) });
+      hold: Math.max(this.boom - this.c.m.ticks, this.duck ? 0 : G.ticks(this.r(0.4, 1.6) * (0.5 + t.patient) * (1.4 - this.daring(p)))) });
     if (!this.duck) this.feet?.stop();
     // The trigger-happy keep some paint going where they went, to keep their head down.
     this.pin = !this.duck && p.marker.gun !== G.SNIPER && p.marker.ammo > 4 && this.chance(0.1 + 0.6 * t.spray * (0.4 + t.bold)) ? G.ticks(this.r(0.4, 1.1)) : 0;
-    // Just round a corner is where a grenade goes.
-    if (p.grenades && !this.act && !this.duck && this.chance(0.15 + 0.7 * t.grenades)) this.toss(p, { x: o.body.x + this.ev.x * 0.4, y: o.body.y, z: o.body.z + this.ev.z * 0.4 });
+    // Just round a corner is where a grenade goes, and if that is too far, once they have gone after them a way.
+    const at = { x: o.body.x + this.ev.x * 0.4, y: o.body.y, z: o.body.z + this.ev.z * 0.4 };
+    if (p.grenades && !this.act && !this.duck && this.chance(0.15 + 0.7 * t.grenades) && !this.toss(p, at) && Math.hypot(at.x - p.body.x, at.z - p.body.z) > REACH) this.nade = G.ticks(4);
   }
   /** Walks away from a fight they don't fancy: behind something or just away, and not to take it up again for a few seconds unless pressed. */
   private decline(p: Player, o: Player) {
@@ -385,7 +395,8 @@ export class Robot {
       if (pitch === null || !clears(m.world, b.x, eye, b.z, yaw, pitch, f)) continue;
       this.act = { item: G.GRENADE, yaw, pitch, t: G.ticks(this.r(0.2, 0.5)), wait: 0, done: 0 };
       // They wait for it to go off before going after anyone there.
-      if (this.trace) this.trace.hold = Math.max(this.trace.hold, G.FUSE);
+      this.boom = m.ticks + this.act.t + G.ticks(0.6) + G.FUSE;
+      if (this.trace) this.trace.hold = Math.max(this.trace.hold, this.boom - m.ticks);
       return true;
     }
     return false;
@@ -480,6 +491,8 @@ export class Robot {
       const owed = Math.min(3, this.grudge.get(foe.id) ?? 0), bad = (p.marker.reload ? 0.3 : 0) + Math.max(0, this.many - 1 - mates) * 0.3 + (sn && d < 10 ? 0.5 : 0) + (owed >= 2 ? 0.15 * owed * (1 - t.bold) : 0);
       if (bad > 0.3 && this.chance((bad - 0.8 * this.daring(p)) * 0.15)) { this.decline(p, foe); return K.IDLE; }
     }
+    // Someone just behind something, or a fight that drags on, at a good distance for it: a grenade.
+    if ((m.ticks + this.id * 5) % LOOK === 0 && p.grenades && !this.duck && (this.gone || this.seen > G.ticks(2)) && d > G.BLAST + 2 && d < REACH && this.chance(0.1 + 0.4 * t.grenades) && this.toss(p, o)) return K.IDLE;
     // About to shoot from afar, the steady stop (and the Sniper always does), crouch if they like, and look down the gun; the rest shoot on the move and miss more.
     const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && this.rest < G.ticks(0.3) && this.plant;
     const k = this.footwork(p, foe, d, sn, aiming), follow = tracked * (0.7 + 0.3 * t.steady);
@@ -562,6 +575,7 @@ export class Robot {
     // To where they like to fight from, onto someone who is reloading, and back for a Sniper with anyone close.
     const like = sn ? 24 + 12 * t.range : 10 + 16 * t.range, push = !sn && dare > 0.55 && foe.marker.reload > 0, back = sn && d < 12;
     let side = this.side, fwd = push ? 0.8 : back ? -0.7 : d > like + 4 && !sn ? 0.6 : d < 3 + 4 * (1 - dare) ? -0.6 : 0;
+    if (c.m.ticks < this.boom) fwd = Math.min(fwd, 0);
     const sin = Math.sin(h.yaw), cos = Math.cos(h.yaw);
     // Never off an edge.
     if (!this.c.floor(b, cos * side - sin * fwd, -sin * side - cos * fwd)) { this.side = side = -side; fwd = 0; if (!this.c.floor(b, cos * side, -sin * side)) side = 0; }
@@ -611,6 +625,7 @@ export class Robot {
       else if (f.idle && (this.flee || !tr.chased)) { this.flee = false; tr.chased = true; tr.hold = G.ticks(this.r(0.4, 1.2)); }
       else if (f.idle) this.last(null);
       if (this.trace && f.ways.length) {
+        if (this.nade > 0 && --this.nade % LOOK === 0 && p.grenades && !this.act && Math.hypot(guess.x - b.x, guess.z - b.z) < REACH + 2 && this.toss(p, guess)) { this.nade = 0; return K.IDLE; }
         k = f.control(b, h.yaw);
         // Close to where they went, the careful slow down to come round on them with the gun up, rather than walk out in the open.
         const dare = this.daring(p), care = t.patient + (1 - dare) - 0.7;

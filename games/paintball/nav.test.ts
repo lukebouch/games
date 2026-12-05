@@ -66,6 +66,13 @@ test('every map is listed in order, and is built once', () => {
   MAPS.forEach((m, i) => { assert.equal(worldOf(i).name, m.name); assert.equal(worldOf(i), worldOf(i)); });
 });
 
+test('a pond made of strips side by side is wet all over, so a way goes round it rather than along a seam', () => {
+  const w = make(k => { k.dig(-6, -6, 6, 6, -1); for (let z = -6; z < 6; z++) k.water(-6, z, 6, z + 1, -0.6); }), nav = N.buildNav(w);
+  for (const z of [-3, 0, 3]) assert.equal(nav.wet[N.nodeAt(nav, 0, -1, z)], 1, `dry at the seam z ${z}`);
+  const way = N.path(nav, N.nodeAt(nav, -9, 0, 0), N.nodeAt(nav, 9, 0, 0))!;
+  assert.ok(way.every(p => p.y > -0.5), 'wades');
+});
+
 test('on foot a way goes straight where it can, keeps off walls, and a walker on it takes no zigzags', () => {
   const w = make(k => k.box(1, 3, 8, '#fff', 0, 0, -2)), nav = N.buildNav(w);
   // Across open ground: one way, straight there, at any angle.

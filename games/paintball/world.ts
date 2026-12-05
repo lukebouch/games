@@ -196,9 +196,9 @@ export function liftAt(w: World, x: number, y: number, z: number): Lift | null {
 }
 /** The stop nearest a height. */
 export const stopNear = (l: Lift, y: number) => l.stops.reduce((a, s) => Math.abs(s - y) < Math.abs(a - y) ? s : a);
-/** How deep the water is at these feet. */
+/** How deep the water is at these feet. Water is often strips side by side, so each takes in its near edges, leaving no dry line between them. */
 export function wadeDepth(w: World, x: number, y: number, z: number): number {
-  for (const q of w.water) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && y < q.y && groundAt(w, x, z) < q.y && y > q.y - 1.5) return q.y - y;
+  for (const q of w.water) if (x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y < q.y && groundAt(w, x, z) < q.y && y > q.y - 1.5) return q.y - y;
   return 0;
 }
 /** The base these feet are in, if any. */

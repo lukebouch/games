@@ -9,7 +9,7 @@ const SKILLS = [
   { react: 0.15, pause: 1, slip: 0.2, turn: 7, notice: 0.5, rest: 2.5, angles: 12, dodge: true, lob: 0.08 },
   { react: 0.06, pause: 0.3, slip: 0.05, turn: 14, notice: 0.2, rest: 0.6, angles: 32, dodge: true, lob: 0.02 },
 ];
-const FLAME = 0.35, MARGIN = 0.12; // how long a blast burns, and the room left either side of it
+const MARGIN = 0.12; // the room left either side of a blast
 const BRICK = 5; // a brick in the way is worth this many squares of driving
 const TRIES = 6; // places considered for a bomb each time
 const SIGHT = 45; // ticks ahead a shot is worked out
@@ -73,7 +73,7 @@ export class Crew {
       const chain = [first], broken: number[] = [];
       for (const b of chain) {
         const hit = grid.blast(floor, b.cell, b.range);
-        for (const c of hit.cells) add(c, first.fuse, FLAME, b.owner);
+        for (const c of hit.cells) add(c, first.fuse, G.FLAME, b.owner);
         if (!b.ghost) broken.push(...hit.boxes);
         for (const o of left) if (hit.cells.includes(o.cell)) { left.delete(o); chain.push(o); }
       }

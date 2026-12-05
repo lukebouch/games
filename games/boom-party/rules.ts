@@ -8,6 +8,7 @@ export const FLOOR = 0, BOX = 1, FIXED = 2;
 export const GHOST_SPEED = 6, HALF = 0.36;
 export const SPEED_UP = 0.15, SLOW_DOWN = 0.08; // seconds a tank takes to reach full speed, and to roll to a stop
 export const LOB_FLIGHT = 0.9, LOB_FUSE = 1.2, LOB_BLAST = 1, LOB_CHARGE = 1;
+export const FLAME = 0.2; // seconds a blast stays deadly; it is drawn a little longer, fading out
 export const DIG = 2; // how far from a bomb bricks break; the blast itself can reach further
 // Turret shots bounce off everything solid, break nothing, and set off bombs. They go twice as fast as a Fast tank.
 export const SHOT_SPEED = 12, SHOT_RADIUS = 0.09, SHOT_BOUNCES = 2, SHOT_RELOAD = 1.5;

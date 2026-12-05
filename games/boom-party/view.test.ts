@@ -43,7 +43,7 @@ function state(t: ReturnType<typeof testMatch<ReturnType<typeof boomParty.start>
 }
 
 // Recorded from the match before anything was rounded for the view: what is sent may change, how the match plays may not.
-const PLAYED = ['773 Cinder wins!', '3277 Fizzle wins!', '1794 Sprocket wins!'];
+const PLAYED = ['1358 Sprocket wins!', '2830 Sprocket wins!', '1794 Sprocket wins!'];
 
 /** Plays every match through, taking views as the room does or not at all. The hash of every tick's state differs between machines, so it is only compared within one run. */
 function play(viewing: boolean) {

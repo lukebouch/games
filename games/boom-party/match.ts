@@ -113,7 +113,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       const hit = this.grid.blast(this.map, b.cell, b.range);
       const boxes = b.ghost ? [] : hit.boxes;
       boxes.forEach(c => broken.add(c));
-      this.flames.push({ cells: hit.cells, ttl: 0.35, owner: b.owner });
+      this.flames.push({ cells: hit.cells, ttl: G.FLAME, owner: b.owner });
       this.events.must({ e: 'boom', cells: hit.cells, boxes });
       // Any bomb the blast reaches joins this loop, so a whole chain goes off at once.
       due.push(...this.bombs.filter(o => hit.cells.includes(o.cell)));

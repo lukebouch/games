@@ -1,4 +1,4 @@
-// How loud music and effects are. Each game has its own levels, and everywhere outside a game shares one pair.
+// How loud music and effects are. Each game has its own levels, for while it is played, and everywhere else, its result screen included, shares one pair.
 import { preference } from '../../kit/input/store.ts';
 
 export type Channel = 'music' | 'effects';

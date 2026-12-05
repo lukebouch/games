@@ -72,7 +72,8 @@ function entered(back: boolean) {
 function update(room: RoomView, was: RoomView | null) {
   if (was && room.players.some(p => !was.players.some(q => q.id === p.id))) A.effect(A.joinSound, room.clock);
   // Before the music, which isn't fetched where it is turned off.
-  useVolume(inGame(room) ? room.game : LOBBY);
+  // The game's levels while it is played; the lobby's from its result screen on.
+  useVolume(room.phase === 'match' ? room.game : LOBBY);
   voice.saw(room, s.id);
   A.setCues(room.music);
   const g = gameOf(room.game), playing = !!g && inGame(room), { dataset } = document.body;

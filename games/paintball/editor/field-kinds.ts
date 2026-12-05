@@ -46,6 +46,22 @@ export function insertPoint(pts: Pt[], i: number, r: PointRule, at?: Pt): Pt[] {
 /** Takes point `i` out, unless that would leave fewer than the piece needs. */
 export const removePoint = (pts: Pt[], i: number, r: PointRule): Pt[] => (pts.length <= r.min || i < 0 || i >= pts.length ? pts : pts.filter((_, j) => j !== i));
 
+// ---- Dabs
+
+/** A round bump of a sculpted piece of ground: middle, how far out it reaches, and how high it is there (below 0, a hollow). */
+export type Dab = [x: number, z: number, r: number, h: number];
+export const isDabs = (v: unknown): v is Dab[] => Array.isArray(v) && v.every(d => Array.isArray(d) && d.length === 4 && d.every(fin) && d[2] > 0);
+/** A dab at a point, on half metres, unless the last one is just like it. */
+export function addDab(l: Dab[], [x, z]: Pt, r: number, h: number): Dab[] {
+  const d: Dab = [snapTo(x, 0.5), snapTo(z, 0.5), r, h], last = l[l.length - 1];
+  return last && d.every((v, i) => v === last[i]) ? l : [...l, d];
+}
+/** Takes out every dab whose middle is within `r` of a point. */
+export function eraseDabs(l: Dab[], [x, z]: Pt, r: number): Dab[] {
+  const n = l.filter(d => Math.hypot(d[0] - x, d[1] - z) > r);
+  return n.length === l.length ? l : n;
+}
+
 // ---- Openings
 
 /** One wall, as a field of openings is cut into it: its length, height, and how far from its middle an opening may reach (inside the corner posts).

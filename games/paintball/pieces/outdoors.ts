@@ -1,6 +1,6 @@
 import { C, type Side } from '../kit.ts';
 import { GOLD, K1, K2, K3, SEAM, barrel, butte } from './parts.ts';
-import { choice, colour, num, piece, points, yes } from './piece.ts';
+import { choice, colour, dabs, num, piece, points, yes } from './piece.ts';
 
 /** Their top edge is at 0, 0, and they come down from it to the south. */
 piece('Getting about', 'ground', 'Stairs', { h: num(3, 0.5, 10), w: num(2, 1, 6), run: num(0.6, 0.5, 0.8, 0.05), c: colour(C.wood) }, (k, v) => { const n = Math.ceil(v.h / 0.5 - 0.01); k.stairs(0, 0, (n - 0.5) * v.run, v.w, n, 'n', v.c, v.h / n, v.run); });
@@ -89,6 +89,14 @@ piece('Landforms', 'ground', 'Ridge', { course: points([-20, 0], [0, 4], [20, 0]
 piece('Landforms', 'ground', 'Rolling ground', { w: num(100, 10, 400, 2), d: num(100, 10, 400, 2), h: num(2, 0.5, 6, 0.5), size: num(30, 10, 80, 1), seed: num(1, 0, 99, 1) }, (k, v) => k.form(0, (x, z, h) => {
   const a = Math.PI * 2 / v.size, wave = (x: number, z: number) => Math.sin(x * a + v.seed) * Math.cos(z * a * 0.83 + v.seed * 2) + 0.5 * Math.sin((x + z) * a * 1.7 + v.seed * 3), edge = Math.min(v.w / 2 - Math.abs(x), v.d / 2 - Math.abs(z));
   return h + v.h * Math.max(0, 0.4 + (wave(x, z) + wave(-x, -z)) * 0.3) * smooth(0, 12, edge);
+}));
+/**
+ * Ground shaped by hand, a dab at a time, as the editor's brush puts them down. Each is a round bump added to whatever is there, or a
+ * hollow taken from it, which can't go below 0: digging is for that.
+ */
+piece('Landforms', 'ground', 'Sculpt', { dabs: dabs([0, 0, 8, 2]) }, (k, v) => k.form(0, (x, z, h) => {
+  for (const [a, b, r, dh] of v.dabs) { const q = (x - a) ** 2 + (z - b) ** 2; if (q < r * r) h += dh * (1 - smooth(0, 1, Math.sqrt(q) / r)); }
+  return h;
 }));
 /** A level floor along a line of points, with sides that slope up from it through whatever is there. */
 piece('Landforms', 'ground', 'Valley', { course: points([-20, 0], [0, 4], [20, 0]), w: num(20, 4, 80, 2), floor: num(0, 0, 12, 0.5), slope: num(0.4, 0.1, 0.5, 0.05) }, (k, v) => k.form(1, (x, z, h) => Math.min(h, v.floor + Math.max(0, offLine(v.course, x, z) - v.w / 2) * v.slope)));

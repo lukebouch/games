@@ -187,3 +187,26 @@ test('a draft that can’t be read is kept, and not saved over', async ({ page }
   await expect.poll(() => page.evaluate(() => localStorage.getItem('paintball-editor'))).toContain('Changed');
   expect(await page.evaluate(() => localStorage.getItem('paintball-editor:unread'))).toBe(draft);
 });
+
+test('the brush shapes a sculpt on the plan, a stroke at a time, and the plan says how high the ground is', async ({ page }) => {
+  const draft = JSON.stringify({ name: 'Brush', w: 80, d: 80, pieces: [{ piece: 'hill-zone', x: 20, z: 20 }, { piece: 'sculpt', x: 0, z: 0, set: { dabs: [] } }] });
+  await page.addInitScript(d => localStorage.setItem('paintball-editor', d), draft);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto('/?edit');
+  await page.waitForFunction(() => (globalThis as any).levelEditor);
+  await page.evaluate(() => (globalThis as any).levelEditor.select([1]));
+  const dabs = () => page.evaluate(() => ((globalThis as any).levelEditor.level.pieces[1].set?.dabs ?? []).length) as Promise<number>;
+  const c = page.locator('.pe-main canvas'), b = (await c.boundingBox())!, mid = [b.x + b.width / 2, b.y + b.height / 2] as const;
+  await page.getByRole('button', { name: 'Brush', exact: true }).click();
+  await page.mouse.move(...mid); await page.mouse.down(); await page.mouse.move(mid[0] + 150, mid[1], { steps: 10 }); await page.mouse.up();
+  expect(await dabs()).toBeGreaterThan(1);
+  // The ground has risen, and the status line says so.
+  await page.mouse.move(mid[0] + 60, mid[1]);
+  await expect(page.locator('.pe-plan')).toContainText(/ground [1-9]/, { timeout: 30_000 });
+  // One stroke is one step back, and Escape puts the brush down so a click selects again.
+  await page.keyboard.press('Control+z');
+  expect(await dabs()).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...mid);
+  expect(await dabs()).toBe(0);
+});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildLevel, type Level } from '../level.ts';
 import { pieceOf } from '../pieces/index.ts';
-import { fitGap, fitOpening, freeSpot, insertPoint, kindOf, movePoint, openingTrouble, pointRule, railOf, removePoint, reshape, toLocal, toMap, wallOf, type Pt } from './field-kinds.ts';
+import { addDab, eraseDabs, fitGap, fitOpening, freeSpot, insertPoint, kindOf, movePoint, openingTrouble, pointRule, railOf, removePoint, reshape, toLocal, toMap, wallOf, type Pt } from './field-kinds.ts';
 
 const creek = pointRule('creek', true), free = pointRule('other', false);
 const line: Pt[] = [[-10, 2], [-4, -2], [4, 2], [10, 0]];
@@ -91,4 +91,13 @@ test('every piece with these fields is one the editors know the size of', () => 
       if (f.kind === 'gaps') assert.ok(railOf(id, v), `${id} ${k}`);
     }
   }
+});
+
+test('the brush puts dabs down on half metres, not twice running in one place, and erases those under it', () => {
+  const one = addDab([], [1.3, -2.8], 6, 1);
+  assert.deepEqual(one, [[1.5, -3, 6, 1]]);
+  assert.equal(addDab(one, [1.4, -2.9], 6, 1), one);
+  const two = addDab(one, [10, 0], 4, -1);
+  assert.deepEqual(eraseDabs(two, [9, 0], 2), one);
+  assert.equal(eraseDabs(two, [30, 30], 2), two);
 });

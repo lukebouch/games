@@ -36,8 +36,8 @@ export function Inspector({ ed }: { ed: Editor }) {
       <Row label="z" hint="metres south of the middle"><NumberBox label="z" value={first.z} step={digs ? 1 : 0.1} onChange={v => ed.do(d => moveTo(d, sel[0], first.x, v), key('z'))} onDone={() => ed.seal()} /></Row>
     </div>}
     <div class="pe-rows">
-      {!digs && <Row label="y" hint="what it stands on; empty is whatever is under it" reset={ps.some(p => p.y !== undefined) ? () => ed.do(d => setY(d, sel, undefined)) : undefined}>
-        <NumberBox label="y" value={first.y} step={0.1} placeholder={`auto ${Math.round(ed.yOf(sel[0]) * 100) / 100}`} onChange={v => ed.do(d => setY(d, sel, v), key('y'))} onDone={() => ed.seal()} />
+      {!digs && <Row label="y" hint="how far above the ground under its middle; empty is on the ground" reset={ps.some(p => p.y !== undefined) ? () => ed.do(d => setY(d, sel, undefined)) : undefined}>
+        <NumberBox label="y" value={first.y} step={0.1} placeholder={`auto ${q?.y ?? 0}`} onChange={v => ed.do(d => setY(d, sel, v), key('y'))} onDone={() => ed.seal()} />
       </Row>}
       <Row label="turn" hint="quarter turns clockwise; which way its front faces">
         <span class="pe-seg">{FRONT.map((f, t) => <button key={t} aria-pressed={ps.every(p => (p.turn ?? 0) === t)} title={`${t}: front to the ${f}`} onClick={() => ed.do(d => sel.reduce((e, i) => turn(e, [i], t - (e.level.pieces[i].turn ?? 0)), d))}>{'↓←↑→'[t]}</button>)}</span>

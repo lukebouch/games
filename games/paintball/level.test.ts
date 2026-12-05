@@ -88,15 +88,29 @@ test('a valley cuts through hills whatever order they are listed in, and what is
   assert.ok(c.y0 > 0.5 && c.y0 === a.terrain.lie![52 * 80 + 40]);
 });
 test('a tunnel through a hill has a roof where there is room for one, and is open where it comes out', () => {
-  const w = hills({ piece: 'hill', x: 0, z: 0, set: { w: 50, d: 40, h: 8 } }, { piece: 'tunnel', x: 0, z: 0, y: 4, set: { l: 60 } });
+  const w = hills({ piece: 'hill', x: 0, z: 0, set: { w: 50, d: 40, h: 8 } }, { piece: 'tunnel', x: 0, z: 0, y: -4, set: { l: 60 } });
   const over = (x: number) => w.boxes.filter(b => !b.deco && b.x0 <= x && b.x1 >= x && b.z0 <= 0.5 && b.z1 >= 0.5 && b.y1 > 1.5);
   assert.ok(over(0.5).length && Math.min(...over(0.5).map(b => b.y0)) > 1 + G.TALL);
   for (let x = -29.5; x < 30; x++) for (const b of over(x)) assert.ok(b.y0 > 1 + G.TALL, `${x}: ${b.y0}`);
   assert.equal(w.terrain.h[40 * 80 + 40], 1); assert.equal(w.terrain.h[40 * 80 + 12], w.terrain.lie![40 * 80 + 12]);
 });
+test('y is from the ground under a piece, so it goes up and down with the land', () => {
+  const crateTop = (h: number, y?: number) => Math.max(...hills({ piece: 'hill', x: 0, z: 0, set: { w: 60, d: 60, h, top: 0.5 } }, { piece: 'crate', x: 0, z: 0, ...(y === undefined ? {} : { y }) }).boxes.filter(b => !b.deco && b.x0 <= 0 && b.x1 >= 0 && b.z0 <= 0 && b.z1 >= 0).map(b => b.y1));
+  assert.equal(crateTop(8) - crateTop(3), 5);
+  assert.equal(crateTop(8, 2) - crateTop(8), 2);
+  assert.equal(crateTop(3, 2) - crateTop(3), 2);
+});
+test('sculpted ground rises where it is dabbed up, and only there, never steeper than can be walked', () => {
+  const w = hills({ piece: 'sculpt', x: 0, z: 0, set: { dabs: [[-10, 0, 14, 3], [-10, 0, 14, 2], [10, 0, 6, -2]] } }), { lie } = w.terrain, at = (x: number, z: number) => lie![(z + 40) * 80 + x + 40];
+  assert.equal(at(-10, 0), 5);
+  assert.equal(at(10, 0), 0);
+  assert.equal(at(-10, 16), 0);
+  assert.ok(at(-6, 0) > 0 && at(-6, 0) < 5);
+});
 test('a room under a hill is no taller for it', () => {
-  const ceiling = (...l: Level['pieces']) => { const w = hills(...l, { piece: 'room', x: 0, z: 0 }); return Math.min(...w.boxes.filter(b => !b.deco && b.x0 <= 0.5 && b.x1 >= 0.5 && b.z0 <= 0.5 && b.z1 >= 0.5).map(b => b.y0)); };
-  assert.equal(ceiling({ piece: 'hill', x: 0, z: 0, set: { h: 8 } }), ceiling());
+  // Dug from the foot of the hill, 8 m under its top.
+  const ceiling = (y: number, ...l: Level['pieces']) => { const w = hills(...l, { piece: 'room', x: 0, z: 0, y }); return Math.min(...w.boxes.filter(b => !b.deco && b.x0 <= 0.5 && b.x1 >= 0.5 && b.z0 <= 0.5 && b.z1 >= 0.5).map(b => b.y0)); };
+  assert.equal(ceiling(-8, { piece: 'hill', x: 0, z: 0, set: { h: 8 } }), ceiling(0));
 });
 
 test('the maps for large teams are those big enough to be', () => {

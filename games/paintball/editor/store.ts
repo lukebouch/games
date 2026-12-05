@@ -2,7 +2,7 @@
 import type { Level, Placed } from '../level.ts';
 import { faults } from '../faults.ts';
 import { pieceOf, type Piece } from '../pieces/index.ts';
-import { groundAt } from '../world.ts';
+import { groundAt, lieAt, type World } from '../world.ts';
 import { History, select, type Doc } from './doc.ts';
 import { build, place, shapeOf, type Built, type Shape } from './shape.ts';
 import type { Axis, Hands } from './hands.ts';
@@ -17,6 +17,8 @@ export const STOREYS: { id: Storey; name: string; key: string; cut: number; floo
   { id: 'up', name: 'Upstairs', key: '3', cut: 5.5, floor: 2.5 },
   { id: 'top', name: 'Roofs', key: '4', cut: Infinity, floor: -Infinity },
 ];
+/** About where the ground's surface is, from what was built last, which is what `y` is measured from: where it was dug, the land over it. */
+export const groundUnder = (w: World, x: number, z: number) => Math.max(groundAt(w, x, z), lieAt(w, x, z));
 /** The storey shown. */
 export const storeyOf = (s: Storey) => STOREYS.find(t => t.id === s)!;
 const SAVE = 'paintball-editor';
@@ -99,13 +101,13 @@ export class Editor {
     if (this.wrong?.level !== this.level) this.wrong = { level: this.level, list: faults(this.level) };
     return this.built.level === this.level ? [...this.wrong.list, ...this.built.errors] : this.wrong.list;
   }
-  /** What a piece stands on: as built if it has been, or else a guess. */
+  /** How high a piece stands, from 0 and not from the ground under it: as built if it has been, or else a guess. */
   yOf(i: number): number {
     const p = this.level.pieces[i], q = known(p.piece);
-    if (p.y !== undefined) return p.y;
     if (this.built.level.pieces[i] === p && Number.isFinite(this.built.ys[i])) return this.built.ys[i];
+    if (q?.phase === 0) return 0;
     const w = this.built.world;
-    return q?.digs ? 0 : Math.max(0, w ? groundAt(w, p.x, p.z) : 0) + (q?.y ?? 0);
+    return (w ? groundUnder(w, p.x, p.z) : 0) + (p.y ?? q?.y ?? 0);
   }
   shape(i: number): Shape { const p = this.level.pieces[i]; return shapeOf(p.piece, p.set); }
   /** The rectangles a piece covers on the plan. */

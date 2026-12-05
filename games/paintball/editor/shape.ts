@@ -2,7 +2,7 @@
 // `build` is buildLevel (level.ts) step for step, but carries on past a piece that fails, says which, and notes what each piece stood on.
 // A piece's shape comes from building it alone in a scratch Kit, so it follows the piece's own code and moves at once while dragged.
 import { Kit, spin, type Rect } from '../kit.ts';
-import { kitOptions, type Level, type Placed } from '../level.ts';
+import { kitOptions, standing, type Level, type Placed } from '../level.ts';
 import { pieceOf, type Piece } from '../pieces/index.ts';
 import type { World } from '../world.ts';
 
@@ -28,7 +28,7 @@ export function build(l: Level): Built {
   catch (e) { return { level: l, world: null, ys, errors: [(e as Error).message], ms: performance.now() - t }; }
   const all = l.pieces.map((p, i) => ({ p, i, q: known(p.piece) })).filter(a => a.q).sort((a, b) => a.q!.phase - b.q!.phase);
   for (const { p, i, q } of all) {
-    const y = p.y ?? (q!.digs ? 0 : k.surface(p.x, p.z) + q!.y), n = k.boxes.length;
+    const y = standing(k, p, q!), n = k.boxes.length;
     try { k.placed(p.x, y, p.z, p.turn ?? 0, () => q!.build(k, p.set)); ys[i] = y; }
     catch (e) { k.boxes.length = n; errors.push(`${p.piece} at ${p.x}, ${p.z} can’t be built: ${(e as Error).message}`); }
   }

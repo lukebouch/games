@@ -49,6 +49,7 @@ export function turn(d: Doc, at: number[], by = 1): Doc {
   return map(d, at, p => { const [x, z] = spin(p.x - cx, p.z - cz, q); return { ...p, x: cx + x, z: cz + z, turn: (p.turn ?? 0) + by }; });
 }
 /** Puts pieces where they started from, moved over and up. Only a move up gives one a height, and what digs keeps to the ground. */
+/** Moves pieces from where a grab began. `on` is how far above the ground each stood, which `up` raises it from. */
 export function carry(d: Doc, starts: { i: number; x: number; z: number; y: number | undefined; on: number; digs: boolean }[], dx: number, dz: number, up: number): Doc {
   const by = new Map(starts.map(s => [s.i, s]));
   return map(d, [...by.keys()], (p, i) => { const s = by.get(i)!; return { ...p, x: s.x + dx, z: s.z + dz, y: up && !s.digs ? s.on + up : s.y }; });

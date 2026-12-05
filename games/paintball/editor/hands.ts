@@ -48,7 +48,7 @@ export class Hands {
     ed.seal();
     // The copy and its move are one step, so cancelling leaves neither.
     if (copy) ed.do(d => duplicate(d, d.sel, 0, 0), 'grab');
-    this.starts = ed.sel.map(i => { const p = ed.level.pieces[i]; return { i, x: p.x, z: p.z, y: p.y, on: ed.yOf(i), digs: !!known(p.piece)?.digs }; });
+    this.starts = ed.sel.map(i => { const p = ed.level.pieces[i]; return { i, x: p.x, z: p.z, y: p.y, on: p.y ?? known(p.piece)?.y ?? 0, digs: !!known(p.piece)?.digs }; });
     this.axis = axis === 'z' && !this.heights ? null : axis; this.free = false; this.boxing = false;
     this.reach.begin();
     this.reach.changed();

@@ -1,13 +1,13 @@
 // A level as a file: a list of pieces and where they stand. Anything that writes these must keep to `Level`.
 import { Kit, SUNNY, type KitOptions } from './kit.ts';
-import { pieceOf } from './pieces/index.ts';
+import { pieceOf, type Piece } from './pieces/index.ts';
 import { PLACES, type Surroundings } from './surroundings.ts';
 import type { World } from './world.ts';
 import type { Crowds } from './rules.ts';
 
 export type Placed = {
   piece: string; x: number; z: number;
-  /** What it stands on, or where it hangs. On the ground there, or as far above it as the piece goes, if left out, so whatever stands underground needs one. */
+  /** How far above the ground under its middle it stands, or hangs: the piece's own height if left out, which for most is on the ground. Below 0 is sunk into it, as whatever stands underground is. The land moving carries it along. */
   y?: number;
   /** Quarter turns clockwise, as seen from above. */
   turn?: number;
@@ -30,10 +30,12 @@ export function kitOptions({ name, w, d, ground, soil, lining, palette, surround
   const land = surroundings && Object.hasOwn(PLACES, surroundings) ? surroundings : undefined;
   return { name, w, d, ground: ground as [string, string] | undefined, soil, lining, land, palette: { ...SUNNY, ...(land && PLACES[land].palette), ...palette } };
 }
+/** How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9. */
+export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6);
 /** Builds a level. */
 export function buildLevel(l: Level): World {
   const k = new Kit(kitOptions(l));
   const all = l.pieces.map(p => ({ p, q: pieceOf(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
-  for (const { p, q } of all) k.placed(p.x, p.y ?? (q.digs ? 0 : k.surface(p.x, p.z) + q.y), p.z, p.turn ?? 0, () => q.build(k, p.set));
+  for (const { p, q } of all) k.placed(p.x, standing(k, p, q), p.z, p.turn ?? 0, () => q.build(k, p.set));
   return k.done();
 }

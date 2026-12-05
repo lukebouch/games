@@ -38,11 +38,13 @@ const LISTS = {
   openings: z.nullable(z.array(z.tuple([n, n, n, n]))),
   gaps: z.array(z.tuple([z.enum(['n', 'e', 's', 'w']), n, n])),
   points: z.array(z.tuple([n, n])).check(z.minLength(2)),
+  dabs: z.array(z.tuple([n, n, z.number().check(z.positive()), n])),
 };
 const SHOULD = {
   openings: 'Openings are [[middle along, width, bottom, top], …], or null to leave it to the piece.',
   gaps: 'Gaps are [["n", middle along, width], …], with a side of n, e, s or w.',
   points: 'Points are [[x, z], [x, z], …], two or more.',
+  dabs: 'Dabs are [[x, z, size, height], …], each size more than 0.',
 };
 const isList = (k: Field['kind']): k is keyof typeof LISTS => Object.hasOwn(LISTS, k);
 /** What is wrong with a value for a field of this kind, or null. Only lists: the rest are for `faults`. */

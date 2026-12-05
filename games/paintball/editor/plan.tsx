@@ -5,9 +5,9 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { Rect } from '../kit.ts';
 import type { Placed } from '../level.ts';
 import { spin } from '../kit.ts';
-import { groundAt } from '../world.ts';
+import { groundAt, type World } from '../world.ts';
 import { add, round, select } from './doc.ts';
-import { CREAM, GOLD, INK, RED, BLUE, drawWorld, flagGlyph, spawnGlyph } from './draw.ts';
+import { CREAM, GOLD, INK, RED, BLUE, contours, drawWorld, flagGlyph, spawnGlyph } from './draw.ts';
 import { addView, onSeams, overlays, type Overlay, type Plan, type PlanPointer, type ViewProps } from './seams.ts';
 import { Hands, grabHelp } from './hands.ts';
 import { combine, rectOf, takes, type Pt } from './pointing.ts';
@@ -15,7 +15,7 @@ import { WheelKind } from '../wheel.ts';
 import { place, shapeOf } from './shape.ts';
 import { snap } from './snap.ts';
 import { Fingers, NEARBY, SLOP, byTouch } from './touch.ts';
-import { Editor, STOREYS, known, storeyOf } from './store.ts';
+import { Editor, STOREYS, groundUnder, known, storeyOf } from './store.ts';
 
 /** Where the plan was looking, kept while another view is shown. */
 let camera: { x: number; z: number; scale: number } | null = null;
@@ -26,7 +26,8 @@ export const dragPiece = (e: DragEvent, id: string) => { e.dataTransfer!.setData
 /** A new piece where it was dropped, standing on what the storey shown has there. */
 export function newPiece(ed: Editor, id: string, x: number, z: number, turn = 0, free = false): Placed {
   const q = known(id), step = free ? 0.01 : q?.digs ? 1 : 0.1, p: Placed = { piece: id, x: snap(x, step), z: snap(z, step), turn };
-  const w = ed.built.world, under = w ? groundAt(w, p.x, p.z) : 0;
+  // y is from the ground there, so underground is below it, as far as is dug there, or 3 m.
+  const w = ed.built.world, under = w ? groundAt(w, p.x, p.z) - groundUnder(w, p.x, p.z) : 0;
   if (!q?.digs) {
     if (ed.storey === 'under') p.y = under < -0.5 ? round(under) : -3;
     else if (ed.storey === 'up') p.y = 3;
@@ -132,6 +133,12 @@ export class PlanCanvas implements Plan {
     const W = lv.w / 2, D = lv.d / 2;
     if (world && world.w === lv.w && world.d === lv.d) drawWorld(g, world, cut, floor, 1 / scale);
     else { g.fillStyle = world ? '#5d8f45' : '#3d6a3a'; g.fillRect(-W, -D, lv.w, lv.d); if (world) drawWorld(g, world, cut, floor, 1 / scale); }
+    // How the land lies: a line where it crosses each metre up, and every fifth stronger.
+    if (world && world.w === lv.w && world.d === lv.d) {
+      const c = contoursOf(world);
+      g.lineWidth = 1 / scale; g.strokeStyle = '#2a1d0e55'; g.stroke(c.minor);
+      g.lineWidth = 2 / scale; g.strokeStyle = '#2a1d0e99'; g.stroke(c.major);
+    }
     // The metre grid, and every tenth metre stronger.
     const [ax, az] = this.toWorld(0, 0), [bx, bz] = this.toWorld(this.w, this.h);
     const x0 = Math.max(-W, Math.floor(ax)), x1 = Math.min(W, Math.ceil(bx)), z0 = Math.max(-D, Math.floor(az)), z1 = Math.min(D, Math.ceil(bz));
@@ -372,13 +379,24 @@ export class PlanCanvas implements Plan {
     const gs = this.gesture;
     this.canvas.style.cursor = gs?.kind === 'pan' && gs.moved || this.space ? 'grabbing' : this.hands.grabbing ? 'move' : this.hands.boxing ? 'crosshair' : this.ed.placing ? 'copy' : 'default';
   }
-  /** Where the pointer is, in metres, under the plan. */
+  /** Where the pointer is, in metres, under the plan, and how high the ground is there. */
   private say() {
-    const m = this.mouse, h = this.hover >= 0 ? this.ed.level.pieces[this.hover] : null;
-    this.status.textContent = (m ? `x ${m[0].toFixed(1)}  z ${m[1].toFixed(1)}` : '') + (h ? `   ·   ${known(h.piece)?.name ?? h.piece}` : '');
+    const m = this.mouse, h = this.hover >= 0 ? this.ed.level.pieces[this.hover] : null, w = this.ed.built.world;
+    this.status.textContent = (m ? `x ${m[0].toFixed(1)}  z ${m[1].toFixed(1)}` + (w ? `  ground ${groundUnder(w, m[0], m[1])}` : '') : '') + (h ? `   ·   ${known(h.piece)?.name ?? h.piece}` : '');
   }
   /** Where the pointer last was on the map, if it is there. */
   pointer() { return this.mouse; }
+}
+/** Each built world's contours, drawn once. */
+const drawn = new WeakMap<World, { minor: Path2D; major: Path2D }>();
+function contoursOf(w: World) {
+  let c = drawn.get(w);
+  if (c) return c;
+  const heights = Float64Array.from({ length: w.w * w.d }, (_, n) => groundUnder(w, (n % w.w) - w.w / 2 + 0.5, Math.floor(n / w.w) - w.d / 2 + 0.5));
+  const lines = contours(heights, w.w, w.d), path = (l: number[][]) => { const p = new Path2D(); for (const [a, b, e, f] of l) { p.moveTo(a, b); p.lineTo(e, f); } return p; };
+  c = { minor: path(lines.minor), major: path(lines.major) };
+  drawn.set(w, c);
+  return c;
 }
 /** The palette sets this while one of its pieces is dragged, since a drag's data can't be read until it is dropped. */
 export let dragging: string | null = null;

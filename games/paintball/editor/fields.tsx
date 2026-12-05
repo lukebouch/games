@@ -60,4 +60,4 @@ function JsonField({ field, name, value, onChange, context }: FieldProps) {
     {wrong ? <small class="pe-bad">{wrong}</small> : text !== shown ? <small>Applied when you leave the box, or with Ctrl+Enter.</small> : null}
   </span>;
 }
-for (const k of ['openings', 'gaps', 'points'] as const) fieldEditor(k, JsonField);
+for (const k of ['openings', 'gaps', 'points', 'dabs'] as const) fieldEditor(k, JsonField);

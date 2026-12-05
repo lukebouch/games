@@ -5,6 +5,7 @@ import { buildLevel, type Level } from '../level.ts';
 import { MAPS } from '../maps/index.ts';
 import { History, add, blank, duplicate, move, remove, reorder, select, setField, setY, settle, tidy, turn, valueOf, type Doc } from './doc.ts';
 import { build, place, shapeOf } from './shape.ts';
+import { contours } from './draw.ts';
 import { PALETTE, arePieces, read, write } from './text.ts';
 
 const dir = new URL('../levels/', import.meta.url);
@@ -151,4 +152,16 @@ test('shapes cover what a piece makes, and turn with it', () => {
   assert.ok(shapeOf('roof-opening').rects.length);
   assert.ok(shapeOf('team-spawn').points.length === 1);
   assert.deepEqual(place([0, 0, 4, 2], { x: 10, z: 10, turn: 1 }), [8, 10, 10, 14]);
+});
+
+test('contours run where the ground crosses a metre, and more strongly every fifth', () => {
+  // 3 by 1: 0.5, 1, 5.5.
+  const c = contours([0.5, 1, 5.5], 3, 1);
+  assert.deepEqual(c.minor, [[-0.5, -0.5, -0.5, 0.5]]);
+  assert.deepEqual(c.major, [[0.5, -0.5, 0.5, 0.5]]);
+});
+test('a sculpt’s dabs are read back, and one that reaches nowhere is refused', () => {
+  const with_ = (dabs: unknown) => read(JSON.stringify({ name: 'x', w: 10, d: 10, pieces: [{ piece: 'sculpt', x: 0, z: 0, set: { dabs } }] }));
+  assert.equal(with_([[0, 0, 4, 1], [2, 2, 3, -1]]).wrong, undefined);
+  assert.match(with_([[0, 0, 0, 1]]).wrong?.[0] ?? '', /Dabs are/);
 });

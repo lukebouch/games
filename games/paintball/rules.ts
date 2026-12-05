@@ -79,6 +79,8 @@ export const RESPAWN = 5;
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */
 export const SOLO_SHIELD = 5;
+/** Seconds into Elimination that a gun may still be changed, unless they fire first. */
+export const OPENING_CHOICE = 5;
 /** Ticks that a body stays in play without its player, over a whole life. */
 export const GRACE = ticks(5);
 

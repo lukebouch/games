@@ -48,6 +48,8 @@ export type Player = {
   /** Ticks between when they saw what they shoot at and when the server gets their controls. Between REWIND, as robots' always is, and MOST_REWIND. */
   rewind: number;
   fired: boolean;
+  /** Has fired in this life, which ends the opening choice of gun in Elimination. */
+  shot: boolean;
   /** A light of theirs is on, and they are holding up their binoculars. Only at night. */
   peers: boolean;
   /** What their light shows of it in PlayerView.f, and 0 while it is off. */
@@ -68,7 +70,7 @@ export type Player = {
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
@@ -225,7 +227,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun); p.trail = []; p.grace = G.GRACE;
+    p.marker = P.newMarker(p.marker.gun); p.shot = false; p.trail = []; p.grace = G.GRACE;
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -259,8 +261,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
-  /** Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no base of their own, while their shield lasts. */
-  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0); }
+  /** Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no base of their own, while their shield lasts. Elimination has no bases, so there it is the first seconds of play, until they fire. */
+  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0 || !!this.ring && !p.shot && this.phase.t < G.OPENING_CHOICE); }
   /** Standing in their own side's base. */
   private home(p: Player) { const { x, y, z } = p.body; return this.teams && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
@@ -284,7 +286,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private shoot(p: Player, k: K.Control, seq: number): Flying {
     const b = P.fire(p.body, p.marker, k, p.id, seq);
     if (!baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield = 0;
-    p.fired = true;
+    p.fired = p.shot = true;
     const ball = this.fired(p, b, seq, p.marker.gun);
     this.crew?.hear(p);
     return ball;

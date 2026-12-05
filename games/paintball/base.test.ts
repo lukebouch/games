@@ -104,6 +104,22 @@ test('with teams, coming back into their own base lets them change gun again', (
   pick(G.PISTOL, 3); assert.equal(a.marker.gun, G.SNIPER);
 });
 
+test('in Elimination, which has no bases, a gun can be changed for the first seconds of play, until they fire', () => {
+  for (const mode of [G.ELIMINATION, G.LAST_STANDING]) {
+    const s = setup({ mode }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
+    // Out in the open, with no shield.
+    play(s); s.put(a, 0, 0); s.go();
+    pick(G.SNIPER); assert.deepEqual([a.marker.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
+    s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); assert.equal(s.m.viewFor(a.id).pick, undefined);
+    pick(G.RIFLE, 3); assert.equal(a.marker.gun, G.SNIPER);
+  }
+  const s = setup({ mode: G.ELIMINATION }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
+  play(s); s.put(a, 0, 0);
+  pick(G.PISTOL, G.ticks(G.OPENING_CHOICE) - 2); assert.equal(a.marker.gun, G.PISTOL);
+  s.go({}, 3); assert.equal(s.m.viewFor(a.id).pick, undefined);
+  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.PISTOL);
+});
+
 test('without teams, a base gives no second choice', () => {
   const s = setup({ mode: G.FREE_FOR_ALL }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases[0];
   play(s);

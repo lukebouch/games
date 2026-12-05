@@ -56,6 +56,8 @@ function tally() {
     earned: { grenade: { ahead: 0, behind: 0, level: 0 }, sentry: { ahead: 0, behind: 0, level: 0 } },
     by: { grenade: { ahead: 0, behind: 0, level: 0 }, sentry: { ahead: 0, behind: 0, level: 0 } },
     totalSplats: 0,
+    /** Robots' own shots, those that hit someone of the other side and a teammate, grenades thrown, fights begun, and fights taken up again on the same foe within a second of losing them. */
+    shots: 0, hits: 0, mates: 0, tossed: 0, fights: 0, flips: 0,
   };
 }
 type Tally = ReturnType<typeof tally>;
@@ -97,12 +99,17 @@ function play(map: number, mode: number, r: number, t: Tally) {
     if (len < 3 * SEC) t.early++;
     if (l.shieldEnd >= 0 && m.ticks - l.shieldEnd < 3 * SEC) t.bare++;
   };
+  const crew = m['crew'] as Crew, doing = new Map<number, { d: string; foe: number; left: number; lost: number }>();
   const a = now();
   while (!sim.over) {
     sim.tick();
     t.ticks++;
     const playing = m.phase.is('play');
     for (const e of events.take()) {
+      if (e.e === 'shot' && !e.sentry) t.shots++;
+      if (e.e === 'hit' && !e.safe) { const q = balls.get(e.b); if (q && !q.sentry) t.hits++; }
+      if (e.e === 'hit' && m.teams) { const q = balls.get(e.b), by = m.find(e.by), on = m.find(e.on); if (q && !q.sentry && by && on && by !== on && by.team === on.team) t.mates++; }
+      if (e.e === 'toss') t.tossed++;
       if (e.e === 'shot') { balls.set(e.b, { by: e.by, gun: e.gun as G.Gun, at: e.at, sentry: !!e.sentry, earned: e.sentry ? placed.get(e.by) ?? 'level' : 'level' }); if (!e.sentry) lastShot = m.ticks; }
       else if (e.e === 'paint' || e.e === 'gone') balls.delete(e.b);
       else if (e.e === 'hit') { if (hit) balls.delete(hit.b); hit = e.safe ? null : { b: e.b, on: e.on, at: e.at }; if (e.safe) balls.delete(e.b); }
@@ -137,6 +144,13 @@ function play(map: number, mode: number, r: number, t: Tally) {
     if (m.ticks - lastShot > 10 * SEC) t.quiet++;
     if (m.onHill) { const h = m.hill; if (h.state === 'contested') t.contested++; else if (h.state === 'empty') t.empty++; else if (m.teams) t.held[h.by as number]++; }
     for (const p of m.players) {
+      const r = p.alive ? crew.about(p) : undefined;
+      if (r) {
+        const w = doing.get(p.id) ?? { d: 'wander', foe: 0, left: 0, lost: -1 }, d = r.doing;
+        if (d === 'fight' && w.d !== 'fight') { t.fights++; if (r.foe === w.left && m.ticks - w.lost <= SEC) t.flips++; }
+        if (d !== 'fight' && w.d === 'fight') { w.left = w.foe; w.lost = m.ticks; }
+        w.d = d; w.foe = r.foe; doing.set(p.id, w);
+      }
       if (!p.alive) continue;
       const l = lives.get(p.id);
       if (l) {
@@ -186,6 +200,7 @@ function report(title: string, t: Tally, mode: number) {
   console.log(`  other        grenades ${t.other.grenade}, sentries ${t.other.sentry}; ${f1(all / t.matches)} splats a match`);
   if (G.isTeams(mode) && forced?.length === 2) console.log(`  by gun       ${forced.map(g => `${NAMES[g]} side wins ${pct(t.sideWins[g], t.matches)}, scores ${f1(mean(t.sideScore[g]))}`).join('; ')}`);
   if (G.isTeams(mode)) console.log(`  sides        red wins ${pct(t.wins[0], t.matches)}, blue ${pct(t.wins[1], t.matches)}, drawn ${pct(t.wins[2], t.matches)}; mean score ${f1(mean(t.score[0]))} to ${f1(mean(t.score[1]))}`);
+  console.log(`  robots       hit with ${pct(t.hits, t.shots)} of ${t.shots} shots, ${t.mates} on teammates; ${f1(t.tossed / t.matches)} grenades thrown a match; ${t.fights} fights begun, ${pct(t.flips, t.fights)} of them on a foe lost within the second`);
   console.log(`  pacing       to an enemy in sight ${f1(median(t.seen))} s median (${pct(t.unseen, t.lives_)} of lives never), to first firing ${f1(median(t.fired))} s, life ${f1(median(t.length))} s median ${f1(mean(t.length))} mean`);
   console.log(`               outs within 3 s of coming in ${pct(t.early, t.ended)}, within 3 s of the shield ending ${pct(t.bare, t.ended)}; a splat every ${f1(median(t.gaps))} s median, ${f1(mean(t.gaps))} mean; nobody firing for 10 s ${pct(t.quiet, t.play)} of the time`);
   if (G.isHill(mode)) {
@@ -210,11 +225,13 @@ for (const map of maps) {
     const t = tally();
     for (let r = 0; r < runs; r++) play(map, mode, r, t);
     report(`${G.MAP_NAMES[map]}, ${MODE_NAMES[mode]}`, t, mode);
+    for (const k of ['shots', 'hits', 'mates', 'tossed', 'fights', 'flips', 'matches'] as const) total[k] += t[k];
     for (let g = 0; g < G.GUNS.length; g++) { total.lives[g] += t.lives[g]; total.splats[g] += t.splats[g]; total.outs[g] += t.outs[g]; total.alive[g] += t.alive[g]; t.bands[g].forEach((n, i) => total.bands[g][i] += n); total.dist[g].push(...t.dist[g]); }
   }
 }
 if (maps.length * modes.length > 1) {
   console.log('\nAll guns over everything above');
+  console.log(`  robots hit with ${pct(total.hits, total.shots)} of ${total.shots} shots, ${total.mates} on teammates; ${f1(total.tossed / total.matches)} grenades a match; ${pct(total.flips, total.fights)} of ${total.fights} fights on a foe lost within the second`);
   for (let g = 0; g < G.GUNS.length; g++) if (total.lives[g])
     console.log(`  ${NAMES[g].padEnd(12)}${pad(total.lives[g], 6)} lives${pad(total.splats[g], 7)} splats${pad(f2(total.splats[g] / total.lives[g]), 6)}/life${pad(f2(total.splats[g] / (total.alive[g] / SEC / 60)), 6)}/min  bands ${total.bands[g].join(' / ')}`);
 }

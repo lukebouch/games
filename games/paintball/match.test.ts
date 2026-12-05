@@ -631,12 +631,19 @@ test('a surprise is any map when robots fill it, and a large one without them on
   const on = (n: number, fill: number) => new Set(Array.from({ length: 80 }, (_, seed) => testMatch(paintball, n, { map: -1, fill }, { seed: seed + 1 }).m.map));
   assert.equal(on(1, 1).size, MAPS.length); assert.ok(G.LARGE.every(l => !on(2, 0).has(l)));
 });
-test('more people than the other maps fit play on a large map, and only those let them start', () => {
+test('more people than the other maps fit play on a map with room for them, and only those let them start', () => {
   const m = testMatch(paintball, 9, { map: -1 }).m;
-  assert.ok(G.LARGE.includes(m.map)); assert.equal(m.seats.people.length, 9);
+  assert.ok(G.SEATS[m.map] >= 9); assert.equal(m.seats.people.length, 9);
+  assert.ok(G.LARGE.includes(testMatch(paintball, 17, { map: -1 }).m.map));
   const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
   for (const map of G.LARGE) assert.equal(fits({ map }), 24); assert.equal(fits({ map: -1 }), 24);
   assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], teams: 0 }), 8);
+  const hotel = G.MAP_NAMES.indexOf('Grand Hotel');
+  assert.equal(fits({ map: hotel }), 16); assert.equal(fits({ map: hotel, teams: 0 }), 8);
+});
+test('the Grand Hotel seats two teams of eight, evenly', () => {
+  const m = testMatch(paintball, 1, { map: G.MAP_NAMES.indexOf('Grand Hotel'), fill: 3, mode: G.TEAM_BATTLE }).m;
+  assert.deepEqual([0, 1].map(s => m.players.filter(p => p.team === s).length), [8, 8]);
 });
 
 // ---- Elimination

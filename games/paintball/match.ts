@@ -72,7 +72,7 @@ const make = (id: number, color: number): Player => ({ id, color, bot: '', team:
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
-  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(m => people <= G.mostFor(m.large, s.mode));
+  const fits = MAPS.map((m, i) => ({ i, large: isLarge(m.level) })).filter(m => people <= G.mostFor(G.SEATS[m.i], s.mode));
   const some = s.fill ? fits : fits.filter(m => !m.large).length ? fits.filter(m => !m.large) : fits;
   return some[Math.floor(rnd() * some.length)].i;
 }
@@ -132,7 +132,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);
     const first = rnd() < 0.5 ? 0 : 1;
-    const robots = G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, isLarge(this.world));
+    const robots = G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, G.SEATS[this.map] ?? G.MOST);
     this.roam = who.length === 1 && !robots;
     if (this.teams) who.forEach((p, i) => { p.team = (order.indexOf(i) + first) % 2; });
     const names = [...G.ROBOTS];
@@ -175,7 +175,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven. */
   private seat(): Player | undefined {
     const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, even = this.teams && n(0) === n(1);
-    if (this.players.length < G.mostFor(isLarge(this.world), this.settings.mode) && !even) return;
+    if (this.players.length < G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode) && !even) return;
     const { people, robots } = this.seats;
     return ranked(robots, ...(this.teams ? [(p: Player) => n(p.team), (p: Player) => -n(p.team, people)] : []), p => -p.splats)[0];
   }

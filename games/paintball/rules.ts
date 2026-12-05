@@ -10,11 +10,15 @@ export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Cr
 export const LARGE = [3, 5, 6, 7];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
+/** Maps not large that seat more than MOST with teams, and how many. */
+const ROOMY: Record<number, number> = { 8: 16 };
+/** How many each map seats with teams, in the order of MAP_NAMES. */
+export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : ROOMY[i] ?? MOST);
 export const SETTINGS = {
   /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
   mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },
   teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
-  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => LARGE.includes(i) ? [i, n] : [i, n, MOST])] },
+  map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => SEATS[i] < MOST_LARGE ? [i, n, SEATS[i]] : [i, n])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
   /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
@@ -46,8 +50,8 @@ export const isElimination = (mode: number) => mode === ELIMINATION || mode === 
 export const isHill = (mode: number) => mode === CAPTURE_HILL || mode === KING_HILL;
 export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
 
-/** How many may play on a map, large or not. */
-export const mostFor = (large: boolean, mode: number) => (large && isTeams(mode) ? MOST_LARGE : MOST);
+/** How many may play on a map that seats `seats` with teams (see SEATS), in a mode. */
+export const mostFor = (seats: number, mode: number) => (isTeams(mode) ? seats : MOST);
 /** The `fill` options after None, as a level names them. */
 export const FILLS = ['few', 'normal', 'lots'] as const;
 /** How many players, robots included, a map wants for each `fill`. */
@@ -55,8 +59,8 @@ export type Crowds = Record<(typeof FILLS)[number], number>;
 /** For a level that doesn't say. */
 export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
 /** How many robots play when a match starts with this many people, on a map that wants these crowds. */
-export const robotsFor = (s: Settings, people: number, crowds: Crowds, large: boolean) =>
-  s.fill > 0 ? Math.max(0, Math.min(mostFor(large, s.mode), crowds[FILLS[s.fill - 1]]) - people) : 0;
+export const robotsFor = (s: Settings, people: number, crowds: Crowds, seats: number) =>
+  s.fill > 0 ? Math.max(0, Math.min(mostFor(seats, s.mode), crowds[FILLS[s.fill - 1]]) - people) : 0;
 /** Robots have ids from -1 down. */
 export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair', 'Lemonade', 'Picnic', 'Wheelbarrow', 'Marmalade', 'Hammock', 'Crumpet', 'Kettle', 'Thimble', 'Gravel', 'Parsnip', 'Doormat', 'Trellis', 'Custard', 'Bobbin', 'Wicket', 'Turnip', 'Lantern', 'Pickle', 'Teapot'];
 

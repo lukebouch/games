@@ -33,7 +33,7 @@ test('how many robots play', () => {
   const s = G.defaults();
   assert.equal(paintball.info.players[0], 1);
   for (const [fill, n, want] of [[1, 1, 1], [2, 1, 5], [2, 2, 4], [2, 5, 1], [0, 1, 0], [3, 1, 7], [3, 5, 3], [3, 8, 0]]) {
-    assert.equal(G.robotsFor({ ...s, fill }, n, G.CROWDS, false), want);
+    assert.equal(G.robotsFor({ ...s, fill }, n, G.CROWDS, G.MOST), want);
     const t = setup(n, { fill });
     assert.equal(t.robots().length, want);
     const v = t.m.view();
@@ -44,10 +44,11 @@ test('how many robots play', () => {
   }
   // Each map says how full it wants to be, but no more than it seats.
   const large = { few: 6, normal: 12, lots: 24 };
-  assert.equal(G.robotsFor({ ...s, fill: 2 }, 1, large, true), 11);
-  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, true), 23);
-  assert.equal(G.robotsFor({ ...s, fill: 3, mode: G.FREE_FOR_ALL }, 1, large, true), 7);
-  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, false), 7);
+  assert.equal(G.robotsFor({ ...s, fill: 2 }, 1, large, G.MOST_LARGE), 11);
+  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, G.MOST_LARGE), 23);
+  assert.equal(G.robotsFor({ ...s, fill: 3, mode: G.FREE_FOR_ALL }, 1, large, G.MOST_LARGE), 7);
+  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, 16), 15);
+  assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, G.MOST), 7);
 });
 
 test('alone with robots: splat one, be splatted, win, lose and go again', async () => {

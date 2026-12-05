@@ -859,8 +859,10 @@ export class Robot {
     if (!o?.alive) return -1;
     const q = o.body, a = o.yaw, s = this.id % 2 ? 2 : -2, n = c.guide!.nav, i = nodeAt(n, q.x + Math.sin(a) * 3 + Math.cos(a) * s, q.y, q.z + Math.cos(a) * 3 - Math.sin(a) * s, 2);
     pl.face = a - Math.sign(s) * 0.9;
-    this.loiter = G.ticks(this.r(0.3, 1.2));
-    return i >= 0 && c.guide!.good[i] ? i : c.node(q);
+    // They stop with them, but keep up while they are on the move.
+    const to = i >= 0 && c.guide!.good[i] ? i : c.node(q), b = p.body;
+    this.loiter = Math.hypot(q.vx, q.vz) < 1 && Math.hypot(n.x[to] - b.x, n.z[to] - b.z) < 3 ? G.ticks(this.r(0.3, 1.2)) : 0;
+    return to;
   }
   private push(f: Feet) { f.stop(); this.rumour = null; this.loiter = 0; this.shake = 30; this.side = this.r(-1, 1); this.glanceYaw = this.hand.yaw + this.r(-Math.PI, Math.PI); }
   /** Along the way ahead, or null when not going anywhere. */

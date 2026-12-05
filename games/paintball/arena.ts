@@ -19,7 +19,7 @@ import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, overlaps, sees, type World } from './world.ts';
+import { baseAt, cast, liftAt, overlaps, sees, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -962,7 +962,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       mark(i, x, y + (f.by ? 3.2 : 2.9), z, G.TEAM_COLORS[i], f.state === 'carried' ? 'Taken ' : f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '');
     }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: alive && device() === 'keys' && pickable() && !input.picking && !input.menu ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: alive && device() === 'keys' && pickable() && !input.picking && !input.menu ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

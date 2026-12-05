@@ -24,6 +24,8 @@ export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; so
 export const CAP = 0.35, BEDROCK = -8;
 /** The space you climb in: just in front of the rungs, which face along (nx, nz). Walk at them to climb. `y1` is the top floor. */
 export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; nx: number; nz: number };
+/** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */
+export type Lift = { x0: number; z0: number; x1: number; z1: number; stops: number[] };
 /** `y` is the surface. */
 export type Water = { x0: number; z0: number; x1: number; z1: number; y: number };
 /** `night` is a lantern, lit only then. */
@@ -45,7 +47,7 @@ export type Palette = { sky: string; fog: string; ground: string; sun: string; h
 export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: { x: number; y: number; z: number; k: number }[]; land?: Surroundings; ground: readonly [string, string] };
 export type WorldData = {
   name: string; w: number; d: number;
-  terrain: Terrain; boxes: Box[]; ladders: Ladder[]; water: Water[]; lamps: Lamp[]; flags: Flag[];
+  terrain: Terrain; boxes: Box[]; ladders: Ladder[]; /** Left out where there are none. */ lifts?: Lift[]; water: Water[]; lamps: Lamp[]; flags: Flag[];
   zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
@@ -187,6 +189,13 @@ export function ladderAt(w: World, x: number, y: number, z: number, half: number
   }
   return null;
 }
+/** The elevator these feet are in, if any. */
+export function liftAt(w: World, x: number, y: number, z: number): Lift | null {
+  if (w.lifts) for (const l of w.lifts) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && y > l.stops[0] - 0.4 && y < l.stops[l.stops.length - 1] + 0.6) return l;
+  return null;
+}
+/** The stop nearest a height. */
+export const stopNear = (l: Lift, y: number) => l.stops.reduce((a, s) => Math.abs(s - y) < Math.abs(a - y) ? s : a);
 /** How deep the water is at these feet. */
 export function wadeDepth(w: World, x: number, y: number, z: number): number {
   for (const q of w.water) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && y < q.y && groundAt(w, x, z) < q.y && y > q.y - 1.5) return q.y - y;

@@ -1,12 +1,12 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, isLarge, type Ladder, lieAt, overlaps, type World } from './world.ts';
+import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
-export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap';
-const MOVES: Move[] = ['walk', 'jump', 'drop', 'ladder', 'leap'];
-const WALK = 0, HOP = 1, DROP = 2, LADDER = 3, LEAP = 4;
+export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
+const MOVES: Move[] = ['walk', 'jump', 'drop', 'ladder', 'leap', 'lift'];
+const WALK = 0, HOP = 1, DROP = 2, LADDER = 3, LEAP = 4, LIFT = 5;
 /** Standing places on a grid, and the ways between them: those out of i are to[first[i]] to to[first[i + 1] - 1]. */
 export type Nav = {
   world: World; cell: number; nx: number; nz: number;
@@ -39,6 +39,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
         if (x - R < b[o + 3] - E && x + R > b[o] + E && z - R < b[o + 5] - E && z + R > b[o + 2] + E) put(b[o + 4], !!w.boxes[q].off);
       }
     }
+    // In an elevator, every stop is somewhere to stand.
+    for (const l of w.lifts ?? []) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) for (const y of l.stops) put(y, false);
     for (const [y, o] of [...tops].sort((p, q) => p[0] - q[0])) {
       const tall = fits(w, x, y, z);
       if (!tall && !fits(w, x, y, z, G.LOW)) continue;
@@ -56,7 +58,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
     if (a % 16 === 15) yield;
     first[a] = to.length;
     const link = (t: number, k: number, c: number, d: boolean, l = -1) => { to.push(t); kind.push(k); cost.push(c); via.push(l); duck.push(d || low[a] || low[t] ? 1 : 0); };
-    const x = X[a], y = Y[a], z = Z[a], i = Math.round((x - ox) / cell), k = Math.round((z - oz) / cell), up = fits(w, x, y + G.STEP_UP, z, G.LOW), hop = (low[a] ? false : fits(w, x, y + G.JUMP_UP, z, G.LOW));
+    const x = X[a], y = Y[a], z = Z[a], i = Math.round((x - ox) / cell), k = Math.round((z - oz) / cell), up = fits(w, x, y + G.STEP_UP, z, G.LOW), lift = liftAt(w, x, y, z), hop = (low[a] || lift ? false : fits(w, x, y + G.JUMP_UP, z, G.LOW));
     for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) {
       if (!di && !dk || i + di < 0 || k + dk < 0 || i + di >= nx || k + dk >= nz) continue;
       const c = (k + dk) * nx + i + di, diag = di && dk, len = cell * (diag ? Math.SQRT2 : 1), bx = ox + (i + di) * cell, bz = oz + (k + dk) * cell;
@@ -64,6 +66,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
       for (let q = column[c + 1] - 1; q >= column[c]; q--) {
         const dy = Y[q] - y, slow = low[a] || low[q] ? 2 : 1;
         if (dy > G.JUMP_UP) continue;
+        // Nobody falls in an elevator, or drops into one: it holds them at its stops.
+        if ((lift || liftAt(w, X[q], Y[q], Z[q])) && Math.abs(dy) > G.STEP_UP + E) continue;
         const go = (h: number) => {
           if (Math.abs(dy) <= G.STEP_UP + E) {
             const t = Math.max(y, Y[q]), s = y + G.STEP_UP;
@@ -82,7 +86,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
         }
       }
       // Off an edge at a run. Only counted when looking for places nobody can get back from.
-      if (diag || level || low[a] || !hop) continue;
+      if (diag || level || low[a] || !hop || lift) continue;
       for (let m = 2; m * cell <= 3.5; m++) {
         const ci = i + di * m, ck = k + dk * m;
         if (ci < 0 || ck < 0 || ci >= nx || ck >= nz || !clear(x, z, ox + ci * cell, oz + ck * cell, y + G.JUMP_UP, y + G.JUMP_UP + G.LOW)) break;
@@ -90,6 +94,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
         for (let q = column[cc + 1] - 1; q >= column[cc]; q--) if (Y[q] <= y + G.JUMP_UP && clear(X[q], Z[q], X[q], Z[q], Y[q], Math.max(y, Y[q]) + G.LOW)) { link(q, LEAP, m * cell * 3 + 2, true); break; }
       }
     }
+    // Up or down an elevator to its other stops, from right where they stand.
+    if (lift) for (let q = column[k * nx + i]; q < column[k * nx + i + 1]; q++) if (q !== a && lift.stops.includes(Y[q]) && y !== Y[q]) link(q, LIFT, liftCost(y, Y[q]), false);
     for (let l = 0; l < w.ladders.length; l++) {
       const q = w.ladders[l];
       if (low[a] || y > q.y1 - G.STEP_UP || y < q.y0 - 0.6 || Math.abs(x - (q.x0 + q.x1) / 2) > 0.8 || Math.abs(z - (q.z0 + q.z1) / 2) > 0.8) continue;
@@ -107,6 +113,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   const Via = new Int32Array(via); yield;
   return { world, cell, nx, nz, ...spot, column, first, to: To, kind: Kind, cost: Cost, via: Via, duck: new Uint8Array(duck) };
 }
+/** What going between two stops costs, as the distance a runner covers in the time, and a little for the wait. */
+const liftCost = (a: number, b: number) => Math.abs(b - a) / G.LIFT * G.RUN + 2;
 /** Where a body stands against the rungs. */
 const foot = (l: Ladder): [number, number] => [l.nx > 0 ? l.x0 + R + 0.005 : l.nx < 0 ? l.x1 - R - 0.005 : (l.x0 + l.x1) / 2, l.nz > 0 ? l.z0 + R + 0.005 : l.nz < 0 ? l.z1 - R - 0.005 : (l.z0 + l.z1) / 2];
 function ladderTop(w: World, l: Ladder, X: number[], Y: number[], Z: number[], low: number[]) {
@@ -360,6 +368,8 @@ export class Walker {
       const [fx, fz] = foot(rung), off = rung.nx ? Math.abs(b.z - fz) : Math.abs(b.x - fx);
       tx = fx - (off < 0.15 ? rung.nx : 0); tz = fz - (off < 0.15 ? rung.nz : 0);
     }
+    // In an elevator: up or down until level with the floor wanted, and there it stops by itself.
+    if (t.by === 'lift') buttons |= b.y < t.y - 0.05 ? K.JUMP : b.y > t.y + 0.05 ? K.CROUCH : 0;
     const down = t.by === 'drop' && b.y > t.y + 0.1;
     if (down && b.climb) { buttons |= K.CROUCH; tx = b.x; tz = b.z; }
     else if (down && b.ground) { tx += Math.sign(Math.round((t.x - this.last.x) * 4)) * 0.2; tz += Math.sign(Math.round((t.z - this.last.z) * 4)) * 0.2; }

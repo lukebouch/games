@@ -51,6 +51,8 @@ export type State = {
   scores: boolean;
   /** In a base. */
   safe: boolean;
+  /** In an elevator. */
+  lift: boolean;
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** Which key puts up the guns, while there is a choice and they aren't up. */
@@ -261,7 +263,7 @@ export class Hud {
       text(this.count, s.reload > 0 ? '…' : String(s.ammo));
       this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
     }
-    this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : null);
+    this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.

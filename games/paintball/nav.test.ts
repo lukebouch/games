@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as N from './nav.ts';
 import * as P from './physics.ts';
+import * as K from './protocol.ts';
 import { Kit, win } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { testYard } from './maps/test-yard.ts';
@@ -83,4 +84,22 @@ test('on foot a way goes straight where it can, keeps off walls, and a walker on
   // Round the near end of the wall, with room to spare.
   const best = 2 * Math.hypot(4, 2 + G.HALF);
   assert.ok(went < best * 1.2, `walked ${went.toFixed(1)} m where ${best.toFixed(1)} would do`);
+});
+
+test('an elevator carries you up while you jump and down while you crouch, stops at its floors, and a walker takes it', () => {
+  // A 2 m shaft at the middle with a floor 3 up on its east, open to it.
+  const w = make(k => { k.box(11, 0.2, 24, '#fff', 6.5, 2.8, 0); k.lift(-1, -1, 1, 1, [0, 3]); });
+  const b = P.newBody(0, 0, 0), go = (b0: number, n = 60) => { for (let t = 0; t < n; t++) P.step(w, b, { ...K.IDLE, b: b0 }); };
+  go(K.JUMP);
+  assert.equal(b.y, 3, "up"); assert.ok(b.ground, "stands");
+  go(K.CROUCH, 20);
+  assert.ok(b.y > 0 && b.y < 3 && !b.ground, `down ${b.y}`);
+  // Let go between floors and it settles at the nearest.
+  go(0);
+  assert.ok([0, 3].includes(b.y), String(b.y));
+  const walker = new N.Walker(N.buildNav(w)), r = P.newBody(-10, 0, -10);
+  assert.ok(walker.go(r, 6, 3, 0), "a way");
+  assert.ok(walker.ways.some(q => q.by === "lift"), "by lift");
+  for (let t = 0; t < 60 * 20 && !walker.arrived; t++) P.step(w, r, walker.control(r));
+  assert.ok(walker.arrived && Math.abs(r.y - 3) < 0.01 && r.x > 2, `${r.x}, ${r.y}, ${r.z}`);
 });

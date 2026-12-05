@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { crosses, groundAt, ladderAt, overlaps, segment, slide, wadeDepth, type World } from './world.ts';
+import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
@@ -67,24 +67,30 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   if (len > 1) { side /= len; fwd /= len; }
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
-  const speed = (b.crouch ? b.ground ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
-  if (b.ground || b.climb || len) {
-    const a = (b.ground || b.climb ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
+  const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
+  const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
+  if (held || len) {
+    const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
   }
 
-  const l = ladderAt(w, b.x, b.y, b.z, R), into = l ? -(dx * l.nx + dz * l.nz) : 0, was = b.ground;
+  const l = lift ? null : ladderAt(w, b.x, b.y, b.z, R), into = l ? -(dx * l.nx + dz * l.nz) : 0, was = b.ground;
   let jumped = false;
   b.climb = false;
-  if (l && into > 0.3) { b.climb = true; b.vy = G.CLIMB; }
+  if (lift) {
+    // Carried up or down, or else to the nearest floor, and no faster than the elevator goes.
+    const to = k.b & K.JUMP ? lift.stops[lift.stops.length - 1] : crouch ? lift.stops[0] : stopNear(lift, b.y);
+    b.vy = Math.max(-G.LIFT, Math.min(G.LIFT, (to - b.y) / TICK));
+  }
+  else if (l && into > 0.3) { b.climb = true; b.vy = G.CLIMB; }
   else if (l && !was && (into > -0.3 || crouch)) {
     b.climb = true;
     if (k.b & K.JUMP) { b.climb = false; b.vx = l.nx * 4; b.vz = l.nz * 4; b.vy = G.JUMP * 0.6; }
     else b.vy = crouch ? -G.CLIMB : 0;
   } else if (was && k.b & K.JUMP) { b.vy = G.JUMP; jumped = true; }
-  if (!b.climb) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
+  if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
-  const steps = was && !jumped || b.climb;
+  const steps = was && !jumped || b.climb || !!lift;
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   const ex = w.w / 2 - G.EDGE, ez = w.d / 2 - G.EDGE;
@@ -95,12 +101,14 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   b.y += got;
   b.ground = dy < 0 && got !== dy;
   if (got !== dy) b.vy = 0;
-  if (was && !jumped && !b.ground && !b.climb) {
+  if (was && !jumped && !b.ground && !b.climb && !lift) {
     // Keep to the floor going down stairs.
     const reach = -G.STEP_UP - 0.01, d = move(w, b, 1, reach, h);
     if (d !== reach) { b.y += d; b.vy = 0; b.ground = true; }
   }
   if (b.ground) b.climb = false;
+  // Standing still at a stop is standing on a floor.
+  if (lift && liftAt(w, b.x, b.y, b.z) === lift && Math.abs(b.y - stopNear(lift, b.y)) < 1e-6) { b.y = stopNear(lift, b.y); b.vy = 0; b.ground = true; }
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
 }
 

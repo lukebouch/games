@@ -5,7 +5,7 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town'];
+export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Grand Hotel'];
 /** Which of them are for large teams. */
 export const LARGE = [3, 5, 6, 7];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
@@ -91,6 +91,8 @@ export const GUESS_AHEAD = 0.1;
 export const HALF = 0.3, TALL = 1.8, LOW = 1.2, EYE = 1.65, EYE_LOW = 1.05;
 /** TUCK is crouching off the ground, which a jump up into a crawl space needs. */
 export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
+/** How fast an elevator carries you, in metres a second. */
+export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */

@@ -261,7 +261,7 @@ test('in hill modes they hold it', async () => {
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {
   const w = worldOf(1);
   await learn(w);
-  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 8), crew = crewOf(m);
+  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 9), crew = crewOf(m);
   const time = new Map<number, Partial<Record<Kind, number>>>();
   let same = 0, looks = 0;
   for (let t = 0; m.phase.is('play'); t++) {

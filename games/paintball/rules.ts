@@ -129,7 +129,7 @@ export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);
-export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 8;
+export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 12;
 /** How far a sentry sees, how far it turns to either side (so 40 degrees in all), and how fast. */
 export const SENTRY_RANGE = 20, SENTRY_ARC = 20 * Math.PI / 180, SENTRY_TURN = 2.5, SENTRY_FIRE = ticks(0.4), SENTRY_SPREAD = 0.008;
 /** How long a sentry lasts, unless its owner leaves, and how long before its end it blinks. */

@@ -158,11 +158,33 @@ export class Robot {
   private pin = 0;
   /** When they last told their teammates about each foe. */
   private called = new Map<number, number>();
+  /** Which part of `tick` decided their last move: a flinch, something in hand, a fight, or between fights. */
+  doing: 'flinch' | 'use' | 'fight' | 'wander' = 'wander';
   constructor(c: Crew, id: number) {
     this.c = c; this.id = id;
     const t = this.temper = temperOf(c.rnd, c.deal()), s = this.skill = skillOf(c.skill, t);
     // Snappier with a quicker head, and steadier ones overshoot less.
     this.hand = new Hand(s.turn, (9 + 9 * t.quick) * Math.sqrt(s.turn / SKILLS[1].turn), 0.45 + 0.4 * t.steady);
+  }
+  /**
+   * What they are about, for the match's journal (journal.ts). `mind` is what they decided, and a change to it is worth a line;
+   * the rest is how they feel and what they think they know, which changes all the time.
+   */
+  facts() {
+    const r = (n: number) => Math.round(n * 100) / 100, pl = this.plan, tr = this.trace, act = this.act;
+    return {
+      mind: {
+        doing: this.doing, plan: pl?.kind ?? null, foe: this.foe || null, errand: this.errand?.what ?? null,
+        ...(pl && { to: [r(pl.to.x), r(pl.to.y), r(pl.to.z)], holding: this.waiting }),
+        ...(this.doing === 'flinch' && { flee: this.flee }), ...(act && { item: act.item }), ...(this.duck && { ducking: true }),
+      },
+      feel: {
+        daring: r(daring(this.temper, this.mood)), shaken: r(this.mood.shaken), sore: r(this.mood.sore), hot: r(this.mood.hot), tilt: r(this.mood.tilt),
+        ...(tr && { chasing: { id: tr.id, at: [r(tr.x), r(tr.y), r(tr.z)], sure: r(tr.sure), felt: !!tr.felt } }),
+        ...(this.rumour && { rumour: [r(this.rumour.x), r(this.rumour.y), r(this.rumour.z)] }),
+        ...(this.many && { seen: this.many }), ...(this.nest && { sentry: true }),
+      },
+    };
   }
   /** How ready they are to push just now. */
   daring(_: Player) { return daring(this.temper, this.mood); }
@@ -381,6 +403,7 @@ export class Robot {
     if (a0 && foe?.alive && !a0.done && (a0.item === G.SENTRY || Math.hypot(foe.body.x - b.x, foe.body.z - b.z) < 12)) { this.act = null; this.swap = G.ticks(this.r(0.2, 0.45)); }
     if (this.swap > 0) this.swap--;
     let k: K.Control;
+    this.doing = this.startle > 0 ? 'flinch' : this.act ? 'use' : foe?.alive ? 'fight' : 'wander';
     if (this.startle > 0) k = this.flinch(p);
     else if (this.act) { k = this.use(p); this.still = 0; this.was = { ...b }; }
     else if (foe?.alive) { k = this.fight(p, foe); this.still = 0; this.was = { ...b }; }
@@ -791,6 +814,8 @@ export class Crew {
   }
   /** The sort of player a robot is, once it has played. */
   style(p: Player) { return this.robots.get(p.id)?.temper.style; }
+  /** What a robot that has played is like and about, for the match's journal. */
+  about(p: Player) { return this.robots.get(p.id); }
   hear(o: Player) {
     for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < EARSHOT) this.robot(p).hear(p, o.body);
   }

@@ -13,6 +13,7 @@ import { HomeTip } from './home.tsx';
 import type { Session } from './session.ts';
 import type { Talk, Voice } from './voice.ts';
 import { CastTv } from './tv.tsx';
+import { Journal } from './match.tsx';
 
 /** What the lobby draws from. Its parts are only drawn once there is a room. */
 type In = { s: Session; room: RoomView };
@@ -176,7 +177,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
         </div>
         {host && why && <p id="why" role="status">{why}</p>}
       </div>
-      <div id="more"><button id="learn" onClick={learn}>How to play</button>{g.extra && <button id="extra" title="Opens in a new tab" onClick={() => window.open(g.extra!.href, '_blank', 'noopener')}>{g.extra.label}</button>}</div>
+      <div id="more"><button id="learn" onClick={learn}>How to play</button><Journal room={room} />{g.extra && <button id="extra" title="Opens in a new tab" onClick={() => window.open(g.extra!.href, '_blank', 'noopener')}>{g.extra.label}</button>}</div>
     </div>
     <dialog id="rules" ref={box} aria-labelledby="ruleshead" onPointerDown={outside} onClose={() => { flush.current(); setOpen(false); }}>
       {g.showcase && <Showcase s={s} room={room} g={g} open={open} flush={flush} />}

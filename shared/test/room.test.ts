@@ -26,6 +26,7 @@ class Fake implements Match {
   remove(id: number) { this.calls.push(['remove', id]); }
   view() { return { v: 1 }; }
   viewFor?: (id: number) => unknown;
+  journal() { return `journal of ${this.ctx.settings.size}\n`; }
   configure(s: unknown) { this.calls.push(['configure', s]); }
 }
 const fake = (id: string, players: [number, number]): ServerGame => ({
@@ -300,6 +301,22 @@ for (const game of games) test(`${game.info.name}: a spectator arriving mid-matc
   if (game.info.id === 'boom-party') assert.ok(view.map);
   if (game.info.id === 'pecking-order') assert.ok(view.strokes);
   if (game.info.id === 'night-shift') { assert.equal(own.role, 'spectator'); assert.deepEqual([own.posed, own.decoys, own.me], [undefined, undefined, undefined]); }
+});
+
+test('a match’s journal is kept when it ends or is ended, and offered until the next starts', () => {
+  const kept: [string, string][] = [];
+  const room = new Room('JRN', [fake('one', [1, 8])], undefined, undefined, (game, text) => { kept.push([game, text]); return `id${kept.length}`; });
+  const got: ServerMsg[] = [], a = room.join('Ann', 'ta', s => got.push(JSON.parse(s))) as Player;
+  const last = () => (got.findLast(m => m.t === 'room') as { room: RoomView }).room;
+  room.pick(a, 'one'); room.start(a); room.tick(); room.tick();
+  assert.equal(last().journal, undefined);
+  (room.match as Fake).result = 'Ann wins';
+  room.tick(); room.tick();
+  assert.deepEqual([kept, last().journal], [[['one', 'journal of 1\n']], 'id1']);
+  room.start(a); room.tick(); room.tick();
+  assert.equal(last().journal, undefined);
+  room.toSetup(a); room.tick(); room.tick();
+  assert.equal(last().journal, 'id2');
 });
 
 test('matches are written down as they start and end, without names', () => {

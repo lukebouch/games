@@ -61,6 +61,8 @@ export type RoomView = {
   spectators: number; matches: number; result: string | null; music: Cue[]; clock: number;
   /** Who has a seat in the match, while there is one. Anyone else in the room only watches it. */
   seated?: number[];
+  /** The id of the last match's journal, to download from /journals/<id>, until the next starts. Only for games that keep one. */
+  journal?: string;
 };
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =

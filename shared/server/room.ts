@@ -3,7 +3,7 @@ import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { Tracker } from '../delta.ts';
-import { quiet, type Log } from './log.ts';
+import { errorOf, quiet, type Log } from './log.ts';
 
 /** `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead. */
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean };
@@ -72,8 +72,12 @@ export class Room {
   /** The tick the match started on. */
   private began = 0;
   private log: Log;
-  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet) {
-    this.code = code; this.games = games; this.log = log; this.music = new Music(now); this.music.cue('lobby');
+  /** Keeps a match's journal once it is over, and gives its id. */
+  private keep: (game: string, text: string) => string;
+  /** The last match's journal, if it kept one. */
+  private journal: string | null = null;
+  constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => '') {
+    this.code = code; this.games = games; this.log = log; this.keep = keep; this.music = new Music(now); this.music.cue('lobby');
   }
 
   /** What is written down with anything that happens in it. Never anyone's name. */
@@ -168,7 +172,7 @@ export class Room {
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.sent = null;
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
-    this.phase = 'match'; this.matches++; this.began = this.ticks;
+    this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
     this.dirty = true;
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
@@ -193,7 +197,7 @@ export class Room {
   /** After a match, or partway through to end it early for everyone. */
   toSetup(p: Player) {
     if (p.id !== this.host || (this.phase !== 'match' && this.phase !== 'ended')) return;
-    if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); } // once ended, lobby music is already on
+    if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); this.write(); } // once ended, lobby music is already on
     this.phase = 'setup'; this.match = this.sent = null;
     this.dirty = true;
   }
@@ -238,9 +242,16 @@ export class Room {
 
     if (this.phase === 'match') {
       this.match!.tick();
-      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts()); }
+      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts()); this.write(); }
     }
     if (++this.ticks % 2 === 0) this.broadcast();
+  }
+
+  /** Keeps the match's journal, if it has one. */
+  private write() {
+    const text = this.match?.journal?.();
+    if (!text) return;
+    try { this.journal = this.keep(this.game!.info.id, text) || null; } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
   }
 
   private broadcast() {
@@ -252,6 +263,7 @@ export class Room {
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
           players: this.players.map(({ id, name, color, connected, voice, muted }) => ({ id, name, color, connected, ...(voice && { voice, muted }) })),
           ...(this.match && { seated: [...this.seated] }),
+          ...(this.journal && { journal: this.journal }),
         },
       } satisfies ServerMsg);
       for (const p of this.players) p.send?.(msg);

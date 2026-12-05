@@ -9,6 +9,8 @@ import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
 import { errorOf, log, who } from './log.ts';
+import { Journals } from './journals.ts';
+import { join } from 'node:path';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
@@ -16,7 +18,9 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.o
 const port = Number(process.env.PORT ?? 3000);
 const rooms = new Map<string, Room>();
 // A room stays open for a minute after its last player leaves, in case they come back.
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)));
+/** Matches' journals go beside the logs, or with none only stay in memory for a while. */
+const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id));
 const build = buildOf();
 
 const creator = new Map<Room, string>();
@@ -190,7 +194,7 @@ wss.on('connection', (ws, req) => {
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, games, undefined, log);
+        const made = new Room(code, games, undefined, log, (game, text) => journals.keep(game, text));
         rooms.set(code, made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });

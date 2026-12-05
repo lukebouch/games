@@ -18,6 +18,12 @@ export function Roster({ s, v, room, marks }: { s: Session; v: Voice; room: Room
     </li>;
   })}</>;
 }
+/** Downloads the last match's journal: everything that happened in it, to work out afterwards how robots played. */
+export function Journal({ room }: { room: RoomView }) {
+  const id = room.journal;
+  if (!id) return null;
+  return <button id="journal" title="Everything that happened in the match, as a file" onClick={() => { const a = document.createElement('a'); a.href = `/journals/${id}`; a.download = `${id}.jsonl`; a.click(); }}>Download match log</button>;
+}
 export function End({ s, room }: { s: Session; room: RoomView }) {
   const host = isHost({ room, id: s.id });
   return <>
@@ -27,5 +33,6 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
       <button id="again" onClick={() => s.send({ t: 'setup' })}>Change settings</button><button id="other" onClick={() => s.send({ t: 'pick', game: '' })}>Choose another game</button>
     </div>
     <p id="endwait" hidden={host}>Waiting for the host to choose what’s next</p>
+    <p id="endjournal"><Journal room={room} /></p>
   </>;
 }

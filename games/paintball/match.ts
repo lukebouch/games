@@ -7,6 +7,7 @@ import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
 import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
 import { Crew } from './robot.ts';
+import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, inCenter, inZone, isLarge, type World } from './world.ts';
@@ -109,6 +110,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** It started with someone alone and no robots, so there is nothing to forfeit. */
   readonly roam: boolean;
   private crew: Crew | null = null;
+  /** Everything that happens, for working out afterwards how robots played. */
+  private diary: Journal | null = null;
   private headline = '';
   private won: string[] = [];
   private events = new Events<K.GameEvent>();
@@ -146,6 +149,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       p.bot = names.splice(Math.floor(rnd() * names.length), 1)[0];
     }
     if (robots) this.crew = new Crew(this, rnd);
+    this.diary = new Journal(this, p => this.crew?.about(p));
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
     for (const i of order) this.spawn(this.players[i]);
     ctx.music.cue('skirmish', undefined, this.map);
@@ -154,7 +158,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** In the order they came. */
   get players() { return this.seats.list; }
   find(id: number) { return this.seats.find(id); }
-  private say(e: Fresh<K.GameEvent>) { this.events.must({ ...e, id: ++this.eventId } as K.GameEvent); }
+  private say(e: Fresh<K.GameEvent>) { const made = { ...e, id: ++this.eventId } as K.GameEvent; this.events.must(made); this.diary?.event(made); }
+  journal() { return this.diary?.text() ?? null; }
 
   join(id: number, color: number) {
     this.full = true;
@@ -165,8 +170,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seat) this.drop(seat);
       p = this.seats.newcomer(id, color);
       p.team = team;
+      this.diary?.note('join', p, seat);
       if (late) this.eliminate(p, 'late');
-    }
+    } else if (p.away) this.diary?.note('join', p);
     p.inbox.reset();
     p.away = false;
     // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
@@ -196,6 +202,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = this.find(id);
     if (!p) return;
     p.away = true; p.inbox.reset();
+    this.diary?.note('leave', p);
     this.flags?.drop(p);
     // Their body stands where it is for a while, so leaving is no way out of trouble.
     if (!this.phase.is('over')) this.holders();
@@ -203,6 +210,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   remove(id: number) {
     const p = this.find(id);
     if (!p) return;
+    this.diary?.note('remove', p);
     this.drop(p);
     if (this.phase.is('over')) return;
     this.holders();
@@ -238,6 +246,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.phase.is('ready')) { if (up) this.phase.enter('play', G.ticks(this.settings.minutes * 60)); }
     else if (this.phase.is('play')) this.play(shots, up);
     else if (up && !this.result) this.result = this.headline;
+    this.diary?.tick();
   }
   private run(p: Player, shots: Flying[]) {
     const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
@@ -485,6 +494,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.balls = []; this.nades = []; this.sentries = [];
     const won = this.won = this.winners();
     this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
+    this.diary?.end(this.headline, won);
     this.ctx.music.cue('lobby', this.ctx.music.cue('skirmishEnd', undefined, this.map).start + G.OVER);
   }
   /** By score, unless only one side is still here. In Elimination, whoever lasted longest. */

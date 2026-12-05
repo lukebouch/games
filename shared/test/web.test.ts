@@ -68,6 +68,15 @@ test('the server knows which build it serves, if any', () => {
   } finally { rmSync(top, { recursive: true }); }
   assert.equal(buildOf(new URL('file:///nowhere/at/all/')), '');
 });
+test('a match journal downloads as a file, and nothing else does', async () => {
+  const http = await web(new URL('file:///nowhere/at/all/'), undefined, undefined, async id => (id === 'here' ? '{"k":"match"}\n' : null));
+  http.listen(0); await once(http, 'listening');
+  try {
+    const port = (http.address() as AddressInfo).port, r = await get(port, '/journals/here.jsonl');
+    assert.deepEqual([r.code, r.headers['content-disposition'], r.headers['cache-control'], String(r.body)], [200, 'attachment; filename="here.jsonl"', 'no-store', '{"k":"match"}\n']);
+    assert.equal((await get(port, '/journals/gone')).code, 404);
+  } finally { http.close(); http.closeAllConnections(); }
+});
 test('tells the deploy, and only someone inside, how many are playing', async () => {
   const none = await web(new URL('file:///nowhere/at/all/')), some = await web(new URL('file:///nowhere/at/all/'), () => ({ rooms: 2, players: 5 }));
   for (const h of [none, some]) { h.listen(0, '127.0.0.1'); await once(h, 'listening'); }

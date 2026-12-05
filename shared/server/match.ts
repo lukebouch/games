@@ -28,6 +28,8 @@ export interface Match {
   viewFor?(id: number): unknown;
   /** The headline once the match is over. */
   readonly result: string | null;
+  /** Everything that happened, as JSON lines, to work out afterwards how it went. Asked for once, when it ends or is ended. */
+  journal?(): string | null;
 }
 /** `parse` turns untrusted input into what the match takes, or null to drop it. `wire` is how its views travel, if not as they are. */
 export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire };

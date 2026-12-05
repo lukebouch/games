@@ -1,4 +1,5 @@
-// How robots drive: pick someone, line up on their side, charge it, go round for another go, and stay out of the pit, the walls and the oil.
+// How robots drive: pick someone, come at their side rather than their nose, charge, back straight off and charge again, and stay out
+// of the pit, the walls and the oil.
 // They see only what everyone is sent, and press the same pedals as people. Also drives for anyone whose connection is down.
 import * as P from './physics.ts';
 import type { Arena } from './arenas.ts';
@@ -7,16 +8,17 @@ import { solids, surface } from './ground.ts';
 import { CROWN, type Control, type Driven } from './rules.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { angle, clamp, seeded } from '../../kit/math.ts';
+import { isRobot } from '../../kit/robots.ts';
 
 /** What a robot knows about the crown: who wears it, or where it lies. */
 export type Crown = { id: number; at: { x: number; y: number } | null };
 /** By skill: seconds between second thoughts about whom to go for, how well they lead a moving target, how hard they push the pedal,
  * whether they see a hit coming, how far they keep from the pit, how much they care that someone is nearly wrecked, how much
- * aim wanders, and how long they shove before going round for another go. */
+ * aim wanders, how long they shove before going round for another go, and how much they would rather hit a person than a robot. */
 const SKILL = [
-  { think: 0.9, lead: 0.3, gas: 0.72, dodge: 0, margin: 3.5, cruel: 0.8, wobble: 0.22, shove: 2.6 },
-  { think: 0.5, lead: 0.75, gas: 0.92, dodge: 0.35, margin: 6, cruel: 1.8, wobble: 0.08, shove: 2 },
-  { think: 0.25, lead: 1, gas: 1, dodge: 0.7, margin: 7, cruel: 2.8, wobble: 0.02, shove: 1.5 },
+  { think: 0.9, lead: 0.3, gas: 0.72, dodge: 0, margin: 3.5, cruel: 0.8, wobble: 0.22, shove: 2.6, people: 0.2 },
+  { think: 0.5, lead: 0.75, gas: 0.92, dodge: 0.35, margin: 6, cruel: 1.8, wobble: 0.08, shove: 2, people: 0.45 },
+  { think: 0.25, lead: 1, gas: 1, dodge: 0.7, margin: 7, cruel: 2.8, wobble: 0.02, shove: 1.5, people: 0.6 },
 ];
 /** How far ahead it looks for trouble, beyond what its speed carries it. */
 const LOOK = 4, LOOK_PER = 0.55;
@@ -26,6 +28,9 @@ export class Robot {
   private random: () => number;
   private target = 0;
   private plan = 0;
+  /** Seconds a charge has got no nearer, and someone it has just given up chasing. */
+  private gaining = 0;
+  private shun = 0;
   /** Seconds it has wanted to go and hasn't, and how long it has left of backing out. */
   private stuck = 0;
   private unstick = 0;
@@ -53,8 +58,10 @@ export class Robot {
   /** Somewhere to drive off to before turning to charge, and for how much longer. */
   private runup: { x: number; y: number; t: number } | null = null;
   private turning = 0;
+  /** Seconds before it may back round again. */
+  private rest = 0;
   private escape = 0;
-  /** How many times running it has tried to make room and failed. */
+  /** How many times running it has gone round someone's nose rather than hit them. */
   private boxed = 0;
   constructor(skill: number, seed: number) { this.skill = SKILL[clamp(skill, 0, 2)]; this.random = seeded(seed * 7919 + 13); }
 
@@ -64,7 +71,9 @@ export class Robot {
     if (rules.edge > 0 && Math.hypot(me.x, me.y) > rules.edge - 4.5) {
       const inward = Math.atan2(-me.y, -me.x), fwd = angle(inward - me.h);
       this.unstick = 0; this.backing = 0; this.turning = 0; this.escape = 0; this.runup = null; this.mode = 'hunt';
-      return Math.cos(fwd) >= 0 ? { dx: clamp(-fwd * 2.5, -1, 1), dy: -1, hb: false, horn: false } : { dx: clamp(angle(inward - me.h - Math.PI) * 2.5, -1, 1), dy: 1, hb: false, horn: false };
+      // Side-on, gently: flat out it slides round the edge rather than turning in.
+      const gas = Math.abs(Math.cos(fwd)) < 0.5 && Math.abs(P.speedOf(me)) > 4 ? 0.35 : 1;
+      return Math.cos(fwd) >= 0 ? { dx: clamp(-fwd * 2.5, -1, 1), dy: -gas, hb: false, horn: false } : { dx: clamp(angle(inward - me.h - Math.PI) * 2.5, -1, 1), dy: gas, hb: false, horn: false };
     }
     const k = this.drive(me, all, arena, rules, mode, crown);
     // Never drive or back off the edge of The Crumble: if the pit is close the way it is going, go the other way if that is clear, else stop.
@@ -88,26 +97,29 @@ export class Robot {
     // ---- squeezing out of a pile-up, straight out whichever end has the gap ----
     if (this.escape > 0) {
       this.escape -= TICK;
-      if (Math.abs(speed) > 1 || this.escape > 0.8) return { dx: this.way, dy: this.out, hb: false, horn: false };
+      if (Math.abs(speed) > 1 || this.escape > 0.5) return { dx: this.way, dy: this.out, hb: false, horn: false };
       this.escape = 0;
     }
     // ---- shoving with nothing to show for it: break off and go round for another go ----
     const touching = all.find(c => c.id !== me.id && c.on && dist(me, c) < 5.6);
     if (touching && Math.abs(speed) < 3) this.pushing += TICK; else this.pushing = Math.max(0, this.pushing - TICK);
-    if (touching && this.pushing > s.shove) this.clear(me, touching, arena, rules);
-    // ---- backing away from whoever it was tangled with ----
+    if (touching && this.pushing > s.shove) this.recoil(me, touching, arena, rules);
+    // ---- backing straight off whoever it was tangled with, still facing them, until there is room to come in fast ----
     if (this.backing > 0) {
       this.backing -= TICK; this.backed += TICK;
-      // Backed into something: give up and drive out forward instead.
-      if (this.backed > 0.4 && Math.abs(speed) < 0.4) this.backing = 0;
-      return { dx: 0, dy: rams ? -1 : 1, hb: false, horn: false };
+      const from = others.find(c => c.id === this.target);
+      // Backed into something, or far enough: stop and go again.
+      if (this.backed > 0.8 && Math.abs(speed) < 0.4) this.backing = 0;
+      if (from && this.backed > 0.3 && dist(me, from) > 12) this.backing = 0;
+      if (clearance(arena, rules, me.x, me.y, rams ? me.h : me.h + Math.PI, 3) < 1.2) this.backing = 0;
+      if (this.backing > 0) return { dx: 0, dy: rams ? -1 : 1, hb: false, horn: false };
     }
     // ---- whom to go for: rethought now and then, but never in the middle of a charge ----
     this.plan -= TICK;
     if (this.mode !== 'charge' && (this.plan <= 0 || !others.some(c => c.id === this.target))) {
       this.plan = s.think * (0.7 + this.random() * 0.6);
       this.aimOff = (this.random() - 0.5) * 2 * s.wobble * 4;
-      this.target = this.choose(me, others, mode, crown);
+      this.target = this.choose(me, others, mode, crown); this.shun = 0;
     }
     const foe = others.find(c => c.id === this.target);
     if (!foe && this.mode === 'charge') this.mode = 'hunt';
@@ -126,25 +138,33 @@ export class Robot {
       // Where it stands as they see it, and the side of them it is on.
       const a = angle(Math.atan2(me.y - foe.y, me.x - foe.x) - foe.h), side = Math.sin(a) >= 0 ? 1 : -1;
       const toFoe = Math.atan2(py - me.y, px - me.x), facing = Math.abs(angle(rams ? toFoe + Math.PI - me.h : toFoe - me.h));
+      const go = () => { this.mode = 'charge'; this.modeT = 0; charging = true; this.gaining = 0; };
       if (this.mode === 'charge') {
         charging = true;
-        // Hit, or missed and gone past, or taking too long: go round again.
-        if (d < 4.2 || this.modeT > 3.5 || (this.modeT > 0.6 && facing > 1.6)) { this.clear(me, foe, arena, rules); charging = false; }
-      } else if (chasing) {
-        this.mode = 'charge'; this.modeT = 0; charging = true;
-      } else if (d < 7 && this.boxed >= 3 && facing < 0.8) {
-        // Hemmed in, and has been for a while: no room for a run-up, so a short jab will have to do.
-        this.mode = 'charge'; this.modeT = 0; charging = true; this.boxed = 0;
-      } else if (d < 7) {
-        // Too close to get up any speed: make some room first.
-        this.clear(me, foe, arena, rules); this.boxed++;
-      } else {
-        // Line up on their side, back far enough to arrive fast, then go.
-        const [lx, ly] = this.launch(foe, px, py, side, clamp(d * 0.8, 10, 15), me, arena, rules);
-        const lined = Math.abs(Math.sin(a)) > 0.6 && d > 8 && d < 22, there = Math.hypot(me.x - lx, me.y - ly) < 5;
-        if ((lined || there) && facing < 0.7) { this.mode = 'charge'; this.modeT = 0; charging = true; this.boxed = 0; }
-        else if (there || lined) { tx = px; ty = py; }
-        else { tx = lx; ty = ly; }
+        // Hit: back off and come again. Missed and gone past, or taking too long: turn and come again.
+        // A hit is when it lands, not when it is near: a side is much closer to a car's middle than a nose is.
+        const closing = ((me.vx - foe.vx) * (foe.x - me.x) + (me.vy - foe.vy) * (foe.y - me.y)) / Math.max(d, 1e-6);
+        const landed = me.since < 0.15 && this.modeT > 0.15 && d < 6.5, smothered = d < 5 && closing < 1.5 && Math.abs(speed) < 3 && this.modeT > 0.5;
+        // Getting no nearer: they are faster, so find someone else.
+        this.gaining = closing > 0.5 || d < 8 ? 0 : this.gaining + TICK;
+        if (landed) this.boxed = 0;
+        if (landed || smothered) { this.recoil(me, foe, arena, rules); charging = false; }
+        else if (this.gaining > 1.2) { this.mode = 'hunt'; this.modeT = 0; charging = false; this.plan = 0; this.gaining = 0; this.shun = foe.id; }
+        else if (this.modeT > 4 || (this.modeT > 0.6 && facing > 1.6) || (d < 6 && facing > 0.9 && this.modeT > 0.5)) { this.mode = 'hunt'; this.modeT = 0; charging = false; }
+      } else if (chasing) go();
+      else {
+        // Their nose is a ram and shrugs a hit off; a door or a back end does not. In front of them, go round first.
+        const lined = Math.abs(Math.sin(a)) > 0.5, inFront = Math.cos(a) > 0.55 && !lined, keen = this.modeT > 3.5 || this.boxed >= 2;
+        if (d < 10) {
+          tx = px; ty = py;
+          if (inFront && !keen) {
+            // Nose to nose and too close to get round: back off to one side of them for a run at it.
+            this.runup = { ...this.ofSide(foe, side, 12, me, arena, rules), t: 2.5 }; this.mode = 'clear'; this.modeT = 0; this.boxed++;
+          } else if (facing < 0.9) go();
+          else if (facing > 1.4 && Math.abs(speed) < 4 && !rams && this.turning <= 0 && this.rest <= 0) this.turning = 1.2;
+        } else if (facing < 0.6 && (lined || (!inFront && d < 18) || keen)) go();
+        else if (!inFront && (lined || d < 18)) { tx = px; ty = py; }
+        else ({ x: tx, y: ty } = this.ofSide(foe, side, clamp(d * 0.7, 10, 14), me, arena, rules));
       }
       if (charging) {
         tx = px + Math.cos(foe.h) * this.aimOff; ty = py + Math.sin(foe.h) * this.aimOff;
@@ -187,12 +207,14 @@ export class Robot {
     let hb = false;
     if (!reverse && Math.abs(err) > 1.3 && speed > 9) { dy = 0.4; hb = Math.abs(err) > 2 && speed > 12; }
     if (!reverse && s.dodge > 0 && wall < speed * 0.9 && wall < foeAt - 2) dy = 0.6;
-    // Turn round by backing, and keep at it until pointing the right way, rather than go back and forth.
-    if (!reverse && Math.abs(err) > 2.4 && Math.abs(speed) < 3) this.turning = 2.5;
+    // Turn round by backing rather than go back and forth; but backing round is slow, so only for a while, then it drives the rest of the way.
+    this.rest -= TICK;
+    if (!reverse && Math.abs(err) > 2.4 && Math.abs(speed) < 3 && this.turning <= 0 && this.rest <= 0) this.turning = 1.8;
     if (this.turning > 0) {
       this.turning -= TICK;
-      if (reverse || Math.abs(err) < 1.2 || clearance(arena, rules, me.x, me.y, me.h + Math.PI, 3) < 2) this.turning = 0;
-      else { dy = 1; dx = -dx; hb = false; }
+      if (reverse || Math.abs(err) < 1.4 || clearance(arena, rules, me.x, me.y, me.h + Math.PI, 3) < 2) this.turning = 0;
+      else { dy = 1; dx = err > 0 ? 1 : -1; hb = false; }
+      if (this.turning <= 0) this.rest = 1.2;
     }
     if (reverse && Math.abs(err) > 2.4) { dy = -s.gas; dx = -dx; }
     // ---- nose against something and needing to turn: a three-point turn ----
@@ -221,11 +243,25 @@ export class Robot {
     const a = Math.atan2(me.y - py, me.x - px), room = Math.max(4, clearance(arena, rules, px, py, a, back + 3) - 3);
     return [px + Math.cos(a) * Math.min(back, room), py + Math.sin(a) * Math.min(back, room)];
   }
+  /** A spot out from one side of them, beside where they are heading. */
+  private ofSide(foe: Driven, side: number, back: number, me: Driven, arena: Arena, rules: P.Rules) {
+    const [x, y] = this.launch(foe, foe.x + foe.vx * 0.6, foe.y + foe.vy * 0.6, side, back, me, arena, rules);
+    return { x, y };
+  }
+  /** After a hit, backs straight off whoever it hit, still facing them, for a run back in: unless in a crowd, where it gets out of it. */
+  private recoil(me: Driven, from: Driven, arena: Arena, rules: P.Rules) {
+    if (this.all.filter(c => c.id !== me.id && P.alive(c) && dist(me, c) < 9).length >= 2) { this.clear(me, from, arena, rules); return; }
+    // Hemmed in behind, as in a narrow lane: drive off for a run-up instead.
+    const rams = noseCrush(me) > 0.5 || me.radiator < 0.35;
+    if (clearance(arena, rules, me.x, me.y, rams ? me.h : me.h + Math.PI, 10) < 7) { this.clear(me, from, arena, rules); this.target = from.id; return; }
+    this.mode = 'hunt'; this.modeT = 0; this.pushing = 0; this.target = from.id; this.plan = Math.max(this.plan, 0.8);
+    this.backing = 2.2; this.backed = 0;
+  }
   /** Goes off to open ground for a run-up, backing off first if it is facing whoever it was tangled with. */
   private clear(me: Driven, from: Driven, arena: Arena, rules: P.Rules) {
     this.mode = 'clear'; this.modeT = 0; this.pushing = 0;
     // In a crowd there is no room to be found nearby: get out of it, along whichever open line leads furthest from it.
-    const crowd = this.all.filter(c => c.id !== me.id && c.on && dist(me, c) < 9);
+    const crowd = this.all.filter(c => c.id !== me.id && P.alive(c) && dist(me, c) < 9);
     if (crowd.length >= 2) {
       // First get clear of it, nose or tail first, whichever end has the longest gap between them.
       let gap = -1;
@@ -238,7 +274,7 @@ export class Robot {
         }
         if (free > gap + 0.5) { gap = free; this.out = out; this.way = off === 0 ? 0 : (off > 0) === (out > 0) ? 1 : -1; }
       }
-      if (gap > 2) { this.escape = 1.6; this.backing = 0; }
+      if (gap > 2) { this.escape = 1.1; this.backing = 0; }
       const cx = crowd.reduce((a, c) => a + c.x, 0) / crowd.length, cy = crowd.reduce((a, c) => a + c.y, 0) / crowd.length;
       let best = { x: me.x, y: me.y, t: 0 }, score = -Infinity;
       for (let i = 0; i < 16; i++) {
@@ -254,7 +290,7 @@ export class Robot {
         // Straight ahead or straight back needs no turning in the crush.
         const v = Math.hypot(x - cx, y - cy) * 0.5 + Math.max(free, 0) * 1.5 + Math.abs(Math.cos(a - me.h)) * 4
           - (Math.hypot(x, y) > this.room(arena, rules) - 4 ? 6 : 0) + this.random() * 2;
-        if (v > score) { score = v; best = { x, y, t: 4 }; }
+        if (v > score) { score = v; best = { x, y, t: 1.5 }; }
       }
       this.runup = best;
     } else this.runup = this.roomToRun(me, from, arena, rules, this.all);
@@ -266,8 +302,9 @@ export class Robot {
   private choose(me: Driven, others: readonly Driven[], mode: number, crown: Crown) {
     let best = 0, score = -Infinity;
     for (const c of others) {
-      const d = dist(me, c), a = angle(Math.atan2(me.y - c.y, me.x - c.x) - c.h);
-      let v = -d / 25 + (1 - c.engine) * this.skill.cruel + Math.abs(Math.sin(a)) * 0.35 + (c.id === this.target ? 0.3 : 0) + this.random() * 0.25;
+      const d = dist(me, c), a = angle(Math.atan2(me.y - c.y, me.x - c.x) - c.h), turn = Math.abs(angle(Math.atan2(c.y - me.y, c.x - me.x) - me.h));
+      // Someone behind takes a while to get round to.
+      let v = -d / 18 - turn * 0.2 + (1 - c.engine) * this.skill.cruel + Math.abs(Math.sin(a)) * 0.35 + (c.id === this.target ? 0.6 : 0) + this.random() * 0.25;
       // A pile-up is no place to land a clean hit, and someone already lining them up is enough.
       for (const o of others) {
         if (o === c) continue;
@@ -277,6 +314,9 @@ export class Robot {
       // Someone round the other side of a wall or an island is a long way off, whatever the distance says.
       if (clearance(this.arena!, this.rules!, me.x, me.y, Math.atan2(c.y - me.y, c.x - me.x), d) < d - 3) v -= 0.8;
       if (mode === CROWN && c.id === crown.id) v += 2;
+      if (c.id === this.shun) v -= 1;
+      // People are who the show is for.
+      if (!isRobot(c.id)) v += this.skill.people;
       if (v > score) { score = v; best = c.id; }
     }
     return best;

@@ -223,15 +223,15 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     };
     const shown: Shown[] = ahead.trucks.filter(b => b.on).map(b => place(b, b.id, b.air)), W = place(ahead.wreck, WRECK, ahead.wreck.z > track.floor(ahead.wreck) + 0.3);
     const mine = shown.find(s => s.b.id === myId), focus = mine ?? shown.find(s => s.b.id === (watching || snap!.wreck.by)) ?? shown.find(s => s.b.id === snap!.wreck.by) ?? W, gapTo = Math.hypot(W.x - focus.x, W.y - focus.y);
-    // Look ahead along the way it's going, a little toward a wreck that's close, and from further up when fast.
+    // Keep whoever it follows in the middle, so there's as much road behind as ahead to see who's coming up; look a little toward a wreck that's close, and from further up when fast.
     const v = P.speed(focus.b), k = ease(3.2, dt), pull = mine && ahead.wreck.by !== myId && gapTo < 34 ? 0.16 * (1 - gapTo / 34) : 0;
-    const lx = focus.b.vx * 0.42 + Math.cos(focus.a) * 2.5 + (W.x - focus.x) * pull, ly = focus.b.vy * 0.42 + Math.sin(focus.a) * 2.5 + (W.y - focus.y) * pull;
+    const lx = focus.b.vx * 0.05 + (W.x - focus.x) * pull, ly = focus.b.vy * 0.05 + (W.y - focus.y) * pull;
     // Behind is where the way it faces points up the screen. It comes round gently, so a slide or a wobble doesn't swing the world about.
     const behind = focus.a - Math.PI / 2 + swing;
     if (!cam.set || Math.hypot(cam.x - cam.lx - focus.x, cam.y - cam.ly - focus.y) > 30) { cam = { x: focus.x + lx, y: focus.y + ly, z: focus.z, lx, ly, zoom: 1, set: true }; yaw = behind; }
     yaw = angle(yaw + angle(behind - yaw) * ease(dragging >= 0 ? 12 : 2.6, dt));
     cam.lx += (lx - cam.lx) * k; cam.ly += (ly - cam.ly) * k; cam.x = focus.x + cam.lx; cam.y = focus.y + cam.ly;
-    cam.z = glide(cam.z, track.height(focus.b.s), 4, dt); cam.zoom = glide(cam.zoom, 1.04 - Math.min(0.13, v * 0.0045), 1.5, dt);
+    cam.z = glide(cam.z, track.height(focus.b.s), 4, dt); cam.zoom = glide(cam.zoom, 0.8 - Math.min(0.1, v * 0.0035), 1.5, dt);
     hear(shown, W, focus, dt);
     const jolt = shake.step(dt, 1.6), eye = seen = V.look(w, h, cam.x + jolt.x, cam.y + jolt.y, cam.z, cam.zoom, yaw, pitch), s: V.Scene = { g, track, eye, now: n, t: ahead.t };
     V.paintGround(s);

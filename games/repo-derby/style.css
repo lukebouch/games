@@ -1,4 +1,6 @@
 [data-screen=game][data-game=repo-derby]{--bg:#5a3550;--text:#ffeed2;--deep:#3f2238;--card:#fff3dc;--card-ink:#33202a;--edge:#c98a55;--go:#ffd34d;--go-edge:#c08a1e;--go-ink:#33202a;background-image:repeating-linear-gradient(-45deg,#ffffff0a 0 18px,#0000 18px 36px)}
+/* The standings and who has the wreck are in the game, so it gets the whole width. */
+[data-game=repo-derby] #game{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:0 .5rem .4rem;gap:.2rem}[data-game=repo-derby] #game aside{display:none}[data-game=repo-derby] #hint{grid-row:2}[data-game=repo-derby] #bar{padding-block:.45rem}
 .rd-board,.rd-board canvas{position:absolute;inset:0}[data-game=repo-derby] #stage canvas{touch-action:none;border-radius:1rem;user-select:none;cursor:grab}[data-game=repo-derby] #stage canvas.rd-dragging{cursor:grabbing}[data-game=repo-derby] #banner{z-index:1}[data-game=repo-derby] #end{z-index:3}
 .rd-intro{inset:auto 0 60%;text-shadow:0 3px 0 #33202a,0 0 10px #33202a}.rd-intro b{display:block;font:clamp(2rem,6vw,4.4rem)/1 var(--display);text-shadow:0 5px 0 #33202a;margin-bottom:.25em}.rd-intro p{font-size:1.15rem;margin:0}
 .rd-box{top:.8rem;translate:-50% 0;max-height:calc(100% - 1.6rem);padding:1rem 1.4rem;text-wrap:wrap}

@@ -15,9 +15,9 @@ export function hud(g: CanvasRenderingContext2D, w: number, h: number, u: number
   const panel = (x: number, y: number, pw: number, ph: number) => rect(x, y, pw, ph, 14 * u, '#33202ae0', CREAM, 3.5);
   const dot = (x: number, y: number, r: number, c: string, edge = INK, lw = 2.5) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.strokeStyle = edge; g.lineWidth = lw * u; g.stroke(); };
 
-  /** The whole loop, turned the same way as the view. */
-  function map(c: T.Track, marks: { x: number; y: number; c: string; big: boolean }[], wreck: { x: number; y: number }, color: string, x: number, y: number, size: number) {
-    const turn = S.flat;
+  /** The whole loop, as seen from `eye`. */
+  function map(eye: S.Eye, c: T.Track, marks: { x: number; y: number; c: string; big: boolean }[], wreck: { x: number; y: number }, color: string, x: number, y: number, size: number) {
+    const turn = eye.flat;
     const pts = Array.from({ length: Math.ceil(c.n / 6) }, (_, i) => turn(c.X[i * 6], c.Y[i * 6]));
     const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1])), k = Math.min(size / (x1 - x0), (size * 0.78) / (y1 - y0)), pw = size + 34 * u, ph = size * 0.78 + 34 * u;
     panel(x, y, pw, ph);

@@ -1,4 +1,4 @@
-// Paints the world from above and to one side: a tilted camera that follows but never turns. Everything with height is solid boxes.
+// Paints the world from above and behind: a tilted camera that follows whoever it watches and turns as they do, and that the player can swing round. Everything with height is solid boxes.
 import * as P from './physics.ts';
 import * as T from './track.ts';
 import { COLORS } from '../../shared/protocol.ts';
@@ -14,29 +14,37 @@ export const LOOKS: Record<T.Theme, Look> = {
 };
 
 // ---- the camera ----
-const YAW = 0.32, SIN = 0.82, COS = Math.sqrt(1 - SIN * SIN), FAR = 80, cy = Math.cos(YAW), sy = Math.sin(YAW);
+/** Which way the camera faces and how steeply it looks down, unless the player turns it. */
+export const YAW = 0.32, PITCH = Math.asin(0.82);
+const FAR = 80;
 /** How much of the world is in view, in square metres. */
 const AREA = 62 * 44;
 export type Pt = { x: number; y: number; k: number };
-export type Eye = { w: number; h: number; x: number; y: number; z: number; k: number; at(x: number, y: number, z: number): Pt; depth(x: number, y: number): number; sees(x: number, y: number, pad: number): boolean };
-export function look(w: number, h: number, x: number, y: number, z: number, zoom = 1): Eye {
+export type Eye = {
+  w: number; h: number; x: number; y: number; z: number; k: number; yaw: number;
+  at(x: number, y: number, z: number): Pt; depth(x: number, y: number): number; sees(x: number, y: number, pad: number): boolean;
+  /** A spot on flat ground as it lies on screen, in metres. */
+  flat(x: number, y: number): readonly [number, number];
+  /** The way on the ground that a direction on screen points. */
+  onGround(sx: number, sdown: number): number;
+};
+export function look(w: number, h: number, x: number, y: number, z: number, zoom = 1, yaw = YAW, pitch = PITCH): Eye {
+  const SIN = Math.sin(pitch), COS = Math.cos(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const k = Math.sqrt((w * h) / AREA) * zoom, W = w / k / 2, H = h / k / 2 / SIN;
+  // How far ahead the top edge of the screen reaches, which grows as the camera looks further along the ground.
+  const top = (h / k / 2) * FAR / Math.max(1, SIN * FAR - (h / k / 2) * COS);
   return {
-    w, h, x, y, z, k,
+    w, h, x, y, z, k, yaw,
     at(px, py, pz) {
       const dx = px - x, dy = py - y, u = dx * cy + dy * sy, v = dy * cy - dx * sy, up = pz - z, s = (k * FAR) / Math.max(20, FAR + v * COS - up * SIN);
       return { x: w / 2 + u * s, y: h / 2 - (v * SIN + up * COS) * s, k: s };
     },
     depth: (px, py) => (py - y) * cy - (px - x) * sy,
-    sees(px, py, pad) { const dx = px - x, dy = py - y, v = dy * cy - dx * sy, far = 1 + Math.max(0, v) / FAR; return Math.abs(dx * cy + dy * sy) < W * far + pad + 2 && v < H * 1.4 + pad + 2 && v > -H - pad - 4; },
+    sees(px, py, pad) { const dx = px - x, dy = py - y, v = dy * cy - dx * sy, far = 1 + Math.max(0, v) / FAR; return Math.abs(dx * cy + dy * sy) < W * far + pad + 2 && v < Math.max(H * 1.4, top * 1.15) + pad + 2 && v > -H - pad - 4; },
+    flat: (px, py) => [px * cy + py * sy, -(py * cy - px * sy) * SIN] as const,
+    onGround(sx, sdown) { const u = sx, v = -sdown / SIN; return Math.atan2(u * sy + v * cy, u * cy - v * sy); },
   };
 }
-/** A spot on flat ground as it lies on screen, in metres. */
-export const flat = (x: number, y: number) => [x * cy + y * sy, -(y * cy - x * sy) * SIN] as const;
-/** The way a direction on the ground points on screen. Radians, clockwise from right. */
-export const onScreen = (dx: number, dy: number) => Math.atan2(-(dy * cy - dx * sy) * SIN, dx * cy + dy * sy);
-/** The way on the ground that a direction on screen points. */
-export const onGround = (sx: number, sdown: number) => { const u = sx, v = -sdown / SIN; return Math.atan2(u * sy + v * cy, u * cy - v * sy); };
 
 export type Scene = { g: CanvasRenderingContext2D; track: T.Track; eye: Eye; now: number; t: number };
 const poly = (g: CanvasRenderingContext2D, pts: Pt[], c: string, edge = 0) => {
@@ -52,7 +60,7 @@ const decal = (s: Scene, at: number, off: number, pts: [number, number][], c: st
 export function paintGround(s: Scene) {
   const { g, track: c, eye } = s, L = LOOKS[c.def.theme], half = c.half, edge = half + T.SHOULDER;
   g.fillStyle = L.land; g.fillRect(0, 0, eye.w, eye.h);
-  const reach = Math.max(eye.w, eye.h) / eye.k * 0.95, G = 7;
+  const reach = Math.max(eye.w, eye.h) / eye.k * 1.25, G = 7;
   for (let gx = Math.floor((eye.x - reach) / G); gx <= (eye.x + reach) / G; gx++) for (let gy = Math.floor((eye.y - reach) / G); gy <= (eye.y + reach) / G; gy++) {
     const n = gx * 71 + gy * 193, x = (gx + hash(n)) * G, y = (gy + hash(n + 5)) * G;
     if (hash(n + 9) < 0.25 || !eye.sees(x, y, 4)) continue;

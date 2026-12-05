@@ -37,6 +37,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   ctx.stage.append(board);
   let snap: G.View | null = null, track = new T.Track(tracks[0]), arrived = 0, beeped = 9, watching = 0;
   let cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, zoom: 1, set: false }, quarters = 0, tugs = 0;
+  // The camera sits behind whoever it follows and turns as they do. The mouse swings it round from there by `swing`, which stays where it is put.
+  let yaw = V.YAW, swing = 0, pitch = V.PITCH, seen: V.Eye | null = null;
   const ahead = new Predictor(myId, () => track, rules), owed = new Owed(), shake = new Shake();
   // Steering is relative to the truck unless this player would rather point where to go.
   let point = steering.get() === 'point';
@@ -85,12 +87,28 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (snap) words(snap);
     } }),
   });
+  // ---- looking around ----
+  // Dragging with the mouse swings the camera round whoever it follows, and tilts it toward the ground or the horizon. A double click puts it back behind.
+  const LOW = Math.asin(0.6), HIGH = Math.asin(0.97);
+  let dragging = -1;
+  stage.cv.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    dragging = e.pointerId; stage.cv.setPointerCapture(e.pointerId); stage.cv.classList.add('rd-dragging'); e.preventDefault();
+  }, { signal });
+  stage.cv.addEventListener('pointermove', e => {
+    if (e.pointerId !== dragging) return;
+    swing = angle(swing - e.movementX * 0.006);
+    pitch = clamp(pitch + e.movementY * 0.004, LOW, HIGH);
+  }, { signal });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stage.cv.addEventListener(t, e => { if (e.pointerId === dragging) { dragging = -1; stage.cv.classList.remove('rd-dragging'); } }, { signal });
+  stage.cv.addEventListener('dblclick', () => { swing = 0; pitch = V.PITCH; }, { signal });
+  stage.cv.addEventListener('contextmenu', e => e.preventDefault(), { signal });
   function control({ way, gas, drift, hook }: ReturnType<typeof input.read>): P.Control {
     const finger = device() === 'touch', f = hook.on, j = drift.on, b = me();
     // A thumb is always on the gas.
     if (point && b) {
       if (!way.x && !way.y) return { dx: 0, dy: finger ? -1 : -gas, f, j };
-      const off = angle(V.onGround(way.x, way.y) - b.a), forward = b.vx * Math.cos(b.a) + b.vy * Math.sin(b.a), back = Math.abs(off) > 2.5;
+      const off = angle((seen ?? V.look(1, 1, 0, 0, 0, 1, yaw, pitch)).onGround(way.x, way.y) - b.a), forward = b.vx * Math.cos(b.a) + b.vy * Math.sin(b.a), back = Math.abs(off) > 2.5;
       return { dx: clamp(-off * 2.6, -1, 1), dy: back && forward > 5 ? 1 : -1, f, j };
     }
     // Finer near the middle, and a stick needn't be pushed quite all the way.
@@ -128,7 +146,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (!still() && Math.random() < 0.35) smoke(at[Math.random() < 0.5 ? 0 : 1], '#fff3dc', 0.35);
   }
   // ---- what happened ----
-  const pan = (x: number, y: number) => clamp(((x - cam.x) * Math.cos(0.32) + (y - cam.y) * Math.sin(0.32)) / 28, -1, 1);
+  const pan = (x: number, y: number) => clamp(((x - cam.x) * Math.cos(yaw) + (y - cam.y) * Math.sin(yaw)) / 28, -1, 1);
   const burst = (x: number, y: number, z: number, cs: string[], n: number, v: number) => bits.burst({ x, y, z }, n, cs, { speed: v, up: v, r: 0.15, life: 1, gravity: 14 });
   const smoke = ([x, y, z]: [number, number, number], c: string, r: number) => { r *= 0.6 + Math.random(); bits.add({ x, y, z: z + 0.2, vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4, vz: 0.7, life: 0.7, c, r: r * 0.6, grow: r * 1.6, a: 0.55 }); };
   const puff = (text: string, p: { x: number; y: number; z?: number }, color: string, size = 1) => puffs.add(text, p.x, p.y, { z: (p.z ?? track.height(track.locate(p.x, p.y, ahead.wreck.s).s)) + 2.6, color, size });
@@ -183,7 +201,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const turn = forDevice({ keys: point ? 'WASD points where to go' : 'W gas, S brake, A/D steer', pad: point ? 'Left stick points where to go' : 'Left stick steers, RT gas, LT brake', touch: 'Left thumb steers. Pull down to brake' });
     ctx.hint(m.phase === 'over' ? '' : ctx.spectating ? `Watching ${watching ? who(watching) : 'the wreck'}. Left and right change who you watch.` : !mine ? 'You are in as soon as you reconnect.'
       : m.phase === 'race' && m.wreck.by === myId ? `Keep hold of it for a lap. Swing it into anyone behind you. ${input.name('drift')} drifts.`
-      : `${turn}. ${forDevice({ keys: 'Shift drifts, Space fires the hook. T changes steering.', pad: 'RB drifts, X fires the hook.', touch: 'Hold Drift in corners, tap Hook.' })}`);
+      : `${turn}. ${forDevice({ keys: 'Shift drifts, Space fires the hook. T changes steering. Drag the mouse to look around.', pad: 'RB drifts, X fires the hook.', touch: 'Hold Drift in corners, tap Hook.' })}`);
     card.show(m.phase === 'over' ? m.players.map(p => ({ ...p, name: who(p.id) })) : null);
   }
   const intro = mount<{ track: number }>(ctx.stage, signal, ({ track }) => Intro({ cls: 'rd-intro', name: tracks[track].name, tip: tracks[track].tip }));
@@ -208,11 +226,14 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     // Look ahead along the way it's going, a little toward a wreck that's close, and from further up when fast.
     const v = P.speed(focus.b), k = ease(3.2, dt), pull = mine && ahead.wreck.by !== myId && gapTo < 34 ? 0.16 * (1 - gapTo / 34) : 0;
     const lx = focus.b.vx * 0.42 + Math.cos(focus.a) * 2.5 + (W.x - focus.x) * pull, ly = focus.b.vy * 0.42 + Math.sin(focus.a) * 2.5 + (W.y - focus.y) * pull;
-    if (!cam.set || Math.hypot(cam.x - cam.lx - focus.x, cam.y - cam.ly - focus.y) > 30) cam = { x: focus.x + lx, y: focus.y + ly, z: focus.z, lx, ly, zoom: 1, set: true };
+    // Behind is where the way it faces points up the screen. It comes round gently, so a slide or a wobble doesn't swing the world about.
+    const behind = focus.a - Math.PI / 2 + swing;
+    if (!cam.set || Math.hypot(cam.x - cam.lx - focus.x, cam.y - cam.ly - focus.y) > 30) { cam = { x: focus.x + lx, y: focus.y + ly, z: focus.z, lx, ly, zoom: 1, set: true }; yaw = behind; }
+    yaw = angle(yaw + angle(behind - yaw) * ease(dragging >= 0 ? 12 : 2.6, dt));
     cam.lx += (lx - cam.lx) * k; cam.ly += (ly - cam.ly) * k; cam.x = focus.x + cam.lx; cam.y = focus.y + cam.ly;
     cam.z = glide(cam.z, track.height(focus.b.s), 4, dt); cam.zoom = glide(cam.zoom, 1.04 - Math.min(0.13, v * 0.0045), 1.5, dt);
     hear(shown, W, focus, dt);
-    const jolt = shake.step(dt, 1.6), eye = V.look(w, h, cam.x + jolt.x, cam.y + jolt.y, cam.z, cam.zoom), s: V.Scene = { g, track, eye, now: n, t: ahead.t };
+    const jolt = shake.step(dt, 1.6), eye = seen = V.look(w, h, cam.x + jolt.x, cam.y + jolt.y, cam.z, cam.zoom, yaw, pitch), s: V.Scene = { g, track, eye, now: n, t: ahead.t };
     V.paintGround(s);
     skids = skids.filter(k => n - k.at < SKIDS); V.paintSkids(s, skids, SKIDS);
     const hauler = shown.find(q => q.b.id === ahead.wreck.by), racing = snap.phase === 'race', can = mine && !ahead.wreck.by || ahead.wreck.by !== myId ? mine && P.reach(mine.b, ahead.wreck) : null;
@@ -270,6 +291,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }), own?.b.id ?? WRECK, { x: focus.x, y: focus.y, vx: focus.b.vx, vy: focus.b.vy }, { x: W.x, y: W.y, v: P.speed(w), side: slip(w), hauled: !!by, air: w.z > track.floor(w) + 0.2, pan: pan(W.x, W.y) }, racing, now() - arrived < 1, dt);
   }
   const INK = V.INK;
+  // The map keeps still, so it can be read at a glance.
+  const upright = V.look(1, 1, 0, 0, 0);
   /** A miss flies straight ahead instead of at the wreck. */
   const aimed = (q: Shown, W: { x: number; y: number; z: number }) => (P.reach(q.b, ahead.wreck, 1.12) !== 'far' && P.reach(q.b, ahead.wreck, 1.12) !== 'aim' ? W : { x: q.x + Math.cos(q.a) * P.REACH, y: q.y + Math.sin(q.a) * P.REACH, z: q.z });
   function ring(s: V.Scene, o: { x: number; y: number; z: number }, c: string, r: number) { const p = s.eye.at(o.x, o.y, o.z + 0.03); g.beginPath(); g.ellipse(p.x, p.y, p.k * r, p.k * r * 0.8, 0, 0, 7); g.strokeStyle = c; g.globalAlpha = 0.65; g.lineWidth = p.k * 0.16; g.stroke(); g.globalAlpha = 1; }
@@ -300,7 +323,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (v.phase === 'over') return;
     const marks = shown.map(q => ({ x: q.x, y: q.y, c: COLORS[color(q.b.id)], big: q.b.id === myId })).sort((a, b) => +a.big - +b.big);
     const size = (small ? 78 : 128) * u;
-    D.map(track, marks, W, track.def.wreck.color, 14 * u, 14 * u, size);
+    D.map(upright, track, marks, W, track.def.wreck.color, 14 * u, 14 * u, size);
     D.prize(track, has ? { color: has.color, name: who(has.id), tow: has.tow } : null, v.phase === 'grid' ? 'Up for grabs' : 'Loose! Hook it', ahead.wreck.by ? ahead.wreck.grip : 0, w / 2, 14 * u, Math.min(400 * u, w - (size + 48 * u + 220 * u) - 24 * u > 220 * u ? 400 * u : w * 0.32));
     D.board(small ? rows.filter((r, i) => i < 3 || r.mine) : rows, settings.laps, w - 14 * u, 14 * u, track.length);
     const rank = v.players.findIndex(p => p.id === myId) + 1, touch = device() === 'touch';

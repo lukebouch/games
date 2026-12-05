@@ -115,7 +115,7 @@ test('in Elimination, which has no bases, a gun can be changed for the first sec
   }
   const s = setup({ mode: G.ELIMINATION }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
   play(s); s.put(a, 0, 0);
-  pick(G.PISTOL, G.ticks(G.OPENING_CHOICE) - 2); assert.equal(a.marker.gun, G.PISTOL);
+  s.go({}, G.ticks(G.OPENING_CHOICE) - 3); pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
   s.go({}, 3); assert.equal(s.m.viewFor(a.id).pick, undefined);
   pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.PISTOL);
 });

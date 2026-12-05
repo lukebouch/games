@@ -30,6 +30,10 @@ const SCOPE = 1.6;
 const TORCH = 18, NARROW = 0.16;
 /** Ticks between looks round, as seeing is the costly part. */
 const LOOK = 6;
+/** Seconds someone out of sight is still the one they are on, as a moment behind a post or a flicker at the edge of sight is no reason to give up, and seconds in which they come back to them as they were. */
+const GRACE = 0.4, AGAIN = 1;
+/** About as far as a grenade goes, in metres. */
+const REACH = G.TOSS * G.TOSS / G.NADE_GRAVITY;
 /** Seconds ahead that robots keep out of the ring's way. */
 const SOON = 20;
 /** Milliseconds of a tick that may go on learning a map, and on finding ways. */
@@ -116,8 +120,10 @@ export class Robot {
   private seen = 0; private react = 0; private hesitate = 0;
   private ev = { x: 0, z: 0 }; private ty = 0; private tp = 0; private tvy = 0; private tvp = 0;
   private burst = 0; private rest = 0;
+  /** Ticks the one they are on has been out of sight, and who they last lost and how long they had been on them. */
+  private gone = 0; private lost: { id: number; seen: number; at: number } | null = null;
   // Footwork: a strafe that lasts `seg` ticks, crouched or not, maybe with a hop. Ducking is going behind something and coming back out to `from`.
-  private side = 0; private seg = 0; private low = false; private hop = false; private plant = false;
+  private side = 0; private seg = 0; private low = false; private hop = false; private plant = false; private stoop = true;
   private duck: { from: Spot; until: number } | null = null; private reloading = false;
   /** Ticks of surprise after paint from nowhere, and whether they will run from it. */
   private startle = 0; private flee = false;
@@ -198,8 +204,8 @@ export class Robot {
     if (this.life >= 1) { this.mood.sore = 1; this.mood.by = p.by; }
     this.life = p.life; this.hand.reset(p.yaw); this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
-    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = 0;
-    this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = null; this.reloading = false; this.was = { ...p.body };
+    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = 0;
+    this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = null; this.reloading = false; this.was = { ...p.body };
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
     if (by?.alive && by !== p) this.note(by.body);
@@ -264,7 +270,7 @@ export class Robot {
   private look(p: Player) {
     const m = this.c.m, s = this.skill, t = this.temper, b = p.body, was = this.foe, zone = m.world.zone;
     const far = s.far * (p.marker.gun === G.SNIPER ? SCOPE : 1);
-    let best: Player | null = null, score = Infinity, most = 0.3, many = 0;
+    let best: Player | null = null, score = Infinity, most = 0.3, many = 0, kept = false;
     const crowd = { n: 0, x: 0, y: 0, z: 0 };
     this.peer = null;
     for (const o of m.players) {
@@ -286,7 +292,7 @@ export class Robot {
         this.aware.set(o.id, { a, roll });
         if (a < 1) { if (a > most) { most = a; this.peer = { x: q.x, y: q.y + 1.2, z: q.z }; } continue; }
       }
-      many++;
+      many++; if (o.id === was) kept = true;
       if (m.onHill && inZone(zone, q.x, q.y, q.z)) { crowd.n++; crowd.x += q.x; crowd.y = q.y; crowd.z += q.z; }
       // The one they are on, unless another is more pressing: nearer, shooting at them, reloading, looking the other way, or whoever splatted them last.
       const facing = Math.abs(spin(o.yaw - toward(q, b))), aimed = fired && facing < 0.3;
@@ -297,15 +303,22 @@ export class Robot {
     this.many = many;
     // A knot of them on the hill is what a grenade is for.
     if (crowd.n >= 2 && p.grenades && !this.act && !inZone(zone, b.x, b.y, b.z) && this.chance(0.1 + 0.4 * t.grenades)) this.toss(p, { x: crowd.x / crowd.n, y: crowd.y, z: crowd.z / crowd.n });
+    if (kept) this.gone = 0;
+    // Gone for a moment, out of sight but not far off, they stay on them, aiming where they went, unless someone else is in plain view.
+    const o = was && !kept ? m.find(was) : undefined;
+    if (o?.alive && !best && Math.hypot(o.body.x - b.x, o.body.z - b.z) < far * 1.15 && (this.gone += LOOK) < G.ticks(GRACE)) return;
     if (best) { if (best.id !== was) this.engage(p, best); }
-    else if (was) { const o = m.find(was); this.foe = 0; if (o?.alive) this.lose(p, o); }
+    else if (was) { this.foe = 0; if (o?.alive) this.lose(p, o); }
   }
   private engage(p: Player, o: Player) {
-    const t = this.temper, s = this.skill, b = p.body, tr = this.trace;
-    this.foe = o.id; this.burst = this.seg = 0;
+    const t = this.temper, s = this.skill, b = p.body, tr = this.trace, m = this.c.m;
+    // Lost a moment ago and back, they carry on where they were, aim and all.
+    const back = this.lost?.id === o.id && m.ticks - this.lost.at < G.ticks(AGAIN) ? this.lost : null;
+    this.foe = o.id; this.gone = 0; this.lost = null;
+    if (!back) this.burst = this.seg = 0;
     // Someone just lost and seen again is no surprise: they carry on much as they were. Someone who just shot them is half expected.
     const known = tr?.id === o.id && this.c.m.ticks - tr.at < G.ticks(2);
-    if (known && !tr.felt) { this.seen = G.ticks(0.3); this.react = this.hesitate = 0; }
+    if (known && !tr.felt) { this.seen = Math.max(G.ticks(0.3), back?.seen ?? 0); this.react = this.hesitate = 0; }
     else {
       this.seen = 0;
       this.react = known ? 0 : G.ticks(s.notice * this.r(0.1, 0.4));
@@ -336,6 +349,7 @@ export class Robot {
   /** Out of sight: they think on where someone was going, sometimes wrongly, and first watch the spot for a moment, longer if patient. */
   private lose(p: Player, o: Player) {
     const t = this.temper, wrong = this.chance(0.3 - 0.12 * t.knack) ? -1 : 1;
+    this.lost = { id: o.id, seen: this.seen, at: this.c.m.ticks }; this.gone = 0;
     this.aware.set(o.id, { a: 1, roll: 1 }); this.note(o.body);
     this.last({ id: o.id, x: o.body.x, y: o.body.y + 1.2, z: o.body.z, vx: this.ev.x * wrong, vz: this.ev.z * wrong, at: this.c.m.ticks, sure: 1, chased: false,
       hold: this.duck ? 0 : G.ticks(this.r(0.4, 1.6) * (0.5 + t.patient) * (1.4 - this.daring(p))) });
@@ -358,14 +372,21 @@ export class Robot {
   /** Gets a grenade out to lob at a spot, if it is in reach and none of their own are near it, judging the throw by eye: often short, sometimes long. */
   private toss(p: Player, at: Spot) {
     const { c } = this, m = c.m, b = p.body, t = this.temper, eye = eyeOf(b), d = Math.hypot(at.x - b.x, at.z - b.z);
-    if (d < G.BLAST + 1.5 || d > 24) return false;
+    if (d > REACH + 2) return false;
     // Short of it to roll on in, or over whatever hides it, by however far looks right.
     const over = !sees(m.world, b.x, eye, b.z, at.x, at.y + 0.5, at.z);
     const far = d * clamp((over ? 1.05 : 0.8) + bell(c.rnd) * 0.14 * (1.3 - 0.4 * t.knack - 0.4 * t.grenades), 0.5, 1.3), yaw = toward(b, at) + bell(c.rnd) * 0.05;
-    // Too far to reach, they throw it as far as they can.
+    // Too far to reach, they throw it as far as they can, but never where it would catch them or one of their own.
     for (const f of [far, far * 0.93, far * 0.86]) for (const high of [false, true]) {
+      if (f < G.BLAST + 1) return false;
+      const lx = b.x - Math.sin(yaw) * f, lz = b.z - Math.cos(yaw) * f;
+      if (c.mates(p).some(o => Math.hypot(o.body.x - lx, o.body.z - lz) < G.BLAST)) break;
       const pitch = lob(f, at.y + 0.3 - eye, high);
-      if (pitch !== null && clears(m.world, b.x, eye, b.z, yaw, pitch, f)) { this.act = { item: G.GRENADE, yaw, pitch, t: G.ticks(this.r(0.2, 0.5)), wait: 0, done: 0 }; return true; }
+      if (pitch === null || !clears(m.world, b.x, eye, b.z, yaw, pitch, f)) continue;
+      this.act = { item: G.GRENADE, yaw, pitch, t: G.ticks(this.r(0.2, 0.5)), wait: 0, done: 0 };
+      // They wait for it to go off before going after anyone there.
+      if (this.trace) this.trace.hold = Math.max(this.trace.hold, G.FUSE);
+      return true;
     }
     return false;
   }
@@ -435,7 +456,7 @@ export class Robot {
 
   private fight(p: Player, foe: Player): K.Control {
     const { c } = this, m = c.m, s = this.skill, t = this.temper, h = this.hand, b = p.body, o = foe.body;
-    this.seen++;
+    if (!this.gone) this.seen++;
     // Which way they think someone is going takes a moment to catch up when that changes.
     const catchUp = 1 / G.ticks(0.15 - 0.08 * t.quick - 0.03 * t.knack);
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
@@ -531,9 +552,13 @@ export class Robot {
       this.plant = sn || d > CLOSE && this.chance(0.2 + 0.8 * t.steady * (1 - 0.6 * t.restless));
       // With the Sniper: still to shoot, maybe low, and only a step aside while it cycles.
       if (sn) { this.side = p.marker.cool > 0 && this.chance(dodge * 0.6) ? this.side || (this.chance(0.5) ? -1 : 1) : 0; this.low = this.chance(0.25 + 0.6 * t.patient); this.hop = false; }
+      // Crouching only where they would still see over whatever is in front of them.
+      const o = foe.body;
+      this.stoop = !(this.low || t.patient > 0.5) || sees(c.m.world, b.x, eyeOf({ y: b.y, crouch: true }), b.z, o.x, o.y + (o.crouch ? 0.6 : 0.9), o.z);
+      if (!this.stoop) this.low = false;
     }
     // Planted to shoot, still; between shots they move.
-    if (aiming && !(sn && d < 12)) return { ...K.IDLE, b: this.low || t.patient > 0.5 ? K.CROUCH : 0 };
+    if (aiming && !(sn && d < 12)) return { ...K.IDLE, b: (this.low || t.patient > 0.5) && this.stoop ? K.CROUCH : 0 };
     // To where they like to fight from, onto someone who is reloading, and back for a Sniper with anyone close.
     const like = sn ? 24 + 12 * t.range : 10 + 16 * t.range, push = !sn && dare > 0.55 && foe.marker.reload > 0, back = sn && d < 12;
     let side = this.side, fwd = push ? 0.8 : back ? -0.7 : d > like + 4 && !sn ? 0.6 : d < 3 + 4 * (1 - dare) ? -0.6 : 0;

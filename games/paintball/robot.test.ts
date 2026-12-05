@@ -341,6 +341,23 @@ test('a robot with a grenade lobs it after someone who ducks out of sight, near 
   assert.ok(near >= thrown / 2 && Math.max(...off) - Math.min(...off) > 1, `${near} of ${thrown} near enough, landing ${off.map(d => d.toFixed(1))} m off`);
 });
 
+test('someone out of sight behind a wall for a moment is still the one they are on, and someone gone for longer is let go', async () => {
+  await learn(walled);
+  for (let seed = 1; seed <= 4; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, walled, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
+    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    // In the open at (20, -2), or behind the wall from them at (20, 4).
+    const at = (z: number) => { me.shield = 100; Object.assign(me.body, { x: 20, y: 0, z, vx: 0, vz: 0 }); Object.assign(r.body, { x: 0, y: 0, z: 0, vx: 0, vz: 0 }); r.shield = 100; };
+    for (let i = 0; i < 300 && !bot.foe; i++) { at(-2); t.go(1); }
+    assert.equal(bot.foe, me.id, 'never saw them');
+    for (let i = 0; i < 30; i++) { at(-2); t.go(1); }
+    for (let i = 0; i < 12; i++) { at(4); t.go(1); assert.equal(bot.foe, me.id, 'let go at once'); assert.equal(bot.doing, 'fight'); }
+    for (let i = 0; i < 12; i++) { at(-2); t.go(1); assert.equal(bot.foe, me.id); }
+    for (let i = 0; i < 60; i++) { at(4); t.go(1); }
+    assert.equal(bot.foe, 0, 'never let go');
+  }
+});
+
 test('a robot with a sentry on the hill modes puts it down covering the hill', async () => {
   for (const map of [0, 2]) for (const seed of [1, 2, 3]) {
     const w = worldOf(map);

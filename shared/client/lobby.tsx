@@ -31,8 +31,8 @@ export function Party({ s, room, v }: In & { v: Voice }) {
   const [open, setOpen] = useState(false), n = room.players.length;
   return <>
   {!s.spectating && <HomeTip />}
-  <button id="roomfold" aria-expanded={open} aria-controls="room" onClick={() => setOpen(!open)}>{`Room · ${n} ${n === 1 ? 'player' : 'players'}`}<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
-  <div id="room" class={open ? 'open' : ''}>
+  <button id="roomfold" aria-expanded={open} aria-controls="party-room" onClick={() => setOpen(!open)}>{`Room · ${n} ${n === 1 ? 'player' : 'players'}`}<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
+  <div id="party-room" class={open ? 'open' : ''}>
   <div id="invite">
     <p>Room code<span id="crowd">{crowd(room)}</span></p><div class="tiles" id="bigcode"><Tiles code={s.code} /></div>
     <Copy id="copy" link={() => inviteLink(s.code)}>Copy invite link</Copy><Copy id="copywatch" link={() => watchLink(s.code)}>Copy spectator link</Copy>

@@ -11,6 +11,8 @@ services:
       HOST_BIND: "${HOST_BIND:-127.0.0.1}"
       TUNNEL_HOST: games.lukebouch.com
       LOG_DIR: /app/logs
+      # The password for /admin, from .env beside this file. Without one there is no admin page.
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
     ports:
       # Local only by default. HOST_BIND=0.0.0.0 opens it to the network.
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"

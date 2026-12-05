@@ -20,7 +20,12 @@ const rooms = new Map<string, Room>();
 // A room stays open for a minute after its last player leaves, in case they come back.
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id));
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
+  // The admin page is there only with a password to sign in with.
+  process.env.ADMIN_PASSWORD ? {
+    password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
+    list: () => journals.list(), read: id => journals.read(id), visitor,
+  } : undefined);
 const build = buildOf();
 
 const creator = new Map<Room, string>();
@@ -249,7 +254,7 @@ setInterval(() => {
 }, 4);
 
 http.listen(port, () => {
-  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null });
+  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD });
   if (!process.stdout.isTTY) return;
   console.log(`Games: http://localhost:${port}`);
   for (const a of Object.values(networkInterfaces()).flat()) if (a?.family === 'IPv4' && !a.internal) console.log(`  on network: http://${a.address}:${port}`);

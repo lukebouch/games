@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import serve from '@fastify/static';
 import fastify, { type FastifyReply } from 'fastify';
+import { admin, type Admin } from './admin.ts';
 
 /** The names of built files change with their contents, so a browser (and Cloudflare, which overrides no-cache on scripts) may keep them for good. Only the page itself is asked for anew. */
 const PAGE = /^\/(index\.html)?$/, BUILT = /^\/assets\/[\w-]+(\.[\w-]+)*$/;
@@ -22,8 +23,9 @@ const INSIDE = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
  * Anyone's address is worked out from the request itself, in limits.ts: Fastify isn't told to trust a proxy.
  * `status` answers GET /status, which the deploy asks to find out whether anyone is still playing. `failed` hears of anything that broke.
  * `journal` finds a match's journal (journals.ts) for GET /journals/<id>, as a file to download.
+ * With `panel`, there is an admin page at /admin (admin.ts).
  */
-export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error, journal?: (id: string) => Promise<string | null>) {
+export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error, journal?: (id: string) => Promise<string | null>, panel?: Admin) {
   // A request has no body, and has to arrive in good time. An idle connection is let go as quickly as Node would.
   const app = fastify({
     bodyLimit: 1024, requestTimeout: 30_000, keepAliveTimeout: 5000, exposeHeadRoutes: true,
@@ -44,6 +46,7 @@ export async function web(dist = DIST, status?: () => object, failed: (e: unknow
     if (text === null) return say(res, 404, 'Not found');
     return res.header('cache-control', 'no-store').header('content-disposition', `attachment; filename="${id}.jsonl"`).type('application/x-ndjson; charset=utf-8').send(text);
   });
+  if (panel) admin(app, panel);
   if (status) app.get('/status', (req, res) => INSIDE.test(req.socket.remoteAddress ?? '') ? res.header('cache-control', 'no-store').send(status()) : say(res, 404, 'Not found'));
   app.setNotFoundHandler((req, res) => {
     const unbuilt = req.method === 'GET' && PAGE.test(req.url.split('?')[0]);

@@ -131,13 +131,13 @@ function ladderTop(w: World, l: Ladder, X: number[], Y: number[], Z: number[], l
   return best;
 }
 
-/** The node feet at a place are standing on, or the nearest within a metre or so. -1 if there is none. */
-export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5): number {
+/** The node feet at a place are standing on, or the nearest within a metre or so, of those `ok` allows if given. -1 if there is none. */
+export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5, ok?: Uint8Array): number {
   const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, ci = Math.round((x - ox) / n.cell), ck = Math.round((z - oz) / n.cell), r = Math.ceil(reach / n.cell);
   let best = -1, at = Infinity;
   for (let k = Math.max(0, ck - r); k <= Math.min(n.nz - 1, ck + r); k++) for (let i = Math.max(0, ci - r); i <= Math.min(n.nx - 1, ci + r); i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
     const up = n.y[q] - y, d = Math.hypot(n.x[q] - x, n.z[q] - z) + Math.abs(up) * (up > G.STEP_UP ? 6 : up < -2.5 ? 4 : 1.2);
-    if (d < at && Math.abs(up) < 6) { at = d; best = q; }
+    if (d < at && Math.abs(up) < 6 && (!ok || ok[q])) { at = d; best = q; }
   }
   return best;
 }
@@ -234,12 +234,16 @@ export function problems(r: Report): string[] {
 export type Way = { x: number; y: number; z: number; by: Move; low: boolean; ladder: Ladder | null };
 /** The quickest way between two nodes, or null. Never leaps. */
 export const path = (n: Nav, from: number, to: number): Way[] | null => drain(pathSteps(n, from, to));
-/** Space for one search at a time, which is a lot to make for each. */
-export type Scratch = { g: Float64Array; came: Int32Array; f: Float64Array; done: Uint8Array };
-export const scratch = (n: Nav): Scratch => ({ g: new Float64Array(n.x.length), came: new Int32Array(n.x.length), f: new Float64Array(n.x.length), done: new Uint8Array(n.x.length) });
-export function* pathSteps(n: Nav, from: number, to: number, { g, came, f, done } = scratch(n), side = -1): Generator<void, Way[] | null> {
+/** Space for one search at a time, which is a lot to make for each. What is in it for a node only counts if its `stamp` is this search's `gen`, so nothing has to be cleared between searches. */
+export type Scratch = { g: Float64Array; came: Int32Array; f: Float64Array; done: Uint8Array; stamp: Uint32Array; gen: number };
+export const scratch = (n: Nav): Scratch => ({ g: new Float64Array(n.x.length), came: new Int32Array(n.x.length), f: new Float64Array(n.x.length), done: new Uint8Array(n.x.length), stamp: new Uint32Array(n.x.length), gen: 0 });
+/** Looks through at most `most` nodes, and gives up after that. */
+export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), side = -1, most = Infinity): Generator<void, Way[] | null> {
   if (from < 0 || to < 0) return null;
-  g.fill(Infinity); came.fill(-1); f.fill(0); done.fill(0);
+  const { g, came, f, done, stamp } = s;
+  if (++s.gen > 0xfffffff0) { stamp.fill(0); s.gen = 1; }
+  const gen = s.gen, touch = (i: number) => { if (stamp[i] !== gen) { stamp[i] = gen; g[i] = Infinity; came[i] = -1; f[i] = 0; done[i] = 0; } };
+  touch(from); touch(to);
   const heap: number[] = [from];
   // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
   const keen = isLarge(n.world) ? 1.25 : 1, h = (i: number) => keen * Math.hypot(n.x[i] - n.x[to], n.z[i] - n.z[to]);
@@ -258,10 +262,13 @@ export function* pathSteps(n: Nav, from: number, to: number, { g, came, f, done 
     if (i === to) break;
     if (done[i]) continue;
     done[i] = 1;
-    if (++count % 64 === 0) yield;
+    if (++count > most) return null;
+    if (count % 64 === 0) yield;
     for (let e = n.first[i]; e < n.first[i + 1]; e++) {
       // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
-      const t = n.to[e], c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
+      const t = n.to[e];
+      touch(t);
+      const c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
       if (n.kind[e] === LEAP || done[t] || c >= g[t]) continue;
       if (shut.some(q => inside(q, n, t, R))) continue;
       g[t] = c; came[t] = e; f[t] = c + h(t); push(t);

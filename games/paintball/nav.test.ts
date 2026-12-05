@@ -103,3 +103,12 @@ test('an elevator carries you up while you jump and down while you crouch, stops
   for (let t = 0; t < 60 * 20 && !walker.arrived; t++) P.step(w, r, walker.control(r));
   assert.ok(walker.arrived && Math.abs(r.y - 3) < 0.01 && r.x > 2, `${r.x}, ${r.y}, ${r.z}`);
 });
+
+test('one space for searches does for search after search, and a search that looks through too much gives up', () => {
+  const n = N.buildNav(testYard()), s = N.scratch(n), drain = <T>(it: Generator<void, T>): T => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, any = () => Math.floor(rnd() * n.x.length);
+  for (let i = 0; i < 30; i++) { const a = any(), b = any(); assert.deepEqual(drain(N.pathSteps(n, a, b, s)), N.path(n, a, b)); }
+  const a = N.nodeAt(n, 12, 0, -24), b = N.nodeAt(n, -12, 0, 24);
+  assert.ok(drain(N.pathSteps(n, a, b, s)));
+  assert.equal(drain(N.pathSteps(n, a, b, s, -1, 50)), null);
+});

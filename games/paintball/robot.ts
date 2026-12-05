@@ -38,8 +38,8 @@ const GRACE = 0.4, AGAIN = 1;
 const REACH = G.TOSS * G.TOSS / G.NADE_GRAVITY;
 /** Seconds ahead that robots keep out of the ring's way. */
 const SOON = 20;
-/** Milliseconds of a tick that may go on learning a map, and on finding ways. */
-const LEARN = 4, SEEK = 1;
+/** Milliseconds of a tick that may go on learning a map, and on finding ways, and the most places one search looks through before giving up. */
+const LEARN = 4, SEEK = 1, MOST = 60000;
 /** The longest they hold one spot, in seconds. */
 export const HOLD = 24;
 type Spot = { x: number; y: number; z: number };
@@ -145,7 +145,7 @@ export class Robot {
   private heard = 0;
   private rumour: Spot | null = null;
   // Where they were a while ago, to tell when they are stuck.
-  private was: Spot = { x: 0, y: 0, z: 0 }; private still = 0; private shake = 0; private loiter = 0;
+  private was: Spot = { x: 0, y: 0, z: 0 }; private still = 0; private shake = 0; private loiter = 0; private waited = 0;
   /** Where they were splatted lately and what they were about, and where they last saw or heard the other side. */
   private deaths: (Spot & { kind: Kind | null; by: number; from: Spot | null; far: number; met?: boolean })[] = []; private intel: (Spot & { at: number })[] = []; private out = -1;
   private act: Act | null = null;
@@ -221,7 +221,7 @@ export class Robot {
     if (this.life >= 1) { this.mood.sore = 1; this.mood.by = p.by; }
     this.life = p.life; this.hand.reset(p.yaw); this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
-    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = 0;
+    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = 0;
     this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = null; this.reloading = false; this.was = { ...p.body };
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
@@ -716,6 +716,9 @@ export class Robot {
       f.goTo(b, this.next(p));
       this.rumour = null;
     }
+    // Waiting too long for a way there, somewhere else.
+    if (f.wanted >= 0) { if (++this.waited > G.ticks(3)) { this.waited = 0; this.push(f); } }
+    else this.waited = 0;
     // Not getting anywhere for a while means somewhere else, and at worst a push in any direction.
     if (f.ways.length && ++this.still > G.ticks(2.5)) {
       const went = Math.hypot(b.x - this.was.x, b.y - this.was.y, b.z - this.was.z);
@@ -956,9 +959,13 @@ export class Crew {
         let who: Player | undefined, r: Robot | undefined;
         for (let i = 0; i < list.length; i++) { const p = list[++this.turn % list.length], q = this.robot(p); if (q.feet && q.feet.wanted >= 0) { who = p; r = q; break; } }
         if (!who || !r) return;
-        const b = who.body, node = r.feet!.wanted;
-        this.space ??= scratch(this.guide.nav);
-        this.search = { it: pathSteps(this.guide.nav, nodeAt(this.guide.nav, b.x, b.y, b.z), node, this.space, who.body.side), r, node, life: who.life };
+        const b = who.body, node = r.feet!.wanted, g = this.guide, n = g.nav;
+        this.space ??= scratch(n);
+        // Nowhere to stand, as halfway up a ladder, they look from somewhere a little further off they can be sent. Somewhere that can't be got to and back from isn't looked for.
+        let from = nodeAt(n, b.x, b.y, b.z);
+        if (from < 0) from = nodeAt(n, b.x, b.y, b.z, 2.5, g.good);
+        if (from < 0 || !g.good[node]) { r.feet!.found(b, node, null); continue; }
+        this.search = { it: pathSteps(n, from, node, this.space, who.body.side, MOST), r, node, life: who.life };
       }
       const s = this.search, q = s.it.next();
       if (!q.done) continue;

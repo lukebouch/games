@@ -91,7 +91,7 @@ export const PLANS: Plan[] = [
     script: r => { const m = wander(r), f = sometimes(r, 0.2, 20), a = sometimes(r, 0.02, 6); return every(phase('play'), seq => ({ seq, ...m(), a: a(), f: f(), aim: r() * 6.28 - 3.14 })); },
   },
   {
-    game: 'paintball', settings: { map: 4, fill: 3 }, people: 4,
+    game: 'paintball', settings: { map: 3, fill: 3 }, people: 4,
     how: '4 people with scripted browsers (run at and shoot the nearest enemy, through the real Predictor and packing) and 20 robots on Castle Creek, the large map: all 24 seats, Team Battle, day.',
     script: paintballer,
   },

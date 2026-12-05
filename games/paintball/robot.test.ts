@@ -250,7 +250,7 @@ test('three minutes of robots on every map: never stuck, never firing at someone
 });
 
 test('in hill modes they hold it', async () => {
-  const w = worldOf(3);
+  const w = worldOf(2);
   await learn(w);
   // Some minutes they only fight on the way up, as people do, but not most.
   let held = 0;
@@ -376,7 +376,7 @@ test('who they go after: whoever splatted them last, over someone a little neare
 });
 
 test('a match with robots goes exactly the same way again from the same seed', async () => {
-  const w = worldOf(2);
+  const w = worldOf(1);
   await learn(w);
   const run = () => {
     const { m, go } = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, w, 9);

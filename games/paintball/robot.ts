@@ -42,6 +42,8 @@ const TORCH = 18, NARROW = 0.16;
 const LOOK = 6;
 /** Seconds someone out of sight is still the one they are on, as a moment behind a post or a flicker at the edge of sight is no reason to give up, and seconds in which they come back to them as they were. */
 const GRACE = 0.4, AGAIN = 1;
+/** Seconds after losing someone that they may still keep paint going where they were. */
+const PIN = 1.8;
 /** About as far as a grenade goes, in metres, and the furthest off someone can be for one thrown that far to catch them. */
 const REACH = G.TOSS * G.TOSS / G.NADE_GRAVITY, LOB = REACH + 6;
 /** Seconds ahead that robots keep out of the ring's way. */
@@ -725,6 +727,8 @@ export class Robot {
       else if (tr.hold > 0) {
         tr.hold--;
         this.aimAt(p, tr, 1);
+        // Only just after losing them: paint saved up and sent later where they were long ago is wasted, and gives them away.
+        if (c.m.ticks - tr.at > G.ticks(PIN)) this.pin = 0;
         if (this.pin > 0 && !tr.felt) {
           this.pin--;
           // Only once the gun is on the spot, and never with a teammate there.

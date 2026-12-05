@@ -16,8 +16,6 @@ export const KINDS: readonly Kind[] = ['push', 'flank', 'hold', 'mate', 'roam', 
 
 export type Moment = {
   teams: boolean; hill: boolean; flags?: boolean; sniper: boolean; sentry: boolean;
-  /** How much the center of a large map is worth going for, where forward respawns are played and the hill isn't the game anyway. */
-  center?: number;
   /** How ready they are to push, from daring(). */
   dare: number;
   /** A teammate is alive to go with. */
@@ -27,8 +25,6 @@ export type Moment = {
   /** How many teammates are about each already. */
   taken: Partial<Record<Kind, number>>;
 };
-/** How much a side wants the center: more while it isn't theirs, and a little to keep it. Nothing where there are no forward respawns. */
-export const centerPull = (c: { by: number | null } | null, team: number) => !c ? 0 : c.by === team ? 0.15 : 0.5;
 /** How much they would like each way of playing just now. */
 export function weigh(t: Temper, mood: Mood, n: Moment): Record<Kind, number> {
   const w: Record<Kind, number> = {
@@ -37,7 +33,7 @@ export function weigh(t: Temper, mood: Mood, n: Moment): Record<Kind, number> {
     hold: 0.05 + 0.7 * t.patient * (0.2 + Math.max(t.high, t.under)) + (n.sniper ? 1.2 : 0) + (n.sentry ? 1 : 0),
     mate: n.teams && n.mate ? 1.0 * t.company * t.company : 0,
     roam: 0.25,
-    hill: n.hill ? 1.6 + t.bold : n.center ?? 0,
+    hill: n.hill ? 1.6 + t.bold : 0,
     watch: n.hill ? 0.1 + 1.8 * t.patient * (t.range + t.high) / 2 + (n.sniper ? 0.8 : 0) : 0,
     raid: n.flags ? 1.8 + 1.4 * t.bold : 0,
     guard: n.flags ? 0.4 + 1.5 * t.patient + (n.sniper ? 0.6 : 0) + (n.sentry ? 1.5 : 0) : 0,

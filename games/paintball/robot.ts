@@ -9,7 +9,7 @@ import { guideOf, nodeAt, pathSteps, scratch, Walker, type Guide, type Scratch, 
 import { baseAt, cast, inZone, isLarge, lieAt, sees, type World } from './world.ts';
 import { crowded, placeFor } from './gear.ts';
 import { Hand, bell } from './hand.ts';
-import { camp, centerPull, choose, clears, flank, lob, open, outlook, overlook, perch, weigh, type Kind } from './plan.ts';
+import { camp, choose, clears, flank, lob, open, outlook, overlook, perch, weigh, type Kind } from './plan.ts';
 import { daring, Mood, SKILLS, skillOf, STYLES, temperOf, type Skill, type Style, type Temper } from './temper.ts';
 import { falls, glows, lampsIn } from './night.ts';
 import { radiusOf } from './ring.ts';
@@ -703,7 +703,7 @@ export class Robot {
       if (q) { taken[q.kind] = (taken[q.kind] ?? 0) + 1; if (q.spot >= 0) held.push(c.at(q.spot)); }
     }
     const burnt = n >= 2 && Math.hypot(d[n - 1].x - d[n - 2].x, d[n - 1].z - d[n - 2].z) < 10 ? d[n - 1].kind : null;
-    const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, center: centerPull(m.center, p.team), flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, burnt, taken });
+    const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, burnt, taken });
     // Even someone set in their ways tries something else now and then.
     if (this.plan) w[this.plan.kind] *= 0.6;
     let kind = choose(w, c.rnd);

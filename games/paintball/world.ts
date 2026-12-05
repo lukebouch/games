@@ -46,7 +46,7 @@ export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: {
 export type WorldData = {
   name: string; w: number; d: number;
   terrain: Terrain; boxes: Box[]; ladders: Ladder[]; water: Water[]; lamps: Lamp[]; flags: Flag[];
-  zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; /** Nearer the center, for a side that holds it on a large map (FORWARD in rules.ts). */ forward: Spawn[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
+  zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
 };
@@ -211,6 +211,4 @@ export function crosses(w: World, x: number, y: number, z: number, dx: number, d
   }
   return best;
 }
-/** Whether feet there are in the center: the ground within `r` metres of the hill's middle, and not more than `tall` above or below it. */
-export const inCenter = (q: Zone, x: number, y: number, z: number, r: number, tall: number) => Math.hypot(x - q.x, z - q.z) <= r && Math.abs(y - q.y) <= tall;
 export const inZone = (q: Zone, x: number, y: number, z: number) => Math.abs(x - q.x) <= q.w / 2 && Math.abs(z - q.z) <= q.d / 2 && y > q.y - 0.5 && y < q.y + q.h;

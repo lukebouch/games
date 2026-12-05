@@ -304,20 +304,8 @@ export class Hud {
     const said = this.flagLine(s, me);
     if (said) return said;
     if (s.safe) return 'Safe: no paint gets in or out';
-    const said2 = this.centerLine(s, me);
-    if (said2) return said2;
     if (s.own.shield && me && s.alive) return 'Protected until you shoot';
     return '';
-  }
-  /** What is going on at the center of a large map, or having come in forward, that there is still time to change guns. */
-  private centerLine({ v, own, alive, spectating }: State, me: K.PlayerView | undefined): string {
-    const c = v.center;
-    if (!c) return '';
-    if (!spectating && alive && own.pick) return 'Change guns now, before you move off';
-    const side = (t: number) => (spectating || !me ? G.TEAM_NAMES[t] : t === me.team ? 'Your side' : 'The other side');
-    if (c.taker !== undefined) return `${side(c.taker)} is taking the center`;
-    if (c.hot && c.by !== null) return `${side(c.by)} holds the center, but can’t come in there`;
-    return c.by === null ? 'Hold the center to come back in near it' : `${side(c.by)} holds the center`;
   }
   /** What there is to do about the flags, or nothing while both are home. */
   private flagLine({ v, myId, spectating }: State, me: K.PlayerView | undefined): string {

@@ -28,7 +28,6 @@ const LEGEND = {
   placed: 'A sentry put down.',
   flag: 'Capture the Flag: take, drop, home (it went back) or score.',
   hill: 'Who holds the hill now: a team, or without teams a player.',
-  center: 'On a large map, the side that took the center, who now come in forward.',
   join: 'A person joined or came back. gone: the robot whose seat they took.',
   leave: 'A person\'s connection dropped. They may come back.',
   remove: 'A person left for good.',
@@ -95,7 +94,7 @@ export class Journal {
       case 'out': return this.out(e);
       case 'toss': case 'boom': case 'placed': return this.write(e.e, { by: e.by, at: vec(e.at) });
       case 'flag': return this.write('flag', { of: e.of, by: e.by, did: e.did });
-      case 'hill': case 'center': return this.write(e.e, { by: e.by });
+      case 'hill': return this.write(e.e, { by: e.by });
     }
   }
   private out(e: Extract<K.GameEvent, { e: 'out' }>) {

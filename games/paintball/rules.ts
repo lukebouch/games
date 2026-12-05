@@ -142,15 +142,6 @@ export const RING_PACE = 1.5;
 /** How long someone may stay outside the ring before they are out. Back inside, it starts again. */
 export const RING_OUT = ticks(5);
 
-/**
- * Forward respawns, on teams on a large map. The center is the ground within CENTER metres of the hill's middle, and no more than CENTER_TALL above or
- * below it. A side with someone in it, and nobody of the other side, for CENTER_TAKE ticks takes it, and keeps it until the other side does the same.
- * While it holds it and no enemy is in it, its people come in at the map's forward spawns (`forward-spawn`). In Capture the Hill, where the side that holds the hill is the
- * one scoring, whoever goes out while their side can come in forward waits FORWARD_WAIT ticks longer, and only they come in forward.
- */
-export const CENTER = 15, CENTER_TALL = 6, CENTER_TAKE = ticks(8), FORWARD_WAIT = ticks(10);
-export const hasForward = (mode: number, large: boolean) => large && isTeams(mode) && !isElimination(mode);
-
 /** Seconds anyone may spend in a base before it puts them out, which is all they have when they come in after a splat. Those in a base nobody may go into: see `Body.side`. */
 export const BASE_STAY = ticks(12);
 /** How much of that each tick out of a base puts back: a third, so all of it takes 36 seconds. */

@@ -4,11 +4,11 @@ import * as N from './nav.ts';
 import * as P from './physics.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults, pieceFaults } from './faults.ts';
-import { baseAt, groundAt, isLarge, lieAt, overlaps, sees, type Spawn, type World } from './world.ts';
+import { groundAt, isLarge, lieAt, overlaps, sees, type Spawn, type World } from './world.ts';
 
 /** Which check found a problem, in the order they run. */
-export type Check = 'written' | 'builds' | 'spawns' | 'sight' | 'reach' | 'trap' | 'ladder' | 'hill' | 'flags' | 'forward' | 'storeys' | 'walker';
-export const CHECKS: Check[] = ['written', 'builds', 'spawns', 'sight', 'reach', 'trap', 'ladder', 'hill', 'flags', 'forward', 'storeys', 'walker'];
+export type Check = 'written' | 'builds' | 'spawns' | 'sight' | 'reach' | 'trap' | 'ladder' | 'hill' | 'flags' | 'storeys' | 'walker';
+export const CHECKS: Check[] = ['written', 'builds', 'spawns', 'sight', 'reach', 'trap', 'ladder', 'hill', 'flags', 'storeys', 'walker'];
 export type Spot = { x: number; y: number; z: number };
 /** One thing wrong, and where on the map when there is somewhere. */
 export type Problem = { check: Check; text: string; at?: Spot };
@@ -118,38 +118,6 @@ export function* judgeSteps(l: Level): Generator<Progress, Problem[]> {
       }
     }
 
-    doing = 'forward';
-    yield { doing, done: 0.445 };
-    const ahead = [0, 1].map(side => w.forward.filter(s => s.side === side)), fwd = (s: Spawn) => `the ${SIDE[s.side]} forward spawn at ${xz(s)}`;
-    if (!isLarge(w)) { if (w.forward.length) say('forward', 'Only a large map has forward spawns. Take them out, or make the map larger.', w.forward[0]); }
-    else if (w.zone && hill >= 0 && sides.every(l => l.length)) {
-      for (const [side, list] of ahead.entries()) if (list.length < FORWARDS) say('forward', `The ${SIDE[side]} side has ${list.length} forward spawn${list.length === 1 ? '' : 's'} and needs at least ${FORWARDS}.`);
-      const z = w.zone, on = [-0.4, 0, 0.4].flatMap(i => [-0.4, 0, 0.4].flatMap(k => [0.5, G.EYE_LOW, G.EYE].map(h => ({ x: z.x + i * z.w, y: z.y + h, z: z.z + k * z.d }))));
-      const far = (a: Spot, l: Spot[]) => Math.min(...l.map(b => Math.hypot(a.x - b.x, a.z - b.z)));
-      const went: number[][] = [[], []];
-      for (const s of w.forward) {
-        const what = fwd(s), lie = lieAt(w, s.x, s.z);
-        if (s.y !== lie || [-1, 0, 1].some(i => [-1, 0, 1].some(k => (i || k) ? lieAt(w, s.x + i, s.z + k) !== lie : groundAt(w, s.x, s.z) !== lie)) || !P.fits(w, s.x, s.y, s.z)) say('forward', `${cap(what)} isn't on open, level ground.`, s);
-        if (baseAt(w, s.x, s.y, s.z)) say('forward', `${cap(what)} is inside a base, where its side comes in anyway.`, s);
-        if ([...w.spawns, ...w.forward].some(t => t !== s && Math.hypot(t.x - s.x, t.z - s.z) < 2)) say('forward', `${cap(what)} is within 2 m of another spawn. Spread them out.`, s);
-        if (far(s, sides[s.side]) >= far(s, sides[1 - s.side])) say('forward', `${cap(what)} is nearer the other side's base than its own.`, s);
-        if (on.some(p => sees(w, s.x, s.y + G.EYE, s.z, p.x, p.y, p.z))) say('forward', `${cap(what)} can see the hill. Put it behind something.`, s);
-        const p = N.path(nav, at(s), hill);
-        let d = 0, q: Spot = s; for (const t of p ?? []) { d += Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z); q = t; }
-        if (!p) say('forward', `There is no way from ${what} to the hill.`, s);
-        else if (!(d > FORWARD_NEAR)) say('forward', `${cap(what)} is only ${m(d)} m from the hill, and none may be ${FORWARD_NEAR} m or less.`, s);
-        else if (!(d < FORWARD_FAR)) say('forward', `${cap(what)} is ${m(d)} m from the hill, and none may be ${FORWARD_FAR} m or more.`, s);
-        if (p) went[s.side].push(d);
-      }
-      for (const a of ahead[0]) for (const b of ahead[1]) if (sight(a, b) || sight(b, a)) say('forward', `${cap(fwd(a))} and ${fwd(b)} can see each other. Put something between them.`, a);
-      if (went.every((l, side) => l.length && l.length === ahead[side].length)) {
-        const [a, b] = went.map(l => l.reduce((t, d) => t + d, 0) / l.length);
-        if (!(Math.abs(a - b) < 3)) say('forward', `The red side's forward spawns are ${m(a)} m from the hill on average and blue's ${m(b)} m. They must be within 3 m of each other.`);
-        const [na, nb] = went.map(l => Math.min(...l));
-        if (!(Math.abs(na - nb) < 5)) say('forward', `The red side's nearest forward spawn is ${m(na)} m from the hill and blue's ${m(nb)} m. They must be within 5 m of each other.`);
-      }
-    }
-
     doing = 'storeys';
     yield { doing, done: 0.45 };
     for (const [level, where] of [['under', 'underground'], ['up', 'high up']]) {
@@ -179,5 +147,3 @@ export function* judgeSteps(l: Level): Generator<Progress, Problem[]> {
   return out;
 }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-/** How many forward spawns a side of a large map needs, and how far they are from the hill, by the way there. */
-const FORWARDS = 4, FORWARD_NEAR = 30, FORWARD_FAR = 80;

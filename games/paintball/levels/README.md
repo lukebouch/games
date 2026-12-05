@@ -16,7 +16,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 - Ground is made first, then what is dug under it, then what joins the two, then the rest, so order matters only among those.
 - Tunnels and rooms join wherever they overlap, and take the ground above them as their roof. Nothing can be dug under anything else dug.
 
-`judge.ts` checks a level: that it is written properly, all of it can be walked to and left, neither side is nearer the hill or the flags (`flag-stand`, one a side, out in the open) or sees the other's spawns, a large map has at least four `forward-spawn` a side (on open, level ground on their own side, 30 to 80 m from the hill by the way there and about as far for each side, out of sight of the hill and of the other side's) and no other map has any, and a walker gets all over it. `level.test.ts` judges every level with it, and the editor judges levels as they are drawn.
+`judge.ts` checks a level: that it is written properly, all of it can be walked to and left, neither side is nearer the hill or the flags (`flag-stand`, one a side, out in the open) or sees the other's spawns, and a walker gets all over it. `level.test.ts` judges every level with it, and the editor judges levels as they are drawn.
 
 ## Editor
 

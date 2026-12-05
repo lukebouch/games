@@ -117,8 +117,6 @@ export type GameEvent = { id: number } & (
   | { e: 'back'; on: number; at: Vec }
   /** Something happened to team `of`'s flag. `by` is 0 if it went home by itself. */
   | { e: 'flag'; of: 0 | 1; by: number; did: FlagDid }
-  /** A side took the center (see Center.by). */
-  | { e: 'center'; by: number }
   /** The hill changed hands (see Hill.by). */
   | { e: 'hill'; by: number }
   | { e: 'reload'; by: number });
@@ -130,16 +128,6 @@ export type Hill = {
   /** held: `by` is scoring. contested: several sides are in it. empty: nobody is. */
   state: 'held' | 'contested' | 'empty';
   holders: number[];
-};
-
-/** The center of a large map on teams (CENTER in rules.ts), whose holders come in at the forward spawns. */
-export type Center = {
-  /** The side that last took it, or null. */
-  by: number | null;
-  /** The other side is in it, so nobody comes in forward just now. */
-  hot?: 1;
-  /** The side that is alone in it and taking it. */
-  taker?: number;
 };
 
 export type FlagState = 'home' | 'carried' | 'dropped';
@@ -176,8 +164,6 @@ export type View = {
   teams?: [number, number];
   /** On hill modes. */
   hill?: Hill;
-  /** Where forward respawns are played. */
-  center?: Center;
   /** Red's flag and blue's, in Capture the Flag. */
   flags?: [FlagView, FlagView];
   /** Elimination's ring, the same all match. How far it reaches now is worked out from `left` (ring.ts). */

@@ -36,7 +36,6 @@ export function partsOf(q: Piece): Part[] {
   for (const p of k.spawns) come(p, p.side ? '#2f7de0' : '#f0503c');
   for (const f of k.stands) { box(f.x, f.y, f.z, 0.1, 2.5, 0.1, '#f4ecd6'); box(f.x + 0.6, f.y + 1.6, f.z, 1.1, 0.8, 0.06, f.side ? '#2f7de0' : '#f0503c'); }
   for (const p of k.scattered) come(p, '#f7c531');
-  for (const p of k.forwards) { come(p, p.side ? '#2f7de0' : '#f0503c'); box(p.x, p.y, p.z, 1.3, 0.05, 1.3, '#f7c531'); }
   if (g.hill) box(g.hill.x, g.hill.y, g.hill.z, g.hill.w, 0.12, g.hill.d, '#f7c531');
   // One that only opens things is shown as the hole it makes.
   if (!parts.length) for (const r of s.rects) parts.push({ x0: r[0] - 0.8, z0: r[1] - 0.8, x1: r[2] + 0.8, z1: r[3] + 0.8, y0: -0.2, y1: 0, c: C.grass }, { x0: r[0], z0: r[1], x1: r[2], z1: r[3], y0: 0, y1: 0.02, c: '#3a2c1c' });

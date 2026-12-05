@@ -271,7 +271,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function arrive(v: K.View, first: boolean) {
     const p = me0(v)?.p, m = ahead.me!;
     // Our own controls have already turned the server's idea of us, so the spawn itself says which way to face.
-    if (cameAt) { let d = Infinity; for (const q of [...world!.spawns, ...world!.scattered, ...world!.forward]) { const l = Math.hypot(q.x - cameAt[0], q.y - cameAt[1], q.z - cameAt[2]); if (l < d) { d = l; input.yaw = q.yaw; } } input.pitch = 0; cameAt = null; }
+    if (cameAt) { let d = Infinity; for (const q of [...world!.spawns, ...world!.scattered]) { const l = Math.hypot(q.x - cameAt[0], q.y - cameAt[1], q.z - cameAt[2]); if (l < d) { d = l; input.yaw = q.yaw; } } input.pitch = 0; cameAt = null; }
     else if (p) { input.yaw = p[3]; input.pitch = p[4]; }
     if (first) input.own(m.gun);
     placed = true;
@@ -330,12 +330,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         break;
       }
       case 'back': { const b = body(e.on); b.out = -1; if (e.on === myId) cameAt = e.at; else sound(() => S.back, e.at[0], e.at[1], e.at[2], 0.4); break; }
-      case 'center': {
-        if (replaying()) break;
-        const m = me0(v);
-        hud.say(`${G.TEAM_NAMES[e.by]} took the center`, now); tell(S.hill(!m || m.team === e.by));
-        break;
-      }
       case 'hill': { const m = me0(v); tell(S.hill(m ? (teams() ? m.team === e.by : e.by === myId) : true)); break; }
       case 'flag': {
         if (replaying()) break;
@@ -910,13 +904,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (m) dots.push({ x: m.x, z: m.z, yaw: cam.yaw, c: colorOf(mine), kind: 'me' });
     const hl = v.hill, z = world!.zone;
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
-    const ce = v.center;
-    if (ce) {
-      const c = ce.hot ? '#ffcf3f' : ce.by === null ? '#f4ecd6' : G.TEAM_COLORS[ce.by];
-      pins.push({ x: z.x, z: z.z, r: G.CENTER, kind: 'center', c });
-      // Where its holders come in, while they can.
-      if (ce.by !== null && !ce.hot) for (const s of world!.forward) if (s.side === ce.by) pins.push({ x: s.x, z: s.z, kind: 'forward', c });
-    }
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
     const ring = v.ring;

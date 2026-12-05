@@ -44,6 +44,7 @@ const SHELF = 9; // slots on the shelf; ones without a game yet stay empty
 /** A game's box, as on the shelf. Its art is our own file, bundled at build time. */
 const Cover = ({ g, note }: { g: Manifest; note: string }) => <>
   <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} /><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small>
+  {g.author && <i class="author">by <em>{g.author}</em></i>}
 </>;
 export function Pick({ s, room }: In) {
   const host = isHost(at({ s, room }));

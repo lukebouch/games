@@ -65,6 +65,8 @@ export type ClientGame = {
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {
   info: GameInfo; art: string; load: () => Promise<ClientGame>;
+  /** Who made it, shown on its cover, if not us. */
+  author?: string;
   /** A page of the game's own to offer beside How to play. Opens in a new tab, so nobody leaves the room. */
   extra?: { label: string; href: string };
   /**

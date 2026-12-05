@@ -509,6 +509,30 @@ test('a robot with a teammate between it and someone doesn’t shoot through the
   assert.ok(Math.abs(rear.body.z + 10) > 0.5, 'shot from behind them');
 });
 
+test('a Sniper going off is seen from further than they can see someone standing still, and a splat tells teammates where it came from', async () => {
+  await learn(walled);
+  const spotted = (firing: boolean) => {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, skill: 2 }, walled, 3), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
+    Object.assign(bot.skill, { notice: 0.01, far: 40 }); r.marker.gun = G.RIFLE; me.marker.gun = G.SNIPER;
+    for (let i = 0; i < 120 && !bot.foe; i++) {
+      Object.assign(r.body, { x: -28, y: 0, z: -20, vx: 0, vz: 0 }); Object.assign(me.body, { x: 28, y: 0, z: 20, vx: 0, vz: 0 }); me.shield = 100;
+      (bot as unknown as { hand: { yaw: number } }).hand.yaw = Math.atan2(-56, -40);
+      me.marker.cool = firing ? 30 : 0; t.go(1);
+    }
+    return bot.foe === me.id;
+  };
+  assert.equal(spotted(false), false, 'seen standing still 69 m off');
+  assert.equal(spotted(true), true, 'a Sniper going off 69 m off unseen');
+  const t = setup(1, { mode: G.TEAM_BATTLE, fill: 2 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m);
+  const [a, b] = t.robots().filter(p => p.team !== me.team), B = crew.robot(b);
+  Object.assign(me.body, { x: 25, y: 0, z: 20 }); Object.assign(a.body, { x: -20, y: 0, z: 0 }); Object.assign(b.body, { x: -25, y: 0, z: -20 });
+  t.go(1);
+  a.alive = false; a.by = me.id; a.back = 600;
+  const knows = () => (B as unknown as { intel: { x: number; z: number }[] }).intel.some(s => Math.hypot(s.x - 25, s.z - 20) < 3);
+  for (let i = 0; i < 120 && !knows(); i++) { Object.assign(me.body, { x: 25, y: 0, z: 20, vx: 0, vz: 0 }); me.shield = 100; t.go(1); }
+  assert.ok(knows(), 'never heard where it came from');
+});
+
 test('elimination: robots get into the ring before it closes on them', async () => {
   const w = fieldFor(yard, G.LAST_STANDING);
   await learn(w);

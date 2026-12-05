@@ -26,6 +26,8 @@ const VIEW = 1, EARSHOT = 24, NEAR = 2, STEPS = 8, SHOUT = 45;
 const CLOSE = 10;
 /** Through a scope far things are nearer: seen from further off, and sooner. */
 const SCOPE = 1.6;
+/** How much further off the flash of a Sniper going off is seen, how far a teammate's splat is heard about, and how far off a splat is from a Sniper's nest worth going round to. */
+const FLASH = 2, WARN = 70, NEST = 40;
 /** How far a flashlight shows them someone, and half of how wide they see at night through the Sniper's scope. */
 const TORCH = 18, NARROW = 0.16;
 /** Ticks between looks round, as seeing is the costly part. */
@@ -145,7 +147,7 @@ export class Robot {
   // Where they were a while ago, to tell when they are stuck.
   private was: Spot = { x: 0, y: 0, z: 0 }; private still = 0; private shake = 0; private loiter = 0;
   /** Where they were splatted lately and what they were about, and where they last saw or heard the other side. */
-  private deaths: (Spot & { kind: Kind | null })[] = []; private intel: (Spot & { at: number })[] = []; private out = -1;
+  private deaths: (Spot & { kind: Kind | null; by: number; from: Spot | null; far: number; met?: boolean })[] = []; private intel: (Spot & { at: number })[] = []; private out = -1;
   private act: Act | null = null;
   /** Ticks left of meaning to throw a grenade after whoever they are after, once near enough. */
   private nade = 0;
@@ -274,9 +276,11 @@ export class Robot {
     this.flee = this.daring(p) < this.r(0.2, 0.7);
     this.feet?.stop();
   }
+  /** How far off they could see someone: further through a scope, and further still the flash of a Sniper going off. */
+  private far(p: Player, o: Player) { return this.skill.far * (p.marker.gun === G.SNIPER ? SCOPE : 1) * (o.marker.gun === G.SNIPER && o.marker.cool > 0 ? FLASH : 1); }
   private spots(p: Player, o: Player) {
     const b = p.body, dx = o.body.x - b.x, dz = o.body.z - b.z, d = Math.hypot(dx, dz);
-    const sn = p.marker.gun === G.SNIPER, far = this.skill.far * (sn ? SCOPE : 1), off = Math.abs(spin(Math.atan2(-dx, -dz) - this.hand.yaw));
+    const sn = p.marker.gun === G.SNIPER, far = this.far(p, o), off = Math.abs(spin(Math.atan2(-dx, -dz) - this.hand.yaw));
     if (d >= far || d >= 2 && off >= VIEW || !plain(this.c.m, p, o)) return false;
     // The Sniper's scope sees in the dark: holding a spot they look through it, and at whoever they are on.
     return sn && off < NARROW && (this.waiting || this.foe === o.id) || d < visible(this.c.m, p, o, far);
@@ -302,7 +306,7 @@ export class Robot {
       if (o.id !== was) {
         const off = Math.abs(spin(toward(b, q) - this.hand.yaw)) / VIEW, near = this.watch && Math.hypot(q.x - this.watch.x, q.z - this.watch.z) < 5;
         const roll = w?.roll ?? this.r(0.7, 1.45);
-        const time = s.notice * roll * (0.45 + 0.9 * off * off) * (0.55 + 0.9 * d / far) * (Math.hypot(q.vx, q.vz) > 1 ? 0.8 : 1.35) * (q.crouch ? 1.25 : 1) * (fired ? 0.55 : 1) * (near ? 0.5 : 1) * (d < 6 ? 0.6 : 1) * (owed >= 2 ? 0.75 : 1);
+        const time = s.notice * roll * (0.45 + 0.9 * off * off) * (0.55 + 0.9 * d / this.far(p, o)) * (Math.hypot(q.vx, q.vz) > 1 ? 0.8 : 1.35) * (q.crouch ? 1.25 : 1) * (fired ? 0.55 : 1) * (near ? 0.5 : 1) * (d < 6 ? 0.6 : 1) * (owed >= 2 ? 0.75 : 1);
         const a = Math.min(1, (w?.a ?? 0) + LOOK / 60 / time);
         this.aware.set(o.id, { a, roll });
         if (a < 1) { if (a > most) { most = a; this.peer = { x: q.x, y: q.y + 1.2, z: q.z }; } continue; }
@@ -430,7 +434,10 @@ export class Robot {
     const { c } = this, m = c.m, h = this.hand, b = p.body;
     if (p.life !== this.life) this.begin(p);
     if (!p.alive && this.out !== p.life) {
-      this.out = p.life; this.deaths.push({ x: b.x, y: b.y, z: b.z, kind: this.plan?.kind ?? null }); if (this.deaths.length > 4) this.deaths.shift();
+      // Who did it and from where, and their teammates hear of it.
+      const by = p.by && p.by !== p.id ? m.find(p.by) : undefined, from = by ? { x: by.body.x, y: by.body.y, z: by.body.z } : null;
+      this.out = p.life; this.deaths.push({ x: b.x, y: b.y, z: b.z, kind: this.plan?.kind ?? null, by: by?.id ?? 0, from, far: from ? Math.hypot(from.x - b.x, from.z - b.z) : 0 }); if (this.deaths.length > 4) this.deaths.shift();
+      if (by && m.teams && by.team !== p.team) c.warn(p, by);
       this.mood.out(this.temper, p.splats - this.had);
       if (p.by && p.by !== p.id) this.grudge.set(p.by, (this.grudge.get(p.by) ?? 0) + 1);
       this.gun = this.c.arms?.(p) ?? this.pick(p.by && p.by !== p.id ? m.find(p.by) : undefined);
@@ -760,17 +767,24 @@ export class Robot {
       if (q) { taken[q.kind] = (taken[q.kind] ?? 0) + 1; if (q.spot >= 0) held.push(c.at(q.spot)); }
     }
     const burnt = n >= 2 && Math.hypot(d[n - 1].x - d[n - 2].x, d[n - 1].z - d[n - 2].z) < 10 ? d[n - 1].kind : null;
+    // Picked off twice from afar by the same one, they go round to them; and anywhere to hold is out of sight of whoever got them last from afar.
+    const nest = n >= 2 && d[n - 1].by && d[n - 1].by === d[n - 2].by && d[n - 1].far > NEST && d[n - 2].far > NEST && !d[n - 1].met ? d[n - 1] : null, eye = n && d[n - 1].far > NEST ? d[n - 1].from : null;
+    if (nest) nest.met = true;
     const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, burnt, taken });
     // Even someone set in their ways tries something else now and then.
     if (this.plan) w[this.plan.kind] *= 0.6;
     let kind = choose(w, c.rnd);
+    if (nest && !sn && !m.onHill && !m.flags) kind = 'flank';
     // A sentry on the hill modes is for covering the hill.
     if (p.sentries && m.onHill && m.ticks >= this.mull - G.ticks(10)) kind = 'watch';
-    const to = this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
+    const to = nest?.from && kind === 'flank' ? nest.from : this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
     const hold = () => G.ticks(Math.min(HOLD, this.r(3, 9) * (0.5 + t.patient) * (sn ? 1.4 : 1)));
     if (kind === 'push') pl.legs = [c.node(to)];
     else if (kind === 'flank') { const via = flank(c.guide!, b, to, this.chance(0.5) ? 1 : -1, c.rnd); pl.legs = via >= 0 ? [via, c.node(to)] : [c.node(to)]; }
-    else if (kind === 'hold') { pl.spot = perch(c.guide!, b, to, t, sn, [...d, ...held], c.rnd); pl.legs = [pl.spot]; pl.stay = hold(); }
+    else if (kind === 'hold') {
+      for (let i = 0; i < 3; i++) { pl.spot = perch(c.guide!, b, to, t, sn, [...d, ...held], c.rnd); if (!eye || !sees(m.world, eye.x, eye.y + 1.6, eye.z, c.at(pl.spot).x, c.at(pl.spot).y + 1.2, c.at(pl.spot).z)) break; }
+      pl.legs = [pl.spot]; pl.stay = hold();
+    }
     else if (kind === 'watch') { pl.spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd); if (pl.spot >= 0) { pl.legs = [pl.spot]; pl.stay = hold(); } else { pl.kind = 'hill'; pl.end = m.ticks + G.ticks(this.r(20, 45)); } }
     else if (kind === 'raid') {
       // The long way round as often as straight there.
@@ -862,6 +876,10 @@ export class Crew {
   /** Robots on `p`'s side within a shout hear a moment later where `o` is. */
   call(p: Player, o: Player) {
     for (const q of this.mates(p)) if (isRobot(q.id) && Math.hypot(q.body.x - p.body.x, q.body.z - p.body.z) < SHOUT) this.calls.push({ to: q.id, at: this.m.ticks + G.ticks(0.4 + this.rnd() * 0.8), s: { x: o.body.x, y: o.body.y, z: o.body.z } });
+  }
+  /** Robots on `p`'s side within earshot of their splat hear a moment later where it came from. */
+  warn(p: Player, o: Player) {
+    for (const q of this.mates(p)) if (isRobot(q.id) && Math.hypot(q.body.x - p.body.x, q.body.z - p.body.z) < WARN) this.calls.push({ to: q.id, at: this.m.ticks + G.ticks(0.4 + this.rnd() * 0.8), s: { x: o.body.x, y: o.body.y, z: o.body.z } });
   }
   /** Styles for robots yet to come, dealt like cards so that a match has a mix of them rather than four of a kind. */
   private deck: Style[] = [];

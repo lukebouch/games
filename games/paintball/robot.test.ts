@@ -384,7 +384,7 @@ test('a robot with a grenade that loses someone too far off to throw at goes aft
     for (let i = 0; i < G.ticks(10) && from === Infinity; i++) { at(4); t.go(1); for (const e of m.view().events) if (e.e === 'toss' && e.by === r.id) from = Math.hypot(e.at[0] - 16, e.at[2] - 4); }
     if (from === Infinity) continue;
     thrown++;
-    assert.ok(from < 20 && from > G.BLAST, `thrown from ${from} m`);
+    assert.ok(from < 25 && from > G.BLAST, `thrown from ${from} m`);
   }
   assert.ok(thrown >= 3, `threw ${thrown} of 6`);
 });

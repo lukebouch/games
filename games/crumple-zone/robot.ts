@@ -63,12 +63,16 @@ export class Robot {
   private escape = 0;
   /** How many times running it has gone round someone's nose rather than hit them. */
   private boxed = 0;
+  /** For the journal only: whether it was last getting back from the edge of The Crumble, and what it was last heading for. */
+  private edging = false;
+  private aim: 'foe' | 'crown' | 'keep' | 'away' | 'runup' = 'foe';
   constructor(skill: number, seed: number) { this.skill = SKILL[clamp(skill, 0, 2)]; this.random = seeded(seed * 7919 + 13); }
 
   think(me: Driven, all: readonly Driven[], arena: Arena, rules: P.Rules, mode: number, crown: Crown): Control {
     if (!P.alive(me)) return P.IDLE;
     // Right by the edge of The Crumble: nothing matters but getting back in, nose or tail first, whichever faces the middle.
-    if (rules.edge > 0 && Math.hypot(me.x, me.y) > rules.edge - 4.5) {
+    this.edging = rules.edge > 0 && Math.hypot(me.x, me.y) > rules.edge - 4.5;
+    if (this.edging) {
       const inward = Math.atan2(-me.y, -me.x), fwd = angle(inward - me.h);
       this.unstick = 0; this.backing = 0; this.turning = 0; this.escape = 0; this.runup = null; this.mode = 'hunt';
       // Side-on, gently: flat out it slides round the edge rather than turning in.
@@ -128,11 +132,12 @@ export class Robot {
     const wearing = mode === CROWN && crown.id === me.id, chasing = !!foe && mode === CROWN && foe.id === crown.id;
     this.modeT += TICK;
     if (this.mode === 'clear' && this.runup) {
-      ({ x: tx, y: ty } = this.runup);
+      ({ x: tx, y: ty } = this.runup); this.aim = 'runup';
       if (this.modeT > this.runup.t || Math.hypot(me.x - tx, me.y - ty) < 4) { this.mode = 'hunt'; this.modeT = 0; }
-    } else if (mode === CROWN && !crown.id && crown.at && (!foe || dist(me, crown.at) < dist(me, foe) + 6)) ({ x: tx, y: ty } = crown.at);
-    else if (wearing || !foe) [tx, ty] = this.flee(me, others, arena, rules);
+    } else if (mode === CROWN && !crown.id && crown.at && (!foe || dist(me, crown.at) < dist(me, foe) + 6)) { ({ x: tx, y: ty } = crown.at); this.aim = 'crown'; }
+    else if (wearing || !foe) { [tx, ty] = this.flee(me, others, arena, rules); this.aim = wearing ? 'keep' : 'away'; }
     else {
+      this.aim = 'foe';
       const d = dist(me, foe), t = clamp(d / Math.max(Math.abs(speed) + 3, 8), 0, 1.4) * s.lead;
       const px = foe.x + foe.vx * t, py = foe.y + foe.vy * t;
       // Where it stands as they see it, and the side of them it is on.
@@ -232,6 +237,12 @@ export class Robot {
       this.out = ahead > behind ? -1 : 1;
     }
     return { dx, dy, hb, horn: charging && this.random() < 0.006 };
+  }
+  /** What it is about, for the match's journal. Nothing it does depends on this. */
+  facts() {
+    const doing = this.edging ? 'edge' : this.unstick > 0 ? 'unstick' : this.escape > 0 ? 'escape' : this.backing > 0 ? 'backoff'
+      : this.dodging > 0 ? 'dodge' : this.turning > 0 ? 'turn' : this.mode;
+    return { doing, aim: this.aim, target: this.target, ...(this.shun && { shun: this.shun }) };
   }
   /** Where to start a run at someone from: out from the side of them it is on, or the other side, or failing both (they are
    * against a wall) straight out from wherever it is, as far as there is room. */

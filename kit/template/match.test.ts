@@ -90,3 +90,17 @@ test('a browser running ahead agrees with the server in the end', () => {
   net.run(1.5);
   assert.ok(P.apart(me.find(1)!, real) < 0.01);
 });
+
+test('the journal says what each line means, who played, where everyone was, and how it ended', () => {
+  const { m, t } = setup(1, { robots: 2, minutes: 1 });
+  const lines = () => m.journal().trim().split('\n').map(l => JSON.parse(l));
+  t.run(5);
+  assert.equal(lines().at(-1).k, 'stopped');
+  t.until(() => false, 120);
+  const all = lines(), kinds = new Set(all.map(l => l.k));
+  assert.equal(all[0].k, 'match');
+  for (const k of kinds) assert.ok(k in all[0].legend, k);
+  for (const k of ['at', 'pick', 'end']) assert.ok(kinds.has(k), k);
+  assert.equal(all.at(-1).result, m.result);
+  assert.ok(all.every((l, i) => i === 0 || l.t >= all[i - 1].t));
+});

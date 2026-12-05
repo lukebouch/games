@@ -4,10 +4,10 @@ import * as L from './level.ts';
 import * as P from './physics.ts';
 import { think } from './bot.ts';
 import { read } from './input.ts';
+import { Diary, Told } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { angle, clamp, tidy } from '../../kit/math.ts';
-import { Events } from '../../kit/match/events.ts';
 import { countIn, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
@@ -51,7 +51,8 @@ export class JailbreakMatch implements GameMatch<G.View, G.Own, G.Input> {
   boss = false;
   private made = 0;
   private nav = new L.Nav(L.blocks(4));
-  private events = new Events<G.Event>();
+  private events = new Told<G.Event>();
+  private diary: Diary | null = null;
   private ctx: ServerContext<G.Settings>;
 
   constructor(ctx: ServerContext<G.Settings>) {
@@ -83,24 +84,34 @@ export class JailbreakMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** Someone back gets their seat. Someone new takes over a robot if there is one, or wakes up in the hall. */
   join(id: number, color: number) {
-    const s = this.seats.find(id) ?? this.seats.newcomer(id, color, robots => robots[0]);
+    let from: number | undefined;
+    const s = this.seats.find(id) ?? this.seats.newcomer(id, color, robots => robots[0], (_, robot) => { from = robot; });
     s.inbox.reset();
+    this.diary?.note('join', id, from);
   }
-  /** Nothing to do: whoever isn't connected is played by a robot until they are back. */
-  leave() {}
+  /** Nothing to do but note it: whoever isn't connected is played by a robot until they are back. */
+  leave(id: number) { this.diary?.note('leave', id); }
   remove(id: number) {
     const s = this.seats.find(id);
     if (!s) return;
-    if (this.ctx.settings.robots) this.seats.vacate(s); else this.seats.drop(s);
+    if (this.ctx.settings.robots) this.seats.vacate(s, seat => this.diary?.note('remove', id, seat.id)); else { this.diary?.note('remove', id); this.seats.drop(s); }
   }
 
   tick() {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
-    if (phase.is('ready')) { if (up) phase.enter('play'); return; }
+    if (phase.is('ready')) { if (up) this.begin(); return; }
     if (phase.is('over')) { if (up && !this.result) this.result = this.headline(); return; }
     this.play();
+    this.diary?.tick(Math.round(this.time / TICK));
   }
+  private begin() {
+    this.phase.enter('play');
+    const diary = this.diary = new Diary(this);
+    this.events.hear = e => diary.event(e);
+  }
+  get settings() { return this.ctx.settings; }
+  journal() { return this.diary?.text() ?? null; }
   private play() {
     const list = this.seats.list;
     for (const s of list) {
@@ -141,6 +152,7 @@ export class JailbreakMatch implements GameMatch<G.View, G.Own, G.Input> {
   private finish(s: Seat) {
     this.won = true; this.winner = s.id; this.escapee = this.seats.name(s.id) || 'Someone';
     this.events.must({ e: 'won', id: s.id });
+    this.diary?.end(this.headline(), s.id);
     this.phase.enter('over', G.OVER);
     endMusic(this.ctx, 'champ');
   }
@@ -190,6 +202,7 @@ export class JailbreakMatch implements GameMatch<G.View, G.Own, G.Input> {
       g.x += (g.x - s.x) / d * kb; g.y += (g.y - s.y) / d * kb;
       this.events.add({ e: 'hit', id: g.id, x: g.x, y: g.y, n });
       if (g.hp <= 0) this.fell(g, s);
+      this.diary?.hit(s.id, g.id, n, s.held);
     } else if (t.kind === 'car') {
       const keys = I.has(s.inv, 'car_keys'), gas = I.has(s.inv, 'gas');
       if (keys && gas) { this.events.must({ e: 'drive', id: s.id }); this.finish(s); }

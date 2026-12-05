@@ -2,6 +2,7 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import * as T from './track.ts';
 import { drive } from './bot.ts';
+import { Diary } from './journal.ts';
 import { read } from './input.ts';
 import { RIDES, worth } from './rides.ts';
 import { tracks } from './tracks/index.ts';
@@ -48,6 +49,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
   private events = new Events<G.GameEvent>();
   private away: Away;
   private ctx: ServerContext<G.Settings>;
+  private diary: Diary;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -63,20 +65,24 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.order = shuffle(racers.list);
     this.lineUp();
     this.ctx.music.cue('stroll');
+    this.diary = new Diary(this);
   }
   private newRacer(id: number, color: number): Racer {
     const skill = G.SKILL[this.settings.skill] + (Math.random() - 0.5) * 0.14, name = isRobot(id) ? freeName(NAMES, this.racers.list.map(r => r.name), Math.random) : this.racers.name(id);
     return { id, color, name, score: 0, gain: 0, place: 0, time: null, best: null, slot: -1, from: 100, inbox: new Inbox(P.IDLE, edges('d')), control: P.IDLE, finished: null, tried: false, honked: -9, skill };
   }
+  journal() { return this.diary.text(); }
   private car(id: number) { return this.cars.find(c => c.id === id); }
   private take(r: Racer, slot: number) { r.slot = slot; r.from = this.garage[slot].cond; this.garage[slot].by = r.id; }
 
   join(id: number, color: number) {
+    this.diary.note('join', id);
     const back = this.racers.find(id);
     if (back) { back.inbox.reset(); back.control = P.IDLE; return; }
     if (!this.waiting.some(w => w.id === id)) this.waiting.push({ id, color });
   }
   leave(id: number) {
+    this.diary.note('leave', id);
     this.waiting = this.waiting.filter(w => w.id !== id);
     this.racers.find(id)?.inbox.reset();
   }
@@ -84,6 +90,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     const r = this.racers.find(id);
     if (!r) return;
     if (this.racers.list.length === 1) return; // nobody left to play with, and the room is closing
+    this.diary.note('remove', id);
     this.racers.drop(r);
     this.order = this.order.filter(q => q !== r);
     this.cars = this.cars.filter(c => c.id !== id);
@@ -97,11 +104,13 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { racers, garage } = this;
     for (const { id, color } of this.waiting) {
       const least = Math.min(...racers.list.map(r => r.score));
+      let took: number | undefined;
       const r = racers.newcomer(id, color, bots => ranked(bots, b => -b.score)[0], (r, from) => {
         for (const g of garage) if (g.by === from) g.by = id;
-        r.name = racers.name(id); r.best = null;
+        r.name = racers.name(id); r.best = null; took = from;
       });
       if (!this.order.includes(r)) { r.score = least; this.order.push(r); }
+      this.diary.seat(r, took);
       // The last driver keeps their seat even if they left for good, but not their color.
       const clash = racers.list.find(q => q !== r && q.color === color);
       if (clash) clash.color = Math.max(0, racers.spare({ but: clash }));
@@ -136,7 +145,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.events.must({ e: 'honk', id });
     } else if (this.phase.is('pick') && this.turns[0] === id && i.lap === this.lap && this.garage[i.slot]?.by === 0) {
       if (i.a === 'look') this.look = i.slot;
-      else this.choose(i.slot);
+      else this.choose(i.slot, true);
     }
   }
 
@@ -152,11 +161,12 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     else if (phase.is('race')) this.race();
     else if (phase.is('card')) { if (up) this.startPick(); }
     else if (phase.is('pick')) { this.hold(); if (!phase.left) this.timeUp(); }
-    else if (up) this.result ??= this.outcome();
+    else if (up && !this.result) this.diary.end(this.result = this.outcome());
   }
   private go() {
     this.phase.enter('race', G.LAP_LIMIT); this.away.start(); this.t = 0;
     this.ctx.music.cue(this.lap === this.settings.laps ? 'hurry' : 'battle', undefined, generated());
+    this.diary.lap();
   }
   private race() {
     this.t += TICK;
@@ -170,7 +180,9 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const h of P.step(this.track, this.cars, id => controls.get(id) ?? P.IDLE, this.t, TICK)) {
       if (h.e === 'finish') racers.find(h.id)!.finished = this.t;
       this.events.add({ ...h, x: round(h.x), y: round(h.y), n: round(h.n) });
+      this.diary.hit(h);
     }
+    this.diary.tick();
     const on = list.filter(r => this.car(r.id)?.life === 'run');
     if (!this.rush && on.length && list.some(r => r.finished !== null)) this.rush = phase.hurry(G.RUSH);
     // Nobody waits long just to watch robots come in, unless someone is back after all.
@@ -192,6 +204,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.garage[r.slot].cond = c.cond;
     });
     this.order = order;
+    this.diary.done(order);
     this.turns = last ? [] : G.pickOrder(order).map(r => r.id);
     if (last) { this.phase.enter('over', G.OVER); endMusic(this.ctx, this.leaders().length === 1 ? 'champ' : 'draw'); }
     else { this.phase.enter('card', G.CARD); this.ctx.music.cue('stroll'); }
@@ -202,6 +215,7 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seat();
     for (const r of this.racers.list) r.slot = -1;
     this.turns = G.pickOrder(this.order).map(r => r.id);
+    this.diary.pick();
     this.nextTurn();
   }
   private free() { return this.garage.map((_, i) => i).filter(i => !this.garage[i].by); }
@@ -219,8 +233,10 @@ export class HandMeDownsMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (!id) return;
     if (this.away.waits(id)) phase.restore(); else phase.short(G.BOT_PICK);
   }
-  private choose(slot: number) {
+  /** `chose`: they picked it, rather than being given it when their time ran out. */
+  private choose(slot: number, chose = false) {
     const r = this.racers.find(this.turns[0])!;
+    this.diary.took(r.id, slot, chose);
     this.take(r, slot);
     this.events.must({ e: 'took', id: r.id, slot });
     this.turns.shift();

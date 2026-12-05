@@ -2,6 +2,7 @@ import * as C from './chess.ts';
 import * as G from './rules.ts';
 import { read } from './input.ts';
 import { STUCK, Thinker, pace, rescue } from './bot.ts';
+import { Diary } from './journal.ts';
 import { SEATS, SPECTATOR, TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { list } from '../../kit/format.ts';
@@ -47,6 +48,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
   private t = 0; private n = 0; private turn = 0;
   private rushed = false; private robotsOnly = false;
   private ctx: ServerContext<G.Settings>;
+  private diary: Diary | null = null;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -103,7 +105,10 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
   private name(id: number) { return this.ctx.players().find(p => p.id === id)?.name ?? ''; }
   private seatsAt(t: number) { return this.seats.filter((_, i) => this.tableOf(i >> 1) === t); }
 
+  journal() { return this.diary?.text() ?? null; }
+
   join(id: number) {
+    this.diary?.note('join', id, this.seatOf(id));
     if (this.known.has(id)) { if (this.phase.is('seat')) this.grow(); return; }
     this.known.add(id);
     if (!this.phase.is('seat')) return;
@@ -116,11 +121,12 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     const best = free.sort((a, b) => (this.house ? a.n - b.n || b.friend - a.friend : b.friend - a.friend))[0];
     if (best) this.put(best.i, id);
   }
-  leave() {}
+  leave(id: number) { this.diary?.note('leave', id, this.seatOf(id)); }
   /** A robot takes over, clock and all. */
   remove(id: number) {
     this.known.delete(id); this.watching.delete(id); this.answered.delete(id);
     const at = this.seatOf(id);
+    this.diary?.note('remove', id, at);
     if (at >= 0) this.put(at, 0);
   }
   /** Changes who has a seat. Anyone asking for it was asking whoever had it before. */
@@ -151,6 +157,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     else if (i.a === 'draw') {
       if (this.house) return;
       seat.draw = true;
+      this.diary?.draw(at);
       if (this.seats[at ^ 1].draw) this.end(b, -1, 'agreed');
     } else if (this.house) this.call(at, i.call);
   }
@@ -161,6 +168,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (!this.phase.is('seat')) {
       if (this.phase.is('over') || seat || other.id || this.ends[this.tableOf(to >> 1)]) return;
       this.put(to, id); this.sat[to] = id; this.boards[to >> 1].bot = null;
+      this.diary?.note('sit', id, to);
       return;
     }
     const holder = other.id;
@@ -185,6 +193,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (this.t - this.seats[seat].called < 0.5) return;
     this.seats[seat].called = this.t;
     this.calls = [...this.calls.filter(c => this.t - c.t < 20), { n: ++this.n, seat, call, t: this.t }];
+    this.diary?.call(seat, call);
   }
   /** Whether someone made a call in the last few seconds. */
   private heard(seat: number, call: string, within: number) { return this.calls.some(c => c.seat === seat && this.t - c.t < within && G.CALLS[c.call] === call); }
@@ -197,7 +206,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (up || (here.length && here.every(s => s.ready))) this.start();
     } else if (phase.is('count')) { if (up) phase.enter('play'); }
     else if (phase.is('play')) this.run();
-    else if (up) this.result ??= this.outcome();
+    else if (up && this.result === null) { this.result = this.outcome(); this.diary?.end(this.result); }
   }
   private start() {
     const keep = this.ends.map((_, t) => this.seatsAt(t).some(s => s.id));
@@ -211,6 +220,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     before.set(this.ctx.music, { mode: this.settings.mode, ids: this.sat });
     this.phase.enter('count', G.COUNTDOWN);
     countIn(this.ctx, G.COUNTDOWN, this.house ? 'battle' : 'stroll');
+    this.diary = new Diary(this, () => this.t, () => Math.round(this.t / TICK), id => this.name(id));
   }
   private run() {
     if (this.clock) {
@@ -242,7 +252,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** `m` has to be legal. */
   private play(i: number, m: G.Move) {
     const b = this.boards[i], side = b.pos.turn, at = i * 2 + side, seat = this.seats[at], notation = C.san(b.pos, m, this.house);
-    const pawn = 'from' in m && b.pos.squares[m.from].toLowerCase() === 'p', { pos, took } = C.apply(b.pos, m);
+    const pawn = 'from' in m && b.pos.squares[m.from].toLowerCase() === 'p', { pos, took } = C.apply(b.pos, m), bot = b.bot;
     if ('drop' in m) seat.pocket[POCKET.indexOf(m.drop as 'p')]--;
     if (took) (this.house ? this.seats[G.partnerOf(at)].pocket : b.taken[side])[POCKET.indexOf(took as 'p')]++;
     if (this.clock) seat.left += this.settings.bonus;
@@ -250,8 +260,9 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     b.pos = pos; b.ply++; b.view = null; b.bot = null;
     b.last = { from: 'drop' in m ? -1 : m.from, to: m.to, took, san: notation };
     b.log = [...b.log, notation].slice(-16);
+    if (!this.house) b.fifty = took || pawn ? 0 : b.fifty + 1;
+    this.diary?.move(i, at, m, bot);
     if (this.house) { if (C.mated(pos, true)) this.end(i, side, 'mate'); return; }
-    b.fifty = took || pawn ? 0 : b.fifty + 1;
     if (!b.fifty) b.seen.clear();
     const key = C.keyOf(pos), times = (b.seen.get(key) ?? 0) + 1;
     b.seen.set(key, times);
@@ -274,6 +285,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
     const who = !names.length ? (robots > 1 ? 'The robots' : 'A robot') : list([...names, ...(robots ? ['a robot'] : [])]);
     const text = e.why === 'gone' ? 'Everyone left their game' : e.winner < 0 ? `Draw ${e.why === 'time' ? 'on time, with too little left to mate' : HOW[e.why]}` : `${who} ${won.length > 1 ? 'win' : 'wins'} ${HOW[e.why]}!`;
     this.headlines[t] = { draw: e.winner < 0, names, text };
+    this.diary?.over(t, e, text);
   }
   private outcome() {
     if (this.ends.length === 1) return this.headlines[0].text;
@@ -297,9 +309,11 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (arrived || (bot.thinker && bot.wants !== asked)) {
         // Something arrived, or their partner asked for something, so think again.
         const choices = C.legal(b.pos, this.house ? seat.pocket : undefined).length;
+        if (bot.thinker || bot.stalled) this.diary?.rethink(at, arrived ? 'pieces' : 'asked', wants);
         bot.pockets = pockets; bot.wants = asked;
         if (!choices) {
           bot.thinker = null;
+          if (!bot.stalled) this.diary?.waits(at);
           if (!bot.stalled && friend) { const k = rescue(b.pos); if (k >= 0) this.call(at, k); }
           bot.stalled = true;
           return;
@@ -309,7 +323,7 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
         else if (arrived) bot.due = Math.max(bot.due, bot.t + Math.min(0.5, this.clock ? seat.left / 10 : 1));
         bot.thinker = think;
       }
-      if (friend && !bot.hurried && this.heard(partner, 'Hurry up', 10)) { bot.hurried = true; bot.due *= 0.4; }
+      if (friend && !bot.hurried && this.heard(partner, 'Hurry up', 10)) { bot.hurried = true; bot.due *= 0.4; this.diary?.hurry(at); }
       if (bot.thinker) busy.push(bot);
     });
     // Robots take turns going first, as whoever goes last may find the time already spent.
@@ -323,7 +337,10 @@ export class ChessMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (this.house) {
         // About to be mated, or asked to wait: sit, as long as it's the other team's clock that gets hurt.
         const rival = this.seats[at ^ 2], doomed = this.settings.robots > 0 && think.score < 300 - STUCK, asked = !!this.seats[partner].id && this.heard(partner, 'Stall, I’m mating', 8);
-        if ((doomed || asked) && bot.held < (asked ? 8 : 12) && seat.left > (asked ? 8 : rival.left + 2)) { bot.held += TICK; return; }
+        if ((doomed || asked) && bot.held < (asked ? 8 : 12) && seat.left > (asked ? 8 : rival.left + 2)) {
+          if (!bot.held) this.diary?.hold(at, asked ? 'asked' : 'doomed', think.score);
+          bot.held += TICK; return;
+        }
         if (think.score > STUCK - 300 && think.score < STUCK * 2 && this.seats[partner].id && this.t - seat.called > 12) this.call(at, G.CALLS.indexOf('Stall, I’m mating'));
       }
       this.play(i, think.best);

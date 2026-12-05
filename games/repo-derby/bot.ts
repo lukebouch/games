@@ -3,12 +3,16 @@ import * as P from './physics.ts';
 import * as T from './track.ts';
 import { angle, clamp } from '../../kit/math.ts';
 
+/** What a robot is about: backing off to line up with a loose wreck, reversing out of being stuck, towing the wreck, going after it,
+ * letting it by to go after it, or just driving. Only the journal reads it. */
+export type Doing = 'reverse' | 'unstick' | 'tow' | 'chase' | 'yield' | 'drive';
 /** How a robot of each skill plays: how well it holds a line, how often it thinks of firing, and whether it drifts. */
 const SKILL = [{ look: 8, wobble: 2.6, pace: 0.86, think: 1.1, drift: false }, { look: 10, wobble: 1.5, pace: 0.95, think: 0.55, drift: true }, { look: 12, wobble: 0.5, pace: 1, think: 0.22, drift: true }];
 export class Bot {
   readonly skill: typeof SKILL[number];
   private wait = 0; private aim = 0; private again = 0; private back = 0; private retreat = 0; private seed: number;
   private random: () => number;
+  doing: Doing = 'drive';
   constructor(skill: number, seed: number, random: () => number = Math.random) { this.skill = SKILL[skill]; this.seed = seed; this.random = random; }
 
   next(c: T.Track, w: P.World, b: P.Truck, dt: number): P.Control {
@@ -22,10 +26,11 @@ export class Bot {
     // Corners are taken from the inside.
     const turn = c.curve(b.s + look + 6);
     off += clamp(turn * 24, -1, 1) * 3;
-    if (!mine && ahead < 45) { const near = Math.max(0, 1 - ahead / 45); s = b.s + Math.min(look, Math.max(4, ahead)); off = off * (1 - near) + (o.off + (ahead < 9 ? 0 : this.aim * 0.5)) * near; }
+    this.doing = mine ? 'tow' : 'drive';
+    if (!mine && ahead < 45) { this.doing = 'chase'; const near = Math.max(0, 1 - ahead / 45); s = b.s + Math.min(look, Math.max(4, ahead)); off = off * (1 - near) + (o.off + (ahead < 9 ? 0 : this.aim * 0.5)) * near; }
     // The wreck is coming up behind: let it by, then go after it.
-    else if (!mine && o.by && behind < 60 && behind > 0) { brake = v > 11; gas = v < 9; off = o.off + (o.off > 0 ? -3.5 : 3.5); }
-    if ((this.retreat -= dt) > 0) return { dx: Math.max(-1, Math.min(1, angle(c.angle(b.s) - b.a) * (forward > 0 ? -2 : 2))), dy: 1, f: false, j: false };
+    else if (!mine && o.by && behind < 60 && behind > 0) { this.doing = 'yield'; brake = v > 11; gas = v < 9; off = o.off + (o.off > 0 ? -3.5 : 3.5); }
+    if ((this.retreat -= dt) > 0) { this.doing = 'reverse'; return { dx: Math.max(-1, Math.min(1, angle(c.angle(b.s) - b.a) * (forward > 0 ? -2 : 2))), dy: 1, f: false, j: false }; }
     // Anything in the way is steered around.
     for (const p of [...c.posts, ...c.oil, ...c.mud]) {
       const d = c.gap(p.s, b.s), room = p.r + (mine && p.r === T.POST ? 4 : 2.2);
@@ -44,7 +49,7 @@ export class Bot {
     const safe = Math.min(40, Math.sqrt(26 / Math.max(0.004, bend))) * skill.pace;
     if (v > safe + 2) brake = true;
     if (v > (mine ? 40 : P.TOP * 1.2 * skill.pace)) gas = false;
-    if (b.stuck > 0.5 || this.back > 0) { this.back = b.stuck > 0.5 ? 0.8 : this.back - dt; return { dx: want > 0 ? 1 : -1, dy: 1, f: false, j: false }; }
+    if (b.stuck > 0.5 || this.back > 0) { this.back = b.stuck > 0.5 ? 0.8 : this.back - dt; this.doing = 'unstick'; return { dx: want > 0 ? 1 : -1, dy: 1, f: false, j: false }; }
     const spin = Math.abs(want) > 2 && v < 5;
     let dx = clamp(-want * 3.2, -1, 1);
     if (Math.abs(dx) < 0.12) dx = 0;

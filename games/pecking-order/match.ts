@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { courses } from './courses/index.ts';
 import { read } from './input.ts';
+import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { clamp, round, tidy } from '../../kit/math.ts';
@@ -16,7 +17,7 @@ import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
 import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { faster } from '../../kit/racing/race.ts';
 
-type Player = G.PlayerView & { bird: P.Bird; inbox: Inbox<P.Control>; control: P.Control; finished: number | null; clucked: number };
+export type Player = G.PlayerView & { bird: P.Bird; inbox: Inbox<P.Control>; control: P.Control; finished: number | null; clucked: number };
 
 export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   players: Seats<Player>;
@@ -37,6 +38,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
   private changed = true;
   private events = new Events<G.GameEvent>();
   private ctx: ServerContext<G.Settings>;
+  private diary: Diary | null = null;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -51,7 +53,9 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const p of ctx.players()) this.join(p.id, p.color);
     this.lineUp();
     this.ctx.music.cue('stroll');
+    this.diary = new Diary(this);
   }
+  journal() { return this.diary?.text() ?? null; }
 
   private get rules(): P.Rules { return { lap: this.lap, pass: !!this.settings.pass, bump: !!this.settings.bump, catchUp: !!this.settings.catchUp }; }
   private set hill(strokes: readonly C.Stroke[]) { this.course = C.build(this.course.def, strokes); this.route = C.route(this.course); this.changed = true; }
@@ -68,6 +72,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     const back = this.players.find(id);
     if (back) { back.inbox.reset(); back.control = P.IDLE; back.bird.ghost = false; }
     const p = back ?? this.players.add(id, color);
+    this.diary?.note('join', p);
     // Not only on the grid: a lap nobody was there for hasn't started either.
     if (p.bird.life === 'out' && (back ? !this.t : this.phase.is('grid'))) this.lineUp();
   }
@@ -75,11 +80,12 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     const p = this.players.find(id);
     if (!p) return;
     p.bird.ghost = true; p.control = P.IDLE; p.inbox.reset();
+    this.diary?.note('leave', p);
     if (id === this.editor) this.draft = null;
   }
   remove(id: number) {
     const p = this.players.find(id);
-    if (p) this.players.drop(p);
+    if (p) { this.diary?.note('remove', p); this.players.drop(p); }
     if (id === this.editor && this.phase.is('edit')) { this.editor = 0; this.finishEdit(); }
   }
 
@@ -120,19 +126,20 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.placed = this.time;
       if (this.draft) this.draft.pts = [];
       const stroke = E.clean(this.course, i.brush, i.pts), next = stroke && E.tryEdit(this.course, stroke, this.editor, this.lap + 1);
-      if (!next) { this.events.must({ e: 'refused' }); return; }
-      this.draw(next, stroke.brush);
+      if (!next) { this.events.must({ e: 'refused' }); this.diary?.did('refused'); return; }
+      this.draw(next, stroke);
     } else if (i.a === 'undo') {
       const was = this.before.pop();
       if (!was) return;
       this.hill = was; this.used--;
-      this.events.must({ e: 'undid' });
+      this.events.must({ e: 'undid' }); this.diary?.did('undid');
     } else if (this.used) this.finishEdit();
   }
-  private draw(next: C.Stroke[], brush: E.Brush) {
+  private draw(next: C.Stroke[], stroke: { brush: E.Brush; pts: C.Pt[] }) {
     this.before.push(this.course.strokes.map(({ box: _, ...s }) => s));
     this.hill = next; this.used++;
-    this.events.must({ e: 'drew', by: this.editor, brush });
+    this.events.must({ e: 'drew', by: this.editor, brush: stroke.brush });
+    this.diary?.drew(this.editor, stroke);
   }
 
   tick() {
@@ -147,23 +154,32 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     else if (phase.is('race')) this.race();
     else if (phase.is('card')) { if (up) this.startEdit(); }
     else if (phase.is('edit')) this.editing(up);
-    else if (up) this.result ??= this.outcome();
+    else if (up && !this.result) { this.result = this.outcome(); this.diary?.end(this.result); }
   }
 
   private go() {
     this.phase.enter('race', G.LAP_LIMIT); this.away.start(); this.t = 0; this.rush = false;
     this.ctx.music.cue(this.lap === this.settings.laps ? 'hurry' : 'battle', undefined, generated());
+    this.diary?.go();
   }
   private race() {
     this.t += TICK;
     const { players: { list }, players, phase } = this, controls = new Map(list.map(p => [p.id, p.control]));
     for (const h of P.step(this.course, list.map(p => p.bird), id => controls.get(id)!, this.t, TICK, this.rules)) {
       if (h.e === 'finish') players.find(h.id)!.finished = this.t;
+      this.diary?.hit(h, this.t);
       this.events.add({ ...h, x: round(h.x), y: round(h.y) });
     }
-    for (const p of list) if (P.rescue(this.route, p.bird)) this.events.must({ e: 'rescue', id: p.id, x: round(p.bird.x), y: round(p.bird.y) });
+    for (const p of list) if (P.rescue(this.route, p.bird)) {
+      this.events.must({ e: 'rescue', id: p.id, x: round(p.bird.x), y: round(p.bird.y) });
+      this.diary?.hit({ e: 'rescue', id: p.id, x: p.bird.x, y: p.bird.y }, this.t);
+    }
+    this.diary?.race();
     const still = list.filter(p => p.bird.life === 'run' && this.away.waits(p.id));
-    if (!this.rush && still.length && list.some(p => p.finished !== null)) this.rush = phase.hurry(G.RUSH);
+    if (!this.rush && still.length && list.some(p => p.finished !== null)) {
+      this.rush = phase.hurry(G.RUSH);
+      if (this.rush) this.diary?.rush(phase.left);
+    }
     if (!still.length || !phase.left) this.finishLap();
   }
 
@@ -180,6 +196,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
       p.score += p.gain;
       p.best = faster(p.best, p.time);
     });
+    this.diary?.lap(order);
     if (last) { this.phase.enter('over', G.OVER); endMusic(this.ctx, this.solo || this.leaders().length === 1 ? 'champ' : 'draw'); }
     else {
       this.phase.enter('card', G.CARD);
@@ -195,6 +212,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (!this.away.waits(this.editor)) this.editor = this.lastPlace()?.id ?? 0;
     this.phase.enter('edit', this.settings.time); this.away.start(); this.used = 0; this.ended = false;
     this.before = []; this.draft = null;
+    this.diary?.editor(this.editor);
     if (!this.editor) this.finishEdit();
   }
   private editing(up: boolean) {
@@ -209,7 +227,7 @@ export class PeckingMatch implements GameMatch<G.View, G.Own, G.Input> {
     const s = E.farmer(this.course);
     if (!s) return;
     this.editor = 0;
-    this.draw(E.tryEdit(this.course, s, 0, this.lap + 1)!, s.brush);
+    this.draw(E.tryEdit(this.course, s, 0, this.lap + 1)!, s);
     this.phase.left = G.SHOW + 1;
   }
   private nextLap() {

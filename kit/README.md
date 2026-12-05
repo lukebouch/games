@@ -135,6 +135,9 @@ cutTo(ctx, mode): Cue                           // new song, next bar
 class NotTwice: pick(ctx, count, random?)  seed(ctx, seed, count, random?)  note(ctx, n)  last(ctx)
 // events.ts
 class Events<E>(most = 80): add(e)  must(...e)  latest(e)  take(): E[]  size
+// journal.ts: what match.journal() gives
+class Journal(legend, ticks: () => number, match = {}, most?): write(k, o)  end(o)  ended  text()
+r1(n)  r2(n)                                    // rounded to a tenth, a hundredth
 ```
 
 - Robots are negative, people positive, 0 nobody. Sort ties with `byId(a, b)`, as `a.id - b.id` puts robots first and newest first. `%` of a negative is negative: use `mod`.
@@ -145,6 +148,7 @@ class Events<E>(most = 80): add(e)  must(...e)  latest(e)  take(): E[]  size
 - `hand` runs after the seat has its new id and color. Move whatever else is filed under the old id there. `newcomer` trades colors with the robot taken over.
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
+- A journal is for working out afterwards how a match went, above all how robots played: the settings and who played, where everyone is every so often, what each robot decides as it changes its mind, everything that scores, and the result. `journal() { return this.diary.text(); }`. Paintball's `journal.ts` is the fullest.
 - `events`: `add` for what physics makes, `must` for what a browser can't miss.
 - Away gives someone who drops 5 seconds to come back (10 in all from one `start` to the next). `start` each race, `tick` every tick, and end early once there's nobody it `waits` for. While `nobody` is connected, return before `phase.tick()` and `away.tick()`: the room removes them 15 seconds on. Being removed counts at once.
 - `const up = phase.tick()` comes first in `tick`, but for that. A view is `tidy({ ...body, ...control })` for each.

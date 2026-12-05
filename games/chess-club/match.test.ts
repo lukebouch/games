@@ -67,7 +67,7 @@ test('it starts when everyone here is ready, or when the time is up, without the
   assert.equal(a.m.ends.length, 1); assert.deepEqual(a.m.seats.map(s => s.id), [1, 2, 3, 0]);
   const b = setup(2);
   b.input(1, { a: 'ready' }); b.m.tick(); assert.equal(b.m.phase.name, 'seat');
-  b.people[1].connected = false; b.m.leave(); b.m.tick(); assert.equal(b.m.phase.name, 'count');
+  b.people[1].connected = false; b.m.leave(2); b.m.tick(); assert.equal(b.m.phase.name, 'count');
   assert.ok(b.at(2) >= 0);
   const c = setup(5);
   for (const p of c.people) c.input(p.id, { a: 'sit', seat: -1 });
@@ -175,7 +175,7 @@ test('newcomers get a seat while there is time, then watch or take a robot’s',
 });
 test('a lost connection keeps the seat and the clock running; gone for good brings a robot', () => {
   const { m, begin, people, drop, tick, at } = setup(2, { ...CHESS, robots: 0 });
-  begin(); people[0].connected = false; m.leave(); tick(10);
+  begin(); people[0].connected = false; m.leave(1); tick(10);
   assert.ok(Math.abs(m.seats[0].left - 290) < 0.2); assert.equal(at(1), 0); assert.equal(m.seats[1].left, 300);
   drop(1); tick(6);
   assert.equal(m.seats[0].id, 0); assert.equal(m.boards[0].ply, 1);

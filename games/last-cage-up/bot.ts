@@ -211,6 +211,12 @@ export class Brain {
     if (to < 0) { this.tx = this.ty = -9; go(home, 'home'); } else go(to, noise ? 'hunt' : 'roam');
     if (!noise) { this.tx = gx; this.ty = gy; } else this.goal = 'hunt';
   }
+  /** For the journal: what it is about, where it is headed (the middle of the cell at the end of its path, or where it waits), the load it means to stop at, and how light it means to get. */
+  facts() {
+    const W = this.v?.mine.W ?? 1, end = this.path.at(-1), r1 = (n: number) => Math.round(n * 10) / 10;
+    const to = this.goal === 'wait' ? [r1(this.tx)] : end === undefined ? null : [end % W + 1, Math.floor(end / W) + 1];
+    return { goal: this.goal || 'none', to, full: this.full, ...(this.bold && { bold: true }), ...(this.shed < 99 && { shed: this.shed }) };
+  }
   /** Reaching for the same thing over and over isn't working. */
   private marked = -1; private marks = 0;
   private mark(i: number) {

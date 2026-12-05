@@ -21,11 +21,16 @@ export function steer(m: Museum, at: Vec, dist: readonly number[], to: Vec): { d
   return { dx: key(dx), dy: key(dy) };
 }
 
+/** What the night manager is about: chase (a thief it can see), search (where it last saw one, or a statue it suspected), check (a statue it saw an empty plinth for), alarm (a gallery whose alarm went), patrol (a gallery picked at random). */
+export type Doing = 'chase' | 'search' | 'check' | 'alarm' | 'patrol';
+
 export function guardBot() {
   let goal: Vec | null = null, dist: readonly number[] = [], chasing = 0, alarm = -1, since = 0, tries = 0;
   let last: (Vec & { at: number }) | null = null;
   const bare = new Set<number>(); // plinths it has seen empty
-  return (m: Museum, s: G.Settings, v: G.View, own: Sight, time: number): Partial<G.Input> => {
+  // Only for its journal: what it is about, and whom or what.
+  let doing: Doing = 'patrol', about = -1, stunned = false;
+  const decide = (m: Museum, s: G.Settings, v: G.View, own: Sight, time: number): Partial<G.Input> => {
     const g = v.guard, near = (p: Vec) => Math.hypot(p.x - g.x, p.y - g.y);
     const go = (p: Vec) => { goal = p; dist = m.distances(p); since = time; };
     const prey = own.seen.filter(t => !t.safe).sort((a, b) => near(a) - near(b))[0];
@@ -35,10 +40,12 @@ export function guardBot() {
       if (!G.inLight(m, g, p, s.beam)) return;
       if (!full.has(i)) bare.add(i); else if (bare.has(i) && (suspect < 0 || near(p) < near(m.plinths[suspect]))) suspect = i;
     });
-    if (g.stun > 0) { bare.clear(); last = null; return {}; } // too embarrassed to trust its memory
-    if (prey) { last = { x: prey.x, y: prey.y, at: time }; if (time > chasing + 0.2) { go(last); chasing = time; } }
+    stunned = g.stun > 0;
+    if (stunned) { bare.clear(); last = null; return {}; } // too embarrassed to trust its memory
+    if (prey) { doing = 'chase'; about = prey.id; last = { x: prey.x, y: prey.y, at: time }; if (time > chasing + 0.2) { go(last); chasing = time; } }
     else if (suspect >= 0) {
       const p = m.plinths[suspect];
+      doing = 'check'; about = suspect;
       // Walk to whichever side of it is closest on foot.
       const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => ({ x: p.x + a, y: p.y + b })).filter(q => !m.solid(Math.floor(q.x), Math.floor(q.y))).sort((a, b) => near(a) - near(b))[0];
       if (side && time > chasing + 0.2) { go(side); chasing = time; }
@@ -46,11 +53,13 @@ export function guardBot() {
     } else if (own.alarm >= 0 && own.alarm !== alarm) {
       const [, x, y, w, h] = m.galleries[own.alarm];
       go(openIn(m, x, y, w, h));
-    }
+      doing = 'alarm'; about = own.alarm;
+    } else if (doing === 'chase' || doing === 'check') { doing = 'search'; about = -1; }
     alarm = own.alarm;
     if (!goal || (!prey && suspect < 0 && (near(goal) < 0.4 || time > since + 12))) {
-      const [, x, y, w, h] = m.galleries[Math.floor(Math.random() * m.galleries.length)];
+      const pick = Math.floor(Math.random() * m.galleries.length), [, x, y, w, h] = m.galleries[pick];
       go(openIn(m, x, y, w, h));
+      doing = 'patrol'; about = pick;
     }
     const { dx, dy } = steer(m, g, dist, goal!);
     const sweep = Math.sin(time * 1.9) * 0.8, heading = dx || dy ? Math.atan2(dy, dx) : g.aim;
@@ -59,6 +68,9 @@ export function guardBot() {
     const here = m.galleryAt(g);
     return { dx, dy, aim, a: !!prey && near(prey) < G.GRAB_THIEF - 0.1 && ++tries % 2 === 0, b: !prey && here >= 0 && here === own.alarm && g.lightsIn === 0 && ++tries % 2 === 0 };
   };
+  /** What it is about, for the journal: whom it chases, the plinth it checks, or the gallery it heads for; where it is going; whether it is stunned. */
+  const facts = () => ({ doing, ...(about >= 0 && { about }), ...(goal && { goal: [Math.round(goal.x * 10) / 10, Math.round(goal.y * 10) / 10] }), ...(stunned && { stunned }) });
+  return Object.assign(decide, { facts });
 }
 function openIn(m: Museum, x: number, y: number, w: number, h: number): Vec {
   for (;;) {

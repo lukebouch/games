@@ -9,9 +9,10 @@ import { Events } from '../../kit/match/events.ts';
 import { cutTo, endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
+import { Diary } from './journal.ts';
 
 // Not the kit's queues: several inputs may be used in one tick, as each only says which way they walk from now on.
-type Player = {
+export type Player = {
   id: number; color: number; seq: number; g: number; queue: G.Input[]; idle: number;
   /** On the crew, or watching because it was full. */
   crew: boolean; away: boolean; pull: number; harm: number; flat: number;
@@ -34,6 +35,7 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
   private tug = new Map<number, [number, number]>();
   private events = new Events<G.View['events'][number]>(60);
   private ctx: ServerContext<G.Settings>;
+  private diary: Diary | null = null;
 
   /** Tests choose the jobs themselves. */
   constructor(ctx: ServerContext<G.Settings>, jobs?: number[]) {
@@ -45,28 +47,32 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
     // Those here to play get the places before anyone who is away.
     for (const p of [...ctx.players()].sort((a, b) => +b.connected - +a.connected)) this.join(p.id, p.color);
     for (const p of ctx.players()) if (!p.connected) this.leave(p.id);
+    this.diary = new Diary(this);
     this.begin();
   }
 
   get course() { return P.compile(levels[this.jobs[this.job]]); }
   private mover(id: number) { return this.world?.movers.find(m => m.id === id); }
 
+  journal() { return this.diary?.text() ?? null; }
+
   join(id: number, color: number) {
     // A fresh screen counts its inputs from the start again.
-    Object.assign(this.players.find(id) ?? this.players.add(id, color), { seq: 0, g: 0, queue: [], away: false });
+    const p = Object.assign(this.players.find(id) ?? this.players.add(id, color), { seq: 0, g: 0, queue: [], away: false });
     this.enlist();
+    this.diary?.note('join', p);
     const m = this.mover(id);
     // Whatever drifted over them while they were gone passes by.
     if (m) Object.assign(m, { away: false, flat: m.away || m.flat, dx: 0, dy: 0 });
   }
   leave(id: number) {
     const p = this.players.find(id), m = this.mover(id);
-    if (p) Object.assign(p, { away: true, queue: [] });
+    if (p) { Object.assign(p, { away: true, queue: [] }); this.diary?.note('leave', p); }
     if (m) Object.assign(m, { away: true, hold: null, dx: 0, dy: 0, vx: 0, vy: 0, strain: 0 });
   }
   remove(id: number) {
     const p = this.players.find(id);
-    if (p) this.players.drop(p);
+    if (p) { this.diary?.note('remove', p); this.players.drop(p); }
     this.world.movers = this.world.movers.filter(m => m.id !== id);
     this.tug.delete(id);
     this.enlist();
@@ -93,6 +99,7 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.world = P.newWorld(this.course);
     for (const p of this.players.list) { p.queue = []; if (p.crew) this.place(p); }
     this.hurried = false;
+    this.diary?.job();
     const playing = this.ctx.music.playing();
     if (playing?.mode !== 'stroll') this.ctx.music.cue('stroll');
   }
@@ -117,7 +124,7 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (this.log.at(-1)!.outcome === 'delivered') { this.job++; this.attempt = 0; }
       else if (this.retries < G.FOREVER) this.retries--;
       this.begin();
-    } else this.result = this.headline();
+    } else { this.result = this.headline(); this.diary?.end(this.result); }
   }
 
   private listen() {
@@ -132,7 +139,7 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
         Object.assign(p, { seq: i.seq, g: i.g });
         if (!m) continue;
         Object.assign(m, { dx: i.dx, dy: i.dy });
-        if (pressed) this.events.latest(P.grab(this.course, this.world, m));
+        if (pressed) { const e = P.grab(this.course, this.world, m); this.events.latest(e); this.diary?.event(e); }
       }
     }
   }
@@ -147,13 +154,17 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (e.e === 'bump') {
         const damage = Math.min(this.hp, G.damageOf(c, this.settings, e.v));
         this.hp -= damage;
-        for (const [id, share] of P.blame(this.tug, e.nx, e.ny)) { const p = players.find(id); if (p) p.harm += damage * share; }
+        const blame = P.blame(this.tug, e.nx, e.ny);
+        for (const [id, share] of blame) { const p = players.find(id); if (p) p.harm += damage * share; }
         this.events.latest({ ...e, x: round(e.x), y: round(e.y), v: round(e.v), damage: round(damage) });
+        this.diary?.event(e, { damage, blame });
       } else {
         if (e.e === 'flat') { const p = players.find(e.id); if (p) p.flat++; }
         this.events.latest(e);
+        this.diary?.event(e);
       }
     }
+    this.diary?.tick();
     this.settled = P.parked(c, this.world.load) ? this.settled + TICK : 0;
     if (this.hp <= 0) this.finish('ruined');
     else if (this.settled >= G.SETTLE) this.finish('delivered');
@@ -164,6 +175,7 @@ export class HaulMatch implements GameMatch<G.View, G.Own, G.Input> {
   private finish(outcome: G.Outcome) {
     const won = outcome === 'delivered', damage = Math.round(100 - this.hp), seconds = Math.round(this.used * 10) / 10, score = G.scoreOf(seconds, damage);
     this.log.push({ job: this.jobs[this.job], outcome, seconds, damage, score, stars: won ? G.starsOf(score, levels[this.jobs[this.job]].par) : 0 });
+    this.diary?.done(this.log.at(-1)!);
     for (const m of this.world.movers) Object.assign(m, { dx: 0, dy: 0, strain: 0 });
     this.won = won && this.job === this.jobs.length - 1;
     const over = this.won || (!won && this.retries <= 0);

@@ -1,5 +1,6 @@
 import * as G from './rules.ts';
 import { guardBot } from './bot.ts';
+import { Journal } from './journal.ts';
 import type { Museum, Vec } from './map.ts';
 import { maps } from './maps/index.ts';
 import { read } from './input.ts';
@@ -66,6 +67,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   private report: G.Report | null = null;
   private ledger: Ledger;
   private ctx: ServerContext<G.Settings>;
+  private diary: Journal;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -98,6 +100,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.statues = this.museum.plinths.map(() => -1);
     for (const i of shuffle(this.statues.map((_, i) => i)).slice(0, Math.round(this.statues.length * G.FILLED))) this.statues[i] = randomPose();
     ctx.music.cue('stroll');
+    this.diary = new Journal(this, () => ({ bot: this.botOn ? this.bot : null, alarm: this.alarm }));
   }
 
   get thieves() { return this.seats.list; }
@@ -106,15 +109,18 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (this.statues[plinth] >= 0) return this.statues[plinth];
     return this.decoys.get(plinth) ?? this.thieves.find(t => t.plinth === plinth)?.pose ?? -1;
   }
-  private tell(event: G.GameEvent, by: Heard['by'] = 'all') { this.events.must({ event, by }); }
+  private tell(event: G.GameEvent, by: Heard['by'] = 'all') { this.events.must({ event, by }); this.diary.event(event); }
+  journal() { return this.diary.text(); }
   private sees(p: Vec) { return G.inLight(this.museum, this.guard, p, this.settings.beam); }
 
   join(id: number) {
+    this.diary.note('join', id);
     const c = id === this.guard.id ? this.guard : this.seats.find(id);
     if (c) { letGo(c); c.inbox.reset(); } // latecomers just watch
   }
-  leave(id: number) { const c = id === this.guard.id ? this.guard : this.seats.find(id); if (c) { letGo(c); if ('work' in c) this.stopWork(c); } }
+  leave(id: number) { this.diary.note('leave', id); const c = id === this.guard.id ? this.guard : this.seats.find(id); if (c) { letGo(c); if ('work' in c) this.stopWork(c); } }
   remove(id: number) {
+    this.diary.note('remove', id);
     if (id === this.guard.id) { this.guard.id = 0; return; }
     const t = this.seats.find(id);
     if (!t) return;
@@ -133,7 +139,8 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.time += TICK;
     if (phase.is('intro') && up) phase.enter('play', this.settings.time);
     else if (phase.is('play')) this.play();
-    else if (phase.is('over') && up) this.result = this.headline();
+    else if (phase.is('over') && up) { this.result = this.headline(); this.diary.end(this.result); }
+    this.diary.tick();
   }
 
   private play() {
@@ -159,9 +166,9 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const l of due) l.run();
 
     if (!this.hurried && this.phase.left <= G.HURRY) { this.hurried = true; cutTo(this.ctx, 'hurry'); }
-    if (this.delivered >= this.target) this.end('thieves');
-    else if (!this.thieves.length || this.thieves.every(t => t.jailed)) this.end('guard');
-    else if (this.phase.left === 0) this.end('guard');
+    if (this.delivered >= this.target) this.end('thieves', 'loot');
+    else if (!this.thieves.length || this.thieves.every(t => t.jailed)) this.end('guard', 'jailed');
+    else if (this.phase.left === 0) this.end('guard', 'dawn');
   }
 
   private drain(c: Control, apply: (i: G.Input) => void) {
@@ -293,7 +300,8 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
 
   // ---- the end ----
-  private end(winner: 'guard' | 'thieves') {
+  private end(winner: 'guard' | 'thieves', why: 'loot' | 'jailed' | 'dawn') {
+    this.diary.won(winner, why);
     this.winner = winner; this.phase.enter('over', G.OVER);
     this.ledgered = this.delivered;
     for (const t of this.thieves) this.stopWork(t);

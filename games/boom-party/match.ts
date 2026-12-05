@@ -1,5 +1,6 @@
 import * as G from './rules.ts';
 import { Crew } from './robot.ts';
+import { Diary } from './journal.ts';
 import { read } from './input.ts';
 import { SONGS } from '../../shared/music.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -39,6 +40,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
   private mapDirty = true;
   private events = new Events<G.GameEvent>();
   private ctx: ServerContext<G.Settings>;
+  private diary: Diary;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -52,6 +54,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.grid = grid; this.map = map; this.size = tanks.length;
     tanks.forEach((p, i) => Object.assign(this.players.find(p.id)!, grid.center(spawns[i]), { life: 'alive', lives: this.settings.lives }));
     this.crew = new Crew(this);
+    this.diary = new Diary(this, p => this.crew.about(p));
     countIn(ctx, 3, 'battle', { seed: songs.seed(ctx, Math.floor(Math.random() * 2 ** 30), SONGS) });
   }
 
@@ -60,20 +63,28 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     const back = this.players.find(id);
     if (back) { this.letGo(back); back.inbox.reset(); }
     else this.players.newcomer(id, color); // they wait for the next match, but no robot may wear their color
+    this.diary.note('join', id);
   }
-  leave(id: number) { const p = this.players.find(id); if (p) this.letGo(p); }
-  remove(id: number) { const p = this.players.find(id); if (p) this.players.drop(p); }
+  leave(id: number) { const p = this.players.find(id); if (p) { this.letGo(p); this.diary.note('leave', id); } }
+  remove(id: number) { const p = this.players.find(id); if (p) { this.diary.note('remove', id); this.players.drop(p); } }
+  journal() { return this.diary.text(); }
+  /** Tells everyone, and the journal. */
+  private say(e: G.GameEvent) { this.events.must(e); this.diary.event(e); }
   private letGo(p: Player) { p.inbox.drop(); Object.assign(p, { held: false, holding: 0, charge: 0 }); }
 
   input(id: number, { seq, ...k }: G.Input) { if (this.phase.is('play')) this.players.find(id)?.inbox.push(seq, k); }
 
-  tick() {
+  tick() { this.step(); this.diary.tick(); }
+  private step() {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
     if (phase.is('play')) this.play(TICK);
     else if (!up) return;
     else if (phase.is('countdown')) phase.enter('play', this.settings.time);
-    else this.result = outcome([this.players.name(this.winner)], { none: this.size === 1 ? 'Practice over' : 'Draw!' });
+    else {
+      this.result = outcome([this.players.name(this.winner)], { none: this.size === 1 ? 'Practice over' : 'Draw!' });
+      this.diary.end(this.result);
+    }
   }
 
   /** Raises the stakes on the next bar line without restarting the song. */
@@ -114,7 +125,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       const boxes = b.ghost ? [] : hit.boxes;
       boxes.forEach(c => broken.add(c));
       this.flames.push({ cells: hit.cells, ttl: G.FLAME, owner: b.owner });
-      this.events.must({ e: 'boom', cells: hit.cells, boxes });
+      this.say({ e: 'boom', cells: hit.cells, boxes });
       // Any bomb the blast reaches joins this loop, so a whole chain goes off at once.
       due.push(...this.bombs.filter(o => hit.cells.includes(o.cell)));
       this.bombs = this.bombs.filter(o => !hit.cells.includes(o.cell));
@@ -136,6 +147,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       phase.enter('over', 4);
       const w = this.settle > 1 ? standing[0] : this.leader(standing);
       if (w) this.winner = w.id;
+      this.diary.over(this.winner, this.settle > 1 ? 'last' : 'time');
       endMusic(this.ctx, w ? 'champ' : 'draw');
     }
   }
@@ -196,7 +208,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     const killer = by === p.id ? undefined : this.players.find(by);
     if (killer) killer.kills++;
     p.life = 'dying'; p.dying = 1.5; p.holding = 0; p.charge = 0; p.go = 0;
-    this.events.must({ e: 'dead', id: p.id, by, shot });
+    this.say({ e: 'dead', id: p.id, by, shot });
   }
 
   private apply(p: Player, i: G.Control) {
@@ -211,7 +223,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
         p.reload = G.SHOT_RELOAD; p.shield = 0;
         const id = this.nextId++;
         this.shots.push({ id, color: p.color, ...this.grid.fire(p, p.aim, this.map), owner: p.id, armed: false });
-        this.events.must({ e: 'shot', cell: c, by: p.id, id });
+        this.say({ e: 'shot', cell: c, by: p.id, id });
       }
     } else if (p.life === 'ghost') {
       this.grid.moveGhost(p, i.dx, i.dy);
@@ -222,7 +234,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
         const cell = this.grid.lobTarget(p, p.holding, this.map);
         if (cell >= 0 && ready) {
           this.lobs.push({ id: this.nextId++, color: p.color, from: { x: p.x, y: p.y }, cell, left: G.LOB_FLIGHT, owner: p.id });
-          this.events.must({ e: 'lob', cell });
+          this.say({ e: 'lob', cell });
           // Ghosts slow down once it's a duel so they don't decide it.
           p.cooldown = this.settings.lobs * (this.standing().length <= 2 ? 2 : 1);
         }
@@ -238,7 +250,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       id: this.nextId++, color, cell, owner, ghost, fuse: ghost ? G.LOB_FUSE : this.settings.fuse, range: ghost ? G.LOB_BLAST : this.settings.blast,
       pass: this.players.list.filter(p => p.life === 'alive' && this.grid.overlaps(p, cell)).map(p => p.id),
     });
-    this.events.must({ e: 'drop', cell });
+    this.say({ e: 'drop', cell });
   }
 
   /**

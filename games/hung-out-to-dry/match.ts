@@ -6,6 +6,7 @@ import { newBrain, think, type Brain, type Look } from './robot.ts';
 import { read } from './input.ts';
 import { wire } from './wire.ts';
 import { FLIGHTS } from './music.ts';
+import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round, shuffle, tidy } from '../../kit/math.ts';
@@ -52,6 +53,8 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   private fresh = true;
   private events = new Events<G.Event>(120);
   private ctx: ServerContext<G.Settings>;
+  /** Everything that happens, to download afterwards. */
+  private diary: Diary | null = null;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -69,7 +72,11 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seed = songs.seed(ctx, Math.floor(Math.random() * 1e6), FLIGHTS.length);
     const c = ctx.music.cue('taxi', undefined, this.seed);
     ctx.music.cue('breeze', c.start + G.READY, this.seed);
+    this.diary = new Diary(this, ctx.settings);
   }
+  journal() { return this.diary?.text() ?? null; }
+  /** Told to everyone, and written down. `from` is whose line a caught piece fell from. */
+  private say(e: G.Event, must = false, from?: number) { if (must) this.events.must(e); else this.events.add(e); this.diary?.event(e, from); }
   private staff() { this.seats.staff(G.robotsFor(this.ctx.settings, this.seats.people.length), { worst: r => ranked(r, s => -s.score)[0], gone: s => this.spill(s, 0) }); }
   /** The team with fewer planes, and of two the same, the one with fewer people. */
   private smaller() {
@@ -95,38 +102,43 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   input(id: number, { seq, ...k }: G.Input) { this.seats.find(id)?.inbox.push(seq, k); }
   /** Someone back gets their seat. Someone new takes over the robot doing worst, if there are robots to spare. */
   join(id: number, color: number) {
-    const s = this.seats.find(id) ?? this.seats.newcomer(id, color, robots => this.toTake(robots));
+    let took: number | undefined;
+    const s = this.seats.find(id) ?? this.seats.newcomer(id, color, robots => { const r = this.toTake(robots); took = r?.id; return r; });
+    this.diary?.note('join', s, took);
     s.inbox.reset();
     this.fresh = true;
     this.even();
   }
   /** One more robot if the teams need it, even if every color is spoken for. */
-  private even() { if (this.teams && this.seats.people.length > 1 && this.count(0) !== this.count(1)) this.seats.addRobot(); }
+  private even() { if (this.teams && this.seats.people.length > 1 && this.count(0) !== this.count(1)) { const r = this.seats.addRobot(); this.diary?.note('robot', r); } }
   private count(team: number) { return this.seats.list.filter(s => s.team === team).length; }
   /** The robot doing worst, of those on the team with fewer people. */
   private toTake(robots: Seat[]) { const people = (t: number) => this.seats.people.filter(s => s.team === t).length; return ranked(robots, r => -people(r.team), r => -r.score)[0]; }
-  leave() {}
+  leave(id: number) { const s = this.seats.find(id); if (s) this.diary?.note('leave', s); }
   watch() { this.fresh = true; }
   remove(id: number) {
     const s = this.seats.find(id);
     if (!s) return;
-    if (this.ctx.settings.robots) { this.seats.vacate(s); return; }
+    const vacate = () => { const was = { ...s }; this.seats.vacate(s); this.diary?.note('remove', was, s.id); };
+    if (this.ctx.settings.robots) { vacate(); return; }
     // Without robots the seat goes, and so that teams stay even, so does a robot against them. If there is none, one takes the seat after all.
     const even = this.teams && this.seats.people.length > 1 && this.count(1 - s.team) >= this.count(s.team), extra = even ? this.seats.robots.find(r => r.team !== s.team) : undefined;
-    if (even && !extra) { this.seats.vacate(s); return; }
+    if (even && !extra) { vacate(); return; }
+    this.diary?.note('remove', s);
     this.dismiss(s);
-    if (extra) this.dismiss(extra);
+    if (extra) { this.diary?.note('gone', extra); this.dismiss(extra); }
   }
   private dismiss(s: Seat) { this.spill(s, 0); this.seats.drop(s); this.pinsOut = this.pinsOut.filter(p => p.by !== s.id); }
 
   tick() {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
-    if (phase.is('ready')) { if (up) phase.enter('play', this.ctx.settings.minutes * 60); return; }
-    if (phase.is('over')) { if (up) this.result = this.headline(); return; }
+    if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); this.diary?.phase('play'); } return; }
+    if (phase.is('over')) { if (up) { this.result = this.headline(); this.diary?.end(this.result); } return; }
     this.play();
+    this.diary?.tick();
     if (phase.left <= G.HURRY) shift(this.ctx, 'gale', ['breeze']);
-    if (up) { phase.enter('over', G.OVER); endMusic(this.ctx, this.winners().length === 1 ? 'homeward' : 'becalmed', { seed: this.seed }); }
+    if (up) { phase.enter('over', G.OVER); this.diary?.phase('over'); endMusic(this.ctx, this.winners().length === 1 ? 'homeward' : 'becalmed', { seed: this.seed }); }
   }
   private play() {
     const { list } = this.seats;
@@ -155,14 +167,14 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (P.step(s.b, s.k, TICK)) { this.crash(s); return; }
     s.touch = Math.max(0, s.touch - TICK);
     const sea = L.ground(s.b.x, s.b.z) < 0.2;
-    if (!s.touch && (sea ? s.b.y <= P.SKIM + 0.01 : s.b.y <= L.ground(s.b.x, s.b.z) + P.CLEAR + 0.01)) { s.touch = 0.6; this.events.add({ e: sea ? 'splash' : 'scrape', id: s.id, p: this.at(s.b) }); }
+    if (!s.touch && (sea ? s.b.y <= P.SKIM + 0.01 : s.b.y <= L.ground(s.b.x, s.b.z) + P.CLEAR + 0.01)) { s.touch = 0.6; this.say({ e: sea ? 'splash' : 'scrape', id: s.id, p: this.at(s.b) }); }
     if (s.k.fire && s.pins && !s.cool) this.fire(s);
   }
   private crash(s: Seat) {
     const p = this.at(s.b);
     s.out = G.OUT;
     this.tally.crashes++;
-    this.events.must({ e: 'crash', id: s.id, n: s.kinds.length, p });
+    this.say({ e: 'crash', id: s.id, n: s.kinds.length, p }, true);
     this.spill(s, 0);
   }
   private hangUp(s: Seat) {
@@ -188,7 +200,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const n = this.spill(s, i);
     s.rest = G.CUT_REST;
     this.tally[pin ? 'pin' : 'wing']++;
-    this.events.must({ e: 'cut', by: by.id, on: s.id, n, p, pin });
+    this.say({ e: 'cut', by: by.id, on: s.id, n, p, pin }, true);
   }
   /** Their wings, against everyone's lines. */
   private cutters(s: Seat) {
@@ -207,7 +219,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const { b } = s, near = (p: { x: number; y: number; z: number }, r: number) => Math.abs(p.x - b.x) < r && Math.abs(p.z - b.z) < r && Math.hypot(p.x - b.x, p.y - b.y, p.z - b.z) < r;
     for (const p of this.pegs) if (!p.wait && s.kinds.length < G.FULL && near(p.peg, G.REACH)) {
       p.wait = G.REHANG; s.kinds.push(p.peg.kind); this.tally.taken++;
-      this.events.add({ e: 'take', id: s.id, p: [p.peg.x, p.peg.y, p.peg.z].map(n => round(n, 10)) as G.Vec });
+      this.say({ e: 'take', id: s.id, p: [p.peg.x, p.peg.y, p.peg.z].map(n => round(n, 10)) as G.Vec });
     }
     for (let i = this.loose.length - 1; i >= 0; i--) {
       const l = this.loose[i];
@@ -215,13 +227,13 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
       const at = falling(l, this.time);
       if (!near(at, G.CATCH)) continue;
       this.loose.splice(i, 1); s.kinds.push(l.kind); this.changed = true; this.tally.caught++;
-      this.events.add({ e: 'catch', id: s.id, p: this.at(at) });
+      this.say({ e: 'catch', id: s.id, p: this.at(at) }, false, l.by);
     }
     const spot = L.spots()[this.hoop.at];
     if (s.kinds.length && near(spot, L.HOOP)) {
       const n = s.kinds.length;
       s.score += n; if (this.teams) this.won[s.team] += n; s.kinds = []; s.b.n = 0; this.tally.delivered += n; this.tally.banks++;
-      this.events.must({ e: 'bank', id: s.id, n, p: this.at(spot) });
+      this.say({ e: 'bank', id: s.id, n, p: this.at(spot) }, true);
     }
     s.b.n = s.kinds.length;
   }
@@ -240,7 +252,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     const v = G.PIN_SPEED, p: Pin = { by: s.id, x: b.x, y: b.y, z: b.z, vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, t: 0 };
     this.pinsOut.push(p);
-    this.events.add({ e: 'pin', id: s.id, p: this.at(b), v: [p.vx, p.vy, p.vz].map(n => round(n, 10)) as G.Vec });
+    this.say({ e: 'pin', id: s.id, p: this.at(b), v: [p.vx, p.vy, p.vz].map(n => round(n, 10)) as G.Vec });
   }
   private shoot() {
     this.pinsOut = this.pinsOut.filter(p => {
@@ -266,10 +278,10 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
     const h = this.hoop;
     const was = h.left;
     h.left -= TICK;
-    if (was > G.WARN && h.left <= G.WARN) this.events.must({ e: 'warn' });
+    if (was > G.WARN && h.left <= G.WARN) this.say({ e: 'warn' }, true);
     if (h.left > 0) return;
     this.hoop = { at: h.next, next: this.another(h.next), left: G.STAY };
-    this.events.must({ e: 'move' });
+    this.say({ e: 'move' }, true);
   }
   private at(p: { x: number; y: number; z: number }): G.Vec { return [round(p.x, 10), round(p.y, 10), round(p.z, 10)]; }
   private look(): Look {

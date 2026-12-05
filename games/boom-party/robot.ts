@@ -20,7 +20,9 @@ type Bomb = { cell: number; range: number; fuse: number; owner: number; ghost: b
 type Burn = { t: number; for: number; owner: number };
 type Burns = Map<number, Burn[]>;
 type Route = { cells: Map<number, number>; back: Map<number, number> }; // seconds until each, and the square before it
-type Brain = { wait: number; path: number[]; pause: number; a: boolean; shot: number | null; slip: number; aim: number; seen: number; rest: number; spot: number; lob: number; life: G.Life };
+type Brain = { wait: number; path: number[]; pause: number; a: boolean; shot: number | null; slip: number; aim: number; seen: number; rest: number; spot: number; lob: number; life: G.Life; doing: Doing; after: number[] };
+/** What a robot last decided to be about, for the journal. Nothing reads it back. */
+export type Doing = 'start' | 'flee' | 'cornered' | 'idle' | 'bomb' | 'roam' | 'chase' | 'dig' | 'brick' | 'wait' | 'haunt';
 
 const IDLE: G.Control = { dx: 0, dy: 0, a: false, f: false, aim: null };
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -34,7 +36,7 @@ export class Crew {
   /** What a robot holds this tick. */
   control(p: Player): G.Control {
     let b = this.brains.get(p.id);
-    if (!b) this.brains.set(p.id, b = { wait: Math.random() * this.skill.react, path: [], pause: 0.5 + Math.random(), a: false, shot: null, slip: 0, aim: p.aim, seen: 0, rest: 0, spot: -1, lob: 0, life: p.life });
+    if (!b) this.brains.set(p.id, b = { wait: Math.random() * this.skill.react, path: [], pause: 0.5 + Math.random(), a: false, shot: null, slip: 0, aim: p.aim, seen: 0, rest: 0, spot: -1, lob: 0, life: p.life, doing: 'start', after: [] });
     if (b.life !== p.life) Object.assign(b, { life: p.life, wait: 0, path: [], shot: null, seen: 0, spot: -1 });
     if (p.life === 'ghost') return this.haunt(p, b);
     if (p.life !== 'alive') return IDLE;
@@ -50,6 +52,14 @@ export class Crew {
       if (grid.cellOf(next.x, next.y) !== here) { b.a = false; b.pause = b.wait = 0; b.path = [here]; }
     }
     return { ...way, a: b.a, f, aim: this.m.settings.turrets ? b.aim : null };
+  }
+
+  /** What a robot is about: what it last decided, the square it is heading for, who it means to bomb and whether it has a shot lined up. */
+  about(p: Player) {
+    const b = this.brains.get(p.id);
+    if (!b) return;
+    const to = b.path.at(-1);
+    return { doing: b.doing, ...(to !== undefined && { to }), ...(b.after.length && { after: b.after }), ...(b.shot !== null && { aiming: true }) };
   }
 
   private enemies(p: Player) { return this.m.players.list.filter(q => q.id !== p.id && q.life === 'alive'); }
@@ -148,8 +158,10 @@ export class Crew {
     const burns = this.burns(p.id), r = this.routes(here, burns, this.solid(p.id)), foes = this.enemies(p);
     const safe = (c: number, t: number) => !burns.get(c)?.some(x => x.t + x.for >= t);
     this.look(p, b, foes);
+    b.after = [];
     if (!safe(here, 0)) {
       const to = this.refuge(r, burns);
+      b.doing = to >= 0 ? 'flee' : 'cornered';
       if (to >= 0) { b.path = this.follow(r, to); return; }
       // Nowhere is safe, so put it off for as long as it can.
       const soon = (c: number) => Math.min(...(burns.get(c) ?? []).map(x => x.t));
@@ -158,7 +170,7 @@ export class Crew {
       return;
     }
     const goals = foes.map(f => grid.cellOf(f.x, f.y));
-    if (!goals.length) { b.path = []; return; }
+    if (!goals.length) { b.path = []; b.doing = 'idle'; return; }
     const ready = settings.bombs > m.bombs.filter(x => x.owner === p.id && !x.ghost).length && b.pause <= 0 && !m.bombs.some(x => x.cell === here);
     if (ready && this.attack(p, b, here, foes)) return;
 
@@ -185,7 +197,7 @@ export class Crew {
       const burns = this.burns(f.id, bomb, false);
       return this.refuge(this.routes(c, burns, this.solid(f.id, here)), burns) < 0;
     });
-    if (good) this.drop(b, way);
+    if (good) { this.drop(b, way); b.doing = 'bomb'; b.after = near.map(f => f.id); }
     return good;
   }
 
@@ -195,16 +207,16 @@ export class Crew {
     if (b.spot === here || !open.some(([c]) => c === b.spot)) b.spot = -1;
     const gap = floor.get(here) ?? Infinity;
     if (b.spot < 0 && (!this.m.settings.bombs ? gap < 7 : gap < 2 && Math.random() < 0.5)) b.spot = pick();
-    if (b.spot >= 0) { b.path = this.follow(r, b.spot); return; }
+    if (b.spot >= 0) { b.path = this.follow(r, b.spot); b.doing = 'roam'; return; }
     let best = here, bestD = floor.get(here) ?? Infinity;
     for (const [c] of open) { const d = floor.get(c) ?? Infinity; if (d < bestD) { best = c; bestD = d; } }
-    b.path = this.follow(r, best);
+    b.path = this.follow(r, best); b.doing = 'chase';
   }
 
   /** Bombs through whatever bricks are on the cheapest way there. */
   private dig(p: Player, b: Brain, here: number, r: Route, open: [number, number][], far: Map<number, number>, ready: boolean) {
     const { grid, map, settings, bombs } = this.m, step = 1 / settings.speed;
-    if (!settings.bombs) return;
+    if (!settings.bombs) { b.doing = 'wait'; return; }
     const going = new Set(bombs.filter(x => !x.ghost).flatMap(x => grid.blast(map, x.cell, x.range).boxes));
     const spots: { c: number; cost: number }[] = [];
     const cells = open.some(([c]) => c === here) ? open : [[here, 0] as [number, number], ...open];
@@ -220,13 +232,13 @@ export class Crew {
     for (const { c } of asked) {
       const way = this.escape(p, c);
       if (!way) continue;
-      if (c !== here) b.path = this.follow(r, c);
-      else if (ready) this.drop(b, way);
-      else b.path = [here];
+      if (c !== here) { b.path = this.follow(r, c); b.doing = 'dig'; }
+      else if (ready) { this.drop(b, way); b.doing = 'brick'; }
+      else { b.path = [here]; b.doing = 'wait'; }
       return;
     }
     // Waiting for a bomb to go off.
-    b.path = [here];
+    b.path = [here]; b.doing = 'wait';
   }
 
   // ---- driving ----
@@ -309,6 +321,7 @@ export class Crew {
   private haunt(p: Player, b: Brain): G.Control {
     const { grid, map } = this.m, dir = grid.inward(p), foes = this.enemies(p), along = (q: G.Vec) => (dir.x ? q.y - p.y : q.x - p.x);
     const f = foes.sort((x, y) => Math.abs(along(x)) - Math.abs(along(y)))[0];
+    b.doing = 'haunt'; b.after = f ? [f.id] : [];
     if (!f) return IDLE;
     if (p.holding) return { ...IDLE, a: p.holding < b.lob };
     const gap = along(f), d = Math.abs(gap) > 0.3 ? Math.sign(gap) : 0, move = dir.x ? { dx: 0, dy: d } : { dx: d, dy: 0 };

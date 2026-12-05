@@ -2,6 +2,7 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import * as T from './track.ts';
 import { Bot } from './bot.ts';
+import { DerbyJournal } from './journal.ts';
 import { tracks } from './tracks/index.ts';
 import { read } from './input.ts';
 import { wire } from './wire.ts';
@@ -20,7 +21,7 @@ import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { grid } from '../../kit/racing/race.ts';
 import { byId, freeName, isRobot } from '../../kit/robots.ts';
 
-type Player = { id: number; color: number; name: string; bot: Bot | null; truck: P.Truck; inbox: Inbox<P.Control>; control: P.Control; steals: number; whams: number; /** Where they dropped out. */ spot: T.Place | null };
+export type Player = { id: number; color: number; name: string; bot: Bot | null; truck: P.Truck; inbox: Inbox<P.Control>; control: P.Control; steals: number; whams: number; /** Where they dropped out. */ spot: T.Place | null };
 /** The last song raced to, so none plays twice in a row. */
 const heard = new NotTwice();
 
@@ -40,6 +41,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   private events = new Events<G.GameEvent>(60);
   private away: Away;
   private ctx: ServerContext<G.Settings>;
+  private diary: DerbyJournal | null = null;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -59,7 +61,9 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     while (derbyOf(this.seed) === heard.last(ctx)) this.seed++;
     heard.note(ctx, derbyOf(this.seed));
     this.ctx.music.cue('lineup', undefined, this.seed);
+    this.diary = new DerbyJournal(this);
   }
+  journal() { return this.diary?.text() ?? null; }
   private newPlayer(id: number, color: number): Player {
     const { list, robots } = this.players, truck = P.newTruck(id), robot = isRobot(id);
     truck.on = this.players.here(id);
@@ -71,12 +75,13 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private drop(p: Player) {
     this.park(p);
+    this.diary?.note('remove', p);
     this.players.drop(p);
     this.world.trucks = this.world.trucks.filter(t => t !== p.truck);
   }
   /** Takes a truck off the road, leaving the wreck behind if it had it. */
   private park(p: Player) {
-    if (this.world.wreck.by === p.id) { const hits: P.Hit[] = []; P.unhook(this.track, this.world, this.rules, hits); this.events.must(...hits); }
+    if (this.world.wreck.by === p.id) { const hits: P.Hit[] = []; P.unhook(this.track, this.world, this.rules, hits); this.events.must(...hits); for (const h of hits) this.diary?.event(h); }
     if (p.truck.on) p.spot = { s: p.truck.s, off: p.truck.off };
     p.truck.on = false; p.control = P.IDLE; p.inbox.reset();
   }
@@ -88,6 +93,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
       worst: robots => ranked(robots.filter(p => p.id !== this.world.wreck.by), p => -p.truck.laps, p => -p.truck.tow)[0] ?? robots[0],
       gone: p => this.drop(p),
     });
+    this.diary?.seated();
   }
   private lineUp() {
     const on = this.players.list.filter(p => p.truck.on), spot = (p: Player) => ((isRobot(p.id) ? p.color : p.id) * 7 + this.index) % 8;
@@ -99,13 +105,15 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   join(id: number, color: number) {
     const { players } = this, back = players.find(id);
+    let twin: Player | undefined;
     if (!back) {
-      const twin = players.robots.find(p => p.color === color);
+      twin = players.robots.find(p => p.color === color);
       if (twin) this.drop(twin);
       players.add(id, color);
       this.seatRobots();
     } else if (players.connected(id)) { back.inbox.reset(); if (back.truck.on) return; }
     const p = players.find(id)!;
+    this.diary?.note('join', p, back ? undefined : twin);
     p.truck.on = true;
     if (this.phase.is('grid')) return this.lineUp();
     // Back where they were, but on the road. Anyone new goes a little way behind the wreck, where they can do something about it.
@@ -117,6 +125,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   leave(id: number) {
     const p = this.players.find(id);
     // On the last haul they may yet be back. Until then they coast, and can be robbed like anyone.
+    if (p) this.diary?.note('leave', p);
     if (p && this.lastHaul && this.world.wreck.by === id && this.away.waits(id)) p.control = P.IDLE;
     else if (p) this.park(p);
   }
@@ -126,6 +135,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
 
   tick() {
     const { phase, players } = this;
+    this.diary?.tick();
     // With nobody connected, the last haul stops until someone is back or they are all gone for good.
     if (this.lastHaul && this.away.nobody) return;
     const up = phase.tick();
@@ -137,7 +147,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const p of players.list) p.control = players.connected(p.id) ? p.inbox.next() : P.IDLE;
     if (phase.is('grid')) { if (up) this.go(); }
     else if (phase.is('race')) this.race();
-    else if (up) this.result ??= this.outcome();
+    else if (up && !this.result) { this.result = this.outcome(); this.diary?.end(this.result); }
   }
   private go() { this.phase.enter('race', this.settings.time * 60); this.ctx.music.cue('derby', undefined, this.seed); }
 
@@ -165,7 +175,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
   private get lastHaul() { return this.last && this.phase.is('race'); }
   private holder = 0; private holding = 0;
   private lapsOf(id: number) { return this.players.find(id)?.truck.laps ?? 0; }
-  private say(h: P.Hit) { this.events.add(tidy(h)); }
+  private say(h: P.Hit) { this.events.add(tidy(h)); this.diary?.event(h); }
   private finish() {
     if (this.phase.is('over')) return;
     this.phase.enter('over', G.OVER);

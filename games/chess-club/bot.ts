@@ -98,6 +98,8 @@ export class Thinker {
   /** How good the best move looks, whatever its mood or anyone's requests. */
   score = 0;
   depth = 0; nodes = 0; done = false;
+  /** Whether it is blind or hasty this turn, as LEVELS has it. */
+  private blind = false; private hasty = false;
   private b: Board;
   private house: boolean;
   private max: number; private limit: number; private salt: number;
@@ -111,9 +113,12 @@ export class Thinker {
     this.b = Board.of(t.pos, t.pockets);
     this.house = t.house;
     this.max = random() < level.hasty ? 1 : level.depth; this.limit = level.nodes;
+    this.blind = blind; this.hasty = this.max < level.depth;
     this.salt = t.house ? 0x5bd1e995 : 0;
     this.work = this.root(t, level, blind, random);
   }
+  /** What it has worked out so far, for the journal. */
+  facts() { return { depth: this.depth, nodes: this.nodes, score: this.score, done: this.done, ...(this.blind && { blind: true }), ...(this.hasty && { hasty: true }) }; }
   private get tired() { const t = this.nodes - this.mark > 10; if (t) this.mark = this.nodes; return t; }
   /** Thinks until the given time. */
   step(until: number): boolean {

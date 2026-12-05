@@ -2,6 +2,7 @@ import * as G from './rules.ts';
 import { levels } from './levels/index.ts';
 import * as P from './physics.ts';
 import { read } from './input.ts';
+import { Diary } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { pick, round } from '../../kit/math.ts';
@@ -33,6 +34,7 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
   private events = new Events<G.GameEvent>(60);
   private away: Away;
   private ctx: ServerContext<G.Settings>;
+  private diary?: Diary;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -42,6 +44,7 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     this.solo = ctx.players().filter(p => p.connected).length === 1;
     this.players = new Seats(ctx, (id, color) => this.newPlayer(id, color));
     for (const p of ctx.players()) this.join(p.id, p.color);
+    this.diary = new Diary(this);
     this.tee();
     ctx.music.cue('stroll');
   }
@@ -54,9 +57,11 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     if (here) this.place(p);
     return p;
   }
-  join(id: number, color: number) { if (!this.players.find(id)) this.players.add(id, color); }
-  leave() {}
-  remove(id: number) { const p = this.players.find(id); if (p) this.players.drop(p); }
+  join(id: number, color: number) { if (!this.players.find(id)) this.players.add(id, color); this.diary?.note('join', id); }
+  leave(id: number) { this.diary?.note('leave', id); }
+  remove(id: number) { const p = this.players.find(id); if (p) this.players.drop(p); this.diary?.note('remove', id); }
+  journal() { return this.diary?.text() ?? null; }
+  private say(e: G.GameEvent) { this.events.must(e); this.diary?.event(e); }
 
   private place(p: Player) {
     p.ball = P.newBall(p.id, this.course.level.tee);
@@ -66,6 +71,7 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     this.phase.enter('intro', G.INTRO); this.t = 0; this.settle = 0; this.rush = false;
     this.taken.clear();
     for (const p of this.players.list) this.place(p);
+    this.diary?.hole();
   }
 
   input(id: number, i: G.Input) {
@@ -74,9 +80,10 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     if (i.a === 'taunt') {
       if (this.time - p.taunted < 1) return;
       p.taunted = this.time;
-      this.events.must({ e: 'taunt', id, n: i.n });
+      this.say({ e: 'taunt', id, n: i.n });
     } else {
       if (!this.phase.is('play') || p.life !== 'play' || p.ball.moving || i.hole !== this.hole || i.strokes !== p.strokes) return;
+      this.diary?.shot(p, i.angle, i.power);
       p.from = [p.ball.x, p.ball.y];
       p.strokes++;
       p.dizzy = false;
@@ -98,7 +105,7 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     else if (!up) return;
     else if (phase.is('intro')) { phase.enter('play', this.settings.time); this.away.start(); }
     else if (phase.is('card')) { this.hole++; this.tee(); }
-    else this.result = this.outcome();
+    else { this.result = this.outcome(); this.diary?.end(this.result); }
   }
 
   private play() {
@@ -109,47 +116,49 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
     // Nobody is knocked off the tee before their first shot.
     for (const p of list) if (!p.strokes) p.ball.ghost = true;
     for (const h of P.step(this.course, balls, this.t - TICK, TICK, absent, !!this.settings.knocks)) this.onHit(h);
+    this.diary?.tick();
 
     const playing = list.filter(p => p.life === 'play'), still = playing.filter(p => this.away.waits(p.id));
     const finished = list.some(p => p.life === 'in');
     // Once one player is holding up the rest, they get a short clock. If it's only because others dropped out, it goes back when they do.
     if (finished && still.length === 1) {
-      if (phase.short(G.RUSH)) this.rush = true;
+      if (phase.short(G.RUSH)) { this.rush = true; this.diary?.rush(true); }
       if (playing.length === 1) phase.hurry(phase.left);
-    } else if (still.length > 1 && phase.restore()) this.rush = false;
+    } else if (still.length > 1 && phase.restore()) { this.rush = false; this.diary?.rush(false); }
     if (!still.length) this.settle += TICK; // adds up, so coming and going can't put it off
     if (this.settle > 1.2 || phase.left === 0) this.finishHole();
   }
 
   private onHit(h: P.Hit) {
-    if ('v' in h) { this.events.add({ ...h, x: round(h.x), y: round(h.y), v: round(h.v) }); return; }
+    if ('v' in h) { this.events.add({ ...h, x: round(h.x), y: round(h.y), v: round(h.v) }); if (h.e === 'knock') this.diary?.event(h); return; }
     const { players: { list } } = this, p = this.players.find(h.id)!;
     if (h.e === 'sink') {
       const place = list.filter(q => q.life === 'in').length + 1;
       P.rest(p.ball);
       Object.assign(p, { life: 'in', place });
-      this.events.must({ ...h, strokes: p.strokes, first: place === 1 });
+      this.say({ ...h, strokes: p.strokes, first: place === 1 });
     } else if (h.e === 'splash' || h.e === 'lost') {
-      this.events.must(h);
+      this.say(h);
       if (h.e === 'splash') p.strokes++;
       Object.assign(p.ball, P.newBall(p.id, p.from), { parked: true });
       this.checkLimit(p);
     } else if (h.e === 'rest') {
       Object.assign(p.ball, { r: P.BALL, mass: 1, magnet: false });
+      this.diary?.event(h);
       this.checkLimit(p);
-    } else if (h.e === 'burrow') this.events.must(h);
+    } else if (h.e === 'burrow') this.say(h);
     else if (h.e === 'goody') {
       this.taken.set(h.part, G.GOODY_BACK);
       const others = list.filter(q => q !== p && q.life === 'play');
       const perk = pick(G.PERKS.filter(k => k !== 'dizzy' || others.length));
       if (perk === 'dizzy') for (const q of others) q.dizzy = true; else p.perk = perk;
-      this.events.must({ e: 'perk', id: p.id, perk });
+      this.say({ e: 'perk', id: p.id, perk });
     }
   }
   private checkLimit(p: Player) {
     if (p.life !== 'play' || p.strokes < this.settings.limit) return;
     p.life = 'failed';
-    this.events.must({ e: 'failed', id: p.id });
+    this.say({ e: 'failed', id: p.id });
   }
 
   private finishHole() {
@@ -159,6 +168,7 @@ export class DerbyMatch implements GameMatch<G.View, null, G.Input> {
       p.scores.push(p.life === 'out' ? null : p.life === 'in' ? (this.settings.scoring ? p.place : p.strokes) : miss);
       if (p.life === 'play') p.life = 'failed';
     }
+    this.diary?.card();
     const last = this.hole === this.holes.length - 1;
     this.phase.enter(last ? 'over' : 'card', last ? G.OVER : G.CARD);
     if (last) endMusic(this.ctx, this.leaders().length === 1 || this.solo ? 'champ' : 'draw');

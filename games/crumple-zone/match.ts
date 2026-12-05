@@ -4,6 +4,7 @@ import { arenas, type Arena } from './arenas.ts';
 import type { Car } from './car.ts';
 import { height } from './ground.ts';
 import { read } from './input.ts';
+import { Journal } from './journal.ts';
 import { Robot, type Crown } from './robot.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { plural } from '../../kit/format.ts';
@@ -19,7 +20,7 @@ import { byId } from '../../kit/robots.ts';
 
 /** `car` is null for someone who joined a Last car running match too late, and watches. `down` is whether this life's wreck has been counted.
  * `fell` is the order they went out in, `held` the seconds of crown worn, `dealt` the engine taken from others. */
-type Seat = {
+export type Seat = {
   id: number; color: number; style: number; num: number;
   car: Car | null; inbox: Inbox<G.Control>; k: G.Control; robot: Robot;
   score: number; wrecks: number; dealt: number; held: number;
@@ -54,6 +55,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
   private spawns: Arena['spawns'];
   private events = new Events<G.Event>();
   private ctx: ServerContext<G.Settings>;
+  private diary: Journal;
 
   constructor(ctx: ServerContext<G.Settings>) {
     this.ctx = ctx;
@@ -68,6 +70,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seats.addPeople();
     this.seats.staff(Math.max(0, s.fill - this.seats.list.length));
     this.seats.list.forEach((q, i) => { q.car = this.carAt(q.id, this.spawns[i % this.spawns.length]); });
+    this.diary = new Journal(this, s);
     countIn(ctx, G.READY);
   }
   private newSeat(id: number, color: number): Seat {
@@ -112,14 +115,20 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   private cars() { return this.seats.list.flatMap(s => (s.car ? [s.car] : [])); }
 
+  /** Told to everyone, and written down. */
+  private say(e: G.Event) { this.events.must(e); this.diary.event(e); }
+  journal() { return this.diary.text(); }
+
   input(id: number, { seq, ...k }: G.Input) { this.seats.find(id)?.inbox.push(seq, k); }
   /** Someone back gets their seat. Someone new takes over a robot, the one doing worst, or if there is none gets a car of their own,
    * unless in Last car running the match is under way, when they watch. */
   join(id: number, color: number) {
     const back = this.seats.find(id);
-    if (back) { back.inbox.reset(); return; }
+    if (back) { back.inbox.reset(); this.diary.note('join', id); return; }
     const last = this.mode === G.LAST, take = (robots: Seat[]) => ranked(last ? robots.filter(r => !r.out) : robots, r => r.car?.engine ?? 0, r => -r.score)[0];
-    const s = this.seats.newcomer(id, color, take, (q, from) => this.hand(q, from));
+    let took = 0;
+    const s = this.seats.newcomer(id, color, take, (q, from) => { took = from; this.hand(q, from); });
+    this.diary.note('join', id, took);
     s.inbox.reset();
     if (s.car) return;
     if (this.phase.is('ready')) { s.car = this.carAt(id, this.farthest()); return; }
@@ -134,21 +143,23 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     s.inbox.reset(); s.k = P.IDLE;
   }
   /** Nothing to do: whoever isn't connected is driven by a robot until they are back. */
-  leave() {}
+  leave(id: number) { this.diary.note('leave', id); }
   remove(id: number) {
     const s = this.seats.find(id);
     if (!s) return;
-    if (this.ctx.settings.fill > 0) return this.seats.vacate(s, (q, from) => this.hand(q, from));
+    if (this.ctx.settings.fill > 0) { this.seats.vacate(s, (q, from) => this.hand(q, from)); this.diary.note('remove', id, s.id); return; }
+    this.diary.note('remove', id);
     if (this.crown === id) this.dropCrown(s.car);
     this.seats.drop(s);
   }
 
-  tick() {
+  tick() { this.step(); this.diary.tick(); }
+  private step() {
     const { phase } = this, up = phase.tick();
     this.time += TICK;
     for (const s of this.seats.list) s.k = s.inbox.next();
     if (phase.is('ready')) { if (up) { phase.enter('play', this.ctx.settings.minutes * 60); this.started = this.cars().length; } return; }
-    if (phase.is('over')) { if (up) this.result = this.headline(); return; }
+    if (phase.is('over')) { if (up) this.diary.end(this.result = this.headline()); return; }
     this.play();
     // Falling isn't out until the car has gone.
     const running = this.seats.list.filter(s => s.car && !s.out && (this.mode === G.LAST || P.alive(s.car))).length;
@@ -168,13 +179,13 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const h of P.step(this.arena, this.cars(), this.bales, id => by.get(id)?.k ?? P.IDLE, rules, TICK)) {
       if (h.e === 'hurt') this.hurt(h.id, h.by, h.n);
       else if (h.e === 'wreck') this.wreck(h.id, h.by, h.fell);
-      else if (h.e === 'crash' || h.e === 'part' || h.e === 'glass') this.events.add(tidy(h));
+      else if (h.e === 'crash' || h.e === 'part' || h.e === 'glass') { this.events.add(tidy(h)); this.diary.event(h); }
     }
     for (const s of list) {
       if (s.back > 0 && (s.back -= TICK) <= 0) {
         s.back = 0; s.down = false;
         s.car = this.carAt(s.id, this.farthest());
-        this.events.must({ e: 'back', id: s.id });
+        this.say({ e: 'back', id: s.id });
       }
     }
     if (this.mode === G.CROWN) this.wearing();
@@ -186,7 +197,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     dealer.dealt += n;
     if (this.mode === G.CROWN && this.crown === id && n >= G.CROWN_KNOCK && dealer.car && P.alive(dealer.car)) {
       this.crown = by;
-      this.events.must({ e: 'crown', id: by, from: id });
+      this.say({ e: 'crown', id: by, from: id });
     }
   }
   private wreck(id: number, by: number, fell: boolean) {
@@ -197,7 +208,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (fell && !by && s.car) by = this.pusher(s.car);
     const killer = by !== id ? this.seats.find(by) : undefined;
     if (killer) killer.wrecks++;
-    this.events.must({ e: 'wreck', id, by: killer ? by : 0, fell });
+    this.say({ e: 'wreck', id, by: killer ? by : 0, fell });
     if (this.crown === id) this.dropCrown(fell ? null : s.car);
     if (this.mode === G.LAST) { s.out = true; s.gone = ++this.outs; }
     else s.back = G.RESPAWN;
@@ -209,9 +220,10 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     return id;
   }
   private dropCrown(car: Car | null) {
-    this.events.must({ e: 'crown', id: 0, from: this.crown });
+    const from = this.crown;
     this.crown = 0;
     this.crownAt = car && car.on ? { x: car.x, y: car.y } : this.middle();
+    this.say({ e: 'crown', id: 0, from });
   }
   /** Picking it up, and wearing it. */
   private wearing() {
@@ -221,7 +233,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     const s = this.seats.list.find(q => q.car && P.alive(q.car) && Math.hypot(q.car.x - at.x, q.car.y - at.y) < REACH);
     if (!s) return;
     this.crown = s.id; this.crownAt = null;
-    this.events.must({ e: 'crown', id: s.id, from: 0 });
+    this.say({ e: 'crown', id: s.id, from: 0 });
   }
   private scoreOf(s: Seat) {
     return this.mode === G.LAST ? s.wrecks : this.mode === G.POINTS ? Math.round(s.dealt) + s.wrecks * G.WRECK_POINTS : Math.floor(s.held);

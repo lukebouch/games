@@ -51,6 +51,17 @@ type Trace = Spot & { id: number; vx: number; vz: number; at: number; sure: numb
 /** Whether someone is in plain sight, whichever way they are facing. */
 export const plain = (m: PaintballMatch, p: Player, o: Player) => !baseAt(m.world, p.body.x, p.body.y, p.body.z) && !baseAt(m.world, o.body.x, o.body.y, o.body.z) && [1.5, 0.9].some(h => sees(m.world, p.body.x, eyeOf(p.body), p.body.z, o.body.x, o.body.y + (o.body.crouch ? h * 0.66 : h), o.body.z));
 const toward = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
+/** How far to the right of someone facing `yaw` a spot is. */
+const across = (b: Spot, yaw: number, s: Spot) => (s.x - b.x) * Math.cos(yaw) - (s.z - b.z) * Math.sin(yaw);
+/** A teammate standing in the way of paint from `p` to `o`, if any: between them, near the line, and as high as it passes. */
+export function inTheWay(mates: Player[], p: Player, o: Player): Player | undefined {
+  const b = p.body, q = o.body, dx = q.x - b.x, dz = q.z - b.z, l = Math.hypot(dx, dz), eye = eyeOf(b);
+  if (l < 0.1) return undefined;
+  return mates.find(m => {
+    const u = m.body, k = ((u.x - b.x) * dx + (u.z - b.z) * dz) / (l * l), y = eye + (q.y + 1 - eye) * k;
+    return k > 0 && k < 1 && Math.abs((u.x - b.x) * dz - (u.z - b.z) * dx) / l < 0.8 && y > u.y - 0.2 && y < u.y + 2;
+  });
+}
 /** Looks out from an eye either side of `way` for the nearest corner ahead: something close on one side and open ground just past it. Which way to look to see round it, or null. */
 export function edge(w: World, x: number, y: number, z: number, way: number): number | null {
   const offs = [-0.8, -0.55, -0.3, 0, 0.3, 0.55, 0.8], far = offs.map(o => { const a = way + o, hit = cast(w, x, y, z, -Math.sin(a), 0, -Math.cos(a), 20); return hit ? hit.dist : 20; });
@@ -494,7 +505,10 @@ export class Robot {
     // Someone just behind something, or a fight that drags on, at a good distance for it: a grenade.
     if ((m.ticks + this.id * 5) % LOOK === 0 && p.grenades && !this.duck && (this.gone || this.seen > G.ticks(2)) && d > G.BLAST + 2 && d < REACH && this.chance(0.1 + 0.4 * t.grenades) && this.toss(p, o)) return K.IDLE;
     // About to shoot from afar, the steady stop (and the Sniper always does), crouch if they like, and look down the gun; the rest shoot on the move and miss more.
-    const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && this.rest < G.ticks(0.3) && this.plant;
+    // A teammate in the way, they don't shoot but step aside to get a clear line.
+    const mate = m.teams ? inTheWay(c.mates(p), p, foe) : undefined;
+    if (mate) { const want = across(b, h.yaw, mate.body) > 0 ? -1 : 1; if (Math.sign(this.side) !== want) { this.side = want; this.seg = G.ticks(0.4); } }
+    const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && !mate && this.rest < G.ticks(0.3) && this.plant;
     const k = this.footwork(p, foe, d, sn, aiming), follow = tracked * (0.7 + 0.3 * t.steady);
     h.move(ty + h.ex, tp + h.ey, this.tvy * follow, this.tvp * follow);
     const zoom = aiming && (sn || d > 18 && t.patient > 0.4);
@@ -508,7 +522,7 @@ export class Robot {
         // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
         const ready = settled && landed && (!sn || tracked > 0.2);
-        if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
+        if (ready && !mate && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
           if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
           if (!p.marker.cool && !--this.burst) {
@@ -576,6 +590,9 @@ export class Robot {
     const like = sn ? 24 + 12 * t.range : 10 + 16 * t.range, push = !sn && dare > 0.55 && foe.marker.reload > 0, back = sn && d < 12;
     let side = this.side, fwd = push ? 0.8 : back ? -0.7 : d > like + 4 && !sn ? 0.6 : d < 3 + 4 * (1 - dare) ? -0.6 : 0;
     if (c.m.ticks < this.boom) fwd = Math.min(fwd, 0);
+    // Not shoulder to shoulder with a teammate.
+    const by = c.mates(p).find(o => Math.hypot(o.body.x - b.x, o.body.z - b.z) < 1.5);
+    if (by) side = clamp(side - Math.sign(across(b, h.yaw, by.body) || 1) * 0.6, -1, 1);
     const sin = Math.sin(h.yaw), cos = Math.cos(h.yaw);
     // Never off an edge.
     if (!this.c.floor(b, cos * side - sin * fwd, -sin * side - cos * fwd)) { this.side = side = -side; fwd = 0; if (!this.c.floor(b, cos * side, -sin * side)) side = 0; }

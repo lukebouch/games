@@ -487,6 +487,28 @@ test('a robot that spots someone shouts it, and a teammate who can’t see them 
   assert.equal(B.foe, 0);
 });
 
+test('a robot with a teammate between it and someone doesn’t shoot through them, and steps aside to get a clear line', async () => {
+  await learn(walled);
+  const t = setup(1, { mode: G.TEAM_BATTLE, fill: 2, skill: 2 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m), steps = crew.steps.bind(crew);
+  const [front, rear] = t.robots().filter(p => p.team !== me.team), R = crew.robot(rear);
+  for (const p of [front, rear]) { (crew.robot(p).skill as { notice: number }).notice = 0.01; (crew.robot(p) as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2; p.marker.gun = G.RIFLE; }
+  let fired = 0;
+  crew.steps = p => { const s = steps(p); if (p === rear && s[0].k.b & K.FIRE) fired++; return s; };
+  const hold = (rearToo: boolean) => {
+    // Shielded people aren't shot at, so they are put back on their feet instead.
+    if (!me.alive) { me.alive = true; me.back = 0; }
+    me.shield = 0; front.shield = rear.shield = 100;
+    Object.assign(me.body, { x: 12, y: 0, z: -10, vx: 0, vz: 0 }); Object.assign(front.body, { x: 6, y: 0, z: -10, vx: 0, vz: 0 });
+    if (rearToo) Object.assign(rear.body, { x: 0, y: 0, z: -10, vx: 0, vz: 0 });
+  };
+  for (let i = 0; i < G.ticks(3); i++) { hold(true); t.go(1); }
+  assert.equal(R.foe, me.id, 'never saw them');
+  assert.equal(fired, 0, 'shot through a teammate');
+  for (let i = 0; i < G.ticks(3) && !fired; i++) { hold(false); t.go(1); }
+  assert.ok(fired, 'never got a clear line');
+  assert.ok(Math.abs(rear.body.z + 10) > 0.5, 'shot from behind them');
+});
+
 test('elimination: robots get into the ring before it closes on them', async () => {
   const w = fieldFor(yard, G.LAST_STANDING);
   await learn(w);

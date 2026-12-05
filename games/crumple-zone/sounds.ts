@@ -31,6 +31,26 @@ export const crash = (n: number, vol: number, cars = true) => (k: Kit) => {
   // The biggest: a second, deeper boom as the cars settle back down on their springs.
   if (s > 1) { thud(k, k.t + 0.12, big * 0.7, 0.4, 20); k.hiss(k.crunch, k.t + 0.1, 0.5, 0.3 * big, k.out, ['lowpass', 900, 120]); }
 };
+/** Heard only by whoever did the damage, right here, so how much is plain: a hard metal clank, then a quick run of
+ * rising ticks, one for every few percent of engine taken, the last ringing on. Big hits get a low punch under it. */
+export const dealt = (d: number) => (k: Kit) => {
+  const v = Math.min(1, 0.55 + d / 40), ticks = Math.max(1, Math.min(10, Math.round(d / 4)));
+  k.tone({ wave: 'square', from: 520, to: 180, t: k.t, len: 0.07, vol: 0.12 * v, out: k.out });
+  k.hiss(k.crunch, k.t, 0.06, 0.4 * v, k.out, ['bandpass', 1800, 1400]);
+  steel(k, k.t, 380, 0.35 * v, 0.18);
+  for (let i = 0; i < ticks; i++) {
+    const t = k.t + 0.08 + i * 0.045, last = i === ticks - 1;
+    k.tone({ wave: 'p25', from: k.n(7 + i), t, len: last ? 0.35 : 0.06, vol: (last ? 0.11 : 0.08) * v, out: k.out, hold: last });
+  }
+  if (d >= 20) { k.tone({ wave: 'sine', from: 160, to: 40, t: k.t, len: 0.4, vol: 0.6, out: k.out }); k.tone({ wave: 'p50', from: k.n(14), t: k.t + 0.08 + ticks * 0.045, len: 0.5, vol: 0.07, out: k.out, hold: true }); }
+};
+/** Heard by whoever took the damage: a dull falling groan, longer and lower the more it was. */
+export const took = (d: number) => (k: Kit) => {
+  const v = Math.min(1, 0.5 + d / 40), len = 0.18 + Math.min(0.5, d / 50);
+  k.tone({ wave: 'triangle', from: 240, to: 70, t: k.t, len, vol: 0.22 * v, out: k.out });
+  k.tone({ wave: 'sawtooth', from: 120, to: 45, t: k.t + 0.02, len, vol: 0.06 * v, out: k.out });
+  k.hiss(k.crunch, k.t, len * 0.6, 0.25 * v, k.out, ['lowpass', 700, 150]);
+};
 /** Safety glass bursting into cubes, then tinkling down. A headlight is smaller. */
 export const glass = (light: boolean, vol: number) => (k: Kit) => {
   const v = (light ? 0.45 : 1) * vol;

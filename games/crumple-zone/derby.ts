@@ -162,9 +162,15 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       sound(v => S.crash(clamp(e.n / 16, e.b ? 0.3 : 0.15, 2), v, !!e.b), e.x, e.y, 0.02, 45); // louder than it looks, and heard across the arena
       if (e.n >= 10) { world.cheer(clamp(e.n / 40, 0.3, 1)); if (e.n >= 18) sound(() => S.roar(e.n / 40), e.x, e.y, 0); }
       if (e.a === focus || e.b === focus) shake = Math.max(shake, clamp(s * 0.8, 0.15, 1.2));
-      if (e.b && e.n >= 6) float(e.tbone ? 'T-BONE!' : `−${Math.round(e.n)}%`, e.x, e.y, e.z, e.tbone ? 'cz-float big' : 'cz-float');
-      if (e.b && e.a === myId && e.n >= 8) hud.shout(e.tbone ? 'T-BONE!' : e.n >= 25 ? 'MASSIVE HIT!' : 'SMASH!', `${who(e.b)} −${Math.round(e.n)}%`, 'good', 1.6);
-      else if (e.b === myId && e.n >= 8) hud.shout(e.tbone ? 'T-BONED!' : 'HIT!', `by ${who(e.a)}`, 'bad', 1.4);
+      if (e.b && e.db >= 6) float(e.tbone ? 'T-BONE!' : `−${Math.round(e.db)}%`, e.x, e.y, e.z, e.tbone ? 'cz-float big' : 'cz-float');
+      if (e.b && e.a === myId && e.db >= 8) hud.shout(e.tbone ? 'T-BONE!' : e.db >= 25 ? 'MASSIVE HIT!' : 'SMASH!', `${who(e.b)} −${Math.round(e.db)}%`, 'good', 1.6);
+      else if (e.b === myId && e.db >= 8) hud.shout(e.tbone ? 'T-BONED!' : 'HIT!', `by ${who(e.a)}`, 'bad', 1.4);
+      // What you did to them, and what they did to you, plain to hear whatever the camera is looking at.
+      if (e.b && !spectating) {
+        const gave = e.a === myId ? e.db : e.b === myId ? e.da : 0, got = e.a === myId ? e.da : e.b === myId ? e.db : 0;
+        if (gave >= 1) A.effect(S.dealt(gave), t);
+        if (got >= 3 && got > gave) A.effect(S.took(got), t);
+      }
     } else if (e.e === 'part') {
       const d = models.get(e.id);
       if (d && !replaying()) fx.debris(d.model.piece(e.part), e.x, e.y, e.z, e.vx, e.vy, e.vz);

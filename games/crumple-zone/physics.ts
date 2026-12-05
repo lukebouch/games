@@ -10,7 +10,7 @@ import { clamp } from '../../kit/math.ts';
 export type { Control };
 export type Rules = { damage: number; edge: number };
 export type Hit =
-  | { e: 'crash'; a: number; b: number; x: number; y: number; z: number; n: number; za: Zone; zb: Zone | null; tbone: boolean }
+  | { e: 'crash'; a: number; b: number; x: number; y: number; z: number; n: number; da: number; db: number; za: Zone; zb: Zone | null; tbone: boolean }
   | { e: 'hurt'; id: number; by: number; n: number }
   | { e: 'part'; id: number; part: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }
   | { e: 'glass'; id: number; part: number; x: number; y: number; z: number }
@@ -333,7 +333,7 @@ function carCar(w: World, A: Car, B: Car, sa: Float64Array, sb: Float64Array) {
   const aIn = vax * nx + vay * ny, bIn = -(vbx * nx + vby * ny), aHits = aIn >= bIn;
   const [hit, got, zh, zg] = aHits ? [A, B, za, zb] : [B, A, zb, za];
   const tbone = zg === 'side' && (zh === 'front' || zh === 'frontCorner') && Math.abs(Math.sin(hit.h - got.h)) > 0.55;
-  w.hits.push({ e: 'crash', a: hit.id, b: got.id, x: px, y: py, z: (A.z + B.z) / 2 + 0.6, n: Math.max(na, nb), za: zh, zb: zg, tbone });
+  w.hits.push({ e: 'crash', a: hit.id, b: got.id, x: px, y: py, z: (A.z + B.z) / 2 + 0.6, n: Math.max(na, nb), da: aHits ? na : nb, db: aHits ? nb : na, za: zh, zb: zg, tbone });
 }
 
 // ---- cars against walls, wall corners and posts ----
@@ -355,7 +355,7 @@ function solid(w: World, c: Car, px: number, py: number, nx: number, ny: number,
   if (-vn < BUMP) return;
   const [lx, ly] = local(c, px, py), g = giveAt(lx, ly), kj = 0.5 / K * vn * vn * (1 - BOUNCE * BOUNCE) / 1000 * g / (g + give);
   const n = bend(w, c, px, py, kj, narrow, 0, nx, ny);
-  if (n > 0.01 || kj > 3) w.hits.push({ e: 'crash', a: c.id, b: 0, x: px, y: py, z: c.z + 0.5, n, za: zoneAt(Math.atan2(ly, lx)), zb: null, tbone: false });
+  if (n > 0.01 || kj > 3) w.hits.push({ e: 'crash', a: c.id, b: 0, x: px, y: py, z: c.z + 0.5, n, da: n, db: 0, za: zoneAt(Math.atan2(ly, lx)), zb: null, tbone: false });
 }
 
 function carWalls(w: World, c: Car, s: Float64Array) {

@@ -45,9 +45,9 @@ export type Control = { dx: number; dy: number; hb: boolean; horn: boolean };
 export type Bale = { x: number; y: number; vx: number; vy: number; h: number };
 /** Each driver. `style` and `num` are how their car looks. `out` is wrecked for good (Last car running). `place` is 1 for the leader. */
 export type Driver = { id: number; color: number; style: number; num: number; score: number; wrecks: number; dealt: number; out: boolean; place: number; back: number };
-/** What happened. `n` is how hard, in engine percent taken from the car hit. */
+/** What happened. `n` is how hard, in engine percent taken from the worse-hurt car; `da` and `db` are what each car took. */
 export type Event =
-  | { e: 'crash'; a: number; b: number; x: number; y: number; z: number; n: number; za: Zone; zb: Zone | null; tbone: boolean }
+  | { e: 'crash'; a: number; b: number; x: number; y: number; z: number; n: number; da: number; db: number; za: Zone; zb: Zone | null; tbone: boolean }
   | { e: 'part'; id: number; part: number; x: number; y: number; z: number; vx: number; vy: number; vz: number }
   | { e: 'glass'; id: number; part: number; x: number; y: number; z: number }
   | { e: 'wreck'; id: number; by: number; fell: boolean }

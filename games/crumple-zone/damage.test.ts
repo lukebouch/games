@@ -15,6 +15,8 @@ test('a T-bone wrecks the one hit far more than the one hitting, and two or thre
   assert.ok(lost(a) < lost(b) / 4, `attacker: ${lost(a)}`);
   const crash = hits.find(h => h.e === 'crash')!;
   assert.deepEqual(crash.e === 'crash' && [crash.a, crash.b, crash.za, crash.zb, crash.tbone], [1, 2, 'front', 'side', true]);
+  // Each car's share is told apart, so the one hitting hears what they did.
+  assert.ok(crash.e === 'crash' && crash.db > crash.da * 4 && crash.n === crash.db, `dealt ${crash.e === 'crash' && crash.db}, took ${crash.e === 'crash' && crash.da}`);
   // Its doors are where it was hit, and caved in.
   assert.ok(b.parts[PART.doorFR] < 0.8 || b.parts[PART.doorRR] < 0.8);
   let n = 1;

@@ -38,8 +38,8 @@ const GRACE = 0.4, AGAIN = 1;
 const REACH = G.TOSS * G.TOSS / G.NADE_GRAVITY;
 /** Seconds ahead that robots keep out of the ring's way. */
 const SOON = 20;
-/** Milliseconds of a tick that may go on learning a map, and on finding ways, and the most places one search looks through before giving up. */
-const LEARN = 4, SEEK = 1, MOST = 60000;
+/** Milliseconds of a tick that may go on learning a map, during the countdown and after, and on finding ways, and the most places one search looks through before giving up. */
+const LEARN = 4, READY = 10, SEEK = 1, MOST = 60000;
 /** The longest they hold one spot, in seconds. */
 export const HOLD = 24;
 type Spot = { x: number; y: number; z: number };
@@ -950,7 +950,8 @@ export class Crew {
   tick() {
     const m = this.m;
     if (this.calls.length) this.calls = this.calls.filter(c => { if (c.at > m.ticks) return true; const q = m.find(c.to); if (q?.alive && isRobot(q.id) && m.phase.is('play')) this.robot(q).told(q, c.s); return false; });
-    if (!this.guide) { this.guide = guideOf(m.world, LEARN); return; }
+    // Not learnt before the countdown, the map is learnt in bigger pieces during it.
+    if (!this.guide) { this.guide = guideOf(m.world, m.phase.is('ready') ? READY : LEARN); return; }
     const end = performance.now() + SEEK;
     let left = isLarge(m.world) ? 60 : 12;
     do {

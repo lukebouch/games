@@ -7,6 +7,7 @@ import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
 import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
 import { Crew } from './robot.ts';
+import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
@@ -21,6 +22,9 @@ import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
 import { clamp, shuffle, toward } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
+
+/** Milliseconds a tick that a room waiting to start may spend on learning its map. */
+const PREPARE = 2;
 
 /** Ticks that others are drawn behind with no lag, so balls are tested against where everyone was at least that long ago. */
 export const REWIND = G.ticks(G.BEHIND);
@@ -520,4 +524,6 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 }
 
-export const paintball = G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire });
+/** While the room waits to start, robots learn the map chosen a little at a time, so they needn't stand about once it does. A surprise map isn't known yet. */
+const prepare = (s: G.Settings) => { const t = G.played(s); if (t.map >= 0 && t.fill > 0) guideOf(fieldFor(worldOf(t.map), t.mode), PREPARE); };
+export const paintball = G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire, prepare });

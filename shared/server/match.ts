@@ -32,4 +32,5 @@ export interface Match {
   journal?(): string | null;
 }
 /** `parse` turns untrusted input into what the match takes, or null to drop it. `wire` is how its views travel, if not as they are. */
-export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire };
+/** `prepare` is called each tick a room has the game chosen but no match playing, with its settings, to get slow work for a match out of the way. */
+export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire; prepare?(settings: Settings): void };

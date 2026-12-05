@@ -51,6 +51,12 @@ test('how many robots play', () => {
   assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, G.MOST), 7);
 });
 
+test('waiting to start, the room has the robots learn the map chosen, as the mode plays it', () => {
+  const w = fieldFor(worldOf(0), G.LAST_STANDING);
+  paintball.prepare!({ ...G.defaults(), map: 0, mode: G.LAST_STANDING });
+  assert.ok(guideOf(w, -1));
+});
+
 test('alone with robots: splat one, be splatted, win, lose and go again', async () => {
   await learn(yard);
   const { m, go } = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }), me = m.find(1)!, r = m.find(-1)!;

@@ -240,6 +240,8 @@ export class Room {
     if (this.players.length && !this.players.some(p => p.id === this.host))
       this.host = (this.players.find(p => p.connected) ?? this.players[0]).id;
 
+    // Waiting to start, the game may get ready for the match its settings make.
+    if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected)) this.game!.prepare?.(this.settings);
     if (this.phase === 'match') {
       this.match!.tick();
       if (this.match!.result) { this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts()); this.write(); }

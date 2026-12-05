@@ -45,6 +45,15 @@ test('every game has its own id and valid defaults', () => {
   for (const { info } of games) for (const s of Object.values(info.settings)) assert.ok(s.options.some(o => o[0] === s.value), info.id + ' ' + s.label);
 });
 
+test('while the room waits to start, the game chosen may get ready for a match of its settings, and not during one', () => {
+  const seen: unknown[] = [], game = { ...fake('one', [1, 8]), prepare: (s: unknown) => seen.push({ ...(s as object) }) };
+  const room = new Room('TST', [game]), a = room.join('p0', 't0', () => {}) as Player;
+  room.tick(); assert.equal(seen.length, 0);
+  room.pick(a, 'one'); room.configure(a, 'size', 2); room.tick();
+  assert.deepEqual(seen, [{ size: 2, loud: 1 }]);
+  room.start(a); room.tick(); assert.equal(seen.length, 1);
+});
+
 test('only the host picks, configures, starts, rematches, and ends a match', () => {
   const { room, ps: [a, b], match } = setup(2);
   room.pick(b, 'one'); assert.equal(room.phase, 'pick');

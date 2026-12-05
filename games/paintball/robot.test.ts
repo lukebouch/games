@@ -587,6 +587,22 @@ test('elimination: robots get into the ring before it closes on them', async () 
   assert.ok(Math.hypot(r.body.x - q.x, r.body.z - q.z) < radiusOf(q, m.phase.left / 60));
 });
 
+test('elimination: robots don’t wander out of the ring, or get caught up high where the only way down goes out of it', async () => {
+  // From a match on Alpine Pass where two robots went out to the ring: one up on the ridge, whose way down goes far out, and one sent off across the map.
+  const w = fieldFor(worldOf(MAPS.findIndex(m => m.name === 'Alpine Pass')), G.LAST_STANDING);
+  await learn(w);
+  for (const [seed, at] of [[3, [14.5, 37.5, -94]], [5, [6.7, 37.5, -93.5]], [7, [12.4, 14.3, -19.5]], [11, [26.4, 8.5, -101]]] as const) {
+    const { m, go } = setup(1, { mode: G.LAST_STANDING, fill: 1 }, w, seed), me = m.find(1)!, r = m.find(-1)!, q = m.ring!;
+    Object.assign(q, { x: -32.4, z: -73.6 });
+    const left = (r0: number) => r0 / q.r * q.s;
+    m.phase.left = G.ticks(left(100));
+    r.body = { ...r.body, x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 };
+    me.body = { ...me.body, x: -120, z: 100 };
+    for (let i = 0; i < G.ticks(left(100) - left(15)) && r.alive; i++) { me.shield = r.shield = 9999; me.outside = 0; go(1); }
+    assert.ok(r.alive, `caught outside, from ${at}`);
+  }
+});
+
 test('capture the flag: each side has one robot going for the flag with a few going with it and some at home, and whoever brings the flag home, person or robot, has the rest round them', async () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
   await learn(w);

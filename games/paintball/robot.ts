@@ -5,7 +5,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { fits, eyeOf, type Body } from './physics.ts';
-import { guideOf, nodeAt, pathSteps, scratch, Walker, type Guide, type Scratch, type Way } from './nav.ts';
+import { columnAt, guideOf, nodeAt, outwardSteps, pathSteps, scratch, Walker, type Guide, type Scratch, type Way } from './nav.ts';
 import { baseAt, cast, inZone, isLarge, lieAt, sees, type World } from './world.ts';
 import { crowded, placeFor } from './gear.ts';
 import { Hand, bell } from './hand.ts';
@@ -811,7 +811,7 @@ export class Robot {
     if (p.sentries && !m.onHill && !this.errand && !this.plan?.post && m.ticks > this.mull) {
       this.mull = m.ticks + G.ticks(10);
       const at = this.site(p);
-      if (at) { this.plan = at; this.loiter = 0; f.redirect(this.go(at)); }
+      if (at) { this.plan = at; this.loiter = 0; f.redirect(this.keep(p, this.go(at))); }
     }
     if (f.idle) {
       if (this.loiter > 0) { this.loiter--; return this.stand(p); }
@@ -863,7 +863,17 @@ export class Robot {
     return { ...K.IDLE, b: t.patient > 0.55 || sn && t.patient > 0.3 ? K.CROUCH : 0 };
   }
   /** Where to go when nothing more pressing calls: towards what was heard, or the next step of the plan, or a new plan. */
-  private next(p: Player): number {
+  private next(p: Player): number { return this.keep(p, this.whither(p)); }
+  /** In Elimination, somewhere well inside instead of anywhere the ring will have closed on by the time they could be there, or the way in from there goes out of it. */
+  private keep(p: Player, i: number): number {
+    const c = this.c, q = c.m.ring;
+    if (!q || i < 0) return i;
+    const n = c.guide!.nav, b = p.body, trip = Math.hypot(n.x[i] - b.x, n.z[i] - b.z) / G.RUN, safe = radiusOf(q, c.m.phase.left * TICK - SOON - trip);
+    if (c.outward(i) < safe - 4) return i;
+    if (this.plan?.spot === i) this.plan.spot = -1;
+    return c.inward(b, safe * this.r(0.3, 0.6));
+  }
+  private whither(p: Player): number {
     const { c } = this, m = c.m;
     if (this.errand) { this.loiter = this.errand.what === 'wait' ? G.ticks(1) : 0; return c.node(this.errand.to); }
     if (this.rumour) return c.node(this.rumour);
@@ -985,13 +995,12 @@ export class Robot {
     const k = clamp(0.5 * d / l, 0, 0.8);
     return { x: at.x + (home.x - at.x) * k, y: at.y, z: at.z + (home.z - at.z) * k };
   }
-  /** In Elimination, into the ring before it closes on them: once it will reach them soon, to somewhere well inside where it will be by then. A place already chosen does while it is still well inside. */
+  /** In Elimination, into the ring before it closes on them: once it will reach them or the way in from where they are soon, to somewhere well inside where it will be by then. Once on their way they keep on until well in, and a place already chosen does while it is still well inside. */
   private squeeze(p: Player, was: { what: string; to: Spot } | null) {
-    const m = this.c.m, q = m.ring!, b = p.body, soon = radiusOf(q, m.phase.left * TICK - SOON), far = (s: Spot) => Math.hypot(s.x - q.x, s.z - q.z);
-    if (far(b) < soon - 4) return;
-    if (was?.what === 'ring' && far(was.to) < soon * 0.7) { this.errand = was; return; }
-    const k = soon * this.r(0.2, 0.5) / Math.max(far(b), 1);
-    this.errand = { what: 'ring', to: { x: q.x + (b.x - q.x) * k, y: b.y, z: q.z + (b.z - q.z) * k } };
+    const c = this.c, m = c.m, q = m.ring!, b = p.body, soon = radiusOf(q, m.phase.left * TICK - SOON), on = was?.what === 'ring';
+    if (c.outward(b) < (on ? soon * 0.75 - 4 : soon - 4)) return;
+    if (on && c.outward(was.to) < soon * 0.7) { this.errand = was; return; }
+    this.errand = { what: 'ring', to: c.at(c.inward(b, soon * this.r(0.2, 0.5))) };
   }
   private off(was: { what: string; to: Spot } | null) {
     const e = this.errand;
@@ -1060,6 +1069,8 @@ export class Crew {
   arms: ((p: Player) => G.Gun) | null = null;
   private robots = new Map<number, Robot>();
   private search: { it: Generator<void, Way[] | null>; r: Robot; node: number; life: number } | null = null;
+  /** In Elimination, how far out the way in to the ring's middle goes from each node, worked out a bit at a time once the map is learnt. */
+  private ways: { it: Generator<void, Float32Array> | null; out: Float32Array | null } = { it: null, out: null };
   private space: Scratch | null = null;
   private turn = 0;
   /** Shouts on their way to teammates: who hears, when, and where the foe was. */
@@ -1166,6 +1177,24 @@ export class Crew {
     return i >= 0 && this.guide!.good[i] ? i : this.any();
   }
   private any() { const g = this.guide!, u = this.rnd(), l = u < 0.22 && g.under.length ? g.under : u < 0.5 && g.up.length ? g.up : g.ground; return l[Math.floor(this.rnd() * l.length)]; }
+  /** In Elimination, the furthest from the ring's middle a way in to it goes from a node or a place: as the crow flies until that is worked out, or for somewhere with no node. */
+  outward(s: number | Spot): number {
+    const q = this.m.ring!, n = this.guide!.nav, i = typeof s === 'number' ? s : nodeAt(n, s.x, s.y, s.z), out = this.ways.out;
+    const far = i >= 0 ? Math.hypot(n.x[i] - q.x, n.z[i] - q.z) : Math.hypot((s as Spot).x - q.x, (s as Spot).z - q.z);
+    return out && i >= 0 ? Math.max(far, out[i]) : far;
+  }
+  /** In Elimination, somewhere within `r` of the ring's middle with the way in from it within `r` too: about where `b` would be brought in straight towards the middle, or nearer the middle failing that. */
+  inward(b: Spot, r: number): number {
+    const q = this.m.ring!, g = this.guide!, n = g.nav, d = Math.max(1, Math.hypot(b.x - q.x, b.z - q.z)), k = Math.min(1, r / d), x = q.x + (b.x - q.x) * k, z = q.z + (b.z - q.z) * k;
+    for (let t = 0; t < 48; t++) {
+      const u = t / 48, a = this.rnd() * 6.283, s = t ? (2 + r * 0.4) * this.rnd() * (1 - u) : 0, px = x + (q.x - x) * u + Math.cos(a) * s, pz = z + (q.z - z) * u + Math.sin(a) * s;
+      const [s0, s1] = columnAt(n, px, pz);
+      let best = -1;
+      for (let i = s0; i < s1; i++) if (g.good[i] && !n.off[i] && !n.low[i] && !n.wet[i] && this.outward(i) < r && (best < 0 || Math.abs(n.y[i] - b.y) < Math.abs(n.y[best] - b.y))) best = i;
+      if (best >= 0) return best;
+    }
+    return this.node({ x: q.x, y: lieAt(this.m.world, q.x, q.z), z: q.z });
+  }
   /** Somewhere to wander to, not too near, or a place on the hill. */
   somewhere(b: Body): number {
     const g = this.guide!, n = g.nav, z = this.m.world.zone;
@@ -1197,6 +1226,11 @@ export class Crew {
     if (!this.guide) { this.guide = guideOf(m.world, m.phase.is('ready') ? READY : LEARN); return; }
     this.traffic ??= new Traffic(m.world.w, m.world.d);
     if (m.ticks % G.ticks(0.5) === 0) this.traffic.fade();
+    if (m.ring && !this.ways.out) {
+      this.ways.it ??= outwardSteps(this.guide.nav, m.ring.x, m.ring.z);
+      const end = performance.now() + LEARN;
+      for (let i = 0; i < 40 && performance.now() < end; i++) { const r = this.ways.it.next(); if (r.done) { this.ways = { it: null, out: r.value }; break; } }
+    }
     const end = performance.now() + SEEK;
     let left = isLarge(m.world) ? 60 : 12;
     do {
@@ -1211,7 +1245,9 @@ export class Crew {
         let from = nodeAt(n, b.x, b.y, b.z);
         if (from < 0) from = nodeAt(n, b.x, b.y, b.z, 2.5, g.good);
         if (from < 0 || !g.good[node]) { r.feet!.found(b, node, null); continue; }
-        this.search = { it: pathSteps(n, from, node, this.space, who.body.side, MOST), r, node, life: who.life };
+        // In Elimination, ways keep inside where the ring will soon be where they can.
+        const q = m.ring, keep = q ? { x: q.x, z: q.z, r: radiusOf(q, m.phase.left * TICK - SOON) } : null;
+        this.search = { it: pathSteps(n, from, node, this.space, who.body.side, MOST, keep), r, node, life: who.life };
       }
       const s = this.search, q = s.it.next();
       if (!q.done) continue;

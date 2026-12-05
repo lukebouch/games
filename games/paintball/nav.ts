@@ -145,6 +145,47 @@ export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5, ok?
   }
   return best;
 }
+/** The nodes of the grid column at a place, as the first and one past the last, or none off the grid. */
+export function columnAt(n: Nav, x: number, z: number): [number, number] {
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, i = Math.round((x - ox) / n.cell), k = Math.round((z - oz) / n.cell);
+  if (i < 0 || k < 0 || i >= n.nx || k >= n.nz) return [0, 0];
+  return [n.column[k * n.nx + i], n.column[k * n.nx + i + 1]];
+}
+/** Ways into each node, kept as ways out of it are: those into i come from[first[i]] to from[first[i + 1] - 1]. Running jumps left out. Made once for every room. */
+type Back = { first: Int32Array; from: Int32Array };
+const backs = new WeakMap<Nav, Back>();
+function* backSteps(n: Nav): Generator<void, Back> {
+  const had = backs.get(n);
+  if (had) return had;
+  const first = new Int32Array(n.x.length + 1), from = new Int32Array(n.to.length);
+  for (let e = 0; e < n.to.length; e++) { if (n.kind[e] !== LEAP) first[n.to[e] + 1]++; if (e % 65536 === 0) yield; }
+  for (let i = 1; i < first.length; i++) first[i] += first[i - 1];
+  const at = first.slice();
+  for (let i = 0; i < n.x.length; i++) { if (i % 8192 === 0) yield; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] !== LEAP) from[at[n.to[e]]++] = i; }
+  const b = { first, from };
+  backs.set(n, b);
+  return b;
+}
+/** For a ring with its middle at `x`, `z`: from each node, the furthest from the middle that the way in to it on foot has to go, at least, or Infinity where there is none. Never less than how far the node is itself. Up on a ledge whose only way down is outside, that is further than it looks. */
+export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
+  const back = yield* backSteps(n), out = new Float32Array(n.x.length).fill(Infinity), far = (i: number) => Math.hypot(n.x[i] - x, n.z[i] - z);
+  // Metre by metre outwards, so each node is first reached the least far out it can be.
+  const buckets: number[][] = [], put = (i: number, d: number) => { out[i] = d; (buckets[Math.floor(d)] ??= []).push(i); };
+  for (let r = 1; r <= 8 && !buckets.length; r += 1.5)
+    for (let a = -r; a <= r; a += n.cell) for (let b = -r; b <= r; b += n.cell) { const [s, e] = columnAt(n, x + a, z + b); for (let i = s; i < e; i++) if (far(i) <= r && !n.off[i]) put(i, far(i)); }
+  let k = 0;
+  for (let d = 0; d < buckets.length; d++) {
+    const list = buckets[d];
+    if (!list) continue;
+    for (let j = 0; j < list.length; j++) {
+      const i = list[j], o = out[i];
+      if (Math.floor(o) !== d) continue;
+      if (++k % 4096 === 0) yield;
+      for (let e = back.first[i]; e < back.first[i + 1]; e++) { const t = back.from[e], v = Math.fround(Math.max(o, far(t))); if (v < out[t]) put(t, v); }
+    }
+  }
+  return out;
+}
 /** Everywhere that can be got to, or with `back` everywhere one can get here from. `leaps` counts running jumps over gaps too. */
 export function flood(n: Nav, from: number[], { back = false, leaps = false } = {}): Uint8Array {
   const seen = new Uint8Array(n.x.length), q = from.filter(i => i >= 0);
@@ -241,8 +282,8 @@ export const path = (n: Nav, from: number, to: number): Way[] | null => drain(pa
 /** Space for one search at a time, which is a lot to make for each. What is in it for a node only counts if its `stamp` is this search's `gen`, so nothing has to be cleared between searches. */
 export type Scratch = { g: Float64Array; came: Int32Array; f: Float64Array; done: Uint8Array; stamp: Uint32Array; gen: number };
 export const scratch = (n: Nav): Scratch => ({ g: new Float64Array(n.x.length), came: new Int32Array(n.x.length), f: new Float64Array(n.x.length), done: new Uint8Array(n.x.length), stamp: new Uint32Array(n.x.length), gen: 0 });
-/** Looks through at most `most` nodes, and gives up after that. */
-export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), side = -1, most = Infinity): Generator<void, Way[] | null> {
+/** Looks through at most `most` nodes, and gives up after that. With `keep`, a circle, ways that go outside it cost more, so they keep in it where they can. */
+export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), side = -1, most = Infinity, keep: { x: number; z: number; r: number } | null = null): Generator<void, Way[] | null> {
   if (from < 0 || to < 0) return null;
   const { g, came, f, done, stamp } = s;
   if (++s.gen > 0xfffffff0) { stamp.fill(0); s.gen = 1; }
@@ -272,7 +313,8 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
       // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
       const t = n.to[e];
       touch(t);
-      const c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
+      let c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
+      if (keep && (n.x[t] - keep.x) ** 2 + (n.z[t] - keep.z) ** 2 > keep.r * keep.r) c += n.cost[e] * OUTSIDE;
       if (n.kind[e] === LEAP || done[t] || c >= g[t]) continue;
       if (shut.some(q => inside(q, n, t, R))) continue;
       g[t] = c; came[t] = e; f[t] = c + h(t); push(t);
@@ -291,6 +333,8 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
 }
 
 type Spot = { x: number; y: number; z: number };
+/** How much dearer a step outside a circle to keep in is, as a share of what it would cost. */
+const OUTSIDE = 3;
 /** Extra cost for each way on foot missing from a node, as next to a wall or an edge. */
 const TIGHT = 0.07;
 const snugs = new WeakMap<Nav, Uint8Array>();

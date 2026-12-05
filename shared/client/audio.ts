@@ -255,9 +255,13 @@ export function effect(sound: (k: Kit) => void, clock: number, x = 0) {
   const at = clock + M.LEAD, t = Math.max(audioTime(at) ?? 0, ctx.currentTime);
   const out = ctx.createStereoPanner(), cue = M.cueAt(cues, at);
   out.pan.value = x * 0.6; out.connect(fx);
-  setTimeout(() => out.disconnect(), 3000);
   const duck = () => { music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(0.26, t, 0.01); music.gain.setTargetAtTime(0.5, t + 0.12, 0.12); };
-  sound({ t, out, n: i => hz(M.chordTone(cue, at, i)), tone, hiss, noise, crunch, duck });
+  // Kept connected until its last voice has finished, so a long sound, such as a slow reload, isn't cut off.
+  let end = t;
+  const timed: typeof tone = v => { end = Math.max(end, v.t + Math.max(0.02, v.len) + 0.01); return tone(v); };
+  const timedHiss: typeof hiss = (buf, at, len, ...rest) => { end = Math.max(end, at + len); hiss(buf, at, len, ...rest); };
+  sound({ t, out, n: i => hz(M.chordTone(cue, at, i)), tone: timed, hiss: timedHiss, noise, crunch, duck });
+  setTimeout(() => out.disconnect(), (end - ctx.currentTime) * 1000 + 500);
 }
 export const joinSound = ({ t, out, n, tone }: Kit) => [0, 1, 2, 3].forEach(i => tone({ wave: 'p25', from: n(i + 3), t: t + i * 0.07, len: 0.12, vol: 0.2, out }));
 /** Button blip: only the person who clicked hears it. */

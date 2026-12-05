@@ -134,6 +134,15 @@ test('each robot is its own: a temper of its own that lasts the match, and the s
   assert.ok(crewOf(t.m).robot(r).mood.sore > 0.9, 'sore after a splat');
 });
 
+test('in a match between sides, neither side’s robots are much better than the other’s', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const t = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, yard, seed), knack = [0, 0];
+    t.go(2);
+    for (const p of t.robots()) knack[p.team] += crewOf(t.m).robot(p).temper.knack;
+    assert.ok(Math.abs(knack[0] - knack[1]) <= 1, `${knack}`);
+  }
+});
+
 test('on the whole Easy, Normal and Hard keep their order, though one robot may beat another a level up', () => {
   const rnd = seeded(11), tempers = Array.from({ length: 300 }, () => temperOf(rnd));
   const mean = (level: number, k: 'notice' | 'wild' | 'turn') => Math.exp(tempers.reduce((a, t) => a + Math.log(skillOf(SKILLS[level], t)[k]), 0) / tempers.length);

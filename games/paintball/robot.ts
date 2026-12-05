@@ -185,9 +185,11 @@ export class Robot {
   private called = new Map<number, number>();
   /** Which part of `tick` decided their last move: a flinch, something in hand, a fight, or between fights. */
   doing: 'flinch' | 'use' | 'fight' | 'wander' = 'wander';
-  constructor(c: Crew, id: number) {
+  constructor(c: Crew, id: number, team: number) {
     this.c = c; this.id = id;
-    const t = this.temper = temperOf(c.rnd, c.deal()), s = this.skill = skillOf(c.skill, t);
+    const t = this.temper = temperOf(c.rnd, c.deal());
+    t.knack = c.even(team, t.knack);
+    const s = this.skill = skillOf(c.skill, t);
     // Snappier with a quicker head, and steadier ones overshoot less.
     this.hand = new Hand(s.turn, (9 + 9 * t.quick) * Math.sqrt(s.turn / SKILLS[1].turn), 0.45 + 0.4 * t.steady);
   }
@@ -890,7 +892,16 @@ export class Crew {
   private calls: { to: number; at: number; s: Spot }[] = [];
   constructor(m: PaintballMatch, rnd: () => number) { this.m = m; this.rnd = rnd; this.skill = SKILLS[m.settings.skill] ?? SKILLS[1]; }
   /** The robot playing in a seat, made the first time it is asked for. */
-  robot(p: Player) { let r = this.robots.get(p.id); if (!r) this.robots.set(p.id, r = new Robot(this, p.id)); return r; }
+  robot(p: Player) { let r = this.robots.get(p.id); if (!r) this.robots.set(p.id, r = new Robot(this, p.id, p.team)); return r; }
+  /** Each side's robots' knack so far. */
+  private knacks = [0, 0];
+  /** A robot's knack, turned about if it would put its side further ahead of the other in knack, so neither side's robots are much better than the other's. */
+  even(team: number, k: number): number {
+    if (!this.m.teams || team < 0 || team > 1) return k;
+    if ((this.knacks[team] - this.knacks[1 - team]) * k > 0) k = -k;
+    this.knacks[team] += k;
+    return k;
+  }
   steps(p: Player): Step[] { const r = this.robot(p), k = r.tick(p); return [{ seq: ++r.seq, k }]; }
   /** Robots on `p`'s side within a shout hear a moment later where `o` is. */
   call(p: Player, o: Player) {

@@ -199,22 +199,25 @@ test('paint from behind startles them: no instant turn, then some spin round to 
 
 test('robots in one match play differently, and between fights look about rather than straight ahead', async () => {
   await learn(yard);
-  const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, 6), crew = crewOf(m), steps = crew.steps.bind(crew);
   type Tally = { fight: number; fire: number; low: number; strafe: number; walk: number; away: number };
-  const tally = new Map<number, Tally>();
-  crew.steps = p => {
-    const s = steps(p), k = s[0].k, r = crew.robot(p), b = p.body;
-    if (!m.phase.is('play') || !p.alive) return s;
-    const n = tally.get(p.id) ?? { fight: 0, fire: 0, low: 0, strafe: 0, walk: 0, away: 0 };
-    tally.set(p.id, n);
-    // Fighting someone in sight, rather than someone just gone behind something.
-    if (r.foe) { const o = m.find(r.foe); if (!o || !plain(m, p, o)) return s; n.fight++; if (k.b & K.FIRE) n.fire++; if (k.b & K.CROUCH) n.low++; n.strafe += Math.abs(k.side); }
-    else if (Math.hypot(b.vx, b.vz) > 3 && b.ground) { n.walk++; if (Math.abs(Math.atan2(Math.sin(k.yaw - Math.atan2(-b.vx, -b.vz)), Math.cos(k.yaw - Math.atan2(-b.vx, -b.vz)))) > 0.7) n.away++; }
-    return s;
-  };
-  while (m.phase.is('play')) { m.tick(); m.view(); }
+  const tally = new Map<string, Tally>();
+  // Two matches, as one alone is chancy.
+  for (const seed of [6, 7]) {
+    const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, seed), crew = crewOf(m), steps = crew.steps.bind(crew);
+    crew.steps = p => {
+      const s = steps(p), k = s[0].k, r = crew.robot(p), b = p.body;
+      if (!m.phase.is('play') || !p.alive) return s;
+      const n = tally.get(`${seed} ${p.id}`) ?? { fight: 0, fire: 0, low: 0, strafe: 0, walk: 0, away: 0 };
+      tally.set(`${seed} ${p.id}`, n);
+      // Fighting someone in sight, rather than someone just gone behind something.
+      if (r.foe) { const o = m.find(r.foe); if (!o || !plain(m, p, o)) return s; n.fight++; if (k.b & K.FIRE) n.fire++; if (k.b & K.CROUCH) n.low++; n.strafe += Math.abs(k.side); }
+      else if (Math.hypot(b.vx, b.vz) > 3 && b.ground) { n.walk++; if (Math.abs(Math.atan2(Math.sin(k.yaw - Math.atan2(-b.vx, -b.vz)), Math.cos(k.yaw - Math.atan2(-b.vx, -b.vz)))) > 0.7) n.away++; }
+      return s;
+    };
+    while (m.phase.is('play')) { m.tick(); m.view(); }
+  }
   const all = [...tally.values()], spread = (f: (n: Tally) => number) => { const v = all.map(f); return Math.max(...v) - Math.min(...v); };
-  assert.equal(all.length, 7);
+  assert.equal(all.length, 14);
   assert.ok(spread(n => n.fire / n.fight) > 0.15, 'how much they fire');
   assert.ok(spread(n => n.low / n.fight) > 0.1, 'how much they crouch');
   assert.ok(spread(n => n.strafe / n.fight) > 0.1, 'how much they strafe');

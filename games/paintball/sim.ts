@@ -58,6 +58,8 @@ function tally() {
     totalSplats: 0,
     /** Robots' own shots, those that hit someone of the other side and a teammate, grenades thrown, fights begun, and fights taken up again on the same foe within a second of losing them. */
     shots: 0, hits: 0, mates: 0, tossed: 0, fights: 0, flips: 0,
+    /** Ticks alive and wading, of all ticks alive, and outs while wading. */
+    wading: 0, living: 0, wet: 0,
   };
 }
 type Tally = ReturnType<typeof tally>;
@@ -134,6 +136,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
             t.bands[b.gun][d < BANDS[0] ? 0 : d < BANDS[1] ? 1 : 2]++; t.dist[b.gun].push(d);
           }
         }
+        if (m.find(e.on)?.body.wade) t.wet++;
         end(e.on, true);
         if (hit) balls.delete(hit.b);
         hit = null;
@@ -152,6 +155,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
         w.d = d; w.foe = r.foe; doing.set(p.id, w);
       }
       if (!p.alive) continue;
+      t.living++; if (p.body.wade) t.wading++;
       const l = lives.get(p.id);
       if (l) {
         // A robot's gun is in hand by its first tick of a life.
@@ -201,6 +205,7 @@ function report(title: string, t: Tally, mode: number) {
   if (G.isTeams(mode) && forced?.length === 2) console.log(`  by gun       ${forced.map(g => `${NAMES[g]} side wins ${pct(t.sideWins[g], t.matches)}, scores ${f1(mean(t.sideScore[g]))}`).join('; ')}`);
   if (G.isTeams(mode)) console.log(`  sides        red wins ${pct(t.wins[0], t.matches)}, blue ${pct(t.wins[1], t.matches)}, drawn ${pct(t.wins[2], t.matches)}; mean score ${f1(mean(t.score[0]))} to ${f1(mean(t.score[1]))}`);
   console.log(`  robots       hit with ${pct(t.hits, t.shots)} of ${t.shots} shots, ${t.mates} on teammates; ${f1(t.tossed / t.matches)} grenades thrown a match; ${t.fights} fights begun, ${pct(t.flips, t.fights)} of them on a foe lost within the second`);
+  if (t.wading) console.log(`  water        wading ${pct(t.wading, t.living)} of the time alive, ${pct(t.wet, t.ended)} of outs`);
   console.log(`  pacing       to an enemy in sight ${f1(median(t.seen))} s median (${pct(t.unseen, t.lives_)} of lives never), to first firing ${f1(median(t.fired))} s, life ${f1(median(t.length))} s median ${f1(mean(t.length))} mean`);
   console.log(`               outs within 3 s of coming in ${pct(t.early, t.ended)}, within 3 s of the shield ending ${pct(t.bare, t.ended)}; a splat every ${f1(median(t.gaps))} s median, ${f1(mean(t.gaps))} mean; nobody firing for 10 s ${pct(t.quiet, t.play)} of the time`);
   if (G.isHill(mode)) {

@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
+import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, wadeDepth, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
@@ -11,8 +11,8 @@ const WALK = 0, HOP = 1, DROP = 2, LADDER = 3, LEAP = 4, LIFT = 5;
 export type Nav = {
   world: World; cell: number; nx: number; nz: number;
   x: Float64Array; y: Float64Array; z: Float64Array;
-  /** Only room to crouch, and only meant as scenery. */
-  low: Uint8Array; off: Uint8Array;
+  /** Only room to crouch, only meant as scenery, and in water deep enough to wade. */
+  low: Uint8Array; off: Uint8Array; wet: Uint8Array;
   /** Nodes of a grid column, lowest first: column[c] to column[c + 1] - 1. */
   column: Int32Array;
   first: Int32Array; to: Int32Array; kind: Uint8Array; cost: Float64Array; via: Int32Array;
@@ -20,6 +20,8 @@ export type Nav = {
   duck: Uint8Array;
 };
 const R = G.HALF, E = 1e-4;
+/** How much dearer a step in water is than one on dry ground. */
+const WADING = 2.5;
 
 const drain = <T>(it: Generator<void, T>): T => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export const buildNav = (world: World, cell = 0.5): Nav => drain(navSteps(world, cell));
@@ -49,8 +51,9 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   };
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { add(ox + i * cell, oz + k * cell); column[k * nx + i + 1] = X.length; if (i % 16 === 15) yield; }
   const n = X.length, first = new Int32Array(n + 1), to: number[] = [], kind: number[] = [], cost: number[] = [], via: number[] = [], duck: number[] = [];
-  const tops: number[] = [];
+  const tops: number[] = [], wet = new Uint8Array(n);
   for (const l of w.ladders) { yield; tops.push(ladderTop(w, l, X, Y, Z, low)); }
+  if (w.water.length) for (let q = 0; q < n; q++) wet[q] = wadeDepth(w, X[q], Y[q], Z[q]) > 0.1 ? 1 : 0;
   /** Nothing in the way for a body crouched anywhere along a straight line at a height. */
   const clear = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number) => !overlaps(w, Math.min(ax, bx) - R, y0, Math.min(az, bz) - R, Math.max(ax, bx) + R, y1, Math.max(az, bz) + R);
   yield;
@@ -78,7 +81,8 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
         let m = go(G.TALL);
         const bent = m < 0;
         if (bent) m = go(G.LOW);
-        if (m === WALK) { link(q, WALK, len * (bent ? 2 : slow), bent); level = true; }
+        // Wading is slow and in the open, so worth going round.
+        if (m === WALK) { link(q, WALK, len * (bent ? 2 : slow) * (wet[q] ? WADING : 1), bent); level = true; }
         else if (m === DROP) { link(q, DROP, len + Math.min(3, -dy * 0.3), bent); fell = true; }
         else if (!diag && hop && Math.abs(dy) <= G.JUMP_UP) {
           const s = y + G.JUMP_UP, over = (h: number) => clear(x, z, bx, bz, s, s + h) && clear(bx, bz, bx, bz, Y[q], s + h);
@@ -111,7 +115,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
   const Kind = new Uint8Array(kind); yield;
   const Cost = new Float64Array(cost); yield;
   const Via = new Int32Array(via); yield;
-  return { world, cell, nx, nz, ...spot, column, first, to: To, kind: Kind, cost: Cost, via: Via, duck: new Uint8Array(duck) };
+  return { world, cell, nx, nz, ...spot, wet, column, first, to: To, kind: Kind, cost: Cost, via: Via, duck: new Uint8Array(duck) };
 }
 /** What going between two stops costs, as the distance a runner covers in the time, and a little for the wait. */
 const liftCost = (a: number, b: number) => Math.abs(b - a) / G.LIFT * G.RUN + 2;
@@ -410,7 +414,7 @@ export class Walker {
 }
 
 /** What robots share about a map. */
-export type Guide = { nav: Nav; /** Places that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array };
+export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array };
 const guides = new WeakMap<World, { it: Generator<void, Guide>; done: Guide | null; wait: number }>();
 function* guideSteps(w: World): Generator<void, Guide> {
   const nav = yield* navSteps(w), starts: number[] = [];
@@ -418,7 +422,7 @@ function* guideSteps(w: World): Generator<void, Guide> {
   for (const s of w.spawns) starts.push(nodeAt(nav, s.x, s.y, s.z));
   const reach = yield* floodSteps(nav, starts), home = yield* floodSteps(nav, starts, true);
   const under: number[] = [], ground: number[] = [], up: number[] = [], good = new Uint8Array(nav.x.length);
-  for (let i = 0; i < nav.x.length; i++) if (reach[i] && home[i] && !w.bases.some(q => inside(q, nav, i, R))) { good[i] = 1; if (!nav.off[i] && !nav.low[i]) { const h = nav.y[i] - lieAt(w, nav.x[i], nav.z[i]); (h < -1.3 ? under : h > 1.3 ? up : ground).push(i); } }
+  for (let i = 0; i < nav.x.length; i++) if (reach[i] && home[i] && !w.bases.some(q => inside(q, nav, i, R))) { good[i] = 1; if (!nav.off[i] && !nav.low[i] && !nav.wet[i]) { const h = nav.y[i] - lieAt(w, nav.x[i], nav.z[i]); (h < -1.3 ? under : h > 1.3 ? up : ground).push(i); } }
   return { nav, under, ground, up, good };
 }
 function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint8Array> {

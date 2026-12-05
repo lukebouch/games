@@ -37,13 +37,13 @@ function* matches() {
 function state(t: ReturnType<typeof testMatch<ReturnType<typeof boomParty.start>>>) {
   const m = t.m;
   return JSON.stringify({
-    players: m.players.list.map(({ inbox: _, ...p }) => p), bombs: m.bombs, lobs: m.lobs, shots: m.shots, flames: m.flames, gas: m.gas,
+    players: m.players.list.map(({ inbox: _, ...p }) => p), bombs: m.bombs, lobs: m.lobs, shots: m.shots, flames: m.flames,
     map: m.map, phase: [m.phase.name, m.phase.left], time: m.time, settle: m.settle, winner: m.winner, result: m.result,
   }, (_, v) => (typeof v === 'number' ? (Object.is(v, -0) ? '-0' : v) : v));
 }
 
 // Recorded from the match before anything was rounded for the view: what is sent may change, how the match plays may not.
-const PLAYED = ['1144 Cinder wins!', '3282 Sprocket wins!', '2513 Sprocket wins!'];
+const PLAYED = ['773 Cinder wins!', '3277 Fizzle wins!', '1794 Sprocket wins!'];
 
 /** Plays every match through, taking views as the room does or not at all. The hash of every tick's state differs between machines, so it is only compared within one run. */
 function play(viewing: boolean) {
@@ -96,7 +96,7 @@ test('what is sent has numbers of at most 3 decimals, but for a few that have to
     }
   }
   // Everything that moves was in these matches, so the test saw what it is about.
-  for (const path of ['tick', 'clock', 'left', 'players.[].x', 'players.[].aim', 'players.[].reload', 'players.[].shield', 'players.[].gas', 'players.[].cooldown', 'bombs.[].fuse', 'gas.radius', 'gas.wait', 'lobs.[].from.x'])
+  for (const path of ['tick', 'clock', 'left', 'players.[].x', 'players.[].aim', 'players.[].reload', 'players.[].shield', 'players.[].cooldown', 'bombs.[].fuse', 'lobs.[].from.x'])
     assert.ok(seen.has(path), path);
   assert.deepEqual([...exact].sort(), Object.keys(EXACT).sort());
 });
@@ -145,11 +145,5 @@ test('rounding never changes what a countdown shows or when a bomb flashes, on a
   for (const [time] of G.SETTINGS.time.options) {
     const shout = time - G.SHOUT, lefts = ticking(time);
     for (const v of [...lefts, ...ticking(3), ...ticking(4)]) alike(v, x => [Math.ceil(x), mmss(x), x > shout, x === 0], (a, b) => a > shout === b > shout);
-    for (let max = 1; max <= 80; max++) for (const l of lefts) {
-      const gas = G.gasAt(0, time - l, time, max), radius = near(gas.radius);
-      alike(gas.wait, x => [mmss(x), x > 0, x === 0]);
-      assert.equal(radius > gas.next, gas.radius > gas.next);
-      for (let d = 0; d <= max + 1; d++) assert.equal(d > radius, d > gas.radius);
-    }
   }
 });

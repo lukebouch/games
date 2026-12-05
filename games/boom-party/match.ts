@@ -29,14 +29,11 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
   lobs: Lob[] = [];
   shots: Shot[] = [];
   flames: { cells: number[]; ttl: number; owner: number }[] = [];
-  gas: G.Gas | null = null;
   phase = new Phases<G.Phase>('countdown', 3);
   settle = 0; time = 0; winner = 0;
   result: string | null = null;
   readonly size: number; // players who started this match, robots included
   private crew: Crew;
-  gasDist: number[] = [];
-  private gasMax = 0; // radius that covers the whole map
   private level = 0; // how intense the battle music is
   private nextId = 1;
   private mapDirty = true;
@@ -47,19 +44,13 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.ctx = ctx;
     this.settings = G.inEffect(ctx.settings);
     const roster = ctx.players(), active = roster.filter(p => p.connected);
-    this.players = new Seats(ctx, (id, color): Player => ({ id, color, x: 0, y: 0, angle: -Math.PI / 2, go: 0, aim: -Math.PI / 2, reload: 0, life: 'spectator', cooldown: 0, gas: 0, charge: 0, lives: 0, kills: 0, shield: 0, dying: 0, inbox: new Metered(), held: false, holding: 0 }), G.ROBOTS);
+    this.players = new Seats(ctx, (id, color): Player => ({ id, color, x: 0, y: 0, angle: -Math.PI / 2, go: 0, aim: -Math.PI / 2, reload: 0, life: 'spectator', cooldown: 0, charge: 0, lives: 0, kills: 0, shield: 0, dying: 0, inbox: new Metered(), held: false, holding: 0 }), G.ROBOTS);
     for (const p of roster) this.players.add(p.id, p.color);
     this.players.staff(G.robotsFor(this.settings, active.length));
     const tanks = [...active, ...this.players.robots];
     const { grid, map, spawns } = G.generate(tanks.length, this.settings);
     this.grid = grid; this.map = map; this.size = tanks.length;
     tanks.forEach((p, i) => Object.assign(this.players.find(p.id)!, grid.center(spawns[i]), { life: 'alive', lives: this.settings.lives }));
-    if (this.settings.gas) {
-      const center = grid.gasCenter(map);
-      this.gasDist = grid.gasDistances(map, center);
-      this.gasMax = Math.max(...this.gasDist.filter(Number.isFinite));
-      this.gas = G.gasAt(center, 0, this.settings.time, this.gasMax);
-    }
     this.crew = new Crew(this);
     countIn(ctx, 3, 'battle', { seed: songs.seed(ctx, Math.floor(Math.random() * 2 ** 30), SONGS) });
   }
@@ -135,7 +126,6 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
         if (this.canHit(p, f.owner) && f.cells.some(c => this.grid.overlaps(p, c, 0.15))) this.kill(p, f.owner);
     }
     this.flames = this.flames.filter(f => f.ttl > 0);
-    this.spreadGas(dt);
 
     const standing = this.standing();
     if (phase.left < 30) this.intensify(2);
@@ -161,14 +151,12 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
   private canHit(p: Player, by: number) { return p.life === 'alive' && !p.shield && (this.settings.friendly > 0 || p.id !== by); }
 
   private respawn(p: Player) {
-    const { grid, map, gas, settings } = this;
+    const { grid, map, settings } = this;
     const taken = new Set([...this.bombs, ...this.lobs].map(b => b.cell));
     const marked = new Set(this.bombs.flatMap(b => grid.blast(map, b.cell, b.range).cells));
     const others = this.players.list.filter(q => q.life === 'alive');
     const wishes: ((c: number) => boolean)[] = [ // most important first; one nothing meets is dropped
       c => !taken.has(c),
-      c => !gas || this.gasDist[c] <= gas.radius,
-      c => !gas || this.gasDist[c] <= gas.next,
       c => Math.max(...grid.flood(c, n => map[n] === G.FLOOR, settings.blast + 1).values()) > settings.blast, // room to run from a bomb
       c => !marked.has(c),
     ];
@@ -181,7 +169,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       const d = Math.min(99, ...others.map(q => Math.hypot(q.x - at.x, q.y - at.y)));
       if (d > bestD) { best = c; bestD = d; }
     }
-    Object.assign(p, grid.center(best), { life: 'alive', go: 0, shield: G.SHIELD, gas: 0, cooldown: 0, reload: 0, charge: 0, holding: 0, held: true });
+    Object.assign(p, grid.center(best), { life: 'alive', go: 0, shield: G.SHIELD, cooldown: 0, reload: 0, charge: 0, holding: 0, held: true });
   }
 
   private moveShots(dt: number) {
@@ -209,24 +197,6 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
     if (killer) killer.kills++;
     p.life = 'dying'; p.dying = 1.5; p.holding = 0; p.charge = 0; p.go = 0;
     this.events.must({ e: 'dead', id: p.id, by, shot });
-  }
-
-  private spreadGas(dt: number) {
-    if (!this.gas) return;
-    const was = this.gas;
-    const gas = this.gas = G.gasAt(was.center, this.settings.time - this.phase.left, this.settings.time, this.gasMax);
-    if (was.wait > 0 && gas.wait === 0) this.events.must({ e: 'gas' });
-    if (gas.radius < this.gasMax) {
-      const cells = [...this.map.keys()].filter(c => this.map[c] === G.BOX && this.gasDist[c] > gas.radius - G.GAS_CRUMBLE);
-      for (const c of cells) this.map[c] = G.FLOOR;
-      if (cells.length) { this.mapDirty = true; this.events.must({ e: 'crumble', cells }); }
-    }
-    if (this.settle) return; // the match is decided, so the gas can't turn a win into a draw
-    for (const p of this.players.list) {
-      if (p.life !== 'alive') continue;
-      if (this.gasDist[this.grid.cellOf(p.x, p.y)] <= gas.radius) p.gas = Math.max(0, p.gas - dt / 2);
-      else if ((p.gas += dt) >= G.GAS_LIMIT) this.kill(p, 0);
-    }
   }
 
   private apply(p: Player, i: G.Control) {
@@ -278,9 +248,9 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
    * that is what their screen predicts from. view.test.ts holds all of this.
    */
   view(): G.View {
-    const { settings, gas: cloud } = this, full = (b: G.BombView) => (b.ghost ? G.LOB_FUSE : settings.fuse), shout = settings.time - G.SHOUT;
-    const players: G.PlayerView[] = this.players.list.map(({ id, color, x, y, angle, go, life, cooldown, charge, gas, aim, reload, lives, kills, shield }) => ({
-      id, color, x: round(x), y: round(y), angle: round(angle), go: round(go), life, cooldown: near(cooldown), charge, gas: near(gas),
+    const { settings } = this, full = (b: G.BombView) => (b.ghost ? G.LOB_FUSE : settings.fuse), shout = settings.time - G.SHOUT;
+    const players: G.PlayerView[] = this.players.list.map(({ id, color, x, y, angle, go, life, cooldown, charge, aim, reload, lives, kills, shield }) => ({
+      id, color, x: round(x), y: round(y), angle: round(angle), go: round(go), life, cooldown: near(cooldown), charge,
       aim: round(aim), reload: near(reload), lives, kills, shield: near(shield, (a, b) => a < G.BLINK === b < G.BLINK),
     }));
     const view: G.View = {
@@ -288,7 +258,7 @@ export class BoomMatch implements GameMatch<G.View, G.Own, G.Input> {
       left: near(this.phase.left, (a, b) => a > shout === b > shout), winner: this.winner, solo: this.size === 1, players,
       bombs: this.bombs.map(({ owner, ...b }) => ({ ...b, fuse: near(b.fuse, (x, y) => same(G.fuseLook(x, full(b)), G.fuseLook(y, full(b)))) })),
       lobs: this.lobs.map(({ owner, ...l }) => ({ ...l, from: { x: round(l.from.x), y: round(l.from.y) } })),
-      shots: this.shots.map(({ owner, armed, ...s }) => s), gas: cloud && { ...cloud, radius: near(cloud.radius), wait: near(cloud.wait) }, events: this.events.take(),
+      shots: this.shots.map(({ owner, armed, ...s }) => s), events: this.events.take(),
       ...(this.mapDirty ? { map: { w: this.grid.W, h: this.grid.H, cells: this.map } } : {}),
     };
     this.mapDirty = false;

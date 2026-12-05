@@ -35,7 +35,7 @@ test('robots fight their matches out, whatever the settings', () => {
 test('a robot alone digs out and never blows itself up', () => {
   for (const skill of [0, 1, 2]) for (let seed = 1; seed <= 6; seed++) {
     // Someone who can't be hurt, so the only thing that can go wrong is its own doing.
-    const t = game(1, { robots: 1, skill, turrets: 0, gas: 0, bombs: 3, time: 60 }, seed), [r] = t.m.players.robots;
+    const t = game(1, { robots: 1, skill, turrets: 0, bombs: 3, time: 60 }, seed), [r] = t.m.players.robots;
     const boxes = t.m.map.filter(v => v === G.BOX).length;
     for (let i = 0; i < 1500; i++) { t.m.players.find(1)!.shield = 9; t.tick(); }
     assert.equal(r.life, 'alive', JSON.stringify({ skill, seed }));
@@ -45,7 +45,7 @@ test('a robot alone digs out and never blows itself up', () => {
 
 test('a robot gets out of the way of a bomb', () => {
   for (let seed = 1; seed <= 20; seed++) {
-    const t = game(1, { robots: 1, skill: 1, turrets: 0, gas: 0 }, seed), { m } = t, [r] = m.players.robots;
+    const t = game(1, { robots: 1, skill: 1, turrets: 0 }, seed), { m } = t, [r] = m.players.robots;
     m.map.fill(G.FLOOR);
     Object.assign(r, m.grid.center(5 * m.grid.W + 9)); Object.assign(m.players.find(1)!, m.grid.center(0));
     (m as any).place(m.grid.cellOf(r.x, r.y), 1, 0, false);
@@ -58,7 +58,7 @@ test('a better robot beats a worse one', () => {
   const hits = [0, 2].map(skill => {
     let sum = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      const t = game(1, { robots: 1, skill, bombs: 0, gas: 0 }, seed), { m } = t;
+      const t = game(1, { robots: 1, skill, bombs: 0 }, seed), { m } = t;
       const me = m.players.find(1)!;
       t.until(() => me.life !== 'alive', 60);
       sum += 180 - m.phase.left;

@@ -8,7 +8,7 @@ import { COLORS, TICK } from '../../shared/protocol.ts';
 import { LEAD } from '../../shared/music.ts';
 import * as A from '../../shared/client/audio.ts';
 import { replaying } from '../../shared/client/replay.ts';
-import { hash, pen, shade } from '../../shared/client/draw.ts';
+import { pen, shade } from '../../shared/client/draw.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import { Particles, Shake } from '../../kit/canvas/fx.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -45,7 +45,7 @@ type Done = { dx: number; dy: number; fired: boolean };
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const { myId } = ctx, settings = G.inEffect(ctx.settings);
-  let grid = G.makeGrid(0, 0), map: number[] = [], snap: Seen | null = null, gasDist: number[] = [];
+  let grid = G.makeGrid(0, 0), map: number[] = [], snap: Seen | null = null;
   let body: G.Body | null = null, bodyLife: G.Life = 'spectator';
   let prev: G.Body | null = null, reload = 0, ticks = 0; // the body before the last tick, and when the turret is loaded as far as we know
   // Your own shots show the moment you fire, until the server's copy turns up. `k` is how many moves that copy had made.
@@ -77,7 +77,6 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (m.map) {
       map = m.map.cells;
       if (grid.W !== m.map.w || grid.H !== m.map.h) grid = G.makeGrid(m.map.w, m.map.h);
-      gasDist = m.gas ? grid.gasDistances(map, m.gas.center) : [];
     }
     // Your own tank as the match has it, not to the thousandth, since it is what you are predicted from.
     const exact = (p: G.PlayerView) => (p.id === myId && own.me ? { ...p, ...own.me } : p);
@@ -146,9 +145,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   };
   function hud(s: Seen) {
     const me = s.players.find(p => p.id === myId), win = s.players.find(p => p.id === s.winner), t = Math.ceil(s.left);
-    const gasNote = !s.gas ? '' : s.gas.wait > 0 ? ` · Gas in ${mmss(s.gas.wait)}` : s.gas.radius > s.gas.next ? ' · Gas closing in!' : '';
-    const choking = !!me && !!s.gas && me.life === 'alive' && gasDist[grid.cellOf(me.x, me.y)] > s.gas.radius;
-    ctx.clock(s.phase === 'play' ? mmss(s.left) + gasNote : '');
+    ctx.clock(s.phase === 'play' ? mmss(s.left) : '');
     const note = (p: G.PlayerView) => [
       p.life === 'ghost' ? 'ghost' : '',
       settings.lives > 1 && p.lives ? plural(p.lives, 'life', 'lives') : '',
@@ -160,7 +157,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       : s.phase === 'over' && !over ? (win ? `${win.name} wins!` : s.solo ? 'Boom! Practice over' : 'Draw!')
       : s.phase === 'play' && s.left > settings.time - G.SHOUT ? settings.boxes ? 'DIG!' : 'GO!' : '');
     ctx.stage.dataset.life = me?.life ?? '';
-    ctx.hint(!me || over ? '' : choking ? 'You are in the gas! Get back to clear ground.' : me.life === 'alive' ? forDevice(PLAY)
+    ctx.hint(!me || over ? '' : me.life === 'alive' ? forDevice(PLAY)
       : me.life === 'ghost' ? (me.cooldown > 0 ? `Next lob in ${Math.ceil(me.cooldown)}` : `You are a ghost. Drive around the rim, hold ${forDevice({ keys: 'Space', pad: 'A', touch: 'the bomb' })} to aim, release to lob.`)
       : me.life === 'dying' ? me.lives ? `You lost a life. ${plural(me.lives, 'life', 'lives')} left.` : settings.lobs ? 'You are out. Coming back as a ghost…' : 'You are out.' : 'You are in the next match.');
   }
@@ -182,12 +179,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       shake.hit(0.25);
       A.effect(S.boom(e.boxes.length), clock, pan(e.cells[0]));
       debris(e.boxes, 6);
-    } else if (e.e === 'crumble') debris(e.cells, 3);
-    else if (e.e === 'gas') A.effect(S.gas, clock);
-    else {
+    } else {
       A.effect(e.id === myId ? S.myDeath : S.dead, clock);
       const find = (id: number) => nameOf(id) || 'Someone';
-      ctx.feed(!e.by ? `The gas got ${find(e.id)}` : e.id === e.by ? `${find(e.id)} ${e.shot ? 'shot' : 'blew up'} themselves` : `${find(e.by)} ${e.shot ? 'shot' : 'got'} ${find(e.id)}`);
+      ctx.feed(e.id === e.by ? `${find(e.id)} ${e.shot ? 'shot' : 'blew up'} themselves` : `${find(e.by)} ${e.shot ? 'shot' : 'got'} ${find(e.id)}`);
     }
   }
 
@@ -198,35 +193,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     paintTank(g, p, angle, aim, now, !!settings.turrets, p.id === myId);
     g.globalAlpha = p.connected ? 1 : 0.5;
     if (p.shield > 0) { disc(0, 0, 0.6, '#8fe3ff33'); ring(0, 0, 0.6, p.shield < G.BLINK && Math.floor(now * 8) % 2 ? '#8fe3ff44' : '#8fe3ff', 0.06); }
-    if (p.gas > 0 && p.life === 'alive') { box(-0.42, 0.46, 0.84, 0.16, '#1d1712'); box(-0.38, 0.5, 0.76 * Math.max(0, 1 - p.gas / G.GAS_LIMIT), 0.08, '#d6e04f'); }
     const min = device() === 'touch' ? 9 * stage.dpr : 12;
     labelAt(g, p.name, 0, -0.55, 0.48, { font: 'Courier Prime', edge: INK, thick: 4 / Math.max(min, eye.k * 0.48), min, base: 'alphabetic' });
     g.restore();
   }
-  function drawGas(gas: G.Gas, now: number) {
-    const closing = gas.wait === 0 && gas.radius > gas.next;
-    g.beginPath();
-    map.forEach((_, c) => {
-      const x = c % grid.W, y = Math.floor(c / grid.W), d = gasDist[c];
-      // The next squares to go fill up gradually, so the edge reads as moving.
-      const a = Math.max(0, Math.min(1, d - gas.radius + (closing ? 1 : 0)));
-      if (d > gas.radius) {
-        box(x, y, 1, 1, `rgba(166,178,44,${0.46 + (still() ? 0 : Math.sin(now * 1.6 + hash(c) * 7) * 0.08)})`);
-        g.fillStyle = '#e6ec8b2e';
-        g.fillRect(x + 0.15 + hash(c) * 0.3, y + 0.15 + hash(c + 999) * 0.3, 0.4, 0.4);
-      } else if (a) box(x, y, 1, 1, `rgba(214,224,79,${a * 0.3})`);
-      // Outline of where the gas will stop: every side between a square that stays clear and one that doesn't.
-      if (d > gas.next) return;
-      const out = (cx: number, cy: number) => cx < 0 || cy < 0 || cx >= grid.W || cy >= grid.H || gasDist[cy * grid.W + cx] > gas.next;
-      if (out(x, y - 1)) { g.moveTo(x, y); g.lineTo(x + 1, y); }
-      if (out(x, y + 1)) { g.moveTo(x, y + 1); g.lineTo(x + 1, y + 1); }
-      if (out(x - 1, y)) { g.moveTo(x, y); g.lineTo(x, y + 1); }
-      if (out(x + 1, y)) { g.moveTo(x + 1, y); g.lineTo(x + 1, y + 1); }
-    });
-    g.strokeStyle = '#1d1712'; g.lineWidth = 0.2; g.stroke();
-    g.strokeStyle = '#fff'; g.lineWidth = 0.09; g.stroke();
-  }
-
   /** A shot as it was at server time `t`, stepped on from the last view before then that has it. */
   function shotAt(id: number, t: number): G.Flight | null {
     const { seen } = timeline;
@@ -290,7 +260,6 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     bits.step(dt);
     for (const b of bits.bits) { g.globalAlpha = Particles.look(b).a; box(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2, b.c); }
     g.globalAlpha = 1;
-    if (snap.gas) drawGas(snap.gas, now);
     for (const b of snap.bombs) { const p = grid.center(b.cell); paintBomb(g, p.x, p.y, b.fuse, b.ghost ? G.LOB_FUSE : settings.fuse, b.ghost, b.color); }
 
     // Shots near your own tank are drawn in the present, so you can dodge what you see. Further off they ease back

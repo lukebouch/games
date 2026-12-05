@@ -13,12 +13,11 @@ export function tutorial(all: G.Settings): Tutorial {
     for (let x = 0; x <= W; x++) for (let y = 0; y <= H; y++) { k.box(x - 0.07, y - 0.01, 0.14, 0.02, '#f0d3a33d'); k.box(x - 0.01, y - 0.07, 0.02, 0.14, '#f0d3a33d'); }
     map.forEach((v, c) => { const x = c % W, y = Math.floor(c / W); if (v === G.BOX) paintCrate(k.g, x, y); else if (v === G.FIXED) paintSteel(k.g, x, y); });
   }
-  function tank(k: Kit, p: { x: number; y: number; angle: number }, color: number, t: number, o: { aim?: number; ghost?: boolean; name?: string; gas?: number; shield?: number; reload?: number } = {}) {
+  function tank(k: Kit, p: { x: number; y: number; angle: number }, color: number, t: number, o: { aim?: number; ghost?: boolean; name?: string; shield?: number; reload?: number } = {}) {
     const { g } = k;
     g.save(); g.translate(p.x, p.y + (o.ghost ? Math.sin(t * 3) * 0.08 : 0)); g.scale(1.15, 1.15);
     paintTank(g, { id: color, color, life: o.ghost ? 'ghost' : 'alive', reload: o.reload ?? 0 }, p.angle, o.aim ?? p.angle, t, guns, !color); g.restore();
     if (o.shield) { k.disc(p.x, p.y, 0.62, '#8fe3ff33'); k.ring(p.x, p.y, 0.62, '#8fe3ff', 0.06); }
-    if (o.gas) { k.box(p.x - 0.42, p.y + 0.5, 0.84, 0.17, '#1d1712'); k.box(p.x - 0.38, p.y + 0.54, 0.76 * (1 - o.gas), 0.09, '#d6e04f'); }
     if (o.name) k.say(o.name, p.x, p.y - 0.82, { size: 3.6 });
   }
   const stripes = (k: Kit, map: number[], at: number, range: number, u: number) => {
@@ -84,22 +83,6 @@ export function tutorial(all: G.Settings): Tutorial {
     if (t < 1.3) k.mouse(4.6, 2.7, t > 0.8);
     k.tag(t < 0.9 ? 'Aim and click' : `Bounces: ${hits} of ${G.SHOT_BOUNCES}`, 6, 6.2);
   } };
-  const gas: Picture = { view: VIEW, loop: 6, still: 3, draw(k, t) {
-    const map = plan('............ .+...#...+.. ...#....+... ......#..... ..+....#..+. ...#.+...... ............'), from = cell(6, 3), dist = grid.gasDistances(map, from);
-    const radius = 8 - ramp(t, 1.4, 4.4) * 4, next = 4;
-    board(k, map.map((v, c) => (v === G.BOX && dist[c] > radius - G.GAS_CRUMBLE ? G.FLOOR : v)));
-    k.g.beginPath();
-    map.forEach((_, c) => {
-      const x = c % W, y = Math.floor(c / W), out = (cx: number, cy: number) => cx < 0 || cy < 0 || cx >= W || cy >= H || dist[cell(cx, cy)] > next;
-      if (dist[c] > radius) { k.box(x, y, 1, 1, '#a6b22c88'); k.box(x + 0.25, y + 0.25, 0.4, 0.4, '#e6ec8b2e'); }
-      if (dist[c] > next) return;
-      for (const [ox, oy, x1, y1, x2, y2] of [[0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1]]) if (out(x + ox, y + oy)) { k.g.moveTo(x + x1, y + y1); k.g.lineTo(x + x2, y + y2); }
-    });
-    k.g.strokeStyle = '#fff'; k.g.lineWidth = 0.1; k.g.stroke();
-    const p = along(t, [0, 1.5, 3.5], [2.9, 1.5, 3.5], [4.4, 5.5, 3.5]);
-    tank(k, p, 0, t, { name: 'You', gas: Math.max(0.01, ramp(t, 1.8, 5) * 0.75) });
-    if (t < 1.4) k.tag('The gas stops at the white line next', 6, 6.2);
-  } };
   const ghost: Picture = { view: [-1.8, -1.5, 15.6], loop: 5, still: 2.9, draw(k, t) {
     k.box(-3, -2, 20, 12, '#000'); k.g.setLineDash([0.3, 0.3]); k.g.strokeStyle = '#f0d3a377'; k.g.lineWidth = 0.06; k.g.strokeRect(-1, -1, W + 2, H + 2); k.g.setLineDash([]);
     k.g.save(); k.g.beginPath(); k.g.rect(0, 0, W, H); k.g.clip(); board(k, plan('............ ..#......#.. .....+...... ..+.....#... ....#....... .........+.. ............')); k.g.restore();
@@ -152,7 +135,6 @@ export function tutorial(all: G.Settings): Tutorial {
       ] }] : []),
       ...(guns ? [{ title: 'Shooting', steps: [{ title: 'Shots bounce', text: `A shot can bounce off walls up to ${G.SHOT_BOUNCES} times. It blows up any tank it touches. After you shoot, you wait ${G.SHOT_RELOAD} seconds before you can shoot again. Shots don’t break bricks.${s.friendly ? ' Your own shot can bounce back and hit you.' : ''}`, picture: shoot }] }] : []),
       { title: 'How it ends', steps: [
-        ...(s.gas ? [{ title: 'Stay ahead of the gas', text: `Poison gas closes in on a random spot. It moves in steps and rests between them, until it covers the whole map. The white line shows where the gas will stop next. You can stay alive in the gas for ${G.GAS_LIMIT} seconds. Outside the gas, you slowly get better. Bricks fall apart just before the gas reaches them.`, picture: gas }] : []),
         ...(s.lives > 1 ? [{ title: `${s.lives} lives each`, text: `If you lose a life, you come back in a safe place. A shield protects you for ${G.SHIELD} seconds. If you shoot, the shield goes away early.`, picture: lives }] : []),
         ...(s.lobs ? [{ title: 'Come back as a ghost', text: `When you’re out, you become a ghost. You ride around the outside edge of the map. Hold [Space] to choose how far to throw. Let go to throw a bomb. You can throw one every ${s.lobs} seconds. When only two tanks are left, ghosts throw half as often. Ghost bombs don’t break bricks.`, picture: ghost }] : []),
         { title: 'Winning', text: `The last tank left wins. If the last tanks blow up at the same time, it’s a draw. ${s.lives > 1 ? 'If time runs out, the tank with the most lives wins. If lives are tied, the tank with the most kills wins.' : 'If time runs out and more than one tank is left, it’s a draw.'}`, picture: win },

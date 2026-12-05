@@ -83,7 +83,6 @@ test('flooding inputs cannot make a tank faster than real time', () => {
 
 test('tanks never end up inside a wall', () => {
   const { room, ps, go } = setup(2);
-  room.gas = null; // this holds the clock still for longer than a tank could survive it
   for (let i = 0; i < 300; i++) {
     go(ps[0], Math.floor(Math.random() * 3) - 1, Math.floor(Math.random() * 3) - 1, false, 8);
     room.phase.left = 99;
@@ -154,70 +153,6 @@ test('a blast reaches tanks further away but only breaks the bricks near the bom
   for (const c of [3, 4, 5]) assert.equal(room.map[W + c], G.BOX);
 });
 
-test('gas closes in stages, always leaves a connected safe area, and ends up everywhere', () => {
-  for (let k = 0; k < 40; k++) {
-    const { grid, map, spawns } = G.generate(8), center = grid.gasCenter(map), dist = grid.gasDistances(map, center);
-    const max = Math.max(...dist);
-    assert.ok(Number.isFinite(max));
-    let prev = max;
-    for (let t = 0; t <= 60; t += 0.25) {
-      const { radius } = G.gasAt(center, t, 60, max);
-      assert.ok(radius <= prev);
-      prev = radius;
-      const safe = (c: number) => map[c] !== G.FIXED && dist[c] <= radius;
-      const count = map.filter((_, c) => safe(c)).length;
-      if (count) assert.equal(grid.flood(center, safe).size, count);
-    }
-    assert.equal(prev, -1);
-    assert.equal(G.gasAt(center, 0, 60, max).radius, max);
-    assert.ok(spawns.every(s => dist[s] <= max));
-  }
-});
-
-test('a tank always has time to outrun the gas, even in the worst case', () => {
-  const speed = 3.7;
-  for (let k = 0; k < 20; k++) {
-    const { room, ps, input } = setup(1, { size: 3, time: 60, speed, gas: 1 });
-    const p = ps[0];
-    const dist = room.grid.gasDistances(room.map, room.gas!.center);
-    let seq = 1e6, worst = 0;
-    while (room.gas!.radius > 1) {
-      // Keep to the inner neighbor, waiting until it opens up.
-      const c = room.grid.cellOf(p.x, p.y), n = room.grid.neighbors(c).find(n => dist[n] < dist[c] && room.map[n] === G.FLOOR);
-      const at = room.grid.center(n ?? c), near = (v: number) => (Math.abs(v) < 0.04 ? 0 : Math.sign(v));
-      const dx = near(at.x - p.x), dy = near(at.y - p.y);
-      const sideways = n !== undefined && Math.abs(n - c) === 1 ? dy : dx; // line up first
-      input(p.id, n !== undefined && Math.abs(n - c) === 1
-        ? { seq: ++seq, dx: sideways ? 0 : dx, dy: sideways, a: false } : { seq: ++seq, dx: sideways, dy: sideways ? 0 : dy, a: false });
-      room.tick();
-      worst = Math.max(worst, p.gas);
-    }
-    assert.equal(p.life, 'alive');
-    assert.ok(worst < 1, String(worst));
-  }
-});
-
-test('gas kills after a few seconds, wears off outside it, and leaves the last tank the winner', () => {
-  const { room, ps } = setup(2);
-  room.phase.left = 1 + G.GAS_LIMIT; // long past the last stage
-  ps[0].gas = 1;
-  run(room, G.GAS_LIMIT - 1 + 0.1);
-  assert.deepEqual(ps.map(p => p.life), ['dying', 'alive']);
-  run(room, 1.1);
-  assert.equal(room.phase.name, 'over');
-  assert.equal(room.winner, ps[1].id);
-
-  const next = setup(2);
-  next.ps[0].gas = 2;
-  run(next.room, 1);
-  assert.ok(Math.abs(next.ps[0].gas - 1.5) < 0.05);
-
-  const { room: off, ps: [p] } = setup(1, { gas: 0 });
-  off.phase.left = 10;
-  run(off, 9);
-  assert.equal(p.life, 'alive');
-});
-
 test('a reconnecting player is sent the map again and their inputs restart; a late one waits', () => {
   const { room, ps, go } = setup(2);
   go(ps[0], 0, 0, false, 5);
@@ -242,9 +177,9 @@ test('junk from a browser is ignored', () => {
   assert.deepEqual(queue(), [{ seq: 1, k: { dx: 0, dy: 0, a: false, f: false, aim: null } }]);
 });
 
-/** Everything open, with the tanks parked along the top row and no gas. */
+/** Everything open, with the tanks parked along the top row. */
 function range(n: number) {
-  const s = setup(n, { gas: 0 });
+  const s = setup(n);
   s.room.map.fill(G.FLOOR);
   s.ps.forEach((p, i) => Object.assign(p, s.room.grid.center(i * 4)));
   let seq = 1e6;
@@ -280,7 +215,7 @@ test('a shot that bounces back hits its own tank, but never at point-blank range
 
 test('shots run out of bounces and never leave a sealed start', () => {
   for (let k = 0; k < 40; k++) {
-    const { room, ps, input } = setup(2, { gas: 0 });
+    const { room, ps, input } = setup(2);
     const pocket = room.grid.flood(room.grid.cellOf(ps[0].x, ps[0].y), c => room.map[c] === G.FLOOR);
     input(1, { seq: 1, dx: 0, dy: 0, a: false, f: true, aim: Math.random() * 7 });
     let ticks = 0;
@@ -338,7 +273,7 @@ test('a wall between two bombs stops the chain', () => {
 });
 
 test('with bombs off, a match is only shooting, whatever the other settings say', () => {
-  const { room, ps, go, input } = setup(3, { bombs: 0, turrets: 0, boxes: 0.55, gas: 0 });
+  const { room, ps, go, input } = setup(3, { bombs: 0, turrets: 0, boxes: 0.55 });
   assert.ok(!room.map.includes(G.BOX));
   go(ps[0], 0, 0, true);
   assert.equal(room.bombs.length, 0);
@@ -398,12 +333,11 @@ test('a tank about to come back keeps the match going, and can still win it', ()
   assert.equal(next.room.winner, next.ps[1].id);
 });
 
-test('kills count for whoever made them, but not your own death or the gas', () => {
+test('kills count for whoever made them, but not your own death', () => {
   const { room, ps, shoot } = range(4);
   shoot(ps[0], 0);
   run(room, 0.6);
   (room as any).kill(ps[2], ps[2].id);
-  (room as any).kill(ps[3], 0);
   assert.deepEqual(room.view().players.map(p => p.kills), [1, 0, 0, 0]);
 });
 

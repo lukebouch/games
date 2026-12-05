@@ -27,7 +27,3 @@ export const myDeath = ({ t, out, n, tone }: Kit) => {
 export const lob = ({ t, out, n, tone }: Kit) => {
   tone({ wave: 'p12', from: n(7) * 2, to: n(1), t, len: 0.85, vol: 0.16, out, hold: true, vibrato: true });
 };
-export const gas = ({ t, out, n, tone, hiss, noise }: Kit) => {
-  hiss(noise, t, 1.4, 0.25, out, ['bandpass', 500, 3500]);
-  for (let i = 0; i < 3; i++) tone({ wave: 'p25', from: n(2), to: n(5), t: t + i * 0.3, len: 0.25, vol: 0.2, out, hold: true });
-};

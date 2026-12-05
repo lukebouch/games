@@ -114,12 +114,10 @@ export class Crew {
   }
   /** Where to be so as not to burn, or nothing if it can't be helped. */
   private refuge(r: Route, burns: Burns) {
-    const { gas, gasDist } = this.m;
     let best = -1, bestT = Infinity;
     for (const [c, t] of r.cells) {
       if (burns.get(c)?.some(x => x.t + x.for >= t)) continue;
-      const cost = t + (gas && gasDist[c] > gas.radius ? 2 : 0);
-      if (cost < bestT) { best = c; bestT = cost; }
+      if (t < bestT) { best = c; bestT = t; }
     }
     return best;
   }
@@ -146,7 +144,7 @@ export class Crew {
 
   // ---- deciding ----
   private think(p: Player, b: Brain) {
-    const { m } = this, { grid, map, gas, gasDist, settings } = m, here = grid.cellOf(p.x, p.y);
+    const { m } = this, { grid, map, settings } = m, here = grid.cellOf(p.x, p.y);
     const burns = this.burns(p.id), r = this.routes(here, burns, this.solid(p.id)), foes = this.enemies(p);
     const safe = (c: number, t: number) => !burns.get(c)?.some(x => x.t + x.for >= t);
     this.look(p, b, foes);
@@ -159,19 +157,16 @@ export class Crew {
       b.path = this.follow(r, last);
       return;
     }
-    // Once the gas is about to move, it heads for what will be left.
-    const line = gas ? (gas.wait > 8 ? gas.radius : gas.next < 0 ? Math.max(0, gas.radius - 3) : gas.next) : Infinity;
-    const choking = !!gas && gas.radius >= 0 && gasDist[here] > line;
-    const goals = choking ? [gas!.center] : foes.map(f => grid.cellOf(f.x, f.y));
+    const goals = foes.map(f => grid.cellOf(f.x, f.y));
     if (!goals.length) { b.path = []; return; }
     const ready = settings.bombs > m.bombs.filter(x => x.owner === p.id && !x.ghost).length && b.pause <= 0 && !m.bombs.some(x => x.cell === here);
-    if (ready && !choking && this.attack(p, b, here, foes)) return;
+    if (ready && this.attack(p, b, here, foes)) return;
 
     // Nothing but squares that stay safe are worth stopping on.
-    const open = [...r.cells].filter(([c, t]) => safe(c, t) && (!gas || choking || gasDist[c] <= line || line <= 0));
+    const open = [...r.cells].filter(([c, t]) => safe(c, t));
     const floor = this.distances(goals, Infinity);
-    if (floor.has(here) || !settings.boxes && map[goals[0]] === G.FLOOR) this.chase(p, b, here, r, open, floor, choking);
-    else this.dig(p, b, here, r, open, this.distances(goals, BRICK), ready, choking);
+    if (floor.has(here) || !settings.boxes && map[goals[0]] === G.FLOOR) this.chase(p, b, here, r, open, floor);
+    else this.dig(p, b, here, r, open, this.distances(goals, BRICK), ready);
   }
 
   private drop(b: Brain, path: number[]) { b.a = true; b.path = path; b.spot = -1; b.pause = this.skill.pause * (0.7 + Math.random() * 0.6); }
@@ -194,22 +189,20 @@ export class Crew {
     return good;
   }
 
-  private chase(p: Player, b: Brain, here: number, r: Route, open: [number, number][], floor: Map<number, number>, choking: boolean) {
+  private chase(p: Player, b: Brain, here: number, r: Route, open: [number, number][], floor: Map<number, number>) {
     const pick = () => { const o = open[Math.floor(Math.random() * open.length)]; return o ? o[0] : here; };
-    if (!choking) {
-      // Going somewhere for a while keeps it from sitting beside someone it can't bomb.
-      if (b.spot === here || !open.some(([c]) => c === b.spot)) b.spot = -1;
-      const gap = floor.get(here) ?? Infinity;
-      if (b.spot < 0 && (!this.m.settings.bombs ? gap < 7 : gap < 2 && Math.random() < 0.5)) b.spot = pick();
-      if (b.spot >= 0) { b.path = this.follow(r, b.spot); return; }
-    }
+    // Going somewhere for a while keeps it from sitting beside someone it can't bomb.
+    if (b.spot === here || !open.some(([c]) => c === b.spot)) b.spot = -1;
+    const gap = floor.get(here) ?? Infinity;
+    if (b.spot < 0 && (!this.m.settings.bombs ? gap < 7 : gap < 2 && Math.random() < 0.5)) b.spot = pick();
+    if (b.spot >= 0) { b.path = this.follow(r, b.spot); return; }
     let best = here, bestD = floor.get(here) ?? Infinity;
     for (const [c] of open) { const d = floor.get(c) ?? Infinity; if (d < bestD) { best = c; bestD = d; } }
     b.path = this.follow(r, best);
   }
 
   /** Bombs through whatever bricks are on the cheapest way there. */
-  private dig(p: Player, b: Brain, here: number, r: Route, open: [number, number][], far: Map<number, number>, ready: boolean, choking: boolean) {
+  private dig(p: Player, b: Brain, here: number, r: Route, open: [number, number][], far: Map<number, number>, ready: boolean) {
     const { grid, map, settings, bombs } = this.m, step = 1 / settings.speed;
     if (!settings.bombs) return;
     const going = new Set(bombs.filter(x => !x.ghost).flatMap(x => grid.blast(map, x.cell, x.range).boxes));
@@ -232,9 +225,8 @@ export class Crew {
       else b.path = [here];
       return;
     }
-    // Waiting for a bomb to go off, or for the gas to bring something down.
+    // Waiting for a bomb to go off.
     b.path = [here];
-    if (choking) b.pause = Math.min(b.pause, 0.2);
   }
 
   // ---- driving ----

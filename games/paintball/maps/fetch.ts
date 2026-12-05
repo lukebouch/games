@@ -1,4 +1,4 @@
-// In the browser, each map's level is a file of its own, fetched only for a match on it. The server, the editor and tests have them all at once from index.ts.
+// In the browser, each map's level is a file of its own, fetched only for a match on it. The server, the map pictures and tests have them all at once from index.ts.
 import { Outdated } from '../../../shared/client/load.ts';
 import type { Level } from '../level.ts';
 import { FILES } from './files.ts';

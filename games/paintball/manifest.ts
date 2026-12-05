@@ -21,4 +21,4 @@ const showcase: Manifest['showcase'] = {
   choices: { [-1]: { about: 'A map that fits everyone, different each match' }, ...Object.fromEntries(FILES.map((f, i) => [i, { picture: pictures[`./maps/pictures/${f}.webp`], about: ABOUT[i] }])) },
 };
 
-export default { info, art, showcase, extra: { label: 'Level editor', href: './?edit' }, load: async () => (await import('./client.ts')).paintball } satisfies Manifest;
+export default { info, art, showcase, load: async () => (await import('./client.ts')).paintball } satisfies Manifest;

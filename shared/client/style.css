@@ -2,8 +2,8 @@
 @import "@fontsource/bricolage-grotesque/latin-400.css";
 @import "@fontsource/bricolage-grotesque/latin-700.css";
 /* Everything around the games is plain, so that it goes with all of them: gray, black and white, light or dark as the device is. The only color is the games' art and the players'. */
-body:not([data-screen=game],[data-screen=edit]){color-scheme:light dark;--display:var(--body);--bg:light-dark(#f4f5f6,#16181b);--text:light-dark(#17191c,#f1f3f5);--sub:light-dark(#5d646d,#a5adb7);--line:light-dark(#8c939c,#6d7580);--field:light-dark(#fff,#202327);--soft:light-dark(#e3e6e9,#2c3036);--bad:light-dark(#b3261e,#ff9a90);--card:var(--field);--card-ink:var(--text);--edge:var(--line);--deep:var(--soft);--go:var(--text);--go-ink:var(--bg);--go-edge:var(--text);background-image:none}
-/* What a game's screen, and the level editor, look like unless they say otherwise. Games restyle the in-game screen by overriding these on [data-screen=game][data-game=their-id]. */
+body:not([data-screen=game]){color-scheme:light dark;--display:var(--body);--bg:light-dark(#f4f5f6,#16181b);--text:light-dark(#17191c,#f1f3f5);--sub:light-dark(#5d646d,#a5adb7);--line:light-dark(#8c939c,#6d7580);--field:light-dark(#fff,#202327);--soft:light-dark(#e3e6e9,#2c3036);--bad:light-dark(#b3261e,#ff9a90);--card:var(--field);--card-ink:var(--text);--edge:var(--line);--deep:var(--soft);--go:var(--text);--go-ink:var(--bg);--go-edge:var(--text);background-image:none}
+/* What a game's screen looks like unless they say otherwise. Games restyle the in-game screen by overriding these on [data-screen=game][data-game=their-id]. */
 body{--display:"Bagel Fat One";--body:"Bricolage Grotesque",sans-serif;--bg:#0f5a4c;--text:#fff6e0;--card:#fff6e0;--card-ink:#12312b;--edge:#cdbf9d;--go:#f7c531;--go-edge:#b98a12;--go-ink:#33260a;--deep:#0a4539}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%;touch-action:manipulation;-webkit-font-smoothing:antialiased;color:var(--text);font:17px/1.4 var(--body);background-color:var(--bg);background-image:radial-gradient(#0000 1px,#0a453955 1.2px);background-size:5px 5px}
@@ -25,7 +25,7 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 [data-screen=game] input{-webkit-user-select:text;user-select:text}
 
 /* When the games were last deployed, out of the way in a corner, everywhere but in a game. A phone's lobby scrolls under that corner, so there it is at the bottom of the lobby instead. */
-.built{font-size:.75rem;color:var(--sub)}.built:empty,body:is([data-screen=game],[data-screen=edit]) #built,#lobbybuilt{display:none}
+.built{font-size:.75rem;color:var(--sub)}.built:empty,body[data-screen=game] #built,#lobbybuilt{display:none}
 #built{position:fixed;left:calc(.6rem + env(safe-area-inset-left));bottom:calc(.4rem + env(safe-area-inset-bottom));z-index:1;pointer-events:none}
 @media(max-width:860px){[data-screen=lobby] #built{display:none}#lobbybuilt:not(:empty){display:block;background:var(--soft);padding:0 1rem calc(.8rem + env(safe-area-inset-bottom))}}
 #update:empty{display:none}#update{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1rem;padding:.5rem 1rem;background:var(--go);color:var(--go-ink);font-weight:700;text-align:center}#update button{padding:.25em .9em}#update :focus-visible,body.pad #update :focus{outline-color:var(--go-ink)}#update kbd{font:inherit}body:not(.pad) #update kbd{display:none}

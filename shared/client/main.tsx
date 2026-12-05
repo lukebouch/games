@@ -14,7 +14,6 @@ import { gameOf } from './games.ts';
 import { drawHeirs, handOver } from './heirs.tsx';
 import { drawPictures } from './howto.tsx';
 import { joinScreen, showCode } from './join.ts';
-import { part, showLoading } from './load.ts';
 import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
@@ -155,14 +154,7 @@ function roster() {
   listed = key;
   put('roster', <Roster s={s} v={voice} room={s.room} marks={play.marks} />);
 }
-/** `?edit` opens paintball's level editor in place of the join screen, without a room. Only then is it fetched. */
-const editor = part('games/paintball/editor/editor.tsx', () => import('../../games/paintball/editor/editor.tsx'));
-if (new URLSearchParams(location.search).has('edit')) {
-  document.body.dataset.screen = 'edit';
-  const box = document.body.appendChild(document.createElement('main'));
-  box.id = 'edit';
-  showLoading(box, 'The level editor', editor, () => true, it => it.open(box));
-} else if (onTv()) {
+if (onTv()) {
   document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
   pressToFill();
   A.startAudio(); // silent until something is pressed

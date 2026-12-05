@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Plane, Points, PointsMaterial, Scene, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
@@ -367,15 +367,14 @@ export class Field {
   private vista(v: Shot['vista']) {
     for (const b of v.parts) {
       const m = new Mesh(shape(b), lit(new MeshLambertMaterial({ vertexColors: true })));
-      m.receiveShadow = true; this.far.push(m);
+      m.receiveShadow = true; this.extras.push(m);
     }
     if (v.water) {
       const n = v.water.pos.length / 3, g = new BufferGeometry(), nor = new Int8Array(n * 4), light = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(v.water.idx, 1));
-      this.far.push(new Mesh(g, this.ripples));
+      this.extras.push(new Mesh(g, this.ripples));
     }
-    this.extras.push(...this.far);
   }
   /** A sky that pales to the haze at the horizon, with clouds in blocks far off. */
   private heaven(high: string, haze: string) {
@@ -383,7 +382,7 @@ export class Field {
     for (let i = 0; i < p.count; i++) { q.copy(a).lerp(b, Math.min(1, Math.max(0, p.getY(i) / 1500 - 0.03) * 1.9) ** 0.7); q.toArray(c, i * 3); }
     g.setAttribute('color', new BufferAttribute(c, 3));
     const dome = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
-    dome.renderOrder = -1; dome.frustumCulled = false; this.dome = dome; this.far.push(dome);
+    dome.renderOrder = -1; dome.frustumCulled = false; this.dome = dome;
     const rnd = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }, pos: number[] = [], col: number[] = [], idx: number[] = [];
     const face = (pts: number[][], s: number, t: number) => { const n = pos.length / 3; for (const v of pts) { pos.push(...v); q.copy(a).lerp(new Color('#ffffff'), s).multiplyScalar(t).toArray(col, col.length); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     for (let i = 0; i < 34; i++) {
@@ -398,9 +397,8 @@ export class Field {
     const cg = new BufferGeometry();
     cg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); cg.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); cg.setIndex(idx);
     const clouds = new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false }));
-    this.far.push(clouds); this.extras.push(dome, clouds);
+    this.extras.push(dome, clouds);
   }
-  private far: Mesh[] = [];
   /** Goes with the camera, so the sky is never any nearer. */
   private dome: Mesh | null = null;
   private country: Country | null = null;
@@ -436,7 +434,7 @@ export class Field {
   private clearWorld() {
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = [];
     for (const m of [...this.land, ...this.extras]) { this.scene.remove(m); m.geometry.dispose(); if (m.material !== this.ripples) (m.material as Material).dispose(); }
-    this.land = []; this.extras = []; this.far = []; this.dome = null; this.country = null;
+    this.land = []; this.extras = []; this.dome = null; this.country = null;
   }
   clearPaint() { this.paint.clear(); }
   private tmp = new Float32Array(4);
@@ -495,10 +493,8 @@ export class Field {
     if (dt > 1 / 40) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.7);
     if (this.slow > 1.5 && this.ratio > 0.6) { this.slow = 0; this.ratio = Math.max(0.6, this.ratio * 0.8); this.w = 0; }
   }
-  /** For the level editor's 3D view, which adds marks and pushes the fog back. The game never uses it. */
+  /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */
   get stage() { return this.scene; }
-  /** For the level editor's 3D view: draws nothing higher than `y`, so what is under a roof or the ground shows from above. Null draws it all again. The game never uses it. */
-  cutAbove(y: number | null) { for (const m of this.far) m.visible = y === null; this.gl.clippingPlanes = y === null ? [] : [new Plane(new Vector3(0, -1, 0), y)]; this.sunlight(); }
   stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio }; }
   dispose() {
     this.clearWorld();

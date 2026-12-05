@@ -91,7 +91,7 @@ piece('Landforms', 'ground', 'Rolling ground', { w: num(100, 10, 400, 2), d: num
   return h + v.h * Math.max(0, 0.4 + (wave(x, z) + wave(-x, -z)) * 0.3) * smooth(0, 12, edge);
 }));
 /**
- * Ground shaped by hand, a dab at a time, as the editor's brush puts them down. Each is a round bump added to whatever is there, or a
+ * Ground shaped by hand, a dab at a time. Each is a round bump added to whatever is there, or a
  * hollow taken from it, which can't go below 0: digging is for that.
  */
 piece('Landforms', 'ground', 'Sculpt', { dabs: dabs([0, 0, 8, 2]) }, (k, v) => k.form(0, (x, z, h) => {

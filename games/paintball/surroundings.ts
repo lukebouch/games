@@ -1,4 +1,4 @@
-// The country a map can be set in, beyond its fence, for looks only. A level names one (`surroundings`), and the editor offers them by these names. What draws them is land.ts.
+// The country a map can be set in, beyond its fence, for looks only. A level names one (`surroundings`), by these names. What draws them is land.ts.
 // Nothing here is heavy, as the server loads it too.
 import type { Palette } from './world.ts';
 

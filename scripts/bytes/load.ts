@@ -43,8 +43,7 @@ export function firstLoad(dist: string, games: string[], oneOf: Record<string, O
   }
   const chunks: Record<string, string[]> = JSON.parse(html.match(/<script type="application\/json" id="chunks">(.*?)<\/script>/s)![1]);
   const extra = Object.fromEntries(games.map(id => {
-    // The editor is its own page (?edit), never fetched in a match.
-    const parts = Object.keys(chunks).filter(k => k.startsWith(`games/${id}/`) && !k.includes('/editor/')), one = oneOf[id];
+    const parts = Object.keys(chunks).filter(k => k.startsWith(`games/${id}/`)), one = oneOf[id];
     const game = { parts: parts.sort(), ...list(dist, [...parts.flatMap(k => chunks[k]), ...one ? [one.counted] : []].filter(f => !lobby.has(f))) };
     return [id, one ? { ...game, oneOf: list(dist, one.files).files } : game];
   }));

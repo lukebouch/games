@@ -1,2 +1,2 @@
-// The groups the editor's library shows pieces under, in its order. A match never reads it, so it is kept apart.
+// The groups pieces are sorted under, in order. Landforms, Terrain and water, Underground and Connectors also set the order pieces are dug in (piece.ts).
 export const GROUPS = ['Buildings', 'Building parts', 'Furniture', 'Walls and forts', 'Getting about', 'Cover and props', 'Nature and rock', 'Landforms', 'Terrain and water', 'Underground', 'Connectors', 'Mine and sewer dressing', 'Lights', 'Landmarks', 'City', 'Gameplay markers'] as const;

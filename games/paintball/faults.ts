@@ -1,4 +1,4 @@
-// What is wrong with a level as written, for the editor and the judge. A match never needs it.
+// What is wrong with a level as written, for the judge and the tests. A match never needs it.
 import type { Level, Placed } from './level.ts';
 import { pieceOf } from './pieces/index.ts';
 import { PLACES } from './surroundings.ts';

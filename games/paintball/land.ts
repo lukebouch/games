@@ -458,7 +458,7 @@ class Mesh {
 const RINGS: [size: number, more: number][] = [[2, 48], [4, 112], [8, 256], [16, 512]];
 const EDGE = 2400;
 
-/** Yields how far along it is, 0 to 1. The last few are kept, as the editor asks again after every change. */
+/** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. */
 export function* vistaOf(w: World): Generator<number, Vista> {
   const c = countryOf(w);
   if (!c) return { parts: [], water: null };

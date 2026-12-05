@@ -5,7 +5,6 @@ import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
 import { PLACES, type Surroundings } from './surroundings.ts';
-import { read, write } from './editor/text.ts';
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({ name: 't', w, d, surroundings, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
@@ -35,8 +34,7 @@ test('a creek that leaves the map runs on beyond it', () => {
   const c = countryOf(buildLevel(l))!;
   for (const x of [63.5, 70, 100]) for (const s of [-1, 1]) { let low = 9; for (let z = -20; z <= 20; z++) low = Math.min(low, c.height(s * x, z)); assert.ok(low < -0.6, `${s * x}: ${low}`); }
 });
-test('they are written, read back and checked', () => {
-  assert.deepEqual(read(write(bare('coast'))).level, bare('coast'));
+test('they are checked', () => {
   assert.match(faults({ ...bare('valley'), surroundings: 'moon' as Surroundings }).join(), /no surroundings called moon/);
   assert.ok(buildLevel({ ...bare('valley'), surroundings: 'moon' as Surroundings }));
 });

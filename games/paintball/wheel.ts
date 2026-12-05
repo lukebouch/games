@@ -1,4 +1,4 @@
-// Whether a wheel event is a wheel or a trackpad, for the game and the editor's views alike. No page here, so it can be tested.
+// Whether a wheel event is a wheel or a trackpad, for the game. No page here, so it can be tested.
 type Wheel = { deltaX: number; deltaY: number; deltaMode: number; timeStamp: number; wheelDeltaY?: number };
 /** Tells a mouse's wheel from a trackpad. What a gesture began as it stays, so a fast flick on a trackpad isn't taken for a wheel partway. */
 export class WheelKind {

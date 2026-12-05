@@ -1,4 +1,4 @@
-// Every piece the level editor offers.
+// Every piece a level can use.
 import './buildings.ts';
 import './outdoors.ts';
 import './underground.ts';

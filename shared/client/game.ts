@@ -67,8 +67,6 @@ export type Manifest = {
   info: GameInfo; art: string; load: () => Promise<ClientGame>;
   /** Who made it, shown on its cover, if not us. */
   author?: string;
-  /** A page of the game's own to offer beside How to play. Opens in a new tab, so nobody leaves the room. */
-  extra?: { label: string; href: string };
   /**
    * One setting shown in pictures across the top of the settings, a choice at a time, with arrows to the next, in place of its list.
    * By the choice's value: a picture's address and a line about it. A choice without a picture, such as one to be surprised, is shown as four of the others.

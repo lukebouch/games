@@ -1,4 +1,4 @@
-// Whether a level plays properly, as problems a map maker can act on and where they are. The tests judge every map with it, and the editor judges levels as they are drawn, so it runs anywhere and never throws.
+// Whether a level plays properly, as problems a map maker can act on and where they are. The tests judge every map with it. It never throws.
 import * as G from './rules.ts';
 import * as N from './nav.ts';
 import * as P from './physics.ts';

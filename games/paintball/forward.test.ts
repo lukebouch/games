@@ -77,7 +77,7 @@ test('with both sides in it nobody takes it, and a moment of company starts the 
 test('the side that holds the center comes in forward, and the other side in its base', () => {
   const { go, put, back, reds, blues } = setup();
   put(reds[0], 3, 0); go({}, TAKE);
-  for (let i = 0; i < 6; i++) { const p = back(reds[1]); assert.equal(p.body.x, -40); assert.ok(p.came); }
+  for (let i = 0; i < 6; i++) { const p = back(reds[1]); assert.equal(p.body.x, -40); }
   assert.equal(back(blues[1]).body.x, 100);
   // Before anyone holds it, and at the start, everyone is in their base.
   const fresh = setup();
@@ -114,31 +114,15 @@ test('forward spawns are chosen only when asked for, only a side\'s own, and onl
   assert.ok(tries(0, { ...none, enemies: [at(-40, 0)] }, true).every(s => s.x === -100));
 });
 
-test('from a forward spawn a gun can be changed for five seconds, or until six metres off, or the first shot', () => {
-  const start = () => { const s = setup(); s.put(s.reds[0], 3, 0); s.go({}, TAKE); const p = s.back(s.reds[1]); return { ...s, p, picks: () => !!s.m.viewFor(p.id).pick }; };
-  const still = start();
-  still.go({ [still.p.id]: { b: K.holding(G.SNIPER) } }, G.FORWARD_PICK - 2);
-  assert.ok(still.picks()); assert.equal(still.p.marker.gun, G.SNIPER);
-  still.go({ [still.p.id]: { b: K.holding(G.PISTOL) } }, 3);
-  assert.ok(!still.picks()); assert.equal(still.p.marker.gun, G.PISTOL);
-  still.go({ [still.p.id]: { b: K.holding(G.RIFLE) } }, 3);
-  assert.equal(still.p.marker.gun, G.PISTOL);
-  const moved = start(), id = moved.p.id;
-  let n = 0;
-  while (moved.picks()) { moved.go({ [id]: { fwd: 1 } }); n++; }
-  const gone = Math.hypot(moved.p.body.x + 40, moved.p.body.z - moved.p.came!.z);
-  assert.ok(n < G.FORWARD_PICK && gone > G.FORWARD_STRAY && gone < G.FORWARD_STRAY + 0.5, `${n} ${gone}`);
-  const fired = start();
-  fired.go({ [fired.p.id]: { b: K.FIRE } });
-  assert.ok(!fired.picks());
-  // In a base nothing has changed: out of the door and it is over.
-  const home = setup(), q = home.back(home.reds[0]);
-  assert.equal(q.came, null); home.go(); assert.ok(!home.m.viewFor(q.id).pick);
+test('a gun can’t be changed at a forward spawn', () => {
+  const s = setup(); s.put(s.reds[0], 3, 0); s.go({}, TAKE); const p = s.back(s.reds[1]);
+  assert.equal(p.body.x, -40); s.go({ [p.id]: { b: K.holding(G.SNIPER) } });
+  assert.ok(!s.m.viewFor(p.id).pick); assert.notEqual(p.marker.gun, G.SNIPER);
 });
 
 test('on the hill, coming in forward costs a longer wait, and only for those who went out while they could', () => {
   const out = (mode: number) => {
-    const { m, go, put, reds, blues } = setup({ mode, respawn: 5 });
+    const { m, go, put, reds, blues } = setup({ mode });
     put(reds[0], 8, 8); go({}, TAKE);
     // Blue splats red well away from everything, then goes home.
     put(blues[0], -60, 80); const p = put(reds[1], -57, 80);

@@ -19,9 +19,10 @@ export const COLORS = ['#e2402b', '#3fa7e0', '#f2c230', '#b06be0', '#ff8ab5', '#
 
 /**
  * One thing the host can change. Only the listed values are ever accepted. An option with `most` seats no more than that many.
- * A `live` one the host can also change partway through a match, so it may never have an option with `most`.
+ * A `live` one the host can also change partway through a match, so it may never have an option with `most`. A `liveOnly` one
+ * is left out of the settings before a match, so it is only changed during one.
  */
-export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true };
+export type Setting = { label: string; value: number; options: [value: number, text: string, most?: number][]; live?: true; liveOnly?: true };
 export type Settings = Record<string, number>;
 export type GameInfo = {
   id: string; name: string; tagline: string; about: string;

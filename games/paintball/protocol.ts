@@ -59,7 +59,7 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 export type Phase = 'ready' | 'play' | 'over';
 
 /** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, STEAMING = 1024, SHINING = 2048, PEERING = 4096, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, SHINING = 2048, PEERING = 4096, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;

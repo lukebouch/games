@@ -213,15 +213,13 @@ test('a shield stops paint', () => {
   assert.deepEqual(e.safe, 1);
 });
 
-test('friendly fire is off or on, and never earns points', () => {
-  for (const friendly of [0, 1]) {
-    const { m, splat } = setup(4, { friendly }), [a, b] = ids(m, 0);
-    splat(a, b);
-    assert.equal(m.find(b)!.alive, !friendly);
-    const hit = m.view().events.find(e => e.e === 'hit') as K.GameEvent & { e: 'hit' };
-    assert.equal(hit.safe, friendly ? undefined : 1);
-    assert.deepEqual([m.tally, m.find(a)!.splats, m.find(b)!.outs], [[0, 0], 0, friendly]);
-  }
+test('paint never splats your own team, nor earns points', () => {
+  const { m, splat } = setup(4), [a, b] = ids(m, 0);
+  splat(a, b);
+  assert.ok(m.find(b)!.alive);
+  const hit = m.view().events.find(e => e.e === 'hit') as K.GameEvent & { e: 'hit' };
+  assert.equal(hit.safe, 1);
+  assert.deepEqual([m.tally, m.find(a)!.splats, m.find(b)!.outs], [[0, 0], 0, 0]);
 });
 
 test('hoppers empty and refill, and a held trigger through silence fires nothing', () => {
@@ -269,21 +267,11 @@ test('hits are judged by where people were drawn, only in this life and never th
   assert.ok(r.q.alive);
 });
 
-test('two can splat each other, and reaching the limit together is shared', () => {
-  const { m, put, go, end } = setup(2, { mode: G.FREE_FOR_ALL, goal: 10 });
-  put(1, 10, 0).splats = 9; put(2, 16, 0).splats = 9;
-  m.find(1)!.yaw = -Math.PI / 2;
-  go({ 1: { b: K.FIRE, yaw: -Math.PI / 2 }, 2: { b: K.FIRE, yaw: Math.PI / 2 } }); go({}, 14);
-  assert.deepEqual(m.players.map(p => p.alive), [false, false]);
-  assert.equal(m.phase.name, 'over');
-  assert.equal(end(), 'p1 and p2 share the win at Paintball!');
-});
-
-test('a team wins at the limit, with a moment to see the scores', () => {
-  const { m, splat, end, go } = setup(3, { goal: 10 });
+test('the team ahead when time runs out wins, with a moment to see the scores', () => {
+  const { m, splat, end, go } = setup(3);
   const a = ids(m, 0)[0], b = ids(m, 1)[0];
   m.tally = [9, 3];
-  splat(a, b);
+  splat(a, b); m.phase.left = 1; m.tick();
   assert.equal(m.phase.name, 'over');
   const at = JSON.stringify(m.find(a)!.body);
   go({ [a]: { fwd: 1, b: K.FIRE } }, 30);
@@ -315,7 +303,7 @@ test('overtime: a shared lead plays on until a splat breaks it, nobody splatted 
   splat(3, 1);
   assert.ok(m.phase.is('play'));
   assert.deepEqual([m.viewFor(1).out, m.viewFor(1).back], ['splat', undefined]);
-  go({}, G.ticks(m.settings.respawn) + 60); assert.ok(!m.find(1)!.alive);
+  go({}, G.ticks(G.RESPAWN) + 60); assert.ok(!m.find(1)!.alive);
   join(4); assert.equal(m.viewFor(4).out, 'late'); assert.ok(!m.find(4)!.alive);
   splat(2, 3);
   v = m.view();
@@ -400,7 +388,7 @@ test('overtime: a team behind on the hill can win it there, and one contested to
 // ---- The hill
 
 test('the hill pays a second a second to whoever holds it alone', () => {
-  const { m, put, go } = setup(2, { mode: G.KING_HILL, goal: 10 });
+  const { m, put, go } = setup(2, { mode: G.KING_HILL });
   put(1, 0, 20); m.view();
   go({}, 60);
   let v = m.view();
@@ -413,8 +401,6 @@ test('the hill pays a second a second to whoever holds it alone', () => {
   put(1, 20, 0); go({}, 1); v = m.view();
   assert.deepEqual(v.hill!.by, 2); assert.ok(v.events.some(e => e.e === 'hill'));
   put(2, 20, 5); go(); assert.deepEqual(m.view().hill, { by: 2, state: 'empty', holders: [] });
-  m.find(1)!.held = 39 * 60 + 59; put(1, 0, 20); assert.equal(m.phase.name, 'play'); go();
-  assert.equal(m.phase.name, 'over');
 });
 
 test('teams hold the hill together, and leaving or falling out lets go', () => {
@@ -543,7 +529,7 @@ test('a team that is gone ends the match for those still here, one only disconne
   const { m, go, leave, remove, join, end } = setup(4), red = ids(m, 0);
   m.tally = [5, 0];
   for (const id of red) leave(id);
-  go({}, G.GRACE + G.ticks(m.settings.respawn) + 1); assert.equal(m.phase.name, 'play');
+  go({}, G.GRACE + G.ticks(G.RESPAWN) + 1); assert.equal(m.phase.name, 'play');
   join(red[0]); go(); assert.ok(m.find(red[0])!.alive);
   remove(red[1]); assert.equal(m.phase.name, 'play');
   remove(red[0]); assert.equal(m.phase.name, 'over');
@@ -607,8 +593,8 @@ test('whispering one control every dozen ticks does not slow the world down', ()
 });
 
 test('the winner stays decided when people leave afterwards', () => {
-  const { m, splat, remove, go } = setup(2, { goal: 10 }), p = m.find(1)!;
-  p.splats = 9; m.tally[p.team as 0 | 1] = 9; splat(1, 2);
+  const { m, splat, remove, go } = setup(2), p = m.find(1)!;
+  p.splats = 9; m.tally[p.team as 0 | 1] = 9; splat(1, 2); m.phase.left = 1;
   for (let i = 0; i < 60 && !m.phase.is('over'); i++) go();
   const won = m.view().won; assert.deepEqual(won, [G.TEAM_NAMES[p.team]]);
   remove(1); assert.deepEqual(m.view().won, won);
@@ -650,7 +636,7 @@ test('more people than the other maps fit play on a large map, and only those le
   assert.ok(G.LARGE.includes(m.map)); assert.equal(m.seats.people.length, 9);
   const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
   for (const map of G.LARGE) assert.equal(fits({ map }), 24); assert.equal(fits({ map: -1 }), 24);
-  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], mode: G.FREE_FOR_ALL }), 8);
+  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], teams: 0 }), 8);
 });
 
 // ---- Elimination

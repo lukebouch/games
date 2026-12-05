@@ -6,10 +6,10 @@ import { crosses, groundAt, ladderAt, overlaps, segment, slide, wadeDepth, type 
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
-/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand, `heat` how hot its barrel is, and `warm` the ticks until that starts to cool. */
-export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; heat: number; warm: number };
+/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. */
+export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
-export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.stand, heat: 0, warm: 0 });
+export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still });
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -144,28 +144,25 @@ const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
   const L = G.LOOSE;
   // A light gun keeps less of what moving adds.
-  const { sway } = G.GUNS[gun], moved = (l: number) => L.stand + (l - L.stand) * sway;
+  const { sway } = G.GUNS[gun], moved = (l: number) => L.still + (l - L.still) * sway;
   if (!b.ground || b.climb) return moved(L.air);
   const still = Math.hypot(b.vx, b.vz) < G.STILL;
-  if (gun === G.SNIPER && still) return zoom ? 0 : L.stand;
-  return (still ? b.crouch ? L.low : L.stand : moved(b.crouch ? L.creep : L.run)) * (zoom ? G.ZOOM_STEADY : 1);
+  if (gun === G.SNIPER && still) return zoom ? 0 : L.still;
+  return (still ? L.still : moved(L.move)) * (zoom ? G.ZOOM_STEADY : 1);
 }
 /** How far a ball fired now may stray. */
-export const spreadOf = (m: Marker) => (m.loose + Math.max(0, m.heat - G.WARM) * G.HEAT_LOOSE) * G.GUNS[m.gun].tight;
+export const spreadOf = (m: Marker) => m.loose * G.GUNS[m.gun].tight;
 /** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));
   m.loose = m.loose - to < 0.0005 ? to : m.loose + (to - m.loose) * G.STEADY;
-  if (m.warm > 0) m.warm--;
-  else m.heat = Math.max(0, m.heat - G.COOL);
   if (m.cool > 0) m.cool--;
   const item = K.itemOf(k);
   const g = G.GUNS[m.gun];
-  if (m.reload > 0 && --m.reload === 0) { m.ammo = g.hopper; m.heat = 0; }
+  if (m.reload > 0 && --m.reload === 0) m.ammo = g.hopper;
   if (!m.reload && m.ammo < g.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = g.reload;
   if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
-  if (g.heat) { m.heat = Math.min(G.HOT, m.heat + g.heat); m.warm = G.COOL_AFTER; }
   if (--m.ammo === 0) m.reload = g.reload;
   return true;
 }

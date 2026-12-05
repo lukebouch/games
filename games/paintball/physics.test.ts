@@ -63,11 +63,11 @@ test('the Pistol runs faster, and moving loosens its aim less', () => {
   for (let i = 0; i < 30; i++) P.step(w, b, c, G.PISTOL);
   close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
   const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
-  assert.equal(at({}, G.PISTOL), L.stand);
+  assert.equal(at({}, G.PISTOL), L.still);
   for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.RIFLE) * G.GUNS[G.RIFLE].tight);
   assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.RIFLE) / 2);
 });
-test('the Machine Gun walks slower, fires faster, and heats less a ball', () => {
+test('the Machine Gun walks slower, fires faster', () => {
   const w = make(() => {}), b = P.newBody(-9, 0, 0), c = K.tidy({ ...K.IDLE, fwd: 1, yaw: E });
   for (let i = 0; i < 30; i++) P.step(w, b, c, G.MACHINE);
   close(b.vx, G.RUN * G.GUNS[G.MACHINE].pace, 0.01); assert.ok(b.vx < G.RUN * 0.7);
@@ -79,7 +79,6 @@ test('the Machine Gun walks slower, fires faster, and heats less a ball', () => 
   };
   const mg = burst(G.MACHINE, 60), st = burst(G.RIFLE, 60);
   assert.ok(mg.shots >= st.shots * 2, `${mg.shots} against ${st.shots}`);
-  assert.ok(mg.m.heat < st.m.heat && mg.m.heat > 0);
   assert.ok(G.GUNS[G.MACHINE].hopper >= 2 * G.HOPPER);
   assert.equal(K.gunOf(K.gunBits(G.MACHINE)), G.MACHINE);
 });
@@ -145,27 +144,17 @@ test('balls drop, hit walls and players swept, and run out', () => {
 
 test('how they stand decides how far paint strays, and it settles in about 0.3 seconds', () => {
   const L = G.LOOSE, loose = (b: Partial<P.Body>, zoom = false, gun: G.Gun = G.RIFLE) => P.looseOf({ ...stood, ...b }, gun, zoom), run = { vx: 6 }, creep = { vx: 2, crouch: true };
-  assert.deepEqual([{ crouch: true }, {}, creep, run, { ground: false }, { climb: true }].map(b => loose(b)), [L.low, L.stand, L.creep, L.run, L.air, L.air]);
-  assert.ok(loose({}, true) < loose({}) && loose({}, true) > loose({ crouch: true }));
+  assert.deepEqual([{ crouch: true }, {}, creep, run, { ground: false }, { climb: true }].map(b => loose(b)), [L.still, L.still, L.move, L.move, L.air, L.air]);
+  assert.ok(loose({}, true) < loose({}));
   assert.equal(loose({ ground: false }, true), L.air);
-  assert.deepEqual([loose({}, true, G.SNIPER), loose({}, false, G.SNIPER), loose(run, false, G.SNIPER)], [0, L.stand, L.run]);
-  const m = P.newMarker(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.run);
-  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > L.run - (L.run - L.stand) * 0.2);
+  assert.deepEqual([loose({}, true, G.SNIPER), loose({}, false, G.SNIPER), loose(run, false, G.SNIPER)], [0, L.still, L.move]);
+  const m = P.newMarker(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.move);
+  P.trigger(m, K.IDLE, stood); assert.ok(m.loose > L.move - (L.move - L.still) * 0.2);
   for (let i = 0; i < 18; i++) P.trigger(m, K.IDLE, stood);
-  assert.ok(m.loose < L.stand * 1.1);
+  assert.ok(m.loose < L.still * 1.1);
   const s = P.newMarker(G.SNIPER), zoom = { ...K.IDLE, b: K.ZOOM | K.holding(G.SNIPER) };
   for (let i = 0; i < 30; i++) P.trigger(s, zoom, stood);
   assert.equal(P.spreadOf(s), 0);
-  P.trigger(s, K.IDLE, stood); assert.equal(P.spreadOf(s), L.stand);
-  s.reload = 9; P.trigger(s, zoom, stood); assert.equal(s.loose, L.stand);
-});
-test('a long burst heats the barrel, and a second cools it', () => {
-  const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
-  for (let i = 0; i < 160; i++) if (P.trigger(m, k, stood)) at.push(P.spreadOf(m) / G.GUNS[G.RIFLE].tight - G.LOOSE.stand);
-  for (const [n, want] of [[1, 0], [4, 0], [8, 0.01], [12, 0.02], [16, 0.03]]) close(at[n - 1], want, 1e-9);
-  assert.equal(m.heat, G.HOT);
-  for (let i = 0; i < G.COOL_AFTER - 10; i++) P.trigger(m, K.IDLE, stood);
-  for (let i = 0; i < 70; i++) P.trigger(m, K.IDLE, stood);
-  assert.equal(m.heat, 0);
-  const s = P.newMarker(G.SNIPER); P.trigger(s, { ...K.IDLE, b: K.FIRE | K.holding(G.SNIPER) }, stood); assert.equal(s.heat, 0);
+  P.trigger(s, K.IDLE, stood); assert.equal(P.spreadOf(s), L.still);
+  s.reload = 9; P.trigger(s, zoom, stood); assert.equal(s.loose, L.still);
 });

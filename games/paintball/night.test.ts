@@ -39,7 +39,7 @@ test('a flashlight shows, as does the light on a gun being looked down when turn
   is(K.ZOOM | K.holding(G.THERMAL), K.PEERING);
   is(K.ZOOM | K.LIGHT | K.holding(G.THERMAL), K.PEERING | K.SHINING);
   is(K.ZOOM | K.holding(G.SENTRY), 0);
-  p.fresh = true; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.marker.gun, G.SNIPER);
+  p.shield = 60; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.marker.gun, G.SNIPER);
   is(K.ZOOM | K.GUN_LIGHT | K.holding(G.SNIPER), 0);
   is(K.ZOOM | K.GUN_LIGHT | K.LIGHT | K.holding(G.SNIPER), K.SHINING);
 });

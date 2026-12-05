@@ -93,7 +93,7 @@ export function skillOf(s: Skill, t: Temper): Skill {
     turn: x(s.turn, 0.2 * off(t.quick) + 0.12 * t.knack),
     wild: x(s.wild, -0.4 * off(t.steady) - 0.3 * t.knack),
     burst: [Math.max(1, Math.round(x(s.burst[0], 0.6 * off(t.spray)))), Math.max(1, Math.round(x(s.burst[1], 0.6 * off(t.spray))))],
-    rest: [x(s.rest[0], -0.5 * off(t.spray)), x(s.rest[1], -0.5 * off(t.spray))],
+    rest: [x(s.rest[0], -0.7 * off(t.spray)), x(s.rest[1], -0.7 * off(t.spray))],
     dodge: clamp(x(s.dodge, 0.5 * off(t.restless)), 0, 1),
     far: x(s.far, 0.15 * off(t.range) + 0.1 * t.knack),
     lead: clamp(x(s.lead, 0.15 * t.knack), 0, 1),

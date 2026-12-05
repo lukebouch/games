@@ -11,17 +11,18 @@ export const LARGE = [4, 7, 8, 9];
 /** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
 export const MOST = 8, MOST_LARGE = 24;
 export const SETTINGS = {
-  mode: { label: 'Mode', value: 0, options: [[0, 'Team Battle'], [1, 'Free-for-All', MOST], [2, 'Capture the Hill'], [3, 'King of the Hill', MOST], [4, 'Capture the Flag'], [5, 'Elimination'], [6, 'Last One Standing', MOST]] },
+  /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
+  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },
+  teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
   map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => LARGE.includes(i) ? [i, n] : [i, n, MOST])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
-  goal: { label: 'Score to win', value: 0, options: [[0, 'No limit'], [10, '10'], [25, '25'], [50, '50']] },
-  respawn: { label: 'Respawn', value: 5, options: [[3, '3 sec'], [5, '5 sec']] },
   /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
-  friendly: { label: 'Friendly fire', value: 0, options: [[0, 'Off'], [1, 'On']] },
   ...PROXIMITY,
+  /** Changed only in a match, from its settings. */
+  carry: { ...PROXIMITY.carry, liveOnly: true },
   radio: { ...TEAM_RADIO.radio, label: 'Team radio, on teams' },
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
@@ -33,13 +34,17 @@ export const INFO: GameInfo = {
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6;
+/** What each mode is called in play, in the order above. */
+export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing'];
+/** The mode played, from the mode chosen and whether there are teams. Capture the Flag always has them. */
+export const modeOf = (s: { mode: number; teams?: number }) => s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
+/** Settings with `mode` the one played. */
+export const played = (s: Settings): Settings => ({ ...s, mode: modeOf(s) });
 export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTURE_HILL || mode === CAPTURE_FLAG || mode === ELIMINATION;
 /** One life each, inside a ring that closes to nothing as the match runs out (ring.ts). Bases are ordinary ground, and the last side in wins. */
 export const isElimination = (mode: number) => mode === ELIMINATION || mode === LAST_STANDING;
 export const isHill = (mode: number) => mode === CAPTURE_HILL || mode === KING_HILL;
 export const isFlag = (mode: number) => mode === CAPTURE_FLAG;
-/** Points that end the match, or 0 for no limit. On the hill modes a point is a second held, and with flags it is a capture. */
-export const goalOf = (s: Settings) => isElimination(s.mode) ? 0 : isFlag(s.mode) ? s.goal / 5 : s.goal * (isHill(s.mode) ? 4 : 1);
 
 /** How many may play on a map, large or not. */
 export const mostFor = (large: boolean, mode: number) => (large && isTeams(mode) ? MOST_LARGE : MOST);
@@ -65,6 +70,8 @@ export const robotOutfit = (id: number) => -id % OUTFIT_NAMES.length;
 
 /** Player ticks are TICK (1/60 s). Countdowns kept in ticks end at 0. */
 export const ticks = (seconds: number) => Math.round(seconds / TICK);
+/** Seconds out after a splat. Paint never hurts the splatter's own team. */
+export const RESPAWN = 5;
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */
 export const SOLO_SHIELD = 5;
@@ -94,22 +101,18 @@ export const CEILING = 16;
 // The rifle and its balls.
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
-/** How far to either side a ball may stray, in radians, by what whoever fires it is doing. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
-export const LOOSE = { low: 0.006, stand: 0.014, creep: 0.01995, run: 0.0252, air: 0.0602, }, STEADY = 0.15;
+/** How far to either side a ball may stray, in radians, by whether whoever fires it is still, moving or in the air. Crouching makes no difference. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
+export const LOOSE = { still: 0.014, move: 0.0252, air: 0.0602 }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
-/** A barrel heats by its gun's `heat` a ball, up to HOT. Past WARM, each adds HEAT_LOOSE. It starts to cool COOL_AFTER ticks after a ball, and is cold again in a second at most. */
-export const WARM = 4, HOT = 16, HEAT_LOOSE = 0.0025, COOL_AFTER = ticks(0.2), COOL = HOT / 60;
-/** Hot enough to steam. */
-export const STEAM = 8;
-/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `heat` how much a ball heats its barrel. */
+/** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, and `shake` how hard firing it jolts the view, in radians. */
 export const GUNS = [
-  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, heat: 1 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, heat: 0 },
-  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.15, shake: 0.003, heat: 0 },
-  { name: 'Machine Gun', hopper: 60, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, heat: 0.3 },
+  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006 },
+  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02 },
+  { name: 'Pistol', hopper: 10, fire: 9, reload: ticks(1.2), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.15, sway: 0.15, shake: 0.003 },
+  { name: 'Machine Gun', hopper: 60, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
 export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
@@ -142,11 +145,10 @@ export const RING_OUT = ticks(5);
 /**
  * Forward respawns, on teams on a large map. The center is the ground within CENTER metres of the hill's middle, and no more than CENTER_TALL above or
  * below it. A side with someone in it, and nobody of the other side, for CENTER_TAKE ticks takes it, and keeps it until the other side does the same.
- * While it holds it and no enemy is in it, its people come in at the map's forward spawns (`forward-spawn`), where they may change guns for
- * FORWARD_PICK ticks or until they are FORWARD_STRAY metres from where they came in. In Capture the Hill, where the side that holds the hill is the
+ * While it holds it and no enemy is in it, its people come in at the map's forward spawns (`forward-spawn`). In Capture the Hill, where the side that holds the hill is the
  * one scoring, whoever goes out while their side can come in forward waits FORWARD_WAIT ticks longer, and only they come in forward.
  */
-export const CENTER = 15, CENTER_TALL = 6, CENTER_TAKE = ticks(8), FORWARD_PICK = ticks(5), FORWARD_STRAY = 6, FORWARD_WAIT = ticks(10);
+export const CENTER = 15, CENTER_TALL = 6, CENTER_TAKE = ticks(8), FORWARD_WAIT = ticks(10);
 export const hasForward = (mode: number, large: boolean) => large && isTeams(mode) && !isElimination(mode);
 
 /** Seconds anyone may spend in a base before it puts them out, which is all they have when they come in after a splat. Those in a base nobody may go into: see `Body.side`. */

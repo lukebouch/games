@@ -286,8 +286,8 @@ export class Hud {
     this.root.classList.toggle('cam', s.cam);
   }
   private line(s: State, me: K.PlayerView | undefined): string {
-    const { v } = s, goal = G.goalOf(s.settings);
-    if (v.phase === 'ready') return `${G.SETTINGS.mode.options[v.mode][1]}${goal ? `: first to ${goal}` : ''}`;
+    const { v } = s;
+    if (v.phase === 'ready') return G.MODE_NAMES[v.mode];
     if (v.phase === 'over') return '';
     if (s.own.shut && s.alive) return `Out of time in the base: it lets you back in ${Math.ceil(s.own.shut / 60)} s`;
     if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
@@ -307,7 +307,7 @@ export class Hud {
     const said2 = this.centerLine(s, me);
     if (said2) return said2;
     if (s.own.shield && me && s.alive) return 'Protected until you shoot';
-    return goal ? `First to ${goal}` : '';
+    return '';
   }
   /** What is going on at the center of a large map, or having come in forward, that there is still time to change guns. */
   private centerLine({ v, own, alive, spectating }: State, me: K.PlayerView | undefined): string {
@@ -335,7 +335,7 @@ export class Hud {
   private rows({ v, myId }: State): Board {
     const hill = G.isHill(v.mode), flag = G.isFlag(v.mode), group = (label: string, list: K.PlayerView[], color?: string) => ({ label, color, rows: ranked(list, p => p.score, p => p.splats, p => -p.outs).map(p =>
       ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
-    return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.SETTINGS.mode.options[v.mode][1], v.players)] };
+    return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.MODE_NAMES[v.mode], v.players)] };
   }
   private ending({ v, myId, spectating, settings }: State, me: K.PlayerView | undefined): End {
     const won = v.won ?? [], teams = G.isTeams(v.mode);
@@ -350,7 +350,7 @@ export class Hud {
     return {
       headline: verdict(won), color, tally: teams ? v.teams ?? [0, 0] : null,
       you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
-      about: `${G.SETTINGS.mode.options[v.mode][1]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
+      about: `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
       players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: p.outfit, place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
     };
   }

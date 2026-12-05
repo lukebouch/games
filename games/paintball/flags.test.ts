@@ -111,12 +111,6 @@ test('overtime: a flag that is out when time is up plays on until it is home, on
   assert.ok(s.m.phase.is('over') && !s.m.overtime);
 });
 
-test('a fifth of the score to win is how many captures win', () => {
-  const { m, put, red } = setup(2, { goal: 10 });
-  for (let i = 0; i < 2; i++) { assert.ok(m.phase.is('play')); put(red, 10, 15); put(red, -10, -15); }
-  assert.ok(m.phase.is('over')); assert.deepEqual(m.view().won, ['Red']);
-});
-
 test('a level needs a fair stand for each side', () => {
   const { level } = MAPS[0], of = (pieces: typeof level.pieces) => {
     // Nothing else of a level matters here, and a walker all over it is slow.

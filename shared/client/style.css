@@ -16,7 +16,7 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 .go:hover:enabled{filter:brightness(1.06)}.go:active:enabled{translate:0 1px}.go:disabled{opacity:.5}
 
 #bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;padding:.8rem 1.4rem}#mark,#clock{font:700 1.4rem/1 var(--body)}#mark{letter-spacing:-.02em}
-#tools{justify-self:end;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}#tools button{padding:.25em .75em;font-size:.95rem}[data-screen=lobby] #share,[data-watching] #share{display:none}
+#tools{justify-self:end;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}#tools button{padding:.25em .75em;font-size:.95rem}[data-watching] #share{display:none}@media(min-width:861px){[data-screen=lobby] #share{display:none}}
 /* A phone held upright has no room for this and a way out. */
 @media(max-width:560px){[data-phase=match] #share{display:none}}
 [data-screen=join] #bar,[data-screen=pair] #bar,body:not([data-screen=pair]) #pair,body:not([data-screen=join]) #join,body:not([data-screen=waiting]) #waiting,body:not([data-screen=lobby]) #lobby,body:not([data-screen=game]) #game{display:none}
@@ -78,7 +78,8 @@ h1{font:700 2.5rem/1.05 var(--body);letter-spacing:-.03em;margin-bottom:.3rem}
 /* ---- lobby ---- The room and who is in it on the left, and the games on the right. */
 [data-screen=lobby] #bar{border-bottom:1px solid var(--soft)}
 #lobby{flex:1;min-height:0;overflow:auto;display:grid;grid-template:auto 1fr/20rem minmax(0,1fr);background:linear-gradient(90deg,var(--bg) 20rem,var(--soft) 0)}
-#party{grid-row:1/3;align-self:start;padding:1.6rem 1.4rem;display:grid;gap:1.6rem}@media(min-height:620px){#party{position:sticky;top:0}}
+#party{grid-row:1/3;align-self:start;padding:1.6rem 1.4rem;display:grid;gap:1.6rem}#room{display:grid;gap:1.6rem}#roomfold{display:none}
+@media(max-width:860px){#roomfold{display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:700}#room:not(.open){display:none}}@media(min-height:620px){#party{position:sticky;top:0}}
 #invite{display:grid;gap:.5rem}#invite p{font-weight:700}#crowd{font-weight:400;color:var(--sub)}#invite .tiles{width:100%}#invite .tiles i{flex:1;width:auto;height:4rem}#invite button{font-size:.95rem;padding:.5em;white-space:nowrap}#invite button:hover{background:var(--soft)}
 #seats{display:flex;flex-wrap:wrap;gap:.35rem .5rem}#seats li:not(.free){width:100%;display:flex;align-items:center;gap:.65rem;min-height:2rem;animation:land .25s}@keyframes land{from{opacity:0}}
 #seats i{flex:none;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--c)}#seats .free i{display:block;background:var(--soft)}#seats .away{opacity:.5}#seats b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#seats small{margin-left:auto;flex:none;font-size:.85rem;color:var(--sub)}
@@ -125,8 +126,8 @@ body.pad #settings:has(select:enabled):after{content:"Controller: LB and RB chan
 body[data-screen=lobby]{padding-bottom:0}#pick,#setup{padding-bottom:calc(3rem + env(safe-area-inset-bottom))}
 
 /* ---- how to play ---- */
-#howto{grid-column:1/-1;margin-top:1.4rem;padding-top:2rem;border-top:1px solid color-mix(in srgb,var(--line) 50%,#0000);scroll-margin-top:-1rem;outline:0}#howto>header{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(17rem,34%)),1fr));grid-template-rows:auto 1fr;gap:1rem 1.6rem;align-items:start}#howto .goal{grid-column:1;font-size:1.1rem;max-width:44ch;text-wrap:pretty}
-#howto .keys{margin:0;background:var(--card);border-radius:.6rem;padding:.6rem 1.4rem}@media(min-width:1000px){#howto .keys{grid-area:1/2/3/3}}.keys div{display:grid;grid-template-columns:minmax(5rem,9rem) minmax(0,1fr);gap:1rem;padding:.5rem 0}.keys div+div{border-top:1px solid var(--soft)}.keys dt{font-weight:700}.keys dd{margin:0}
+#howto{grid-column:1/-1;margin-top:1.4rem;padding-top:2rem;border-top:1px solid color-mix(in srgb,var(--line) 50%,#0000);scroll-margin-top:-1rem;outline:0}#howto>header{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:1rem 1.6rem;align-items:start}#howto .goal{grid-column:1;font-size:1.1rem;max-width:44ch;text-wrap:pretty}
+#howto .keys{margin:0;background:var(--card);border-radius:.6rem;padding:.6rem 1.4rem}@media(min-width:1000px){#howto>header{grid-template-columns:repeat(2,minmax(0,1fr))}#howto .keys{grid-area:1/2/3/3}}.keys div{display:grid;grid-template-columns:minmax(5rem,9rem) minmax(0,1fr);gap:1rem;padding:.5rem 0}.keys div+div{border-top:1px solid var(--soft)}.keys dt{font-weight:700}.keys dd{margin:0}
 #howto kbd{display:inline-block;font:700 .85em/1.35 var(--body);padding:0 .45em;border:1px solid var(--line);border-radius:.3em;background:var(--bg);white-space:nowrap}
 #howto h3{margin:2.2rem 0 1rem;font:700 1.3rem/1.2 var(--body)}#howto ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1.8rem 1.6rem}
 #howto canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:.6rem;background:#202327}#howto h4{margin:.9rem 0 .25rem;font:700 1.1rem/1.25 var(--body)}#howto ol p{text-wrap:pretty;max-width:52ch}

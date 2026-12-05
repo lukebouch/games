@@ -10,7 +10,7 @@ import type { Own, View } from './protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import { loudness } from '../../shared/client/stems.ts';
 
-const clock = (left: number) => gameWeight(left, 300, [], 0);
+const clock = (left: number) => gameWeight(left, 300);
 
 test('the game weighs little until the last two minutes, and the last is intense', () => {
   assert.equal(clock(300), 0);
@@ -19,11 +19,10 @@ test('the game weighs little until the last two minutes, and the last is intense
   assert.ok(intensity(clock(30), 0, 0) > 0.8);
   assert.ok(intensity(clock(10), 0, 0) > 0.94 && intensity(clock(40), 1, 1) === 1);
   for (const total of [180, 300, 480, 600]) for (let t = 1, was = 0; t <= total; t++) {
-    const n = gameWeight(total - t, total, [], 0);
+    const n = gameWeight(total - t, total);
     assert.ok(n >= was && n - was < 0.03, `${total} at ${t}`);
     was = n;
   }
-  assert.ok(gameWeight(250, 300, [48, 3], 50) > 0.95 && gameWeight(250, 300, [30, 3], 50) < 0.13, 'or a side is nearly there');
 });
 test('a streak and enemies each raise it, but not to the finale before its time', () => {
   assert.equal(intensity(0, 0, 0), CALM);
@@ -35,7 +34,7 @@ test('a streak and enemies each raise it, but not to the finale before its time'
 const own = { ack: 0, me: { x: 0, y: 0, z: 0 }, kit: { streak: 0, grenades: 0, sentries: 0 } } as unknown as Own;
 const view = (...far: number[]) => ({ phase: 'play', left: 290, mode: 1, players: [{ id: 1, team: SOLO, score: 0 }, ...far.map((d, i) => ({ id: i + 2, team: SOLO, score: 0, p: [d, 0, 0, 0, 0] }))] }) as unknown as View;
 test('each player has their own, by who is near them and for how long', () => {
-  const t = new Tension({ minutes: 5, goal: 0, mode: 1 } as Settings, 1);
+  const t = new Tension({ minutes: 5, mode: 1 } as unknown as Settings, 1);
   let now = 1, most = 0, level = 0;
   const run = (seconds: number, v: View, o = own, safe = false) => { for (let i = 0; i < seconds * 30; i++) { const n = t.view(v, o, now += 1 / 30, safe); most = Math.max(most, Math.abs(n - level)); level = n; } return level; };
   const alone = run(40, view(60)), met = run(15, view(8, 10)), stayed = run(40, view(8, 10)), base = run(60, view(8, 10), own, true);
@@ -58,7 +57,7 @@ test('overtime is the peak, however long it has left', () => {
 });
 
 test('a side’s own players are no danger', () => {
-  const settings = { minutes: 5, goal: 0, mode: 0 } as Settings, level = (team: number) => {
+  const settings = { minutes: 5, mode: 0 } as unknown as Settings, level = (team: number) => {
     const t = new Tension(settings, 1), v = { ...view(6), teams: [0, 0] } as View;
     v.players[0].team = 0; v.players[1].team = team;
     let n = 0;

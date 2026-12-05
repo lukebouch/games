@@ -127,13 +127,15 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   await hears(a, 1);
   await pick(a, 'Paintball');
   const choose = (g: Guest, where: string, label: string, to: string) => g.page.locator(`${where} label`, { hasText: label }).locator('select').selectOption({ label: to });
+  // How far voices carry is only set in a match.
   await settings(a);
-  await choose(a, '#settings', 'Voices carry', 'Not far');
+  await expect(a.page.locator('#settings label', { hasText: 'Voices carry' })).toHaveCount(0);
   await start(a, [a, b]);
-  await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);
   await expect(b.page.locator('#tweak')).toHaveCount(0);
   await a.page.locator('#tweak').click();
   await expect(a.page.locator('#live select')).toHaveCount(3);
+  await choose(a, '#live', 'Voices carry', 'Not far');
+  await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);
   await choose(a, '#live', 'Proximity chat', 'Off');
   await expect(b.page.locator('#feed')).toContainText('Ann set Proximity chat to Off');
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);

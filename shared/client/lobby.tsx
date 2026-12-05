@@ -26,8 +26,13 @@ function Seat({ p, me, host, talk }: { p: Person; me: boolean; host: boolean; ta
     <i /><TalkMark talk={talk} /><b>{p.name}</b><small>{[me && 'You', host && 'Host', !p.connected && 'Away'].filter(Boolean).join(', ')}</small>
   </li>;
 }
-export const Party = ({ s, room, v }: In & { v: Voice }) => <>
+/** On a small screen the room folds away under one button, and its code is in the bar at the top. */
+export function Party({ s, room, v }: In & { v: Voice }) {
+  const [open, setOpen] = useState(false), n = room.players.length;
+  return <>
   {!s.spectating && <HomeTip />}
+  <button id="roomfold" aria-expanded={open} aria-controls="room" onClick={() => setOpen(!open)}>{`Room · ${n} ${n === 1 ? 'player' : 'players'}`}<span aria-hidden="true">{open ? '▴' : '▾'}</span></button>
+  <div id="room" class={open ? 'open' : ''}>
   <div id="invite">
     <p>Room code<span id="crowd">{crowd(room)}</span></p><div class="tiles" id="bigcode"><Tiles code={s.code} /></div>
     <Copy id="copy" link={() => inviteLink(s.code)}>Copy invite link</Copy><Copy id="copywatch" link={() => watchLink(s.code)}>Copy spectator link</Copy>
@@ -37,7 +42,9 @@ export const Party = ({ s, room, v }: In & { v: Voice }) => <>
     {room.players.map(p => <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />)}
     {Array.from({ length: Math.max(0, (gameOf(room.game)?.info.players[1] ?? SEATS) - room.players.length) }, (_, i) => <li key={`free${i}`} class="free" aria-hidden="true"><i /></li>)}
   </ul>
+  </div>
 </>;
+}
 
 // ---- choosing a game ----
 const SHELF = 9; // slots on the shelf; ones without a game yet stay empty
@@ -78,7 +85,7 @@ export function Choices({ s, room, g: { info, showcase }, live }: In & { g: Mani
   const host = isHost(at({ s, room }));
   const set = (k: string, value: number) => choose(s, info, k, value);
   const n = headcount(room);
-  return <>{(live ? liveOf(info.settings) : Object.entries(info.settings)).filter(([k]) => k !== showcase?.setting).map(([k, { label, options }]) => <label key={k}>{label}
+  return <>{(live ? liveOf(info.settings) : Object.entries(info.settings).filter(([, v]) => !v.liveOnly)).filter(([k]) => k !== showcase?.setting).map(([k, { label, options }]) => <label key={k}>{label}
     <select value={String(room.settings[k])} disabled={!host} onChange={e => set(k, Number(e.currentTarget.value))}>
       {options.map(([v, words, most]) => {
         // Too small for everyone here. Still shown if chosen, so the host can see why they can't start.

@@ -18,7 +18,7 @@ const runs = Number(arg(0) ?? 2);
 const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 const pickMaps = (s = 'all') => s === 'all' ? MAPS.map((_, i) => i) : s === 'small' ? MAPS.map((_, i) => i).filter(i => !G.LARGE.includes(i)) : s === 'large' ? [...G.LARGE]
   : s.split(',').map(w => /^\d+$/.test(w) ? +w : G.MAP_NAMES.findIndex(n => key(n).startsWith(key(w))));
-const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last'], MODE_NAMES = G.SETTINGS.mode.options.map(o => o[1] as string);
+const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last'], MODE_NAMES = G.MODE_NAMES;
 const pickModes = (s = 'all') => s === 'all' ? MODE_NAMES.map((_, i) => i) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
 const maps = pickMaps(arg(1)), modes = pickModes(arg(2)), crowd = arg(3) ?? 'normal', skill = Number(arg(4) ?? 1);
 const gunOf = (w: string) => { const i = G.GUNS.findIndex(g => key(g.name).startsWith(key(w))); if (i < 0) throw new Error(`no gun ${w}`); return i as G.Gun; };

@@ -64,11 +64,11 @@ const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], p
 type Seen = { time: number; v: K.View };
 type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number };
-type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string; /** Steam, which rises. */ rise?: true };
+type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
 export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
-  const { myId, signal, spectating } = ctx, { settings } = ctx, night = G.isNight(settings);
+  const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
@@ -772,13 +772,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       else r.reset().move(x, y, z).ry(b.seed * 1.7 + b.age * 9).rx(b.age * 7).box(0.14, 0.14, 0.14, b.c);
     }
     t.light = AIR;
-    steam(now);
     kits(now);
     let n = 0;
     for (const d of drops) {
       d.at += dt;
       if (d.at > d.life) continue;
-      if (!d.rise) d.vy -= 11 * dt;
+      d.vy -= 11 * dt;
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
       const s = d.s * Math.min(1, (d.life - d.at) / 0.15);
       r.reset().move(d.x, d.y, d.z).box(s, s, s, d.c);
@@ -817,17 +816,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
     if (!scoped() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
-  }
-  let steamAt = 0;
-  /** Off hot barrels. */
-  function steam(now: number) {
-    if (still() || now < steamAt) return;
-    steamAt = now + 0.07;
-    const puff = (x: number, y: number, z: number, yaw: number, s: number) => drops.push({ x, y, z, vx: -Math.sin(yaw) * 0.3 + (Math.random() - 0.5) * 0.3, vy: 0.6 + Math.random() * 0.4, vz: -Math.cos(yaw) * 0.3 + (Math.random() - 0.5) * 0.3, s: s * (0.7 + Math.random() * 0.6), at: 0, life: 0.5, c: '#f4f4f0', rise: true });
-    for (const p of snap!.players) { const d = body(p.id); if (p.id !== myId && d.shown && d.out < 0 && d.f & K.STEAMING) puff(d.x - Math.sin(d.yaw) * 0.9, d.y + (d.crouch > 0.5 ? 0.85 : 1.3), d.z - Math.cos(d.yaw) * 0.9, d.yaw, 0.09); }
-    const m = ahead.me, s = Math.sin(input.yaw), q = Math.cos(input.yaw), p = Math.cos(input.pitch), side = 0.26 * (1 - zoom);
-    if (outside() && m!.heat > G.STEAM) puff(me.x - s * 0.9, me.y + (m!.crouch ? 0.85 : 1.3), me.z - q * 0.9, input.yaw, 0.09);
-    else if (m && !spectating && m.heat > G.STEAM) puff(cam.x - s * p * 1.2 + q * side, cam.y + Math.sin(input.pitch) * 1.2 - 0.26, cam.z - q * p * 1.2 - s * side, input.yaw, 0.03);
   }
   /** Grenades and sentries, a moment ago like everyone else, and where a sentry of yours would go. */
   function kits(now: number) {

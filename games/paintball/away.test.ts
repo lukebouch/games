@@ -26,7 +26,7 @@ function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
   const put = (o: typeof p, x: number, z: number, y = 0) => { o.body = P.newBody(x, y, z, o.team); o.body.ground = !y; o.trail = []; o.shield = 0; return o; };
   const join = () => { seq.set(p.id, 0); t.join(p.id); };
   const gone = () => { t.leave(p.id); go(); };
-  const wait = G.ticks(m.settings.respawn);
+  const wait = G.ticks(G.RESPAWN);
   const of = (id: number) => m.view().players.find(o => o.id === id)!;
   return { t, m, p, q, go, put, join, gone, wait, of, seq };
 }

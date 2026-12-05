@@ -181,7 +181,8 @@ export class Robot {
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
     if (by?.alive && by !== p) this.note(by.body);
-    this.gun = this.c.arms?.(p) ?? this.pick(by);
+    // Later lives choose while out, since only a base lets them change once they are back.
+    if (p.life <= 1) this.gun = this.c.arms?.(p) ?? this.pick(by);
   }
   /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
@@ -336,7 +337,6 @@ export class Robot {
   private toss(p: Player, at: Spot) {
     const { c } = this, m = c.m, b = p.body, t = this.temper, eye = eyeOf(b), d = Math.hypot(at.x - b.x, at.z - b.z);
     if (d < G.BLAST + 1.5 || d > 24) return false;
-    if (m.teams && m.settings.friendly && m.players.some(o => o !== p && o.alive && o.team === p.team && Math.hypot(o.body.x - at.x, o.body.z - at.z) < G.BLAST + 1)) return false;
     // Short of it to roll on in, or over whatever hides it, by however far looks right.
     const over = !sees(m.world, b.x, eye, b.z, at.x, at.y + 0.5, at.z);
     const far = d * clamp((over ? 1.05 : 0.8) + bell(c.rnd) * 0.14 * (1.3 - 0.4 * t.knack - 0.4 * t.grenades), 0.5, 1.3), yaw = toward(b, at) + bell(c.rnd) * 0.05;
@@ -368,6 +368,7 @@ export class Robot {
       this.out = p.life; this.deaths.push({ x: b.x, y: b.y, z: b.z, kind: this.plan?.kind ?? null }); if (this.deaths.length > 4) this.deaths.shift();
       this.mood.out(this.temper, p.splats - this.had);
       if (p.by && p.by !== p.id) this.grudge.set(p.by, (this.grudge.get(p.by) ?? 0) + 1);
+      this.gun = this.c.arms?.(p) ?? this.pick(p.by && p.by !== p.id ? m.find(p.by) : undefined);
     }
     if (!m.phase.is('play') || !p.alive) return K.tidy({ ...K.IDLE, b: K.holding(this.gun), yaw: h.yaw });
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
@@ -447,9 +448,9 @@ export class Robot {
         // On, as far as they can tell: tappers wait for it, sprayers don't, and the eager go as it swings on. A Sniper shot is a considered one, still and settled.
         const ey = spin(ty + h.ex - h.yaw), ep = tp + h.ey - h.pitch;
         const on = sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
-        // Planted, they wait for the aim to settle; never in the air, unless very eager. Tappers start a burst only on a cool barrel, sprayers on a warm one too.
+        // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
-        const ready = settled && landed && (!sn || tracked > 0.2) && (this.burst > 0 || p.marker.heat < G.WARM + 6 * t.spray);
+        const ready = settled && landed && (!sn || tracked > 0.2);
         if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
           if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;

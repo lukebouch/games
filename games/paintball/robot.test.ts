@@ -52,7 +52,7 @@ test('how many robots play', () => {
 
 test('alone with robots: splat one, be splatted, win, lose and go again', async () => {
   await learn(yard);
-  const { m, go } = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, goal: 10 }), me = m.find(1)!, r = m.find(-1)!;
+  const { m, go } = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }), me = m.find(1)!, r = m.find(-1)!;
   const duel = () => { me.body = { ...me.body, x: 10, y: 0, z: -20 }; };
   let seq = 0;
   // They are put face to face until each has splatted the other.
@@ -65,8 +65,8 @@ test('alone with robots: splat one, be splatted, win, lose and go again', async 
     m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b: K.FIRE, yaw: 0, pitch: -0.1 }))] }); go(1);
   }
   assert.ok(me.splats, 'never splatted the robot');
-  me.splats = 10; go(1); assert.equal(m.phase.name, 'over'); assert.deepEqual(m.view().won, ['p1']);
-  const again = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, goal: 10 }); again.m.find(-1)!.splats = 10; again.go(1);
+  me.splats = 10; m.phase.left = 1; go(1); assert.equal(m.phase.name, 'over'); assert.deepEqual(m.view().won, ['p1']);
+  const again = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }); again.m.find(-1)!.splats = 10; again.m.phase.left = 1; again.go(1);
   assert.deepEqual(again.m.view().won, [again.robots()[0].bot]);
   for (let i = 0; i < 400 && !again.m.result; i++) again.m.tick();
   assert.match(again.m.result!, new RegExp(again.robots()[0].bot));

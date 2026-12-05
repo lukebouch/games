@@ -16,6 +16,8 @@ export const SETTINGS = {
   /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
   mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },
   teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
+  /** With teams, people all on one side, against robots. */
+  together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']] },
   map: { label: 'Map', value: -1, options: [[-1, 'Surprise me'], ...MAP_NAMES.map((n, i): [number, string, number?] => SEATS[i] < MOST_LARGE ? [i, n, SEATS[i]] : [i, n])] },
   time: { label: 'Time of day', value: 0, options: [[0, 'Day'], [1, 'Night']] },
   minutes: { label: 'Match length', value: 5, options: [[3, '3 min'], [5, '5 min'], [8, '8 min'], [12, '12 min']] },
@@ -57,8 +59,14 @@ export type Crowds = Record<(typeof FILLS)[number], number>;
 /** For a level that doesn't say. */
 export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
 /** How many robots play when a match starts with this many people, on a map that wants these crowds. */
-export const robotsFor = (s: Settings, people: number, crowds: Crowds, seats: number) =>
-  s.fill > 0 ? Math.max(0, Math.min(mostFor(seats, s.mode), crowds[FILLS[s.fill - 1]]) - people) : 0;
+export const robotsFor = (s: Settings, people: number, crowds: Crowds, seats: number) => {
+  if (!s.fill) return 0;
+  const most = mostFor(seats, s.mode), want = Math.max(0, Math.min(most, crowds[FILLS[s.fill - 1]]) - people);
+  // People all on one side want as many robots on the other, as far as there is room.
+  return together(s) ? Math.max(want, Math.min(people, most - people)) : want;
+};
+/** Whether people all play on one side. */
+export const together = (s: Settings) => isTeams(s.mode) && s.together === 1;
 /** Robots have ids from -1 down. */
 export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair', 'Lemonade', 'Picnic', 'Wheelbarrow', 'Marmalade', 'Hammock', 'Crumpet', 'Kettle', 'Thimble', 'Gravel', 'Parsnip', 'Doormat', 'Trellis', 'Custard', 'Bobbin', 'Wicket', 'Turnip', 'Lantern', 'Pickle', 'Teapot'];
 

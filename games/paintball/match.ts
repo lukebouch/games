@@ -140,7 +140,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const first = rnd() < 0.5 ? 0 : 1;
     const robots = G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, G.SEATS[this.map] ?? G.MOST);
     this.roam = who.length === 1 && !robots;
-    if (this.teams) who.forEach((p, i) => { p.team = (order.indexOf(i) + first) % 2; });
+    if (this.teams) who.forEach((p, i) => { p.team = G.together(this.settings) ? first : (order.indexOf(i) + first) % 2; });
     const names = [...G.ROBOTS];
     for (let i = 0; i < robots; i++) {
       const team = this.teams ? this.smaller() : G.SOLO, p = this.seats.addRobot();
@@ -165,7 +165,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     let p = this.find(id);
     if (!p) {
       // The robot goes, and the newcomer starts afresh on its side. Once Elimination is under way, or in overtime, there is no starting afresh: they watch until the next match.
-      const late = !!this.ring && !this.phase.is('ready') || this.overtime, seat = late ? undefined : this.seat(), team = seat ? seat.team : this.teams ? this.smaller() : G.SOLO;
+      const late = !!this.ring && !this.phase.is('ready') || this.overtime, ours = this.ours(), seat = late ? undefined : this.seat(ours), team = ours ?? (seat ? seat.team : this.teams ? this.smaller() : G.SOLO);
       if (seat) this.drop(seat);
       p = this.seats.newcomer(id, color);
       p.team = team;
@@ -178,11 +178,21 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (p.alive) this.holders();
     else if (!p.back && !p.fate && !this.phase.is('over')) this.spawn(p);
   }
-  /** The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven. */
-  private seat(): Player | undefined {
-    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, even = this.teams && n(0) === n(1);
-    if (this.players.length < G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode) && !even) return;
+  /** The side people all play on, when they do: that of whoever is there already, or the smaller. */
+  private ours() { return G.together(this.settings) ? this.seats.people.find(p => p.team >= 0)?.team ?? this.smaller() : undefined; }
+  /**
+   * The robot a newcomer takes over from, if there is no room for them otherwise or they would make the teams uneven.
+   * With people together on side `ours`, one of ours if there is one, so the robots' side stays as it is.
+   */
+  private seat(ours?: number): Player | undefined {
+    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, room = this.players.length < G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
     const { people, robots } = this.seats;
+    if (ours !== undefined) {
+      const mine = robots.filter(p => p.team === ours);
+      if (room && (n(ours) < n(1 - ours) || !mine.length)) return;
+      return ranked(mine.length ? mine : robots, p => -p.splats)[0];
+    }
+    if (room && !(this.teams && n(0) === n(1))) return;
     return ranked(robots, ...(this.teams ? [(p: Player) => n(p.team), (p: Player) => -n(p.team, people)] : []), p => -p.splats)[0];
   }
   private drop(p: Player) {

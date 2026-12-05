@@ -724,3 +724,18 @@ test('elimination: away too long is out for good', () => {
   join(2); go({}, 400);
   assert.ok(!m.find(2)!.alive);
 });
+test('people can all play on one team, against robots, and newcomers join them', () => {
+  const t = testMatch(paintball, 3, { map: 0, fill: 1, mode: G.TEAM_BATTLE, together: 1 }, { seed: 3 }), { m } = t;
+  const sides = () => [0, 1].map(s => m.players.filter(p => p.team === s).length), ours = m.seats.people[0].team;
+  assert.ok(m.seats.people.every(p => p.team === ours));
+  assert.ok(m.seats.robots.every(p => p.team === 1 - ours));
+  assert.deepEqual(sides(), [3, 3], 'as many robots as people, though few would be fewer');
+  t.join(); assert.equal(m.seats.people.length, 4); assert.ok(m.seats.people.every(p => p.team === ours));
+  // Without teams it means nothing.
+  assert.ok(new Set(testMatch(paintball, 3, { map: 0, fill: 0, mode: G.FREE_FOR_ALL, together: 1 }).m.players.map(p => p.team)).size === 1);
+  // With the sides even, a newcomer takes over one of the people's robots, so the robots' side keeps its number.
+  const full = testMatch(paintball, 1, { map: 0, fill: 3, mode: G.TEAM_BATTLE, together: 1 }), f = full.m, mine = f.seats.people[0].team;
+  const count = () => [mine, 1 - mine].map(s => f.players.filter(p => p.team === s).length);
+  assert.deepEqual(count(), [4, 4]);
+  full.join(); assert.deepEqual(count(), [4, 4]); assert.ok(f.seats.people.every(p => p.team === mine));
+});

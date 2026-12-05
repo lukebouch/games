@@ -36,3 +36,17 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
   await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
   await expect(g.page.getByText(/The ring closes in \d+:\d\d/)).toBeVisible();
 });
+
+test('paintball’s battery saver draws fewer pixels, and is remembered', async ({ visit }) => {
+  const g = await visit('Host', { deviceScaleFactor: 2 });
+  await create(g);
+  await pick(g, 'Paintball');
+  await start(g);
+  const menu = g.page.locator('.pb-menu'), saver = menu.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('#stage canvas').first();
+  await expect(saver).not.toBeChecked({ timeout: 30_000 });
+  const sharp = () => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
+  await expect.poll(sharp).toBeCloseTo(1.75, 1);
+  await saver.check();
+  await expect.poll(sharp).toBeCloseTo(1, 1);
+  expect(await g.page.evaluate(() => localStorage.getItem('battery-saver'))).toBe('true');
+});

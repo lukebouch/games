@@ -104,7 +104,7 @@ export class World {
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: true });
     this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFSoftShadowMap;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });

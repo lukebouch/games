@@ -172,7 +172,7 @@ export class World {
     this.canvas = canvas;
     const test = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), strong = !!test;
     test?.getExtension('WEBGL_lose_context')?.loseContext();
-    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.pace = new Pace(strong ? Math.min(devicePixelRatio || 1, 1.5) : 0.6, strong);

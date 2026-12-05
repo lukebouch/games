@@ -35,6 +35,7 @@ import { device, forDevice, type Device } from '../../kit/input/device.ts';
 import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
+import { save, saving } from '../../kit/canvas/battery.ts';
 import type { Input as Sent } from './wire.ts';
 import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
@@ -87,8 +88,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
     h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
-  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; pick: G.Gun | null; c: string; team: number };
-  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, pick, c, team }) => [
+  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; saver: boolean; pick: G.Gun | null; c: string; team: number };
+  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, saver, pick, c, team }) => [
     h('header', null,
       h('h2', null, 'Paintball'),
       people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
@@ -101,6 +102,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
         h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
         night && d === 'keys' && h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.wheelUp, onChange: (e: Event) => input.set({ wheelUp: (e.currentTarget as HTMLInputElement).checked }) }), 'Scroll up for a brighter light'),
+        h('label', { class: 'tick', title: 'Fewer frames and pixels, in every game on this device' }, h('input', { type: 'checkbox', checked: saver, onChange: (e: Event) => { save((e.currentTarget as HTMLInputElement).checked); cover(); } }), 'Battery saver'),
         h('div', { class: 'pb-keys' },
           h('h3', null, 'Controls'),
           h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b))))))),
@@ -123,7 +125,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function cover() {
     const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
-    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
+    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);

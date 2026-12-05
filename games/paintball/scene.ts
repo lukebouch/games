@@ -9,6 +9,7 @@ import { Rig, type Frame } from './rig.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 
 type Light = readonly [number, number, number, number] | Float32Array;
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
@@ -295,13 +296,13 @@ export class Field {
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
   private deco: (x: number, z: number) => Box[] = () => [];
-  private ratio = Math.min(devicePixelRatio || 1, 1.75);
+  private ratio = 1; private top = 0;
   private w = 0; private h = 0; private slow = 0;
   lost = false;
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: true });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     const gpu = (() => { try { const g = this.gl.getContext(); return String(g.getParameter(g.RENDERER)).slice(0, 80); } catch { return ''; } })();
@@ -458,6 +459,9 @@ export class Field {
   private sunshine = 1;
   render(dt: number, showHands: boolean, width: number, height: number) {
     if (this.lost || !this.world || !width || !height) return;
+    // The battery saver draws a pixel for each of the screen's points, a third as many as on a sharp screen otherwise.
+    const top = saving() ? 1 : 1.75;
+    if (top !== this.top) { this.top = top; this.ratio = Math.min(devicePixelRatio || 1, top); this.w = 0; }
     this.pace(dt);
     if (!still()) this.time.value = (this.time.value + dt) % 6400;
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = width < height ? 74 : 62; this.nearCam.updateProjectionMatrix(); }
@@ -490,7 +494,8 @@ export class Field {
   }
   /** Fewer pixels if this machine can't keep up. */
   private pace(dt: number) {
-    if (dt > 1 / 40) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.7);
+    // The battery saver means to draw half as often, so that is no sign of a slow machine.
+    if (dt > (saving() ? 1 / 20 : 1 / 40)) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.7);
     if (this.slow > 1.5 && this.ratio > 0.6) { this.slow = 0; this.ratio = Math.max(0.6, this.ratio * 0.8); this.w = 0; }
   }
   /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */

@@ -122,6 +122,12 @@ export const PLANS: Plan[] = [
     script: r => { const m = wander(r); return every(phase('grid', 'race'), seq => ({ a: 'drive', seq, dx: Math.round(m().dx * 100) / 100, dy: -1, f: r() < 0.01, j: false })); },
   },
   {
+    game: 'crumple-zone', settings: { fill: 8 }, people: 1,
+    how: '1 person whose connection drops at the start, so a robot drives their car, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
+    away: true,
+    script: r => { const m = wander(r); return every(phase('play'), seq => ({ seq, dx: Math.round(m().dx * 100) / 100, dy: -1, hb: r() < 0.02, horn: r() < 0.01 })); },
+  },
+  {
     game: 'hand-me-downs', settings: { fill: 8 }, people: 1,
     how: '1 person who stays connected but sends nothing, and 7 robot cars (fill to 8). Dropping them would have a robot drive their car, but with nobody connected the game hurries every phase on (races of 4 s), so they stay. Up: a fixture at the client\'s rate, not fed to the match.',
     script: r => { const m = wander(r); return { tick: c => (c.view && phase('grid', 'race')(c.view) ? input({ a: 'run', seq: c.ticks, x: m().dx / 2, y: 1, d: false }) : null), deliver: false }; },

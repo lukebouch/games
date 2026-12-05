@@ -9,6 +9,7 @@ export const games: ServerGame[] = [
   (await import('./pecking-order/match.ts')).peckingOrder,
   (await import('./divot-derby/match.ts')).divotDerby,
   (await import('./repo-derby/match.ts')).repoDerby,
+  (await import('./crumple-zone/match.ts')).crumpleZone,
   (await import('./hand-me-downs/match.ts')).handMeDowns,
   (await import('./chess-club/match.ts')).chessClub,
   (await import('./last-cage-up/match.ts')).lastCageUp,

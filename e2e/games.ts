@@ -13,6 +13,7 @@
 //  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons  yes
 //  hung-out-to-dry WASD/arrows, Shift, Space, Q/E, I, T (or mouse)  steer drag, boost, pin and roll       yes
 //  last-cage-up    WASD/arrows, Space ram, E dump, Q dynamite    move drag, ram, dump and dynamite       yes
+//  crumple-zone    WASD/arrows, Space, H, C, Q                   steer drag, gas, brake, handbrake, horn yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';
 
 type Seen = { view: any; own: any };
@@ -152,6 +153,16 @@ export const GAMES: Row[] = [
     keys: wander, touch: g => { const d = turn++ % 2 ? 0.1 : -0.1; return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350); },
     pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
+  },
+  {
+    id: 'crumple-zone', name: 'Crumple Zone', play: 'play', wait: 20, small: { width: 640, height: 420 },
+    // Now and then it backs up, as a car held against a wall doesn't move.
+    keys: g => hold(g, [turn++ % 3 === 2 ? 'KeyS' : 'KeyW'], 500),
+    touch: async g => { const r = (await g.page.locator('#stage').boundingBox())!, b = (await g.page.locator('.cz-gas').boundingBox())!, at: [number, number] = [(b.x + b.width / 2 - r.x) / r.width, (b.y + b.height / 2 - r.y) / r.height]; return finger(g, at, at, 500); },
+    pad: g => pad(g, [turn++ % 3 === 2 ? 'LT' : 'RT'], 500),
+    // A car can be wrecked, or wedged in a pile of them, by now, but it still takes the controls it is sent: once more than five
+    // have been used, what it is doing is ours and not a robot's.
+    heard: (s, id, was) => { const c = by(s.view.cars, id); return acked(s) && s.view.phase === 'play' && (moved(c, was, 1) || !!c && c.k.dy !== 0); },
   },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */

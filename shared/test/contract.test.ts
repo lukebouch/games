@@ -73,6 +73,10 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'play', roster: players, ack, robots: { robots: 3 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
   },
+  'crumple-zone': {
+    play: 'play', roster: v => v.drivers, ack, robots: { fill: 8 }, colors: true,
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: seq % 120 < 90 ? -1 : 1, hb: seq % 90 > 80, horn: seq % 100 === 7 }],
+  },
 };
 /** Known to be broken. Un-todo each when it is mended. */
 const TODO: Record<string, string[]> = {

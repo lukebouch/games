@@ -114,6 +114,21 @@ Tow trucks on a looping track fight over one prized wreck. Only laps completed w
 - Tracks are one data file each. See [adding a track](games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
 
 
+## Crumple Zone
+
+<img src="games/crumple-zone/icon.svg" width="64" height="64" alt="">
+
+Demolition derby. Old cars smash each other to bits in a mud arena until one engine is left running, or score points for damage, or fight over a crown.
+
+- W gas, S brake and reverse, A/D steer (arrows too), Space handbrake, H horn, C changes the camera (chase, hood, from the stands), hold Q to look back. Wrecked or watching, left and right change who is followed.
+- Controller: RT gas, LT brake, left stick steers, A or RB handbrake, X horn, Y camera, B looks back. Touch: drag on the left to steer, with Gas, Brake, Hand brake and Horn on the right.
+- Modes (`mode` in `rules.ts`): Last car running (one life; hulks stay where they died), Points for damage (engine percent taken from others, plus `WRECK_POINTS` a wreck; cars come back after `RESPAWN`), and Crown (wear it to score; a hard enough hit takes it).
+- Damage (`damage.ts`) is the heart of it. Each hit's energy comes from the closing speed and the reduced mass, and is shared by how much each car gives where it was hit. It pushes in the body at 24 places round it (`crush`, capped by `MOST_CRUSH`), wears the parts near it (`PARTS` in `car.ts`), and takes engine by zone: the nose is a cheap ram but wears the radiator, the sides are worst, and the rear is fairly safe, so backing into people saves your engine and a T-bone is devastating. Crush shortens the body that collides, bent wheels pull, a lost wheel drags its corner, a hurt engine misfires, and a boiling radiator cooks the engine slowly.
+- Arenas are data in `arenas.ts`: the Mud Bowl, The Crumble (its edge falls into a pit as the match goes on), the Figure Eight and the County Fair (ramps, oil and hay). `ground.ts` answers what the floor is like for both the physics and the drawing.
+- Robots (`robot.ts`) take run-ups, aim for sides, back in once their nose is gone, and avoid the pit. `node games/crumple-zone/sim.ts` plays whole robot matches to tune them and the damage.
+- Each browser runs every car ahead of the server (`predict.ts`), so anything that moves or bends a car belongs in `physics.ts` or `damage.ts`.
+- It draws with three.js. Only `derby.ts`, `scene.ts`, `fx.ts`, `models.ts` and `deform.ts` may import it, and only `client.ts` may load `derby.ts`. The cars are built in `models.ts` and bent in `deform.ts` from the same crush and parts the physics keeps; the arenas and their surroundings are in `scene.ts`, and sparks, smoke, fire, glass and flying parts in `fx.ts`.
+
 ## Hand-Me-Downs
 
 <img src="games/hand-me-downs/icon.svg" width="64" height="64" alt="">

@@ -19,7 +19,8 @@ import { Owed } from '../../kit/canvas/smooth.ts';
 import { mmss, nth, plural } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, axis, button, stick } from '../../kit/input/actions.ts';
-import { forDevice } from '../../kit/input/device.ts';
+import { capture } from '../../kit/input/capture.ts';
+import { device, forDevice } from '../../kit/input/device.ts';
 import { oneOf, preference } from '../../kit/input/store.ts';
 import { angle, clamp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
@@ -30,6 +31,8 @@ import { Vector3 } from 'three';
 
 /** Where the chase camera sits behind and above, how quickly it follows, and how wide it sees, wider with speed. */
 const BACK = 8.2, UP = 3.4, FOLLOW = 5.5, FOV = 62, FOV_FAST = 10;
+/** Looking round the car: radians for each pixel the mouse moves (more when dragged), how far down and up from the usual height, and how long after the mouse stops, while moving, the camera swings back behind. */
+const MOUSE = 0.0032, DRAG = 0.005, LOW = -0.3, HIGH = 0.95, SETTLE = 1.4;
 type Cam = 'chase' | 'hood' | 'high';
 const CAMS: Cam[] = ['chase', 'hood', 'high'];
 const kept = preference<Cam>('crumple-zone:camera', 'chase', oneOf(...CAMS));
@@ -72,7 +75,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
 
   // ---- driving ----
   let camMode: Cam = kept.get();
-  const nextCam = () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; kept.set(camMode); hud.shout(CAM_WORDS[camMode], '', '', 0.9); };
+  const nextCam = () => { camMode = CAMS[(CAMS.indexOf(camMode) + 1) % CAMS.length]; kept.set(camMode); if (camMode === 'high') mouse.free(); hud.shout(CAM_WORDS[camMode], '', '', 0.9); };
   const input = actions(ctx, {
     steer: stick({ across: true, touch: { label: 'Steer' } }),
     gas: axis({
@@ -83,9 +86,29 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     horn: button({ keys: ['KeyH'], pad: ['X'], touch: { label: 'Horn', text: 'Horn', in: 'cz-pads', cls: 'cz-pad cz-horn' } }),
     cam: button({ keys: ['KeyC'], pad: ['Y'], run: nextCam, watching: true }),
     back: button({ keys: ['KeyQ'], pad: ['B'], watching: true }),
+    look: stick({ keys: 'none', pad: 'right' }),
   }, { surface: canvas });
 
+  // ---- looking round: the mouse held where the browser allows it, else dragged; the right stick ----
+  const look = { yaw: 0, pitch: 0, at: -1e9 };
+  const turnBy = (x: number, y: number, k: number) => { look.yaw = angle(look.yaw - x * k); look.pitch = clamp(look.pitch + y * k, LOW, HIGH); look.at = performance.now(); };
+  const canLook = () => !!snap && snap.phase !== 'over' && camMode !== 'high' && device() === 'keys';
+  const mouse = capture(canvas, {
+    moved: (x, y) => turnBy(x, y, MOUSE),
+    changed: () => { if (!mouse.locked) return; if (canLook()) canvas.focus({ preventScroll: true }); else mouse.free(); },
+  }, signal);
+  const toTake = () => canLook() && !mouse.locked && !mouse.loose;
+  let dragging = false;
+  canvas.addEventListener('mousedown', e => { if (e.button === 0) dragging = true; }, { signal });
+  canvas.addEventListener('click', () => { if (toTake()) { canvas.focus({ preventScroll: true }); mouse.take(); } }, { signal });
+  addEventListener('mouseup', () => { dragging = false; }, { signal });
+  addEventListener('blur', () => { dragging = false; }, { signal });
+  document.addEventListener('mousemove', e => { if (!mouse.locked && dragging && e.buttons && canLook()) turnBy(e.movementX, e.movementY, DRAG); }, { signal });
+  const clickTo = el('div', 'cz-click', 'Click to look around with the mouse');
+  clickTo.hidden = true; box.append(clickTo);
+
   // ---- state ----
+  let stickLook: { x: number; y: number } | null = null;
   let snap: G.View | null = null, steerK = 0, lastLeft = 99, watched = 0, chose = -1e9, switched = -1e9, wreckedBy = 0, wreckedAt = -99, looking = false, honked = 0;
   const owed = new Owed(TICK), floats: Float[] = [], fought = new Map<number, number>(), drawnFocus = { x: 0, y: 0, z: 0 };
   const ahead = predict(myId, () => ({ arena: arenas[Math.max(0, arenaIx)], rules: { damage: G.DAMAGE[ctx.settings.damage] ?? 1, edge: snap?.edge ?? 0 }, bales: snap?.bales ?? [] }));
@@ -114,7 +137,8 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     ahead.snap(v.cars, v.time, own.ack, v.phase === 'play');
     if (v.phase !== 'play') ahead.off.clear();
     if (was?.phase !== v.phase) {
-      if (v.phase === 'ready') { cam.set = false; fx.clear(); for (const d of models.values()) { d.dirt = 0; } }
+      if (v.phase === 'ready') { cam.set = false; look.yaw = look.pitch = 0; fx.clear(); for (const d of models.values()) { d.dirt = 0; } }
+      if (v.phase === 'over') { mouse.free(); look.yaw = look.pitch = 0; }
       if (v.phase === 'play' && was) { A.effect(S.go, v.clock); hud.shout('SMASH!', 'Go!', 'good', 1.2); }
       if (v.phase === 'over') { const top = [...v.drivers].sort((a, b) => a.place - b.place)[0]; if (top) watched = top.id; }
     }
@@ -205,10 +229,10 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     ctx.banner('');
     const me = v.cars.find(c => c.id === myId), meD = driver(myId);
     ctx.hint(v.phase === 'over' ? '' : spectating || !me || !P.alive(me) && !(meD && meD.back > 0)
-      ? `Watching ${who(watched || focusId())}. ${forDevice({ keys: 'Left and right change who you watch. C changes the camera.', pad: 'Left and right change who you watch. Y changes the camera.', touch: 'Drag left or right to change who you watch.' })}`
+      ? `Watching ${who(watched || focusId())}. ${forDevice({ keys: 'Left and right change who you watch. C changes the camera, the mouse looks around.', pad: 'Left and right change who you watch. Y changes the camera, the right stick looks around.', touch: 'Drag left or right to change who you watch.' })}`
       : forDevice({
-        keys: 'W gas, S brake and reverse, A/D steer, Space handbrake, H horn, C camera, hold Q to look back.',
-        pad: 'RT gas, LT brake and reverse, left stick steers, A handbrake, X horn, Y camera, hold B to look back.',
+        keys: 'W gas, S brake and reverse, A/D steer, Space handbrake, H horn, C camera, the mouse looks around, hold Q to look back.',
+        pad: 'RT gas, LT brake and reverse, left stick steers, A handbrake, X horn, Y camera, right stick looks around, hold B to look back.',
         touch: '',
       }));
     ctx.marks(new Map(v.drivers.filter(d => !isRobot(d.id)).map(d => [d.id, { out: d.out, note: v.mode === G.LAST ? (d.out ? '' : `${plural(d.wrecks, 'wreck')}`) : String(Math.floor(d.score)) }])));
@@ -236,6 +260,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     const { r, k } = controls();
     owed.tick();
     looking = r.back.on;
+    stickLook = r.look.from === 'pad' && Math.hypot(r.look.x, r.look.y) > 0.25 ? { x: r.look.x, y: r.look.y } : null;
     if (!snap) return;
     if (!driving() && r.steer.hit && r.steer.dx) cycle(r.steer.dx);
     if (snap.phase !== 'play') return;
@@ -276,6 +301,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     const w = box.clientWidth, ht = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.75);
     if (w !== w0 || ht !== h0) { w0 = w; h0 = ht; world.resize(w, ht, dpr); }
     if (!w || !ht) return;
+    clickTo.hidden = !canLook() || mouse.locked || mouse.loose || snap.phase !== 'play';
     ahead.off.fade(dt);
     const on = snap.phase === 'play' ? owed.frame(dt) : 0, focus = focusId();
     const seen = new Set<number>();
@@ -360,6 +386,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     let mode = over ? 'chase' : camMode;
     if (mode === 'hood' && c.id !== myId && spectating) mode = 'chase';
     if (over) cam.orbit += still() ? 0 : dt * 0.3; else cam.orbit = 0;
+    steerLook(dt, speed);
     if (mode === 'hood') {
       // From inside, above the dash and behind the windshield, so whatever is bent, popped open or cracked out there is in the way.
       // xa and belt are where the windshield meets the hood. Looking back is from over the roof.
@@ -368,7 +395,9 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       if (looking) v3.set(xa - 1.6, 0, belt + 0.95); else v3.set(xa - 0.9, 0.12, belt + 0.3);
       root.localToWorld(v3);
       cam.x = v3.x; cam.y = v3.y; cam.z = v3.z;
-      v3.set(looking ? -20 : 20, 0.12, belt + (looking ? 0.2 : 0.1)); root.localToWorld(v3);
+      // Turning the head, not the whole way round: that's what looking back is for.
+      const hy = looking ? Math.PI : clamp(look.yaw, -1.9, 1.9), hp = clamp(look.pitch, -0.3, 0.5);
+      v3.set(Math.cos(hy) * 20, 0.12 + Math.sin(hy) * 20, belt + (looking ? 0.2 : 0.1) - hp * 14); root.localToWorld(v3);
       cam.lx = v3.x; cam.ly = v3.y; cam.lz = v3.z;
       cam.fov += (FOV - 10 + Math.min(1, speed / 22) * FOV_FAST - cam.fov) * Math.min(1, dt * 4);
     } else if (mode === 'high') {
@@ -381,18 +410,21 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       cam.fov += (40 - cam.fov) * Math.min(1, dt * 3);
     } else {
       // Behind the way it points, turning toward the way it is going when it slides, but never swinging round when reversing.
-      const slideTo = speed > 4 && fwd > 0 ? Math.atan2(c.vy, c.vx) : p.h, yaw0 = p.h + angle(slideTo - p.h) * 0.35 + (looking ? Math.PI : 0) + cam.orbit;
-      const want = { x: p.x - Math.cos(yaw0) * BACK, y: p.y - Math.sin(yaw0) * BACK, z: p.z + UP };
+      // Looked round with the mouse or the stick, the camera goes round the car on a ball, higher or lower as well.
+      const turned = Math.abs(look.yaw) > 0.05, el0 = Math.atan2(UP, BACK), r0 = Math.hypot(UP, BACK), el = el0 + look.pitch, back = r0 * Math.cos(el);
+      const slideTo = speed > 4 && fwd > 0 && !turned ? Math.atan2(c.vy, c.vx) : p.h, yaw0 = p.h + angle(slideTo - p.h) * 0.35 + (looking ? Math.PI : 0) + cam.orbit + look.yaw;
+      const want = { x: p.x - Math.cos(yaw0) * back, y: p.y - Math.sin(yaw0) * back, z: p.z + r0 * Math.sin(el) };
       const floor = height(a, want.x, want.y, snap!.edge);
       want.z = Math.max(want.z, (floor > -10 ? floor : p.z) + 1.4);
-      const kk = cut ? 1 : 1 - Math.exp(-dt * FOLLOW);
+      const kk = cut ? 1 : 1 - Math.exp(-dt * (performance.now() - look.at < 300 ? FOLLOW * 3 : FOLLOW));
       // Round the car rather than through it: follow the angle and the distance separately.
       const ca = Math.atan2(cam.y - p.y, cam.x - p.x), wa = Math.atan2(want.y - p.y, want.x - p.x), dist = Math.hypot(cam.x - p.x, cam.y - p.y);
-      const na = cut ? wa : ca + angle(wa - ca) * kk, nd = cut ? BACK : dist + (BACK - dist) * kk;
+      const na = cut ? wa : ca + angle(wa - ca) * kk, nd = cut ? back : dist + (back - dist) * kk;
       // Never behind a wall: come in front of it, and up to look down over the car.
       const room = clear(p.x, p.y, Math.cos(na), Math.sin(na), nd);
       cam.x = p.x + Math.cos(na) * room; cam.y = p.y + Math.sin(na) * room; cam.z += (want.z + (nd - room) * 0.6 - cam.z) * (cut ? 1 : kk);
-      const lead = clamp(fwd, -4, 12) * 0.25, lx = p.x + Math.cos(p.h + (looking ? Math.PI : 0)) * (2 + lead), ly = p.y + Math.sin(p.h + (looking ? Math.PI : 0)) * (2 + lead);
+      // A little past the car the way the camera looks, further when driving that way.
+      const way = p.h + (looking ? Math.PI : 0) + look.yaw, lead = 2 + clamp(fwd, -4, 12) * 0.25 * Math.max(0, Math.cos(look.yaw)), lx = p.x + Math.cos(way) * lead, ly = p.y + Math.sin(way) * lead;
       const lk = cut ? 1 : 1 - Math.exp(-dt * 8);
       cam.lx += (lx - cam.lx) * lk; cam.ly += (ly - cam.ly) * lk; cam.lz = p.z + 1.1;
       cam.fov += (FOV + Math.min(1, speed / 22) * FOV_FAST - cam.fov) * Math.min(1, dt * 3);
@@ -404,6 +436,17 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     k.position.set(cam.x + sx * move, cam.y + sy * move, cam.z + sz * move);
     k.lookAt(cam.lx + sx * turn, cam.ly + sy * turn, cam.lz + sz * (inside ? turn : 0));
     k.near = mode === 'hood' ? 0.03 : 0.1; k.fov = cam.fov; k.updateProjectionMatrix();
+  }
+  /** The right stick looks where it's pushed while held. The mouse's look stays put while still, until the car's been going a moment, then swings back behind. */
+  function steerLook(dt: number, speed: number) {
+    if (stickLook) {
+      const ty = Math.atan2(-stickLook.x, -stickLook.y) * Math.min(1, Math.hypot(stickLook.x, stickLook.y)), k = 1 - Math.exp(-dt * 10);
+      look.yaw = angle(look.yaw + angle(ty - look.yaw) * k); look.pitch += (0 - look.pitch) * k; look.at = performance.now();
+      return;
+    }
+    if (performance.now() - look.at < SETTLE * 1000 || speed < 3) return;
+    const k = 1 - Math.exp(-dt * 2.2);
+    look.yaw = angle(look.yaw * (1 - k)); look.pitch *= 1 - k;
   }
   /** How far out from a spot the camera can go that way before a wall is in the way. */
   function clear(x: number, y: number, dx: number, dy: number, most: number) {

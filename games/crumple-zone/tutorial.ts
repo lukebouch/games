@@ -124,8 +124,8 @@ export const tutorial = (s: G.Settings): Tutorial => ({
     : s.mode === G.POINTS ? `Score the most in ${plural(s.minutes, 'minute')}: a point for every percent of engine you knock off someone, and ${G.WRECK_POINTS} for wrecking them. Wrecked cars come back after ${G.RESPAWN} seconds.`
     : `Wear the crown for longest in ${plural(s.minutes, 'minute')}. Pick it up, then keep it: a solid hit takes it off you.`,
   controls: [
-    ['Keyboard', '[W] gas, [S] brake then reverse, [A] [D] steer, [Space] handbrake, [H] horn, [C] camera, hold [Q] to look back'],
-    ['Controller', '[RT] gas, [LT] brake then reverse, left stick steers, [A] handbrake, [X] horn, [Y] camera, hold [B] to look back'],
+    ['Keyboard', '[W] gas, [S] brake then reverse, [A] [D] steer, [Space] handbrake, [H] horn, [C] camera, the mouse looks around, hold [Q] to look back'],
+    ['Controller', '[RT] gas, [LT] brake then reverse, left stick steers, [A] handbrake, [X] horn, [Y] camera, right stick looks around, hold [B] to look back'],
     ['Touch', 'Drag on the left to steer, with Gas, Brake, Handbrake and Horn on the right'],
   ],
   chapters: [{ title: 'Smashing', steps: [

@@ -14,6 +14,7 @@
 .cz-bar i{display:block;height:.55rem;margin-top:.2rem;background:#fff4e022;border-radius:.3rem;overflow:hidden}.cz-bar u{display:block;height:100%;background:#8ed36a;transition:width .25s}
 .cz-bar.low u{background:#ffb347}.cz-bar.misfire u{background:#ff7a3a;animation:cz-flick .18s steps(2) infinite}.cz-bar.boiling u{background:#ff7a3a}.cz-bar.boiling span:after{content:' steam';color:#bfe6ff}.cz-bar.dead u{background:#ff5a46}.cz-bar.dead span{color:#ff8a76}
 .cz-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cz-click{position:absolute;left:50%;bottom:1.2rem;translate:-50% 0;z-index:2;pointer-events:none;background:#171310d9;color:#fff4e0;border-radius:.6rem;padding:.45rem .8rem;font:700 .9rem/1.2 var(--body)}.cz-click[hidden]{display:none}
 @keyframes cz-blink{50%{opacity:.35}}@keyframes cz-flick{50%{opacity:.3}}
 .cz-speed{position:absolute;right:1rem;bottom:1rem;padding:.3rem .9rem;text-align:right;min-width:6.5rem}.cz-speed b{display:block;font:700 2.8rem/1 var(--body);font-variant-numeric:tabular-nums}.cz-speed small{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
 /* The arena from above. */

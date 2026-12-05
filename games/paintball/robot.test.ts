@@ -584,3 +584,29 @@ test('elimination: robots get into the ring before it closes on them', async () 
   assert.ok(r.alive, 'caught outside');
   assert.ok(Math.hypot(r.body.x - q.x, r.body.z - q.z) < radiusOf(q, m.phase.left / 60));
 });
+
+test('capture the flag: each side has one robot going for the flag with a few going with it and some at home, and whoever brings the flag home, person or robot, has the rest round them', async () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
+  await learn(w);
+  const { m, go } = setup(1, { mode: G.CAPTURE_FLAG, fill: 3 }, w), crew = m['crew'] as Crew, me = m.find(1)!;
+  const role = (p: (typeof m.players)[number]) => crew.about(p)?.role;
+  go(G.ticks(2));
+  for (const team of [0, 1]) {
+    const bots = m.players.filter(p => p.bot && p.alive && p.team === team), lead = bots.filter(p => role(p)?.kind === 'lead');
+    assert.equal(lead.length, 1, `${G.TEAM_NAMES[team]} leads`);
+    assert.ok(bots.some(p => role(p)?.kind === 'escort' && role(p)?.with === lead[0].id), `${G.TEAM_NAMES[team]} escorts`);
+    assert.ok(bots.some(p => role(p)?.kind === 'guard'), `${G.TEAM_NAMES[team]} guards`);
+  }
+  // I take the other side's flag and stand with it, out of reach of paint.
+  const flag = m.flags!.list[1 - me.team];
+  me.body = { ...me.body, x: flag.x, y: flag.y, z: flag.z, vx: 0, vz: 0 };
+  let near = 0;
+  for (let i = 0; i < G.ticks(25) && near < 2; i++) {
+    me.shield = 9999; go(1);
+    near = m.players.filter(p => p.bot && p.alive && p.team === me.team && Math.hypot(p.body.x - me.body.x, p.body.z - me.body.z) < 12).length;
+  }
+  assert.equal(flag.by, me.id);
+  const mine = m.players.filter(p => p.bot && p.alive && p.team === me.team);
+  assert.ok(mine.filter(p => role(p)?.kind === 'escort' && role(p)?.with === me.id).length >= mine.length - 1, 'not with me');
+  assert.ok(near >= 2, `${near} came to me`);
+});

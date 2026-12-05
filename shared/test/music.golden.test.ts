@@ -6,8 +6,8 @@ import * as M from '../music.ts';
 import '../../games/repo-derby/music.ts';
 import '../../games/hung-out-to-dry/music.ts';
 
-// Paintball's are recordings, which have no notes.
-const GOLDEN: Record<Exclude<M.Mode, 'skirmish' | 'skirmishEnd'>, string> = {
+// Paintball's and Crumple Zone's are recordings, which have no notes.
+const GOLDEN: Record<Exclude<M.Mode, 'skirmish' | 'skirmishEnd' | 'smash' | 'smashEnd'>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',
   countdown: 'a0738a2a19ad582e',

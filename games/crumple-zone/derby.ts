@@ -71,7 +71,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   }
   const hud = new Hud(ctx.stage, signal);
   const models = new Map<number, Drawn>();
-  signal.addEventListener('abort', () => { fx.dispose(); for (const d of models.values()) d.model.dispose(); sharedDispose(); world.dispose(); });
+  signal.addEventListener('abort', () => { A.setIntensity(0); fx.dispose(); for (const d of models.values()) d.model.dispose(); sharedDispose(); world.dispose(); });
 
   // ---- driving ----
   let camMode: Cam = kept.get();
@@ -137,6 +137,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
     const was = snap;
     setArena(v.arena);
     snap = v;
+    if (!replaying()) A.setIntensity(v.hurry ? 1 : 0);
     ahead.snap(v.cars, v.time, own.ack, v.phase === 'play');
     if (v.phase !== 'play') ahead.off.clear();
     if (was?.phase !== v.phase) {

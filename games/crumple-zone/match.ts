@@ -11,7 +11,8 @@ import { plural } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { clamp, round, shuffle, tidy } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
-import { countIn, endMusic, shift } from '../../kit/match/music.ts';
+import { NotTwice, countIn, endMusic } from '../../kit/match/music.ts';
+import { SONGS } from './music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, ranked } from '../../kit/match/standings.ts';
@@ -30,8 +31,9 @@ export type Seat = {
 export const REACH = 2.5;
 /** A car this close to one that falls off pushed it. */
 const PUSHED = 6;
-/** Seconds of the hurry music at the end. */
+/** Seconds of the last stretch, when the music's top layer comes in. */
 const HURRY = 30;
+const heard = new NotTwice();
 const ease = (f: number) => f * f * (3 - 2 * f);
 
 export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
@@ -50,6 +52,8 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
   private outs = 0;
   private started = 0;
   private hurried = false;
+  /** Which of SONGS plays. */
+  private song: number;
   private lastEdge = 0;
   private made = 0;
   private spawns: Arena['spawns'];
@@ -71,7 +75,8 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seats.staff(Math.max(0, s.fill - this.seats.list.length));
     this.seats.list.forEach((q, i) => { q.car = this.carAt(q.id, this.spawns[i % this.spawns.length]); });
     this.diary = new Journal(this, s);
-    countIn(ctx, G.READY);
+    this.song = heard.pick(ctx, SONGS.length);
+    countIn(ctx, G.READY, 'smash', { seed: this.song });
   }
   private newSeat(id: number, color: number): Seat {
     const n = this.made++;
@@ -163,7 +168,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.play();
     // Falling isn't out until the car has gone.
     const running = this.seats.list.filter(s => s.car && !s.out && (this.mode === G.LAST || P.alive(s.car))).length;
-    if (!this.hurried && (phase.left <= HURRY || (this.mode === G.LAST && this.started > 2 && running === 2))) { this.hurried = true; shift(this.ctx, 'hurry', ['battle']); }
+    if (!this.hurried && (phase.left <= HURRY || (this.mode === G.LAST && this.started > 2 && running === 2))) this.hurried = true;
     if (up || (this.mode === G.LAST && this.started > 1 && running <= 1)) this.finish();
   }
   private play() {
@@ -241,7 +246,8 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
   private finish() {
     if (this.phase.is('over')) return;
     this.phase.enter('over', G.OVER);
-    endMusic(this.ctx, this.winners().length === 1 ? 'champ' : 'draw');
+    if (this.winners().length === 1) endMusic(this.ctx, 'smashEnd', { seed: this.song });
+    else endMusic(this.ctx, 'draw');
   }
 
   /** Best first. Last car running: still running, by engine left, then whoever went out last. The others: points. */
@@ -268,7 +274,7 @@ export class CrumpleZoneMatch implements GameMatch<G.View, G.Own, G.Input> {
   view(): G.View {
     const places = new Map(this.standings().map((s, i) => [s.id, i + 1]));
     return {
-      time: this.time, clock: this.ctx.music.now(), phase: this.phase.name, left: this.phase.left,
+      time: this.time, clock: this.ctx.music.now(), phase: this.phase.name, left: this.phase.left, hurry: this.hurried,
       arena: this.index, mode: this.mode, edge: round(this.edge),
       cars: [...this.seats.list].sort(byId).flatMap(s => (s.car ? [this.drawn(s.car, s.k)] : [])),
       bales: this.bales.map(b => tidy(b)),

@@ -57,6 +57,8 @@ export type Event =
 /** Sent to everybody, spectators included, so nothing secret goes in here. `clock` is the music's time. */
 export type View = {
   time: number; clock: number; phase: Phase; left: number;
+  /** The last stretch: little time left, or two cars in Last car running. The music's top layer comes in. */
+  hurry: boolean;
   arena: number; mode: number;
   /** The radius of firm ground in The Crumble, else 0. */
   edge: number;

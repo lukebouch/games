@@ -31,9 +31,19 @@ test('a match counts in, plays for its time, and says who won', () => {
   assert.ok(go()); assert.ok(Math.abs(t.time - G.READY) < 0.1);
   at(2).dealt = 30;
   assert.ok(t.until(m => m.phase.is('over'), 181));
-  t.run(0.5); assert.equal(t.music.playing()!.mode, 'champ');
+  t.run(0.5); assert.equal(t.music.playing()!.mode, 'smashEnd');
   t.run(G.OVER + 0.1);
   assert.equal(m.result, 'p2 wins!');
+});
+test('a match plays one of the songs, never the last one again, and its top layer comes in for the last stretch', () => {
+  const { t, go } = setup(2, { minutes: 1 });
+  assert.ok(go()); t.run(0.5);
+  const song = t.music.playing()!;
+  assert.equal(song.mode, 'smash'); assert.equal(t.view().hurry, false);
+  assert.ok(t.until(m => m.phase.left <= 30));
+  t.tick(); assert.equal(t.view().hurry, true); assert.equal(t.music.playing(), song);
+  const next = testMatch(crumpleZone, 2, { fill: 0 }, { music: t.music });
+  assert.notEqual(next.music.cues.at(-1)!.seed, song.seed);
 });
 test('nobody moves during the count-in', () => {
   const { t, car } = setup(1);

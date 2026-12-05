@@ -54,3 +54,9 @@ test('the top changes nothing, and halfway is a quarter as loud', async () => {
   const { gainOf } = await load();
   assert.deepEqual([0, 50, 100].map(gainOf), [0, 0.25, 1]);
 });
+test('Repo Derby starts quieter, its effects most of all', async () => {
+  const v = await load();
+  v.useVolume('repo-derby'); assert.deepEqual(both(v), [42, 35]);
+  v.toggleMute('effects'); v.toggleMute('effects'); assert.equal(v.volume('effects'), 35);
+  v.useVolume('lobby'); assert.deepEqual(both(v), [50, 50]);
+});

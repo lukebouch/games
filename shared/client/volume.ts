@@ -7,29 +7,33 @@ export const CHANNELS = ['music', 'effects'] as const;
 export const LOBBY = 'lobby', MAX = 100, START = 50;
 /** `back` is what each returns to when turned back on. */
 type Levels = Record<Channel, number> & { back: Record<Channel, number> };
+/** Games whose sounds are loud for START begin lower. Repo Derby's effects begin half as loud as START, its music a little under. */
+const STARTS: Record<string, Partial<Record<Channel, number>>> = { 'repo-derby': { music: 42, effects: 35 } };
+const startOf = (place: string, ch: Channel) => STARTS[place]?.[ch] ?? START;
 
 /** How much to multiply the sound by: 1 at MAX, a quarter halfway. */
 export const gainOf = (level: number) => (level / MAX) ** 2;
 
 const level = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(MAX, Math.max(0, v))) : or);
 /** Music and effects used to be only on or off, the same in every game, and before that one setting covered both. */
-function before(ch: Channel) {
-  try { return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : START; } catch { return START; }
+function before(ch: Channel, start: number) {
+  try { return (localStorage.getItem('muted:' + ch) ?? localStorage.getItem('muted')) === '1' ? 0 : start; } catch { return start; }
 }
-function clean(v: unknown): Levels {
+function clean(v: unknown, place = LOBBY): Levels {
+  const music = startOf(place, 'music'), effects = startOf(place, 'effects');
   const p = (v && typeof v === 'object' ? v : {}) as Partial<Levels>, b = (p.back && typeof p.back === 'object' ? p.back : {}) as Partial<Levels['back']>;
   return {
-    music: level(p.music, before('music')), effects: level(p.effects, before('effects')),
-    back: { music: level(b.music, 0) || START, effects: level(b.effects, 0) || START },
+    music: level(p.music, before('music', music)), effects: level(p.effects, before('effects', effects)),
+    back: { music: level(b.music, 0) || music, effects: level(b.effects, 0) || effects },
   };
 }
 
 const stores = new Map<string, ReturnType<typeof preference<Levels | null>>>();
 function store(place: string) {
-  if (!stores.has(place)) stores.set(place, preference<Levels | null>('volume:' + place, null, clean));
+  if (!stores.has(place)) stores.set(place, preference<Levels | null>('volume:' + place, null, v => clean(v, place)));
   return stores.get(place)!;
 }
-const read = (place: string) => store(place).get() ?? clean(null);
+const read = (place: string) => store(place).get() ?? clean(null, place);
 
 let place = LOBBY, now = read(place);
 const listeners = new Set<() => void>();

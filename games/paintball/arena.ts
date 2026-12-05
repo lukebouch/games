@@ -708,19 +708,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const k2 = far ? 1 : Math.min(1, dt * 9), seen = clamp(b.pitch * 0.7 - 0.04 + op, -K.MAX_PITCH, K.MAX_PITCH) - b.pitch * 0.7 + 0.04;
     aim(b.yaw, b.pitch * 0.7 - 0.04, k2, k2, oy, seen);
   }
-  /** Over the whole field, or behind one player. Left alone, it goes where things are happening. */
+  /** Over the whole field, or behind one player. Left alone, it mostly looks over the whole field, now and then dropping in behind a person playing, never a robot unless only robots are. */
   function watch(now: number, dt: number) {
-    const up = snap!.players.filter(p => bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
     if (auto && now > hopAt) {
-      // A spell with whoever splatted last, then a look at everything.
-      const next = watching === 0 && up.length ? (now - focusAt < 6 && up.some(p => p.id === watched) ? watched : up[Math.floor(Math.random() * up.length)].id) : 0;
-      watching = next; hopAt = now + (next ? 11 : 9);
+      const up = snap!.players.filter(p => !(p.f & K.AWAY) && bodies.get(p.id)?.shown && bodies.get(p.id)!.out < 0);
+      const people = up.filter(p => !isRobot(p.id)), pool = people.length ? people : up;
+      // Long looks at everything; between them a spell behind someone, whoever just did something if they're worth watching, else whoever it has been behind least lately.
+      let next = 0;
+      if (watching === 0 && pool.length) {
+        const hot = pool.find(p => p.id === watched && now - focusAt < 6);
+        next = (hot ?? pool.reduce((a, b) => (droppedIn.get(a.id) ?? 0) <= (droppedIn.get(b.id) ?? 0) ? a : b)).id;
+        droppedIn.set(next, now);
+      }
+      watching = next; hopAt = now + (next ? 12 : 22);
     }
-    if (auto && watching && now - focusAt < 0.4 && now > hopAt - 8 && up.some(p => p.id === watched)) { watching = watched; hopAt = now + 9; }
     const b = watching ? bodies.get(watching) : undefined;
     if (b && (b.shown || b.out >= 0)) { flyer.on = false; follow(b, dt); }
     else flyOver(now, dt);
   }
+  /** When the camera last dropped in behind each player, so it takes turns among them. */
+  const droppedIn = new Map<number, number>();
   function paintThings(now: number, dt: number) {
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();

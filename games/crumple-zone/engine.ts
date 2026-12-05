@@ -95,7 +95,7 @@ export type Heard = {
 /** How loud the car being followed is scraping, skidding and in mud, 0 to 1 each. */
 export type Feel = { scrape: number; skid: number; mud: number; speed: number };
 /** Distance at which another car is half as loud, beyond which it can't be heard, and how many engines play at once. */
-const NEAR = 12, FAR = 90, VOICES = 6;
+const NEAR = 32, FAR = 150, VOICES = 8;
 
 type Engine = { box: Gearbox; sources: AudioBufferSourceNode[]; gains: GainNode[]; tone: BiquadFilterNode; level: GainNode; side: StereoPannerNode; seen: boolean; fire: GainNode; fireSrc: AudioBufferSourceNode };
 export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
@@ -141,9 +141,9 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
       if (!e) engines.set(b.id, e = engine());
       e.seen = true;
       const mine = b.id === own, did = e.box.step(b.v, b.gas, b.air, b.running, dt), { rpm, load } = e.box, far = Math.max(0, d);
-      const loud = !live || far > FAR ? 0 : mine ? 0.55 : 0.4 / (1 + (far / NEAR) ** 2), rev = clamp(rpm / REDLINE, 0, 1), parts = mix(Math.max(IDLE_RPM * 0.6, rpm));
+      const loud = !live || far > FAR ? 0 : mine ? 0.5 : 0.55 / (1 + (far / NEAR) ** 2), rev = clamp(rpm / REDLINE, 0, 1), parts = mix(Math.max(IDLE_RPM * 0.6, rpm));
       e.sources.forEach((s, i) => { set(s.playbackRate, Math.max(0.3, rpm) * b.note / LOOPS[i], 0.02); set(e!.gains[i].gain, parts[i]); });
-      set(e.tone.frequency, (300 + rev * 1300 + load * (800 + rev * 2400)) / (mine ? 1 : 1 + far / 30), 0.025);
+      set(e.tone.frequency, (300 + rev * 1300 + load * (800 + rev * 2400)) / (mine ? 1 : 1 + far / 90), 0.025);
       // A misfire is a beat missing: the engine drops out for a moment and coughs.
       const cut = b.misfire ? 0.12 : 1, running = b.running ? 1 : clamp(rpm / IDLE_RPM, 0, 1);
       set(e.level.gain, loud * running * cut * (0.5 + load * 0.35 + rev * 0.15), b.misfire ? 0.005 : 0.03);

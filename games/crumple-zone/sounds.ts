@@ -11,14 +11,25 @@ const thud = ({ out, tone, hiss, noise }: Kit, t: number, vol: number, len = 0.2
 /** Bits coming down afterwards. */
 const rattle = (k: Kit, n: number, vol: number, from = 0.08) => { for (let i = 0; i < n; i++) steel(k, k.t + from + i * 0.05 + Math.random() * 0.06, 600 + Math.random() * 1400, vol * (1 - i / n) * 0.6, 0.12); };
 
-/** A hit, by how hard (0 to about 2): a thud of mass, sheet metal folding, then things falling off. */
-export const crash = (n: number, vol: number) => (k: Kit) => {
-  const s = Math.min(2, n) * vol;
-  thud(k, k.t, Math.min(1, 0.3 + s * 0.5), 0.18 + s * 0.15, 30);
-  k.hiss(k.crunch, k.t, 0.12 + s * 0.3, Math.min(0.6, 0.12 + s * 0.3), k.out, ['lowpass', 1800 + s * 1200, 200]);
-  steel(k, k.t, 150 + Math.random() * 60, Math.min(1, 0.35 + s * 0.4), 0.3 + s * 0.4);
-  if (s > 0.4) { steel(k, k.t + 0.025, 260 + Math.random() * 90, s * 0.45, 0.5); k.hiss(k.crunch, k.t + 0.05, 0.25 + s * 0.2, s * 0.22, k.out, ['bandpass', 900, 2600]); }
-  if (s > 0.7) { rattle(k, 3 + Math.round(s * 3), s * 0.5); k.duck(); }
+/** A hit, by how hard (0 to about 2). Two cars meeting is heavier than a car meeting a wall.
+ * A boom felt in the chest, a slap of body on body, sheet metal folding in a run of crunches, a clang, then things falling off. */
+export const crash = (n: number, vol: number, cars = true) => (k: Kit) => {
+  const s = Math.min(2, n) * vol, w = cars ? 1 : 0.75, big = Math.min(1, s);
+  // The boom: two low sines falling, longer the harder the hit.
+  k.tone({ wave: 'sine', from: 110, to: 28, t: k.t, len: 0.35 + s * 0.4, vol: Math.min(1, 0.45 + s * 0.45) * w, out: k.out });
+  k.tone({ wave: 'sine', from: 72, to: 22, t: k.t + 0.01, len: 0.45 + s * 0.45, vol: Math.min(0.8, 0.25 + s * 0.4) * w, out: k.out });
+  // The slap: a short loud burst at the moment of contact.
+  k.hiss(k.noise, k.t, 0.05 + s * 0.03, Math.min(0.9, 0.35 + s * 0.4) * w, k.out, ['lowpass', 2400 + s * 2000, 300]);
+  thud(k, k.t, Math.min(1, 0.4 + s * 0.5), 0.2 + s * 0.2, 26);
+  // The metal giving way: a ripple of crunches, more and longer the harder it was.
+  k.hiss(k.crunch, k.t, 0.15 + s * 0.35, Math.min(0.75, 0.2 + s * 0.35), k.out, ['lowpass', 2200 + s * 1400, 220]);
+  const folds = 2 + Math.round(s * 4);
+  for (let i = 0; i < folds; i++) k.hiss(k.crunch, k.t + 0.02 + i * (0.03 + Math.random() * 0.03), 0.06 + Math.random() * 0.06, Math.min(0.6, 0.15 + s * 0.3) * (1 - i / (folds + 1)), k.out, ['bandpass', 700 + Math.random() * 1600, 300]);
+  steel(k, k.t, 120 + Math.random() * 60, Math.min(1, 0.45 + s * 0.45), 0.35 + s * 0.45);
+  if (s > 0.3) { steel(k, k.t + 0.025, 230 + Math.random() * 90, Math.min(1, s * 0.6), 0.55); k.hiss(k.crunch, k.t + 0.05, 0.3 + s * 0.25, s * 0.3, k.out, ['bandpass', 900, 2600]); }
+  if (s > 0.55) { rattle(k, 4 + Math.round(s * 4), Math.min(1, s * 0.6)); k.duck(); }
+  // The biggest: a second, deeper boom as the cars settle back down on their springs.
+  if (s > 1) { thud(k, k.t + 0.12, big * 0.7, 0.4, 20); k.hiss(k.crunch, k.t + 0.1, 0.5, 0.3 * big, k.out, ['lowpass', 900, 120]); }
 };
 /** Safety glass bursting into cubes, then tinkling down. A headlight is smaller. */
 export const glass = (light: boolean, vol: number) => (k: Kit) => {

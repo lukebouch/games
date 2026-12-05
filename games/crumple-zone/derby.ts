@@ -103,8 +103,8 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   /** Left and right, as heard from the camera. */
   const pan = (x: number, y: number) => { const dx = x - cam.x, dy = y - cam.y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(cam.ly - cam.y, cam.lx - cam.x); return clamp((dx * Math.sin(a) - dy * Math.cos(a)) / d, -1, 1); };
   /** How loud something there is: 1 right here, nothing far off. */
-  const near = (x: number, y: number) => { const d = Math.hypot(x - drawnFocus.x, y - drawnFocus.y); return d > 120 ? 0 : 1 / (1 + (d / 22) ** 2); };
-  const sound = (make: (vol: number) => (k: A.Kit) => void, x: number, y: number, least = 0.04) => { const v = near(x, y); if (v > least) A.effect(make(v), clock(), pan(x, y)); };
+  const near = (x: number, y: number, reach = 22) => { const d = Math.hypot(x - drawnFocus.x, y - drawnFocus.y); return d > 160 ? 0 : 1 / (1 + (d / reach) ** 2); };
+  const sound = (make: (vol: number) => (k: A.Kit) => void, x: number, y: number, least = 0.04, reach = 22) => { const v = near(x, y, reach); if (v > least) A.effect(make(v), clock(), pan(x, y)); };
 
   // ---- what the server says ----
   function view(v: G.View, own: G.Own) {
@@ -132,7 +132,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       const s = clamp(e.n / 22, 0.12, 2), focus = focusId();
       if (e.b) { fought.set(e.a, performance.now()); fought.set(e.b, performance.now()); }
       if (!replaying()) { fx.sparks(e.x, e.y, e.z, s); fx.crash(e.x, e.y, e.z, s); }
-      sound(v => S.crash(s, v), e.x, e.y, 0.02);
+      sound(v => S.crash(clamp(e.n / 16, e.b ? 0.3 : 0.15, 2), v, !!e.b), e.x, e.y, 0.02, 45); // louder than it looks, and heard across the arena
       if (e.n >= 10) { world.cheer(clamp(e.n / 40, 0.3, 1)); if (e.n >= 18) sound(() => S.roar(e.n / 40), e.x, e.y, 0); }
       if (e.a === focus || e.b === focus) shake = Math.max(shake, clamp(s * 0.8, 0.15, 1.2));
       if (e.b && e.n >= 6) float(e.tbone ? 'T-BONE!' : `−${Math.round(e.n)}%`, e.x, e.y, e.z, e.tbone ? 'cz-float big' : 'cz-float');

@@ -14,7 +14,7 @@ const W = 1680, H = 720;
 /** Turned a little from the south, looking down a little more than across. Nearer than would keep the whole map in sight. */
 const EYE = { yaw: 0.6, el: 0.55, near: 0.66 };
 /** Maps drawn otherwise: an indoor one cut open at a height, so its rooms show rather than its roof, and from further off. */
-const OWN: Record<string, { cut?: number; near?: number; el?: number }> = { 'grand-hotel': { cut: 5.7, near: 0.95, el: 0.8 } };
+const OWN: Record<string, { cut?: number; near?: number; el?: number }> = { 'grand-hotel': { cut: 8.7, near: 0.95, el: 0.8 } };
 
 mkdirSync(out, { recursive: true });
 const t0 = performance.now(), vite = await createServer({ configFile: join(root, 'vite.config.ts'), server: { port: 0 }, logLevel: 'warn' });

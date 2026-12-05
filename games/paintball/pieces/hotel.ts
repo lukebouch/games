@@ -1,4 +1,4 @@
-// The Grand Hotel: a whole map indoors, 96 by 44 metres. Three floors of bedrooms over a lobby, restaurant and gym, round an atrium open to the roof, with a garage under it.
+// The Grand Hotel: a whole map indoors, 96 by 44 metres. Over a lobby, restaurant and gym, a floor of guest rooms, a floor of suites, a spa and a library, and a floor with a ballroom, meeting rooms and a games room, round an atrium open to the roof, with a garage under it.
 // Built as its west half and the same again mirrored to the east, so both sides have the same way to everything. Red's wing is the west.
 import { type Axis, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import { piece } from './piece.ts';
@@ -65,8 +65,29 @@ function inRoom(h: Half, x0: number, x1: number, door: number, back: number, y: 
   };
 }
 
+type Room = ReturnType<typeof inRoom>;
+/** Beds side by side at xs, from u0 to u1 with their heads at u1. */
+function bed(r: Room, xs: number[], bw: number, u0: number, u1: number, n: number, f: number) {
+  for (const bc of xs) {
+    r.box(bc - bw / 2, u0, bc + bw / 2, u1, 0, 0.45, '#6b4a33');
+    r.deco(bc - bw / 2 + 0.05, u0 + 0.05, bc + bw / 2 - 0.05, u1 - 0.1, 0.45, 0.62, BEDDING[n % 4]);
+    r.deco(bc - bw / 2 + 0.03, u0 + 0.03, bc + bw / 2 - 0.03, u0 + 0.9, 0.45, 0.66, THROW[(n + f) % 4]);
+    r.deco(bc - bw / 2 + 0.15, u1 - 0.6, bc + bw / 2 - 0.15, u1 - 0.2, 0.62, 0.78, '#ffffff');
+    r.box(bc - bw / 2 - 0.05, u1 - 0.08, bc + bw / 2 + 0.05, u1, 0, 1.3, TRIM);
+  }
+}
+function nightstand(r: Room, x: number, u1: number) {
+  r.box(x - 0.25, u1 - 0.5, x + 0.25, u1, 0, 0.55, '#7a5236');
+  r.deco(x - 0.08, u1 - 0.33, x + 0.08, u1 - 0.17, 0.55, 0.85, '#ffe7a8', true);
+}
+/** A room's door, open into it, and a gold number plate beside it outside. The doorway is 1.1 in from x0. */
+function doorway(r: Room, x0: number) {
+  r.deco(x0 + 0.5 - 0.05, 0.15, x0 + 0.5, 1.25, 0, 2.25, '#6b4a33');
+  r.deco(x0 + 1.85, -0.04, x0 + 2.05, -0.02, 1.4, 1.55, GOLD);
+}
+
 /** A bedroom: a bathroom by the door, a wardrobe, a bed against the back wall, a desk and a chair. Its door is in the wall at `door`, 1.1 in from x0. */
-function bedroom(h: Half, x0: number, x1: number, door: number, back: number, y: number, f: number, n: number) {
+function bedroom(h: Half, x0: number, x1: number, door: number, back: number, y: number, f: number, n: number, twin = false) {
   n = Math.abs(n);
   const r = inRoom(h, x0, x1, door, back, y), w = x1 - x0, wall = WALL[f], suite = w > 7;
   h.finish(x0 + 0.15, r.z(0.15), x1 - 0.15, r.z(r.d - 0.15), y, ROOM_FLOOR[n % 3]);
@@ -83,18 +104,10 @@ function bedroom(h: Half, x0: number, x1: number, door: number, back: number, y:
   // The wardrobe, by the way in.
   r.box(x0 + 0.15, 1.9, x0 + 0.8, 3.0, 0, 2.1, '#7a5236');
   r.deco(x0 + 0.8, 2.0, x0 + 0.82, 2.9, 0.1, 2.0, '#8c6242');
-  // The bed, its head to the back wall.
+  // The bed, or two narrow ones, their heads to the back wall.
   const bw = suite ? 2 : 1.7, bc = x0 + 0.8 + (bx - 0.8 - x0) / 2 + (suite ? 1 : 0.5), u1 = r.d - 0.15, u0 = u1 - 2.1;
-  r.box(bc - bw / 2, u0, bc + bw / 2, u1, 0, 0.45, '#6b4a33');
-  r.deco(bc - bw / 2 + 0.05, u0 + 0.05, bc + bw / 2 - 0.05, u1 - 0.1, 0.45, 0.62, BEDDING[n % 4]);
-  r.deco(bc - bw / 2 + 0.03, u0 + 0.03, bc + bw / 2 - 0.03, u0 + 0.9, 0.45, 0.66, THROW[(n + f) % 4]);
-  r.deco(bc - bw / 2 + 0.15, u1 - 0.6, bc + bw / 2 - 0.15, u1 - 0.2, 0.62, 0.78, '#ffffff');
-  r.box(bc - bw / 2 - 0.05, u1 - 0.08, bc + bw / 2 + 0.05, u1, 0, 1.3, TRIM);
-  for (const e of [-1, 1]) {
-    const nx = bc + e * (bw / 2 + 0.35);
-    r.box(nx - 0.25, u1 - 0.5, nx + 0.25, u1, 0, 0.55, '#7a5236');
-    r.deco(nx - 0.08, u1 - 0.33, nx + 0.08, u1 - 0.17, 0.55, 0.85, '#ffe7a8', true);
-  }
+  bed(r, twin ? [bc - 0.75, bc + 0.75] : [bc], twin ? 1 : bw, u0, u1, n, f);
+  for (const nx of twin ? [bc] : [bc - bw / 2 - 0.35, bc + bw / 2 + 0.35]) nightstand(r, nx, u1);
   // A desk and chair on the wardrobe's side, and a picture over the bed.
   r.box(x0 + 0.15, 4.0, x0 + 0.75, 5.4, 0, 0.76, '#7a5236');
   r.deco(x0 + 0.16, 4.3, x0 + 0.2, 5.1, 1.1, 1.65, '#22252b');
@@ -109,9 +122,7 @@ function bedroom(h: Half, x0: number, x1: number, door: number, back: number, y:
   }
   r.deco(x0 + 1.4, 3.4, bx - 0.3, u0 - 0.2, 0.02, 0.05, ['#a65d4e', '#5d7da6', '#6f8f5a'][n % 3]);
   h.lamp((x0 + bx) / 2 + 0.3, y + 2.6, r.z(r.d * 0.6), 5);
-  // The door, open into the room, and a gold number plate beside it outside.
-  r.deco(x0 + 0.5 - 0.05, 0.15, x0 + 0.5, 1.25, 0, 2.25, '#6b4a33');
-  r.deco(x0 + 1.85, -0.04, x0 + 2.05, -0.02, 1.4, 1.55, GOLD);
+  doorway(r, x0);
 }
 
 /** A lift shaft with a door on its south side at each stop, and a lamp at its ceiling. The shaft is inside x0..x1, z0..z1, and its walls are the caller's. */
@@ -121,6 +132,210 @@ function frame(h: Half, x: number, z: number, y: number) {
   h.deco(x - 0.85, y + 2.35, z, x + 0.85, y + 2.5, z + 0.04, STEEL);
   h.deco(x - 0.2, y + 2.6, z, x + 0.2, y + 2.75, z + 0.04, '#ffd36a', true);
 }
+
+/** A side table against a hallway wall, at z0 to z1, with a vase on it. */
+function sideTable(h: Half, x: number, y: number, z0: number, z1: number, c: string) {
+  h.box(x - 0.6, y, z0, x + 0.6, y + 0.8, z1, TRIM);
+  h.deco(x - 0.12, y + 0.8, (z0 + z1) / 2 - 0.08, x + 0.12, y + 1.2, (z0 + z1) / 2 + 0.08, c);
+}
+/** Chairs round a table at x, z: two along each side that is `along` long. */
+function seats(h: Half, x: number, y: number, z: number, along: number, c = '#3d2b22') {
+  for (const i of [-1, 1]) for (const j of along > 1.6 ? [-along / 4, along / 4] : [0]) h.box(x + j - 0.22, y, z + i * 0.95 - 0.22, x + j + 0.22, y + 0.9, z + i * 0.95 + 0.22, c);
+}
+/** A table with a cloth, and chairs round it. */
+function table(h: Half, x: number, y: number, z: number, w: number, d: number, c: string, cloth?: string) {
+  h.box(x - w / 2, y, z - d / 2, x + w / 2, y + 0.76, z + d / 2, c);
+  if (cloth) h.deco(x - w / 2 - 0.05, y + 0.6, z - d / 2 - 0.05, x + w / 2 + 0.05, y + 0.77, z + d / 2 + 0.05, cloth);
+  seats(h, x, y, z, w);
+}
+const BOOKS = ['#8e2f3c', '#2f6b55', '#2c3f6e', '#c08a2a', '#5a4a6e', '#e8d9b5'];
+
+/** A suite of two rooms, 9 wide: a sitting room by the door and a bedroom with its own bathroom behind. */
+function suite(h: Half, x0: number, x1: number, door0: number, back: number, y: number, f: number, n: number) {
+  const r = inRoom(h, x0, x1, door0, back, y), wall = WALL[f], split = 4.6, c = (x0 + x1) / 2;
+  h.finish(x0 + 0.15, r.z(0.15), x1 - 0.15, r.z(r.d - 0.15), y, ROOM_FLOOR[n % 3]);
+  h.wallX(r.z(split), x0 + 0.15, x1 - 0.15, y, [[x1 - 3.3, 1.2]], wall, 2.8, 0.15);
+  // The sitting room: a sofa, a low table, an armchair and a television.
+  r.box(x1 - 1.0, 0.9, x1 - 0.2, 3.5, 0, 0.75, '#5a4a6e');
+  r.box(x1 - 2.4, 1.4, x1 - 1.5, 3.0, 0, 0.4, '#7a5236');
+  r.box(x0 + 1.2, 3.3, x0 + 2.05, 4.15, 0, 0.8, THROW[n % 4]);
+  r.box(x0 + 0.15, 1.9, x0 + 0.55, 3.6, 0, 0.6, TRIM); r.deco(x0 + 0.55, 2.1, x0 + 0.58, 3.4, 0.9, 1.6, '#22252b');
+  r.deco(x0 + 1.4, 1.1, x1 - 1.3, 3.8, 0.02, 0.05, ['#a65d4e', '#5d7da6', '#6f8f5a'][n % 3]);
+  h.lamp(c, y + 2.6, r.z(2.3), 5);
+  // The bedroom: the bed to the back wall, a wardrobe, and the bathroom in the corner.
+  const u1 = r.d - 0.15, u0 = u1 - 2.1, bc = c - 0.5;
+  bed(r, [bc], 2, u0, u1, n, f);
+  for (const nx of [bc - 1.35, bc + 1.35]) nightstand(r, nx, u1);
+  r.box(x0 + 0.15, split + 0.4, x0 + 0.8, split + 2.2, 0, 2.1, '#7a5236');
+  r.deco(bc - 0.7, u1 - 0.03, bc + 0.7, u1 - 0.01, 1.5, 2.3, ['#5c8fa8', '#c97b4b', '#6f9a5a', '#a46aa0'][n % 4]);
+  const bx = x1 - 2.4;
+  h.wallZ(bx, r.z(split + 0.075), r.z(r.d - 0.15), y, [[r.z(split + 1.4), 1]], wall, 2.8, 0.15);
+  h.finish(bx + 0.08, r.z(split + 0.1), x1 - 0.15, r.z(r.d - 0.15), y + 0.02, '#e6eef0');
+  r.box(x1 - 0.95, r.d - 2.1, x1 - 0.2, r.d - 0.2, 0, 0.55, '#f7f7f4'); r.deco(x1 - 0.85, r.d - 2.0, x1 - 0.3, r.d - 0.3, 0.5, 0.56, '#9fc4d6');
+  r.box(x1 - 0.65, split + 0.3, x1 - 0.2, split + 0.8, 0, 0.45, '#f7f7f4');
+  h.lamp(bc, y + 2.6, r.z((split + r.d) / 2), 5);
+  doorway(r, x0);
+}
+
+/** The first floor: guest rooms, nine to a side north and south, and eight more back to back in the middle of the wing. */
+function guestFloor(h: Half, y: number) {
+  const f = 1, wall = WALL[f];
+  const xs = [-47.6, -40, -35, -30, -25, -20, -15, -10, -5, 0];
+  for (const [d, back] of [[-12, -21.8], [12, 21.8]]) {
+    h.wallX(d, -47.6, 0, y, xs.slice(0, -1).map((x): [number, number] => [x + 1.1, 1.2]), wall);
+    for (let i = 0; i < xs.length - 1; i++) {
+      const a = xs[i], b = xs[i + 1];
+      bedroom(h, a, b, d, back, y, f, i + 3 + (d > 0 ? 7 : 0));
+      // Every other pair of rooms has a door between.
+      if (i >= 1 && i < xs.length - 2) h.wallZ(b, d, back, y, i % 2 === 1 ? [[(d + back) / 2 + Math.sign(back) * 2, 1]] : [], wall);
+    }
+    h.wallZ(-40, d, back, y, [], wall);
+  }
+  h.wallZ(-45, -9, 9, y, [], wall);
+  for (const [xa, xb] of [[-45, -39], [-39, -33], [-27, -20], [-20, -14]]) {
+    bedroom(h, xa, xb, -9, 0, y, f, xa + f);
+    bedroom(h, xa, xb, 9, 0, y, f, xa + f + 5);
+  }
+  h.wallX(-9, -45, -33, y, [[-43.9, 1.2], [-37.9, 1.2]], wall); h.wallX(9, -45, -33, y, [[-43.9, 1.2], [-37.9, 1.2]], wall);
+  h.wallX(-9, -27, -14, y, [[-25.9, 1.2], [-18.9, 1.2]], wall); h.wallX(9, -27, -14, y, [[-25.9, 1.2], [-18.9, 1.2]], wall);
+  for (const x of [-39, -20, -14]) h.wallZ(x, -9, 9, y, [], wall);
+  h.wallX(0, -45, -39, y, [], wall); h.wallX(0, -39, -33, y, [], wall); h.wallX(0, -27, -20, y, [], wall); h.wallX(0, -20, -14, y, [], wall);
+  for (const x of [-35.5, -23]) { sideTable(h, x, y, -9.43, -9.15, '#c8312c'); sideTable(h, x, y, 9.15, 9.43, '#c8312c'); }
+}
+
+/** The second floor: suites and a library to the north, a spa with a pool in the middle of the wing, and family rooms to the south. */
+function spaFloor(h: Half, y: number) {
+  const f = 2, wall = WALL[f];
+  // North: the corner suite, three suites of two rooms, and the library, which runs across the middle to the other side's.
+  h.wallX(-12, -47.6, 0, y, [[-46.5, 1.2], [-38.9, 1.2], [-29.9, 1.2], [-20.9, 1.2], [-12.2, 1.6], [-3, 1.6]], wall);
+  bedroom(h, -47.6, -40, -12, -21.8, y, f, 1);
+  for (const [i, [a, b]] of [[-40, -31], [-31, -22], [-22, -14]].entries()) suite(h, a, b, -12, -21.8, y, f, i + 2);
+  for (const x of [-40, -31, -22, -14]) h.wallZ(x, -12, -21.8, y, [], wall);
+  h.finish(-13.85, -21.6, 0, -12.15, y, '#6b4a33');
+  for (const [i, x] of [-12.6, -10.1, -7.6, -5.1].entries()) {
+    // Bookcases in rows from the back wall, books on both faces.
+    h.box(x - 0.3, y, -21.45, x + 0.3, y + 2.2, -17.2, '#5b3a26');
+    for (const [j, yy] of [0.15, 0.65, 1.15, 1.65].entries()) for (const e of [-1, 1]) h.deco(x + e * 0.3, y + yy, -21.3, x + e * 0.33, y + yy + 0.35, -17.35, BOOKS[(i + j * 2 + (e > 0 ? 3 : 0)) % BOOKS.length]);
+  }
+  table(h, -9.5, y, -14.8, 3, 1.1, '#7a5236');
+  for (const x of [-11, -8]) h.deco(x - 0.12, y + 0.76, -14.9, x + 0.12, y + 1.2, -14.7, '#2f6b55', true);
+  for (const x of [-4.6, -2.2]) h.box(x - 0.45, y, -15.6, x + 0.45, y + 0.8, -14.7, '#2f6b55');
+  h.box(-3.8, y, -14.2, -3.0, y + 0.45, -13.4, '#7a5236');
+  h.deco(-3.5, y, -20.5, 0, y + 0.04, -16, '#8e2f3c');
+  // A fireplace in the middle of the back wall.
+  h.box(-1.4, y, -21.6, 0, y + 1.4, -21.0, '#d9d2c4'); h.deco(-0.9, y + 0.1, -21.02, 0, y + 0.7, -20.98, '#ff8a3c', true);
+  h.deco(-1.6, y + 1.4, -21.6, 0, y + 1.5, -20.9, TRIM);
+  for (const [x, z] of [[-11, -19], [-6.3, -19], [-9.5, -14.5], [-2.5, -18]]) h.lamp(x, y + 2.6, z, 5);
+  // South: family rooms, wider than the first floor's, some with two beds.
+  const xs = [-47.6, -41, -34.5, -28, -21.5, -15, -7.5, 0];
+  h.wallX(12, -47.6, 0, y, xs.slice(0, -1).map((x): [number, number] => [x + 1.1, 1.2]), wall);
+  for (let i = 0; i < xs.length - 1; i++) {
+    bedroom(h, xs[i], xs[i + 1], 12, 21.8, y, f, i + 5, i % 2 === 0);
+    if (i < xs.length - 2) h.wallZ(xs[i + 1], 12, 21.8, y, [], wall);
+  }
+  // The spa, in the middle of the wing: a sauna and a massage room to the north, the changing room to the south, its door from the cross hallway.
+  h.wallZ(-45, -9, 9, y, [[4.5, 1.4]], wall);
+  h.wallX(-9, -45, -33, y, [[-42, 1.2], [-36, 1.2]], wall); h.wallX(0, -45, -33, y, [], wall); h.wallZ(-39, -9, 0, y, [], wall);
+  h.wallX(9, -45, -33, y, [[-36, 1.4]], wall);
+  h.finish(-44.85, -8.85, -39.15, -0.15, y, '#b07a44');
+  h.box(-44.85, y, -2.2, -39.15, y + 0.45, -1.2, '#c9955a'); h.box(-44.85, y, -1.2, -39.15, y + 0.9, -0.15, '#c9955a');
+  h.box(-44.85, y, -6, -44.0, y + 0.45, -2.2, '#c9955a');
+  h.box(-40.2, y, -7.4, -39.3, y + 0.8, -6.5, '#3d4048'); h.deco(-40.1, y + 0.8, -7.3, -39.4, y + 0.95, -6.6, '#ff8a3c', true);
+  h.lamp(-42, y + 2.4, -4.5, 4);
+  h.finish(-38.85, -8.85, -33.15, -0.15, y, '#d8cbb5');
+  for (const x of [-37.4, -34.8]) { h.box(x - 0.4, y, -5.8, x + 0.4, y + 0.75, -3.8, '#f2efe8'); h.deco(x - 0.35, y + 0.75, -5.75, x + 0.35, y + 0.8, -5.2, '#9fc4d6'); }
+  h.box(-38.85, y, -1.0, -36.5, y + 1.6, -0.15, '#7a5236'); h.box(-33.85, y, -1.2, -33.15, y + 1.2, -0.4, '#3f9148');
+  h.lamp(-36, y + 2.6, -4.5, 5);
+  h.finish(-44.85, 0.15, -33.15, 8.85, y, '#c9d6d3');
+  for (let x = -43.5; x <= -34.5; x += 1) { h.box(x - 0.48, y, 0.15, x + 0.48, y + 1.9, 0.7, '#6d9a8c'); h.deco(x - 0.1, y + 1.0, 0.7, x + 0.1, y + 1.1, 0.73, BRASS); }
+  for (const x of [-41.5, -37]) h.box(x - 1.2, y, 3.8, x + 1.2, y + 0.45, 4.3, '#a96f38');
+  for (const z of [6.5, 8]) h.deco(-34, y + 1.9, z - 0.3, -33.2, y + 2.1, z + 0.3, '#c0c4cc');
+  for (const x of [-42, -36]) h.lamp(x, y + 2.6, 4.5, 5);
+  // The pool hall: tiles, a pool with a low edge, and loungers, open to the gallery.
+  h.wallX(-9, -27, -14, y, [[-24.5, 1.6], [-16.5, 1.6]], wall); h.wallX(9, -27, -14, y, [[-24.5, 1.6], [-16.5, 1.6]], wall);
+  h.wallZ(-14, -9, 9, y, [[-5.5, 2.4, 2.6], [5.5, 2.4, 2.6]], wall);
+  h.finish(-26.85, -8.85, -14.15, 8.85, y, '#e6eef0');
+  h.box(-24, y, -6, -17, y + 0.3, -5.7, '#f4f4f0'); h.box(-24, y, 5.7, -17, y + 0.3, 6, '#f4f4f0');
+  h.box(-24, y, -5.7, -23.7, y + 0.3, 5.7, '#f4f4f0'); h.box(-17.3, y, -5.7, -17, y + 0.3, 5.7, '#f4f4f0');
+  h.deco(-23.7, y + 0.02, -5.7, -17.3, y + 0.24, 5.7, '#3fa7d6');
+  for (const x of [-21.8, -19.2]) h.deco(x - 0.05, y + 0.24, -5.5, x + 0.05, y + 0.25, 5.5, '#e6eef0');
+  for (const z of [-6.8, -3.6, 3.6, 6.8]) { h.box(-26.6, y, z - 0.4, -24.9, y + 0.35, z + 0.4, '#f4f4f0'); h.box(-26.6, y + 0.35, z - 0.4, -26.2, y + 0.8, z + 0.4, '#f4f4f0'); }
+  for (const z of [-7.6, 7.6]) h.box(-15.2, y, z - 0.5, -14.3, y + 1.4, z + 0.5, '#3f9148');
+  h.box(-15.0, y, -1.5, -14.3, y + 1.0, 1.5, '#cfe4ee');
+  for (const [x, z] of [[-20.5, -3], [-20.5, 3], [-25.5, 0], [-20.5, -7.5], [-20.5, 7.5]]) h.lamp(x, y + 2.6, z, 5);
+}
+
+/** The third floor: a ballroom and a cocktail bar to the north, meeting rooms and an open foyer in the middle of the wing, and conference rooms and a games room to the south. */
+function eventFloor(h: Half, y: number) {
+  const f = 3, wall = WALL[f];
+  // North: a store room in the corner, the ballroom, and the cocktail bar across the middle.
+  h.wallX(-12, -47.6, 0, y, [[-46.5, 1.2], [-36, 2], [-27, 2], [-18, 2], [-12, 1.8], [-4, 1.8]], wall);
+  for (const x of [-40, -14]) h.wallZ(x, -12, -21.8, y, [], wall);
+  h.finish(-47.45, -21.6, -40.15, -12.15, y, '#9a9ca1');
+  h.box(-47.45, y, -21.45, -46.6, y + 2, -14.5, STEEL);
+  for (const yy of [0.5, 1.2]) for (let z = -21; z < -15; z += 1.2) h.deco(-46.6, y + yy, z, -46.55, y + yy + 0.4, z + 0.8, ['#e8d9b5', '#f2f0ea', '#c9b48a'][Math.abs(Math.round(z)) % 3]);
+  for (const x of [-44.5, -42.5]) h.box(x - 0.55, y, -19.4, x + 0.55, y + 1.0, -18.2, '#c0c4cc');
+  for (let i = 0; i < 4; i++) h.box(-41.6, y + i * 0.45, -16, -40.6, y + i * 0.45 + 0.4, -15, '#c9a24a');
+  h.lamp(-44, y + 2.6, -17, 4);
+  h.finish(-39.85, -21.6, -14.15, -12.15, y, '#9a6b3f');
+  h.deco(-30, y + 0.02, -20.5, -23.5, y + 0.04, -14, '#d6b77a');
+  for (let x = -30; x < -23.5; x += 1.3) for (let z = -20.5; z < -14; z += 1.3) if ((Math.round((x + 30) / 1.3) + Math.round((z + 20.5) / 1.3)) % 2) h.deco(x, y + 0.04, z, x + 1.3, y + 0.05, z + 1.3, '#b8913a');
+  // The stage at the west end, a curtain behind it and a piano on it.
+  h.box(-39.85, y, -21.45, -37.2, y + 0.5, -13.8, '#5b3a26');
+  h.deco(-39.85, y + 0.5, -21.2, -39.8, y + 2.9, -14, '#8e2f3c');
+  h.box(-39.5, y + 0.5, -20.6, -38.2, y + 1.5, -19.0, '#22252b');
+  for (const [x, z] of [[-33.5, -19.5], [-33.5, -15.5], [-20.2, -19.5], [-20.2, -15.5], [-16.8, -19.5], [-16.8, -15.5]]) table(h, x, y, z, 1.3, 1.3, '#7a5236', '#f4ecd6');
+  for (const [x, z] of [[-34, -17], [-26.75, -17.3], [-19, -17]]) { h.lamp(x, y + 2.6, z, 6); h.deco(x - 0.6, y + 2.75, z - 0.6, x + 0.6, y + 2.8, z + 0.6, GOLD); }
+  h.finish(-13.85, -21.6, 0, -12.15, y, '#2d3142');
+  h.box(-5, y, -19, 0, y + 1.1, -18.3, '#5b3a26'); h.box(-5.7, y, -20.4, -5, y + 1.1, -18.3, '#5b3a26'); h.deco(-5.8, y + 1.1, -20.5, 0, y + 1.16, -18.2, MARBLE[1]);
+  for (const yy of [1.2, 1.7]) h.deco(-4.5, y + yy, -21.6, 0, y + yy + 0.05, -21.25, '#ffd36a', true);
+  for (let x = -4.2; x < 0; x += 0.45) h.deco(x - 0.08, y + 1.25, -21.5, x + 0.08, y + 1.55, -21.3, ['#2f6b55', '#c8312c', '#e8c547', '#5a4a6e'][Math.round(-x / 0.45) % 4]);
+  for (let x = -4.4; x < 0; x += 1.1) h.box(x - 0.2, y, -17.9, x + 0.2, y + 0.75, -17.5, '#c9a24a');
+  for (const z of [-20.2, -16.4]) { h.box(-13.85, y, z - 1, -13.2, y + 1.0, z + 1, '#6e2b33'); h.box(-12.9, y, z - 0.5, -12.1, y + 0.76, z + 0.5, '#5b3a26'); }
+  for (const z of [-20, -15.2]) { h.box(-9.3, y, z - 0.35, -8.6, y + 1.1, z + 0.35, '#5b3a26'); }
+  for (const [x, z] of [[-11, -18], [-3, -15], [-3, -20.5], [-8, -14]]) h.lamp(x, y + 2.6, z, 5);
+  // The middle of the wing: two meeting rooms by the cross hallway, then an open foyer from hallway to hallway.
+  h.wallZ(-45, -9, 9, y, [], wall);
+  h.wallX(-9, -45, -33, y, [[-39, 1.4]], wall); h.wallX(0, -45, -33, y, [], wall); h.wallX(9, -45, -33, y, [[-39, 1.4]], wall);
+  for (const s of [-1, 1]) {
+    h.finish(-44.85, s * 0.15, -33.15, s * 8.85, y, '#5d6b7a');
+    table(h, -39, y, s * 4.5, 6, 1.2, '#7a5236');
+    h.deco(-44.85, y + 0.9, s * 2.5, -44.8, y + 2.2, s * 6.5, '#22252b');
+    h.lamp(-39, y + 2.6, s * 4.5, 6);
+  }
+  h.wallZ(-14, -9, 9, y, [[-4, 3, 2.6], [4, 3, 2.6]], wall);
+  h.finish(-26.85, -9, -14.15, 9, y, carpet3);
+  h.deco(-24, y + 0.02, -5, -17, y + 0.04, 5, '#c9a24a');
+  for (const x of [-23.5, -17.5]) for (const z of [-5.5, 5.5]) h.box(x - 0.35, y, z - 0.35, x + 0.35, y + 3, z + 0.35, '#d8cfbf');
+  for (const z of [-1.7, 1.7]) h.box(-22, y, z - 0.45, -19, y + 0.75, z + 0.45, '#2c3f6e');
+  h.box(-21, y, -0.6, -20, y + 0.4, 0.6, '#7a5236');
+  h.box(-26.85, y, -6, -26.1, y + 1.1, -2, '#5b3a26'); h.deco(-26.9, y + 1.1, -6.05, -26.05, y + 1.15, -1.95, MARBLE[1]);
+  for (const z of [-8.2, 8.2]) h.box(-15, y, z - 0.45, -14.3, y + 1.4, z + 0.45, '#3f9148');
+  for (const [x, z] of [[-20.5, -6], [-20.5, 0], [-20.5, 6], [-25, 4]]) h.lamp(x, y + 2.6, z, 6);
+  // South: three conference rooms and a games room across the middle.
+  h.wallX(12, -47.6, 0, y, [[-46.2, 1.4], [-34.6, 1.4], [-23.6, 1.4], [-12, 1.8], [-4, 1.8]], wall);
+  for (const x of [-36, -25, -14]) h.wallZ(x, 12, 21.8, y, [], wall);
+  for (const [a, b] of [[-47.6, -36], [-36, -25], [-25, -14]]) {
+    const c = (a + b) / 2;
+    h.finish(a + 0.15, 12.15, b - 0.15, 21.6, y, '#4f5b78');
+    table(h, c, y, 17.2, b - a - 4.5, 1.4, '#5b3a26');
+    h.deco(c - 2, y + 0.9, 21.55, c + 2, y + 2.2, 21.6, '#f4f4f0');
+    h.box(b - 1.0, y, 13.5, b - 0.2, y + 1.0, 14.5, '#e9edf0');
+    for (const x of [c - 2, c + 2]) h.lamp(x, y + 2.6, 17.2, 5);
+  }
+  h.finish(-13.85, 12.15, 0, 21.6, y, '#3b414c');
+  for (const x of [-10, -4]) {
+    h.box(x - 1.3, y, 15.8, x + 1.3, y + 0.8, 17.2, '#5b3a26'); h.deco(x - 1.15, y + 0.8, 15.95, x + 1.15, y + 0.83, 17.05, '#2f6b55');
+    h.lamp(x, y + 2.6, 16.5, 5);
+  }
+  for (let x = -13.2; x < -5; x += 1.3) { h.box(x - 0.5, y, 20.8, x + 0.5, y + 1.8, 21.45, '#22252b'); h.deco(x - 0.35, y + 1.1, 20.76, x + 0.35, y + 1.55, 20.8, ['#7cd0f0', '#ff5a3c', '#e8c547', '#8bd35a'][Math.round(-x / 1.3) % 4], true); }
+  h.box(-2.6, y, 19.8, 0, y + 0.76, 21.2, '#2f7de0'); h.deco(-2.6, y + 0.76, 20.46, 0, y + 0.9, 20.54, '#f4f4f0');
+  h.box(-13.85, y, 13.5, -13.1, y + 0.8, 15.5, '#5a4a6e');
+  h.lamp(-9, y + 2.6, 20, 5);
+}
+
+const carpet3 = '#3a4a6e';
+const FLOORS = [guestFloor, spaFloor, eventFloor];
 
 function half(k: Kit, sx: 1 | -1, team: 0 | 1) {
   const h = new Half(k, sx), T = TEAM[team];
@@ -190,8 +405,8 @@ function half(k: Kit, sx: 1 | -1, team: 0 | 1) {
   const G = 0;
   // Hallways round the wing, the cross hallway at its end, and the spawn room in its middle.
   h.finish(-47.6, -12, -14, -9, G, CARPET[0]); h.finish(-47.6, 9, -14, 12, G, CARPET[0]); h.finish(-47.6, -9, -45, 9, G, CARPET[0]);
-  h.wallX(-12, -47.6, 0, G, [[-42, 1.6], [-32, 1.6], [-20, 1.6], [-10, 2.4, 2.6]]);
-  h.wallX(12, -47.6, 0, G, [[-42, 1.6], [-32, 1.6], [-20, 1.6], [-10, 2.4, 2.6]]);
+  h.wallX(-12, -47.6, 0, G, [[-42, 1.6], [-32, 2], [-20, 1.6], [-10, 2.4, 2.6]]);
+  h.wallX(12, -47.6, 0, G, [[-42, 1.6], [-32, 2], [-20, 1.6], [-10, 2.4, 2.6]]);
   h.wallX(-9, -45, -33, G, [[-41.5, 1.8]]); h.wallX(9, -45, -33, G, [[-41.5, 1.8]]);
   h.wallX(-9, -27, -14, G, [[-20, 2]]); h.wallX(9, -27, -14, G, [[-20, 2]]);
   h.wallZ(-45, -9, 9, G, [[0, 1.8]]);
@@ -270,45 +485,23 @@ function half(k: Kit, sx: 1 | -1, team: 0 | 1) {
   for (const x of [-37, -25]) { h.sconce(x, G + 2, -11.85, 's'); h.sconce(x, G + 2, 11.85, 'n'); }
   for (const z of [-12, 12]) h.sconce(-7.5, G + 2, z + (z < 0 ? 0.15 : -0.15), z < 0 ? 's' : 'n');
 
-  // ---- The upper floors: rooms along the outside, hallways, rooms in the middle of the wing, and galleries round the atrium.
+  // ---- The upper floors: on each the same hallways round the wing, the stairs and lifts, and galleries round the atrium; the rooms off them are each floor's own.
   for (const f of [1, 2, 3]) {
-    const y = LEVELS[f], wall = WALL[f], carpet = CARPET[f];
+    const y = LEVELS[f], carpet = CARPET[f];
     // The floor, open over the atrium, the lifts, and the flight up to it.
     const flight: Rect = f % 2 === 1 ? [-29, -7, -27, -3] : [-33, -7, -31, -3];
     h.slab(-48, -22, 0, 22, y, CEIL, [[-11, -9, 0, 9], [-33, 1, -27, 4], flight]);
     h.finish(-47.6, -12, 0, -9, y, carpet); h.finish(-47.6, 9, 0, 12, y, carpet); h.finish(-47.6, -9, -45, 9, y, carpet); h.finish(-14, -9, -11, 9, y, carpet);
     for (const z of [-11.95, 11.85]) h.deco(-47.6, y + 0.02, z, 0, y + 0.03, z + 0.1, GOLD);
-    // Bedrooms along the north and south: a corner suite, then eight more to the middle.
-    const xs = [-48, -40, -35, -30, -25, -20, -15, -10, -5, 0];
-    for (const [door, back] of [[-12, -21.8], [12, 21.8]]) {
-      h.wallX(door, -47.6, 0, y, xs.slice(0, -1).map((x, i): [number, number] => [i ? x + 1.1 : -46, 1.2]), wall);
-      for (let i = 0; i < xs.length - 1; i++) {
-        const a = Math.max(xs[i], -47.6), b = xs[i + 1];
-        bedroom(h, a, b, door, back, y, f, i + f * 3 + (door > 0 ? 7 : 0));
-        // Every other pair of rooms has a door between.
-        if (i >= 1 && i < xs.length - 2) h.wallZ(b, door, back, y, i % 2 === 1 ? [[(door + back) / 2 + Math.sign(back) * 2, 1]] : [], wall);
-      }
-      h.wallZ(-40, door, back, y, [], wall);
-    }
-    // Middle of the wing: rooms back to back, and the cross hallway at the end.
-    h.wallZ(-45, -9, 9, y, [], wall);
-    for (const [xa, xb] of [[-45, -39], [-39, -33], [-27, -20], [-20, -14]]) {
-      bedroom(h, xa, xb, -9, 0, y, f, xa + f);
-      bedroom(h, xa, xb, 9, 0, y, f, xa + f + 5);
-    }
-    h.wallX(-9, -45, -33, y, [[-43.9, 1.2], [-37.9, 1.2]], wall); h.wallX(9, -45, -33, y, [[-43.9, 1.2], [-37.9, 1.2]], wall);
-    h.wallX(-9, -27, -14, y, [[-25.9, 1.2], [-18.9, 1.2]], wall); h.wallX(9, -27, -14, y, [[-25.9, 1.2], [-18.9, 1.2]], wall);
-    for (const x of [-39, -20, -14]) h.wallZ(x, -9, 9, y, [], wall);
-    h.wallX(0, -45, -39, y, [], wall); h.wallX(0, -39, -33, y, [], wall); h.wallX(0, -27, -20, y, [], wall); h.wallX(0, -20, -14, y, [], wall);
+    FLOORS[f - 1](h, y);
     // The atrium's edge: a brass railing, open where the grand stairs come up on the first floor and at the glass lift.
     const up = f === 1 ? [[-6.5, 3]] as [number, number][] : [];
     h.rail('x', -5.5, y, -9.06, 11, up); h.rail('x', -5.5, y, 9.06, 11, up);
     h.rail('z', -11.06, y, 0, 18, [[0, 3]]);
-    // Hallway lamps, a side table here and there, and a fire extinguisher by the stairs.
+    // Hallway lamps, a fire extinguisher by the stairs, and night lights.
     for (let x = -45; x <= -3; x += 6) for (const z of [-10.5, 10.5]) h.lamp(x, y + 2.6, z, 5);
     for (const z of [-6, 0, 6]) { h.lamp(-46.3, y + 2.6, z, 5); h.lamp(-12.5, y + 2.6, z, 5); }
-    for (const z of [-9.14, 8.86]) for (const x of [-35.5, -23]) { h.box(x - 0.6, y, z, x + 0.6, y + 0.8, z + 0.28, '#5b3a26'); h.deco(x - 0.12, y + 0.8, z + 0.06, x + 0.12, y + 1.2, z + 0.22, ['#2f6b8f', '#c8312c'][f % 2]); }
-    h.box(-33.6, y, -9.3, -33.25, y + 0.7, -9.14, '#c8312c');
+    h.box(-33.6, y, -9.3, -33.25, y + 0.7, -9.15, '#c8312c');
     for (const x of [-37.5, -22.5]) { h.sconce(x, y + 2, -11.85, 's'); h.sconce(x, y + 2, 11.85, 'n'); }
     h.sconce(-47.6, y + 2, 3, 'e');
   }
@@ -350,9 +543,9 @@ function half(k: Kit, sx: 1 | -1, team: 0 | 1) {
   h.deco(-6.2, 3.5, 24.85, 0, 3.6, 25, GOLD);
 }
 
-/** What stands on x 0 itself: walls between the middle rooms, and the chandelier. Built once. */
+/** What stands on x 0 itself: walls between the middle rooms, where they are bedrooms, and the chandelier. Built once. */
 function middle(k: Kit) {
-  for (const y of LEVELS.slice(1)) for (const [door, back] of [[-12, -21.8], [12, 21.8]]) k.wall('z', 0, (door + back) / 2, Math.abs(back - door) - 0.4, 3, [], WALL[LEVELS.indexOf(y)], y, 0.3, TRIM);
+  for (const [f, bands] of [[1, [-1, 1]], [2, [1]]] as const) for (const s of bands) k.wall('z', 0, s * 16.9, 9.4, 3, [], WALL[f], LEVELS[f], 0.3, TRIM);
   // A chandelier down the atrium, its lights at each floor.
   k.deco(0.06, ROOF - 4.4, 0.06, '#3d4048', 0, 4.4, 0);
   for (const [y, r] of [[8.4, 1.6], [6.2, 1.1], [4.4, 0.7]] as const) {

@@ -637,7 +637,7 @@ test('more people than the other maps fit play on a map with room for them, and 
   assert.ok(G.LARGE.includes(testMatch(paintball, 17, { map: -1 }).m.map));
   const fits = (s: Partial<G.Settings>) => seatsFor(G.INFO, { ...G.defaults(), ...s });
   for (const map of G.LARGE) assert.equal(fits({ map }), 24); assert.equal(fits({ map: -1 }), 24);
-  assert.equal(fits({ map: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], teams: 0 }), 8);
+  assert.equal(fits({ map: 0 }), 16); assert.equal(fits({ map: 0, teams: 0 }), 8); assert.equal(fits({ map: G.LARGE[1], teams: 0 }), 8);
   const hotel = G.MAP_NAMES.indexOf('Grand Hotel');
   assert.equal(fits({ map: hotel }), 16); assert.equal(fits({ map: hotel, teams: 0 }), 8);
 });

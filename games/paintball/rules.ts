@@ -8,12 +8,10 @@ import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Midtown', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Grand Hotel'];
 /** Which of them are for large teams. */
 export const LARGE = [3, 5, 6, 7];
-/** How many may play. Only a large map has room for more, and without teams there are only so many colours. */
-export const MOST = 8, MOST_LARGE = 24;
-/** Maps not large that seat more than MOST with teams, and how many. */
-const ROOMY: Record<number, number> = { 8: 16 };
+/** How many may play. Without teams there are only so many colours; with teams a map seats MOST_TEAMS, or MOST_LARGE if it is large. */
+export const MOST = 8, MOST_TEAMS = 16, MOST_LARGE = 24;
 /** How many each map seats with teams, in the order of MAP_NAMES. */
-export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : ROOMY[i] ?? MOST);
+export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : MOST_TEAMS);
 export const SETTINGS = {
   /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
   mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },

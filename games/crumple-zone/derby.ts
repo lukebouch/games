@@ -389,9 +389,9 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       // Round the car rather than through it: follow the angle and the distance separately.
       const ca = Math.atan2(cam.y - p.y, cam.x - p.x), wa = Math.atan2(want.y - p.y, want.x - p.x), dist = Math.hypot(cam.x - p.x, cam.y - p.y);
       const na = cut ? wa : ca + angle(wa - ca) * kk, nd = cut ? BACK : dist + (BACK - dist) * kk;
-      // Never behind a wall: come in front of it, and up a little to see over.
+      // Never behind a wall: come in front of it, and up to look down over the car.
       const room = clear(p.x, p.y, Math.cos(na), Math.sin(na), nd);
-      cam.x = p.x + Math.cos(na) * room; cam.y = p.y + Math.sin(na) * room; cam.z += (want.z + (nd - room) * 0.35 - cam.z) * (cut ? 1 : kk);
+      cam.x = p.x + Math.cos(na) * room; cam.y = p.y + Math.sin(na) * room; cam.z += (want.z + (nd - room) * 0.6 - cam.z) * (cut ? 1 : kk);
       const lead = clamp(fwd, -4, 12) * 0.25, lx = p.x + Math.cos(p.h + (looking ? Math.PI : 0)) * (2 + lead), ly = p.y + Math.sin(p.h + (looking ? Math.PI : 0)) * (2 + lead);
       const lk = cut ? 1 : 1 - Math.exp(-dt * 8);
       cam.lx += (lx - cam.lx) * lk; cam.ly += (ly - cam.ly) * lk; cam.lz = p.z + 1.1;
@@ -412,7 +412,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       const ex = g.bx - g.ax, ey = g.by - g.ay, den = dx * ey - dy * ex;
       if (Math.abs(den) < 1e-9) continue;
       const t = ((g.ax - x) * ey - (g.ay - y) * ex) / den, u = ((g.ax - x) * dy - (g.ay - y) * dx) / den;
-      if (t > 0 && t < best + 0.8 && u >= 0 && u <= 1) best = Math.min(best, Math.max(2.5, t - 0.8));
+      if (t > 0 && t < best + 0.8 && u >= 0 && u <= 1) best = Math.min(best, Math.max(0.3, t - 0.8)); // with its back to a wall, from nearly overhead rather than from over it
     }
     return best;
   }

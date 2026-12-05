@@ -148,7 +148,7 @@ test('grenades, sentries and robots have no lag, whatever their owner says', () 
   }
   const s = setup({ fill: 1, skill: 2 }); s.play(); s.go(MOST_REWIND, {}, 200);
   s.put(s.p, 0, 0); s.put(s.q, 5, 0);
-  s.m.sentries.push({ id: 901, by: s.p.id, x: 0, y: 0, z: 1, yaw: E, aim: E, pitch: 0, cool: 0, left: G.SENTRY_LIFE });
+  s.m.sentries.push({ id: 901, by: s.p.id, x: 0, y: 0, z: 1, yaw: E, aim: E, pitch: 0, cool: 0, hp: G.SENTRY_HP });
   let shots = 0;
   for (let i = 0; i < 60; i++) { s.go(MOST_REWIND); s.q.alive = true; s.q.shield = 0; for (const b of s.m.balls) if (b.view.sentry) { shots++; assert.equal(b.rewind, REWIND); } }
   assert.ok(shots > 0);

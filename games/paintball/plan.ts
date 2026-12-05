@@ -5,7 +5,7 @@ import { cast, inZone, lieAt, sees, segment, type World } from './world.ts';
 import { newBody, type Body } from './physics.ts';
 import { nodeAt, type Guide } from './nav.ts';
 import { placeFor } from './gear.ts';
-import { clamp } from '../../kit/math.ts';
+import { angle as spin, clamp } from '../../kit/math.ts';
 import type { Mood, Temper } from './temper.ts';
 
 type Spot = { x: number; y: number; z: number };
@@ -143,9 +143,54 @@ export function overlook(g: Guide, may: ((x: number, z: number) => boolean) | nu
 export function flank(g: Guide, b: Body, to: Spot, side: number, rnd: () => number): number {
   const dx = to.x - b.x, dz = to.z - b.z, d = Math.hypot(dx, dz), w = g.nav.world;
   if (d < 12) return -1;
-  for (const s of [side, -side]) {
-    const k = (0.35 + rnd() * 0.25) * s, x = clamp(b.x + dx / 2 - dz * k, -w.w / 2 + 2, w.w / 2 - 2), z = clamp(b.z + dz / 2 + dx * k, -w.d / 2 + 2, w.d / 2 - 2), i = nodeAt(g.nav, x, b.y - lieAt(w, b.x, b.z) + lieAt(w, x, z), z, 3);
+  // As wide as chance has it, or if there is nowhere to go there (a lake, a hillside), less wide, or wider.
+  for (const s of [side, -side]) for (const f of [1, 0.7, 0.5, 1.3]) {
+    const k = (0.35 + rnd() * 0.25) * f * s, x = clamp(b.x + dx / 2 - dz * k, -w.w / 2 + 2, w.w / 2 - 2), z = clamp(b.z + dz / 2 + dx * k, -w.d / 2 + 2, w.d / 2 - 2), i = nodeAt(g.nav, x, b.y - lieAt(w, b.x, b.z) + lieAt(w, x, z), z, 3);
     if (i >= 0 && g.good[i]) return i;
   }
   return -1;
+}
+
+/** Where a sentry watches: ahead along the middle of its arc and a little either side, near and far. */
+const LOOKS = [5, 9, 13, 17].flatMap(d => [-0.25, 0, 0.25].map(a => ({ d, a })));
+/**
+ * Where to put a sentry down and which way to face it: somewhere near enough to walk to soon that looks onto where the other side has lately been seen most,
+ * or onto `must` (their own flag, say) that the other side has to come to. Only where `may` allows one, and where there is room and floor for it.
+ * Each place is weighed by what its arc sees of `busy`, the most likely few ways first, so only a few looks each. Null if nowhere does better than `least`.
+ */
+export function post(g: Guide, b: Body, busy: (x: number, z: number) => number, must: Spot[], may: (x: number, z: number) => boolean, rnd: () => number, least = 1): { node: number; yaw: number } | null {
+  const n = g.nav, w = n.world, l = [...g.ground, ...g.up], tries: number[] = [];
+  // Within a walk of where they are, and about anywhere that has to be watched.
+  for (let i = 0; i < 300 && tries.length < 28; i++) { const j = l[Math.floor(rnd() * l.length)]; if (Math.hypot(n.x[j] - b.x, n.z[j] - b.z) < 45) tries.push(j); }
+  for (const s of must) for (let i = 0; i < 12; i++) {
+    const a = rnd() * 6.283, d = 6 + rnd() * 9, j = nodeAt(n, s.x + Math.cos(a) * d, s.y, s.z + Math.sin(a) * d, 2);
+    if (j >= 0 && g.good[j]) tries.push(j);
+  }
+  let best: { node: number; yaw: number } | null = null, top = least;
+  for (const j of tries) {
+    const x = n.x[j], y = n.y[j], z = n.z[j], eye = y + 0.85;
+    // Rough first, by how much has been seen about each way, then only the likeliest looked along.
+    const ways = Array.from({ length: 12 }, (_, k) => {
+      const yaw = k * Math.PI / 6;
+      let s = 0;
+      for (const o of LOOKS) s += busy(x - Math.sin(yaw + o.a) * o.d, z - Math.cos(yaw + o.a) * o.d);
+      for (const m of must) { const d = Math.hypot(m.x - x, m.z - z); if (d < G.SENTRY_RANGE && Math.abs(spin(Math.atan2(x - m.x, z - m.z) - yaw)) < G.SENTRY_ARC) s += 6; }
+      return { yaw, s };
+    }).sort((p, q) => q.s - p.s).slice(0, 3);
+    for (const { yaw } of ways) {
+      let s = 0;
+      for (const o of LOOKS) {
+        const px = x - Math.sin(yaw + o.a) * o.d, pz = z - Math.cos(yaw + o.a) * o.d, v = busy(px, pz);
+        if (v > 0.05 && sees(w, x, eye, z, px, lieAt(w, px, pz) + 1, pz)) s += v;
+      }
+      for (const m of must) { const d = Math.hypot(m.x - x, m.z - z); if (d < G.SENTRY_RANGE && Math.abs(spin(Math.atan2(x - m.x, z - m.z) - yaw)) < G.SENTRY_ARC && sees(w, x, eye, z, m.x, m.y + 1, m.z)) s += 6; }
+      // A long walk there is time the sentry isn't watching.
+      s -= 0.03 * Math.hypot(x - b.x, z - b.z);
+      if (s <= top) continue;
+      const at = placeFor(w, { ...newBody(x, y, z), ground: true }, yaw);
+      if (!at || !may(at.x, at.z)) continue;
+      top = s; best = { node: j, yaw };
+    }
+  }
+  return best;
 }

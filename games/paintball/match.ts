@@ -11,7 +11,7 @@ import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, inZone, isLarge, type World } from './world.ts';
+import { baseAt, inZone, isLarge, sees, type World } from './world.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import './music.ts';
 import { read, type Input } from './wire.ts';
@@ -292,7 +292,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     } else if (item === G.SENTRY && p.sentries) {
       const s = Gear.placeFor(this.world, p.body, k.yaw);
       if (!s || Gear.crowded(this.world, p.team, s.x, s.z, this.sentries.filter(o => o.by === p.id || this.teams && this.find(o.by)!.team === p.team))) return;
-      this.sentries.push({ id: ++this.gearId, by: p.id, ...s, yaw: k.yaw, aim: k.yaw, pitch: 0, cool: G.SENTRY_FIRE, left: G.SENTRY_LIFE });
+      const mine = this.sentries.filter(o => o.by === p.id);
+      if (mine.length >= G.SENTRY_MOST) this.sentries = this.sentries.filter(o => o !== mine[0]);
+      this.sentries.push({ id: ++this.gearId, by: p.id, ...s, yaw: k.yaw, aim: k.yaw, pitch: 0, cool: G.SENTRY_FIRE, hp: G.SENTRY_HP });
       p.sentries--; p.shield = 0; p.busy = G.USE_TICKS;
       this.say({ e: 'placed', by: p.id, at: at(s) });
     }
@@ -375,9 +377,17 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** Elimination is over when one side is left, or none, or with nobody to play against, when they are out too. */
   private decided() { const n = this.standing().size; return n === 0 || n === 1 && !this.roam; }
 
+  /** Whether paint of `p`'s does a sentry harm: anyone's but its owner's side's. */
+  private against(p: Player, s: Gear.Sentry) { const o = this.find(s.by); return s.by !== p.id && !(this.teams && o && o.team === p.team); }
+  /** A sentry takes `n` hits from `by`, and breaks once it has had all it can take. */
+  private dent(s: Gear.Sentry, by: number, n: number) {
+    s.hp -= n;
+    if (s.hp > 0) return;
+    this.sentries = this.sentries.filter(o => o !== s);
+    this.say({ e: 'wreck', of: s.by, by, at: [K.mm(s.x), K.mm(s.y), K.mm(s.z)] });
+  }
   private foes(p: Player, o: Player) { return o.alive && o !== p && !(this.teams && o.team === p.team); }
   private guard(shots: Flying[]) {
-    this.sentries = this.sentries.filter(s => --s.left > 0);
     for (const s of this.sentries) {
       const p = this.find(s.by)!;
       if (!Gear.stepSentry(this.world, s, this.players.filter(o => this.foes(p, o) && !o.shield && !this.safe(o)).map(o => o.body))) continue;
@@ -396,6 +406,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         const s = ago(o.trail, REWIND);
         if (s && o !== p && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s))) this.strike({ b: ++this.ballId, by: p.id, team: p.team, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
       }
+      for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < G.BLAST && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
     }
   }
   private mark(paint: K.Paint, quiet = false) {
@@ -408,7 +419,19 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const b of this.balls) {
       // A trail is only of this life, so there is nowhere earlier to be hit.
       const targets = this.players.filter(p => p.alive && p.id !== b.view.by).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
-      const hit = P.stepBall(this.world, b, targets);
+      const ox = b.x, oy = b.y, oz = b.z, hit = P.stepBall(this.world, b, targets);
+      // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
+      if (this.sentries.length) {
+        const by = this.find(b.view.by), dx = b.x - ox, dy = b.y - oy, dz = b.z - oz;
+        let near = Infinity, on: Gear.Sentry | null = null;
+        for (const s of this.sentries) { const f = by && this.against(by, s) ? Gear.strikes(s, ox, oy, oz, dx, dy, dz) : null; if (f !== null && f < near) { near = f; on = s; } }
+        if (on) {
+          const l = Math.hypot(dx, dy, dz) || 1, at: K.Vec = [K.mm(ox + dx * near), K.mm(oy + dy * near), K.mm(oz + dz * near)];
+          this.say({ e: 'ding', b: b.view.b, by: b.view.by, at, n: [K.mm(-dx / l), K.mm(-dy / l), K.mm(-dz / l)] });
+          this.dent(on, b.view.by, 1);
+          continue;
+        }
+      }
       if (!hit) { still.push(b); continue; }
       if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
       const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
@@ -510,7 +533,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s) };
     if (this.phase.is('over')) view.won = this.won;
     if (this.nades.length) view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
-    if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.left < G.SENTRY_ENDS ? { end: 1 as const } : {}) }));
+    if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}) }));
     if (this.onHill) view.hill = { ...this.hill };
     if (this.flags) view.flags = this.flags.list.map(f => ({ state: f.state, p: [K.mm(f.x), K.mm(f.y), K.mm(f.z)], ...(f.by ? { by: f.by } : {}), ...(f.state === 'dropped' ? { left: K.mm(f.left * TICK) } : {}) })) as K.View['flags'];
     // As it was before this view's events, which everyone gets anyway.

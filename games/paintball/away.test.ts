@@ -31,7 +31,7 @@ function setup(change: Partial<G.Settings> = {}, n = 2, rnd = () => 0.4) {
   return { t, m, p, q, go, put, join, gone, wait, of, seq };
 }
 const blast = (s: ReturnType<typeof setup>) => s.m.nades.push({ id: 900, by: s.q.id, x: s.p.body.x, y: 0.5, z: s.p.body.z + 1, vx: 0, vy: 0, vz: 0, t: 1 });
-const sentry = (s: ReturnType<typeof setup>) => s.m.sentries.push({ id: 901, by: s.q.id, x: s.p.body.x - 5, y: 0, z: s.p.body.z, yaw: E, aim: E, pitch: 0, cool: 0, left: G.SENTRY_LIFE });
+const sentry = (s: ReturnType<typeof setup>) => s.m.sentries.push({ id: 901, by: s.q.id, x: s.p.body.x - 5, y: 0, z: s.p.body.z, yaw: E, aim: E, pitch: 0, cool: 0, hp: G.SENTRY_HP });
 const shoot = (s: ReturnType<typeof setup>) => { s.put(s.q, s.p.body.x - 5, s.p.body.z); s.go({ [s.q.id]: { b: K.FIRE, yaw: E } }); };
 
 test('for five seconds a body stays where it is, for everyone to see, and then it goes, with nobody to thank for it', () => {

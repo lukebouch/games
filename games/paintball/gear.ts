@@ -9,7 +9,7 @@ import { angle as spin, clamp } from '../../kit/math.ts';
 /** `t` is ticks until it goes off. */
 export type Nade = { id: number; by: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number };
 /** `yaw` is which way it was put down, and `aim` and `pitch` where it points now. */
-export type Sentry = { id: number; by: number; x: number; y: number; z: number; yaw: number; aim: number; pitch: number; cool: number; /** Ticks until it goes. */ left: number };
+export type Sentry = { id: number; by: number; x: number; y: number; z: number; yaw: number; aim: number; pitch: number; cool: number; /** Hits it can still take. */ hp: number };
 
 /** A grenade leaving a player's hand, a little above where they look. */
 export function toss(b: P.Body, k: K.Control, id: number, by: number): Nade {
@@ -63,6 +63,20 @@ export function placeFor(w: World, b: P.Body, yaw: number): { x: number; y: numb
 export function crowded(w: World, side: number, x: number, z: number, mine: Iterable<{ x: number; z: number }>): 'sentry' | 'base' | null {
   for (const s of mine) if (Math.hypot(s.x - x, s.z - z) < G.SENTRY_GAP) return 'sentry';
   return w.bases.some(q => q.side !== side && Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.z0 - z, 0, z - q.z1)) < G.SENTRY_BASE) ? 'base' : null;
+}
+/** Half as wide and as tall as a sentry is to paint. */
+export const SENTRY_WIDE = 0.4, SENTRY_TALL = 1.2;
+/** How far along a ball's way this tick, 0 to 1, it meets a sentry, or null. */
+export function strikes(s: { x: number; y: number; z: number }, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
+  const r = SENTRY_WIDE + G.BALL_R;
+  let a = 0, e = 1;
+  for (const [o, d, lo, hi] of [[ox, dx, s.x - r, s.x + r], [oy, dy, s.y - G.BALL_R, s.y + SENTRY_TALL + G.BALL_R], [oz, dz, s.z - r, s.z + r]]) {
+    if (Math.abs(d) < 1e-12) { if (o < lo || o > hi) return null; continue; }
+    const p = (lo - o) / d, q = (hi - o) / d;
+    a = Math.max(a, Math.min(p, q)); e = Math.min(e, Math.max(p, q));
+    if (a > e) return null;
+  }
+  return a;
 }
 /** Turns a sentry to the nearest of these it can see in its arc. True if it fires now. */
 export function stepSentry(w: World, s: Sentry, foes: Iterable<P.Body>): boolean {

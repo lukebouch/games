@@ -310,6 +310,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'placed': sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); burst(e.at, [0, 1, 0], ballColor(e.by), 90, G.BLAST * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
+      case 'ding': {
+        balls = balls.filter(b => b.b !== e.b);
+        burst(e.at, e.n, ballColor(e.by), 6);
+        if (e.by === myId) tell(S.safe); else sound(S.splat, e.at[0], e.at[1], e.at[2], 0.5);
+        break;
+      }
+      case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
         const c = ballColor(e.by);

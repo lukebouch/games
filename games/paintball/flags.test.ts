@@ -122,6 +122,18 @@ test('a level needs a fair stand for each side', () => {
   assert.match(of([...rest, r, { ...b, x: 46, z: 44 }]), /6 m of a base/);
 });
 
+test('robots whose flag is taken nearly all go after whoever has it', async () => {
+  const w = yard();
+  while (!guideOf(w, 200)) await new Promise(f => setTimeout(f, 11));
+  const { m, go, put, red, bf } = setup(1, { fill: 3 }, w), crew = (m as unknown as { crew: { about(p: unknown): { facts(): { mind: { errand: string | null } } } | undefined } }).crew;
+  go(G.ticks(2));
+  put(red, 10, 15); red.shield = 1e6; assert.equal(bf.state, 'carried');
+  const blue = () => m.players.filter(p => p.team === 1 && p.bot && p.alive);
+  let most = 0;
+  for (let i = 0; i < G.ticks(2); i++) { red.shield = 1e6; go(); most = Math.max(most, blue().filter(p => crew.about(p)?.facts().mind.errand === 'chase').length); }
+  // All but whoever is about to take the other side's flag.
+  assert.ok(most >= blue().length - 1, `${most} of ${blue().length} went after them`);
+});
 test('robots go for the flag on every map, and bring some home', async () => {
   let taken = 0, caps = 0;
   for (let i = 0; i < MAPS.length; i++) {

@@ -109,6 +109,10 @@ export type GameEvent = { id: number } & (
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }
+  /** Ball `b` of `by`'s hit a sentry of the other side. `n` faces back along its flight. */
+  | { e: 'ding'; b: number; by: number; at: Vec; n: Vec }
+  /** A sentry of `of`'s was broken by `by`. */
+  | { e: 'wreck'; of: number; by: number; at: Vec }
   /** Ball `b` vanished without hitting anything. */
   | { e: 'gone'; b: number }
   /** For the splat feed. */
@@ -170,7 +174,7 @@ export type View = {
   ring?: Ring;
   /** Grenades in the air. Left out if there are none. */
   nades?: { id: number; by: number; p: Vec }[];
-  /** `yaw` is the middle of its arc, `aim` and `pitch` are where it points, and `end` is there once it is about to go. Left out if there are none. */
+  /** `yaw` is the middle of its arc, `aim` and `pitch` are where it points, and `end` is there once it is nearly broken. Left out if there are none. */
   sentries?: { id: number; by: number; p: Vec; yaw: number; aim: number; pitch: number; end?: 1 }[];
   /** Since the last view, in order. */
   events: GameEvent[];

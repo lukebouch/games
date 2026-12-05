@@ -146,8 +146,10 @@ export const USE_TICKS = ticks(0.6);
 export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 12;
 /** How far a sentry sees, how far it turns to either side (so 40 degrees in all), and how fast. */
 export const SENTRY_RANGE = 20, SENTRY_ARC = 20 * Math.PI / 180, SENTRY_TURN = 2.5, SENTRY_FIRE = ticks(0.4), SENTRY_SPREAD = 0.008;
-/** How long a sentry lasts, unless its owner leaves, and how long before its end it blinks. */
-export const SENTRY_LIFE = ticks(90), SENTRY_ENDS = ticks(10);
+/** Sentries stay until broken or their owner leaves: hits of paint they take, what a grenade's blast does to one, and at how much left they blink. */
+export const SENTRY_HP = 30, SENTRY_BLAST = 15, SENTRY_WORN = 8;
+/** Sentries one player may have down at once. Another put down takes the place of their oldest. */
+export const SENTRY_MOST = 2;
 /** Metres along the ground between sentries of one side, and from the walls of any base its owner may be kept out of. Without teams that is both. */
 export const SENTRY_GAP = 15, SENTRY_BASE = 10;
 

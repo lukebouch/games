@@ -19,13 +19,14 @@ const LEGEND = {
   about: 'One paintball match. Positions are metres, [x, y, z] with y up, and the middle of the map at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Pitch is radians up. Robots have negative ids.',
   match: 'This line: the map, mode and settings, and who played on which team. Team 0 is Red, 1 is Blue, and -1 means no teams.',
   at: 'Every half second: everyone, alive or not. fired is shots since the last such line. In Elimination, ring is its radius now; on the hill modes, hill is who holds it; score is the teams\' scores.',
-  mind: 'A robot changed what it is about. doing: flinch (just hit by paint from nowhere), use (a grenade or sentry), fight (on its foe), wander (between fights, following its plan). plan: push, flank, hold, mate, roam, hill, watch, raid or guard, with where it is going and whether it is holding a spot there. errand: urgent flag or ring business. role, in Capture the Flag: lead (going for the flag or bringing it home), escort (going with whoever that is, `with`, to keep them alive) or guard (staying at home); none means doing as it likes. feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
+  mind: 'A robot changed what it is about. doing: flinch (just hit by paint from nowhere), use (a grenade or sentry), fight (on its foe), wreck (breaking a sentry of the other side, `sentry`), wander (between fights, following its plan). plan: push, flank, hold, mate, roam, hill, watch, raid or guard, with where it is going and whether it is holding a spot there. errand: urgent flag or ring business. role, in Capture the Flag: lead (going for the flag or bringing it home), escort (going with whoever that is, `with`, to keep them alive) or guard (staying at home); none means doing as it likes. feel is its mood (0 to 1) and what it thinks it knows: who it is chasing and how sure, a rumour of someone, foes in sight. The first such line for a robot has its temper, which says what sort of player it is.',
   back: 'Someone came in or back, at a spawn.',
   hit: 'Paint hit someone. safe: it didn\'t count (a shield, a base or a teammate).',
   out: 'Someone went out: who splatted whom with what, from how far, how long the one splatted had been in, and what each robot of the two was about just then. In Elimination, or overtime, out is for good.',
   toss: 'A grenade thrown.',
   boom: 'A grenade went off.',
   placed: 'A sentry put down.',
+  wreck: 'A sentry broken by paint or a grenade: whose it was, and who broke it.',
   flag: 'Capture the Flag: take, drop, home (it went back) or score.',
   hill: 'Who holds the hill now: a team, or without teams a player.',
   join: 'A person joined or came back. gone: the robot whose seat they took.',
@@ -92,6 +93,8 @@ export class Journal {
         return this.write('hit', { by: e.by, on: e.on, with: with_, at: vec(e.at), ...(e.safe && { safe: true }) });
       }
       case 'out': return this.out(e);
+      case 'ding': this.balls.delete(e.b); return;
+      case 'wreck': return this.write('wreck', { of: e.of, by: e.by, at: vec(e.at) });
       case 'toss': case 'boom': case 'placed': return this.write(e.e, { by: e.by, at: vec(e.at) });
       case 'flag': return this.write('flag', { of: e.of, by: e.by, did: e.did });
       case 'hill': return this.write(e.e, { by: e.by });

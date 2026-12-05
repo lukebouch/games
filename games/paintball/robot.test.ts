@@ -215,7 +215,8 @@ test('robots in one match play differently, and between fights look about rather
     const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, seed), crew = crewOf(m), steps = crew.steps.bind(crew);
     crew.steps = p => {
       const s = steps(p), k = s[0].k, r = crew.robot(p), b = p.body;
-      if (!m.phase.is('play') || !p.alive) return s;
+      // Breaking a sentry is neither a fight nor a walk.
+      if (!m.phase.is('play') || !p.alive || r.doing === 'wreck') return s;
       const n = tally.get(`${seed} ${p.id}`) ?? { fight: 0, fire: 0, low: 0, strafe: 0, walk: 0, away: 0 };
       tally.set(`${seed} ${p.id}`, n);
       // Fighting someone in sight, rather than someone just gone behind something.
@@ -237,14 +238,15 @@ test('three minutes of robots on every map: never stuck, never firing at someone
   for (const [map] of MAPS.entries()) {
     const w = worldOf(map);
     await learn(w);
-    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 3), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
+    const { m } = setup(1, { map, mode: map % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, map + 3), crew = (m as unknown as { crew: { steps(p: unknown): { k: K.Control }[]; robots: Map<number, { foe: number; waiting: boolean; doing: string; skill: { turn: number } }> } }).crew, steps = crew.steps.bind(crew);
     const yaws = new Map<number, [number, number]>();
     crew.steps = p0 => {
       const p = p0 as PaintballMatch['players'][number], s = steps(p), k = s[0].k, was = yaws.get(p.id);
       if (m.phase.is('play') && p.alive) {
         // Paint kept going for a moment where someone was just seen going out of sight is fine; firing at nobody at all isn't.
         const tr = (crew.robots.get(p.id) as unknown as { trace: { at: number; felt?: boolean } | null }).trace, fresh = !!tr && !tr.felt && m.ticks - tr.at < G.ticks(2);
-        if (k.b & K.FIRE && !fresh) assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
+        // So is paint on a sentry of the other side.
+        if (k.b & K.FIRE && !fresh && crew.robots.get(p.id)!.doing !== 'wreck') assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
         if (was && was[1] === p.life) assert.ok(Math.abs(Math.atan2(Math.sin(k.yaw - was[0]), Math.cos(k.yaw - was[0]))) < crew.robots.get(p.id)!.skill.turn / 60 + 1e-3);
         yaws.set(p.id, [k.yaw, p.life]);
       }
@@ -609,4 +611,42 @@ test('capture the flag: each side has one robot going for the flag with a few go
   const mine = m.players.filter(p => p.bot && p.alive && p.team === me.team);
   assert.ok(mine.filter(p => role(p)?.kind === 'escort' && role(p)?.with === me.id).length >= mine.length - 1, 'not with me');
   assert.ok(near >= 2, `${near} came to me`);
+});
+
+const open = (() => { const k = new Kit({ name: 'open', w: 64, d: 56 }); k.zone(-20, 0, 20, 6, 6); for (let i = 0; i < 8; i++) { k.spawn(0, -28, -14 + i * 4); k.spawn(1, 28, -14 + i * 4); } return k.done(); })();
+/** Nobody but the robots about: the person is out, and stays out. */
+const benched = (m: PaintballMatch) => { const me = m.find(1)!; me.alive = false; me.back = 1e9; };
+
+test('a robot with a sentry puts it down watching where the other side has lately been', async () => {
+  await learn(open);
+  let watching = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, open, seed), { m } = t, r = t.robots()[0], crew = crewOf(m);
+    benched(m); t.go(2);
+    // Seen there a few times already.
+    crew.traffic!.add(r.team, 15, -10, 10); r.sentries = 1;
+    for (let i = 0; i < G.ticks(30) && !m.sentries.length; i++) { crew.traffic!.add(r.team, 15, -10, 1); benched(m); t.go(1); }
+    const s = m.sentries.find(o => o.by === r.id);
+    assert.ok(s, 'never put one down');
+    const d = Math.hypot(15 - s.x, -10 - s.z), off = Math.atan2(s.x - 15, s.z + 10) - s.yaw;
+    if (d < G.SENTRY_RANGE && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < G.SENTRY_ARC + 0.3) watching++;
+  }
+  assert.ok(watching >= 3, `${watching} of 4 watched it`);
+});
+
+test('a robot that sees a sentry of the other side breaks it from where it can’t be shot', async () => {
+  await learn(open);
+  let broke = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, open, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
+    // Facing east, so a robot to the west is behind it.
+    m.sentries.push({ id: 900, by: me.id, x: 0, y: 0, z: 0, yaw: -Math.PI / 2, aim: -Math.PI / 2, pitch: 0, cool: 0, hp: G.SENTRY_HP });
+    benched(m); Object.assign(r.body, { x: -22, y: 0, z: 0, vx: 0, vz: 0 }); r.shield = 0; r.marker.gun = G.RIFLE;
+    (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
+    let by = 0;
+    for (let i = 0; i < G.ticks(30) && !by; i++) { benched(m); t.go(1); for (const e of m.view().events) if (e.e === 'wreck') by = e.by; }
+    if (by === r.id) broke++;
+    assert.ok(r.alive, 'it shot them');
+  }
+  assert.ok(broke >= 3, `broke ${broke} of 4`);
 });

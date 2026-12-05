@@ -92,16 +92,33 @@ test('a sentry shoots enemies in its arc and range and no others, and its splats
   assert.deepEqual(at(10, 0, true), [0, 0, 0]);
 });
 
-test('a sentry needs room, lasts 90 seconds, and goes when its owner does', () => {
+test('a sentry needs room, stays until enough paint breaks it, blinking near the end, and goes when its owner does', () => {
   const wall = setup({}, yard(k => k.box(0.4, 3, 6, '#fff', 5, 0, 0))), p = wall.put(1, 4, 0);
   p.sentries = 1; wall.go({ 1: { b: use(G.SENTRY), yaw: E } });
   assert.deepEqual([wall.m.sentries.length, p.sentries], [0, 1]);
   const a = setup({}, yard(), 3); a.put(1, 4, 0).sentries = 1; a.go({ 1: { b: use(G.SENTRY), yaw: E } });
-  a.go({}, G.ticks(79)); assert.ok(a.m.view().sentries![0].end === undefined);
-  a.go({}, G.ticks(10)); assert.equal(a.m.view().sentries![0].end, 1);
-  a.go({}, G.ticks(1) + 1); assert.equal(a.m.sentries.length, 0);
+  a.go({}, G.ticks(200)); assert.equal(a.m.sentries.length, 1); assert.ok(a.m.view().sentries![0].end === undefined);
+  // From behind it, out of its arc: its owner's paint does it no harm, anyone else's does.
+  const s = a.m.sentries[0], pitch = Math.atan2(s.y + 0.6 - G.EYE, 6);
+  const fire = (id: number, ticks: number) => {
+    const events: K.GameEvent[] = [];
+    for (let i = 0; i < ticks && a.m.sentries.includes(s); i++) { const q = a.m.find(id)!; if (q.marker.ammo < 2) q.marker = P.newMarker(); a.go({ [id]: { b: K.FIRE, yaw: E, pitch } }); events.push(...a.m.view().events); }
+    return events;
+  };
+  a.put(2, -20, 20); a.put(1, s.x - 6, s.z);
+  assert.equal(fire(1, 60).filter(e => e.e === 'ding').length, 0);
+  a.put(1, -20, -20); a.put(2, s.x - 6, s.z);
+  let dings = 0, worn = -1;
+  for (let i = 0; i < 400 && a.m.sentries.includes(s); i++) { dings += fire(2, 1).filter(e => e.e === 'ding').length; if (worn < 0 && a.m.view().sentries?.[0]?.end) worn = dings; }
+  assert.deepEqual([a.m.sentries.length, dings, worn], [0, G.SENTRY_HP, G.SENTRY_HP - G.SENTRY_WORN]);
   a.put(1, 4, 0).sentries = 1; a.go({ 1: { b: use(G.SENTRY), yaw: E } }); assert.equal(a.m.sentries.length, 1);
   a.t.remove(1); a.go(); assert.equal(a.m.sentries.length, 0);
+});
+
+test('nobody has more than two sentries down: another takes the place of their oldest', () => {
+  const { m, go, put } = setup({}, yard(), 3);
+  for (const z of [-20, 0, 20]) { put(1, 0, z).sentries = 1; go({ 1: { b: use(G.SENTRY), yaw: E } }); go({}, G.USE_TICKS + 1); }
+  assert.deepEqual(m.sentries.map(s => Math.round(s.z)), [0, 20]);
 });
 
 test('sentries of one side keep apart, whoever put them down, and the other side’s don’t count', () => {

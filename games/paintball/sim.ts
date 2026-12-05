@@ -58,6 +58,10 @@ function tally() {
     totalSplats: 0,
     /** Robots' own shots, those that hit someone of the other side and a teammate, grenades thrown, fights begun, and fights taken up again on the same foe within a second of losing them. */
     shots: 0, hits: 0, mates: 0, tossed: 0, fights: 0, flips: 0,
+    /** Robots' ticks alive, those of them stood still between fights while not holding a spot, changes of part in a raid, and sentries put down and broken. */
+    botTicks: 0, stood: 0, roles: 0, placed: 0, wrecked: 0,
+    /** Ticks someone had a flag, and of those, ticks with a robot of the flag's side within 30 m of them. */
+    carried: 0, hunted: 0,
     /** Ticks alive and wading, of all ticks alive, and outs while wading. */
     wading: 0, living: 0, wet: 0,
   };
@@ -101,7 +105,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
     if (len < 3 * SEC) t.early++;
     if (l.shieldEnd >= 0 && m.ticks - l.shieldEnd < 3 * SEC) t.bare++;
   };
-  const crew = m['crew'] as Crew, doing = new Map<number, { d: string; foe: number; left: number; lost: number }>();
+  const crew = m['crew'] as Crew, doing = new Map<number, { d: string; foe: number; left: number; lost: number }>(), parts = new Map<number, string>();
   const a = now();
   while (!sim.over) {
     sim.tick();
@@ -112,6 +116,8 @@ function play(map: number, mode: number, r: number, t: Tally) {
       if (e.e === 'hit' && !e.safe) { const q = balls.get(e.b); if (q && !q.sentry) t.hits++; }
       if (e.e === 'hit' && m.teams) { const q = balls.get(e.b), by = m.find(e.by), on = m.find(e.on); if (q && !q.sentry && by && on && by !== on && by.team === on.team) t.mates++; }
       if (e.e === 'toss') t.tossed++;
+      if (e.e === 'placed') t.placed++;
+      if ((e as { e: string }).e === 'wreck') t.wrecked++;
       if (e.e === 'shot') { balls.set(e.b, { by: e.by, gun: e.gun as G.Gun, at: e.at, sentry: !!e.sentry, earned: e.sentry ? placed.get(e.by) ?? 'level' : 'level' }); if (!e.sentry) lastShot = m.ticks; }
       else if (e.e === 'paint' || e.e === 'gone') balls.delete(e.b);
       else if (e.e === 'hit') { if (hit) balls.delete(hit.b); hit = e.safe ? null : { b: e.b, on: e.on, at: e.at }; if (e.safe) balls.delete(e.b); }
@@ -145,6 +151,10 @@ function play(map: number, mode: number, r: number, t: Tally) {
     if (!playing) continue;
     t.play++;
     if (m.ticks - lastShot > 10 * SEC) t.quiet++;
+    if (m.flags) for (const f of m.flags.list) {
+      const c = f.state === 'carried' ? m.find(f.by) : undefined;
+      if (c) { t.carried++; if (m.players.some(o => o.alive && o.team === f.team && crew.about(o) && Math.hypot(o.body.x - c.body.x, o.body.z - c.body.z) < 30)) t.hunted++; }
+    }
     if (m.onHill) { const h = m.hill; if (h.state === 'contested') t.contested++; else if (h.state === 'empty') t.empty++; else if (m.teams) t.held[h.by as number]++; }
     for (const p of m.players) {
       const r = p.alive ? crew.about(p) : undefined;
@@ -153,7 +163,13 @@ function play(map: number, mode: number, r: number, t: Tally) {
         if (d === 'fight' && w.d !== 'fight') { t.fights++; if (r.foe === w.left && m.ticks - w.lost <= SEC) t.flips++; }
         if (d !== 'fight' && w.d === 'fight') { w.left = w.foe; w.lost = m.ticks; }
         w.d = d; w.foe = r.foe; doing.set(p.id, w);
+        t.botTicks++;
+        if (d === 'wander' && !r.waiting && Math.hypot(p.body.vx, p.body.vz) < 0.5) t.stood++;
+        const part = r.role?.kind ?? '', had = parts.get(p.id);
+        if (had !== undefined && had !== part && part) t.roles++;
+        parts.set(p.id, part);
       }
+      if (!p.alive && crew.about(p)) parts.delete(p.id);
       if (!p.alive) continue;
       t.living++; if (p.body.wade) t.wading++;
       const l = lives.get(p.id);
@@ -212,7 +228,8 @@ function report(title: string, t: Tally, mode: number) {
     console.log(`  hill         ${G.isTeams(mode) ? `red holds ${pct(t.held[0], t.play)}, blue ${pct(t.held[1], t.play)}, ` : `held ${pct(t.play - t.contested - t.empty, t.play)}, `}contested ${f1(t.contested / t.play * 100)}%, empty ${pct(t.empty, t.play)}; changes hands ${f1(t.changes / t.matches)} times a match`);
     console.log(`               coming in to the hill ${f1(median(t.trip))} s median${G.GUNS.map((g, i) => t.tripBy[i].length ? `, ${g.name} ${f1(median(t.tripBy[i]))}` : '').join('')}`);
   }
-  if (G.isFlag(mode)) console.log(`  flags        ${f1(mean(t.caps))} captures a match, ${t.caps.filter(c => !c).length} of ${t.matches} with none; ${f1(t.takes / t.matches)} taken a match`);
+  if (G.isFlag(mode)) console.log(`  flags        ${f1(mean(t.caps))} captures a match, ${t.caps.filter(c => !c).length} of ${t.matches} with none; ${f1(t.takes / t.matches)} taken a match; a robot of its side within 30 m of whoever has a flag ${pct(t.hunted, t.carried)} of the time`);
+  console.log(`  robots       stood still between fights, not holding a spot, ${pct(t.stood, t.botTicks)} of the time; ${f1(t.roles / (t.botTicks / SEC / 60))} changes of part (lead, escort, guard) a minute each; sentries ${f1(t.placed / t.matches)} put down and ${f1(t.wrecked / t.matches)} broken a match`);
   if (mode === G.TEAM_BATTLE) console.log(`  bases        red spends ${pct(t.home[0], t.out[0])} of its time alive in its own base, blue ${pct(t.home[1], t.out[1])}`);
   const e = t.earned, b = t.by, row = (o: Record<Earned, number>) => `${o.ahead} ahead, ${o.behind} behind, ${o.level} level`;
   console.log(`  streaks      grenades earned ${row(e.grenade)}; splats from them ${row(b.grenade)}`);

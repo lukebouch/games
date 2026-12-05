@@ -113,6 +113,9 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   const owed = new Owed(TICK), floats: Float[] = [], fought = new Map<number, number>(), drawnFocus = { x: 0, y: 0, z: 0 };
   const ahead = predict(myId, () => ({ arena: arenas[Math.max(0, arenaIx)], rules: { damage: G.DAMAGE[ctx.settings.damage] ?? 1, edge: snap?.edge ?? 0 }, bales: snap?.bales ?? [] }));
   const feel = { scrape: 0, skid: 0, mud: 0, speed: 0 };
+  /** How hard each car is scraping and skidding, dying away between the events that say so. */
+  const rubs = new Map<number, { scrape: number; skid: number }>();
+  const rubOf = (id: number) => { let r = rubs.get(id); if (!r) rubs.set(id, r = { scrape: 0, skid: 0 }); return r; };
   let sounds: Rig | null = null, shake = 0;
   const cam = { x: 0, y: -40, z: 30, lx: 0, ly: 0, lz: 0, fov: FOV, set: false, seen: 0, orbit: 0 };
   const v3 = new Vector3();
@@ -208,8 +211,8 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   function felt(hits: P.Hit[]) {
     const focus = focusId();
     for (const e of hits) {
-      if (e.e === 'scrape') { if (!replaying() && !still()) fx.sparks(e.x, e.y, e.z, clamp(e.n / 14, 0.05, 0.5)); if (e.id === focus) feel.scrape = Math.max(feel.scrape, clamp(e.n / 8, 0.3, 1)); }
-      else if (e.e === 'skid') { if (e.id === focus) feel.skid = Math.max(feel.skid, clamp(e.n / 8, 0.2, 1)); }
+      if (e.e === 'scrape') { if (!replaying() && !still()) fx.sparks(e.x, e.y, e.z, clamp(e.n / 14, 0.05, 0.5)); const r = rubOf(e.id); r.scrape = Math.max(r.scrape, clamp(e.n / 8, 0.3, 1)); }
+      else if (e.e === 'skid') { const r = rubOf(e.id); r.skid = Math.max(r.skid, clamp(e.n / 8, 0.2, 1)); }
       else if (e.e === 'land') { const c = ahead.find(e.id); if (c) { sound(v => S.land(clamp(e.n / 8, 0.2, 1) * v), c.x, c.y); if (!replaying()) fx.crash(c.x, c.y, c.z + 0.2, clamp(e.n / 20, 0.1, 0.5)); } if (e.id === focus) shake = Math.max(shake, clamp(e.n / 14, 0.1, 0.6)); }
       else if (e.e === 'bale') sound(v => S.bale(clamp(e.n / 8, 0.2, 1) * v), e.x, e.y);
     }
@@ -462,7 +465,8 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   /** Engines and everything else that keeps sounding. */
   function hear(focus: number, dt: number) {
     if (!sounds) { const bed = A.bed(signal); if (bed) sounds = rig(bed, signal); }
-    feel.scrape = Math.max(0, feel.scrape - dt * 5); feel.skid = Math.max(0, feel.skid - dt * 4);
+    for (const r of rubs.values()) { r.scrape = Math.max(0, r.scrape - dt * 5); r.skid = Math.max(0, r.skid - dt * 4); }
+    feel.scrape = rubs.get(focus)?.scrape ?? 0; feel.skid = rubs.get(focus)?.skid ?? 0;
     const fc = ahead.find(focus);
     feel.speed = fc ? Math.hypot(fc.vx, fc.vy) : 0; feel.mud = fc && arena ? surface(arena, fc.x, fc.y).mud : 0;
     if (!sounds || !snap) return;
@@ -475,6 +479,7 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
       cars.push({
         id: c.id, x: d?.pose.x ?? c.x, y: d?.pose.y ?? c.y, v: snap.phase === 'ready' ? 0 : v, gas, running: run, air: c.air,
         misfire: run && c.engine < 0.3 && P.powerOf(c) < 0.1, burning: c.wrecked > 0 || c.engine < 0.15, steam: P.boiling(c),
+        scrape: rubs.get(c.id)?.scrape ?? 0, skid: rubs.get(c.id)?.skid ?? 0,
         note: 0.9 + ((Math.abs(c.id) * 7) % 9) * 0.025,
       });
     }

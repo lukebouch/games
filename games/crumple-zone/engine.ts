@@ -1,5 +1,5 @@
-// Everything in the arena that sounds for as long as it goes on: each car's engine, and for the car being followed, its tyres,
-// metal dragging on metal, mud, fire and a boiling radiator. One-off sounds are in sounds.ts.
+// Everything in the arena that sounds for as long as it goes on: each car's engine, fire, boiling radiator, scraping and skidding,
+// fainter the further off it is, and for the car being followed, the road, mud and metal dragging under it. One-off sounds are in sounds.ts.
 import type { Bed } from '../../shared/client/audio.ts';
 import { random } from '../../shared/music.ts';
 import { clamp } from '../../kit/math.ts';
@@ -89,6 +89,8 @@ export type Heard = {
   v: number; gas: number; running: boolean;
   /** Missing a beat just now. */
   misfire: boolean; air: boolean; burning: boolean; steam: boolean;
+  /** Metal scraping and tyres skidding just now, 0 to 1 each. */
+  scrape: number; skid: number;
   /** Its own note, so cars are told apart. */
   note: number;
 };
@@ -96,8 +98,12 @@ export type Heard = {
 export type Feel = { scrape: number; skid: number; mud: number; speed: number };
 /** Distance at which another car is half as loud, beyond which it can't be heard, and how many engines play at once. */
 const NEAR = 32, FAR = 150, VOICES = 8;
+/** How loud a car is at a distance: 1 right here, half at NEAR, fading out to nothing at FAR rather than stopping there. */
+const reach = (d: number) => d >= FAR ? 0 : 1 / (1 + (d / NEAR) ** 2) * Math.min(1, (FAR - d) / 40);
 
-type Engine = { box: Gearbox; sources: AudioBufferSourceNode[]; gains: GainNode[]; tone: BiquadFilterNode; level: GainNode; side: StereoPannerNode; seen: boolean; fire: GainNode; fireSrc: AudioBufferSourceNode };
+type Engine = { box: Gearbox; sources: AudioBufferSourceNode[]; gains: GainNode[]; tone: BiquadFilterNode; level: GainNode; side: StereoPannerNode; seen: boolean; fire: GainNode; fireSrc: AudioBufferSourceNode;
+  /** A hiss of its own, shaped into grinding metal, skidding tyres and steam. */
+  hissSrc: AudioBufferSourceNode; grind: GainNode; tyres: GainNode; steam: GainNode };
 export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
   const engines = new Map<number, Engine>(), playing = new Set<AudioScheduledSourceNode>(), rec = recorded(c);
   const set = (p: AudioParam, v: number, slow = 0.03) => p.setTargetAtTime(v, c.currentTime, slow);
@@ -112,9 +118,13 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
     const gains = LOOPS.map(() => { const g = c.createGain(); g.gain.value = 0; g.connect(tone); return g; });
     const sources = rec.loops.map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0; s.connect(gains[i]); return start(s); });
     const fireSrc = c.createBufferSource(); fireSrc.buffer = rec.fire; fireSrc.loop = true; fireSrc.playbackRate.value = 0.8 + Math.random() * 0.4; fireSrc.connect(fire); start(fireSrc);
-    return { box: new Gearbox(), sources, gains, tone, level, side, seen: true, fire, fireSrc };
+    const hissSrc = c.createBufferSource(); hissSrc.buffer = noise; hissSrc.loop = true; hissSrc.loopStart = Math.random() * 0.5;
+    const shaped = (type: BiquadFilterType, hz: number, q: number) => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0; hissSrc.connect(f).connect(g).connect(side); return g; };
+    const grind = shaped('bandpass', 2300, 2.2), tyres = shaped('bandpass', 1050, 6), steam = shaped('highpass', 3200, 0.5);
+    start(hissSrc);
+    return { box: new Gearbox(), sources, gains, tone, level, side, seen: true, fire, fireSrc, hissSrc, grind, tyres, steam };
   }
-  function drop(id: number, e: Engine) { e.sources.forEach(end); end(e.fireSrc); e.side.disconnect(); engines.delete(id); }
+  function drop(id: number, e: Engine) { e.sources.forEach(end); end(e.fireSrc); end(e.hissSrc); e.side.disconnect(); engines.delete(id); }
   /** A steady hiss to be shaped. */
   function wash(type: BiquadFilterType, hz: number, q = 0.7) {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -122,7 +132,7 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
     s.connect(f).connect(g).connect(out); start(s);
     return { f, g: g.gain };
   }
-  const grind = wash('bandpass', 2300, 2.2), screech = wash('bandpass', 4200, 4), drag = wash('lowpass', 320), tyres = wash('bandpass', 1050, 6), slosh = wash('lowpass', 420, 2), road = wash('lowpass', 240), steam = wash('highpass', 3200, 0.5);
+  const grind = wash('bandpass', 2300, 2.2), screech = wash('bandpass', 4200, 4), drag = wash('lowpass', 320), tyres = wash('bandpass', 1050, 6), slosh = wash('lowpass', 420, 2), road = wash('lowpass', 240);
   /** One noise, gone as soon as it is made. */
   function puff(type: BiquadFilterType, from: number, to: number, len: number, vol: number, after = 0, pan = 0) {
     const t = c.currentTime + after, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner();
@@ -141,14 +151,18 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
       if (!e) engines.set(b.id, e = engine());
       e.seen = true;
       const mine = b.id === own, did = e.box.step(b.v, b.gas, b.air, b.running, dt), { rpm, load } = e.box, far = Math.max(0, d);
-      const loud = !live || far > FAR ? 0 : mine ? 0.5 : 0.55 / (1 + (far / NEAR) ** 2), rev = clamp(rpm / REDLINE, 0, 1), parts = mix(Math.max(IDLE_RPM * 0.6, rpm));
+      const at = live ? (mine ? 1 : reach(far)) : 0, loud = mine ? 0.5 * at : 0.55 * at, rev = clamp(rpm / REDLINE, 0, 1), parts = mix(Math.max(IDLE_RPM * 0.6, rpm));
       e.sources.forEach((s, i) => { set(s.playbackRate, Math.max(0.3, rpm) * b.note / LOOPS[i], 0.02); set(e!.gains[i].gain, parts[i]); });
       set(e.tone.frequency, (300 + rev * 1300 + load * (800 + rev * 2400)) / (mine ? 1 : 1 + far / 90), 0.025);
       // A misfire is a beat missing: the engine drops out for a moment and coughs.
       const cut = b.misfire ? 0.12 : 1, running = b.running ? 1 : clamp(rpm / IDLE_RPM, 0, 1);
       set(e.level.gain, loud * running * cut * (0.5 + load * 0.35 + rev * 0.15), b.misfire ? 0.005 : 0.03);
       set(e.side.pan, mine ? 0 : clamp(pan(b.x, b.y), -1, 1) * 0.8);
-      set(e.fire.gain, b.burning && live && far < 50 ? (mine ? 0.5 : 0.35 / (1 + (far / NEAR) ** 2)) : 0, 0.2);
+      // Fire, steam, and for cars other than the followed one (whose are below, louder and fuller), scraping and skidding.
+      set(e.fire.gain, b.burning ? (mine ? 0.5 : 0.45) * at : 0, 0.2);
+      set(e.steam.gain, b.steam ? (mine ? 0.07 : 0.1) * at : 0, 0.3);
+      set(e.grind.gain, mine ? 0 : b.scrape * 0.4 * at, 0.02);
+      set(e.tyres.gain, mine ? 0 : b.skid * 0.3 * at, 0.04);
       if (b.misfire && live && loud > 0.05 && c.currentTime - (coughed.get(b.id) ?? 0) > 0.25) {
         coughed.set(b.id, c.currentTime);
         puff('bandpass', 900, 140, 0.09, 0.5 * loud * 2, 0, mine ? 0 : pan(b.x, b.y) * 0.8); puff('lowpass', 380, 70, 0.1, 0.6 * loud * 2, 0.02, mine ? 0 : pan(b.x, b.y) * 0.8);
@@ -164,8 +178,6 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
     set(tyres.g, live ? feel.skid * 0.22 * (1 - feel.mud) : 0, 0.04); set(tyres.f.frequency, 900 + feel.skid * 400);
     set(slosh.g, live ? feel.mud * v * 0.4 : 0, 0.08); set(slosh.f.frequency, 250 + v * 500 + Math.sin(c.currentTime * 9) * 60);
     set(road.g, live ? 0.08 * v : 0); set(road.f.frequency, 140 + v * 360);
-    const boiling = live && cars.find(b => b.id === own)?.steam;
-    set(steam.g, boiling ? 0.07 : 0, 0.3);
   }
   return { update };
 }

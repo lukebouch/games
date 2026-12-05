@@ -28,6 +28,8 @@ const CLOSE = 10;
 const SCOPE = 1.6;
 /** How much further off the flash of a Sniper going off is seen, how far a teammate's splat is heard about, and how far off a splat is from a Sniper's nest worth going round to. */
 const FLASH = 2, WARN = 70, NEST = 40;
+/** Metres round the other side's way in that robots keep out of in a battle between sides. */
+const SPAWN = 25;
 /** How far a flashlight shows them someone, and half of how wide they see at night through the Sniper's scope. */
 const TORCH = 18, NARROW = 0.16;
 /** Ticks between looks round, as seeing is the costly part. */
@@ -785,7 +787,8 @@ export class Robot {
     if (kind === 'push') pl.legs = [c.node(to)];
     else if (kind === 'flank') { const via = flank(c.guide!, b, to, this.chance(0.5) ? 1 : -1, c.rnd); pl.legs = via >= 0 ? [via, c.node(to)] : [c.node(to)]; }
     else if (kind === 'hold') {
-      for (let i = 0; i < 3; i++) { pl.spot = perch(c.guide!, b, to, t, sn, [...d, ...held], c.rnd); if (!eye || !sees(m.world, eye.x, eye.y + 1.6, eye.z, c.at(pl.spot).x, c.at(pl.spot).y + 1.2, c.at(pl.spot).z)) break; }
+      const sides = m.teams && !m.onHill && !m.flags ? { home: camp(m.world, p.team), away: camp(m.world, 1 - p.team) } : undefined;
+      for (let i = 0; i < 3; i++) { pl.spot = perch(c.guide!, b, to, t, sn, [...d, ...held], c.rnd, sides); if (!eye || !sees(m.world, eye.x, eye.y + 1.6, eye.z, c.at(pl.spot).x, c.at(pl.spot).y + 1.2, c.at(pl.spot).z)) break; }
       pl.legs = [pl.spot]; pl.stay = hold();
     }
     else if (kind === 'watch') { pl.spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd); if (pl.spot >= 0) { pl.legs = [pl.spot]; pl.stay = hold(); } else { pl.kind = 'hill'; pl.end = m.ticks + G.ticks(this.r(20, 45)); } }
@@ -830,14 +833,22 @@ export class Robot {
     if (e && (!was || was.what !== e.what || Math.hypot(was.to.x - e.to.x, was.to.z - e.to.z) > 6)) { this.feet?.stop(); this.loiter = 0; this.rumour = null; }
     else if (e && was && !this.feet?.idle) e.to = was.to;
   }
-  /** Where the other side is likely to be: where they were seen or heard lately, else their side of the field, or the hill. */
+  /** Where the other side is likely to be: where they were seen or heard lately, else their side of the field, or the hill. In a battle between sides, never their way in, as camping there is no game. */
   private front(p: Player): Spot {
-    const { c } = this, m = c.m, fresh = this.intel.filter(s => m.ticks - s.at < G.ticks(25));
-    if (fresh.length && this.chance(0.8)) return fresh[fresh.length - 1 - Math.floor(c.rnd() ** 2 * fresh.length)];
+    const { c } = this, m = c.m, them = m.teams && !m.onHill && !m.flags ? camp(m.world, 1 - p.team) : null;
+    const fresh = this.intel.filter(s => m.ticks - s.at < G.ticks(25) && !(them && Math.hypot(s.x - them.x, s.z - them.z) < SPAWN));
+    if (fresh.length && this.chance(0.8)) return this.short(them, fresh[fresh.length - 1 - Math.floor(c.rnd() ** 2 * fresh.length)]);
     if (m.onHill) return m.world.zone;
     if (m.flags) return m.flags.list[1 - p.team];
-    if (m.teams) { const s = camp(m.world, 1 - p.team), f = this.r(0.35, 0.75); return { x: s.x * f + this.r(-6, 6), y: 0, z: s.z * f + this.r(-6, 6) }; }
+    if (m.teams) { const s = camp(m.world, 1 - p.team), f = this.r(0.35, 0.75); return this.short(them, { x: s.x * f + this.r(-6, 6), y: 0, z: s.z * f + this.r(-6, 6) }); }
     return c.at(c.somewhere(p.body));
+  }
+  /** Somewhere no nearer the other side's way in than SPAWN, back towards the middle if need be. */
+  private short(them: Spot | null, s: Spot): Spot {
+    if (!them) return s;
+    const d = Math.hypot(s.x - them.x, s.z - them.z), l = Math.hypot(them.x, them.z);
+    if (d >= SPAWN || l < SPAWN) return s;
+    return { x: them.x * (1 - SPAWN / l), y: s.y, z: them.z * (1 - SPAWN / l) };
   }
   /** A few steps behind a teammate and to one side, watching the way they aren't. */
   private follow(p: Player, pl: Plan): number {

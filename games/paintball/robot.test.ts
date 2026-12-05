@@ -9,9 +9,10 @@ import { guideOf } from './nav.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { lieAt } from './world.ts';
+import { newBody } from './physics.ts';
 import { testYard } from './maps/test-yard.ts';
 import { Kit } from './kit.ts';
-import type { Kind } from './plan.ts';
+import { camp, past, perch, type Kind } from './plan.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 // They look for a way for a millisecond a tick, so by the real clock no two matches would go alike, even from one seed.
@@ -254,6 +255,26 @@ test('three minutes of robots on every map: never stuck, never firing at someone
     }
     for (const p of m.players) outs += p.outs;
     assert.ok(outs > 20, `${w.name}: ${outs} outs`); assert.ok(under && up, `${w.name}: nobody climbed or went underground`);
+  }
+});
+
+test('in a battle between sides, spots to hold are on their own side of the middle, or not far past it, and nowhere near the other side’s way in', async () => {
+  const rnd = seeded(5);
+  for (const map of [1, 4, 6]) {
+    const w = worldOf(map), g = (await learn(w), guideOf(w, 0)!);
+    for (const team of [0, 1]) {
+      const home = camp(w, team), away = camp(w, 1 - team), sides = { home, away };
+      let past0 = 0, past1 = 0, near = 0;
+      for (let i = 0; i < 100; i++) {
+        const t = temperOf(rnd), sn = i % 3 === 0, front = { x: away.x * 0.6, y: 0, z: away.z * 0.6 }, b = newBody(home.x * 0.8, 0, home.z * 0.8);
+        const was = perch(g, b, front, t, sn, [], rnd), now = perch(g, b, front, t, sn, [], rnd, sides), at = (j: number) => [g.nav.x[j], g.nav.z[j]] as const;
+        if (past(sides, ...at(was)) > 0) past0++;
+        if (past(sides, ...at(now)) > 0) past1++;
+        if (Math.hypot(at(now)[0] - away.x, at(now)[1] - away.z) < 30) near++;
+      }
+      assert.ok(past1 <= 15 && past1 < past0 / 2, `${w.name}: ${past1} of 100 past the middle, ${past0} without sides`);
+      assert.equal(near, 0, `${w.name}: near their way in`);
+    }
   }
 });
 

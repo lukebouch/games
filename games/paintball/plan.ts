@@ -99,8 +99,9 @@ export function camp(w: World, side: number): Spot {
   const l = w.spawns.filter(s => s.side === side);
   return l.length ? { x: l.reduce((a, s) => a + s.x, 0) / l.length, y: 0, z: l.reduce((a, s) => a + s.z, 0) / l.length } : { x: 0, y: 0, z: 0 };
 }
-/** A spot to hold of the kind they like, up high or down below or on the ground, a fair way off (with the Sniper, the nearest good one, as the walk there is no place for it) and facing where the other side should be, and not near any of `avoid`. A handful of tries, so no looking. */
-export function perch(g: Guide, b: Body, front: Spot, t: Temper, sniper: boolean, avoid: Spot[], rnd: () => number): number {
+/** A spot to hold of the kind they like, up high or down below or on the ground, a fair way off (with the Sniper, the nearest good one, as the walk there is no place for it) and facing where the other side should be, and not near any of `avoid`.
+ * Given where each side comes in, on their own side of the middle or not far past it, and nowhere near the other side's. A handful of tries, so no looking. */
+export function perch(g: Guide, b: Body, front: Spot, t: Temper, sniper: boolean, avoid: Spot[], rnd: () => number, sides?: { home: Spot; away: Spot }): number {
   const n = g.nav, lists = [g.up, g.under, g.ground], like = [0.15 + 1.5 * t.high + (sniper ? 2 : 0), sniper ? 0 : 0.1 + 1.5 * t.under, 0.5].map((v, i) => lists[i].length ? v : 0);
   let u = rnd() * like.reduce((a, v) => a + v, 0), k = 2;
   for (let i = 0; i < 3; i++) if ((u -= like[i]) < 0) { k = i; break; }
@@ -110,9 +111,15 @@ export function perch(g: Guide, b: Body, front: Spot, t: Temper, sniper: boolean
     const j = l[Math.floor(rnd() * l.length)], x = n.x[j], z = n.z[j];
     let s = -0.3 * Math.abs(Math.hypot(x - b.x, z - b.z) - (sniper ? 8 : 18)) - 0.5 * Math.abs(Math.hypot(x - front.x, z - front.z) - (sniper ? 28 : 16));
     for (const a of avoid) if (Math.hypot(x - a.x, z - a.z) < 7) s -= 10;
+    if (sides) s -= past(sides, x, z) + (Math.hypot(x - sides.away.x, z - sides.away.z) < 30 ? 20 : 0);
     if (s > top) { top = s; best = j; }
   }
   return best;
+}
+/** How far a place is past a little beyond the middle, towards the other side's way in, tripled. */
+export function past({ home, away }: { home: Spot; away: Spot }, x: number, z: number): number {
+  const ax = away.x - home.x, az = away.z - home.z, l = Math.hypot(ax, az);
+  return l < 1 ? 0 : 3 * Math.max(0, ((x - home.x) * ax + (z - home.z) * az) / l - 0.65 * l);
 }
 /** Places to stand round the hill, and those of them a sentry could be put down at facing it, worked out the first time they are wanted. */
 const rings = new WeakMap<Guide, { all: number[]; sentry: { i: number; x: number; z: number }[] | null }>();

@@ -36,6 +36,12 @@ const FLASH = 2, WARN = 70, NEST = 40;
 const SPAWN = 25;
 /** Seconds at most that whoever leads a raid waits, once a life, for those going with them. */
 const WAIT = 3;
+/** Seconds at most, once a life, that whoever leads a raid waits short of the other side's flag for those going with them, and how far short, in metres: in to the flag alone is in to its guards alone. */
+const GATHER = 15, SHORT = [50, 90];
+/** The share of a side's robots, nearest first, that go after whoever has their flag. Anyone close goes too. */
+const CHASE = 0.6;
+/** Captures behind at which a side sends nearly everyone on its raid. */
+const BEHIND = 2;
 /** How far a flashlight shows them someone, and half of how wide they see at night through the Sniper's scope. */
 const TORCH = 18, NARROW = 0.16;
 /** Ticks between looks round, as seeing is the costly part. */
@@ -200,6 +206,8 @@ export class Robot {
   role: Role | null = null;
   /** Ticks spent waiting, leading a raid, for the rest to catch up. */
   private waits = 0;
+  /** Ticks spent waiting short of the other side's flag this life for the rest to catch up, or -1 once done. */
+  private gathered = 0;
   /** Which part of `tick` decided their last move: a flinch, something in hand, a fight, or between fights. */
   doing: 'flinch' | 'use' | 'fight' | 'wreck' | 'wander' = 'wander';
   /** A sentry of the other side they are out to break, by id, or 0, and when they last saw it. */
@@ -249,7 +257,7 @@ export class Robot {
     if (this.life >= 1) { this.mood.sore = 1; this.mood.by = p.by; }
     this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
-    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.scrap = 0;
+    this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;
     this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = null; this.reloading = false; this.was = { ...p.body };
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
@@ -836,19 +844,20 @@ export class Robot {
     }
     return f.ways.length ? f.control(b, this.hand.yaw) : K.IDLE;
   }
-  /** Whether to wait where they are, leading a raid with too few of those going with them close by while more are on their way, for no more than WAIT seconds a life and not once near the flag. */
+  /** Whether to wait where they are, leading a raid with too few of those going with them close by while more are on their way: for no more than WAIT seconds a life setting out, and GATHER once short of the flag. */
   private lag(p: Player): boolean {
     const m = this.c.m, fl = m.flags, b = p.body;
-    if (this.waits < 0) return false;
-    if (this.role?.kind !== 'lead' || !fl || fl.held(p) || this.errand) { this.waits = 0; return false; }
-    // Only while setting out from home: out on the field, standing waiting is only a mark for the other side.
-    const to = fl.list[1 - p.team], home = fl.stands[p.team];
-    if (Math.hypot(to.x - b.x, to.z - b.z) < 40 || Math.hypot(home.x - b.x, home.z - b.z) > 40) return false;
+    if (this.role?.kind !== 'lead' || !fl || fl.held(p) || this.errand) { if (this.waits > 0) this.waits = 0; return false; }
+    // While setting out from home, and once more short of the flag, as nobody gets it alone past its guards. Anywhere else out on the field, standing waiting is only a mark for the other side.
+    const to = fl.list[1 - p.team], home = fl.stands[p.team], left = Math.hypot(to.x - b.x, to.z - b.z);
+    const setting = this.waits >= 0 && left >= 40 && Math.hypot(home.x - b.x, home.z - b.z) <= 40, short = this.gathered >= 0 && left >= SHORT[0] && left <= SHORT[1] && !setting;
+    if (!setting && !short) return false;
     const with_ = this.c.mates(p).filter(o => isRobot(o.id) && this.c.robot(o).role?.with === p.id), d = with_.map(o => Math.hypot(o.body.x - b.x, o.body.z - b.z));
-    const close = d.filter(v => v < 12).length, coming = d.filter(v => v >= 12 && v < 90).length;
-    if (close * 2 >= with_.length || !coming) { this.waits = 0; return false; }
-    // Waited long enough, they go on, and don't wait again this life.
-    if (++this.waits > G.ticks(WAIT)) { this.waits = -1; return false; }
+    const close = d.filter(v => v < (short ? 20 : 12)).length, coming = d.filter(v => v >= (short ? 20 : 12) && v < (short ? 130 : 90)).length;
+    if (close * 2 >= with_.length || !coming) { if (setting) this.waits = 0; return false; }
+    // Waited long enough, they go on, and don't wait there again this life.
+    if (short) { if (++this.gathered > G.ticks(GATHER)) { this.gathered = -1; return false; } }
+    else if (++this.waits > G.ticks(WAIT)) { this.waits = -1; return false; }
     this.plan && (this.plan.face = toward(b, to));
     return true;
   }
@@ -985,12 +994,15 @@ export class Robot {
     const { c } = this, fl = c.m.flags!, b = p.body, own = fl.list[p.team], theirs = fl.list[1 - p.team];
     const far = (s: Spot) => Math.hypot(s.x - b.x, s.z - b.z), near = (s: Spot) => !c.mates(p).some(o => Math.hypot(o.body.x - s.x, o.body.z - s.z) < far(s));
     const go = (what: string, { x, y, z }: Spot) => ({ what, to: { x, y, z } });
-    const r = this.role, wd = this.ward(), busy = r?.kind === 'lead' && far(theirs) < 40 || !!wd && fl.held(wd);
+    const r = this.role, wd = this.ward(), busy = r?.kind === 'lead' && far(own) >= 25 || !!wd && fl.held(wd);
+    // After whoever has their flag go those nearest them, most of the side but not all, so that their own raid goes on.
+    const hunters = c.mates(p).filter(o => isRobot(o.id) && c.robot(o).role?.kind !== 'lead'), nearer = hunters.filter(o => Math.hypot(o.body.x - own.x, o.body.z - own.z) < far(own)).length;
+    const hunt = far(own) < 25 || nearer < Math.ceil((hunters.length + 1) * CHASE);
     if (theirs.by === p.id) this.errand = own.state === 'dropped' ? go('fetch', own) : own.state === 'home' ? go('home', fl.stands[p.team]) : go('wait', fl.stands[p.team]);
     else if (own.state === 'dropped' && (far(own) < 30 || near(own))) this.errand = go('fetch', own);
-    else if (own.state === 'carried' && !busy) this.errand = go('chase', this.cut(p, own, fl.stands[1 - p.team]));
+    else if (own.state === 'carried' && !busy && hunt) this.errand = go('chase', this.cut(p, own, fl.stands[1 - p.team]));
     else if (theirs.state === 'dropped' && (far(theirs) < 15 || near(theirs))) this.errand = go('grab', theirs);
-    else if (theirs.state === 'home' && (this.plan?.kind === 'raid' || this.role?.kind === 'escort') && far(theirs) < 12) this.errand = go('grab', theirs);
+    else if (theirs.state === 'home' && (r?.kind === 'lead' && far(theirs) < 30 || (this.plan?.kind === 'raid' || r?.kind === 'escort') && far(theirs) < 12)) this.errand = go('grab', theirs);
   }
   /** Where to run to catch whoever has their flag at `at`, going home to `home`: straight at them when close, otherwise ahead of them on their way, to meet them. */
   private cut(p: Player, at: Spot, home: Spot): Spot {
@@ -1136,7 +1148,7 @@ export class Crew {
   }
   /**
    * Who does what. Whoever has the other side's flag, person or robot, is the one the rest go with, and nearly all of them do. Otherwise a robot goes for it: one of those that went with the last if any are left, else the one nearest the flag with teammates about it,
-   * and a few go with it. A few nearest home stay to guard it. Those already at something keep at it, so nobody is sent this way and that.
+   * and a few go with it, most of the side once it is two captures behind. A few nearest home stay to guard it, just the one once behind. Those already at something keep at it, so nobody is sent this way and that.
    */
   private squad(team: 0 | 1, was: Squad | null): Squad {
     const m = this.m, fl = m.flags!, theirs = fl.list[1 - team], stand = fl.stands[team];
@@ -1162,8 +1174,10 @@ export class Crew {
     // How many guard goes by the whole side, people too and whoever is out just now, so that a splat doesn't send everyone this way and that, but only robots are sent.
     // Whoever was going with the last one goes on with the next.
     const n = bots.length, all = m.players.filter(o => o.team === team), size = all.length, many = all.filter(o => isRobot(o.id)).length;
-    const guards = keep(was?.guards, o => far(o, stand), size >= 4 ? (held ? 1 : Math.round(size / 4)) : 0, [lead.id]);
-    const escorts = keep(was?.escorts, o => far(o, lead.body), held ? n : clamp(Math.round(many * 0.45), 1, 5), [lead.id, ...guards]);
+    // Two captures behind, guarding what they have lost already counts for less than getting one back, so most go.
+    const behind = m.tally[1 - team] - m.tally[team] >= BEHIND;
+    const guards = keep(was?.guards, o => far(o, stand), size >= 4 ? (held || behind ? 1 : Math.round(size / 4)) : 0, [lead.id]);
+    const escorts = keep(was?.escorts, o => far(o, lead.body), held ? n : clamp(Math.round(many * (behind ? 0.7 : 0.45)), 1, behind ? 8 : 5), [lead.id, ...guards]);
     return { lead: lead.id, escorts, guards, at: m.ticks };
   }
   /** A place on the hill. */

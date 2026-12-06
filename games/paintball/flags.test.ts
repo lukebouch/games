@@ -131,7 +131,7 @@ test('robots whose flag is taken nearly all go after whoever has it', async () =
   const blue = () => m.players.filter(p => p.team === 1 && p.bot && p.alive);
   let most = 0;
   for (let i = 0; i < G.ticks(2); i++) { red.shield = 1e6; go(); most = Math.max(most, blue().filter(p => crew.about(p)?.facts().mind.errand === 'chase').length); }
-  // All but whoever is about to take the other side's flag.
+  // On a side this small, all but whoever leads their own raid. Bigger sides send most, nearest first, and keep the raid going.
   assert.ok(most >= blue().length - 1, `${most} of ${blue().length} went after them`);
 });
 test('robots go for the flag on every map, and bring some home', async () => {

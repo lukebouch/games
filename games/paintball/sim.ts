@@ -1,8 +1,8 @@
 // Plays whole matches of robots and prints how they went, to tune the numbers in rules.ts:
-//   node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns]
+//   node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns] [day|night]
 // maps: all, small, large, or a list such as 0,8 or old,alpine. modes: all, or a list such as battle,ffa,hill,king,flag,elimination,last or 0,2.
 // crowd: few, normal, lots, or how many play. skill: 0 to 2. guns: own (each robot's choice), one gun for all (pistol), or one side's
-// against the other's (pistol-rifle), which swap sides every other match and, without teams, are dealt out alternately.
+// against the other's (pistol-rifle), which swap sides every other match and, without teams, are dealt out alternately. Matches are by day unless night is asked for.
 // Every match of a map and mode has its own seed, so a run is the same every time. Learning a map happens once, before its first match.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
@@ -22,8 +22,8 @@ const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last
 const pickModes = (s = 'all') => s === 'all' ? MODE_NAMES.map((_, i) => i) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
 const maps = pickMaps(arg(1)), modes = pickModes(arg(2)), crowd = arg(3) ?? 'normal', skill = Number(arg(4) ?? 1);
 const gunOf = (w: string) => { const i = G.GUNS.findIndex(g => key(g.name).startsWith(key(w))); if (i < 0) throw new Error(`no gun ${w}`); return i as G.Gun; };
-const guns = arg(5) ?? 'own', forced = guns === 'own' ? null : guns.split('-').map(gunOf);
-if (!runs || maps.some(i => !MAPS[i]) || modes.some(i => i < 0) || !(skill >= 0 && skill <= 2)) { console.log('usage: node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns]'); process.exit(1); }
+const time = arg(6) === 'night' ? 1 : 0, guns = arg(5) ?? 'own', forced = guns === 'own' ? null : guns.split('-').map(gunOf);
+if (!runs || maps.some(i => !MAPS[i]) || modes.some(i => i < 0) || !(skill >= 0 && skill <= 2)) { console.log('usage: node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns] [day|night]'); process.exit(1); }
 
 // Robots look for ways for at most a millisecond a tick. That is wall-clock time, which would make no two runs alike, so here the clock stands still
 // and only their own count of steps a tick stops them. Our own timing uses the real one.
@@ -84,7 +84,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
     const m = new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, world, dice(seed * 3 + 1));
     if (forced) (m['crew'] as Crew).arms = armed;
     return m;
-  } }, 0, { ...G.defaults(), map, mode, fill: 2, skill }, { seed });
+  } }, 0, { ...G.defaults(), map, mode, fill: 2, skill, time }, { seed });
   level.robots = was;
   const m = sim.m as PaintballMatch, events = m['events'] as { take(): K.GameEvent[] };
   const lives = new Map<number, Life>(), balls = new Map<number, Ball>(), streak = new Map<number, number>(), shield = new Map<number, number>();
@@ -241,7 +241,7 @@ function report(title: string, t: Tally, mode: number) {
 }
 
 const total = tally();
-console.log(`${runs} matches each, ${crowd} crowd, ${['easy', 'normal', 'hard'][skill]} robots, guns: ${forced ? forced.map(g => NAMES[g]).join(' against ') : 'their own'}`);
+console.log(`${runs} matches each, ${crowd} crowd, ${['easy', 'normal', 'hard'][skill]} robots, guns: ${forced ? forced.map(g => NAMES[g]).join(' against ') : 'their own'}${time ? ', at night' : ''}`);
 for (const map of maps) {
   const a = now();
   guideOf(worldOf(map), Infinity);

@@ -73,10 +73,15 @@ test('a beam falls on what is in front of it and near enough, and not through a 
   assert.ok(falls(w, l, 8, 1, 0) && falls(w, l, 8, 1, 5));
   assert.ok(!falls(w, l, 12, 1, 0) && !falls(w, l, -3, 1, 0) && !falls(w, l, 2, 1, 8) && !falls(w, l, G.BEAM_FAR + 1, 1, 8));
 });
-test('robots make someone out at night only close by, under a lamp, in a beam, or by a light of their own', () => {
+test('robots make someone out at night only as near as the moon shows them, nearer still keeping still or low, or under a lamp, in a beam, or by a light of their own', () => {
   const { m, put } = setup({}, k => k.post(12, 10, 's')), a = put(1, -8, 0), b = put(2, 8, 0), far = () => visible(m, a, b, 31);
   assert.ok(plain(m, a, b));
-  assert.equal(far(), G.DARK_NEAR);
+  const still = far();
+  assert.ok(still > G.DARK_NEAR && still < 16);
+  b.body.vx = 5; const moving = far();
+  assert.ok(moving > still && moving < 31);
+  b.body.crouch = true; assert.ok(far() < moving);
+  b.body.crouch = false; b.body.vx = 0;
   const on = shineOf(K.LIGHT | K.bright(G.LEVEL));
   b.shine = on; assert.equal(far(), 31); b.shine = 0;
   a.shine = on; assert.equal(far(), 31); a.shine = 0;

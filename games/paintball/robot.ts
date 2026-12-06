@@ -44,6 +44,10 @@ const CHASE = 0.6;
 const BEHIND = 2;
 /** How far a flashlight shows them someone, and half of how wide they see at night through the Sniper's scope. */
 const TORCH = 18, NARROW = 0.16;
+/** How far off by moonlight alone they make out someone on the move, and someone keeping still. Crouched, a little nearer than that. */
+const MOON = 16, STILL = 11;
+/** Metres past which, without a scope, someone is a speck and the aim wanders more and more. */
+const SPECK = 22;
 /** Ticks between looks round, as seeing is the costly part. */
 const LOOK = 6;
 /** Seconds someone out of sight is still the one they are on, as a moment behind a post or a flicker at the edge of sight is no reason to give up, and seconds in which they come back to them as they were. */
@@ -94,10 +98,10 @@ export function edge(w: World, x: number, y: number, z: number, way: number): nu
   return best;
 }
 
-/** How far off they could make someone out. At night that takes a light, one they carry or one that falls on them, unless they are close. */
+/** How far off they could make someone out. At night that takes a light, one they carry or one that falls on them, unless they are close enough to make out by the moon, as people can. */
 export function visible(m: PaintballMatch, p: Player, o: Player, far: number): number {
   if (!m.night || o.shine || o.fired) return far;
-  const { x, z } = o.body, y = o.body.y + (o.body.crouch ? 0.7 : 1.1), near = Math.min(far, G.DARK_NEAR);
+  const q = o.body, { x, z } = q, y = q.y + (q.crouch ? 0.7 : 1.1), near = Math.min(far, (Math.hypot(q.vx, q.vz) > 1 ? MOON : STILL) * (q.crouch ? 0.75 : 1));
   if (Math.hypot(x - p.body.x, z - p.body.z) < near) return near;
   if (glows(m.world, x, y, z)) return far;
   return m.players.some(q => q !== o && q.alive && q.shine && lit(m, q, x, y, z)) ? far : near;
@@ -315,8 +319,11 @@ export class Robot {
     this.last({ id: by.id, x: p.body.x - Math.sin(a) * d, y: from.y + 0.2, z: p.body.z - Math.cos(a) * d, vx: 0, vz: 0, at: this.c.m.ticks, sure: 0.8, hold: 0, chased: false, felt: true });
     this.note(this.trace!);
     this.flee = this.daring(p) < this.r(0.2, 0.7);
-    this.feet?.stop();
+    // With a flag to see to, or going for one, they keep going, only looking that way.
+    if (!this.busy) this.feet?.stop();
   }
+  /** With a flag to see to, or going for one: someone lost is no reason to stop. */
+  private get busy() { return !!this.errand || this.role?.kind === 'lead'; }
   /** How far off they could see someone: further through a scope, and further still the flash of a Sniper going off. */
   private far(p: Player, o: Player) { return this.skill.far * (p.marker.gun === G.SNIPER ? SCOPE : 1) * (o.marker.gun === G.SNIPER && o.marker.cool > 0 ? FLASH : 1); }
   private spots(p: Player, o: Player) {
@@ -546,10 +553,11 @@ export class Robot {
     const a = spin(h.yaw - was), { side, fwd } = k, hand = this.act ? this.act.item : this.gun;
     let light = 0;
     if (m.night) {
-      // On to find the way or to see who it is, and off now and then so as not to be seen. With the Sniper the scope does for a fight, or holding a spot.
-      if (--this.dwell <= 0) { this.dwell = G.ticks(this.r(3, 8)); this.torch = this.chance(0.75 - 0.4 * this.temper.patient); }
-      const scoped = this.gun === G.SNIPER && (foe?.alive || this.waiting);
-      if (!scoped && (this.torch || foe?.alive)) light = K.LIGHT | K.bright(G.LEVEL);
+      // On in a fight, and to see who is there when someone is half seen, heard or just lost; otherwise only now and then, as a light is seen from far off.
+      // Going for the flag or with whoever is, or holding a spot, they keep dark, so as not to be seen coming or waiting. With the Sniper the scope does for a fight, or holding a spot.
+      if (--this.dwell <= 0) { this.dwell = G.ticks(this.r(3, 8)); this.torch = this.chance(0.45 - 0.35 * this.temper.patient); }
+      const scoped = this.gun === G.SNIPER && (foe?.alive || this.waiting), seek = !!(this.trace || this.peer || this.rumour);
+      if (!scoped && (foe?.alive || seek || this.torch && !this.brave && !this.waiting)) light = K.LIGHT | K.bright(G.LEVEL);
     }
     return K.tidy({ b: k.b & ~K.ITEM | K.holding(hand) | light, side: side * Math.cos(a) + fwd * Math.sin(a), fwd: fwd * Math.cos(a) - side * Math.sin(a), yaw: h.yaw, pitch: h.pitch });
   }
@@ -584,8 +592,9 @@ export class Robot {
     } else { this.tvy += (spin(ty - this.ty) * 60 - this.tvy) * 0.3; this.tvp += ((tp - this.tp) * 60 - this.tvp) * 0.3; }
     this.ty = ty; this.tp = tp;
     // Better the longer they have been on someone; worse on the move, just turned, or shaken.
-    const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN;
-    h.drift(s.wild * (sn ? 0.25 : 0.42) * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy), 0.25 + 0.5 * t.steady, c.rnd);
+    // Far off, without a scope, more still: someone a long way off is a speck to anyone.
+    const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN, speck = sn ? 1 : 1 + (Math.max(0, d - SPECK) / 16) ** 2;
+    h.drift(s.wild * (sn ? 0.25 : 0.42) * speck * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy), 0.25 + 0.5 * t.steady, c.rnd);
     // A fight they would lose, they may walk away from: reloading, outnumbered, or a Sniper with someone close.
     if ((m.ticks + this.id * 5) % LOOK === 0 && !this.duck && this.seen > G.ticks(0.5)) {
       const mates = m.teams ? m.players.filter(q => q !== p && q.alive && q.team === p.team && Math.hypot(q.body.x - b.x, q.body.z - b.z) < 12).length : 0;
@@ -719,9 +728,10 @@ export class Robot {
 
   /** No foe in sight: after someone lost, towards something heard, or about the field, looking about as they go. */
   private wander(p: Player): K.Control {
-    // With a flag to see to, or going for one, someone lost is no reason to stop.
-    if (this.errand || this.role?.kind === 'lead') { this.last(null); this.duck = null; }
-    const { c } = this, t = this.temper, h = this.hand, b = p.body, f = this.feet, tr = this.trace;
+    // With a flag to see to, or going for one, someone lost is no reason to stop. Paint from nowhere they look towards as they go, to see who it is and shoot back on the run.
+    const { c } = this, busy = this.busy, shot = busy && this.trace?.felt && c.m.ticks - this.trace.at < G.ticks(1.5) ? this.trace : null;
+    if (busy) { if (!shot) this.last(null); this.duck = null; }
+    const t = this.temper, h = this.hand, b = p.body, f = this.feet, tr = busy ? null : this.trace;
     let buttons = 0, k: K.Control = K.IDLE;
     if (p.marker.ammo < Math.round((3 + 15 * t.tidy) * G.GUNS[p.marker.gun].hopper / 20) && !p.marker.reload) buttons |= K.RELOAD;
     // A sentry that shot at them: whoever put it there is likely near it.
@@ -766,7 +776,7 @@ export class Robot {
         return { ...k, b: k.b | buttons };
       }
     }
-    if (f) { k = this.roam(p, f); this.gaze(p, f, this.heading(p, f)); }
+    if (f) { k = this.roam(p, f); if (shot) this.aimAt(p, shot, 0.9); else this.gaze(p, f, this.heading(p, f)); }
     else h.move(h.yaw, 0, 0, 0, 0.5);
     return { ...k, b: k.b | buttons };
   }
@@ -784,7 +794,8 @@ export class Robot {
       this.glance = G.ticks(this.r(0.25, 0.6)); this.lookPitch = this.r(-0.12, 0.06);
       const base = way ?? h.yaw;
       if (this.rumour) this.glanceYaw = toward(b, this.rumour);
-      else if (this.chance(0.1 + 0.2 * t.jumpy)) this.glanceYaw = base + Math.PI + this.r(-0.5, 0.5);
+      // Behind them now and then, and often with the flag, as whoever wants it back comes from behind.
+      else if (this.chance(c.m.flags?.held(p) ? 0.5 : 0.1 + 0.2 * t.jumpy)) this.glanceYaw = base + Math.PI + this.r(-0.5, 0.5);
       else {
         // A side passage if there is one: somewhere to stand a few steps off that can be seen from here.
         const turn = this.r(1, 1.6) * (this.chance(0.5) ? 1 : -1), g = c.guide!.nav;
@@ -1030,7 +1041,8 @@ export class Robot {
     const fresh = this.intel.filter(s => m.ticks - s.at < G.ticks(25) && !(them && Math.hypot(s.x - them.x, s.z - them.z) < SPAWN));
     if (fresh.length && this.chance(0.8)) return this.short(them, fresh[fresh.length - 1 - Math.floor(c.rnd() ** 2 * fresh.length)]);
     if (m.onHill) return m.world.zone;
-    if (m.flags) return m.flags.list[1 - p.team];
+    // Where the flag is now, not the flag itself, which goes about with whoever has it.
+    if (m.flags) { const { x, y, z } = m.flags.list[1 - p.team]; return { x, y, z }; }
     if (m.teams) { const s = camp(m.world, 1 - p.team), f = this.r(0.35, 0.75); return this.short(them, { x: s.x * f + this.r(-6, 6), y: 0, z: s.z * f + this.r(-6, 6) }); }
     return c.at(c.somewhere(p.body));
   }

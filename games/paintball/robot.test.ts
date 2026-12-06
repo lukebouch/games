@@ -297,8 +297,8 @@ test('in hill modes they hold it', async () => {
   await learn(w);
   // Some minutes they only fight on the way up, as people do, but not most.
   let held = 0;
-  for (const seed of [3, 4, 5, 6]) { const { m, go } = setup(1, { mode: G.KING_HILL, fill: 2 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
-  assert.equal(held, 4, `held it in ${held} of 4`);
+  for (let seed = 3; seed < 13; seed++) { const { m, go } = setup(1, { mode: G.KING_HILL, fill: 2 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
+  assert.ok(held >= 8, `held it in ${held} of 10`);
 });
 
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {

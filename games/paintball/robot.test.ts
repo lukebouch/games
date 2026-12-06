@@ -206,6 +206,38 @@ test('paint from behind startles them: no instant turn, then some spin round to 
   assert.ok(spun && ran, `spun ${spun}, ran ${ran}`);
 });
 
+test('paint going past their head from behind is felt though it lands far off; paint well wide isn’t', async () => {
+  await learn(yard);
+  const felt = (wide: number) => {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, 1), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m), R = crew.robot(r) as unknown as { trace: { felt?: boolean } | null; hand: { yaw: number } };
+    t.go(30);
+    let seq = 0;
+    // Facing away, along the open middle, with me well behind them and out of sight.
+    const hold = () => { Object.assign(r.body, { x: 0, y: 0, z: -10, vx: 0, vz: 0 }); R.hand.yaw = 0; Object.assign(me.body, { x: 0, y: 0, z: 14, vx: 0, vz: 0, crouch: false }); me.shield = r.shield = 100; };
+    hold();
+    const yaw = Math.atan2(-wide, 24);
+    m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, b: K.FIRE, yaw, pitch: 0 }))] });
+    for (let i = 0; i < 40 && !R.trace?.felt; i++) { hold(); t.go(1); }
+    return !!R.trace?.felt;
+  };
+  assert.equal(felt(1), true, 'a near miss went unfelt');
+  assert.equal(felt(6), false);
+});
+
+test('a marker going off out of sight 35 m away is heard, and they look that way rather than go', async () => {
+  await learn(yard);
+  const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, 1), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m);
+  const R = crew.robot(r) as unknown as { intel: { x: number; z: number }[]; rumour: unknown; hand: { yaw: number } };
+  t.go(30);
+  // Facing away, with me far behind them, firing into the air.
+  const hold = () => { Object.assign(r.body, { x: 0, y: 0, z: -14, vx: 0, vz: 0 }); R.hand.yaw = 0; Object.assign(me.body, { x: 0, y: 0, z: 21, vx: 0, vz: 0 }); me.shield = r.shield = 100; };
+  hold();
+  m.input(1, { a: 'run', k: [K.pack(1, K.tidy({ ...K.IDLE, b: K.FIRE, yaw: 0, pitch: 1.2 }))] });
+  hold(); t.go(1);
+  assert.ok(R.intel.some(s => Math.hypot(s.x - me.body.x, s.z - me.body.z) < 5), 'never heard');
+  assert.equal(R.rumour, null);
+});
+
 test('robots in one match play differently, and between fights look about rather than straight ahead', async () => {
   await learn(yard);
   type Tally = { fight: number; fire: number; low: number; strafe: number; walk: number; away: number };

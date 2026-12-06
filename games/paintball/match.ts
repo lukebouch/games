@@ -71,7 +71,7 @@ export type Player = {
   /** Has moved or fired in this match. Until then no base counts them, so nobody is put out while their browser loads or they read the menu. */
   moved: boolean;
 };
-type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number };
+type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number; /** Robots it has gone past close enough to feel. */ felt?: number[] };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
 const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
@@ -432,6 +432,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
           continue;
         }
       }
+      // Robots feel paint going past their head, as people do, though it lands far off.
+      if (this.crew) { const end = hit && hit !== 'gone' ? hit : b, from = b.view.at; this.crew.pass({ x: ox, y: oy, z: oz }, end, this.find(b.view.by), { x: from[0], y: from[1], z: from[2], sentry: !!b.view.sentry }, b.felt ??= []); }
       if (!hit) { still.push(b); continue; }
       if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
       const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
@@ -439,7 +441,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         const paint: K.Paint = { b: b.view.b, by: b.view.by, c: b.c, at, n };
         this.mark(paint);
         // Robots notice paint landing close by, as people do.
-        this.crew?.paint(at, this.find(b.view.by), { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry });
+        this.crew?.paint(at, this.find(b.view.by), { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry }, b.felt);
       } else this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, sentry: !!b.view.sentry, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry } }, this.find(hit.on)!, at, n);
     }
     this.balls = still;

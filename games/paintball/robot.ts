@@ -21,8 +21,10 @@ import { angle as spin, clamp } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 
 export { SKILLS };
-/** Half of how wide they see, how far a marker is heard, how near paint has to land to be felt, how far someone running is heard, and how far a teammate's shout carries. */
-const VIEW = 1, EARSHOT = 24, NEAR = 3, STEPS = 8, SHOUT = 45;
+/** Half of how wide they see, how far a marker is heard, how near paint has to land to be felt, how near their head it has to pass, how far someone running is heard, and how far a teammate's shout carries. */
+const VIEW = 1, EARSHOT = 40, NEAR = 3, PASS = 1.5, STEPS = 8, SHOUT = 45;
+/** Metres within which a marker heard is worth going to see about; further off they only look that way. */
+const NEARBY = 24;
 /** Metres within which they don't stop to shoot. */
 const CLOSE = 10;
 /** Through a scope far things are nearer: seen from further off, and sooner. */
@@ -286,6 +288,8 @@ export class Robot {
     const guess = this.watch = { x: o.x + this.r(-3, 3), y: o.y, z: o.z + this.r(-3, 3) }, pl = this.plan;
     // Holding a spot, the patient turn to watch for whoever it was rather than go and look, and with the Sniper nearly everyone does.
     if (pl && pl.face !== null && this.waiting && this.chance(p.marker.gun === G.SNIPER ? 0.9 : 0.3 + 0.6 * this.temper.patient)) { pl.face = toward(p.body, guess); this.scan = 0; return; }
+    // Further off, they look that way if they weren't already, but don't go.
+    if (Math.hypot(o.x - p.body.x, o.z - p.body.z) > NEARBY) { if (Math.abs(spin(toward(p.body, o) - this.hand.yaw)) < VIEW) return; this.glance = G.ticks(this.r(0.6, 1)); this.glanceYaw = toward(p.body, guess); this.lookPitch = 0; this.nextGlance = this.glance + G.ticks(1); return; }
     this.rumour = guess; this.loiter = 0; this.feet?.stop();
   }
   /** A teammate shouting where someone is. Holding a spot they turn to watch that way; otherwise the daring and the sociable go to help, and the rest at least look. */
@@ -1137,10 +1141,20 @@ export class Crew {
   hear(o: Player) {
     for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < EARSHOT) this.robot(p).hear(p, o.body);
   }
-  /** Paint from the other side landing within a couple of metres, or stopped by a shield or a base, fired from `from`. */
-  paint(at: [number, number, number], by: Player | undefined, from: Spot & { sentry?: boolean }) {
+  /** Paint from the other side landing within a couple of metres, or stopped by a shield or a base, fired from `from`. Whoever already felt it go past, in `felt`, doesn't feel it again. */
+  paint(at: [number, number, number], by: Player | undefined, from: Spot & { sentry?: boolean }, felt: readonly number[] = []) {
     if (!by) return;
-    for (const p of this.m.players) if (isRobot(p.id) && p.alive && p !== by && !(this.m.teams && by.team === p.team) && Math.hypot(p.body.x - at[0], p.body.y + 1 - at[1], p.body.z - at[2]) < NEAR) this.robot(p).hit(p, by, from);
+    for (const p of this.m.players) if (isRobot(p.id) && p.alive && p !== by && !felt.includes(p.id) && !(this.m.teams && by.team === p.team) && Math.hypot(p.body.x - at[0], p.body.y + 1 - at[1], p.body.z - at[2]) < NEAR) this.robot(p).hit(p, by, from);
+  }
+  /** Paint from the other side going past their head this tick, from `a` to `e`, fired from `from`: a near miss is felt as one that lands close. Each feels a ball once, and `felt` keeps who has. */
+  pass(a: Spot, e: Spot, by: Player | undefined, from: Spot & { sentry?: boolean }, felt: number[]) {
+    if (!by) return;
+    const dx = e.x - a.x, dy = e.y - a.y, dz = e.z - a.z, l = dx * dx + dy * dy + dz * dz || 1;
+    for (const p of this.m.players) {
+      if (!isRobot(p.id) || !p.alive || p === by || felt.includes(p.id) || this.m.teams && by.team === p.team) continue;
+      const b = p.body, y = eyeOf(b), f = clamp(((b.x - a.x) * dx + (y - a.y) * dy + (b.z - a.z) * dz) / l, 0, 1);
+      if (Math.hypot(a.x + dx * f - b.x, a.y + dy * f - y, a.z + dz * f - b.z) < PASS) { felt.push(p.id); this.robot(p).hit(p, by, from); }
+    }
   }
   /** Whether a sentry put down now facing `yaw` would be allowed: room and floor, and not too near another of their side's or a base they are kept out of. */
   room(p: Player, yaw: number) { const s = placeFor(this.m.world, p.body, yaw); return !!s && !this.crowded(p, s.x, s.z); }

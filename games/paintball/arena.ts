@@ -1008,7 +1008,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const mine = snap && player(myId), w = world;
     if (!snap || !mine || !w || snap.phase === 'over') return 1;
     const ear: Ear = { x: eye.x, y: eye.y, z: eye.z, yaw: cam.yaw, team: teams() ? mine.team : G.SOLO, out: !(mine.f & K.ALIVE) };
-    return hear(settings, ear, head(id), (a, b) => walls(w, a, b));
+    // ctx.settings, not the copy above: the host may change how voices carry mid-match, and play.ts keeps ctx.settings up to date.
+    return hear(ctx.settings, ear, head(id), (a, b) => walls(w, a, b));
   });
   /** The same match on a new connection. What was held for a field still being drawn is no base for the whole view to come. */
   function rejoined() {

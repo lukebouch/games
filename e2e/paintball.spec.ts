@@ -30,7 +30,7 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
   await create(g);
   await pick(g, 'Paintball');
   await settings(g);
-  await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Last One Standing' });
+  await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Elimination' });
   await start(g);
   await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);
   await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();

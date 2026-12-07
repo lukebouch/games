@@ -29,7 +29,7 @@ function page() {
     clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
   }, {
     changed: () => log.push('changed'), entered: again => log.push(again ? 'entered again' : 'entered'), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
-    view: (v, own) => log.push(`view ${v} ${own}`), news: t => log.push(`news ${t}`), call: c => log.push(`call ${c}`), signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`), adrift: () => log.push('adrift'), left: () => log.push('left'),
+    view: (v, own) => log.push(`view ${v} ${own}`), news: t => log.push(`news ${t}`), call: c => log.push(`call ${c}`), nocall: (r, w) => log.push(`nocall ${r} ${w}`), signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`), adrift: () => log.push('adrift'), left: () => log.push('left'),
   });
   const sock = () => socks.at(-1)!;
   /** Runs what is due. `ms` runs only what was due that soon. */

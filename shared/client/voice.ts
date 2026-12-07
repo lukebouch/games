@@ -12,7 +12,7 @@ const RETRY = 10, LOUD = 0.02, HOLD = 0.35; // seconds, a level from 0 to 1, and
 /** Everything one browser says to another. */
 type Note = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit[] };
 type Ports = { send: (m: ClientMsg) => void; changed: () => void; tell: (text: string) => void };
-export type Talk = '' | 'on' | 'muted' | 'connecting' | 'unreachable';
+export type Talk = '' | 'on' | 'muted' | 'connecting' | 'unreachable' | 'asking';
 /** How someone sounds right now: the listener's own level for them, times what the game makes of it. */
 type Sound = { gain: number; pan: number; muffle: number; radio: number };
 const PLAIN: Sound = { gain: 1, pan: 0, muffle: 0, radio: 0 };
@@ -248,6 +248,15 @@ export class Voice {
    * never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
    */
   again() { if (this.timer || !this.on) this.say(); }
+  /** Asking to join, and waiting for the host to let us in. */
+  get waiting() { return this.on && !this.call && !!this.room?.players.find(p => p.id === this.id)?.asking; }
+  /** The host said no, or we asked again too soon. */
+  turned(refused: boolean, wait: number) {
+    if (!this.on) return;
+    this.leave();
+    const then = wait >= 90 ? `${Math.round(wait / 60)} minutes` : wait > 1 ? `${wait} seconds` : 'a moment';
+    this.ports.tell(`${refused ? 'The host didn’t let you into the call.' : 'You stopped asking a moment ago.'} You can ask again in ${then}.`);
+  }
   /** The server let us in. Everyone hears of it after this. */
   joined(call: number) {
     if (!this.on || call === this.call) return;
@@ -268,6 +277,7 @@ export class Voice {
   /** How someone is in the call, to show beside their name. */
   talk(id: number): Talk {
     const p = this.room?.players.find(q => q.id === id), peer = this.peers.get(id);
+    if (p?.asking) return 'asking';
     if (!p?.voice) return '';
     if (this.on && id !== this.id && !peer?.connected) return peer?.lost ? 'unreachable' : 'connecting';
     return p.muted ? 'muted' : 'on';

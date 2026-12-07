@@ -18,11 +18,12 @@ import { inviteLink, watchLink } from './links.ts';
 import { Party, Pick, Setup } from './lobby.tsx';
 import { End, Roster } from './match.tsx';
 import { lastRoom, names, tokens, tvMemory } from './memory.ts';
-import { menu } from './menu.ts';
+import { menu, onView } from './menu.ts';
 import { $ } from './page.ts';
 import { Play } from './play.ts';
 import { Session } from './session.ts';
 import { MUTE_KEY } from './call.tsx';
+import { ANSWER_KEY, askers, drawAsks, howToAnswer, openAsks } from './asks.tsx';
 import { MUTES, closeSound, drawSound } from './sound.tsx';
 import { closeLive, drawLive } from './live.tsx';
 import { Title, Tools, pageName } from './toolbar.tsx';
@@ -40,7 +41,7 @@ const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + (import.meta.env.DEV ? '/ws' : '')),
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample },
-}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
+}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of));
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
@@ -75,6 +76,13 @@ function update(room: RoomView, was: RoomView | null) {
   // The game's levels while it is played; the lobby's from its result screen on.
   useVolume(room.phase === 'match' ? room.game : LOBBY);
   voice.saw(room, s.id);
+  // The host hears of each new person asking to join the call, wherever they are.
+  const asking = askers(s).filter(p => !was?.players.some(q => q.id === p.id && q.asking));
+  if (asking.length) {
+    A.effect(A.joinSound, room.clock);
+    const words = `${asking.map(p => p.name).join(' and ')} ${asking.length === 1 ? 'asks' : 'ask'} to join the call. ${howToAnswer()}`;
+    s.notice = words; play.feed(words);
+  }
   A.setCues(room.music);
   const g = gameOf(room.game), playing = !!g && inGame(room), { dataset } = document.body;
   dataset.screen = playing ? 'game' : 'lobby';
@@ -131,7 +139,7 @@ function draw() {
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
-  drawSound(voice); drawLive(s);
+  drawSound(voice); drawLive(s); drawAsks(s);
   put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);
@@ -193,6 +201,8 @@ onKey(new AbortController().signal, Object.fromEntries(Object.entries(MUTES).map
 }])), { buttons: true });
 onVolume(draw);
 onKey(new AbortController().signal, { [MUTE_KEY]: () => { if (!voice.on) return false; voice.toggleMute(); } }, { buttons: true });
+onKey(new AbortController().signal, { [ANSWER_KEY]: () => openAsks(s) }, { buttons: true });
+onView(() => openAsks(s));
 addEventListener('gamepadconnected', e => {
   if (e.gamepad.mapping !== 'standard') s.tell('This browser can’t read your controller. Try another browser.');
 });

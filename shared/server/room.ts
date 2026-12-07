@@ -5,10 +5,18 @@ import { deliver } from '../../kit/game.ts';
 import { Tracker } from '../delta.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 
-/** `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead. */
-export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean };
+/**
+ * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead.
+ * `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it again without asking.
+ * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
+ */
+export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number };
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
+/** Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most. */
+const REFUSED = 60, MOST_REFUSED = 15 * 60;
+/** Seconds before someone who stopped asking may ask again, so asking can't flash up again and again for the host. */
+const CANCELLED = 5;
 /** How often a browser's resync is honoured at most, in broadcasts: once a second. */
 const RESYNC = 30;
 /** What one browser has been sent of a match. */
@@ -98,7 +106,7 @@ export class Room {
     const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, slow, connected: true, gone: 0 };
     if (back) {
       // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
-      Object.assign(back, { send, slow, connected: true, gone: 0, name, ...(!again && { voice: 0 }) });
+      Object.assign(back, { send, slow, connected: true, gone: 0, name, ...(!again && { voice: 0, asking: undefined }) });
       const r = this.sent?.players.get(back);
       if (r) r.at = -1; // on another socket, so it has nothing to build on
     }
@@ -111,7 +119,7 @@ export class Room {
 
   /** Someone only disconnected keeps their place in the call for when they are back: they may still hear it meanwhile. */
   leave(p: Player, forGood = false) {
-    Object.assign(p, { send: null, slow: undefined, connected: false, gone: forGood ? Infinity : 0, ...(forGood && { voice: 0 }) });
+    Object.assign(p, { send: null, slow: undefined, connected: false, gone: forGood ? Infinity : 0, ...(forGood && { voice: 0, asking: undefined }) });
     if (this.seated.has(p.id)) this.match?.leave(p.id);
     this.dirty = true;
   }
@@ -205,17 +213,50 @@ export class Room {
   /** Only in the lobby, never during a match or on its result. Nobody away can be made host. */
   handOver(p: Player, id: unknown) {
     if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup')) return;
-    if (id === p.id || !this.players.some(q => q.id === id && q.connected)) return;
-    this.host = id as number;
+    const q = this.players.find(q => q.id === id && q.connected);
+    if (id === p.id || !q) return;
+    this.host = q.id;
+    // The host chose them, and the host is always let into the call.
+    if (q.asking) this.enter(q);
     this.dirty = true;
   }
 
-  /** The voice call. Browsers talk to each other, so the room only keeps who is in it. It goes on from match to match. */
+  /**
+   * The voice call. Browsers talk to each other, so the room only keeps who is in it. It goes on from match to match.
+   * The host is let in at once, and so is anyone let in before while they have been in the room. Anyone else asks, and is
+   * in only once the host says yes: until then nobody is told of them, and nothing of theirs is passed on.
+   */
   call(p: Player, on: boolean, muted: boolean) {
-    Object.assign(p, { voice: on ? p.voice || ++this.calls : 0, muted });
+    p.muted = muted;
     this.dirty = true;
-    if (on) p.send?.(JSON.stringify({ t: 'call', call: p.voice! } satisfies ServerMsg));
+    if (!on) {
+      if (p.asking) p.wait = Math.max(p.wait ?? 0, this.ticks + CANCELLED / TICK);
+      p.voice = 0; p.asking = undefined;
+      return;
+    }
+    if (p.voice || p.id === this.host || p.trusted) return this.enter(p);
+    if (p.asking) return;
+    const wait = Math.ceil(((p.wait ?? 0) - this.ticks) * TICK);
+    if (wait > 0) return this.say(p, { t: 'nocall', refused: !!p.noes, wait });
+    p.asking = true;
   }
+  /** The host lets someone asking into the call, or says no. Someone told no can't ask again for a while, longer each time. */
+  answer(p: Player, id: unknown, yes: boolean) {
+    const q = this.players.find(q => q.id === id && q.asking);
+    if (p.id !== this.host || !q) return;
+    this.dirty = true;
+    if (yes) return this.enter(q);
+    q.asking = undefined; q.noes = (q.noes ?? 0) + 1;
+    const wait = Math.min(MOST_REFUSED, REFUSED * 2 ** (q.noes - 1));
+    q.wait = this.ticks + wait / TICK;
+    this.say(q, { t: 'nocall', refused: true, wait });
+  }
+  private enter(p: Player) {
+    Object.assign(p, { voice: p.voice || ++this.calls, asking: undefined, trusted: true });
+    this.dirty = true;
+    this.say(p, { t: 'call', call: p.voice! });
+  }
+  private say(p: Player, m: ServerMsg) { p.send?.(JSON.stringify(m)); }
   /** Passes on what one browser says to another to set the call up. Late words, from or for a call that is over, go no further. */
   signal(p: Player, to: number, call: number, mine: number, data: string) {
     const q = this.players.find(o => o.id === to);
@@ -236,9 +277,16 @@ export class Room {
       if (this.match) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
       this.dirty = true;
     }
-    // The host keeps the role through a refresh; it passes on only once they are gone for good.
-    if (this.players.length && !this.players.some(p => p.id === this.host))
-      this.host = (this.players.find(p => p.connected) ?? this.players[0]).id;
+    // The host keeps the role through a refresh; it passes on only once they are gone for good. Someone let into the call
+    // comes first, even if they are away a moment, so the role never goes to whoever else is there and with it the call.
+    if (this.players.length && !this.players.some(p => p.id === this.host)) {
+      const { players: all } = this;
+      this.host = (all.find(p => p.connected && p.trusted) ?? all.find(p => p.trusted) ?? all.find(p => p.connected) ?? all[0]).id;
+      this.dirty = true;
+    }
+    // The host is always let in, so whoever becomes it while asking is.
+    const host = this.players.find(p => p.id === this.host);
+    if (host?.asking) this.enter(host);
 
     // Waiting to start, the game may get ready for the match its settings make.
     if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected)) this.game!.prepare?.(this.settings);
@@ -263,7 +311,7 @@ export class Room {
         t: 'room', room: {
           spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, host: this.host, matches: this.matches,
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
-          players: this.players.map(({ id, name, color, connected, voice, muted }) => ({ id, name, color, connected, ...(voice && { voice, muted }) })),
+          players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({ id, name, color, connected, ...(voice && { voice, muted }), ...(asking && { asking }) })),
           ...(this.match && { seated: [...this.seated] }),
           ...(this.journal && { journal: this.journal }),
         },

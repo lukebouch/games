@@ -255,3 +255,61 @@ test('a TV sent from one room to another and back on one socket is sent each roo
     child.kill();
   }
 });
+
+test('someone the host has not let into the call is introduced to nobody, and nothing they send for it is passed on', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  const opened: WebSocket[] = [];
+  const go = async (m: object) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`), all: any[] = [];
+    opened.push(ws);
+    ws.on('message', d => all.push(JSON.parse(String(d))));
+    await once(ws, 'open');
+    ws.send(JSON.stringify(m));
+    const next = async (t: string, from = all.length) => { for (const end = Date.now() + 5000; Date.now() < end;) { const i = all.findIndex((x, j) => j >= from && x.t === t); if (i >= 0) return all[i]; await new Promise(r => setTimeout(r, 10)); } throw new Error(`no ${t}`); };
+    const send = (...ms: object[]) => { for (const x of ms) ws.send(JSON.stringify(x)); };
+    /** The room as they were last told of it, once it says what `is` looks for. */
+    const room = async (is: (r: any) => boolean) => { for (const end = Date.now() + 5000; Date.now() < end;) { const r = all.findLast(x => x.t === 'room')?.room; if (r && is(r)) return r; await new Promise(r => setTimeout(r, 10)); } throw new Error('the room never came to be so'); };
+    return { ws, all, next, send, room, id: (await next('joined', 0)).id as number };
+  };
+  const settle = () => new Promise(r => setTimeout(r, 300));
+  try {
+    const host = await go(join('Host', 'VOX')), friend = await go(join('Friend', 'VOX')), sneak = await go(join('Sneak', 'VOX'));
+    host.send({ t: 'call', on: true, muted: false }); friend.send({ t: 'call', on: true, muted: false });
+    const mine = (await host.next('call', 0)).call;
+    await host.room(r => r.players.find((p: any) => p.id === friend.id)?.asking);
+    friend.send({ t: 'answer', id: friend.id, yes: true }); // only the host answers
+    host.send({ t: 'answer', id: friend.id, yes: true });
+    const theirs = (await friend.next('call', 0)).call;
+
+    // Asking, then sending call messages anyway, as a page changed by hand might.
+    sneak.send({ t: 'call', on: true, muted: false });
+    await host.room(r => r.players.find((p: any) => p.id === sneak.id)?.asking);
+    for (let n = 0; n <= theirs + 2; n++) for (const to of [host.id, friend.id]) sneak.send({ t: 'signal', to, call: to === host.id ? mine : theirs, mine: n, data: '{"sdp":"x"}' });
+    sneak.send({ t: 'answer', id: sneak.id, yes: true }, { t: 'host', id: sneak.id });
+    await settle();
+    for (const p of [host, friend]) {
+      assert.deepEqual(p.all.filter(m => m.t === 'signal' && m.from === sneak.id), []);
+      const them = p.all.findLast(m => m.t === 'room').room.players.find((q: any) => q.id === sneak.id);
+      assert.deepEqual([them.voice, them.asking], [undefined, true]);
+    }
+    assert.deepEqual(sneak.all.filter(m => m.t === 'call' || m.t === 'signal'), []);
+
+    // Told no, they hear so, and are still out.
+    host.send({ t: 'answer', id: sneak.id, yes: false });
+    assert.deepEqual(await sneak.next('nocall', 0), { t: 'nocall', refused: true, wait: 60 });
+    sneak.send({ t: 'call', on: true, muted: false });
+    assert.equal((await sneak.next('nocall')).refused, true);
+    sneak.send({ t: 'signal', to: host.id, call: mine, mine: 1, data: '{}' });
+    await settle();
+    assert.deepEqual(host.all.filter(m => m.t === 'signal' && m.from === sneak.id), []);
+    assert.equal(host.all.findLast(m => m.t === 'room').room.players.find((q: any) => q.id === sneak.id).asking, undefined);
+
+    // Those let in talk as before.
+    friend.send({ t: 'signal', to: host.id, call: mine, mine: theirs, data: '{}' });
+    assert.deepEqual(await host.next('signal', 0), { t: 'signal', from: friend.id, call: theirs, data: '{}' });
+    assert.equal(child.exitCode, null);
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});

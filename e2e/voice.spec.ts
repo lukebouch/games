@@ -1,5 +1,5 @@
 // The voice call, between real browsers with a pretend microphone that beeps.
-import { create, drawn, endMatch, expect, join, pick, settings, start, test, told, type Guest } from './kit.ts';
+import { create, drawn, endMatch, expect, join, pad, pick, settings, start, test, told, type Guest } from './kit.ts';
 
 const hearing = (g: Guest) => g.page.evaluate(async () => {
   const w = window as any;
@@ -16,6 +16,14 @@ async function hears(g: Guest, n: number) {
   const before = await hearing(g);
   await expect.poll(async () => (await hearing(g)).every((e, i) => e > before[i]), { message: `${g.name} still hears them`, timeout: 15_000 }).toBe(true);
 }
+/** They ask to join the call, and the host lets them in. */
+async function letIn(host: Guest, g: Guest) {
+  await g.page.locator('#call').click();
+  await expect(g.page.locator('#asking')).toBeVisible();
+  await host.page.locator('#asks').click();
+  await host.page.locator(`#letin [data-ask="${g.id} yes"]`).click();
+  await expect(g.page.locator('#mic')).toBeVisible();
+}
 const speaking = (g: Guest, who: Guest) => g.page.locator(`#seats [data-who="${who.id}"][data-speaking]`);
 
 test('a call in the room goes on through games, dropped connections and people coming and going', async ({ visit }) => {
@@ -23,7 +31,7 @@ test('a call in the room goes on through games, dropped connections and people c
   for (const g of all) await listenIn(g);
   const code = await create(a);
   await join(b, code); await join(c, code);
-  for (const g of all) { await expect(g.page.locator('#call')).toBeVisible(); await g.page.locator('#call').click(); }
+  await a.page.locator('#call').click(); await letIn(a, b); await letIn(a, c);
   for (const g of all) await hears(g, 2);
   await expect(speaking(a, b)).toHaveCount(1); await expect(speaking(a, a)).toHaveCount(1);
 
@@ -86,7 +94,7 @@ test('each person has their own volume, kept when they come back and after a rel
   await join(b, code); await join(c, code);
   const slider = (g: Guest) => a.page.locator(`#volume [data-voice="${g.id}"]`), sound = a.page.locator('#sound');
   await sound.click(); await expect(a.page.locator('#volume [data-voice]')).toHaveCount(0); await a.page.locator('#closevolume').click();
-  for (const g of all) await g.page.locator('#call').click();
+  await a.page.locator('#call').click(); await letIn(a, b); await letIn(a, c);
   for (const g of all) await hears(g, 2);
   expect(await output(a)).toEqual({ loudest: 0, muted: [false, false] });
 
@@ -123,7 +131,7 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   for (const g of [a, b]) await listenIn(g);
   await tapMixer(a);
   await join(b, await create(a));
-  for (const g of [a, b]) await g.page.locator('#call').click();
+  await a.page.locator('#call').click(); await letIn(a, b);
   await hears(a, 1);
   await pick(a, 'Paintball');
   const choose = (g: Guest, where: string, label: string, to: string) => g.page.locator(`${where} label`, { hasText: label }).locator('select').selectOption({ label: to });
@@ -147,7 +155,9 @@ test('someone without a microphone can still listen', async ({ visit }) => {
   for (const g of [a, b]) await listenIn(g);
   await b.page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotFoundError'); }; });
   await join(b, await create(a));
-  // Whoever offers, whether it is the one who can speak or not.
+  await a.page.locator('#call').click(); await letIn(a, b);
+  for (const g of [a, b]) await g.page.locator('#hangup').click();
+  // Whoever offers, whether it is the one who can speak or not. Let in once, they join again without asking.
   for (const order of [[a, b], [b, a]]) {
     for (const g of order) await g.page.locator('#call').click();
     await hears(b, 1);
@@ -192,4 +202,62 @@ test('the bar has room for the call on a phone', async ({ visit }) => {
     await g.page.setViewportSize({ width: 360, height: 667 });
     await endMatch(g); await g.page.locator('#hangup').tap(); await g.page.locator('#change').tap();
   }
+});
+
+test('the host lets each person into the call, from the lobby or mid-match, by mouse, keyboard or controller', async ({ visit }) => {
+  const a = await visit('Ann', { pad: true }), b = await visit('Bea'), c = await visit('Cal');
+  for (const g of [a, b, c]) await listenIn(g);
+  const code = await create(a);
+  await join(b, code); await join(c, code);
+  await a.page.locator('#call').click();
+  await expect(a.page.locator('#mic')).toBeVisible(); // the host is in without asking
+
+  // Asking, they wait, and can see so. Nobody connects to them meanwhile.
+  await b.page.locator('#call').click();
+  await expect(b.page.locator('#asking')).toContainText('Asking the host');
+  await expect(a.page.locator('#asks')).toContainText('Bea asks to join the call');
+  await expect(a.page.locator('#notice')).toContainText('Bea asks to join the call.');
+  await expect(c.page.locator(`#seats [data-who="${b.id}"] .talk`)).toHaveClass(/asking/);
+  expect(await a.page.evaluate(() => (window as any).pcs.length)).toBe(0);
+  // They can stop asking.
+  await b.page.locator('#hangup').click();
+  await expect(b.page.locator('#call')).toBeVisible();
+  await expect(a.page.locator('#asks')).toHaveCount(0);
+
+  // Told no, they hear so, and asking again at once is no use.
+  await c.page.locator('#call').click();
+  await expect(a.page.locator('#asks')).toBeVisible();
+  await a.page.keyboard.press('KeyL');
+  await expect(a.page.locator('#letin')).toBeVisible();
+  await a.page.locator(`#letin [data-ask="${c.id} no"]`).click();
+  await expect(a.page.locator('#letin')).toBeHidden();
+  await expect(c.page.locator('#notice')).toContainText('The host didn’t let you into the call. You can ask again in 60 seconds.');
+  await expect(c.page.locator('#call')).toBeVisible();
+  await c.page.locator('#call').click();
+  await expect(c.page.locator('#notice')).toContainText('You can ask again in');
+  await expect(c.page.locator('#call')).toBeVisible();
+  await expect(a.page.locator('#asks')).toHaveCount(0);
+  expect(await hearing(c)).toEqual([]);
+
+  // Mid-match, the host answers with a controller, and the game doesn't hear the presses meant for the answer.
+  await pick(a, 'Boom Party'); await start(a, [a, b, c]); await drawn(a);
+  await b.page.waitForTimeout(5000); // a moment after they stopped asking
+  await b.page.locator('#call').click();
+  await expect(a.page.locator('#feed')).toContainText('Bea asks to join the call.');
+  await pad(a, ['view'], 100);
+  await expect(a.page.locator('#letin')).toBeVisible();
+  a.inputs.length = 0;
+  await expect(a.page.locator(`#letin [data-ask="${b.id} yes"]`)).toBeFocused();
+  await pad(a, ['A'], 100);
+  await expect(a.page.locator('#letin')).toBeHidden();
+  await hears(a, 1); await hears(b, 1);
+  expect(a.inputs.filter((i: any) => i?.a)).toEqual([]);
+
+  // Let in once, they are in again without asking: after hanging up, and after a reload.
+  await b.page.locator('#hangup').click(); await b.page.locator('#call').click();
+  await expect(b.page.locator('#mic')).toBeVisible();
+  await b.page.reload(); await join(b, code); await b.page.locator('#call').click();
+  await expect(b.page.locator('#mic')).toBeVisible();
+  await hears(a, 1);
+  await endMatch(a);
 });

@@ -37,5 +37,9 @@ The pieces games are made of, between the room and each game's own rules and art
 _Avoid_: Engine, framework, library
 
 **Host**:
-The one player in a room who chooses the game and its settings, and starts or ends each match. Between matches, in the lobby, they can make anyone else in the room the host instead.
+The one player in a room who chooses the game and its settings, starts or ends each match, and lets people into the voice call. Between matches, in the lobby, they can make anyone else in the room the host instead.
 _Avoid_: Admin, owner
+
+**Voice call**:
+The room's call, which lasts from match to match. The host is in it as soon as they join; anyone else asks to join, and is in only once the host lets them in. Someone let in stays let in for as long as they stay in the room.
+_Avoid_: Voice chat, channel

@@ -51,8 +51,11 @@ export type Wire<View = any> = { pack(view: View): unknown; unpack(wire: any): V
 
 /** pick: the host chooses a game. setup: they choose its settings. */
 export type Phase = 'pick' | 'setup' | 'match' | 'ended';
-/** `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. */
-export type Person = { id: number; name: string; color: number; connected: boolean; voice?: number; muted?: boolean };
+/**
+ * `voice` is which call of the room's they are in, if any: one counted afresh each time someone joins it. `asking` is that
+ * they want to join it, and wait for the host to let them in.
+ */
+export type Person = { id: number; name: string; color: number; connected: boolean; voice?: number; muted?: boolean; asking?: true };
 /** How long what one browser says to another to set up a call can be. */
 export const MAX_SIGNAL = 12_000;
 /** Sent whenever anything in it changes. `matches` counts those started. */
@@ -79,6 +82,7 @@ export type ServerMsg =
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number } // they are in the voice call
+  | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type ClientMsg =
@@ -92,7 +96,8 @@ export type ClientMsg =
   | { t: 'start' } // host: begin, or rematch
   | { t: 'setup' } // host: back to settings, ending any match in progress
   | { t: 'host'; id: number } // host: make someone else the host, outside a match
-  | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute
+  | { t: 'call'; on: boolean; muted: boolean } // join or leave the voice call, or mute. Anyone but the host, not yet let in, asks to join
+  | { t: 'answer'; id: number; yes: boolean } // host: let someone asking into the voice call, or not
   | { t: 'signal'; to: number; call: number; mine: number; data: string } // passed on, if both are still in those calls
   | { t: 'input'; match: number; data: unknown } // `match` is RoomView.matches of the one it was meant for; any other ignores it
   | { t: 'sync'; at: number } // measures the clock difference, and whether the connection is still there

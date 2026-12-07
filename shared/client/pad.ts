@@ -1,7 +1,7 @@
 // Xbox-style controllers, through the browser's Gamepad API.
 
 /** Where each button sits in the standard layout. */
-export const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, up: 12, down: 13, left: 14, right: 15, menu: 9 } as const;
+export const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, up: 12, down: 13, left: 14, right: 15, view: 8, menu: 9 } as const;
 type Button = keyof typeof B;
 type Stick = { x: number; y: number };
 
@@ -35,13 +35,20 @@ function current(): Gamepad | null {
   return g;
 }
 
-/** Reads the controller. Each reader keeps its own track of which presses are new. */
-export function padReader() {
-  let was: Set<Button> | null = null;
+/**
+ * Reads the controller. Each reader keeps its own track of which presses are new. While a dialog is up the controller is
+ * its, as the keys are, so a game reads nothing then: only a reader for `dialogs` does.
+ */
+export function padReader(o: { dialogs?: boolean } = {}) {
+  let was: Set<Button> | null = null, theirs = new Set<Button>();
   return () => {
     const g = current();
-    if (!g) return null;
-    const now = new Set((Object.keys(B) as Button[]).filter(b => down(g, b))), before = was ?? now; // held since before we looked isn't a press
+    if (!g) { was = null; return null; }
+    const held = new Set((Object.keys(B) as Button[]).filter(b => down(g, b)));
+    if (!o.dialogs && document.querySelector('dialog:modal')) { was = null; theirs = held; return null; }
+    // One pressed in a dialog stays the dialog's until it is let go, though the dialog closed with it.
+    for (const b of theirs) if (!held.has(b)) theirs.delete(b);
+    const now = new Set([...held].filter(b => !theirs.has(b))), before = was ?? now; // held since before we looked isn't a press
     was = now;
     return {
       left: stick(g, 0), right: stick(g, 2),

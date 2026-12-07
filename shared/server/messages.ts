@@ -19,6 +19,7 @@ const KINDS = [
   kind('host', { id: raw }),
   kind('reset', {}), kind('start', {}), kind('setup', {}), kind('leave', {}), kind('resync', {}),
   kind('call', { on: flag, muted: flag }),
+  kind('answer', { id: raw, yes: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
   kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),

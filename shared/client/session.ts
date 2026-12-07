@@ -27,6 +27,8 @@ export type Hooks = {
   news: (text: string) => void;
   /** The server let us into the voice call. */
   call: (call: number) => void;
+  /** It didn't: see ServerMsg. */
+  nocall: (refused: boolean, wait: number) => void;
   signal: (from: number, call: number, data: string) => void;
   /** The connection went, and is about to be tried again. */
   adrift: () => void;
@@ -88,6 +90,7 @@ export class Session {
         view: m => this.seen(m),
         v: m => this.seen(m),
         call: m => hooks.call(m.call),
+        nocall: m => hooks.nocall(m.refused, m.wait),
         signal: m => hooks.signal(m.from, m.call, m.data),
         sync: m => {
           ports.clock.sample(m.at, m.clock);

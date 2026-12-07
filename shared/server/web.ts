@@ -6,7 +6,7 @@ import fastify, { type FastifyReply } from 'fastify';
 import { admin, type Admin } from './admin.ts';
 
 /** The names of built files change with their contents, so a browser (and Cloudflare, which overrides no-cache on scripts) may keep them for good. Only the page itself is asked for anew. */
-const PAGE = /^\/(index\.html)?$/, BUILT = /^\/assets\/[\w-]+(\.[\w-]+)*$/;
+const PAGE = /^\/((index|privacy)\.html)?$/, BUILT = /^\/assets\/[\w-]+(\.[\w-]+)*$/;
 
 const DIST = new URL('../../dist/', import.meta.url);
 /** Which build is being served, as the page knows its own (vite.config.ts). Nothing in development. */
@@ -41,6 +41,8 @@ export async function web(dist = DIST, status?: () => object, failed: (e: unknow
   // The page for a TV, at an address short enough to type with a remote.
   app.get('/tv', (_req, res) => res.header('cache-control', 'no-cache').sendFile('/index.html'));
   app.get('/tv/', (_req, res) => res.redirect('/tv'));
+  // What the site does with what it learns of its visitors, and the terms of using it (shared/client/public/privacy.html).
+  app.get('/privacy', (_req, res) => res.header('cache-control', 'no-cache').sendFile('/privacy.html'));
   if (journal) app.get<{ Params: { id: string } }>('/journals/:id', async (req, res) => {
     const id = req.params.id.replace(/\.jsonl$/, ''), text = await journal(id);
     if (text === null) return say(res, 404, 'Not found');

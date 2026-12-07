@@ -96,11 +96,17 @@ const build: Plugin = {
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'build.txt', source: id }); },
 };
 
+/** In development, /privacy is the page the server would send for it (shared/server/web.ts). */
+const privacy: Plugin = {
+  name: 'privacy', apply: 'serve',
+  configureServer(dev) { dev.middlewares.use((req, _res, next) => { if (req.url?.split('?')[0] === '/privacy') req.url = '/privacy.html'; next(); }); },
+};
+
 const server = `http://localhost:${process.env.PORT ?? 3000}`;
 export default defineConfig({
   root: join(root, 'shared/client'),
   base: './', // works wherever the page is served from
-  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build],
+  plugins: [svgText, gameInfo, preact(), chunkList, onlyWoff2, precompress, build, privacy],
   build: {
     outDir: join(root, 'dist'), emptyOutDir: true, target: 'esnext', assetsInlineLimit: 0, chunkSizeWarningLimit: 800,
     // A part's files are fetched before it is imported (shared/client/load.ts), so Vite need not preload them. Its CSS is still put in the page before the part runs.

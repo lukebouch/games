@@ -18,7 +18,7 @@ const get = (port: number, path: string, headers: Record<string, string> = {}, m
 test('serves what was built and nothing else', async () => {
   const top = mkdtempSync(join(tmpdir(), 'web-')), dist = join(top, 'dist'), page = '<p>page</p>', js = 'let x = 1;';
   mkdirSync(join(dist, 'assets'), { recursive: true });
-  for (const [f, s] of [['index.html', page], ['assets/a-1B_2.js', js], ['assets/a-1B_2.js.gz', gzipSync(js)], ['assets/.env', 'secret'], ['.env', 'secret'], ['notes.txt', 'secret'], ['../secret.js', 'secret']] as const) writeFileSync(join(dist, f), s);
+  for (const [f, s] of [['index.html', page], ['privacy.html', '<p>privacy</p>'], ['assets/a-1B_2.js', js], ['assets/a-1B_2.js.gz', gzipSync(js)], ['assets/.env', 'secret'], ['.env', 'secret'], ['notes.txt', 'secret'], ['../secret.js', 'secret']] as const) writeFileSync(join(dist, f), s);
   const http = await web(pathToFileURL(dist + '/'));
   http.listen(0); await once(http, 'listening');
   const { port } = http.address() as AddressInfo;
@@ -36,6 +36,9 @@ test('serves what was built and nothing else', async () => {
     assert.equal(String(plain.body), js);
     assert.equal(small.headers['content-encoding'], 'gzip'); assert.equal(String(gunzipSync(small.body)), js);
     assert.equal((await get(port, '/', {}, 'HEAD')).code, 200);
+    const privacy = await get(port, '/privacy');
+    assert.deepEqual([privacy.code, privacy.headers['cache-control'], String(privacy.body)], [200, 'no-cache', '<p>privacy</p>']);
+    assert.match(privacy.headers['content-type'], /^text\/html/);
     const slash = await get(port, '/tv/');
     assert.deepEqual([slash.code, slash.headers.location], [302, '/tv']);
     for (const path of ['/assets/b.js', '/assets', '/assets/', '/assets/.env', '/.env', '/%2eenv', '/notes.txt', '/../secret.js', '/assets/../../secret.js', '/assets/%2e%2e/%2e%2e/secret.js', '/assets/..%2f..%2fsecret.js', '/assets/..\\..\\secret.js',

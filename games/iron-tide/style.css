@@ -31,3 +31,7 @@
   font: 12px monospace;
   cursor: pointer;
 }
+/* At the end the scores sit at the top and the results below them, rather than one on top of the other. */
+[data-phase=ended][data-game=iron-tide] .it-card { top: .6rem; translate: -50% 0; max-height: calc(100% - 15rem) }
+[data-phase=ended][data-game=iron-tide] #end { top: auto; bottom: .8rem; translate: -50% 0; padding: 1.2rem 2rem 1.4rem }
+[data-phase=ended][data-game=iron-tide] #end h2 { font-size: 2rem; margin-bottom: .7rem }

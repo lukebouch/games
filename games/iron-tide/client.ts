@@ -77,6 +77,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const name = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : (ctx.players().find(p => p.id === id)?.name ?? 'Captain'));
   const card = mount<G.Ship[]>(stage, signal, rows =>
     Card({
+      cls: 'it-card',
       title: 'Ships sunk',
       children: Scores({
         rows,
@@ -160,6 +161,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
     g.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
     g.clearRect(0, 0, w, h);
+    // Once the match is over the results take the screen, so the heads-up display goes.
+    if (snap.phase === 'over') return;
     const gold = '#ffda76',
       mint = '#8ff5ce',
       red = '#ff806d',

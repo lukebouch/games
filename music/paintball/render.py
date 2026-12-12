@@ -34,7 +34,7 @@ def finish(seconds,name,stems,end,lv=LV):
     # a listen: quiet, warming up, closing stages, finale
     t=np.arange(2*len(full))/(2*len(full))
     lvls=np.interp(t,[0,.2,.3,.42,.5,.64,.74,1],[.1,.1,.4,.4,.65,.65,1,1]); mix=0
-    for (a,b),y in zip(BANDS if name=='crosstown' else ORCHESTRAL,st):
+    for (a,b),y in zip(BANDS if name in ('crosstown','above-the-clouds') else ORCHESTRAL,st):
         q=np.clip((lvls-a)/(b-a),0,1); q=q*q*(3-2*q); mix=mix+np.vstack([y,y])*q[:,None].astype('f4')*g
     n=int(.05*SR); mix[-n:]*=np.linspace(1,0,n)[:,None]; pr=np.vstack([mix,np.zeros_like(e)]); j=len(mix)-int(.05*SR); pr[j:j+len(e)]+=e
     enc(np.clip(pr,-.99,.99),OUT+name+'-preview',2)

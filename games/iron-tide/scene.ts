@@ -61,7 +61,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     timber = surface('timber'),
     rock = coast ? surface('rock') : null;
   const hills = rock ? land.map(([x, z, r]) => island(x, z, r, software, rock)) : [];
-  scene.add(...hills);
+  if (hills.length) scene.add(...hills);
   const model = cruiser(paint, timber);
   const ships = Array.from({ length: 8 }, () => model.clone());
   scene.add(...ships);

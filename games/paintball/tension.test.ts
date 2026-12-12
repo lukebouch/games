@@ -67,7 +67,7 @@ test('a side’s own players are no danger', () => {
   assert.ok(level(1) > level(0) + 0.1);
 });
 for (const song of ['crosstown', 'above-the-clouds']) test(`${song} has a quiet pulse at spawn, melody in a skirmish, full band only late`, () => {
-  const mix = (level: number) => layersFor(song).map(([from, to]) => loudness({ from, to }, level));
+  const mix = (level: number) => layersFor(song).map(layer => loudness(layer, level));
   const [bed, pulse, melody] = mix(CALM);
   assert.equal(bed, 1);
   assert.ok(pulse > 0 && pulse < 0.25);
@@ -77,9 +77,21 @@ for (const song of ['crosstown', 'above-the-clouds']) test(`${song} has a quiet 
   assert.deepEqual(mix(CAP), [1, 1, 1, 0]);
   assert.deepEqual(mix(1), [1, 1, 1, 1]);
 });
+test('the orchestral hook bridges the pulse and the melody', () => {
+  for (const { name } of SONGS) {
+    if (name === 'crosstown' || name === 'above-the-clouds') continue;
+    const [, pulse, hook, melody, finale] = layersFor(name);
+    assert.equal(hook.part, 'hook');
+    assert.equal(loudness(hook, CALM), 0);
+    assert.ok(loudness(pulse, melody.from) > loudness(hook, melody.from));
+    assert.ok(loudness(hook, melody.from) > 0);
+    assert.equal(loudness(hook, CAP), 1);
+    assert.equal(loudness(finale, CAP), 0);
+  }
+});
 test('every map has a song with all its files', () => {
   assert.equal(SONGS.length, MAP_NAMES.length);
-  for (const s of SONGS) for (const p of [1, 2, 3, 4, 'end']) assert.ok(existsSync(new URL(`songs/${s.name}-${p}.mp3`, import.meta.url)), `${s.name}-${p}`);
+  for (const s of SONGS) for (const p of [...layersFor(s.name).map(layer => layer.part), 'end']) assert.ok(existsSync(new URL(`songs/${s.name}-${p}.mp3`, import.meta.url)), `${s.name}-${p}`);
 });
 test('a match plays its map’s song to the end, its ending, then the lobby’s', () => {
   for (let map = 0; map < MAPS.length; map++) {

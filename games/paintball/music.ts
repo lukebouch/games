@@ -10,8 +10,8 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Castle Creek marches to the fort's.
   { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
-  // Midtown has the town's.
-  { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  // Midtown.
+  { name: 'crosstown', bpm: 128, root: 53, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Lakeside Camp creeps through the woods to Mill Creek's.
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Alpine Pass climbs to its own.
@@ -22,6 +22,11 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
+
+// Atmosphere, pulse, melody, finale. Keep the last layer above the early match cap.
+export const layersFor = (name: string) => name === 'crosstown'
+  ? [[-1, -1], [0, 0.31], [0.22, 0.58], [0.7, 0.95]] as const
+  : [[-1, -1], [0.15, 0.4], [0.4, 0.65], [0.7, 0.95]] as const;
 
 const style: Style = { bpm: seed => songOf(seed).bpm, key: seed => ({ root: songOf(seed).root, scale: [...songOf(seed).scale] }), notes: () => [] };
 register({ skirmish: style, skirmishEnd: style });

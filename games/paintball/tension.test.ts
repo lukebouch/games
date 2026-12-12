@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CALM, CAP, FALL, NEAR, RISE, Tension, dangerWeight, gameWeight, intensity, nearness, streakWeight } from './tension.ts';
-import { SONGS } from './music.ts';
+import { layersFor, SONGS } from './music.ts';
 import { MAP_NAMES, OVER, SOLO, type Settings } from './rules.ts';
 import { paintball } from './match.ts';
 import { MAPS } from './maps/index.ts';
@@ -66,10 +66,16 @@ test('a side’s own players are no danger', () => {
   };
   assert.ok(level(1) > level(0) + 0.1);
 });
-test('layers come in one after another', () => {
-  assert.equal(loudness({ from: -1, to: -1 }, 0), 1);
-  assert.equal(loudness({ from: 0.4, to: 0.65 }, 0.4), 0);
-  assert.equal(loudness({ from: 0.4, to: 0.65 }, 0.8), 1);
+test('a quiet pulse at spawn, melody in a skirmish, full band only late', () => {
+  const mix = (level: number) => layersFor('crosstown').map(([from, to]) => loudness({ from, to }, level));
+  const [bed, pulse, melody] = mix(CALM);
+  assert.equal(bed, 1);
+  assert.ok(pulse > 0 && pulse < 0.25);
+  assert.equal(melody, 0);
+  const fight = mix(intensity(0, 0, dangerWeight(nearness([5, 8]), 1)));
+  assert.ok(fight[1] === 1 && fight[2] > 0 && fight[2] < 1);
+  assert.deepEqual(mix(CAP), [1, 1, 1, 0]);
+  assert.deepEqual(mix(1), [1, 1, 1, 1]);
 });
 test('every map has a song with all its files', () => {
   assert.equal(SONGS.length, MAP_NAMES.length);

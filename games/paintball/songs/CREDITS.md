@@ -1,4 +1,4 @@
-The songs were written for this game. Their instruments are the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [VCSL](https://github.com/sgossner/VCSL) (CC0), and MuseScore_General.sf2 (MIT license):
+The songs were written for this game. Crosstown uses original synthesized sounds. The other songs use the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [VCSL](https://github.com/sgossner/VCSL) (CC0), and MuseScore_General.sf2 (MIT license):
 
 FluidR3 (original version) by Frank Wen, Copyright (c) 2000-2002, 2008. Mono conversion (FluidR3Mono) by Michael Cowgill, Copyright (c) 2014-17. Adaptation for MuseScore_General.sf2 by S. Christian Collins, Copyright (c) 2018-19. Temple Blocks instrument provided by Ethan Winer, Copyright (c) 2002. Drumline Cymbals provided by Michael Schorsch, Copyright (c) 2016.
 

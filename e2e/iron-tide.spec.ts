@@ -1,4 +1,4 @@
-import { create, expect, pick, start, test, told } from './kit.ts';
+import { create, expect, pick, settings, start, test, told } from './kit.ts';
 
 test('Iron Tide fills the game area and fires from the helm', async ({ visit }) => {
   const g = await visit('Captain', { viewport: { width: 1120, height: 700 } });
@@ -12,4 +12,27 @@ test('Iron Tide fills the game area and fires from the helm', async ({ visit }) 
   await g.page.keyboard.down('Space');
   await told(g, g => g.last?.view.shots.some((s: { id: number }) => s.id === g.id), 'a volley from the player');
   await g.page.keyboard.up('Space');
+  const graphics = g.page.getByRole('combobox', { name: 'Graphics quality' });
+  await expect(graphics).toHaveValue('Auto');
+  await graphics.selectOption({ value: 'High' });
+  const resolution = () => canvas.evaluate(c => (c as HTMLCanvasElement).width);
+  const width = await canvas.evaluate(c => c.clientWidth);
+  await expect.poll(resolution).toBeGreaterThanOrEqual(width);
+  await graphics.selectOption({ value: 'Low' });
+  await expect.poll(resolution).toBeLessThan(width);
+});
+
+test('Iron Tide keeps the graphics control within reach on a phone in open ocean', async ({ visit }) => {
+  const g = await visit('Captain', { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await create(g);
+  await pick(g, 'Iron Tide');
+  await settings(g);
+  await g.page.getByRole('combobox', { name: 'Waters' }).selectOption({ label: 'Open ocean' });
+  await start(g);
+  await told(g, g => g.last?.view.phase === 'play', 'under way');
+  const graphics = g.page.getByRole('combobox', { name: 'Graphics quality' });
+  await expect(graphics).toBeInViewport({ ratio: 1 });
+  expect(await graphics.evaluate(c => c.clientWidth / innerWidth)).toBeLessThan(0.5);
+  await graphics.selectOption({ value: 'Medium' });
+  await expect(graphics).toHaveValue('Medium');
 });

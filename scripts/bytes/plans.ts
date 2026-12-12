@@ -160,4 +160,12 @@ export const PLANS: Plan[] = [
     away: true,
     script: r => { const m = wander(r); let look = 0; return every(phase('play'), seq => { const w = m(); return { seq, dx: w.dx, dy: w.dy, hit: r() < 0.1, alt: false, jump: r() < 0.01, look: look += (r() - 0.5) * 0.1, pitch: -0.1, slot: 0, deal: 0 }; }); },
   },
+  {
+    game: 'iron-tide', settings: { robots: 7 }, people: 1,
+    how: 'One scripted captain steers and fires alongside seven robot ships in Pine Strait.',
+    script: r => {
+      const steer = wander(r);
+      return every(phase('play'), seq => ({ seq, ...steer(), aim: Math.sin(seq / 90) * Math.PI, fire: r() < 0.1 }));
+    },
+  },
 ];

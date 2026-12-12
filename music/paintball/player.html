@@ -18,7 +18,7 @@ const data=/*DATA*/;
 const audio=document.querySelector('audio');
 document.querySelector('strong').textContent=data.name.replaceAll('-',' ');
 audio.src='data:audio/mpeg;base64,'+data.audio;
-const bars=['Atmosphere','Pulse','Melody','Finale'].map(label=>{
+const bars=data.labels.map(label=>{
   const row=document.createElement('div');
   row.className='row';
   row.innerHTML='<span>'+label+'</span><div class="track"><i></i></div>';

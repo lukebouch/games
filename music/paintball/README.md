@@ -10,4 +10,6 @@ Copy the four numbered MP3s and the ending from `out/` to `games/paintball/songs
 
 `eng.py` is the sampler and effects, `kit.py` and `song.py` the instruments, `stems.py` the orchestral loop setup. `render.py` mixes and encodes all songs. Keep its preview bands in sync with `layersFor` in `games/paintball/music.ts`.
 
+For the extra parts on Warpath, Iron Gate, Covert and Last Stand, run `v/bin/python hooks.py` and copy the four `*-hook.mp3` files from `out/` to `games/paintball/songs/`. They use synthesis only. The Python previews cover the four numbered layers. Use the player below to hear the hooks in context.
+
 For a listening preview of a shipped song, run `node preview.mjs crosstown` here with ffmpeg on the path. Replace `crosstown` with any song name. The script simulates a three-minute match with the game's tension and layer curves and saves an adaptive MP3 and a self-contained HTML player with layer meters in `out/`.

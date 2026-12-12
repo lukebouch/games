@@ -23,10 +23,17 @@ export const SONGS = [
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 
-// Atmosphere, pulse, melody, finale. Keep the last layer above the early match cap.
-export const layersFor = (name: string) => name === 'crosstown' || name === 'above-the-clouds'
-  ? [[-1, -1], [0, 0.31], [0.22, 0.58], [0.7, 0.95]] as const
-  : [[-1, -1], [0.15, 0.4], [0.4, 0.65], [0.7, 0.95]] as const;
+// Load in the order the parts become audible. The synth scores carry the hook in their numbered parts.
+const pulse = [
+  { part: 1, label: 'Atmosphere', from: -1, to: -1 },
+  { part: 2, label: 'Pulse', from: 0, to: 0.31 },
+];
+const hook = { part: 'hook', label: 'Hook', from: 0.08, to: 0.36 };
+const finish = [
+  { part: 3, label: 'Melody', from: 0.22, to: 0.58 },
+  { part: 4, label: 'Finale', from: 0.7, to: 0.95 },
+];
+export const layersFor = (name: string) => name === 'crosstown' || name === 'above-the-clouds' ? [...pulse, ...finish] : [...pulse, hook, ...finish];
 
 const style: Style = { bpm: seed => songOf(seed).bpm, key: seed => ({ root: songOf(seed).root, scale: [...songOf(seed).scale] }), notes: () => [] };
 register({ skirmish: style, skirmishEnd: style });

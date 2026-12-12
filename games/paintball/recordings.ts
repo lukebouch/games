@@ -8,6 +8,6 @@ const GAIN = 1.625, PAD = 0.2;
 
 record('skirmish', seed => {
   const { name, loop } = songOf(seed);
-  return { loop, pad: PAD, gain: GAIN, soon: [url(name, 'end')], layers: layersFor(name).map(([from, to], i) => ({ url: url(name, i + 1), from, to })) };
+  return { loop, pad: PAD, gain: GAIN, soon: [url(name, 'end')], layers: layersFor(name).map(({ part, from, to }) => ({ url: url(name, part), from, to })) };
 });
 record('skirmishEnd', seed => ({ loop: 0, pad: 0, gain: GAIN, layers: [{ url: url(songOf(seed).name, 'end'), from: -1, to: -1 }] }));

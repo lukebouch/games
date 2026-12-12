@@ -24,7 +24,7 @@ type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; 
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
-type Slot = { key: number; name: string; n: number | null; on: boolean };
+type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
 type Bar = { slots: Slot[]; streak: number; light: boolean | null };
 type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
@@ -168,7 +168,8 @@ export class Hud {
   private myId: number;
   /** In the order they are drawn over each other. */
   private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private end;
-  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void) {
+  /** `use` is told which item, or the light, was tapped in the bar. */
+  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
@@ -181,8 +182,8 @@ export class Hud {
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
     this.root.append(this.ammo);
     this.bar = this.part<Bar>('pb-bar', m => [
-      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}` }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
-      m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '' }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
+      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
+      m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
     ]);
     this.big = this.part<string>('pb-big', s => s);
@@ -265,7 +266,7 @@ export class Hud {
     }
     this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

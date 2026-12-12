@@ -57,11 +57,11 @@ const LYING = OUT_FOR - 0.3;
 const CONTROLS = {
   keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Change gun', 'E in your base'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
   pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Scores', 'Y'], ['Menu', 'Menu button']],
-  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['See yourself', 'View']],
+  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View']],
 };
 
 /** What the night adds to them. */
-const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Light'], ['Thermal', 'Swap, then Zoom']] };
+const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
 type Seen = { time: number; v: K.View };
 type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
@@ -75,16 +75,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
   const zone = (cls: string, label: string, s = '') => { const e = el('div', 'pb-touch ' + cls, s); e.ariaLabel = label; return e; };
-  const zones = { look: zone('look', 'Look around'), move: zone('move', 'Move'), fire: zone('fire', 'Fire', 'Fire'), jump: zone('jump', 'Jump', 'Jump'), duck: zone('duck', 'Crouch', 'Crouch'), reload: zone('reload', 'Reload', 'Reload'), zoom: zone('zoom', 'Zoom', 'Zoom'), swap: zone('swap', 'Next item', 'Swap'), light: zone('light', 'Flashlight', 'Light') };
+  const zones = { look: zone('look', 'Look around'), move: zone('move', 'Move'), fire: zone('fire', 'Fire', 'Fire'), jump: zone('jump', 'Jump', 'Jump'), duck: zone('duck', 'Crouch', 'Crouch'), reload: zone('reload', 'Reload', 'Reload'), shoot: zone('shoot', 'Fire', 'Fire'), zoom: zone('zoom', 'Zoom', 'Zoom') };
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g));
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(i); });
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
   const viewer = button('pb-gear pb-view', () => input.turnView(), 'View');
   viewer.ariaLabel = 'Change how you see yourself';
-  if (!spectating) ctx.stage.append(...Object.values(zones).filter(z => night || z !== zones.light), gear, viewer);
+  if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer);
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
@@ -1013,7 +1013,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         touch: `${flying ? 'Drag to look around. ' : ''}Tap to change who you watch, or tap the scores for the rest.`,
       })}`);
     }
-    zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom); zones.light.classList.toggle('on', input.light);
+    zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
     const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
   }
   // On touch there is no Tab, so the scores at the top open the rest.

@@ -62,23 +62,24 @@ export class Input {
   zoom = false;
   /** Slows all aim while zoomed in, so the view turns as far across the screen as ever. */
   scale = 1;
-  private zoomed = false; private sighting = false; private sighted = false; private wasSight = false; private wasFire = false; private spent = false; private touchedZoom = false; private touchedSwap = false; private touchedLight = false;
+  private zoomed = false; private sighting = false; private sighted = false; private wasSight = false; private wasFire = false; private spent = false; private touchedZoom = false;
   private keys = new Set<string>();
   private tapped = new Set<string>();
   private mouse = false; private clicked = false; private asking = false; private asleep = false; private moved = 0; private movedAt = 0; private ducked = false; private at = 0;
   private read = padReader();
   private stick: () => { x: number; y: number };
-  private buttons: Record<'fire' | 'jump' | 'duck' | 'reload' | 'zoom' | 'swap' | 'light', () => boolean>;
+  private buttons: Record<'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', () => boolean>;
   private canvas: HTMLElement;
   private changed: () => void;
   /** Whether a match is on, so there is something to play. */
   on: () => boolean;
 
-  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'jump' | 'duck' | 'reload' | 'zoom' | 'swap' | 'light', HTMLElement>, on: () => boolean, changed: () => void, signal: AbortSignal) {
+  constructor(canvas: HTMLElement, zones: Record<'move' | 'look' | 'fire' | 'shoot' | 'jump' | 'duck' | 'reload' | 'zoom', HTMLElement>, on: () => boolean, changed: () => void, signal: AbortSignal) {
     this.canvas = canvas; this.on = on; this.changed = changed;
     this.stick = touchStick(zones.move, signal);
-    this.buttons = { fire: touchButton(zones.fire, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal), swap: touchButton(zones.swap, signal), light: touchButton(zones.light, signal) };
-    // The right side of the screen and the fire button both turn the view.
+    // Fire is on both sides, so the left thumb can shoot while the right one aims. Only the right one also turns the view.
+    this.buttons = { fire: touchButton(zones.fire, signal), shoot: touchButton(zones.shoot, signal), jump: touchButton(zones.jump, signal), duck: touchButton(zones.duck, signal), reload: touchButton(zones.reload, signal), zoom: touchButton(zones.zoom, signal) };
+    // The right side of the screen and the right fire button both turn the view.
     for (const z of [zones.look, zones.fire]) {
       let finger: number | null = null, x = 0, y = 0;
       z.addEventListener('touchstart', e => e.preventDefault(), { passive: false, signal });
@@ -151,6 +152,8 @@ export class Input {
   release() { this.keys.clear(); this.lower(); this.scores = this.ducked = false; this.tapped.clear(); this.mouse = this.clicked = false; }
   unlock() { this.release(); if (this.locked) document.exitPointerLock(); }
   /** The next way to see yourself. */
+  /** Turns the light in use on or off, as T does. */
+  flick() { this.tapped.add('light'); }
   turnView() { this.set({ view: (this.prefs.view + 1) % VIEWS.length }); }
   openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
   /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
@@ -228,16 +231,14 @@ export class Input {
       if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) this.swap(); flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
     }
-    const ts = this.stick(), t = { fire: this.buttons.fire(), jump: this.buttons.jump(), duck: this.buttons.duck(), reload: this.buttons.reload(), zoom: this.buttons.zoom(), swap: this.buttons.swap(), light: this.buttons.light() };
+    const ts = this.stick(), t = { fire: this.buttons.fire() || this.buttons.shoot(), jump: this.buttons.jump(), duck: this.buttons.duck(), reload: this.buttons.reload(), zoom: this.buttons.zoom() };
     if (touch) {
       if (ts.x || ts.y) { side = ts.x; fwd = -ts.y; }
       if (t.duck && !this.touchedDuck) this.ducked = !this.ducked;
       this.touchedDuck = t.duck;
       b |= (t.fire ? FIRE : 0) | (t.jump ? JUMP : 0) | (t.reload ? RELOAD : 0) | (this.ducked ? CROUCH : 0);
       if (t.zoom && !this.touchedZoom) press = true;
-      if (t.swap && !this.touchedSwap) this.swap();
-      this.touchedZoom = t.zoom; this.touchedSwap = t.swap;
-      flick ||= t.light && !this.touchedLight; this.touchedLight = t.light;
+      this.touchedZoom = t.zoom;
       if (t.jump && this.ducked) this.ducked = false;
     }
     if (!this.active) { side = fwd = b = 0; }

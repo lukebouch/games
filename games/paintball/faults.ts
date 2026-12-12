@@ -1,12 +1,15 @@
 // What is wrong with a level as written, for the judge and the tests. A match never needs it.
 import type { Level, Placed } from './level.ts';
 import { pieceOf } from './pieces/index.ts';
-import { PLACES } from './surroundings.ts';
+import { surroundings } from './surroundings.ts';
 
 /** What is wrong with a level as written, apart from how it plays (see judge.ts). */
 export function faults(l: Level): string[] {
   const out = l.pieces.flatMap(p => pieceFaults(l, p));
-  if (l.surroundings !== undefined && !Object.hasOwn(PLACES, l.surroundings)) out.push(`There are no surroundings called ${l.surroundings}`);
+  if (l.surroundings !== undefined) {
+    const result = surroundings.safeParse(l.surroundings);
+    if (!result.success) for (const issue of result.error.issues) out.push(`${['surroundings', ...issue.path].join('.')}: ${issue.message}`);
+  }
   const hills = l.pieces.filter(p => p.piece === 'hill-zone').length;
   if (hills !== 1) out.push(`It has ${hills} hills and needs one`);
   return out;

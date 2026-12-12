@@ -1,7 +1,7 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
 import { CAP, indexWorld, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
-import { PLACES, type Surroundings } from './surroundings.ts';
+import type { Surroundings } from './surroundings.ts';
 
 export const C = { red: '#f0503c', blue: '#2f7de0', yellow: '#ffcf3f', cream: '#f4ecd6', wood: '#c98d4d', dark: '#a96f38', stone: '#b9b4a8', stone2: '#a19c92', dirt: '#c9a468', ink: '#2d3142', leaf: '#3f9148', leaf2: '#4faa52', leaf3: '#66bd5c', trunk: '#8c5a35', steel: '#8d97a8', floor: '#b58955', green: '#3f9148', grass: '#78bd4e', grass2: '#83c957' };
 /** Grass up a hillside, and on its top, where the ground is grass. */
@@ -534,7 +534,7 @@ export class Kit {
       const lx = t.ax === 'x' ? t.u + 2 : t.v, lz = t.ax === 'x' ? t.v : t.u + 2, lc = this.cell(lx, lz);
       if (t.lamp && lc >= 0 && covered(lc) && !this.lamps.some(l => !l.night && Math.hypot(l.x - lx, l.z - lz) < 3.5 && Math.abs(l.y - top) < 2)) this.lamp(lx, Math.min(top, under(lc)) - 0.2, lz);
     }
-    const { post, thick, rails, c, wood } = land ? PLACES[land].fence : { post: 1.8, thick: 0.2, rails: [0.6, 1.3], c: C.cream, wood: C.cream };
+    const { post, thick, rails, c, wood } = land?.fence ?? { post: 1.8, thick: 0.2, rails: [0.6, 1.3], c: C.cream, wood: C.cream };
     for (const s of [-1, 1]) {
       for (let x = -w / 2; x <= w / 2; x += 3) this.deco(0.3, post, 0.3, wood, x, 0, s * d / 2);
       for (const y of rails) { this.deco(w, thick, 0.12, c, 0, y, s * d / 2); this.deco(0.12, thick, d, c, s * w / 2, y, 0); }

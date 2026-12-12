@@ -2,7 +2,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
-import { BEAM, BEAM_FAR, CEILING, TEAM_COLORS } from './rules.ts';
+import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
 import { squares } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
@@ -454,8 +454,7 @@ export class Field {
     this.land = (isLarge(w) ? patches(g, b) : [g]).map(p => new Mesh(p, stuff));
     for (const m of this.land) { m.castShadow = m.receiveShadow = true; m.frustumCulled = isLarge(w); this.scene.add(m); }
     const p = w.palette;
-    // The ceiling follows the highest ground. Give the high passes a thicker bank of mist.
-    const mist = night || w.backdrop.land !== 'alpine' ? 0 : Math.min(1, 0.34 + (w.ceiling - CEILING) * 0.03);
+    const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night;
     this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 24, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
     if (night) this.scene.background.set(NIGHT.sky);

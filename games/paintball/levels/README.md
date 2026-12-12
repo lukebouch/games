@@ -6,7 +6,8 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 {"piece":"cottage","x":-9,"z":-32,"turn":2,"set":{"walls":"#a9d2e8"}}
 ```
 
-- `surroundings` is what lies beyond the fence: `valley`, `alpine`, `canyon`, `coast` or `city`, or a flat meadow if left out. Each brings its own sky, fence and scenery, only to look at, and fits any size of map. They are in `../surroundings.ts`, and `../land.ts` draws them. A creek that leaves the map runs on into the valley and the peaks.
+- `palette` sets the sky, fog, sun and ambient light for this map. Omitted colours come from `SUNNY` in `../kit.ts`.
+- `surroundings` describes the scenery beyond the fence. Leave it out for a flat meadow.
 - `robots` is how many play, robots included, for each Robots setting: `{"few": 2, "normal": 6, "lots": 8}`. Robots fill up to it, no more than the map seats, and give their places to people who join. A level without it gets those numbers.
 - `x` is east and `z` south, from the middle of the map. Pieces that dig stand on whole metres.
 - `turn` is quarter turns clockwise, as seen from above. A piece's front is to the south until it is turned.
@@ -18,6 +19,33 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 
 `judge.ts` checks a level: that it is written properly, all of it can be walked to and left, neither side is nearer the hill or the flags (`flag-stand`, one a side, out in the open) or sees the other's spawns, and a walker gets all over it. `level.test.ts` judges every level with it.
 
+## Beyond the fence
+
+The playable buildings and props in `pieces` are shared across maps. For scenery, mix the shared features in `../surroundings.ts` with models defined in this level. The browser draws them with `../land.ts`. Scenery has no collision or navigation.
+
+Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. Where `water` is at least -1, creeks that cross the fence continue automatically.
+
+Edit `features` in the same coordinates as the playable pieces. A road or river takes a `course` of absolute `[x,z]` points. Other features take an `x` and `z` and can be turned in quarter turns. If you resize a level, move its scenery to clear the new fence.
+
+For a custom landmark, define a model once and place it as many times as needed. This example puts two beacons in the same level's `surroundings` object.
+
+```json
+{
+  "models": {
+    "beacon": {
+      "pad": 3,
+      "blocks": [[0,-1,0,2,13,2,"#495363"], [0,12,0,3,2,3,"#ffb638",true]]
+    }
+  },
+  "features": [
+    {"kind":"landmark","model":"beacon","x":-100,"z":20},
+    {"kind":"landmark","model":"beacon","x":100,"z":20,"scale":1.5}
+  ]
+}
+```
+
+Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to the model's origin. The optional `pad` levels a circle of that radius under the model. A placement scales and turns the entire model. Its `anchor` defaults to `ground`. Use `water` for boats or `level` for a fixed elevation across uneven terrain, then add an optional `y` offset in metres. See `castle-creek.json` for an aqueduct made from repeated spans.
+
 ## Adding a level
 
-Save it as `levels/<name>.json`, list it in `../maps/index.ts` and `../maps/files.ts`, add a line about it to `ABOUT` in `../manifest.ts`, run `node --test games/paintball/level.test.ts`, and run `npm run pictures` to draw its picture for the settings. Run `npm run pictures` again whenever a level changes.
+Save it as `levels/<name>.json`, list it in `../maps/index.ts` and `../maps/files.ts`, add a line about it to `ABOUT` in `../manifest.ts`, run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`, and run `npm run pictures` to draw its picture for the settings. Run `npm run pictures` again whenever a level changes.

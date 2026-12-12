@@ -1,8 +1,8 @@
-// A level as a file: a list of pieces and where they stand. Anything that writes these must keep to `Level`.
+// A level file describes the playing field and the scenery beyond its fence.
 import { Kit, SUNNY, type KitOptions } from './kit.ts';
 import { pieceOf, type Piece } from './pieces/index.ts';
-import { PLACES, type Surroundings } from './surroundings.ts';
-import type { World } from './world.ts';
+import type { Surroundings } from './surroundings.ts';
+import type { Palette, World } from './world.ts';
 import type { Crowds } from './rules.ts';
 
 export type Placed = {
@@ -17,8 +17,8 @@ export type Placed = {
 export type Level = {
   name: string; w: number; d: number;
   ground?: string[]; soil?: string; lining?: string;
-  palette?: Record<string, string>;
-  /** What lies beyond the fence, for looks, and the light over it. A flat meadow if left out. */
+  palette?: Partial<Palette>;
+  /** What lies beyond the fence, for looks only. A flat meadow if left out. */
   surroundings?: Surroundings;
   /** How many players, robots included, the map wants for each robots setting. Robots fill up to it, and give their places to people. */
   robots?: Crowds;
@@ -26,9 +26,8 @@ export type Level = {
 };
 
 /** A level's own settings, as its Kit takes them. */
-export function kitOptions({ name, w, d, ground, soil, lining, palette, surroundings }: Level): KitOptions {
-  const land = surroundings && Object.hasOwn(PLACES, surroundings) ? surroundings : undefined;
-  return { name, w, d, ground: ground as [string, string] | undefined, soil, lining, land, palette: { ...SUNNY, ...(land && PLACES[land].palette), ...palette } };
+export function kitOptions({ name, w, d, ground, soil, lining, palette, surroundings: land }: Level): KitOptions {
+  return { name, w, d, ground: ground as [string, string] | undefined, soil, lining, land, palette: { ...SUNNY, ...palette } };
 }
 /** How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9. */
 export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6);

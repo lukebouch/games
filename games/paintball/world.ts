@@ -43,7 +43,7 @@ export type Stand = { x: number; y: number; z: number; side: 0 | 1 };
 /** A side's spawn building, as the middle of its walls. Only they may go in, and no paint gets in or out. Without teams it is open to all, and nobody starts there. */
 export type Base = { side: 0 | 1; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number };
 export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string };
-/** Beyond the fence, for looks: one of the surroundings (land.ts), or if there is none, trees of scale k on a flat meadow, and clouds. */
+/** Beyond the fence, for looks: the level's surroundings (land.ts), or if there is none, trees of scale k on a flat meadow, and clouds. */
 export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: { x: number; y: number; z: number; k: number }[]; land?: Surroundings; ground: readonly [string, string] };
 export type WorldData = {
   name: string; w: number; d: number;

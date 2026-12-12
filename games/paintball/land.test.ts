@@ -5,13 +5,22 @@ import { Kit } from './kit.ts';
 import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
-import { PLACES, type Surroundings } from './surroundings.ts';
+import type { Surroundings } from './surroundings.ts';
+import { MAPS } from './maps/index.ts';
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({ name: 't', w, d, surroundings, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
-for (const id of Object.keys(PLACES) as Surroundings[]) for (const [w, d] of [[126, 110], [128, 112], [40, 60], [200, 90]]) test(`${id} keeps off a map of ${w} by ${d}, and meets it level`, () => {
-  const world = buildLevel(bare(id, w, d)), c = countryOf(world)!, v = run(vistaOf(world));
+const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
+const canyon: Surroundings = { ...valley, base: 'canyon', water: -13, wild: 'cactus', features: [
+  { kind: 'mesa', x: 80, z: -160, w: 100, d: 65, h: 54 },
+  { kind: 'river', w: 13, course: [[-500, -100], [500, -100]] },
+  { kind: 'viaduct', x: 50, z: -100, l: 120, h: 5, turn: 1 },
+] };
+
+// Only the authored scenery here. A creek cut through the fence is tested separately.
+for (const { name, w, d, surroundings } of [...MAPS.map(m => m.level), { ...bare(canyon, 40, 60), name: 'Canyon' }]) test(`${name} scenery keeps off the field and meets it level`, () => {
+  const world = buildLevel(bare(surroundings, w, d)), c = countryOf(world)!, v = run(vistaOf(world));
   for (let x = -w / 2; x <= w / 2; x++) for (const s of [-1, 1]) assert.equal(c.block(x, s * (d / 2 + 0.5), 1), 0);
   for (let z = -d / 2; z <= d / 2; z++) for (const s of [-1, 1]) assert.equal(c.block(s * (w / 2 + 0.5), z, 1), 0);
   for (const p of v.parts) for (let i = 0; i < p.pos.length; i += 3) {
@@ -52,15 +61,33 @@ test('a flush trim and the wall behind it draw just one surface, including over 
   assert.deepEqual(colours(-1.33, 1.81, 0, 2), [[0, 0, 65535]]);
 });
 test('surroundings change nothing that is played on', () => {
-  const [a, b] = [undefined, 'alpine' as const].map(s => buildLevel(bare(s)));
+  const [a, b] = [undefined, valley].map(s => buildLevel(bare(s)));
   assert.deepEqual(a.terrain, b.terrain); assert.deepEqual(a.boxes.filter(q => !q.deco), b.boxes.filter(q => !q.deco));
 });
 test('a creek that leaves the map runs on beyond it', () => {
-  const l = bare('valley'); l.pieces.push({ piece: 'creek', x: 0, z: 0, set: { course: [[-63, 0], [63, 0]] } });
+  const l = bare(valley); l.pieces.push({ piece: 'creek', x: 0, z: 0, set: { course: [[-63, 0], [63, 0]] } });
   const c = countryOf(buildLevel(l))!;
   for (const x of [63.5, 70, 100]) for (const s of [-1, 1]) { let low = 9; for (let z = -20; z <= 20; z++) low = Math.min(low, c.height(s * x, z)); assert.ok(low < -0.6, `${s * x}: ${low}`); }
 });
-test('they are checked', () => {
-  assert.match(faults({ ...bare('valley'), surroundings: 'moon' as Surroundings }).join(), /no surroundings called moon/);
-  assert.ok(buildLevel({ ...bare('valley'), surroundings: 'moon' as Surroundings }));
+test('landmarks are local to the level and transform as a unit in map coordinates', () => {
+  const make = (h: number) => buildLevel(bare({
+    ...valley, base: 'city', thick: 0,
+    models: { beacon: { blocks: [[3, 1, 0, 4, h, 2, '#ffaa55', true]] } },
+    features: [{ kind: 'landmark', model: 'beacon', x: 100, z: 20, y: 5, turn: 1, scale: 2 }],
+  }, 160, 80));
+  for (const h of [4, 8]) {
+    const v = run(vistaOf(make(h)));
+    const corners = new Set<string>();
+    for (const { light, pos } of v.parts) for (let i = 0; i < pos.length / 3; i++) {
+      if (light[4 * i + 3] === 0) corners.add(pos.slice(i * 3, i * 3 + 3).join());
+    }
+    assert.deepEqual(corners, new Set([98, 102].flatMap(x => [7, 7 + h * 2].flatMap(y => [22, 30].map(z => [x, y, z].join())))));
+  }
+});
+test('the judge reports bad scenery before drawing it', () => {
+  const check = (changes: object) => faults(bare({ ...valley, ...changes })).join();
+  assert.match(check({ base: 'moon' }), /surroundings.base/);
+  assert.match(check({ features: [{ kind: 'river', w: 3, course: [[1, 2]] }] }), /features.0.course/);
+  assert.match(check({ features: [{ kind: 'landmark', model: 'missing', x: 0, z: 80 }] }), /no model called missing/);
+  assert.match(check({ models: { hut: { blocks: [[1, 0, 0, -2, 1, 2, '#ffaa55']] } } }), /models.hut.blocks/);
 });

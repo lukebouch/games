@@ -15,7 +15,7 @@ export const tutorial = (s: Settings): Tutorial => ({
       steps: [
         {
           title: 'Train your guns',
-          text: 'Put the sight on a rival, a little ahead of where it is going, so the shells meet it. The sight turns gold when it is on target. The guns take a moment to turn, can\'t fire straight astern, and islands block shots.',
+          text: 'Aim a little ahead of a moving ship. Let the guns turn and rise until the sight turns gold. Shells take time to arrive, so a rival can still turn away. High shots can clear an island.',
           picture: {
             view: [0, 0, 16],
             loop: 2,
@@ -39,12 +39,16 @@ export const tutorial = (s: Settings): Tutorial => ({
                 g.fillRect(x - 0.28, y - 0.48, 0.56, 0.96);
               }
               g.fillStyle = '#fff';
-              g.fillRect(7.9, 5.5 - t * 1.5, 0.2, 0.45);
+              for (const x of [7.7, 8.1]) g.fillRect(x, 5.5 - t * 1.5, 0.2, 0.45);
             },
           },
         },
       ],
     },
   ],
-  tips: [`Four hits sink a ship. You return after ${RESPAWN} seconds.`, 'Firing ends your brief protection after respawning.'],
+  tips: [
+    'Two turrets fire ahead. Turn side-on for a four-shell broadside. The guns take four seconds to reload.',
+    'Each hit takes 9 hull points. Watch for smoke and flames on badly damaged ships.',
+    `You return ${RESPAWN} seconds after sinking. Firing ends your brief protection.`,
+  ],
 });

@@ -1,6 +1,7 @@
 import './music.ts';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
+import { advance, damage, volley } from './shells.ts';
 import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { plural } from '../../kit/format.ts';
@@ -118,48 +119,34 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
       const human = this.seats.connected(s.id);
       const k = human ? input : P.think(s, list, this.land);
       P.steer(s, k, this.land, TICK);
-      for (const other of list) if (other !== s && !other.sunk) P.separate(s, other.x, other.y, 18);
+      for (const other of list) if (other !== s && !other.sunk) P.separateShips(s, other);
       s.reload = Math.max(0, s.reload - TICK);
       s.shield = Math.max(0, s.shield - TICK);
       if (!k.fire || s.reload) continue;
-      const a = s.angle + s.turret,
-        level = P.muzzle * Math.cos(s.elevation);
-      s.reload = human ? P.reload : 2.9;
+      s.reload = human ? P.reload : P.robotReload;
       s.shield = 0;
-      this.events.add({ e: 'fire', id: s.id, x: s.x, y: s.y });
-      this.shots.push({
-        id: s.id,
-        x: s.x,
-        y: s.y,
-        z: 0,
-        age: 0,
-        dx: level * Math.sin(a),
-        dy: -level * Math.cos(a),
-        dz: P.muzzle * Math.sin(s.elevation),
-      });
+      for (const b of volley(s)) {
+        this.events.add({ e: 'fire', id: s.id, x: b.x, y: b.y, h: b.z });
+        this.shots.push(b);
+      }
     }
     this.shots = this.shots.filter(b => {
-      b.age += TICK;
-      b.x += b.dx * TICK;
-      b.y += b.dy * TICK;
-      b.z += (b.dz - (P.gravity * TICK) / 2) * TICK;
-      b.dz -= P.gravity * TICK;
-      const { x, y, z, id } = b;
-      // A shell comes down in the sea, or on an island if it doesn't clear the hills. Fired high, it can go right over one.
-      if (z < 0 || this.land.some(([u, v, r]) => Math.hypot(x - u, y - v) < r && z < 0.7 * (r - Math.hypot(x - u, y - v)) + 1)) {
-        this.events.add({ e: 'splash', x, y, id });
+      const { hit, landed } = advance(b, list, this.land, TICK);
+      if (!landed) return true;
+      const { x, y, z: h, id } = b;
+      if (!hit) {
+        this.events.add({ e: 'splash', x, y, h, id });
         return false;
       }
-      const hit = z < 8 && list.find(p => p.id !== id && !p.sunk && !p.shield && P.distance(b, p) < 10);
-      if (!hit) return true;
-      hit.hp -= 25;
+      const dealt = Math.min(hit.hp, damage);
+      hit.hp -= dealt;
       if (!hit.hp) {
         hit.sunk = G.RESPAWN;
         const by = this.seats.find(id);
         if (by) by.score++;
         this.diary.write('sink', { by: id, ship: hit.id });
       }
-      this.events.add({ e: hit.hp ? 'hit' : 'sink', x, y, id: hit.id });
+      this.events.add({ e: hit.hp ? 'hit' : 'sink', x, y, h, id: hit.id, by: id, damage: dealt });
       return false;
     });
   }

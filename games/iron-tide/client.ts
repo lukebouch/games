@@ -96,6 +96,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   // The camera, hulls, wakes and labels must all follow the same pose between server updates.
   const motion = new Smooth({ axes: ['x', 'y', 'angle'], angles: ['angle'], rate: 17, jump: 35 });
   const sinking = new Smooth({ axes: ['sunk'], rate: 20, jump: 0.25 });
+  let lastHit: { id: number; damage: number; time: number; sunk: boolean } | undefined;
+  const heard = new Map<string, number>();
   function view(v: G.View) {
     motion.shiftAll(snap?.players ?? [], v.players, s => !s.sunk);
     sinking.shiftAll(snap?.players ?? [], v.players, s => !!s.sunk);
@@ -103,10 +105,19 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const me = focus(v);
     if (!replaying()) A.setIntensity(S.intensity(v, me, land));
     for (const e of v.events) {
-      const ship = v.players.find(s => s.id === e.id);
-      if (!ship || !me) continue;
-      scene.event(e, ship, me.id);
-      if (P.distance(me, e) < 135) A.effect(e.e === 'splash' ? S.splash : S.boom, v.clock);
+      if (!me) continue;
+      scene.event(e, me.id);
+      const dealt = (e.e === 'hit' || e.e === 'sink') && e.by === me.id;
+      if (dealt) {
+        const prior = lastHit?.id === e.id && v.time - lastHit.time < 0.35 ? lastHit.damage : 0;
+        lastHit = { id: e.id, damage: prior + e.damage, time: v.time, sunk: e.e === 'sink' };
+      }
+      // A cluster of shells landing together should sound like one impact.
+      const key = e.e + e.id;
+      if ((dealt || P.distance(me, e) < 135) && v.time - (heard.get(key) ?? -1) > 0.16) {
+        A.effect(e.e === 'splash' ? S.splash : e.e === 'hit' ? S.impact : S.boom, v.clock);
+        heard.set(key, v.time);
+      }
       if (e.e === 'sink') ctx.feed(name(e.id) + ' sank');
     }
     const play = v.phase === 'play';
@@ -172,7 +183,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       red = '#ff806d',
       ink = '#041c2be0';
     const guns = me.angle + me.turret,
-      lock = P.target(me, snap.players, land, guns, ON_TARGET);
+      rival = P.target(me, snap.players, land, guns, ON_TARGET),
+      lock = rival && Math.abs(P.rangeOf(me.elevation) - P.distance(me, P.lead(me, rival))) < 6 ? rival : undefined;
     const score = (spectating ? name(me.id) + ' · ' : '') + me.score + ' SUNK';
     g.font = 'bold 13px monospace';
     g.textAlign = 'left';
@@ -195,10 +207,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (p.z > 1 || p.z < 0 || Math.abs(p.x) > 1) continue;
       const x = ((1 + p.x) * w) / 2,
         y = ((1 - p.y) * h) / 2;
-      const label = (s === lock ? '◆ ' : '') + name(s.id);
+      const label = s === lock ? '◆ ' + name(s.id) + ' · ' + s.hp : name(s.id);
       const width = g.measureText(label).width + 14;
       g.fillStyle = ink;
-      g.fillRect(x - width / 2, y - 24, width, 21);
+      g.fillRect(x - width / 2, y - 24, width, 23);
       g.fillStyle = s.shield ? mint : s === lock ? gold : red;
       g.fillText(label, x, y - 10);
       g.fillRect(x - width / 2, y - 4, (width * s.hp) / 100, 3);
@@ -289,6 +301,14 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.lineTo(4, -3);
     g.fill();
     g.restore();
+    if (lastHit && snap.time - lastHit.time < 1.5 && snap.phase === 'play') {
+      const text = (lastHit.sunk ? 'SUNK' : 'HIT') + ' · ' + name(lastHit.id) + ' −' + lastHit.damage;
+      const width = g.measureText(text).width + 24;
+      g.fillStyle = ink;
+      g.fillRect((w - width) / 2, h - 83, width, 26);
+      g.fillStyle = lastHit.sunk ? gold : mint;
+      g.fillText(text, w / 2, h - 66);
+    }
     const warning = Math.hypot(me.x, me.y) > 277;
     const status = warning
       ? 'TURN BACK'
@@ -296,9 +316,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
         ? 'PROTECTED'
         : me.reload
           ? 'RELOAD ' + me.reload.toFixed(1)
-          : lock
-            ? 'LOCKED'
-            : 'READY';
+          : (P.broadside(me) ? '4× ' : '2× ') + (lock ? 'LOCKED' : 'READY');
     const y = h - 24;
     g.fillStyle = ink;
     g.fillRect(w / 2 - 102, y - 25, 204, 41);
@@ -309,7 +327,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.fillStyle = me.hp > 25 ? mint : red;
     g.fillRect(w / 2 - 90, y + 3, 0.84 * me.hp, 4);
     g.fillStyle = gold;
-    g.fillRect(w / 2 + 6, y + 3, 84 * Math.max(0, 1 - me.reload / P.reload), 4);
+    g.fillRect(w / 2 + 6, y + 3, 84 * Math.max(0, 1 - me.reload / (isRobot(me.id) ? P.robotReload : P.reload)), 4);
   }
   return {
     view,

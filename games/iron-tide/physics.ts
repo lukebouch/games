@@ -12,7 +12,8 @@ export const islands = [
   [247, 105, 45],
 ];
 export const radius = 285,
-  reload = 1.65,
+  reload = 4,
+  robotReload = 6.5,
   /** How fast a shell leaves the guns, and how fast it falls back. */
   muzzle = 148,
   gravity = 52,
@@ -25,6 +26,7 @@ export const radius = 285,
   arc = 2.6,
   /** How fast the guns turn, in radians a second. */
   traverse = Math.PI / 2;
+export const broadside = (s: Ship) => Math.abs(s.turret) >= Math.PI - arc;
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** The way from one spot to another, as a heading: 0 is up the map, turning clockwise. */
@@ -54,14 +56,16 @@ export function clear(s: Point, p: Point, land: number[][]) {
     return Math.hypot(s.x + t * dx - x, s.y + t * dy - y) < r;
   });
 }
-/** The rival nearest to `way`, a heading, within `cone` either side of it and in clear water. */
-export function target(s: Ship, ships: Ship[], land: number[][], way: number, cone: number) {
-  let best = cone,
+/** Lock when the sight crosses the predicted hull. A stick can use a wider cone to help aim. */
+export function target(s: Ship, ships: Ship[], land: number[][], way: number, assist = 0) {
+  let best = Infinity,
     lock: Ship | undefined;
   for (const p of ships) {
     if (p === s || p.sunk || p.shield) continue;
-    const off = Math.abs(wrap(heading(s, lead(s, p)) - way));
-    if (off < best && clear(s, p, land)) {
+    const point = lead(s, p), range = distance(s, point);
+    const off = Math.abs(wrap(heading(s, point) - way));
+    const width = 2.5 + 11 * Math.abs(Math.sin(p.angle - way));
+    if (off < best && range <= farthest && off < Math.max(assist, Math.atan2(width, range)) && clear(s, p, land)) {
       best = off;
       lock = p;
     }
@@ -92,6 +96,13 @@ export function separate(s: Ship, x: number, y: number, gap: number) {
   const a = Math.atan2(s.y - y, s.x - x);
   s.x = x + gap * Math.cos(a);
   s.y = y + gap * Math.sin(a);
+}
+/** Leave room for both bows head-on while keeping the old clearance when passing alongside. */
+export function separateShips(s: Ship, other: Ship) {
+  if (distance(s, other) >= 30) return;
+  const way = heading(s, other);
+  const length = 15 * (Math.abs(Math.cos(way - s.angle)) + Math.abs(Math.cos(way - other.angle)));
+  separate(s, other.x, other.y, Math.max(18, length));
 }
 export function think(s: Ship, ships: Ship[], land: number[][]) {
   const rivals = ships.filter(p => p !== s && !p.sunk).sort((a, b) => distance(s, a) - distance(s, b));

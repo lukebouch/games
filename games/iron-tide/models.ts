@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { barrel, mounts, outline } from './hull.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Bake the fittings into one coloured mesh so a full fleet stays inexpensive.
@@ -61,19 +62,6 @@ export function cruiser(paint: T.Texture, timber: T.Texture) {
     pale = 0xabb6bc,
     dark = 0x344352,
     glass = 0x172f3d;
-  const outline = [
-    [0, -15],
-    [1.7, -11],
-    [2.45, -6],
-    [2.55, 7],
-    [2.1, 12],
-    [1.6, 13],
-    [-1.6, 13],
-    [-2.1, 12],
-    [-2.55, 7],
-    [-2.45, -6],
-    [-1.7, -11],
-  ];
   // Flared bow, a pinched keel and a narrow boot stripe at the waterline.
   const rings = [
     [-2.2, 0.46, 0.86],
@@ -145,11 +133,7 @@ export function cruiser(paint: T.Texture, timber: T.Texture) {
       for (let j = -2; j <= 2; j++) post(0xc6b99e, side * 1.86, 3.54, z + j * 0.35, 0.15, 0.5);
     }
   }
-  const mounts = [-8, -4, 5, 8.6].map(z => {
-    const y = Math.abs(z) > 6 ? 2 : 3.15;
-    post(dark, 0, y + 0.17, z, 1.22, 0.35);
-    return [y + 0.35, z];
-  });
+  for (const { y, z } of mounts) post(dark, 0, y - 0.18, z, 1.22, 0.35);
   for (const [y, w, h, c] of [
     [3.8, 2.6, 1.35, steel],
     [4.55, 3.8, 0.18, pale],
@@ -180,7 +164,7 @@ export function cruiser(paint: T.Texture, timber: T.Texture) {
   const hull = finish(),
     gun = turret(steel, pale, dark, paint);
   hull.add(deck.finish());
-  for (const [y, z] of mounts) {
+  for (const { y, z } of mounts) {
     const t = gun.clone();
     t.position.set(0, y, z);
     // The aft guns sit facing the stern until they are turned.
@@ -198,7 +182,7 @@ function turret(steel: number, pale: number, dark: number, paint: T.Texture) {
   house.box(pale, 0, 0.89, 0, 1.54, 0.07, 1.46);
   for (const x of [-0.48, 0, 0.48]) {
     guns.add(new T.CylinderGeometry(0.1, 0.13, 3.35, 10).rotateX(Math.PI / 2), dark, x, 0, -1.66);
-    guns.add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, 0, -3.3);
+    guns.add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, 0, -barrel);
   }
   const mesh = house.finish(),
     barrels = guns.finish();

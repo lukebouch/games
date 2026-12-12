@@ -68,7 +68,10 @@ export type Ship = Point & {
 };
 /** A shell in flight: `z` is its height, and `dx`, `dy` and `dz` its speed each way. */
 export type Shot = Point & { id: number; z: number; dx: number; dy: number; dz: number; age: number };
-export type Event = Point & { e: 'fire' | 'hit' | 'sink' | 'splash'; id: number };
+export type Event = Point & { id: number; h: number } & (
+  | { e: 'fire' | 'splash' }
+  | { e: 'hit' | 'sink'; by: number; damage: number }
+);
 export type View = { time: number; clock: number; phase: Phase; left: number; players: Ship[]; shots: Shot[]; events: Event[] };
 export type Own = { ack: number };
 export type { Input };

@@ -72,9 +72,18 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const model = cruiser(paint, timber);
   const ships = Array.from({ length: 8 }, () => model.clone());
   scene.add(...ships);
-  const rounds = new T.InstancedMesh(new T.SphereGeometry(0.38, 8, 6), new T.MeshBasicMaterial({ color: new T.Color(0xffdf75).multiplyScalar(5) }), 32);
-  rounds.frustumCulled = false;
-  scene.add(rounds);
+  const shellRadius = 0.24;
+  const rounds = new T.InstancedMesh(
+    new T.SphereGeometry(shellRadius, 8, 6).scale(1, 2, 1),
+    new T.MeshBasicMaterial({ color: new T.Color(0xffdf75).multiplyScalar(5) }), 64,
+  );
+  const trails = new T.InstancedMesh(
+    new T.ConeGeometry(0.19, 4, 6).rotateX(Math.PI).translate(0, -2, 0),
+    new T.MeshBasicMaterial({ color: 0xff832f, transparent: true, opacity: 0.8, depthWrite: false }), 64,
+  );
+  rounds.frustumCulled = trails.frustumCulled = false;
+  const pose = new T.Object3D(), up = new T.Vector3(0, 1, 0), direction = new T.Vector3();
+  scene.add(rounds, trails);
   const smoke = document.createElement('canvas');
   smoke.width = smoke.height = 128;
   const brush = smoke.getContext('2d')!;
@@ -125,28 +134,25 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     p.life = p.duration = life;
     p.size = size;
   }
-  function event(e: Event, s: Ship, focusId: number) {
+  function event(e: Event, focusId: number) {
     const blast = e.e === 'sink',
       fire = e.e === 'fire',
       splash = e.e === 'splash';
-    if (e.id === focusId && !splash) shake = fire ? 0.17 : 0.5;
-    const way = s.angle + s.turret,
-      x = e.x + (fire ? Math.sin(s.angle) * -4 + Math.sin(way) * 5 : 0),
-      z = e.y - (fire ? Math.cos(s.angle) * -4 + Math.cos(way) * 5 : 0);
+    if (e.id === focusId && !splash) shake = Math.max(shake, fire ? 0.17 : 0.5);
     if (!splash) {
-      flash.position.set(x, 4, z);
+      flash.position.set(e.x, e.h + 1, e.y);
       flash.intensity = blast ? 850 : 260;
     }
-    for (let i = 0; i < (blast ? 36 : splash ? 18 : 10); i++) {
+    for (let i = 0; i < (blast ? 36 : splash ? 9 : 6); i++) {
       const flame = i % 2 === 0;
       puff(
-        x,
-        fire ? 3 : 1,
-        z,
+        e.x,
+        e.h,
+        e.y,
         splash ? 0xffffff : flame ? 0xff9c25 : 0x39393b,
-        splash ? 1 + Math.random() * 2 : blast ? 17 : 6,
-        splash ? 0.8 : (flame ? 0.37 : 1.6) * (blast ? 2 : 1),
-        blast ? 14 : 8,
+        splash ? 1 + Math.random() * 2 : blast ? 17 : fire ? 3 : 5,
+        splash ? 0.8 : (flame ? 0.28 : 1.2) * (blast ? 2 : 1),
+        blast ? 14 : 7,
         splash,
         1,
         flame && !splash ? 3.5 : 1,
@@ -243,6 +249,11 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
         }
       }
       if (!s.sunk && t - lastSmoke > 0.13) {
+        if (s.hp <= 60) {
+          const x = s.x - dx * 6, z = s.y - dz * 6;
+          puff(x, y + 3, z, 0x242326, s.hp <= 30 ? 5 : 3, 1.9, 4, false, 0.75);
+          if (s.hp <= 30) puff(x, y + 2.8, z, 0xff6414, 3, 0.42, 5);
+        }
         for (const z of [0.65, 2.87]) puff(s.x - dx * z, y + 5.8, s.y - dz * z, 0x495057, 2.3, 1.65, 1.4, false, 0.43);
         if (s.speed > 7 && (high || s === me)) {
           for (const side of [-1, 1]) {
@@ -252,9 +263,18 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       }
     }
     if (t - lastSmoke > 0.13) lastSmoke = t;
-    rounds.count = v.shots.length;
-    v.shots.forEach((b, i) => rounds.setMatrixAt(i, new T.Matrix4().makeTranslation(b.x, 3 + b.z, b.y)));
-    rounds.instanceMatrix.needsUpdate = true;
+    rounds.count = trails.count = v.shots.length;
+    // Keep a distant shell at least two pixels across, even on the low-resolution canvas.
+    const focal = Math.min(h, canvas.height) * camera.projectionMatrix.elements[5] / 2;
+    v.shots.forEach((b, i) => {
+      pose.position.set(b.x, b.z, b.y);
+      pose.scale.setScalar(Math.max(1, pose.position.distanceTo(camera.position) / (focal * shellRadius)));
+      pose.quaternion.setFromUnitVectors(up, direction.set(b.dx, b.dz, b.dy).normalize());
+      pose.updateMatrix();
+      rounds.setMatrixAt(i, pose.matrix);
+      trails.setMatrixAt(i, pose.matrix);
+    });
+    rounds.instanceMatrix.needsUpdate = trails.instanceMatrix.needsUpdate = true;
     for (const p of particles) {
       p.life -= dt;
       p.sprite.visible = p.life > 0;

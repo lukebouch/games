@@ -229,4 +229,4 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 
 ## Iron Tide
 
-A third-person cruiser battle for one to eight players. Choose Pine Strait or open ocean and add computer captains in settings. Steer with A/D, accelerate or reverse with W/S, and hold Space or the mouse button to fire at the gold marker. The left stick and RT work on a controller. Touch players drag on the left and hold Fire. Four hits sink a ship. The most ships sunk wins.
+A third-person cruiser battle for one to eight players. Choose Pine Strait or open ocean and add computer captains in settings. Steer with A/D, accelerate or reverse with W/S, and hold Space or the mouse button to fire at the gold marker. The left stick and RT work on a controller. Touch players drag on the left and hold Fire. The sight follows the guns as they turn and rise. Two turrets fire forward, or turn side-on for a four-shell broadside. Each hit takes 9 hull points and reloading takes four seconds. The most ships sunk wins.

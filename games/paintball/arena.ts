@@ -4,7 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
-import { arenaAudio } from './spatial.ts';
+import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
 import { Guns, Hud, Outfits } from './hud.ts';
@@ -40,10 +40,10 @@ import { save, saving } from '../../kit/canvas/battery.ts';
 import type { Input as Sent } from './wire.ts';
 import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
-import { effect, setIntensity, type Kit } from '../../shared/client/audio.ts';
+import { effect, setIntensity } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
-const SOUND: Record<G.Gun, typeof S.shot> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
+const SOUND: Record<G.Gun, S.Sound> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
 /** How far off the binoculars feel someone's warmth just out of view. */
 const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
@@ -64,7 +64,7 @@ const CONTROLS = {
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Light'], ['Thermal', 'Swap, then Zoom']] };
 
 type Seen = { time: number; v: K.View };
-type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
+type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number };
 type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string };
 
@@ -143,7 +143,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => setIntensity(0));
   /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
   let linger = 0;
-  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
+  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, footSide = 1, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -163,16 +163,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
 
   // ---- sound ----
-  const CLOSE = 46, audio = arenaAudio(cam);
-  /** Heard at once, louder the nearer it is. */
-  function sound(make: (vol: number) => (k: Kit) => void, x: number, y: number, z: number, loud = 1) {
-    const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = Math.hypot(dx, dy, dz);
-    if (d > CLOSE) return;
-    const vol = loud * (1 - d / CLOSE) ** 1.6;
-    if (vol < 0.03) return;
-    effect(make(vol), clock() - 0.2, audio.source(x, y, z, d));
+  const audio = arenaAudio(cam);
+  function sound(s: S.Sound, x: number, y: number, z: number, loud = 1, motion?: Motion) {
+    const route = audio.source(world!, { x, y, z }, loud, motion);
+    if (route) effect(s, clock() - 0.2, route);
   }
-  const tell = (s: (k: Kit) => void) => effect(s, clock() - 0.2);
+  const tell = (s: S.Sound, side = 0, loud = 1) => effect(s, clock() - 0.2, audio.local(side, loud));
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
@@ -237,13 +233,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (v.full && !K.keptUp(was, seen, v)) {
       seen = v.full.last; balls = []; painted.clear(); hud.clearFeed(); field.clearPaint();
       for (const p of v.full.paint) paint(p, true);
-      for (const b of v.full.balls) launch(b);
+      for (const b of v.full.balls) launch(b, true);
       for (const s of v.full.feed) hud.splat(v, s, now);
     }
     for (const e of v.events) if (e.id > seen) { seen = e.id; event(e, v, now); }
     // Balls we fired but the server never did.
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
-    if (o.me) { if (held !== null && held !== o.me.gun) { draw = 1; kick = 0; tell(S.swap); } held = o.me.gun; } else held = null;
+    if (o.me) { if (held !== null && held !== o.me.gun) { draw = 1; kick = 0; tell(S.swap, 0.16); } held = o.me.gun; } else held = null;
     input.choosing = pickable();
     if (!input.choosing) input.closePick(); else if (!couldPick && input.active && !o.me) input.openPick();
     couldPick = input.choosing; input.only = !o.me || v.phase === 'ready';
@@ -295,8 +291,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'shot': {
         const mine = e.by === myId && !e.sentry ? balls.find(b => !b.b && b.seq === e.seq) : undefined;
         if (mine) mine.b = e.b; else launch(e);
-        if (e.sentry) sound(S.shot, e.at[0], e.at[1], e.at[2], 0.6);
-        else if (e.by !== myId) { const b = body(e.by); b.kick = 1; sound(SOUND[e.gun], e.at[0], e.at[1], e.at[2], 0.7); }
+        if (e.sentry) sound(S.sentry, ...e.at, 0.6);
+        else if (e.by !== myId) { const b = body(e.by); b.kick = 1; sound(SOUND[e.gun], ...e.at, 0.7); }
         break;
       }
       case 'paint': {
@@ -314,7 +310,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
         burst(e.at, e.n, ballColor(e.by), 6);
-        if (e.by === myId) tell(S.safe); else sound(S.splat, e.at[0], e.at[1], e.at[2], 0.5);
+        sound(S.ding, ...e.at, 0.5);
+        if (e.by === myId) tell(S.safe);
         break;
       }
       case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
@@ -323,8 +320,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         const c = ballColor(e.by);
         if (e.on !== myId) burst(e.at, e.n, c, e.safe ? 5 : 14);
         if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : 'out'); tell(e.safe ? S.safe : S.splatted); }
-        else if (e.on === myId) { if (e.safe) tell(S.safe); }
-        else sound(S.splat, e.at[0], e.at[1], e.at[2]);
+        else if (e.on === myId && e.safe) tell(S.safe);
+        sound(S.splat, ...e.at, e.on === myId || e.by === myId ? 0.55 : 1);
         break;
       }
       case 'out': {
@@ -339,7 +336,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         watched = e.by; focusAt = now;
         break;
       }
-      case 'back': { const b = body(e.on); b.out = -1; if (e.on === myId) cameAt = e.at; else sound(() => S.back, e.at[0], e.at[1], e.at[2], 0.4); break; }
+      case 'back': { const b = body(e.on); b.out = -1; if (e.on === myId) cameAt = e.at; else sound(S.back, ...e.at, 0.4); break; }
       case 'hill': { const m = me0(v); tell(S.hill(m ? (teams() ? m.team === e.by : e.by === myId) : true)); break; }
       case 'flag': {
         if (replaying()) break;
@@ -349,7 +346,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         if (e.did === 'take') { watched = e.by; focusAt = now; }
         break;
       }
-      case 'reload': { const b = body(e.by); b.load = 0; if (e.by !== myId) sound(vol => S.reload(vol, reloadOf(player(e.by)?.f ?? 0)), b.x, b.y, b.z, 0.5); break; }
+      case 'reload': {
+        const b = body(e.by); b.load = 0;
+        if (e.by !== myId) {
+          const hands = () => ({ x: b.x, y: b.y + 1.2 - b.crouch * 0.45, z: b.z });
+          sound(S.reload(reloadOf(player(e.by)?.f ?? 0)), b.x, hands().y, b.z, 0.5, { follow: hands });
+        }
+        break;
+      }
     }
   }
 
@@ -357,20 +361,28 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
 
   // ---- paint in the air ----
   function add(b: Ball) { balls.push(b); if (balls.length > 220) balls.shift(); return b; }
-  function launch(e: K.BallView) {
+  function launch(e: K.BallView, restored = false) {
     const b = add({ b: e.b, by: e.by, seq: e.seq, ball: { x: e.at[0], y: e.at[1], z: e.at[2], vx: e.v[0], vy: e.v[1], vz: e.v[2], t: G.GUNS[e.gun].life, g: G.GUNS[e.gun].gravity }, c: ballColor(e.by), dx: 0, dy: 0, dz: 0, age: 0, px: 0, py: 0, pz: 0, spent: false, seed: e.b, gun: e.gun, mine: e.by === myId && !e.sentry });
     const from = e.sentry ? undefined : bodies.get(e.by);
     const x = from?.shown ? from.x - Math.sin(from.yaw) * 0.7 : e.at[0], y = from?.shown ? from.y + (from.crouch > 0.5 ? 0.85 : 1.25) : e.at[1] - 0.2, z = from?.shown ? from.z - Math.cos(from.yaw) * 0.7 : e.at[2];
     b.px = b.ball.x; b.py = b.ball.y; b.pz = b.ball.z;
-    for (let n = Math.min(30, Math.floor(tickNow() - e.tick)); n > 0 && !b.spent; n--) fly(b);
+    for (let n = Math.min(30, Math.floor(tickNow() - e.tick)); n > 0 && !b.spent; n--) fly(b, restored);
     if (!e.sentry && Math.hypot(x - e.at[0], y - e.at[1], z - e.at[2]) < 4) { b.dx = x - b.ball.x; b.dy = y - b.ball.y; b.dz = z - b.ball.z; }
     return b;
   }
   /** One tick. A copy that lands waits out of sight for the server's word, except that our own paint shows at once. */
-  function fly(b: Ball) {
+  function fly(b: Ball, restored = false) {
     if (b.spent) { if (--b.ball.t < -60) b.b = -1; return; }
     b.px = b.ball.x; b.py = b.ball.y; b.pz = b.ball.z;
     const hit = P.stepBall(world!, b.ball, b.mine ? targets() : []);
+    if (!restored && !b.mine && !b.passed) {
+      const pass = nearPass(cam, b.px, b.py, b.pz, b.ball);
+      if (pass) {
+        b.passed = true;
+        const { x, y, z } = pass.at, { vx, vy, vz } = b.ball;
+        sound(S.whiz, x, y, z, pass.loud, { velocity: { x: vx, y: vy, z: vz } });
+      }
+    }
     if (!hit) return;
     b.spent = true;
     if (hit === 'gone' && b.ball.t > 0) burst([b.ball.x, b.ball.y, b.ball.z], [0, 0, 0], b.c, 4);
@@ -404,7 +416,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     acc -= TICK;
     climb.tick(0);
     const lit = input.prefs.scopeLight, flashlight = input.light, k = input.tick(TICK);
-    if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click);
+    if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click, 0.15);
     if (input.menu && device() === 'pad') { if (k.go) input.resume(); else if (k.dx && !spectating) input.set({ outfit: (input.prefs.outfit + k.dx + G.OUTFIT_NAMES.length) % G.OUTFIT_NAMES.length }); }
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
@@ -419,12 +431,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const s = Math.sin(input.yaw), q = Math.cos(input.yaw), low = Math.sin(input.pitch);
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
-      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake); sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
+      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake);
+      if (!outside()) tell(SOUND[m.gun], 0.12, 0.8);
+      else sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
     }
-    if (!could && m.reload > 0) tell(S.reload(0.9, G.GUNS[m.gun].reload * TICK));
-    if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
-    if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty); } }
+    if (!could && m.reload > 0) tell(S.reload(G.GUNS[m.gun].reload * TICK), 0.16, 0.9);
+    if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty, 0.16); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
+    if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
     // Steps are climbed smoothly.
     const rise = m.y - y;
     if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
@@ -432,7 +446,17 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!m.ground) fallV = vy;
     wasGround = m.ground;
     const v = Math.hypot(m.vx, m.vz);
-    if (m.ground || m.climb) { stepped += (m.climb ? Math.abs(m.vy) : v) * TICK; if (stepped > (m.crouch ? 1.6 : 2.3)) { stepped = 0; if (!m.crouch) sound(v => S.foot(v, m.wade), m.x, m.y, m.z, 0.8); } }
+    if (m.ground || m.climb) {
+      stepped += (m.climb ? Math.abs(m.vy) : v) * TICK;
+      if (stepped > (m.crouch ? 1.6 : 2.3)) {
+        stepped = 0;
+        if (!m.crouch) {
+          footSide *= -1;
+          if (outside()) sound(S.foot(m.wade), m.x, m.y, m.z, 0.8);
+          else tell(S.foot(m.wade), footSide * 0.24, 0.74);
+        }
+      }
+    }
   }
   /** Where a sentry would stand, or why it can't. */
   function site(m: P.Body, yaw: number) {
@@ -561,7 +585,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
-      if (speed > 4 && !(q.f & K.CROUCHED) && Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) sound(v => S.foot(v, !!(q.f & K.WADING)), nx, ny, nz, 0.5);
+      if (speed > 4 && !(q.f & K.CROUCHED) && Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) sound(S.foot(!!(q.f & K.WADING)), nx, ny, nz, 0.5);
       d.crouch += ((q.f & K.CROUCHED ? 1 : 0) - d.crouch) * Math.min(1, dt * 14);
       d.yaw = jump ? yaw : yaw + turn(to[3] - yaw) * f; d.pitch = mix(pitch, to[4], f);
       d.x = nx; d.y = ny; d.z = nz; d.f = q.f; d.life = q.life; d.shown = true;

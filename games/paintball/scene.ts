@@ -2,11 +2,11 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
-import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
+import { BEAM, BEAM_FAR, CEILING, TEAM_COLORS } from './rules.ts';
 import { squares } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
-import { cast, isLarge, type Box, type World } from './world.ts';
+import { cast, groundAt, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
 import { saving } from '../../kit/canvas/battery.ts';
@@ -18,7 +18,7 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. */
-const seen = { vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 } };
+const seen = { vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 } };
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. */
 function lit(m: MeshLambertMaterial) {
   m.onBeforeCompile = s => {
@@ -26,6 +26,17 @@ function lit(m: MeshLambertMaterial) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLight;\nuniform float vision, lamps, grain;')
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * vLight.a + diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));\nreflectedLight.directDiffuse *= 0.55 + 0.45 * min(1.0, vLight.a * 1.15);')
+      .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nuniform float mist;')
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+#ifdef USE_FOG
+  // The valley fills before the peaks. Recover height from the view-space direction to the eye.
+  if (mist > 0.0) {
+    float altitude = cameraPosition.y - dot(vViewPosition, viewMatrix[1].xyz);
+    float valley = 1.0 - smoothstep(8.0, 115.0, altitude);
+    float bank = smoothstep(fogNear, fogNear + 245.0, length(vViewPosition));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mist * bank * (0.12 + 0.32 * valley));
+  }
+#endif`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 if (vision > 0.5) {
   float noise = fract(sin(dot(floor(gl_FragCoord.xy / 2.0) + grain, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
@@ -38,7 +49,7 @@ if (vision > 0.5) {
     gl_FragColor.rgb = vec3(mix(cold, 0.72 + 0.28 * max(0.0, normal.z), step(4.0, vLight.r)) + noise * 0.05);
   }
 }`);
-    s.uniforms.vision = seen.vision; s.uniforms.lamps = seen.lamps; s.uniforms.grain = seen.grain;
+    s.uniforms.vision = seen.vision; s.uniforms.lamps = seen.lamps; s.uniforms.grain = seen.grain; s.uniforms.mist = seen.mist;
   };
   return m;
 }
@@ -73,9 +84,9 @@ function water(time: { value: number }) {
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     s.uniforms.time = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shallows;\nvarying vec3 vWater;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = vec3(position.xz, shallows);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vAt;
+varying vec3 vWater;
 uniform float time;
 float rnd(vec2 p) { p = mod(p, 400.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // Squares that come and go, each a little smaller than its place.
@@ -83,10 +94,15 @@ float glints(vec2 p, float size, float few) {
   p /= size;
   vec2 c = floor(p), f = abs(p - c - 0.5);
   float h = rnd(c), w = fwidth(p.x) + fwidth(p.y), on = smoothstep(few, few + 0.02, h) * (0.5 + 0.5 * sin(time * 0.9 + h * 628.0));
-  return on * smoothstep(0.4 + w * 0.5, 0.4 - w * 0.5, max(f.x, f.y)) * (1.0 - smoothstep(0.35, 1.2, w));
+  return on * (1.0 - smoothstep(0.4 - w * 0.5, 0.4 + w * 0.5, max(f.x, f.y))) * (1.0 - smoothstep(0.35, 1.2, w));
 }`).replace('#include <color_fragment>', `#include <color_fragment>
+vec2 vAt = vWater.xy;
 vec2 drift = time * vec2(0.22, 0.07);
-diffuseColor.rgb = mix(vec3(0.085, 0.40, 0.69), vec3(0.055, 0.30, 0.58), step(0.5, rnd(floor((vAt + 200.0 - drift * 0.5) / 1.0))) * 0.55);
+float tile = rnd(floor(vAt + 200.0 - drift * 0.5));
+float shore = smoothstep(0.0, 0.85, vWater.z + (tile - 0.5) * 0.12);
+float sky = 1.0 - abs(dot(normalize(vViewPosition), viewMatrix[1].xyz));
+diffuseColor.rgb = mix(vec3(0.025, 0.245, 0.54), vec3(0.12, 0.68, 0.69), shore) * (0.93 + 0.14 * tile);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.78, 0.95), sky * sky * 0.55);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.80, 0.95), glints(vAt + 200.0 - drift, 0.5, 0.72) * 0.6);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.97, 1.0), glints(vAt + 207.0 - drift * 1.7, 0.25, 0.94) * 0.75);`);
   };
@@ -103,13 +119,18 @@ function pool(w: World) {
     const v = [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]].map(([a, b]) => { const j = `${a},${b},${q.y}`; let n = at.get(j); if (n === undefined) { at.set(j, n = pos.length / 3); pos.push(a, q.y, b); } return n; });
     idx.push(v[0], v[1], v[2], v[0], v[2], v[3]);
   }
-  const light = new Float32Array(pos.length * 4 / 3), nor = new Float32Array(pos.length);
+  const light = new Float32Array(pos.length * 4 / 3), nor = new Float32Array(pos.length), shallows = new Float32Array(pos.length / 3);
   for (let i = 0; i < pos.length / 3; i++) {
     const [x, y, z] = pos.slice(i * 3, i * 3 + 3), by = [[0, 0], [-1, 0], [0, -1], [-1, -1]].flatMap(([a, b]) => cells.get(`${x + a},${z + b},${y}`) ?? []), n = by.length / 4;
     for (let k = 0; k < 4; k++) { for (let j = 0; j < n; j++) light[i * 4 + k] += by[j * 4 + k] / n; if (k < 3) light[i * 4 + k] *= 0.5; }
     nor[i * 3 + 1] = 1;
+    // Average the depth of the four adjoining cells, counting dry banks as zero depth.
+    let depth = 0;
+    for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) depth += Math.max(0, y - groundAt(w, x + dx, z + dz));
+    shallows[i] = Math.max(0, 1 - depth / (4 * 0.7));
   }
   const g = new BufferGeometry();
+  g.setAttribute('shallows', new BufferAttribute(shallows, 1));
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('light', new BufferAttribute(light, 4)); g.setIndex(idx);
   return g;
 }
@@ -159,19 +180,34 @@ class Paintwork {
   private nor = new BufferAttribute(new Int8Array(SQUARES * 16), 4, true);
   private col = new BufferAttribute(new Uint16Array(SQUARES * 16), 4, true);
   private lights = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
+  private wet = new BufferAttribute(new Float32Array(SQUARES * 8), 2);
+  readonly elapsed = { value: 0 };
   constructor() {
     const idx = new Uint32Array(SQUARES * 6);
     for (let i = 0; i < SQUARES; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     this.geo.setIndex(new BufferAttribute(idx, 1));
     this.geo.setAttribute('position', this.pos); this.geo.setAttribute('normal', this.nor); this.geo.setAttribute('color', this.col); this.geo.setAttribute('light', this.lights);
-    this.mesh = new Mesh(this.geo, lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    this.geo.setAttribute('wet', this.wet);
+    const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
+    m.onBeforeCompile = (s, gl) => {
+      before.call(m, s, gl);
+      s.uniforms.elapsed = this.elapsed;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 wet;\nuniform float elapsed;\nvarying float vGloss;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = wet.y * (1.0 - smoothstep(0.15, 3.0, elapsed - wet.x));');
+      // Light the sheen with the paint, so a fresh mark never shines in the dark.
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGloss;')
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+float grazing = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), vGloss * (0.65 + 0.35 * grazing));`);
+    };
+    this.mesh = new Mesh(this.geo, m);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true;
     this.geo.setDrawRange(0, 0);
   }
   private used = 0;
-  clear() { this.at = this.used = this.layer = 0; this.geo.setDrawRange(0, 0); }
+  clear() { this.at = this.used = this.layer = this.elapsed.value = 0; this.geo.setDrawRange(0, 0); }
   begin() { this.from = this.at; this.layer = (this.layer + 1) % 24; }
-  square(x: number, y: number, z: number, s: number, n: readonly number[], c: readonly number[], l: ArrayLike<number>) {
+  square(x: number, y: number, z: number, s: number, n: readonly number[], c: readonly number[], l: ArrayLike<number>, gloss: number) {
     const ax = Math.abs(n[0]) > 0.5 ? 0 : Math.abs(n[1]) > 0.5 ? 1 : 2, pos = n[ax] > 0, h = s / 2 + 0.001, u = ax === 0 ? 1 : 0, v = ax === 2 ? 1 : 2, turn = pos !== (ax === 1), p = [x, y, z], P = this.pos.array as Float32Array, off = 0.006 + this.layer * 0.0007;
     p[ax] += pos ? off : -off;
     for (let i = 0; i < 4; i++) {
@@ -179,17 +215,18 @@ class Paintwork {
       P[o + ax] = p[ax]; P[o + u] = p[u] + (turn ? a : b); P[o + v] = p[v] + (turn ? b : a);
       for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? (pos ? 127 : -127) : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
       (this.col.array as Uint16Array)[q + 3] = 65535;
+      this.wet.setXY(this.at * 4 + i, this.elapsed.value, gloss);
       for (let k = 0; k < 4; k++) (this.lights.array as Uint8Array)[q + k] = Math.min(255, l[k] * (k < 3 ? 127 : 255));
     }
     this.at = (this.at + 1) % SQUARES; this.used = Math.max(this.used, this.at || SQUARES);
   }
   end() {
     const ranges: [number, number][] = this.at >= this.from ? [[this.from, this.at]] : [[this.from, SQUARES], [0, this.at]];
-    for (const [a, b] of ranges) if (b > a) for (const [q, k] of [[this.pos, 12], [this.nor, 16], [this.col, 16], [this.lights, 16]] as const) { q.addUpdateRange(a * k, (b - a) * k); q.needsUpdate = true; }
+    for (const [a, b] of ranges) if (b > a) for (const q of [this.pos, this.nor, this.col, this.lights, this.wet]) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
     this.geo.setDrawRange(0, this.used * 6);
   }
   /** Once the card has them. */
-  sent() { for (const q of [this.pos, this.nor, this.col, this.lights]) q.clearUpdateRanges(); }
+  sent() { for (const q of [this.pos, this.nor, this.col, this.lights, this.wet]) q.clearUpdateRanges(); }
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); }
 }
 
@@ -309,7 +346,7 @@ export class Field {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu } }); });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.sunlight(); });
     const s = this.sun;
-    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.normalBias = 0.03; s.shadow.radius = 1.5;
+    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 1.5;
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 4096) s.shadow.mapSize.set(size, size);
     s.position.set(SUN[0] * 80, SUN[1] * 80, SUN[2] * 80);
@@ -335,7 +372,10 @@ export class Field {
     this.land = (isLarge(w) ? patches(g, b) : [g]).map(p => new Mesh(p, stuff));
     for (const m of this.land) { m.castShadow = m.receiveShadow = true; m.frustumCulled = isLarge(w); this.scene.add(m); }
     const p = w.palette;
-    this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110, 1050) : new Fog(p.fog, 60, 190);
+    // The ceiling follows the highest ground. Give the high passes a thicker bank of mist.
+    const mist = night || w.backdrop.land !== 'alpine' ? 0 : Math.min(1, 0.34 + (w.ceiling - CEILING) * 0.03);
+    seen.mist.value = mist;
+    this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 55, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
     if (night) this.scene.background.set(NIGHT.sky);
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
     this.nearSun.color.set(p.sun); this.nearSky.color.set(p.hemiSky); this.nearSky.groundColor.set(p.hemiGround);
@@ -344,6 +384,8 @@ export class Field {
     seen.lamps.value = night ? 0.2 : 1;
     this.look(EYES);
     const r = isLarge(w) ? Math.hypot(w.w, w.d) / 2 + 4 : Math.max(w.w, w.d) / 2 + 12, c = this.sun.shadow.camera;
+    // A shadow texel covers more ground on a big map. Offset by enough to avoid stripes on sunlit faces.
+    this.sun.shadow.normalBias = Math.max(0.03, 1.4 * r / this.sun.shadow.mapSize.x);
     this.sun.position.set(SUN[0] * (r + 35), SUN[1] * (r + 35), SUN[2] * (r + 35));
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 2 * r + 80; c.updateProjectionMatrix();
     for (const q of w.bases) {
@@ -358,7 +400,7 @@ export class Field {
     }
     this.country = countryOf(w);
     this.vista(b.vista);
-    if (w.backdrop.land && !night) this.heaven(p.sky, p.fog);
+    if (w.backdrop.land && !night) this.heaven(p.sky, p.fog, mist);
     if (night) this.heavens.push(...this.stars());
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.sunlight();
@@ -372,24 +414,33 @@ export class Field {
     }
     if (v.water) {
       const n = v.water.pos.length / 3, g = new BufferGeometry(), nor = new Int8Array(n * 4), light = new Uint8Array(n * 4);
+      g.setAttribute('shallows', new BufferAttribute(new Float32Array(n), 1));
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(v.water.idx, 1));
       this.extras.push(new Mesh(g, this.ripples));
     }
   }
   /** A sky that pales to the haze at the horizon, with clouds in blocks far off. */
-  private heaven(high: string, haze: string) {
+  private heaven(high: string, haze: string, mist: number) {
     const g = new SphereGeometry(1500, 24, 24), p = g.getAttribute('position'), c = new Float32Array(p.count * 3), a = new Color(haze), b = new Color(high), q = new Color();
     for (let i = 0; i < p.count; i++) { q.copy(a).lerp(b, Math.min(1, Math.max(0, p.getY(i) / 1500 - 0.03) * 1.9) ** 0.7); q.toArray(c, i * 3); }
     g.setAttribute('color', new BufferAttribute(c, 3));
     const dome = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
     dome.renderOrder = -1; dome.frustumCulled = false; this.dome = dome;
+    this.extras.push(dome, this.clouds(a, 0, 34));
+    // A thinner, translucent layer between the mountain slopes.
+    if (mist) this.extras.push(this.clouds(a, 34, Math.round(18 * mist)));
+  }
+  private clouds(haze: Color, start: number, count: number) {
+    const low = start > 0, q = new Color(), white = new Color('#ffffff');
     const rnd = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }, pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const face = (pts: number[][], s: number, t: number) => { const n = pos.length / 3; for (const v of pts) { pos.push(...v); q.copy(a).lerp(new Color('#ffffff'), s).multiplyScalar(t).toArray(col, col.length); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-    for (let i = 0; i < 34; i++) {
-      const turn = i * 2.39996, r = 420 + rnd(i) * 700, x = Math.cos(turn) * r, z = Math.sin(turn) * r, y = 150 + rnd(i + 50) * 150, k = 1 + rnd(i + 99) * 1.4, s = 0.9 - (r - 420) / 700 * 0.55;
+    const face = (pts: number[][], s: number, t: number) => { const n = pos.length / 3; for (const v of pts) { pos.push(...v); q.copy(haze).lerp(white, s).multiplyScalar(t).toArray(col, col.length); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+    for (let i = start; i < start + count; i++) {
+      const turn = i * 2.39996, r = low ? 310 + rnd(i) * 180 : 420 + rnd(i) * 700;
+      const x = Math.cos(turn) * r, z = Math.sin(turn) * r, y = low ? 44 + rnd(i + 50) * 50 : 150 + rnd(i + 50) * 150;
+      const k = 1 + rnd(i + 99) * 1.4, height = low ? k * 0.42 : k, s = low ? 0.52 : 0.9 - (r - 420) / 700 * 0.55;
       for (const [w, h, d, dx, dy, dz] of [[52, 9, 30, 0, 0, 0], [30, 9, 22, 8, 9, 2], [26, 7, 20, -22, 3, 8], [14, 6, 12, 4, 18, 0], [24, 6, 18, 28, 2, -6]]) {
-        const x0 = x + (dx - w / 2) * k, x1 = x0 + w * k, y0 = y + dy * k, y1 = y0 + h * k, z0 = z + (dz - d / 2) * k, z1 = z0 + d * k;
+        const x0 = x + (dx - w / 2) * k, x1 = x0 + w * k, y0 = y + dy * height, y1 = y0 + h * height, z0 = z + (dz - d / 2) * k, z1 = z0 + d * k;
         face([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], s, 1); face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], s, 0.88);
         face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], s, 0.98); face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], s, 0.92);
         face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], s, 0.94); face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], s, 1);
@@ -397,8 +448,7 @@ export class Field {
     }
     const cg = new BufferGeometry();
     cg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); cg.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); cg.setIndex(idx);
-    const clouds = new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false }));
-    this.extras.push(dome, clouds);
+    return new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: low, depthWrite: !low, opacity: low ? 0.46 : 1 }));
   }
   /** Goes with the camera, so the sky is never any nearer. */
   private dome: Mesh | null = null;
@@ -440,7 +490,7 @@ export class Field {
   clearPaint() { this.paint.clear(); }
   private tmp = new Float32Array(4);
   /** Leaves paint on whatever is there. */
-  splat(seed: number, at: readonly number[], n: readonly number[], c: string) {
+  splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true) {
     const w = this.world;
     if (!w) return;
     // Not out where the land isn't the flat that balls land on.
@@ -451,7 +501,13 @@ export class Field {
     const edge = base.map(v => v * 0.8), col = base.map(v => v + (1 - v) * 0.06);
     const s = squares(w, this.deco, seed, at, n, (x, y, z, rim) => { list.push(x, y, z, +rim); });
     this.paint.begin();
-    for (let i = 0; i < list.length; i += 4) this.paint.square(list[i], list[i + 1], list[i + 2], s, n, list[i + 3] ? edge : col, this.tmp);
+    for (let i = 0; i < list.length; i += 4) {
+      const x = list[i], y = list[i + 1], z = list[i + 2], rim = list[i + 3];
+      // A broken highlight on the upper edge, or the sunward edge on level ground.
+      const up = Math.abs(n[1]) > 0.5 ? z - at[2] : y - at[1], across = Math.abs(n[0]) > 0.5 ? z - at[2] : x - at[0];
+      const gloss = rim ? (up > s && across < 0.5 * s ? 0.42 : 0) : 0.055;
+      this.paint.square(x, y, z, s, n, rim ? edge : col, this.tmp, fresh ? gloss : 0);
+    }
     this.paint.end();
   }
   /** Light where something is, for drawing it. */
@@ -463,6 +519,7 @@ export class Field {
     const top = saving() ? 1 : 1.75;
     if (top !== this.top) { this.top = top; this.ratio = Math.min(devicePixelRatio || 1, top); this.w = 0; }
     this.pace(dt);
+    this.paint.elapsed.value += dt;
     if (!still()) this.time.value = (this.time.value + dt) % 6400;
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = width < height ? 74 : 62; this.nearCam.updateProjectionMatrix(); }
     this.cam.updateProjectionMatrix();

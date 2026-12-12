@@ -5,7 +5,7 @@ import { PLACES, type Surroundings } from './surroundings.ts';
 
 export const C = { red: '#f0503c', blue: '#2f7de0', yellow: '#ffcf3f', cream: '#f4ecd6', wood: '#c98d4d', dark: '#a96f38', stone: '#b9b4a8', stone2: '#a19c92', dirt: '#c9a468', ink: '#2d3142', leaf: '#3f9148', leaf2: '#4faa52', leaf3: '#66bd5c', trunk: '#8c5a35', steel: '#8d97a8', floor: '#b58955', green: '#3f9148', grass: '#78bd4e', grass2: '#83c957' };
 /** Grass up a hillside, and on its top, where the ground is grass. */
-const MID = ['#8bbf55', '#95c95e'], HIGH = ['#a3c066', '#adc970'];
+export const GRASS = [[C.grass, C.grass2], ['#8bbf55', '#95c95e'], ['#a3c066', '#adc970']] as const;
 export const SUNNY: Palette = { sky: '#7fd0f2', fog: '#a5def2', ground: C.grass, sun: '#fff0cf', hemiSky: '#e4f6ff', hemiGround: '#8aa05a' };
 export type Side = 'n' | 's' | 'e' | 'w';
 export type Axis = 'x' | 'z';
@@ -502,7 +502,7 @@ export class Kit {
     if (this.hill && this.hill !== hill) { put(this.hill); if (q % 2) [this.hill.w, this.hill.d] = [this.hill.d, this.hill.w]; }
     for (const t of this.timbers.slice(timbers)) { const [a, b] = t.ax === 'x' ? spin(t.u, t.v, q) : spin(t.v, t.u, q); t.floor += y; if (q % 2) t.ax = t.ax === 'x' ? 'z' : 'x'; [t.u, t.v] = t.ax === 'x' ? [x + a, z + b] : [z + b, x + a]; }
   }
-  private colour(c: number) { const g = this.o.ground ?? [C.grass, C.grass2], { w, d } = this; const lift = this.o.ground ? 0 : this.lie?.[c] ?? 0, G = lift >= 9 ? HIGH : lift >= 4.5 ? MID : g;
+  private colour(c: number) { const { w, d } = this, lift = this.lie?.[c] ?? 0, G = this.o.ground ?? GRASS[lift >= 9 ? 2 : lift >= 4.5 ? 1 : 0];
     return this.skin[c] ?? G[(Math.floor((c % w - w / 2) / 4) + Math.floor((Math.floor(c / w) - d / 2) / 4)) & 1]; }
   /** The finished map: fills in roofs, timbers, the fence and what is beyond it. */
   done(): World {

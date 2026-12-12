@@ -2,7 +2,7 @@
 // Each of the surroundings (surroundings.ts) is a lie of the land, from noise, with features on top: hills, rivers, forests, villages. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
 import { rgb, SUN, type Baked } from './bake.ts';
-import { spin } from './kit.ts';
+import { GRASS, spin } from './kit.ts';
 import { PLACES, type Feature, type Surroundings, type Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
@@ -18,6 +18,18 @@ function noise(x: number, z: number, s: number) {
 const fbm = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.03) { sum += a * noise(x * f + i * 17.3, z * f - i * 9.1, s + i); of += a; } return sum / of; };
 const ridged = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; } return sum / of; };
 const mixed = (a: readonly number[], b: readonly number[], t: number) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+
+/** Large patches of cool and sunlit grass, with a little variation from block to block.
+ * Keep the map's checks for paving, and its original colours for merging solid boxes. */
+const grasses = new Map<string, readonly [string, string]>();
+for (const pair of GRASS) for (const c of pair) grasses.set(c, pair);
+export function groundColour(c: string, x: number, z: number) {
+  const pair = grasses.get(c);
+  if (!pair) return rgb(c);
+  const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3)), fleck = hash(Math.floor(x), Math.floor(z), 7) - 0.5;
+  const [r, g, b] = mixed(rgb(pair[0]), rgb(pair[1]), t);
+  return [r * (0.68 + 0.41 * t + 0.09 * fleck), g * (0.86 + 0.14 * t + 0.08 * fleck), b * (1.32 - 0.35 * t)];
+}
 
 // ---- Features
 
@@ -389,9 +401,9 @@ export class Country {
       if (b !== 'coast' && h + ragged > snow && slope < 2.2 + (h - snow) / 40) c = mixed(rgb('#f2f7ff'), rgb('#dfe9f6'), fine);
       else if (h + ragged > bare || slope > 1.15 && drop > 3) c = mixed(rgb(g.rock), rgb(g.rock2), fine);
     }
-    // The field's own checks run on a little way past the fence.
-    const own = rgb(this.checker[(Math.floor(x / 4) + Math.floor(z / 4)) & 1]), near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
-    c = mixed(c, own, near);
+    // Continue the field's grass or paving a little way past the fence.
+    const near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
+    if (near) c = mixed(c, groundColour(this.checker[(Math.floor(x / 4) + Math.floor(z / 4)) & 1], x, z), near);
     const f = 0.96 + 0.08 * fine;
     return [c[0] * f, c[1] * f, c[2] * f];
   }

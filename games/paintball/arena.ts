@@ -282,13 +282,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hud.wipe();
     if (!first) tell(S.back);
   }
-  function paint(p: K.Paint, quiet = false) {
+  function paint(p: K.Paint & { quiet?: 1 }, restored = false) {
     if (painted.has(p.b)) return;
     painted.add(p.b);
     if (painted.size > 2000) painted.clear();
     const c = paintColor(snap!.mode, p.c);
-    field.splat(p.b, p.at, p.n, c);
-    if (!quiet) { sound(S.splat, p.at[0], p.at[1], p.at[2], 0.8); burst(p.at, p.n, c, 7); }
+    field.splat(p.b, p.at, p.n, c, !restored);
+    if (!restored && !p.quiet) { sound(S.splat, p.at[0], p.at[1], p.at[2], 0.8); burst(p.at, p.n, c, 7); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -304,7 +304,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         if (i >= 0) balls.splice(i, 1);
         // Already drawn when our own copy got there, unless that was somewhere else.
         if (b?.spent && Math.hypot(b.ball.x - e.at[0], b.ball.y - e.at[1], b.ball.z - e.at[2]) < 0.4) { painted.add(e.b); break; }
-        paint(e, !!e.quiet);
+        paint(e);
         break;
       }
       case 'toss': sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;

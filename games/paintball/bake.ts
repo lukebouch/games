@@ -3,7 +3,7 @@ import { BEDROCK, CAP, cast, groundAt, type Box, type World } from './world.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
-import { countryOf, vistaOf, type Vista } from './land.ts';
+import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; idx: Uint32Array };
@@ -204,7 +204,8 @@ export function* bake(w: World): Generator<number, Scene> {
     }
   };
   const solid = (b: Box, i: number, flat: number | null, hide = true) => {
-    const c = rgb(b.c);
+    // The ground over a tunnel is a box too.
+    const c = groundColour(b.c, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
     face(0, b.x1, b.y0, b.z0, b.y1, b.z1, c, flat, i, hide); face(1, b.x0, b.y0, b.z0, b.y1, b.z1, c, flat, i, hide);
     face(2, b.y1, b.x0, b.z0, b.x1, b.z1, c, flat, i, hide); face(3, b.y0, b.x0, b.z0, b.x1, b.z1, c, flat, i, hide);
     face(4, b.z1, b.x0, b.y0, b.x1, b.y1, c, flat, i, hide); face(5, b.z0, b.x0, b.y0, b.x1, b.y1, c, flat, i, hide);
@@ -227,13 +228,14 @@ export function* bake(w: World): Generator<number, Scene> {
   for (let k = 0; k < w.d; k++) {
     for (let i = 0; i < w.w; i++) {
       const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
-      face(2, y, x, z, x + 1, z + 1, rgb(caps[c]), null, -1, true, 1);
+      const topColour = groundColour(caps[c], x + 0.5, z + 0.5);
+      face(2, y, x, z, x + 1, z + 1, topColour, null, -1, true, 1);
       const wall = (f: number, at: number, u: number, o: number, bx: number, bz: number) => {
         // This column's side, where its neighbour `o` is lower.
         const low = o < 0 ? beyond(bx, bz) : h[o];
         if (low >= y) return;
-        const strip = (a: number, b: number, col: string) => { if (b - a > 1e-4) f < 2 ? face(f, at, a, u, b, u + 1, rgb(col), null, -1, true, 1.1) : face(f, at, u, a, u + 1, b, rgb(col), null, -1, true, 1.1); };
-        strip(Math.max(low, y - CAP), y, caps[c]); strip(Math.max(low, BEDROCK), Math.max(low, y - CAP), soil[c]);
+        const strip = (a: number, b: number, col: readonly number[]) => { if (b - a > 1e-4) f < 2 ? face(f, at, a, u, b, u + 1, col, null, -1, true, 1.1) : face(f, at, u, a, u + 1, b, col, null, -1, true, 1.1); };
+        strip(Math.max(low, y - CAP), y, topColour); strip(Math.max(low, BEDROCK), Math.max(low, y - CAP), rgb(soil[c]));
       };
       wall(0, x + 1, z, i < w.w - 1 ? c + 1 : -1, x + 1.5, z + 0.5); wall(1, x, z, i ? c - 1 : -1, x - 0.5, z + 0.5); wall(4, z + 1, x, k < w.d - 1 ? c + w.w : -1, x + 0.5, z + 1.5); wall(5, z, x, k ? c - w.w : -1, x + 0.5, z - 0.5);
       let top = 0;

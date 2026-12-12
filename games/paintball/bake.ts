@@ -22,9 +22,12 @@ export function rgb(c: string) {
 }
 
 const r2 = Math.SQRT1_2;
-/** Twelve ways out from a face, about its normal: [along one edge, along the other, out]. */
+/** Two rings of four rays, turned half a step so none run parallel to a wall. */
 const NEAR: number[][] = [];
-for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; NEAR.push([Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.866], [Math.cos(a + 0.785) * 0.88, Math.sin(a + 0.785) * 0.88, 0.475]); }
+for (let i = 0; i < 8; i++) {
+  const a = (i + 0.5) * Math.PI / 4, radius = i % 2 ? 0.88 : 0.5;
+  NEAR.push([Math.cos(a) * radius, Math.sin(a) * radius, Math.sqrt(1 - radius * radius)]);
+}
 const SKY: number[][] = [[0, 1, 0]];
 for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.3; SKY.push([Math.cos(a) * r2, r2, Math.sin(a) * r2]); }
 for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; SKY.push([Math.cos(a) * 0.98, 0.199, Math.sin(a) * 0.98]); }
@@ -76,7 +79,9 @@ export function lightAt(w: World, x: number, y: number, z: number, out: Float32A
   for (let i = 0; i < 3; i++) out[i] = Math.min(0.9, l[i]);
   out[3] = daylight(w, x, y, z, -1);
 }
-export const SUN = [-22 / Math.hypot(22, 40, 18), 40 / Math.hypot(22, 40, 18), 18 / Math.hypot(22, 40, 18)] as const;
+/** Toward the afternoon sun, shared by the shadow map, the sky and the distant hills. */
+const west = 30, height = 32, south = 18, sunLength = Math.hypot(west, height, south);
+export const SUN = [-west / sunLength, height / sunLength, south / sunLength] as const;
 export const sunny = (w: World, x: number, y: number, z: number) => !cast(w, x, y, z, SUN[0], SUN[1], SUN[2], 60);
 
 /** Whether a point is in something solid and drawn. */
@@ -177,7 +182,8 @@ export function* bake(w: World): Generator<number, Scene> {
       const dx = f < 2 ? NX[f] * o : a, dy = f < 2 ? a : f < 4 ? NY[f] * o : b, dz = f < 4 ? b : NZ[f] * o, h = cast(w, px, py, pz, dx, dy, dz, REACH);
       of += o; if (h) ao += o * (1 - h.dist / REACH) ** 0.7;
     }
-    const k = 1 - 0.62 * ao / of, v = lamplight(w, px, py, pz, f), d = daylight(w, px, py, pz, f), p = pack(v[0] * k, v[1] * k, v[2] * k, d * k);
+    // Deepen contact shadows without losing the last of the light in tight corners.
+    const k = Math.max(0.32, 1 - 1.08 * ao / of), v = lamplight(w, px, py, pz, f), d = daylight(w, px, py, pz, f), p = pack(v[0] * k, v[1] * k, v[2] * k, d * k);
     cache.set(key, p);
     return p;
   };

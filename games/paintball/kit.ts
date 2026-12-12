@@ -6,7 +6,7 @@ import { PLACES, type Surroundings } from './surroundings.ts';
 export const C = { red: '#f0503c', blue: '#2f7de0', yellow: '#ffcf3f', cream: '#f4ecd6', wood: '#c98d4d', dark: '#a96f38', stone: '#b9b4a8', stone2: '#a19c92', dirt: '#c9a468', ink: '#2d3142', leaf: '#3f9148', leaf2: '#4faa52', leaf3: '#66bd5c', trunk: '#8c5a35', steel: '#8d97a8', floor: '#b58955', green: '#3f9148', grass: '#78bd4e', grass2: '#83c957' };
 /** Grass up a hillside, and on its top, where the ground is grass. */
 export const GRASS = [[C.grass, C.grass2], ['#8bbf55', '#95c95e'], ['#a3c066', '#adc970']] as const;
-export const SUNNY: Palette = { sky: '#7fd0f2', fog: '#a5def2', ground: C.grass, sun: '#fff0cf', hemiSky: '#e4f6ff', hemiGround: '#8aa05a' };
+export const SUNNY: Palette = { sky: '#7fd0f2', fog: '#a5def2', ground: C.grass, sun: '#ffebc8', hemiSky: '#bdd8ff', hemiGround: '#b08d92' };
 export type Side = 'n' | 's' | 'e' | 'w';
 export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */

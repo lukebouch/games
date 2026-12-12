@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, CEILING, TEAM_COLORS } from './rules.ts';
@@ -18,23 +18,46 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. */
-const seen = { vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 } };
+const seen = { sun: { value: new Vector3(...SUN) }, vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true } };
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. */
 function lit(m: MeshLambertMaterial) {
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 light;\nvarying vec4 vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = light;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLight;\nuniform float vision, lamps, grain;')
+    const common = `#include <common>
+varying vec4 vLight;
+varying float vSun;
+uniform bool day;`;
+    s.uniforms.sun = seen.sun;
+    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\nuniform vec3 sun;')
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+vLight = light;
+vSun = 1.0;
+#ifdef USE_SHADOWMAP
+  // Broad patches of cloud shade. Project along the sunlight so they continue up walls.
+  if (day) {
+    vec2 p = worldPosition.xz - worldPosition.y * sun.xz / sun.y;
+    float cloud = sin(dot(p, vec2(0.19, 0.12))) + sin(dot(p, vec2(0.09, -0.23))) + 0.5 * sin(dot(p, vec2(0.41, 0.24)));
+    vSun = 1.08 - 0.45 * smoothstep(0.1, 2.1, cloud);
+  }
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist;')
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * vLight.a + diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));\nreflectedLight.directDiffuse *= 0.55 + 0.45 * min(1.0, vLight.a * 1.15);')
-      .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\nuniform float mist;')
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
+reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15));`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
 #ifdef USE_FOG
+  // A little blue air between successive rows of cover. Leave the first few metres clear.
+  if (day) {
+    float distanceAway = max(0.0, length(vViewPosition) / fogNear - 0.06);
+    float haze = 0.42 * distanceAway / (1.6 + distanceAway);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
+  }
   // The valley fills before the peaks. Recover height from the view-space direction to the eye.
   if (mist > 0.0) {
     float altitude = cameraPosition.y - dot(vViewPosition, viewMatrix[1].xyz);
     float valley = 1.0 - smoothstep(8.0, 115.0, altitude);
     float bank = smoothstep(fogNear, fogNear + 245.0, length(vViewPosition));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mist * bank * (0.12 + 0.32 * valley));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mist * bank * (0.08 + 0.23 * valley));
   }
 #endif`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
@@ -49,7 +72,7 @@ if (vision > 0.5) {
     gl_FragColor.rgb = vec3(mix(cold, 0.72 + 0.28 * max(0.0, normal.z), step(4.0, vLight.r)) + noise * 0.05);
   }
 }`);
-    s.uniforms.vision = seen.vision; s.uniforms.lamps = seen.lamps; s.uniforms.grain = seen.grain; s.uniforms.mist = seen.mist;
+    s.uniforms.vision = seen.vision; s.uniforms.lamps = seen.lamps; s.uniforms.grain = seen.grain; s.uniforms.mist = seen.mist; s.uniforms.day = seen.day;
   };
   return m;
 }
@@ -299,10 +322,69 @@ class Beams {
 }
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
-/** Where the moon is, as the sun's light comes from there at night. */
-const MOON = [SUN[0] * 260, 120, SUN[2] * 260] as const;
 /** By how much the field is lit: the sky all round, and the sun or moon. */
-const LIT = { day: [1.9, 2.6], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35] } as const;
+const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35] } as const;
+
+/** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
+function skyDome(high: string, horizon: Color, night: boolean) {
+  const east = new Vector3(SUN[2], 0, -SUN[0]).normalize();
+  const material = new ShaderMaterial({
+    side: BackSide, depthWrite: false,
+    uniforms: {
+      high: { value: new Color(high) }, horizon: { value: horizon },
+      sun: seen.sun, east: { value: east }, night: { value: night },
+    },
+    vertexShader: `varying vec3 ray;
+void main() {
+  ray = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `varying vec3 ray;
+uniform vec3 high, horizon, sun, east;
+uniform bool night;
+void main() {
+  vec3 dir = normalize(ray);
+  float up = max(0.0, dir.y);
+  vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
+  sky *= 1.0 - 0.34 * smoothstep(0.27, 1.0, up);
+  float d = 1.0 - dot(dir, sun);
+  if (d < 0.6) {
+    float glow = (1.0 - smoothstep(0.0, 0.6, d)) / (1.0 + 42.0 * d);
+    sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.03, 0.75, 0.15)) * glow;
+    float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
+    float size = night ? 0.039 : 0.063;
+    vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
+    sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
+  }
+  gl_FragColor = vec4(sky, 1.0);
+  #include <colorspace_fragment>
+}`,
+  });
+  const dome = new Mesh(new SphereGeometry(1500, 24, 16), material);
+  dome.renderOrder = 1; dome.frustumCulled = false;
+  return dome;
+}
+
+/** One soft spot per lit lamp. Test against the scene depth so walls hide the glow too. */
+function halos(w: World, night: boolean) {
+  const g = new BufferGeometry(), pos: number[] = [];
+  // Ceiling lamps cast from below the bulb. Lanterns cast from the centre.
+  for (const l of w.lamps) pos.push(l.x, l.y + (l.night ? 0 : 0.4), l.z);
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  const m = new PointsMaterial({ color: '#ffb04e', size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
+  m.onBeforeCompile = s => {
+    s.uniforms.vision = seen.vision;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float strength;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+float d = -mvPosition.z;
+strength = smoothstep(0.3, 1.0, d) * (1.0 - smoothstep(18.0, 55.0, d));`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float vision;')
+      .replace('#include <opaque_fragment>', `float falloff = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0);
+diffuseColor.a *= strength * falloff * falloff * (1.0 - step(0.5, vision));
+#include <opaque_fragment>`);
+  };
+  return new Points(g, m);
+}
 
 export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
@@ -317,10 +399,10 @@ export class Field {
   private scene = new Scene();
   private near = new Scene();
   private nearCam = new PerspectiveCamera(62, 16 / 9, 0.02, 10);
-  private nearSun = new DirectionalLight('#fff0cf', 2.6);
-  private nearSky = new HemisphereLight('#e4f6ff', '#8aa05a', 1.9);
-  private sun = new DirectionalLight('#fff0cf', 2.6);
-  private sky = new HemisphereLight('#e4f6ff', '#8aa05a', 1.9);
+  private nearSun = new DirectionalLight();
+  private nearSky = new HemisphereLight();
+  private sun = new DirectionalLight();
+  private sky = new HemisphereLight();
   private paint = new Paintwork();
   private time = { value: 0 };
   private ripples = water(this.time);
@@ -346,7 +428,7 @@ export class Field {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu } }); });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.sunlight(); });
     const s = this.sun;
-    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 1.5;
+    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 1.25;
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 4096) s.shadow.mapSize.set(size, size);
     s.position.set(SUN[0] * 80, SUN[1] * 80, SUN[2] * 80);
@@ -374,18 +456,20 @@ export class Field {
     const p = w.palette;
     // The ceiling follows the highest ground. Give the high passes a thicker bank of mist.
     const mist = night || w.backdrop.land !== 'alpine' ? 0 : Math.min(1, 0.34 + (w.ceiling - CEILING) * 0.03);
-    seen.mist.value = mist;
-    this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 55, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
+    seen.mist.value = mist; seen.day.value = !night;
+    this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 24, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
     if (night) this.scene.background.set(NIGHT.sky);
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
     this.nearSun.color.set(p.sun); this.nearSky.color.set(p.hemiSky); this.nearSky.groundColor.set(p.hemiGround);
+    // More open sky on the north side. Even two faces out of the sun read separately.
+    for (const sky of [this.sky, this.nearSky]) sky.position.set(0, 1, night ? 0 : -0.55);
     this.night = night; this.watching = watching;
     if (night) { for (const s of [this.sun, this.nearSun]) s.color.set(NIGHT.moon); for (const s of [this.sky, this.nearSky]) { s.color.set(NIGHT.high); s.groundColor.set(NIGHT.low); } this.beams = new Beams(this.gl, this.scene); }
     seen.lamps.value = night ? 0.2 : 1;
     this.look(EYES);
     const r = isLarge(w) ? Math.hypot(w.w, w.d) / 2 + 4 : Math.max(w.w, w.d) / 2 + 12, c = this.sun.shadow.camera;
     // A shadow texel covers more ground on a big map. Offset by enough to avoid stripes on sunlit faces.
-    this.sun.shadow.normalBias = Math.max(0.03, 1.4 * r / this.sun.shadow.mapSize.x);
+    this.sun.shadow.normalBias = Math.max(0.04, 2.4 * r / this.sun.shadow.mapSize.x);
     this.sun.position.set(SUN[0] * (r + 35), SUN[1] * (r + 35), SUN[2] * (r + 35));
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 2 * r + 80; c.updateProjectionMatrix();
     for (const q of w.bases) {
@@ -400,8 +484,17 @@ export class Field {
     }
     this.country = countryOf(w);
     this.vista(b.vista);
-    if (w.backdrop.land && !night) this.heaven(p.sky, p.fog, mist);
-    if (night) this.heavens.push(...this.stars());
+    const horizon = new Color(night ? '#192648' : p.fog);
+    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night));
+    if (night) this.distant.push(this.stars());
+    else if (w.backdrop.land) {
+      this.extras.push(this.clouds(horizon, 0, 34));
+      // A thinner, translucent layer between the mountain slopes.
+      if (mist) this.extras.push(this.clouds(horizon, 34, Math.round(18 * mist)));
+    }
+    this.heavens.push(...this.distant);
+    this.extras.push(...this.distant);
+    if (w.lamps.length) this.extras.push(halos(w, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.sunlight();
     this.paint.clear();
@@ -419,17 +512,6 @@ export class Field {
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(v.water.idx, 1));
       this.extras.push(new Mesh(g, this.ripples));
     }
-  }
-  /** A sky that pales to the haze at the horizon, with clouds in blocks far off. */
-  private heaven(high: string, haze: string, mist: number) {
-    const g = new SphereGeometry(1500, 24, 24), p = g.getAttribute('position'), c = new Float32Array(p.count * 3), a = new Color(haze), b = new Color(high), q = new Color();
-    for (let i = 0; i < p.count; i++) { q.copy(a).lerp(b, Math.min(1, Math.max(0, p.getY(i) / 1500 - 0.03) * 1.9) ** 0.7); q.toArray(c, i * 3); }
-    g.setAttribute('color', new BufferAttribute(c, 3));
-    const dome = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false }));
-    dome.renderOrder = -1; dome.frustumCulled = false; this.dome = dome;
-    this.extras.push(dome, this.clouds(a, 0, 34));
-    // A thinner, translucent layer between the mountain slopes.
-    if (mist) this.extras.push(this.clouds(a, 34, Math.round(18 * mist)));
   }
   private clouds(haze: Color, start: number, count: number) {
     const low = start > 0, q = new Color(), white = new Color('#ffffff');
@@ -451,22 +533,23 @@ export class Field {
     return new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: low, depthWrite: !low, opacity: low ? 0.46 : 1 }));
   }
   /** Goes with the camera, so the sky is never any nearer. */
-  private dome: Mesh | null = null;
+  private distant: (Mesh | Points)[] = [];
   private country: Country | null = null;
   /** The sun's shadows are drawn once. */
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
   private night = false; private watching = false; private vision: Vision = EYES;
-  /** A moon and stars, at the same places every night. */
+  /** Stars, at the same places every night. */
   private stars() {
     const at: number[] = [];
-    for (let i = 0; i < 260; i++) { const a = i * 2.39996, y = 0.06 + (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.92, r = Math.sqrt(1 - y * y); at.push(Math.cos(a) * r * 300, y * 300, Math.sin(a) * r * 300); }
+    for (let i = 0; i < 260; i++) {
+      const a = i * 2.39996, y = 0.06 + (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.92, r = Math.sqrt(1 - y * y);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      // Leave a gap for the moon.
+      if (x * SUN[0] + y * SUN[1] + z * SUN[2] < 0.997) at.push(x * 1400, y * 1400, z * 1400);
+    }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-    const stars = new Points(g, new PointsMaterial({ color: '#8f9bb8', size: 2, sizeAttenuation: false, fog: false }));
-    const moon = new Mesh(new BoxGeometry(16, 16, 1), new MeshBasicMaterial({ color: '#cfd8ea', fog: false }));
-    moon.position.set(...MOON); moon.lookAt(0, 0, 0);
-    this.extras.push(stars, moon);
-    return [stars, moon];
+    return new Points(g, new PointsMaterial({ color: '#8f9bb8', size: 2, sizeAttenuation: false, fog: false }));
   }
   /** Changes what it is looked at with. By day it is always bare eyes. */
   look(v: Vision) {
@@ -485,7 +568,7 @@ export class Field {
   private clearWorld() {
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = [];
     for (const m of [...this.land, ...this.extras]) { this.scene.remove(m); m.geometry.dispose(); if (m.material !== this.ripples) (m.material as Material).dispose(); }
-    this.land = []; this.extras = []; this.dome = null; this.country = null;
+    this.land = []; this.extras = []; this.distant = []; this.country = null;
   }
   clearPaint() { this.paint.clear(); }
   private tmp = new Float32Array(4);
@@ -526,7 +609,7 @@ export class Field {
     seen.grain.value = still() ? 0 : Math.floor(performance.now() / 50) % 97;
     this.gl.info.reset(); this.gl.clear();
     this.things.end(); this.shades.end(); this.ghosts.end();
-    if (this.dome) { this.dome.position.copy(this.cam.position); this.dome.updateMatrix(); }
+    for (const m of this.distant) { m.position.copy(this.cam.position); m.updateMatrix(); }
     this.gl.render(this.scene, this.cam);
     this.paint.sent();
     if (!showHands) return;

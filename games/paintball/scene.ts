@@ -19,17 +19,26 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. */
 const seen = { sun: { value: new Vector3(...SUN) }, vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true } };
-/** Adds lamplight and daylight, baked or per box, to three's own sun and sky. */
-function lit(m: MeshLambertMaterial) {
+/** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
+const BOUNCE = 0.85;
+/** Adds lamplight and daylight, baked or per box, to three's own sun and sky. With `bounce`, sunlight thrown back off what is near as well, baked with the map. */
+function lit(m: MeshLambertMaterial, bounce = false) {
+  if (bounce) m.defines = { ...m.defines, BOUNCE: BOUNCE.toFixed(3) };
   m.onBeforeCompile = s => {
     const common = `#include <common>
 varying vec4 vLight;
 varying float vSun;
+#ifdef BOUNCE
+varying vec3 vBounce;
+#endif
 uniform bool day;`;
     s.uniforms.sun = seen.sun;
-    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\nuniform vec3 sun;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\nuniform vec3 sun;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
+#ifdef BOUNCE
+vBounce = bounce.rgb;
+#endif
 vSun = 1.0;
 #ifdef USE_SHADOWMAP
   // Broad patches of cloud shade. Project along the sunlight so they continue up walls.
@@ -43,7 +52,11 @@ vSun = 1.0;
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
-reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15));`)
+reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15));
+#ifdef BOUNCE
+// Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
+if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
+#endif`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
 #ifdef USE_FOG
   // A little blue air between successive rows of cover. Leave the first few metres clear.
@@ -80,6 +93,7 @@ if (vision > 0.5) {
 function shape(b: Baked) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(b.pos, 3)); g.setAttribute('normal', new BufferAttribute(b.nor, 4, true)); g.setAttribute('color', new BufferAttribute(b.col, 4, true)); g.setAttribute('light', new BufferAttribute(b.light, 4, true));
+  if (b.bounce) g.setAttribute('bounce', new BufferAttribute(b.bounce, 4, true));
   g.setIndex(new BufferAttribute(b.idx, 1));
   return g;
 }
@@ -449,7 +463,7 @@ export class Field {
   setWorld(w: World, b: Shot, night = false, watching = false) {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
-    const g = shape(b), stuff = lit(new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide }));
+    const g = shape(b), stuff = lit(new MeshLambertMaterial({ vertexColors: true, shadowSide: DoubleSide }), true);
     // A large map is in patches, so that what is behind you needn't be drawn.
     this.land = (isLarge(w) ? patches(g, b) : [g]).map(p => new Mesh(p, stuff));
     for (const m of this.land) { m.castShadow = m.receiveShadow = true; m.frustumCulled = isLarge(w); this.scene.add(m); }

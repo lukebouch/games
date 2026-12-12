@@ -1,4 +1,4 @@
-// npm run pictures
+// npm run pictures, or npm run pictures -- old-town midtown for only those maps
 // Draws each paintball map as the settings show it (manifest.ts): from the south-east and above, with maps/picture.ts.
 // The pictures are kept in the repo. Run this again after changing a level, or anything that changes how the maps look. It uses the graphics card if there is one, else the processor.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -28,9 +28,13 @@ try {
   await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'games/paintball/maps/picture.ts')}"></script>` }));
   await page.goto(url);
   await page.waitForFunction('!!window.drawMap', null, { timeout: 120_000 });
+  const only = process.argv.slice(2);
   for (const [i, file] of FILES.entries()) {
+    if (only.length && !only.includes(file)) continue;
+    const t = performance.now();
     await page.evaluate(`window.drawMap(${i}, ${JSON.stringify({ ...EYE, ...OWN[file] })})`);
-    const png = (await page.locator('canvas').screenshot()).toString('base64');
+    console.log(`${file}: ${Math.round((performance.now() - t) / 1000)} s`);
+    const png = (await page.locator('canvas:visible').screenshot()).toString('base64');
     const webp = await page.evaluate(async png => {
       const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), c = new OffscreenCanvas(img.width, img.height);
       c.getContext('2d')!.drawImage(img, 0, 0);
@@ -45,4 +49,4 @@ try {
   await browser.close();
   await vite.close();
 }
-console.log(`Drew paintball's ${FILES.length} map pictures in ${Math.round((performance.now() - t0) / 1000)} s.`);
+console.log(`Drew paintball's map pictures in ${Math.round((performance.now() - t0) / 1000)} s.`);

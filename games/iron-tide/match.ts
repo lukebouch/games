@@ -1,3 +1,4 @@
+import './music.ts';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { read } from './input.ts';
@@ -7,7 +8,7 @@ import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { tidy } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import { Journal, r1 } from '../../kit/match/journal.ts';
-import { countIn, endMusic, shift } from '../../kit/match/music.ts';
+import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
@@ -54,7 +55,8 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
     );
     this.seats.addPeople();
     this.seats.staff(ctx.settings.robots);
-    countIn(ctx, G.READY);
+    const signal = ctx.music.cue('tideSignal');
+    ctx.music.cue('tide', signal.start + G.READY, signal.seed);
     this.diary = new Journal(LEGEND, () => Math.round(this.time / TICK), {
       settings: ctx.settings,
       players: this.seats.list.map(s => this.who(s)),
@@ -99,10 +101,9 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
     }
     this.play();
     if (Math.round(this.time / TICK) % Math.round(1 / TICK) === 0) this.where();
-    if (phase.left <= G.HURRY) shift(this.ctx, 'hurry', ['battle']);
     if (up) {
       phase.enter('over', G.OVER);
-      endMusic(this.ctx, this.winners().length === 1 ? 'champ' : 'draw');
+      endMusic(this.ctx, this.winners().length === 1 ? 'tideVictory' : 'tideDraw');
     }
   }
   private play() {

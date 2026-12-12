@@ -7,6 +7,7 @@ import { world } from './scene.ts';
 import { tutorial } from './tutorial.ts';
 import art from './art.svg';
 import * as A from '../../shared/client/audio.ts';
+import { replaying } from '../../shared/client/replay.ts';
 import { mmss } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, aim, button, stick, type Aim } from '../../kit/input/actions.ts';
@@ -24,6 +25,7 @@ const ON_TARGET = 0.14;
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const { myId, signal, spectating, stage } = ctx;
   const land = ctx.settings.sea ? P.islands : [];
+  signal.addEventListener('abort', () => A.setIntensity(0));
   const scene = world(stage, signal, !!ctx.settings.sea);
   const overlay = document.createElement('canvas'),
     g = overlay.getContext('2d')!;
@@ -96,6 +98,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     motion.shiftAll(snap?.players ?? [], v.players, s => !s.sunk);
     snap = v;
     const me = focus(v);
+    if (!replaying()) A.setIntensity(S.intensity(v, me, land));
     for (const e of v.events) {
       const ship = v.players.find(s => s.id === e.id);
       if (!ship || !me) continue;

@@ -1,4 +1,6 @@
 import type { Kit } from '../../shared/client/audio.ts';
+import { clear, distance } from './physics.ts';
+import { HURRY, type Ship, type View } from './rules.ts';
 
 export const boom = ({ t, out, tone, hiss, noise }: Kit) => {
   tone({ wave: 'triangle', from: 132, to: 27, t, len: 0.65, vol: 0.44, out });
@@ -8,3 +10,18 @@ export const boom = ({ t, out, tone, hiss, noise }: Kit) => {
 export const splash = ({ t, out, hiss, noise }: Kit) => {
   hiss(noise, t, 0.52, 0.14, out, ['bandpass', 850, 2900]);
 };
+
+/** The drums and upper strings come forward as a visible rival closes. Save the full orchestra for the finish. */
+export function intensity(v: View, me: Ship | undefined, land: number[][]) {
+  if (v.phase !== 'play') return 0;
+  if (v.left <= HURRY) return 1;
+  if (!me || me.sunk) return 0;
+  const range = 230;
+  let nearest = range;
+  for (const ship of v.players) {
+    if (ship.id === me.id || ship.sunk) continue;
+    const d = distance(me, ship);
+    if (d < nearest && clear(me, ship, land)) nearest = d;
+  }
+  return Math.min(0.65, (range - nearest) / range);
+}

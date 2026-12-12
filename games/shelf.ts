@@ -1,7 +1,7 @@
 /** The order of the games on the shelf, by folder. A new one that isn't here comes last. */
 export const SHELF = ['boom-party', 'paintball', 'night-shift', 'dead-weight', 'pecking-order', 'divot-derby', 'repo-derby', 'crumple-zone', 'hung-out-to-dry', 'jailbreak', 'iron-tide'];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
-export const OFF = ['crumple-zone', 'iron-tide'];
+export const OFF = ['crumple-zone', 'iron-tide', 'dead-weight', 'divot-derby'];
 /** Sorts what is found in game folders, by path, leaving out those that are off. */
 export const onShelf = <T>(found: Record<string, T>): T[] => {
   const folder = (path: string) => path.split('/').at(-2)!, place = (path: string) => SHELF.indexOf(folder(path)) + 1 || Infinity;

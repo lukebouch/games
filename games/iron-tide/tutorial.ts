@@ -1,5 +1,5 @@
 import type { Tutorial } from '../../shared/client/tutorial.ts';
-import type { Settings } from './rules.ts';
+import { RESPAWN, type Settings } from './rules.ts';
 import { plural } from '../../kit/format.ts';
 
 export const tutorial = (s: Settings): Tutorial => ({
@@ -46,5 +46,5 @@ export const tutorial = (s: Settings): Tutorial => ({
       ],
     },
   ],
-  tips: ['Four hits sink a ship. You return after four seconds.', 'Firing ends your brief protection after respawning.'],
+  tips: [`Four hits sink a ship. You return after ${RESPAWN} seconds.`, 'Firing ends your brief protection after respawning.'],
 });

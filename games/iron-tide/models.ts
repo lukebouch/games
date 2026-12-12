@@ -110,6 +110,10 @@ export function cruiser(paint: T.Texture, timber: T.Texture) {
       post(pale, v.x, 2.18, v.z, 0.024, 0.43);
     }
   }
+  // The camera can see the underside as the ship rolls underwater.
+  const [bottom, width, length] = rings[0];
+  const keel = new T.Shape(outline.map(([x, z]) => new T.Vector2(x * width, z * length)));
+  add(new T.ShapeGeometry(keel).rotateX(Math.PI / 2), plating[0], 0, bottom, 0);
   const deck = builder(timber);
   const shape = new T.Shape(outline.map(([x, z]) => new T.Vector2(x, -z)));
   deck.add(new T.ShapeGeometry(shape).rotateX(-Math.PI / 2), 0xe8ded1, 0, 1.98, 0);

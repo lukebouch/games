@@ -43,6 +43,7 @@ export const INFO: GameInfo = {
     'Steer a cruiser through island channels or open water. Train your guns on rival ships and fire volleys to sink the most before time runs out.',
 };
 export const READY = 3,
+  RESPAWN = 6,
   HURRY = 15,
   OVER = 4;
 export const NAMES = ['Merlin', 'Kestrel', 'Osprey', 'Gannet', 'Peregrine', 'Petrel', 'Harrier'];
@@ -57,6 +58,7 @@ export type Ship = Point & {
   speed: number;
   hp: number;
   reload: number;
+  /** Seconds until the ship returns, zero while afloat. */
   sunk: number;
   shield: number;
   /** Where the guns point, from the bow, clockwise. */

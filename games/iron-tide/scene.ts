@@ -6,8 +6,15 @@ import { ocean, seaLevel } from './ocean.ts';
 import { post } from './post.ts';
 import { hdr } from './hdr.ts';
 import { arc, islands, wrap } from './physics.ts';
-import { clamp } from '../../kit/math.ts';
-import type { Event, Ship, View } from './rules.ts';
+import { clamp, lerp } from '../../kit/math.ts';
+import { RESPAWN, type Event, type Ship, type View } from './rules.ts';
+import { seabed, DEPTH } from './seabed.ts';
+
+const { smoothstep } = T.MathUtils;
+// The wreck comes to rest just before the countdown expires.
+const descent = (s: Ship) => s.sunk ? Math.min(1, (RESPAWN - s.sunk) / (RESPAWN - 0.5)) : 0;
+
+const drop = (down: number) => (DEPTH - 1.8) * smoothstep(down, 0, 1);
 
 export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   // Software rasterizers have to transform every triangle on the CPU.
@@ -39,7 +46,6 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   stage.append(quality);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.3, 1800);
-  scene.fog = new T.FogExp2(0xcbdce7, 0.00245);
   const sun = new T.DirectionalLight(0xffe0ab, 3.5);
   sun.position.set(-43, 32, -86);
   sun.castShadow = true;
@@ -59,9 +65,10 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const sea = ocean(scene, land, software, renderer);
   const paint = surface('paint'),
     timber = surface('timber'),
-    rock = coast ? surface('rock') : null;
-  const hills = rock ? land.map(([x, z, r]) => island(x, z, r, software, rock)) : [];
+    rock = surface('rock');
+  const hills = land.map(([x, z, r]) => island(x, z, r, software, rock));
   if (hills.length) scene.add(...hills);
+  const bottom = seabed(scene, rock);
   const model = cruiser(paint, timber);
   const ships = Array.from({ length: 8 }, () => model.clone());
   scene.add(...ships);
@@ -169,20 +176,33 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       camera.fov = w < h ? 68 : 54;
       camera.updateProjectionMatrix();
     }
+    // Dive alongside the hull, then rise a little above it to show the landing.
+    const down = descent(me),
+      dive = smoothstep(down, 0, 0.32),
+      settle = smoothstep(down, 0.58, 1);
+    const a = me.angle + look + 1.25 * smoothstep(down, 0, 0.84);
+    const back = lerp(w < h ? 39 : 34, Math.max(28, (w < h ? 26 : 35) / camera.aspect), dive);
+    const x = me.x - Math.sin(a) * back,
+      z = me.y + Math.cos(a) * back;
+    const bob = Math.sin(t * 1.5) * 0.21 + shake * (Math.random() - 0.5);
+    const depth = -drop(down) * dive;
+    camera.position.set(x, depth + lerp(14 + bob, 0.8 + settle * 8, dive), z);
+    camera.lookAt(me.x + Math.sin(a) * 15 * (1 - dive), depth + (2.3 - settle) * dive, me.y - Math.cos(a) * 15 * (1 - dive));
+    shake *= Math.exp(-dt * 8);
+    const submerged = camera.position.y < 0;
     const texel = 96 / texels;
-    centre.set(me.x, 0, me.y);
+    centre.set(me.x, depth, me.y);
     const along = centre.dot(across),
       rise = centre.dot(upward);
     centre.addScaledVector(across, Math.round(along / texel) * texel - along).addScaledVector(upward, Math.round(rise / texel) * texel - rise);
     sun.target.position.copy(centre);
     sun.position.copy(centre).add(toSun);
+    sun.color.setHex(submerged ? 0x69dbff : 0xffe0ab);
     flash.intensity *= Math.exp(-dt * 12);
-    const a = me.angle + look,
-      back = w < h ? 39 : 34;
-    const x = me.x - Math.sin(a) * back,
-      z = me.y + Math.cos(a) * back;
     // Keep the camera at its height and see through any island it passes over, so land never moves the view.
     hills.forEach((hill, i) => {
+      hill.visible = !submerged;
+      if (submerged) return;
       const [u, b, r] = land[i];
       const opacity = clamp((Math.hypot(x - u, z - b) - r * 0.85) / (r * 0.3), 0.18, 1);
       const material = hill.material as T.MeshStandardMaterial;
@@ -190,13 +210,10 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       material.opacity = opacity;
       material.depthWrite = opacity === 1;
     });
-    camera.position.set(x, 14 + Math.sin(t * 1.5) * 0.21 + shake * (Math.random() - 0.5), z);
-    camera.lookAt(me.x + Math.sin(a) * 15, 0, me.y - Math.cos(a) * 15);
-    shake *= Math.exp(-dt * 8);
     for (const m of ships) m.visible = false;
     for (const s of v.players) {
       const m = ships[s.slot],
-        down = s.sunk ? 4 - s.sunk : 0;
+        down = descent(s);
       m.visible = true;
       const dx = Math.sin(s.angle),
         dz = -Math.cos(s.angle);
@@ -205,16 +222,27 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
         stern = sample(-10, 0),
         port = sample(0, -2),
         starboard = sample(0, 2);
-      const y = (bow + stern + port + starboard) / 4;
-      m.position.set(s.x, y - down * 2.5, s.y);
-      m.rotation.set((bow - stern) / 20, -s.angle, (starboard - port) / 8 + down * 0.42, 'YXZ');
+      const afloat = 1 - smoothstep(down, 0, 0.3);
+      const y = afloat * (bow + stern + port + starboard) / 4;
+      // The bow goes down first. Level out as the keel reaches the sand, still listing to port.
+      const pitch = -0.45 * Math.sin(Math.PI * down) ** 2;
+      m.position.set(s.x, y - drop(down), s.y);
+      const roll = 0.94 * smoothstep(down, 0, 0.95);
+      m.rotation.set(afloat * (bow - stern) / 20 + pitch, -s.angle, afloat * (starboard - port) / 8 + roll, 'YXZ');
       // The aft guns can't turn as far forward as the forward guns can.
       for (const gun of m.children)
         if (gun.userData.aft !== undefined) {
           gun.rotation.y = -(gun.userData.aft ? Math.PI + clamp(wrap(s.turret - Math.PI), -arc, arc) : s.turret);
           gun.children[0].rotation.x = Math.max(0.04, s.elevation);
         }
-      if (!down && t - lastSmoke > 0.13) {
+      if (s === me && down > 0.94 && down < 1 && t - lastSmoke > 0.13) {
+        // Kick up silt along the low side of the hull on contact.
+        for (let i = 0; i < 10; i++) {
+          const z = Math.random() * 22 - 11;
+          puff(s.x + dx * z + dz * 2, -DEPTH, s.y + dz * z - dx * 2, 0x89aaa7, 5, 1.1, 2, false, 0.4);
+        }
+      }
+      if (!s.sunk && t - lastSmoke > 0.13) {
         for (const z of [0.65, 2.87]) puff(s.x - dx * z, y + 5.8, s.y - dz * z, 0x495057, 2.3, 1.65, 1.4, false, 0.43);
         if (s.speed > 7 && (high || s === me)) {
           for (const side of [-1, 1]) {
@@ -238,7 +266,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       p.sprite.scale.set(size, p.spray ? size * 2 : size, 1);
       if (!p.spray) p.sprite.material.rotation += dt * 0.38;
     }
-    sea.update(t, v.players, me, high);
+    bottom.update(me, depth, t, submerged);
+    sea.update(t, v.players, me, high, submerged);
     if (level === 'Low') {
       screen.output(false);
       renderer.setRenderTarget(null);
@@ -259,7 +288,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     map.dispose();
     paint.dispose();
     timber.dispose();
-    rock?.dispose();
+    rock.dispose();
     sun.shadow.dispose();
     sea.dispose();
     effects.dispose();

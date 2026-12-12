@@ -111,8 +111,8 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
     for (const s of list) {
       const input = s.inbox.next();
       if (s.sunk) {
-        s.sunk = Math.max(0, s.sunk - TICK);
-        if (!s.sunk) Object.assign(s, P.spawn(s.slot), { shield: 3 });
+        s.sunk -= TICK;
+        if (s.sunk < TICK / 2) Object.assign(s, P.spawn(s.slot), { shield: 3 });
         continue;
       }
       const human = this.seats.connected(s.id);
@@ -154,7 +154,7 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
       if (!hit) return true;
       hit.hp -= 25;
       if (!hit.hp) {
-        hit.sunk = 4;
+        hit.sunk = G.RESPAWN;
         const by = this.seats.find(id);
         if (by) by.score++;
         this.diary.write('sink', { by: id, ship: hit.id });

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ironTide } from './match.ts';
+import { RESPAWN } from './rules.ts';
+import { TICK } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import { arc, islands, spawn, clear, farthest } from './physics.ts';
 
@@ -22,8 +24,15 @@ test('volleys sink a rival once and the rival returns protected', () => {
     t.tick();
   }
   assert.equal(a.score, 1);
-  assert.ok(b.sunk);
-  t.run(4.2);
+  assert.equal(b.sunk, RESPAWN);
+  const wreck = [b.x, b.y];
+  t.run(RESPAWN - TICK);
+  assert.equal(b.hp, 0);
+  assert.deepEqual([b.x, b.y], wreck);
+  assert.ok(b.sunk > 0);
+  t.tick();
+  assert.equal(b.sunk, 0);
+  assert.equal(a.score, 1);
   assert.equal(b.hp, 100);
   assert.ok(b.shield > 0);
 });

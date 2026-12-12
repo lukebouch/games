@@ -95,8 +95,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const focus = (v: G.View) => v.players.find(s => s.id === myId) ?? v.players[0];
   // The camera, hulls, wakes and labels must all follow the same pose between server updates.
   const motion = new Smooth({ axes: ['x', 'y', 'angle'], angles: ['angle'], rate: 17, jump: 35 });
+  const sinking = new Smooth({ axes: ['sunk'], rate: 20, jump: 0.25 });
   function view(v: G.View) {
     motion.shiftAll(snap?.players ?? [], v.players, s => !s.sunk);
+    sinking.shiftAll(snap?.players ?? [], v.players, s => !!s.sunk);
     snap = v;
     const me = focus(v);
     if (!replaying()) A.setIntensity(S.intensity(v, me, land));
@@ -117,10 +119,11 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
             pad: 'Left stick steers · Right stick aims · RT fires · D-pad turns the view',
             touch: 'Drag left to steer · Drag right to aim, let go to fire',
           });
+    scene.canvas.classList.toggle('it-sinking', play && !!me?.sunk);
     ctx.banner(v.phase === 'ready' ? String(Math.ceil(v.left)) : play && me?.sunk ? `Returning in ${Math.ceil(me.sunk)}` : '');
     ctx.marks(new Map(v.players.map(s => [s.id, { note: s.score + ' sunk' }])));
     card.show(v.phase === 'over' ? ranked(v.players, s => s.score) : null);
-    input.show(play);
+    input.show(play && !me?.sunk);
   }
   function tick() {
     const { way, look: arrows, aim: a, fire } = input.read();
@@ -140,9 +143,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   function frame(now: number, dt: number) {
     if (!snap) return;
     motion.fade(dt);
+    sinking.fade(dt);
     const players = snap.players.map(s => {
       const offset = motion.get(s.id);
-      return { ...s, x: s.x + offset.x, y: s.y + offset.y, angle: s.angle + offset.angle };
+      return { ...s, x: s.x + offset.x, y: s.y + offset.y, angle: s.angle + offset.angle, sunk: s.sunk + sinking.get(s.id).sunk };
     });
     draw({ ...snap, players }, now, dt);
   }
@@ -162,7 +166,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
     g.clearRect(0, 0, w, h);
     // Once the match is over the results take the screen, so the heads-up display goes.
-    if (snap.phase === 'over') return;
+    if (snap.phase === 'over' || me.sunk) return;
     const gold = '#ffda76',
       mint = '#8ff5ce',
       red = '#ff806d',
@@ -201,7 +205,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     }
     const mouse = !spectating && pointing.cursor;
     shown += (P.rangeOf(me.elevation) - shown) * (1 - Math.exp(-dt * 12));
-    if (!me.sunk && snap.phase === 'play') {
+    if (snap.phase === 'play') {
       // A sight on the water where the guns would drop a volley. It comes round and reaches out as the turrets turn and rise,
       // so with the mouse it trails the crosshair. Aiming with a stick there is no crosshair, so it carries the cross itself.
       const p = new Vector3(me.x + Math.sin(guns) * shown, 0, me.y - Math.cos(guns) * shown).project(scene.camera);

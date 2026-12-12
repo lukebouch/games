@@ -73,6 +73,7 @@ uniform float speed[8];
 uniform vec3 coast[8];
 uniform sampler2D tDiffuse;
 uniform bool reflections;
+uniform vec3 deep;
 varying vec4 mirror;
 varying vec2 slope;
 void main(){
@@ -90,6 +91,16 @@ void main(){
   vec2 chop=texture2D(tile,p*vec2(.0014,.004)+time*.001).rg-.5;
   vec2 gradient=slope+ripple*.123+chop*.24;
   vec3 n=normalize(vec3(-gradient.x,1.,-gradient.y));
+  if(cameraPosition.y<0.){
+    // Looking up through the waves. At a grazing angle the surface disappears into blue haze.
+    float light=clamp(-eye.y+.18+gradient.x*.45+gradient.y*.3,0.,1.);
+    vec3 surface=mix(vec3(.012,.19,.28),vec3(.35,1.4,1.65),light*light);
+    gl_FragColor=vec4(surface,1.);
+    #include <tonemapping_fragment>
+    gl_FragColor.rgb=mix(deep,gl_FragColor.rgb,exp(-dist*.025));
+    #include <colorspace_fragment>
+    return;
+  }
   vec3 ray=reflect(-eye,n);
   float fresnel=.04+.75*pow(1.-clamp(dot(n,eye),0.,1.),4.);
   float shore=1000.;
@@ -150,8 +161,11 @@ export function ocean(scene: T.Scene, land: number[][], software: boolean, rende
   const fleet = Array.from({ length: 8 }, () => new T.Vector4());
   const speed = new Float32Array(8);
   const coast = fleet.map((_, i) => new T.Vector3(...(land[i] ?? [9999, 9999, 0])));
+  const haze = new T.FogExp2(0xcbdce7, 0.00245),
+    mist = new T.FogExp2(0x063c55, 0.021);
   const uniforms = {
     time,
+    deep: { value: mist.color },
     tile: { value: tile },
     fleet: { value: fleet },
     speed: { value: speed },
@@ -187,6 +201,7 @@ export function ocean(scene: T.Scene, land: number[][], software: boolean, rende
     },
   });
   Object.assign((sea.material as T.ShaderMaterial).uniforms, uniforms);
+  (sea.material as T.ShaderMaterial).side = T.DoubleSide;
   sea.rotation.x = -Math.PI / 2;
   const reflect = sea.onBeforeRender;
   sea.onBeforeRender = (...args) => {
@@ -199,7 +214,6 @@ export function ocean(scene: T.Scene, land: number[][], software: boolean, rende
   const environment = generator.fromScene(skyScene, 0, 0.1, 1800, { size: 64 });
   generator.dispose();
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.72;
   scene.add(dome, sea);
   return {
     dispose() {
@@ -207,8 +221,12 @@ export function ocean(scene: T.Scene, land: number[][], software: boolean, rende
       tile.dispose();
       sea.getRenderTarget().dispose();
     },
-    update(t: number, ships: Ship[], focus: Ship, high: boolean) {
-      reflections.value = high;
+    update(t: number, ships: Ship[], focus: Ship, high: boolean, submerged: boolean) {
+      dome.visible = !submerged;
+      scene.background = submerged ? mist.color : null;
+      scene.fog = submerged ? mist : haze;
+      scene.environmentIntensity = submerged ? 0.14 : 0.72;
+      reflections.value = high && !submerged;
       time.value = t;
       sea.position.set(Math.round(focus.x), 0, Math.round(focus.y));
       fleet.forEach((f, i) => {

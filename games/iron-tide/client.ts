@@ -28,7 +28,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g = overlay.getContext('2d')!;
   overlay.style.cssText = scene.canvas.style.cssText + ';pointer-events:none';
   stage.append(overlay);
-  if (!spectating) scene.canvas.style.cursor = 'crosshair';
+  // The mouse is drawn as a crosshair over the sea, with the sight trailing it as the guns come round.
+  if (!spectating) scene.canvas.style.cursor = 'none';
   const input = actions(
     ctx,
     {
@@ -44,6 +45,17 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   let look = 0,
     turning = 0,
     pointing: Aim = { cursor: null, way: null, released: false };
+  // Holding the right button and moving the mouse turns the view round the ship. The guns stay on their heading meanwhile, as the
+  // cursor wanders off what it was aimed at, and follow the cursor again once the button is let go.
+  let dragging = false,
+    held: number | null = null;
+  if (!spectating) {
+    scene.canvas.addEventListener('mousedown', e => { if (e.button === 2) { dragging = true; e.preventDefault(); } }, { signal });
+    addEventListener('mouseup', e => { if (e.button === 2) dragging = false; }, { signal });
+    addEventListener('blur', () => { dragging = false; }, { signal });
+    addEventListener('mousemove', e => { if (dragging) look = P.wrap(look + e.movementX * 0.006); }, { signal });
+    scene.canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+  }
   /**
    * The heading the guns should be on. The mouse picks a spot on the sea. A stick points from the ship, up being the bow, and is
    * pulled onto a rival close to where it points, as thumbs aren't as exact as a mouse.
@@ -62,7 +74,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     return help ? P.heading(me, P.lead(me, help)) : way;
   }
   /** How far off the sight sits: where the mouse is, or the rival a stick is on. */
-  let reach = 120;
+  let reach = 120,
+    shown = 120;
   const name = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : (ctx.players().find(p => p.id === id)?.name ?? 'Captain'));
   const card = mount<G.Ship[]>(stage, signal, rows =>
     Card({
@@ -97,7 +110,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       !play || spectating || v.time > 12
         ? ''
         : forDevice({
-            keys: 'WASD to steer · Mouse to aim · Click or Space to fire · Arrows turn the view',
+            keys: 'WASD to steer · Mouse to aim · Click or Space to fire · Right-drag or arrows turn the view',
             pad: 'Left stick steers · Right stick aims · RT fires · D-pad turns the view',
             touch: 'Drag left to steer · Drag right to aim, let go to fire',
           });
@@ -113,7 +126,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (arrows.dy > 0) look = 0;
     const me = snap && focus(snap);
     if (spectating || snap?.phase !== 'play' || !me) return;
-    const at = me.sunk ? null : aimFor(snap, me);
+    const at = me.sunk ? null : dragging && pointing.cursor ? held : aimFor(snap, me);
+    held = at;
     // Aiming with a stick, the camera swings round to show where the guns point.
     if (!pointing.cursor && pointing.way && !arrows.x && at !== null) follow = clamp(P.wrap(at - me.angle), -P.arc, P.arc) * 0.6;
     else follow = null;
@@ -172,9 +186,12 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       g.fillText(label, x, y - 10);
       g.fillRect(x - width / 2, y - 4, (width * s.hp) / 100, 3);
     }
+    const mouse = !spectating && pointing.cursor;
+    shown += (reach - shown) * (1 - Math.exp(-dt * 6));
     if (!me.sunk && snap.phase === 'play') {
-      // A sight on the water where the guns are trained, as far off as what they are aimed at.
-      const p = new Vector3(me.x + Math.sin(guns) * reach, 0, me.y - Math.cos(guns) * reach).project(scene.camera);
+      // A sight on the water where the guns are trained, as far off as what they are aimed at. It comes round as the turrets do,
+      // so with the mouse it trails the crosshair. Aiming with a stick there is no crosshair, so it carries the cross itself.
+      const p = new Vector3(me.x + Math.sin(guns) * shown, 0, me.y - Math.cos(guns) * shown).project(scene.camera);
       if (p.z < 1 && Math.abs(p.x) < 1.2 && Math.abs(p.y) < 1.2) {
         const x = ((1 + p.x) * w) / 2,
           y = ((1 - p.y) * h) / 2;
@@ -182,13 +199,34 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
         g.lineWidth = 2;
         g.beginPath();
         g.arc(x, y, 11, 0, Math.PI * 2);
-        for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          g.moveTo(x + u * 6, y + v * 6);
-          g.lineTo(x + u * 17, y + v * 17);
-        }
+        if (!mouse)
+          for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            g.moveTo(x + u * 6, y + v * 6);
+            g.lineTo(x + u * 17, y + v * 17);
+          }
         g.stroke();
         g.lineWidth = 1;
       }
+    }
+    if (mouse) {
+      const o = overlay.getBoundingClientRect(),
+        x = mouse.x - o.left,
+        y = mouse.y - o.top;
+      g.lineCap = 'round';
+      for (const [width, colour] of [[4, ink], [1.5, 'white']] as const) {
+        g.strokeStyle = colour;
+        g.lineWidth = width;
+        g.beginPath();
+        for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          g.moveTo(x + u * 4, y + v * 4);
+          g.lineTo(x + u * 12, y + v * 12);
+        }
+        g.stroke();
+      }
+      g.fillStyle = 'white';
+      g.fillRect(x - 1, y - 1, 2, 2);
+      g.lineWidth = 1;
+      g.lineCap = 'butt';
     }
     const r = Math.min(74, w * 0.115, h * 0.16);
     g.save();

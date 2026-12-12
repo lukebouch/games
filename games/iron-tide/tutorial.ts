@@ -5,7 +5,7 @@ import { plural } from '../../kit/format.ts';
 export const tutorial = (s: Settings): Tutorial => ({
   goal: `Sink the most ships in ${plural(s.minutes, 'minute')}.`,
   controls: [
-    ['Keyboard', '[A] [D] steer, [W] accelerates, [S] brakes and reverses. Point the mouse to aim; click or hold [Space] to fire. [←] [→] turn the view round the ship, [↓] puts it back.'],
+    ['Keyboard', '[A] [D] steer, [W] accelerates, [S] brakes and reverses. Point the mouse to aim; click or hold [Space] to fire. Hold the right button and move the mouse, or use [←] [→], to turn the view round the ship, [↓] puts it back.'],
     ['Controller', 'Steer and change speed with the left stick and aim with the right. Hold [RT] or [A] to fire. The D-pad turns the view.'],
     ['Touch', 'Drag on the left to steer and change speed. Drag on the right to aim and let go to fire, or hold Fire for repeated volleys.'],
   ],

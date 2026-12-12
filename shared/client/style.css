@@ -166,3 +166,4 @@ body[data-watching]{--side:clamp(15rem,20vw,24rem)}
 [data-watching] #roster span{font-size:clamp(1.05rem,1.5vw,1.6rem);font-weight:700;line-height:1.2}[data-watching] #roster small{display:block;font-size:.75em;font-weight:400;min-height:1.2em}[data-watching] #feed{font-size:clamp(.95rem,1.1vw,1.25rem)}}
 @media(max-width:860px){[data-watching] #roster small:not(:empty){margin-left:.4em}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#fps{position:fixed;right:.4rem;bottom:.4rem;z-index:1000;pointer-events:none;font:700 .8rem/1 ui-monospace,monospace;padding:.25em .5em;border-radius:.4em;background:#000a;color:#7f7;font-variant-numeric:tabular-nums}

@@ -33,6 +33,7 @@ import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
 import { saving } from '../../kit/canvas/battery.ts';
+import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
 catchAll();
 
@@ -185,6 +186,7 @@ function frame(ms: number) {
   if (ms - last < (saving() ? SAVING : SOONEST) && ms >= last) return;
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
+  countFrame(ms);
   menus(() => menu(ms / 1000));
   pictures(() => drawPictures(ms / 1000));
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
@@ -202,6 +204,7 @@ onKey(new AbortController().signal, Object.fromEntries(Object.entries(MUTES).map
 onVolume(draw);
 onKey(new AbortController().signal, { [MUTE_KEY]: () => { if (!voice.on) return false; voice.toggleMute(); } }, { buttons: true });
 onKey(new AbortController().signal, { [ANSWER_KEY]: () => openAsks(s) }, { buttons: true });
+onKey(new AbortController().signal, { [FPS_KEY]: toggleFps }, { buttons: true });
 onView(() => openAsks(s));
 addEventListener('gamepadconnected', e => {
   if (e.gamepad.mapping !== 'standard') s.tell('This browser can’t read your controller. Try another browser.');

@@ -1,0 +1,25 @@
+// A count of frames drawn each second, in a corner, for any game. ` shows or hides it, and it is remembered.
+
+export const FPS_KEY = 'Backquote';
+const el = document.createElement('div');
+el.id = 'fps';
+el.setAttribute('aria-hidden', 'true');
+let shown = false, frames = 0, since = 0;
+try { shown = localStorage.getItem('fps') === '1'; } catch { /* private mode */ }
+el.hidden = !shown;
+document.body.append(el);
+
+export function toggleFps() {
+  shown = !shown; el.hidden = !shown; frames = 0; since = 0;
+  el.textContent = '… FPS';
+  try { localStorage.setItem('fps', shown ? '1' : '0'); } catch { /* private mode */ }
+}
+/** Call on every frame that is drawn. */
+export function countFrame(ms: number) {
+  if (!shown) return;
+  frames++;
+  if (!since) { since = ms; return; }
+  if (ms - since < 500) return;
+  el.textContent = `${Math.round(frames * 1000 / (ms - since))} FPS`;
+  frames = 0; since = ms;
+}

@@ -9,12 +9,16 @@ import art from './art.svg';
 import * as A from '../../shared/client/audio.ts';
 import { mmss } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
-import { actions, button, stick } from '../../kit/input/actions.ts';
+import { actions, aim, button, stick, type Aim } from '../../kit/input/actions.ts';
 import { forDevice } from '../../kit/input/device.ts';
+import { clamp } from '../../kit/math.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { Card, Scores } from '../../kit/ui/parts.ts';
+
+/** How far a stick's aim is pulled onto a rival near it, either side, in radians. */
+const ASSIST = 0.14;
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const { myId, signal, spectating, stage } = ctx;
@@ -24,14 +28,41 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g = overlay.getContext('2d')!;
   overlay.style.cssText = scene.canvas.style.cssText + ';pointer-events:none';
   stage.append(overlay);
+  if (!spectating) scene.canvas.style.cursor = 'crosshair';
   const input = actions(
     ctx,
     {
-      way: stick({ touch: { label: 'Helm' } }),
+      way: stick({ keys: 'wasd', dpad: false, touch: { label: 'Helm' } }),
+      // The arrows and D-pad turn the camera round the ship. Down puts it back over the stern.
+      look: stick({ keys: 'arrows', pad: 'none', dpad: true }),
+      aim: aim({ touch: { label: 'Aim the guns, let go to fire', cls: 'it-aim' } }),
       fire: button({ keys: ['Space'], mouse: 0, pad: ['A', 'RT'], touch: { label: 'Fire', text: 'Fire' } }),
     },
     { surface: scene.canvas },
   );
+  /** How far round the ship the camera is, and which way the arrows are turning it. */
+  let look = 0,
+    turning = 0,
+    pointing: Aim = { cursor: null, way: null, released: false };
+  /**
+   * The heading the guns should be on. The mouse picks a spot on the sea. A stick points from the ship, up being the bow, and is
+   * pulled onto a rival close to where it points, as thumbs aren't as exact as a mouse.
+   */
+  function aimFor(v: G.View, me: G.Ship) {
+    if (pointing.cursor) {
+      const r = scene.canvas.getBoundingClientRect();
+      const p = scene.pick(((pointing.cursor.x - r.left) / r.width) * 2 - 1, 1 - ((pointing.cursor.y - r.top) / r.height) * 2);
+      reach = clamp(P.distance(me, p), 30, 250);
+      return P.heading(me, p);
+    }
+    if (!pointing.way) return null;
+    const way = me.angle + Math.atan2(pointing.way.x, -pointing.way.y),
+      help = P.target(me, v.players, land, way, ASSIST);
+    reach = help ? P.distance(me, help) : 120;
+    return help ? P.heading(me, P.lead(me, help)) : way;
+  }
+  /** How far off the sight sits: where the mouse is, or the rival a stick is on. */
+  let reach = 120;
   const name = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : (ctx.players().find(p => p.id === id)?.name ?? 'Captain'));
   const card = mount<G.Ship[]>(stage, signal, rows =>
     Card({
@@ -66,9 +97,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       !play || spectating || v.time > 12
         ? ''
         : forDevice({
-            keys: 'A/D steer · W/S speed · Space or click to fire',
-            pad: 'Left stick to steer and change speed · RT to fire',
-            touch: 'Drag left to steer · Hold Fire',
+            keys: 'WASD to steer · Mouse to aim · Click or Space to fire · Arrows turn the view',
+            pad: 'Left stick steers · Right stick aims · RT fires · D-pad turns the view',
+            touch: 'Drag left to steer · Drag right to aim, let go to fire',
           });
     ctx.banner(v.phase === 'ready' ? String(Math.ceil(v.left)) : play && me?.sunk ? `Returning in ${Math.ceil(me.sunk)}` : '');
     ctx.marks(new Map(v.players.map(s => [s.id, { note: s.score + ' sunk' }])));
@@ -76,14 +107,26 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     input.show(play);
   }
   function tick() {
-    const { way, fire } = input.read();
-    if (!spectating && snap?.phase === 'play') ctx.send({ seq: ++seq, dx: way.x, dy: way.y, fire: fire.on });
+    const { way, look: arrows, aim: a, fire } = input.read();
+    pointing = a;
+    turning = arrows.x;
+    if (arrows.dy > 0) look = 0;
+    const me = snap && focus(snap);
+    if (spectating || snap?.phase !== 'play' || !me) return;
+    const at = me.sunk ? null : aimFor(snap, me);
+    // Aiming with a stick, the camera swings round to show where the guns point.
+    if (!pointing.cursor && pointing.way && !arrows.x && at !== null) follow = clamp(P.wrap(at - me.angle), -P.arc, P.arc) * 0.6;
+    else follow = null;
+    ctx.send({ seq: ++seq, dx: way.x, dy: way.y, fire: fire.on || a.released, aim: at });
   }
+  let follow: number | null = null;
   function frame(now: number, dt: number) {
     if (!snap) return;
     const me = focus(snap);
     if (!me) return;
-    scene.draw(snap, me, now, dt);
+    look = P.wrap(look + turning * dt * 1.9);
+    if (follow !== null) look += P.wrap(follow - look) * (1 - Math.exp(-dt * 3));
+    scene.draw(snap, me, look, now, dt);
     const w = overlay.clientWidth,
       h = overlay.clientHeight;
     if (!w || !h) return;
@@ -97,7 +140,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       mint = '#8ff5ce',
       red = '#ff806d',
       ink = '#041c2be0';
-    const lock = P.target(me, snap.players, land);
+    const guns = me.angle + me.turret,
+      lock = P.target(me, snap.players, land, guns, ASSIST);
     const score = (spectating ? name(me.id) + ' · ' : '') + me.score + ' SUNK';
     g.font = 'bold 13px monospace';
     g.textAlign = 'left';
@@ -128,6 +172,24 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       g.fillText(label, x, y - 10);
       g.fillRect(x - width / 2, y - 4, (width * s.hp) / 100, 3);
     }
+    if (!me.sunk && snap.phase === 'play') {
+      // A sight on the water where the guns are trained, as far off as what they are aimed at.
+      const p = new Vector3(me.x + Math.sin(guns) * reach, 0, me.y - Math.cos(guns) * reach).project(scene.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1.2 && Math.abs(p.y) < 1.2) {
+        const x = ((1 + p.x) * w) / 2,
+          y = ((1 - p.y) * h) / 2;
+        g.strokeStyle = lock ? gold : '#ffffffcc';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(x, y, 11, 0, Math.PI * 2);
+        for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          g.moveTo(x + u * 6, y + v * 6);
+          g.lineTo(x + u * 17, y + v * 17);
+        }
+        g.stroke();
+        g.lineWidth = 1;
+      }
+    }
     const r = Math.min(74, w * 0.115, h * 0.16);
     g.save();
     g.translate(w - r - 16, r + 16);
@@ -149,7 +211,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     g.moveTo(0, -r);
     g.lineTo(0, r);
     g.stroke();
-    g.rotate(-me.angle);
+    g.rotate(-me.angle - look);
     const scale = (r - 5) / P.radius;
     g.save();
     circle(0, 0, r);
@@ -159,6 +221,11 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     for (const s of snap.players)
       if (!s.sunk) circle(s.x * scale, s.y * scale, s === me ? 4 : 3, s === me ? mint : s === lock ? gold : red);
     g.translate(me.x * scale, me.y * scale);
+    g.strokeStyle = gold;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.sin(guns) * r * 0.6, -Math.cos(guns) * r * 0.6);
+    g.stroke();
     g.rotate(me.angle);
     g.fillStyle = mint;
     g.beginPath();

@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { cruiser, island } from './models.ts';
 import { ocean } from './ocean.ts';
-import { islands, wrap } from './physics.ts';
+import { arc, islands, wrap } from './physics.ts';
+import { clamp } from '../../kit/math.ts';
 import type { Event, Ship, View } from './rules.ts';
 
 export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
@@ -62,8 +63,9 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       fire = e.e === 'fire',
       splash = e.e === 'splash';
     if (e.id === focusId && !splash) shake = fire ? 0.17 : 0.5;
-    const x = e.x + (fire ? Math.sin(s.angle) * 10 : 0),
-      z = e.y - (fire ? Math.cos(s.angle) * 10 : 0);
+    const way = s.angle + s.turret,
+      x = e.x + (fire ? Math.sin(s.angle) * -4 + Math.sin(way) * 5 : 0),
+      z = e.y - (fire ? Math.cos(s.angle) * -4 + Math.cos(way) * 5 : 0);
     for (let i = 0; i < (blast ? 36 : 10); i++) {
       const flame = i % 2 === 0;
       puff(
@@ -79,7 +81,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   }
   const focus = { x: 0, y: 0, angle: 0 };
   let following = -1;
-  function draw(v: View, me: Ship, t: number, dt: number) {
+  /** `look` turns the camera that far round the ship, clockwise from over the stern. */
+  function draw(v: View, me: Ship, look: number, t: number, dt: number) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
@@ -96,7 +99,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     focus.x += (me.x - focus.x) * (snap ? 1 : smooth);
     focus.y += (me.y - focus.y) * (snap ? 1 : smooth);
     focus.angle += wrap(me.angle - focus.angle) * (snap ? 1 : smooth);
-    const a = focus.angle,
+    const a = focus.angle + look,
       back = w < h ? 39 : 34;
     const x = focus.x - Math.sin(a) * back,
       z = focus.y + Math.cos(a) * back;
@@ -112,6 +115,9 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       m.visible = true;
       m.position.set(s.x, 0.21 * Math.sin(t * 1.7 + s.slot) - down * 2.5, s.y);
       m.rotation.set(0.023 * Math.sin(t * 1.47), -s.angle, 0.044 * Math.sin(t * 1.15 + s.slot) + down * 0.42, 'YXZ');
+      // The aft guns can't turn as far forward as the forward guns can.
+      for (const gun of m.children)
+        gun.rotation.y = -(gun.userData.aft ? Math.PI + clamp(wrap(s.turret - Math.PI), -arc, arc) : s.turret);
       if (!down && t - lastSmoke > 0.13) puff(s.x, 5.9, s.y, 0x36393a, 2.8, 1.85, 1.4);
     }
     if (t - lastSmoke > 0.13) lastSmoke = t;
@@ -142,5 +148,14 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     renderer.dispose();
     canvas.remove();
   });
-  return { draw, event, camera, canvas };
+  const ray = new T.Raycaster(),
+    water = new T.Plane(new T.Vector3(0, 1, 0), 0),
+    hit = new T.Vector3();
+  /** The spot on the sea under a point on the canvas, given from -1 to 1 each way. Above the horizon, far off that way. */
+  function pick(x: number, y: number) {
+    ray.setFromCamera(new T.Vector2(x, y), camera);
+    if (!ray.ray.intersectPlane(water, hit)) hit.copy(ray.ray.direction).multiplyScalar(1000).add(camera.position);
+    return { x: hit.x, y: hit.z };
+  }
+  return { draw, event, pick, camera, canvas };
 }

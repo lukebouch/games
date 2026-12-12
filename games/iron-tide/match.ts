@@ -48,7 +48,7 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
         id,
         color,
         score: 0,
-        inbox: new Inbox(P.idle, (next, skipped) => ({ ...next, fire: next.fire || skipped.fire })),
+        inbox: new Inbox(P.idle, (next, skipped) => ({ ...next, fire: next.fire || skipped.fire, aim: next.aim ?? skipped.aim })),
       }),
       G.NAMES,
     );
@@ -121,15 +121,7 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
       s.reload = Math.max(0, s.reload - TICK);
       s.shield = Math.max(0, s.shield - TICK);
       if (!k.fire || s.reload) continue;
-      const rival = P.target(s, list, this.land);
-      let a = s.angle;
-      if (rival) {
-        const lead = (P.distance(s, rival) / P.velocity) * (human ? 1 : 0.6);
-        a += P.bearing(s, {
-          x: rival.x + Math.sin(rival.angle) * rival.speed * lead,
-          y: rival.y - Math.cos(rival.angle) * rival.speed * lead,
-        });
-      }
+      const a = s.angle + s.turret;
       s.reload = human ? P.reload : 2.9;
       s.shield = 0;
       this.events.add({ e: 'fire', id: s.id, x: s.x, y: s.y });

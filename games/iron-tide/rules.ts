@@ -40,7 +40,7 @@ export const INFO: GameInfo = {
   settings: SETTINGS,
   tagline: 'Take the helm. Rule the strait.',
   about:
-    'Steer a cruiser through island channels or open water. Line up rival ships and fire volleys to sink the most before time runs out.',
+    'Steer a cruiser through island channels or open water. Train your guns on rival ships and fire volleys to sink the most before time runs out.',
 };
 export const READY = 3,
   HURRY = 15,
@@ -59,6 +59,8 @@ export type Ship = Point & {
   reload: number;
   sunk: number;
   shield: number;
+  /** Where the guns point, from the bow, clockwise. */
+  turret: number;
 };
 export type Shot = Point & { id: number; dx: number; dy: number; age: number };
 export type Event = Point & { e: 'fire' | 'hit' | 'sink' | 'splash'; id: number };

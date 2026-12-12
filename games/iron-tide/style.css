@@ -13,3 +13,5 @@
 [data-game=iron-tide] #game aside,
 [data-game=iron-tide] #hint { display: none }
 .touch[data-game=iron-tide] #game { padding: 0 }
+/* Aiming takes the right of the screen, above the Fire button. */
+[data-game=iron-tide] .it-aim { position: absolute; right: 0; bottom: 7.5rem; width: 45%; height: 50%; z-index: 1 }

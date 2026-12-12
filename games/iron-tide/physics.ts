@@ -13,14 +13,26 @@ export const islands = [
 ];
 export const radius = 285,
   reload = 1.65,
-  velocity = 138;
+  velocity = 138,
+  /** How far either side of the bow the guns turn, short of firing through their own funnels. */
+  arc = 2.6,
+  /** How fast the guns turn, in radians a second. */
+  traverse = Math.PI / 2;
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const bearing = (s: Ship, p: Point) => wrap(Math.atan2(p.x - s.x, s.y - p.y) - s.angle);
-export const idle = { dx: 0, dy: 0, fire: false };
+/** The way from one spot to another, as a heading: 0 is up the map, turning clockwise. */
+export const heading = (s: Point, p: Point) => Math.atan2(p.x - s.x, s.y - p.y);
+export const bearing = (s: Ship, p: Point) => wrap(heading(s, p) - s.angle);
+/** Where a rival will be when a shell fired now reaches it, near enough. `skill` 1 leads it fully. */
+export function lead(s: Point, p: Ship, skill = 1) {
+  const t = (distance(s, p) / velocity) * skill;
+  return { x: p.x + Math.sin(p.angle) * p.speed * t, y: p.y - Math.cos(p.angle) * p.speed * t };
+}
+/** `aim` is the heading the captain wants the guns on, or null to leave them be. */
+export const idle = { dx: 0, dy: 0, fire: false, aim: null as number | null };
 export function spawn(slot: number) {
   const angle = ([0, 4, 2, 6, 1, 5, 3, 7][slot] * Math.PI) / 4;
-  return { slot, angle, x: -235 * Math.sin(angle), y: 235 * Math.cos(angle), hp: 100, speed: 8, reload: 0, sunk: 0, shield: 0 };
+  return { slot, angle, x: -235 * Math.sin(angle), y: 235 * Math.cos(angle), hp: 100, speed: 8, reload: 0, sunk: 0, shield: 0, turret: 0 };
 }
 export function clear(s: Point, p: Point, land: number[][]) {
   const dx = p.x - s.x, dy = p.y - s.y;
@@ -29,12 +41,13 @@ export function clear(s: Point, p: Point, land: number[][]) {
     return Math.hypot(s.x + t * dx - x, s.y + t * dy - y) < r;
   });
 }
-export function target(s: Ship, ships: Ship[], land: number[][]) {
-  let best = 0.51,
+/** The rival nearest to `way`, a heading, within `cone` either side of it and in clear water. */
+export function target(s: Ship, ships: Ship[], land: number[][], way: number, cone: number) {
+  let best = cone,
     lock: Ship | undefined;
   for (const p of ships) {
     if (p === s || p.sunk || p.shield) continue;
-    const off = Math.abs(bearing(s, p));
+    const off = Math.abs(wrap(heading(s, lead(s, p)) - way));
     if (off < best && clear(s, p, land)) {
       best = off;
       lock = p;
@@ -53,6 +66,11 @@ export function steer(s: Ship, k: typeof idle, land: number[][], dt: number) {
     s.y *= radius / d;
   }
   for (const [x, y, r] of land) separate(s, x, y, r + 11);
+  if (k.aim !== null) {
+    // Kept within the arc, the guns go round the bow and never across the stern.
+    const want = clamp(wrap(k.aim - s.angle), -arc, arc);
+    s.turret += clamp(want - s.turret, -traverse * dt, traverse * dt);
+  }
 }
 export function separate(s: Ship, x: number, y: number, gap: number) {
   const d = Math.hypot(s.x - x, s.y - y);
@@ -67,5 +85,9 @@ export function think(s: Ship, ships: Ship[], land: number[][]) {
   let turn = bearing(s, goal);
   const near = land.find(([x, y, r]) => Math.hypot(s.x - x, s.y - y) < r + 33 && Math.abs(bearing(s, { x, y })) < 1.25);
   if (near) turn = bearing(s, { x: near[0], y: near[1] }) > 0 ? -1 : 1;
-  return { dx: clamp(turn * 2, -1, 1), dy: distance(s, goal) < 45 ? 0.55 : -0.3, fire: !!target(s, ships, land) };
+  // The guns go on the nearest rival they can see, leading it less well than a person would.
+  const mark = rivals.find(p => !p.shield && distance(s, p) < 260 && clear(s, p, land));
+  const aim = mark ? heading(s, lead(s, mark, 0.6)) : null;
+  const on = aim !== null && Math.abs(wrap(aim - s.angle)) <= arc && Math.abs(wrap(aim - s.angle - s.turret)) < 0.06;
+  return { dx: clamp(turn * 2, -1, 1), dy: distance(s, goal) < 45 ? 0.55 : -0.3, fire: on, aim };
 }

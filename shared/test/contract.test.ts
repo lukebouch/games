@@ -79,7 +79,7 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
   },
   'iron-tide': {
     play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), fire: seq % 60 === 3 }],
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), fire: seq % 60 === 3, aim: seq % 90 === 0 ? null : seq / 40 }],
   },
 };
 /** Known to be broken. Un-todo each when it is mended. */

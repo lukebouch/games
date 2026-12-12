@@ -74,17 +74,11 @@ export function cruiser() {
       for (let j = -2; j <= 2; j++) post(0xc6b99e, side * 1.86, 3.54, z + j * 0.35, 0.15, 0.5);
     }
   }
-  for (const z of [-8, -4, 5, 8.6]) {
-    const y = Math.abs(z) > 6 ? 2 : 3.15,
-      sign = Math.sign(z);
+  const mounts = [-8, -4, 5, 8.6].map(z => {
+    const y = Math.abs(z) > 6 ? 2 : 3.15;
     post(dark, 0, y + 0.17, z, 1.22, 0.35);
-    add(new T.CylinderGeometry(1.03, 1.3, 0.93, 8), steel, 0, y + 0.76, z);
-    box(pale, 0, y + 1.24, z, 1.54, 0.07, 1.46);
-    for (const x of [-0.48, 0, 0.48]) {
-      add(new T.CylinderGeometry(0.1, 0.13, 3.35, 10).rotateX(Math.PI / 2 - sign * 0.1), dark, x, y + 0.89, z + sign * 2.06);
-      add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, y + 1.05, z + sign * 3.7);
-    }
-  }
+    return [y + 0.35, z];
+  });
   for (const [y, w, h, c] of [
     [3.8, 2.6, 1.35, steel],
     [4.55, 3.8, 0.18, pale],
@@ -108,6 +102,27 @@ export function cruiser() {
   box(0xfff6db, 0.48, 8.5, -1.86, 0.95, 0.12, 0.04);
   post(steel, 0, 2.9, 12.55, 0.05, 1.95);
   for (let i = -4; i <= 4; i++) box(0xa48a69, i * 0.3, 1.96, 11.5, 0.025, 0.01, 2.6);
+  const hull = finish(),
+    gun = turret(steel, pale, dark);
+  for (const [y, z] of mounts) {
+    const t = gun.clone();
+    t.position.set(0, y, z);
+    // The aft guns sit facing the stern until they are turned.
+    t.userData.aft = z > 0;
+    hull.add(t);
+  }
+  return hull;
+}
+
+/** Three guns in a house, facing the bow, which turns on its own. */
+function turret(steel: number, pale: number, dark: number) {
+  const { add, box, finish } = builder();
+  add(new T.CylinderGeometry(1.03, 1.3, 0.93, 8), steel, 0, 0.41, 0);
+  box(pale, 0, 0.89, 0, 1.54, 0.07, 1.46);
+  for (const x of [-0.48, 0, 0.48]) {
+    add(new T.CylinderGeometry(0.1, 0.13, 3.35, 10).rotateX(Math.PI / 2 + 0.1), dark, x, 0.54, -2.06);
+    add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, 0.7, -3.7);
+  }
   return finish();
 }
 

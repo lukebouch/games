@@ -10,8 +10,6 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Castle Creek marches to the fort's.
   { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
-  // Midtown.
-  { name: 'crosstown', bpm: 128, root: 53, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Lakeside Camp creeps through the woods to Mill Creek's.
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Alpine Pass, in D Lydian.
@@ -24,7 +22,7 @@ export const SONGS = [
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 
 // Atmosphere, pulse, melody, finale. Keep the last layer above the early match cap.
-export const layersFor = (name: string) => name === 'crosstown' || name === 'above-the-clouds'
+export const layersFor = (name: string) => name === 'above-the-clouds'
   ? [[-1, -1], [0, 0.31], [0.22, 0.58], [0.7, 0.95]] as const
   : [[-1, -1], [0.15, 0.4], [0.4, 0.65], [0.7, 0.95]] as const;
 

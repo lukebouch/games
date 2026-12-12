@@ -11,7 +11,6 @@ const ABOUT = [
   'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
   'Farmhouses along a winding creek',
   'A castle among hills and valleys',
-  'City blocks, alleys and rooftops',
   'Two summer camps across a lake',
   'A fort on a mountain pass',
   'Two old towns across a harbour',

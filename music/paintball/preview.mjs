@@ -7,7 +7,7 @@ import { layersFor, SONGS } from '../../games/paintball/music.ts';
 import { SOLO } from '../../games/paintball/rules.ts';
 import { loudness } from '../../shared/client/stems.ts';
 
-const name = process.argv[2] ?? 'crosstown';
+const name = process.argv[2] ?? 'above-the-clouds';
 const song = SONGS.find(s => s.name === name);
 if (!song) throw Error('Choose a song from ' + [...new Set(SONGS.map(s => s.name))].join(', '));
 const dir = join(import.meta.dirname, 'out');

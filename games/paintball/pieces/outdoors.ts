@@ -22,6 +22,19 @@ piece('Cover and props', 'ground', 'Pipe', { l: num(7, 3, 20), c: colour(C.steel
 piece('Cover and props', 'ground', 'Log pile', {}, k => k.logs(0, 0));
 piece('Cover and props', 'ground', 'Hay bale', {}, k => { k.off(1.5, 0.9, 1.1, '#e3b94a', 0, 0, 0); for (const i of [-1, 1]) k.deco(0.1, 0.92, 1.12, C.dark, i * 0.4, 0, 0); });
 piece('Cover and props', 'ground', 'Mine cart', {}, k => k.cart(0, 0));
+/** One to spot in each map. Its feet are at the top of whatever it sits on. */
+piece('Landmarks', 'ground', 'Golden duck', { scarf: colour(C.red) }, (k, { scarf }) => {
+  const gold = '#ffca29', bill = '#f78226';
+  k.deco(0.52, 0.32, 0.64, gold, 0, 0, 0);
+  k.deco(0.3, 0.15, 0.15, gold, 0, 0.22, -0.395);
+  k.deco(0.42, 0.09, 0.42, scarf, 0, 0.32, 0.12);
+  k.deco(0.4, 0.36, 0.4, gold, 0, 0.41, 0.12);
+  k.deco(0.29, 0.09, 0.18, bill, 0, 0.46, 0.41);
+  for (const s of [-1, 1]) {
+    k.deco(0.08, 0.2, 0.4, '#ffe473', s * 0.3, 0.08, -0.04);
+    k.deco(0.075, 0.085, 0.04, C.ink, s * 0.12, 0.6, 0.34);
+  }
+});
 /** Lying along x, pulled up on a shore or upturned on a rack. */
 piece('Cover and props', 'ground', 'Canoe', { c: colour(C.red), upturned: yes(false) }, (k, v) => {
   k.off(3.4, 0.5, 0.9, v.c, 0, 0, 0); for (const i of [-1, 1]) k.off(0.5, 0.4, 0.5, v.c, i * 1.95, 0.05, 0);
@@ -65,7 +78,10 @@ piece('Landmarks', 'ground', 'Cave mesa', {}, k => {
 });
 piece('Landmarks', 'ground', 'Cave knoll', {}, k => {
   const G = ['#8fcf5f', '#78bd4e', '#83c957'];
-  for (const s of [-1, 1]) k.span(-5, 0, s > 0 ? 1.3 : -4.5, 5, 3, s > 0 ? 4.5 : -1.3, G[0], { off: true });
+  // A recess for a ladder down, clear of the path through the cave.
+  k.off(10, 3, 3.2, G[0], 0, 0, 2.9);
+  k.span(-5, 0, -4.5, 5, 3, -3.2, G[0], { off: true });
+  for (const [a, b] of [[-5, -3.2], [-0.8, 5]]) k.span(a, 0, -3.2, b, 3, -1.3, G[0], { off: true });
   k.box(10, 1, 9, G[0], 0, 3, 0); k.box(8, 1, 7, G[1], 0, 4, 0); k.box(6, 1, 5, G[2], 0, 5, 0);
   for (const s of [-1, 1]) { for (const j of [-1, 1]) k.deco(0.3, 2.6, 0.3, C.dark, s * 5.02, 0, j * 1.15); k.deco(0.4, 0.35, 3.1, C.wood, s * 5.02, 2.6, 0); }
   k.stairs(-3, 0, 4.5 + 7.5 * 0.6, 2, 8, 'n', G[1]); k.box(2, 0.5, 0.5, G[1], -2, 4, 3.75); k.box(0.6, 0.5, 2, G[2], -3.3, 5, 0); k.lamp(0, 2.8, 0, 6);

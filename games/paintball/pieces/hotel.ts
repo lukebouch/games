@@ -213,10 +213,14 @@ function spaFloor(h: Half, y: number) {
   for (const x of [-40, -31, -22, -14]) h.wallZ(x, -12, -21.8, y, [], wall);
   h.finish(-13.85, -21.6, 0, -12.15, y, '#6b4a33');
   for (const [i, x] of [-12.6, -10.1, -7.6, -5.1].entries()) {
-    // Bookcases in rows from the back wall, books on both faces.
-    h.box(x - 0.3, y, -21.45, x + 0.3, y + 2.2, -17.2, '#5b3a26');
-    for (const [j, yy] of [0.15, 0.65, 1.15, 1.65].entries()) for (const e of [-1, 1]) h.deco(x + e * 0.3, y + yy, -21.3, x + e * 0.33, y + yy + 0.35, -17.35, BOOKS[(i + j * 2 + (e > 0 ? 3 : 0)) % BOOKS.length]);
+    // Leave a passage behind the shelves, with a reading nook at the back.
+    h.box(x - 0.3, y, -19.5, x + 0.3, y + 2.2, -17.2, TRIM);
+    for (const [j, yy] of [0.15, 0.65, 1.15, 1.65].entries()) for (const e of [-1, 1]) h.deco(x + e * 0.3, y + yy, -19.35, x + e * 0.33, y + yy + 0.35, -17.35, BOOKS[(i + j * 2 + (e > 0 ? 3 : 0)) % BOOKS.length]);
   }
+  h.box(-10.5, y, -21.55, -7.5, y + 0.8, -20.55, TRIM);
+  h.deco(-10.3, y + 0.8, -21.2, -10, y + 1.25, -20.9, '#ffe7a8', true);
+  for (const [i, c] of BOOKS.slice(0, 3).entries()) h.deco(-8.3, y + 0.8 + i * 0.1, -21.3, -7.7, y + 0.9 + i * 0.1, -20.9, c);
+  h.lamp(-10, y + 1.45, -20.85, 4);
   table(h, -9.5, y, -14.8, 3, 1.1, '#7a5236');
   for (const x of [-11, -8]) h.deco(x - 0.12, y + 0.76, -14.9, x + 0.12, y + 1.2, -14.7, '#2f6b55', true);
   for (const x of [-4.6, -2.2]) h.box(x - 0.45, y, -15.6, x + 0.45, y + 0.8, -14.7, '#2f6b55');

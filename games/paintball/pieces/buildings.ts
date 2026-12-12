@@ -153,5 +153,5 @@ piece('Landmarks', 'ground', 'Crane', {}, k => {
   k.deco(0.1, 3, 0.1, C.ink, -5, 6.5, 0); k.off(1.6, 1.2, 1.6, '#c97a4b', -5, 5.7, 0); k.deco(1.7, 0.16, 1.7, C.ink, -5, 6.4, 0);
   for (const y of [2.5, 5, 7.5]) k.deco(0.86, 0.3, 0.86, C.ink, 5, y, 0);
 });
-piece('Landmarks', 'ground', 'Millstones', {}, k => { for (const y of [0, 0.45]) k.off(1.9, 0.4, 1.9, y ? C.stone : STONE, 0, y, 0); k.off(0.35, 2.1, 0.35, C.dark, 0, 0.85, 0); });
+piece('Landmarks', 'ground', 'Millstones', {}, k => { for (const y of [0, 0.45]) k.off(1.9, 0.4, 1.9, y ? C.stone : STONE, 0, y, 0); k.off(0.35, 1.95, 0.35, C.dark, 0, 0.85, 0); });
 piece('Landmarks', 'ground', 'Water wheel', { r: num(2.1, 1, 4) }, (k, v) => { k.wheel(0, v.r + 0.4, 0, v.r, 10); k.deco(1.4, 0.4, 0.4, C.trunk, 0, v.r + 0.2, 0); for (const r of [0, Math.PI / 3, -Math.PI / 3]) k.deco(0.2, v.r * 2, 0.2, C.wood, 0, 0.4, 0, { rx: r }); });

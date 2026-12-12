@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bake } from './bake.ts';
+import { Kit } from './kit.ts';
 import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
@@ -24,6 +25,31 @@ test('a level without surroundings has the flat meadow', () => {
   const w = buildLevel(bare(undefined));
   assert.equal(countryOf(w), null);
   assert.equal(run(bake(w)).vista.parts.length, 0);
+});
+test('a flush trim and the wall behind it draw just one surface, including over a step', () => {
+  const k = new Kit({ name: 't', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.dig(-2, -1, -1, 0, 2, '#00f');
+  k.deco(1, 1, 0.2, '#0f0', 0, 1, -0.1);
+  k.box(4, 2, 1, '#f00', 0, 0, -0.5);
+  k.barrier(4, 2, 1, 0, 0, -0.5);
+  const { pos, nor, col } = run(bake(k.done()));
+  // Look inside the quads, away from the tiny lap along their edges.
+  function colours(x: number, y: number, z: number, axis: number) {
+    const out = [];
+    for (let i = 0; i < pos.length / 3; i += 4) {
+      if (nor[i * 4 + axis] !== 127) continue;
+      if ([x, y, z].every((v, j) => {
+        const a = pos[i * 3 + j], b = pos[i * 3 + j + 6];
+        return v >= Math.min(a, b) && v <= Math.max(a, b);
+      })) out.push([...col.slice(i * 4, i * 4 + 3)]);
+    }
+    return out;
+  }
+  assert.deepEqual(colours(0.21, 1.37, 0, 2), [[0, 65535, 0]]);
+  assert.deepEqual(colours(1.23, 1.37, 0, 2), [[65535, 0, 0]]);
+  assert.deepEqual(colours(-1.33, 2, -0.43, 1), [[0, 0, 65535]]);
+  assert.deepEqual(colours(-1.33, 1.81, 0, 2), [[0, 0, 65535]]);
 });
 test('surroundings change nothing that is played on', () => {
   const [a, b] = [undefined, 'alpine' as const].map(s => buildLevel(bare(s)));

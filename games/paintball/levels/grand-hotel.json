@@ -43,6 +43,7 @@
     {"piece":"team-spawn","x":37.5,"z":2,"set":{"team":"blue","facing":90}},
     {"piece":"team-spawn","x":37.5,"z":6,"set":{"team":"blue","facing":90}},
     {"piece":"flag-stand","x":20.5,"z":0,"y":6,"set":{"team":"blue"}},
+    {"piece":"golden-duck","x":-9,"z":-20.9,"y":6.8,"set":{"scarf":"#992f42"}},
     {"piece":"free-for-all-spawn","x":46.3,"z":0},
     {"piece":"free-for-all-spawn","x":-46.3,"z":0},
     {"piece":"free-for-all-spawn","x":35,"z":-10.5},

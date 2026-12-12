@@ -101,6 +101,49 @@ export function decoNear(w: World) {
   return (x: number, z: number) => cells.get(key(Math.floor(x / 2), Math.floor(z / 2))) ?? none;
 }
 
+/** Coincident faces flicker even after buried faces have been culled. Keep the
+ * finish over the solid, then the later of two pieces. Only cut the shared area. */
+function sharedFaces(w: World) {
+  const holes = new Map<number, Rect[]>(), eps = 1e-6;
+  const omit = (i: number, f: number, r: Rect) => {
+    const key = i * 6 + f, list = holes.get(key);
+    if (list) list.push(r); else holes.set(key, [r]);
+  };
+  const { boxes } = w;
+  const order = boxes.flatMap((b, i) => b.hide || b.rx || b.ry || b.rz ? [] : [i]).sort((i, j) => boxes[i].x0 - boxes[j].x0);
+  for (const [n, i] of order.entries()) {
+    const a = boxes[i];
+    // Only compare boxes that overlap along x.
+    for (let m = n + 1; m < order.length; m++) {
+      const j = order[m], b = boxes[j];
+      if (b.x0 >= a.x1 - eps) break;
+      const z0 = Math.max(a.z0, b.z0), z1 = Math.min(a.z1, b.z1);
+      if (z1 - z0 <= eps) continue;
+      const y0 = Math.max(a.y0, b.y0), y1 = Math.min(a.y1, b.y1);
+      if (y1 - y0 <= eps) continue;
+      const x0 = b.x0, x1 = Math.min(a.x1, b.x1);
+      const id = !!a.deco === !!b.deco ? Math.min(i, j) : a.deco ? j : i;
+      if (Math.abs(a.x1 - b.x1) < eps) omit(id, 0, [y0, z0, y1, z1]);
+      if (Math.abs(a.x0 - b.x0) < eps) omit(id, 1, [y0, z0, y1, z1]);
+      if (Math.abs(a.y1 - b.y1) < eps) omit(id, 2, [x0, z0, x1, z1]);
+      if (Math.abs(a.y0 - b.y0) < eps) omit(id, 3, [x0, z0, x1, z1]);
+      if (Math.abs(a.z1 - b.z1) < eps) omit(id, 4, [x0, y0, x1, y1]);
+      if (Math.abs(a.z0 - b.z0) < eps) omit(id, 5, [x0, y0, x1, y1]);
+    }
+    // Rock ledges can also be flush with a step in the hillside.
+    for (let x = Math.floor(a.x0); x < a.x1; x++) for (let z = Math.floor(a.z0); z < a.z1; z++) {
+      const y = groundAt(w, x, z);
+      if (Math.abs(a.y1 - y) < eps) omit(i, 2, [x, z, x + 1, z + 1]);
+      if (y <= a.y0) continue;
+      if (Math.abs(a.x1 - x - 1) < eps) omit(i, 0, [a.y0, z, y, z + 1]);
+      if (Math.abs(a.x0 - x) < eps) omit(i, 1, [a.y0, z, y, z + 1]);
+      if (Math.abs(a.z1 - z - 1) < eps) omit(i, 4, [x, a.y0, x + 1, y]);
+      if (Math.abs(a.z0 - z) < eps) omit(i, 5, [x, a.y0, x + 1, y]);
+    }
+  }
+  return holes;
+}
+
 /** Yields how far along it is, 0 to 1, as often as it can. */
 export function* bake(w: World): Generator<number, Scene> {
   let n = 0, cap = 1 << 16, pos = new Float32Array(cap * 3), nor = new Int8Array(cap * 4), col = new Uint16Array(cap * 4), light = new Uint8Array(cap * 4);
@@ -203,12 +246,19 @@ export function* bake(w: World): Generator<number, Scene> {
       if (over.length) for (const [k, l, m, o] of cut([a, p, b, q], over)) piece(k, l, m, o); else piece(a, p, b, q);
     }
   };
+  const shared = sharedFaces(w);
   const solid = (b: Box, i: number, flat: number | null, hide = true) => {
     // The ground over a tunnel is a box too.
     const c = groundColour(b.c, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
-    face(0, b.x1, b.y0, b.z0, b.y1, b.z1, c, flat, i, hide); face(1, b.x0, b.y0, b.z0, b.y1, b.z1, c, flat, i, hide);
-    face(2, b.y1, b.x0, b.z0, b.x1, b.z1, c, flat, i, hide); face(3, b.y0, b.x0, b.z0, b.x1, b.z1, c, flat, i, hide);
-    face(4, b.z1, b.x0, b.y0, b.x1, b.y1, c, flat, i, hide); face(5, b.z0, b.x0, b.y0, b.x1, b.y1, c, flat, i, hide);
+    const id = b.deco ? -1 : i;
+    const side = (f: number, at: number, u: number, v: number, endU: number, endV: number) => {
+      const holes = shared.get(i * 6 + f);
+      if (!holes) face(f, at, u, v, endU, endV, c, flat, id, hide);
+      else for (const r of cut([u, v, endU, endV], holes)) face(f, at, ...r, c, flat, id, hide);
+    };
+    side(0, b.x1, b.y0, b.z0, b.y1, b.z1); side(1, b.x0, b.y0, b.z0, b.y1, b.z1);
+    side(2, b.y1, b.x0, b.z0, b.x1, b.z1); side(3, b.y0, b.x0, b.z0, b.x1, b.z1);
+    side(4, b.z1, b.x0, b.y0, b.x1, b.y1); side(5, b.z0, b.x0, b.y0, b.x1, b.y1);
   };
   const turned = (b: Box) => {
     const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = n, flat = b.glow ? GLOW : DAY;
@@ -252,7 +302,7 @@ export function* bake(w: World): Generator<number, Scene> {
   const boxes = w.boxes;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
-    if (!b.hide) { if (b.rx || b.ry || b.rz) turned(b); else solid(b, b.deco ? -1 : i, b.glow ? GLOW : null); }
+    if (!b.hide) { if (b.rx || b.ry || b.rz) turned(b); else solid(b, i, b.glow ? GLOW : null); }
     if (i % 8 === 7) yield 0.3 + i / boxes.length * 0.45;
   }
   const add = (bw: number, bh: number, bd: number, c: string, x: number, y: number, z: number) => solid({ x0: x - bw / 2, y0: y, z0: z - bd / 2, x1: x + bw / 2, y1: y + bh, z1: z + bd / 2, c }, -1, DAY, false);

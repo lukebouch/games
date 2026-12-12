@@ -8,7 +8,7 @@ const pictures = import.meta.glob<string>('./maps/pictures/*.webp', { eager: tru
 /** In the order of FILES. */
 const ABOUT = [
   'A hillside village round a market square, by the sea',
-  'A walled fort in the woods',
+  'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
   'Farmhouses along a winding creek',
   'A castle among hills and valleys',
   'City blocks, alleys and rooftops',

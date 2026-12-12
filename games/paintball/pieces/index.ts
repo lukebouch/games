@@ -1,6 +1,8 @@
 // Every piece a level can use.
 import './buildings.ts';
+import './citadel.ts';
 import './outdoors.ts';
+import './forest.ts';
 import './underground.ts';
 import './city.ts';
 import './harbour.ts';

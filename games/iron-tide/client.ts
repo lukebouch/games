@@ -11,6 +11,7 @@ import { mmss } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, aim, button, stick, type Aim } from '../../kit/input/actions.ts';
 import { forDevice } from '../../kit/input/device.ts';
+import { Smooth } from '../../kit/net/smooth.ts';
 import { clamp } from '../../kit/math.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
@@ -94,7 +95,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     seq = 0;
   ctx.place(ctx.settings.sea ? 'Pine Strait' : 'Open ocean');
   const focus = (v: G.View) => v.players.find(s => s.id === myId) ?? v.players[0];
+  // The camera, hulls, wakes and labels must all follow the same pose between server updates.
+  const motion = new Smooth({ axes: ['x', 'y', 'angle'], angles: ['angle'], rate: 17, jump: 35 });
   function view(v: G.View) {
+    motion.shiftAll(snap?.players ?? [], v.players, s => !s.sunk);
     snap = v;
     const me = focus(v);
     for (const e of v.events) {
@@ -136,6 +140,14 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   let follow: number | null = null;
   function frame(now: number, dt: number) {
     if (!snap) return;
+    motion.fade(dt);
+    const players = snap.players.map(s => {
+      const offset = motion.get(s.id);
+      return { ...s, x: s.x + offset.x, y: s.y + offset.y, angle: s.angle + offset.angle };
+    });
+    draw({ ...snap, players }, now, dt);
+  }
+  function draw(snap: G.View, now: number, dt: number) {
     const me = focus(snap);
     if (!me) return;
     look = P.wrap(look + turning * dt * 1.9);

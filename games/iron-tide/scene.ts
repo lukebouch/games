@@ -134,8 +134,6 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       );
     }
   }
-  const focus = { x: 0, y: 0, angle: 0 };
-  let following = -1;
   /** `look` turns the camera that far round the ship, clockwise from over the stern. */
   function draw(v: View, me: Ship, look: number, t: number, dt: number) {
     const w = canvas.clientWidth,
@@ -153,23 +151,17 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       camera.fov = w < h ? 68 : 54;
       camera.updateProjectionMatrix();
     }
-    const smooth = 1 - Math.exp(-dt * 17);
-    const snap = me.slot !== following || Math.hypot(me.x - focus.x, me.y - focus.y) > 35;
-    following = me.slot;
-    focus.x += (me.x - focus.x) * (snap ? 1 : smooth);
-    focus.y += (me.y - focus.y) * (snap ? 1 : smooth);
-    focus.angle += wrap(me.angle - focus.angle) * (snap ? 1 : smooth);
-    sun.target.position.set(focus.x, 0, focus.y);
-    sun.position.set(focus.x - 43, 32, focus.y - 86);
+    sun.target.position.set(me.x, 0, me.y);
+    sun.position.set(me.x - 43, 32, me.y - 86);
     flash.intensity *= Math.exp(-dt * 12);
-    const a = focus.angle + look,
+    const a = me.angle + look,
       back = w < h ? 39 : 34;
-    const x = focus.x - Math.sin(a) * back,
-      z = focus.y + Math.cos(a) * back;
+    const x = me.x - Math.sin(a) * back,
+      z = me.y + Math.cos(a) * back;
     let lift = 0;
     for (const [u, b, r] of land) lift = Math.max(lift, (r + 10 - Math.hypot(x - u, z - b)) * 0.87);
     camera.position.set(x, 14 + lift + Math.sin(t * 1.5) * 0.21 + shake * (Math.random() - 0.5), z);
-    camera.lookAt(focus.x + Math.sin(a) * 15, 0, focus.y - Math.cos(a) * 15);
+    camera.lookAt(me.x + Math.sin(a) * 15, 0, me.y - Math.cos(a) * 15);
     shake *= Math.exp(-dt * 8);
     for (const m of ships) m.visible = false;
     for (const s of v.players) {

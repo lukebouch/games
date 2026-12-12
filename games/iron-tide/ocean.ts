@@ -113,9 +113,12 @@ void main(){
   if(reflections){
     vec2 uv=mirror.xy/mirror.w;
     vec2 offset=n.xz*vec2(.11,.22)*min(1.,50./dist);
+    // Fade at the distorted sample position so waves never stretch the last row of pixels.
+    uv+=offset;
     vec2 edge=min(uv,1.-uv);
-    reflected=mix(reflected,texture2D(tDiffuse,clamp(uv+offset,.001,.999)).rgb,
-      smoothstep(.0,.04,min(edge.x,edge.y)));
+    float weight=smoothstep(.0,.04,min(edge.x,edge.y));
+    reflected=texture2D(tDiffuse,uv).rgb;
+    if(weight<1.) reflected=mix(atmosphere(ray),reflected,weight);
   }
   vec3 col=mix(base,reflected,fresnel);
   float shine=max(0.,dot(ray,sun));

@@ -65,18 +65,19 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (pointing.cursor) {
       const r = scene.canvas.getBoundingClientRect();
       const p = scene.pick(((pointing.cursor.x - r.left) / r.width) * 2 - 1, 1 - ((pointing.cursor.y - r.top) / r.height) * 2);
-      reach = clamp(P.distance(me, p), 30, 250);
+      reach = clamp(P.distance(me, p), P.closest, P.farthest);
       return P.heading(me, p);
     }
     if (!pointing.way) return null;
     const way = me.angle + Math.atan2(pointing.way.x, -pointing.way.y),
       help = P.target(me, v.players, land, way, ASSIST);
-    reach = help ? P.distance(me, help) : 120;
-    return help ? P.heading(me, P.lead(me, help)) : way;
+    const spot = help && P.lead(me, help);
+    reach = spot ? P.distance(me, spot) : 150;
+    return spot ? P.heading(me, spot) : way;
   }
-  /** How far off the sight sits: where the mouse is, or the rival a stick is on. */
-  let reach = 120,
-    shown = 120;
+  /** How far off the guns should lay a volley: where the mouse is, or the rival a stick is on. The sight shows where the guns' elevation would drop it. */
+  let reach = 150,
+    shown = 150;
   const name = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : (ctx.players().find(p => p.id === id)?.name ?? 'Captain'));
   const card = mount<G.Ship[]>(stage, signal, rows =>
     Card({
@@ -135,7 +136,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     // Aiming with a stick, the camera swings round to show where the guns point.
     if (!pointing.cursor && pointing.way && !arrows.x && at !== null) follow = clamp(P.wrap(at - me.angle), -P.arc, P.arc) * 0.6;
     else follow = null;
-    ctx.send({ seq: ++seq, dx: way.x, dy: way.y, fire: fire.on || a.released, aim: at });
+    ctx.send({ seq: ++seq, dx: way.x, dy: way.y, fire: fire.on || a.released, aim: at, range: at === null ? null : reach });
   }
   let follow: number | null = null;
   function frame(now: number, dt: number) {
@@ -199,9 +200,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       g.fillRect(x - width / 2, y - 4, (width * s.hp) / 100, 3);
     }
     const mouse = !spectating && pointing.cursor;
-    shown += (reach - shown) * (1 - Math.exp(-dt * 6));
+    shown += (P.rangeOf(me.elevation) - shown) * (1 - Math.exp(-dt * 12));
     if (!me.sunk && snap.phase === 'play') {
-      // A sight on the water where the guns are trained, as far off as what they are aimed at. It comes round as the turrets do,
+      // A sight on the water where the guns would drop a volley. It comes round and reaches out as the turrets turn and rise,
       // so with the mouse it trails the crosshair. Aiming with a stick there is no crosshair, so it carries the cross itself.
       const p = new Vector3(me.x + Math.sin(guns) * shown, 0, me.y - Math.cos(guns) * shown).project(scene.camera);
       if (p.z < 1 && Math.abs(p.x) < 1.2 && Math.abs(p.y) < 1.2) {

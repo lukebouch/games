@@ -210,8 +210,10 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       m.rotation.set((bow - stern) / 20, -s.angle, (starboard - port) / 8 + down * 0.42, 'YXZ');
       // The aft guns can't turn as far forward as the forward guns can.
       for (const gun of m.children)
-        if (gun.userData.aft !== undefined)
+        if (gun.userData.aft !== undefined) {
           gun.rotation.y = -(gun.userData.aft ? Math.PI + clamp(wrap(s.turret - Math.PI), -arc, arc) : s.turret);
+          gun.children[0].rotation.x = Math.max(0.04, s.elevation);
+        }
       if (!down && t - lastSmoke > 0.13) {
         for (const z of [0.65, 2.87]) puff(s.x - dx * z, y + 5.8, s.y - dz * z, 0x495057, 2.3, 1.65, 1.4, false, 0.43);
         if (s.speed > 7 && (high || s === me)) {
@@ -223,7 +225,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     }
     if (t - lastSmoke > 0.13) lastSmoke = t;
     rounds.count = v.shots.length;
-    v.shots.forEach((b, i) => rounds.setMatrixAt(i, new T.Matrix4().makeTranslation(b.x, 3 + Math.sin(b.age * 0.74) * 2, b.y)));
+    v.shots.forEach((b, i) => rounds.setMatrixAt(i, new T.Matrix4().makeTranslation(b.x, 3 + b.z, b.y)));
     rounds.instanceMatrix.needsUpdate = true;
     for (const p of particles) {
       p.life -= dt;

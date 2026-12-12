@@ -61,8 +61,11 @@ export type Ship = Point & {
   shield: number;
   /** Where the guns point, from the bow, clockwise. */
   turret: number;
+  /** How far the guns are raised, in radians. Higher throws a volley farther, up to 45 degrees. */
+  elevation: number;
 };
-export type Shot = Point & { id: number; dx: number; dy: number; age: number };
+/** A shell in flight: `z` is its height, and `dx`, `dy` and `dz` its speed each way. */
+export type Shot = Point & { id: number; z: number; dx: number; dy: number; dz: number; age: number };
 export type Event = Point & { e: 'fire' | 'hit' | 'sink' | 'splash'; id: number };
 export type View = { time: number; clock: number; phase: Phase; left: number; players: Ship[]; shots: Shot[]; events: Event[] };
 export type Own = { ack: number };

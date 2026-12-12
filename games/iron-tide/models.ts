@@ -186,16 +186,22 @@ export function cruiser(paint: T.Texture, timber: T.Texture) {
   return hull;
 }
 
-/** Three guns in a house, facing the bow, which turns on its own. */
+/** Three guns in a house, facing the bow, which turns on its own. Its first child is the barrels, which rise together. */
 function turret(steel: number, pale: number, dark: number, paint: T.Texture) {
-  const { add, box, finish } = builder(paint);
-  add(new T.CylinderGeometry(1.03, 1.3, 0.93, 8), steel, 0, 0.41, 0);
-  box(pale, 0, 0.89, 0, 1.54, 0.07, 1.46);
+  const house = builder(paint),
+    guns = builder(paint);
+  house.add(new T.CylinderGeometry(1.03, 1.3, 0.93, 8), steel, 0, 0.41, 0);
+  house.box(pale, 0, 0.89, 0, 1.54, 0.07, 1.46);
   for (const x of [-0.48, 0, 0.48]) {
-    add(new T.CylinderGeometry(0.1, 0.13, 3.35, 10).rotateX(Math.PI / 2 + 0.1), dark, x, 0.54, -2.06);
-    add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, 0.7, -3.7);
+    guns.add(new T.CylinderGeometry(0.1, 0.13, 3.35, 10).rotateX(Math.PI / 2), dark, x, 0, -1.66);
+    guns.add(new T.CylinderGeometry(0.13, 0.13, 0.23, 10).rotateX(Math.PI / 2), 0x202629, x, 0, -3.3);
   }
-  return finish();
+  const mesh = house.finish(),
+    barrels = guns.finish();
+  // They pivot where they leave the house.
+  barrels.position.set(0, 0.54, -0.4);
+  mesh.add(barrels);
+  return mesh;
 }
 
 export function island(x: number, z: number, r: number, software: boolean, rock: T.Texture) {

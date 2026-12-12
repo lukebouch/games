@@ -48,7 +48,7 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
         id,
         color,
         score: 0,
-        inbox: new Inbox(P.idle, (next, skipped) => ({ ...next, fire: next.fire || skipped.fire, aim: next.aim ?? skipped.aim })),
+        inbox: new Inbox(P.idle, (next, skipped) => ({ ...next, fire: next.fire || skipped.fire, aim: next.aim ?? skipped.aim, range: next.range ?? skipped.range })),
       }),
       G.NAMES,
     );
@@ -121,22 +121,35 @@ export class IronTideMatch implements GameMatch<G.View, G.Own, G.Input> {
       s.reload = Math.max(0, s.reload - TICK);
       s.shield = Math.max(0, s.shield - TICK);
       if (!k.fire || s.reload) continue;
-      const a = s.angle + s.turret;
+      const a = s.angle + s.turret,
+        level = P.muzzle * Math.cos(s.elevation);
       s.reload = human ? P.reload : 2.9;
       s.shield = 0;
       this.events.add({ e: 'fire', id: s.id, x: s.x, y: s.y });
-      this.shots.push({ id: s.id, x: s.x, y: s.y, age: 0, dx: Math.sin(a), dy: -Math.cos(a) });
+      this.shots.push({
+        id: s.id,
+        x: s.x,
+        y: s.y,
+        z: 0,
+        age: 0,
+        dx: level * Math.sin(a),
+        dy: -level * Math.cos(a),
+        dz: P.muzzle * Math.sin(s.elevation),
+      });
     }
     this.shots = this.shots.filter(b => {
       b.age += TICK;
-      b.x += b.dx * P.velocity * TICK;
-      b.y += b.dy * P.velocity * TICK;
-      const { x, y, id } = b;
-      if (b.age > 4.2 || this.land.some(([u, v, r]) => Math.hypot(x - u, y - v) < r)) {
+      b.x += b.dx * TICK;
+      b.y += b.dy * TICK;
+      b.z += (b.dz - (P.gravity * TICK) / 2) * TICK;
+      b.dz -= P.gravity * TICK;
+      const { x, y, z, id } = b;
+      // A shell comes down in the sea, or on an island if it doesn't clear the hills. Fired high, it can go right over one.
+      if (z < 0 || this.land.some(([u, v, r]) => Math.hypot(x - u, y - v) < r && z < 0.7 * (r - Math.hypot(x - u, y - v)) + 1)) {
         this.events.add({ e: 'splash', x, y, id });
         return false;
       }
-      const hit = list.find(p => p.id !== id && !p.sunk && !p.shield && P.distance(b, p) < 10);
+      const hit = z < 8 && list.find(p => p.id !== id && !p.sunk && !p.shield && P.distance(b, p) < 10);
       if (!hit) return true;
       hit.hp -= 25;
       if (!hit.hp) {

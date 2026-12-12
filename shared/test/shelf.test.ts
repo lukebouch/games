@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { games } from '../../games/server.ts';
-import { SHELF, onShelf } from '../../games/shelf.ts';
+import { OFF, SHELF, onShelf } from '../../games/shelf.ts';
 
 const at = new URL('../../games/', import.meta.url);
 test('every game is whole, and both halves know it by its folder', () => {
@@ -20,4 +20,7 @@ test('what the lobby is told of a game survives being written down', async () =>
 });
 test('a game that has no place on the shelf yet comes last', () => {
   assert.deepEqual(onShelf({ './zebra/manifest.ts': 'z', './boom-party/manifest.ts': 'b', './aardvark/manifest.ts': 'a', './paintball/manifest.ts': 'p' }), ['b', 'p', 'a', 'z']);
+});
+test('a game that is off is left off the shelf', () => {
+  for (const id of OFF) assert.deepEqual(onShelf({ [`./${id}/manifest.ts`]: id, './paintball/manifest.ts': 'p' }), ['p']);
 });

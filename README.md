@@ -129,33 +129,6 @@ Demolition derby. Old cars smash each other to bits in a mud arena until one eng
 - Each browser runs every car ahead of the server (`predict.ts`), so anything that moves or bends a car belongs in `physics.ts` or `damage.ts`.
 - It draws with three.js. Only `derby.ts`, `scene.ts`, `fx.ts`, `models.ts` and `deform.ts` may import it, and only `client.ts` may load `derby.ts`. The cars are built in `models.ts` and bent in `deform.ts` from the same crush and parts the physics keeps; the arenas and their surroundings are in `scene.ts`, and sparks, smoke, fire, glass and flying parts in `fx.ts`.
 
-## Hand-Me-Downs
-
-<img src="games/hand-me-downs/icon.svg" width="64" height="64" alt="">
-
-Race a lap in a bathtub, a hearse or a shopping cart, then everyone swaps. Last place picks first and the winner gets what's left.
-
-- W or up is gas, S or down brakes, A/D or arrows steer. Hold Space in a corner to drift and let go to boost. H honks. In the garage, arrows and Space or a click choose a ride.
-- Controller: RT or A gas, LT or B brake, left stick steers, RB or X drifts, Y honks. Touch: drag on the left to steer; the gas is always on.
-- Damage stays with the ride, and only some is mended between laps. You score one point for each driver you beat plus one, and last scores nothing, so coming last on purpose or wrecking everything loses to just racing. `match.test.ts` plays whole matches to check that stays true.
-- Robots fill the road, drive for anyone who drops out, and give up their seats to newcomers. Alone, there are always three.
-- Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a ride belongs in `physics.ts`.
-- Rides are in `rides.ts` and how they look in `models.ts`. Tracks are one data file each. See [adding a track](games/hand-me-downs/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
-
-## Chess Club
-
-<img src="games/chess-club/icon.svg" width="64" height="64" alt="">
-
-Chess for up to eight at once, or Bughouse: two against two, where every piece you capture goes to your partner to drop on their own board.
-
-- Pick a seat first. Robots fill the rest, and latecomers can take over a robot's seat. Anyone without one watches every board.
-- Drag a piece, or click it and then a square. Drag or click one in your pocket to drop it, or press 1 to 5. Moves can be lined up while it's their turn; right-click or Esc calls one off. Arrows and Enter work too. Right-drag draws arrows.
-- Shift and 1 to 5 asks your partner for a piece. Z, X, C, V and B are the other calls.
-- Controller: stick or D-pad and A move, B cancels, LB and RB pick a piece to drop, Y reaches the buttons. Touch: drag or tap.
-- In Bughouse it's only checkmate if no piece that could ever be handed over would help. Until one arrives, your clock runs.
-- Browsers check moves with the server's own rules (`chess.ts`), so moves show at once. `layout.ts` fits the boards to the screen, and `board.ts` has the pieces.
-- Seating, clocks and the host's options (`SETTINGS`) are in `rules.ts`.
-
 ## Paintball
 
 <img src="games/paintball/icon.svg" width="64" height="64" alt="">
@@ -182,19 +155,6 @@ Paintball, in first or third person, over ten blocky maps full of tunnels, rooft
 - Castle Creek, Lakeside Camp, Alpine Pass and Harbour Town are large maps (`isLarge` in `world.ts`, `LARGE` in `rules.ts`). Castle Creek is 320 by 280 m, with hills. Lakeside Camp is 300 by 240 m: two summer camps face each other across a lake you can wade, with an island, its boathouse and the hill in the middle, footbridges out to it, and woods with treehouses at each end. Alpine Pass is 320 by 300 m: a mountain down the middle, with a fort on the pass, a tunnel through the rock either side of it, and a gorge with a rope bridge at each end; it is made by halves, everything on red's side turned half round onto blue's. Harbour Town is 300 by 250 m: two old towns face each other across a harbour you can wade, crossed by two long bridges, round its ends, through culverts under it, or by way of the lighthouse island in the middle, where the hill is. On teams each seats 24 (`mostFor` in `rules.ts`), people and robots together. The other maps, and Free-for-All and King of the Hill anywhere, seat 8, so with more people in the room those choices are greyed out and the match can't start on them. A surprise is only one of those when there are at least 10 to play, and always when more than 8 people are. On maps with hills, upstairs and underground are told by `lieAt`, not by height alone.
 - When time is up the whole screen goes the winner's colour (`ending` and `End` in `hud.ts`): who won and the score, the best three on a podium wearing what they wore, and everyone else after them, best first by points, then splats, then fewest outs. The host's buttons sit in a bar along the bottom.
 - Light is baked into each map's corners when it loads (`bake.ts`), and its shadow map is drawn once. Maps are data: see [levels](games/paintball/levels/README.md). The settings show each map as a picture, drawn by `npm run pictures` and kept in `maps/pictures/`: run it again after changing a map. Their pieces are in `pieces/`, made with `kit.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
-
-## Last Cage Up
-
-<img src="games/last-cage-up/icon.svg" width="64" height="64" alt="">
-
-Greedy prospectors mine one shared mountain. Only ore aboard the cage when it leaves is yours, and if the cage is too heavy, the heaviest cart is cut loose.
-
-- WASD or arrows walk, dig (push into rock) and climb (push up any wall). Space rams, E throws out the cheapest ore for its weight, Q drops dynamite.
-- Controller: left stick moves, A rams, B throws out ore, Y drops dynamite. Touch: drag on the left, with buttons on the right.
-- Nobody is sent terrain, people, loads or ore they can't see (`sight.ts`). Sounds arrive as an eighth of the compass and one of three strengths. Spectators get the shaft, the surface and whoever is in the cage.
-- Bots fill empty seats, play by the same sight, and drive for anyone who drops out or whose browser goes quiet for two seconds. Someone gone for good leaves their seat and bank to a bot. `node games/last-cage-up/sim.ts` plays whole matches of them to tune the numbers in `rules.ts`.
-- Each browser digs and moves ahead of the server to hide lag (`predict.ts`), so anything that moves a miner belongs in `physics.ts`.
-- The mountain is generated in `mine.ts` and drawn, cut like paper, in `scene.ts`. People, carts and ore are in `folk.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
 
 ## Hung Out to Dry
 

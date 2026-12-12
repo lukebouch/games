@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
+import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
 import { Room, type Player, type Spectator } from './room.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
@@ -199,7 +200,7 @@ wss.on('connection', (ws, req) => {
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, games, undefined, log, (game, text) => journals.keep(game, text));
+        const made = new Room(code, games.filter(g => !OFF.includes(g.info.id)), undefined, log, (game, text) => journals.keep(game, text));
         rooms.set(code, made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });

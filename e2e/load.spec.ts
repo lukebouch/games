@@ -25,7 +25,7 @@ test('the lobby brings no game with it, and a pick brings one to everybody', asy
   await pick(host, 'Boom Party');
   for (const g of [host, guest]) await expect(g.page.locator('#howto')).toContainText('How to play Boom Party');
   expect(got.some(u => GAME.test(u))).toBe(true);
-  expect(got.filter(u => /arena|chess-club/.test(u))).toEqual([]);
+  expect(got.filter(u => /arena/.test(u))).toEqual([]);
 });
 
 test('a match that starts first is caught up on, and missed by nobody', async ({ visit }) => {

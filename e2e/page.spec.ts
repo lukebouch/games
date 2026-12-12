@@ -43,14 +43,6 @@ test('a repeating key does not press its button again, nor does a page button ke
   expect(taunts(g)).toBe(2);
   await told(g, () => g.last!.view.players[0].strokes > 0 || g.inputs.some((i: any) => i.a === 'shot'), 'Space putted');
 });
-test('a game that is all menus leaves the focus on what was pressed', async ({ visit }) => {
-  const g = await visit(), other = await visit('Other');
-  await join(other, await create(g)); await pick(g, 'Chess Club'); await start(g, [g, other]);
-  const ready = g.page.locator('#stage .cc-ready');
-  await ready.focus(); await g.page.keyboard.press('Enter');
-  await expect(ready).toHaveText('Not ready');
-  await expect(ready).toBeFocused();
-});
 
 test('a stick steers while the D-pad is pressed up', async ({ visit }) => {
   const g = await visit('Pad', { pad: true });
@@ -115,9 +107,7 @@ test('what happened while a game loaded is not all told at once', async ({ visit
 
 test('nothing on the page is written again without having changed', async ({ visit }) => {
   const g = await visit();
-  await create(g); await pick(g, 'Chess Club'); await start(g);
-  const ready = g.page.locator('#stage').getByRole('button', { name: /^Ready$/ });
-  for (let i = 0; i < 5 && g.last!.view.phase === 'seat'; i++) { await ready.press('Enter').catch(() => {}); await g.page.waitForTimeout(400); }
+  await create(g); await pick(g, 'Divot Derby'); await start(g);
   await told(g, () => g.last!.view.phase === 'play', 'under way', 40_000);
   await g.page.waitForTimeout(600);
   const again = await g.page.evaluate(() => new Promise<string[]>(done => {

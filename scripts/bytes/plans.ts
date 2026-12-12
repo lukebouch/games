@@ -128,27 +128,6 @@ export const PLANS: Plan[] = [
     script: r => { const m = wander(r); return every(phase('play'), seq => ({ seq, dx: Math.round(m().dx * 100) / 100, dy: -1, hb: r() < 0.02, horn: r() < 0.01 })); },
   },
   {
-    game: 'hand-me-downs', settings: { fill: 8 }, people: 1,
-    how: '1 person who stays connected but sends nothing, and 7 robot cars (fill to 8). Dropping them would have a robot drive their car, but with nobody connected the game hurries every phase on (races of 4 s), so they stay. Up: a fixture at the client\'s rate, not fed to the match.',
-    script: r => { const m = wander(r); return { tick: c => (c.view && phase('grid', 'race')(c.view) ? input({ a: 'run', seq: c.ticks, x: m().dx / 2, y: 1, d: false }) : null), deliver: false }; },
-  },
-  {
-    game: 'chess-club', settings: {}, people: 1,
-    how: '1 person who stands up and says they are just watching, so robots play all 4 seats of one Bughouse board pair (a match of robots alone has one table). Up: their two messages, then a move every 7.5 s as a fixture, not fed to the match.',
-    script: () => {
-      let n = 0;
-      return {
-        tick: c => (c.ticks === 1 ? input({ a: 'sit', seat: -1 }) : c.ticks === 2 ? input({ a: 'ready' }) : null),
-        fixture: c => (c.ticks % s(7.5) === 0 ? input({ a: 'move', board: 0, ply: 2 * ++n, move: { from: 12, to: 28 }, n }) : null),
-      };
-    },
-  },
-  {
-    game: 'last-cage-up', settings: { fill: 8 }, people: 1,
-    how: '1 person who stays connected but goes quiet, and 7 robots (fill to 8): after 2 quiet seconds a robot digs for them, and they are still sent their view as a connected browser would be. Up: a fixture at the client\'s rate, not fed to the match.',
-    script: r => { const m = wander(r); return { tick: c => (c.view && phase('play')(c.view) ? input({ seq: c.ticks, ...m(), ram: r() < 0.05, dump: false, dyn: false }) : null), deliver: false }; },
-  },
-  {
     game: 'hung-out-to-dry', settings: { robots: 7 }, people: 1,
     how: '1 person whose connection drops at the start, so a robot flies their plane, and 7 robots: all 8 seats. Up: a fixture at the client\'s rate, not fed to the match.',
     away: true,

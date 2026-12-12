@@ -225,7 +225,7 @@ for (const plan of PLANS) test(`${plan.game}: every browser is handed what the m
     // Where players move, their positions go as how far they moved.
     if (plan.game === 'paintball') assert.ok(people[0].moved > FIRST / 4, `${people[0].moved} changes moved a list`);
     // Where bodies move, their numbers go as how far they moved, with no names.
-    if (plan.game === 'repo-derby' || plan.game === 'hand-me-downs') assert.ok(people[0].bodies > FIRST / 4, `${people[0].bodies} changes moved an object`);
+    if (plan.game === 'repo-derby') assert.ok(people[0].bodies > FIRST / 4, `${people[0].bodies} changes moved an object`);
     // A game whose views travel in another shape packs each view once, and paintball's go with everyone's places in one list.
     if (game.wire) assert.equal(calls.packs, calls.views);
     if (plan.game === 'paintball') {
@@ -260,7 +260,7 @@ test('asking again and again gets a player or spectator no more than one whole v
 
 test('asking right after a whole view does nothing, and a request that waited is honoured once', () => {
   fixed(7, { time: 0 }, () => {
-    const { room, browser, join, begin, start, run } = rig('chess-club', {});
+    const { room, browser, join, begin, start, run } = rig('boom-party', {});
     const b = browser('b'), p = join(b, 'token-b');
     begin(); start();
     run(2);
@@ -324,31 +324,10 @@ test('a resync that arrives a few views late, or twice at once, makes one whole 
   });
 });
 
-test('last-cage-up: those without a seat, whose own views change what spectators are sent, and one who gets a seat', () => {
-  fixed(7, { time: 0 }, () => {
-    const { room, players, browser, join, fan, begin, start, run } = rig('last-cage-up', { fill: 0 });
-    const seated = Array.from({ length: 8 }, (_, i) => browser(`p${i + 1}`));
-    for (const [i, b] of seated.entries()) join(b, `token-${i}`);
-    begin(); start();
-    run(100);
-    const out = [browser('out1'), browser('out2')];
-    for (const [i, b] of out.entries()) join(b, `token-out-${i}`);
-    run(100);
-    fan('fan');
-    run(100);
-    assert.ok(out.every(b => !(room as any).seated.has(players.get(b)!.id)));
-    // A seat comes free, and the first without one takes it.
-    room.leave(players.get(seated[7])!, true);
-    run(60 * 16);
-    assert.ok((room as any).seated.has(players.get(out[0])!.id));
-    assert.equal((out[0].own as { role: string }).role, 'miner');
-    assert.equal((out[1].own as { role: string }).role, 'spectator');
-  });
-});
 
 test('the views a match sent are let go of with it', () => {
   fixed(7, { time: 0 }, () => {
-    const { room, browser, join, begin, start, run } = rig('chess-club', {});
+    const { room, browser, join, begin, start, run } = rig('boom-party', {});
     const host = join(browser('host'), 'token-host');
     begin(); start(); run(10);
     assert.notEqual((room as any).sent, null);

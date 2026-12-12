@@ -57,7 +57,7 @@ type Parsed<typeof parser>
 // forgive: wrong or missing becomes nothing pressed
 step                 // -1 | 0 | 1, else 0 (typed as number)
 axis(per)            // -1..1 to the nearest 1/per; out of range becomes 0
-stick(per)           // the same, but out of range is clamped                 (hand-me-downs: 10, repo-derby: 100)
+stick(per)           // the same, but out of range is clamped                 (repo-derby: 100)
 flag                 // only true is true
 aim                  // finite number, else null
 raw                  // anything, for the game to read
@@ -96,14 +96,14 @@ class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predic
   snap(bodies, t, ack, going)   send(k, keep): k & { seq }   run(sent): H[]
 ```
 
-- Pecking-order, repo-derby and hand-me-downs: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
-- Spectators are never answered: `ahead.send(k, !ctx.spectating)`. Nor is anyone waiting for a seat in hand-me-downs, whose `drive` keeps and sends only while seated. `off.get(id)` is never undefined.
-- Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Last Cage Up doesn't send at all when full. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
+- Pecking-order and repo-derby: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
+- Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
+- Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
-- Merges: `edges('f')` (pecking-order), `edges('f', 'j')` (repo-derby) and `edges('d')` (hand-me-downs), as those answer to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
-- Smooth by game: repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`, hand-me-downs `angle: (o, w, c) => o + angle(w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. last-cage-up forgets its offset while riding. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
+- Merges: `edges('f')` (pecking-order) and `edges('f', 'j')` (repo-derby), as those answer to a key going down or coming up. Hung Out to Dry and the template go by what is down, so any press will do: `(next, skipped) => ({ ...next, dash: next.dash || skipped.dash })`.
+- Smooth by game: repo-derby (`across: ['x', 'y', 'z']`) gives `angle: (o, w, c) => angle(o + w - c)`. paintball judges a jump by the correction alone, `far: (_, moved) => ...`. Things fading at different speeds, or with different axes, get a Smooth each. A repo-derby wreck is another body, with an id of its own.
 - Inbox runs one control a tick. What a stall leaves waiting is skipped, one every other tick, until two are left. A merge sees every skip.
-- `paintball/inbox.ts` and Last Cage Up's Inbox stay as they are.
+- `paintball/inbox.ts` stays as it is.
 
 ### `kit/robots.ts`, `kit/match`
 
@@ -144,7 +144,7 @@ r1(n)  r2(n)                                    // rounded to a tenth, a hundred
 - Make Seats in the constructor, after whatever its `make` reads.
 - `connected(id)` is false for robots, so `!connected(id)` is "a robot drives". `here(id)` counts robots in.
 - A race that restarts the same song at once is not `shift`, which waits for the bar line.
-- Seats decides nothing about when. Policies: take over at once (last-cage-up: give `take`), wait (hand-me-downs: call `newcomer` when the waiting is over), or replace (paintball, repo-derby: `drop` then `add`).
+- Seats decides nothing about when. Policies: wait (call `newcomer` when the waiting is over), or replace (paintball, repo-derby: `drop` then `add`).
 - `hand` runs after the seat has its new id and color. Move whatever else is filed under the old id there. `newcomer` trades colors with the robot taken over.
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
@@ -171,9 +171,8 @@ eased(points, column?): f   table(n, cell, f): { values, at }   read(values, cel
 
 To the last digit, on every track there is:
 
-- hand-me-downs: `us` made by `for (let u = 0; u < 1; u += 0.01)`, then `new Loop(soften(sample(path, [uniform, uniform, straight], us), 26, 2), 2)`, `walk(x, y, from)`, `scan` when there is no hint (wrap what it returns).
 - repo-derby: `new Loop(sample(path, [uniform, uniform, uniform]), 1)`, `walk(x, y, from, 60)`. It keeps its own TX and TY, and reads with `seek(s, s - Math.floor(s / length) * length)`. Its `gap(t, a, b)` is `loop.gap(b, a)`.
-- Grids: hand-me-downs `{ start: -5, row: 8, wide: 2, apart: 2 * half, stagger: 4 }`, repo-derby `{ start: -5, row: 7, wide: 4, apart: 3.2, center: true }`.
+- Grids: repo-derby `{ start: -5, row: 7, wide: 4, apart: 3.2, center: true }`.
 - Courses: pecking-order `table(n, 0.5, eased(edge, column))`.
 - `scan` gives a sample outside 0..n on purpose. Wrapping it moves the last digit.
 - What is left to a game: refining what `scan` or `walk` found, ramps, zones, walls and rises in the ground.
@@ -186,7 +185,7 @@ round(n, per = 1000)  tidy(o, per = 1000)  shuffle(list, random?)  pick(list, ra
 mmss(seconds, whole = Math.ceil)  nth(n)  plural(n, one, many?)  list(names)
 ```
 
-`shuffle` gives back a copy, though hand-me-downs and chess-club used to shuffle in place. `turn` and `angle` agree but for the last digit: physics keeps whichever it had.
+`shuffle` gives back a copy. `turn` and `angle` agree but for the last digit: physics keeps whichever it had.
 
 ### `kit/testing`
 

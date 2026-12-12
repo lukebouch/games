@@ -1,4 +1,7 @@
 import { create, expect, pick, settings, start, test, told } from './kit.ts';
+import { OFF } from '../games/shelf.ts';
+
+test.skip(OFF.includes('iron-tide'), 'Iron Tide is off the shelf');
 
 test('Iron Tide fills the game area and fires from the helm', async ({ visit }) => {
   const g = await visit('Captain', { viewport: { width: 1120, height: 700 } });

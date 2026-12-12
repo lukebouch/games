@@ -232,7 +232,7 @@ test('a TV shows its code, and then the room a player sends it to, until told to
 test('a dropped connection picks the match up where it was', async ({ visit }) => {
   const g = await visit('Wifi'), other = await visit('Other');
   await join(other, await create(g));
-  await pick(g, 'Last Cage Up'); await start(g, [g, other]);
+  await pick(g, 'Boom Party'); await start(g, [g, other]);
   await told(g, () => g.last!.view.phase === 'play', 'under way');
   const id = g.id;
   // Closing the socket from inside, as a network would. It is tried again at once, so others may never see them away.
@@ -243,8 +243,8 @@ test('a dropped connection picks the match up where it was', async ({ visit }) =
   await told(g, () => g.last, 'back');
   expect(g.id).toBe(id);
   await told(other, () => other.room!.players.every(p => p.connected), 'seen to be back');
-  const was: { x?: number } = {};
-  await until(g, s => { was.x ??= s.own.body.x; return s.own.ack > 5 && Math.abs(s.own.body.x - was.x!) > 0.3; }, () => hold(g, [Math.random() < 0.5 ? 'KeyA' : 'KeyD'], 400));
+  const row = GAMES.find(r => r.id === 'boom-party')!, was = {};
+  await until(g, (s, id) => row.heard(s, id, was), () => row.keys(g, g.last!));
 });
 
 test('someone who arrives mid-match is shown it', async ({ visit }) => {

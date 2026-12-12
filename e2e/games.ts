@@ -8,13 +8,11 @@
 //  night-shift     WASD/arrows, Space, E, Q (mouse aims)         walk and aim thumbs, three buttons      yes
 //  dead-weight     WASD/arrows, Space                            walk and rope thumbs                    yes
 //  repo-derby      WASD/arrows, Space, Shift/K/X drift, T, H     steer, hook and drift thumbs            yes
-//  hand-me-downs   WASD/arrows, Space drift, H, Enter picks      steer, drift, brake and honk thumbs     yes
-//  chess-club      arrows, Enter/Space, 1-5, Shift 1-5, ZXCVB    tap or drag                             yes
 //  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons  yes
 //  hung-out-to-dry WASD/arrows, Shift, Space, Q/E, I, T (or mouse)  steer drag, boost, pin and roll       yes
-//  last-cage-up    WASD/arrows, Space ram, E dump, Q dynamite    move drag, ram, dump and dynamite       yes
 //  crumple-zone    WASD/arrows, Space, H, C, Q                   steer drag, gas, brake, handbrake, horn yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';
+import { OFF } from '../games/shelf.ts';
 
 type Seen = { view: any; own: any };
 export type Row = {
@@ -47,22 +45,12 @@ const by = (list: any[], id: number) => list?.find(q => q.id === id);
 /** A numbered input has been acted on. */
 const acked = (s: Seen, n = 5) => (s.own?.ack ?? 0) > n;
 const four: string[] = ['KeyW', 'KeyD', 'KeyS', 'KeyA'];
-/** Whether this is the first go. Playing Black, the move is lined up and then they wait. */
-const tried = new WeakSet<Guest>(), once = (g: Guest) => !tried.has(g) && !!tried.add(g);
 let turn = 0;
 /** Whichever way isn't blocked. */
 const wander = (g: Guest) => hold(g, [four[turn++ % 4]], 350);
-const press = async (g: Guest, name: RegExp) => { const b = g.page.locator('#stage').getByRole('button', { name }).first(); await b.focus(); await g.page.keyboard.press('Enter'); };
-/** A square of the board they are sitting at, for touch. The biggest square canvas is theirs. */
-async function square(g: Guest, file: number, rank: number) {
-  const r = await g.page.locator('#stage').evaluate(s => {
-    const c = [...s.querySelectorAll('canvas')].map(e => e.getBoundingClientRect()).filter(r => Math.abs(r.width - r.height) < 2).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-    return { x: c.x, y: c.y, w: c.width, h: c.height };
-  });
-  await g.page.touchscreen.tap(r.x + r.w * (file + 0.5) / 8, r.y + r.h * (rank + 0.5) / 8);
-}
 
-export const GAMES: Row[] = [
+/** Rows for games that are off stay, for when they are back. */
+const ROWS: Row[] = [
   {
     id: 'boom-party', name: 'Boom Party', play: 'play',
     keys: wander, touch: g => { const d = turn++ % 2 ? 0.12 : -0.12; return finger(g, [0.15, 0.7], turn % 4 < 2 ? [0.15 + d, 0.7] : [0.15, 0.7 + d], 350); },
@@ -102,25 +90,6 @@ export const GAMES: Row[] = [
     heard: (s, id, was) => acked(s) && s.view.phase === 'race' && moved(by(s.view.trucks, id), was, 2),
   },
   {
-    id: 'hand-me-downs', name: 'Hand-Me-Downs', play: 'race', wait: 15,
-    keys: g => hold(g, ['KeyW'], 400), touch: g => finger(g, [0.15, 0.75], [0.15, 0.7], 400), pad: g => pad(g, ['RT'], 400),
-    heard: (s, id, was) => acked(s) && s.view.phase === 'race' && moved(by(s.view.cars, id), was, 2),
-  },
-  {
-    id: 'chess-club', name: 'Chess Club', play: 'play', wait: 20,
-    ready: async (g, how) => {
-      const b = g.page.locator('#stage').getByRole('button', { name: /^Ready$/ });
-      if (how === 'touch') for (let i = 0; i < 5 && g.last!.view.phase === 'seat' && await b.isVisible(); i++) { await b.tap(); await g.page.waitForTimeout(400); }
-      else if (how === 'pad') { for (let i = 0; i < 12 && g.last!.view.phase === 'seat'; i++) { await b.focus(); await pad(g, ['A'], 120); await g.page.waitForTimeout(150); } }
-      else await press(g, /^Ready$/);
-    },
-    // King's or queen's pawn, two forward, whichever way round the board is.
-    keys: async g => { if (!once(g)) return; for (const k of ['ArrowUp', 'Enter', 'ArrowUp', 'ArrowUp', 'Enter']) { await g.page.keyboard.press(k); await g.page.waitForTimeout(60); } },
-    touch: async g => { await square(g, 4, 6); await g.page.waitForTimeout(150); await square(g, 4, 4); await g.page.waitForTimeout(3000); },
-    pad: async g => { if (once(g)) for (const k of ['up', 'A', 'up', 'up', 'A'] as const) await pad(g, [k], 80); },
-    heard: s => s.own?.heard > 0 && s.view.boards.some((b: any) => b.ply > 0),
-  },
-  {
     id: 'paintball', name: 'Paintball', play: 'play', wait: 20, small: { width: 640, height: 420 },
     ready: async (g, how) => {
       const b = g.page.locator('#stage').getByRole('button', { name: /to play$/ });
@@ -134,12 +103,6 @@ export const GAMES: Row[] = [
     keys: wander, touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.1 : -0.1), 0.5], 400),
     pad: g => pad(g, [], 350, ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const)[turn++ % 4] as [number, number]),
     heard: (s, id, was) => { const p = by(s.view.players, id)?.p; return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was); },
-  },
-  {
-    id: 'last-cage-up', name: 'Last Cage Up', play: 'play', wait: 10,
-    keys: g => hold(g, [turn++ % 2 ? 'KeyA' : 'KeyD'], 400), touch: g => finger(g, [0.15, 0.6], [0.15 + (turn++ % 2 ? 0.12 : -0.12), 0.6], 400),
-    pad: g => pad(g, [], 400, [turn++ % 2 ? -1 : 1, 0]),
-    heard: (s, _id, was) => acked(s) && moved(s.own.body, was),
   },
   {
     id: 'hung-out-to-dry', name: 'Hung Out to Dry', play: 'play', wait: 12, small: { width: 640, height: 420 },
@@ -180,3 +143,4 @@ export const TEMPLATE: Row[] = [
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
 ];
+export const GAMES = ROWS.filter(r => !OFF.includes(r.id));

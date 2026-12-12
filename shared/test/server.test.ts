@@ -199,7 +199,7 @@ test('a player or spectator who lost track of the views asks, and is sent the ne
   try {
     const host = await go(join('Host', 'RSY'));
     await host.next('room');
-    for (const m of [{ t: 'pick', game: 'chess-club' }, { t: 'start' }]) host.ws.send(JSON.stringify(m));
+    for (const m of [{ t: 'pick', game: 'boom-party' }, { t: 'start' }]) host.ws.send(JSON.stringify(m));
     const fan = await go({ t: 'watch', code: 'RSY' });
     for (const p of [host, fan]) {
       await p.next('view', 0); // the first is whole
@@ -229,7 +229,7 @@ test('a TV sent from one room to another and back on one socket is sent each roo
   };
   try {
     const tv = await go({ t: 'tv', key: 'k1', tv: '', code: '' }), code = (await tv.next('tv', 0)).tv;
-    const rooms = await Promise.all([['A', 'TVX', 'chess-club'], ['B', 'TVY', 'repo-derby']].map(async ([name, room, game]) => {
+    const rooms = await Promise.all([['A', 'TVX', 'boom-party'], ['B', 'TVY', 'repo-derby']].map(async ([name, room, game]) => {
       const p = await go(join(name, room));
       await p.next('joined', 0);
       for (const m of [{ t: 'pick', game }, { t: 'start' }]) p.ws.send(JSON.stringify(m));

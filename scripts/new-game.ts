@@ -40,7 +40,7 @@ export function newGame(root: string, raw: string): string[] {
   const edits = [
     insert('games/server.ts', /const games[^]*?(?=^\];)/m, () => `  (await import('./${to.slug}/match.ts')).${to.camel},\n`),
     insert('shared/test/contract.test.ts', /const PROFILES[^]*?(?=^\};)/m, s => part(s, /^  'acorn-rush': \{[^]*?^  \},\n/m, 'shared/test/contract.test.ts')),
-    insert('e2e/games.ts', /const GAMES[^]*?(?=^\];)/m, s => part(s, /^  \{\n    id: 'acorn-rush'[^]*?^  \},\n/m, 'e2e/games.ts')),
+    insert('e2e/games.ts', /const ROWS[^]*?(?=^\];)/m, s => part(s, /^  \{\n    id: 'acorn-rush'[^]*?^  \},\n/m, 'e2e/games.ts')),
   ];
   cpSync(from, dir, { recursive: true });
   for (const { f, s } of files) writeFileSync(join(dir, f), renamed(s, to));

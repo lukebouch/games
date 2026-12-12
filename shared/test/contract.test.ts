@@ -37,27 +37,12 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     play: 'race', roster: players, ack, robots: { bots: 8 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'drive', seq, dx: way(seq, id), dy: -1, f: seq % 40 === 3, j: seq % 90 > 60 }],
   },
-  'hand-me-downs': {
-    play: 'race', roster: v => v.racers, ack, robots: { fill: 8 }, colors: true,
-    inputs: (v, _o, id, seq) => [{ a: 'run', seq, x: way(seq, id) / 2, y: 1, d: seq % 80 > 50 }, { a: 'honk' }, ...['look', 'pick'].map(a => ({ a, lap: v?.lap ?? 1, slot: v?.garage.findIndex((g: any) => !g.by) ?? 1 }))],
-  },
-  'chess-club': {
-    play: 'play', roster: v => [...v.seats, ...v.standing], robots: { robots: 3 },
-    inputs: (v, own, _id, seq) => [
-      { a: 'move', board: (own?.seat ?? 0) >> 1, ply: v?.boards?.[(own?.seat ?? 0) >> 1]?.ply ?? 0, move: { from: 48 + (seq % 8), to: 40 + (seq % 8) }, n: seq }, { a: 'sit', seat: seq % 4 },
-      { a: 'call', call: seq % 4 }, { a: 'draw' }, ...(seq % 60 === 59 ? [{ a: 'ready' }] : []),
-    ],
-    watching: own => assert.equal(own, null),
-  },
+
+
   'paintball': {
     play: 'play', roster: players, ack, robots: { robots: 7 }, colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
     watching: own => assert.deepEqual(own, { ack: 0 }),
-  },
-  'last-cage-up': {
-    play: 'play', roster: players, ack, robots: { fill: 8 }, colors: true,
-    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), ram: seq % 50 === 3, dump: seq % 70 === 3, dyn: seq % 200 === 3 }],
-    watching: own => { assert.deepEqual([own.role, own.ack, own.body, own.sticks, own.lit, own.noise, own.cells, own.events], ['spectator', 0, null, 0, [], [], [], []]); },
   },
   // npm run new copies this one.
   'acorn-rush': {

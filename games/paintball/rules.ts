@@ -5,7 +5,7 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Grand Hotel'];
+export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town'];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6];
 /** How many may play. Without teams there are only so many colours; with teams a map seats MOST_TEAMS, or MOST_LARGE if it is large. */

@@ -14,7 +14,6 @@ const ABOUT = [
   'Two summer camps across a lake',
   'A fort on a mountain pass',
   'Two old towns across a harbour',
-  'A grand hotel, all indoors: guest rooms, a spa with a pool and a ballroom round a lobby, with lifts',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

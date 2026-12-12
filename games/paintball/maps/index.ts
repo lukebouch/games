@@ -7,10 +7,9 @@ import castleCreek from '../levels/castle-creek.json' with { type: 'json' };
 import lakesideCamp from '../levels/lakeside-camp.json' with { type: 'json' };
 import alpinePass from '../levels/alpine-pass.json' with { type: 'json' };
 import harbourTown from '../levels/harbour-town.json' with { type: 'json' };
-import grandHotel from '../levels/grand-hotel.json' with { type: 'json' };
 
 // JSON imports widen the block tuples to arrays. The level tests check the files against the schema.
-const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [oldTown, fortPaintball, millCreek, castleCreek, lakesideCamp, alpinePass, harbourTown, grandHotel];
+const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [oldTown, fortPaintball, millCreek, castleCreek, lakesideCamp, alpinePass, harbourTown];
 
 /** An id, as used in View.map and the `map` setting, is a place in this list. Its names are in the order of MAP_NAMES. */
 export const MAPS: { name: string; level: Level }[] = (levels as Level[]).map(level => ({ name: level.name, level }));

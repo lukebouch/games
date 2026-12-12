@@ -16,8 +16,6 @@ export const SONGS = [
   { name: 'above-the-clouds', bpm: 96, root: 50, loop: 3528000 / 44100, scale: [0, 2, 4, 6, 7, 9, 11] },
   // Harbour Town sails to Old Town's.
   { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
-  // Grand Hotel sneaks down its halls to Mill Creek's.
-  { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

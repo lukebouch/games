@@ -248,20 +248,30 @@ function pump() {
 // ---- effects ----
 /** What a game draws its sounds with. `n` gives notes of the chord now playing; `duck` pulls the music back for a moment. */
 export type Kit = { t: number; out: AudioNode; n: (i: number) => number; tone: typeof tone; hiss: typeof hiss; noise: AudioBuffer; crunch: AudioBuffer; duck: () => void };
-/** Plays at the same instant everywhere: a moment after server time `clock`. `x` is -1 left to 1 right. */
-export function effect(sound: (k: Kit) => void, clock: number, x = 0) {
+/** Provides a custom effects path and releases it after the last scheduled voice. */
+type EffectRoute = (ctx: AudioContext, fx: GainNode) => { input: AudioNode; release: () => void };
+/** Plays a moment after server time `clock`. Numeric placement pans from left (-1) to right (1). */
+export function effect(sound: (k: Kit) => void, clock: number, placement: number | EffectRoute = 0) {
   if (!ctx || ctx.state !== 'running' || replaying()) return;
   if (lag === null) measure();
   const at = clock + M.LEAD, t = Math.max(audioTime(at) ?? 0, ctx.currentTime);
-  const out = ctx.createStereoPanner(), cue = M.cueAt(cues, at);
-  out.pan.value = x * 0.6; out.connect(fx);
+  const cue = M.cueAt(cues, at);
+  let out: AudioNode, release: () => void;
+  if (typeof placement === 'number') {
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = placement * 0.6; pan.connect(fx);
+    out = pan; release = () => pan.disconnect();
+  } else {
+    const route = placement(ctx, fx);
+    out = route.input; release = route.release;
+  }
   const duck = () => { music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(0.26, t, 0.01); music.gain.setTargetAtTime(0.5, t + 0.12, 0.12); };
   // Kept connected until its last voice has finished, so a long sound, such as a slow reload, isn't cut off.
   let end = t;
   const timed: typeof tone = v => { end = Math.max(end, v.t + Math.max(0.02, v.len) + 0.01); return tone(v); };
   const timedHiss: typeof hiss = (buf, at, len, ...rest) => { end = Math.max(end, at + len); hiss(buf, at, len, ...rest); };
   sound({ t, out, n: i => hz(M.chordTone(cue, at, i)), tone: timed, hiss: timedHiss, noise, crunch, duck });
-  setTimeout(() => out.disconnect(), (end - ctx.currentTime) * 1000 + 500);
+  setTimeout(release, (end - ctx.currentTime) * 1000 + 500);
 }
 export const joinSound = ({ t, out, n, tone }: Kit) => [0, 1, 2, 3].forEach(i => tone({ wave: 'p25', from: n(i + 3), t: t + i * 0.07, len: 0.12, vol: 0.2, out }));
 /** Button blip: only the person who clicked hears it. */

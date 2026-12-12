@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
+import { arenaAudio } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
 import { Guns, Hud, Outfits } from './hud.ts';
@@ -162,14 +163,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
 
   // ---- sound ----
-  const CLOSE = 46;
+  const CLOSE = 46, audio = arenaAudio(cam);
   /** Heard at once, louder the nearer it is. */
   function sound(make: (vol: number) => (k: Kit) => void, x: number, y: number, z: number, loud = 1) {
     const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = Math.hypot(dx, dy, dz);
     if (d > CLOSE) return;
     const vol = loud * (1 - d / CLOSE) ** 1.6;
     if (vol < 0.03) return;
-    effect(make(vol), clock() - 0.2, d < 1 ? 0 : (dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw)) / d);
+    effect(make(vol), clock() - 0.2, audio.source(x, y, z, d));
   }
   const tell = (s: (k: Kit) => void) => effect(s, clock() - 0.2);
 
@@ -418,7 +419,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const s = Math.sin(input.yaw), q = Math.cos(input.yaw), low = Math.sin(input.pitch);
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
-      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake); sound(SOUND[m.gun], cam.x, cam.y, cam.z, 0.8);
+      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake); sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
     }
     if (!could && m.reload > 0) tell(S.reload(0.9, G.GUNS[m.gun].reload * TICK));
@@ -427,11 +428,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Steps are climbed smoothly.
     const rise = m.y - y;
     if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
-    if (!wasGround && m.ground && fallV < -5) { tell(S.land); if (!still()) dip -= Math.min(0.16, -fallV * 0.012); }
+    if (!wasGround && m.ground && fallV < -5) { sound(S.land, m.x, m.y, m.z); if (!still()) dip -= Math.min(0.16, -fallV * 0.012); }
     if (!m.ground) fallV = vy;
     wasGround = m.ground;
     const v = Math.hypot(m.vx, m.vz);
-    if (m.ground || m.climb) { stepped += (m.climb ? Math.abs(m.vy) : v) * TICK; if (stepped > (m.crouch ? 1.6 : 2.3)) { stepped = 0; if (!m.crouch) tell(S.foot(0.8, m.wade)); } }
+    if (m.ground || m.climb) { stepped += (m.climb ? Math.abs(m.vy) : v) * TICK; if (stepped > (m.crouch ? 1.6 : 2.3)) { stepped = 0; if (!m.crouch) sound(v => S.foot(v, m.wade), m.x, m.y, m.z, 0.8); } }
   }
   /** Where a sentry would stand, or why it can't. */
   function site(m: P.Body, yaw: number) {
@@ -522,6 +523,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     ahead.fade(dt);
     move(now, dt);
     camera(now, dt);
+    audio.follow();
     paintThings(now, dt);
     const w = box.clientWidth, h = box.clientHeight;
     if (night) darkness();

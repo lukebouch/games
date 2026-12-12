@@ -226,3 +226,7 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 - It draws with three.js. Only `prison.ts`, `scene.ts` and `models.ts` may import it, and only `client.ts` may load `prison.ts`.
 - Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
 - Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.
+
+## Iron Tide
+
+A third-person cruiser battle for one to eight players. Choose Pine Strait or open ocean and add computer captains in settings. Steer with A/D, accelerate or reverse with W/S, and hold Space or the mouse button to fire at the gold marker. The left stick and RT work on a controller. Touch players drag on the left and hold Fire. Four hits sink a ship. The most ships sunk wins.

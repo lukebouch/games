@@ -1,0 +1,15 @@
+[data-screen=game][data-game=iron-tide] {
+  --bg: #102532;
+  --text: #f4f8f9;
+  --deep: #091d29;
+  background-image: none;
+}
+[data-game=iron-tide] #game {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 .5rem .5rem;
+  gap: 0;
+}
+[data-game=iron-tide] #bar { padding-block: .45rem }
+[data-game=iron-tide] #game aside,
+[data-game=iron-tide] #hint { display: none }
+.touch[data-game=iron-tide] #game { padding: 0 }

@@ -80,10 +80,12 @@ void main(){
   vec3 eye=normalize(cameraPosition-world);
   float dist=distance(cameraPosition,world);
   vec2 q=p*vec2(.003,.005);
+  // How much sea one pixel covers. Ripples smaller than that would only sparkle, so they settle to their average.
+  float footprint=length(fwidth(p));
   vec2 ripple = texture2D(tile,q+time*vec2(.001,.002)).rg
     + texture2D(tile,q*2.7-time*.003).ba
-    + texture2D(tile,q*7.1+time*.005).gb
-    + texture2D(tile,q*18.-time*.012).ar - 2.;
+    + mix(texture2D(tile,q*7.1+time*.005).gb,vec2(.5),smoothstep(.2,.9,footprint))
+    + mix(texture2D(tile,q*18.-time*.012).ar,vec2(.5),smoothstep(.07,.35,footprint)) - 2.;
   // Keep short wind waves visible past the dense part of the ocean mesh.
   vec2 chop=texture2D(tile,p*vec2(.0014,.004)+time*.001).rg-.5;
   vec2 gradient=slope+ripple*.123+chop*.24;
@@ -122,7 +124,9 @@ void main(){
   }
   vec3 col=mix(base,reflected,fresnel);
   float shine=max(0.,dot(ray,sun));
-  col+=vec3(1.,.83,.57)*(5.2*pow(shine,510.)+.29*pow(shine,35.));
+  // The sun's reflection widens where ripples are too fine to draw, into a dimmer path of the same total light.
+  float sharp=mix(510.,70.,smoothstep(.06,1.6,footprint));
+  col+=vec3(1.,.83,.57)*(5.2*(sharp+2.)/512.*pow(shine,sharp)+.29*pow(shine,35.));
   col*=1.-shadow*.76;
   foam=max(foam,1.-smoothstep(0.,3.1,abs(shore-1.5-sin(time*1.8+p.x)-ripple.y-chop.x*3.)));
   foam=max(foam,smoothstep(.65,.97,world.y)*.68);

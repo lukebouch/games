@@ -3,6 +3,8 @@ import { cruiser, island } from './models.ts';
 import { oneOf, preference } from '../../kit/input/store.ts';
 import { surface } from './surfaces.ts';
 import { ocean, seaLevel } from './ocean.ts';
+import { post } from './post.ts';
+import { hdr } from './hdr.ts';
 import { arc, islands, wrap } from './physics.ts';
 import { clamp } from '../../kit/math.ts';
 import type { Event, Ship, View } from './rules.ts';
@@ -43,10 +45,16 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 0.5, far: 190 });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.045;
   sun.shadow.bias = -0.00016;
   scene.add(sun, sun.target, new T.HemisphereLight(0xd6eaff, 0x64809a, 1.58));
+  // The light's own axes, to move the shadow in whole texels so its edges don't crawl as the ship moves.
+  const toSun = new T.Vector3(-43, 32, -86),
+    across = new T.Vector3().crossVectors(toSun, new T.Vector3(0, 1, 0)).normalize(),
+    upward = new T.Vector3().crossVectors(across, toSun).normalize(),
+    centre = new T.Vector3();
+  const effects = post(renderer),
+    screen = hdr(canvas, renderer.getContext() as WebGL2RenderingContext);
   const land = coast ? islands : [];
   const sea = ocean(scene, land, software, renderer);
   const paint = surface('paint'),
@@ -57,7 +65,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const model = cruiser(paint, timber);
   const ships = Array.from({ length: 8 }, () => model.clone());
   scene.add(...ships);
-  const rounds = new T.InstancedMesh(new T.SphereGeometry(0.38, 8, 6), new T.MeshBasicMaterial({ color: 0xffdf75 }), 32);
+  const rounds = new T.InstancedMesh(new T.SphereGeometry(0.38, 8, 6), new T.MeshBasicMaterial({ color: new T.Color(0xffdf75).multiplyScalar(5) }), 32);
   rounds.frustumCulled = false;
   scene.add(rounds);
   const smoke = document.createElement('canvas');
@@ -97,10 +105,11 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     spread: number,
     spray = false,
     opacity = 1,
+    glow = 1,
   ) {
     const p = particles[index++ % particles.length];
     p.sprite.position.set(x, y, z);
-    p.sprite.material.color.setHex(color);
+    p.sprite.material.color.setHex(color).multiplyScalar(glow);
     p.spray = spray;
     p.opacity = opacity;
     p.sprite.material.rotation = spray ? Math.random() - 0.5 : Math.random() * 6.28;
@@ -132,6 +141,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
         splash ? 0.8 : (flame ? 0.37 : 1.6) * (blast ? 2 : 1),
         blast ? 14 : 8,
         splash,
+        1,
+        flame && !splash ? 3.5 : 1,
       );
     }
   }
@@ -143,7 +154,13 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     const auto = software ? 'Low' : coarse.matches ? 'Medium' : 'High';
     const level = quality.value === 'Auto' ? auto : quality.value;
     const high = level === 'High';
-    renderer.shadowMap.enabled = high;
+    renderer.shadowMap.enabled = level !== 'Low';
+    const texels = high ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== texels) {
+      sun.shadow.mapSize.set(texels, texels);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
     const pixels = high ? 3000000 : level === 'Medium' ? 1400000 : software ? 172000 : 650000;
     const scale = Math.min(devicePixelRatio, high ? 2 : 1.5, Math.sqrt(pixels / (w * h)));
     if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
@@ -152,8 +169,13 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       camera.fov = w < h ? 68 : 54;
       camera.updateProjectionMatrix();
     }
-    sun.target.position.set(me.x, 0, me.y);
-    sun.position.set(me.x - 43, 32, me.y - 86);
+    const texel = 96 / texels;
+    centre.set(me.x, 0, me.y);
+    const along = centre.dot(across),
+      rise = centre.dot(upward);
+    centre.addScaledVector(across, Math.round(along / texel) * texel - along).addScaledVector(upward, Math.round(rise / texel) * texel - rise);
+    sun.target.position.copy(centre);
+    sun.position.copy(centre).add(toSun);
     flash.intensity *= Math.exp(-dt * 12);
     const a = me.angle + look,
       back = w < h ? 39 : 34;
@@ -215,7 +237,14 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       if (!p.spray) p.sprite.material.rotation += dt * 0.38;
     }
     sea.update(t, v.players, me, high);
-    renderer.render(scene, camera);
+    if (level === 'Low') {
+      screen.output(false);
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    } else {
+      effects.render(scene, camera, high ? 6 : 4, screen.output(true));
+      screen.present();
+    }
   }
   signal.addEventListener('abort', () => {
     scene.traverse(o => {
@@ -231,6 +260,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     rock?.dispose();
     sun.shadow.dispose();
     sea.dispose();
+    effects.dispose();
+    screen.dispose();
     quality.remove();
     renderer.dispose();
     canvas.remove();

@@ -21,5 +21,9 @@ export function Call({ v, host }: { v: Voice; host: string }) {
   </> : <button id="call" key="call" title="Talk with everyone in the room" aria-label="Join call" onClick={press(() => void v.join())}><Icon d={PHONE} /><span>Join call</span></button>;
 }
 
+/** A chain link pulled apart, for a call that can't get through: not the mic, so it can't be read as muted. */
+const UNLINK = 'M8 14.5H6a4.5 4.5 0 0 1 0-9h2M12 5.5h2a4.5 4.5 0 0 1 0 9h-2M10 2v2M10 16v2';
+const MARKS: Partial<Record<Talk, string>> = { asking: PHONE, unreachable: UNLINK };
+
 const WORDS: Record<Exclude<Talk, ''>, string> = { on: 'In the call', muted: 'Muted', connecting: 'Connecting to the call', unreachable: 'Your networks can’t connect a call', asking: 'Asking to join the call' };
-export const TalkMark = ({ talk }: { talk: Talk }) => talk ? <em class={`talk ${talk}`} role="img" aria-label={WORDS[talk]} title={WORDS[talk]}><Icon d={talk === 'asking' ? PHONE : MIC} off={talk === 'muted' || talk === 'unreachable'} /></em> : null;
+export const TalkMark = ({ talk }: { talk: Talk }) => talk ? <em class={`talk ${talk}`} role="img" aria-label={WORDS[talk]} title={WORDS[talk]}><Icon d={MARKS[talk] ?? MIC} off={talk === 'muted'} /></em> : null;

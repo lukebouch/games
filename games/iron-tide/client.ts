@@ -18,8 +18,8 @@ import { isRobot, robotName } from '../../kit/robots.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { Card, Scores } from '../../kit/ui/parts.ts';
 
-/** How far a stick's aim is pulled onto a rival near it, either side, in radians. */
-const ASSIST = 0.14;
+/** How close to a rival's lead the guns must be, either side, in radians, for the sight to show they are on it. */
+const ON_TARGET = 0.14;
 
 function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const { myId, signal, spectating, stage } = ctx;
@@ -57,11 +57,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     addEventListener('mousemove', e => { if (dragging) look = P.wrap(look + e.movementX * 0.006); }, { signal });
     scene.canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
   }
-  /**
-   * The heading the guns should be on. The mouse picks a spot on the sea. A stick points from the ship, up being the bow, and is
-   * pulled onto a rival close to where it points, as thumbs aren't as exact as a mouse.
-   */
-  function aimFor(v: G.View, me: G.Ship) {
+  /** The heading the guns should be on. The mouse picks a spot on the sea. A stick points from the ship, up being the bow. */
+  function aimFor(me: G.Ship) {
     if (pointing.cursor) {
       const r = scene.canvas.getBoundingClientRect();
       const p = scene.pick(((pointing.cursor.x - r.left) / r.width) * 2 - 1, 1 - ((pointing.cursor.y - r.top) / r.height) * 2);
@@ -69,13 +66,10 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       return P.heading(me, p);
     }
     if (!pointing.way) return null;
-    const way = me.angle + Math.atan2(pointing.way.x, -pointing.way.y),
-      help = P.target(me, v.players, land, way, ASSIST);
-    const spot = help && P.lead(me, help);
-    reach = spot ? P.distance(me, spot) : 150;
-    return spot ? P.heading(me, spot) : way;
+    reach = 150;
+    return me.angle + Math.atan2(pointing.way.x, -pointing.way.y);
   }
-  /** How far off the guns should lay a volley: where the mouse is, or the rival a stick is on. The sight shows where the guns' elevation would drop it. */
+  /** How far off the guns should lay a volley: where the mouse is, or a set distance with a stick. The sight shows where the guns' elevation would drop it. */
   let reach = 150,
     shown = 150;
   const name = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : (ctx.players().find(p => p.id === id)?.name ?? 'Captain'));
@@ -131,7 +125,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (arrows.dy > 0) look = 0;
     const me = snap && focus(snap);
     if (spectating || snap?.phase !== 'play' || !me) return;
-    const at = me.sunk ? null : dragging && pointing.cursor ? held : aimFor(snap, me);
+    const at = me.sunk ? null : dragging && pointing.cursor ? held : aimFor(me);
     held = at;
     // Aiming with a stick, the camera swings round to show where the guns point.
     if (!pointing.cursor && pointing.way && !arrows.x && at !== null) follow = clamp(P.wrap(at - me.angle), -P.arc, P.arc) * 0.6;
@@ -168,7 +162,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       red = '#ff806d',
       ink = '#041c2be0';
     const guns = me.angle + me.turret,
-      lock = P.target(me, snap.players, land, guns, ASSIST);
+      lock = P.target(me, snap.players, land, guns, ON_TARGET);
     const score = (spectating ? name(me.id) + ' · ' : '') + me.score + ' SUNK';
     g.font = 'bold 13px monospace';
     g.textAlign = 'left';

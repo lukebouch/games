@@ -52,7 +52,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const paint = surface('paint'),
     timber = surface('timber'),
     rock = coast ? surface('rock') : null;
-  if (rock) for (const [x, z, r] of land) scene.add(island(x, z, r, software, rock));
+  const hills = rock ? land.map(([x, z, r]) => island(x, z, r, software, rock)) : [];
+  scene.add(...hills);
   const model = cruiser(paint, timber);
   const ships = Array.from({ length: 8 }, () => model.clone());
   scene.add(...ships);
@@ -158,9 +159,16 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       back = w < h ? 39 : 34;
     const x = me.x - Math.sin(a) * back,
       z = me.y + Math.cos(a) * back;
-    let lift = 0;
-    for (const [u, b, r] of land) lift = Math.max(lift, (r + 10 - Math.hypot(x - u, z - b)) * 0.87);
-    camera.position.set(x, 14 + lift + Math.sin(t * 1.5) * 0.21 + shake * (Math.random() - 0.5), z);
+    // Keep the camera at its height and see through any island it passes over, so land never moves the view.
+    hills.forEach((hill, i) => {
+      const [u, b, r] = land[i];
+      const opacity = clamp((Math.hypot(x - u, z - b) - r * 0.85) / (r * 0.3), 0.18, 1);
+      const material = hill.material as T.MeshStandardMaterial;
+      material.transparent = opacity < 1;
+      material.opacity = opacity;
+      material.depthWrite = opacity === 1;
+    });
+    camera.position.set(x, 14 + Math.sin(t * 1.5) * 0.21 + shake * (Math.random() - 0.5), z);
     camera.lookAt(me.x + Math.sin(a) * 15, 0, me.y - Math.cos(a) * 15);
     shake *= Math.exp(-dt * 8);
     for (const m of ships) m.visible = false;

@@ -1,6 +1,6 @@
 // Makes every material paint in the same light, and turns what they draw into a painting: brush strokes, soft bands of light, and ink.
-import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
-import { LIGHT, WATER } from './look.ts';
+import { Color, DataTexture, DepthTexture, DoubleSide, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, UnsignedByteType, UnsignedIntType, Vector3, WebGLRenderTarget, type MeshLambertMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { LIGHT, SUN, WATER } from './look.ts';
 import { SIZE, rng } from './land.ts';
 
 export const srgb = (s: string) => new Color(s);
@@ -8,6 +8,19 @@ export const srgb = (s: string) => new Color(s);
 export const TONE = `vec3 toned(vec3 x) { x *= ${LIGHT.exposure.toFixed(2)}; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }`;
 /** The far plane, which the ink needs too. */
 export const NEAR = 0.5, FAR = 6000;
+/** Shared by the scenery and the water: the noise the clouds are cut from, and how far they have drifted. */
+export const weather = { cloudNoise: { value: null as Texture | null }, drift: { value: 0 }, toSun: { value: new Vector3(...SUN).normalize() } };
+/** How much of the sun a passing cloud keeps off a place, 0 to 1. Projected along the sunlight, so the shadow climbs the slopes facing it. */
+export const CLOUDS = `uniform sampler2D cloudNoise; uniform float drift; uniform vec3 toSun;
+float clouded(vec3 at) {
+  vec2 p = at.xz - at.y * toSun.xz / toSun.y + drift * vec2(9., 4.);
+  float n = texture2D(cloudNoise, p * .0009).r * .7 + texture2D(cloudNoise, p * .0023 + .4).r * .3;
+  return smoothstep(.5, .6, n);
+}
+/** Low air over the fjord and the valleys, thicker the further off. */
+float valleyMist(vec3 at, float far) { return smoothstep(160., 1100., far) * (1. - smoothstep(6., 70., at.y)) * .32; }
+/** A little warm air between the near slopes and the next. */
+float aerial(float far) { float k = max(0., far / 350. - .25); return .2 * k / (2. + k); }`;
 type Opts = MeshLambertMaterialParameters & {
   /** Drawn sharp, with a little warm light of its own so cream stays cream in the shade. */
   craft?: boolean;
@@ -25,9 +38,11 @@ export function painted({ craft, head = '', normal = '', vertex = '', uniforms =
     if (shade) s.uniforms.shade = shade;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${head}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${normal}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`);
     if (shade) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 at4 = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nat4 = instanceMatrix * at4;\n#endif\nvAt = (modelMatrix * at4).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TONE}${shade ? 'varying vec3 vAt; uniform sampler2D shade;' : ''}${pixel}`)
+    if (shade) Object.assign(s.uniforms, weather);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TONE}${shade ? `varying vec3 vAt; uniform sampler2D shade;\n${CLOUDS}` : ''}${pixel}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${tint}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${shade ? `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r);` : ''}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${shade ? `reflectedLight.directDiffuse *= smoothstep(.12, .88, texture2D(shade, vAt.xz / ${SIZE.toFixed(1)} + .5).r) * (1.06 - .5 * clouded(vAt));` : ''}`)
+      .replace('#include <fog_fragment>', `#include <fog_fragment>\n${shade ? `#ifdef USE_FOG\nfloat far = length(vViewPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, aerial(far) + valleyMist(vAt, far));\n#endif` : ''}`)
       .replace('#include <opaque_fragment>', `${craft ? 'outgoingLight += diffuseColor.rgb * vec3(.30, .20, .07);' : ''}\n#include <opaque_fragment>`)
       .replace('#include <dithering_fragment>', `gl_FragColor.rgb = toned(gl_FragColor.rgb);${o.transparent ? '' : craft ? 'gl_FragColor.a = 0.;' : 'gl_FragColor.a = 1.;'}`);
   };

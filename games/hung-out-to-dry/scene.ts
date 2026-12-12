@@ -2,7 +2,7 @@
 import { BackSide, Box3, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DataUtils, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Mesh, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Sphere, SphereGeometry, TorusGeometry, Vector3, WebGLRenderTarget, WebGLRenderer, type Material } from 'three';
 import * as C from './look.ts';
 import * as L from './land.ts';
-import { Painting, TONE, FAR, NEAR, grain, painted } from './paint.ts';
+import { CLOUDS, Painting, TONE, FAR, NEAR, grain, painted, weather } from './paint.ts';
 import { Parts, V, cloth, disc, pin, plane } from './craft.ts';
 import { TEAM_COLORS } from './rules.ts';
 import { Pace } from './pace.ts';
@@ -184,6 +184,7 @@ export class World {
     s.position.copy(dir).multiplyScalar(900); s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(Math.min(big, this.gl.capabilities.maxTextureSize), Math.min(big, this.gl.capabilities.maxTextureSize));
     Object.assign(s.shadow.camera, { left: -640, right: 640, top: 480, bottom: -480, near: 50, far: 2000 }); s.shadow.bias = -0.0004; s.shadow.normalBias = 1; s.shadow.radius = 1.4;
     this.scene.add(s, s.target, new HemisphereLight(C.LIGHT.sky, C.LIGHT.ground, C.LIGHT.ambient));
+    weather.cloudNoise.value = this.noise; weather.drift.value = 0;
     this.scene.fog = new Fog(C.LIGHT.haze, ...C.FOG);
     this.skyTex = new WebGLRenderTarget(strong ? 2048 : 1024, strong ? 768 : 384, { depthBuffer: false }); this.skyTex.texture.wrapS = RepeatWrapping;
     this.heavens();
@@ -280,18 +281,19 @@ void main() {
     }
     for (const g of [village(), boats()]) { const m = new Mesh(g, painted({ vertexColors: true, shade })); m.castShadow = m.receiveShadow = true; this.scene.add(m); this.trash.push(g, m.material as Material); }
     const water = new Mesh(new PlaneGeometry(9000, 9000), new ShaderMaterial({
-      uniforms: { hm: { value: b.heights }, noise: { value: this.noise }, time: this.time, sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, deep: { value: new Color(C.WATER.deep) }, shal: { value: new Color(C.WATER.shallow) }, haze: { value: new Color(C.LIGHT.haze) }, top: { value: new Color(C.LIGHT.top) }, foam: { value: new Color(C.WATER.foam) } },
+      uniforms: { ...weather, hm: { value: b.heights }, noise: { value: this.noise }, time: this.time, sun: { value: V(...C.SUN).normalize() }, sc: { value: new Color(C.LIGHT.sun) }, deep: { value: new Color(C.WATER.deep) }, shal: { value: new Color(C.WATER.shallow) }, haze: { value: new Color(C.LIGHT.haze) }, top: { value: new Color(C.LIGHT.top) }, foam: { value: new Color(C.WATER.foam) } },
       vertexShader: 'varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }',
-      fragmentShader: `${TONE}varying vec3 w; uniform sampler2D hm, noise; uniform vec3 sun, sc, deep, shal, haze, top, foam; uniform float time;
+      fragmentShader: `${TONE}${CLOUDS}
+varying vec3 w; uniform sampler2D hm, noise; uniform vec3 sun, sc, deep, shal, haze, top, foam; uniform float time;
 float lumps(vec2 p) { return texture2D(noise, p).r * .6 + texture2D(noise, mat2(.8, .6, -.6, .8) * p * 1.73 + .31).r * .4; }
 void main() {
   float d = distance(w, cameraPosition); vec2 u = w.xz / ${L.SIZE.toFixed(1)} + .5; vec2 e = abs(u - .5);
   float h = max(e.x, e.y) > .495 ? ${L.DEEP.toFixed(1)} : texture2D(hm, u).r, k = 1. / (1. + d * .004);
   vec2 q = w.xz * .02 + time * vec2(.004, .006); float s = .0125, a = lumps(q), bx = lumps(q + vec2(s, 0.)), bz = lumps(q + vec2(0., s));
   vec3 n = normalize(vec3((a - bx) * 2.4 * k, 1., (a - bz) * 2.4 * k)), v = normalize(cameraPosition - w); float fr = .03 + .8 * pow(1. - max(dot(n, v), 0.), 5.);
-  vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85); c = mix(c, mix(haze, top, .35), fr); c += sc * 1.2 * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
+  float cl = clouded(w); vec3 c = mix(deep, shal, smoothstep(-20., -1., h) * .85) * (1. - .22 * cl); c = mix(c, mix(haze, top, .35), fr); c += sc * 1.2 * (1. - .85 * cl) * pow(max(dot(reflect(-v, n), sun), 0.), 130.);
   float f = smoothstep(-3.2, -.3, h + (lumps(w.xz * .015 + time * .006) - .5) * 5. + sin(time * .8) * .25); c = mix(c, foam, f * .75);
-  c = mix(c, haze, smoothstep(500., 2875., d)); gl_FragColor = vec4(toned(c), 1.);
+  c = mix(c, haze, min(1., smoothstep(500., 2875., d) + aerial(d) + valleyMist(w, d))); gl_FragColor = vec4(toned(c), 1.);
 }` }));
     water.rotation.x = -Math.PI / 2; this.scene.add(water); this.trash.push(water.geometry, water.material as Material);
     this.sunlight();
@@ -346,6 +348,8 @@ void main() {
     if (this.lost || !width || !height) return;
     if (this.pace.frame(dt)) { this.art.brushed = this.pace.brushed; this.w = 0; }
     this.time.value = (this.time.value + (still() ? dt * 0.25 : dt)) % 1000;
+    // Kept apart from the flapping clock, which wraps, so the clouds never jump.
+    weather.drift.value += still() ? 0 : dt;
     if (width !== this.w || height !== this.h) {
       this.w = width; this.h = height; this.gl.setPixelRatio(this.pace.ratio); this.gl.setSize(width, height, false);
       this.art.size(this.canvas.width, this.canvas.height); this.cam.aspect = width / height;

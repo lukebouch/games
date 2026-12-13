@@ -44,15 +44,18 @@ const GATED_LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin.replaceAll(
   '( directLight.visible && receiveShadow ) ? getShadow(',
   '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow(',
 );
+/** How much drifting cloud shade dims the sun, 0 to 1. Off: its broad soft patches muddied the shadows. */
+const CLOUDS = 0;
 /** Identical cloud movement and colour response on the terrain, buildings and moving objects. */
 const CLOUD_SHADE = `uniform float drift;
 float cloudShade(vec3 point) {
   vec2 p = point.xz - point.y * sun.xz / sun.y - drift * vec2(0.55, 0.24);
   float cloud = sin(dot(p, vec2(0.19, 0.12))) + sin(dot(p, vec2(0.09, -0.23))) + 0.5 * sin(dot(p, vec2(0.41, 0.24)));
-  return 1.08 - 0.45 * smoothstep(0.1, 2.1, cloud);
+  return 1.0 + ${CLOUDS.toFixed(2)} * (0.08 - 0.45 * smoothstep(0.1, 2.1, cloud));
 }`;
+/** Open ground near a wall keeps nearly all its sky light, so only real corners and rooms go dark. */
 const AMBIENT = `float ambientLight(float sky) {
-  return sky * mix(0.75, 1.0, smoothstep(0.15, 0.95, sky));
+  return min(1.0, sky * 1.3) * mix(0.75, 1.0, smoothstep(0.15, 0.75, sky));
 }`;
 /** Use the cached sun shadow map on High. Only sample a blocker for surfaces facing the light. */
 const SUN_SHADOW = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -61,7 +64,7 @@ float sunRadius(float radius) {
   if (detail <= 0.0) return radius;
   vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
   float openSky = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1.0, 0.0, 2.6, above);
-  return radius * (1.0 + detail * (1.0 - openSky) * 0.95);
+  return radius * (1.0 + detail * (1.0 - openSky) * 0.3);
 }
 #endif`;
 /** Ground texture uniforms for textured terrain tops (1 m colour + (w+1)x(d+1) bilinear light and bounce). */
@@ -96,7 +99,7 @@ vSun = 1.0;
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
-reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15));
+reflectedLight.directDiffuse *= vSun * (0.8 + 0.2 * min(1.0, vLight.a * 1.15));
 #ifdef BOUNCE
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
@@ -206,7 +209,7 @@ void main() {
     #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vSun = cloudShade(position);
     #endif
-    vec3 direct = diff * directionalLights[0].color * (dotNL * RECIPROCAL_PI * vSun * (0.38 + 0.62 * min(1.0, light.a * 1.15)));
+    vec3 direct = diff * directionalLights[0].color * (dotNL * RECIPROCAL_PI * vSun * (0.8 + 0.2 * min(1.0, light.a * 1.15)));
     #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vIndirect = indirect;
       vDirect = direct;
@@ -258,7 +261,7 @@ void main() {
       }
     #endif
     vec3 indirect = vHemi * ambientLight(lt.a) + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lt.a))) + bn * (2.0 * BOUNCE);
-    vec3 direct = vDirBase * (vSun * (0.38 + 0.62 * min(1.0, lt.a * 1.15)) * sh);
+    vec3 direct = vDirBase * (vSun * (0.8 + 0.2 * min(1.0, lt.a * 1.15)) * sh);
     vec3 col = diff * (indirect + direct);
   #elif defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     float sh = 1.0;
@@ -995,7 +998,7 @@ export class Field {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; report('error', 'paintball webgl', 'WebGL context lost', { detail: { gpu } }); });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.sunlight(); });
     const s = this.sun;
-    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 1.25;
+    s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 0.6;
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 4096) s.shadow.mapSize.set(size, size);
     this.scene.add(s, s.target, this.sky, this.paint.mesh);
@@ -1266,7 +1269,6 @@ export class Field {
     seen.glow.value = saver ? 0 : seen.glow.value + ((q.level === 'Low' ? 0 : 1) - seen.glow.value) * step;
     const high = q.level === 'High' && !this.night;
     seen.detail.value = high ? seen.detail.value + (1 - seen.detail.value) * step : 0;
-    this.sun.shadow.radius = 1.25 + 0.3 * seen.glow.value;
     this.paint.elapsed.value += dt;
     if (!still()) {
       this.time.value = (this.time.value + dt) % 6400;

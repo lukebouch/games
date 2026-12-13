@@ -66,7 +66,7 @@ const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], p
 
 type Seen = { time: number; v: K.View };
 type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
-type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number };
+type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number; shX: number; shY: number; shZ: number; shGy: number; shD: number };
 type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
@@ -79,6 +79,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const zones = { look: zone('look', 'Look around'), move: zone('move', 'Move'), fire: zone('fire', 'Fire', 'Fire'), jump: zone('jump', 'Jump', 'Jump'), duck: zone('duck', 'Crouch', 'Crouch'), reload: zone('reload', 'Reload', 'Reload'), shoot: zone('shoot', 'Fire', 'Fire'), zoom: zone('zoom', 'Zoom', 'Zoom') };
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
+  let boxW = 0, boxH = 0;
+  const ro = new ResizeObserver(entries => {
+    const r = entries[entries.length - 1]?.contentRect;
+    if (r) { boxW = Math.round(r.width); boxH = Math.round(r.height); }
+  });
+  ro.observe(box);
+  signal.addEventListener('abort', () => ro.disconnect());
   const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(i); });
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
@@ -162,9 +169,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const tickNow = () => (performance.now() / 1000 - offset) / TICK;
   /** The server tick that others are drawn at now, as `move` does it. */
   const shownTick = () => { const { a, b, f } = past.at(performance.now() / 1000, G.BEHIND, G.GUESS_AHEAD); return Math.round(mix(a.time, b.time, f) / TICK); };
-  const player = (id: number) => snap?.players.find(p => p.id === id);
+  const playerMap = new Map<number, K.PlayerView>();
+  const player = (id: number) => playerMap.get(id);
   const teams = () => isTeams(snap!.mode), isTeams = G.isTeams;
-  const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0 }); return b; };
+  const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0, shX: NaN, shY: NaN, shZ: NaN, shGy: NaN, shD: 0 }); return b; };
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
 
   // ---- sound ----
@@ -206,7 +214,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const key = map + (night ? G.MAP_NAMES.length : 0), w = fieldFor(night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
       if (!b) {
-        const it = bake(w);
+        const it = bake(w, true);
         for (let t = performance.now(); ;) {
           const r = it.next();
           if (r.done) { b = r.value; break; }
@@ -229,6 +237,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function take(v: K.View, o: K.Own) {
     const now = performance.now() / 1000, was = snap, w = world!;
     snap = v; own = o; arrived = now; hud.know(v);
+    playerMap.clear();
+    for (const p of v.players) playerMap.set(p.id, p);
     if (!replaying()) setIntensity(tension.view(v, o, now, !!o.me && !!baseAt(w, o.me.x, o.me.y, o.me.z)));
     const first = !was;
     offset = Math.min(offset + 0.0002, now - v.tick * TICK);
@@ -542,20 +552,29 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
 
   // ---- drawing ----
   const pose: Pose = { ...POSE }, hold: Hold = { c: '#fff', outfit: 0, ammo: 20, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
-  let lastLabels = 0;
+  let lastLabels = 0, lastCoverOn = false, lastCoverPlaying = false;
   const lookable = new Map<number, boolean>();
+  const aPlayers = new Map<number, K.PlayerView>(), bPlayers = new Map<number, K.PlayerView>();
+  let lastA: K.View | null = null, lastB: K.View | null = null;
   function frame(now: number, dt: number) {
     if (document.body.dataset.phase !== 'match') { if (input.locked) input.unlock(); }
-    if (!spectating) cover();
+    if (!spectating) {
+      const playNow = playing(), onNow = playNow && !input.active && !input.picking;
+      if (onNow || onNow !== lastCoverOn || playNow !== lastCoverPlaying || soundedSens !== input.prefs.sens || shownView !== input.prefs.view) {
+        lastCoverOn = onNow; lastCoverPlaying = playNow;
+        cover();
+      }
+    }
     if (!world || !snap) return;
     acc = Math.min(TICK, acc + dt); if (acc < -TICK) acc = 0;
     ahead.fade(dt);
     move(now, dt);
     camera(now, dt);
     audio.follow();
-    paintThings(now, dt);
-    const w = box.clientWidth, h = box.clientHeight;
+    const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
+    field.updateFrustum(w, h);
     if (night) darkness();
+    paintThings(now, dt);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
     field.render(dt, !spectating && !!ahead.me && !outside(), w, h);
@@ -569,13 +588,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */
   function move(now: number, dt: number) {
     const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD);
+    if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
+    if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }
     for (const p of snap!.players) {
       const d = body(p.id);
       d.kick = Math.max(0, d.kick - dt * 7);
       if (d.load >= 0) { d.load += dt * 60 / G.GUNS[K.gunOf(p.f)].reload; if (d.load > 1) d.load = -1; }
       if (d.out >= 0) { d.out += dt; if (d.out > OUT_FOR) { d.out = -1; d.shown = false; } }
       if (p.id === myId && ahead.me) { ahead.at(clamp(acc / TICK, 0, 1), me); myself(d, p, ahead.me, dt); continue; }
-      const pa = a.v.players.find(q => q.id === p.id), pb = b.v.players.find(q => q.id === p.id);
+      const pa = aPlayers.get(p.id), pb = bPlayers.get(p.id);
       const q = pb?.p && (!pa?.p || pa.life !== pb.life) ? (f >= 1 || a === b ? pb : undefined) : pa?.p ? pa : pb?.p ? pb : undefined;
       if (!(p.f & K.ALIVE) && p.id === myId) { if (d.out < 0) d.shown = false; continue; }
       if (!q?.p) { if (d.out < 0) d.shown = false; continue; }
@@ -776,6 +797,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const p of snap!.players) {
       const d = body(p.id);
       if (!d.shown && d.out < 0 || fallen && p.id === chased && d.out >= 0) continue;
+      if (!field.inView(d.x, d.y + 1, d.z, 2.2)) continue;
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
@@ -792,10 +814,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (warm && other) { const y = d.y + (d.crouch > 0.5 ? 0.9 : 1.2); if (!sees(w, cam.x, cam.y, cam.z, d.x, y, d.z) && throughLeaves(w, cam.x, cam.y, cam.z, d.x, y, d.z)) fighter(field.ghosts.rig.reset().move(d.x, d.y, d.z).ry(d.yaw), pose); }
       // Under their gun, or on their chest while their hands are full.
       if (f & K.LIT) { r.m.set(LAMP); torch(r); t.light = LENS; r.box(0.09, 0.09, 0.02, '#fff6df', 0, 0, -0.16); }
-      const g = cast(w, d.x, d.y + 0.4, d.z, 0, -1, 0, 3.4);
-      if (g && d.out < 0) { const s = 1 - (g.dist - 0.4) / 3.4; field.shades.rig.reset().move(d.x, g.y + 0.012, d.z).ry(d.yaw).box(1.18 * s, 0.004, 0.94 * s, '#000'); }
+      if (d.out < 0) {
+        if (Math.abs(d.x - d.shX) + Math.abs(d.y - d.shY) + Math.abs(d.z - d.shZ) > 0.02) {
+          d.shX = d.x; d.shY = d.y; d.shZ = d.z;
+          const g = cast(w, d.x, d.y + 0.4, d.z, 0, -1, 0, 3.4);
+          d.shGy = g ? g.y : NaN; d.shD = g ? g.dist : 0;
+        }
+        if (d.shGy === d.shGy) { const s = 1 - (d.shD - 0.4) / 3.4; field.shades.rig.reset().move(d.x, d.shGy + 0.012, d.z).ry(d.yaw).box(1.18 * s, 0.004, 0.94 * s, '#000'); }
+      }
     }
-    if (fallen?.body) {
+    if (fallen?.body && field.inView(fallen.x, fallen.y + 1, fallen.z, 2.2)) {
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
       pose.peer = false; pose.c = d.c; pose.team = d.team; pose.outfit = d.outfit; pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE;
@@ -807,6 +835,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (b.spent) continue;
       b.age += dt;
       const u = Math.max(0, 1 - b.age / (b.by === myId ? 0.11 : 0.22)), x = mix(b.px, b.ball.x, k) + b.dx * u, y = mix(b.py, b.ball.y, k) + b.dy * u, z = mix(b.pz, b.ball.z, k) + b.dz * u;
+      if (!field.inView(x, y, z, 0.9)) continue;
       t.light = y < -0.4 ? DIM : AIR;
       // The sniper's is drawn out along its way, or it would be gone before it was seen.
       if (b.gun === G.SNIPER) { const { vx, vy, vz } = b.ball; r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz))).box(0.1, 0.1, 0.8, b.c); }
@@ -820,13 +849,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (d.at > d.life) continue;
       d.vy -= 11 * dt;
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
-      const s = d.s * Math.min(1, (d.life - d.at) / 0.15);
-      r.reset().move(d.x, d.y, d.z).box(s, s, s, d.c);
+      if (field.inView(d.x, d.y, d.z, 0.25)) {
+        const s = d.s * Math.min(1, (d.life - d.at) / 0.15);
+        r.reset().move(d.x, d.y, d.z).box(s, s, s, d.c);
+      }
       drops[n++] = d;
     }
     drops.length = n;
     t.light = AIR;
     for (const f of w.flags) {
+      if (!field.inView(f.x, f.y + 2, f.z, 3)) continue;
       const by = f.hill && snap!.hill ? snap!.hill.by : null, team = f.hill ? (by !== null && teams() ? by : -1) : f.c === G.TEAM_COLORS[0] ? 0 : f.c === G.TEAM_COLORS[1] ? 1 : -1;
       const c = !f.hill ? f.c : by === null ? f.c : teams() ? G.TEAM_COLORS[by] : colorOf(player(by));
       cloth(r.reset().move(f.x, f.y, f.z), c, team, still() ? 0 : now + f.x);
@@ -863,11 +895,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const t = field.things, r = t.rig, { a, b, f } = past.at(now, G.BEHIND), lit = (x: number, y: number, z: number) => { field.light(x, y, z, scratch); t.light = scratch; };
     for (const p of b.v.nades ?? []) {
       const q = a.v.nades?.find(o => o.id === p.id) ?? p, x = mix(q.p[0], p.p[0], f), y = mix(q.p[1], p.p[1], f), z = mix(q.p[2], p.p[2], f);
+      if (!field.inView(x, y + 0.1, z, 0.5)) continue;
       t.light = AIR;
       grenade(r.reset().move(x, y + 0.08, z).ry(now * 5 + p.id).rx(now * 7), ballColor(p.by));
     }
     for (const p of b.v.sentries ?? []) {
       const q = a.v.sentries?.find(o => o.id === p.id) ?? p, [x, y, z] = p.p;
+      if (!field.inView(x, y + 0.6, z, 1.4)) continue;
       lit(x, y + 0.8, z);
       if (p.end && Math.sin(now * 14) > 0.3) t.light = GLOW;
       if (peers()) t.light = HOT;

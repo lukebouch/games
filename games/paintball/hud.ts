@@ -157,12 +157,17 @@ export class Hud {
   private lenses = el('div', 'pb-lenses', el('b', ''), el('i', ''));
   /** The hill's marker, or one for each flag. */
   private marks = [0, 1].map(() => el('div', 'pb-mark', el('i', ''), el('span', '')));
-  private tags = new Map<number, HTMLElement>();
+  private tags = new Map<number, { el: HTMLElement; key: string; hidden: boolean; faint: boolean; tx: number; ty: number }>();
   private tagBox = el('div', 'pb-tags');
   private splash = document.createElement('canvas');
   private lines: Line[] = [];
+  private feedDirty = true; private noteShown = false;
   private made = 0; private noteAt = -9;
   private people: () => readonly Person[];
+  private peopleRef: readonly Person[] | null = null;
+  private peopleNames = new Map<number, string>();
+  private lastV: K.View | null = null; private lastOwn: K.Own | null = null; private lastStateKey = '';
+  private lastCross = ''; private lastAmmoKey = '';
 
   private signal: AbortSignal;
   private myId: number;
@@ -204,15 +209,26 @@ export class Hud {
   private list: readonly K.PlayerView[] | null = null;
   /** Robots' names come with the view. */
   know(v: K.View) { if (this.list === v.players) return; this.list = v.players; for (const p of v.players) if (p.bot) this.robots.set(p.id, p.bot); }
-  name(id: number) { return this.robots.get(id) ?? this.people().find(p => p.id === id)?.name ?? 'Someone'; }
+  name(id: number) {
+    const r = this.robots.get(id);
+    if (r !== undefined) return r;
+    const p = this.people();
+    if (p !== this.peopleRef) {
+      this.peopleRef = p;
+      this.peopleNames.clear();
+      for (const q of p) this.peopleNames.set(q.id, q.name);
+    }
+    return this.peopleNames.get(id) ?? 'Someone';
+  }
   private who(v: K.View, id: number): Who { const p = v.players.find(q => q.id === id); return { name: this.name(id), team: p?.team ?? -1, color: colorOf(p) }; }
   splat(v: K.View, s: K.Splat, now: number) {
     this.lines.push({ key: this.made++, me: s.by === this.myId || s.on === this.myId, by: this.who(v, s.by), on: s.by === s.on ? null : this.who(v, s.on), ring: !!s.ring, x: now + 6 });
     if (this.lines.length > 5) this.lines.shift();
+    this.feedDirty = true;
   }
-  clearFeed() { this.lines = []; }
+  clearFeed() { this.lines = []; this.feedDirty = true; }
   hit(kind: 'out' | 'safe') { this.cross.className = 'pb-cross'; replay(this.cross, kind); }
-  say(s: string, now: number) { this.note.show(s); this.noteAt = now; }
+  say(s: string, now: number) { this.note.show(s); this.noteAt = now; this.noteShown = true; }
   /** Paint all over your mask. */
   mask(c: string, seed: number) {
     const cv = this.splash, W = 64, H = 36, g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off');
@@ -234,20 +250,17 @@ export class Hud {
   wipe() { if (!this.splash.hidden) { this.splash.className = 'pb-splash off'; } }
 
   update(s: State) {
-    const { v, own, now } = s, me = v.players.find(p => p.id === s.myId), teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
-    while (this.lines.length && this.lines[0].x < now) this.lines.shift();
-    this.feed.show(this.lines);
-    if (now - this.noteAt > 1.6) this.note.show(null);
-    // Scores, yours on the left.
-    const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = ranked(v.players, p => p.score), first = me ?? solo[0];
-    const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
-      : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
-    this.status.show(this.line(s, me) || null);
-    // Your own things.
+    const { v, own, now } = s;
+    while (this.lines.length && this.lines[0].x < now) { this.lines.shift(); this.feedDirty = true; }
+    if (this.feedDirty) { this.feedDirty = false; this.feed.show(this.lines); }
+    if (this.noteShown && now - this.noteAt > 1.6) { this.noteShown = false; this.note.show(null); }
+    // Your own per-frame elements.
     const mine = !s.spectating && s.alive && v.phase !== 'over';
     show(this.cross, mine && !s.thermal && !!s.aim);
-    if (s.aim) this.cross.style.transform = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
+    if (s.aim) {
+      const tr = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
+      if (tr !== this.lastCross) { this.lastCross = tr; this.cross.style.transform = tr; }
+    }
     show(this.lenses, mine && s.thermal);
     if (s.heat) { css(this.lenses, '--hl', s.heat[0].toFixed(2)); css(this.lenses, '--hr', s.heat[1].toFixed(2)); }
     this.wide += (s.gap - this.wide) * 0.4;
@@ -255,15 +268,32 @@ export class Hud {
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
     show(this.ammo, mine);
     show(this.scope, mine && s.scoped); this.root.classList.toggle('scoped', mine && s.scoped);
+    this.root.classList.toggle('cam', s.cam);
+    const me = v.players.find(p => p.id === s.myId);
     if (mine) {
-      css(this.ammo, '--c', colorOf(me));
-      // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
-      const g = G.GUNS[s.gun], k = Math.min(g.hopper, this.cells.length);
-      const n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * k) : Math.ceil(s.ammo / g.hopper * k);
-      this.cells.forEach((e, i) => { show(e, i < k); const on = i < n;if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
-      text(this.count, s.reload > 0 ? '…' : String(s.ammo));
-      this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
+      const ak = `${s.gun}|${s.ammo}|${s.reload}|${colorOf(me)}`;
+      if (ak !== this.lastAmmoKey) {
+        this.lastAmmoKey = ak;
+        css(this.ammo, '--c', colorOf(me));
+        // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
+        const g = G.GUNS[s.gun], k = Math.min(g.hopper, this.cells.length);
+        const n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * k) : Math.ceil(s.ammo / g.hopper * k);
+        this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
+        text(this.count, s.reload > 0 ? '…' : String(s.ammo));
+        this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
+      }
     }
+    // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
+    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
+    this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
+    const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
+    // Scores, yours on the left.
+    const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.score), first = me ?? solo[0];
+    const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
+      : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
+    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
+    this.status.show(this.line(s, me) || null);
     this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
@@ -286,7 +316,6 @@ export class Hud {
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
     this.board.show(s.scores && v.phase !== 'over' ? this.rows(s) : null);
     this.end.show(v.phase === 'over' ? this.ending(s, me) : null);
-    this.root.classList.toggle('cam', s.cam);
   }
   private line(s: State, me: K.PlayerView | undefined): string {
     const { v } = s;
@@ -358,14 +387,16 @@ export class Hud {
   startTags() { this.used.clear(); }
   tag(p: K.PlayerView, x: number, y: number, faint: boolean, mate: boolean) {
     let t = this.tags.get(p.id);
-    if (!t) { t = el('span', ''); this.tagBox.append(t); this.tags.set(p.id, t); }
+    if (!t) { const node = el('span', ''); this.tagBox.append(node); this.tags.set(p.id, t = { el: node, key: '', hidden: false, faint: false, tx: NaN, ty: NaN }); }
     this.used.add(p.id);
-    const key = `${this.name(p.id)}|${p.team}|${p.color}|${mate}`;
-    if (t.dataset.k !== key) { t.dataset.k = key; t.replaceChildren(...(p.team >= 0 ? [badge(p.team)] : []), this.name(p.id)); t.style.setProperty('--c', colorOf(p)); t.style.color = tint(colorOf(p)); t.className = mate ? 'mate' : ''; }
-    t.hidden = false; t.style.opacity = faint ? '0.45' : '1';
-    t.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    const nm = this.name(p.id), key = `${nm}|${p.team}|${p.color}|${mate}`;
+    if (t.key !== key) { t.key = key; t.el.replaceChildren(...(p.team >= 0 ? [badge(p.team)] : []), nm); t.el.style.setProperty('--c', colorOf(p)); t.el.style.color = tint(colorOf(p)); t.el.className = mate ? 'mate' : ''; }
+    if (t.hidden) { t.hidden = false; t.el.hidden = false; }
+    if (t.faint !== faint) { t.faint = faint; t.el.style.opacity = faint ? '0.45' : '1'; }
+    const tx = Math.round(x * 10), ty = Math.round(y * 10);
+    if (tx !== t.tx || ty !== t.ty) { t.tx = tx; t.ty = ty; t.el.style.transform = `translate(${(tx / 10).toFixed(1)}px,${(ty / 10).toFixed(1)}px) translate(-50%,-100%)`; }
   }
-  endTags() { for (const [id, t] of this.tags) if (!this.used.has(id)) show(t, false); }
+  endTags() { for (const [id, t] of this.tags) if (!this.used.has(id) && !t.hidden) { t.hidden = true; t.el.hidden = true; } }
 }
 const dark = (c: string) => { const n = parseInt(c.slice(1), 16); return (n >> 16 & 255) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 < 165; };
 /** Light enough to read on the dark panels. */

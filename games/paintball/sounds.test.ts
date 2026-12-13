@@ -33,24 +33,53 @@ test('a near miss belongs to one segment, even when a fast ball crosses between 
 
 function tones(sound: S.Sound) {
   const notes: Parameters<AudioKit['tone']>[0][] = [];
-  sound({ t: 0, tone: (note: typeof notes[number]) => notes.push(note), hiss() {} } as unknown as AudioKit);
+  const out = { context: { createGain: () => ({ gain: { value: 1 }, connect() {} }) } };
+  sound({ t: 0, out, tone: (note: typeof notes[number]) => notes.push(note), hiss() {} } as unknown as AudioKit);
   return notes;
 }
 
-test('each marker varies in pitch and length while keeping its own attack and low end', t => {
+test('rifle and sentry share rotating takes, with a lighter pistol and a long sniper echo', () => {
+  const out = { context: {
+    createBuffer(_channels: number, length: number, rate: number) {
+      const data = new Float32Array(length);
+      return { duration: length / rate, copyToChannel: (samples: Float32Array) => data.set(samples), getChannelData: () => data };
+    },
+  } };
+  const takes = (sound: S.Sound, repeat = sound) => {
+    const played: AudioBuffer[] = [];
+    const sample: AudioKit['sample'] = (buffer, at, dest) => {
+      assert.equal(at, 1.5);
+      assert.equal(dest, out);
+      played.push(buffer);
+    };
+    const kit = { t: 1.5, out, sample } as unknown as AudioKit;
+    for (let i = 0; i < 4; i++) sound(kit);
+    repeat(kit);
+    assert.equal(played.length, 5);
+    assert.equal(played[0], played[4]);
+    const energy = played.map(buffer => {
+      const data = buffer.getChannelData(0);
+      const peak = data.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+      assert.ok(peak > 0.1 && peak < 1);
+      assert.ok(Math.abs(data[data.length - 1]) < 0.001);
+      return data.reduce((sum, x) => sum + x * x, 0);
+    });
+    assert.equal(new Set(energy).size, 4);
+    return { energy, lengths: played.map(buffer => buffer.duration) };
+  };
+  const rifle = takes(S.shot, S.sentry), pistol = takes(S.pop), sniper = takes(S.snipe);
+  assert.ok(Math.max(...pistol.energy) < Math.min(...rifle.energy));
+  assert.ok(Math.max(...rifle.lengths) < Math.min(...sniper.lengths));
+});
+
+test('machine gun varies in pitch and length while keeping its low end', t => {
   let roll = 0;
   t.mock.method(Math, 'random', () => roll);
-  const attacks = new Set<number>();
-  for (const sound of [S.shot, S.snipe, S.rattle, S.pop, S.sentry]) {
-    roll = 0;
-    const low = tones(sound);
-    roll = 0.999;
-    const high = tones(sound);
-    attacks.add(low[0].from);
-    assert.ok(low[0].from < high[0].from && low[0].len < high[0].len);
-    assert.ok(high.some(note => note.to && note.to < 80));
-  }
-  assert.equal(attacks.size, 5);
+  const low = tones(S.rattle);
+  roll = 0.999;
+  const high = tones(S.rattle);
+  assert.ok(low[0].from < high[0].from && low[0].len < high[0].len);
+  assert.ok(high.some(note => note.to && note.to < 80));
 });
 
 test('the reload latch stays on time even with the fastest or slowest rattle', t => {

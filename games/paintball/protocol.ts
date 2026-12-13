@@ -101,7 +101,7 @@ export type Fate = 'splat' | 'ring' | 'away' | 'late';
 export type GameEvent = { id: number } & (
   /** A ball was fired by the control numbered `seq` of player `by`. Their own browser has already drawn it: match it up by `seq` and take on its id `b`. */
   | ({ e: 'shot' } & BallView)
-  /** Ball `b` hit the world and left paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
+  /** Ball `b` hit the world. Water splashes instead of keeping paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
   | ({ e: 'paint'; /** Part of a blast, which makes its own noise. */ quiet?: 1 } & Paint)
   | { e: 'toss'; by: number; at: Vec }
   /** A grenade went off. What it painted and hit have events of their own. */

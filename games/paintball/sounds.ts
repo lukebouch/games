@@ -120,6 +120,15 @@ export const ding: Sound = k => {
   splat(k);
   k.tone({ wave: 'sine', from: between(1150, 1350), t: k.t, len: 0.19, vol: 0.2, out: k.out });
 };
+export const splash: Sound = ({ t, out, hiss, noise, crunch, tone }) => {
+  tone({ wave: 'sine', from: between(160, 220), to: 58, t, len: 0.15, vol: 0.21, out });
+  hiss(crunch, t, 0.24, 0.34, out, ['bandpass', 640, 180]);
+  hiss(noise, t + 0.02, 0.42, 0.32, out, ['bandpass', 3200, 620]);
+  for (let i = 0; i < 4; i++) {
+    const f = between(350, 720);
+    tone({ wave: 'sine', from: f, to: f * 1.65, t: t + 0.08 * i + between(0.04, 0.1), len: 0.06, vol: 0.055, out });
+  }
+};
 export const land: Sound = ({ t, out, tone, hiss, crunch }) => {
   tone({ wave: 'triangle', from: between(118, 158), to: 53, t, len: 0.16, vol: 0.3, out });
   hiss(crunch, t + 0.009, between(0.09, 0.15), 0.17, out, ['lowpass', 1350, 290]);

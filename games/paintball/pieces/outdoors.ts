@@ -147,10 +147,14 @@ piece('Terrain and water', 'ground', 'Lake', { w: num(60, 16, 240, 2), d: num(40
 });
 /** Runs east along a line of points, which go from west to east. Every step of its bed is low enough to climb out by. */
 piece('Terrain and water', 'ground', 'Creek', { course: points([-10, 2], [-4, -2], [4, 2], [10, 0]), w: num(8, 6, 14, 2), bank: colour('#dcc088') }, (k, v) => {
-  const c = v.course, mid = (x: number) => { const i = Math.max(1, c.findIndex(p => p[0] >= x)), [x0, z0] = c[i - 1], [x1, z1] = c[i]; return Math.round(z0 + (z1 - z0) * (x - x0) / (x1 - x0)); };
-  for (let x = c[0][0]; x < c[c.length - 1][0]; x++) { const m = mid(x + 0.5); k.dig(x, m - v.w / 2, x + 1, m + v.w / 2, (_x, z) => -Math.min(1.3, 0.1 + (v.w / 2 + 0.5 - Math.abs(z + 0.5 - m)) * 0.4), v.bank); k.water(x, m - v.w / 2, x + 1, m + v.w / 2, -0.6); }
+  const c = v.course, mid = (x: number) => { const i = Math.max(1, c.findIndex(p => p[0] >= x)), [x0, z0] = c[i - 1], [x1, z1] = c[i]; return z0 + (z1 - z0) * (x - x0) / (x1 - x0); };
+  for (let x = c[0][0]; x < c[c.length - 1][0]; x++) {
+    const centre = mid(x + 0.5), m = Math.round(centre);
+    k.dig(x, m - v.w / 2, x + 1, m + v.w / 2, (_x, z) => -Math.min(1.3, 0.1 + (v.w / 2 + 0.5 - Math.abs(z + 0.5 - m)) * 0.4), v.bank);
+    k.water(x, m - v.w / 2, x + 1, m + v.w / 2, -0.6, [1, 0, centre - m]);
+  }
 });
-piece('Terrain and water', 'ground', 'Mill race', { l: num(10, 4, 40, 2) }, (k, v) => { k.dig(-1, -v.l / 2, 2, v.l / 2, (x, z) => Math.min(k.surface(x, z), x === 0 ? -0.9 : -0.5), '#dcc088'); k.water(-1, -v.l / 2, 2, v.l / 2, -0.35); });
+piece('Terrain and water', 'ground', 'Mill race', { l: num(10, 4, 40, 2) }, (k, v) => { k.dig(-1, -v.l / 2, 2, v.l / 2, (x, z) => Math.min(k.surface(x, z), x === 0 ? -0.9 : -0.5), '#dcc088'); k.water(-1, -v.l / 2, 2, v.l / 2, -0.35, [0, 1, 0]); });
 piece('Terrain and water', 'ground', 'Road or plaza', { w: num(12, 1, 200, 1), d: num(4, 1, 200, 1), c: colour('#d9bf85'), tiled: yes(false) }, (k, v) => { for (let x = 0; x < v.w; x++) for (let z = 0; z < v.d; z++) { const a = x - Math.floor(v.w / 2), b = z - Math.floor(v.d / 2); k.tint(a, b, a + 1, b + 1, v.tiled && (a >> 1) + (b >> 1) & 1 ? '#d8c9a4' : v.c); } });
 
 piece('Lights', 'ground', 'Ceiling lamp', { bright: num(6, 2, 12) }, (k, v) => k.lamp(0, 0, 0, v.bright), 2.6);

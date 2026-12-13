@@ -59,26 +59,29 @@ test('a wall splash stops at an opening and its drips stop at raised trim', () =
     const f = form(i);
     for (const [n, d] of f.drips.entries()) if (drips[n]) assert.ok(snap(1.95) + d.top - drips[n] * 1.22 - d.ball >= 1.399);
   }
-  assert.deepEqual(splash(w, deco, 0, [0, 2, 0.01], [1, 0, 0], false, 0.1).tiles, []);
-  const fleck = splash(w, deco, 0, [0, 1.3, -1], [1, 0, 0], false, 0.1).tiles;
+  assert.deepEqual(splash(w, deco, 0, [0, 2, 0.01], [1, 0, 0], 0.1).tiles, []);
+  const fleck = splash(w, deco, 0, [0, 1.3, -1], [1, 0, 0], 0.1).tiles;
   assert.equal(fleck.length, 1);
   assert.equal(fleck[0].p[0], 0.1);
 });
 
-test('level surfaces have no drips and floating paint stays inside the shore', () => {
+test('level surfaces have no drips and neither paint nor flecks stick to water', () => {
   const k = yard();
   k.dig(-3, -3, 0, 3, -1, '#aaa');
   k.water(-3, -3, 0, 3, -0.4);
   k.box(3, 1, 3, '#aaa', 2, 3, 0);
   const w = k.done(), deco = decoNear(w);
-  for (const [x, y, sign, water] of [[2, 0, 1, false], [2, 3, -1, false], [-0.1, -0.4, 1, true]] as const) {
-    const { tiles, drips } = splash(w, deco, 13, [x, y, 0], [0, sign, 0], water);
+  for (const [y, sign] of [[0, 1], [3, -1]]) {
+    const { tiles, drips } = splash(w, deco, 13, [2, y, 0], [0, sign, 0]);
     assert.ok(tiles.length);
     assert.deepEqual(drips, [0, 0]);
-    for (const t of tiles) {
-      assert.equal(t.p[1], y);
-      if (water) assert.ok(t.p[0] + t.w / 2 <= 0);
-    }
+    for (const t of tiles) assert.equal(t.p[1], y);
+  }
+  const bank = splash(w, deco, 13, [0, -0.65, 0], [-1, 0, 0]);
+  assert.equal(bank.water, -0.4);
+  assert.deepEqual(bank.tiles, []);
+  for (const y of [-0.4, -1]) for (const fleck of [0, 0.1]) {
+    assert.deepEqual(splash(w, deco, 13, [-1, y, 0], [0, 1, 0], fleck).tiles, []);
   }
 });
 

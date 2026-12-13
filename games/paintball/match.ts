@@ -11,7 +11,7 @@ import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, inZone, isLarge, sees, type World } from './world.ts';
+import { baseAt, inZone, isLarge, sees, waterOnFace, type World } from './world.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import './music.ts';
 import { read, type Input } from './wire.ts';
@@ -410,8 +410,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
   }
   private mark(paint: K.Paint, quiet = false) {
-    this.paint.push(paint); this.newPaint++;
-    if (this.paint.length > G.PAINT_KEPT) this.paint.shift();
+    // A water hit still reaches everyone now, but has no mark for someone joining later.
+    if (waterOnFace(this.world, paint.at, paint.n) === undefined) {
+      this.paint.push(paint); this.newPaint++;
+      if (this.paint.length > G.PAINT_KEPT) this.paint.shift();
+    }
     this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
   }
   private fly() {

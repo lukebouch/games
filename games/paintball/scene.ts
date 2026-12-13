@@ -1,16 +1,17 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Frustum, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
-import { countryOf, hash, type Country } from './land.ts';
+import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, snap, splash, vary, type Tile } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
-import { cast, groundAt, isLarge, wadeDepth, type Box, type World } from './world.ts';
+import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
 import { animate, Outdoors } from './scenery.ts';
 import { lighting, Quality } from './lighting.ts';
+import { pool, Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
 type Light = readonly [number, number, number, number] | Float32Array;
@@ -597,62 +598,29 @@ function patches(b: Baked, step: number, posOnly = false) {
   }
   return [...lists.values()].map(l => posOnly ? compactGround(b, l) : compact(b, l));
 }
-/** Lit like everything else, with square glints that drift. They go by place in the world, so one stretch runs on into the next. */
-function water(time: { value: number }) {
-  const m = lit(new MeshLambertMaterial({ color: '#ffffff' })), before = m.onBeforeCompile;
+/** The same sky, shadows, lamps and night vision as the banks. */
+function water(time: { value: number }, ripples: Ripples, sky: Color) {
+  const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shallows;\nvarying vec3 vWater;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = vec3(position.xz, shallows);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWater;
-uniform vec3 deep, shallow;
-uniform float time;
-float rnd(vec2 p) { p = mod(p, 400.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// Squares that come and go, each a little smaller than its place.
-float glints(vec2 p, float size, float few) {
-  p /= size;
-  vec2 c = floor(p), f = abs(p - c - 0.5);
-  float h = rnd(c), w = fwidth(p.x) + fwidth(p.y), on = smoothstep(few, few + 0.02, h) * (0.5 + 0.5 * sin(time * 0.9 + h * 628.0));
-  return on * (1.0 - smoothstep(0.4 - w * 0.5, 0.4 + w * 0.5, max(f.x, f.y))) * (1.0 - smoothstep(0.35, 1.2, w));
-}`).replace('#include <color_fragment>', `#include <color_fragment>
-vec2 vAt = vWater.xy;
-vec2 drift = time * vec2(0.22, 0.07);
-float tile = rnd(floor(vAt + 200.0 - drift * 0.5));
-float shore = smoothstep(0.0, 0.85, vWater.z + (tile - 0.5) * 0.12);
-float sky = 1.0 - abs(dot(normalize(vViewPosition), viewMatrix[1].xyz));
-diffuseColor.rgb = mix(deep, shallow, shore) * (0.93 + 0.14 * tile);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.78, 0.95), sky * sky * 0.55);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.80, 0.95), glints(vAt + 200.0 - drift, 0.5, 0.72) * 0.6);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.97, 1.0), glints(vAt + 207.0 - drift * 1.7, 0.25, 0.94) * 0.75);`);
+    s.uniforms.skyColour = { value: sky };
+    s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+${SWELL}
+attribute float shallows;
+attribute vec4 channel;
+varying vec4 vWater;
+varying vec3 vChannel;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed.y += swell(position.xz) * channel.w;
+vWater = vec4(transformed, shallows);
+vChannel = channel.xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WATER_PARS)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + WATER_LIGHT)
+      .replace('#include <opaque_fragment>', `outgoingLight += reflectedLight.directDiffuse * sparkle * 3.5;
+#include <opaque_fragment>`);
   };
   return m;
-}
-/** The surface of every stretch of water, in squares a metre wide lit at their corners. */
-function pool(w: World) {
-  const pos: number[] = [], idx: number[] = [], cells = new Map<string, number[]>(), at = new Map<string, number>();
-  for (const q of w.water) for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) {
-    const k = `${x},${z},${q.y}`;
-    if (cells.has(k)) continue;
-    const l = [0, 0, 0, 0];
-    lightAt(w, x + 0.5, q.y + 0.25, z + 0.5, l); cells.set(k, l);
-    const v = [[x, z], [x, z + 1], [x + 1, z + 1], [x + 1, z]].map(([a, b]) => { const j = `${a},${b},${q.y}`; let n = at.get(j); if (n === undefined) { at.set(j, n = pos.length / 3); pos.push(a, q.y, b); } return n; });
-    idx.push(v[0], v[1], v[2], v[0], v[2], v[3]);
-  }
-  const light = new Float32Array(pos.length * 4 / 3), nor = new Float32Array(pos.length), shallows = new Float32Array(pos.length / 3);
-  for (let i = 0; i < pos.length / 3; i++) {
-    const [x, y, z] = pos.slice(i * 3, i * 3 + 3), by = [[0, 0], [-1, 0], [0, -1], [-1, -1]].flatMap(([a, b]) => cells.get(`${x + a},${z + b},${y}`) ?? []), n = by.length / 4;
-    for (let k = 0; k < 4; k++) { for (let j = 0; j < n; j++) light[i * 4 + k] += by[j * 4 + k] / n; if (k < 3) light[i * 4 + k] *= 0.5; }
-    nor[i * 3 + 1] = 1;
-    // Average the depth of the four adjoining cells, counting dry banks as zero depth.
-    let depth = 0;
-    for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) depth += Math.max(0, y - groundAt(w, x + dx, z + dz));
-    shallows[i] = Math.max(0, 1 - depth / (4 * 0.7));
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('shallows', new BufferAttribute(shallows, 1));
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('light', new BufferAttribute(light, 4)); g.setIndex(idx);
-  return g;
 }
 /** Many boxes in one draw. Fill it again every frame. */
 class Boxes {
@@ -713,8 +681,8 @@ class Paintwork {
   private nor = new BufferAttribute(new Int8Array(SQUARES * 16), 4, true);
   private col = new BufferAttribute(new Uint16Array(SQUARES * 16), 4, true);
   private lights = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
-  // Where on the shape, how to draw it (0 a splash, 1 a splash on water, 2 a fleck) and the fleck's radius or how long the water takes to wash it away.
-  private local = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
+  // Where on the shape, and the fleck's radius (zero for a full splash).
+  private local = new BufferAttribute(new Float32Array(SQUARES * 12), 3);
   // Seed, birth time and the two drips' lengths.
   private shape = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
   private get all() { return [this.pos, this.nor, this.col, this.lights, this.local, this.shape]; }
@@ -732,13 +700,14 @@ class Paintwork {
       // Flat, so the seed comes through exactly.
       const decl = `#include <common>
 varying vec2 vAt;
-flat varying vec2 vKind;
+flat varying float vFleck;
 flat varying vec4 vShape;`;
       s.vertexShader = s.vertexShader.replace('#include <common>', decl + `
-attribute vec4 local, shape;
+attribute vec3 local;
+attribute vec4 shape;
 uniform float elapsed;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-vAt = local.xy; vKind = local.zw;
+vAt = local.xy; vFleck = local.z;
 vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`);
       // Big flat pixels with a darker outline and a fixed shine. Bright whatever lights it by day, dimmer by night.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + SHAPE + `
@@ -746,11 +715,11 @@ const float PX = ${PX};`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 float age = vShape.y;
 vec2 at = (floor(vAt / PX) + 0.5) * PX;
-vec2 found = vKind.x > 1.5 ? fleckAt(at, vKind.y, age)
-  : shapeAt(at, uint(vShape.x + 0.5), age, vShape.zw, vKind.x > 0.5 ? 1.0 - smoothstep(0.25, vKind.y, age) : 1.0);
+vec2 found = vFleck > 0.0 ? fleckAt(at, vFleck, age)
+  : shapeAt(at, uint(vShape.x + 0.5), age, vShape.zw);
 if (found.x >= 0.0) discard;
 // Flecks are too small for an edge.
-if (vKind.x < 1.5 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
+if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
 else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
         .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
 #include <opaque_fragment>`);
@@ -762,8 +731,7 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
   private used = 0;
   clear() { this.at = this.used = this.layer = this.elapsed.value = 0; this.geo.setDrawRange(0, 0); }
   begin() { this.from = this.at; this.layer = (this.layer + 1) % 24; }
-  /** `kind` is 0 for a splash, 1 for one on water and 2 for a fleck; `size` the fleck's radius or the seconds water takes to wash it away. */
-  tile({ p, w, h }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, shape: readonly number[], kind: number, size: number) {
+  tile({ p, w, h }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, shape: readonly number[], radius: number) {
     const { ax, sign, u, v } = face, flip = (sign > 0) !== (ax === 2);
     const off = 0.006 + this.layer * 0.0007, P = this.pos.array as Float32Array;
     for (let i = 0; i < 4; i++) {
@@ -773,7 +741,7 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
       P[o + ax] = p[ax] + sign * off; P[o + u] = p[u] + a; P[o + v] = p[v] + b;
       for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? sign * 127 : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
       (this.col.array as Uint16Array)[q + 3] = 65535;
-      this.local.setXYZW(j, p[u] + a - at[u], p[v] + b - at[v], kind, size);
+      this.local.setXYZ(j, p[u] + a - at[u], p[v] + b - at[v], radius);
       this.shape.setXYZW(j, shape[0], shape[1], shape[2], shape[3]);
       for (let k = 0; k < 4; k++) (this.lights.array as Uint8Array)[q + k] = Math.min(255, l[k] * (k < 3 ? 127 : 255));
     }
@@ -980,7 +948,9 @@ export class Field {
   private sky = new HemisphereLight();
   private paint = new Paintwork();
   private time = { value: 0 };
-  private ripples = water(this.time);
+  readonly ripples = new Ripples();
+  private bg = new Color();
+  private water = water(this.time, this.ripples, this.bg);
   private land: Mesh[] = [];
   private outdoors?: Outdoors;
   private wildlife = new Boxes(256, lit(new MeshLambertMaterial()));
@@ -991,7 +961,6 @@ export class Field {
   private fogCull: Mesh[] = [];
   private groundTex: DataTexture[] = [];
   private beams: Beams | null = null;
-  private bg = new Color();
   private frustum = new Frustum();
   private projScreen = new Matrix4();
   private testSphere = new Sphere();
@@ -1091,7 +1060,7 @@ export class Field {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
       m.position.set((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2); m.renderOrder = 2; this.extras.push(m);
     }
-    if (w.water.length) { const m = new Mesh(pool(w), this.ripples); m.receiveShadow = true; m.renderOrder = 1; this.extras.push(m); }
+    if (w.water.length) { const m = new Mesh(pool(w), this.water); m.receiveShadow = true; m.renderOrder = 1; this.extras.push(m); }
     const white = new MeshBasicMaterial({ color: night ? '#0d1220' : '#fff', fog: false });
     if (!w.backdrop.land || night) for (const q of w.backdrop.clouds) for (const [cw, dx, dy] of [[13, 0, 0], [7, 1, 2.6]]) {
       const m = new Mesh(new BoxGeometry(cw * q.k, 2.6 * q.k, 4), white), a = Math.atan2(q.x, q.z);
@@ -1122,7 +1091,7 @@ export class Field {
     if (w.lamps.length) this.extras.push(halos(w, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.sunlight();
-    this.paint.clear();
+    this.clearPaint();
   }
   private makeGround(g: GroundTex): GroundUniforms {
     const tex = new DataTexture(g.data, g.w, g.d, RGBAFormat);
@@ -1162,9 +1131,10 @@ export class Field {
     if (v.water) {
       const n = v.water.pos.length / 3, g = new BufferGeometry(), nor = new Int8Array(n * 4), light = new Uint8Array(n * 4);
       g.setAttribute('shallows', new BufferAttribute(new Float32Array(n), 1));
+      g.setAttribute('channel', new BufferAttribute(new Uint8Array(n * 4), 4));
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
-      const m = new Mesh(g, this.ripples); m.renderOrder = 1;
+      const m = new Mesh(g, this.water); m.renderOrder = 1;
       this.extras.push(m);
     }
   }
@@ -1258,36 +1228,36 @@ export class Field {
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = [];
     seen.castSpots.value = 0; seen.ownSpot.value = 0;
     const mats = new Set<Material>();
-    for (const m of [...this.land, ...this.extras]) { this.scene.remove(m); m.geometry.dispose(); if (m.material !== this.ripples) mats.add(m.material as Material); }
+    for (const m of [...this.land, ...this.extras]) { this.scene.remove(m); m.geometry.dispose(); if (m.material !== this.water) mats.add(m.material as Material); }
     for (const mat of mats) mat.dispose();
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
     this.outdoors = undefined; this.moving = []; this.land = []; this.extras = []; this.distant = []; this.country = null;
   }
-  clearPaint() { this.paint.clear(); }
+  clearPaint() { this.paint.clear(); this.ripples.count.value = 0; }
   private tmp = new Float32Array(4);
-  /** Leaves paint on whatever is there. */
+  /** Leaves paint on solid surfaces. Returns the waterline instead where there should be spray. */
   splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true, fleck = 0) {
     const w = this.world;
     if (!w) return;
-    if (this.country && this.country.out(at[0], at[2]) > 0.2 && this.country.block(at[0], at[2], 1)) return;
-    const depth = wadeDepth(w, at[0], at[1], at[2]);
-    if (depth) {
-      if (!fresh || still()) return;
-      at = [at[0], at[1] + depth, at[2]]; n = [0, 1, 0];
+    // The server treats everything beyond the fence as level ground. Here it can be open sea.
+    const land = this.country;
+    if (land && land.out(at[0], at[2]) > 0) {
+      const y = land.block(Math.floor(at[0]) + 0.5, Math.floor(at[2]) + 0.5, 1);
+      if (y < land.ground.water) return land.ground.water;
+      if (y) return;
     }
-    const { tiles, drips } = splash(w, this.deco, seed, at, n, !!depth, fleck);
-    if (!tiles.length) return;
+    const { tiles, drips, water } = splash(w, this.deco, seed, at, n, fleck);
+    if (!tiles.length) return water;
     lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
     const face = plane(n), born = fresh && !still() ? this.paint.elapsed.value : -5, key = seedOf(seed);
     // Flecks all share seed 0, so tell them apart by where they land.
     const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : key);
-    const kind = fleck ? 2 : depth ? 1 : 0, size = fleck ? fleck / 2 : depth ? 1.1 + 0.5 * hash(key, 0, 1) : 0;
     // Splash on the same grid of pixels as `splash` lays it.
     const centre = [...(fleck ? tiles[0].p : at)];
     centre[face.u] = snap(centre[face.u]); centre[face.v] = snap(centre[face.v]);
     this.paint.begin();
-    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, [key, born, drips[0], drips[1]], kind, size);
+    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, [key, born, drips[0], drips[1]], fleck / 2);
     this.paint.end();
   }
   /** Light where something is, for drawing it. */
@@ -1305,7 +1275,9 @@ export class Field {
     seen.detail.value = high ? seen.detail.value + (1 - seen.detail.value) * step : 0;
     this.paint.elapsed.value += dt;
     const calm = still();
-    if (!calm) {
+    if (calm) this.ripples.count.value = 0;
+    else {
+      this.ripples.advance(dt);
       this.time.value = (this.time.value + dt) % 6400;
       if (!saver) seen.drift.value += dt;
     }
@@ -1356,7 +1328,7 @@ export class Field {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.wildlife.dispose(); this.smoke.dispose();
-    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.ripples.dispose();
+    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.water.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();
   }

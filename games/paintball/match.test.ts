@@ -506,6 +506,24 @@ test('late joiners play at once on the smaller team, and know everything', () =>
   assert.deepEqual(m.viewFor(SPECTATOR), { ack: 0 });
 });
 
+test('a water hit reaches everyone live and only dry paint is kept for late joiners', () => {
+  const w = field(k => { k.dig(-5, -5, 5, 5, -1.3); k.water(-5, -5, 5, 5, -0.6); });
+  const { m, put, go } = setup(2, {}, w);
+  m.view();
+  for (const x of [0, 10]) {
+    put(1, x, 0, x ? 0 : -1.3);
+    go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } });
+    go({}, 8);
+    const hits = m.view().events.filter(e => e.e === 'paint');
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].at[1], x ? 0 : -1.3);
+  }
+  m.watch();
+  const saved = m.view().full!.paint;
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].at[1], 0);
+});
+
 test('the paint and feed that are kept have limits', () => {
   const { m, put, go } = setup(2);
   put(1, 0, 0);

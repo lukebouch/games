@@ -32,8 +32,8 @@ export const CAP = 0.35, BEDROCK = -8;
 export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; nx: number; nz: number };
 /** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */
 export type Lift = { x0: number; z0: number; x1: number; z1: number; stops: number[] };
-/** `y` is the surface. */
-export type Water = { x0: number; z0: number; x1: number; z1: number; y: number };
+/** Mean surface height. A channel also has a downstream axis and the sideways offset of its centre from the rounded bed. */
+export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number] };
 /** `night` is a lantern, lit only then. */
 export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean };
 /** The foot of a pole. The browser draws them. `hill` takes the holder's colour, the rest wear `c`. */
@@ -204,9 +204,21 @@ export function liftAt(w: World, x: number, y: number, z: number): Lift | null {
 }
 /** The stop nearest a height. */
 export const stopNear = (l: Lift, y: number) => l.stops.reduce((a, s) => Math.abs(s - y) < Math.abs(a - y) ? s : a);
-/** How deep the water is at these feet. Water is often strips side by side, so each takes in its near edges, leaving no dry line between them. */
+/** Half-open water strips leave no dry seams. Tunnels well below the bed stay dry. */
+const wet = (w: World, q: Water, x: number, y: number, z: number) =>
+  x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && y > q.y - 1.5 && groundAt(w, x, z) < q.y;
+/** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
+export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
+  let top: number | undefined;
+  for (const q of w.water) if (wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
+  return top;
+}
+/** Test just in front of a vertical face. A hit on the underwater side of a quay can land exactly on its dry column. */
+export const waterOnFace = (w: World, at: readonly number[], n: readonly number[]) =>
+  waterAt(w, at[0] + n[0] * 0.001, at[1], at[2] + n[2] * 0.001);
+/** How deep the water is at these feet. */
 export function wadeDepth(w: World, x: number, y: number, z: number): number {
-  for (const q of w.water) if (x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y < q.y && groundAt(w, x, z) < q.y && y > q.y - 1.5) return q.y - y;
+  for (const q of w.water) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
   return 0;
 }
 /** The base these feet are in, if any. */

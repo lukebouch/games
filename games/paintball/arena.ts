@@ -21,7 +21,8 @@ import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, overlaps, sees, segment, wadeDepth, type World } from './world.ts';
+import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type World } from './world.ts';
+import { waterEntry } from './water.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -297,9 +298,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (painted.has(p.b)) return;
     painted.add(p.b);
     if (painted.size > 2000) painted.clear();
-    const c = paintColor(snap!.mode, p.c);
-    field.splat(p.b, p.at, p.n, c, !restored);
-    if (!restored && !p.quiet) { sound(S.splat, p.at[0], p.at[1], p.at[2], 0.8); burst(p.at, p.n, c, 12); }
+    impact(p.b, p.at, p.n, paintColor(snap!.mode, p.c), restored, !!p.quiet);
+  }
+  /** Predicted and confirmed hits have the same effect. Water leaves no paint, even on a replay. */
+  function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
+    const surface = field.splat(seed, at, n, c, !restored);
+    if (restored || quiet) return;
+    if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
+    else { sound(S.splat, ...at, 0.8); burst(at, n, c, 12); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -402,10 +408,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     b.spent = true;
     if (!restored && hit === 'gone' && b.ball.t > 0) burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
     if (hit === 'gone' || hit.on !== null || !b.mine) return;
-    const at = [hit.x, hit.y, hit.z] as const, n = [hit.nx, hit.ny, hit.nz] as const;
-    field.splat(b.b || b.seq * 7 + 3, at, n, b.c, !restored);
-    sound(S.splat, hit.x, hit.y, hit.z, 0.8);
-    if (!restored) burst(at, n, b.c, 12);
+    impact(b.b || b.seq * 7 + 3, [hit.x, hit.y, hit.z], [hit.nx, hit.ny, hit.nz], b.c, restored);
   }
   const marks: P.Target[] = [];
   /** Where others are drawn. Only to guess whether our own ball hit the wall behind them. */
@@ -417,11 +420,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** `wide` is how many times further than a ball's the drops fly out to the sides. */
   function burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1, stain = true) {
     if (replaying()) return;
+    const surface = waterAt(world!, at[0], at[1], at[2]);
+    if (surface !== undefined) { splash(at[0], surface, at[2], Math.min(1, count / 30)); return; }
     const calm = still();
     if (calm) count = Math.min(count, 4);
     else if (saving()) count = Math.ceil(count / 2);
-    const depth = wadeDepth(world!, at[0], at[1], at[2]);
-    if (depth) n = [0, 1, 0];
     // A fan in the plane of the hit, with a little speed away from the surface.
     const yaw = Math.atan2(n[0], n[2]), x = Math.cos(yaw), z = -Math.sin(yaw);
     const horizontal = Math.hypot(n[0], n[2]), phase = Math.random() * Math.PI * 2;
@@ -430,13 +433,33 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const across = Math.cos(a) * speed, up = Math.sin(a) * speed, out = 0.6 + Math.random() * 2.2;
       const s = 0.035 + Math.random() ** 2 * 0.082;
       drops.push({
-        x: at[0] + n[0] * 0.06, y: at[1] + depth + n[1] * 0.06, z: at[2] + n[2] * 0.06,
+        x: at[0] + n[0] * 0.06, y: at[1] + n[1] * 0.06, z: at[2] + n[2] * 0.06,
         vx: n[0] * out + x * across + z * n[1] * up, vy: n[1] * out + horizontal * up + 0.85,
         vz: n[2] * out + z * across - x * n[1] * up,
         s, at: 0, life: 0.36 + 4.5 * s, c, stain: stain && !calm && s > 0.075,
       });
     }
     if (drops.length > 260) drops.splice(0, drops.length - 260);
+  }
+
+  /** A crown of short jets and a few faster beads. Reuse the paint spray batch, without staining. */
+  function splash(x: number, y: number, z: number, strength: number) {
+    if (replaying()) return;
+    sound(S.splash, x, y, z, strength);
+    if (still() || (cam.x - x) ** 2 + (cam.z - z) ** 2 > 80 ** 2) return;
+    field.ripples.add(x, z, strength);
+    const phase = Math.random() * Math.PI * 2, count = Math.ceil(strength * (saving() ? 14 : 28));
+    for (let i = 0; i < count; i++) {
+      const a = phase + i * 2.4, speed = strength * (1.3 + Math.random() * 2.1);
+      const vy = (2.8 + Math.random() * 2.7) * strength, s = (0.055 + Math.random() * 0.085) * strength;
+      drops.push({ x, y: y + 0.05, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, vy,
+        s, at: 0, life: vy / 6, c: i % 3 ? '#d6faff' : '#74d8f8', stain: false });
+    }
+    if (drops.length > 260) drops.splice(0, drops.length - 260);
+  }
+  function enter(x: number, y: number, z: number, before: number, dt: number, stepping: boolean) {
+    const hit = waterEntry(world!, x, y, z, before, dt, stepping);
+    if (hit) splash(x, hit.surface, z, hit.strength);
   }
 
   // ---- every tick ----
@@ -469,10 +492,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!could && m.reload > 0) tell(S.reload(G.GUNS[m.gun].reload * TICK), 0.16, 0.9);
     if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty, 0.16); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
+    enter(m.x, m.y, m.z, y, TICK, wasGround && m.ground);
     // Steps are climbed smoothly.
     const rise = m.y - y;
     if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
-    if (!wasGround && m.ground && fallV < -5) { sound(S.land, m.x, m.y, m.z); if (!still()) dip -= Math.min(0.16, -fallV * 0.012); }
+    if (!wasGround && m.ground && fallV < -5) {
+      if (waterAt(world, m.x, m.y, m.z) === undefined) sound(S.land, m.x, m.y, m.z);
+      if (!still()) dip -= Math.min(0.16, -fallV * 0.012);
+    }
     if (!m.ground) fallV = vy;
     wasGround = m.ground;
     const v = Math.hypot(m.vx, m.vz);
@@ -480,6 +507,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       stepped += (m.climb ? Math.abs(m.vy) : v) * TICK;
       if (stepped > (m.crouch ? 1.6 : 2.3)) {
         stepped = 0;
+        if (m.wade && !still()) field.ripples.add(m.x, m.z, 0.24);
         if (!m.crouch) {
           footSide *= -1;
           if (outside()) sound(S.foot(m.wade), m.x, m.y, m.z, 0.8);
@@ -620,13 +648,17 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p, nx = mix(x, to[0], f), ny = mix(y, to[1], f), nz = mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
+      else enter(nx, ny, nz, d.y, dt, !!(q.f & d.f & K.GROUNDED));
       const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
       const speed = Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
-      if (speed > 4 && !(q.f & K.CROUCHED) && Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) sound(S.foot(!!(q.f & K.WADING)), nx, ny, nz, 0.5);
+      if (Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) {
+        if (speed > 4 && !(q.f & K.CROUCHED)) sound(S.foot(!!(q.f & K.WADING)), nx, ny, nz, 0.5);
+        if (q.f & K.WADING && q.f & K.GROUNDED && !still() && field.inView(nx, ny, nz, 2)) field.ripples.add(nx, nz, 0.24);
+      }
       d.crouch += ((q.f & K.CROUCHED ? 1 : 0) - d.crouch) * Math.min(1, dt * 14);
       d.yaw = jump ? yaw : yaw + turn(to[3] - yaw) * f; d.pitch = mix(pitch, to[4], f);
       d.x = nx; d.y = ny; d.z = nz; d.f = q.f; d.life = q.life; d.shown = true;

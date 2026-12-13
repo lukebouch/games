@@ -5,6 +5,7 @@ import { GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { bake, type Baked } from '../bake.ts';
 import { byDay } from '../night.ts';
 import { Field } from '../scene.ts';
+import { pool } from '../water.ts';
 import { indexWorld, type World } from '../world.ts';
 import { worldOf } from './index.ts';
 
@@ -73,24 +74,23 @@ function split(b: Baked) {
   };
   return { rest: geometry(rest), glow: [...glow].map(([key, idx]) => ({ colour: new Color(...key.split(',').map(x => +x / 65535)), geometry: geometry(idx) })) };
 }
-/** Flat water, as the light from the sky catches it. */
-const WATER = new MeshPhysicalMaterial({ roughness: 0.06, metalness: 0, ior: 1.33 });
+const WATER = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, ior: 1.33 });
 function pools(w: World, b: ReturnType<typeof baked>) {
-  const pos: number[] = [], idx: number[] = [];
-  for (const q of w.water) {
-    const n = pos.length / 3;
-    pos.push(q.x0, q.y, q.z0, q.x0, q.y, q.z1, q.x1, q.y, q.z1, q.x1, q.y, q.z0);
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  }
   const out: BufferGeometry[] = [];
-  const add = (p: Float32Array, i: Uint32Array) => {
-    if (!i.length) return;
+  if (w.water.length) out.push(pool(w, true));
+  if (b.vista.water) {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(p.length / 3 * 4).fill(1), 4)); g.setIndex(new BufferAttribute(i, 1)); g.computeVertexNormals();
+    g.setAttribute('position', new BufferAttribute(b.vista.water.pos, 3));
+    g.setIndex(new BufferAttribute(b.vista.water.idx, 1));
+    g.computeVertexNormals();
     out.push(g);
-  };
-  add(new Float32Array(pos), new Uint32Array(idx));
-  if (b.vista.water) add(b.vista.water.pos, b.vista.water.idx);
+  }
+  const deep = new Color(w.palette.deep), shallow = new Color(w.palette.shallow), c = new Color();
+  for (const g of out) {
+    const shore = g.getAttribute('shallows'), col = new Float32Array(g.getAttribute('position').count * 4).fill(1);
+    for (let i = 0; i < col.length / 4; i++) c.copy(deep).lerp(shallow, shore?.getX(i) ?? 0).toArray(col, i * 4);
+    g.setAttribute('color', new BufferAttribute(col, 4));
+  }
   return out;
 }
 
@@ -115,7 +115,6 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
     scene.add(new Mesh(rest, land));
     for (const g of glow) scene.add(new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })));
   }
-  WATER.color.set(p.deep);
   for (const g of pools(w, b)) scene.add(new Mesh(g, WATER));
   // As bright as the game's sun, and its sky as bright as the game's sky light: 3.7 and 1.95 over pi.
   const sun = new DirectionalLight(p.sun, 3.7);

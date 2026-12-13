@@ -248,7 +248,11 @@ export class Kit {
     this.roof(x0, z0, x1, z1, top, lining);
     if (lamp) this.lamp((x0 + x1) / 2, (top ?? Math.min(0, this.surface((x0 + x1) / 2, (z0 + z1) / 2))) - 0.6, (z0 + z1) / 2);
   }
-  water(x0: number, z0: number, x1: number, z1: number, y: number) { this.waters.push({ x0, z0, x1, z1, y }); }
+  water(x0: number, z0: number, x1: number, z1: number, y: number, flow?: Water['flow']) {
+    const q: Water = { x0, z0, x1, z1, y };
+    if (flow) q.flow = [...spin(flow[0], flow[1], this.frame?.turn ?? 0), flow[2]];
+    this.waters.push(q);
+  }
 
   // ---- Getting about
 

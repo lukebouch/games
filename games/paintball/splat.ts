@@ -3,7 +3,7 @@
 // The shape is drawn on squares laid over the surface. Each square works out the shape for itself on the graphics card, from the seed,
 // so `form` here and `SHAPE` below must agree. The squares only say where there is room for paint.
 import { inside } from './bake.ts';
-import { wadeDepth, type Box, type World } from './world.ts';
+import { waterOnFace, type Box, type World } from './world.ts';
 
 type Deco = (x: number, z: number) => Box[];
 type Point = [number, number, number];
@@ -14,7 +14,7 @@ export function plane(n: readonly number[]) {
 }
 export type Tile = { p: Point; w: number; h: number };
 /** Where paint can go, and how far each of the two drips runs (0 for none). */
-export type Mark = { tiles: Tile[]; drips: [number, number] };
+export type Mark = { tiles: Tile[]; drips: [number, number]; water?: number };
 
 /** The same number from the same seed and index here and on the graphics card. */
 export function roll(seed: number, i: number) {
@@ -124,24 +124,19 @@ function biggest(f: Form, x: number, y: number) {
 }
 
 /** Check all four corners and move the square out onto any trim that covers it. */
-function place(w: World, deco: Deco, face: ReturnType<typeof plane>, p: Point, size: number, water: boolean) {
+function place(w: World, deco: Deco, face: ReturnType<typeof plane>, p: Point, size: number) {
   const { ax, sign, u, v } = face, e = size * 0.49, at = p[ax];
   for (let i = 0; i < 4; i++) {
     const a = i & 1 ? e : -e, b = i & 2 ? e : -e;
     p[u] += a; p[v] += b;
     if (Math.abs(p[0]) > w.w / 2 || Math.abs(p[2]) > w.d / 2) return false;
-    if (water) {
-      if (!wadeDepth(w, p[0], at - 0.01, p[2]) || inside(w, ...p)) return false;
-    } else {
-      p[ax] = at - sign * 0.02;
-      if (!inside(w, ...p)) return false;
-      p[ax] = at + sign * 0.02;
-      if (inside(w, ...p)) return false;
-      p[ax] = at;
-    }
+    p[ax] = at - sign * 0.02;
+    if (!inside(w, ...p)) return false;
+    p[ax] = at + sign * 0.02;
+    if (inside(w, ...p)) return false;
+    p[ax] = at;
     p[u] -= a; p[v] -= b;
   }
-  if (water) return true;
   for (const b of deco(p[0], p[2])) {
     const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
     if (p[u] < lo[u] - e || p[u] > hi[u] + e || p[v] < lo[v] - e || p[v] > hi[v] + e) continue;
@@ -160,14 +155,16 @@ export const CELL = 2 * PX;
 /** On the grid of pixels. */
 export const snap = (x: number) => Math.round(x / PX) * PX;
 /** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single square drop of that size. */
-export function splash(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], water = false, fleck = 0): Mark {
+export function splash(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck = 0): Mark {
+  const water = waterOnFace(w, hit, n);
+  if (water !== undefined) return { water, tiles: [], drips: [0, 0] };
   const face = plane(n), { ax, u, v } = face, at = [...hit];
   at[u] = snap(at[u]); at[v] = snap(at[v]);
   const tiles: Tile[] = [], none: Mark = { tiles, drips: [0, 0] };
   const point = (x: number, y: number, size: number) => {
     const p: Point = [at[0], at[1], at[2]];
     p[u] += x; p[v] += y;
-    return place(w, deco, face, p, size, water) ? p : null;
+    return place(w, deco, face, p, size) ? p : null;
   };
   if (fleck) {
     // Pixels count when their middle is inside, so two by two covers any fleck a ball throws.
@@ -192,7 +189,7 @@ export function splash(w: World, deco: Deco, seed: number, hit: readonly number[
   }
   const drips: [number, number] = [0, 0];
   // Follow the wall down, the full width of the drip. Stop at the first gap, ledge or change of trim.
-  if (ax !== 1 && !water) f.drips.forEach((d, k) => {
+  if (ax !== 1) f.drips.forEach((d, k) => {
     if (!d.on) return;
     const i0 = Math.round((d.x - d.ball) / s), i1 = Math.round((d.x + d.ball) / s), j0 = Math.round(d.top / s);
     const depth = cell(Math.round(d.x / s), j0)?.[ax];
@@ -248,11 +245,11 @@ float pop(float t, float a, float b) { return t <= 0.0 ? 0.0 : 1.0 - exp(-a * t)
 const float TAU = 6.2831853;
 const float BLEND = 0.04;
 // Distance to the edge, negative inside, and how far into the shine.
-vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
+vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips) {
   float R = 0.16 + 0.07 * roll(seed, 0u), ang = TAU * roll(seed, 1u);
   int n = 3 + int(floor(roll(seed, 2u) * 3.0));
   float fn = float(n);
-  float sc = pop(age, 23.0, 45.0) * shrink;
+  float sc = pop(age, 23.0, 45.0);
   float d = 1e3;
   if (sc > 0.0) {
     vec2 q = p / sc;
@@ -272,7 +269,7 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
   for (int j = 0; j < 5; j++) {
     if (j >= m) break;
     uint u = uint(j);
-    float s = pop(age - 0.008 - 0.01 * float(j), 26.0, 50.0) * shrink;
+    float s = pop(age - 0.008 - 0.01 * float(j), 26.0, 50.0);
     if (s <= 0.0) continue;
     float a = ang + TAU * (float(j % n) + 0.5 + 0.35 * (roll(seed, 21u + u) - 0.5)) / fn;
     float dist = R * (1.75 + 0.6 * roll(seed, 26u + u) + (j >= n ? 0.55 : 0.0));

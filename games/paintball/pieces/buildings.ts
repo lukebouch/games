@@ -103,7 +103,7 @@ piece('Building parts', 'ground', 'Brick chimney', { h: num(3.6, 1, 6) }, (k, v)
   k.off(0.9, v.h, 0.9, '#a9644c', 0, 0, 0);
   k.deco(1, 0.12, 1, '#834538', 0, v.h - 0.36, 0);
   k.deco(1.1, 0.25, 1.1, C.stone, 0, v.h - 0.1, 0);
-  k.deco(0.64, 0.04, 0.64, C.ink, 0, v.h + 0.14, 0);
+  k.deco(0.64, 0.04, 0.64, C.ink, 0, v.h + 0.14, 0, { emit: 'smoke' });
 });
 piece('Building parts', 'ground', 'Stovepipe', { h: num(3, 1, 6) }, (k, v) => { k.off(0.5, v.h, 0.5, IRON, 0, 0, 0); k.deco(0.8, 0.2, 0.8, C.ink, 0, v.h - 0.1, 0); });
 piece('Building parts', 'ground', 'Roof vent', {}, (k, v) => { k.off(1.2, 1, 1.2, C.steel, 0, 0, 0); k.deco(1.3, 0.12, 1.3, C.ink, 0, 1, 0); });
@@ -260,8 +260,8 @@ piece('Landmarks', 'ground', 'Plaza tower', { c: colour(C.stone), banner: colour
 });
 piece('Landmarks', 'ground', 'Mill', { walls: colour(C.cream) }, (k, v) => {
   k.house(0, 0, 10, 9, { fl: 2, r: 'flat', c: v.walls, w: [door(1.6), win(-2)], s: [door(-1), win(2.6)], e: [win(-2.4, 1.2)], n: [win(-3), win(3)], up: { w: [win(2.4)], s: [win(-2.6), win(2.6)], n: [win(-3)], e: [win(3, 1)] }, stair: 'e', inner: false, gaps: [['n', -3.9, 1.8], ['w', 0, 1.6]] }); k.lamp(0, 2.7, 0, 6); k.lamp(0, 5.6, 0, 5);
-  k.wheel(5.8, 1.6, 1, 2.1, 10); k.deco(1.7, 0.4, 0.4, C.trunk, 5.5, 1.4, 1);
-  for (const a of [-1, 1]) { k.deco(0.12, 3.2, 0.3, C.wood, 5.8 + a * 0.4, 0.1, 1, { rx: a * 0.6 }); k.deco(0.12, 0.3, 3.2, C.wood, 5.8 + a * 0.4, 1.5, 1, { rx: a * 0.2 }); }
+  k.wheel(5.8, 1.6, 1, 2.1, 10);
+  k.deco(1.7, 0.4, 0.4, C.trunk, 5.5, 1.4, 1);
   k.stairs(3.9, 0, -5.5, 1.8, 12, 'w', C.wood); k.box(1.8, 0.3, 1.8, C.wood, -3.9, 5.7, -5.5); k.rail('x', -3.9, 6, -6.3, 1.8); k.rail('z', -4.72, 6, -5.5, 1.5);
 });
 piece('Landmarks', 'ground', 'Crane', {}, k => {
@@ -270,4 +270,7 @@ piece('Landmarks', 'ground', 'Crane', {}, k => {
   for (const y of [2.5, 5, 7.5]) k.deco(0.86, 0.3, 0.86, C.ink, 5, y, 0);
 });
 piece('Landmarks', 'ground', 'Millstones', {}, k => { for (const y of [0, 0.45]) k.off(1.9, 0.4, 1.9, y ? C.stone : STONE, 0, y, 0); k.off(0.35, 1.95, 0.35, C.dark, 0, 0.85, 0); });
-piece('Landmarks', 'ground', 'Water wheel', { r: num(2.1, 1, 4) }, (k, v) => { k.wheel(0, v.r + 0.4, 0, v.r, 10); k.deco(1.4, 0.4, 0.4, C.trunk, 0, v.r + 0.2, 0); for (const r of [0, Math.PI / 3, -Math.PI / 3]) k.deco(0.2, v.r * 2, 0.2, C.wood, 0, 0.4, 0, { rx: r }); });
+piece('Landmarks', 'ground', 'Water wheel', { r: num(2.1, 1, 4) }, (k, v) => {
+  k.wheel(0, v.r + 0.4, 0, v.r, 10);
+  k.deco(1.4, 0.4, 0.4, C.trunk, 0, v.r + 0.2, 0);
+});

@@ -66,7 +66,7 @@ piece('Nature and rock', 'ground', 'Fir', { h: num(10, 6, 15) }, (k, { h }) => {
   k.off(w, h * 0.8 + 1, w, TIMBER, 0, -1, 0);
   for (const [i, c] of ['#2a5f45', '#2f6b46', '#387a4c', '#43875a'].entries()) {
     const d = (4.6 - i) * w;
-    k.off(d, h * 0.16, d, c, 0, h * (0.39 + i * 0.15), 0);
+    k.off(d, h * 0.16, d, c, 0, h * (0.39 + i * 0.15), 0, { breeze: 0.15 + i * 0.28 });
   }
 });
 
@@ -103,7 +103,7 @@ piece('Nature and rock', 'ground', 'Campfire', {}, k => {
   }
   for (const s of [-1, 1]) k.deco(1.3, 0.16, 0.2, '#673c2c', 0, 0.05, 0, { ry: s * 0.75 });
   for (const [x, z, h] of [[-0.27, 0, 0.46], [0.24, -0.09, 0.55], [0, 0.12, 0.75]]) {
-    k.deco(0.26, h, 0.27, '#ff6827', x, 0.14, z, { glow: true });
+    k.deco(0.26, h, 0.27, '#ff6827', x, 0.14, z, { glow: true, emit: x === 0 ? 'embers' : undefined });
     k.deco(0.28, h * 0.6, 0.29, '#ffbb33', x, 0.16, z, { glow: true });
   }
 });
@@ -113,6 +113,6 @@ piece('Nature and rock', 'ground', 'Wheat patch', {}, k => {
   for (let row = -1; row <= 1; row++) for (let i = -5; i <= 5; i++) {
     const x = i * 0.5, z = row * 0.65, y = k.surface(x, z), h = 0.19 + ((i + 5 + 3 * row) ** 2 % 5) * 0.035;
     k.deco(0.43, h, 0.26, '#c5993e', x, y, z);
-    k.deco(0.38, 0.15, 0.23, (i + row) % 2 ? '#f0c34c' : '#ffe084', x, y + h, z);
+    k.deco(0.38, 0.15, 0.23, (i + row) % 2 ? '#f0c34c' : '#ffe084', x, y + h, z, { breeze: 0.45 });
   }
 });

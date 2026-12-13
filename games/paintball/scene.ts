@@ -9,6 +9,7 @@ import { Rig, type Frame } from './rig.ts';
 import { cast, groundAt, isLarge, wadeDepth, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
+import { animate, Outdoors } from './scenery.ts';
 import { lighting, Quality } from './lighting.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
@@ -137,6 +138,17 @@ if (vision > 0.5) {
   };
   return m;
 }
+/** A gust travels across neighbouring crowns. The trunk and all hard surfaces stay put. */
+const BREEZE = `vec3 inWind(vec3 p) {
+  #ifndef GROUND_TEX
+    if (color.a < 1.0 && drift > 0.0) {
+      float wave = dot(p.xz, vec2(0.23, 0.11)) - drift * 1.8;
+      float gust = sin(wave) + 0.36 * sin(wave * 1.65 + p.y * 0.8 - drift);
+      p.xz += vec2(0.115, 0.047) * gust * (1.0 - color.a) * min(1.0, drift);
+    }
+  #endif
+  return p;
+}`;
 /** Lean vertex-lit material for static day geometry (identity transform, no spotlights, no night vision). Matches lit() + MeshLambertMaterial. */
 function dayStaticMat(opts: { bounce: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
@@ -185,8 +197,9 @@ varying vec3 vCol;
 #endif
 varying vec4 vView;
 const vec3 SKY_DIR = vec3(0.0, 0.87621591, -0.48191875);
+${BREEZE}
 void main() {
-  vec4 mvPos = viewMatrix * vec4(position, 1.0);
+  vec4 mvPos = viewMatrix * vec4(inWind(position), 1.0);
   gl_Position = projectionMatrix * mvPos;
   vView = vec4(cameraPosition - position, -mvPos.z);
   #ifdef GROUND_TEX
@@ -307,6 +320,7 @@ function nightStaticMat(opts: { shadows: boolean; doubleShadow?: boolean; ground
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
+  uniforms.drift = seen.drift;
   const mat = new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
     ...(opts.doubleShadow ? { shadowSide: DoubleSide } : {}),
@@ -317,7 +331,7 @@ attribute vec4 light;
 attribute vec4 color;
 #endif
 uniform vec3 sun;
-uniform float lamps;
+uniform float lamps, drift;
 uniform int castSpots;
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
 #include <shadowmap_pars_vertex>
@@ -334,8 +348,9 @@ varying vec3 vIndirect;
 varying vec3 vMoon;
 varying vec2 vLightMeta;
 #endif
+${BREEZE}
 void main() {
-  vec4 mvPos = viewMatrix * vec4(position, 1.0);
+  vec4 mvPos = viewMatrix * vec4(inWind(position), 1.0);
   gl_Position = projectionMatrix * mvPos;
   vMvPos = mvPos.xyz;
   #ifdef GROUND_TEX
@@ -506,7 +521,7 @@ function compact(b: Baked, indices: ArrayLike<number>) {
   const outIdx = new Uint32Array(count);
   for (let i = 0; i < count; i++) {
     const s = indices[i], s3 = s * 3, s4 = s * 4;
-    const key = `${Math.round(bp[s3] * 1000)},${Math.round(bp[s3 + 1] * 1000)},${Math.round(bp[s3 + 2] * 1000)},${bn[s4]},${bn[s4 + 1]},${bn[s4 + 2]},${bc[s4]},${bc[s4 + 1]},${bc[s4 + 2]},${bl[s4]},${bl[s4 + 1]},${bl[s4 + 2]},${bl[s4 + 3]}${bo ? `,${bo[s4]},${bo[s4 + 1]},${bo[s4 + 2]}` : ''}`;
+    const key = `${Math.round(bp[s3] * 1000)},${Math.round(bp[s3 + 1] * 1000)},${Math.round(bp[s3 + 2] * 1000)},${bn[s4]},${bn[s4 + 1]},${bn[s4 + 2]},${bc[s4]},${bc[s4 + 1]},${bc[s4 + 2]},${bc[s4 + 3]},${bl[s4]},${bl[s4 + 1]},${bl[s4 + 2]},${bl[s4 + 3]}${bo ? `,${bo[s4]},${bo[s4 + 1]},${bo[s4 + 2]}` : ''}`;
     let dst = remap.get(key);
     if (dst === undefined) { dst = uniq.length; remap.set(key, dst); uniq.push(s); }
     outIdx[i] = dst;
@@ -967,6 +982,10 @@ export class Field {
   private time = { value: 0 };
   private ripples = water(this.time);
   private land: Mesh[] = [];
+  private outdoors?: Outdoors;
+  private wildlife = new Boxes(256, lit(new MeshLambertMaterial()));
+  private smoke = new Boxes(64, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false })));
+  private moving: ((time: number) => void)[] = [];
   private extras: (Mesh | Points)[] = [];
   /** Static opaque meshes that can be distance-culled when completely hidden in night fog. */
   private fogCull: Mesh[] = [];
@@ -1008,7 +1027,8 @@ export class Field {
     this.hands = new Boxes(120, lit(new MeshLambertMaterial()));
     this.shades = new Boxes(40, contact());
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 3;
-    this.scene.add(this.things.mesh, this.shades.mesh, this.ghosts.mesh);
+    this.wildlife.mesh.receiveShadow = true;
+    this.scene.add(this.wildlife.mesh, this.smoke.mesh, this.things.mesh, this.shades.mesh, this.ghosts.mesh);
     this.wall.visible = false; this.wall.renderOrder = 2; this.scene.add(this.wall);
     this.near.add(this.nearSun, this.nearSky, this.hands.mesh);
     this.cam.rotation.order = this.nearCam.rotation.order = 'YXZ';
@@ -1017,6 +1037,7 @@ export class Field {
   setWorld(w: World, b: Shot, night = false, watching = false) {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
+    this.outdoors = new Outdoors(w, b.wheels);
     const span = Math.max(w.w, w.d);
     const step = Math.max(48, Math.ceil(span / 5));
     const gStep = Math.max(80, Math.ceil(span / 3));
@@ -1078,6 +1099,16 @@ export class Field {
     }
     this.country = countryOf(w);
     this.vista(b.vista, r, night);
+    const moving = [...b.wheels, ...b.vista.moving];
+    if (moving.length) {
+      const material = lit(new MeshLambertMaterial({ vertexColors: true }));
+      for (const part of moving) {
+        const m = new Mesh(shape(part), material);
+        m.receiveShadow = true;
+        this.moving.push(animate(m, part.motion));
+        this.extras.push(m);
+      }
+    }
     const horizon = new Color(night ? '#192648' : p.fog);
     this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night));
     if (night) this.distant.push(this.stars());
@@ -1154,7 +1185,10 @@ export class Field {
     }
     const cg = new BufferGeometry();
     cg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); cg.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); cg.setIndex(idx);
-    return new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: low, depthWrite: !low, opacity: low ? 0.46 : 1 }));
+    const m = new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: low, depthWrite: !low, opacity: low ? 0.46 : 1 }));
+    // Slowly turn the cloud banks at different speeds so the horizon never runs out.
+    this.moving.push(t => { m.rotation.y = t * (low ? 0.0011 : 0.0018); m.updateMatrix(); });
+    return m;
   }
   /** Goes with the camera, so the sky is never any nearer. */
   private distant: (Mesh | Points)[] = [];
@@ -1228,7 +1262,7 @@ export class Field {
     for (const mat of mats) mat.dispose();
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
-    this.land = []; this.extras = []; this.distant = []; this.country = null;
+    this.outdoors = undefined; this.moving = []; this.land = []; this.extras = []; this.distant = []; this.country = null;
   }
   clearPaint() { this.paint.clear(); }
   private tmp = new Float32Array(4);
@@ -1270,10 +1304,15 @@ export class Field {
     const high = q.level === 'High' && !this.night;
     seen.detail.value = high ? seen.detail.value + (1 - seen.detail.value) * step : 0;
     this.paint.elapsed.value += dt;
-    if (!still()) {
+    const calm = still();
+    if (!calm) {
       this.time.value = (this.time.value + dt) % 6400;
-      if (!saver && !this.night) seen.drift.value += dt;
+      if (!saver) seen.drift.value += dt;
     }
+    for (const move of this.moving) move(seen.drift.value);
+    this.wildlife.begin(); this.smoke.begin();
+    if (!saver && !calm && this.vision === EYES) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, this.cam.position, seen.drift.value, this.night);
+    this.wildlife.end(); this.smoke.end();
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = width < height ? 74 : 62; this.nearCam.updateProjectionMatrix(); }
     if (this.cam.fov !== this.lastFov || this.cam.aspect !== this.lastAspect) { this.lastFov = this.cam.fov; this.lastAspect = this.cam.aspect; this.cam.updateProjectionMatrix(); }
     // In bare-eyes night mode, fog blends everything past fog.far to the exact sky clear colour. Skip meshes beyond it once the sun shadow map is baked.
@@ -1281,7 +1320,7 @@ export class Field {
       const far = (this.scene.fog as Fog).far + 2, pos = this.cam.position;
       for (const m of this.fogCull) m.visible = m.geometry.boundingBox!.distanceToPoint(pos) <= far;
     }
-    seen.grain.value = still() ? 0 : Math.floor(performance.now() / 50) % 97;
+    seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
     this.gl.info.reset(); this.gl.clear(true, true, false);
     this.things.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(this.cam.position); m.updateMatrix(); }
@@ -1316,6 +1355,7 @@ export class Field {
   dispose() {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
+    this.wildlife.dispose(); this.smoke.dispose();
     this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.ripples.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();

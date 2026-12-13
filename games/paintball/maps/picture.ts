@@ -110,7 +110,7 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
     tracer = { gl, pt, canvas };
   }
   const { gl, pt, canvas } = tracer, p = w.palette, scene = new Scene(), land = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  for (const part of [b, ...b.vista.parts]) {
+  for (const part of [b, ...b.wheels, ...b.vista.parts, ...b.vista.moving]) {
     const { rest, glow } = split(part);
     scene.add(new Mesh(rest, land));
     for (const g of glow) scene.add(new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })));

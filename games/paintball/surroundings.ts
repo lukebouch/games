@@ -30,7 +30,7 @@ const feature = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('balloon'), ...at, c: colour, h: size }),
   z.strictObject({ kind: z.literal('rocks'), ...at, n: z.int().positive(), k: size, c: colour }),
   z.strictObject({ kind: z.literal('arch'), ...at, k: size }),
-  z.strictObject({ kind: z.literal(['farm', 'windmill', 'lighthouse', 'castle', 'water-tower', 'headframe', 'lodge', 'lookout']), ...at }),
+  z.strictObject({ kind: z.literal(['farm', 'windmill', 'cableway', 'lighthouse', 'castle', 'water-tower', 'headframe', 'lodge', 'lookout']), ...at }),
 ]);
 
 export const surroundings = z.strictObject({

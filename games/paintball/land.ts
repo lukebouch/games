@@ -1,7 +1,7 @@
 // The country beyond the fence, for looks only: how high it stands anywhere, its colours, its trees and what is built on it.
 // Each level lays out its own hills, rivers, forests and villages on top of a base terrain made from noise. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
-import { rgb, type Baked } from './bake.ts';
+import { rgb, type Baked, type Motion, type Moving } from './bake.ts';
 import { GRASS, spin } from './kit.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
@@ -70,7 +70,7 @@ function offLine(pts: Pt[], x: number, z: number) {
 // ---- What is built on it
 
 /** `glow` is lit from within, like a window at night. */
-export type Block = { w: number; h: number; d: number; c: string; x: number; y: number; z: number; glow?: boolean };
+export type Block = { motion?: Motion; w: number; h: number; d: number; c: string; x: number; y: number; z: number; glow?: boolean };
 const WALLS = ['#f4ecd6', '#f2d9a8', '#e9c9b1', '#dfe4e0', '#e8d7c3'], ROOFS = ['#c4503c', '#a8573f', '#b96a3e', '#5f7f9c', '#8c5a35'];
 type Put = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, glow?: boolean) => void;
 const STONES = ['#b9b2a4', '#a8a39a', '#c9c2b2', '#8f96a0', '#7f93a8', '#9aa7b4', '#6d7682'], GLASS = ['#3c4a5c', '#2f3a48', '#4d6178', '#45535f'], BRICKS = ['#a2624c', '#8e4f3c', '#9a6a4c', '#b9805f', '#c9b48f'];
@@ -151,8 +151,10 @@ function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, ti
   }
 }
 /** What a feature builds, round 0, 0 on ground at 0. `ground` is how high the land is at a place, for what spreads over it. */
-function boxesOf(f: Ready, models: Surroundings['models'], ground: (x: number, z: number) => number): Block[] {
-  const out: Block[] = [], b: Put = (w, h, d, c, x, y, z, glow) => { out.push(glow ? { w, h, d, c, x, y, z, glow } : { w, h, d, c, x, y, z }); };
+function boxesOf(f: Ready, models: Surroundings['models'], base: number, ground: (x: number, z: number) => number): Block[] {
+  const pivot = { x: f.x, y: base, z: f.z, yaw: -f.turn * Math.PI / 2 };
+  let motion: Motion | undefined;
+  const out: Block[] = [], b: Put = (w, h, d, c, x, y, z, glow) => { out.push({ w, h, d, c, x, y, z, glow, motion }); };
   const at = (n: number) => hash(Math.round(f.x) + n * 7, Math.round(f.z) - n * 13, 5);
   switch (f.kind) {
     case 'landmark': {
@@ -185,11 +187,35 @@ function boxesOf(f: Ready, models: Surroundings['models'], ground: (x: number, z
       for (const [x, z] of [[-4, 9], [-1, 10], [1, 8.5]]) b(1.8, 1.4, 1.4, '#e3b94a', x, 0, z);
       break;
     }
+    case 'cableway': {
+      for (const x of [-126, 0, 126]) {
+        b(4, 40, 4, '#a09782', x, -36, 0);
+        b(2.5, 31, 2.5, '#455065', x, 4, 0);
+        b(3, 2, 16, '#d54435', x, 33, 0);
+        b(2, 4, 9, '#455065', x, 29, 0);
+      }
+      for (const lane of [-1, 1]) {
+        const z = lane * 6;
+        motion = undefined;
+        b(252, 0.35, 0.35, '#27354c', 0, 34, z);
+        for (const x of [-75 * lane, 50 * lane]) {
+          motion = { kind: 'car', ...pivot, lane };
+          b(0.55, 4, 0.55, '#455065', x, 30, z);
+          b(9, 1, 6, '#f6f8ef', x, 29, z);
+          b(8, 3, 5, '#416278', x, 26, z);
+          b(8, 2, 5, '#d54435', x, 24, z);
+          for (const dx of [-3.8, 0, 3.8]) b(0.4, 3, 5.1, '#d54435', x + dx, 26, z);
+        }
+      }
+      break;
+    }
     case 'windmill': {
       for (let i = 0; i < 6; i++) b(7 - i * 0.6, i ? 2.6 : 5.6, 7 - i * 0.6, i % 2 ? '#e9e1cc' : '#f4ecd6', 0, i ? i * 2.6 : -3, 0);
       b(5, 1.4, 5.4, '#a8573f', 0, 15.6, 0); b(3.4, 1.2, 4, '#a8573f', 0, 17, 0); b(1, 1, 2.4, '#6b4a2f', 0, 15.6, 3.6);
+      motion = { ...pivot, y: base + 16.125, kind: 'sails' };
       // Sails, set at a slant in steps.
       for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let n = 1; n <= 7; n++) { const u = n * 0.95; b(1.05, 1.05, 0.24, '#6b4a2f', i * u, 15.6 + j * u, 4.6); if (n > 1) b(1.1, 1.1, 0.14, '#fff6e0', i * u + j * 0.95, 15.6 + j * u - i * 0.95, 4.5); }
+      motion = undefined;
       b(1.6, 2.4, 0.2, '#6b4a2f', 0, 0, 3.6);
       break;
     }
@@ -249,6 +275,7 @@ function boxesOf(f: Ready, models: Surroundings['models'], ground: (x: number, z
       break;
     }
     case 'boat': {
+      motion = { ...pivot, kind: 'boat' };
       const k = f.k, c = f.c;
       b(3 * k, 1.3 * k, 8 * k, c, 0, -0.4 * k, 0); b(2 * k, 1.1 * k, 2 * k, c, 0, -0.2 * k, 4.6 * k); b(2.4 * k, 0.2 * k, 7.4 * k, '#c98d4d', 0, 0.9 * k, 0); b(0.35 * k, 11 * k, 0.35 * k, '#6b4a2f', 0, 0.8 * k, 0.6 * k);
       for (let i = 0; i < 8; i++) { b(0.18 * k, 1.1 * k, (4.2 - i * 0.5) * k, '#fff6e0', 0, (2 + i * 1.1) * k, (0.3 - (4.2 - i * 0.5) / 2) * k); if (i < 6) b(0.18 * k, 1.1 * k, (2.8 - i * 0.42) * k, '#ffcf3f', 0, (2 + i * 1.1) * k, (1 + (2.8 - i * 0.42) / 2) * k); }
@@ -280,6 +307,7 @@ function boxesOf(f: Ready, models: Surroundings['models'], ground: (x: number, z
       break;
     }
     case 'balloon': {
+      motion = { ...pivot, kind: 'balloon' };
       const c = f.c, y = f.h, w = [4, 8, 11, 12, 12, 10.5, 7.5, 4];
       w.forEach((s, i) => b(s, 2.1, s, i % 2 ? '#fff6e0' : c, 0, y + 6 + i * 2, 0));
       b(2.6, 2, 2.6, '#a06a40', 0, y, 0); for (const i of [-1, 1]) for (const j of [-1, 1]) b(0.15, 4.2, 0.15, '#6b4a2f', i * 1.1, y + 2, j * 1.1);
@@ -430,7 +458,7 @@ export class Country {
 // ---- As meshes
 
 /** The country as meshes that can be left undrawn when out of sight, and its water. `near` is how many leading parts lie inside shadow reach. */
-export type Vista = { parts: Baked[]; near?: number; water: { pos: Float32Array; idx: Uint32Array } | null };
+export type Vista = { parts: Baked[]; moving: Moving[]; near?: number; water: { pos: Float32Array; idx: Uint32Array } | null };
 const kept: { key: string; vista: Vista }[] = [];
 const countries = new WeakMap<World, Country>();
 /** The lie of the land round a world that has any. */
@@ -481,7 +509,7 @@ const EDGE = 2400;
 /** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. */
 export function* vistaOf(w: World): Generator<number, Vista> {
   const c = countryOf(w);
-  if (!c) return { parts: [], water: null };
+  if (!c) return { parts: [], moving: [], water: null };
   const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, c.ground, c.features]), had = kept.find(k => k.key === key);
   if (had) return had.vista;
   const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 24 }, () => new Mesh()), wp: number[] = [], wi: number[] = [];
@@ -644,21 +672,38 @@ export function* vistaOf(w: World): Generator<number, Vista> {
       if (y < low + (land === 'coast' ? 1.4 : 0.5) || Math.abs(c.height(x + 3, z) - c.height(x - 3, z)) + Math.abs(c.height(x, z + 3) - c.height(x, z - 3)) > 9) continue;
       if (y > (land === 'alpine' ? 50 : 60) + (q - 0.5) * 20 && land !== 'canyon') continue;
       const kind = o.wood?.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = meshAt(x, z), shade = shadow(x, y + 2, z);
-      tree((W, H, d, col, X, Y, Z) => m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2), kind, 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), x, y, z, hash(i, k, 16), D > 110, D > 220);
+      tree((W, H, d, col, X, Y, Z) => {
+        const start = m.n;
+        m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2);
+        if (D < 110 && Y > y && kind !== 'cactus') {
+          for (let v = start; v < m.n; v++) m.col[v * 4 + 3] = 65535 * (1 - Math.min(1, (m.pos[v * 3 + 1] - y) / 8));
+        }
+      }, kind, 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), x, y, z, hash(i, k, 16), D > 110, D > 220);
     }
     if (k % 6 === 0) yield 0.9;
   }
+  const moving = new Map<Motion, Mesh>();
   for (const f of c.features) {
     const spot = (x: number, z: number) => { const D = c.out(x, z), s = D < 14 ? 1 : D < 60 ? 2 : D < 160 ? 4 : D < 420 ? 8 : 16; return c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s); };
     const anchor = f.kind === 'landmark' ? f.anchor : f.kind === 'boat' || f.kind === 'pier' ? 'water' : f.kind === 'viaduct' || f.kind === 'bridge' ? 'level' : 'ground';
     const base = anchor === 'water' ? low : anchor === 'level' ? 0 : Math.max(spot(f.x, f.z), low), m = meshAt(f.x, f.z);
-    for (const b of boxesOf(f, c.ground.models, (x, z) => { const [a, e] = spin(x, z, f.turn); return Math.max(spot(f.x + a, f.z + e), low) - base; })) {
+    for (const b of boxesOf(f, c.ground.models, base, (x, z) => { const [a, e] = spin(x, z, f.turn); return Math.max(spot(f.x + a, f.z + e), low) - base; })) {
       const [x, z] = spin(b.x, b.z, f.turn), [W, d] = f.turn % 2 ? [b.d, b.w] : [b.w, b.d];
-      m.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, b.y > 0.05 && base + b.y > low, b.glow);
+      let target = m;
+      if (b.motion) {
+        const group = moving.get(b.motion);
+        if (group) target = group;
+        else moving.set(b.motion, target = new Mesh());
+      }
+      target.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, b.y > 0.05 && base + b.y > low, b.glow);
     }
   }
   const near = parts.slice(0, 8).filter(m => m.n).length;
-  const vista: Vista = { parts: parts.filter(m => m.n).map(m => m.done()), near, water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null };
+  const vista: Vista = {
+    parts: parts.filter(m => m.n).map(m => m.done()), near,
+    moving: Array.from(moving, ([motion, mesh]) => ({ ...mesh.done(), motion })),
+    water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null,
+  };
   kept.push({ key, vista }); if (kept.length > 3) kept.shift();
   return vista;
 }

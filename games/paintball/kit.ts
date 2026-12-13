@@ -1,5 +1,5 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
-import { CAP, indexWorld, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
+import { CAP, indexWorld, type Axle, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
 import type { Surroundings } from './surroundings.ts';
 
@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'rx' | 'ry' | 'rz'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'rx' | 'ry' | 'rz'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -93,6 +93,7 @@ export class Kit {
   readonly waters: Water[] = [];
   readonly lamps: Lamp[] = [];
   readonly flags: Flag[] = [];
+  private axles: Axle[] = [];
   readonly spawns: Spawn[] = [];
   readonly scattered: Place[] = [];
   readonly bases: Base[] = [];
@@ -422,9 +423,9 @@ export class Kit {
 
   tree(x: number, z: number, k = 1, y = this.floor(x, z)) {
     this.off(0.7 * k, 2.4 * k, 0.7 * k, C.trunk, x, y, z);
-    this.off(3 * k, 1.6 * k, 3 * k, C.leaf, x, y + 2 * k, z);
-    this.off(2.1 * k, 1.3 * k, 2.1 * k, C.leaf2, x, y + 3.5 * k, z);
-    this.off(k, 0.8 * k, k, C.leaf3, x, y + 4.8 * k, z);
+    this.off(3 * k, 1.6 * k, 3 * k, C.leaf, x, y + 2 * k, z, { breeze: 0.16 });
+    this.off(2.1 * k, 1.3 * k, 2.1 * k, C.leaf2, x, y + 3.5 * k, z, { breeze: 0.48 });
+    this.off(k, 0.8 * k, k, C.leaf3, x, y + 4.8 * k, z, { breeze: 1, emit: 'leaves' });
   }
   crate(x: number, z: number, s = 1.4, y = this.floor(x, z)) {
     this.off(s, s, s, C.wood, x, y, z);
@@ -433,7 +434,7 @@ export class Kit {
     for (const i of [-1, 1]) this.deco(0.22, 0.22, 0.08, '#515665', x, y + s - 0.25, z + i * (s / 2 + 0.03));
   }
   cover(x: number, z: number, w: number, d: number, c: string = C.blue, h = 1.3, y = this.floor(x, z)) { this.off(w, h, d, c, x, y, z); this.deco(w + 0.12, 0.14, d + 0.12, C.cream, x, y + h - 0.02, z); }
-  bush(x: number, z: number, k = 1, y = this.floor(x, z)) { this.off(1.8 * k, 1.1 * k, 1.4 * k, C.leaf, x, y, z); this.off(1.2 * k, 0.5 * k, k, C.leaf2, x, y + 1.1 * k, z); }
+  bush(x: number, z: number, k = 1, y = this.floor(x, z)) { this.off(1.8 * k, 1.1 * k, 1.4 * k, C.leaf, x, y, z, { breeze: 0.06 }); this.off(1.2 * k, 0.5 * k, k, C.leaf2, x, y + 1.1 * k, z, { breeze: 0.24 }); }
   /** Layered rock. Its flat top counts as somewhere to walk unless `off`. Returns the height of the top. */
   rock(x: number, z: number, w: number, d: number, h: number, cs: string[] = ['#d98c5a', '#c97a4b', '#e6a36e'], f: Flags = {}, y = 0) {
     for (let i = 0, a = 0; a < h; i++, a += 2) { const t = Math.min(2, h - a); this.box(w - i * 0.5, t, d - i * 0.5, cs[i % cs.length], x, y + a, z, { ...f, ...(a + t < h ? { off: true } : {}) }); }
@@ -468,7 +469,23 @@ export class Kit {
   cart(x: number, z: number, y = this.floor(x, z)) { this.off(2, 1.4, 1.5, '#6d7280', x, y, z); this.off(1.6, 0.2, 1.1, '#c97a4b', x, y + 1.4, z); this.deco(2.1, 0.14, 1.6, C.yellow, x, y + 1.3, z); }
   cactus(x: number, z: number, y = this.floor(x, z)) { this.off(0.7, 3, 0.7, C.leaf, x, y, z); this.off(1.6, 0.5, 0.5, C.leaf, x + 0.5, y + 1.3, z); this.off(0.5, 1.2, 0.48, C.leaf2, x + 1.1, y + 1.6, z); }
   /** Decoration: a mill wheel against an east or west wall. y is the middle. */
-  wheel(x: number, y: number, z: number, r = 2.2, n = 8) { for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; this.deco(1, 0.35, r * 1.18, C.dark, x, y + Math.sin(a) * r - 0.175, z + Math.cos(a) * r, { rx: -a }); } }
+  wheel(x: number, y: number, z: number, r = 2.2, n = 8) {
+    const axle = { x, y, z, yaw: 0, r }, start = this.boxes.length;
+    this.axles.push(axle);
+    // Each paddle bridges two timber rims. The long edges of the rims meet at the next spoke.
+    const rim = r * 0.88, length = 2 * rim * Math.tan(Math.PI / n);
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n, dy = Math.sin(a), dz = Math.cos(a);
+      this.deco(1, 0.15, r * 0.27, C.wood, x, y + dy * r - 0.075, z + dz * r, { rx: -a });
+      for (const side of [-1, 1]) {
+        const u = x + side * 0.45;
+        this.deco(0.16, length + 0.04, 0.2, C.trunk, u, y + dy * rim - length / 2 - 0.02, z + dz * rim, { rx: -a });
+        this.deco(0.13, 0.14, rim, C.dark, u, y + dy * rim / 2 - 0.07, z + dz * rim / 2, { rx: -a });
+      }
+    }
+    this.deco(1.18, 0.5, 0.5, C.dark, x, y - 0.25, z);
+    for (const b of this.boxes.slice(start)) b.axle = axle;
+  }
   lamp(x: number, y: number, z: number, i = 9) { this.deco(0.4, 0.2, 0.4, '#fff0b0', x, y, z, { glow: true }); this.lamps.push({ x, y: y - 0.3, z, i }); }
   /** A lantern hanging in the air, its light in the middle. It hangs there by day too, but gives no light. */
   lantern(x: number, y: number, z: number, i = 5) {
@@ -523,7 +540,7 @@ export class Kit {
   /** Builds round 0, 0 and puts it down turned clockwise, as seen from above, by quarters. Ground is dug that far below `y`. Keep x and z to whole metres for anything that digs. */
   placed(x: number, y: number, z: number, turn: number, f: () => void) {
     if (this.frame) throw new Error('Already placing something');
-    const lists = [this.boxes, this.ladders, this.waters, this.bases, this.lifts] as Span[][], points = [this.lamps, this.flags, this.spawns, this.scattered, this.stands] as Spot[][];
+    const lists = [this.boxes, this.ladders, this.waters, this.bases, this.lifts] as Span[][], points = [this.lamps, this.flags, this.spawns, this.scattered, this.stands, this.axles] as Spot[][];
     const from = lists.map(l => l.length), at = points.map(l => l.length), timbers = this.timbers.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
     this.frame = { x, y, z, turn: q };
     try { f(); } finally { this.frame = null; }

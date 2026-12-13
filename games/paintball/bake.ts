@@ -1,16 +1,19 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
-import { BEDROCK, CAP, cast, groundAt, type Box, type Hit, type World } from './world.ts';
+import { BEDROCK, CAP, cast, groundAt, type Axle, type Box, type Hit, type World } from './world.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
 import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
+/** World-space pivot and local axis of a moving decoration. */
+export type Motion = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number }));
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
+export type Moving = Baked & { motion: Motion };
 /** Flat ground tops merged across equal-height plateaus, coloured per metre from `data` (sRGB RGBA, `w` by `d`) and lit smoothly from `(w+1)` by `(d+1)` bilinear textures. */
 export type GroundTex = { w: number; d: number; data: Uint8Array; lightData: Uint8Array; bounceData: Uint8Array; mesh: Baked };
 /** A map and the country round it. */
-export type Scene = Baked & { vista: Vista; ground?: GroundTex };
+export type Scene = Baked & { wheels: Moving[]; vista: Vista; ground?: GroundTex };
 const linear = (n: number) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
 const srgb = (n: number) => Math.max(0, Math.min(255, Math.round((n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055) * 255)));
 const rgbs = new Map<string, readonly [number, number, number]>();
@@ -123,7 +126,7 @@ export function inside(w: World, x: number, y: number, z: number, not = -1): boo
 /** Decoration near a place: trims and floors that stand a little proud of what balls hit. */
 export function decoNear(w: World) {
   const cells = new Map<number, Box[]>(), key = (i: number, k: number) => i * 4096 + k;
-  for (const b of w.boxes) if (b.deco && !b.hide && !b.glow && !b.rx && !b.ry && !b.rz)
+  for (const b of w.boxes) if (b.deco && !b.axle && !b.hide && !b.glow && !b.rx && !b.ry && !b.rz)
     for (let i = Math.floor(b.x0 / 2); i <= Math.floor(b.x1 / 2); i++) for (let k = Math.floor(b.z0 / 2); k <= Math.floor(b.z1 / 2); k++) { const q = cells.get(key(i, k)); if (q) q.push(b); else cells.set(key(i, k), [b]); }
   const none: Box[] = [];
   return (x: number, z: number) => cells.get(key(Math.floor(x / 2), Math.floor(z / 2))) ?? none;
@@ -138,7 +141,7 @@ function sharedFaces(w: World) {
     if (list) list.push(r); else holes.set(key, [r]);
   };
   const { boxes } = w;
-  const order = boxes.flatMap((b, i) => b.hide || b.rx || b.ry || b.rz ? [] : [i]).sort((i, j) => boxes[i].x0 - boxes[j].x0);
+  const order = boxes.flatMap((b, i) => b.hide || b.axle || b.rx || b.ry || b.rz ? [] : [i]).sort((i, j) => boxes[i].x0 - boxes[j].x0);
   for (const [n, i] of order.entries()) {
     const a = boxes[i];
     // Only compare boxes that overlap along x.
@@ -222,7 +225,7 @@ const WHITE: readonly [number, number, number] = [1, 1, 1];
 
 /** Yields how far along it is, 0 to 1, as often as it can. With `texturedGround`, flat ground tops are merged into `ground` and coloured from a 1 m texture. */
 export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
-  const out = new MeshOut(1 << 16);
+  let out = new MeshOut(1 << 16);
   const gOut = texturedGround ? new MeshOut(1 << 14) : null;
   // What shade() worked out at a place: its light, then its bounce, packed.
   const cache = new Map<number, number>(), shaded: number[] = [], sunAt = new Map<number, boolean>();
@@ -683,10 +686,21 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     emitTerrainWalls(topColors);
     yield 0.3;
   }
-  const boxes = w.boxes;
+  const boxes = w.boxes, fixed = out, wheels = new Map<Axle, MeshOut>();
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
-    if (!b.hide) { if (b.rx || b.ry || b.rz) turned(b); else solid(b, i, b.glow ? GLOW : null); }
+    if (b.axle) {
+      let wheel = wheels.get(b.axle);
+      if (!wheel) wheels.set(b.axle, wheel = new MeshOut(512));
+      out = wheel;
+      turned(b);
+      out = fixed;
+    } else if (!b.hide) {
+      const start = out.n;
+      if (b.rx || b.ry || b.rz) turned(b); else solid(b, i, b.glow ? GLOW : null);
+      // Static colours are opaque. Use their spare alpha channel for stiffness.
+      if (b.breeze) for (let v = start; v < out.n; v++) out.col[v * 4 + 3] = (1 - b.breeze) * 65535;
+    }
     if (i % 8 === 7) yield 0.3 + i / boxes.length * 0.45;
   }
   const add = (bw: number, bh: number, bd: number, c: string, x: number, y: number, z: number) => solid({ x0: x - bw / 2, y0: y, z0: z - bd / 2, x1: x + bw / 2, y1: y + bh, z1: z + bd / 2, c }, -1, DAY, false);
@@ -698,5 +712,5 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   if (!country) for (const [x0, z0, x1, z1] of [[-M, -M, M, -hd], [-M, hd, M, M], [-M, -hd, -hw, hd], [hw, -hd, M, hd]]) face(2, 0, x0, z0, x1, z1, g, DAY, -1, false, 400);
   if (!country) for (const t of w.backdrop.trees) { const k = t.k; add(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', t.x, 0, t.z); add(3 * k, 1.6 * k, 3 * k, '#3f9148', t.x, 2 * k, t.z); add(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', t.x, 3.5 * k, t.z); add(k, 0.8 * k, k, '#66bd5c', t.x, 4.8 * k, t.z); }
   const res = out.done();
-  return { ...res, vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
+  return { ...res, wheels: Array.from(wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: { kind: 'wheel', ...pivot } })), vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
 }

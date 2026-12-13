@@ -23,11 +23,12 @@ for (const { name, w, d, surroundings } of [...MAPS.map(m => m.level), { ...bare
   const world = buildLevel(bare(surroundings, w, d)), c = countryOf(world)!, v = run(vistaOf(world));
   for (let x = -w / 2; x <= w / 2; x++) for (const s of [-1, 1]) assert.equal(c.block(x, s * (d / 2 + 0.5), 1), 0);
   for (let z = -d / 2; z <= d / 2; z++) for (const s of [-1, 1]) assert.equal(c.block(s * (w / 2 + 0.5), z, 1), 0);
-  for (const p of v.parts) for (let i = 0; i < p.pos.length; i += 3) {
+  const parts = [...v.parts, ...v.moving];
+  for (const p of parts) for (let i = 0; i < p.pos.length; i += 3) {
     assert.ok(Number.isFinite(p.pos[i + 1]));
     assert.ok(Math.abs(p.pos[i]) >= w / 2 - 0.01 || Math.abs(p.pos[i + 2]) >= d / 2 - 0.01, `${p.pos.slice(i, i + 3)} is on the map`);
   }
-  const triangles = v.parts.reduce((n, p) => n + p.idx.length / 3, 0);
+  const triangles = parts.reduce((n, p) => n + p.idx.length / 3, 0);
   assert.ok(triangles < 700_000, `${triangles} triangles`);
 });
 test('a level without surroundings has the flat meadow', () => {

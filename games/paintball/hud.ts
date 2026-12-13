@@ -231,16 +231,16 @@ export class Hud {
   say(s: string, now: number) { this.note.show(s); this.noteAt = now; this.noteShown = true; }
   /** Paint all over your mask. */
   mask(c: string, seed: number) {
-    const cv = this.splash, W = 64, H = Math.max(24, Math.min(64, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
+    const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
     const g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off') || cv.width !== W || cv.height !== H;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     // Another hit while the last is still on paints over it.
     const img = off ? g.createImageData(W, H) : g.getImageData(0, 0, W, H), n = parseInt(c.slice(1), 16), fill = maskSplash(seed, W, H);
-    const shade = [0, 1, 0.68, 0], rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    const shade = [0, 1, 0.64, 0], rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
     for (let i = 0; i < W * H; i++) {
       const f = fill[i];
       if (!f) continue;
-      for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.85 : rgb[k] * shade[f];
+      for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.9 : rgb[k] * shade[f];
       img.data[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);

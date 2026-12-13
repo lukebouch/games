@@ -1,4 +1,4 @@
-// A splash is one cartoon shape: a round body, a few fat fingers with balls on the end, loose dots and, on walls, drips.
+// A splash is one cartoon shape, all squares: a square body, a few fat fingers with blocks on the end, loose dots and, on walls, drips.
 // It is drawn in big square pixels on a grid fixed to the world, to match the blocks everything else is made of.
 // The shape is drawn on squares laid over the surface. Each square works out the shape for itself on the graphics card, from the seed,
 // so `form` here and `SHAPE` below must agree. The squares only say where there is room for paint.
@@ -59,15 +59,17 @@ export function form(seed: number): Form {
 /** How far past 1 the pop and the drips overshoot before they settle. */
 export const OVERSHOOT = 1.22;
 const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const circle = (x: number, y: number, c: Circle, r = c.r) => Math.hypot(x - c.x, y - c.y) - r;
+/** Paint comes in squares: a blob's "radius" is half its side, measured square-wise. */
+const box = (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y));
+const circle = (x: number, y: number, c: Circle, r = c.r) => box(x - c.x, y - c.y) - r;
 function capsule(x: number, y: number, ax: number, ay: number, bx: number, by: number, r: number) {
   const px = x - ax, py = y - ay, dx = bx - ax, dy = by - ay, h = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(px - dx * h, py - dy * h) - r;
+  return box(px - dx * h, py - dy * h) - r;
 }
 const BLEND = 0.04;
 function body(f: Form, x: number, y: number) {
   let d = smin(circle(x, y, f.core[0]), circle(x, y, f.core[1]), BLEND);
-  for (const g of f.fingers) d = smin(d, Math.min(capsule(x, y, 0, 0, g.x, g.y, g.stem), Math.hypot(x - g.x, y - g.y) - g.tip), BLEND);
+  for (const g of f.fingers) d = smin(d, Math.min(capsule(x, y, 0, 0, g.x, g.y, g.stem), box(x - g.x, y - g.y) - g.tip), BLEND);
   return d;
 }
 function drip(d: Drip, len: number, x: number, y: number) {
@@ -86,24 +88,31 @@ export function shine(f: Form, x: number, y: number) {
   const a = (Math.hypot((c * qx + c * qy) / 0.34, (c * qy - c * qx) / 0.16) - R) * 0.16;
   return Math.min(a, Math.hypot(x + 0.02 * R, y - 0.66 * R) - R * 0.1);
 }
-/** What fills each pixel of paint on your mask, row by row: 0 nothing, 1 paint, 2 its darker edge, 3 shine. */
-export function maskSplash(seed: number, W: number, H: number) {
-  const out = new Uint8Array(W * H);
-  // One big splash about the middle, dripping, and two little ones off to the sides.
-  const splats = [0, 1, 2].map(i => {
-    const f = form(seedOf(seed * 3 + i)), big = i === 0, k = (big ? 0.95 : 0.42) * H / (f.R * 4.4);
-    const side = i === 1 ? -1 : 1, x = big ? W * (0.42 + 0.16 * roll(seed, 60)) : W * (0.5 + side * (0.3 + 0.12 * roll(seed, 61 + i))), y = H * (big ? 0.42 + 0.12 * roll(seed, 63) : 0.2 + 0.6 * roll(seed, 64 + i));
-    const drips = f.drips.map((d, n) => (n === 0 || d.on ? (big ? 0.9 : 0.4) * (0.6 + 0.4 * roll(seed, 66 + i * 2 + n)) * f.R * 4 : 0));
-    return { f, k, x, y, drips };
-  });
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    let best = 0;
-    for (const s of splats) {
-      const x = (i + 0.5 - s.x) / s.k, y = (s.y - j - 0.5) / s.k, d = distance(s.f, x, y, s.drips);
-      if (d >= 0) continue;
-      best = Math.max(best, d > -0.8 / s.k ? 2 : shine(s.f, x, y) < 0 ? 3 : 1);
+/** What fills each pixel of paint on your mask, row by row: 0 nothing, 1 paint, 2 its darker edge, 3 shine.
+ * The same splashes as on the walls, in pixels as chunky as theirs, piled on until you can hardly see. */
+export function maskSplash(seed: number, W: number, H: number, cover = 0.88) {
+  const out = new Uint8Array(W * H), k0 = W * 1.5;
+  let filled = 0;
+  for (let i = 0; i < 40 && filled < W * H * cover; i++) {
+    const f = form(seedOf(seed * 41 + i)), k = k0 * (i ? 0.75 + 0.3 * roll(seed, 100 + i) : 1.3);
+    // The first lands about the middle; the rest on paint-free spots, so the gaps fill in.
+    let x = W * (0.4 + 0.2 * roll(seed, 60)), y = H * (0.35 + 0.2 * roll(seed, 61));
+    if (i) {
+      const free: number[] = [];
+      for (let p = 0; p < W * H; p++) if (!out[p]) free.push(p);
+      const p = free[Math.floor(roll(seed, 200 + i) * free.length)];
+      x = p % W + 0.5; y = Math.floor(p / W) + 0.5;
     }
-    out[j * W + i] = best;
+    const drips = f.drips.map(d => (d.on ? d.len : 0)), reach = 3 * f.R * k + 1;
+    for (let j = Math.max(0, Math.floor(y - reach)); j < Math.min(H, y + reach + 0.42 * k * OVERSHOOT); j++) for (let c = Math.max(0, Math.floor(x - reach)); c < Math.min(W, x + reach); c++) {
+      const u = (c + 0.5 - x) / k, v = (y - j - 0.5) / k, d = distance(f, u, v, drips);
+      if (d >= 0) continue;
+      const o = j * W + c, edge = d > -0.75 / k;
+      // Where it runs into paint already there, the two run together with no edge between.
+      if (out[o] && edge) continue;
+      if (!out[o]) filled++;
+      out[o] = edge ? 2 : shine(f, u, v) < 0 ? 3 : 1;
+    }
   }
   return out;
 }
@@ -150,7 +159,7 @@ export const PX = 1 / 16;
 export const CELL = 2 * PX;
 /** On the grid of pixels. */
 export const snap = (x: number) => Math.round(x / PX) * PX;
-/** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single round drop of that size. */
+/** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single square drop of that size. */
 export function splash(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], water = false, fleck = 0): Mark {
   const face = plane(n), { ax, u, v } = face, at = [...hit];
   at[u] = snap(at[u]); at[v] = snap(at[v]);
@@ -228,10 +237,11 @@ float roll(uint seed, uint i) {
   return float(h) / 4294967296.0;
 }
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float box(vec2 p) { p = abs(p); return max(p.x, p.y); }
 float capsule(vec2 p, vec2 a, vec2 b, float r) {
   vec2 pa = p - a, ba = b - a;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  return length(pa - ba * h) - r;
+  return box(pa - ba * h) - r;
 }
 // A spring: 0 at first, up past 1, then settling on 1.
 float pop(float t, float a, float b) { return t <= 0.0 ? 0.0 : 1.0 - exp(-a * t) * cos(b * t); }
@@ -247,14 +257,14 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
   if (sc > 0.0) {
     vec2 q = p / sc;
     vec2 off = vec2(cos(ang + 3.14159265 / fn), sin(ang + 3.14159265 / fn)) * R * 0.3;
-    float b = smin(length(q) - R, length(q - off) - R * 0.82, BLEND);
+    float b = smin(box(q) - R, box(q - off) - R * 0.82, BLEND);
     for (int k = 0; k < 5; k++) {
       if (k >= n) break;
       uint u = uint(k);
       float a = ang + TAU * (float(k) + 0.3 * (roll(seed, 3u + u) - 0.5)) / fn;
       float len = R * (1.2 + 0.6 * roll(seed, 8u + u)), tip = R * (0.24 + 0.12 * roll(seed, 13u + u));
       vec2 e = vec2(cos(a), sin(a)) * len;
-      b = smin(b, min(capsule(q, vec2(0.0), e, tip * 0.62), length(q - e) - tip), BLEND);
+      b = smin(b, min(capsule(q, vec2(0.0), e, tip * 0.62), box(q - e) - tip), BLEND);
     }
     d = b * sc;
   }
@@ -266,7 +276,7 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
     if (s <= 0.0) continue;
     float a = ang + TAU * (float(j % n) + 0.5 + 0.35 * (roll(seed, 21u + u) - 0.5)) / fn;
     float dist = R * (1.75 + 0.6 * roll(seed, 26u + u) + (j >= n ? 0.55 : 0.0));
-    d = min(d, length(p - vec2(cos(a), sin(a)) * dist) - R * (0.14 + 0.12 * roll(seed, 31u + u)) * s);
+    d = min(d, box(p - vec2(cos(a), sin(a)) * dist) - R * (0.14 + 0.12 * roll(seed, 31u + u)) * s);
   }
   float g = min(pop(age - 0.1, 8.0, 16.0), 1.22);
   for (int k = 0; k < 2; k++) {
@@ -275,7 +285,7 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
     uint u = uint(k);
     float stem = R * (0.17 + 0.08 * roll(seed, 42u + u)), x = (k == 0 ? -1.0 : 1.0) * R * (0.1 + 0.45 * roll(seed, 40u + u)), top = -R * 0.5;
     vec2 end = vec2(x, top - len);
-    d = smin(d, smin(capsule(p, vec2(x, top), end, stem), length(p - end) - stem * 1.5, BLEND), BLEND);
+    d = smin(d, smin(capsule(p, vec2(x, top), end, stem), box(p - end) - stem * 1.5, BLEND), BLEND);
   }
   // A jelly-bean shine along the upper left of the body, and a dot beside it.
   float shine = 1e3;
@@ -288,10 +298,10 @@ vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips, float shrink) {
   }
   return vec2(d, shine);
 }
-// A single round fleck of the given radius, never less than the two by two pixels about its middle.
+// A single square fleck of the given half-width, never less than the two by two pixels about its middle.
 vec2 fleckAt(vec2 p, float r, float age) {
   float sc = pop(age, 26.0, 50.0);
   r = max(r, 0.047);
   if (sc <= 0.0) return vec2(1e3);
-  return vec2(length(p) - r * sc, length(p - vec2(-0.32, 0.32) * r * sc) - r * 0.22 * sc);
+  return vec2(box(p) - r * sc, length(p - vec2(-0.32, 0.32) * r * sc) - r * 0.22 * sc);
 }`;

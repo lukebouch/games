@@ -93,14 +93,10 @@ test('paint varies a little in shade and hue but stays its team colour', () => {
   assert.ok(seen.size > 25);
 });
 
-test('paint on your mask is one big dripping splash with an edge and a shine, and two little ones', () => {
-  const W = 96, H = 54, fill = maskSplash(7, W, H), count = [0, 0, 0, 0];
+test('paint on your mask is wall-sized pixel splashes that leave you hardly able to see', () => {
+  const W = 20, H = 11, fill = maskSplash(7, W, H), count = [0, 0, 0, 0];
   for (const f of fill) count[f]++;
   assert.deepEqual(maskSplash(7, W, H), fill);
-  assert.ok(count[1] > W * H * 0.15 && count[0] > W * H * 0.3);
+  assert.ok(count[0] < W * H * 0.12);
   assert.ok(count[2] > 0 && count[3] > 0);
-  // The drips reach well below the middle.
-  let low = 0;
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (fill[j * W + i]) low = Math.max(low, j);
-  assert.ok(low > H * 0.8);
 });

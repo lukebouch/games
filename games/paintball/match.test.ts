@@ -14,6 +14,9 @@ import { MAPS } from './maps/index.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
+import { decoNear } from './bake.ts';
+import { Cover } from './cover.ts';
+import { splash } from './splat.ts';
 
 const field = (f: (k: Kit) => void = () => {}): World => {
   const k = new Kit({ name: 't', w: 64, d: 56 });
@@ -506,6 +509,22 @@ test('late joiners play at once on the smaller team, and know everything', () =>
   assert.deepEqual(m.viewFor(SPECTATOR), { ack: 0 });
 });
 
+test('joiners are not sent paint wholly hidden under newer paint', () => {
+  const { m, put, go } = setup(2);
+  m.view();
+  put(1, 0, 0);
+  let hits = 0;
+  for (let i = 0; i < 80; i++) { m.find(1)!.marker = P.newMarker(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); hits += m.view().events.filter(e => e.e === 'paint').length; }
+  go({}, 20); hits += m.view().events.filter(e => e.e === 'paint').length;
+  m.watch();
+  const kept = m.view().full!.paint;
+  assert.equal(hits, 80);
+  assert.ok(kept.length > 3 && kept.length < 60, `${kept.length} kept`);
+  // Laid again in order, every one still shows.
+  const w = m.world, deco = decoNear(w), c = new Cover<number>(false);
+  for (const p of kept) { const { tiles, drips } = splash(w, deco, p.b, p.at, p.n); assert.deepEqual(c.add(p.b, { tiles, drips, at: p.at, n: p.n, seed: p.b }).buried, []); }
+});
+
 test('a water hit reaches everyone live and only dry paint is kept for late joiners', () => {
   const w = field(k => { k.dig(-5, -5, 5, 5, -1.3); k.water(-5, -5, 5, 5, -0.6); });
   const { m, put, go } = setup(2, {}, w);
@@ -526,8 +545,8 @@ test('a water hit reaches everyone live and only dry paint is kept for late join
 
 test('the paint and feed that are kept have limits', () => {
   const { m, put, go } = setup(2);
-  put(1, 0, 0);
-  for (let i = 0; i < G.PAINT_KEPT + 100; i++) { m.find(1)!.marker = P.newMarker(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); }
+  // Spread out, so none is hidden under newer paint.
+  for (let i = 0; i < G.PAINT_KEPT + 100; i++) { put(1, -30 + i % 75 * 0.8, -25 + Math.floor(i / 75) * 0.75); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); }
   m.view(); m.watch();
   const f = m.view().full!;
   assert.equal(f.paint.length, G.PAINT_KEPT);

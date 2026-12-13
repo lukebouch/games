@@ -12,6 +12,9 @@ import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { baseAt, inZone, isLarge, sees, waterOnFace, type World } from './world.ts';
+import { decoNear } from './bake.ts';
+import { Cover, type Entry } from './cover.ts';
+import { splash } from './splat.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import './music.ts';
 import { read, type Input } from './wire.ts';
@@ -123,6 +126,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private events = new Events<K.GameEvent>();
   private eventId = 0; private ballId = 0; private gearId = 0;
   private paint: K.Paint[] = []; private feed: K.Splat[] = [];
+  /** Which kept paint still shows, so a joiner isn't sent paint hidden under newer paint. */
+  private cover = new Cover<K.Paint>(false); private covers = new Map<K.Paint, Entry<K.Paint>>(); private deco?: ReturnType<typeof decoNear>;
   private newPaint = 0; private newFeed = 0; private seen = 0;
   private full = true;
   private outs: (Past & { tick: number })[] = []; private used: (Past & { tick: number })[] = [];
@@ -439,7 +444,16 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     // A water hit still reaches everyone now, but has no mark for someone joining later.
     if (waterOnFace(this.world, paint.at, paint.n) === undefined) {
       this.paint.push(paint); this.newPaint++;
-      if (this.paint.length > G.PAINT_KEPT) this.paint.shift();
+      const { tiles, drips } = splash(this.world, this.deco ??= decoNear(this.world), paint.b, paint.at, paint.n);
+      const { entry, buried } = this.cover.add(paint, { tiles, at: paint.at, n: paint.n, seed: paint.b, drips });
+      this.covers.set(paint, entry);
+      if (buried.length) {
+        const gone = new Set(buried), fresh = this.paint.length - this.newPaint;
+        this.newPaint -= this.paint.slice(fresh).filter(p => gone.has(p)).length;
+        this.paint = this.paint.filter(p => !gone.has(p));
+        for (const p of buried) { this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
+      }
+      if (this.paint.length > G.PAINT_KEPT) { const p = this.paint.shift()!; this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
     }
     this.say({ e: 'paint', ...paint, ...(quiet ? { quiet: 1 as const } : {}) });
   }

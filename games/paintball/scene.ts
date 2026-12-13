@@ -3,7 +3,8 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSid
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, PAINT_KEPT, TEAM_COLORS } from './rules.ts';
-import { plane, PX, seedOf, SHAPE, snap, splash, vary, type Tile } from './splat.ts';
+import { plane, PX, seedOf, SHAPE, splash, vary, type Tile } from './splat.ts';
+import { centreOf, Cover, type Entry, type Part } from './cover.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
@@ -677,12 +678,16 @@ class Boxes {
   }
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); this.mesh.dispose(); }
 }
-/** Rectangles of paint. New ones take the place of the oldest. A splash is about 6, more where it wraps trim, so this keeps about PAINT_KEPT splashes with room for grenade flecks. */
+/** Rectangles of paint. A splash is about 6, more where it wraps trim. Paint wholly hidden under newer paint is taken away and partly hidden paint cut down to what shows,
+ * so this holds the paint that can be seen. Only when it is full does the oldest go to make room. */
 const SQUARES = PAINT_KEPT * 8;
+/** Seconds until a splash has stopped growing and dripping, and what it hides can go. */
+const SETTLE = 2;
+/** How to draw a splash's rectangles again when they are cut down or moved to another depth. */
+type Splat = { face: ReturnType<typeof plane>; centre: number[]; col: readonly number[]; light: number[]; shape: number[]; radius: number; settled: number; slots: Map<Part, number[]>; entry?: Entry<Splat> };
 class Paintwork {
   readonly mesh: Mesh;
   private geo = new BufferGeometry();
-  private at = 0; private from = -1; private layer = 0;
   private pos = new BufferAttribute(new Float32Array(SQUARES * 12), 3);
   private nor = new BufferAttribute(new Int8Array(SQUARES * 16), 4, true);
   private col = new BufferAttribute(new Uint16Array(SQUARES * 16), 4, true);
@@ -693,6 +698,13 @@ class Paintwork {
   private shape = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
   private get all() { return [this.pos, this.nor, this.col, this.lights, this.local, this.shape]; }
   readonly elapsed = { value: 0 };
+  private cover = new Cover<Splat>();
+  /** Oldest first. */
+  private splats = new Set<Splat>();
+  private free: number[] = []; private top = 0;
+  private dirty = new Set<number>();
+  /** What a splash hid, to take away or cut down once it has settled. */
+  private waiting: { at: number; gone: Splat[]; cut: Part[] }[] = [];
   constructor() {
     const idx = new Uint32Array(SQUARES * 6);
     for (let i = 0; i < SQUARES; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
@@ -734,29 +746,93 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
     this.geo.setDrawRange(0, 0);
   }
-  private used = 0;
-  clear() { this.at = this.used = this.layer = this.elapsed.value = 0; this.geo.setDrawRange(0, 0); }
-  begin() { this.from = this.at; this.layer = (this.layer + 1) % 24; }
-  tile({ p, w, h }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, shape: readonly number[], radius: number) {
-    const { ax, sign, u, v } = face, flip = (sign > 0) !== (ax === 2);
-    const off = 0.006 + this.layer * 0.0007, P = this.pos.array as Float32Array;
-    for (let i = 0; i < 4; i++) {
-      const right = (i === 1 || i === 2) !== flip, top = i > 1;
+  clear() {
+    this.cover.clear(); this.splats.clear(); this.free = []; this.top = 0; this.dirty.clear(); this.waiting = [];
+    this.elapsed.value = 0; this.geo.setDrawRange(0, 0);
+  }
+  /** Rectangles of one splash, with how far it has to drip and, for a fleck, its width. `born` is on `elapsed`. */
+  add(tiles: readonly Tile[], at: readonly number[], n: readonly number[], seed: number, drips: readonly number[], fleck: number, col: readonly number[], light: ArrayLike<number>, born: number) {
+    while (this.room() < tiles.length && this.splats.size) this.remove(this.splats.values().next().value!);
+    const face = plane(n), s: Splat = { face, centre: centreOf(tiles, at, face, fleck), col, light: Array.from(light), shape: [seedOf(seed), born, drips[0], drips[1]], radius: fleck / 2, settled: born + SETTLE, slots: new Map() };
+    const { entry, buried, shrunk, moved } = this.cover.add(s, { tiles, at, n, seed, drips, fleck });
+    s.entry = entry; this.splats.add(s);
+    for (const part of entry.parts) this.place(s, part, part.tiles);
+    for (const part of moved) this.deepen(part);
+    if (buried.length || shrunk.length) this.waiting.push({ at: s.settled, gone: buried, cut: shrunk });
+  }
+  /** Takes away and cuts down what settled paint hides. */
+  tidy() {
+    const now = this.elapsed.value;
+    if (!this.waiting.some(w => w.at <= now)) return;
+    const due = this.waiting.filter(w => w.at <= now);
+    this.waiting = this.waiting.filter(w => w.at > now);
+    for (const w of due) for (const s of w.gone) this.remove(s);
+    // Paint still growing over a part might not reach where it will, so what is under it stays for now. It is cut again once that settles.
+    for (const w of due) for (const part of w.cut) {
+      const s = (part.entry as Entry<Splat>).tag, old = s.slots.get(part);
+      if (!old || !this.splats.has(s)) continue;
+      const tiles = this.cover.trim(part, over => over.tag.settled > now);
+      if (!tiles || tiles.length > old.length + this.room()) continue;
+      for (const i of old) this.release(i);
+      this.place(s, part, tiles);
+    }
+  }
+  private room() { return this.free.length + SQUARES - this.top; }
+  private remove(s: Splat) {
+    if (!this.splats.delete(s)) return;
+    this.cover.drop(s.entry!);
+    for (const slots of s.slots.values()) for (const i of slots) this.release(i);
+  }
+  /** Out of sight, for the next splash to use. */
+  private release(i: number) {
+    (this.pos.array as Float32Array).fill(0, i * 12, i * 12 + 12);
+    this.free.push(i); this.dirty.add(i);
+  }
+  private place(s: Splat, part: Part, tiles: readonly Tile[]) {
+    const slots: number[] = [];
+    for (const t of tiles) {
+      const i = this.free.pop() ?? this.top++;
+      this.tile(i, t, s, part.layer); slots.push(i);
+    }
+    s.slots.set(part, slots);
+  }
+  /** To its part's new layer. */
+  private deepen(part: Part) {
+    const s = (part.entry as Entry<Splat>).tag, slots = s.slots.get(part);
+    if (!slots) return;
+    const { ax, sign } = part.face, P = this.pos.array as Float32Array, off = Paintwork.offset(part.layer);
+    part.tiles.forEach((t, k) => { const i = slots[k]; for (let j = 0; j < 4; j++) P[(i * 4 + j) * 3 + ax] = t.p[ax] + sign * off; this.dirty.add(i); });
+  }
+  /** Newer paint sits a little further out, so it is drawn over older. */
+  private static offset(layer: number) { return 0.006 + layer * 0.0007; }
+  private tile(i: number, { p, w, h }: Tile, s: Splat, layer: number) {
+    const { ax, sign, u, v } = s.face, flip = (sign > 0) !== (ax === 2), at = s.centre, c = s.col, l = s.light, shape = s.shape;
+    const off = Paintwork.offset(layer), P = this.pos.array as Float32Array;
+    for (let k4 = 0; k4 < 4; k4++) {
+      const right = (k4 === 1 || k4 === 2) !== flip, top = k4 > 1;
       const a = (right ? 1 : -1) * w / 2, b = (top ? 1 : -1) * h / 2;
-      const j = this.at * 4 + i, o = j * 3, q = j * 4;
+      const j = i * 4 + k4, o = j * 3, q = j * 4;
       P[o + ax] = p[ax] + sign * off; P[o + u] = p[u] + a; P[o + v] = p[v] + b;
       for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? sign * 127 : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
       (this.col.array as Uint16Array)[q + 3] = 65535;
-      this.local.setXYZ(j, p[u] + a - at[u], p[v] + b - at[v], radius);
+      this.local.setXYZ(j, p[u] + a - at[u], p[v] + b - at[v], s.radius);
       this.shape.setXYZW(j, shape[0], shape[1], shape[2], shape[3]);
       for (let k = 0; k < 4; k++) (this.lights.array as Uint8Array)[q + k] = Math.min(255, l[k] * (k < 3 ? 127 : 255));
     }
-    this.at = (this.at + 1) % SQUARES; this.used = Math.max(this.used, this.at || SQUARES);
+    this.dirty.add(i);
   }
-  end() {
-    const ranges: [number, number][] = this.at >= this.from ? [[this.from, this.at]] : [[this.from, SQUARES], [0, this.at]];
-    for (const [a, b] of ranges) if (b > a) for (const q of this.all) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
-    this.geo.setDrawRange(0, this.used * 6);
+  /** Sends what changed to the graphics card, in as few runs as it takes. */
+  flush() {
+    if (!this.dirty.size) return;
+    const d = [...this.dirty].sort((a, b) => a - b);
+    this.dirty.clear();
+    for (let k = 0; k < d.length;) {
+      let e = k;
+      while (e + 1 < d.length && d[e + 1] === d[e] + 1) e++;
+      for (const q of this.all) { q.addUpdateRange(d[k] * 4 * q.itemSize, (d[e] - d[k] + 1) * 4 * q.itemSize); q.needsUpdate = true; }
+      k = e + 1;
+    }
+    this.geo.setDrawRange(0, this.top * 6);
   }
   /** Once the card has them. */
   sent() { for (const q of this.all) q.clearUpdateRanges(); }
@@ -1265,15 +1341,10 @@ export class Field {
     const { tiles, drips, water } = splash(w, this.deco, seed, at, n, fleck);
     if (!tiles.length) return water;
     lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
-    const face = plane(n), born = fresh && !still() ? this.paint.elapsed.value : -5, key = seedOf(seed);
+    const born = fresh && !still() ? this.paint.elapsed.value : -5;
     // Flecks all share seed 0, so tell them apart by where they land.
-    const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : key);
-    // Splash on the same grid of pixels as `splash` lays it.
-    const centre = [...(fleck ? tiles[0].p : at)];
-    centre[face.u] = snap(centre[face.u]); centre[face.v] = snap(centre[face.v]);
-    this.paint.begin();
-    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, [key, born, drips[0], drips[1]], fleck / 2);
-    this.paint.end();
+    const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : seedOf(seed));
+    this.paint.add(tiles, at, n, seed, drips, fleck, col, this.tmp, born);
   }
   /** Light where something is, for drawing it. */
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
@@ -1289,6 +1360,7 @@ export class Field {
     const high = q.level === 'High' && !this.night;
     seen.detail.value = high ? seen.detail.value + (1 - seen.detail.value) * step : 0;
     this.paint.elapsed.value += dt;
+    this.paint.tidy();
     const calm = still();
     if (calm) this.ripples.count.value = 0;
     else {
@@ -1311,6 +1383,7 @@ export class Field {
     this.gl.info.reset(); this.gl.clear(true, true, false);
     this.things.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(this.cam.position); m.updateMatrix(); }
+    this.paint.flush();
     this.gl.render(this.scene, this.cam);
     this.paint.sent();
     if (!showHands) return;

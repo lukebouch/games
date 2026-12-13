@@ -2,7 +2,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Frustum, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
-import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
+import { BEAM, BEAM_FAR, PAINT_KEPT, TEAM_COLORS } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, snap, splash, vary, type Tile } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
@@ -677,8 +677,8 @@ class Boxes {
   }
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); this.mesh.dispose(); }
 }
-/** Squares of paint. New ones take the place of the oldest. */
-const SQUARES = 15000;
+/** Rectangles of paint. New ones take the place of the oldest. A splash is about 6, more where it wraps trim, so this keeps about PAINT_KEPT splashes with room for grenade flecks. */
+const SQUARES = PAINT_KEPT * 8;
 class Paintwork {
   readonly mesh: Mesh;
   private geo = new BufferGeometry();

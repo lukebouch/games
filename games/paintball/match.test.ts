@@ -527,11 +527,11 @@ test('a water hit reaches everyone live and only dry paint is kept for late join
 test('the paint and feed that are kept have limits', () => {
   const { m, put, go } = setup(2);
   put(1, 0, 0);
-  for (let i = 0; i < 400; i++) { m.find(1)!.marker = P.newMarker(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); }
+  for (let i = 0; i < G.PAINT_KEPT + 100; i++) { m.find(1)!.marker = P.newMarker(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); }
   m.view(); m.watch();
   const f = m.view().full!;
   assert.equal(f.paint.length, G.PAINT_KEPT);
-  assert.ok(JSON.stringify(f).length < 40_000);
+  assert.ok(JSON.stringify(f).length < G.PAINT_KEPT * 100);
 });
 
 test('a shooter gone for good: their paint still flies, and counts for their team', () => {

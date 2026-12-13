@@ -303,7 +303,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function paint(p: K.Paint & { quiet?: 1 }, restored = false) {
     if (painted.has(p.b)) return;
     painted.add(p.b);
-    if (painted.size > 2000) painted.clear();
+    // Forget only the oldest, so a mark still on the walls is never drawn twice.
+    if (painted.size > G.PAINT_KEPT * 2) painted.delete(painted.values().next().value!);
     impact(p.b, p.at, p.n, paintColor(snap!.mode, p.c), restored, !!p.quiet);
   }
   /** Predicted and confirmed hits have the same effect. Water leaves no paint, even on a replay. */

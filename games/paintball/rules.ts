@@ -227,6 +227,6 @@ export const LAMP_NEAR = 4.5, DARK_NEAR = 6;
 /** How many times nearer the binoculars bring things. Their view is narrow, and the sniper's narrower still. */
 export const THERMAL_ZOOM = 2.4;
 
-/** How many old paint marks the server remembers for newcomers. Browsers may keep more. */
-export const PAINT_KEPT = 300, FEED_KEPT = 5;
+/** How many old paint marks the server remembers for newcomers, and about how many a browser keeps on the walls. */
+export const PAINT_KEPT = 5000, FEED_KEPT = 5;
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

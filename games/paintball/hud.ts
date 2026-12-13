@@ -25,7 +25,8 @@ type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
-type Bar = { slots: Slot[]; streak: number; light: boolean | null };
+/** `rank` is their match rank, and `next` how far they are to the one after, 0 to 1, or null at the top. */
+type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number; next: number | null };
 type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
 const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
@@ -46,6 +47,8 @@ export type State = {
   heat: readonly [number, number] | null;
   /** Whether a light of theirs is on, or null by day. */
   light: boolean | null; ammo: number; reload: number; alive: boolean;
+  /** What their hopper holds and how many ticks a reload takes, with their rank. */
+  hopper: number; refill: number;
   /** Who is being watched, by a spectator. 0 is the whole field. */
   watching: number; auto: boolean;
   scores: boolean;
@@ -190,6 +193,7 @@ export class Hud {
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
+      h('p', { key: 'rank', class: 'rank', title: G.PERKS.slice(0, m.rank - 1).join(', ') || undefined }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } })),
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
@@ -271,16 +275,16 @@ export class Hud {
     this.root.classList.toggle('cam', s.cam);
     const me = v.players.find(p => p.id === s.myId);
     if (mine) {
-      const ak = `${s.gun}|${s.ammo}|${s.reload}|${colorOf(me)}`;
+      const ak = `${s.gun}|${s.ammo}|${s.reload}|${s.hopper}|${colorOf(me)}`;
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
         css(this.ammo, '--c', colorOf(me));
         // A hopper bigger than the row of cells fills them by its share, so every cell stands for several balls.
-        const g = G.GUNS[s.gun], k = Math.min(g.hopper, this.cells.length);
-        const n = s.reload > 0 ? Math.floor((1 - s.reload / g.reload) * k) : Math.ceil(s.ammo / g.hopper * k);
+        const k = Math.min(s.hopper, this.cells.length);
+        const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);
         this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
         text(this.count, s.reload > 0 ? '…' : String(s.ammo));
-        this.ammo.classList.toggle('low', s.ammo <= g.hopper / 5 || s.reload > 0);
+        this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
@@ -295,8 +299,8 @@ export class Hud {
     this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
     this.ask.show(mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
-    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak } : null);
+    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: rank.n, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

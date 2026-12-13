@@ -26,6 +26,15 @@ function setup(n = 2, change: Partial<G.Settings> = {}, w: World = yard(), seed 
   return { ...t, m, go, put, side, did, red, blue, rf, bf, splat: (a: { id: number }, b: { id: number }) => { const p = m.find(a.id)!, q = m.find(b.id)!; put(p, q.body.x - 3, q.body.z); t.input(p.id, { a: 'run', k: [K.pack(p.inbox.ack + 1, K.tidy({ ...K.IDLE, b: K.FIRE, yaw: -Math.PI / 2 }))] }); go(14); assert.ok(!q.alive); } };
 }
 
+test('bringing their flag home and returning your own earn match points', () => {
+  const { put, red, rf } = setup();
+  put(red, 10, 15); put(red, -10, -15);
+  assert.equal(red.points, G.POINTS.cap);
+  Object.assign(rf, { state: 'dropped', left: 600, x: 0, z: 0 });
+  put(red, 0, 0);
+  assert.equal(red.points, G.POINTS.cap + G.POINTS.back);
+});
+
 test('a flag taken to your own stand scores, and goes back to its own', () => {
   const { m, go, put, did, red, bf } = setup();
   put(red, 10, 15);

@@ -231,6 +231,8 @@ export type Own = {
   life?: number;
   /** Splats since they were last out, and what they carry. */
   kit?: { streak: number; grenades: number; sentries: number };
+  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match. */
+  rank?: { n: number; points: number };
   /** Ticks of protection left. */
   shield?: number;
   /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */

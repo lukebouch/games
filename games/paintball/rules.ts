@@ -141,6 +141,26 @@ export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Se
 export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
+
+/** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
+export const POINTS = { splat: 10, assist: 5, held: 1, cap: 30, back: 10 } as const;
+/** The points each rank starts at, from rank 1. Each costs more than the last. */
+export const RANKS = [0, 20, 50, 100];
+/** What reaching each rank from 2 brings, for the rest of the match. */
+export const PERKS = ['Quick reload', 'A grenade each life', 'Big hopper'];
+export const QUICK_RANK = 2, NADE_RANK = 3, HOPPER_RANK = 4;
+/** What Quick reload leaves of a reload's time, and how much more Big hopper holds. */
+export const QUICK = 0.7, BIG = 1.5;
+/** How much faster those behind earn: a team behind on score, or without teams anyone with less than half the leader's points. */
+export const CATCH_UP = 1.5;
+/** An assist is paint of someone else's that hit or went within ASSIST_NEAR metres of whoever is splatted, in the ASSIST seconds before. */
+export const ASSIST = 4, ASSIST_NEAR = 1.5;
+/** The rank `points` reach. */
+export const rankOf = (points: number) => RANKS.filter(n => points >= n).length;
+/** A gun's hopper and reload ticks, at a rank. */
+export const hopperOf = (g: Gun, rank: number) => (rank >= HOPPER_RANK ? Math.round(GUNS[g].hopper * BIG) : GUNS[g].hopper);
+export const reloadOf = (g: Gun, rank: number) => (rank >= QUICK_RANK ? Math.round(GUNS[g].reload * QUICK) : GUNS[g].reload);
+
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);
 export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 12;

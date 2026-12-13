@@ -6,10 +6,12 @@ import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
-/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. */
-export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number };
+/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many it holds and how many ticks a reload takes, which their match rank may improve on. */
+export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
-export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still });
+export const newMarker = (gun: G.Gun = G.RIFLE, rank = 1): Marker => ({ gun, ammo: G.hopperOf(gun, rank), cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.hopperOf(gun, rank), refill: G.reloadOf(gun, rank) });
+/** Their rank's hopper and reload on the marker they have. What is in it stays. */
+export const promote = (m: Marker, rank: number) => { m.hopper = G.hopperOf(m.gun, rank); m.refill = G.reloadOf(m.gun, rank); };
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -167,11 +169,11 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   if (m.cool > 0) m.cool--;
   const item = K.itemOf(k);
   const g = G.GUNS[m.gun];
-  if (m.reload > 0 && --m.reload === 0) m.ammo = g.hopper;
-  if (!m.reload && m.ammo < g.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = g.reload;
+  if (m.reload > 0 && --m.reload === 0) m.ammo = m.hopper;
+  if (!m.reload && m.ammo < m.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = m.refill;
   if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
-  if (--m.ammo === 0) m.reload = g.reload;
+  if (--m.ammo === 0) m.reload = m.refill;
   return true;
 }
 

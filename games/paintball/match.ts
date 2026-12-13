@@ -60,6 +60,10 @@ export type Player = {
   shine: number;
   /** Splats since they were last out, and what those have earned. Being out costs only the streak. */
   streak: number; grenades: number; sentries: number;
+  /** Match points, and the rank they have reached (rules.ts RANKS). Being out costs neither. */
+  points: number; rank: number;
+  /** Who else's paint hit or went close by them lately, by id, and on which tick: an assist if they are splatted soon after. */
+  near: Map<number, number>;
   /** Ticks until they can throw or place again. */
   busy: number;
   /** Ticks that this life can still go on without them. Coming back doesn't put any back. */
@@ -74,7 +78,7 @@ export type Player = {
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number; /** Robots it has gone past close enough to feel. */ felt?: number[] };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, points: 0, rank: 1, near: new Map(), busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
@@ -133,7 +137,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
     this.night = G.isNight(this.settings);
-    this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
+    this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => { this.say({ e: 'flag', ...h }); if (h.did === 'home' && h.by) this.earn(this.find(h.by), G.POINTS.back); }) : null;
     this.seats = new Seats(ctx, make);
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);
@@ -241,7 +245,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun); p.shot = false; p.trail = []; p.grace = G.GRACE;
+    p.marker = P.newMarker(p.marker.gun, p.rank); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
+    if (p.rank >= G.NADE_RANK) p.grenades = Math.max(p.grenades, 1);
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -264,7 +269,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       if (seq && !p.moved && (k.fwd || k.side || k.b & (K.JUMP | K.CROUCH | K.FIRE | K.USE))) p.moved = true;
       const item = K.itemOf(k);
-      if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item);
+      if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item, p.rank);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
       P.step(this.world, p.body, k, p.marker.gun);
@@ -330,7 +335,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.balls.push(...shots);
     for (const p of this.players) if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
     if (this.onHill) this.hold();
-    for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; }
+    for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; this.earn(p, G.POINTS.cap); }
     // In Elimination time running out only closes the ring, and whoever is left is soon out of it.
     if (this.ring) { if (this.decided()) this.finish(); }
     else if (up && this.overtime || (up || this.overtime) && !this.open()) this.finish();
@@ -436,7 +441,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         }
       }
       // Robots feel paint going past their head, as people do, though it lands far off.
-      if (this.crew) { const end = hit && hit !== 'gone' ? hit : b, from = b.view.at; this.crew.pass({ x: ox, y: oy, z: oz }, end, this.find(b.view.by), { x: from[0], y: from[1], z: from[2], sentry: !!b.view.sentry }, b.felt ??= []); }
+      const end = hit && hit !== 'gone' ? hit : b;
+      this.press(b.view.by, ox, oy, oz, end);
+      if (this.crew) { const from = b.view.at; this.crew.pass({ x: ox, y: oy, z: oz }, end, this.find(b.view.by), { x: from[0], y: from[1], z: from[2], sentry: !!b.view.sentry }, b.felt ??= []); }
       if (!hit) { still.push(b); continue; }
       if (hit === 'gone') { this.say({ e: 'gone', b: b.view.b }); continue; }
       const at: K.Vec = [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], n: K.Vec = [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)];
@@ -458,6 +465,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     // Robots feel paint that a shield stops too, as people do.
     if (safe) { this.crew?.paint(at, this.find(by), b.from); return; }
     p.alive = false; p.outs++; p.streak = 0; p.by = by;
+    const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
+    p.near.clear();
     p.stay = G.BASE_STAY; p.barred = false;
     if (this.ring || this.overtime) this.eliminate(p, 'splat'); else p.back = G.ticks(G.RESPAWN);
     this.flags?.drop(p);
@@ -467,7 +476,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.say({ e: 'out', by, on: p.id });
     if (!mate) {
       const q = this.find(by);
-      if (q) { q.splats++; if (!b.sentry) this.reward(q); }
+      if (q) { q.splats++; this.earn(q, G.POINTS.splat); if (!b.sentry) this.reward(q); }
+      for (const id of helped) { const o = this.find(id); if (o && !(this.teams && o.team === p.team)) this.earn(o, G.POINTS.assist); }
       if (this.teams && !this.onHill && !this.flags) this.tally[b.team]++;
     }
   }
@@ -478,6 +488,32 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.streak++;
     if (p.streak % G.GRENADE_STREAK === 0) p.grenades++;
     if (p.streak % G.SENTRY_STREAK === 0) p.sentries++;
+  }
+
+  /** Match points for what someone did, faster for those behind. Each rank reached brings its perk at once. */
+  private earn(p: Player | undefined, n: number) {
+    if (!p || this.phase.is('over')) return;
+    p.points += n * (this.behind(p) ? G.CATCH_UP : 1);
+    const was = p.rank;
+    p.rank = G.rankOf(p.points);
+    if (p.rank === was) return;
+    if (p.alive) { P.promote(p.marker, p.rank); if (p.rank >= G.NADE_RANK && was < G.NADE_RANK) p.grenades = Math.max(p.grenades, 1); }
+  }
+  /** On teams, their side is behind on score. Without, they have less than half the leader's points. */
+  private behind(p: Player) {
+    if (this.teams) { const s = this.teamScores; return s[p.team] < s[1 - p.team]; }
+    return p.points * 2 < Math.max(...this.players.map(o => o.points));
+  }
+  /** Paint of `by`'s going from `a` to `e` this tick: whoever on another side it hit or passed close by remembers it, for an assist. */
+  private press(by: number, ax: number, ay: number, az: number, e: { x: number; y: number; z: number }) {
+    const q = this.find(by);
+    if (!q) return;
+    const dx = e.x - ax, dy = e.y - ay, dz = e.z - az, l = dx * dx + dy * dy + dz * dz || 1;
+    for (const p of this.players) {
+      if (!p.alive || p === q || this.teams && p.team === q.team) continue;
+      const b = p.body, y = b.y + P.heightOf(b) / 2, f = clamp(((b.x - ax) * dx + (y - ay) * dy + (b.z - az) * dz) / l, 0, 1);
+      if (Math.hypot(ax + dx * f - b.x, ay + dy * f - y, az + dz * f - b.z) < G.ASSIST_NEAR + G.HALF) p.near.set(by, this.ticks);
+    }
   }
 
   /** Who is on the hill now. */
@@ -492,7 +528,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const on = this.holders()!, h = this.hill;
     if (h.state !== 'held') return;
     if (h.by !== h.holders[0]) { h.by = h.holders[0]; this.say({ e: 'hill', by: h.by }); }
-    for (const p of on) p.held++;
+    for (const p of on) { p.held++; this.earn(p, G.POINTS.held * TICK); }
     if (this.teams) this.tally[h.by]++;
   }
 
@@ -555,10 +591,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   viewFor(id: number): K.Own {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
-    const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries };
-    if (p.alive) return { ack: p.inbox.ack, kit, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}), ...(p.barred ? { shut: Math.ceil((G.BASE_LEAST - p.stay) / G.BASE_BACK) } : p.stay <= G.BASE_WARN && baseAt(this.world, p.body.x, p.body.y, p.body.z) ? { stay: p.stay } : {}) };
-    if (p.fate) return { ack: p.inbox.ack, kit, out: p.fate, by: p.by };
-    return { ack: p.inbox.ack, kit, ...(p.back ? { back: p.back, by: p.by, gun: p.marker.gun } : {}) };
+    const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
+    if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}), ...(p.barred ? { shut: Math.ceil((G.BASE_LEAST - p.stay) / G.BASE_BACK) } : p.stay <= G.BASE_WARN && baseAt(this.world, p.body.x, p.body.y, p.body.z) ? { stay: p.stay } : {}) };
+    if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
+    return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.marker.gun } : {}) };
   }
 }
 

@@ -177,13 +177,13 @@ if (onTv()) {
   joinScreen(s);
 }
 
-/** Screens faster than 90 Hz are drawn on every other refresh or so, as more than about 60 a second spends a laptop's battery for little anyone sees. The battery saver draws about 30. */
-const SOONEST = 10, SAVING = 25;
+/** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */
+const SAVING = 25;
 let last = performance.now(), owed = 0;
 const menus = contain(), pictures = contain();
 function frame(ms: number) {
   requestAnimationFrame(frame); // first, so that nothing below can be the end of them
-  if (ms - last < (saving() ? SAVING : SOONEST) && ms >= last) return;
+  if (saving() && ms - last < SAVING && ms >= last) return;
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
   countFrame(ms);

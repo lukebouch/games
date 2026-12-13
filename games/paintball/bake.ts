@@ -95,7 +95,7 @@ function glowOf(w: World, h: Hit, sunAt: Map<number, boolean>): readonly [number
   if (h.box >= 0) c = rgb(w.boxes[h.box].c);
   else {
     const i = Math.floor(h.x - h.nx * 0.01 + w.w / 2), k = Math.floor(h.z - h.nz * 0.01 + w.d / 2), at = k * w.w + i;
-    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], h.x, h.z, w.backdrop.ground) : rgb(w.terrain.soil[at]);
+    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], w.backdrop.ground) : rgb(w.terrain.soil[at]);
   }
   const facing = h.nx * w.sun[0] + h.ny * w.sun[1] + h.nz * w.sun[2];
   let sun = 0;
@@ -412,7 +412,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   const shared = sharedFaces(w);
   const solid = (b: Box, i: number, flat: number | null, hide = true) => {
     // The ground over a tunnel is a box too.
-    const c = groundColour(b.c, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, w.backdrop.ground);
+    const c = groundColour(b.c, w.backdrop.ground);
     const id = b.deco ? -1 : i;
     const side = (f: number, at: number, u: number, v: number, endU: number, endV: number) => {
       const holes = shared.get(i * 6 + f);
@@ -521,7 +521,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     for (let k = 0; k < w.d; k++) {
       for (let i = 0; i < w.w; i++) {
         const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
-        const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
+        const topColour = groundColour(caps[c], w.backdrop.ground);
         topColors[c] = topColour;
         groundData[c * 4] = srgb(topColour[0]); groundData[c * 4 + 1] = srgb(topColour[1]); groundData[c * 4 + 2] = srgb(topColour[2]); groundData[c * 4 + 3] = 255;
         if (y >= waterY[c] - 0.01 && !coveredTop(x, y, z)) vis[c] = 1;
@@ -677,7 +677,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     for (let k = 0; k < w.d; k++) {
       for (let i = 0; i < w.w; i++) {
         const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
-        const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
+        const topColour = groundColour(caps[c], w.backdrop.ground);
         topColors[c] = topColour;
         if (y >= waterY[c] - 0.01) face(2, y, x, z, x + 1, z + 1, topColour, null, -1, true, 1);
       }

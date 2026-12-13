@@ -2,7 +2,7 @@
 // Each level lays out its own hills, rivers, forests and villages on top of a base terrain made from noise. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
 import { rgb, type Baked, type Motion, type Moving } from './bake.ts';
-import { GRASS, spin } from './kit.ts';
+import { C, GRASS, spin } from './kit.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
@@ -19,20 +19,12 @@ const fbm = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; f
 const ridged = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; } return sum / of; };
 const mixed = (a: readonly number[], b: readonly number[], t: number) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-/** Large patches of cool and sunlit grass, each block one flat colour.
- * Keep the map's checks for paving, and its original colours for merging solid boxes. */
-const grasses = new Map<string, readonly [string, string]>();
-for (const pair of GRASS) for (const c of pair) grasses.set(c, pair);
-export function groundColour(c: string, x: number, z: number, ground: readonly [string, string]) {
-  const pair = grasses.get(c);
-  if (!pair) {
-    if (c !== ground[0] && c !== ground[1]) return rgb(c);
-    // A level's own ground colours, in broad flat patches.
-    return mixed(rgb(ground[0]), rgb(ground[1]), smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3)));
-  }
-  const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3));
-  const [r, g, b] = mixed(rgb(pair[0]), rgb(pair[1]), t);
-  return [r * (0.68 + 0.41 * t), g * (0.86 + 0.14 * t), b * (1.32 - 0.35 * t)];
+/** One flat green for all the field's grass, hills too: a map's checks and its hills' paler greens are all one colour.
+ * Keep its original colours for merging solid boxes. */
+const grasses = new Map<string, string>();
+for (const pair of GRASS) for (const c of pair) grasses.set(c, C.grass);
+export function groundColour(c: string, ground: readonly [string, string]) {
+  return rgb(grasses.get(c) ?? (c === ground[1] ? ground[0] : c));
 }
 
 // ---- Features
@@ -429,18 +421,19 @@ export class Country {
     const g = this.ground, b = this.ground.base, D = this.out(x, z), n = fbm(x / 34, z / 34, this.seed + 20, 3), fine = hash(Math.floor(x / 4), Math.floor(z / 4), 7), { road, crop } = this.on(x, z);
     if (road && h > g.water) return rgb(road);
     if (crop && h > g.water + 0.5) return rgb(crop);
-    let c: readonly number[] = mixed(rgb(g.grass[0]), rgb(n > 0.5 ? g.grass[2] : g.grass[1]), Math.min(1, Math.abs(n - 0.5) * 5));
-    c = mixed(c, rgb(g.grass[3]), smooth(0.62, 0.8, fbm(x / 60, z / 60, this.seed + 30, 2)) * 0.8);
-    if (h <= g.water + (b === 'coast' ? 2.3 : 0.4)) c = rgb(g.shore);
-    else if (b === 'canyon') { if (h > 3) c = mixed(rgb(STRATA[Math.floor(h / 3) % 6]), rgb('#e0ab74'), 0.5); }
+    // All grass, in the field, up its hills and beyond the fence, is one flat green; only rock, snow and shore vary.
+    let c: readonly number[] = rgb(C.grass), grass = true;
+    if (h <= g.water + (b === 'coast' ? 2.3 : 0.4)) { c = rgb(g.shore); grass = false; }
+    else if (b === 'canyon') { if (h > 3) { grass = false; c = mixed(rgb(STRATA[Math.floor(h / 3) % 6]), rgb('#e0ab74'), 0.5); } }
     else {
       const bare = b === 'alpine' ? 46 : 66, snow = b === 'alpine' ? 66 : 92, ragged = (n - 0.5) * 34;
-      if (b !== 'coast' && h + ragged > snow && slope < 2.2 + (h - snow) / 40) c = mixed(rgb('#f2f7ff'), rgb('#dfe9f6'), fine);
-      else if (h + ragged > bare || slope > 1.15 && drop > 3) c = mixed(rgb(g.rock), rgb(g.rock2), fine);
+      if (b !== 'coast' && h + ragged > snow && slope < 2.2 + (h - snow) / 40) grass = false, c = mixed(rgb('#f2f7ff'), rgb('#dfe9f6'), fine);
+      else if (h + ragged > bare || slope > 1.15 && drop > 3) grass = false, c = mixed(rgb(g.rock), rgb(g.rock2), fine);
     }
     // Continue the field's grass or paving a little way past the fence.
     const near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
-    if (near) c = mixed(c, groundColour(this.checker[(Math.floor(x / 4) + Math.floor(z / 4)) & 1], x, z, this.checker), near);
+    if (near) c = mixed(c, groundColour(this.checker[0], this.checker), near);
+    if (grass) return c;
     const f = 0.96 + 0.08 * fine;
     return [c[0] * f, c[1] * f, c[2] * f];
   }
@@ -652,7 +645,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   let at = 0.4;
   for (const [s, more] of RINGS) { yield* ring(s, R, Q, R + more, Q + more, at, at + 0.12); at += 0.12; R += more; Q += more; }
   // On to the horizon, where it is all haze. Keep each skirt in its own outer wedge so near wedges stay tightly bounded.
-  const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : c.ground.grass[3]);
+  const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : C.grass);
   for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) {
     if (last < low) pool(a, b, p, q);
     else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, [a, last, b, a, last, q, p, last, q, p, last, b], hazy, [1, 1, 1, 1]);

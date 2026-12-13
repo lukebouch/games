@@ -1,7 +1,7 @@
 // The country beyond the fence, for looks only: how high it stands anywhere, its colours, its trees and what is built on it.
 // Each level lays out its own hills, rivers, forests and villages on top of a base terrain made from noise. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
-import { rgb, SUN, type Baked } from './bake.ts';
+import { rgb, type Baked } from './bake.ts';
 import { GRASS, spin } from './kit.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
@@ -23,9 +23,14 @@ const mixed = (a: readonly number[], b: readonly number[], t: number) => [lerp(a
  * Keep the map's checks for paving, and its original colours for merging solid boxes. */
 const grasses = new Map<string, readonly [string, string]>();
 for (const pair of GRASS) for (const c of pair) grasses.set(c, pair);
-export function groundColour(c: string, x: number, z: number) {
+export function groundColour(c: string, x: number, z: number, ground: readonly [string, string]) {
   const pair = grasses.get(c);
-  if (!pair) return rgb(c);
+  if (!pair) {
+    if (c !== ground[0] && c !== ground[1]) return rgb(c);
+    // Custom ground can be snow or dry grass. Keep both ends of its colour range.
+    const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3));
+    return mixed(rgb(ground[0]), rgb(ground[1]), t * 0.86 + hash(Math.floor(x), Math.floor(z), 7) * 0.14);
+  }
   const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3)), fleck = hash(Math.floor(x), Math.floor(z), 7) - 0.5;
   const [r, g, b] = mixed(rgb(pair[0]), rgb(pair[1]), t);
   return [r * (0.68 + 0.41 * t + 0.09 * fleck), g * (0.86 + 0.14 * t + 0.08 * fleck), b * (1.32 - 0.35 * t)];
@@ -125,11 +130,12 @@ function house(b: Put, x: number, z: number, w: number, d: number, h: number, wa
 }
 function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, tint: number, plain: boolean) {
   const pick = (...c: string[]) => c[Math.floor(tint * c.length)];
-  if (kind === 'pine') {
+  if (kind === 'pine' || kind === 'snow-pine') {
+    const snow = kind === 'snow-pine';
     b(0.6 * k, 1.6 * k, 0.6 * k, '#6f4a30', x, y - 0.4, z);
     const c = pick('#2f6b46', '#387a4c', '#2a5f45', '#42855a');
-    if (plain) { b(2.8 * k, 2.4 * k, 2.8 * k, c, x, y + k, z); b(1.4 * k, 2.6 * k, 1.4 * k, c, x, y + 3.4 * k, z); return; }
-    for (let i = 0; i < 4; i++) b((3.2 - i * 0.78) * k, 1.3 * k, (3.2 - i * 0.78) * k, i % 2 ? '#43875a' : c, x, y + (1 + i * 1.15) * k, z);
+    if (plain) { b(2.8 * k, 2.4 * k, 2.8 * k, c, x, y + k, z); b(1.4 * k, 2.6 * k, 1.4 * k, snow ? '#d9e9f7' : c, x, y + 3.4 * k, z); return; }
+    for (let i = 0; i < 4; i++) b((3.2 - i * 0.78) * k, 1.3 * k, (3.2 - i * 0.78) * k, i % 2 ? (snow ? '#d9e9f7' : '#43875a') : c, x, y + (1 + i * 1.15) * k, z);
   } else if (kind === 'palm') {
     b(0.5 * k, 4.6 * k, 0.5 * k, '#a5794c', x, y - 0.4, z);
     b(4.4 * k, 0.35 * k, 0.9 * k, '#4fa352', x, y + 4.1 * k, z); b(0.9 * k, 0.35 * k, 4.4 * k, '#459a4e', x, y + 4.05 * k, z);
@@ -406,7 +412,7 @@ export class Country {
     }
     // Continue the field's grass or paving a little way past the fence.
     const near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
-    if (near) c = mixed(c, groundColour(this.checker[(Math.floor(x / 4) + Math.floor(z / 4)) & 1], x, z), near);
+    if (near) c = mixed(c, groundColour(this.checker[(Math.floor(x / 4) + Math.floor(z / 4)) & 1], x, z, this.checker), near);
     const f = 0.96 + 0.08 * fine;
     return [c[0] * f, c[1] * f, c[2] * f];
   }
@@ -476,13 +482,13 @@ const EDGE = 2400;
 export function* vistaOf(w: World): Generator<number, Vista> {
   const c = countryOf(w);
   if (!c) return { parts: [], water: null };
-  const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.backdrop.ground, c.ground, c.features]), had = kept.find(k => k.key === key);
+  const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, c.ground, c.features]), had = kept.find(k => k.key === key);
   if (had) return had.vista;
   const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 17 }, () => new Mesh()), wp: number[] = [], wi: number[] = [];
   // Near the field is one mesh, and beyond it a ring of slices, so that what is behind you needn't be drawn.
   const meshAt = (x: number, z: number) => { const D = c.out(x, z); return D < 14 ? parts[0] : parts[1 + (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8) + (D > 150 ? 8 : 0)]; };
   const pool = (x0: number, z0: number, x1: number, z1: number) => { const n = wp.length / 3; wp.push(x0, low, z0, x0, low, z1, x1, low, z1, x1, low, z0); wi.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-  const sun = Math.hypot(SUN[0], SUN[2]), sx = SUN[0] / sun, sz = SUN[2] / sun, up = SUN[1] / sun;
+  const sun = Math.hypot(w.sun[0], w.sun[2]), sx = w.sun[0] / sun, sz = w.sun[2] / sun, up = w.sun[1] / sun;
   // A coarse copy of the land, for shadows.
   let R = Math.ceil((hw + 4) / 16) * 16, Q = Math.ceil((hd + 4) / 16) * 16;
   const G = 8, span = RINGS.reduce((s, r) => s + r[1], 0), gx = R + span, gz = Q + span, gw = Math.ceil(gx * 2 / G) + 1, gd = Math.ceil(gz * 2 / G) + 1, coarse = new Float32Array(gw * gd);

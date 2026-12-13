@@ -94,3 +94,25 @@ piece('Nature and rock', 'ground', 'Beaver', {}, k => {
     k.deco(0.2, 0.1, 0.26, TIMBER, s * 0.24, 0, 0.29);
   }
 });
+
+/** A low ring of stones with glowing embers. It casts no light in night games. */
+piece('Nature and rock', 'ground', 'Campfire', {}, k => {
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI * i / 5;
+    k.deco(0.4, 0.22, 0.38, i % 2 ? C.stone : C.stone2, Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, { ry: -a });
+  }
+  for (const s of [-1, 1]) k.deco(1.3, 0.16, 0.2, '#673c2c', 0, 0.05, 0, { ry: s * 0.75 });
+  for (const [x, z, h] of [[-0.27, 0, 0.46], [0.24, -0.09, 0.55], [0, 0.12, 0.75]]) {
+    k.deco(0.26, h, 0.27, '#ff6827', x, 0.14, z, { glow: true });
+    k.deco(0.28, h * 0.6, 0.29, '#ffbb33', x, 0.16, z, { glow: true });
+  }
+});
+
+/** Short rows of ripe wheat following each step of the meadow. */
+piece('Nature and rock', 'ground', 'Wheat patch', {}, k => {
+  for (let row = -1; row <= 1; row++) for (let i = -5; i <= 5; i++) {
+    const x = i * 0.5, z = row * 0.65, y = k.surface(x, z), h = 0.19 + ((i + 5 + 3 * row) ** 2 % 5) * 0.035;
+    k.deco(0.43, h, 0.26, '#c5993e', x, y, z);
+    k.deco(0.38, 0.15, 0.23, (i + row) % 2 ? '#f0c34c' : '#ffe084', x, y + h, z);
+  }
+});

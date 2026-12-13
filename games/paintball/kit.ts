@@ -6,7 +6,7 @@ import type { Surroundings } from './surroundings.ts';
 export const C = { red: '#f0503c', blue: '#2f7de0', yellow: '#ffcf3f', cream: '#f4ecd6', wood: '#c98d4d', dark: '#a96f38', stone: '#b9b4a8', stone2: '#a19c92', dirt: '#c9a468', ink: '#2d3142', leaf: '#3f9148', leaf2: '#4faa52', leaf3: '#66bd5c', trunk: '#8c5a35', steel: '#8d97a8', floor: '#b58955', green: '#3f9148', grass: '#78bd4e', grass2: '#83c957' };
 /** Grass up a hillside, and on its top, where the ground is grass. */
 export const GRASS = [[C.grass, C.grass2], ['#8bbf55', '#95c95e'], ['#a3c066', '#adc970']] as const;
-export const SUNNY: Palette = { sky: '#7fd0f2', fog: '#a5def2', ground: C.grass, sun: '#ffebc8', hemiSky: '#bdd8ff', hemiGround: '#b08d92' };
+export const SUNNY: Palette = { sky: '#7fd0f2', fog: '#a5def2', ground: C.grass, sun: '#ffebc8', hemiSky: '#bdd8ff', hemiGround: '#b08d92', azimuth: 239, elevation: 42.5, deep: '#2c88c2', shallow: '#61d7d9' };
 export type Side = 'n' | 's' | 'e' | 'w';
 export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
@@ -353,7 +353,11 @@ export class Kit {
       }
     }
     const y = base + fl * FLOOR;
-    if (r === 'gable') for (let i = 0; i < 5; i++) { const k = 1 - i * 0.2; w > d ? this.off(w + 0.8, 0.55, (d + 1) * k, rc, x, y + i * 0.5, z) : this.off((w + 1) * k, 0.55, d + 0.8, rc, x, y + i * 0.5, z); }
+    if (r === 'gable') for (let i = 0; i < 5; i++) {
+      const k = 1 - i * 0.2, width = w > d ? w + 0.8 : (w + 1) * k, depth = w > d ? (d + 1) * k : d + 0.8;
+      this.off(width, 0.55, depth, rc, x, y + i * 0.5, z);
+      if (this.o.land?.wild === 'snow-pine') this.deco(width + 0.08, 0.18, depth + 0.08, '#ecf6ff', x, y + i * 0.5 + 0.43, z);
+    }
     return y;
   }
   /** Stairs up one storey along a wall inside a room. Returns the hole to leave in the floor above. */
@@ -395,7 +399,15 @@ export class Kit {
 
   tree(x: number, z: number, k = 1, y = this.floor(x, z)) {
     this.off(0.7 * k, 2.4 * k, 0.7 * k, C.trunk, x, y, z);
-    this.off(3 * k, 1.6 * k, 3 * k, C.leaf, x, y + 2 * k, z); this.off(2.1 * k, 1.3 * k, 2.1 * k, C.leaf2, x, y + 3.5 * k, z); this.off(k, 0.8 * k, k, C.leaf3, x, y + 4.8 * k, z);
+    const kind = this.o.land?.wild, snow = kind === 'snow-pine';
+    // Vary the crowns by location, without advancing the map's random sequence.
+    const n = Math.abs(Math.round((this.frame?.x ?? x) * 7 + (this.frame?.z ?? z) * 13)) % 5;
+    const leaves = kind === 'autumn' && n !== 4 ? [['#c8663a', '#d98a35', '#e6a744'], ['#d98a35', '#e6a744', '#f0bf57'], ['#e0a53f', '#e6a744', '#f0bf57']][n % 3]
+      : snow ? ['#2a5f45', '#387a4c', '#43875a'] : [C.leaf, C.leaf2, C.leaf3];
+    this.off(3 * k, 1.6 * k, 3 * k, leaves[0], x, y + 2 * k, z);
+    this.off(2.1 * k, 1.3 * k, 2.1 * k, leaves[1], x, y + 3.5 * k, z);
+    this.off(k, 0.8 * k, k, leaves[2], x, y + 4.8 * k, z);
+    if (snow) for (const [w, top] of [[3, 3.6], [2.1, 4.8], [1, 5.6]]) this.deco((w + 0.06) * k, 0.24 * k, (w + 0.06) * k, '#e3f1ff', x, y + (top - 0.18) * k, z);
   }
   crate(x: number, z: number, s = 1.4, y = this.floor(x, z)) {
     this.off(s, s, s, C.wood, x, y, z);

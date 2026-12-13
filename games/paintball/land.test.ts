@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bake } from './bake.ts';
+import { bake, sunny } from './bake.ts';
 import { Kit } from './kit.ts';
 import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
 import type { Surroundings } from './surroundings.ts';
 import { MAPS } from './maps/index.ts';
+import { throughLeaves } from './night.ts';
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({ name: 't', w, d, surroundings, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
@@ -34,6 +35,31 @@ test('a level without surroundings has the flat meadow', () => {
   const w = buildLevel(bare(undefined));
   assert.equal(countryOf(w), null);
   assert.equal(run(bake(w)).vista.parts.length, 0);
+});
+test('a wall shades opposite sides at sunrise and sunset', () => {
+  const field = (azimuth: number) => buildLevel({
+    ...bare(undefined, 24, 24), palette: { azimuth, elevation: 30 },
+    pieces: [{ piece: 'hill-zone', x: 4, z: 4 }, { piece: 'wall', x: 0, z: 0, turn: 1, set: { holes: [] } }],
+  });
+  for (const [angle, east] of [[90, 1], [270, -1]]) {
+    const w = field(angle);
+    assert.ok(sunny(w, east, 1, 0));
+    assert.ok(!sunny(w, -east, 1, 0));
+    assert.ok(sunny(w, -east * 5, 1, 0));
+  }
+});
+test('seasonal trees keep their solid shape and the same view through their leaves', () => {
+  const make = (wild: Surroundings['wild']) => buildLevel({
+    ...bare({ ...valley, wild }, 24, 24),
+    pieces: [{ piece: 'hill-zone', x: 4, z: 4 }, { piece: 'tree', x: 0, z: 0, set: { k: 1 } }],
+  });
+  const solid = (w: ReturnType<typeof make>) => w.boxes.filter(b => !b.deco).map(b => [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1]);
+  const green = make('leafy');
+  for (const w of [make('autumn'), make('snow-pine')]) {
+    assert.deepEqual(solid(w), solid(green));
+    assert.ok(!throughLeaves(w, -3, 1, 0, 3, 1, 0));
+    for (const y of [3, 4, 5]) assert.ok(throughLeaves(w, -3, y, 0, 3, y, 0));
+  }
 });
 test('a flush trim and the wall behind it draw just one surface, including over a step', () => {
   const k = new Kit({ name: 't', w: 20, d: 20 });

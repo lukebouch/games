@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 const colour = z.string().regex(/^#[0-9a-f]{6}$/i), size = z.number().positive();
-const tree = z.enum(['leafy', 'autumn', 'pine', 'palm', 'cactus']);
+const tree = z.enum(['leafy', 'autumn', 'pine', 'snow-pine', 'palm', 'cactus']);
 const at = { x: z.number(), z: z.number(), turn: z.literal([0, 1, 2, 3]).optional() };
 const area = { ...at, w: size, d: size };
 const course = z.array(z.tuple([z.number(), z.number()])).min(2);

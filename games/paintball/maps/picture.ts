@@ -2,7 +2,7 @@
 // Path traced where there is a graphics card: sunlight and sky followed through a few bounces, with real reflections on water. Without one, drawn as the game draws it.
 import { BufferAttribute, BufferGeometry, Color, DirectionalLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer, type Fog } from 'three';
 import { GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer';
-import { bake, SUN, type Baked } from '../bake.ts';
+import { bake, type Baked } from '../bake.ts';
 import { byDay } from '../night.ts';
 import { Field } from '../scene.ts';
 import { indexWorld, type World } from '../world.ts';
@@ -74,7 +74,7 @@ function split(b: Baked) {
   return { rest: geometry(rest), glow: [...glow].map(([key, idx]) => ({ colour: new Color(...key.split(',').map(x => +x / 65535)), geometry: geometry(idx) })) };
 }
 /** Flat water, as the light from the sky catches it. */
-const WATER = new MeshPhysicalMaterial({ color: new Color(0.025, 0.2, 0.42), roughness: 0.06, metalness: 0, ior: 1.33 });
+const WATER = new MeshPhysicalMaterial({ roughness: 0.06, metalness: 0, ior: 1.33 });
 function pools(w: World, b: ReturnType<typeof baked>) {
   const pos: number[] = [], idx: number[] = [];
   for (const q of w.water) {
@@ -115,10 +115,11 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
     scene.add(new Mesh(rest, land));
     for (const g of glow) scene.add(new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })));
   }
+  WATER.color.set(p.deep);
   for (const g of pools(w, b)) scene.add(new Mesh(g, WATER));
   // As bright as the game's sun, and its sky as bright as the game's sky light: 3.7 and 1.95 over pi.
   const sun = new DirectionalLight(p.sun, 3.7);
-  sun.position.set(...SUN); scene.add(sun, sun.target);
+  sun.position.set(...w.sun); scene.add(sun, sun.target);
   const sky = new GradientEquirectTexture(), heavens = new GradientEquirectTexture();
   sky.topColor.set(p.hemiSky); sky.bottomColor.set(p.hemiGround); sky.exponent = 1.5; sky.update();
   heavens.topColor.set(p.sky); heavens.bottomColor.set(p.fog); heavens.exponent = 3; heavens.update();

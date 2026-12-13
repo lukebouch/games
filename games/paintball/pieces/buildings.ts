@@ -1,4 +1,4 @@
-import { C, FLOOR, door, win, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
+import { C, FLOOR, cut, door, win, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import { IRON, barrel, hatch, outsideStairs } from './parts.ts';
 import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './piece.ts';
 
@@ -8,6 +8,7 @@ type Of = { w?: number; d?: number; storeys?: number; roof?: 'gable' | 'flat' | 
 const house = ({ w = 7, d = 6, storeys = 1, roof = 'gable', walls, top = C.red, n = [win()], e = [win()], s = [door()], west = [win()] }: Of) => ({
   w: num(w, 4, 16, 0.5), d: num(d, 4, 16, 0.5), storeys: num(storeys, 1, 4, 1), roof: choice<'gable' | 'flat' | 'none'>(roof, 'gable', 'flat', 'none'), walls: colour(walls), top: colour(top),
   n: openings(...n), e: openings(...e), s: openings(...s), west: openings(...west), upN: upstairs(), upE: upstairs(), upS: upstairs(), upWest: upstairs(),
+  finish: choice('plain', 'plain', 'shutters', 'logs', 'barn'),
   stair: choice<Side | 'any'>('any', 'any', 'n', 'e', 's', 'w'), hatch: yes(), gaps: gaps(), deck: colour(C.wood), parapet: num(0.8, 0.5, 1.5), ceiling: yes(), lamp: yes(), crate: yes(false),
 });
 type House = { [K in keyof ReturnType<typeof house>]: ReturnType<typeof house>[K]['is'] };
@@ -15,9 +16,45 @@ function build(k: Kit, v: House) {
   const up: Partial<Record<Side, Opening[]>> = {};
   for (const [s, o] of [['n', v.upN], ['e', v.upE], ['s', v.upS], ['w', v.upWest]] as const) if (o) up[s] = o;
   const h = k.house(0, 0, v.w, v.d, { fl: v.storeys, r: v.roof, c: v.walls, rc: v.top, n: v.n, e: v.e, s: v.s, w: v.west, up, stair: v.stair === 'any' ? undefined : v.stair, noHatch: !v.hatch, gaps: v.gaps, deck: v.deck, parapet: v.parapet, inner: v.crate });
+  if (v.finish !== 'plain') facade(k, v, up);
   if (v.ceiling && v.roof === 'gable') k.deco(v.w - 0.8, 0.05, v.d - 0.8, C.cream, 0, h - 0.04, 0);
   if (v.lamp && v.roof !== 'none') for (let f = 0; f < v.storeys; f++) k.lamp(0, f * FLOOR + (f === v.storeys - 1 ? 2.76 : 2.6) - (v.roof === 'flat' ? 0.26 : 0), 0, 5);
   return h;
+}
+/** Thin facade details, cut around the actual doors and windows on each floor. */
+function facade(k: Kit, v: House, up: Partial<Record<Side, Opening[]>>) {
+  for (const side of ['n', 's', 'e', 'w'] as const) {
+    const along = side === 'n' || side === 's', sign = side === 'n' || side === 'w' ? -1 : 1;
+    const edge = (along ? v.w : v.d) / 2 - 0.2, face = sign * (along ? v.d : v.w) / 2;
+    const trim = (at: number, y: number, w: number, h: number, c: string, depth = 0.08) => {
+      const out = face + sign * depth / 2;
+      if (along) k.deco(w, h, depth, c, at, y, out);
+      else k.deco(depth, h, w, c, out, y, at);
+    };
+    const base = v[side === 'w' ? 'west' : side];
+    for (let f = 0; f < v.storeys; f++) {
+      const openings = f ? up[side] ?? base.map(o => win(o[0])) : base;
+      const y = f * FLOOR;
+      if (v.finish === 'shutters') {
+        for (const [at, w, lo, hi] of openings) if (lo > 0) for (const s of [-1, 1]) {
+          const x = at + s * (w / 2 + 0.24);
+          if (Math.abs(x) + 0.2 > edge || openings.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.2)) continue;
+          trim(x, y + lo, 0.4, hi - lo, '#226b75');
+          for (const dy of [lo + 0.12, hi - 0.19]) trim(x, y + dy, 0.36, 0.07, '#77bda8', 0.1);
+        }
+      } else if (v.finish === 'logs') {
+        for (let j = 0; j < 8; j++) {
+          const bottom = 0.12 + j * 0.36;
+          for (const [a, lo, b, hi] of cut([-edge, bottom, edge, bottom + 0.05], openings.map(([at, w, lo, hi]) => [at - w / 2, lo, at + w / 2, hi]))) {
+            trim((a + b) / 2, y + lo, b - a, hi - lo, '#774528', 0.04);
+          }
+        }
+      } else {
+        trim(0, y + 2.69, edge * 2, 0.18, C.cream);
+        for (const [at, w, lo, hi] of openings) for (const s of [-1, 1]) trim(at + s * (w / 2 + 0.08), y + lo, 0.16, hi - lo, C.cream);
+      }
+    }
+  }
 }
 piece('Buildings', 'ground', 'Cottage', house({ walls: MINT, top: C.dark, n: [], e: [door()] }), build);
 piece('Buildings', 'ground', 'Tall house', house({ w: 9, d: 8, storeys: 2, walls: SAND, n: [win(-2), win(2)], e: [door()], s: [door(-2), win(2)], west: [] }), build);
@@ -105,9 +142,29 @@ piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue) }, (k, v
   k.hang(-1.4, WALK - 0.3, 1.2, 0.5); k.hang(1.2, TOP - 0.3, -1.2, 0.5); k.flag(1.3, TOP, -1.3, v.c); k.deco(0.06, 1.8, 0.9, v.c, T + 0.02, 4.2, -1.4);
 });
 /** Its outside faces south, with the walk along the north. */
-piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), holes: openings([-3, 0.8, 1.1, 2.2], [3, 0.8, 1.1, 2.2]), lanterns: yes() }, (k, v) => {
+piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), holes: openings([-3, 0.8, 1.1, 2.2], [3, 0.8, 1.1, 2.2]), lanterns: yes(), trim: choice('plain', 'plain', 'ivy', 'royal') }, (k, v) => {
   k.wall('x', 0, 0, v.l, 4, v.holes, C.stone, 0, 1);
   k.span(-v.l / 2, 4, -1.9, v.l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, v.l - 0.4, 4.3);
+  if (v.trim === 'ivy') {
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * v.l / 6;
+      k.deco(v.l / 6, 0.32, 0.14, '#657c41', x, 3.89, 0.54);
+      for (let j = 0; j < 3; j++) {
+        const h = 0.32 + (i * 3 + j * 5) % 8 * 0.15;
+        k.deco(0.38, h, 0.12, j === 1 ? '#809945' : '#527346', x + (j - 1) * 0.38, 3.9 - h, 0.55);
+      }
+    }
+  } else if (v.trim === 'royal') {
+    k.deco(v.l, 0.22, 0.14, '#f3d69c', 0, 3.92, 0.55);
+    for (const s of [-1, 1]) {
+      const x = s * v.l / 4;
+      if (v.holes.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.86)) continue;
+      k.deco(1.6, 2.6, 0.08, '#354780', x, 1.24, 0.54);
+      k.deco(1.9, 0.13, 0.15, '#eab047', x, 3.78, 0.58);
+      k.deco(1.6, 0.13, 0.1, '#eab047', x, 1.4, 0.55);
+      k.deco(0.66, 0.66, 0.08, '#ffcd63', x, 2.26, 0.61, { rz: Math.PI / 4 });
+    }
+  }
   for (const a of [-1, 1]) { k.off(0.4, 0.8, 1.2, STONE, a * v.l / 3, 3.2, -1.1); if (v.lanterns) k.bracket(a * v.l * 0.4, 2.4, -0.5, 'n'); }
 });
 piece('Walls and forts', 'ground', 'Castle gate', { w: num(4, 2, 6), c: colour(C.blue) }, (k, v) => {
@@ -139,6 +196,16 @@ piece('Landmarks', 'ground', 'Castle keep', { walls: colour('#c7c0b0') }, (k, v)
 });
 piece('Landmarks', 'ground', 'Plaza tower', { c: colour(C.stone), banner: colour(C.red) }, (k, v) => {
   for (const i of [-1, 1]) for (const j of [-1, 1]) { k.off(1, 5, 1, v.c, i * 3, 0, j * 3); k.deco(1.3, 0.4, 1.3, STONE, i * 3, 0, j * 3); k.deco(1.3, 0.3, 1.3, STONE, i * 3, 4.7, j * 3); k.lantern(i * 3.8, 6.52, j * 3.8, 4); }
+  // Tiled cornice and a garland strung between the pillars on each side of the square.
+  for (const s of [-1, 1]) {
+    k.deco(8.12, 0.18, 0.14, '#bc5838', 0, 5.28, s * 4);
+    for (let i = -5; i <= 5; i++) {
+      const y = 4.1 + i * i * 0.024, c = ['#14877e', '#ffbc40', '#ea6548', C.cream][(i + 5) % 4];
+      k.deco(0.59, 0.045, 0.05, C.trunk, i * 0.55, y, s * 3.22, { rz: i * 0.085 });
+      k.deco(0.33, 0.29, 0.04, c, i * 0.55, y - 0.27, s * 3.22);
+      k.deco(0.17, 0.13, 0.04, c, i * 0.55, y - 0.4, s * 3.22);
+    }
+  }
   k.box(8, 0.5, 8, v.c, 0, 5, 0); k.railing([-4, -4, 4, 4], 5.5, [['e', -2.4, 1.6], ['w', 2.4, 1.6]], 0.8, v.c, 0.3);
   for (const s of [-1, 1]) { k.stairs(s * 9.5, 0, s * -2.4, 1.6, 10, s > 0 ? 'w' : 'e', v.c, 5.5 / 11, 0.58); k.deco(0.06, 0.8, 1.6, v.banner, s * 4.02, 4.9, s * 1.2); k.hang(s * 2.4, 5, 0, 0.6); }
 });

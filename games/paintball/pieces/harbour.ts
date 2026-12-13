@@ -62,6 +62,16 @@ piece('Cover and props', 'ground', 'Boat', { l: num(9, 6, 14), h: num(1.5, 1, 3)
   k.deco(0.18, 4.2, 0.18, C.trunk, 0, v.h, half - bow - 0.6);
   k.deco(2.6, 0.12, 0.12, C.trunk, 0, v.h + 3.2, half - bow - 0.6);
   k.lantern(0, v.h + 4.3, half - bow - 0.6, 4);
+  // Signal pennants and the floats lashed to the gunwales.
+  for (const side of [-1, 1]) {
+    k.deco(0.54, 0.54, 0.07, side < 0 ? '#ffac31' : v.c, side * 0.87, v.h + 2.66, half - bow - 0.6);
+    k.deco(0.56, 0.12, 0.09, HULL, side * 0.87, v.h + 2.87, half - bow - 0.6);
+    for (const z of [-half + 1, half - bow - 0.7]) {
+      k.deco(0.16, 0.52, 0.08, C.trunk, side * 1.52, v.h - 0.12, z);
+      k.deco(0.32, 0.54, 0.32, '#f57937', side * 1.61, v.h - 0.55, z);
+      k.deco(0.34, 0.14, 0.34, HULL, side * 1.61, v.h - 0.36, z);
+    }
+  }
   k.off(1.1, 0.5, 0.8, '#e8863c', 0.5, v.h, half - bow - 1.6);
   if (v.ladder) k.ladder(0.6, -half, 0, v.h, 'n');
 });

@@ -108,7 +108,7 @@ export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; ch
 /** Gun upgrades to pick from, for whatever gun they carry, while they have picks. */
 export const Upgrades = ({ ups, picks, choose }: { ups: G.Ups; picks: number; choose: (u: number) => void }) => picks > 0 && h('div', { class: 'pb-ups', role: 'group', 'aria-label': 'Gun upgrades' },
   h('p', null, `Pick ${picks === 1 ? 'an upgrade' : `${picks} upgrades`} for any gun`),
-  G.UPGRADES.map((name, i) => h('button', { type: 'button', onClick: () => choose(i) }, h('b', null, name, ups[i] ? ` ×${ups[i] + 1}` : ''), h('small', null, `${G.UPGRADE_ABOUT[i]} · ${Math.round(G.UPGRADE * 100)}%`))));
+  h('div', null, G.UPGRADES.map((name, i) => h('button', { type: 'button', onClick: () => choose(i) }, h('b', null, name, ups[i] ? ` ×${ups[i] + 1}` : ''), h('small', null, `${G.UPGRADE_ABOUT[i]} · ${Math.round(G.UPGRADE * 100)}%`)))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {

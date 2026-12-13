@@ -851,8 +851,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (dark) { t.light = UNSEEN; t.shade = SHAPE; }
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
       t.shade = null;
-      // A high rank's beacon glows, by day or night, though not to give away someone the dark hides.
-      if (pose.rank >= BEACON_RANK && d.out < 0 && !dark && !warm) { r.m.set(BEACON); t.light = LENS; beacon(r); }
+      // A high rank's beacon glows, by day or night, though not to give away someone the dark hides. Your own would be in the way of your aim from behind.
+      if (pose.rank >= BEACON_RANK && d.out < 0 && !dark && !warm && !(p.id === myId && !spectating && input.prefs.view !== FACING)) { r.m.set(BEACON); t.light = LENS; beacon(r); }
       // Their warmth shows through leaves, though not through anything solid.
       if (warm && other) { const y = d.y + (d.crouch > 0.5 ? 0.9 : 1.2); if (!sees(w, cam.x, cam.y, cam.z, d.x, y, d.z) && throughLeaves(w, cam.x, cam.y, cam.z, d.x, y, d.z)) fighter(field.ghosts.rig.reset().move(d.x, d.y, d.z).ry(d.yaw), pose); }
       // Under their gun, or on their chest while their hands are full.

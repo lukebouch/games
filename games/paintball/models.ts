@@ -269,7 +269,7 @@ export const LAMP: Frame = new Float64Array(12);
 export const BEACON: Frame = new Float64Array(12);
 export const BEACON_RANK = 4;
 /** The light on the beacon's stalk, at BEACON, drawn as glowing by whoever draws it. */
-export function beacon(r: Rig) { r.box(0.16, 0.16, 0.16, yellow).push().ry(Q).box(0.12, 0.21, 0.12, yellow).pop(); }
+export function beacon(r: Rig) { r.box(0.12, 0.12, 0.12, yellow).push().ry(Q).box(0.09, 0.16, 0.09, yellow).pop(); }
 
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {

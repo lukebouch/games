@@ -90,6 +90,8 @@ export type PlayerView = {
   p?: [x: number, y: number, z: number, yaw: number, pitch: number];
   /** Which life this is, so nobody is interpolated from where they were splatted to where they came back. */
   life: number;
+  /** Their match rank, left out at 1. It shows on what they wear. */
+  rank?: number;
 };
 
 /** A paintball in flight. `at` and `v` are as fired, at the end of server tick `tick`. It flies exactly as physics.ts stepBall does. */

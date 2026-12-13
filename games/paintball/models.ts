@@ -221,14 +221,18 @@ export const OUTFITS: readonly Outfit[] = [
 const outfitOf = (n: number) => OUTFITS[n] ?? OUTFITS[0];
 
 const ARM = 0.34;
-/** A shoulder to a hand, bent at the elbow, which hangs down and out. */
-function arm(r: Rig, sx: number, sy: number, sz: number, hx: number, hy: number, hz: number, s: number, a: Sleeve) {
+/** Rank shows as bands round the arms, in a yellow that stands out on any outfit in either team's colour: round the upper arms from rank 2, and the forearms too from rank 3. */
+const BAND = yellow;
+/** A shoulder to a hand, bent at the elbow, which hangs down and out, with `bands` round the upper arm. */
+function arm(r: Rig, sx: number, sy: number, sz: number, hx: number, hy: number, hz: number, s: number, a: Sleeve, bands = 0) {
   const dx = hx - sx, dy = hy - sy, dz = hz - sz, d = Math.hypot(dx, dy, dz) || 1, half = Math.min(d, ARM * 2 - 0.01) / 2, out = Math.sqrt(ARM * ARM - half * half);
   let bx = s * 0.7, by = -1, bz = 0.3;
   const along = (bx * dx + by * dy + bz * dz) / (d * d);
   bx -= along * dx; by -= along * dy; bz -= along * dz;
   const l = Math.hypot(bx, by, bz) || 1, ex = sx + dx / 2 + bx / l * out, ey = sy + dy / 2 + by / l * out, ez = sz + dz / 2 + bz / l * out;
   r.limb(sx, sy, sz, ex, ey, ez, a.t, a.up).limb(ex, ey, ez, hx, hy, hz, a.t * 0.9, a.fore);
+  // The first round the upper arm, the second round the forearm.
+  for (let i = 0; i < bands; i++) { const [ax, ay, az, bx, by, bz] = i ? [ex, ey, ez, hx, hy, hz] : [sx, sy, sz, ex, ey, ez], f = 0.38, g = 0.6; r.limb(ax + (bx - ax) * f, ay + (by - ay) * f, az + (bz - az) * f, ax + (bx - ax) * g, ay + (by - ay) * g, az + (bz - az) * g, a.t * (i ? 1.12 : 1.25), BAND); }
   if (a.pad) r.box(a.t * 1.1, a.t * 1.1, a.t * 1.1, a.pad, ex, ey, ez);
   const fx = hx - ex, fy = hy - ey, fz = hz - ez, fl = Math.hypot(fx, fy, fz) || 1;
   r.box(a.t + 0.01, a.t, a.t + 0.01, a.glove, hx + fx / fl * 0.04, hy + fy / fl * 0.04, hz + fz / fl * 0.04);
@@ -253,16 +257,23 @@ export type Pose = {
   gun: Gun;
   /** Holding up their binoculars. */
   peer?: boolean;
+  /** Their match rank, which shows: see BAND and BEACON. */
+  rank?: number;
 };
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
 export const OUT_FOR = 1.5;
 /** Where the last fighter drawn carries a light, looking along -z: under their gun's barrel, or else on their chest. */
 export const LAMP: Frame = new Float64Array(12);
+/** From BEACON_RANK, a short stalk rises behind the head of the last fighter drawn, and the light on its top is here, to be drawn glowing (beacon). */
+export const BEACON: Frame = new Float64Array(12);
+export const BEACON_RANK = 4;
+/** The light on the beacon's stalk, at BEACON, drawn as glowing by whoever draws it. */
+export function beacon(r: Rig) { r.box(0.16, 0.16, 0.16, yellow).push().ry(Q).box(0.12, 0.21, 0.12, yellow).pop(); }
 
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {
-  const { c, crouch } = p, o = outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c);
+  const { c, crouch } = p, o = outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
   r.push().scale(0.94);
   if (dead) {
     // Thrown back onto the grass, then gone.
@@ -294,15 +305,16 @@ export function fighter(r: Rig, p: Pose) {
   }
   const top = 0.62, sx = 0.4, sy = top - 0.04;
   r.push().move(0, top - 0.12, -0.24); LAMP.set(r.m); r.pop();
-  if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a);
-  else if (p.climb) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.26, top + 0.25 + Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * 0.2, -0.36, s, a);
-  else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a);
+  if (rank >= BEACON_RANK && !dead) { r.box(0.04, 0.62, 0.04, STEEL, 0.14, top + 0.4, 0.24); r.push().move(0.14, top + 0.76, 0.24); BEACON.set(r.m); r.pop(); }
+  if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a, bands);
+  else if (p.climb) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.26, top + 0.25 + Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * 0.2, -0.36, s, a, bands);
+  else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a, bands);
   else {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);
-    arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a);
+    arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
     r.push().move(0, gy, gz).scale(G); g.draw(r, c); r.move(...UNDER); LAMP.set(r.m); r.pop();
-    arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a);
+    arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a, bands);
     if (re > 0.2) r.box(0.12, 0.2, 0.12, c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
     r.pop();
   }

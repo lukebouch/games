@@ -37,6 +37,9 @@ test('splats earn match points and ranks that being splatted keeps, and each ran
   assert.deepEqual(rank(), [2, 2 * G.POINTS.splat]);
   splat(2, 1);
   assert.deepEqual([rank(), m.viewFor(1).kit!.streak], [[2, 2 * G.POINTS.splat], 0]);
+  // Everyone sees it, on what they wear, and nothing is sent at the first rank.
+  const v = K.wire.unpack(JSON.parse(JSON.stringify(K.wire.pack(m.view()))));
+  assert.deepEqual(v.players.map(p => p.rank), [2, undefined]);
 });
 
 test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with two grenades, from the moment they reach it', () => {

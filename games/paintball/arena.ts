@@ -22,7 +22,6 @@ import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type World } from './world.ts';
-import { waterEntry } from './water.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -158,7 +157,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let linger = 0;
   /** Muzzle rise: how much more the aim is still to be lifted by the last shot, and how much of it is still to come back down. */
   let lift = 0, owed = 0, liftRate = 0;
-  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
+  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -459,10 +458,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (drops.length > 260) drops.splice(0, drops.length - 260);
   }
-  function enter(x: number, y: number, z: number, before: number, dt: number, stepping: boolean) {
-    const hit = waterEntry(world!, x, y, z, before, dt, stepping);
-    if (hit) splash(x, hit.surface, z, hit.strength);
-  }
 
   // ---- every tick ----
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
@@ -495,7 +490,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!could && m.reload > 0) tell(S.reload(G.GUNS[m.gun].reload * TICK), 0.16, 0.9);
     if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty, 0.16); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
-    enter(m.x, m.y, m.z, y, TICK, wasGround && m.ground);
     // Steps are climbed smoothly.
     const rise = m.y - y;
     if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
@@ -504,14 +498,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!m.ground) fallV = vy;
     wasGround = m.ground;
-    const v = Math.hypot(m.vx, m.vz);
-    if (m.ground || m.climb) {
-      stepped += (m.climb ? Math.abs(m.vy) : v) * TICK;
-      if (stepped > (m.crouch ? 1.6 : 2.3)) {
-        stepped = 0;
-        if (m.wade && !still()) field.ripples.add(m.x, m.z, 0.24);
-      }
-    }
   }
   /** Where a sentry would stand, or why it can't. */
   function site(m: P.Body, yaw: number) {
@@ -645,7 +631,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p, nx = mix(x, to[0], f), ny = mix(y, to[1], f), nz = mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
-      else enter(nx, ny, nz, d.y, dt, !!(q.f & d.f & K.GROUNDED));
       const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
       const speed = Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;

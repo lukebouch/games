@@ -2,11 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Kit } from './kit.ts';
 import { pieceOf } from './pieces/index.ts';
-import { newBody, step } from './physics.ts';
-import { IDLE, JUMP } from './protocol.ts';
-import { pool, Ripples, waterEntry } from './water.ts';
-import { wadeDepth, waterAt } from './world.ts';
-import { TICK } from '../../shared/protocol.ts';
+import { pool, Ripples } from './water.ts';
 
 function pond() {
   const k = new Kit({ name: 'Pond', w: 24, d: 24 });
@@ -15,25 +11,6 @@ function pond() {
   for (let x = -4; x < 4; x++) k.water(x, -4, x + 1, 4, -0.6);
   return k.done();
 }
-
-test('a jump in place splashes once on the way down, before hitting the bed', () => {
-  const w = pond(), b = newBody(0, -1.3, 0);
-  b.ground = true;
-  const hits = [];
-  for (let i = 0; i < 90; i++) {
-    const y = b.y;
-    step(w, b, { ...IDLE, b: i ? 0 : JUMP });
-    const hit = waterEntry(w, b.x, b.y, b.z, y, TICK, false);
-    if (hit) { hits.push(hit); assert.ok(!b.ground); }
-  }
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0].surface, -0.6);
-  const walk = waterEntry(w, 0, -0.7, 0, -0.3, TICK, true)!;
-  assert.ok(hits[0].strength > walk.strength);
-  assert.equal(waterEntry(w, 5, -0.7, 0, -0.3, TICK, false), undefined);
-  assert.equal(waterAt(w, 0, -3, 0), undefined);
-  assert.equal(wadeDepth(w, 0, -0.6, 0), 0);
-});
 
 test('joined strips share wave vertices and the shore stays sealed in the picture', () => {
   const w = pond(), g = pool(w, true), p = g.getAttribute('position');

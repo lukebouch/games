@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { lightAt } from './bake.ts';
-import { groundAt, waterAt, type World } from './world.ts';
+import { groundAt, type World } from './world.ts';
 
 // Height in metres, horizontal wave vector and angular frequency. The path tracer takes a still at t = 0.
 const waves = [
@@ -66,15 +66,6 @@ export function pool(w: World, picture = false) {
   g.setAttribute('light', new BufferAttribute(new Float32Array(light), 4));
   g.computeVertexNormals();
   return g;
-}
-
-/** Feet crossing down through the mean surface, once per landing. Grounded steps down the bank are gentler. */
-export function waterEntry(w: World, x: number, y: number, z: number, before: number, dt: number, stepping: boolean) {
-  if (before <= y || dt <= 0) return;
-  const surface = waterAt(w, x, y, z);
-  if (surface === undefined || before <= surface) return;
-  const strength = stepping ? 0.48 : Math.max(0.48, Math.min(1.2, (before - y) / dt / 7));
-  return { surface, strength };
 }
 
 const MAX_RINGS = 12;

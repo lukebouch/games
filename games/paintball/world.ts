@@ -42,7 +42,7 @@ export type Spawn = Place & { side: 0 | 1 };
 export type Stand = { x: number; y: number; z: number; side: 0 | 1 };
 /** A side's spawn building, as the middle of its walls. Only they may go in, and no paint gets in or out. Without teams it is open to all, and nobody starts there. */
 export type Base = { side: 0 | 1; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number };
-export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string };
+export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string; azimuth: number; elevation: number; deep: string; shallow: string };
 /** Beyond the fence, for looks: the level's surroundings (land.ts), or if there is none, trees of scale k on a flat meadow, and clouds. */
 export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: { x: number; y: number; z: number; k: number }[]; land?: Surroundings; ground: readonly [string, string] };
 export type WorldData = {
@@ -54,7 +54,7 @@ export type WorldData = {
 };
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };
-export type World = WorldData & { grid: Grid };
+export type World = WorldData & { grid: Grid; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -71,7 +71,9 @@ export function indexWorld(data: WorldData): World {
   for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
   const ids = new Int32Array(start[w * d]), at = start.slice();
   for (let i = 0; i < n; i++) each(i, c => { ids[at[c]++] = i; });
-  return { ...data, grid: { start, ids, b, see } };
+  // Toward the sun. Azimuth runs clockwise from north, elevation up from the horizon.
+  const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
+  return { ...data, grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */

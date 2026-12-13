@@ -1,6 +1,6 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
-import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
+import { decoNear, rgb, lightAt, sunny, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
 import { squares } from './splat.ts';
@@ -18,7 +18,7 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. */
-const seen = { sun: { value: new Vector3(...SUN) }, vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true } };
+const seen = { sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() }, vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true } };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. With `bounce`, sunlight thrown back off what is near as well, baked with the map. */
@@ -120,10 +120,11 @@ function water(time: { value: number }) {
   const m = lit(new MeshLambertMaterial({ color: '#ffffff' })), before = m.onBeforeCompile;
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
-    s.uniforms.time = time;
+    s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shallows;\nvarying vec3 vWater;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = vec3(position.xz, shallows);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWater;
+uniform vec3 deep, shallow;
 uniform float time;
 float rnd(vec2 p) { p = mod(p, 400.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // Squares that come and go, each a little smaller than its place.
@@ -138,7 +139,7 @@ vec2 drift = time * vec2(0.22, 0.07);
 float tile = rnd(floor(vAt + 200.0 - drift * 0.5));
 float shore = smoothstep(0.0, 0.85, vWater.z + (tile - 0.5) * 0.12);
 float sky = 1.0 - abs(dot(normalize(vViewPosition), viewMatrix[1].xyz));
-diffuseColor.rgb = mix(vec3(0.025, 0.245, 0.54), vec3(0.12, 0.68, 0.69), shore) * (0.93 + 0.14 * tile);
+diffuseColor.rgb = mix(deep, shallow, shore) * (0.93 + 0.14 * tile);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.78, 0.95), sky * sky * 0.55);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.80, 0.95), glints(vAt + 200.0 - drift, 0.5, 0.72) * 0.6);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.97, 1.0), glints(vAt + 207.0 - drift * 1.7, 0.25, 0.94) * 0.75);`);
@@ -341,7 +342,7 @@ const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watchin
 
 /** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
 function skyDome(high: string, horizon: Color, night: boolean) {
-  const east = new Vector3(SUN[2], 0, -SUN[0]).normalize();
+  const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
@@ -445,7 +446,6 @@ export class Field {
     s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0002; s.shadow.radius = 1.25;
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 4096) s.shadow.mapSize.set(size, size);
-    s.position.set(SUN[0] * 80, SUN[1] * 80, SUN[2] * 80);
     this.scene.add(s, s.target, this.sky, this.paint.mesh);
     // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other.
     this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
@@ -455,7 +455,6 @@ export class Field {
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 2;
     this.scene.add(this.things.mesh, this.shades.mesh, this.ghosts.mesh);
     this.wall.visible = false; this.wall.renderOrder = 1; this.scene.add(this.wall);
-    this.nearSun.position.set(...SUN);
     this.near.add(this.nearSun, this.nearSky, this.hands.mesh);
     this.cam.rotation.order = this.nearCam.rotation.order = 'YXZ';
   }
@@ -468,6 +467,8 @@ export class Field {
     this.land = (isLarge(w) ? patches(g, b) : [g]).map(p => new Mesh(p, stuff));
     for (const m of this.land) { m.castShadow = m.receiveShadow = true; m.frustumCulled = isLarge(w); this.scene.add(m); }
     const p = w.palette;
+    seen.sun.value.set(...w.sun); this.nearSun.position.copy(seen.sun.value);
+    seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night;
     this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 24, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
@@ -483,7 +484,7 @@ export class Field {
     const r = isLarge(w) ? Math.hypot(w.w, w.d) / 2 + 4 : Math.max(w.w, w.d) / 2 + 12, c = this.sun.shadow.camera;
     // A shadow texel covers more ground on a big map. Offset by enough to avoid stripes on sunlit faces.
     this.sun.shadow.normalBias = Math.max(0.04, 2.4 * r / this.sun.shadow.mapSize.x);
-    this.sun.position.set(SUN[0] * (r + 35), SUN[1] * (r + 35), SUN[2] * (r + 35));
+    this.sun.position.copy(seen.sun.value).multiplyScalar(r + 35);
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 2 * r + 80; c.updateProjectionMatrix();
     for (const q of w.bases) {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
@@ -558,7 +559,7 @@ export class Field {
       const a = i * 2.39996, y = 0.06 + (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.92, r = Math.sqrt(1 - y * y);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // Leave a gap for the moon.
-      if (x * SUN[0] + y * SUN[1] + z * SUN[2] < 0.997) at.push(x * 1400, y * 1400, z * 1400);
+      if (x * seen.sun.value.x + y * seen.sun.value.y + z * seen.sun.value.z < 0.997) at.push(x * 1400, y * 1400, z * 1400);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));

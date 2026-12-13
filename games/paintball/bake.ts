@@ -81,10 +81,7 @@ export function lightAt(w: World, x: number, y: number, z: number, out: Float32A
   for (let i = 0; i < 3; i++) out[i] = Math.min(0.9, l[i]);
   out[3] = daylight(w, x, y, z, -1);
 }
-/** Toward the afternoon sun, shared by the shadow map, the sky and the distant hills. */
-const west = 30, height = 32, south = 18, sunLength = Math.hypot(west, height, south);
-export const SUN = [-west / sunLength, height / sunLength, south / sunLength] as const;
-export const sunny = (w: World, x: number, y: number, z: number) => !cast(w, x, y, z, SUN[0], SUN[1], SUN[2], 60);
+export const sunny = (w: World, x: number, y: number, z: number) => !cast(w, x, y, z, w.sun[0], w.sun[1], w.sun[2], 60);
 
 /** Light leaving a surface that a ray met, as the field's sun and sky light it: its colour, by sun where the sun reaches it and the open sky on its side. */
 function glowOf(w: World, h: Hit, sunAt: Map<number, boolean>): readonly [number, number, number] {
@@ -92,9 +89,9 @@ function glowOf(w: World, h: Hit, sunAt: Map<number, boolean>): readonly [number
   if (h.box >= 0) c = rgb(w.boxes[h.box].c);
   else {
     const i = Math.floor(h.x - h.nx * 0.01 + w.w / 2), k = Math.floor(h.z - h.nz * 0.01 + w.d / 2), at = k * w.w + i;
-    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], h.x, h.z) : rgb(w.terrain.soil[at]);
+    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], h.x, h.z, w.backdrop.ground) : rgb(w.terrain.soil[at]);
   }
-  const facing = h.nx * SUN[0] + h.ny * SUN[1] + h.nz * SUN[2];
+  const facing = h.nx * w.sun[0] + h.ny * w.sun[1] + h.nz * w.sun[2];
   let sun = 0;
   if (facing > 0) {
     const x = h.x + h.nx * 0.02, y = h.y + h.ny * 0.02, z = h.z + h.nz * 0.02, key = ((Math.round(x * 4) + 4096) * 8192 + Math.round(y * 4) + 2048) * 8192 + Math.round(z * 4) + 4096;
@@ -291,7 +288,7 @@ export function* bake(w: World): Generator<number, Scene> {
   const shared = sharedFaces(w);
   const solid = (b: Box, i: number, flat: number | null, hide = true) => {
     // The ground over a tunnel is a box too.
-    const c = groundColour(b.c, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+    const c = groundColour(b.c, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, w.backdrop.ground);
     const id = b.deco ? -1 : i;
     const side = (f: number, at: number, u: number, v: number, endU: number, endV: number) => {
       const holes = shared.get(i * 6 + f);
@@ -320,7 +317,7 @@ export function* bake(w: World): Generator<number, Scene> {
   for (let k = 0; k < w.d; k++) {
     for (let i = 0; i < w.w; i++) {
       const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
-      const topColour = groundColour(caps[c], x + 0.5, z + 0.5);
+      const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
       face(2, y, x, z, x + 1, z + 1, topColour, null, -1, true, 1);
       const wall = (f: number, at: number, u: number, o: number, bx: number, bz: number) => {
         // This column's side, where its neighbour `o` is lower.

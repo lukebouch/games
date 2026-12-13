@@ -143,9 +143,9 @@ export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
-export const POINTS = { splat: 10, assist: 5, held: 1, cap: 30, back: 10 } as const;
+export const POINTS = { splat: 10, assist: 5, held: 1, cap: 100, back: 10 } as const;
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
-export const RANKS = [0, 20, 50, 100];
+export const RANKS = [0, 100, 300, 600];
 /** What reaching each rank from 2 brings, for the rest of the match, besides an upgrade to pick. None of it is to the gun, which upgrades are for. */
 export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
 /** The least grenades they come back in with at each rank, from rank 1. */

@@ -33,10 +33,11 @@ test('splats earn match points and ranks that being splatted keeps, and each ran
   splat(1, 2);
   const rank = () => { const r = m.viewFor(1).rank!; return [r.n, r.points]; };
   assert.deepEqual(rank(), [1, G.POINTS.splat]);
+  m.find(1)!.points = G.RANKS[1] - G.POINTS.splat;
   splat(1, 2);
-  assert.deepEqual(rank(), [2, 2 * G.POINTS.splat]);
+  assert.deepEqual(rank(), [2, G.RANKS[1]]);
   splat(2, 1);
-  assert.deepEqual([rank(), m.viewFor(1).kit!.streak], [[2, 2 * G.POINTS.splat], 0]);
+  assert.deepEqual([rank(), m.viewFor(1).kit!.streak], [[2, G.RANKS[1]], 0]);
   // Everyone sees it, on what they wear, and nothing is sent at the first rank.
   const v = K.wire.unpack(JSON.parse(JSON.stringify(K.wire.pack(m.view()))));
   assert.deepEqual(v.players.map(p => p.rank), [2, undefined]);
@@ -45,7 +46,8 @@ test('splats earn match points and ranks that being splatted keeps, and each ran
 test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with two grenades, from the moment they reach it', () => {
   const { m, go, splat } = setup();
   const p = m.find(1)!;
-  splat(1, 2); splat(1, 2);
+  p.points = G.RANKS[1] - G.POINTS.splat;
+  splat(1, 2);
   assert.deepEqual([p.rank, p.grenades], [2, 1]);
   p.grenades = 0;
   splat(2, 1);
@@ -67,14 +69,15 @@ test('each rank reached is a gun upgrade to pick, up to three, only while they m
   const { m, go, splat } = setup();
   const p = m.find(1)!, up = (u: number, n: number) => m.input(1, { a: 'up', u, n });
   assert.equal(G.picksOf(G.RANKS.length), G.UPGRADES_MOST);
-  splat(1, 2); splat(1, 2);
-  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: 20, ups: G.NO_UPS, picks: 1 });
+  p.points = G.RANKS[1] - G.POINTS.splat;
+  splat(1, 2);
+  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: G.RANKS[1], ups: G.NO_UPS, picks: 1 });
   // Not in the middle of a fight.
   up(G.RELOAD_UP, 1);
   assert.deepEqual(p.ups, G.NO_UPS);
   splat(2, 1);
   up(G.RELOAD_UP, 1); up(G.RELOAD_UP, 1); up(G.SPREAD_UP, 2);
-  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: 20, ups: [0, 1, 0, 0, 0], picks: 0 });
+  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: G.RANKS[1], ups: [0, 1, 0, 0, 0], picks: 0 });
   go({ 1: { b: K.holding(G.SNIPER) } }, p.back + 1);
   const reload = Math.round(G.GUNS[G.SNIPER].reload * (1 - G.UPGRADE));
   assert.deepEqual([p.alive, p.marker.gun, p.marker.hopper, p.marker.refill], [true, G.SNIPER, G.GUNS[G.SNIPER].hopper, reload]);
@@ -135,6 +138,7 @@ test('the hill pays points for each second held', () => {
 test('in Last One Standing a rank still comes within the one life, without upgrades', () => {
   const { m, splat } = setup({ mode: G.ELIMINATION }, 4);
   const p = m.find(1)!;
+  p.points = G.RANKS[1] - 2 * G.POINTS.splat;
   splat(1, 2); splat(1, 3);
   assert.deepEqual([p.alive, p.rank, p.grenades, m.viewFor(1).rank!.picks], [true, 2, 1, 0]);
 });
@@ -142,6 +146,7 @@ test('in Last One Standing a rank still comes within the one life, without upgra
 test('robots rank up the same way, and pick upgrades by their gun when they come back', () => {
   const { m, put, go } = setup({ fill: 1, teams: 1 }, 1);
   const r = m.players.find(p => p.bot)!, me = m.find(1)!;
+  r.points = G.RANKS[1] - 2 * G.POINTS.splat;
   for (let i = 0; i < 2; i++) {
     put(1, 13, 0);
     const b = P.shot(10, 1.65, 0, E, 0, r.id, 1, G.RIFLE);
@@ -161,7 +166,7 @@ test('someone joining late starts at the lowest rank on their side, or without t
     const { m, t, go } = setup({ teams }, 3);
     go({}, 10);
     const [a, b, c] = m.players;
-    Object.assign(a, { rank: 4, points: 100 }); Object.assign(b, { rank: 3, points: 50 }); Object.assign(c, { rank: 2, points: 20 });
+    Object.assign(a, { rank: 4, points: G.RANKS[3] }); Object.assign(b, { rank: 3, points: G.RANKS[2] }); Object.assign(c, { rank: 2, points: G.RANKS[1] });
     t.join(9, 8);
     const p = m.find(9)!, want = Math.min(...m.players.filter(q => q !== p && (!teams || q.team === p.team)).map(q => q.rank));
     assert.deepEqual([p.rank, p.points, m.picks(p)], [want, G.RANKS[want - 1], want - 1]);

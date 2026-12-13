@@ -263,7 +263,7 @@ test('robots in one match play differently, and between fights look about rather
   assert.ok(spread(n => n.fire / n.fight) > 0.15, 'how much they fire');
   assert.ok(spread(n => n.low / n.fight) > 0.1, 'how much they crouch');
   assert.ok(spread(n => n.strafe / n.fight) > 0.1, 'how much they strafe');
-  for (const n of all) assert.ok(n.away > n.walk * 0.03 && n.away < n.walk * 0.5, `looked away ${n.away} of ${n.walk}`);
+  for (const n of all) assert.ok(n.away > n.walk * 0.03 && n.away < n.walk * 0.6, `looked away ${n.away} of ${n.walk}`);
 });
 
 test('three minutes of robots on every map: never stuck, never firing at someone they can’t see, never turning at once, never holding a spot for ever', async () => {

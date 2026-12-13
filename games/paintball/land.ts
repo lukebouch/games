@@ -128,12 +128,13 @@ function house(b: Put, x: number, z: number, w: number, d: number, h: number, wa
   for (const s of [-1, 1]) for (let i = -1; i <= 1; i++) { b(1, 1.1, 0.16, '#41556b', x + i * w * 0.3, h * 0.45, z + s * (d / 2 + 0.06)); b(0.16, 1.1, 1, '#41556b', x + s * (w / 2 + 0.06), h * 0.45, z + i * d * 0.3); }
   b(1.2, 2, 0.2, '#6b4a2f', x, 0.3, z + d / 2 + 0.12);
 }
-function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, tint: number, plain: boolean) {
+function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, tint: number, plain: boolean, far = false) {
   const pick = (...c: string[]) => c[Math.floor(tint * c.length)];
   if (kind === 'pine' || kind === 'snow-pine') {
     const snow = kind === 'snow-pine';
     b(0.6 * k, 1.6 * k, 0.6 * k, '#6f4a30', x, y - 0.4, z);
     const c = pick('#2f6b46', '#387a4c', '#2a5f45', '#42855a');
+    if (far) { b(2.6 * k, 4.4 * k, 2.6 * k, snow ? '#d9e9f7' : c, x, y + k, z); return; }
     if (plain) { b(2.8 * k, 2.4 * k, 2.8 * k, c, x, y + k, z); b(1.4 * k, 2.6 * k, 1.4 * k, snow ? '#d9e9f7' : c, x, y + 3.4 * k, z); return; }
     for (let i = 0; i < 4; i++) b((3.2 - i * 0.78) * k, 1.3 * k, (3.2 - i * 0.78) * k, i % 2 ? (snow ? '#d9e9f7' : '#43875a') : c, x, y + (1 + i * 1.15) * k, z);
   } else if (kind === 'palm') {
@@ -146,6 +147,7 @@ function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, ti
   } else {
     const [a, c, e] = kind === 'autumn' ? [pick('#d98a35', '#c8663a', '#e0a53f'), '#e6a744', '#f0bf57'] : [pick('#3f9148', '#378544', '#4c9a48'), '#4faa52', '#66bd5c'];
     b(0.7 * k, 2.6 * k, 0.7 * k, '#8c5a35', x, y - 0.4, z);
+    if (far) { b(2.8 * k, 2.8 * k, 2.8 * k, a, x, y + 2 * k, z); return; }
     b(3 * k, 1.7 * k, 3 * k, a, x, y + 2 * k, z); b(2.1 * k, 1.3 * k, 2.1 * k, c, x, y + 3.7 * k, z);
     if (!plain) b(k, 0.8 * k, k, e, x, y + 5 * k, z);
   }
@@ -429,8 +431,8 @@ export class Country {
 
 // ---- As meshes
 
-/** The country as meshes that can be left undrawn when out of sight, and its water. */
-export type Vista = { parts: Baked[]; water: { pos: Float32Array; idx: Uint32Array } | null };
+/** The country as meshes that can be left undrawn when out of sight, and its water. `near` is how many leading parts lie inside shadow reach. */
+export type Vista = { parts: Baked[]; near?: number; water: { pos: Float32Array; idx: Uint32Array } | null };
 const kept: { key: string; vista: Vista }[] = [];
 const countries = new WeakMap<World, Country>();
 /** The lie of the land round a world that has any. */
@@ -484,9 +486,11 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   if (!c) return { parts: [], water: null };
   const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, c.ground, c.features]), had = kept.find(k => k.key === key);
   if (had) return had.vista;
-  const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 17 }, () => new Mesh()), wp: number[] = [], wi: number[] = [];
-  // Near the field is one mesh, and beyond it a ring of slices, so that what is behind you needn't be drawn.
-  const meshAt = (x: number, z: number) => { const D = c.out(x, z); return D < 14 ? parts[0] : parts[1 + (Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8) + (D > 150 ? 8 : 0)]; };
+  const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 24 }, () => new Mesh()), wp: number[] = [], wi: number[] = [];
+  // Three concentric rings of eight directional wedges so what is behind you, or beyond map shadow reach (48 m), is culled or shaded cleanly.
+  const wedgeOf = (x: number, z: number) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8;
+  const partIdxAt = (x: number, z: number) => { const D = c.out(x, z); return wedgeOf(x, z) + (D < 48 ? 0 : D < 190 ? 8 : 16); };
+  const meshAt = (x: number, z: number) => parts[partIdxAt(x, z)];
   const pool = (x0: number, z0: number, x1: number, z1: number) => { const n = wp.length / 3; wp.push(x0, low, z0, x0, low, z1, x1, low, z1, x1, low, z0); wi.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   const sun = Math.hypot(w.sun[0], w.sun[2]), sx = w.sun[0] / sun, sz = w.sun[2] / sun, up = w.sun[1] / sun;
   // A coarse copy of the land, for shadows.
@@ -495,42 +499,138 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   for (let k = 0; k < gd; k++) { for (let i = 0; i < gw; i++) coarse[k * gw + i] = c.height(i * G - gx, k * G - gz); if (k % 8 === 7) yield k / gd * 0.25; }
   const rough = (x: number, z: number) => { const i = Math.round((x + gx) / G), k = Math.round((z + gz) / G); return i < 0 || k < 0 || i >= gw || k >= gd ? -99 : coarse[k * gw + i]; };
   const shadow = (x: number, y: number, z: number) => { for (let t = 10; t < 130; t += t < 40 ? 8 : 18) if (rough(x + sx * t, z + sz * t) > y + up * t + 1) return 0.62; return 1; };
+  const colClose = (a: readonly number[], b: readonly number[], tol = 0.01) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;
   /** One ring of blocks, outside one rectangle and inside another. */
   const ring = function* (s: number, ix: number, iz: number, ox: number, oz: number, from: number, to: number): Generator<number, void> {
     const nx = Math.round(ox * 2 / s), nz = Math.round(oz * 2 / s), W = nx + 2, h = new Float32Array(W * (nz + 2));
     const skip = (x: number, z: number) => Math.abs(x) < ix && Math.abs(z) < iz;
     for (let k = -1; k <= nz; k++) { for (let i = -1; i <= nx; i++) { const x = (i + 0.5) * s - ox, z = (k + 0.5) * s - oz; h[(k + 1) * W + i + 1] = Math.abs(x) < ix - s && Math.abs(z) < iz - s ? 0 : s === 1 && skip(x, z) ? w.terrain.h[Math.floor(z + hd) * w.w + Math.floor(x + hw)] ?? 0 : c.block(x, z, s); } if (k % 8 === 7) yield lerp(from, to, k / nz * 0.5); }
+    const cells = nx * nz, thick = land === 'canyon' ? (s > 8 ? 6 : 3) : 9999;
+    const wet = new Uint8Array(cells), dry = new Uint8Array(cells), partIds = new Uint8Array(cells);
+    const aoCode = new Uint16Array(cells);
+    const topCol = new Array<readonly number[]>(cells);
+    type WallRun = { f: number; at: number; u0: number; u1: number; y0: number; y1: number; col: readonly number[]; lo: number; pi: number; next: number };
+    const flushRun = (r: WallRun | null) => { if (r) parts[r.pi].wall(r.f, r.at, r.u0, r.u1 - r.u0, r.y0, r.y1, r.col, r.lo, 1); };
+    const xRuns0: (WallRun | null)[] = new Array(nx).fill(null);
+    const xRuns1: (WallRun | null)[] = new Array(nx).fill(null);
     for (let k = 0; k < nz; k++) {
+      let zRun4: WallRun | null = null, zRun5: WallRun | null = null;
       for (let i = 0; i < nx; i++) {
         const x0 = i * s - ox, z0 = k * s - oz, x = x0 + s / 2, z = z0 + s / 2;
-        if (skip(x, z)) continue;
-        const j = (k + 1) * W + i + 1, y = h[j], m = meshAt(x, z), near = (a: number) => (h[a] > y + 0.2 ? 1 : 0);
-        const e = h[j + 1], v = h[j - 1], so = h[j + W], n = h[j - W], steep = y - Math.min(e, v, so, n), shade = shadow(x, y, z);
-        let t = c.top(x, z, y, steep, steep / s);
-        const deep = y < low ? Math.max(0.45, 1 - (low - y) * 0.06) : 1, dim = (q: readonly number[]) => [q[0] * shade * deep, q[1] * shade * deep, q[2] * shade * deep];
-        const ao = (a: number, b: number, d: number) => 1 - 0.17 * Math.min(3, near(a) + near(b) + near(d));
-        m.quad(2, [x0, y, z0, x0, y, z0 + s, x0 + s, y, z0 + s, x0 + s, y, z0], dim(t), [ao(j - 1, j - W, j - W - 1), ao(j - 1, j + W, j + W - 1), ao(j + 1, j + W, j + W + 1), ao(j + 1, j - W, j - W + 1)]);
-        for (const [f, at, u, b, bx, bz] of [[0, x0 + s, z0, e, x + s, z], [1, x0, z0, v, x - s, z], [4, z0 + s, x0, so, x, z + s], [5, z0, x0, n, x, z - s]]) {
-          const seam = skip(bx, bz) || Math.abs(bx) > ox || Math.abs(bz) > oz;
-          // Where another size of block meets it, the side goes deeper, so that nothing shows between.
-          const bottom = seam && !(s === 1 && skip(bx, bz)) ? Math.min(b, y) - s * 1.5 - 2 : b;
-          if (bottom >= y - 1e-4) continue;
-          const thick = land === 'canyon' ? (s > 8 ? 6 : 3) : 9999;
-          for (let a = bottom; a < y - 1e-4;) { const q = Math.min(y, thick > 99 ? y : (Math.floor(a / thick + 1e-6) + 1) * thick); m.wall(f, at, u, s, a, q, dim(c.side((a + q) / 2, t, y - b, s, x, z)), a === bottom && !seam ? 0.72 : 0.95, 1); a = q; }
+        if (skip(x, z)) {
+          flushRun(zRun4); zRun4 = null; flushRun(zRun5); zRun5 = null;
+          flushRun(xRuns0[i]); xRuns0[i] = null; flushRun(xRuns1[i]); xRuns1[i] = null;
+          continue;
         }
-        if (y < low) pool(x0, z0, x0 + s, z0 + s);
-        // A road goes over water on planks.
-        if (y < low && s < 16) { const { road } = c.on(x, z); if (road) m.box(s, 0.5, s, rgb('#a9793f'), x, Math.max(0.1, low + 0.5), z, false); }
+        const idxCell = k * nx + i, j = (k + 1) * W + i + 1, y = h[j], pi = partIdxAt(x, z), m = parts[pi];
+        if (y < low) {
+          wet[idxCell] = 1;
+          flushRun(zRun4); zRun4 = null; flushRun(zRun5); zRun5 = null;
+          flushRun(xRuns0[i]); xRuns0[i] = null; flushRun(xRuns1[i]); xRuns1[i] = null;
+          // A road goes over water on planks.
+          if (s < 16) { const { road } = c.on(x, z); if (road) m.box(s, 0.5, s, rgb('#a9793f'), x, Math.max(0.1, low + 0.5), z, false); }
+          continue;
+        }
+        const near = (a: number) => (h[a] > y + 0.2 ? 1 : 0);
+        const e = h[j + 1], v = h[j - 1], so = h[j + W], n = h[j - W], steep = y - Math.min(e, v, so, n), shade = shadow(x, y, z);
+        const t = c.top(x, z, y, steep, steep / s);
+        const col = shade < 1 ? [t[0] * shade, t[1] * shade, t[2] * shade] : t;
+        const n0 = Math.min(3, near(j - 1) + near(j - W) + near(j - W - 1));
+        const n1 = Math.min(3, near(j - 1) + near(j + W) + near(j + W - 1));
+        const n2 = Math.min(3, near(j + 1) + near(j + W) + near(j + W + 1));
+        const n3 = Math.min(3, near(j + 1) + near(j - W) + near(j - W + 1));
+        dry[idxCell] = 1; partIds[idxCell] = pi; topCol[idxCell] = col;
+        aoCode[idxCell] = n0 | n1 << 2 | n2 << 4 | n3 << 6;
+        const addWall = (run: WallRun | null, f: number, at: number, u: number, stepIdx: number, b: number, bx: number, bz: number): WallRun | null => {
+          const seam = skip(bx, bz) || Math.abs(bx) > ox || Math.abs(bz) > oz;
+          let bottom = seam && !(s === 1 && skip(bx, bz)) ? Math.min(b, y) - s * 1.5 - 2 : b;
+          if (b < low) bottom = Math.max(bottom, low - 0.15);
+          if (bottom >= y - 1e-4) { flushRun(run); return null; }
+          if (thick <= 99) {
+            flushRun(run);
+            for (let a = bottom; a < y - 1e-4;) {
+              const q = Math.min(y, (Math.floor(a / thick + 1e-6) + 1) * thick);
+              const sc = c.side((a + q) / 2, t, y - b, s, x, z);
+              m.wall(f, at, u, s, a, q, shade < 1 ? [sc[0] * shade, sc[1] * shade, sc[2] * shade] : sc, a === bottom && !seam ? 0.72 : 0.95, 1);
+              a = q;
+            }
+            return null;
+          }
+          const sc = c.side((bottom + y) / 2, t, y - b, s, x, z);
+          const wc = shade < 1 ? [sc[0] * shade, sc[1] * shade, sc[2] * shade] : sc;
+          const lo = !seam ? 0.72 : 0.95;
+          const wallTol = s <= 2 ? 0.014 : s <= 4 ? 0.022 : 0.032;
+          if (run && run.pi === pi && run.next === stepIdx && run.y1 === y && Math.abs(run.y0 - bottom) <= Math.max(2, s * 0.5) && run.lo === lo && colClose(run.col, wc, wallTol)) {
+            run.u1 = u + s; run.next = stepIdx + 1;
+            if (bottom < run.y0) run.y0 = bottom;
+            return run;
+          }
+          flushRun(run);
+          return { f, at, u0: u, u1: u + s, y0: bottom, y1: y, col: wc, lo, pi, next: stepIdx + 1 };
+        };
+        xRuns0[i] = addWall(xRuns0[i], 0, x0 + s, z0, k, e, x + s, z);
+        xRuns1[i] = addWall(xRuns1[i], 1, x0, z0, k, v, x - s, z);
+        zRun4 = addWall(zRun4, 4, z0 + s, x0, i, so, x, z + s);
+        zRun5 = addWall(zRun5, 5, z0, x0, i, n, x, z - s);
       }
-      if (k % 4 === 3) yield lerp(from, to, 0.5 + k / nz * 0.5);
+      flushRun(zRun4); flushRun(zRun5);
+      if (k % 4 === 3) yield lerp(from, to, 0.5 + k / nz * 0.45);
+    }
+    for (let i = 0; i < nx; i++) { flushRun(xRuns0[i]); flushRun(xRuns1[i]); }
+    // Greedy-merge equal-height terrain tops with matching AO and close colour within each directional wedge.
+    const topTol = s <= 2 ? 0.01 : s <= 4 ? 0.02 : 0.03;
+    for (let k0 = 0; k0 < nz; k0++) for (let i0 = 0; i0 < nx; i0++) {
+      const c0 = k0 * nx + i0;
+      if (!dry[c0]) continue;
+      const y = h[(k0 + 1) * W + i0 + 1], pi = partIds[c0], col = topCol[c0], ao = aoCode[c0];
+      const n0 = ao & 3, n1 = ao >> 2 & 3, n2 = ao >> 4 & 3, n3 = ao >> 6 & 3;
+      const canX = n0 === n3 && n1 === n2;
+      const canZ = n0 === n1 && n3 === n2;
+      let i1 = i0 + 1;
+      if (canX) {
+        while (i1 < nx) {
+          const ci = k0 * nx + i1;
+          if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[(k0 + 1) * W + i1 + 1] !== y || !colClose(topCol[ci], col, topTol)) break;
+          i1++;
+        }
+      }
+      let k1 = k0 + 1;
+      if (canZ) {
+        outer: while (k1 < nz) {
+          for (let i = i0; i < i1; i++) {
+            const ci = k1 * nx + i;
+            if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[(k1 + 1) * W + i + 1] !== y || !colClose(topCol[ci], col, topTol)) break outer;
+          }
+          k1++;
+        }
+      }
+      for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) dry[k * nx + i] = 0;
+      const x0 = i0 * s - ox, x1 = i1 * s - ox, z0 = k0 * s - oz, z1 = k1 * s - oz;
+      parts[pi].quad(2, [x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], col, [1 - 0.17 * n0, 1 - 0.17 * n1, 1 - 0.17 * n2, 1 - 0.17 * n3]);
+    }
+    // Greedy-merge opaque water surface quads in this ring.
+    for (let k0 = 0; k0 < nz; k0++) for (let i0 = 0; i0 < nx; i0++) {
+      if (!wet[k0 * nx + i0]) continue;
+      let i1 = i0 + 1;
+      while (i1 < nx && wet[k0 * nx + i1]) i1++;
+      let k1 = k0 + 1;
+      outerW: while (k1 < nz) {
+        for (let i = i0; i < i1; i++) if (!wet[k1 * nx + i]) break outerW;
+        k1++;
+      }
+      for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) wet[k * nx + i] = 0;
+      pool(i0 * s - ox, k0 * s - oz, i1 * s - ox, k1 * s - oz);
     }
   };
   yield* ring(1, hw, hd, R, Q, 0.25, 0.4);
   let at = 0.4;
   for (const [s, more] of RINGS) { yield* ring(s, R, Q, R + more, Q + more, at, at + 0.12); at += 0.12; R += more; Q += more; }
-  // On to the horizon, where it is all haze.
+  // On to the horizon, where it is all haze. Keep each skirt in its own outer wedge so near wedges stay tightly bounded.
   const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : c.ground.grass[3]);
-  for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) { if (last < low) pool(a, b, p, q); else parts[0].quad(2, [a, last, b, a, last, q, p, last, q, p, last, b], hazy, [1, 1, 1, 1]); }
+  for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) {
+    if (last < low) pool(a, b, p, q);
+    else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, [a, last, b, a, last, q, p, last, q, p, last, b], hazy, [1, 1, 1, 1]);
+  }
   // Trees: some of their own accord, and thick where there is a wood.
   const wild = c.wild, T = 6, far = 430;
   for (let k = Math.floor(-(hd + far) / T); k <= (hd + far) / T; k++) {
@@ -546,7 +646,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
       if (y < low + (land === 'coast' ? 1.4 : 0.5) || Math.abs(c.height(x + 3, z) - c.height(x - 3, z)) + Math.abs(c.height(x, z + 3) - c.height(x, z - 3)) > 9) continue;
       if (y > (land === 'alpine' ? 50 : 60) + (q - 0.5) * 20 && land !== 'canyon') continue;
       const kind = o.wood?.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = meshAt(x, z), shade = shadow(x, y + 2, z);
-      tree((W, H, d, col, X, Y, Z) => m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60), kind, 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), x, y, z, hash(i, k, 16), D > 110);
+      tree((W, H, d, col, X, Y, Z) => m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2), kind, 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), x, y, z, hash(i, k, 16), D > 110, D > 220);
     }
     if (k % 6 === 0) yield 0.9;
   }
@@ -556,10 +656,11 @@ export function* vistaOf(w: World): Generator<number, Vista> {
     const base = anchor === 'water' ? low : anchor === 'level' ? 0 : Math.max(spot(f.x, f.z), low), m = meshAt(f.x, f.z);
     for (const b of boxesOf(f, c.ground.models, (x, z) => { const [a, e] = spin(x, z, f.turn); return Math.max(spot(f.x + a, f.z + e), low) - base; })) {
       const [x, z] = spin(b.x, b.z, f.turn), [W, d] = f.turn % 2 ? [b.d, b.w] : [b.w, b.d];
-      m.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, true, b.glow);
+      m.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, b.y > 0.05 && base + b.y > low, b.glow);
     }
   }
-  const vista: Vista = { parts: parts.filter(m => m.n).map(m => m.done()), water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null };
+  const near = parts.slice(0, 8).filter(m => m.n).length;
+  const vista: Vista = { parts: parts.filter(m => m.n).map(m => m.done()), near, water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null };
   kept.push({ key, vista }); if (kept.length > 3) kept.shift();
   return vista;
 }

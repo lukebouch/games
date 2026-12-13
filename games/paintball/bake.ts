@@ -7,9 +7,12 @@ import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
+/** Flat ground tops merged across equal-height plateaus, coloured per metre from `data` (sRGB RGBA, `w` by `d`) and lit smoothly from `(w+1)` by `(d+1)` bilinear textures. */
+export type GroundTex = { w: number; d: number; data: Uint8Array; lightData: Uint8Array; bounceData: Uint8Array; mesh: Baked };
 /** A map and the country round it. */
-export type Scene = Baked & { vista: Vista };
+export type Scene = Baked & { vista: Vista; ground?: GroundTex };
 const linear = (n: number) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+const srgb = (n: number) => Math.max(0, Math.min(255, Math.round((n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055) * 255)));
 const rgbs = new Map<string, readonly [number, number, number]>();
 /** A colour as the graphics card wants it. */
 export function rgb(c: string) {
@@ -169,34 +172,70 @@ function sharedFaces(w: World) {
   return holes;
 }
 
-/** Yields how far along it is, 0 to 1, as often as it can. */
-export function* bake(w: World): Generator<number, Scene> {
-  let n = 0, cap = 1 << 16, pos = new Float32Array(cap * 3), nor = new Int8Array(cap * 4), col = new Uint16Array(cap * 4), light = new Uint8Array(cap * 4), bounce = new Uint8Array(cap * 4);
+/** Maximum per-channel difference (out of 255) allowed when merging coplanar quads with linear lighting/bounce. */
+const MERGE_TOL_L = 8, MERGE_TOL_O = 13;
+/** Whether `actual` matches the triangle-linear interpolation of the four corners at `(u, v)` in every channel up to `ch`. */
+function fitsPacked(c00: number, c10: number, c11: number, c01: number, diag02: boolean, u: number, v: number, actual: number, ch: number, tol: number) {
+  for (let s = 0; s < ch * 8; s += 8) {
+    const a00 = c00 >>> s & 255, a10 = c10 >>> s & 255, a11 = c11 >>> s & 255, a01 = c01 >>> s & 255, got = actual >>> s & 255;
+    const est = diag02
+      ? (u >= v ? a00 + u * (a10 - a00) + v * (a11 - a10) : a00 + v * (a01 - a00) + u * (a11 - a01))
+      : (u + v <= 1 ? a00 + u * (a10 - a00) + v * (a01 - a00) : a11 + (1 - u) * (a01 - a11) + (1 - v) * (a10 - a11));
+    if (Math.abs(est - got) > tol) return false;
+  }
+  return true;
+}
+
+class MeshOut {
+  n = 0; cap: number;
+  pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce: Uint8Array;
+  idx: number[] = [];
+  constructor(cap = 1 << 16) {
+    this.cap = cap;
+    this.pos = new Float32Array(cap * 3); this.nor = new Int8Array(cap * 4); this.col = new Uint16Array(cap * 4);
+    this.light = new Uint8Array(cap * 4); this.bounce = new Uint8Array(cap * 4);
+  }
+  private grow() {
+    this.cap *= 2;
+    const g = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(o: T, n: T) => { n.set(o as never); return n; };
+    this.pos = g(this.pos, new Float32Array(this.cap * 3)); this.nor = g(this.nor, new Int8Array(this.cap * 4));
+    this.col = g(this.col, new Uint16Array(this.cap * 4)); this.light = g(this.light, new Uint8Array(this.cap * 4));
+    this.bounce = g(this.bounce, new Uint8Array(this.cap * 4));
+  }
+  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly number[], l: number, o: number) {
+    if (this.n === this.cap) this.grow();
+    const n = this.n++;
+    this.pos[n * 3] = x; this.pos[n * 3 + 1] = y; this.pos[n * 3 + 2] = z;
+    this.nor[n * 4] = nx * 127; this.nor[n * 4 + 1] = ny * 127; this.nor[n * 4 + 2] = nz * 127;
+    this.col[n * 4] = c[0] * 65535; this.col[n * 4 + 1] = c[1] * 65535; this.col[n * 4 + 2] = c[2] * 65535; this.col[n * 4 + 3] = 65535;
+    this.light[n * 4] = l & 255; this.light[n * 4 + 1] = l >> 8 & 255; this.light[n * 4 + 2] = l >> 16 & 255; this.light[n * 4 + 3] = l >>> 24;
+    this.bounce[n * 4] = o & 255; this.bounce[n * 4 + 1] = o >> 8 & 255; this.bounce[n * 4 + 2] = o >> 16 & 255;
+    return n;
+  }
+  done(): Baked {
+    const n = this.n;
+    return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), light: this.light.slice(0, n * 4), bounce: this.bounce.slice(0, n * 4), idx: new Uint32Array(this.idx) };
+  }
+}
+
+const WHITE: readonly [number, number, number] = [1, 1, 1];
+
+/** Yields how far along it is, 0 to 1, as often as it can. With `texturedGround`, flat ground tops are merged into `ground` and coloured from a 1 m texture. */
+export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
+  const out = new MeshOut(1 << 16);
+  const gOut = texturedGround ? new MeshOut(1 << 14) : null;
   // What shade() worked out at a place: its light, then its bounce, packed.
-  const idx: number[] = [], cache = new Map<number, number>(), shaded: number[] = [], sunAt = new Map<number, boolean>();
-  const grow = () => {
-    cap *= 2;
-    const p = new Float32Array(cap * 3), q = new Int8Array(cap * 4), c = new Uint16Array(cap * 4), l = new Uint8Array(cap * 4), o = new Uint8Array(cap * 4);
-    p.set(pos); q.set(nor); c.set(col); l.set(light); o.set(bounce); pos = p; nor = q; col = c; light = l; bounce = o;
-  };
-  const vert = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly number[], l: number, o: number) => {
-    if (n === cap) grow();
-    pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z;
-    nor[n * 4] = nx * 127; nor[n * 4 + 1] = ny * 127; nor[n * 4 + 2] = nz * 127;
-    for (let i = 0; i < 3; i++) col[n * 4 + i] = c[i] * 65535;
-    col[n * 4 + 3] = 65535;
-    light[n * 4] = l & 255; light[n * 4 + 1] = l >> 8 & 255; light[n * 4 + 2] = l >> 16 & 255; light[n * 4 + 3] = l >>> 24;
-    bounce[n * 4] = o & 255; bounce[n * 4 + 1] = o >> 8 & 255; bounce[n * 4 + 2] = o >> 16 & 255;
-    return n++;
-  };
+  const cache = new Map<number, number>(), shaded: number[] = [], sunAt = new Map<number, boolean>();
   const pack = (r: number, g: number, b: number, a: number) => { const q = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))); return (q(r / 2) | q(g / 2) << 8 | q(b / 2) << 16 | q(a) << 24) >>> 0; };
   const DAY = pack(0, 0, 0, 1), GLOW = pack(1.6, 1.6, 1.6, 0);
   /** The light on face `f` at a point, sampled towards the middle of its own piece if the corner is buried. Returns where it is in `shaded`. */
   const shade = (x: number, y: number, z: number, f: number, mx: number, my: number, mz: number): number => {
-    const ox = NX[f] * 0.03, oy = NY[f] * 0.03, oz = NZ[f] * 0.03, l = Math.hypot(mx - x, my - y, mz - z) || 1;
+    const ox = NX[f] * 0.03, oy = NY[f] * 0.03, oz = NZ[f] * 0.03, l = Math.hypot(mx - x, my - y, mz - z);
     let px = x + ox, py = y + oy, pz = z + oz;
-    const a = Math.min(0.02 / l, 1); px += (mx - x) * a; py += (my - y) * a; pz += (mz - z) * a;
-    for (let i = 1; i <= 4 && inside(w, px, py, pz); i++) { const u = Math.min(0.9, i * 0.13 / l); px = x + ox + (mx - x) * u; py = y + oy + (my - y) * u; pz = z + oz + (mz - z) * u; }
+    if (l > 1e-6) {
+      const a = Math.min(0.02 / l, 1); px += (mx - x) * a; py += (my - y) * a; pz += (mz - z) * a;
+      for (let i = 1; i <= 4 && inside(w, px, py, pz); i++) { const u = Math.min(0.9, i * 0.13 / l); px = x + ox + (mx - x) * u; py = y + oy + (my - y) * u; pz = z + oz + (mz - z) * u; }
+    }
     const key = ((((Math.round(px * 20) + 4096) * 4096 + Math.round(py * 20) + 1024) * 8192) + Math.round(pz * 20) + 4096) * 6 + f, was = cache.get(key);
     if (was !== undefined) return was;
     let ao = 0, of = 0, br = 0, bg = 0, bb = 0;
@@ -240,11 +279,15 @@ export function* bake(w: World): Generator<number, Scene> {
     return out;
   };
   const M3 = [0, 0, 0], Q = [0, 0, 0];
-  /** Draws a piece a hair over any edge where its surface goes on, so nothing dark shows through where pieces of different sizes meet. */
-  const lap = (f: number, mx: number, my: number, mz: number) => {
+  /** Draws a piece a hair over any edge where its surface goes on, so nothing dark shows through where pieces of different sizes meet. `mask` bits (u-, u+, v-, v+) can skip interior grid splits that are already watertight. */
+  const lap = (f: number, mx: number, my: number, mz: number, mask = 15) => {
     const ax = f >> 1, out = f % 2 ? -0.004 : 0.004;
     M3[0] = mx; M3[1] = my; M3[2] = mz;
+    let bit = 1;
     for (let k = 0; k < 3; k++) if (k !== ax) for (const sign of [-1, 1]) {
+      const check = mask & bit;
+      bit <<= 1;
+      if (!check) continue;
       const edge = Math.max((P[k] - M3[k]) * sign, (P[6 + k] - M3[k]) * sign), at = M3[k] + edge * sign, o = 3 - ax - k;
       let goes = false;
       for (const u of [0, -0.9, 0.9]) {
@@ -256,6 +299,15 @@ export function* bake(w: World): Generator<number, Scene> {
       if (goes) for (let i = 0; i < 4; i++) if ((P[i * 3 + k] - M3[k]) * sign > 0) P[i * 3 + k] = at + sign * LAP;
     }
   };
+  /** Emits a quad into `dst` using the current `P`, `L`, `O`. */
+  const emitQuad = (dst: MeshOut, f: number, c: readonly number[], doLap: boolean, lapMask = 15) => {
+    const mx = (P[0] + P[6]) / 2, my = (P[1] + P[7]) / 2, mz = (P[2] + P[8]) / 2;
+    const a = dst.n;
+    if (doLap && lapMask) lap(f, mx, my, mz, lapMask);
+    for (let i = 0; i < 4; i++) dst.vert(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], NX[f], NY[f], NZ[f], c, L[i], O[i]);
+    // Split along the diagonal that keeps the shading even.
+    if (Math.abs(bright(L[0]) - bright(L[2])) <= Math.abs(bright(L[1]) - bright(L[3]))) dst.idx.push(a, a + 1, a + 2, a, a + 2, a + 3); else dst.idx.push(a + 1, a + 2, a + 3, a + 1, a + 3, a);
+  };
   /** One flat piece. Corners go round counterclockwise as seen from outside. */
   const quad = (f: number, c: readonly number[], flat: number | null) => {
     const mx = (P[0] + P[6]) / 2, my = (P[1] + P[7]) / 2, mz = (P[2] + P[8]) / 2;
@@ -264,25 +316,94 @@ export function* bake(w: World): Generator<number, Scene> {
       const s = shade(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], f, mx, my, mz);
       L[i] = shaded[s]; O[i] = shaded[s + 1];
     }
-    const a = n;
-    if (flat !== DAY) lap(f, mx, my, mz);
-    for (let i = 0; i < 4; i++) vert(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], NX[f], NY[f], NZ[f], c, L[i], O[i]);
-    // Split along the diagonal that keeps the shading even.
-    if (Math.abs(bright(L[0]) - bright(L[2])) <= Math.abs(bright(L[1]) - bright(L[3]))) idx.push(a, a + 1, a + 2, a, a + 2, a + 3); else idx.push(a + 1, a + 2, a + 3, a + 1, a + 3, a);
+    emitQuad(out, f, c, flat !== DAY);
   };
-  /** A face at `at` along its normal, from (u0, v0) to (u1, v1) on the other two axes, cut into pieces. */
-  const face = (f: number, at: number, u0: number, v0: number, u1: number, v1: number, c: readonly number[], flat: number | null, not: number, hide: boolean, seg = 1.25) => {
-    const nu = Math.max(1, Math.ceil((u1 - u0) / seg - 0.01)), nv = Math.max(1, Math.ceil((v1 - v0) / seg - 0.01)), ax = f >> 1, pos = f % 2 === 0;
+  // Scratch buffers for grid-based shading and greedy quad merging in face().
+  let gCell = new Uint8Array(64), gL = new Uint32Array(81), gO = new Uint32Array(81), gDone = new Uint8Array(81);
+  /** A face at `at` along its normal, from (u0, v0) to (u1, v1) on the other two axes, cut into pieces and greedily merged where lighting is linear. */
+  const face = (f: number, at: number, u0: number, v0: number, u1: number, v1: number, c: readonly number[], flat: number | null, not: number, hide: boolean, seg = 1.5) => {
+    const unsub = flat !== null && !hide;
+    const nu = unsub ? 1 : Math.max(1, Math.ceil((u1 - u0) / seg - 0.01)), nv = unsub ? 1 : Math.max(1, Math.ceil((v1 - v0) / seg - 0.01));
+    const ax = f >> 1, pos = f % 2 === 0, flip = pos !== (ax === 1);
     const put = (i: number, u: number, v: number) => { if (ax === 0) { P[i * 3] = at; P[i * 3 + 1] = u; P[i * 3 + 2] = v; } else if (ax === 1) { P[i * 3] = u; P[i * 3 + 1] = at; P[i * 3 + 2] = v; } else { P[i * 3] = u; P[i * 3 + 1] = v; P[i * 3 + 2] = at; } };
     const e = pos ? 0.012 : -0.012, covered = (u: number, v: number) => (ax === 0 ? filled(at + e, u, v, not) : ax === 1 ? filled(u, at + e, v, not) : filled(u, v, at + e, not));
+    const piece = (a: number, p: number, b: number, q: number) => { if (flip) { put(0, a, p); put(1, b, p); put(2, b, q); put(3, a, q); } else { put(0, a, p); put(1, a, q); put(2, b, q); put(3, b, p); } quad(f, c, flat); };
+    if (nu === 1 && nv === 1) {
+      const g = Math.min(0.02, (u1 - u0) / 4), h = Math.min(0.02, (v1 - v0) / 4);
+      if (hide && covered((u0 + u1) / 2, (v0 + v1) / 2) && covered(u0 + g, v0 + h) && covered(u1 - g, v0 + h) && covered(u0 + g, v1 - h) && covered(u1 - g, v1 - h)) return;
+      const over = hide && ax !== 1 && not >= 0 ? walls(ax, at + e, u0, v0, u1, v1, not) : [];
+      if (over.length) for (const [k, l, m, o] of cut([u0, v0, u1, v1], over)) piece(k, l, m, o); else piece(u0, v0, u1, v1);
+      return;
+    }
+    const cells = nu * nv, cols = nu + 1, verts = cols * (nv + 1);
+    if (gCell.length < cells) gCell = new Uint8Array(cells);
+    if (gL.length < verts) { gL = new Uint32Array(verts); gO = new Uint32Array(verts); gDone = new Uint8Array(verts); }
+    gCell.fill(0, 0, cells); gDone.fill(0, 0, verts);
+    const du = (u1 - u0) / nu, dv = (v1 - v0) / nv;
+    let any = false;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const a = u0 + (u1 - u0) * i / nu, b = u0 + (u1 - u0) * (i + 1) / nu, p = v0 + (v1 - v0) * j / nv, q = v0 + (v1 - v0) * (j + 1) / nv, g = Math.min(0.02, (b - a) / 4), h = Math.min(0.02, (q - p) / 4);
+      const a = u0 + du * i, b = u0 + du * (i + 1), p = v0 + dv * j, q = v0 + dv * (j + 1), g = Math.min(0.02, (b - a) / 4), h = Math.min(0.02, (q - p) / 4);
       if (hide && covered((a + b) / 2, (p + q) / 2) && covered(a + g, p + h) && covered(b - g, p + h) && covered(a + g, q - h) && covered(b - g, q - h)) continue;
-      // Axes are (y, z), (x, z) and (x, y), so the middle one turns the other way.
-      const piece = (a: number, p: number, b: number, q: number) => { if (pos !== (ax === 1)) { put(0, a, p); put(1, b, p); put(2, b, q); put(3, a, q); } else { put(0, a, p); put(1, a, q); put(2, b, q); put(3, b, p); } quad(f, c, flat); };
-      // Where a wall only half covers a side, the rest is cut out exactly, or its edge would show in the joint.
       const over = hide && ax !== 1 && not >= 0 ? walls(ax, at + e, a, p, b, q, not) : [];
-      if (over.length) for (const [k, l, m, o] of cut([a, p, b, q], over)) piece(k, l, m, o); else piece(a, p, b, q);
+      if (over.length) { for (const [k, l, m, o] of cut([a, p, b, q], over)) piece(k, l, m, o); continue; }
+      gCell[j * nu + i] = 1; any = true;
+    }
+    if (!any) return;
+    // Sample lighting once per grid vertex that belongs to a visible uncut cell.
+    const fmu = (u0 + u1) / 2, fmv = (v0 + v1) / 2;
+    const fmx = ax === 0 ? at : fmu, fmy = ax === 0 ? fmu : ax === 1 ? at : fmv, fmz = ax === 2 ? at : fmv;
+    const sampleVert = (i: number, j: number) => {
+      const vi = j * cols + i;
+      if (gDone[vi]) return;
+      gDone[vi] = 1;
+      if (flat !== null) { gL[vi] = flat; gO[vi] = 0; return; }
+      const u = u0 + du * i, v = v0 + dv * j;
+      const x = ax === 0 ? at : u, y = ax === 0 ? u : ax === 1 ? at : v, z = ax === 2 ? at : v;
+      const s = shade(x, y, z, f, fmx, fmy, fmz);
+      gL[vi] = shaded[s]; gO[vi] = shaded[s + 1];
+    };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) if (gCell[j * nu + i]) {
+      sampleVert(i, j); sampleVert(i + 1, j); sampleVert(i, j + 1); sampleVert(i + 1, j + 1);
+    }
+    const canRect = (i0: number, j0: number, i1: number, j1: number) => {
+      if (flat !== null) return true;
+      const v00 = j0 * cols + i0, v10 = j0 * cols + i1, v11 = j1 * cols + i1, v01 = j1 * cols + i0;
+      const l00 = gL[v00], l10 = gL[v10], l11 = gL[v11], l01 = gL[v01];
+      const o00 = gO[v00], o10 = gO[v10], o11 = gO[v11], o01 = gO[v01];
+      const diag02 = Math.abs(bright(l00) - bright(l11)) <= Math.abs(bright(l10) - bright(l01));
+      const wu = i1 - i0, wv = j1 - j0;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if ((i === i0 || i === i1) && (j === j0 || j === j1)) continue;
+        const vi = j * cols + i, u = (i - i0) / wu, v = (j - j0) / wv;
+        if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, gL[vi], 4, MERGE_TOL_L)) return false;
+        if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, gO[vi], 3, MERGE_TOL_O)) return false;
+      }
+      return true;
+    };
+    for (let j0 = 0; j0 < nv; j0++) for (let i0 = 0; i0 < nu; i0++) {
+      if (!gCell[j0 * nu + i0]) continue;
+      let i1 = i0 + 1;
+      while (i1 < nu && gCell[j0 * nu + i1] && canRect(i0, j0, i1 + 1, j0 + 1)) i1++;
+      let j1 = j0 + 1;
+      outer: while (j1 < nv) {
+        for (let i = i0; i < i1; i++) if (!gCell[j1 * nu + i]) break outer;
+        if (!canRect(i0, j0, i1, j1 + 1)) break;
+        j1++;
+      }
+      for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) gCell[j * nu + i] = 0;
+      const a = u0 + du * i0, b = u0 + du * i1, p = v0 + dv * j0, q = v0 + dv * j1;
+      const v00 = j0 * cols + i0, v10 = j0 * cols + i1, v11 = j1 * cols + i1, v01 = j1 * cols + i0;
+      if (flip) {
+        put(0, a, p); put(1, b, p); put(2, b, q); put(3, a, q);
+        L[0] = gL[v00]; L[1] = gL[v10]; L[2] = gL[v11]; L[3] = gL[v01];
+        O[0] = gO[v00]; O[1] = gO[v10]; O[2] = gO[v11]; O[3] = gO[v01];
+      } else {
+        put(0, a, p); put(1, a, q); put(2, b, q); put(3, b, p);
+        L[0] = gL[v00]; L[1] = gL[v01]; L[2] = gL[v11]; L[3] = gL[v10];
+        O[0] = gO[v00]; O[1] = gO[v01]; O[2] = gO[v11]; O[3] = gO[v10];
+      }
+      const lapMask = (i0 === 0 ? 1 : 0) | (i1 === nu ? 2 : 0) | (j0 === 0 ? 4 : 0) | (j1 === nv ? 8 : 0);
+      emitQuad(out, f, c, flat !== DAY, lapMask);
     }
   };
   const shared = sharedFaces(w);
@@ -300,7 +421,7 @@ export function* bake(w: World): Generator<number, Scene> {
     side(4, b.z1, b.x0, b.y0, b.x1, b.y1); side(5, b.z0, b.x0, b.y0, b.x1, b.y1);
   };
   const turned = (b: Box) => {
-    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = n, flat = b.glow ? GLOW : DAY;
+    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : DAY;
     solid(b, -1, flat, false);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {
@@ -308,35 +429,259 @@ export function* bake(w: World): Generator<number, Scene> {
       y = x * sz + y * cz; x = t; t = x * cy + z * sy; z = z * cy - x * sy; x = t; t = y * cx - z * sx; z = y * sx + z * cx; y = t;
       a[o] = x + dx; a[o + 1] = y + dy; a[o + 2] = z + dz;
     };
-    for (let i = from; i < n; i++) { spin(pos, i * 3, mx, my, mz); spin(nor, i * 4, 0, 0, 0); }
+    for (let i = from; i < out.n; i++) { spin(out.pos, i * 3, mx, my, mz); spin(out.nor, i * 4, 0, 0, 0); }
     return c;
   };
   const country = countryOf(w), beyond = (x: number, z: number) => (country ? country.block(x, z, 1) : 0);
   const hw = w.w / 2, hd = w.d / 2, { h, cap: caps, soil } = w.terrain;
-  // The ground, with the sides of whatever is dug.
-  for (let k = 0; k < w.d; k++) {
+  // Water is opaque, so ground tops and cliff sections completely beneath it are never seen.
+  const waterY = new Float32Array(w.w * w.d).fill(-1e9);
+  for (const q of w.water) {
+    const i0 = Math.max(0, Math.ceil(q.x0 + hw)), i1 = Math.min(w.w, Math.floor(q.x1 + hw));
+    const k0 = Math.max(0, Math.ceil(q.z0 + hd)), k1 = Math.min(w.d, Math.floor(q.z1 + hd));
+    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * w.w + i; if (q.y > waterY[c]) waterY[c] = q.y; }
+  }
+  const emitTerrainWalls = (topColors: (readonly number[])[]) => {
+    // Merge adjacent 1 m cliff strips with matching vertical bounds and close colour before calling face().
+    const colClose = (a: readonly number[], b: readonly number[], tol: number) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;
+    const run = (f: number, at: number, len: number, get: (idx: number) => { a: number; b: number; col: readonly number[]; key: string; isCap: boolean } | null) => {
+      let i = 0;
+      while (i < len) {
+        const s = get(i);
+        if (!s) { i++; continue; }
+        let j = i + 1;
+        while (j < len) {
+          const t = get(j);
+          if (!t || t.a !== s.a || t.b !== s.b || (s.isCap ? !colClose(t.col, s.col, 0.018) : t.key !== s.key)) break;
+          j++;
+        }
+        const u0 = (f < 2 ? i - hd : i - hw), u1 = (f < 2 ? j - hd : j - hw);
+        if (f < 2) face(f, at, s.a, u0, s.b, u1, s.col, null, -1, true, 1.4);
+        else face(f, at, u0, s.a, u1, s.b, s.col, null, -1, true, 1.4);
+        i = j;
+      }
+    };
+    const stripOf = (c: number, o: number, bx: number, bz: number, isCap: boolean) => {
+      const y = h[c], rawLow = o < 0 ? beyond(bx, bz) : h[o];
+      if (rawLow >= y) return null;
+      const wy = o >= 0 ? waterY[o] : -1e9;
+      const low = wy > -1e8 ? Math.max(rawLow, wy - 0.05) : rawLow;
+      if (low >= y - 1e-4) return null;
+      const a = isCap ? Math.max(low, y - CAP) : Math.max(low, BEDROCK);
+      const b = isCap ? y : Math.max(low, y - CAP);
+      if (b - a <= 1e-4) return null;
+      const col = isCap ? topColors[c] : rgb(soil[c]);
+      return { a, b, col, key: isCap ? '' : soil[c], isCap };
+    };
     for (let i = 0; i < w.w; i++) {
-      const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
-      const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
-      face(2, y, x, z, x + 1, z + 1, topColour, null, -1, true, 1);
-      const wall = (f: number, at: number, u: number, o: number, bx: number, bz: number) => {
-        // This column's side, where its neighbour `o` is lower.
-        const low = o < 0 ? beyond(bx, bz) : h[o];
-        if (low >= y) return;
-        const strip = (a: number, b: number, col: readonly number[]) => { if (b - a > 1e-4) f < 2 ? face(f, at, a, u, b, u + 1, col, null, -1, true, 1.1) : face(f, at, u, a, u + 1, b, col, null, -1, true, 1.1); };
-        strip(Math.max(low, y - CAP), y, topColour); strip(Math.max(low, BEDROCK), Math.max(low, y - CAP), rgb(soil[c]));
-      };
-      wall(0, x + 1, z, i < w.w - 1 ? c + 1 : -1, x + 1.5, z + 0.5); wall(1, x, z, i ? c - 1 : -1, x - 0.5, z + 0.5); wall(4, z + 1, x, k < w.d - 1 ? c + w.w : -1, x + 0.5, z + 1.5); wall(5, z, x, k ? c - w.w : -1, x + 0.5, z - 0.5);
-      let top = 0;
-      // The side of the land beyond, where a hole runs to the edge of the map.
-      if (!i || !k || i === w.w - 1 || k === w.d - 1) {
+      const x = i - hw;
+      for (const isCap of [true, false]) {
+        run(0, x + 1, w.d, k => stripOf(k * w.w + i, i < w.w - 1 ? k * w.w + i + 1 : -1, x + 1.5, k - hd + 0.5, isCap));
+        run(1, x, w.d, k => stripOf(k * w.w + i, i ? k * w.w + i - 1 : -1, x - 0.5, k - hd + 0.5, isCap));
+      }
+    }
+    for (let k = 0; k < w.d; k++) {
+      const z = k - hd;
+      for (const isCap of [true, false]) {
+        run(4, z + 1, w.w, i => stripOf(k * w.w + i, k < w.d - 1 ? (k + 1) * w.w + i : -1, i - hw + 0.5, z + 1.5, isCap));
+        run(5, z, w.w, i => stripOf(k * w.w + i, k ? (k - 1) * w.w + i : -1, i - hw + 0.5, z - 0.5, isCap));
+      }
+    }
+    // The side of the land beyond, where a hole runs to the edge of the map.
+    for (let k = 0; k < w.d; k++) {
+      const z = k - hd;
+      for (const i of [0, w.w - 1]) {
+        const c = k * w.w + i, y = h[c], x = i - hw;
+        let top = 0;
         if (!i && (top = beyond(x - 0.5, z + 0.5)) > y) face(0, x, y, z, top, z + 1, rgb(soil[c]), null, -1, false, 1.1);
         if (i === w.w - 1 && (top = beyond(x + 1.5, z + 0.5)) > y) face(1, x + 1, y, z, top, z + 1, rgb(soil[c]), null, -1, false, 1.1);
+      }
+    }
+    for (let i = 0; i < w.w; i++) {
+      const x = i - hw;
+      for (const k of [0, w.d - 1]) {
+        const c = k * w.w + i, y = h[c], z = k - hd;
+        let top = 0;
         if (!k && (top = beyond(x + 0.5, z - 0.5)) > y) face(4, z, x, y, x + 1, top, rgb(soil[c]), null, -1, false, 1.1);
         if (k === w.d - 1 && (top = beyond(x + 0.5, z + 1.5)) > y) face(5, z + 1, x, y, x + 1, top, rgb(soil[c]), null, -1, false, 1.1);
       }
     }
-    yield k / w.d * 0.3;
+  };
+  const groundData = texturedGround ? new Uint8Array(w.w * w.d * 4) : null;
+  const lightData = texturedGround ? new Uint8Array((w.w + 1) * (w.d + 1) * 4) : null;
+  const bounceData = texturedGround ? new Uint8Array((w.w + 1) * (w.d + 1) * 4) : null;
+  const topColors = new Array<readonly number[]>(w.w * w.d);
+  // The ground, with the sides of whatever is dug.
+  if (texturedGround && gOut && groundData && lightData && bounceData) {
+    const vis = new Uint8Array(w.w * w.d);
+    const coveredTop = (x: number, y: number, z: number) => filled(x + 0.5, y + 0.012, z + 0.5, -1) && filled(x + 0.02, y + 0.012, z + 0.02, -1) && filled(x + 0.98, y + 0.012, z + 0.02, -1) && filled(x + 0.02, y + 0.012, z + 0.98, -1) && filled(x + 0.98, y + 0.012, z + 0.98, -1);
+    for (let k = 0; k < w.d; k++) {
+      for (let i = 0; i < w.w; i++) {
+        const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
+        const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
+        topColors[c] = topColour;
+        groundData[c * 4] = srgb(topColour[0]); groundData[c * 4 + 1] = srgb(topColour[1]); groundData[c * 4 + 2] = srgb(topColour[2]); groundData[c * 4 + 3] = 255;
+        if (y >= waterY[c] - 0.01 && !coveredTop(x, y, z)) vis[c] = 1;
+      }
+      if (k % 16 === 15) yield k / w.d * 0.05;
+    }
+    emitTerrainWalls(topColors);
+    yield 0.15;
+    // Sample each visible terrain cell's four corners (sharing interior plateau vertices).
+    const tL = new Uint32Array(w.w * w.d * 4), tO = new Uint32Array(w.w * w.d * 4);
+    const vCols = w.w + 1, openV = new Int32Array(vCols * (w.d + 1)).fill(-1);
+    for (let k = 0; k < w.d; k++) {
+      for (let i = 0; i < w.w; i++) {
+        const c = k * w.w + i;
+        if (!vis[c]) continue;
+        const y = h[c], x = i - hw, z = k - hd, mx = x + 0.5, mz = z + 0.5, o4 = c * 4;
+        for (let cj = 0; cj < 2; cj++) for (let ci = 0; ci < 2; ci++) {
+          const gi = i + ci, gk = k + cj, px = gi - hw, pz = gk - hd;
+          // Reuse one un-nudged sample whenever all four cells meeting at (gi, gk) are open ground at the same height.
+          let s = -1;
+          if (gi > 0 && gi < w.w && gk > 0 && gk < w.d) {
+            const c00 = (gk - 1) * w.w + (gi - 1), c10 = c00 + 1, c01 = c00 + w.w, c11 = c01 + 1;
+            if (vis[c00] && vis[c10] && vis[c01] && vis[c11] && h[c00] === y && h[c10] === y && h[c01] === y && h[c11] === y && !inside(w, px, y + 0.03, pz)) {
+              const vi = gk * vCols + gi;
+              s = openV[vi];
+              if (s < 0) openV[vi] = s = shade(px, y, pz, 2, px, y, pz);
+            }
+          }
+          if (s < 0) s = shade(px, y, pz, 2, mx, y, mz);
+          const corner = cj * 2 + ci; // 0:(0,0), 1:(1,0), 2:(0,1), 3:(1,1)
+          tL[o4 + corner] = shaded[s]; tO[o4 + corner] = shaded[s + 1];
+        }
+      }
+      if (k % 8 === 7) yield 0.15 + k / w.d * 0.15;
+    }
+    // Build (w+1) x (d+1) vertex-grid lighting and bounce textures. Each grid vertex takes the majority height's values.
+    const vPackL = new Uint32Array(vCols * (w.d + 1)), vPackO = new Uint32Array(vCols * (w.d + 1));
+    const nbrL = [0, 0, 0, 0], nbrO = [0, 0, 0, 0], nbrY = [0, 0, 0, 0];
+    for (let gk = 0; gk <= w.d; gk++) for (let gi = 0; gi <= w.w; gi++) {
+      const vi = gk * vCols + gi, sOpen = openV[vi];
+      let pl = 0, po = 0;
+      if (sOpen >= 0) {
+        pl = shaded[sOpen]; po = shaded[sOpen + 1];
+      } else {
+        let cnt = 0;
+        for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) {
+          const ci = gi - di, ck = gk - dj;
+          if (ci < 0 || ck < 0 || ci >= w.w || ck >= w.d) continue;
+          const cell = ck * w.w + ci;
+          if (!vis[cell]) continue;
+          const corner = dj * 2 + di;
+          nbrL[cnt] = tL[cell * 4 + corner]; nbrO[cnt] = tO[cell * 4 + corner]; nbrY[cnt] = h[cell];
+          cnt++;
+        }
+        if (cnt > 0) {
+          // Pick the height shared by the most visible cells at this vertex (tie-break: highest).
+          let bestIdx = 0, bestFreq = 0;
+          for (let a = 0; a < cnt; a++) {
+            let freq = 0;
+            for (let b = 0; b < cnt; b++) if (nbrY[b] === nbrY[a]) freq++;
+            if (freq > bestFreq || (freq === bestFreq && nbrY[a] > nbrY[bestIdx])) { bestFreq = freq; bestIdx = a; }
+          }
+          const targetY = nbrY[bestIdx];
+          let lr = 0, lg = 0, lb = 0, la = 0, or = 0, og = 0, ob = 0, n = 0;
+          for (let a = 0; a < cnt; a++) if (nbrY[a] === targetY) {
+            const L0 = nbrL[a], O0 = nbrO[a];
+            lr += L0 & 255; lg += L0 >> 8 & 255; lb += L0 >> 16 & 255; la += L0 >>> 24;
+            or += O0 & 255; og += O0 >> 8 & 255; ob += O0 >> 16 & 255;
+            n++;
+          }
+          pl = (Math.round(lr / n) | Math.round(lg / n) << 8 | Math.round(lb / n) << 16 | Math.round(la / n) << 24) >>> 0;
+          po = (Math.round(or / n) | Math.round(og / n) << 8 | Math.round(ob / n) << 16) >>> 0;
+        }
+      }
+      vPackL[vi] = pl; vPackO[vi] = po;
+      const o4 = vi * 4;
+      lightData[o4] = pl & 255; lightData[o4 + 1] = pl >> 8 & 255; lightData[o4 + 2] = pl >> 16 & 255; lightData[o4 + 3] = pl >>> 24;
+      bounceData[o4] = po & 255; bounceData[o4 + 1] = po >> 8 & 255; bounceData[o4 + 2] = po >> 16 & 255; bounceData[o4 + 3] = 255;
+    }
+    const close4 = (a: number, b: number, ch: number, tol: number) => {
+      for (let s = 0; s < ch * 8; s += 8) if (Math.abs((a >>> s & 255) - (b >>> s & 255)) > tol) return false;
+      return true;
+    };
+    // Cells whose four corners match the smooth vertex grid merge purely by height into `gOut`; discontinuous step/wall borders stay exact per-vertex in `out`.
+    const smooth = new Uint8Array(w.w * w.d);
+    for (let k = 0; k < w.d; k++) for (let i = 0; i < w.w; i++) {
+      const c = k * w.w + i;
+      if (!vis[c]) continue;
+      let ok = true;
+      for (let cj = 0; cj < 2 && ok; cj++) for (let ci = 0; ci < 2 && ok; ci++) {
+        const vi = (k + cj) * vCols + (i + ci), corner = cj * 2 + ci;
+        if (!close4(tL[c * 4 + corner], vPackL[vi], 4, 5) || !close4(tO[c * 4 + corner], vPackO[vi], 3, 8)) ok = false;
+      }
+      if (ok) { smooth[c] = 1; vis[c] = 0; }
+    }
+    const MAX_SPAN = 32;
+    for (let k0 = 0; k0 < w.d; k0++) for (let i0 = 0; i0 < w.w; i0++) {
+      const c0 = k0 * w.w + i0;
+      if (!smooth[c0]) continue;
+      const y = h[c0];
+      let i1 = i0 + 1;
+      while (i1 < w.w && i1 - i0 < MAX_SPAN && smooth[k0 * w.w + i1] && h[k0 * w.w + i1] === y) i1++;
+      let k1 = k0 + 1;
+      outerS: while (k1 < w.d && k1 - k0 < MAX_SPAN) {
+        for (let i = i0; i < i1; i++) if (!smooth[k1 * w.w + i] || h[k1 * w.w + i] !== y) break outerS;
+        k1++;
+      }
+      for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) smooth[k * w.w + i] = 0;
+      const x0 = i0 - hw, x1 = i1 - hw, z0 = k0 - hd, z1 = k1 - hd;
+      P[0] = x0; P[1] = y; P[2] = z0; P[3] = x0; P[4] = y; P[5] = z1; P[6] = x1; P[7] = y; P[8] = z1; P[9] = x1; P[10] = y; P[11] = z0;
+      L[0] = L[1] = L[2] = L[3] = DAY; O[0] = O[1] = O[2] = O[3] = 0;
+      emitQuad(gOut, 2, WHITE, true);
+    }
+    // Greedy-merge remaining discontinuous border cells into `out` where height, colour, and linear lighting match.
+    const colCloseTop = (a: readonly number[], b: readonly number[]) => Math.abs(a[0] - b[0]) <= 0.015 && Math.abs(a[1] - b[1]) <= 0.015 && Math.abs(a[2] - b[2]) <= 0.015;
+    const canBorder = (i0: number, k0: number, i1: number, k1: number) => {
+      const c00 = k0 * w.w + i0, c10 = k0 * w.w + (i1 - 1), c01 = (k1 - 1) * w.w + i0, c11 = (k1 - 1) * w.w + (i1 - 1);
+      const l00 = tL[c00 * 4], l10 = tL[c10 * 4 + 1], l01 = tL[c01 * 4 + 2], l11 = tL[c11 * 4 + 3];
+      const o00 = tO[c00 * 4], o10 = tO[c10 * 4 + 1], o01 = tO[c01 * 4 + 2], o11 = tO[c11 * 4 + 3];
+      const diag02 = Math.abs(bright(l00) - bright(l11)) <= Math.abs(bright(l10) - bright(l01));
+      const wu = i1 - i0, wk = k1 - k0;
+      for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) {
+        const o4 = (k * w.w + i) * 4;
+        for (let cj = 0; cj < 2; cj++) for (let ci = 0; ci < 2; ci++) {
+          const u = (i - i0 + ci) / wu, v = (k - k0 + cj) / wk, corner = cj * 2 + ci;
+          if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, tL[o4 + corner], 4, MERGE_TOL_L)) return false;
+          if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, tO[o4 + corner], 3, MERGE_TOL_O)) return false;
+        }
+      }
+      return true;
+    };
+    for (let k0 = 0; k0 < w.d; k0++) for (let i0 = 0; i0 < w.w; i0++) {
+      const c0 = k0 * w.w + i0;
+      if (!vis[c0]) continue;
+      const y = h[c0], col0 = topColors[c0];
+      let i1 = i0 + 1;
+      while (i1 < w.w && i1 - i0 < 8 && vis[k0 * w.w + i1] && h[k0 * w.w + i1] === y && colCloseTop(topColors[k0 * w.w + i1], col0) && canBorder(i0, k0, i1 + 1, k0 + 1)) i1++;
+      let k1 = k0 + 1;
+      outerB: while (k1 < w.d && k1 - k0 < 8) {
+        for (let i = i0; i < i1; i++) if (!vis[k1 * w.w + i] || h[k1 * w.w + i] !== y || !colCloseTop(topColors[k1 * w.w + i], col0)) break outerB;
+        if (!canBorder(i0, k0, i1, k1 + 1)) break;
+        k1++;
+      }
+      for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) vis[k * w.w + i] = 0;
+      const x0 = i0 - hw, x1 = i1 - hw, z0 = k0 - hd, z1 = k1 - hd;
+      const c00 = k0 * w.w + i0, c10 = k0 * w.w + (i1 - 1), c01 = (k1 - 1) * w.w + i0, c11 = (k1 - 1) * w.w + (i1 - 1);
+      P[0] = x0; P[1] = y; P[2] = z0; P[3] = x0; P[4] = y; P[5] = z1; P[6] = x1; P[7] = y; P[8] = z1; P[9] = x1; P[10] = y; P[11] = z0;
+      L[0] = tL[c00 * 4]; L[1] = tL[c01 * 4 + 2]; L[2] = tL[c11 * 4 + 3]; L[3] = tL[c10 * 4 + 1];
+      O[0] = tO[c00 * 4]; O[1] = tO[c01 * 4 + 2]; O[2] = tO[c11 * 4 + 3]; O[3] = tO[c10 * 4 + 1];
+      emitQuad(out, 2, col0, true);
+    }
+  } else {
+    for (let k = 0; k < w.d; k++) {
+      for (let i = 0; i < w.w; i++) {
+        const c = k * w.w + i, y = h[c], x = i - hw, z = k - hd;
+        const topColour = groundColour(caps[c], x + 0.5, z + 0.5, w.backdrop.ground);
+        topColors[c] = topColour;
+        if (y >= waterY[c] - 0.01) face(2, y, x, z, x + 1, z + 1, topColour, null, -1, true, 1);
+      }
+      yield k / w.d * 0.2;
+    }
+    emitTerrainWalls(topColors);
+    yield 0.3;
   }
   const boxes = w.boxes;
   for (let i = 0; i < boxes.length; i++) {
@@ -352,5 +697,6 @@ export function* bake(w: World): Generator<number, Scene> {
   const g = rgb(w.palette.ground), M = 420;
   if (!country) for (const [x0, z0, x1, z1] of [[-M, -M, M, -hd], [-M, hd, M, M], [-M, -hd, -hw, hd], [hw, -hd, M, hd]]) face(2, 0, x0, z0, x1, z1, g, DAY, -1, false, 400);
   if (!country) for (const t of w.backdrop.trees) { const k = t.k; add(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', t.x, 0, t.z); add(3 * k, 1.6 * k, 3 * k, '#3f9148', t.x, 2 * k, t.z); add(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', t.x, 3.5 * k, t.z); add(k, 0.8 * k, k, '#66bd5c', t.x, 4.8 * k, t.z); }
-  return { pos: pos.slice(0, n * 3), nor: nor.slice(0, n * 4), col: col.slice(0, n * 4), light: light.slice(0, n * 4), bounce: bounce.slice(0, n * 4), idx: new Uint32Array(idx), vista: far.value };
+  const res = out.done();
+  return { ...res, vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
 }

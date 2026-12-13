@@ -129,22 +129,6 @@ export const splash: Sound = ({ t, out, hiss, noise, crunch, tone }) => {
     tone({ wave: 'sine', from: f, to: f * 1.65, t: t + 0.08 * i + between(0.04, 0.1), len: 0.06, vol: 0.055, out });
   }
 };
-export const land: Sound = ({ t, out, tone, hiss, crunch }) => {
-  tone({ wave: 'triangle', from: between(118, 158), to: 53, t, len: 0.16, vol: 0.3, out });
-  hiss(crunch, t + 0.009, between(0.09, 0.15), 0.17, out, ['lowpass', 1350, 290]);
-};
-export const foot = (wet: boolean): Sound => ({ t, out, hiss, noise, crunch, tone }) => {
-  const weight = between(0.82, 1.16);
-  tone({ wave: 'sine', from: between(105, 151), to: 59, t, len: 0.085, vol: 0.17 * weight, out });
-  if (wet) {
-    hiss(noise, t, 0.17, 0.24 * weight, out, ['bandpass', between(950, 1650), 490]);
-    hiss(noise, t + between(0.025, 0.06), 0.12, 0.14, out, ['bandpass', 2600, 790]);
-  } else {
-    hiss(crunch, t, 0.063, 0.11 * weight, out, ['lowpass', between(700, 1300), 300]);
-    hiss(noise, t + between(0.015, 0.042), 0.062, 0.12, out, ['bandpass', between(1400, 2700), 650]);
-  }
-};
-
 // Keep the game's cues in key. Vary the attack and the balance of the lower octave.
 function chime(k: Kit, notes: number[], gap: number, wave: string, vol: number, len: number, held = false, last = len) {
   const body = between(0.25, 0.48);

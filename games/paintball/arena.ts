@@ -156,7 +156,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => setIntensity(0));
   /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
   let linger = 0;
-  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, footSide = 1, boardOn = false;
+  let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -497,7 +497,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rise = m.y - y;
     if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
     if (!wasGround && m.ground && fallV < -5) {
-      if (waterAt(world, m.x, m.y, m.z) === undefined) sound(S.land, m.x, m.y, m.z);
       if (!still()) dip -= Math.min(0.16, -fallV * 0.012);
     }
     if (!m.ground) fallV = vy;
@@ -508,11 +507,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (stepped > (m.crouch ? 1.6 : 2.3)) {
         stepped = 0;
         if (m.wade && !still()) field.ripples.add(m.x, m.z, 0.24);
-        if (!m.crouch) {
-          footSide *= -1;
-          if (outside()) sound(S.foot(m.wade), m.x, m.y, m.z, 0.8);
-          else tell(S.foot(m.wade), footSide * 0.24, 0.74);
-        }
       }
     }
   }
@@ -656,7 +650,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
       if (Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) {
-        if (speed > 4 && !(q.f & K.CROUCHED)) sound(S.foot(!!(q.f & K.WADING)), nx, ny, nz, 0.5);
         if (q.f & K.WADING && q.f & K.GROUNDED && !still() && field.inView(nx, ny, nz, 2)) field.ripples.add(nx, nz, 0.24);
       }
       d.crouch += ((q.f & K.CROUCHED ? 1 : 0) - d.crouch) * Math.min(1, dt * 14);

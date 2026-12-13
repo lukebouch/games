@@ -383,7 +383,7 @@ export function tutorial(all: Settings): Tutorial {
         { title: 'Zoom in and snipe', text: 'Hold the right mouse button or press [F] to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.', picture: snipe },
         { title: 'Earn grenades', text: `Get **${G.GRENADE_STREAK}** splats without being splatted to earn a grenade. Press [2] to take one out, then fire to throw it. It splats enemies near it who aren’t behind something. You keep grenades when you are splatted.`, picture: throwing },
         { title: 'Earn a sentry', text: `Get **${G.SENTRY_STREAK}** splats in a row to earn a sentry. Press [3], look where it should guard, then fire to put it down. It shoots enemies in front of it until **${G.SENTRY_HP} hits** of paint break it, or a grenade or two. You can have **${G.SENTRY_MOST}** down at once.`, picture: guard },
-        { title: 'Keep your head down', text: 'Press [C] or [Shift] to crouch behind cover. You move slowly, and your steps make no sound.', picture: duck },
+        { title: 'Keep your head down', text: 'Press [C] or [Shift] to crouch behind cover. You move slowly.', picture: duck },
       ] },
       { title: 'The field', steps: [
         { title: 'Climb', text: 'Walk into a ladder to climb it. Almost every roof, tower, fort wall and treehouse has a way up. You can jump off anything and you will not get hurt.', picture: climb },

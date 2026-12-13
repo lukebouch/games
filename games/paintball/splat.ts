@@ -154,8 +154,41 @@ export const PX = 1 / 16;
 export const CELL = 2 * PX;
 /** On the grid of pixels. */
 export const snap = (x: number) => Math.round(x / PX) * PX;
-/** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single square drop of that size. */
+/** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single square drop of that size.
+ * The squares are merged into as few rectangles as cover them, to keep the paint light on the graphics card. */
 export function splash(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck = 0): Mark {
+  const m = squares(w, deco, seed, hit, n, fleck);
+  return fleck ? m : { ...m, tiles: merge(m.tiles, plane(n)) };
+}
+/** Joins squares of one size on one face into rectangles covering exactly the same squares: along each row as far as it goes, then down while every square under it is there too. */
+export function merge(tiles: readonly Tile[], face: ReturnType<typeof plane>): Tile[] {
+  if (tiles.length < 2) return [...tiles];
+  const { ax, u, v } = face, s = tiles[0].w, o = tiles[0].p;
+  // Squares lifted onto trim sit at another depth, so merge each depth on its own.
+  const grid = new Map<string, Tile>(), key = (d: number, i: number, j: number) => `${d},${i},${j}`;
+  const at = tiles.map(t => [t.p[ax], Math.round((t.p[u] - o[u]) / s), Math.round((t.p[v] - o[v]) / s)] as const);
+  at.forEach(([d, i, j], k) => grid.set(key(d, i, j), tiles[k]));
+  at.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+  const out: Tile[] = [];
+  for (const [d, i0, j0] of at) {
+    if (!grid.has(key(d, i0, j0))) continue;
+    let i1 = i0, j1 = j0;
+    while (grid.has(key(d, i1 + 1, j0))) i1++;
+    for (;;) {
+      let ok = true;
+      for (let i = i0; i <= i1 && ok; i++) ok = grid.has(key(d, i, j1 + 1));
+      if (!ok) break;
+      j1++;
+    }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) grid.delete(key(d, i, j));
+    const p: Point = [o[0], o[1], o[2]];
+    p[ax] = d; p[u] = o[u] + (i0 + i1) / 2 * s; p[v] = o[v] + (j0 + j1) / 2 * s;
+    out.push({ p, w: (i1 - i0 + 1) * s, h: (j1 - j0 + 1) * s });
+  }
+  return out;
+}
+/** The splash as single squares, before `merge`. */
+export function squares(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck = 0): Mark {
   const water = waterOnFace(w, hit, n);
   if (water !== undefined) return { water, tiles: [], drips: [0, 0] };
   const face = plane(n), { ax, u, v } = face, at = [...hit];

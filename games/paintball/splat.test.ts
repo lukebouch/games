@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decoNear } from './bake.ts';
 import { Kit } from './kit.ts';
-import { form, maskSplash, snap, splash, vary } from './splat.ts';
+import { CELL, form, maskSplash, merge, plane, snap, splash, squares, vary, type Tile } from './splat.ts';
 
 function yard() {
   const k = new Kit({ name: 'Splash', w: 20, d: 20 });
@@ -38,7 +38,7 @@ test('paint lands the same on either side of a wall, with drips below the splash
     const { tiles, drips } = mark(seed);
     if (drips[0] || drips[1]) dripped++;
     // Squares reach below the body when it drips.
-    const low = Math.min(...tiles.map(t => t.p[1]));
+    const low = Math.min(...tiles.map(t => t.p[1] - t.h / 2 + CELL / 2));
     if (drips[0] || drips[1]) assert.ok(low < 2 - form(seed).R);
   }
   assert.ok(dripped > 10);
@@ -83,6 +83,43 @@ test('level surfaces have no drips and neither paint nor flecks stick to water',
   for (const y of [-0.4, -1]) for (const fleck of [0, 0.1]) {
     assert.deepEqual(splash(w, deco, 13, [-1, y, 0], [0, 1, 0], fleck).tiles, []);
   }
+});
+
+/** Every square a set of tiles covers, as depth and grid position. Throws on any square covered twice. */
+function cover(tiles: readonly Tile[], n: number[]) {
+  const { ax, u, v } = plane(n), out = new Set<string>();
+  for (const t of tiles) {
+    const across = Math.round(t.w / CELL), up = Math.round(t.h / CELL);
+    for (let i = 0; i < across; i++) for (let j = 0; j < up; j++) {
+      const k = [t.p[ax].toFixed(4), Math.round((t.p[u] - t.w / 2) / CELL + i + 0.5), Math.round((t.p[v] - t.h / 2) / CELL + j + 0.5)].join();
+      assert.ok(!out.has(k), `${k} covered twice`);
+      out.add(k);
+    }
+  }
+  return out;
+}
+
+test('a splash is merged into a few rectangles covering exactly its squares, on walls, floors and trim', () => {
+  const k = yard();
+  k.box(1, 3, 4, '#aaa', -0.5, 0, -2);
+  k.deco(0.1, 0.2, 4, '#fff', 0.05, 1.2, -2);
+  k.box(3, 1, 3, '#aaa', 2, 3, 0);
+  const w = k.done(), deco = decoNear(w);
+  let before = 0, after = 0;
+  const hits: [number[], number[]][] = [[[0, 1.4, -1], [1, 0, 0]], [[0, 1.95, -0.19], [1, 0, 0]], [[2, 0, 0], [0, 1, 0]], [[2, 3, 0], [0, -1, 0]], [[0.5, 0.8, -1.3], [0, 0, 1]]];
+  for (const [hit, n] of hits) for (let seed = 1; seed <= 30; seed++) {
+    const one = squares(w, deco, seed, hit, n), merged = splash(w, deco, seed, hit, n);
+    assert.deepEqual(merged.drips, one.drips);
+    for (const t of one.tiles) assert.ok(t.w === CELL && t.h === CELL);
+    assert.deepEqual(cover(merged.tiles, n), cover(one.tiles, n));
+    before += one.tiles.length; after += merged.tiles.length;
+  }
+  assert.ok(after * 4 < before);
+  // Two squares apart, or at different depths, stay apart.
+  const face = plane([0, 0, 1]), sq = (x: number, y: number, z = 0): Tile => ({ p: [x * CELL, y * CELL, z], w: CELL, h: CELL });
+  assert.equal(merge([sq(0, 0), sq(2, 0)], face).length, 2);
+  assert.equal(merge([sq(0, 0), sq(1, 0, 0.1)], face).length, 2);
+  assert.deepEqual(merge([sq(0, 0), sq(1, 0), sq(0, 1), sq(1, 1)], face), [{ p: [CELL / 2, CELL / 2, 0], w: 2 * CELL, h: 2 * CELL }]);
 });
 
 test('paint varies a little in shade and hue but stays its team colour', () => {

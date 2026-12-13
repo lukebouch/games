@@ -1,12 +1,12 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Frustum, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
-import { countryOf, type Country } from './land.ts';
+import { countryOf, hash, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
-import { squares } from './splat.ts';
+import { plane, splash, type Tile } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
-import { cast, groundAt, isLarge, type Box, type World } from './world.ts';
+import { cast, groundAt, isLarge, wadeDepth, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
 import { lighting, Quality } from './lighting.ts';
@@ -736,25 +736,54 @@ class Paintwork {
   private nor = new BufferAttribute(new Int8Array(SQUARES * 16), 4, true);
   private col = new BufferAttribute(new Uint16Array(SQUARES * 16), 4, true);
   private lights = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
-  private wet = new BufferAttribute(new Float32Array(SQUARES * 8), 2);
+  // Birth time, two offsets (from the impact, drip origin or wash point), signed duration.
+  private wet = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
+  private edges = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
   readonly elapsed = { value: 0 };
   constructor() {
     const idx = new Uint32Array(SQUARES * 6);
     for (let i = 0; i < SQUARES; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     this.geo.setIndex(new BufferAttribute(idx, 1));
     this.geo.setAttribute('position', this.pos); this.geo.setAttribute('normal', this.nor); this.geo.setAttribute('color', this.col); this.geo.setAttribute('light', this.lights);
-    this.geo.setAttribute('wet', this.wet);
+    this.geo.setAttribute('wet', this.wet); this.geo.setAttribute('edges', this.edges);
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
       s.uniforms.elapsed = this.elapsed;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 wet;\nuniform float elapsed;\nvarying float vGloss;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = wet.y * (1.0 - smoothstep(0.15, 3.0, elapsed - wet.x));');
-      // Light the sheen with the paint, so a fresh mark never shines in the dark.
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGloss;')
+      const vary = `#include <common>
+varying vec4 vEdges;
+varying vec2 vPool;
+varying float vWet;`;
+      s.vertexShader = s.vertexShader.replace('#include <common>', vary + `
+attribute vec4 wet, edges;
+uniform float elapsed;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+float age = elapsed - wet.x;
+vEdges = edges;
+vPool = wet.w == 0.0 ? wet.yz : vec2(6.0);
+vWet = 1.0 - smoothstep(0.3, 4.5, age);
+// Positive duration: stretch a run down the wall. Negative: break up on water.
+if (wet.w > 0.0) transformed.y += wet.y * (1.0 - smoothstep(0.08, wet.w, age));
+if (wet.w < 0.0) transformed.xz -= wet.yz * smoothstep(0.22, -wet.w, age);`);
+      // A rounded lip only on exposed edges. The sheen is lit with the paint, even by night.
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', vary)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-float grazing = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), vGloss * (0.65 + 0.35 * grazing));`);
+vec4 lip = 1.0 - smoothstep(vec4(0.0), vec4(0.22), vEdges);
+float high = max(lip.x * 0.55, lip.w), low = max(lip.y, lip.z);
+vec3 eye = normalize(vViewPosition);
+float grazing = 1.0 - abs(dot(normal, eye));
+// Two broken reflections in the thick centre. Shift them with the viewing angle.
+float shine = 0.0;
+if (vWet > 0.0) {
+  vec2 pool = vPool + eye.xy * 0.5;
+  vec2 stripe = abs(vec2(pool.x + 0.65, pool.y - 1.1 - 0.28 * pool.x));
+  shine = 1.0 - smoothstep(0.58, 1.0, max(stripe.x * 1.35, stripe.y * 4.4));
+  vec2 spot = abs(pool - vec2(-1.58, 0.32));
+  shine += 1.0 - smoothstep(0.14, 0.25, max(spot.x, spot.y));
+}
+diffuseColor.rgb *= 1.0 - low * 0.4 - 0.08 * vWet;
+float gloss = high * (0.08 + 0.58 * vWet) + vWet * (0.015 + 0.12 * grazing + 0.6 * shine);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(gloss, 0.85));`);
     };
     this.mesh = new Mesh(this.geo, m);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
@@ -763,26 +792,37 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), vGloss * (0.65 + 0.35 * graz
   private used = 0;
   clear() { this.at = this.used = this.layer = this.elapsed.value = 0; this.geo.setDrawRange(0, 0); }
   begin() { this.from = this.at; this.layer = (this.layer + 1) % 24; }
-  square(x: number, y: number, z: number, s: number, n: readonly number[], c: readonly number[], l: ArrayLike<number>, gloss: number) {
-    const ax = Math.abs(n[0]) > 0.5 ? 0 : Math.abs(n[1]) > 0.5 ? 1 : 2, pos = n[ax] > 0, h = s / 2 + 0.001, u = ax === 0 ? 1 : 0, v = ax === 2 ? 1 : 2, turn = pos !== (ax === 1), p = [x, y, z], P = this.pos.array as Float32Array, off = 0.006 + this.layer * 0.0007;
-    p[ax] += pos ? off : -off;
+  tile({ p, w, h, edges, run }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, born: number, water: boolean) {
+    const { ax, sign, u, v } = face, flip = (sign > 0) !== (ax === 2);
+    const off = 0.006 + this.layer * 0.0007, P = this.pos.array as Float32Array;
+    // Wash each fleck towards a different point inside its own footprint, never onto the bank.
+    const x = Math.round(100 * p[0]), z = Math.round(100 * p[2]);
+    const wash = water ? 0.85 + 0.8 * hash(x, z, 1) : 0;
+    const dx = water ? (hash(x, z, 2) - 0.32) * w * 0.72 : 0, dz = water ? (hash(x, z, 3) - 0.5) * h : 0;
     for (let i = 0; i < 4; i++) {
-      const a = i === 1 || i === 2 ? h : -h, b = i > 1 ? h : -h, o = (this.at * 4 + i) * 3, q = (this.at * 4 + i) * 4;
-      P[o + ax] = p[ax]; P[o + u] = p[u] + (turn ? a : b); P[o + v] = p[v] + (turn ? b : a);
-      for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? (pos ? 127 : -127) : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
+      const right = (i === 1 || i === 2) !== flip, top = i > 1;
+      const a = (right ? 1 : -1) * w / 2, b = (top ? 1 : -1) * h / 2;
+      const j = this.at * 4 + i, o = j * 3, q = j * 4;
+      P[o + ax] = p[ax] + sign * off; P[o + u] = p[u] + a; P[o + v] = p[v] + b;
+      for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? sign * 127 : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
       (this.col.array as Uint16Array)[q + 3] = 65535;
-      this.wet.setXY(this.at * 4 + i, this.elapsed.value, gloss);
+      // Interpolate 0 to 1 away from the rim. Interior seams stay at 1 throughout.
+      this.edges.setXYZW(j, right || !(edges & 1) ? 1 : 0, !right || !(edges & 2) ? 1 : 0,
+        top || !(edges & 4) ? 1 : 0, !top || !(edges & 8) ? 1 : 0);
+      if (water) this.wet.setXYZW(j, born, a - dx, b - dz, -wash);
+      else if (run) this.wet.setXYZW(j, born, run.top - p[1] - b, 0, run.seconds);
+      else this.wet.setXYZW(j, born, (p[u] + a - at[u]) / w, (p[v] + b - at[v]) / h, 0);
       for (let k = 0; k < 4; k++) (this.lights.array as Uint8Array)[q + k] = Math.min(255, l[k] * (k < 3 ? 127 : 255));
     }
     this.at = (this.at + 1) % SQUARES; this.used = Math.max(this.used, this.at || SQUARES);
   }
   end() {
     const ranges: [number, number][] = this.at >= this.from ? [[this.from, this.at]] : [[this.from, SQUARES], [0, this.at]];
-    for (const [a, b] of ranges) if (b > a) for (const q of [this.pos, this.nor, this.col, this.lights, this.wet]) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
+    for (const [a, b] of ranges) if (b > a) for (const q of [this.pos, this.nor, this.col, this.lights, this.wet, this.edges]) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
     this.geo.setDrawRange(0, this.used * 6);
   }
   /** Once the card has them. */
-  sent() { for (const q of [this.pos, this.nor, this.col, this.lights, this.wet]) q.clearUpdateRanges(); }
+  sent() { for (const q of [this.pos, this.nor, this.col, this.lights, this.wet, this.edges]) q.clearUpdateRanges(); }
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); }
 }
 
@@ -1245,24 +1285,25 @@ export class Field {
   clearPaint() { this.paint.clear(); }
   private tmp = new Float32Array(4);
   /** Leaves paint on whatever is there. */
-  splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true) {
+  splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true, fleck = 0) {
     const w = this.world;
     if (!w) return;
-    // Not out where the land isn't the flat that balls land on.
     if (this.country && this.country.out(at[0], at[2]) > 0.2 && this.country.block(at[0], at[2], 1)) return;
-    lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
-    const base = rgb(c), list: number[] = [];
-    // Darker round the edge and a touch lighter inside, so it shows even on its own colour.
-    const edge = base.map(v => v * 0.8), col = base.map(v => v + (1 - v) * 0.06);
-    const s = squares(w, this.deco, seed, at, n, (x, y, z, rim) => { list.push(x, y, z, +rim); });
-    this.paint.begin();
-    for (let i = 0; i < list.length; i += 4) {
-      const x = list[i], y = list[i + 1], z = list[i + 2], rim = list[i + 3];
-      // A broken highlight on the upper edge, or the sunward edge on level ground.
-      const up = Math.abs(n[1]) > 0.5 ? z - at[2] : y - at[1], across = Math.abs(n[0]) > 0.5 ? z - at[2] : x - at[0];
-      const gloss = rim ? (up > s && across < 0.5 * s ? 0.42 : 0) : 0.055;
-      this.paint.square(x, y, z, s, n, rim ? edge : col, this.tmp, fresh ? gloss : 0);
+    const depth = wadeDepth(w, at[0], at[1], at[2]);
+    if (depth) {
+      if (!fresh || still()) return;
+      at = [at[0], at[1] + depth, at[2]]; n = [0, 1, 0];
     }
+    const tiles = splash(w, this.deco, seed, at, n, !!depth, fleck);
+    if (!tiles.length) return;
+    lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
+    const col = rgb(c), face = plane(n), born = fresh && !still() ? this.paint.elapsed.value : -5;
+    // Vary the sheen across overlapping impacts without moving the paint itself.
+    const centre = [...at];
+    centre[face.u] += (hash(seed, 0, 1) - 0.5) * 0.12;
+    centre[face.v] += (hash(seed, 0, 2) - 0.5) * 0.08;
+    this.paint.begin();
+    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, born, !!depth);
     this.paint.end();
   }
   /** Light where something is, for drawing it. */

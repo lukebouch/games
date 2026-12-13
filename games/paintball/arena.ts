@@ -21,7 +21,7 @@ import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, overlaps, sees, type World } from './world.ts';
+import { baseAt, cast, liftAt, overlaps, sees, segment, wadeDepth, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -67,7 +67,7 @@ const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], p
 type Seen = { time: number; v: K.View };
 type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number; shX: number; shY: number; shZ: number; shGy: number; shD: number };
-type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string };
+type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string; stain: boolean };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
 export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
@@ -246,7 +246,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     earned(o, was !== null, now);
     const fresh = ahead.snap(w, o, v.phase === 'play');
     if (v.full && !K.keptUp(was, seen, v)) {
-      seen = v.full.last; balls = []; painted.clear(); hud.clearFeed(); field.clearPaint();
+      seen = v.full.last; balls = []; drops = []; painted.clear(); hud.clearFeed(); field.clearPaint();
       for (const p of v.full.paint) paint(p, true);
       for (const b of v.full.balls) launch(b, true);
       for (const s of v.full.feed) hud.splat(v, s, now);
@@ -299,7 +299,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (painted.size > 2000) painted.clear();
     const c = paintColor(snap!.mode, p.c);
     field.splat(p.b, p.at, p.n, c, !restored);
-    if (!restored && !p.quiet) { sound(S.splat, p.at[0], p.at[1], p.at[2], 0.8); burst(p.at, p.n, c, 7); }
+    if (!restored && !p.quiet) { sound(S.splat, p.at[0], p.at[1], p.at[2], 0.8); burst(p.at, p.n, c, 12); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -324,7 +324,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
-        burst(e.at, e.n, ballColor(e.by), 6);
+        burst(e.at, e.n, ballColor(e.by), 6, 1, false);
         sound(S.ding, ...e.at, 0.5);
         if (e.by === myId) tell(S.safe);
         break;
@@ -333,7 +333,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
         const c = ballColor(e.by);
-        if (e.on !== myId) burst(e.at, e.n, c, e.safe ? 5 : 14);
+        if (e.on !== myId) burst(e.at, e.n, c, e.safe ? 5 : 16, 1, !e.safe);
         if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : 'out'); tell(e.safe ? S.safe : S.splatted); }
         else if (e.on === myId && e.safe) tell(S.safe);
         sound(S.splat, ...e.at, e.on === myId || e.by === myId ? 0.55 : 1);
@@ -347,7 +347,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
           hud.mask(c, e.id); tell(S.out);
           b.x = me.x; b.y = me.y; b.z = me.z; b.yaw = input.yaw; b.shown = true;
         }
-        if (b.shown) { const n = [0, 1, 0] as const; burst([b.x, b.y + 1.1, b.z], n, c, 22); }
+        if (b.shown) { const n = [0, 1, 0] as const; burst([b.x, b.y + 1.1, b.z], n, c, 34, 1.35); }
         watched = e.by; focusAt = now;
         break;
       }
@@ -400,11 +400,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!hit) return;
     b.spent = true;
-    if (hit === 'gone' && b.ball.t > 0) burst([b.ball.x, b.ball.y, b.ball.z], [0, 0, 0], b.c, 4);
+    if (!restored && hit === 'gone' && b.ball.t > 0) burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
     if (hit === 'gone' || hit.on !== null || !b.mine) return;
     const at = [hit.x, hit.y, hit.z] as const, n = [hit.nx, hit.ny, hit.nz] as const;
-    field.splat(b.seq * 7 + 3, at, n, b.c);
-    sound(S.splat, hit.x, hit.y, hit.z, 0.8); burst(at, n, b.c, 7);
+    field.splat(b.b || b.seq * 7 + 3, at, n, b.c, !restored);
+    sound(S.splat, hit.x, hit.y, hit.z, 0.8);
+    if (!restored) burst(at, n, b.c, 12);
   }
   const marks: P.Target[] = [];
   /** Where others are drawn. Only to guess whether our own ball hit the wall behind them. */
@@ -414,12 +415,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     return marks;
   }
   /** `wide` is how many times further than a ball's the drops fly out to the sides. */
-  function burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1) {
+  function burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1, stain = true) {
     if (replaying()) return;
-    if (still()) count = Math.min(count, 4);
+    const calm = still();
+    if (calm) count = Math.min(count, 4);
+    else if (saving()) count = Math.ceil(count / 2);
+    const depth = wadeDepth(world!, at[0], at[1], at[2]);
+    if (depth) n = [0, 1, 0];
+    // A fan in the plane of the hit, with a little speed away from the surface.
+    const yaw = Math.atan2(n[0], n[2]), x = Math.cos(yaw), z = -Math.sin(yaw);
+    const horizontal = Math.hypot(n[0], n[2]), phase = Math.random() * Math.PI * 2;
     for (let i = 0; i < count; i++) {
-      const s = 0.04 + Math.random() * 0.07;
-      drops.push({ x: at[0] + n[0] * 0.08, y: at[1] + n[1] * 0.08, z: at[2] + n[2] * 0.08, vx: n[0] * 2.2 + (Math.random() - 0.5) * 4.4 * wide, vy: n[1] * 2.2 + Math.random() * 3.4, vz: n[2] * 2.2 + (Math.random() - 0.5) * 4.4 * wide, s, at: 0, life: 0.35 + Math.random() * 0.4, c });
+      const a = phase + i * 2.4, speed = (1.2 + Math.random() * 2.7) * wide;
+      const across = Math.cos(a) * speed, up = Math.sin(a) * speed, out = 0.6 + Math.random() * 2.2;
+      const s = 0.035 + Math.random() ** 2 * 0.082;
+      drops.push({
+        x: at[0] + n[0] * 0.06, y: at[1] + depth + n[1] * 0.06, z: at[2] + n[2] * 0.06,
+        vx: n[0] * out + x * across + z * n[1] * up, vy: n[1] * out + horizontal * up + 0.85,
+        vz: n[2] * out + z * across - x * n[1] * up,
+        s, at: 0, life: 0.36 + 4.5 * s, c, stain: stain && !calm && s > 0.075,
+      });
     }
     if (drops.length > 260) drops.splice(0, drops.length - 260);
   }
@@ -847,11 +862,19 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const d of drops) {
       d.at += dt;
       if (d.at > d.life) continue;
-      d.vy -= 11 * dt;
-      d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      const x = d.x, y = d.y, z = d.z;
+      d.x += d.vx * dt; d.y += (d.vy - 6 * dt) * dt; d.z += d.vz * dt;
+      d.vy -= 12 * dt;
+      const hit = segment(w, x, y, z, d.x, d.y, d.z);
+      if (hit) {
+        if (d.stain) field.splat(0, [hit.x, hit.y, hit.z], [hit.nx, hit.ny, hit.nz], d.c, true, d.s);
+        continue;
+      }
       if (field.inView(d.x, d.y, d.z, 0.25)) {
-        const s = d.s * Math.min(1, (d.life - d.at) / 0.15);
-        r.reset().move(d.x, d.y, d.z).box(s, s, s, d.c);
+        const s = d.s * Math.min(1, (d.life - d.at) / 0.14);
+        // The spray stretches into streaks at first, then beads up as it falls.
+        const length = s * (1 + 1.8 * Math.max(0, 1 - d.at / 0.22));
+        r.reset().move(d.x, d.y, d.z).ry(Math.atan2(-d.vx, -d.vz)).rx(Math.atan2(d.vy, Math.hypot(d.vx, d.vz))).box(s, s, length, d.c);
       }
       drops[n++] = d;
     }

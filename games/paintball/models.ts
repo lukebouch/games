@@ -283,6 +283,13 @@ export function fighter(r: Rig, p: Pose) {
   }
   r.push().move(0, hip - 0.05, 0).rx(-lean);
   o.torso(r, c, p.team);
+  // The stain and its little run follow the jersey even when the player was crouching.
+  if (dead) {
+    const z = p.outfit === 1 ? -0.25 : -0.21;
+    r.box(0.42, 0.26, 0.065, p.paint, 0, 0.42, z).box(0.2, 0.42, 0.07, p.paint, -0.06, 0.41, z);
+    r.box(0.13, 0.12, 0.06, p.paint, 0.25, 0.56, z).box(0.09, 0.09, 0.06, p.paint, -0.23, 0.23, z);
+    r.box(0.05, 0.16, 0.04, p.paint, 0.13, 0.22, z).box(0.1, 0.04, 0.012, tint(p.paint, 1.55), -0.09, 0.5, z - 0.04);
+  }
   const top = 0.62, sx = 0.4, sy = top - 0.04;
   r.push().move(0, top - 0.12, -0.24); LAMP.set(r.m); r.pop();
   if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a);
@@ -301,9 +308,12 @@ export function fighter(r: Rig, p: Pose) {
   r.move(0, top + 0.05, 0).rx(lean + (dead ? 0.3 : Math.max(-0.5, Math.min(0.6, p.pitch * 0.6))));
   o.head(r, c, p.team);
   if (p.peer) { r.push().move(0, o.eyes, -0.42); binoculars(r, c); r.pop(); }
-  if (dead) for (const [x, y, s] of [[-0.1, 0.22, 0.2], [0.12, 0.3, 0.14], [0.05, 0.1, 0.12]]) r.box(s, s, 0.05, p.paint, x, y, -0.34);
+  if (dead) {
+    const z = p.outfit === 0 ? -0.3 : -0.28;
+    r.box(0.19, 0.15, 0.065, p.paint, -0.09, o.eyes, z).box(0.1, 0.19, 0.06, p.paint, -0.06, o.eyes - 0.06, z);
+    r.box(0.09, 0.09, 0.05, p.paint, 0.11, o.eyes + 0.02, z).box(0.06, 0.025, 0.012, tint(p.paint, 1.65), -0.12, o.eyes + 0.04, z - 0.035);
+  }
   r.pop();
-  if (dead) r.push().move(0, hip, -0.2).box(0.44, 0.32, 0.06, p.paint, 0, 0.26, 0).box(0.2, 0.46, 0.07, p.paint, -0.06, 0.26, 0).box(0.14, 0.14, 0.06, p.paint, 0.28, 0.46, 0).box(0.1, 0.1, 0.06, p.paint, -0.26, 0.04, 0).pop();
   r.pop();
 }
 

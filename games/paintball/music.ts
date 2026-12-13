@@ -17,10 +17,12 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Alpine Pass, in D Lydian.
   aboveTheClouds,
-  // Harbour Town and Pirate Cove sail to Old Town's.
+  // Harbour Town sails to Old Town's.
   warpath,
-  warpath,
-  aboveTheClouds,
+  // Pirate Cove, a shanty in 12/8.
+  { name: 'salt-and-rum', bpm: 110, root: 50, loop: 3078982 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  // Adventure Island, a circus galop in C.
+  { name: 'big-top', bpm: 152, root: 48, loop: 2228211 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

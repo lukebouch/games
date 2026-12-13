@@ -7,7 +7,7 @@ import { faults } from './faults.ts';
 import { judge, type Check } from './judge.ts';
 import { MAPS } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
-import { isLarge } from './world.ts';
+import { isLarge, wadeDepth } from './world.ts';
 import { readFileSync } from 'node:fs';
 
 const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, pieces: [{ piece: 'hill-zone', x: 15, z: 15 }, ...pieces] });
@@ -78,6 +78,19 @@ test('hills can be walked up anywhere, meet the fence level, and stand in steps'
     if (!i || !k || i === 79 || k === 79) assert.equal(h[c], 0);
   }
   assert.ok(Math.max(...h) > 8); assert.equal(w.ceiling, G.CEILING + Math.max(...h));
+});
+test('a lagoon has walkable shores and water only over the submerged bed, even between overlapping islands', () => {
+  const w = hills({ piece: 'lagoon', x: 0, z: 0, turn: 1, set: { w: 80, d: 80, islands: [[-8, 0, 14, 2], [8, 0, 12, 0]] } });
+  const { h } = w.terrain;
+  assert.equal(h[32 * 80 + 40], 2);
+  assert.equal(h[48 * 80 + 40], 0);
+  assert.equal(h[0], -1.3);
+  for (let z = 0; z < 80; z++) for (let x = 0; x < 80; x++) {
+    const i = z * 80 + x, y = h[i];
+    if (x) assert.ok(Math.abs(h[i - 1] - y) <= 0.5);
+    if (z) assert.ok(Math.abs(h[i - 80] - y) <= 0.5);
+    assert.equal(wadeDepth(w, x - 39.5, y, z - 39.5), Math.max(0, -0.6 - y));
+  }
 });
 test('a valley cuts through hills whatever order they are listed in, and what is put on a hill stands on it', () => {
   const l = [{ piece: 'hill', x: 0, z: 0, set: { h: 8 } }, { piece: 'valley', x: 0, z: 0, set: { w: 8 } }, { piece: 'crate', x: 0, z: 12 }];

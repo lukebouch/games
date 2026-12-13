@@ -3,9 +3,11 @@ import { register, type Style } from '../../shared/music.ts';
 
 declare module '../../shared/music.ts' { interface Modes { skirmish: true; skirmishEnd: true } }
 
+const warpath = { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] } as const;
+
 /** Each map's song, in the order of MAP_NAMES. The seed of a cue is the map. `loop` is exactly as long as music/paintball made it. */
 export const SONGS = [
-  { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  warpath,
   { name: 'iron-gate', bpm: 96, root: 50, loop: 2646000 / 44100, scale: [0, 2, 3, 5, 7, 9, 10] },
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Castle Creek marches to the fort's.
@@ -14,8 +16,9 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Alpine Pass, in D Lydian.
   { name: 'above-the-clouds', bpm: 96, root: 50, loop: 3528000 / 44100, scale: [0, 2, 4, 6, 7, 9, 11] },
-  // Harbour Town sails to Old Town's.
-  { name: 'warpath', bpm: 126, root: 50, loop: 2688000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
+  // Harbour Town and Pirate Cove sail to Old Town's.
+  warpath,
+  warpath,
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

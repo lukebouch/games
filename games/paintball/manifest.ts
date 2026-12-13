@@ -14,6 +14,7 @@ const ABOUT = [
   'Two summer camps across a lake',
   'A fort on a mountain pass',
   'Two old towns across a harbour',
+  'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

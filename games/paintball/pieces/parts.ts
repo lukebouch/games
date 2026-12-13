@@ -22,7 +22,7 @@ export function hatch(k: Kit, hole: Rect) {
   const i = k.boxes.findIndex(b => b.deco && b.c === C.floor && b.x0 < hole[0] && b.x1 > hole[2] && b.z0 < hole[1] && b.z1 > hole[3]);
   if (i < 0) throw new Error('A hatch must be inside a house, away from its walls');
   const [f] = k.boxes.splice(i, 1);
-  for (const [x0, z0, x1, z1] of cut([f.x0, f.z0, f.x1, f.z1], [hole])) k.span(x0, f.y0, z0, x1, f.y1, z1, f.c, { deco: true, surface: f.surface });
+  for (const [x0, z0, x1, z1] of cut([f.x0, f.z0, f.x1, f.z1], [hole])) k.span(x0, f.y0, z0, x1, f.y1, z1, f.c, { deco: true });
 }
 /** Steps outside up to a landing at `h`, whose middle is at x, z, climbing towards `dir`. */
 export function outsideStairs(k: Kit, x: number, z: number, h: number, w: number, dir: Side, c: string) {
@@ -31,4 +31,4 @@ export function outsideStairs(k: Kit, x: number, z: number, h: number, w: number
   k.box(w, 0.3, w, c, x, h - 0.3, z);
   for (const a of [-1, 1]) k.off(0.25, h - 0.3, 0.25, C.dark, x + (i || a) * (w / 2 - 0.13), 0, z + (j || a) * (w / 2 - 0.13));
 }
-export function barrel(k: Kit, x: number, z: number, y: number) { k.off(0.8, 1.1, 0.8, '#b07a44', x, y, z, { surface: 'slats' }); for (const h of [0.15, 0.8]) k.deco(0.86, 0.12, 0.86, C.ink, x, y + h, z); }
+export function barrel(k: Kit, x: number, z: number, y: number) { k.off(0.8, 1.1, 0.8, '#b07a44', x, y, z); for (const h of [0.15, 0.8]) k.deco(0.86, 0.12, 0.86, C.ink, x, y + h, z); }

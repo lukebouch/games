@@ -2,12 +2,11 @@
   "name": "Lakeside Camp",
   "w": 300,
   "d": 240,
-  "ground": ["#527f59","#9dbb64"],
-  "palette": {"sky":"#817cc8","fog":"#ffb478","sun":"#ffaf74","hemiSky":"#d5c8fa","hemiGround":"#b789a5","deep":"#465e99","shallow":"#a483ad","azimuth":278,"elevation":22},
+  "palette": {"sky":"#70c9ee","fog":"#cfe4f2","sun":"#fff3dc"},
   "surroundings": {
     "base": "alpine",
     "water": -0.6,
-    "grass": ["#7a9958","#558155","#93af5e","#467055"],
+    "grass": ["#74b456","#62a052","#86bd62","#4f8c4d"],
     "shore": "#c3bda9",
     "rock": "#8e929c",
     "rock2": "#787d89",
@@ -15,7 +14,7 @@
     "thick": 0.7,
     "seed": 19,
     "fence": {"post":1.5,"thick":0.24,"rails":[0.45,1.05],"c":"#8c5a35","wood":"#6f4a30"},
-    "mist": 0.52,
+    "mist": 0.3,
     "models": {
       "boathouse": {
         "blocks": [

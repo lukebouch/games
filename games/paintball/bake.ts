@@ -3,7 +3,7 @@ import { BEDROCK, CAP, cast, groundAt, type Box, type Hit, type World } from './
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
-import { countryOf, groundColour, hash, vistaOf, type Vista } from './land.ts';
+import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
@@ -220,26 +220,6 @@ class MeshOut {
 
 const WHITE: readonly [number, number, number] = [1, 1, 1];
 
-const sizes = { stone: [1.2, 0.55], tiles: [0.6, 0.5], boards: [2.4, 0.36], slats: [0.32, 3] };
-/** Lay out the pattern in world coordinates so courses meet across cut faces, windows and hatches.
- * Faces looking east or west have their height first. The others have it second. */
-function courses(surface: NonNullable<Box['surface']>, f: number, rect: Rect, c: readonly number[], draw: (a: number, p: number, b: number, q: number, colour: readonly number[]) => void) {
-  const [width, height] = sizes[surface];
-  const [x0, y0, x1, y1] = f < 2 ? [rect[1], rect[0], rect[3], rect[2]] : rect;
-  for (let j = Math.floor(y0 / height); j * height < y1; j++) {
-    const p = Math.max(y0, j * height), q = Math.min(y1, (j + 1) * height);
-    const shift = surface !== 'slats' && (j & 1) ? 0.5 : 0;
-    for (let i = Math.floor(x0 / width - shift); (i + shift) * width < x1; i++) {
-      const a = Math.max(x0, (i + shift) * width), b = Math.min(x1, (i + shift + 1) * width);
-      if (b - a < 1e-6 || q - p < 1e-6) continue;
-      const tone = 1 + (hash(i, j, 23) - 0.5) * (surface === 'stone' ? 0.26 : 0.36);
-      const colour = c.map(v => Math.min(1, v * tone));
-      if (f < 2) draw(p, a, q, b, colour);
-      else draw(a, p, b, q, colour);
-    }
-  }
-}
-
 /** Yields how far along it is, 0 to 1, as often as it can. With `texturedGround`, flat ground tops are merged into `ground` and coloured from a 1 m texture. */
 export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
   const out = new MeshOut(1 << 16);
@@ -433,11 +413,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     const id = b.deco ? -1 : i;
     const side = (f: number, at: number, u: number, v: number, endU: number, endV: number) => {
       const holes = shared.get(i * 6 + f);
-      const surface = b.surface;
-      if (surface && (surface === 'stone' || surface === 'slats' ? NY[f] === 0 : f === 2)) {
-        const draw = (a: number, p: number, b: number, q: number, colour: readonly number[]) => face(f, at, a, p, b, q, colour, flat, id, hide);
-        for (const r of cut([u, v, endU, endV], holes ?? [])) courses(surface, f, r, c, draw);
-      } else if (!holes) face(f, at, u, v, endU, endV, c, flat, id, hide);
+      if (!holes) face(f, at, u, v, endU, endV, c, flat, id, hide);
       else for (const r of cut([u, v, endU, endV], holes)) face(f, at, ...r, c, flat, id, hide);
     };
     side(0, b.x1, b.y0, b.z0, b.y1, b.z1); side(1, b.x0, b.y0, b.z0, b.y1, b.z1);

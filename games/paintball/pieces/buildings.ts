@@ -70,7 +70,7 @@ piece('Buildings', 'ground', 'Roofless house', house({ w: 8, d: 7, roof: 'none',
 piece('Buildings', 'ground', 'Open attic house', { walls: colour(PEACH), roof: colour(C.blue) }, (k, v) => {
   const top = k.house(0, 0, 8, 8, { fl: 2, r: 'flat', c: v.walls, n: [win()], s: [door(1.2)], e: [door(-1.5)], w: [], up: { e: [win(-1.8), win(1.8)] }, stair: 'w', inner: false });
   for (const i of [-1, 1]) for (const j of [-1, 1]) k.off(0.4, 2.6, 0.4, C.dark, i * 3.6, top, j * 3.6);
-  for (let i = 0; i < 5; i++) k.off(9.2 * (1 - i * 0.2), 0.5, 8.8, v.roof, 0, top + 2.6 + i * 0.5, 0, { surface: 'tiles' });
+  for (let i = 0; i < 5; i++) k.off(9.2 * (1 - i * 0.2), 0.5, 8.8, v.roof, 0, top + 2.6 + i * 0.5, 0);
 });
 piece('Buildings', 'ground', 'Workmen hut', { roof: colour(C.blue) }, (k, v) => {
   k.house(0, 0, 7, 7, { c: C.wood, rc: v.roof, s: [door()], e: [door()], n: [], w: [win()], inner: false });
@@ -100,7 +100,7 @@ piece('Building parts', 'ground', 'Balcony', { w: num(4, 2, 8), h: num(3, 2.5, 9
   for (const i of [-1, 1]) { k.rail('z', i * (v.w / 2 - 0.08), v.h, -0.08, 1.64); k.off(0.2, v.h - 0.2, 0.2, C.dark, i * (v.w / 2 - 0.15), 0, 0.7); }
 });
 piece('Building parts', 'ground', 'Brick chimney', { h: num(3.6, 1, 6) }, (k, v) => {
-  k.off(0.9, v.h, 0.9, '#a9644c', 0, 0, 0, { surface: 'stone' });
+  k.off(0.9, v.h, 0.9, '#a9644c', 0, 0, 0);
   k.deco(1, 0.12, 1, '#834538', 0, v.h - 0.36, 0);
   k.deco(1.1, 0.25, 1.1, C.stone, 0, v.h - 0.1, 0);
   k.deco(0.64, 0.04, 0.64, C.ink, 0, v.h + 0.14, 0);
@@ -124,7 +124,7 @@ piece('Building parts', 'ground', 'Banner', { c: colour(C.blue), stripe: yes() }
 piece('Building parts', 'ground', 'Outside stairs', { h: num(6, 1, 12, 0.5), w: num(1.8, 1.2, 3), c: colour(C.wood) }, (k, v) => outsideStairs(k, 0, 0, v.h, v.w, 'n', v.c));
 
 piece('Furniture', 'ground', 'Table', { w: num(1.6, 1, 3), d: num(1, 0.6, 2), laid: yes() }, (k, v) => {
-  k.off(v.w, 0.14, v.d, C.wood, 0, 0.76, 0, { surface: 'boards' });
+  k.off(v.w, 0.14, v.d, C.wood, 0, 0.76, 0);
   for (const i of [-1, 1]) for (const j of [-1, 1]) k.deco(0.14, 0.76, 0.14, C.dark, i * (v.w / 2 - 0.14), 0, j * (v.d / 2 - 0.12));
   // Filled underneath, so nobody wedges in.
   k.barrier(v.w - 0.1, 0.74, v.d - 0.1, 0, 0, 0);
@@ -179,10 +179,10 @@ const STONE = C.stone2;
 piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue) }, (k, v) => {
   const T = 2.3, WALK = 4.3, TOP = 7.2, r = T - 0.2;
   for (const s of [-1, 1]) {
-    k.wall('z', s * r, 0, 2 * T, 4, s < 0 ? [[-1.3, 1.2, 0, 2.3]] : [[0, 0.6, 1.2, 2.2]], STONE, 0, 0.4, C.stone, 'stone');
-    k.wall('x', 0, s * r, 2 * T - 0.8, 4, s < 0 ? [] : [[0, 0.6, 1.2, 2.2]], STONE, 0, 0.4, C.stone, 'stone');
-    k.wall('z', s * r, 0, 2 * T, 2.6, s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]], STONE, WALK, 0.4, C.stone, 'stone');
-    k.wall('x', 0, s * r, 2 * T - 0.8, 2.6, s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]], STONE, WALK, 0.4, C.stone, 'stone');
+    k.wall('z', s * r, 0, 2 * T, 4, s < 0 ? [[-1.3, 1.2, 0, 2.3]] : [[0, 0.6, 1.2, 2.2]], STONE, 0, 0.4, C.stone);
+    k.wall('x', 0, s * r, 2 * T - 0.8, 4, s < 0 ? [] : [[0, 0.6, 1.2, 2.2]], STONE, 0, 0.4, C.stone);
+    k.wall('z', s * r, 0, 2 * T, 2.6, s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]], STONE, WALK, 0.4, C.stone);
+    k.wall('x', 0, s * r, 2 * T - 0.8, 2.6, s < 0 ? [[-0.7, 1.3, 0, 2.25]] : [[0, 1, 0.9, 1.9]], STONE, WALK, 0.4, C.stone);
     for (const a of [-1.7, 0, 1.7]) k.off(0.9, 0.9, 0.4, C.stone, a, TOP, s * r);
     for (const a of [-1.57, 0, 1.57]) k.off(0.4, 0.9, a ? 0.65 : 0.9, C.stone, s * r, TOP, a);
   }
@@ -192,7 +192,7 @@ piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue) }, (k, v
 });
 /** Its outside faces south, with the walk along the north. */
 piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), holes: openings([-3, 0.8, 1.1, 2.2], [3, 0.8, 1.1, 2.2]), lanterns: yes(), trim: choice('plain', 'plain', 'ivy', 'royal') }, (k, v) => {
-  k.wall('x', 0, 0, v.l, 4, v.holes, C.stone, 0, 1, C.cream, 'stone');
+  k.wall('x', 0, 0, v.l, 4, v.holes, C.stone, 0, 1, C.cream);
   k.span(-v.l / 2, 4, -1.9, v.l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, v.l - 0.4, 4.3);
   if (v.trim === 'ivy') {
     for (let i = 0; i < 6; i++) {
@@ -218,7 +218,7 @@ piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), hole
 });
 piece('Walls and forts', 'ground', 'Castle gate', { w: num(4, 2, 6), c: colour(C.blue) }, (k, v) => {
   const l = v.w + 6;
-  k.wall('x', 0, 0, l, 4, [[0, v.w, 0, 3.2]], C.stone, 0, 1, C.cream, 'stone'); k.span(-l / 2, 4, -1.9, l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, l - 0.4, 4.3);
+  k.wall('x', 0, 0, l, 4, [[0, v.w, 0, 3.2]], C.stone, 0, 1, C.cream); k.span(-l / 2, 4, -1.9, l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, l - 0.4, 4.3);
   for (const s of [-1, 1]) { k.deco(1, 1.9, 0.06, v.c, s * (v.w / 2 + 1.5), 1.7, 0.53); k.bracket(s * (v.w / 2 + 0.6), 2.4, 0.5, 's'); k.bracket(s * (v.w / 2 + 0.6), 2.4, -0.5, 'n'); }
 });
 piece('Walls and forts', 'ground', 'Wall', { l: num(6, 1, 30), h: num(3, 0.5, 8), t: num(0.4, 0.2, 2), c: colour(C.cream), holes: openings(door(-1.4), win(1.4)) }, (k, v) => k.wall('x', 0, 0, v.l, v.h, v.holes, v.c, 0, v.t));
@@ -232,7 +232,7 @@ piece('Walls and forts', 'ground', 'Pillar', { w: num(1, 0.3, 3), h: num(5, 1, 1
 // Landmarks: whole places, to hold or fight over.
 piece('Landmarks', 'ground', 'Castle keep', { walls: colour('#c7c0b0') }, (k, v) => {
   const W = 12, D = 10, ROOF = 3.5, hx = W / 2 + 0.2, hz = D / 2 + 0.2;
-  for (const s of [1, -1]) { k.wall('x', 0, s * (D / 2 - 0.2), W, 3, [door(s * 1.6), win(s * -4.2, 1.2), win(s * 4.4, 1.2)], v.walls, 0, 0.4, C.cream, 'stone'); k.wall('z', s * (W / 2 - 0.2), 0, D - 0.8, 3, [door(s * -2.4), win(s * 1.4)], v.walls, 0, 0.4, C.cream, 'stone'); }
+  for (const s of [1, -1]) { k.wall('x', 0, s * (D / 2 - 0.2), W, 3, [door(s * 1.6), win(s * -4.2, 1.2), win(s * 4.4, 1.2)], v.walls, 0, 0.4, C.cream); k.wall('z', s * (W / 2 - 0.2), 0, D - 0.8, 3, [door(s * -2.4), win(s * 1.4)], v.walls, 0, 0.4, C.cream); }
   for (const i of [-1, 1]) for (const j of [-1, 1]) k.deco(0.6, 3, 0.6, STONE, i * (W / 2 - 0.2), 0, j * (D / 2 - 0.2));
   k.slab([-hx, -hz, hx, hz], ROOF, STONE, [[-4.9, 3.2, -1.2, 4.6], [1.2, -4.6, 4.9, -3.2]], 0.5);
   for (const s of [1, -1]) {

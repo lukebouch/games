@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'surface' | 'glow' | 'rx' | 'ry' | 'rz'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'rx' | 'ry' | 'rz'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -142,7 +142,7 @@ export class Kit {
   /** Unseen, and only stops players. */
   barrier(w: number, h: number, d: number, x: number, y: number, z: number) { return this.off(w, h, d, '#fff', x, y, z, { hide: true, see: true }); }
   /** A floor with its surface at y, with holes. */
-  slab(r: Rect, y: number, c: string, holes: Rect[] = [], t = 0.2, surface?: Box['surface']) { for (const [x0, z0, x1, z1] of cut(r, holes)) this.span(x0, y - t, z0, x1, y, z1, c, { surface }); }
+  slab(r: Rect, y: number, c: string, holes: Rect[] = [], t = 0.2) { for (const [x0, z0, x1, z1] of cut(r, holes)) this.span(x0, y - t, z0, x1, y, z1, c); }
   /** A box `t` thick and `l` long running along an axis. */
   private bar(ax: Axis, l: number, h: number, t: number, c: string, x: number, y: number, z: number, f: Flags = {}) { return ax === 'x' ? this.box(l, h, t, c, x, y, z, f) : this.box(t, h, l, c, x, y, z, f); }
 
@@ -303,8 +303,8 @@ export class Kit {
   // ---- Buildings
 
   /** A wall along an axis with openings, which get a lintel and a sill. */
-  wall(ax: Axis, x: number, z: number, l: number, h: number, ops: Opening[] = [], c = C.cream, y = 0, t = 0.4, trim: string = C.cream, surface?: Box['surface']) {
-    const p = (a: number, b: number, y0: number, y1: number) => { if (b - a >= 0.02 && y1 - y0 >= 0.02) this.bar(ax, b - a, y1 - y0, t, c, ax === 'x' ? x + (a + b) / 2 : x, y + y0, ax === 'x' ? z : z + (a + b) / 2, { off: true, surface }); };
+  wall(ax: Axis, x: number, z: number, l: number, h: number, ops: Opening[] = [], c = C.cream, y = 0, t = 0.4, trim: string = C.cream) {
+    const p = (a: number, b: number, y0: number, y1: number) => { if (b - a >= 0.02 && y1 - y0 >= 0.02) this.bar(ax, b - a, y1 - y0, t, c, ax === 'x' ? x + (a + b) / 2 : x, y + y0, ax === 'x' ? z : z + (a + b) / 2, { off: true }); };
     let a = -l / 2;
     for (const [at, w, y0, y1] of [...ops].sort((q, r) => q[0] - r[0])) {
       p(a, at - w / 2, 0, h); p(at - w / 2, at + w / 2, 0, y0); p(at - w / 2, at + w / 2, y1, h);
@@ -327,7 +327,7 @@ export class Kit {
     const ops: Record<Side, Opening[]> = { n: o.n ?? [door()], s: o.s ?? [door()], e: o.e ?? [win()], w: o.w ?? [win()] };
     const at = (f: number, s: Side) => f ? o.up?.[s] ?? ops[s].map(q => win(q[0])) : ops[s];
     const x0 = x - w / 2 + 0.4, x1 = x + w / 2 - 0.4, z0 = z - d / 2 + 0.4, z1 = z + d / 2 - 0.4;
-    this.deco(w - 0.8, 0.04, d - 0.8, C.floor, x, base, z, { surface: 'boards' });
+    this.deco(w - 0.8, 0.04, d - 0.8, C.floor, x, base, z);
     let was: Side | undefined;
     for (let f = 0; f < fl; f++) {
       const y = base + f * FLOOR, last = f === fl - 1, h = last && r === 'flat' ? FLOOR - 0.3 : FLOOR;
@@ -352,9 +352,9 @@ export class Kit {
         holes.push(this.flight(pick, [x0, z0, x1, z1], y));
       }
       if (f === 0 && inner && Math.min(w, d) > 5) this.crate(x + (was === 'e' ? -1 : 1) * (w / 2 - 1.1), z + (was === 'n' ? 1 : -1) * (d / 2 - 1.1), 1.1, base);
-      if (!last) this.slab([x0, z0, x1, z1], y + FLOOR, floor, holes, 0.2, 'boards');
+      if (!last) this.slab([x0, z0, x1, z1], y + FLOOR, floor, holes, 0.2);
       else if (r === 'flat') {
-        this.slab([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, o.deck ?? floor, holes, 0.3, 'boards');
+        this.slab([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, o.deck ?? floor, holes, 0.3);
         this.railing([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + FLOOR, gaps, o.parapet ?? 0.8, c, 0.3);
       }
     }
@@ -375,12 +375,10 @@ export class Kit {
         panel(1, 0.52, 0.84, 0.16, C.trunk);
         for (const bottom of [0.64, 0.88, 1.12]) panel(0.78, bottom, 0.12, 0.22, C.wood);
       }
-      const snow = this.o.land?.wild === 'snow-pine';
-      if (!snow) this.bar(alongX ? 'x' : 'z', Math.max(w, d) + 0.94, 0.22, 0.46, rc, x, y + 2.5, z, { deco: true, surface: 'tiles' });
+      this.bar(alongX ? 'x' : 'z', Math.max(w, d) + 0.94, 0.22, 0.46, rc, x, y + 2.5, z, { deco: true });
       for (let i = 0; i < 5; i++) {
         const k = 1 - i * 0.2, width = alongX ? w + 0.8 : (w + 1) * k, depth = alongX ? (d + 1) * k : d + 0.8;
-        this.off(width, 0.55, depth, rc, x, y + i * 0.5, z, { surface: 'tiles' });
-        if (snow) this.deco(width + 0.08, 0.18, depth + 0.08, '#ecf6ff', x, y + i * 0.5 + 0.43, z);
+        this.off(width, 0.55, depth, rc, x, y + i * 0.5, z);
       }
     }
     return y;
@@ -424,18 +422,12 @@ export class Kit {
 
   tree(x: number, z: number, k = 1, y = this.floor(x, z)) {
     this.off(0.7 * k, 2.4 * k, 0.7 * k, C.trunk, x, y, z);
-    const kind = this.o.land?.wild, snow = kind === 'snow-pine';
-    // Vary the crowns by location, without advancing the map's random sequence.
-    const n = Math.abs(Math.round((this.frame?.x ?? x) * 7 + (this.frame?.z ?? z) * 13)) % 5;
-    const leaves = kind === 'autumn' && n !== 4 ? [['#c8663a', '#d98a35', '#e6a744'], ['#d98a35', '#e6a744', '#f0bf57'], ['#e0a53f', '#e6a744', '#f0bf57']][n % 3]
-      : snow ? ['#2a5f45', '#387a4c', '#43875a'] : [C.leaf, C.leaf2, C.leaf3];
-    this.off(3 * k, 1.6 * k, 3 * k, leaves[0], x, y + 2 * k, z);
-    this.off(2.1 * k, 1.3 * k, 2.1 * k, leaves[1], x, y + 3.5 * k, z);
-    this.off(k, 0.8 * k, k, leaves[2], x, y + 4.8 * k, z);
-    if (snow) for (const [w, top] of [[3, 3.6], [2.1, 4.8], [1, 5.6]]) this.deco((w + 0.06) * k, 0.24 * k, (w + 0.06) * k, '#e3f1ff', x, y + (top - 0.18) * k, z);
+    this.off(3 * k, 1.6 * k, 3 * k, C.leaf, x, y + 2 * k, z);
+    this.off(2.1 * k, 1.3 * k, 2.1 * k, C.leaf2, x, y + 3.5 * k, z);
+    this.off(k, 0.8 * k, k, C.leaf3, x, y + 4.8 * k, z);
   }
   crate(x: number, z: number, s = 1.4, y = this.floor(x, z)) {
-    this.off(s, s, s, C.wood, x, y, z, { surface: 'slats' });
+    this.off(s, s, s, C.wood, x, y, z);
     for (const a of [0, s - 0.17]) this.deco(s + 0.1, 0.16, s + 0.1, C.dark, x, y + a, z);
     for (const i of [-1, 1]) for (const j of [-1, 1]) this.deco(0.16, s - 0.01, 0.16, C.dark, x + i * (s / 2 - 0.04), y, z + j * (s / 2 - 0.04));
     for (const i of [-1, 1]) this.deco(0.22, 0.22, 0.08, '#515665', x, y + s - 0.25, z + i * (s / 2 + 0.03));
@@ -458,7 +450,7 @@ export class Kit {
   }
   /** A market stall: a counter with an awning, its back posts to the north. */
   stall(x: number, z: number, c: string = C.red, y = this.floor(x, z)) {
-    this.off(3, 1.1, 1.2, C.wood, x, y, z, { surface: 'slats' });
+    this.off(3, 1.1, 1.2, C.wood, x, y, z);
     for (const i of [-1, 1]) this.off(0.2, 2.6, 0.2, C.dark, x + i * 1.42, y, z - 0.6);
     this.off(3.4, 0.2, 2, c, x, y + 2.6, z); this.hang(x, y + 2.6, z + 0.2, 0.4);
     for (const i of [-1, 1]) this.deco(0.7, 0.22, 2.02, C.cream, x + i * 0.8, y + 2.59, z);

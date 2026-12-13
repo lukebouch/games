@@ -5,8 +5,6 @@ import type { Surroundings } from './surroundings.ts';
 export type Box = {
   x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
   c: string;
-  /** Pattern baked into the visible faces, without splitting the solid. */
-  surface?: 'stone' | 'tiles' | 'boards' | 'slats';
   /** Only drawn: nothing touches it. */
   deco?: boolean;
   /** Stops players, but balls and sight go through. */

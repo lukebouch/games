@@ -9,7 +9,6 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 - `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. Omitted settings come from `SUNNY` in `../kit.ts`.
 - `ground` gives two colours that blend across the field and continue past the fence. Roads and paving keep their own colours.
 - `surroundings` describes the scenery beyond the fence. Leave it out for a flat meadow.
-- The `wild` tree in `surroundings` also sets the season on the field. `autumn` turns most tree crowns gold and russet. `snow-pine` puts snow on trees and gabled roofs.
 - `robots` is how many play, robots included, for each Robots setting: `{"few": 2, "normal": 6, "lots": 8}`. Robots fill up to it, no more than the map seats, and give their places to people who join. A level without it gets those numbers.
 - `x` is east and `z` south, from the middle of the map. Pieces that dig stand on whole metres.
 - `turn` is quarter turns clockwise, as seen from above. A piece's front is to the south until it is turned.

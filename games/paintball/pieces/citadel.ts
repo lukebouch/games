@@ -15,9 +15,9 @@ function tower(k: Kit, x: number, z: number) {
     const y = floors[i], top = floors[i + 1], h = top - y - 0.35;
     for (const s of [-1, 1]) {
       const entry = i === 0 && s * z < 0, banner = i === 2 && s * z > 0;
-      k.wall('x', x, z + s * 2.25, 5, h, banner ? [] : [entry ? door(0, 2, 2.8) : win(0, 1)], STONE, y, 0.5, TRIM, 'stone');
+      k.wall('x', x, z + s * 2.25, 5, h, banner ? [] : [entry ? door(0, 2, 2.8) : win(0, 1)], STONE, y, 0.5, TRIM);
     }
-    k.wall('z', x + (east ? 2.25 : -2.25), z, 4, h, [win(0, 0.9)], STONE, y, 0.5, TRIM, 'stone');
+    k.wall('z', x + (east ? 2.25 : -2.25), z, 4, h, [win(0, 0.9)], STONE, y, 0.5, TRIM);
     // A ladder in the little room bypasses the stairs from the hall to the gallery.
     const holes: Rect[] = [];
     if (i === 1) {
@@ -109,8 +109,8 @@ piece('Walls and forts', 'ground', 'High citadel', {}, k => {
     const holes: Rect[] = i ? [well] : [];
     for (const s of [-1, 1]) {
       const centre = i === 0 ? [door(0, 3.6, 3.3)] : i === 1 ? [] : [win(0, 2.4)];
-      k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...centre, win(4.8), win(8)], STONE, y, 0.6, TRIM, 'stone');
-      k.wall('z', s * 10.7, 0, 16.8, h, [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)], STONE, y, 0.6, TRIM, 'stone');
+      k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...centre, win(4.8), win(8)], STONE, y, 0.6, TRIM);
+      k.wall('z', s * 10.7, 0, 16.8, h, [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)], STONE, y, 0.6, TRIM);
       const x = i === 1 ? -s : s, z = s * 6.5, n = i ? 8 : 9;
       k.stairs(2.3 * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (top - y) / n, 0.6);
       holes.push([x > 0 ? 2 : -2 - n * 0.6, z - 1.1, x > 0 ? 2 + n * 0.6 : -2, z + 1.1]);

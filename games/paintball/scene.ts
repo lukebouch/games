@@ -54,43 +54,14 @@ float cloudShade(vec3 point) {
 const AMBIENT = `float ambientLight(float sky) {
   return sky * mix(0.75, 1.0, smoothstep(0.15, 0.95, sky));
 }`;
-const DAY_COLOUR = `uniform vec3 sunColour;
-vec3 grade(vec3 col) {
-  col *= 1.0 + (sunColour - dot(sunColour, vec3(0.3333))) * 0.09 * (1.0 - min(col, 1.0));
-  vec3 bright = max(col - 0.72, 0.0);
-  return col + bright / (1.0 + 1.6 * bright) - bright;
-}`;
-/** Use the cached sun shadow map on High. Only sample a blocker for surfaces facing the light.
- * Project the view ray independently of the surface normal so even unlit walls can catch shafts in front. */
+/** Use the cached sun shadow map on High. Only sample a blocker for surfaces facing the light. */
 const SUN_SHADOW = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform float detail, lift;
-uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
 float sunRadius(float radius) {
   if (detail <= 0.0) return radius;
   vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
   float openSky = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1.0, 0.0, 2.6, above);
   return radius * (1.0 + detail * (1.0 - openSky) * 0.95);
-}
-vec3 shafts(vec3 ray) {
-  #ifdef SHADOWMAP_TYPE_PCF
-    if (detail > 0.0) {
-      float dist = length(ray);
-      float facing = dot(ray, sun) / max(0.01, dist);
-      float amount = smoothstep(0.25, 0.98, facing) * smoothstep(1.0, 24.0, dist);
-      if (amount > 0.0) {
-        vec3 eye = (directionalShadowMatrix[0] * vec4(cameraPosition, 1.0)).xyz;
-        vec3 travel = mat3(directionalShadowMatrix[0]) * ray * min(1.0, 24.0 / dist);
-        float jitter = interleavedGradientNoise(gl_FragCoord.xy);
-        float litAir = 0.0;
-        for (int i = 0; i < 10; i++) {
-          vec3 p = eye + travel * ((float(i) + jitter) * 0.1);
-          litAir += texture(directionalShadowMap[0], p);
-        }
-        return sunColour * (0.0065 * litAir * detail * amount);
-      }
-    }
-  #endif
-  return vec3(0.0);
 }
 #endif`;
 /** Ground texture uniforms for textured terrain tops (1 m colour + (w+1)x(d+1) bilinear light and bounce). */
@@ -108,7 +79,7 @@ varying vec3 vBounce;
 #endif
 uniform bool day;`;
     s.uniforms.sun = seen.sun; s.uniforms.drift = seen.drift; s.uniforms.detail = seen.detail;
-    s.uniforms.sunColour = seen.sunColour; s.uniforms.lift = seen.lift;
+    s.uniforms.lift = seen.lift;
     s.vertexShader = s.vertexShader.replace('#include <common>', common + '\n' + CLOUD_SHADE + '\nattribute vec4 light;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
@@ -120,7 +91,7 @@ vSun = 1.0;
   if (day) vSun = cloudShade(worldPosition.xyz);
 #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist;')
-      .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, DAY_COLOUR, SUN_SHADOW].join('\n'))
+      .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, SUN_SHADOW].join('\n'))
       .replace('#include <lights_fragment_begin>', GATED_LIGHTS_BEGIN.replace('directionalLightShadow.shadowRadius,', 'sunRadius(directionalLightShadow.shadowRadius),'))
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
@@ -130,20 +101,13 @@ reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15))
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
 #endif`)
-      .replace('#include <opaque_fragment>', `if (day) {
-  outgoingLight = grade(outgoingLight);
-  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    if (receiveShadow) outgoingLight += shafts(-vViewPosition * mat3(viewMatrix));
-  #endif
-}
-#include <opaque_fragment>`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
 #ifdef USE_FOG
   float viewDist = length(vViewPosition);
   // A little blue air between successive rows of cover. Leave the first few metres clear.
   if (day) {
     float distanceAway = max(0.0, viewDist / fogNear - 0.06);
-    float haze = 0.42 * distanceAway / (1.6 + distanceAway);
+    float haze = 0.25 * distanceAway / (1.6 + distanceAway);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
   }
   // The valley fills before the peaks. Recover height from the view-space direction to the eye.
@@ -182,7 +146,7 @@ function dayStaticMat(opts: { bounce: boolean; shadows: boolean; doubleShadow?: 
   }]);
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
   uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
-  uniforms.drift = seen.drift; uniforms.detail = seen.detail; uniforms.lift = seen.lift; uniforms.sunColour = seen.sunColour;
+  uniforms.drift = seen.drift; uniforms.detail = seen.detail; uniforms.lift = seen.lift;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -255,7 +219,6 @@ void main() {
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
 uniform vec3 sun;
-${DAY_COLOUR}
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <packing>
 ${FAST_SHADOW_PARS}
@@ -307,15 +270,11 @@ void main() {
   #else
     vec3 col = vCol;
   #endif
-  col = grade(col);
-  #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    col += shafts(-vView.xyz);
-  #endif
   #ifdef USE_FOG
     float viewDist = length(vView.xyz);
     col = mix(col, fogColor, smoothstep(fogNear, fogFar, vView.w));
     float distanceAway = max(0.0, viewDist / fogNear - 0.06);
-    float haze = 0.42 * distanceAway / (1.6 + distanceAway);
+    float haze = 0.25 * distanceAway / (1.6 + distanceAway);
     col = mix(col, fogColor, haze);
     if (mist > 0.0) {
       float altitude = cameraPosition.y - vView.y;

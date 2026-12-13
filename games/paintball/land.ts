@@ -19,7 +19,7 @@ const fbm = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; f
 const ridged = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; } return sum / of; };
 const mixed = (a: readonly number[], b: readonly number[], t: number) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-/** Large patches of cool and sunlit grass, with a little variation from block to block.
+/** Large patches of cool and sunlit grass, each block one flat colour.
  * Keep the map's checks for paving, and its original colours for merging solid boxes. */
 const grasses = new Map<string, readonly [string, string]>();
 for (const pair of GRASS) for (const c of pair) grasses.set(c, pair);
@@ -27,13 +27,12 @@ export function groundColour(c: string, x: number, z: number, ground: readonly [
   const pair = grasses.get(c);
   if (!pair) {
     if (c !== ground[0] && c !== ground[1]) return rgb(c);
-    // Custom ground can be snow or dry grass. Keep both ends of its colour range.
-    const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3));
-    return mixed(rgb(ground[0]), rgb(ground[1]), t * 0.86 + hash(Math.floor(x), Math.floor(z), 7) * 0.14);
+    // A level's own ground colours, in broad flat patches.
+    return mixed(rgb(ground[0]), rgb(ground[1]), smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3)));
   }
-  const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3)), fleck = hash(Math.floor(x), Math.floor(z), 7) - 0.5;
+  const t = smooth(0.23, 0.77, fbm(x / 16, z / 16, 31, 3));
   const [r, g, b] = mixed(rgb(pair[0]), rgb(pair[1]), t);
-  return [r * (0.68 + 0.41 * t + 0.09 * fleck), g * (0.86 + 0.14 * t + 0.08 * fleck), b * (1.32 - 0.35 * t)];
+  return [r * (0.68 + 0.41 * t), g * (0.86 + 0.14 * t), b * (1.32 - 0.35 * t)];
 }
 
 // ---- Features
@@ -130,13 +129,12 @@ function house(b: Put, x: number, z: number, w: number, d: number, h: number, wa
 }
 function tree(b: Put, kind: Tree, k: number, x: number, y: number, z: number, tint: number, plain: boolean, far = false) {
   const pick = (...c: string[]) => c[Math.floor(tint * c.length)];
-  if (kind === 'pine' || kind === 'snow-pine') {
-    const snow = kind === 'snow-pine';
+  if (kind === 'pine') {
     b(0.6 * k, 1.6 * k, 0.6 * k, '#6f4a30', x, y - 0.4, z);
     const c = pick('#2f6b46', '#387a4c', '#2a5f45', '#42855a');
-    if (far) { b(2.6 * k, 4.4 * k, 2.6 * k, snow ? '#d9e9f7' : c, x, y + k, z); return; }
-    if (plain) { b(2.8 * k, 2.4 * k, 2.8 * k, c, x, y + k, z); b(1.4 * k, 2.6 * k, 1.4 * k, snow ? '#d9e9f7' : c, x, y + 3.4 * k, z); return; }
-    for (let i = 0; i < 4; i++) b((3.2 - i * 0.78) * k, 1.3 * k, (3.2 - i * 0.78) * k, i % 2 ? (snow ? '#d9e9f7' : '#43875a') : c, x, y + (1 + i * 1.15) * k, z);
+    if (far) { b(2.6 * k, 4.4 * k, 2.6 * k, c, x, y + k, z); return; }
+    if (plain) { b(2.8 * k, 2.4 * k, 2.8 * k, c, x, y + k, z); b(1.4 * k, 2.6 * k, 1.4 * k, c, x, y + 3.4 * k, z); return; }
+    for (let i = 0; i < 4; i++) b((3.2 - i * 0.78) * k, 1.3 * k, (3.2 - i * 0.78) * k, i % 2 ? '#43875a' : c, x, y + (1 + i * 1.15) * k, z);
   } else if (kind === 'palm') {
     b(0.5 * k, 4.6 * k, 0.5 * k, '#a5794c', x, y - 0.4, z);
     b(4.4 * k, 0.35 * k, 0.9 * k, '#4fa352', x, y + 4.1 * k, z); b(0.9 * k, 0.35 * k, 4.4 * k, '#459a4e', x, y + 4.05 * k, z);

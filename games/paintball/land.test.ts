@@ -7,7 +7,6 @@ import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
 import type { Surroundings } from './surroundings.ts';
 import { MAPS } from './maps/index.ts';
-import { throughLeaves } from './night.ts';
 
 const bare = (surroundings: Surroundings | undefined, w = 126, d = 110): Level => ({ name: 't', w, d, surroundings, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
@@ -48,19 +47,6 @@ test('a wall shades opposite sides at sunrise and sunset', () => {
     assert.ok(sunny(w, -east * 5, 1, 0));
   }
 });
-test('seasonal trees keep their solid shape and the same view through their leaves', () => {
-  const make = (wild: Surroundings['wild']) => buildLevel({
-    ...bare({ ...valley, wild }, 24, 24),
-    pieces: [{ piece: 'hill-zone', x: 4, z: 4 }, { piece: 'tree', x: 0, z: 0, set: { k: 1 } }],
-  });
-  const solid = (w: ReturnType<typeof make>) => w.boxes.filter(b => !b.deco).map(b => [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1]);
-  const green = make('leafy');
-  for (const w of [make('autumn'), make('snow-pine')]) {
-    assert.deepEqual(solid(w), solid(green));
-    assert.ok(!throughLeaves(w, -3, 1, 0, 3, 1, 0));
-    for (const y of [3, 4, 5]) assert.ok(throughLeaves(w, -3, y, 0, 3, y, 0));
-  }
-});
 function bakedColours(k: Kit) {
   const { pos, nor, col } = run(bake(k.done()));
   // Look inside the quads, away from the tiny lap along their edges.
@@ -76,19 +62,6 @@ function bakedColours(k: Kit) {
     return out;
   };
 }
-
-test('masonry lines up across a split in the wall and leaves the doorway clear', () => {
-  const k = new Kit({ name: 't', w: 20, d: 20 });
-  k.zone(6, 0, 6, 3, 3);
-  k.wall('z', -0.2, 0, 8, 3, [[0, 1.7, 0, 2.3]], '#aca699', 0, 0.4, '#fff', 'stone');
-  const colours = bakedColours(k);
-  assert.deepEqual(colours(0, 1.5, 0, 0), []);
-  // The lintel ends at -1. The same stone crosses the join at -0.85 above it.
-  const left = colours(0, 2.59, -0.97, 0);
-  assert.equal(left.length, 1);
-  assert.deepEqual(colours(0, 2.59, -0.73, 0), left);
-  assert.notDeepEqual(colours(0, 2.59, -1.4, 0), left);
-});
 
 test('a flush trim and the wall behind it draw just one surface, including over a step', () => {
   const k = new Kit({ name: 't', w: 20, d: 20 });

@@ -1,36 +1,57 @@
 import type { Kit } from '../../shared/client/audio.ts';
+import { RATE, renderMarker, type Voice } from './marker-audio.ts';
 
 export type Sound = (k: Kit) => void;
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 
-// The pop and the low note move together. The air and the little clack as the marker
-// cycles vary independently so even a sustained burst doesn't repeat the same sample.
-type Marker = { pop: number; body: number; air: number; decay: number; clack: number; level: number };
-function marker(m: Marker): Sound {
-  return ({ t, out, tone, hiss, noise, crunch }) => {
-    const pitch = between(0.91, 1.09), length = m.decay * between(0.84, 1.16), vol = m.level * between(0.91, 1.06);
-    const air = m.air * between(0.77, 1.23);
-    hiss(noise, t, length * 0.48, vol * 0.32, out, ['bandpass', air, air * 0.28]);
-    tone({ wave: 'triangle', from: m.pop * pitch, to: m.body, t, len: length * 0.33, vol: vol * 0.29, out });
-    tone({ wave: 'sine', from: m.body * pitch, to: m.body * 0.36, t: t + 0.002, len: length * 0.75, vol: vol * 0.44, out });
-    tone({ wave: 'sine', from: m.body * 0.62 * pitch, to: 48, t: t + 0.012, len: length, vol: vol * 0.27, out });
-    hiss(crunch, t + 0.006, length * 1.2, vol * 0.22, out, ['lowpass', air * 0.4, 240]);
-    hiss(noise, t + m.clack * between(0.82, 1.18), 0.035, vol * between(0.12, 0.24), out, ['bandpass', 1750 * pitch, 610]);
+// The voices decay exponentially to a fixed floor. Level the whole sound
+// after mixing so the balance of its layers stays the same as it fades.
+function level(k: Kit, gain: number): Kit {
+  const out = k.out.context.createGain();
+  out.gain.value = gain;
+  out.connect(k.out);
+  return { ...k, out };
+}
+
+// Rotate through the same four takes as the audition. Each buffer is built
+// on first use and shared by all players, including spatially panned shots.
+function marker(voice: Voice): Sound {
+  const takes: AudioBuffer[] = [];
+  let next = 0;
+  return ({ t, out, sample }) => {
+    let buffer = takes[next];
+    if (!buffer) {
+      const data = renderMarker(voice, next);
+      buffer = out.context.createBuffer(1, data.length, RATE);
+      buffer.copyToChannel(data, 0);
+      takes[next] = buffer;
+    }
+    next = (next + 1) % 4;
+    sample(buffer, t, out);
   };
 }
-export const shot = marker({ pop: 610, body: 198, air: 2900, decay: 0.18, clack: 0.042, level: 1 });
-export const pop = marker({ pop: 920, body: 295, air: 4100, decay: 0.115, clack: 0.026, level: 0.82 });
-const crack = marker({ pop: 1120, body: 145, air: 3700, decay: 0.34, clack: 0.11, level: 1.18 });
-export const rattle = marker({ pop: 460, body: 163, air: 2200, decay: 0.095, clack: 0.022, level: 0.79 });
-const automatic = marker({ pop: 740, body: 235, air: 3250, decay: 0.14, clack: 0.063, level: 0.95 });
+export const shot = marker('rifle');
+export const sentry = shot;
+export const snipe = marker('sniper');
+export const pop = marker('pistol');
 
-export const snipe: Sound = k => {
-  crack(k);
-  k.hiss(k.crunch, k.t + between(0.045, 0.08), 0.39, 0.17, k.out, ['bandpass', 640, 160]);
-};
-export const sentry: Sound = k => {
-  automatic(k);
-  knock(k, k.t + between(0.07, 0.09), 520, 0.14);
+function tap({ out, tone, hiss, noise }: Kit, t: number, hz: number, vol: number, pitch: number, stretch: number) {
+  tone({ wave: 'triangle', from: hz * pitch, to: hz * 0.53, t, len: 0.053 * stretch, vol, out });
+  tone({ wave: 'sine', from: hz * 2.7, to: hz * 2.1, t: t + 0.002, len: 0.035, vol: vol * 0.38, out });
+  hiss(noise, t, 0.037, vol * 0.78, out, ['bandpass', 3800 * pitch, 1300]);
+}
+
+// Clatter. A short pop with a second, harder tap before the next shot in a burst.
+export const rattle: Sound = kit => {
+  const k = level(kit, 0.88);
+  const { t, out, tone, hiss, noise, crunch } = k;
+  const pitch = between(0.94, 1.06), stretch = between(0.92, 1.08);
+  const base = 212, f = base * pitch, len = 0.084 * stretch, vol = 0.72;
+  tone({ wave: 'triangle', from: f * 2.15, to: f * 0.53, t, len: len * 0.29, vol: vol * 0.23, out });
+  hiss(noise, t, len * 0.39, vol * 0.53, out, ['bandpass', f * 14, 720]);
+  tone({ wave: 'sine', from: f * 0.72, to: 51, t: t + 0.002, len, vol: vol * 0.48, out });
+  hiss(crunch, t + 0.005, len * 1.1, vol * 0.29, out, ['lowpass', 1250, 150]);
+  tap(k, t + len * 0.29, base * 2.7, vol * 0.19, pitch, stretch);
 };
 
 /** A close pass, rising into a brief whistle and falling away. */
@@ -124,28 +145,55 @@ function chime(k: Kit, notes: number[], gap: number, wave: string, vol: number, 
     k.tone({ wave: 'sine', from: from / 2, t, len: duration + 0.08, vol: vol * body, out: k.out });
   });
 }
-export const earn: Sound = k => chime(k, [2, 4, 6, 9], 0.07, 'p25', 0.2, 0.14);
+
+// Time each strike from the start. Let its ring overlap the next one, with
+// a longer decay on the last note. Pitches follow the current map's music.
+function signal(notes: [degree: number, delay: number][], voice: 'bell' | 'brass' | 'both', gain: number, downbeat = false): Sound {
+  return k => {
+    const { t, out, n, tone, hiss, noise } = level(k, gain);
+    const bell = voice !== 'brass', vol = 0.205;
+    if (downbeat) tone({ wave: 'sine', from: 158, to: 54, t, len: 0.315, vol: 0.327, out });
+    notes.forEach(([degree, delay], i) => {
+      const at = t + delay, f = n(degree), next = notes[i + 1];
+      const len = next ? Math.max(0.115, (next[1] - delay) * 1.9) : downbeat ? 0.57 : 0.356;
+      tone({ wave: bell ? 'sine' : 'triangle', from: f, t: at, len: len * (bell ? 1.42 : 1), vol, out });
+      tone({ wave: 'sine', from: f / 2, t: at, len: len * 1.18, vol: vol * 0.73, out });
+      tone({ wave: 'sine', from: f * (bell ? 2.71 : 3.13), t: at, len: len * 0.46, vol: vol * 0.38, out });
+      hiss(noise, at, 0.056, vol * 0.41, out, ['bandpass', 2390, 900]);
+      if (voice !== 'bell') tone({ wave: 'sawtooth', from: f * 0.997, to: f, t: at, len: len * 0.67, vol: vol * 0.41, hold: true, out });
+    });
+  };
+}
+
+export const earn = signal([[3, 0], [5, 0.097], [6, 0.143], [8, 0.274]], 'bell', 1.02); // Medal
+const fanfare = signal([[3, 0], [5, 0.105], [6, 0.16], [8, 0.258]], 'brass', 0.99);
+const lowBrass = signal([[5, 0], [3, 0.121], [2, 0.246]], 'brass', 1.14);
+export const hill = (mine: boolean) => mine ? fanfare : lowBrass;
+export const go = signal([[3, 0], [5, 0.04], [6, 0.092]], 'brass', 0.96, true); // Kickoff
+const finalBell = signal([[5, 0], [3, 0.16], [0, 0.357], [3, 0.357], [6, 0.357]], 'both', 0.61, true);
+export const over: Sound = k => { finalBell(k); k.duck(); };
+
 export const splatted: Sound = k => {
   chime(k, [3, 5, 8], 0.06, 'p25', 0.22, 0.12);
   k.hiss(k.noise, k.t, 0.12, 0.16, k.out, ['lowpass', between(1500, 2300), 400]);
   k.duck();
 };
-export const safe: Sound = k => {
-  k.tone({ wave: 'triangle', from: between(330, 365), to: 300, t: k.t, len: 0.08, vol: 0.29, out: k.out });
-  k.tone({ wave: 'sine', from: 165, to: 135, t: k.t, len: 0.12, vol: 0.13, out: k.out });
+// Block. A hard tap followed by a short, muted ring.
+export const safe: Sound = kit => {
+  const k = level(kit, 1.85);
+  tap(k, k.t, 286, 0.25, between(0.94, 1.06), between(0.92, 1.08));
+  k.tone({ wave: 'sine', from: 452, to: 430, t: k.t + 0.009, len: 0.147, vol: 0.13, out: k.out });
 };
 export const out: Sound = k => {
   k.hiss(k.crunch, k.t, 0.32, 0.45, k.out, ['lowpass', between(950, 1500), 160]);
   chime({ ...k, t: k.t + 0.05 }, [6, 4, 2, 0], 0.09, 'p50', 0.2, 0.12);
   k.duck();
 };
-export const hill = (mine: boolean): Sound => k => chime(k, mine ? [3, 5, 7, 8] : [5, 3, 2], 0.09, 'p25', 0.18, 0.16);
+
 export const point: Sound = k => chime(k, [8], 0, 'sine', 0.14, 0.06);
 export const back: Sound = k => {
   k.hiss(k.noise, k.t, 0.25, 0.13, k.out, ['bandpass', 600, between(2100, 3200)]);
   chime(k, [2, 4, 6], 0.06, 'triangle', 0.28, 0.14);
 };
 export const tick: Sound = k => chime(k, [3], 0, 'p50', 0.2, 0.1);
-export const go: Sound = k => chime(k, [3, 5, 7], 0, 'p25', 0.14, 0.5, true);
 export const overtime: Sound = k => { chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 0.2, 0.1, true, 0.5); k.duck(); };
-export const over: Sound = k => { chime(k, [7, 7, 8], 0.16, 'sawtooth', 0.2, 0.12, true, 0.6); k.duck(); };

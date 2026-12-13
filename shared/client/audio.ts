@@ -247,7 +247,7 @@ function pump() {
 
 // ---- effects ----
 /** What a game draws its sounds with. `n` gives notes of the chord now playing; `duck` pulls the music back for a moment. */
-export type Kit = { t: number; out: AudioNode; n: (i: number) => number; tone: typeof tone; hiss: typeof hiss; noise: AudioBuffer; crunch: AudioBuffer; duck: () => void };
+export type Kit = { t: number; out: AudioNode; n: (i: number) => number; tone: typeof tone; hiss: typeof hiss; sample: (buffer: AudioBuffer, at: number, out: AudioNode) => void; noise: AudioBuffer; crunch: AudioBuffer; duck: () => void };
 /** Provides a custom effects path and releases it after the last scheduled voice. */
 type EffectRoute = (ctx: AudioContext, fx: GainNode) => { input: AudioNode; release: () => void };
 /** Plays a moment after server time `clock`. Numeric placement pans from left (-1) to right (1). */
@@ -270,7 +270,15 @@ export function effect(sound: (k: Kit) => void, clock: number, placement: number
   let end = t;
   const timed: typeof tone = v => { end = Math.max(end, v.t + Math.max(0.02, v.len) + 0.01); return tone(v); };
   const timedHiss: typeof hiss = (buf, at, len, ...rest) => { end = Math.max(end, at + len); hiss(buf, at, len, ...rest); };
-  sound({ t, out, n: i => hz(M.chordTone(cue, at, i)), tone: timed, hiss: timedHiss, noise, crunch, duck });
+  const sample: Kit['sample'] = (buffer, at, out) => {
+    const source = out.context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(out);
+    source.onended = () => source.disconnect();
+    source.start(at);
+    end = Math.max(end, at + buffer.duration);
+  };
+  sound({ t, out, n: i => hz(M.chordTone(cue, at, i)), tone: timed, hiss: timedHiss, sample, noise, crunch, duck });
   setTimeout(release, (end - ctx.currentTime) * 1000 + 500);
 }
 export const joinSound = ({ t, out, n, tone }: Kit) => [0, 1, 2, 3].forEach(i => tone({ wave: 'p25', from: n(i + 3), t: t + i * 0.07, len: 0.12, vol: 0.2, out }));

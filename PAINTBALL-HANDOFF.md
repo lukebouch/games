@@ -1,25 +1,36 @@
 # Paintball lighting handoff
 
-Paused at the user's request on December 12, 2026. Leave work paused until the user asks to resume.
+Completed December 13, 2026. The results below cover the lighting upgrade and the seven redesigned maps together at `ab28acd`.
 
-## Goal and current state
+## What changed
 
-The user chose adaptive quality for the 3D lighting upgrade. Keep gameplay mechanics unchanged. Prioritize smooth play and battery life on phones while adding richer lighting when a device has headroom.
+- Commit `9bda87c` adds adaptive lighting in [lighting.ts](games/paintball/lighting.ts), the rendering effects in [scene.ts](games/paintball/scene.ts) and a per-device Lighting selector in [arena.ts](games/paintball/arena.ts).
+- Commit `ab28acd` adds map-specific sunlight, landscape colours, architectural details and all seven regenerated [map pictures](games/paintball/maps/pictures/). Old Town and Lakeside Camp were visually checked. The duplicate render from the temporary copy was stopped.
 
-Commit `9bda87c` on `t3/paintball-visual-improvements` contains the implementation and tests. See `games/paintball/lighting.ts` for the controller, `scene.ts` for rendering, and `arena.ts` and `style.css` for the menu.
+## Player settings
 
-- Auto starts at Medium. After four smooth one-second windows at 57 FPS or higher, it can increase quality. Below 50 FPS it drops effects first. Below 40 FPS at Low it can reduce resolution. It restores resolution first and waits longer before retrying expensive effects.
-- The Lighting selector saves Auto, Low, Medium or High locally. Battery saver temporarily forces Low. Reduced motion stops cloud drift.
-- The renderer reuses baked light and the cached sun shadow map. It adds soft player contact shadows, deeper corner shading, map-specific colour grading and moving cloud shade. Medium adds local sun and lamp glow and softer shadows. High adds daylight shafts and more filtering for distant shadows. Glow is local to light sources to avoid a full-screen bloom pass.
+Auto starts at Medium. After four consecutive one-second windows at 57 FPS or higher, it can increase quality. Below 50 FPS it drops lighting effects first. Below 40 FPS at Low it can reduce resolution. It restores resolution before increasing lighting quality and waits longer after a failed upgrade.
 
-## Verification so far
+Players can also select Low, Medium or High. Battery saver temporarily forces Low and restores the saved choice when switched off. Reduced motion stops cloud drift.
 
-Type checking, lint, 426 Paintball tests and three Playwright Paintball tests passed during development. I inspected WebGL views of Old Town and Lakeside Camp and checked day, night, scope and thermal rendering. I tuned the sun halo and shadow grain, then corrected lamp point sizing and checked Old Town again. Rerun the full checks on the final combined worktree after the concurrent edits settle. No physical phone or before/after GPU benchmark results yet.
+All levels reuse the existing baked lighting and shadow map for stronger corner shading, softer player contact shadows, colour grading and drifting cloud shade. Medium adds local sun and lamp glow and softer shadow edges. High adds daylight shafts and wider shadow filtering for distant obstructions.
 
-## Resume checklist
+## Performance
 
-1. Check `git status` and recent commits first. A separate map redesign was editing the same worktree, including `scene.ts`, palettes, level files, props and pictures. Its renderer was PID 27041 at pause. Leave that process and its edits alone. The lighting commit deliberately excluded those edits.
-2. My isolated `npm run pictures` job was suspended with SIGSTOP in `/tmp/paintball-light.tdhArJmd`. Its Node process was 33462, with process groups 33444 and 33464 for npm and Chromium. Verify process identity, directory and stopped state before sending SIGCONT to either group. IDs can be reused and temporary directories can disappear. Only Old Town had finished in this copy. I inspected it. The copy predates the last lamp shader adjustment and may have stale map inputs.
-3. Compare the current map sources and the other render's results before copying or committing anything. The GPU picture path uses a separate path tracer. Follow `AGENTS.md` for the final lighting and map state. If the suspended copy is stale, retire only our verified job and run `npm run pictures` against the current sources once the other render has finished. Inspect one or two fresh images and commit the regenerated pictures without sweeping in unrelated edits.
-4. When the GPU is free, run the pending comparison on the M4 Mac. The temporary harness is `/tmp/paintball-light.tdhArJmd-test/performance.mjs`, run with `node performance.mjs` from that directory. It uses a pre-lighting copy of the renderer and the new renderer with matching maps. Check those inputs first. Measure Old Town and Lakeside Camp at 1280 × 720 for baseline, Low, Medium and High. It measures batched render time with a GPU readback, not live multiplayer FPS. Report limitations. The earlier Node timings measured map preparation only.
-5. Run `npm run check`, `npm run lint`, `node --test games/paintball/*.test.ts` and `npx playwright test e2e/paintball.spec.ts --workers=1`. Review the final diff and report the results. Keep the temporary copies until their renders and benchmark are accounted for.
+The table shows median milliseconds per frame in Chromium on an Apple M4 using Metal at 1280 × 720. The previous renderer used the same redesigned maps and camera views as the new one.
+
+| Daytime view | Previous renderer | Low | Medium | High |
+| --- | ---: | ---: | ---: | ---: |
+| Old Town | 0.81 | 0.89 | 0.88 | 1.07 |
+| Lakeside Camp | 1.19 | 1.28 | 1.29 | 1.54 |
+
+Each setting ran for 16 measured batches of 48 frames after warm-up. The order rotated between batches. Each batch ended with a GPU readback. The harness checked the selected tier and resolution. Both cameras faced the sun with no players in view. These results cover scene rendering only. Live multiplayer frame rates, phone battery use and sustained performance on mobile devices remain unmeasured.
+
+## Verification
+
+- Type checking and lint passed with `npm run check` and `npm run lint`.
+- All 426 tests passed with `node --test games/paintball/*.test.ts`.
+- All three browser tests passed with `npx playwright test e2e/paintball.spec.ts --workers=1`, including preference storage and battery saver.
+- WebGL checks covered daylight, night, the scope and thermal vision.
+
+For future tuning, measure frame times during a full match on a lower-powered phone and check how often Auto switches tiers as the device warms up.

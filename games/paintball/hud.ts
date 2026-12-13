@@ -1,7 +1,7 @@
 // What is written over the field. What moves or changes every frame is plain elements; the rest only draws when it has changed.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { chance } from './chance.ts';
+import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter, machine, pistol, rifle, sniper } from './models.ts';
 import { Sketch } from './sketch.ts';
@@ -231,23 +231,23 @@ export class Hud {
   say(s: string, now: number) { this.note.show(s); this.noteAt = now; this.noteShown = true; }
   /** Paint all over your mask. */
   mask(c: string, seed: number) {
-    const cv = this.splash, W = 64, H = 36, g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off');
-    if (cv.width !== W) { cv.width = W; cv.height = H; }
-    const img = off ? g.createImageData(W, H) : g.getImageData(0, 0, W, H), n = parseInt(c.slice(1), 16), rnd = chance(seed);
-    const dot = (x: number, y: number, white = 0) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const o = (y * W + x) * 4; for (let k = 0; k < 3; k++) { const v = n >> 16 - k * 8 & 255; img.data[o + k] = v + (255 - v) * white; } img.data[o + 3] = 255; };
-    for (let i = 0; i < 10; i++) {
-      const x = W * (0.5 + (rnd() - 0.5) * 1.05), y = H * (0.5 + (rnd() - 0.5) * 1.05), R = (i < 3 ? 7 : 3.5) + rnd() * 3.5;
-      for (let a = -14; a <= 14; a++) for (let b = -14; b <= 14; b++) {
-        const d = Math.hypot(a, b) + rnd() * 2.2 - 1.1;
-        if (d < R || d < R * 1.5 && rnd() < 0.1) dot(x + a, y + b, d < R * 0.5 && rnd() < 0.16 ? 0.2 : 0);
-      }
-      for (let k = 0; k < 2; k++) { const dx = (rnd() - 0.5) * R, l = R + rnd() * 8; for (let q = 0; q < l; q++) dot(x + dx, y + q); }
+    const cv = this.splash, W = 64, H = Math.max(24, Math.min(64, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
+    const g = cv.getContext('2d', { willReadFrequently: true })!, off = cv.hidden || cv.classList.contains('off') || cv.width !== W || cv.height !== H;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    // Another hit while the last is still on paints over it.
+    const img = off ? g.createImageData(W, H) : g.getImageData(0, 0, W, H), n = parseInt(c.slice(1), 16), fill = maskSplash(seed, W, H);
+    const shade = [0, 1, 0.68, 0], rgb = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    for (let i = 0; i < W * H; i++) {
+      const f = fill[i];
+      if (!f) continue;
+      for (let k = 0; k < 3; k++) img.data[i * 4 + k] = f === 3 ? rgb[k] + (255 - rgb[k]) * 0.85 : rgb[k] * shade[f];
+      img.data[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
     cv.className = 'pb-splash'; show(cv, true); void cv.offsetWidth;
     cv.classList.add('full');
   }
-  wipe() { if (!this.splash.hidden) { this.splash.className = 'pb-splash off'; } }
+  wipe() { if (!this.splash.hidden) this.splash.classList.add('off'); }
 
   update(s: State) {
     const { v, own, now } = s;

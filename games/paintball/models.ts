@@ -283,12 +283,14 @@ export function fighter(r: Rig, p: Pose) {
   }
   r.push().move(0, hip - 0.05, 0).rx(-lean);
   o.torso(r, c, p.team);
-  // The stain and its little run follow the jersey even when the player was crouching.
+  // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
-    const z = p.outfit === 1 ? -0.25 : -0.21;
-    r.box(0.42, 0.26, 0.065, p.paint, 0, 0.42, z).box(0.2, 0.42, 0.07, p.paint, -0.06, 0.41, z);
-    r.box(0.13, 0.12, 0.06, p.paint, 0.25, 0.56, z).box(0.09, 0.09, 0.06, p.paint, -0.23, 0.23, z);
-    r.box(0.05, 0.16, 0.04, p.paint, 0.13, 0.22, z).box(0.1, 0.04, 0.012, tint(p.paint, 1.55), -0.09, 0.5, z - 0.04);
+    const z = p.outfit === 1 ? -0.25 : -0.21, c = p.paint, edge = tint(c, 0.64);
+    r.box(0.34, 0.3, 0.06, edge, 0, 0.42, z + 0.005).box(0.3, 0.26, 0.066, c, 0, 0.42, z);
+    r.box(0.06, 0.12, 0.066, c, 0.12, 0.58, z).box(0.12, 0.12, 0.072, c, 0.15, 0.66, z);
+    r.box(0.14, 0.07, 0.066, c, -0.2, 0.48, z).box(0.1, 0.1, 0.072, c, -0.28, 0.48, z);
+    r.box(0.06, 0.18, 0.066, c, 0.07, 0.24, z).box(0.1, 0.1, 0.072, c, 0.07, 0.15, z).box(0.06, 0.06, 0.066, c, -0.2, 0.26, z);
+    r.box(0.1, 0.04, 0.012, tint(c, 1.8), -0.07, 0.5, z - 0.035).box(0.04, 0.04, 0.012, tint(c, 1.8), 0.01, 0.52, z - 0.035);
   }
   const top = 0.62, sx = 0.4, sy = top - 0.04;
   r.push().move(0, top - 0.12, -0.24); LAMP.set(r.m); r.pop();
@@ -310,8 +312,9 @@ export function fighter(r: Rig, p: Pose) {
   if (p.peer) { r.push().move(0, o.eyes, -0.42); binoculars(r, c); r.pop(); }
   if (dead) {
     const z = p.outfit === 0 ? -0.3 : -0.28;
-    r.box(0.19, 0.15, 0.065, p.paint, -0.09, o.eyes, z).box(0.1, 0.19, 0.06, p.paint, -0.06, o.eyes - 0.06, z);
-    r.box(0.09, 0.09, 0.05, p.paint, 0.11, o.eyes + 0.02, z).box(0.06, 0.025, 0.012, tint(p.paint, 1.65), -0.12, o.eyes + 0.04, z - 0.035);
+    r.box(0.22, 0.18, 0.06, tint(p.paint, 0.64), -0.08, o.eyes, z + 0.005).box(0.19, 0.15, 0.066, p.paint, -0.08, o.eyes, z);
+    r.box(0.09, 0.09, 0.066, p.paint, 0.1, o.eyes + 0.04, z).box(0.06, 0.12, 0.066, p.paint, -0.03, o.eyes - 0.1, z);
+    r.box(0.06, 0.03, 0.012, tint(p.paint, 1.8), -0.12, o.eyes + 0.035, z - 0.035);
   }
   r.pop();
   r.pop();

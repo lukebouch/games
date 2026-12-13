@@ -3,7 +3,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSid
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, hash, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
-import { plane, splash, type Tile } from './splat.ts';
+import { plane, PX, seedOf, SHAPE, snap, splash, vary, type Tile } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Rig, type Frame } from './rig.ts';
 import { cast, groundAt, isLarge, wadeDepth, type Box, type World } from './world.ts';
@@ -695,54 +695,47 @@ class Paintwork {
   private nor = new BufferAttribute(new Int8Array(SQUARES * 16), 4, true);
   private col = new BufferAttribute(new Uint16Array(SQUARES * 16), 4, true);
   private lights = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
-  // Birth time, two offsets (from the impact, drip origin or wash point), signed duration.
-  private wet = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
-  private edges = new BufferAttribute(new Uint8Array(SQUARES * 16), 4, true);
+  // Where on the shape, how to draw it (0 a splash, 1 a splash on water, 2 a fleck) and the fleck's radius or how long the water takes to wash it away.
+  private local = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
+  // Seed, birth time and the two drips' lengths.
+  private shape = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
+  private get all() { return [this.pos, this.nor, this.col, this.lights, this.local, this.shape]; }
   readonly elapsed = { value: 0 };
   constructor() {
     const idx = new Uint32Array(SQUARES * 6);
     for (let i = 0; i < SQUARES; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     this.geo.setIndex(new BufferAttribute(idx, 1));
     this.geo.setAttribute('position', this.pos); this.geo.setAttribute('normal', this.nor); this.geo.setAttribute('color', this.col); this.geo.setAttribute('light', this.lights);
-    this.geo.setAttribute('wet', this.wet); this.geo.setAttribute('edges', this.edges);
+    this.geo.setAttribute('local', this.local); this.geo.setAttribute('shape', this.shape);
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
       s.uniforms.elapsed = this.elapsed;
-      const vary = `#include <common>
-varying vec4 vEdges;
-varying vec2 vPool;
-varying float vWet;`;
-      s.vertexShader = s.vertexShader.replace('#include <common>', vary + `
-attribute vec4 wet, edges;
+      // Flat, so the seed comes through exactly.
+      const decl = `#include <common>
+varying vec2 vAt;
+flat varying vec2 vKind;
+flat varying vec4 vShape;`;
+      s.vertexShader = s.vertexShader.replace('#include <common>', decl + `
+attribute vec4 local, shape;
 uniform float elapsed;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-float age = elapsed - wet.x;
-vEdges = edges;
-vPool = wet.w == 0.0 ? wet.yz : vec2(6.0);
-vWet = 1.0 - smoothstep(0.3, 4.5, age);
-// Positive duration: stretch a run down the wall. Negative: break up on water.
-if (wet.w > 0.0) transformed.y += wet.y * (1.0 - smoothstep(0.08, wet.w, age));
-if (wet.w < 0.0) transformed.xz -= wet.yz * smoothstep(0.22, -wet.w, age);`);
-      // A rounded lip only on exposed edges. The sheen is lit with the paint, even by night.
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', vary)
+vAt = local.xy; vKind = local.zw;
+vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`);
+      // Big flat pixels with a darker outline and a fixed shine. Bright whatever lights it by day, dimmer by night.
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + SHAPE + `
+const float PX = ${PX};`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
-vec4 lip = 1.0 - smoothstep(vec4(0.0), vec4(0.22), vEdges);
-float high = max(lip.x * 0.55, lip.w), low = max(lip.y, lip.z);
-vec3 eye = normalize(vViewPosition);
-float grazing = 1.0 - abs(dot(normal, eye));
-// Two broken reflections in the thick centre. Shift them with the viewing angle.
-float shine = 0.0;
-if (vWet > 0.0) {
-  vec2 pool = vPool + eye.xy * 0.5;
-  vec2 stripe = abs(vec2(pool.x + 0.65, pool.y - 1.1 - 0.28 * pool.x));
-  shine = 1.0 - smoothstep(0.58, 1.0, max(stripe.x * 1.35, stripe.y * 4.4));
-  vec2 spot = abs(pool - vec2(-1.58, 0.32));
-  shine += 1.0 - smoothstep(0.14, 0.25, max(spot.x, spot.y));
-}
-diffuseColor.rgb *= 1.0 - low * 0.4 - 0.08 * vWet;
-float gloss = high * (0.08 + 0.58 * vWet) + vWet * (0.015 + 0.12 * grazing + 0.6 * shine);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(gloss, 0.85));`);
+float age = vShape.y;
+vec2 at = (floor(vAt / PX) + 0.5) * PX;
+vec2 found = vKind.x > 1.5 ? fleckAt(at, vKind.y, age)
+  : shapeAt(at, uint(vShape.x + 0.5), age, vShape.zw, vKind.x > 0.5 ? 1.0 - smoothstep(0.25, vKind.y, age) : 1.0);
+if (found.x >= 0.0) discard;
+// Flecks are too small for an edge.
+if (vKind.x < 1.5 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
+else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
+        .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
+#include <opaque_fragment>`);
     };
     this.mesh = new Mesh(this.geo, m);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
@@ -751,13 +744,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(gloss, 0.85));`);
   private used = 0;
   clear() { this.at = this.used = this.layer = this.elapsed.value = 0; this.geo.setDrawRange(0, 0); }
   begin() { this.from = this.at; this.layer = (this.layer + 1) % 24; }
-  tile({ p, w, h, edges, run }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, born: number, water: boolean) {
+  /** `kind` is 0 for a splash, 1 for one on water and 2 for a fleck; `size` the fleck's radius or the seconds water takes to wash it away. */
+  tile({ p, w, h }: Tile, face: ReturnType<typeof plane>, at: readonly number[], c: readonly number[], l: ArrayLike<number>, shape: readonly number[], kind: number, size: number) {
     const { ax, sign, u, v } = face, flip = (sign > 0) !== (ax === 2);
     const off = 0.006 + this.layer * 0.0007, P = this.pos.array as Float32Array;
-    // Wash each fleck towards a different point inside its own footprint, never onto the bank.
-    const x = Math.round(100 * p[0]), z = Math.round(100 * p[2]);
-    const wash = water ? 0.85 + 0.8 * hash(x, z, 1) : 0;
-    const dx = water ? (hash(x, z, 2) - 0.32) * w * 0.72 : 0, dz = water ? (hash(x, z, 3) - 0.5) * h : 0;
     for (let i = 0; i < 4; i++) {
       const right = (i === 1 || i === 2) !== flip, top = i > 1;
       const a = (right ? 1 : -1) * w / 2, b = (top ? 1 : -1) * h / 2;
@@ -765,23 +755,19 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(gloss, 0.85));`);
       P[o + ax] = p[ax] + sign * off; P[o + u] = p[u] + a; P[o + v] = p[v] + b;
       for (let k = 0; k < 3; k++) { (this.nor.array as Int8Array)[q + k] = k === ax ? sign * 127 : 0; (this.col.array as Uint16Array)[q + k] = c[k] * 65535; }
       (this.col.array as Uint16Array)[q + 3] = 65535;
-      // Interpolate 0 to 1 away from the rim. Interior seams stay at 1 throughout.
-      this.edges.setXYZW(j, right || !(edges & 1) ? 1 : 0, !right || !(edges & 2) ? 1 : 0,
-        top || !(edges & 4) ? 1 : 0, !top || !(edges & 8) ? 1 : 0);
-      if (water) this.wet.setXYZW(j, born, a - dx, b - dz, -wash);
-      else if (run) this.wet.setXYZW(j, born, run.top - p[1] - b, 0, run.seconds);
-      else this.wet.setXYZW(j, born, (p[u] + a - at[u]) / w, (p[v] + b - at[v]) / h, 0);
+      this.local.setXYZW(j, p[u] + a - at[u], p[v] + b - at[v], kind, size);
+      this.shape.setXYZW(j, shape[0], shape[1], shape[2], shape[3]);
       for (let k = 0; k < 4; k++) (this.lights.array as Uint8Array)[q + k] = Math.min(255, l[k] * (k < 3 ? 127 : 255));
     }
     this.at = (this.at + 1) % SQUARES; this.used = Math.max(this.used, this.at || SQUARES);
   }
   end() {
     const ranges: [number, number][] = this.at >= this.from ? [[this.from, this.at]] : [[this.from, SQUARES], [0, this.at]];
-    for (const [a, b] of ranges) if (b > a) for (const q of [this.pos, this.nor, this.col, this.lights, this.wet, this.edges]) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
+    for (const [a, b] of ranges) if (b > a) for (const q of this.all) { q.addUpdateRange(a * 4 * q.itemSize, (b - a) * 4 * q.itemSize); q.needsUpdate = true; }
     this.geo.setDrawRange(0, this.used * 6);
   }
   /** Once the card has them. */
-  sent() { for (const q of [this.pos, this.nor, this.col, this.lights, this.wet, this.edges]) q.clearUpdateRanges(); }
+  sent() { for (const q of this.all) q.clearUpdateRanges(); }
   dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); }
 }
 
@@ -1253,16 +1239,18 @@ export class Field {
       if (!fresh || still()) return;
       at = [at[0], at[1] + depth, at[2]]; n = [0, 1, 0];
     }
-    const tiles = splash(w, this.deco, seed, at, n, !!depth, fleck);
+    const { tiles, drips } = splash(w, this.deco, seed, at, n, !!depth, fleck);
     if (!tiles.length) return;
     lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
-    const col = rgb(c), face = plane(n), born = fresh && !still() ? this.paint.elapsed.value : -5;
-    // Vary the sheen across overlapping impacts without moving the paint itself.
-    const centre = [...at];
-    centre[face.u] += (hash(seed, 0, 1) - 0.5) * 0.12;
-    centre[face.v] += (hash(seed, 0, 2) - 0.5) * 0.08;
+    const face = plane(n), born = fresh && !still() ? this.paint.elapsed.value : -5, key = seedOf(seed);
+    // Flecks all share seed 0, so tell them apart by where they land.
+    const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : key);
+    const kind = fleck ? 2 : depth ? 1 : 0, size = fleck ? fleck / 2 : depth ? 1.1 + 0.5 * hash(key, 0, 1) : 0;
+    // Splash on the same grid of pixels as `splash` lays it.
+    const centre = [...(fleck ? tiles[0].p : at)];
+    centre[face.u] = snap(centre[face.u]); centre[face.v] = snap(centre[face.v]);
     this.paint.begin();
-    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, born, !!depth);
+    for (const tile of tiles) this.paint.tile(tile, face, centre, col, this.tmp, [key, born, drips[0], drips[1]], kind, size);
     this.paint.end();
   }
   /** Light where something is, for drawing it. */

@@ -61,16 +61,10 @@ test('seasonal trees keep their solid shape and the same view through their leav
     for (const y of [3, 4, 5]) assert.ok(throughLeaves(w, -3, y, 0, 3, y, 0));
   }
 });
-test('a flush trim and the wall behind it draw just one surface, including over a step', () => {
-  const k = new Kit({ name: 't', w: 20, d: 20 });
-  k.zone(6, 0, 6, 3, 3);
-  k.dig(-2, -1, -1, 0, 2, '#00f');
-  k.deco(1, 1, 0.2, '#0f0', 0, 1, -0.1);
-  k.box(4, 2, 1, '#f00', 0, 0, -0.5);
-  k.barrier(4, 2, 1, 0, 0, -0.5);
+function bakedColours(k: Kit) {
   const { pos, nor, col } = run(bake(k.done()));
   // Look inside the quads, away from the tiny lap along their edges.
-  function colours(x: number, y: number, z: number, axis: number) {
+  return function (x: number, y: number, z: number, axis: number) {
     const out = [];
     for (let i = 0; i < pos.length / 3; i += 4) {
       if (nor[i * 4 + axis] !== 127) continue;
@@ -80,7 +74,30 @@ test('a flush trim and the wall behind it draw just one surface, including over 
       })) out.push([...col.slice(i * 4, i * 4 + 3)]);
     }
     return out;
-  }
+  };
+}
+
+test('masonry lines up across a split in the wall and leaves the doorway clear', () => {
+  const k = new Kit({ name: 't', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.wall('z', -0.2, 0, 8, 3, [[0, 1.7, 0, 2.3]], '#aca699', 0, 0.4, '#fff', 'stone');
+  const colours = bakedColours(k);
+  assert.deepEqual(colours(0, 1.5, 0, 0), []);
+  // The lintel ends at -1. The same stone crosses the join at -0.85 above it.
+  const left = colours(0, 2.59, -0.97, 0);
+  assert.equal(left.length, 1);
+  assert.deepEqual(colours(0, 2.59, -0.73, 0), left);
+  assert.notDeepEqual(colours(0, 2.59, -1.4, 0), left);
+});
+
+test('a flush trim and the wall behind it draw just one surface, including over a step', () => {
+  const k = new Kit({ name: 't', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.dig(-2, -1, -1, 0, 2, '#00f');
+  k.deco(1, 1, 0.2, '#0f0', 0, 1, -0.1);
+  k.box(4, 2, 1, '#f00', 0, 0, -0.5);
+  k.barrier(4, 2, 1, 0, 0, -0.5);
+  const colours = bakedColours(k);
   assert.deepEqual(colours(0.21, 1.37, 0, 2), [[0, 65535, 0]]);
   assert.deepEqual(colours(1.23, 1.37, 0, 2), [[65535, 0, 0]]);
   assert.deepEqual(colours(-1.33, 2, -0.43, 1), [[0, 0, 65535]]);

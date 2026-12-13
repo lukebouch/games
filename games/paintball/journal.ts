@@ -162,7 +162,7 @@ export class Journal {
     const m = this.m;
     this.write('end', {
       result: headline, won, ...(m.teams && { score: m.teamScores }),
-      players: m.players.map(p => ({ ...this.who(p), score: m.scoreOf(p), splats: p.splats, outs: p.outs, rank: p.rank, points: Math.floor(p.points + 1e-6), ...(p.caps && { caps: p.caps }), ...(p.held && { held: r1(p.held * TICK) }), ...(p.fate && { fate: p.fate, lasted: r1(p.lasted * TICK) }), ...(p.bot && { style: this.robot(p)?.temper.style }) })),
+      players: m.players.map(p => ({ ...this.who(p), score: m.scoreOf(p), splats: p.splats, outs: p.outs, rank: p.rank, points: Math.floor(p.points + 1e-6), ...(p.ups.some(n => n) && { ups: p.ups }), ...(p.caps && { caps: p.caps }), ...(p.held && { held: r1(p.held * TICK) }), ...(p.fate && { fate: p.fate, lasted: r1(p.lasted * TICK) }), ...(p.bot && { style: this.robot(p)?.temper.style }) })),
     });
     this.ended = true;
   }

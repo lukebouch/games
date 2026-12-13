@@ -146,20 +146,41 @@ export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 export const POINTS = { splat: 10, assist: 5, held: 1, cap: 30, back: 10 } as const;
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 20, 50, 100];
-/** What reaching each rank from 2 brings, for the rest of the match. */
-export const PERKS = ['Quick reload', 'A grenade each life', 'Big hopper'];
-export const QUICK_RANK = 2, NADE_RANK = 3, HOPPER_RANK = 4;
-/** What Quick reload leaves of a reload's time, and how much more Big hopper holds. */
-export const QUICK = 0.7, BIG = 1.5;
+/** What reaching each rank from 2 brings, for the rest of the match, besides an upgrade to pick. None of it is to the gun, which upgrades are for. */
+export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
+/** The least grenades they come back in with at each rank, from rank 1. */
+export const LIFE_NADES = [0, 1, 1, 2];
+/** From this rank they are out this many seconds after a splat rather than RESPAWN. */
+export const SOON_RANK = 3, SOON = 3.5;
 /** How much faster those behind earn: a team behind on score, or without teams anyone with less than half the leader's points. */
 export const CATCH_UP = 1.5;
 /** An assist is paint of someone else's that hit or went within ASSIST_NEAR metres of whoever is splatted, in the ASSIST seconds before. */
 export const ASSIST = 4, ASSIST_NEAR = 1.5;
 /** The rank `points` reach. */
 export const rankOf = (points: number) => RANKS.filter(n => points >= n).length;
-/** A gun's hopper and reload ticks, at a rank. */
-export const hopperOf = (g: Gun, rank: number) => (rank >= HOPPER_RANK ? Math.round(GUNS[g].hopper * BIG) : GUNS[g].hopper);
-export const reloadOf = (g: Gun, rank: number) => (rank >= QUICK_RANK ? Math.round(GUNS[g].reload * QUICK) : GUNS[g].reload);
+
+/**
+ * Gun upgrades. Each rank reached gives one to pick, while they may choose a gun, up to UPGRADES_MOST in a match and never in
+ * Elimination. They count for whatever gun they carry. Each is UPGRADE of that gun's own number, and they stack by adding.
+ */
+export const UPGRADES = ['Hopper', 'Reload', 'Spread', 'Ball speed', 'Recoil'] as const;
+/** What each does, in a few words. */
+export const UPGRADE_ABOUT = ['Holds more balls', 'Reloads faster', 'Balls stray less', 'Balls fly faster and further', 'Kicks up less'] as const;
+export const HOPPER_UP = 0, RELOAD_UP = 1, SPREAD_UP = 2, SPEED_UP = 3, RECOIL_UP = 4;
+export const UPGRADE = 0.07, UPGRADES_MOST = 3;
+/** How many of each upgrade, in the order of UPGRADES. */
+export type Ups = readonly number[];
+export const NO_UPS: Ups = UPGRADES.map(() => 0);
+/** Picks that `rank` has earned, in all. */
+export const picksOf = (rank: number) => Math.min(UPGRADES_MOST, rank - 1);
+/** What upgrades leave of a gun's number that they make smaller, or make of one they make bigger. */
+export const less = (ups: Ups, u: number) => 1 - UPGRADE * (ups[u] ?? 0);
+export const more = (ups: Ups, u: number) => 1 + UPGRADE * (ups[u] ?? 0);
+/** A gun's hopper, at least a ball more for each upgrade of it, and its reload in ticks. */
+export const hopperOf = (g: Gun, ups: Ups) => Math.max(GUNS[g].hopper + (ups[HOPPER_UP] ?? 0), Math.round(GUNS[g].hopper * more(ups, HOPPER_UP)));
+export const reloadOf = (g: Gun, ups: Ups) => Math.round(GUNS[g].reload * less(ups, RELOAD_UP));
+/** What robots pick for each gun, in turn. */
+export const ROBOT_UPS: Record<Gun, readonly number[]> = { [RIFLE]: [SPREAD_UP, RELOAD_UP, HOPPER_UP], [SNIPER]: [RELOAD_UP, SPEED_UP, RELOAD_UP], [PISTOL]: [SPEED_UP, HOPPER_UP, SPREAD_UP], [MACHINE]: [RELOAD_UP, SPREAD_UP, HOPPER_UP] };
 
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);

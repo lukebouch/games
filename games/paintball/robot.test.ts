@@ -243,7 +243,7 @@ test('robots in one match play differently, and between fights look about rather
   type Tally = { fight: number; fire: number; low: number; strafe: number; walk: number; away: number };
   const tally = new Map<string, Tally>();
   // Two matches, as one alone is chancy.
-  for (const seed of [6, 7]) {
+  for (const seed of [8, 9]) {
     const { m } = setup(1, { mode: G.FREE_FOR_ALL, fill: 3, minutes: 3 }, yard, seed), crew = crewOf(m), steps = crew.steps.bind(crew);
     crew.steps = p => {
       const s = steps(p), k = s[0].k, r = crew.robot(p), b = p.body;

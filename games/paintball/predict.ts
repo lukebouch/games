@@ -51,7 +51,7 @@ export class Predictor {
   }
   private hold() { if (this.me) { this.was.x = this.me.x; this.was.y = this.me.y; this.was.z = this.me.z; } }
   /** Controls to send now. `t` is as in Input. */
-  take(t?: number): K.Input | null {
+  take(t?: number): K.Run | null {
     if (!this.unsent.length) return null;
     const k = this.unsent;
     this.unsent = [];

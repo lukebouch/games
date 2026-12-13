@@ -6,12 +6,12 @@ import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
-/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many it holds and how many ticks a reload takes, which their match rank may improve on. */
-export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number };
+/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `ups` are their gun upgrades (rules.ts UPGRADES), and `hopper` and `refill` how many balls it holds and how many ticks a reload takes with them. */
+export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; ups: G.Ups };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
-export const newMarker = (gun: G.Gun = G.RIFLE, rank = 1): Marker => ({ gun, ammo: G.hopperOf(gun, rank), cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.hopperOf(gun, rank), refill: G.reloadOf(gun, rank) });
-/** Their rank's hopper and reload on the marker they have. What is in it stays. */
-export const promote = (m: Marker, rank: number) => { m.hopper = G.hopperOf(m.gun, rank); m.refill = G.reloadOf(m.gun, rank); };
+export const newMarker = (gun: G.Gun = G.RIFLE, ups: G.Ups = G.NO_UPS): Marker => ({ gun, ammo: G.hopperOf(gun, ups), cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.hopperOf(gun, ups), refill: G.reloadOf(gun, ups), ups });
+/** Upgrades put on the marker they have. What is in it stays. */
+export const upgrade = (m: Marker, ups: G.Ups) => { m.ups = ups; m.hopper = G.hopperOf(m.gun, ups); m.refill = G.reloadOf(m.gun, ups); };
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -161,7 +161,7 @@ export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
   return (still ? L.still : moved(L.move)) * (zoom ? G.ZOOM_STEADY : 1);
 }
 /** How far a ball fired now may stray. */
-export const spreadOf = (m: Marker) => m.loose * G.GUNS[m.gun].tight;
+export const spreadOf = (m: Marker) => m.loose * G.GUNS[m.gun].tight * G.less(m.ups, G.SPREAD_UP);
 /** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
 export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));
@@ -181,11 +181,11 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 export type Ball = { g: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number };
 /** A ball from a player's eye. Where in its spread it goes depends only on who fired it and on which control, so the browser guesses it exactly. */
 export function fire(b: Body, m: Marker, k: K.Control, id: number, seq: number): Ball {
-  return shot(b.x, eyeOf(b), b.z, k.yaw, k.pitch, id, seq, m.gun, spreadOf(m));
+  return shot(b.x, eyeOf(b), b.z, k.yaw, k.pitch, id, seq, m.gun, spreadOf(m), G.more(m.ups, G.SPEED_UP));
 }
-/** A ball from anywhere, spread by `id` and `seq`. */
-export function shot(x: number, y: number, z: number, yaw0: number, pitch0: number, id: number, seq: number, gun: G.Gun, spread = 0): Ball {
-  const { speed, gravity, life } = G.GUNS[gun];
+/** A ball from anywhere, spread by `id` and `seq`, `pace` times as fast as the gun fires it. */
+export function shot(x: number, y: number, z: number, yaw0: number, pitch0: number, id: number, seq: number, gun: G.Gun, spread = 0, pace = 1): Ball {
+  const { gravity, life } = G.GUNS[gun], speed = G.GUNS[gun].speed * pace;
   const n = Math.imul(Math.imul(id + 77, 0x9e3779b1) ^ seq, 0x85ebca6b), m = Math.imul(n ^ n >>> 15, 0xc2b2ae35), r = (m ^ m >>> 13) >>> 0;
   const yaw = yaw0 + ((r & 0xffff) / 0xffff - 0.5) * 2 * spread, pitch = pitch0 + ((r >>> 16) / 0xffff - 0.5) * 2 * spread, c = Math.cos(pitch) * speed;
   return { x, y, z, vx: -Math.sin(yaw) * c, vy: Math.sin(pitch) * speed, vz: -Math.cos(yaw) * c, t: life, g: gravity };

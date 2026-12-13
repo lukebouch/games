@@ -86,7 +86,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   });
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(i); });
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(i); }, u => upgrade(u));
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -131,6 +131,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
+  /** Picks a gun upgrade, as the next of theirs, so a second click before the server has it changes nothing. */
+  const upgrade = (u: number) => { const r = own.rank; if (!pickable() || !r?.picks) return; ctx.send({ a: 'up', u, n: G.picksOf(r.n) - r.picks + 1 }); };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
   input.night = night;
@@ -280,7 +282,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Only a streak earns these: a grenade from rank comes with coming back in.
     const got = o.kit.streak <= kit.streak ? '' : o.kit.sentries > kit.sentries ? 'Sentry' : o.kit.grenades > kit.grenades ? 'Grenade' : '';
     const up = !!rank && !!o.rank && o.rank.n > rank;
-    if (up && tells && !replaying()) { hud.say(`Rank ${o.rank!.n}: ${G.PERKS[o.rank!.n - 2]}!`, now); tell(S.earn); }
+    if (up && tells && !replaying()) { hud.say(`Rank ${o.rank!.n}: ${G.PERKS[o.rank!.n - 2]}${o.rank!.picks ? ', and an upgrade to pick' : ''}!`, now); tell(S.earn); }
     else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
     kit = o.kit; rank = o.rank?.n ?? rank;
     input.carry(kit.grenades, kit.sentries);
@@ -484,8 +486,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const s = Math.sin(input.yaw), q = Math.cos(input.yaw), low = Math.sin(input.pitch);
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
-      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake);
-      { const g = G.GUNS[m.gun], r = g.rise * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
+      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake * G.less(m.ups, G.RECOIL_UP));
+      { const g = G.GUNS[m.gun], r = g.rise * G.less(m.ups, G.RECOIL_UP) * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
       if (!outside()) tell(SOUND[m.gun], 0.12, 0.8);
       else sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
@@ -1089,7 +1091,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       mark(i, x, y + (f.by ? 3.2 : 2.9), z, G.TEAM_COLORS[i], f.state === 'carried' ? 'Taken ' : f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '');
     }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: alive && device() === 'keys' && pickable() && !input.picking && !input.menu ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

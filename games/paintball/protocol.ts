@@ -3,7 +3,7 @@
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Marker } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, RIFLE, type Gun, type Item, type Ups } from './rules.ts';
 
 // ---- Browser to server
 
@@ -37,7 +37,10 @@ export function tidy(k: Control): Control {
 /** [seq, buttons, side * 100, fwd * 100, yaw * 1e4, pitch * 1e4], all whole numbers. */
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
-export type Input = { a: 'run'; k: Packed[]; t?: number };
+export type Run = { a: 'run'; k: Packed[]; t?: number };
+export type Input = Run | Upgrade;
+/** Picks gun upgrade `u` (rules.ts UPGRADES) as their `n`th, which makes sending it again harmless. */
+export type Upgrade = { a: 'up'; u: number; n: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];
@@ -231,8 +234,8 @@ export type Own = {
   life?: number;
   /** Splats since they were last out, and what they carry. */
   kit?: { streak: number; grenades: number; sentries: number };
-  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match. */
-  rank?: { n: number; points: number };
+  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match, the gun upgrades they have, and how many more they may pick. */
+  rank?: { n: number; points: number; ups: Ups; picks: number };
   /** Ticks of protection left. */
   shield?: number;
   /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */

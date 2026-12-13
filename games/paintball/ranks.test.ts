@@ -31,38 +31,65 @@ test('splats earn match points and ranks that being splatted keeps, and each ran
   for (let r = 2; r < G.RANKS.length; r++) assert.ok(G.RANKS[r] - G.RANKS[r - 1] > G.RANKS[r - 1] - G.RANKS[r - 2]);
   const { m, splat } = setup();
   splat(1, 2);
-  assert.deepEqual(m.viewFor(1).rank, { n: 1, points: G.POINTS.splat });
+  const rank = () => { const r = m.viewFor(1).rank!; return [r.n, r.points]; };
+  assert.deepEqual(rank(), [1, G.POINTS.splat]);
   splat(1, 2);
-  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: 2 * G.POINTS.splat });
+  assert.deepEqual(rank(), [2, 2 * G.POINTS.splat]);
   splat(2, 1);
-  assert.deepEqual([m.viewFor(1).rank, m.viewFor(1).kit!.streak], [{ n: 2, points: 2 * G.POINTS.splat }, 0]);
+  assert.deepEqual([rank(), m.viewFor(1).kit!.streak], [[2, 2 * G.POINTS.splat], 0]);
 });
 
-test('rank 2 reloads quicker, rank 3 comes back with a grenade, rank 4 holds more, on any gun and through being splatted', () => {
+test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with two grenades, from the moment they reach it', () => {
   const { m, go, splat } = setup();
   const p = m.find(1)!;
-  assert.deepEqual([p.marker.refill, p.marker.hopper], [G.GUNS[G.RIFLE].reload, G.GUNS[G.RIFLE].hopper]);
   splat(1, 2); splat(1, 2);
-  // At once, on the marker they have.
-  assert.deepEqual([p.rank, p.marker.refill, p.marker.hopper], [2, Math.round(G.GUNS[G.RIFLE].reload * G.QUICK), G.GUNS[G.RIFLE].hopper]);
-  // Not three in a row, which would earn one of its own.
-  p.points = G.RANKS[G.NADE_RANK - 1] - G.POINTS.splat; p.streak = 0;
-  splat(1, 2);
-  assert.deepEqual([p.rank, p.grenades], [3, 1]);
-  p.points = G.RANKS[G.HOPPER_RANK - 1] - G.POINTS.splat;
-  splat(1, 2);
-  assert.equal(p.rank, 4);
-  // Splatted, they come back with all of it, and a grenade though they had none left.
+  assert.deepEqual([p.rank, p.grenades], [2, 1]);
   p.grenades = 0;
   splat(2, 1);
-  go({ 1: { b: K.holding(G.SNIPER) } }, G.ticks(G.RESPAWN) + 1);
-  assert.ok(p.alive);
-  assert.deepEqual([p.grenades, p.marker.gun, p.marker.hopper, p.marker.ammo, p.marker.refill], [1, G.SNIPER, Math.round(G.GUNS[G.SNIPER].hopper * G.BIG), Math.round(G.GUNS[G.SNIPER].hopper * G.BIG), Math.round(G.GUNS[G.SNIPER].reload * G.QUICK)]);
+  const out = (s: number) => p.back <= G.ticks(s) && p.back > G.ticks(s) - 20;
+  assert.ok(out(G.RESPAWN));
+  go({}, p.back);
+  assert.deepEqual([p.alive, p.grenades], [true, 1]);
+  // Not three in a row, which would earn one of its own.
+  p.points = G.RANKS[G.SOON_RANK - 1] - G.POINTS.splat; p.streak = 0;
+  splat(1, 2);
+  splat(2, 1);
+  assert.ok(p.rank === 3 && out(G.SOON));
+  p.points = G.RANKS[3] - G.POINTS.splat; p.streak = 0;
+  splat(1, 2);
+  assert.deepEqual([p.rank, p.grenades], [4, 2]);
+});
+
+test('each rank reached is a gun upgrade to pick, up to three, only while they may choose a gun, for whichever they carry', () => {
+  const { m, go, splat } = setup();
+  const p = m.find(1)!, up = (u: number, n: number) => m.input(1, { a: 'up', u, n });
+  assert.equal(G.picksOf(G.RANKS.length), G.UPGRADES_MOST);
+  splat(1, 2); splat(1, 2);
+  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: 20, ups: G.NO_UPS, picks: 1 });
+  // Not in the middle of a fight.
+  up(G.RELOAD_UP, 1);
+  assert.deepEqual(p.ups, G.NO_UPS);
+  splat(2, 1);
+  up(G.RELOAD_UP, 1); up(G.RELOAD_UP, 1); up(G.SPREAD_UP, 2);
+  assert.deepEqual(m.viewFor(1).rank, { n: 2, points: 20, ups: [0, 1, 0, 0, 0], picks: 0 });
+  go({ 1: { b: K.holding(G.SNIPER) } }, p.back + 1);
+  const reload = Math.round(G.GUNS[G.SNIPER].reload * (1 - G.UPGRADE));
+  assert.deepEqual([p.alive, p.marker.gun, p.marker.hopper, p.marker.refill], [true, G.SNIPER, G.GUNS[G.SNIPER].hopper, reload]);
   // The browser predicts the same reload from what it is sent.
   const me = { ...m.viewFor(1).me! }, k = { ...K.IDLE, b: K.RELOAD | K.holding(G.SNIPER) };
   me.ammo = 0; let n = 0;
   while (P.trigger(me, k, me) || me.ammo === 0) n++;
-  assert.equal(n, Math.round(G.GUNS[G.SNIPER].reload * G.QUICK));
+  assert.equal(n, reload);
+});
+
+test('upgrades are small: about 7% each, and a hopper at least a ball more', () => {
+  const ups = (u: number, n = 1) => G.UPGRADES.map((_, i) => (i === u ? n : 0));
+  assert.deepEqual([G.hopperOf(G.RIFLE, ups(G.HOPPER_UP)), G.hopperOf(G.SNIPER, ups(G.HOPPER_UP)), G.hopperOf(G.RIFLE, ups(G.HOPPER_UP, 3))], [32, 6, 36]);
+  const plain = P.newMarker(G.RIFLE), tight = P.newMarker(G.RIFLE, ups(G.SPREAD_UP)), fast = P.newMarker(G.RIFLE, ups(G.SPEED_UP));
+  plain.loose = tight.loose = 0.02;
+  assert.ok(Math.abs(P.spreadOf(tight) / P.spreadOf(plain) - (1 - G.UPGRADE)) < 1e-9);
+  const b = P.newBody(0, 0, 0), speed = (m: P.Marker) => { const s = P.fire(b, m, { ...K.IDLE, pitch: 0.1 }, 1, 1); return Math.hypot(s.vx, s.vy, s.vz); };
+  assert.ok(Math.abs(speed(fast) / speed(plain) - (1 + G.UPGRADE)) < 1e-9);
 });
 
 test('paint that went close by someone just before another splats them is an assist', () => {
@@ -102,14 +129,14 @@ test('the hill pays points for each second held', () => {
   assert.equal(m.viewFor(1).rank!.points, 5 * G.POINTS.held);
 });
 
-test('in Last One Standing a rank still comes within the one life', () => {
+test('in Last One Standing a rank still comes within the one life, without upgrades', () => {
   const { m, splat } = setup({ mode: G.ELIMINATION }, 4);
   const p = m.find(1)!;
   splat(1, 2); splat(1, 3);
-  assert.deepEqual([p.alive, p.rank, p.marker.refill], [true, 2, Math.round(G.GUNS[G.RIFLE].reload * G.QUICK)]);
+  assert.deepEqual([p.alive, p.rank, p.grenades, m.viewFor(1).rank!.picks], [true, 2, 1, 0]);
 });
 
-test('robots rank up the same way', () => {
+test('robots rank up the same way, and pick upgrades by their gun when they come back', () => {
   const { m, put, go } = setup({ fill: 1, teams: 1 }, 1);
   const r = m.players.find(p => p.bot)!, me = m.find(1)!;
   for (let i = 0; i < 2; i++) {
@@ -120,5 +147,21 @@ test('robots rank up the same way', () => {
     assert.ok(!me.alive);
     go({}, G.ticks(G.RESPAWN) + 1);
   }
-  assert.deepEqual([r.rank, r.marker.refill], [2, Math.round(G.GUNS[r.marker.gun].reload * G.QUICK)]);
+  assert.equal(r.rank, 2);
+  Object.assign(r, { alive: false, back: 1 }); go({}, 2);
+  const u = G.ROBOT_UPS[r.marker.gun][0];
+  assert.deepEqual([r.alive, r.ups[u], m.picks(r), r.marker.ups], [true, 1, 0, r.ups]);
+});
+
+test('someone joining late starts at the lowest rank on their side, or without teams the lowest anyone has', () => {
+  for (const teams of [1, 0]) {
+    const { m, t, go } = setup({ teams }, 3);
+    go({}, 10);
+    const [a, b, c] = m.players;
+    Object.assign(a, { rank: 4, points: 100 }); Object.assign(b, { rank: 3, points: 50 }); Object.assign(c, { rank: 2, points: 20 });
+    t.join(9, 8);
+    const p = m.find(9)!, want = Math.min(...m.players.filter(q => q !== p && (!teams || q.team === p.team)).map(q => q.rank));
+    assert.deepEqual([p.rank, p.points, m.picks(p)], [want, G.RANKS[want - 1], want - 1]);
+    if (!teams) assert.equal(p.rank, 2);
+  }
 });

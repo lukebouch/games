@@ -62,6 +62,8 @@ export type Player = {
   streak: number; grenades: number; sentries: number;
   /** Match points, and the rank they have reached (rules.ts RANKS). Being out costs neither. */
   points: number; rank: number;
+  /** The gun upgrades they have picked (rules.ts UPGRADES), for whatever gun they carry. */
+  ups: G.Ups;
   /** Who else's paint hit or went close by them lately, by id, and on which tick: an assist if they are splatted soon after. */
   near: Map<number, number>;
   /** Ticks until they can throw or place again. */
@@ -78,7 +80,7 @@ export type Player = {
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number; /** Robots it has gone past close enough to feel. */ felt?: number[] };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, points: 0, rank: 1, near: new Map(), busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, outfit: 0, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: 0, sentries: 0, points: 0, rank: 1, ups: G.NO_UPS, near: new Map(), busy: 0, grace: 0, outside: 0, fate: '', lasted: -1, stay: G.BASE_STAY, barred: false, moved: false });
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
@@ -173,6 +175,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seat) this.drop(seat);
       p = this.seats.newcomer(id, color);
       p.team = team;
+      this.start(p);
       this.diary?.note('join', p, seat);
       if (late) this.eliminate(p, 'late');
     } else if (p.away) this.diary?.note('join', p);
@@ -181,6 +184,20 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     // A second tab, or coming back in time, takes over as they are. Leaving while out doesn't bring anyone back sooner.
     if (p.alive) this.holders();
     else if (!p.back && !p.fate && !this.phase.is('over')) this.spawn(p);
+  }
+  /** Someone who comes in once the match is under way starts at the lowest rank on their side, or without teams the lowest anyone has, with its perks and picks. */
+  private start(p: Player) {
+    if (this.phase.is('ready')) return;
+    const rank = Math.min(...this.players.filter(q => q !== p && (!this.teams || q.team === p.team)).map(q => q.rank));
+    if (rank > 1 && rank !== Infinity) { p.rank = rank; p.points = G.RANKS[rank - 1]; }
+  }
+  /** Upgrades they may still pick. None in Elimination. */
+  picks(p: Player) { return this.ring ? 0 : G.picksOf(p.rank) - p.ups.reduce((a, b) => a + b, 0); }
+  /** Picks upgrade `u` as their `n`th, if they have a pick left and may choose a gun now. Saying which it is makes saying it twice harmless. Robots pick by their gun. */
+  private pick(p: Player, u: number, n: number) {
+    if (!(u >= 0 && u < G.UPGRADES.length) || n !== G.picksOf(p.rank) - this.picks(p) + 1 || this.picks(p) <= 0 || !this.choosing(p)) return;
+    p.ups = p.ups.map((c, i) => (i === u ? c + 1 : c));
+    if (p.alive) P.upgrade(p.marker, p.ups);
   }
   /** The side people all play on, when they do: that of whoever is there already, or the smaller. */
   private ours() { return G.together(this.settings) ? this.seats.people.find(p => p.team >= 0)?.team ?? this.smaller() : undefined; }
@@ -234,10 +251,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
 
   input(id: number, i: Input) {
     const p = this.find(id);
-    if (p && !p.away) p.inbox.push(i.k, i.t);
+    if (!p || p.away) return;
+    if (i.a === 'up') this.pick(p, i.u, i.n);
+    else p.inbox.push(i.k, i.t);
   }
 
   private spawn(p: Player) {
+    // Robots pick their upgrades on their way back in, as people do.
+    if (p.bot) for (const u of G.ROBOT_UPS[p.marker.gun]) this.pick(p, u, G.picksOf(p.rank) - this.picks(p) + 1);
     const on = this.players.filter(q => q.alive && q !== p), mate = (q: Player) => this.teams && q.team === p.team;
     const past = (l: (Past & { tick: number })[]) => l.map(o => ({ ...o, ago: (this.ticks - o.tick) * TICK })).filter(o => o.ago < MEMORY);
     this.outs = past(this.outs); this.used = past(this.used);
@@ -245,8 +266,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun, p.rank); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
-    if (p.rank >= G.NADE_RANK) p.grenades = Math.max(p.grenades, 1);
+    p.marker = P.newMarker(p.marker.gun, p.ups); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
+    p.grenades = Math.max(p.grenades, G.LIFE_NADES[p.rank - 1]);
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -269,7 +290,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       if (seq && !p.moved && (k.fwd || k.side || k.b & (K.JUMP | K.CROUCH | K.FIRE | K.USE))) p.moved = true;
       const item = K.itemOf(k);
-      if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item, p.rank);
+      if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item, p.ups);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
       P.step(this.world, p.body, k, p.marker.gun);
@@ -468,7 +489,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();
     p.stay = G.BASE_STAY; p.barred = false;
-    if (this.ring || this.overtime) this.eliminate(p, 'splat'); else p.back = G.ticks(G.RESPAWN);
+    if (this.ring || this.overtime) this.eliminate(p, 'splat'); else p.back = G.ticks(p.rank >= G.SOON_RANK ? G.SOON : G.RESPAWN);
     this.flags?.drop(p);
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
     this.feed.push({ by, on: p.id }); this.newFeed++;
@@ -497,7 +518,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const was = p.rank;
     p.rank = G.rankOf(p.points);
     if (p.rank === was) return;
-    if (p.alive) { P.promote(p.marker, p.rank); if (p.rank >= G.NADE_RANK && was < G.NADE_RANK) p.grenades = Math.max(p.grenades, 1); }
+    if (p.alive) p.grenades = Math.max(p.grenades, G.LIFE_NADES[p.rank - 1]);
   }
   /** On teams, their side is behind on score. Without, they have less than half the leader's points. */
   private behind(p: Player) {
@@ -591,7 +612,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   viewFor(id: number): K.Own {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
-    const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
+    const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6), ups: p.ups, picks: this.picks(p) };
     if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}), ...(p.barred ? { shut: Math.ceil((G.BASE_LEAST - p.stay) / G.BASE_BACK) } : p.stay <= G.BASE_WARN && baseAt(this.world, p.body.x, p.body.y, p.body.z) ? { stay: p.stay } : {}) };
     if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
     return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.marker.gun } : {}) };

@@ -156,6 +156,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => setIntensity(0));
   /** Seconds left to stay in the scope after the shot that emptied the Sniper. */
   let linger = 0;
+  /** Muzzle rise: how much more the aim is still to be lifted by the last shot, and how much of it is still to come back down. */
+  let lift = 0, owed = 0, liftRate = 0;
   let zoom = 0, eyeY = G.EYE, dip = 0, kick = 0, shake = 0, bob = 0, draw = 0, lagX = 0, lagY = 0, wasGround = true, fallV = 0, dry = 0, stepped = 0, boardOn = false;
   const cam = { x: 0, y: 12, z: 0, yaw: 0, pitch: -0.3 }, me = { x: 0, y: 0, z: 0 }, camLight = new Float32Array([0, 0, 0, 1]), v3 = { x: 0, y: 0, z: 0 };
   /** Your eye, wherever the camera is, and how far the camera is from it. */
@@ -290,7 +292,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     else if (p) { input.yaw = p[3]; input.pitch = p[4]; }
     if (first) input.own(m.gun);
     placed = true;
-    zoom = 0; eyeY = m.crouch ? G.EYE_LOW : G.EYE; climb.reset(); dip = 0; draw = 1; kick = 0; wasGround = true; dead = false; input.stand();
+    zoom = 0; eyeY = m.crouch ? G.EYE_LOW : G.EYE; climb.reset(); dip = 0; draw = 1; kick = 0; lift = owed = 0; wasGround = true; dead = false; input.stand();
     hud.wipe();
     if (!first) tell(S.back);
   }
@@ -485,6 +487,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
       if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
       kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake);
+      { const g = G.GUNS[m.gun], r = g.rise * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
       if (!outside()) tell(SOUND[m.gun], 0.12, 0.8);
       else sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
@@ -682,6 +685,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.RIFLE].zoom) - 1) * zoom;
     input.scale = 1 / near;
     field.cam.fov = Math.atan(Math.tan(input.prefs.fov * Math.PI / 360) / near) * 360 / Math.PI;
+    // The aim is thrown up at once, then eases part of the way back down.
+    if (lift > 0 || owed > 0) {
+      const up = lift * Math.min(1, dt * 40), down = owed * (1 - Math.exp(-dt * liftRate)) * (lift > 0.001 ? 0.3 : 1);
+      lift -= up; owed -= down;
+      if (m && !spectating) input.pitch = clamp(input.pitch + up - down, -K.MAX_PITCH, K.MAX_PITCH); else lift = owed = 0;
+      if (owed < 1e-5) owed = 0; if (lift < 1e-5) lift = 0;
+    }
     climb.fade(dt); dip *= Math.exp(-dt * 13); kick = Math.max(0, kick - dt * 8); shake *= Math.exp(-dt * 14); draw = Math.max(0, draw - dt * 3.2);
     if (m && !spectating) {
       eyeY += ((m.crouch ? G.EYE_LOW : G.EYE) - eyeY) * Math.min(1, dt * 16);

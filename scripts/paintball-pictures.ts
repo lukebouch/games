@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import type { Eye } from '../games/paintball/maps/picture.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = join(root, 'games/paintball/maps/pictures');
@@ -14,7 +15,9 @@ const W = 1680, H = 720;
 /** Turned a little from the south, looking down a little more than across. Nearer than would keep the whole map in sight. */
 const EYE = { yaw: 0.6, el: 0.55, near: 0.66 };
 /** Maps drawn otherwise, by file: `cut` opens an indoor map at a height, so its rooms show rather than its roof. */
-const OWN: Record<string, { cut?: number; near?: number; el?: number }> = {};
+const OWN: Record<string, Partial<Eye>> = {
+  'adventure-island': { yaw: 0.23, el: 0.55, near: 0.88 },
+};
 
 mkdirSync(out, { recursive: true });
 const t0 = performance.now(), vite = await createServer({ configFile: join(root, 'vite.config.ts'), server: { port: 0 }, logLevel: 'warn' });

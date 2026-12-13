@@ -35,6 +35,7 @@ const feature = z.discriminatedUnion('kind', [
 
 export const surroundings = z.strictObject({
   base: z.enum(['valley', 'alpine', 'canyon', 'coast', 'city']),
+  island: z.boolean().optional(),
   seed: z.int(), water: z.number(), mist: z.number().min(0).max(1).optional(),
   grass: z.array(colour).length(4), shore: colour, rock: colour, rock2: colour,
   wild: tree, thick: z.number().nonnegative(),

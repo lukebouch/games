@@ -9,7 +9,7 @@ import { Rig, type Frame } from './rig.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
-import { animate, Outdoors } from './scenery.ts';
+import { animate, nightShow, Outdoors } from './scenery.ts';
 import { lighting, Quality } from './lighting.ts';
 import { pool, Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
@@ -307,8 +307,9 @@ void main() {
   return mat;
 }
 /** Lean static night material: identity transform, active-spotlight early-out in vertex and fragment, fast thermal path, exact lit() parity. */
-function nightStaticMat(opts: { shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
+function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
+  if (opts.highLights) defines.HIGH_LIGHTS = '';
   if (opts.ground) defines.GROUND_TEX = '';
   if (opts.shadows) defines.STATIC_SHADOW = '';
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {
@@ -500,7 +501,12 @@ void main() {
   #endif
   vec3 col = diff * (indirect + direct);
   #ifdef USE_FOG
-    col = mix(col, fogColor, smoothstep(fogNear, fogFar, -vMvPos.z));
+    float range = fogFar;
+    #ifdef HIGH_LIGHTS
+      // Only the bulbs high above the park shine past the normal night visibility limit.
+      if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
+    #endif
+    col = mix(col, fogColor, smoothstep(fogNear, range, -vMvPos.z));
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -1010,8 +1016,9 @@ export class Field {
     const span = Math.max(w.w, w.d);
     const step = Math.max(48, Math.ceil(span / 5));
     const gStep = Math.max(80, Math.ceil(span / 3));
+    const shows = night ? w.boxes.filter(box => box.emit === 'show') : [];
     const stuff: Material = night
-      ? nightStaticMat({ shadows: true, doubleShadow: true })
+      ? nightStaticMat({ shadows: true, doubleShadow: true, highLights: shows.length > 0 })
       : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true });
     // Every map is split into compact frustum-culled patches sized to balance culling and low draw-call count.
     this.land = patches(b, step).map(p => new Mesh(p, stuff));
@@ -1024,7 +1031,8 @@ export class Field {
     }
     for (const m of this.land) {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix();
-      this.scene.add(m); this.fogCull.push(m);
+      this.scene.add(m);
+      if (!shows.length || m.geometry.boundingBox!.max.y <= 8) this.fogCull.push(m);
     }
     const p = w.palette;
     seen.drift.value = seen.glow.value = seen.detail.value = 0;
@@ -1068,11 +1076,18 @@ export class Field {
     }
     this.country = countryOf(w);
     this.vista(b.vista, r, night);
+    for (const box of shows) {
+      const show = nightShow(box);
+      this.extras.push(show.sparks, show.cone);
+      this.moving.push(t => show.pose(t, t > 0 && this.vision === EYES));
+    }
     const moving = [...b.wheels, ...b.vista.moving];
     if (moving.length) {
       const material = lit(new MeshLambertMaterial({ vertexColors: true }));
+      const rides = shows.length ? lit(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
       for (const part of moving) {
-        const m = new Mesh(shape(part), material);
+        const kind = part.motion.kind;
+        const m = new Mesh(shape(part), kind === 'ferris' || kind === 'gondola' || kind === 'carousel' || kind === 'train' ? rides : material);
         m.receiveShadow = true;
         this.moving.push(animate(m, part.motion));
         this.extras.push(m);

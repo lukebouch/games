@@ -1,5 +1,5 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
-import { CAP, indexWorld, type Axle, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
+import { CAP, indexWorld, type Mechanism, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
 import type { Surroundings } from './surroundings.ts';
 
@@ -93,7 +93,7 @@ export class Kit {
   readonly waters: Water[] = [];
   readonly lamps: Lamp[] = [];
   readonly flags: Flag[] = [];
-  private axles: Axle[] = [];
+  private axles: Mechanism[] = [];
   readonly spawns: Spawn[] = [];
   readonly scattered: Place[] = [];
   readonly bases: Base[] = [];
@@ -472,23 +472,32 @@ export class Kit {
   logs(x: number, z: number, y = this.floor(x, z)) { for (const [i, j] of [[-1, 0], [0, 0], [1, 0], [-0.5, 1], [0.5, 1]]) this.off(5, 0.8, 0.8, j ? '#a97048' : C.trunk, x, y + j * 0.8, z + i * 0.85); }
   cart(x: number, z: number, y = this.floor(x, z)) { this.off(2, 1.4, 1.5, '#6d7280', x, y, z); this.off(1.6, 0.2, 1.1, '#c97a4b', x, y + 1.4, z); this.deco(2.1, 0.14, 1.6, C.yellow, x, y + 1.3, z); }
   cactus(x: number, z: number, y = this.floor(x, z)) { this.off(0.7, 3, 0.7, C.leaf, x, y, z); this.off(1.6, 0.5, 0.5, C.leaf, x + 0.5, y + 1.3, z); this.off(0.5, 1.2, 0.48, C.leaf2, x + 1.1, y + 1.6, z); }
+  /** Only the decorations drawn inside this group follow its pivot. */
+  moving(axle: Mechanism, draw: () => void) {
+    const start = this.boxes.length;
+    this.axles.push(axle);
+    draw();
+    for (let i = start; i < this.boxes.length; i++) {
+      if (!this.boxes[i].deco) throw new Error('Moving scenery must be decoration');
+      this.boxes[i].axle = axle;
+    }
+  }
   /** Decoration: a mill wheel against an east or west wall. y is the middle. */
   wheel(x: number, y: number, z: number, r = 2.2, n = 8) {
-    const axle = { x, y, z, yaw: 0, r }, start = this.boxes.length;
-    this.axles.push(axle);
-    // Each paddle bridges two timber rims. The long edges of the rims meet at the next spoke.
-    const rim = r * 0.88, length = 2 * rim * Math.tan(Math.PI / n);
-    for (let i = 0; i < n; i++) {
-      const a = i * Math.PI * 2 / n, dy = Math.sin(a), dz = Math.cos(a);
-      this.deco(1, 0.15, r * 0.27, C.wood, x, y + dy * r - 0.075, z + dz * r, { rx: -a });
-      for (const side of [-1, 1]) {
-        const u = x + side * 0.45;
-        this.deco(0.16, length + 0.04, 0.2, C.trunk, u, y + dy * rim - length / 2 - 0.02, z + dz * rim, { rx: -a });
-        this.deco(0.13, 0.14, rim, C.dark, u, y + dy * rim / 2 - 0.07, z + dz * rim / 2, { rx: -a });
+    this.moving({ kind: 'wheel', x, y, z, yaw: 0, r }, () => {
+      // Each paddle bridges two timber rims. The long edges of the rims meet at the next spoke.
+      const rim = r * 0.88, length = 2 * rim * Math.tan(Math.PI / n);
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n, dy = Math.sin(a), dz = Math.cos(a);
+        this.deco(1, 0.15, r * 0.27, C.wood, x, y + dy * r - 0.075, z + dz * r, { rx: -a });
+        for (const side of [-1, 1]) {
+          const u = x + side * 0.45;
+          this.deco(0.16, length + 0.04, 0.2, C.trunk, u, y + dy * rim - length / 2 - 0.02, z + dz * rim, { rx: -a });
+          this.deco(0.13, 0.14, rim, C.dark, u, y + dy * rim / 2 - 0.07, z + dz * rim / 2, { rx: -a });
+        }
       }
-    }
-    this.deco(1.18, 0.5, 0.5, C.dark, x, y - 0.25, z);
-    for (const b of this.boxes.slice(start)) b.axle = axle;
+      this.deco(1.18, 0.5, 0.5, C.dark, x, y - 0.25, z);
+    });
   }
   lamp(x: number, y: number, z: number, i = 9) { this.deco(0.4, 0.2, 0.4, '#fff0b0', x, y, z, { glow: true }); this.lamps.push({ x, y: y - 0.3, z, i }); }
   /** A lantern hanging in the air, its light in the middle. It hangs there by day too, but gives no light. */

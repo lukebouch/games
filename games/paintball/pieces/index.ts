@@ -7,4 +7,6 @@ import './underground.ts';
 import './city.ts';
 import './harbour.ts';
 import './islands.ts';
+import './park.ts';
+import './rides.ts';
 export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';

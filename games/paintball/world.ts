@@ -3,6 +3,15 @@ import type { Surroundings } from './surroundings.ts';
 
 /** Pivot and radius of a decorative water wheel. */
 export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
+export type TrackPoint = [x: number, y: number, z: number];
+/** Samples at equal distances, with the time the lead car reaches each one. */
+export type Track = { points: TrackPoint[]; times: number[]; step: number };
+export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & (
+  | { kind: 'ferris' }
+  | { kind: 'gondola'; r: number; angle: number }
+  | { kind: 'carousel'; bob: number }
+  | { kind: 'train'; track: Track; offset: number }
+));
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = {
   x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
@@ -18,9 +27,9 @@ export type Box = {
   /** Drawn at full brightness. */
   glow?: boolean;
   /** Visual details only. A wheel's moving parts share one axle. */
-  axle?: Axle;
+  axle?: Mechanism;
   breeze?: number;
-  emit?: 'smoke' | 'embers' | 'leaves';
+  emit?: 'smoke' | 'embers' | 'leaves' | 'show' | 'spray';
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };

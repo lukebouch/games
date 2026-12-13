@@ -25,7 +25,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 
 The playable buildings and props in `pieces` are shared across maps. For scenery, mix the shared features in `../surroundings.ts` with models defined in this level. The browser draws them with `../land.ts`. Scenery has no collision or navigation.
 
-Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. Where `water` is at least -1, creeks that cross the fence continue automatically.
+Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. On a `coast`, set `island` to true to surround the field with sea on every side. Where `water` is at least -1, creeks that cross the fence continue automatically.
 
 Edit `features` in the same coordinates as the playable pieces. A road or river takes a `course` of absolute `[x,z]` points. Other features take an `x` and `z` and can be turned in quarter turns. If you resize a level, move its scenery to clear the new fence.
 

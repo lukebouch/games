@@ -356,6 +356,7 @@ export class Country {
       case 'canyon': { const n = fbm(x / 120, z / 120, s) - 0.06 + 0.2 * smooth(60, 340, D), e = smooth(40, 120, D); return k * e * (smooth(0.54, 0.56, n) * 10 + smooth(0.60, 0.62, n) * 15 + smooth(0.67, 0.69, n) * 18 + smooth(0.74, 0.76, n) * 20) + smooth(8, 40, D) * 2.6 * noise(x / 24, z / 24, s + 3); }
       case 'city': return 0;
       case 'coast': {
+        if (this.ground.island) return -16 * smooth(6 + 10 * noise(x / 23, z / 23, s), 39, D);
         const north = smooth(0.15, 0.95, -z / (Math.hypot(x, z) || 1)), shore = D - (16 + 48 * noise(x / 75, z / 75, s + 2) + 22 * noise(x / 23, z / 23, s) + north * 330);
         if (shore > 0) return -smooth(0, 46, shore) * 16 - 0.4;
         return -0.4 + smooth(0, 14, -shore) * 0.4 + k * (0.12 + 0.88 * north) * smooth(8, 70, D) * smooth(6, 70, -shore) * (24 * fbm(x / 80, z / 80, s + 4) - 2 + north * smooth(140, 360, D) * 70 * ridged(x / 160, z / 160, s + 8));

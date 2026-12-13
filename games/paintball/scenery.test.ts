@@ -58,3 +58,35 @@ test('Alpine Pass cabins shuttle on separate cables without running through the 
     assert.equal(Math.sign(delta), Math.sign(c.z - centre));
   }
 });
+
+test('Adventure Island rides loop, with level gondolas and clear tracks above the paths', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));
+  const { wheels } = finish(bake(w, true));
+  assert.ok(w.grid.ids.every(i => !w.boxes[i].axle));
+  const wheel = wheels.find(p => p.motion.kind === 'ferris')!.motion;
+  const cabins = wheels.filter(p => p.motion.kind === 'gondola');
+  assert.equal(cabins.length, 16);
+  for (const part of cabins) {
+    const at = bounds(part), size = at(0).getSize(new Vector3());
+    for (const t of [0, 9, 21, 33, 48]) {
+      const box = at(t), centre = box.getCenter(new Vector3());
+      assert.ok(size.distanceTo(box.getSize(new Vector3())) < 0.001);
+      assert.ok(Math.abs(Math.hypot(centre.x - wheel.x, box.max.y - wheel.y) - 25) < 0.01);
+      assert.ok(box.min.y > 4);
+    }
+  }
+  const engines = wheels.filter(p => p.motion.kind === 'train' && !p.motion.offset);
+  assert.equal(engines.length, 2);
+  for (const engine of engines) {
+    const m = engine.motion;
+    if (m.kind !== 'train') throw new Error('Missing train');
+    const at = bounds(engine), { times, points } = m.track;
+    assert.deepEqual(at(0), at(times.at(-1)!));
+    for (const [i, [x, y, z]] of points.entries()) {
+      const box = at(times[i]);
+      assert.ok(box.min.y > 5 && box.min.x < x && box.max.x > x && box.min.z < z && box.max.z > z);
+      // The car body and roof need headroom even inside the mountain.
+      assert.ok(!w.boxes.some(b => !b.deco && b.x0 < x + 1.4 && b.x1 > x - 1.4 && b.z0 < z + 1.4 && b.z1 > z - 1.4 && b.y0 < y + 3 && b.y1 > y + 1.5));
+    }
+  }
+});

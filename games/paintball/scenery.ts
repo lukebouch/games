@@ -1,5 +1,5 @@
 // Decorations have a local clock. They never feed positions back into the world.
-import { Vector3, type Mesh } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Axle, Box, World } from './world.ts';
 import { hash } from './land.ts';
 import type { Rig } from './rig.ts';
@@ -10,10 +10,40 @@ export function animate(mesh: Mesh, m: Motion) {
   const { x, y, z, yaw } = m, phase = x * 0.13 + z * 0.21;
   const along = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const across = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const up = new Vector3(0, 1, 0), tilt = new Quaternion();
   mesh.geometry.translate(-x, -y, -z);
   return (t: number) => {
     mesh.position.set(x, y, z);
     switch (m.kind) {
+      case 'ferris': mesh.quaternion.setFromAxisAngle(across, 0.115 * t); break;
+      case 'gondola': {
+        const a = m.angle + 0.115 * t;
+        mesh.position.addScaledVector(along, m.r * (Math.cos(a) - Math.cos(m.angle)));
+        mesh.position.y += m.r * (Math.sin(a) - Math.sin(m.angle));
+        break;
+      }
+      case 'carousel':
+        mesh.quaternion.setFromAxisAngle(up, t * 0.4);
+        mesh.position.y += m.bob * 0.46 * Math.sin(2.4 * t);
+        break;
+      case 'train': {
+        const { times, points, step } = m.track, n = points.length, time = t % times[n];
+        let i = 0, hi = n;
+        while (hi - i > 1) {
+          const mid = (hi + i) >> 1;
+          if (times[mid] > time) hi = mid; else i = mid;
+        }
+        const u = i + (time - times[i]) / (times[i + 1] - times[i]) - m.offset / step + n;
+        const j = Math.floor(u), f = u - j;
+        const prev = points[(j - 1) % n], a = points[j % n], b = points[(j + 1) % n], next = points[(j + 2) % n];
+        const tangent = (axis: number) => (b[axis] - prev[axis]) * (1 - f) + (next[axis] - a[axis]) * f;
+        const dx = tangent(0), dy = tangent(1), dz = tangent(2);
+        mesh.position.addScaledVector(along, a[0] + (b[0] - a[0]) * f - points[0][0] + m.offset);
+        mesh.position.addScaledVector(across, a[2] + (b[2] - a[2]) * f - points[0][2]);
+        mesh.position.y += a[1] + (b[1] - a[1]) * f - points[0][1];
+        mesh.quaternion.setFromAxisAngle(up, Math.atan2(-dz, dx)).multiply(tilt.setFromAxisAngle(across, Math.atan2(dy, Math.hypot(dx, dz))));
+        break;
+      }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;
       case 'sails': mesh.quaternion.setFromAxisAngle(across, -0.26 * t); break;
       case 'boat':
@@ -58,6 +88,7 @@ const sky = [0, 0, 0, 1] as const;
 /** Only the nearby trees shed leaves. At night a few fireflies take their place. */
 export class Outdoors {
   private trees: { x: number; y: number; z: number; floor: number; seed: number }[] = [];
+  private jets: Box[] = [];
   private plumes: Box[] = [];
   private races: Axle[] = [];
   constructor(w: World, wheels: Moving[]) {
@@ -69,6 +100,8 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
+      if (b.emit === 'show') continue;
+      if (b.emit === 'spray') { this.jets.push(b); continue; }
       if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       this.trees.push({ x, y: b.y0, z, floor: b.y0 - 4.8 * (b.x1 - b.x0), seed: hash(Math.round(x * 10), Math.round(z * 10), 8) });
@@ -103,6 +136,14 @@ export class Outdoors {
       }
     }
     batch.light = glow;
+    for (const b of this.jets) {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+      if (Math.hypot(x - eye.x, z - eye.z) > 65) continue;
+      for (let i = 0; i < 48; i++) {
+        const a = i * Math.PI / 4, u = (t * 0.78 + i / 48) % 1, radius = 0.2 + 4.5 * u;
+        r.reset().box(0.17, 0.26, 0.17, i % 2 ? '#aafaff' : '#55dfff', x + radius * Math.cos(a), b.y1 + u * (9 - 14 * u), z + radius * Math.sin(a));
+      }
+    }
     for (const b of this.plumes) {
       const x = (b.x0 + b.x1) / 2, y = b.y1, z = (b.z0 + b.z1) / 2;
       if (b.emit === 'smoke') {
@@ -124,4 +165,41 @@ export class Outdoors {
       }
     }
   }
+}
+
+/** Beams fade into the sky. One buffer holds each shell and its trailing sparks, with no extra scene lights. */
+export function nightShow(b: Box) {
+  const x = (b.x0 + b.x1) / 2, y = b.y1, z = (b.z0 + b.z1) / 2;
+  const haze = new CylinderGeometry(4, 0.28, 68, 10, 1, true).translate(0, 34, 0);
+  const v = haze.getAttribute('position'), tint = new Float32Array(v.count * 3);
+  for (let i = 0; i < v.count; i++) if (v.getY(i) < 1) tint.fill(1, 3 * i, 3 * i + 3);
+  haze.setAttribute('color', new BufferAttribute(tint, 3));
+  const add = { vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false };
+  const cone = new Mesh(haze, new MeshBasicMaterial({ ...add, color: x > 0 ? '#76ddff' : '#ffa6e2', opacity: 0.14, side: DoubleSide }));
+  cone.position.set(x, y, z);
+  const g = new BufferGeometry(), pos = new BufferAttribute(new Float32Array(72 * 3 * 3), 3), col = new BufferAttribute(new Float32Array(pos.array.length), 3);
+  g.setAttribute('position', pos); g.setAttribute('color', col);
+  const sparks = new Points(g, new PointsMaterial({ ...add, size: 0.88 })), c = new Color();
+  sparks.position.set(x, y + 42, z);
+  sparks.frustumCulled = false;
+  const phase = Math.abs(x * 0.73 + z * 0.38);
+  return { cone, sparks, pose(t: number, visible: boolean) {
+    cone.visible = sparks.visible = visible;
+    if (!visible) return;
+    cone.rotation.set(0.34 * Math.cos(t * 0.39 + phase), 0, 0.53 * Math.sin(t * 0.65 + phase));
+    cone.updateMatrix();
+    const time = (t + phase) / 6, burst = Math.floor(time), age = (time - burst) * 6;
+    if (age > 2.45) { sparks.visible = false; return; }
+    c.set(['#ff437b', '#64fff5', '#ffc542', '#a582ff', '#83ff58'][burst % 5]);
+    for (let i = 0; i < 72; i++) {
+      const a = i * 2.4 + burst, h = (i + 0.5) / 36 - 1, r = Math.sqrt(1 - h * h);
+      for (let j = 0; j < 3; j++) {
+        const u = Math.max(0, age - 0.07 * j), d = 18 * (1 - Math.exp(-1.6 * u)), at = i * 3 + j;
+        const light = (1 - u / 2.5) * (j ? 0.55 / j : 2.2) * (0.85 + 0.15 * Math.cos(i * 8 + t * 13));
+        pos.setXYZ(at, d * r * Math.cos(a), d * h - 3.2 * u * u, d * r * Math.sin(a));
+        col.setXYZ(at, light * c.r, light * c.g, light * c.b);
+      }
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  } };
 }

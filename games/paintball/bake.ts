@@ -1,12 +1,12 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
-import { BEDROCK, CAP, cast, groundAt, type Axle, type Box, type Hit, type World } from './world.ts';
+import { BEDROCK, CAP, cast, groundAt, type Mechanism, type Box, type Hit, type World } from './world.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
 import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** World-space pivot and local axis of a moving decoration. */
-export type Motion = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number }));
+export type Motion = Mechanism | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number }));
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
 export type Moving = Baked & { motion: Motion };
@@ -423,8 +423,9 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     side(2, b.y1, b.x0, b.z0, b.x1, b.z1); side(3, b.y0, b.x0, b.z0, b.x1, b.z1);
     side(4, b.z1, b.x0, b.y0, b.x1, b.y1); side(5, b.z0, b.x0, b.y0, b.x1, b.y1);
   };
+  const rideLight = w.lamps.some(l => l.night) ? pack(0.66, 0.66, 0.66, 1) : DAY;
   const turned = (b: Box) => {
-    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : DAY;
+    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' ? rideLight : DAY;
     solid(b, -1, flat, false);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {
@@ -686,7 +687,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     emitTerrainWalls(topColors);
     yield 0.3;
   }
-  const boxes = w.boxes, fixed = out, wheels = new Map<Axle, MeshOut>();
+  const boxes = w.boxes, fixed = out, wheels = new Map<Mechanism, MeshOut>();
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
     if (b.axle) {
@@ -712,5 +713,5 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   if (!country) for (const [x0, z0, x1, z1] of [[-M, -M, M, -hd], [-M, hd, M, M], [-M, -hd, -hw, hd], [hw, -hd, M, hd]]) face(2, 0, x0, z0, x1, z1, g, DAY, -1, false, 400);
   if (!country) for (const t of w.backdrop.trees) { const k = t.k; add(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', t.x, 0, t.z); add(3 * k, 1.6 * k, 3 * k, '#3f9148', t.x, 2 * k, t.z); add(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', t.x, 3.5 * k, t.z); add(k, 0.8 * k, k, '#66bd5c', t.x, 4.8 * k, t.z); }
   const res = out.done();
-  return { ...res, wheels: Array.from(wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: { kind: 'wheel', ...pivot } })), vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
+  return { ...res, wheels: Array.from(wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: pivot })), vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
 }

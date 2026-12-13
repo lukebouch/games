@@ -46,7 +46,16 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   await expect(saver).not.toBeChecked({ timeout: 30_000 });
   const sharp = () => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
   await expect.poll(sharp).toBeCloseTo(1.75, 1);
+  const lighting = menu.getByRole('combobox', { name: 'Lighting' });
+  await expect(lighting).toHaveValue('Auto');
+  await lighting.selectOption('High');
+  expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"High"');
   await saver.check();
+  await expect(lighting).toBeDisabled();
+  await expect(lighting).toHaveValue('Low');
   await expect.poll(sharp).toBeCloseTo(1, 1);
   expect(await g.page.evaluate(() => localStorage.getItem('battery-saver'))).toBe('true');
+  await saver.uncheck();
+  await expect(lighting).toBeEnabled();
+  await expect(lighting).toHaveValue('High');
 });

@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, SUN, type Baked, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, TEAM_COLORS } from './rules.ts';
@@ -9,6 +9,7 @@ import { Rig, type Frame } from './rig.ts';
 import { cast, groundAt, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
+import { lighting, Quality } from './lighting.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
 type Light = readonly [number, number, number, number] | Float32Array;
@@ -18,7 +19,13 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. */
-const seen = { sun: { value: new Vector3(...SUN) }, vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true } };
+const seen = {
+  drift: { value: 0 }, glow: { value: 0 }, detail: { value: 0 }, sunColour: { value: new Color() },
+  // Two metres towards the sun, in the orthographic shadow map's depth units.
+  lift: { value: 0 },
+  sun: { value: new Vector3(...SUN) },
+  vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true },
+};
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. With `bounce`, sunlight thrown back off what is near as well, baked with the map. */
@@ -28,12 +35,17 @@ function lit(m: MeshLambertMaterial, bounce = false) {
     const common = `#include <common>
 varying vec4 vLight;
 varying float vSun;
+uniform vec3 sun;
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+varying vec3 vEyeShadow;
+#endif
 #ifdef BOUNCE
 varying vec3 vBounce;
 #endif
 uniform bool day;`;
-    s.uniforms.sun = seen.sun;
-    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\nuniform vec3 sun;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
+    s.uniforms.sun = seen.sun; s.uniforms.drift = seen.drift; s.uniforms.detail = seen.detail;
+    s.uniforms.sunColour = seen.sunColour; s.uniforms.lift = seen.lift;
+    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\nuniform float drift;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
 #ifdef BOUNCE
@@ -41,22 +53,69 @@ vBounce = bounce.rgb;
 #endif
 vSun = 1.0;
 #ifdef USE_SHADOWMAP
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+    vEyeShadow = (directionalShadowMatrix[0] * vec4(cameraPosition, 1.0)).xyz;
+  #endif
   // Broad patches of cloud shade. Project along the sunlight so they continue up walls.
   if (day) {
-    vec2 p = worldPosition.xz - worldPosition.y * sun.xz / sun.y;
+    vec2 p = worldPosition.xz - worldPosition.y * sun.xz / sun.y - drift * vec2(0.55, 0.24);
     float cloud = sin(dot(p, vec2(0.19, 0.12))) + sin(dot(p, vec2(0.09, -0.23))) + 0.5 * sin(dot(p, vec2(0.41, 0.24)));
     vSun = 1.08 - 0.45 * smoothstep(0.1, 2.1, cloud);
   }
 #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist, detail, lift;\nuniform vec3 sunColour;')
+      // A second, wider test two metres above the receiver detects distant
+      // blockers. Keep the shadow tight at the foot of a wall.
+      .replace('#include <lights_fragment_begin>', `
+float spread = 1.0;
+#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (detail > 0.0 && receiveShadow) {
+    vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
+    float skyAccess = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1.0, 0.0, 2.6, above);
+    spread += detail * (1.0 - skyAccess) * 0.95;
+  }
+#endif
+${ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowRadius,', 'directionalLightShadow.shadowRadius * spread,')}`)
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
-      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
+      .replace('#include <aomap_fragment>', `// A little more contrast where nearby walls cut off the sky. Keep indoor lamps bright.
+float ambient = vLight.a;
+#ifdef BOUNCE
+if (day) ambient *= mix(0.75, 1.0, smoothstep(0.15, 0.95, ambient));
+#endif
+reflectedLight.indirectDiffuse *= ambient;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
 reflectedLight.directDiffuse *= vSun * (0.38 + 0.62 * min(1.0, vLight.a * 1.15));
 #ifdef BOUNCE
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
 #endif`)
+      .replace('#include <opaque_fragment>', `if (day) {
+  // Give midtones a little more of this map's sunlight, preserving neutral whites.
+  outgoingLight *= 1.0 + (sunColour - dot(sunColour, vec3(0.3333))) * 0.09 * (1.0 - min(outgoingLight, 1.0));
+  // Roll off sunlit highlights without bleaching the colours of the map.
+  vec3 bright = max(outgoingLight - 0.72, 0.0);
+  outgoingLight += bright / (1.0 + 1.6 * bright) - bright;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
+    // Integrate sunlit air between the eye and the visible surface only.
+    // Sampling the cached sun depth keeps shafts behind walls and out of tunnels.
+    if (detail > 0.0 && receiveShadow) {
+      float distanceToEye = length(vViewPosition);
+      float facing = dot(-vViewPosition, mat3(viewMatrix) * sun) / max(0.01, distanceToEye);
+      float amount = smoothstep(0.25, 0.98, facing) * smoothstep(1.0, 24.0, distanceToEye);
+      if (amount > 0.0) {
+        vec3 travel = (vDirectionalShadowCoord[0].xyz - vEyeShadow) * min(1.0, 24.0 / distanceToEye);
+        float jitter = interleavedGradientNoise(gl_FragCoord.xy);
+        float litAir = 0.0;
+        for (int i = 0; i < 10; i++) {
+          vec3 p = vEyeShadow + travel * ((float(i) + jitter) * 0.1);
+          litAir += texture(directionalShadowMap[0], p);
+        }
+        outgoingLight += sunColour * (0.0065 * litAir * detail * amount);
+      }
+    }
+  #endif
+}
+#include <opaque_fragment>`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
 #ifdef USE_FOG
   // A little blue air between successive rows of cover. Leave the first few metres clear.
@@ -346,7 +405,7 @@ function skyDome(high: string, horizon: Color, night: boolean) {
     side: BackSide, depthWrite: false,
     uniforms: {
       high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, east: { value: east }, night: { value: night },
+      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -354,7 +413,8 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: `varying vec3 ray;
-uniform vec3 high, horizon, sun, east;
+uniform vec3 high, horizon, sun, east, sunlight;
+uniform float bloom;
 uniform bool night;
 void main() {
   vec3 dir = normalize(ray);
@@ -365,6 +425,7 @@ void main() {
   if (d < 0.6) {
     float glow = (1.0 - smoothstep(0.0, 0.6, d)) / (1.0 + 42.0 * d);
     sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.03, 0.75, 0.15)) * glow;
+    if (!night) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d));
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
     float size = night ? 0.039 : 0.063;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
@@ -387,17 +448,30 @@ function halos(w: World, night: boolean) {
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   const m = new PointsMaterial({ color: '#ffb04e', size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
   m.onBeforeCompile = s => {
-    s.uniforms.vision = seen.vision;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float strength;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
+    s.uniforms.vision = seen.vision; s.uniforms.bloom = seen.glow;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float bloom;')
+      .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>
+gl_PointSize *= 1.0 + 0.8 * bloom;
 float d = -mvPosition.z;
 strength = smoothstep(0.3, 1.0, d) * (1.0 - smoothstep(18.0, 55.0, d));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float vision;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float vision, bloom;')
       .replace('#include <opaque_fragment>', `float falloff = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0);
-diffuseColor.a *= strength * falloff * falloff * (1.0 - step(0.5, vision));
+float core = max(0.0, 1.0 - (1.0 - falloff) * (1.0 + 0.8 * bloom));
+diffuseColor.a *= strength * (core * core + 0.45 * bloom * falloff * falloff) * (1.0 - step(0.5, vision));
 #include <opaque_fragment>`);
   };
   return new Points(g, m);
+}
+
+/** Feather a single instanced footprint, strongest just under the feet. */
+function contact() {
+  const m = new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'varying vec2 footprint;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfootprint = position.xz * 2.0;');
+    s.fragmentShader = 'varying vec2 footprint;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a *= 1.0 - smoothstep(0.03, 1.0, dot(footprint, footprint));
+#include <opaque_fragment>`);
+  };
+  return m;
 }
 
 export class Field {
@@ -429,8 +503,10 @@ export class Field {
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
   private deco: (x: number, z: number) => Box[] = () => [];
-  private ratio = 1; private top = 0;
-  private w = 0; private h = 0; private slow = 0;
+  lighting = lighting.get();
+  private quality = new Quality();
+  private ratio = 1;
+  private w = 0; private h = 0;
   lost = false;
 
   /** Throws if there is no WebGL to draw with. */
@@ -451,7 +527,7 @@ export class Field {
     this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
     // Up to 56, midway through a reload.
     this.hands = new Boxes(120, lit(new MeshLambertMaterial()));
-    this.shades = new Boxes(40, new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    this.shades = new Boxes(40, contact());
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 2;
     this.scene.add(this.things.mesh, this.shades.mesh, this.ghosts.mesh);
     this.wall.visible = false; this.wall.renderOrder = 1; this.scene.add(this.wall);
@@ -468,6 +544,8 @@ export class Field {
     this.land = (isLarge(w) ? patches(g, b) : [g]).map(p => new Mesh(p, stuff));
     for (const m of this.land) { m.castShadow = m.receiveShadow = true; m.frustumCulled = isLarge(w); this.scene.add(m); }
     const p = w.palette;
+    seen.drift.value = seen.glow.value = seen.detail.value = 0;
+    seen.sunColour.value.set(p.sun);
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night;
     this.scene.background = new Color(p.sky); this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : w.backdrop.land ? new Fog(p.fog, 110 - mist * 24, 1050 - mist * 260) : new Fog(p.fog, 60, 190);
@@ -485,6 +563,7 @@ export class Field {
     this.sun.shadow.normalBias = Math.max(0.04, 2.4 * r / this.sun.shadow.mapSize.x);
     this.sun.position.set(SUN[0] * (r + 35), SUN[1] * (r + 35), SUN[2] * (r + 35));
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 2 * r + 80; c.updateProjectionMatrix();
+    seen.lift.value = 2 / (c.far - c.near);
     for (const q of w.bases) {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
       m.position.set((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2); this.extras.push(m);
@@ -611,12 +690,20 @@ export class Field {
   private sunshine = 1;
   render(dt: number, showHands: boolean, width: number, height: number) {
     if (this.lost || !this.world || !width || !height) return;
-    // The battery saver draws a pixel for each of the screen's points, a third as many as on a sharp screen otherwise.
-    const top = saving() ? 1 : 1.75;
-    if (top !== this.top) { this.top = top; this.ratio = Math.min(devicePixelRatio || 1, top); this.w = 0; }
-    this.pace(dt);
+    const q = this.quality, saver = saving();
+    q.frame(dt, this.lighting, saver, devicePixelRatio || 1);
+    if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
+    // Ease in without recompiling materials. Drop the extra shadow samples immediately on slow frames.
+    const step = Math.min(1, dt * 5);
+    seen.glow.value = saver ? 0 : seen.glow.value + ((q.level === 'Low' ? 0 : 1) - seen.glow.value) * step;
+    const high = q.level === 'High' && !this.night;
+    seen.detail.value = high ? seen.detail.value + (1 - seen.detail.value) * step : 0;
+    this.sun.shadow.radius = 1.25 + 0.3 * seen.glow.value;
     this.paint.elapsed.value += dt;
-    if (!still()) this.time.value = (this.time.value + dt) % 6400;
+    if (!still()) {
+      this.time.value = (this.time.value + dt) % 6400;
+      if (!saver && !this.night) seen.drift.value += dt;
+    }
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = width < height ? 74 : 62; this.nearCam.updateProjectionMatrix(); }
     this.cam.updateProjectionMatrix();
     seen.grain.value = still() ? 0 : Math.floor(performance.now() / 50) % 97;
@@ -645,15 +732,9 @@ export class Field {
     const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
-  /** Fewer pixels if this machine can't keep up. */
-  private pace(dt: number) {
-    // The battery saver means to draw half as often, so that is no sign of a slow machine.
-    if (dt > (saving() ? 1 / 20 : 1 / 40)) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * 0.7);
-    if (this.slow > 1.5 && this.ratio > 0.6) { this.slow = 0; this.ratio = Math.max(0.6, this.ratio * 0.8); this.w = 0; }
-  }
   /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */
   get stage() { return this.scene; }
-  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio }; }
+  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level }; }
   dispose() {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();

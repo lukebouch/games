@@ -57,13 +57,13 @@ export function sniper(r: Rig, c: string, ammo?: number) {
   r.box(0.12, 0.12, 0.01, lens, 0, 0.22, -0.385).box(0.16, 0.16, 0.14, ink, 0, 0.22, -0.31).box(0.1, 0.1, 0.5, ink, 0, 0.22, 0).box(0.14, 0.14, 0.1, ink, 0, 0.22, 0.27).box(0.1, 0.1, 0.01, lens, 0, 0.22, 0.322);
   r.box(0.08, 0.07, 0.4, ink, 0, 0.03, 0.54).box(0.05, 0.05, 0.34, STEEL, 0, -0.14, 0.58).box(0.1, 0.28, 0.05, ink, 0, -0.04, 0.76);
 }
-/** A light marker: a short barrel, a slide in their colour and a stick feed of ten balls along its top, five pairs. */
+/** A light marker: a short barrel, a slide in their colour and a stick feed along its top, five pairs. Of its fifteen balls up to ten show. */
 export function pistol(r: Rig, c: string, ammo?: number) {
   r.box(0.1, 0.1, 0.1, c, 0, 0.03, -0.5).box(0.07, 0.07, 0.3, STEEL, 0, 0.03, -0.32);
   r.box(0.13, 0.15, 0.42, ink, 0, 0.01, -0.02).box(0.14, 0.04, 0.3, c, 0, 0.07, -0.06).box(0.03, 0.03, 0.16, ink, 0, -0.13, 0.01);
   handle(r); r.box(0.03, 0.1, 0.4, ink, 0.075, 0.13, -0.02);
   if (ammo === undefined) r.box(0.12, 0.07, 0.34, c, 0, 0.13, -0.02);
-  else for (let i = 0; i < Math.min(10, ammo); i++) r.box(0.06, 0.07, 0.06, (i * 3 + (i >> 1)) % 3 ? c : tint(c, 1.24), (i % 2 - 0.5) * 0.065, 0.13, Math.floor(i / 2) * 0.07 - 0.16);
+  else for (let i = 0, n = Math.ceil(Math.min(15, ammo) * 10 / 15); i < n; i++) r.box(0.06, 0.07, 0.06, (i * 3 + (i >> 1)) % 3 ? c : tint(c, 1.24), (i % 2 - 0.5) * 0.065, 0.13, Math.floor(i / 2) * 0.07 - 0.16);
   r.box(0.03, 0.1, 0.4, ink, -0.075, 0.13, -0.02).box(0.15, 0.1, 0.03, ink, 0, 0.13, 0.19);
 }
 /** A heavy marker: a long barrel in a vented jacket, a second grip ahead, and a big box hopper on top. Of its sixty balls up to twenty-four show, in two layers of twelve. */

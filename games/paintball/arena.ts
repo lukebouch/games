@@ -38,7 +38,6 @@ import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { save, saving } from '../../kit/canvas/battery.ts';
-import { FRAME_CAPS, capName, frameCap, setFrameCap, type FrameCap } from '../../kit/canvas/frames.ts';
 import type { Input as Sent } from './wire.ts';
 import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
@@ -116,10 +115,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
           value: saver ? 'Low' : quality, disabled: saver, title: saver ? 'Battery saver uses low lighting' : 'Auto adjusts lighting to keep play smooth',
           onChange: (e: Event) => { field.lighting = (e.currentTarget as HTMLSelectElement).value as Lighting; lighting.set(field.lighting); cover(); },
         }, LIGHTING.map(value => h('option', { value }, value)))),
-        h('label', { class: 'pb-lighting' }, 'Frame rate', h('select', {
-          value: saver ? '30' : String(frameCap()), disabled: saver, title: saver ? 'Battery saver draws 30 frames a second' : 'The most frames drawn each second, in every game on this device',
-          onChange: (e: Event) => { setFrameCap(+(e.currentTarget as HTMLSelectElement).value as FrameCap); cover(); },
-        }, saver && h('option', { value: '30' }, '30 FPS'), FRAME_CAPS.map(c => h('option', { value: String(c) }, capName(c))))),
         h('label', { class: 'tick', title: 'Fewer frames and pixels, in every game on this device' }, h('input', { type: 'checkbox', checked: saver, onChange: (e: Event) => { save((e.currentTarget as HTMLInputElement).checked); cover(); } }), 'Battery saver'),
         h('div', { class: 'pb-keys' },
           h('h3', null, 'Controls'),

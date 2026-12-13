@@ -32,7 +32,7 @@ import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
-import { frameGap } from '../../kit/canvas/frames.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
 catchAll();
@@ -177,16 +177,13 @@ if (onTv()) {
   joinScreen(s);
 }
 
-/** Frames are drawn no more often than the chosen cap, 60 a second unless changed, as more spends a laptop's battery for little anyone sees.
- * `due` moves on by whole gaps, so a screen whose refreshes don't divide evenly into the cap still averages it. The battery saver draws about 30. */
-let last = performance.now(), owed = 0, due = 0;
+/** Screens faster than 90 Hz are drawn on every other refresh or so, as more than about 60 a second spends a laptop's battery for little anyone sees. The battery saver draws about 30. */
+const SOONEST = 10, SAVING = 25;
+let last = performance.now(), owed = 0;
 const menus = contain(), pictures = contain();
 function frame(ms: number) {
   requestAnimationFrame(frame); // first, so that nothing below can be the end of them
-  const gap = frameGap();
-  // A fifth of a gap early still counts, as refreshes don't come exactly on time.
-  if (gap && ms >= last && ms < due - gap * 0.2) return;
-  due = (Math.abs(ms - due) > gap ? ms : due) + gap;
+  if (ms - last < (saving() ? SAVING : SOONEST) && ms >= last) return;
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
   countFrame(ms);

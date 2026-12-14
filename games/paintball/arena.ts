@@ -16,7 +16,9 @@ import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grena
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
-import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
+import { Field } from './scene.ts';
+import { EYES, HOT, SCOPE, THERMAL } from './shading.ts';
+import type { Beam } from './beams.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';

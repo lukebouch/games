@@ -134,18 +134,25 @@ for i,chord in enumerate(changes):
         for j,n in enumerate([69,66,62] if i%8==3 else [62,66,69]):
             note(valley,b+2+j*.5,n,1.1,'zither',.55,.18,2 if j==2 and n==69 else 0)
 
-    for t,j in ([(0,0),(2.5,1)] if slow else [(0,0),(1.55,1),(2.5,0),(3.55,1)]):
-        note(train,b+t,chord[j],1 if j==0 else .39,'bass',.81 if j==0 else .55)
-    for t in ([0,2] if slow else [0,1,2,3]):
-        strike(train,b+t,74,.34 if t%2 else .21,-.32)
-        strike(train,b+t+.28,69,.19,.32)
-        if t%2==0:
-            strike(train,b+t,47,.48)
-    for t,n,d in melody[i]:
+    # The wheels coast to a stop. Let the valley ring for one bar before
+    # the clock calls the flute back in. The bass returns on the pickup.
+    if i not in (21,22):
+        for t,j in ([(0,0),(2.5,1)] if slow else [(0,0),(1.55,1),(2.5,0),(3.55,1)]):
+            note(train,b+t,chord[j],1 if j==0 else .39,'bass',.81 if j==0 else .55)
+        for t in ([0,2] if slow else [0,1,2,3]):
+            strike(train,b+t,74,.34 if t%2 else .21,-.32)
+            strike(train,b+t+.28,69,.19,.32)
+            if t%2==0:
+                strike(train,b+t,47,.48)
+    for t,n,d in ([] if i in (0,8,21,46) else melody[i]):
         if d>1.5 and i%3==0:
             note(flute,b+t-.115,n-2,.105,'bamboo',.29,-.1)
         note(flute,b+t,n,d,'bamboo',.7,-.11,3 if d>1 else .8)
 
+    # Leave the last cadence and the first chime to the smaller ensemble.
+    # At the creek the first two zither replies get the same space.
+    if i in (0,21,22,24,26,47):
+        continue
     # The procession swells around the soloist. One side answers the other.
     accents = [0,1.5,2.5,3.5] if slow else [0,1.5,2,2.75,3.5]
     if 24 <= i < 40:
@@ -182,4 +189,4 @@ delay = round(1.5*beat*SR)
 lead[delay:] += .17*flute.b[:-delay,::-1]
 finish(length,'last-bell',[space(valley,.46,3.4),space(train,.19,1.6),lead,
                            space(parade,.35,2.6)],space(ending,.57,4.2),
-       lv=(-27,-25.8,-22.7,-19))
+       lv=(-27,-25.8,-22.7,-20.5))

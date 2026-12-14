@@ -341,3 +341,81 @@ export const lute: Sound = kit => {
     if (last) [-3, -7].forEach((step, j) => pluck(k, at(step), t - 0.03 * (j + 1), 0.12, 2.2));
   }
 };
+
+/** The low root of the map's key, around D3. Without music every note is the same, so the horn has A3 for its root. */
+const lowRoot = (k: Kit) => k.n(3) > k.n(0) ? k.n(0) : k.n(0) / 2;
+/** A note of a scale counted up from its root, in semitones. */
+const step = (scale: readonly number[], note: number) => scale[(note % 7 + 7) % 7] + 12 * Math.floor(note / 7);
+
+/** One clank of a cowbell: a hammered box of sheet iron, so two loud partials a little less than a fifth apart and a dull thud under them, gone in half a second. Each bell is a little sharp or flat of the next. */
+function clank(kit: Kit, t: number, hz: number, vol: number) {
+  const { out, tone, hiss, noise, crunch } = shaped({ ...kit, t }, [[0.003, 1]], ['bandpass', hz * 1.6, 1.1]);
+  tone({ wave: 'p50', from: hz, t, len: between(0.28, 0.4), vol, out });
+  tone({ wave: 'p50', from: hz * 1.48, t, len: between(0.2, 0.3), vol: vol * 0.7, out });
+  tone({ wave: 'triangle', from: hz * 2.63, t, len: 0.09, vol: vol * 0.4, out });
+  tone({ wave: 'sine', from: hz * 0.5, to: hz * 0.42, t, len: 0.07, vol: vol * 0.8, out });
+  hiss(crunch, t, 0.03, vol * 0.9, out, ['bandpass', between(1800, 2600), 900]);
+  hiss(noise, t, 0.05, vol * 0.35, out, ['highpass', 3200]);
+}
+/** Paint on a cowbell. Its note is the key's fifth, a little out either way, as no two bells are tuned alike. */
+export const cowbell: Sound = kit => clank(level(kit, 0.6), kit.t, lowRoot(kit) * 3 * between(0.96, 1.04), 0.22);
+
+/** An alphorn: a long wooden horn, warm and breathy, that scoops up to its note, swells and dies away after a second and a half. `note` is a step of the scale up from the low root, so three horns on 0, 2 and 4 make the key's chord. */
+export const horn = (note: number, scale: readonly number[] = [0, 2, 4, 5, 7, 9, 11]): Sound => kit => {
+  const f = lowRoot(kit) * 2 ** (step(scale, note) / 12), long = between(1.45, 1.6);
+  const { t, out, tone, hiss, noise } = shaped(level(kit, 0.45), [[0.12, 1], [0.5, 0.9], [long - 0.35, 0.75], [long, 0]], ['lowpass', Math.min(2400, f * 5.5), 0.9]);
+  for (const [off, vol] of [[1, 0.2], [1.004, 0.14]]) tone({ wave: 'sawtooth', from: f * off * 0.97, to: f * off, t, len: long, vol, hold: true, vibrato: true, out });
+  tone({ wave: 'triangle', from: f * 0.97, to: f, t, len: long, vol: 0.22, hold: true, out });
+  tone({ wave: 'sine', from: f * 2 * 0.97, to: f * 2, t, len: long * 0.8, vol: 0.06, hold: true, out });
+  hiss(noise, t, 0.35, 0.03, out, ['bandpass', f * 4, 1.5]);
+};
+/** The horn on the root, for anything that has no note. */
+export const alphorn = horn(0);
+
+/** A marmot on watch: two sharp whistles, high in the key, the second a shade lower. */
+export const marmot: Sound = kit => {
+  const { t, out, n, tone } = level(kit, 0.7), top = (n(3) > n(0) ? n(12) : n(0) * 4) * between(0.98, 1.02);
+  for (const [at, f] of [[0, top], [between(0.2, 0.26), top * 0.94]]) {
+    tone({ wave: 'sine', from: f * 0.86, to: f, t: t + at, len: 0.03, vol: 0.18, out });
+    tone({ wave: 'sine', from: f, to: f * 0.9, t: t + at + 0.03, len: 0.11, vol: 0.2, hold: true, out });
+    tone({ wave: 'sine', from: f * 2, to: f * 1.8, t: t + at + 0.03, len: 0.08, vol: 0.03, out });
+  }
+};
+
+/** Cows on the alp, a long way off: a few bells clanking as they graze, each its own note and its own time, dulled by the distance. */
+export const herd: Sound = kit => {
+  const long = between(3.5, 5), k = shaped(kit, [[0.4, 1], [long - 1, 1], [long, 0]], ['lowpass', 1400]), root = lowRoot(kit);
+  for (const [i, f] of [3, 4, 2.5, 2].entries()) for (let at = between(0, 0.8) + i * 0.3; at < long - 0.4; at += between(0.45, 1.3)) {
+    clank(k, k.t + at, root * f * between(0.99, 1.01), between(0.008, 0.016));
+  }
+};
+
+/** An eagle high over the pass: a thin scream that falls from the key's root to its fifth, and its echo off the rock. */
+export const eagle: Sound = kit => {
+  const top = kit.n(3) > kit.n(0) ? kit.n(12) : kit.n(0) * 4;
+  for (const [late, gain] of [[0, 0.11], [0.62, 0.03]]) {
+    const { t, out, tone, hiss, noise } = shaped({ ...kit, t: kit.t + late }, [[0.05, gain], [0.5, gain * 0.8], [0.95, 0]], ['bandpass', top * 0.9, 1.2]);
+    tone({ wave: 'sawtooth', from: top * 1.03, to: top * 0.75, t, len: 0.95, vol: 0.5, hold: true, vibrato: true, out });
+    tone({ wave: 'triangle', from: top * 1.5, to: top * 1.12, t, len: 0.9, vol: 0.25, hold: true, out });
+    hiss(noise, t, 0.9, 0.08, out, ['bandpass', top * 1.1, top * 0.8]);
+  }
+};
+
+/** A tawny owl in the woods at night: a long hoot, a pause, then a quavering one, soft and low in the key. */
+export const owl: Sound = kit => {
+  const f = (kit.n(3) > kit.n(0) ? kit.n(4) : kit.n(0)) * between(0.99, 1.01), pause = between(1, 1.5);
+  for (const [at, len, wobble] of [[0, 0.55, false], [0.55 + pause, 0.2, false], [0.85 + pause, 0.9, true]] as const) {
+    const { t, out, tone } = shaped({ ...kit, t: kit.t + at }, [[len * 0.3, 0.07], [len * 0.7, 0.055], [len, 0]], ['lowpass', f * 3]);
+    tone({ wave: 'sine', from: f * 1.03, to: f * 0.97, t, len, vol: 0.6, hold: true, vibrato: wobble, out });
+    tone({ wave: 'triangle', from: f * 1.03, to: f * 0.97, t, len, vol: 0.15, hold: true, out });
+  }
+};
+
+/** Water falling onto rock: a wide hush with a deep rumble under it. Each one swells in and out over the next, so they run on without a seam. Hissed nearly level, as the wind is. */
+export const falls: Sound = kit => {
+  const { t, out, hiss, noise, crunch } = shaped(kit, [[0.8, 70], [2.6, 70], [3.4, 0]]);
+  hiss(noise, t, 3.4, 0.002, out, ['bandpass', between(1600, 2000), between(1500, 1900)]);
+  hiss(noise, t, 3.4, 0.0028, out, ['lowpass', 700, 650]);
+  hiss(crunch, t, 3.4, 0.0024, out, ['lowpass', 220, 200]);
+  hiss(noise, t, 3.4, 0.001, out, ['highpass', 5000]);
+};

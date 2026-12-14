@@ -100,8 +100,8 @@ test('the reload latch stays on time even with the fastest or slowest rattle', t
 function inKey(sound: S.Sound, chord = [0, 3, 7]) {
   const notes: Parameters<AudioKit['tone']>[0][] = [], swells: number[][] = [];
   const param = (ramps: number[]) => ({ value: 1, setValueAtTime: (v: number) => ramps.push(v), linearRampToValueAtTime: (v: number) => ramps.push(v) });
-  const node = () => { const ramps: number[] = []; swells.push(ramps); return { gain: param(ramps), frequency: param([]), Q: param([]), connect: (to: unknown) => to }; };
-  const out = { context: { createGain: node, createBiquadFilter: node } };
+  const node = () => { const ramps: number[] = []; swells.push(ramps); return { context, gain: param(ramps), frequency: param([]), Q: param([]), connect: (to: unknown) => to }; };
+  const context = { createGain: node, createBiquadFilter: node }, out = { context };
   const n = (i: number) => 110 * 2 ** (chord[i % 3] / 12 + Math.floor(i / 3));
   sound({ t: 0, out, n, tone: (note: typeof notes[number]) => notes.push(note), hiss() {}, noise: {} } as unknown as AudioKit);
   return { notes, swells: swells.filter(s => s.length > 1) };
@@ -192,4 +192,44 @@ test('the bell fox chimes A4 D5 E5 on the station clock, without the bronze bell
   assert.deepEqual(starts, [0, 0.268, 0.804]);
   assert.deepEqual(starts.map(t => Math.round(Math.min(...notes.filter(n => n.t === t).map(n => n.from)))), [440, 587, 659]);
   assert.ok(notes.every(n => n.wave === 'sine'));
+});
+
+/** What a sound plays in D Lydian, Alpine Pass's key, whose chord is D F# A from D3. */
+function inD(sound: S.Sound) {
+  const notes: Parameters<AudioKit['tone']>[0][] = [], node = () => ({ context, gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} }, frequency: { value: 1 }, Q: { value: 1 }, connect: (to: unknown) => to });
+  const context = { createGain: node, createBiquadFilter: node }, n = (i: number) => 146.832 * 2 ** ([0, 4, 7][i % 3] / 12 + Math.floor(i / 3));
+  sound({ t: 0, out: { context }, n, tone: (note: typeof notes[number]) => notes.push(note), hiss() {}, noise: {}, crunch: {} } as unknown as AudioKit);
+  return notes;
+}
+const D3 = 146.832, LYDIAN = [0, 2, 4, 6, 7, 9, 11];
+
+test('three alphorns on the first, third and fifth of the scale sound the key\'s chord, low and long', () => {
+  const tops = [0, 2, 4].map(note => {
+    const horn = inD(S.horn(note, LYDIAN)), main = horn.filter(n => n.to && n.wave !== 'sine');
+    assert.ok(main.every(n => n.len >= 1.4 && n.len <= 1.65 && n.hold && n.from < n.to!));
+    return main[0].to!;
+  });
+  assert.deepEqual(tops.map(hz => Math.round(cents(hz, D3))), [0, 400, 700]);
+  // Up the scale: its fourth is Lydian's sharp one, and the eighth note is the octave.
+  assert.equal(Math.round(cents(inD(S.horn(3, LYDIAN))[0].to!, D3)), 600);
+  assert.equal(Math.round(cents(inD(S.horn(7, LYDIAN))[0].to!, D3)), 1200);
+});
+
+test('every cowbell clanks a little sharp or flat of the last, on the key\'s fifth, and is gone in half a second', t => {
+  const heard = [0, 0.5, 0.999].map(roll => { t.mock.method(Math, 'random', () => roll); return inD(S.cowbell); });
+  const A4 = D3 * 3, low = heard.map(notes => notes[0].from);
+  assert.ok(low[0] < low[1] && low[1] < low[2] && Math.abs(cents(low[1], A4)) < 5 && cents(low[2], low[0]) < 150);
+  for (const notes of heard) assert.ok(notes.every(n => n.t === 0 && n.len <= 0.4));
+});
+
+test('the alp\'s far voices come up out of silence, in the key', () => {
+  for (const sound of [S.herd, S.eagle, S.owl, S.falls]) {
+    const { swells } = inKey(sound);
+    assert.ok(swells.length >= 1 && swells.every(s => s[0] === 0 && s.at(-1)! <= 1), sound.name);
+  }
+  const owl = inD(S.owl), eagle = inD(S.eagle), marmot = inD(S.marmot);
+  // The owl hoots round F#4, the eagle falls from D7 to A6 and the marmot whistles round D7.
+  assert.ok(owl.every(n => Math.abs(cents(n.from, D3 * 2 ** (16 / 12))) < 60));
+  assert.ok(eagle.some(n => Math.abs(cents(n.from, D3 * 16)) < 60 && Math.abs(cents(n.to!, D3 * 12)) < 60));
+  assert.ok(marmot.filter(n => n.hold).every(n => Math.abs(cents(n.from, D3 * 16)) < 150) && new Set(marmot.map(n => n.t)).size === 4);
 });

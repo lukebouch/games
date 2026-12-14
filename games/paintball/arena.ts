@@ -5,6 +5,7 @@ import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
 import { Ambience, type Heard } from './ambience.ts';
+import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
@@ -190,7 +191,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const tell = (s: S.Sound, side = 0, loud = 1) => effect(s, clock() - 0.2, audio.local(side, loud));
   /** What the map sounds like of itself. What is at a place is mixed afresh as the listener moves, as it lasts a while. */
   let ambience: Ambience | null = null;
-  function voice(h: Heard) { if (h.side === undefined) sound(S[h.voice], h.x, h.y, h.z, h.loud, { follow: () => h }); else tell(S[h.voice], h.side, h.loud); }
+  function voice(h: Heard) {
+    // A horn plays its own note of the map's song.
+    const s = h.voice === 'alphorn' ? S.horn(h.note ?? 0, songOf(wanted).scale) : S[h.voice];
+    if (h.side === undefined) sound(s, h.x, h.y, h.z, h.loud, { follow: () => h }); else tell(s, h.side, h.loud);
+  }
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {

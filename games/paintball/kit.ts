@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'rx' | 'ry' | 'rz'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'note' | 'rx' | 'ry' | 'rz'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -80,6 +80,8 @@ export type KitOptions = {
   /** The two colours of the checkered ground. */
   ground?: [string, string];
   soil?: string; lining?: string; seed?: number;
+  /** The colour of the top of the ground's sides, in the open and not dug below the lie of the land: soil shows only below it. */
+  turf?: string;
   /** What lies beyond the fence. A flat meadow if left out. */
   land?: Surroundings;
 };
@@ -577,7 +579,7 @@ export class Kit {
   /** The finished map: fills in roofs, timbers, the fence and what is beyond it. */
   done(): World {
     if (this.forms.length) this.settle();
-    const { name, soil = '#9c7647', palette = SUNNY, land } = this.o;
+    const { name, soil = '#9c7647', turf, palette = SUNNY, land } = this.o;
     if (!this.hill) throw new Error(`${name} has no hill`);
     const { w, d } = this, n = w * d;
     const cap: string[] = new Array(n), soils: string[] = new Array(n);
@@ -617,7 +619,10 @@ export class Kit {
     }
     const clouds = [], far = Math.max(85, w * 0.95);
     for (let i = 0; i < 10; i++) { const a = (i + this.rnd(0, 0.7)) * 0.628; clouds.push({ x: Math.cos(a) * far, y: 26 + this.rnd(0, 12), z: Math.sin(a) * far, k: this.rnd(1.1, 1.7) }); }
-    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
+    // Only under the field's own grass: not under rock, snow or a road painted on it, anything dug, or a roof, nor beside a roof, where it would be a tunnel's wall.
+    const roofed = (c: number) => covered(c) || [c - 1, c + 1, c - w, c + w].some(i => i >= 0 && i < n && Math.abs(i % w - c % w) <= 1 && covered(i));
+    const turfs = turf ? Array.from({ length: n }, (_, c) => this.skin[c] || this.dug[c] || roofed(c) || this.h[c] < (this.lie?.[c] ?? 0) - 1e-6 ? '' : turf) : undefined;
+    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(turfs ? { turf: turfs } : {}), ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
   }
   /** Rectangles of columns that share a key. */
   private merge(key: (c: number) => string | undefined, put: (x0: number, z0: number, x1: number, z1: number, k: string) => void) {

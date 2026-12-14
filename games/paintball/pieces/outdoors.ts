@@ -54,7 +54,11 @@ piece('Nature and rock', 'ground', 'Tree', { k: num(1.2, 0.6, 2.4) }, (k, v) => 
 piece('Nature and rock', 'ground', 'Bush', { k: num(1, 0.5, 2) }, (k, v) => k.bush(0, 0, v.k));
 piece('Nature and rock', 'ground', 'Hedge', { w: num(5, 1, 16), d: num(1, 0.6, 4), h: num(2, 0.8, 3) }, (k, v) => { k.off(v.w, v.h, v.d, C.leaf, 0, 0, 0); k.deco(v.w + 0.2, 0.4, v.d + 0.2, C.leaf2, 0, v.h, 0); });
 piece('Nature and rock', 'ground', 'Cactus', {}, k => k.cactus(0, 0));
-piece('Nature and rock', 'ground', 'Boulder', { n: num(1, 0.5, 2) }, (k, { n }) => { k.off(2.4 * n, 1.5 * n, 2 * n, K1, 0, 0, 0); k.off(1.7 * n, 0.8 * n, 1.5 * n, K2, -0.1, 1.5 * n, 0.1); });
+/** `look` changes only its colours. */
+piece('Nature and rock', 'ground', 'Boulder', { n: num(1, 0.5, 2), look: choice('sandstone', 'sandstone', 'granite', 'mossy') }, (k, { n, look }) => {
+  const [a, b] = look === 'granite' ? ['#8e929c', '#a3a7b0'] : look === 'mossy' ? ['#878b93', '#6f9a4f'] : [K1, K2];
+  k.off(2.4 * n, 1.5 * n, 2 * n, a, 0, 0, 0); k.off(1.7 * n, 0.8 * n, 1.5 * n, b, -0.1, 1.5 * n, 0.1);
+});
 piece('Nature and rock', 'ground', 'Rubble heap', {}, k => { k.off(1, 0.5, 0.9, SEAM, 0, 0, 0); k.off(0.5, 0.3, 0.5, K2, -0.1, 0.5, 0.1); k.deco(0.4, 0.35, 0.4, K1, 0.5, 0, 0.45); k.deco(0.22, 0.2, 0.22, GOLD, 0.28, 0.5, -0.2); k.deco(0.2, 0.22, 0.2, GOLD, -0.55, 0, 0.1); });
 piece('Nature and rock', 'ground', 'Butte', { w: num(9, 3, 24), d: num(7, 3, 24), h: num(5.6, 2, 10, 0.1), straight: choice<Side | 'none' | 'nesw'>('s', 'none', 'n', 'e', 's', 'w', 'nesw') }, (k, v) => butte(k, -v.w / 2, -v.d / 2, v.w / 2, v.d / 2, v.h, v.straight === 'none' ? '' : v.straight));
 piece('Nature and rock', 'ground', 'Climbable butte', { w: num(7, 3, 24), d: num(6, 3, 24), h: num(4, 2, 8), at: num(0, -10, 10), way: choice<'ladder' | 'stairs'>('ladder', 'ladder', 'stairs') }, (k, v) => {

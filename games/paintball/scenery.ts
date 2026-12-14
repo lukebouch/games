@@ -1,6 +1,6 @@
 // Decorations have a local clock. They never feed positions back into the world.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
-import { lieAt, type Axle, type Box, type World } from './world.ts';
+import { groundAt, lieAt, type Axle, type Box, type World } from './world.ts';
 import { freight } from './land.ts';
 import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
@@ -42,7 +42,8 @@ export function animate(mesh: Mesh, m: Motion) {
         mesh.position.addScaledVector(along, a[0] + (b[0] - a[0]) * f - points[0][0] + m.offset);
         mesh.position.addScaledVector(across, a[2] + (b[2] - a[2]) * f - points[0][2]);
         mesh.position.y += a[1] + (b[1] - a[1]) * f - points[0][1];
-        mesh.quaternion.setFromAxisAngle(up, Math.atan2(-dz, dx)).multiply(tilt.setFromAxisAngle(across, Math.atan2(dy, Math.hypot(dx, dz))));
+        mesh.quaternion.setFromAxisAngle(up, Math.atan2(-dz, dx));
+        if (!m.upright) mesh.quaternion.multiply(tilt.setFromAxisAngle(across, Math.atan2(dy, Math.hypot(dx, dz))));
         break;
       }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;
@@ -98,6 +99,8 @@ function flock(r: Rig, w: World, time: number, group: number) {
 
 const glow = [0.78, 0.68, 0.38, 0] as const;
 const sky = [0, 0, 0, 1] as const;
+/** Snow is whiter than whatever lights it, but not so bright by night that it shines. */
+const snowy = [0.4, 0.42, 0.45, 1] as const;
 /** Seconds a found bell sparkles for. */
 const MOTES = 2.4;
 
@@ -113,6 +116,8 @@ export class Outdoors {
   private plumes: Box[] = [];
   private races: Axle[] = [];
   private weeds: Box[] = [];
+  /** Where snow drifts down: from the box's top through its footprint. */
+  private flurries: Box[] = [];
   /** Blossom canopies: their underside, half-extents and the ground beneath. */
   private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
   /** A bell just found, and when by the drift clock. */
@@ -129,6 +134,7 @@ export class Outdoors {
       if (b.emit === 'show' || b.emit === 'meteors' || b.emit === 'bell') continue;
       if (b.emit === 'tumbleweed') { this.weeds.push(b); continue; }
       if (b.emit === 'spray') { this.jets.push(b); continue; }
+      if (b.emit === 'snow') { this.flurries.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (b.emit === 'petals') {
         const floor = Math.min(b.y0 - 0.5, lieAt(w, x, z));
@@ -195,6 +201,22 @@ export class Outdoors {
         const u = f / 0.7, size = fade * 0.11 * Math.min(1, u * 10, (1 - u) * 8), sway = Math.sin(t * 2.3 + a);
         r.reset().move(x + ox + 1.2 * u + 0.45 * sway, y + (floor - y) * u, z + oz + 0.4 * Math.cos(t * 1.7 + a));
         r.ry(t * 1.5 + a).rx(0.9 * sway).rz(0.5 * Math.sin(t * 3.1 + a)).box(size, size * 0.12, size * 0.8, i ? '#ffc4d8' : '#ff9fc0');
+      }
+    }
+    batch.light = snowy;
+    // A flake for every few square metres, each on its own clock, falling slowly and carried east on the wind, turning as it goes.
+    for (const b of this.flurries) {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, wide = b.x1 - b.x0, deep = b.z1 - b.z0;
+      const distance = Math.hypot(x - eye.x, z - eye.z) - Math.max(wide, deep) / 2;
+      if (distance > 45) continue;
+      const fade = Math.min(1, (45 - distance) / 12), n = Math.min(40, Math.max(6, Math.round(wide * deep / 5))), fall = b.y1 - b.y0;
+      for (let i = 0; i < n; i++) {
+        const a = hash(Math.round(b.x0), Math.round(b.z0), i), c = hash(i, Math.round(b.y0), 31), long = fall / (0.7 + 0.4 * c);
+        const u = (t / long + a) % 1, lap = Math.floor(t / long + a), sx = b.x0 + wide * hash(lap, i, 32), sz = b.z0 + deep * hash(lap, i, 33);
+        const fx = sx + u * long * 0.55 + 0.4 * Math.sin(t * 1.3 + a * 20), fz = sz + u * long * 0.12 + 0.3 * Math.cos(t * 1.1 + c * 20), fy = b.y1 - fall * u;
+        if (fy < groundAt(w, fx, fz)) continue;
+        const size = fade * (0.08 + 0.05 * c) * Math.min(1, u * 12, (1 - u) * 12);
+        r.reset().move(fx, fy, fz).ry(t * 1.7 + a * 9).rx(t * 1.1 + c * 7).box(size, size, size, c < 0.5 ? '#ffffff' : '#eef5ff');
       }
     }
     // Small arcs of spray where the turning paddles leave the mill race.

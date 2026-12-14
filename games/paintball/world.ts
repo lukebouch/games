@@ -10,7 +10,7 @@ export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z:
   | { kind: 'ferris' }
   | { kind: 'gondola'; r: number; angle: number }
   | { kind: 'carousel'; bob: number }
-  | { kind: 'train'; track: Track; offset: number }
+  | { kind: 'train'; track: Track; offset: number; /** Stays upright, as a cable car hangs plumb from its rope, turning only to face along the track. */ upright?: true }
   | { kind: 'rock'; axis: 'up' | 'along' | 'across' | 'lift'; swing: number; rate: number; phase?: number }
 ));
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
@@ -30,17 +30,21 @@ export type Box = {
   /** Visual details only. A wheel's moving parts share one axle. */
   axle?: Mechanism;
   breeze?: number;
-  /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
-  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell';
-  /** What it sounds like (ambience.ts). A `bell` voice rings, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
-  voice?: 'bell' | 'quack' | 'piano' | 'lute' | 'creak' | 'baa' | 'wind' | 'coyote' | 'whistle';
+  /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `snow` keeps a few flakes drifting down through it, day and night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
+  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell' | 'snow';
+  /** What it sounds like (ambience.ts). A `bell`, `cowbell` or `alphorn` sounds, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
+  voice?: 'bell' | 'quack' | 'piano' | 'lute' | 'creak' | 'baa' | 'wind' | 'coyote' | 'whistle' | 'cowbell' | 'alphorn' | 'marmot' | 'herd' | 'eagle' | 'owl' | 'falls';
+  /** Which note of the map's scale a voice that has a pitch sounds, counted up from its root. */
+  note?: number;
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };
 /** Columns one metre square, row by row from the northwest corner: index (z + d/2) * w + (x + w/2). The cap is the top CAP metres. */
-export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; soil: string[]; /** How the land lay before anything was dug, on a map with hills. Without it that is flat at 0. */ lie?: Float64Array };
+export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; soil: string[]; /** On a map that asks for it, the colour of the top TURF of each column's sides, or '' where it is soil all the way up. */ turf?: string[]; /** How the land lay before anything was dug, on a map with hills. Without it that is flat at 0. */ lie?: Float64Array };
 /** Soil is drawn from the cap down to BEDROCK. */
 export const CAP = 0.35, BEDROCK = -8;
+/** How far down a column's side its turf goes, so that half-metre terraces are green all the way down. */
+export const TURF = 0.6;
 /** The space you climb in: just in front of the rungs, which face along (nx, nz). Walk at them to climb. `y1` is the top floor. */
 export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; nx: number; nz: number };
 /** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */

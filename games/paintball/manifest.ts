@@ -12,7 +12,7 @@ const ABOUT = [
   'Farmhouses along a winding creek',
   'It’s the Duck Fair at the castle between the creeks, and the Golden Duck has left her plinth. Her ducklings are all over the valley.',
   'Two summer camps across a lake',
-  'A fort on a mountain pass',
+  'The pass is open: a hospice in the saddle, cable cars through the notch, herds going up and meltwater coming down',
   'Two old towns across a harbour',
   'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
   'An island theme park with a canyon coaster, rainbow slides, a carnival and a haunted mansion',

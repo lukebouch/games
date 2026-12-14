@@ -4,7 +4,7 @@ import * as C from './course.ts';
 import * as P from './physics.ts';
 import { predict } from './predict.ts';
 import { Inbox } from '../../kit/net/inbox.ts';
-import { steer } from './bot.ts';
+import { steer } from './robot.ts';
 
 const flat = (strokes: [C.Kind, ...C.Pt[]][] = [], more: Partial<C.CourseDef> = {}) => C.build(C.defineCourse({ name: 't', tip: '', theme: 'meadow', length: 400, edge: [[0, 0, 12]], grade: [[0, 0.5]], strokes, ...more }));
 const rules: P.Rules = { lap: 1, pass: true, bump: true, catchUp: false };

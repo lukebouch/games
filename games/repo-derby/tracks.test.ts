@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import * as T from './track.ts';
-import { Bot } from './bot.ts';
+import { Robot } from './robot.ts';
 import { tracks } from './tracks/index.ts';
 import { random } from '../../shared/music.ts';
 
@@ -27,7 +27,7 @@ for (const def of tracks) {
     for (const m of c.magnets) { assert.ok(m.reach < c.half + T.SHOULDER); for (const p of c.posts) assert.ok(Math.abs(c.gap(p.s, m.s)) > 10); }
   });
   for (const skill of [0, 1, 2]) test(`${def.name}: a robot of skill ${skill} finds the wreck and hauls it round`, () => {
-    const w: P.World = { t: 0, trucks: [P.newTruck(1)], wreck: P.newWreck() }, bot = new Bot(skill, 1, random(skill + 5));
+    const w: P.World = { t: 0, trucks: [P.newTruck(1)], wreck: P.newWreck() }, bot = new Robot(skill, 1, random(skill + 5));
     P.putTruck(c, w.trucks[0], -5, 0); P.put(c, w.wreck, G.START, 0);
     let t = 0, rescues = 0;
     for (; t < 150 && !w.trucks[0].laps; t += 1 / 60) for (const h of P.step(c, w, () => bot.next(c, w, w.trucks[0], 1 / 60), 1 / 60, { ...rules, keep: 'all' })) if (h.e === 'rescue') rescues++;

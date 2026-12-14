@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as C from './course.ts';
 import * as E from './edit.ts';
 import * as G from './rules.ts';
-import { steer } from './bot.ts';
+import { steer } from './robot.ts';
 import { peckingOrder } from './match.ts';
 import { GRACE, MOST } from '../../kit/match/away.ts';
 import { testMatch } from '../../kit/testing/match.ts';

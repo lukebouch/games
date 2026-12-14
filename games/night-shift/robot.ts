@@ -24,7 +24,7 @@ export function steer(m: Museum, at: Vec, dist: readonly number[], to: Vec): { d
 /** What the night manager is about: chase (a thief it can see), search (where it last saw one, or a statue it suspected), check (a statue it saw an empty plinth for), alarm (a gallery whose alarm went), patrol (a gallery picked at random). */
 export type Doing = 'chase' | 'search' | 'check' | 'alarm' | 'patrol';
 
-export function guardBot() {
+export function guardRobot() {
   let goal: Vec | null = null, dist: readonly number[] = [], chasing = 0, alarm = -1, since = 0, tries = 0;
   let last: (Vec & { at: number }) | null = null;
   const bare = new Set<number>(); // plinths it has seen empty

@@ -286,7 +286,9 @@ piece('Cover and props', 'ground', 'Beach umbrella', { c: colour(cherry) }, (k, 
     const a = i * Math.PI / 6;
     for (let j = 1; j <= 3; j++) {
       const r = 0.8 * j - 0.42;
-      k.deco(r * 0.58 + 0.2, 0.27, 0.86, i % 2 ? cream : c, Math.sin(a) * r, 3.75 - 0.24 * j, Math.cos(a) * r, { ry: a });
+      // The coloured panels overlap their neighbours, so the cream ones are a little narrower and stand a little proud above and below, or the two would flicker where they meet.
+      const y = 3.75 - 0.24 * j, x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (i % 2) k.deco(r * 0.52, 0.32, 0.86, cream, x, y - 0.025, z, { ry: a }); else k.deco(r * 0.58 + 0.2, 0.27, 0.86, c, x, y, z, { ry: a });
     }
   }
   for (const s of both) {

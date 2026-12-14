@@ -5,11 +5,14 @@ import type { Arena, Pt, Theme } from './arenas.ts';
 import type { Bale } from './rules.ts';
 import { height, solids, surface } from './ground.ts';
 import * as X from './textures.ts';
+import { Display } from '../../kit/three/display.ts';
+import { Quality } from '../../kit/three/quality.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   DodecahedronGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, Shape, ShaderMaterial,
-  SphereGeometry, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer, type Material, type Texture,
+  SphereGeometry, SpotLight, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, type Material, type WebGLRenderer, type Texture,
 } from 'three';
 
 /** How big a hay bale is drawn. Keep to the physics' size. */
@@ -141,6 +144,8 @@ const STAND_ROWS = 6, ROW_D = 0.9, rowTop = (k: number) => 1.2 + k * 0.5;
 
 export class World {
   readonly renderer: WebGLRenderer;
+  private display: Display;
+  private quality = new Quality();
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(60, 16 / 9, 0.1, 700);
   private arena: Arena | null = null;
@@ -162,7 +167,7 @@ export class World {
   private envTarget: { dispose(): void } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
-    const r = this.renderer = new WebGLRenderer({ canvas, antialias: true });
+    const r = this.renderer = (this.display = new Display({ canvas, antialias: true })).gl;
     r.outputColorSpace = SRGBColorSpace; r.toneMapping = ACESFilmicToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap;
     this.camera.up.set(0, 0, 1);
@@ -685,15 +690,18 @@ export class World {
     ch.mesh.count = shown; ch.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  resize(w: number, h: number, dpr: number) {
-    this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix();
+  /** Sizes the drawing to the canvas, as sharp as this device keeps up with. False while the canvas has no size. */
+  fit(dt: number, w: number, h: number) {
+    if (!w || !h) return false;
+    this.quality.frame(dt, 'Auto', saving(), devicePixelRatio || 1);
+    this.display.fit(w, h, this.quality.ratio, this.camera);
+    return true;
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { if (!this.display.lost) this.renderer.render(this.scene, this.camera); }
   dispose() {
     this.clearArena();
     this.envTarget?.dispose(); this.pmrem.dispose(); this.glow?.dispose();
     this.scene.traverse(o => { if ((o as Mesh).isMesh) { (o as Mesh).geometry.dispose(); const m = (o as Mesh).material; (Array.isArray(m) ? m : [m]).forEach(x => x.dispose()); } });
-    this.renderer.dispose();
+    this.display.dispose();
   }
 }

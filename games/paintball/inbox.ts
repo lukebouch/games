@@ -1,4 +1,6 @@
 // The server's side of a player's controls: used in order and at real speed, however unevenly they arrive.
+// Not the kit's Inbox: controls come in batches, a gap is made up for with a burst rather than skipped, and a body that falls
+// behind is run without its player. The browser's prediction (predict.ts) is built around all three.
 import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, OUTFIT, ZOOM, type Control } from './protocol.ts';
 
 /** `seq` is 0 for a tick made up because nothing arrived, and `t` as in Input. */

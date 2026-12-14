@@ -1,10 +1,10 @@
-"""Last Bell, for Lantern Express. 32 bars in D, 112 bpm. No samples."""
+"""Last Bell, for Lantern Express. 48 bars in D, 112 bpm. No samples."""
 import numpy as np
 from eng import SR, Track, comp, hp, hz, lp, reverb
 from render import PRE, finish
 
 beat = 60/112
-length = 128*beat
+length = 48*4*beat
 rng = np.random.default_rng(412)
 valley, train, flute, parade = [Track(length) for _ in range(4)]
 ending = Track(7)
@@ -79,7 +79,8 @@ Em = (40,47,55,62,66)
 Fs = (42,49,57,62,69)
 changes = [
     D,D,Bm,A,G,Fs,Em,A, G,A,Bm,Fs,G,Em,A,A,
-    Bm,Fs,G,D,Em,G,A,A, D,A,Bm,Fs,G,Em,A,D,
+    Bm,Fs,G,D,Em,G,A,A, G,A,Fs,Bm,Em,G,D,A,
+    Bm,G,D,A,Em,Fs,G,A, D,A,Bm,Fs,G,Em,A,D,
 ]
 # A short-long departure call. The flute takes it up and stretches the last
 # note across the bar, leaving room between phrases for plucked replies.
@@ -96,13 +97,28 @@ tune = [
 ]
 vista = [[(0,66,2.65)], [(1,69,.87),(2,66,1.7)], [(0,62,2.87)], [(1.5,64,.4),(2,66,1.38)],
          [(0,64,2.4),(2.5,66,.41),(3,69,.85)], [(0,71,2.64)], call, [(0,69,2.4)]]
+# Along the creek, the flute drops down a register and leaves gaps for the
+# plucked strings to answer from the opposite bank. Turn the station call
+# upside down, then climb back to its original high E for the last procession.
+crossing = [
+    [(0,67,.67),(.75,66,.21),(1,62,.91)], [(1.5,64,.45),(2,69,1.42)],
+    [(0,66,.66),(.75,64,.22),(1,61,.94)], [(1.5,62,.42),(2,59,1.53)],
+    [(0,64,1.34),(1.5,66,.38)], [(1,67,.43),(1.5,71,.44),(2,69,1.62)],
+    [(0,66,1.37),(1.5,62,.45)], [(1.5,64,.96),(2.5,69,.87)],
+    [(0,71,.4),(.5,66,.69),(1.5,64,1.55)], [(0,62,.71),(1,67,.43),(1.5,71,1.77)],
+    [(0,74,1.48),(1.5,69,.48),(2,66,.91)], [(.5,64,.33),(1,66,.4),(1.5,69,1.78)],
+    [(0,71,1.36),(1.5,67,.45),(2,64,1.26)], [(0,66,.92),(1,69,.42),(1.5,73,1.37)],
+    [(0,74,1.42),(1.5,71,.45),(2,67,.93)], [(.5,69,.4),(1,74,.42),(1.5,76,1.96)],
+]
 reprise = tune[:4]+[tune[12],tune[13],call,[(0,74,2.65)]]
+melody = tune+vista+crossing+reprise
+assert len(melody) == len(changes) == 48
 for i,chord in enumerate(changes):
     b = i*4
     slow = 16 <= i < 24
     for j in (0,2,3,4):
         note(valley,b-.26,chord[j],3.72,'silk',[.4,0,.22,.22,.14][j],[0,0,-.45,.45,-.22][j])
-    if i in (0,8,22,30):
+    if i in (0,8,22,40,46):
         for t,n,d in call:
             note(valley,b+t,n,d+.55,'chime',.48,-.14)
     # A miniature duet even when exploring alone.
@@ -111,7 +127,10 @@ for i,chord in enumerate(changes):
         reply = [(0,1),(.12,2),(.24,3),(2.5,4)]
     for t,j in reply:
         note(valley,b+t,chord[j],1.53,'zither',.56 if j<4 else .38,(-1)**j*.31)
-    if i in (3,7,11,15,19,27,31):
+    if 24 <= i < 32 and i%2 == 0:
+        for j,n in enumerate([(79,78,74),(78,76,73),(76,78,79),(78,76,74)][(i-24)//2]):
+            note(valley,b+2.25+j*.5,n,.86,'zither',.53,.46,j)
+    if i in (3,7,11,15,19,35,39,43,47):
         for j,n in enumerate([69,66,62] if i%8==3 else [62,66,69]):
             note(valley,b+2+j*.5,n,1.1,'zither',.55,.18,2 if j==2 and n==69 else 0)
 
@@ -122,13 +141,16 @@ for i,chord in enumerate(changes):
         strike(train,b+t+.28,69,.19,.32)
         if t%2==0:
             strike(train,b+t,47,.48)
-    for t,n,d in (tune+vista+reprise)[i]:
+    for t,n,d in melody[i]:
         if d>1.5 and i%3==0:
             note(flute,b+t-.115,n-2,.105,'bamboo',.29,-.1)
         note(flute,b+t,n,d,'bamboo',.7,-.11,3 if d>1 else .8)
 
     # The procession swells around the soloist. One side answers the other.
-    for t in ([0,2.5] if slow else [0,1.5,2,2.75,3.5]):
+    accents = [0,1.5,2.5,3.5] if slow else [0,1.5,2,2.75,3.5]
+    if 24 <= i < 40:
+        accents = [0,1.5,3] if i%2 == 0 else [0,1,2.5,3.25]
+    for t in accents:
         strike(parade,b+t,38 if t in (0,2) else 50,1.13 if not t else .73,.17 if t%1 else -.17)
     if i%8==7:
         for j in range(4):

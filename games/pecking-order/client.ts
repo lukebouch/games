@@ -6,7 +6,8 @@ import * as P from './physics.ts';
 import * as S from './sounds.ts';
 import { courses } from './courses/index.ts';
 import { predict, type Ran } from './predict.ts';
-import { INK, chaseEye, chicken, mapEye, paintDraft, paintGround, paintStrokes, standing, type Eye, type Pose, type Scene } from './scene.ts';
+import * as D from './doodle.ts';
+import { INK, chaseEye, chicken, mapEye, offLimits, paintDraft, paintGround, paintStrokes, standing, type Eye, type Pose, type Scene } from './scene.ts';
 import { tutorial } from './tutorial.ts';
 import art from './art.svg';
 import { COLORS, TICK } from '../../shared/protocol.ts';
@@ -15,7 +16,6 @@ import { Floats, Particles, Shake } from '../../kit/canvas/fx.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { Owed, ease, glide } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
-import { BODY, DISPLAY, label } from '../../kit/canvas/text.ts';
 import { mmss, nth, plural } from '../../kit/format.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import { actions, axis, button, stick } from '../../kit/input/actions.ts';
@@ -284,7 +284,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (e.e === 'finish') {
       const first = !snap!.birds.some(b => b.life === 'in' && b.id !== e.id && downs.has(b.id));
       downs.set(e.id, snap!.t);
-      A.effect(S.finish(first), t); burst(e.x, e.y, 0.8, [color(e.id), '#fff6e0', '#f0a04b'], 24, 5);
+      A.effect(S.finish(first), t); burst(e.x, e.y, 0.8, [color(e.id), INK, '#f0a04b'], 24, 5);
       ctx.feed(`${who(e.id)} made it down`);
       return;
     }
@@ -292,18 +292,18 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     if (e.e === 'flap') { if (!mine) A.effect(S.flap, t, p); }
     else if (e.e === 'land') { if (mine) A.effect(S.land, t, p); }
     else if (e.e === 'ramp') A.effect(S.ramp, t, p);
-    else if (e.e === 'peck') { A.effect(S.peck, t, p); A.effect(S.squawk(e.id), t, p); burst(e.x, e.y, 0.7, [color(e.id), '#fff6e0'], 8, 3); shout('Peck!', '#ffd34d'); if (mine) ctx.feed(`${who(e.by!)} pecked ${who(e.id)}`); }
-    else if (e.e === 'squash') { A.effect(S.squash, t, p); burst(e.x, e.y, 0.4, [color(e.id)], 8, 3); shout('Squash!', '#ffb0a0'); if (mine) ctx.feed(`${who(e.by!)} landed on ${who(e.id)}`); }
+    else if (e.e === 'peck') { A.effect(S.peck, t, p); A.effect(S.squawk(e.id), t, p); burst(e.x, e.y, 0.7, [color(e.id), INK], 8, 3); shout('Peck!', D.RED); if (mine) ctx.feed(`${who(e.by!)} pecked ${who(e.id)}`); }
+    else if (e.e === 'squash') { A.effect(S.squash, t, p); burst(e.x, e.y, 0.4, [color(e.id)], 8, 3); shout('Squash!', '#a8306a'); if (mine) ctx.feed(`${who(e.by!)} landed on ${who(e.id)}`); }
     else if (e.e === 'trip') { A.effect(S.trip, t, p); burst(e.x, e.y, 0.4, [color(e.id), '#c98a5e'], 7, 3); }
     else if (e.e === 'bale') { A.effect(S.thud, t, p); burst(e.x, e.y, 0.5, ['#e8bd55', color(e.id)], 12, 4); }
     else if (e.e === 'thud') { if (mine || Math.abs(e.y - camY) < 15) A.effect(S.thud, t, p); if (mine) shake.hit(0.18); }
     else if (e.e === 'bump') { if (mine) A.effect(S.cluck(e.id, 0.08), t, p); }
-    else if (e.e === 'rescue') { A.effect(S.rescue, t, p); if (mine) shout('Unstuck!', '#c4ecfb'); }
+    else if (e.e === 'rescue') { A.effect(S.rescue, t, p); if (mine) shout('Unstuck!', '#2f7fb5'); }
     if (e.id === myId && (e.e === 'peck' || e.e === 'squash' || e.e === 'trip' || e.e === 'bale')) shake.hit(0.22);
   }
 
   // ---- drawing ----
-  const write = (s: string, x: number, y: number, px: number, color: string, font = BODY) => label(g, s, x, y, px, { color, edge: INK, thick: Math.max(0.25, 3 / px), font, weight: 700, base: 'alphabetic' });
+  const write = (s: string, x: number, y: number, px: number, color: string) => D.scrawl(g, s, x, y, px, color);
   function frame(now: number, dt: number) {
     const sized = stage.begin(), { w, h, dpr } = stage;
     if (!snap || !sized) return;
@@ -335,8 +335,8 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     for (const { b, x, y, z } of shown) {
       const p = eye(x, y, z + 1.55), c = clucks.get(b.id);
       if (!p || y < camY - 4 || y > camY + 60) continue;
-      if (b.id !== myId) write(who(b.id), p.x, p.y, Math.max(11 * dpr, Math.min(17 * dpr, p.k * 0.34)), '#fff');
-      if (c && now - c < 0.9) write('Cluck!', p.x, p.y - 18 * dpr, 18 * dpr, '#ffd34d', DISPLAY);
+      if (b.id !== myId) write(who(b.id), p.x, p.y, Math.max(13 * dpr, Math.min(20 * dpr, p.k * 0.4)), INK);
+      if (c && now - c < 0.9) write('Cluck!', p.x, p.y - 20 * dpr, 22 * dpr, D.RED);
     }
     behind(shown, w, h, dpr, mine?.b.life === 'run' ? mine.y : null, eye);
     if (snap.phase === 'race' || snap.phase === 'grid') progress(w, h, dpr);
@@ -344,7 +344,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   function bird(s: Scene, b: Ran, x: number, y: number, z: number, now: number, dt: number) {
     const run = (gait.get(b.id) ?? b.id) + (z > 0 ? 0 : Math.hypot(b.vx, b.vy) * dt * 0.55);
     gait.set(b.id, run);
-    const pose: Pose = { color: snap!.players.find(p => p.id === b.id)?.color ?? 0, run, lean: b.vx / 8, z, flap: z > 0.05, stun: b.stun > 0, tuck: b.dy < 0 && z <= 0, ghost: b.ghost || b.peckSafe > 1.2 && Math.floor(now * 10) % 2 === 0, mine: b.id === myId };
+    const pose: Pose = { color: snap!.players.find(p => p.id === b.id)?.color ?? 0, run, lean: b.vx / 8, z, speed: snap!.phase === 'race' && b.life === 'run' ? Math.hypot(b.vx, b.vy) : 0, flap: z > 0.05, stun: b.stun > 0, tuck: b.dy < 0 && z <= 0, ghost: b.ghost || b.peckSafe > 1.2 && Math.floor(now * 10) % 2 === 0, mine: b.id === myId };
     chicken(s, x, y, z, pose);
   }
   /** Speed lines for whoever is in someone's draft, and dust for everyone else. */
@@ -352,9 +352,9 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     const draft = ahead.bodies.some(o => o.id !== b.id && o.life === 'run' && o.y - b.y > 1 && o.y - b.y < 7 && Math.abs(o.x - b.x) < 1);
     if (draft && b.vy > 8) for (const l of [-0.6, 0.6]) {
       const p = s.eye(x + l, y - 0.4, 0.4), q = s.eye(x + l, y + 1.6, 0.4);
-      if (p && q) { g.strokeStyle = '#ffffffb0'; g.lineWidth = Math.max(1, p.k * 0.05); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+      if (p && q) D.pen(g, [p.x, p.y, q.x, q.y], { u: stage.dpr, seed: b.id + l, c: '#3f78c8', w: Math.max(1.5, p.k * 0.04 / stage.dpr) });
     }
-    if (b.z <= 0 && b.vy > 6 && Math.random() < 0.18) bits.add({ x: x + (Math.random() - 0.5) * 0.4, y: y - 0.3, z: 0.1, vy: b.vy * 0.2, vz: 1 + Math.random(), life: 0.6, a: 0.67, c: '#fff3dc', r: 0.07, gravity: 7 });
+    if (b.z <= 0 && b.vy > 6 && Math.random() < 0.18) bits.add({ x: x + (Math.random() - 0.5) * 0.4, y: y - 0.3, z: 0.1, vy: b.vy * 0.2, vz: 1 + Math.random(), life: 0.6, a: 0.67, c: '#9a7b55', r: 0.07, gravity: 7 });
   }
   function effects(s: Scene, now: number, dt: number) {
     bits.step(dt);
@@ -363,7 +363,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       if (p) { g.globalAlpha = l.a; g.fillStyle = b.c; g.beginPath(); g.ellipse(p.x, p.y, p.k * l.r * 1.5, p.k * l.r, b.r * 99 + now * 5, 0, 7); g.fill(); }
     }
     g.globalAlpha = 1;
-    puffs.draw(g, s.eye, now, { edge: INK, weight: 700, min: 0, max: 60 });
+    puffs.draw(g, s.eye, now, { edge: D.PAPER, font: 'Bradley Hand', weight: 700, min: 0, max: 60 });
   }
   /** Who is coming up behind, out of sight. */
   function behind(shown: { b: Ran; x: number; y: number }[], w: number, h: number, dpr: number, y: number | null, eye: Eye) {
@@ -376,13 +376,19 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
       g.beginPath(); g.moveTo(x, h - r * 3); g.lineTo(x + r, h - r * 1.2); g.lineTo(x - r, h - r * 1.2); g.closePath(); g.stroke(); g.fill();
     }
   }
+  /** Down the side of the page: a line for the hill, red ticks for this lap's edits, and a dot for each chicken. */
   function progress(w: number, h: number, dpr: number) {
     const x = 22 * dpr, top = h * 0.12, len = h * 0.72, at = (y: number) => top + len * (1 - clamp(y / course.length, 0, 1));
-    g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 10 * dpr; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + len); g.stroke();
-    g.strokeStyle = '#ffeed2'; g.lineWidth = 5 * dpr; g.stroke();
-    for (const st of strokes) if (st.by && st.lap === snap!.lap) { g.fillStyle = '#d9304c'; g.fillRect(x - 6 * dpr, at(st.pts[0][1]) - 2 * dpr, 12 * dpr, 4 * dpr); }
+    D.pen(g, [x, top, x, top + len * 0.5, x, top + len], { u: dpr, seed: 3, w: 2.4 });
+    D.pen(g, [x - 7 * dpr, top, x + 7 * dpr, top], { u: dpr, seed: 4, w: 2 }); D.pen(g, [x - 7 * dpr, top + len, x + 7 * dpr, top + len], { u: dpr, seed: 5, w: 2 });
+    g.beginPath();
+    for (const st of strokes) if (st.by && st.lap === snap!.lap) { const y = at(st.pts[0][1]); g.moveTo(x - 7 * dpr, y); g.lineTo(x + 7 * dpr, y); }
+    g.strokeStyle = D.RED; g.lineWidth = 3 * dpr; g.lineCap = 'round'; g.stroke();
     for (const b of [...ahead.bodies].sort((a, c) => +(a.id === myId) - +(c.id === myId))) if (b.life !== 'out') {
-      g.beginPath(); g.arc(x, at(b.y), (b.id === myId ? 8 : 6) * dpr, 0, 7); g.fillStyle = color(b.id); g.fill(); g.strokeStyle = b.id === myId ? '#fff' : INK; g.lineWidth = 2.5 * dpr; g.stroke();
+      const r = (b.id === myId ? 8 : 6) * dpr;
+      g.beginPath(); g.arc(x, at(b.y), r, 0, 7); g.fillStyle = color(b.id); g.fill();
+      D.pen(g, D.ring(x, at(b.y), r, r, 10), { u: dpr, seed: b.id, closed: true, w: 1.6, once: true });
+      if (b.id === myId) D.pen(g, D.ring(x, at(b.y), r * 1.6, r * 1.4, 12), { u: dpr, seed: 9, closed: true, w: 2.2, c: D.RED, once: true });
     }
   }
   // ---- the hill from above, while it is redrawn ----
@@ -398,29 +404,32 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
     paintStrokes(s, strokes, () => false);
     for (const t of standing(s, strokes, v.time, () => false)) t.draw();
     // Where drawing is off limits.
-    for (const [a, b] of [[-20, C.SAFE_START], [course.length - C.SAFE_END, course.length + 40]]) {
-      const p = s.eye(mid, a, 0)!, q = s.eye(mid, b, 0)!;
-      g.fillStyle = '#33202a66'; g.fillRect(p.x, 0, q.x - p.x, h);
-    }
-    for (const st of strokes) if (fresh(st)) { const p = s.eye(...st.pts[Math.floor(st.pts.length / 2)], 2.2)!; write('New', p.x, p.y, 15 * dpr, '#ffd34d', DISPLAY); }
+    for (const [a, b] of [[-20, C.SAFE_START], [course.length - C.SAFE_END, course.length + 40]]) offLimits(s, a, b, h);
+    for (const st of strokes) if (fresh(st)) { const p = s.eye(...st.pts[Math.floor(st.pts.length / 2)], 2.2)!; write('new!', p.x, p.y, 20 * dpr, D.RED); }
     if (mine) {
       paintDraft(s, brush, pts, bad);
       // A finger covers where it draws, so it only has a ring while it does.
       if (editing() && (down !== null || device() !== 'touch')) {
         const p = s.eye(cursor.x, cursor.y, 0)!, left = 1 - E.lengthOf(pts) / E.REACH[brush], r = (brush === 'rake' ? E.RAKE : C.WIDTH[brush]) * scale;
-        g.strokeStyle = INK; g.lineWidth = 5 * dpr; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke();
-        g.strokeStyle = '#fff'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, left)); g.stroke();
+        g.strokeStyle = INK; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.stroke();
+        g.strokeStyle = D.RED; g.lineWidth = 3.5 * dpr; g.lineCap = 'round'; g.beginPath(); g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, left)); g.stroke();
       }
     } else if (v.draft) paintDraft(s, v.draft.brush, v.draft.pts, false);
     // The whole hill along the bottom.
     const bar = STRIP * dpr, x0 = w * 0.05, len = w * 0.9, at = (y: number) => x0 + len * clamp(y / course.length, 0, 1);
-    g.fillStyle = '#33202ae0'; g.fillRect(0, h - bar, w, bar);
-    g.lineCap = 'round'; g.strokeStyle = '#ffeed2'; g.lineWidth = 7 * dpr; g.beginPath(); g.moveTo(x0, h - bar / 2); g.lineTo(x0 + len, h - bar / 2); g.stroke();
-    for (const st of strokes) { g.fillStyle = fresh(st) ? '#d9304c' : '#9b7a63'; g.fillRect(at(st.pts[0][1]) - 2 * dpr, h - bar / 2 - 5 * dpr, 4 * dpr, 10 * dpr); }
-    const span = w / scale; g.strokeStyle = '#f0a04b'; g.lineWidth = 3 * dpr;
-    g.strokeRect(at(lookY - span / 2), h - bar + 4 * dpr, at(lookY + span / 2) - at(lookY - span / 2), bar - 8 * dpr);
+    g.fillStyle = D.PAPER; g.fillRect(0, h - bar, w, bar);
+    D.pen(g, [0, h - bar, w / 2, h - bar, w, h - bar], { u: dpr, seed: 1, w: 2 });
+    D.pen(g, [x0, h - bar / 2, x0 + len / 2, h - bar / 2, x0 + len, h - bar / 2], { u: dpr, seed: 2, w: 2.2 });
+    g.lineCap = 'round';
+    for (const old of [true, false]) {
+      g.beginPath();
+      for (const st of strokes) if (fresh(st) !== old) { const x = at(st.pts[0][1]); g.moveTo(x, h - bar / 2 - 6 * dpr); g.lineTo(x, h - bar / 2 + 6 * dpr); }
+      g.strokeStyle = old ? '#8a6a50' : D.RED; g.lineWidth = 3 * dpr; g.stroke();
+    }
+    const span = w / scale, a = at(lookY - span / 2), e = at(lookY + span / 2), t = h - bar + 5 * dpr, f = h - 5 * dpr;
+    D.pen(g, [a, t, e, t, e, f, a, f], { u: dpr, seed: 6, w: 2.4, c: '#e07f12', closed: true, round: false });
     const loud = [...clucks].filter(([, t]) => now - t < 0.9);
-    loud.forEach(([id], i) => { write(`${who(id)}: Cluck!`, w / 2, h - bar - (16 + i * 22) * dpr, 16 * dpr, color(id)); });
+    loud.forEach(([id], i) => { write(`${who(id)}: Cluck!`, w / 2, h - bar - (16 + i * 24) * dpr, 20 * dpr, INK); });
   }
   /** The same match on a new connection, which counts our controls afresh. Those it never used are forgotten: the whole view brings what it did. */
   function rejoined() { ahead.keys.restart(); }

@@ -3,6 +3,8 @@ import * as E from './engine.ts';
 import type { Bed } from '../../shared/client/audio.ts';
 import { random } from '../../shared/music.ts';
 import { clamp } from '../../kit/math.ts';
+import { buffer, perContext } from '../../kit/audio/engine.ts';
+import { sounds, type Voice } from '../../kit/audio/rig.ts';
 
 export type Heard = {
   id: number; color: number; x: number; y: number; vx: number; vy: number; v: number; side: number;
@@ -10,36 +12,14 @@ export type Heard = {
 };
 /** Distance at which another truck is half as loud, and beyond which it can't be heard. */
 const NEAR = 11, FAR = 75;
-const recorded = new WeakMap<BaseAudioContext, AudioBuffer[]>();
-function record(c: BaseAudioContext) {
-  let b = recorded.get(c);
-  if (!b) recorded.set(c, (b = E.LOOPS.map((rpm, i) => { const d = E.engineLoop(c.sampleRate, rpm, random(90 + i)), o = c.createBuffer(1, d.length, c.sampleRate); o.copyToChannel(d, 0); return o; })));
-  return b;
-}
+const recorded = perContext(c => E.LOOPS.map((rpm, i) => buffer(c, E.engineLoop(c.sampleRate, rpm, random(90 + i)))));
 
-type Engine = { box: E.Gearbox; sources: AudioBufferSourceNode[]; gains: GainNode[]; tone: BiquadFilterNode; level: GainNode; side: StereoPannerNode; seen: boolean };
-export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
-  const engines = new Map<number, Engine>(), playing = new Set<AudioScheduledSourceNode>();
-  const set = (p: AudioParam, v: number, slow = 0.03) => p.setTargetAtTime(v, c.currentTime, slow);
-  const start = <N extends AudioScheduledSourceNode>(n: N) => { playing.add(n); n.start(); return n; };
-  const end = (n: AudioScheduledSourceNode) => { playing.delete(n); n.stop(); n.disconnect(); };
-  signal.addEventListener('abort', () => setTimeout(() => { for (const n of playing) end(n); }, 300), { once: true });
-
-  function engine(): Engine {
-    const tone = c.createBiquadFilter(), level = c.createGain(), side = c.createStereoPanner();
-    tone.type = 'lowpass'; tone.frequency.value = 600; tone.Q.value = 0.9; level.gain.value = 0;
-    tone.connect(level).connect(side).connect(out);
-    const gains = E.LOOPS.map(() => { const g = c.createGain(); g.gain.value = 0; g.connect(tone); return g; });
-    const sources = record(c).map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(gains[i]); return start(s); });
-    return { box: new E.Gearbox(), sources, gains, tone, level, side, seen: true };
-  }
-  /** A steady hiss to be shaped. */
-  function wash(type: BiquadFilterType, hz: number, q = 0.7) {
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), pan = c.createStereoPanner();
-    s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0;
-    s.connect(f).connect(g).connect(pan).connect(out); start(s);
-    return { f, g: g.gain, pan: pan.pan };
-  }
+type Engine = Voice & { box: E.Gearbox; seen: boolean };
+export function rig(bed: Bed, signal: AbortSignal) {
+  const c = bed.ctx, out = bed.out, engines = new Map<number, Engine>(), { set, start, voice, turn, quiet, wash: hiss, puff } = sounds(bed, signal);
+  const engine = (): Engine => ({ ...voice(recorded(c), 0.9), box: new E.Gearbox(), seen: true });
+  /** A steady hiss to be shaped, panned. */
+  const wash = (type: BiquadFilterType, hz: number, q = 0.7) => hiss(type, hz, q, true);
   function whine(type: OscillatorType, ...detune: number[]) {
     const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 1.2; g.gain.value = 0; f.connect(g).connect(out);
     const os = detune.map(d => { const o = c.createOscillator(); o.type = type; o.detune.value = d; o.connect(f); return start(o); });
@@ -48,13 +28,6 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
   const road = wash('lowpass', 300), wind = wash('bandpass', 700, 0.5), gravel = wash('bandpass', 950, 0.6), jet = wash('bandpass', 420, 0.8), drag = wash('bandpass', 1500, 1.6), grind = wash('lowpass', 260);
   const tyres = wash('bandpass', 1150, 7), squeal = whine('sawtooth', 0, 23, -31), blower = whine('triangle', 0), winch = whine('sawtooth', 0, 12);
 
-  /** One noise, gone as soon as it is made. */
-  function puff(type: BiquadFilterType, from: number, to: number, len: number, vol: number, after = 0) {
-    const t = c.currentTime + after, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = noise; f.type = type; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 0.5); s.stop(t + len); s.onended = () => { s.disconnect(); g.disconnect(); };
-  }
   let popped = 0;
   /** Unburnt fuel going off in the exhaust. */
   function pops(n: number) { for (let i = 0; i < n; i++) { const after = 0.03 + i * 0.075 + Math.random() * 0.05; puff('bandpass', 1000, 170, 0.06, 0.34 * (1 - i / (n + 2)), after); puff('lowpass', 420, 90, 0.07, 0.4, after); } }
@@ -71,7 +44,7 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
       const loud = !live || d > FAR ? 0 : mine ? 0.5 : 0.36 / (1 + (d / NEAR) ** 2), rev = clamp(rpm / E.REDLINE, 0, 1), parts = E.mix(rpm);
       // Every colour has its own note, and a passing truck drops in pitch.
       const note = (0.94 + (b.color % 8) * 0.018) * (b.towing ? 0.93 : 1) / (1 + clamp(apart / 110, -0.3, 0.3));
-      e.sources.forEach((s, i) => { set(s.playbackRate, rpm * note / E.LOOPS[i], 0.02); set(e!.gains[i].gain, parts[i]); });
+      turn(e, E.LOOPS, rpm, note, parts);
       set(e.tone.frequency, (380 + rev * 1500 + load * (900 + rev * 2600) + (b.towing ? 250 : 0)) / (mine ? 1 : 1 + d / 30), 0.025);
       set(e.level.gain, loud * (0.5 + load * 0.35 + rev * 0.15)); set(e.side.pan, mine ? 0 : clamp(b.pan, -1, 1) * 0.8);
       if (!mine || !live) continue;
@@ -80,7 +53,7 @@ export function rig({ ctx: c, out, noise }: Bed, signal: AbortSignal) {
       else if (did === 'lift' && c.currentTime - popped > 0.7) { popped = c.currentTime; pops(2 + Math.floor(Math.random() * 3)); puff('highpass', 2200, 5200, 0.22, 0.07); }
       blower.hz(380 + rpm * 0.28);
     }
-    for (const [id, e] of engines) if (!e.seen) { e.sources.forEach(end); e.side.disconnect(); engines.delete(id); }
+    for (const [id, e] of engines) if (!e.seen) { quiet(e); engines.delete(id); }
 
     const b = live && racing ? trucks.find(t => t.id === own) : undefined, fast = b ? clamp(Math.abs(b.v) / 22, 0, 1.4) : 0, down = b && !b.air ? 1 : 0, e = engines.get(own);
     set(blower.g, b && e ? 0.035 * e.box.load * (e.box.rpm / E.REDLINE) ** 2 : 0);

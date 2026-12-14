@@ -2,11 +2,11 @@
 
 Pieces shared by the games. Nothing in here imports `games/`, and every piece can be used without the others.
 
-## Net, match, racing, validate, game
+## Net, match, racing, audio, validate, game
 
 `template/` is a small game made of all this, which `npm run new -- <name>` copies. The rest is in [input](input/README.md), [canvas](canvas/README.md), [ui](ui/README.md) and [three](three/README.md).
 
-Type-only imports of `validate.ts` (and any file that uses it) are the most a browser may have. Everything else here is safe on both sides, though of `match/` only `standings.ts` is much use to a browser.
+Type-only imports of `validate.ts` (and any file that uses it) are the most a browser may have. Everything else here is safe on both sides, though of `match/` only `standings.ts` is much use to a browser, and of `audio/` only `styles.ts` is any use to a server.
 
 ### `kit/game.ts`: one protocol, typed at both ends
 
@@ -94,9 +94,11 @@ class Smooth<Axis, Id = number>({ axes, angles?, angle?, jump?, across?, far?, r
 class Ahead<B, K, H>({ step(bodies, mine, t): H[], smooth, shown? })   // Predictor and Smooth together, for a browser that runs everybody
   bodies: B[]   t   off: Smooth   keys: Predictor   find(id)
   snap(bodies, t, ack, going)   send(k, keep): k & { seq }   run(sent): H[]
+pressing(me, mine, idle, bodies, seen?): (id) => K   // for `step`: ours for `me`, what the rest were last seen pressing (`seen`, else the body)
 ```
 
 - Pecking-order and repo-derby: `predict.ts` is one function that makes an Ahead. The rest use the Predictor itself.
+- `step` hands its physics `pressing(me, mine, P.IDLE, bodies)`; crumple-zone, whose cars keep theirs in `k`, adds `c => c.k`, and repo-derby passes its trucks alone.
 - Spectators are never answered: `ahead.send(k, !ctx.spectating)`. `off.get(id)` is never undefined.
 - Order for racers: `sent = p.send(k)`, then `if (!p.full) step(sent)`. Paintball reads `full` before `send`. Dead Weight (60), Boom Party and Night Shift never look, and call `clear()` when nothing moves.
 - Where an original wrote `pending = []` it must still `clear()`. The racers never do.
@@ -138,6 +140,12 @@ class Events<E>(most = 80): add(e)  must(...e)  latest(e)  take(): E[]  size
 // journal.ts: what match.journal() gives
 class Journal(legend, ticks: () => number, match = {}, most?): write(k, o)  end(o)  ended  text()
 r1(n)  r2(n)                                    // rounded to a tenth, a hundredth
+// diary.ts: what most journal.ts have in common
+journalOf(legend, m: { time }, match?): Journal  // on the match's own clock
+comings({ join?, leave?, remove? })             // those three lines' meanings, in the usual words unless given. Spread in before `end`
+who(id, name, more?)  xy(p): [x, y]             // robot: true last, for a robot; to a tenth
+class Latest<K>: Map<K, string>   changed(id, key): boolean   // a robot's mind, what someone carries: write it only when this is true
+class Tallies<T>(zero): Map<number, T>   of(id): T              // totals, made when first wanted
 ```
 
 - Robots are negative, people positive, 0 nobody. Sort ties with `byId(a, b)`, as `a.id - b.id` puts robots first and newest first. `%` of a negative is negative: use `mod`.
@@ -149,6 +157,7 @@ r1(n)  r2(n)                                    // rounded to a tenth, a hundred
 - A dropped player keeps their seat: run the bot when `!isRobot(id) && !connected(id)`.
 - A headline with special cases (alone, nobody scored) checks those before calling `outcome`. Map names first if the game says 'Someone'.
 - A journal is for working out afterwards how a match went, above all how robots played: the settings and who played, where everyone is every so often, what each robot decides as it changes its mind, everything that scores, and the result. `journal() { return this.diary.text(); }`. Paintball's `journal.ts` is the fullest.
+- Latest and Tallies are Maps, so a seat changing hands can move what is filed under it (jailbreak's `moved`). Repo Derby counts its own ticks, so it makes its Journal itself, and Divot Derby, with no robots, keeps its own `who`.
 - `events`: `add` for what physics makes, `must` for what a browser can't miss.
 - Away gives someone who drops 5 seconds to come back (10 in all from one `start` to the next). `start` each race, `tick` every tick, and end early once there's nobody it `waits` for. While `nobody` is connected, return before `phase.tick()` and `away.tick()`: the room removes them 15 seconds on. Being removed counts at once.
 - `const up = phase.tick()` comes first in `tick`, but for that. A view is `tidy({ ...body, ...control })` for each.
@@ -176,6 +185,26 @@ To the last digit, on every track there is:
 - Courses: pecking-order `table(n, 0.5, eased(edge, column))`.
 - `scan` gives a sample outside 0..n on purpose. Wrapping it moves the last digit.
 - What is left to a game: refining what `scan` or `walk` found, ramps, zones, walls and rises in the ground.
+
+### `kit/audio`
+
+```ts
+// styles.ts, for a game's music.ts, both sides
+recorded(seed => { bpm, root, scale }): Style        // a recorded song: no notes, only a key to be in tune with
+inKey(bpm, key: seed => Key, notes(key, step)): Style // a line-up or a fanfare in the key of the seed's song
+// stems.ts, for recordings.ts
+songs(files, seed => { name, loop }, name => [from, to][], play, end, { gain?, pad? })   // a recorded song a seed, and its fanfare
+always(url): Layer   once(url, gain = GAIN): Recording   GAIN
+// engine.ts: a V8 made in the browser
+v8(rate, rpm, rnd, V8): samples   blend(loops, rpm): gains   buffer(c, samples)   perContext(c => T): c => T
+// rig.ts
+sounds(bed, signal): { set, start, end, voice(buffers, q), turn(voice, loops, rpm, note, gains), quiet(voice), wash(type, hz, q?, panned?), puff(type, from, to, len, vol, after?, pan?) }
+```
+
+- `songs` wants `import.meta.glob<string>('./songs/*.mp3', { eager: true, import: 'default', query: '?url' })` from the game itself: Vite only finds files from there.
+- A V8 is a list of numbers, so two engines are told apart by them alone: crumple-zone's `V8` and repo-derby's `TRUCK`. Each loop is made from `random(seed)`, the same in every browser, once a context. The gearbox, which says how fast it turns, is the game's own.
+- Everything `sounds` starts stops 0.3 seconds after `signal`. A puff given no `pan` has no panner, and so is a little louder than one at 0, which crumple-zone passes.
+- Hung Out to Dry's engine is oscillators, not loops, and stays its own.
 
 ### `kit/math.ts`, `kit/format.ts`
 

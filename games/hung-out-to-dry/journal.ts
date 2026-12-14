@@ -4,7 +4,8 @@ import * as G from './rules.ts';
 import * as L from './land.ts';
 import * as P from './physics.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal } from '../../kit/match/journal.ts';
+import { Latest, Tallies, journalOf, who } from '../../kit/match/diary.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { HungOutToDryMatch } from './match.ts';
 
@@ -43,13 +44,13 @@ export class Diary {
   /** Pins fired and rolls begun since the last `at` line, and how far through its roll each plane was a tick ago. */
   private pins = new Map<number, number>(); private rolls = new Map<number, number>(); private rolled = new Map<number, number>();
   /** What each robot was last written down as after, and those whose skill is written already. */
-  private minds = new Map<number, string>(); private known = new Set<number>();
-  private totals = new Map<number, Totals>();
+  private minds = new Latest(); private known = new Set<number>();
+  private totals = new Tallies<Totals>(() => ({ taken: 0, caught: 0, banks: 0, cuts: 0, cut: 0, spilt: 0, crashes: 0, crashed: 0 }));
   private skill: number;
 
   constructor(m: HungOutToDryMatch, s: G.Settings) {
     this.m = m; this.skill = s.skill;
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       mode: s.mode ? 'Two teams' : 'Everyone for themselves', minutes: s.minutes, robots: G.SETTINGS.robots.options.find(o => o[0] === s.robots)?.[1] ?? s.robots,
       skill: ['Easy', 'Normal', 'Hard'][s.skill], ...(m.teams && { west: m.west }),
       lines: L.strung().map(l => [vec(l.a), vec(l.b)]), spots: L.spots().map(p => vec([p.x, p.y, p.z])), hoop: { at: m.hoop.at, next: m.hoop.next },
@@ -57,12 +58,7 @@ export class Diary {
     });
   }
 
-  private who(p: Seat) { return { id: p.id, name: this.m.seats.name(p.id), team: p.team, ...(isRobot(p.id) && { robot: true }) }; }
-  private of(id: number) {
-    let t = this.totals.get(id);
-    if (!t) this.totals.set(id, t = { taken: 0, caught: 0, banks: 0, cuts: 0, cut: 0, spilt: 0, crashes: 0, crashed: 0 });
-    return t;
-  }
+  private who(p: Seat) { return who(p.id, this.m.seats.name(p.id), { team: p.team }); }
   /** What a plane is after, if a robot flies it. */
   private goal(id: number) {
     const s = this.m.seats.find(id);
@@ -80,15 +76,15 @@ export class Diary {
   /** Something the match told everyone. `from` is whose line a caught piece fell from. */
   event(e: G.Event, from?: number) {
     switch (e.e) {
-      case 'take': this.of(e.id).taken++; return this.j.write('take', { id: e.id, peg: this.peg(e.p) });
-      case 'catch': this.of(e.id).caught++; return this.j.write('catch', { id: e.id, at: vec(e.p), ...(from !== undefined && { from }) });
+      case 'take': this.totals.of(e.id).taken++; return this.j.write('take', { id: e.id, peg: this.peg(e.p) });
+      case 'catch': this.totals.of(e.id).caught++; return this.j.write('catch', { id: e.id, at: vec(e.p), ...(from !== undefined && { from }) });
       case 'cut': {
-        this.of(e.by).cuts++; const on = this.of(e.on); on.cut++; on.spilt += e.n;
+        this.totals.of(e.by).cuts++; const on = this.totals.of(e.on); on.cut++; on.spilt += e.n;
         const by = this.goal(e.by), was = this.goal(e.on);
         return this.j.write('cut', { by: e.by, on: e.on, n: e.n, left: this.m.seats.find(e.on)?.kinds.length ?? 0, at: vec(e.p), ...(e.pin && { pin: true }), ...(by && { byGoal: by }), ...(was && { onGoal: was }) });
       }
-      case 'crash': { const t = this.of(e.id), g = this.goal(e.id); t.crashes++; t.crashed += e.n; return this.j.write('crash', { id: e.id, n: e.n, at: vec(e.p), ...(g && { goal: g }) }); }
-      case 'bank': this.of(e.id).banks++; return this.j.write('bank', { id: e.id, n: e.n, score: this.m.seats.find(e.id)?.score ?? 0 });
+      case 'crash': { const t = this.totals.of(e.id), g = this.goal(e.id); t.crashes++; t.crashed += e.n; return this.j.write('crash', { id: e.id, n: e.n, at: vec(e.p), ...(g && { goal: g }) }); }
+      case 'bank': this.totals.of(e.id).banks++; return this.j.write('bank', { id: e.id, n: e.n, score: this.m.seats.find(e.id)?.score ?? 0 });
       case 'pin': this.pins.set(e.id, (this.pins.get(e.id) ?? 0) + 1); return;
       case 'scrape': case 'splash': return this.j.write('touch', { id: e.id, on: e.e, at: vec(e.p) });
       case 'warn': return this.j.write('warn', { next: this.m.hoop.next });
@@ -116,8 +112,7 @@ export class Diary {
   }
   private think(s: Seat) {
     const mind = this.mind(s), { carrying: _, want: __, ...about } = mind, key = JSON.stringify({ ...about, peg: undefined });
-    if (this.minds.get(s.id) === key) return;
-    this.minds.set(s.id, key);
+    if (!this.minds.changed(s.id, key)) return;
     const first = !this.known.has(s.id);
     this.known.add(s.id);
     this.j.write('mind', { id: s.id, ...mind, ...(first && { skill: s.brain.level ?? this.skill }) });
@@ -141,7 +136,7 @@ export class Diary {
 
   /** Someone came, went or came back, or a robot came or went. */
   note(k: 'join' | 'leave' | 'remove' | 'robot' | 'gone', s: Seat, other?: number) {
-    if (k === 'join' && other !== undefined) { this.totals.set(s.id, this.of(other)); this.totals.delete(other); }
+    if (k === 'join' && other !== undefined) { this.totals.set(s.id, this.totals.of(other)); this.totals.delete(other); }
     this.j.write(k, { ...this.who(s), ...(other !== undefined && { [k === 'join' ? 'took' : 'robot']: other }) });
   }
 
@@ -150,7 +145,7 @@ export class Diary {
     this.where();
     this.j.end({
       result, ...(m.teams && { teams: [...m.won] }),
-      players: m.seats.list.map(s => ({ ...this.who(s), score: s.score, ...this.of(s.id) })),
+      players: m.seats.list.map(s => ({ ...this.who(s), score: s.score, ...this.totals.of(s.id) })),
     });
   }
 

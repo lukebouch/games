@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { angle, seeded, turn } from '../math.ts';
-import { Ahead } from './ahead.ts';
+import { Ahead, pressing } from './ahead.ts';
 import { Predictor } from './predictor.ts';
 import { Smooth } from './smooth.ts';
 
@@ -133,4 +133,12 @@ test('after a reconnect our controls are counted afresh, and those never used ar
   p.restart();
   assert.equal(p.pending.length, 0);
   assert.equal(p.send({ x: 9 }).seq, 1);
+});
+
+test('run ahead, we press what we press and the others what they were last seen pressing', () => {
+  const idle = { dx: 0, dy: 0 }, mine = { dx: 1, dy: 0 };
+  const own = pressing(1, mine, idle, [{ id: 1, dx: -1, dy: 0 }, { id: 2, dx: 0, dy: 1 }]);
+  assert.deepEqual([own(1), own(2), own(3)], [mine, { id: 2, dx: 0, dy: 1 }, idle]);
+  const kept = pressing(1, mine, idle, [{ id: 2, k: { dx: 0, dy: -1 } }], b => b.k);
+  assert.deepEqual(kept(2), { dx: 0, dy: -1 });
 });

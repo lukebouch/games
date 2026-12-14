@@ -1,6 +1,7 @@
 // Everything that happens in a match, written down as it goes, to work out afterwards how it went and above all how robots played.
 import * as G from './rules.ts';
-import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal } from '../../kit/match/journal.ts';
+import { Latest, comings, journalOf, who } from '../../kit/match/diary.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { BoomMatch } from './match.ts';
@@ -24,9 +25,7 @@ const LEGEND = {
   out: 'Someone was hit: by whom (themselves if by is on), with a bomb\'s blast or a shot, where, and how many lives they have left. What each robot of the two was about just then.',
   life: 'Someone came back (alive, with a shield), turned into a ghost, or was out for good (spectator).',
   over: 'Play stopped: winner is the last tank standing, or the one ahead when time ran out; 0 means nobody won. why: last (one or none standing) or time.',
-  join: 'A person joined, to wait for the next match, or came back.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good.',
+  ...comings({ join: 'A person joined, to wait for the next match, or came back.' }),
   end: 'The result, and everyone\'s lives left and kills.',
 };
 
@@ -38,7 +37,7 @@ export class Diary {
   private robot: (p: Player) => ReturnType<Crew['about']>;
   /** Each player's life as last written down, and each robot's mind. */
   private lives = new Map<number, G.Life>();
-  private minds = new Map<number, string>();
+  private minds = new Latest();
   /** Whose each bomb on the map is, by its square, so a blast can be put down to someone. */
   private bombs = new Map<number, number>();
   private playing = false;
@@ -46,7 +45,7 @@ export class Diary {
   constructor(m: BoomMatch, robot: (p: Player) => ReturnType<Crew['about']>) {
     this.m = m; this.robot = robot;
     const s = m.settings, g = m.grid;
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       settings: { ...s, skill: ['Easy', 'Normal', 'Hard'][s.skill] }, size: [g.W, g.H],
       map: Array.from({ length: g.H }, (_, y) => m.map.slice(y * g.W, (y + 1) * g.W).map(v => SQUARE[v]).join('')),
       players: m.players.list.map(p => ({ ...this.who(p), ...(p.life === 'alive' && { at: this.at(p) }) })),
@@ -56,7 +55,7 @@ export class Diary {
 
   text() { return this.j.text(); }
 
-  private who(p: Player) { return { id: p.id, name: this.m.players.name(p.id), ...(isRobot(p.id) && { robot: true }) }; }
+  private who(p: Player) { return who(p.id, this.m.players.name(p.id)); }
   private at(p: G.Vec) { return [r1(p.x), r1(p.y)]; }
   private square(c: number) { return [c % this.m.grid.W, Math.floor(c / this.m.grid.W)]; }
   private mind(p: Player | undefined) {
@@ -110,9 +109,7 @@ export class Diary {
     const a = this.mind(p);
     if (!a || a.doing === 'start') return;
     // Only what it is doing, and to whom: where it is going changes all the time.
-    const key = a.doing + a.after;
-    if (this.minds.get(p.id) === key) return;
-    this.minds.set(p.id, key);
+    if (!this.minds.changed(p.id, a.doing + a.after)) return;
     this.j.write('mind', { id: p.id, at: this.at(p), ...a });
   }
   private where() {

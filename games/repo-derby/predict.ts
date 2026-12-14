@@ -2,7 +2,7 @@
 import * as P from './physics.ts';
 import type { Track } from './track.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Ahead } from '../../kit/net/ahead.ts';
+import { Ahead, pressing } from '../../kit/net/ahead.ts';
 import { angle } from '../../kit/math.ts';
 
 export type Ran = P.Truck & P.Control;
@@ -18,8 +18,8 @@ export class Predictor extends Ahead<Body, P.Control, P.Hit, 'x' | 'y' | 'z' | '
     super({
       step(bodies, mine, t) {
         // The physics moves the clock on itself.
-        const trucks = bodies.filter(isTruck), by = new Map(trucks.map(b => [b.id, b])), w: P.World = { t: t - TICK, trucks, wreck: bodies.find(isWreck)! };
-        return P.step(track(), w, id => (id === me ? mine : by.get(id) ?? P.IDLE), TICK, rules);
+        const trucks = bodies.filter(isTruck), w: P.World = { t: t - TICK, trucks, wreck: bodies.find(isWreck)! };
+        return P.step(track(), w, pressing(me, mine, P.IDLE, trucks), TICK, rules);
       },
       smooth: { axes: ['x', 'y', 'z', 'a'], angles: ['a'], angle: (off, was, now) => angle(off + was - now), across: ['x', 'y', 'z'], jump: 7, rate: 10 },
       shown: b => isWreck(b) || b.on,

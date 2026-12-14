@@ -1,5 +1,6 @@
 // Songs for flying to: breezy, in major keys, over a light shuffle. Written like the ones in shared/songs.ts.
-import { BAR, pitch, register, writtenStyle, type Key, type Note, type Style, type Voice } from '../../shared/music.ts';
+import { BAR, pitch, register, writtenStyle, type Key, type Note, type Voice } from '../../shared/music.ts';
+import { inKey } from '../../kit/audio/styles.ts';
 import type { Track } from '../../shared/songs.ts';
 
 declare module '../../shared/music.ts' { interface Modes { taxi: true; breeze: true; gale: true; homeward: true; becalmed: true } }
@@ -80,11 +81,10 @@ function ending(s: Key, k: number, won: boolean): Note[] {
   if (won && k < 10 && k % 2 === 0) put('snare', 50, 1, 0.3 + k / 30);
   return out;
 }
-const around = (bpm: number, notes: (s: Key, k: number) => Note[]): Style => ({ bpm: () => bpm, key: songOf, notes: (c, k) => notes(songOf(c.seed), k) });
 const breeze = writtenStyle('breeze', songOf), gale = writtenStyle('gale', songOf);
 register({
-  taxi: around(120, taxi), breeze,
+  taxi: inKey(120, songOf, taxi), breeze,
   // The last stretch: the same song, faster and a step up.
   gale: { ...gale, bpm: seed => songOf(seed).bpm * 1.12, up: 2 },
-  homeward: around(132, (s, k) => ending(s, k, true)), becalmed: around(104, (s, k) => ending(s, k, false)),
+  homeward: inKey(132, songOf, (s, k) => ending(s, k, true)), becalmed: inKey(104, songOf, (s, k) => ending(s, k, false)),
 });

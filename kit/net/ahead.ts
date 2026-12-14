@@ -37,3 +37,14 @@ export class Ahead<B extends Body<A>, K extends object, H = never, A extends str
   find(id: number) { return this.bodies.find(b => b.id === id); }
   private step(k: K) { this.t += TICK; return this.o.step(this.bodies, k, this.t); }
 }
+
+/**
+ * Who presses what, for `step`: `mine` for `me`, and for everyone else in `bodies` what they were last seen pressing, which is
+ * `seen` of them, or the body itself if it carries its controls. Anyone not there presses `idle`.
+ */
+export function pressing<K>(me: number, mine: K, idle: K, bodies: readonly ({ id: number } & K)[]): (id: number) => K;
+export function pressing<B extends { id: number }, K>(me: number, mine: K, idle: K, bodies: readonly B[], seen: (b: B) => K): (id: number) => K;
+export function pressing<B extends { id: number }, K>(me: number, mine: K, idle: K, bodies: readonly B[], seen = (b: B) => b as unknown as K) {
+  const by = new Map(bodies.map(b => [b.id, seen(b)]));
+  return (id: number) => (id === me ? mine : by.get(id) ?? idle);
+}

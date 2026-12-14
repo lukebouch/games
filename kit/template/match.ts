@@ -7,13 +7,14 @@ import { plural } from '../../kit/format.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { clamp, tidy } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
-import { Journal, r1 } from '../../kit/match/journal.ts';
+import type { Journal } from '../../kit/match/journal.ts';
+import { comings, journalOf, who, xy } from '../../kit/match/diary.ts';
 import { countIn, endMusic, shift } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
 import { Inbox } from '../../kit/net/inbox.ts';
-import { byId, isRobot } from '../../kit/robots.ts';
+import { byId } from '../../kit/robots.ts';
 
 /** What each kind of line in the journal means. */
 const LEGEND = {
@@ -23,9 +24,7 @@ const LEGEND = {
   pick: 'Someone picked up an acorn. n: how many they carry now.',
   home: 'Someone got acorns home. n: how many.',
   bump: 'Someone dashed into someone else. lost: whether they dropped an acorn.',
-  join: 'A person joined or came back.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good. A robot may take their seat.',
+  ...comings({ remove: 'A person left for good. A robot may take their seat.' }),
 };
 
 type Seat = P.Body & { color: number; score: number; inbox: Inbox<P.Control>; k: P.Control };
@@ -48,7 +47,7 @@ export class AcornRushMatch implements GameMatch<G.View, G.Own, G.Input> {
     this.seats.staff(ctx.settings.robots);
     this.grow();
     countIn(ctx, G.READY);
-    this.diary = new Journal(LEGEND, () => Math.round(this.time / TICK), { settings: ctx.settings, size: [P.W, P.H], players: this.seats.list.map(s => this.who(s)) });
+    this.diary = journalOf(LEGEND, this, { settings: ctx.settings, size: [P.W, P.H], players: this.seats.list.map(s => this.who(s)) });
   }
   private freeSlot() { for (let n = 0; ; n++) if (!this.seats.list.some(s => s.slot === n)) return n; }
   private grow() {
@@ -91,19 +90,19 @@ export class AcornRushMatch implements GameMatch<G.View, G.Own, G.Input> {
       const to = this.seats.find(h.to)!, lost = to.carry > 0;
       if (lost) { to.carry--; this.drop({ x: to.x - Math.sign(to.vx) * 1.2, y: to.y - Math.sign(to.vy) * 1.2 }); }
       this.events.add({ ...h, lost });
-      this.diary.write('bump', { by: h.id, on: h.to, at: [r1(h.x), r1(h.y)], lost });
+      this.diary.write('bump', { by: h.id, on: h.to, at: xy(h), lost });
     }
     for (const s of list) {
       const got = s.carry < P.MOST && this.acorns.find(a => P.apart(a, s) < P.REACH);
-      if (got) { s.carry++; this.acorns = this.acorns.filter(a => a !== got); this.events.add({ e: 'pick', id: s.id, x: s.x, y: s.y, n: s.carry }); this.diary.write('pick', { id: s.id, at: [r1(s.x), r1(s.y)], n: s.carry }); }
+      if (got) { s.carry++; this.acorns = this.acorns.filter(a => a !== got); this.events.add({ e: 'pick', id: s.id, x: s.x, y: s.y, n: s.carry }); this.diary.write('pick', { id: s.id, at: xy(s), n: s.carry }); }
       const at = P.home(s.slot);
       if (s.carry && P.apart(s, at) < P.DOOR) { s.score += s.carry; this.events.add({ e: 'home', id: s.id, ...at, n: s.carry }); this.diary.write('home', { id: s.id, n: s.carry }); s.carry = 0; }
     }
     this.grow();
   }
-  private who(s: Seat) { return { id: s.id, name: this.seats.name(s.id), ...(isRobot(s.id) && { robot: true }) }; }
+  private who(s: Seat) { return who(s.id, this.seats.name(s.id)); }
   private where() {
-    this.diary.write('at', { players: this.seats.list.map(s => ({ id: s.id, at: [r1(s.x), r1(s.y)], carry: s.carry, score: s.score, ...(!this.seats.connected(s.id) && { robot: true }) })), acorns: this.acorns.length });
+    this.diary.write('at', { players: this.seats.list.map(s => ({ id: s.id, at: xy(s), carry: s.carry, score: s.score, ...(!this.seats.connected(s.id) && { robot: true }) })), acorns: this.acorns.length });
   }
   private end() {
     this.result = this.headline();

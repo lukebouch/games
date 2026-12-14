@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bake, sunny } from './bake.ts';
-import { Kit } from './kit.ts';
+import { bake, rgb, sunny } from './bake.ts';
+import { C, Kit } from './kit.ts';
 import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
@@ -16,6 +16,7 @@ const canyon: Surroundings = { ...valley, base: 'canyon', water: -13, wild: 'cac
   { kind: 'mesa', x: 80, z: -160, w: 100, d: 65, h: 54 },
   { kind: 'river', w: 13, course: [[-500, -100], [500, -100]] },
   { kind: 'viaduct', x: 50, z: -100, l: 120, h: 5, turn: 1 },
+  { kind: 'train', x: 50, z: -100, l: 120, h: 5, turn: 1 },
 ] };
 
 // Only the authored scenery here. A creek cut through the fence is tested separately.
@@ -30,6 +31,18 @@ for (const { name, w, d, surroundings } of [...MAPS.map(m => m.level), { ...bare
   }
   const triangles = parts.reduce((n, p) => n + p.idx.length / 3, 0);
   assert.ok(triangles < 700_000, `${triangles} triangles`);
+});
+test('the ground beyond the fence is grass unless the level gives its floor another colour', () => {
+  const far = (floor?: string) => {
+    const w = buildLevel(bare({ ...valley, features: [], floor })), c = countryOf(w)!, v = run(vistaOf(w)), seen = new Set<string>();
+    for (const p of v.parts) for (let i = 0; i < p.col.length; i += 4) seen.add(p.col.slice(i, i + 3).join());
+    return { near: c.top(140, 30, 2, 0, 0), seen };
+  };
+  const grass = far(), sand = far('#deae72');
+  assert.deepEqual([grass.near, sand.near], [rgb(C.grass), rgb('#deae72')]);
+  // And on out to the haze.
+  const key = (hex: string) => rgb(hex).map(v => Math.floor(v * 65535)).join();
+  assert.ok(grass.seen.has(key(C.grass)) && !grass.seen.has(key('#deae72')) && sand.seen.has(key('#deae72')));
 });
 test('a level without surroundings has the flat meadow', () => {
   const w = buildLevel(bare(undefined));
@@ -106,5 +119,8 @@ test('the judge reports bad scenery before drawing it', () => {
   assert.match(check({ base: 'moon' }), /surroundings.base/);
   assert.match(check({ features: [{ kind: 'river', w: 3, course: [[1, 2]] }] }), /features.0.course/);
   assert.match(check({ features: [{ kind: 'landmark', model: 'missing', x: 0, z: 80 }] }), /no model called missing/);
+  assert.match(check({ floor: 'sand' }), /surroundings.floor/);
+  assert.match(check({ features: [{ kind: 'train', x: 0, z: -200, l: 190 }] }), /features.0.h/);
+  assert.equal(check({ floor: '#deae72', features: [{ kind: 'train', x: 0, z: -200, l: 190, h: 18 }] }), '');
   assert.match(check({ models: { hut: { blocks: [[1, 0, 0, -2, 1, 2, '#ffaa55']] } } }), /models.hut.blocks/);
 });

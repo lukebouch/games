@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
+import { Ambience, type Heard } from './ambience.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
@@ -187,6 +188,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (route) effect(s, clock() - 0.2, route);
   }
   const tell = (s: S.Sound, side = 0, loud = 1) => effect(s, clock() - 0.2, audio.local(side, loud));
+  /** What the map sounds like of itself. What is at a place is mixed afresh as the listener moves, as it lasts a while. */
+  let ambience: Ambience | null = null;
+  function voice(h: Heard) { if (h.side === undefined) sound(S[h.voice], h.x, h.y, h.z, h.loud, { follow: () => h }); else tell(S[h.voice], h.side, h.loud); }
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
@@ -229,7 +233,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
       if (signal.aborted || wanted !== map) return;
       field.setWorld(w, b, night, spectating);
-      world = w; bells = w.boxes.filter(box => box.emit === 'bell');
+      world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
@@ -311,7 +315,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Predicted and confirmed hits have the same effect. Water leaves no paint, even on a replay. */
   function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
     const surface = field.splat(seed, at, n, c, !restored);
-    if (restored || quiet) return;
+    if (restored) return;
+    // By a clock that runs whether or not frames are drawn, so a hidden tab or a field not yet drawn still rings each time.
+    const rung = ambience?.ring(at, performance.now() / 1000);
+    if (rung) voice(rung);
+    if (quiet) return;
     if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
     else { sound(S.splat, ...at, 0.8); burst(at, n, c, 12); }
   }
@@ -605,6 +613,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     discover();
     camera(now, dt);
     audio.follow();
+    // Battery saver spares these, as it spares every other sound: it saves on drawing.
+    ambience?.tick(dt, cam, night, field.clock, voice);
     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
     field.updateFrustum(w, h);
     if (night) darkness();

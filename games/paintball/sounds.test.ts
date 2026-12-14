@@ -96,6 +96,57 @@ test('the reload latch stays on time even with the fastest or slowest rattle', t
   }
 });
 
+/** What a sound plays in A minor, the frontier's key, and the swells it is put under. */
+function inKey(sound: S.Sound, chord = [0, 3, 7]) {
+  const notes: Parameters<AudioKit['tone']>[0][] = [], swells: number[][] = [];
+  const param = (ramps: number[]) => ({ value: 1, setValueAtTime: (v: number) => ramps.push(v), linearRampToValueAtTime: (v: number) => ramps.push(v) });
+  const node = () => { const ramps: number[] = []; swells.push(ramps); return { gain: param(ramps), frequency: param([]), Q: param([]), connect: (to: unknown) => to }; };
+  const out = { context: { createGain: node, createBiquadFilter: node } };
+  const n = (i: number) => 110 * 2 ** (chord[i % 3] / 12 + Math.floor(i / 3));
+  sound({ t: 0, out, n, tone: (note: typeof notes[number]) => notes.push(note), hiss() {}, noise: {} } as unknown as AudioKit);
+  return { notes, swells: swells.filter(s => s.length > 1) };
+}
+const cents = (hz: number, of: number) => 1200 * Math.log2(hz / of), C5 = 440 * 2 ** (3 / 12), E5 = 440 * 2 ** (7 / 12);
+
+test('the church bell is struck on the keynote, its third the key\'s own, and hums long after', () => {
+  const minor = inKey(S.bell).notes, major = inKey(S.bell, [0, 4, 7]).notes, near = (notes: typeof minor, hz: number) => notes.some(n => Math.abs(cents(n.from, hz)) < 6);
+  for (const hz of [220, 440, C5, E5, 880]) assert.ok(near(minor, hz), `${hz}`);
+  assert.ok(near(major, 440 * 2 ** (4 / 12)) && !near(minor, 440 * 2 ** (4 / 12)));
+  // Bell metal, not a chord: the upper partials fall between the notes.
+  assert.ok(minor.some(n => n.from > 900 && Math.abs(cents(n.from, 440) % 100) > 20));
+  const hum = minor.find(n => n.from === 220)!;
+  assert.ok(hum.len > 3 && minor.every(n => n.len <= hum.len && n.t === 0 && !n.to));
+});
+
+test('the saloon piano plays a few notes of the key on two strings a little apart', t => {
+  const scale = [0, 2, 3, 5, 7, 8, 10];
+  for (const roll of [0, 0.3, 0.6, 0.9]) {
+    t.mock.method(Math, 'random', () => roll);
+    const strings = inKey(S.piano).notes.filter(n => n.wave === 'triangle');
+    assert.ok(strings.length >= 16 && strings.length % 2 === 0);
+    for (let i = 0; i < strings.length; i += 2) {
+      const [a, b] = strings.slice(i, i + 2), step = cents(a.from, 110) / 100;
+      assert.ok(Math.abs(step - Math.round(step)) < 0.01 && scale.includes((Math.round(step) % 12 + 12) % 12), `${a.from} Hz`);
+      assert.ok(a.from >= 110 && a.from < 900 && a.t === b.t && Math.abs(cents(b.from, a.from) - 19) < 1);
+      assert.ok(a.t + a.len < 3.2);
+    }
+  }
+});
+
+test('the far voices come up out of silence and go back to it, in the key', () => {
+  for (const sound of [S.creak, S.wind, S.coyote, S.whistle]) {
+    const { swells } = inKey(sound);
+    assert.ok(swells.length >= 1 && swells.every(s => s[0] === 0), sound.name);
+  }
+  for (const sound of [S.wind, S.whistle]) assert.ok(inKey(sound).swells.every(s => s.at(-1) === 0));
+  const pipes = inKey(S.whistle).notes;
+  for (const hz of [440, C5, E5]) assert.ok(pipes.some(n => Math.abs(cents(n.to!, hz)) < 10));
+  assert.ok(pipes.every(n => [440, C5, E5].some(hz => Math.abs(cents(n.to!, hz)) < 10)));
+  // The howl climbs to the fifth and dies on the keynote.
+  const howl = inKey(S.coyote).notes, last = howl.reduce((a, b) => b.t > a.t ? b : a);
+  assert.ok(Math.abs(cents(last.from, E5)) < 40 && last.to === 440);
+});
+
 test('the bell fox chimes A4 D5 E5 on the station clock, without the bronze bell hum', () => {
   const notes = tones(S.foxChime), starts = [...new Set(notes.map(n => n.t))];
   assert.deepEqual(starts, [0, 0.268, 0.804]);

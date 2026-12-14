@@ -1,7 +1,8 @@
 // Decorations have a local clock. They never feed positions back into the world.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import { lieAt, type Axle, type Box, type World } from './world.ts';
-import { hash } from './land.ts';
+import { freight } from './land.ts';
+import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
 
@@ -45,6 +46,19 @@ export function animate(mesh: Mesh, m: Motion) {
         break;
       }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;
+      case 'rock': {
+        const a = m.swing * Math.sin(m.rate * t + (m.phase ?? 0));
+        if (m.axis === 'lift') mesh.position.y += Math.max(0, a);
+        else mesh.quaternion.setFromAxisAngle(m.axis === 'up' ? up : m.axis === 'along' ? along : across, a);
+        break;
+      }
+      case 'freight': {
+        const f = freight(t, m.l);
+        mesh.position.addScaledVector(along, f.at);
+        if (f.hid) mesh.position.y -= 1e3;
+        mesh.quaternion.setFromAxisAngle(up, f.dir < 0 ? Math.PI : 0);
+        break;
+      }
       case 'sails': mesh.quaternion.setFromAxisAngle(across, -0.26 * t); break;
       case 'boat':
         mesh.position.y += 0.17 * Math.sin(t * 1.4 + phase);
@@ -98,6 +112,7 @@ export class Outdoors {
   private jets: Box[] = [];
   private plumes: Box[] = [];
   private races: Axle[] = [];
+  private weeds: Box[] = [];
   /** Blossom canopies: their underside, half-extents and the ground beneath. */
   private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
   /** A bell just found, and when by the drift clock. */
@@ -111,7 +126,8 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
-      if (b.emit === 'show' || b.emit === 'bell') continue;
+      if (b.emit === 'show' || b.emit === 'meteors' || b.emit === 'bell') continue;
+      if (b.emit === 'tumbleweed') { this.weeds.push(b); continue; }
       if (b.emit === 'spray') { this.jets.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (b.emit === 'petals') {
@@ -190,6 +206,21 @@ export class Outdoors {
         r.box(size, size, size, i % 2 ? '#e4fcff' : '#94ddea', Math.sin(i * 17) * 0.46, (0.8 + i * 0.06) * u * (1 - u), 0.45 * radius + u * (0.8 + i * 0.08));
       }
     }
+    // A tumbleweed bowls down each run before the wind, hopping, and comes round again after a while away.
+    for (const b of this.weeds) {
+      const east = b.x1 - b.x0 > b.z1 - b.z0, l = east ? b.x1 - b.x0 : b.z1 - b.z0, wide = east ? b.z1 - b.z0 : b.x1 - b.x0, seed = hash(Math.round(b.x0), Math.round(b.z0), 9);
+      const lap = l + 20 + 30 * seed, d = (t * 2.2 + 0.7 * Math.sin(t * 0.8 + seed * 9) + seed * lap + 1) % lap;
+      if (d > l) continue;
+      const far = (east ? b.x0 : b.z0) + d, mid = (east ? b.z0 + b.z1 : b.x0 + b.x1) / 2 + Math.max(0, wide / 2 - 0.6) * Math.sin(d * 0.19 + seed * 40), x = east ? far : mid, z = east ? mid : far;
+      if ((x - eye.x) ** 2 + (z - eye.z) ** 2 > 70 ** 2) continue;
+      const hop = d / 2.4, n = Math.floor(hop), high = Math.max(0, hash(n, Math.round(b.z0), 10) - 0.3), k = Math.min(1, d, l - d) * (0.85 + 0.4 * seed);
+      r.reset().move(x, b.y0 + 0.42 * k + 3.2 * high * (hop - n) * (n + 1 - hop), z).ry(east ? 0 : -Math.PI / 2).scale(k).rz(-d / 0.42);
+      // A ball of twigs: each one a chord of it, every way round.
+      for (let i = 0; i < 16; i++) {
+        const off = 0.12 + 0.24 * ((i * 0.618) % 1);
+        r.push().ry(i * 2.4).rz(Math.acos(1 - (i + 0.5) / 8)).ry(i * 1.1).box(0.045, 2 * Math.sqrt(0.176 - off * off), 0.045, ['#b08c58', '#8f6f42', '#c9a66b'][i % 3], off).pop();
+      }
+    }
     batch.light = glow;
     if (this.found) this.motes(r, eye, t);
     for (const b of this.jets) {
@@ -255,6 +286,33 @@ export function nightShow(b: Box) {
         pos.setXYZ(at, d * r * Math.cos(a), d * h - 3.2 * u * u, d * r * Math.sin(a));
         col.setXYZ(at, light * c.r, light * c.g, light * c.b);
       }
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  } };
+}
+
+/** Shooting stars across one side of the night sky, which is the side of the map the box is on. A few tapered streaks in one buffer, drawn round the camera as the stars are. */
+export function meteors(b: Box) {
+  const N = 3, R = 1300, mid = Math.atan2(b.x0 + b.x1, -(b.z0 + b.z1));
+  const g = new BufferGeometry(), pos = new BufferAttribute(new Float32Array(N * 9), 3), col = new BufferAttribute(new Float32Array(N * 9), 3);
+  g.setAttribute('position', pos); g.setAttribute('color', col);
+  const mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide }));
+  mesh.frustumCulled = false;
+  const head = new Vector3(), tail = new Vector3(), side = new Vector3();
+  let was = -1;
+  return { mesh, pose(t: number) {
+    // None hangs in the sky while the clock is stopped.
+    const live = t !== was;
+    was = t;
+    for (let i = 0; i < N; i++) {
+      const every = 5.3 + i * 4.1, turn = t / every + i * 0.37, n = Math.floor(turn), age = (turn - n) * every, long = 0.55 + 0.5 * hash(n, i, 21), u = age / long;
+      const light = live && u < 1 ? 2.2 * Math.sin(Math.PI * u) ** 0.6 : 0, at = i * 3;
+      const az = mid + (hash(n, i, 22) - 0.5) * 1.9, el = 0.38 + 0.5 * hash(n, i, 23), far = 0.2 + 0.16 * hash(n, i, 24), lean = 0.9 + 0.5 * hash(n, i, 25);
+      const put = (v: Vector3, f: number) => { const a = az + lean * far * f, e = el - far * f; return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(R); };
+      put(head, u); put(tail, Math.max(0, u - 0.4));
+      side.subVectors(head, tail).cross(head).setLength(R * 0.002);
+      pos.setXYZ(at, head.x + side.x, head.y + side.y, head.z + side.z); pos.setXYZ(at + 1, head.x - side.x, head.y - side.y, head.z - side.z); pos.setXYZ(at + 2, tail.x, tail.y, tail.z);
+      for (const j of [0, 1]) col.setXYZ(at + j, light * 0.8, light * 0.92, light);
     }
     pos.needsUpdate = col.needsUpdate = true;
   } };

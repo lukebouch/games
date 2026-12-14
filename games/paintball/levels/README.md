@@ -6,7 +6,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 {"piece":"cottage","x":-9,"z":-32,"turn":2,"set":{"walls":"#a9d2e8"}}
 ```
 
-- `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. Omitted settings come from `SUNNY` in `../kit.ts`.
+- `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. `disc` draws the sun and the moon that many times their usual size. Omitted settings come from `SUNNY` in `../kit.ts`.
 - `ground` gives two colours that blend across the field and continue past the fence. Roads and paving keep their own colours.
 - `surroundings` describes the scenery beyond the fence. Leave it out for a flat meadow.
 - `robots` is how many play, robots included, for each Robots setting: `{"few": 2, "normal": 6, "lots": 8}`. Robots fill up to it, no more than the map seats, and give their places to people who join. A level without it gets those numbers.
@@ -16,6 +16,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 - `set` changes any of the piece's fields. The pieces and their fields are in `../pieces/`.
 - Landforms (`hill`, `ridge`, `rolling-ground`, `sculpt`, `valley`, `level-ground`) shape the land before anything else. A `sculpt` is ground shaped by hand: its `dabs` are `[x, z, size, height]`, round bumps (or, below 0, hollows) from where it stands. Heights add up, then valleys cut through them, then ground is levelled. The result is in half metre steps that can always be walked up, and comes down to 0 at the fence. A digging piece is dug from the ground under its middle, or `y` below or above it: a tunnel through a hill, from the hill's foot. A tunnel through a hill is roofed wherever there is headroom, and open where it comes out.
 - A `lagoon` fills its rectangle with wading water around a set of islands. Each entry in `islands` is `[x, z, radius, height]` relative to the lagoon. Overlap circles to shape a shoreline. Height 0 gives a flat island with sand at the edges. In Pirate Cove the seabed is 1.3 m below the beach, so the wreck's deck and the gangways at 3.8 m above the bed meet stairs 2.5 m high on the beach.
+- Three pieces in `../pieces/air.ts` are seen or heard but never stood on. A `tumbleweed` rolls down a run `l` metres long and 3 wide, west to east, or north to south when turned a quarter either way (a half turn does not send it back): lay it over clear, flat ground. An `ambience` brings a gust of wind, a far train whistle and, at night, a coyote every so often (`wind`, `whistle` and `coyote` turn each off). A `meteor-shower` sends shooting stars at night across the sky on the side of the map it stands on.
 - Ground is made first, then what is dug under it, then what joins the two, then the rest, so order matters only among those.
 - Tunnels and rooms join wherever they overlap, and take the ground above them as their roof. Nothing can be dug under anything else dug.
 
@@ -25,11 +26,11 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 
 The playable buildings and props in `pieces` are shared across maps. For scenery, mix the shared features in `../surroundings.ts` with models defined in this level. The browser draws them with `../land.ts`. Scenery has no collision or navigation.
 
-Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. On a `coast`, set `island` to true to surround the field with sea on every side. Where `water` is at least -1, creeks that cross the fence continue automatically.
+Start with the `surroundings` object from a similar level. Choose a `base` terrain algorithm (`valley`, `alpine`, `canyon`, `coast` or `city`) and a `seed`. Set the water height, four grass colours, shore and rock colours, the `floor` colour of the ground beyond the fence where that is not green, wild tree type and density (`thick`), fence and optional daylight `mist` from 0 to 1. On a `coast`, set `island` to true to surround the field with sea on every side. Where `water` is at least -1, creeks that cross the fence continue automatically.
 
 Edit `features` in the same coordinates as the playable pieces. A road or river takes a `course` of absolute `[x,z]` points. Other features take an `x` and `z` and can be turned in quarter turns. If you resize a level, move its scenery to clear the new fence.
 
-Windmill sails turn, balloons drift and scenery boats bob. The `cableway` feature in Alpine Pass runs four cars along two cables. Place it by its middle tower and allow 128 metres on each side along the x axis before turning it. The in-game renderer animates these features and the settings pictures show their starting positions.
+Windmill sails turn, balloons drift and scenery boats bob. The `cableway` feature in Alpine Pass runs four cars along two cables. Place it by its middle tower and allow 128 metres on each side along the x axis before turning it. A `train` feature with the same `x`, `z`, `l`, `h` and `turn` as a `viaduct` sends a freight train over it about once a minute, there and then back. The far whistle of an `ambience` piece then blows as the train comes out from either end, instead of every so often. At night it is a ghost. The in-game renderer animates these features and the settings pictures show their starting positions: the train half way over.
 
 For a custom landmark, define a model once and place it as many times as needed. This example puts two beacons in the same level's `surroundings` object.
 

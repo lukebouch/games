@@ -35,8 +35,8 @@ export function byDay(w: World): World {
   if (!d) days.set(w, d = { ...w, lamps: w.lamps.filter(l => !l.night) });
   return d;
 }
-/** The colours leaves are drawn in, by the kit and on the land round about: green, and autumn's. */
-const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57']);
+/** The colours leaves are drawn in, by the kit and on the land round about: green, autumn's, and the pale ones of the frontier's sagebrush and cottonwoods. */
+export const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57', '#9fb08a', '#b4c49c', '#b5cc5a', '#c9d86a', '#dbe37c']);
 const leafy = new WeakMap<World, Uint8Array>();
 /** Whether nothing but leaves stands between two points, so the binoculars see someone's warmth through them. */
 export function throughLeaves(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {

@@ -52,4 +52,12 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 
 ## Adding a level
 
-Save it as `levels/<name>.json`, list it in `../maps/index.ts` and `../maps/files.ts`, add a line about it to `ABOUT` in `../manifest.ts`, run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`, and run `npm run pictures` to draw its picture for the settings. Run `npm run pictures` again whenever a level changes.
+1. Save `levels/<name>.json`. Append it in the same position in `../maps/index.ts`, `../maps/files.ts`, `MAP_NAMES` in `../rules.ts`, and `ABOUT` in `../manifest.ts`. The position is the map ID. Add it to `LARGE` if the field is over 40,000 square metres.
+2. Append the song in `../music.ts`. For an original score, see [the music renderer](../../../music/paintball/README.md). All four layers must loop together, and the ending can start at any point in the loop.
+3. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`. Run `npm run pictures -- <name>` after the last visual change, check the picture and commit it with the level.
+
+## Lantern Express
+
+The last train has brought the lanterns for tonight’s festival. Its departure bell is missing. From the empty crate, the fox tracks lead through the station underpass to the shrine. The bell rings when the match ends.
+
+Keep the clock visible from both market streets. The north walk overlooks the approach to the station, with screens limiting views across the hill to the flags. The gap between the two coaches lines up with the clock. The underpass comes back up near the centre so players can get out as the ring closes.

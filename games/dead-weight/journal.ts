@@ -5,7 +5,8 @@ import * as P from './physics.ts';
 import { levels } from './levels/index.ts';
 import { LOADS } from './loads.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal } from '../../kit/match/journal.ts';
+import { comings, journalOf } from '../../kit/match/diary.ts';
 import type { HaulMatch, Player } from './match.ts';
 
 /** Ticks of play between lines of where everything is. */
@@ -23,9 +24,7 @@ const LEGEND = {
   flat: 'Someone was squashed under the load, dropping their rope.',
   bump: 'The load hit something at v m/s, at [x, y]. damage is the % of health it cost (only bumps over 0.7 m/s cost anything) and hp what was left; blame is each mover\'s share, by how hard they were pulling that way.',
   done: 'A job ended: delivered, ruined (health ran out) or late (time ran out), with its seconds, damage %, score (seconds plus damage, lower is better) and stars. A failure costs a second chance, unless they are endless.',
-  join: 'A person joined or came back. crew: on the crew, rather than watching.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good.',
+  ...comings({ join: 'A person joined or came back. crew: on the crew, rather than watching.' }),
   end: 'The result: won (every job delivered), the stars, each job\'s result, and each person\'s totals over the match: pull (hauling, the game\'s units), harm (% of damage blamed on them), flat (times squashed).',
 };
 
@@ -39,7 +38,7 @@ export class Diary {
   constructor(m: HaulMatch) {
     this.m = m;
     const s = m.settings, label = (k: keyof G.Settings) => G.SETTINGS[k].options.find(o => o[0] === s[k])?.[1] ?? s[k];
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       settings: { jobs: label('jobs'), retries: label('retries'), time: label('time'), packing: label('packing') },
       jobs: m.jobs.map(i => { const l = levels[i]; return { level: l.name, load: LOADS[l.load].name, limit: r1(l.time * s.time / 100), par: l.par }; }),
       players: m.players.list.map(p => this.who(p)),

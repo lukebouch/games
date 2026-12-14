@@ -1,10 +1,10 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the night manager guarded.
 import * as G from './rules.ts';
 import type { guardBot } from './bot.ts';
-import type { Vec } from './map.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal as Lines } from '../../kit/match/journal.ts';
+import { comings, journalOf, xy as at } from '../../kit/match/diary.ts';
 
 /** Ticks between lines of where everyone is, and between looks at whether the night manager has changed its mind. */
 const EVERY = Math.round(0.5 / TICK), MIND = 6;
@@ -29,16 +29,13 @@ const LEGEND = {
   rattle: 'A jailed raccoon rattled the bars.',
   bail: 'A lone raccoon caught was let out on its free pass.',
   won: 'The night was decided: the guard or the thieves, and why (loot: enough got out; jailed: every raccoon caught; dawn: time ran out).',
-  join: 'A person joined or came back, as guard, raccoon or (arriving late) spectator.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good.',
+  ...comings({ join: 'A person joined or came back, as guard, raccoon or (arriving late) spectator.' }),
   end: 'The result: who won, loot out of the target, and everyone\'s totals. Guard: caught, fooled (statues grabbed). Raccoon: stole (exhibits got out), caught, freed (raccoons let out), nerves (seconds posing in the guard\'s light), decoys left.',
 };
 
 type Bot = ReturnType<typeof guardBot>;
 /** What the match keeps to itself: the night manager, if it has the museum, and the ringing alarm. */
 type Peek = () => { bot: Bot | null; alarm: number };
-const at = (p: Vec) => [r1(p.x), r1(p.y)];
 
 export class Journal {
   private lines: Lines;
@@ -52,7 +49,7 @@ export class Journal {
   constructor(m: NightMatch, peek: Peek) {
     this.m = m; this.peek = peek;
     const s = m.settings, mu = m.museum, g = m.guard;
-    this.lines = new Lines(LEGEND, () => Math.round(m.time / TICK), {
+    this.lines = journalOf(LEGEND, m, {
       museum: mu.name, minutes: r2(s.time / 60), target: m.target, beam: s.beam, lights: !!s.lights, decoys: s.decoys, rescue: !!s.rescue, guardBy: s.guard ? 'random' : 'turns',
       bails: m.bails, size: [mu.W, mu.H],
       galleries: mu.galleries.map(([name, x, y, w, h]) => ({ name, from: [x, y], to: [x + w, y + h] })),

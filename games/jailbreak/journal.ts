@@ -5,7 +5,8 @@ import * as L from './level.ts';
 import * as P from './physics.ts';
 import { plan } from './bot.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Journal, r1 } from '../../kit/match/journal.ts';
+import { r1, type Journal } from '../../kit/match/journal.ts';
+import { Latest, Tallies, journalOf, who, xy as at } from '../../kit/match/diary.ts';
 import { Events } from '../../kit/match/events.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { JailbreakMatch } from './match.ts';
@@ -49,16 +50,15 @@ export class Told<E> extends Events<E> {
 }
 
 type Tally = { deaths: number; busts: number; harvests: number; mined: number };
-const at = (p: L.Spot) => [r1(p.x), r1(p.y)];
 const item = (n: number) => (n >= 0 ? I.ITEMS[n].name : '');
 
 export class Diary {
   private j: Journal;
   private m: JailbreakMatch;
-  private tallies = new Map<number, Tally>();
+  private tallies = new Tallies<Tally>(() => ({ deaths: 0, busts: 0, harvests: 0, mined: 0 }));
   /** What each was last written down as carrying, doing, and refused. */
-  private kept = new Map<number, string>();
-  private minds = new Map<number, string>();
+  private kept = new Latest();
+  private minds = new Latest();
   private refused = new Map<number, string>();
   /** Everyone's name, as people who have left can't be asked theirs. */
   private names = new Map<number, string>();
@@ -67,7 +67,7 @@ export class Diary {
     this.m = m;
     const s = m.settings;
     const label = (k: keyof typeof G.SETTINGS) => G.SETTINGS[k].options.find(([v]) => v === s[k])?.[1] ?? s[k];
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       settings: { money: label('pay'), guards: label('guards'), robots: label('robots') },
       players: m.seats.list.map(p => this.who(p.id)),
       guards: m.guards.map(g => ({ id: g.id, ...(g.warden && { warden: true }), hp: g.max, at: at(g) })),
@@ -78,17 +78,12 @@ export class Diary {
   private who(id: number) {
     const name = this.m.seats.name(id) || (this.names.get(id) ?? '');
     this.names.set(id, name);
-    return { id, name, ...(isRobot(id) && { robot: true }) };
-  }
-  private tally(id: number) {
-    let t = this.tallies.get(id);
-    if (!t) this.tallies.set(id, t = { deaths: 0, busts: 0, harvests: 0, mined: 0 });
-    return t;
+    return who(id, name);
   }
   /** `seat` is whose seat it is now, if it has changed hands. */
   private totals(id: number, seat = id) {
     const s = this.m.seats.find(seat);
-    return { ...this.who(id), ...(s && { money: s.money, level: s.level, kills: s.kills }), ...this.tally(id) };
+    return { ...this.who(id), ...(s && { money: s.money, level: s.level, kills: s.kills }), ...this.tallies.of(id) };
   }
   /** A seat changed hands, so what it did goes with it. */
   private moved(from: number, to: number) {
@@ -100,8 +95,8 @@ export class Diary {
   event(e: G.Event) {
     switch (e.e) {
       case 'swing': case 'hit': return;
-      case 'harvest': this.tally(e.id).harvests++; return this.j.write('harvest', { id: e.id, at: at(e) });
-      case 'mined': this.tally(e.id).mined++; return this.j.write('mined', { id: e.id, ore: e.text.includes('iron') ? 'iron' : 'coal', at: at(e) });
+      case 'harvest': this.tallies.of(e.id).harvests++; return this.j.write('harvest', { id: e.id, at: at(e) });
+      case 'mined': this.tallies.of(e.id).mined++; return this.j.write('mined', { id: e.id, ore: e.text.includes('iron') ? 'iron' : 'coal', at: at(e) });
       case 'smelted': return this.j.write('smelt', { id: e.id, text: e.text });
       case 'deal': {
         if (!e.ok && this.refused.get(e.id) === e.text) return;
@@ -110,9 +105,9 @@ export class Diary {
       }
       case 'slam': return this.j.write('slam', { guard: e.id, at: at(e) });
       case 'hurt': return this.j.write('hurt', { id: e.id, n: e.n, hp: this.m.seats.find(e.id)?.hp ?? 0, at: at(e) });
-      case 'dead': this.tally(e.id).deaths++; return this.j.write('dead', { id: e.id, at: at(e), room: L.roomAt(e) });
+      case 'dead': this.tallies.of(e.id).deaths++; return this.j.write('dead', { id: e.id, at: at(e), room: L.roomAt(e) });
       case 'back': return this.j.write('back', { id: e.id });
-      case 'busted': { this.tally(e.id).busts++; const s = this.m.seats.find(e.id); return this.j.write('busted', { id: e.id, at: at(e), ...(s && { disguise: !!(s.worn & 8) }) }); }
+      case 'busted': { this.tallies.of(e.id).busts++; const s = this.m.seats.find(e.id); return this.j.write('busted', { id: e.id, at: at(e), ...(s && { disguise: !!(s.worn & 8) }) }); }
       case 'spotted': return this.j.write('spotted', { id: e.id, at: at(e) });
       case 'lost': return this.j.write('lost', { at: at(e) });
       case 'boss': return this.j.write('boss', {});
@@ -151,8 +146,7 @@ export class Diary {
     if (s.dead || m.seats.connected(id)) { this.minds.delete(id); return; }
     const p = plan(s, { inv: s.inv, crops: m.crops });
     // Only what it is doing, not which crop, or every harvest would be a line.
-    if (this.minds.get(id) === p.doing) return;
-    this.minds.set(id, p.doing);
+    if (!this.minds.changed(id, p.doing)) return;
     this.j.write('mind', { id, ...p, at: at(s), wheat: I.count(s.inv, 'wheat'), seeds: I.count(s.inv, 'seeds') });
   }
   private where() {
@@ -161,8 +155,7 @@ export class Diary {
       const items: Record<string, number> = {};
       for (const x of s.inv) if (x) items[I.ITEMS[x[0]].name] = (items[I.ITEMS[x[0]].name] ?? 0) + x[1];
       const carry = JSON.stringify([Object.keys(items).sort(), s.worn]);
-      if (this.kept.get(s.id) !== carry) {
-        this.kept.set(s.id, carry);
+      if (this.kept.changed(s.id, carry)) {
         this.j.write('has', { id: s.id, items, armor: s.worn });
       }
       return {

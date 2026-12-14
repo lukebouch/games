@@ -2,7 +2,8 @@
 // Divot Derby has no robots, so it is all people.
 import * as G from './rules.ts';
 import { levels } from './levels/index.ts';
-import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal } from '../../kit/match/journal.ts';
+import { comings, journalOf } from '../../kit/match/diary.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { DerbyMatch } from './match.ts';
 
@@ -26,9 +27,7 @@ const LEGEND = {
   taunt: 'Someone said one of the taunts.',
   rush: 'on: the last one still putting has a short clock, of left seconds. off: it was given back, as when someone they were waiting on returned.',
   card: 'A hole is over: each player\'s score on it (strokes, or with Win by Speed their finishing place; a miss scores the stroke limit plus one, or with Speed the number playing), how it went for them (in, failed, or out: not on it), and their total so far.',
-  join: 'A person joined, or came back.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good.',
+  ...comings({ join: 'A person joined, or came back.' }),
   end: 'The result, and everyone\'s score on each hole and total. A missed hole counts the worst score anyone got there.',
 };
 
@@ -41,7 +40,7 @@ export class Diary {
   constructor(m: DerbyMatch) {
     this.m = m;
     const s = m.settings;
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       settings: {
         scoring: s.scoring ? 'Speed' : 'Strokes', order: s.order ? 'Shuffled' : 'In order', knocks: !!s.knocks, goodies: !!s.goodies,
         time: s.time, limit: s.limit,

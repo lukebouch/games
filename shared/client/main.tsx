@@ -33,6 +33,7 @@ import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
+import { BUG_KEY, afterFrame, openBug } from './bug.tsx';
 import { saving } from '../../kit/canvas/battery.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
@@ -195,6 +196,7 @@ function frame(ms: number) {
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
   for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.joined) play.tick();
   play.frame(now(), dt, owed / TICK);
+  afterFrame();
 }
 requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);
@@ -208,6 +210,8 @@ onVolume(draw);
 onKey(new AbortController().signal, { [MUTE_KEY]: () => { if (!voice.on) return false; voice.toggleMute(); } }, { buttons: true });
 onKey(new AbortController().signal, { [ANSWER_KEY]: () => openAsks(s) }, { buttons: true });
 onKey(new AbortController().signal, { [FPS_KEY]: toggleFps }, { buttons: true });
+onKey(new AbortController().signal, { [BUG_KEY]: () => { if (s.isTv) return false; openBug(s); } }, { buttons: true });
+$('joinbug').onclick = () => openBug(s);
 onView(() => openAsks(s));
 addEventListener('gamepadconnected', e => {
   if (e.gamepad.mapping !== 'standard') s.tell('This browser can’t read your controller. Try another browser.');

@@ -1,4 +1,4 @@
-// The admin page, at /admin: each game's recent matches, and their journals to download. There is one password, ADMIN_PASSWORD,
+// The admin page, at /admin: each game's recent matches, and their journals to download, and the bugs players reported. There is one password, ADMIN_PASSWORD,
 // and no accounts. Signing in leaves a cookie that the browser keeps for as long as it may and sends back for good. It is
 // worked out from the password, so changing the password signs everyone out, and nothing about it is kept on the server.
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -6,6 +6,7 @@ import type { IncomingMessage } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { Window } from './limits.ts';
 import type { Kept } from './journals.ts';
+import type { Bug, Bugs } from './bugs.ts';
 
 export type Admin = {
   password: string;
@@ -15,6 +16,7 @@ export type Admin = {
   read(id: string): Promise<string | null>;
   /** Who is asking, so that wrong passwords can only be tried so often. */
   visitor(req: IncomingMessage): string;
+  bugs?: Pick<Bugs, 'list' | 'read' | 'file' | 'remove'>;
 };
 
 const COOKIE = 'admin';
@@ -58,9 +60,26 @@ button,.btn{font:inherit;border:0;border-radius:8px;padding:9px 16px;background:
 form.login{max-width:320px;margin:96px auto 0;display:grid;gap:12px}
 input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
 .error{color:var(--accent);margin:0}
+.tabs{display:flex;gap:4px;margin-bottom:16px}.tabs a{padding:6px 12px;border-radius:8px;color:var(--dim);text-decoration:none}.tabs a[aria-current]{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.thumb{width:96px;height:54px;object-fit:cover;border-radius:6px;display:block;background:var(--line)}td.t{width:1%;padding-right:0}
+.said{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.dim{color:var(--dim);font-size:13px}
+.shot{display:block;width:100%;border-radius:10px;border:1px solid var(--line);margin-bottom:16px}.text{white-space:pre-wrap;padding:16px;margin:0;font-size:17px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);margin:24px 0 8px}dl{display:grid;grid-template-columns:max-content 1fr;margin:0}
+dt,dd{padding:8px 14px;border-top:1px solid var(--line);margin:0}dt{color:var(--dim)}dl>:nth-child(-n+2){border-top:0}dd{overflow-wrap:anywhere}
+pre.errors{margin:0;padding:12px 14px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.actions{display:flex;gap:8px;margin-top:24px;align-items:center}
 </style></head><body><main>${signedIn ? `<header><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button class="ghost">Sign out</button></form></header>` : ''}${body}</main>
 <script>for(const t of document.querySelectorAll('time'))t.textContent=new Date(t.dateTime).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})</script></body></html>`;
 }
+
+/** Between the games and the bugs, on each of their pages. */
+const tabs = (at: 'games' | 'bugs', bugs?: number) => bugs === undefined ? '' :
+  `<nav class="tabs"><a href="/admin"${at === 'games' ? ' aria-current="page"' : ''}>Games</a><a href="/admin/bugs"${at === 'bugs' ? ' aria-current="page"' : ''}>Bugs${bugs ? ` (${bugs})` : ''}</a></nav>`;
+/** What the page was on when it was reported, in a few words. */
+const whereOf = (b: Bug, nameOf: (id: string) => string) => {
+  const f = b.facts, game = typeof f.game === 'string' && f.game ? nameOf(f.game) : '';
+  return [game, typeof f.screen === 'string' && f.screen, typeof f.room === 'string' && `room ${f.room}`].filter(Boolean).join(' · ') || 'Front page';
+};
+const list = (rows: [string, unknown][]) => `<dl>${rows.filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>`;
 
 const login = (error = '') => page('Sign in', `<form class="login" method="post" action="/admin/login"><h1>Admin</h1>
 ${error ? `<p class="error">${esc(error)}</p>` : ''}<input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
@@ -87,7 +106,8 @@ export function admin(app: FastifyInstance, a: Admin) {
       const mine = kept.filter(k => k.game === id);
       return `<tr class="row"><td><a href="/admin/games/${esc(id)}">${esc(nameOf(id))}</a></td><td class="n">${mine.length || '–'}</td><td class="n">${mine[0] ? when(mine[0].at) : '–'}</td></tr>`;
     }).join('');
-    return html(res, 200, page('Games', `<div class="card"><table><tr><th>Game</th><th class="n">Matches</th><th class="n">Latest</th></tr>${rows}</table></div>`, true));
+    const bugs = a.bugs && (await a.bugs.list()).length;
+    return html(res, 200, page('Games', `${tabs('games', bugs)}<div class="card"><table><tr><th>Game</th><th class="n">Matches</th><th class="n">Latest</th></tr>${rows}</table></div>`, true));
   });
 
   app.get<{ Params: { game: string } }>('/admin/games/:game', async (req, res) => {
@@ -108,6 +128,50 @@ export function admin(app: FastifyInstance, a: Admin) {
     if (text === null) return html(res, 404, page('Not found', '<p class="empty">That match file is gone.</p>', true));
     return res.header('cache-control', 'no-store').header('content-disposition', `attachment; filename="${id}.jsonl"`).type('application/x-ndjson; charset=utf-8').send(text);
   });
+
+  if (a.bugs) {
+    const bugs = a.bugs;
+    app.get('/admin/bugs', async (req, res) => {
+      if (!signedIn(req, res)) return res.redirect('/admin');
+      const all = await bugs.list();
+      const body = all.length
+        ? `<div class="card"><table>${all.map(b => `<tr class="row"><td class="t"><a href="/admin/bugs/${b.id}">${b.picture ? `<img class="thumb" src="/admin/bugs/${b.id}/picture" alt="" loading="lazy">` : '<span class="thumb"></span>'}</a></td>
+<td><a href="/admin/bugs/${b.id}"><span class="said">${b.audio ? '🎙 ' : ''}${esc(b.text || 'Voice note')}</span><span class="dim">${esc(whereOf(b, nameOf))}${b.name ? ` · ${esc(b.name)}` : ''}</span></a></td><td class="n">${when(new Date(b.at))}</td></tr>`).join('')}</table></div>`
+        : '<div class="card"><p class="empty">Nobody has reported a bug.</p></div>';
+      return html(res, 200, page('Bugs', `${tabs('bugs', all.length)}${body}`, true));
+    });
+    app.get<{ Params: { id: string } }>('/admin/bugs/:id', async (req, res) => {
+      if (!signedIn(req, res)) return res.redirect('/admin');
+      const b = await bugs.read(req.params.id);
+      if (!b) return html(res, 404, page('Not found', '<nav><a href="/admin/bugs">← All bugs</a></nav><p class="empty">That bug is gone.</p>', true));
+      const { facts: f } = b;
+      const body = `<nav><a href="/admin/bugs">← All bugs</a></nav><br>
+${b.picture ? `<a href="/admin/bugs/${b.id}/picture" target="_blank"><img class="shot" src="/admin/bugs/${b.id}/picture" alt="What their screen showed"></a>` : ''}
+${b.audio ? `<audio controls preload="metadata" src="/admin/bugs/${b.id}/audio" style="width:100%;margin-bottom:16px"></audio>` : ''}
+${b.text ? `<div class="card"><p class="text">${esc(b.text)}</p></div>` : ''}
+<h2>Where</h2><div class="card">${list([
+  ['Reported', new Date(b.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'], ['By', b.name], ['Screen', f.screen],
+  ['Game', typeof f.game === 'string' && f.game ? nameOf(f.game) : undefined], ['Room', f.room], ['Phase', f.phase], ['Match', f.match],
+  ['In the match', f.matchSeconds !== undefined ? `${f.matchSeconds} s` : undefined], ['On the server', b.room && Object.entries(b.room).map(([k, v]) => `${k} ${v}`).join(', ')],
+])}${b.journal ? `<p style="padding:0 14px 14px"><a class="btn" href="/admin/journals/${esc(b.journal)}" download="${esc(b.journal)}.jsonl">Download the match’s journal</a></p>` : ''}</div>
+${b.settings && Object.keys(b.settings).length ? `<h2>Settings</h2><div class="card">${list(Object.entries(b.settings))}</div>` : ''}
+<h2>Their page</h2><div class="card">${list([['Build', b.build || 'development'], ...Object.entries(f).filter(([k]) => !['screen', 'game', 'room', 'phase', 'match', 'matchSeconds'].includes(k)), ['Browser', b.ua], ['Who', b.who]])}</div>
+${b.errors?.length ? `<h2>Errors before</h2><div class="card"><pre class="errors">${esc(b.errors.join('\n'))}</pre></div>` : ''}
+<form class="actions" method="post" action="/admin/bugs/${b.id}/delete" onsubmit="return confirm('Delete this bug for good?')"><button>Delete</button></form>`;
+      return html(res, 200, page('Bug', body, true));
+    });
+    for (const which of ['picture', 'audio'] as const) app.get<{ Params: { id: string } }>(`/admin/bugs/:id/${which}`, async (req, res) => {
+      if (!signedIn(req, res)) return res.redirect('/admin');
+      const p = await bugs.file(req.params.id, which);
+      if (!p) return html(res, 404, page('Not found', '<p class="empty">Not there.</p>', true));
+      return res.header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff').type(p.type).send(p.bytes);
+    });
+    app.post<{ Params: { id: string } }>('/admin/bugs/:id/delete', async (req, res) => {
+      if (!signedIn(req, res)) return res.redirect('/admin');
+      await bugs.remove(req.params.id);
+      return res.code(303).header('location', '/admin/bugs').send();
+    });
+  }
 
   app.post('/admin/login', async (req, res) => {
     const who = a.visitor(req.raw);

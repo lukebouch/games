@@ -5,16 +5,17 @@ from stems import *
 s=Loop(126,4,40)
 
 class Pluck:
-    """a steel string by its harmonics: where it is picked, where the pickup sits, how fast the top dies, how far the pitch dips after the pick"""
-    def __init__(s,pick=.11,pup=.085,dec=(.7,.055,.0035),bend=.012,tilt=.75,noise=.1,rel=.25): s.a=(pick,pup,dec,bend,tilt,noise);s.g=1.;s.rel=rel;s.c={}
+    """a steel string by its harmonics: where it is picked, where the pickup sits, how fast the top dies, how far the pitch dips after the pick, how stiff it is, and the cents a finger rocks a held note"""
+    def __init__(s,pick=.11,pup=.085,dec=(.7,.055,.0035),bend=.012,tilt=.75,noise=.1,rel=.25,stiff=.00009,vib=0): s.a=(pick,pup,dec,bend,tilt,noise,stiff,vib);s.g=1.;s.rel=rel;s.c={}
     def get(s,n,vel):
         k=(n,int(vel*4))
         if k not in s.c:
-            pick,pup,dec,bend,tilt,noise=s.a; r=np.random.default_rng(n*7+k[1]); f=hz(n); N=SR*5; t=np.arange(N)/SR
+            pick,pup,dec,bend,tilt,noise,stiff,vib=s.a; r=np.random.default_rng(n*7+k[1]); f=hz(n); N=SR*5; t=np.arange(N)/SR
             ph=2*np.pi*f*(t+bend*.045*(1-np.exp(-t/.045))); y=np.zeros(N)
+            if vib: ph=ph+2*np.pi*f*np.cumsum(vib*np.log(2)/1200*np.clip((t-.45)/.5,0,1)*np.sin(2*np.pi*5*(t-.45)))/SR
             for h in range(1,int(min(60,9000/f))+1):
                 a=np.sin(np.pi*h*pick)/h**(tilt-.06*k[1])*(abs(np.sin(np.pi*h*pup)) if pup else 1)
-                y+=a*np.sin(ph*h*np.sqrt(1+.00009*h*h)+r.random()*6.28)*np.exp(-t*(dec[0]+dec[1]*h+dec[2]*h*h))
+                y+=a*np.sin(ph*h*np.sqrt(1+stiff*h*h)+r.random()*6.28)*np.exp(-t*(dec[0]+dec[1]*h+dec[2]*h*h))
             y+=lp(r.standard_normal(N),5000)*np.exp(-t*450)*noise*np.abs(y).max(); y*=np.minimum(1,np.arange(N)/40)
             s.c[k]=np.stack([y,y],1).astype('f4')/np.abs(y).max()*.5
         return s.c[k],0
@@ -53,19 +54,64 @@ class Vib:
             s.c[id(x)]=x[j]*(1-q)+x[j+1]*q
         return s.c[id(x)],dn
 M=VC+'Membranophones/Struck Membranophones/';D=VC+'Idiophones/Struck Idiophones/'
+def peak(y,f,N=1<<18):
+    """the strongest partial within half a semitone of f, in Hz"""
+    S=np.abs(np.fft.rfft(y*np.hanning(len(y)),N)); a=int(f*.97*N/SR); k=a+np.argmax(S[a:int(f*1.03*N/SR)]); p,q,r=np.log(S[k-1:k+2]); return (k+.5*(p-r)/(p-2*q+r))*SR/N
 class Timp:
-    """the five kettledrums, each from the note it rings at (measured: 90, 122, 143, 170 and 192 Hz; the rolls 91 and 94) to the note asked for"""
-    def __init__(s,roll=False): s.g=1.;s.rel=.5;s.roll=roll;s.i=0
+    """the five kettledrums. Each recording is measured for the note it settles on, from a tenth of a second to a second after the stroke, and played from there to the note asked for.
+    The lowest drum's overtones are sharp (1.54 and 2.04 for a fifth and an octave), so it sits five cents under to split the difference"""
+    def __init__(s): s.g=1.;s.rel=.5;s.i=0;s.m={}
     def get(s,n,vel):
-        if s.roll: return load(M+'Timpani 1/Roll/Timpani1_Roll_v%d_rr1_Sum.wav'%(3 if vel<.5 else 5)),n-(41.7 if vel<.5 else 42.25)
         k,m=min(enumerate((41.55,46.82,49.55,52.49,54.62)),key=lambda q:abs(q[1]-n)); s.i+=1
-        ps=sorted(glob.glob(glob.escape(M)+'Timpani 1/Hit/Timpani%d_Hit_v%d_*'%(k+1,2 if vel<.4 else 3 if vel<.7 else 4))); return load(ps[s.i%len(ps)]),n-m
+        ps=sorted(glob.glob(glob.escape(M)+'Timpani 1/Hit/Timpani%d_Hit_v%d_*'%(k+1,2 if vel<.4 else 3 if vel<.7 else 4))); p=ps[s.i%len(ps)]; x=load(p)
+        if p not in s.m: s.m[p]=69+12*np.log2(peak(x[int(.1*SR):int(1.1*SR)].mean(1),hz(m))/440)
+        return x,n-s.m[p]-.05*(k==0)
+class Roll:
+    """a roll made of a drum's own single strokes, so that it stays on its note as the recorded rolls do not: two mallets, not quite even"""
+    def __init__(s,drum,per=11.5): s.d=drum;s.per=per;s.g=1.;s.rel=.5;s.c={}
+    def get(s,n,vel):
+        if n not in s.c:
+            r=np.random.default_rng(n); y=np.zeros((SR*10,2),'f4'); t=0.
+            while t<8.5:
+                x,dn=s.d.get(n,r.uniform(.15,.65)); z=rate(x,2**(dn/12),SR*5); i=int(t*SR); z=z[:len(y)-i]; y[i:i+len(z)]+=z/np.abs(x).max()*r.uniform(.75,1.1); t+=(1+r.normal(0,.07))/s.per
+            s.c[n]=y/np.abs(y).max()*.5
+        return s.c[n],0
+class Whistle:
+    """someone whistling: all but a sine, bent into each note from the side the last one was on, the vibrato coming late, breath round it, no two notes running quite alike"""
+    def __init__(s,rel=.15): s.g=1.;s.rel=rel;s.c={};s.last=0;s.i=0
+    def get(s,n,vel):
+        k=(n,int(np.sign(s.last-n)),s.i%2); s.last=n; s.i+=1
+        if k not in s.c:
+            r=np.random.default_rng(n*6+k[1]*2+k[2]); N=SR*5; t=np.arange(N)/SR; f=hz(n); late=np.clip((t-.22)/.45,0,1)
+            c=(55*k[1]-70*(k[1]<=0))*np.exp(-t/.03)+late*19*np.sin(2*np.pi*(5.1+.25*t.clip(0,2))*t+r.random()*6.28)+lp(r.standard_normal(N),3)*110
+            ph=2*np.pi*np.cumsum(f*2**(c/1200))/SR; y=np.sin(ph)+.028*np.sin(2*ph+1)+.01*np.sin(3*ph+2)
+            air=filt(r.standard_normal(N),'band',[f*.8,f*1.25]); y+=air/np.sqrt((air**2).mean())*.07*(1+2*np.exp(-t/.05))+hp(r.standard_normal(N),3000)*.004
+            y*=np.sin(np.minimum(1,t/.045)*np.pi/2)**2*(1-.05*late*np.sin(2*np.pi*5.1*t))*(1+.25*np.exp(-t/.12))
+            s.c[k]=np.stack([y,y],1).astype('f4')/np.abs(y).max()*.5
+        return s.c[k],0
+class Harp:
+    """the Hohner as it was recorded, each note from the nearest of nine reeds"""
+    def __init__(s,rel=.12):
+        d=VC+'Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/'; s.z={nm(p[-6:-4])+12:p for p in glob.glob(glob.escape(d)+'*.wav')}; s.g=1.;s.rel=rel
+    def get(s,n,vel): k=min(s.z,key=lambda q:(abs(q-n),q)); return load(s.z[k]),n-k
+class Banjo:
+    """the soundfont's banjo and what it lacks: a steel string ringing by the bridge, and the skin answering"""
+    def __init__(s,base): s.b=base;s.p=Pluck(.06,0,(4.,.5,.012),.006,.45,.3);s.g=1.;s.rel=base.rel;s.c={}
+    def get(s,n,vel):
+        x,dn=s.b.get(n,vel)
+        if id(x) not in s.c: s.c[id(x)]=bell(bell(x[:SR*3]+s.p.get(n,vel)[0][:SR*3]*np.abs(x).max()*.8,520,4,1.2),2800,5,1.)
+        return s.c[id(x)],dn
+class Sharp:
+    """a few cents up or down for the notes a patch has out of tune"""
+    def __init__(s,base,cents): s.b=base;s.c=cents;s.g=1.;s.rel=base.rel
+    def get(s,n,vel): x,dn=s.b.get(n,vel); return x,dn+s.c.get(n,0)/100
 class One:
     """one long sample as an instrument, to swell and cut: a snare roll"""
     def __init__(s,p,rel=.12): s.p=p;s.g=1.;s.rel=rel
     def get(s,n,vel): return load(s.p),0
-I.update(twang=Pluck(),ac=Pluck(.19,0,(1.6,.11,.004),.004,.95,.2,.08),jaw=Jaw(),honk=Honk(I['piano']),tpt1=Vib(SF(56,rel=.12)),harm=SF(22,rel=.12),oca=SF(79,rel=.2),banjo=SF(105,rel=.1),
-         abass=SF(32,rel=.08),sop=Vib(SF(53,rel=.4),26,5.4,.3,.5),timp=Timp(),troll=Timp(True),sroll=One(M+'Snare Drum, Modern 1/Snare2_rollSN_v4_rr1_Mid.wav'))
+I.update(twang=Pluck(stiff=.00004,vib=8),ac=Pluck(.19,0,(1.6,.11,.004),.004,.95,.2,.08),jaw=Jaw(),honk=Honk(I['piano']),tpt1=Vib(SF(56,rel=.12)),harm=Vib(Harp(),10,5.3,.3,.5),oca=SF(79,rel=.2),banjo=Banjo(SF(105,rel=.1)),whist=Whistle(),
+         abass=SF(32,rel=.08),sop=Sharp(Vib(SF(53,rel=.4),26,5.4,.3,.5),{84:8,86:8}),timp=Timp(),sroll=One(M+'Snare Drum, Modern 1/Snare2_rollSN_v4_rr1_Mid.wav'))
+I.update(troll=Roll(I['timp']))
 P.update(rim=Perc(M+'Snare Drum, Modern 2','Xstick'),tap=Perc(M+'Snare Drum, Modern 2','taps'),clip=Perc(D+'Woodblock','click3_vl2'),cab=Perc(D+'Cabasa','Hit'))
 
 # ---- harmony. A bar of Am/G/Am is where the gold goes: the long B sits on a passing G
@@ -129,20 +175,22 @@ BASS=['A2:1.5 A2:.5_ E2:1.5 C3:.5_','A2:1.5 A2:.5_ E2:1.5 A2:.5_','G2:1.5 G2:.5_
       'A1:3.5','A1:3 r:.5 A1:.5_','D2:3.5','D2:3 r:.5 E2:.5_','F2:3.5','G2:3 r:.5 F2:.5_','E2:1 E2:1_ E2:1 E2:1_','E2:.5 E2:.5_ E2:.5 E2:.5_ E2:.5^ E2:.5 E2:.5^ G#2:.5^',
       'A2:1.5 A2:.5_ E2:1.5 C3:.5_','A2:1.5 A2:.5_ C3:1.5 A2:.5_','G2:1.5 G2:.5_ D2:1.5 B2:.5_','E2:.5 A2:.5 B2:1.5^ G2:.5 A2:1','F2:1.5 F2:.5_ C3:1.5 C3:.5_','G2:1.5 G2:.5_ D3:1.5 F2:.5_','E2:1.5 E2:.5_ B2:1.5 G#2:.5','A2:1 G2:1 E2:1_ A2:1']
 TIMP={0:'A2:4',4:'F2:4_',7:'r:3 E2:.5_ E2:.5',8:'A2:4^',12:'F2:4_',15:'r:3 E2:.5_ E2:.5',11:'E2:.5 A2:.5 B2:1.5^ G2:.5 A2:1',23:'E2:4_',24:'A2:.75 A2:3.25_',25:'A2:.75 A2:3.25_',26:'D3:.75 D3:3.25_',27:'D3:.75 D3:3.25_',28:'F2:.75 F2:3.25_',29:'G2:.75 G2:3.25_',
-      31:'r:2 E2:.5_ E2:.5_ E2:.5 E2:.5^',32:'A2:4^',34:'G2:4_',35:'E2:.5 A2:.5 B2:1.5^ G2:.5 A2:1',36:'F2:4',38:'E2:2 E2:1_ E2:.5 E2:.5',39:'A2:3 E2:.5_ E2:.5'}
+      31:'r:2 E2:.5_ E2:.5_ E2:.5 E2:.5^',32:'A2:4^^',34:'G2:4_',35:'E2:.5 A2:.5 B2:1.5^ G2:.5 A2:1',36:'F2:4',38:'E2:2 E2:1_ E2:.5 E2:.5',39:'A2:3 E2:.5_ E2:.5'}
 for b in range(40):
     sec=b//8; ride=sec in(0,1,4); gv=(.85,1,0,0,1.1)[sec]; ln('2b','abass',b,BASS[b],.62,.05,hum=.004)
     for c,t,n in segs(b):
         g=GT[c]
         if ride:
-            for k in range(t,t+n): strum('2g',g[:4],b,k,.45,.6*gv,pan=-.3); strum('2g',g[2:],b,k+.5,.2,.32*gv,True,pan=-.3); strum('2g',g[1:],b,k+.75,.22,.42*gv,pan=-.3)
+            for k in range(t,t+n): a=gv*(1.08,.94,1.02,.94)[k]*(.97,.99,1.01,1.04)[b%4]; strum('2g',g[:4],b,k,.45,.6*a,pan=-.3); strum('2g',g[2:],b,k+.5,.2,.32*a,True,pan=-.3); strum('2g',g[1:],b,k+.75,.22,.42*a,pan=-.3)
             j=45 if c in('Am','F','Dm') else 43 if c in('G','C') else 0
             if j and b%2 and n==4: s.n('2j','jaw',j,b,2.5,.4,.5,.4); s.n('2j','jaw',j,b,3.5,.4,.42,.4)
         elif sec==2 and b<23:
             for k in (1,3): strum('2g',g[1:],b,k,.3,.4,pan=-.3); strum('2g',g[2:],b,k+.5,.15,.24,True,pan=-.3)
             if b==18: ln('2n','banjo',b,'G4:.5 C5:.5 D5:1.5^ B4:.5 C5:1',.56,.35)  # the gold, picked
             else:
-                for k,j in enumerate((0,2,3,1,2,3,0,3)): s.n('2n','banjo',BJ[c][j],b,k/2,.45,.5 if k in(0,3,6) else .36,.35,hum=.004)
+                for k,j in enumerate((0,2,3,1,2,3,0,3)):
+                    s.n('2n','banjo',BJ[c][j],b,k/2,.45,.5 if k in(0,3,6) else .36,.35,hum=.004)
+                    if k%2: s.n('2n','banjo',67,b,k/2+.25,.3,.27,.35,hum=.004)  # the fifth string, which makes the roll a gallop
         elif b<30:  # one slow strum, then the strings one at a time
             strum('2g',g,b,0,3.6,.5,gap=.032,pan=-.3)
             if b>=26:
@@ -157,7 +205,7 @@ for b in range(40):
         s.pat('2d','clip',b,'X...X...X...X...',.55,pan=.3); s.pat('2d','clip',b,'..x...x...x...x.',.45,pan=.2,pitch=.8); s.pat('2d','rim',b,'....x.......x...',.5,pan=.25); s.pat('2d','tamb',b,'..o...x...o...x.',.3,pan=-.45)
     else:
         s.pat('2d','rim',b,'x...x...x...x...' if b<28 else 'x.o.x.o.x.o.x.o.',.42,pan=.25)
-play('2t','timp',TIMP,.6,-.1,rel=1.2); s.n('2d','sroll',60,30,0,8,.5,.2,att=3.6); s.n('2t','troll',40,30,0,8,.6,0,att=3.6)
+play('2t','timp',TIMP,.6,-.1,rel=1.2); s.n('2d','sroll',60,30,0,8,.43,.2,att=3.6); s.n('2t','troll',40,30,0,8,.5,0,att=3.6)  # under the ride it breaks into, so the ride lands
 
 # ---- 3: the showdown. The baritone guitar has the theme and a trumpet answers, then they swap; harmonica and whistle around them
 play('3g','twang',{0:CALL,2:'.5|G2:3',3:'r:3 A2:.5 B2:.5',4:CALL2+' C4:1.5^ B3:.5 G3:2-',6:'.5|E2:3',7:'r:2 E3:.5 D3:.5 C3:.5 B2:.5^',
@@ -173,7 +221,7 @@ play('3t','tpt1',{2:'r:1 B4:.5 D5:.5 G5:1.5^ F5:.5 E5:1 G5:1.5 E5:.5 A4:1',6:"r:
     24:'.66|r:.5 E5:2 F5:.5 E5:.5 D5:.5 E5:1 C5:1 A4:2 F5:2.5 G5:.5 F5:.5 E5:.5 F5:1 D5:1 F5:1 G5:1 A5:3^ G5:.5 A5:.5 G5:2 B5:1.5^ A5:.5 G#5:3^ E5:.5 G#5:.5 B5:3^',
     32:'.74|A4:1.5^ A4:.5 E5:1 G5:1 A5:1.5^ G5:.5 E5:2',36:'.74|C5:1.5^ C5:.5 F5:1 A5:1 B5:1.5^ A5:.5 G5:1 D5:1 B5:1.5^ A5:.5 G#5:1 E5:.5 D5:.5 '+GOLD},.62,.15,att=.01)
 play('3h','harm',{10:'B4:3 A4:1 C5:1 B4:2 A4:1',12:'A4:3 G4:.5 A4:.5 F4:2 A4:1.5 G4:.5 G#4:4',
-    16:'.78|'+TOWN+' r:.5 G4:.5 B4:.5 C5:1.5 E5:.5 A5:1 E5:1 F5:1.5 E5:.5 D5:1 C5:1 D5:.5 G5:.5 A5:1.5^ F5:.5 G5:1 E5:2',
+    16:'.78|'+TOWN+' r:.5 G4:.5 B4:.5 C5:1.5 E5:.5 A5:1 E5:1 A5:1.5 C6:.5 A5:1 F5:1 D5:.5 G5:.5 A5:1.5^ F5:.5 G5:1 E5:2',
     26:'.4|A4:4 A4:4 C5:4 B4:4 B4:4 D5:4',34:'r:1 G4:.5 B4:.5 D5:1.5 D5:.5 C5:1 D5:1.5 C5:.5 C5:1',36:'F4:2 A4:2 D5:2 B4:2 D5:2 B4:2 '+UNDER},.46,-.4,att=.02)
 play('3w','whist',{8:'r:2 E6:2 C6:1.5 D6:.5 E6:2',15:OVER,19:'r:1 G5:.5 B5:.5 D6:1.5',34:'.5|r:1 B5:.5 D6:.5 G6:1.5 F6:.5 E6:1 G6:1.5 E6:.5 A5:1',36:'A5:2 C6:2 D6:4',39:OVER},.42,.4,att=.03)
 
@@ -251,11 +299,11 @@ def tame(x,over=16):
     a=rms(o)*10**(over/20); return np.tanh(o/a)*a
 def layers(s):
     dry=g('1p')*.85+lp(g('1t'),3500)*1.1; S1=dry+.5*reverb(dry,3.6,.04,4200,200)
-    f=echo(g('1m'),1.5,.4,3)*.9+echo(g('1o'),1,.5,4)*.7+g('1b')*.7+lp(g('1h'),2400)*.5; S1=S1+f*.5+1.1*reverb(f,3.6,.04,4200,200)
+    f=echo(g('1m'),1.5,.4,3)*.72+echo(g('1o'),1,.5,4)*.7+g('1b')*.7+lp(g('1h'),2400)*.5; S1=S1+f*.5+1.1*reverb(f,3.6,.04,4200,200)
     w=wind(int(round(s.len*SR))); i=int(PRE*SR); S1[i:i+len(w)]+=w*rms(S1[i:i+len(w)])/rms(w)*.4
     S2=lp(shelf(hp(g('2g'),90),3500,3),7500)*.5+comp(lp(g('2b'),1500),-18,3)*1.0+g('2d')*.8+g('2n')*.8+comp(bell(g('2j'),1500,3),-22,4,.002,.08)*.6; S2=S2+.2*reverb(S2,1.6)+g('2t')*.7+.5*reverb(g('2t'),2.6)
-    t=g('3t'); t=echo(t,.75,.16,2,3000)+.5*reverb(t,2.8,.05); h=trem(g('3h'),6.1,.22); h=h+.4*reverb(h,2.4); w=g('3w'); w=echo(w,1.5,.3,2)*.7+.7*reverb(w,3.2,.04,4500)
-    S3=twangy(g('3g'))*1.0+t*.95+h*.85+w*.75
+    t=g('3t'); t=echo(t,.75,.16,2,3000)+.5*reverb(t,2.8,.05); h=trem(shelf(g('3h'),4000,-6),6.1,.22); h=h+.4*reverb(h,2.4); w=g('3w'); w=echo(w,1.5,.3,2)*.7+.7*reverb(w,3.2,.04,4500)
+    S3=twangy(g('3g'))*1.0+t*.95+h*.8+w*.64
     dr=np.tanh(comp(bell(bell(g('4d'),65,4),3500,3),-14,4,.012,.12)*1.6)*.5
     S4=dr+g('4r')*.9+np.tanh(g('4b')*1.4)*.7+np.tanh(g('4T')*1.3)*1.0+hp(g('4s'),130)*.9+hp(g('4c'),160)*.55+shelf(g('4v'),3000,3)*.8+g('4l')*.85+g('4k')*1.2+g('4h')*1.0+g('4f')*1.4
     return [S1,tame(S2),tame(S3),tame(bell(shelf(S4+.4*reverb(S4,2.6),4000,4),420,-2),13)]

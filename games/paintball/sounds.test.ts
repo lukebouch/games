@@ -134,17 +134,57 @@ test('the saloon piano plays a few notes of the key on two strings a little apar
 });
 
 test('the far voices come up out of silence and go back to it, in the key', () => {
-  for (const sound of [S.creak, S.wind, S.coyote, S.whistle]) {
+  for (const sound of [S.creak, S.wind, S.coyote, S.whistle, S.quack, S.baa]) {
     const { swells } = inKey(sound);
     assert.ok(swells.length >= 1 && swells.every(s => s[0] === 0), sound.name);
   }
-  for (const sound of [S.wind, S.whistle]) assert.ok(inKey(sound).swells.every(s => s.at(-1) === 0));
+  for (const sound of [S.wind, S.whistle, S.quack, S.baa]) assert.ok(inKey(sound).swells.every(s => s.at(-1) === 0), sound.name);
   const pipes = inKey(S.whistle).notes;
   for (const hz of [440, C5, E5]) assert.ok(pipes.some(n => Math.abs(cents(n.to!, hz)) < 10));
   assert.ok(pipes.every(n => [440, C5, E5].some(hz => Math.abs(cents(n.to!, hz)) < 10)));
   // The howl climbs to the fifth and dies on the keynote.
   const howl = inKey(S.coyote).notes, last = howl.reduce((a, b) => b.t > a.t ? b : a);
   assert.ok(Math.abs(cents(last.from, E5)) < 40 && last.to === 440);
+});
+
+test('a duck quacks short and falling, from a note of the chord, which a burst of paint wanders between', t => {
+  const chord = [220, C5 / 2, E5 / 2], heard = new Set<number>();
+  for (const roll of [0, 0.4, 0.8]) {
+    t.mock.method(Math, 'random', () => roll);
+    const notes = inKey(S.quack).notes, voice = notes.filter(n => n.wave !== 'p25' || n.from < 300);
+    const f = Math.min(...voice.map(n => n.from));
+    assert.ok(chord.some(hz => Math.abs(cents(f, hz)) < 10), `${f} Hz`);
+    heard.add(Math.round(f));
+    for (const n of notes) assert.ok(n.t === 0 && n.len < 0.3 && n.to! < n.from);
+  }
+  assert.equal(heard.size, 3);
+});
+
+test('a sheep bleats on the chord for about a second, and now and then again', t => {
+  for (const [roll, bleats] of [[0, 2], [0.9, 1]] as const) {
+    t.mock.method(Math, 'random', () => roll);
+    const { notes, swells } = inKey(S.baa), body = notes.filter(n => n.wave === 'sawtooth' && n.vol === 0.3);
+    assert.equal(body.length, bleats);
+    for (const n of body) assert.ok([220, C5 / 2].some(hz => Math.abs(cents(n.from, hz)) < 10) && n.len > 0.35 && n.len < 1.2 && n.vibrato);
+    // It trembles: the swell under each bleat goes up and down many times.
+    assert.ok(swells.every(s => s.length > 6));
+  }
+});
+
+test('the lute plays a short tune in the key on paired strings, and comes home to the keynote over the open fifth', t => {
+  const scale = [0, 2, 3, 5, 7, 8, 10];
+  for (const roll of [0, 0.25, 0.5, 0.75, 0.99]) {
+    t.mock.method(Math, 'random', () => roll);
+    const strings = inKey(S.lute).notes.filter(n => n.wave === 'triangle');
+    assert.ok(strings.length >= 18 && strings.length % 2 === 0);
+    for (let i = 0; i < strings.length; i += 2) {
+      const [a, b] = strings.slice(i, i + 2), step = cents(a.from, 220) / 100;
+      assert.ok(Math.abs(step - Math.round(step)) < 0.01 && scale.includes((Math.round(step) % 12 + 12) % 12), `${a.from} Hz`);
+      assert.ok(a.from >= 100 && a.from < 700 && a.t === b.t && Math.abs(cents(b.from, a.from) - 7) < 1);
+    }
+    const end = Math.max(...strings.map(n => n.t + n.len)), last = strings.filter(n => n.t + n.len > end - 0.3).map(n => Math.round(cents(n.from, 220) / 100));
+    assert.ok(end < 4.5 && [0, -5, -12].every(s => last.includes(s)), `${last}`);
+  }
 });
 
 test('the bell fox chimes A4 D5 E5 on the station clock, without the bronze bell hum', () => {

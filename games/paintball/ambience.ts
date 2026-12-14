@@ -7,10 +7,12 @@ export type Voice = NonNullable<Box['voice']>;
 export type Heard = { voice: Voice; x: number; y: number; z: number; loud: number; side?: number };
 type Ear = { x: number; y: number; z: number; yaw: number };
 
-/** Seconds from one to the next: the least, and how much longer it may be. The bell's is how soon it can be rung again. */
-const GAP: Record<Voice, readonly [number, number]> = { bell: [0.6, 0], piano: [5, 6], creak: [6, 9], wind: [24, 34], coyote: [45, 60], whistle: [70, 60] };
-/** How loud each is. For those at a place it is also how far they carry: these two to about 30 m, the bell as far as anything. */
-const LOUD: Record<Voice, number> = { bell: 1.5, piano: 0.2, creak: 0.14, wind: 1, coyote: 1, whistle: 1 };
+/** Seconds from one to the next: the least, and how much longer it may be. A bell's or a duck's is how soon it can be hit again. */
+const GAP: Record<Voice, readonly [number, number]> = { bell: [0.6, 0], quack: [0.35, 0], piano: [5, 6], lute: [6, 6], creak: [6, 9], baa: [9, 11], wind: [24, 34], coyote: [45, 60], whistle: [70, 60] };
+/** How loud each is. For those at a place it is also how far they carry: most to about 30 m, the bell as far as anything. */
+const LOUD: Record<Voice, number> = { bell: 1.5, quack: 0.2, piano: 0.2, lute: 0.2, creak: 0.14, baa: 0.2, wind: 1, coyote: 1, whistle: 1 };
+/** What answers paint rather than sounding of itself. A duck may be only drawn: then paint on whatever is inside its box sets it off. */
+const STRUCK: Partial<Record<Voice, true>> = { bell: true, quack: true };
 const NEAR = 30;
 
 /** How far to the right of the ear's nose a place is, from -1 to 1. */
@@ -18,7 +20,7 @@ const side = (ear: Ear, x: number, z: number) => ((x - ear.x) * Math.cos(ear.yaw
 
 export class Ambience {
   private voices: { voice: Voice; x: number; y: number; z: number; wait: number }[] = [];
-  private bells: { box: Box; rang: number }[] = [];
+  private struck: { box: Box; rang: number }[] = [];
   /** The train beyond the fence, if there is one and a whistle for it: the whistle is its own. `ax`, `az` is the way it runs. */
   private train?: { x: number; z: number; l: number; ax: number; az: number };
   private ran = Infinity;
@@ -26,7 +28,7 @@ export class Ambience {
   constructor(w: World, chance = Math.random) {
     this.chance = chance;
     for (const b of w.boxes) {
-      if (b.voice === 'bell') this.bells.push({ box: b, rang: -Infinity });
+      if (b.voice && STRUCK[b.voice]) this.struck.push({ box: b, rang: -Infinity });
       else if (b.voice) this.voices.push({ voice: b.voice, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, wait: this.gap(b.voice) * chance() });
     }
     if (this.voices.some(v => v.voice === 'whistle')) for (const f of w.backdrop.land?.features ?? []) {
@@ -53,14 +55,14 @@ export class Ambience {
       hear({ voice: v.voice, x: v.x, y: v.y, z: v.z, loud: LOUD[v.voice] * (far ? 0.6 + 0.4 * this.chance() : 1), ...(far ? { side: v.voice === 'wind' ? 1.4 * this.chance() - 0.7 : 0.8 * side(ear, v.x, v.z) } : {}) });
     }
   }
-  /** Paint has landed there, at `now` in seconds by a clock that never stops: the bell it is on, if any, unless that one has only just been rung. */
+  /** Paint has landed there, at `now` in seconds by a clock that never stops: the bell or duck it is on, if any, unless that one has only just been hit. */
   ring(at: readonly number[], now: number): Heard | undefined {
-    for (const bell of this.bells) {
-      const b = bell.box;
+    for (const one of this.struck) {
+      const b = one.box, voice = b.voice!;
       if (at[0] < b.x0 - 0.06 || at[0] > b.x1 + 0.06 || at[1] < b.y0 - 0.06 || at[1] > b.y1 + 0.06 || at[2] < b.z0 - 0.06 || at[2] > b.z1 + 0.06) continue;
-      if (now - bell.rang < GAP.bell[0]) return;
-      bell.rang = now;
-      return { voice: 'bell', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD.bell };
+      if (now - one.rang < GAP[voice][0]) return;
+      one.rang = now;
+      return { voice, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD[voice] };
     }
   }
 }

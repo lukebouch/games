@@ -1,5 +1,6 @@
 import { C, FLOOR, cut, door, win, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
-import { IRON, barrel, hatch, outsideStairs } from './parts.ts';
+import { GOLD, GREEN, banner, duck } from './court.ts';
+import { IRON, barrel, both, hatch, outsideStairs } from './parts.ts';
 import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './piece.ts';
 
 const SAND = '#f2d9a8', SKY = '#a9d2e8', PEACH = '#f0b8a0', MINT = '#cfe3b4';
@@ -176,7 +177,7 @@ piece('Connectors', 'both', 'House with cellar', { roof: colour(C.red), walls: c
 
 const STONE = C.stone2;
 /** A corner tower, as it stands on a southeast corner: a door from the yard, one to each wall walk, and ladders up to its roof. */
-piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue) }, (k, v) => {
+piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue), roof: choice('open', 'open', 'cone') }, (k, v) => {
   const T = 2.3, WALK = 4.3, TOP = 7.2, r = T - 0.2;
   for (const s of [-1, 1]) {
     k.wall('z', s * r, 0, 2 * T, 4, s < 0 ? [[-1.3, 1.2, 0, 2.3]] : [[0, 0.6, 1.2, 2.2]], STONE, 0, 0.4, C.stone);
@@ -188,10 +189,16 @@ piece('Walls and forts', 'ground', 'Castle turret', { c: colour(C.blue) }, (k, v
   }
   k.slab([-T, -T, T, T], WALK, STONE, [[0.8, -0.6, 1.9, 0.9]], 0.3); k.ladder(0.8, 0.15, 0, WALK, 'e');
   k.slab([-T, -T, T, T], TOP, STONE, [[-1.3, 0.8, 0.1, 1.9]], 0.3); k.ladder(-0.6, 0.8, WALK, TOP, 's');
-  k.hang(-1.4, WALK - 0.3, 1.2, 0.5); k.hang(1.2, TOP - 0.3, -1.2, 0.5); k.flag(1.3, TOP, -1.3, v.c); k.deco(0.06, 1.8, 0.9, v.c, T + 0.02, 4.2, -1.4);
+  k.hang(-1.4, WALK - 0.3, 1.2, 0.5); k.hang(1.2, TOP - 0.3, -1.2, 0.5); k.deco(0.06, 1.8, 0.9, v.c, T + 0.02, 4.2, -1.4);
+  if (v.roof === 'open') { k.flag(1.3, TOP, -1.3, v.c); return; }
+  // A slate cone on posts at the corners, clear of anyone standing on the top or its teeth. Only drawn, so a turret is as solid either way.
+  for (const i of both) for (const j of both) k.deco(0.25, 1.9, 0.25, C.dark, i * 2.02, TOP + 0.9, j * 2.08);
+  k.deco(5.6, 0.3, 5.6, '#4d6a78', 0, TOP + 2.8, 0); k.deco(5.7, 0.1, 5.7, GOLD, 0, TOP + 2.76, 0);
+  for (let n = 0; n < 8; n++) k.deco(4.8 - n * 0.6, 0.6, 4.8 - n * 0.6, n % 2 ? '#5f7f8e' : '#4d6a78', 0, TOP + 3.1 + n * 0.6, 0);
+  k.deco(0.36, 0.36, 0.36, GOLD, 0, TOP + 7.9, 0); k.flag(0, TOP + 8.2, 0, v.c);
 });
 /** Its outside faces south, with the walk along the north. */
-piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), holes: openings([-3, 0.8, 1.1, 2.2], [3, 0.8, 1.1, 2.2]), lanterns: yes(), trim: choice('plain', 'plain', 'ivy', 'royal') }, (k, v) => {
+piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), holes: openings([-3, 0.8, 1.1, 2.2], [3, 0.8, 1.1, 2.2]), lanterns: yes(), trim: choice('plain', 'plain', 'ivy', 'royal', 'fair') }, (k, v) => {
   k.wall('x', 0, 0, v.l, 4, v.holes, C.stone, 0, 1, C.cream);
   k.span(-v.l / 2, 4, -1.9, v.l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, v.l - 0.4, 4.3);
   if (v.trim === 'ivy') {
@@ -213,13 +220,27 @@ piece('Walls and forts', 'ground', 'Castle wall', { l: num(12, 4, 40, 0.1), hole
       k.deco(1.6, 0.13, 0.1, '#eab047', x, 1.4, 0.55);
       k.deco(0.66, 0.66, 0.08, '#ffcd63', x, 2.26, 0.61, { rz: Math.PI / 4 });
     }
+  } else if (v.trim === 'fair') {
+    // The Duck Fair's livery under the teeth outside and along the walk's edge in the yard, and a banner either side of the middle.
+    k.deco(v.l, 0.3, 0.12, GREEN, 0, 3.62, 0.55); k.deco(v.l, 0.08, 0.14, GOLD, 0, 3.56, 0.56);
+    k.deco(v.l, 0.3, 0.06, GREEN, 0, 4, -1.93); k.deco(v.l, 0.06, 0.08, GOLD, 0, 3.96, -1.93);
+    for (const s of both) {
+      const x = s * v.l / 4;
+      if (!v.holes.some(o => Math.abs(x - o[0]) < o[1] / 2 + 0.86)) banner(k, x, 3.5, 0.5, 2.6, 's');
+    }
   }
   for (const a of [-1, 1]) { k.off(0.4, 0.8, 1.2, STONE, a * v.l / 3, 3.2, -1.1); if (v.lanterns) k.bracket(a * v.l * 0.4, 2.4, -0.5, 'n'); }
 });
-piece('Walls and forts', 'ground', 'Castle gate', { w: num(4, 2, 6), c: colour(C.blue) }, (k, v) => {
+piece('Walls and forts', 'ground', 'Castle gate', { w: num(4, 2, 6), c: colour(C.blue), portcullis: yes(false) }, (k, v) => {
   const l = v.w + 6;
   k.wall('x', 0, 0, l, 4, [[0, v.w, 0, 3.2]], C.stone, 0, 1, C.cream); k.span(-l / 2, 4, -1.9, l / 2, 4.3, 0.5, STONE); k.merlons('x', 0, 0.3, l - 0.4, 4.3);
   for (const s of [-1, 1]) { k.deco(1, 1.9, 0.06, v.c, s * (v.w / 2 + 1.5), 1.7, 0.53); k.bracket(s * (v.w / 2 + 0.6), 2.4, 0.5, 's'); k.bracket(s * (v.w / 2 + 0.6), 2.4, -0.5, 'n'); }
+  if (!v.portcullis) return;
+  // Raised, so only its points show under the arch, above everybody's head. Over the arch outside, the castle's duck.
+  const n = Math.round(v.w / 0.45);
+  for (let i = 0; i <= n; i++) { const x = (i / n - 0.5) * (v.w - 0.2); k.deco(0.08, 0.45, 0.08, IRON, x, 2.75, 0); k.deco(0.04, 0.1, 0.04, IRON, x, 2.65, 0); }
+  k.deco(v.w, 0.08, 0.1, IRON, 0, 3, 0);
+  k.deco(1.1, 0.62, 0.05, GOLD, 0, 3.37, 0.52); k.deco(0.96, 0.5, 0.06, GREEN, 0, 3.43, 0.53); duck(k, -0.03, 3.47, 0.53, 0.6, 's');
 });
 piece('Walls and forts', 'ground', 'Wall', { l: num(6, 1, 30), h: num(3, 0.5, 8), t: num(0.4, 0.2, 2), c: colour(C.cream), holes: openings(door(-1.4), win(1.4)) }, (k, v) => k.wall('x', 0, 0, v.l, v.h, v.holes, v.c, 0, v.t));
 piece('Walls and forts', 'ground', 'Ruined wall', { l: num(6, 2, 16), h: num(2, 1, 3) }, (k, v) => { k.off(v.l, v.h * 0.4, 0.4, STONE, 0, 0, 0); k.off(v.l * 0.6, v.h * 0.35, 0.4, STONE, -v.l * 0.2, v.h * 0.4, 0); k.off(v.l * 0.3, v.h * 0.25, 0.4, C.stone, -v.l * 0.35, v.h * 0.75, 0); });

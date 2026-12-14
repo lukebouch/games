@@ -44,6 +44,37 @@ test('a bell rings by its own clock, with no frames drawn, and each bell for its
   assert.equal(a.ring(other, 3.2), undefined);
 });
 
+test('paint on a duck quacks it, and again a moment later, and one only drawn answers for whatever paint lands inside it', () => {
+  const w = yard(k => {
+    k.off(0.2, 0.2, 0.24, '#ffd84a', 10, 0, -4, { voice: 'quack' });
+    k.deco(6, 0.5, 4, '#fff', -10, 0, 0, { hide: true, voice: 'quack' });
+    k.box(0.9, 0.8, 0.9, '#d9a441', 10, 9.25, -4, { voice: 'bell' });
+  });
+  const a = new Ambience(w);
+  assert.deepEqual(a.ring([10.1, 0.12, -4.1], 50), { voice: 'quack', x: 10, y: 0.1, z: -4, loud: 0.2 });
+  assert.equal(a.ring([10.1, 0.2, -4], 50.2), undefined);
+  assert.equal(a.ring([10.1, 0.2, -4], 50.4)?.voice, 'quack');
+  // The bell above it is not held back by the duck, nor the duck by the bell.
+  assert.equal(a.ring([10, 9.6, -4.46], 50.45)?.voice, 'bell');
+  assert.equal(a.ring([9.9, 0.05, -4], 50.8)?.voice, 'quack');
+  // Paint on the ground among the parade sets it off; paint beside it does not.
+  assert.deepEqual(a.ring([-12.5, 0, 1.5], 51), { voice: 'quack', x: -10, y: 0.25, z: 0, loud: 0.2 });
+  assert.equal(a.ring([-13.5, 0, 0], 52), undefined);
+  // Ducks only answer paint.
+  assert.deepEqual(listen(a, 2), []);
+});
+
+test('the lute and a sheep are heard only from near by, every so often', () => {
+  const w = yard(k => { k.off(4, 0.5, 3, '#7a5232', 0, 0, -8, { voice: 'lute' }); k.off(0.3, 0.3, 0.6, '#fff', 12, 0.5, 0, { voice: 'baa' }); });
+  const near = listen(new Ambience(w, random(4)), 10), lute = near.filter(h => h.voice === 'lute'), baa = near.filter(h => h.voice === 'baa');
+  assert.equal(lute.length + baa.length, near.length);
+  assert.ok(lute.length > 50 && lute.length < 100, `${lute.length} tunes`);
+  assert.ok(baa.length > 30 && baa.length < 67, `${baa.length} bleats`);
+  for (const [l, least, most] of [[lute, 6, 12], [baa, 9, 20]] as const) for (let i = 1; i < l.length; i++) assert.ok(l[i].t - l[i - 1].t >= least - 1e-6 && l[i].t - l[i - 1].t <= most + 1e-6);
+  for (const h of near) assert.ok(h.side === undefined && h.loud === 0.2);
+  assert.deepEqual(listen(new Ambience(w, random(4)), 5, false, { ...ear, x: -40, z: 40 }), []);
+});
+
 test('the piano and a creaking sign are heard only from near by, every few seconds', () => {
   const w = yard(k => { k.off(1.5, 1.3, 0.7, '#5b3a22', 0, 0, -8, { voice: 'piano' }); k.deco(1, 0.5, 0.1, '#fff', 20, 3, 0, { voice: 'creak' }); });
   const near = listen(new Ambience(w, random(3)), 5), piano = near.filter(h => h.voice === 'piano'), creak = near.filter(h => h.voice === 'creak');

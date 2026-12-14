@@ -32,8 +32,8 @@ export type Box = {
   breeze?: number;
   /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
   emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell';
-  /** What it sounds like (ambience.ts). A `bell` voice rings when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
-  voice?: 'bell' | 'piano' | 'creak' | 'wind' | 'coyote' | 'whistle';
+  /** What it sounds like (ambience.ts). A `bell` voice rings, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
+  voice?: 'bell' | 'quack' | 'piano' | 'lute' | 'creak' | 'baa' | 'wind' | 'coyote' | 'whistle';
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };

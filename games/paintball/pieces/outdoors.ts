@@ -22,10 +22,10 @@ piece('Cover and props', 'ground', 'Pipe', { l: num(7, 3, 20), c: colour(C.steel
 piece('Cover and props', 'ground', 'Log pile', {}, k => k.logs(0, 0));
 piece('Cover and props', 'ground', 'Hay bale', {}, k => { k.off(1.5, 0.9, 1.1, '#e3b94a', 0, 0, 0); for (const i of [-1, 1]) k.deco(0.1, 0.92, 1.12, C.dark, i * 0.4, 0, 0); });
 piece('Cover and props', 'ground', 'Mine cart', {}, k => k.cart(0, 0));
-/** One to spot in each map. Its feet are at the top of whatever it sits on. */
+/** One to spot in each map. Its feet are at the top of whatever it sits on. Its body is low enough to step over, and quacks when paint lands on it. */
 piece('Landmarks', 'ground', 'Golden duck', { scarf: colour(C.red) }, (k, { scarf }) => {
   const gold = '#ffca29', bill = '#f78226';
-  k.deco(0.52, 0.32, 0.64, gold, 0, 0, 0);
+  k.off(0.52, 0.32, 0.64, gold, 0, 0, 0, { voice: 'quack' });
   k.deco(0.3, 0.15, 0.15, gold, 0, 0.22, -0.395);
   k.deco(0.42, 0.09, 0.42, scarf, 0, 0.32, 0.12);
   k.deco(0.4, 0.36, 0.4, gold, 0, 0.41, 0.12);

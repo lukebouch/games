@@ -205,14 +205,15 @@ export const overtime: Sound = k => { chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 
 
 // ---- What a map sounds like of itself (ambience.ts). Named as the voices are. Like the cues, each keeps to the key of the map's music.
 
-/** Somewhere for a voice that swells: `tone` and `hiss` only fall away. From silence to each gain at its second from the start, in straight lines, and through a filter if one is given. */
-function shaped(k: Kit, gains: [at: number, gain: number][], filter?: [type: BiquadFilterType, hz: number, q?: number]): Kit {
+/** Somewhere for a voice that swells: `tone` and `hiss` only fall away. From silence to each gain at its second from the start, in straight lines, and through a filter if one is given, which may glide to `to` hertz by the last of them, as a mouth opens. */
+function shaped(k: Kit, gains: [at: number, gain: number][], filter?: [type: BiquadFilterType, hz: number, q?: number, to?: number]): Kit {
   const c = k.out.context, out = c.createGain();
   out.gain.setValueAtTime(0, k.t);
   for (const [at, gain] of gains) out.gain.linearRampToValueAtTime(gain, k.t + at);
   if (filter) {
     const f = c.createBiquadFilter();
     f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2] ?? 0.7;
+    if (filter[3]) { f.frequency.setValueAtTime(filter[1], k.t); f.frequency.linearRampToValueAtTime(filter[3], k.t + gains[gains.length - 1][0]); }
     out.connect(f).connect(k.out);
   } else out.connect(k.out);
   return { ...k, out };
@@ -282,5 +283,61 @@ export const whistle: Sound = kit => {
     const { t, out, n, tone, hiss, noise } = shaped({ ...kit, t: kit.t + late }, [[0.09, gain], [1.2, gain * 0.9], [1.42, 0], [1.6, 0], [1.68, gain * 0.9], [2.05, gain * 0.8], [2.5, 0]], ['lowpass', 1500]);
     for (const pipe of [6, 7, 8]) for (const off of [0.995, 1.004]) tone({ wave: 'triangle', from: n(pipe) * off * 0.993, to: n(pipe) * off, t, len: 2.5, vol: 0.07, hold: true, out });
     hiss(noise, t, 2.5, 0.012, out, ['bandpass', 1300]);
+  }
+};
+
+/** A note of the key's own chord, `i` up from the keynote below middle C. Without music every note is the same, and that one is an octave up. */
+const low = (k: Kit, i: number) => k.n(3 + i) / (k.n(3) > k.n(0) ? 1 : 2);
+
+/** A duck, cross: a nasal buzz with a rasp in it, through a mouth that opens on the "qu" and stays open for the "ack" as the voice drops. On one of the chord's notes, so a burst of paint gets a flustered run of them that is still in tune. */
+export const quack: Sound = kit => {
+  const f = low(kit, Math.floor(Math.random() * 3)), long = between(0.17, 0.24), bend = between(0.7, 0.8), rasp: [number, number][] = [[0.012, 1.6]];
+  // The rasp: the voice catches about forty times a second.
+  for (let at = 0.03, i = 0; at < long - 0.03; at += 0.012, i++) rasp.push([at, i % 2 ? 2 : 1.1]);
+  rasp.push([long, 0]);
+  const { t, out, tone, hiss, noise } = shaped(kit, rasp, ['bandpass', 700, 3, between(1250, 1550)]);
+  for (const [wave, of, vol] of [['sawtooth', 1, 0.34], ['p25', 1.004, 0.22], ['sawtooth', 2.006, 0.1]] as const) tone({ wave, from: f * of, to: f * of * bend, t, len: long, vol, hold: true, out });
+  hiss(noise, t, 0.05, 0.05, out, ['bandpass', 2600, 900]);
+};
+
+/** A sheep across the field: "b" opening into a long trembling "aa" that sags at the end. Now and then she says it again, shorter. */
+export const baa: Sound = kit => {
+  const f = low(kit, Math.floor(Math.random() * 2)), again = Math.random() < 0.35;
+  for (const [late, long, gain] of again ? [[0, between(0.75, 0.95), 1], [between(1.05, 1.25), between(0.4, 0.55), 0.75]] : [[0, between(0.8, 1.1), 1]]) {
+    // The tremble is the bleat: the voice shakes about nine times a second, harder as it goes.
+    const shake: [number, number][] = [[0.05, gain]];
+    for (let at = 0.1, i = 0; at < long - 0.08; at += 0.055, i++) shake.push([at, gain * (i % 2 ? 1 : 0.62 - 0.25 * at / long)]);
+    shake.push([long, 0]);
+    const { t, out, tone, hiss, noise } = shaped({ ...kit, t: kit.t + late }, shake, ['bandpass', 480, 2.2, 1200]);
+    for (const [wave, of, vol] of [['sawtooth', 1, 0.3], ['sawtooth', 1.012, 0.2], ['p25', 2, 0.08]] as const) tone({ wave, from: f * of, to: f * of * between(0.9, 0.95), t, len: long, vol, hold: true, vibrato: true, out });
+    hiss(noise, t, long * 0.8, 0.012, out, ['bandpass', 1800, 1200]);
+  }
+};
+
+// A minstrel's tunes: a quaver, and how many steps of the scale above the keynote. Each comes home to it over the open fifth below.
+const TUNES = [
+  [0, 4, 1, 7, 1.5, 6, 2, 5, 3, 4, 4, 2, 4.5, 3, 5, 1, 6, 0],
+  [0, 0, 0.5, 1, 1, 2, 2, 4, 3, 3, 3.5, 2, 4, 1, 5, -1, 6, 0],
+  [0, 7, 1, 6, 2, 4, 2.5, 5, 3, 6, 4, 4, 5, 2, 5.5, 1, 6, 0],
+  [0, 2, 0.5, 4, 1, 7, 2, 6, 2.5, 4, 3, 5, 3.5, 4, 4, 2, 5, 1, 5.5, 2, 6, 0],
+  [0, 0, 1, 2, 1.5, 4, 2, 4, 3, 5, 4, 4, 4.5, 2, 5, 3, 6, 1, 7, 2, 7.5, 1, 8, 0],
+];
+/** A gut string plucked: two strings of a course a hair apart, a bright snap that dies at once and a soft body that rings on. */
+function pluck({ tone, hiss, noise, out }: Kit, f: number, at: number, vol: number, len: number) {
+  for (const off of [1, 1.004]) tone({ wave: 'triangle', from: f * off, t: at, len, vol, out });
+  tone({ wave: 'sine', from: f * 2, t: at, len: len * 0.4, vol: vol * 0.45, out });
+  tone({ wave: 'p25', from: f, t: at, len: 0.07, vol: vol * 0.3, out });
+  hiss(noise, at, 0.012, vol * 0.3, out, ['bandpass', 3000, 2000]);
+}
+/** A lute on the minstrels' stage: one of a few short tunes in the key, played gently, so that it sits under the game's own music. */
+export const lute: Sound = kit => {
+  const k = level(kit, 0.25), scale = major(k) ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
+  const root = low(k, 0), tune = TUNES[Math.floor(Math.random() * TUNES.length)], quaver = between(0.2, 0.24);
+  const at = (step: number) => root * 2 ** (scale[(step % 7 + 7) % 7] / 12 + Math.floor(step / 7));
+  for (let i = 0; i < tune.length; i += 2) {
+    const last = i === tune.length - 2, t = k.t + tune[i] * quaver + between(0, 0.012), f = at(tune[i + 1]);
+    pluck(k, f, t, between(0.17, 0.22), last ? 2 : 0.9);
+    // The last note is strummed: the fifth below and the octave below, a moment before it.
+    if (last) [-3, -7].forEach((step, j) => pluck(k, at(step), t - 0.03 * (j + 1), 0.12, 2.2));
   }
 };

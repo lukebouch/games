@@ -10,7 +10,7 @@ const ABOUT = [
   'A hillside village round a market square, by the sea',
   'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
   'Farmhouses along a winding creek',
-  'A castle among hills and valleys',
+  'It’s the Duck Fair at the castle between the creeks, and the Golden Duck has left her plinth. Her ducklings are all over the valley.',
   'Two summer camps across a lake',
   'A fort on a mountain pass',
   'Two old towns across a harbour',

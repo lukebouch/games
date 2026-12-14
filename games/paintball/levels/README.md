@@ -49,7 +49,7 @@ For a custom landmark, define a model once and place it as many times as needed.
 }
 ```
 
-Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to the model's origin. The optional `pad` levels a circle of that radius under the model. A placement scales and turns the entire model. Its `anchor` defaults to `ground`. Use `water` for boats or `level` for a fixed elevation across uneven terrain, then add an optional `y` offset in metres. See `castle-creek.json` for an aqueduct made from repeated spans.
+Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to the model's origin. The optional `pad` levels a circle of that radius under the model. A placement scales and turns the entire model. Its `anchor` defaults to `ground`. Use `water` for boats or `level` for a fixed elevation across uneven terrain, then add an optional `y` offset in metres. See `castle-creek.json` for an aqueduct made from repeated spans, and for tents and wagons placed as models.
 
 ## Adding a level
 
@@ -66,3 +66,13 @@ Each team has two courtyards on the 300 × 240 m field. The northern gate faces 
 The fox lanterns carry the music out into the valley. The drummers face the campfire gathering under the gondolas. The flute players face each other from the islands across the tea stalls. In Elimination, half the rings close somewhere in the middle as usual. The rest close at the ridge or the tea promenade, giving both teams the same chance to get there. Keep each `ringEnds` point on clear, dry ground with room for a standing player.
 
 Keep the clock visible from both market streets. The north walk overlooks the approach to the station, with screens limiting views across the hill to the flags. The gap between the two coaches lines up with the clock. The underpass comes back up near the centre so players can get out as the ring closes. The tea stall screens the hill from the middle creek bridge. From either outer covered bridge, a freight tunnel leads under the rails to the back of a flag platform. Its branch under the platform gives carriers a covered return, with a dash across open ground at the bell crate between the two branches.
+
+## Castle Creek
+
+It is the morning of the Duck Fair. A golden duck once led the first settlers up the creek to the spring under the hill, so the castle flies a gold duck on green, and every midsummer the red village on the west bank and the blue one on the east meet in the castle yard for a market, a tourney and a feast. The winner keeps the Golden Duck. This morning her plinth in the great hall holds only a feather: she has gone back to the old gold mine under the north hill to nest, and her ducklings are loose all over the valley. Paint makes a duck quack, and rings the bell in the keep's tower.
+
+The 320 × 280 m field is the same after a half turn about the keep, so nearly every piece has a twin on the other side. Where twins have their own character they are one piece with two looks that are equally solid: the archery butts south-west of the castle and the jousting lists north-east, the minstrels and the puppet booth in the yard. The ducklings, the nests, the well and the parade have no twins and none of them is cover.
+
+The hill is the great hall, on the keep's first floor. Stairs inside the keep, the two causeways from the wall walks and the tunnels under the castle hill all lead to it, and every team spawn has to stay under 165 m from it on foot, so check the judge after moving a way up.
+
+The countryside is cover with a reason to be there. Drystone walls and vine rows hide a crouching player, hedges, haystacks and orchard trees a standing one, and wheat only from the eye. Keep the walls' gaps and the open ground between the creeks and the castle hill, so a flag carrier always has a dash to make.

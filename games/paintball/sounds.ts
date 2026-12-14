@@ -190,3 +190,85 @@ export const back: Sound = k => {
 };
 export const tick: Sound = k => chime(k, [3], 0, 'p50', 0.2, 0.1);
 export const overtime: Sound = k => { chime(k, [8, 5, 8, 10], 0.13, 'sawtooth', 0.2, 0.1, true, 0.5); k.duck(); };
+
+// ---- What a map sounds like of itself (ambience.ts). Named as the voices are. Like the cues, each keeps to the key of the map's music.
+
+/** Somewhere for a voice that swells: `tone` and `hiss` only fall away. From silence to each gain at its second from the start, in straight lines, and through a filter if one is given. */
+function shaped(k: Kit, gains: [at: number, gain: number][], filter?: [type: BiquadFilterType, hz: number, q?: number]): Kit {
+  const c = k.out.context, out = c.createGain();
+  out.gain.setValueAtTime(0, k.t);
+  for (const [at, gain] of gains) out.gain.linearRampToValueAtTime(gain, k.t + at);
+  if (filter) {
+    const f = c.createBiquadFilter();
+    f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2] ?? 0.7;
+    out.connect(f).connect(k.out);
+  } else out.connect(k.out);
+  return { ...k, out };
+}
+const major = (k: Kit) => k.n(1) > k.n(0) * 1.22;
+
+/** A cast bell: hum, strike note, tierce, quint and nominal, and above them the sharp partials that make it a bell and no chime. The strike note is the keynote and the tierce the key's own third. The long ones are pairs a hair apart, which beat. */
+export const bell: Sound = kit => {
+  const { t, out, n, tone, hiss, noise } = level(kit, 0.2), f = n(6), third = major(kit) ? 1.26 : 1.189, hard = between(0.7, 1.1);
+  for (const [of, vol, len, beat] of [[0.5, 0.2, 3.8, 1.004], [1, 0.3, 3, 1.0015], [third, 0.16, 2.2, 0], [1.5, 0.08, 1.5, 0], [2.003, 0.2, 1.8, 1.0012], [2.01 * third, 0.06 * hard, 0.9, 0], [2.68, 0.05 * hard, 0.8, 0], [3.02, 0.07 * hard, 0.65, 0], [4.16, 0.05 * hard, 0.4, 0]]) {
+    tone({ wave: 'sine', from: f * of, t, len, vol, out });
+    if (beat) tone({ wave: 'sine', from: f * of * beat, t, len: len * 0.9, vol: vol * 0.6, out });
+  }
+  hiss(noise, t, 0.045, 0.16 * hard, out, ['bandpass', 3400, 1800]);
+};
+
+// A quaver, and how many steps of the scale above the keynote: up and down the chord, a stride in the relative major, a run down, and a trill that falls home.
+const RIFFS = [
+  [0, 0, 1, 2, 2, 4, 3, 7, 4, 9, 5, 7, 6, 4, 7, 2, 8, 0, 8, -7],
+  [0, -5, 1, 4, 1, 6, 2, -1, 3, 4, 3, 6, 4, -5, 5, 6, 5, 9, 6, 8, 7, 6, 8, 2, 8, 4],
+  [0, 9, 0.5, 7, 1, 6, 2, 4, 2.5, 3, 3, 2, 4, 0, 4, 4, 5.5, -3, 6, 0],
+  [0, 7, 0.5, 9, 1, 7, 1.5, 9, 2, 7, 3, 4, 4, 2, 5, 3, 6, 0, 6, -3, 6, 4],
+];
+/** A saloon piano out of tune with itself: every note two strings a little apart, with a hard hammer. A few notes at a time. */
+export const piano: Sound = kit => {
+  const { t, out, n, tone, hiss, noise } = level(kit, 0.35), scale = major(kit) ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
+  // The keynote below middle C. Without music every note is the same, and that one is an octave up.
+  const root = n(3) / (n(3) > n(0) ? 1 : 2), riff = RIFFS[Math.floor(Math.random() * RIFFS.length)], quaver = between(0.21, 0.25);
+  for (let i = 0; i < riff.length; i += 2) {
+    const step = riff[i + 1], f = root * 2 ** (scale[(step % 7 + 7) % 7] / 12 + Math.floor(step / 7)), at = t + riff[i] * quaver + between(0, 0.014), vol = between(0.16, 0.24), len = 0.9 - Math.min(0.5, f / 2200);
+    for (const off of [1, 1.011]) tone({ wave: 'triangle', from: f * off, t: at, len, vol, out });
+    tone({ wave: 'p25', from: f * 2.004, t: at, len: len * 0.3, vol: vol * 0.3, out });
+    hiss(noise, at, 0.018, vol * 0.5, out, ['bandpass', 2400, 1200]);
+  }
+};
+
+/** A sign on its chains: out, and back. */
+export const creak: Sound = kit => {
+  const hz = between(52, 78), { t, out, tone } = shaped(kit, [[0.04, 4]], ['bandpass', between(900, 1500), 5]);
+  tone({ wave: 'sawtooth', from: hz, to: hz * between(1.5, 1.9), t, len: between(0.28, 0.45), vol: 0.5, hold: true, out });
+  tone({ wave: 'sawtooth', from: hz * 1.5, to: hz * 0.85, t: t + between(0.7, 1), len: between(0.35, 0.55), vol: 0.38, hold: true, out });
+};
+
+/** A gust: it comes up, leans on the place and is gone. Hissed nearly level, so that the shape is all there is of its coming and going. */
+export const wind: Sound = kit => {
+  const long = between(3.5, 6), { t, out, hiss, noise } = shaped(kit, [[long * between(0.3, 0.5), 30], [long * 0.65, 20], [long, 0]], ['lowpass', 1000]);
+  hiss(noise, t, long, 0.002, out, ['bandpass', between(240, 340), between(520, 760)]);
+  hiss(noise, t, long, 0.003, out, ['lowpass', 150, 260]);
+  hiss(noise, t + long * 0.2, long * 0.8, 0.0012, out, ['bandpass', between(700, 900), between(1100, 1500)]);
+};
+
+/** A coyote a long way off: two yips, and a howl up to the key's fifth that sinks to the keynote. The rocks give it back. */
+export const coyote: Sound = kit => {
+  const low = kit.n(6), top = kit.n(8) * between(0.99, 1.02);
+  for (const [late, gain] of [[0, 0.16], [0.47, 0.045]]) {
+    const { t, out, tone } = shaped({ ...kit, t: kit.t + late }, [[0.06, gain]], ['lowpass', 1500]), held = between(0.45, 0.8);
+    for (const at of [0, 0.21]) tone({ wave: 'triangle', from: low * 1.1, to: top * 1.06, t: t + at, len: 0.12, vol: 0.14, hold: true, out });
+    tone({ wave: 'triangle', from: low * 1.06, to: top, t: t + 0.5, len: 0.36, vol: 0.2, hold: true, out });
+    tone({ wave: 'triangle', from: top, t: t + 0.83, len: held + 0.03, vol: 0.2, hold: true, vibrato: true, out });
+    tone({ wave: 'triangle', from: top, to: low, t: t + 0.83 + held, len: between(1.2, 1.7), vol: 0.2, out });
+  }
+};
+
+/** A steam whistle a long way off, its three pipes the key's own chord: a long call and a short one, and the canyon giving them back. */
+export const whistle: Sound = kit => {
+  for (const [late, gain] of [[0, 0.18], [0.55, 0.05]]) {
+    const { t, out, n, tone, hiss, noise } = shaped({ ...kit, t: kit.t + late }, [[0.09, gain], [1.2, gain * 0.9], [1.42, 0], [1.6, 0], [1.68, gain * 0.9], [2.05, gain * 0.8], [2.5, 0]], ['lowpass', 1500]);
+    for (const pipe of [6, 7, 8]) for (const off of [0.995, 1.004]) tone({ wave: 'triangle', from: n(pipe) * off * 0.993, to: n(pipe) * off, t, len: 2.5, vol: 0.07, hold: true, out });
+    hiss(noise, t, 2.5, 0.012, out, ['bandpass', 1300]);
+  }
+};

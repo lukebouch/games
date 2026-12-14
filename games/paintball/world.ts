@@ -11,6 +11,7 @@ export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z:
   | { kind: 'gondola'; r: number; angle: number }
   | { kind: 'carousel'; bob: number }
   | { kind: 'train'; track: Track; offset: number }
+  | { kind: 'rock'; axis: 'up' | 'along' | 'across' | 'lift'; swing: number; rate: number; phase?: number }
 ));
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = {
@@ -29,7 +30,9 @@ export type Box = {
   /** Visual details only. A wheel's moving parts share one axle. */
   axle?: Mechanism;
   breeze?: number;
-  emit?: 'smoke' | 'embers' | 'leaves' | 'show' | 'spray';
+  emit?: 'smoke' | 'embers' | 'leaves' | 'show' | 'spray' | 'tumbleweed' | 'meteors';
+  /** What it sounds like (ambience.ts). A bell rings when paint lands on it. */
+  voice?: 'bell' | 'piano' | 'creak' | 'wind' | 'coyote' | 'whistle';
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };
@@ -57,7 +60,7 @@ export type Spawn = Place & { side: 0 | 1 };
 export type Stand = { x: number; y: number; z: number; side: 0 | 1 };
 /** A side's spawn building, as the middle of its walls. Only they may go in, and no paint gets in or out. Without teams it is open to all, and nobody starts there. */
 export type Base = { side: 0 | 1; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number };
-export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string; azimuth: number; elevation: number; deep: string; shallow: string };
+export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string; azimuth: number; elevation: number; deep: string; shallow: string; /** How many times its usual size the sun, and the moon, is drawn. */ disc?: number };
 /** Beyond the fence, for looks: the level's surroundings (land.ts), or if there is none, trees of scale k on a flat meadow, and clouds. */
 export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: { x: number; y: number; z: number; k: number }[]; land?: Surroundings; ground: readonly [string, string] };
 export type WorldData = {

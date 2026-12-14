@@ -3,9 +3,11 @@ import test from 'node:test';
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
 import { bake, type Moving } from './bake.ts';
 import { Kit } from './kit.ts';
-import { vistaOf } from './land.ts';
+import { freight, vistaOf } from './land.ts';
+import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { animate } from './scenery.ts';
+import { animate, meteors, Outdoors } from './scenery.ts';
+import { Rig } from '../../kit/three/rig.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -89,4 +91,107 @@ test('Adventure Island rides loop, with level gondolas and clear tracks above th
       assert.ok(!w.boxes.some(b => !b.deco && b.x0 < x + 1.4 && b.x1 > x - 1.4 && b.z0 < z + 1.4 && b.z1 > z - 1.4 && b.y0 < y + 3 && b.y1 > y + 1.5));
     }
   }
+});
+
+test('a door rocks about its hinge wherever it is put, and a stamp only ever lifts', () => {
+  const k = new Kit({ name: 'saloon', w: 32, d: 32 });
+  k.zone(-5, 0, 0, 3, 3);
+  k.placed(4, 0, 3, 1, () => {
+    k.moving({ kind: 'rock', axis: 'up', x: -1.2, y: 1, z: 0, yaw: 0, swing: 0.5, rate: 1.3 }, () => k.deco(1.1, 1.1, 0.06, '#fff', -0.65, 0.6, 0));
+    k.moving({ kind: 'rock', axis: 'lift', x: 2, y: 3, z: 0, yaw: 0, swing: 0.5, rate: 2.4, phase: 1 }, () => k.deco(0.3, 1, 0.3, '#888', 2, 3, 0));
+  });
+  const w = k.done(), { wheels } = finish(bake(w, true));
+  assert.ok(w.grid.ids.every(i => !w.boxes[i].axle));
+  const [door, stamp] = wheels.map(bounds), still = Math.PI / 1.3;
+  // Turned a quarter, the leaf runs south from its hinge at 4, 1.8.
+  assert.ok(door(0).min.distanceTo(new Vector3(3.97, 0.6, 1.8)) < 0.001 && door(0).max.distanceTo(new Vector3(4.03, 1.7, 2.9)) < 0.001);
+  assert.ok(door(still).min.distanceTo(door(0).min) < 0.001);
+  for (const t of [0.3, 1, 2, 3.1, 4.4]) {
+    const b = door(t), swung = Math.max(Math.abs(b.min.x - 4), Math.abs(b.max.x - 4));
+    assert.ok(Math.abs(Math.min(Math.abs(b.min.z - 1.8), Math.abs(b.max.z - 1.8))) < 0.05, `the hinge moved at ${t}`);
+    assert.ok(swung <= 1.1 * Math.sin(0.5) + 0.04 && b.min.y === door(0).min.y);
+    const s = stamp(t);
+    assert.ok(s.min.y >= 3 - 1e-6 && s.max.y <= 4.5 + 1e-6 && s.min.x === stamp(0).min.x);
+  }
+  assert.ok(Math.abs(door(Math.PI / 2.6).max.x - door(0).max.x) > 0.4);
+  assert.ok(Math.abs(stamp((Math.PI / 2 - 1) / 2.4).min.y - 3.5) < 1e-6);
+  assert.equal(stamp((Math.PI * 1.5 - 1) / 2.4).min.y, 3);
+});
+
+const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
+
+test('a freight train crosses its viaduct there and back, and waits out of sight between', () => {
+  const w = buildLevel({ name: 't', w: 60, d: 60, surroundings: { ...valley, features: [{ kind: 'train', x: 8, z: -205, l: 190, h: 18 }] }, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
+  const trains = finish(vistaOf(w)).moving.filter(m => m.motion.kind === 'freight');
+  assert.equal(trains.length, 1);
+  assert.ok(trains[0].idx.length / 3 < 1000);
+  const at = bounds(trains[0]), start = at(0), size = start.getSize(new Vector3());
+  // Half way over as the picture is taken, its wheels on the deck, with room between the rails.
+  assert.ok(Math.abs(start.getCenter(new Vector3()).x - 8) < 3 && Math.abs(start.min.y - 19.2) < 1e-4 && size.x > 60 && size.x < 80);
+  let seen = 0, hidden = 0, east = 0, west = 0;
+  for (let t = 0; t < 240; t += 0.5) {
+    const b = at(t), f = freight(t, 190), x = b.getCenter(new Vector3()).x;
+    assert.ok(Math.abs(b.getSize(new Vector3()).x - size.x) < 0.01 && b.min.z > -205 - 3.5 && b.max.z < -205 + 3.5);
+    if (f.hid) { hidden++; assert.ok(b.max.y < -900); continue; }
+    seen++;
+    assert.ok(Math.abs(b.min.y - 19.2) < 1e-4);
+    assert.ok(Math.abs(x - 8) <= 165 + 3);
+    // The stack, at the front, leads both ways.
+    const ahead = at(t + 0.5).getCenter(new Vector3()).x - x;
+    if (!freight(t + 0.5, 190).hid) { assert.equal(Math.sign(ahead), f.dir); assert.ok(Math.abs(Math.abs(ahead) - 4.5) < 0.01); }
+    if (f.dir > 0) east++; else west++;
+  }
+  // A crossing a minute, with a wait of some twenty seconds.
+  assert.ok(Math.abs(seen / 2 - 4 * 330 / 9) < 4 && hidden / 2 > 85 && east > 100 && west > 100);
+  assert.deepEqual(at(120), at(0));
+});
+
+test('a tumbleweed keeps to its run, on the ground, and comes round again', () => {
+  const level = (turn: number) => buildLevel({ name: 't', w: 80, d: 80, pieces: [{ piece: 'hill-zone', x: 30, z: 30 }, { piece: 'tumbleweed', x: -10, z: 5, y: 2, turn, set: { l: 30 } }] });
+  for (const turn of [0, 1]) {
+    const w = level(turn), run = w.boxes.find(b => b.emit === 'tumbleweed')!, drawn: number[][] = [];
+    const rig = new Rig(m => drawn.push([m[9], m[10], m[11]])), out = new Outdoors(w, []);
+    let rolling = 0, last = NaN, gone = 0;
+    for (let t = 0; t < 90; t += 0.25) {
+      drawn.length = 0;
+      out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(-10, 3, 125), t, true);
+      assert.equal(drawn.length, 0);
+      out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(-10, 3, 5), t, true);
+      if (!drawn.length) { gone++; last = NaN; continue; }
+      rolling++;
+      assert.equal(drawn.length, 16);
+      const mid = drawn.reduce((s, p) => [s[0] + p[0] / 16, s[1] + p[1] / 16, s[2] + p[2] / 16], [0, 0, 0]);
+      for (const [x, y, z] of drawn) assert.ok(x > run.x0 - 0.6 && x < run.x1 + 0.6 && z > run.z0 - 0.6 && z < run.z1 + 0.6 && y > 2 - 0.05 && y < 4.5, `${[x, y, z]} at ${t}`);
+      // With the wind: east, or south when the run is turned.
+      const along = turn ? mid[2] : mid[0];
+      if (!Number.isNaN(last)) assert.ok(along > last);
+      last = along;
+    }
+    assert.ok(rolling > 60 && gone > 40, `${rolling} ${gone}`);
+  }
+});
+
+test('shooting stars cross the side of the sky their box is on, a few seconds apart, and none hangs there', () => {
+  const sky = meteors({ x0: -0.5, y0: 0, z0: -60.5, x1: 0.5, y1: 1, z1: -59.5, c: '#fff' });
+  const pos = sky.mesh.geometry.getAttribute('position'), col = sky.mesh.geometry.getAttribute('color');
+  let lit = 0, starts = 0, was = false;
+  for (let t = 0.01; t < 120; t += 0.05) {
+    sky.pose(t);
+    let any = false;
+    for (let i = 0; i < 3; i++) {
+      const head = new Vector3().fromBufferAttribute(pos, i * 3), tail = new Vector3().fromBufferAttribute(pos, i * 3 + 2);
+      assert.equal(col.getX(i * 3 + 2), 0);
+      if (!col.getX(i * 3)) continue;
+      any = true;
+      // In the north, up in the sky, and falling.
+      assert.ok(head.z < 0 && head.y > 0 && Math.abs(head.length() - 1300) < 5 && tail.y > head.y - 3 && head.distanceTo(tail) < 340);
+    }
+    if (any) lit++;
+    if (any && !was) starts++;
+    was = any;
+  }
+  assert.ok(starts >= 20 && starts <= 45, `${starts} in two minutes`);
+  assert.ok(lit / 2400 < 0.35);
+  sky.pose(7); sky.pose(7);
+  assert.ok([0, 3, 6].every(i => col.getX(i) === 0));
 });

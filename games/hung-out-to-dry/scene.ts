@@ -1,11 +1,13 @@
 // The island and everything over it, drawn with three.js. Only flight.ts may import this, or everyone would download three.js.
-import { BackSide, Box3, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DataUtils, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Mesh, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Sphere, SphereGeometry, TorusGeometry, Vector3, WebGLRenderTarget, WebGLRenderer, type Material } from 'three';
+import { BackSide, Box3, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DataUtils, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Mesh, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Sphere, SphereGeometry, TorusGeometry, Vector3, WebGLRenderTarget, type Material, type WebGLRenderer } from 'three';
 import * as C from './look.ts';
 import * as L from './land.ts';
 import { CLOUDS, Painting, TONE, FAR, NEAR, grain, painted, weather } from './paint.ts';
 import { Parts, V, cloth, disc, pin, plane } from './craft.ts';
 import { TEAM_COLORS } from './rules.ts';
 import { Pace } from './pace.ts';
+import { Display } from '../../kit/three/display.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 import { still } from '../../kit/canvas/motion.ts';
 
 /** The land is drawn in squares of so many cells, coarser further off. */
@@ -164,22 +166,23 @@ export class World {
   private pins: InstancedMesh; private pinN = 0; private scraps: InstancedMesh; private scrapN = 0;
   private hoops: { group: Group; rim: Mesh; mat: Material }[] = [];
   private trash: { dispose(): void }[] = [];
-  private pace: Pace; private w = 0; private h = 0;
-  lost = false;
+  private display: Display; private pace: Pace;
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement, lost: (on: boolean) => void) {
     this.canvas = canvas;
     const test = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }), strong = !!test;
     test?.getExtension('WEBGL_lose_context')?.loseContext();
-    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false });
+    this.display = new Display({ canvas, antialias: false, alpha: false, depth: false, stencil: false }, {
+      lost: () => lost(true),
+      restored: () => { this.paintSky(); this.sunlight(); lost(false); },
+    });
+    this.gl = this.display.gl;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.pace = new Pace(strong ? Math.min(devicePixelRatio || 1, 1.5) : 0.6, strong);
     this.art = new Painting(this.gl, this.noise, strong ? 4 : 0);
     this.art.brushed = strong;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; lost(true); });
-    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.w = 0; this.paintSky(); this.sunlight(); lost(false); });
     const s = this.sun, dir = V(...C.SUN).normalize(), big = strong ? 4096 : 1024;
     s.position.copy(dir).multiplyScalar(900); s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(Math.min(big, this.gl.capabilities.maxTextureSize), Math.min(big, this.gl.capabilities.maxTextureSize));
     Object.assign(s.shadow.camera, { left: -640, right: 640, top: 480, bottom: -480, near: 50, far: 2000 }); s.shadow.bias = -0.0004; s.shadow.normalBias = 1; s.shadow.radius = 1.4;
@@ -345,13 +348,13 @@ void main() {
   ring(i: 0 | 1, at: L.Spot | null, now: number) { const { group } = this.hoops[i]; group.visible = !!at; if (at) { group.position.set(at.x, at.y + (still() ? 0 : Math.sin(now * 0.9) * 0.6), at.z); group.rotation.y = at.yaw; } }
 
   render(dt: number, width: number, height: number) {
-    if (this.lost || !width || !height) return;
-    if (this.pace.frame(dt)) { this.art.brushed = this.pace.brushed; this.w = 0; }
+    if (this.display.lost || !width || !height) return;
+    if (this.pace.frame(dt)) this.art.brushed = this.pace.brushed;
     this.time.value = (this.time.value + (still() ? dt * 0.25 : dt)) % 1000;
     // Kept apart from the flapping clock, which wraps, so the clouds never jump.
     weather.drift.value += still() ? 0 : dt;
-    if (width !== this.w || height !== this.h) {
-      this.w = width; this.h = height; this.gl.setPixelRatio(this.pace.ratio); this.gl.setSize(width, height, false);
+    // The battery saver draws no more pixels than CSS does, as in every game.
+    if (this.display.fit(width, height, saving() ? Math.min(1, this.pace.ratio) : this.pace.ratio)) {
       this.art.size(this.canvas.width, this.canvas.height); this.cam.aspect = width / height;
     }
     this.cam.updateProjectionMatrix();
@@ -386,6 +389,6 @@ void main() {
   stats() { const { calls, triangles } = this.gl.info.render, { geometries, textures } = this.gl.info.memory; return { calls, triangles, geometries, textures, ratio: this.pace.ratio, brushed: this.art.brushed, width: this.canvas.width, height: this.canvas.height }; }
   dispose() {
     for (const t of this.trash) t.dispose();
-    this.sun.dispose(); this.art.dispose(); this.gl.dispose(); this.gl.forceContextLoss();
+    this.sun.dispose(); this.art.dispose(); this.display.dispose();
   }
 }

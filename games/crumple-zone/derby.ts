@@ -305,12 +305,11 @@ export async function derby(ctx: Context<G.Settings, G.Input>, say: (words: stri
   }
 
   // ---- every frame ----
-  let w0 = 0, h0 = 0, mapAt = 0;
+  let mapAt = 0;
   function frame(now: number, dt: number) {
     if (!snap || !arena) return;
-    const w = box.clientWidth, ht = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.75);
-    if (w !== w0 || ht !== h0) { w0 = w; h0 = ht; world.resize(w, ht, dpr); }
-    if (!w || !ht) return;
+    const w = box.clientWidth, ht = box.clientHeight;
+    if (!world.fit(dt, w, ht)) return;
     clickTo.hidden = !canLook() || mouse.locked || mouse.loose || snap.phase !== 'play';
     ahead.off.fade(dt);
     const on = snap.phase === 'play' ? owed.frame(dt) : 0, focus = focusId();

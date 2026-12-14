@@ -16,6 +16,7 @@ const ABOUT = [
   'Two old towns across a harbour',
   'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
   'An island theme park with a canyon coaster, rainbow slides, a carnival and a haunted mansion',
+  'A mountain train, a lantern festival and a trail of fox prints leading to the missing departure bell',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

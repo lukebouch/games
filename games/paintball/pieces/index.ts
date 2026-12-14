@@ -9,4 +9,6 @@ import './harbour.ts';
 import './islands.ts';
 import './park.ts';
 import './rides.ts';
+import './express.ts';
+import './village.ts';
 export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';

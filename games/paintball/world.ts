@@ -6,7 +6,7 @@ export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
 export type TrackPoint = [x: number, y: number, z: number];
 /** Samples at equal distances, with the time the lead car reaches each one. */
 export type Track = { points: TrackPoint[]; times: number[]; step: number };
-export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & (
+export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number; /** Lit by its own bulbs at night, as a fairground ride is. */ lit?: true } & (
   | { kind: 'ferris' }
   | { kind: 'gondola'; r: number; angle: number }
   | { kind: 'carousel'; bob: number }

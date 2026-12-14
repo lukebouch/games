@@ -1113,10 +1113,10 @@ export class Field {
       const material = lit(new MeshLambertMaterial({ vertexColors: true }));
       const rides = shows.length ? lit(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
       for (const part of moving) {
-        const way = part.motion, kind = way.kind;
+        const way = part.motion;
         // By night a train beyond the fence is a ghost of itself, seen through the dark and gone at either end.
         const ghost = night && way.kind === 'freight' ? new MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }) : null;
-        const m = new Mesh(shape(part), ghost ?? (kind === 'ferris' || kind === 'gondola' || kind === 'carousel' || kind === 'train' ? rides : material));
+        const m = new Mesh(shape(part), ghost ?? ('lit' in way && way.lit ? rides : material));
         m.receiveShadow = true;
         const pose = animate(m, way);
         if (ghost && way.kind === 'freight') { this.heavens.push(m); this.moving.push(t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); }); }

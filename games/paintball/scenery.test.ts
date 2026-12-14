@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
 import { bake, type Moving } from './bake.ts';
-import { Kit } from './kit.ts';
+import { Kit, spin } from './kit.ts';
 import { freight, vistaOf } from './land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { animate, meteors, Outdoors } from './scenery.ts';
+import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
 
 function finish<T>(it: Generator<number, T>) {
@@ -116,6 +117,34 @@ test('a door rocks about its hinge wherever it is put, and a stamp only ever lif
   assert.ok(Math.abs(door(Math.PI / 2.6).max.x - door(0).max.x) > 0.4);
   assert.ok(Math.abs(stamp((Math.PI / 2 - 1) / 2.4).min.y - 3.5) < 1e-6);
   assert.equal(stamp((Math.PI * 1.5 - 1) / 2.4).min.y, 3);
+});
+
+test('a sign rocking along or across its piece swings the same way round the piece however it is turned', () => {
+  for (let q = 0; q < 4; q++) {
+    const k = new Kit({ name: 'sign', w: 32, d: 32 });
+    k.zone(-10, 0, 0, 3, 3);
+    k.placed(4, 0, 3, q, () => {
+      for (const axis of ['along', 'across'] as const) k.moving({ kind: 'rock', axis, x: 0, y: 3, z: 0, yaw: 0, swing: 0.5, rate: 1 }, () => k.deco(0.1, 0.1, 0.1, '#fff', 0, 2, 0));
+    });
+    const { wheels } = finish(bake(k.done(), true)), [x, z] = spin(1, 0, q);
+    for (const [part, sway] of [[wheels[0], [z, -x]], [wheels[1], [x, z]]] as const) {
+      // Rocking along the piece's x axis swings the weight across it, first towards its north; across it, towards its east.
+      const at = bounds(part), still = at(0).getCenter(new Vector3()), swung = at(Math.PI / 2).getCenter(new Vector3()).sub(still), far = 0.95 * Math.sin(0.5);
+      assert.ok(Math.abs(swung.x - sway[0] * far) < 0.01 && Math.abs(swung.z - sway[1] * far) < 0.01, `${part.motion.kind === 'rock' && part.motion.axis} turned ${q}: ${swung.x.toFixed(3)}, ${swung.z.toFixed(3)}`);
+    }
+  }
+});
+
+test('only rides take light of their own at night: a circling vulture or a weather vane is as dark as the rock round it', () => {
+  const k = new Kit({ name: 't', w: 40, d: 40 });
+  k.zone(-10, 0, 0, 3, 3); k.lantern(0, 4, 0);
+  k.placed(5, 0, 5, 0, () => pieceOf('vulture').build(k, { mode: 'circling', r: 4 }));
+  k.placed(-5, 0, 5, 0, () => pieceOf('weather-vane').build(k));
+  k.placed(10, 0, -10, 0, () => pieceOf('carousel').build(k));
+  const lamplight = (m: Moving) => Math.max(...m.light.filter((_, i) => i % 4 < 3));
+  const parts = finish(bake(k.done(), true)).wheels;
+  for (const m of parts) assert.equal(lamplight(m) > 0, 'lit' in m.motion && !!m.motion.lit, m.motion.kind);
+  assert.equal(parts.filter(m => lamplight(m) > 0).length, 3);
 });
 
 const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;

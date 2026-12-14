@@ -13,48 +13,54 @@ const GAP: Record<Voice, readonly [number, number]> = { bell: [0.6, 0], piano: [
 const LOUD: Record<Voice, number> = { bell: 1.5, piano: 0.2, creak: 0.14, wind: 1, coyote: 1, whistle: 1 };
 const NEAR = 30;
 
+/** How far to the right of the ear's nose a place is, from -1 to 1. */
+const side = (ear: Ear, x: number, z: number) => ((x - ear.x) * Math.cos(ear.yaw) - (z - ear.z) * Math.sin(ear.yaw)) / (Math.hypot(x - ear.x, z - ear.z) || 1);
+
 export class Ambience {
   private voices: { voice: Voice; x: number; y: number; z: number; wait: number }[] = [];
-  private bells: Box[] = [];
-  /** The train beyond the fence, if there is one: the whistle is its own. */
-  private train?: { x: number; z: number; l: number };
-  private clock = 0; private rang = -9; private ran = Infinity;
+  private bells: { box: Box; rang: number }[] = [];
+  /** The train beyond the fence, if there is one and a whistle for it: the whistle is its own. `ax`, `az` is the way it runs. */
+  private train?: { x: number; z: number; l: number; ax: number; az: number };
+  private ran = Infinity;
   private chance: () => number;
   constructor(w: World, chance = Math.random) {
     this.chance = chance;
     for (const b of w.boxes) {
-      if (b.voice === 'bell') this.bells.push(b);
+      if (b.voice === 'bell') this.bells.push({ box: b, rang: -Infinity });
       else if (b.voice) this.voices.push({ voice: b.voice, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, wait: this.gap(b.voice) * chance() });
     }
-    for (const f of w.backdrop.land?.features ?? []) if (f.kind === 'train') this.train = f;
+    if (this.voices.some(v => v.voice === 'whistle')) for (const f of w.backdrop.land?.features ?? []) {
+      if (f.kind === 'train') this.train = { x: f.x, z: f.z, l: f.l, ax: [1, 0, -1, 0][f.turn ?? 0], az: [0, 1, 0, -1][f.turn ?? 0] };
+    }
   }
   private gap(v: Voice) { return GAP[v][0] + GAP[v][1] * this.chance(); }
-  /** What starts in this frame. `time` is the scenery's clock (Field.clock), which the train runs by. */
-  tick(dt: number, ear: Ear, night: boolean, time: number): Heard[] {
-    const out: Heard[] = [];
-    this.clock += dt;
-    const side = (x: number, z: number) => ((x - ear.x) * Math.cos(ear.yaw) - (z - ear.z) * Math.sin(ear.yaw)) / (Math.hypot(x - ear.x, z - ear.z) || 1);
-    if (this.train) {
+  /** Tells `hear` what starts in this frame. `time` is the scenery's clock (Field.clock), which the train runs by. Nothing is made here unless something sounds. */
+  tick(dt: number, ear: Ear, night: boolean, time: number, hear: (h: Heard) => void) {
+    if (!this.voices.length) return;
+    const train = this.train;
+    if (train) {
       // As the engine comes up to the viaduct, on its way out of hiding.
-      const { x, z, l } = this.train, f = freight(time, l), ran = f.hid ? Infinity : l / 2 + 70 + f.dir * f.at, due = ran >= 20 && this.ran < 20;
+      const f = freight(time, train.l), ran = f.hid ? Infinity : train.l / 2 + 70 + f.dir * f.at, due = ran >= 20 && this.ran < 20;
       this.ran = ran;
-      if (due && this.voices.some(v => v.voice === 'whistle')) out.push({ voice: 'whistle', x, y: 0, z, loud: LOUD.whistle, side: 0.8 * side(x + f.at, z) });
+      if (due) hear({ voice: 'whistle', x: train.x, y: 0, z: train.z, loud: LOUD.whistle, side: 0.8 * side(ear, train.x + train.ax * f.at, train.z + train.az * f.at) });
     }
     for (const v of this.voices) {
-      if (v.voice === 'whistle' && this.train || (v.wait -= dt) > 0) continue;
+      if (v.voice === 'whistle' && train || (v.wait -= dt) > 0) continue;
       const far = v.voice === 'wind' || v.voice === 'coyote' || v.voice === 'whistle';
       // One that is out of earshot tries again shortly, so there is something to hear soon after walking up.
       if (!far && Math.hypot(v.x - ear.x, v.y - ear.y, v.z - ear.z) > NEAR || v.voice === 'coyote' && !night) { v.wait = 1; continue; }
       v.wait = this.gap(v.voice);
-      out.push({ voice: v.voice, x: v.x, y: v.y, z: v.z, loud: LOUD[v.voice] * (far ? 0.6 + 0.4 * this.chance() : 1), ...(far ? { side: v.voice === 'wind' ? 1.4 * this.chance() - 0.7 : 0.8 * side(v.x, v.z) } : {}) });
+      hear({ voice: v.voice, x: v.x, y: v.y, z: v.z, loud: LOUD[v.voice] * (far ? 0.6 + 0.4 * this.chance() : 1), ...(far ? { side: v.voice === 'wind' ? 1.4 * this.chance() - 0.7 : 0.8 * side(ear, v.x, v.z) } : {}) });
     }
-    return out;
   }
-  /** Paint has landed there: the bell it is on, if any, unless it has only just been rung. */
-  ring(at: readonly number[]): Heard | undefined {
-    const b = this.bells.find(b => at[0] > b.x0 - 0.06 && at[0] < b.x1 + 0.06 && at[1] > b.y0 - 0.06 && at[1] < b.y1 + 0.06 && at[2] > b.z0 - 0.06 && at[2] < b.z1 + 0.06);
-    if (!b || this.clock - this.rang < GAP.bell[0]) return;
-    this.rang = this.clock;
-    return { voice: 'bell', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD.bell };
+  /** Paint has landed there, at `now` in seconds by a clock that never stops: the bell it is on, if any, unless that one has only just been rung. */
+  ring(at: readonly number[], now: number): Heard | undefined {
+    for (const bell of this.bells) {
+      const b = bell.box;
+      if (at[0] < b.x0 - 0.06 || at[0] > b.x1 + 0.06 || at[1] < b.y0 - 0.06 || at[1] > b.y1 + 0.06 || at[2] < b.z0 - 0.06 || at[2] > b.z1 + 0.06) continue;
+      if (now - bell.rang < GAP.bell[0]) return;
+      bell.rang = now;
+      return { voice: 'bell', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD.bell };
+    }
   }
 }

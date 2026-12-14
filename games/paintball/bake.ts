@@ -415,7 +415,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   };
   const rideLight = w.lamps.some(l => l.night) ? pack(0.66, 0.66, 0.66, 1) : DAY;
   const turned = (b: Box) => {
-    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.kind !== 'rock' ? rideLight : DAY;
+    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.lit ? rideLight : DAY;
     solid(b, -1, flat, false);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {

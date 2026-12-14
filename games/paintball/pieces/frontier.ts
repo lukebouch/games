@@ -1,13 +1,13 @@
 // Paydirt, the false-fronted town of Gold Rush Gulch: its buildings, and what stands in and against them.
-// A `look` changes colour and decoration only. What is solid is the same in every look, so twins across the gulch play alike.
+// A `look` changes colour and decoration, and what is solid is the same in every look, so twins across the gulch play alike, but for one thing:
+// the office's strongroom is solid for the bank and the assay office and bars that let paint by for the sheriff and the store. Pair those like with like.
 import { C, FLOOR, cut, door, spin, win, type Axis, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import type { Mechanism } from '../world.ts';
-import { GOLD, IRON, K1, K2, bar, hatch } from './parts.ts';
-import { letters } from './park.ts';
+import { BOARD, BRASS, DARK, GOLD, INK, IRON, K1, K2, TIMBER, WHITE, bar, both, hatch, word } from './parts.ts';
 import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './piece.ts';
 
-const WHITE = '#f7f1e3', MINT = '#a8e0c4', BUTTER = '#f6dc8a', SALMON = '#f4a58c', BOARD = '#b98352', TIMBER = '#7a5232', DARK = '#5e3f28', INK = '#4a3628', BRASS = '#d9a441', SACK = '#e2d3ae', RED = '#c8402f';
-const CANDY = ['#e4572e', '#3fa7a0', '#f2c14a', '#7fb069', '#a4d4ee'], both = [-1, 1], glow = { glow: true };
+const MINT = '#a8e0c4', BUTTER = '#f6dc8a', SALMON = '#f4a58c', SACK = '#e2d3ae', RED = '#c8402f';
+const CANDY = ['#e4572e', '#3fa7a0', '#f2c14a', '#7fb069', '#a4d4ee'], glow = { glow: true };
 const WORDS = ['none', 'BARBER', 'GAZETTE', 'DOC', 'TELEGRAPH', 'LIVERY', 'SMITHY', 'BATHS', 'STORE', 'HOTEL', 'SALOON', 'BANK', 'SHERIFF', 'ASSAY', 'DEPOT'] as const;
 type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
 
@@ -24,12 +24,6 @@ function put(k: Kit, x: number, y: number, z: number, q: number, draw: () => voi
     if (b.axle) axles.add(b.axle);
   }
   for (const a of axles) { [a.x, a.z] = spin(a.x, a.z, q); a.x += x; a.y += y; a.z += z; a.yaw -= q * Math.PI / 2; }
-}
-/** The boxes of each row of a letter: middle and width, in dots. */
-const RUNS = [[], [[1, 1]], [[0, 1]], [[0.5, 2]], [[-1, 1]], [[-1, 1], [1, 1]], [[-0.5, 2]], [[0, 3]]];
-/** A word on a face that looks south, or north with `s` -1. x, y is its middle. */
-function word(k: Kit, text: string, x: number, y: number, z: number, size: number, c: string, s = 1, f: Flags = {}) {
-  [...text].forEach((ch, i) => { for (let j = 0; j < 5; j++) for (const [a, n] of RUNS[+letters[ch][j]]) k.deco(n * size, size, 0.06, c, x + s * ((i - (text.length - 1) / 2) * 4 + a) * size, y + (1.5 - j) * size, z, f); });
 }
 /** Eight sides, near enough round, on a face that looks south. x, y is its middle. */
 function disc(k: Kit, x: number, y: number, z: number, r: number, t: number, c: string, f: Flags = {}) { for (let i = 0; i < 4; i++) k.deco(2 * r, 0.83 * r, t, c, x, y - 0.415 * r, z, { rz: i * Math.PI / 4, ...f }); }

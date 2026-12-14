@@ -26,6 +26,8 @@ type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: n
 type Spot = { x: number; y: number; z: number; yaw?: number };
 /** A point turned about 0, 0 by quarters, clockwise as seen from above. */
 export const spin = (x: number, z: number, turn: number): [number, number] => { for (let i = 0; i < turn; i++) [x, z] = [-z + 0, x]; return [x, z]; };
+/** Repeatable chance from 0 to 1, from whole numbers: a place and, to tell uses apart, a seed. */
+export const hash = (x: number, z: number, s = 0) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 
 /** Cuts holes out of a rectangle, leaving rectangles. */
 export function cut(r: Rect, holes: Rect[]): Rect[] {

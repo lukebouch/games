@@ -2,7 +2,7 @@
 // Each level lays out its own hills, rivers, forests and villages on top of a base terrain made from noise. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
 import { rgb, type Baked, type Motion, type Moving } from './bake.ts';
-import { C, GRASS, spin } from './kit.ts';
+import { C, GRASS, hash, spin } from './kit.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
@@ -10,7 +10,6 @@ const STRATA = ['#c8744a', '#d98c5a', '#b4623f', '#e6a36e', '#cf8050', '#a8583a'
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const hash = (x: number, z: number, s: number) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 function noise(x: number, z: number, s: number) {
   const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return lerp(lerp(hash(i, k, s), hash(i + 1, k, s), a), lerp(hash(i, k + 1, s), hash(i + 1, k + 1, s), a), b);

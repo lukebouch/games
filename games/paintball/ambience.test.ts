@@ -11,7 +11,7 @@ const ear = { x: 0, y: 1.65, z: 0, yaw: 0 };
 /** Everything heard over some minutes of frames, with the second each began. */
 function listen(a: Ambience, minutes: number, night = false, at = ear, clock = (t: number) => t) {
   const out: (Heard & { t: number })[] = [];
-  for (let i = 0; i < minutes * 3600; i++) for (const h of a.tick(1 / 60, at, night, clock(i / 60))) out.push({ ...h, t: i / 60 });
+  for (let i = 0; i < minutes * 3600; i++) a.tick(1 / 60, at, night, clock(i / 60), h => out.push({ ...h, t: i / 60 }));
   return out;
 }
 function yard(build: (k: Kit) => void) {
@@ -24,16 +24,24 @@ function yard(build: (k: Kit) => void) {
 test('paint on a bell rings it from its middle, and not again at once', () => {
   const w = yard(k => { k.box(0.9, 0.8, 0.9, '#d9a441', 10, 9.25, -4, { voice: 'bell' }); k.box(2, 2, 2, '#888', -10, 0, 0); });
   const a = new Ambience(w);
-  assert.equal(a.ring([-9, 1, 0]), undefined);
-  assert.equal(a.ring([10, 8.9, -4]), undefined);
+  assert.equal(a.ring([-9, 1, 0], 100), undefined);
+  assert.equal(a.ring([10, 8.9, -4], 100), undefined);
   // As the server sends it: on a face, to the millimetre.
-  assert.deepEqual(a.ring([9.55, 9.613, -4.2]), { voice: 'bell', x: 10, y: 9.65, z: -4, loud: 1.5 });
-  assert.equal(a.ring([10.45, 9.3, -3.8]), undefined);
-  a.tick(0.5, ear, false, 0);
-  assert.equal(a.ring([10, 10.05, -4]), undefined);
-  a.tick(0.2, ear, false, 0);
-  assert.equal(a.ring([10, 10.05, -4])?.voice, 'bell');
+  assert.deepEqual(a.ring([9.55, 9.613, -4.2], 100), { voice: 'bell', x: 10, y: 9.65, z: -4, loud: 1.5 });
+  assert.equal(a.ring([10.45, 9.3, -3.8], 100.5), undefined);
+  assert.equal(a.ring([10, 10.05, -4], 100.7)?.voice, 'bell');
   assert.deepEqual(listen(a, 2), []);
+});
+
+test('a bell rings by its own clock, with no frames drawn, and each bell for itself', () => {
+  const w = yard(k => { k.box(0.9, 0.8, 0.9, '#d9a441', 10, 9.25, -4, { voice: 'bell' }); k.box(0.9, 0.8, 0.9, '#d9a441', -10, 9.25, 4, { voice: 'bell' }); });
+  const a = new Ambience(w), one = [10, 9.6, -4.46], other = [-10, 9.6, 3.54];
+  // A hidden tab, or a field that is not drawn: nothing ticks, and every hit far enough apart still rings.
+  for (const now of [0, 1, 2, 3]) assert.equal(a.ring(one, now)?.x, 10, `at ${now}`);
+  // The other is not held back by the first having just rung.
+  assert.equal(a.ring(other, 3.1)?.x, -10);
+  assert.equal(a.ring(one, 3.1), undefined);
+  assert.equal(a.ring(other, 3.2), undefined);
 });
 
 test('the piano and a creaking sign are heard only from near by, every few seconds', () => {
@@ -86,4 +94,15 @@ test('with a train beyond the fence the whistle is its own, as it comes out of h
   // For anyone whose scenery stands still it never comes, and never blows.
   assert.ok(listen(new Ambience(w, random(7)), 5, false, ear, () => 0).every(h => h.voice !== 'whistle'));
   assert.ok(listen(new Ambience(buildLevel({ ...level, pieces: [level.pieces[0], { piece: 'ambience', x: 0, z: 0, set: { whistle: false } }] }), random(7)), 5).every(h => h.voice !== 'whistle'));
+});
+
+test('a turned train whistles from the end it comes in at', () => {
+  const land = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
+  // Turned a quarter it runs north to south, turned half round east to west. Looking west, the right ear is to the north.
+  for (const [x, z, turn, yaw, sign] of [[-205, 8, 1, Math.PI / 2, 1], [8, -205, 2, 0, 1], [205, -8, 3, Math.PI / 2, -1]] as const) {
+    const level = { name: 't', w: 80, d: 80, surroundings: { ...land, features: [{ kind: 'train' as const, x, z, l: 190, h: 18, turn }] }, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }, { piece: 'ambience', x: 0, z: 0 }] };
+    const blows = listen(new Ambience(buildLevel(level), random(7)), 5, false, { ...ear, yaw }).filter(h => h.voice === 'whistle');
+    assert.equal(blows.length, 5, `turn ${turn}`);
+    for (const h of blows) assert.equal(Math.sign(h.side!), sign * freight(h.t, 190).dir, `turn ${turn} at ${h.t}`);
+  }
 });

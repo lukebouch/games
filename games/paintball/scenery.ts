@@ -1,7 +1,8 @@
 // Decorations have a local clock. They never feed positions back into the world.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Axle, Box, World } from './world.ts';
-import { freight, hash } from './land.ts';
+import { freight } from './land.ts';
+import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
 

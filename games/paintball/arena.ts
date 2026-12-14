@@ -315,7 +315,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
     const surface = field.splat(seed, at, n, c, !restored);
     if (restored) return;
-    const rung = ambience?.ring(at);
+    // By a clock that runs whether or not frames are drawn, so a hidden tab or a field not yet drawn still rings each time.
+    const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet) return;
     if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
@@ -610,7 +611,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     move(now, dt);
     camera(now, dt);
     audio.follow();
-    if (!saving()) for (const h of ambience?.tick(dt, cam, night, field.clock) ?? []) voice(h);
+    // Battery saver spares these, as it spares every other sound: it saves on drawing.
+    ambience?.tick(dt, cam, night, field.clock, voice);
     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
     field.updateFrustum(w, h);
     if (night) darkness();

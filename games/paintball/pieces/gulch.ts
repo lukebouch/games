@@ -1,15 +1,14 @@
 // Gold Rush Gulch: the red-rock ravine, the landmarks at its two ends and on its bridge, and what lives along it.
-import { OUT, spin, type Axis, type Kit, type Side } from '../kit.ts';
+import { OUT, hash, spin, type Axis, type Kit, type Side } from '../kit.ts';
 import type { TrackPoint } from '../world.ts';
-import { GOLD, IRON, K1, K2, K3, SEAM } from './parts.ts';
+import { BOARD, BRASS, DARK, GOLD, INK, IRON, K1, K2, K3, SEAM, TIMBER, WHITE, both, write } from './parts.ts';
 import { choice, colour, gaps, num, piece, yes } from './piece.ts';
 
 type Flags = Parameters<Kit['deco']>[7];
-const TIMBER = '#7a5232', DARK = '#5e3f28', BOARD = '#b98352', ROCK = '#c9683c', SAGE = '#9fb08a', FERN = '#7cc267', CANVAS = '#efe3c2', TRIM = '#cbb98e';
-const WATER = '#52dfe0', FOAM = '#f2ffff', SPRAY = '#f4fdff', BRASS = '#d9a441', INK = '#4a3628', WHITE = '#f7f1e3', BARN = '#c8402f', DIRT = '#a8603c', TIN = '#d5dae0';
-const STRATA = [K1, '#a8553a', K3, K2, '#f0bd8c', SEAM, ROCK], BEDS = STRATA.length, TAU = Math.PI * 2, both = [-1, 1], lit = { glow: true };
-/** Repeatable chance from two whole numbers. Never `k.rnd()` here: these pieces have twins. */
-const hash = (a: number, b: number) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+const ROCK = '#c9683c', SAGE = '#9fb08a', FERN = '#7cc267', CANVAS = '#efe3c2', TRIM = '#cbb98e';
+const SNAG = '#8a7a68', WATER = '#52dfe0', FOAM = '#f2ffff', SPRAY = '#f4fdff', BARN = '#c8402f', DIRT = '#a8603c', TIN = '#d5dae0';
+const STRATA = [K1, '#a8553a', K3, K2, '#f0bd8c', SEAM, ROCK], BEDS = STRATA.length, TAU = Math.PI * 2, lit = { glow: true };
+// Chance here is `hash`, never `k.rnd()`: these pieces have twins.
 
 /** A timber from a to b: along an axis, or leaning in one upright plane, so that it still fits when its piece is turned. */
 function beam(k: Kit, [x0, y0, z0]: TrackPoint, [x1, y1, z1]: TrackPoint, t: number, c: string, f: Flags = {}, w = t) {
@@ -96,14 +95,6 @@ function trough(k: Kit, a: number, b: number, y: number, v: number, ax: Axis = '
     put(0.3, 0.04, 0.16, FOAM, u + 1.1, y + 0.28, 0.35 + (u * 7 % 3) * 0.1);
   }
 }
-/** Block letters, each a width and its rows of dots from the top, centred on x on a face that looks south (`s` 1) or north (-1). */
-function write(k: Kit, text: [number, number[]][], x: number, y: number, z: number, p: number, s = 1) {
-  let u = -text.reduce((n, [w]) => n + w + 1, -1) / 2;
-  for (const [w, rows] of text) {
-    rows.forEach((r, j) => { for (let a = 0; a < w; a++) if (r >> w - 1 - a & 1) k.deco(p, p, 0.03, INK, x + s * (u + a + 0.5) * p, y + (rows.length - 1 - j) * p, z); });
-    u += w + 1;
-  }
-}
 
 /** Main Street over the gulch. Its zero is the top of the deck. The same turned half round, and nothing below head height under it but its posts. */
 piece('Getting about', 'ground', 'Trestle bridge', { l: num(20, 8, 30, 2), w: num(10, 4, 12, 2), h: num(4, 2, 6, 0.5), clock: yes(false) }, (k, { l, w, h, clock }) => {
@@ -182,6 +173,11 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     else boulder(k, s * 6, 5, -2, 2, 1.2, 1.5, s < 0 ? K1 : K2);
   }
   k.off(1, 4.5, 5, mill ? '#3d2c22' : K2, 5.5, -4, 8.5);
+  // Five lanterns in the same places on both rocks, so that neither's crossing is the better lit at night. Each look finds its own things to hang them from.
+  const lanterns = () => {
+    k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); k.bracket(-1, 7.6, 4.9, 's'); k.bracket(9, 7.6, 4.9, 's');
+    k.deco(0.12, 2.3, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.56, 's');
+  };
   if (mill) {
     const tin = ['#5d7686', '#718c9b'], wy = -1.25, R = 3.4;
     k.deco(4.9, 0.36, 0.3, DARK, 0, -0.36, 6.12); k.deco(5.5, 0.16, 0.4, TIMBER, 0, 0, 6.14);
@@ -259,10 +255,16 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     beam(k, [-4, -1.5, 6.55], [-5.6, 1.6, 6.55], 0.12, DARK); beam(k, [-5.6, -1.5, 6.55], [-7.2, 0.1, 6.55], 0.12, DARK);
     for (const [x, y, c] of [[-8.9, -1.9, K2], [-9.1, -2.9, SEAM]] as const) k.deco(0.2, 0.2, 0.2, c, x, y, 6.6);
     k.deco(1.8, 0.4, 1.4, K2, -9.3, -4, 6.9); k.deco(1.1, 0.35, 0.9, SEAM, -9.2, -3.6, 6.85); k.deco(0.5, 0.25, 0.5, K1, -9.1, -3.25, 6.8); k.deco(0.16, 0.14, 0.16, GOLD, -8.8, -3.2, 7.1, lit);
-    k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); k.bracket(-1, 7.6, 4.9, 's'); k.bracket(9, 7.6, 4.9, 's');
-    k.deco(0.12, 2.3, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.56, 's');
+    lanterns();
     return;
   }
+  // Two dead snags by the spring and two poles on the brink carry the lanterns here.
+  for (const [x, z, h, s] of [[5, 0.1, 10.6, -1], [-5.95, -1, 9.7, 1]]) {
+    k.deco(0.26, h - 5, 0.26, SNAG, x, 5, z); k.deco(0.14, 0.7, 0.14, SNAG, x, h, z);
+    beam(k, [x, h - 1.1, z - 0.1], [x + s * 1.3, h - 0.32, z - 0.1], 0.16, SNAG); beam(k, [x, h - 2.4, z], [x - s * 0.8, h - 1.7, z], 0.12, SNAG);
+  }
+  for (const x of [-1, 9]) k.deco(0.14, 3.1, 0.14, DARK, x, 5, 4.83);
+  lanterns();
   // A spring on top, a channel to the lip, and the water leaping clear of the rock: there is a ledge to walk behind it.
   k.deco(9.8, 0.05, 3.2, WATER, -0.4, 5, -1.4); k.deco(1.7, 0.05, 6.9, WATER, 0, 5, 2.85); k.deco(1.7, 0.07, 0.5, FOAM, 0, 5, 6.05);
   k.deco(2.6, 0.5, 1.4, K2, 0, 4.5, 5.6);
@@ -282,14 +284,14 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     for (let i = 0; i < 3; i++) k.deco(w / 5, 5 - y, 0.06, i % 2 ? '#3fd0ff' : SPRAY, x + (i - 1) * w / 3, y, 6.5, { breeze: 0.25 });
   }
   for (const s of both) cliff(k, 'z', 5.5 + s * 0.5, 6, 11.2, -4, 4.5, s, 50 + s);
-  // Streaks falling down it, each strip of them the same upside down, as it is for a moment each time round.
+  // Streaks falling down it, each strip of them the same upside down, as it is for a moment each time round. White water shows at night, as a ride's lights do.
   const fall: TrackPoint[] = [], times = [0];
   for (let i = 0; i < 12; i++) { fall.push([0, 3.9 - i * 0.9, 6.32]); times.push(times[i] + 0.9 / (4 + i * 0.45)); }
   for (let c = 0; c < 4; c++) {
     const points = [...fall.slice(c * 3), ...fall.slice(0, c * 3)], t = [0];
     for (let i = 0; i < 12; i++) t.push(t[i] + ((i + c * 3) % 12 === 11 ? 0.004 : times[(i + c * 3) % 12 + 1] - times[(i + c * 3) % 12]));
     const [x, y, z] = points[0];
-    k.moving({ kind: 'train', x, y, z, yaw: 0, track: { points, times: t, step: 0.9 }, offset: 0 }, () => {
+    k.moving({ kind: 'train', x, y, z, yaw: 0, track: { points, times: t, step: 0.9 }, offset: 0, lit: true }, () => {
       for (let i = 0; i < 3; i++) for (const s of both) {
         const l = 0.3 + hash(c, i) * 0.45, at = s * (0.15 + hash(i, c + 9) * (1.3 - l)), side = s * (hash(c + 5, i) * 2 - 0.05);
         k.deco(l, 0.07 + hash(i, c) * 0.07, 0.05, SPRAY, x + at + s * l / 2, y + side, z);
@@ -569,7 +571,7 @@ piece('Nature and rock', 'ground', 'Vulture', { mode: choice('perched', 'perched
   const s = 1.4, b = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, f: Flags = {}) => k.deco(w * s, h * s, d * s, c, x * s, y * s, z * s, f);
   b(0.34, 0.42, 0.3, coat, 0, 0.06, -0.05, { rx: 0.25 }); b(0.22, 0.3, 0.1, wing, 0, -0.14, -0.26, { rx: -0.2 }); b(0.28, 0.1, 0.26, bone, 0, 0.42, 0.05);
   for (const i of both) { b(0.15, 0.52, 0.36, wing, i * 0.2, 0.12, -0.1, { rx: 0.2 }); b(0.08, 0.06, 0.16, '#e0b040', i * 0.09, 0, 0.04); }
-  // Its head turns to follow you.
+  // Its head turns slowly from side to side and back, whoever is about.
   k.moving({ kind: 'rock', x: 0, y: 0.5 * s, z: 0.06 * s, yaw: 0, axis: 'up', swing: 0.7, rate: 0.6 }, () => {
     b(0.1, 0.12, 0.12, bald, 0, 0.44, 0.1); b(0.16, 0.15, 0.2, bald, 0, 0.4, 0.2); b(0.07, 0.07, 0.13, bone, 0, 0.42, 0.35); b(0.07, 0.07, 0.05, bone, 0, 0.36, 0.4);
     for (const i of both) b(0.03, 0.04, 0.04, INK, i * 0.075, 0.48, 0.26);

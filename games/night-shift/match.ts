@@ -1,5 +1,5 @@
 import * as G from './rules.ts';
-import { guardBot } from './bot.ts';
+import { guardRobot } from './robot.ts';
 import { Journal } from './journal.ts';
 import type { Museum, Vec } from './map.ts';
 import { maps } from './maps/index.ts';
@@ -61,7 +61,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   private later: { at: number; run: () => void }[] = [];
   private events = new Events<Heard>();
   private outbox: Heard[] = [];
-  private bot = guardBot();
+  private bot = guardRobot();
   private botOn = false;
   private hurried = false;
   private report: G.Report | null = null;
@@ -151,7 +151,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
     // Someone has to mind the museum when its guard wanders off.
     g.away = this.seats.connected(g.id) ? 0 : g.away + TICK;
     const bot = !g.id || g.away > G.BOT_AFTER;
-    if (bot !== this.botOn) { this.botOn = bot; this.bot = guardBot(); letGo(g); this.tell({ e: 'manager', on: bot }); }
+    if (bot !== this.botOn) { this.botOn = bot; this.bot = guardRobot(); letGo(g); this.tell({ e: 'manager', on: bot }); }
 
     if (bot) this.moveGuard({ ...G.NO_INPUT, ...this.bot(this.museum, this.settings, this.view0(), this.guardSight(), this.time) });
     else this.drain(g, i => this.moveGuard(i));

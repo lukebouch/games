@@ -8,7 +8,7 @@ import { angle, clamp } from '../../kit/math.ts';
 export type Doing = 'reverse' | 'unstick' | 'tow' | 'chase' | 'yield' | 'drive';
 /** How a robot of each skill plays: how well it holds a line, how often it thinks of firing, and whether it drifts. */
 const SKILL = [{ look: 8, wobble: 2.6, pace: 0.86, think: 1.1, drift: false }, { look: 10, wobble: 1.5, pace: 0.95, think: 0.55, drift: true }, { look: 12, wobble: 0.5, pace: 1, think: 0.22, drift: true }];
-export class Bot {
+export class Robot {
   readonly skill: typeof SKILL[number];
   private wait = 0; private aim = 0; private again = 0; private back = 0; private retreat = 0; private seed: number;
   private random: () => number;

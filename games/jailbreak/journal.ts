@@ -3,7 +3,7 @@ import * as G from './rules.ts';
 import * as I from './items.ts';
 import * as L from './level.ts';
 import * as P from './physics.ts';
-import { plan } from './bot.ts';
+import { plan } from './robot.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { Journal, r1 } from '../../kit/match/journal.ts';
 import { Events } from '../../kit/match/events.ts';

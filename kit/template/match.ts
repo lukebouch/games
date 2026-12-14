@@ -1,6 +1,6 @@
 import * as G from './rules.ts';
 import * as P from './physics.ts';
-import { think } from './bot.ts';
+import { think } from './robot.ts';
 import { read } from './input.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { plural } from '../../kit/format.ts';

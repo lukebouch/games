@@ -1,6 +1,6 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the night manager guarded.
 import * as G from './rules.ts';
-import type { guardBot } from './bot.ts';
+import type { guardRobot } from './robot.ts';
 import type { Vec } from './map.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -35,7 +35,7 @@ const LEGEND = {
   end: 'The result: who won, loot out of the target, and everyone\'s totals. Guard: caught, fooled (statues grabbed). Raccoon: stole (exhibits got out), caught, freed (raccoons let out), nerves (seconds posing in the guard\'s light), decoys left.',
 };
 
-type Bot = ReturnType<typeof guardBot>;
+type Bot = ReturnType<typeof guardRobot>;
 /** What the match keeps to itself: the night manager, if it has the museum, and the ringing alarm. */
 type Peek = () => { bot: Bot | null; alarm: number };
 const at = (p: Vec) => [r1(p.x), r1(p.y)];

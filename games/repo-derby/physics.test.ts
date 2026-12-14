@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from './physics.ts';
 import * as T from './track.ts';
-import { Bot } from './bot.ts';
+import { Robot } from './robot.ts';
 import { Predictor, type Ran } from './predict.ts';
 import { Inbox } from '../../kit/net/inbox.ts';
 import { tracks } from './tracks/index.ts';
@@ -183,7 +183,7 @@ test('a drop spot is ahead of everyone and not under a magnet or on a post', () 
 
 /** Two browsers playing through a connection, against the real server code. */
 function online(rtt: number, jitter: number) {
-  const t = new T.Track(tracks[0]), r = random(11), server = world(t, [[-6, -2], [-6, 2]], [50, 0]), inbox = [new Inbox(P.IDLE), new Inbox(P.IDLE)], mine = [new Predictor(1, () => t, rules), new Predictor(2, () => t, rules)], bots = [new Bot(2, 1, r), new Bot(1, 2, r)];
+  const t = new T.Track(tracks[0]), r = random(11), server = world(t, [[-6, -2], [-6, 2]], [50, 0]), inbox = [new Inbox(P.IDLE), new Inbox(P.IDLE)], mine = [new Predictor(1, () => t, rules), new Predictor(2, () => t, rules)], bots = [new Robot(2, 1, r), new Robot(1, 2, r)];
   const up: any[] = [], down: any[] = [], last = { up: [0, 0], down: [0, 0] }, own: number[] = [], going = [false, false];
   let held: P.Control[] = [P.IDLE, P.IDLE], steals = 0;
   const post = (line: 'up' | 'down', i: number, now: number) => (last[line][i] = Math.max(last[line][i], now + rtt / 2000 + r() * jitter / 1000));

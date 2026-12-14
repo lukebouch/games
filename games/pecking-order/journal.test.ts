@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { steer } from './bot.ts';
+import { steer } from './robot.ts';
 import { courses } from './courses/index.ts';
 import { peckingOrder, type PeckingMatch } from './match.ts';
 import { testMatch } from '../../kit/testing/match.ts';

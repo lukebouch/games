@@ -4,7 +4,7 @@ import * as C from './course.ts';
 import * as E from './edit.ts';
 import * as P from './physics.ts';
 import { courses } from './courses/index.ts';
-import { steer } from './bot.ts';
+import { steer } from './robot.ts';
 import { random } from '../../shared/music.ts';
 
 const rules: P.Rules = { lap: 1, pass: true, bump: true, catchUp: false };

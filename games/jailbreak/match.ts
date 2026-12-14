@@ -2,7 +2,7 @@ import * as G from './rules.ts';
 import * as I from './items.ts';
 import * as L from './level.ts';
 import * as P from './physics.ts';
-import { think } from './bot.ts';
+import { think } from './robot.ts';
 import { read } from './input.ts';
 import { Diary, Told } from './journal.ts';
 import { TICK } from '../../shared/protocol.ts';

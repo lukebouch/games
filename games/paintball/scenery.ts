@@ -2,7 +2,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import type { Axle, Box, World } from './world.ts';
 import { hash } from './land.ts';
-import type { Rig } from './rig.ts';
+import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
 
 /** Geometry is baked in world coordinates. Centre it once so the whole model turns about its hub. */

@@ -1,7 +1,7 @@
 import * as G from './rules.ts';
 import { C } from './look.ts';
 import { POSE, cloth, fighter, grenade, hands, sentry, banner, type Hold, type Pose } from './models.ts';
-import { Sketch } from './sketch.ts';
+import { Sketch } from '../../kit/three/sketch.ts';
 import { ROLE, drawGun } from './hud.ts';
 import { chance } from './chance.ts';
 import { ramp, type Kit, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';

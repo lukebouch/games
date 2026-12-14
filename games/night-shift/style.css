@@ -1,6 +1,15 @@
 [data-screen=game][data-game=night-shift]{--display:Georgia,"Iowan Old Style","Times New Roman",serif;--body:"Bricolage Grotesque",sans-serif;--bg:#0c0d1c;--text:#e9e2f5;--card:#f3ead6;--card-ink:#241a33;--edge:#b39a6b;--go:#f5c65a;--go-edge:#a67a1c;--go-ink:#2b1c04;background-image:none}
 [data-game=night-shift] #mark,[data-game=night-shift] #clock,[data-game=night-shift] #banner,[data-game=night-shift] #end h2{font-weight:700}
-.ns-room{position:absolute;inset:0;min-width:0;min-height:0}.ns-room canvas{cursor:crosshair;user-select:none;-webkit-user-select:none}
+.ns-room{position:absolute;inset:0;min-width:0;min-height:0;overflow:hidden;background:#05060f}.ns-room canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0;cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none}
+.ns-load{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:.8rem;color:var(--text);background:var(--bg);padding:2rem;text-align:center;font:700 1.3rem/1.3 var(--display)}.ns-load[hidden]{display:none}
+.ns-over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ns-tag{position:absolute;left:0;top:0;font:700 .8rem/1 var(--body);white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
+.ns-float{position:absolute;left:0;top:0;font:700 1.15rem/1 var(--display);white-space:nowrap;text-shadow:0 2px 3px #000,0 0 6px #000}
+.ns-work{position:absolute;left:50%;bottom:22%;translate:-50% 0;width:9rem;height:.7rem;border-radius:.4rem;background:#000a;box-shadow:0 0 0 2px #f5c65a88;overflow:hidden}.ns-work>div{height:100%;background:#f5c65a}.ns-work[hidden]{display:none}
+.ns-lit{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 0 #ffd97800;transition:box-shadow .25s}.ns-lit.on{box-shadow:inset 0 0 4rem 1rem #ffd97866}
+.ns-click{position:absolute;left:50%;bottom:1.2rem;translate:-50% 0;z-index:1;pointer-events:none;background:#0c0d1cd9;color:var(--text);border-radius:8px;padding:.45rem .8rem;font:700 .9rem/1.2 var(--body)}.ns-click[hidden]{display:none}
+.ns-look{display:none}.ns-room.aiming::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffe9a8aa;box-shadow:0 0 0 1px #0008;pointer-events:none}
+[data-phase=ended] .ns-room::after{display:none}
 [data-game=night-shift] #banner{text-shadow:0 4px 0 #000,0 0 30px #000}
 [data-game=night-shift] #end{z-index:2}[data-game=night-shift][data-phase=ended] #end{top:auto;bottom:.5rem;translate:-50% 0;padding:1.2rem 2rem 1.4rem}[data-game=night-shift] #end h2{font-size:1.9rem;margin-bottom:.8rem}
 .ns-card{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max-content;max-width:min(94%,36rem);max-height:98%;overflow:auto;background:var(--card);color:var(--card-ink);padding:1.5rem 2rem;border-radius:.4rem;box-shadow:0 0 0 .3rem var(--edge),0 12px 40px #000c}
@@ -15,7 +24,7 @@
   & #game{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:0 .4rem .4rem;gap:.2rem}& aside{display:none}& #hint{grid-row:2;font-size:.85rem;line-height:1.2}
   & #stage{display:grid;grid-template:minmax(0,1fr) auto/clamp(8rem,16vw,12rem) minmax(0,1fr) clamp(8rem,16vw,12rem);gap:.4rem}
   & .ns-room{grid-area:1/2/3/3;position:relative;inset:auto}& .ns-room canvas{position:absolute;inset:0}
-  & .ns-thumb{position:relative;min-height:0}& .ns-move{grid-area:1/1/3/2}& .ns-aim{grid-area:1/3;border:3px solid #f5c65a33;border-radius:1rem}& .ns-aim .stick{left:50%;top:50%;bottom:auto;margin:-3.25rem}
+  & .ns-thumb{position:relative;min-height:0}& .ns-look{display:block;touch-action:none}& .ns-move{grid-area:1/1/3/2}& .ns-aim{grid-area:1/3;border:3px solid #f5c65a33;border-radius:1rem}& .ns-aim .stick{left:50%;top:50%;bottom:auto;margin:-3.25rem}
   & .ns-acts{grid-area:2/3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem}& .ns-act{flex:1 0 45%;min-height:4rem;border-radius:1rem;border:3px solid #e9e2f5;background:#1b1c38;font:700 1rem/1 var(--body)}& .ns-act.held{background:var(--go);color:var(--go-ink);scale:.96}
   & .ns-card{padding:.8rem 1.1rem;max-height:100%;font-size:.9rem}& .ns-card b{font-size:1.4rem;margin-bottom:.3rem}& .ns-card li{margin:.15rem 0}& .ns-icon{width:3rem;height:3rem}
   &[data-phase=ended] .ns-room{position:absolute;inset:0}&[data-phase=ended] #stage{display:block}

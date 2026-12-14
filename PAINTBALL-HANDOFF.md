@@ -4,7 +4,7 @@ Completed December 13, 2026. The results below cover the lighting upgrade and th
 
 ## What changed
 
-- Commit `9bda87c` adds adaptive lighting in [lighting.ts](games/paintball/lighting.ts), the rendering effects in [scene.ts](games/paintball/scene.ts) and a per-device Lighting selector in [arena.ts](games/paintball/arena.ts).
+- Commit `9bda87c` adds adaptive lighting in [quality.ts](kit/three/quality.ts), the rendering effects in [scene.ts](games/paintball/scene.ts) and a per-device Lighting selector in [arena.ts](games/paintball/arena.ts).
 - Commit `ab28acd` adds map-specific sunlight, landscape colours, architectural details and all seven regenerated [map pictures](games/paintball/maps/pictures/). Old Town and Lakeside Camp were visually checked. The duplicate render from the temporary copy was stopped.
 
 ## Player settings

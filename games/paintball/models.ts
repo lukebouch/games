@@ -1,7 +1,7 @@
 // The fighters, what they carry and the flags, out of boxes.
 import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
-import type { Frame, Rig } from './rig.ts';
+import type { Frame, Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow, skin, pants, shoe, lens } = C;
 export const STEEL = '#444b63';

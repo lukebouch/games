@@ -4,7 +4,7 @@ import * as K from './protocol.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter, machine, pistol, rifle, sniper } from './models.ts';
-import { Sketch } from './sketch.ts';
+import { Sketch } from '../../kit/three/sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
 import { el, replay, show, text } from '../../kit/ui/dom.ts';

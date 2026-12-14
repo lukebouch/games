@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Quality, type Lighting } from './lighting.ts';
+import { Quality, type Lighting } from './quality.ts';
 
 function run(q: Quality, fps: number, seconds: number, setting: Lighting = 'Auto', saver = false) {
   for (let i = 0; i < fps * seconds; i++) q.frame(1 / fps, setting, saver, 2);

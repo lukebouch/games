@@ -4,7 +4,7 @@ Pieces shared by the games. Nothing in here imports `games/`, and every piece ca
 
 ## Net, match, racing, validate, game
 
-`template/` is a small game made of all this, which `npm run new -- <name>` copies. The rest is in [input](input/README.md), [canvas](canvas/README.md) and [ui](ui/README.md).
+`template/` is a small game made of all this, which `npm run new -- <name>` copies. The rest is in [input](input/README.md), [canvas](canvas/README.md), [ui](ui/README.md) and [three](three/README.md).
 
 Type-only imports of `validate.ts` (and any file that uses it) are the most a browser may have. Everything else here is safe on both sides, though of `match/` only `standings.ts` is much use to a browser.
 

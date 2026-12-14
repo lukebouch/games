@@ -1,5 +1,5 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
-import { Climb } from './climb.ts';
+import { Climb } from '../../kit/three/climb.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';

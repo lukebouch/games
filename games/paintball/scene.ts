@@ -1,21 +1,21 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Frustum, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, PAINT_KEPT, TEAM_COLORS } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, splash, vary, type Tile } from './splat.ts';
 import { centreOf, Cover, type Entry, type Part } from './cover.ts';
 import { still } from '../../kit/canvas/motion.ts';
-import { Rig, type Frame } from './rig.ts';
+import { Boxes } from '../../kit/three/boxes.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
 import { animate, nightShow, Outdoors } from './scenery.ts';
-import { lighting, Quality } from './lighting.ts';
+import { lighting } from './lighting.ts';
+import { Quality } from '../../kit/three/quality.ts';
 import { pool, Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
-type Light = readonly [number, number, number, number] | Float32Array;
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
 export const EYES = 0, SCOPE = 1, THERMAL = 2;
 export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
@@ -628,55 +628,6 @@ vChannel = channel.xyz;`);
 #include <opaque_fragment>`);
   };
   return m;
-}
-/** Many boxes in one draw. Fill it again every frame. */
-class Boxes {
-  readonly mesh: InstancedMesh;
-  readonly rig: Rig;
-  light: Light = [0, 0, 0, 1];
-  /** A colour for every box added while it is set, in place of their own. */
-  shade: string | null = null;
-  private n = 0;
-  private prevN = -1;
-  private max: number;
-  private lights: InstancedBufferAttribute;
-  private geo = new BoxGeometry(1, 1, 1);
-  constructor(max: number, mat: Material) {
-    this.max = max;
-    this.mesh = new InstancedMesh(this.geo, mat, max);
-    this.mesh.frustumCulled = false;
-    this.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3);
-    this.lights = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    this.geo.setAttribute('light', this.lights);
-    for (const a of [this.mesh.instanceMatrix, this.mesh.instanceColor, this.lights]) a.setUsage(DynamicDrawUsage);
-    this.rig = new Rig((m, w, h, d, c) => this.add(m, w, h, d, c));
-  }
-  add(m: Frame, w: number, h: number, d: number, c: string) {
-    const n = this.n;
-    if (n >= this.max) return;
-    const a = this.mesh.instanceMatrix.array as Float32Array, o = n * 16;
-    a[o] = m[0] * w; a[o + 1] = m[1] * w; a[o + 2] = m[2] * w;
-    a[o + 4] = m[3] * h; a[o + 5] = m[4] * h; a[o + 6] = m[5] * h;
-    a[o + 8] = m[6] * d; a[o + 9] = m[7] * d; a[o + 10] = m[8] * d;
-    a[o + 12] = m[9]; a[o + 13] = m[10]; a[o + 14] = m[11]; a[o + 15] = 1;
-    const k = this.mesh.instanceColor!.array as Float32Array, q = rgb(this.shade ?? c), o3 = n * 3;
-    k[o3] = q[0]; k[o3 + 1] = q[1]; k[o3 + 2] = q[2];
-    const l = this.lights.array as Float32Array, src = this.light, o4 = n * 4;
-    l[o4] = src[0]; l[o4 + 1] = src[1]; l[o4 + 2] = src[2]; l[o4 + 3] = src[3];
-    this.n = n + 1;
-  }
-  begin() { this.n = 0; }
-  end() {
-    this.mesh.count = this.n;
-    if (this.n === 0 && this.prevN === 0) return;
-    this.prevN = this.n;
-    if (this.n === 0) return;
-    const m = this.mesh.instanceMatrix, c = this.mesh.instanceColor!, l = this.lights;
-    m.clearUpdateRanges(); m.addUpdateRange(0, this.n * 16); m.needsUpdate = true;
-    c.clearUpdateRanges(); c.addUpdateRange(0, this.n * 3); c.needsUpdate = true;
-    l.clearUpdateRanges(); l.addUpdateRange(0, this.n * 4); l.needsUpdate = true;
-  }
-  dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); this.mesh.dispose(); }
 }
 /** Rectangles of paint. A splash is about 6, more where it wraps trim. Paint wholly hidden under newer paint is taken away and partly hidden paint cut down to what shows,
  * so this holds the paint that can be seen. Only when it is full does the oldest go to make room. */

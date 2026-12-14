@@ -1,6 +1,9 @@
 import * as G from './rules.ts';
 import { defineMap, type Museum, type Vec } from './map.ts';
 import { paintBadger, paintBars, paintLoot, paintMuseum, paintRaccoon } from './paint.ts';
+import { badger, raccoon } from './models.ts';
+import { S } from './space.ts';
+import { Sketch } from '../../kit/three/sketch.ts';
 import { along, ramp, type Kit, type Picture, type Tutorial } from '../../shared/client/tutorial.ts';
 
 const museum = (tiles: string): Museum => { const m = defineMap({ name: '', tiles, galleries: [['Gallery', 1, 1, 14, 7]] }); return { ...m, door: m.door ?? { x: -9, y: -9 } }; }; // no cell in most pictures
@@ -68,13 +71,16 @@ const alarm: Picture = { view: VIEW, loop: 5, still: 3.6, draw(k, t) { const on 
 
 export function tutorial(s: G.Settings): Tutorial {
   const target = (n: number) => G.haulFor(n, 16, s.haul);
-  const sides: Picture = { view: [0, 0, 16], loop: 4, still: 1, draw(k, t) { k.box(0, 0, 16, 9, '#171836'); k.say('One guard', 4, 1.3, { size: 5 }); k.say('Everyone else', 11.6, 1.3, { size: 5 }); k.g.save(); k.g.scale(2.6, 2.6); paintBadger(k.g, { x: 1.55, y: 2 }, { aim: 0, color: 6, walk: 0, stunned: false, now: t }); [0, 1, 2].forEach(c => paintRaccoon(k.g, { x: 3.7 + c * 0.8, y: 2 + (c % 2) * 0.2 }, { color: c })); k.g.restore(); k.say('Catch them all,', 4, 7, { size: 3.8 }); k.say('or last until dawn', 4, 7.9, { size: 3.8 }); k.say('Carry enough', 11.6, 7, { size: 3.8 }); k.say('treasure out', 11.6, 7.9, { size: 3.8 }); } };
+  const sides: Picture = { view: [0, 0, 16], loop: 4, still: 1, draw(k, t) { k.box(0, 0, 16, 9, '#171836'); k.say('One guard', 4, 1.3, { size: 5 }); k.say('Everyone else', 11.6, 1.3, { size: 5 }); const d = new Sketch(k.g, 16, 9), r = d.rig; d.look(0, 1.4, 7.5, 0, 0.75, 0, 34);
+    r.reset().move(-1.9, 0, 0).ry(Math.PI - 0.45); badger(r, { color: 1, stride: t * 5, pace: 0.6, stunned: false, now: t, pitch: 0 });
+    [0, 1, 2].forEach(c => { r.reset().move(1.1 + c * 0.75, 0, c % 2 * 0.5 - 0.2).ry(Math.PI + 0.5 - c * 0.3); raccoon(r, { color: c, stride: t * 7 + c, pace: 0.6 }); });
+    d.paint(); k.say('Catch them all,', 4, 7, { size: 3.8 }); k.say('or last until dawn', 4, 7.9, { size: 3.8 }); k.say('Carry enough', 11.6, 7, { size: 3.8 }); k.say('treasure out', 11.6, 7.9, { size: 3.8 }); } };
   const win: Picture = { view: [0, 0, 16], loop: 4, still: 1, draw(k) { k.box(0, 0, 16, 9, '#171836'); k.say('Treasure to carry out', 8, 1.3, { size: 5 }); [1, 3, 5, 7].forEach((n, i) => { const y = 3 + i * 1.5; k.say(n === 1 ? '1 raccoon' : `${n} raccoons`, 1, y, { align: 'left', size: 4 }); for (let j = 0; j < target(n); j++) paintLoot(k.g, j, 6.4 + j * 0.75, y, 0.68); }); } };
   return {
     goal: `One player is a badger who guards a dark museum with a flashlight. Everyone else is a raccoon. **The raccoons win if they carry enough treasure out. The guard wins by locking up every raccoon at the same time, or by lasting ${s.time / 60} minutes until dawn.**`,
-    controls: [['Move', '[W] [A] [S] [D] or arrows.'], ['Raccoon: steal or rescue', 'Stand still and hold [Space].'], ['Raccoon: pose, hop down', 'Press [E] next to an empty plinth. Press [E] again to hop down.'], ...(s.decoys ? [['Raccoon: leave a decoy', 'Press [Q] while you are posing.']] as [string, string][] : []), ['Guard: aim and grab', 'Aim with the mouse. Click or press [Space] to grab.'], ...(s.lights ? [['Guard: room lights', 'Press [E] or right click.']] as [string, string][] : []),
-      ['Controller', `The left stick moves you. [A] steals, rescues or grabs. [X] poses${s.lights ? ' or turns on the lights' : ''}.${s.decoys ? ' [Y] leaves a decoy.' : ''} The guard aims with the right stick.`],
-      ['Touch', 'Your left thumb moves you. The buttons on the right do everything else. The guard aims with a stick above the buttons.']],
+    controls: [['Move and look', '[W] [A] [S] [D] to move. Click the museum, then look around with the mouse, or use the arrow keys. [V] sees through your own eyes or from behind.'], ['Raccoon: steal or rescue', 'Stand still and hold [Space].'], ['Raccoon: pose, hop down', 'Press [E] next to an empty plinth. Press [E] again to hop down.'], ...(s.decoys ? [['Raccoon: leave a decoy', 'Press [Q] while you are posing.']] as [string, string][] : []), ['Guard: aim and grab', 'Your flashlight points where you look. Click or press [Space] to grab.'], ...(s.lights ? [['Guard: room lights', 'Press [E] or right click.']] as [string, string][] : []),
+      ['Controller', `The left stick moves you. [A] steals, rescues or grabs. [X] poses${s.lights ? ' or turns on the lights' : ''}.${s.decoys ? ' [Y] leaves a decoy.' : ''} The right stick looks around. Down on the D-pad changes the view.`],
+      ['Touch', 'Your left thumb moves you. Drag above the buttons on the right to look around. The buttons do everything else.']],
     chapters: [
       { title: 'Two sides', steps: [
         { title: 'Who’s who', text: s.guard ? 'A random player is the guard in each match. Everyone else is a raccoon.' : 'Players take turns being the guard, one match at a time, so everyone gets a turn. If you play alone, a robot is the guard.', picture: sides },
@@ -88,8 +94,8 @@ export function tutorial(s: G.Settings): Tutorial {
         { title: 'Getting caught', text: `If you are caught, you go to the cell. The treasure you were carrying goes back in its case. ${s.rescue ? `Another raccoon can hold [Space] outside the gate for ${G.RESCUE_TIME} seconds. That frees **everyone** inside. If you are the only raccoon, you are let out for free one time.` : 'Jailbreaks are turned off, so you stay in the cell for the rest of the night.'}`, picture: s.rescue ? rescue : grab },
       ] },
       { title: 'Being the guard', steps: [
-        { title: 'You see only what’s lit', text: 'Aim the flashlight with the mouse. You can only see raccoons that are in the beam or in the small glow around you. All other raccoons are invisible. The museum’s walls block the light.', picture: beam(s.beam) },
-        { title: 'Grab', text: `Click or press [Space] when a raccoon is right in front of you. You are only a little faster than the raccoons, so try to get in front of them and block their way. You can reach ${G.GRAB_THIEF} squares to grab a raccoon. You can reach ${G.GRAB_STATUE} squares to grab something on a plinth.`, picture: grab },
+        { title: 'You see only what’s lit', text: 'You see through the badger’s eyes, and the flashlight points where you look. You can only see raccoons that are in the beam or in the small glow around you. All other raccoons are invisible. The museum’s walls block the light.', picture: beam(s.beam) },
+        { title: 'Grab', text: `Click or press [Space] when a raccoon is right in front of you. You are only a little faster than the raccoons, so try to get in front of them and block their way. You can reach ${G.GRAB_THIEF * S} metres to grab a raccoon, and ${G.GRAB_STATUE * S} metres to grab something on a plinth.`, picture: grab },
         { title: 'Which statue is breathing?', text: 'Real statues never move or change. Remember which plinths were empty. Remember which way each statue was facing. If there is one more statue than last time, it is a raccoon.', picture: lookout },
         { title: 'Don’t grab real art', text: `If you grab a real statue${s.decoys ? ' or a decoy' : ''}, you are stunned for ${G.STUN} seconds and your light goes out. Everyone hears it happen.`, picture: fooled },
         ...(s.lights ? [{ title: 'Room lights', text: `Press [E] or right click to light up the whole room you are in for ${G.LIGHTS} seconds. You can do this once every ${G.LIGHTS_COOL} seconds.`, picture: lights }] : []),

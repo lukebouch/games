@@ -151,7 +151,7 @@ function nobori(k: Kit, x: number, z: number, out: number, c: string) {
   for (const e of both) k.deco(0.08, 0.18, 0.05, WHITE, x + out * 0.5 + e * 0.12, 4.18, z, { breeze: 0.35 });
 }
 
-/** A five-tier shrine pagoda, 16 m square at the eaves and about 26 m to the jewel. The ground floor is an open hall on a stone plinth half a metre high, with an altar round the heart pillar and screens to crouch behind. Stairs inside, by the west wall, climb to a railed balcony at 4 m round a shrine room that keeps the festival's lost bell. */
+/** A five-tier shrine pagoda, 16 m square at the eaves and about 26 m to the jewel. The ground floor is an open hall on a stone plinth half a metre high, with an altar round the heart pillar and screens to crouch behind. Stairs inside, by the west wall, climb to a railed balcony at 4 m round a shrine room where the festival bell belongs. */
 piece('Landmarks', 'ground', 'Hill pagoda', {}, k => {
   const G = 0.5, DECK = 4, ROOM = DECK + 2.8, slab: Rect = [-5.6, -5.6, 5.6, 5.6], well: Rect = [-4.2, -2.1, -3, 2.1];
   k.box(13, 0.25, 13, STONE, 0, 0, 0); k.box(11.8, 0.25, 11.8, STONE2, 0, 0.25, 0);
@@ -200,11 +200,13 @@ piece('Landmarks', 'ground', 'Hill pagoda', {}, k => {
   k.wall('z', -2.6, 0, 4.8, 2.8, [win(0, 1.2)], PLASTER, DECK, 0.4, VERM);
   for (const i of both) for (const j of both) k.deco(0.5, 2.8, 0.5, VERM, i * 2.6, DECK, j * 2.6);
   k.deco(5.66, 0.3, 5.66, VERM, 0, ROOM - 0.3, 0);
-  // Inside, the missing bell hangs from a little frame, two foxes watching over it.
+  // Two foxes watch the empty bell frame. A torn end of red cord still hangs from its beam.
   for (const s of both) { k.off(0.2, 2.1, 0.2, VERM, s * 0.8, DECK, 0); k.deco(0.3, 0.12, 0.3, GOLD, s * 0.8, DECK + 2.1, 0); }
   k.deco(1.9, 0.18, 0.22, BEAM, 0, DECK + 1.95, 0);
   k.deco(0.04, 0.35, 0.04, INK, 0, DECK + 1.6, 0);
-  bell(k, 0, DECK + 0.8, 0, 1.1);
+  for (const s of both) k.deco(0.05, 0.22, 0.05, TASSEL, s * 0.04, DECK + 1.41, 0, { rz: s * 0.32, breeze: 0.5 });
+  k.deco(1.2, 0.06, 0.85, VERM, 0, DECK, 0);
+  k.deco(0.9, 0.07, 0.56, GOLD, 0, DECK, 0);
   k.off(0.5, 0.7, 1.8, VERM2, -1.9, DECK, 0); k.deco(0.6, 0.06, 1.9, GOLD, -1.9, DECK + 0.7, 0);
   for (const s of both) fox(k, -1.9, DECK + 0.76, s * 0.6, s, 0.4);
   k.lamp(1.4, ROOM - 0.55, 1.4, 4);

@@ -6,7 +6,7 @@ const cream = '#fff2ce', navy = '#263859', cherry = '#e42b47', gold = '#ffbd22',
 const glow = { glow: true }, both = [-1, 1], candy = [cherry, gold, '#38d4c3', '#ff72aa', '#7663e6'];
 
 // Three by five lettering. Each row is a three-bit mask.
-const letters: Record<string, string> = {
+export const letters: Record<string, string> = {
   A: '25755', B: '65656', C: '34443', D: '65556', E: '74747', F: '74744', G: '34553', H: '55755',
   I: '72227', J: '11152', K: '55655', L: '44447', M: '57755', N: '57775', O: '25552', P: '65644',
   R: '65655', S: '74217', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', Z: '71247',

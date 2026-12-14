@@ -209,18 +209,19 @@ piece('Landmarks', 'ground', 'Haunted mansion', {}, k => {
   }
 });
 
-piece('Nature and rock', 'ground', 'Twisted tree', { h: num(8, 6, 12) }, (k, { h }) => {
-  const trunk = '#4c354b';
+/** Haunted, with a face that glows, or bleached by a desert sun and nearly bare. Either way lanterns hang in it. */
+piece('Nature and rock', 'ground', 'Twisted tree', { h: num(8, 6, 12), look: choice('haunted', 'haunted', 'bleached') }, (k, { h, look }) => {
+  const dry = look === 'bleached', trunk = dry ? '#d9c2a0' : '#4c354b';
   k.off(1.35, 3.3, 1.35, trunk, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4, x = Math.sin(a), z = Math.cos(a), y = h * (0.5 + i * 0.08);
     k.deco(0.78, y - 1.6, 0.78, trunk, x, 2.5, z, { rz: -0.48, ry: a - Math.PI / 2 });
     k.deco(0.65, 0.63, 2.7, trunk, x * 2.8, y, z * 2.8, { ry: a });
     k.deco(0.51, 2.2, 0.51, trunk, x * 4, y, z * 4, { rz: 0.35, ry: a - Math.PI / 2 });
-    if (i % 2) k.deco(3.8, 1.7, 3.6, i === 3 ? '#905292' : '#604671', x * 3.8, y + 1.6, z * 3.8, { breeze: 0.2 });
+    if (i % 2) k.deco(dry ? 2 : 3.8, dry ? 0.8 : 1.7, dry ? 1.8 : 3.6, dry ? i === 3 ? '#b4c49c' : '#9fb08a' : i === 3 ? '#905292' : '#604671', x * 3.8, y + (dry ? 2 : 1.6), z * 3.8, { breeze: 0.2 });
     else if (y > 4.5) k.hang(x * 3, y, z * 3, 1.1);
   }
-  for (const s of both) k.deco(0.32, 0.18, 0.12, '#ff9233', s * 0.33, 2.2, 0.69, { rz: s * 0.4, glow: true });
+  if (!dry) for (const s of both) k.deco(0.32, 0.18, 0.12, '#ff9233', s * 0.33, 2.2, 0.69, { rz: s * 0.4, glow: true });
 });
 
 piece('Cover and props', 'ground', 'Graves', {}, k => {

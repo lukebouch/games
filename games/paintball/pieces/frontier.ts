@@ -350,6 +350,16 @@ piece('Building parts', 'ground', 'Shop sign', { text: choice('SALOON', ...WORDS
   k.deco(w + 0.12, 7 * size + 0.12, 0.06, v.c, 0, -0.06, 0, v.hung ? { ...f, voice: 'creak' } : f); k.deco(w, 7 * size, 0.1, v.board, 0, 0, 0, f);
   for (const s of both) { word(k, v.text, 0, 3.5 * size, s * 0.05, size, v.c, s, f); if (v.hung) k.deco(0.04, 0.5, 0.04, C.ink, s * (w / 2 - 0.2), 7 * size, 0); }
 }, 3.3);
+/** Flags on a line that sags, `l` from end to end along x, for across a street; or a week's washing, left out. Its ends are at the height it stands. */
+piece('Building parts', 'ground', 'Bunting', { l: num(12, 3, 30), look: choice('flags', 'flags', 'washing') }, (k, { l, look }) => {
+  const wash = look === 'washing', n = Math.max(2, Math.round(l / (wash ? 0.9 : 0.62))), sag = (x: number) => (wash ? 0.12 : 0.05) * l * ((2 * x / l) ** 2 - 1);
+  for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * l / n - l / 2, y = sag(x), dy = sag(x + l / n / 2) - sag(x - l / n / 2), h = wash ? 0.5 + i * 7 % 3 * 0.18 : 0.34;
+    k.deco(Math.hypot(l / n, dy) + 0.02, 0.04, 0.04, INK, x, y, 0, { rz: Math.atan2(dy, l / n) });
+    if (wash) k.deco(0.44 + i * 5 % 3 * 0.12, h, 0.04, [WHITE, RED, WHITE, '#a4d4ee', SACK][i % 5], x, y - h, 0, { breeze: 0.5 });
+    else { k.deco(0.4, 0.2, 0.04, CANDY[i % 5], x, y - 0.2, 0, { breeze: 0.5 }); k.deco(0.2, 0.16, 0.04, CANDY[i % 5], x, y - 0.34, 0, { breeze: 0.8 }); }
+  }
+}, 4.4);
 piece('Building parts', 'ground', 'Swing doors', { w: num(2.4, 1.6, 3) }, (k, v) => doors(k, v.w));
 piece('Building parts', 'ground', 'Wanted poster', {}, k => poster(k), 1.4);
 /** Jump it, or shoot through it. */

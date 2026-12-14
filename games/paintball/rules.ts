@@ -5,7 +5,7 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Pirate Cove', 'Adventure Island'];
+export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Pirate Cove', 'Adventure Island', 'Gold Rush Gulch'];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8];
 /** How many may play. Without teams there are only so many colours; with teams a map seats MOST_TEAMS, or MOST_LARGE if it is large. */
@@ -34,7 +34,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over ten blocky maps full of tunnels, rooftops and ladders, four of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, a fort on a mountain pass, and two old towns across a harbour. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over ten blocky maps full of tunnels, rooftops and ladders, five of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, a fort on a mountain pass, two old towns across a harbour, and an island theme park. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6;

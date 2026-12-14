@@ -446,7 +446,7 @@ export function prison(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own>
     click.hidden = spectating || mouse.locked || !!menu || snap.phase !== 'play' || device() !== 'keys';
     text(click, mouse.loose ? 'Hold a mouse button and drag to look around' : 'Click to look around with the mouse');
     if (now - hudAt > 0.08) { hudAt = now; drawHud(body); }
-    world.render(field.clientWidth, field.clientHeight);
+    world.render(dt, field.clientWidth, field.clientHeight);
   }
   function drawHud(body: G.Inmate | undefined) {
     const on = playing() && !!body && !!own;

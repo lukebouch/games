@@ -2,6 +2,7 @@
 // Riff: 'x' is a muted chug on the root, a digit an open power chord on that scale degree, '.' holds it and '_' rests.
 // Lead: as in shared/songs.ts. Rhythms: X loud, x soft, '.' silent.
 import { BAR, SECTION, chordIn, pitch, register, sectioned, type Key, type Mode, type Note, type Style, type Voice } from '../../shared/music.ts';
+import { inKey } from '../../kit/audio/styles.ts';
 
 declare module '../../shared/music.ts' { interface Modes { lineup: true; derby: true; showdown: true; trophy: true; deadlock: true } }
 
@@ -150,8 +151,7 @@ const raceStyle = (mode: Mode, bpm: number): Style => ({
   bpm: seed => song(seed).bpm * bpm / 160, key: song, chord: (seed, step) => chordIn(song(seed), step),
   notes: sectioned(mode, (seed, i) => race(song(seed), i, mode)),
 });
-const around = (bpm: number, notes: (s: Key, k: number) => Note[]): Style => ({ bpm: () => bpm, key: song, notes: (c, k) => notes(song(c.seed), k) });
 register({
-  lineup: around(120, lineup), derby: raceStyle('derby', 160), showdown: { ...raceStyle('showdown', 171), up: 2 },
-  trophy: around(150, (s, k) => ending(s, k, true)), deadlock: around(110, (s, k) => ending(s, k, false)),
+  lineup: inKey(120, song, lineup), derby: raceStyle('derby', 160), showdown: { ...raceStyle('showdown', 171), up: 2 },
+  trophy: inKey(150, song, (s, k) => ending(s, k, true)), deadlock: inKey(110, song, (s, k) => ending(s, k, false)),
 });

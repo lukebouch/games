@@ -1,5 +1,6 @@
 // The music, on both sides. It is recorded (recordings.ts), so there are no notes, only the key for sounds to be in tune with.
-import { register, type Style } from '../../shared/music.ts';
+import { register } from '../../shared/music.ts';
+import { recorded } from '../../kit/audio/styles.ts';
 
 declare module '../../shared/music.ts' { interface Modes { smash: true; smashEnd: true } }
 
@@ -11,5 +12,5 @@ export const SONGS = [
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 
-const style: Style = { bpm: seed => songOf(seed).bpm, key: seed => ({ root: songOf(seed).root, scale: [...songOf(seed).scale] }), notes: () => [] };
+const style = recorded(songOf);
 register({ smash: style, smashEnd: style });

@@ -51,3 +51,14 @@ test('battery saver overrides manual lighting and tolerates half-speed rendering
   run(q, 60, 12, 'Low');
   assert.equal(q.level, 'Low');
 });
+
+test('Auto can start higher, and the sharpest can be sharper', () => {
+  const q = new Quality({ start: 'High', most: 2 });
+  run(q, 60, 1);
+  assert.equal(q.level, 'High');
+  assert.equal(q.ratio, 2);
+  run(q, 25, 2);
+  assert.equal(q.level, 'Low');
+  run(q, 30, 3, 'Auto', true);
+  assert.equal(q.ratio, 1);
+});

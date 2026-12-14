@@ -9,7 +9,8 @@ import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { guideOf } from './nav.ts';
-import { plain, type Crew } from './robot.ts';
+import { plain } from './sight.ts';
+import type { Crew } from './crew.ts';
 import { baseAt, inZone, isLarge } from './world.ts';
 import { dice, testMatch } from '../../kit/testing/match.ts';
 

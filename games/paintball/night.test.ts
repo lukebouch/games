@@ -8,7 +8,7 @@ import { Kit } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
 import { byDay, falls, glows, lampsIn, lampOf, shineOf, throughLeaves } from './night.ts';
-import { plain, visible } from './robot.ts';
+import { plain, visible } from './sight.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const E = -Math.PI / 2;

@@ -6,7 +6,7 @@ import { Flags } from './flags.ts';
 import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
 import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
-import { Crew } from './robot.ts';
+import { Crew } from './crew.ts';
 import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';

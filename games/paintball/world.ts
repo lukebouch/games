@@ -29,8 +29,8 @@ export type Box = {
   /** Visual details only. A wheel's moving parts share one axle. */
   axle?: Mechanism;
   breeze?: number;
-  /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. */
-  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray';
+  /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
+  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'bell';
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };

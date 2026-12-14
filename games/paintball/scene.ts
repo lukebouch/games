@@ -1277,6 +1277,8 @@ export class Field {
     this.outdoors = undefined; this.moving = []; this.land = []; this.extras = []; this.distant = []; this.country = null;
   }
   clearPaint() { this.paint.clear(); this.ripples.count.value = 0; }
+  /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
+  sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }
   private tmp = new Float32Array(4);
   /** Leaves paint on solid surfaces. Returns the waterline instead where there should be spray. */
   splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true, fleck = 0) {

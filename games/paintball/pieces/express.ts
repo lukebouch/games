@@ -817,7 +817,9 @@ piece('Cover and props', 'ground', 'Fox prints', {}, k => {
   for (let i = 0; i < 9; i++) {
     const z = 1.35 - i * 0.34, x = (i % 2 ? 0.07 : -0.07) + Math.sin(i * 0.7) * 0.05;
     const y = k.height(x, z) + 0.008;
-    k.deco(0.105, 0.012, 0.095, mud, x, y, z);
+    // A little gold from the bell clings to every third paw pad.
+    const fleck = i % 3 === 1;
+    k.deco(0.105, 0.012, 0.095, fleck ? gilt : mud, x, y, z, fleck ? glow : {});
     for (const [dx, dz] of [[-0.05, -0.06], [-0.018, -0.095], [0.018, -0.095], [0.05, -0.06]]) k.deco(0.032, 0.012, 0.035, mud, x + dx, y, z + dz);
   }
   for (const [x, z] of [[0.15, -1.25], [-0.12, -1.4], [0.05, -0.9]]) k.deco(0.04, 0.02, 0.04, gilt, x, k.height(x, z) + 0.01, z, glow);
@@ -895,7 +897,7 @@ piece('Landmarks', 'ground', 'Bell fox', {}, k => {
   k.deco(0.1 * S, 0.1 * S, 0.06 * S, gold, 0, 0.74 * S, 0.21 * S);
   k.deco(0.24 * S, 0.04 * S, 0.04 * S, soot, -0.46 * S, 0.16 * S, 0.48 * S);
   k.deco(0.06 * S, 0.06 * S, 0.06 * S, soot, -0.46 * S, 0.12 * S, 0.48 * S);
-  k.deco(0.12 * S, 0.08 * S, 0.04 * S, gold, -0.46 * S, 0.45 * S, 0.3 * S);
+  k.deco(0.12 * S, 0.08 * S, 0.04 * S, gold, -0.46 * S, 0.45 * S, 0.3 * S, { emit: 'bell' });
   k.deco(0.7 * S, 0.085 * S, 0.62 * S, verm, -0.46 * S, 0, 0.3 * S);
   for (const a of both) for (const b of both) k.deco(0.05, 0.1, 0.05, gold, (-0.46 + a * 0.33) * S, 0, (0.3 + b * 0.29) * S);
   link(k, [-0.46 * S, 0.5 * S, 0.3 * S], [-0.18 * S, 0.12 * S, 0.3 * S], 0.03, 0.03, verm);

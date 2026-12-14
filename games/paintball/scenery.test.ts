@@ -6,7 +6,8 @@ import { Kit } from './kit.ts';
 import { vistaOf } from './land.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
-import { animate, Outdoors } from './scenery.ts';
+import { animate, bellNear, Outdoors } from './scenery.ts';
+import { groundAt } from './world.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -108,4 +109,34 @@ test('blossom falls to the hillside above a tunnel and fireflies take its place 
   assert.ok(Math.min(...petals) >= 4 && Math.min(...petals) < 5 && Math.max(...petals) > 7);
   assert.ok(lights.length && lights.every(y => y > 4 && y < 6));
   assert.deepEqual(heights(40, false), []);
+});
+
+test('only the Lantern Express bell fox is found, by walking up to it rather than passing above', () => {
+  const bellsOf = (i: number) => worldOf(i).boxes.filter(b => b.emit === 'bell');
+  MAPS.forEach(({ name }, i) => { if (name !== 'Lantern Express') assert.deepEqual(bellsOf(i), [], name); });
+  const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i), bells = bellsOf(i);
+  const fox = MAPS[i].level.pieces.find(p => p.piece === 'bell-fox')!;
+  assert.equal(bells.length, 1);
+  const at = (dz: number, up = 0) => bellNear(bells, fox.x, groundAt(w, fox.x, fox.z + dz) + up, fox.z + dz);
+  assert.equal(at(1.5), bells[0]);
+  assert.equal(at(5), undefined);
+  assert.equal(at(1.5, 3), undefined);
+});
+
+test('a found bell sparkles once, briefly, and gives off nothing before', () => {
+  const k = new Kit({ name: 'shrine', w: 24, d: 24 });
+  k.zone(5, 0, 5, 4, 4);
+  k.deco(0.1, 0.1, 0.05, '#ffd36a', 0, 0.5, 0, { emit: 'bell' });
+  const w = k.done(), out = new Outdoors(w, []), bell = w.boxes.find(b => b.emit === 'bell')!;
+  const drawn = (t: number) => {
+    let n = 0;
+    const rig = new Rig(() => n++);
+    out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(0, 1.6, 2), t, true);
+    return n;
+  };
+  assert.equal(drawn(0), 0);
+  out.sparkle(bell, 10);
+  assert.ok(drawn(10.2) > 10);
+  assert.equal(drawn(13), 0);
+  assert.equal(drawn(10.2), 0);
 });

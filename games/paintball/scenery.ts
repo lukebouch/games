@@ -84,6 +84,13 @@ function flock(r: Rig, w: World, time: number, group: number) {
 
 const glow = [0.78, 0.68, 0.38, 0] as const;
 const sky = [0, 0, 0, 1] as const;
+/** Seconds a found bell sparkles for. */
+const MOTES = 2.4;
+
+/** The marked bell within a few metres of someone standing at x, y, z, if any. A floor above or below doesn't count. */
+export function bellNear(bells: readonly Box[], x: number, y: number, z: number) {
+  return bells.find(b => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) < 3 && Math.abs(b.y0 - y) < 2);
+}
 
 /** Only the nearby trees shed leaves. At night a few fireflies take their place. */
 export class Outdoors {
@@ -93,6 +100,8 @@ export class Outdoors {
   private races: Axle[] = [];
   /** Blossom canopies: their underside, half-extents and the ground beneath. */
   private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
+  /** A bell just found, and when by the drift clock. */
+  private found?: { x: number; y: number; z: number; at: number };
   constructor(w: World, wheels: Moving[]) {
     for (const wheel of wheels) {
       if (wheel.motion.kind !== 'wheel') continue;
@@ -102,7 +111,7 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
-      if (b.emit === 'show') continue;
+      if (b.emit === 'show' || b.emit === 'bell') continue;
       if (b.emit === 'spray') { this.jets.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (b.emit === 'petals') {
@@ -112,6 +121,26 @@ export class Outdoors {
       }
       if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
       this.trees.push({ x, y: b.y0, z, floor: b.y0 - 4.8 * (b.x1 - b.x0), seed: hash(Math.round(x * 10), Math.round(z * 10), 8) });
+    }
+  }
+  /** Lift a ring of gold motes off a bell, once, starting now. */
+  sparkle(bell: Box, t: number) {
+    this.found = { x: (bell.x0 + bell.x1) / 2, y: bell.y0, z: (bell.z0 + bell.z1) / 2, at: t };
+  }
+  /** A glint on the bell, then sixteen gold motes that spiral up and out from it and wink out. */
+  private motes(r: Rig, eye: Vector3, t: number) {
+    const { x, y, z, at } = this.found!, u = (t - at) / MOTES;
+    if (u < 0 || u >= 1) { this.found = undefined; return; }
+    if (u < 0.2) {
+      // Just in front of the bell as seen, so it is never inside it.
+      const s = 0.32 * Math.sin(Math.PI * u / 0.2), facing = Math.atan2(eye.x - x, eye.z - z);
+      r.reset().move(x + 0.15 * Math.sin(facing), y + 0.04, z + 0.15 * Math.cos(facing)).ry(facing).rz(Math.PI / 4);
+      r.box(s, 0.025, 0.025, '#fff6d0').box(0.025, s, 0.025, '#fff6d0');
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8 + 1.8 * u, out = 0.12 + 0.8 * Math.sqrt(u), twinkle = 0.7 + 0.3 * Math.sin(t * 19 + i * 2.3);
+      const size = (i % 2 ? 0.035 : 0.05) * twinkle * Math.min(1, u * 10, (1 - u) * 4);
+      r.reset().box(size, size, size, i % 2 ? '#fff1b0' : '#ffc94a', x + out * Math.cos(a), y + 1.3 * u * (1.4 - u) + 0.05 * (i % 3), z + out * Math.sin(a));
     }
   }
   draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean) {
@@ -162,6 +191,7 @@ export class Outdoors {
       }
     }
     batch.light = glow;
+    if (this.found) this.motes(r, eye, t);
     for (const b of this.jets) {
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (Math.hypot(x - eye.x, z - eye.z) > 65) continue;

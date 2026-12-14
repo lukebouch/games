@@ -19,9 +19,9 @@ export default function base() {
 
   // ---- Underground, all with its floor at -4, level with the gulch floor.
   const dug = (set: Record<string, unknown>) => ({ abs: 0, set: { depth: 4, floor: FLOOR, lining: '#a8603c', ...set } });
-  // The dig is bare and lit by candle ends, the store's drift timbered; the Old Lode is dark and the Motherlode lit.
-  both('tunnel', -36, 8, { turn: 1, ...dug({ l: 44, w: 2, beams: false, lamps: false }) }, { set: { beams: true, lamps: true } });
-  both('tunnel', -36, 48, { turn: 1, ...dug({ l: 36, w: 4, lamps: false }) }, { set: { lamps: true } });
+  // The dig is bare, the store's drift timbered; both are lit, and so are the Old Lode and the Motherlode, so no side's tunnels are darker by night.
+  both('tunnel', -36, 8, { turn: 1, ...dug({ l: 44, w: 2, beams: false, lamps: true }) }, { set: { beams: true } });
+  both('tunnel', -36, 48, { turn: 1, ...dug({ l: 36, w: 4, lamps: true }) });
   both('tunnel', -31, 44, dug({ l: 8, w: 4 }));
   both('tunnel', -28, 64, dug({ l: 12, w: 2 }));
   both('room', -14, 64, dug({ w: 16, d: 8 }));
@@ -56,7 +56,8 @@ export default function base() {
 
   // ---- Homes
   both('spawn-base', -86, 0, { turn: 3, set: { team: 'red' } });
-  both('flag-stand', -76, 17, { set: { team: 'red' } });
+  // The flags stand out in the open between home and Boot Hill (east: between camp and the mine yard), not back at the homes.
+  both('flag-stand', -46, 23, { set: { team: 'red' } });
   both('tall-house', -80, -26, { set: { w: 10, d: 12, storeys: 2, roof: 'gable', finish: 'barn', walls: BARN, top: '#8a3a2c' } }, { set: { finish: 'plain', walls: CANVAS, top: '#d9c79a' } });
   both('windmill-pump', -84, 28, { set: { h: 5, look: 'windmill' } }, { set: { look: 'claim' } });
 

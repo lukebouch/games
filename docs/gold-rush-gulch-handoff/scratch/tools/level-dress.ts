@@ -53,8 +53,11 @@ function street() {
   both('horse-trough', -45.6, 4.4);
   both('bench', -47.2, -6.3, { turn: 0 });
   both('barrel', -54.2, -6.2);
-  // Tumbleweeds bowl down the middle of each half of the street, clear of everything.
-  put('tumbleweed', -34, -0.2, { set: { l: 42 } }); put('tumbleweed', 34, 0.2, { set: { l: 42 } });
+  // Wagons stopped in the street, so it is no longer one long firing lane: one across it by the bank, one pulled up at the saloon.
+  both('wagon', -34, 0, { turn: 1, set: { load: 'hay' } }, { set: { load: 'canvas' } });
+  both('wagon', -20, -2.6, { set: { load: 'canvas' } }, { set: { load: 'hay' } });
+  // Tumbleweeds bowl down the top of each half of the street, short of the wagon across it.
+  put('tumbleweed', -45.5, -0.2, { set: { l: 18 } }); put('tumbleweed', 45.5, 0.2, { set: { l: 18 } });
 }
 
 function saloon(F: Frame) {

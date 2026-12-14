@@ -65,7 +65,12 @@ function gulch() {
 
 function bootHill() {
   put('open-grave', -37, 38);
-  put('twisted-tree', -43.2, 41, { set: { h: 7, look: 'bleached' } });
+  // The tree's trunk stops paint, so the mine knoll has its like where the tree would be: a timber post with the sheave for the ore bucket, and two lanterns as the tree has.
+  both('twisted-tree', -43.2, 41, { set: { h: 7, look: 'bleached' } }, block(1.35, 3.3, 1.35, TIMBER));
+  const T = frame(43.2, -41, 0, 0, true);
+  T.d(0, 3.3, 0, 3.6, 0.3, 0.3, DARK); T.d(0, 3.6, 0, 0.5, 0.5, 0.2, IRON);
+  for (const i of [-1, 1]) { T.d(i * 1.7, 2.6, 0, 0.06, 0.7, 0.06, INK); T.p('lantern', i * 1.7, 0, { abs: 2.4 }); }
+  T.d(0.9, 1.6, 0.2, 0.04, 1.7, 0.04, INK); P.bucket(T, 0.9, 1.25, 0.2, IRON, '#b5693f');
   put('vulture', -38.4, 39.5, { y: 2.72 }); put('vulture', -40, 40, { y: 13, set: { mode: 'circling', r: 9 } });
   // Wooden markers, each with what somebody left on it.
   P.marker(G, -42.8, 35.6, 'cross', 'hat'); P.marker(G, -40.9, 35.4, 'board', 'boots'); P.marker(G, -41.6, 42.3, 'post', 'flowers'); P.marker(G, -39.6, 42.1, 'cross');

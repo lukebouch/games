@@ -66,7 +66,7 @@ test('a side’s own players are no danger', () => {
   };
   assert.ok(level(1) > level(0) + 0.1);
 });
-for (const song of ['above-the-clouds']) test(`${song} has a quiet pulse at spawn, melody in a skirmish, full band only late`, () => {
+for (const song of ['above-the-clouds', 'last-bell']) test(`${song} has a quiet pulse at spawn, melody in a skirmish, full band only late`, () => {
   const mix = (level: number) => layersFor(song).map(([from, to]) => loudness({ from, to }, level));
   const [bed, pulse, melody] = mix(CALM);
   assert.equal(bed, 1);

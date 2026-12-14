@@ -183,6 +183,18 @@ export const out: Sound = k => {
   k.duck();
 };
 
+// The bell fox, found: the station's wooden clock chime from Last Bell, A4 D5 E5.
+// Pure partials that die away quickly. The bronze bell's hum is kept for the end of the match.
+export const foxChime: Sound = kit => {
+  const { t, out, tone } = level(kit, 0.9);
+  ([[69, 0], [74, 0.268], [76, 0.804]] as const).forEach(([note, delay], i) => {
+    const at = t + delay, f = 440 * 2 ** ((note - 69) / 12), len = i === 2 ? 2.2 : 1.5;
+    tone({ wave: 'sine', from: f, t: at, len, vol: 0.15 * between(0.92, 1), out });
+    tone({ wave: 'sine', from: f * 3.01, t: at, len: len * 0.4, vol: 0.032, out });
+    tone({ wave: 'sine', from: f * 4.17, t: at, len: len * 0.2, vol: 0.02, out });
+  });
+};
+
 export const point: Sound = k => chime(k, [8], 0, 'sine', 0.14, 0.06);
 export const back: Sound = k => {
   k.hiss(k.noise, k.t, 0.25, 0.13, k.out, ['bandpass', 600, between(2100, 3200)]);

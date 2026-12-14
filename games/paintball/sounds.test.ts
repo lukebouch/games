@@ -95,3 +95,10 @@ test('the reload latch stays on time even with the fastest or slowest rattle', t
     for (const note of [...fast, ...slow]) assert.ok(note.t >= 0 && note.t + note.len <= seconds);
   }
 });
+
+test('the bell fox chimes A4 D5 E5 on the station clock, without the bronze bell hum', () => {
+  const notes = tones(S.foxChime), starts = [...new Set(notes.map(n => n.t))];
+  assert.deepEqual(starts, [0, 0.268, 0.804]);
+  assert.deepEqual(starts.map(t => Math.round(Math.min(...notes.filter(n => n.t === t).map(n => n.from)))), [440, 587, 659]);
+  assert.ok(notes.every(n => n.wave === 'sine'));
+});

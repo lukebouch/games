@@ -1,6 +1,6 @@
 // Decorations have a local clock. They never feed positions back into the world.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
-import type { Axle, Box, World } from './world.ts';
+import { lieAt, type Axle, type Box, type World } from './world.ts';
 import { hash } from './land.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
@@ -84,6 +84,13 @@ function flock(r: Rig, w: World, time: number, group: number) {
 
 const glow = [0.78, 0.68, 0.38, 0] as const;
 const sky = [0, 0, 0, 1] as const;
+/** Seconds a found bell sparkles for. */
+const MOTES = 2.4;
+
+/** The marked bell within a few metres of someone standing at x, y, z, if any. A floor above or below doesn't count. */
+export function bellNear(bells: readonly Box[], x: number, y: number, z: number) {
+  return bells.find(b => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) < 3 && Math.abs(b.y0 - y) < 2);
+}
 
 /** Only the nearby trees shed leaves. At night a few fireflies take their place. */
 export class Outdoors {
@@ -91,6 +98,10 @@ export class Outdoors {
   private jets: Box[] = [];
   private plumes: Box[] = [];
   private races: Axle[] = [];
+  /** Blossom canopies: their underside, half-extents and the ground beneath. */
+  private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
+  /** A bell just found, and when by the drift clock. */
+  private found?: { x: number; y: number; z: number; at: number };
   constructor(w: World, wheels: Moving[]) {
     for (const wheel of wheels) {
       if (wheel.motion.kind !== 'wheel') continue;
@@ -100,11 +111,36 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
-      if (b.emit === 'show') continue;
+      if (b.emit === 'show' || b.emit === 'bell') continue;
       if (b.emit === 'spray') { this.jets.push(b); continue; }
-      if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+      if (b.emit === 'petals') {
+        const floor = Math.min(b.y0 - 0.5, lieAt(w, x, z));
+        this.blossoms.push({ x, y: b.y0, z, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, floor, seed: hash(Math.round(x * 10), Math.round(z * 10), 9) });
+        continue;
+      }
+      if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
       this.trees.push({ x, y: b.y0, z, floor: b.y0 - 4.8 * (b.x1 - b.x0), seed: hash(Math.round(x * 10), Math.round(z * 10), 8) });
+    }
+  }
+  /** Lift a ring of gold motes off a bell, once, starting now. */
+  sparkle(bell: Box, t: number) {
+    this.found = { x: (bell.x0 + bell.x1) / 2, y: bell.y0, z: (bell.z0 + bell.z1) / 2, at: t };
+  }
+  /** A glint on the bell, then sixteen gold motes that spiral up and out from it and wink out. */
+  private motes(r: Rig, eye: Vector3, t: number) {
+    const { x, y, z, at } = this.found!, u = (t - at) / MOTES;
+    if (u < 0 || u >= 1) { this.found = undefined; return; }
+    if (u < 0.2) {
+      // Just in front of the bell as seen, so it is never inside it.
+      const s = 0.32 * Math.sin(Math.PI * u / 0.2), facing = Math.atan2(eye.x - x, eye.z - z);
+      r.reset().move(x + 0.15 * Math.sin(facing), y + 0.04, z + 0.15 * Math.cos(facing)).ry(facing).rz(Math.PI / 4);
+      r.box(s, 0.025, 0.025, '#fff6d0').box(0.025, s, 0.025, '#fff6d0');
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8 + 1.8 * u, out = 0.12 + 0.8 * Math.sqrt(u), twinkle = 0.7 + 0.3 * Math.sin(t * 19 + i * 2.3);
+      const size = (i % 2 ? 0.035 : 0.05) * twinkle * Math.min(1, u * 10, (1 - u) * 4);
+      r.reset().box(size, size, size, i % 2 ? '#fff1b0' : '#ffc94a', x + out * Math.cos(a), y + 1.3 * u * (1.4 - u) + 0.05 * (i % 3), z + out * Math.sin(a));
     }
   }
   draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean) {
@@ -126,6 +162,25 @@ export class Outdoors {
         r.ry(t * 2 + a).rx(Math.sin(t * 4 + a)).box(size, size * 0.16, size * 0.62, seed < 0.5 ? '#9dc74a' : '#d9b54c');
       }
     }
+    // Three petals per canopy, each on its own clock, so only two or three are ever falling at once.
+    for (const { x, y, z, hx, hz, floor, seed } of this.blossoms) {
+      const distance = (x - eye.x) ** 2 + (z - eye.z) ** 2;
+      if (distance > 32 ** 2) continue;
+      const fade = Math.min(1, (32 ** 2 - distance) / 420);
+      for (let i = 0; i < 3; i++) {
+        const a = seed * 53 + i * 2.1, ox = hx * 0.8 * Math.cos(a), oz = hz * 0.8 * Math.sin(a);
+        if (night) {
+          const size = fade * 0.05 * Math.max(0, Math.sin(t * 2.1 + a));
+          if (size > 0.005) r.reset().box(size, size, size, i % 2 ? '#ffd27a' : '#ffbf5e', x + ox + 1.4 * Math.cos(t * 0.5 + a), floor + 1.1 + 0.5 * Math.sin(t * 0.8 + a), z + oz + 1.4 * Math.sin(t * 0.6 + a));
+          continue;
+        }
+        const f = (t / (6 + seed * 4 + i) + seed + i * 0.33) % 1;
+        if (f > 0.7) continue;
+        const u = f / 0.7, size = fade * 0.11 * Math.min(1, u * 10, (1 - u) * 8), sway = Math.sin(t * 2.3 + a);
+        r.reset().move(x + ox + 1.2 * u + 0.45 * sway, y + (floor - y) * u, z + oz + 0.4 * Math.cos(t * 1.7 + a));
+        r.ry(t * 1.5 + a).rx(0.9 * sway).rz(0.5 * Math.sin(t * 3.1 + a)).box(size, size * 0.12, size * 0.8, i ? '#ffc4d8' : '#ff9fc0');
+      }
+    }
     // Small arcs of spray where the turning paddles leave the mill race.
     batch.light = sky;
     for (const { x, y, z, yaw, r: radius } of this.races) {
@@ -136,6 +191,7 @@ export class Outdoors {
       }
     }
     batch.light = glow;
+    if (this.found) this.motes(r, eye, t);
     for (const b of this.jets) {
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (Math.hypot(x - eye.x, z - eye.z) > 65) continue;

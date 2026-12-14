@@ -13,7 +13,7 @@ const ABOUT = [
   'A castle among hills and valleys',
   'Two summer camps across a lake',
   'A fort on a mountain pass',
-  'Two old towns across a harbour',
+  'The morning catch comes in to a fish auction, a ferry landing and a signal lighthouse between two old towns',
   'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
   'An island theme park with a canyon coaster, rainbow slides, a carnival and a haunted mansion',
   'The last train has brought the lanterns for tonight’s festival. Where’s the departure bell?',

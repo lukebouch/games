@@ -435,6 +435,19 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     const k0 = Math.max(0, Math.ceil(q.z0 + hd)), k1 = Math.min(w.d, Math.floor(q.z1 + hd));
     for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * w.w + i; if (q.y > waterY[c]) waterY[c] = q.y; }
   }
+  // Except under a roof below the water with room to stand, like a dry tunnel under a basin: its floor, and the walls down to it, are seen from inside. Piles and hulls are too low to count.
+  {
+    const { start, ids, b, see } = w.grid;
+    for (let c = 0; c < w.w * w.d; c++) {
+      if (waterY[c] <= h[c]) continue;
+      const x = c % w.w - hw, z = Math.floor(c / w.w) - hd;
+      for (let j = start[c]; j < start[c + 1]; j++) {
+        const id = ids[j], o = id * 6;
+        if (see[id] || w.boxes[id].hide || b[o + 1] <= h[c] + 1 || b[o + 1] >= waterY[c]) continue;
+        if (b[o] < x + 1 - 0.01 && b[o + 3] > x + 0.01 && b[o + 2] < z + 1 - 0.01 && b[o + 5] > z + 0.01) { waterY[c] = -1e9; break; }
+      }
+    }
+  }
   const emitTerrainWalls = (topColors: (readonly number[])[]) => {
     // Merge adjacent 1 m cliff strips with matching vertical bounds and close colour before calling face().
     const colClose = (a: readonly number[], b: readonly number[], tol: number) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;

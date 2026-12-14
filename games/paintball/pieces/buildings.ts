@@ -1,4 +1,4 @@
-import { C, FLOOR, cut, door, win, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
+import { BASE_DOOR, BASE_L, BASE_W, C, FLOOR, cut, door, win, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import { IRON, barrel, hatch, outsideStairs } from './parts.ts';
 import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './piece.ts';
 
@@ -76,7 +76,49 @@ piece('Buildings', 'ground', 'Workmen hut', { roof: colour(C.blue) }, (k, v) => 
   k.house(0, 0, 7, 7, { c: C.wood, rc: v.roof, s: [door()], e: [door()], n: [], w: [win()], inner: false });
   k.off(0.5, 3, 0.5, IRON, 2, 3.2, -0.6); k.deco(0.8, 0.2, 0.8, C.ink, 2, 6.1, -0.6);
 });
-piece('Buildings', 'ground', 'Spawn base', { team: choice<'red' | 'blue'>('red', 'red', 'blue') }, (k, v) => k.base(v.team === 'red' ? 0 : 1, 0, 0, 's'));
+piece('Buildings', 'ground', 'Spawn base', { team: choice<'red' | 'blue'>('red', 'red', 'blue'), harbour: yes(false) }, (k, v) => {
+  const side = v.team === 'red' ? 0 : 1;
+  k.base(side, 0, 0, 's', v.harbour);
+  if (v.harbour) boatShed(k, side);
+});
+
+const NAVY = '#203a5c';
+/**
+ * The spawn base as a cream and navy boat shed, with its two wide front doors, and everything added is paint that nobody can bump into.
+ * Every spawn stands behind a front doorway, so holding forward runs straight out.
+ */
+function boatShed(k: Kit, side: 0 | 1) {
+  const team = side ? C.blue : C.red, [DOOR, WIDE] = BASE_DOOR, FRONT = BASE_W / 2 - 0.2, BACK = -FRONT, SIDE = BASE_L / 2 - 0.4;
+  // Just outside the trim's return round the reveal.
+  const POST = WIDE / 2 + 0.21;
+  for (const i of [-1, 1]) {
+    const x = i * DOOR;
+    // A navy surround outside the cream trim, a team-coloured header over it, inside and out.
+    for (const j of [-1, 1]) k.deco(0.2, 2.45, 0.5, NAVY, x + j * POST, 0, FRONT);
+    k.deco(2 * POST + 0.2, 0.18, 0.5, NAVY, x, 2.45, FRONT);
+    for (const f of [-1, 1]) k.deco(WIDE - 0.3, 0.24, 0.05, team, x, 2.66, FRONT + f * 0.27);
+    // Painted lanes on the deck, from the back wall out through the door.
+    for (const j of [-1, 1]) k.deco(0.08, 0.012, 4.3, NAVY, x + j * (WIDE / 2 - 0.15), 0.04, 0);
+    k.deco(WIDE - 0.3, 0.012, 0.08, C.cream, x, 0.04, BACK + 0.7);
+  }
+  // A navy rail round the inside below the sills, over cream boarding, broken for the doors.
+  const rail = (ax: 'x' | 'z', a: number, b: number, at: number) => {
+    const l = b - a, m = (a + b) / 2, [w, d, x, z] = ax === 'x' ? [l, 0.04, m, at] : [0.04, l, at, m];
+    k.deco(w, 0.62, d, C.cream, x, 0.04, z);
+    k.deco(w, 0.1, d + 0.02, NAVY, x, 0.66, z);
+  };
+  rail('x', -SIDE, SIDE, BACK + 0.22);
+  const mid = DOOR - POST - 0.1;
+  rail('x', -mid, mid, FRONT - 0.22);
+  for (const i of [-1, 1]) for (const [a, b] of [[-2.15, -1.02], [1.02, 2.15]]) rail('z', a, b, i * (SIDE - 0.02));
+  // A life ring on the back wall between the windows, red and white, on a navy cleat.
+  const y = 1.75, R = 0.3, z = BACK + 0.24;
+  for (let n = 0; n < 8; n++) {
+    const a = n * Math.PI / 4;
+    k.deco(0.27, 0.11, 0.08, n % 2 ? C.cream : C.red, R * Math.cos(a), y + R * Math.sin(a) - 0.055, z, { rz: a + Math.PI / 2 });
+  }
+  k.deco(0.22, 0.08, 0.1, NAVY, 0, y + R + 0.1, z - 0.02);
+}
 piece('Buildings', 'ground', 'Lookout tower', { h: num(4, 2.5, 8, 0.5), roof: colour(C.red) }, (k, v) => k.tower(0, 0, v.h, v.roof));
 piece('Buildings', 'ground', 'Treehouse', { gaps: gaps() }, (k, v) => k.treehouse(0, 0, 's', v.gaps));
 piece('Buildings', 'ground', 'Market stall', { awning: colour(C.red), goods: yes() }, (k, v) => {

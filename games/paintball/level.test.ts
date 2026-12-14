@@ -5,14 +5,28 @@ import { Kit } from './kit.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
 import { judge, type Check } from './judge.ts';
-import { MAPS } from './maps/index.ts';
+import { MAPS, worldOf } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
-import { isLarge, wadeDepth } from './world.ts';
+import { fits } from './physics.ts';
+import { isLarge, sees, wadeDepth } from './world.ts';
 import { readFileSync } from 'node:fs';
 
 const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, pieces: [{ piece: 'hill-zone', x: 15, z: 15 }, ...pieces] });
 
 MAPS.forEach(({ name, level }) => test(`${name} plays properly`, () => assert.deepEqual(judge(level), [])));
+
+test('both flags have the same cover from the raised shrine walk on Lantern Express', () => {
+  const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i), [red, blue] = w.stands;
+  const walk = MAPS[i].level.pieces.find(p => p.piece === 'shrine-walk')!;
+  assert.ok(!sees(w, red.x, red.y + G.EYE, red.z, blue.x, blue.y + G.EYE, blue.z));
+  // Even a branch on a turned cherry tree can screen just one side.
+  for (let x = -16; x <= 16; x += 0.5) for (let z = walk.z - 2.5; z <= walk.z + 2.5; z += 0.5) {
+    if (!fits(w, x, 3.5, z)) continue;
+    const left = sees(w, x, 3.5 + G.EYE, z, red.x, red.y + G.EYE, red.z);
+    const right = sees(w, -x, 3.5 + G.EYE, z, blue.x, blue.y + G.EYE, blue.z);
+    assert.equal(left, right, `uneven view at ${x}, ${z}`);
+  }
+});
 
 test('a level that plays badly is judged so, with where', () => {
   const of = (l: Level, check: Check) => judge(l).filter(p => p.check === check);

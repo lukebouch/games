@@ -104,10 +104,10 @@ test('events stay bounded, and each goes to one view', () => {
 
 const musician = () => { let t = 100; const music = new Music(() => t); return { music, ctx: { music }, at: (n: number) => { t = n; } }; };
 test('the ending is cued as each game did by hand', () => {
-  for (const o of [{}, { seed: 5 }, { start: 107, seed: 9 }]) {
+  for (const o of [{}, { seed: 5 }, { start: 107, seed: 9 }, { seed: 2, fanfare: 6 }] as { start?: number; seed?: number; fanfare?: number }[]) {
     const a = musician(), b = musician();
     a.music.cue('battle', 90, 1); b.music.cue('battle', 90, 1);
-    const c = a.music.cue('champ', o.start, o.seed ?? 3); a.music.cue('lobby', c.start + 4, 1);
+    const c = a.music.cue('champ', o.start, o.seed ?? 3); a.music.cue('lobby', c.start + (o.fanfare ?? 4), 1);
     endMusic(b.ctx, 'champ', { seed: 3, ...o });
     assert.deepEqual(b.music.cues.map(c => ({ ...c, seed: c.mode === 'lobby' ? 1 : c.seed })), a.music.cues);
   }

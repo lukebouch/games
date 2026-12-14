@@ -7,14 +7,12 @@ import { MAPS } from './maps/index.ts';
 import { radiusOf } from './ring.ts';
 import { baseAt } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
 import type { PaintballMatch, Player } from './match.ts';
 import type { Robot } from './robot.ts';
 
 /** Ticks between lines of where everyone is, and between looks at whether a robot has changed its mind. */
 const EVERY = G.ticks(0.5), MIND = 6;
-/** Lines kept at most, so that a long match can't take up the server's memory. The rest are counted. */
-const MOST = 200_000;
-
 const LEGEND = {
   about: 'One paintball match. Positions are metres, [x, y, z] with y up, and the middle of the map at x 0, z 0. Yaw is radians: 0 faces -z, and it grows turning toward -x. Pitch is radians up. Robots have negative ids.',
   match: 'This line: the map, mode and settings, and who played on which team. Team 0 is Red, 1 is Blue, and -1 means no teams.',
@@ -32,20 +30,15 @@ const LEGEND = {
   join: 'A person joined or came back. gone: the robot whose seat they took.',
   leave: 'A person\'s connection dropped. They may come back.',
   remove: 'A person left for good.',
-  end: 'The result, and everyone\'s totals.',
-  stopped: 'The host ended the match before it finished.',
-  full: 'The journal grew too long, and this many lines were left out.',
 };
 
-const r1 = (n: number) => Math.round(n * 10) / 10, r2 = (n: number) => Math.round(n * 100) / 100;
 const at = (b: { x: number; y: number; z: number }) => [r1(b.x), r1(b.y), r1(b.z)];
 const vec = (v: K.Vec) => [r1(v[0]), r1(v[1]), r1(v[2])];
 const rounded = (o: object): object => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? r2(v) : Array.isArray(v) ? v.map(n => typeof n === 'number' ? r2(n) : n) : v]));
 
+/** The kit's journal, with what a paintball match has to say. */
 export class Journal {
-  private lines: string[] = [];
-  private dropped = 0;
-  private ended = false;
+  private lines: Lines;
   private m: PaintballMatch;
   private robot: (p: Player) => Robot | undefined;
   /** Shots each has fired since the last `at` line. */
@@ -61,8 +54,7 @@ export class Journal {
   constructor(m: PaintballMatch, robot: (p: Player) => Robot | undefined) {
     this.m = m; this.robot = robot;
     const s = m.settings, w = m.world;
-    this.write('match', {
-      legend: LEGEND, started: new Date().toISOString(),
+    this.lines = new Lines(LEGEND, () => m.ticks, {
       map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: s.minutes,
       skill: ['Easy', 'Normal', 'Hard'][s.skill], robots: ['None', 'Few', 'Normal', 'Lots'][s.fill], size: [w.w, w.d],
       ...(m.onHill && { hill: { at: at(w.zone), w: w.zone.w, d: w.zone.d } }),
@@ -73,10 +65,8 @@ export class Journal {
     });
   }
 
-  private write(k: string, o: object = {}) {
-    if (this.lines.length >= MOST) { this.dropped++; return; }
-    this.lines.push(JSON.stringify({ t: r2(this.m.ticks * TICK), k, ...o }));
-  }
+  private get ended() { return this.lines.ended; }
+  private write(k: string, o: object = {}) { this.lines.write(k, o); }
   private who(p: Player) { return { id: p.id, name: p.bot || this.m.seats.name(p.id), team: p.team, ...(p.bot && { robot: true }) }; }
   private gun(p: Player) { return G.GUNS[p.marker.gun].name; }
 
@@ -160,19 +150,12 @@ export class Journal {
     if (this.ended) return;
     this.where();
     const m = this.m;
-    this.write('end', {
+    this.lines.end({
       result: headline, won, ...(m.teams && { score: m.teamScores }),
       players: m.players.map(p => ({ ...this.who(p), score: m.scoreOf(p), splats: p.splats, outs: p.outs, rank: p.rank, points: Math.floor(p.points + 1e-6), ...(p.ups.some(n => n) && { ups: p.ups }), ...(p.caps && { caps: p.caps }), ...(p.held && { held: r1(p.held * TICK) }), ...(p.fate && { fate: p.fate, lasted: r1(p.lasted * TICK) }), ...(p.bot && { style: this.robot(p)?.temper.style }) })),
     });
-    this.ended = true;
   }
 
   /** All of it, as a file. */
-  text() {
-    const tail = [
-      ...(this.ended ? [] : [JSON.stringify({ t: r2(this.m.ticks * TICK), k: 'stopped' })]),
-      ...(this.dropped ? [JSON.stringify({ k: 'full', dropped: this.dropped })] : []),
-    ];
-    return [...this.lines, ...tail].join('\n') + '\n';
-  }
+  text() { return this.lines.text(); }
 }

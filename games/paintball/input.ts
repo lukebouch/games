@@ -1,4 +1,6 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
+// Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
+// firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
 import { CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
 import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';

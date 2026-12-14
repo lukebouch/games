@@ -5,10 +5,10 @@ type Ctx = { music: Music };
 /** Seconds a fanfare has before the lobby's music is back. */
 const FANFARE = 4;
 
-/** The fanfare, then back to the lobby. `start` and `seed` are for one that has to fit the song before it. */
-export function endMusic({ music }: Ctx, mode: Mode, { start, seed }: { start?: number; seed?: number } = {}): Cue {
+/** The fanfare, then back to the lobby `fanfare` seconds on. `start` and `seed` are for one that has to fit the song before it. */
+export function endMusic({ music }: Ctx, mode: Mode, { start, seed, fanfare = FANFARE }: { start?: number; seed?: number; fanfare?: number } = {}): Cue {
   const c = music.cue(mode, start, seed);
-  music.cue('lobby', c.start + FANFARE);
+  music.cue('lobby', c.start + fanfare);
   return c;
 }
 /** A countdown, then whatever follows it, in the same song. */

@@ -6,7 +6,7 @@ import { Flags } from './flags.ts';
 import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
 import { Inbox, type Step } from './inbox.ts';
 import { peering, shineOf } from './night.ts';
-import { Crew } from './robot.ts';
+import { Crew } from './crew.ts';
 import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Past } from './spawns.ts';
@@ -20,6 +20,7 @@ import './music.ts';
 import { read, type Input } from './wire.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
+import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
@@ -581,7 +582,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const won = this.won = this.winners();
     this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
     this.diary?.end(this.headline, won);
-    this.ctx.music.cue('lobby', this.ctx.music.cue('skirmishEnd', undefined, this.map).start + G.OVER);
+    endMusic(this.ctx, 'skirmishEnd', { seed: this.map, fanfare: G.OVER });
   }
   /** By score, unless only one side is still here. In Elimination, whoever lasted longest. */
   private winners(): string[] {

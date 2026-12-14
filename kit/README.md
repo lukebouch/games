@@ -129,7 +129,7 @@ class Away(ctx)   start()  tick()  waits(id): boolean  nobody: boolean
 ranked(list, ...keys): T[]   leaders(list, ...keys): T[]   placeOf(list, t, ...keys): number
 outcome(names, { win?(a), pair?(a, b), tie?(n), none? }): string
 // music.ts
-endMusic(ctx, mode, { start?, seed? }): Cue     // the fanfare, then the lobby 4 seconds on
+endMusic(ctx, mode, { start?, seed?, fanfare? }): Cue   // the fanfare, then the lobby `fanfare` (4) seconds on
 countIn(ctx, seconds, then = 'battle', { start?, seed? }): Cue
 generated(random?): seed                        // always a generated song
 shift(ctx, mode, from?: modes): boolean         // same song, next bar

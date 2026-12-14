@@ -1,2 +1,0 @@
-yardB.json solid 1473 79e5d1c39b3a boxes 8749 axles 29 lamps 162 smoke 1
-gold-rush-gulch.json solid 2037 e61b142675ab boxes 16517 axles 47 lamps 206 smoke 2

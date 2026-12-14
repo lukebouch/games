@@ -5,7 +5,7 @@
 //  boom-party      WASD/arrows, Space bomb, F fire (or mouse)    drive, aim and bomb thumbs              yes
 //  divot-derby     arrows aim, Space hits, 1-4 taunt, Esc        drag on the hole                        yes
 //  pecking-order   WASD/arrows, Space flap, 1-7 brushes          sides steer, middle flaps, drag draws   yes
-//  night-shift     WASD, arrows look, Space, E, Q, V (mouse looks)  walk thumb, look drag, four buttons   yes
+//  night-shift     WASD, arrows look, Space, E, Q (mouse looks)     walk thumb, look drag, four buttons   yes
 //  dead-weight     WASD/arrows, Space                            walk and rope thumbs                    yes
 //  repo-derby      WASD/arrows, Space, Shift/K/X drift, T, H     steer, hook and drift thumbs            yes
 //  paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six buttons  yes

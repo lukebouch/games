@@ -1,9 +1,10 @@
 // The game on screen, in three dimensions. Fetched with three.js once the game is open (client.ts), so nothing else may import it.
-// The guard sees through their own eyes, along the flashlight. A raccoon is seen over the shoulder. V switches either.
+// Everyone playing sees through their own eyes: the guard along the flashlight, a raccoon from down low. Those watching follow the guard.
 import * as G from './rules.ts';
 import * as S3 from './space.ts';
 import * as S from './sounds.ts';
 import { Hall } from './scene.ts';
+import { Minimap } from './minimap.ts';
 import { badger, loot, raccoon } from './models.ts';
 import { maps } from './maps/index.ts';
 import type { Vec } from './map.ts';
@@ -19,7 +20,6 @@ import { actions, button, stick } from '../../kit/input/actions.ts';
 import { capture } from '../../kit/input/capture.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { onLeave } from '../../kit/input/guard.ts';
-import { oneOf, preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { Predictor } from '../../kit/net/predictor.ts';
@@ -35,8 +35,6 @@ type Snap = { time: number; v: G.View; own: G.Own };
 const AHEAD = 0.1;
 /** Radians the view turns for each pixel the mouse moves, a dragged mouse, and a finger. */
 const MOUSE = 0.0024, DRAG = 0.005, FINGER = 0.007;
-/** Through their own eyes, or from behind: each side keeps its own choice. */
-const views = { guard: preference('night-shift:guard-view', 'eyes', oneOf('eyes', 'behind')), thief: preference('night-shift:raccoon-view', 'behind', oneOf('eyes', 'behind')) };
 type Gait = { x: number; y: number; stride: number; pace: number; yaw: number };
 type Tag = { el: HTMLElement; used: boolean };
 type Float = { el: HTMLElement; x: number; y: number; z: number; t: number };
@@ -46,6 +44,7 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
   const room = el('div', 'ns-room'), canvas = document.createElement('canvas'), over = el('div', 'ns-over'), lit = el('div', 'ns-lit');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The museum');
   room.append(canvas, lit, over);
+  const map = new Minimap(room);
   ctx.stage.append(room);
   let hall: Hall;
   try { hall = new Hall(canvas); } catch (e) { room.remove(); throw e; }
@@ -66,7 +65,6 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     c: button({ keys: ['KeyQ'], pad: ['Y'], touch: act('Hop down and leave a decoy', 'Decoy') }),
     b: button({ keys: ['KeyE'], pad: ['X', 'LT'], mouse: 2, touch: act('Pose, or room lights', 'Pose') }),
     a: button({ keys: ['Space'], pad: ['A', 'RT'], mouse: 0, touch: act('Grab, steal or rescue', 'Steal') }),
-    view: button({ keys: ['KeyV'], pad: ['down'], touch: act('See from your eyes or from behind', 'View') }),
   }, { surface: canvas });
 
   // ---- looking round: the mouse held where the browser allows it, else dragging, the arrow keys, the right stick or a finger ----
@@ -110,7 +108,6 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     show(input.zone('b')!, !guard || !!settings.lights); show(input.zone('c')!, !guard && !!settings.decoys);
     text(input.zone('a')!, guard ? 'Grab' : steal); text(input.zone('b')!, guard ? 'Lights' : 'Pose');
   }
-  const eyes = () => (role === 'guard' ? views.guard : views.thief).get() === 'eyes';
 
   // ---- views ----
   const nameOf = (id: number) => ctx.players().find(p => p.id === id)?.name ?? 'Someone';
@@ -159,10 +156,9 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     pitch = role === 'guard' ? 0 : -0.2;
   }
   function tick() {
-    const { move: way, turn, a, b, c, view: swap } = input.read();
+    const { move: way, turn, a, b, c } = input.read();
     if (!snap) return;
     face(snap.v, snap.own);
-    if (swap.hit && role !== 'spectator') { const kept = role === 'guard' ? views.guard : views.thief; kept.set(kept.get() === 'eyes' ? 'behind' : 'eyes'); }
     yaw -= turn.x * 2.6 * TICK; pitch = clamp(pitch - turn.y * 1.6 * TICK, ...limits());
     if (snap.v.phase !== 'play' || role === 'spectator') return;
     const { dx, dy } = S3.stepOn(yaw, -way.y, way.x);
@@ -220,13 +216,13 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     if (first && !spectating && role === 'spectator' && v.phase === 'play') ctx.feed('You will play in the next match');
   }
   const intro = mount<{ role: string; map: string; target: number; many: boolean; with: string }>(room, signal, ({ role, map, target, many }) => {
-    const [a, b, c, v] = [input.name('a'), input.name('b'), input.name('c'), input.name('view')];
+    const [a, b, c] = [input.name('a'), input.name('b'), input.name('c')];
     const list = (title: string, words: string, ...items: string[]) => [h('b', null, title), h('small', null, words), items.length ? h('ul', null, items.map(t => h('li', null, t))) : null];
     const looking = forDevice({ keys: 'Look round with the mouse, walk with WASD.', pad: 'Look round with the right stick, walk with the left.', touch: 'Drag on the right to look round, and walk with your left thumb.' });
     return [Icon({ svg: icon, cls: 'ns-icon' }), ...(role === 'guard' ? list('You are the guard', `${map}. Keep the raccoons from stealing ${target} treasures before dawn.`,
       `Only your flashlight shows what is there, and it points where you look. ${looking}`,
       `${forDevice({ keys: 'Click or Space', pad: a, touch: 'Grab' })} grabs whatever is in front of you.`, 'Raccoons pose on empty plinths. Remember which were empty: grabbing real art stuns you.',
-      ...(settings.lights ? [`${forDevice({ keys: 'E or right click', pad: b, touch: 'Lights' })} turns on the lights in your gallery.`] : []), `${v} sees from behind you instead.`)
+      ...(settings.lights ? [`${forDevice({ keys: 'E or right click', pad: b, touch: 'Lights' })} turns on the lights in your gallery.`] : []))
       : role === 'thief' ? list('You are a raccoon', `${map}. Steal ${target} treasures between you.`, looking,
         `Hold ${a} beside a case to steal, then carry it to a green exit. A used exit jams for a while.`, `${b} beside an empty plinth turns you into a statue. ${b} again to hop down.`,
         ...(settings.decoys ? [`${c} while posing hops down and leaves a decoy behind.`] : []), !settings.rescue ? 'Getting caught is for good.' : many ? `Hold ${a} at the cell door to free everyone in it.` : 'You can pick the cell’s lock once.')
@@ -322,13 +318,16 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
     things.begin(); glows.begin();
     for (const t of tags) t.used = false;
 
-    // The camera: the guard's eyes or a raccoon's shoulder, the cell for someone in it, and behind the guard for everyone else.
-    const self = own.posed?.find(p => p.id === myId), jailed = own.me?.status === 'jailed';
+    // The camera: the guard's eyes or a raccoon's, from wherever it is in the cell for someone in it, and behind the guard for everyone else.
+    const self = own.posed?.find(p => p.id === myId), jailed = own.me?.status === 'jailed', cell = hall.cell;
+    const inside = v.thieves.filter(t => t.status === 'jailed'), mySlot = inside.findIndex(t => t.id === myId);
+    /** Where each raccoon in the cell stands, in metres. */
+    const slot = (i: number) => !cell ? S3.at(m.cell) : { x: cell.x0 + (cell.x1 - cell.x0) * (inside.length > 1 ? 0.25 + (0.5 * i) / (inside.length - 1) : 0.5), y: 0, z: (cell.z0 + cell.z1) / 2 + (i % 2) * 0.4 };
     let back = 0;
-    if (iGuard) back = camera({ ...S3.at(gp, S3.GUARD_EYE), yaw, pitch }, !eyes());
+    if (iGuard) back = camera({ ...S3.at(gp, S3.GUARD_EYE), yaw, pitch }, false);
     else if (role === 'thief' && (me || self || jailed)) {
-      const at = me ?? (self ? m.plinths[self.plinth] : m.cell), lift = self ? S3.PLINTH : 0;
-      back = camera({ ...S3.at(at, S3.RACCOON_EYE + lift), yaw, pitch }, !eyes() || jailed);
+      const at = me ? S3.at(me) : self ? S3.at(m.plinths[self.plinth]) : slot(Math.max(0, mySlot)), lift = self ? S3.PLINTH : 0;
+      back = camera({ x: at.x, y: S3.RACCOON_EYE + lift, z: at.z, yaw, pitch }, false);
     } else {
       const g = gait(-2, gp, S3.yawOf(guardAim));
       camera({ ...S3.at(gp, S3.GUARD_EYE + 0.5), yaw: g.yaw, pitch: -0.32 }, true);
@@ -363,11 +362,11 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
       if (t.id !== myId) tag(q.x, t.carry >= 0 ? 1.75 : 1.25, q.z, nameOf(t.id));
     }
     // The cell, and whoever is in it.
-    const cell = hall.cell;
     if (cell) {
-      const inside = v.thieves.filter(t => t.status === 'jailed'), shake = now - rattled < 0.4 && !reduced ? Math.sin(now * 70) * 0.04 : 0;
+      const shake = now - rattled < 0.4 && !reduced ? Math.sin(now * 70) * 0.04 : 0;
       inside.forEach((t, i) => {
-        const x = cell.x0 + (cell.x1 - cell.x0) * (inside.length > 1 ? 0.25 + (0.5 * i) / (inside.length - 1) : 0.5), z = (cell.z0 + cell.z1) / 2 + (i % 2) * 0.4;
+        if (t.id === myId && back < INSIDE) return;
+        const { x, z } = slot(i);
         r.reset().move(x, 0, z).ry(S3.yawOf(Math.atan2(m.door.y - z / S3.S, m.door.x - x / S3.S)));
         raccoon(r, { color: t.color, rattle: now - rattled < 0.4 ? now : undefined });
       });
@@ -424,9 +423,20 @@ export function floor(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
       if (gap && now > beat + gap) { beat = now; A.effect(S.heartbeat, v.clock); }
     }
     lit.classList.toggle('on', inBeam);
-    room.classList.toggle('aiming', playing() && (role === 'guard' ? back < INSIDE : true));
+    room.classList.toggle('aiming', playing());
     click.hidden = !playing() || mouse.locked || device() !== 'keys';
     text(click, mouse.loose ? 'Hold a mouse button and drag to look around' : 'Click to look around with the mouse');
+    // The map in the corner.
+    if (v.phase !== 'play') map.hide();
+    else {
+      const where = iGuard ? gp : role === 'thief' ? me ?? (self ? m.plinths[self.plinth] : jailed ? m.cell : null) : null;
+      map.draw(m, {
+        me: where && { ...where, yaw, carry: (own.me?.carry ?? -1) >= 0 },
+        guard: { ...gp, aim: guardAim, color: ctx.players().find(p => p.id === v.guard.id)?.color ?? 6, on: v.guard.stun === 0, beam: settings.beam, range: G.RANGE },
+        others: own.seen.filter(t => t.id !== myId).map(t => { const a = before.own.seen.find(q => q.id === t.id), b = after.own.seen.find(q => q.id === t.id); return { ...(a && b ? mix(a, b) : t), color: t.color, carry: t.carry >= 0 }; }),
+        full: own.cases.filter(([, full]) => full).map(([i]) => i), jams: own.jams, alarm: own.alarm, lit: v.guard.lit, out: role === 'thief' && !!me && (own.me?.carry ?? -1) >= 0,
+      }, reduced ? 0 : now);
+    }
     audio.follow();
     hall.render(dt, room.clientWidth, room.clientHeight);
   }

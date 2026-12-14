@@ -1,0 +1,57 @@
+// What a deploy of Bonus Room is doing, as it happens, in a strip across the top of every screen but a game's.
+// The server streams it from GET /deploy (shared/server/deploy.ts), to anyone, joined to a room or not.
+import { render } from 'preact';
+import type { Deploy, DeployNews } from '../protocol.ts';
+import { BUILD } from './fresh.ts';
+import { $ } from './page.ts';
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** `RUN npm run build` reads better as `npm run build`. */
+const tidy = (step: string) => step.replace(/^(RUN|COPY|FROM)\s+/, '').replace(/@sha256:\w+/, '');
+
+/** The words for it. `stale` is that this page is older than the server's. */
+export function words(d: Deploy, stale: boolean): { head: string; more: string } {
+  const what = d.subject ? `“${d.subject}”` : d.commit;
+  switch (d.phase) {
+    case 'building': return { head: `Updating Bonus Room: ${what}`, more: d.step ? `Building · ${d.of ? `step ${d.done} of ${d.of} · ` : ''}${tidy(d.step)}` : 'Getting ready' };
+    case 'waiting': return { head: `Update ready: ${what}`, more: `Goes live once nobody is playing. ${plural(d.rooms ?? 0, 'room')} still open.` };
+    case 'swapping': return { head: `Restarting Bonus Room with ${what}`, more: 'Back in a few seconds.' };
+    case 'live': return { head: `Bonus Room is updated: ${what}`, more: stale ? 'Reload to get it.' : '' };
+    case 'failed': return { head: `Update didn’t go live: ${what}`, more: d.error ? `${d.error[0].toUpperCase()}${d.error.slice(1)} Still on the previous version.` : 'Still on the previous version.' };
+  }
+}
+
+function Strip({ news, now }: { news: DeployNews; now: number }) {
+  const d = news.deploy;
+  if (!d) return null;
+  const stale = !!BUILD && !!news.build && news.build !== BUILD, { head, more } = words(d, stale), going = d.phase === 'building' || d.phase === 'swapping';
+  return <div class={`deploy-${d.phase}`}>
+    <p role="status"><b>{head}</b>{more && <span>{more}</span>}</p>
+    {(going || d.phase === 'waiting') && <time aria-hidden="true">{clock(now - d.started)}</time>}
+    {/* A page in a room is told by the update bar above, and reloads by itself in the lobby. */}
+    {d.phase === 'live' && stale && document.body.dataset.screen === 'join' && <button onClick={() => location.reload()}>Reload</button>}
+    {going && <i aria-hidden="true" style={d.of ? { '--done': (d.done ?? 0) / d.of } as Record<string, number> : undefined} class={d.of && d.phase === 'building' ? 'part' : ''} />}
+  </div>;
+}
+
+let news: DeployNews = { deploy: null, build: '' };
+/** Also whenever the page draws, as whether it is in a room changes what it shows. */
+export const drawDeploy = () => render(<Strip news={news} now={Date.now()} />, $('deploy'));
+
+/** Listens for as long as the page is open. The server goes away while it is swapped, and some proxies answer with an error meanwhile, which a browser doesn't try again after. */
+export function followDeploys() {
+  let tries = 0;
+  const open = () => {
+    const es = new EventSource('/deploy');
+    es.onmessage = e => {
+      tries = 0;
+      try { news = JSON.parse(e.data); } catch { return; }
+      drawDeploy();
+    };
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(open, Math.min(30, 2 ** tries++) * 1000); };
+  };
+  open();
+  // The clock ticks while there is one.
+  setInterval(() => { if (news.deploy && news.deploy.phase !== 'live' && news.deploy.phase !== 'failed') drawDeploy(); }, 1000);
+}

@@ -24,6 +24,16 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 [data-screen=game]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 [data-screen=game] input{-webkit-user-select:text;user-select:text}
 
+/* What a deploy is doing, as it happens (deploy.tsx), on every screen but a game's. A bar along the bottom shows how far the build has got, or that something is under way. */
+#deploy:empty,[data-screen=game] #deploy{display:none}
+#deploy>div{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.3rem 1rem;padding:.55rem 1rem .65rem;background:var(--soft);color:var(--text);font-size:.92rem;text-align:center}
+#deploy p{display:flex;flex-wrap:wrap;justify-content:center;gap:.1rem .6rem;min-width:0}#deploy b{overflow-wrap:anywhere}#deploy span{color:var(--sub);overflow-wrap:anywhere}
+#deploy time{font-variant-numeric:tabular-nums;color:var(--sub)}#deploy button{padding:.2em .9em}
+#deploy .deploy-failed b{color:var(--bad)}
+#deploy i{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden}#deploy i:after{content:"";position:absolute;inset:0 auto 0 0;width:30%;background:var(--text);animation:deploying 1.4s ease-in-out infinite alternate}
+#deploy i.part:after{width:calc(var(--done)*100%);animation:none;transition:width .6s}@keyframes deploying{from{translate:-100%}to{translate:333%}}
+@media(prefers-reduced-motion:reduce){#deploy i:not(.part):after{animation:none;width:100%;opacity:.4}}
+
 /* When the games were last deployed, out of the way in a corner, everywhere but in a game. A phone's lobby scrolls under that corner, so there it is at the bottom of the lobby instead. */
 .built{font-size:.75rem;color:var(--sub)}.built:empty,body[data-screen=game] #built,#lobbybuilt{display:none}
 #built{position:fixed;left:calc(.6rem + env(safe-area-inset-left));bottom:calc(.4rem + env(safe-area-inset-bottom));z-index:1;pointer-events:none}

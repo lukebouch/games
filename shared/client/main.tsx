@@ -7,6 +7,7 @@ import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, liveOf, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Update, act } from './update.tsx';
+import { drawDeploy, followDeploys } from './deploy.tsx';
 import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
@@ -146,6 +147,7 @@ function draw() {
   if (s.waiting) put('waiting', <Waiting s={s} />);
   drawHeirs(s);
   put('update', <Update s={s} />);
+  drawDeploy();
   act(s);
   if (!room) return;
   const g = gameOf(room.game);
@@ -165,6 +167,7 @@ function roster() {
   listed = key;
   put('roster', <Roster s={s} v={voice} room={s.room} marks={play.marks} />);
 }
+followDeploys();
 if (onTv()) {
   document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
   pressToFill();

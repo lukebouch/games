@@ -105,6 +105,17 @@ export type ClientMsg =
   | Report
   | { t: 'leave' }; // a TV stops showing its room
 /**
+ * What a deploy is doing, as scripts/deploy.sh says (shared/server/deploy.ts). Times are ms since 1970; `at` is when it last said so.
+ * While building, `step` is the step under way, and `done` of `of` is how far the longest stage has got. While waiting, `rooms` are still open.
+ */
+export type Deploy = {
+  phase: 'building' | 'waiting' | 'swapping' | 'live' | 'failed';
+  commit: string; subject: string; started: number; at: number;
+  step?: string; done?: number; of?: number; rooms?: number; error?: string;
+};
+/** Each message at GET /deploy: the deploy there is to show, if any, and the server's own build. */
+export type DeployNews = { deploy: Deploy | null; build: string };
+/**
  * Something that went wrong in a browser, or how a voice connection went, for the server to write down. `where` says which part of the page,
  * `build` is the page's own. The whole message is at most 1024 characters, like any but a signal.
  */

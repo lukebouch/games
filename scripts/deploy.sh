@@ -3,7 +3,35 @@
 # With --when-empty, it builds, then waits until no rooms are open before swapping, however long that takes.
 set -uo pipefail
 
-stop() { echo "Not deployed: $*" >&2; exit 1; }
+stop() { why="$*"; echo "Not deployed: $*" >&2; exit 1; }
+
+# What it is doing, for every open page to show as it happens (shared/server/deploy.ts), in logs/deploy.json, which the
+# server can read. Only once it has the lock, so that a deploy turned away doesn't speak over the one that is running.
+# Written whole each time, so the server never reads half of it. Takes the phase, then jq's --arg or --argjson for the rest.
+report= phase= commit= subject= started= why=
+tell() {
+  [ -n "$report" ] || return 0
+  phase=$1; shift
+  { jq -nc '$ARGS.named' --arg phase "$phase" --arg commit "${commit:0:7}" --arg subject "$subject" \
+      --argjson started "$started" --argjson at "$(date +%s%3N)" "$@" >"$report.new" && mv -f "$report.new" "$report"; } 2>/dev/null ||
+    echo "Warning: couldn't write $report." >&2
+}
+# However it ends short of going live, even when stopped.
+ended() { [ -z "$phase" ] || [ "$phase" = live ] || tell failed --arg error "${why:-The deploy stopped partway.}"; }
+# The build's own output, passed on, saying which step it is on. How far along it is, is the stage with the most steps.
+building() {
+  local line said= most=0 past=0
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    [[ $line =~ ^#[0-9]+\ \[([^]/]+)\ ([0-9]+)/([0-9]+)\]\ (.+)$ ]] || continue
+    [ "${BASH_REMATCH[4]}" = "$said" ] && continue
+    said=${BASH_REMATCH[4]}
+    # The step it names is under way, so the ones before it are done.
+    if [ "${BASH_REMATCH[3]}" -gt "$most" ]; then most=${BASH_REMATCH[3]}; past=0; fi
+    [ "${BASH_REMATCH[3]}" = "$most" ] && [ $((BASH_REMATCH[2] - 1)) -gt "$past" ] && past=$((BASH_REMATCH[2] - 1))
+    tell building --arg step "${said:0:120}" --argjson done "$past" --argjson of "$most"
+  done
+}
 
 # A function, so bash has read all of it before the pull can change this file.
 main() {
@@ -17,6 +45,12 @@ main() {
 
   [ "$(git branch --show-current)" = main ] || stop "$root is not on main."
   git fetch origin main || stop "git fetch failed."
+  commit=$(git rev-parse FETCH_HEAD) subject=$(git log -1 --format=%s FETCH_HEAD) started=$(date +%s%3N)
+  mkdir -p logs 2>/dev/null
+  report=$root/logs/deploy.json
+  trap ended EXIT
+  trap 'exit 143' TERM INT HUP
+  tell building
   git merge-base --is-ancestor HEAD FETCH_HEAD || stop "local main has commits that aren't pushed."
 
   # Left stashed: putting them back could conflict. This script stays, or it could stash itself.
@@ -44,7 +78,7 @@ main() {
     echo "Warning: logs/ can't be made writable, so the server will log only to Docker." >&2
 
   # Built while the old server keeps running, so players are only cut off for the swap.
-  docker compose build game || stop "the build failed."
+  docker compose --progress plain build game 2>&1 | building || stop "the build failed."
   # Checked here rather than before the build, so nobody can start a game in between.
   # A room stays open for a minute after its last player leaves, so they can come back.
   if [ -n "$when_empty" ]; then
@@ -52,12 +86,15 @@ main() {
     while [ -n "$(docker compose ps -q --status running game)" ]; do
       rooms=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null | grep -o '"rooms":[0-9]*' | cut -d: -f2)
       [ "$rooms" = 0 ] && break
+      if [ -n "$rooms" ]; then tell waiting --argjson rooms "$rooms"; else tell waiting; fi
       [ "$rooms" = "$said" ] || { echo "Waiting to swap: ${rooms:-?} room(s) open."; said=$rooms; }
       sleep 5
     done
   fi
+  tell swapping
   if ! docker compose up -d --no-build --wait --wait-timeout 90 game; then
     docker compose logs --tail 50 game
+    why="The new version didn't start."
     [ -n "$old" ] || { echo "The new version didn't start, and there was no previous one." >&2; exit 2; }
     echo "The new version didn't start. Going back to the previous one." >&2
     if docker tag games-game:previous games-game:latest && docker compose up -d --no-build --wait --wait-timeout 90 game; then
@@ -70,6 +107,7 @@ main() {
 
   # For anything that needs to know what's live, such as an automatic deploy.
   git rev-parse HEAD >"$common/deployed"
+  tell live
   echo "Live: $(git log -1 --format='%h %s')"
   curl -fsS -o /dev/null --retry 3 --retry-all-errors --max-time 10 https://games.lukebouch.com/ ||
     echo "Warning: the container is healthy, but https://games.lukebouch.com isn't answering." >&2

@@ -1,5 +1,6 @@
 // Serves the page: whatever the build put in dist/, and nothing else.
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import serve from '@fastify/static';
 import fastify, { type FastifyReply } from 'fastify';
@@ -23,9 +24,10 @@ const INSIDE = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
  * Anyone's address is worked out from the request itself, in limits.ts: Fastify isn't told to trust a proxy.
  * `status` answers GET /status, which the deploy asks to find out whether anyone is still playing. `failed` hears of anything that broke.
  * `journal` finds a match's journal (journals.ts) for GET /journals/<id>, as a file to download.
- * With `panel`, there is an admin page at /admin (admin.ts).
+ * With `panel`, there is an admin page at /admin (admin.ts). With `deploy`, GET /deploy streams what a deploy is doing (deploy.ts).
  */
-export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error, journal?: (id: string) => Promise<string | null>, panel?: Admin) {
+export async function web(dist = DIST, status?: () => object, failed: (e: unknown) => void = console.error, journal?: (id: string) => Promise<string | null>, panel?: Admin,
+  deploy?: (req: IncomingMessage, res: ServerResponse) => void) {
   // A request has no body, and has to arrive in good time. An idle connection is let go as quickly as Node would.
   const app = fastify({
     bodyLimit: 1024, requestTimeout: 30_000, keepAliveTimeout: 5000, exposeHeadRoutes: true,
@@ -49,6 +51,11 @@ export async function web(dist = DIST, status?: () => object, failed: (e: unknow
     return res.header('cache-control', 'no-store').header('content-disposition', `attachment; filename="${id}.jsonl"`).type('application/x-ndjson; charset=utf-8').send(text);
   });
   if (panel) admin(app, panel);
+  // Held open, and written to as it changes.
+  if (deploy) app.get('/deploy', { exposeHeadRoute: false }, (req, res) => {
+    res.hijack();
+    deploy(req.raw, res.raw);
+  });
   if (status) app.get('/status', (req, res) => INSIDE.test(req.socket.remoteAddress ?? '') ? res.header('cache-control', 'no-store').send(status()) : say(res, 404, 'Not found'));
   app.setNotFoundHandler((req, res) => {
     const unbuilt = req.method === 'GET' && PAGE.test(req.url.split('?')[0]);

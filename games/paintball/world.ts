@@ -67,6 +67,8 @@ export type WorldData = {
   zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
+  /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
+  ringEnds?: { x: number; z: number }[];
 };
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };

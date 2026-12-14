@@ -1,0 +1,46 @@
+Gold Rush Gulch (192 x 144): 6681 places on a 2 m grid; pairs in sight 2894673 of 22314540 = 13.0%
+  share of the map a place sees: mean 13.0%, median 12.3%, 90th centile 21.7%, most 39.0%
+  pairs in sight by distance: <15 m 11.8%, 15-36 27.5%, 36-60 27.4%, 60-90 20.2%, 90-117 8.6%, >117 (past a Rifle's reach) 4.5%
+  mean area in sight further than 60 m, from a place: 1152 m2 of 26724
+  lines over 100 m: 265617; longest:
+    196.9 m (94, 0.0, -54) to (-84, 5.3, 30)
+    196.9 m (84, 5.3, -30) to (-94, 0.0, 54)
+    194.5 m (-94, 0.0, -56) to (94, 0.0, -6)
+    194.5 m (-94, 0.0, 6) to (94, 0.0, 56)
+    188.4 m (94, 0.0, -28) to (-94, 0.0, -16)
+    188.4 m (94, 0.0, 16) to (-94, 0.0, 28)
+    188.1 m (-94, 0.0, -52) to (94, 0.0, -46)
+    188.1 m (-94, 0.0, 46) to (94, 0.0, 52)
+    188.0 m (94, 0.0, -70) to (-94, 0.0, -68)
+    188.0 m (94, 0.0, 68) to (-94, 0.0, 70)
+    188.0 m (-94, 0.0, -70) to (94, 0.0, -70)
+    188.0 m (-94, 0.0, -6) to (94, 0.0, -6)
+  places that see most:
+    (-58, 7.3, 0) sees 39.0% (height over the land 7.3)
+    (58, 7.3, 0) sees 39.0% (height over the land 7.3)
+    (-16, 6.0, -8) sees 35.6% (height over the land 6.0)
+    (16, 6.0, 8) sees 35.6% (height over the land 6.0)
+    (-14, 5.0, -52) sees 33.3% (height over the land 5.0)
+    (14, 5.0, 52) sees 32.6% (height over the land 5.0)
+    (16, 5.0, -60) sees 32.5% (height over the land 5.0)
+    (-14, 5.0, 60) sees 32.2% (height over the land 5.0)
+    (-26, 5.0, 60) sees 31.2% (height over the land 5.0)
+    (-2, 5.0, 60) sees 31.2% (height over the land 5.0)
+    (4, 5.0, -60) sees 31.0% (height over the land 5.0)
+    (16, 3.0, -14) sees 30.4% (height over the land 3.0)
+  red's way out (48 places): seen from, m2 by distance: <25 m 1060, 25-60 3660, 60-90 2692, 90-117 1256, >117 1856; of that on the other side's half: 0, 0, 12, 856, 1856; farthest 190.4 m from (94, 0.0, 62)
+    over 40 m off and sees 88% of it: (-84, 0.0, 62), 62 m away
+    over 40 m off and sees 77% of it: (-92, 0.0, 40), 40 m away
+    over 40 m off and sees 71% of it: (-66, 0.0, 38), 43 m away
+    over 40 m off and sees 71% of it: (-66, 0.0, 52), 56 m away
+    over 40 m off and sees 69% of it: (-94, 0.0, -40), 41 m away
+    over 40 m off and sees 67% of it: (-64, 0.0, 66), 70 m away
+  blue's way out (48 places): seen from, m2 by distance: <25 m 1060, 25-60 3660, 60-90 2704, 90-117 1256, >117 1856; of that on the other side's half: 0, 0, 12, 856, 1856; farthest 190.4 m from (-94, 0.0, -62)
+    over 40 m off and sees 88% of it: (84, 0.0, -70), 70 m away
+    over 40 m off and sees 79% of it: (84, 0.0, -56), 56 m away
+    over 40 m off and sees 77% of it: (94, 0.0, -44), 45 m away
+    over 40 m off and sees 71% of it: (62, 0.0, -56), 61 m away
+    over 40 m off and sees 71% of it: (66, 0.0, -38), 43 m away
+    over 40 m off and sees 69% of it: (92, 0.0, 40), 40 m away
+  the hill (24 places): a place on it sees 20.3% of the map on average
+  free-for-all spawns (24): each sees 3.2% to 18.8% of the map, mean 11.5%

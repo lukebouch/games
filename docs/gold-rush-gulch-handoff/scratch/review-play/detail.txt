@@ -1,0 +1,142 @@
+CAPTURE THE FLAG, 8 players, n=80
+  flags taken off a stand: 354 (4.4 a match); brought home 62 (18%); went back to its stand 292; still out at the end 0
+  of those that failed, how far home the flag got (0 = its own stand, 1 = the taker's stand): median 0.07; under a quarter of the way 74%, a quarter to a half 22%, a half to three quarters 4%, further 1%
+  how a carried flag first crossed the gulch, all 354: never reached the gulch 77%, trestle 23%
+  the 62 that scored: trestle 100%; carriers in a run 1.50 on average, dropped 0.50 times
+  flags dropped 359 times; where, with blue's runs turned half round so that every run starts at the east stand (76, -17) and goes home west to (-76, 17):
+    (72, 0, -13) x188 (25, 0, -1) x45 (46, 0, -2) x43 (61, 0, -6) x32 (8, 0, -0) x21 (-7, 0, -0) x11 (36, 0, -2) x7 (-29, 0, -0) x6 (-72, 0, 15) x3 (76, 0, -17) x1
+    by place: town backs (the flag's own bank) 50%, main street (the flag's own bank) 38%, trestle 6%, main street (the taker's bank) 3%, home (the flag's own bank) 3%, town backs (the taker's bank) 1%
+  splats: 4094; of them within 25 m of the flag stand the victim was attacking 24%; victims' places: main street W 24%, main street E 22%, town backs W 14%, town backs E 13%, trestle 9%, home W 5%, home E 5%, south ground W 2%
+
+CAPTURE THE HILL, 8 players: 5449 splats, 665 of them of someone on the hill (12%)
+  shot from: main street W 45%, main street E 45%, tunnels W 3%, town backs E 2%, trestle 2%, tunnels E 1%, indoors W 1%, town backs W 1%, rope bridge N 0%, south ground E 0%
+  distance: median 34.5 m; under 15 m 5%, 15-36 48%, 36-60 45%, over 60 2%; by Rifle 44%, Sniper 26%, Machine Gun 17%, Pistol 9%, grenade 4%
+  shooters' places: (-28, -0, 1) x122 (-50, -0, 0) x111 (36, -0, -0) x99 (51, -0, -0) x96 (25, -0, 1) x64 (-18, -0, 0) x35 (-39, -0, -2) x27 (17, -0, -2) x26 (11, 0, 9) x14 (-38, -0, 6) x9
+  from above (a roof, balcony, tower or rock) 0%; from below (the gulch floor) 4%
+  all splats, victims' places: main street E 37%, main street W 34%, trestle 25%, town backs E 1%, gulch rim/other over pit 1%, town backs W 1%, north ground W 0%, gulch floor 0%
+  all splats, shooters' places: main street W 32%, main street E 31%, trestle 29%, tunnels W 2%, gulch floor 2%, tunnels E 1%, town backs E 1%, gulch rim/other over pit 1%
+
+CAPTURE THE HILL, 16 players: 2996 splats, 288 of them of someone on the hill (10%)
+  shot from: main street W 45%, main street E 43%, trestle 3%, tunnels E 2%, gulch rim/other over pit 2%, town backs E 1%, north ground W 1%, rope bridge N 1%, town backs W 1%, rope bridge S 1%
+  distance: median 31.7 m; under 15 m 4%, 15-36 56%, 36-60 37%, over 60 3%; by Rifle 57%, Sniper 22%, Machine Gun 11%, Pistol 7%, grenade 3%
+  shooters' places: (-28, -0, 0) x55 (30, -0, -0) x40 (-48, -0, -0) x38 (39, -0, 1) x30 (18, -0, -1) x20 (52, -0, 1) x19 (-17, -0, 3) x15 (-33, 0, -2) x10 (-37, 0, 4) x9 (27, -0, -2) x8
+  from above (a roof, balcony, tower or rock) 0%; from below (the gulch floor) 2%
+  all splats, victims' places: main street E 40%, main street W 31%, trestle 23%, town backs E 2%, town backs W 1%, gulch rim/other over pit 1%, gulch floor 1%, south ground E 0%
+  all splats, shooters' places: main street E 35%, main street W 33%, trestle 21%, gulch floor 2%, tunnels E 2%, town backs E 2%, gulch rim/other over pit 1%, town backs W 1%
+
+KING OF THE HILL (no teams), 8 players: 10383 splats, 762 of them of someone on the hill (7%)
+  shot from: trestle 18%, main street W 17%, main street E 14%, town backs W 11%, town backs E 11%, south ground E 8%, north ground W 7%, gulch floor 5%, tunnels W 2%, tunnels E 2%
+  distance: median 21.6 m; under 15 m 28%, 15-36 62%, 36-60 9%, over 60 1%; by Rifle 62%, Machine Gun 12%, Pistol 11%, Sniper 10%, grenade 5%
+  shooters' places: (-12, 0, -16) x102 (7, 0, -2) x92 (-7, 0, 1) x85 (-23, -0, 3) x65 (11, 0, 21) x50 (15, 0, 21) x49 (21, -0, -3) x47 (-36, -0, -2) x36 (33, -0, 2) x34 (12, 0, 10) x33
+  from above (a roof, balcony, tower or rock) 0%; from below (the gulch floor) 9%
+  all splats, victims' places: trestle 18%, gulch floor 14%, north ground W 14%, south ground E 13%, main street W 9%, main street E 9%, town backs W 7%, town backs E 6%
+  all splats, shooters' places: gulch floor 14%, north ground W 13%, south ground E 13%, trestle 11%, main street W 9%, main street E 9%, town backs W 6%, town backs E 6%
+
+TEAM BATTLE, 8 players: 4719 splats
+  victims: main street E 26%, main street W 25%, trestle 13%, town backs W 5%, town backs E 5%, north ground W 4%, south ground E 4%, gulch floor 3%, street roofs/balconies W 2%, gulch rim/other over pit 2%
+  shooters: main street W 24%, main street E 23%, trestle 11%, town backs W 6%, town backs E 5%, north ground W 4%, street roofs/balconies W 4%, south ground E 3%, gulch floor 3%, street roofs/balconies E 3%
+  shot from somewhere high 9%; victims below ground level 3%; victims in a tunnel or cavern 0%
+  out within 5 s of coming in or 3 s of the shield going: 64 (1%); where: (-62, 0, -1) x13 (72, 0, -7) x10 (59, 0, -3) x10 (-78, 0, 5) x7 (75, 0, 4) x6 (-73, 0, -8) x4 (63, 0, -11) x3 (-49, 0, -1) x3; shot from: (59, 0, -5) x14 (-37, 1, -5) x6 (-60, -0, -3) x6 (53, 0, -2) x5 (43, -0, 3) x5 (-55, -0, 17) x4
+  from over 60 m: 194 (4%); shooters: main street E 31%, main street W 26%, street roofs/balconies E 9%, street roofs/balconies W 8%, falls rock (N) 4%, mesa walk SE 3%; victims: main street W 35%, main street E 30%, street roofs/balconies W 6%, street roofs/balconies E 5%, trestle 4%, falls rock (N) 4%
+
+FREE-FOR-ALL, 8 players: 7990 splats
+  victims: north ground W 15%, south ground E 15%, gulch floor 13%, main street E 8%, main street W 7%, town backs E 7%, town backs W 7%, south ground W 4%, north ground E 4%, trestle 4%
+  shooters: south ground E 14%, north ground W 14%, gulch floor 12%, main street E 7%, town backs E 7%, main street W 6%, town backs W 6%, south ground W 4%, north ground E 4%, trestle 2%
+  shot from somewhere high 10%; victims below ground level 13%; victims in a tunnel or cavern 1%
+  out within 5 s of coming in or 3 s of the shield going: 1631 (20%); where: (35, 0, 49) x63 (37, 0, 30) x47 (17, 0, 23) x44 (-32, 0, 1) x44 (-6, 0, -35) x39 (-9, 0, -4) x39 (6, -0, 28) x38 (-35, 0, -55) x37; shot from: (36, -0, 50) x55 (45, -0, 18) x38 (-31, 0, -2) x32 (32, 0, -3) x32 (-7, 0, -53) x31 (-38, 0, -28) x30
+  from over 60 m: 63 (1%); shooters: mesa walk NW 13%, north ground W 13%, street roofs/balconies E 11%, mesa walk SE 10%, mill rock (S) 8%, south ground E 6%; victims: town backs E 11%, north ground W 10%, street roofs/balconies W 8%, gulch floor 8%, main street E 8%, south ground E 6%
+
+CAPTURE THE FLAG, 8 players: 4094 splats
+  victims: main street W 24%, main street E 22%, town backs W 14%, town backs E 13%, trestle 9%, home W 5%, home E 5%, south ground W 2%, north ground E 2%, rope bridge S 1%
+  shooters: main street W 23%, main street E 20%, town backs W 13%, town backs E 12%, trestle 8%, home W 7%, home E 6%, tunnels W 2%, tunnels E 2%, south ground W 1%
+  shot from somewhere high 1%; victims below ground level 1%; victims in a tunnel or cavern 0%
+  out within 5 s of coming in or 3 s of the shield going: 305 (7%); where: (-77, 0, 8) x96 (76, 0, -7) x83 (-65, 0, 8) x25 (82, 0, -5) x22 (-77, 0, -3) x17 (73, 0, 3) x14 (79, 0, -16) x12 (60, 0, 3) x7; shot from: (-72, 0, 13) x76 (74, 0, -13) x70 (62, 0, -8) x32 (-61, 0, 7) x23 (-75, -0, -2) x20 (76, 0, 2) x10
+  from over 60 m: 20 (0%); shooters: main street E 45%, main street W 45%, town backs W 5%, trestle 5%; victims: main street E 40%, main street W 35%, town backs E 10%, south ground W 5%, north ground W 5%, other high E 5%
+
+ELIMINATION, 8 players: 461 splats
+  victims: main street E 23%, main street W 21%, trestle 19%, north ground W 7%, south ground E 5%, town backs E 4%, gulch floor 4%, town backs W 4%, gulch rim/other over pit 3%, street roofs/balconies E 2%
+  shooters: main street W 26%, main street E 22%, trestle 15%, south ground E 5%, north ground W 5%, town backs W 5%, town backs E 3%, gulch floor 3%, gulch rim/other over pit 3%, street roofs/balconies W 3%
+  shot from somewhere high 8%; victims below ground level 4%; victims in a tunnel or cavern 0%
+  out within 5 s of coming in or 3 s of the shield going: 0 (0%); where: ; shot from: 
+  from over 60 m: 29 (6%); shooters: main street W 41%, main street E 24%, other high E 7%, town backs W 7%, falls rock (N) 7%, mesa walk SE 7%; victims: main street E 45%, main street W 28%, north ground W 7%, south ground E 7%, town backs E 3%, trestle 3%
+
+LAST ONE STANDING, 8 players: 560 splats
+  victims: main street W 13%, town backs W 12%, north ground W 11%, main street E 9%, town backs E 9%, south ground E 9%, gulch floor 7%, south ground W 6%, trestle 5%, north ground E 5%
+  shooters: main street W 12%, south ground E 11%, north ground W 11%, town backs W 10%, main street E 7%, trestle 7%, south ground W 6%, town backs E 6%, gulch floor 5%, home E 4%
+  shot from somewhere high 8%; victims below ground level 7%; victims in a tunnel or cavern 0%
+  out within 5 s of coming in or 3 s of the shield going: 167 (30%); where: (-13, 0, -2) x10 (-35, 0, 1) x9 (-15, 0, -22) x9 (10, 0, 6) x9 (18, 0, -1) x6 (-43, 0, -20) x6 (-71, 0, 29) x6 (-9, 0, -33) x5; shot from: (-9, -0, -3) x16 (1, 0, 1) x11 (-14, 0, -22) x10 (12, 0, 23) x6 (-36, -0, 0) x6 (54, -0, -43) x5
+  from over 60 m: 8 (1%); shooters: south ground E 25%, mesa walk SE 13%, mill rock (S) 13%, mesa walk NW 13%, main street W 13%, home E 13%; victims: north ground W 38%, town backs E 13%, south ground E 13%, street roofs/balconies E 13%, main street E 13%, mesa walk NW 13%
+
+STANDING IN ONE PLACE 5 s OR MORE (not holding a spot, not fighting), all modes, 8 players
+  Team Battle: 3104; what they were about (plan/role): hold/- 56%, mate/- 16%, flank/- 11%, push/- 10%, roam/- 7%
+    where: (-24, 0, -5) x80 (-21, 3, -11) x64 (-18, 0, 1) x60 (29, 0, 3) x58 (44, 0, -3) x57 (-19, 3, 11) x57 (20, 3, 9) x57 (12, 0, 3) x55 (-5, 0, -1) x52 (-52, 0, 3) x52 (35, 0, -6) x52 (-35, 3, 11) x50
+    by place: main street W 16%, main street E 15%, street roofs/balconies W 11%, street roofs/balconies E 10%, gulch floor 8%, town backs W 5%, trestle 3%, town backs E 3%
+  Capture the Hill: 3561; what they were about (plan/role): hill/- 94%, mate/- 4%, push/- 1%, flank/- 1%
+    where: (-0, 0, -0) x867 (-52, 0, 3) x268 (49, 0, 2) x194 (11, -0, 2) x162 (-33, 0, -4) x156 (57, 0, 0) x127 (35, 0, 5) x123 (-11, 0, 1) x122 (-52, 0, -6) x121 (-43, 0, 4) x103 (55, 0, -5) x98 (22, 0, 3) x96
+    by place: main street W 32%, main street E 31%, trestle 29%, indoors W 2%, indoors E 2%, gulch rim/other over pit 1%, town backs E 1%, town backs W 1%
+  Capture the Flag: 3809; what they were about (plan/role): guard/guard 79%, raid/lead 15%, mate/escort 4%, -/lead 2%, -/guard 0%, -/escort 0%
+    where: (-75, 0, 14) x662 (73, 0, -18) x645 (-76, 0, 22) x501 (81, 0, -16) x441 (-82, 0, 16) x209 (75, 0, -11) x174 (77, 0, -24) x143 (-69, 0, 17) x136 (-11, 0, 2) x50 (66, 0, -11) x42 (-22, 0, 1) x39 (2, -0, -28) x33
+    by place: town backs W 21%, town backs E 19%, home W 19%, home E 18%, main street W 4%, main street E 4%, south ground W 3%, north ground E 3%
+
+NEVER VISITED in 1368 matches of every mode (2 m squares with at least 6 of 16 standing places, by layer; a visit is one sample every 0.2 s)
+  tunnel: 305 squares, never visited 3 (1%), fewer than 5 samples 6
+  pit: 533 squares, never visited 0 (0%), fewer than 5 samples 0
+  ground: 5148 squares, never visited 36 (1%), fewer than 5 samples 137
+  indoor: 518 squares, never visited 2 (0%), fewer than 5 samples 5
+  up: 824 squares, never visited 0 (0%), fewer than 5 samples 0
+  by place (squares, share never visited):
+    cavern W (wheel pit)                29  3%
+    home E                             684  3%
+    tunnels E                           74  3%
+    home W                             693  3%
+    cavern E (hoard)                    29  0%
+    gulch floor                        630  0%
+    tunnels W                           76  0%
+    north ground W                     717  0%
+    north ground E                     653  0%
+    gulch rim/other over pit            25  0%
+    rope bridge N                       18  0%
+    town backs W                       325  0%
+    town backs E                       318  0%
+    main street W                      254  0%
+    main street E                      241  0%
+    trestle                             51  0%
+    south ground W                     652  0%
+    south ground E                     710  0%
+    rope bridge S                       18  0%
+    indoors E                          157  0%
+    indoors W                          150  0%
+    falls rock (N)                      65  0%
+    other high E                        50  0%
+    mesa walk NW                       155  0%
+    other high W                        48  0%
+    windmill                            15  0%
+    claim lookout                       15  0%
+    street roofs/balconies W           126  0%
+    street roofs/balconies E           125  0%
+    mesa walk SE                       154  0%
+    mill rock (S)                       65  0%
+  where the unvisited squares are: (-91, 0, -70) x9 (94, 0, -67) x6 (95, 0, 44) x5 (-95, 0, 66) x4 (94, 0, 67) x4 (36, -4, -65) x2 (-90, 0, -41) x2 (-7, -4, 61) x1 (91, 0, -49) x1 (87, 0, -29) x1 (93, 0, -21) x1 (-91, 0, 42) x1 (-92, 0, 51) x1 (90, 0, 57) x1 (-81, 0, -31) x1 (81, 0, 31) x1
+  time against area, all modes (1.0 = its fair share of the walkable ground):
+    home                             area  19.4%  time   7.1%  ratio 0.37
+    south ground                     area  19.1%  time   7.8%  ratio 0.41
+    north ground                     area  18.8%  time   7.8%  ratio 0.41
+    town backs                       area   8.8%  time  10.4%  ratio 1.18
+    gulch floor                      area   8.2%  time   4.4%  ratio 0.54
+    main street                      area   6.3%  time  43.9%  ratio 6.92
+    mesa walk                        area   4.6%  time   1.1%  ratio 0.25
+    street roofs/balconies           area   4.0%  time   2.7%  ratio 0.67
+    indoors                          area   3.6%  time   2.5%  ratio 0.68
+    tunnels                          area   1.8%  time   0.3%  ratio 0.17
+    other high                       area   1.3%  time   0.4%  ratio 0.33
+    mill rock                        area   0.8%  time   0.3%  ratio 0.31
+    falls rock                       area   0.8%  time   0.3%  ratio 0.32
+    trestle                          area   0.7%  time   9.5%  ratio 13.64
+    cavern W (wheel pit)             area   0.3%  time   0.0%  ratio 0.06
+    rope bridge                      area   0.3%  time   1.0%  ratio 2.78
+    cavern E (hoard)                 area   0.3%  time   0.0%  ratio 0.06
+    gulch rim/other over pit         area   0.3%  time   0.5%  ratio 1.65
+    claim lookout                    area   0.2%  time   0.0%  ratio 0.17
+    windmill                         area   0.2%  time   0.0%  ratio 0.17
+    bell tower                       area   0.0%  time   0.0%  ratio 0.41
+    water tower                      area   0.0%  time   0.0%  ratio 0.37

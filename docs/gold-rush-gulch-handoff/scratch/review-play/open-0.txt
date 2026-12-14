@@ -1,0 +1,46 @@
+Old Town (126 x 112): 3377 places on a 2 m grid; pairs in sight 1155061 of 5700376 = 20.3%
+  share of the map a place sees: mean 20.3%, median 19.6%, 90th centile 35.2%, most 55.8%
+  pairs in sight by distance: <15 m 15.2%, 15-36 31.5%, 36-60 26.8%, 60-90 19.3%, 90-117 6.8%, >117 (past a Rifle's reach) 0.4%
+  mean area in sight further than 60 m, from a place: 725 m2 of 13508
+  lines over 100 m: 40428; longest:
+    138.1 m (58, 1.0, -46) to (-56, 2.0, 32)
+    137.5 m (40, 0.0, -54) to (-52, 5.8, 48)
+    137.4 m (54, 3.0, -40) to (-48, 1.0, 52)
+    135.4 m (-56, 2.0, -40) to (56, 2.0, 36)
+    133.3 m (62, 0.0, -10) to (-56, 1.0, 52)
+    130.7 m (58, 1.0, -26) to (-56, 2.0, 38)
+    130.0 m (52, 1.0, -52) to (-60, 0.5, 14)
+    128.6 m (62, 0.0, -22) to (-62, 0.0, 12)
+    127.9 m (-60, 0.5, -24) to (54, 2.5, 34)
+    127.7 m (62, 0.0, -26) to (-42, 2.5, 48)
+    127.6 m (42, 1.0, -52) to (-54, 3.0, 32)
+    127.4 m (-40, 0.0, -54) to (54, 3.0, 32)
+  places that see most:
+    (0, 5.5, 0) sees 55.8% (height over the land 5.5)
+    (22, 3.5, 20) sees 55.7% (height over the land 0.0)
+    (-22, 3.5, -20) sees 55.6% (height over the land 1.0)
+    (38, 7.0, -34) sees 49.8% (height over the land 6.0)
+    (40, 4.0, 22) sees 49.4% (height over the land 0.5)
+    (-40, 4.0, -22) sees 49.0% (height over the land 0.5)
+    (36, 3.0, -22) sees 47.0% (height over the land 0.0)
+    (-34, 3.0, 24) sees 45.8% (height over the land 0.5)
+    (-50, 3.0, 2) sees 45.2% (height over the land 0.5)
+    (-38, 4.5, 36) sees 44.6% (height over the land 3.0)
+    (-46, 3.5, 26) sees 43.5% (height over the land 0.5)
+    (34, 1.5, 10) sees 41.6% (height over the land 0.5)
+  red's way out (53 places): seen from, m2 by distance: <25 m 716, 25-60 1296, 60-90 792, 90-117 552, >117 92; of that on the other side's half: 0, 0, 92, 352, 92; farthest 130.2 m from (54, 3.0, 32)
+    over 40 m off and sees 83% of it: (52, 5.8, -48), 100 m away
+    over 40 m off and sees 74% of it: (38, 2.5, -48), 86 m away
+    over 40 m off and sees 43% of it: (-6, 0.0, -44), 42 m away
+    over 40 m off and sees 34% of it: (8, 0.5, -44), 56 m away
+    over 40 m off and sees 32% of it: (22, 1.0, -44), 70 m away
+    over 40 m off and sees 23% of it: (-18, 2.5, -22), 40 m away
+  blue's way out (53 places): seen from, m2 by distance: <25 m 716, 25-60 1228, 60-90 808, 90-117 584, >117 96; of that on the other side's half: 0, 0, 80, 380, 96; farthest 130.2 m from (-54, 3.0, -32)
+    over 40 m off and sees 83% of it: (-52, 5.8, 48), 100 m away
+    over 40 m off and sees 74% of it: (-38, 2.5, 48), 86 m away
+    over 40 m off and sees 43% of it: (6, 0.0, 44), 42 m away
+    over 40 m off and sees 34% of it: (-14, 0.5, 44), 62 m away
+    over 40 m off and sees 30% of it: (-4, 0.0, 54), 52 m away
+    over 40 m off and sees 26% of it: (-24, 0.0, 54), 72 m away
+  the hill (9 places): a place on it sees 54.3% of the map on average
+  free-for-all spawns (16): each sees 4.5% to 36.0% of the map, mean 17.8%

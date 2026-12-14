@@ -1,0 +1,16 @@
+import { worldOf, MAPS } from '/Users/lukebouch/.t3/worktrees/games/t3-6df4333a-e9bc95fd5e4a8f64/games/paintball/maps/index.ts';
+const id = +(process.argv[2] ?? 9);
+const w = worldOf(id);
+console.log(w.name, w.w, w.d, 'ceiling', w.ceiling);
+console.log('zone', w.zone);
+console.log('bases', w.bases);
+console.log('stands', w.stands);
+console.log('spawns', w.spawns.map(s => `${s.side}:${s.x},${s.y},${s.z}`).join(' '));
+console.log('scattered', w.scattered.length, w.scattered.map(s => `${s.x},${s.y.toFixed(1)},${s.z}`).join(' '));
+console.log('ladders', w.ladders.map(l => `(${((l.x0+l.x1)/2).toFixed(1)},${((l.z0+l.z1)/2).toFixed(1)}) y ${l.y0.toFixed(1)}..${l.y1.toFixed(1)} n ${l.nx},${l.nz}`).join('\n  '));
+console.log('lifts', w.lifts);
+console.log('robots', MAPS[id].level.robots, 'pieces', MAPS[id].level.pieces.length);
+const kinds = new Map<string, number>();
+for (const p of MAPS[id].level.pieces) kinds.set(p.piece, (kinds.get(p.piece) ?? 0) + 1);
+console.log([...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+console.log('palette', w.palette);

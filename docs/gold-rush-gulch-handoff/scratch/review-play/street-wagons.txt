@@ -1,0 +1,8 @@
+Capture the Hill  as built, 8p             n=80  wins 42:38  splats/match 68.1; distance median 33.3 m, 90th 56.5, over 60 m 7.7%; hill red 25% blue 23% empty 51%, changes 4.1; hold mean 7.2 s, longest 121 s; hill splats from a median 35 m
+Capture the Hill  street wagons (F), 8p    n=240  wins 111:126  splats/match 72.7; distance median 27.2 m, 90th 40.6, over 60 m 1.1%; hill red 29% blue 32% empty 38%, changes 5.5; hold mean 8.9 s, longest 259 s; hill splats from a median 28 m
+Capture the Hill  street wagons (F), 8p, first 80 n=80  wins 30:50  splats/match 71.8; distance median 27.2 m, 90th 40.1, over 60 m 1.0%; hill red 27% blue 36% empty 37%, changes 5.2; hold mean 9.3 s, longest 159 s; hill splats from a median 28 m
+Capture the Hill  as built, 8p, 380 matches n=380  wins 179:200  splats/match 67.8; distance median 33.9 m, 90th 58.0, over 60 m 8.7%; hill red 23% blue 26% empty 52%, changes 4.4; hold mean 7.1 s, longest 213 s; hill splats from a median 34 m
+Capture the Hill  as built, 16p            n=24  wins 15:9  splats/match 124.8; distance median 36.3 m, 90th 66.3, over 60 m 14.6%; hill red 22% blue 14% empty 63%, changes 4.4; hold mean 4.4 s, longest 167 s; hill splats from a median 32 m
+Capture the Hill  street wagons (F), 16p   n=24  wins 13:11  splats/match 144.8; distance median 28.2 m, 90th 45.3, over 60 m 2.2%; hill red 31% blue 27% empty 42%, changes 5.0; hold mean 7.5 s, longest 209 s; hill splats from a median 29 m
+Team Battle       as built, 8p             n=80  wins 46:34  splats/match 59.0; distance median 24.6 m, 90th 46.2, over 60 m 4.1%
+Team Battle       street wagons (F), 8p    n=80  wins 43:37  splats/match 57.5; distance median 21.5 m, 90th 40.2, over 60 m 2.4%

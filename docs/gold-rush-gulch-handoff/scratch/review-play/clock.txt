@@ -1,0 +1,12 @@
+-5.3 reached                  55 nodes; x -1.5 .. 1.5 z -6 .. 6
+-4.9 reached                  68 nodes; x -2.5 .. 2.5 z -6 .. 6
+-4.5 reached                  64 nodes; x -3.5 .. 3.5 z -6 .. 6
+-4.2 reached                  84 nodes; x -3 .. 3 z -4 .. 4
+-4.0 reached                 688 nodes; x -9.5 .. 9.5 z -6 .. 6
+0.0 reached                  878 nodes; x -11 .. 11 z -6 .. 6
+1.0 reached off               82 nodes; x -10 .. 10 z -5 .. 5
+5.8 not reached off           25 nodes; x -1 .. 1 z -1 .. 1
+boxes over the deck within 3 m of the middle, above 1.2 m:
+  -0.40 0.00 -0.40 0.40 4.20 0.40 #f7f1e3  off
+  -0.80 4.20 -0.80 0.80 5.80 0.80 #f7f1e3  off
+zone {"x":0,"y":0,"z":0,"w":8,"d":8,"h":2.5}

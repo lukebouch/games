@@ -1,0 +1,291 @@
+
+=== Gold Rush Gulch, 8 players
+Team Battle: n=80, 300 s long; red wins 46, blue 34, drawn 0 (red 57% of decided, 95% noise +-11); mean score 30.4 to 28.5, margin red-blue 1.91 +-2.84; median |margin| 8.0
+   splats 59.0 a match, 11.8 a minute, 1.47 a player-minute; first sight 5.9 s, first hit 13.5 s, first splat 13.5 s (median)
+   life 25.9 s median; out within 5 s of coming in 1%, within 3 s of the shield going 1%; splat distance median 25.2 m, 90th centile 46.7 m, over 60 m 4%
+   coming in: 4651 times; in sight of someone on the other side 0%; nearest of them median 88.6 m, under 18 m 0%
+   time by layer: tunnel 1.2%, pit 3.8%, ground 74.0%, indoor 10.4%, up 10.6%
+   stood 5 s or more in one place, not holding a spot or fighting: 38.8 times a match, 8.54% of player time; of those while meaning to go somewhere 31.1 a match; longest 9 s
+Free-for-All: n=80, 302 s long; top score 19.9, second 16.5, last 6.4
+   splats 99.9 a match, 19.8 a minute, 2.48 a player-minute; first sight 0.5 s, first hit 5.5 s, first splat 5.5 s (median)
+   life 13.3 s median; out within 5 s of coming in 8%, within 3 s of the shield going 20%; splat distance median 17.1 m, 90th centile 33.6 m, over 60 m 1%
+   coming in: 7813 times; in sight of someone on the other side 0%; nearest of them median 25.4 m, under 18 m 9%
+   time by layer: tunnel 3.7%, pit 10.8%, ground 67.4%, indoor 6.2%, up 11.9%
+   stood 5 s or more in one place, not holding a spot or fighting: 34.5 times a match, 7.52% of player time; of those while meaning to go somewhere 28.0 a match; longest 8 s
+Capture the Hill: n=80, 300 s long; red wins 42, blue 38, drawn 0 (red 53% of decided, 95% noise +-11); mean score 75.9 to 69.8, margin red-blue 6.08 +-23.52; median |margin| 75.0
+   splats 68.1 a match, 13.6 a minute, 1.70 a player-minute; first sight 5.1 s, first hit 13.1 s, first splat 13.1 s (median)
+   life 21.2 s median; out within 5 s of coming in 0%, within 3 s of the shield going 1%; splat distance median 34.2 m, 90th centile 57.3 m, over 60 m 8%
+   coming in: 5357 times; in sight of someone on the other side 0%; nearest of them median 93.1 m, under 18 m 0%
+   hill: red 25%, blue 23%, contested 0.0%, empty 51%; changes hands 4.1 a match; a hold lasts 2.8 s median, 7.2 mean, longest 121 s; splats on the hill 12%
+   time by layer: tunnel 0.1%, pit 0.5%, ground 84.5%, indoor 14.7%, up 0.3%
+   stood 5 s or more in one place, not holding a spot or fighting: 44.5 times a match, 9.83% of player time; of those while meaning to go somewhere 33.2 a match; longest 8 s
+King of the Hill: n=80, 300 s long; top score 24.3, second 15.9, last 0.3
+   splats 129.8 a match, 25.9 a minute, 3.24 a player-minute; first sight 0.4 s, first hit 5.3 s, first splat 5.3 s (median)
+   life 11.5 s median; out within 5 s of coming in 6%, within 3 s of the shield going 15%; splat distance median 17.3 m, 90th centile 31.8 m, over 60 m 1%
+   coming in: 10216 times; in sight of someone on the other side 0%; nearest of them median 25.9 m, under 18 m 10%
+   hill: held 25%, contested 0.3%, empty 75%; changes hands 13.8 a match; a hold lasts 2.2 s median, 3.3 mean, longest 56 s; splats on the hill 7%
+   time by layer: tunnel 3.1%, pit 15.0%, ground 75.4%, indoor 6.4%, up 0.2%
+   stood 5 s or more in one place, not holding a spot or fighting: 16.7 times a match, 3.69% of player time; of those while meaning to go somewhere 13.0 a match; longest 8 s
+Capture the Flag: n=80, 302 s long; red wins 25, blue 19, drawn 36 (red 57% of decided, 95% noise +-15); mean score 0.5 to 0.3, margin red-blue 0.13 +-0.20; median |margin| 1.0
+   splats 51.2 a match, 10.2 a minute, 1.27 a player-minute; first sight 13.9 s, first hit 21.5 s, first splat 21.5 s (median)
+   life 30.8 s median; out within 5 s of coming in 6%, within 3 s of the shield going 7%; splat distance median 14.8 m, 90th centile 30.5 m, over 60 m 1%
+   coming in: 4011 times; in sight of someone on the other side 0%; nearest of them median 75.6 m, under 18 m 4%
+   flags: taken 5.5 a match, captured 0.78 a match (red 36, blue 26), matches with none 31 of 80; 18% of flags taken off the stand get home; a capture takes 31.1 s median from the take; first capture at 112.5 s median
+   time by layer: tunnel 0.2%, pit 2.3%, ground 89.4%, indoor 6.4%, up 1.7%
+   stood 5 s or more in one place, not holding a spot or fighting: 47.6 times a match, 10.89% of player time; of those while meaning to go somewhere 39.8 a match; longest 16 s
+Elimination: n=80, 55 s long; red wins 44, blue 36, drawn 0 (red 55% of decided, 95% noise +-11); mean score 1.3 to 0.9, margin red-blue 0.34 +-0.53; median |margin| 2.0
+   splats 5.8 a match, 6.3 a minute, 0.78 a player-minute; first sight 5.9 s, first hit 14.2 s, first splat 14.2 s (median)
+   life 24.0 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 28.5 m, 90th centile 50.4 m, over 60 m 6%
+   ring: 0 outs from the ring of 461 (0%); match lengths s: min 23, median 47, max 248
+   time by layer: tunnel 1.3%, pit 3.9%, ground 72.3%, indoor 13.6%, up 8.8%
+   stood 5 s or more in one place, not holding a spot or fighting: 4.7 times a match, 5.68% of player time; of those while meaning to go somewhere 3.9 a match; longest 8 s
+Last One Standing: n=80, 81 s long; top score 2.7, second 1.5, last 0.0
+   splats 7.0 a match, 5.2 a minute, 0.65 a player-minute; first sight 0.6 s, first hit 5.5 s, first splat 5.5 s (median)
+   life 13.4 s median; out within 5 s of coming in 1%, within 3 s of the shield going 30%; splat distance median 20.2 m, 90th centile 36.7 m, over 60 m 1%
+   ring: 0 outs from the ring of 560 (0%); match lengths s: min 19, median 69, max 252
+   time by layer: tunnel 3.4%, pit 8.4%, ground 70.6%, indoor 5.1%, up 12.6%
+   stood 5 s or more in one place, not holding a spot or fighting: 5.1 times a match, 4.14% of player time; of those while meaning to go somewhere 4.5 a match; longest 7 s
+
+=== Pirate Cove, 8 players
+Team Battle: n=40, 300 s long; red wins 21, blue 19, drawn 0 (red 53% of decided, 95% noise +-15); mean score 33.8 to 34.4, margin red-blue -0.63 +-4.53; median |margin| 10.0
+   splats 68.2 a match, 13.6 a minute, 1.71 a player-minute; first sight 6.7 s, first hit 12.0 s, first splat 12.0 s (median)
+   life 21.3 s median; out within 5 s of coming in 2%, within 3 s of the shield going 3%; splat distance median 26.8 m, 90th centile 44.5 m, over 60 m 2%
+   coming in: 2678 times; in sight of someone on the other side 0%; nearest of them median 79.5 m, under 18 m 0%
+   time by layer: tunnel 4.2%, pit 0.8%, ground 65.4%, indoor 1.1%, up 28.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 44.4 times a match, 9.77% of player time; of those while meaning to go somewhere 36.7 a match; longest 13 s
+Free-for-All: n=40, 301 s long; top score 24.6, second 20.9, last 7.5
+   splats 125.0 a match, 24.9 a minute, 3.12 a player-minute; first sight 0.4 s, first hit 5.2 s, first splat 5.2 s (median)
+   life 10.2 s median; out within 5 s of coming in 13%, within 3 s of the shield going 24%; splat distance median 17.7 m, 90th centile 31.6 m, over 60 m 0%
+   coming in: 4916 times; in sight of someone on the other side 0%; nearest of them median 22.5 m, under 18 m 7%
+   time by layer: tunnel 3.4%, pit 0.9%, ground 82.3%, indoor 2.0%, up 11.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 33.5 times a match, 7.34% of player time; of those while meaning to go somewhere 25.1 a match; longest 8 s
+Capture the Hill: n=40, 300 s long; red wins 23, blue 17, drawn 0 (red 57% of decided, 95% noise +-15); mean score 72.3 to 58.5, margin red-blue 13.82 +-31.70; median |margin| 94.0
+   splats 80.3 a match, 16.1 a minute, 2.01 a player-minute; first sight 6.7 s, first hit 10.7 s, first splat 10.7 s (median)
+   life 17.6 s median; out within 5 s of coming in 3%, within 3 s of the shield going 3%; splat distance median 29.1 m, 90th centile 47.6 m, over 60 m 3%
+   coming in: 3156 times; in sight of someone on the other side 0%; nearest of them median 77.3 m, under 18 m 0%
+   hill: red 24%, blue 20%, contested 0.0%, empty 56%; changes hands 3.4 a match; a hold lasts 2.5 s median, 4.8 mean, longest 54 s; splats on the hill 7%
+   time by layer: tunnel 0.0%, pit 0.1%, ground 52.8%, indoor 1.0%, up 46.0%
+   stood 5 s or more in one place, not holding a spot or fighting: 45.0 times a match, 9.90% of player time; of those while meaning to go somewhere 35.0 a match; longest 8 s
+King of the Hill: n=40, 301 s long; top score 27.7, second 18.1, last 0.1
+   splats 141.9 a match, 28.3 a minute, 3.54 a player-minute; first sight 0.4 s, first hit 5.3 s, first splat 5.3 s (median)
+   life 9.6 s median; out within 5 s of coming in 12%, within 3 s of the shield going 22%; splat distance median 18.1 m, 90th centile 30.8 m, over 60 m 0%
+   coming in: 5585 times; in sight of someone on the other side 0%; nearest of them median 22.5 m, under 18 m 8%
+   hill: held 26%, contested 0.0%, empty 74%; changes hands 11.2 a match; a hold lasts 2.9 s median, 3.9 mean, longest 26 s; splats on the hill 3%
+   time by layer: tunnel 0.0%, pit 0.2%, ground 79.1%, indoor 3.2%, up 17.6%
+   stood 5 s or more in one place, not holding a spot or fighting: 27.3 times a match, 6.03% of player time; of those while meaning to go somewhere 19.9 a match; longest 8 s
+Capture the Flag: n=40, 303 s long; red wins 15, blue 15, drawn 10 (red 50% of decided, 95% noise +-18); mean score 0.8 to 0.9, margin red-blue -0.13 +-0.49; median |margin| 1.0
+   splats 55.5 a match, 11.0 a minute, 1.37 a player-minute; first sight 8.7 s, first hit 19.9 s, first splat 19.9 s (median)
+   life 29.0 s median; out within 5 s of coming in 5%, within 3 s of the shield going 6%; splat distance median 20.2 m, 90th centile 36.2 m, over 60 m 1%
+   coming in: 2168 times; in sight of someone on the other side 0%; nearest of them median 72.5 m, under 18 m 1%
+   flags: taken 6.2 a match, captured 1.77 a match (red 33, blue 38), matches with none 5 of 40; 34% of flags taken off the stand get home; a capture takes 21.9 s median from the take; first capture at 122.9 s median
+   time by layer: tunnel 0.0%, pit 0.0%, ground 80.2%, indoor 1.6%, up 18.2%
+   stood 5 s or more in one place, not holding a spot or fighting: 45.6 times a match, 10.17% of player time; of those while meaning to go somewhere 37.0 a match; longest 16 s
+Elimination: n=40, 46 s long; red wins 23, blue 17, drawn 0 (red 57% of decided, 95% noise +-15); mean score 1.3 to 0.9, margin red-blue 0.45 +-0.74; median |margin| 2.0
+   splats 5.8 a match, 7.6 a minute, 0.95 a player-minute; first sight 6.3 s, first hit 12.2 s, first splat 12.2 s (median)
+   life 21.8 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 27.5 m, 90th centile 42.7 m, over 60 m 1%
+   ring: 0 outs from the ring of 232 (0%); match lengths s: min 22, median 39, max 107
+   time by layer: tunnel 4.2%, pit 0.7%, ground 65.8%, indoor 5.8%, up 23.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 3.9 times a match, 5.58% of player time; of those while meaning to go somewhere 3.4 a match; longest 8 s
+Last One Standing: n=40, 44 s long; top score 2.6, second 1.5, last 0.0
+   splats 7.0 a match, 9.6 a minute, 1.20 a player-minute; first sight 0.5 s, first hit 5.1 s, first splat 5.1 s (median)
+   life 8.6 s median; out within 5 s of coming in 5%, within 3 s of the shield going 44%; splat distance median 17.9 m, 90th centile 31.1 m, over 60 m 0%
+   ring: 0 outs from the ring of 280 (0%); match lengths s: min 13, median 41, max 95
+   time by layer: tunnel 5.0%, pit 1.0%, ground 77.7%, indoor 2.0%, up 14.3%
+   stood 5 s or more in one place, not holding a spot or fighting: 3.3 times a match, 4.85% of player time; of those while meaning to go somewhere 2.9 a match; longest 8 s
+
+=== Mill Creek, 8 players
+Team Battle: n=40, 300 s long; red wins 23, blue 17, drawn 0 (red 57% of decided, 95% noise +-15); mean score 27.3 to 26.0, margin red-blue 1.30 +-4.52; median |margin| 10.0
+   splats 53.4 a match, 10.7 a minute, 1.78 a player-minute; first sight 3.2 s, first hit 11.8 s, first splat 11.8 s (median)
+   life 20.3 s median; out within 5 s of coming in 3%, within 3 s of the shield going 4%; splat distance median 21.5 m, 90th centile 42.6 m, over 60 m 3%
+   coming in: 2094 times; in sight of someone on the other side 0%; nearest of them median 69.6 m, under 18 m 1%
+   time by layer: tunnel 6.4%, pit 0.8%, ground 75.5%, indoor 5.8%, up 11.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 31.6 times a match, 9.26% of player time; of those while meaning to go somewhere 24.8 a match; longest 9 s
+Free-for-All: n=40, 300 s long; top score 22.9, second 17.8, last 7.4
+   splats 85.3 a match, 17.1 a minute, 2.84 a player-minute; first sight 0.6 s, first hit 5.3 s, first splat 5.3 s (median)
+   life 11.5 s median; out within 5 s of coming in 11%, within 3 s of the shield going 24%; splat distance median 15.5 m, 90th centile 30.8 m, over 60 m 0%
+   coming in: 3347 times; in sight of someone on the other side 0%; nearest of them median 24.4 m, under 18 m 8%
+   time by layer: tunnel 6.5%, pit 0.8%, ground 79.1%, indoor 5.6%, up 7.9%
+   stood 5 s or more in one place, not holding a spot or fighting: 25.6 times a match, 7.43% of player time; of those while meaning to go somewhere 21.3 a match; longest 9 s
+Capture the Hill: n=40, 300 s long; red wins 9, blue 31, drawn 0 (red 23% of decided, 95% noise +-15); mean score 22.5 to 86.4, margin red-blue -63.90 +-23.71; median |margin| 69.0
+   splats 46.1 a match, 9.2 a minute, 1.54 a player-minute; first sight 3.4 s, first hit 16.0 s, first splat 16.0 s (median)
+   life 21.8 s median; out within 5 s of coming in 1%, within 3 s of the shield going 2%; splat distance median 36.6 m, 90th centile 59.8 m, over 60 m 10%
+   coming in: 1810 times; in sight of someone on the other side 0%; nearest of them median 85.7 m, under 18 m 0%
+   hill: red 8%, blue 29%, contested 0.0%, empty 63%; changes hands 1.9 a match; a hold lasts 2.4 s median, 5.3 mean, longest 62 s; splats on the hill 4%
+   time by layer: tunnel 0.1%, pit 0.0%, ground 60.9%, indoor 1.6%, up 37.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 42.8 times a match, 12.69% of player time; of those while meaning to go somewhere 32.3 a match; longest 9 s
+King of the Hill: n=40, 300 s long; top score 21.9, second 15.0, last 1.1
+   splats 93.8 a match, 18.7 a minute, 3.12 a player-minute; first sight 0.9 s, first hit 5.6 s, first splat 5.6 s (median)
+   life 11.2 s median; out within 5 s of coming in 10%, within 3 s of the shield going 23%; splat distance median 16.6 m, 90th centile 34.2 m, over 60 m 1%
+   coming in: 3689 times; in sight of someone on the other side 0%; nearest of them median 24.7 m, under 18 m 8%
+   hill: held 21%, contested 0.1%, empty 79%; changes hands 11.7 a match; a hold lasts 1.6 s median, 2.5 mean, longest 17 s; splats on the hill 3%
+   time by layer: tunnel 0.0%, pit 0.0%, ground 76.4%, indoor 2.3%, up 21.2%
+   stood 5 s or more in one place, not holding a spot or fighting: 19.8 times a match, 5.87% of player time; of those while meaning to go somewhere 15.6 a match; longest 9 s
+Capture the Flag: n=40, 304 s long; red wins 14, blue 21, drawn 5 (red 40% of decided, 95% noise +-17); mean score 1.1 to 1.5, margin red-blue -0.40 +-0.70; median |margin| 1.0
+   splats 55.6 a match, 11.0 a minute, 1.83 a player-minute; first sight 2.6 s, first hit 18.9 s, first splat 18.9 s (median)
+   life 21.4 s median; out within 5 s of coming in 6%, within 3 s of the shield going 7%; splat distance median 17.4 m, 90th centile 34.0 m, over 60 m 0%
+   coming in: 2177 times; in sight of someone on the other side 0%; nearest of them median 65.5 m, under 18 m 0%
+   flags: taken 9.1 a match, captured 2.60 a match (red 44, blue 60), matches with none 1 of 40; 35% of flags taken off the stand get home; a capture takes 21.1 s median from the take; first capture at 74.3 s median
+   time by layer: tunnel 0.0%, pit 0.0%, ground 93.7%, indoor 3.8%, up 2.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 16.9 times a match, 5.26% of player time; of those while meaning to go somewhere 11.9 a match; longest 16 s
+Elimination: n=40, 40 s long; red wins 20, blue 20, drawn 0 (red 50% of decided, 95% noise +-15); mean score 1.1 to 0.8, margin red-blue 0.30 +-0.64; median |margin| 2.0
+   splats 4.1 a match, 6.2 a minute, 1.03 a player-minute; first sight 2.9 s, first hit 14.1 s, first splat 14.1 s (median)
+   life 19.7 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 24.4 m, 90th centile 40.6 m, over 60 m 1%
+   ring: 0 outs from the ring of 164 (0%); match lengths s: min 14, median 31, max 240
+   time by layer: tunnel 6.3%, pit 0.6%, ground 75.3%, indoor 10.1%, up 7.7%
+   stood 5 s or more in one place, not holding a spot or fighting: 2.3 times a match, 5.04% of player time; of those while meaning to go somewhere 2.1 a match; longest 7 s
+Last One Standing: n=40, 41 s long; top score 2.3, second 1.4, last 0.0
+   splats 5.0 a match, 7.3 a minute, 1.22 a player-minute; first sight 0.5 s, first hit 5.4 s, first splat 5.4 s (median)
+   life 11.4 s median; out within 5 s of coming in 3%, within 3 s of the shield going 36%; splat distance median 19.0 m, 90th centile 33.9 m, over 60 m 2%
+   ring: 0 outs from the ring of 200 (0%); match lengths s: min 7, median 31, max 118
+   time by layer: tunnel 9.4%, pit 1.0%, ground 72.7%, indoor 4.4%, up 12.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 3.0 times a match, 6.50% of player time; of those while meaning to go somewhere 2.5 a match; longest 8 s
+
+=== Old Town, 8 players
+Team Battle: n=40, 301 s long; red wins 20, blue 20, drawn 0 (red 50% of decided, 95% noise +-15); mean score 25.9 to 27.3, margin red-blue -1.48 +-4.43; median |margin| 10.0
+   splats 53.2 a match, 10.6 a minute, 1.77 a player-minute; first sight 5.4 s, first hit 13.8 s, first splat 13.8 s (median)
+   life 20.7 s median; out within 5 s of coming in 2%, within 3 s of the shield going 3%; splat distance median 20.7 m, 90th centile 39.1 m, over 60 m 1%
+   coming in: 2082 times; in sight of someone on the other side 0%; nearest of them median 71.4 m, under 18 m 0%
+   time by layer: tunnel 4.6%, pit 0.9%, ground 77.8%, indoor 3.3%, up 13.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 32.1 times a match, 9.35% of player time; of those while meaning to go somewhere 25.6 a match; longest 9 s
+Free-for-All: n=40, 300 s long; top score 21.6, second 17.3, last 7.7
+   splats 85.1 a match, 17.0 a minute, 2.83 a player-minute; first sight 0.5 s, first hit 5.4 s, first splat 5.4 s (median)
+   life 11.5 s median; out within 5 s of coming in 11%, within 3 s of the shield going 23%; splat distance median 15.8 m, 90th centile 30.7 m, over 60 m 0%
+   coming in: 3350 times; in sight of someone on the other side 0%; nearest of them median 24.3 m, under 18 m 8%
+   time by layer: tunnel 4.9%, pit 1.1%, ground 81.6%, indoor 2.9%, up 9.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 26.5 times a match, 7.72% of player time; of those while meaning to go somewhere 21.3 a match; longest 9 s
+Capture the Hill: n=40, 300 s long; red wins 20, blue 20, drawn 0 (red 50% of decided, 95% noise +-15); mean score 64.3 to 64.2, margin red-blue 0.07 +-27.08; median |margin| 62.0
+   splats 55.8 a match, 11.2 a minute, 1.86 a player-minute; first sight 5.5 s, first hit 13.1 s, first splat 13.1 s (median)
+   life 19.5 s median; out within 5 s of coming in 2%, within 3 s of the shield going 2%; splat distance median 28.8 m, 90th centile 45.2 m, over 60 m 2%
+   coming in: 2199 times; in sight of someone on the other side 0%; nearest of them median 71.1 m, under 18 m 0%
+   hill: red 22%, blue 22%, contested 0.2%, empty 57%; changes hands 6.1 a match; a hold lasts 1.4 s median, 3.2 mean, longest 53 s; splats on the hill 11%
+   time by layer: tunnel 0.0%, pit 0.1%, ground 70.4%, indoor 1.4%, up 28.1%
+   stood 5 s or more in one place, not holding a spot or fighting: 33.7 times a match, 9.91% of player time; of those while meaning to go somewhere 24.7 a match; longest 8 s
+King of the Hill: n=40, 300 s long; top score 24.6, second 13.7, last 0.6
+   splats 97.6 a match, 19.5 a minute, 3.25 a player-minute; first sight 0.5 s, first hit 5.9 s, first splat 5.9 s (median)
+   life 11.1 s median; out within 5 s of coming in 8%, within 3 s of the shield going 17%; splat distance median 18.9 m, 90th centile 34.3 m, over 60 m 0%
+   coming in: 3839 times; in sight of someone on the other side 0%; nearest of them median 25.3 m, under 18 m 5%
+   hill: held 20%, contested 0.1%, empty 80%; changes hands 9.0 a match; a hold lasts 1.4 s median, 2.3 mean, longest 27 s; splats on the hill 4%
+   time by layer: tunnel 0.0%, pit 0.1%, ground 88.1%, indoor 1.3%, up 10.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 17.4 times a match, 5.15% of player time; of those while meaning to go somewhere 13.2 a match; longest 9 s
+Capture the Flag: n=40, 307 s long; red wins 18, blue 14, drawn 8 (red 56% of decided, 95% noise +-17); mean score 1.8 to 1.6, margin red-blue 0.17 +-0.90; median |margin| 2.0
+   splats 48.6 a match, 9.5 a minute, 1.59 a player-minute; first sight 4.9 s, first hit 18.5 s, first splat 18.5 s (median)
+   life 22.8 s median; out within 5 s of coming in 2%, within 3 s of the shield going 4%; splat distance median 16.8 m, 90th centile 32.7 m, over 60 m 0%
+   coming in: 1895 times; in sight of someone on the other side 0%; nearest of them median 68.9 m, under 18 m 0%
+   flags: taken 10.2 a match, captured 3.48 a match (red 73, blue 66), matches with none 1 of 40; 43% of flags taken off the stand get home; a capture takes 19.1 s median from the take; first capture at 84.9 s median
+   time by layer: tunnel 0.1%, pit 0.0%, ground 96.5%, indoor 2.7%, up 0.7%
+   stood 5 s or more in one place, not holding a spot or fighting: 23.9 times a match, 7.27% of player time; of those while meaning to go somewhere 16.3 a match; longest 15 s
+Elimination: n=40, 36 s long; red wins 18, blue 22, drawn 0 (red 45% of decided, 95% noise +-15); mean score 0.9 to 1.1, margin red-blue -0.13 +-0.66; median |margin| 2.0
+   splats 4.0 a match, 6.6 a minute, 1.10 a player-minute; first sight 5.3 s, first hit 13.6 s, first splat 13.6 s (median)
+   life 19.2 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 22.2 m, 90th centile 35.6 m, over 60 m 0%
+   ring: 0 outs from the ring of 161 (0%); match lengths s: min 18, median 29, max 130
+   time by layer: tunnel 5.8%, pit 0.9%, ground 75.3%, indoor 10.3%, up 7.7%
+   stood 5 s or more in one place, not holding a spot or fighting: 2.9 times a match, 6.83% of player time; of those while meaning to go somewhere 2.4 a match; longest 7 s
+Last One Standing: n=40, 37 s long; top score 2.3, second 1.2, last 0.0
+   splats 5.0 a match, 8.1 a minute, 1.35 a player-minute; first sight 0.4 s, first hit 5.3 s, first splat 5.3 s (median)
+   life 9.6 s median; out within 5 s of coming in 1%, within 3 s of the shield going 42%; splat distance median 17.5 m, 90th centile 31.5 m, over 60 m 0%
+   ring: 0 outs from the ring of 200 (0%); match lengths s: min 12, median 32, max 108
+   time by layer: tunnel 8.3%, pit 1.0%, ground 81.0%, indoor 2.2%, up 7.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 2.1 times a match, 5.00% of player time; of those while meaning to go somewhere 1.7 a match; longest 7 s
+
+=== Gold Rush Gulch, 16 players
+Team Battle: n=24, 300 s long; red wins 15, blue 9, drawn 0 (red 63% of decided, 95% noise +-20); mean score 63.4 to 58.9, margin red-blue 4.50 +-8.52; median |margin| 12.0
+   splats 122.3 a match, 24.4 a minute, 1.53 a player-minute; first sight 5.8 s, first hit 13.4 s, first splat 13.4 s (median)
+   life 24.8 s median; out within 5 s of coming in 0%, within 3 s of the shield going 1%; splat distance median 27.9 m, 90th centile 56.0 m, over 60 m 8%
+   coming in: 2888 times; in sight of someone on the other side 0%; nearest of them median 88.8 m, under 18 m 0%
+   time by layer: tunnel 1.0%, pit 3.2%, ground 75.0%, indoor 11.2%, up 9.6%
+   stood 5 s or more in one place, not holding a spot or fighting: 76.4 times a match, 8.45% of player time; of those while meaning to go somewhere 58.9 a match; longest 8 s
+Capture the Hill: n=24, 300 s long; red wins 15, blue 9, drawn 0 (red 63% of decided, 95% noise +-20); mean score 67.0 to 42.7, margin red-blue 24.29 +-38.68; median |margin| 43.0
+   splats 124.8 a match, 25.0 a minute, 1.56 a player-minute; first sight 4.9 s, first hit 11.9 s, first splat 11.9 s (median)
+   life 24.3 s median; out within 5 s of coming in 0%, within 3 s of the shield going 1%; splat distance median 37.4 m, 90th centile 67.0 m, over 60 m 15%
+   coming in: 2953 times; in sight of someone on the other side 0%; nearest of them median 95.7 m, under 18 m 0%
+   hill: red 22%, blue 14%, contested 0.0%, empty 63%; changes hands 4.4 a match; a hold lasts 1.7 s median, 4.4 mean, longest 167 s; splats on the hill 10%
+   time by layer: tunnel 0.1%, pit 0.7%, ground 80.8%, indoor 18.0%, up 0.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 94.9 times a match, 10.46% of player time; of those while meaning to go somewhere 67.6 a match; longest 8 s
+Capture the Flag: n=24, 302 s long; red wins 2, blue 2, drawn 20 (red 50% of decided, 95% noise +-49); mean score 0.1 to 0.1, margin red-blue 0.00 +-0.17; median |margin| 0.0
+   splats 109.3 a match, 21.7 a minute, 1.36 a player-minute; first sight 9.0 s, first hit 19.4 s, first splat 19.4 s (median)
+   life 27.2 s median; out within 5 s of coming in 4%, within 3 s of the shield going 5%; splat distance median 20.1 m, 90th centile 37.1 m, over 60 m 1%
+   coming in: 2573 times; in sight of someone on the other side 0%; nearest of them median 74.0 m, under 18 m 2%
+   flags: taken 2.8 a match, captured 0.17 a match (red 2, blue 2), matches with none 20 of 24; 8% of flags taken off the stand get home; a capture takes 32.7 s median from the take; first capture at 291.1 s median
+   time by layer: tunnel 0.3%, pit 2.1%, ground 89.1%, indoor 7.0%, up 1.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 104.0 times a match, 11.59% of player time; of those while meaning to go somewhere 86.1 a match; longest 16 s
+Elimination: n=24, 64 s long; red wins 11, blue 13, drawn 0 (red 46% of decided, 95% noise +-20); mean score 1.5 to 1.6, margin red-blue -0.17 +-1.48; median |margin| 3.0
+   splats 12.9 a match, 12.2 a minute, 0.76 a player-minute; first sight 5.8 s, first hit 13.9 s, first splat 13.9 s (median)
+   life 26.3 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 28.2 m, 90th centile 50.8 m, over 60 m 6%
+   ring: 0 outs from the ring of 310 (0%); match lengths s: min 32, median 61, max 133
+   time by layer: tunnel 0.6%, pit 3.4%, ground 72.6%, indoor 16.9%, up 6.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 9.7 times a match, 5.00% of player time; of those while meaning to go somewhere 8.2 a match; longest 8 s
+
+=== Pirate Cove, 16 players
+Team Battle: n=24, 300 s long; red wins 12, blue 12, drawn 0 (red 50% of decided, 95% noise +-20); mean score 68.3 to 68.7, margin red-blue -0.38 +-8.12; median |margin| 16.0
+   splats 137.0 a match, 27.4 a minute, 1.71 a player-minute; first sight 5.9 s, first hit 11.0 s, first splat 11.0 s (median)
+   life 22.9 s median; out within 5 s of coming in 2%, within 3 s of the shield going 2%; splat distance median 28.7 m, 90th centile 47.4 m, over 60 m 4%
+   coming in: 3235 times; in sight of someone on the other side 0%; nearest of them median 79.0 m, under 18 m 0%
+   time by layer: tunnel 3.4%, pit 0.8%, ground 68.7%, indoor 1.3%, up 25.9%
+   stood 5 s or more in one place, not holding a spot or fighting: 78.3 times a match, 8.58% of player time; of those while meaning to go somewhere 60.2 a match; longest 9 s
+Capture the Hill: n=24, 300 s long; red wins 13, blue 11, drawn 0 (red 54% of decided, 95% noise +-20); mean score 64.4 to 69.9, margin red-blue -5.50 +-46.85; median |margin| 112.0
+   splats 145.4 a match, 29.1 a minute, 1.82 a player-minute; first sight 7.0 s, first hit 10.5 s, first splat 10.5 s (median)
+   life 20.6 s median; out within 5 s of coming in 2%, within 3 s of the shield going 3%; splat distance median 31.6 m, 90th centile 53.3 m, over 60 m 5%
+   coming in: 3433 times; in sight of someone on the other side 0%; nearest of them median 76.5 m, under 18 m 0%
+   hill: red 22%, blue 23%, contested 0.0%, empty 55%; changes hands 1.8 a match; a hold lasts 1.4 s median, 3.1 mean, longest 42 s; splats on the hill 4%
+   time by layer: tunnel 0.1%, pit 0.1%, ground 57.1%, indoor 1.4%, up 41.3%
+   stood 5 s or more in one place, not holding a spot or fighting: 82.9 times a match, 9.13% of player time; of those while meaning to go somewhere 59.9 a match; longest 8 s
+Capture the Flag: n=24, 300 s long; red wins 3, blue 1, drawn 20 (red 75% of decided, 95% noise +-49); mean score 0.3 to 0.1, margin red-blue 0.13 +-0.21; median |margin| 0.0
+   splats 117.0 a match, 23.4 a minute, 1.46 a player-minute; first sight 6.8 s, first hit 19.2 s, first splat 19.2 s (median)
+   life 26.9 s median; out within 5 s of coming in 3%, within 3 s of the shield going 4%; splat distance median 22.6 m, 90th centile 40.0 m, over 60 m 2%
+   coming in: 2769 times; in sight of someone on the other side 0%; nearest of them median 70.6 m, under 18 m 1%
+   flags: taken 3.5 a match, captured 0.38 a match (red 6, blue 3), matches with none 18 of 24; 14% of flags taken off the stand get home; a capture takes 24.6 s median from the take; first capture at 89.3 s median
+   time by layer: tunnel 0.0%, pit 0.1%, ground 85.3%, indoor 1.6%, up 13.0%
+   stood 5 s or more in one place, not holding a spot or fighting: 96.4 times a match, 10.75% of player time; of those while meaning to go somewhere 76.5 a match; longest 18 s
+Elimination: n=24, 49 s long; red wins 10, blue 14, drawn 0 (red 42% of decided, 95% noise +-20); mean score 1.4 to 2.0, margin red-blue -0.67 +-1.61; median |margin| 3.0
+   splats 12.6 a match, 15.4 a minute, 0.96 a player-minute; first sight 5.9 s, first hit 11.6 s, first splat 11.6 s (median)
+   life 22.2 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 30.0 m, 90th centile 44.8 m, over 60 m 0%
+   ring: 0 outs from the ring of 302 (0%); match lengths s: min 28, median 47, max 98
+   time by layer: tunnel 4.0%, pit 0.6%, ground 60.9%, indoor 7.8%, up 26.7%
+   stood 5 s or more in one place, not holding a spot or fighting: 8.3 times a match, 5.59% of player time; of those while meaning to go somewhere 7.1 a match; longest 8 s
+
+=== Gold Rush Gulch, 8 players, night
+Team Battle: n=16, 300 s long; red wins 6, blue 10, drawn 0 (red 38% of decided, 95% noise +-25); mean score 30.4 to 30.8, margin red-blue -0.44 +-6.30; median |margin| 12.0
+   splats 61.2 a match, 12.2 a minute, 1.53 a player-minute; first sight 5.9 s, first hit 15.1 s, first splat 15.1 s (median)
+   life 24.7 s median; out within 5 s of coming in 1%, within 3 s of the shield going 1%; splat distance median 24.5 m, 90th centile 47.7 m, over 60 m 4%
+   coming in: 960 times; in sight of someone on the other side 0%; nearest of them median 89.4 m, under 18 m 0%
+   time by layer: tunnel 1.1%, pit 4.2%, ground 73.4%, indoor 11.0%, up 10.4%
+   stood 5 s or more in one place, not holding a spot or fighting: 35.5 times a match, 7.81% of player time; of those while meaning to go somewhere 29.9 a match; longest 8 s
+Free-for-All: n=16, 300 s long; top score 19.6, second 16.8, last 5.6
+   splats 99.8 a match, 20.0 a minute, 2.49 a player-minute; first sight 0.7 s, first hit 5.4 s, first splat 5.4 s (median)
+   life 13.2 s median; out within 5 s of coming in 8%, within 3 s of the shield going 20%; splat distance median 17.3 m, 90th centile 34.1 m, over 60 m 1%
+   coming in: 1569 times; in sight of someone on the other side 0%; nearest of them median 25.4 m, under 18 m 11%
+   time by layer: tunnel 3.3%, pit 10.8%, ground 66.8%, indoor 6.2%, up 12.9%
+   stood 5 s or more in one place, not holding a spot or fighting: 36.0 times a match, 7.94% of player time; of those while meaning to go somewhere 28.9 a match; longest 8 s
+Capture the Hill: n=16, 304 s long; red wins 12, blue 4, drawn 0 (red 75% of decided, 95% noise +-25); mean score 100.4 to 43.8, margin red-blue 56.69 +-33.81; median |margin| 62.0
+   splats 67.5 a match, 13.3 a minute, 1.67 a player-minute; first sight 5.1 s, first hit 11.9 s, first splat 11.9 s (median)
+   life 22.3 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 36.9 m, 90th centile 59.9 m, over 60 m 10%
+   coming in: 1059 times; in sight of someone on the other side 0%; nearest of them median 94.2 m, under 18 m 0%
+   hill: red 33%, blue 15%, contested 0.0%, empty 52%; changes hands 4.6 a match; a hold lasts 3.4 s median, 7.4 mean, longest 179 s; splats on the hill 13%
+   time by layer: tunnel 0.1%, pit 0.4%, ground 84.0%, indoor 15.3%, up 0.3%
+   stood 5 s or more in one place, not holding a spot or fighting: 53.5 times a match, 11.70% of player time; of those while meaning to go somewhere 38.2 a match; longest 9 s
+King of the Hill: n=16, 300 s long; top score 21.6, second 13.9, last 0.1
+   splats 131.2 a match, 26.2 a minute, 3.28 a player-minute; first sight 0.4 s, first hit 6.0 s, first splat 6.0 s (median)
+   life 11.4 s median; out within 5 s of coming in 7%, within 3 s of the shield going 15%; splat distance median 17.5 m, 90th centile 31.3 m, over 60 m 1%
+   coming in: 2064 times; in sight of someone on the other side 0%; nearest of them median 25.8 m, under 18 m 10%
+   hill: held 22%, contested 0.2%, empty 78%; changes hands 12.5 a match; a hold lasts 1.8 s median, 2.7 mean, longest 17 s; splats on the hill 6%
+   time by layer: tunnel 3.1%, pit 15.1%, ground 75.2%, indoor 6.5%, up 0.1%
+   stood 5 s or more in one place, not holding a spot or fighting: 15.4 times a match, 3.41% of player time; of those while meaning to go somewhere 12.1 a match; longest 8 s
+Capture the Flag: n=16, 301 s long; red wins 5, blue 4, drawn 7 (red 56% of decided, 95% noise +-33); mean score 0.6 to 0.5, margin red-blue 0.06 +-0.61; median |margin| 1.0
+   splats 50.7 a match, 10.1 a minute, 1.26 a player-minute; first sight 17.8 s, first hit 22.9 s, first splat 22.9 s (median)
+   life 30.3 s median; out within 5 s of coming in 9%, within 3 s of the shield going 10%; splat distance median 15.0 m, 90th centile 30.6 m, over 60 m 0%
+   coming in: 800 times; in sight of someone on the other side 0%; nearest of them median 73.6 m, under 18 m 5%
+   flags: taken 5.3 a match, captured 1.06 a match (red 9, blue 8), matches with none 5 of 16; 26% of flags taken off the stand get home; a capture takes 29.1 s median from the take; first capture at 113.2 s median
+   time by layer: tunnel 0.2%, pit 2.0%, ground 89.2%, indoor 6.8%, up 1.9%
+   stood 5 s or more in one place, not holding a spot or fighting: 49.3 times a match, 11.27% of player time; of those while meaning to go somewhere 41.1 a match; longest 16 s
+Elimination: n=16, 49 s long; red wins 10, blue 6, drawn 0 (red 63% of decided, 95% noise +-25); mean score 1.4 to 0.8, margin red-blue 0.63 +-1.19; median |margin| 2.0
+   splats 5.8 a match, 7.1 a minute, 0.88 a player-minute; first sight 5.9 s, first hit 13.8 s, first splat 13.8 s (median)
+   life 24.4 s median; out within 5 s of coming in 0%, within 3 s of the shield going 0%; splat distance median 25.6 m, 90th centile 42.2 m, over 60 m 5%
+   ring: 0 outs from the ring of 92 (0%); match lengths s: min 24, median 44, max 99
+   time by layer: tunnel 1.4%, pit 3.2%, ground 69.8%, indoor 15.0%, up 10.5%
+   stood 5 s or more in one place, not holding a spot or fighting: 3.1 times a match, 4.13% of player time; of those while meaning to go somewhere 2.7 a match; longest 7 s
+Last One Standing: n=16, 112 s long; top score 2.8, second 1.6, last 0.0
+   splats 7.0 a match, 3.7 a minute, 0.47 a player-minute; first sight 0.4 s, first hit 5.4 s, first splat 5.4 s (median)
+   life 12.5 s median; out within 5 s of coming in 0%, within 3 s of the shield going 29%; splat distance median 15.0 m, 90th centile 36.0 m, over 60 m 1%
+   ring: 0 outs from the ring of 112 (0%); match lengths s: min 20, median 103, max 255
+   time by layer: tunnel 3.5%, pit 7.1%, ground 69.9%, indoor 5.8%, up 13.8%
+   stood 5 s or more in one place, not holding a spot or fighting: 5.1 times a match, 2.97% of player time; of those while meaning to go somewhere 4.7 a match; longest 6 s

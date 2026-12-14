@@ -1,0 +1,262 @@
+diff --git a/games/paintball/ambience.ts b/games/paintball/ambience.ts
+index c6ce45a..44a5e0a 100644
+--- a/games/paintball/ambience.ts
++++ b/games/paintball/ambience.ts
+@@ -13,48 +13,54 @@ const GAP: Record<Voice, readonly [number, number]> = { bell: [0.6, 0], piano: [
+ const LOUD: Record<Voice, number> = { bell: 1.5, piano: 0.2, creak: 0.14, wind: 1, coyote: 1, whistle: 1 };
+ const NEAR = 30;
+ 
++/** How far to the right of the ear's nose a place is, from -1 to 1. */
++const side = (ear: Ear, x: number, z: number) => ((x - ear.x) * Math.cos(ear.yaw) - (z - ear.z) * Math.sin(ear.yaw)) / (Math.hypot(x - ear.x, z - ear.z) || 1);
++
+ export class Ambience {
+   private voices: { voice: Voice; x: number; y: number; z: number; wait: number }[] = [];
+-  private bells: Box[] = [];
+-  /** The train beyond the fence, if there is one: the whistle is its own. */
+-  private train?: { x: number; z: number; l: number };
+-  private clock = 0; private rang = -9; private ran = Infinity;
++  private bells: { box: Box; rang: number }[] = [];
++  /** The train beyond the fence, if there is one and a whistle for it: the whistle is its own. `ax`, `az` is the way it runs. */
++  private train?: { x: number; z: number; l: number; ax: number; az: number };
++  private ran = Infinity;
+   private chance: () => number;
+   constructor(w: World, chance = Math.random) {
+     this.chance = chance;
+     for (const b of w.boxes) {
+-      if (b.voice === 'bell') this.bells.push(b);
++      if (b.voice === 'bell') this.bells.push({ box: b, rang: -9 });
+       else if (b.voice) this.voices.push({ voice: b.voice, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, wait: this.gap(b.voice) * chance() });
+     }
+-    for (const f of w.backdrop.land?.features ?? []) if (f.kind === 'train') this.train = f;
++    if (this.voices.some(v => v.voice === 'whistle')) for (const f of w.backdrop.land?.features ?? []) {
++      if (f.kind === 'train') this.train = { x: f.x, z: f.z, l: f.l, ax: [1, 0, -1, 0][f.turn ?? 0], az: [0, 1, 0, -1][f.turn ?? 0] };
++    }
+   }
+   private gap(v: Voice) { return GAP[v][0] + GAP[v][1] * this.chance(); }
+-  /** What starts in this frame. `time` is the scenery's clock (Field.clock), which the train runs by. */
+-  tick(dt: number, ear: Ear, night: boolean, time: number): Heard[] {
+-    const out: Heard[] = [];
+-    this.clock += dt;
+-    const side = (x: number, z: number) => ((x - ear.x) * Math.cos(ear.yaw) - (z - ear.z) * Math.sin(ear.yaw)) / (Math.hypot(x - ear.x, z - ear.z) || 1);
+-    if (this.train) {
++  /** Tells `hear` what starts in this frame. `time` is the scenery's clock (Field.clock), which the train runs by. Nothing is made here unless something sounds. */
++  tick(dt: number, ear: Ear, night: boolean, time: number, hear: (h: Heard) => void) {
++    if (!this.voices.length) return;
++    const train = this.train;
++    if (train) {
+       // As the engine comes up to the viaduct, on its way out of hiding.
+-      const { x, z, l } = this.train, f = freight(time, l), ran = f.hid ? Infinity : l / 2 + 70 + f.dir * f.at, due = ran >= 20 && this.ran < 20;
++      const f = freight(time, train.l), ran = f.hid ? Infinity : train.l / 2 + 70 + f.dir * f.at, due = ran >= 20 && this.ran < 20;
+       this.ran = ran;
+-      if (due && this.voices.some(v => v.voice === 'whistle')) out.push({ voice: 'whistle', x, y: 0, z, loud: LOUD.whistle, side: 0.8 * side(x + f.at, z) });
++      if (due) hear({ voice: 'whistle', x: train.x, y: 0, z: train.z, loud: LOUD.whistle, side: 0.8 * side(ear, train.x + train.ax * f.at, train.z + train.az * f.at) });
+     }
+     for (const v of this.voices) {
+-      if (v.voice === 'whistle' && this.train || (v.wait -= dt) > 0) continue;
++      if (v.voice === 'whistle' && train || (v.wait -= dt) > 0) continue;
+       const far = v.voice === 'wind' || v.voice === 'coyote' || v.voice === 'whistle';
+       // One that is out of earshot tries again shortly, so there is something to hear soon after walking up.
+       if (!far && Math.hypot(v.x - ear.x, v.y - ear.y, v.z - ear.z) > NEAR || v.voice === 'coyote' && !night) { v.wait = 1; continue; }
+       v.wait = this.gap(v.voice);
+-      out.push({ voice: v.voice, x: v.x, y: v.y, z: v.z, loud: LOUD[v.voice] * (far ? 0.6 + 0.4 * this.chance() : 1), ...(far ? { side: v.voice === 'wind' ? 1.4 * this.chance() - 0.7 : 0.8 * side(v.x, v.z) } : {}) });
++      hear({ voice: v.voice, x: v.x, y: v.y, z: v.z, loud: LOUD[v.voice] * (far ? 0.6 + 0.4 * this.chance() : 1), ...(far ? { side: v.voice === 'wind' ? 1.4 * this.chance() - 0.7 : 0.8 * side(ear, v.x, v.z) } : {}) });
+     }
+-    return out;
+   }
+-  /** Paint has landed there: the bell it is on, if any, unless it has only just been rung. */
+-  ring(at: readonly number[]): Heard | undefined {
+-    const b = this.bells.find(b => at[0] > b.x0 - 0.06 && at[0] < b.x1 + 0.06 && at[1] > b.y0 - 0.06 && at[1] < b.y1 + 0.06 && at[2] > b.z0 - 0.06 && at[2] < b.z1 + 0.06);
+-    if (!b || this.clock - this.rang < GAP.bell[0]) return;
+-    this.rang = this.clock;
+-    return { voice: 'bell', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD.bell };
++  /** Paint has landed there, at `now` in seconds by a clock that never stops: the bell it is on, if any, unless that one has only just been rung. */
++  ring(at: readonly number[], now: number): Heard | undefined {
++    for (const bell of this.bells) {
++      const b = bell.box;
++      if (at[0] < b.x0 - 0.06 || at[0] > b.x1 + 0.06 || at[1] < b.y0 - 0.06 || at[1] > b.y1 + 0.06 || at[2] < b.z0 - 0.06 || at[2] > b.z1 + 0.06) continue;
++      if (now - bell.rang < GAP.bell[0]) return;
++      bell.rang = now;
++      return { voice: 'bell', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2, loud: LOUD.bell };
++    }
+   }
+ }
+diff --git a/games/paintball/arena.ts b/games/paintball/arena.ts
+index 240aca7..72576ac 100644
+--- a/games/paintball/arena.ts
++++ b/games/paintball/arena.ts
+@@ -315,7 +315,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
+   function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
+     const surface = field.splat(seed, at, n, c, !restored);
+     if (restored) return;
+-    const rung = ambience?.ring(at);
++    const rung = ambience?.ring(at, performance.now() / 1000);
+     if (rung) voice(rung);
+     if (quiet) return;
+     if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
+@@ -610,7 +610,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
+     move(now, dt);
+     camera(now, dt);
+     audio.follow();
+-    if (!saving()) for (const h of ambience?.tick(dt, cam, night, field.clock) ?? []) voice(h);
++    ambience?.tick(dt, cam, night, field.clock, voice);
+     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
+     field.updateFrustum(w, h);
+     if (night) darkness();
+diff --git a/games/paintball/bake.ts b/games/paintball/bake.ts
+index 256bbe6..30963c6 100644
+--- a/games/paintball/bake.ts
++++ b/games/paintball/bake.ts
+@@ -415,7 +415,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
+   };
+   const rideLight = w.lamps.some(l => l.night) ? pack(0.66, 0.66, 0.66, 1) : DAY;
+   const turned = (b: Box) => {
+-    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.kind !== 'rock' ? rideLight : DAY;
++    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.lit ? rideLight : DAY;
+     solid(b, -1, flat, false);
+     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
+     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {
+diff --git a/games/paintball/night.ts b/games/paintball/night.ts
+index a3db699..34a56b4 100644
+--- a/games/paintball/night.ts
++++ b/games/paintball/night.ts
+@@ -35,8 +35,8 @@ export function byDay(w: World): World {
+   if (!d) days.set(w, d = { ...w, lamps: w.lamps.filter(l => !l.night) });
+   return d;
+ }
+-/** The colours leaves are drawn in, by the kit and on the land round about: green, and autumn's. */
+-const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57']);
++/** The colours leaves are drawn in, by the kit and on the land round about: green, autumn's, and the pale ones of the frontier's sagebrush and cottonwoods. */
++export const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57', '#9fb08a', '#b4c49c', '#b5cc5a', '#c9d86a', '#dbe37c']);
+ const leafy = new WeakMap<World, Uint8Array>();
+ /** Whether nothing but leaves stands between two points, so the binoculars see someone's warmth through them. */
+ export function throughLeaves(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+diff --git a/games/paintball/pieces.test.ts b/games/paintball/pieces.test.ts
+index e6186da..e24d02b 100644
+--- a/games/paintball/pieces.test.ts
++++ b/games/paintball/pieces.test.ts
+@@ -18,3 +18,18 @@ for (const p of PIECES) test(`${p.name} builds, at every end of every number and
+   }
+ });
+ test('every group has pieces', () => { for (const g of GROUPS) assert.ok(PIECES.some(p => p.group === g), g); });
++
++// Gold Rush Gulch stands these looks opposite one another across its middle. Whoever meets one must find the same cover and the same lamplight as
++// whoever meets the other: what a lamp lights is seen by robots and players at night. Its buildings in pieces/frontier.ts are not held to this here.
++const TWINS: [id: string, field: string, looks: string[]][] = [['falls-head', 'look', ['falls', 'mill']], ['windmill-pump', 'look', ['windmill', 'claim']], ['wagon', 'load', ['canvas', 'coach', 'hay']], ['wagon', 'load', ['open', 'ore']]];
++for (const [id, field, looks] of TWINS) test(`${id} is as solid and as lit whether it is ${looks.join(' or ')}`, () => {
++  const p = PIECES.find(q => q.id === id)!;
++  const [first, ...rest] = looks.map(look => {
++    const k = new Kit({ name: id, w: 100, d: 100 });
++    p.build(k, { [field]: look }); k.zone(40, 0, 40, 3, 3);
++    const w = k.done();
++    return { solids: w.boxes.filter(b => !b.deco).map(b => [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, !!b.off, !!b.see].join()).sort(), lamps: w.lamps.map(l => [l.x, l.y, l.z, l.i, !!l.night].join()).sort() };
++  });
++  assert.ok(first.solids.length, 'nothing solid to compare');
++  for (const [i, other] of rest.entries()) { assert.deepEqual(other.solids, first.solids, `${looks[i + 1]} is not solid where ${looks[0]} is`); assert.deepEqual(other.lamps, first.lamps, `${looks[i + 1]} is not lit as ${looks[0]} is`); }
++});
+diff --git a/games/paintball/pieces/gulch.ts b/games/paintball/pieces/gulch.ts
+index 6d8ef94..2149ca8 100644
+--- a/games/paintball/pieces/gulch.ts
++++ b/games/paintball/pieces/gulch.ts
+@@ -6,7 +6,7 @@ import { choice, colour, gaps, num, piece, yes } from './piece.ts';
+ 
+ type Flags = Parameters<Kit['deco']>[7];
+ const TIMBER = '#7a5232', DARK = '#5e3f28', BOARD = '#b98352', ROCK = '#c9683c', SAGE = '#9fb08a', FERN = '#7cc267', CANVAS = '#efe3c2', TRIM = '#cbb98e';
+-const WATER = '#52dfe0', FOAM = '#f2ffff', SPRAY = '#f4fdff', BRASS = '#d9a441', INK = '#4a3628', WHITE = '#f7f1e3', BARN = '#c8402f', DIRT = '#a8603c', TIN = '#d5dae0';
++const SNAG = '#8a7a68', WATER = '#52dfe0', FOAM = '#f2ffff', SPRAY = '#f4fdff', BRASS = '#d9a441', INK = '#4a3628', WHITE = '#f7f1e3', BARN = '#c8402f', DIRT = '#a8603c', TIN = '#d5dae0';
+ const STRATA = [K1, '#a8553a', K3, K2, '#f0bd8c', SEAM, ROCK], BEDS = STRATA.length, TAU = Math.PI * 2, both = [-1, 1], lit = { glow: true };
+ /** Repeatable chance from two whole numbers. Never `k.rnd()` here: these pieces have twins. */
+ const hash = (a: number, b: number) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+@@ -182,6 +182,9 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
+     else boulder(k, s * 6, 5, -2, 2, 1.2, 1.5, s < 0 ? K1 : K2);
+   }
+   k.off(1, 4.5, 5, mill ? '#3d2c22' : K2, 5.5, -4, 8.5);
++  // Five lanterns in the same places on both rocks, so that neither's crossing is the better lit at night. Each look finds its own things to hang them from.
++  k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); for (const x of [-1, 9]) k.bracket(x, 7.6, 4.9, 's');
++  k.deco(0.12, 2.3, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.56, 's');
+   if (mill) {
+     const tin = ['#5d7686', '#718c9b'], wy = -1.25, R = 3.4;
+     k.deco(4.9, 0.36, 0.3, DARK, 0, -0.36, 6.12); k.deco(5.5, 0.16, 0.4, TIMBER, 0, 0, 6.14);
+@@ -259,10 +262,14 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
+     beam(k, [-4, -1.5, 6.55], [-5.6, 1.6, 6.55], 0.12, DARK); beam(k, [-5.6, -1.5, 6.55], [-7.2, 0.1, 6.55], 0.12, DARK);
+     for (const [x, y, c] of [[-8.9, -1.9, K2], [-9.1, -2.9, SEAM]] as const) k.deco(0.2, 0.2, 0.2, c, x, y, 6.6);
+     k.deco(1.8, 0.4, 1.4, K2, -9.3, -4, 6.9); k.deco(1.1, 0.35, 0.9, SEAM, -9.2, -3.6, 6.85); k.deco(0.5, 0.25, 0.5, K1, -9.1, -3.25, 6.8); k.deco(0.16, 0.14, 0.16, GOLD, -8.8, -3.2, 7.1, lit);
+-    k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); k.bracket(-1, 7.6, 4.9, 's'); k.bracket(9, 7.6, 4.9, 's');
+-    k.deco(0.12, 2.3, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.56, 's');
+     return;
+   }
++  // Two dead snags by the spring and two poles on the brink carry the lanterns here.
++  for (const [x, z, h, s] of [[5, 0.1, 10.6, -1], [-5.95, -1, 9.7, 1]]) {
++    k.deco(0.26, h - 5, 0.26, SNAG, x, 5, z); k.deco(0.14, 0.7, 0.14, SNAG, x, h, z);
++    beam(k, [x, h - 1.1, z - 0.1], [x + s * 1.3, h - 0.32, z - 0.1], 0.16, SNAG); beam(k, [x, h - 2.4, z], [x - s * 0.8, h - 1.7, z], 0.12, SNAG);
++  }
++  for (const x of [-1, 9]) k.deco(0.14, 3.1, 0.14, DARK, x, 5, 4.83);
+   // A spring on top, a channel to the lip, and the water leaping clear of the rock: there is a ledge to walk behind it.
+   k.deco(9.8, 0.05, 3.2, WATER, -0.4, 5, -1.4); k.deco(1.7, 0.05, 6.9, WATER, 0, 5, 2.85); k.deco(1.7, 0.07, 0.5, FOAM, 0, 5, 6.05);
+   k.deco(2.6, 0.5, 1.4, K2, 0, 4.5, 5.6);
+@@ -421,11 +428,11 @@ piece('Cover and props', 'ground', 'Wagon', { load: choice('canvas', 'canvas', '
+     for (const s of both) { k.deco(0.05, 0.95, 1, INK, s * 1.5, 1.6, 0); k.deco(0.12, 0.36, 0.5, CANVAS, s * 1.56, 2.4, 0, { breeze: 0.4 }); }
+     k.deco(0.5, 0.1, 1.5, BOARD, 1.75, 1.55, 0);
+   } else if (coach) {
+-    // A stagecoach: doors and windows, the driver's box, trunks on the roof and a lamp each side.
++    // A stagecoach: doors and windows, the driver's box, trunks on the roof and a lamp each side, unlit: every tall load is lit alike.
+     k.deco(3.2, 0.12, 1.8, BRASS, 0, 2.8, 0);
+     for (const s of both) {
+       for (const x of [-0.95, 0, 0.95]) { k.deco(0.6, 0.5, 0.05, x ? '#fffaf0' : BRASS, x, 2.05, s * 0.8); k.deco(0.46, 0.38, 0.06, INK, x, 2.11, s * 0.81); }
+-      k.deco(0.8, 1.4, 0.04, BARN, 0, 0.9, s * 0.9); k.lantern(1.3, 2.3, s * 0.95, 3);
++      k.deco(0.8, 1.4, 0.04, BARN, 0, 0.9, s * 0.9); k.deco(0.2, 0.3, 0.2, INK, 1.3, 2.15, s * 0.95); k.deco(0.14, 0.18, 0.22, '#ffd98a', 1.3, 2.21, s * 0.95);
+       k.deco(3.2, 0.2, 0.06, DARK, 0, 3, s * 0.85);
+     }
+     k.deco(0.7, 0.5, 1.5, DARK, 1.85, 1.5, 0); k.deco(0.5, 0.12, 1.4, BARN, 1.9, 2, 0); k.deco(0.6, 0.9, 1.5, DARK, -1.95, 0.9, 0);
+diff --git a/games/paintball/pieces/rides.ts b/games/paintball/pieces/rides.ts
+index 90c2f0b..95ed5a5 100644
+--- a/games/paintball/pieces/rides.ts
++++ b/games/paintball/pieces/rides.ts
+@@ -80,7 +80,7 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
+   // Each circuit starts on a straight heading east. The picture sees the train here too.
+   for (let i = 0; i < (coaster ? 6 : 5); i++) {
+     const offset = i * (coaster ? 3.35 : 5.4), x = keys[0][0] - offset, y = keys[0][1], z = keys[0][2];
+-    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset }, () => {
++    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset, lit: true }, () => {
+       const c = colours[(i * 2) % 8], engine = !coaster && !i, d = coaster ? 2.7 : 2.5;
+       const box = (w: number, h: number, depth: number, colour: string, a: number, b: number, v = 0, lit = false) =>
+         k.deco(w, h, depth, colour, x + a, y + b, z + v, { glow: lit });
+@@ -134,7 +134,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
+     for (const t of [-1, 1]) beam(k, [12 * s, 2, t * 5], [0, y, t * 4], 1.4, 1.6, cherry);
+   }
+   k.deco(3, 3, 10, navy, 0, y - 1.5, 0);
+-  k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0 }, () => {
++  k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0, lit: true }, () => {
+     const point = (i: number, radius: number, z: number): TrackPoint => [radius * Math.cos(i * tau / n), y + radius * Math.sin(i * tau / n), z];
+     for (let i = 0; i < n; i++) {
+       const c = colours[i % 8];
+@@ -159,7 +159,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
+   });
+   for (let i = 0; i < n; i++) {
+     const angle = i * tau / n, x = r * Math.cos(angle), h = y + r * Math.sin(angle), c = colours[i % 8];
+-    k.moving({ kind: 'gondola', x, y: h, z: 0, yaw: 0, r, angle }, () => {
++    k.moving({ kind: 'gondola', x, y: h, z: 0, yaw: 0, r, angle, lit: true }, () => {
+       k.deco(0.35, 0.78, 0.35, navy, x, h - 0.78, 0);
+       k.deco(3.8, 0.5, 3.7, c, x, h - 1.1, 0);
+       k.deco(3.4, 1.4, 3.3, '#66cdea', x, h - 2.5, 0);
+@@ -174,7 +174,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
+   for (const [w, d] of [[18, 8], [15, 14], [9, 18]]) k.off(w, 2, d, '#b63048', 0, 0, 0);
+   k.off(4, 7, 4, gold, 0, 2, 0);
+   const n = 16;
+-  for (const bob of [0, 1, -1]) k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob }, () => {
++  for (const bob of [0, 1, -1]) k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob, lit: true }, () => {
+     for (let i = 0; i < n; i++) {
+       const a = tau * i / n, c = i % 2 ? cherry : ivory;
+       const box = (w: number, h: number, d: number, colour: string, radius: number, y: number, x = 0, lit = false) =>
+diff --git a/games/paintball/world.ts b/games/paintball/world.ts
+index 6e23f42..44f530c 100644
+--- a/games/paintball/world.ts
++++ b/games/paintball/world.ts
+@@ -6,7 +6,7 @@ export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
+ export type TrackPoint = [x: number, y: number, z: number];
+ /** Samples at equal distances, with the time the lead car reaches each one. */
+ export type Track = { points: TrackPoint[]; times: number[]; step: number };
+-export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & (
++export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number; /** Lit by its own bulbs at night, as a fairground ride is. */ lit?: true } & (
+   | { kind: 'ferris' }
+   | { kind: 'gondola'; r: number; angle: number }
+   | { kind: 'carousel'; bob: number }

@@ -1,0 +1,13 @@
+Gold Rush Gulch        Team Battle       4 players n=24: splats 26.0 a match, 1.29 a player-minute; first splat 20.4 s; life 27.9 s
+Gold Rush Gulch        Free-for-All      4 players n=24: splats 42.0 a match, 2.09 a player-minute; first splat 6.3 s; life 13.8 s
+Gold Rush Gulch        Capture the Hill  4 players n=24: splats 34.7 a match, 1.72 a player-minute; first splat 15.1 s; life 21.0 s; hill empty 47%
+Gold Rush Gulch        Capture the Flag  4 players n=24: splats 20.2 a match, 0.98 a player-minute; first splat 24.7 s; life 36.7 s; captures 2.29 a match, none in 1
+Pirate Cove            Team Battle       4 players n=24: splats 32.3 a match, 1.62 a player-minute; first splat 15.6 s; life 23.0 s
+Pirate Cove            Free-for-All      4 players n=24: splats 56.5 a match, 2.82 a player-minute; first splat 5.3 s; life 10.4 s
+Pirate Cove            Capture the Hill  4 players n=24: splats 41.4 a match, 2.07 a player-minute; first splat 12.6 s; life 16.0 s; hill empty 55%
+Pirate Cove            Capture the Flag  4 players n=24: splats 21.0 a match, 1.02 a player-minute; first splat 22.5 s; life 37.8 s; captures 3.71 a match, none in 1
+Old Town               Team Battle       2 players n=24: splats 13.2 a match, 1.31 a player-minute; first splat 20.3 s; life 24.5 s
+Old Town               Free-for-All      2 players n=24: splats 14.8 a match, 1.46 a player-minute; first splat 10.9 s; life 20.1 s
+Old Town               Capture the Hill  2 players n=24: splats 16.0 a match, 1.60 a player-minute; first splat 14.8 s; life 20.4 s; hill empty 46%
+Old Town               Capture the Flag  2 players n=24: splats 8.0 a match, 0.76 a player-minute; first splat 38.2 s; life 40.5 s; captures 5.25 a match, none in 1
+GRG stands moved (B)   Capture the Flag  4 players n=24: splats 21.3 a match, 1.02 a player-minute; first splat 24.1 s; life 35.5 s; captures 3.75 a match, none in 0

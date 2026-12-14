@@ -619,6 +619,15 @@ test('elimination: robots get into the ring before it closes on them', async () 
   assert.ok(Math.hypot(r.body.x - q.x, r.body.z - q.z) < radiusOf(q, m.phase.left / 60));
 });
 
+test('elimination: robots can start play while the navigation guide is still loading', async () => {
+  // On a busy machine, the countdown can finish before the robots have learnt the map.
+  const w = fieldFor(yard, G.LAST_STANDING);
+  await learn(w);
+  const { m } = setup(1, { mode: G.LAST_STANDING, fill: 1, minutes: 3 }, w), crew = crewOf(m), r = m.find(-1)!;
+  assert.ok(m.ring && m.phase.is('play'));
+  for (let i = 0; i < 12; i++) { crew.guide = null; m.ticks++; assert.doesNotThrow(() => crew.steps(r)); }
+});
+
 test('elimination: robots don’t wander out of the ring, or get caught up high where the only way down goes out of it', async () => {
   // From a match on Alpine Pass where two robots went out to the ring: one up on the ridge, whose way down goes far out, and one sent off across the map.
   const w = fieldFor(worldOf(MAPS.findIndex(m => m.name === 'Alpine Pass')), G.LAST_STANDING);

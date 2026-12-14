@@ -16,6 +16,7 @@ const W = 1680, H = 720;
 const EYE = { yaw: 0.6, el: 0.55, near: 0.66 };
 /** Maps drawn otherwise, by file: `cut` opens an indoor map at a height, so its rooms show rather than its roof. */
 const OWN: Record<string, Partial<Eye>> = {
+  'lantern-express': { yaw: 0.28, el: 0.49, near: 0.6 },
   'adventure-island': { yaw: 0.23, el: 0.55, near: 0.88 },
 };
 

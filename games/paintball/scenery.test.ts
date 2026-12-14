@@ -6,9 +6,10 @@ import { Kit, spin } from './kit.ts';
 import { freight, vistaOf } from './land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { animate, meteors, Outdoors } from './scenery.ts';
+import { animate, bellNear, meteors, Outdoors } from './scenery.ts';
 import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
+import { groundAt } from './world.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -223,4 +224,52 @@ test('shooting stars cross the side of the sky their box is on, a few seconds ap
   assert.ok(lit / 2400 < 0.35);
   sky.pose(7); sky.pose(7);
   assert.ok([0, 3, 6].every(i => col.getX(i) === 0));
+});
+
+test('blossom falls to the hillside above a tunnel and fireflies take its place at night', () => {
+  const k = new Kit({ name: 'grove', w: 48, d: 48 });
+  k.form(0, () => 4);
+  k.placed(0, 4, 0, 0, () => k.tunnel('x', 0, -6, 6));
+  k.deco(4, 1, 3, '#ffbbcc', 0, 8, 0, { emit: 'petals' });
+  k.zone(5, 4, 5, 4, 4);
+  const w = k.done(), grove = new Outdoors(w, []);
+  const heights = (x: number, night: boolean) => {
+    const out: number[] = [], rig = new Rig(m => { if (m[10] < w.ceiling) out.push(m[10]); });
+    for (let t = 0; t < 12; t += 0.25) grove.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(x, 5, 0), t, night);
+    return out;
+  };
+  const petals = heights(0, false), lights = heights(0, true);
+  assert.ok(Math.min(...petals) >= 4 && Math.min(...petals) < 5 && Math.max(...petals) > 7);
+  assert.ok(lights.length && lights.every(y => y > 4 && y < 6));
+  assert.deepEqual(heights(40, false), []);
+});
+
+test('only the Lantern Express bell fox is found, by walking up to it rather than passing above', () => {
+  const bellsOf = (i: number) => worldOf(i).boxes.filter(b => b.emit === 'bell');
+  MAPS.forEach(({ name }, i) => { if (name !== 'Lantern Express') assert.deepEqual(bellsOf(i), [], name); });
+  const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i), bells = bellsOf(i);
+  const fox = MAPS[i].level.pieces.find(p => p.piece === 'bell-fox')!;
+  assert.equal(bells.length, 1);
+  const at = (dz: number, up = 0) => bellNear(bells, fox.x, groundAt(w, fox.x, fox.z + dz) + up, fox.z + dz);
+  assert.equal(at(1.5), bells[0]);
+  assert.equal(at(5), undefined);
+  assert.equal(at(1.5, 3), undefined);
+});
+
+test('a found bell sparkles once, briefly, and gives off nothing before', () => {
+  const k = new Kit({ name: 'shrine', w: 24, d: 24 });
+  k.zone(5, 0, 5, 4, 4);
+  k.deco(0.1, 0.1, 0.05, '#ffd36a', 0, 0.5, 0, { emit: 'bell' });
+  const w = k.done(), out = new Outdoors(w, []), bell = w.boxes.find(b => b.emit === 'bell')!;
+  const drawn = (t: number) => {
+    let n = 0;
+    const rig = new Rig(() => n++);
+    out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(0, 1.6, 2), t, true);
+    return n;
+  };
+  assert.equal(drawn(0), 0);
+  out.sparkle(bell, 10);
+  assert.ok(drawn(10.2) > 10);
+  assert.equal(drawn(13), 0);
+  assert.equal(drawn(10.2), 0);
 });

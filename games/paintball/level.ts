@@ -22,6 +22,8 @@ export type Level = {
   surroundings?: Surroundings;
   /** How many players, robots included, the map wants for each robots setting. Robots fill up to it, and give their places to people. */
   robots?: Crowds;
+  /** Where Elimination's ring may finish besides somewhere random: half the matches pick one of these, each as likely, and the rest finish as on any map. Each needs room to stand. */
+  ringEnds?: { x: number; z: number }[];
   pieces: Placed[];
 };
 
@@ -36,5 +38,7 @@ export function buildLevel(l: Level): World {
   const k = new Kit(kitOptions(l));
   const all = l.pieces.map(p => ({ p, q: pieceOf(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
   for (const { p, q } of all) k.placed(p.x, standing(k, p, q), p.z, p.turn ?? 0, () => q.build(k, p.set));
-  return k.done();
+  const w = k.done();
+  if (l.ringEnds?.length) w.ringEnds = l.ringEnds.map(({ x, z }) => ({ x, z }));
+  return w;
 }

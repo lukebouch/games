@@ -18,11 +18,12 @@ import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
+import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type World } from './world.ts';
+import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -232,7 +233,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
       if (signal.aborted || wanted !== map) return;
       field.setWorld(w, b, night, spectating);
-      world = w; ambience = new Ambience(w);
+      world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
@@ -609,6 +610,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     acc = Math.min(TICK, acc + dt); if (acc < -TICK) acc = 0;
     ahead.fade(dt);
     move(now, dt);
+    discover();
     camera(now, dt);
     audio.follow();
     // Battery saver spares these, as it spares every other sound: it saves on drawing.
@@ -625,6 +627,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     overlay(now, w, h);
   }
   let lostShown = false;
+  /** Bells marked in the level, and whether one has already been found this match. */
+  let bells: Box[] = [], found = false;
+  function discover() {
+    if (found || !bells.length || spectating || !ahead.me || !input.active || snap!.phase !== 'play') return;
+    const bell = bellNear(bells, me.x, me.y, me.z);
+    if (!bell) return;
+    found = true;
+    field.sparkle(bell);
+    sound(S.foxChime, (bell.x0 + bell.x1) / 2, bell.y1, (bell.z0 + bell.z1) / 2, 0.8);
+  }
   /** Seconds of the match left, for the ring, as smoothly as the clock goes. */
   const ringLeft = () => (snap!.phase === 'ready' ? Infinity : snap!.phase === 'over' ? 0 : snap!.left - (performance.now() / 1000 - arrived));
   /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */

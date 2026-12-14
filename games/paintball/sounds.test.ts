@@ -146,3 +146,10 @@ test('the far voices come up out of silence and go back to it, in the key', () =
   const howl = inKey(S.coyote).notes, last = howl.reduce((a, b) => b.t > a.t ? b : a);
   assert.ok(Math.abs(cents(last.from, E5)) < 40 && last.to === 440);
 });
+
+test('the bell fox chimes A4 D5 E5 on the station clock, without the bronze bell hum', () => {
+  const notes = tones(S.foxChime), starts = [...new Set(notes.map(n => n.t))];
+  assert.deepEqual(starts, [0, 0.268, 0.804]);
+  assert.deepEqual(starts.map(t => Math.round(Math.min(...notes.filter(n => n.t === t).map(n => n.from)))), [440, 587, 659]);
+  assert.ok(notes.every(n => n.wave === 'sine'));
+});

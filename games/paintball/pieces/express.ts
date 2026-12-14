@@ -56,10 +56,12 @@ function hung(k: Kit, x: number, top: number, z: number, drop: number, r: number
 const STEPS = [0.62, 0.5, 0.42, 0.36, 0.31, 0.27, 0.24, 0.22, 0.2];
 /** A flared tiled roof with lifted corners, its eaves w by d at y. It climbs until its narrow side would be under `until`, then ends in a ridge, or flat if `until` is wide or it has a hole. Solid, but not to be stood on. */
 function roof(k: Kit, x: number, y: number, z: number, w: number, d: number, { hole, until = 0.9, ribs = true, bells = false, t = 0.22 }: { hole?: Rect; until?: number; ribs?: boolean; bells?: boolean; t?: number } = {}) {
+  // Only the station carries bells. Its copper roofs have turned the colour of the train.
+  const tiles = bells ? ['#197c77', '#238e84'] : [ink, ink2];
   let lw = w, ld = d, top = y;
   for (let i = 0; ; i++) {
     const r: Rect = [x - lw / 2, z - ld / 2, x + lw / 2, z + ld / 2];
-    for (const [a, b, c, e] of hole ? cut(r, [hole]) : [r]) k.span(a, top, b, c, top + t, e, i % 2 ? ink2 : ink, { off: true });
+    for (const [a, b, c, e] of hole ? cut(r, [hole]) : [r]) k.span(a, top, b, c, top + t, e, tiles[i % 2], { off: true });
     top += t;
     const s = STEPS[Math.min(i, STEPS.length - 1)];
     if (Math.min(lw, ld) - 2 * s < until) break;
@@ -82,7 +84,7 @@ function roof(k: Kit, x: number, y: number, z: number, w: number, d: number, { h
   for (const cx of both) for (const cz of both) {
     const tip: P3 = [x + cx * (w / 2 + 0.32), y + t + 0.44, z + cz * (d / 2 + 0.32)];
     link(k, [x + cx * (w / 2 - 0.7), y + t / 2, z + cz * (d / 2 - 0.7)], tip, 0.42, t, ink);
-    link(k, [x + cx * (w / 2 - 0.3), y + t + 0.06, z + cz * (d / 2 - 0.3)], [x + cx * lw / 2, top + 0.04, z + cz * ld / 2], 0.24, 0.16, inkDark);
+    link(k, [x + cx * (w / 2 - 0.3), y + t + 0.06, z + cz * (d / 2 - 0.3)], [x + cx * lw / 2, top + 0.04, z + cz * ld / 2], 0.24, 0.16, bells ? gold : inkDark);
     k.deco(0.2, 0.2, 0.2, gold, tip[0], tip[1] - 0.02, tip[2]);
     if (bells) {
       k.deco(0.03, 0.3, 0.03, gold, tip[0], tip[1] - 0.32, tip[2]);
@@ -906,4 +908,120 @@ piece('Landmarks', 'ground', 'Bell fox', {}, k => {
   // Unseen bodies to stop players and paint, a little inside the fur.
   k.box(0.5 * S, 0.95 * S, 0.62 * S, '#fff', 0, 0, -0.18 * S, { off: true, hide: true });
   k.box(0.3 * S, 0.3 * S, 0.3 * S, '#fff', -0.46 * S, 0, 0.3 * S, { off: true, hide: true });
+});
+
+piece('Landmarks', 'ground', 'Fox lantern', { flute: yes(false) }, (k, { flute }) => {
+  const lit = '#f28c3c', ribs = '#c9602a', blush = '#ffd2b0', bamboo = '#e8c48a';
+  const at = (a: P3, b: P3, t: number): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  /** The gold bell stamped on the bell crate, facing south, or north if `f` is -1. */
+  const emblem = (x: number, y: number, z: number, r: number, f = 1) => {
+    disc(k, 'z', x, y, z, r, 0.02, gold, {}, 3);
+    disc(k, 'z', x, y + r * 0.08, z + f * 0.01, r * 0.52, 0.02, verm, {}, 2);
+    k.deco(r * 1.1, r * 0.18, 0.02, verm, x, y - r * 0.6, z + f * 0.01);
+  };
+  // A festival float: a lacquered bed on four wheels, gold-edged, stamped front and back with the bell.
+  k.off(2.7, 0.5, 2.9, lacquer, 0, 0, 0);
+  k.deco(2.74, 0.18, 2.94, verm, 0, 0.14, 0);
+  k.deco(2.78, 0.06, 2.98, gold, 0, 0.46, 0);
+  for (const s of both) {
+    emblem(0, 0.26, s * 1.48, 0.17, s);
+    for (const z of both) { disc(k, 'x', s * 1.41, 0.3, z * 0.95, 0.3, 0.1, timberDark, {}, 3); k.deco(0.12, 0.12, 0.12, gold, s * 1.47, 0.24, z * 0.95); }
+  }
+  // A paper lantern sitting up, lit from inside: ribbed haunches narrowing to the chest, a white bib, and white paws.
+  const W = [1.5, 1.62, 1.56, 1.42, 1.2, 0.96], D = [1.36, 1.46, 1.4, 1.26, 1.06, 0.86], cz = -0.2, H = 0.28;
+  W.forEach((w, j) => {
+    k.deco(w, H + 0.003, D[j], lit, 0, 0.5 + j * H, cz, glow);
+    if (j) k.deco(Math.max(w, W[j - 1]) + 0.03, 0.035, Math.max(D[j], D[j - 1]) + 0.03, ribs, 0, 0.5 + j * H - 0.017, cz, glow);
+  });
+  [0.24, 0.42, 0.56, 0.62].forEach((w, i) => k.deco(w, H, 0.03, white, 0, 0.5 + (i + 2) * H, cz + D[i + 2] / 2 + 0.02, glow));
+  for (const s of both) {
+    disc(k, 'x', s * (W[1] / 2 + 0.02), 0.95, cz - 0.1, 0.36, 0.03, ribs, glow, 3);
+    k.deco(0.34, 0.2, 0.42, white, s * 0.6, 0.5, 0.48, glow);
+  }
+  // The head: a big ribbed lantern, white cheek ruffs, a long muzzle with a black nose, smiling closed eyes and red festival marks.
+  const hz = 0.02;
+  [[1.08, 0.9, 2.3], [1.28, 0.98, 2.58], [1.22, 0.94, 2.86], [0.96, 0.76, 3.12]].forEach(([w, d, y], j, all) => {
+    k.deco(w, j === 3 ? 0.14 : H + 0.003, d, lit, 0, y, hz, glow);
+    if (j) k.deco(Math.max(w, all[j - 1][0]) + 0.03, 0.035, Math.max(d, all[j - 1][1]) + 0.03, ribs, 0, y - 0.017, hz, glow);
+  });
+  for (const s of both) k.deco(0.36, 0.36, 0.62, white, s * 0.66, 2.38, hz + 0.08, { glow: true, rz: Q });
+  k.deco(0.58, 0.3, 0.36, lit, 0, 2.36, 0.63, glow);
+  k.deco(0.36, 0.22, 0.22, lit, 0, 2.4, 0.9, glow);
+  k.deco(0.5, 0.1, 0.38, white, 0, 2.33, 0.66, glow);
+  k.deco(0.32, 0.08, 0.22, white, 0, 2.38, 0.91, glow);
+  k.deco(0.17, 0.11, 0.08, soot, 0, 2.53, 1.0);
+  for (const s of both) {
+    for (const t of both) k.deco(0.17, 0.045, 0.03, soot, s * 0.27 + t * 0.055, 2.94, hz + 0.48, { rz: -t * 0.6 });
+    k.deco(0.22, 0.05, 0.03, verm, s * 0.3, 3.06, hz + 0.48, { rz: s * 0.4 });
+    k.deco(0.2, 0.045, 0.03, verm, s * 0.46, 2.68, hz + 0.5, { rz: -s * 0.25 });
+    // Triangular ears, leaning out, each with a pale inside and a black tip.
+    const a = s * 0.22, dir = [Math.sin(a), Math.cos(a)], ex = s * 0.39, ey = 3.41, ez = hz - 0.1, r = 0.58 * Math.SQRT1_2;
+    k.deco(0.58, 0.58, 0.14, lit, ex, ey - 0.29, ez, { glow: true, rz: Q - a });
+    k.deco(0.34, 0.34, 0.04, blush, ex + dir[0] * 0.04, ey + dir[1] * 0.04 - 0.17, ez + 0.08, { glow: true, rz: Q - a });
+    const tx = ex + dir[0] * (r - 0.12), ty = ey + dir[1] * (r - 0.12);
+    k.deco(0.17, 0.17, 0.16, soot, tx, ty - 0.085, ez, { rz: Q - a });
+  }
+  k.deco(0.13, 0.13, 0.03, gold, 0, 3.0, hz + 0.49, { rz: Q });
+  // A red cord at the neck, hung with the stamped bell, and tied behind in a bow whose ends lift in the breeze.
+  k.deco(1.17, 0.14, 1.12, verm, 0, 2.16, -0.055);
+  k.deco(0.06, 0.14, 0.05, verm, 0, 2.05, 0.48);
+  emblem(0, 1.98, 0.5, 0.17);
+  for (const s of both) {
+    k.deco(0.2, 0.2, 0.06, verm, s * 0.15, 2.14, -0.58, { rz: Q });
+    link(k, [s * 0.08, 2.2, -0.6], [s * 0.18, 1.5, -0.92], 0.08, 0.02, verm, { breeze: 0.4 });
+  }
+  k.deco(0.09, 0.09, 0.08, gold, 0, 2.2, -0.6);
+  // A full brush tail curling up behind its left side, white at the tip.
+  const tail: P3[] = [[0.35, 0.75, -0.85], [0.85, 0.95, -1.08], [1.1, 1.45, -1.1], [1.1, 2.05, -0.95], [0.95, 2.55, -0.82], [0.72, 2.85, -0.74]];
+  const tw = [0.5, 0.64, 0.68, 0.6, 0.46];
+  for (let i = 0; i < 5; i++) {
+    link(k, tail[i], tail[i + 1], tw[i], tw[i], i === 4 ? white : lit, glow);
+    if (i) link(k, at(tail[i], tail[i - 1], 0.08), at(tail[i], tail[i + 1], 0.08), tw[i] + 0.05, tw[i] + 0.05, i === 4 ? '#f4e6cf' : ribs, glow);
+  }
+  k.deco(0.26, 0.26, 0.26, white, 0.72, 2.72, -0.74, glow);
+  // Paws up to play, from the shoulders.
+  const paw = (p: P3, from: P3) => { link(k, from, p, 0.24, 0.24, lit, glow); k.deco(0.2, 0.18, 0.2, white, p[0], p[1] - 0.09, p[2], glow); };
+  if (!flute) {
+    // A festival drum on posts in front, one stick raised and the other on the skin, with tassels swinging from the posts.
+    const dz = 0.86, dy = 1.2;
+    disc(k, 'z', 0, dy, dz, 0.46, 0.46, lacquer, {}, 4);
+    for (const z of [dz - 0.2, dz + 0.2]) disc(k, 'z', 0, dy, z, 0.475, 0.04, gold, {}, 3);
+    disc(k, 'z', 0, dy, dz + 0.235, 0.42, 0.02, cream, {}, 4);
+    emblem(0, dy, dz + 0.25, 0.17);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.deco(0.05, 0.05, 0.03, gold, Math.cos(a) * 0.44, dy + Math.sin(a) * 0.44 - 0.025, dz + 0.24); }
+    for (const s of both) {
+      k.deco(0.1, 0.72, 0.12, lacquer, s * 0.53, 0.5, dz);
+      k.deco(0.14, 0.06, 0.16, gold, s * 0.53, 1.22, dz);
+      k.deco(0.03, 0.4, 0.03, tassel, s * 0.55, 0.82, dz + 0.1, { breeze: 0.3 });
+      k.deco(0.1, 0.28, 0.1, tassel, s * 0.55, 0.55, dz + 0.1, { breeze: 0.55 });
+    }
+    const up: P3 = [-0.6, 2.05, 0.55], down: P3 = [0.42, 1.55, 0.72];
+    paw(up, [-0.6, 1.85, -0.05]); paw(down, [0.6, 1.85, -0.05]);
+    link(k, up, [-0.98, 2.6, 0.72], 0.06, 0.06, bamboo);
+    link(k, down, [0.12, 1.3, 1.12], 0.06, 0.06, bamboo);
+    k.deco(0.09, 0.09, 0.09, verm, -0.98, 2.56, 0.72);
+    k.box(0.86, 0.84, 0.46, '#fff', 0, 0.78, dz, { off: true, hide: true });
+  } else {
+    // A long transverse flute to its right, bound in red, a tassel and a paper streamer swaying from its end, and two gold notes drifting off.
+    const a: P3 = [0.18, 2.44, 0.97], b: P3 = [-1.3, 2.3, 0.72];
+    link(k, a, b, 0.075, 0.075, lacquer);
+    for (const t of [0.12, 0.42, 0.78]) link(k, at(a, b, t - 0.03), at(a, b, t + 0.03), 0.095, 0.095, verm);
+    for (const t of [0, 1]) link(k, at(a, b, t - 0.02 * (t ? 1 : -1)), at(a, b, t), 0.1, 0.1, gold);
+    for (const t of [0.52, 0.6, 0.68]) { const [x, y, z] = at(a, b, t); k.deco(0.035, 0.02, 0.035, gold, x, y + 0.035, z); }
+    paw([...at(a, b, 0.25)].map((v, i) => i === 1 ? v - 0.05 : v) as P3, [0.6, 1.85, -0.05]);
+    paw([...at(a, b, 0.62)].map((v, i) => i === 1 ? v - 0.05 : v) as P3, [-0.6, 1.85, -0.05]);
+    k.deco(0.03, 0.45, 0.03, tassel, b[0] + 0.03, b[1] - 0.45, b[2], { breeze: 0.3 });
+    k.deco(0.1, 0.26, 0.1, tassel, b[0] + 0.03, b[1] - 0.7, b[2], { breeze: 0.55 });
+    k.deco(0.12, 0.08, 0.12, gold, b[0] + 0.03, b[1] - 0.48, b[2], { breeze: 0.4 });
+    k.deco(0.12, 0.42, 0.01, white, b[0] + 0.12, b[1] - 0.46, b[2] + 0.04, { breeze: 0.6, rz: 0.15 });
+    for (const [x, y, z] of [[-1.05, 2.75, 0.9], [-1.3, 3.1, 0.8]] as P3[]) {
+      k.deco(0.11, 0.08, 0.03, gold, x, y, z, { glow: true, breeze: 0.5, rz: 0.3 });
+      k.deco(0.025, 0.26, 0.03, gold, x + 0.045, y + 0.04, z, { glow: true, breeze: 0.5 });
+    }
+  }
+  // Its glow pools on the float bed and the ground in front.
+  k.lamps.push({ x: 0, y: 1.9, z: 0.8, i: 7, night: true });
+  // Opaque cores keep the paper continuous where the collision boxes meet the tapered neck.
+  k.box(1.36, 1.66, 1.22, lit, 0, 0.5, cz, { off: true, glow: true });
+  k.box(1.06, 0.86, 0.84, lit, 0, 2.16, hz, { off: true, glow: true });
 });

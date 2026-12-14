@@ -5,7 +5,8 @@ import { bake, type Moving } from './bake.ts';
 import { Kit } from './kit.ts';
 import { vistaOf } from './land.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { animate } from './scenery.ts';
+import { Rig } from '../../kit/three/rig.ts';
+import { animate, Outdoors } from './scenery.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -89,4 +90,22 @@ test('Adventure Island rides loop, with level gondolas and clear tracks above th
       assert.ok(!w.boxes.some(b => !b.deco && b.x0 < x + 1.4 && b.x1 > x - 1.4 && b.z0 < z + 1.4 && b.z1 > z - 1.4 && b.y0 < y + 3 && b.y1 > y + 1.5));
     }
   }
+});
+
+test('blossom falls to the hillside above a tunnel and fireflies take its place at night', () => {
+  const k = new Kit({ name: 'grove', w: 48, d: 48 });
+  k.form(0, () => 4);
+  k.placed(0, 4, 0, 0, () => k.tunnel('x', 0, -6, 6));
+  k.deco(4, 1, 3, '#ffbbcc', 0, 8, 0, { emit: 'petals' });
+  k.zone(5, 4, 5, 4, 4);
+  const w = k.done(), grove = new Outdoors(w, []);
+  const heights = (x: number, night: boolean) => {
+    const out: number[] = [], rig = new Rig(m => { if (m[10] < w.ceiling) out.push(m[10]); });
+    for (let t = 0; t < 12; t += 0.25) grove.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(x, 5, 0), t, night);
+    return out;
+  };
+  const petals = heights(0, false), lights = heights(0, true);
+  assert.ok(Math.min(...petals) >= 4 && Math.min(...petals) < 5 && Math.max(...petals) > 7);
+  assert.ok(lights.length && lights.every(y => y > 4 && y < 6));
+  assert.deepEqual(heights(40, false), []);
 });

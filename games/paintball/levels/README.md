@@ -60,4 +60,6 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 
 The last train has brought the lanterns for tonight’s festival. Its departure bell is missing. From the empty crate, the fox tracks lead through the station underpass to the shrine. The bell rings when the match ends.
 
+Each team has two courtyards on the 300 × 240 m field. The northern gate faces the shrine walk and a path up to the campsites under the cable cars. The southern gate opens onto the freight yards. Across the creek, stepping stones lead from the tea stalls to the blossom islands. The solo spawns on those islands and on the ridge follow the ground, so leave their height unset.
+
 Keep the clock visible from both market streets. The north walk overlooks the approach to the station, with screens limiting views across the hill to the flags. The gap between the two coaches lines up with the clock. The underpass comes back up near the centre so players can get out as the ring closes. The tea stall screens the hill from the middle creek bridge. From either outer covered bridge, a freight tunnel leads under the rails to the back of a flag platform. Its branch under the platform gives carriers a covered return, with a dash across open ground at the bell crate between the two branches.

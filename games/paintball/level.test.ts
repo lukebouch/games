@@ -15,6 +15,14 @@ const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, 
 
 MAPS.forEach(({ name, level }) => test(`${name} plays properly`, () => assert.deepEqual(judge(level), [])));
 
+test('every Lantern Express solo spawn has headroom and a floor underfoot', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Lantern Express'));
+  for (const { x, y, z } of w.scattered) {
+    assert.ok(fits(w, x, y, z), `blocked spawn at ${x}, ${y}, ${z}`);
+    assert.ok(!fits(w, x, y - 0.02, z), `floating spawn at ${x}, ${y}, ${z}`);
+  }
+});
+
 test('both flags have the same cover from the raised shrine walk on Lantern Express', () => {
   const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i), [red, blue] = w.stands;
   const walk = MAPS[i].level.pieces.find(p => p.piece === 'shrine-walk')!;

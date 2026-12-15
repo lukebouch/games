@@ -4,6 +4,13 @@
 export const LIGHTING = ['Auto', 'Low', 'Medium', 'High'] as const;
 export type Lighting = typeof LIGHTING[number];
 
+/** The Quality that drew last, and when, so the frame rates sent can say how it was drawing. */
+let last: { q: Quality; at: number } | undefined;
+/** How the 3D game showing now is drawing, or nothing if none has drawn in the last second. */
+export function drawing(now = performance.now()) {
+  return last && now - last.at < 1000 ? { level: last.q.level, ratio: Math.round(last.q.ratio * 100) / 100 } : undefined;
+}
+
 /** Use whole windows of frame times, so one missed frame doesn't change the lighting.
  * Drop the extras before giving up pixels. Recover sharpness first and retry an
  * expensive tier less often if switching it on has just cost us frames. */
@@ -25,6 +32,7 @@ export class Quality {
   private saving = false;
 
   frame(dt: number, setting: Lighting, saver: boolean, density: number) {
+    last = { q: this, at: performance.now() };
     const top = Math.min(density, saver ? 1 : this.most);
     if (this.setting !== setting || this.saving !== saver || this.top !== top) {
       this.saving = saver; this.setting = setting;

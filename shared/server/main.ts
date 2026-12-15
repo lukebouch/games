@@ -223,7 +223,7 @@ wss.on('connection', (ws, req) => {
       const r = room.join(name, token, deliver, slow, m.back === true);
       if (typeof r === 'string') return fail(r);
       const old = sockets.get(r);
-      me = r; sockets.set(me, ws); me.admin = admin;
+      me = r; sockets.set(me, ws); me.admin = admin; me.ua = ua;
       old?.close(4001, 'opened in another tab');
       ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) {
@@ -243,6 +243,7 @@ wss.on('connection', (ws, req) => {
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
       else if (m.t === 'fps') room.fps(me, m.match, m);
+      else if (m.t === 'device') room.device(me, m.match, m);
       else if (m.t === 'input') room.input(me, m.match, m.data);
       else if (m.t === 'cast') {
         const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));

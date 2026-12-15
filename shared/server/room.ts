@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -11,7 +11,7 @@ import { errorOf, quiet, type Log } from './log.ts';
  * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
  * `admin` is that their connection came from someone signed in to the admin page. It is never shown to anyone.
  */
-export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean };
+export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean; ua?: string };
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
 /** Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most. */
@@ -80,7 +80,9 @@ export class Room {
   private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
-  private rates: (FrameRates & { t: number; id: number })[] = [];
+  private rates: (FrameRates & Drawing & { t: number; id: number })[] = [];
+  /** What each player whose FPS were counted plays on: their browser, and their screen if it said. */
+  private devices = new Map<number, Partial<Device> & { ua?: string }>();
   private lastReport = new Map<number, number>();
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
@@ -184,7 +186,7 @@ export class Room {
     this.sent = null;
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music, admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
-    this.rates = []; this.lastReport.clear();
+    this.rates = []; this.lastReport.clear(); this.devices.clear();
     this.dirty = true;
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
@@ -273,14 +275,23 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  fps(p: Player, match: number, { min, max, avg }: FrameRates) {
-    if (this.phase !== 'match' || match !== this.matches || !this.seated.has(p.id) || min > avg || avg > max) return;
+  fps(p: Player, match: number, { min, max, avg, level, ratio }: FrameRates & Drawing) {
+    if (!this.counting(p, match) || min > avg || avg > max) return;
     // Allow for network jitter, but bound both the report rate and memory for long matches.
     const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
     if (t - (this.lastReport.get(p.id) ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
     this.lastReport.set(p.id, t);
-    this.rates.push({ t, id: p.id, min, max, avg });
+    this.rates.push({ t, id: p.id, min, max, avg, ...(level && { level }), ...(ratio && { ratio: Math.round(ratio * 100) / 100 }) });
+    if (!this.devices.has(p.id)) this.devices.set(p.id, { ...(p.ua && { ua: p.ua }) });
   }
+
+  /** Said again as their FPS start to be counted afresh, so the last is kept. */
+  device(p: Player, match: number, { w, h, dpr, saver, gpu }: Device) {
+    if (!this.counting(p, match)) return;
+    this.devices.set(p.id, { ...(p.ua && { ua: p.ua }), w, h, dpr: Math.round(dpr * 100) / 100, saver, ...(gpu && { gpu }) });
+  }
+
+  private counting(p: Player, match: number) { return this.phase === 'match' && match === this.matches && this.seated.has(p.id); }
 
   /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
   input(p: Player, match: number, data: unknown) { if (this.phase === 'match' && match === this.matches && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
@@ -321,12 +332,20 @@ export class Room {
     let text = this.match?.journal?.();
     if (!text) return;
     try {
-      if (this.rates.length) {
+      if (this.rates.length || this.devices.size) {
         // Keep the game events in order and the result last. Only rewrite the match header.
         const end = text.indexOf('\n');
         const header = JSON.parse(text.slice(0, end));
-        header.fps = this.rates;
-        header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds.';
+        header.legend ??= {};
+        if (this.rates.length) {
+          header.fps = this.rates;
+          header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds. '
+            + 'In 3D games, level is the lighting drawn (Low, Medium or High) and ratio the pixels drawn per CSS pixel, both of which Auto lowers to keep up.';
+        }
+        header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
+        header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
+          + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, '
+          + 'and gpu the graphics card WebGL names.';
         text = JSON.stringify(header) + text.slice(end);
       }
       this.journal = this.keep(this.game!.info.id, text) || null;

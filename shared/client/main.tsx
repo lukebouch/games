@@ -35,6 +35,8 @@ import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
+import { device } from './device.ts';
+import { drawing } from '../../kit/three/quality.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
 catchAll();
@@ -192,10 +194,11 @@ function reportFrames(ms: number) {
   const match = room.matches;
   if (!counter || counter.code !== s.code || counter.match !== match) {
     counter = { code: s.code, match, frames: new FrameCounter(ms) };
+    s.send({ t: 'device', match, ...device() });
     return;
   }
   const rates = counter.frames.frame(ms);
-  if (rates) s.send({ t: 'fps', match, ...rates });
+  if (rates) s.send({ t: 'fps', match, ...rates, ...drawing(ms) });
 }
 
 /** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */

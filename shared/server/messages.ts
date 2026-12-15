@@ -10,6 +10,7 @@ const name = word.transform(s => s.replace(/[\p{C}]/gu, '').trim().slice(0, 14))
 const kind = <T extends string, S extends Parameters<typeof message>[0]>(t: T, shape: S) => [t, message({ t: z.literal(t), ...shape })] as const;
 
 const fps = z.number().int().min(0).max(2000);
+const pixels = z.number().int().min(0).max(20_000);
 const KINDS = [
   kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
   kind('watch', { code }),
@@ -22,7 +23,8 @@ const KINDS = [
   kind('call', { on: flag, muted: flag }),
   kind('answer', { id: raw, yes: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
-  kind('fps', { match: id, min: fps, max: fps, avg: fps }),
+  kind('fps', { match: id, min: fps, max: fps, avg: fps, level: z.enum(['Low', 'Medium', 'High']).optional(), ratio: z.number().min(0.1).max(8).optional() }),
+  kind('device', { match: id, w: pixels, h: pixels, dpr: z.number().min(0.1).max(16), saver: flag, gpu: z.string().max(120).optional() }),
   kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
   kind('report', {

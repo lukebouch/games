@@ -45,3 +45,17 @@ test('FPS reports require bounded whole frame rates', () => {
   assert.deepEqual(say({ ...report, id: 123 }), report);
   for (const avg of [undefined, '60', -1, 12.5, 2001]) assert.equal(say({ ...report, avg }), null);
 });
+
+test('FPS reports may say how a 3D game was drawing', () => {
+  const report = { t: 'fps', match: 1, min: 15, avg: 45, max: 60, level: 'High', ratio: 1.5 };
+  assert.deepEqual(say(report), report);
+  for (const bad of [{ level: 'Ultra' }, { ratio: 0 }, { ratio: '1' }]) assert.equal(say({ ...report, ...bad }), null, JSON.stringify(bad));
+});
+
+test('devices are read, and kept short', () => {
+  const d = { t: 'device', match: 1, w: 1920, h: 1080, dpr: 1.25, saver: false, gpu: 'ANGLE (NVIDIA GeForce RTX 3060)' };
+  assert.deepEqual(say(d), d);
+  const { gpu: _, ...plain } = d;
+  assert.deepEqual(say({ ...plain, saver: 'yes', ua: 'x' }), plain);
+  for (const bad of [{ w: 1.5 }, { h: -1 }, { dpr: 0 }, { dpr: 99 }, { gpu: 'x'.repeat(121) }, { match: undefined }]) assert.equal(say({ ...d, ...bad }), null, JSON.stringify(bad));
+});

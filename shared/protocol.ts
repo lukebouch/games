@@ -86,9 +86,14 @@ export type ServerMsg =
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type FrameRates = { min: number; max: number; avg: number };
+/** How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep up. */
+export type Drawing = { level?: 'Low' | 'Medium' | 'High'; ratio?: number };
+/** The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the graphics card. */
+export type Device = { w: number; h: number; dpr: number; saver: boolean; gpu?: string };
 
 export type ClientMsg =
-  | ({ t: 'fps'; match: number } & FrameRates)
+  | ({ t: 'fps'; match: number } & FrameRates & Drawing)
+  | ({ t: 'device'; match: number } & Device) // once a match, as their FPS start to be counted
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
   | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any

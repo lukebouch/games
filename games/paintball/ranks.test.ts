@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { PaintballMatch, REWIND, paintball } from './match.ts';
+import { Predictor } from './predict.ts';
 import { Kit } from './kit.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
@@ -63,6 +64,43 @@ test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with tw
   p.points = G.RANKS[3] - G.POINTS.splat; p.streak = 0;
   splat(1, 2);
   assert.deepEqual([p.rank, p.grenades], [4, 2]);
+});
+
+test('rank 2 glides automatically and only downward shots give lift, including on prediction replay', () => {
+  const { m, put, go, splat } = setup();
+  const p = put(1, 10, 0);
+  const down = { ...K.IDLE, b: K.FIRE, pitch: -K.MAX_PITCH };
+  p.body.y = 5; p.body.ground = false;
+  go({ 1: down }, 10);
+  assert.ok(p.body.vy < -G.GLIDE_FALL);
+
+  p.points = G.RANKS[1] - G.POINTS.splat;
+  splat(1, 2);
+  put(1, 10, 0);
+  go({ 1: down });
+  assert.ok(p.body.ground);
+  go({ 1: { b: K.JUMP } });
+  go({ 1: { fwd: 1 } }, 30);
+  assert.equal(p.body.vy, -G.GLIDE_FALL);
+  assert.ok(p.body.z < -1.5);
+  go({ 1: { b: K.FIRE } });
+  assert.equal(p.body.vy, -G.GLIDE_FALL);
+  go({}, G.FIRE_TICKS);
+
+  const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };
+  ahead.snap(m.world, own, true);
+  const ammo = p.marker.ammo, y = p.body.y;
+  for (let i = 0; i <= G.FIRE_TICKS; i++) {
+    go({ 1: down });
+    ahead.tick(m.world, down, true, 1);
+    assert.equal(ahead.me!.vy, p.body.vy);
+    if (!i) assert.ok(p.body.vy > 0);
+    if (i === 1) assert.ok(p.body.vy < G.SHOT_LIFT - G.GLIDE_FALL);
+  }
+  assert.equal(p.marker.ammo, ammo - 2);
+  assert.ok(p.body.y > y && p.body.vy > 0);
+  ahead.snap(m.world, own, true);
+  assert.deepEqual([ahead.me!.y, ahead.me!.vy], [p.body.y, p.body.vy]);
 });
 
 test('each rank reached is a gun upgrade to pick, up to three, only while they may choose a gun, for whichever they carry', () => {

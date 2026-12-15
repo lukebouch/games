@@ -292,7 +292,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Only a streak earns these: a grenade from rank comes with coming back in.
     const got = o.kit.streak <= kit.streak ? '' : o.kit.sentries > kit.sentries ? 'Sentry' : o.kit.grenades > kit.grenades ? 'Grenade' : '';
     const up = !!rank && !!o.rank && o.rank.n > rank;
-    if (up && tells && !replaying()) { hud.say(`Rank ${o.rank!.n}: ${G.PERKS[o.rank!.n - 2]}${o.rank!.picks ? ', and an upgrade to pick' : ''}!`, now); tell(S.earn); }
+    if (up && tells && !replaying()) {
+      const { n, picks } = o.rank!;
+      const hint = n === G.ELYTRA_RANK ? ' Fire down to rise while gliding.' : '';
+      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}${picks ? ', and an upgrade to pick' : ''}!${hint}`, now, hint ? 4 : undefined);
+      tell(S.earn);
+    }
     else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
     kit = o.kit; rank = o.rank?.n ?? rank;
     input.carry(kit.grenades, kit.sentries);

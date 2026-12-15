@@ -56,7 +56,7 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 }
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): void {
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1): void {
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
@@ -90,7 +90,10 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
     if (k.b & K.JUMP) { b.climb = false; b.vx = l.nx * 4; b.vz = l.nz * 4; b.vy = G.JUMP * 0.6; }
     else b.vy = crouch ? -G.CLIMB : 0;
   } else if (was && k.b & K.JUMP) { b.vy = G.JUMP; jumped = true; }
-  if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
+  if (!b.climb && !lift) {
+    const fall = rank >= G.ELYTRA_RANK && !b.wade ? G.GLIDE_FALL : G.FALL;
+    b.vy = Math.max(-fall, b.vy - G.GRAVITY * TICK);
+  }
 
   const steps = was && !jumped || b.climb || !!lift;
   walk(w, b, 0, b.vx * TICK, h, steps);
@@ -181,6 +184,18 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
   if (--m.ammo === 0) m.reload = m.refill;
+  return true;
+}
+
+/** Shared by the match, local prediction and replay of unacknowledged inputs. */
+export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number): boolean {
+  step(w, b, k, m.gun, rank);
+  if (!trigger(m, k, b)) return false;
+  if (rank >= G.ELYTRA_RANK && k.pitch < 0 && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
+    // Leave a faster jump alone and allow room to coast to a stop below the sky.
+    const limit = Math.min(G.MAX_RISE, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
+    if (b.vy < limit) b.vy = Math.min(limit, b.vy - Math.sin(k.pitch) * G.SHOT_LIFT);
+  }
   return true;
 }
 

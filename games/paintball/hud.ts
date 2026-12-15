@@ -174,7 +174,7 @@ export class Hud {
   private splash = document.createElement('canvas');
   private lines: Line[] = [];
   private feedDirty = true; private noteShown = false;
-  private made = 0; private noteAt = -9;
+  private made = 0; private noteUntil = -9;
   private people: () => readonly Person[];
   private peopleRef: readonly Person[] | null = null;
   private peopleNames = new Map<number, string>();
@@ -241,7 +241,7 @@ export class Hud {
   }
   clearFeed() { this.lines = []; this.feedDirty = true; }
   hit(kind: 'out' | 'safe') { this.cross.className = 'pb-cross'; replay(this.cross, kind); }
-  say(s: string, now: number) { this.note.show(s); this.noteAt = now; this.noteShown = true; }
+  say(s: string, now: number, seconds = 1.6) { this.note.show(s); this.noteUntil = now + seconds; this.noteShown = true; }
   /** Paint all over your mask. */
   mask(c: string, seed: number) {
     const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
@@ -266,7 +266,7 @@ export class Hud {
     const { v, own, now } = s;
     while (this.lines.length && this.lines[0].x < now) { this.lines.shift(); this.feedDirty = true; }
     if (this.feedDirty) { this.feedDirty = false; this.feed.show(this.lines); }
-    if (this.noteShown && now - this.noteAt > 1.6) { this.noteShown = false; this.note.show(null); }
+    if (this.noteShown && now > this.noteUntil) { this.noteShown = false; this.note.show(null); }
     // Your own per-frame elements.
     const mine = !s.spectating && s.alive && v.phase !== 'over';
     show(this.cross, mine && !s.thermal && !!s.aim);

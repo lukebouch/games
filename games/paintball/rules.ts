@@ -106,6 +106,8 @@ export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 /** How fast an elevator carries you, in metres a second. */
 export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
+/** The elytra limits descent and turns a downward shot into lift, in metres per second. */
+export const ELYTRA_RANK = 2, GLIDE_FALL = 1.5, SHOT_LIFT = 4, MAX_RISE = 5;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
@@ -147,7 +149,7 @@ export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100, back: 10 } as c
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 100, 300, 600];
 /** What reaching each rank from 2 brings, for the rest of the match, besides an upgrade to pick. None of it is to the gun, which upgrades are for. */
-export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
+export const PERKS = ['Elytra and a grenade each life', 'Back sooner', 'Two grenades each life'];
 /** The least grenades they come back in with at each rank, from rank 1. */
 export const LIFE_NADES = [0, 1, 1, 2];
 /** From this rank they are out this many seconds after a splat rather than RESPAWN. */

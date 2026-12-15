@@ -298,9 +298,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item, p.ups);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
-      P.step(this.world, p.body, k, p.marker.gun);
       const loading = p.marker.reload > 0;
-      if (P.trigger(p.marker, k, p.body)) shots.push(this.shoot(p, k, seq));
+      if (P.stepAndTrigger(this.world, p.body, p.marker, k, p.rank)) shots.push(this.shoot(p, k, seq));
       if (p.busy) p.busy--;
       if (k.b & K.USE) this.use(p, k);
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });

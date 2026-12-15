@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
-import { bake, type Moving } from './bake.ts';
+import { bake, rgb, type Baked, type Moving } from './bake.ts';
 import { Kit, spin } from './kit.ts';
 import { freight, vistaOf } from './land.ts';
 import { buildLevel } from './level.ts';
@@ -41,8 +41,9 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.deepEqual(at(0), start);
 });
 
-test('Alpine Pass cabins shuttle on separate cables without running through the towers', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Alpine Pass'));
+test('cabins beyond the fence shuttle on separate cables without running through the towers', () => {
+  const land = { base: 'alpine' as const, water: -0.6, seed: 34, grass: ['#74b456', '#62a052', '#86bd62', '#4f8c4d'], shore: '#c3bda9', rock: '#8e929c', rock2: '#787d89', wild: 'pine' as const, thick: 0.9, fence: { post: 1.5, thick: 0.24, rails: [0.45, 1.05], c: '#8c5a35', wood: '#6f4a30' }, features: [{ kind: 'cableway' as const, x: 0, z: -186 }] };
+  const w = buildLevel({ name: 't', w: 80, d: 80, surroundings: land, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
   const cars = finish(vistaOf(w)).moving.filter(m => m.motion.kind === 'car').map(bounds);
   assert.equal(cars.length, 4);
   const start = cars.map(at => at(0));
@@ -61,6 +62,93 @@ test('Alpine Pass cabins shuttle on separate cables without running through the 
     const delta = at(3).getCenter(new Vector3()).x - c.x;
     assert.equal(Math.sign(delta), Math.sign(c.z - centre));
   }
+});
+
+test('the cableway\'s cabins go round without running through a pylon, a station or each other, east on the south cable and west on the north, over a clear way between every pylon\'s legs', () => {
+  // A village at each end and a fort in a saddle 9 m above them, with gate towers on the road under the cables.
+  const k = new Kit({ name: 't', w: 300, d: 60 });
+  k.form(0, (x, _z, h) => h + 1 + Math.max(0, Math.min(9, 9 - (Math.abs(x) - 27) * 0.25)));
+  k.zone(0, 10, 0, 3, 3);
+  for (const x of [-24, 24]) for (const z of [-5, 5]) k.box(3, 5.2, 3, '#b9b4a8', x, 10, z);
+  k.placed(0, k.surface(0, 0), 0, 0, () => pieceOf('cableway').build(k));
+  const w = k.done(), cabins = finish(bake(w, true)).wheels.filter(p => p.motion.kind === 'train' && p.motion.upright);
+  assert.equal(cabins.length, 4);
+  const m = cabins[0].motion, lap = m.kind === 'train' ? m.track.times.at(-1)! : 0, at = cabins.map(bounds), solid = w.boxes.filter(b => !b.deco);
+  assert.ok(lap > 60 && lap < 150, `${lap} s a lap`);
+  // Every pylon's legs stand clear of a 6 m way under the middle of the line, for a road.
+  const legs = solid.filter(b => b.c === '#6d7280' && b.y1 - b.y0 > 4 && Math.abs(b.x0 + b.x1) / 2 < 120);
+  assert.equal(legs.length, 8, "two legs to each of the two portals and two plain pylons");
+  for (const b of legs) assert.ok(b.z0 >= 3 || b.z1 <= -3, `a leg at ${b.x0}, ${b.z0}..${b.z1}`);
+  const hits = (a: Box3, b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }) => a.min.x < b.x1 && a.max.x > b.x0 && a.min.y < b.y1 && a.max.y > b.y0 && a.min.z < b.z1 && a.max.z > b.z0;
+  const toBox = (b: Box3) => ({ x0: b.min.x, y0: b.min.y, z0: b.min.z, x1: b.max.x, y1: b.max.y, z1: b.max.z });
+  let east = 0, west = 0;
+  for (let t = 0; t < lap; t += 0.5) {
+    const now = at.map(f => f(t)), soon = at.map(f => f(t + 0.5));
+    for (const [i, b] of now.entries()) {
+      const c = b.getCenter(new Vector3()), into = solid.find(q => hits(b, q));
+      assert.ok(!into, `cabin ${i} ${JSON.stringify(toBox(b))} runs into ${JSON.stringify(into)} at ${t} s`);
+      assert.ok(b.min.y > groundAt(w, c.x, c.z) + 1.9, `cabin ${i} is near the ground at ${t} s`);
+      for (const o of now.slice(i + 1)) assert.ok(!hits(b, toBox(o)), `two cabins meet at ${t} s`);
+      // Over the fort's gate towers with room to spare.
+      if (Math.abs(c.x) < 30) assert.ok(b.min.y > 10 + 5.2 + 5);
+      if (Math.abs(c.x) > 115) continue;
+      const dx = soon[i].getCenter(new Vector3()).x - c.x;
+      assert.ok(Math.abs(c.z) > 2.5 && Math.sign(dx) === Math.sign(c.z), `cabin ${i} at ${c.x.toFixed(1)}, ${c.z.toFixed(1)} goes ${dx.toFixed(2)} at ${t} s`);
+      if (dx > 0) east++; else west++;
+    }
+  }
+  assert.ok(east > 50 && west > 50);
+});
+
+test('each cableway station stands on its own ground, its stairs climbing from it to the deck and nothing above that out of reach, below a fort on a plateau 9 m higher', () => {
+  const k = new Kit({ name: 't', w: 300, d: 60 });
+  k.form(0, (x, _z, h) => h + 1 + Math.max(0, Math.min(9, 9 - (Math.abs(x) - 40) * 0.25)));
+  k.zone(0, 10, 0, 3, 3);
+  k.placed(0, k.surface(0, 0), 0, 0, () => pieceOf('cableway').build(k, { h: 17 }));
+  const w = k.done();
+  for (const s of [-1, 1]) {
+    const sx = s * 126, solid = w.boxes.filter(b => !b.deco && Math.abs(b.z0 + b.z1) < 20);
+    const deck = solid.find(b => b.c === '#b8784d' && b.x0 <= sx && b.x1 >= sx)!;
+    // The steps are what stands outside the base on the far side.
+    const steps = solid.filter(b => s < 0 ? b.x1 <= deck.x0 + 1e-6 && b.x0 > sx - 7 : b.x0 >= deck.x1 - 1e-6 && b.x1 < sx + 7).sort((a, b) => a.y1 - b.y1);
+    assert.ok(steps.length >= 5, `${steps.length} steps`);
+    assert.ok(steps[0].y1 - groundAt(w, (steps[0].x0 + steps[0].x1) / 2, (steps[0].z0 + steps[0].z1) / 2) <= 0.55, 'the first step is a step up');
+    for (let i = 1; i < steps.length; i++) assert.ok(steps[i].y1 - steps[i - 1].y1 <= 0.55);
+    assert.ok(Math.abs(deck.y1 - steps.at(-1)!.y1) <= 0.55, `top step ${steps.at(-1)!.y1}, deck ${deck.y1}`);
+    assert.ok(Math.abs(deck.y1 - 4.5) < 0.01, `deck at ${deck.y1}`);
+    // Nothing on the deck that is out of a jump's reach is there to be stood on.
+    for (const b of solid) if (b.x0 >= deck.x0 - 1e-6 && b.x1 <= deck.x1 + 1e-6 && b.y0 >= deck.y1 - 1e-6 && b.y1 - deck.y1 > 1.15) assert.ok(b.off, `${JSON.stringify(b)} is out of reach`);
+  }
+});
+
+test('on a map with turf the top of each open side of the ground is green, and soil shows below it, under rock, and in a room', () => {
+  const k = new Kit({ name: 't', w: 40, d: 40, soil: '#8897ae', turf: '#3a8a3a' });
+  k.zone(-15, 0, -15, 3, 3);
+  // A pit 2 m deep, its east side under rock, and a room beside it.
+  k.dig(-5, -5, 5, 5, -2, '#c2a77d');
+  k.tint(5, -5, 6, 5, '#9a9a9a');
+  k.room(10, -3, 14, 3, { depth: 3, lamp: false });
+  const w = k.done(), s = finish(bake(w, true));
+  const turf = rgb('#3a8a3a'), soil = rgb('#8897ae'), is = (m: Baked, v: number, c: readonly number[]) => [0, 1, 2].every(j => Math.abs(m.col[v * 4 + j] / 65535 - c[j]) < 1e-3);
+  // Every side triangle's middle, and whether it is turf or soil.
+  const sides: { x: number; y: number; z: number; turf: boolean; soil: boolean }[] = [];
+  for (const m of [s, s.ground?.mesh].filter(m => m) as Baked[]) for (let i = 0; i < m.idx.length; i += 3) {
+    const [a, b, c] = [m.idx[i], m.idx[i + 1], m.idx[i + 2]];
+    if (m.nor[a * 4 + 1] !== 0) continue;
+    const at = (j: number) => (m.pos[a * 3 + j] + m.pos[b * 3 + j] + m.pos[c * 3 + j]) / 3;
+    sides.push({ x: at(0), y: at(1), z: at(2), turf: is(m, a, turf), soil: is(m, a, soil) });
+  }
+  const west = sides.filter(q => Math.abs(q.x + 5) < 0.01 && Math.abs(q.z) < 5);
+  assert.ok(west.some(q => q.turf) && west.some(q => q.soil));
+  for (const q of west) if (q.y > -0.6 && q.y < -0.35) assert.ok(q.turf, `turf at ${q.y}`); else if (q.y < -0.6) assert.ok(q.soil, `soil at ${q.y}`);
+  // Under rock, and in the room, it is soil all the way up.
+  assert.ok(sides.every(q => !q.turf || (q.x < 4.9 && q.x > -15)), JSON.stringify(sides.find(q => q.turf && q.x >= 4.9)));
+  assert.ok(sides.some(q => q.x >= 9.9 && q.soil));
+  // And on a map without it, nothing is turf.
+  const plain = new Kit({ name: 't', w: 40, d: 40, soil: '#8897ae' });
+  plain.zone(-15, 0, -15, 3, 3);
+  plain.dig(-5, -5, 5, 5, -2, '#c2a77d');
+  assert.equal(plain.done().terrain.turf, undefined);
 });
 
 test('Adventure Island rides loop, with level gondolas and clear tracks above the paths', () => {

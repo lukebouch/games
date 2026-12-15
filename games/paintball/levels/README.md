@@ -8,6 +8,7 @@ One JSON file each, listed in `../maps/index.ts` and `../maps/files.ts`. A level
 
 - `palette` sets the sky, fog, sun, ambient light and water colours (`deep` and `shallow`). The sun's `azimuth` runs clockwise in degrees from north, and `elevation` is in degrees above the horizon, between 0 and 90. `disc` draws the sun and the moon that many times their usual size. Omitted settings come from `SUNNY` in `../kit.ts`.
 - `ground` gives two colours that blend across the field and continue past the fence. Roads and paving keep their own colours.
+- `soil` colours the sides of the ground where it steps or is dug. `turf`, if set, colours the top 0.6 m of each side under the field's own grass, so low terraces look green rather than striped; soil shows below it, under rock, snow and roads, in anything dug, and in tunnels and rooms.
 - `surroundings` describes the scenery beyond the fence. Leave it out for a flat meadow.
 - `robots` is how many play, robots included, for each Robots setting: `{"few": 2, "normal": 6, "lots": 8}`. Robots fill up to it, no more than the map seats, and give their places to people who join. A level without it gets those numbers.
 - `x` is east and `z` south, from the middle of the map. Pieces that dig stand on whole metres.
@@ -49,7 +50,7 @@ For a custom landmark, define a model once and place it as many times as needed.
 }
 ```
 
-Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to the model's origin. The optional `pad` levels a circle of that radius under the model. A placement scales and turns the entire model. Its `anchor` defaults to `ground`. Use `water` for boats or `level` for a fixed elevation across uneven terrain, then add an optional `y` offset in metres. See `castle-creek.json` for an aqueduct made from repeated spans.
+Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to the model's origin. The optional `pad` levels a circle of that radius under the model. A placement scales and turns the entire model. Its `anchor` defaults to `ground`. Use `water` for boats or `level` for a fixed elevation across uneven terrain, then add an optional `y` offset in metres. See `castle-creek.json` for an aqueduct made from repeated spans, and for tents and wagons placed as models.
 
 ## Adding a level
 
@@ -66,3 +67,27 @@ Each team has two courtyards on the 300 × 240 m field. The northern gate faces 
 The fox lanterns carry the music out into the valley. The drummers face the campfire gathering under the gondolas. The flute players face each other from the islands across the tea stalls. In Elimination, half the rings close somewhere in the middle as usual. The rest close at the ridge or the tea promenade, giving both teams the same chance to get there. Keep each `ringEnds` point on clear, dry ground with room for a standing player.
 
 Keep the clock visible from both market streets. The north walk overlooks the approach to the station, with screens limiting views across the hill to the flags. The gap between the two coaches lines up with the clock. The underpass comes back up near the centre so players can get out as the ring closes. The tea stall screens the hill from the middle creek bridge. From either outer covered bridge, a freight tunnel leads under the rails to the back of a flag platform. Its branch under the platform gives carriers a covered return, with a dash across open ground at the bell crate between the two branches.
+
+## Castle Creek
+
+It is the morning of the Duck Fair. A golden duck once led the first settlers up the creek to the spring under the hill, so the castle flies a gold duck on green, and every midsummer the red village on the west bank and the blue one on the east meet in the castle yard for a market, a tourney and a feast. The winner keeps the Golden Duck. This morning her plinth in the great hall holds only a feather: she has gone back to the old gold mine under the north hill to nest, and her ducklings are loose all over the valley. Paint makes a duck quack, and rings the bell in the keep's tower.
+
+The 320 × 280 m field is the same after a half turn about the keep, so nearly every piece has a twin on the other side. Where twins have their own character they are one piece with two looks that are equally solid: the archery butts south-west of the castle and the jousting lists north-east, the minstrels and the puppet booth in the yard. The ducklings, the nests, the well and the parade have no twins and none of them is cover.
+
+The hill is the great hall, on the keep's first floor. Stairs inside the keep, the two causeways from the wall walks and the tunnels under the castle hill all lead to it, and every team spawn has to stay under 165 m from it on foot, so check the judge after moving a way up.
+
+The countryside is cover with a reason to be there. Drystone walls and vine rows hide a crouching player, hedges, haystacks and orchard trees a standing one, and wheat only from the eye. Keep the walls' gaps and the open ground between the creeks and the castle hill, so a flag carrier always has a dash to make.
+
+## Alpine Pass
+
+It is the first warm day of the year, and the pass is open. The two villages have dug the road out through the last of the snow up to the old fort in the saddle, which is the hospice now. Their herds are on the road in garlands, the meltwater is coming down off the crag, and the cableway runs from one village square to the other through the notch above the hospice.
+
+The walk from a village to the saddle climbs through four bands, and what stands in each belongs to its height: chalets, the mill and leafy trees in the valley; flower meadows, larches, the herders' hut and its hay on the alp; scree, old snow, dwarf pine and firs under the rock; ibex, crosses and bare snow on the crag. Keep new things in the band they belong to.
+
+Red's village is dairy farmers and blue's is woodcutters and carvers. They differ in dressing only (`look` on the chalets and the cellar shelves), so the cover is the same for both. Everything is put down for red and turned half round about the middle for blue: the fall, the tarn and the beck to the mill are at red's northern gallery and blue's southern one, and the alp at the other.
+
+The five ways over are as they were: the gates, the two galleries, and the ladders over the col at each end, with a perch cut through the crest beside each col. The hatch in front of each hospice wing drops into the gallery under the yard, so the hill can be come at from below. The dog's prints lead to it, and down there he is minding the golden duck.
+
+Yellow fingerposts stand where ways part, and red-and-white blazes mark the ways up. The hospice bell, the chapel bells, the cows' bells and the three alphorns by each flag sound when paint lands on them. The alphorns play the first, third and fifth notes of the song's scale.
+
+The crag's rock is one `block` a column. Its snow, its darker beds and the turf on its lowest steps are colours given by height, not pieces to move.

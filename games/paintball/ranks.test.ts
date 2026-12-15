@@ -88,9 +88,9 @@ test('each rank reached is a gun upgrade to pick, up to three, only while they m
   assert.equal(n, reload);
 });
 
-test('upgrades are small: about 7% each, and a hopper at least a ball more', () => {
+test('upgrades are big: 20% each, and a hopper at least a ball more', () => {
   const ups = (u: number, n = 1) => G.UPGRADES.map((_, i) => (i === u ? n : 0));
-  assert.deepEqual([G.hopperOf(G.RIFLE, ups(G.HOPPER_UP)), G.hopperOf(G.SNIPER, ups(G.HOPPER_UP)), G.hopperOf(G.RIFLE, ups(G.HOPPER_UP, 3))], [32, 6, 36]);
+  assert.deepEqual([G.hopperOf(G.RIFLE, ups(G.HOPPER_UP)), G.hopperOf(G.SNIPER, ups(G.HOPPER_UP)), G.hopperOf(G.RIFLE, ups(G.HOPPER_UP, 3))], [36, 6, 48]);
   const plain = P.newMarker(G.RIFLE), tight = P.newMarker(G.RIFLE, ups(G.SPREAD_UP)), fast = P.newMarker(G.RIFLE, ups(G.SPEED_UP));
   plain.loose = tight.loose = 0.02;
   assert.ok(Math.abs(P.spreadOf(tight) / P.spreadOf(plain) - (1 - G.UPGRADE)) < 1e-9);

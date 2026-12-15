@@ -116,7 +116,7 @@ export const CEILING = 16;
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by whether whoever fires it is still, moving or in the air. Crouching makes no difference. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
-export const LOOSE = { still: 0.014, move: 0.0252, air: 0.0602 }, STEADY = 0.15;
+export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
@@ -167,7 +167,7 @@ export const UPGRADES = ['Hopper', 'Reload', 'Spread', 'Ball speed', 'Recoil'] a
 /** What each does, in a few words. */
 export const UPGRADE_ABOUT = ['Holds more balls', 'Reloads faster', 'Balls stray less', 'Balls fly faster and further', 'Kicks up less'] as const;
 export const HOPPER_UP = 0, RELOAD_UP = 1, SPREAD_UP = 2, SPEED_UP = 3, RECOIL_UP = 4;
-export const UPGRADE = 0.07, UPGRADES_MOST = 3;
+export const UPGRADE = 0.2, UPGRADES_MOST = 3;
 /** How many of each upgrade, in the order of UPGRADES. */
 export type Ups = readonly number[];
 export const NO_UPS: Ups = UPGRADES.map(() => 0);

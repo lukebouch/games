@@ -64,7 +64,7 @@ test('the Pistol runs faster, and moving loosens its aim less', () => {
   close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
   const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
   assert.equal(at({}, G.PISTOL), L.still);
-  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.RIFLE) * G.GUNS[G.RIFLE].tight);
+  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) / at({}, G.PISTOL) < at(o, G.RIFLE) / at({}, G.RIFLE));
   assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.RIFLE) / 2);
 });
 test('the Machine Gun walks slower, fires faster', () => {

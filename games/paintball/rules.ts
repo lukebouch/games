@@ -34,7 +34,7 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots without shooting or a time limit.',
+  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
 export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7;

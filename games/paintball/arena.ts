@@ -65,11 +65,8 @@ const CONTROLS = {
   touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View']],
 };
 
-const EXPLORE_CONTROLS = {
-  keys: [['Move', 'W A S D'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Zoom', 'Right click or F'], ['See yourself', 'V'], ['Map', 'Y'], ['Menu', 'Esc']],
-  pad: [['Jump', 'A'], ['Crouch', 'B'], ['Zoom', 'LT'], ['See yourself', 'Down'], ['Menu', 'Menu button']],
-  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['See yourself', 'View']],
-};
+/** Explore keeps no scores. */
+const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, rows]) => [d, rows.filter(([a]) => a !== 'Scores')])) as typeof CONTROLS;
 
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
@@ -102,7 +99,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   gear.ariaLabel = 'Settings';
   const viewer = button('pb-gear pb-view', () => input.turnView(), 'View');
   viewer.ariaLabel = 'Change how you see yourself';
-  if (!spectating) ctx.stage.append(...(exploring ? [zones.look, zones.move, zones.jump, zones.duck, zones.zoom] : Object.values(zones)), gear, viewer);
+  if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer);
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
@@ -112,7 +109,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team, ranks }) => [
     h('header', null,
       h('h2', null, 'Paintball'),
-      exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. No shooting or time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
+      exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
     h('div', { class: 'pb-cols' },
       pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),
       h('section', null, h('h3', null, 'Outfit'), h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', big: true, choose: outfit => input.set({ outfit }) })),
@@ -144,7 +141,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const input = new Input(canvas, zones, playing, () => cover(), signal);
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   /** Whether there is a gun to choose. */
-  const pickable = () => !exploring && !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
+  const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
   /** Picks a gun upgrade, as the next of theirs, so a second click before the server has it changes nothing. */
@@ -193,6 +190,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const playerMap = new Map<number, K.PlayerView>();
   const player = (id: number) => playerMap.get(id);
   const teams = () => isTeams(snap!.mode), isTeams = G.isTeams;
+  /** On your side, shown on the map and named wherever they are: your team, or in Explore everyone. */
+  const ally = (mine: K.PlayerView | undefined, p: K.PlayerView) => exploring || !!mine && mine.team >= 0 && mine.team === p.team;
   const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0, shX: NaN, shY: NaN, shZ: NaN, shGy: NaN, shD: 0 }); return b; };
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
 
@@ -511,7 +510,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0;
-    if (exploring) c.b &= ~(K.FIRE | K.RELOAD | K.USE);
     const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take(shownTick());
     if (i) ctx.send(i);
     if (!m || snap.phase !== 'play') return;
@@ -617,7 +615,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- drawing ----
-  const pose: Pose = { ...POSE, emptyHanded: exploring }, hold: Hold = { c: '#fff', outfit: 0, ammo: 20, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
+  const pose: Pose = { ...POSE }, hold: Hold = { c: '#fff', outfit: 0, ammo: 20, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
   let lastLabels = 0, lastCoverOn = false, lastCoverPlaying = false;
   const lookable = new Map<number, boolean>();
   const aPlayers = new Map<number, K.PlayerView>(), bPlayers = new Map<number, K.PlayerView>();
@@ -1011,7 +1009,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
-    if (!exploring && !scoped() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
+    if (!scoped() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
   }
   /** Grenades and sentries, a moment ago like everyone else, and where a sentry of yours would go. */
   function kits(now: number) {
@@ -1072,7 +1070,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const out: [number, number] = [0, 0], mine = me0(snap!), half = Math.atan(Math.tan(field.cam.fov * Math.PI / 360) * field.cam.aspect);
     for (const p of snap!.players) {
       const d = bodies.get(p.id);
-      if (p.id === myId || !d?.shown || d.out >= 0 || !!mine && mine.team >= 0 && mine.team === p.team) continue;
+      if (p.id === myId || !d?.shown || d.out >= 0 || ally(mine, p)) continue;
       const dx = d.x - cam.x, dz = d.z - cam.z, far = Math.hypot(dx, dz), a = turn(Math.atan2(-dx, -dz) - cam.yaw), y = d.y + 1.1;
       if (far > HEAT_FAR || Math.abs(a) < half || Math.abs(a) > half + 1.2) continue;
       if (!sees(world!, cam.x, cam.y, cam.z, d.x, y, d.z) && !throughLeaves(world!, cam.x, cam.y, cam.z, d.x, y, d.z)) continue;
@@ -1101,7 +1099,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const q of v.players) {
       const d = bodies.get(q.id);
       if (q.id === myId || !d?.shown || d.out >= 0) continue;
-      const mate = !!mine && mine.team >= 0 && mine.team === q.team, seen = sighted.get(q.id);
+      const mate = ally(mine, q), seen = sighted.get(q.id);
       if (mate) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'mate', name: hud.name(q.id) });
       else if (seen !== undefined && now - seen < 2.5) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'foe', a: Math.min(1, (2.5 - (now - seen)) / 1) });
     }
@@ -1131,7 +1129,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (!d?.shown || d.out >= 0 || p.id === myId || p.id === chased && !fallen || spectating && p.id === watching && watching) continue;
       const on = project(d.x, d.y + (d.crouch > 0.5 ? 1.45 : 2.02), d.z, w, h, v3), dist = v3.z;
       if (!on || v3.x < -60 || v3.x > w + 60 || v3.y < -20 || v3.y > h + 20) continue;
-      const mate = spectating || !!mine && mine.team >= 0 && mine.team === p.team;
+      const mate = spectating || ally(mine, p);
       // On the map for a moment after being in plain sight.
       if (!mate && check && sees(world!, cam.x, cam.y, cam.z, d.x, d.y + 1.2, d.z) && known(p, d)) sighted.set(p.id, now);
       const x = v3.x, y = v3.y, off = aim ? Math.hypot(x - w / 2 - aim.x, project(d.x, d.y + 1, d.z, w, h, v3) ? v3.y - h / 2 - aim.y : 0) : Infinity, near = off < Math.max(h * 0.09, h * 0.62 / Math.max(1, dist));

@@ -358,10 +358,10 @@ export function tutorial(all: Settings): Tutorial {
     { title: 'Robots and sentries', text: 'Robots have flashlights too. A robot can only see you if you are close, under a lamp, in someone’s beam, showing a light, firing, or in a sniper’s scope. Sentries find you by your heat, so the dark does not hide you from them.', picture: heat },
   ];
   if (s.mode === G.EXPLORE) return {
-    goal: 'Roam the whole map, including both bases. Nobody can shoot or get splatted. The round lasts until the last player leaves.',
-    controls: [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Jump', '[Space]'], ['Crouch', '[C] or [Shift]'], ['Map', '[Y]'], ['Change view', '[V]'], ['Menu', '[Esc]']],
+    goal: 'Roam the whole map, including both bases. Everyone is on your side: you see them all on the map and by name, and paint never splats anyone. The round lasts until the last player leaves.',
+    controls: [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Reload', '[R]'], ['Hotbar', '[1] to [4], or [Q]'], ['Change gun', '[E] in a base'], ['Jump', '[Space]'], ['Crouch', '[C] or [Shift]'], ['Map', '[Y]'], ['Change view', '[V]'], ['Menu', '[Esc]']],
     chapters: [{ title: 'Getting around', steps: [
-      { title: 'Explore', text: s.fill ? 'Robots wander the map too. You can walk right up to them.' : 'Look around on your own or bring friends along.', picture: walk },
+      { title: 'Explore', text: s.fill ? 'Robots wander the map too. You can walk right up to them, and they won’t shoot.' : 'Look around on your own or bring friends along.', picture: walk },
       { title: 'Climb', text: 'Hold forward and Jump against a wall to climb. Walk into ladders to go up. Falls never hurt you.', picture: climb },
       { title: 'Go underground', text: 'Look for tunnels and crouch to get through low passages.', picture: under },
       ...(G.isNight(s) ? after.slice(0, 2) : []),

@@ -160,22 +160,25 @@ test('the countdown costs nobody their five seconds, and a new match owes nothin
   const again = testMatch(paintball, 2, { map: 0, fill: 0 }, { music: t.music }); assert.equal((again.m as PaintballMatch).find(1)!.grace, G.GRACE);
 });
 
-test('Explore keeps both bases open and robots moving, with no combat even on direct input', () => {
+test('Explore keeps both bases open and robots moving, and paint, blasts and sentries hit like a teammate\'s', () => {
   const { t, m, p, q, go, put } = setup({ mode: G.EXPLORE, fill: 2, time: 1 }, 1, seeded(3));
   assert.ok(q.bot);
   assert.equal(m.world.bases.length, 0);
   assert.equal(m.viewFor(p.id).pick, undefined);
-  put(p, 0, 0); put(q, 3, 0);
+  put(p, 0, 0); put(q, 5, 0);
   p.grenades = p.sentries = 1;
   go({ [p.id]: { b: K.USE | K.holding(G.GRENADE) } });
-  go({ [p.id]: { b: K.USE | K.holding(G.SENTRY) } });
-  go({ [p.id]: { b: K.FIRE | K.LIGHT, yaw: E, fwd: 1 } }, 30);
-  assert.ok(p.body.x > 1 && p.shine);
-  assert.equal(p.grenades, 1);
-  assert.equal(p.sentries, 1);
+  go({}, G.USE_TICKS);
+  go({ [p.id]: { b: K.USE | K.holding(G.SENTRY), yaw: -E } });
+  m.view();
+  go({ [p.id]: { b: K.FIRE | K.LIGHT, yaw: E } }, 30);
+  assert.ok(p.shot && p.shine);
+  assert.ok(m.view().events.some(e => e.e === 'hit' && e.by === p.id && e.on === q.id && e.safe));
+  assert.deepEqual([p.grenades, p.sentries], [0, 0]);
+  q.shield = 0; put(q, 5, 0); m.nades.push({ id: 900, by: p.id, x: 5, y: 0.5, z: 1, vx: 0, vy: 0, vz: 0, t: 1 });
   t.run(12);
   assert.ok(Math.hypot(q.body.x - 3, q.body.z) > 1);
-  assert.ok(m.players.every(o => o.alive && !o.shot && !o.splats && !o.outs && !o.points));
+  assert.ok(m.players.every(o => o.alive && !o.splats && !o.outs && !o.points));
   t.remove(p.id);
   assert.equal(m.phase.name, 'over');
   assert.deepEqual(m.view().won, []);

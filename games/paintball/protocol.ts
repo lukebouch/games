@@ -73,6 +73,7 @@ export const GUN_BITS = SNIPING | PISTOLING;
 export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? GUN_BITS : 0;
 export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
+  car?: number;
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;
   /** The sort of player a robot is, such as Rusher or Marksman. */

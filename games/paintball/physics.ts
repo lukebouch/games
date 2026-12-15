@@ -1,11 +1,12 @@
 // How players and paintballs move. The server and browsers both run this, one 60 Hz tick per control, and it only looks at the world.
+import { atGate, carry } from './coaster.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
+export type Body = { waiting?: true; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `ups` are their gun upgrades (rules.ts UPGRADES), and `hopper` and `refill` how many balls it holds and how many ticks a reload takes with them. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; ups: G.Ups };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
@@ -56,7 +57,18 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 }
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1): void {
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1, tick?: number): void {
+  if (b.ride) {
+    const p = carry(w, b, b.ride.car, tick ?? b.ride.tick + 1);
+    if (!(k.b & K.JUMP)) return;
+    // Carry running speed into the jump so the rider clears the track supports.
+    b.vx = -Math.sin(p.yaw) * G.RUN; b.vz = -Math.cos(p.yaw) * G.RUN;
+    delete b.ride;
+  }
+  if (w.coaster) {
+    if (k.b & K.JUMP || !atGate(w, b)) delete b.waiting;
+    else if (b.ground && k.b & K.CROUCH) b.waiting = true;
+  }
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
@@ -188,8 +200,8 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 }
 
 /** Shared by the match, local prediction and replay of unacknowledged inputs. */
-export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number): boolean {
-  step(w, b, k, m.gun, rank);
+export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
+  step(w, b, k, m.gun, rank, tick);
   if (!trigger(m, k, b)) return false;
   if (rank >= G.ELYTRA_RANK && k.pitch < 0 && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
     // Leave a faster jump alone and allow room to coast to a stop below the sky.

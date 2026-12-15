@@ -58,6 +58,7 @@ export type State = {
   safe: boolean;
   /** In an elevator. */
   lift: boolean;
+  coaster: string | null;
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** Which key puts up the guns, while there is a choice and they aren't up. */
@@ -297,7 +298,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.picks}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.picks}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -307,7 +308,7 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
-    this.ask.show(s.change && s.picks > 0 && !s.spectating && v.phase !== 'over' ? `Press ${s.change} to pick an upgrade` : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show(mine && s.coaster ? s.coaster : s.change && s.picks > 0 && !s.spectating && v.phase !== 'over' ? `Press ${s.change} to pick an upgrade` : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: rank.n, ups: s.ups, picks: s.picks, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.

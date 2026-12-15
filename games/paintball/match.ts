@@ -1,6 +1,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
+import { atGate, carAt, carry } from './coaster.ts';
 import * as Gear from './gear.ts';
 import { Flags } from './flags.ts';
 import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
@@ -290,6 +291,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   private run(p: Player, shots: Flying[]) {
     const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    if (!steps.length && p.alive && p.body.ride && this.phase.is('play')) carry(this.world, p.body, p.body.ride.car, this.ticks);
     for (const { seq, k, t } of steps) {
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; if (!isRobot(p.id)) p.outfit = K.outfitOf(k); }
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
@@ -299,7 +301,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
       const loading = p.marker.reload > 0;
-      if (P.stepAndTrigger(this.world, p.body, p.marker, k, p.rank)) shots.push(this.shoot(p, k, seq));
+      if (P.stepAndTrigger(this.world, p.body, p.marker, k, p.rank, this.ticks)) shots.push(this.shoot(p, k, seq));
       if (p.busy) p.busy--;
       if (k.b & K.USE) this.use(p, k);
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
@@ -350,6 +352,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       // Gone too long: this life is over, though nobody splatted them.
       if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.barred = false; p.stay = Math.max(p.stay, G.BASE_LEAST); if (this.ring || this.overtime) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
       if (this.ring && this.outside(p)) continue;
+      if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
+        const cars = this.world.coaster!, gate = cars[0];
+        const car = cars.findIndex((c, i) => {
+          const at = carAt(c, this.ticks * TICK);
+          return Math.abs(at.x - gate.x) < 1 && Math.abs(at.z - gate.z) < 1 && !this.players.some(q => q.alive && q.body.ride?.car === i);
+        });
+        if (car >= 0) { delete p.body.waiting; carry(this.world, p.body, car, this.ticks); }
+      }
       this.visit(p);
       p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, shield: p.shield > 0 });
       if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
@@ -601,7 +611,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       let f = p.away ? K.AWAY : 0;
       if (p.back) f |= K.RESPAWNING;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | p.shine | (p.peers ? K.PEERING : 0);
-      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;

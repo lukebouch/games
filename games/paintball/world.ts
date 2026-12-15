@@ -5,7 +5,7 @@ import type { Surroundings } from './surroundings.ts';
 export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
 export type TrackPoint = [x: number, y: number, z: number];
 /** Samples at equal distances, with the time the lead car reaches each one. */
-export type Track = { points: TrackPoint[]; times: number[]; step: number };
+export type Track = { points: TrackPoint[]; times: number[]; step: number; coaster?: true };
 export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number; /** Lit by its own bulbs at night, as a fairground ride is. */ lit?: true } & (
   | { kind: 'ferris' }
   | { kind: 'gondola'; r: number; angle: number }
@@ -79,7 +79,8 @@ export type WorldData = {
 };
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };
-export type World = WorldData & { grid: Grid; sun: readonly [number, number, number] };
+export type Car = Extract<Mechanism, { kind: 'train' }>;
+export type World = WorldData & { coaster?: Car[]; grid: Grid; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -98,7 +99,9 @@ export function indexWorld(data: WorldData): World {
   for (let i = 0; i < n; i++) each(i, c => { ids[at[c]++] = i; });
   // Toward the sun. Azimuth runs clockwise from north, elevation up from the horizon.
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
-  return { ...data, grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const cars = new Set<Car>();
+  for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
+  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */

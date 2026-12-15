@@ -1,4 +1,4 @@
-// Decorations have a local clock. They never feed positions back into the world.
+import { carAt } from './coaster.ts';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
 import { groundAt, lieAt, type Axle, type Box, type World } from './world.ts';
 import { freight } from './land.ts';
@@ -28,22 +28,10 @@ export function animate(mesh: Mesh, m: Motion) {
         mesh.position.y += m.bob * 0.46 * Math.sin(2.4 * t);
         break;
       case 'train': {
-        const { times, points, step } = m.track, n = points.length, time = t % times[n];
-        let i = 0, hi = n;
-        while (hi - i > 1) {
-          const mid = (hi + i) >> 1;
-          if (times[mid] > time) hi = mid; else i = mid;
-        }
-        const u = i + (time - times[i]) / (times[i + 1] - times[i]) - m.offset / step + n;
-        const j = Math.floor(u), f = u - j;
-        const prev = points[(j - 1) % n], a = points[j % n], b = points[(j + 1) % n], next = points[(j + 2) % n];
-        const tangent = (axis: number) => (b[axis] - prev[axis]) * (1 - f) + (next[axis] - a[axis]) * f;
-        const dx = tangent(0), dy = tangent(1), dz = tangent(2);
-        mesh.position.addScaledVector(along, a[0] + (b[0] - a[0]) * f - points[0][0] + m.offset);
-        mesh.position.addScaledVector(across, a[2] + (b[2] - a[2]) * f - points[0][2]);
-        mesh.position.y += a[1] + (b[1] - a[1]) * f - points[0][1];
-        mesh.quaternion.setFromAxisAngle(up, Math.atan2(-dz, dx));
-        if (!m.upright) mesh.quaternion.multiply(tilt.setFromAxisAngle(across, Math.atan2(dy, Math.hypot(dx, dz))));
+        const p = carAt(m, t);
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.quaternion.setFromAxisAngle(up, p.turn);
+        if (!m.upright) mesh.quaternion.multiply(tilt.setFromAxisAngle(across, p.pitch));
         break;
       }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;

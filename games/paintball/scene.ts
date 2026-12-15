@@ -988,7 +988,7 @@ export class Field {
   private outdoors?: Outdoors;
   private wildlife = new Boxes(256, lit(new MeshLambertMaterial()));
   private smoke = new Boxes(64, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false })));
-  private moving: ((time: number) => void)[] = [];
+  private moving: ((time: number, coasterTime: number) => void)[] = [];
   private extras: (Mesh | Points)[] = [];
   /** Static opaque meshes that can be distance-culled when completely hidden in night fog. */
   private fogCull: Mesh[] = [];
@@ -1120,6 +1120,7 @@ export class Field {
         m.receiveShadow = true;
         const pose = animate(m, way);
         if (ghost && way.kind === 'freight') { this.heavens.push(m); this.moving.push(t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); }); }
+        else if (way.kind === 'train' && way.track.coaster) this.moving.push((_, time) => pose(time));
         else this.moving.push(pose);
         this.extras.push(m);
       }
@@ -1308,7 +1309,7 @@ export class Field {
   /** Light where something is, for drawing it. */
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
   private sunshine = 1;
-  render(dt: number, showHands: boolean, width: number, height: number) {
+  render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
     q.frame(dt, this.lighting, saver, devicePixelRatio || 1);
@@ -1327,7 +1328,7 @@ export class Field {
       this.time.value = (this.time.value + dt) % 6400;
       if (!saver) seen.drift.value += dt;
     }
-    for (const move of this.moving) move(seen.drift.value);
+    for (const move of this.moving) move(seen.drift.value, coasterTime);
     this.wildlife.begin(); this.smoke.begin();
     if (!saver && !calm && this.vision === EYES) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, this.cam.position, seen.drift.value, this.night);
     this.wildlife.end(); this.smoke.end();

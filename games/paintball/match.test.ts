@@ -10,7 +10,7 @@ import { Bot } from './bot.ts';
 import { Kit } from './kit.ts';
 import { buildNav } from './nav.ts';
 import { testYard } from './maps/test-yard.ts';
-import { MAPS } from './maps/index.ts';
+import { MAPS, worldOf } from './maps/index.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
@@ -774,4 +774,31 @@ test('people can all play on one team, against robots, and newcomers join them',
   const count = () => [mine, 1 - mine].map(s => f.players.filter(p => p.team === s).length);
   assert.deepEqual(count(), [4, 4]);
   full.join(); assert.deepEqual(count(), [4, 4]); assert.ok(f.seats.people.every(p => p.team === mine));
+});
+
+test('Canyon Coaster takes waiting players in separate cars, carries them a full lap and lets them jump off', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));
+  const { m, go, put } = setup(3, { mode: G.FREE_FOR_ALL }, w);
+  const a = put(1, -44, -19).body, b = put(2, -43, -19).body, c = put(3, -45, -19).body;
+  go({ 1: { b: K.CROUCH }, 2: { b: K.CROUCH }, 3: { b: K.CROUCH } });
+  assert.ok(a.waiting && b.waiting && c.waiting);
+  go({ 3: { fwd: -1, yaw: 0 } }, 60);
+  assert.ok(!c.waiting);
+  for (let n = 0; n < 1400 && !b.ride; n++) go();
+  assert.ok(a.ride && b.ride && !c.ride);
+  assert.notEqual(a.ride.car, b.ride.car);
+  assert.equal(m.viewFor(1).me?.ride?.car, a.ride.car);
+  let high = 0;
+  for (let n = 0; n < 1300; n++) {
+    const prediction = { ...a };
+    P.step(w, prediction, K.IDLE);
+    go();
+    assert.deepEqual(a, prediction);
+    assert.ok(P.fits(w, a.x, a.y, a.z, P.heightOf(a)));
+    high = Math.max(high, a.y);
+  }
+  assert.ok(high > 42);
+  go({ 1: { b: K.JUMP } });
+  assert.ok(!a.ride && !a.ground && a.vy > 0);
+  assert.ok(b.ride);
 });

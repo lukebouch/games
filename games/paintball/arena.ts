@@ -1,4 +1,5 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
+import { atGate, seat } from './coaster.ts';
 import { Climb } from '../../kit/three/climb.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
@@ -517,7 +518,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
     // Steps are climbed smoothly.
     const rise = m.y - y;
-    if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
+    if (!m.ride && m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
     if (!wasGround && m.ground && fallV < -5) {
       if (!still()) dip -= Math.min(0.16, -fallV * 0.012);
     }
@@ -631,7 +632,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     paintThings(now, dt);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
-    field.render(dt, !spectating && !!ahead.me && !outside(), w, h);
+    field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime);
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
     lostShown = field.lost;
     overlay(now, w, h);
@@ -649,9 +650,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   /** Seconds of the match left, for the ring, as smoothly as the clock goes. */
   const ringLeft = () => (snap!.phase === 'ready' ? Infinity : snap!.phase === 'over' ? 0 : snap!.left - (performance.now() / 1000 - arrived));
+  let coasterTime = 0, riding: ReturnType<typeof seat> | undefined;
   /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */
   function move(now: number, dt: number) {
     const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD);
+    const cars = world!.coaster, ride = ahead.me?.ride;
+    if (cars && ride && !spectating) {
+      // Ease timing corrections along the rails so the car and camera never drift apart.
+      const target = (ride.tick - 1 + clamp(acc / TICK, 0, 1)) * TICK;
+      coasterTime = riding && Math.abs(target - coasterTime) < 0.15 ? mix(coasterTime + dt, target, Math.min(1, dt * 12)) : target;
+      const next = seat(cars[ride.car], coasterTime);
+      if (!riding) { input.yaw = next.yaw; input.pitch = next.pitch; climb.reset(); }
+      else if (!still()) {
+        input.yaw += turn(next.yaw - riding.yaw);
+        input.pitch = clamp(input.pitch + next.pitch - riding.pitch, -K.MAX_PITCH, K.MAX_PITCH);
+      }
+      riding = next;
+    } else {
+      riding = undefined;
+      coasterTime = mix(a.time, b.time, f);
+    }
     if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
     if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }
     for (const p of snap!.players) {
@@ -659,19 +677,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       d.kick = Math.max(0, d.kick - dt * 7);
       if (d.load >= 0) { d.load += dt * 60 / G.GUNS[K.gunOf(p.f)].reload; if (d.load > 1) d.load = -1; }
       if (d.out >= 0) { d.out += dt; if (d.out > OUT_FOR) { d.out = -1; d.shown = false; } }
-      if (p.id === myId && ahead.me) { ahead.at(clamp(acc / TICK, 0, 1), me); myself(d, p, ahead.me, dt); continue; }
+      if (p.id === myId && ahead.me) {
+        if (riding) { me.x = riding.x; me.y = riding.y; me.z = riding.z; }
+        else ahead.at(clamp(acc / TICK, 0, 1), me);
+        myself(d, p, ahead.me, dt);
+        continue;
+      }
       const pa = aPlayers.get(p.id), pb = bPlayers.get(p.id);
       const q = pb?.p && (!pa?.p || pa.life !== pb.life) ? (f >= 1 || a === b ? pb : undefined) : pa?.p ? pa : pb?.p ? pb : undefined;
       if (!(p.f & K.ALIVE) && p.id === myId) { if (d.out < 0) d.shown = false; continue; }
       if (!q?.p) { if (d.out < 0) d.shown = false; continue; }
       if (d.out >= 0 && q.life === d.life) continue;
       d.out = -1;
-      const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p, nx = mix(x, to[0], f), ny = mix(y, to[1], f), nz = mix(z, to[2], f);
+      const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p;
+      const rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : null;
+      const nx = rider?.x ?? mix(x, to[0], f), ny = rider?.y ?? mix(y, to[1], f), nz = rider?.z ?? mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
       const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
-      const speed = Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
+      const speed = rider ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
@@ -1127,7 +1152,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       mark(i, x, y + (f.by ? 3.2 : 2.9), z, G.TEAM_COLORS[i], f.state === 'carried' ? 'Taken ' : f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '');
     }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    let coaster = null;
+    if (m?.ride) coaster = 'Canyon Coaster · Jump to get off';
+    else if (m && atGate(world!, m)) {
+      const cars = world!.coaster!, lap = cars[0].track.times.at(-1)!, elapsed = snap!.tick * TICK % lap;
+      const full = cars.every((_, i) => snap!.players.some(p => p.car === i));
+      const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
+      coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
+    }
+    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

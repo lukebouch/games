@@ -76,7 +76,7 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
     k.deco(1.36, 0.32, 1.36, gold, x, foot + 1.1, z);
     for (const s of [-1, 1]) beam(k, [x, y - 3, z], edge(i, s * width, -0.33), 0.38, 0.38, ivory);
   }
-  const track: Track = { points, times, step };
+  const track: Track = { points, times, step, ...(coaster ? { coaster: true } : {}) };
   // Each circuit starts on a straight heading east. The picture sees the train here too.
   for (let i = 0; i < (coaster ? 6 : 5); i++) {
     const offset = i * (coaster ? 3.35 : 5.4), x = keys[0][0] - offset, y = keys[0][1], z = keys[0][2];

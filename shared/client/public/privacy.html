@@ -44,6 +44,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <li><b>What you do in a room.</b> The room code, the games and settings chosen, and what you do in a match (moves, button presses, scores). The server needs these to run the game, and others in the room see the results.</li>
 <li><b>Your network (IP) address.</b> Every website receives this. The server uses it to limit how many connections and rooms one visitor can open, and it may be recorded in logs by the server or by the services that carry traffic to it.</li>
 <li><b>Error reports.</b> If something breaks on your screen, or a voice connection fails, your browser tells the server what went wrong: the error’s text, which room and game you were in, and your browser’s description of itself (its “user agent”, such as the browser and operating system version).</li>
+<li><b>Bug reports.</b> Only if you choose Report a bug: what you write, a voice recording if you make one, a picture of the game as it was on your screen (which may show other players’ names), the name you typed, the room, game and its settings, your screen size, and your browser’s user agent. Only I can see them.</li>
 <li><b>Server logs.</b> Rooms opening and closing, matches starting and ending with their settings, refused connections, and the error reports above.</li>
 <li><b>Match logs.</b> Some games keep a file of everything that happened in a match, including the names players typed, so that I can work out how a match went and improve the games. Players in the room can download it when the match ends. Each has a long address that can’t be guessed, and anyone given that address can download it.</li>
 </ul>
@@ -79,6 +80,7 @@ p,ul{margin:0 0 1rem;text-wrap:pretty}ul{padding-left:1.2rem}li{margin-bottom:.4
 <li>Rooms, and the names in them, are held in the server’s memory and dropped shortly after everyone leaves, or when the server restarts.</li>
 <li>The game server’s own logs are normally kept for about two weeks. The services that carry traffic to it, including Cloudflare, may keep their own records for longer, on their own schedules.</li>
 <li>Match logs: the most recent 300 are kept, and older ones are deleted as new ones arrive.</li>
+<li>Bug reports: the most recent 200 are kept, and older ones are deleted as new ones arrive. I may delete one sooner once it is dealt with.</li>
 <li>There are no backups I make of any of this on purpose.</li>
 </ul>
 

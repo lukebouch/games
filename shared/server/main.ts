@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
@@ -11,6 +12,7 @@ import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
 import { errorOf, log, who } from './log.ts';
 import { Journals } from './journals.ts';
+import { Bugs, audioOf, pictureOf, readForm } from './bugs.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 
@@ -22,6 +24,24 @@ const rooms = new Map<string, Room>();
 // A room stays open for a minute after its last player leaves, in case they come back.
 /** Matches' journals go beside the logs, or with none only stay in memory for a while. */
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
+/** Bugs players report go beside the journals. */
+const bugs = new Bugs(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'bugs') : undefined, e => log('error', 'bug.failed', errorOf(e)));
+const reported = new Window(LIMITS.bugsPer10Min, 600_000);
+/** Why a bug report isn't taken, or null once it is. */
+function report(raw: unknown, req: IncomingMessage) {
+  const form = readForm(raw), ip = visitor(req);
+  if (!form) return { code: 400, text: 'That report couldn’t be read.' };
+  if (!reported.take(ip)) return { code: 429, text: 'Too many reports. Try again in a few minutes.' };
+  const picture = pictureOf(form.picture), audio = audioOf(form.audio), { picture: _, audio: __, ...rest } = form;
+  if (form.picture && !picture) return { code: 400, text: 'That picture couldn’t be read.' };
+  if (form.audio && !audio) return { code: 400, text: 'That recording couldn’t be read.' };
+  // What the server knows of the room, which can be trusted where the page can't.
+  const r = typeof form.facts.room === 'string' ? rooms.get(form.facts.room) : undefined, facts = r?.facts();
+  const during = r?.phase === 'match' && form.facts.match === r.matches ? { room: r.code, match: r.matches } : undefined;
+  const id = bugs.keep({ ...rest, ua: String(req.headers['user-agent'] ?? '').slice(0, 200), who: who(ip), ...(facts && { room: facts }) }, { picture, audio, during });
+  log('info', 'bug', { id, ...facts, who: who(ip) });
+  return null;
+}
 const build = buildOf();
 /** What a deploy is doing, from what scripts/deploy.sh writes beside the logs. */
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
@@ -29,15 +49,15 @@ const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.s
   // The admin page is there only with a password to sign in with.
   process.env.ADMIN_PASSWORD ? {
     password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
-    list: () => journals.list(), read: id => journals.read(id), visitor,
-  } : undefined, (req, res) => deploys.listen(req, res));
+    list: () => journals.list(), read: id => journals.read(id), visitor, bugs,
+  } : undefined, (req, res) => deploys.listen(req, res), report);
 
 const creator = new Map<Room, string>();
 const online = new Map<string, number>();
 const connects = new Window(LIMITS.connectsPerMin, 60_000);
 const creates = new Window(LIMITS.createsPer10Min, 600_000);
 const badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
-setInterval(() => { connects.sweep(); creates.sweep(); badCodes.sweep(); }, 60_000);
+setInterval(() => { connects.sweep(); creates.sweep(); badCodes.sweep(); reported.sweep(); }, 60_000);
 const sockets = new Map<Player, WebSocket>();
 /** Would-be spectators of rooms nobody has created yet, by code. Each is called once its room is. */
 const waiting = new Map<string, Set<(r: Room) => void>>();
@@ -203,7 +223,12 @@ wss.on('connection', (ws, req) => {
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, games.filter(g => !OFF.includes(g.info.id)), undefined, log, (game, text) => journals.keep(game, text));
+        const made: Room = new Room(code, games.filter(g => !OFF.includes(g.info.id)), undefined, log, (game, text) => {
+          // Bugs reported during the match get its journal.
+          const id = journals.keep(game, text);
+          bugs.matched(made.code, made.matches, id);
+          return id;
+        });
         rooms.set(code, made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });

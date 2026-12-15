@@ -13,7 +13,12 @@ export function reportTo(ready: () => boolean, send: (m: ClientMsg) => void) { l
 /** Sends any that waited for a connection. */
 export function flush() { while (held.length && link?.ready()) link.send(held.shift()!); }
 
+/** The last few errors, for a bug report to carry. */
+const lately: string[] = [];
+export const recentErrors = () => [...lately];
+
 export function report(what: Report['what'], where: string, text: string, o: { stack?: string; detail?: Report['detail'] } = {}) {
+  if (what === 'error') { lately.push(`${where}: ${text}`.slice(0, 400)); if (lately.length > 10) lately.shift(); }
   const key = `${what} ${where} ${text} ${JSON.stringify(o.detail ?? '')}`;
   if (left[what] <= 0 || seen.has(key)) return;
   seen.add(key); left[what]--;

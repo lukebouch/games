@@ -320,10 +320,14 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     const ax = f >> 1, pos = f % 2 === 0, flip = pos !== (ax === 1);
     const put = (i: number, u: number, v: number) => { if (ax === 0) { P[i * 3] = at; P[i * 3 + 1] = u; P[i * 3 + 2] = v; } else if (ax === 1) { P[i * 3] = u; P[i * 3 + 1] = at; P[i * 3 + 2] = v; } else { P[i * 3] = u; P[i * 3 + 1] = v; P[i * 3 + 2] = at; } };
     const e = pos ? 0.012 : -0.012, covered = (u: number, v: number) => (ax === 0 ? filled(at + e, u, v, not) : ax === 1 ? filled(u, at + e, v, not) : filled(u, v, at + e, not));
+    // The middle and the corners can be buried with a strip along an edge still showing, as where a crate's corner post stands proud of its side, so test the middle of each edge too.
+    const buried = (a: number, p: number, b: number, q: number) => {
+      const g = Math.min(0.02, (b - a) / 4), h = Math.min(0.02, (q - p) / 4), mu = (a + b) / 2, mv = (p + q) / 2;
+      return covered(mu, mv) && covered(a + g, p + h) && covered(b - g, p + h) && covered(a + g, q - h) && covered(b - g, q - h) && covered(mu, p + h) && covered(mu, q - h) && covered(a + g, mv) && covered(b - g, mv);
+    };
     const piece = (a: number, p: number, b: number, q: number) => { if (flip) { put(0, a, p); put(1, b, p); put(2, b, q); put(3, a, q); } else { put(0, a, p); put(1, a, q); put(2, b, q); put(3, b, p); } quad(f, c, flat); };
     if (nu === 1 && nv === 1) {
-      const g = Math.min(0.02, (u1 - u0) / 4), h = Math.min(0.02, (v1 - v0) / 4);
-      if (hide && covered((u0 + u1) / 2, (v0 + v1) / 2) && covered(u0 + g, v0 + h) && covered(u1 - g, v0 + h) && covered(u0 + g, v1 - h) && covered(u1 - g, v1 - h)) return;
+      if (hide && buried(u0, v0, u1, v1)) return;
       const over = hide && ax !== 1 && not >= 0 ? walls(ax, at + e, u0, v0, u1, v1, not) : [];
       if (over.length) for (const [k, l, m, o] of cut([u0, v0, u1, v1], over)) piece(k, l, m, o); else piece(u0, v0, u1, v1);
       return;
@@ -335,8 +339,8 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     const du = (u1 - u0) / nu, dv = (v1 - v0) / nv;
     let any = false;
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const a = u0 + du * i, b = u0 + du * (i + 1), p = v0 + dv * j, q = v0 + dv * (j + 1), g = Math.min(0.02, (b - a) / 4), h = Math.min(0.02, (q - p) / 4);
-      if (hide && covered((a + b) / 2, (p + q) / 2) && covered(a + g, p + h) && covered(b - g, p + h) && covered(a + g, q - h) && covered(b - g, q - h)) continue;
+      const a = u0 + du * i, b = u0 + du * (i + 1), p = v0 + dv * j, q = v0 + dv * (j + 1);
+      if (hide && buried(a, p, b, q)) continue;
       const over = hide && ax !== 1 && not >= 0 ? walls(ax, at + e, a, p, b, q, not) : [];
       if (over.length) { for (const [k, l, m, o] of cut([a, p, b, q], over)) piece(k, l, m, o); continue; }
       gCell[j * nu + i] = 1; any = true;

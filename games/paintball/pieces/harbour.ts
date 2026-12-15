@@ -1,18 +1,56 @@
 // A harbour: its basin of shallow water behind stone quays, jetties out into it, boats tied up along them, and the lighthouse.
-import { C, door, win } from '../kit.ts';
-import { IRON } from './parts.ts';
+import { C, cut, door, win, type Axis, type Kit, type Rect } from '../kit.ts';
+import { IRON, both, word } from './parts.ts';
 import { colour, num, piece, yes } from './piece.ts';
 
 const QUAY = '#a9a49a', BED = '#b9a77d', HULL = '#f4ecd6';
+const CLOTH = '#f6efe0', ICE = '#e4f3f6', SILVER = '#c3ccd6', TIMBER = '#7a5a3c', RING = '#f26a2e', TERRACOTTA = '#c8673e', SLATE = '#3c4a52';
+const FLAGS = ['#e2433a', '#f6c544', '#2f6fb0', CLOTH, '#2e9a6a'];
+type Flags = Parameters<Kit['deco']>[7];
+
+/** Decoration from one point to another, `w` across and `h` thick. */
+function link(k: Kit, a: [number, number, number], b: [number, number, number], w: number, h: number, c: string, f: Flags = {}) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  k.deco(Math.hypot(dx, dy, dz), h, w, c, a[0] + dx / 2, a[1] + dy / 2 - h / 2, a[2] + dz / 2, { ry: Math.atan2(-dz, dx), rz: Math.atan2(dy, Math.hypot(dx, dz)), ...f });
+}
+/** A life ring in eight pieces, banded, its middle at x, y, z and facing along an axis. */
+function lifeRing(k: Kit, ax: Axis, x: number, y: number, z: number, r = 0.34) {
+  const l = 2 * r * Math.tan(Math.PI / 8) + 0.05, t = r * 0.4;
+  for (let i = 0; i < 8; i++) {
+    const a = (i + 0.5) * Math.PI / 4, u = r * Math.cos(a), v = r * Math.sin(a), c = i % 2 ? CLOTH : RING;
+    if (ax === 'z') k.deco(l, t, t, c, x + u, y + v - t / 2, z, { rz: a + Math.PI / 2 });
+    else k.deco(t, t, l, c, x, y + v - t / 2, z + u, { rx: -(a + Math.PI / 2) });
+  }
+}
+/** Signal flags along a line from a to b, hanging below it. */
+function bunting(k: Kit, a: [number, number, number], b: [number, number, number], n: number) {
+  link(k, a, b, 0.03, 0.03, C.ink);
+  for (let i = 1; i <= n; i++) {
+    const t = i / (n + 1), p = a.map((q, j) => q + (b[j] - q) * t), along = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]);
+    k.deco(along ? 0.36 : 0.04, 0.36, along ? 0.04 : 0.36, FLAGS[i % FLAGS.length], p[0], p[1] - 0.4, p[2], { breeze: 0.3 });
+  }
+}
+/** A fish in profile on a face that looks along an axis, `s` long, nose towards +x (or +z). */
+function fish(k: Kit, ax: Axis, x: number, y: number, z: number, s: number, c: string, t = 0.06) {
+  const put = (w: number, h: number, u: number, v: number, cc: string, f: Flags = {}) => ax === 'z' ? k.deco(w, h, t, cc, x + u, y + v - h / 2, z, f) : k.deco(t, h, w, cc, x, y + v - h / 2, z + u, f);
+  const turn = (a: number): Flags => ax === 'z' ? { rz: a } : { rx: -a };
+  put(s * 0.56, s * 0.3, 0, 0, c);
+  put(s * 0.24, s * 0.24, s * 0.26, 0, c, turn(Math.PI / 4));
+  put(s * 0.26, s * 0.26, -s * 0.34, 0, c, turn(Math.PI / 4));
+  put(s * 0.06, s * 0.06, s * 0.24, s * 0.04, C.ink);
+}
+/** Harbour Town's dry raised ground inside its basin, in the basin's own coordinates. */
+const ISLANDS: Rect[] = [[-53, -5, -41, 5], [-14, -9, 14, 9]];
 
 /**
  * Water to wade through, as deep as a jetty or a boat stands on: under a quay that drops straight into it, with steps up
  * at every `every` metres along its north and south sides, and at both ends.
  */
-piece('Terrain and water', 'ground', 'Harbour basin', { w: num(60, 12, 240, 2), d: num(30, 8, 80, 2), depth: num(1.3, 0.8, 1.3, 0.1), every: num(24, 8, 60, 2), quay: colour(QUAY) }, (k, v) => {
+piece('Terrain and water', 'ground', 'Harbour basin', { w: num(60, 12, 240, 2), d: num(30, 8, 80, 2), depth: num(1.3, 0.8, 1.3, 0.1), every: num(24, 8, 60, 2), quay: colour(QUAY), islands: yes(false) }, (k, v) => {
   const x0 = -v.w / 2, z0 = -v.d / 2, x1 = v.w / 2, z1 = v.d / 2, n = 3, rise = v.depth / n;
   k.dig(x0, z0, x1, z1, -v.depth, BED);
-  k.water(x0, z0, x1, z1, -0.6);
+  // Islands: leave Harbour Town's raised ground dry, clipped to the basin whatever its size.
+  for (const r of cut([x0, z0, x1, z1], v.islands ? ISLANDS : [])) k.water(...r, -0.6);
   // The quay's edge, a metre of stone all round.
   k.tint(x0 - 1, z0 - 1, x1 + 1, z0, v.quay); k.tint(x0 - 1, z1, x1 + 1, z1 + 1, v.quay);
   k.tint(x0 - 1, z0, x0, z1, v.quay); k.tint(x1, z0, x1 + 1, z1, v.quay);
@@ -39,7 +77,8 @@ piece('Getting about', 'ground', 'Jetty', { l: num(12, 4, 40), w: num(3, 1.6, 8)
 });
 
 /** A fishing boat tied up, standing on the bottom with its deck `h` above that. Its bow is to the south. */
-piece('Cover and props', 'ground', 'Boat', { l: num(9, 6, 14), h: num(1.5, 1, 3), c: colour(C.red), cabin: yes(), ladder: yes() }, (k, v) => {
+/** With `signal`, a life ring on its wheelhouse and a hoist of signal flags from masthead to stern. */
+piece('Cover and props', 'ground', 'Boat', { l: num(9, 6, 14), h: num(1.5, 1, 3), c: colour(C.red), cabin: yes(), ladder: yes(), signal: yes(false) }, (k, v) => {
   const w = 3, half = v.l / 2, bow = 2.2;
   // The hull, narrowing to the bow.
   k.box(w, v.h, v.l - bow, HULL, 0, 0, -bow / 2);
@@ -73,6 +112,11 @@ piece('Cover and props', 'ground', 'Boat', { l: num(9, 6, 14), h: num(1.5, 1, 3)
     }
   }
   k.off(1.1, 0.5, 0.8, '#e8863c', 0.5, v.h, half - bow - 1.6);
+  if (v.signal) {
+    const cz = -half + 2.4, top = v.cabin ? v.h + 2.35 : v.h + 0.5;
+    if (v.cabin) for (const side of both) lifeRing(k, 'x', side * 1.14, v.h + 0.95, cz + 0.3);
+    bunting(k, [0, v.h + 4.2, half - bow - 0.6], [0, top, -half + 0.3], 6);
+  }
   if (v.ladder) k.ladder(0.6, -half, 0, v.h, 'n');
 });
 
@@ -82,12 +126,15 @@ piece('Cover and props', 'ground', 'Lobster pots', {}, k => {
   k.deco(1.4, 0.1, 0.1, '#e8863c', 0.2, 0.05, 0.95);
 });
 
-/** Four storeys of tower with stairs inside, and its lamp room on the roof. Doors north and south. */
-piece('Landmarks', 'ground', 'Lighthouse', { storeys: num(4, 2, 4, 1), walls: colour(C.cream), stripes: colour(C.red) }, (k, v) => {
+/**
+ * Four storeys of tower with stairs inside, and its lamp room on the roof. Doors north and south.
+ * With `signal`, a cornice, a railed gallery round the lantern and a signal mast flying pennants: all decoration, clear of the roof's floor.
+ */
+piece('Landmarks', 'ground', 'Lighthouse', { storeys: num(4, 2, 4, 1), walls: colour(C.cream), stripes: colour(C.red), signal: yes(false) }, (k, v) => {
   const s = 7.6, up = { n: [win(0, 1)], s: [win(0, 1)], e: [win(0, 1)], w: [win(0, 1)] };
   const top = k.house(0, 0, s, s, { fl: v.storeys, r: 'flat', c: v.walls, n: [door()], s: [door()], e: [win(0, 1)], w: [win(0, 1)], up, inner: false, parapet: 1.1, deck: '#8d97a8' });
   // Bands round the outside only: a box through the tower would meet the floor above it, and flicker there.
-  for (let f = 0; f < v.storeys; f++) for (const i of [-1, 1]) {
+  for (let f = 0; f < v.storeys - (v.signal ? 1 : 0); f++) for (const i of [-1, 1]) {
     k.deco(s + 0.08, 0.6, 0.12, v.stripes, 0, f * 3 + 2.4, i * (s / 2 - 0.02));
     k.deco(0.12, 0.6, s - 0.16, v.stripes, i * (s / 2 - 0.02), f * 3 + 2.4, 0);
   }
@@ -97,4 +144,135 @@ piece('Landmarks', 'ground', 'Lighthouse', { storeys: num(4, 2, 4, 1), walls: co
   k.deco(2, 1.4, 2, '#fff0b0', 0, top + 0.4, 0, { glow: true });
   k.off(3, 0.3, 3, v.stripes, 0, top + 2.2, 0); k.off(1.6, 0.4, 1.6, v.stripes, 0, top + 2.5, 0); k.deco(0.12, 0.8, 0.12, IRON, 0, top + 2.9, 0);
   k.lamps.push({ x: 0, y: top + 1.1, z: 0, i: 14, night: true });
+  if (v.signal) {
+    // A cornice under the parapet's lip, and another at its foot.
+    for (const [y, o, c] of [[top - 0.32, 0.5, CLOTH], [top - 0.5, 0.3, v.stripes], [top + 0.94, 0.34, CLOTH]] as const)
+      for (const i of [-1, 1]) { k.deco(s + o, 0.16, o / 2, c, 0, y, i * (s + o / 2) / 2); k.deco(o / 2, 0.16, s + o, c, i * (s + o / 2) / 2, y, 0); }
+    // The gallery: a slab round the lantern's foot, and its railing, all over everyone's heads.
+    const g = 1.85;
+    for (const i of [-1, 1]) { k.deco(2 * g + 0.2, 0.1, 0.5, C.ink, 0, top + 2.0, i * (g - 0.2)); k.deco(0.5, 0.1, 2 * g - 0.8, C.ink, i * (g - 0.2), top + 2.0, 0); }
+    for (const i of [-1, 1]) {
+      k.deco(2 * g + 0.2, 0.06, 0.06, C.ink, 0, top + 2.7, i * g); k.deco(0.06, 0.06, 2 * g + 0.2, C.ink, i * g, top + 2.7, 0);
+      for (let a = -g; a <= g + 0.01; a += g / 3) { k.deco(0.05, 0.6, 0.05, C.ink, a, top + 2.1, i * g); k.deco(0.05, 0.6, 0.05, C.ink, i * g, top + 2.1, a); }
+    }
+    // The signal mast above the lantern, its yard, and pennants from each yardarm down to the parapet.
+    k.deco(0.14, 3.2, 0.14, IRON, 0, top + 3.6, 0);
+    k.deco(4.4, 0.1, 0.1, IRON, 0, top + 5.9, 0);
+    k.deco(0.9, 0.5, 0.04, FLAGS[0], 0.5, top + 6.3, 0, { breeze: 0.6 });
+    for (const i of [-1, 1]) for (const j of [-1, 1]) bunting(k, [i * 2.2, top + 5.9, 0], [i * (s / 2 - 0.1), top + 1.1, j * (s / 2 - 0.1)], 5);
+  }
+});
+
+/** A fish auction under a high striped canvas gable on timber posts, open all round, with ice trays either side of a clear aisle from south to north. `c` is its canvas. */
+piece('Buildings', 'ground', 'Fish auction', { c: colour('#d4553a') }, (k, { c }) => {
+  const W = 12, D = 6, eave = 3.2, ridge = 5.6, xs = [-5.85, -1.6, 1.6, 5.85];
+  // Wet stone underfoot, a drain down the aisle.
+  k.deco(W, 0.04, D, '#c9c6bd', 0, 0, 0); k.deco(0.3, 0.02, D, '#8f9aa0', 0, 0.04, 0);
+  for (const x of xs) for (const i of both) k.off(0.26, eave, 0.26, TIMBER, x, 0, i * (D / 2 - 0.15));
+  // Eave plates, ties and king posts, so each gable reads as a truss.
+  for (const i of both) k.deco(W + 0.3, 0.26, 0.26, TIMBER, 0, eave - 0.26, i * (D / 2 - 0.15));
+  for (const x of xs) { k.deco(0.2, 0.22, D, TIMBER, x, eave - 0.2, 0); k.deco(0.16, ridge - eave, 0.16, TIMBER, x, eave, 0); }
+  // The canvas, in stripes down each slope, with a scalloped valance below the eaves.
+  const run = D / 2 + 0.5, rise = ridge - eave + 0.1, l = Math.hypot(run, rise), n = 12;
+  for (const i of both) for (let j = 0; j < n; j++) {
+    const x = -W / 2 - 0.3 + (j + 0.5) * (W + 0.6) / n, cc = j % 2 ? CLOTH : c;
+    k.deco((W + 0.6) / n + 0.01, 0.1, l, cc, x, eave - 0.1 + rise / 2 - 0.05, i * run / 2, { rx: i * Math.atan2(rise, run) });
+    k.deco((W + 0.6) / n * 0.7, 0.32, 0.04, cc, x, eave - 0.62, i * (run + 0.02), { breeze: 0.2 });
+  }
+  k.deco(W + 0.8, 0.2, 0.3, TIMBER, 0, ridge, 0);
+  for (const i of both) {
+    // Open gables, with the fish over each end of the aisle and a weathervane fish on the ridge.
+    fish(k, 'x', i * (W / 2 + 0.05), eave + 0.9, 0, 1.4, c, 0.08);
+    fish(k, 'z', 0, eave - 0.9, i * (D / 2 + 0.05), 1.1, SLATE);
+    k.deco(1.6, 0.5, 0.06, CLOTH, 0, eave - 1.15, i * (D / 2 + 0.02));
+    for (const e of both) k.deco(0.03, 0.6, 0.03, IRON, e * 0.6, eave - 0.65, i * (D / 2 - 0.02));
+  }
+  k.deco(0.06, 0.7, 0.06, IRON, 0, ridge + 0.2, 0); fish(k, 'z', 0, ridge + 1.0, 0, 0.9, '#d9a441', 0.05);
+  // Ice trays on trestles either side of the aisle, silver fish laid out head to tail.
+  for (const i of both) {
+    const x = i * 3.7;
+    k.off(2.6, 0.85, 4.4, TIMBER, x, 0, 0);
+    k.deco(2.7, 0.14, 4.5, '#8fa3ab', x, 0.85, 0); k.deco(2.4, 0.08, 4.2, ICE, x, 0.92, 0);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) {
+      const z = -1.6 + r * 1.07, xx = x + (q - 0.5) * 1.05, a = ((r * 3 + q * 5) % 7 - 3) * 0.08;
+      k.deco(0.62, 0.08, 0.16, SILVER, xx, 1.0, z, { ry: a }); k.deco(0.14, 0.06, 0.2, '#7f8c99', xx - 0.36 * Math.cos(a), 1.0, z + 0.36 * Math.sin(a), { ry: a });
+      if ((r + q) % 3 === 0) k.deco(0.5, 0.06, 0.18, '#e27a5c', xx + 0.04, 1.08, z + 0.25, { ry: -a });
+    }
+    // Tally slate, crates of ice and a hanging scale.
+    k.deco(0.06, 0.8, 1.0, SLATE, i * 5.72, 1.4, -1.6); for (const e of both) k.deco(0.06, 1.4, 0.06, TIMBER, i * 5.76, 0, -1.6 + e * 0.4); k.deco(0.07, 0.04, 0.7, CLOTH, i * 5.72, 1.9, -1.6);
+    k.off(0.9, 0.6, 0.7, '#6e8fa6', i * 5.2, 0, 2.5); k.off(0.9, 0.6, 0.7, '#9db8c6', i * 5.2, 0.6, 2.5); k.deco(0.8, 0.05, 0.6, ICE, i * 5.2, 1.2, 2.5);
+    k.deco(0.03, 0.9, 0.03, C.ink, i * 1.6, eave - 1.1, -2.2); k.deco(0.36, 0.36, 0.08, IRON, i * 1.6, eave - 1.46, -2.2); k.deco(0.5, 0.05, 0.4, SILVER, i * 1.6, eave - 1.7, -2.2);
+  }
+  // The auctioneer's bell on the post by the aisle.
+  k.deco(0.24, 0.26, 0.24, '#d9a441', 1.6, 2.2, 3.05); k.deco(0.06, 0.1, 0.06, C.ink, 1.6, 2.1, 3.05);
+  k.lamp(0, eave - 0.4, -1.5, 6); k.lamp(0, eave - 0.4, 1.5, 6);
+});
+
+/** The ferry's ticket office: a little booth with its window to the south, and a waiting bench either side under one open canopy with a clock. `c` is its paint. */
+piece('Buildings', 'ground', 'Packet office', { c: colour('#2f6f8f') }, (k, { c }) => {
+  const W = 10, D = 6, h = 3, f = 0.36;
+  k.deco(W, 0.04, D, '#d8cbb0', 0, 0, 0);
+  for (const x of [-4.85, 4.85]) for (const i of both) k.off(0.2, h, 0.2, c, x, 0, i * 2.85);
+  for (const i of both) k.deco(0.2, 0.2, D, c, i * 4.85, h - 0.2, 0);
+  // The canopy: a shallow hip of painted boards, white fascia lettered, and a striped valance.
+  k.deco(W + 0.6, f, D + 0.6, CLOTH, 0, h, 0); k.deco(W, 0.3, D, c, 0, h + f, 0); k.deco(W - 2, 0.25, D - 2, c, 0, h + f + 0.3, 0);
+  for (let x = -W / 2; x < W / 2 - 0.1; x += 0.5) for (const i of both) k.deco(0.5, 0.26, 0.04, Math.round(x * 2) % 2 ? CLOTH : c, x + 0.25, h - 0.26, i * (D / 2 + 0.31));
+  for (const i of both) word(k, 'FERRY', -2.4 * i, h + f / 2, i * (D / 2 + 0.32), 0.05, c, i);
+  // The booth: solid, with its window, counter, clock above and a life ring by the door.
+  k.off(3.2, h, 2.4, CLOTH, 0, 0, -1.6);
+  k.deco(3.3, 0.3, 2.5, c, 0, 0, -1.6); k.deco(3.3, 0.14, 2.5, c, 0, h - 0.14, -1.6);
+  k.deco(1.8, 0.9, 0.06, '#8fc6e0', 0, 1.15, -0.38); k.deco(0.06, 0.9, 0.08, c, 0, 1.15, -0.35);
+  k.deco(2.2, 0.08, 0.4, TIMBER, 0, 1.05, -0.2);
+  word(k, 'TICKETS', 0, 2.3, -0.36, 0.045, c);
+  for (const [r, cc, dz] of [[0.42, c, 0], [0.36, CLOTH, 0.02]] as const) for (let j = 0; j < 2; j++) k.deco(1.66 * r, 1.66 * r, 0.06, cc, 0, h + f + 0.55 - 0.83 * r, D / 2 + 0.3 + dz, { rz: j * Math.PI / 4 });
+  k.deco(0.04, 0.3, 0.03, C.ink, 0, h + f + 0.55, D / 2 + 0.36); k.deco(0.22, 0.04, 0.03, C.ink, 0.1, h + f + 0.55, D / 2 + 0.36);
+  k.deco(0.1, 0.1, 0.1, c, 0, h + f, D / 2 + 0.3);
+  lifeRing(k, 'x', 1.64, 1.5, -1.6); lifeRing(k, 'x', -1.64, 1.5, -1.6);
+  // Benches either side, facing the water, and luggage left by one.
+  for (const i of both) {
+    const x = i * 3.3;
+    k.off(2.6, 0.45, 0.5, TIMBER, x, 0, 0.4); k.deco(2.6, 0.5, 0.08, TIMBER, x, 0.5, 0.15);
+    for (const e of both) k.deco(0.08, 0.95, 0.5, IRON, x + e * 1.2, 0, 0.4);
+  }
+  k.off(0.7, 0.5, 0.4, '#9c5b34', 4.2, 0, 1.6); k.off(0.5, 0.35, 0.35, '#3d6b52', 4.2, 0.5, 1.6);
+  k.lamp(-2.5, h - 0.4, 1, 6); k.lamp(2.5, h - 0.4, 1, 6);
+});
+
+/** A shipping container on the ground: solid to climb on, ribbed, with locking bars on its doors to the east. Its line's livery, in the lighthouse's cream and red, is on both long sides. */
+piece('Cover and props', 'ground', 'Freight', { c: colour('#c0462f') }, (k, { c }) => {
+  const L = 6, W = 2.4, H = 2.4;
+  k.box(L, H, W, c, 0, 0, 0);
+  // Each rib runs right through, standing proud of both long sides at once.
+  for (let x = -2.5; x < 2.6; x += 0.5) k.deco(0.16, H - 0.32, W + 0.05, c, x, 0.16, 0);
+  for (const x of both) for (const z of both) k.deco(0.2, H + 0.02, 0.2, SLATE, x * (L / 2 - 0.08), 0, z * (W / 2 - 0.08));
+  for (const i of both) {
+    k.deco(L - 0.2, 0.15, 0.08, SLATE, 0, H - 0.16, i * (W / 2 + 0.01)); k.deco(L - 0.2, 0.15, 0.08, SLATE, 0, 0.01, i * (W / 2 + 0.01));
+    // A cream band over the ribs, a bold red stripe along it, and HT in red, read the right way round from either side.
+    const z = i * (W / 2 + 0.05);
+    k.deco(L - 0.4, 1.1, 0.1, C.cream, 0, 0.8, z);
+    k.deco(3.4, 0.36, 0.04, C.red, 1.1, 1.17, i * (W / 2 + 0.11));
+    k.deco(3.4, 0.08, 0.04, SLATE, 1.1, 1.0, i * (W / 2 + 0.11));
+    word(k, 'HT', -1.75, 1.35, i * (W / 2 + 0.12), 0.16, C.red, i);
+  }
+  // The doors, their four locking bars, cams and handles.
+  k.deco(0.04, H - 0.3, 0.02, SLATE, L / 2 + 0.02, 0.15, 0);
+  for (const z of [-0.85, -0.35, 0.35, 0.85]) {
+    k.deco(0.06, H - 0.2, 0.06, IRON, L / 2 + 0.05, 0.1, z);
+    for (const y of [0.25, H - 0.35]) k.deco(0.1, 0.1, 0.14, IRON, L / 2 + 0.06, y, z);
+    k.deco(0.08, 0.06, 0.32, IRON, L / 2 + 0.08, 1.05, z + (z < 0 ? 0.14 : -0.14));
+  }
+  for (const z of [-0.6, 0.6]) k.deco(0.03, 0.3, 0.5, CLOTH, L / 2 + 0.03, 1.7, z);
+});
+
+/** A small orange tree in a round terracotta planter, under two metres across. */
+piece('Nature and rock', 'ground', 'Orange tree', {}, k => {
+  for (const a of [0, Math.PI / 4]) { k.off(1.1, 0.7, 1.1, TERRACOTTA, 0, 0, 0, { ry: a }); k.deco(1.24, 0.12, 1.24, '#d98a5e', 0, 0.62, 0, { ry: a }); }
+  k.deco(0.98, 0.05, 0.98, '#6b4a33', 0, 0.68, 0);
+  k.off(0.16, 1.0, 0.16, C.trunk, 0, 0.7, 0);
+  for (const [w, h, y, c] of [[1.5, 0.7, 1.5, C.leaf], [1.25, 0.5, 2.15, C.leaf2], [0.7, 0.3, 2.6, C.leaf3]] as const)
+    for (const a of [0, Math.PI / 4]) k.off(w, h, w, c, 0, y, 0, { ry: a, breeze: 0.2 });
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, r = 0.62 + (i % 3) * 0.06;
+    k.deco(0.16, 0.16, 0.16, '#f39a1f', Math.cos(a) * r, 1.55 + (i % 4) * 0.25, Math.sin(a) * r);
+  }
 });

@@ -38,9 +38,11 @@ export function tidy(k: Control): Control {
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
-export type Input = Run | Upgrade;
+export type Input = Run | Upgrade | SetRank;
 /** Picks gun upgrade `u` (rules.ts UPGRADES) as their `n`th, which makes sending it again harmless. */
 export type Upgrade = { a: 'up'; u: number; n: number };
+/** An admin puts player `id` at rank `n` (rules.ts RANKS, from 1). Anyone else's is ignored. */
+export type SetRank = { a: 'rank'; id: number; n: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];
@@ -62,7 +64,7 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 export type Phase = 'ready' | 'play' | 'over';
 
 /** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, SHINING = 2048, PEERING = 4096, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
@@ -73,6 +75,7 @@ export const GUN_BITS = SNIPING | PISTOLING;
 export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? GUN_BITS : 0;
 export const gunOf = (f: number): Gun => (f & GUN_BITS) === GUN_BITS ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
+  car?: number;
   /** Below 0 for a robot, which also has its name here. */
   id: number; bot?: string;
   /** The sort of player a robot is, such as Rusher or Marksman. */

@@ -1,7 +1,7 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, BackSide, Box3, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, ShaderChunk, ShaderMaterial, Sphere, SphereGeometry, SpotLight, Sprite, SpriteMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type Baked, type GroundTex, type Scene as Shot } from './bake.ts';
-import { countryOf, type Country } from './land.ts';
+import { countryOf, freight, type Country } from './land.ts';
 import { BEAM, BEAM_FAR, PAINT_KEPT, TEAM_COLORS } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, splash, vary, type Tile } from './splat.ts';
 import { centreOf, Cover, type Entry, type Part } from './cover.ts';
@@ -10,7 +10,7 @@ import { Boxes } from '../../kit/three/boxes.ts';
 import { cast, isLarge, type Box, type World } from './world.ts';
 import type { Lamp, Shining } from './night.ts';
 import { report } from '../../shared/client/report.ts';
-import { animate, nightShow, Outdoors } from './scenery.ts';
+import { animate, meteors, nightShow, Outdoors } from './scenery.ts';
 import { lighting } from './lighting.ts';
 import { Quality } from '../../kit/three/quality.ts';
 import { pool, Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
@@ -887,13 +887,13 @@ const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560'
 const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35] } as const;
 
 /** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
-function skyDome(high: string, horizon: Color, night: boolean) {
+function skyDome(high: string, horizon: Color, night: boolean, disc = 1) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
       high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night },
+      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -902,7 +902,7 @@ void main() {
 }`,
     fragmentShader: `varying vec3 ray;
 uniform vec3 high, horizon, sun, east, sunlight;
-uniform float bloom;
+uniform float bloom, wide;
 uniform bool night;
 void main() {
   vec3 dir = normalize(ray);
@@ -915,7 +915,7 @@ void main() {
     sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.03, 0.75, 0.15)) * glow;
     if (!night) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d));
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
-    float size = night ? 0.039 : 0.063;
+    float size = (night ? 0.039 : 0.063) * wide;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
     sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
   }
@@ -988,7 +988,7 @@ export class Field {
   private outdoors?: Outdoors;
   private wildlife = new Boxes(256, lit(new MeshLambertMaterial()));
   private smoke = new Boxes(64, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false })));
-  private moving: ((time: number) => void)[] = [];
+  private moving: ((time: number, coasterTime: number) => void)[] = [];
   private extras: (Mesh | Points)[] = [];
   /** Static opaque meshes that can be distance-culled when completely hidden in night fog. */
   private fogCull: Mesh[] = [];
@@ -1113,17 +1113,24 @@ export class Field {
       const material = lit(new MeshLambertMaterial({ vertexColors: true }));
       const rides = shows.length ? lit(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
       for (const part of moving) {
-        const kind = part.motion.kind;
-        const m = new Mesh(shape(part), kind === 'ferris' || kind === 'gondola' || kind === 'carousel' || kind === 'train' ? rides : material);
+        const way = part.motion;
+        // By night a train beyond the fence is a ghost of itself, seen through the dark and gone at either end.
+        const ghost = night && way.kind === 'freight' ? new MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }) : null;
+        const m = new Mesh(shape(part), ghost ?? ('lit' in way && way.lit ? rides : material));
         m.receiveShadow = true;
-        this.moving.push(animate(m, part.motion));
+        const pose = animate(m, way);
+        if (ghost && way.kind === 'freight') { this.heavens.push(m); this.moving.push(t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); }); }
+        else if (way.kind === 'train' && way.track.coaster) this.moving.push((_, time) => pose(time));
+        else this.moving.push(pose);
         this.extras.push(m);
       }
     }
     const horizon = new Color(night ? '#192648' : p.fog);
-    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night));
-    if (night) this.distant.push(this.stars());
-    else if (w.backdrop.land) {
+    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc));
+    if (night) {
+      this.distant.push(this.stars());
+      for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push(sky.pose); }
+    } else if (w.backdrop.land) {
       const hi = this.clouds(horizon, 0, 34); hi.renderOrder = 2; this.extras.push(hi);
       // A thinner, translucent layer between the mountain slopes.
       if (mist) { const lo = this.clouds(horizon, 34, Math.round(18 * mist)); lo.renderOrder = 2; this.extras.push(lo); }
@@ -1215,7 +1222,7 @@ export class Field {
       const a = i * 2.39996, y = 0.06 + (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.92, r = Math.sqrt(1 - y * y);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // Leave a gap for the moon.
-      if (x * seen.sun.value.x + y * seen.sun.value.y + z * seen.sun.value.z < 0.997) at.push(x * 1400, y * 1400, z * 1400);
+      if (x * seen.sun.value.x + y * seen.sun.value.y + z * seen.sun.value.z < 1 - 0.003 * (this.world?.palette.disc ?? 1) ** 2) at.push(x * 1400, y * 1400, z * 1400);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
@@ -1277,6 +1284,8 @@ export class Field {
     this.outdoors = undefined; this.moving = []; this.land = []; this.extras = []; this.distant = []; this.country = null;
   }
   clearPaint() { this.paint.clear(); this.ripples.count.value = 0; }
+  /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
+  sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }
   private tmp = new Float32Array(4);
   /** Leaves paint on solid surfaces. Returns the waterline instead where there should be spray. */
   splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true, fleck = 0) {
@@ -1300,7 +1309,7 @@ export class Field {
   /** Light where something is, for drawing it. */
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
   private sunshine = 1;
-  render(dt: number, showHands: boolean, width: number, height: number) {
+  render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
     q.frame(dt, this.lighting, saver, devicePixelRatio || 1);
@@ -1319,7 +1328,7 @@ export class Field {
       this.time.value = (this.time.value + dt) % 6400;
       if (!saver) seen.drift.value += dt;
     }
-    for (const move of this.moving) move(seen.drift.value);
+    for (const move of this.moving) move(seen.drift.value, coasterTime);
     this.wildlife.begin(); this.smoke.begin();
     if (!saver && !calm && this.vision === EYES) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, this.cam.position, seen.drift.value, this.night);
     this.wildlife.end(); this.smoke.end();
@@ -1360,6 +1369,8 @@ export class Field {
     const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
+  /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */
+  get clock() { return seen.drift.value; }
   /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */
   get stage() { return this.scene; }
   stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level }; }

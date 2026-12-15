@@ -1,6 +1,7 @@
 // The room's voice call. Browsers talk straight to each other (WebRTC); the server only introduces them, and no sound passes through it.
 import type { ClientMsg, Person, RoomView } from '../protocol.ts';
 import type { Hearing } from './game.ts';
+import { recentCall } from './memory.ts';
 import { gainOf } from './volume.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
@@ -185,6 +186,8 @@ export class Voice {
   private peers = new Map<number, Peer>();
   /** Which call of ours this is, as the server counts them. 0 until it has let us in. */
   private call = 0;
+  private recent?: ReturnType<typeof recentCall>;
+  private saved = 0;
   private spoke = -1;
   private tries = 0;
   private timer = 0;
@@ -195,6 +198,7 @@ export class Voice {
   private shape: ((id: number) => Hearing) | null = null;
   constructor(ports: Ports) {
     this.ports = ports;
+    addEventListener('pagehide', () => this.remember());
     // A browser may not let sound start by itself.
     if (Voice.works) for (const e of ['pointerup', 'keydown']) addEventListener(e, () => {
       if (this.mixer && this.mixer.state !== 'running') void this.mixer.resume().catch(() => {});
@@ -202,10 +206,10 @@ export class Voice {
     });
   }
 
-  async join() {
+  async join(muted = false) {
     if (this.on) return;
     const n = ++this.tries;
-    this.on = true; this.muted = false; this.listening = false;
+    this.on = true; this.muted = muted; this.listening = false;
     this.ports.changed();
     let mic: MediaStream | null = null, why = '';
     try {
@@ -216,15 +220,29 @@ export class Voice {
       report('voice', 'mic', String((e as Error).name ?? e));
     }
     if (n !== this.tries) { for (const t of mic?.getTracks() ?? []) t.stop(); return; } // they left again meanwhile
-    this.mic = mic; this.listening = !mic; this.muted = !mic;
-    for (const t of mic?.getAudioTracks() ?? []) t.onended = () => { this.leave(); this.ports.tell('You left the call because the microphone stopped.'); };
+    this.mic = mic; this.listening = !mic; this.muted = muted || !mic;
+    for (const t of mic?.getAudioTracks() ?? []) {
+      t.enabled = !this.muted;
+      t.onended = () => { this.leave(); this.ports.tell('You left the call because the microphone stopped.'); };
+    }
     if (mic) this.measure(mic);
     if (why) this.ports.tell(`${why} You can hear the call but not speak.`);
     this.timer = window.setInterval(() => this.watch(), 120);
     this.say(); this.ports.changed();
   }
+  private remember() {
+    if (!this.call) return;
+    this.recent?.set(this.muted);
+    this.saved = Date.now();
+  }
+  leftRoom() {
+    this.remember();
+    this.recent = undefined;
+    this.leave();
+  }
   leave() {
     if (!this.on) return;
+    this.recent?.set();
     this.tries++; this.on = false;
     clearInterval(this.timer);
     this.drop();
@@ -237,12 +255,19 @@ export class Voice {
   toggleMute() {
     if (!this.on || this.listening || !this.mic) return;
     this.muted = !this.muted;
+    this.remember();
     for (const t of this.mic.getAudioTracks()) t.enabled = !this.muted;
     this.say(); this.ports.changed();
   }
 
   /** In the room on a new connection, where the server has forgotten the call. */
-  entered() { this.drop(); this.room = null; if (this.timer && this.on) this.say(); }
+  entered(code: string, name: string) {
+    this.drop(); this.room = null;
+    this.recent = recentCall(code, name);
+    if (this.on) { if (this.timer) this.say(); return; }
+    const last = this.recent.get();
+    if (last && Voice.works) void this.join(last.muted);
+  }
   /**
    * Back in the same room on a new connection, where the server kept our place in the call: those we were talking to may
    * never have stopped hearing us. It is told whether we are still in it, as we may have left it meanwhile.
@@ -261,6 +286,7 @@ export class Voice {
   joined(call: number) {
     if (!this.on || call === this.call) return;
     this.drop(); this.call = call;
+    this.remember();
     this.match();
   }
   saw(room: RoomView, id: number) { this.room = room; this.id = id; this.match(); }
@@ -334,6 +360,8 @@ export class Voice {
     } catch { /* only the picture of their own voice is lost */ }
   }
   private watch() {
+    // A tab can disappear without pagehide, even hours into a call.
+    if (this.call && Date.now() - this.saved >= 10_000) this.remember();
     const now = performance.now() / 1000;
     if (this.shape) this.levels();
     if (this.meter && !this.muted) {

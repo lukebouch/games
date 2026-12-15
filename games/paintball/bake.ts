@@ -1,5 +1,5 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
-import { BEDROCK, CAP, cast, groundAt, type Mechanism, type Box, type Hit, type World } from './world.ts';
+import { BEDROCK, CAP, TURF, cast, groundAt, type Mechanism, type Box, type Hit, type World } from './world.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
@@ -7,7 +7,7 @@ import { rgb, srgb } from '../../kit/three/color.ts';
 import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** World-space pivot and local axis of a moving decoration. */
-export type Motion = Mechanism | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number }));
+export type Motion = Mechanism | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number } | { kind: 'freight'; l: number }));
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
 export type Moving = Baked & { motion: Motion };
@@ -85,7 +85,7 @@ function glowOf(w: World, h: Hit, sunAt: Map<number, boolean>): readonly [number
   if (h.box >= 0) c = rgb(w.boxes[h.box].c);
   else {
     const i = Math.floor(h.x - h.nx * 0.01 + w.w / 2), k = Math.floor(h.z - h.nz * 0.01 + w.d / 2), at = k * w.w + i;
-    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], w.backdrop.ground) : rgb(w.terrain.soil[at]);
+    c = i < 0 || k < 0 || i >= w.w || k >= w.d ? rgb(w.palette.ground) : h.ny > 0 ? groundColour(w.terrain.cap[at], w.backdrop.ground) : rgb(w.terrain.turf?.[at] && h.y > w.terrain.h[at] - TURF ? w.terrain.turf[at] : w.terrain.soil[at]);
   }
   const facing = h.nx * w.sun[0] + h.ny * w.sun[1] + h.nz * w.sun[2];
   let sun = 0;
@@ -419,7 +419,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   };
   const rideLight = w.lamps.some(l => l.night) ? pack(0.66, 0.66, 0.66, 1) : DAY;
   const turned = (b: Box) => {
-    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' ? rideLight : DAY;
+    const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.lit ? rideLight : DAY;
     solid(b, -1, flat, false);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {
@@ -431,7 +431,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     return c;
   };
   const country = countryOf(w), beyond = (x: number, z: number) => (country ? country.block(x, z, 1) : 0);
-  const hw = w.w / 2, hd = w.d / 2, { h, cap: caps, soil } = w.terrain;
+  const hw = w.w / 2, hd = w.d / 2, { h, cap: caps, soil, turf } = w.terrain;
   // Water is opaque, so ground tops and cliff sections completely beneath it are never seen.
   const waterY = new Float32Array(w.w * w.d).fill(-1e9);
   for (const q of w.water) {
@@ -439,6 +439,20 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     const k0 = Math.max(0, Math.ceil(q.z0 + hd)), k1 = Math.min(w.d, Math.floor(q.z1 + hd));
     for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * w.w + i; if (q.y > waterY[c]) waterY[c] = q.y; }
   }
+  // Except under a roof below the water with room to stand, like a dry tunnel under a basin: its floor, and the walls down to it, are seen from inside. Piles and hulls are too low to count.
+  {
+    const { start, ids, b, see } = w.grid;
+    for (let c = 0; c < w.w * w.d; c++) {
+      if (waterY[c] <= h[c]) continue;
+      const x = c % w.w - hw, z = Math.floor(c / w.w) - hd;
+      for (let j = start[c]; j < start[c + 1]; j++) {
+        const id = ids[j], o = id * 6;
+        if (see[id] || w.boxes[id].hide || b[o + 1] <= h[c] + 1 || b[o + 1] >= waterY[c]) continue;
+        if (b[o] < x + 1 - 0.01 && b[o + 3] > x + 0.01 && b[o + 2] < z + 1 - 0.01 && b[o + 5] > z + 0.01) { waterY[c] = -1e9; break; }
+      }
+    }
+  }
+  const BANDS = ['cap', 'turf', 'soil'] as const;
   const emitTerrainWalls = (topColors: (readonly number[])[]) => {
     // Merge adjacent 1 m cliff strips with matching vertical bounds and close colour before calling face().
     const colClose = (a: readonly number[], b: readonly number[], tol: number) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;
@@ -459,30 +473,33 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
         i = j;
       }
     };
-    const stripOf = (c: number, o: number, bx: number, bz: number, isCap: boolean) => {
+    // Each side in up to three bands, from the top: the cap in the ground's own colour, turf on a map that has it, and soil.
+    const stripOf = (c: number, o: number, bx: number, bz: number, band: 'cap' | 'turf' | 'soil') => {
+      const isCap = band === 'cap', green = turf?.[c];
+      if (band === 'turf' && !green) return null;
       const y = h[c], rawLow = o < 0 ? beyond(bx, bz) : h[o];
       if (rawLow >= y) return null;
       const wy = o >= 0 ? waterY[o] : -1e9;
       const low = wy > -1e8 ? Math.max(rawLow, wy - 0.05) : rawLow;
       if (low >= y - 1e-4) return null;
-      const a = isCap ? Math.max(low, y - CAP) : Math.max(low, BEDROCK);
-      const b = isCap ? y : Math.max(low, y - CAP);
+      const a = isCap ? Math.max(low, y - CAP) : band === 'turf' ? Math.max(low, y - TURF) : Math.max(low, BEDROCK);
+      const b = isCap ? y : Math.max(low, y - (band === 'soil' && green ? TURF : CAP));
       if (b - a <= 1e-4) return null;
-      const col = isCap ? topColors[c] : rgb(soil[c]);
-      return { a, b, col, key: isCap ? '' : soil[c], isCap };
+      const key = isCap ? '' : band === 'turf' ? green! : soil[c];
+      return { a, b, col: isCap ? topColors[c] : rgb(key), key, isCap };
     };
     for (let i = 0; i < w.w; i++) {
       const x = i - hw;
-      for (const isCap of [true, false]) {
-        run(0, x + 1, w.d, k => stripOf(k * w.w + i, i < w.w - 1 ? k * w.w + i + 1 : -1, x + 1.5, k - hd + 0.5, isCap));
-        run(1, x, w.d, k => stripOf(k * w.w + i, i ? k * w.w + i - 1 : -1, x - 0.5, k - hd + 0.5, isCap));
+      for (const band of BANDS) {
+        run(0, x + 1, w.d, k => stripOf(k * w.w + i, i < w.w - 1 ? k * w.w + i + 1 : -1, x + 1.5, k - hd + 0.5, band));
+        run(1, x, w.d, k => stripOf(k * w.w + i, i ? k * w.w + i - 1 : -1, x - 0.5, k - hd + 0.5, band));
       }
     }
     for (let k = 0; k < w.d; k++) {
       const z = k - hd;
-      for (const isCap of [true, false]) {
-        run(4, z + 1, w.w, i => stripOf(k * w.w + i, k < w.d - 1 ? (k + 1) * w.w + i : -1, i - hw + 0.5, z + 1.5, isCap));
-        run(5, z, w.w, i => stripOf(k * w.w + i, k ? (k - 1) * w.w + i : -1, i - hw + 0.5, z - 0.5, isCap));
+      for (const band of BANDS) {
+        run(4, z + 1, w.w, i => stripOf(k * w.w + i, k < w.d - 1 ? (k + 1) * w.w + i : -1, i - hw + 0.5, z + 1.5, band));
+        run(5, z, w.w, i => stripOf(k * w.w + i, k ? (k - 1) * w.w + i : -1, i - hw + 0.5, z - 0.5, band));
       }
     }
     // The side of the land beyond, where a hole runs to the edge of the map.

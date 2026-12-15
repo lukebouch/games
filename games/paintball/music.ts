@@ -17,17 +17,21 @@ export const SONGS = [
   { name: 'covert', bpm: 118, root: 52, loop: 2511458 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Alpine Pass, in D Lydian.
   aboveTheClouds,
-  // Harbour Town sails to Old Town's.
-  warpath,
+  // Harbour Town, First Boat In: a ferry's call, D up to G, over a 3+3+2 lilt in G major.
+  { name: 'first-boat-in', bpm: 100, root: 43, loop: 5080320 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
   // Pirate Cove, a shanty in 12/8.
   { name: 'salt-and-rum', bpm: 110, root: 50, loop: 3078982 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
   // Adventure Island, a circus galop in C.
   { name: 'big-top', bpm: 152, root: 48, loop: 2228211 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
+  // Lantern Express, an A–D–E departure call over D major.
+  { name: 'last-bell', bpm: 112, root: 50, loop: 4536000 / 44100, scale: [0, 2, 4, 5, 7, 9, 11] },
+  // Gold Rush Gulch, a spaghetti western in A minor.
+  { name: 'fistful-of-paint', bpm: 126, root: 45, loop: 3360000 / 44100, scale: [0, 2, 3, 5, 7, 8, 10] },
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 
 // Atmosphere, pulse, melody, finale. Keep the last layer above the early match cap.
-export const layersFor = (name: string) => name === 'above-the-clouds'
+export const layersFor = (name: string) => name === 'above-the-clouds' || name === 'last-bell' || name === 'first-boat-in'
   ? [[-1, -1], [0, 0.31], [0.22, 0.58], [0.7, 0.95]] as const
   : [[-1, -1], [0.15, 0.4], [0.4, 0.65], [0.7, 0.95]] as const;
 

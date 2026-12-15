@@ -110,7 +110,7 @@ export class Play {
     this.pieces = { view: contain(), tick: contain(), frame: contain() };
     try {
       this.screen = game.open({
-        stage: $('stage'), myId: s.id, spectating, settings: (this.settings = { ...s.room!.settings }), signal,
+        stage: $('stage'), myId: s.id, spectating, admin: !spectating && s.admin, settings: (this.settings = { ...s.room!.settings }), signal,
         players: () => s.room?.players ?? [],
         send: data => { if (!spectating) send(data); },
         clock: t => text($('clock'), t), hint: t => text($('hint'), t),

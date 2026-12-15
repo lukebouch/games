@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
-import { bake, type Moving } from './bake.ts';
-import { Kit } from './kit.ts';
-import { vistaOf } from './land.ts';
+import { bake, rgb, type Baked, type Moving } from './bake.ts';
+import { Kit, spin } from './kit.ts';
+import { freight, vistaOf } from './land.ts';
+import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { animate } from './scenery.ts';
+import { animate, bellNear, meteors, Outdoors } from './scenery.ts';
+import { pieceOf } from './pieces/index.ts';
+import { Rig } from '../../kit/three/rig.ts';
+import { groundAt } from './world.ts';
 
 function finish<T>(it: Generator<number, T>) {
   for (;;) { const r = it.next(); if (r.done) return r.value; }
@@ -37,8 +41,9 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.deepEqual(at(0), start);
 });
 
-test('Alpine Pass cabins shuttle on separate cables without running through the towers', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Alpine Pass'));
+test('cabins beyond the fence shuttle on separate cables without running through the towers', () => {
+  const land = { base: 'alpine' as const, water: -0.6, seed: 34, grass: ['#74b456', '#62a052', '#86bd62', '#4f8c4d'], shore: '#c3bda9', rock: '#8e929c', rock2: '#787d89', wild: 'pine' as const, thick: 0.9, fence: { post: 1.5, thick: 0.24, rails: [0.45, 1.05], c: '#8c5a35', wood: '#6f4a30' }, features: [{ kind: 'cableway' as const, x: 0, z: -186 }] };
+  const w = buildLevel({ name: 't', w: 80, d: 80, surroundings: land, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
   const cars = finish(vistaOf(w)).moving.filter(m => m.motion.kind === 'car').map(bounds);
   assert.equal(cars.length, 4);
   const start = cars.map(at => at(0));
@@ -57,6 +62,93 @@ test('Alpine Pass cabins shuttle on separate cables without running through the 
     const delta = at(3).getCenter(new Vector3()).x - c.x;
     assert.equal(Math.sign(delta), Math.sign(c.z - centre));
   }
+});
+
+test('the cableway\'s cabins go round without running through a pylon, a station or each other, east on the south cable and west on the north, over a clear way between every pylon\'s legs', () => {
+  // A village at each end and a fort in a saddle 9 m above them, with gate towers on the road under the cables.
+  const k = new Kit({ name: 't', w: 300, d: 60 });
+  k.form(0, (x, _z, h) => h + 1 + Math.max(0, Math.min(9, 9 - (Math.abs(x) - 27) * 0.25)));
+  k.zone(0, 10, 0, 3, 3);
+  for (const x of [-24, 24]) for (const z of [-5, 5]) k.box(3, 5.2, 3, '#b9b4a8', x, 10, z);
+  k.placed(0, k.surface(0, 0), 0, 0, () => pieceOf('cableway').build(k));
+  const w = k.done(), cabins = finish(bake(w, true)).wheels.filter(p => p.motion.kind === 'train' && p.motion.upright);
+  assert.equal(cabins.length, 4);
+  const m = cabins[0].motion, lap = m.kind === 'train' ? m.track.times.at(-1)! : 0, at = cabins.map(bounds), solid = w.boxes.filter(b => !b.deco);
+  assert.ok(lap > 60 && lap < 150, `${lap} s a lap`);
+  // Every pylon's legs stand clear of a 6 m way under the middle of the line, for a road.
+  const legs = solid.filter(b => b.c === '#6d7280' && b.y1 - b.y0 > 4 && Math.abs(b.x0 + b.x1) / 2 < 120);
+  assert.equal(legs.length, 8, "two legs to each of the two portals and two plain pylons");
+  for (const b of legs) assert.ok(b.z0 >= 3 || b.z1 <= -3, `a leg at ${b.x0}, ${b.z0}..${b.z1}`);
+  const hits = (a: Box3, b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }) => a.min.x < b.x1 && a.max.x > b.x0 && a.min.y < b.y1 && a.max.y > b.y0 && a.min.z < b.z1 && a.max.z > b.z0;
+  const toBox = (b: Box3) => ({ x0: b.min.x, y0: b.min.y, z0: b.min.z, x1: b.max.x, y1: b.max.y, z1: b.max.z });
+  let east = 0, west = 0;
+  for (let t = 0; t < lap; t += 0.5) {
+    const now = at.map(f => f(t)), soon = at.map(f => f(t + 0.5));
+    for (const [i, b] of now.entries()) {
+      const c = b.getCenter(new Vector3()), into = solid.find(q => hits(b, q));
+      assert.ok(!into, `cabin ${i} ${JSON.stringify(toBox(b))} runs into ${JSON.stringify(into)} at ${t} s`);
+      assert.ok(b.min.y > groundAt(w, c.x, c.z) + 1.9, `cabin ${i} is near the ground at ${t} s`);
+      for (const o of now.slice(i + 1)) assert.ok(!hits(b, toBox(o)), `two cabins meet at ${t} s`);
+      // Over the fort's gate towers with room to spare.
+      if (Math.abs(c.x) < 30) assert.ok(b.min.y > 10 + 5.2 + 5);
+      if (Math.abs(c.x) > 115) continue;
+      const dx = soon[i].getCenter(new Vector3()).x - c.x;
+      assert.ok(Math.abs(c.z) > 2.5 && Math.sign(dx) === Math.sign(c.z), `cabin ${i} at ${c.x.toFixed(1)}, ${c.z.toFixed(1)} goes ${dx.toFixed(2)} at ${t} s`);
+      if (dx > 0) east++; else west++;
+    }
+  }
+  assert.ok(east > 50 && west > 50);
+});
+
+test('each cableway station stands on its own ground, its stairs climbing from it to the deck and nothing above that out of reach, below a fort on a plateau 9 m higher', () => {
+  const k = new Kit({ name: 't', w: 300, d: 60 });
+  k.form(0, (x, _z, h) => h + 1 + Math.max(0, Math.min(9, 9 - (Math.abs(x) - 40) * 0.25)));
+  k.zone(0, 10, 0, 3, 3);
+  k.placed(0, k.surface(0, 0), 0, 0, () => pieceOf('cableway').build(k, { h: 17 }));
+  const w = k.done();
+  for (const s of [-1, 1]) {
+    const sx = s * 126, solid = w.boxes.filter(b => !b.deco && Math.abs(b.z0 + b.z1) < 20);
+    const deck = solid.find(b => b.c === '#b8784d' && b.x0 <= sx && b.x1 >= sx)!;
+    // The steps are what stands outside the base on the far side.
+    const steps = solid.filter(b => s < 0 ? b.x1 <= deck.x0 + 1e-6 && b.x0 > sx - 7 : b.x0 >= deck.x1 - 1e-6 && b.x1 < sx + 7).sort((a, b) => a.y1 - b.y1);
+    assert.ok(steps.length >= 5, `${steps.length} steps`);
+    assert.ok(steps[0].y1 - groundAt(w, (steps[0].x0 + steps[0].x1) / 2, (steps[0].z0 + steps[0].z1) / 2) <= 0.55, 'the first step is a step up');
+    for (let i = 1; i < steps.length; i++) assert.ok(steps[i].y1 - steps[i - 1].y1 <= 0.55);
+    assert.ok(Math.abs(deck.y1 - steps.at(-1)!.y1) <= 0.55, `top step ${steps.at(-1)!.y1}, deck ${deck.y1}`);
+    assert.ok(Math.abs(deck.y1 - 4.5) < 0.01, `deck at ${deck.y1}`);
+    // Nothing on the deck that is out of a jump's reach is there to be stood on.
+    for (const b of solid) if (b.x0 >= deck.x0 - 1e-6 && b.x1 <= deck.x1 + 1e-6 && b.y0 >= deck.y1 - 1e-6 && b.y1 - deck.y1 > 1.15) assert.ok(b.off, `${JSON.stringify(b)} is out of reach`);
+  }
+});
+
+test('on a map with turf the top of each open side of the ground is green, and soil shows below it, under rock, and in a room', () => {
+  const k = new Kit({ name: 't', w: 40, d: 40, soil: '#8897ae', turf: '#3a8a3a' });
+  k.zone(-15, 0, -15, 3, 3);
+  // A pit 2 m deep, its east side under rock, and a room beside it.
+  k.dig(-5, -5, 5, 5, -2, '#c2a77d');
+  k.tint(5, -5, 6, 5, '#9a9a9a');
+  k.room(10, -3, 14, 3, { depth: 3, lamp: false });
+  const w = k.done(), s = finish(bake(w, true));
+  const turf = rgb('#3a8a3a'), soil = rgb('#8897ae'), is = (m: Baked, v: number, c: readonly number[]) => [0, 1, 2].every(j => Math.abs(m.col[v * 4 + j] / 65535 - c[j]) < 1e-3);
+  // Every side triangle's middle, and whether it is turf or soil.
+  const sides: { x: number; y: number; z: number; turf: boolean; soil: boolean }[] = [];
+  for (const m of [s, s.ground?.mesh].filter(m => m) as Baked[]) for (let i = 0; i < m.idx.length; i += 3) {
+    const [a, b, c] = [m.idx[i], m.idx[i + 1], m.idx[i + 2]];
+    if (m.nor[a * 4 + 1] !== 0) continue;
+    const at = (j: number) => (m.pos[a * 3 + j] + m.pos[b * 3 + j] + m.pos[c * 3 + j]) / 3;
+    sides.push({ x: at(0), y: at(1), z: at(2), turf: is(m, a, turf), soil: is(m, a, soil) });
+  }
+  const west = sides.filter(q => Math.abs(q.x + 5) < 0.01 && Math.abs(q.z) < 5);
+  assert.ok(west.some(q => q.turf) && west.some(q => q.soil));
+  for (const q of west) if (q.y > -0.6 && q.y < -0.35) assert.ok(q.turf, `turf at ${q.y}`); else if (q.y < -0.6) assert.ok(q.soil, `soil at ${q.y}`);
+  // Under rock, and in the room, it is soil all the way up.
+  assert.ok(sides.every(q => !q.turf || (q.x < 4.9 && q.x > -15)), JSON.stringify(sides.find(q => q.turf && q.x >= 4.9)));
+  assert.ok(sides.some(q => q.x >= 9.9 && q.soil));
+  // And on a map without it, nothing is turf.
+  const plain = new Kit({ name: 't', w: 40, d: 40, soil: '#8897ae' });
+  plain.zone(-15, 0, -15, 3, 3);
+  plain.dig(-5, -5, 5, 5, -2, '#c2a77d');
+  assert.equal(plain.done().terrain.turf, undefined);
 });
 
 test('Adventure Island rides loop, with level gondolas and clear tracks above the paths', () => {
@@ -89,4 +181,183 @@ test('Adventure Island rides loop, with level gondolas and clear tracks above th
       assert.ok(!w.boxes.some(b => !b.deco && b.x0 < x + 1.4 && b.x1 > x - 1.4 && b.z0 < z + 1.4 && b.z1 > z - 1.4 && b.y0 < y + 3 && b.y1 > y + 1.5));
     }
   }
+});
+
+test('a door rocks about its hinge wherever it is put, and a stamp only ever lifts', () => {
+  const k = new Kit({ name: 'saloon', w: 32, d: 32 });
+  k.zone(-5, 0, 0, 3, 3);
+  k.placed(4, 0, 3, 1, () => {
+    k.moving({ kind: 'rock', axis: 'up', x: -1.2, y: 1, z: 0, yaw: 0, swing: 0.5, rate: 1.3 }, () => k.deco(1.1, 1.1, 0.06, '#fff', -0.65, 0.6, 0));
+    k.moving({ kind: 'rock', axis: 'lift', x: 2, y: 3, z: 0, yaw: 0, swing: 0.5, rate: 2.4, phase: 1 }, () => k.deco(0.3, 1, 0.3, '#888', 2, 3, 0));
+  });
+  const w = k.done(), { wheels } = finish(bake(w, true));
+  assert.ok(w.grid.ids.every(i => !w.boxes[i].axle));
+  const [door, stamp] = wheels.map(bounds), still = Math.PI / 1.3;
+  // Turned a quarter, the leaf runs south from its hinge at 4, 1.8.
+  assert.ok(door(0).min.distanceTo(new Vector3(3.97, 0.6, 1.8)) < 0.001 && door(0).max.distanceTo(new Vector3(4.03, 1.7, 2.9)) < 0.001);
+  assert.ok(door(still).min.distanceTo(door(0).min) < 0.001);
+  for (const t of [0.3, 1, 2, 3.1, 4.4]) {
+    const b = door(t), swung = Math.max(Math.abs(b.min.x - 4), Math.abs(b.max.x - 4));
+    assert.ok(Math.abs(Math.min(Math.abs(b.min.z - 1.8), Math.abs(b.max.z - 1.8))) < 0.05, `the hinge moved at ${t}`);
+    assert.ok(swung <= 1.1 * Math.sin(0.5) + 0.04 && b.min.y === door(0).min.y);
+    const s = stamp(t);
+    assert.ok(s.min.y >= 3 - 1e-6 && s.max.y <= 4.5 + 1e-6 && s.min.x === stamp(0).min.x);
+  }
+  assert.ok(Math.abs(door(Math.PI / 2.6).max.x - door(0).max.x) > 0.4);
+  assert.ok(Math.abs(stamp((Math.PI / 2 - 1) / 2.4).min.y - 3.5) < 1e-6);
+  assert.equal(stamp((Math.PI * 1.5 - 1) / 2.4).min.y, 3);
+});
+
+test('a sign rocking along or across its piece swings the same way round the piece however it is turned', () => {
+  for (let q = 0; q < 4; q++) {
+    const k = new Kit({ name: 'sign', w: 32, d: 32 });
+    k.zone(-10, 0, 0, 3, 3);
+    k.placed(4, 0, 3, q, () => {
+      for (const axis of ['along', 'across'] as const) k.moving({ kind: 'rock', axis, x: 0, y: 3, z: 0, yaw: 0, swing: 0.5, rate: 1 }, () => k.deco(0.1, 0.1, 0.1, '#fff', 0, 2, 0));
+    });
+    const { wheels } = finish(bake(k.done(), true)), [x, z] = spin(1, 0, q);
+    for (const [part, sway] of [[wheels[0], [z, -x]], [wheels[1], [x, z]]] as const) {
+      // Rocking along the piece's x axis swings the weight across it, first towards its north; across it, towards its east.
+      const at = bounds(part), still = at(0).getCenter(new Vector3()), swung = at(Math.PI / 2).getCenter(new Vector3()).sub(still), far = 0.95 * Math.sin(0.5);
+      assert.ok(Math.abs(swung.x - sway[0] * far) < 0.01 && Math.abs(swung.z - sway[1] * far) < 0.01, `${part.motion.kind === 'rock' && part.motion.axis} turned ${q}: ${swung.x.toFixed(3)}, ${swung.z.toFixed(3)}`);
+    }
+  }
+});
+
+test('only rides take light of their own at night: a circling vulture or a weather vane is as dark as the rock round it', () => {
+  const k = new Kit({ name: 't', w: 40, d: 40 });
+  k.zone(-10, 0, 0, 3, 3); k.lantern(0, 4, 0);
+  k.placed(5, 0, 5, 0, () => pieceOf('vulture').build(k, { mode: 'circling', r: 4 }));
+  k.placed(-5, 0, 5, 0, () => pieceOf('weather-vane').build(k));
+  k.placed(10, 0, -10, 0, () => pieceOf('carousel').build(k));
+  const lamplight = (m: Moving) => Math.max(...m.light.filter((_, i) => i % 4 < 3));
+  const parts = finish(bake(k.done(), true)).wheels;
+  for (const m of parts) assert.equal(lamplight(m) > 0, 'lit' in m.motion && !!m.motion.lit, m.motion.kind);
+  assert.equal(parts.filter(m => lamplight(m) > 0).length, 3);
+});
+
+const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
+
+test('a freight train crosses its viaduct there and back, and waits out of sight between', () => {
+  const w = buildLevel({ name: 't', w: 60, d: 60, surroundings: { ...valley, features: [{ kind: 'train', x: 8, z: -205, l: 190, h: 18 }] }, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });
+  const trains = finish(vistaOf(w)).moving.filter(m => m.motion.kind === 'freight');
+  assert.equal(trains.length, 1);
+  assert.ok(trains[0].idx.length / 3 < 1000);
+  const at = bounds(trains[0]), start = at(0), size = start.getSize(new Vector3());
+  // Half way over as the picture is taken, its wheels on the deck, with room between the rails.
+  assert.ok(Math.abs(start.getCenter(new Vector3()).x - 8) < 3 && Math.abs(start.min.y - 19.2) < 1e-4 && size.x > 60 && size.x < 80);
+  let seen = 0, hidden = 0, east = 0, west = 0;
+  for (let t = 0; t < 240; t += 0.5) {
+    const b = at(t), f = freight(t, 190), x = b.getCenter(new Vector3()).x;
+    assert.ok(Math.abs(b.getSize(new Vector3()).x - size.x) < 0.01 && b.min.z > -205 - 3.5 && b.max.z < -205 + 3.5);
+    if (f.hid) { hidden++; assert.ok(b.max.y < -900); continue; }
+    seen++;
+    assert.ok(Math.abs(b.min.y - 19.2) < 1e-4);
+    assert.ok(Math.abs(x - 8) <= 165 + 3);
+    // The stack, at the front, leads both ways.
+    const ahead = at(t + 0.5).getCenter(new Vector3()).x - x;
+    if (!freight(t + 0.5, 190).hid) { assert.equal(Math.sign(ahead), f.dir); assert.ok(Math.abs(Math.abs(ahead) - 4.5) < 0.01); }
+    if (f.dir > 0) east++; else west++;
+  }
+  // A crossing a minute, with a wait of some twenty seconds.
+  assert.ok(Math.abs(seen / 2 - 4 * 330 / 9) < 4 && hidden / 2 > 85 && east > 100 && west > 100);
+  assert.deepEqual(at(120), at(0));
+});
+
+test('a tumbleweed keeps to its run, on the ground, and comes round again', () => {
+  const level = (turn: number) => buildLevel({ name: 't', w: 80, d: 80, pieces: [{ piece: 'hill-zone', x: 30, z: 30 }, { piece: 'tumbleweed', x: -10, z: 5, y: 2, turn, set: { l: 30 } }] });
+  for (const turn of [0, 1]) {
+    const w = level(turn), run = w.boxes.find(b => b.emit === 'tumbleweed')!, drawn: number[][] = [];
+    const rig = new Rig(m => drawn.push([m[9], m[10], m[11]])), out = new Outdoors(w, []);
+    let rolling = 0, last = NaN, gone = 0;
+    for (let t = 0; t < 90; t += 0.25) {
+      drawn.length = 0;
+      out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(-10, 3, 125), t, true);
+      assert.equal(drawn.length, 0);
+      out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(-10, 3, 5), t, true);
+      if (!drawn.length) { gone++; last = NaN; continue; }
+      rolling++;
+      assert.equal(drawn.length, 16);
+      const mid = drawn.reduce((s, p) => [s[0] + p[0] / 16, s[1] + p[1] / 16, s[2] + p[2] / 16], [0, 0, 0]);
+      for (const [x, y, z] of drawn) assert.ok(x > run.x0 - 0.6 && x < run.x1 + 0.6 && z > run.z0 - 0.6 && z < run.z1 + 0.6 && y > 2 - 0.05 && y < 4.5, `${[x, y, z]} at ${t}`);
+      // With the wind: east, or south when the run is turned.
+      const along = turn ? mid[2] : mid[0];
+      if (!Number.isNaN(last)) assert.ok(along > last);
+      last = along;
+    }
+    assert.ok(rolling > 60 && gone > 40, `${rolling} ${gone}`);
+  }
+});
+
+test('shooting stars cross the side of the sky their box is on, a few seconds apart, and none hangs there', () => {
+  const sky = meteors({ x0: -0.5, y0: 0, z0: -60.5, x1: 0.5, y1: 1, z1: -59.5, c: '#fff' });
+  const pos = sky.mesh.geometry.getAttribute('position'), col = sky.mesh.geometry.getAttribute('color');
+  let lit = 0, starts = 0, was = false;
+  for (let t = 0.01; t < 120; t += 0.05) {
+    sky.pose(t);
+    let any = false;
+    for (let i = 0; i < 3; i++) {
+      const head = new Vector3().fromBufferAttribute(pos, i * 3), tail = new Vector3().fromBufferAttribute(pos, i * 3 + 2);
+      assert.equal(col.getX(i * 3 + 2), 0);
+      if (!col.getX(i * 3)) continue;
+      any = true;
+      // In the north, up in the sky, and falling.
+      assert.ok(head.z < 0 && head.y > 0 && Math.abs(head.length() - 1300) < 5 && tail.y > head.y - 3 && head.distanceTo(tail) < 340);
+    }
+    if (any) lit++;
+    if (any && !was) starts++;
+    was = any;
+  }
+  assert.ok(starts >= 20 && starts <= 45, `${starts} in two minutes`);
+  assert.ok(lit / 2400 < 0.35);
+  sky.pose(7); sky.pose(7);
+  assert.ok([0, 3, 6].every(i => col.getX(i) === 0));
+});
+
+test('blossom falls to the hillside above a tunnel and fireflies take its place at night', () => {
+  const k = new Kit({ name: 'grove', w: 48, d: 48 });
+  k.form(0, () => 4);
+  k.placed(0, 4, 0, 0, () => k.tunnel('x', 0, -6, 6));
+  k.deco(4, 1, 3, '#ffbbcc', 0, 8, 0, { emit: 'petals' });
+  k.zone(5, 4, 5, 4, 4);
+  const w = k.done(), grove = new Outdoors(w, []);
+  const heights = (x: number, night: boolean) => {
+    const out: number[] = [], rig = new Rig(m => { if (m[10] < w.ceiling) out.push(m[10]); });
+    for (let t = 0; t < 12; t += 0.25) grove.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(x, 5, 0), t, night);
+    return out;
+  };
+  const petals = heights(0, false), lights = heights(0, true);
+  assert.ok(Math.min(...petals) >= 4 && Math.min(...petals) < 5 && Math.max(...petals) > 7);
+  assert.ok(lights.length && lights.every(y => y > 4 && y < 6));
+  assert.deepEqual(heights(40, false), []);
+});
+
+test('only the Lantern Express bell fox is found, by walking up to it rather than passing above', () => {
+  const bellsOf = (i: number) => worldOf(i).boxes.filter(b => b.emit === 'bell');
+  MAPS.forEach(({ name }, i) => { if (name !== 'Lantern Express') assert.deepEqual(bellsOf(i), [], name); });
+  const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i), bells = bellsOf(i);
+  const fox = MAPS[i].level.pieces.find(p => p.piece === 'bell-fox')!;
+  assert.equal(bells.length, 1);
+  const at = (dz: number, up = 0) => bellNear(bells, fox.x, groundAt(w, fox.x, fox.z + dz) + up, fox.z + dz);
+  assert.equal(at(1.5), bells[0]);
+  assert.equal(at(5), undefined);
+  assert.equal(at(1.5, 3), undefined);
+});
+
+test('a found bell sparkles once, briefly, and gives off nothing before', () => {
+  const k = new Kit({ name: 'shrine', w: 24, d: 24 });
+  k.zone(5, 0, 5, 4, 4);
+  k.deco(0.1, 0.1, 0.05, '#ffd36a', 0, 0.5, 0, { emit: 'bell' });
+  const w = k.done(), out = new Outdoors(w, []), bell = w.boxes.find(b => b.emit === 'bell')!;
+  const drawn = (t: number) => {
+    let n = 0;
+    const rig = new Rig(() => n++);
+    out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(0, 1.6, 2), t, true);
+    return n;
+  };
+  assert.equal(drawn(0), 0);
+  out.sparkle(bell, 10);
+  assert.ok(drawn(10.2) > 10);
+  assert.equal(drawn(13), 0);
+  assert.equal(drawn(10.2), 0);
 });

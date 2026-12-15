@@ -1,17 +1,11 @@
 // Adventure Island. Walkable architecture and scenery at street level.
 import { door, win, type Kit } from '../kit.ts';
+import { letters } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 
 const cream = '#fff2ce', navy = '#263859', cherry = '#e42b47', gold = '#ffbd22', teal = '#109eaa';
 const glow = { glow: true }, both = [-1, 1], candy = [cherry, gold, '#38d4c3', '#ff72aa', '#7663e6'];
 
-// Three by five lettering. Each row is a three-bit mask.
-const letters: Record<string, string> = {
-  A: '25755', B: '65656', C: '34443', D: '65556', E: '74747', F: '74744', G: '34553', H: '55755',
-  I: '72227', J: '11152', K: '55655', L: '44447', M: '57755', N: '57775', O: '25552', P: '65644',
-  R: '65655', S: '74217', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', Z: '71247',
-  ' ': '00000',
-};
 function marquee(k: Kit, text: string, y: number, z: number, size: number, c: string) {
   const width = (4 * text.length + 2) * size;
   k.deco(width + 0.4, 8 * size, 0.45, c, 0, y - 1.5 * size, z);
@@ -209,18 +203,19 @@ piece('Landmarks', 'ground', 'Haunted mansion', {}, k => {
   }
 });
 
-piece('Nature and rock', 'ground', 'Twisted tree', { h: num(8, 6, 12) }, (k, { h }) => {
-  const trunk = '#4c354b';
+/** Haunted, with a face that glows, or bleached by a desert sun and nearly bare. Either way lanterns hang in it. */
+piece('Nature and rock', 'ground', 'Twisted tree', { h: num(8, 6, 12), look: choice('haunted', 'haunted', 'bleached') }, (k, { h, look }) => {
+  const dry = look === 'bleached', trunk = dry ? '#d9c2a0' : '#4c354b';
   k.off(1.35, 3.3, 1.35, trunk, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4, x = Math.sin(a), z = Math.cos(a), y = h * (0.5 + i * 0.08);
     k.deco(0.78, y - 1.6, 0.78, trunk, x, 2.5, z, { rz: -0.48, ry: a - Math.PI / 2 });
     k.deco(0.65, 0.63, 2.7, trunk, x * 2.8, y, z * 2.8, { ry: a });
     k.deco(0.51, 2.2, 0.51, trunk, x * 4, y, z * 4, { rz: 0.35, ry: a - Math.PI / 2 });
-    if (i % 2) k.deco(3.8, 1.7, 3.6, i === 3 ? '#905292' : '#604671', x * 3.8, y + 1.6, z * 3.8, { breeze: 0.2 });
+    if (i % 2) k.deco(dry ? 2 : 3.8, dry ? 0.8 : 1.7, dry ? 1.8 : 3.6, dry ? i === 3 ? '#b4c49c' : '#9fb08a' : i === 3 ? '#905292' : '#604671', x * 3.8, y + (dry ? 2 : 1.6), z * 3.8, { breeze: 0.2 });
     else if (y > 4.5) k.hang(x * 3, y, z * 3, 1.1);
   }
-  for (const s of both) k.deco(0.32, 0.18, 0.12, '#ff9233', s * 0.33, 2.2, 0.69, { rz: s * 0.4, glow: true });
+  if (!dry) for (const s of both) k.deco(0.32, 0.18, 0.12, '#ff9233', s * 0.33, 2.2, 0.69, { rz: s * 0.4, glow: true });
 });
 
 piece('Cover and props', 'ground', 'Graves', {}, k => {

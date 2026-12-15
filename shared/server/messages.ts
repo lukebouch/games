@@ -9,6 +9,7 @@ const code = word.transform(s => s.toUpperCase());
 const name = word.transform(s => s.replace(/[\p{C}]/gu, '').trim().slice(0, 14));
 const kind = <T extends string, S extends Parameters<typeof message>[0]>(t: T, shape: S) => [t, message({ t: z.literal(t), ...shape })] as const;
 
+const fps = z.number().int().min(0).max(2000);
 const KINDS = [
   kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
   kind('watch', { code }),
@@ -21,6 +22,7 @@ const KINDS = [
   kind('call', { on: flag, muted: flag }),
   kind('answer', { id: raw, yes: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
+  kind('fps', { match: id, min: fps, max: fps, avg: fps }),
   kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
   kind('report', {

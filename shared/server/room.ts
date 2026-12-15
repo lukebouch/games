@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -9,8 +9,9 @@ import { errorOf, quiet, type Log } from './log.ts';
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead.
  * `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it again without asking.
  * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
+ * `admin` is that their connection came from someone signed in to the admin page. It is never shown to anyone.
  */
-export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number };
+export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean };
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
 /** Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most. */
@@ -79,6 +80,8 @@ export class Room {
   private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
+  private rates: (FrameRates & { t: number; id: number })[] = [];
+  private lastReport = new Map<number, number>();
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
   private keep: (game: string, text: string) => string;
@@ -179,8 +182,9 @@ export class Room {
     this.seated = new Set(); this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.sent = null;
-    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
+    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music, admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
+    this.rates = []; this.lastReport.clear();
     this.dirty = true;
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
@@ -212,13 +216,19 @@ export class Room {
 
   /** Only in the lobby, never during a match or on its result. Nobody away can be made host. */
   handOver(p: Player, id: unknown) {
-    if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup')) return;
+    if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup') || id === p.id) return;
+    this.makeHost(id);
+  }
+
+  /** From the admin page, at any time, as from the host. Only someone here can be made host. Whether they are it now. */
+  makeHost(id: unknown) {
     const q = this.players.find(q => q.id === id && q.connected);
-    if (id === p.id || !q) return;
+    if (!q) return false;
     this.host = q.id;
-    // The host chose them, and the host is always let into the call.
+    // Made host, and the host is always let into the call.
     if (q.asking) this.enter(q);
     this.dirty = true;
+    return true;
   }
 
   /**
@@ -263,6 +273,15 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
+  fps(p: Player, match: number, { min, max, avg }: FrameRates) {
+    if (this.phase !== 'match' || match !== this.matches || !this.seated.has(p.id) || min > avg || avg > max) return;
+    // Allow for network jitter, but bound both the report rate and memory for long matches.
+    const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
+    if (t - (this.lastReport.get(p.id) ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
+    this.lastReport.set(p.id, t);
+    this.rates.push({ t, id: p.id, min, max, avg });
+  }
+
   /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
   input(p: Player, match: number, data: unknown) { if (this.phase === 'match' && match === this.matches && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
 
@@ -299,9 +318,19 @@ export class Room {
 
   /** Keeps the match's journal, if it has one. */
   private write() {
-    const text = this.match?.journal?.();
+    let text = this.match?.journal?.();
     if (!text) return;
-    try { this.journal = this.keep(this.game!.info.id, text) || null; } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
+    try {
+      if (this.rates.length) {
+        // Keep the game events in order and the result last. Only rewrite the match header.
+        const end = text.indexOf('\n');
+        const header = JSON.parse(text.slice(0, end));
+        header.fps = this.rates;
+        header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds.';
+        text = JSON.stringify(header) + text.slice(end);
+      }
+      this.journal = this.keep(this.game!.info.id, text) || null;
+    } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
   }
 
   private broadcast() {

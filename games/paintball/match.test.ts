@@ -10,7 +10,7 @@ import { Bot } from './bot.ts';
 import { Kit } from './kit.ts';
 import { buildNav } from './nav.ts';
 import { testYard } from './maps/test-yard.ts';
-import { MAPS } from './maps/index.ts';
+import { MAPS, worldOf } from './maps/index.ts';
 import { SPECTATOR } from '../../shared/protocol.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
@@ -146,7 +146,7 @@ test('what the browser predicts is exactly what the server does, through jitter'
   const w = testYard(), { m } = setup(2, { mode: G.FREE_FOR_ALL }, w), rnd = seeded(4);
   const own = m.viewFor(1).me!, body: P.Body & P.Marker = { ...own }, at: string[] = [], shots: number[] = [];
   let out: K.Packed[] = [], checked = 0;
-  const strip = (o: P.Body & P.Marker) => JSON.stringify(o, Object.keys(body).sort());
+  const strip = (o: P.Body & P.Marker) => JSON.stringify(o, Object.keys(o).sort());
   m.view();
   for (let t = 1; t <= 600; t++) {
     const k = K.tidy({ b: (t % 90 < 5 ? K.JUMP : 0) | (t % 100 < 50 ? K.FIRE : 0) | (t % 130 > 100 ? K.CROUCH : 0), side: rnd() - 0.5, fwd: 1, yaw: t / 40, pitch: 0 });
@@ -199,10 +199,14 @@ test('a splat: hit, out, score, feed, wait, back with a shield that shooting end
   const own = m.viewFor(2);
   assert.deepEqual([own.me, own.by], [undefined, 1]);
   assert.ok(own.back! > 270 && own.back! <= 300);
+  assert.ok(seen.f & K.RESPAWNING);
   go({}, own.back! - 1); assert.ok(!p.alive);
+  assert.ok(m.view().players.find(q => q.id === 2)!.f & K.RESPAWNING);
   go(); assert.ok(p.alive); assert.equal(p.life, 2);
-  assert.ok(m.view().events.some(e => e.e === 'back' && e.on === 2));
-  assert.ok(m.view().players.find(q => q.id === 2)!.f & K.SHIELDED);
+  const back = m.view(), flags = back.players.find(q => q.id === 2)!.f;
+  assert.ok(back.events.some(e => e.e === 'back' && e.on === 2));
+  assert.equal(flags & K.RESPAWNING, 0);
+  assert.ok(flags & K.SHIELDED);
   go({ 2: { b: K.FIRE } }); assert.equal(p.shield, 0);
   const b = m.find(1)!; b.shield = 0; go({}, 130); assert.equal(m.viewFor(2).shield, 0);
 });
@@ -306,6 +310,7 @@ test('overtime: a shared lead plays on until a splat breaks it, nobody splatted 
   splat(3, 1);
   assert.ok(m.phase.is('play'));
   assert.deepEqual([m.viewFor(1).out, m.viewFor(1).back], ['splat', undefined]);
+  assert.equal(m.view().players.find(q => q.id === 1)!.f & K.RESPAWNING, 0);
   go({}, G.ticks(G.RESPAWN) + 60); assert.ok(!m.find(1)!.alive);
   join(4); assert.equal(m.viewFor(4).out, 'late'); assert.ok(!m.find(4)!.alive);
   splat(2, 3);
@@ -769,4 +774,31 @@ test('people can all play on one team, against robots, and newcomers join them',
   const count = () => [mine, 1 - mine].map(s => f.players.filter(p => p.team === s).length);
   assert.deepEqual(count(), [4, 4]);
   full.join(); assert.deepEqual(count(), [4, 4]); assert.ok(f.seats.people.every(p => p.team === mine));
+});
+
+test('Canyon Coaster takes waiting players in separate cars, carries them a full lap and lets them jump off', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Adventure Island'));
+  const { m, go, put } = setup(3, { mode: G.FREE_FOR_ALL }, w);
+  const a = put(1, -44, -19).body, b = put(2, -43, -19).body, c = put(3, -45, -19).body;
+  go({ 1: { b: K.CROUCH }, 2: { b: K.CROUCH }, 3: { b: K.CROUCH } });
+  assert.ok(a.waiting && b.waiting && c.waiting);
+  go({ 3: { fwd: -1, yaw: 0 } }, 60);
+  assert.ok(!c.waiting);
+  for (let n = 0; n < 1400 && !b.ride; n++) go();
+  assert.ok(a.ride && b.ride && !c.ride);
+  assert.notEqual(a.ride.car, b.ride.car);
+  assert.equal(m.viewFor(1).me?.ride?.car, a.ride.car);
+  let high = 0;
+  for (let n = 0; n < 1300; n++) {
+    const prediction = { ...a };
+    P.step(w, prediction, K.IDLE);
+    go();
+    assert.deepEqual(a, prediction);
+    assert.ok(P.fits(w, a.x, a.y, a.z, P.heightOf(a)));
+    high = Math.max(high, a.y);
+  }
+  assert.ok(high > 42);
+  go({ 1: { b: K.JUMP } });
+  assert.ok(!a.ride && !a.ground && a.vy > 0);
+  assert.ok(b.ride);
 });

@@ -2,7 +2,7 @@
 // Each level lays out its own hills, rivers, forests and villages on top of a base terrain made from noise. No page here, and the server never builds it.
 // It is all blocks, in rings whose blocks get bigger with distance: one metre along the fence, sixteen at the horizon.
 import { rgb, type Baked, type Motion, type Moving } from './bake.ts';
-import { C, GRASS, spin } from './kit.ts';
+import { C, GRASS, hash, spin } from './kit.ts';
 import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
@@ -10,7 +10,6 @@ const STRATA = ['#c8744a', '#d98c5a', '#b4623f', '#e6a36e', '#cf8050', '#a8583a'
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-export const hash = (x: number, z: number, s: number) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 function noise(x: number, z: number, s: number) {
   const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return lerp(lerp(hash(i, k, s), hash(i + 1, k, s), a), lerp(hash(i, k + 1, s), hash(i + 1, k + 1, s), a), b);
@@ -284,6 +283,29 @@ function boxesOf(f: Ready, models: Surroundings['models'], base: number, ground:
       for (let x = -l / 2 + 6; x < l / 2; x += 13) { b(2, h + 24, 3.6, '#a4764a', x, -24, 0); b(6, 1.6, 4, '#8a5f3c', x, h - 1.6, 0); b(10, 0.8, 0.5, '#8a5f3c', x + 1, h * 0.5, 0); }
       break;
     }
+    case 'train': {
+      // On a viaduct of the same place and size, front to the east: engine, tender, box car, gold car and caboose, as one.
+      motion = { ...pivot, kind: 'freight', l: f.l };
+      const ink = '#262a34', red = '#d8432f', brass = '#f2c14a', green = '#2f8f6b', lit = '#ffe2a0';
+      // A third bigger than life, to be made out from the field.
+      const K = 1.35, p: Put = (w, h, d, c, x, y, z, glow) => b(w * K, h * K, d * K, c, x * K, f.h + 1.2 + y * K, z * K, glow);
+      p(12.6, 0.5, 3.2, ink, 19.7, 1, 0); p(1.2, 1.2, 3.2, red, 26.4, 0.2, 0); p(0.9, 0.7, 2.4, red, 27.3, 0.2, 0);
+      for (const x of [17.4, 20, 22.6]) p(2.1, 2.1, 3.4, red, x, 0, 0);
+      p(1.2, 1.2, 3.4, ink, 25, 0, 0); p(7, 0.3, 3.8, '#c9ccd2', 20, 0.9, 0);
+      p(7.6, 2.6, 2.6, '#3a4050', 21.6, 1.5, 0); p(0.8, 2.9, 2.9, ink, 25.6, 1.4, 0); for (const x of [19.4, 22.6]) p(0.35, 2.8, 2.8, brass, x, 1.4, 0);
+      p(0.7, 0.8, 0.8, '#fff3b0', 26, 4.3, 0, true); p(1.1, 1.8, 1.1, ink, 24.3, 4.1, 0); p(1.6, 0.5, 1.6, ink, 24.3, 5.9, 0); p(2.1, 0.7, 2.1, ink, 24.3, 6.4, 0);
+      p(1.2, 1, 1.2, brass, 21.6, 4.1, 0); p(1, 0.7, 1, red, 19.8, 4.1, 0);
+      p(3.6, 3.6, 3.4, green, 15.5, 1.5, 0); p(1.5, 1.1, 3.5, lit, 15.7, 3.5, 0, true); p(4.8, 0.4, 3.9, red, 15.3, 5.1, 0);
+      p(6.2, 2.4, 3.2, green, 8.8, 1.2, 0); p(6.3, 0.3, 3.3, brass, 8.8, 2.9, 0); p(4.6, 0.6, 2.4, '#1b1d24', 9.1, 3.6, 0);
+      for (const x of [7, 10.6, -2.6, 3, -12.6, -7, -22.6, -17]) p(1.6, 1.2, 3.4, ink, x, 0, 0);
+      for (const x of [0.2, -9.8, -19.8]) p(9, 0.4, 3.2, '#3a3028', x, 1.1, 0);
+      p(8.6, 3.2, 3.2, '#b5432f', 0.2, 1.5, 0); p(2.2, 2.7, 3.3, '#8e3323', 0.2, 1.6, 0); p(9, 0.4, 3.5, '#7d3324', 0.2, 4.7, 0);
+      p(8.6, 1.5, 3.2, '#4f7fa8', -9.8, 1.5, 0); p(7.4, 0.8, 2.4, brass, -9.8, 3, 0); p(4, 0.6, 1.8, '#ffd76a', -10.4, 3.8, 0);
+      p(7.6, 3, 3.2, red, -19.8, 1.5, 0); p(1.1, 1, 3.3, lit, -17.8, 3, 0, true); p(1.1, 1, 3.3, lit, -21.6, 3, 0, true); p(8.4, 0.4, 3.6, '#7a2a22', -19.8, 4.5, 0); p(2.4, 1.2, 2.4, red, -19.8, 4.9, 0); p(2.8, 0.3, 2.8, '#7a2a22', -19.8, 6.1, 0);
+      // Steam, left behind as it goes.
+      for (const [x, y, s] of [[23.6, 7.4, 1.7], [20.8, 8.8, 2.3], [17, 10.4, 3], [12, 11.8, 3.6], [6, 12.8, 4.1]]) p(s, s * 0.8, s, '#f6f2ea', x, y, x % 2 - 0.5);
+      break;
+    }
     case 'towers': towers(b, f.w, f.d, f.tall, Math.hypot(f.x, f.z), at); break;
     case 'bridge': {
       // A suspension bridge along x, its deck h up, coming down to the streets at its ends.
@@ -307,6 +329,11 @@ function boxesOf(f: Ready, models: Surroundings['models'], base: number, ground:
     }
   }
   return out;
+}
+/** A freight train on a viaduct `l` long: how far along it from the middle the train's own middle is, which way it heads, and whether it is waiting out of sight beyond an end. It is half way over at 0, where the map's picture has it, and at 9 m/s crosses a 190 m one once a minute, there and then back. */
+export function freight(t: number, l: number) {
+  const run = l / 2 + 70, lap = 2 * run + 210, u = t * 9 + run, s = u % lap, dir = Math.floor(u / lap) % 2 ? -1 : 1;
+  return { at: dir * (Math.min(s, 2 * run) - run), dir, hid: s >= 2 * run };
 }
 const CROPS: Record<string, [string, string]> = { wheat: ['#e3c25a', '#d4af48'], lavender: ['#9a7fc4', '#7fae58'], greens: ['#5fa347', '#8bbf58'], ploughed: ['#a77a4c', '#94693f'], sunflowers: ['#f1c232', '#6ea548'] };
 
@@ -423,7 +450,7 @@ export class Country {
     if (road && h > g.water) return rgb(road);
     if (crop && h > g.water + 0.5) return rgb(crop);
     // All grass, in the field, up its hills and beyond the fence, is one flat green; only rock, snow and shore vary.
-    let c: readonly number[] = rgb(C.grass), grass = true;
+    let c: readonly number[] = rgb(g.floor ?? C.grass), grass = true;
     if (h <= g.water + (b === 'coast' ? 2.3 : 0.4)) { c = rgb(g.shore); grass = false; }
     else if (b === 'canyon') { if (h > 3) { grass = false; c = mixed(rgb(STRATA[Math.floor(h / 3) % 6]), rgb('#e0ab74'), 0.5); } }
     else {
@@ -646,7 +673,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   let at = 0.4;
   for (const [s, more] of RINGS) { yield* ring(s, R, Q, R + more, Q + more, at, at + 0.12); at += 0.12; R += more; Q += more; }
   // On to the horizon, where it is all haze. Keep each skirt in its own outer wedge so near wedges stay tightly bounded.
-  const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : C.grass);
+  const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : c.ground.floor ?? C.grass);
   for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) {
     if (last < low) pool(a, b, p, q);
     else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, [a, last, b, a, last, q, p, last, q, p, last, b], hazy, [1, 1, 1, 1]);
@@ -679,7 +706,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
   const moving = new Map<Motion, Mesh>();
   for (const f of c.features) {
     const spot = (x: number, z: number) => { const D = c.out(x, z), s = D < 14 ? 1 : D < 60 ? 2 : D < 160 ? 4 : D < 420 ? 8 : 16; return c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s); };
-    const anchor = f.kind === 'landmark' ? f.anchor : f.kind === 'boat' || f.kind === 'pier' ? 'water' : f.kind === 'viaduct' || f.kind === 'bridge' ? 'level' : 'ground';
+    const anchor = f.kind === 'landmark' ? f.anchor : f.kind === 'boat' || f.kind === 'pier' ? 'water' : f.kind === 'viaduct' || f.kind === 'bridge' || f.kind === 'train' ? 'level' : 'ground';
     const base = anchor === 'water' ? low : anchor === 'level' ? 0 : Math.max(spot(f.x, f.z), low), m = meshAt(f.x, f.z);
     for (const b of boxesOf(f, c.ground.models, base, (x, z) => { const [a, e] = spin(x, z, f.turn); return Math.max(spot(f.x + a, f.z + e), low) - base; })) {
       const [x, z] = spin(b.x, b.z, f.turn), [W, d] = f.turn % 2 ? [b.d, b.w] : [b.w, b.d];

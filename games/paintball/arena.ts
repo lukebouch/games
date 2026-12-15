@@ -1,9 +1,12 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
+import { atGate, seat } from './coaster.ts';
 import { Climb } from '../../kit/three/climb.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import * as S from './sounds.ts';
+import { Ambience, type Heard } from './ambience.ts';
+import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
@@ -17,11 +20,12 @@ import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
+import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type World } from './world.ts';
+import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -39,7 +43,7 @@ import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { save, saving } from '../../kit/canvas/battery.ts';
 import type { Input as Sent } from './wire.ts';
-import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
+import { hear, type Speaker, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
 import { effect, setIntensity } from '../../shared/client/audio.ts';
 
@@ -61,6 +65,9 @@ const CONTROLS = {
   touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View']],
 };
 
+/** Explore keeps no scores. */
+const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, rows]) => [d, rows.filter(([a]) => a !== 'Scores')])) as typeof CONTROLS;
+
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
@@ -71,7 +78,7 @@ type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: numbe
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
 export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
-  const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings);
+  const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings), exploring = settings.mode === G.EXPLORE;
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
@@ -86,7 +93,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   });
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(i); }, u => upgrade(u));
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(exploring && i === input.item ? input.gun : i); }, u => upgrade(u));
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -97,11 +104,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
     h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
-  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; quality: Lighting; saver: boolean; pick: G.Gun | null; c: string; team: number };
-  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team }) => [
+  /** `ranks` is everyone in the match and their rank, for an admin to change. */
+  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; quality: Lighting; saver: boolean; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
+  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team, ranks }) => [
     h('header', null,
       h('h2', null, 'Paintball'),
-      people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
+      exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
     h('div', { class: 'pb-cols' },
       pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),
       h('section', null, h('h3', null, 'Outfit'), h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', big: true, choose: outfit => input.set({ outfit }) })),
@@ -118,7 +126,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         h('label', { class: 'tick', title: 'Fewer frames and pixels, in every game on this device' }, h('input', { type: 'checkbox', checked: saver, onChange: (e: Event) => { save((e.currentTarget as HTMLInputElement).checked); cover(); } }), 'Battery saver'),
         h('div', { class: 'pb-keys' },
           h('h3', null, 'Controls'),
-          h('dl', null, [...forDevice(CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b))))))),
+          h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))))),
+      ranks && h('section', { class: 'pb-admin' },
+        h('h3', null, 'Admin · Ranks'),
+        ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
+          h('span', { style: { '--c': r.c } }, r.name),
+          G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => ctx.send({ a: 'rank', id: r.id, n: i + 1 }) }, String(i + 1))))))),
     h('footer', null,
       h('span', null, [pick !== null && G.GUNS[pick].name, G.OUTFIT_NAMES[p.outfit]].filter(Boolean).join(' · ')),
       h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
@@ -140,7 +153,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function cover() {
     const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
-    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, quality: field.lighting, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO } : null);
+    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, quality: field.lighting, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
+      ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
@@ -176,6 +190,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const playerMap = new Map<number, K.PlayerView>();
   const player = (id: number) => playerMap.get(id);
   const teams = () => isTeams(snap!.mode), isTeams = G.isTeams;
+  /** On your side, shown on the map and named wherever they are: your team, or in Explore everyone. */
+  const ally = (mine: K.PlayerView | undefined, p: K.PlayerView) => exploring || !!mine && mine.team >= 0 && mine.team === p.team;
   const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0, shX: NaN, shY: NaN, shZ: NaN, shGy: NaN, shD: 0 }); return b; };
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
 
@@ -186,6 +202,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (route) effect(s, clock() - 0.2, route);
   }
   const tell = (s: S.Sound, side = 0, loud = 1) => effect(s, clock() - 0.2, audio.local(side, loud));
+  /** What the map sounds like of itself. What is at a place is mixed afresh as the listener moves, as it lasts a while. */
+  let ambience: Ambience | null = null;
+  function voice(h: Heard) {
+    // A horn plays its own note of the map's song.
+    const s = h.voice === 'alphorn' ? S.horn(h.note ?? 0, songOf(wanted).scale) : S[h.voice];
+    if (h.side === undefined) sound(s, h.x, h.y, h.z, h.loud, { follow: () => h }); else tell(s, h.side, h.loud);
+  }
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
@@ -228,7 +251,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
       if (signal.aborted || wanted !== map) return;
       field.setWorld(w, b, night, spectating);
-      world = w;
+      world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
@@ -282,7 +305,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Only a streak earns these: a grenade from rank comes with coming back in.
     const got = o.kit.streak <= kit.streak ? '' : o.kit.sentries > kit.sentries ? 'Sentry' : o.kit.grenades > kit.grenades ? 'Grenade' : '';
     const up = !!rank && !!o.rank && o.rank.n > rank;
-    if (up && tells && !replaying()) { hud.say(`Rank ${o.rank!.n}: ${G.PERKS[o.rank!.n - 2]}${o.rank!.picks ? ', and an upgrade to pick' : ''}!`, now); tell(S.earn); }
+    if (up && tells && !replaying()) {
+      const { n, picks } = o.rank!;
+      const hint = n === G.ELYTRA_RANK ? ' Double tap Space to fly where you look until you land, and fire to push yourself the other way: down to rise, ahead to slow.' : '';
+      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}${picks ? ', and an upgrade to pick' : ''}!${hint}`, now, hint ? 4 : undefined);
+      tell(S.earn);
+    }
     else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
     kit = o.kit; rank = o.rank?.n ?? rank;
     input.carry(kit.grenades, kit.sentries);
@@ -310,7 +338,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Predicted and confirmed hits have the same effect. Water leaves no paint, even on a replay. */
   function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
     const surface = field.splat(seed, at, n, c, !restored);
-    if (restored || quiet) return;
+    if (restored) return;
+    // By a clock that runs whether or not frames are drawn, so a hidden tab or a field not yet drawn still rings each time.
+    const rung = ambience?.ring(at, performance.now() / 1000);
+    if (rung) voice(rung);
+    if (quiet) return;
     if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
     else { sound(S.splat, ...at, 0.8); burst(at, n, c, 12); }
   }
@@ -498,7 +530,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
     // Steps are climbed smoothly.
     const rise = m.y - y;
-    if (m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
+    if (!m.ride && m.ground && wasGround && Math.abs(rise) > 0.12 && Math.abs(rise) < 0.7) climb.tick(rise);
     if (!wasGround && m.ground && fallV < -5) {
       if (!still()) dip -= Math.min(0.16, -fallV * 0.012);
     }
@@ -601,25 +633,55 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     acc = Math.min(TICK, acc + dt); if (acc < -TICK) acc = 0;
     ahead.fade(dt);
     move(now, dt);
+    discover();
     camera(now, dt);
     audio.follow();
+    // Battery saver spares these, as it spares every other sound: it saves on drawing.
+    ambience?.tick(dt, cam, night, field.clock, voice);
     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
     field.updateFrustum(w, h);
     if (night) darkness();
     paintThings(now, dt);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
-    field.render(dt, !spectating && !!ahead.me && !outside(), w, h);
+    field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime);
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
     lostShown = field.lost;
     overlay(now, w, h);
   }
   let lostShown = false;
+  /** Bells marked in the level, and whether one has already been found this match. */
+  let bells: Box[] = [], found = false;
+  function discover() {
+    if (found || !bells.length || spectating || !ahead.me || !input.active || snap!.phase !== 'play') return;
+    const bell = bellNear(bells, me.x, me.y, me.z);
+    if (!bell) return;
+    found = true;
+    field.sparkle(bell);
+    sound(S.foxChime, (bell.x0 + bell.x1) / 2, bell.y1, (bell.z0 + bell.z1) / 2, 0.8);
+  }
   /** Seconds of the match left, for the ring, as smoothly as the clock goes. */
   const ringLeft = () => (snap!.phase === 'ready' ? Infinity : snap!.phase === 'over' ? 0 : snap!.left - (performance.now() / 1000 - arrived));
+  let coasterTime = 0, riding: ReturnType<typeof seat> | undefined;
   /** Where everyone else is drawn, a moment ago. When the views are late, they carry on as they were going for a moment, rather than stop dead. */
   function move(now: number, dt: number) {
     const { a, b, f } = past.at(now, G.BEHIND, G.GUESS_AHEAD);
+    const cars = world!.coaster, ride = ahead.me?.ride;
+    if (cars && ride && !spectating) {
+      // Ease timing corrections along the rails so the car and camera never drift apart.
+      const target = (ride.tick - 1 + clamp(acc / TICK, 0, 1)) * TICK;
+      coasterTime = riding && Math.abs(target - coasterTime) < 0.15 ? mix(coasterTime + dt, target, Math.min(1, dt * 12)) : target;
+      const next = seat(cars[ride.car], coasterTime);
+      if (!riding) { input.yaw = next.yaw; input.pitch = next.pitch; climb.reset(); }
+      else if (!still()) {
+        input.yaw += turn(next.yaw - riding.yaw);
+        input.pitch = clamp(input.pitch + next.pitch - riding.pitch, -K.MAX_PITCH, K.MAX_PITCH);
+      }
+      riding = next;
+    } else {
+      riding = undefined;
+      coasterTime = mix(a.time, b.time, f);
+    }
     if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
     if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }
     for (const p of snap!.players) {
@@ -627,19 +689,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       d.kick = Math.max(0, d.kick - dt * 7);
       if (d.load >= 0) { d.load += dt * 60 / G.GUNS[K.gunOf(p.f)].reload; if (d.load > 1) d.load = -1; }
       if (d.out >= 0) { d.out += dt; if (d.out > OUT_FOR) { d.out = -1; d.shown = false; } }
-      if (p.id === myId && ahead.me) { ahead.at(clamp(acc / TICK, 0, 1), me); myself(d, p, ahead.me, dt); continue; }
+      if (p.id === myId && ahead.me) {
+        if (riding) { me.x = riding.x; me.y = riding.y; me.z = riding.z; }
+        else ahead.at(clamp(acc / TICK, 0, 1), me);
+        myself(d, p, ahead.me, dt);
+        continue;
+      }
       const pa = aPlayers.get(p.id), pb = bPlayers.get(p.id);
       const q = pb?.p && (!pa?.p || pa.life !== pb.life) ? (f >= 1 || a === b ? pb : undefined) : pa?.p ? pa : pb?.p ? pb : undefined;
       if (!(p.f & K.ALIVE) && p.id === myId) { if (d.out < 0) d.shown = false; continue; }
       if (!q?.p) { if (d.out < 0) d.shown = false; continue; }
       if (d.out >= 0 && q.life === d.life) continue;
       d.out = -1;
-      const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p, nx = mix(x, to[0], f), ny = mix(y, to[1], f), nz = mix(z, to[2], f);
+      const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p;
+      const rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : null;
+      const nx = rider?.x ?? mix(x, to[0], f), ny = rider?.y ?? mix(y, to[1], f), nz = rider?.z ?? mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
       const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
-      const speed = Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
+      const speed = rider ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
@@ -1001,7 +1070,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const out: [number, number] = [0, 0], mine = me0(snap!), half = Math.atan(Math.tan(field.cam.fov * Math.PI / 360) * field.cam.aspect);
     for (const p of snap!.players) {
       const d = bodies.get(p.id);
-      if (p.id === myId || !d?.shown || d.out >= 0 || !!mine && mine.team >= 0 && mine.team === p.team) continue;
+      if (p.id === myId || !d?.shown || d.out >= 0 || ally(mine, p)) continue;
       const dx = d.x - cam.x, dz = d.z - cam.z, far = Math.hypot(dx, dz), a = turn(Math.atan2(-dx, -dz) - cam.yaw), y = d.y + 1.1;
       if (far > HEAT_FAR || Math.abs(a) < half || Math.abs(a) > half + 1.2) continue;
       if (!sees(world!, cam.x, cam.y, cam.z, d.x, y, d.z) && !throughLeaves(world!, cam.x, cam.y, cam.z, d.x, y, d.z)) continue;
@@ -1030,7 +1099,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const q of v.players) {
       const d = bodies.get(q.id);
       if (q.id === myId || !d?.shown || d.out >= 0) continue;
-      const mate = !!mine && mine.team >= 0 && mine.team === q.team, seen = sighted.get(q.id);
+      const mate = ally(mine, q), seen = sighted.get(q.id);
       if (mate) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'mate', name: hud.name(q.id) });
       else if (seen !== undefined && now - seen < 2.5) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'foe', a: Math.min(1, (2.5 - (now - seen)) / 1) });
     }
@@ -1060,7 +1129,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (!d?.shown || d.out >= 0 || p.id === myId || p.id === chased && !fallen || spectating && p.id === watching && watching) continue;
       const on = project(d.x, d.y + (d.crouch > 0.5 ? 1.45 : 2.02), d.z, w, h, v3), dist = v3.z;
       if (!on || v3.x < -60 || v3.x > w + 60 || v3.y < -20 || v3.y > h + 20) continue;
-      const mate = spectating || !!mine && mine.team >= 0 && mine.team === p.team;
+      const mate = spectating || ally(mine, p);
       // On the map for a moment after being in plain sight.
       if (!mate && check && sees(world!, cam.x, cam.y, cam.z, d.x, d.y + 1.2, d.z) && known(p, d)) sighted.set(p.id, now);
       const x = v3.x, y = v3.y, off = aim ? Math.hypot(x - w / 2 - aim.x, project(d.x, d.y + 1, d.z, w, h, v3) ? v3.y - h / 2 - aim.y : 0) : Infinity, near = off < Math.max(h * 0.09, h * 0.62 / Math.max(1, dist));
@@ -1095,7 +1164,15 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       mark(i, x, y + (f.by ? 3.2 : 2.9), z, G.TEAM_COLORS[i], f.state === 'carried' ? 'Taken ' : f.state === 'dropped' ? `${Math.ceil(f.left ?? 0)}s ` : '');
     }
     const gap = m && P.isGun(input.item) ? P.spreadOf(m) * h / 2 / Math.tan(field.cam.fov * Math.PI / 360) : 0;
-    hud.update({ v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    let coaster = null;
+    if (m?.ride) coaster = 'Canyon Coaster · Jump to get off';
+    else if (m && atGate(world!, m)) {
+      const cars = world!.coaster!, lap = cars[0].track.times.at(-1)!, elapsed = snap!.tick * TICK % lap;
+      const full = cars.every((_, i) => snap!.players.some(p => p.car === i));
+      const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
+      coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
+    }
+    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
@@ -1114,19 +1191,22 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => field.dispose());
   if (signal.aborted) field.dispose();
   // ---- the voice call ----
-  /** Where someone's head is, as last drawn: where they fell, for a while after. */
-  function head(id: number): Head | null {
-    const p = player(id), d = bodies.get(id);
-    if (!p || !d || !(d.shown || d.out >= 0)) return null;
-    return { x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, team: teams() ? p.team : G.SOLO, out: !(p.f & K.ALIVE) };
+  function speaker(id: number): Speaker | null {
+    const p = player(id);
+    if (!p) return null;
+    const team = teams() ? p.team : G.SOLO;
+    if (p.f & K.RESPAWNING) return { team, radioOnly: true };
+    const d = bodies.get(id);
+    if (!(p.f & K.ALIVE) || !d || !(d.shown || d.out >= 0)) return null;
+    return { x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, team };
   }
   // Spectators hear everyone, as does everyone once the match is over.
   if (!spectating) ctx.hearing(id => {
     const mine = snap && player(myId), w = world;
     if (!snap || !mine || !w || snap.phase === 'over') return 1;
-    const ear: Ear = { x: eye.x, y: eye.y, z: eye.z, yaw: cam.yaw, team: teams() ? mine.team : G.SOLO, out: !(mine.f & K.ALIVE) };
+    const ear: Ear = { x: eye.x, y: eye.y, z: eye.z, yaw: cam.yaw, team: teams() ? mine.team : G.SOLO };
     // ctx.settings, not the copy above: the host may change how voices carry mid-match, and play.ts keeps ctx.settings up to date.
-    return hear(ctx.settings, ear, head(id), (a, b) => walls(w, a, b));
+    return hear(ctx.settings, ear, speaker(id), (a, b) => walls(w, a, b));
   });
   /** The same match on a new connection. What was held for a field still being drawn is no base for the whole view to come. */
   function rejoined() {

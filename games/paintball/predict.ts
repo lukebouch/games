@@ -14,6 +14,7 @@ export class Predictor {
   life = -1;
   /** Where you were a tick ago, for drawing between ticks. */
   was = { x: 0, y: 0, z: 0 };
+  private rank = 1;
   private keys = new Keys<K.Control>();
   private offs = new Smooth({ axes: ['x', 'y', 'z'], rate: 12 });
   private unsent: K.Packed[] = [];
@@ -28,7 +29,8 @@ export class Predictor {
     const before = this.me, fresh = own.life !== this.life || !before;
     const me = this.me = { ...own.me };
     this.life = own.life ?? -1;
-    this.keys.snap(own.ack, play ? k => { P.step(w, me, k, me.gun); P.trigger(me, k, me); } : null);
+    this.rank = own.rank?.n ?? 1;
+    this.keys.snap(own.ack, play ? k => P.stepAndTrigger(w, me, me, k, this.rank) : null);
     const dx = fresh ? 0 : me.x - before!.x, dy = fresh ? 0 : me.y - before!.y, dz = fresh ? 0 : me.z - before!.z;
     if (fresh || Math.hypot(dx, dy, dz) > JUMP) this.still();
     else {
@@ -46,8 +48,7 @@ export class Predictor {
     this.hold();
     // Too far behind to guess any further. The server will catch us up.
     if (full || !me || !play) return null;
-    P.step(w, me, k, me.gun);
-    return P.trigger(me, k, me) ? P.fire(me, me, k, id, seq) : null;
+    return P.stepAndTrigger(w, me, me, k, this.rank) ? P.fire(me, me, k, id, seq) : null;
   }
   private hold() { if (this.me) { this.was.x = this.me.x; this.was.y = this.me.y; this.was.z = this.me.z; } }
   /** Controls to send now. `t` is as in Input. */

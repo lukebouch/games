@@ -10,12 +10,14 @@ const ABOUT = [
   'A hillside village round a market square, by the sea',
   'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
   'Farmhouses along a winding creek',
-  'A castle among hills and valleys',
+  'It’s the Duck Fair at the castle between the creeks, and the Golden Duck has left her plinth. Her ducklings are all over the valley.',
   'Two summer camps across a lake',
-  'A fort on a mountain pass',
-  'Two old towns across a harbour',
+  'The pass is open: a hospice in the saddle, cable cars through the notch, herds going up and meltwater coming down',
+  'The morning catch comes in to a fish auction, a ferry landing and a signal lighthouse between two old towns',
   'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
-  'An island theme park with a canyon coaster, rainbow slides, a carnival and a haunted mansion',
+  'Crouch under the CANYON arch to ride the coaster, or explore the rainbow slides, carnival and haunted mansion',
+  'The last train has brought the lanterns for tonight’s festival. Where’s the departure bell?',
+  'A gold-rush town astride a creek, with a saloon, a robbed bank, a mine and a hoard behind the waterfall',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

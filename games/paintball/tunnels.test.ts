@@ -6,7 +6,24 @@ import { MAPS, worldOf } from './maps/index.ts';
 import { fits, newBody, step } from './physics.ts';
 import { IDLE } from './protocol.ts';
 import { HALF, TALL } from './rules.ts';
-import { groundAt } from './world.ts';
+import { groundAt, inZone } from './world.ts';
+
+test('the fox trail goes under the hill and all the way up to the shrine without a jump', () => {
+  const i = MAPS.findIndex(m => m.name === 'Lantern Express'), w = worldOf(i);
+  const crate = MAPS[i].level.pieces.find(p => p.piece === 'bell-crate')!;
+  const fox = MAPS[i].level.pieces.find(p => p.piece === 'bell-fox')!;
+  const b = newBody(crate.x, groundAt(w, crate.x, crate.z), crate.z - 2);
+  const north = { ...IDLE, fwd: 1 };
+  const walkTo = (z: number) => {
+    for (let t = 0; t < 900 && b.z > z; t++) step(w, b, north);
+    assert.ok(b.z <= z, `stuck at ${b.x}, ${b.y}, ${b.z}`);
+  };
+  walkTo(w.zone.z);
+  assert.ok(b.y + TALL < w.zone.y);
+  assert.ok(!inZone(w.zone, b.x, b.y, b.z));
+  walkTo(fox.z + 1);
+  assert.equal(b.y, groundAt(w, fox.x, fox.z));
+});
 
 // A room can still be reachable by another route when a tunnel into it is blocked.
 // Walk both ways without jumping, and watch for trim that looks like a wall.

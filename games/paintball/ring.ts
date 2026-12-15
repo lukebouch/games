@@ -27,9 +27,9 @@ export const radiusOf = (q: Ring, left: number) => (left >= q.s ? q.r : q.r * Ma
 export const inRing = (q: Ring, left: number, x: number, z: number) => Math.hypot(x - q.x, z - q.z) < radiusOf(q, left);
 
 const open = new WeakMap<World, World>();
-/** The map as a mode plays it: in Elimination its bases are ordinary ground, open to all and to paint. The same each time, so what is worked out from a map is kept. */
+/** The map as a mode plays it: in Elimination and Explore its bases are ordinary ground, open to all. The same each time, so what is worked out from a map is kept. */
 export function fieldFor(w: World, mode: number): World {
-  if (!G.isElimination(mode) || !w.bases.length) return w;
+  if ((!G.isElimination(mode) && mode !== G.EXPLORE) || !w.bases.length) return w;
   let f = open.get(w);
   if (!f) open.set(w, f = { ...w, bases: [] });
   return f;

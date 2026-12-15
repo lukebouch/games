@@ -257,6 +257,7 @@ export type Pose = {
   gun: Gun;
   /** Holding up their binoculars. */
   peer?: boolean;
+  emptyHanded?: boolean;
   /** Their match rank, which shows: see BAND and BEACON. */
   rank?: number;
 };
@@ -323,6 +324,10 @@ export function fighter(r: Rig, p: Pose) {
   if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a, bands);
   else if (p.climb) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.26, top + 0.25 + Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * 0.2, -0.36, s, a, bands);
   else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a, bands);
+  else if (p.emptyHanded) for (const s of [-1, 1]) {
+    const swing = p.air ? s * 0.5 : -s * Math.sin(p.stride) * p.pace * 0.6;
+    arm(r, s * sx, sy, 0, s * (sx + 0.05), sy - 0.62 * Math.cos(swing), 0.62 * Math.sin(swing) - 0.06, s, a, bands);
+  }
   else {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);

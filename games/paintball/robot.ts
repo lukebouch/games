@@ -537,7 +537,7 @@ export class Robot {
     if (!m.phase.is('play') || !p.alive) return K.tidy({ ...K.IDLE, b: K.holding(this.gun), yaw: h.yaw });
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
-    if ((m.ticks + this.id * 5) % LOOK === 0) this.look(p);
+    if (!m.exploring && (m.ticks + this.id * 5) % LOOK === 0) this.look(p);
     if (m.flags && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
     if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;

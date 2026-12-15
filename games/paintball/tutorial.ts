@@ -357,6 +357,17 @@ export function tutorial(all: Settings): Tutorial {
     { title: 'Aim in the dark', text: 'Your flashlight stays as it was when you zoom in. Press [T] while zoomed in to turn on the light on your gun too. Others can see it, just like a flashlight. It stays on the next time you zoom in, until you turn it off. Scroll the mouse wheel to change how bright a light is. Scroll past the dimmest to turn it off, and back to turn it on. A bright light is narrow and reaches far. A dim one is wide. Your gun’s light is narrower than your flashlight. The **sniper** has no light, because its scope has night vision and can see without one. It has the narrowest view of all.', picture: aimDark },
     { title: 'Robots and sentries', text: 'Robots have flashlights too. A robot can only see you if you are close, under a lamp, in someone’s beam, showing a light, firing, or in a sniper’s scope. Sentries find you by your heat, so the dark does not hide you from them.', picture: heat },
   ];
+  if (s.mode === G.EXPLORE) return {
+    goal: 'Roam the whole map, including both bases. Nobody can shoot or get splatted. The round lasts until the last player leaves.',
+    controls: [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Jump', '[Space]'], ['Crouch', '[C] or [Shift]'], ['Map', '[Y]'], ['Change view', '[V]'], ['Menu', '[Esc]']],
+    chapters: [{ title: 'Getting around', steps: [
+      { title: 'Explore', text: s.fill ? 'Robots wander the map too. You can walk right up to them.' : 'Look around on your own or bring friends along.', picture: walk },
+      { title: 'Climb', text: 'Hold forward and Jump against a wall to climb. Walk into ladders to go up. Falls never hurt you.', picture: climb },
+      { title: 'Go underground', text: 'Look for tunnels and crouch to get through low passages.', picture: under },
+      ...(G.isNight(s) ? after.slice(0, 2) : []),
+    ] }],
+    tips: ['Jump in an elevator to go up. Crouch to go down.'],
+  };
   const modes: Step[] = [
     team ? { title: 'Red against blue', text: `Everyone is split into two even teams. Red wears a **square** and blue wears **two bars**. You can see these on vests, caps and flags. Your paint can’t hurt your own team.`, picture: teams }
       : { title: 'Everyone for themselves', text: 'You wear your own colour. Your paint is that colour too.', picture: everyone },

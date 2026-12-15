@@ -159,3 +159,40 @@ test('the countdown costs nobody their five seconds, and a new match owes nothin
   t.tick(G.GRACE); assert.ok(p.alive); t.tick(); assert.ok(!p.alive);
   const again = testMatch(paintball, 2, { map: 0, fill: 0 }, { music: t.music }); assert.equal((again.m as PaintballMatch).find(1)!.grace, G.GRACE);
 });
+
+test('Explore keeps both bases open and robots moving, with no combat even on direct input', () => {
+  const { t, m, p, q, go, put } = setup({ mode: G.EXPLORE, fill: 2, time: 1 }, 1, seeded(3));
+  assert.ok(q.bot);
+  assert.equal(m.world.bases.length, 0);
+  assert.equal(m.viewFor(p.id).pick, undefined);
+  put(p, 0, 0); put(q, 3, 0);
+  p.grenades = p.sentries = 1;
+  go({ [p.id]: { b: K.USE | K.holding(G.GRENADE) } });
+  go({ [p.id]: { b: K.USE | K.holding(G.SENTRY) } });
+  go({ [p.id]: { b: K.FIRE | K.LIGHT, yaw: E, fwd: 1 } }, 30);
+  assert.ok(p.body.x > 1 && p.shine);
+  assert.equal(p.grenades, 1);
+  assert.equal(p.sentries, 1);
+  t.run(12);
+  assert.ok(Math.hypot(q.body.x - 3, q.body.z) > 1);
+  assert.ok(m.players.every(o => o.alive && !o.shot && !o.splats && !o.outs && !o.points));
+  t.remove(p.id);
+  assert.equal(m.phase.name, 'over');
+  assert.deepEqual(m.view().won, []);
+  t.run(G.OVER);
+  assert.ok(t.over);
+});
+
+test('Explore ignores match length and keeps going with one person, including late arrivals', () => {
+  const { t, m, p, q } = setup({ mode: G.EXPLORE, minutes: 3 });
+  t.remove(q.id);
+  t.run(3 * 60 + G.OVERTIME + G.OVER);
+  assert.equal(m.phase.name, 'play');
+  assert.equal(m.overtime, false);
+  const late = t.join();
+  assert.ok(m.find(late.id)?.alive);
+  t.remove(p.id);
+  assert.equal(m.phase.name, 'play');
+  t.remove(late.id);
+  assert.equal(m.phase.name, 'over');
+});

@@ -13,8 +13,8 @@ export const MOST = 8, MOST_TEAMS = 16, MOST_LARGE = 24;
 /** How many each map seats with teams, in the order of MAP_NAMES. */
 export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : MOST_TEAMS);
 export const SETTINGS = {
-  /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
-  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },
+  /** Explore uses individual colours. Other modes except Capture the Flag have a solo variant. */
+  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination'], [7, 'Explore', MOST]] },
   teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
   /** With teams, people all on one side, against robots. */
   together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']] },
@@ -34,12 +34,12 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots without shooting or a time limit.',
 };
 
-export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6;
+export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7;
 /** What each mode is called in play, in the order above. */
-export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing'];
+export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore'];
 /** The mode played, from the mode chosen and whether there are teams. Capture the Flag always has them. */
 export const modeOf = (s: { mode: number; teams?: number }) => s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
 /** Settings with `mode` the one played. */

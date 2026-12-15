@@ -52,9 +52,9 @@ test('the ring holds still, then closes steadily to nothing', () => {
   assert.ok(!inRing(q, 0, 0, 0), 'gone, it holds nobody');
 });
 
-test('only elimination opens the bases', () => {
+test('Elimination and Explore open the bases', () => {
   const w = worldOf(0);
   assert.ok(w.bases.length);
   for (const mode of [G.TEAM_BATTLE, G.FREE_FOR_ALL, G.CAPTURE_HILL, G.KING_HILL, G.CAPTURE_FLAG]) assert.equal(fieldFor(w, mode), w);
-  for (const mode of [G.ELIMINATION, G.LAST_STANDING]) { assert.deepEqual(fieldFor(w, mode).bases, []); assert.equal(fieldFor(w, mode), fieldFor(w, G.ELIMINATION)); }
+  for (const mode of [G.ELIMINATION, G.LAST_STANDING, G.EXPLORE]) { assert.deepEqual(fieldFor(w, mode).bases, []); assert.equal(fieldFor(w, mode), fieldFor(w, G.ELIMINATION)); }
 });

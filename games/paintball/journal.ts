@@ -63,7 +63,7 @@ export class Journal {
     const s = m.settings, w = m.world;
     this.write('match', {
       legend: LEGEND, started: new Date().toISOString(),
-      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: s.minutes,
+      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: m.exploring ? null : s.minutes,
       skill: ['Easy', 'Normal', 'Hard'][s.skill], robots: ['None', 'Few', 'Normal', 'Lots'][s.fill], size: [w.w, w.d],
       ...(m.onHill && { hill: { at: at(w.zone), w: w.zone.w, d: w.zone.d } }),
       ...(m.flags && { flags: m.flags.list.map(f => ({ team: f.team, at: at(f) })) }),

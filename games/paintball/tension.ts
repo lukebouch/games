@@ -46,6 +46,7 @@ export class Tension {
   constructor(settings: G.Settings, me: number) { this.settings = settings; this.me = me; }
   /** `safe` is whether they are in a base. Spectators, and players who are out, feel only the game. */
   view(v: K.View, o: K.Own, now: number, safe: boolean): number {
+    if (v.mode === G.EXPLORE) return CALM;
     const dt = this.at ? clamp(now - this.at, 0, 1) : 0, me = v.players.find(p => p.id === this.me);
     this.at = now;
     const b = v.phase === 'play' && !safe ? o.me : undefined;

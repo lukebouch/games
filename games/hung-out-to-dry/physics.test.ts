@@ -7,18 +7,41 @@ import { Ahead } from './predict.ts';
 import { hungOutToDry } from './match.ts';
 import { lagged } from '../../kit/testing/lag.ts';
 import { testMatch } from '../../kit/testing/match.ts';
+import { angle } from '../../kit/math.ts';
 
 const DT = 1 / 60, go = (b: P.Body, k: Partial<P.Control>, seconds: number) => { for (let i = 0; i < seconds * 60; i++) if (P.step(b, { ...P.IDLE, ...k }, DT)) return true; return false; };
 const sky = () => P.newBody(0, 200, 500, 0);
 
 test('flies straight and level when let go, whatever it was doing', () => {
-  const b = sky(); go(b, { x: 1, y: 1 }, 1); go(b, {}, 3);
-  assert.ok(Math.abs(b.pitch) < 0.01 && Math.abs(b.w) < 0.001);
-  assert.ok(Math.abs(b.v - P.CRUISE) < 1);
+  for (const k of [{ x: 1, y: 1 }, { x: -1 }, { y: 1 }, { y: -0.6, x: 0.3 }]) {
+    const b = sky(); go(b, k, 1.6); go(b, {}, 5);
+    assert.ok(Math.abs(b.pitch) < 0.02 && Math.abs(b.bank) < 0.02 && Math.abs(b.w) < 0.001 && Math.abs(b.u) < 0.001, JSON.stringify(k));
+    assert.ok(Math.abs(b.v - P.CRUISE) < 1);
+  }
+});
+test('held back, it loops, upside down over the top, and comes round the way it went', () => {
+  const b = sky(); let over = false, top = 0;
+  for (let i = 0; i < 60 * 3.9; i++) { P.step(b, { ...P.IDLE, y: 1 }, DT); if (Math.abs(angle(b.bank)) > 3 && Math.abs(angle(b.yaw)) > 3) over = true; top = Math.max(top, b.y); }
+  assert.ok(over, 'upside down and facing back at the top'); assert.ok(top > 240);
+  assert.ok(Math.abs(angle(b.yaw)) < 0.3 && Math.abs(b.y - 200) < 25, `${b.yaw} ${b.y}`);
+});
+test('held over, it rolls all the way round', () => {
+  const b = sky(); let most = 0;
+  for (let i = 0; i < 60 * 2.3; i++) { P.step(b, { ...P.IDLE, x: 1 }, DT); most = Math.max(most, Math.abs(b.bank)); }
+  assert.ok(most > 3); assert.ok(Math.abs(b.y - 200) < 15);
+});
+test('on its side it turns, and pulling turns it harder', () => {
+  const lean = sky(), pull = sky(); lean.bank = pull.bank = 1.3;
+  for (let i = 0; i < 60; i++) { P.step(lean, P.IDLE, DT); lean.bank = 1.3; P.step(pull, { ...P.IDLE, y: 1 }, DT); pull.bank = 1.3; }
+  assert.ok(lean.yaw > 0.6, `${lean.yaw}`); assert.ok(pull.yaw > lean.yaw + 0.5, `${pull.yaw}`);
+});
+test('quaternions go there and back', () => {
+  for (const [y, p, r] of [[0.3, 0.2, -1], [-2, 1.2, 3], [3, -0.7, 0.1]]) { const e = P.euler(P.quat(y, p, r)); assert.ok(Math.abs(e.yaw - y) < 1e-9 && Math.abs(e.pitch - p) < 1e-9 && Math.abs(e.bank - r) < 1e-9); }
 });
 test('right is right, up is up, and left and right are alike', () => {
-  const r = sky(), l = sky(); go(r, { x: 1, y: 0.5 }, 0.5); go(l, { x: -1, y: 0.5 }, 0.5);
-  assert.ok(r.x > 1 && r.y > 201 && r.z < 500); assert.ok(Math.abs(r.x + l.x) < 1e-9);
+  const r = sky(), l = sky(); go(r, { x: 1 }, 0.4); go(l, { x: -1 }, 0.4); go(r, { y: 0.5 }, 0.6); go(l, { y: 0.5 }, 0.6);
+  assert.ok(r.x > 1 && r.z < 500); assert.ok(Math.abs(r.x + l.x) < 1e-9);
+  const u = sky(); go(u, { y: 0.5 }, 0.5); assert.ok(u.y > 201 && Math.abs(u.x) < 1e-9);
 });
 test('it never stalls, however long it climbs', () => {
   const b = sky(); b.n = 30; let least = Infinity;
@@ -82,5 +105,5 @@ test('a browser running ahead agrees with the server in the end', () => {
   assert.ok(gap() > 2, 'ahead of the server');
   net.run(3);
   // Just as far ahead as the delay, along the same way.
-  assert.ok(gap() < P.CRUISE * 0.3); assert.ok(Math.abs(me.me!.yaw - real.yaw) < 0.002);
+  assert.ok(gap() < P.CRUISE * 0.3); assert.ok(Math.abs(me.me!.yaw - real.yaw) < 0.002, `${me.me!.yaw} ${real.yaw} ${me.me!.bank} ${real.bank}`);
 });

@@ -22,9 +22,9 @@ import { device, forDevice } from '../../kit/input/device.ts';
 import { onKey } from '../../kit/input/guard.ts';
 import { preference } from '../../kit/input/store.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
-import { angle, clamp, lerp } from '../../kit/math.ts';
+import { clamp, lerp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
-import { Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { el } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { Button, Card, Countdown, Intro, Scores, h } from '../../kit/ui/parts.ts';
@@ -33,8 +33,8 @@ import { Button, Card, Countdown, Intro, Scores, h } from '../../kit/ui/parts.ts
 const BEHIND = 0.1;
 /** When views are late, the others fly on as they were for this long before they stop. */
 const GUESS_AHEAD = 0.1;
-/** Where the camera is from the plane, how quickly it follows, how much of the plane's lean and pitch it shares, and how far down it looks. */
-const BACK = 23, UP = 5.4, FOLLOW = 7, TILT = 0.07, NOD = 0.42, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
+/** Where the camera is from the plane, how quickly it follows round a turn or a loop, and how far down it looks. */
+const BACK = 23, UP = 5.4, FOLLOW = 7, DOWN = 0.14, FOV = 57, FOV_BOOST = 8;
 /** Your own laundry shrinks away from here to here as it nears the camera. */
 const HIDE = [7, 13] as const;
 /** `pull` is whether S and the down arrow climb. `invert` is for everything but keys.
@@ -42,7 +42,7 @@ const HIDE = [7, 13] as const;
 type Prefs = { invert: boolean; mouse: boolean; pull: boolean };
 const kept = preference<Prefs>('hung-out-to-dry:prefs', { invert: false, mouse: false, pull: false }, v => { const p = (v ?? {}) as Partial<Prefs & { version: number }>, now = p.version === 2; return { invert: now && p.invert === true, mouse: p.mouse === true, pull: now && p.pull === true }; });
 const HINT = { keys: 'WASD or arrows steer, Shift boosts, Space fires, Q or E rolls. I swaps up and down, T steers with the mouse, and Esc lets go of it.', pad: 'Left stick steers, A or RT boosts, X fires, LB or RB rolls. Menu inverts up and down.', touch: '' };
-type Drawn = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; roll: number; side: number; v: number; f: number; on: boolean; life: number; trail: Trail; hang: number[]; /** Where each wingtip has been lately, while boosting. */ tips: number[][] };
+type Drawn = { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; roll: number; side: number; v: number; f: number; on: boolean; life: number; trail: Trail; hang: number[]; /** Where each wingtip has been lately, while boosting. */ tips: number[][] };
 type Scrap = { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; spin: number; t: number; life: number; c: string };
 type Shot = { by: number; x: number; y: number; z: number; v: G.Vec; t: number; said: boolean };
 type Flying = { n: number; p: G.Vec; kind: number; t: number; to: number };
@@ -132,14 +132,14 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
   const ahead = new Ahead(), past = new Timeline<{ time: number; v: G.View }>(), all = new Map<number, Drawn>(), engine = new Engine(signal), director = new Director(), pegs = L.pegs();
   let snap: G.View | null = null, own: G.Own = { ack: 0, me: null, pins: 0, pinIn: 0, out: 0, life: 0 }, loose: G.Loose[] = [], scraps: Scrap[] = [], shots: Shot[] = [], flying: Flying[] = [];
   let lastTick = 0, wasBoost = false, wasRoll = 0, wasDry = false, wasPins = G.PINS, wasSafe = false, watched = 0, shake = 0, orbit = 0, ready = false;
-  const cam = { x: 0, y: 90, z: 620, yaw: 0, pitch: -0.1, lean: 0, fov: FOV, seen: 0, room: 1 }, spot3 = new Vector3();
+  const cam = { x: 0, y: 90, z: 620, q: new Quaternion(), fov: FOV, seen: 0, room: 1 }, spot3 = new Vector3(), facing = new Quaternion(), turned = new Euler(0, 0, 0, 'YXZ'), nod = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -DOWN), aside = new Vector3(), back3 = new Vector3(), up3 = new Vector3();
   const who = (id: number) => (isRobot(id) ? robotName(G.NAMES, id) : ctx.players().find(p => p.id === id)?.name ?? 'Someone');
   const you = (id: number) => (id === myId ? 'You' : who(id)), plane = (id: number) => snap?.players.find(p => p.id === id);
-  const drawn = (id: number) => { let d = all.get(id); if (!d) all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, w: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [], tips: [] }); return d; };
+  const drawn = (id: number) => { let d = all.get(id); if (!d) all.set(id, d = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, roll: 0, side: 1, v: P.CRUISE, f: 0, on: false, life: -1, trail: new Trail(), hang: [], tips: [] }); return d; };
   /** Heard at once, quieter the further off. */
   function sound(make: (vol: number) => (k: Kit) => void, p: readonly number[], reach = 260) {
     const dx = p[0] - cam.x, dy = p[1] - cam.y, dz = p[2] - cam.z, d = Math.hypot(dx, dy, dz), vol = (1 - d / reach) ** 1.5;
-    if (d < reach && vol > 0.04) effect(make(vol), snap!.clock - 0.2, (dx * Math.cos(cam.yaw) - dz * Math.sin(cam.yaw)) / Math.max(1, d));
+    if (d < reach && vol > 0.04) { aside.set(1, 0, 0).applyQuaternion(world.cam.quaternion); effect(make(vol), snap!.clock - 0.2, (dx * aside.x + dy * aside.y + dz * aside.z) / Math.max(1, d)); }
   }
   const tell = (s: (k: Kit) => void) => effect(s, snap!.clock - 0.2);
 
@@ -235,7 +235,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const d = drawn(p.id), mine = p.id === myId && !spectating ? ahead.at(part) : null;
       if (mine) {
         if (d.life !== ahead.life) { d.trail.reset(); d.life = ahead.life; }
-        Object.assign(d, { x: mine.x, y: mine.y, z: mine.z, yaw: mine.yaw, pitch: mine.pitch, w: mine.w, roll: mine.roll, side: mine.side, v: mine.v, f: p.f, on: true });
+        Object.assign(d, { x: mine.x, y: mine.y, z: mine.z, yaw: mine.yaw, pitch: mine.pitch, bank: mine.bank, roll: mine.roll, side: mine.side, v: mine.v, f: p.f, on: true });
       } else if (p.id === myId && !spectating) d.on = false;
       else {
         const pa = a.v.players.find(q => q.id === p.id), pb = b.v.players.find(q => q.id === p.id), to = pb ?? pa ?? p, from = pa && pa.life === to.life ? pa : to;
@@ -244,7 +244,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         const x = lerp(from.p[0], to.p[0], f), y = lerp(from.p[1], to.p[1], f), z = lerp(from.p[2], to.p[2], f);
         if (dt) d.v += (clamp(Math.hypot(x - d.x, y - d.y, z - d.z) / dt, 0, 120) - d.v) * Math.min(1, dt * 4);
         const r0 = from.p[6], r1 = to.p[6];
-        Object.assign(d, { x, y, z, yaw: from.p[3] + angle(to.p[3] - from.p[3]) * f, pitch: lerp(from.p[4], to.p[4], f), w: lerp(from.p[5], to.p[5], f), roll: r1 > r0 ? r1 : Math.max(0, lerp(r0, r1, f)), side: to.f & G.LEFT ? -1 : 1, f: to.f });
+        Object.assign(d, { x, y, z, ...P.euler(P.slerp(P.quat(from.p[3], from.p[4], from.p[5]), P.quat(to.p[3], to.p[4], to.p[5]), f)), roll: r1 > r0 ? r1 : Math.max(0, lerp(r0, r1, f)), side: to.f & G.LEFT ? -1 : 1, f: to.f });
       }
       if (!d.on) continue;
       d.trail.push(d.x, d.y, d.z, LEAD + GAP * G.FULL);
@@ -260,7 +260,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const lean = P.lean(d), safe = !!(d.f & G.SAFE);
       world.craft(p.id, p.color, p.team, d.x, d.y, d.z, d.yaw, d.pitch, lean, safe);
       const own = p.id === watched, fast = !!(d.f & G.BOOSTING) || own && !spectating && wasBoost, s = Math.sin(d.yaw), c = Math.cos(d.yaw);
-      for (const q of [-1, 1]) if (fast && !still()) { const l = 4.4 * Math.cos(lean); d.tips.unshift([d.x + c * q * l, d.y + 0.9 + Math.sin(lean) * q * 4.4, d.z - s * q * l]); }
+      if (fast && !still()) { const r = P.right(d.yaw, d.pitch, lean), u = P.up(d.yaw, d.pitch, lean); for (const q of [-1, 1]) d.tips.unshift([d.x + r[0] * q * 4.4 + u[0] * 0.9, d.y + r[1] * q * 4.4 + u[1] * 0.9, d.z + r[2] * q * 4.4 + u[2] * 0.9]); }
       if (!fast) d.tips.splice(-2);
       if (d.tips.length > 12) d.tips.length = 12;
       for (let i = 0; i + 2 < d.tips.length; i++) { const [a, b] = [d.tips[i], d.tips[i + 2]]; world.rope(a[0], a[1], a[2], b[0], b[1], b[2], 0.04 * (1 - i / 12)); }
@@ -324,7 +324,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
         c.seen = 0; c.x = hoop.x + Math.sin(a) * 62; c.z = hoop.z + Math.cos(a) * 62; c.y = Math.max(hoop.y + 12, L.highest(c.x, c.z, -Math.sin(a), -Math.cos(a), 30, 6) + 6);
         look.fov = c.fov = 54; look.position.set(c.x, c.y, c.z);
         const to = d?.on ? { x: lerp(hoop.x, d.x, 0.4), y: lerp(hoop.y, d.y, 0.4), z: lerp(hoop.z, d.z, 0.4) } : hoop;
-        look.rotation.order = 'YXZ'; c.yaw = Math.atan2(c.x - to.x, c.z - to.z); c.pitch = Math.atan2(to.y - c.y, Math.hypot(to.x - c.x, to.z - c.z)); look.rotation.set(c.pitch, c.yaw, 0); look.updateMatrixWorld();
+        look.rotation.order = 'YXZ'; look.rotation.set(Math.atan2(to.y - c.y, Math.hypot(to.x - c.x, to.z - c.z)), Math.atan2(c.x - to.x, c.z - to.z), 0); c.q.copy(look.quaternion); look.updateMatrixWorld();
         return;
       }
     }
@@ -333,14 +333,15 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       const cut = c.seen !== watched + 0.5 || !dt, k = cut ? 1 : 1 - Math.exp(-dt * FOLLOW);
       c.seen = watched + 0.5;
       if (over && !still()) orbit += dt * 0.25; else orbit = 0;
-      c.yaw += angle(d.yaw + orbit - c.yaw) * (cut ? 1 : 1 - Math.exp(-dt * (FOLLOW * 0.75)));
-      c.pitch += (d.pitch * NOD - c.pitch) * k; c.lean += ((still() ? 0 : d.w / P.TURN * TILT) - c.lean) * k;
+      // It turns with the plane every way, through loops and rolls, a little behind it.
+      facing.setFromEuler(turned.set(d.pitch, d.yaw + orbit, d.bank));
+      if (cut) c.q.copy(facing); else c.q.slerp(facing, k * 0.75);
       // Tall screens see less to the sides, so they stand further off.
-      const wide = clamp(world.cam.aspect / 1.5, 0.55, 1), back = BACK / Math.sqrt(wide), s = Math.sin(c.yaw), q = Math.cos(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+      const wide = clamp(world.cam.aspect / 1.5, 0.55, 1), back = BACK / Math.sqrt(wide), bk = back3.set(0, 0, 1).applyQuaternion(c.q), up = up3.set(0, 1, 0).applyQuaternion(c.q), side = aside.set(1, 0, 0).applyQuaternion(c.q);
       // Closer in, if the ground or something built is in the way of it.
       const right = clamp(1 - world.cam.aspect, 0, 0.5) * 6;
       let want = 1;
-      const at = (f: number) => { c.x = d.x + (s * (cp * back + sp * UP) + q * right) * f; c.z = d.z + (q * (cp * back + sp * UP) - s * right) * f; c.y = d.y + (-sp * back + cp * UP) * f; };
+      const at = (f: number) => { c.x = d.x + (bk.x * back + up.x * UP + side.x * right) * f; c.y = d.y + (bk.y * back + up.y * UP + side.y * right) * f; c.z = d.z + (bk.z * back + up.z * UP + side.z * right) * f; };
       for (; want > 0.25; want -= 0.08) { at(want); if (c.y > L.surface(c.x, c.z) + 2 && !L.blocked(c.x, c.y, c.z, 1.2)) { const m = want * 0.6; if (d.y + (c.y - d.y) * 0.6 > L.surface(d.x + (c.x - d.x) * 0.6, d.z + (c.z - d.z) * 0.6) + 0.8 || m < 0.2) break; } }
       c.room = cut || want < c.room ? want : Math.min(want, c.room + dt * 0.8);
       at(c.room);
@@ -350,7 +351,7 @@ export async function flight(ctx: Context<G.Settings, G.Input>, say: (words: str
       c.fov += (FOV + (fast && !still() ? FOV_BOOST : 0) - c.fov) * (1 - Math.exp(-dt * 5));
       const look = world.cam;
       look.fov = c.fov; look.position.set(c.x, c.y, c.z); look.rotation.order = 'YXZ';
-      look.rotation.set(c.pitch - DOWN, c.yaw, c.lean);
+      look.quaternion.copy(c.q).multiply(nod);
     }
     if (shake > 0 && !still()) { shake = Math.max(0, shake - dt * 2); world.cam.position.x += Math.sin(shake * 60) * shake * 0.5; world.cam.position.y += Math.cos(shake * 47) * shake * 0.5; }
     world.cam.updateMatrixWorld();

@@ -62,3 +62,20 @@ test('streams what a deploy is doing to everyone listening', async () => {
     assert.equal(feed.size, 1);
   } finally { res.destroy(); feed.stop(); http.close(); http.closeAllConnections(); rmSync(top, { recursive: true, force: true }); }
 });
+
+test('an override is specific to the waiting build and expires with the banner', async () => {
+  const top = mkdtempSync(join(tmpdir(), 'deploy-')), file = join(top, 'deploy.json');
+  let now = at;
+  const feed = new DeployFeed(file, 'b1', () => now);
+  const id = `abc1234-${at}`;
+  try {
+    writeFileSync(file, JSON.stringify(d({ phase: 'waiting', rooms: 2 })));
+    await feed.look();
+    assert.equal(feed.apply(`abc1234-${at - 1}`), false);
+    assert.equal(feed.forceId, undefined);
+    assert.equal(feed.apply(id), true);
+    assert.equal(feed.forceId, id);
+    now += 16 * MIN;
+    assert.equal(feed.apply(id), false);
+  } finally { feed.stop(); rmSync(top, { recursive: true, force: true }); }
+});

@@ -5,16 +5,16 @@ import { TICK, defaultsOf, type GameInfo, type Setting } from '../../shared/prot
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 
 /** In the order of MAPS in maps/index.ts. */
-export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Pirate Cove', 'Adventure Island'];
+export const MAP_NAMES = ['Old Town', 'Fort Paintball', 'Mill Creek', 'Castle Creek', 'Lakeside Camp', 'Alpine Pass', 'Harbour Town', 'Pirate Cove', 'Adventure Island', 'Lantern Express', 'Gold Rush Gulch'];
 /** Which of them are for large teams. */
-export const LARGE = [3, 4, 5, 6, 8];
+export const LARGE = [3, 4, 5, 6, 8, 9];
 /** How many may play. Without teams there are only so many colours; with teams a map seats MOST_TEAMS, or MOST_LARGE if it is large. */
 export const MOST = 8, MOST_TEAMS = 16, MOST_LARGE = 24;
 /** How many each map seats with teams, in the order of MAP_NAMES. */
 export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : MOST_TEAMS);
 export const SETTINGS = {
-  /** Each a team mode. Without teams, the team modes but Capture the Flag become their own kind: see modeOf. */
-  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination']] },
+  /** Explore uses individual colours. Other modes except Capture the Flag have a solo variant. */
+  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination'], [7, 'Explore', MOST]] },
   teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
   /** With teams, people all on one side, against robots. */
   together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']] },
@@ -34,12 +34,12 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over ten blocky maps full of tunnels, rooftops and ladders, four of them huge for two big teams: a castle among hills and valleys, two summer camps across a lake, a fort on a mountain pass, and two old towns across a harbour. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Teams or everyone for themselves, and alone you can practice against robots or just look around.',
+  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
-export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6;
+export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7;
 /** What each mode is called in play, in the order above. */
-export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing'];
+export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore'];
 /** The mode played, from the mode chosen and whether there are teams. Capture the Flag always has them. */
 export const modeOf = (s: { mode: number; teams?: number }) => s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
 /** Settings with `mode` the one played. */
@@ -106,27 +106,37 @@ export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 /** How fast an elevator carries you, in metres a second. */
 export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
+/**
+ * The elytra flies from a double tap of jump, the second within DOUBLE_TAP ticks and in the air, until they land.
+ * Its wing pushes back GLIDE_GRIP of their speed across it for each metre a second they go, keeping GLIDE_KEEP of what
+ * that takes as speed ahead, or when going backward pushes back GLIDE_STALL of it, while the air takes GLIDE_DRAG
+ * likewise, and they go no faster than GLIDE_TOP metres a second. Each shot in flight kicks them SHOT_KICK metres a
+ * second opposite to where they fire, scaled by the gun's `lift`, though rising no faster than MAX_RISE. Shots do not
+ * kick them until they are flying.
+ */
+export const DOUBLE_TAP = ticks(0.5);
+export const ELYTRA_RANK = 2, GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
 /** How high the sky goes over a map's ground, as far as the ring's wall reaches. */
-export const CEILING = 16;
+export const CEILING = 48;
 
 // The rifle and its balls.
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);
 export const BALL_SPEED = 58.5, BALL_GRAVITY = 6, BALL_TICKS = ticks(2), BALL_R = 0.07;
 /** How far to either side a ball may stray, in radians, by whether whoever fires it is still, moving or in the air. Crouching makes no difference. Getting looser is instant, and steadying takes about 0.3 seconds, at STEADY of what is left each tick. */
-export const LOOSE = { still: 0.014, move: 0.0252, air: 0.0602 }, STEADY = 0.15;
+export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.15;
 /** Slower than this is standing still, in metres a second. */
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
 /** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `rise` how far each shot lifts the aim, in radians. `settle` is how much of that lift the aim falls back by, and `recover` how quickly, a second. */
 export const GUNS = [
-  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, rise: 0.006, settle: 0.8, recover: 9 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, rise: 0.055, settle: 0.9, recover: 3.5 },
-  { name: 'Pistol', hopper: 15, fire: 9, reload: ticks(0.8), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.4, sway: 0.15, shake: 0.003, rise: 0.028, settle: 0.55, recover: 11 },
-  { name: 'Machine Gun', hopper: 85, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, rise: 0.005, settle: 0.5, recover: 6 },
+  { name: 'Rifle', lift: 1, hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, rise: 0.006, settle: 0.8, recover: 9 },
+  { name: 'Sniper', lift: 2.2, hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, rise: 0.055, settle: 0.9, recover: 3.5 },
+  { name: 'Pistol', lift: 1, hopper: 15, fire: 9, reload: ticks(0.8), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.4, sway: 0.15, shake: 0.003, rise: 0.028, settle: 0.55, recover: 11 },
+  { name: 'Machine Gun', lift: 1, hopper: 85, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, rise: 0.005, settle: 0.5, recover: 6 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
 export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
@@ -147,7 +157,7 @@ export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100, back: 10 } as c
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 100, 300, 600];
 /** What reaching each rank from 2 brings, for the rest of the match, besides an upgrade to pick. None of it is to the gun, which upgrades are for. */
-export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
+export const PERKS = ['Elytra and a grenade each life', 'Back sooner', 'Two grenades each life'];
 /** The least grenades they come back in with at each rank, from rank 1. */
 export const LIFE_NADES = [0, 1, 1, 2];
 /** From this rank they are out this many seconds after a splat rather than RESPAWN. */
@@ -167,7 +177,7 @@ export const UPGRADES = ['Hopper', 'Reload', 'Spread', 'Ball speed', 'Recoil'] a
 /** What each does, in a few words. */
 export const UPGRADE_ABOUT = ['Holds more balls', 'Reloads faster', 'Balls stray less', 'Balls fly faster and further', 'Kicks up less'] as const;
 export const HOPPER_UP = 0, RELOAD_UP = 1, SPREAD_UP = 2, SPEED_UP = 3, RECOIL_UP = 4;
-export const UPGRADE = 0.07, UPGRADES_MOST = 3;
+export const UPGRADE = 0.2, UPGRADES_MOST = 3;
 /** How many of each upgrade, in the order of UPGRADES. */
 export type Ups = readonly number[];
 export const NO_UPS: Ups = UPGRADES.map(() => 0);

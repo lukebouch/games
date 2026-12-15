@@ -534,13 +534,13 @@ vChannel = channel.xyz;`);
 }
 
 /** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
-export function skyDome(high: string, horizon: Color, night: boolean) {
+export function skyDome(high: string, horizon: Color, night: boolean, disc = 1) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
       high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night },
+      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -549,7 +549,7 @@ void main() {
 }`,
     fragmentShader: `varying vec3 ray;
 uniform vec3 high, horizon, sun, east, sunlight;
-uniform float bloom;
+uniform float bloom, wide;
 uniform bool night;
 void main() {
   vec3 dir = normalize(ray);
@@ -562,7 +562,7 @@ void main() {
     sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.03, 0.75, 0.15)) * glow;
     if (!night) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d));
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
-    float size = night ? 0.039 : 0.063;
+    float size = (night ? 0.039 : 0.063) * wide;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
     sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
   }

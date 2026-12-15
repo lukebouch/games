@@ -1,11 +1,12 @@
 // How players and paintballs move. The server and browsers both run this, one 60 Hz tick per control, and it only looks at the world.
+import { atGate, carry } from './coaster.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
+export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `ups` are their gun upgrades (rules.ts UPGRADES), and `hopper` and `refill` how many balls it holds and how many ticks a reload takes with them. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; ups: G.Ups };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
@@ -56,7 +57,23 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 }
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): void {
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1, tick?: number): void {
+  const press = !!(k.b & K.JUMP) && !b.jumping;
+  if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
+  const twice = press && !!b.tap;
+  if (b.tap && !--b.tap) delete b.tap;
+  if (press) { if (twice) delete b.tap; else b.tap = G.DOUBLE_TAP; }
+  if (b.ride) {
+    const p = carry(w, b, b.ride.car, tick ?? b.ride.tick + 1);
+    if (!(k.b & K.JUMP)) return;
+    // Carry running speed into the jump so the rider clears the track supports.
+    b.vx = -Math.sin(p.yaw) * G.RUN; b.vz = -Math.cos(p.yaw) * G.RUN;
+    delete b.ride;
+  }
+  if (w.coaster) {
+    if (k.b & K.JUMP || !atGate(w, b)) delete b.waiting;
+    else if (b.ground && k.b & K.CROUCH) b.waiting = true;
+  }
   const crouch = !!(k.b & K.CROUCH);
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
@@ -70,8 +87,12 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
+  // With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land.
+  if (rank < G.ELYTRA_RANK || held || b.wade) delete b.glide;
+  else if (twice) b.glide = true;
+  const flying = !!b.glide;
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
-  if (held || len) {
+  if (!flying && (held || len)) {
     const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
   }
@@ -90,7 +111,8 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
     if (k.b & K.JUMP) { b.climb = false; b.vx = l.nx * 4; b.vz = l.nz * 4; b.vy = G.JUMP * 0.6; }
     else b.vy = crouch ? -G.CLIMB : 0;
   } else if (was && k.b & K.JUMP) { b.vy = G.JUMP; jumped = true; }
-  if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
+  if (flying && !b.climb) fly(b, k);
+  else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
   const steps = was && !jumped || b.climb || !!lift;
   walk(w, b, 0, b.vx * TICK, h, steps);
@@ -98,6 +120,13 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   const ex = w.w / 2 - G.EDGE, ez = w.d / 2 - G.EDGE;
   if (Math.abs(b.x) > ex) { b.x = Math.sign(b.x) * ex; b.vx = 0; }
   if (Math.abs(b.z) > ez) { b.z = Math.sign(b.z) * ez; b.vz = 0; }
+
+  // Probe the solid face after sliding, so neither the map limit nor a base's invisible boundary gives a foothold.
+  if (!lift && !l && !b.crouch && (k.b & K.JUMP) && fwd > 0.3) {
+    const againstX = -s * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h);
+    const againstZ = -c * dz > 0.15 && !fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h);
+    if (againstX || againstZ) { b.climb = true; b.vy = G.CLIMB; }
+  }
 
   const dy = b.vy * TICK, got = move(w, b, 1, dy, h);
   b.y += got;
@@ -109,11 +138,34 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
     if (d !== reach) { b.y += d; b.vy = 0; b.ground = true; }
   }
   if (b.ground) b.climb = false;
+  if (b.ground || b.climb) delete b.glide;
   // Standing still at a stop is standing on a floor.
   if (lift && liftAt(w, b.x, b.y, b.z) === lift && Math.abs(b.y - stopNear(lift, b.y)) < 1e-6) { b.y = stopNear(lift, b.y); b.vy = 0; b.ground = true; }
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
 }
 
+
+/**
+ * Elytra flight, a tick at a time, as a wing facing where they look. Gravity pulls as on foot. Moving forward through
+ * the air, the wing turns their way toward where they look and keeps most of the speed, so a dive builds speed, a
+ * climb spends it, and it carries through turns. Pushed backward, by recoil say, the wing stalls and only holds them
+ * up flat, so firing ahead and down against a dive leaves them sinking rather than flying.
+ */
+function fly(b: Body, k: K.Control) {
+  const cp = Math.cos(k.pitch), sp = Math.sin(k.pitch), lx = -Math.sin(k.yaw), lz = -Math.cos(k.yaw);
+  b.vy -= G.GRAVITY * TICK;
+  // Ahead `f`, the wing's up `u` and across it `s`, which are square to each other.
+  const fx = lx * cp, fz = lz * cp, ux = -sp * lx, uz = -sp * lz, sx = lz, sz = -lx;
+  let a = b.vx * fx + b.vy * sp + b.vz * fz;
+  const n = b.vx * ux + b.vy * cp + b.vz * uz, c = b.vx * sx + b.vz * sz, v = Math.hypot(b.vx, b.vy, b.vz);
+  const grip = 1 + G.GLIDE_GRIP * v * TICK, n2 = n / grip, c2 = c / grip;
+  if (a > 0) a = Math.sqrt(a * a + G.GLIDE_KEEP * (n * n - n2 * n2 + c * c - c2 * c2));
+  else a /= 1 + G.GLIDE_STALL * v * TICK;
+  const drag = 1 / (1 + G.GLIDE_DRAG * v * TICK);
+  b.vx = (a * fx + n2 * ux + c2 * sx) * drag; b.vy = (a * sp + n2 * cp) * drag; b.vz = (a * fz + n2 * uz + c2 * sz) * drag;
+  const w = Math.hypot(b.vx, b.vy, b.vz);
+  if (w > G.GLIDE_TOP) { const f = G.GLIDE_TOP / w; b.vx *= f; b.vy *= f; b.vz *= f; }
+}
 
 /** Puts a body that is in a base it is kept out of just outside its walls, at the nearest place there is room to stand. */
 export function putOut(w: World, b: Body): void {
@@ -174,6 +226,25 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
   if (--m.ammo === 0) m.reload = m.refill;
+  return true;
+}
+
+/** Shared by the match, local prediction and replay of unacknowledged inputs. */
+export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
+  step(w, b, k, m.gun, rank, tick);
+  if (!trigger(m, k, b)) return false;
+  if (b.glide) {
+    // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.
+    const kick = G.SHOT_KICK * G.GUNS[m.gun].lift, cp = Math.cos(k.pitch);
+    b.vx += Math.sin(k.yaw) * cp * kick; b.vz += Math.cos(k.yaw) * cp * kick;
+    const up = -Math.sin(k.pitch) * kick;
+    if (up < 0) b.vy += up;
+    else {
+      // Leave a faster jump alone and allow room to coast to a stop below the sky.
+      const limit = Math.min(G.MAX_RISE * G.GUNS[m.gun].lift, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
+      if (b.vy < limit) b.vy = Math.min(limit, b.vy + up);
+    }
+  }
   return true;
 }
 

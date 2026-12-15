@@ -5,12 +5,13 @@ import type { Surroundings } from './surroundings.ts';
 export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
 export type TrackPoint = [x: number, y: number, z: number];
 /** Samples at equal distances, with the time the lead car reaches each one. */
-export type Track = { points: TrackPoint[]; times: number[]; step: number };
-export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number } & (
+export type Track = { points: TrackPoint[]; times: number[]; step: number; coaster?: true };
+export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number; /** Lit by its own bulbs at night, as a fairground ride is. */ lit?: true } & (
   | { kind: 'ferris' }
   | { kind: 'gondola'; r: number; angle: number }
   | { kind: 'carousel'; bob: number }
-  | { kind: 'train'; track: Track; offset: number }
+  | { kind: 'train'; track: Track; offset: number; /** Stays upright, as a cable car hangs plumb from its rope, turning only to face along the track. */ upright?: true }
+  | { kind: 'rock'; axis: 'up' | 'along' | 'across' | 'lift'; swing: number; rate: number; phase?: number }
 ));
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = {
@@ -29,14 +30,21 @@ export type Box = {
   /** Visual details only. A wheel's moving parts share one axle. */
   axle?: Mechanism;
   breeze?: number;
-  emit?: 'smoke' | 'embers' | 'leaves' | 'show' | 'spray';
+  /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `snow` keeps a few flakes drifting down through it, day and night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
+  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell' | 'snow';
+  /** What it sounds like (ambience.ts). A `bell`, `cowbell` or `alphorn` sounds, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
+  voice?: 'bell' | 'quack' | 'piano' | 'lute' | 'creak' | 'baa' | 'wind' | 'coyote' | 'whistle' | 'cowbell' | 'alphorn' | 'marmot' | 'herd' | 'eagle' | 'owl' | 'falls';
+  /** Which note of the map's scale a voice that has a pitch sounds, counted up from its root. */
+  note?: number;
   /** Turned about its centre, in radians, when drawn. Decoration only. */
   rx?: number; ry?: number; rz?: number;
 };
 /** Columns one metre square, row by row from the northwest corner: index (z + d/2) * w + (x + w/2). The cap is the top CAP metres. */
-export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; soil: string[]; /** How the land lay before anything was dug, on a map with hills. Without it that is flat at 0. */ lie?: Float64Array };
+export type Terrain = { w: number; d: number; h: Float64Array; cap: string[]; soil: string[]; /** On a map that asks for it, the colour of the top TURF of each column's sides, or '' where it is soil all the way up. */ turf?: string[]; /** How the land lay before anything was dug, on a map with hills. Without it that is flat at 0. */ lie?: Float64Array };
 /** Soil is drawn from the cap down to BEDROCK. */
 export const CAP = 0.35, BEDROCK = -8;
+/** How far down a column's side its turf goes, so that half-metre terraces are green all the way down. */
+export const TURF = 0.6;
 /** The space you climb in: just in front of the rungs, which face along (nx, nz). Walk at them to climb. `y1` is the top floor. */
 export type Ladder = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; nx: number; nz: number };
 /** An elevator: a shaft with nothing in it between floors. Anyone whose middle is in it floats: up while jumping, down while crouching, and otherwise to the nearest of its stops, where they stand as on a floor. Stops are the floors it serves, lowest first. */
@@ -57,7 +65,7 @@ export type Spawn = Place & { side: 0 | 1 };
 export type Stand = { x: number; y: number; z: number; side: 0 | 1 };
 /** A side's spawn building, as the middle of its walls. Only they may go in, and no paint gets in or out. Without teams it is open to all, and nobody starts there. */
 export type Base = { side: 0 | 1; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number };
-export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string; azimuth: number; elevation: number; deep: string; shallow: string };
+export type Palette = { sky: string; fog: string; ground: string; sun: string; hemiSky: string; hemiGround: string; azimuth: number; elevation: number; deep: string; shallow: string; /** How many times its usual size the sun, and the moon, is drawn. */ disc?: number };
 /** Beyond the fence, for looks: the level's surroundings (land.ts), or if there is none, trees of scale k on a flat meadow, and clouds. */
 export type Backdrop = { trees: { x: number; z: number; k: number }[]; clouds: { x: number; y: number; z: number; k: number }[]; land?: Surroundings; ground: readonly [string, string] };
 export type WorldData = {
@@ -66,10 +74,13 @@ export type WorldData = {
   zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
+  /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
+  ringEnds?: { x: number; z: number }[];
 };
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };
-export type World = WorldData & { grid: Grid; sun: readonly [number, number, number] };
+export type Car = Extract<Mechanism, { kind: 'train' }>;
+export type World = WorldData & { coaster?: Car[]; grid: Grid; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -88,7 +99,9 @@ export function indexWorld(data: WorldData): World {
   for (let i = 0; i < n; i++) each(i, c => { ids[at[c]++] = i; });
   // Toward the sun. Azimuth runs clockwise from north, elevation up from the horizon.
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
-  return { ...data, grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const cars = new Set<Car>();
+  for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
+  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */

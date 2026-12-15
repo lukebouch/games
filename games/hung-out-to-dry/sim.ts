@@ -33,4 +33,4 @@ if (mixed) console.log(['easy', 'normal', 'hard'].map((n, i) => `  ${n.padEnd(9)
 if (teams) console.log(`  teams     ${(sum(red.map(Math.abs)) / runs).toFixed(1)} apart, red ahead by ${(sum(red) / runs).toFixed(1)}, ${draws} drawn`);
 console.log(`  a match   ${Object.entries(tally).map(([k, n]) => `${k} ${per(n)}`).join(', ')}`);
 console.log(`  a cut     ${(sum(cuts) / Math.max(1, cuts.length)).toFixed(1)} pieces; carried on average ${(sum(carried) / carried.length).toFixed(1)}`);
-console.log(`  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${Math.round(bytes / views)} bytes a view; turning circle ${(P.CRUISE / P.TURN).toFixed(0)} m`);
+console.log(`  server    ${(ms / ticks).toFixed(3)} ms a tick, slowest ${slowest.toFixed(1)}; ${Math.round(bytes / views)} bytes a view; tightest turn ${(P.CRUISE / P.TURN).toFixed(0)} m`);

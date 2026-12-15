@@ -2,7 +2,6 @@
 import * as P from './physics.ts';
 import type { Own } from './rules.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { angle, turn } from '../../kit/math.ts';
 import { Predictor } from '../../kit/net/predictor.ts';
 import { Smooth } from '../../kit/net/smooth.ts';
 
@@ -16,7 +15,7 @@ export class Ahead {
   /** We think we have hit something, and wait for the server to say. */
   crashed = false;
   private keys = new Predictor<P.Control>();
-  private off = new Smooth({ axes: ['x', 'y', 'z', 'yaw', 'pitch', 'w'], angles: ['yaw'], angle: (o, w, n) => turn(o + w - n), across: ['x', 'y', 'z'], jump: JUMP, rate: 9 });
+  private off = new Smooth({ axes: ['x', 'y', 'z'], across: ['x', 'y', 'z'], jump: JUMP, rate: 9 });
 
   /** What the server says. Nothing moves unless the match is in play. */
   snap(own: Own, going: boolean) {
@@ -29,7 +28,9 @@ export class Ahead {
     if (fresh) { this.off.forget(0); this.was = { ...me }; return; }
     this.off.shift(0, before!, me);
     const w = this.was!;
-    w.x += me.x - before!.x; w.y += me.y - before!.y; w.z += me.z - before!.z; w.yaw += turn(me.yaw - before!.yaw); w.pitch += me.pitch - before!.pitch; w.w += me.w - before!.w; w.roll = Math.max(me.roll, w.roll + me.roll - before!.roll);
+    w.x += me.x - before!.x; w.y += me.y - before!.y; w.z += me.z - before!.z; w.w += me.w - before!.w; w.u += me.u - before!.u; w.roll = Math.max(me.roll, w.roll + me.roll - before!.roll);
+    // Turned as the correction turned it, so a loop doesn't jump where its angles swing round.
+    Object.assign(w, P.euler(P.shifted(P.quat(w.yaw, w.pitch, w.bank), P.quat(before!.yaw, before!.pitch, before!.bank), P.quat(me.yaw, me.pitch, me.bank))));
   }
   private run(k: P.Control) { if (!this.crashed && this.me && P.step(this.me, k, TICK)) this.crashed = true; }
   /** One tick of our own controls. Gives back what to send. */
@@ -47,6 +48,6 @@ export class Ahead {
     const { me, was } = this, o = this.off.get(0);
     if (!me || !was) return null;
     const mix = (a: number, b: number) => a + (b - a) * f, r = Math.abs(me.roll - was.roll) > 0.5 ? me.roll : mix(was.roll, me.roll);
-    return { ...me, x: mix(was.x, me.x) + o.x, y: mix(was.y, me.y) + o.y, z: mix(was.z, me.z) + o.z, yaw: was.yaw + angle(me.yaw - was.yaw) * f + o.yaw, pitch: mix(was.pitch, me.pitch) + o.pitch, w: mix(was.w, me.w) + o.w, roll: r };
+    return { ...me, x: mix(was.x, me.x) + o.x, y: mix(was.y, me.y) + o.y, z: mix(was.z, me.z) + o.z, ...P.euler(P.slerp(P.quat(was.yaw, was.pitch, was.bank), P.quat(me.yaw, me.pitch, me.bank), f)), w: mix(was.w, me.w), u: mix(was.u, me.u), roll: r };
   }
 }

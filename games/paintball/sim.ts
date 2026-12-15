@@ -20,11 +20,11 @@ const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 const pickMaps = (s = 'all') => s === 'all' ? MAPS.map((_, i) => i) : s === 'small' ? MAPS.map((_, i) => i).filter(i => !G.LARGE.includes(i)) : s === 'large' ? [...G.LARGE]
   : s.split(',').map(w => /^\d+$/.test(w) ? +w : G.MAP_NAMES.findIndex(n => key(n).startsWith(key(w))));
 const MODE_KEYS = ['battle', 'ffa', 'hill', 'king', 'flag', 'elimination', 'last'], MODE_NAMES = G.MODE_NAMES;
-const pickModes = (s = 'all') => s === 'all' ? MODE_NAMES.map((_, i) => i) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
+const pickModes = (s = 'all') => s === 'all' ? MODE_KEYS.map((_, i) => i) : s.split(',').map(w => /^\d+$/.test(w) ? +w : MODE_KEYS.findIndex(k => k.startsWith(key(w))));
 const maps = pickMaps(arg(1)), modes = pickModes(arg(2)), crowd = arg(3) ?? 'normal', skill = Number(arg(4) ?? 1);
 const gunOf = (w: string) => { const i = G.GUNS.findIndex(g => key(g.name).startsWith(key(w))); if (i < 0) throw new Error(`no gun ${w}`); return i as G.Gun; };
 const time = arg(6) === 'night' ? 1 : 0, guns = arg(5) ?? 'own', forced = guns === 'own' ? null : guns.split('-').map(gunOf);
-if (!runs || maps.some(i => !MAPS[i]) || modes.some(i => i < 0) || !(skill >= 0 && skill <= 2)) { console.log('usage: node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns] [day|night]'); process.exit(1); }
+if (!runs || maps.some(i => !MAPS[i]) || modes.some(i => !MODE_KEYS[i]) || !(skill >= 0 && skill <= 2)) { console.log('usage: node games/paintball/sim.ts [matches] [maps] [modes] [crowd] [skill] [guns] [day|night]'); process.exit(1); }
 
 // Robots look for ways for at most a millisecond a tick. That is wall-clock time, which would make no two runs alike, so here the clock stands still
 // and only their own count of steps a tick stops them. Our own timing uses the real one.

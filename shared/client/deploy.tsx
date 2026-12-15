@@ -1,6 +1,7 @@
 // What a deploy of Bonus Room is doing, as it happens, in a strip across the top of every screen but a game's.
 // The server streams it from GET /deploy (shared/server/deploy.ts), to anyone, joined to a room or not.
 import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import type { Deploy, DeployNews } from '../protocol.ts';
 import { BUILD } from './fresh.ts';
 import { $ } from './page.ts';
@@ -22,6 +23,24 @@ export function words(d: Deploy, stale: boolean): { head: string; more: string }
   }
 }
 
+function Apply({ id }: { id: string }) {
+  const [allowed, setAllowed] = useState(false);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    fetch('/admin/deploy').then(r => r.ok && r.json()).then(data => setAllowed(!!data.allowed)).catch(() => {});
+  }, []);
+  if (!allowed) return null;
+  async function apply() {
+    if (!confirm('Apply this update now? Restarting Bonus Room will disconnect everyone and end all active games.')) return;
+    setPending(true);
+    const response = await fetch('/admin/deploy', { method: 'POST', headers: { 'X-Apply-Deploy': id } }).catch(() => null);
+    if (response?.status === 202) return;
+    setPending(false);
+    alert(response?.status === 403 ? 'Sign in again at /admin.' : 'Couldn’t apply this update. Refresh to check its status.');
+  }
+  return <button disabled={pending} onClick={apply}>{pending ? 'Restart requested' : 'Apply now'}</button>;
+}
+
 function Strip({ news, now }: { news: DeployNews; now: number }) {
   const d = news.deploy;
   if (!d) return null;
@@ -29,6 +48,7 @@ function Strip({ news, now }: { news: DeployNews; now: number }) {
   return <div class={`deploy-${d.phase}`}>
     <p role="status"><b>{head}</b>{more && <span>{more}</span>}</p>
     {(going || d.phase === 'waiting') && <time aria-hidden="true">{clock(now - d.started)}</time>}
+    {d.phase === 'waiting' && <Apply key={d.started} id={`${d.commit}-${d.started}`} />}
     {/* A page in a room is told by the update bar above, and reloads by itself in the lobby. */}
     {d.phase === 'live' && stale && document.body.dataset.screen === 'join' && <button onClick={() => location.reload()}>Reload</button>}
     {going && <i aria-hidden="true" style={d.of ? { '--done': (d.done ?? 0) / d.of } as Record<string, number> : undefined} class={d.of && d.phase === 'building' ? 'part' : ''} />}

@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
 import { PaintballMatch, REWIND, paintball } from './match.ts';
+import { Predictor } from './predict.ts';
 import { Kit } from './kit.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import type { World } from './world.ts';
@@ -65,6 +66,114 @@ test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with tw
   assert.deepEqual([p.rank, p.grenades], [4, 2]);
 });
 
+test('rank 2 flies where it looks from a double tap of jump until it lands, shots only kick while flying, and only downward shots give lift, including on prediction replay', () => {
+  const { m, put, go, splat } = setup();
+  const p = put(1, 10, 0);
+  const down = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
+  p.points = G.RANKS[1] - G.POINTS.splat;
+  splat(1, 2);
+  put(1, 10, 0);
+  go({ 1: { ...down, b: K.FIRE } });
+  assert.ok(p.body.ground);
+  p.body.y = 14; p.body.ground = false;
+  // Firing down in the air does nothing to them until they fly.
+  go({ 1: down });
+  assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9, JSON.stringify(p.body));
+  go({ 1: {} }, G.DOUBLE_TAP);
+  // A second press after more than half a second doesn't fly either.
+  go({ 1: { b: K.JUMP } });
+  assert.ok(!p.body.glide);
+  p.body.y = 14; p.body.vy = 0;
+  go({ 1: {} }); go({ 1: { b: K.JUMP, pitch: -0.3 } }, 60);
+  // Diving a little turns the fall into speed toward where they look, and falls slower than a second without the elytra.
+  assert.ok(p.body.z < -1.5 && p.body.vy > -G.GRAVITY && p.body.vy < 0 && p.body.y > 5, JSON.stringify(p.body));
+  // Pulling up trades speed for height.
+  p.body.vz = -15;
+  go({ 1: { b: K.JUMP, pitch: 0.8 } }, 12);
+  assert.ok(-p.body.vz < 15 && p.body.vy > 0, JSON.stringify(p.body));
+  // Letting go of jump keeps them flying until they land, and then they walk.
+  const vy = p.body.vy;
+  go({ 1: {} });
+  assert.ok(p.body.glide && Math.abs(p.body.vy - (vy - G.GRAVITY / 60)) > 1e-3);
+  go({ 1: {} }, 600);
+  assert.ok(p.body.ground && !p.body.glide, JSON.stringify(p.body));
+  // Holding jump from the ground only jumps: it takes a second press in the air, within half a second, to fly.
+  go({ 1: { b: K.JUMP } }, 10);
+  assert.ok(!p.body.ground && !p.body.glide);
+  go({ 1: {} }); go({ 1: { b: K.JUMP } });
+  assert.ok(p.body.glide);
+  go({ 1: {} }, 600);
+  p.body.y = 14; p.body.ground = false;
+  go({ 1: {} });
+  assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9);
+  go({ 1: { b: K.JUMP } }); go({ 1: {} }); go({ 1: { b: K.JUMP } }, G.FIRE_TICKS);
+  // Facing down while going fast would dive, so come to a stop first.
+  p.body.vx = p.body.vz = 0;
+
+  const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };
+  ahead.snap(m.world, own, true);
+  const ammo = p.marker.ammo, before = p.body.vy;
+  for (let i = 0; i <= G.FIRE_TICKS; i++) {
+    go({ 1: down });
+    ahead.tick(m.world, down, true, 1);
+    assert.equal(ahead.me!.vy, p.body.vy);
+    if (!i) assert.ok(p.body.vy > before + G.SHOT_KICK / 2);
+  }
+  assert.equal(p.marker.ammo, ammo - 2);
+  ahead.snap(m.world, own, true);
+  assert.deepEqual([ahead.me!.y, ahead.me!.vy], [p.body.y, p.body.vy]);
+});
+
+/** A body flown from high in an open sky, and how it goes for `secs` seconds of `k` with `gun`. */
+function flight(gun: G.Gun = G.RIFLE) {
+  const k = new Kit({ name: 't', w: 1000, d: 1000 });
+  k.zone(0, 0, 20, 6, 6);
+  const w = { ...k.done(), ceiling: 1000 }, b = P.newBody(0, 0, 400), mk = P.newMarker(gun);
+  b.y = 200; b.ground = false; b.glide = true;
+  return { b, go: (k: Partial<K.Control>, secs: number) => { for (let i = 0; i < secs * 60; i++) P.stepAndTrigger(w, b, mk, { ...K.IDLE, ...k }, G.ELYTRA_RANK); } };
+}
+const deg = Math.PI / 180;
+
+test('flying level keeps most of the speed a dive built', () => {
+  const { b, go } = flight();
+  go({ pitch: -30 * deg }, 3);
+  const fast = -b.vz;
+  go({ pitch: 0 }, 2);
+  assert.ok(-b.vz > 0.9 * fast && b.vy > -3, JSON.stringify(b));
+});
+
+test('firing ahead and down at 45° against a dive soon leaves them sinking almost straight down', () => {
+  const { b, go } = flight();
+  go({ pitch: -30 * deg }, 3);
+  go({ pitch: -45 * deg, b: K.FIRE }, 3);
+  go({ pitch: -45 * deg, b: K.FIRE }, 1);
+  assert.ok(Math.abs(b.vz) < 3 && b.vy < -4, JSON.stringify(b));
+});
+
+test('a single shot straight down sends them five times as high with the Sniper as with the Machine Gun', () => {
+  const high = (g: G.Gun) => {
+    const { b, go } = flight(g), y = b.y;
+    let top = y;
+    go({ pitch: -K.MAX_PITCH, b: K.FIRE }, 1 / 60);
+    for (let i = 0; i < 120; i++) { go({ pitch: -K.MAX_PITCH }, 1 / 60); top = Math.max(top, b.y); }
+    return top - y;
+  };
+  const ratio = high(G.SNIPER) / high(G.MACHINE);
+  assert.ok(ratio > 4.8 && ratio < 5.3, String(ratio));
+});
+
+test('a downward shot while flying lifts most with the Sniper', () => {
+  const { m } = setup();
+  const k = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
+  const rise = (g: G.Gun) => {
+    const b: P.Body = { ...P.newBody(0, 5, 0), glide: true };
+    P.stepAndTrigger(m.world, b, P.newMarker(g), k, G.ELYTRA_RANK);
+    return b.vy;
+  };
+  const sniper = rise(G.SNIPER);
+  for (const g of [G.RIFLE, G.PISTOL, G.MACHINE] as const) assert.ok(sniper > rise(g) && rise(g) > 0);
+});
+
 test('each rank reached is a gun upgrade to pick, up to three, only while they may choose a gun, for whichever they carry', () => {
   const { m, go, splat } = setup();
   const p = m.find(1)!, up = (u: number, n: number) => m.input(1, { a: 'up', u, n });
@@ -88,9 +197,9 @@ test('each rank reached is a gun upgrade to pick, up to three, only while they m
   assert.equal(n, reload);
 });
 
-test('upgrades are small: about 7% each, and a hopper at least a ball more', () => {
+test('upgrades are big: 20% each, and a hopper at least a ball more', () => {
   const ups = (u: number, n = 1) => G.UPGRADES.map((_, i) => (i === u ? n : 0));
-  assert.deepEqual([G.hopperOf(G.RIFLE, ups(G.HOPPER_UP)), G.hopperOf(G.SNIPER, ups(G.HOPPER_UP)), G.hopperOf(G.RIFLE, ups(G.HOPPER_UP, 3))], [32, 6, 36]);
+  assert.deepEqual([G.hopperOf(G.RIFLE, ups(G.HOPPER_UP)), G.hopperOf(G.SNIPER, ups(G.HOPPER_UP)), G.hopperOf(G.RIFLE, ups(G.HOPPER_UP, 3))], [36, 6, 48]);
   const plain = P.newMarker(G.RIFLE), tight = P.newMarker(G.RIFLE, ups(G.SPREAD_UP)), fast = P.newMarker(G.RIFLE, ups(G.SPEED_UP));
   plain.loose = tight.loose = 0.02;
   assert.ok(Math.abs(P.spreadOf(tight) / P.spreadOf(plain) - (1 - G.UPGRADE)) < 1e-9);
@@ -173,3 +282,20 @@ test('someone joining late starts at the lowest rank on their side, or without t
     if (!teams) assert.equal(p.rank, 2);
   }
 });
+
+test('an admin can put anyone at any rank, with its perks and picks, and nobody else can', () => {
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings, admin: id => id === 1 }, yard(), () => 0.4) }, 2, { map: 0, mode: G.TEAM_BATTLE, teams: 0, fill: 0 }), { m } = t;
+  while (m.phase.is('ready')) t.tick();
+  const rank = (id: number) => m.viewFor(id).rank!;
+  m.input(2, { a: 'rank', id: 2, n: 4 });
+  assert.equal(rank(2).n, 1);
+  m.input(1, { a: 'rank', id: 2, n: 4 });
+  assert.deepEqual([rank(2).n, rank(2).points, rank(2).picks, m.find(2)!.grenades], [4, G.RANKS[3], 3, G.LIFE_NADES[3]]);
+  // Down again takes back what they no longer have picks for, the last kinds first.
+  m.find(2)!.ups = [1, 0, 0, 1, 1];
+  m.input(1, { a: 'rank', id: 2, n: 2 });
+  assert.deepEqual([rank(2).n, rank(2).points, rank(2).ups, rank(2).picks], [2, G.RANKS[1], [1, 0, 0, 0, 0], 0]);
+  // Read from what a browser sends, which only says ranks there are.
+  for (const n of [0, 5, 1.5]) assert.equal(paintball.parse({ a: 'rank', id: 2, n }), null);
+});
+

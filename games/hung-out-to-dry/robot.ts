@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import * as L from './land.ts';
-import { clamp, turn } from '../../kit/math.ts';
+import { angle, clamp, turn } from '../../kit/math.ts';
 
 export type Look = {
   time: number; left: number;
@@ -83,7 +83,15 @@ function steer(b: P.Body, to: { x: number; y: number; z: number }, m: Brain, tim
     if (Math.abs(y - B.deck) < 10 || tower) pitch = Math.max(pitch, Math.atan2((tower ? B.top : B.deck) + 16 - b.y, gap));
   }
   for (const d of [20, 40, 60]) if (b.y + Math.sin(b.pitch) * d < 40 && L.blocked(b.x + sx * d, b.y + Math.sin(b.pitch) * d, b.z + sz * d, 5)) pitch = Math.max(pitch, 0.5);
-  return { x: clamp(-off * skill.hand, -1, 1), y: clamp(pitch / P.PITCH + (pitch - b.pitch) * 0.9, -1, 1), boost: false, fire: false, roll: false };
+  return fly(b, off * (1.3 + (skill.hand - 1.7) * 0.6), pitch);
+}
+/** Banks and pulls as a pilot would: leans into the turn, and pulls or pushes just enough to keep its nose at the climb it wants. */
+function fly(b: P.Body, hand: number, pitch: number): P.Control {
+  const climb = pitch - b.pitch, bank = clamp(hand, -1.3, 1.3) * clamp(1.4 - Math.abs(climb) * 2, 0.3, 1);
+  const x = clamp(angle(b.bank - bank) * 3 + b.w * 0.25, -1, 1);
+  // Over on its side, a pull lifts the nose by less and turns it by more.
+  const u = clamp(climb * 5, -1.6, 1.6) / Math.max(Math.cos(b.bank), 0.35);
+  return { x, y: clamp(u / P.PITCH_RATE + (u - b.u) * 0.15, -1, 1), boost: false, fire: false, roll: false };
 }
 /** What a robot does this tick. Also flies for anyone whose connection is down. */
 export function think(id: number, v: Look, m: Brain, level: number): P.Control {

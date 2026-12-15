@@ -82,9 +82,14 @@ main() {
   # Checked here rather than before the build, so nobody can start a game in between.
   # A room stays open for a minute after its last player leaves, so they can come back.
   if [ -n "$when_empty" ]; then
-    local rooms said=
+    local rooms status said=
     while [ -n "$(docker compose ps -q --status running game)" ]; do
-      rooms=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null | grep -o '"rooms":[0-9]*' | cut -d: -f2)
+      status=$(docker compose exec -T game wget -qO- http://127.0.0.1:3000/status 2>/dev/null)
+      if [[ $status == *'"forceId":"'${commit:0:7}-$started'"'* ]]; then
+        echo "Admin requested an immediate swap."
+        break
+      fi
+      rooms=$(grep -o '"rooms":[0-9]*' <<<"$status" | cut -d: -f2)
       [ "$rooms" = 0 ] && break
       if [ -n "$rooms" ]; then tell waiting --argjson rooms "$rooms"; else tell waiting; fi
       [ "$rooms" = "$said" ] || { echo "Waiting to swap: ${rooms:-?} room(s) open."; said=$rooms; }

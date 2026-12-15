@@ -1,16 +1,19 @@
-// Elimination's ring: a circle that holds still, then closes at a walk to nothing as the match runs out. Only the map's
-// size and the match length decide it, so every map has one without saying anything about it. The server and browsers
-// both work out its size from the time left, so only where it is and how it starts are sent.
+// Elimination's ring holds still, then closes at a walk. A level can suggest places for the final few metres.
+// The server and browsers work out the radius from the time left, so only the starting circle and duration are sent.
 import * as G from './rules.ts';
 import { groundAt, overlaps, type World } from './world.ts';
 
 /** `x` and `z` are its middle, `r` how far out it starts, and `s` the seconds at the end of the match over which it closes. */
 export type Ring = { x: number; z: number; r: number; s: number };
 
-/** A ring for this map: its middle somewhere open in the middle half of the map, and at first wide enough to take in all of it. */
+/** Keep half the matches on open ground in the middle half, even on fields with special endings. */
 export function ringFor(w: World, minutes: number, rnd: () => number): Ring {
   let x = 0, z = 0;
-  for (let i = 0; i < 60; i++) {
+  const ends = w.ringEnds, pick = ends?.length ? 2 * rnd() : 0;
+  if (ends && pick >= 1) {
+    const end = ends[Math.min(ends.length - 1, Math.floor((pick - 1) * ends.length))];
+    x = end.x; z = end.z;
+  } else for (let i = 0; i < 60; i++) {
     const tx = (rnd() - 0.5) * w.w / 2, tz = (rnd() - 0.5) * w.d / 2, y = groundAt(w, tx, tz);
     // Room to stand, so the last of it isn't inside a wall.
     if (!overlaps(w, tx - G.HALF, y + 0.05, tz - G.HALF, tx + G.HALF, y + G.TALL, tz + G.HALF)) { x = tx; z = tz; break; }
@@ -24,9 +27,9 @@ export const radiusOf = (q: Ring, left: number) => (left >= q.s ? q.r : q.r * Ma
 export const inRing = (q: Ring, left: number, x: number, z: number) => Math.hypot(x - q.x, z - q.z) < radiusOf(q, left);
 
 const open = new WeakMap<World, World>();
-/** The map as a mode plays it: in Elimination its bases are ordinary ground, open to all and to paint. The same each time, so what is worked out from a map is kept. */
+/** The map as a mode plays it: in Elimination and Explore its bases are ordinary ground, open to all. The same each time, so what is worked out from a map is kept. */
 export function fieldFor(w: World, mode: number): World {
-  if (!G.isElimination(mode) || !w.bases.length) return w;
+  if ((!G.isElimination(mode) && mode !== G.EXPLORE) || !w.bases.length) return w;
   let f = open.get(w);
   if (!f) open.set(w, f = { ...w, bases: [] });
   return f;

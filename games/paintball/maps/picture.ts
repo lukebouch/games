@@ -63,13 +63,22 @@ function split(b: Baked) {
     if (!l) glow.set(key, l = []);
     l.push(b.idx[i], b.idx[i + 1], b.idx[i + 2]);
   }
-  // Colours in fours, as the path tracer gives what has none: it loses them when it merges threes with fours.
-  const n = b.pos.length / 3, nor = new Float32Array(n * 3), col = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { nor[i * 3 + k] = b.nor[i * 4 + k] / 127; col[i * 4 + k] = b.col[i * 4 + k] / 65535; } col[i * 4 + 3] = 1; }
+  // Each with only the corners it uses: the path tracer merges them all into one, and the whole bake once per glowing colour is more than the graphics card holds (all black but the glow).
+  const at = new Int32Array(b.pos.length / 3);
   const geometry = (idx: number[]) => {
+    at.fill(-1);
+    const used: number[] = [], index = new Uint32Array(idx.length);
+    for (let i = 0; i < idx.length; i++) { const v = idx[i]; if (at[v] < 0) { at[v] = used.length; used.push(v); } index[i] = at[v]; }
+    // Colours in fours, as the path tracer gives what has none: it loses them when it merges threes with fours.
+    const n = used.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const v = used[i];
+      for (let k = 0; k < 3; k++) { pos[i * 3 + k] = b.pos[v * 3 + k]; nor[i * 3 + k] = b.nor[v * 4 + k] / 127; col[i * 4 + k] = b.col[v * 4 + k] / 65535; }
+      col[i * 4 + 3] = 1;
+    }
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(b.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 4));
-    g.setIndex(new BufferAttribute(new Uint32Array(idx), 1));
+    g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 4));
+    g.setIndex(new BufferAttribute(index, 1));
     return g;
   };
   return { rest: geometry(rest), glow: [...glow].map(([key, idx]) => ({ colour: new Color(...key.split(',').map(x => +x / 65535)), geometry: geometry(idx) })) };

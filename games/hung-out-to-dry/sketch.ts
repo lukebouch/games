@@ -122,7 +122,7 @@ export class Sketch {
     this.path(pts, INK, 0.8); this.path(pts, ROPE, 0.4);
     kinds.forEach((k, i) => this.wash(k, hang[3 + i * 3], hang[4 + i * 3], hang[5 + i * 3], i * 2 + k + color, size, Math.sin(t * 5 - i) * 0.12));
   }
-  plane(b: Pick<P.Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'w' | 'roll' | 'side'>, color: number, body = paintOf(color)[0], size = 1) {
+  plane(b: Pick<P.Body, 'x' | 'y' | 'z' | 'yaw' | 'pitch' | 'bank' | 'roll' | 'side'>, color: number, body = paintOf(color)[0], size = 1) {
     const wings = paintOf(color)[1], a = P.lean(b), [cy, sy, cp, sp, cr, sr] = [Math.cos(b.yaw), Math.sin(b.yaw), Math.cos(b.pitch), Math.sin(b.pitch), Math.cos(a), Math.sin(a)];
     const turn = (x: number, y: number, z: number): V => { const X = x * cr - y * sr, Y = x * sr + y * cr, yy = Y * cp - z * sp, zz = z * cp + Y * sp; return [X * cy + zz * sy, yy, -X * sy + zz * cy]; };
     const put = (p: V): V => { const [x, y, z] = turn(p[0] * size, p[1] * size, p[2] * size); return this.at(b.x + x, b.y + y, b.z + z); };

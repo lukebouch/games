@@ -25,6 +25,14 @@ test('nobody out hears or is heard, radio or not', () => {
   assert.equal(hear(on, ear(), at(1, 0, { out: true })), 0);
   assert.equal(hear(on, ear(), null), 0);
 });
+test('a speaker waiting to respawn reaches only teammates with radio on', () => {
+  const waiting = { team: 0, radioOnly: true } as const;
+  assert.deepEqual(hear(on, ear(), waiting), { gain: 1, radio: true });
+  assert.equal(hear({ ...on, radio: 0 }, ear(), waiting), 0);
+  assert.equal(hear(on, ear({ team: 1 }), waiting), 0);
+  assert.equal(hear(on, ear({ team: -1 }), { ...waiting, team: -1 }), 0);
+  assert.equal(hear({ ...on, proximity: 0 }, ear(), waiting), 1);
+});
 test('teammates far off come over the radio, and near ones in person', () => {
   assert.deepEqual(hear(on, ear(), at(200, 0, { team: 0 })), { gain: 1, radio: true });
   assert.equal(hear({ ...on, radio: 0 }, ear(), at(200, 0, { team: 0 })), 0);

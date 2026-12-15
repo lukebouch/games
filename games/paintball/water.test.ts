@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { bake } from './bake.ts';
 import { Kit } from './kit.ts';
 import { pieceOf } from './pieces/index.ts';
 import { pool, Ripples } from './water.ts';
+
+const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
 function pond() {
   const k = new Kit({ name: 'Pond', w: 24, d: 24 });
@@ -52,4 +55,29 @@ test('overlapping rings keep the newest ripples and expire independently', () =>
   assert.deepEqual([...r.rings.value.slice(0, 4)], [50, 1, 0.5, 0.5]);
   r.advance(1);
   assert.equal(r.count.value, 0);
+});
+
+test('a dry tunnel under the water keeps its floor and walls, while the open bed beside it stays hidden', () => {
+  // A shelf 3 m down, a trench 4 m down across it under a roof, and water over all of it.
+  const k = new Kit({ name: 'Basin', w: 24, d: 24 });
+  k.zone(8, 0, 8, 2, 2);
+  k.dig(-4, -4, 4, 4, -3);
+  k.dig(-1, -4, 1, 4, -4);
+  k.box(2, 0.3, 8, '#888888', 0, -1.3, 0);
+  k.water(-4, -4, 4, 4, -0.6);
+  const w = k.done();
+  for (const textured of [false, true]) {
+    const s = run(bake(w, textured)), meshes = [s, ...(s.ground ? [s.ground.mesh] : [])];
+    // Whether a quad facing along `axis` (0 x, 1 y, 2 z) by `sign` covers a point.
+    const drawn = (x: number, y: number, z: number, axis: number, sign: number) => meshes.some(({ pos, nor }) => {
+      for (let i = 0; i < pos.length / 3; i += 4) {
+        if (nor[i * 4 + axis] !== 127 * sign) continue;
+        if ([x, y, z].every((v, j) => v >= Math.min(pos[i * 3 + j], pos[i * 3 + j + 6]) - 1e-3 && v <= Math.max(pos[i * 3 + j], pos[i * 3 + j + 6]) + 1e-3)) return true;
+      }
+      return false;
+    });
+    assert.ok(drawn(0, -4, 0.5, 1, 1), `tunnel floor, textured ${textured}`);
+    assert.ok(drawn(-1, -3.5, 0.5, 0, 1) && drawn(1, -3.5, 0.5, 0, -1), `tunnel walls, textured ${textured}`);
+    assert.ok(!drawn(-2.5, -3, 0.5, 1, 1), `open bed, textured ${textured}`);
+  }
 });

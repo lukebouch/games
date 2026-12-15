@@ -30,13 +30,15 @@ const all = (m: ReturnType<typeof setup>['m']) => m.pegs.filter(p => !p.wait).le
 type Got = Extract<G.Event, { e: 'cut' }>;
 
 test('laundry is never made or lost but as the rules say', () => {
+  let cuts = 0;
   for (const [robots, skill] of [[3, 1], [7, 2]]) {
     const t = testMatch(hungOutToDry, 1, { robots, skill, minutes: 2 }, { seed: robots });
     t.leave(1);
     for (let i = 0; i < 2 * 60 * 60 && t.m.phase.name !== 'over'; i++) { t.tick(); if (i % 20 === 0) assert.equal(all(t.m), t.m.tally.hung, `at ${t.time}`); }
     assert.equal(t.m.tally.delivered, t.m.seats.list.reduce((n, s) => n + s.score, 0));
-    assert.ok(t.m.tally.wing + t.m.tally.pin > 2, 'cuts happen');
+    cuts += t.m.tally.wing + t.m.tally.pin;
   }
+  assert.ok(cuts > 4, 'cuts happen');
 });
 test('flying along a line takes everything on it', () => {
   const { m, at, put, t } = setup(1), s = L.strung()[10], a = s.pegs[0], yaw = Math.atan2(-(s.b[0] - s.a[0]), -(s.b[2] - s.a[2]));

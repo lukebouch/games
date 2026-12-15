@@ -1,7 +1,8 @@
-// Decorations have a local clock. They never feed positions back into the world.
+import { carAt } from './coaster.ts';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
-import type { Axle, Box, World } from './world.ts';
-import { hash } from './land.ts';
+import { groundAt, lieAt, type Axle, type Box, type World } from './world.ts';
+import { freight } from './land.ts';
+import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
 
@@ -27,24 +28,26 @@ export function animate(mesh: Mesh, m: Motion) {
         mesh.position.y += m.bob * 0.46 * Math.sin(2.4 * t);
         break;
       case 'train': {
-        const { times, points, step } = m.track, n = points.length, time = t % times[n];
-        let i = 0, hi = n;
-        while (hi - i > 1) {
-          const mid = (hi + i) >> 1;
-          if (times[mid] > time) hi = mid; else i = mid;
-        }
-        const u = i + (time - times[i]) / (times[i + 1] - times[i]) - m.offset / step + n;
-        const j = Math.floor(u), f = u - j;
-        const prev = points[(j - 1) % n], a = points[j % n], b = points[(j + 1) % n], next = points[(j + 2) % n];
-        const tangent = (axis: number) => (b[axis] - prev[axis]) * (1 - f) + (next[axis] - a[axis]) * f;
-        const dx = tangent(0), dy = tangent(1), dz = tangent(2);
-        mesh.position.addScaledVector(along, a[0] + (b[0] - a[0]) * f - points[0][0] + m.offset);
-        mesh.position.addScaledVector(across, a[2] + (b[2] - a[2]) * f - points[0][2]);
-        mesh.position.y += a[1] + (b[1] - a[1]) * f - points[0][1];
-        mesh.quaternion.setFromAxisAngle(up, Math.atan2(-dz, dx)).multiply(tilt.setFromAxisAngle(across, Math.atan2(dy, Math.hypot(dx, dz))));
+        const p = carAt(m, t);
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.quaternion.setFromAxisAngle(up, p.turn);
+        if (!m.upright) mesh.quaternion.multiply(tilt.setFromAxisAngle(across, p.pitch));
         break;
       }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;
+      case 'rock': {
+        const a = m.swing * Math.sin(m.rate * t + (m.phase ?? 0));
+        if (m.axis === 'lift') mesh.position.y += Math.max(0, a);
+        else mesh.quaternion.setFromAxisAngle(m.axis === 'up' ? up : m.axis === 'along' ? along : across, a);
+        break;
+      }
+      case 'freight': {
+        const f = freight(t, m.l);
+        mesh.position.addScaledVector(along, f.at);
+        if (f.hid) mesh.position.y -= 1e3;
+        mesh.quaternion.setFromAxisAngle(up, f.dir < 0 ? Math.PI : 0);
+        break;
+      }
       case 'sails': mesh.quaternion.setFromAxisAngle(across, -0.26 * t); break;
       case 'boat':
         mesh.position.y += 0.17 * Math.sin(t * 1.4 + phase);
@@ -84,6 +87,15 @@ function flock(r: Rig, w: World, time: number, group: number) {
 
 const glow = [0.78, 0.68, 0.38, 0] as const;
 const sky = [0, 0, 0, 1] as const;
+/** Snow is whiter than whatever lights it, but not so bright by night that it shines. */
+const snowy = [0.4, 0.42, 0.45, 1] as const;
+/** Seconds a found bell sparkles for. */
+const MOTES = 2.4;
+
+/** The marked bell within a few metres of someone standing at x, y, z, if any. A floor above or below doesn't count. */
+export function bellNear(bells: readonly Box[], x: number, y: number, z: number) {
+  return bells.find(b => Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) < 3 && Math.abs(b.y0 - y) < 2);
+}
 
 /** Only the nearby trees shed leaves. At night a few fireflies take their place. */
 export class Outdoors {
@@ -91,6 +103,13 @@ export class Outdoors {
   private jets: Box[] = [];
   private plumes: Box[] = [];
   private races: Axle[] = [];
+  private weeds: Box[] = [];
+  /** Where snow drifts down: from the box's top through its footprint. */
+  private flurries: Box[] = [];
+  /** Blossom canopies: their underside, half-extents and the ground beneath. */
+  private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
+  /** A bell just found, and when by the drift clock. */
+  private found?: { x: number; y: number; z: number; at: number };
   constructor(w: World, wheels: Moving[]) {
     for (const wheel of wheels) {
       if (wheel.motion.kind !== 'wheel') continue;
@@ -100,11 +119,38 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
-      if (b.emit === 'show') continue;
+      if (b.emit === 'show' || b.emit === 'meteors' || b.emit === 'bell') continue;
+      if (b.emit === 'tumbleweed') { this.weeds.push(b); continue; }
       if (b.emit === 'spray') { this.jets.push(b); continue; }
-      if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
+      if (b.emit === 'snow') { this.flurries.push(b); continue; }
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+      if (b.emit === 'petals') {
+        const floor = Math.min(b.y0 - 0.5, lieAt(w, x, z));
+        this.blossoms.push({ x, y: b.y0, z, hx: (b.x1 - b.x0) / 2, hz: (b.z1 - b.z0) / 2, floor, seed: hash(Math.round(x * 10), Math.round(z * 10), 9) });
+        continue;
+      }
+      if (b.emit !== 'leaves') { this.plumes.push(b); continue; }
       this.trees.push({ x, y: b.y0, z, floor: b.y0 - 4.8 * (b.x1 - b.x0), seed: hash(Math.round(x * 10), Math.round(z * 10), 8) });
+    }
+  }
+  /** Lift a ring of gold motes off a bell, once, starting now. */
+  sparkle(bell: Box, t: number) {
+    this.found = { x: (bell.x0 + bell.x1) / 2, y: bell.y0, z: (bell.z0 + bell.z1) / 2, at: t };
+  }
+  /** A glint on the bell, then sixteen gold motes that spiral up and out from it and wink out. */
+  private motes(r: Rig, eye: Vector3, t: number) {
+    const { x, y, z, at } = this.found!, u = (t - at) / MOTES;
+    if (u < 0 || u >= 1) { this.found = undefined; return; }
+    if (u < 0.2) {
+      // Just in front of the bell as seen, so it is never inside it.
+      const s = 0.32 * Math.sin(Math.PI * u / 0.2), facing = Math.atan2(eye.x - x, eye.z - z);
+      r.reset().move(x + 0.15 * Math.sin(facing), y + 0.04, z + 0.15 * Math.cos(facing)).ry(facing).rz(Math.PI / 4);
+      r.box(s, 0.025, 0.025, '#fff6d0').box(0.025, s, 0.025, '#fff6d0');
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8 + 1.8 * u, out = 0.12 + 0.8 * Math.sqrt(u), twinkle = 0.7 + 0.3 * Math.sin(t * 19 + i * 2.3);
+      const size = (i % 2 ? 0.035 : 0.05) * twinkle * Math.min(1, u * 10, (1 - u) * 4);
+      r.reset().box(size, size, size, i % 2 ? '#fff1b0' : '#ffc94a', x + out * Math.cos(a), y + 1.3 * u * (1.4 - u) + 0.05 * (i % 3), z + out * Math.sin(a));
     }
   }
   draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean) {
@@ -126,6 +172,41 @@ export class Outdoors {
         r.ry(t * 2 + a).rx(Math.sin(t * 4 + a)).box(size, size * 0.16, size * 0.62, seed < 0.5 ? '#9dc74a' : '#d9b54c');
       }
     }
+    // Three petals per canopy, each on its own clock, so only two or three are ever falling at once.
+    for (const { x, y, z, hx, hz, floor, seed } of this.blossoms) {
+      const distance = (x - eye.x) ** 2 + (z - eye.z) ** 2;
+      if (distance > 32 ** 2) continue;
+      const fade = Math.min(1, (32 ** 2 - distance) / 420);
+      for (let i = 0; i < 3; i++) {
+        const a = seed * 53 + i * 2.1, ox = hx * 0.8 * Math.cos(a), oz = hz * 0.8 * Math.sin(a);
+        if (night) {
+          const size = fade * 0.05 * Math.max(0, Math.sin(t * 2.1 + a));
+          if (size > 0.005) r.reset().box(size, size, size, i % 2 ? '#ffd27a' : '#ffbf5e', x + ox + 1.4 * Math.cos(t * 0.5 + a), floor + 1.1 + 0.5 * Math.sin(t * 0.8 + a), z + oz + 1.4 * Math.sin(t * 0.6 + a));
+          continue;
+        }
+        const f = (t / (6 + seed * 4 + i) + seed + i * 0.33) % 1;
+        if (f > 0.7) continue;
+        const u = f / 0.7, size = fade * 0.11 * Math.min(1, u * 10, (1 - u) * 8), sway = Math.sin(t * 2.3 + a);
+        r.reset().move(x + ox + 1.2 * u + 0.45 * sway, y + (floor - y) * u, z + oz + 0.4 * Math.cos(t * 1.7 + a));
+        r.ry(t * 1.5 + a).rx(0.9 * sway).rz(0.5 * Math.sin(t * 3.1 + a)).box(size, size * 0.12, size * 0.8, i ? '#ffc4d8' : '#ff9fc0');
+      }
+    }
+    batch.light = snowy;
+    // A flake for every few square metres, each on its own clock, falling slowly and carried east on the wind, turning as it goes.
+    for (const b of this.flurries) {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, wide = b.x1 - b.x0, deep = b.z1 - b.z0;
+      const distance = Math.hypot(x - eye.x, z - eye.z) - Math.max(wide, deep) / 2;
+      if (distance > 45) continue;
+      const fade = Math.min(1, (45 - distance) / 12), n = Math.min(40, Math.max(6, Math.round(wide * deep / 5))), fall = b.y1 - b.y0;
+      for (let i = 0; i < n; i++) {
+        const a = hash(Math.round(b.x0), Math.round(b.z0), i), c = hash(i, Math.round(b.y0), 31), long = fall / (0.7 + 0.4 * c);
+        const u = (t / long + a) % 1, lap = Math.floor(t / long + a), sx = b.x0 + wide * hash(lap, i, 32), sz = b.z0 + deep * hash(lap, i, 33);
+        const fx = sx + u * long * 0.55 + 0.4 * Math.sin(t * 1.3 + a * 20), fz = sz + u * long * 0.12 + 0.3 * Math.cos(t * 1.1 + c * 20), fy = b.y1 - fall * u;
+        if (fy < groundAt(w, fx, fz)) continue;
+        const size = fade * (0.08 + 0.05 * c) * Math.min(1, u * 12, (1 - u) * 12);
+        r.reset().move(fx, fy, fz).ry(t * 1.7 + a * 9).rx(t * 1.1 + c * 7).box(size, size, size, c < 0.5 ? '#ffffff' : '#eef5ff');
+      }
+    }
     // Small arcs of spray where the turning paddles leave the mill race.
     batch.light = sky;
     for (const { x, y, z, yaw, r: radius } of this.races) {
@@ -135,7 +216,23 @@ export class Outdoors {
         r.box(size, size, size, i % 2 ? '#e4fcff' : '#94ddea', Math.sin(i * 17) * 0.46, (0.8 + i * 0.06) * u * (1 - u), 0.45 * radius + u * (0.8 + i * 0.08));
       }
     }
+    // A tumbleweed bowls down each run before the wind, hopping, and comes round again after a while away.
+    for (const b of this.weeds) {
+      const east = b.x1 - b.x0 > b.z1 - b.z0, l = east ? b.x1 - b.x0 : b.z1 - b.z0, wide = east ? b.z1 - b.z0 : b.x1 - b.x0, seed = hash(Math.round(b.x0), Math.round(b.z0), 9);
+      const lap = l + 20 + 30 * seed, d = (t * 2.2 + 0.7 * Math.sin(t * 0.8 + seed * 9) + seed * lap + 1) % lap;
+      if (d > l) continue;
+      const far = (east ? b.x0 : b.z0) + d, mid = (east ? b.z0 + b.z1 : b.x0 + b.x1) / 2 + Math.max(0, wide / 2 - 0.6) * Math.sin(d * 0.19 + seed * 40), x = east ? far : mid, z = east ? mid : far;
+      if ((x - eye.x) ** 2 + (z - eye.z) ** 2 > 70 ** 2) continue;
+      const hop = d / 2.4, n = Math.floor(hop), high = Math.max(0, hash(n, Math.round(b.z0), 10) - 0.3), k = Math.min(1, d, l - d) * (0.85 + 0.4 * seed);
+      r.reset().move(x, b.y0 + 0.42 * k + 3.2 * high * (hop - n) * (n + 1 - hop), z).ry(east ? 0 : -Math.PI / 2).scale(k).rz(-d / 0.42);
+      // A ball of twigs: each one a chord of it, every way round.
+      for (let i = 0; i < 16; i++) {
+        const off = 0.12 + 0.24 * ((i * 0.618) % 1);
+        r.push().ry(i * 2.4).rz(Math.acos(1 - (i + 0.5) / 8)).ry(i * 1.1).box(0.045, 2 * Math.sqrt(0.176 - off * off), 0.045, ['#b08c58', '#8f6f42', '#c9a66b'][i % 3], off).pop();
+      }
+    }
     batch.light = glow;
+    if (this.found) this.motes(r, eye, t);
     for (const b of this.jets) {
       const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
       if (Math.hypot(x - eye.x, z - eye.z) > 65) continue;
@@ -199,6 +296,33 @@ export function nightShow(b: Box) {
         pos.setXYZ(at, d * r * Math.cos(a), d * h - 3.2 * u * u, d * r * Math.sin(a));
         col.setXYZ(at, light * c.r, light * c.g, light * c.b);
       }
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  } };
+}
+
+/** Shooting stars across one side of the night sky, which is the side of the map the box is on. A few tapered streaks in one buffer, drawn round the camera as the stars are. */
+export function meteors(b: Box) {
+  const N = 3, R = 1300, mid = Math.atan2(b.x0 + b.x1, -(b.z0 + b.z1));
+  const g = new BufferGeometry(), pos = new BufferAttribute(new Float32Array(N * 9), 3), col = new BufferAttribute(new Float32Array(N * 9), 3);
+  g.setAttribute('position', pos); g.setAttribute('color', col);
+  const mesh = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide }));
+  mesh.frustumCulled = false;
+  const head = new Vector3(), tail = new Vector3(), side = new Vector3();
+  let was = -1;
+  return { mesh, pose(t: number) {
+    // None hangs in the sky while the clock is stopped.
+    const live = t !== was;
+    was = t;
+    for (let i = 0; i < N; i++) {
+      const every = 5.3 + i * 4.1, turn = t / every + i * 0.37, n = Math.floor(turn), age = (turn - n) * every, long = 0.55 + 0.5 * hash(n, i, 21), u = age / long;
+      const light = live && u < 1 ? 2.2 * Math.sin(Math.PI * u) ** 0.6 : 0, at = i * 3;
+      const az = mid + (hash(n, i, 22) - 0.5) * 1.9, el = 0.38 + 0.5 * hash(n, i, 23), far = 0.2 + 0.16 * hash(n, i, 24), lean = 0.9 + 0.5 * hash(n, i, 25);
+      const put = (v: Vector3, f: number) => { const a = az + lean * far * f, e = el - far * f; return v.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(R); };
+      put(head, u); put(tail, Math.max(0, u - 0.4));
+      side.subVectors(head, tail).cross(head).setLength(R * 0.002);
+      pos.setXYZ(at, head.x + side.x, head.y + side.y, head.z + side.z); pos.setXYZ(at + 1, head.x - side.x, head.y - side.y, head.z - side.z); pos.setXYZ(at + 2, tail.x, tail.y, tail.z);
+      for (const j of [0, 1]) col.setXYZ(at + j, light * 0.8, light * 0.92, light);
     }
     pos.needsUpdate = col.needsUpdate = true;
   } };

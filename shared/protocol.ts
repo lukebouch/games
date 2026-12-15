@@ -76,7 +76,7 @@ export type ServerMsg =
   | { t: 'view'; n: number; view: unknown; own: unknown }
   | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
-  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
+  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts)
   | { t: 'watching'; code: string; build?: string }
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
@@ -85,7 +85,10 @@ export type ServerMsg =
   | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
+export type FrameRates = { min: number; max: number; avg: number };
+
 export type ClientMsg =
+  | ({ t: 'fps'; match: number } & FrameRates)
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
   | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any

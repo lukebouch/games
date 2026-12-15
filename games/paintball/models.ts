@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, ELYTRA_RANK, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
@@ -271,6 +271,19 @@ export const BEACON_RANK = 4;
 /** The light on the beacon's stalk, at BEACON, drawn as glowing by whoever draws it. */
 export function beacon(r: Rig) { r.box(0.12, 0.12, 0.12, yellow).push().ry(Q).box(0.09, 0.16, 0.09, yellow).pop(); }
 
+/** Two swept panels with striped tips, folded down the back between jumps. */
+function elytra(r: Rig, c: string, open: boolean) {
+  for (const s of [-1, 1]) {
+    r.push().move(s * 0.12, 0.54, 0.26).rz(s * (open ? 1.45 : 0.08)).ry(s * (open ? 1.2 : 0));
+    const span = open ? 1.12 : 0.62;
+    r.box(0.24, span, 0.08, ink, 0, -span / 2, 0)
+      .box(0.2, span * 0.8, 0.09, c, 0, -span * 0.42, 0)
+      .box(0.22, 0.065, 0.095, yellow, 0, -span * 0.85, 0);
+    if (open) r.box(0.21, 0.82, 0.065, tint(c, 0.7), -s * 0.21, -0.48, 0);
+    r.pop();
+  }
+}
+
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {
   const { c, crouch } = p, o = outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
@@ -294,6 +307,7 @@ export function fighter(r: Rig, p: Pose) {
   }
   r.push().move(0, hip - 0.05, 0).rx(-lean);
   o.torso(r, c, p.team);
+  if (rank >= ELYTRA_RANK && !dead) elytra(r, c, p.air);
   // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
     const z = p.outfit === 1 ? -0.25 : -0.21, c = p.paint, edge = tint(c, 0.64);

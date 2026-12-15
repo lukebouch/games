@@ -123,7 +123,7 @@ export class Diary {
       const b = s.b, fired = this.pins.get(s.id) ?? 0, rolls = this.rolls.get(s.id) ?? 0, flown = !isRobot(s.id) && this.flown(s);
       if (s.out) return { id: s.id, out: r1(s.out), score: s.score, ...(flown && { flown: true }) };
       return {
-        id: s.id, at: vec([b.x, b.y, b.z]), yaw: r2(b.yaw), pitch: r2(b.pitch), speed: r1(b.v), fuel: r2(b.fuel), carrying: s.kinds.length, pins: s.pins, score: s.score,
+        id: s.id, at: vec([b.x, b.y, b.z]), yaw: r2(b.yaw), pitch: r2(b.pitch), bank: r2(b.bank), speed: r1(b.v), fuel: r2(b.fuel), carrying: s.kinds.length, pins: s.pins, score: s.score,
         ...(s.safe && { safe: true }), ...(P.boosting(b, s.k) && { boost: true }), ...(P.rolling(b) && { roll: true }), ...(fired && { fired }), ...(rolls && { rolls }), ...(flown && { flown: true }),
       };
     });

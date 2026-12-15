@@ -26,6 +26,31 @@ async function letIn(host: Guest, g: Guest) {
 }
 const speaking = (g: Guest, who: Guest) => g.page.locator(`#seats [data-who="${who.id}"][data-speaking]`);
 
+test('returning to a room restores a recent call muted, unless they hung up or five minutes passed', async ({ visit }) => {
+  const a = await visit('Ann'), { page } = a;
+  const code = await create(a);
+  await page.locator('#call').click();
+  await page.locator('#mic').click();
+  await expect(page.locator('#seats .talk.muted')).toBeVisible();
+  await page.locator('#leave').click();
+  await create(a);
+  await expect(page.locator('#call')).toBeVisible();
+  await page.locator('#leave').click();
+  await page.locator('#room').fill(code);
+  await page.locator('#enter').click();
+  await expect(page.locator('#seats .talk.muted')).toBeVisible();
+  await page.locator('#hangup').click();
+  await page.reload(); await join(a, code);
+  await expect(page.locator('#call')).toBeVisible();
+
+  await page.locator('#call').click();
+  await expect(page.locator('#seats .talk.on')).toBeVisible();
+  await page.locator('#leave').click();
+  await page.clock.setFixedTime(new Date(Date.now() + 5 * 60_000));
+  await join(a, code);
+  await expect(page.locator('#call')).toBeVisible();
+});
+
 test('a call in the room goes on through games, dropped connections and people coming and going', async ({ visit }) => {
   const a = await visit('Ann'), b = await visit('Bea'), c = await visit('Cal'), all = [a, b, c];
   for (const g of all) await listenIn(g);
@@ -118,7 +143,7 @@ test('each person has their own volume, kept when they come back and after a rel
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await a.page.locator('#closevolume').click();
   await a.page.reload(); await join(a, code);
-  await a.page.locator('#call').click();
+  await expect(a.page.locator('#mic')).toBeVisible();
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await expect.poll(async () => (await output(a)).muted.filter(m => m).length).toBe(1);
   await sound.click(); await expect(slider(b)).toHaveValue('50'); await expect(slider(c)).toHaveValue('100');
@@ -255,8 +280,8 @@ test('the host lets each person into the call, from the lobby or mid-match, by m
 
   // Let in once, they are in again without asking: after hanging up, and after a reload.
   await b.page.locator('#hangup').click(); await b.page.locator('#call').click();
-  await expect(b.page.locator('#mic')).toBeVisible();
-  await b.page.reload(); await join(b, code); await b.page.locator('#call').click();
+  await hears(b, 1); // The mic button appears before the server confirms the call.
+  await b.page.reload(); await join(b, code);
   await expect(b.page.locator('#mic')).toBeVisible();
   await hears(a, 1);
   await endMatch(a);

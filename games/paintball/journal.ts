@@ -55,7 +55,7 @@ export class Journal {
     this.m = m; this.robot = robot;
     const s = m.settings, w = m.world;
     this.lines = new Lines(LEGEND, () => m.ticks, {
-      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: s.minutes,
+      map: MAPS[m.map]?.name ?? m.map, mode: G.MODE_NAMES[s.mode], teams: m.teams, night: m.night, minutes: m.exploring ? null : s.minutes,
       skill: ['Easy', 'Normal', 'Hard'][s.skill], robots: ['None', 'Few', 'Normal', 'Lots'][s.fill], size: [w.w, w.d],
       ...(m.onHill && { hill: { at: at(w.zone), w: w.zone.w, d: w.zone.d } }),
       ...(m.flags && { flags: m.flags.list.map(f => ({ team: f.team, at: at(f) })) }),
@@ -145,6 +145,8 @@ export class Journal {
 
   /** Someone came, went or came back. */
   note(k: 'join' | 'leave' | 'remove', p: Player, gone?: Player) { if (!this.ended) this.write(k, { ...this.who(p), ...(gone && { gone: gone.id }) }); }
+  /** An admin, `by`, put them at rank `n`. */
+  ranked(p: Player, n: number, by: number) { if (!this.ended) this.write('rank', { ...this.who(p), rank: n, by }); }
 
   end(headline: string, won: string[]) {
     if (this.ended) return;

@@ -4,7 +4,7 @@ import type { Plane, View } from './rules.ts';
 /** Every plane's `p`: always there, out or not, and always this long. */
 const N = 7;
 /** Which of them are whole centimetres. */
-const CM = [true, true, true, false, false, true, true];
+const CM = [true, true, true, false, false, false, true];
 
 /**
  * A View as it travels: each plane without `p`, and every `p` in one list at the end, seven numbers a plane, in order. While

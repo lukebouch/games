@@ -119,3 +119,15 @@ test('one space for searches does for search after search, and a search that loo
   assert.ok(drain(N.pathSteps(n, a, b, s)));
   assert.equal(drain(N.pathSteps(n, a, b, s, -1, 50)), null);
 });
+
+test('a lift with many stops keeps every link when the navigation buffers grow', () => {
+  const stops = Array.from({ length: 12 }, (_, i) => 3 * i);
+  const n = N.buildNav(make(k => k.lift(-12, -12, 12, 12, stops)), 2);
+  assert.ok(n.to.length > 8 * n.x.length);
+  for (const links of [n.to, n.kind, n.cost, n.via, n.duck]) assert.equal(links.length, n.first[n.x.length]);
+  for (const i of [0, n.x.length - 1]) {
+    const targets = n.to.subarray(n.first[i], n.first[i + 1]);
+    const floors = [...targets].filter(j => n.x[j] === n.x[i] && n.z[j] === n.z[i]).map(j => n.y[j]);
+    assert.deepEqual(floors, stops.filter(y => y !== n.y[i]));
+  }
+});

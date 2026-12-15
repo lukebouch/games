@@ -169,6 +169,16 @@ test('the host cannot hand over during a match or on its result', () => {
   room.handOver(a, b.id); assert.equal(room.host, b.id);
 });
 
+test('the admin page can make anyone here host, even during a match', () => {
+  const { room, ps: [a, b, c], run, seen } = setup(3);
+  room.pick(a, 'one'); room.start(a);
+  room.leave(c);
+  for (const id of [c.id, 99, String(b.id), null]) assert.equal(room.makeHost(id), false);
+  assert.equal(room.host, a.id);
+  assert.equal(room.makeHost(b.id), true); run(0.1);
+  assert.equal(seen(0).host, b.id);
+});
+
 test('a room holds 24 players, each with their own color', () => {
   const { room, ps } = setup(MAX_PLAYERS);
   assert.equal(new Set(ps.map(p => p.color)).size, MAX_PLAYERS);
@@ -404,4 +414,26 @@ test('matches are written down as they start and end, without names', () => {
   ]);
   assert.deepEqual(lines[0][2], { room: 'LOG', game: 'one', phase: 'match', players: 1, spectators: 0, matches: 1, matchSeconds: 0, seats: 8, seated: 1, settings: { size: 1, loud: 1 } });
   assert.ok(!JSON.stringify(lines).includes('Ann'));
+});
+
+test('the journal keeps FPS by player and match, ignoring duplicates and stale reports', () => {
+  const kept: string[] = [];
+  const room = new Room('FPS', games, undefined, undefined, (_, text) => { kept.push(text); return 'saved'; });
+  const a = room.join('Ann', 'ta', () => {}) as Player;
+  const b = room.join('Bob', 'tb', () => {}) as Player;
+  room.pick(a, 'paintball'); room.start(a);
+  const rates = { min: 20, max: 60, avg: 45 };
+  for (let i = 0; i < 300; i++) room.tick();
+  room.fps(a, 1, { ...rates, avg: 99 });
+  room.fps(a, 1, rates);
+  room.fps(a, 1, rates);
+  room.fps(b, 1, rates);
+  room.toSetup(a);
+  const lines = kept[0].trim().split('\n');
+  assert.deepEqual(JSON.parse(lines[0]).fps, [a, b].map(p => ({ t: 5, id: p.id, ...rates })));
+  assert.equal(JSON.parse(lines.at(-1)!).k, 'stopped');
+  room.start(a);
+  room.fps(a, 1, rates);
+  room.toSetup(a);
+  assert.equal(JSON.parse(kept[1].split('\n')[0]).fps, undefined);
 });

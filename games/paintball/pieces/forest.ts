@@ -95,8 +95,8 @@ piece('Nature and rock', 'ground', 'Beaver', {}, k => {
   }
 });
 
-/** A low ring of stones with glowing embers. It casts no light in night games. */
-piece('Nature and rock', 'ground', 'Campfire', {}, k => {
+/** A low ring of stones with glowing embers. Set bright to cast light at night. */
+piece('Nature and rock', 'ground', 'Campfire', { bright: num(0, 0, 20, 1) }, (k, v) => {
   for (let i = 0; i < 10; i++) {
     const a = Math.PI * i / 5;
     k.deco(0.4, 0.22, 0.38, i % 2 ? C.stone : C.stone2, Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, { ry: -a });
@@ -106,6 +106,7 @@ piece('Nature and rock', 'ground', 'Campfire', {}, k => {
     k.deco(0.26, h, 0.27, '#ff6827', x, 0.14, z, { glow: true, emit: x === 0 ? 'embers' : undefined });
     k.deco(0.28, h * 0.6, 0.29, '#ffbb33', x, 0.16, z, { glow: true });
   }
+  if (v.bright > 0) k.lamps.push({ x: 0, y: 1, z: 0, i: v.bright, night: true });
 });
 
 /** Short rows of ripe wheat following each step of the meadow. */

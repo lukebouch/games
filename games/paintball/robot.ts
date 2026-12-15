@@ -55,6 +55,8 @@ const PIN = 1.8;
 const REACH = G.TOSS * G.TOSS / G.NADE_GRAVITY, LOB = REACH + 6;
 /** Seconds ahead that robots keep out of the ring's way. */
 export const SOON = 20;
+/** With the elytra they fly only somewhere at least FLY m off, firing down to climb to CRUISE m up whenever they are below LOW and slower than SLOW m a second, and come down from within LAND m of it, past how high they are. Taking off is STOP ticks standing still, a jump and another TAKEOFF ticks later. */
+const FLY = 24, CRUISE = 8, LOW = 2.5, SLOW = 5, LAND = 10, STOP = 8, TAKEOFF = 6;
 /** The longest they hold one spot, in seconds. */
 export const HOLD = 24;
 /** What they are about between fights: places to go in turn, then a spot to hold for `stay` ticks looking `face`, or until `end` for the open-ended ones. */
@@ -81,6 +83,8 @@ class Feet extends Walker {
     this.set(b, node, ways);
   }
   get idle() { return this.wanted < 0 && !this.ways.length; }
+  /** The way again to where they were going, from wherever they are now. */
+  again(b: Body) { const g = this.goal; this.stop(); if (g >= 0) this.goTo(b, g); }
 }
 
 export class Robot {
@@ -167,7 +171,11 @@ export class Robot {
   /** Ticks spent waiting short of the other side's flag this life for the rest to catch up, or -1 once done. */
   private gathered = 0;
   /** Which part of `tick` decided their last move: a flinch, something in hand, a fight, or between fights. */
-  doing: 'flinch' | 'use' | 'fight' | 'wreck' | 'wander' = 'wander';
+  doing: 'flinch' | 'use' | 'fight' | 'wreck' | 'wander' | 'fly' = 'wander';
+  /** Flying with the elytra between fights: ticks since taking off, where to, and whether they are firing down to climb. */
+  private wing: { t: number; to: Spot; up: boolean } | null = null;
+  /** When they may next think about flying. */
+  private soar = 0;
   /** A sentry of the other side they are out to break, by id, or 0, and when they last saw it. */
   private scrap = 0; private scrapSeen = 0;
   constructor(c: Crew, id: number, team: number) {
@@ -216,7 +224,7 @@ export class Robot {
     this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
     this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;
-    this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = null; this.reloading = false; this.was = { ...p.body };
+    this.last(null); this.rumour = this.peer = this.duck = this.act = this.plan = this.nest = this.errand = this.lost = this.wing = null; this.reloading = false; this.was = { ...p.body };
     this.aware.clear(); this.feet?.stop();
     // While out they watched whoever splatted them, so they know where that one is.
     if (by?.alive && by !== p) this.note(by.body);
@@ -489,9 +497,9 @@ export class Robot {
     if (!m.phase.is('play') || !p.alive) return K.tidy({ ...K.IDLE, b: K.holding(this.gun), yaw: h.yaw });
     if (!this.feet && c.guide) this.feet = new Feet(c.guide.nav);
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
-    if ((m.ticks + this.id * 5) % LOOK === 0) this.look(p);
+    if (!m.exploring && (m.ticks + this.id * 5) % LOOK === 0) this.look(p);
     if (m.flags && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
-    if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
+    if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
     // Someone close in a fight is no time to be holding anything but the gun.
     const a0 = this.act;
@@ -732,9 +740,42 @@ export class Robot {
         return { ...k, b: k.b | buttons };
       }
     }
+    if (f && !shot && (this.wing || this.takeOff(p, f))) { this.doing = 'fly'; return this.flight(p, f, buttons); }
     if (f) { k = this.roam(p, f); if (shot) this.aimAt(p, shot, 0.9); else this.gaze(p, f, this.heading(p, f)); }
     else h.move(h.yaw, 0, 0, 0, 0.5);
     return { ...k, b: k.b | buttons };
+  }
+  /** Whether to fly where they are going rather than walk: with the elytra, somewhere far, under open sky with nothing in the way up high, and more often for the restless. */
+  private takeOff(p: Player, f: Feet): boolean {
+    const m = this.c.m, w = m.world, b = p.body, mk = p.marker, to = f.ways.at(-1);
+    if (p.rank < G.ELYTRA_RANK || !to || f.wanted >= 0 || !b.ground || b.wade || b.ride || b.crouch || this.shake > 0 || m.ticks < this.soar) return false;
+    // The Sniper fires too seldom to climb on.
+    if (mk.gun === G.SNIPER || mk.reload || mk.ammo < mk.hopper / 3) return false;
+    this.soar = m.ticks + G.ticks(this.r(1, 3));
+    const up = Math.max(b.y, to.y) + CRUISE;
+    if (Math.hypot(to.x - b.x, to.z - b.z) < FLY || up + 2 > w.ceiling) return false;
+    if (!sees(w, b.x, eyeOf(b), b.z, b.x, up, b.z) || !sees(w, b.x, up, b.z, to.x, up, to.z) || !sees(w, to.x, up, to.z, to.x, to.y + 1.5, to.z)) return false;
+    if (!this.chance(0.3 + 0.6 * this.temper.restless)) return false;
+    this.wing = { t: 0, to: { x: to.x, y: to.y, z: to.z }, up: true };
+    return true;
+  }
+  /** Off the ground with a double tap of jump from a standstill, then firing straight down to climb, gliding along once up, and down to where they were going once near. Landing, they walk on from there. */
+  private flight(p: Player, f: Feet, buttons: number): K.Control {
+    const w = this.wing!, b = p.body, h = this.hand, m = this.c.m, to = w.to, way = toward(b, to), d = Math.hypot(to.x - b.x, to.z - b.z);
+    this.still = 0; this.was = { ...b };
+    // Stopping first, so as to go straight up, then a jump and another while still rising.
+    if (++w.t <= STOP + TAKEOFF) { h.move(way, -0.4, 0, 0, 0.9); return { ...K.IDLE, b: buttons | (w.t === STOP + 1 || w.t === STOP + TAKEOFF ? K.JUMP : 0) }; }
+    if (!b.glide) { this.wing = null; this.doing = 'wander'; this.soar = m.ticks + G.ticks(this.r(2, 5)); f.again(b); return { ...K.IDLE, b: buttons }; }
+    const high = b.y - Math.max(lieAt(m.world, b.x, b.z), to.y), hs = Math.hypot(b.vx, b.vz);
+    // Low, they climb by firing straight down, though only once slow, as looking down while going fast is a dive: first they pull up, trading speed for height.
+    if (high < LOW) w.up = true; else if (high > CRUISE) w.up = false;
+    const near = d < LAND + high, slow = hs < SLOW;
+    // Along, a shallow dive builds speed, and with it they hold their height.
+    const pitch = near ? clamp(Math.atan2(to.y - b.y, d), -1.2, -0.2) : w.up ? slow ? -1.5 : 0.35 : hs < 10 ? -0.12 : clamp(0.06 * (CRUISE - high), -0.2, 0.2);
+    h.move(way, pitch, 0, 0, 1);
+    // Never with a teammate underneath.
+    const under = this.c.mates(p).some(o => Math.hypot(o.body.x - b.x, o.body.z - b.z) < 3);
+    return { ...K.IDLE, b: buttons | (w.up && slow && !near && h.pitch < -1.2 && !under && !this.swap ? K.FIRE : 0) };
   }
   private aimAt(p: Player, s: Spot, ease: number) {
     const b = p.body;

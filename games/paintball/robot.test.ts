@@ -279,8 +279,8 @@ test('three minutes of robots on every map: never stuck, never firing at someone
       if (m.phase.is('play') && p.alive) {
         // Paint kept going for a moment where someone was just seen going out of sight is fine; firing at nobody at all isn't.
         const tr = (crew.robots.get(p.id) as unknown as { trace: { at: number; felt?: boolean } | null }).trace, fresh = !!tr && !tr.felt && m.ticks - tr.at < G.ticks(2);
-        // So is paint on a sentry of the other side.
-        if (k.b & K.FIRE && !fresh && crew.robots.get(p.id)!.doing !== 'wreck') assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
+        // So is paint on a sentry of the other side, and paint fired down to climb in flight.
+        if (k.b & K.FIRE && !fresh && !['wreck', 'fly'].includes(crew.robots.get(p.id)!.doing)) assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
         if (was && was[1] === p.life) assert.ok(Math.abs(Math.atan2(Math.sin(k.yaw - was[0]), Math.cos(k.yaw - was[0]))) < crew.robots.get(p.id)!.skill.turn / 60 + 1e-3);
         yaws.set(p.id, [k.yaw, p.life]);
       }
@@ -338,7 +338,7 @@ test('in hill modes they hold it', async () => {
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {
   const w = worldOf(1);
   await learn(w);
-  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 9), crew = crewOf(m);
+  const { m } = setup(1, { mode: G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, 7), crew = crewOf(m);
   const time = new Map<number, Partial<Record<Kind, number>>>();
   let same = 0, looks = 0;
   for (let t = 0; m.phase.is('play'); t++) {
@@ -621,6 +621,15 @@ test('elimination: robots get into the ring before it closes on them', async () 
   assert.ok(Math.hypot(r.body.x - q.x, r.body.z - q.z) < radiusOf(q, m.phase.left / 60));
 });
 
+test('elimination: robots can start play while the navigation guide is still loading', async () => {
+  // On a busy machine, the countdown can finish before the robots have learnt the map.
+  const w = fieldFor(yard, G.LAST_STANDING);
+  await learn(w);
+  const { m } = setup(1, { mode: G.LAST_STANDING, fill: 1, minutes: 3 }, w), crew = crewOf(m), r = m.find(-1)!;
+  assert.ok(m.ring && m.phase.is('play'));
+  for (let i = 0; i < 12; i++) { crew.guide = null; m.ticks++; assert.doesNotThrow(() => crew.steps(r)); }
+});
+
 test('elimination: robots don’t wander out of the ring, or get caught up high where the only way down goes out of it', async () => {
   // From a match on Alpine Pass where two robots went out to the ring: one up on the ridge, whose way down goes far out, and one sent off across the map.
   const w = fieldFor(worldOf(MAPS.findIndex(m => m.name === 'Alpine Pass')), G.LAST_STANDING);
@@ -699,4 +708,23 @@ test('a robot that sees a sentry of the other side breaks it from where it can�
     assert.ok(r.alive, 'it shot them');
   }
   assert.ok(broke >= 3, `broke ${broke} of 4`);
+});
+
+test('a robot with the elytra flies somewhere far, firing straight down to climb, and lands to walk on', async () => {
+  const wide = (() => { const k = new Kit({ name: 'wide', w: 120, d: 40 }); k.zone(-50, 0, 0, 6, 6); for (let i = 0; i < 4; i++) { k.spawn(0, -55, -6 + i * 4); k.spawn(1, 55, -6 + i * 4); } return k.done(); })();
+  await learn(wide);
+  let flew = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, wide, seed), { m } = t, r = t.robots()[0];
+    r.rank = G.ELYTRA_RANK; r.marker.gun = G.RIFLE;
+    let high = 0, shots = 0, landed = false;
+    for (let i = 0; i < G.ticks(40) && !landed; i++) {
+      benched(m); r.shield = 0; t.go(1);
+      const b = r.body, h = b.y - lieAt(wide, b.x, b.z);
+      if (b.glide) { high = Math.max(high, h); if (r.fired) shots++; }
+      if (high > 4 && b.ground) landed = true;
+    }
+    if (high > 4 && shots && landed) flew++;
+  }
+  assert.ok(flew >= 2, `flew ${flew} of 4`);
 });

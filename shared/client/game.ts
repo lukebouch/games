@@ -16,6 +16,8 @@ export type GameContext = {
   myId: number;
   /** Someone looking on with no part in the match. Nothing they send arrives: show no controls, and a view worth putting on a big screen. */
   spectating: boolean;
+  /** Signed in to the admin page, so the server lets them do what only admins may. */
+  admin: boolean;
   /** Kept up to date: the host can change a `live` setting partway through a match. */
   settings: Settings;
   players: () => readonly Person[];

@@ -7,7 +7,8 @@ import { PaintballMatch, paintball } from './match.ts';
 import { Kit } from './kit.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
-import { byDay, falls, glows, lampsIn, lampOf, shineOf, throughLeaves } from './night.ts';
+import { LEAVES, byDay, falls, glows, lampsIn, lampOf, shineOf, throughLeaves } from './night.ts';
+import { PIECES } from './pieces/index.ts';
 import { plain, visible } from './sight.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -109,4 +110,16 @@ test('the binoculars see warmth through a bush, but not through a wall or a bush
   assert.ok(throughLeaves(w, -10, 1, -8, 10, 1, -8));
   k.box(1, 3, 4, '#b9b4a8', 5, 0, 0);
   assert.ok(!throughLeaves(k.done(), -10, 1, 0, 10, 1, 0));
+});
+
+test('every piece\'s solid foliage, all that sways in the breeze, is in a colour sound and warmth pass through', () => {
+  // Lantern Express's sakura canopies (blossom pink) and tea rows (#3b7d40) sway in colours that aren't in LEAVES, so sound and warmth stop at them as at a wall. Left as Lantern Express has them until that is decided.
+  for (const p of PIECES.filter(p => p.id !== 'sakura' && p.id !== 'tea-rows')) {
+    const values = [{}, ...Object.entries(p.fields).flatMap(([key, f]) => (f.kind === 'number' ? [f.min, f.max] : f.kind === 'choice' ? f.of : []).map(v => ({ [key]: v })))];
+    for (const v of values) {
+      const k = new Kit({ name: p.name, w: 100, d: 100 });
+      try { p.build(k, v); } catch { continue; }
+      for (const b of k.boxes) if (!b.deco && b.breeze) assert.ok(LEAVES.has(b.c.toLowerCase()), `${p.id} sways in ${b.c}, which is not in LEAVES`);
+    }
+  }
 });

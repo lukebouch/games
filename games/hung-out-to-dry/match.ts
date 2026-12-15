@@ -204,8 +204,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
   }
   /** Their wings, against everyone's lines. */
   private cutters(s: Seat) {
-    const { b } = s, a = P.lean(b), c = Math.cos(b.yaw), q = Math.sin(b.yaw), h = P.SPAN / 2, ca = Math.cos(a), sa = Math.sin(a);
-    const wx = c * ca * h, wy = sa * h, wz = -q * ca * h;
+    const { b } = s, h = P.SPAN / 2, [wx, wy, wz] = P.right(b.yaw, b.pitch, P.lean(b)).map(n => n * h);
     for (const o of this.seats.list) {
       if (!this.open(o, s) || Math.hypot(o.b.x - b.x, o.b.y - b.y, o.b.z - b.z) > lengthOf(o.kinds.length) + 30) continue;
       const l = o.hang;
@@ -313,7 +312,7 @@ export class HungOutToDryMatch implements GameMatch<G.View, G.Own, G.Input> {
         return {
           id: s.id, color: s.color, team: s.team, score: s.score, kinds: s.kinds.join(''), life: s.life,
           f: (s.out ? G.IS_OUT : 0) | (s.safe ? G.SAFE : 0) | (on ? G.BOOSTING : 0) | (b.side < 0 ? G.LEFT : 0),
-          p: [round(b.x, 100), round(b.y, 100), round(b.z, 100), round(b.yaw), round(b.pitch), round(b.w, 100), round(b.roll, 100)],
+          p: [round(b.x, 100), round(b.y, 100), round(b.z, 100), round(b.yaw), round(b.pitch), round(b.bank), round(b.roll, 100)],
         };
       }),
       loose: fresh || changed ? this.loose.map(({ by: _, rest: __, ...l }) => tidy(l, 100)) : null,

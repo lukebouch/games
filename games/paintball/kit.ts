@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'rx' | 'ry' | 'rz'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'note' | 'rx' | 'ry' | 'rz'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -26,6 +26,8 @@ type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: n
 type Spot = { x: number; y: number; z: number; yaw?: number };
 /** A point turned about 0, 0 by quarters, clockwise as seen from above. */
 export const spin = (x: number, z: number, turn: number): [number, number] => { for (let i = 0; i < turn; i++) [x, z] = [-z + 0, x]; return [x, z]; };
+/** Repeatable chance from 0 to 1, from whole numbers: a place and, to tell uses apart, a seed. */
+export const hash = (x: number, z: number, s = 0) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 
 /** Cuts holes out of a rectangle, leaving rectangles. */
 export function cut(r: Rect, holes: Rect[]): Rect[] {
@@ -78,12 +80,16 @@ export type KitOptions = {
   /** The two colours of the checkered ground. */
   ground?: [string, string];
   soil?: string; lining?: string; seed?: number;
+  /** The colour of the top of the ground's sides, in the open and not dug below the lie of the land: soil shows only below it. */
+  turf?: string;
   /** What lies beyond the fence. A flat meadow if left out. */
   land?: Surroundings;
 };
 export const FLOOR = 3, RISE = 0.5, RUN = 0.6, STAIR_W = 1.3, STAIR_L = 3;
 /** How long and how deep a base is. */
 export const BASE_L = 9, BASE_W = 5.2;
+/** Where a wide-fronted base's two front doors are centred, either side of the middle, and how wide they are. */
+export const BASE_DOOR = [2.1, 3.1] as const;
 
 export class Kit {
   readonly o: KitOptions;
@@ -535,15 +541,21 @@ export class Kit {
   /** Where everyone comes in without teams, and the way they look. Best out of sight of each other, and clear of the bases and the hill. */
   scatter(l: [x: number, z: number, front: Side][]) { for (const [x, z, front] of l) this.scattered.push({ x, y: this.floor(x, z), z, yaw: yawOf(front) }); }
 
-  /** A side's spawn building, with eight places to come in. It is long across the way it faces, with two doors there and one at each end. Needs level ground. */
-  base(side: 0 | 1, x: number, z: number, front: Side) {
+  /**
+   * A side's spawn building, with eight places to come in. It is long across the way it faces, with two doors there and one at each end. Needs level ground.
+   * `wide` gives it two wide front doors, with no window between, that every spawn stands straight behind.
+   */
+  base(side: 0 | 1, x: number, z: number, front: Side, wide = false) {
     const c = side ? C.blue : C.red, across = front === 'n' || front === 's', [w, d] = across ? [BASE_L, BASE_W] : [BASE_W, BASE_L], ops: Partial<Record<Side, Opening[]>> = {};
-    for (const s of ['n', 's', 'e', 'w'] as const) ops[s] = s === front ? [door(-2.6), win(0, 1.2), door(2.6)] : s === FACING[front] ? [win(-2.4), win(2.4)] : [door()];
+    const face = wide ? [door(-BASE_DOOR[0], BASE_DOOR[1]), door(BASE_DOOR[0], BASE_DOOR[1])] : [door(-2.6), win(0, 1.2), door(2.6)];
+    for (const s of ['n', 's', 'e', 'w'] as const) ops[s] = s === front ? face : s === FACING[front] ? [win(-2.4), win(2.4)] : [door()];
     this.house(x, z, w, d, { ...ops, c: side ? '#a9d2e8' : '#f0b8a0', rc: c, inner: false });
     this.deco(w - 0.8, 0.05, d - 0.8, C.cream, x, 2.96, z);
     for (const i of [-1, 1]) this.lamp(x + (across ? i * 2.4 : 0), 2.7, z + (across ? 0 : i * 2.4), 6);
     const [i, j] = OUT[front];
-    this.deco(across ? 1.6 : 0.06, 0.5, across ? 0.06 : 1.6, c, x + i * (w / 2 + 0.03), 2.4, z + j * (d / 2 + 0.03));
+    // The team's sign over the front, kept between the wide doors' lintels.
+    const sign = wide ? 0.44 : 1.6;
+    this.deco(across ? sign : 0.06, 0.5, across ? 0.06 : sign, c, x + i * (w / 2 + 0.03), 2.4, z + j * (d / 2 + 0.03));
     this.bases.push({ side, x0: x - w / 2 + 0.2, z0: z - d / 2 + 0.2, x1: x + w / 2 - 0.2, z1: z + d / 2 - 0.2, y0: 0, y1: FLOOR });
     for (const a of [-3.1, -1.05, 1.05, 3.1]) for (const b of [-1.05, 1.05]) this.spawn(side, x + (across ? a : b), z + (across ? b : a), yawOf(front));
   }
@@ -575,7 +587,7 @@ export class Kit {
   /** The finished map: fills in roofs, timbers, the fence and what is beyond it. */
   done(): World {
     if (this.forms.length) this.settle();
-    const { name, soil = '#9c7647', palette = SUNNY, land } = this.o;
+    const { name, soil = '#9c7647', turf, palette = SUNNY, land } = this.o;
     if (!this.hill) throw new Error(`${name} has no hill`);
     const { w, d } = this, n = w * d;
     const cap: string[] = new Array(n), soils: string[] = new Array(n);
@@ -615,7 +627,10 @@ export class Kit {
     }
     const clouds = [], far = Math.max(85, w * 0.95);
     for (let i = 0; i < 10; i++) { const a = (i + this.rnd(0, 0.7)) * 0.628; clouds.push({ x: Math.cos(a) * far, y: 26 + this.rnd(0, 12), z: Math.sin(a) * far, k: this.rnd(1.1, 1.7) }); }
-    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
+    // Only under the field's own grass: not under rock, snow or a road painted on it, anything dug, or a roof, nor beside a roof, where it would be a tunnel's wall.
+    const roofed = (c: number) => covered(c) || [c - 1, c + 1, c - w, c + w].some(i => i >= 0 && i < n && Math.abs(i % w - c % w) <= 1 && covered(i));
+    const turfs = turf ? Array.from({ length: n }, (_, c) => this.skin[c] || this.dug[c] || roofed(c) || this.h[c] < (this.lie?.[c] ?? 0) - 1e-6 ? '' : turf) : undefined;
+    return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(turfs ? { turf: turfs } : {}), ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
   }
   /** Rectangles of columns that share a key. */
   private merge(key: (c: number) => string | undefined, put: (x0: number, z0: number, x1: number, z1: number, k: string) => void) {

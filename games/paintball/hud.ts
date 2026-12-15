@@ -26,7 +26,7 @@ const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
 /** `rank` is their match rank, and `next` how far they are to the one after, 0 to 1, or null at the top. `ups` and `picks` as in Own.rank. */
-type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number; next: number | null; ups: G.Ups; picks: number };
+type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number | null; next: number | null; ups: G.Ups; picks: number };
 /** The upgrades they have, short: each by name, with how many if more than one. */
 const owned = (ups: G.Ups) => G.UPGRADES.flatMap((name, i) => (ups[i] ? [ups[i] > 1 ? `${name} ×${ups[i]}` : name] : [])).join(' · ');
 type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
@@ -58,6 +58,7 @@ export type State = {
   safe: boolean;
   /** In an elevator. */
   lift: boolean;
+  coaster: string | null;
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** Which key puts up the guns, while there is a choice and they aren't up. */
@@ -174,7 +175,7 @@ export class Hud {
   private splash = document.createElement('canvas');
   private lines: Line[] = [];
   private feedDirty = true; private noteShown = false;
-  private made = 0; private noteAt = -9;
+  private made = 0; private noteUntil = -9;
   private people: () => readonly Person[];
   private peopleRef: readonly Person[] | null = null;
   private peopleNames = new Map<number, string>();
@@ -202,7 +203,7 @@ export class Hud {
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
-      h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } }), owned(m.ups) && h('small', null, owned(m.ups)), m.picks > 0 && h('b', null, `${m.picks} to pick`)),
+      m.rank !== null && h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } }), owned(m.ups) && h('small', null, owned(m.ups)), m.picks > 0 && h('b', null, `${m.picks} to pick`)),
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
@@ -241,7 +242,7 @@ export class Hud {
   }
   clearFeed() { this.lines = []; this.feedDirty = true; }
   hit(kind: 'out' | 'safe') { this.cross.className = 'pb-cross'; replay(this.cross, kind); }
-  say(s: string, now: number) { this.note.show(s); this.noteAt = now; this.noteShown = true; }
+  say(s: string, now: number, seconds = 1.6) { this.note.show(s); this.noteUntil = now + seconds; this.noteShown = true; }
   /** Paint all over your mask. */
   mask(c: string, seed: number) {
     const cv = this.splash, W = 20, H = Math.max(8, Math.min(20, Math.round(W * (this.root.clientHeight || 9) / (this.root.clientWidth || 16))));
@@ -266,9 +267,9 @@ export class Hud {
     const { v, own, now } = s;
     while (this.lines.length && this.lines[0].x < now) { this.lines.shift(); this.feedDirty = true; }
     if (this.feedDirty) { this.feedDirty = false; this.feed.show(this.lines); }
-    if (this.noteShown && now - this.noteAt > 1.6) { this.noteShown = false; this.note.show(null); }
+    if (this.noteShown && now > this.noteUntil) { this.noteShown = false; this.note.show(null); }
     // Your own per-frame elements.
-    const mine = !s.spectating && s.alive && v.phase !== 'over';
+    const explore = v.mode === G.EXPLORE, mine = !s.spectating && s.alive && v.phase !== 'over';
     show(this.cross, mine && !s.thermal && !!s.aim);
     if (s.aim) {
       const tr = s.aim.x || s.aim.y ? `translate(${s.aim.x.toFixed(1)}px,${s.aim.y.toFixed(1)}px)` : '';
@@ -297,7 +298,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.picks}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.picks}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -305,15 +306,15 @@ export class Hud {
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.score), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show({ left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
+    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
-    this.ask.show(s.change && s.picks > 0 && !s.spectating && v.phase !== 'over' ? `Press ${s.change} to pick an upgrade` : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show(mine && s.coaster ? s.coaster : s.change && s.picks > 0 && !s.spectating && v.phase !== 'over' ? `Press ${s.change} to pick an upgrade` : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: rank.n, ups: s.ups, picks: s.picks, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, ups: s.ups, picks: s.picks, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
-    if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves'; }
+    if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = explore ? 'Paint can’t splat anyone' : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves'; }
     else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
@@ -327,8 +328,8 @@ export class Hud {
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : (own.outside || own.stay !== undefined) && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' && s.pick ? { ...s.pick, ups: s.ups, picks: s.picks } : null);
-    this.board.show(s.scores && v.phase !== 'over' ? this.rows(s) : null);
-    this.end.show(v.phase === 'over' ? this.ending(s, me) : null);
+    this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
+    this.end.show(!explore && v.phase === 'over' ? this.ending(s, me) : null);
   }
   private line(s: State, me: K.PlayerView | undefined): string {
     const { v } = s;

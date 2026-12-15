@@ -1,6 +1,7 @@
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import * as P from './physics.ts';
+import { atGate, carAt, carry } from './coaster.ts';
 import * as Gear from './gear.ts';
 import { Flags } from './flags.ts';
 import { fieldFor, inRing, ringFor, type Ring } from './ring.ts';
@@ -119,6 +120,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   overtime = false;
   /** It started with someone alone and no robots, so there is nothing to forfeit. */
   readonly roam: boolean;
+  readonly exploring: boolean;
   private crew: Crew | null = null;
   /** Everything that happens, for working out afterwards how robots played. */
   private diary: Journal | null = null;
@@ -142,6 +144,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.map = this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
     this.world = fieldFor(world ?? worldOf(this.map), this.settings.mode);
     this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
+    this.exploring = this.settings.mode === G.EXPLORE;
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
     this.night = G.isNight(this.settings);
@@ -251,7 +254,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.phase.is('over')) return;
     this.holders();
     const { people } = this.seats, foes = this.teams ? new Set(this.players.map(q => q.team)).size > 1 : this.players.length > 1;
-    if (!people.length || !foes && !this.roam) this.finish();
+    if (!people.length || !foes && !this.roam && !this.exploring) this.finish();
   }
   watch() { this.full = true; }
 
@@ -259,6 +262,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = this.find(id);
     if (!p || p.away) return;
     if (i.a === 'up') this.pick(p, i.u, i.n);
+    else if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
     else p.inbox.push(i.k, i.t);
   }
 
@@ -270,7 +274,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.outs = past(this.outs); this.used = past(this.used);
     const s = pickSpawn(this.world, p.team, { enemies: on.filter(q => !mate(q) && !this.safe(q)).map(q => q.body), friends: on.filter(q => mate(q) || this.safe(q)).map(q => q.body), outs: this.outs, used: this.used }, this.rnd);
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
-    p.alive = true; p.life++; p.back = 0; p.shield = G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
+    p.alive = true; p.life++; p.back = 0; p.shield = this.exploring ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
     p.marker = P.newMarker(p.marker.gun, p.ups); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
     p.grenades = Math.max(p.grenades, G.LIFE_NADES[p.rank - 1]);
@@ -284,13 +288,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const shots: Flying[] = [];
     this.crew?.tick();
     for (const p of this.players) this.run(p, shots);
-    if (this.phase.is('ready')) { if (up) this.phase.enter('play', G.ticks(this.settings.minutes * 60)); }
+    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(this.settings.minutes * 60)); }
     else if (this.phase.is('play')) this.play(shots, up);
     else if (up && !this.result) this.result = this.headline;
     this.diary?.tick();
   }
   private run(p: Player, shots: Flying[]) {
     const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
+    if (!steps.length && p.alive && p.body.ride && this.phase.is('play')) carry(this.world, p.body, p.body.ride.car, this.ticks);
     for (const { seq, k, t } of steps) {
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; if (!isRobot(p.id)) p.outfit = K.outfitOf(k); }
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
@@ -299,16 +304,15 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item, p.ups);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
-      P.step(this.world, p.body, k, p.marker.gun);
       const loading = p.marker.reload > 0;
-      if (P.trigger(p.marker, k, p.body)) shots.push(this.shoot(p, k, seq));
+      if (P.stepAndTrigger(this.world, p.body, p.marker, k, p.rank, this.ticks)) shots.push(this.shoot(p, k, seq));
       if (p.busy) p.busy--;
       if (k.b & K.USE) this.use(p, k);
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
-  /** Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no base of their own, while their shield lasts. Elimination has no bases, so there it is the first seconds of play, until they fire. */
-  private choosing(p: Player) { return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0 || !!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE)); }
+  /** Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no base of their own, while their shield lasts. Elimination has no bases, so there it is the first seconds of play, until they fire. In Explore, in either base. */
+  private choosing(p: Player) { if (this.exploring) return this.phase.is('ready') || this.phase.is('play') && (!p.alive || !!baseAt(this.world, p.body.x, p.body.y, p.body.z)); return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0 || !!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE)); }
   /** Standing in their own side's base. */
   private home(p: Player) { const { x, y, z } = p.body; return this.teams && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
@@ -352,7 +356,15 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       // Gone too long: this life is over, though nobody splatted them.
       if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.barred = false; p.stay = Math.max(p.stay, G.BASE_LEAST); if (this.ring || this.overtime) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
       if (this.ring && this.outside(p)) continue;
-      this.visit(p);
+      if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
+        const cars = this.world.coaster!, gate = cars[0];
+        const car = cars.findIndex((c, i) => {
+          const at = carAt(c, this.ticks * TICK);
+          return Math.abs(at.x - gate.x) < 1 && Math.abs(at.z - gate.z) < 1 && !this.players.some(q => q.alive && q.body.ride?.car === i);
+        });
+        if (car >= 0) { delete p.body.waiting; carry(this.world, p.body, car, this.ticks); }
+      }
+      if (!this.exploring) this.visit(p);
       p.trail.push({ x: p.body.x, y: p.body.y, z: p.body.z, crouch: p.body.crouch, shield: p.shield > 0 });
       if (p.trail.length > MOST_REWIND + 1) p.trail.shift();
     }
@@ -360,6 +372,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.blow();
     this.guard(shots);
     this.balls.push(...shots);
+    // Explore is a match with no splats and nothing to win: everyone is on everyone's side.
+    if (this.exploring) return;
     for (const p of this.players) if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
     if (this.onHill) this.hold();
     for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; this.earn(p, G.POINTS.cap); }
@@ -410,7 +424,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private decided() { const n = this.standing().size; return n === 0 || n === 1 && !this.roam; }
 
   /** Whether paint of `p`'s does a sentry harm: anyone's but its owner's side's. */
-  private against(p: Player, s: Gear.Sentry) { const o = this.find(s.by); return s.by !== p.id && !(this.teams && o && o.team === p.team); }
+  private against(p: Player, s: Gear.Sentry) { const o = this.find(s.by); return !this.exploring && s.by !== p.id && !(this.teams && o && o.team === p.team); }
   /** A sentry takes `n` hits from `by`, and breaks once it has had all it can take. */
   private dent(s: Gear.Sentry, by: number, n: number) {
     s.hp -= n;
@@ -418,7 +432,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.sentries = this.sentries.filter(o => o !== s);
     this.say({ e: 'wreck', of: s.by, by, at: [K.mm(s.x), K.mm(s.y), K.mm(s.z)] });
   }
-  private foes(p: Player, o: Player) { return o.alive && o !== p && !(this.teams && o.team === p.team); }
+  private foes(p: Player, o: Player) { return !this.exploring && o.alive && o !== p && !(this.teams && o.team === p.team); }
   private guard(shots: Flying[]) {
     for (const s of this.sentries) {
       const p = this.find(s.by)!;
@@ -495,7 +509,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private strike(b: { b: number; by: number; team: number; rewind?: number; sentry?: boolean; /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean } }, p: Player, at: K.Vec, n: K.Vec) {
     const { rewind = REWIND } = b;
     // A shield that only lag shows still counts, as it looked to whoever fired.
-    const mate = this.teams && b.team === p.team, safe = p.shield > 0 || rewind > REWIND && ago(p.trail, rewind)!.shield || this.safe(p, rewind) || mate;
+    const mate = this.exploring || this.teams && b.team === p.team, safe = p.shield > 0 || rewind > REWIND && ago(p.trail, rewind)!.shield || this.safe(p, rewind) || mate;
     const by = b.by;
     this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
     // Robots feel paint that a shield stops too, as people do.
@@ -534,6 +548,20 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.rank = G.rankOf(p.points);
     if (p.rank === was) return;
     if (p.alive) p.grenades = Math.max(p.grenades, G.LIFE_NADES[p.rank - 1]);
+  }
+  /**
+   * An admin, `by`, puts someone at rank `n`, at the points it starts at, with its perks and picks from now on. Going down takes
+   * back the upgrades they no longer have picks for, the last kinds first.
+   */
+  private rankAs(id: number, n: number, by: number) {
+    const p = this.find(id);
+    if (!p || p.rank === n && p.points === G.RANKS[n - 1]) return;
+    p.rank = n; p.points = G.RANKS[n - 1];
+    const ups = [...p.ups];
+    for (let i = ups.length - 1, over = -this.picks(p); i >= 0 && over > 0; i--) { const take = Math.min(ups[i], over); ups[i] -= take; over -= take; }
+    p.ups = ups;
+    if (p.alive) { P.upgrade(p.marker, p.ups); p.grenades = Math.max(p.grenades, G.LIFE_NADES[n - 1]); }
+    this.diary?.ranked(p, n, by);
   }
   /** On teams, their side is behind on score. Without, they have less than half the leader's points. */
   private behind(p: Player) {
@@ -579,7 +607,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.phase.enter('over', G.ticks(G.OVER));
     for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = []; this.sentries = [];
-    const won = this.won = this.winners();
+    const won = this.won = this.exploring ? [] : this.winners();
     this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
     this.diary?.end(this.headline, won);
     endMusic(this.ctx, 'skirmishEnd', { seed: this.map, fanfare: G.OVER });
@@ -601,8 +629,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const players = this.players.map((p): K.PlayerView => {
       const b = p.body;
       let f = p.away ? K.AWAY : 0;
+      if (p.back) f |= K.RESPAWNING;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | p.shine | (p.peers ? K.PEERING : 0);
-      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, outfit: p.outfit, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;

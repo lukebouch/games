@@ -76,11 +76,11 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
     k.deco(1.36, 0.32, 1.36, gold, x, foot + 1.1, z);
     for (const s of [-1, 1]) beam(k, [x, y - 3, z], edge(i, s * width, -0.33), 0.38, 0.38, ivory);
   }
-  const track: Track = { points, times, step };
+  const track: Track = { points, times, step, ...(coaster ? { coaster: true } : {}) };
   // Each circuit starts on a straight heading east. The picture sees the train here too.
   for (let i = 0; i < (coaster ? 6 : 5); i++) {
     const offset = i * (coaster ? 3.35 : 5.4), x = keys[0][0] - offset, y = keys[0][1], z = keys[0][2];
-    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset }, () => {
+    k.moving({ kind: 'train', x, y, z, yaw: 0, track, offset, lit: true }, () => {
       const c = colours[(i * 2) % 8], engine = !coaster && !i, d = coaster ? 2.7 : 2.5;
       const box = (w: number, h: number, depth: number, colour: string, a: number, b: number, v = 0, lit = false) =>
         k.deco(w, h, depth, colour, x + a, y + b, z + v, { glow: lit });
@@ -134,7 +134,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
     for (const t of [-1, 1]) beam(k, [12 * s, 2, t * 5], [0, y, t * 4], 1.4, 1.6, cherry);
   }
   k.deco(3, 3, 10, navy, 0, y - 1.5, 0);
-  k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0 }, () => {
+  k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0, lit: true }, () => {
     const point = (i: number, radius: number, z: number): TrackPoint => [radius * Math.cos(i * tau / n), y + radius * Math.sin(i * tau / n), z];
     for (let i = 0; i < n; i++) {
       const c = colours[i % 8];
@@ -159,7 +159,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
   });
   for (let i = 0; i < n; i++) {
     const angle = i * tau / n, x = r * Math.cos(angle), h = y + r * Math.sin(angle), c = colours[i % 8];
-    k.moving({ kind: 'gondola', x, y: h, z: 0, yaw: 0, r, angle }, () => {
+    k.moving({ kind: 'gondola', x, y: h, z: 0, yaw: 0, r, angle, lit: true }, () => {
       k.deco(0.35, 0.78, 0.35, navy, x, h - 0.78, 0);
       k.deco(3.8, 0.5, 3.7, c, x, h - 1.1, 0);
       k.deco(3.4, 1.4, 3.3, '#66cdea', x, h - 2.5, 0);
@@ -174,7 +174,7 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
   for (const [w, d] of [[18, 8], [15, 14], [9, 18]]) k.off(w, 2, d, '#b63048', 0, 0, 0);
   k.off(4, 7, 4, gold, 0, 2, 0);
   const n = 16;
-  for (const bob of [0, 1, -1]) k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob }, () => {
+  for (const bob of [0, 1, -1]) k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob, lit: true }, () => {
     for (let i = 0; i < n; i++) {
       const a = tau * i / n, c = i % 2 ? cherry : ivory;
       const box = (w: number, h: number, d: number, colour: string, radius: number, y: number, x = 0, lit = false) =>

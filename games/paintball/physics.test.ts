@@ -22,7 +22,9 @@ test('runs at 6 m/s, crouches at 2, and no faster diagonally', () => {
 test('a jump clears 1.15 m but not much more, and steps are climbed without one', () => {
   for (const [h, jump, over] of [[1.15, true, true], [1.25, true, false], [0.55, false, true], [0.6, false, false]] as const) {
     const w = make(k => k.box(4, h, 4, '#fff', 5, 0, 0)), b = P.newBody(0, 0, 0);
-    run(w, b, 80, { fwd: 1, yaw: E, b: jump ? K.JUMP : 0 }, () => { if (b.x > 4 && !over) assert.fail(`got onto ${h}`); });
+    run(w, b, 12, { fwd: 1, yaw: E });
+    run(w, b, 5, { fwd: 1, yaw: E, b: jump ? K.JUMP : 0 });
+    run(w, b, 75, { fwd: 1, yaw: E }, () => { if (b.x > 4 && !over) assert.fail(`got onto ${h}`); });
     if (over) assert.ok(b.x > 3.5, `stopped at ${b.x} by ${h}`);
   }
 });
@@ -43,9 +45,35 @@ test('nobody stands up under something low', () => {
 
 test('walls, trench walls and the edge of the world hold', () => {
   const w = make(k => k.dig(-2, -5, 2, 5, -3)), b = P.newBody(0, -3, 0);
-  run(w, b, 120, { fwd: 1, yaw: E, b: K.JUMP }); close(b.x, 1.7); assert.ok(b.y < 0);
+  run(w, b, 120, { fwd: 1, yaw: E }); close(b.x, 1.7); assert.ok(b.y < 0);
+  run(w, b, 90, { fwd: 1, yaw: E, b: K.JUMP }); assert.ok(b.x > 2 && b.y >= 0);
   const c = P.newBody(5, 0, 5);
   run(w, c, 300, { fwd: 1, yaw: E, b: K.JUMP }); close(c.x, 10 - G.EDGE);
+});
+
+test('holding forward and jump climbs a wall at any pitch', () => {
+  const w = make(k => k.box(4, 5, 4, '#fff', 0, 0, 0));
+  for (const pitch of [-0.6, 0, 0.6]) for (const yaw of [0, E, -E, Math.PI]) {
+    const b = P.newBody(4 * Math.sin(yaw), 0, 4 * Math.cos(yaw));
+    const k = { yaw, fwd: 1, pitch, b: K.JUMP };
+    run(w, b, 50, k);
+    assert.ok(b.climb && b.y > G.JUMP_UP);
+    for (let i = 0; i < 100 && b.y < 5; i++) run(w, b, 1, k);
+    run(w, b, 12, k);
+    run(w, b, 35);
+    assert.ok(b.ground && !b.climb); close(b.y, 5);
+  }
+});
+
+test('wall climbing needs contact, stops on release and respects ceilings', () => {
+  const w = make(k => { k.box(4, 8, 4, '#fff', 4, 0, 0); k.box(4, 1, 4, '#fff', 0, 5, 0); });
+  const k = { yaw: E, fwd: 1, pitch: 0.6, b: K.JUMP };
+  const b = run(w, P.newBody(0, 0, 0), 100, k);
+  close(b.y, 5 - G.TALL); assert.ok(b.climb);
+  run(w, b, 50, { ...k, b: 0 });
+  assert.ok(b.ground && !b.climb); close(b.y, 0);
+  const edge = P.newBody(8, 0, 0);
+  run(w, edge, 100, k, () => assert.ok(!edge.climb));
 });
 
 test('a ladder is climbed by walking at it, held on to, and climbed down', () => {
@@ -64,7 +92,7 @@ test('the Pistol runs faster, and moving loosens its aim less', () => {
   close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01); assert.ok(b.vx > G.RUN);
   const L = G.LOOSE, at = (o: Partial<P.Body>, gun: G.Gun) => P.looseOf({ ...P.newBody(0, 0, 0), ground: true, ...o }, gun, false);
   assert.equal(at({}, G.PISTOL), L.still);
-  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) * G.GUNS[G.PISTOL].tight < at(o, G.RIFLE) * G.GUNS[G.RIFLE].tight);
+  for (const o of [{ vx: 6 }, { ground: false }]) assert.ok(at(o, G.PISTOL) / at({}, G.PISTOL) < at(o, G.RIFLE) / at({}, G.RIFLE));
   assert.ok(G.reachOf(G.PISTOL) < G.reachOf(G.RIFLE) / 2);
 });
 test('the Machine Gun walks slower, fires faster', () => {

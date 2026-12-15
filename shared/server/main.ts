@@ -11,6 +11,7 @@ import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
 import { errorOf, log, who } from './log.ts';
 import { Journals } from './journals.ts';
+import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 
@@ -25,11 +26,20 @@ const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'j
 const build = buildOf();
 /** What a deploy is doing, from what scripts/deploy.sh writes beside the logs. */
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
   process.env.ADMIN_PASSWORD ? {
-    password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
+    apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
     list: () => journals.list(), read: id => journals.read(id), visitor,
+    rooms: () => [...rooms.values()].reverse().map(r => ({
+      code: r.code, game: r.game?.info.id ?? '', phase: r.phase, host: r.host, spectators: r.spectators.size,
+      players: r.players.map(({ id, name, connected }) => ({ id, name, connected })),
+    })),
+    makeHost: (code, id) => {
+      const r = rooms.get(code), done = !!r?.makeHost(id);
+      if (done) log('info', 'room.host', { ...r!.facts(), by: 'admin' });
+      return done;
+    },
   } : undefined, (req, res) => deploys.listen(req, res));
 
 const creator = new Map<Room, string>();
@@ -77,7 +87,7 @@ const SLOW = 16_384, MOST_BUFFERED = 1 << 20;
 const STUCK_MS = 15_000;
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
 wss.on('connection', (ws, req) => {
-  const ip = visitor(req), open = online.get(ip) ?? 0, ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
+  const ip = visitor(req), open = online.get(ip) ?? 0, admin = signedInAs(process.env.ADMIN_PASSWORD, req), ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {
     log('warn', 'refused', { why: text, who: who(ip) });
     ws.on('error', () => ws.terminate());
@@ -213,9 +223,9 @@ wss.on('connection', (ws, req) => {
       const r = room.join(name, token, deliver, slow, m.back === true);
       if (typeof r === 'string') return fail(r);
       const old = sockets.get(r);
-      me = r; sockets.set(me, ws);
+      me = r; sockets.set(me, ws); me.admin = admin;
       old?.close(4001, 'opened in another tab');
-      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build } satisfies ServerMsg));
+      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) {
         const queue = waiting.get(code);
         waiting.delete(code);
@@ -232,6 +242,7 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'answer') room.answer(me, m.id, m.yes);
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
+      else if (m.t === 'fps') room.fps(me, m.match, m);
       else if (m.t === 'input') room.input(me, m.match, m.data);
       else if (m.t === 'cast') {
         const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));

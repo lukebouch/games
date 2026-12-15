@@ -386,7 +386,7 @@ export function tutorial(all: Settings): Tutorial {
         { title: 'Keep your head down', text: 'Press [C] or [Shift] to crouch behind cover. You move slowly.', picture: duck },
       ] },
       { title: 'The field', steps: [
-        { title: 'Climb', text: 'Look up, move forward into a wall or tall object and hold Jump to climb. Keep moving forward to get on top. For ladders, just walk into them. Falls never hurt you.', picture: climb },
+        { title: 'Climb', text: 'Hold forward and Jump against a wall or tall object to climb. Keep moving forward to get on top. For ladders, just walk into them. Falls never hurt you.', picture: climb },
         { title: 'Go underground', text: 'Every field has tunnels. They are a safe way to cross the field, unless someone is waiting at the other end.', picture: under },
       ] },
       ...(G.isNight(s) ? [{ title: 'At night', steps: after }] : []),

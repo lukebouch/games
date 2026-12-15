@@ -5,9 +5,9 @@ import type { AddressInfo } from 'node:net';
 import { web } from '../server/web.ts';
 
 const ID = '2026-12-05T10-20-30-paintball-0123456789abcdef0123';
-async function serve() {
+async function serve(apply: (id: string) => boolean = () => false) {
   const http = await web(new URL('file:///nowhere/'), undefined, () => {}, undefined, {
-    password: 'hunter2', games: [{ id: 'paintball', name: 'Paintball' }, { id: 'chess-club', name: 'Chess Club' }],
+    apply, password: 'hunter2', games: [{ id: 'paintball', name: 'Paintball' }, { id: 'chess-club', name: 'Chess Club' }],
     list: async () => [{ id: ID, game: 'paintball', at: new Date('2026-12-05T10:20:30Z'), bytes: 2048 }],
     read: async id => id === ID ? '{"k":"about"}\n' : null,
     visitor: () => 'someone',
@@ -54,5 +54,21 @@ test('wrong passwords can only be tried so often', async () => {
   try {
     for (let i = 0; i < 10; i++) assert.equal((await signIn('nope')).status, 401);
     assert.equal((await signIn('hunter2')).status, 429);
+  } finally { http.close(); http.closeAllConnections(); }
+});
+
+test('only a signed-in admin can request the waiting deploy', async () => {
+  const calls: string[] = [];
+  const { http, go, signIn } = await serve(id => { calls.push(id); return id === 'abc1234-123'; });
+  try {
+    const post = (cookie: string, id: string) => go('/admin/deploy', { method: 'POST', headers: { cookie, 'x-apply-deploy': id } });
+    assert.deepEqual(await (await go('/admin/deploy')).json(), { allowed: false });
+    assert.equal((await post('', 'abc1234-123')).status, 403);
+    assert.deepEqual(calls, []);
+    const cookie = (await signIn('hunter2')).headers.get('set-cookie')!.split(';')[0];
+    assert.deepEqual(await (await go('/admin/deploy', { headers: { cookie } })).json(), { allowed: true });
+    assert.equal((await post(cookie, 'old')).status, 409);
+    assert.equal((await post(cookie, 'abc1234-123')).status, 202);
+    assert.deepEqual(calls, ['old', 'abc1234-123']);
   } finally { http.close(); http.closeAllConnections(); }
 });

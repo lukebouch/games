@@ -58,6 +58,14 @@ export class DeployFeed {
     this.sent = this.news();
     this.timers.push(setInterval(() => void this.look(), 1000), setInterval(() => this.all(': beat\n\n'), BEAT_MS));
   }
+  // The host polls /status. A later deploy must never inherit an earlier override.
+  forceId?: string;
+  apply(id: string) {
+    const d = shown(this.read, this.now(), this.up);
+    if (d?.phase !== 'waiting' || id !== `${d.commit}-${d.started}`) return false;
+    this.forceId = id;
+    return true;
+  }
   /** What a page is told. */
   news() { return JSON.stringify({ deploy: shown(this.read, this.now(), this.up), build: this.build } satisfies DeployNews); }
   /** Reads the file again if it changed, and tells everyone if what is shown did. */

@@ -9,6 +9,7 @@ import type { Kept } from './journals.ts';
 
 export type Admin = {
   password: string;
+  apply(id: string): boolean;
   /** Each game's id and name, in the order the home page has them. */
   games: { id: string; name: string }[];
   list(): Promise<Kept[]>;
@@ -79,6 +80,14 @@ export function admin(app: FastifyInstance, a: Admin) {
   const nameOf = (id: string) => a.games.find(g => g.id === id)?.name ?? id;
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => done(null, new URLSearchParams(body as string)));
+
+  app.get('/admin/deploy', (req, res) =>
+    res.header('cache-control', 'no-store').send({ allowed: signedIn(req, res) }));
+  app.post('/admin/deploy', (req, res) => {
+    if (!signedIn(req, res)) return res.code(403).send();
+    const id = req.headers['x-apply-deploy'];
+    return res.code(typeof id === 'string' && a.apply(id) ? 202 : 409).send();
+  });
 
   app.get('/admin', async (req, res) => {
     if (!signedIn(req, res)) return html(res, 200, login());

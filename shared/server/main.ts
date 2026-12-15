@@ -25,10 +25,10 @@ const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'j
 const build = buildOf();
 /** What a deploy is doing, from what scripts/deploy.sh writes beside the logs. */
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
-const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
+const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
   process.env.ADMIN_PASSWORD ? {
-    password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
+    apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
     list: () => journals.list(), read: id => journals.read(id), visitor,
   } : undefined, (req, res) => deploys.listen(req, res));
 

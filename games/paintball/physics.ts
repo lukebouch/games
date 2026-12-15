@@ -221,10 +221,17 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
   step(w, b, k, m.gun, rank, tick);
   if (!trigger(m, k, b)) return false;
-  if (rank >= G.ELYTRA_RANK && k.b & K.JUMP && k.pitch < 0 && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
-    // Leave a faster jump alone and allow room to coast to a stop below the sky.
-    const lift = G.GUNS[m.gun].lift, limit = Math.min(G.MAX_RISE * lift, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
-    if (b.vy < limit) b.vy = Math.min(limit, b.vy - Math.sin(k.pitch) * G.SHOT_LIFT * lift);
+  if (rank >= G.ELYTRA_RANK && k.b & K.JUMP && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
+    // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.
+    const kick = G.SHOT_KICK * G.GUNS[m.gun].lift, cp = Math.cos(k.pitch);
+    b.vx += Math.sin(k.yaw) * cp * kick; b.vz += Math.cos(k.yaw) * cp * kick;
+    const up = -Math.sin(k.pitch) * kick;
+    if (up < 0) b.vy += up;
+    else {
+      // Leave a faster jump alone and allow room to coast to a stop below the sky.
+      const limit = Math.min(G.MAX_RISE * G.GUNS[m.gun].lift, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
+      if (b.vy < limit) b.vy = Math.min(limit, b.vy + up);
+    }
   }
   return true;
 }

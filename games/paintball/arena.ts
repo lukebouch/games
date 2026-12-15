@@ -308,7 +308,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const up = !!rank && !!o.rank && o.rank.n > rank;
     if (up && tells && !replaying()) {
       const { n, picks } = o.rank!;
-      const hint = n === G.ELYTRA_RANK ? ' Hold Space in the air to fly where you look, and fire down to rise.' : '';
+      const hint = n === G.ELYTRA_RANK ? ' Hold Space in the air to fly where you look, and fire to push yourself the other way: down to rise, ahead to slow.' : '';
       hud.say(`Rank ${n} · ${G.PERKS[n - 2]}${picks ? ', and an upgrade to pick' : ''}!${hint}`, now, hint ? 4 : undefined);
       tell(S.earn);
     }

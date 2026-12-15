@@ -88,6 +88,8 @@ export type KitOptions = {
 export const FLOOR = 3, RISE = 0.5, RUN = 0.6, STAIR_W = 1.3, STAIR_L = 3;
 /** How long and how deep a base is. */
 export const BASE_L = 9, BASE_W = 5.2;
+/** Where a wide-fronted base's two front doors are centred, either side of the middle, and how wide they are. */
+export const BASE_DOOR = [2.1, 3.1] as const;
 
 export class Kit {
   readonly o: KitOptions;
@@ -539,15 +541,21 @@ export class Kit {
   /** Where everyone comes in without teams, and the way they look. Best out of sight of each other, and clear of the bases and the hill. */
   scatter(l: [x: number, z: number, front: Side][]) { for (const [x, z, front] of l) this.scattered.push({ x, y: this.floor(x, z), z, yaw: yawOf(front) }); }
 
-  /** A side's spawn building, with eight places to come in. It is long across the way it faces, with two doors there and one at each end. Needs level ground. */
-  base(side: 0 | 1, x: number, z: number, front: Side) {
+  /**
+   * A side's spawn building, with eight places to come in. It is long across the way it faces, with two doors there and one at each end. Needs level ground.
+   * `wide` gives it two wide front doors, with no window between, that every spawn stands straight behind.
+   */
+  base(side: 0 | 1, x: number, z: number, front: Side, wide = false) {
     const c = side ? C.blue : C.red, across = front === 'n' || front === 's', [w, d] = across ? [BASE_L, BASE_W] : [BASE_W, BASE_L], ops: Partial<Record<Side, Opening[]>> = {};
-    for (const s of ['n', 's', 'e', 'w'] as const) ops[s] = s === front ? [door(-2.6), win(0, 1.2), door(2.6)] : s === FACING[front] ? [win(-2.4), win(2.4)] : [door()];
+    const face = wide ? [door(-BASE_DOOR[0], BASE_DOOR[1]), door(BASE_DOOR[0], BASE_DOOR[1])] : [door(-2.6), win(0, 1.2), door(2.6)];
+    for (const s of ['n', 's', 'e', 'w'] as const) ops[s] = s === front ? face : s === FACING[front] ? [win(-2.4), win(2.4)] : [door()];
     this.house(x, z, w, d, { ...ops, c: side ? '#a9d2e8' : '#f0b8a0', rc: c, inner: false });
     this.deco(w - 0.8, 0.05, d - 0.8, C.cream, x, 2.96, z);
     for (const i of [-1, 1]) this.lamp(x + (across ? i * 2.4 : 0), 2.7, z + (across ? 0 : i * 2.4), 6);
     const [i, j] = OUT[front];
-    this.deco(across ? 1.6 : 0.06, 0.5, across ? 0.06 : 1.6, c, x + i * (w / 2 + 0.03), 2.4, z + j * (d / 2 + 0.03));
+    // The team's sign over the front, kept between the wide doors' lintels.
+    const sign = wide ? 0.44 : 1.6;
+    this.deco(across ? sign : 0.06, 0.5, across ? 0.06 : sign, c, x + i * (w / 2 + 0.03), 2.4, z + j * (d / 2 + 0.03));
     this.bases.push({ side, x0: x - w / 2 + 0.2, z0: z - d / 2 + 0.2, x1: x + w / 2 - 0.2, z1: z + d / 2 - 0.2, y0: 0, y1: FLOOR });
     for (const a of [-3.1, -1.05, 1.05, 3.1]) for (const b of [-1.05, 1.05]) this.spawn(side, x + (across ? a : b), z + (across ? b : a), yawOf(front));
   }

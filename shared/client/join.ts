@@ -48,6 +48,7 @@ export function joinScreen(s: Session) {
   const back = comingBack();
   if (back && CODE.test(back.code)) {
     startAudio(); // silent until something is pressed
+    s.restarting = !!back.restarted; // still on the way back in
     s.enter({ ...back, name: back.spectating ? undefined : back.name });
   }
 }

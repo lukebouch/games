@@ -38,6 +38,11 @@ body.pad :focus{outline:3px solid var(--go);outline-offset:3px}
 .built{font-size:.75rem;color:var(--sub)}.built:empty,body[data-screen=game] #built,#lobbybuilt{display:none}
 #built{position:fixed;left:calc(.6rem + env(safe-area-inset-left));bottom:calc(.4rem + env(safe-area-inset-bottom));z-index:1;pointer-events:none}
 @media(max-width:860px){[data-screen=lobby] #built{display:none}#lobbybuilt:not(:empty){display:block;background:var(--soft);padding:0 1rem calc(.8rem + env(safe-area-inset-bottom))}}
+/* While the server restarts for an update, over everything, until this page is back in its room (update.tsx). */
+#restart:empty{display:none}#restart{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:1.5rem;background:color-mix(in srgb,var(--bg) 92%,#0000);color:var(--text);backdrop-filter:blur(6px)}
+#restart .loading{max-width:28rem}#restart p{font-weight:400;color:var(--sub, currentColor)}
+#restart i{width:2.4rem;height:2.4rem;border-radius:50%;border:4px solid color-mix(in srgb,currentColor 20%,#0000);border-top-color:currentColor;animation:restarting .9s linear infinite}@keyframes restarting{to{rotate:1turn}}
+@media(prefers-reduced-motion:reduce){#restart i{animation-duration:3s}}
 #update:empty{display:none}#update{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1rem;padding:.5rem 1rem;background:var(--go);color:var(--go-ink);font-weight:700;text-align:center}#update button{padding:.25em .9em}#update :focus-visible,body.pad #update :focus{outline-color:var(--go-ink)}#update kbd{font:inherit}body:not(.pad) #update kbd{display:none}
 
 .tiles{display:flex;gap:.6rem;position:relative;width:max-content}

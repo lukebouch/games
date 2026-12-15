@@ -16,13 +16,14 @@ export function stale(mine: string, theirs: string, screen: string | undefined, 
 const TRIED = 'reloaded', BACK = 'rejoin';
 /** The build last reloaded for, or null if that can't be remembered. */
 export function tried() { try { return sessionStorage.getItem(TRIED) ?? ''; } catch { return null; } }
-/** Reloads, and comes back into the same room. */
-export function reload(to: { code: string; spectating: boolean; name: string }, build: string) {
+type Back = { code: string; spectating: boolean; name: string; restarted?: boolean };
+/** Reloads, and comes back into the same room. `restarted` is that the server restarted meanwhile, as for an update. */
+export function reload(to: Back, build: string) {
   try { sessionStorage.setItem(BACK, JSON.stringify(to)); sessionStorage.setItem(TRIED, build); } catch { /* private mode: the join screen has the code */ }
   location.reload();
 }
 /** Where this page was before it reloaded itself. Only told once. */
-export function comingBack(): { code: string; spectating: boolean; name: string } | null {
+export function comingBack(): Back | null {
   try {
     const raw = sessionStorage.getItem(BACK);
     sessionStorage.removeItem(BACK);

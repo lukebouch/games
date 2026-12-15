@@ -6,8 +6,8 @@ import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, liveOf, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
-import { Update, act } from './update.tsx';
-import { drawDeploy, followDeploys } from './deploy.tsx';
+import { Restarting, Update, act, updated as reloadUpdated } from './update.tsx';
+import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
 import { benched, crowd, hostName, inGame, moved } from './facts.ts';
@@ -45,7 +45,7 @@ const now = () => performance.now() / 1000;
 const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + (import.meta.env.DEV ? '/ws' : '')),
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
-  clock: { reset: A.resetClock, sample: A.clockSample },
+  clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of));
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
@@ -55,7 +55,9 @@ reportTo(() => s.connected, m => s.send(m));
 const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 /** Back on a new connection, as the same player in the same room: until its first word, the game on screen may carry on. */
 let again = false;
-function entered(back: boolean) {
+function entered(back: boolean, restarted: boolean) {
+  // Back after an update: a newer page comes back in instead of this one.
+  if (restarted && reloadUpdated(s)) return;
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
   if (!s.spectating) { if (back) voice.again(); else voice.entered(s.code, s.name); }
@@ -139,6 +141,7 @@ const put = (id: string, what: ComponentChild) => render(what, $(id));
 function draw() {
   const { room } = s;
   text($('error'), s.error); text($('notice'), s.notice);
+  put('restart', <Restarting s={s} />);
   awake();
   if (s.isTv && !s.code) put('pair', <Pair s={s} />);
   // Back from a reconnect, what was there stays until the first word of the room.

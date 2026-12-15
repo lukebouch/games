@@ -31,7 +31,7 @@ function Apply({ id }: { id: string }) {
   }, []);
   if (!allowed) return null;
   async function apply() {
-    if (!confirm('Apply this update now? Restarting Bonus Room will disconnect everyone and end all active games.')) return;
+    if (!confirm('Apply this update now? Bonus Room will restart: matches in progress end, and everyone comes back into their room by themselves once it’s back.')) return;
     setPending(true);
     const response = await fetch('/admin/deploy', { method: 'POST', headers: { 'X-Apply-Deploy': id } }).catch(() => null);
     if (response?.status === 202) return;
@@ -56,6 +56,8 @@ function Strip({ news, now }: { news: DeployNews; now: number }) {
 }
 
 let news: DeployNews = { deploy: null, build: '' };
+/** An update is going live now, so the server is about to restart, or is. */
+export const swapping = () => news.deploy?.phase === 'swapping';
 /** Also whenever the page draws, as whether it is in a room changes what it shows. */
 export const drawDeploy = () => render(<Strip news={news} now={Date.now()} />, $('deploy'));
 

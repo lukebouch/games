@@ -13,6 +13,8 @@ export type Ports = {
   /** What a TV remembers: the key that keeps its code its own, and the code. */
   tv: { key: () => string; get: () => string; set: (code: string) => void };
   clock: { reset: () => void; sample: (sent: number, server: number) => void };
+  /** An update is being applied now, so a connection lost is the server restarting. */
+  updating?: () => boolean;
 };
 /** What the page does about it. `changed` comes last, whenever there is something new to draw. */
 export type Hooks = {
@@ -21,7 +23,7 @@ export type Hooks = {
    * In a room or waiting for one, the first time or again. `again` is the same room as the same player or spectator, on a
    * new connection: a game on screen may carry on, if it can.
    */
-  entered: (again: boolean) => void;
+  entered: (again: boolean, restarted: boolean) => void;
   room: (now: RoomView, was: RoomView | null) => void;
   view: (view: unknown, own: unknown) => void;
   news: (text: string) => void;
@@ -35,6 +37,10 @@ export type Hooks = {
   left: () => void;
 };
 const TRIES = 12, OTHER_TAB = 4001;
+/** What the server closes with as it stops to restart, as when an update is applied. */
+export const RESTART = 1012;
+/** While it restarts, the server is tried every 2 seconds for as long as it keeps rooms for those away: see RESTORED_GRACE. */
+const RESTART_TRIES = 85, RESTART_MS = 2000;
 /**
  * Seconds. The server is asked something once a second (see `sync`), and anything it says is an answer. Unanswered for
  * WEAK the connection is shown as weak; for DEAD it is given up on and another tried, as a browser may not notice for
@@ -70,6 +76,8 @@ export class Session {
   ping = 0;
   /** It has been a while since the server last said anything. */
   weak = false;
+  /** The server is restarting, or has just, and this page is on its way back into its room. */
+  restarting = false;
   private token = '';
   /** When the server was asked something that is still unanswered, or 0. Opening a connection counts. */
   private asked = 0;
@@ -149,7 +157,7 @@ export class Session {
   }
   /** A TV only stops showing the room, and shows its code again. */
   leave() { this.send({ t: 'leave' }); if (!this.isTv) this.exit(''); }
-  complain(error: string) { this.error = error; this.hooks.changed(); }
+  complain(error: string) { this.error = error; if (error) this.restarting = false; this.hooks.changed(); }
   tell(notice: string) { this.notice = notice; this.hooks.changed(); }
   sync() { if (this.joined) this.ping1(); }
   private ping1() {
@@ -194,11 +202,12 @@ export class Session {
     this.ports.clock.reset();
     const here = this.link.mark();
     for (let i = 0; i < 8; i++) this.ports.later(() => { if (here()) this.sync(); }, i * 120);
-    this.joined = true; this.waiting = waiting; this.tries = 0; this.room = null; this.code = code;
+    const restarted = this.restarting;
+    this.joined = true; this.waiting = waiting; this.tries = 0; this.room = null; this.code = code; this.restarting = false;
     if (this.spectating) this.id = SPECTATOR;
     this.error = ''; this.notice = notice;
     this.status = waiting ? 'Nobody is using this code right now. The room will show up here as soon as someone creates it.' : '';
-    this.hooks.entered(again); this.hooks.changed();
+    this.hooks.entered(again, restarted); this.hooks.changed();
   }
   private update(room: RoomView) {
     const was = this.room;
@@ -216,6 +225,16 @@ export class Session {
     const tv = this.isTv;
     if (!this.joined && !tv) return this.complain(this.error || "Can't reach the server. Try again.");
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
+    // Once it is restarting, every try that fails is too, until it is back.
+    if (code === RESTART || this.ports.updating?.()) this.restarting = true;
+    if (this.restarting && !tv) {
+      if (++this.tries > RESTART_TRIES) return this.exit('Bonus Room took too long to come back. Join your room again.');
+      this.weak = false; this.asked = 0;
+      this.hooks.adrift(); this.hooks.changed();
+      const here = this.link.mark();
+      this.ports.later(() => { if (this.joined && here()) this.connect(); }, RESTART_MS);
+      return;
+    }
     if (++this.tries > TRIES && !tv) return this.exit('Lost the connection.');
     this.notice = this.status = tv && !this.joined ? 'Can’t reach the server. Trying again…' : 'Reconnecting…';
     this.weak = false; this.asked = 0; // nothing is waited for on a connection that has gone
@@ -226,7 +245,7 @@ export class Session {
   }
   private exit(error: string) {
     this.link.drop();
-    this.joined = this.waiting = this.weak = false; this.room = null; this.error = error; this.ping = 0;
+    this.joined = this.waiting = this.weak = this.restarting = false; this.room = null; this.error = error; this.ping = 0;
     this.hooks.left(); this.hooks.changed();
   }
 }

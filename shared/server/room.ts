@@ -58,6 +58,14 @@ class Sent {
   }
 }
 
+/** What a room keeps through a restart of the server: who is in it, the host, and the game and settings chosen. Never a match. */
+export type SavedRoom = {
+  code: string; host: number; nextId: number; game: string; settings: Record<string, Settings>;
+  players: { id: number; name: string; color: number; token: string; trusted?: boolean }[];
+};
+/** Seconds a restored room waits for its players to come back, which is longer than a refresh: the swap itself takes a while. */
+export const RESTORED_GRACE = 180;
+
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
   players: Player[] = [];
@@ -91,6 +99,30 @@ export class Room {
   private journal: string | null = null;
   constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => '') {
     this.code = code; this.games = games; this.log = log; this.keep = keep; this.music = new Music(now); this.music.cue('lobby');
+  }
+
+  /** What it keeps through a restart. A match on now is lost: the room comes back to the game's setup. */
+  save(): SavedRoom {
+    return {
+      code: this.code, host: this.host, nextId: this.nextId, game: this.game?.info.id ?? '', settings: Object.fromEntries(this.saved),
+      players: this.players.filter(p => p.gone !== Infinity).map(({ id, name, color, token, trusted }) => ({ id, name, color, token, ...(trusted && { trusted }) })),
+    };
+  }
+  /** Back from what `save` kept, with everyone away until they reconnect, for longer than usual. Settings are checked again, as the games may have changed. */
+  static restore(saved: SavedRoom, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => ''): Room {
+    const r = new Room(saved.code, games, now, log, keep);
+    for (const [id, picks] of Object.entries(saved.settings ?? {})) {
+      const g = games.find(g => g.info.id === id);
+      if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
+    }
+    r.game = games.find(g => g.info.id === saved.game) ?? null;
+    if (r.game && !r.saved.has(r.game.info.id)) r.saved.set(r.game.info.id, defaultsOf(r.game.info.settings));
+    r.phase = r.game ? 'setup' : 'pick';
+    r.players = saved.players.slice(0, MAX_PLAYERS).map(p => ({ id: p.id, name: p.name, color: p.color, token: p.token, trusted: p.trusted, send: null, connected: false, gone: 15 - RESTORED_GRACE }));
+    r.nextId = Math.max(saved.nextId, ...r.players.map(p => p.id + 1));
+    r.host = saved.host;
+    r.empty = 60 - RESTORED_GRACE;
+    return r;
   }
 
   /** What is written down with anything that happens in it. Never anyone's name. */

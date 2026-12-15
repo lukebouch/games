@@ -11,7 +11,7 @@ import { buildOf } from '../server/web.ts';
 import { Views } from '../client/views.ts';
 
 /** The real server, with rooms that can be made to break: BAD on every tick, BYE when someone leaves. */
-async function serve() {
+async function serve(logs = mkdtempSync(path(tmpdir(), 'logs-'))) {
   const s = createServer().listen(0, '127.0.0.1');
   await once(s, 'listening');
   const { port } = s.address() as AddressInfo;
@@ -22,14 +22,13 @@ async function serve() {
       const real = Room.prototype[on];
       Room.prototype[on] = function (...a) { if (this.code === code) throw new Error('rigged'); return real.apply(this, a); };
     }`;
-  const logs = mkdtempSync(path(tmpdir(), 'logs-'));
   const child = spawn(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(rig), new URL('../server/main.ts', import.meta.url).pathname],
     { env: { ...process.env, PORT: String(port), LOG_DIR: logs }, stdio: ['ignore', 'pipe', 'ignore'] });
   await Promise.race([once(child.stdout!, 'data'), once(child, 'exit').then(() => { throw new Error('server did not start'); })]);
   child.stdout!.resume();
   /** Everything it has written down so far. */
   const logged = () => readdirSync(logs).flatMap(f => readFileSync(path(logs, f), 'utf8').trimEnd().split('\n')).map(l => JSON.parse(l));
-  return { child, port, logged };
+  return { child, port, logged, logs };
 }
 /** Sends one message and returns the first thing that comes back and how to watch the socket. */
 async function say(port: number, msg: object) {
@@ -312,4 +311,22 @@ test('someone the host has not let into the call is introduced to nobody, and no
     for (const ws of opened) ws.terminate();
     child.kill();
   }
+});
+
+test('stopped for an update, it tells everyone it is restarting, and the next server has their rooms', { timeout: 20_000 }, async () => {
+  const first = await serve();
+  const ann = await say(first.port, { ...join('Ann', 'UPD'), token: 'ann-key' });
+  assert.equal(ann.reply.t, 'joined');
+  const exited = once(first.child, 'exit');
+  first.child.kill('SIGTERM');
+  assert.equal(await ann.closed, 1012);
+  assert.deepEqual(await exited, [0, null]);
+  const next = await serve(first.logs);
+  try {
+    // Coming back as before, on a new connection, is to the same seat in the same room.
+    const back = await say(next.port, { ...join('Ann', 'UPD'), token: 'ann-key', back: true });
+    assert.deepEqual([back.reply.t, back.reply.id, back.reply.created], ['joined', ann.reply.id, false]);
+    back.ws.close();
+    assert.ok(next.logged().some(l => l.restored === 1));
+  } finally { next.child.kill(); }
 });

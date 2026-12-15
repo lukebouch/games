@@ -28,7 +28,7 @@ function page() {
     tv: { key: () => 'k', get: () => kept.get('tv') ?? '', set: c => { kept.set('tv', c); } },
     clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
   }, {
-    changed: () => log.push('changed'), entered: again => log.push(again ? 'entered again' : 'entered'), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
+    changed: () => log.push('changed'), entered: (again, restarted) => log.push((again ? 'entered again' : 'entered') + (restarted ? ' restarted' : '')), room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
     view: (v, own) => log.push(`view ${v} ${own}`), news: t => log.push(`news ${t}`), call: c => log.push(`call ${c}`), nocall: (r, w) => log.push(`nocall ${r} ${w}`), signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`), adrift: () => log.push('adrift'), left: () => log.push('left'),
   });
   const sock = () => socks.at(-1)!;
@@ -178,6 +178,25 @@ test('it gives up after twelve tries, counted afresh once one works', () => {
   assert.deepEqual([p.s.joined, p.s.error, p.s.room], [false, 'Lost the connection.', null]);
   const n = p.socks.length; p.wait();
   assert.equal(p.socks.length, n);
+});
+test('the server restarting is waited out, every 2 seconds, for longer than a lost connection, and coming back says so', () => {
+  const p = inRoom();
+  p.sock().dies(1012);
+  assert.ok(p.s.restarting);
+  const n = p.socks.length;
+  p.wait(1000);
+  assert.equal(p.socks.length, n, 'not at once: it has only just gone');
+  for (let i = 0; i < 40; i++) { p.wait(); p.sock().dies(); } // still down, and nothing says why
+  assert.deepEqual([p.s.joined, p.s.restarting], [true, true]);
+  p.wait(); p.take();
+  p.sock().opens(); p.sock().hears({ t: 'joined', id: 1, code: 'ABC', token: 'key', created: false, build: 'new' });
+  assert.deepEqual([p.s.restarting, p.take().includes('entered again restarted')], [false, true]);
+});
+test('a server that never comes back from restarting is given up on in the end', () => {
+  const p = inRoom();
+  p.sock().dies(1012);
+  for (let i = 0; i < 85; i++) { p.wait(); p.sock().dies(); }
+  assert.deepEqual([p.s.joined, p.s.restarting, p.s.error], [false, false, 'Bonus Room took too long to come back. Join your room again.']);
 });
 test('another tab, and leaving, both end it for good', () => {
   const p = inRoom();

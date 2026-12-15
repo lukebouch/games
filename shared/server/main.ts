@@ -14,6 +14,7 @@ import { Journals } from './journals.ts';
 import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
+import { keepRooms, takeRooms } from './restart.ts';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
@@ -25,6 +26,13 @@ const rooms = new Map<string, Room>();
 const journals = new Journals(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'journals') : undefined, e => log('error', 'journal.failed', errorOf(e)));
 const build = buildOf();
 /** What a deploy is doing, from what scripts/deploy.sh writes beside the logs. */
+/** Where the rooms open when the server stops are kept for the next one, which opens them again. */
+const kept = process.env.LOG_DIR ? join(process.env.LOG_DIR, 'rooms.json') : undefined;
+const playable = () => games.filter(g => !OFF.includes(g.info.id));
+if (kept) for (const saved of takeRooms(kept)) {
+  try { rooms.set(saved.code, Room.restore(saved, playable(), undefined, log, (game, text) => journals.keep(game, text))); }
+  catch (e) { log('error', 'room.restore.failed', { room: saved.code, ...errorOf(e) }); }
+}
 const deploys = new DeployFeed(process.env.LOG_DIR ? join(process.env.LOG_DIR, 'deploy.json') : undefined, build);
 const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.size, forceId: deploys.forceId }), e => log('error', 'http.failed', errorOf(e)), id => journals.read(id),
   // The admin page is there only with a password to sign in with.
@@ -213,7 +221,7 @@ wss.on('connection', (ws, req) => {
         if ([...creator.values()].filter(v => v === ip).length >= LIMITS.openRoomsPerIp) return no('Your network has too many open rooms. Close one, or wait a minute.');
         if (!creates.take(ip)) return no('Too many new rooms. Try again in a few minutes.');
         code ||= newCode();
-        const made = new Room(code, games.filter(g => !OFF.includes(g.info.id)), undefined, log, (game, text) => journals.keep(game, text));
+        const made = new Room(code, playable(), undefined, log, (game, text) => journals.keep(game, text));
         rooms.set(code, made); creator.set(made, ip);
         created = true;
         log('info', 'room.open', { room: code, who: who(ip), rooms: rooms.size });
@@ -270,8 +278,26 @@ setInterval(() => {
     }
 }, 4);
 
+// Docker stops it this way, as when an update is applied. Its rooms are kept for the server that comes next, and every
+// browser is told the server is restarting (1012), so it waits for it to be back and then comes back into its room.
+let stopping = false;
+process.on('SIGTERM', () => {
+  if (stopping) return;
+  stopping = true;
+  if (kept) try {
+    const open = [...rooms.values()].map(r => r.save()).filter(r => r.players.length);
+    keepRooms(kept, open);
+    log('info', 'rooms.kept', { rooms: open.length });
+  } catch (e) { log('error', 'rooms.keep.failed', errorOf(e)); }
+  for (const ws of wss.clients) ws.close(1012, 'restarting');
+  deploys.stop();
+  // A moment for the closes to go out.
+  setTimeout(() => process.exit(0), 500);
+  http.close(() => process.exit(0));
+});
+
 http.listen(port, () => {
-  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD });
+  log('info', 'server.start', { port, build, logs: process.env.LOG_DIR ?? null, admin: !!process.env.ADMIN_PASSWORD, ...(rooms.size && { restored: rooms.size }) });
   if (!process.stdout.isTTY) return;
   console.log(`Games: http://localhost:${port}`);
   for (const a of Object.values(networkInterfaces()).flat()) if (a?.family === 'IPv4' && !a.internal) console.log(`  on network: http://${a.address}:${port}`);

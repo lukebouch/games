@@ -48,6 +48,31 @@ test('walls, trench walls and the edge of the world hold', () => {
   run(w, c, 300, { fwd: 1, yaw: E, b: K.JUMP }); close(c.x, 10 - G.EDGE);
 });
 
+test('looking up and holding jump against a wall climbs onto its top', () => {
+  const w = make(k => k.box(4, 5, 4, '#fff', 0, 0, 0));
+  for (const yaw of [0, E, -E, Math.PI]) {
+    const b = P.newBody(4 * Math.sin(yaw), 0, 4 * Math.cos(yaw));
+    const k = { yaw, fwd: 1, pitch: 0.6, b: K.JUMP };
+    run(w, b, 50, k);
+    assert.ok(b.climb && b.y > G.JUMP_UP);
+    for (let i = 0; i < 100 && b.y < 5; i++) run(w, b, 1, k);
+    run(w, b, 12, k);
+    run(w, b, 35);
+    assert.ok(b.ground && !b.climb); close(b.y, 5);
+  }
+});
+
+test('wall climbing needs contact, stops on release and respects ceilings', () => {
+  const w = make(k => { k.box(4, 8, 4, '#fff', 4, 0, 0); k.box(4, 1, 4, '#fff', 0, 5, 0); });
+  const k = { yaw: E, fwd: 1, pitch: 0.6, b: K.JUMP };
+  const b = run(w, P.newBody(0, 0, 0), 100, k);
+  close(b.y, 5 - G.TALL); assert.ok(b.climb);
+  run(w, b, 50, { ...k, b: 0 });
+  assert.ok(b.ground && !b.climb); close(b.y, 0);
+  const edge = P.newBody(8, 0, 0);
+  run(w, edge, 100, k, () => assert.ok(!edge.climb));
+});
+
 test('a ladder is climbed by walking at it, held on to, and climbed down', () => {
   const w = make(k => { k.box(4, 4, 4, '#fff', 4, 0, 0); k.ladder(2, 0, 0, 4, 'w'); }), b = P.newBody(0, 0, 0);
   run(w, b, 50, { fwd: 1, yaw: E }); assert.ok(b.climb && b.y > 1 && b.y < 3);

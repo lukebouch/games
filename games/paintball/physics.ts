@@ -99,6 +99,13 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE): voi
   if (Math.abs(b.x) > ex) { b.x = Math.sign(b.x) * ex; b.vx = 0; }
   if (Math.abs(b.z) > ez) { b.z = Math.sign(b.z) * ez; b.vz = 0; }
 
+  // Probe the solid face after sliding, so neither the map limit nor a base's invisible boundary gives a foothold.
+  if (!lift && !l && !b.crouch && (k.b & K.JUMP) && fwd > 0.3 && k.pitch > 0.3) {
+    const againstX = -s * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h);
+    const againstZ = -c * dz > 0.15 && !fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h);
+    if (againstX || againstZ) { b.climb = true; b.vy = G.CLIMB; }
+  }
+
   const dy = b.vy * TICK, got = move(w, b, 1, dy, h);
   b.y += got;
   b.ground = dy < 0 && got !== dy;

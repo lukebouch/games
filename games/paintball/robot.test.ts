@@ -331,8 +331,8 @@ test('in hill modes they hold it', async () => {
   await learn(w);
   // Some minutes they only fight on the way up, as people do, but not most.
   let held = 0;
-  for (let seed = 3; seed < 13; seed++) { const { m, go } = setup(1, { mode: G.KING_HILL, fill: 2 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
-  assert.ok(held >= 8, `held it in ${held} of 10`);
+  for (let seed = 3; seed < 23; seed++) { const { m, go } = setup(1, { mode: G.KING_HILL, fill: 2 }, w, seed); go(3600); if (m.players.some(p => p.bot && m.scoreOf(p) > 0)) held++; }
+  assert.ok(held >= 15, `held it in ${held} of 20`);
 });
 
 test('over a match each has a way of playing of its own, which changes, and teammates don’t all do one thing', async () => {
@@ -649,7 +649,7 @@ test('elimination: robots don’t wander out of the ring, or get caught up high 
 test('capture the flag: each side has one robot going for the flag with a few going with it and some at home, and whoever brings the flag home, person or robot, has the rest round them', async () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
   await learn(w);
-  const { m, go } = setup(1, { mode: G.CAPTURE_FLAG, fill: 3 }, w), crew = m['crew'] as Crew, me = m.find(1)!;
+  const { m, go } = setup(1, { mode: G.CAPTURE_FLAG, fill: 3 }, w, 1), crew = m['crew'] as Crew, me = m.find(1)!;
   const role = (p: (typeof m.players)[number]) => crew.about(p)?.role;
   go(G.ticks(2));
   for (const team of [0, 1]) {

@@ -114,6 +114,8 @@ export class Robot {
   private trace: Trace | null = null;
   // The fight: ticks since they saw this foe, before they may fire, and frozen; which way they think the foe is going; where the aim was going and how fast.
   private seen = 0; private react = 0; private hesitate = 0;
+  /** Balls still to put beside a person just taken on rather than on them, and how many metres to which side: paint landing close is their warning. */
+  private warn = 0; private wide = 0;
   private ev = { x: 0, z: 0 }; private ty = 0; private tp = 0; private tvy = 0; private tvp = 0;
   private burst = 0; private rest = 0;
   /** Ticks the one they are on has been out of sight, and who they last lost and how long they had been on them. */
@@ -391,13 +393,18 @@ export class Robot {
     // Lost a moment ago and back, they carry on where they were, aim and all.
     const back = this.lost?.id === o.id && m.ticks - this.lost.at < G.ticks(AGAIN) ? this.lost : null;
     this.foe = o.id; this.gone = 0; this.lost = null;
-    if (!back) this.burst = this.seg = 0;
+    if (!back) { this.burst = this.seg = 0; this.warn = 0; }
     // Someone just lost and seen again is no surprise: they carry on much as they were. Someone who just shot them is half expected.
     const known = tr?.id === o.id && this.c.m.ticks - tr.at < G.ticks(2);
     if (known && !tr.felt) { this.seen = Math.max(G.ticks(0.3), back?.seen ?? 0); this.react = this.hesitate = 0; }
     else {
       this.seen = 0;
-      this.react = known ? 0 : G.ticks(s.notice * this.r(0.1, 0.4));
+      // A person needs a moment to react to being seen too, so they wait about as long again as noticing took before firing at one.
+      const person = !isRobot(o.id);
+      this.react = known ? 0 : G.ticks(s.notice * (person ? this.r(0.5, 1) : this.r(0.1, 0.4)));
+      // And the first ball or two at a person go close by, not on them: paint landing near is the warning a person gets that they have been seen.
+      this.warn = person && !known ? 1 + (this.chance(0.5) ? 1 : 0) : 0;
+      this.wide = (this.chance(0.5) ? 1 : -1) * this.r(1, 1.8);
       this.hesitate = !known && this.chance(0.1 + 0.45 * t.jumpy * (1 - t.bold)) ? G.ticks(this.r(0.1, 0.45)) : 0;
       // They don't yet know which way someone is going.
       this.ev = { x: o.body.vx * this.r(0, 0.6), z: o.body.vz * this.r(0, 0.6) };
@@ -549,10 +556,14 @@ export class Robot {
     const gun = G.GUNS[p.marker.gun], sn = p.marker.gun === G.SNIPER;
     const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / (gun.speed * G.more(p.marker.ups, G.SPEED_UP)), lead = fly * s.lead;
     const ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    // A person can't see where a robot's eyes are, only where its gun goes, so on one the aim comes on more as theirs would.
+    const person = !isRobot(foe.id);
     if (this.seen === 1) {
       this.tvy = this.tvp = 0;
       // The first shots are usually off, often past where they meant, and walked on after.
       h.ex += (Math.sign(spin(ty - h.yaw)) || 1) * s.wild * this.r(0.3, 1.8) * (1.3 - t.steady); h.ey += s.wild * this.r(-0.6, 0.6);
+      // Having looked their way while making them out is having a look, not the gun on them: from there it still has to be brought on.
+      if (person && Math.abs(spin(ty - h.yaw)) < 0.15) { h.ex += (this.chance(0.5) ? 1 : -1) * this.r(0.15, 0.35); h.ey += this.r(-0.08, 0.08); }
     } else { this.tvy += (spin(ty - this.ty) * 60 - this.tvy) * 0.3; this.tvp += ((tp - this.tp) * 60 - this.tvp) * 0.3; }
     this.ty = ty; this.tp = tp;
     // Better the longer they have been on someone; worse on the move, just turned, or shaken.
@@ -576,15 +587,16 @@ export class Robot {
     const mate = m.teams ? inTheWay(c.mates(p), p, foe) : undefined;
     if (mate) { const want = across(b, h.yaw, mate.body) > 0 ? -1 : 1; if (Math.sign(this.side) !== want) { this.side = want; this.seg = G.ticks(0.4); } }
     const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && !mate && !short && this.rest < G.ticks(0.3) && this.plant;
-    const k = this.footwork(p, foe, d, sn, aiming), follow = tracked * (0.7 + 0.3 * t.steady);
-    h.move(ty + h.ex, tp + h.ey, this.tvy * follow, this.tvp * follow);
+    const k = this.footwork(p, foe, d, sn, aiming), follow = (person ? tracked * tracked : tracked) * (0.7 + 0.3 * t.steady);
+    const miss = this.warn ? Math.atan2(this.wide, Math.max(1, d)) : 0;
+    h.move(ty + miss + h.ex, tp + h.ey, this.tvy * follow, this.tvp * follow);
     const zoom = aiming && (sn || d > 18 && t.patient > 0.4);
     let buttons = zoom ? K.ZOOM : 0;
     if (can) {
       if (this.rest > 0) this.rest--;
       else {
         // On, as far as they can tell: tappers wait for it, sprayers don't, and the eager go as it swings on. A Sniper shot is a considered one, still and settled.
-        const ey = spin(ty + h.ex - h.yaw), ep = tp + h.ey - h.pitch;
+        const ey = spin(ty + miss + h.ex - h.yaw), ep = tp + h.ey - h.pitch;
         const on = sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
         // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
@@ -592,6 +604,7 @@ export class Robot {
         if (ready && !mate && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
           if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
+          if (!p.marker.cool && this.warn) this.warn--;
           if (!p.marker.cool && !--this.burst) {
             this.rest = sn ? G.ticks(this.r(0.1, 0.7) * (1.5 - t.patient)) : G.ticks(this.r(...s.rest));
             // Patient, careful ones now and then get behind something between bursts, to come back out.

@@ -40,28 +40,29 @@ export class FrameTimes {
   private render = 0;
   private gpu = 0;
   private timed = 0;
+  private spent = 0;
   /** `most` frames are kept for the percentiles; any past that still count towards the rest. */
   constructor(most = 4096) { this.times = new Float32Array(most); this.sorted = new Float32Array(most); }
   /** `interval` is ms since the frame before; `sim` and `render` ms of main-thread work on this one. */
   frame(interval: number, sim: number, render: number) {
     if (this.n < this.times.length) this.times[this.n++] = interval;
     if (interval > 50) this.slow++;
-    this.frames++; this.sim += sim; this.render += render;
+    this.frames++; this.sim += sim; this.render += render; this.spent += interval;
   }
   /** How long the graphics card took over one frame, whenever that comes back. */
   gpuTime(ms: number) { this.gpu += ms; this.timed++; }
   /** What the window held, then starts another. Null if no frame was drawn. */
-  take(): { p: [number, number, number]; slow: number; cpu: [number, number]; gpu?: number } | null {
+  take(): { p: [number, number, number]; slow: number; cpu: [number, number]; gpu?: number; fps: number } | null {
     const { n, frames } = this;
     if (!frames) { this.reset(); return null; }
     const s = this.sorted.subarray(0, n);
     s.set(this.times.subarray(0, n)); s.sort();
     const at = (q: number) => round(s[Math.min(n - 1, Math.max(0, Math.ceil(q * n) - 1))]);
-    const out = { p: [at(0.5), at(0.95), at(0.99)] as [number, number, number], slow: this.slow, cpu: [round(this.sim / frames), round(this.render / frames)] as [number, number], ...(this.timed && { gpu: round(this.gpu / this.timed) }) };
+    const out = { p: [at(0.5), at(0.95), at(0.99)] as [number, number, number], slow: this.slow, cpu: [round(this.sim / frames), round(this.render / frames)] as [number, number], ...(this.timed && { gpu: round(this.gpu / this.timed) }), fps: this.spent > 0 ? Math.round(frames * 1000 / this.spent) : 0 };
     this.reset();
     return out;
   }
-  reset() { this.n = this.frames = this.slow = this.sim = this.render = this.gpu = this.timed = 0; }
+  reset() { this.n = this.frames = this.slow = this.sim = this.render = this.gpu = this.timed = this.spent = 0; }
 }
 const round = (ms: number) => Math.round(ms * 10) / 10;
 

@@ -26,7 +26,7 @@ import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type Box, type World } from './world.ts';
-import { TICK, type Tune } from '../../shared/protocol.ts';
+import { BENCH_PARTS, TICK, type Bench, type Tune } from '../../shared/protocol.ts';
 import * as probe from '../../shared/client/probe.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -50,6 +50,8 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
 const SOUND: Record<G.Gun, S.Sound> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
+/** Seconds a benchmark settles for before it measures, and that each of its stretches takes. */
+const BENCH_SETTLE = 1, BENCH_PART = 4;
 /** Render switches an admin turns off with a button, and what each is called. */
 const OFF_SWITCHES = [['noShadows', 'Shadows'], ['noWater', 'Water'], ['noRobots', 'Robots']] as const;
 /** How far off the binoculars feel someone's warmth just out of view. */
@@ -87,7 +89,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const field = new Field(canvas);
   // For the match's journal: what this browser draws on and how it copes, where.
   signal.addEventListener('abort', probe.attach({
-    gl: field.context, stats: () => field.stats(), quality: () => field.drawing, lighting: () => field.lighting,
+    gl: field.context, stats: out => field.stats(out), quality: () => field.drawing, lighting: () => field.lighting,
     at: () => { const alive = !spectating && !!ahead.me && !dead, p = alive ? me : cam; return [p.x, p.y, p.z, cam.yaw, cam.pitch]; },
   }));
   const zone = (cls: string, label: string, s = '') => { const e = el('div', 'pb-touch ' + cls, s); e.ariaLabel = label; return e; };
@@ -131,6 +133,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
           value: saver ? 'Low' : quality, disabled: saver, title: saver ? 'Battery saver uses low lighting' : 'Auto adjusts lighting to keep play smooth',
           onChange: (e: Event) => { field.lighting = (e.currentTarget as HTMLSelectElement).value as Lighting; lighting.set(field.lighting); cover(); },
         }, LIGHTING.map(value => h('option', { value }, value)))),
+        h('button', { class: 'pb-bench', title: 'Flies the camera over this map on a fixed path for about 40 seconds and sends how smoothly each part drew, to help find what makes it slow', onClick: () => startBench() }, 'Run a benchmark'),
         h('label', { class: 'tick', title: 'Fewer frames and pixels, in every game on this device' }, h('input', { type: 'checkbox', checked: saver, onChange: (e: Event) => { save((e.currentTarget as HTMLInputElement).checked); cover(); } }), 'Battery saver'),
         h('div', { class: 'pb-keys' },
           h('h3', null, 'Controls'),
@@ -176,7 +179,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   input.night = night;
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
-    const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
+    const on = playing() && !input.active && !input.picking && !flight, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
     menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, quality: field.lighting, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
       ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null,
@@ -649,7 +652,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function frame(now: number, dt: number) {
     if (document.body.dataset.phase !== 'match') { if (input.locked) input.unlock(); }
     if (!spectating) {
-      const playNow = playing(), onNow = playNow && !input.active && !input.picking;
+      const playNow = playing(), onNow = playNow && !input.active && !input.picking && !flight;
       if (onNow || onNow !== lastCoverOn || playNow !== lastCoverPlaying || soundedSens !== input.prefs.sens || shownView !== input.prefs.view) {
         lastCoverOn = onNow; lastCoverPlaying = playNow;
         cover();
@@ -661,6 +664,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     move(now, dt);
     discover();
     camera(now, dt);
+    if (flight) flyBench();
     audio.follow();
     // Battery saver spares these, as it spares every other sound: it saves on drawing.
     ambience?.tick(dt, cam, night, field.clock, voice);
@@ -678,6 +682,57 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     overlay(now, w, h);
   }
   let lostShown = false;
+
+  // ---- benchmark ----
+  /**
+   * A fixed flight over the map, the same for everyone, for comparing what it costs where: a second to settle, then BENCH_PARTS
+   * stretches of BENCH_PART seconds, the first 6 circling the map high up looking in at its middle, the rest a low pass across it,
+   * 6 m over whatever is below. Each stretch's frame times go to the match's journal.
+   */
+  let flight: { start: number; part: number; parts: Bench[]; r: number; ground: Float32Array } | null = null;
+  function startBench() {
+    const w = world;
+    if (!w || spectating || flight) return;
+    const r = Math.max(w.w, w.d) * 0.4, ground = new Float32Array(65), top = w.ceiling + 5;
+    for (let i = 0; i < ground.length; i++) { const hit = cast(w, -r + 2 * r * i / 64, top, 0, 0, -1, 0, top + 40); ground[i] = hit ? top - hit.dist : 0; }
+    flight = { start: performance.now() / 1000, part: -1, parts: [], r, ground };
+    input.stand(); cover();
+    hud.say('Benchmark: hands off for 40 seconds', flight.start, 3);
+  }
+  /** Where the flight is at `u`, 0 to 1 of the way, into `at`. */
+  const flown = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  function flightAt(u: number) {
+    const f = flight!, at = flown;
+    if (u < 0.6) {
+      const a = u / 0.6 * Math.PI * 2;
+      at.x = Math.sin(a) * f.r; at.z = Math.cos(a) * f.r; at.y = 30;
+      at.yaw = Math.atan2(at.x, at.z); at.pitch = -Math.atan2(at.y - 2, f.r);
+    } else {
+      const v = (u - 0.6) / 0.4, g = v * 64, i = Math.min(63, Math.floor(g));
+      at.x = -f.r + 2 * f.r * v; at.z = 0; at.y = mix(f.ground[i], f.ground[i + 1], g - i) + 6;
+      at.yaw = -Math.PI / 2; at.pitch = -0.1;
+    }
+    return at;
+  }
+  function flyBench() {
+    const f = flight!, t = performance.now() / 1000 - f.start - BENCH_SETTLE, u = Math.max(0, t) / (BENCH_PARTS * BENCH_PART), part = t < 0 ? -1 : Math.floor(u * BENCH_PARTS);
+    if (part !== f.part) {
+      if (f.part >= 0) { const mid = flightAt((f.part + 0.5) / BENCH_PARTS), b = probe.benchTake(mid.x, mid.z); if (b) f.parts.push(b); }
+      f.part = part;
+      if (part >= BENCH_PARTS) {
+        probe.benchEnd(); flight = null;
+        if (f.parts.length) ctx.bench(world!.name.slice(0, 40), f.parts);
+        hud.say(f.parts.length ? 'Benchmark done and sent. Thanks!' : 'The benchmark drew nothing to send.', performance.now() / 1000, 3);
+        cover();
+        return;
+      }
+      if (part >= 0) probe.benchPart();
+    }
+    const at = flightAt(Math.min(1, u));
+    cam.x = at.x; cam.y = at.y; cam.z = at.z; cam.yaw = at.yaw; cam.pitch = at.pitch;
+    field.cam.position.set(at.x, at.y, at.z); field.cam.rotation.set(at.pitch, at.yaw, 0);
+  }
+  signal.addEventListener('abort', () => { if (flight) probe.benchEnd(); flight = null; });
   /** Bells marked in the level, and whether one has already been found this match. */
   let bells: Box[] = [], found = false;
   function discover() {

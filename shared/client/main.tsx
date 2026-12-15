@@ -184,7 +184,8 @@ if (onTv()) {
   joinScreen(s);
 }
 
-let counter: { code: string; match: number; frames: FrameCounter; device: boolean } | undefined;
+/** `device` is whether what it draws on was sent this match; `reports` how many FPS reports went before. */
+let counter: { code: string; match: number; frames: FrameCounter; device: boolean; reports: number } | undefined;
 document.addEventListener('visibilitychange', () => { counter = undefined; });
 function reportFrames(ms: number) {
   const room = s.room;
@@ -195,15 +196,16 @@ function reportFrames(ms: number) {
   const match = room.matches;
   if (!counter || counter.code !== s.code || counter.match !== match) {
     // Sent again after the page was hidden or reloaded. The server keeps the first each match.
-    counter = { code: s.code, match, frames: new FrameCounter(ms), device: false };
+    counter = { code: s.code, match, frames: new FrameCounter(ms), device: false, reports: 0 };
     probe.restart();
     return;
   }
   const rates = counter.frames.frame(ms);
   if (!rates) return;
   s.send({ t: 'fps', match, ...rates, ...probe.detail() });
+  // Once the refresh rate can be guessed, or after half a minute without.
   const device = !counter.device && probe.device(saving());
-  if (device) { counter.device = true; s.send({ t: 'device', match, ...device }); }
+  if (device && (device.hz || ++counter.reports >= 6)) { counter.device = true; s.send({ t: 'device', match, ...device }); }
 }
 
 /** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */

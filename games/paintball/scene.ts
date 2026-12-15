@@ -1390,9 +1390,9 @@ export class Field {
   get stage() { return this.scene; }
   /** For shared/client/probe.ts: the context, what the last frame drew, and the lighting and pixel ratio it drew at. */
   get context() { return this.gl.getContext(); }
-  stats(): [number, number, number, number, number] {
+  stats(out: number[]) {
     const { render, memory, programs } = this.gl.info;
-    return [render.calls, render.triangles, programs?.length ?? 0, memory.geometries, memory.textures];
+    out[0] = render.calls; out[1] = render.triangles; out[2] = programs?.length ?? 0; out[3] = memory.geometries; out[4] = memory.textures;
   }
   get drawing(): [string, number] { return [this.quality.level, this.ratio]; }
   dispose() {

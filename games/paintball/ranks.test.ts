@@ -70,10 +70,6 @@ test('rank 2 flies where it looks from a double tap of jump until it lands, shot
   const { m, put, go, splat } = setup();
   const p = put(1, 10, 0);
   const down = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
-  p.body.y = 5; p.body.ground = false;
-  go({ 1: down }, 10);
-  const plain = p.body.vy;
-
   p.points = G.RANKS[1] - G.POINTS.splat;
   splat(1, 2);
   put(1, 10, 0);
@@ -89,8 +85,8 @@ test('rank 2 flies where it looks from a double tap of jump until it lands, shot
   assert.ok(!p.body.glide);
   p.body.y = 14; p.body.vy = 0;
   go({ 1: {} }); go({ 1: { b: K.JUMP, pitch: -0.3 } }, 60);
-  // Diving a little turns the fall into speed toward where they look, and falls slower than without the elytra.
-  assert.ok(p.body.z < -1.5 && p.body.vy > plain && p.body.vy < 0 && p.body.y > 5, JSON.stringify(p.body));
+  // Diving a little turns the fall into speed toward where they look, and falls slower than a second without the elytra.
+  assert.ok(p.body.z < -1.5 && p.body.vy > -G.GRAVITY && p.body.vy < 0 && p.body.y > 5, JSON.stringify(p.body));
   // Pulling up trades speed for height.
   p.body.vz = -15;
   go({ 1: { b: K.JUMP, pitch: 0.8 } }, 12);
@@ -111,20 +107,59 @@ test('rank 2 flies where it looks from a double tap of jump until it lands, shot
   go({ 1: {} });
   assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9);
   go({ 1: { b: K.JUMP } }); go({ 1: {} }); go({ 1: { b: K.JUMP } }, G.FIRE_TICKS);
+  // Facing down while going fast would dive, so come to a stop first.
+  p.body.vx = p.body.vz = 0;
 
   const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };
   ahead.snap(m.world, own, true);
-  const ammo = p.marker.ammo, y = p.body.y;
+  const ammo = p.marker.ammo, before = p.body.vy;
   for (let i = 0; i <= G.FIRE_TICKS; i++) {
     go({ 1: down });
     ahead.tick(m.world, down, true, 1);
     assert.equal(ahead.me!.vy, p.body.vy);
-    if (!i) assert.ok(p.body.vy > 0);
+    if (!i) assert.ok(p.body.vy > before + G.SHOT_KICK / 2);
   }
   assert.equal(p.marker.ammo, ammo - 2);
-  assert.ok(p.body.y > y && p.body.vy > 0);
   ahead.snap(m.world, own, true);
   assert.deepEqual([ahead.me!.y, ahead.me!.vy], [p.body.y, p.body.vy]);
+});
+
+/** A body flown from high in an open sky, and how it goes for `secs` seconds of `k` with `gun`. */
+function flight(gun: G.Gun = G.RIFLE) {
+  const k = new Kit({ name: 't', w: 1000, d: 1000 });
+  k.zone(0, 0, 20, 6, 6);
+  const w = { ...k.done(), ceiling: 1000 }, b = P.newBody(0, 0, 400), mk = P.newMarker(gun);
+  b.y = 200; b.ground = false; b.glide = true;
+  return { b, go: (k: Partial<K.Control>, secs: number) => { for (let i = 0; i < secs * 60; i++) P.stepAndTrigger(w, b, mk, { ...K.IDLE, ...k }, G.ELYTRA_RANK); } };
+}
+const deg = Math.PI / 180;
+
+test('flying level keeps most of the speed a dive built', () => {
+  const { b, go } = flight();
+  go({ pitch: -30 * deg }, 3);
+  const fast = -b.vz;
+  go({ pitch: 0 }, 2);
+  assert.ok(-b.vz > 0.9 * fast && b.vy > -3, JSON.stringify(b));
+});
+
+test('firing ahead and down at 45° against a dive soon leaves them sinking almost straight down', () => {
+  const { b, go } = flight();
+  go({ pitch: -30 * deg }, 3);
+  go({ pitch: -45 * deg, b: K.FIRE }, 3);
+  go({ pitch: -45 * deg, b: K.FIRE }, 1);
+  assert.ok(Math.abs(b.vz) < 3 && b.vy < -4, JSON.stringify(b));
+});
+
+test('a single shot straight down sends them five times as high with the Sniper as with the Machine Gun', () => {
+  const high = (g: G.Gun) => {
+    const { b, go } = flight(g), y = b.y;
+    let top = y;
+    go({ pitch: -K.MAX_PITCH, b: K.FIRE }, 1 / 60);
+    for (let i = 0; i < 120; i++) { go({ pitch: -K.MAX_PITCH }, 1 / 60); top = Math.max(top, b.y); }
+    return top - y;
+  };
+  const ratio = high(G.SNIPER) / high(G.MACHINE);
+  assert.ok(ratio > 4.8 && ratio < 5.3, String(ratio));
 });
 
 test('a downward shot while flying lifts most with the Sniper', () => {

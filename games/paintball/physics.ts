@@ -146,21 +146,25 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
 
 
 /**
- * Elytra flight, a tick at a time. Facing level holds them up best. Falling is turned into speed along where they
- * look, looking up trades that speed back for height, and the way they are going turns toward where they look.
+ * Elytra flight, a tick at a time, as a wing facing where they look. Gravity pulls as on foot. Moving forward through
+ * the air, the wing turns their way toward where they look and keeps most of the speed, so a dive builds speed, a
+ * climb spends it, and it carries through turns. Pushed backward, by recoil say, the wing stalls and only holds them
+ * up flat, so firing ahead and down against a dive leaves them sinking rather than flying.
  */
 function fly(b: Body, k: K.Control) {
   const cp = Math.cos(k.pitch), sp = Math.sin(k.pitch), lx = -Math.sin(k.yaw), lz = -Math.cos(k.yaw);
-  // Rates are per fortieth of a second, so `r` of those make a tick.
-  const r = TICK * 40, hs = Math.hypot(b.vx, b.vz), hold = cp * cp;
-  b.vy -= G.GLIDE_PULL * (1 - G.GLIDE_HOLD * hold) * TICK;
-  if (b.vy < 0) { const d = -b.vy * 0.1 * hold * r; b.vy += d; b.vx += lx * d; b.vz += lz * d; }
-  if (sp > 0) { const d = hs * sp * 0.04 * r; b.vy += d * 3.2; b.vx -= lx * d; b.vz -= lz * d; }
-  const turn = 1 - 0.9 ** r;
-  b.vx += (lx * hs - b.vx) * turn; b.vz += (lz * hs - b.vz) * turn;
-  b.vx *= 0.99 ** r; b.vy *= 0.98 ** r; b.vz *= 0.99 ** r;
-  const v = Math.hypot(b.vx, b.vy, b.vz);
-  if (v > G.GLIDE_TOP) { const f = G.GLIDE_TOP / v; b.vx *= f; b.vy *= f; b.vz *= f; }
+  b.vy -= G.GRAVITY * TICK;
+  // Ahead `f`, the wing's up `u` and across it `s`, which are square to each other.
+  const fx = lx * cp, fz = lz * cp, ux = -sp * lx, uz = -sp * lz, sx = lz, sz = -lx;
+  let a = b.vx * fx + b.vy * sp + b.vz * fz;
+  const n = b.vx * ux + b.vy * cp + b.vz * uz, c = b.vx * sx + b.vz * sz, v = Math.hypot(b.vx, b.vy, b.vz);
+  const grip = 1 + G.GLIDE_GRIP * v * TICK, n2 = n / grip, c2 = c / grip;
+  if (a > 0) a = Math.sqrt(a * a + G.GLIDE_KEEP * (n * n - n2 * n2 + c * c - c2 * c2));
+  else a /= 1 + G.GLIDE_STALL * v * TICK;
+  const drag = 1 / (1 + G.GLIDE_DRAG * v * TICK);
+  b.vx = (a * fx + n2 * ux + c2 * sx) * drag; b.vy = (a * sp + n2 * cp) * drag; b.vz = (a * fz + n2 * uz + c2 * sz) * drag;
+  const w = Math.hypot(b.vx, b.vy, b.vz);
+  if (w > G.GLIDE_TOP) { const f = G.GLIDE_TOP / w; b.vx *= f; b.vy *= f; b.vz *= f; }
 }
 
 /** Puts a body that is in a base it is kept out of just outside its walls, at the nearest place there is room to stand. */

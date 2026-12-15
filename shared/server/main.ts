@@ -243,6 +243,9 @@ wss.on('connection', (ws, req) => {
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
       else if (m.t === 'fps') room.fps(me, m.match, m);
+      else if (m.t === 'device') { const { t: _, match, ...info } = m; room.device(me, match, info, ua); } // fingerprint-ish: the journal only, never the log
+      else if (m.t === 'tune') room.tune(me, m.id, m.o);
+      else if (m.t === 'bench') room.bench(me, m.match, m.map, m.parts);
       else if (m.t === 'input') room.input(me, m.match, m.data);
       else if (m.t === 'cast') {
         const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));

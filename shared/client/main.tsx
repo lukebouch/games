@@ -35,6 +35,7 @@ import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
+import * as probe from './probe.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
 catchAll();
@@ -44,7 +45,7 @@ const s = new Session({
   open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + (import.meta.env.DEV ? '/ws' : '')),
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample },
-}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
+}, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), tune: (match, o) => probe.setTune(`${s.code}/${match}`, o), adrift: () => play.banner('Reconnecting…'), left });
 const play = new Play(s, roster, draw, of => voice.hearing(of));
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
@@ -74,6 +75,8 @@ function entered(back: boolean) {
   blur();
 }
 function update(room: RoomView, was: RoomView | null) {
+  // An admin's render switches hold for the match they were set in.
+  probe.inMatch(room.phase === 'match' ? `${s.code}/${room.matches}` : '');
   if (was && room.players.some(p => !was.players.some(q => q.id === p.id))) A.effect(A.joinSound, room.clock);
   // Before the music, which isn't fetched where it is turned off.
   // The game's levels while it is played; the lobby's from its result screen on.
@@ -181,7 +184,7 @@ if (onTv()) {
   joinScreen(s);
 }
 
-let counter: { code: string; match: number; frames: FrameCounter } | undefined;
+let counter: { code: string; match: number; frames: FrameCounter; device: boolean } | undefined;
 document.addEventListener('visibilitychange', () => { counter = undefined; });
 function reportFrames(ms: number) {
   const room = s.room;
@@ -191,11 +194,16 @@ function reportFrames(ms: number) {
   }
   const match = room.matches;
   if (!counter || counter.code !== s.code || counter.match !== match) {
-    counter = { code: s.code, match, frames: new FrameCounter(ms) };
+    // Sent again after the page was hidden or reloaded. The server keeps the first each match.
+    counter = { code: s.code, match, frames: new FrameCounter(ms), device: false };
+    probe.restart();
     return;
   }
   const rates = counter.frames.frame(ms);
-  if (rates) s.send({ t: 'fps', match, ...rates });
+  if (!rates) return;
+  s.send({ t: 'fps', match, ...rates, ...probe.detail() });
+  const device = !counter.device && probe.device(saving());
+  if (device) { counter.device = true; s.send({ t: 'device', match, ...device }); }
 }
 
 /** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */
@@ -205,7 +213,7 @@ const menus = contain(), pictures = contain();
 function frame(ms: number) {
   requestAnimationFrame(frame); // first, so that nothing below can be the end of them
   if (saving() && ms - last < SAVING && ms >= last) return;
-  const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
+  const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000)), interval = Math.max(0, ms - last), busy = performance.now();
   last = ms; owed += dt;
   countFrame(ms);
   reportFrames(ms);
@@ -214,6 +222,7 @@ function frame(ms: number) {
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.
   for (; owed >= TICK; owed -= TICK) if (s.room?.phase === 'match' && s.joined) play.tick();
   play.frame(now(), dt, owed / TICK);
+  probe.frame(interval, performance.now() - busy);
 }
 requestAnimationFrame(frame);
 setInterval(() => s.sync(), 2000);

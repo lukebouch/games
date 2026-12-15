@@ -82,13 +82,62 @@ export type ServerMsg =
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room
   | { t: 'cast'; text: string } // how showing the room on a TV went
   | { t: 'call'; call: number } // they are in the voice call
+  | { t: 'tune'; match: number; o: Tune } // an admin set render switches for them in that match
   | { t: 'nocall'; refused: boolean; wait: number } // not let in: the host said no, or they asked again too soon. They can ask again in `wait` seconds
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
   | { t: 'error'; text: string };
 export type FrameRates = { min: number; max: number; avg: number };
+/**
+ * Render switches an admin can set for one player during a match, to see which changes their frame rate (see `tune`).
+ * Each left out is as normal. `ratio` caps the pixel ratio; `far` the camera's draw distance in metres.
+ */
+export type Tune = { noShadows?: true; ratio?: number; noWater?: true; far?: number; noRobots?: true };
+/** What draws, over the frames since the last report. Times are ms per frame. Every field may be left out, as by a game without them. */
+export type FrameDetail = {
+  /** 50th, 95th and 99th percentile of the time between frames. */
+  p?: [number, number, number];
+  /** Frames that took over 50 ms. */
+  slow?: number;
+  /** Main-thread CPU, average per frame: [simulation and updates, render submission]. */
+  cpu?: [number, number];
+  /** The graphics card's time per frame, averaged over the frames it could be timed for. Left out when it can't be. */
+  gpu?: number;
+  /** Long tasks since the last report: [how many, total ms]. */
+  lt?: [number, number];
+  /** The renderer, on the last frame: [draw calls, triangles, programs, geometries, textures]. */
+  r?: [number, number, number, number, number];
+  /** Lighting level and pixel ratio the game's Quality is drawing at. */
+  q?: [string, number];
+  /** Where they are and look: x, y, z, yaw, pitch. */
+  at?: [number, number, number, number, number];
+  /** Switches set for them by an admin, if any are. */
+  o?: Tune;
+};
+/**
+ * One stretch of a benchmark flythrough, compact to travel: average FPS, p95 frame ms, frames over 50 ms, CPU ms per frame
+ * [simulation, render], GPU ms per frame (-1 when it can't be timed), draw calls and triangles at most, and the camera's x and z halfway.
+ */
+export type Bench = [fps: number, p95: number, slow: number, sim: number, render: number, gpu: number, calls: number, triangles: number, x: number, z: number];
+/** Stretches a benchmark is split into at most. */
+export const BENCH_PARTS = 10;
+/** What this browser draws on, sent once each match. Fingerprint-ish, so it goes only in the match's journal. */
+export type DeviceInfo = {
+  /** Unmasked GPU vendor and renderer, or the masked ones without WEBGL_debug_renderer_info. */
+  vendor: string; renderer: string;
+  /** WebGL 1 or 2, its largest texture, and whether the GPU's time can be measured. */
+  gl: number; tex: number; timer: boolean;
+  cores?: number; memory?: number; charging?: boolean;
+  /** Drawing buffer, CSS screen size, device pixel ratio, and an estimate of the refresh rate from the fastest frames seen. */
+  buffer: [number, number]; screen: [number, number]; dpr: number; hz: number;
+  /** The lighting they chose, and whether battery saver is on. */
+  lighting: string; saver: boolean;
+};
 
 export type ClientMsg =
-  | ({ t: 'fps'; match: number } & FrameRates)
+  | ({ t: 'fps'; match: number } & FrameRates & FrameDetail)
+  | ({ t: 'device'; match: number } & DeviceInfo)
+  | { t: 'tune'; id: number; o: Tune } // admin: render switches for someone in the match, replacing any set before
+  | { t: 'bench'; match: number; map: string; parts: Bench[] } // a benchmark flythrough's results, for the match's journal
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
   | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any

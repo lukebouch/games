@@ -26,7 +26,8 @@ import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type Box, type World } from './world.ts';
-import { TICK } from '../../shared/protocol.ts';
+import { TICK, type Tune } from '../../shared/protocol.ts';
+import * as probe from '../../shared/client/probe.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
 import { Outdated } from '../../shared/client/load.ts';
@@ -49,6 +50,8 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
 const SOUND: Record<G.Gun, S.Sound> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle };
+/** Render switches an admin turns off with a button, and what each is called. */
+const OFF_SWITCHES = [['noShadows', 'Shadows'], ['noWater', 'Water'], ['noRobots', 'Robots']] as const;
 /** How far off the binoculars feel someone's warmth just out of view. */
 const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
@@ -82,6 +85,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
+  // For the match's journal: what this browser draws on and how it copes, where.
+  signal.addEventListener('abort', probe.attach({
+    gl: field.context, stats: () => field.stats(), quality: () => field.drawing, lighting: () => field.lighting,
+    at: () => { const alive = !spectating && !!ahead.me && !dead, p = alive ? me : cam; return [p.x, p.y, p.z, cam.yaw, cam.pitch]; },
+  }));
   const zone = (cls: string, label: string, s = '') => { const e = el('div', 'pb-touch ' + cls, s); e.ariaLabel = label; return e; };
   const zones = { look: zone('look', 'Look around'), move: zone('move', 'Move'), fire: zone('fire', 'Fire', 'Fire'), jump: zone('jump', 'Jump', 'Jump'), duck: zone('duck', 'Crouch', 'Crouch'), reload: zone('reload', 'Reload', 'Reload'), shoot: zone('shoot', 'Fire', 'Fire'), zoom: zone('zoom', 'Zoom', 'Zoom') };
   const box = el('div', 'pb-box', canvas);
@@ -105,8 +113,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
     h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
   /** `ranks` is everyone in the match and their rank, for an admin to change. */
-  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; quality: Lighting; saver: boolean; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
-  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team, ranks }) => [
+  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; quality: Lighting; saver: boolean; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null; tunes: { id: number; name: string; c: string; o: Tune }[] | null };
+  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team, ranks, tunes }) => [
     h('header', null,
       h('h2', null, 'Paintball'),
       exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
@@ -131,7 +139,17 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         h('h3', null, 'Admin · Ranks'),
         ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
           h('span', { style: { '--c': r.c } }, r.name),
-          G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => ctx.send({ a: 'rank', id: r.id, n: i + 1 }) }, String(i + 1))))))),
+          G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => ctx.send({ a: 'rank', id: r.id, n: i + 1 }) }, String(i + 1)))))),
+      tunes && h('section', { class: 'pb-admin' },
+        h('h3', null, 'Admin · Performance'),
+        h('p', null, 'Switches for one player’s screen, this match. Their FPS reports in the journal say which were on.'),
+        tunes.map(r => h('div', { key: r.id, class: 'pb-rank pb-tune' },
+          h('span', { style: { '--c': r.c } }, r.name),
+          OFF_SWITCHES.map(([k, name]) => h('button', { key: k, class: r.o[k] ? 'on' : '', 'aria-pressed': !!r.o[k], title: `${name} off`, onClick: () => retune(r.id, { [k]: r.o[k] ? undefined : true }) }, name)),
+          h('select', { title: 'Pixel ratio cap', value: String(r.o.ratio ?? ''), onChange: (e: Event) => retune(r.id, { ratio: +(e.currentTarget as HTMLSelectElement).value || undefined }) },
+            ['', '1.5', '1', '0.75', '0.5'].map(v => h('option', { value: v }, v ? `${v}×` : 'Pixels'))),
+          h('select', { title: 'Draw distance cap', value: String(r.o.far ?? ''), onChange: (e: Event) => retune(r.id, { far: +(e.currentTarget as HTMLSelectElement).value || undefined }) },
+            ['', '400', '200', '100'].map(v => h('option', { value: v }, v ? `${v} m` : 'Distance'))))))),
     h('footer', null,
       h('span', null, [pick !== null && G.GUNS[pick].name, G.OUTFIT_NAMES[p.outfit]].filter(Boolean).join(' · ')),
       h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
@@ -146,6 +164,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
   /** Picks a gun upgrade, as the next of theirs, so a second click before the server has it changes nothing. */
   const upgrade = (u: number) => { const r = own.rank; if (!pickable() || !r?.picks) return; ctx.send({ a: 'up', u, n: G.picksOf(r.n) - r.picks + 1 }); };
+  /** The render switches this admin has set for each player this match. */
+  const tunes = new Map<number, Tune>();
+  const retune = (id: number, change: Partial<Record<keyof Tune, unknown>>) => {
+    const o = { ...tunes.get(id), ...change } as Record<string, unknown>;
+    for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
+    tunes.set(id, o as Tune); ctx.tune?.(id, o as Tune); cover();
+  };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
   input.night = night;
@@ -154,7 +179,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
     menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, quality: field.lighting, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
-      ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
+      ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null,
+      tunes: ctx.tune ? all.filter(p => !isRobot(p.id)).map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), o: tunes.get(p.id) ?? {} })) : null } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
@@ -644,7 +670,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     paintThings(now, dt);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
+    probe.beginRender();
     field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime);
+    probe.endRender();
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
     lostShown = field.lost;
     overlay(now, w, h);
@@ -903,10 +931,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();
     t.begin(); field.shades.begin(); field.ghosts.begin();
+    const hideRobots = !!probe.tuning.now.noRobots;
     let turnLight = 0;
     for (const p of snap!.players) {
       const d = body(p.id);
       if (!d.shown && d.out < 0 || fallen && p.id === chased && d.out >= 0) continue;
+      if (hideRobots && isRobot(p.id)) continue;
       if (!field.inView(d.x, d.y + 1, d.z, 2.2)) continue;
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;

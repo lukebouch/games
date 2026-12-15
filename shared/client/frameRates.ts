@@ -28,3 +28,60 @@ export class FrameCounter {
     return rates;
   }
 }
+
+/** The time each frame took and what it went on, over one report's window. Nothing is allocated per frame. */
+export class FrameTimes {
+  private times: Float32Array;
+  private sorted: Float32Array;
+  private n = 0;
+  private frames = 0;
+  private slow = 0;
+  private sim = 0;
+  private render = 0;
+  private gpu = 0;
+  private timed = 0;
+  /** `most` frames are kept for the percentiles; any past that still count towards the rest. */
+  constructor(most = 4096) { this.times = new Float32Array(most); this.sorted = new Float32Array(most); }
+  /** `interval` is ms since the frame before; `sim` and `render` ms of main-thread work on this one. */
+  frame(interval: number, sim: number, render: number) {
+    if (this.n < this.times.length) this.times[this.n++] = interval;
+    if (interval > 50) this.slow++;
+    this.frames++; this.sim += sim; this.render += render;
+  }
+  /** How long the graphics card took over one frame, whenever that comes back. */
+  gpuTime(ms: number) { this.gpu += ms; this.timed++; }
+  /** What the window held, then starts another. Null if no frame was drawn. */
+  take(): { p: [number, number, number]; slow: number; cpu: [number, number]; gpu?: number } | null {
+    const { n, frames } = this;
+    if (!frames) { this.reset(); return null; }
+    const s = this.sorted.subarray(0, n);
+    s.set(this.times.subarray(0, n)); s.sort();
+    const at = (q: number) => round(s[Math.min(n - 1, Math.max(0, Math.ceil(q * n) - 1))]);
+    const out = { p: [at(0.5), at(0.95), at(0.99)] as [number, number, number], slow: this.slow, cpu: [round(this.sim / frames), round(this.render / frames)] as [number, number], ...(this.timed && { gpu: round(this.gpu / this.timed) }) };
+    this.reset();
+    return out;
+  }
+  reset() { this.n = this.frames = this.slow = this.sim = this.render = this.gpu = this.timed = 0; }
+}
+const round = (ms: number) => Math.round(ms * 10) / 10;
+
+/**
+ * Guesses the screen's refresh rate from the time between frames: the quickest steady frames seen, checked every 120.
+ * Cheap screens (menus, the lobby) draw at the refresh; a slow game only ever says less.
+ */
+export class Refresh {
+  private times = new Float32Array(120);
+  private n = 0;
+  private best = Infinity;
+  frame(interval: number) {
+    if (interval < 2 || interval > 200) return;
+    this.times[this.n++] = interval;
+    if (this.n < this.times.length) return;
+    this.n = 0;
+    this.times.sort();
+    // The 20th percentile, so a few early frames after a stall don't count, nor a scattering of slow ones.
+    this.best = Math.min(this.best, this.times[24]);
+  }
+  /** In Hz, or 0 until 120 frames have been seen. */
+  get hz() { return Number.isFinite(this.best) ? Math.round(1000 / this.best) : 0; }
+}

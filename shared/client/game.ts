@@ -1,4 +1,4 @@
-import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
+import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
 import type { Tutorial } from './tutorial.ts';
 
 /**
@@ -38,6 +38,10 @@ export type GameContext = {
    * call several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
    */
   hearing: (of: ((id: number) => Hearing) | null) => void;
+  /** For an admin only: sets render switches for someone in the match, or {} to clear them (see shared/client/probe.ts). */
+  tune?: (id: number, o: Tune) => void;
+  /** Sends a benchmark flythrough's results, for the match's journal. Only from someone playing. */
+  bench: (map: string, parts: Bench[]) => void;
 };
 export type GameScreen = {
   /** `view` and `own` come from this game's own match on the server. */

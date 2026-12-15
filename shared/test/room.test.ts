@@ -437,3 +437,73 @@ test('the journal keeps FPS by player and match, ignoring duplicates and stale r
   room.toSetup(a);
   assert.equal(JSON.parse(kept[1].split('\n')[0]).fps, undefined);
 });
+
+test('the journal keeps each FPS report’s timing, and each player’s device once a match with their user agent, described in its legend', () => {
+  const kept: string[] = [], logged: string[] = [];
+  const room = new Room('DEV', games, undefined, (_, e, f) => logged.push(e + JSON.stringify(f)), (_, text) => { kept.push(text); return 'saved'; });
+  const a = room.join('Ann', 'ta', () => {}) as Player;
+  room.pick(a, 'paintball'); room.start(a);
+  for (let i = 0; i < 300; i++) room.tick();
+  const detail = { p: [16.7, 40, 80] as [number, number, number], slow: 2, cpu: [5, 7] as [number, number], gpu: 11, lt: [1, 70] as [number, number], r: [300, 9e5, 20, 100, 10] as [number, number, number, number, number], q: ['Low', 1] as [string, number], at: [1, 2, 3, 0.5, -0.1] as [number, number, number, number, number], o: {} };
+  room.fps(a, 1, { min: 20, max: 60, avg: 45, ...detail });
+  const info = { vendor: 'Google Inc. (Intel)', renderer: 'ANGLE (Intel, Intel(R) UHD Graphics 620)', gl: 2, tex: 16384, timer: false, cores: 4, buffer: [1280, 720] as [number, number], screen: [1280, 720] as [number, number], dpr: 1, hz: 60, lighting: 'Auto', saver: false };
+  room.device(a, 1, info, 'Mozilla/5.0 (Windows NT 10.0) Chrome/140');
+  room.device(a, 1, { ...info, hz: 30 }, 'later');
+  room.device(a, 0, info, 'stale');
+  room.toSetup(a);
+  const header = JSON.parse(kept[0].split('\n')[0]);
+  const { o: _, ...sent } = detail;
+  assert.deepEqual(header.fps, [{ t: 5, id: a.id, min: 20, max: 60, avg: 45, ...sent }]);
+  assert.deepEqual(header.devices, [{ t: 5, id: a.id, ...info, ua: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140' }]);
+  for (const k of ['fps', 'devices']) assert.ok(header.legend[k]);
+  for (const k of ['p', 'slow', 'cpu', 'gpu', 'lt', 'r', 'q', 'at', 'o']) assert.match(header.legend.fps, new RegExp(`\\b${k}:`), k);
+  for (const k of ['vendor', 'renderer', 'gl', 'tex', 'timer', 'cores', 'memory', 'charging', 'buffer', 'screen', 'dpr', 'hz', 'lighting', 'saver', 'ua']) assert.match(header.legend.devices, new RegExp(`\\b${k}\\b`), k);
+  assert.ok(!logged.some(l => l.includes('UHD') || l.includes('Windows')), 'the GPU and browser stay out of the server log');
+  room.start(a); room.toSetup(a);
+  assert.equal(JSON.parse(kept[1].split('\n')[0]).devices, undefined);
+});
+
+test('only an admin sets render switches, for someone seated in the match; they are told again on coming back and forgotten next match', () => {
+  const got: ServerMsg[][] = [[], []];
+  const room = new Room('TUN', games, undefined, undefined, () => 'saved');
+  const a = room.join('Ann', 'ta', s => got[0].push(JSON.parse(s))) as Player, b = room.join('Bob', 'tb', s => got[1].push(JSON.parse(s))) as Player;
+  a.admin = true;
+  const tunes = (i: number) => got[i].filter(m => m.t === 'tune');
+  room.pick(a, 'paintball');
+  room.tune(a, b.id, { noWater: true });
+  assert.equal(tunes(1).length, 0, 'not outside a match');
+  room.start(a);
+  room.tune(b, a.id, { noShadows: true });
+  room.tune(a, 999, { noShadows: true });
+  assert.equal(tunes(0).length, 0);
+  room.tune(a, b.id, { noWater: true, far: 200 });
+  assert.deepEqual(tunes(1), [{ t: 'tune', match: 1, o: { noWater: true, far: 200 } }]);
+  room.leave(b); room.join('Bob', 'tb', s => got[1].push(JSON.parse(s)));
+  assert.deepEqual(tunes(1).at(-1), { t: 'tune', match: 1, o: { noWater: true, far: 200 } });
+  room.tune(a, b.id, {});
+  room.leave(b); room.join('Bob', 'tb', s => got[1].push(JSON.parse(s)));
+  assert.deepEqual(tunes(1).at(-1), { t: 'tune', match: 1, o: {} }, 'cleared, so nothing is sent again');
+  room.tune(a, b.id, { noRobots: true });
+  room.toSetup(a); room.start(a);
+  const n = tunes(1).length;
+  room.leave(b); room.join('Bob', 'tb', s => got[1].push(JSON.parse(s)));
+  assert.equal(tunes(1).length, n);
+});
+
+test('benchmark results go into the journal readably, a few per player', () => {
+  const kept: string[] = [];
+  const room = new Room('BEN', games, undefined, undefined, (_, text) => { kept.push(text); return 'saved'; });
+  const a = room.join('Ann', 'ta', () => {}) as Player;
+  room.pick(a, 'paintball'); room.start(a);
+  for (let i = 0; i < 8; i++) room.bench(a, 1, 'Castle Creek', [[40, 30, 1, 5, 6, -1, 400, 9e5, 10, -20], [55, 20, 0, 4, 5, 7.5, 300, 8e5, 30, 5]]);
+  room.bench(a, 0, 'stale', [[40, 30, 1, 5, 6, -1, 400, 9e5, 10, -20]]);
+  room.toSetup(a);
+  const header = JSON.parse(kept[0].split('\n')[0]);
+  assert.equal(header.bench.length, 5);
+  assert.deepEqual(header.bench[0].parts, [
+    { fps: 40, p95: 30, slow: 1, sim: 5, render: 6, calls: 400, triangles: 9e5, x: 10, z: -20 },
+    { fps: 55, p95: 20, slow: 0, sim: 4, render: 5, gpu: 7.5, calls: 300, triangles: 8e5, x: 30, z: 5 },
+  ]);
+  assert.equal(header.bench[0].map, 'Castle Creek');
+  assert.ok(header.legend.bench);
+});

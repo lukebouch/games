@@ -51,3 +51,13 @@ test('battery saver overrides manual lighting and tolerates half-speed rendering
   run(q, 60, 12, 'Low');
   assert.equal(q.level, 'Low');
 });
+
+test('a pixel ratio cap holds the ratio down, and lifting it lets the ratio recover', () => {
+  const q = new Quality();
+  for (let i = 0; i < 60 * 3; i++) q.frame(1 / 60, 'Medium', false, 2, 0.75);
+  assert.equal(q.ratio, 0.75);
+  for (let i = 0; i < 60 * 3; i++) q.frame(1 / 25, 'Medium', false, 2, 0.75);
+  assert.ok(q.ratio <= 0.75);
+  q.frame(1 / 60, 'Medium', false, 2);
+  assert.equal(q.ratio, 1.75);
+});

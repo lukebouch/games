@@ -15,6 +15,7 @@ import { lighting } from './lighting.ts';
 import { Quality } from '../../kit/three/quality.ts';
 import { pool, Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
+import { tuning } from '../../shared/client/probe.ts';
 
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
 export const EYES = 0, SCOPE = 1, THERMAL = 2;
@@ -962,8 +963,10 @@ function contact() {
   return m;
 }
 
+/** How far the camera sees, in metres, unless an admin caps it. */
+const FAR = 1600;
 export class Field {
-  readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
+  readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, FAR);
   /** Everything that moves. */
   readonly things: Boxes;
   /** Your own hands and marker, drawn over the rest. */
@@ -1312,7 +1315,8 @@ export class Field {
   render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
-    q.frame(dt, this.lighting, saver, devicePixelRatio || 1);
+    this.tune();
+    q.frame(dt, this.lighting, saver, devicePixelRatio || 1, tuning.now.ratio);
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
     // Ease in without recompiling materials. Drop the extra shadow samples immediately on slow frames.
     const step = Math.min(1, dt * 5);
@@ -1359,6 +1363,17 @@ export class Field {
     this.gl.render(this.near, this.nearCam);
     ctx.depthRange(0.0, 1.0);
   }
+  /** The render switches an admin set for this player, if they changed: see shared/client/probe.ts. */
+  private tuned = 0;
+  private tune() {
+    if (this.tuned === tuning.version) return;
+    this.tuned = tuning.version;
+    const o = tuning.now, shadows = !o.noShadows;
+    // Without a light that casts one, the shaders are built again without sampling the shadow map at all.
+    if (this.sun.castShadow !== shadows) { this.sun.castShadow = shadows; if (shadows) this.sunlight(); }
+    this.water.visible = !o.noWater;
+    this.cam.far = o.far ?? FAR; this.cam.updateProjectionMatrix();
+  }
   /** Where Elimination's ring is now, or null for none. */
   ring(q: { x: number; z: number; r: number; closing: boolean } | null) {
     const m = this.wall, w = this.world;
@@ -1373,7 +1388,13 @@ export class Field {
   get clock() { return seen.drift.value; }
   /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */
   get stage() { return this.scene; }
-  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level }; }
+  /** For shared/client/probe.ts: the context, what the last frame drew, and the lighting and pixel ratio it drew at. */
+  get context() { return this.gl.getContext(); }
+  stats(): [number, number, number, number, number] {
+    const { render, memory, programs } = this.gl.info;
+    return [render.calls, render.triangles, programs?.length ?? 0, memory.geometries, memory.textures];
+  }
+  get drawing(): [string, number] { return [this.quality.level, this.ratio]; }
   dispose() {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();

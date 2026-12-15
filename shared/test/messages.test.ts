@@ -45,3 +45,38 @@ test('FPS reports require bounded whole frame rates', () => {
   assert.deepEqual(say({ ...report, id: 123 }), report);
   for (const avg of [undefined, '60', -1, 12.5, 2001]) assert.equal(say({ ...report, avg }), null);
 });
+
+test('FPS reports may carry frame timing, renderer counts, place and switches, within bounds and to a tenth of a millisecond', () => {
+  const report = {
+    t: 'fps', match: 1, min: 15, avg: 45, max: 60, p: [16.66, 33.3, 71.04], slow: 3, cpu: [4.25, 6], gpu: 9.81, lt: [2, 180],
+    r: [412, 1_250_000, 31, 220, 18], q: ['Medium', 1.25], at: [12.34, 4, -30.26, 1.5708, -0.2], o: { noShadows: true, ratio: 1, far: 200 },
+  };
+  assert.deepEqual(say(report), { ...report, p: [16.7, 33.3, 71], cpu: [4.3, 6], gpu: 9.8, at: [12.3, 4, -30.3, 1.57, -0.2] });
+  assert.ok(JSON.stringify(report).length < 400);
+  for (const bad of [{ p: [1, 2] }, { p: [1, 2, -3] }, { slow: 1.5 }, { cpu: [1, 70_000] }, { gpu: '1' }, { lt: [-1, 0] }, { r: [1, 2, 3, 4] }, { q: ['Ultra', 1] }, { q: ['Low', 20] },
+    { at: [0, 0, 1e6, 0, 0] }, { at: [0, 0, 0, NaN, 0] }, { o: { noShadows: false } }, { o: { ratio: 9 } }, { o: { far: 5 } }, { o: { other: true } }])
+    assert.equal(say({ ...report, ...bad }), null, JSON.stringify(bad));
+});
+
+test('device reports are bounded and kept short', () => {
+  const d = {
+    t: 'device', match: 2, vendor: 'Google Inc. (NVIDIA)', renderer: 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Direct3D11 vs_5_0 ps_5_0, D3D11)', gl: 2, tex: 16384, timer: true,
+    cores: 8, memory: 8, charging: false, buffer: [1920, 1080], screen: [1920, 1080], dpr: 1, hz: 60, lighting: 'Auto', saver: false,
+  };
+  assert.deepEqual(say(d), d);
+  const { cores: _c, memory: _m, charging: _b, ...least } = d;
+  assert.deepEqual(say(least), least);
+  assert.deepEqual(say({ ...d, renderer: ' x\u0007y ' }), { ...d, renderer: 'xy' });
+  for (const bad of [{ vendor: 'x'.repeat(121) }, { renderer: 'x'.repeat(161) }, { gl: 3 }, { tex: -1 }, { memory: 'lots' }, { buffer: [1] }, { dpr: 0 }, { hz: 1.5 }, { lighting: 'x'.repeat(13) }, { saver: 1 }])
+    assert.equal(say({ ...d, ...bad }), null, JSON.stringify(bad));
+});
+
+test('render switches and benchmarks are read, with only known switches and a few stretches', () => {
+  assert.deepEqual(say({ t: 'tune', id: 3, o: { noWater: true, noRobots: true } }), { t: 'tune', id: 3, o: { noWater: true, noRobots: true } });
+  assert.deepEqual(say({ t: 'tune', id: 3, o: {} }), { t: 'tune', id: 3, o: {} });
+  for (const bad of [{ id: '3', o: {} }, { id: 3 }, { id: 3, o: { hack: 1 } }]) assert.equal(say({ t: 'tune', ...bad }), null);
+  const part = [45, 30.5, 2, 5.1, 6.2, -1, 400, 900_000, 12.3, -4];
+  assert.deepEqual(say({ t: 'bench', match: 1, map: 'Castle Creek', parts: [part] }), { t: 'bench', match: 1, map: 'Castle Creek', parts: [part] });
+  for (const parts of [[], Array(11).fill(part), [part.slice(1)], [[...part.slice(0, 5), -2, ...part.slice(6)]]]) assert.equal(say({ t: 'bench', match: 1, map: 'x', parts }), null);
+  assert.ok(JSON.stringify({ t: 'bench', match: 1, map: 'x'.repeat(40), parts: Array(10).fill([2000, 999.9, 9999, 99.9, 99.9, 99.9, 99999, 9_999_999, -999.9, -999.9]) }).length < 1024);
+});

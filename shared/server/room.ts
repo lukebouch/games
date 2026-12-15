@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Bench, type DeviceInfo, type FrameDetail, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Tune, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -58,6 +58,20 @@ class Sent {
   }
 }
 
+// How to read what the room adds to a journal's header.
+const FPS_LEGEND = 'One about every 5 s per player. id, and server time t in seconds at receipt. min and max of half-second FPS samples, avg FPS over the whole window. '
+  + 'p: [p50, p95, p99] ms between frames. slow: frames over 50 ms. cpu: main-thread ms per frame [simulation and updates, render submission]; their sum against 1000/avg says how much of each frame the CPU is busy. '
+  + 'gpu: GPU ms per frame from EXT_disjoint_timer_query, left out when the browser cannot time it (see devices.timer) or every reading was disjoint. '
+  + 'lt: long tasks (50 ms or more of main-thread work) since the last sample [count, total ms]. r: renderer on the last frame [draw calls, triangles, shader programs, geometries, textures]. '
+  + 'q: [lighting level, pixel ratio] the automatic quality was drawing at. at: [x, y, z, yaw, pitch] of the player, or of the camera while out, in metres and radians. '
+  + 'o: render switches an admin had set for them: noShadows, ratio (pixel ratio cap), noWater, far (draw distance cap in metres), noRobots.';
+const DEVICES_LEGEND = 'One per player per match, as first drawn. vendor and renderer: the GPU, unmasked where the browser allows. gl: WebGL version. tex: largest texture. timer: GPU time can be measured. '
+  + 'cores: navigator.hardwareConcurrency. memory: navigator.deviceMemory in GB (rounded down by the browser). charging: plugged in, where the browser says. '
+  + 'buffer: drawing buffer in pixels. screen: CSS pixels. dpr: devicePixelRatio. hz: refresh rate guessed from the fastest frames seen, low if every frame is slow. '
+  + 'lighting: the lighting chosen in settings. saver: battery saver on. ua: user agent.';
+const BENCH_LEGEND = 'Benchmark flythroughs a player ran: the camera flies a fixed path over the map, in equal stretches of time. Each part: fps, p95 frame ms, slow frames over 50 ms, '
+  + 'sim and render CPU ms per frame, gpu ms per frame (left out when it cannot be timed), calls and triangles at most, and x, z of the camera halfway through it.';
+
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
   players: Player[] = [];
@@ -80,7 +94,13 @@ export class Room {
   private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
-  private rates: (FrameRates & { t: number; id: number })[] = [];
+  private rates: (FrameRates & FrameDetail & { t: number; id: number })[] = [];
+  /** What each player draws on, once a match, with their browser's user agent. Only ever in the journal. */
+  private devices = new Map<number, DeviceInfo & { t: number; id: number; ua: string }>();
+  /** Render switches an admin set for each player this match (see `tune`). */
+  private tunes = new Map<number, Tune>();
+  /** Benchmark flythroughs run this match. */
+  private benches: { t: number; id: number; map: string; parts: Record<string, number>[] }[] = [];
   private lastReport = new Map<number, number>();
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
@@ -116,6 +136,9 @@ export class Room {
     else this.players.push(p);
     if (!this.players.some(q => q.id === this.host)) this.host = p.id;
     if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    // Back on a new page, the switches an admin set for them still hold.
+    const o = this.phase === 'match' && this.tunes.get(p.id);
+    if (o) this.say(p, { t: 'tune', match: this.matches, o });
     this.dirty = true;
     return p;
   }
@@ -184,7 +207,7 @@ export class Room {
     this.sent = null;
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music, admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
-    this.rates = []; this.lastReport.clear();
+    this.rates = []; this.lastReport.clear(); this.devices.clear(); this.tunes.clear(); this.benches = [];
     this.dirty = true;
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
@@ -273,13 +296,43 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
-  fps(p: Player, match: number, { min, max, avg }: FrameRates) {
-    if (this.phase !== 'match' || match !== this.matches || !this.seated.has(p.id) || min > avg || avg > max) return;
+  /** Seconds since the match began, to the hundredth. */
+  private get since() { return Math.round((this.ticks - this.began) * TICK * 100) / 100; }
+  /** Whether what they say is about the match on now, which they have a seat in. */
+  private inMatch(p: Player, match: number) { return this.phase === 'match' && match === this.matches && this.seated.has(p.id); }
+
+  fps(p: Player, match: number, report: FrameRates & FrameDetail) {
+    const { min, max, avg } = report;
+    if (!this.inMatch(p, match) || min > avg || avg > max) return;
     // Allow for network jitter, but bound both the report rate and memory for long matches.
-    const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
+    const t = this.since;
     if (t - (this.lastReport.get(p.id) ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
     this.lastReport.set(p.id, t);
-    this.rates.push({ t, id: p.id, min, max, avg });
+    const { p: pct, slow, cpu, gpu, lt, r, q, at, o } = report;
+    this.rates.push({ t, id: p.id, min, max, avg, ...(pct && { p: pct }), ...(slow !== undefined && { slow }), ...(cpu && { cpu }), ...(gpu !== undefined && { gpu }),
+      ...(lt && { lt }), ...(r && { r }), ...(q && { q }), ...(at && { at }), ...(o && Object.keys(o).length && { o }) });
+  }
+
+  /** What they draw on, kept once a match. `ua` is their browser's user agent, as the server saw it. */
+  device(p: Player, match: number, info: DeviceInfo, ua: string) {
+    if (!this.inMatch(p, match) || this.devices.has(p.id)) return;
+    this.devices.set(p.id, { t: this.since, id: p.id, ...info, ua: ua.slice(0, 200) });
+  }
+
+  /** An admin sets render switches for someone in the match, as {} to clear them. They hold until the match ends. */
+  tune(p: Player, id: number, o: Tune) {
+    const q = this.players.find(q => q.id === id);
+    if (!p.admin || this.phase !== 'match' || !q || !this.seated.has(id)) return;
+    if (Object.keys(o).length) this.tunes.set(id, o); else this.tunes.delete(id);
+    this.say(q, { t: 'tune', match: this.matches, o });
+    this.log('info', 'match.tune', { ...this.facts(), id, o });
+  }
+
+  /** A benchmark flythrough's results. A few a match at most. */
+  bench(p: Player, match: number, map: string, parts: Bench[]) {
+    if (!this.inMatch(p, match) || this.benches.filter(b => b.id === p.id).length >= 5 || this.benches.length >= 50) return;
+    this.benches.push({ t: this.since, id: p.id, map, parts: parts.map(([fps, p95, slow, sim, render, gpu, calls, triangles, x, z]) =>
+      ({ fps, p95, slow, sim, render, ...(gpu >= 0 && { gpu }), calls, triangles, x, z })) });
   }
 
   /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
@@ -321,12 +374,14 @@ export class Room {
     let text = this.match?.journal?.();
     if (!text) return;
     try {
-      if (this.rates.length) {
+      if (this.rates.length || this.devices.size || this.benches.length) {
         // Keep the game events in order and the result last. Only rewrite the match header.
         const end = text.indexOf('\n');
         const header = JSON.parse(text.slice(0, end));
-        header.fps = this.rates;
-        header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds.';
+        header.legend ??= {};
+        if (this.rates.length) { header.fps = this.rates; header.legend.fps = FPS_LEGEND; }
+        if (this.devices.size) { header.devices = [...this.devices.values()]; header.legend.devices = DEVICES_LEGEND; }
+        if (this.benches.length) { header.bench = this.benches; header.legend.bench = BENCH_LEGEND; }
         text = JSON.stringify(header) + text.slice(end);
       }
       this.journal = this.keep(this.game!.info.id, text) || null;

@@ -18,8 +18,9 @@ export class Quality {
   private retry = 4;
   private saving = false;
 
-  frame(dt: number, setting: Lighting, saver: boolean, density: number) {
-    const top = Math.min(density, saver ? 1 : 1.75);
+  /** `cap`, if any, is the most pixels per CSS pixel it may draw, as an admin can set to compare. */
+  frame(dt: number, setting: Lighting, saver: boolean, density: number, cap = Infinity) {
+    const top = Math.min(density, saver ? 1 : 1.75, cap);
     if (this.setting !== setting || this.saving !== saver || this.top !== top) {
       this.saving = saver; this.setting = setting;
       this.top = this.ratio = top;

@@ -66,7 +66,7 @@ test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with tw
   assert.deepEqual([p.rank, p.grenades], [4, 2]);
 });
 
-test('rank 2 flies where it looks from a second press of jump until it lands, and only downward shots give lift, including on prediction replay', () => {
+test('rank 2 flies where it looks from a double tap of jump until it lands, shots only kick while flying, and only downward shots give lift, including on prediction replay', () => {
   const { m, put, go, splat } = setup();
   const p = put(1, 10, 0);
   const down = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
@@ -80,7 +80,15 @@ test('rank 2 flies where it looks from a second press of jump until it lands, an
   go({ 1: { ...down, b: K.FIRE } });
   assert.ok(p.body.ground);
   p.body.y = 14; p.body.ground = false;
-  go({ 1: { b: K.JUMP, pitch: -0.3 } }, 60);
+  // Firing down in the air does nothing to them until they fly.
+  go({ 1: down });
+  assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9, JSON.stringify(p.body));
+  go({ 1: {} }, G.DOUBLE_TAP);
+  // A second press after more than half a second doesn't fly either.
+  go({ 1: { b: K.JUMP } });
+  assert.ok(!p.body.glide);
+  p.body.y = 14; p.body.vy = 0;
+  go({ 1: {} }); go({ 1: { b: K.JUMP, pitch: -0.3 } }, 60);
   // Diving a little turns the fall into speed toward where they look, and falls slower than without the elytra.
   assert.ok(p.body.z < -1.5 && p.body.vy > plain && p.body.vy < 0 && p.body.y > 5, JSON.stringify(p.body));
   // Pulling up trades speed for height.
@@ -93,7 +101,7 @@ test('rank 2 flies where it looks from a second press of jump until it lands, an
   assert.ok(p.body.glide && Math.abs(p.body.vy - (vy - G.GRAVITY / 60)) > 1e-3);
   go({ 1: {} }, 600);
   assert.ok(p.body.ground && !p.body.glide, JSON.stringify(p.body));
-  // Holding jump from the ground only jumps: it takes a second press in the air to fly.
+  // Holding jump from the ground only jumps: it takes a second press in the air, within half a second, to fly.
   go({ 1: { b: K.JUMP } }, 10);
   assert.ok(!p.body.ground && !p.body.glide);
   go({ 1: {} }); go({ 1: { b: K.JUMP } });
@@ -102,7 +110,7 @@ test('rank 2 flies where it looks from a second press of jump until it lands, an
   p.body.y = 14; p.body.ground = false;
   go({ 1: {} });
   assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9);
-  go({ 1: { b: K.JUMP } }, G.FIRE_TICKS);
+  go({ 1: { b: K.JUMP } }); go({ 1: {} }); go({ 1: { b: K.JUMP } }, G.FIRE_TICKS);
 
   const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };
   ahead.snap(m.world, own, true);
@@ -123,7 +131,7 @@ test('a downward shot while flying lifts most with the Sniper', () => {
   const { m } = setup();
   const k = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
   const rise = (g: G.Gun) => {
-    const b = P.newBody(0, 5, 0);
+    const b: P.Body = { ...P.newBody(0, 5, 0), glide: true };
     P.stepAndTrigger(m.world, b, P.newMarker(g), k, G.ELYTRA_RANK);
     return b.vy;
   };

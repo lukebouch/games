@@ -6,7 +6,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump again in the air until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
+export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `ups` are their gun upgrades (rules.ts UPGRADES), and `hopper` and `refill` how many balls it holds and how many ticks a reload takes with them. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; ups: G.Ups };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
@@ -60,6 +60,9 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1, tick?: number): void {
   const press = !!(k.b & K.JUMP) && !b.jumping;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
+  const twice = press && !!b.tap;
+  if (b.tap && !--b.tap) delete b.tap;
+  if (press) { if (twice) delete b.tap; else b.tap = G.DOUBLE_TAP; }
   if (b.ride) {
     const p = carry(w, b, b.ride.car, tick ?? b.ride.tick + 1);
     if (!(k.b & K.JUMP)) return;
@@ -84,9 +87,9 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
-  // With the elytra, pressing jump in the air flies where they look rather than walks, until they land.
+  // With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land.
   if (rank < G.ELYTRA_RANK || held || b.wade) delete b.glide;
-  else if (press) b.glide = true;
+  else if (twice) b.glide = true;
   const flying = !!b.glide;
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
   if (!flying && (held || len)) {

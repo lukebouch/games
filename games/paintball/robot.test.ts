@@ -277,8 +277,8 @@ test('three minutes of robots on every map: never stuck, never firing at someone
       if (m.phase.is('play') && p.alive) {
         // Paint kept going for a moment where someone was just seen going out of sight is fine; firing at nobody at all isn't.
         const tr = (crew.robots.get(p.id) as unknown as { trace: { at: number; felt?: boolean } | null }).trace, fresh = !!tr && !tr.felt && m.ticks - tr.at < G.ticks(2);
-        // So is paint on a sentry of the other side.
-        if (k.b & K.FIRE && !fresh && crew.robots.get(p.id)!.doing !== 'wreck') assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
+        // So is paint on a sentry of the other side, and paint fired down to climb in flight.
+        if (k.b & K.FIRE && !fresh && !['wreck', 'fly'].includes(crew.robots.get(p.id)!.doing)) assert.ok(m.players.some(o => o !== p && o.alive && (!m.teams || o.team !== p.team) && plain(m, p, o)), `${p.bot} fired blind`);
         if (was && was[1] === p.life) assert.ok(Math.abs(Math.atan2(Math.sin(k.yaw - was[0]), Math.cos(k.yaw - was[0]))) < crew.robots.get(p.id)!.skill.turn / 60 + 1e-3);
         yaws.set(p.id, [k.yaw, p.life]);
       }
@@ -706,4 +706,23 @@ test('a robot that sees a sentry of the other side breaks it from where it canâ€
     assert.ok(r.alive, 'it shot them');
   }
   assert.ok(broke >= 3, `broke ${broke} of 4`);
+});
+
+test('a robot with the elytra flies somewhere far, firing straight down to climb, and lands to walk on', async () => {
+  const wide = (() => { const k = new Kit({ name: 'wide', w: 120, d: 40 }); k.zone(-50, 0, 0, 6, 6); for (let i = 0; i < 4; i++) { k.spawn(0, -55, -6 + i * 4); k.spawn(1, 55, -6 + i * 4); } return k.done(); })();
+  await learn(wide);
+  let flew = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, wide, seed), { m } = t, r = t.robots()[0];
+    r.rank = G.ELYTRA_RANK; r.marker.gun = G.RIFLE;
+    let high = 0, shots = 0, landed = false;
+    for (let i = 0; i < G.ticks(40) && !landed; i++) {
+      benched(m); r.shield = 0; t.go(1);
+      const b = r.body, h = b.y - lieAt(wide, b.x, b.z);
+      if (b.glide) { high = Math.max(high, h); if (r.fired) shots++; }
+      if (high > 4 && b.ground) landed = true;
+    }
+    if (high > 4 && shots && landed) flew++;
+  }
+  assert.ok(flew >= 2, `flew ${flew} of 4`);
 });

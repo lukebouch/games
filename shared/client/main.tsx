@@ -56,7 +56,7 @@ let again = false;
 function entered(back: boolean) {
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
-  if (back) voice.again(); else voice.entered();
+  if (!s.spectating) { if (back) voice.again(); else voice.entered(s.code, s.name); }
   again = back && play.lasting;
   if (!again) play.close(); // otherwise it waits for the room, to see whether it can carry on
   // A TV's address stays /tv, so that it can be bookmarked.
@@ -113,7 +113,7 @@ function update(room: RoomView, was: RoomView | null) {
 function left() {
   lastRoom.set(s.code); // the hour counts from leaving
   closeSound(); closeLive(); useVolume(LOBBY);
-  voice.leave();
+  voice.leftRoom();
   A.stopMusic(); play.close();
   document.body.dataset.screen = 'join'; delete document.body.dataset.watching;
   if (document.fullscreenElement) void document.exitFullscreen();

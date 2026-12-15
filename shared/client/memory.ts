@@ -20,6 +20,26 @@ export const lastRoom = {
   get: () => room.get()?.code ?? '',
   set: (code: string) => { if (CODE.test(code)) room.set({ code, at: Date.now() }); },
 };
+
+type RecentCall = { code: string; name: string; at: number; muted: boolean };
+const calls = preference<RecentCall[]>('calls', [], v => {
+  const now = Date.now();
+  return Array.isArray(v) ? v.filter(c => typeof c?.code === 'string' && CODE.test(c.code) && typeof c.name === 'string'
+    && typeof c.muted === 'boolean' && typeof c.at === 'number' && c.at <= now && now - c.at < 5 * 60_000) : [];
+});
+/** A room code and the name they entered survive even when the server loses their seat. */
+export function recentCall(code: string, name: string) {
+  const same = (c: RecentCall) => c.code === code && c.name === name;
+  return {
+    get: () => calls.get().find(same),
+    set(muted?: boolean) {
+      const rest = calls.get().filter(c => !same(c));
+      if (muted !== undefined) rest.push({ code, name, muted, at: Date.now() });
+      calls.set(rest);
+    },
+  };
+}
+
 const kept = new Map<string, ReturnType<typeof preference<Settings>>>();
 /** Settings this player picked as host. They carry over to the next room they host. */
 export function picks(g: GameInfo) {

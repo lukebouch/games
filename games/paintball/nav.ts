@@ -50,17 +50,37 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
     }
   };
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { add(ox + i * cell, oz + k * cell); column[k * nx + i + 1] = X.length; if (i % 16 === 15) yield; }
-  const n = X.length, first = new Int32Array(n + 1), to: number[] = [], kind: number[] = [], cost: number[] = [], via: number[] = [], duck: number[] = [];
+  const n = X.length, first = new Int32Array(n + 1);
+  // Millions of links on a large field. Write straight into the final buffers so
+  // growing five JS arrays and then copying them doesn't exhaust the server heap.
+  let edges = 0, capacity = n * 8;
+  let to = new Int32Array(capacity), kind = new Uint8Array(capacity), cost = new Float64Array(capacity), via = new Int32Array(capacity), duck = new Uint8Array(capacity);
+  function grow() {
+    // Ladders and jumps can give a node more than eight neighbours.
+    capacity += Math.ceil(capacity / 4);
+    const next = new Int32Array(capacity); next.set(to); to = next;
+    const moves = new Uint8Array(capacity); moves.set(kind); kind = moves;
+    const costs = new Float64Array(capacity); costs.set(cost); cost = costs;
+    const ladders = new Int32Array(capacity); ladders.set(via); via = ladders;
+    const crouch = new Uint8Array(capacity); crouch.set(duck); duck = crouch;
+  }
   const tops: number[] = [], wet = new Uint8Array(n);
   for (const l of w.ladders) { yield; tops.push(ladderTop(w, l, X, Y, Z, low)); }
-  if (w.water.length) for (let q = 0; q < n; q++) wet[q] = wadeDepth(w, X[q], Y[q], Z[q]) > 0.1 ? 1 : 0;
+  if (w.water.length) for (let q = 0; q < n; q++) {
+    if (q % 512 === 0) yield;
+    wet[q] = wadeDepth(w, X[q], Y[q], Z[q]) > 0.1 ? 1 : 0;
+  }
   /** Nothing in the way for a body crouched anywhere along a straight line at a height. */
   const clear = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number) => !overlaps(w, Math.min(ax, bx) - R, y0, Math.min(az, bz) - R, Math.max(ax, bx) + R, y1, Math.max(az, bz) + R);
   yield;
   for (let a = 0; a < n; a++) {
     if (a % 16 === 15) yield;
-    first[a] = to.length;
-    const link = (t: number, k: number, c: number, d: boolean, l = -1) => { to.push(t); kind.push(k); cost.push(c); via.push(l); duck.push(d || low[a] || low[t] ? 1 : 0); };
+    first[a] = edges;
+    const link = (t: number, k: number, c: number, d: boolean, l = -1) => {
+      if (edges === capacity) grow();
+      to[edges] = t; kind[edges] = k; cost[edges] = c; via[edges] = l; duck[edges] = d || low[a] || low[t] ? 1 : 0;
+      edges++;
+    };
     const x = X[a], y = Y[a], z = Z[a], i = Math.round((x - ox) / cell), k = Math.round((z - oz) / cell), up = fits(w, x, y + G.STEP_UP, z, G.LOW), lift = liftAt(w, x, y, z), hop = (low[a] || lift ? false : fits(w, x, y + G.JUMP_UP, z, G.LOW));
     for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) {
       if (!di && !dk || i + di < 0 || k + dk < 0 || i + di >= nx || k + dk >= nz) continue;
@@ -107,15 +127,11 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
       if (t >= 0 && clear(x, z, cx, cz, y + 0.02, y + G.LOW) && fits(w, cx, y + 0.02, cz, q.y1 - y + G.LOW)) link(t, LADDER, (q.y1 - y) * 2, false, l);
     }
   }
-  first[n] = to.length;
+  first[n] = edges;
   yield;
   const spot = { x: new Float64Array(X), y: new Float64Array(Y), z: new Float64Array(Z), low: new Uint8Array(low), off: new Uint8Array(off) };
   yield;
-  const To = new Int32Array(to); yield;
-  const Kind = new Uint8Array(kind); yield;
-  const Cost = new Float64Array(cost); yield;
-  const Via = new Int32Array(via); yield;
-  return { world, cell, nx, nz, ...spot, wet, column, first, to: To, kind: Kind, cost: Cost, via: Via, duck: new Uint8Array(duck) };
+  return { world, cell, nx, nz, ...spot, wet, column, first, to: to.subarray(0, edges), kind: kind.subarray(0, edges), cost: cost.subarray(0, edges), via: via.subarray(0, edges), duck: duck.subarray(0, edges) };
 }
 /** What going between two stops costs, as the distance a runner covers in the time, and a little for the wait. */
 const liftCost = (a: number, b: number) => Math.abs(b - a) / G.LIFT * G.RUN + 2;
@@ -459,7 +475,10 @@ export class Walker {
 
 /** What robots share about a map. */
 export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array };
-const guides = new WeakMap<World, { it: Generator<void, Guide>; done: Guide | null; wait: number }>();
+// Worlds live for the life of the server. Keep builds alive between lobby ticks,
+// but let the last match holding a guide release it when it ends.
+const guides = new WeakMap<World, WeakRef<Guide>>();
+const preparing = new Map<World, { it: Generator<void, Guide> | null; done: Guide | null; wait: number; last: number }>();
 function* guideSteps(w: World): Generator<void, Guide> {
   const nav = yield* navSteps(w), starts: number[] = [];
   yield;
@@ -486,13 +505,26 @@ function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint
 }
 /** The guide to a map, made once for every room and worked on for at most `ms` at a time. Null until it is finished. */
 export function guideOf(w: World, ms: number): Guide | null {
-  let g = guides.get(w);
-  if (!g) guides.set(w, g = { it: guideSteps(w), done: null, wait: 0 });
+  const t = performance.now();
+  for (const [world, job] of preparing) if (world !== w && t - job.last > 1000) preparing.delete(world);
+  let g = preparing.get(w);
+  if (!g) {
+    const done = guides.get(w)?.deref() ?? null;
+    preparing.set(w, g = { it: done ? null : guideSteps(w), done, wait: 0, last: t });
+  }
+  g.last = t;
   if (g.done) return g.done;
   // Several rooms waiting for it don't work on it all at once.
-  const t = performance.now();
   if (t < g.wait) return null;
-  while (performance.now() - t < ms) { const r = g.it.next(); if (r.done) { g.it = null!; return g.done = r.value; } }
+  while (performance.now() - t < ms) {
+    const r = g.it!.next();
+    if (r.done) {
+      g.it = null;
+      guides.set(w, new WeakRef(r.value));
+      return g.done = r.value;
+    }
+  }
+  g.last = performance.now();
   g.wait = t + 10;
   return null;
 }

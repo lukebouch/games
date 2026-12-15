@@ -216,13 +216,19 @@ export class Room {
 
   /** Only in the lobby, never during a match or on its result. Nobody away can be made host. */
   handOver(p: Player, id: unknown) {
-    if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup')) return;
+    if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup') || id === p.id) return;
+    this.makeHost(id);
+  }
+
+  /** From the admin page, at any time, as from the host. Only someone here can be made host. Whether they are it now. */
+  makeHost(id: unknown) {
     const q = this.players.find(q => q.id === id && q.connected);
-    if (id === p.id || !q) return;
+    if (!q) return false;
     this.host = q.id;
-    // The host chose them, and the host is always let into the call.
+    // Made host, and the host is always let into the call.
     if (q.asking) this.enter(q);
     this.dirty = true;
+    return true;
   }
 
   /**

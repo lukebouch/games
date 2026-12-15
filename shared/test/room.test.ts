@@ -169,6 +169,16 @@ test('the host cannot hand over during a match or on its result', () => {
   room.handOver(a, b.id); assert.equal(room.host, b.id);
 });
 
+test('the admin page can make anyone here host, even during a match', () => {
+  const { room, ps: [a, b, c], run, seen } = setup(3);
+  room.pick(a, 'one'); room.start(a);
+  room.leave(c);
+  for (const id of [c.id, 99, String(b.id), null]) assert.equal(room.makeHost(id), false);
+  assert.equal(room.host, a.id);
+  assert.equal(room.makeHost(b.id), true); run(0.1);
+  assert.equal(seen(0).host, b.id);
+});
+
 test('a room holds 24 players, each with their own color', () => {
   const { room, ps } = setup(MAX_PLAYERS);
   assert.equal(new Set(ps.map(p => p.color)).size, MAX_PLAYERS);

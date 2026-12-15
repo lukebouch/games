@@ -31,6 +31,15 @@ const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.s
   process.env.ADMIN_PASSWORD ? {
     apply: id => deploys.apply(id), password: process.env.ADMIN_PASSWORD, games: games.map(g => ({ id: g.info.id, name: g.info.name })),
     list: () => journals.list(), read: id => journals.read(id), visitor,
+    rooms: () => [...rooms.values()].reverse().map(r => ({
+      code: r.code, game: r.game?.info.id ?? '', phase: r.phase, host: r.host, spectators: r.spectators.size,
+      players: r.players.map(({ id, name, connected }) => ({ id, name, connected })),
+    })),
+    makeHost: (code, id) => {
+      const r = rooms.get(code), done = !!r?.makeHost(id);
+      if (done) log('info', 'room.host', { ...r!.facts(), by: 'admin' });
+      return done;
+    },
   } : undefined, (req, res) => deploys.listen(req, res));
 
 const creator = new Map<Room, string>();

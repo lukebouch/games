@@ -82,8 +82,10 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
+  // With the elytra, holding jump off the ground flies where they look rather than walks.
+  const flying = rank >= G.ELYTRA_RANK && !held && !b.wade && !!(k.b & K.JUMP);
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
-  if (held || len) {
+  if (!flying && (held || len)) {
     const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
   }
@@ -102,10 +104,8 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
     if (k.b & K.JUMP) { b.climb = false; b.vx = l.nx * 4; b.vz = l.nz * 4; b.vy = G.JUMP * 0.6; }
     else b.vy = crouch ? -G.CLIMB : 0;
   } else if (was && k.b & K.JUMP) { b.vy = G.JUMP; jumped = true; }
-  if (!b.climb && !lift) {
-    const fall = rank >= G.ELYTRA_RANK && !b.wade ? G.GLIDE_FALL : G.FALL;
-    b.vy = Math.max(-fall, b.vy - G.GRAVITY * TICK);
-  }
+  if (flying && !b.climb) fly(b, k);
+  else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
   const steps = was && !jumped || b.climb || !!lift;
   walk(w, b, 0, b.vx * TICK, h, steps);
@@ -136,6 +136,24 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
 }
 
+
+/**
+ * Elytra flight, a tick at a time. Facing level holds them up best. Falling is turned into speed along where they
+ * look, looking up trades that speed back for height, and the way they are going turns toward where they look.
+ */
+function fly(b: Body, k: K.Control) {
+  const cp = Math.cos(k.pitch), sp = Math.sin(k.pitch), lx = -Math.sin(k.yaw), lz = -Math.cos(k.yaw);
+  // Rates are per fortieth of a second, so `r` of those make a tick.
+  const r = TICK * 40, hs = Math.hypot(b.vx, b.vz), hold = cp * cp;
+  b.vy -= G.GLIDE_PULL * (1 - G.GLIDE_HOLD * hold) * TICK;
+  if (b.vy < 0) { const d = -b.vy * 0.1 * hold * r; b.vy += d; b.vx += lx * d; b.vz += lz * d; }
+  if (sp > 0) { const d = hs * sp * 0.04 * r; b.vy += d * 3.2; b.vx -= lx * d; b.vz -= lz * d; }
+  const turn = 1 - 0.9 ** r;
+  b.vx += (lx * hs - b.vx) * turn; b.vz += (lz * hs - b.vz) * turn;
+  b.vx *= 0.99 ** r; b.vy *= 0.98 ** r; b.vz *= 0.99 ** r;
+  const v = Math.hypot(b.vx, b.vy, b.vz);
+  if (v > G.GLIDE_TOP) { const f = G.GLIDE_TOP / v; b.vx *= f; b.vy *= f; b.vz *= f; }
+}
 
 /** Puts a body that is in a base it is kept out of just outside its walls, at the nearest place there is room to stand. */
 export function putOut(w: World, b: Body): void {
@@ -203,10 +221,10 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
   step(w, b, k, m.gun, rank, tick);
   if (!trigger(m, k, b)) return false;
-  if (rank >= G.ELYTRA_RANK && k.pitch < 0 && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
+  if (rank >= G.ELYTRA_RANK && k.b & K.JUMP && k.pitch < 0 && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
     // Leave a faster jump alone and allow room to coast to a stop below the sky.
-    const limit = Math.min(G.MAX_RISE, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
-    if (b.vy < limit) b.vy = Math.min(limit, b.vy - Math.sin(k.pitch) * G.SHOT_LIFT);
+    const lift = G.GUNS[m.gun].lift, limit = Math.min(G.MAX_RISE * lift, Math.sqrt(2 * G.GRAVITY * Math.max(0, w.ceiling - eyeOf(b))));
+    if (b.vy < limit) b.vy = Math.min(limit, b.vy - Math.sin(k.pitch) * G.SHOT_LIFT * lift);
   }
   return true;
 }

@@ -106,8 +106,11 @@ export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 /** How fast an elevator carries you, in metres a second. */
 export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
-/** The elytra limits descent and turns a downward shot into lift, in metres per second. */
-export const ELYTRA_RANK = 2, GLIDE_FALL = 1.5, SHOT_LIFT = 4, MAX_RISE = 5;
+/**
+ * The elytra flies while jump is held off the ground, pulled down at GLIDE_PULL, of which facing level holds off
+ * GLIDE_HOLD, and no faster than GLIDE_TOP metres a second. A downward shot gives lift, scaled by the gun's `lift`.
+ */
+export const ELYTRA_RANK = 2, GLIDE_PULL = 30, GLIDE_HOLD = 0.75, GLIDE_TOP = 30, SHOT_LIFT = 4 * Math.SQRT2, MAX_RISE = 5 * Math.SQRT2;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
@@ -125,10 +128,10 @@ export const STILL = 0.5;
 export const ZOOM_STEADY = 0.8;
 /** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `rise` how far each shot lifts the aim, in radians. `settle` is how much of that lift the aim falls back by, and `recover` how quickly, a second. */
 export const GUNS = [
-  { name: 'Rifle', hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, rise: 0.006, settle: 0.8, recover: 9 },
-  { name: 'Sniper', hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, rise: 0.055, settle: 0.9, recover: 3.5 },
-  { name: 'Pistol', hopper: 15, fire: 9, reload: ticks(0.8), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.4, sway: 0.15, shake: 0.003, rise: 0.028, settle: 0.55, recover: 11 },
-  { name: 'Machine Gun', hopper: 85, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, rise: 0.005, settle: 0.5, recover: 6 },
+  { name: 'Rifle', lift: 1, hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.4, tight: 0.7, pace: 1, sway: 1, shake: 0.006, rise: 0.006, settle: 0.8, recover: 9 },
+  { name: 'Sniper', lift: 1.5, hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 4, tight: 1, pace: 1, sway: 1, shake: 0.02, rise: 0.055, settle: 0.9, recover: 3.5 },
+  { name: 'Pistol', lift: 1, hopper: 15, fire: 9, reload: ticks(0.8), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.4, sway: 0.15, shake: 0.003, rise: 0.028, settle: 0.55, recover: 11 },
+  { name: 'Machine Gun', lift: 1, hopper: 85, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, rise: 0.005, settle: 0.5, recover: 6 },
 ] as const;
 export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
 export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;

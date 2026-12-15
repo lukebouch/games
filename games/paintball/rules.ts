@@ -107,7 +107,7 @@ export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
 /**
- * The elytra flies while jump is held off the ground, pulled down at GLIDE_PULL, of which facing level holds off
+ * The elytra flies from pressing jump in the air until they land, pulled down at GLIDE_PULL, of which facing level holds off
  * GLIDE_HOLD, and no faster than GLIDE_TOP metres a second. Each shot in flight kicks them SHOT_KICK metres a second
  * opposite to where they fire, scaled by the gun's `lift`, though rising no faster than MAX_RISE.
  */

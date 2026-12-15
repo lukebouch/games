@@ -66,7 +66,7 @@ test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with tw
   assert.deepEqual([p.rank, p.grenades], [4, 2]);
 });
 
-test('rank 2 flies where it looks while jump is held, and only downward shots give lift, including on prediction replay', () => {
+test('rank 2 flies where it looks from a second press of jump until it lands, and only downward shots give lift, including on prediction replay', () => {
   const { m, put, go, splat } = setup();
   const p = put(1, 10, 0);
   const down = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
@@ -87,10 +87,21 @@ test('rank 2 flies where it looks while jump is held, and only downward shots gi
   p.body.vz = -15;
   go({ 1: { b: K.JUMP, pitch: 0.8 } }, 12);
   assert.ok(-p.body.vz < 15 && p.body.vy > 0, JSON.stringify(p.body));
-  // Letting go of jump drops them as without the elytra.
+  // Letting go of jump keeps them flying until they land, and then they walk.
   const vy = p.body.vy;
   go({ 1: {} });
-  assert.ok(Math.abs(p.body.vy - (vy - G.GRAVITY / 60)) < 1e-9);
+  assert.ok(p.body.glide && Math.abs(p.body.vy - (vy - G.GRAVITY / 60)) > 1e-3);
+  go({ 1: {} }, 600);
+  assert.ok(p.body.ground && !p.body.glide, JSON.stringify(p.body));
+  // Holding jump from the ground only jumps: it takes a second press in the air to fly.
+  go({ 1: { b: K.JUMP } }, 10);
+  assert.ok(!p.body.ground && !p.body.glide);
+  go({ 1: {} }); go({ 1: { b: K.JUMP } });
+  assert.ok(p.body.glide);
+  go({ 1: {} }, 600);
+  p.body.y = 14; p.body.ground = false;
+  go({ 1: {} });
+  assert.ok(!p.body.glide && Math.abs(p.body.vy - -G.GRAVITY / 60) < 1e-9);
   go({ 1: { b: K.JUMP } }, G.FIRE_TICKS);
 
   const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };

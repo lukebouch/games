@@ -6,7 +6,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
+export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump again in the air until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `ups` are their gun upgrades (rules.ts UPGRADES), and `hopper` and `refill` how many balls it holds and how many ticks a reload takes with them. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; ups: G.Ups };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
@@ -58,6 +58,8 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
 export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1, tick?: number): void {
+  const press = !!(k.b & K.JUMP) && !b.jumping;
+  if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   if (b.ride) {
     const p = carry(w, b, b.ride.car, tick ?? b.ride.tick + 1);
     if (!(k.b & K.JUMP)) return;
@@ -82,8 +84,10 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
   const s = Math.sin(k.yaw), c = Math.cos(k.yaw), dx = c * side - s * fwd, dz = -s * side - c * fwd;
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
-  // With the elytra, holding jump off the ground flies where they look rather than walks.
-  const flying = rank >= G.ELYTRA_RANK && !held && !b.wade && !!(k.b & K.JUMP);
+  // With the elytra, pressing jump in the air flies where they look rather than walks, until they land.
+  if (rank < G.ELYTRA_RANK || held || b.wade) delete b.glide;
+  else if (press) b.glide = true;
+  const flying = !!b.glide;
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
   if (!flying && (held || len)) {
     const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
@@ -131,6 +135,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
     if (d !== reach) { b.y += d; b.vy = 0; b.ground = true; }
   }
   if (b.ground) b.climb = false;
+  if (b.ground || b.climb) delete b.glide;
   // Standing still at a stop is standing on a floor.
   if (lift && liftAt(w, b.x, b.y, b.z) === lift && Math.abs(b.y - stopNear(lift, b.y)) < 1e-6) { b.y = stopNear(lift, b.y); b.vy = 0; b.ground = true; }
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
@@ -221,7 +226,7 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
   step(w, b, k, m.gun, rank, tick);
   if (!trigger(m, k, b)) return false;
-  if (rank >= G.ELYTRA_RANK && k.b & K.JUMP && !b.ground && !b.climb && !b.wade && !liftAt(w, b.x, b.y, b.z)) {
+  if (b.glide) {
     // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.
     const kick = G.SHOT_KICK * G.GUNS[m.gun].lift, cp = Math.cos(k.pitch);
     b.vx += Math.sin(k.yaw) * cp * kick; b.vz += Math.cos(k.yaw) * cp * kick;

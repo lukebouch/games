@@ -146,7 +146,7 @@ test('what the browser predicts is exactly what the server does, through jitter'
   const w = testYard(), { m } = setup(2, { mode: G.FREE_FOR_ALL }, w), rnd = seeded(4);
   const own = m.viewFor(1).me!, body: P.Body & P.Marker = { ...own }, at: string[] = [], shots: number[] = [];
   let out: K.Packed[] = [], checked = 0;
-  const strip = (o: P.Body & P.Marker) => JSON.stringify(o, Object.keys(body).sort());
+  const strip = (o: P.Body & P.Marker) => JSON.stringify(o, Object.keys(o).sort());
   m.view();
   for (let t = 1; t <= 600; t++) {
     const k = K.tidy({ b: (t % 90 < 5 ? K.JUMP : 0) | (t % 100 < 50 ? K.FIRE : 0) | (t % 130 > 100 ? K.CROUCH : 0), side: rnd() - 0.5, fwd: 1, yaw: t / 40, pitch: 0 });

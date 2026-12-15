@@ -9,8 +9,9 @@ import { errorOf, quiet, type Log } from './log.ts';
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead.
  * `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it again without asking.
  * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
+ * `admin` is that their connection came from someone signed in to the admin page. It is never shown to anyone.
  */
-export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number };
+export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean };
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
 
 /** Seconds before someone the host said no to may ask to join the call again, doubled each time after, up to the most. */
@@ -181,7 +182,7 @@ export class Room {
     this.seated = new Set(); this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.sent = null;
-    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
+    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music, admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
     this.rates = []; this.lastReport.clear();
     this.dirty = true;

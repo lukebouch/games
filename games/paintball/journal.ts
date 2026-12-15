@@ -155,6 +155,8 @@ export class Journal {
 
   /** Someone came, went or came back. */
   note(k: 'join' | 'leave' | 'remove', p: Player, gone?: Player) { if (!this.ended) this.write(k, { ...this.who(p), ...(gone && { gone: gone.id }) }); }
+  /** An admin, `by`, put them at rank `n`. */
+  ranked(p: Player, n: number, by: number) { if (!this.ended) this.write('rank', { ...this.who(p), rank: n, by }); }
 
   end(headline: string, won: string[]) {
     if (this.ended) return;

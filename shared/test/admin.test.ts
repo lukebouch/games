@@ -1,3 +1,5 @@
+import type { IncomingMessage } from 'node:http';
+import { signedInAs } from '../server/admin.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -36,7 +38,12 @@ test('signing in keeps you signed in, and lists and downloads each game\'s match
     const r = await signIn('hunter2'), set = r.headers.get('set-cookie')!;
     assert.equal(r.status, 303);
     assert.match(set, /Max-Age=34560000/); assert.match(set, /HttpOnly/);
+    // It goes with the game's connection too, which is how a game knows an admin is playing.
+    assert.match(set, /Path=\/;/);
     const cookie = set.split(';')[0], headers = { cookie };
+    assert.ok(signedInAs('hunter2', { headers: { cookie } } as IncomingMessage));
+    assert.ok(!signedInAs('hunter2', { headers: { cookie: 'admin=wrong' } } as IncomingMessage));
+    assert.ok(!signedInAs(undefined, { headers: { cookie } } as IncomingMessage));
     const home = await (await go('/admin', { headers })).text();
     assert.match(home, /Paintball/); assert.match(home, /Chess Club/);
     const list = await (await go('/admin/games/paintball', { headers })).text();

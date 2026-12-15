@@ -50,6 +50,8 @@ export class Session {
   /** SPECTATOR when spectating. */
   id = 0;
   joined = false;
+  /** Signed in to the admin page, as the server found when they joined. */
+  admin = false;
   spectating = false;
   /** This page is a TV: it shows whichever room a player sends it to, and its code when there is none. Then `code` is ''. */
   isTv = false;
@@ -101,7 +103,7 @@ export class Session {
         error: m => { if (this.isTv) this.tell(m.text); else if (this.joined) this.exit(m.text); else this.complain(m.text); },
         joined: m => {
           const again = this.joined && !this.waiting && this.code === m.code && this.id === m.id;
-          this.build = m.build ?? ''; this.id = m.id; this.token = m.token; ports.tokens.set(m.code, m.token);
+          this.build = m.build ?? ''; this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
           this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
         },

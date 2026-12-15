@@ -1,6 +1,7 @@
 // The admin page, at /admin: each game's recent matches, and their journals to download. There is one password, ADMIN_PASSWORD,
 // and no accounts. Signing in leaves a cookie that the browser keeps for as long as it may and sends back for good. It is
 // worked out from the password, so changing the password signs everyone out, and nothing about it is kept on the server.
+// It goes with every request to the site, so that a game's connection knows an admin is playing (signedInAs).
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -25,7 +26,7 @@ const GAME = /^[a-z-]{1,40}$/;
 
 const tokenOf = (password: string) => createHmac('sha256', password).update('bonus-room admin').digest('base64url');
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
-const cookieOf = (req: FastifyRequest) => {
+const cookieOf = (req: { headers: IncomingMessage['headers'] }) => {
   for (const part of String(req.headers.cookie ?? '').split(';')) {
     const [k, ...v] = part.trim().split('=');
     if (k === COOKIE) return v.join('=');
@@ -34,8 +35,13 @@ const cookieOf = (req: FastifyRequest) => {
 };
 /** Only over https may the cookie be Secure, and the tunnel and Caddy both say when it was. */
 const secure = (req: FastifyRequest) => req.headers['x-forwarded-proto'] === 'https';
-const setCookie = (req: FastifyRequest, res: FastifyReply, value: string, age: number) =>
-  res.header('set-cookie', `${COOKIE}=${value}; Path=/admin; Max-Age=${age}; HttpOnly; SameSite=Lax${secure(req) ? '; Secure' : ''}`);
+const setCookie = (req: FastifyRequest, res: FastifyReply, value: string, age: number) => res.header('set-cookie', [
+  `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure(req) ? '; Secure' : ''}`,
+  // One from before it went with every request, which would otherwise outlast signing out.
+  ...(age ? [] : [`${COOKIE}=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Lax${secure(req) ? '; Secure' : ''}`]),
+]);
+/** Whether a request, such as the one a game's connection opened with, comes from someone signed in to the admin page with `password`. */
+export const signedInAs = (password: string | undefined, req: IncomingMessage) => !!password && same(cookieOf(req), tokenOf(password));
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const size = (n: number) => n < 1024 ? `${n} B` : n < 1 << 20 ? `${(n / 1024).toFixed(0)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;

@@ -261,6 +261,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = this.find(id);
     if (!p || p.away) return;
     if (i.a === 'up') this.pick(p, i.u, i.n);
+    else if (i.a === 'rank') { if (this.ctx.admin?.(id)) this.rankAs(i.id, i.n, id); }
     else p.inbox.push(i.k, i.t);
   }
 
@@ -547,6 +548,20 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     p.rank = G.rankOf(p.points);
     if (p.rank === was) return;
     if (p.alive) p.grenades = Math.max(p.grenades, G.LIFE_NADES[p.rank - 1]);
+  }
+  /**
+   * An admin, `by`, puts someone at rank `n`, at the points it starts at, with its perks and picks from now on. Going down takes
+   * back the upgrades they no longer have picks for, the last kinds first.
+   */
+  private rankAs(id: number, n: number, by: number) {
+    const p = this.find(id);
+    if (!p || p.rank === n && p.points === G.RANKS[n - 1]) return;
+    p.rank = n; p.points = G.RANKS[n - 1];
+    const ups = [...p.ups];
+    for (let i = ups.length - 1, over = -this.picks(p); i >= 0 && over > 0; i--) { const take = Math.min(ups[i], over); ups[i] -= take; over -= take; }
+    p.ups = ups;
+    if (p.alive) { P.upgrade(p.marker, p.ups); p.grenades = Math.max(p.grenades, G.LIFE_NADES[n - 1]); }
+    this.diary?.ranked(p, n, by);
   }
   /** On teams, their side is behind on score. Without, they have less than half the leader's points. */
   private behind(p: Player) {

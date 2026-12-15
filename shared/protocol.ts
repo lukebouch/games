@@ -76,7 +76,7 @@ export type ServerMsg =
   | { t: 'view'; n: number; view: unknown; own: unknown }
   | { t: 'v'; n: number; d?: unknown; o?: unknown }
   | { t: 'sync'; at: number; clock: number }
-  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string }
+  | { t: 'joined'; id: number; code: string; token: string; created: boolean; build?: string; admin?: true } // `admin`: signed in to the admin page (shared/server/admin.ts)
   | { t: 'watching'; code: string; build?: string }
   | { t: 'waiting'; code: string; build?: string } // no such room yet, or it closed; `watching` follows once someone creates it
   | { t: 'tv'; tv: string; build?: string } // a TV's code, which it shows while it shows no room

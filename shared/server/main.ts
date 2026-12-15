@@ -11,6 +11,7 @@ import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
 import { errorOf, log, who } from './log.ts';
 import { Journals } from './journals.ts';
+import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 
@@ -77,7 +78,7 @@ const SLOW = 16_384, MOST_BUFFERED = 1 << 20;
 const STUCK_MS = 15_000;
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
 wss.on('connection', (ws, req) => {
-  const ip = visitor(req), open = online.get(ip) ?? 0, ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
+  const ip = visitor(req), open = online.get(ip) ?? 0, admin = signedInAs(process.env.ADMIN_PASSWORD, req), ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {
     log('warn', 'refused', { why: text, who: who(ip) });
     ws.on('error', () => ws.terminate());
@@ -213,9 +214,9 @@ wss.on('connection', (ws, req) => {
       const r = room.join(name, token, deliver, slow, m.back === true);
       if (typeof r === 'string') return fail(r);
       const old = sockets.get(r);
-      me = r; sockets.set(me, ws);
+      me = r; sockets.set(me, ws); me.admin = admin;
       old?.close(4001, 'opened in another tab');
-      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build } satisfies ServerMsg));
+      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) {
         const queue = waiting.get(code);
         waiting.delete(code);

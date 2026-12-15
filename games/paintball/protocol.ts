@@ -38,9 +38,11 @@ export function tidy(k: Control): Control {
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
-export type Input = Run | Upgrade;
+export type Input = Run | Upgrade | SetRank;
 /** Picks gun upgrade `u` (rules.ts UPGRADES) as their `n`th, which makes sending it again harmless. */
 export type Upgrade = { a: 'up'; u: number; n: number };
+/** An admin puts player `id` at rank `n` (rules.ts RANKS, from 1). Anyone else's is ignored. */
+export type SetRank = { a: 'rank'; id: number; n: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
 export const pack = (seq: number, k: Control): Packed => [seq, k.b, Math.round(k.side * 100), Math.round(k.fwd * 100), Math.round(k.yaw * 1e4), Math.round(k.pitch * 1e4)];

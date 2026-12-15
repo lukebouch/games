@@ -6,6 +6,8 @@ export type MatchContext = {
   players: () => readonly Person[];
   settings: Settings;
   music: Music;
+  /** Whether that player is signed in to the admin page, so may do what only admins may in a game. */
+  admin?: (id: number) => boolean;
 };
 /** One play-through of a game. The room makes a new one for every start and rematch. */
 export interface Match {

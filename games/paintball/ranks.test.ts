@@ -228,3 +228,20 @@ test('someone joining late starts at the lowest rank on their side, or without t
     if (!teams) assert.equal(p.rank, 2);
   }
 });
+
+test('an admin can put anyone at any rank, with its perks and picks, and nobody else can', () => {
+  const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings, admin: id => id === 1 }, yard(), () => 0.4) }, 2, { map: 0, mode: G.TEAM_BATTLE, teams: 0, fill: 0 }), { m } = t;
+  while (m.phase.is('ready')) t.tick();
+  const rank = (id: number) => m.viewFor(id).rank!;
+  m.input(2, { a: 'rank', id: 2, n: 4 });
+  assert.equal(rank(2).n, 1);
+  m.input(1, { a: 'rank', id: 2, n: 4 });
+  assert.deepEqual([rank(2).n, rank(2).points, rank(2).picks, m.find(2)!.grenades], [4, G.RANKS[3], 3, G.LIFE_NADES[3]]);
+  // Down again takes back what they no longer have picks for, the last kinds first.
+  m.find(2)!.ups = [1, 0, 0, 1, 1];
+  m.input(1, { a: 'rank', id: 2, n: 2 });
+  assert.deepEqual([rank(2).n, rank(2).points, rank(2).ups, rank(2).picks], [2, G.RANKS[1], [1, 0, 0, 0, 0], 0]);
+  // Read from what a browser sends, which only says ranks there are.
+  for (const n of [0, 5, 1.5]) assert.equal(paintball.parse({ a: 'rank', id: 2, n }), null);
+});
+

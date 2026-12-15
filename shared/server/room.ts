@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
+import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
 import type { Match, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
@@ -79,6 +79,8 @@ export class Room {
   private sent: Sent | null = null;
   /** The tick the match started on. */
   private began = 0;
+  private rates: (FrameRates & { t: number; id: number })[] = [];
+  private lastReport = new Map<number, number>();
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
   private keep: (game: string, text: string) => string;
@@ -181,6 +183,7 @@ export class Room {
     this.sent = null;
     this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
+    this.rates = []; this.lastReport.clear();
     this.dirty = true;
     this.log('info', 'match.start', { ...this.facts(), seats, seated: this.seated.size, settings: this.settings });
   }
@@ -263,6 +266,15 @@ export class Room {
     if (q && q !== p && mine && p.voice === mine && call && q.voice === call) q.send?.(JSON.stringify({ t: 'signal', from: p.id, call: mine, data } satisfies ServerMsg));
   }
 
+  fps(p: Player, match: number, { min, max, avg }: FrameRates) {
+    if (this.phase !== 'match' || match !== this.matches || !this.seated.has(p.id) || min > avg || avg > max) return;
+    // Allow for network jitter, but bound both the report rate and memory for long matches.
+    const t = Math.round((this.ticks - this.began) * TICK * 100) / 100;
+    if (t - (this.lastReport.get(p.id) ?? -Infinity) < 4 || this.rates.length >= 20_000) return;
+    this.lastReport.set(p.id, t);
+    this.rates.push({ t, id: p.id, min, max, avg });
+  }
+
   /** One sent during an earlier match can arrive after a rematch starts, and goes no further. */
   input(p: Player, match: number, data: unknown) { if (this.phase === 'match' && match === this.matches && this.seated.has(p.id)) deliver(this.game!, this.match!, p.id, data); }
 
@@ -299,9 +311,19 @@ export class Room {
 
   /** Keeps the match's journal, if it has one. */
   private write() {
-    const text = this.match?.journal?.();
+    let text = this.match?.journal?.();
     if (!text) return;
-    try { this.journal = this.keep(this.game!.info.id, text) || null; } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
+    try {
+      if (this.rates.length) {
+        // Keep the game events in order and the result last. Only rewrite the match header.
+        const end = text.indexOf('\n');
+        const header = JSON.parse(text.slice(0, end));
+        header.fps = this.rates;
+        header.legend.fps = 'Player id and server time t in seconds at receipt. Min and max of half-second FPS samples and average FPS over about five seconds.';
+        text = JSON.stringify(header) + text.slice(end);
+      }
+      this.journal = this.keep(this.game!.info.id, text) || null;
+    } catch (e) { this.log('error', 'journal.failed', { ...this.facts(), ...errorOf(e) }); }
   }
 
   private broadcast() {

@@ -39,3 +39,9 @@ test('reports from browsers are read, and kept short', () => {
   for (const bad of [{ what: 'other' }, { text: 'x'.repeat(401) }, { stack: 1 }, { build: undefined }, { detail: { a: {} } }, { detail: Object.fromEntries('abcdefghi'.split('').map(k => [k, 1])) }])
     assert.equal(say({ ...r, ...bad }), null, JSON.stringify(bad));
 });
+
+test('FPS reports require bounded whole frame rates', () => {
+  const report = { t: 'fps', match: 1, min: 15, avg: 45, max: 60 };
+  assert.deepEqual(say({ ...report, id: 123 }), report);
+  for (const avg of [undefined, '60', -1, 12.5, 2001]) assert.equal(say({ ...report, avg }), null);
+});

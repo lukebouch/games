@@ -34,6 +34,7 @@ import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
 import { saving } from '../../kit/canvas/battery.ts';
+import { FrameCounter } from './frameRates.ts';
 import { FPS_KEY, countFrame, toggleFps } from './fps.ts';
 
 catchAll();
@@ -180,6 +181,23 @@ if (onTv()) {
   joinScreen(s);
 }
 
+let counter: { code: string; match: number; frames: FrameCounter } | undefined;
+document.addEventListener('visibilitychange', () => { counter = undefined; });
+function reportFrames(ms: number) {
+  const room = s.room;
+  if (document.hidden || !s.connected || room?.phase !== 'match' || !room.seated?.includes(s.id)) {
+    counter = undefined;
+    return;
+  }
+  const match = room.matches;
+  if (!counter || counter.code !== s.code || counter.match !== match) {
+    counter = { code: s.code, match, frames: new FrameCounter(ms) };
+    return;
+  }
+  const rates = counter.frames.frame(ms);
+  if (rates) s.send({ t: 'fps', match, ...rates });
+}
+
 /** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */
 const SAVING = 25;
 let last = performance.now(), owed = 0;
@@ -190,6 +208,7 @@ function frame(ms: number) {
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
   countFrame(ms);
+  reportFrames(ms);
   menus(() => menu(ms / 1000));
   pictures(() => drawPictures(ms / 1000));
   // Also while it reconnects, so that you can still look around, and move for as long as that can be guessed at.

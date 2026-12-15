@@ -232,6 +232,7 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'answer') room.answer(me, m.id, m.yes);
       // So that nobody can flood someone else off the server.
       else if (m.t === 'signal') { if ((signals -= m.data.length) >= 0) room.signal(me, m.to, m.call, m.mine, m.data); else signals = 0; }
+      else if (m.t === 'fps') room.fps(me, m.match, m);
       else if (m.t === 'input') room.input(me, m.match, m.data);
       else if (m.t === 'cast') {
         const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));

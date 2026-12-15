@@ -6,7 +6,8 @@ import type { Brush } from './edit.ts';
 import type { Pt } from './course.ts';
 import type { PeckingMatch, Player } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal } from '../../kit/match/journal.ts';
+import { comings, journalOf, xy as at } from '../../kit/match/diary.ts';
 
 /** Ticks between lines of where everyone is, while a lap is being run. */
 const EVERY = Math.round(0.5 / TICK);
@@ -31,13 +32,10 @@ const LEGEND = {
   drew: 'A stroke drawn: by (0 is the farmer, who draws if the editor draws nothing), what brush, through which [x, y]. rake clears what was drawn.',
   undid: 'The editor took back their last stroke.',
   refused: 'A stroke that would have blocked the hill, or wasn\'t allowed, and wasn\'t drawn.',
-  join: 'A person joined or came back.',
-  leave: 'A person\'s connection dropped. They may come back.',
-  remove: 'A person left for good.',
+  ...comings(),
   end: 'The result, and the standings: score, best lap time in seconds, and their place in each lap (0 if they didn\'t run it).',
 };
 
-const at = (b: { x: number; y: number }) => [r1(b.x), r1(b.y)];
 const pts = (p: readonly Pt[]) => p.map(([x, y]) => [r1(x), r1(y)]);
 
 export class Diary {
@@ -51,7 +49,7 @@ export class Diary {
   constructor(m: PeckingMatch) {
     this.m = m;
     const s = m.settings, c = courses[m.index];
-    this.j = new Journal(LEGEND, () => Math.round(m.time / TICK), {
+    this.j = journalOf(LEGEND, m, {
       course: c.name, length: m.course.length, laps: s.laps, strokes: s.strokes, time: s.time, bump: !!s.bump, pass: !!s.pass, catchUp: !!s.catchUp,
       players: m.players.list.map(p => this.who(p)),
     });

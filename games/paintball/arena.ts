@@ -10,34 +10,37 @@ import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
-import { Guns, Hud, Outfits } from './hud.ts';
+import { Hud } from './hud.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
-import { FOV, Input, SENS, type Prefs } from './input.ts';
-import { LIGHTING, lighting, type Lighting } from './lighting.ts';
+import { Input } from './input.ts';
+import { lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
-import { EYES, Field, HOT, SCOPE, THERMAL, type Beam } from './scene.ts';
+import { Field } from './scene.ts';
+import { Flyer } from './flyer.ts';
+import { Spray } from './spray.ts';
+import { pauseMenu, type Menu } from './menu.ts';
+import { EYES, HOT, SCOPE, THERMAL } from './shading.ts';
+import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, overlaps, sees, segment, waterAt, type Box, type World } from './world.ts';
+import { baseAt, cast, liftAt, sees, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
 import { Outdated } from '../../shared/client/load.ts';
 import { Timeline } from '../../shared/client/timeline.ts';
 import type { Context, Screen } from '../../kit/game.ts';
-import { onKey, onLeave, playable } from '../../kit/input/guard.ts';
-import { padReader } from '../../shared/client/pad.ts';
+import { onKey } from '../../kit/input/guard.ts';
 import { button, drawn, el, show } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { Button, h } from '../../kit/ui/parts.ts';
-import { device, forDevice, type Device } from '../../kit/input/device.ts';
+import { device, forDevice } from '../../kit/input/device.ts';
 import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -59,22 +62,9 @@ const worlds = new Map<number, World>();
 const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
 const LYING = OUT_FOR - 0.3;
-const CONTROLS = {
-  keys: [['Move', 'W A S D'], ['Fire', 'Click'], ['Jump', 'Space'], ['Crouch', 'C or Shift'], ['Reload', 'R'], ['Zoom, throw, place', 'Right click or F'], ['Hotbar', '1 to 4, or Q'], ['Change gun', 'E in your base'], ['See yourself', 'V'], ['Map', 'Y'], ['Scores', 'Tab'], ['Menu', 'Esc']],
-  pad: [['Fire', 'RT'], ['Jump', 'A'], ['Crouch', 'B'], ['Reload', 'X'], ['Zoom, throw, place', 'LT'], ['Next item', 'LB'], ['See yourself', 'Down'], ['Scores', 'Y'], ['Menu', 'Menu button']],
-  touch: [['Move', 'Drag on the left'], ['Look', 'Drag on the right, or Fire on the right'], ['Fire, zoom', 'Either side'], ['Change item', 'Tap it at the bottom'], ['See yourself', 'View']],
-};
-
-/** Explore keeps no scores. */
-const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, rows]) => [d, rows.filter(([a]) => a !== 'Scores')])) as typeof CONTROLS;
-
-/** What the night adds to them. */
-const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
-
 type Seen = { time: number; v: K.View };
 type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number; shX: number; shY: number; shZ: number; shGy: number; shD: number };
-type Drop = { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; c: string; stain: boolean };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
 export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
@@ -102,40 +92,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer);
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
-  const slider = (name: string, at: number, [min, max]: [number, number], step: number, shown: string, set: (n: number) => void, done?: (n: number) => void) =>
-    h('label', null, name, h('input', { type: 'range', min, max, step, value: at, onInput: (e: InputEvent) => set(+(e.currentTarget as HTMLInputElement).value), onChange: (e: Event) => done?.(+(e.currentTarget as HTMLInputElement).value) }), h('output', null, shown));
-  /** `ranks` is everyone in the match and their rank, for an admin to change. */
-  type Menu = { device: Device; waiting: boolean; people: number; robots: number; prefs: Prefs; quality: Lighting; saver: boolean; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
-  const menu = mount<Menu>(ctx.stage, signal, ({ device: d, waiting, people, robots, prefs: p, quality, saver, pick, c, team, ranks }) => [
-    h('header', null,
-      h('h2', null, 'Paintball'),
-      exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
-    h('div', { class: 'pb-cols' },
-      pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),
-      h('section', null, h('h3', null, 'Outfit'), h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', big: true, choose: outfit => input.set({ outfit }) })),
-      h('section', null,
-        h('h3', null, 'Settings'),
-        slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => input.set({ sens })),
-        slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => input.set({ fov })),
-        h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => input.set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
-        night && d === 'keys' && h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.wheelUp, onChange: (e: Event) => input.set({ wheelUp: (e.currentTarget as HTMLInputElement).checked }) }), 'Scroll up for a brighter light'),
-        h('label', { class: 'pb-lighting' }, 'Lighting', h('select', {
-          value: saver ? 'Low' : quality, disabled: saver, title: saver ? 'Battery saver uses low lighting' : 'Auto adjusts lighting to keep play smooth',
-          onChange: (e: Event) => { field.lighting = (e.currentTarget as HTMLSelectElement).value as Lighting; lighting.set(field.lighting); cover(); },
-        }, LIGHTING.map(value => h('option', { value }, value)))),
-        h('label', { class: 'tick', title: 'Fewer frames and pixels, in every game on this device' }, h('input', { type: 'checkbox', checked: saver, onChange: (e: Event) => { save((e.currentTarget as HTMLInputElement).checked); cover(); } }), 'Battery saver'),
-        h('div', { class: 'pb-keys' },
-          h('h3', null, 'Controls'),
-          h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))))),
-      ranks && h('section', { class: 'pb-admin' },
-        h('h3', null, 'Admin · Ranks'),
-        ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
-          h('span', { style: { '--c': r.c } }, r.name),
-          G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => ctx.send({ a: 'rank', id: r.id, n: i + 1 }) }, String(i + 1))))))),
-    h('footer', null,
-      h('span', null, [pick !== null && G.GUNS[pick].name, G.OUTFIT_NAMES[p.outfit]].filter(Boolean).join(' · ')),
-      h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
-  ], { cls: 'pb-menu' });
+  const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
+    night, exploring, play, choose: g => choose(g), set: p => input.set(p),
+    light: l => { field.lighting = l; lighting.set(field.lighting); cover(); },
+    save: on => { save(on); cover(); },
+    rank: (id, n) => ctx.send({ a: 'rank', id, n }),
+  }), { cls: 'pb-menu' });
   menu.root.hidden = true;
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
@@ -165,7 +127,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   // ---- state ----
   const ahead = new Predictor(), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
-  let balls: Ball[] = [], drops: Drop[] = [], queue: [K.View, K.Own][] = [];
+  let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
   const climb = new Climb(), tension = new Tension(settings, myId);
   signal.addEventListener('abort', () => setIntensity(0));
@@ -273,7 +235,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     earned(o, was !== null, now);
     const fresh = ahead.snap(w, o, v.phase === 'play');
     if (v.full && !K.keptUp(was, seen, v)) {
-      seen = v.full.last; balls = []; drops = []; painted.clear(); hud.clearFeed(); field.clearPaint();
+      seen = v.full.last; balls = []; spray.clear(); painted.clear(); hud.clearFeed(); field.clearPaint();
       for (const p of v.full.paint) paint(p, true);
       for (const b of v.full.balls) launch(b, true);
       for (const s of v.full.feed) hud.splat(v, s, now);
@@ -343,8 +305,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet) return;
-    if (surface !== undefined) splash(at[0], surface, at[2], 0.38);
-    else { sound(S.splat, ...at, 0.8); burst(at, n, c, 12); }
+    if (surface !== undefined) spray.splash(at[0], surface, at[2], 0.38);
+    else { sound(S.splat, ...at, 0.8); spray.burst(at, n, c, 12); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -365,20 +327,20 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
       case 'toss': sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'placed': sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
-      case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); burst(e.at, [0, 1, 0], ballColor(e.by), 90, G.BLAST * 0.8); break;
+      case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], 1.2); spray.burst(e.at, [0, 1, 0], ballColor(e.by), 90, G.BLAST * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
-        burst(e.at, e.n, ballColor(e.by), 6, 1, false);
+        spray.burst(e.at, e.n, ballColor(e.by), 6, 1, false);
         sound(S.ding, ...e.at, 0.5);
         if (e.by === myId) tell(S.safe);
         break;
       }
-      case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
+      case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); spray.burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
         const c = ballColor(e.by);
-        if (e.on !== myId) burst(e.at, e.n, c, e.safe ? 5 : 16, 1, !e.safe);
+        if (e.on !== myId) spray.burst(e.at, e.n, c, e.safe ? 5 : 16, 1, !e.safe);
         if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : 'out'); tell(e.safe ? S.safe : S.splatted); }
         else if (e.on === myId && e.safe) tell(S.safe);
         sound(S.splat, ...e.at, e.on === myId || e.by === myId ? 0.55 : 1);
@@ -392,7 +354,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
           hud.mask(c, e.id); tell(S.out);
           b.x = me.x; b.y = me.y; b.z = me.z; b.yaw = input.yaw; b.shown = true;
         }
-        if (b.shown) { const n = [0, 1, 0] as const; burst([b.x, b.y + 1.1, b.z], n, c, 34, 1.35); }
+        if (b.shown) { const n = [0, 1, 0] as const; spray.burst([b.x, b.y + 1.1, b.z], n, c, 34, 1.35); }
         watched = e.by; focusAt = now;
         break;
       }
@@ -445,7 +407,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!hit) return;
     b.spent = true;
-    if (!restored && hit === 'gone' && b.ball.t > 0) burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
+    if (!restored && hit === 'gone' && b.ball.t > 0) spray.burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
     if (hit === 'gone' || hit.on !== null || !b.mine) return;
     impact(b.b || b.seq * 7 + 3, [hit.x, hit.y, hit.z], [hit.nx, hit.ny, hit.nz], b.c, restored);
   }
@@ -456,46 +418,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const p of snap!.players) { const b = bodies.get(p.id); if (p.id !== myId && p.f & K.ALIVE && b?.shown) marks.push(P.targetOf(p.id, { x: b.x, y: b.y, z: b.z, crouch: !!(p.f & K.CROUCHED) })); }
     return marks;
   }
-  /** `wide` is how many times further than a ball's the drops fly out to the sides. */
-  function burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1, stain = true) {
-    if (replaying()) return;
-    const surface = waterAt(world!, at[0], at[1], at[2]);
-    if (surface !== undefined) { splash(at[0], surface, at[2], Math.min(1, count / 30)); return; }
-    const calm = still();
-    if (calm) count = Math.min(count, 4);
-    else if (saving()) count = Math.ceil(count / 2);
-    // A fan in the plane of the hit, with a little speed away from the surface.
-    const yaw = Math.atan2(n[0], n[2]), x = Math.cos(yaw), z = -Math.sin(yaw);
-    const horizontal = Math.hypot(n[0], n[2]), phase = Math.random() * Math.PI * 2;
-    for (let i = 0; i < count; i++) {
-      const a = phase + i * 2.4, speed = (1.2 + Math.random() * 2.7) * wide;
-      const across = Math.cos(a) * speed, up = Math.sin(a) * speed, out = 0.6 + Math.random() * 2.2;
-      const s = 0.035 + Math.random() ** 2 * 0.082;
-      drops.push({
-        x: at[0] + n[0] * 0.06, y: at[1] + n[1] * 0.06, z: at[2] + n[2] * 0.06,
-        vx: n[0] * out + x * across + z * n[1] * up, vy: n[1] * out + horizontal * up + 0.85,
-        vz: n[2] * out + z * across - x * n[1] * up,
-        s, at: 0, life: 0.36 + 4.5 * s, c, stain: stain && !calm && s > 0.075,
-      });
-    }
-    if (drops.length > 260) drops.splice(0, drops.length - 260);
-  }
-
-  /** A crown of short jets and a few faster beads. Reuse the paint spray batch, without staining. */
-  function splash(x: number, y: number, z: number, strength: number) {
-    if (replaying()) return;
-    sound(S.splash, x, y, z, strength);
-    if (still() || (cam.x - x) ** 2 + (cam.z - z) ** 2 > 80 ** 2) return;
-    field.ripples.add(x, z, strength);
-    const phase = Math.random() * Math.PI * 2, count = Math.ceil(strength * (saving() ? 14 : 28));
-    for (let i = 0; i < count; i++) {
-      const a = phase + i * 2.4, speed = strength * (1.3 + Math.random() * 2.1);
-      const vy = (2.8 + Math.random() * 2.7) * strength, s = (0.055 + Math.random() * 0.085) * strength;
-      drops.push({ x, y: y + 0.05, z, vx: Math.cos(a) * speed, vz: Math.sin(a) * speed, vy,
-        s, at: 0, life: vy / 6, c: i % 3 ? '#d6faff' : '#74d8f8', stain: false });
-    }
-    if (drops.length > 260) drops.splice(0, drops.length - 260);
-  }
+  const spray = new Spray(field, cam, () => world!, sound);
 
   // ---- every tick ----
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
@@ -552,65 +475,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function soar() {
     if (!auto && !watching) { auto = true; hopAt = 0; } else { auto = false; watching = 0; }
   }
-  if (spectating) canvas.onclick = () => { if (drag.moved > 6) drag.moved = 0; else if (snap) cycle(1); };
+  if (spectating) canvas.onclick = () => { if (flyer.drag.moved > 6) flyer.drag.moved = 0; else if (snap) cycle(1); };
 
   // ---- flying over the field, for a spectator ----
-  /** On its own it circles the field, looking in. Steered, it goes where it's told, and a while after it is let go it circles again from there. */
-  const flyer = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, steeredAt: -Infinity, on: false };
-  const FLY: Record<string, true> = { KeyW: true, ArrowUp: true, KeyS: true, ArrowDown: true, KeyA: true, KeyD: true, KeyE: true, KeyQ: true, ShiftLeft: true, ShiftRight: true };
-  const flyKeys = new Set<string>(), flyPad = padReader();
-  /** A mouse or finger dragged over the field: how far, and the turning not yet taken up. */
-  const drag = { id: -1, x: 0, y: 0, moved: 0, yaw: 0, pitch: 0 };
-  if (spectating) {
-    addEventListener('keydown', e => { if (FLY[e.code] && playable(e)) { flyKeys.add(e.code); if (!watching && e.code.startsWith('Arrow')) e.preventDefault(); } }, { signal });
-    addEventListener('keyup', e => flyKeys.delete(e.code), { signal });
-    onLeave(() => flyKeys.clear(), signal);
-    canvas.addEventListener('pointerdown', e => { if (drag.id >= 0 || e.button) return; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0; }, { signal });
-    canvas.addEventListener('pointermove', e => {
-      if (e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y, s = 0.005 * input.prefs.sens;
-      drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.hypot(dx, dy);
-      if (!watching && drag.moved > 6) { drag.yaw -= dx * s; drag.pitch -= dy * s * (input.prefs.invert ? -1 : 1); }
-    }, { signal });
-    for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, e => { if (e.pointerId === drag.id) drag.id = -1; }, { signal });
-  }
-  /** Moves it, but not into anything. */
-  function glide(dx: number, dy: number, dz: number) {
-    const w = world!, f = flyer, far = Math.max(w.w, w.d) * 0.5 + 30, top = Math.max(w.w, w.d) * 0.8 + 20, R = 0.3;
-    const free = (x: number, y: number, z: number) => !overlaps(w, x - R, y - R, z - R, x + R, y + R, z + R), stuck = !free(f.x, f.y, f.z);
-    const x = clamp(f.x + dx, -far, far); if (stuck || free(x, f.y, f.z)) f.x = x;
-    const y = clamp(f.y + dy, 0.6, top); if (stuck || free(f.x, y, f.z)) f.y = y;
-    const z = clamp(f.z + dz, -far, far); if (stuck || free(f.x, f.y, z)) f.z = z;
-  }
+  const flyer = new Flyer(canvas, signal, spectating, () => input.prefs, () => watching);
   function flyOver(now: number, dt: number) {
-    const w = world!, f = flyer, c = cam, size = Math.max(w.w, w.d);
-    // From wherever the camera was.
-    if (!f.on) { f.on = true; f.x = c.x; f.y = c.y; f.z = c.z; f.yaw = c.yaw; f.pitch = c.pitch; }
-    let side = 0, fwd = 0, lift = 0, fast = false, look = 0;
-    if (spectating) {
-      const held = (...k: string[]) => k.some(x => flyKeys.has(x)), p = flyPad();
-      side = +held('KeyD') - +held('KeyA'); fwd = +held('KeyW', 'ArrowUp') - +held('KeyS', 'ArrowDown'); lift = +held('KeyE') - +held('KeyQ'); fast = held('ShiftLeft', 'ShiftRight');
-      if (p) {
-        if (p.left.x || p.left.y) { side = p.left.x; fwd = -p.left.y; }
-        lift ||= +p.held('RT') - +p.held('LT');
-        const s = 2.4 * input.prefs.sens * dt;
-        drag.yaw -= p.right.x * s; drag.pitch -= p.right.y * s * 0.72 * (input.prefs.invert ? -1 : 1);
-      }
-      look = Math.abs(drag.yaw) + Math.abs(drag.pitch);
-      f.yaw += drag.yaw; f.pitch = clamp(f.pitch + drag.pitch, -1.45, 1.45); drag.yaw = drag.pitch = 0;
-    }
-    if (side || fwd || lift || look) { f.steeredAt = now; auto = false; }
-    if (now - f.steeredAt < 5) {
-      const v = Math.max(9, size * 0.12) * (fast ? 3 : 1) * dt, s = Math.sin(f.yaw), q = Math.cos(f.yaw), cp = Math.cos(f.pitch), sp = Math.sin(f.pitch);
-      glide((-s * cp * fwd + q * side) * v, (sp * fwd + lift) * v, (-q * cp * fwd - s * side) * v);
-    } else {
-      // Toward a spot a little further round the field, high enough to see across it, and looking at the middle.
-      const a = Math.atan2(f.x, f.z) + (still() ? 0 : 0.3), r = size * 0.45, k = Math.min(1, dt * 0.4);
-      glide((Math.sin(a) * r - f.x) * k, (size * 0.22 + 6 - f.y) * k, (Math.cos(a) * r - f.z) * k);
-      const k2 = Math.min(1, dt * 0.8);
-      f.yaw += turn(Math.atan2(f.x, f.z) - f.yaw) * k2; f.pitch += (-Math.atan2(f.y - 1, Math.hypot(f.x, f.z) + 1) - f.pitch) * k2;
-    }
-    c.x = f.x; c.y = f.y; c.z = f.z; c.yaw = f.yaw; c.pitch = f.pitch;
+    if (flyer.fly(world!, cam, now, dt)) auto = false;
     field.cam.fov = 60;
   }
 
@@ -956,27 +826,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     t.light = AIR;
     kits(now);
-    let n = 0;
-    for (const d of drops) {
-      d.at += dt;
-      if (d.at > d.life) continue;
-      const x = d.x, y = d.y, z = d.z;
-      d.x += d.vx * dt; d.y += (d.vy - 6 * dt) * dt; d.z += d.vz * dt;
-      d.vy -= 12 * dt;
-      const hit = segment(w, x, y, z, d.x, d.y, d.z);
-      if (hit) {
-        if (d.stain) field.splat(0, [hit.x, hit.y, hit.z], [hit.nx, hit.ny, hit.nz], d.c, true, d.s);
-        continue;
-      }
-      if (field.inView(d.x, d.y, d.z, 0.25)) {
-        const s = d.s * Math.min(1, (d.life - d.at) / 0.14);
-        // The spray stretches into streaks at first, then beads up as it falls.
-        const length = s * (1 + 1.8 * Math.max(0, 1 - d.at / 0.22));
-        r.reset().move(d.x, d.y, d.z).ry(Math.atan2(-d.vx, -d.vz)).rx(Math.atan2(d.vy, Math.hypot(d.vx, d.vz))).box(s, s, length, d.c);
-      }
-      drops[n++] = d;
-    }
-    drops.length = n;
+    spray.draw(w, dt, r);
     t.light = AIR;
     for (const f of w.flags) {
       if (!field.inView(f.x, f.y + 2, f.z, 3)) continue;

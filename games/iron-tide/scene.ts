@@ -9,6 +9,9 @@ import { arc, islands, wrap } from './physics.ts';
 import { clamp, lerp } from '../../kit/math.ts';
 import { RESPAWN, type Event, type Ship, type View } from './rules.ts';
 import { seabed, DEPTH } from './seabed.ts';
+import { Display } from '../../kit/three/display.ts';
+import { LIGHTING, Quality, type Lighting } from '../../kit/three/quality.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 
 const { smoothstep } = T.MathUtils;
 // The wreck comes to rest just before the countdown expires.
@@ -22,7 +25,8 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const debug = probe?.getExtension('WEBGL_debug_renderer_info');
   const software = !!debug && /swiftshader|llvmpipe|software/i.test(probe!.getParameter(debug.UNMASKED_RENDERER_WEBGL));
   probe?.getExtension('WEBGL_lose_context')?.loseContext();
-  const renderer = new T.WebGLRenderer({ antialias: !software, powerPreference: 'high-performance' });
+  const display = new Display({ antialias: !software, powerPreference: 'high-performance' }),
+    renderer = display.gl;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.89;
   renderer.shadowMap.type = T.PCFShadowMap;
@@ -30,7 +34,9 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   canvas.setAttribute('aria-label', 'Iron Tide — third-person view over the stern');
   stage.append(canvas);
-  const levels = ['Auto', 'Low', 'Medium', 'High'] as const;
+  const levels = LIGHTING;
+  // Auto starts where this device is likely to keep up, then follows how fast frames come.
+  const tiers = new Quality({ start: software ? 'Low' : 'High', most: 2 });
   const coarse = matchMedia('(pointer: coarse)');
   const settings = preference('iron-tide.graphics', 'Auto', oneOf(...levels));
   const quality = document.createElement('select');
@@ -163,9 +169,13 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   function draw(v: View, me: Ship, look: number, t: number, dt: number) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    if (!w || !h) return;
-    const auto = software ? 'Low' : coarse.matches ? 'Medium' : 'High';
-    const level = quality.value === 'Auto' ? auto : quality.value;
+    if (!w || !h || display.lost) return;
+    const saver = saving();
+    if (!software) tiers.start = coarse.matches ? 'Medium' : 'High';
+    tiers.frame(dt, quality.value as Lighting, saver, devicePixelRatio || 1);
+    quality.disabled = saver;
+    quality.title = saver ? 'Battery saver uses low graphics' : '';
+    const level = tiers.level;
     const high = level === 'High';
     renderer.shadowMap.enabled = level !== 'Low';
     const texels = high ? 2048 : 1024;
@@ -175,11 +185,10 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
       sun.shadow.map = null;
     }
     const pixels = high ? 3000000 : level === 'Medium' ? 1400000 : software ? 172000 : 650000;
-    const scale = Math.min(devicePixelRatio, high ? 2 : 1.5, Math.sqrt(pixels / (w * h)));
-    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-      renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
-      camera.aspect = w / h;
+    const scale = Math.min(tiers.ratio, high ? 2 : 1.5, Math.sqrt(pixels / (w * h)));
+    if (display.fit(w, h, scale)) {
       camera.fov = w < h ? 68 : 54;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
     // Dive alongside the hull, then rise a little above it to show the landing.
@@ -314,7 +323,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     effects.dispose();
     screen.dispose();
     quality.remove();
-    renderer.dispose();
+    display.dispose();
     canvas.remove();
   });
   const ray = new T.Raycaster(),

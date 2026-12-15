@@ -1,5 +1,5 @@
 // A simulated thief, for tests and for trying out balance changes. People play better than this.
-import { steer } from './bot.ts';
+import { steer } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import type { Vec } from './map.ts';
 import * as G from './rules.ts';

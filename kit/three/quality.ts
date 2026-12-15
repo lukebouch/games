@@ -7,9 +7,15 @@ export type Lighting = typeof LIGHTING[number];
 /** Use whole windows of frame times, so one missed frame doesn't change the lighting.
  * Drop the extras before giving up pixels. Recover sharpness first and retry an
  * expensive tier less often if switching it on has just cost us frames. */
+export type Level = Exclude<Lighting, 'Auto'>;
 export class Quality {
-  level: Exclude<Lighting, 'Auto'> = 'Medium';
+  level: Level = 'Medium';
   ratio = 1;
+  /** Where Auto starts, before any frames are timed. */
+  start: Level;
+  /** The most pixels to each CSS pixel, short of the battery saver's 1. */
+  most: number;
+  constructor({ start = 'Medium', most = 1.75 }: { start?: Level; most?: number } = {}) { this.start = start; this.most = most; }
   private top = 0;
   private setting?: Lighting;
   private elapsed = 0;
@@ -19,11 +25,11 @@ export class Quality {
   private saving = false;
 
   frame(dt: number, setting: Lighting, saver: boolean, density: number) {
-    const top = Math.min(density, saver ? 1 : 1.75);
+    const top = Math.min(density, saver ? 1 : this.most);
     if (this.setting !== setting || this.saving !== saver || this.top !== top) {
       this.saving = saver; this.setting = setting;
       this.top = this.ratio = top;
-      this.level = saver ? 'Low' : setting === 'Auto' ? 'Medium' : setting;
+      this.level = saver ? 'Low' : setting === 'Auto' ? this.start : setting;
       this.elapsed = this.frames = this.smooth = 0;
       this.retry = 4;
     }

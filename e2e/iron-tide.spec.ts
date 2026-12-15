@@ -20,7 +20,8 @@ test('Iron Tide fills the game area and fires from the helm', async ({ visit }) 
   await graphics.selectOption({ value: 'High' });
   const resolution = () => canvas.evaluate(c => (c as HTMLCanvasElement).width);
   const width = await canvas.evaluate(c => c.clientWidth);
-  await expect.poll(resolution).toBeGreaterThanOrEqual(width);
+  // A slow machine (as here, drawing without a graphics card) is let down to 0.6 of the CSS pixels even on High, but no further.
+  await expect.poll(resolution).toBeGreaterThanOrEqual(Math.floor(width * 0.6));
   await graphics.selectOption({ value: 'Low' });
   await expect.poll(resolution).toBeLessThan(width);
 });

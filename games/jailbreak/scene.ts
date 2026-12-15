@@ -1,8 +1,11 @@
 // The prison as it is seen: rooms built out of blocks, the farm and the mine, lit, and looked at through your own eyes.
 import {
   CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter,
-  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Scene, Vector3, WebGLRenderer, type Object3D,
+  PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Scene, Vector3, type Object3D,
 } from 'three';
+import { Display } from '../../kit/three/display.ts';
+import { Quality } from '../../kit/three/quality.ts';
+import { saving } from '../../kit/canvas/battery.ts';
 import { block, crop, group, oreBlock, release } from './models.ts';
 import { HIT_REACH } from './rules.ts';
 import { BOXES, BUILDINGS, CAR, CROPS, DOORS, H, ORES, OUT, RED_LINE, TOP, TOWN, W, WALL, type Box } from './level.ts';
@@ -88,7 +91,8 @@ const NAMES: [string, string, number, number][] = [
 const LIGHT = { sun: 2.4, sky: 1.9, back: '#9fd3f0' };
 
 export class World {
-  private gl: WebGLRenderer;
+  private display: Display;
+  private quality = new Quality();
   readonly scene = new Scene();
   readonly cam = new PerspectiveCamera(70, 1, 0.05, 200);
   private sun = new DirectionalLight('#fff4dc', LIGHT.sun);
@@ -99,16 +103,11 @@ export class World {
   private roof = new Group();
   private crops = CROPS.map(() => crop());
   private v = new Vector3();
-  private w = 0; private h = 0;
-  lost = false;
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new WebGLRenderer({ canvas, antialias: true });
-    this.gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-    this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFSoftShadowMap;
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
+    const gl = (this.display = new Display({ canvas, antialias: true })).gl;
+    gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap;
     const s = this.sun, far = Math.max(W, H) * 0.75;
     s.castShadow = true; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = -0.0005; s.shadow.normalBias = 0.02;
     s.position.set(W / 2 + 14, 40, H / 2 + 18); s.target.position.set(W / 2, 0, H / 2);
@@ -246,12 +245,15 @@ export class World {
   /** Where a point in the world is on the screen, in CSS pixels, or null behind the camera. */
   screen(x: number, y: number, z: number) {
     const v = this.v.set(x, y, z).project(this.cam);
-    return v.z > 1 ? null : { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h };
+    const { w, h } = this.display;
+    return v.z > 1 ? null : { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h };
   }
-  render(width: number, height: number) {
-    if (this.lost || !width || !height) return;
-    if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setSize(width, height, false); this.cam.aspect = width / height; this.cam.updateProjectionMatrix(); }
-    this.gl.render(this.scene, this.cam);
+  render(dt: number, width: number, height: number) {
+    const d = this.display, q = this.quality;
+    if (d.lost || !width || !height) return;
+    q.frame(dt, 'Auto', saving(), devicePixelRatio || 1);
+    d.fit(width, height, q.ratio, this.cam);
+    d.gl.render(this.scene, this.cam);
   }
   dispose() {
     this.scene.traverse(o => {
@@ -261,6 +263,6 @@ export class World {
     });
     release();
     this.sun.dispose();
-    this.gl.dispose(); this.gl.forceContextLoss();
+    this.display.dispose();
   }
 }

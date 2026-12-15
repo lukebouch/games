@@ -4,7 +4,8 @@ import * as P from './physics.ts';
 import { PARTS } from './car.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { Journal as Lines, r1, r2 } from '../../kit/match/journal.ts';
+import { r1, r2, type Journal as Lines } from '../../kit/match/journal.ts';
+import { Latest, journalOf, who, xy as at } from '../../kit/match/diary.ts';
 import type { CrumpleZoneMatch, Seat } from './match.ts';
 
 /** Ticks between lines of where everyone is, and between looks at whether a robot has changed its mind. */
@@ -28,27 +29,26 @@ const LEGEND = {
   end: 'The result, and everyone\'s totals, best first: place, score, wrecks, dealt, held (seconds wearing the crown), out, and the engine left.',
 };
 
-const at = (c: { x: number; y: number }) => [r1(c.x), r1(c.y)];
 const option = (key: keyof typeof G.SETTINGS, v: number) => (G.SETTINGS[key].options as readonly (readonly [number, string])[]).find(o => o[0] === v)?.[1] ?? v;
 
 export class Journal {
   private lines: Lines;
   private m: CrumpleZoneMatch;
   /** What each robot was last written down as about. */
-  private minds = new Map<number, string>();
+  private minds = new Latest();
   /** Ticks seen. */
   private n = 0;
 
   constructor(m: CrumpleZoneMatch, settings: G.Settings) {
     this.m = m;
-    this.lines = new Lines(LEGEND, () => Math.round(m.time / TICK), {
+    this.lines = journalOf(LEGEND, m, {
       arena: m.arena.name, mode: option('mode', m.mode), minutes: settings.minutes, robots: option('fill', settings.fill),
       skill: option('skill', settings.skill), damage: option('damage', settings.damage), size: [m.arena.w, m.arena.h],
       ...(m.arena.crumble && { crumble: { from: m.arena.crumble.from, to: m.arena.crumble.to } }),
       players: m.seats.list.map(s => this.who(s)),
     });
   }
-  private who(s: Seat | number) { const id = typeof s === 'number' ? s : s.id; return { id, name: this.m.seats.name(id), ...(isRobot(id) && { robot: true }) }; }
+  private who(s: Seat | number) { const id = typeof s === 'number' ? s : s.id; return who(id, this.m.seats.name(id)); }
 
   /** Something the match told everyone. Horns are left out. */
   event(e: G.Event) {
@@ -73,9 +73,8 @@ export class Journal {
   /** Robots, and whoever a robot drives for. */
   private mind(s: Seat) {
     if (!s.car || !P.alive(s.car) || this.m.seats.connected(s.id)) return;
-    const f = s.robot.facts(), key = JSON.stringify(f);
-    if (this.minds.get(s.id) === key) return;
-    this.minds.set(s.id, key);
+    const f = s.robot.facts();
+    if (!this.minds.changed(s.id, JSON.stringify(f))) return;
     const foe = this.m.seats.find(f.target)?.car;
     this.lines.write('mind', { id: s.id, ...f, ...(foe && { far: r1(Math.hypot(foe.x - s.car.x, foe.y - s.car.y)) }) });
   }

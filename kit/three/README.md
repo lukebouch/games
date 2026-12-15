@@ -1,8 +1,8 @@
 # kit/three
 
-Pieces for games drawn in 3D, taken out of Paintball, which Paintball, Night Shift and JailBreak share. x is east, y up and z south; a yaw of 0 looks north, along -z.
+Pieces for games drawn in 3D, taken out of Paintball, which Paintball, Night Shift, JailBreak, Crumple Zone, Hung Out to Dry and Iron Tide share. x is east, y up and z south; a yaw of 0 looks north, along -z.
 
-Only `boxes.ts` and `build.ts` import three.js. A game must only load those, and whatever imports them, from the half of its client that `later` fetches, or everyone would download three.js with the lobby.
+Only `boxes.ts`, `build.ts` and `display.ts` import three.js. A game must only load those, and whatever imports them, from the half of its client that `later` fetches, or everyone would download three.js with the lobby.
 
 ```ts
 // rig.ts: turned boxes in space, for the scene and for drawings alike
@@ -25,8 +25,10 @@ roomFor(solid, eye, view, most?)   place(solid, eye, view, back, out)
 // sound.ts: sounds from where they happen, dulled by distance and by what the game says is in the way
 spatialAudio(cam)   follow()   local(side, loud?)   source(clear, at, loud, motion?)   // a route for effect() in shared/client/audio.ts, or undefined if too far to hear
 acoustics(clear, ear, at, loud)   nearPass(ear, from..., to)
+// display.ts (three.js): the renderer on a canvas, fitted to it, that knows when the graphics card takes it away
+new Display(params, { lost?, restored? })   gl   canvas   lost   fit(w, h, ratio, cam?): changed   dispose()
 // quality.ts: lighting and resolution chosen from frame times
-LIGHTING   new Quality()   frame(dt, setting, saver, density)   level   ratio
+LIGHTING   new Quality({ start?, most? })   frame(dt, setting, saver, density)   level   ratio
 // climb.ts: the eye carried smoothly over steps the feet take at once
 new Climb()
 // later.ts: a screen whose 3D half loads once the game is open
@@ -34,5 +36,6 @@ later(ctx, part, it => screen, { loading, name, cls })
 ```
 
 - `Solid` is the game's own walls. Paintball's is its World (`behind.ts`), Night Shift's its floor plan (`space.ts`).
+- Each frame: `q.frame(dt, setting, saving(), devicePixelRatio || 1)`, then `display.fit(w, h, q.ratio, cam)`. Iron Tide and Hung Out to Dry hand `fit` a ratio of their own: a budget of pixels, or `Pace`.
 - `Boxes.light` is four numbers for every box added while it is set, which a material may read as the attribute `light`. Paintball's lit materials do; three's own ignore it.
 - `later` shows a card of class `cls` while the part loads, and says what to do if it doesn't, or there is no WebGL.

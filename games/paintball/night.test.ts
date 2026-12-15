@@ -9,7 +9,7 @@ import { MAPS, worldOf } from './maps/index.ts';
 import { inside } from './bake.ts';
 import { LEAVES, byDay, falls, glows, lampsIn, lampOf, shineOf, throughLeaves } from './night.ts';
 import { PIECES } from './pieces/index.ts';
-import { plain, visible } from './robot.ts';
+import { plain, visible } from './sight.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const E = -Math.PI / 2;

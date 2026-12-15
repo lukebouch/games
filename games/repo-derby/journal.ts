@@ -4,6 +4,7 @@ import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { tracks } from './tracks/index.ts';
 import { Journal, r1, r2 } from '../../kit/match/journal.ts';
+import { Latest, Tallies } from '../../kit/match/diary.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { isRobot } from '../../kit/robots.ts';
 import type { DerbyMatch, Player } from './match.ts';
@@ -54,9 +55,9 @@ export class DerbyJournal {
   /** Those written down as in the match. */
   private known = new Set<number>();
   /** What each robot was last written down as about. */
-  private minds = new Map<number, string>();
+  private minds = new Latest();
   private counts = new Map<number, Partial<Record<(typeof COUNTED)[keyof typeof COUNTED], number>>>();
-  private tallies = new Map<number, Tally>();
+  private tallies = new Tallies<Tally>(() => ({ fires: 0, misses: 0, snaps: 0, hooks: 0, lost: 0, held: 0 }));
   private phase: G.Phase;
   private last = false;
 
@@ -73,11 +74,6 @@ export class DerbyJournal {
   }
 
   private who(p: Player) { return { id: p.id, name: p.name || this.m.players.name(p.id), color: p.color, ...(p.bot && { robot: true }) }; }
-  private tally(id: number) {
-    let t = this.tallies.get(id);
-    if (!t) this.tallies.set(id, t = { fires: 0, misses: 0, snaps: 0, hooks: 0, lost: 0, held: 0 });
-    return t;
-  }
 
   /** Something that happened on the road. */
   event(h: P.Hit) {
@@ -87,7 +83,7 @@ export class DerbyJournal {
       return;
     }
     if (!(h.e in HAPPENINGS)) return;
-    const o = this.m.world.wreck, t = h.id ? this.tally(h.id) : null;
+    const o = this.m.world.wreck, t = h.id ? this.tallies.of(h.id) : null;
     if (t && h.e === 'fire') t.fires++;
     else if (t && h.e === 'miss') t.misses++;
     else if (t && h.e === 'snap') t.snaps++;
@@ -106,7 +102,7 @@ export class DerbyJournal {
     const m = this.m, o = m.world.wreck;
     this.ticks++;
     if (this.log.ended) return;
-    if (o.by) this.tally(o.by).held++;
+    if (o.by) this.tallies.of(o.by).held++;
     if (m.phase.name !== this.phase) { this.phase = m.phase.name; this.log.write('phase', { phase: this.phase, left: r1(m.phase.left) }); }
     if (m.last && !this.last) { this.last = true; this.log.write('last', { holder: o.by }); }
     if (this.ticks % MIND === 0) for (const p of m.players.robots) this.mind(p);
@@ -115,8 +111,7 @@ export class DerbyJournal {
   private mind(p: Player) {
     if (!p.bot || !p.truck.on || !this.m.phase.is('race')) return;
     const doing = p.bot.doing;
-    if (this.minds.get(p.id) === doing) return;
-    this.minds.set(p.id, doing);
+    if (!this.minds.changed(p.id, doing)) return;
     const b = p.truck, c = this.m.track;
     this.log.write('mind', { id: p.id, doing, ahead: r1(c.wrap(this.m.world.wreck.s - b.s)), s: r1(b.s), off: r1(b.off), v: r1(P.speed(b)), laps: b.laps });
   }
@@ -155,7 +150,7 @@ export class DerbyJournal {
     this.log.end({
       result,
       players: this.m.standings().map(p => {
-        const { held, ...t } = this.tally(p.id), b = p.truck;
+        const { held, ...t } = this.tallies.of(p.id), b = p.truck;
         return { ...this.who(p), laps: b.laps, tow: r1(b.tow), hauled: r1(b.hauled), steals: p.steals, whams: p.whams, ...t, held: r1(held * TICK) };
       }),
     });

@@ -1,7 +1,7 @@
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import * as T from './track.ts';
-import { Bot } from './bot.ts';
+import { Robot } from './robot.ts';
 import { DerbyJournal } from './journal.ts';
 import { tracks } from './tracks/index.ts';
 import { read } from './input.ts';
@@ -21,7 +21,7 @@ import { edges, Inbox } from '../../kit/net/inbox.ts';
 import { grid } from '../../kit/racing/race.ts';
 import { byId, freeName, isRobot } from '../../kit/robots.ts';
 
-export type Player = { id: number; color: number; name: string; bot: Bot | null; truck: P.Truck; inbox: Inbox<P.Control>; control: P.Control; steals: number; whams: number; /** Where they dropped out. */ spot: T.Place | null };
+export type Player = { id: number; color: number; name: string; bot: Robot | null; truck: P.Truck; inbox: Inbox<P.Control>; control: P.Control; steals: number; whams: number; /** Where they dropped out. */ spot: T.Place | null };
 /** The last song raced to, so none plays twice in a row. */
 const heard = new NotTwice();
 
@@ -69,7 +69,7 @@ export class DerbyMatch implements GameMatch<G.View, G.Own, G.Input> {
     truck.on = this.players.here(id);
     this.world.trucks.push(truck);
     return {
-      id, color, name: robot ? freeName(G.BOTS, [...list, ...this.ctx.players()].map(p => p.name)) : '', bot: robot ? new Bot(this.settings.skill, robots.length) : null,
+      id, color, name: robot ? freeName(G.BOTS, [...list, ...this.ctx.players()].map(p => p.name)) : '', bot: robot ? new Robot(this.settings.skill, robots.length) : null,
       truck, inbox: new Inbox(P.IDLE, edges('f', 'j')), control: P.IDLE, steals: 0, whams: 0, spot: null,
     };
   }

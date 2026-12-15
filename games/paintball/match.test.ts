@@ -199,10 +199,14 @@ test('a splat: hit, out, score, feed, wait, back with a shield that shooting end
   const own = m.viewFor(2);
   assert.deepEqual([own.me, own.by], [undefined, 1]);
   assert.ok(own.back! > 270 && own.back! <= 300);
+  assert.ok(seen.f & K.RESPAWNING);
   go({}, own.back! - 1); assert.ok(!p.alive);
+  assert.ok(m.view().players.find(q => q.id === 2)!.f & K.RESPAWNING);
   go(); assert.ok(p.alive); assert.equal(p.life, 2);
-  assert.ok(m.view().events.some(e => e.e === 'back' && e.on === 2));
-  assert.ok(m.view().players.find(q => q.id === 2)!.f & K.SHIELDED);
+  const back = m.view(), flags = back.players.find(q => q.id === 2)!.f;
+  assert.ok(back.events.some(e => e.e === 'back' && e.on === 2));
+  assert.equal(flags & K.RESPAWNING, 0);
+  assert.ok(flags & K.SHIELDED);
   go({ 2: { b: K.FIRE } }); assert.equal(p.shield, 0);
   const b = m.find(1)!; b.shield = 0; go({}, 130); assert.equal(m.viewFor(2).shield, 0);
 });
@@ -306,6 +310,7 @@ test('overtime: a shared lead plays on until a splat breaks it, nobody splatted 
   splat(3, 1);
   assert.ok(m.phase.is('play'));
   assert.deepEqual([m.viewFor(1).out, m.viewFor(1).back], ['splat', undefined]);
+  assert.equal(m.view().players.find(q => q.id === 1)!.f & K.RESPAWNING, 0);
   go({}, G.ticks(G.RESPAWN) + 60); assert.ok(!m.find(1)!.alive);
   join(4); assert.equal(m.viewFor(4).out, 'late'); assert.ok(!m.find(4)!.alive);
   splat(2, 3);

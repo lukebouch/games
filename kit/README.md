@@ -46,7 +46,7 @@ hear(settings, ear | null, mouth | null, walls?): Hearing
 - Paintball (`arena.ts`, `earshot.ts`) is the example: heads from where everyone is drawn, `sees` for walls.
 - Spectators register nothing, so they hear everyone. Return 1 once the match is over.
 - `null` for the ear hears everyone; `null` for the mouth (not in the match) is silent while proximity is on.
-- Someone `out` neither hears nor is heard. A teammate out of earshot comes over the radio, which sounds like one.
+- Someone `out` neither hears nor is heard. A teammate out of earshot comes over the radio. Pass `{ team, radioOnly: true }` for a speaker waiting to respawn.
 
 ### `kit/validate.ts` (Zod, server only)
 

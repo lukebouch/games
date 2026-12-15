@@ -42,7 +42,7 @@ import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { save, saving } from '../../kit/canvas/battery.ts';
 import type { Input as Sent } from './wire.ts';
-import { hear, type Body as Head, type Ear } from '../../kit/proximity.ts';
+import { hear, type Speaker, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
 import { effect, setIntensity } from '../../shared/client/audio.ts';
 
@@ -1146,11 +1146,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   signal.addEventListener('abort', () => field.dispose());
   if (signal.aborted) field.dispose();
   // ---- the voice call ----
-  /** Where someone's head is, as last drawn: where they fell, for a while after. */
-  function head(id: number): Head | null {
-    const p = player(id), d = bodies.get(id);
-    if (!p || !d || !(d.shown || d.out >= 0)) return null;
-    return { x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, team: teams() ? p.team : G.SOLO, out: !(p.f & K.ALIVE) };
+  function speaker(id: number): Speaker | null {
+    const p = player(id);
+    if (!p) return null;
+    const team = teams() ? p.team : G.SOLO;
+    if (p.f & K.RESPAWNING) return { team, radioOnly: true };
+    const d = bodies.get(id);
+    if (!(p.f & K.ALIVE) || !d || !(d.shown || d.out >= 0)) return null;
+    return { x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, team };
   }
   // Spectators hear everyone, as does everyone once the match is over.
   if (!spectating) ctx.hearing(id => {
@@ -1158,7 +1161,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!snap || !mine || !w || snap.phase === 'over') return 1;
     const ear: Ear = { x: eye.x, y: eye.y, z: eye.z, yaw: cam.yaw, team: teams() ? mine.team : G.SOLO };
     // ctx.settings, not the copy above: the host may change how voices carry mid-match, and play.ts keeps ctx.settings up to date.
-    return hear(ctx.settings, ear, head(id), (a, b) => walls(w, a, b));
+    return hear(ctx.settings, ear, speaker(id), (a, b) => walls(w, a, b));
   });
   /** The same match on a new connection. What was held for a field still being drawn is no base for the whole view to come. */
   function rejoined() {

@@ -15,6 +15,8 @@ export const TEAM_RADIO = {
 export type Spot = { x: number; y: number; z: number };
 /** Someone in the match, where their head is. `team` is -1 without teams. Someone `out` neither hears nor is heard. */
 export type Body = Spot & { team: number; out?: boolean };
+/** A speaker without a position can still reach teammates over the radio. */
+export type Speaker = Body | { team: number; radioOnly: true };
 /**
  * The listener. `yaw` is which way they face, for left and right: as a three.js camera turns, so at 0 they look along -z
  * with +x on their right.
@@ -35,12 +37,14 @@ const OVER_RADIO = 0.5;
  * isn't in the match (null) isn't heard. `walls` says how much is in the way between two heads, 0 to 1: only asked about
  * those near enough to hear.
  */
-export function hear(s: Settings, ear: Ear | null, mouth: Body | null, walls?: (a: Spot, b: Spot) => number): Hearing {
+export function hear(s: Settings, ear: Ear | null, mouth: Speaker | null, walls?: (a: Spot, b: Spot) => number): Hearing {
   if (!s.proximity || !ear) return 1;
-  if (ear.out || !mouth || mouth.out) return 0;
+  if (ear.out || !mouth) return 0;
+  const radio = !!s.radio && ear.team >= 0 && ear.team === mouth.team;
+  if ('radioOnly' in mouth) return radio ? { gain: 1, radio: true } : 0;
+  if (mouth.out) return 0;
   const dx = mouth.x - ear.x, dz = mouth.z - ear.z, d = Math.hypot(dx, mouth.y - ear.y, dz), far = s.carry || PROXIMITY.carry.value;
   const t = Math.min(1, Math.max(0, (far - d) / (far * (1 - CLOSE)))), near = t * t;
-  const radio = !!s.radio && ear.team >= 0 && ear.team === mouth.team;
   if (radio && near < OVER_RADIO) return { gain: 1, radio: true };
   if (!near) return 0;
   const muffle = walls ? Math.min(1, Math.max(0, walls(ear, mouth))) : 0, flat = Math.hypot(dx, dz);

@@ -115,7 +115,7 @@ export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
 /** How high the sky goes over a map's ground, as far as the ring's wall reaches. */
-export const CEILING = 16;
+export const CEILING = 48;
 
 // The rifle and its balls.
 export const HOPPER = 30, FIRE_TICKS = 10, RELOAD_TICKS = ticks(2);

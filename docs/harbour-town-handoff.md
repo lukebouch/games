@@ -1,10 +1,10 @@
 # Harbour Town handoff
 
-This is a draft checkpoint requested by the user. Resume only when asked. Read [the design and build reviews](harbour-town.md) and the repository’s [map picture instructions](../AGENTS.md) first.
+The map review reached 9/10. The PR remains a draft. Read [the design and build reviews](harbour-town.md) and the repository’s [map picture instructions](../AGENTS.md) first.
 
 ## What the user wants
 
-Keep the identity of the two old towns and their lighthouse. The original felt flat, with too few hiding places and discoveries. Make the town inviting to explore and the music equally memorable. Play, inspect, criticise and revise each round until you can honestly give it 9/10. The plan reached 9/10. The finished experience still needs a final score. **Delegate supporting Paintball code changes to an Opus 5.5 subagent**, as the user requested. The level layout is in [harbour-town.json](../games/paintball/levels/harbour-town.json).
+Keep the identity of the two old towns and their lighthouse. The original felt flat, with too few hiding places and discoveries. Make the town inviting to explore and the music equally memorable. Play, inspect, criticise and revise each round until you can honestly give it 9/10. The design notes include the initial playthrough and the review of each iteration. **Delegate supporting Paintball code changes to an Opus 5.5 subagent**, as the user requested. The level layout is in [harbour-town.json](../games/paintball/levels/harbour-town.json).
 
 ## Where to start a playthrough
 
@@ -16,11 +16,16 @@ Choose Paintball → Settings → Harbour Town. In world coordinates negative z 
 * Take the western bridge to x −62, z 0. Cross to the green-roofed pump house and look behind it for the ladder at x −46, z 3. Follow the storeroom tunnel to the lighthouse and check the staggered cargo from both ends. Both dry islands must stay clear of water. If their footprints change, update ISLANDS in the [harbour pieces](../games/paintball/pieces/harbour.ts) as well. There are seven golden ducks, including the original one below the lighthouse.
 * At night check the auction lamps, ticket booth, ladder exits and long sightlines on both banks. Test the hill, both flag runs and solo starts with bots. The roof gaps are in each house’s local coordinates. Moving a staircase can put its open hatch across a bridge exit even when navigation still passes.
 
-## Verification and unfinished work
+## Latest review
 
-The original and revised maps were played in short local matches. Day and night renders exposed a missing-floor bug in dry tunnels beneath water. The terrain bake and the island water cuts together restored the storeroom and passage in the follow-up views. The Paintball suite and browser tests passed during iteration. After the last adjustments the level judge and direct physics walks passed. Rerun the full checks on the final head before marking ready.
+Four free-for-all starts now face along the roof walks at x −81.5 and 52.5, z ±43, y 6. Holding forward from each one should carry you to x −62 or 77 without a jump. The outer roads now reach an orange packing yard west of town and a passenger stop east of town. Look back from the towers for the routes into town.
 
-1. Run `npm ci` if needed, `npm run check`, `npm run lint`, `npm test`, `npm run build` and `npx playwright test e2e/paintball.spec.ts --workers=1`. For a quick check use `node --test games/paintball/harbour*.test.ts games/paintball/water.test.ts games/paintball/level.test.ts`.
-2. Listen through a full adaptive match. From the repo root run `node music/paintball/preview.mjs first-boat-in`, then open the generated player in `music/paintball/out/`. The score and mix were reviewed through source and measurements only. Check the quiet entrance, whistle against gameplay cues, E-minor middle, loop after 115.2 seconds and separate ending. See [music instructions](../music/paintball/README.md) for rebuilding the four layers and ending.
-3. Check frame time and load time in an actual match, especially on a phone. The detailed waterfront adds geometry. The short browser run shared resources with path tracing and tests, so it is unsuitable for performance conclusions. Check whether the outer yards and garden paths still need more cover before adding more objects.
-4. Write the next critique in the design notes. After any visual change run `npm run pictures -- harbour-town`, open the new WebP, and commit it with the map. Regenerate any other visibly affected maps as well. Keep the draft open until the user asks otherwise.
+The wide tunnel crates looked good in isolation but failed the walk down both sides of the centre line. Keep the narrower stacked crates and barrels against the walls. The new lamps at x ±14, z ±48 leave space between the cargo and the palms. Check both navigation and night lighting if you move them.
+
+The adaptive mix was heard from start to finish, including the loop and ending. A browser recording confirmed the guitar comes in at spawn. Run `node music/paintball/preview.mjs first-boat-in` to regenerate the listening copy. See the [music instructions](../music/paintball/README.md) to rebuild the stems.
+
+## If you take this further
+
+* A human team session and a physical phone are the most useful next checks. Look for an advantage from either bank, especially at the flag, and see if new players find the garden route. The full-match results in the design notes are simulations. Desktop frame timings cannot predict phone performance.
+* Run `npm run check`, `npm run lint`, `npm test`, `npm run build` and `npx playwright test e2e/paintball.spec.ts --workers=1`. For a quicker pass use `node --test games/paintball/harbour*.test.ts games/paintball/{water,level,night,tunnels}.test.ts`.
+* After visual changes run `npm run pictures -- harbour-town`, inspect the new WebP and commit it alongside the level. Regenerate any other affected maps too.

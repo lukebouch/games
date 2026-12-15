@@ -163,15 +163,23 @@ export class Session {
     this.asked = this.pinged = this.ports.now();
     this.watch(this.link.mark());
   }
-  private watch(here: () => boolean) {
+  private watch(here: () => boolean, deferred = 0) {
+    const scheduled = this.ports.now();
     this.ports.later(() => {
       if (!here()) return;
       const now = this.ports.now();
-      if (this.asked && now - this.asked > DEAD) { this.link.drop(); return this.lost(0); }
+      if (this.asked && now - this.asked > DEAD) {
+        // After a tab resumes, this timer can run before queued replies. Probe once per unanswered request.
+        if (now - scheduled > DEAD && this.joined && this.connected && deferred !== this.asked) {
+          this.sync();
+          return this.watch(here, this.asked);
+        }
+        this.link.drop(); return this.lost(0);
+      }
       const weak = (this.joined || this.isTv) && !!this.asked && now - this.asked > WEAK;
       if (weak !== this.weak) { this.weak = weak; this.hooks.changed(); }
       if (now - this.pinged >= 1) this.sync();
-      this.watch(here);
+      this.watch(here, deferred);
     }, 500);
   }
 

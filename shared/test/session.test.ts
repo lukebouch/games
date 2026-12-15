@@ -267,3 +267,19 @@ test('a TV asks for its old code, shows rooms it is sent, and never gives up on 
   assert.deepEqual(p.sock().said, [{ t: 'tv', key: 'k', tv: 'ABCD', code: 'ROO' }]);
   assert.equal(p.log.includes('left'), false);
 });
+
+test('a paused lobby gives a pending reply time to arrive before reconnecting', () => {
+  const p = inRoom(), first = p.sock();
+  p.wait();
+  p.at(65); p.wait();
+  assert.equal(first.closed, false);
+  assert.deepEqual(first.said.at(-1), { t: 'sync', at: 65 });
+  first.hears({ t: 'sync', at: 65, clock: 60 });
+  p.at(66); p.wait();
+  assert.deepEqual([p.s.weak, p.s.notice, p.socks.length], [false, '', 1]);
+  // A second pause with a genuinely dead connection still leads to a retry.
+  p.at(126); p.wait();
+  assert.equal(first.closed, false);
+  p.at(186); p.wait();
+  assert.equal(first.closed, true);
+});

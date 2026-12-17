@@ -15,7 +15,7 @@ import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor 
 import { Input } from './input.ts';
 import { lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
-import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, sentry, banner, torch, type Hold, type Pose } from './models.ts';
+import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
@@ -438,10 +438,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!m || snap.phase !== 'play') return;
     if (ball) {
       const b = add({ b: 0, by: myId, seq: ahead.seq, ball, c: ballColor(myId), dx: 0, dy: 0, dz: 0, age: 0, px: ball.x, py: ball.y, pz: ball.z, spent: false, seed: ahead.seq, gun: m.gun, mine: true });
-      // From the marker's mouth, meeting the aim a few metres out.
-      const s = Math.sin(input.yaw), q = Math.cos(input.yaw), low = Math.sin(input.pitch);
-      b.dx = q * 0.2 - s * 0.6; b.dz = -s * 0.2 - q * 0.6; b.dy = -0.2 + low * 0.5;
-      if (outside()) { b.dx = -s * 0.8; b.dz = -q * 0.8; b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + low * 0.6; }
+      if (outside()) {
+        b.dx = -Math.sin(input.yaw) * 0.8; b.dz = -Math.cos(input.yaw) * 0.8;
+        b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + Math.sin(input.pitch) * 0.6;
+      }
       kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake * G.less(m.ups, G.RECOIL_UP));
       { const g = G.GUNS[m.gun], r = g.rise * G.less(m.ups, G.RECOIL_UP) * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
       if (!outside()) tell(SOUND[m.gun], 0.12, 0.8);
@@ -511,6 +511,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
     field.updateFrustum(w, h);
     if (night) darkness();
+    paintHands(now, dt);
     paintThings(now, dt);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
@@ -816,6 +817,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     t.light = AIR;
     for (const b of balls) {
       if (b.spent) continue;
+      // Anchor once to the rendered eye and gun, then let the ball follow its simulated path.
+      if (!b.age && b.mine && !b.b && ahead.me && !outside() && !scoped() && !peers()) {
+        const tip = muzzle(r, hold, b.gun, input.yaw, input.pitch, field.cam.fov);
+        b.dx = eye.x + tip[9] - b.px; b.dy = eye.y + tip[10] - b.py; b.dz = eye.z + tip[11] - b.pz;
+      }
       b.age += dt;
       const u = Math.max(0, 1 - b.age / (b.by === myId ? 0.11 : 0.22)), x = mix(b.px, b.ball.x, k) + b.dx * u, y = mix(b.py, b.ball.y, k) + b.dy * u, z = mix(b.pz, b.ball.z, k) + b.dz * u;
       if (!field.inView(x, y, z, 0.9)) continue;
@@ -850,6 +856,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       banner(r, G.TEAM_COLORS[i], i, still() ? 0 : now + i);
     });
     t.light = AIR;
+  }
+
+  function paintHands(now: number, dt: number) {
     const m = ahead.me, h = field.hands;
     h.begin();
     if (!m || spectating) return;

@@ -2,6 +2,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
+import { handFov } from './models.ts';
 import { TEAM_COLORS } from './rules.ts';
 import { seedOf, splash, vary } from './splat.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -555,7 +556,7 @@ export class Field {
     this.wildlife.begin(); this.smoke.begin();
     if (!low && !calm && this.vision === EYES) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night);
     this.wildlife.end(); this.smoke.end();
-    if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = width < height ? 74 : 62; this.nearCam.updateProjectionMatrix(); }
+    if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = handFov(width < height); this.nearCam.updateProjectionMatrix(); }
     if (this.cam.fov !== this.lastFov || this.cam.aspect !== this.lastAspect) { this.lastFov = this.cam.fov; this.lastAspect = this.cam.aspect; this.cam.updateProjectionMatrix(); }
     // On Low quality, smoothly adapt daytime fog & draw distance to how hard the device is struggling (extending when scoped in).
     if (low && !this.night && this.scene.fog) {

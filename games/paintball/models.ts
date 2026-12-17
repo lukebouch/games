@@ -27,7 +27,7 @@ function badge(r: Rig, team: number, w: number, x: number, y: number, z: number,
 // The guns, the same in your own hands as in anyone's, furthest from your eye first, with the middle of the body at the rig and the barrel along -z.
 
 /** `ammo` is how many balls show. Without it the gun is full, and one block stands for them all. */
-type Held = { draw: (r: Rig, c: string, ammo?: number) => void; /** Where the right and left hands go. */ grip: readonly [number, number, number]; fore: readonly [number, number, number] };
+type Held = { barrel: number; draw: (r: Rig, c: string, ammo?: number) => void; /** Where the right and left hands go. */ grip: readonly [number, number, number]; fore: readonly [number, number, number] };
 /** Where a light goes under the barrel. */
 const UNDER = [0, -0.13, -0.36] as const;
 
@@ -81,10 +81,10 @@ export function machine(r: Rig, c: string, ammo?: number) {
   r.push().move(0, -0.1, 0.3).rx(0.2).box(0.16, 0.18, 0.36, ink, 0, 0, 0.18).box(0.165, 0.185, 0.08, c, 0, 0, 0.3).pop();
 }
 const HELD: Record<Gun, Held> = {
-  [RIFLE]: { draw: rifle, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
-  [SNIPER]: { draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
-  [PISTOL]: { draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
-  [MACHINE]: { draw: machine, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4] },
+  [RIFLE]: { barrel: 0.87, draw: rifle, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
+  [SNIPER]: { barrel: 1.52, draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
+  [PISTOL]: { barrel: 0.55, draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
+  [MACHINE]: { barrel: 1.06, draw: machine, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4] },
 };
 
 // What else is on the hotbar.
@@ -347,10 +347,26 @@ export function fighter(r: Rig, p: Pose) {
 }
 
 export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; ammo: number; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
+export const handFov = (tall: boolean) => tall ? 74 : 62;
+
+function holdGun(r: Rig, h: Hold) {
+  const u = h.reload, re = u < 0 ? 0 : Math.min(1, u / 0.18, (1 - u) / 0.16);
+  r.push().move((h.tall ? 0.2 : 0.36) * (1 - h.aim) + h.bobX + h.lagX, -0.38 - h.aim * 0.06 + h.bobY + h.lagY - h.draw * 0.5, -0.8 + h.kick * 0.07).rx(0.03 + h.kick * 0.05 - re * 0.16 - h.draw * 0.6).ry(0.1 * (1 - h.aim) + re * 0.22).rz(-re * 0.2).move(-re * 0.1, re * 0.05, 0).scale(h.tall ? 0.6 : 0.68);
+}
+
+/** Offset from the eye. Match the hands' projection even when the world camera zooms. */
+export function muzzle(r: Rig, h: Hold, gun: Gun, yaw: number, pitch: number, fov: number) {
+  holdGun(r.reset(), h);
+  const m = r.move(0, 0.03, -HELD[gun].barrel).m;
+  const scale = Math.tan(fov * Math.PI / 360) / Math.tan(handFov(h.tall) * Math.PI / 360);
+  const x = m[9] * scale, y = m[10] * scale, z = m[11];
+  return r.reset().ry(yaw).rx(pitch).move(x, y, z).m;
+}
+
 /** Your own hands and what is in them, as the camera sees them, furthest first for the tutorial, which paints them in that order. `reload` is 0 to 1, or -1. */
 export function hands(r: Rig, h: Hold) {
-  const { c } = h, u = h.reload, re = u < 0 ? 0 : Math.min(1, u / 0.18, (1 - u) / 0.16), alt = tint(c, 1.24), a = outfitOf(h.outfit).sleeve(c);
-  r.push().move((h.tall ? 0.2 : 0.36) * (1 - h.aim) + h.bobX + h.lagX, -0.38 - h.aim * 0.06 + h.bobY + h.lagY - h.draw * 0.5, -0.8 + h.kick * 0.07).rx(0.03 + h.kick * 0.05 - re * 0.16 - h.draw * 0.6).ry(0.1 * (1 - h.aim) + re * 0.22).rz(-re * 0.2).move(-re * 0.1, re * 0.05, 0).scale(h.tall ? 0.6 : 0.68);
+  const { c } = h, u = h.reload, alt = tint(c, 1.24), a = outfitOf(h.outfit).sleeve(c);
+  holdGun(r, h);
   if (h.item === THERMAL) {
     r.move(-0.1, 0.1 + h.aim * 0.3, 0.05);
     for (const s of [-1, 1]) r.limb(s * 0.24, -0.05, 0.1, s * 0.6, -0.4, 0.8, 0.2, a.fore).box(0.15, 0.2, 0.22, a.glove, s * 0.24, -0.02, 0.02);

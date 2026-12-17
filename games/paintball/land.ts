@@ -478,8 +478,8 @@ export class Country {
 
 // ---- As meshes
 
-/** The country as meshes that can be left undrawn when out of sight, and its water. `near` is how many leading parts lie inside shadow reach. */
-export type Vista = { parts: Baked[]; moving: Moving[]; near?: number; water: { pos: Float32Array; idx: Uint32Array } | null };
+/** The country as meshes that can be left undrawn when out of sight, and its water. `near` is how many leading parts lie inside shadow reach, `mid` includes the middle ring (within 190 m). */
+export type Vista = { parts: Baked[]; moving: Moving[]; near?: number; mid?: number; trees?: Baked[]; water: { pos: Float32Array; idx: Uint32Array } | null };
 const kept: { key: string; vista: Vista }[] = [];
 const countries = new WeakMap<World, Country>();
 /** The lie of the land round a world that has any. */
@@ -515,10 +515,13 @@ class Mesh {
     else if (f === 4) this.quad(f, [u, y0, at, v, y0, at, v, y1, at, u, y1, at], c, [lo, lo, hi, hi], glow);
     else this.quad(f, [v, y0, at, u, y0, at, u, y1, at, v, y1, at], c, [lo, lo, hi, hi], glow);
   }
-  box(w: number, h: number, d: number, c: readonly number[], x: number, y: number, z: number, under: boolean, glow = false) {
+  box(w: number, h: number, d: number, c: readonly number[], x: number, y: number, z: number, under: boolean, glow = false, bound = Infinity) {
     const a = x - w / 2, b = x + w / 2, p = z - d / 2, q = z + d / 2, t = y + h, l = [1, 1, 1, 1];
     this.quad(2, [a, t, p, a, t, q, b, t, q, b, t, p], c, l, glow);
-    this.wall(0, b, p, d, y, t, c, 0.82, 1, glow); this.wall(1, a, p, d, y, t, c, 0.82, 1, glow); this.wall(4, q, a, w, y, t, c, 0.82, 1, glow); this.wall(5, p, a, w, y, t, c, 0.82, 1, glow);
+    if (b <= bound) this.wall(0, b, p, d, y, t, c, 0.82, 1, glow);
+    if (a >= -bound) this.wall(1, a, p, d, y, t, c, 0.82, 1, glow);
+    if (q <= bound) this.wall(4, q, a, w, y, t, c, 0.82, 1, glow);
+    if (p >= -bound) this.wall(5, p, a, w, y, t, c, 0.82, 1, glow);
     if (under) { const i = this.n; for (const [X, Z] of [[a, p], [b, p], [b, q], [a, q]]) this.vert(X, y, Z, 0, -1, 0, c, 0.6); this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   }
   done(): Baked { const n = this.n; return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), light: this.light.slice(0, n * 4), idx: new Uint32Array(this.idx) }; }
@@ -527,13 +530,14 @@ class Mesh {
 const RINGS: [size: number, more: number][] = [[2, 48], [4, 112], [8, 256], [16, 512]];
 const EDGE = 2400;
 
-/** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. */
-export function* vistaOf(w: World): Generator<number, Vista> {
+/** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. When `bound` is finite, faces strictly facing away from the playable camera reach are culled and distant rings merge more aggressively. */
+export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   const c = countryOf(w);
   if (!c) return { parts: [], moving: [], water: null };
-  const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, c.ground, c.features]), had = kept.find(k => k.key === key);
+  const fast = bound < Infinity;
+  const land = c.ground.base, key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, c.ground, c.features, fast ? bound : 0]), had = kept.find(k => k.key === key);
   if (had) return had.vista;
-  const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 24 }, () => new Mesh()), wp: number[] = [], wi: number[] = [];
+  const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 24 }, () => new Mesh()), treeParts = fast ? Array.from({ length: 8 }, () => new Mesh()) : null, wp: number[] = [], wi: number[] = [];
   // Three concentric rings of eight directional wedges so what is behind you, or beyond map shadow reach (48 m), is culled or shaded cleanly.
   const wedgeOf = (x: number, z: number) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8;
   const partIdxAt = (x: number, z: number) => { const D = c.out(x, z); return wedgeOf(x, z) + (D < 48 ? 0 : D < 190 ? 8 : 16); };
@@ -552,7 +556,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
     const nx = Math.round(ox * 2 / s), nz = Math.round(oz * 2 / s), W = nx + 2, h = new Float32Array(W * (nz + 2));
     const skip = (x: number, z: number) => Math.abs(x) < ix && Math.abs(z) < iz;
     for (let k = -1; k <= nz; k++) { for (let i = -1; i <= nx; i++) { const x = (i + 0.5) * s - ox, z = (k + 0.5) * s - oz; h[(k + 1) * W + i + 1] = Math.abs(x) < ix - s && Math.abs(z) < iz - s ? 0 : s === 1 && skip(x, z) ? w.terrain.h[Math.floor(z + hd) * w.w + Math.floor(x + hw)] ?? 0 : c.block(x, z, s); } if (k % 8 === 7) yield lerp(from, to, k / nz * 0.5); }
-    const cells = nx * nz, thick = land === 'canyon' ? (s > 8 ? 6 : 3) : 9999;
+    const cells = nx * nz, thick = land === 'canyon' && !(fast && s >= 8) ? (s > 8 ? 6 : 3) : 9999;
     const wet = new Uint8Array(cells), dry = new Uint8Array(cells), partIds = new Uint8Array(cells);
     const aoCode = new Uint16Array(cells);
     const topCol = new Array<readonly number[]>(cells);
@@ -582,13 +586,14 @@ export function* vistaOf(w: World): Generator<number, Vista> {
         const e = h[j + 1], v = h[j - 1], so = h[j + W], n = h[j - W], steep = y - Math.min(e, v, so, n), shade = shadow(x, y, z);
         const t = c.top(x, z, y, steep, steep / s);
         const col = shade < 1 ? [t[0] * shade, t[1] * shade, t[2] * shade] : t;
-        const n0 = Math.min(3, near(j - 1) + near(j - W) + near(j - W - 1));
-        const n1 = Math.min(3, near(j - 1) + near(j + W) + near(j + W - 1));
-        const n2 = Math.min(3, near(j + 1) + near(j + W) + near(j + W + 1));
-        const n3 = Math.min(3, near(j + 1) + near(j - W) + near(j - W + 1));
+        const n0 = fast && s >= 8 ? 0 : Math.min(3, near(j - 1) + near(j - W) + near(j - W - 1));
+        const n1 = fast && s >= 8 ? 0 : Math.min(3, near(j - 1) + near(j + W) + near(j + W - 1));
+        const n2 = fast && s >= 8 ? 0 : Math.min(3, near(j + 1) + near(j + W) + near(j + W + 1));
+        const n3 = fast && s >= 8 ? 0 : Math.min(3, near(j + 1) + near(j - W) + near(j - W + 1));
         dry[idxCell] = 1; partIds[idxCell] = pi; topCol[idxCell] = col;
         aoCode[idxCell] = n0 | n1 << 2 | n2 << 4 | n3 << 6;
         const addWall = (run: WallRun | null, f: number, at: number, u: number, stepIdx: number, b: number, bx: number, bz: number): WallRun | null => {
+          if (fast && (f === 0 && at > bound || f === 1 && at < -bound || f === 4 && at > bound || f === 5 && at < -bound)) { flushRun(run); return null; }
           const seam = skip(bx, bz) || Math.abs(bx) > ox || Math.abs(bz) > oz;
           let bottom = seam && !(s === 1 && skip(bx, bz)) ? Math.min(b, y) - s * 1.5 - 2 : b;
           if (b < low) bottom = Math.max(bottom, low - 0.15);
@@ -606,7 +611,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
           const sc = c.side((bottom + y) / 2, t, y - b, s, x, z);
           const wc = shade < 1 ? [sc[0] * shade, sc[1] * shade, sc[2] * shade] : sc;
           const lo = !seam ? 0.72 : 0.95;
-          const wallTol = s <= 2 ? 0.014 : s <= 4 ? 0.022 : 0.032;
+          const wallTol = fast ? (s <= 2 ? 0.018 : s <= 4 ? 0.045 : 0.09) : (s <= 2 ? 0.014 : s <= 4 ? 0.022 : 0.032);
           if (run && run.pi === pi && run.next === stepIdx && run.y1 === y && Math.abs(run.y0 - bottom) <= Math.max(2, s * 0.5) && run.lo === lo && colClose(run.col, wc, wallTol)) {
             run.u1 = u + s; run.next = stepIdx + 1;
             if (bottom < run.y0) run.y0 = bottom;
@@ -625,7 +630,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
     }
     for (let i = 0; i < nx; i++) { flushRun(xRuns0[i]); flushRun(xRuns1[i]); }
     // Greedy-merge equal-height terrain tops with matching AO and close colour within each directional wedge.
-    const topTol = s <= 2 ? 0.01 : s <= 4 ? 0.02 : 0.03;
+    const topTol = fast ? (s <= 2 ? 0.015 : s <= 4 ? 0.045 : 0.09) : (s <= 2 ? 0.01 : s <= 4 ? 0.02 : 0.03);
     for (let k0 = 0; k0 < nz; k0++) for (let i0 = 0; i0 < nx; i0++) {
       const c0 = k0 * nx + i0;
       if (!dry[c0]) continue;
@@ -685,6 +690,7 @@ export function* vistaOf(w: World): Generator<number, Vista> {
       const r = hash(i, k, 11), D0 = c.out(i * T, k * T);
       // Fewer the farther, as nobody can count them.
       if (D0 > 180 && r > 0.55) continue;
+      if (fast && D0 > 260 && r > 0.35) continue;
       const x = (i + hash(i, k, 12) * 0.8) * T, z = (k + hash(i, k, 13) * 0.8) * T, D = c.out(x, z);
       if (D < 7 || D > far) continue;
       const roll = hash(i, k, 14), q = noise(x / 70, z / 70, c.ground.seed + 40), grows = wild.thick * smooth(0.45, 0.75, q) * 0.6 + wild.thick * 0.04, o = c.on(x, z);
@@ -692,14 +698,22 @@ export function* vistaOf(w: World): Generator<number, Vista> {
       const s = D < 14 ? 1 : D < 40 ? 2 : D < 150 ? 4 : 8, y = c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s);
       if (y < low + (land === 'coast' ? 1.4 : 0.5) || Math.abs(c.height(x + 3, z) - c.height(x - 3, z)) + Math.abs(c.height(x, z + 3) - c.height(x, z - 3)) > 9) continue;
       if (y > (land === 'alpine' ? 50 : 60) + (q - 0.5) * 20 && land !== 'canyon') continue;
-      const kind = o.wood?.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = meshAt(x, z), shade = shadow(x, y + 2, z);
+      const kind = o.wood?.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = treeParts && D > 50 ? treeParts[wedgeOf(x, z)] : meshAt(x, z), shade = shadow(x, y + 2, z);
+      const scale = 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), tint = hash(i, k, 16);
+      if (fast && D > 160 && kind !== 'palm' && kind !== 'cactus') {
+        const pick = (...cols: string[]) => cols[Math.floor(tint * cols.length)];
+        const col = kind === 'pine' ? pick('#2f6b46', '#387a4c', '#2a5f45', '#42855a') : kind === 'autumn' ? pick('#d98a35', '#c8663a', '#e0a53f') : pick('#3f9148', '#378544', '#4c9a48');
+        const hBox = kind === 'pine' ? 4.8 * scale : 3.4 * scale, wBox = (kind === 'pine' ? 2.6 : 2.8) * scale;
+        m.box(wBox, hBox, wBox, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), x, y + 0.6 * scale, z, false, false, bound);
+        continue;
+      }
       tree((W, H, d, col, X, Y, Z) => {
         const start = m.n;
-        m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2);
+        m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2, false, bound);
         if (D < 110 && Y > y && kind !== 'cactus') {
           for (let v = start; v < m.n; v++) m.col[v * 4 + 3] = 65535 * (1 - Math.min(1, (m.pos[v * 3 + 1] - y) / 8));
         }
-      }, kind, 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), x, y, z, hash(i, k, 16), D > 110, D > 220);
+      }, kind, scale, x, y, z, tint, D > (fast ? 80 : 110), D > (fast ? 140 : 220));
     }
     if (k % 6 === 0) yield 0.9;
   }
@@ -716,12 +730,15 @@ export function* vistaOf(w: World): Generator<number, Vista> {
         if (group) target = group;
         else moving.set(b.motion, target = new Mesh());
       }
-      target.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, b.y > 0.05 && base + b.y > low, b.glow);
+      target.box(W, b.h, d, rgb(b.c), f.x + x, base + b.y, f.z + z, b.y > 0.05 && base + b.y > low, b.glow, b.motion ? Infinity : bound);
     }
   }
   const near = parts.slice(0, 8).filter(m => m.n).length;
+  const mid = parts.slice(0, 16).filter(m => m.n).length;
+  const trees = treeParts ? treeParts.filter(m => m.n).map(m => m.done()) : undefined;
   const vista: Vista = {
-    parts: parts.filter(m => m.n).map(m => m.done()), near,
+    parts: parts.filter(m => m.n).map(m => m.done()), near, mid,
+    ...(trees?.length ? { trees } : {}),
     moving: Array.from(moving, ([motion, mesh]) => ({ ...mesh.done(), motion })),
     water: wp.length ? { pos: new Float32Array(wp), idx: new Uint32Array(wi) } : null,
   };

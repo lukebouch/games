@@ -835,10 +835,16 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       cloth(r.reset().move(f.x, f.y, f.z), c, team, still() ? 0 : now + f.x);
     }
     // A flag goes about on its carrier's back, and leans where it was dropped.
+    const sampleFlags = now > flagLightNext;
+    if (sampleFlags) flagLightNext = now + 0.15;
     snap!.flags?.forEach((f, i) => {
       const d = f.by ? bodies.get(f.by) : undefined, [x, y, z] = f.p;
       if (f.by === myId && ahead.me && !outside()) return;
-      field.light(d?.shown ? d.x : x, (d?.shown ? d.y : y) + 1.5, d?.shown ? d.z : z, scratch); t.light = scratch;
+      const fx = d?.shown ? d.x : x, fy = (d?.shown ? d.y : y) + 1.5, fz = d?.shown ? d.z : z;
+      if (!field.inView(fx, fy, fz, 2.5)) return;
+      const fl = flagLights[i] ?? scratch;
+      if (sampleFlags) field.light(fx, fy, fz, fl);
+      t.light = fl;
       if (d?.shown && d.out < 0) r.reset().move(d.x, d.y, d.z).ry(d.yaw).move(0, d.crouch > 0.5 ? 0.1 : 0.55, 0.36);
       else { r.reset().move(x, y, z).ry(i * Math.PI); if (f.state === 'dropped') r.rz(0.3); }
       banner(r, G.TEAM_COLORS[i], i, still() ? 0 : now + i);
@@ -861,19 +867,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hold.torch = night && hold.item !== G.SNIPER;
     if (!scoped() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
   }
+  const sentryLights = new Map<number, Float32Array>();
+  const flagLights = [new Float32Array([0, 0, 0, 1]), new Float32Array([0, 0, 0, 1])];
+  let flagLightNext = 0;
   /** Grenades and sentries, a moment ago like everyone else, and where a sentry of yours would go. */
   function kits(now: number) {
-    const t = field.things, r = t.rig, { a, b, f } = past.at(now, G.BEHIND), lit = (x: number, y: number, z: number) => { field.light(x, y, z, scratch); t.light = scratch; };
+    const t = field.things, r = t.rig, { a, b, f } = past.at(now, G.BEHIND);
     for (const p of b.v.nades ?? []) {
       const q = a.v.nades?.find(o => o.id === p.id) ?? p, x = mix(q.p[0], p.p[0], f), y = mix(q.p[1], p.p[1], f), z = mix(q.p[2], p.p[2], f);
       if (!field.inView(x, y + 0.1, z, 0.5)) continue;
       t.light = AIR;
       grenade(r.reset().move(x, y + 0.08, z).ry(now * 5 + p.id).rx(now * 7), ballColor(p.by));
     }
-    for (const p of b.v.sentries ?? []) {
+    const sentries = b.v.sentries ?? [];
+    if (sentryLights.size > sentries.length + 12) sentryLights.clear();
+    for (const p of sentries) {
       const q = a.v.sentries?.find(o => o.id === p.id) ?? p, [x, y, z] = p.p;
       if (!field.inView(x, y + 0.6, z, 1.4)) continue;
-      lit(x, y + 0.8, z);
+      let sl = sentryLights.get(p.id);
+      if (!sl) { sl = new Float32Array(4); field.light(x, y + 0.8, z, sl); sentryLights.set(p.id, sl); }
+      t.light = sl;
       if (p.end && Math.sin(now * 14) > 0.3) t.light = GLOW;
       if (peers()) t.light = HOT;
       sentry(r.reset().move(x, y, z), ballColor(p.by), p.yaw, q.aim + turn(p.aim - q.aim) * f, mix(q.pitch, p.pitch, f));

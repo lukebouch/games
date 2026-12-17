@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
 import { lightAt } from './bake.ts';
 import { groundAt, type World } from './world.ts';
 
@@ -66,6 +66,95 @@ export function pool(w: World, picture = false) {
   g.setAttribute('light', new BufferAttribute(new Float32Array(light), 4));
   g.computeVertexNormals();
   return g;
+}
+
+/** One-metre water grid split into frustum-culled patches for real-time play: 4x fewer triangles than the 0.5 m picture mesh while keeping shore banks sealed. */
+export function waterPatches(w: World, step = 48): BufferGeometry[] {
+  const pos: number[] = [], idx: number[] = [], light: number[] = [], channel: number[] = [], depth: number[] = [], count: number[] = [];
+  const cells = new Set<string>(), at = new Map<string, number>(), l = [0, 0, 0, 0];
+  for (const q of w.water) for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) {
+    const key = `${x},${z},${q.y}`;
+    if (cells.has(key)) continue;
+    cells.add(key);
+    lightAt(w, x + 0.5, q.y + 0.25, z + 0.5, l);
+    const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
+    const v: number[] = [];
+    for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
+      const a = x + i, b = z + j, k = `${a},${b},${q.y}`;
+      let n = at.get(k);
+      if (n === undefined) {
+        at.set(k, n = pos.length / 3);
+        pos.push(a, q.y, b); light.push(0, 0, 0, 0); channel.push(0, 0, 0, 0); depth.push(0); count.push(0);
+      }
+      v.push(n);
+      const o = n * 4;
+      count[n]++; depth[n] += d;
+      for (let c = 0; c < 4; c++) light[o + c] += l[c];
+      if (q.flow) {
+        const [dx, dz, offset] = q.flow;
+        channel[o] += a * dx + b * dz;
+        channel[o + 1] += (b - (q.z0 + q.z1) / 2) * dx - (a - (q.x0 + q.x1) / 2) * dz - offset;
+        channel[o + 2]++;
+      }
+    }
+    idx.push(v[0], v[2], v[3], v[0], v[3], v[1]);
+  }
+  const totalV = count.length;
+  const shallows = new Float32Array(totalV);
+  for (let i = 0; i < totalV; i++) {
+    const n = count[i], o = i * 4;
+    for (let c = 0; c < 4; c++) {
+      light[o + c] /= n * (c === 3 ? 1 : 2);
+      channel[o + c] /= n;
+    }
+    const open = Math.min(1, depth[i] / (4 * 0.7));
+    shallows[i] = 1 - open;
+    channel[o + 3] = n < 4 ? 0 : open * (1 - 0.48 * channel[o + 2]);
+  }
+  const lists = new Map<number, number[]>();
+  for (let i = 0; i < idx.length; i += 3) {
+    const v = idx[i] * 3, k = Math.floor(pos[v] / step) * 1000 + Math.floor(pos[v + 2] / step);
+    let list = lists.get(k);
+    if (!list) lists.set(k, list = []);
+    list.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  const remap = new Int32Array(totalV);
+  const out: BufferGeometry[] = [];
+  for (const list of lists.values()) {
+    remap.fill(-1);
+    const uniq: number[] = [], outIdx = new Uint32Array(list.length);
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      let d = remap[s];
+      if (d < 0) { d = uniq.length; remap[s] = d; uniq.push(s); }
+      outIdx[i] = d;
+    }
+    const n = uniq.length;
+    const pArr = new Float32Array(n * 3), nArr = new Int8Array(n * 4), sArr = new Float32Array(n), cArr = new Float32Array(n * 4), lArr = new Float32Array(n * 4);
+    const box = new Box3(), pt = new Vector3();
+    for (let i = 0; i < n; i++) {
+      const s = uniq[i], s3 = s * 3, d3 = i * 3, s4 = s * 4, d4 = i * 4;
+      const px = pos[s3], py = pos[s3 + 1], pz = pos[s3 + 2];
+      pArr[d3] = px; pArr[d3 + 1] = py; pArr[d3 + 2] = pz;
+      nArr[d4 + 1] = 127;
+      sArr[i] = shallows[s];
+      for (let k = 0; k < 4; k++) { cArr[d4 + k] = channel[s4 + k]; lArr[d4 + k] = light[s4 + k]; }
+      box.expandByPoint(pt.set(px, py, pz));
+    }
+    // Pad Y slightly for wave swell height so frustum culling stays conservative.
+    box.min.y -= 0.12; box.max.y += 0.12;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(pArr, 3));
+    g.setAttribute('normal', new BufferAttribute(nArr, 4, true));
+    g.setAttribute('shallows', new BufferAttribute(sArr, 1));
+    g.setAttribute('channel', new BufferAttribute(cArr, 4));
+    g.setAttribute('light', new BufferAttribute(lArr, 4));
+    g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(outIdx) : outIdx, 1));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new Sphere());
+    out.push(g);
+  }
+  return out;
 }
 
 const MAX_RINGS = 12;
@@ -144,7 +233,9 @@ up.xz += vec2(wave, bend) * (0.073 * fine);
 up = normalize(up);
 normal = mat3(viewMatrix) * up;
 vec3 eye = normalize(cameraPosition - vWater.xyz);
-float grazing = pow(1.0 - clamp(dot(eye, up), 0.0, 1.0), 4.0);
+float g1 = 1.0 - clamp(dot(eye, up), 0.0, 1.0);
+float g2 = g1 * g1;
+float grazing = g2 * g2;
 float sparkle = pow(clamp(dot(reflect(-eye, up), sun), 0.0, 1.0), 140.0);
 float band = sin(dot(p, vec2(0.29, -0.17)) - time * 0.4 + sin(0.48 * p.y));
 float tone = bands(0.83 + 0.09 * band + 0.105 * wave * fine, 9.0);
@@ -152,4 +243,21 @@ vec3 base = mix(deep, shallow, shore) * tone;
 vec3 skyTint = mix(skyColour, vec3(0.78, 0.93, 1.0), 0.55);
 diffuseColor.rgb = mix(base, skyTint, 0.045 + 0.62 * bands(grazing, 9.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.96, 1.0), bands(clamp(foam, 0.0, 1.0), 5.0) * fine);
+`;
+
+/** Lightweight water lighting for distant vista water and Low quality: skips derivatives, ripple loops, and fine foam. */
+export const WATER_LIGHT_FAST = `
+vec2 p = pixel(vWater.xz);
+float shore = bands(smoothstep(0.0, 0.92, vWater.w), 5.0);
+float band = sin(dot(p, vec2(0.29, -0.17)) - time * 0.4);
+float tone = bands(0.85 + 0.09 * band, 7.0);
+vec3 base = mix(deep, shallow, shore) * tone;
+vec3 eye = normalize(cameraPosition - vWater.xyz);
+float g1 = 1.0 - clamp(eye.y, 0.0, 1.0);
+float g2 = g1 * g1;
+float grazing = g2 * g2;
+float sparkle = 0.0;
+normal = viewMatrix[1].xyz;
+vec3 skyTint = mix(skyColour, vec3(0.78, 0.93, 1.0), 0.55);
+diffuseColor.rgb = mix(base, skyTint, 0.045 + 0.62 * bands(grazing, 7.0));
 `;

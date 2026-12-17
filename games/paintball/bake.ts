@@ -13,8 +13,8 @@ export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light
 export type Moving = Baked & { motion: Motion };
 /** Flat ground tops merged across equal-height plateaus, coloured per metre from `data` (sRGB RGBA, `w` by `d`) and lit smoothly from `(w+1)` by `(d+1)` bilinear textures. */
 export type GroundTex = { w: number; d: number; data: Uint8Array; lightData: Uint8Array; bounceData: Uint8Array; mesh: Baked };
-/** A map and the country round it. */
-export type Scene = Baked & { wheels: Moving[]; vista: Vista; ground?: GroundTex };
+/** A map and the country round it. `detailNear` and `detailMid` hold small decorative boxes for distance culling during play. */
+export type Scene = Baked & { wheels: Moving[]; vista: Vista; ground?: GroundTex; detailNear?: Baked; detailMid?: Baked };
 export { rgb };
 
 const r2 = Math.SQRT1_2;
@@ -217,6 +217,10 @@ const WHITE: readonly [number, number, number] = [1, 1, 1];
 export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
   let out = new MeshOut(1 << 16);
   const gOut = texturedGround ? new MeshOut(1 << 14) : null;
+  const nearOut = texturedGround ? new MeshOut(1 << 14) : null;
+  const midOut = texturedGround ? new MeshOut(1 << 14) : null;
+  const tolL = texturedGround ? 14 : MERGE_TOL_L, tolO = texturedGround ? 20 : MERGE_TOL_O;
+  const defaultSeg = texturedGround ? 2.4 : 1.5;
   // What shade() worked out at a place: its light, then its bounce, packed.
   const cache = new Map<number, number>(), shaded: number[] = [], sunAt = new Map<number, boolean>();
   const pack = (r: number, g: number, b: number, a: number) => { const q = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255))); return (q(r / 2) | q(g / 2) << 8 | q(b / 2) << 16 | q(a) << 24) >>> 0; };
@@ -314,7 +318,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
   // Scratch buffers for grid-based shading and greedy quad merging in face().
   let gCell = new Uint8Array(64), gL = new Uint32Array(81), gO = new Uint32Array(81), gDone = new Uint8Array(81);
   /** A face at `at` along its normal, from (u0, v0) to (u1, v1) on the other two axes, cut into pieces and greedily merged where lighting is linear. */
-  const face = (f: number, at: number, u0: number, v0: number, u1: number, v1: number, c: readonly number[], flat: number | null, not: number, hide: boolean, seg = 1.5) => {
+  const face = (f: number, at: number, u0: number, v0: number, u1: number, v1: number, c: readonly number[], flat: number | null, not: number, hide: boolean, seg = defaultSeg) => {
     const unsub = flat !== null && !hide;
     const nu = unsub ? 1 : Math.max(1, Math.ceil((u1 - u0) / seg - 0.01)), nv = unsub ? 1 : Math.max(1, Math.ceil((v1 - v0) / seg - 0.01));
     const ax = f >> 1, pos = f % 2 === 0, flip = pos !== (ax === 1);
@@ -372,8 +376,8 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         if ((i === i0 || i === i1) && (j === j0 || j === j1)) continue;
         const vi = j * cols + i, u = (i - i0) / wu, v = (j - j0) / wv;
-        if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, gL[vi], 4, MERGE_TOL_L)) return false;
-        if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, gO[vi], 3, MERGE_TOL_O)) return false;
+        if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, gL[vi], 4, tolL)) return false;
+        if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, gO[vi], 3, tolO)) return false;
       }
       return true;
     };
@@ -404,7 +408,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     }
   };
   const shared = sharedFaces(w);
-  const solid = (b: Box, i: number, flat: number | null, hide = true) => {
+  const solid = (b: Box, i: number, flat: number | null, hide = true, skipBottom = false) => {
     // The ground over a tunnel is a box too.
     const c = groundColour(b.c, w.backdrop.ground);
     const id = b.deco ? -1 : i;
@@ -414,13 +418,14 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       else for (const r of cut([u, v, endU, endV], holes)) face(f, at, ...r, c, flat, id, hide);
     };
     side(0, b.x1, b.y0, b.z0, b.y1, b.z1); side(1, b.x0, b.y0, b.z0, b.y1, b.z1);
-    side(2, b.y1, b.x0, b.z0, b.x1, b.z1); side(3, b.y0, b.x0, b.z0, b.x1, b.z1);
+    side(2, b.y1, b.x0, b.z0, b.x1, b.z1); if (!skipBottom) side(3, b.y0, b.x0, b.z0, b.x1, b.z1);
     side(4, b.z1, b.x0, b.y0, b.x1, b.y1); side(5, b.z0, b.x0, b.y0, b.x1, b.y1);
   };
   const rideLight = w.lamps.some(l => l.night) ? pack(0.66, 0.66, 0.66, 1) : DAY;
   const turned = (b: Box) => {
     const c = rgb(b.c), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, mz = (b.z0 + b.z1) / 2, from = out.n, flat = b.glow ? GLOW : b.axle && b.axle.kind !== 'wheel' && b.axle.lit ? rideLight : DAY;
-    solid(b, -1, flat, false);
+    const flatOnGround = texturedGround && !b.axle && !b.rx && !b.rz && b.y0 <= groundAt(w, mx, mz) + 0.02;
+    solid(b, -1, flat, false, flatOnGround);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
     const spin = (a: Float32Array | Int8Array, o: number, dx: number, dy: number, dz: number) => {
       let x = a[o] - dx, y = a[o + 1] - dy, z = a[o + 2] - dz, t = x * cz - y * sz;
@@ -467,9 +472,9 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
           if (!t || t.a !== s.a || t.b !== s.b || (s.isCap ? !colClose(t.col, s.col, 0.018) : t.key !== s.key)) break;
           j++;
         }
-        const u0 = (f < 2 ? i - hd : i - hw), u1 = (f < 2 ? j - hd : j - hw);
-        if (f < 2) face(f, at, s.a, u0, s.b, u1, s.col, null, -1, true, 1.4);
-        else face(f, at, u0, s.a, u1, s.b, s.col, null, -1, true, 1.4);
+        const u0 = (f < 2 ? i - hd : i - hw), u1 = (f < 2 ? j - hd : j - hw), wSeg = texturedGround ? 2.8 : 1.4;
+        if (f < 2) face(f, at, s.a, u0, s.b, u1, s.col, null, -1, true, wSeg);
+        else face(f, at, u0, s.a, u1, s.b, s.col, null, -1, true, wSeg);
         i = j;
       }
     };
@@ -625,7 +630,7 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       let ok = true;
       for (let cj = 0; cj < 2 && ok; cj++) for (let ci = 0; ci < 2 && ok; ci++) {
         const vi = (k + cj) * vCols + (i + ci), corner = cj * 2 + ci;
-        if (!close4(tL[c * 4 + corner], vPackL[vi], 4, 5) || !close4(tO[c * 4 + corner], vPackO[vi], 3, 8)) ok = false;
+        if (!close4(tL[c * 4 + corner], vPackL[vi], 4, 10) || !close4(tO[c * 4 + corner], vPackO[vi], 3, 14)) ok = false;
       }
       if (ok) { smooth[c] = 1; vis[c] = 0; }
     }
@@ -659,8 +664,8 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
         const o4 = (k * w.w + i) * 4;
         for (let cj = 0; cj < 2; cj++) for (let ci = 0; ci < 2; ci++) {
           const u = (i - i0 + ci) / wu, v = (k - k0 + cj) / wk, corner = cj * 2 + ci;
-          if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, tL[o4 + corner], 4, MERGE_TOL_L)) return false;
-          if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, tO[o4 + corner], 3, MERGE_TOL_O)) return false;
+          if (!fitsPacked(l00, l10, l11, l01, diag02, u, v, tL[o4 + corner], 4, tolL)) return false;
+          if (!fitsPacked(o00, o10, o11, o01, diag02, u, v, tO[o4 + corner], 3, tolO)) return false;
         }
       }
       return true;
@@ -670,9 +675,9 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       if (!vis[c0]) continue;
       const y = h[c0], col0 = topColors[c0];
       let i1 = i0 + 1;
-      while (i1 < w.w && i1 - i0 < 8 && vis[k0 * w.w + i1] && h[k0 * w.w + i1] === y && colCloseTop(topColors[k0 * w.w + i1], col0) && canBorder(i0, k0, i1 + 1, k0 + 1)) i1++;
+      while (i1 < w.w && i1 - i0 < 16 && vis[k0 * w.w + i1] && h[k0 * w.w + i1] === y && colCloseTop(topColors[k0 * w.w + i1], col0) && canBorder(i0, k0, i1 + 1, k0 + 1)) i1++;
       let k1 = k0 + 1;
-      outerB: while (k1 < w.d && k1 - k0 < 8) {
+      outerB: while (k1 < w.d && k1 - k0 < 16) {
         for (let i = i0; i < i1; i++) if (!vis[k1 * w.w + i] || h[k1 * w.w + i] !== y || !colCloseTop(topColors[k1 * w.w + i], col0)) break outerB;
         if (!canBorder(i0, k0, i1, k1 + 1)) break;
         k1++;
@@ -708,21 +713,38 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       turned(b);
       out = fixed;
     } else if (!b.hide) {
+      if (nearOut && midOut && b.deco) {
+        const dx = b.x1 - b.x0, dy = b.y1 - b.y0, dz = b.z1 - b.z0;
+        const maxD = Math.max(dx, dy, dz), minD = Math.min(dx, dy, dz);
+        const midD = dx + dy + dz - maxD - minD;
+        // Classify by cross-section (median dimension) so thin trim strips/mouldings cull at distance while big flat facades stay structural.
+        out = (maxD <= (b.glow ? 0.35 : 0.65) || (!b.glow && midD <= 0.2 && maxD <= 2.4) || (!b.glow && midD <= 0.14)) ? nearOut
+          : !b.glow && ((maxD <= 1.6 && minD <= 0.65) || (midD <= 0.6 && maxD <= 3.5)) ? midOut
+          : fixed;
+      }
       const start = out.n;
       if (b.rx || b.ry || b.rz) turned(b); else solid(b, i, b.glow ? GLOW : null);
       // Static colours are opaque. Use their spare alpha channel for stiffness.
       if (b.breeze) for (let v = start; v < out.n; v++) out.col[v * 4 + 3] = (1 - b.breeze) * 65535;
+      out = fixed;
     }
     if (i % 8 === 7) yield 0.3 + i / boxes.length * 0.45;
   }
   const add = (bw: number, bh: number, bd: number, c: string, x: number, y: number, z: number) => solid({ x0: x - bw / 2, y0: y, z0: z - bd / 2, x1: x + bw / 2, y1: y + bh, z1: z + bd / 2, c }, -1, DAY, false);
   for (const f of w.flags) add(0.16, POLE, 0.16, C.cream, f.x, f.y, f.z);
-  const vista = vistaOf(w);
+  const vista = vistaOf(w, texturedGround ? Math.max(w.w, w.d) * 0.5 + 32 : Infinity);
   let far = vista.next();
   while (!far.done) { yield 0.75 + far.value * 0.25; far = vista.next(); }
   const g = rgb(w.palette.ground), M = 420;
   if (!country) for (const [x0, z0, x1, z1] of [[-M, -M, M, -hd], [-M, hd, M, M], [-M, -hd, -hw, hd], [hw, -hd, M, hd]]) face(2, 0, x0, z0, x1, z1, g, DAY, -1, false, 400);
   if (!country) for (const t of w.backdrop.trees) { const k = t.k; add(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', t.x, 0, t.z); add(3 * k, 1.6 * k, 3 * k, '#3f9148', t.x, 2 * k, t.z); add(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', t.x, 3.5 * k, t.z); add(k, 0.8 * k, k, '#66bd5c', t.x, 4.8 * k, t.z); }
   const res = out.done();
-  return { ...res, wheels: Array.from(wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: pivot })), vista: far.value, ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}) };
+  return {
+    ...res,
+    wheels: Array.from(wheels, ([pivot, mesh]) => ({ ...mesh.done(), motion: pivot })),
+    vista: far.value,
+    ...(gOut && groundData && lightData && bounceData ? { ground: { w: w.w, d: w.d, data: groundData, lightData, bounceData, mesh: gOut.done() } } : {}),
+    ...(nearOut && nearOut.n ? { detailNear: nearOut.done() } : {}),
+    ...(midOut && midOut.n ? { detailMid: midOut.done() } : {}),
+  };
 }

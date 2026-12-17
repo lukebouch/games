@@ -273,16 +273,19 @@ float capsule(vec2 p, vec2 a, vec2 b, float r) {
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   return box(pa - ba * h) - r;
 }
-// A spring: 0 at first, up past 1, then settling on 1.
-float pop(float t, float a, float b) { return t <= 0.0 ? 0.0 : 1.0 - exp(-a * t) * cos(b * t); }
+// A spring: 0 at first, up past 1, then settling on 1. Short-circuit once settled to skip exp/cos on 99% of splashes.
+float pop(float t, float a, float b) { return t <= 0.0 ? 0.0 : t > 2.0 ? 1.0 : 1.0 - exp(-a * t) * cos(b * t); }
 const float TAU = 6.2831853;
 const float BLEND = 0.04;
 // Distance to the edge, negative inside, and how far into the shine.
 vec2 shapeAt(vec2 p, uint seed, float age, vec2 drips) {
-  float R = 0.16 + 0.07 * roll(seed, 0u), ang = TAU * roll(seed, 1u);
+  float R = 0.16 + 0.07 * roll(seed, 0u);
+  float sc = pop(age, 23.0, 45.0);
+  float reach = R * 3.15 * max(1.0, sc);
+  if (abs(p.x) > reach || p.y > reach || p.y < -(reach + max(drips.x, drips.y) * 1.25)) return vec2(1.0, 1.0);
+  float ang = TAU * roll(seed, 1u);
   int n = 3 + int(floor(roll(seed, 2u) * 3.0));
   float fn = float(n);
-  float sc = pop(age, 23.0, 45.0);
   float d = 1e3;
   if (sc > 0.0) {
     vec2 q = p / sc;

@@ -52,7 +52,8 @@ export class Quality {
       this.level = this.level === 'High' ? 'Medium' : 'Low';
       this.retry = Math.min(60, this.retry * 2);
     } else if (fps < (saver ? 20 : 40)) {
-      this.ratio = Math.min(top, Math.max(0.6, this.ratio * 0.8));
+      const cut = fps < (saver ? 14 : 24) ? 0.72 : 0.8;
+      this.ratio = Math.min(top, Math.max(0.5, this.ratio * cut));
     } else if (fps >= (saver ? 29 : 57)) {
       if (++this.smooth < this.retry) return;
       if (this.ratio < top) this.ratio = Math.min(top, this.ratio * 1.25);

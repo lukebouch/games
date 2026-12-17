@@ -30,7 +30,7 @@ export class Beams {
     const p = this.cone.getAttribute('position'), c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) c.fill(Math.abs(p.getZ(i)) < 0.1 ? 1 : 0, i * 3, i * 3 + 3);
     this.cone.setAttribute('color', new BufferAttribute(c, 3));
-    for (const s of this.spots) { s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.02; s.shadow.camera.near = 0.1; s.shadow.autoUpdate = false; }
+    for (const s of this.spots) { s.castShadow = true; s.shadow.mapSize.set(512, 512); s.shadow.bias = -0.0008; s.shadow.normalBias = 0.03; s.shadow.camera.near = 0.1; s.shadow.autoUpdate = false; }
     for (const s of [this.own, ...this.spots]) scene.add(s, s.target);
     for (let i = 0; i < SHAFTS; i++) {
       const cone = new Mesh(this.cone, this.haze), flare = new Sprite(new SpriteMaterial({ map: this.glow, color: '#fff6df', blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
@@ -38,8 +38,9 @@ export class Beams {
       this.shafts.push({ cone, flare }); scene.add(cone, flare);
     }
   }
+  private rr = 0;
   private aim(s: SpotLight, b: Beam) { s.angle = b.angle; s.distance = b.far; s.penumbra = b.soft; s.intensity = b.power; const c = Math.cos(b.pitch); s.position.set(b.x, b.y, b.z); s.target.position.set(b.x - Math.sin(b.yaw) * c, b.y + Math.sin(b.pitch), b.z - Math.cos(b.yaw) * c); }
-  show(w: World, all: readonly Beam[], cam: { x: number; y: number; z: number }, vision: Vision, frustum: Frustum, maxDist: number) {
+  show(w: World, all: readonly Beam[], cam: { x: number; y: number; z: number }, vision: Vision, frustum: Frustum, maxDist: number, maxCast = CAST) {
     let mine: Beam | undefined;
     const rest: { b: Beam; d: number }[] = [];
     for (const b of all) {
@@ -57,18 +58,21 @@ export class Beams {
     this.own.intensity = 0;
     const ownOn = !!mine && vision !== THERMAL;
     if (ownOn && mine) this.aim(this.own, mine);
-    let castOn = 0;
-    this.spots.forEach((s, i) => {
-      const b = rest[i]?.b, k = this.spotKey[i];
-      if (!b || vision === THERMAL) { s.intensity = 0; return; }
-      castOn++;
+    let castOn = 0, updates = 0;
+    const maxUpdates = maxCast <= 2 ? 1 : 2;
+    const start = this.rr++ % CAST;
+    for (let step = 0; step < CAST; step++) {
+      const i = (start + step) % CAST, s = this.spots[i], b = i < maxCast ? rest[i]?.b : undefined, k = this.spotKey[i];
+      if (!b || vision === THERMAL) { s.intensity = 0; continue; }
+      castOn = Math.max(castOn, i + 1);
       this.aim(s, b);
-      const moved = Math.abs(b.x - k.x) + Math.abs(b.y - k.y) + Math.abs(b.z - k.z) > 0.005 || Math.abs(b.yaw - k.yaw) + Math.abs(b.pitch - k.pitch) > 0.002 || Math.abs(b.angle - k.angle) > 0.002 || Math.abs(b.far - k.far) > 0.05;
-      if (moved) {
+      const moved = Number.isNaN(k.x) || Math.abs(b.x - k.x) + Math.abs(b.y - k.y) + Math.abs(b.z - k.z) > 0.03 || Math.abs(b.yaw - k.yaw) + Math.abs(b.pitch - k.pitch) > 0.012 || Math.abs(b.angle - k.angle) > 0.005 || Math.abs(b.far - k.far) > 0.1;
+      if (moved && updates < maxUpdates) {
         k.x = b.x; k.y = b.y; k.z = b.z; k.yaw = b.yaw; k.pitch = b.pitch; k.angle = b.angle; k.far = b.far;
         s.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true;
+        updates++;
       }
-    });
+    }
     seen.castSpots.value = castOn;
     seen.ownSpot.value = ownOn ? 1 : 0;
     this.haze.color.set(vision === SCOPE ? '#3cff6a' : '#b9b095');

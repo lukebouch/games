@@ -28,7 +28,7 @@ export class Paintwork {
   private cover = new Cover<Splat>();
   /** Oldest first. */
   private splats = new Set<Splat>();
-  private free: number[] = []; private top = 0;
+  private free: number[] = []; private top = 0; private active = new Uint8Array(SQUARES);
   private dirty = new Set<number>();
   /** What a splash hid, to take away or cut down once it has settled. */
   private waiting: { at: number; gone: Splat[]; cut: Part[] }[] = [];
@@ -74,7 +74,7 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
     this.geo.setDrawRange(0, 0);
   }
   clear() {
-    this.cover.clear(); this.splats.clear(); this.free = []; this.top = 0; this.dirty.clear(); this.waiting = [];
+    this.cover.clear(); this.splats.clear(); this.free = []; this.top = 0; this.active.fill(0); this.dirty.clear(); this.waiting = [];
     this.elapsed.value = 0; this.geo.setDrawRange(0, 0);
   }
   /** Rectangles of one splash, with how far it has to drip and, for a fleck, its width. `born` is on `elapsed`. */
@@ -113,12 +113,14 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
   /** Out of sight, for the next splash to use. */
   private release(i: number) {
     (this.pos.array as Float32Array).fill(0, i * 12, i * 12 + 12);
+    this.active[i] = 0;
     this.free.push(i); this.dirty.add(i);
   }
   private place(s: Splat, part: Part, tiles: readonly Tile[]) {
     const slots: number[] = [];
     for (const t of tiles) {
       const i = this.free.pop() ?? this.top++;
+      this.active[i] = 1;
       this.tile(i, t, s, part.layer); slots.push(i);
     }
     s.slots.set(part, slots);
@@ -159,7 +161,9 @@ else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(
       for (const q of this.all) { q.addUpdateRange(d[k] * 4 * q.itemSize, (d[e] - d[k] + 1) * 4 * q.itemSize); q.needsUpdate = true; }
       k = e + 1;
     }
-    this.geo.setDrawRange(0, this.top * 6);
+    let high = this.top;
+    while (high > 0 && !this.active[high - 1]) high--;
+    this.geo.setDrawRange(0, high * 6);
   }
   /** Once the card has them. */
   sent() { for (const q of this.all) q.clearUpdateRanges(); }

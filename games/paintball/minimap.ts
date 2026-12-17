@@ -17,6 +17,7 @@ export class Minimap {
   private canvas = document.createElement('canvas');
   private g = this.canvas.getContext('2d')!;
   private base: HTMLCanvasElement | null = null; private baseOf: World | null = null;
+  private lastDraw = 0;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -26,7 +27,7 @@ export class Minimap {
     this.root.hidden = true;
     parent.append(this.root);
   }
-  hide() { this.root.hidden = true; }
+  hide() { this.root.hidden = true; this.lastDraw = 0; }
 
   /** The field drawn once, from above with every roof on. */
   private bake(w: World) {
@@ -42,8 +43,12 @@ export class Minimap {
   }
 
   draw(w: World, f: Frame) {
+    const wasHidden = this.root.hidden;
     this.root.hidden = false;
-    const cv = this.canvas, dpr = Math.min(2, devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
+    const now = performance.now();
+    if (!wasHidden && now - this.lastDraw < 45) return;
+    this.lastDraw = now;
+    const cv = this.canvas, dpr = Math.min(1.5, devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
     if (!cw || !ch) return;
     const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }

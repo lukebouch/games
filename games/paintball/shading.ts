@@ -2,17 +2,18 @@
 // for the vision through scopes and binoculars, lamplight, sun and mist.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 import type { World } from './world.ts';
-import { Ripples, SWELL, WATER_LIGHT, WATER_PARS } from './water.ts';
+import { DAY_HDR } from './patches.ts';
+import { Ripples, SWELL, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
 export const EYES = 0, SCOPE = 1, THERMAL = 2;
 export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
-/** Shared by every material. `lamps` is how bright lamplight is. */
+/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High). */
 export const seen = {
   castSpots: { value: 0 }, ownSpot: { value: 0 },
-  drift: { value: 0 }, glow: { value: 0 }, detail: { value: 0 }, sunColour: { value: new Color() },
+  drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
   // Two metres towards the sun, in the orthographic shadow map's depth units.
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
@@ -20,30 +21,27 @@ export const seen = {
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
-/** Cache-coherent 4-tap hardware PCF (each tap performs 2x2 hardware depth comparison in sampler2DShadow): 20% fewer taps, zero trig/noise ALU, and no Vogel stipple. */
-const FAST_PCF = `vec2 o = radius * 0.45;
-shadow = (
-  texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x, -o.y ), shadowCoord.z ) ) +
-  texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x, -o.y ), shadowCoord.z ) ) +
-  texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x,  o.y ), shadowCoord.z ) ) +
-  texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x,  o.y ), shadowCoord.z ) )
-) * 0.25;`;
+/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High). Uniform branch is zero-divergence. */
+const FAST_PCF = `if ( shadowMode < 0.5 ) {
+  shadow = 1.0;
+} else if ( shadowMode < 1.5 ) {
+  shadow = texture( shadowMap, shadowCoord.xyz );
+} else {
+  vec2 o = radius * 0.45;
+  shadow = (
+    texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x, -o.y ), shadowCoord.z ) ) +
+    texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x, -o.y ), shadowCoord.z ) ) +
+    texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x,  o.y ), shadowCoord.z ) ) +
+    texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x,  o.y ), shadowCoord.z ) )
+  ) * 0.25;
+}`;
 const VOGEL_OLD = /float phi = interleavedGradientNoise\([\s\S]*?\) \* 0\.2;/;
-const FAST_SHADOW_PARS = ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
-/** Skip shadow fetches on surfaces facing away from the light (where dotNL <= 0 makes directLight 0 anyway). */
+const FAST_SHADOW_PARS = 'uniform float shadowMode;\n' + ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
+/** Skip shadow fetches on surfaces facing away from the light (where dotNL <= 0 makes directLight 0 anyway) or when shadows are off. */
 const GATED_LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin.replaceAll(
   '( directLight.visible && receiveShadow ) ? getShadow(',
-  '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow(',
+  '( directLight.visible && receiveShadow && shadowMode > 0.5 && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow(',
 );
-/** How much drifting cloud shade dims the sun, 0 to 1. Off: its broad soft patches muddied the shadows. */
-const CLOUDS = 0;
-/** Identical cloud movement and colour response on the terrain, buildings and moving objects. */
-const CLOUD_SHADE = `uniform float drift;
-float cloudShade(vec3 point) {
-  vec2 p = point.xz - point.y * sun.xz / sun.y - drift * vec2(0.55, 0.24);
-  float cloud = sin(dot(p, vec2(0.19, 0.12))) + sin(dot(p, vec2(0.09, -0.23))) + 0.5 * sin(dot(p, vec2(0.41, 0.24)));
-  return 1.0 + ${CLOUDS.toFixed(2)} * (0.08 - 0.45 * smoothstep(0.1, 2.1, cloud));
-}`;
 /** Open ground near a wall keeps nearly all its sky light, so only real corners and rooms go dark. */
 const AMBIENT = `float ambientLight(float sky) {
   return min(1.0, sky * 1.3) * mix(0.75, 1.0, smoothstep(0.15, 0.75, sky));
@@ -66,23 +64,18 @@ export function lit(m: MeshLambertMaterial, bounce = false) {
   m.onBeforeCompile = s => {
     const common = `#include <common>
 varying vec4 vLight;
-varying float vSun;
 uniform vec3 sun;
 #ifdef BOUNCE
 varying vec3 vBounce;
 #endif
 uniform bool day;`;
-    s.uniforms.sun = seen.sun; s.uniforms.drift = seen.drift; s.uniforms.detail = seen.detail;
+    s.uniforms.sun = seen.sun; s.uniforms.detail = seen.detail; s.uniforms.shadowMode = seen.shadowMode;
     s.uniforms.lift = seen.lift;
-    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\n' + CLOUD_SHADE + '\nattribute vec4 light;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
+    s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
 #ifdef BOUNCE
 vBounce = bounce.rgb;
-#endif
-vSun = 1.0;
-#ifdef USE_SHADOWMAP
-  if (day) vSun = cloudShade(worldPosition.xyz);
 #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist;')
       .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, SUN_SHADOW].join('\n'))
@@ -90,7 +83,7 @@ vSun = 1.0;
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
-reflectedLight.directDiffuse *= vSun * (0.8 + 0.2 * min(1.0, vLight.a * 1.15));
+reflectedLight.directDiffuse *= 0.8 + 0.2 * min(1.0, vLight.a * 1.15);
 #ifdef BOUNCE
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
@@ -129,17 +122,15 @@ if (vision > 0.5) {
   return m;
 }
 /** A gust travels across neighbouring crowns. The trunk and all hard surfaces stay put. */
-const BREEZE = `vec3 inWind(vec3 p) {
-  #ifndef GROUND_TEX
-    if (color.a < 1.0 && drift > 0.0) {
-      float wave = dot(p.xz, vec2(0.23, 0.11)) - drift * 1.8;
-      float gust = sin(wave) + 0.36 * sin(wave * 1.65 + p.y * 0.8 - drift);
-      p.xz += vec2(0.115, 0.047) * gust * (1.0 - color.a) * min(1.0, drift);
-    }
-  #endif
+const BREEZE_STATIC = `vec3 inWind(vec3 p, float stiff) {
+  if (breeze > 0.0 && stiff < 0.999 && drift > 0.0) {
+    float wave = dot(p.xz, vec2(0.23, 0.11)) - drift * 1.8;
+    float gust = sin(wave) + 0.36 * sin(wave * 1.65 + p.y * 0.8 - drift);
+    p.xz += vec2(0.115, 0.047) * gust * (1.0 - stiff) * min(1.0, drift) * breeze;
+  }
   return p;
 }`;
-/** Lean vertex-lit material for static day geometry (identity transform, no spotlights, no night vision). Matches lit() + MeshLambertMaterial. */
+/** Ultra-lean material for static day geometry: pre-baked vertex lighting (`ind`/`dir`), zero per-vertex lighting math, adaptive shadow taps. */
 export function dayStaticMat(opts: { bounce: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
   if (opts.bounce) defines.BOUNCE = BOUNCE.toFixed(3);
@@ -151,27 +142,25 @@ export function dayStaticMat(opts: { bounce: boolean; shadows: boolean; doubleSh
   }]);
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
   uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
-  uniforms.drift = seen.drift; uniforms.detail = seen.detail; uniforms.lift = seen.lift;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
+  const hdr = DAY_HDR.toFixed(1);
   const mat = new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
     ...(opts.doubleShadow ? { shadowSide: DoubleSide } : {}),
     vertexShader: `#include <common>
 #include <lights_pars_begin>
 #ifndef GROUND_TEX
-attribute vec4 light;
-attribute vec4 color;
-#ifdef BOUNCE
-attribute vec4 bounce;
+attribute vec4 ind;
+#ifdef STATIC_SHADOW
+attribute vec4 dir;
 #endif
 #endif
 uniform vec3 sun;
-uniform float lamps;
-${CLOUD_SHADE}
-${AMBIENT}
+uniform float drift, breeze, shadowMode;
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <shadowmap_pars_vertex>
 #endif
@@ -187,39 +176,29 @@ varying vec3 vCol;
 #endif
 varying vec4 vView;
 const vec3 SKY_DIR = vec3(0.0, 0.87621591, -0.48191875);
-${BREEZE}
+${BREEZE_STATIC}
 void main() {
-  vec4 mvPos = viewMatrix * vec4(inWind(position), 1.0);
+  #ifdef GROUND_TEX
+    vec3 wp = position;
+  #else
+    vec3 wp = inWind(position, ind.a);
+  #endif
+  vec4 mvPos = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPos;
-  vView = vec4(cameraPosition - position, -mvPos.z);
+  vView = vec4(cameraPosition - wp, -mvPos.z);
   #ifdef GROUND_TEX
     vGroundXZ = position.xz;
     vHemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * SKY_DIR.y + 0.5) * RECIPROCAL_PI;
     vDirBase = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI);
     #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      vDirectionalShadowCoord[0] = sun.y > 0.0 ? directionalShadowMatrix[0] * vec4(position + vec3(0.0, directionalLightShadows[0].shadowNormalBias, 0.0), 1.0) : vec4(-1.0);
+      vDirectionalShadowCoord[0] = shadowMode > 0.5 && sun.y > 0.0 ? directionalShadowMatrix[0] * vec4(position + vec3(0.0, directionalLightShadows[0].shadowNormalBias, 0.0), 1.0) : vec4(-1.0);
     #endif
+  #elif defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    vIndirect = ind.rgb * ${hdr};
+    vDirect = dir.rgb * ${hdr};
+    vDirectionalShadowCoord[0] = shadowMode > 0.5 && dir.a > 0.5 ? directionalShadowMatrix[0] * vec4(wp + normal * directionalLightShadows[0].shadowNormalBias, 1.0) : vec4(-1.0);
   #else
-    vec3 diff = color.rgb;
-    vec3 hemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * dot(normal, SKY_DIR) + 0.5) * RECIPROCAL_PI;
-    vec3 indirect = diff * (hemi * ${opts.bounce ? 'ambientLight(light.a)' : 'light.a'} + light.rgb * (2.0 * mix(1.0, lamps, step(0.02, light.a)))
-    #ifdef BOUNCE
-      + bounce.rgb * (2.0 * BOUNCE)
-    #endif
-    );
-    float dotNL = max(0.0, dot(normal, sun));
-    float vSun = 1.0;
-    #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      vSun = cloudShade(position);
-    #endif
-    vec3 direct = diff * directionalLights[0].color * (dotNL * RECIPROCAL_PI * vSun * (0.8 + 0.2 * min(1.0, light.a * 1.15)));
-    #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      vIndirect = indirect;
-      vDirect = direct;
-      vDirectionalShadowCoord[0] = dotNL > 0.0 ? directionalShadowMatrix[0] * vec4(position + normal * directionalLightShadows[0].shadowNormalBias, 1.0) : vec4(-1.0);
-    #else
-      vCol = indirect + direct;
-    #endif
+    vCol = ind.rgb * ${hdr};
   #endif
 }`,
     fragmentShader: `#include <common>
@@ -234,7 +213,6 @@ ${SUN_SHADOW}
 uniform sampler2D groundMap, groundLight, groundBounce;
 uniform vec2 groundHalf, groundSize;
 uniform float lamps;
-${CLOUD_SHADE}
 ${AMBIENT}
 varying vec2 vGroundXZ;
 varying vec3 vHemi;
@@ -254,21 +232,18 @@ void main() {
     vec4 lt = texture2D(groundLight, luv);
     vec3 bn = texture2D(groundBounce, luv).rgb;
     float sh = 1.0;
-    float vSun = 1.0;
     #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-      float altG = cameraPosition.y - vView.y;
-      vSun = cloudShade(vec3(vGroundXZ.x, altG, vGroundXZ.y));
-      if (sun.y > 0.0) {
+      if (shadowMode > 0.5 && sun.y > 0.0) {
         DirectionalLightShadow ds = directionalLightShadows[0];
         sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
       }
     #endif
     vec3 indirect = vHemi * ambientLight(lt.a) + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lt.a))) + bn * (2.0 * BOUNCE);
-    vec3 direct = vDirBase * (vSun * (0.8 + 0.2 * min(1.0, lt.a * 1.15)) * sh);
+    vec3 direct = vDirBase * ((0.8 + 0.2 * min(1.0, lt.a * 1.15)) * sh);
     vec3 col = diff * (indirect + direct);
   #elif defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     float sh = 1.0;
-    if (vDirect.r + vDirect.g + vDirect.b > 0.0) {
+    if (shadowMode > 0.5 && vDirect.r + vDirect.g + vDirect.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
     }
@@ -295,7 +270,91 @@ void main() {
   });
   return mat;
 }
-/** Lean static night material: identity transform, active-spotlight early-out in vertex and fragment, fast thermal path, exact lit() parity. */
+/** Minimal Low-tier static day material: zero shadow maps, zero wind, per-vertex fog, only 4 varying floats. */
+export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms }) {
+  const defines: Record<string, string> = {};
+  if (opts.hasDir) defines.HAS_DIR = '';
+  if (opts.ground) defines.GROUND_TEX = '';
+  const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {
+    sun: seen.sun, lamps: seen.lamps,
+    ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundBounce: opts.ground.bounceMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
+  }]);
+  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps;
+  if (opts.ground) {
+    uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
+    uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
+  }
+  const hdr = DAY_HDR.toFixed(1);
+  return new ShaderMaterial({
+    lights: !!opts.ground, fog: true, defines, uniforms,
+    vertexShader: `#include <common>
+#include <fog_pars_vertex>
+#ifdef GROUND_TEX
+#include <lights_pars_begin>
+uniform vec3 sun;
+varying vec2 vGroundXZ;
+varying vec3 vHemi;
+varying vec3 vDirBase;
+const vec3 SKY_DIR = vec3(0.0, 0.87621591, -0.48191875);
+#else
+attribute vec4 ind;
+#ifdef HAS_DIR
+attribute vec4 dir;
+#endif
+varying vec3 vCol;
+#endif
+varying float vFog;
+uniform float fogNear, fogFar;
+void main() {
+  vec4 mvPos = viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPos;
+  float depth = -mvPos.z;
+  float f = smoothstep(fogNear, fogFar, depth);
+  float distAway = max(0.0, depth / max(1.0, fogNear) - 0.06);
+  float haze = 0.25 * distAway / (1.6 + distAway);
+  vFog = 1.0 - (1.0 - f) * (1.0 - haze);
+  #ifdef GROUND_TEX
+    vGroundXZ = position.xz;
+    vHemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * SKY_DIR.y + 0.5) * RECIPROCAL_PI;
+    vDirBase = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI);
+  #elif defined(HAS_DIR)
+    vCol = (ind.rgb + dir.rgb) * ${hdr};
+  #else
+    vCol = ind.rgb * ${hdr};
+  #endif
+}`,
+    fragmentShader: `#include <common>
+#include <fog_pars_fragment>
+#ifdef GROUND_TEX
+uniform sampler2D groundMap, groundLight, groundBounce;
+uniform vec2 groundHalf, groundSize;
+uniform float lamps;
+${AMBIENT}
+varying vec2 vGroundXZ;
+varying vec3 vHemi;
+varying vec3 vDirBase;
+#else
+varying vec3 vCol;
+#endif
+varying float vFog;
+void main() {
+  #ifdef GROUND_TEX
+    vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
+    vec2 luv = (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0);
+    vec4 lt = texture2D(groundLight, luv);
+    vec3 bn = texture2D(groundBounce, luv).rgb;
+    vec3 indirect = vHemi * ambientLight(lt.a) + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lt.a))) + bn * (2.0 * ${BOUNCE.toFixed(3)});
+    vec3 direct = vDirBase * (0.8 + 0.2 * min(1.0, lt.a * 1.15));
+    vec3 col = diff * (indirect + direct);
+  #else
+    vec3 col = vCol;
+  #endif
+  gl_FragColor = vec4(mix(col, fogColor, vFog), 1.0);
+  #include <colorspace_fragment>
+}`,
+  });
+}
+/** Lean static night material: identity transform, active-spotlight early-out in vertex and fragment, adaptive shadow taps, fast thermal path. */
 export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
   if (opts.highLights) defines.HIGH_LIGHTS = '';
@@ -306,12 +365,12 @@ export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; d
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
   uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain;
-  uniforms.castSpots = seen.castSpots; uniforms.ownSpot = seen.ownSpot;
+  uniforms.castSpots = seen.castSpots; uniforms.ownSpot = seen.ownSpot; uniforms.shadowMode = seen.shadowMode;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
-  uniforms.drift = seen.drift;
   const mat = new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
     ...(opts.doubleShadow ? { shadowSide: DoubleSide } : {}),
@@ -322,7 +381,7 @@ attribute vec4 light;
 attribute vec4 color;
 #endif
 uniform vec3 sun;
-uniform float lamps, drift;
+uniform float lamps, drift, breeze, shadowMode;
 uniform int castSpots;
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
 #include <shadowmap_pars_vertex>
@@ -339,9 +398,14 @@ varying vec3 vIndirect;
 varying vec3 vMoon;
 varying vec2 vLightMeta;
 #endif
-${BREEZE}
+${BREEZE_STATIC}
 void main() {
-  vec4 mvPos = viewMatrix * vec4(inWind(position), 1.0);
+  #ifdef GROUND_TEX
+    vec3 wp = position;
+  #else
+    vec3 wp = inWind(position, color.a);
+  #endif
+  vec4 mvPos = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPos;
   vMvPos = mvPos.xyz;
   #ifdef GROUND_TEX
@@ -363,13 +427,13 @@ void main() {
   #endif
   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
     #if NUM_DIR_LIGHT_SHADOWS > 0
-      vDirectionalShadowCoord[0] = dotNL > 0.0 ? directionalShadowMatrix[0] * vec4(position + wNorm * directionalLightShadows[0].shadowNormalBias, 1.0) : vec4(-1.0);
+      vDirectionalShadowCoord[0] = shadowMode > 0.5 && dotNL > 0.0 ? directionalShadowMatrix[0] * vec4(wp + wNorm * directionalLightShadows[0].shadowNormalBias, 1.0) : vec4(-1.0);
     #endif
     #if NUM_SPOT_LIGHT_COORDS > 0
       #pragma unroll_loop_start
       for (int i = 0; i < NUM_SPOT_LIGHT_COORDS; i++) {
-        if (UNROLLED_LOOP_INDEX < castSpots) {
-          vec3 sp = position;
+        if (shadowMode > 0.5 && UNROLLED_LOOP_INDEX < castSpots) {
+          vec3 sp = wp;
           #if UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS
             sp += wNorm * spotLightShadows[i].shadowNormalBias;
           #endif
@@ -432,7 +496,7 @@ void main() {
   }
   vec3 direct = moon;
   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    if (direct.r + direct.g + direct.b > 0.0) {
+    if (shadowMode > 0.5 && direct.r + direct.g + direct.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       direct *= getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, ds.shadowRadius, vDirectionalShadowCoord[0]);
     }
@@ -456,8 +520,10 @@ void main() {
                 if (sa > 0.0) {
                   float att = sa * getDistanceAttenuation(d2 * invD, sl.distance, sl.decay);
                   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
-                    SpotLightShadow ss = spotLightShadows[i];
-                    att *= getShadow(spotShadowMap[i], ss.shadowMapSize, ss.shadowIntensity, ss.shadowBias, ss.shadowRadius, vSpotLightCoord[i]);
+                    if (shadowMode > 0.5) {
+                      SpotLightShadow ss = spotLightShadows[i];
+                      att *= getShadow(spotShadowMap[i], ss.shadowMapSize, ss.shadowIntensity, ss.shadowBias, ss.shadowRadius, vSpotLightCoord[i]);
+                    }
                   #endif
                   spotSum += sl.color * (ndl * RECIPROCAL_PI * att);
                 }
@@ -508,8 +574,150 @@ void main() {
   });
   return mat;
 }
-/** The same sky, shadows, lamps and night vision as the banks. */
-export function water(time: { value: number }, ripples: Ripples, sky: Color) {
+/** Lean Low-tier night material: zero shadow maps or shadow varyings, only player's own torch + baked lamplight + moon + night vision. */
+export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniforms }) {
+  const defines: Record<string, string> = {};
+  if (opts.highLights) defines.HIGH_LIGHTS = '';
+  if (opts.ground) defines.GROUND_TEX = '';
+  const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {
+    sun: seen.sun, lamps: seen.lamps, vision: seen.vision, grain: seen.grain, ownSpot: seen.ownSpot,
+    ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
+  }]);
+  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain; uniforms.ownSpot = seen.ownSpot;
+  if (opts.ground) {
+    uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
+    uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
+  }
+  return new ShaderMaterial({
+    lights: true, fog: true, defines, uniforms,
+    vertexShader: `#include <common>
+#include <lights_pars_begin>
+#ifndef GROUND_TEX
+attribute vec4 light;
+attribute vec4 color;
+#endif
+uniform vec3 sun;
+uniform float lamps;
+varying vec3 vMvPos;
+#ifdef GROUND_TEX
+varying vec2 vGroundXZ;
+varying vec3 vHemi;
+varying vec3 vMoon;
+#else
+varying vec3 vViewNormal;
+varying vec3 vDiff;
+varying vec3 vIndirect;
+varying vec3 vMoon;
+varying vec2 vLightMeta;
+#endif
+void main() {
+  vec4 mvPos = viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPos;
+  vMvPos = mvPos.xyz;
+  #ifdef GROUND_TEX
+    vGroundXZ = position.xz;
+    vHemi = hemisphereLights[0].skyColor * RECIPROCAL_PI;
+    vMoon = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI);
+  #else
+    vViewNormal = mat3(viewMatrix) * normal;
+    vDiff = color.rgb;
+    float spotScale = 0.38 + 0.62 * min(1.0, light.a * 1.15);
+    vLightMeta = vec2(light.a, spotScale);
+    vec3 hemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * normal.y + 0.5) * RECIPROCAL_PI;
+    vIndirect = hemi * light.a + light.rgb * (2.0 * mix(1.0, lamps, step(0.02, light.a)));
+    vMoon = directionalLights[0].color * (max(0.0, dot(normal, sun)) * RECIPROCAL_PI * spotScale);
+  #endif
+}`,
+    fragmentShader: `#include <common>
+#include <fog_pars_fragment>
+#include <lights_pars_begin>
+uniform float vision, lamps, grain;
+uniform int ownSpot;
+varying vec3 vMvPos;
+#ifdef GROUND_TEX
+uniform sampler2D groundMap, groundLight;
+uniform vec2 groundHalf, groundSize;
+varying vec2 vGroundXZ;
+varying vec3 vHemi;
+varying vec3 vMoon;
+#else
+varying vec3 vViewNormal;
+varying vec3 vDiff;
+varying vec3 vIndirect;
+varying vec3 vMoon;
+varying vec2 vLightMeta;
+#endif
+void main() {
+  #ifdef GROUND_TEX
+    vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
+    vec4 lt = texture2D(groundLight, (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0));
+    float lightA = lt.a;
+    float spotScale = 0.38 + 0.62 * min(1.0, lightA * 1.15);
+    vec3 indirect = vHemi * lightA + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lightA)));
+    vec3 moon = vMoon * spotScale;
+    vec3 N = viewMatrix[1].xyz;
+  #else
+    vec3 diff = vDiff;
+    float lightA = vLightMeta.x;
+    float spotScale = vLightMeta.y;
+    vec3 indirect = vIndirect;
+    vec3 moon = vMoon;
+    vec3 N = vViewNormal;
+  #endif
+  if (vision > 1.5) {
+    float noise = fract(sin(dot(floor(gl_FragCoord.xy / 2.0) + grain, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    float far = length(vMvPos);
+    float cold = 0.05 + 0.11 * dot(diff, vec3(0.33)) + 0.05 * N.y;
+    cold = mix(cold * (1.0 - 0.6 * smoothstep(8.0, 70.0, far)), 0.5, 1.0 - step(0.02, lightA));
+    gl_FragColor = vec4(vec3(cold + noise * 0.05), 1.0);
+    return;
+  }
+  vec3 direct = moon;
+  #if NUM_SPOT_LIGHTS > 0
+    if (ownSpot > 0) {
+      #pragma unroll_loop_start
+      for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+        #if UNROLLED_LOOP_INDEX >= NUM_SPOT_LIGHT_SHADOWS
+          SpotLight sl = spotLights[i];
+          vec3 lv = sl.position - vMvPos;
+          float d2 = dot(lv, lv);
+          if (sl.distance == 0.0 || d2 < sl.distance * sl.distance) {
+            float invD = inversesqrt(max(d2, 1e-8));
+            vec3 L = lv * invD;
+            float ndl = dot(N, L);
+            if (ndl > 0.0) {
+              float sa = getSpotAttenuation(sl.coneCos, sl.penumbraCos, dot(L, sl.direction));
+              if (sa > 0.0) {
+                float att = sa * getDistanceAttenuation(d2 * invD, sl.distance, sl.decay);
+                direct += sl.color * (ndl * RECIPROCAL_PI * att * spotScale);
+              }
+            }
+          }
+        #endif
+      }
+      #pragma unroll_loop_end
+    }
+  #endif
+  vec3 col = diff * (indirect + direct);
+  #ifdef USE_FOG
+    float range = fogFar;
+    #ifdef HIGH_LIGHTS
+      if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
+    #endif
+    col = mix(col, fogColor, smoothstep(fogNear, range, -vMvPos.z));
+  #endif
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+  if (vision > 0.5) {
+    float noise = fract(sin(dot(floor(gl_FragCoord.xy / 2.0) + grain, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    float l = dot(gl_FragColor.rgb, vec3(0.35, 0.5, 0.15)) + noise * 0.05;
+    gl_FragColor.rgb = vec3(0.10, 1.0, 0.28) * l + smoothstep(0.75, 1.1, l) * 0.5;
+  }
+}`,
+  });
+}
+/** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality. */
+export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false) {
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
@@ -517,17 +725,17 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color) {
     s.uniforms.skyColour = { value: sky };
     s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-${SWELL}
+${fast ? '' : SWELL}
 attribute float shallows;
 attribute vec4 channel;
 varying vec4 vWater;
 varying vec3 vChannel;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-transformed.y += swell(position.xz) * channel.w;
+${fast ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
 vWater = vec4(transformed, shallows);
 vChannel = channel.xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WATER_PARS)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + WATER_LIGHT)
-      .replace('#include <opaque_fragment>', `outgoingLight += reflectedLight.directDiffuse * sparkle * 3.5;
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (fast ? WATER_LIGHT_FAST : WATER_LIGHT))
+      .replace('#include <opaque_fragment>', fast ? '#include <opaque_fragment>' : `outgoingLight += reflectedLight.directDiffuse * sparkle * 3.5;
 #include <opaque_fragment>`);
   };
   return m;

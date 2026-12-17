@@ -180,7 +180,7 @@ export class Hud {
   private peopleRef: readonly Person[] | null = null;
   private peopleNames = new Map<number, string>();
   private lastV: K.View | null = null; private lastOwn: K.Own | null = null; private lastStateKey = '';
-  private lastCross = ''; private lastAmmoKey = '';
+  private lastCross = ''; private lastAmmoKey = ''; private lastMarks = ['', ''];
 
   private signal: AbortSignal;
   private myId: number;
@@ -277,7 +277,8 @@ export class Hud {
     }
     show(this.lenses, mine && s.thermal);
     if (s.heat) { css(this.lenses, '--hl', s.heat[0].toFixed(2)); css(this.lenses, '--hr', s.heat[1].toFixed(2)); }
-    this.wide += (s.gap - this.wide) * 0.4;
+    const dWide = s.gap - this.wide;
+    this.wide = Math.abs(dWide) < 0.05 ? s.gap : this.wide + dWide * 0.4;
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
     show(this.ammo, mine);
@@ -393,7 +394,8 @@ export class Hud {
     const m = this.marks[i];
     show(m, on);
     if (!on) return;
-    m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    const tr = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+    if (this.lastMarks[i] !== tr) { this.lastMarks[i] = tr; m.style.transform = tr; }
     css(m, '--c', c); m.classList.toggle('edge', edge);
     text(m.lastElementChild as HTMLElement, label);
   }

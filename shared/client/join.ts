@@ -25,6 +25,9 @@ function showMode() {
   text($('enter'), on ? 'Spectate room' : 'Join room');
   text($('codehelp'), on ? 'Type the code of a room to watch it on this screen. If nobody has created it yet, you can wait for it. You won’t take a player’s place.' : 'Type a friend’s code to join them, or make up your own to start a new room.');
 }
+export function joinDraft() {
+  return { draft: true, code: codeBox.value, name: nameBox.value, spectating: watching };
+}
 export function joinScreen(s: Session) {
   function enter(code: string, joining: boolean) {
     if (!nameBox.reportValidity()) return;
@@ -46,7 +49,10 @@ export function joinScreen(s: Session) {
   $('form').onsubmit = e => { e.preventDefault(); enter(codeBox.value, true); };
   $('create').onclick = () => enter('', false);
   const back = comingBack();
-  if (back && CODE.test(back.code)) {
+  if (back?.draft) {
+    nameBox.value = back.name; codeBox.value = back.code; watching = back.spectating;
+    showTiles(); showMode();
+  } else if (back && CODE.test(back.code)) {
     startAudio(); // silent until something is pressed
     s.restarting = !!back.restarted; // still on the way back in
     s.enter({ ...back, name: back.spectating ? undefined : back.name });

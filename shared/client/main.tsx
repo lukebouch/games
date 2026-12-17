@@ -6,7 +6,7 @@ import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
 import { TICK, liveOf, type RoomView } from '../protocol.ts';
 import * as A from './audio.ts';
-import { Restarting, Update, act, updated as reloadUpdated } from './update.tsx';
+import { Restarting, Update, refresh } from './update.tsx';
 import { drawDeploy, followDeploys, swapping } from './deploy.tsx';
 import { contain } from './contain.ts';
 import { comingBack, updated } from './fresh.ts';
@@ -57,7 +57,7 @@ const blur = () => (document.activeElement as HTMLElement | null)?.blur();
 let again = false;
 function entered(back: boolean, restarted: boolean) {
   // Back after an update: a newer page comes back in instead of this one.
-  if (restarted && reloadUpdated(s)) return;
+  if (refresh(s, s.build, restarted)) return;
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
   if (!s.spectating) { if (back) voice.again(); else voice.entered(s.code, s.name); }
@@ -154,7 +154,6 @@ function draw() {
   drawHeirs(s);
   put('update', <Update s={s} />);
   drawDeploy();
-  act(s);
   if (!room) return;
   const g = gameOf(room.game);
   put('party', <Party s={s} v={voice} room={room} />);
@@ -173,7 +172,7 @@ function roster() {
   listed = key;
   put('roster', <Roster s={s} v={voice} room={s.room} marks={play.marks} />);
 }
-followDeploys();
+followDeploys(build => refresh(s, build));
 if (onTv()) {
   document.body.dataset.tv = ''; document.body.dataset.screen = 'pair';
   pressToFill();

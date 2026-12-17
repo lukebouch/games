@@ -1,23 +1,22 @@
 // Says when the server has moved on to a newer Bonus Room than this page.
 import { BUILD, reload, stale, tried } from './fresh.ts';
 import type { Session } from './session.ts';
+import { joinDraft } from './join.ts';
 
-/** A TV showing its code loses nothing by reloading either. */
-const screen = () => (document.body.dataset.screen === 'pair' ? 'lobby' : document.body.dataset.screen);
-const now = (s: Session) => (s.joined ? stale(BUILD, s.build, screen(), tried()) : '');
-const go = (s: Session, restarted = false) => reload({ code: s.code, spectating: s.spectating, name: s.name, ...(restarted && { restarted }) }, s.build);
-export const Update = ({ s }: { s: Session }) => now(s) ? <>
-  <span>The game was updated. Reload to keep playing.</span>
-  <button id="reload" onClick={() => go(s)}>Reload<kbd> (Menu button)</kbd></button>
-</> : null;
-/** Nothing is lost by reloading in the lobby, so there it happens by itself. */
-export function act(s: Session) { if (now(s) === 'reload') go(s); }
-/** Back after the server restarted for an update: if it is a newer Bonus Room, this page reloads into it at once, wherever it was. Whether it did. */
-export function updated(s: Session) {
-  if (!BUILD || !s.build || s.build === BUILD) return false;
-  go(s, true);
-  return true;
+function destination(s: Session, restarted = false) {
+  return s.joined || s.isTv ? { code: s.code, spectating: s.spectating, name: s.name, restarted } : joinDraft();
 }
+
+/** The deploy stream reaches idle tabs too. The room handshake also checks after a reconnect. */
+export function refresh(s: Session, build: string, restarted = false) {
+  if (stale(BUILD, build, tried()) !== 'reload') return false;
+  return reload(destination(s, restarted || s.restarting), build);
+}
+
+export const Update = ({ s }: { s: Session }) => s.joined && BUILD && s.build && s.build !== BUILD ? <>
+  <span>The game was updated. Reload to keep playing.</span>
+  <button id="reload" onClick={() => reload(destination(s), s.build, true)}>Reload<kbd> (Menu button)</kbd></button>
+</> : null;
 /** What is shown over everything while the server restarts and this page comes back into its room. */
 export const Restarting = ({ s }: { s: Session }) => s.restarting ? <div class="loading">
   <i aria-hidden="true" />

@@ -49,7 +49,7 @@ function Strip({ news, now }: { news: DeployNews; now: number }) {
     <p role="status"><b>{head}</b>{more && <span>{more}</span>}</p>
     {(going || d.phase === 'waiting') && <time aria-hidden="true">{clock(now - d.started)}</time>}
     {d.phase === 'waiting' && <Apply key={d.started} id={`${d.commit}-${d.started}`} />}
-    {/* A page in a room is told by the update bar above, and reloads by itself in the lobby. */}
+    {/* Manual fallback if the automatic reload did not get the new build. */}
     {d.phase === 'live' && stale && document.body.dataset.screen === 'join' && <button onClick={() => location.reload()}>Reload</button>}
     {going && <i aria-hidden="true" style={d.of ? { '--done': (d.done ?? 0) / d.of } as Record<string, number> : undefined} class={d.of && d.phase === 'building' ? 'part' : ''} />}
   </div>;
@@ -62,13 +62,14 @@ export const swapping = () => news.deploy?.phase === 'swapping';
 export const drawDeploy = () => render(<Strip news={news} now={Date.now()} />, $('deploy'));
 
 /** Listens for as long as the page is open. The server goes away while it is swapped, and some proxies answer with an error meanwhile, which a browser doesn't try again after. */
-export function followDeploys() {
+export function followDeploys(check: (build: string) => void) {
   let tries = 0;
   const open = () => {
     const es = new EventSource('/deploy');
     es.onmessage = e => {
       tries = 0;
       try { news = JSON.parse(e.data); } catch { return; }
+      check(news.build);
       drawDeploy();
     };
     es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(open, Math.min(30, 2 ** tries++) * 1000); };

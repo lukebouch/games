@@ -23,10 +23,10 @@ test('old news makes no sparks, words or shaking', () => {
   replay([1, 2, 3, 4], n => { if (n > 1) return; bits.burst({ x: 0, y: 0 }, 5, ['#fff']); words.add('Ouch', 0, 0); flash.say('GO!'); shake.hit(1); });
   assert.deepEqual([bits.bits.length, words.list.length, flash.on(), shake.left], [0, 0, false, 0]);
 });
-test('an updated server is noticed, and the page reloads itself only in the lobby and once for each build', () => {
-  const at = (theirs: string, screen: string, tried: string | null = '') => stale('old', theirs, screen, tried);
-  assert.deepEqual([at('old', 'lobby'), at('', 'lobby'), stale('', 'new', 'lobby', '')], ['', '', '']);
-  assert.deepEqual([at('new', 'lobby'), at('new', 'game'), at('new', 'waiting')], ['reload', 'say', 'say']);
-  assert.deepEqual([at('new', 'lobby', 'new'), at('newer', 'lobby', 'new')], ['say', 'reload']);
-  assert.equal(at('new', 'lobby', null), 'say', 'nowhere to remember having tried');
+test('an updated server triggers one automatic reload per build', () => {
+  assert.deepEqual([stale('old', 'old', ''), stale('old', '', ''), stale('', 'new', '')], ['', '', '']);
+  assert.equal(stale('old', 'new', ''), 'reload');
+  assert.equal(stale('old', 'new', 'new'), 'say');
+  assert.equal(stale('old', 'newer', 'new'), 'reload');
+  assert.equal(stale('old', 'new', null), 'say', 'nowhere to remember having tried');
 });

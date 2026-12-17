@@ -162,11 +162,59 @@ test('a page older than the server reloads itself in the lobby, once, into the s
   await expect(g.page.locator('body')).toHaveAttribute('data-screen', 'lobby');
   expect(g.id).toBe(id);
 });
-test('in a match it only says so, and a key, a controller or a finger reloads', async ({ visit }) => {
+
+const listen = (g: Guest) => g.ctx.addInitScript(() => {
+  window.EventSource = class extends EventSource {
+    constructor(url: string | URL) { super(url); (window as any).feed = this; }
+  };
+});
+const announce = (g: Guest) => g.page.evaluate(() => (window as any).feed.dispatchEvent(new MessageEvent('message', {
+  data: JSON.stringify({ build: 'next', deploy: null }),
+})));
+
+test('a live build refreshes a connected player into the same room', async ({ visit }) => {
+  const g = await visit();
+  await says(g); await listen(g);
+  const code = await create(g), id = g.id;
+  await announce(g);
+  await expect.poll(() => loads(g)).toBe(2);
+  await expect(g.page.locator('#code')).toHaveText(code);
+  expect(g.id).toBe(id);
+});
+
+test('a live build refreshes an idle tab once and keeps an unfinished join form', async ({ visit }) => {
+  const g = await visit();
+  await says(g); await listen(g);
+  await g.page.goto('/');
+  await g.page.locator('#name').fill('Guest');
+  await g.page.locator('#room').fill('AB');
+  await announce(g);
+  await expect.poll(() => loads(g)).toBe(2);
+  await expect(g.page.locator('#name')).toHaveValue('Guest');
+  await expect(g.page.locator('#room')).toHaveValue('AB');
+  await announce(g);
+  await g.page.waitForTimeout(500);
+  expect(await loads(g)).toBe(2);
+});
+
+test('a stale client reconnecting during a match reloads into its seat', async ({ visit }) => {
+  const g = await visit();
+  await says(g);
+  await create(g); await pick(g, 'Boom Party'); await start(g); await play(g);
+  const id = g.id, was = await loads(g);
+  await update(g, 'newer');
+  await drop(g);
+  await expect.poll(() => loads(g)).toBe(was + 1);
+  await drawn(g);
+  expect(g.id).toBe(id);
+});
+
+test('after one automatic attempt, a key, a controller or a finger can still reload', async ({ visit }) => {
   for (const how of ['keys', 'pad', 'touch'] as const) {
     const g = await visit(how, { pad: how === 'pad', hasTouch: how === 'touch', isMobile: how === 'touch', viewport: { width: 420, height: 760 } });
     await says(g);
     await create(g); await pick(g, 'Boom Party'); await start(g); await play(g);
+    await g.page.evaluate(() => sessionStorage.setItem('reloaded', 'newer'));
     await update(g, 'newer');
     const id = g.id, was = await loads(g);
     await drop(g);

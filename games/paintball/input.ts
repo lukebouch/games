@@ -17,6 +17,7 @@ import { clamp } from '../../kit/math.ts';
 /** `outfit` is which of OUTFIT_NAMES they wear. */
 export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
+const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
 const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false }, v => {
@@ -173,7 +174,8 @@ export class Input {
     if (device() !== 'keys' || this.locked) { this.changed(); return; }
     if (!this.canvas.requestPointerLock) { this.loose = true; this.changed(); return; }
     this.asking = true; this.at = performance.now();
-    // Without the system's acceleration where that can be had. Old browsers answer only with events, new ones with both.
+    // Without the system's acceleration where that can be had, except on a Mac, where every other game and the pointer go by the system's
+    // tracking speed and a raw mouse turns far slower than the trackpad. Old browsers answer only with events, new ones with both.
     const ask = (raw: boolean) => {
       let done = false;
       const failed = (e?: unknown) => {
@@ -194,7 +196,7 @@ export class Input {
         p?.then?.(got, failed);
       } catch (e) { failed(e); }
     };
-    ask(true);
+    ask(!MAC);
     this.changed();
   }
   private refused: (() => void) | null = null;

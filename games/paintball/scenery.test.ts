@@ -41,6 +41,22 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.deepEqual(at(0), start);
 });
 
+test('the orange balloon clears Old Town on its whole round and returns to the market', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
+  const balloon = finish(bake(w, true)).wheels.find(p => p.motion.kind === 'train');
+  assert.ok(balloon && balloon.motion.kind === 'train');
+  const at = bounds(balloon), start = at(0), lap = balloon.motion.track.times.at(-1)!;
+  assert.deepEqual(at(lap), start);
+  assert.ok(start.getCenter(new Vector3()).distanceTo(at(lap / 2).getCenter(new Vector3())) > 50);
+  const roofs = w.boxes.filter(b => !b.axle && b.y1 > 10);
+  for (let t = 0; t < lap; t += 0.25) {
+    const { min, max } = at(t);
+    assert.ok(min.y > 10);
+    for (const b of roofs) if (b.x0 < max.x && b.x1 > min.x && b.z0 < max.z && b.z1 > min.z)
+      assert.ok(min.y > b.y1, `balloon clips scenery at ${t} s`);
+  }
+});
+
 test('cabins beyond the fence shuttle on separate cables without running through the towers', () => {
   const land = { base: 'alpine' as const, water: -0.6, seed: 34, grass: ['#74b456', '#62a052', '#86bd62', '#4f8c4d'], shore: '#c3bda9', rock: '#8e929c', rock2: '#787d89', wild: 'pine' as const, thick: 0.9, fence: { post: 1.5, thick: 0.24, rails: [0.45, 1.05], c: '#8c5a35', wood: '#6f4a30' }, features: [{ kind: 'cableway' as const, x: 0, z: -186 }] };
   const w = buildLevel({ name: 't', w: 80, d: 80, surroundings: land, pieces: [{ piece: 'hill-zone', x: 0, z: 0 }] });

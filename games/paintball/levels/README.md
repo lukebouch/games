@@ -91,3 +91,9 @@ The five ways over are as they were: the gates, the two galleries, and the ladde
 Yellow fingerposts stand where ways part, and red-and-white blazes mark the ways up. The hospice bell, the chapel bells, the cows' bells and the three alphorns by each flag sound when paint lands on them. The alphorns play the first, third and fifth notes of the song's scale.
 
 The crag's rock is one `block` a column. Its snow, its darker beds and the turf on its lowest steps are colours given by height, not pieces to move.
+
+## Old Town
+
+It's citrus market day. The street decorations hang between pairs of palms. Flags mark the square and washing marks the way back out to the cottages. Paint rings the bell above the market.
+
+The hill is still on the open deck above the well. The market belfry stands on the plaza tower's parapet at 6.3 m, with its columns inset from the corner lamps to leave both stairs clear. Lay the market mosaic after the limestone lanes so its border meets the four streets.

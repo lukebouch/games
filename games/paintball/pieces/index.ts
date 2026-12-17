@@ -20,4 +20,5 @@ import './farmland.ts';
 import './alpine.ts';
 import './alp.ts';
 import './pass.ts';
+import './old-town.ts';
 export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';

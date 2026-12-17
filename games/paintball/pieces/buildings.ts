@@ -308,16 +308,7 @@ piece('Landmarks', 'ground', 'Castle keep', { walls: colour('#c7c0b0') }, (k, v)
 });
 piece('Landmarks', 'ground', 'Plaza tower', { c: colour(C.stone), banner: colour(C.red) }, (k, v) => {
   for (const i of [-1, 1]) for (const j of [-1, 1]) { k.off(1, 5, 1, v.c, i * 3, 0, j * 3); k.deco(1.3, 0.4, 1.3, STONE, i * 3, 0, j * 3); k.deco(1.3, 0.3, 1.3, STONE, i * 3, 4.7, j * 3); k.lantern(i * 3.8, 6.52, j * 3.8, 4); }
-  // Tiled cornice and a garland strung between the pillars on each side of the square.
-  for (const s of [-1, 1]) {
-    k.deco(8.12, 0.18, 0.14, '#bc5838', 0, 5.28, s * 4);
-    for (let i = -5; i <= 5; i++) {
-      const y = 4.1 + i * i * 0.024, c = ['#14877e', '#ffbc40', '#ea6548', C.cream][(i + 5) % 4];
-      k.deco(0.59, 0.045, 0.05, C.trunk, i * 0.55, y, s * 3.22, { rz: i * 0.085 });
-      k.deco(0.33, 0.29, 0.04, c, i * 0.55, y - 0.27, s * 3.22);
-      k.deco(0.17, 0.13, 0.04, c, i * 0.55, y - 0.4, s * 3.22);
-    }
-  }
+  for (const s of [-1, 1]) k.deco(8.12, 0.18, 0.14, '#94553e', 0, 5.28, s * 4);
   k.box(8, 0.5, 8, v.c, 0, 5, 0); k.railing([-4, -4, 4, 4], 5.5, [['e', -2.4, 1.6], ['w', 2.4, 1.6]], 0.8, v.c, 0.3);
   for (const s of [-1, 1]) { k.stairs(s * 9.5, 0, s * -2.4, 1.6, 10, s > 0 ? 'w' : 'e', v.c, 5.5 / 11, 0.58); k.deco(0.06, 0.8, 1.6, v.banner, s * 4.02, 4.9, s * 1.2); k.hang(s * 2.4, 5, 0, 0.6); }
 });

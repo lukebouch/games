@@ -94,8 +94,6 @@ The crag's rock is one `block` a column. Its snow, its darker beds and the turf 
 
 ## Old Town
 
-The orange balloon makes its rounds once a minute. On the last trip a load came loose over the well. Look down between the tiled piers to see the oranges bobbing in the cistern. Paint rings the bell above the market.
+Stone pines shade the market. Put the same trade on opposite sides of the square since the copper pot and canvas shade give different cover.
 
-Stone pines shade the ice carts and marmalade sellers. The flags hang between their forks, the washing between pairs of cypresses farther up the streets. Put the same trade on opposite sides of the square since the copper pot and parasol give different cover.
-
-The hill is still on the open deck above the well. The market belfry stands on the plaza tower's parapet at 6.3 m, with its columns inset from the corner lamps to leave both stairs clear. Lay the market mosaic after the limestone lanes so its border meets the four streets.
+The hill is on the deck 5.5 m above the well. The market belfry stands on the plaza tower’s parapet at 6.3 m. Its roof begins at 11 m, clear of the hill flag. Paint rings the bell. Lay the market mosaic after the limestone lanes so its border meets the four streets.

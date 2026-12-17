@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
+import { Box3, Mesh, Vector3 } from 'three';
 import { bake, rgb, type Baked, type Moving } from './bake.ts';
 import { Kit, spin } from './kit.ts';
 import { freight, vistaOf } from './land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
+import { shape } from './patches.ts';
+import { POLE } from './models.ts';
 import { animate, bellNear, meteors, Outdoors } from './scenery.ts';
 import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
@@ -17,8 +19,7 @@ function finish<T>(it: Generator<number, T>) {
 
 /** Measure the actual corners after posing, leaving the cached map alone as the renderer does. */
 function bounds(part: Moving) {
-  const g = new BufferGeometry(), mesh = new Mesh(g);
-  g.setAttribute('position', new BufferAttribute(part.pos.slice(), 3));
+  const mesh = new Mesh(shape(part));
   const pose = animate(mesh, part.motion);
   return (t: number) => {
     pose(t);
@@ -41,20 +42,21 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.deepEqual(at(0), start);
 });
 
-test('the orange balloon clears Old Town on its whole round and returns to the market', () => {
+test('reusing Old Town scenery keeps boats offshore on the next load', () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
-  const balloon = finish(bake(w, true)).wheels.find(p => p.motion.kind === 'train');
-  assert.ok(balloon && balloon.motion.kind === 'train');
-  const at = bounds(balloon), start = at(0), lap = balloon.motion.track.times.at(-1)!;
-  assert.deepEqual(at(lap), start);
-  assert.ok(start.getCenter(new Vector3()).distanceTo(at(lap / 2).getCenter(new Vector3())) > 50);
-  const roofs = w.boxes.filter(b => !b.axle && b.y1 > 10);
-  for (let t = 0; t < lap; t += 0.25) {
-    const { min, max } = at(t);
-    assert.ok(min.y > 10);
-    for (const b of roofs) if (b.x0 < max.x && b.x1 > min.x && b.z0 < max.z && b.z1 > min.z)
-      assert.ok(min.y > b.y1, `balloon clips scenery at ${t} s`);
-  }
+  const boat = finish(vistaOf(w)).moving.find(p => p.motion.kind === 'boat');
+  assert.ok(boat);
+  const first = bounds(boat)(0);
+  assert.ok(first.min.z > w.d / 2 || first.max.z < -w.d / 2 || first.min.x > w.w / 2 || first.max.x < -w.w / 2);
+  assert.deepEqual(bounds(boat)(0), first);
+});
+
+test('the hill flag clears the roof of Old Town’s bell tower', () => {
+  const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
+  const flag = w.flags.find(f => f.hill);
+  assert.ok(flag);
+  const roof = w.boxes.filter(b => b.y0 > flag.y && b.x0 <= flag.x && b.x1 >= flag.x && b.z0 <= flag.z && b.z1 >= flag.z);
+  assert.ok(roof.length && Math.min(...roof.map(b => b.y0)) > flag.y + POLE);
 });
 
 test('cabins beyond the fence shuttle on separate cables without running through the towers', () => {

@@ -7,7 +7,7 @@ import { FILES } from './maps/files.ts';
 const pictures = import.meta.glob<string>('./maps/pictures/*.webp', { eager: true, query: '?url', import: 'default' });
 /** In the order of FILES. */
 const ABOUT = [
-  'The orange balloon has lost a delivery over the market. Look down the well.',
+  'Climb the bell tower above the square or slip down the well into the old cistern.',
   'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
   'Farmhouses along a winding creek',
   'It’s the Duck Fair at the castle between the creeks, and the Golden Duck has left her plinth. Her ducklings are all over the valley.',

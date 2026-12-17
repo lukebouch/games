@@ -12,6 +12,8 @@ export function animate(mesh: Mesh, m: Motion) {
   const along = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const across = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const up = new Vector3(0, 1, 0), tilt = new Quaternion();
+  // The baked positions are shared across loads. Only centre this mesh’s copy.
+  mesh.geometry.setAttribute('position', mesh.geometry.getAttribute('position').clone());
   mesh.geometry.translate(-x, -y, -z);
   return (t: number) => {
     mesh.position.set(x, y, z);

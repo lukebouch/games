@@ -1,16 +1,16 @@
 // Old Town's market, the lanes leading to it and the gardens behind their walls.
-import { hash, type Kit } from '../kit.ts';
+import { hash } from '../kit.ts';
 import { both, BRASS, GOLD, INK } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 
-const LIME = '#ffedce', TILE = '#c65332', SEA = '#198d91', LEAF = '#39844b';
+const LIME = '#e1d5bd', TILE = '#99543d', SEA = '#536b67', LEAF = '#39844b';
 
 // The kerbs follow the ground steps. Leave the ends open where lanes meet.
 piece('Terrain and water', 'ground', 'Limestone lane', { w: num(8, 4, 16, 2), l: num(24, 4, 160, 2) }, (k, { w, l }) => {
-  const stone = ['#e5c99b', '#debf90', '#e8cea3', '#e4c695'];
+  const stone = ['#c9bea7', '#c2b69e', '#cec3ac', '#c7bda7'];
   for (let x = -w / 2; x < w / 2; x++) for (let z = -l / 2; z < l / 2; z++) {
     const edge = Math.abs(x + 0.5) === w / 2 - 0.5;
-    const c = edge ? (z % 4 ? '#f5dfb5' : '#d69a69') : stone[Math.floor(hash(x, z, 17) * stone.length)];
+    const c = edge ? (z % 4 ? '#ded3bc' : '#b2a38a') : stone[Math.floor(hash(x, z, 17) * stone.length)];
     k.tint(x, z, x + 1, z + 1, c);
   }
 });
@@ -20,43 +20,43 @@ piece('Terrain and water', 'ground', 'Market mosaic', {}, k => {
   for (let x = -16; x < 16; x++) for (let z = -15; z < 15; z++) {
     const a = Math.abs(x + 0.5), b = Math.abs(z + 0.5), r = a + b;
     const edge = Math.min(15.5 - a, 14.5 - b);
-    let c = ((x >> 1) + (z >> 1)) & 1 ? '#edd8af' : '#e6cfa5';
-    if (edge === 0 && Math.min(a, b) > 4) c = '#c47854';
-    if (edge === 1 && Math.min(a, b) > 4) c = r % 3 ? LIME : SEA;
+    let c = ((x >> 1) + (z >> 1)) & 1 ? '#d6cbb5' : '#d0c5b0';
+    if (edge === 0 && Math.min(a, b) > 4) c = '#a6957f';
+    if (edge === 1 && Math.min(a, b) > 4) c = LIME;
     if (r === 9 || r === 11) c = LIME;
-    if (r === 10) c = Math.min(a, b) < 2 ? GOLD : SEA;
+    if (r === 10) c = '#968a76';
     k.tint(x, z, x + 1, z + 1, c);
   }
 });
 
 // Stand on the plaza tower's parapet, clear of the two stair openings and corner lamps.
 piece('Landmarks', 'ground', 'Market belfry', {}, k => {
+  // Leave room under the eaves for the hill flag on its 4.6 m pole.
   for (const i of both) for (const j of both) {
     const x = i * 3, z = j * 3.82;
-    k.off(0.38, 3.6, 0.38, LIME, x, 0, z);
-    for (const y of [0, 3.15]) k.deco(0.58, 0.36, 0.58, SEA, x, y, z);
-    k.deco(1.55, 0.22, 0.3, LIME, x - i * 0.52, 3, z, { rz: -i * 0.64 });
-    k.deco(0.3, 0.22, 1.55, LIME, x, 3, z - j * 0.52, { rx: j * 0.64 });
+    k.off(0.38, 4.6, 0.38, LIME, x, 0, z);
+    for (const y of [0, 4.15]) k.deco(0.58, 0.36, 0.58, SEA, x, y, z);
+    k.deco(1.55, 0.22, 0.3, LIME, x - i * 0.52, 4, z, { rz: -i * 0.64 });
+    k.deco(0.3, 0.22, 1.55, LIME, x, 4, z - j * 0.52, { rx: j * 0.64 });
   }
   for (const s of both) {
-    k.deco(8.6, 0.35, 0.4, LIME, 0, 3.4, s * 3.82);
-    k.deco(0.4, 0.35, 8.4, LIME, s * 3, 3.4, 0);
-    k.hang(s * 3, 3.4, 0, 0.75);
+    k.deco(8.6, 0.35, 0.4, LIME, 0, 4.4, s * 3.82);
+    k.deco(0.4, 0.35, 8.4, LIME, s * 3, 4.4, 0);
+    k.hang(s * 3, 4.4, 0, 0.75);
   }
-  k.off(9.2, 0.24, 9.2, INK, 0, 3.7, 0);
+  k.off(9.2, 0.24, 9.2, INK, 0, 4.7, 0);
   for (let i = 0; i < 6; i++) {
     const w = 9.6 - i * 1.14;
-    k.off(w, 0.37, w, i % 2 ? '#da6038' : TILE, 0, 3.94 + i * 0.37, 0);
+    k.off(w, 0.37, w, i % 2 ? '#ab6246' : TILE, 0, 4.94 + i * 0.37, 0);
   }
-  for (const x of both) for (const z of both) k.off(0.36, 2.7, 0.36, LIME, x * 1.14, 6.16, z * 1.14);
-  k.off(2.6, 0.24, 0.3, INK, 0, 8.42, 0);
-  k.off(1.12, 1.32, 1.12, BRASS, 0, 7.1, 0, { voice: 'bell' });
-  k.off(1.54, 0.26, 1.54, GOLD, 0, 6.94, 0, { voice: 'bell' });
-  k.deco(0.38, 0.4, 0.38, INK, 0, 6.56, 0);
-  k.off(3.5, 0.32, 3.5, LIME, 0, 8.86, 0);
-  for (let i = 0; i < 4; i++) k.off(3.8 - i * 0.92, 0.42, 3.8 - i * 0.92, SEA, 0, 9.18 + i * 0.42, 0);
-  k.deco(0.28, 1.2, 0.28, GOLD, 0, 10.86, 0);
-  k.deco(1.75, 0.8, 0.1, '#ffaf24', 0.96, 11.2, 0, { breeze: 1 });
+  for (const x of both) for (const z of both) k.off(0.36, 2.7, 0.36, LIME, x * 1.14, 7.16, z * 1.14);
+  k.off(0.26, 0.46, 0.26, INK, 0, 9.4, 0);
+  k.off(2.6, 0.24, 0.3, INK, 0, 9.42, 0);
+  k.off(1.12, 1.32, 1.12, BRASS, 0, 8.1, 0, { voice: 'bell' });
+  k.off(1.54, 0.26, 1.54, GOLD, 0, 7.94, 0, { voice: 'bell' });
+  k.deco(0.38, 0.4, 0.38, INK, 0, 7.56, 0);
+  k.off(3.5, 0.32, 3.5, LIME, 0, 9.86, 0);
+  for (let i = 0; i < 4; i++) k.off(3.8 - i * 0.92, 0.42, 3.8 - i * 0.92, SEA, 0, 10.18 + i * 0.42, 0);
 }, 6.3);
 
 // The same footprint and height as the original cover, with glazed tiles on both faces.
@@ -73,7 +73,7 @@ piece('Building parts', 'ground', 'Bougainvillea', { w: num(3, 1, 8), c: colour(
   const n = Math.ceil(w / 0.45);
   for (let i = 0; i < n; i++) {
     const x = w * ((i + 0.5) / n - 0.5), h = i === 0 ? 1.85 : 0.32 + hash(i, n, 3) * 0.64;
-    k.deco(w / n + 0.06, h, 0.32, i % 2 ? LEAF : '#53973e', x, -h, 0);
+    k.deco(w / n, h, 0.32, i % 2 ? LEAF : '#53973e', x, -h, 0);
     for (let j = 0; j < h * 3; j++) k.deco(0.31, 0.24, 0.28, j % 2 ? c : '#ff7893', x + (j % 2 ? 0.09 : -0.09), -0.23 - j * 0.31, 0.15, { breeze: 0.18 });
   }
 }, 2.9);
@@ -91,7 +91,7 @@ piece('Nature and rock', 'ground', 'Italian cypress', { h: num(8, 6, 12) }, (k, 
   }
 });
 
-// Stone pines spread out like parasols over the market. The lower forks hold the bunting.
+// Stone pines spread out like parasols over the market.
 piece('Nature and rock', 'ground', 'Stone pine', { h: num(7, 5, 10) }, (k, { h }) => {
   k.off(0.68, h + 0.4, 0.68, '#8b5039', 0, -0.4, 0);
   for (const s of both) {
@@ -124,7 +124,7 @@ piece('Nature and rock', 'ground', 'Citrus tree', { k: num(1.2, 1, 1.6), fruit: 
 });
 
 // The leading edge of each cart faces south. Both trades have the same counter,
-// with a citrus-slice parasol over the ice and a copper pot over the marmalade.
+// with a canvas shade over the ice and a copper pot over the marmalade.
 piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marmalade'), c: colour(SEA) }, (k, { trade, c }) => {
   k.off(3, 1.1, 1.2, c, 0, 0, 0);
   k.deco(3.18, 0.14, 1.38, CREAM, 0, 1, 0);
@@ -139,13 +139,9 @@ piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marma
   k.deco(0.16, 0.08, 1.3, LEAF, 0.08, 0.73, 0, { rz: 0.4 });
   if (trade === 'ice') {
     k.off(0.14, 1.94, 0.14, OAK, 0, 1.1, -0.41);
-    // Eight sloping segments with cream ribs and a scalloped rind.
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4, x = Math.cos(a), z = Math.sin(a);
-      k.deco(1.56, 0.15, 1.26, i % 2 ? c : CREAM, x * 0.85, 2.72, z * 0.85, { ry: -a, rz: -0.32 });
-      k.deco(0.12, 0.22, 1.31, c, x * 1.58, 2.33, z * 1.58, { ry: -a });
-    }
-    k.deco(0.28, 0.28, 0.28, GOLD, 0, 3.06, 0);
+    k.deco(3.16, 0.13, 0.16, OAK, 0, 2.96, -0.41);
+    k.deco(3.36, 0.12, 2.12, '#d1bc91', 0, 2.98, 0, { rx: 0.18 });
+    k.deco(3.36, 0.22, 0.1, c, 0, 2.65, 1.02);
     for (const i of [-1, 0, 1]) {
       k.deco(0.74, 0.24, 0.73, '#b5dbd9', i * 0.86, 1.14, 0.1);
       for (const s of both) k.deco(0.3, 0.18, 0.58, [LEMON, '#ff9caa', '#acf1a4'][i + 1], i * 0.86 + s * 0.16, 1.38, 0.1);
@@ -187,80 +183,6 @@ piece('Cover and props', 'ground', 'Packing bench', { c: colour(SEA) }, (k, { c 
   }
 });
 
-// Each horizontal slice has clipped corners. The same fruit makes the balloon and
-// the lanterns in the old waterworks, with a pair of leaves at the stem.
-function orange(k: Kit, x: number, y: number, z: number, r: number, glow = false) {
-  for (let i = -3; i <= 3; i++) {
-    const w = [2, 1.92, 1.66, 1.15][Math.abs(i)] * r, h = y + (i - 0.5) * r * 0.27;
-    const c = ['#de5511', '#ed6814', '#ff7710', ORANGE, '#ff9418', '#ffa528', '#ffb936'][i + 3];
-    k.deco(w, r * 0.27, w * 0.6, c, x, h, z, { glow });
-    k.deco(w * 0.6, r * 0.27, w, c, x, h, z, { glow });
-    k.deco(w * 0.84, r * 0.27, w * 0.84, c, x, h, z, { glow });
-  }
-  k.deco(r * 0.16, r * 0.38, r * 0.16, OAK, x, y + 0.94 * r, z);
-  for (const s of both) {
-    const l = s > 0 ? 1 : 0.72;
-    k.deco(l * r, 0.16 * r, 0.55 * r, s > 0 ? LEAF : '#77b63e', x + s * l * r * 0.49, y + 1.25 * r, z, { rz: s * 0.38 });
-    k.deco(l * r * 0.35, 0.14 * r, 0.29 * r, LEAF, x + s * l * r, y + (1.25 + l * 0.19) * r, z, { rz: s * 0.38 });
-  }
-}
-
-// The packet makes one delivery circuit a minute. Its basket is the pivot, heading
-// east on the south side of the market. It is never a platform or a target.
-piece('Landmarks', 'ground', 'Orange packet', {}, k => {
-  const n = 180, r = 29, step = 2 * Math.PI * r / n;
-  const points = Array.from({ length: n }, (_, i): [number, number, number] => {
-    const a = i * 2 * Math.PI / n;
-    return [r * Math.sin(a), 1.4 * Math.sin(4 * a), r * Math.cos(a)];
-  });
-  const times = Array.from({ length: n + 1 }, (_, i) => 60 * i / n);
-  k.moving({ kind: 'train', x: 0, y: 0, z: r, yaw: 0, upright: true, track: { points, times, step }, offset: 0 }, () => {
-    orange(k, 0, 9.65, r, 5);
-    // Cream harness around the lower half of the orange.
-    for (const s of both) {
-      k.deco(5.86, 0.24, 0.15, CREAM, 0, 8.05, r + s * 4.83);
-      k.deco(0.15, 0.24, 5.86, CREAM, s * 4.83, 8.05, r);
-      for (const j of both) {
-        for (const [x, z, w, d] of [[2.9, 4.43, 0.15, 0.88], [3.5, 4.05, 1.22, 0.15], [4.05, 3.5, 0.15, 1.22], [4.43, 2.9, 0.88, 0.15]])
-          k.deco(w, 0.24, d, CREAM, s * x, 8.05, r + j * z);
-        k.deco(0.15, 5.1, 0.15, INK, s * 1.85, 3.8, r + j * 3.04, { rx: j * 0.77 });
-      }
-    }
-    // Wicker gondola with a turquoise gunwale, corner lights and a trailing pennant.
-    k.deco(4, 1.6, 2.8, '#c67b35', 0, 0, r);
-    for (const h of [0.12, 0.58, 1.04]) k.deco(4.08, 0.18, 2.88, '#e9ab54', 0, h, r);
-    k.deco(4.36, 0.35, 3.16, SEA, 0, 1.45, r);
-    for (const i of both) for (const j of both) {
-      k.deco(0.15, 5.7, 0.15, INK, i * 1.85, 0, r + j * 1.28);
-      k.deco(0.42, 0.58, 0.42, '#ffdc75', i * 1.85, 1.88, r + j * 1.28, { glow: true });
-      k.deco(0.54, 0.13, 0.54, INK, i * 1.85, 2.46, r + j * 1.28);
-    }
-    // Winged oranges on the two sides of the basket.
-    for (const s of both) {
-      k.deco(0.8, 0.8, 0.09, ORANGE, 0, 0.46, r + s * 1.5);
-      for (const i of both) for (let j = 0; j < 3; j++) k.deco(0.54 + j * 0.27, 0.16, 0.1, CREAM, i * (0.72 + j * 0.13), 0.55 + j * 0.2, r + s * 1.5);
-      for (let i = 0; i < 4; i++) k.deco(1.4, 0.35, 0.09, i % 2 ? CREAM : SEA, -2.6 - i * 1.34, 1.4 - i * 0.23, r + s * 1.26, { rz: 0.17, breeze: 0.6 });
-    }
-    for (const i of [-1, 0, 1]) for (const j of both) k.deco(0.78, 0.76, 0.76, i ? ORANGE : LEMON, i, 1.8, r + j * 0.46);
-  });
-}, 17);
-
-piece('Mine and sewer dressing', 'underground', 'Lost shipment', {}, k => {
-  // Collar the four cistern piers with patterned tiles and hang a fruit lamp from each.
-  for (const i of both) for (const j of both) {
-    const x = 3 * i, z = 3 * j;
-    for (let h = 0; h < 5; h++) k.deco(1.04, 0.24, 1.04, h % 2 ? CREAM : SEA, x, -3.15 + h * 0.24, z);
-    k.deco(0.06, 0.55, 0.06, INK, x, -0.89, j * 2.1);
-    orange(k, x, -1.1, j * 2.1, 0.26, true);
-  }
-  for (const [x, z] of [[0, 0], [0.53, 0.27], [-0.65, 0.8], [-0.9, 1.18], [0.8, -0.53], [1.73, -1.04], [2.3, -1.43], [2.45, -0.91], [3.8, -1.6]]) {
-    k.moving({ kind: 'rock', axis: 'lift', x, y: -3.15, z, yaw: 0, swing: 0.055, rate: 1.8, phase: x * 3 }, () => {
-      k.deco(0.31, 0.31, 0.31, ORANGE, x, -3.27, z, { ry: z });
-      k.deco(0.19, 0.06, 0.11, LEAF, x + 0.07, -2.97, z, { rz: 0.3 });
-    });
-  }
-});
-
 // Citrus trained flat against crossed chestnut laths, in long terracotta planters.
 piece('Nature and rock', 'ground', 'Orchard trellis', { w: num(6, 3, 10, 1), h: num(2, 1.6, 2.6) }, (k, { w, h }) => {
   k.off(w, h, 1, '#276a42', 0, 0, 0);
@@ -274,7 +196,7 @@ piece('Nature and rock', 'ground', 'Orchard trellis', { w: num(6, 3, 10, 1), h: 
       k.deco(0.22, 0.23, 0.22, i % 3 ? LEMON : ORANGE, x + s * 0.28, h - 0.27, s * 0.57);
     }
     const y = h - 0.42 + hash(i, w) * 0.22;
-    k.deco(1.04, 0.57, 1.15, i % 2 ? '#44833d' : '#528f38', x, y, 0);
+    k.deco(1, 0.57, 1.15, i % 2 ? '#44833d' : '#528f38', x, y, 0);
     k.deco(0.72, 0.21, 0.88, '#81ae38', x - 0.07, y + 0.54, 0, { breeze: 0.18 });
   }
 });

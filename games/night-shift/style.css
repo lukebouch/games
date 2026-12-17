@@ -1,25 +1,7 @@
 [data-screen=game][data-game=night-shift]{--display:Georgia,"Iowan Old Style","Times New Roman",serif;--body:"Bricolage Grotesque",sans-serif;--bg:#0c0d1c;--text:#e9e2f5;--card:#f3ead6;--card-ink:#241a33;--edge:#b39a6b;--go:#f5c65a;--go-edge:#a67a1c;--go-ink:#2b1c04;background-image:none}
 [data-game=night-shift] #mark,[data-game=night-shift] #clock,[data-game=night-shift] #banner,[data-game=night-shift] #end h2{font-weight:700}
-.ns-room{position:absolute;inset:0;min-width:0;min-height:0;overflow:hidden;background:#05060f}.ns-room canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:0;cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none}
-.ns-load{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:.8rem;color:var(--text);background:var(--bg);padding:2rem;text-align:center;font:700 1.3rem/1.3 var(--display)}.ns-load[hidden]{display:none}
-.ns-over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.ns-tag{position:absolute;left:0;top:0;font:700 .8rem/1 var(--body);white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
-.ns-float{position:absolute;left:0;top:0;font:700 1.15rem/1 var(--display);white-space:nowrap;text-shadow:0 2px 3px #000,0 0 6px #000}
-.ns-work{position:absolute;left:50%;bottom:22%;translate:-50% 0;width:9rem;height:.7rem;border-radius:.4rem;background:#000a;box-shadow:0 0 0 2px #f5c65a88;overflow:hidden}.ns-work>div{height:100%;background:#f5c65a}.ns-work[hidden]{display:none}
-.ns-lit{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 0 #ffd97800;transition:box-shadow .25s}.ns-lit.on{box-shadow:inset 0 0 4rem 1rem #ffd97866}
-.ns-click{position:absolute;left:50%;bottom:3.6rem;translate:-50% 0;z-index:1;pointer-events:none;background:#0c0d1cd9;color:var(--text);border-radius:8px;padding:.45rem .8rem;font:700 .9rem/1.2 var(--body)}.ns-click[hidden]{display:none}
-.ns-look{display:none}.ns-room.aiming::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffe9a8aa;box-shadow:0 0 0 1px #0008;pointer-events:none}
-[data-phase=ended] .ns-room::after{display:none}
+.ns-room{position:absolute;inset:0;min-width:0;min-height:0}.ns-room canvas{cursor:crosshair;user-select:none;-webkit-user-select:none}
 [data-game=night-shift] #banner{text-shadow:0 4px 0 #000,0 0 30px #000}
-/* ---- the museum fills the page, with the players, what happened and what to do laid over it ---- */
-[data-game=night-shift]:not([data-watching]){
-  & #game{grid-template:minmax(0,1fr)/minmax(0,1fr);padding:0 .5rem .5rem;gap:0}& #stagewrap{grid-area:1/1}
-  & aside{grid-area:1/1;align-self:start;justify-self:start;position:relative;z-index:1;width:min(15rem,40%);max-height:calc(100% - 6rem);overflow:hidden;margin:.6rem;padding:.5rem .8rem;border-radius:.6rem;background:#0c0d1cb8;backdrop-filter:blur(3px);pointer-events:none;font-size:.88rem}
-  & aside button{pointer-events:auto}& #roster li{padding:.3rem 0}& #feed{display:block;margin-top:.5rem;font-size:.85rem}& #feed:empty,& #gamecrowd:empty{display:none}& #feed p{text-shadow:0 1px 2px #000}
-  & #hint{grid-area:1/1;align-self:end;justify-self:center;position:relative;z-index:1;margin:0 0 .8rem;max-width:min(40rem,calc(100% - 2rem));padding:.35rem .9rem;border-radius:.5rem;background:#0c0d1cc9;pointer-events:none}& #hint:empty{display:none}
-}
-[data-game=night-shift] .ns-card{z-index:3}
-.ns-map{position:absolute;right:.8rem;bottom:.8rem;z-index:1;width:clamp(10rem,22vw,19rem);max-height:40%;border-radius:.5rem;overflow:hidden;box-shadow:0 0 0 2px #e9e2f544,0 6px 20px #000a;pointer-events:none;opacity:.92}.ns-map[hidden]{display:none}.ns-map canvas{display:block;width:100%;height:100%}
 [data-game=night-shift] #end{z-index:2}[data-game=night-shift][data-phase=ended] #end{top:auto;bottom:.5rem;translate:-50% 0;padding:1.2rem 2rem 1.4rem}[data-game=night-shift] #end h2{font-size:1.9rem;margin-bottom:.8rem}
 .ns-card{position:absolute;left:50%;top:50%;translate:-50% -50%;width:max-content;max-width:min(94%,36rem);max-height:98%;overflow:auto;background:var(--card);color:var(--card-ink);padding:1.5rem 2rem;border-radius:.4rem;box-shadow:0 0 0 .3rem var(--edge),0 12px 40px #000c}
 .ns-card b{display:block;font:700 2.2rem/1.1 var(--display);margin-bottom:.6rem}.ns-card small{font-size:1rem}.ns-card li{margin:.35rem 0}.ns-icon{float:right;width:5rem;height:5rem;margin:0 0 .5rem 1rem}
@@ -33,9 +15,8 @@
   & #game{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:0 .4rem .4rem;gap:.2rem}& aside{display:none}& #hint{grid-row:2;font-size:.85rem;line-height:1.2}
   & #stage{display:grid;grid-template:minmax(0,1fr) auto/clamp(8rem,16vw,12rem) minmax(0,1fr) clamp(8rem,16vw,12rem);gap:.4rem}
   & .ns-room{grid-area:1/2/3/3;position:relative;inset:auto}& .ns-room canvas{position:absolute;inset:0}
-  & .ns-thumb{position:relative;min-height:0}& .ns-look{display:block;touch-action:none}& .ns-move{grid-area:1/1/3/2}& .ns-aim{grid-area:1/3;border:3px solid #f5c65a33;border-radius:1rem}& .ns-aim .stick{left:50%;top:50%;bottom:auto;margin:-3.25rem}
+  & .ns-thumb{position:relative;min-height:0}& .ns-move{grid-area:1/1/3/2}& .ns-aim{grid-area:1/3;border:3px solid #f5c65a33;border-radius:1rem}& .ns-aim .stick{left:50%;top:50%;bottom:auto;margin:-3.25rem}
   & .ns-acts{grid-area:2/3;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem}& .ns-act{flex:1 0 45%;min-height:4rem;border-radius:1rem;border:3px solid #e9e2f5;background:#1b1c38;font:700 1rem/1 var(--body)}& .ns-act.held{background:var(--go);color:var(--go-ink);scale:.96}
-  & #hint{grid-area:2/1;align-self:auto;margin:0;padding:0;background:none;max-width:none}& .ns-map{width:clamp(6rem,24vw,9rem);right:.4rem;bottom:.4rem}
   & .ns-card{padding:.8rem 1.1rem;max-height:100%;font-size:.9rem}& .ns-card b{font-size:1.4rem;margin-bottom:.3rem}& .ns-card li{margin:.15rem 0}& .ns-icon{width:3rem;height:3rem}
   &[data-phase=ended] .ns-room{position:absolute;inset:0}&[data-phase=ended] #stage{display:block}
 }

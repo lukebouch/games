@@ -78,10 +78,8 @@ Chickens race downhill. After each lap, last place redraws the hill for the next
 
 One badger guards a dark museum with a flashlight. Everyone else is a raccoon who poses as a statue and steals the exhibits. Guarding takes turns from match to match.
 
-- It is 3D, drawn with three.js. The guard sees through the badger's eyes, and the flashlight, a real spotlight that walls cast shadows from, points where they look. A raccoon is seen over its shoulder. V (Down on a controller) switches either, and each side's choice is kept on that device.
-- Click the museum to look around with the mouse (or drag, where the browser won't hold it); the arrow keys look too. WASD moves the way you face. Raccoons: hold Space to steal or free the cell, E to pose on an empty plinth and hop down, Q to leave a decoy there. Guard: click or Space to grab, E or right click for room lights.
-- Controller: the left stick moves, the right looks, A acts, X poses or works the lights, Y drops a decoy. Touch: the left thumb moves, dragging above the buttons on the right looks, and the buttons do the rest.
-- The rules are played on the floor plan, a square of which is 2 m (`space.ts`). `client.ts` fetches the 3D half (`floor.ts`, `scene.ts`) once the game is open; nothing else may import those or three.js. The animals and exhibits are boxes (`models.ts`), which the tutorial draws too.
+- Raccoons: WASD or arrows, hold Space to steal or free the cell, E to pose on an empty plinth and hop down, Q to leave a decoy there. Guard: aim with the mouse, click or Space to grab, E or right click for room lights.
+- Controller: sticks move and aim, A acts, X poses or works the lights, Y drops a decoy. Touch: thumbs and buttons.
 - Raccoons win by carrying enough loot out. The guard wins by locking up everyone at once or lasting until dawn. Grabbing real art stuns the guard.
 - The server sends the guard, and anyone watching, only what the light touches. Alarms and the loot count reach them late.
 - The night manager, a robot, guards in practice and covers for a guard who leaves.

@@ -265,9 +265,7 @@ export class NightMatch implements GameMatch<G.View, G.Own, G.Input> {
   /** Down the side they are pushing toward, or back the way they came. */
   private hop(t: Thief, i: G.Input, decoy: boolean) {
     const at = this.museum.plinths[t.plinth], plinth = t.plinth, leave = decoy && t.decoys > 0;
-    // The way they push most, then the other.
-    const key = (v: number) => (Math.abs(v) < 0.3 ? 0 : Math.sign(v)), x = key(i.dx), y = key(i.dy);
-    const sides = (Math.abs(i.dx) >= Math.abs(i.dy) ? [[x, 0], [0, y]] : [[0, y], [x, 0]]).filter(([x, y]) => (x || y) && !this.museum.solid(Math.floor(at.x) + x, Math.floor(at.y) + y));
+    const sides = ([[i.dx, 0], [0, i.dy]] as const).filter(([x, y]) => (x || y) && !this.museum.solid(Math.floor(at.x) + x, Math.floor(at.y) + y));
     const to = sides[0] ? { x: at.x + sides[0][0] * 0.82, y: at.y + sides[0][1] * 0.82 } : t.from;
     if (leave) { t.decoys--; this.decoys.set(plinth, t.pose); }
     Object.assign(t, to, { plinth: -1, poseCool: G.POSE_COOL });

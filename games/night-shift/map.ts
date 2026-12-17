@@ -17,11 +17,11 @@ export function defineMap({ name, tiles, galleries }: Plan) {
   const spots = (ch: string) => all(ch).map(center);
   const jail = spots('J');
 
-  /** Walks one step of up to `dist`, less for a stick pushed part way, sliding along anything solid. */
+  /** Walks one step of `dist`, sliding along anything solid. */
   function walk(b: Vec, dx: number, dy: number, dist: number) {
     if (!dx && !dy) return;
-    const n = Math.hypot(dx, dy), k = (dist * Math.min(1, n)) / n;
-    b.x += dx * k; b.y += dy * k;
+    const n = Math.hypot(dx, dy);
+    b.x += (dx / n) * dist; b.y += (dy / n) * dist;
     for (let pass = 0; pass < 2; pass++)
       for (let y = Math.floor(b.y) - 1; y <= Math.floor(b.y) + 1; y++) for (let x = Math.floor(b.x) - 1; x <= Math.floor(b.x) + 1; x++) {
         if (!solid(x, y)) continue;

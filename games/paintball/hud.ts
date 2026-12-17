@@ -184,13 +184,13 @@ export class Hud {
     ]);
     this.status = this.part<string>('pb-status', s => s);
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
-    this.root.append(this.ammo);
     this.bar = this.part<Bar>('pb-bar', m => [
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
       m.rank !== null && h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } })),
     ]);
+    this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
     this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);

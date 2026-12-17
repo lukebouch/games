@@ -53,3 +53,32 @@ test('a player with a touch screen can go full screen, and leaving the room ends
   await g.page.locator('#leave').tap(); await expect.poll(() => g.page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   const desk = await visit('Desk'); await create(desk); await expect(desk.page.locator('#full')).toBeHidden();
 });
+
+test('Paintball keeps the field and touch controls clear on a phone', async ({ visit }, info) => {
+  test.slow();
+  const g = await visit('Host', { viewport: { width: 874, height: 315 }, hasTouch: true, isMobile: true });
+  await create(g);
+  await insets(g, { left: 62, right: 62, bottom: 21 });
+  await pick(g, 'Paintball');
+  await start(g);
+  await expect(g.page.locator('.pb-bar')).toBeVisible();
+  for (const [width, height, notch] of [[874, 315, 62], [667, 240, 0], [390, 780, 0]]) {
+    await insets(g, { left: notch, right: notch, bottom: notch && 21 });
+    await g.page.setViewportSize({ width, height });
+    await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
+    await expect(g.page.locator('#bar')).toBeHidden();
+    expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
+    const controls = await g.page.locator('.pb-gear,.pb-touch:not(.move,.look),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-pick:not([hidden]),.stick,.pb-cross:visible').evaluateAll(nodes => nodes.map(e => {
+      const { left, top, right, bottom } = e.getBoundingClientRect();
+      return { name: e.className, left, top, right, bottom };
+    }));
+    for (const [i, a] of controls.entries()) {
+      expect.soft(a.left >= notch && a.right <= width - notch && a.top >= 0 && a.bottom <= height, `${width} ${a.name}`).toBe(true);
+      for (const b of controls.slice(i + 1)) expect.soft(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${width} ${a.name} over ${b.name}`).toBe(false);
+    }
+  }
+  await g.page.locator('.pb-gear:not(.pb-view)').tap();
+  await expect(g.page.locator('#leave')).toBeVisible();
+  await g.page.locator('.pb-menu .go').tap();
+  await expect(g.page.locator('.pb-touch.fire')).toBeVisible();
+});

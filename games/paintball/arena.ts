@@ -72,8 +72,19 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
-  const zone = (cls: string, label: string, s = '') => { const e = el('div', 'pb-touch ' + cls, s); e.ariaLabel = label; return e; };
-  const zones = { look: zone('look', 'Look around'), move: zone('move', 'Move'), fire: zone('fire', 'Fire', 'Fire'), jump: zone('jump', 'Jump', 'Jump'), duck: zone('duck', 'Crouch', 'Crouch'), reload: zone('reload', 'Reload', 'Reload'), shoot: zone('shoot', 'Fire', 'Fire'), zoom: zone('zoom', 'Zoom', 'Zoom') };
+  const zone = (cls: string, label: string, face: Node | string = label) => {
+    const e = el('div', 'pb-touch ' + cls, face);
+    e.ariaLabel = label;
+    return e;
+  };
+  const icon = (path: string) => drawn('', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`);
+  const fire = () => icon('<circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/>');
+  const zones = {
+    look: zone('look', 'Look around', ''), move: zone('move', 'Move', ''),
+    fire: zone('fire', 'Fire', fire()), shoot: zone('shoot', 'Fire', fire()),
+    jump: zone('jump', 'Jump'), duck: zone('duck', 'Crouch'), zoom: zone('zoom', 'Zoom'),
+    reload: zone('reload', 'Reload', icon('<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>')),
+  };
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
   let boxW = 0, boxH = 0;

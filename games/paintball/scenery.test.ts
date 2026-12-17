@@ -44,11 +44,16 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
 
 test('reusing Old Town scenery keeps boats offshore on the next load', () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
-  const boat = finish(vistaOf(w)).moving.find(p => p.motion.kind === 'boat');
-  assert.ok(boat);
-  const first = bounds(boat)(0);
-  assert.ok(first.min.z > w.d / 2 || first.max.z < -w.d / 2 || first.min.x > w.w / 2 || first.max.x < -w.w / 2);
-  assert.deepEqual(bounds(boat)(0), first);
+  const boats = finish(bake(w, true)).vista.moving.filter(p => p.motion.kind === 'boat');
+  assert.ok(boats.length);
+  for (const boat of boats) {
+    const first = bounds(boat), replay = bounds(boat);
+    for (const t of [0, 1.5, 3, 4.5]) {
+      const box = first(t);
+      assert.ok(box.min.z > w.d / 2 || box.max.z < -w.d / 2 || box.min.x > w.w / 2 || box.max.x < -w.w / 2);
+      assert.deepEqual(replay(t), box);
+    }
+  }
 });
 
 test('the hill flag clears the roof of Old Town’s bell tower', () => {

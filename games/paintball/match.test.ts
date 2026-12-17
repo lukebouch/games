@@ -56,18 +56,8 @@ const ids = (m: PaintballMatch, t: number) => m.players.filter(p => p.team === t
 
 const packed = (seq: number, k: Partial<K.Control> = {}) => K.pack(seq, K.tidy({ ...K.IDLE, ...k }));
 
-test('everyone sees what each person wears, anything else is the first, and robots differ by id', () => {
-  const { m, go } = setup(2, { fill: 2 });
-  const wears = (id: number) => m.view().players.find(p => p.id === id)!.outfit;
-  go({ 1: { b: K.wearing(2) }, 2: { b: K.wearing(1) } });
-  assert.deepEqual([wears(1), wears(2)], [2, 1]);
-  go({ 1: { b: K.OUTFIT } });
-  assert.equal(wears(1), 0);
-  go({ 1: { b: K.wearing(1) } }, 30);
-  assert.equal(wears(1), 1, 'kept through silence and on');
-  const robots = m.players.filter(p => p.id < 0);
-  assert.equal(new Set(robots.map(p => wears(p.id))).size, 3);
-  for (const p of robots) assert.equal(wears(p.id), G.robotOutfit(p.id));
+test('what someone wears goes by their rank: Rookie, then Pro, then Trooper from rank 3 on', () => {
+  assert.deepEqual([1, 2, 3, 4].map(r => G.OUTFIT_NAMES[G.outfitOf(r)]), ['Rookie', 'Pro', 'Trooper', 'Trooper']);
 });
 
 test('a steady player gets one step a tick, and jitter neither starves nor speeds them up', () => {

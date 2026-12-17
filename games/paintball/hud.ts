@@ -25,10 +25,8 @@ type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
-/** `rank` is their match rank, and `next` how far they are to the one after, 0 to 1, or null at the top. `ups` and `picks` as in Own.rank. */
-type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number | null; next: number | null; ups: G.Ups; picks: number };
-/** The upgrades they have, short: each by name, with how many if more than one. */
-const owned = (ups: G.Ups) => G.UPGRADES.flatMap((name, i) => (ups[i] ? [ups[i] > 1 ? `${name} ×${ups[i]}` : name] : [])).join(' · ');
+/** `rank` is their match rank, and `next` how far they are to the one after, 0 to 1, or null at the top. */
+type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number | null; next: number | null };
 type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
 const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
@@ -49,7 +47,7 @@ export type State = {
   heat: readonly [number, number] | null;
   /** Whether a light of theirs is on, or null by day. */
   light: boolean | null; ammo: number; reload: number; alive: boolean;
-  /** What their hopper holds and how many ticks a reload takes, with their rank. */
+  /** What their hopper holds and how many ticks a reload takes. */
   hopper: number; refill: number;
   /** Who is being watched, by a spectator. 0 is the whole field. */
   watching: number; auto: boolean;
@@ -65,8 +63,6 @@ export type State = {
   change: string | null;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
   pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
-  /** Gun upgrades they have, and may still pick, as in Own.rank. */
-  ups: G.Ups; picks: number;
   settings: G.Settings;
 };
 
@@ -106,11 +102,6 @@ export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; ch
     h('small', null, `${ROLE[i]} · ${g.hopper}`),
     h('div', { class: 'stats', 'aria-hidden': 'true' }, STATS.map(t => [h('span', null, t.name), h('span', null, [1, 2, 3, 4, 5].map(k => h('i', { class: k <= t.n[i] ? 'f' : '' })))])))));
 
-/** Gun upgrades to pick from, for whatever gun they carry, while they have picks. */
-export const Upgrades = ({ ups, picks, choose }: { ups: G.Ups; picks: number; choose: (u: number) => void }) => picks > 0 && h('div', { class: 'pb-ups', role: 'group', 'aria-label': 'Gun upgrades' },
-  h('p', null, `Pick ${picks === 1 ? 'an upgrade' : `${picks} upgrades`} for any gun`),
-  h('div', null, G.UPGRADES.map((name, i) => h('button', { type: 'button', onClick: () => choose(i) }, h('b', null, name, ups[i] ? ` ×${ups[i] + 1}` : ''), h('small', null, `${G.UPGRADE_ABOUT[i]} · ${Math.round(G.UPGRADE * 100)}%`)))));
-
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
   const key = `${outfit}${c}${team}`, g = e?.getContext('2d');
@@ -122,11 +113,6 @@ function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: 
   fighter(s.rig.reset(), { ...POSE, c, team, outfit, pitch: -0.1 });
   s.paint();
 }
-/** What to wear, for everyone to see. It stays chosen on this device. */
-export const Outfits = ({ on, c, team, pad, big, choose }: { on: number; c: string; team: number; pad: boolean; /** Also shows the one worn, large. */ big?: boolean; choose: (n: number) => void }) => h('div', { class: 'pb-outfits', role: 'group', 'aria-label': 'What you wear' },
-  big && h('div', { class: 'pb-worn' }, h('canvas', { width: 320, height: 400, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, on, c, team) })),
-  G.OUTFIT_NAMES.map((n, i) => h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, onClick: () => choose(i) }, h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, i, c, team) }), n)),
-  pad && h('p', null, 'Left and right change what you wear'));
 
 /** Someone at the end, best first. `points` says what they scored, in words. */
 type Finisher = { id: number; name: string; team: number; color: string; outfit: number; place: number; points: string; short: string; me: boolean; away: boolean };
@@ -187,7 +173,7 @@ export class Hud {
   /** In the order they are drawn over each other. */
   private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private end;
   /** `use` is told which item, or the light, was tapped in the bar. */
-  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, upgrade: (u: number) => void) {
+  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
@@ -203,11 +189,11 @@ export class Hud {
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
-      m.rank !== null && h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } }), owned(m.ups) && h('small', null, owned(m.ups)), m.picks > 0 && h('b', null, `${m.picks} to pick`)),
+      m.rank !== null && h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } })),
     ]);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string; ups: G.Ups; picks: number }>('pb-pick', ({ on, keys, c, ups, picks }) => [h(Upgrades, { ups, picks, choose: upgrade }), keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
+    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));
@@ -299,7 +285,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.picks}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -309,9 +295,9 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
-    this.ask.show(mine && s.coaster ? s.coaster : s.change && s.picks > 0 && !s.spectating && v.phase !== 'over' ? `Press ${s.change} to pick an upgrade` : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show(mine && s.coaster ? s.coaster : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, ups: s.ups, picks: s.picks, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
@@ -328,7 +314,7 @@ export class Hud {
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : (own.outside || own.stay !== undefined) && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
-    this.picks.show(!s.spectating && v.phase !== 'over' && s.pick ? { ...s.pick, ups: s.ups, picks: s.picks } : null);
+    this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
     this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
     this.end.show(!explore && v.phase === 'over' ? this.ending(s, me) : null);
   }
@@ -386,7 +372,7 @@ export class Hud {
       headline: verdict(won), color, tally: teams ? v.teams ?? [0, 0] : null,
       you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
       about: `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
-      players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: p.outfit, place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
+      players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: G.outfitOf(p.rank ?? 1), place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
     };
   }
   /** The hill's marker or a flag's, always in reach of the eye. */

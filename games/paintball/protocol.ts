@@ -3,25 +3,22 @@
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Marker } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, OUTFIT_NAMES, PISTOL, SNIPER, RIFLE, type Gun, type Item, type Ups } from './rules.ts';
+import { LEVELS, MACHINE, PISTOL, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. OUTFIT is two bits for what they wear, sent the same way. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, OUTFIT = 3072, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, BUTTONS = 1048575;
+/** USE throws or places what is in hand, once for each control that has it. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, BUTTONS = 1048575;
 export const holding = (item: Item) => item << 4;
 export const itemOf = (k: { b: number }) => (k.b & ITEM) >> 4 as Item;
-export const wearing = (outfit: number) => outfit << 10 & OUTFIT;
 export const bright = (level: number) => level << 13 & BRIGHT;
 export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
 export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT) >> 13);
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
-/** Untrusted: one that isn't in OUTFIT_NAMES is the first. */
-export const outfitOf = (k: { b: number }) => { const o = (k.b & OUTFIT) >> 10; return o < OUTFIT_NAMES.length ? o : 0; };
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | OUTFIT | BRIGHT | GUN_LIGHT | GUN_BRIGHT. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;
@@ -38,9 +35,7 @@ export function tidy(k: Control): Control {
 export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: number, pitch: number];
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
-export type Input = Run | Upgrade | SetRank;
-/** Picks gun upgrade `u` (rules.ts UPGRADES) as their `n`th, which makes sending it again harmless. */
-export type Upgrade = { a: 'up'; u: number; n: number };
+export type Input = Run | SetRank;
 /** An admin puts player `id` at rank `n` (rules.ts RANKS, from 1). Anyone else's is ignored. */
 export type SetRank = { a: 'rank'; id: number; n: number };
 export const MAX_BATCH = 12;
@@ -84,8 +79,6 @@ export type PlayerView = {
   color: number;
   /** RED, BLUE, or SOLO (-1). */
   team: number;
-  /** Which of OUTFIT_NAMES they wear. */
-  outfit: number;
   /** Their own points: splats, or on the hill modes seconds held, or with flags captures. */
   score: number; splats: number; outs: number;
   f: number;
@@ -239,8 +232,8 @@ export type Own = {
   life?: number;
   /** Splats since they were last out, and what they carry. */
   kit?: { streak: number; grenades: number; sentries: number };
-  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match, the gun upgrades they have, and how many more they may pick. */
-  rank?: { n: number; points: number; ups: Ups; picks: number };
+  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match. */
+  rank?: { n: number; points: number };
   /** Ticks of protection left. */
   shield?: number;
   /** Ticks until they come back, and who splatted them, or 0 if they were away too long. Only while out. */

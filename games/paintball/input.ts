@@ -1,8 +1,8 @@
 // Mouse, keys, controller and touch, as one held state and a place to look.
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
-import { CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, wearing, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, OUTFIT_NAMES, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { CROUCH, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './wheel.ts';
@@ -14,14 +14,13 @@ import { playable } from '../../kit/input/guard.ts';
 import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
-/** `outfit` is which of OUTFIT_NAMES they wear. */
-export type Prefs = { sens: number; invert: boolean; fov: number; outfit: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean; /** The captured mouse moves without the system's speed and acceleration. */ raw: boolean };
+export type Prefs = { sens: number; invert: boolean; fov: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean; /** The captured mouse moves without the system's speed and acceleration. */ raw: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, outfit: 0, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false, raw: false }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false, raw: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), outfit: Math.round(num(p.outfit, 0, [0, OUTFIT_NAMES.length - 1])), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true, raw: p.raw === true };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true, raw: p.raw === true };
 });
 
 export class Input {
@@ -270,7 +269,7 @@ export class Input {
     }
     this.dial = 0;
     this.lamps = (this.light ? LIGHT | bright(this.prefs.torchLevel) : 0) | (scoped && !this.sniping && this.prefs.scopeLight ? GUN_LIGHT | gunBright(this.prefs.gunLevel) : 0);
-    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps | wearing(this.prefs.outfit);
+    b |= holding(this.item) | (this.zoom ? ZOOM : 0) | this.lamps;
     return { b, side, fwd, yaw: this.yaw, pitch: this.pitch, dx, go };
   }
   /** Something to look through is in hand. */

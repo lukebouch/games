@@ -18,12 +18,13 @@ function field(k: Kit, set: (s: Sketch) => void) {
   return s;
 }
 const ground = (s: Sketch) => { s.layer = 0; s.flat(-60, -60, 60, 12, 0, GRASS[0]); s.paint(); s.layer = 0; for (let x = -15; x < 15; x += 3) for (let z = -15; z < 9; z += 3) if ((x + z) / 3 & 1) s.flat(x, z, x + 3, z + 3, 0, GRASS[1]); s.paint(); };
-const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>) => { s.rig.reset().move(x, y, z).ry(yaw); fighter(s.rig, { ...POSE, ...p }); };
+/** In the Pro's outfit unless `p` says otherwise. */
+const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>) => { s.rig.reset().move(x, y, z).ry(yaw); fighter(s.rig, { ...POSE, outfit: 1, ...p }); };
 const crate = (s: Sketch, x: number, z: number, w = 1.4) => { s.rig.reset().up(w, w, w, WOOD, x, 0, z).up(w + 0.1, 0.16, w + 0.1, DARK, x, w - 0.16, z).up(w + 0.1, 0.16, w + 0.1, DARK, x, 0, z); };
 const cover = (s: Sketch, x: number, z: number, w: number, d: number, c: string, h = 1.3) => { s.rig.reset().up(w, h, d, c, x, 0, z).up(w + 0.12, 0.14, d + 0.12, C.cream, x, h - 0.02, z); };
 const tree = (s: Sketch, x: number, z: number, k = 1) => { s.rig.reset().up(0.7 * k, 2.4 * k, 0.7 * k, '#8c5a35', x, 0, z).up(3 * k, 1.6 * k, 3 * k, '#3f9148', x, 2 * k, z).up(2.1 * k, 1.3 * k, 2.1 * k, '#4faa52', x, 3.5 * k, z).up(k, 0.8 * k, k, '#66bd5c', x, 4.8 * k, z); };
 const fence = (s: Sketch, z: number) => { for (let x = -14; x <= 14; x += 2.5) s.rig.reset().up(0.25, 1.5, 0.25, C.cream, x, 0, z); for (const y of [0.5, 1.1]) s.rig.reset().up(28, 0.2, 0.1, C.cream, 0, y, z); };
-const HOLD: Hold = { c: BLUE, outfit: 0, ammo: G.HOPPER, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
+const HOLD: Hold = { c: BLUE, outfit: 1, ammo: G.HOPPER, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
 /** Your own hands, drawn over everything painted so far. */
 const mine = (s: Sketch, h: Partial<Hold>) => { s.paint(); s.eye(0, 0, 0, 0, 0, 62); s.stacked = true; hands(s.rig.reset(), { ...HOLD, ...h }); s.paint(); };
 /** The crosshair. `gap` is how far its arms stand from the middle: wider the more a shot can miss. */
@@ -64,7 +65,7 @@ const walk = pic(8.2, 0.9, (k, t) => {
   const look = ramp(t, 6, 8), yaw = Math.sin(look * Math.PI * 2) * 0.38, moving = [W_, A_, S_, D_].some(held), side = held(A_) ? 1 : held(D_) ? -1 : 0;
   field(k, s => {
     s.eye(x, 1.65, z, yaw, 0.02, 62);
-    ground(s); fence(s, -13); tree(s, -8, -10, 1.3); tree(s, 9, -11, 1.5); crate(s, -3.2, -2); crate(s, 3.4, -3); cover(s, 0.6, -6, 3.4, 0.8, RED); man(s, 5, 0, -7, -0.5, { c: RED, team: 0, outfit: 2 });
+    ground(s); fence(s, -13); tree(s, -8, -10, 1.3); tree(s, 9, -11, 1.5); crate(s, -3.2, -2); crate(s, 3.4, -3); cover(s, 0.6, -6, 3.4, 0.8, RED); man(s, 5, 0, -7, -0.5, { c: RED, team: 0, outfit: 0 });
     mine(s, moving ? { bobX: Math.sin(t * 9) * 0.012, bobY: -Math.abs(Math.cos(t * 9)) * 0.012, lagX: side * 0.02 } : { lagX: -Math.cos(look * Math.PI * 2) * 0.03 * (look > 0 && look < 1 ? 1 : 0) });
   });
   cross(k, false, moving ? 16 : 6);
@@ -98,7 +99,7 @@ const shoot = pic(2.4, 0.75, (k, t) => {
   field(k, s => {
     s.eye(0, 1.65, 6, 0.02, 0.0, 62);
     ground(s); fence(s, -13); tree(s, -7, -11, 1.4); tree(s, 8, -11, 1.2); cover(s, -3.4, -3, 3, 0.8, BLUE); blot(s, -3, 0.7, -2.55, RED, 5); crate(s, 3.6, -2.6);
-    man(s, 0.1, 0, -3.5, 0.2, hit ? { c: RED, team: 0, outfit: 1, out: Math.min(1.1, t - 0.9), paint: BLUE } : { c: RED, team: 0, outfit: 1 });
+    man(s, 0.1, 0, -3.5, 0.2, hit ? { c: RED, team: 0, outfit: 2, out: Math.min(1.1, t - 0.9), paint: BLUE } : { c: RED, team: 0, outfit: 2 });
     for (let i = 0; i < n; i++) { const u = (t - i / 6) / 0.3; if (u > 0 && u < 1 && !(hit && i > 3)) s.rig.reset().move(0.3 * (1 - u), 1.35 + u * 0.1 + Math.sin(u * 3) * 0.1, 5.2 - u * 8.4).ry(i + t * 8).box(0.14, 0.14, 0.14, BLUE); }
     mine(s, { ammo: G.HOPPER - n, kick });
   });
@@ -114,7 +115,7 @@ const snipe = pic(4, 2, (k, t) => {
   field(k, s => {
     s.eye(0, 1.65, 6, 0, 0, up > 0.5 ? 18 : 62);
     ground(s); fence(s, -13); tree(s, -7, -11, 1.4); tree(s, 8, -11, 1.2); cover(s, 2.2, -8, 2, 0.8, RED);
-    man(s, 0, 0, -11, 0.2, hit ? { c: RED, team: 0, outfit: 2, out: Math.min(1.1, t - 2.5), paint: BLUE } : { c: RED, team: 0, outfit: 2 });
+    man(s, 0, 0, -11, 0.2, hit ? { c: RED, team: 0, outfit: 0, out: Math.min(1.1, t - 2.5), paint: BLUE } : { c: RED, team: 0, outfit: 0 });
     if (up > 0.5) s.paint(); else mine(s, { item: G.SNIPER, ammo: n });
   });
   if (up > 0.5) {
@@ -130,7 +131,7 @@ const throwing = pic(3.4, 2, (k, t) => {
   field(k, s => {
     s.eye(0, 1.65, 6, 0, 0, 62);
     ground(s); fence(s, -13); tree(s, -7, -11, 1.4); cover(s, 0, -1.6, 4, 0.8, RED, 1.1);
-    for (const x of [-0.9, 0.9]) man(s, x, 0, -3.4, 0.2, { c: RED, team: 0, outfit: x < 0 ? 1 : 2, ...(boom > 0 ? { out: Math.min(1.1, boom), paint: BLUE } : {}) });
+    for (const x of [-0.9, 0.9]) man(s, x, 0, -3.4, 0.2, { c: RED, team: 0, outfit: x < 0 ? 2 : 0, ...(boom > 0 ? { out: Math.min(1.1, boom), paint: BLUE } : {}) });
     if (gone && boom < 0) grenade(s.rig.reset().move(0.3 * (1 - u), 1.5 + Math.sin(u * 2.6) * 1.2 - u, 5 - u * 8.2).rx(t * 9), BLUE);
     if (boom > 0 && boom < 0.4) for (let i = 0; i < 16; i++) s.rig.reset().box(0.2, 0.2, 0.2, BLUE, Math.cos(i * 2.4) * boom * 6, 0.6 + (i % 4) * boom * 1.6, -3 + Math.sin(i * 2.4) * boom * 3);
     mine(s, { item, draw });
@@ -143,7 +144,7 @@ const guard = pic(4, 1.6, (k, t) => {
     s.look(5.4, 4.2, 6.4, -0.2, 0.7, -0.8, 42); ground(s); fence(s, -13); tree(s, -8, -8, 1.4);
     s.layer = 1; for (const a of [-1, 1]) s.rig.reset().move(0, 0.03, 2.4).ry(a * G.SENTRY_ARC).box(0.1, 0.03, 8, C.yellow, 0, 0, -4);
     const x = Math.min(0.2, -2.4 + t * 1.6), aim = Math.max(-G.SENTRY_ARC, Math.min(G.SENTRY_ARC, facing(0, 2.4, Math.min(x, 0.2), -4)));
-    s.layer = 2; man(s, x, 0, -4, -Math.PI / 2, { c: RED, team: 0, outfit: 1, ...(hit ? { out: Math.min(1.1, t - 1.7), paint: BLUE } : { stride: t * 9, pace: 0.8 }) });
+    s.layer = 2; man(s, x, 0, -4, -Math.PI / 2, { c: RED, team: 0, outfit: 2, ...(hit ? { out: Math.min(1.1, t - 1.7), paint: BLUE } : { stride: t * 9, pace: 0.8 }) });
     s.layer = 3; shot(s, t, 1.45, [0, 0.9, 1.7], [0.2, 1.1, -4], BLUE, 0.25);
     s.layer = 4; sentry(s.rig.reset().move(0, 0, 2.4), BLUE, 0, aim, 0);
     s.paint();
@@ -167,7 +168,7 @@ const guns = pic(5, 1.5, (k, t) => {
   const picked = t > 1.75, gun = picked ? G.SNIPER : G.RIFLE, rise = span(t, 0, 0.3) - span(t, 2, 2.3), open = rise > 0;
   const mx = lerp(560, CARDS + CARD * 1.5 + 10, span(t, 0.5, 1.4)), my = lerp(250, 470, span(t, 0.5, 1.4));
   field(k, s => {
-    s.eye(0, 1.65, 6, 0, 0, 62); yard(s); cover(s, 2.2, -8, 2, 0.8, RED); man(s, 0, 0, -11, 0.2, { c: RED, team: 0, outfit: 2 });
+    s.eye(0, 1.65, 6, 0, 0, 62); yard(s); cover(s, 2.2, -8, 2, 0.8, RED); man(s, 0, 0, -11, 0.2, { c: RED, team: 0, outfit: 0 });
     mine(s, { item: gun, ammo: G.GUNS[gun].hopper, draw: picked ? 1 - span(t, 2.1, 2.6) : 0 });
   });
   if (open) { for (let i = 0; i < 4; i++) card(k, i, lerp(H + 20, 370, rise), i === gun, i === 1 && t > 1.3); k.mouse(mx, my, t > 1.6 && t < 1.85); }
@@ -180,7 +181,7 @@ const duck = pic(3.8, 1.5, (k, t) => {
   field(k, s => {
     s.look(5.2, 2.5, 4.4, 0.3, 0.9, -2.2, 44); ground(s); fence(s, -13); tree(s, -6, -11, 1.3); tree(s, 6, -12, 1.2);
     s.layer = 1; cover(s, 0, 0, 3, 0.6, BLUE); man(s, 0.1, 0, 0.9, 0, { c: BLUE, team: 1, crouch: d });
-    man(s, 0.5, 0, -7.5, Math.PI, { c: RED, team: 0, outfit: 1, kick: kickAt(t, DUCK) });
+    man(s, 0.5, 0, -7.5, Math.PI, { c: RED, team: 0, outfit: 2, kick: kickAt(t, DUCK) });
     DUCK.forEach((a, i) => {
       const wall = i % 2 === 1, to = wall ? [0.15, 1, -0.32] : [-0.2, 1.65, 4];
       shot(s, t, a, [0.55, 1.4, -6.9], to, RED, wall ? 0.32 : 0.5);
@@ -197,7 +198,7 @@ const steady = pic(7, 4.3, (k, t) => {
   field(k, s => {
     const y = 1.65;
     s.eye(0, y, z, 0, 0, 62); yard(s); cover(s, -3.6, -6, 3, 0.8, RED); crate(s, 3.8, -5);
-    man(s, 0.15, 0, -4, Math.PI - 0.3, hit ? { c: RED, team: 0, outfit: 1, out: Math.min(1.1, t - 4), paint: BLUE } : { c: RED, team: 0, outfit: 1 });
+    man(s, 0.15, 0, -4, Math.PI - 0.3, hit ? { c: RED, team: 0, outfit: 2, out: Math.min(1.1, t - 4), paint: BLUE } : { c: RED, team: 0, outfit: 2 });
     for (const a of shots) shot(s, t, a, [0.25, y - 0.3, z - 0.8], [0.15, 1.2, -4], BLUE);
     mine(s, { ammo: G.HOPPER - fired, kick: kickAt(t, shots), ...(run ? { bobX: Math.sin(t * 12) * 0.02, bobY: -Math.abs(Math.cos(t * 12)) * 0.02 } : {}) });
   });
@@ -212,7 +213,7 @@ const climb = pic(4, 1.3, (k, t) => {
     s.rig.reset().up(4.4, 3, 4, '#f0b8a0', 0, 0, -2.2).up(4.6, 0.25, 4.2, WOOD, 0, 2.85, -2.2);
     s.layer = 2; s.rig.reset().up(1, 3, 0.1, DARK, 0, 0, -0.05);
     for (let i = 0; i < 6; i++) s.rig.reset().up(1, 0.1, 0.1, C.cream, 0, 0.35 + i * 0.5, 0.04);
-    s.layer = 3; man(s, 0, y, up ? 0.4 - Math.min(1.6, (t - 2.4) * 2) : 0.4 + 1.6 * (1 - ramp(t, 0, 0.4)), 0, { c: BLUE, team: 1, outfit: 2, climb: !up && t > 0.4, stride: up || t < 0.4 ? t * 9 : y * 5, pace: up && t < 3.2 || t < 0.4 ? 0.8 : 0 });
+    s.layer = 3; man(s, 0, y, up ? 0.4 - Math.min(1.6, (t - 2.4) * 2) : 0.4 + 1.6 * (1 - ramp(t, 0, 0.4)), 0, { c: BLUE, team: 1, outfit: 0, climb: !up && t > 0.4, stride: up || t < 0.4 ? t * 9 : y * 5, pace: up && t < 3.2 || t < 0.4 ? 0.8 : 0 });
     s.paint();
   });
   k.key('W', 120, 480, t < 3.2);
@@ -223,7 +224,7 @@ const under = pic(4, 1, (k, t) => {
   k.g.save(); k.g.beginPath(); k.g.rect(0, 0, W, H); k.g.clip();
   s.eye(0.2, 1.6, 0.5, 0.02, -0.03, 64);
   for (let z = 0; z < 8; z++) { const f = (c: number[]) => `#${c.map(v => Math.round(v * (1 - z * 0.06)).toString(16).padStart(2, '0')).join('')}`, a = -z * 2; s.layer = 0; s.flat(-2, a - 2, 2, a + 0.2, 0, f([200, 162, 96])); s.rig.reset().up(0.2, 2.7, 2.02, f([178, 140, 86]), -2.1, 0, a - 1).up(0.2, 2.7, 2.02, f([178, 140, 86]), 2.1, 0, a - 1).box(4.2, 0.1, 2.02, f([120, 96, 52]), 0, 2.7, a - 1); s.layer = 1; if (z % 2) { s.rig.reset().up(0.3, 2.5, 0.3, f([169, 111, 56]), -1.85, 0, a).up(0.3, 2.5, 0.3, f([169, 111, 56]), 1.85, 0, a).box(4, 0.25, 0.35, f([201, 141, 77]), 0, 2.5, a); } else if (z) s.rig.reset().box(0.4, 0.2, 0.4, '#fff0b0', 0, 2.5, a); }
-  s.layer = 2; man(s, -0.5, 0, -6.5 + t * 0.5, Math.PI + 0.1, { c: RED, team: 0, outfit: 1, stride: t * 8, pace: 0.6 });
+  s.layer = 2; man(s, -0.5, 0, -6.5 + t * 0.5, Math.PI + 0.1, { c: RED, team: 0, outfit: 2, stride: t * 8, pace: 0.6 });
   mine(s, {}); k.g.restore(); cross(k);
 });
 /** Splatted from the side, then watching: whoever did it while you wait to come back, or everyone else when you are out for good. */
@@ -243,9 +244,9 @@ const out = (how: 'base' | 'away' | 'last', team: boolean, seconds: number) => p
     ground(s); fence(s, -13); tree(s, -7, -10, 1.4); tree(s, 7, -11, 1.2); crate(s, -3.2, -1.6); crate(s, 5.4, -6.4);
     if (d < 1.5) man(s, B[0], 0, B[1], 0.2, d < 0 ? { c: me, team: my } : { c: me, team: my, out: d, paint: foe });
     const down = how === 'last' && t > mateHit, look = toMe + (t > 2.2 ? Math.sin((t - 2.2) * 1.3) * 0.7 : 0);
-    if (!down || t < mateHit + 1.5) man(s, R[0], 0, R[1], how === 'last' && t > 2.6 ? facing(R[0], R[1], M[0], M[1]) : look, down ? { c: foe, team: their, outfit: 1, out: t - mateHit, paint: mate } : { c: foe, team: their, outfit: 1, kick: kickAt(t, [hit - 0.35]) });
+    if (!down || t < mateHit + 1.5) man(s, R[0], 0, R[1], how === 'last' && t > 2.6 ? facing(R[0], R[1], M[0], M[1]) : look, down ? { c: foe, team: their, outfit: 2, out: t - mateHit, paint: mate } : { c: foe, team: their, outfit: 2, kick: kickAt(t, [hit - 0.35]) });
     shot(s, t, hit - 0.35, [R[0] - 0.3, 1.4, R[1] + 0.3], [B[0], 1.25, B[1]], foe, 0.35);
-    if (how === 'last') { man(s, M[0], 0, M[1], facing(M[0], M[1], R[0], R[1]), { c: mate, team: my, outfit: 2, kick: kickAt(t, [mateHit - 0.35]) }); shot(s, t, mateHit - 0.35, [M[0] + 0.4, 1.4, M[1]], [R[0], 1.25, R[1]], mate, 0.35); }
+    if (how === 'last') { man(s, M[0], 0, M[1], facing(M[0], M[1], R[0], R[1]), { c: mate, team: my, outfit: 0, kick: kickAt(t, [mateHit - 0.35]) }); shot(s, t, mateHit - 0.35, [M[0] + 0.4, 1.4, M[1]], [R[0], 1.25, R[1]], mate, 0.35); }
     s.paint();
   });
   const top = (s: string) => k.tag(s, 500, 70, { size: 5, color: C.navy, ink: '#fff' }), foot = (s: string, c = foe) => k.tag(s, 500, 505, { size: 4.4, color: c, ink: '#fff' });
@@ -254,10 +255,10 @@ const out = (how: 'base' | 'away' | 'last', team: boolean, seconds: number) => p
   else if (d >= 0) { top(`Back in ${Math.max(1, Math.ceil(seconds - d))}`); if (pan > 0.5) foot('Watching whoever got you'); }
 });
 const teams = pic(6, 1, (k, t) => {
-  field(k, s => { s.look(0, 1.7, 5.6, 0, 1.05, 0, 40); ground(s); fence(s, -13); tree(s, -7, -11, 1.3); tree(s, 7, -11, 1.5); const a = Math.sin(t * Math.PI / 3) * 0.5; man(s, -1.3, 0, 0, Math.PI + a, { c: RED, team: 0, outfit: 1 }); man(s, 1.3, 0, 0, Math.PI + a, { c: BLUE, team: 1 }); s.paint(); });
+  field(k, s => { s.look(0, 1.7, 5.6, 0, 1.05, 0, 40); ground(s); fence(s, -13); tree(s, -7, -11, 1.3); tree(s, 7, -11, 1.5); const a = Math.sin(t * Math.PI / 3) * 0.5; man(s, -1.3, 0, 0, Math.PI + a, { c: RED, team: 0, outfit: 2 }); man(s, 1.3, 0, 0, Math.PI + a, { c: BLUE, team: 1 }); s.paint(); });
   k.tag('Red: a square', 270, 500, { size: 4.4, color: RED, ink: '#fff' }); k.tag('Blue: two bars', 730, 500, { size: 4.4, color: BLUE, ink: '#fff' });
 });
-const everyone = pic(6, 1, (k, t) => { field(k, s => { s.look(0, 2.2, 8, 0, 1, 0, 42); ground(s); fence(s, -13); for (let i = 0; i < 5; i++) man(s, (i - 2) * 1.5, 0, -Math.abs(i - 2) * 0.4, Math.PI + Math.sin(t + i) * 0.4, { c: COLORS[i], team: -1, outfit: i % 3 }); s.paint(); }); k.tag('Everyone else is a target', 500, 500, { size: 4.4, color: C.navy, ink: '#fff' }); });
+const everyone = pic(6, 1, (k, t) => { field(k, s => { s.look(0, 2.2, 8, 0, 1, 0, 42); ground(s); fence(s, -13); for (let i = 0; i < 5; i++) man(s, (i - 2) * 1.5, 0, -Math.abs(i - 2) * 0.4, Math.PI + Math.sin(t + i) * 0.4, { c: COLORS[i], team: -1, outfit: (i + 1) % 3 }); s.paint(); }); k.tag('Everyone else is a target', 500, 500, { size: 4.4, color: C.navy, ink: '#fff' }); });
 const hill = (team: boolean) => pic(7, 1.6, (k, t) => {
   const contested = t > 2.8 && t < 5.2, a = team ? RED : COLORS[0], b = team ? BLUE : COLORS[1], secs = t < 2.8 ? Math.floor(t) : t < 5.2 ? 2 : 2 + Math.floor(t - 5.2);
   field(k, s => {
@@ -267,7 +268,7 @@ const hill = (team: boolean) => pic(7, 1.6, (k, t) => {
     const aim = facing(-0.5, 0.5, 1.7, 0.6), turn = span(t, 4.2, 4.6), fire = [4.75, 4.95];
     s.layer = 4; man(s, -0.5, 0.7, 0.5, lerp(0.4 + Math.PI, aim + Math.PI * 2, turn), { c: a, team: team ? 0 : -1, kick: kickAt(t, fire) });
     for (const f of fire) shot(s, t, f, [-0.1, 2.05, 0.5], [1.7, 1.9, 0.6], a, 0.25);
-    if (t > 2.2) { const u = ramp(t, 2.2, 3), dead = t > 5.2; if (!dead || t < 6.4) man(s, 3.9 - u * 2.2, u > 0.4 ? 0.7 : u * 1.7, 0.6, 1.3, { c: b, team: team ? 1 : -1, outfit: 2, stride: t * 9, pace: u < 1 ? 0.8 : 0, ...(dead ? { out: t - 5.2, paint: a } : {}) }); }
+    if (t > 2.2) { const u = ramp(t, 2.2, 3), dead = t > 5.2; if (!dead || t < 6.4) man(s, 3.9 - u * 2.2, u > 0.4 ? 0.7 : u * 1.7, 0.6, 1.3, { c: b, team: team ? 1 : -1, outfit: 0, stride: t * 9, pace: u < 1 ? 0.8 : 0, ...(dead ? { out: t - 5.2, paint: a } : {}) }); }
     s.paint();
   });
   k.tag(contested ? 'Contested: nobody scores' : `${team ? 'Red holds' : 'Held'}: +${secs}`, 500, 505, { size: 5, color: contested ? C.yellow : C.navy, ink: contested ? C.navy : '#fff' });
@@ -287,7 +288,7 @@ const flags = pic(6, 1.6, (k, t) => {
   k.tag(home ? 'Captured: +1' : got ? 'Bring it to your stand' : 'Take their flag', 500, 505, { size: 5, color: C.navy, ink: '#fff' });
 });
 
-const night = (s: Sketch) => { yard(s); crate(s, 3.4, -3); man(s, 0.2, 0, -3, 0.2, { c: RED, team: 0, outfit: 1 }); };
+const night = (s: Sketch) => { yard(s); crate(s, 3.4, -3); man(s, 0.2, 0, -3, 0.2, { c: RED, team: 0, outfit: 2 }); };
 /** Dark everywhere but a beam `r` across, as a share of the picture's height. */
 const beam = (k: Kit, r: number) => {
   const { g } = k, l = g.createRadialGradient(W / 2, H / 2, H * r * 0.3, W / 2, H / 2, H * r);
@@ -341,7 +342,7 @@ const flagBack = pic(6, 1.2, (k, t) => {
     else if (t < hit) banner(s.rig.reset().move(x - 0.4, 0.6, 0), BLUE, 1, t);
     else banner(s.rig.reset().move(hx, 0, 0), BLUE, 1, t, 0.3);
     s.layer = 3;
-    if (t < hit + 1.5) man(s, x, 0, 0.1, -Math.PI / 2, t < hit ? { c: RED, team: 0, outfit: 1, stride: t * 9, pace: 0.8 } : { c: RED, team: 0, outfit: 1, out: t - hit, paint: BLUE });
+    if (t < hit + 1.5) man(s, x, 0, 0.1, -Math.PI / 2, t < hit ? { c: RED, team: 0, outfit: 2, stride: t * 9, pace: 0.8 } : { c: RED, team: 0, outfit: 2, out: t - hit, paint: BLUE });
     man(s, bx, 0, 0.9, walk > 0 && !home ? facing(-3.8, 0.9, hx, 0) : facing(-3.8, 0.9, t < hit ? x : hx, 0.1), { c: BLUE, team: 1, stride: t * 9, pace: walk > 0 && !home ? 0.8 : 0, kick: kickAt(t, [hit - 0.35]) });
     shot(s, t, hit - 0.35, [-3.5, 1.4, 0.8], [hx, 1.2, 0.1], BLUE, 0.35);
     s.paint();
@@ -403,6 +404,6 @@ export function tutorial(all: Settings): Tutorial {
       ...(G.isNight(s) ? [{ title: 'At night', steps: after }] : []),
       { title: hills || flag ? 'Scoring' : 'Teams and scores', steps: modes },
     ].map(c => ({ ...c, title: c.title === 'Teams and scores' && !team ? 'Scores' : c.title })),
-    tips: ['Press [Esc] to open the menu and choose what you wear. Everyone can see it.', 'Paint stays where it lands. You can use it to see where people have been shooting.', 'You only see another player’s name when you can see them and aim near them.' + (team ? ' You always see the names of your own team.' : ''), 'You can walk up steps that are about knee high without jumping.', ...(hills ? ['The flag turns the colour of whoever held the hill last.'] : []), ...(s.map < 0 ? ['The map is a surprise each match.'] : [])],
+    tips: ['What you wear shows your rank: everyone starts as a Rookie, goes Pro at rank 2 and becomes a Trooper at rank 3.', 'Paint stays where it lands. You can use it to see where people have been shooting.', 'You only see another player’s name when you can see them and aim near them.' + (team ? ' You always see the names of your own team.' : ''), 'You can walk up steps that are about knee high without jumping.', ...(hills ? ['The flag turns the colour of whoever held the hill last.'] : []), ...(s.map < 0 ? ['The map is a surprise each match.'] : [])],
   };
 }

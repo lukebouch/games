@@ -374,7 +374,7 @@ export class Robot {
     if (!s || m.ticks - this.scrapSeen > G.ticks(2)) { this.scrap = 0; return null; }
     const d = Math.hypot(s.x - b.x, s.z - b.z), gun = G.GUNS[p.marker.gun];
     if (d > G.reachOf(p.marker.gun) * 0.85) { this.scrap = 0; return null; }
-    const fly = d / (gun.speed * G.more(p.marker.ups, G.SPEED_UP)), ty = toward(b, s), tp = Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    const fly = d / (gun.speed), ty = toward(b, s), tp = Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     h.move(ty, tp);
     // In its arc and near enough to be shot: back out of it, sideways and away, still facing it.
     const facing = Math.abs(spin(s.yaw - Math.atan2(s.x - b.x, s.z - b.z))) < G.SENTRY_ARC * 1.6;
@@ -554,7 +554,7 @@ export class Robot {
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
     // Each gun its own lead and drop.
     const gun = G.GUNS[p.marker.gun], sn = p.marker.gun === G.SNIPER;
-    const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / (gun.speed * G.more(p.marker.ups, G.SPEED_UP)), lead = fly * s.lead;
+    const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / (gun.speed), lead = fly * s.lead;
     const ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     // A person can't see where a robot's eyes are, only where its gun goes, so on one the aim comes on more as theirs would.
     const person = !isRobot(foe.id);

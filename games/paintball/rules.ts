@@ -74,9 +74,9 @@ export const ROBOTS = ['Chalk', 'Pudding', 'Biscuit', 'Sprinkler', 'Deck Chair',
 export const RED = 0, BLUE = 1, SOLO = -1;
 export const TEAM_COLORS = ['#f0503c', '#2f7de0'];
 export const TEAM_NAMES = ['Red', 'Blue'];
-/** What a fighter can wear, chosen by each person. Robots wear one each by their id. */
-export const OUTFIT_NAMES = ['Pro', 'Trooper', 'Rookie'];
-export const robotOutfit = (id: number) => -id % OUTFIT_NAMES.length;
+/** What a fighter wears, by their match rank: each rank from 1 a new one, and the last from there on. */
+export const OUTFIT_NAMES = ['Rookie', 'Pro', 'Trooper'];
+export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAMES.length) - 1;
 
 /** Player ticks are TICK (1/60 s). Countdowns kept in ticks end at 0. */
 export const ticks = (seconds: number) => Math.round(seconds / TICK);
@@ -115,7 +115,7 @@ export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
  * kick them until they are flying.
  */
 export const DOUBLE_TAP = ticks(0.5);
-export const ELYTRA_RANK = 2, GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
+export const ELYTRA_RANK = 3, GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
@@ -156,8 +156,8 @@ export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100, back: 10 } as const;
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 100, 300, 600];
-/** What reaching each rank from 2 brings, for the rest of the match, besides an upgrade to pick. None of it is to the gun, which upgrades are for. */
-export const PERKS = ['Elytra and a grenade each life', 'Back sooner', 'Two grenades each life'];
+/** What reaching each rank from 2 brings, for the rest of the match. None of it is to the gun. */
+export const PERKS = ['A grenade each life', 'Elytra, and back sooner', 'Two grenades each life'];
 /** The least grenades they come back in with at each rank, from rank 1. */
 export const LIFE_NADES = [0, 1, 1, 2];
 /** From this rank they are out this many seconds after a splat rather than RESPAWN. */
@@ -168,29 +168,6 @@ export const CATCH_UP = 1.5;
 export const ASSIST = 4, ASSIST_NEAR = 1.5;
 /** The rank `points` reach. */
 export const rankOf = (points: number) => RANKS.filter(n => points >= n).length;
-
-/**
- * Gun upgrades. Each rank reached gives one to pick, while they may choose a gun, up to UPGRADES_MOST in a match and never in
- * Elimination. They count for whatever gun they carry. Each is UPGRADE of that gun's own number, and they stack by adding.
- */
-export const UPGRADES = ['Hopper', 'Reload', 'Spread', 'Ball speed', 'Recoil'] as const;
-/** What each does, in a few words. */
-export const UPGRADE_ABOUT = ['Holds more balls', 'Reloads faster', 'Balls stray less', 'Balls fly faster and further', 'Kicks up less'] as const;
-export const HOPPER_UP = 0, RELOAD_UP = 1, SPREAD_UP = 2, SPEED_UP = 3, RECOIL_UP = 4;
-export const UPGRADE = 0.2, UPGRADES_MOST = 3;
-/** How many of each upgrade, in the order of UPGRADES. */
-export type Ups = readonly number[];
-export const NO_UPS: Ups = UPGRADES.map(() => 0);
-/** Picks that `rank` has earned, in all. */
-export const picksOf = (rank: number) => Math.min(UPGRADES_MOST, rank - 1);
-/** What upgrades leave of a gun's number that they make smaller, or make of one they make bigger. */
-export const less = (ups: Ups, u: number) => 1 - UPGRADE * (ups[u] ?? 0);
-export const more = (ups: Ups, u: number) => 1 + UPGRADE * (ups[u] ?? 0);
-/** A gun's hopper, at least a ball more for each upgrade of it, and its reload in ticks. */
-export const hopperOf = (g: Gun, ups: Ups) => Math.max(GUNS[g].hopper + (ups[HOPPER_UP] ?? 0), Math.round(GUNS[g].hopper * more(ups, HOPPER_UP)));
-export const reloadOf = (g: Gun, ups: Ups) => Math.round(GUNS[g].reload * less(ups, RELOAD_UP));
-/** What robots pick for each gun, in turn. */
-export const ROBOT_UPS: Record<Gun, readonly number[]> = { [RIFLE]: [SPREAD_UP, RELOAD_UP, HOPPER_UP], [SNIPER]: [RELOAD_UP, SPEED_UP, RELOAD_UP], [PISTOL]: [SPEED_UP, HOPPER_UP, SPREAD_UP], [MACHINE]: [RELOAD_UP, SPREAD_UP, HOPPER_UP] };
 
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);

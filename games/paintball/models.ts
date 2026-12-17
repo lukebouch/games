@@ -139,6 +139,33 @@ type Outfit = {
 /** In the order of OUTFIT_NAMES. */
 export const OUTFITS: readonly Outfit[] = [
   {
+    // Out of the back garden: a hoodie, shorts and trainers, a cap on backwards, goggles and a bandana, and a rucksack.
+    eyes: 0.25,
+    thigh(r) { r.box(0.18, 0.4, 0.18, skin, 0, -0.16, 0).box(0.22, 0.3, 0.22, pants, 0, -0.1, 0); },
+    shin(r) { r.box(0.16, 0.36, 0.16, skin, 0, -0.14, 0).box(0.17, 0.12, 0.17, cream, 0, -0.25, 0); },
+    foot(r, c) { r.box(0.23, 0.12, 0.33, c, 0, -0.31, -0.05).box(0.24, 0.05, 0.34, cream, 0, -0.375, -0.05); },
+    torso(r, c, team) {
+      const dk = tint(c, 0.72);
+      r.up(0.5, 0.1, 0.3, pants).up(0.66, 0.07, 0.36, dk, 0, 0.08, 0).up(0.64, 0.56, 0.35, c, 0, 0.14, 0);
+      r.box(0.38, 0.16, 0.03, dk, 0, 0.26, -0.18).box(0.44, 0.14, 0.2, dk, 0, 0.7, 0.14);
+      for (const s of [-1, 1]) r.box(0.02, 0.14, 0.02, cream, s * 0.06, 0.6, -0.185);
+      badge(r, team, 0.17, 0, 0.48, -0.167);
+      r.box(0.4, 0.36, 0.14, ink, 0, 0.42, 0.24).box(0.3, 0.14, 0.05, pants, 0, 0.34, 0.33);
+      badge(r, team, 0.14, 0, 0.52, 0.292, 0.04);
+      for (const s of [-1, 1]) r.box(0.07, 0.3, 0.38, ink, s * 0.2, 0.53, 0);
+    },
+    sleeve: c => ({ t: 0.17, up: c, fore: c, glove: skin }),
+    head(r, c, team) {
+      const dk = tint(c, 0.72);
+      r.up(0.2, 0.1, 0.2, skin, 0, -0.05, 0).up(0.42, 0.4, 0.42, skin, 0, 0.03, 0);
+      r.box(0.44, 0.17, 0.3, dk, 0, 0.105, -0.08).box(0.12, 0.12, 0.06, dk, 0.06, 0.1, 0.23);
+      r.box(0.44, 0.07, 0.44, ink, 0, 0.26, 0).box(0.42, 0.15, 0.08, ink, 0, 0.26, -0.2).box(0.16, 0.1, 0.03, lens, -0.1, 0.26, -0.245).box(0.16, 0.1, 0.03, lens, 0.1, 0.26, -0.245);
+      r.box(0.3, 0.05, 0.04, HAIR, 0, 0.37, -0.2).box(0.44, 0.1, 0.2, HAIR, 0, 0.36, 0.12);
+      r.up(0.46, 0.13, 0.46, c, 0, 0.4, 0).up(0.4, 0.035, 0.2, c, 0, 0.4, 0.31).box(0.2, 0.07, 0.02, cream, 0, 0.45, -0.235);
+      badge(r, team, 0.08, 0, 0.45, 0.236, 0.02);
+    },
+  },
+  {
     // A tournament player: jersey, mask and goggles under a cap, pads at the knees and elbows, and a pack of paint pods on the back.
     eyes: 0.27,
     thigh(r, c, s) { r.box(0.2, 0.4, 0.2, pants, 0, -0.16, 0).box(0.02, 0.34, 0.08, c, s * 0.105, -0.16, 0); },
@@ -190,35 +217,9 @@ export const OUTFITS: readonly Outfit[] = [
       badge(r, team, 0.1, 0, 0.45, -0.258, 0.02);
     },
   },
-  {
-    // Out of the back garden: a hoodie, shorts and trainers, a cap on backwards, goggles and a bandana, and a rucksack.
-    eyes: 0.25,
-    thigh(r) { r.box(0.18, 0.4, 0.18, skin, 0, -0.16, 0).box(0.22, 0.3, 0.22, pants, 0, -0.1, 0); },
-    shin(r) { r.box(0.16, 0.36, 0.16, skin, 0, -0.14, 0).box(0.17, 0.12, 0.17, cream, 0, -0.25, 0); },
-    foot(r, c) { r.box(0.23, 0.12, 0.33, c, 0, -0.31, -0.05).box(0.24, 0.05, 0.34, cream, 0, -0.375, -0.05); },
-    torso(r, c, team) {
-      const dk = tint(c, 0.72);
-      r.up(0.5, 0.1, 0.3, pants).up(0.66, 0.07, 0.36, dk, 0, 0.08, 0).up(0.64, 0.56, 0.35, c, 0, 0.14, 0);
-      r.box(0.38, 0.16, 0.03, dk, 0, 0.26, -0.18).box(0.44, 0.14, 0.2, dk, 0, 0.7, 0.14);
-      for (const s of [-1, 1]) r.box(0.02, 0.14, 0.02, cream, s * 0.06, 0.6, -0.185);
-      badge(r, team, 0.17, 0, 0.48, -0.167);
-      r.box(0.4, 0.36, 0.14, ink, 0, 0.42, 0.24).box(0.3, 0.14, 0.05, pants, 0, 0.34, 0.33);
-      badge(r, team, 0.14, 0, 0.52, 0.292, 0.04);
-      for (const s of [-1, 1]) r.box(0.07, 0.3, 0.38, ink, s * 0.2, 0.53, 0);
-    },
-    sleeve: c => ({ t: 0.17, up: c, fore: c, glove: skin }),
-    head(r, c, team) {
-      const dk = tint(c, 0.72);
-      r.up(0.2, 0.1, 0.2, skin, 0, -0.05, 0).up(0.42, 0.4, 0.42, skin, 0, 0.03, 0);
-      r.box(0.44, 0.17, 0.3, dk, 0, 0.105, -0.08).box(0.12, 0.12, 0.06, dk, 0.06, 0.1, 0.23);
-      r.box(0.44, 0.07, 0.44, ink, 0, 0.26, 0).box(0.42, 0.15, 0.08, ink, 0, 0.26, -0.2).box(0.16, 0.1, 0.03, lens, -0.1, 0.26, -0.245).box(0.16, 0.1, 0.03, lens, 0.1, 0.26, -0.245);
-      r.box(0.3, 0.05, 0.04, HAIR, 0, 0.37, -0.2).box(0.44, 0.1, 0.2, HAIR, 0, 0.36, 0.12);
-      r.up(0.46, 0.13, 0.46, c, 0, 0.4, 0).up(0.4, 0.035, 0.2, c, 0, 0.4, 0.31).box(0.2, 0.07, 0.02, cream, 0, 0.45, -0.235);
-      badge(r, team, 0.08, 0, 0.45, 0.236, 0.02);
-    },
-  },
 ];
 const outfitOf = (n: number) => OUTFITS[n] ?? OUTFITS[0];
+const PRO = 1, TROOPER = 2;
 
 const ARM = 0.34;
 /** Rank shows as bands round the arms, in a yellow that stands out on any outfit in either team's colour: round the upper arms from rank 2, and the forearms too from rank 3. */
@@ -241,7 +242,7 @@ function arm(r: Rig, sx: number, sy: number, sz: number, hx: number, hy: number,
 export type Pose = {
   /** Their colour, and team for the badge. */
   c: string; team: number;
-  /** Which of OUTFITS they wear. */
+  /** Which of OUTFITS they wear: in a match, the one for their rank (rules.ts outfitOf). */
   outfit: number;
   /** How far through a stride, and how fast, 0 to 1. */
   stride: number; pace: number;
@@ -310,7 +311,7 @@ export function fighter(r: Rig, p: Pose) {
   if (rank >= ELYTRA_RANK && !dead) elytra(r, c, p.air);
   // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
-    const z = p.outfit === 1 ? -0.25 : -0.21, c = p.paint, edge = tint(c, 0.64);
+    const z = p.outfit === TROOPER ? -0.25 : -0.21, c = p.paint, edge = tint(c, 0.64);
     r.box(0.34, 0.3, 0.06, edge, 0, 0.42, z + 0.005).box(0.3, 0.26, 0.066, c, 0, 0.42, z);
     r.box(0.06, 0.12, 0.066, c, 0.12, 0.58, z).box(0.12, 0.12, 0.072, c, 0.15, 0.66, z);
     r.box(0.14, 0.07, 0.066, c, -0.2, 0.48, z).box(0.1, 0.1, 0.072, c, -0.28, 0.48, z);
@@ -337,7 +338,7 @@ export function fighter(r: Rig, p: Pose) {
   o.head(r, c, p.team);
   if (p.peer) { r.push().move(0, o.eyes, -0.42); binoculars(r, c); r.pop(); }
   if (dead) {
-    const z = p.outfit === 0 ? -0.3 : -0.28;
+    const z = p.outfit === PRO ? -0.3 : -0.28;
     r.box(0.22, 0.18, 0.06, tint(p.paint, 0.64), -0.08, o.eyes, z + 0.005).box(0.19, 0.15, 0.066, p.paint, -0.08, o.eyes, z);
     r.box(0.09, 0.09, 0.066, p.paint, 0.1, o.eyes + 0.04, z).box(0.06, 0.12, 0.066, p.paint, -0.03, o.eyes - 0.1, z);
     r.box(0.06, 0.03, 0.012, tint(p.paint, 1.8), -0.12, o.eyes + 0.035, z - 0.035);

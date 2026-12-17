@@ -83,7 +83,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   });
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(exploring && i === input.item ? input.gun : i); }, u => upgrade(u));
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(exploring && i === input.item ? input.gun : i); });
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -106,8 +106,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
-  /** Picks a gun upgrade, as the next of theirs, so a second click before the server has it changes nothing. */
-  const upgrade = (u: number) => { const r = own.rank; if (!pickable() || !r?.picks) return; ctx.send({ a: 'up', u, n: G.picksOf(r.n) - r.picks + 1 }); };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
   input.night = night;
@@ -144,7 +142,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const outside = () => !!ahead.me && !spectating && back > INSIDE;
   let cameAt: K.Vec | null = null, camNext = 0, diedAt = 0, killer = 0, placed = false;
   /** Who is watched while out: their id, or 0. `fallen` is where they lie, or were last seen, and stays even if they come back first. */
-  let chased = 0, fallen: { x: number; y: number; z: number; vy: number; floor: number; yaw: number; pitch: number; crouch: number; at: number; paint: string; c: string; team: number; outfit: number; body: boolean; from: number } | null = null;
+  let chased = 0, fallen: { x: number; y: number; z: number; vy: number; floor: number; yaw: number; pitch: number; crouch: number; at: number; paint: string; c: string; team: number; rank: number; body: boolean; from: number } | null = null;
   const clock = () => (snap ? snap.clock + performance.now() / 1000 - arrived : 0);
   const tickNow = () => (performance.now() / 1000 - offset) / TICK;
   /** The server tick that others are drawn at now, as `move` does it. */
@@ -268,9 +266,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const got = o.kit.streak <= kit.streak ? '' : o.kit.sentries > kit.sentries ? 'Sentry' : o.kit.grenades > kit.grenades ? 'Grenade' : '';
     const up = !!rank && !!o.rank && o.rank.n > rank;
     if (up && tells && !replaying()) {
-      const { n, picks } = o.rank!;
+      const { n } = o.rank!;
       const hint = n === G.ELYTRA_RANK ? ' Double tap Space to fly where you look until you land, and fire to push yourself the other way: down to rise, ahead to slow.' : '';
-      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}${picks ? ', and an upgrade to pick' : ''}!${hint}`, now, hint ? 4 : undefined);
+      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}!${hint}`, now, hint ? 4 : undefined);
       tell(S.earn);
     }
     else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
@@ -428,7 +426,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     climb.tick(0);
     const lit = input.prefs.scopeLight, flashlight = input.light, k = input.tick(TICK);
     if (input.light !== flashlight || input.prefs.scopeLight !== lit) tell(S.click, 0.15);
-    if (input.menu && device() === 'pad') { if (k.go) input.resume(); else if (k.dx && !spectating) input.set({ outfit: (input.prefs.outfit + k.dx + G.OUTFIT_NAMES.length) % G.OUTFIT_NAMES.length }); }
+    if (input.menu && device() === 'pad' && k.go) input.resume();
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
@@ -442,8 +440,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         b.dx = -Math.sin(input.yaw) * 0.8; b.dz = -Math.cos(input.yaw) * 0.8;
         b.dy = (m.crouch ? 0.85 : 1.25) - (m.crouch ? G.EYE_LOW : G.EYE) + Math.sin(input.pitch) * 0.6;
       }
-      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake * G.less(m.ups, G.RECOIL_UP));
-      { const g = G.GUNS[m.gun], r = g.rise * G.less(m.ups, G.RECOIL_UP) * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
+      kick = 1; if (!still()) shake = Math.max(shake, G.GUNS[m.gun].shake);
+      { const g = G.GUNS[m.gun], r = g.rise * (0.85 + 0.3 * Math.random()); lift += r; owed += r * g.settle; liftRate = g.recover; }
       if (!outside()) tell(SOUND[m.gun], 0.12, 0.8);
       else sound(SOUND[m.gun], ball.x + b.dx, ball.y + b.dy, ball.z + b.dz, 0.8);
       if (m.gun === G.SNIPER && m.reload > 0 && zoom > 0.6) linger = G.GUNS[G.SNIPER].life * TICK;
@@ -727,7 +725,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     // Someone who left, rather than being splatted, leaves nothing behind.
     const body = !!p && (d.out >= 0 || !(p.f & K.AWAY));
-    fallen = { x: d.x, y: d.y, z: d.z, vy: 0, floor: floor ? d.y + 0.4 - floor.dist : d.y, yaw: d.yaw, pitch: d.pitch, crouch: d.crouch, at: d.out >= 0 ? d.out : LYING, paint: d.paint, c: colorOf(p), team: p?.team ?? G.SOLO, outfit: p?.outfit ?? 0, body, from };
+    fallen = { x: d.x, y: d.y, z: d.z, vy: 0, floor: floor ? d.y + 0.4 - floor.dist : d.y, yaw: d.yaw, pitch: d.pitch, crouch: d.crouch, at: d.out >= 0 ? d.out : LYING, paint: d.paint, c: colorOf(p), team: p?.team ?? G.SOLO, rank: p?.rank ?? 1, body, from };
   }
   function lie(d: NonNullable<typeof fallen>, dt: number, cut: boolean, oy = 0, op = 0) {
     // Nobody is left hanging in the air or on a ladder.
@@ -782,7 +780,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
-      pose.c = colorOf(p); pose.team = p.team; pose.outfit = p.outfit; pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1;
+      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1;
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;
@@ -810,7 +808,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (fallen?.body && field.inView(fallen.x, fallen.y + 1, fallen.z, 2.2)) {
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
-      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = d.outfit; pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE;
+      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE;
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
     const k = clamp(acc / TICK, 0, 1);
@@ -870,7 +868,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const speed = m.ground && snap!.phase === 'play' ? Math.min(1, Math.hypot(m.vx, m.vz) / 6) : 0;
     sway += (speed - sway) * go;
     const calm = still();
-    hold.c = colorOf(player(myId)); hold.outfit = input.prefs.outfit; hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.aim = zoom; hold.kick = calm ? 0 : kick;
+    hold.c = colorOf(player(myId)); hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.aim = zoom; hold.kick = calm ? 0 : kick;
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
@@ -1044,7 +1042,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
-    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && (alive || !!own.rank?.picks) ? 'E' : null, ups: own.rank?.ups ?? G.NO_UPS, picks: own.rank?.picks ?? 0, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

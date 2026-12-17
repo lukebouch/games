@@ -1,7 +1,7 @@
 // The server's side of a player's controls: used in order and at real speed, however unevenly they arrive.
 // Not the kit's Inbox: controls come in batches, a gap is made up for with a burst rather than skipped, and a body that falls
 // behind is run without its player. The browser's prediction (predict.ts) is built around all three.
-import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, OUTFIT, ZOOM, type Control } from './protocol.ts';
+import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, ZOOM, type Control } from './protocol.ts';
 
 /** `seq` is 0 for a tick made up because nothing arrived, and `t` as in Input. */
 export type Step = { seq: number; k: Control; t?: number | null };
@@ -45,7 +45,7 @@ export class Inbox {
     } else this.dry++;
     // Otherwise someone could hang in the air by going quiet, or by only whispering. Nothing is fired or jumped for them, and after a while they stop.
     this.behind = Math.max(0, this.behind + 1 - out.length);
-    if (this.behind > SLACK) { this.behind--; out.push({ seq: 0, k: { ...this.held, b: this.held.b & (CROUCH | ITEM | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | OUTFIT), ...(this.dry > SLACK ? { side: 0, fwd: 0 } : {}) } }); }
+    if (this.behind > SLACK) { this.behind--; out.push({ seq: 0, k: { ...this.held, b: this.held.b & (CROUCH | ITEM | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT), ...(this.dry > SLACK ? { side: 0, fwd: 0 } : {}) } }); }
     // Old gaps are forgiven slowly, so that ordinary lateness long after one is still exact.
     else if (out.length) this.behind = Math.max(0, this.behind - 0.1);
     this.owed -= out.length;
@@ -58,5 +58,5 @@ export class Inbox {
     return out;
   }
   /** The browser starts counting again. */
-  reset() { this.ack = this.last = this.dry = this.behind = this.span = 0; this.queue = []; this.owed = SLACK / 2; this.least = Infinity; this.held = { ...this.held, b: this.held.b & (ITEM | OUTFIT), side: 0, fwd: 0 }; }
+  reset() { this.ack = this.last = this.dry = this.behind = this.span = 0; this.queue = []; this.owed = SLACK / 2; this.least = Infinity; this.held = { ...this.held, b: this.held.b & ITEM, side: 0, fwd: 0 }; }
 }

@@ -1,6 +1,6 @@
-// The menu over the game: the gun and outfit, settings, and the controls.
+// The menu over the game: the gun, settings, and the controls.
 import * as G from './rules.ts';
-import { Guns, Outfits } from './hud.ts';
+import { Guns } from './hud.ts';
 import { FOV, SENS, type Prefs } from './input.ts';
 import { LIGHTING, type Lighting } from './lighting.ts';
 import { Button, h } from '../../kit/ui/parts.ts';
@@ -32,7 +32,6 @@ export const pauseMenu = ({ night, exploring, rank, play, choose, set, light, sa
     exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
   h('div', { class: 'pb-cols' },
     pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),
-    h('section', null, h('h3', null, 'Outfit'), h(Outfits, { on: p.outfit, c, team, pad: d === 'pad', big: true, choose: outfit => set({ outfit }) })),
     h('section', null,
       h('h3', null, 'Settings'),
       slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => set({ sens })),
@@ -54,6 +53,6 @@ export const pauseMenu = ({ night, exploring, rank, play, choose, set, light, sa
         h('span', { style: { '--c': r.c } }, r.name),
         G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))))),
   h('footer', null,
-    h('span', null, [pick !== null && G.GUNS[pick].name, G.OUTFIT_NAMES[p.outfit]].filter(Boolean).join(' · ')),
+    h('span', null, pick !== null && G.GUNS[pick].name),
     h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
 ];

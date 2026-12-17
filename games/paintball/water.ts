@@ -71,49 +71,66 @@ export function pool(w: World, picture = false) {
 /** One-metre water grid split into frustum-culled patches for real-time play: 4x fewer triangles than the 0.5 m picture mesh while keeping shore banks sealed. */
 export function waterPatches(w: World, step = 48): BufferGeometry[] {
   const pos: number[] = [], idx: number[] = [], light: number[] = [], channel: number[] = [], depth: number[] = [], count: number[] = [];
-  const cells = new Set<string>(), at = new Map<string, number>(), l = [0, 0, 0, 0];
-  for (const q of w.water) for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) {
-    const key = `${x},${z},${q.y}`;
-    if (cells.has(key)) continue;
-    cells.add(key);
-    lightAt(w, x + 0.5, q.y + 0.25, z + 0.5, l);
-    const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
-    const v: number[] = [];
-    for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
-      const a = x + i, b = z + j, k = `${a},${b},${q.y}`;
-      let n = at.get(k);
-      if (n === undefined) {
-        at.set(k, n = pos.length / 3);
-        pos.push(a, q.y, b); light.push(0, 0, 0, 0); channel.push(0, 0, 0, 0); depth.push(0); count.push(0);
-      }
-      v.push(n);
-      const o = n * 4;
-      count[n]++; depth[n] += d;
-      for (let c = 0; c < 4; c++) light[o + c] += l[c];
-      if (q.flow) {
-        const [dx, dz, offset] = q.flow;
-        channel[o] += a * dx + b * dz;
-        channel[o + 1] += (b - (q.z0 + q.z1) / 2) * dx - (a - (q.x0 + q.x1) / 2) * dz - offset;
-        channel[o + 2]++;
+  const cells = new Set<number>(), at = new Map<number, number>(), l = [0, 0, 0, 0];
+  // Cache water lighting on a 2 m grid (smooth ambient + lamps over water), cutting water raycasts 4x.
+  const lightCache = new Map<number, [number, number, number, number]>();
+  const v = [0, 0, 0, 0];
+  for (const q of w.water) {
+    const yKey = (Math.round(q.y * 100) + 4096) * 4194304;
+    const lyKey = (Math.round(q.y * 100) + 4096) * 1048576;
+    const flow = q.flow;
+    const cx = (q.x0 + q.x1) * 0.5, cz = (q.z0 + q.z1) * 0.5;
+    for (let z = q.z0; z < q.z1; z++) {
+      const rz = Math.round(z), zKey = yKey + (rz + 1024) * 2048;
+      const lzKey = lyKey + ((rz >> 1) + 512) * 1024;
+      for (let x = q.x0; x < q.x1; x++) {
+        const rx = Math.round(x), key = zKey + (rx + 1024);
+        if (cells.has(key)) continue;
+        cells.add(key);
+        const lk = lzKey + ((rx >> 1) + 512);
+        let lc = lightCache.get(lk);
+        if (!lc) {
+          lightAt(w, (rx & ~1) + 1, q.y + 0.25, (rz & ~1) + 1, l);
+          lightCache.set(lk, lc = [l[0], l[1], l[2], l[3]]);
+        }
+        const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
+        for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
+          const a = x + i, b = z + j;
+          const k = yKey + (Math.round(b) + 1024) * 2048 + (Math.round(a) + 1024);
+          let n = at.get(k);
+          if (n === undefined) {
+            at.set(k, n = count.length);
+            pos.push(a, q.y, b); light.push(0, 0, 0, 0); channel.push(0, 0, 0, 0); depth.push(0); count.push(0);
+          }
+          v[j * 2 + i] = n;
+          const o = n * 4;
+          count[n]++; depth[n] += d;
+          light[o] += lc[0]; light[o + 1] += lc[1]; light[o + 2] += lc[2]; light[o + 3] += lc[3];
+          if (flow) {
+            const [dx, dz, offset] = flow;
+            channel[o] += a * dx + b * dz;
+            channel[o + 1] += (b - cz) * dx - (a - cx) * dz - offset;
+            channel[o + 2]++;
+          }
+        }
+        idx.push(v[0], v[2], v[3], v[0], v[3], v[1]);
       }
     }
-    idx.push(v[0], v[2], v[3], v[0], v[3], v[1]);
   }
   const totalV = count.length;
   const shallows = new Float32Array(totalV);
   for (let i = 0; i < totalV; i++) {
-    const n = count[i], o = i * 4;
-    for (let c = 0; c < 4; c++) {
-      light[o + c] /= n * (c === 3 ? 1 : 2);
-      channel[o + c] /= n;
-    }
+    const n = count[i], invN = 1 / n, inv2N = 0.5 * invN, o = i * 4;
+    light[o] *= inv2N; light[o + 1] *= inv2N; light[o + 2] *= inv2N; light[o + 3] *= invN;
+    channel[o] *= invN; channel[o + 1] *= invN; channel[o + 2] *= invN;
     const open = Math.min(1, depth[i] / (4 * 0.7));
     shallows[i] = 1 - open;
     channel[o + 3] = n < 4 ? 0 : open * (1 - 0.48 * channel[o + 2]);
   }
   const lists = new Map<number, number[]>();
+  const invStep = 1 / step;
   for (let i = 0; i < idx.length; i += 3) {
-    const v = idx[i] * 3, k = Math.floor(pos[v] / step) * 1000 + Math.floor(pos[v + 2] / step);
+    const vi = idx[i] * 3, k = Math.floor(pos[vi] * invStep) * 1024 + Math.floor(pos[vi + 2] * invStep);
     let list = lists.get(k);
     if (!list) lists.set(k, list = []);
     list.push(idx[i], idx[i + 1], idx[i + 2]);
@@ -131,18 +148,22 @@ export function waterPatches(w: World, step = 48): BufferGeometry[] {
     }
     const n = uniq.length;
     const pArr = new Float32Array(n * 3), nArr = new Int8Array(n * 4), sArr = new Float32Array(n), cArr = new Float32Array(n * 4), lArr = new Float32Array(n * 4);
-    const box = new Box3(), pt = new Vector3();
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
     for (let i = 0; i < n; i++) {
       const s = uniq[i], s3 = s * 3, d3 = i * 3, s4 = s * 4, d4 = i * 4;
       const px = pos[s3], py = pos[s3 + 1], pz = pos[s3 + 2];
       pArr[d3] = px; pArr[d3 + 1] = py; pArr[d3 + 2] = pz;
       nArr[d4 + 1] = 127;
       sArr[i] = shallows[s];
-      for (let k = 0; k < 4; k++) { cArr[d4 + k] = channel[s4 + k]; lArr[d4 + k] = light[s4 + k]; }
-      box.expandByPoint(pt.set(px, py, pz));
+      cArr[d4] = channel[s4]; cArr[d4 + 1] = channel[s4 + 1]; cArr[d4 + 2] = channel[s4 + 2]; cArr[d4 + 3] = channel[s4 + 3];
+      lArr[d4] = light[s4]; lArr[d4 + 1] = light[s4 + 1]; lArr[d4 + 2] = light[s4 + 2]; lArr[d4 + 3] = light[s4 + 3];
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
     }
     // Pad Y slightly for wave swell height so frustum culling stays conservative.
-    box.min.y -= 0.12; box.max.y += 0.12;
+    const box = new Box3(new Vector3(minX, minY - 0.12, minZ), new Vector3(maxX, maxY + 0.12, maxZ));
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pArr, 3));
     g.setAttribute('normal', new BufferAttribute(nArr, 4, true));

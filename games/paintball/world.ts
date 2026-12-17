@@ -86,17 +86,25 @@ const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
 
 export function indexWorld(data: WorldData): World {
-  const { w, d, boxes } = data, n = boxes.length, start = new Int32Array(w * d + 1), b = new Float64Array(n * 6), see = new Uint8Array(n);
-  const each = (i: number, f: (c: number) => void) => {
-    const q = boxes[i];
-    if (q.deco) return;
-    const x0 = Math.floor(q.x0 + w / 2 - 0.01), x1 = Math.floor(q.x1 + w / 2 + 0.01), z0 = Math.floor(q.z0 + d / 2 - 0.01), z1 = Math.floor(q.z1 + d / 2 + 0.01);
-    for (let z = Math.max(0, z0); z <= Math.min(d - 1, z1); z++) for (let x = Math.max(0, x0); x <= Math.min(w - 1, x1); x++) f(z * w + x);
-  };
-  boxes.forEach((q, i) => { b.set([q.x0, q.y0, q.z0, q.x1, q.y1, q.z1], i * 6); see[i] = q.see ? 1 : 0; each(i, c => start[c + 1]++); });
+  const { w, d, boxes } = data, n = boxes.length, hw = w / 2, hd = d / 2, start = new Int32Array(w * d + 1), b = new Float64Array(n * 6), see = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const q = boxes[i], o = i * 6;
+    b[o] = q.x0; b[o + 1] = q.y0; b[o + 2] = q.z0; b[o + 3] = q.x1; b[o + 4] = q.y1; b[o + 5] = q.z1;
+    see[i] = q.see ? 1 : 0;
+    if (q.deco) continue;
+    const x0 = Math.max(0, Math.floor(q.x0 + hw - 0.01)), x1 = Math.min(w - 1, Math.floor(q.x1 + hw + 0.01));
+    const z0 = Math.max(0, Math.floor(q.z0 + hd - 0.01)), z1 = Math.min(d - 1, Math.floor(q.z1 + hd + 0.01));
+    for (let z = z0; z <= z1; z++) { const row = z * w + 1; for (let x = x0; x <= x1; x++) start[row + x]++; }
+  }
   for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
   const ids = new Int32Array(start[w * d]), at = start.slice();
-  for (let i = 0; i < n; i++) each(i, c => { ids[at[c]++] = i; });
+  for (let i = 0; i < n; i++) {
+    const q = boxes[i];
+    if (q.deco) continue;
+    const x0 = Math.max(0, Math.floor(q.x0 + hw - 0.01)), x1 = Math.min(w - 1, Math.floor(q.x1 + hw + 0.01));
+    const z0 = Math.max(0, Math.floor(q.z0 + hd - 0.01)), z1 = Math.min(d - 1, Math.floor(q.z1 + hd + 0.01));
+    for (let z = z0; z <= z1; z++) { const row = z * w; for (let x = x0; x <= x1; x++) ids[at[row + x]++] = i; }
+  }
   // Toward the sun. Azimuth runs clockwise from north, elevation up from the horizon.
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
   const cars = new Set<Car>();

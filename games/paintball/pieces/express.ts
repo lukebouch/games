@@ -849,11 +849,22 @@ function sculpt(k: Kit, shapes: Shape[], [x0, y0, z0, x1, y1, z1]: number[], v: 
     }
   }
 }
-const ball = (cx: number, cy: number, cz: number, rx: number, ry = rx, rz = rx) => (x: number, y: number, z: number) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1;
-const rod = (a: P3, b: P3, r0: number, r1 = r0) => (x: number, y: number, z: number) => {
-  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-  const t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / l2));
-  return Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t, z - a[2] - d[2] * t) <= r0 + (r1 - r0) * t;
+const ball = (cx: number, cy: number, cz: number, rx: number, ry = rx, rz = rx) => {
+  const irx = 1 / rx, iry = 1 / ry, irz = 1 / rz;
+  return (x: number, y: number, z: number) => {
+    const a = (x - cx) * irx, b = (y - cy) * iry, c = (z - cz) * irz;
+    return a * a + b * b + c * c <= 1;
+  };
+};
+const rod = (a: P3, b: P3, r0: number, r1 = r0) => {
+  const ax = a[0], ay = a[1], az = a[2], dx = b[0] - ax, dy = b[1] - ay, dz = b[2] - az;
+  const invL2 = 1 / (dx * dx + dy * dy + dz * dz), dr = r1 - r0;
+  return (x: number, y: number, z: number) => {
+    let t = ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) * invL2;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const ex = x - ax - dx * t, ey = y - ay - dy * t, ez = z - az - dz * t, r = r0 + dr * t;
+    return ex * ex + ey * ey + ez * ez <= r * r;
+  };
 };
 
 piece('Landmarks', 'ground', 'Bell fox', {}, k => {
@@ -865,7 +876,8 @@ piece('Landmarks', 'ground', 'Bell fox', {}, k => {
     add(fox, ball(s * 0.22, 0.26, -0.1, 0.15, 0.24, 0.27));
     add(soot, ball(s * 0.24, 0.05, 0.14, 0.08, 0.06, 0.15));
     add(fox, rod([s * 0.1, 0.6, 0.08], [s * 0.1, 0.06, 0.16], 0.07));
-    add(soot, (x, y, z) => y < 0.34 && rod([s * 0.1, 0.6, 0.08], [s * 0.1, 0.06, 0.16], 0.08)(x, y, z), true);
+    const sock = rod([s * 0.1, 0.6, 0.08], [s * 0.1, 0.06, 0.16], 0.08);
+    add(soot, (x, y, z) => y < 0.34 && sock(x, y, z), true);
     add(soot, ball(s * 0.1, 0.04, 0.2, 0.08, 0.05, 0.11));
   }
   add(fox, ball(0, 0.66, -0.03, 0.25, 0.36, 0.23));

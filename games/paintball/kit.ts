@@ -31,13 +31,24 @@ export const hash = (x: number, z: number, s = 0) => { let n = Math.imul(x, 3747
 
 /** Cuts holes out of a rectangle, leaving rectangles. */
 export function cut(r: Rect, holes: Rect[]): Rect[] {
-  let out = [r];
-  for (const [a, b, c, d] of holes) out = out.flatMap(q => {
-    const [x0, z0, x1, z1] = q;
-    if (a >= x1 || c <= x0 || b >= z1 || d <= z0) return [q];
-    const n: Rect[] = [[x0, z0, x1, b], [x0, d, x1, z1], [x0, Math.max(z0, b), a, Math.min(z1, d)], [c, Math.max(z0, b), x1, Math.min(z1, d)]];
-    return n.filter(([e, f, g, h]) => g - e > 1e-6 && h - f > 1e-6);
-  });
+  let out: Rect[] = [r];
+  for (let hi = 0; hi < holes.length; hi++) {
+    const h = holes[hi], a = h[0], b = h[1], c = h[2], d = h[3];
+    const next: Rect[] = [];
+    for (let qi = 0; qi < out.length; qi++) {
+      const q = out[qi], x0 = q[0], z0 = q[1], x1 = q[2], z1 = q[3];
+      if (a >= x1 || c <= x0 || b >= z1 || d <= z0) { next.push(q); continue; }
+      if (b - z0 > 1e-6) next.push([x0, z0, x1, b]);
+      if (z1 - d > 1e-6) next.push([x0, d, x1, z1]);
+      const yLo = z0 > b ? z0 : b, yHi = z1 < d ? z1 : d;
+      if (yHi - yLo > 1e-6) {
+        if (a - x0 > 1e-6) next.push([x0, yLo, a, yHi]);
+        if (x1 - c > 1e-6) next.push([c, yLo, x1, yHi]);
+      }
+    }
+    out = next;
+    if (!out.length) break;
+  }
   return out;
 }
 
@@ -116,7 +127,7 @@ export class Kit {
   private top: Float64Array;
   private skin: (string | undefined)[];
   /** Landforms put down so far, and the lie of the land once they have been made into ground. */
-  private forms: { order: number; at: (x: number, z: number, h: number) => number }[] = [];
+  private forms: { order: number; x: number; z: number; inv: number; bounds?: Rect; at: (x: number, z: number, h: number) => number }[] = [];
   private lie: Float64Array | undefined;
   private frame: { x: number; z: number; y: number; turn: number } | null = null;
 
@@ -155,21 +166,58 @@ export class Kit {
 
   // ---- The lie of the land
 
-  /** Shapes the land, from how high it is so far at each place. Those of a lower order go first. Only before anything else is put down. */
-  form(order: number, at: (x: number, z: number, h: number) => number) {
+  /** Shapes the land, from how high it is so far at each place. Those of a lower order go first. Only before anything else is put down. `bounds`, in local coordinates, limits which columns are touched when cells outside are unchanged. */
+  form(order: number, at: (x: number, z: number, h: number) => number, bounds?: Rect) {
     if (this.lie) throw new Error('The land is shaped before anything stands on it');
     const { x, z, turn } = this.frame ?? { x: 0, z: 0, turn: 0 };
-    this.forms.push({ order, at: (a, b, h) => { const [i, j] = spin(a - x, b - z, (4 - turn) % 4); return at(i, j, h); } });
+    let worldBounds: Rect | undefined;
+    if (bounds) {
+      const [a0, b0] = spin(bounds[0], bounds[1], turn), [a1, b1] = spin(bounds[2], bounds[3], turn);
+      worldBounds = [x + Math.min(a0, a1), z + Math.min(b0, b1), x + Math.max(a0, a1), z + Math.max(b0, b1)];
+    }
+    this.forms.push({ order, x, z, inv: (4 - turn) & 3, bounds: worldBounds, at });
   }
   /** Makes the landforms into ground: in steps of half a metre, none of them too high to walk up, and level with the country beyond along the fence. */
   private settle() {
-    const { w, d, h } = this, forms = this.forms.sort((a, b) => a.order - b.order), lie = new Float64Array(w * d);
+    const { w, d, h } = this, hw = w / 2, hd = d / 2, forms = this.forms.sort((a, b) => a.order - b.order), lie = new Float64Array(w * d);
     this.forms = [];
-    for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
-      const edge = Math.min(i, k, w - 1 - i, d - 1 - k);
-      let y = 0;
-      for (const f of forms) y = f.at(i + 0.5 - w / 2, k + 0.5 - d / 2, y);
-      lie[k * w + i] = Math.round(Math.max(0, Math.min(y, (edge - 2) * 0.4)) * 2);
+    for (const f of forms) {
+      const b = f.bounds;
+      const i0 = b ? Math.max(0, Math.floor(b[0] + hw)) : 0;
+      const i1 = b ? Math.min(w - 1, Math.ceil(b[2] + hw)) : w - 1;
+      const k0 = b ? Math.max(0, Math.floor(b[1] + hd)) : 0;
+      const k1 = b ? Math.min(d - 1, Math.ceil(b[3] + hd)) : d - 1;
+      const fx = f.x, fz = f.z, inv = f.inv, at = f.at;
+      if (inv === 0) {
+        for (let k = k0; k <= k1; k++) {
+          const dz = k + 0.5 - hd - fz, row = k * w;
+          for (let i = i0; i <= i1; i++) lie[row + i] = at(i + 0.5 - hw - fx, dz, lie[row + i]);
+        }
+      } else if (inv === 1) {
+        for (let k = k0; k <= k1; k++) {
+          const dz = k + 0.5 - hd - fz, row = k * w;
+          for (let i = i0; i <= i1; i++) lie[row + i] = at(-dz, i + 0.5 - hw - fx, lie[row + i]);
+        }
+      } else if (inv === 2) {
+        for (let k = k0; k <= k1; k++) {
+          const dz = k + 0.5 - hd - fz, row = k * w;
+          for (let i = i0; i <= i1; i++) lie[row + i] = at(-(i + 0.5 - hw - fx), -dz, lie[row + i]);
+        }
+      } else {
+        for (let k = k0; k <= k1; k++) {
+          const dz = k + 0.5 - hd - fz, row = k * w;
+          for (let i = i0; i <= i1; i++) lie[row + i] = at(dz, -(i + 0.5 - hw - fx), lie[row + i]);
+        }
+      }
+    }
+    for (let k = 0; k < d; k++) {
+      const ek = k < d - 1 - k ? k : d - 1 - k, row = k * w;
+      for (let i = 0; i < w; i++) {
+        const ei = i < w - 1 - i ? i : w - 1 - i;
+        const edge = ei < ek ? ei : ek;
+        const y = lie[row + i], cap = (edge - 2) * 0.4;
+        lie[row + i] = Math.round(Math.max(0, y < cap ? y : cap) * 2);
+      }
     }
     // Two sweeps bring every place down to within a step of its neighbours.
     for (let c = 0; c < w * d; c++) { if (c % w) lie[c] = Math.min(lie[c], lie[c - 1] + 1); if (c >= w) lie[c] = Math.min(lie[c], lie[c - w] + 1); }
@@ -184,7 +232,13 @@ export class Kit {
     const f = this.frame;
     if (this.forms.length) this.settle();
     // By the middle of the column, which stays inside it however it is turned.
-    if (f) [x, z] = spin(Math.floor(x) + 0.5, Math.floor(z) + 0.5, f.turn), x += f.x, z += f.z;
+    if (f) {
+      const mx = Math.floor(x) + 0.5, mz = Math.floor(z) + 0.5, t = f.turn;
+      if (t === 0) { x = mx + f.x; z = mz + f.z; }
+      else if (t === 1) { x = -mz + f.x; z = mx + f.z; }
+      else if (t === 2) { x = -mx + f.x; z = -mz + f.z; }
+      else { x = mz + f.x; z = -mx + f.z; }
+    }
     const i = Math.floor(x + this.w / 2), k = Math.floor(z + this.d / 2);
     return i < 0 || k < 0 || i >= this.w || k >= this.d ? -1 : k * this.w + i;
   }
@@ -565,22 +619,60 @@ export class Kit {
   /** Builds round 0, 0 and puts it down turned clockwise, as seen from above, by quarters. Ground is dug that far below `y`. Keep x and z to whole metres for anything that digs. */
   placed(x: number, y: number, z: number, turn: number, f: () => void) {
     if (this.frame) throw new Error('Already placing something');
-    const lists = [this.boxes, this.ladders, this.waters, this.bases, this.lifts] as Span[][], points = [this.lamps, this.flags, this.spawns, this.scattered, this.stands, this.axles] as Spot[][];
-    const from = lists.map(l => l.length), at = points.map(l => l.length), timbers = this.timbers.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
+    const bFrom = this.boxes.length, ladFrom = this.ladders.length, wFrom = this.waters.length, baFrom = this.bases.length, lfFrom = this.lifts.length;
+    const lmFrom = this.lamps.length, flFrom = this.flags.length, spFrom = this.spawns.length, scFrom = this.scattered.length, stFrom = this.stands.length, axFrom = this.axles.length;
+    const timbers = this.timbers.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
     this.frame = { x, y, z, turn: q };
     try { f(); } finally { this.frame = null; }
-    lists.forEach((l, i) => { for (const b of l.slice(from[i])) {
-      const p = spin(b.x0, b.z0, q), r = spin(b.x1, b.z1, q);
-      b.x0 = x + Math.min(p[0], r[0]); b.x1 = x + Math.max(p[0], r[0]); b.z0 = z + Math.min(p[1], r[1]); b.z1 = z + Math.max(p[1], r[1]);
-      if ('stops' in b) (b as unknown as Lift).stops = (b as unknown as Lift).stops.map(s => s + y);
-      else if (b.y !== undefined) b.y += y; else { b.y0! += y; b.y1! += y; }
-      if (b.nx !== undefined) [b.nx, b.nz] = spin(b.nx, b.nz!, q);
-      for (let n = 0; n < q && (b.rx || b.rz); n++) [b.rx, b.rz] = [-(b.rz ?? 0), b.rx ?? 0];
-    } });
-    const put = (p: Spot) => { [p.x, p.z] = spin(p.x, p.z, q); p.x += x; p.y += y; p.z += z; if (p.yaw !== undefined) p.yaw -= q * Math.PI / 2; };
-    points.forEach((l, i) => l.slice(at[i]).forEach(put));
-    if (this.hill && this.hill !== hill) { put(this.hill); if (q % 2) [this.hill.w, this.hill.d] = [this.hill.d, this.hill.w]; }
-    for (const t of this.timbers.slice(timbers)) { const [a, b] = t.ax === 'x' ? spin(t.u, t.v, q) : spin(t.v, t.u, q); t.floor += y; if (q % 2) t.ax = t.ax === 'x' ? 'z' : 'x'; [t.u, t.v] = t.ax === 'x' ? [x + a, z + b] : [z + b, x + a]; }
+    const moveSpans = (l: Span[], from: number) => {
+      for (let i = from; i < l.length; i++) {
+        const b = l[i];
+        let p0: number, p1: number, r0: number, r1: number;
+        if (q === 0) { p0 = b.x0; p1 = b.z0; r0 = b.x1; r1 = b.z1; }
+        else if (q === 1) { p0 = -b.z0; p1 = b.x0; r0 = -b.z1; r1 = b.x1; }
+        else if (q === 2) { p0 = -b.x0; p1 = -b.z0; r0 = -b.x1; r1 = -b.z1; }
+        else { p0 = b.z0; p1 = -b.x0; r0 = b.z1; r1 = -b.x1; }
+        b.x0 = x + (p0 < r0 ? p0 : r0); b.x1 = x + (p0 > r0 ? p0 : r0);
+        b.z0 = z + (p1 < r1 ? p1 : r1); b.z1 = z + (p1 > r1 ? p1 : r1);
+        if ('stops' in b) (b as unknown as Lift).stops = (b as unknown as Lift).stops.map(s => s + y);
+        else if (b.y !== undefined) b.y += y; else { b.y0! += y; b.y1! += y; }
+        if (b.nx !== undefined) {
+          const nx = b.nx, nz = b.nz!;
+          if (q === 1) { b.nx = -nz; b.nz = nx; }
+          else if (q === 2) { b.nx = -nx; b.nz = -nz; }
+          else if (q === 3) { b.nx = nz; b.nz = -nx; }
+        }
+        for (let n = 0; n < q && (b.rx || b.rz); n++) { const rx = b.rx ?? 0; b.rx = -(b.rz ?? 0); b.rz = rx; }
+      }
+    };
+    moveSpans(this.boxes as Span[], bFrom);
+    if (this.ladders.length > ladFrom) moveSpans(this.ladders as Span[], ladFrom);
+    if (this.waters.length > wFrom) moveSpans(this.waters as Span[], wFrom);
+    if (this.bases.length > baFrom) moveSpans(this.bases as Span[], baFrom);
+    if (this.lifts.length > lfFrom) moveSpans(this.lifts as Span[], lfFrom);
+    const put = (p: Spot) => {
+      const px = p.x, pz = p.z;
+      if (q === 0) { p.x = px + x; p.z = pz + z; }
+      else if (q === 1) { p.x = -pz + x; p.z = px + z; }
+      else if (q === 2) { p.x = -px + x; p.z = -pz + z; }
+      else { p.x = pz + x; p.z = -px + z; }
+      p.y += y;
+      if (p.yaw !== undefined) p.yaw -= q * Math.PI / 2;
+    };
+    const moveSpots = (l: Spot[], from: number) => { for (let i = from; i < l.length; i++) put(l[i]); };
+    if (this.lamps.length > lmFrom) moveSpots(this.lamps, lmFrom);
+    if (this.flags.length > flFrom) moveSpots(this.flags, flFrom);
+    if (this.spawns.length > spFrom) moveSpots(this.spawns, spFrom);
+    if (this.scattered.length > scFrom) moveSpots(this.scattered, scFrom);
+    if (this.stands.length > stFrom) moveSpots(this.stands, stFrom);
+    if (this.axles.length > axFrom) moveSpots(this.axles, axFrom);
+    if (this.hill && this.hill !== hill) { put(this.hill); if (q % 2) { const tw = this.hill.w; this.hill.w = this.hill.d; this.hill.d = tw; } }
+    for (let i = timbers; i < this.timbers.length; i++) {
+      const t = this.timbers[i];
+      const [a, b] = t.ax === 'x' ? spin(t.u, t.v, q) : spin(t.v, t.u, q);
+      t.floor += y; if (q % 2) t.ax = t.ax === 'x' ? 'z' : 'x';
+      [t.u, t.v] = t.ax === 'x' ? [x + a, z + b] : [z + b, x + a];
+    }
   }
   private colour(c: number) { const { w, d } = this, lift = this.lie?.[c] ?? 0, G = this.o.ground ?? GRASS[lift >= 9 ? 2 : lift >= 4.5 ? 1 : 0];
     return this.skin[c] ?? G[(Math.floor((c % w - w / 2) / 4) + Math.floor((Math.floor(c / w) - d / 2) / 4)) & 1]; }
@@ -628,8 +720,17 @@ export class Kit {
     const clouds = [], far = Math.max(85, w * 0.95);
     for (let i = 0; i < 10; i++) { const a = (i + this.rnd(0, 0.7)) * 0.628; clouds.push({ x: Math.cos(a) * far, y: 26 + this.rnd(0, 12), z: Math.sin(a) * far, k: this.rnd(1.1, 1.7) }); }
     // Only under the field's own grass: not under rock, snow or a road painted on it, anything dug, or a roof, nor beside a roof, where it would be a tunnel's wall.
-    const roofed = (c: number) => covered(c) || [c - 1, c + 1, c - w, c + w].some(i => i >= 0 && i < n && Math.abs(i % w - c % w) <= 1 && covered(i));
-    const turfs = turf ? Array.from({ length: n }, (_, c) => this.skin[c] || this.dug[c] || roofed(c) || this.h[c] < (this.lie?.[c] ?? 0) - 1e-6 ? '' : turf) : undefined;
+    let turfs: string[] | undefined;
+    if (turf) {
+      turfs = new Array<string>(n);
+      const skin = this.skin, dug = this.dug, lie = this.lie, hh = this.h;
+      for (let c = 0; c < n; c++) {
+        if (skin[c] || dug[c] || (lie && hh[c] < lie[c] - 1e-6) || (!lie && hh[c] < -1e-6)) { turfs[c] = ''; continue; }
+        const cx = c % w;
+        if (covered(c) || (cx > 0 && covered(c - 1)) || (cx + 1 < w && covered(c + 1)) || (c >= w && covered(c - w)) || (c + w < n && covered(c + w))) turfs[c] = '';
+        else turfs[c] = turf;
+      }
+    }
     return indexWorld({ name, w, d, terrain: { w, d, h: this.h, cap, soil: soils, ...(turfs ? { turf: turfs } : {}), ...(this.lie ? { lie: this.lie } : {}) }, boxes: this.boxes, ladders: this.ladders, ...(this.lifts.length ? { lifts: this.lifts } : {}), water: this.waters, lamps: this.lamps, flags: this.flags, zone: this.hill, spawns: this.spawns, scattered: this.scattered, bases: this.bases, stands: this.stands, palette, backdrop: { trees, clouds, land, ground: this.o.ground ?? [C.grass, C.grass2] }, ceiling: CEILING + (this.lie ? this.lie.reduce((a, v) => Math.max(a, v), 0) : 0) });
   }
   /** Rectangles of columns that share a key. */

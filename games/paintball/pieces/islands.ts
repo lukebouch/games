@@ -6,17 +6,23 @@ import { dabs, num, piece } from './piece.ts';
 /** Overlapping sandbanks. Distance inland sets both the colour and the slope into the water.
  * Each dab gives the centre, radius and height of an island above the beach. */
 piece('Terrain and water', 'ground', 'Lagoon', { w: num(60, 16, 200, 2), d: num(40, 16, 200, 2), islands: dabs([-16, 0, 11, 0], [15, 4, 10, 1]) }, (k, v) => {
+  const islands = v.islands, nIsl = islands.length;
   for (let z = -v.d / 2; z < v.d / 2; z++) {
     let start: number | null = null;
+    const zc = z + 0.5, cz = Math.cos(z * 0.6);
     for (let x = -v.w / 2; x < v.w / 2; x++) {
       let inland = -Infinity, rise = 0;
-      for (const [a, b, r, h] of v.islands) {
-        const edge = r - Math.hypot(x + 0.5 - a, z + 0.5 - b);
-        inland = Math.max(inland, edge);
-        rise = Math.max(rise, Math.min(h, (edge - 3) * 0.4));
+      const xc = x + 0.5;
+      for (let i = 0; i < nIsl; i++) {
+        const isl = islands[i], dx = xc - isl[0], dz = zc - isl[1];
+        const edge = isl[2] - Math.sqrt(dx * dx + dz * dz);
+        if (edge > inland) inland = edge;
+        const r = (edge - 3) * 0.4;
+        const clamped = r < isl[3] ? r : isl[3];
+        if (clamped > rise) rise = clamped;
       }
-      const y = Math.max(-1.3, Math.min(0, inland * 0.4)) + Math.round(rise * 2) / 2;
-      const sand = inland < 0 ? '#deb981' : inland < 4 + Math.sin(x * 0.7) + Math.cos(z * 0.6) ? '#ffe19d' : undefined;
+      const y = Math.max(-1.3, Math.min(0, inland * 0.4)) + Math.round(rise * 2) * 0.5;
+      const sand = inland < 0 ? '#deb981' : inland < 4 + Math.sin(x * 0.7) + cz ? '#ffe19d' : undefined;
       k.dig(x, z, x + 1, z + 1, y, sand);
       if (y < -0.6 && start === null) start = x;
       if (y >= -0.6 && start !== null) { k.water(start, z, x, z + 1, -0.6); start = null; }

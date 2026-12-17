@@ -7,16 +7,37 @@ import type { Feature, Surroundings, Tree } from './surroundings.ts';
 import type { World } from './world.ts';
 
 const STRATA = ['#c8744a', '#d98c5a', '#b4623f', '#e6a36e', '#cf8050', '#a8583a'];
+const STRATA_RGB = STRATA.map(rgb);
+const SNOW_A = rgb('#f2f7ff'), SNOW_B = rgb('#dfe9f6'), CANYON_TINT = rgb('#e0ab74'), PLANK_RGB = rgb('#a9793f');
 
-const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const smooth = (a: number, b: number, v: number) => {
+  if (v <= a) return 0;
+  if (v >= b) return 1;
+  const t = (v - a) / (b - a);
+  return t * t * (3 - 2 * t);
+};
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function noise(x: number, z: number, s: number) {
   const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return lerp(lerp(hash(i, k, s), hash(i + 1, k, s), a), lerp(hash(i, k + 1, s), hash(i + 1, k + 1, s), a), b);
+  const ks = Math.imul(s, 982451653), zi0 = Math.imul(k, 668265263) + ks, zi1 = zi0 + 668265263;
+  const xi0 = Math.imul(i, 374761393), xi1 = xi0 + 374761393;
+  let n0 = (xi0 + zi0) | 0; n0 = Math.imul(n0 ^ n0 >>> 13, 1274126177); const h00 = ((n0 ^ n0 >>> 16) >>> 0);
+  let n1 = (xi1 + zi0) | 0; n1 = Math.imul(n1 ^ n1 >>> 13, 1274126177); const h10 = ((n1 ^ n1 >>> 16) >>> 0);
+  let n2 = (xi0 + zi1) | 0; n2 = Math.imul(n2 ^ n2 >>> 13, 1274126177); const h01 = ((n2 ^ n2 >>> 16) >>> 0);
+  let n3 = (xi1 + zi1) | 0; n3 = Math.imul(n3 ^ n3 >>> 13, 1274126177); const h11 = ((n3 ^ n3 >>> 16) >>> 0);
+  const r0 = h00 + (h10 - h00) * a;
+  return (r0 + (h01 + (h11 - h01) * a - r0) * b) * (1 / 4294967296);
 }
-const fbm = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.03) { sum += a * noise(x * f + i * 17.3, z * f - i * 9.1, s + i); of += a; } return sum / of; };
-const ridged = (x: number, z: number, s: number, n = 4) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; } return sum / of; };
-const mixed = (a: readonly number[], b: readonly number[], t: number) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const fbm = (x: number, z: number, s: number, n = 4) => {
+  let sum = 0, of = 0;
+  for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.03) { sum += a * noise(x * f + i * 17.3, z * f - i * 9.1, s + i); of += a; }
+  return sum / of;
+};
+const ridged = (x: number, z: number, s: number, n = 4) => {
+  let sum = 0, of = 0;
+  for (let i = 0, a = 1, f = 1; i < n; i++, a *= 0.5, f *= 2.1) { const v = 1 - Math.abs(noise(x * f + i * 31.7, z * f + i * 5.3, s + i) * 2 - 1); sum += a * v * v; of += a; }
+  return sum / of;
+};
 
 /** One flat green for all the field's grass, hills too: a map's checks and its hills' paler greens are all one colour.
  * Keep its original colours for merging solid boxes. */
@@ -29,16 +50,35 @@ export function groundColour(c: string, ground: readonly [string, string]) {
 // ---- Features
 
 type Pt = [number, number];
+/** Precomputed segment data for fast distance-to-polyline checks: [ax, az, dx, dz, invLen2, ...]. */
+type Segs = { data: Float64Array; x0: number; z0: number; x1: number; z1: number };
 /** Centre and reach bound the area affected by a feature. */
-type Ready = Feature & { x: number; z: number; turn: number; reach: number };
+type Ready = Feature & { x: number; z: number; turn: number; inv: number; reach: number; segs?: Segs; x0: number; z0: number; x1: number; z1: number; roadRgb?: readonly number[]; cropRgb?: readonly [readonly number[], readonly number[]] };
 /** What stands on a level pad, and how far round its middle that goes. */
 const PADS: Record<string, number> = { farm: 13, windmill: 5, lighthouse: 8, castle: 17, 'water-tower': 4, lodge: 13, headframe: 11, lookout: 4 };
+function makeSegs(pts: Pt[], pad: number): Segs {
+  const n = Math.max(0, pts.length - 1), data = new Float64Array(n * 5);
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const px = pts[i][0], pz = pts[i][1];
+    if (px < x0) x0 = px; if (px > x1) x1 = px;
+    if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+    if (i > 0) {
+      const ax = pts[i - 1][0], az = pts[i - 1][1], dx = px - ax, dz = pz - az, o = (i - 1) * 5;
+      data[o] = ax; data[o + 1] = az; data[o + 2] = dx; data[o + 3] = dz; data[o + 4] = 1 / (dx * dx + dz * dz || 1);
+    }
+  }
+  return { data, x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
+}
 function ready(f: Feature): Ready {
   if (f.kind === 'river' || f.kind === 'road') {
     const pts = f.course, x = pts.reduce((s, p) => s + p[0], 0) / pts.length, z = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     const reach = Math.max(...pts.map(p => Math.hypot(p[0] - x, p[1] - z))) + f.w + 60;
-    return { ...f, x, z, turn: 0, reach };
+    const pad = f.kind === 'road' ? f.w / 2 + 4 : f.w / 2 + 64;
+    const segs = makeSegs(pts, pad);
+    return { ...f, x, z, turn: 0, inv: 0, reach, segs, x0: segs.x0, z0: segs.z0, x1: segs.x1, z1: segs.z1, ...(f.kind === 'road' ? { roadRgb: rgb(f.c) } : {}) };
   }
+  const turn = f.turn ?? 0, inv = (4 - turn) & 3;
   let reach = 10;
   if (f.kind === 'ridge') reach = f.l / 2 + f.w;
   else if (f.kind === 'lake') reach = Math.max(f.w, f.d) / 2 + 60;
@@ -46,15 +86,27 @@ function ready(f: Feature): Ready {
   else if (f.kind === 'village') reach = f.r + 12;
   else if (f.kind === 'forest' || f.kind === 'crops' || f.kind === 'mesa' || f.kind === 'towers') reach = Math.hypot(f.w, f.d) / 2 + 12;
   else if (f.kind === 'bridge') reach = f.l / 2 + 12;
-  return { ...f, turn: f.turn ?? 0, reach };
+  const cropRgb = f.kind === 'crops' ? CROPS_RGB[f.crop] : undefined;
+  return { ...f, turn, inv, reach, x0: f.x - reach, z0: f.z - reach, x1: f.x + reach, z1: f.z + reach, ...(cropRgb ? { cropRgb } : {}) };
 }
-const local = (f: Ready, x: number, z: number): Pt => spin(x - f.x, z - f.z, (4 - f.turn) % 4);
-/** How far a point is from a line of points. */
-function offLine(pts: Pt[], x: number, z: number) {
+function localX(f: Ready, x: number, z: number) {
+  const dx = x - f.x, dz = z - f.z;
+  return f.inv === 0 ? dx : f.inv === 1 ? -dz : f.inv === 2 ? -dx : dz;
+}
+function localZ(f: Ready, x: number, z: number) {
+  const dx = x - f.x, dz = z - f.z;
+  return f.inv === 0 ? dz : f.inv === 1 ? dx : f.inv === 2 ? -dz : -dx;
+}
+/** How far a point is from a line of points, using precomputed segments. */
+function offLineSegs(segs: Segs, x: number, z: number) {
+  const d = segs.data;
   let best = Infinity;
-  for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-    best = Math.min(best, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2);
+  for (let o = 0; o < d.length; o += 5) {
+    const ax = d[o], az = d[o + 1], dx = d[o + 2], dz = d[o + 3];
+    let t = ((x - ax) * dx + (z - az) * dz) * d[o + 4];
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const ex = x - ax - dx * t, ez = z - az - dz * t, q = ex * ex + ez * ez;
+    if (q < best) best = q;
   }
   return Math.sqrt(best);
 }
@@ -336,24 +388,52 @@ export function freight(t: number, l: number) {
   return { at: dir * (Math.min(s, 2 * run) - run), dir, hid: s >= 2 * run };
 }
 const CROPS: Record<string, [string, string]> = { wheat: ['#e3c25a', '#d4af48'], lavender: ['#9a7fc4', '#7fae58'], greens: ['#5fa347', '#8bbf58'], ploughed: ['#a77a4c', '#94693f'], sunflowers: ['#f1c232', '#6ea548'] };
+const CROPS_RGB: Record<string, readonly [readonly number[], readonly number[]]> = Object.fromEntries(Object.entries(CROPS).map(([k, [a, b]]) => [k, [rgb(a), rgb(b)] as const]));
 
 // ---- The lie of the land
 
 export class Country {
   readonly ground: Omit<Surroundings, 'features'>;
   readonly features: Ready[];
-  private pads: { x: number; z: number; r: number; y: number }[] = [];
+  private raises: Ready[];
+  private carves: Ready[];
+  private surfaceOn: Ready[];
+  private roadCrops: Ready[];
+  private pads: { x: number; z: number; r: number; rPad: number; rKeep: number; y: number }[] = [];
+  private padX0 = Infinity; private padZ0 = Infinity; private padX1 = -Infinity; private padZ1 = -Infinity;
   private w: number; private d: number; private seed: number; private checker: readonly [string, string];
+  private floorRgb: readonly number[];
+  private shoreRgb: readonly number[];
+  private rockRgb: readonly number[];
+  private rock2Rgb: readonly number[];
+  private checkerRgb: readonly number[];
   constructor(w: World) {
     const { features, ...ground } = w.backdrop.land!;
     this.w = w.w / 2; this.d = w.d / 2; this.seed = ground.seed; this.checker = w.backdrop.ground; this.ground = ground;
+    this.floorRgb = rgb(ground.floor ?? C.grass);
+    this.shoreRgb = rgb(ground.shore);
+    this.rockRgb = rgb(ground.rock);
+    this.rock2Rgb = rgb(ground.rock2);
+    this.checkerRgb = groundColour(this.checker[0], this.checker);
     this.features = [...features, ...this.creeks(w)].map(ready);
+    this.raises = this.features.filter(f => f.kind === 'hill' || f.kind === 'ridge' || f.kind === 'mountain' || f.kind === 'mesa');
+    this.carves = this.features.filter(f => f.kind === 'river' || f.kind === 'lake');
+    this.surfaceOn = this.features.filter(f => f.kind === 'road' || f.kind === 'river' || f.kind === 'towers' || f.kind === 'crops' || f.kind === 'forest');
+    this.roadCrops = this.features.filter(f => f.kind === 'road' || f.kind === 'crops');
     for (const f of this.features) {
       const r = f.kind === 'landmark' ? (ground.models![f.model].pad ?? 0) * (f.scale ?? 1)
         : f.kind === 'village' ? f.r * 0.9 : PADS[f.kind];
       if (!r) continue;
-      this.pads.push({ x: f.x, z: f.z, r, y: Math.max(this.ground.water + 1.5, Math.round(this.smooth(f.x, f.z))) });
+      const rPad = r + 12;
+      if (f.x - rPad < this.padX0) this.padX0 = f.x - rPad;
+      if (f.x + rPad > this.padX1) this.padX1 = f.x + rPad;
+      if (f.z - rPad < this.padZ0) this.padZ0 = f.z - rPad;
+      if (f.z + rPad > this.padZ1) this.padZ1 = f.z + rPad;
+      this.pads.push({ x: f.x, z: f.z, r, rPad, rKeep: r + 2, y: Math.max(this.ground.water + 1.5, Math.round(this.smooth(f.x, f.z))) });
     }
+    let maxFT = 0;
+    for (const f of this.surfaceOn) if (f.kind === 'forest' && f.thick > maxFT) maxFT = f.thick;
+    this.maxForestThick = maxFT;
   }
   /** A creek that leaves the map runs on to the horizon, where the land lies low enough. */
   private creeks(w: World): Feature[] {
@@ -374,104 +454,260 @@ export class Country {
     return out;
   }
   /** How far beyond the fence a point is. */
-  out(x: number, z: number) { return Math.hypot(Math.max(0, Math.abs(x) - this.w), Math.max(0, Math.abs(z) - this.d)); }
-  private lie(x: number, z: number, D: number): number {
-    const s = this.seed, k = 1;
+  out(x: number, z: number) {
+    const dx = (x < 0 ? -x : x) - this.w, dz = (z < 0 ? -z : z) - this.d;
+    if (dx <= 0) return dz > 0 ? dz : 0;
+    if (dz <= 0) return dx;
+    return Math.sqrt(dx * dx + dz * dz);
+  }
+  private lie(x: number, z: number, D: number, oct = 4): number {
+    const s = this.seed;
     switch (this.ground.base) {
-      case 'valley': return k * (smooth(8, 90, D) * 26 * Math.max(0, fbm(x / 95, z / 95, s) - 0.3) + smooth(240, 560, D) * (14 + 120 * ridged(x / 260, z / 260, s + 9) ** 1.4));
-      case 'alpine': { const south = smooth(-0.1, 0.8, z / (Math.hypot(x, z) || 1)); return k * (smooth(8, 70, D) * 14 * Math.max(0, fbm(x / 60, z / 60, s) - 0.28) + smooth(60, 340, D) * (1 - 0.72 * south) * (22 + 190 * ridged(x / 230, z / 230, s + 5) ** 1.35)); }
-      case 'canyon': { const n = fbm(x / 120, z / 120, s) - 0.06 + 0.2 * smooth(60, 340, D), e = smooth(40, 120, D); return k * e * (smooth(0.54, 0.56, n) * 10 + smooth(0.60, 0.62, n) * 15 + smooth(0.67, 0.69, n) * 18 + smooth(0.74, 0.76, n) * 20) + smooth(8, 40, D) * 2.6 * noise(x / 24, z / 24, s + 3); }
+      case 'valley': {
+        const s1 = smooth(8, 90, D), s2 = smooth(240, 560, D);
+        let h = 0;
+        if (s1 > 0) { const v = fbm(x / 95, z / 95, s, oct) - 0.3; if (v > 0) h += s1 * 26 * v; }
+        if (s2 > 0) h += s2 * (14 + 120 * ridged(x / 260, z / 260, s + 9, oct) ** 1.4);
+        return h;
+      }
+      case 'alpine': {
+        const s1 = smooth(8, 70, D), s2 = smooth(60, 340, D);
+        let h = 0;
+        if (s1 > 0) { const v = fbm(x / 60, z / 60, s, oct) - 0.28; if (v > 0) h += s1 * 14 * v; }
+        if (s2 > 0) {
+          const south = smooth(-0.1, 0.8, z / (Math.sqrt(x * x + z * z) || 1));
+          h += s2 * (1 - 0.72 * south) * (22 + 190 * ridged(x / 230, z / 230, s + 5, oct) ** 1.35);
+        }
+        return h;
+      }
+      case 'canyon': {
+        const e = smooth(40, 120, D), s1 = smooth(8, 40, D);
+        let h = 0;
+        if (e > 0) {
+          const n = fbm(x / 120, z / 120, s, oct) - 0.06 + 0.2 * smooth(60, 340, D);
+          h += e * (smooth(0.54, 0.56, n) * 10 + smooth(0.60, 0.62, n) * 15 + smooth(0.67, 0.69, n) * 18 + smooth(0.74, 0.76, n) * 20);
+        }
+        if (s1 > 0) h += s1 * 2.6 * noise(x / 24, z / 24, s + 3);
+        return h;
+      }
       case 'city': return 0;
       case 'coast': {
-        if (this.ground.island) return -16 * smooth(6 + 10 * noise(x / 23, z / 23, s), 39, D);
-        const north = smooth(0.15, 0.95, -z / (Math.hypot(x, z) || 1)), shore = D - (16 + 48 * noise(x / 75, z / 75, s + 2) + 22 * noise(x / 23, z / 23, s) + north * 330);
+        if (this.ground.island) return D <= 6 ? 0 : -16 * smooth(6 + 10 * noise(x / 23, z / 23, s), 39, D);
+        const north = smooth(0.15, 0.95, -z / (Math.sqrt(x * x + z * z) || 1)), shore = D - (16 + 48 * noise(x / 75, z / 75, s + 2) + 22 * noise(x / 23, z / 23, s) + north * 330);
         if (shore > 0) return -smooth(0, 46, shore) * 16 - 0.4;
-        return -0.4 + smooth(0, 14, -shore) * 0.4 + k * (0.12 + 0.88 * north) * smooth(8, 70, D) * smooth(6, 70, -shore) * (24 * fbm(x / 80, z / 80, s + 4) - 2 + north * smooth(140, 360, D) * 70 * ridged(x / 160, z / 160, s + 8));
+        let h = -0.4 + smooth(0, 14, -shore) * 0.4;
+        const w1 = smooth(8, 70, D) * smooth(6, 70, -shore);
+        if (w1 > 0) {
+          const w2 = north > 0 ? north * smooth(140, 360, D) : 0;
+          const ridge = w2 > 0 ? w2 * 70 * ridged(x / 160, z / 160, s + 8, oct) : 0;
+          h += (0.12 + 0.88 * north) * w1 * (24 * fbm(x / 80, z / 80, s + 4, oct) - 2 + ridge);
+        }
+        return h;
       }
     }
   }
   /** How high the land is, before it is cut into blocks and levelled for what is built on it. */
-  private smooth(x: number, z: number): number {
+  private smooth(x: number, z: number, oct = 4): number {
     const D = this.out(x, z);
-    let h = this.lie(x, z, D);
-    for (const f of this.features) {
-      if (Math.abs(x - f.x) > f.reach || Math.abs(z - f.z) > f.reach) continue;
-      if (f.kind === 'hill') { const r = f.r, q = Math.hypot(x - f.x, z - f.z) / r * (0.86 + 0.28 * noise(x / 18, z / 18, this.seed + 6)); if (q < 1) h += f.h * (1 - smooth(0, 1, q)); }
-      else if (f.kind === 'ridge') { const [a, b] = local(f, x, z), l = f.l / 2, w = f.w / 2, q = Math.hypot(Math.max(0, Math.abs(a) - l + w) / w, (b + (noise(a / 30, 3, this.seed) - 0.5) * w * 0.7) / w); if (q < 1) h += f.h * (0.75 + 0.25 * noise(x / 22, z / 22, this.seed)) * (1 - smooth(0, 1, q)); }
-      else if (f.kind === 'mountain') { const q = Math.hypot(x - f.x, z - f.z) / f.r + (noise(x / 40, z / 40, this.seed + 4) - 0.5) * 0.22; if (q < 1) h = Math.max(h, h * 0.4 + f.h * Math.max(0, (1 - q) ** 1.25 * (0.72 + 0.5 * ridged(x / 70, z / 70, this.seed + 7)))); }
+    let h = this.lie(x, z, D, oct);
+    const raises = this.raises;
+    for (let idx = 0; idx < raises.length; idx++) {
+      const f = raises[idx];
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (f.kind === 'hill') { const dx = x - f.x, dz = z - f.z, q = Math.sqrt(dx * dx + dz * dz) / f.r * (0.86 + 0.28 * noise(x / 18, z / 18, this.seed + 6)); if (q < 1) h += f.h * (1 - smooth(0, 1, q)); }
+      else if (f.kind === 'ridge') { const a = localX(f, x, z), b = localZ(f, x, z), l = f.l / 2, w = f.w / 2, u = Math.max(0, Math.abs(a) - l + w) / w, v = (b + (noise(a / 30, 3, this.seed) - 0.5) * w * 0.7) / w, q = Math.sqrt(u * u + v * v); if (q < 1) h += f.h * (0.75 + 0.25 * noise(x / 22, z / 22, this.seed)) * (1 - smooth(0, 1, q)); }
+      else if (f.kind === 'mountain') { const dx = x - f.x, dz = z - f.z, q = Math.sqrt(dx * dx + dz * dz) / f.r + (noise(x / 40, z / 40, this.seed + 4) - 0.5) * 0.22; if (q < 1) h = Math.max(h, h * 0.4 + f.h * Math.max(0, (1 - q) ** 1.25 * (0.72 + 0.5 * ridged(x / 70, z / 70, this.seed + 7)))); }
       else if (f.kind === 'mesa') {
-        const [a, b] = local(f, x, z), q = Math.min(f.w / 2 - Math.abs(a), f.d / 2 - Math.abs(b)) + (noise(x / 13, z / 13, this.seed + 8) - 0.5) * 12, H = f.h;
+        const a = localX(f, x, z), b = localZ(f, x, z), q = Math.min(f.w / 2 - Math.abs(a), f.d / 2 - Math.abs(b)) + (noise(x / 13, z / 13, this.seed + 8) - 0.5) * 12, H = f.h;
         if (q > -6) h = Math.max(h, H * (0.34 * smooth(-6, 2, q) + 0.46 * smooth(3, 6, q) + 0.2 * smooth(12, 15, q)));
       }
     }
-    if (h > 0) h *= smooth(3, 24, D); else h *= smooth(3, 14, D);
-    const low = this.ground.water;
-    for (const f of this.features) {
-      if (Math.abs(x - f.x) > f.reach || Math.abs(z - f.z) > f.reach) continue;
-      if (f.kind === 'river' && this.ground.base === 'city') { if (offLine(f.course, x, z) < f.w / 2) h = Math.min(h, low - 1.6); }
+    if (h > 0) h *= smooth(3, 24, D); else if (h < 0) h *= smooth(3, 14, D);
+    const low = this.ground.water, carves = this.carves;
+    for (let idx = 0; idx < carves.length; idx++) {
+      const f = carves[idx];
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (f.kind === 'river' && this.ground.base === 'city') { if (offLineSegs(f.segs!, x, z) < f.w / 2) h = Math.min(h, low - 1.6); }
       else if (f.kind === 'river') {
         // As the creek pieces cut theirs, so one runs on into the other at the fence.
-        const q = offLine(f.course, x, z) + (D > 10 ? (noise(x / 11, z / 11, this.seed) - 0.5) * 5 * smooth(10, 40, D) : 0), w = f.w / 2;
+        const q = offLineSegs(f.segs!, x, z) + (D > 10 ? (noise(x / 11, z / 11, this.seed) - 0.5) * 5 * smooth(10, 40, D) : 0), w = f.w / 2;
         if (low < -2) { if (q < w + 26) h = Math.min(h, q < w ? low - 1.6 : low - 1 + Math.max(0, q - w) * 0.35 + smooth(w + 3, w + 5, q) * 5 + smooth(w + 9, w + 11, q) * 5 + smooth(w + 17, w + 26, q) * 30); }
         else if (q < w + 0.5) h = Math.min(h, -Math.min(low === -0.6 ? 1.8 : 4, 0.1 + (w + 0.5 - q) * 0.4));
-        else h = Math.min(h, Math.max(0, (q - w - 3) * 0.32) + 40 * smooth(w + 30, w + 60, q) + (q > w + 59 ? 999 : 0));
+        else if (q < w + 60) h = Math.min(h, Math.max(0, (q - w - 3) * 0.32) + 40 * smooth(w + 30, w + 60, q));
       } else if (f.kind === 'lake') {
-        const [a, b] = local(f, x, z), q = (Math.hypot(a / f.w, b / f.d) * 2 - 1) * Math.min(f.w, f.d) / 2 + (noise(x / 14, z / 14, this.seed + 1) - 0.5) * 9;
+        const a = localX(f, x, z), b = localZ(f, x, z), ax = a / f.w, bz = b / f.d, q = (Math.sqrt(ax * ax + bz * bz) * 2 - 1) * Math.min(f.w, f.d) / 2 + (noise(x / 14, z / 14, this.seed + 1) - 0.5) * 9;
         if (q < 0) h = Math.min(h, low - 0.4 - Math.min(4, -q * 0.3)); else if (q < 50) h = Math.min(h, low + 0.6 + Math.max(0, q - 3) * 0.3 + 30 * smooth(28, 50, q));
       }
     }
     return h;
   }
   /** How high the land is. */
-  height(x: number, z: number): number {
-    let h = this.smooth(x, z);
-    for (const p of this.pads) { const q = Math.hypot(x - p.x, z - p.z); if (q < p.r + 12 && this.out(x, z) > 2) h = lerp(p.y, h, smooth(p.r, p.r + 12, q)); }
+  height(x: number, z: number, oct = 4): number {
+    let h = this.smooth(x, z, oct);
+    if (x >= this.padX0 && x <= this.padX1 && z >= this.padZ0 && z <= this.padZ1 && this.out(x, z) > 2) {
+      const pads = this.pads;
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i], dx = x - p.x, dz = z - p.z;
+        if (Math.abs(dx) < p.rPad && Math.abs(dz) < p.rPad) {
+          const q2 = dx * dx + dz * dz;
+          if (q2 < p.rPad * p.rPad) h = lerp(p.y, h, smooth(p.r, p.rPad, Math.sqrt(q2)));
+        }
+      }
+    }
     return h;
   }
   /** Blocks of a size, in steps of their own. */
-  block(x: number, z: number, s: number) { const step = s < 2 ? 0.5 : s < 8 ? 1 : s < 16 ? 2 : 4; return Math.round(this.height(x, z) / step - (s < 2 ? 0 : 0.05)) * step + 0; }
+  block(x: number, z: number, s: number, oct = 4) { const step = s < 2 ? 0.5 : s < 8 ? 1 : s < 16 ? 2 : 4; return Math.round(this.height(x, z, oct) / step - (s < 2 ? 0 : 0.05)) * step + 0; }
+  readonly maxForestThick: number;
+  /** Zero-allocation tree placement query: returns false if blocked, or sets `treeOut` with wood info. */
+  treeOut: { kind: Tree | null; thick: number } = { kind: null, thick: 0 };
+  canTree(x: number, z: number, D: number, roll: number, grows: number): boolean {
+    let woodKind: Tree | null = null, woodThick = 0;
+    const list = this.surfaceOn;
+    for (let idx = 0; idx < list.length; idx++) {
+      const f = list[idx];
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (f.kind === 'road') {
+        if (offLineSegs(f.segs!, x, z) < f.w / 2 + 3) return false;
+      } else if (f.kind === 'river') {
+        if (offLineSegs(f.segs!, x, z) < f.w / 2 + 4) return false;
+      } else if (f.kind === 'towers') {
+        const a = localX(f, x, z), b = localZ(f, x, z);
+        if (Math.abs(a) < f.w / 2 + 2 && Math.abs(b) < f.d / 2 + 2) return false;
+      } else if (f.kind === 'crops') {
+        const a = localX(f, x, z), b = localZ(f, x, z);
+        if (Math.abs(a) < f.w / 2 + 1.5 && Math.abs(b) < f.d / 2 + 1.5) return false;
+      } else if (f.kind === 'forest') {
+        const a = localX(f, x, z), b = localZ(f, x, z), ax = a / f.w, bz = b / f.d, q = Math.sqrt(ax * ax + bz * bz) * 2 + (noise(x / 16, z / 16, this.seed + 2) - 0.5) * 0.5;
+        if (q < 1) { woodKind = f.tree; woodThick = f.thick * (1.15 - q * q * 0.5); }
+      }
+    }
+    if (roll > (woodKind ? woodThick : grows)) return false;
+    if (x >= this.padX0 && x <= this.padX1 && z >= this.padZ0 && z <= this.padZ1) {
+      const pads = this.pads;
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i], dx = x - p.x, dz = z - p.z;
+        if (dx * dx + dz * dz < p.rKeep * p.rKeep) return false;
+      }
+    }
+    this.treeOut.kind = woodKind;
+    this.treeOut.thick = woodThick;
+    return D >= 7;
+  }
   /** What lies on the land there: the width of a road, crops, a wood. */
   on(x: number, z: number) {
     let road: string | null = null, crop: string | null = null, wood: { kind: Tree; thick: number } | null = null, keep = false;
-    for (const f of this.features) {
-      if (Math.abs(x - f.x) > f.reach || Math.abs(z - f.z) > f.reach) continue;
-      if (f.kind === 'road') { if (offLine(f.course, x, z) < f.w / 2 + (this.out(x, z) > 20 ? 0.5 : 0)) { road = f.c; keep = true; } else if (offLine(f.course, x, z) < f.w / 2 + 3) keep = true; }
-      else if (f.kind === 'river') { if (offLine(f.course, x, z) < f.w / 2 + 4) keep = true; }
-      else if (f.kind === 'towers') { const [a, b] = local(f, x, z); if (Math.abs(a) < f.w / 2 + 2 && Math.abs(b) < f.d / 2 + 2) keep = true; }
-      else if (f.kind === 'crops') { const [a, b] = local(f, x, z); if (Math.abs(a) < f.w / 2 + 1.5 && Math.abs(b) < f.d / 2 + 1.5) keep = true; if (Math.abs(a) < f.w / 2 && Math.abs(b) < f.d / 2) crop = CROPS[f.crop][Math.floor(b / 4) & 1]; }
-      else if (f.kind === 'forest') { const [a, b] = local(f, x, z), q = Math.hypot(a / f.w, b / f.d) * 2 + (noise(x / 16, z / 16, this.seed + 2) - 0.5) * 0.5; if (q < 1) wood = { kind: f.tree, thick: f.thick * (1.15 - q * q * 0.5) }; }
+    const list = this.surfaceOn;
+    for (let idx = 0; idx < list.length; idx++) {
+      const f = list[idx];
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (f.kind === 'road') {
+        const d = offLineSegs(f.segs!, x, z);
+        if (d < f.w / 2 + (this.out(x, z) > 20 ? 0.5 : 0)) { road = f.c; keep = true; } else if (d < f.w / 2 + 3) keep = true;
+      }
+      else if (f.kind === 'river') { if (offLineSegs(f.segs!, x, z) < f.w / 2 + 4) keep = true; }
+      else if (f.kind === 'towers') { const a = localX(f, x, z), b = localZ(f, x, z); if (Math.abs(a) < f.w / 2 + 2 && Math.abs(b) < f.d / 2 + 2) keep = true; }
+      else if (f.kind === 'crops') { const a = localX(f, x, z), b = localZ(f, x, z); if (Math.abs(a) < f.w / 2 + 1.5 && Math.abs(b) < f.d / 2 + 1.5) keep = true; if (Math.abs(a) < f.w / 2 && Math.abs(b) < f.d / 2) crop = CROPS[f.crop][Math.floor(b / 4) & 1]; }
+      else if (f.kind === 'forest') { const a = localX(f, x, z), b = localZ(f, x, z), ax = a / f.w, bz = b / f.d, q = Math.sqrt(ax * ax + bz * bz) * 2 + (noise(x / 16, z / 16, this.seed + 2) - 0.5) * 0.5; if (q < 1) wood = { kind: f.tree, thick: f.thick * (1.15 - q * q * 0.5) }; }
     }
-    if (this.pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 2)) keep = true;
+    if (!keep && x >= this.padX0 && x <= this.padX1 && z >= this.padZ0 && z <= this.padZ1) {
+      const pads = this.pads;
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i], dx = x - p.x, dz = z - p.z;
+        if (dx * dx + dz * dz < p.rKeep * p.rKeep) { keep = true; break; }
+      }
+    }
     return { road, crop, wood, keep };
+  }
+  /** Fast check for whether a road crosses (x, z) — avoids checking forests, rivers, crops and pads over water. */
+  hasRoad(x: number, z: number) {
+    const list = this.roadCrops;
+    for (let idx = 0; idx < list.length; idx++) {
+      const f = list[idx];
+      if (f.kind !== 'road' || x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (offLineSegs(f.segs!, x, z) < f.w / 2 + (this.out(x, z) > 20 ? 0.5 : 0)) return true;
+    }
+    return false;
+  }
+  /** Fast road/crop check for `top()` without scanning rivers, forests, towers or pads. */
+  private roadOrCrop(x: number, z: number, D: number, h: number): readonly number[] | null {
+    const list = this.roadCrops, water = this.ground.water;
+    if (!list.length || h <= water) return null;
+    let road: readonly number[] | null = null, crop: readonly number[] | null = null;
+    for (let idx = 0; idx < list.length; idx++) {
+      const f = list[idx];
+      if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue;
+      if (f.kind === 'road') {
+        if (offLineSegs(f.segs!, x, z) < f.w / 2 + (D > 20 ? 0.5 : 0)) road = f.roadRgb!;
+      } else if (f.kind === 'crops' && h > water + 0.5) {
+        const a = localX(f, x, z), b = localZ(f, x, z);
+        if (Math.abs(a) < f.w / 2 && Math.abs(b) < f.d / 2) crop = f.cropRgb![Math.floor(b / 4) & 1];
+      }
+    }
+    return road ?? crop;
+  }
+  /** Zero-allocation colour lookup for the top of a block (writes linear RGB into `out`). */
+  topInto(x: number, z: number, h: number, drop: number, slope: number, out: number[], coarse = false) {
+    const g = this.ground, b = g.base, D = this.out(x, z);
+    const over = this.roadOrCrop(x, z, D, h);
+    if (over) { out[0] = over[0]; out[1] = over[1]; out[2] = over[2]; return; }
+    let r = this.floorRgb[0], gr = this.floorRgb[1], bl = this.floorRgb[2], grass = true;
+    const fine = hash(Math.floor(x / 4), Math.floor(z / 4), 7);
+    if (h <= g.water + (b === 'coast' ? 2.3 : 0.4)) { r = this.shoreRgb[0]; gr = this.shoreRgb[1]; bl = this.shoreRgb[2]; grass = false; }
+    else if (b === 'canyon') {
+      if (h > 3) {
+        grass = false;
+        const st = STRATA_RGB[Math.floor(h / 3) % 6];
+        r = (st[0] + CANYON_TINT[0]) * 0.5; gr = (st[1] + CANYON_TINT[1]) * 0.5; bl = (st[2] + CANYON_TINT[2]) * 0.5;
+      }
+    } else {
+      const bare = b === 'alpine' ? 46 : 66, snow = b === 'alpine' ? 66 : 92;
+      if (h > bare - 17 || (slope > 1.15 && drop > 3)) {
+        const ragged = h > bare - 17 ? (coarse ? (noise(x / 34, z / 34, this.seed + 20) - 0.5) * 34 : (fbm(x / 34, z / 34, this.seed + 20, 3) - 0.5) * 34) : -20;
+        if (b !== 'coast' && h + ragged > snow && slope < 2.2 + (h - snow) / 40) {
+          grass = false;
+          r = SNOW_A[0] + (SNOW_B[0] - SNOW_A[0]) * fine; gr = SNOW_A[1] + (SNOW_B[1] - SNOW_A[1]) * fine; bl = SNOW_A[2] + (SNOW_B[2] - SNOW_A[2]) * fine;
+        } else if (h + ragged > bare || (slope > 1.15 && drop > 3)) {
+          grass = false;
+          const rk = this.rockRgb, r2 = this.rock2Rgb;
+          r = rk[0] + (r2[0] - rk[0]) * fine; gr = rk[1] + (r2[1] - rk[1]) * fine; bl = rk[2] + (r2[2] - rk[2]) * fine;
+        }
+      }
+    }
+    const near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
+    if (near) {
+      const ck = this.checkerRgb;
+      r += (ck[0] - r) * near; gr += (ck[1] - gr) * near; bl += (ck[2] - bl) * near;
+    }
+    if (!grass) {
+      const f = 0.96 + 0.08 * fine;
+      r *= f; gr *= f; bl *= f;
+    }
+    out[0] = r; out[1] = gr; out[2] = bl;
   }
   /** The colour of the top of a block, and of its side. */
   top(x: number, z: number, h: number, drop: number, slope: number): readonly number[] {
-    const g = this.ground, b = this.ground.base, D = this.out(x, z), n = fbm(x / 34, z / 34, this.seed + 20, 3), fine = hash(Math.floor(x / 4), Math.floor(z / 4), 7), { road, crop } = this.on(x, z);
-    if (road && h > g.water) return rgb(road);
-    if (crop && h > g.water + 0.5) return rgb(crop);
-    // All grass, in the field, up its hills and beyond the fence, is one flat green; only rock, snow and shore vary.
-    let c: readonly number[] = rgb(g.floor ?? C.grass), grass = true;
-    if (h <= g.water + (b === 'coast' ? 2.3 : 0.4)) { c = rgb(g.shore); grass = false; }
-    else if (b === 'canyon') { if (h > 3) { grass = false; c = mixed(rgb(STRATA[Math.floor(h / 3) % 6]), rgb('#e0ab74'), 0.5); } }
-    else {
-      const bare = b === 'alpine' ? 46 : 66, snow = b === 'alpine' ? 66 : 92, ragged = (n - 0.5) * 34;
-      if (b !== 'coast' && h + ragged > snow && slope < 2.2 + (h - snow) / 40) grass = false, c = mixed(rgb('#f2f7ff'), rgb('#dfe9f6'), fine);
-      else if (h + ragged > bare || slope > 1.15 && drop > 3) grass = false, c = mixed(rgb(g.rock), rgb(g.rock2), fine);
+    const out = [0, 0, 0];
+    this.topInto(x, z, h, drop, slope, out, false);
+    return out;
+  }
+  /** Zero-allocation side colour lookup (writes linear RGB into `out`). */
+  sideInto(y: number, tr: number, tg: number, tb: number, drop: number, s: number, x: number, z: number, out: number[]) {
+    if (this.ground.base === 'canyon') {
+      const st = STRATA_RGB[((Math.floor((y + 60 + noise(x / 50, z / 50, 3) * 3) / 3)) % 6 + 6) % 6];
+      out[0] = st[0]; out[1] = st[1]; out[2] = st[2]; return;
     }
-    // Continue the field's grass or paving a little way past the fence.
-    const near = h > g.water + 0.4 && h < 6 ? 1 - smooth(6, 34, D) : 0;
-    if (near) c = mixed(c, groundColour(this.checker[0], this.checker), near);
-    if (grass) return c;
-    const f = 0.96 + 0.08 * fine;
-    return [c[0] * f, c[1] * f, c[2] * f];
+    if (tr > 0.7 && tb > 0.85) { out[0] = tr * 0.86; out[1] = tg * 0.9; out[2] = tb * 0.95; return; }
+    if (drop > (s < 4 ? 2.1 : s < 8 ? 3.1 : s < 16 ? 7 : 13)) {
+      const f = hash(Math.floor(x / s), Math.floor(y / 3), 3), rk = this.rockRgb, r2 = this.rock2Rgb;
+      out[0] = rk[0] + (r2[0] - rk[0]) * f; out[1] = rk[1] + (r2[1] - rk[1]) * f; out[2] = rk[2] + (r2[2] - rk[2]) * f; return;
+    }
+    out[0] = tr * 0.84; out[1] = tg * 0.84; out[2] = tb * 0.84;
   }
   side(y: number, top: readonly number[], drop: number, s: number, x: number, z: number): readonly number[] {
-    const g = this.ground;
-    if (this.ground.base === 'canyon') return rgb(STRATA[((Math.floor((y + 60 + noise(x / 50, z / 50, 3) * 3) / 3)) % 6 + 6) % 6]);
-    // Snow lies over the edges too.
-    if (top[0] > 0.7 && top[2] > 0.85) return [top[0] * 0.86, top[1] * 0.9, top[2] * 0.95];
-    if (drop > (s < 4 ? 2.1 : s < 8 ? 3.1 : s < 16 ? 7 : 13)) return mixed(rgb(g.rock), rgb(g.rock2), hash(Math.floor(x / s), Math.floor(y / 3), 3));
-    return [top[0] * 0.84, top[1] * 0.84, top[2] * 0.84];
+    const out = [0, 0, 0];
+    this.sideInto(y, top[0], top[1], top[2], drop, s, x, z, out);
+    return out;
   }
   get wild() { return { kind: this.ground.wild, thick: this.ground.thick }; }
 }
@@ -490,44 +726,72 @@ export function countryOf(w: World): Country | null {
   return c;
 }
 class Mesh {
-  n = 0; cap = 1 << 12;
+  n = 0; cap = 512;
   pos = new Float32Array(this.cap * 3); nor = new Int8Array(this.cap * 4); col = new Uint16Array(this.cap * 4); light = new Uint8Array(this.cap * 4);
-  idx: number[] = [];
-  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly number[], a: number, glow = false) {
-    if (this.n === this.cap) { this.cap *= 2; const g = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(o: T, n: T) => { n.set(o as never); return n; }; this.pos = g(this.pos, new Float32Array(this.cap * 3)); this.nor = g(this.nor, new Int8Array(this.cap * 4)); this.col = g(this.col, new Uint16Array(this.cap * 4)); this.light = g(this.light, new Uint8Array(this.cap * 4)); }
-    const n = this.n++;
-    this.pos[n * 3] = x; this.pos[n * 3 + 1] = y; this.pos[n * 3 + 2] = z;
-    this.nor[n * 4] = nx * 127; this.nor[n * 4 + 1] = ny * 127; this.nor[n * 4 + 2] = nz * 127;
-    for (let i = 0; i < 3; i++) this.col[n * 4 + i] = Math.min(1, c[i]) * 65535;
-    this.col[n * 4 + 3] = 65535; this.light[n * 4 + 3] = glow ? 0 : a * 255;
-    if (glow) this.light[n * 4] = this.light[n * 4 + 1] = this.light[n * 4 + 2] = 204;
+  in = 0; icap = 1024; idx = new Uint32Array(this.icap);
+  private grow() {
+    this.cap *= 2;
+    const g = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(o: T, n: T) => { n.set(o as never); return n; };
+    this.pos = g(this.pos, new Float32Array(this.cap * 3)); this.nor = g(this.nor, new Int8Array(this.cap * 4));
+    this.col = g(this.col, new Uint16Array(this.cap * 4)); this.light = g(this.light, new Uint8Array(this.cap * 4));
   }
-  quad(f: number, p: number[], c: readonly number[], l: number[], glow = false) {
-    const a = this.n, nx = f === 0 ? 1 : f === 1 ? -1 : 0, ny = f === 2 ? 1 : 0, nz = f === 4 ? 1 : f === 5 ? -1 : 0;
-    for (let i = 0; i < 4; i++) this.vert(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], nx, ny, nz, c, l[i], glow);
-    if (l[0] + l[2] >= l[1] + l[3]) this.idx.push(a, a + 1, a + 2, a, a + 2, a + 3); else this.idx.push(a + 1, a + 2, a + 3, a + 1, a + 3, a);
+  private growIdx() {
+    this.icap *= 2;
+    const next = new Uint32Array(this.icap); next.set(this.idx); this.idx = next;
+  }
+  quad(f: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, x3: number, y3: number, z3: number, c: readonly number[], l0: number, l1: number, l2: number, l3: number, glow = false) {
+    if (this.n + 4 > this.cap) this.grow();
+    if (this.in + 6 > this.icap) this.growIdx();
+    const a = this.n;
+    this.n = a + 4;
+    const nx = f === 0 ? 127 : f === 1 ? -127 : 0, ny = f === 2 ? 127 : f === 3 ? -127 : 0, nz = f === 4 ? 127 : f === 5 ? -127 : 0;
+    const cr = (c[0] > 1 ? 1 : c[0]) * 65535, cg = (c[1] > 1 ? 1 : c[1]) * 65535, cb = (c[2] > 1 ? 1 : c[2]) * 65535;
+    const pos = this.pos, nor = this.nor, col = this.col, light = this.light;
+    const p = a * 3, o = a * 4;
+    pos[p] = x0; pos[p + 1] = y0; pos[p + 2] = z0;
+    pos[p + 3] = x1; pos[p + 4] = y1; pos[p + 5] = z1;
+    pos[p + 6] = x2; pos[p + 7] = y2; pos[p + 8] = z2;
+    pos[p + 9] = x3; pos[p + 10] = y3; pos[p + 11] = z3;
+    for (let i = 0; i < 16; i += 4) {
+      nor[o + i] = nx; nor[o + i + 1] = ny; nor[o + i + 2] = nz;
+      col[o + i] = cr; col[o + i + 1] = cg; col[o + i + 2] = cb; col[o + i + 3] = 65535;
+    }
+    if (glow) {
+      for (let i = 0; i < 16; i += 4) { light[o + i] = light[o + i + 1] = light[o + i + 2] = 204; light[o + i + 3] = 0; }
+    } else {
+      light[o + 3] = l0 * 255; light[o + 7] = l1 * 255; light[o + 11] = l2 * 255; light[o + 15] = l3 * 255;
+    }
+    const idx = this.idx, k = this.in;
+    this.in = k + 6;
+    if (l0 + l2 >= l1 + l3) { idx[k] = a; idx[k + 1] = a + 1; idx[k + 2] = a + 2; idx[k + 3] = a; idx[k + 4] = a + 2; idx[k + 5] = a + 3; }
+    else { idx[k] = a + 1; idx[k + 1] = a + 2; idx[k + 2] = a + 3; idx[k + 3] = a + 1; idx[k + 4] = a + 3; idx[k + 5] = a; }
   }
   /** A side of a block facing `f`, along the edge at `at` from u to u + s. */
   wall(f: number, at: number, u: number, s: number, y0: number, y1: number, c: readonly number[], lo: number, hi: number, glow = false) {
     const v = u + s;
-    if (f === 0) this.quad(f, [at, y0, v, at, y0, u, at, y1, u, at, y1, v], c, [lo, lo, hi, hi], glow);
-    else if (f === 1) this.quad(f, [at, y0, u, at, y0, v, at, y1, v, at, y1, u], c, [lo, lo, hi, hi], glow);
-    else if (f === 4) this.quad(f, [u, y0, at, v, y0, at, v, y1, at, u, y1, at], c, [lo, lo, hi, hi], glow);
-    else this.quad(f, [v, y0, at, u, y0, at, u, y1, at, v, y1, at], c, [lo, lo, hi, hi], glow);
+    if (f === 0) this.quad(f, at, y0, v, at, y0, u, at, y1, u, at, y1, v, c, lo, lo, hi, hi, glow);
+    else if (f === 1) this.quad(f, at, y0, u, at, y0, v, at, y1, v, at, y1, u, c, lo, lo, hi, hi, glow);
+    else if (f === 4) this.quad(f, u, y0, at, v, y0, at, v, y1, at, u, y1, at, c, lo, lo, hi, hi, glow);
+    else this.quad(f, v, y0, at, u, y0, at, u, y1, at, v, y1, at, c, lo, lo, hi, hi, glow);
   }
   box(w: number, h: number, d: number, c: readonly number[], x: number, y: number, z: number, under: boolean, glow = false, bound = Infinity) {
-    const a = x - w / 2, b = x + w / 2, p = z - d / 2, q = z + d / 2, t = y + h, l = [1, 1, 1, 1];
-    this.quad(2, [a, t, p, a, t, q, b, t, q, b, t, p], c, l, glow);
+    const a = x - w / 2, b = x + w / 2, p = z - d / 2, q = z + d / 2, t = y + h;
+    this.quad(2, a, t, p, a, t, q, b, t, q, b, t, p, c, 1, 1, 1, 1, glow);
     if (b <= bound) this.wall(0, b, p, d, y, t, c, 0.82, 1, glow);
     if (a >= -bound) this.wall(1, a, p, d, y, t, c, 0.82, 1, glow);
     if (q <= bound) this.wall(4, q, a, w, y, t, c, 0.82, 1, glow);
     if (p >= -bound) this.wall(5, p, a, w, y, t, c, 0.82, 1, glow);
-    if (under) { const i = this.n; for (const [X, Z] of [[a, p], [b, p], [b, q], [a, q]]) this.vert(X, y, Z, 0, -1, 0, c, 0.6); this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+    if (under) this.quad(3, a, y, p, b, y, p, b, y, q, a, y, q, c, 0.6, 0.6, 0.6, 0.6, false);
   }
-  done(): Baked { const n = this.n; return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), light: this.light.slice(0, n * 4), idx: new Uint32Array(this.idx) }; }
+  done(): Baked {
+    const n = this.n;
+    if (n * 5 < this.cap * 2) return { pos: this.pos.slice(0, n * 3), nor: this.nor.slice(0, n * 4), col: this.col.slice(0, n * 4), light: this.light.slice(0, n * 4), idx: this.idx.slice(0, this.in) };
+    return { pos: this.pos.subarray(0, n * 3), nor: this.nor.subarray(0, n * 4), col: this.col.subarray(0, n * 4), light: this.light.subarray(0, n * 4), idx: this.idx.subarray(0, this.in) };
+  }
 }
 /** How far round the field each size of block goes, beyond the one before. */
 const RINGS: [size: number, more: number][] = [[2, 48], [4, 112], [8, 256], [16, 512]];
+const FAST_RINGS: [size: number, more: number][] = [[2, 32], [4, 64], [8, 160], [16, 384]];
 const EDGE = 2400;
 
 /** Yields how far along it is, 0 to 1. The last few are kept, so a map played again costs nothing. When `bound` is finite, faces strictly facing away from the playable camera reach are culled and distant rings merge more aggressively. */
@@ -539,126 +803,209 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   if (had) return had.vista;
   const hw = w.w / 2, hd = w.d / 2, low = c.ground.water, parts = Array.from({ length: 24 }, () => new Mesh()), treeParts = fast ? Array.from({ length: 8 }, () => new Mesh()) : null, wp: number[] = [], wi: number[] = [];
   // Three concentric rings of eight directional wedges so what is behind you, or beyond map shadow reach (48 m), is culled or shaded cleanly.
-  const wedgeOf = (x: number, z: number) => Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4) % 8;
+  const wedgeOf = (x: number, z: number) => {
+    const ax = x < 0 ? -x : x, az = z < 0 ? -z : z;
+    if (z < 0) return x < 0 ? (ax > az ? 0 : 1) : (az > ax ? 2 : 3);
+    return x >= 0 ? (ax > az ? 4 : 5) : (az > ax ? 6 : 7);
+  };
   const partIdxAt = (x: number, z: number) => { const D = c.out(x, z); return wedgeOf(x, z) + (D < 48 ? 0 : D < 190 ? 8 : 16); };
   const meshAt = (x: number, z: number) => parts[partIdxAt(x, z)];
   const pool = (x0: number, z0: number, x1: number, z1: number) => { const n = wp.length / 3; wp.push(x0, low, z0, x0, low, z1, x1, low, z1, x1, low, z0); wi.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   const sun = Math.hypot(w.sun[0], w.sun[2]), sx = w.sun[0] / sun, sz = w.sun[2] / sun, up = w.sun[1] / sun;
-  // A coarse copy of the land, for shadows.
+  const ringList = fast ? FAST_RINGS : RINGS;
+  // A coarse copy of the land, for shadows (and in fast mode aligned with the outer 16 m ring so ring 16 reuses it directly).
+  const R0 = fast ? Math.ceil((hw + 4) / 4) * 4 : Math.ceil((hw + 4) / 16) * 16;
+  const Q0 = fast ? Math.ceil((hd + 4) / 4) * 4 : Math.ceil((hd + 4) / 16) * 16;
   let R = Math.ceil((hw + 4) / 16) * 16, Q = Math.ceil((hd + 4) / 16) * 16;
-  const G = 8, span = RINGS.reduce((s, r) => s + r[1], 0), gx = R + span, gz = Q + span, gw = Math.ceil(gx * 2 / G) + 1, gd = Math.ceil(gz * 2 / G) + 1, coarse = new Float32Array(gw * gd);
-  for (let k = 0; k < gd; k++) { for (let i = 0; i < gw; i++) coarse[k * gw + i] = c.height(i * G - gx, k * G - gz); if (k % 8 === 7) yield k / gd * 0.25; }
-  const rough = (x: number, z: number) => { const i = Math.round((x + gx) / G), k = Math.round((z + gz) / G); return i < 0 || k < 0 || i >= gw || k >= gd ? -99 : coarse[k * gw + i]; };
-  const shadow = (x: number, y: number, z: number) => { for (let t = 10; t < 130; t += t < 40 ? 8 : 18) if (rough(x + sx * t, z + sz * t) > y + up * t + 1) return 0.62; return 1; };
-  const colClose = (a: readonly number[], b: readonly number[], tol = 0.01) => Math.abs(a[0] - b[0]) <= tol && Math.abs(a[1] - b[1]) <= tol && Math.abs(a[2] - b[2]) <= tol;
-  /** One ring of blocks, outside one rectangle and inside another. */
-  const ring = function* (s: number, ix: number, iz: number, ox: number, oz: number, from: number, to: number): Generator<number, void> {
+  const G = fast ? 16 : 8, invG = 1 / G, span = ringList.reduce((s, r) => s + r[1], 0), gx = R + span, gz = Q + span;
+  const gw = Math.ceil(gx * 2 / G) + 2, gd = Math.ceil(gz * 2 / G) + 2, coarse = new Float32Array(gw * gd);
+  const cOffX = fast ? gx + 8 : gx, cOffZ = fast ? gz + 8 : gz;
+  let maxCoarseH = -99;
+  const coarseOct = fast ? 2 : 4;
+  const fillCoarse = () => {
+    for (let k = 0; k < gd; k++) {
+      const z = k * G - cOffZ, row = k * gw;
+      for (let i = 0; i < gw; i++) {
+        const hv = c.height(i * G - cOffX, z, coarseOct);
+        coarse[row + i] = hv;
+        if (hv > maxCoarseH) maxCoarseH = hv;
+      }
+    }
+  };
+  fillCoarse();
+  yield 0.25;
+  const rough = (x: number, z: number) => {
+    const i = Math.round((x + cOffX) * invG), k = Math.round((z + cOffZ) * invG);
+    return i < 0 || k < 0 || i >= gw || k >= gd ? -99 : coarse[k * gw + i];
+  };
+  const noShadow = land === 'city' || maxCoarseH < low + 2;
+  const shadow = (x: number, y: number, z: number) => {
+    if (noShadow || y + 10 * up + 1 > maxCoarseH) return 1;
+    for (let t = 10; t < 130; t += t < 40 ? 8 : 18) if (rough(x + sx * t, z + sz * t) > y + up * t + 1) return 0.62;
+    return 1;
+  };
+  const rgbTmp: [number, number, number] = [0, 0, 0];
+  const topTmp: [number, number, number] = [0, 0, 0];
+  const sideTmp: [number, number, number] = [0, 0, 0];
+  /** One ring of blocks, outside one rectangle and inside another (plain non-generator loop for full JIT speed). */
+  const runRing = (s: number, ix: number, iz: number, ox: number, oz: number) => {
     const nx = Math.round(ox * 2 / s), nz = Math.round(oz * 2 / s), W = nx + 2, h = new Float32Array(W * (nz + 2));
-    const skip = (x: number, z: number) => Math.abs(x) < ix && Math.abs(z) < iz;
-    for (let k = -1; k <= nz; k++) { for (let i = -1; i <= nx; i++) { const x = (i + 0.5) * s - ox, z = (k + 0.5) * s - oz; h[(k + 1) * W + i + 1] = Math.abs(x) < ix - s && Math.abs(z) < iz - s ? 0 : s === 1 && skip(x, z) ? w.terrain.h[Math.floor(z + hd) * w.w + Math.floor(x + hw)] ?? 0 : c.block(x, z, s); } if (k % 8 === 7) yield lerp(from, to, k / nz * 0.5); }
+    const ixCut = ix - s, izCut = iz - s;
+    const oct = fast ? (s >= 4 ? 2 : s >= 2 ? 3 : 4) : 4;
+    const coarseTop = fast && s >= 8;
+    const reuseCoarse = fast && s === 16 && ox === gx && oz === gz;
+    const wTerr = w.terrain.h, wW = w.w;
+    for (let k = -1; k <= nz; k++) {
+      const z = (k + 0.5) * s - oz, inZ = Math.abs(z) < izCut, row = (k + 1) * W + 1;
+      if (reuseCoarse) {
+        const cRow = (k + 1) * gw;
+        for (let i = -1; i <= nx; i++) {
+          const x = (i + 0.5) * s - ox;
+          if (inZ && Math.abs(x) < ixCut) continue;
+          h[row + i] = Math.round(coarse[cRow + i + 1] * 0.25 - 0.05) * 4 + 0;
+        }
+      } else {
+        for (let i = -1; i <= nx; i++) {
+          const x = (i + 0.5) * s - ox;
+          if (inZ && Math.abs(x) < ixCut) continue;
+          h[row + i] = s === 1 && Math.abs(x) < ix && Math.abs(z) < iz ? wTerr[Math.floor(z + hd) * wW + Math.floor(x + hw)] ?? 0 : c.block(x, z, s, oct);
+        }
+      }
+    }
     const cells = nx * nz, thick = land === 'canyon' && !(fast && s >= 8) ? (s > 8 ? 6 : 3) : 9999;
     const wet = new Uint8Array(cells), dry = new Uint8Array(cells), partIds = new Uint8Array(cells);
     const aoCode = new Uint16Array(cells);
-    const topCol = new Array<readonly number[]>(cells);
-    type WallRun = { f: number; at: number; u0: number; u1: number; y0: number; y1: number; col: readonly number[]; lo: number; pi: number; next: number };
-    const flushRun = (r: WallRun | null) => { if (r) parts[r.pi].wall(r.f, r.at, r.u0, r.u1 - r.u0, r.y0, r.y1, r.col, r.lo, 1); };
-    const xRuns0: (WallRun | null)[] = new Array(nx).fill(null);
-    const xRuns1: (WallRun | null)[] = new Array(nx).fill(null);
+    const topR = new Float32Array(cells), topG = new Float32Array(cells), topB = new Float32Array(cells);
+    // Flat typed-array wall-run buffers (2 * nx slots for x-runs f=0/1, plus 2 slots at indices 2*nx and 2*nx+1 for z-runs f=4/5).
+    const rSlots = nx * 2 + 2, z4Slot = nx * 2, z5Slot = nx * 2 + 1;
+    const rActive = new Uint8Array(rSlots);
+    const rF = new Uint8Array(rSlots), rPi = new Uint8Array(rSlots);
+    const rNext = new Int32Array(rSlots);
+    const rAt = new Float32Array(rSlots), rU0 = new Float32Array(rSlots), rU1 = new Float32Array(rSlots);
+    const rY0 = new Float32Array(rSlots), rY1 = new Float32Array(rSlots), rLo = new Float32Array(rSlots);
+    const rR = new Float32Array(rSlots), rG = new Float32Array(rSlots), rB = new Float32Array(rSlots);
+    const flushSlot = (sl: number) => {
+      if (!rActive[sl]) return;
+      rActive[sl] = 0;
+      rgbTmp[0] = rR[sl]; rgbTmp[1] = rG[sl]; rgbTmp[2] = rB[sl];
+      parts[rPi[sl]].wall(rF[sl], rAt[sl], rU0[sl], rU1[sl] - rU0[sl], rY0[sl], rY1[sl], rgbTmp, rLo[sl], 1);
+    };
+    const wallTol = fast ? (s <= 2 ? 0.018 : s <= 4 ? 0.045 : 0.09) : (s <= 2 ? 0.014 : s <= 4 ? 0.022 : 0.032);
+    const maxY0Diff = Math.max(2, s * 0.5);
+    const invS = 1 / s;
+    const skipAo = fast && s >= 8;
+    const addWall = (sl: number, f: number, at: number, u: number, stepIdx: number, b: number, bx: number, bz: number, y: number, pi: number, x: number, z: number, shade: number) => {
+      if (fast && (f === 0 && at > bound || f === 1 && at < -bound || f === 4 && at > bound || f === 5 && at < -bound)) { flushSlot(sl); return; }
+      const inInner = Math.abs(bx) < ix && Math.abs(bz) < iz;
+      const seam = inInner || Math.abs(bx) > ox || Math.abs(bz) > oz;
+      let bottom = seam && !(s === 1 && inInner) ? (b < y ? b : y) - s * 1.5 - 2 : b;
+      if (b < low && low - 0.15 > bottom) bottom = low - 0.15;
+      if (bottom >= y - 1e-4) { flushSlot(sl); return; }
+      if (thick <= 99) {
+        flushSlot(sl);
+        const m = parts[pi];
+        for (let a = bottom; a < y - 1e-4;) {
+          const q = Math.min(y, (Math.floor(a / thick + 1e-6) + 1) * thick);
+          c.sideInto((a + q) * 0.5, topTmp[0], topTmp[1], topTmp[2], y - b, s, x, z, sideTmp);
+          rgbTmp[0] = sideTmp[0] * shade; rgbTmp[1] = sideTmp[1] * shade; rgbTmp[2] = sideTmp[2] * shade;
+          m.wall(f, at, u, s, a, q, rgbTmp, a === bottom && !seam ? 0.72 : 0.95, 1);
+          a = q;
+        }
+        return;
+      }
+      c.sideInto((bottom + y) * 0.5, topTmp[0], topTmp[1], topTmp[2], y - b, s, x, z, sideTmp);
+      const wr = sideTmp[0] * shade, wg = sideTmp[1] * shade, wb = sideTmp[2] * shade;
+      const lo = !seam ? 0.72 : 0.95;
+      if (rActive[sl] && rPi[sl] === pi && rNext[sl] === stepIdx && rY1[sl] === y && Math.abs(rY0[sl] - bottom) <= maxY0Diff && rLo[sl] === lo
+        && Math.abs(rR[sl] - wr) <= wallTol && Math.abs(rG[sl] - wg) <= wallTol && Math.abs(rB[sl] - wb) <= wallTol) {
+        rU1[sl] = u + s; rNext[sl] = stepIdx + 1;
+        if (bottom < rY0[sl]) rY0[sl] = bottom;
+        return;
+      }
+      flushSlot(sl);
+      rActive[sl] = 1; rF[sl] = f; rAt[sl] = at; rU0[sl] = u; rU1[sl] = u + s; rY0[sl] = bottom; rY1[sl] = y;
+      rR[sl] = wr; rG[sl] = wg; rB[sl] = wb; rLo[sl] = lo; rPi[sl] = pi; rNext[sl] = stepIdx + 1;
+    };
     for (let k = 0; k < nz; k++) {
-      let zRun4: WallRun | null = null, zRun5: WallRun | null = null;
+      const z0 = k * s - oz, z = z0 + s * 0.5;
+      const rowBase = k * nx, hRow = (k + 1) * W + 1;
       for (let i = 0; i < nx; i++) {
-        const x0 = i * s - ox, z0 = k * s - oz, x = x0 + s / 2, z = z0 + s / 2;
-        if (skip(x, z)) {
-          flushRun(zRun4); zRun4 = null; flushRun(zRun5); zRun5 = null;
-          flushRun(xRuns0[i]); xRuns0[i] = null; flushRun(xRuns1[i]); xRuns1[i] = null;
+        const x0 = i * s - ox, x = x0 + s * 0.5;
+        if (Math.abs(x) < ix && Math.abs(z) < iz) {
+          flushSlot(z4Slot); flushSlot(z5Slot); flushSlot(i); flushSlot(nx + i);
           continue;
         }
-        const idxCell = k * nx + i, j = (k + 1) * W + i + 1, y = h[j], pi = partIdxAt(x, z), m = parts[pi];
+        const idxCell = rowBase + i, j = hRow + i, y = h[j], pi = partIdxAt(x, z);
         if (y < low) {
           wet[idxCell] = 1;
-          flushRun(zRun4); zRun4 = null; flushRun(zRun5); zRun5 = null;
-          flushRun(xRuns0[i]); xRuns0[i] = null; flushRun(xRuns1[i]); xRuns1[i] = null;
-          // A road goes over water on planks.
-          if (s < 16) { const { road } = c.on(x, z); if (road) m.box(s, 0.5, s, rgb('#a9793f'), x, Math.max(0.1, low + 0.5), z, false); }
+          flushSlot(z4Slot); flushSlot(z5Slot); flushSlot(i); flushSlot(nx + i);
+          if (s < 16 && c.hasRoad(x, z)) parts[pi].box(s, 0.5, s, PLANK_RGB, x, Math.max(0.1, low + 0.5), z, false);
           continue;
         }
-        const near = (a: number) => (h[a] > y + 0.2 ? 1 : 0);
-        const e = h[j + 1], v = h[j - 1], so = h[j + W], n = h[j - W], steep = y - Math.min(e, v, so, n), shade = shadow(x, y, z);
-        const t = c.top(x, z, y, steep, steep / s);
-        const col = shade < 1 ? [t[0] * shade, t[1] * shade, t[2] * shade] : t;
-        const n0 = fast && s >= 8 ? 0 : Math.min(3, near(j - 1) + near(j - W) + near(j - W - 1));
-        const n1 = fast && s >= 8 ? 0 : Math.min(3, near(j - 1) + near(j + W) + near(j + W - 1));
-        const n2 = fast && s >= 8 ? 0 : Math.min(3, near(j + 1) + near(j + W) + near(j + W + 1));
-        const n3 = fast && s >= 8 ? 0 : Math.min(3, near(j + 1) + near(j - W) + near(j - W + 1));
-        dry[idxCell] = 1; partIds[idxCell] = pi; topCol[idxCell] = col;
-        aoCode[idxCell] = n0 | n1 << 2 | n2 << 4 | n3 << 6;
-        const addWall = (run: WallRun | null, f: number, at: number, u: number, stepIdx: number, b: number, bx: number, bz: number): WallRun | null => {
-          if (fast && (f === 0 && at > bound || f === 1 && at < -bound || f === 4 && at > bound || f === 5 && at < -bound)) { flushRun(run); return null; }
-          const seam = skip(bx, bz) || Math.abs(bx) > ox || Math.abs(bz) > oz;
-          let bottom = seam && !(s === 1 && skip(bx, bz)) ? Math.min(b, y) - s * 1.5 - 2 : b;
-          if (b < low) bottom = Math.max(bottom, low - 0.15);
-          if (bottom >= y - 1e-4) { flushRun(run); return null; }
-          if (thick <= 99) {
-            flushRun(run);
-            for (let a = bottom; a < y - 1e-4;) {
-              const q = Math.min(y, (Math.floor(a / thick + 1e-6) + 1) * thick);
-              const sc = c.side((a + q) / 2, t, y - b, s, x, z);
-              m.wall(f, at, u, s, a, q, shade < 1 ? [sc[0] * shade, sc[1] * shade, sc[2] * shade] : sc, a === bottom && !seam ? 0.72 : 0.95, 1);
-              a = q;
-            }
-            return null;
-          }
-          const sc = c.side((bottom + y) / 2, t, y - b, s, x, z);
-          const wc = shade < 1 ? [sc[0] * shade, sc[1] * shade, sc[2] * shade] : sc;
-          const lo = !seam ? 0.72 : 0.95;
-          const wallTol = fast ? (s <= 2 ? 0.018 : s <= 4 ? 0.045 : 0.09) : (s <= 2 ? 0.014 : s <= 4 ? 0.022 : 0.032);
-          if (run && run.pi === pi && run.next === stepIdx && run.y1 === y && Math.abs(run.y0 - bottom) <= Math.max(2, s * 0.5) && run.lo === lo && colClose(run.col, wc, wallTol)) {
-            run.u1 = u + s; run.next = stepIdx + 1;
-            if (bottom < run.y0) run.y0 = bottom;
-            return run;
-          }
-          flushRun(run);
-          return { f, at, u0: u, u1: u + s, y0: bottom, y1: y, col: wc, lo, pi, next: stepIdx + 1 };
-        };
-        xRuns0[i] = addWall(xRuns0[i], 0, x0 + s, z0, k, e, x + s, z);
-        xRuns1[i] = addWall(xRuns1[i], 1, x0, z0, k, v, x - s, z);
-        zRun4 = addWall(zRun4, 4, z0 + s, x0, i, so, x, z + s);
-        zRun5 = addWall(zRun5, 5, z0, x0, i, n, x, z - s);
+        const e = h[j + 1], v = h[j - 1], so = h[j + W], n = h[j - W];
+        const minNbr = (e < v ? e : v) < (so < n ? so : n) ? (e < v ? e : v) : (so < n ? so : n);
+        const steep = y - minNbr, shade = shadow(x, y, z);
+        c.topInto(x, z, y, steep, steep * invS, topTmp, coarseTop);
+        let ao = 0;
+        if (!skipAo) {
+          const yp = y + 0.2;
+          const bW = v > yp ? 1 : 0, bE = e > yp ? 1 : 0, bN = n > yp ? 1 : 0, bS = so > yp ? 1 : 0;
+          const n0 = Math.min(3, bW + bN + (h[j - W - 1] > yp ? 1 : 0));
+          const n1 = Math.min(3, bW + bS + (h[j + W - 1] > yp ? 1 : 0));
+          const n2 = Math.min(3, bE + bS + (h[j + W + 1] > yp ? 1 : 0));
+          const n3 = Math.min(3, bE + bN + (h[j - W + 1] > yp ? 1 : 0));
+          ao = n0 | n1 << 2 | n2 << 4 | n3 << 6;
+        }
+        dry[idxCell] = 1; partIds[idxCell] = pi; aoCode[idxCell] = ao;
+        topR[idxCell] = topTmp[0] * shade; topG[idxCell] = topTmp[1] * shade; topB[idxCell] = topTmp[2] * shade;
+        if (e < y - 1e-4 || i === nx - 1 || (Math.abs(x + s) < ix && Math.abs(z) < iz)) addWall(i, 0, x0 + s, z0, k, e, x + s, z, y, pi, x, z, shade);
+        else if (rActive[i]) flushSlot(i);
+        if (v < y - 1e-4 || i === 0 || (Math.abs(x - s) < ix && Math.abs(z) < iz)) addWall(nx + i, 1, x0, z0, k, v, x - s, z, y, pi, x, z, shade);
+        else if (rActive[nx + i]) flushSlot(nx + i);
+        if (so < y - 1e-4 || k === nz - 1 || (Math.abs(x) < ix && Math.abs(z + s) < iz)) addWall(z4Slot, 4, z0 + s, x0, i, so, x, z + s, y, pi, x, z, shade);
+        else if (rActive[z4Slot]) flushSlot(z4Slot);
+        if (n < y - 1e-4 || k === 0 || (Math.abs(x) < ix && Math.abs(z - s) < iz)) addWall(z5Slot, 5, z0, x0, i, n, x, z - s, y, pi, x, z, shade);
+        else if (rActive[z5Slot]) flushSlot(z5Slot);
       }
-      flushRun(zRun4); flushRun(zRun5);
-      if (k % 4 === 3) yield lerp(from, to, 0.5 + k / nz * 0.45);
+      flushSlot(z4Slot); flushSlot(z5Slot);
     }
-    for (let i = 0; i < nx; i++) { flushRun(xRuns0[i]); flushRun(xRuns1[i]); }
+    for (let i = 0; i < nx; i++) { flushSlot(i); flushSlot(nx + i); }
     // Greedy-merge equal-height terrain tops with matching AO and close colour within each directional wedge.
     const topTol = fast ? (s <= 2 ? 0.015 : s <= 4 ? 0.045 : 0.09) : (s <= 2 ? 0.01 : s <= 4 ? 0.02 : 0.03);
     for (let k0 = 0; k0 < nz; k0++) for (let i0 = 0; i0 < nx; i0++) {
       const c0 = k0 * nx + i0;
       if (!dry[c0]) continue;
-      const y = h[(k0 + 1) * W + i0 + 1], pi = partIds[c0], col = topCol[c0], ao = aoCode[c0];
+      const y = h[(k0 + 1) * W + i0 + 1], pi = partIds[c0], ao = aoCode[c0];
+      const cr = topR[c0], cg = topG[c0], cb = topB[c0];
       const n0 = ao & 3, n1 = ao >> 2 & 3, n2 = ao >> 4 & 3, n3 = ao >> 6 & 3;
       const canX = n0 === n3 && n1 === n2;
       const canZ = n0 === n1 && n3 === n2;
       let i1 = i0 + 1;
       if (canX) {
+        const hR0 = (k0 + 1) * W + 1;
         while (i1 < nx) {
           const ci = k0 * nx + i1;
-          if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[(k0 + 1) * W + i1 + 1] !== y || !colClose(topCol[ci], col, topTol)) break;
+          if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[hR0 + i1] !== y
+            || Math.abs(topR[ci] - cr) > topTol || Math.abs(topG[ci] - cg) > topTol || Math.abs(topB[ci] - cb) > topTol) break;
           i1++;
         }
       }
       let k1 = k0 + 1;
       if (canZ) {
         outer: while (k1 < nz) {
+          const rowK = k1 * nx, hRK = (k1 + 1) * W + 1;
           for (let i = i0; i < i1; i++) {
-            const ci = k1 * nx + i;
-            if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[(k1 + 1) * W + i + 1] !== y || !colClose(topCol[ci], col, topTol)) break outer;
+            const ci = rowK + i;
+            if (!dry[ci] || partIds[ci] !== pi || aoCode[ci] !== ao || h[hRK + i] !== y
+              || Math.abs(topR[ci] - cr) > topTol || Math.abs(topG[ci] - cg) > topTol || Math.abs(topB[ci] - cb) > topTol) break outer;
           }
           k1++;
         }
       }
       for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) dry[k * nx + i] = 0;
       const x0 = i0 * s - ox, x1 = i1 * s - ox, z0 = k0 * s - oz, z1 = k1 * s - oz;
-      parts[pi].quad(2, [x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], col, [1 - 0.17 * n0, 1 - 0.17 * n1, 1 - 0.17 * n2, 1 - 0.17 * n3]);
+      rgbTmp[0] = cr; rgbTmp[1] = cg; rgbTmp[2] = cb;
+      parts[pi].quad(2, x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0, rgbTmp, 1 - 0.17 * n0, 1 - 0.17 * n1, 1 - 0.17 * n2, 1 - 0.17 * n3);
     }
     // Greedy-merge opaque water surface quads in this ring.
     for (let k0 = 0; k0 < nz; k0++) for (let i0 = 0; i0 < nx; i0++) {
@@ -674,49 +1021,75 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
       pool(i0 * s - ox, k0 * s - oz, i1 * s - ox, k1 * s - oz);
     }
   };
-  yield* ring(1, hw, hd, R, Q, 0.25, 0.4);
+  runRing(1, hw, hd, R0, Q0);
+  yield 0.4;
   let at = 0.4;
-  for (const [s, more] of RINGS) { yield* ring(s, R, Q, R + more, Q + more, at, at + 0.12); at += 0.12; R += more; Q += more; }
+  if (fast) {
+    // Expand ring(2) from the tight R0/Q0 boundary to R + 32 / Q + 32 so subsequent rings stay 16 m aligned with coarse.
+    runRing(2, R0, Q0, R + ringList[0][1], Q + ringList[0][1]);
+    at += 0.12; yield at; R += ringList[0][1]; Q += ringList[0][1];
+    for (let ri = 1; ri < ringList.length; ri++) { const [s, more] = ringList[ri]; runRing(s, R, Q, R + more, Q + more); at += 0.12; yield at; R += more; Q += more; }
+  } else {
+    for (const [s, more] of ringList) { runRing(s, R, Q, R + more, Q + more); at += 0.12; yield at; R += more; Q += more; }
+  }
   // On to the horizon, where it is all haze. Keep each skirt in its own outer wedge so near wedges stay tightly bounded.
   const last = land === 'coast' ? low - 4 : 0, hazy = rgb(land === 'coast' ? c.ground.shore : c.ground.floor ?? C.grass);
   for (const [a, b, p, q] of [[-EDGE, -EDGE, EDGE, -Q], [-EDGE, Q, EDGE, EDGE], [-EDGE, -Q, -R, Q], [R, -Q, EDGE, Q]]) {
     if (last < low) pool(a, b, p, q);
-    else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, [a, last, b, a, last, q, p, last, q, p, last, b], hazy, [1, 1, 1, 1]);
+    else parts[16 + wedgeOf((a + p) / 2, (b + q) / 2)].quad(2, a, last, b, a, last, q, p, last, q, p, last, b, hazy, 1, 1, 1, 1);
   }
-  // Trees: some of their own accord, and thick where there is a wood.
-  const wild = c.wild, T = 6, far = 430;
-  for (let k = Math.floor(-(hd + far) / T); k <= (hd + far) / T; k++) {
-    for (let i = Math.floor(-(hw + far) / T); i <= (hw + far) / T; i++) {
-      const r = hash(i, k, 11), D0 = c.out(i * T, k * T);
-      // Fewer the farther, as nobody can count them.
-      if (D0 > 180 && r > 0.55) continue;
-      if (fast && D0 > 260 && r > 0.35) continue;
-      const x = (i + hash(i, k, 12) * 0.8) * T, z = (k + hash(i, k, 13) * 0.8) * T, D = c.out(x, z);
-      if (D < 7 || D > far) continue;
-      const roll = hash(i, k, 14), q = noise(x / 70, z / 70, c.ground.seed + 40), grows = wild.thick * smooth(0.45, 0.75, q) * 0.6 + wild.thick * 0.04, o = c.on(x, z);
-      if (o.keep || o.road || roll > (o.wood ? o.wood.thick : grows)) continue;
-      const s = D < 14 ? 1 : D < 40 ? 2 : D < 150 ? 4 : 8, y = c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s);
-      if (y < low + (land === 'coast' ? 1.4 : 0.5) || Math.abs(c.height(x + 3, z) - c.height(x - 3, z)) + Math.abs(c.height(x, z + 3) - c.height(x, z - 3)) > 9) continue;
-      if (y > (land === 'alpine' ? 50 : 60) + (q - 0.5) * 20 && land !== 'canyon') continue;
-      const kind = o.wood?.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = treeParts && D > 50 ? treeParts[wedgeOf(x, z)] : meshAt(x, z), shade = shadow(x, y + 2, z);
-      const scale = 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), tint = hash(i, k, 16);
-      if (fast && D > 160 && kind !== 'palm' && kind !== 'cactus') {
-        const pick = (...cols: string[]) => cols[Math.floor(tint * cols.length)];
-        const col = kind === 'pine' ? pick('#2f6b46', '#387a4c', '#2a5f45', '#42855a') : kind === 'autumn' ? pick('#d98a35', '#c8663a', '#e0a53f') : pick('#3f9148', '#378544', '#4c9a48');
-        const hBox = kind === 'pine' ? 4.8 * scale : 3.4 * scale, wBox = (kind === 'pine' ? 2.6 : 2.8) * scale;
-        m.box(wBox, hBox, wBox, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), x, y + 0.6 * scale, z, false, false, bound);
-        continue;
-      }
-      tree((W, H, d, col, X, Y, Z) => {
-        const start = m.n;
-        m.box(W, H, d, shade < 1 ? mixed([0, 0, 0], rgb(col), 0.75) : rgb(col), X, Y, Z, D < 60 && Y > y + 0.2, false, bound);
-        if (D < 110 && Y > y && kind !== 'cactus') {
-          for (let v = start; v < m.n; v++) m.col[v * 4 + 3] = 65535 * (1 - Math.min(1, (m.pos[v * 3 + 1] - y) / 8));
+  // Trees: some of their own accord, and thick where there is a wood (plain non-generator loop for full JIT speed).
+  const placeTrees = () => {
+    const wild = c.wild, T = 6, far = fast ? 320 : 430;
+    const pineCols = ['#2f6b46', '#387a4c', '#2a5f45', '#42855a'].map(rgb);
+    const autumnCols = ['#d98a35', '#c8663a', '#e0a53f'].map(rgb);
+    const leafyCols = ['#3f9148', '#378544', '#4c9a48'].map(rgb);
+    const treeRgbCache = new Map<string, readonly number[]>();
+    const rgbTree = (s: string) => { let r = treeRgbCache.get(s); if (!r) treeRgbCache.set(s, r = rgb(s)); return r; };
+    const kMin = Math.floor(-(hd + far) / T), kMax = Math.floor((hd + far) / T);
+    const iMin = Math.floor(-(hw + far) / T), iMax = Math.floor((hw + far) / T);
+    const maxTreeRoll = Math.max(wild.thick * 0.64, c.maxForestThick * 1.15);
+    if (maxTreeRoll <= 0) return;
+    for (let k = kMin; k <= kMax; k++) {
+      for (let i = iMin; i <= iMax; i++) {
+        const roll = hash(i, k, 14);
+        if (roll > maxTreeRoll) continue;
+        const r = hash(i, k, 11), D0 = c.out(i * T, k * T);
+        if (D0 > 180 && r > 0.55) continue;
+        if (fast && D0 > 260 && r > 0.35) continue;
+        const x = (i + hash(i, k, 12) * 0.8) * T, z = (k + hash(i, k, 13) * 0.8) * T, D = c.out(x, z);
+        if (D < 7 || D > far) continue;
+        const q = noise(x / 70, z / 70, c.ground.seed + 40), grows = wild.thick * smooth(0.45, 0.75, q) * 0.6 + wild.thick * 0.04;
+        if (!c.canTree(x, z, D, roll, grows)) continue;
+        const s = D < 14 ? 1 : D < 40 ? 2 : D < 150 ? 4 : 8, y = c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s, fast && s >= 8 ? 2 : 4);
+        if (y < low + (land === 'coast' ? 1.4 : 0.5)) continue;
+        if (y > (land === 'alpine' ? 50 : 60) + (q - 0.5) * 20 && land !== 'canyon') continue;
+        const steepRough = fast ? Math.abs(rough(x + 8, z) - rough(x - 8, z)) + Math.abs(rough(x, z + 8) - rough(x, z - 8)) : 99;
+        if (steepRough > 12 && Math.abs(c.height(x + 3, z) - c.height(x - 3, z)) + Math.abs(c.height(x, z + 3) - c.height(x, z - 3)) > 9) continue;
+        const kind = c.treeOut.kind ?? (wild.kind === 'palm' && (y > 4 || roll > wild.thick * 0.3) ? 'leafy' : wild.kind), m = treeParts && D > 50 ? treeParts[wedgeOf(x, z)] : meshAt(x, z), shade = shadow(x, y + 2, z);
+        const scale = 1.1 + hash(i, k, 15) * (D > 180 ? 1.6 : 1.1), tint = hash(i, k, 16);
+        if (fast && D > 160 && kind !== 'palm' && kind !== 'cactus') {
+          const cols = kind === 'pine' ? pineCols : kind === 'autumn' ? autumnCols : leafyCols;
+          const rc = cols[Math.floor(tint * cols.length)];
+          const hBox = kind === 'pine' ? 4.8 * scale : 3.4 * scale, wBox = (kind === 'pine' ? 2.6 : 2.8) * scale;
+          if (shade < 1) { rgbTmp[0] = rc[0] * 0.75; rgbTmp[1] = rc[1] * 0.75; rgbTmp[2] = rc[2] * 0.75; m.box(wBox, hBox, wBox, rgbTmp, x, y + 0.6 * scale, z, false, false, bound); }
+          else m.box(wBox, hBox, wBox, rc, x, y + 0.6 * scale, z, false, false, bound);
+          continue;
         }
-      }, kind, scale, x, y, z, tint, D > (fast ? 80 : 110), D > (fast ? 140 : 220));
+        tree((W, H, d, col, X, Y, Z) => {
+          const start = m.n;
+          const rc = rgbTree(col);
+          if (shade < 1) { rgbTmp[0] = rc[0] * 0.75; rgbTmp[1] = rc[1] * 0.75; rgbTmp[2] = rc[2] * 0.75; m.box(W, H, d, rgbTmp, X, Y, Z, D < 60 && Y > y + 0.2, false, bound); }
+          else m.box(W, H, d, rc, X, Y, Z, D < 60 && Y > y + 0.2, false, bound);
+          if (D < 110 && Y > y && kind !== 'cactus') {
+            for (let v = start; v < m.n; v++) m.col[v * 4 + 3] = 65535 * (1 - Math.min(1, (m.pos[v * 3 + 1] - y) / 8));
+          }
+        }, kind, scale, x, y, z, tint, D > (fast ? 80 : 110), D > (fast ? 140 : 220));
+      }
     }
-    if (k % 6 === 0) yield 0.9;
-  }
+  };
+  placeTrees();
+  yield 0.9;
   const moving = new Map<Motion, Mesh>();
   for (const f of c.features) {
     const spot = (x: number, z: number) => { const D = c.out(x, z), s = D < 14 ? 1 : D < 60 ? 2 : D < 160 ? 4 : D < 420 ? 8 : 16; return c.block(Math.floor(x / s) * s + s / 2, Math.floor(z / s) * s + s / 2, s); };

@@ -9,14 +9,17 @@ piece('Nature and rock', 'ground', 'Snow flurry', { w: num(10, 2, 60), d: num(10
 
 /** Where along a line of points a place is nearest: how far off it, how far along, and on which leg. */
 function along(pts: [number, number][], x: number, z: number) {
-  let best = { off: Infinity, s: 0, leg: 0 };
+  let bestOff = Infinity, bestS = 0, bestLeg = 0;
   for (let i = 1, s = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, l = Math.hypot(dx, dz) || 1e-9;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l))), off = Math.hypot(x - ax - dx * t, z - az - dz * t);
-    if (off < best.off - 1e-9) best = { off, s: s + t * l, leg: i - 1 };
+    const ax = pts[i - 1][0], az = pts[i - 1][1], dx = pts[i][0] - ax, dz = pts[i][1] - az;
+    const l2 = dx * dx + dz * dz, l = l2 > 0 ? Math.sqrt(l2) : 1e-9;
+    let t = ((x - ax) * dx + (z - az) * dz) / (l * l);
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const ex = x - ax - dx * t, ez = z - az - dz * t, off = Math.sqrt(ex * ex + ez * ez);
+    if (off < bestOff - 1e-9) { bestOff = off; bestS = s + t * l; bestLeg = i - 1; }
     s += l;
   }
-  return best;
+  return { off: bestOff, s: bestS, leg: bestLeg };
 }
 
 /**

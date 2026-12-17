@@ -96,32 +96,43 @@ const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math
 const offLine = (pts: [number, number][], x: number, z: number) => {
   let best = Infinity;
   for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    const p0 = pts[i - 1], p1 = pts[i], ax = p0[0], az = p0[1], dx = p1[0] - ax, dz = p1[1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const ex = x - ax - dx * t, ez = z - az - dz * t, d2 = ex * ex + ez * ez;
+    if (d2 < best) best = d2;
   }
-  return best;
+  return Math.sqrt(best);
+};
+const courseBounds = (pts: [number, number][], pad: number): [number, number, number, number] => {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [x, z] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  return [x0 - pad, z0 - pad, x1 + pad, z1 + pad];
 };
 // The lie of the land. Heights add up, then valleys are cut through them, and last of all ground is levelled. Half a metre a metre is as steep as it gets, so keep anything steeper short or wide.
 /** Round, and `top` of it across is nearly level. */
-piece('Landforms', 'ground', 'Hill', { w: num(40, 8, 160, 2), d: num(40, 8, 160, 2), h: num(6, 0.5, 16, 0.5), top: num(0.2, 0, 0.9, 0.05) }, (k, v) => k.form(0, (x, z, h) => h + v.h * (1 - smooth(v.top, 1, Math.hypot(x / v.w, z / v.d) * 2))));
-piece('Landforms', 'ground', 'Ridge', { course: points([-20, 0], [0, 4], [20, 0]), w: num(30, 8, 100, 2), h: num(5, 0.5, 16, 0.5) }, (k, v) => k.form(0, (x, z, h) => h + v.h * (1 - smooth(0, 1, offLine(v.course, x, z) * 2 / v.w))));
+piece('Landforms', 'ground', 'Hill', { w: num(40, 8, 160, 2), d: num(40, 8, 160, 2), h: num(6, 0.5, 16, 0.5), top: num(0.2, 0, 0.9, 0.05) }, (k, v) => k.form(0, (x, z, h) => h + v.h * (1 - smooth(v.top, 1, Math.hypot(x / v.w, z / v.d) * 2)), [-v.w / 2, -v.d / 2, v.w / 2, v.d / 2]));
+piece('Landforms', 'ground', 'Ridge', { course: points([-20, 0], [0, 4], [20, 0]), w: num(30, 8, 100, 2), h: num(5, 0.5, 16, 0.5) }, (k, v) => k.form(0, (x, z, h) => h + v.h * (1 - smooth(0, 1, offLine(v.course, x, z) * 2 / v.w)), courseBounds(v.course, v.w / 2)));
 /** Gentle ups and downs, the same turned half round. */
 piece('Landforms', 'ground', 'Rolling ground', { w: num(100, 10, 400, 2), d: num(100, 10, 400, 2), h: num(2, 0.5, 6, 0.5), size: num(30, 10, 80, 1), seed: num(1, 0, 99, 1) }, (k, v) => k.form(0, (x, z, h) => {
   const a = Math.PI * 2 / v.size, wave = (x: number, z: number) => Math.sin(x * a + v.seed) * Math.cos(z * a * 0.83 + v.seed * 2) + 0.5 * Math.sin((x + z) * a * 1.7 + v.seed * 3), edge = Math.min(v.w / 2 - Math.abs(x), v.d / 2 - Math.abs(z));
   return h + v.h * Math.max(0, 0.4 + (wave(x, z) + wave(-x, -z)) * 0.3) * smooth(0, 12, edge);
-}));
+}, [-v.w / 2, -v.d / 2, v.w / 2, v.d / 2]));
 /**
  * Ground shaped by hand, a dab at a time. Each is a round bump added to whatever is there, or a
  * hollow taken from it, which can't go below 0: digging is for that.
  */
-piece('Landforms', 'ground', 'Sculpt', { dabs: dabs([0, 0, 8, 2]) }, (k, v) => k.form(0, (x, z, h) => {
-  for (const [a, b, r, dh] of v.dabs) { const q = (x - a) ** 2 + (z - b) ** 2; if (q < r * r) h += dh * (1 - smooth(0, 1, Math.sqrt(q) / r)); }
-  return h;
-}));
+piece('Landforms', 'ground', 'Sculpt', { dabs: dabs([0, 0, 8, 2]) }, (k, v) => {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [a, b, r] of v.dabs) { if (a - r < x0) x0 = a - r; if (a + r > x1) x1 = a + r; if (b - r < z0) z0 = b - r; if (b + r > z1) z1 = b + r; }
+  k.form(0, (x, z, h) => {
+    for (const [a, b, r, dh] of v.dabs) { const q = (x - a) ** 2 + (z - b) ** 2; if (q < r * r) h += dh * (1 - smooth(0, 1, Math.sqrt(q) / r)); }
+    return h;
+  }, v.dabs.length ? [x0, z0, x1, z1] : [0, 0, 0, 0]);
+});
 /** A level floor along a line of points, with sides that slope up from it through whatever is there. */
 piece('Landforms', 'ground', 'Valley', { course: points([-20, 0], [0, 4], [20, 0]), w: num(20, 4, 80, 2), floor: num(0, 0, 12, 0.5), slope: num(0.4, 0.1, 0.5, 0.05) }, (k, v) => k.form(1, (x, z, h) => Math.min(h, v.floor + Math.max(0, offLine(v.course, x, z) - v.w / 2) * v.slope)));
 /** Somewhere to build, which the land round it comes up or down to over `skirt` metres. */
-piece('Landforms', 'ground', 'Level ground', { w: num(20, 4, 160, 2), d: num(20, 4, 160, 2), h: num(3, 0, 16, 0.5), skirt: num(10, 1, 50, 1) }, (k, v) => k.form(2, (x, z, h) => v.h + (h - v.h) * smooth(0, 1, Math.hypot(Math.max(0, Math.abs(x) - v.w / 2), Math.max(0, Math.abs(z) - v.d / 2)) / v.skirt)));
+piece('Landforms', 'ground', 'Level ground', { w: num(20, 4, 160, 2), d: num(20, 4, 160, 2), h: num(3, 0, 16, 0.5), skirt: num(10, 1, 50, 1) }, (k, v) => k.form(2, (x, z, h) => v.h + (h - v.h) * smooth(0, 1, Math.hypot(Math.max(0, Math.abs(x) - v.w / 2), Math.max(0, Math.abs(z) - v.d / 2)) / v.skirt), [-v.w / 2 - v.skirt, -v.d / 2 - v.skirt, v.w / 2 + v.skirt, v.d / 2 + v.skirt]));
 
 piece('Terrain and water', 'ground', 'Pit', { w: num(8, 2, 30, 2), d: num(6, 2, 30, 2), depth: num(1.5, 0.5, 6, 0.5), c: colour(C.dirt), stepped: yes() }, (k, v) => k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => -Math.min(v.depth, v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99), v.c));
 piece('Terrain and water', 'ground', 'Raised ground', { w: num(8, 2, 30, 2), d: num(6, 2, 30, 2), h: num(1.5, 0.5, 6, 0.5), stepped: yes(), c: colour(C.grass2) }, (k, v) => k.dig(-v.w / 2, -v.d / 2, v.w / 2, v.d / 2, (x, z) => Math.min(v.h, v.stepped ? (Math.min(x + v.w / 2, v.w / 2 - 1 - x, z + v.d / 2, v.d / 2 - 1 - z) + 1) * 0.5 : 99), v.c));

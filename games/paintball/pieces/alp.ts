@@ -326,15 +326,20 @@ function flowerAt(x: number, z: number, seed: number, kinds: [keyof typeof FLOWE
 piece('Nature and rock', 'ground', 'Flower meadow', { w: num(12, 4, 40, 1), d: num(10, 4, 40, 1), seed: num(1, 0, 99, 1), mix: choice('alp', 'alp', 'gentian', 'alpenrose', 'arnica') }, (k, { w, d, seed, mix: kind }) => {
   const kinds: [keyof typeof FLOWERS, number][] = kind === 'alp' ? ALP : [[kind as keyof typeof FLOWERS, 1]];
   const clumps = Array.from({ length: Math.round(w * d / 13) }, (_, i) => {
-    const x = (hash(seed, i, 31) - 0.5) * (w - 1), z = (hash(seed, i, 32) - 0.5) * (d - 1);
-    return { x, z, r: 0.8 + 1.4 * hash(seed, i, 33), c: flowerAt(x, z, seed, kinds) };
+    const x = (hash(seed, i, 31) - 0.5) * (w - 1), z = (hash(seed, i, 32) - 0.5) * (d - 1), r = 0.8 + 1.4 * hash(seed, i, 33);
+    return { x, z, invR: 1 / r, invR2: 1 / (r * r), c: flowerAt(x, z, seed, kinds) };
   });
   const hearts: [number, number, string][] = [];
   blob(w, d, seed, 0.28, (x, z, q) => {
     // Squarer than an oval, so the meadow fills its rectangle but for a ragged edge.
     if (q * 0.85 + 0.15 * Math.max(Math.abs(x + 0.5) / (w / 2), Math.abs(z + 0.5) / (d / 2)) > 1.02) return;
-    let best = Infinity, c = '';
-    for (const p of clumps) { const t = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) / p.r + (hash(x, z, seed + 7) - 0.5) * 0.5; if (t < best) { best = t; c = p.c; } }
+    let bestD = Infinity, bestD2 = Infinity, c = '';
+    const cx = x + 0.5, cz = z + 0.5;
+    for (let i = 0; i < clumps.length; i++) {
+      const p = clumps[i], dx = cx - p.x, dz = cz - p.z, d2 = (dx * dx + dz * dz) * p.invR2;
+      if (d2 < bestD2) { bestD2 = d2; bestD = Math.sqrt(d2); c = p.c; }
+    }
+    const best = bestD + (hash(x, z, seed + 7) - 0.5) * 0.5;
     const green = MEADOW[(Math.sin(x * 0.4 + seed) + Math.cos(z * 0.45 - seed) + (hash(x, z, seed + 3) - 0.5)) > 0 ? 1 : 0];
     // The flower is paled a little first: green and pink straight together make mud.
     k.tint(x, z, x + 1, z + 1, best < 1 ? mix(green, mix(c, '#ffffff', 0.15), 0.62 - 0.27 * Math.max(0, best - 0.3) / 0.7 + 0.04 * (hash(x, z, seed + 9) - 0.5)) : green);
@@ -418,32 +423,58 @@ function within(on: boolean[][]): Cell[] {
     for (let r1 = r0; r1 < on.length && on[r1].slice(c0, c1 + 1).every(Boolean); r1++) out.push([r0, c0, r1, c1]);
   return out;
 }
+const letterCache = new Map<string, [Cell, number][]>();
 /**
  * Lettering on both faces of a board `t` thick, in `word`'s letters, centred on x, y, in as few boxes as a greedy cover finds:
  * each box is a rectangle of dots on one face, or, where the words on the two faces both have dots, one box through the board for both.
  * The back's word may sit a few dots off centre, wherever that lines up the most dots with the front's.
  */
 function letter(k: Kit, text: string, x: number, y: number, t: number, size: number, c: string) {
-  const W = text.length * 4 - 1, P = 4, word = (r: number, col: number) => col >= 0 && col < W && col % 4 < 3 && !!(+letters[text[col >> 2]][r] >> 2 - col % 4 & 1);
+  const W = text.length * 4 - 1, P = 4;
   const z: [number, number][] = [[t / 2 - 0.005, t / 2 + 0.012], [-t / 2 - 0.012, -t / 2 + 0.005], [-t / 2 - 0.012, t / 2 + 0.012]];
-  const cover = (shift: number) => {
-    const front = Array.from({ length: 5 }, (_, r) => Array.from({ length: W + 2 * P }, (_, i) => word(r, i - P)));
-    const back = Array.from({ length: 5 }, (_, r) => Array.from({ length: W + 2 * P }, (_, i) => word(r, W - 1 - (i - P - shift))));
-    const left = [front.map(row => [...row]), back.map(row => [...row])], out: [Cell, number][] = [];
-    const options = [...within(front).map(q => [q, 0] as const), ...within(back).map(q => [q, 1] as const), ...within(front.map((row, r) => row.map((on, i) => on && back[r][i]))).map(q => [q, 2] as const)];
-    const sides = (f: number) => f === 2 ? [0, 1] : [f];
-    const gain = ([[r0, c0, r1, c1], f]: readonly [Cell, number]) => { let n = 0; for (let r = r0; r <= r1; r++) for (let i = c0; i <= c1; i++) for (const s of sides(f)) n += +left[s][r][i]; return n; };
-    for (;;) {
-      let best = options[0], most = 0;
-      for (const o of options) { const g = gain(o); if (g > most) { most = g; best = o; } }
-      if (!most) return out;
-      const [[r0, c0, r1, c1], f] = best;
-      for (let r = r0; r <= r1; r++) for (let i = c0; i <= c1; i++) for (const s of sides(f)) left[s][r][i] = false;
-      out.push([best[0], f]);
-    }
-  };
-  let fewest = cover(0);
-  for (let shift = -3; shift <= 3; shift++) { const o = cover(shift); if (o.length < fewest.length) fewest = o; }
+  let fewest = letterCache.get(text);
+  if (!fewest) {
+    const word = (r: number, col: number) => col >= 0 && col < W && col % 4 < 3 && !!(+letters[text[col >> 2]][r] >> 2 - col % 4 & 1);
+    const cols = W + 2 * P;
+    const cover = (shift: number) => {
+      const front = Array.from({ length: 5 }, (_, r) => Array.from({ length: cols }, (_, i) => word(r, i - P)));
+      const back = Array.from({ length: 5 }, (_, r) => Array.from({ length: cols }, (_, i) => word(r, W - 1 - (i - P - shift))));
+      const l0 = new Uint8Array(5 * cols), l1 = new Uint8Array(5 * cols);
+      for (let r = 0; r < 5; r++) for (let i = 0; i < cols; i++) { l0[r * cols + i] = +front[r][i]; l1[r * cols + i] = +back[r][i]; }
+      const out: [Cell, number][] = [];
+      const options: [Cell, number, number][] = [
+        ...within(front).map(q => [q, 0, (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number]),
+        ...within(back).map(q => [q, 1, (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number]),
+        ...within(front.map((row, r) => row.map((on, i) => on && back[r][i]))).map(q => [q, 2, 2 * (q[2] - q[0] + 1) * (q[3] - q[1] + 1)] as [Cell, number, number]),
+      ];
+      for (;;) {
+        let best = options[0], most = 0;
+        for (let k = 0; k < options.length; k++) {
+          const o = options[k];
+          if (o[2] <= most) continue;
+          const [r0, c0, r1, c1] = o[0], f = o[1];
+          let n = 0;
+          if (f === 0) { for (let r = r0; r <= r1; r++) { const row = r * cols; for (let i = c0; i <= c1; i++) n += l0[row + i]; } }
+          else if (f === 1) { for (let r = r0; r <= r1; r++) { const row = r * cols; for (let i = c0; i <= c1; i++) n += l1[row + i]; } }
+          else { for (let r = r0; r <= r1; r++) { const row = r * cols; for (let i = c0; i <= c1; i++) n += l0[row + i] + l1[row + i]; } }
+          if (n > most) { most = n; best = o; }
+        }
+        if (!most) return out;
+        const [r0, c0, r1, c1] = best[0], f = best[1];
+        for (let r = r0; r <= r1; r++) {
+          const row = r * cols;
+          for (let i = c0; i <= c1; i++) {
+            if (f !== 1) l0[row + i] = 0;
+            if (f !== 0) l1[row + i] = 0;
+          }
+        }
+        out.push([best[0], f]);
+      }
+    };
+    fewest = cover(0);
+    for (let shift = -3; shift <= 3; shift++) { const o = cover(shift); if (o.length < fewest.length) fewest = o; }
+    letterCache.set(text, fewest);
+  }
   for (const [[r0, c0, r1, c1], f] of fewest) k.span(x + (c0 - P - W / 2) * size, y + (1.5 - r1) * size, z[f][0], x + (c1 + 1 - P - W / 2) * size, y + (2.5 - r0) * size, z[f][1], c, { deco: true });
 }
 const PLACES = ['none', 'HOSPIZ', 'GALERIE', 'ALP', 'SEILBAHN', 'KAPELLE', 'GIPFEL', 'MUHLE', 'SCHIESSPLATZ', 'WASSERFALL', 'DORF'] as const;

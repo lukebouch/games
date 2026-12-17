@@ -1,4 +1,4 @@
-// What was baked, made ready for the graphics card: deduplicated, with tight bounds, and in squares that can be left undrawn.
+// What was baked, made ready for the graphics card: compact, with tight bounds, and in squares that can be left undrawn.
 import { BufferAttribute, BufferGeometry, Box3, Sphere, Vector3 } from 'three';
 import type { Baked } from './bake.ts';
 
@@ -20,59 +20,290 @@ export type DayBake = {
 export const DAY_HDR = 4;
 
 const SKY_Y = 0.87621591, SKY_Z = -0.48191875, INV_PI = 1 / Math.PI, BOUNCE = 0.85;
-const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const pack16 = (v: number) => Math.max(0, Math.min(65535, Math.round(v / DAY_HDR * 65535)));
+const INV127 = 1 / 127, INV65535 = 1 / 65535, INV255 = 1 / 255, BOUNCE_SCALE = 2 * BOUNCE / 255, SCALE16 = 65535 / DAY_HDR;
 
-/** Builds a compact, deduplicated, cache-local BufferGeometry from a subset of triangles, using Uint16 indices when it fits. */
-function compact(b: Baked, indices: ArrayLike<number>, day?: DayBake) {
-  const { pos: bp, nor: bn, col: bc, light: bl, bounce: bo } = b;
-  const remap = new Map<string, number>();
-  const uniq: number[] = [];
-  const count = indices.length;
-  const outIdx = new Uint32Array(count);
-  for (let i = 0; i < count; i++) {
-    const s = indices[i], s3 = s * 3, s4 = s * 4;
-    const key = `${Math.round(bp[s3] * 1000)},${Math.round(bp[s3 + 1] * 1000)},${Math.round(bp[s3 + 2] * 1000)},${bn[s4]},${bn[s4 + 1]},${bn[s4 + 2]},${bc[s4]},${bc[s4 + 1]},${bc[s4 + 2]},${bc[s4 + 3]},${bl[s4]},${bl[s4 + 1]},${bl[s4 + 2]},${bl[s4 + 3]}${bo ? `,${bo[s4]},${bo[s4 + 1]},${bo[s4 + 2]}` : ''}`;
-    let dst = remap.get(key);
-    if (dst === undefined) { dst = uniq.length; remap.set(key, dst); uniq.push(s); }
-    outIdx[i] = dst;
-  }
-  const n = uniq.length;
+/** Reusable generation-stamped scratch buffers for O(1) vertex remapping on general meshes. */
+type Scratch = { seenGen: Uint32Array; seenDst: Int32Array; uniq: Int32Array; gen: number };
+const makeScratch = (n: number): Scratch => ({ seenGen: new Uint32Array(n), seenDst: new Int32Array(n), uniq: new Int32Array(Math.min(n, 1 << 16)), gen: 0 });
+
+/** Builds a BufferGeometry directly from quad indices (4 consecutive verts per quad) without per-vertex remapping tables. */
+function packQuads(b: Baked, quadIds: Int32Array, start: number, end: number, posOnly: boolean, day?: DayBake) {
+  const numQ = end - start, n = numQ * 4;
+  const { pos: bp, nor: bn, col: bc, light: bl, bounce: bo, idx: bIdx } = b;
   const pos = new Float32Array(n * 3);
-  const box = new Box3(), at = new Vector3();
+  const use16 = n <= 65535;
+  const outIdx = use16 ? new Uint16Array(numQ * 6) : new Uint32Array(numQ * 6);
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   const g = new BufferGeometry();
-  if (day) {
+
+  if (posOnly) {
+    for (let qi = 0; qi < numQ; qi++) {
+      const q = quadIds[start + qi], sv = q * 4, dv = qi * 4, s3 = sv * 3, d3 = dv * 3, si = q * 6, di = qi * 6;
+      for (let c = 0; c < 12; c += 3) {
+        const x = bp[s3 + c], y = bp[s3 + c + 1], z = bp[s3 + c + 2];
+        pos[d3 + c] = x; pos[d3 + c + 1] = y; pos[d3 + c + 2] = z;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      if (bIdx[si] === sv) {
+        outIdx[di] = dv; outIdx[di + 1] = dv + 1; outIdx[di + 2] = dv + 2;
+        outIdx[di + 3] = dv; outIdx[di + 4] = dv + 2; outIdx[di + 5] = dv + 3;
+      } else {
+        outIdx[di] = dv + 1; outIdx[di + 1] = dv + 2; outIdx[di + 2] = dv + 3;
+        outIdx[di + 3] = dv + 1; outIdx[di + 4] = dv + 3; outIdx[di + 5] = dv;
+      }
+    }
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+  } else if (day) {
     const ind = new Uint16Array(n * 4);
     const dir = day.shadows ? new Uint16Array(n * 4) : null;
     const nor = day.shadows ? new Int8Array(n * 4) : null;
     const [sx, sy, sz] = day.sun, [sr, sg, sb] = day.sunCol;
     const [hr, hg, hb] = day.hemiSky, [gr, gg, gb] = day.hemiGround;
-    const useBounce = day.bounce;
+    const dhr = hr - gr, dhg = hg - gg, dhb = hb - gb;
+    const useBounce = day.bounce && !!bo, doBounceCurve = day.bounce;
+    for (let qi = 0; qi < numQ; qi++) {
+      const q = quadIds[start + qi], sv = q * 4, dv = qi * 4, si = q * 6, di = qi * 6;
+      if (bIdx[si] === sv) {
+        outIdx[di] = dv; outIdx[di + 1] = dv + 1; outIdx[di + 2] = dv + 2;
+        outIdx[di + 3] = dv; outIdx[di + 4] = dv + 2; outIdx[di + 5] = dv + 3;
+      } else {
+        outIdx[di] = dv + 1; outIdx[di + 1] = dv + 2; outIdx[di + 2] = dv + 3;
+        outIdx[di + 3] = dv + 1; outIdx[di + 4] = dv + 3; outIdx[di + 5] = dv;
+      }
+      // All 4 vertices of a quad share the same normal and base RGB colour.
+      const s40 = sv * 4, d40 = dv * 4, s30 = sv * 3, d30 = dv * 3;
+      const bnx = bn[s40], bny = bn[s40 + 1], bnz = bn[s40 + 2], bnw = bn[s40 + 3];
+      const nx = bnx * INV127, ny = bny * INV127, nz = bnz * INV127;
+      const hm = 0.5 * (ny * SKY_Y + nz * SKY_Z) + 0.5;
+      const hmr = (gr + dhr * hm) * INV_PI, hmg = (gg + dhg * hm) * INV_PI, hmb = (gb + dhb * hm) * INV_PI;
+      const dotNL = nx * sx + ny * sy + nz * sz;
+      const nlPos = dotNL > 0, nlPi = nlPos ? dotNL * INV_PI : 0;
+      const dirFlag = nlPos ? 65535 : 0;
+      const cr = bc[s40] * INV65535, cg = bc[s40 + 1] * INV65535, cb = bc[s40 + 2] * INV65535;
+      const bl0 = bl[s40], bl1 = bl[s40 + 1], bl2 = bl[s40 + 2], bl3 = bl[s40 + 3];
+      const sameLight = bl0 === bl[s40 + 4] && bl1 === bl[s40 + 5] && bl2 === bl[s40 + 6] && bl3 === bl[s40 + 7]
+        && bl0 === bl[s40 + 8] && bl1 === bl[s40 + 9] && bl2 === bl[s40 + 10] && bl3 === bl[s40 + 11]
+        && bl0 === bl[s40 + 12] && bl1 === bl[s40 + 13] && bl2 === bl[s40 + 14] && bl3 === bl[s40 + 15]
+        && (!useBounce || (bo![s40] === bo![s40 + 4] && bo![s40 + 1] === bo![s40 + 5] && bo![s40 + 2] === bo![s40 + 6]
+          && bo![s40] === bo![s40 + 8] && bo![s40 + 1] === bo![s40 + 9] && bo![s40 + 2] === bo![s40 + 10]
+          && bo![s40] === bo![s40 + 12] && bo![s40 + 1] === bo![s40 + 13] && bo![s40 + 2] === bo![s40 + 14]));
+      if (sameLight) {
+        const lr = bl0 * (2 * INV255), lg = bl1 * (2 * INV255), lb = bl2 * (2 * INV255), la = bl3 * INV255;
+        let amb = la;
+        if (doBounceCurve) {
+          const t = la <= 0.15 ? 0 : la >= 0.75 ? 1 : (la - 0.15) * (1 / 0.6);
+          const la13 = la * 1.3;
+          amb = (la13 < 1 ? la13 : 1) * (0.75 + 0.25 * t * t * (3 - 2 * t));
+        }
+        const br = useBounce ? bo![s40] * BOUNCE_SCALE : 0;
+        const bg = useBounce ? bo![s40 + 1] * BOUNCE_SCALE : 0;
+        const bb = useBounce ? bo![s40 + 2] * BOUNCE_SCALE : 0;
+        const ir = cr * (hmr * amb + lr + br), ig = cg * (hmg * amb + lg + bg), ib = cb * (hmb * amb + lb + bb);
+        const la115 = la * 1.15;
+        const ds = nlPos ? nlPi * (0.8 + 0.2 * (la115 < 1 ? la115 : 1)) : 0;
+        const dr = cr * sr * ds, dg = cg * sg * ds, db = cb * sb * ds;
+        let qIr = 0, qIg = 0, qIb = 0, qDr = 0, qDg = 0, qDb = 0;
+        if (dir) {
+          qIr = ir <= 0 ? 0 : ir >= DAY_HDR ? 65535 : (ir * SCALE16 + 0.5) | 0;
+          qIg = ig <= 0 ? 0 : ig >= DAY_HDR ? 65535 : (ig * SCALE16 + 0.5) | 0;
+          qIb = ib <= 0 ? 0 : ib >= DAY_HDR ? 65535 : (ib * SCALE16 + 0.5) | 0;
+          qDr = dr <= 0 ? 0 : dr >= DAY_HDR ? 65535 : (dr * SCALE16 + 0.5) | 0;
+          qDg = dg <= 0 ? 0 : dg >= DAY_HDR ? 65535 : (dg * SCALE16 + 0.5) | 0;
+          qDb = db <= 0 ? 0 : db >= DAY_HDR ? 65535 : (db * SCALE16 + 0.5) | 0;
+        } else {
+          const sr0 = ir + dr, sg0 = ig + dg, sb0 = ib + db;
+          qIr = sr0 <= 0 ? 0 : sr0 >= DAY_HDR ? 65535 : (sr0 * SCALE16 + 0.5) | 0;
+          qIg = sg0 <= 0 ? 0 : sg0 >= DAY_HDR ? 65535 : (sg0 * SCALE16 + 0.5) | 0;
+          qIb = sb0 <= 0 ? 0 : sb0 >= DAY_HDR ? 65535 : (sb0 * SCALE16 + 0.5) | 0;
+        }
+        for (let v = 0; v < 4; v++) {
+          const s3 = s30 + v * 3, d3 = d30 + v * 3, d4 = d40 + v * 4;
+          const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
+          pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+          if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bnw; }
+          ind[d4] = qIr; ind[d4 + 1] = qIg; ind[d4 + 2] = qIb; ind[d4 + 3] = bc[s40 + v * 4 + 3];
+          if (dir) { dir[d4] = qDr; dir[d4 + 1] = qDg; dir[d4 + 2] = qDb; dir[d4 + 3] = dirFlag; }
+        }
+      } else for (let v = 0; v < 4; v++) {
+        const s3 = s30 + v * 3, d3 = d30 + v * 3, s4 = s40 + v * 4, d4 = d40 + v * 4;
+        const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
+        pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+        if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bnw; }
+        const lr = bl[s4] * (2 * INV255), lg = bl[s4 + 1] * (2 * INV255), lb = bl[s4 + 2] * (2 * INV255), la = bl[s4 + 3] * INV255;
+        let amb = la;
+        if (doBounceCurve) {
+          const t = la <= 0.15 ? 0 : la >= 0.75 ? 1 : (la - 0.15) * (1 / 0.6);
+          const la13 = la * 1.3;
+          amb = (la13 < 1 ? la13 : 1) * (0.75 + 0.25 * t * t * (3 - 2 * t));
+        }
+        const br = useBounce ? bo![s4] * BOUNCE_SCALE : 0;
+        const bg = useBounce ? bo![s4 + 1] * BOUNCE_SCALE : 0;
+        const bb = useBounce ? bo![s4 + 2] * BOUNCE_SCALE : 0;
+        const ir = cr * (hmr * amb + lr + br);
+        const ig = cg * (hmg * amb + lg + bg);
+        const ib = cb * (hmb * amb + lb + bb);
+        const la115 = la * 1.15;
+        const ds = nlPos ? nlPi * (0.8 + 0.2 * (la115 < 1 ? la115 : 1)) : 0;
+        const dr = cr * sr * ds, dg = cg * sg * ds, db = cb * sb * ds;
+        if (dir) {
+          ind[d4] = ir <= 0 ? 0 : ir >= DAY_HDR ? 65535 : (ir * SCALE16 + 0.5) | 0;
+          ind[d4 + 1] = ig <= 0 ? 0 : ig >= DAY_HDR ? 65535 : (ig * SCALE16 + 0.5) | 0;
+          ind[d4 + 2] = ib <= 0 ? 0 : ib >= DAY_HDR ? 65535 : (ib * SCALE16 + 0.5) | 0;
+          ind[d4 + 3] = bc[s4 + 3];
+          dir[d4] = dr <= 0 ? 0 : dr >= DAY_HDR ? 65535 : (dr * SCALE16 + 0.5) | 0;
+          dir[d4 + 1] = dg <= 0 ? 0 : dg >= DAY_HDR ? 65535 : (dg * SCALE16 + 0.5) | 0;
+          dir[d4 + 2] = db <= 0 ? 0 : db >= DAY_HDR ? 65535 : (db * SCALE16 + 0.5) | 0;
+          dir[d4 + 3] = dirFlag;
+        } else {
+          const sr0 = ir + dr, sg0 = ig + dg, sb0 = ib + db;
+          ind[d4] = sr0 <= 0 ? 0 : sr0 >= DAY_HDR ? 65535 : (sr0 * SCALE16 + 0.5) | 0;
+          ind[d4 + 1] = sg0 <= 0 ? 0 : sg0 >= DAY_HDR ? 65535 : (sg0 * SCALE16 + 0.5) | 0;
+          ind[d4 + 2] = sb0 <= 0 ? 0 : sb0 >= DAY_HDR ? 65535 : (sb0 * SCALE16 + 0.5) | 0;
+          ind[d4 + 3] = bc[s4 + 3];
+        }
+      }
+    }
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    if (nor) g.setAttribute('normal', new BufferAttribute(nor, 4, true));
+    g.setAttribute('ind', new BufferAttribute(ind, 4, true));
+    if (dir) g.setAttribute('dir', new BufferAttribute(dir, 4, true));
+  } else {
+    const nor = new Int8Array(n * 4), col = new Uint16Array(n * 4), light = new Uint8Array(n * 4);
+    const bounce = bo ? new Uint8Array(n * 4) : null;
+    for (let qi = 0; qi < numQ; qi++) {
+      const q = quadIds[start + qi], sv = q * 4, dv = qi * 4, si = q * 6, di = qi * 6;
+      if (bIdx[si] === sv) {
+        outIdx[di] = dv; outIdx[di + 1] = dv + 1; outIdx[di + 2] = dv + 2;
+        outIdx[di + 3] = dv; outIdx[di + 4] = dv + 2; outIdx[di + 5] = dv + 3;
+      } else {
+        outIdx[di] = dv + 1; outIdx[di + 1] = dv + 2; outIdx[di + 2] = dv + 3;
+        outIdx[di + 3] = dv + 1; outIdx[di + 4] = dv + 3; outIdx[di + 5] = dv;
+      }
+      const s3 = sv * 3, d3 = dv * 3, s4 = sv * 4, d4 = dv * 4;
+      for (let c = 0; c < 12; c += 3) {
+        const x = bp[s3 + c], y = bp[s3 + c + 1], z = bp[s3 + c + 2];
+        pos[d3 + c] = x; pos[d3 + c + 1] = y; pos[d3 + c + 2] = z;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      for (let c = 0; c < 16; c++) {
+        nor[d4 + c] = bn[s4 + c]; col[d4 + c] = bc[s4 + c]; light[d4 + c] = bl[s4 + c];
+      }
+      if (bounce && bo) for (let c = 0; c < 16; c++) bounce[d4 + c] = bo[s4 + c];
+    }
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('normal', new BufferAttribute(nor, 4, true));
+    g.setAttribute('color', new BufferAttribute(col, 4, true));
+    g.setAttribute('light', new BufferAttribute(light, 4, true));
+    if (bounce) g.setAttribute('bounce', new BufferAttribute(bounce, 4, true));
+  }
+  g.setIndex(new BufferAttribute(outIdx, 1));
+  const box = new Box3(new Vector3(minX, minY, minZ), new Vector3(maxX, maxY, maxZ));
+  g.boundingBox = box;
+  g.boundingSphere = box.getBoundingSphere(new Sphere());
+  return g;
+}
+
+/** General fallback for non-quad subsets. */
+function compact(b: Baked, indices: ArrayLike<number>, posOnly: boolean, day?: DayBake, sc?: Scratch) {
+  const { pos: bp, nor: bn, col: bc, light: bl, bounce: bo } = b;
+  const vertCount = bp.length / 3;
+  const sctx = sc ?? makeScratch(vertCount);
+  if (sctx.seenGen.length < vertCount) {
+    sctx.seenGen = new Uint32Array(vertCount);
+    sctx.seenDst = new Int32Array(vertCount);
+    sctx.gen = 0;
+  }
+  const gen = ++sctx.gen;
+  const seenGen = sctx.seenGen, seenDst = sctx.seenDst;
+  const count = indices.length;
+  const outIdx = new Uint32Array(count);
+  const maxUniq = vertCount < count ? vertCount : count;
+  if (sctx.uniq.length < maxUniq) sctx.uniq = new Int32Array(maxUniq);
+  const uniq = sctx.uniq;
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const s = indices[i];
+    if (seenGen[s] === gen) outIdx[i] = seenDst[s];
+    else { const dst = n++; seenGen[s] = gen; seenDst[s] = dst; uniq[dst] = s; outIdx[i] = dst; }
+  }
+  const pos = new Float32Array(n * 3);
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const g = new BufferGeometry();
+  if (posOnly) {
+    for (let i = 0; i < n; i++) {
+      const s3 = uniq[i] * 3, d3 = i * 3;
+      const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
+      pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+  } else if (day) {
+    const ind = new Uint16Array(n * 4);
+    const dir = day.shadows ? new Uint16Array(n * 4) : null;
+    const nor = day.shadows ? new Int8Array(n * 4) : null;
+    const [sx, sy, sz] = day.sun, [sr, sg, sb] = day.sunCol;
+    const [hr, hg, hb] = day.hemiSky, [gr, gg, gb] = day.hemiGround;
+    const dhr = hr - gr, dhg = hg - gg, dhb = hb - gb;
+    const useBounce = day.bounce && !!bo;
     for (let i = 0; i < n; i++) {
       const s = uniq[i], s3 = s * 3, d3 = i * 3, s4 = s * 4, d4 = i * 4;
       const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
       pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
-      box.expandByPoint(at.set(x, y, z));
-      const nx = bn[s4] / 127, ny = bn[s4 + 1] / 127, nz = bn[s4 + 2] / 127;
-      if (nor) { nor[d4] = bn[s4]; nor[d4 + 1] = bn[s4 + 1]; nor[d4 + 2] = bn[s4 + 2]; nor[d4 + 3] = bn[s4 + 3]; }
-      const cr = bc[s4] / 65535, cg = bc[s4 + 1] / 65535, cb = bc[s4 + 2] / 65535;
-      const lr = bl[s4] / 255, lg = bl[s4 + 1] / 255, lb = bl[s4 + 2] / 255, la = bl[s4 + 3] / 255;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      const bnx = bn[s4], bny = bn[s4 + 1], bnz = bn[s4 + 2];
+      const nx = bnx * INV127, ny = bny * INV127, nz = bnz * INV127;
+      if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bn[s4 + 3]; }
+      const cr = bc[s4] * INV65535, cg = bc[s4 + 1] * INV65535, cb = bc[s4 + 2] * INV65535;
+      const lr = bl[s4] * (2 * INV255), lg = bl[s4 + 1] * (2 * INV255), lb = bl[s4 + 2] * (2 * INV255), la = bl[s4 + 3] * INV255;
       const hm = 0.5 * (ny * SKY_Y + nz * SKY_Z) + 0.5;
-      const amb = useBounce ? Math.min(1, la * 1.3) * (0.75 + 0.25 * smooth(0.15, 0.75, la)) : la;
-      const br = useBounce && bo ? bo[s4] / 255 * (2 * BOUNCE) : 0;
-      const bg = useBounce && bo ? bo[s4 + 1] / 255 * (2 * BOUNCE) : 0;
-      const bb = useBounce && bo ? bo[s4 + 2] / 255 * (2 * BOUNCE) : 0;
-      const ir = cr * ((gr + (hr - gr) * hm) * INV_PI * amb + lr * 2 + br);
-      const ig = cg * ((gg + (hg - gg) * hm) * INV_PI * amb + lg * 2 + bg);
-      const ib = cb * ((gb + (hb - gb) * hm) * INV_PI * amb + lb * 2 + bb);
-      const dotNL = Math.max(0, nx * sx + ny * sy + nz * sz);
-      const ds = dotNL * INV_PI * (0.8 + 0.2 * Math.min(1, la * 1.15));
+      let amb = la;
+      if (day.bounce) {
+        const t = la <= 0.15 ? 0 : la >= 0.75 ? 1 : (la - 0.15) * (1 / 0.6);
+        const la13 = la * 1.3;
+        amb = (la13 < 1 ? la13 : 1) * (0.75 + 0.25 * t * t * (3 - 2 * t));
+      }
+      const ambPi = amb * INV_PI;
+      const br = useBounce ? bo![s4] * BOUNCE_SCALE : 0;
+      const bg = useBounce ? bo![s4 + 1] * BOUNCE_SCALE : 0;
+      const bb = useBounce ? bo![s4 + 2] * BOUNCE_SCALE : 0;
+      const ir = cr * ((gr + dhr * hm) * ambPi + lr + br);
+      const ig = cg * ((gg + dhg * hm) * ambPi + lg + bg);
+      const ib = cb * ((gb + dhb * hm) * ambPi + lb + bb);
+      const dotNL = nx * sx + ny * sy + nz * sz;
+      const la115 = la * 1.15;
+      const ds = dotNL > 0 ? dotNL * INV_PI * (0.8 + 0.2 * (la115 < 1 ? la115 : 1)) : 0;
       const dr = cr * sr * ds, dg = cg * sg * ds, db = cb * sb * ds;
       if (dir) {
-        ind[d4] = pack16(ir); ind[d4 + 1] = pack16(ig); ind[d4 + 2] = pack16(ib); ind[d4 + 3] = bc[s4 + 3];
-        dir[d4] = pack16(dr); dir[d4 + 1] = pack16(dg); dir[d4 + 2] = pack16(db); dir[d4 + 3] = dotNL > 0 ? 65535 : 0;
+        ind[d4] = ir <= 0 ? 0 : ir >= DAY_HDR ? 65535 : (ir * SCALE16 + 0.5) | 0;
+        ind[d4 + 1] = ig <= 0 ? 0 : ig >= DAY_HDR ? 65535 : (ig * SCALE16 + 0.5) | 0;
+        ind[d4 + 2] = ib <= 0 ? 0 : ib >= DAY_HDR ? 65535 : (ib * SCALE16 + 0.5) | 0;
+        ind[d4 + 3] = bc[s4 + 3];
+        dir[d4] = dr <= 0 ? 0 : dr >= DAY_HDR ? 65535 : (dr * SCALE16 + 0.5) | 0;
+        dir[d4 + 1] = dg <= 0 ? 0 : dg >= DAY_HDR ? 65535 : (dg * SCALE16 + 0.5) | 0;
+        dir[d4 + 2] = db <= 0 ? 0 : db >= DAY_HDR ? 65535 : (db * SCALE16 + 0.5) | 0;
+        dir[d4 + 3] = dotNL > 0 ? 65535 : 0;
       } else {
-        ind[d4] = pack16(ir + dr); ind[d4 + 1] = pack16(ig + dg); ind[d4 + 2] = pack16(ib + db); ind[d4 + 3] = bc[s4 + 3];
+        const sr0 = ir + dr, sg0 = ig + dg, sb0 = ib + db;
+        ind[d4] = sr0 <= 0 ? 0 : sr0 >= DAY_HDR ? 65535 : (sr0 * SCALE16 + 0.5) | 0;
+        ind[d4 + 1] = sg0 <= 0 ? 0 : sg0 >= DAY_HDR ? 65535 : (sg0 * SCALE16 + 0.5) | 0;
+        ind[d4 + 2] = sb0 <= 0 ? 0 : sb0 >= DAY_HDR ? 65535 : (sb0 * SCALE16 + 0.5) | 0;
+        ind[d4 + 3] = bc[s4 + 3];
       }
     }
     g.setAttribute('position', new BufferAttribute(pos, 3));
@@ -86,7 +317,9 @@ function compact(b: Baked, indices: ArrayLike<number>, day?: DayBake) {
       const s = uniq[i], s3 = s * 3, d3 = i * 3, s4 = s * 4, d4 = i * 4;
       const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
       pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
-      box.expandByPoint(at.set(x, y, z));
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
       nor[d4] = bn[s4]; nor[d4 + 1] = bn[s4 + 1]; nor[d4 + 2] = bn[s4 + 2]; nor[d4 + 3] = bn[s4 + 3];
       col[d4] = bc[s4]; col[d4 + 1] = bc[s4 + 1]; col[d4 + 2] = bc[s4 + 2]; col[d4 + 3] = bc[s4 + 3];
       light[d4] = bl[s4]; light[d4 + 1] = bl[s4 + 1]; light[d4 + 2] = bl[s4 + 2]; light[d4 + 3] = bl[s4 + 3];
@@ -99,53 +332,195 @@ function compact(b: Baked, indices: ArrayLike<number>, day?: DayBake) {
     if (bounce) g.setAttribute('bounce', new BufferAttribute(bounce, 4, true));
   }
   g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(outIdx) : outIdx, 1));
+  const box = new Box3(new Vector3(minX, minY, minZ), new Vector3(maxX, maxY, maxZ));
   g.boundingBox = box;
   g.boundingSphere = box.getBoundingSphere(new Sphere());
   return g;
 }
-/** Position-only BufferGeometry for smooth ground plateaus whose colour, light, and bounce come from textures. */
-function compactGround(b: Baked, indices: ArrayLike<number>) {
-  const { pos: bp } = b;
-  const remap = new Map<string, number>();
-  const uniq: number[] = [];
-  const count = indices.length;
-  const outIdx = new Uint32Array(count);
-  for (let i = 0; i < count; i++) {
-    const s = indices[i], s3 = s * 3;
-    const key = `${Math.round(bp[s3] * 1000)},${Math.round(bp[s3 + 1] * 1000)},${Math.round(bp[s3 + 2] * 1000)}`;
-    let dst = remap.get(key);
-    if (dst === undefined) { dst = uniq.length; remap.set(key, dst); uniq.push(s); }
-    outIdx[i] = dst;
-  }
-  const n = uniq.length;
-  const pos = new Float32Array(n * 3);
-  const box = new Box3(), at = new Vector3();
-  for (let i = 0; i < n; i++) {
-    const s3 = uniq[i] * 3, d3 = i * 3;
-    const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
-    pos[d3] = x; pos[d3 + 1] = y; pos[d3 + 2] = z;
-    box.expandByPoint(at.set(x, y, z));
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3));
-  g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(outIdx) : outIdx, 1));
-  g.boundingBox = box;
-  g.boundingSphere = box.getBoundingSphere(new Sphere());
-  return g;
-}
-/** What was baked, deduplicated for the graphics card, with tight bounds and Uint16 indices when it fits. */
+
+/** Direct single-pass conversion of a whole Baked mesh to BufferGeometry without re-indexing or copying positions. */
 export function shape(b: Baked, day?: DayBake) {
-  return compact(b, b.idx, day);
+  const { pos: bp, nor: bn, col: bc, light: bl, bounce: bo, idx } = b;
+  const n = bp.length / 3;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const g = new BufferGeometry();
+  if (day) {
+    const ind = new Uint16Array(n * 4);
+    const dir = day.shadows ? new Uint16Array(n * 4) : null;
+    const [sx, sy, sz] = day.sun, [sr, sg, sb] = day.sunCol;
+    const [hr, hg, hb] = day.hemiSky, [gr, gg, gb] = day.hemiGround;
+    const dhr = hr - gr, dhg = hg - gg, dhb = hb - gb;
+    const useBounce = day.bounce && !!bo, doBounceCurve = day.bounce;
+    const isQuads = (n & 3) === 0 && idx.length * 2 === n * 3;
+    if (isQuads && !useBounce && !doBounceCurve) {
+      // Fast path for vista/tree rings: no bounce, 4 vertices per quad share normal and base colour.
+      for (let q = 0; q < n; q += 4) {
+        const q3 = q * 3, q4 = q * 4;
+        const nx = bn[q4] * INV127, ny = bn[q4 + 1] * INV127, nz = bn[q4 + 2] * INV127;
+        const hm = 0.5 * (ny * SKY_Y + nz * SKY_Z) + 0.5;
+        const hmr = (gr + dhr * hm) * INV_PI, hmg = (gg + dhg * hm) * INV_PI, hmb = (gb + dhb * hm) * INV_PI;
+        const dotNL = nx * sx + ny * sy + nz * sz;
+        const dBase = dotNL > 0 ? dotNL * INV_PI : 0, dirFlag = dotNL > 0 ? 65535 : 0;
+        const cr = bc[q4] * INV65535, cg = bc[q4 + 1] * INV65535, cb = bc[q4 + 2] * INV65535;
+        const crS = cr * sr * dBase, cgS = cg * sg * dBase, cbS = cb * sb * dBase;
+        for (let k = 0; k < 4; k++) {
+          const s3 = q3 + k * 3, s4 = q4 + k * 4;
+          const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+          const lr = bl[s4] * (2 * INV255), lg = bl[s4 + 1] * (2 * INV255), lb = bl[s4 + 2] * (2 * INV255), la = bl[s4 + 3] * INV255;
+          const la115 = la * 1.15, dScale = 0.8 + 0.2 * (la115 < 1 ? la115 : 1);
+          const ir = cr * (hmr * la + lr), ig = cg * (hmg * la + lg), ib = cb * (hmb * la + lb);
+          const dr = crS * dScale, dg = cgS * dScale, db = cbS * dScale;
+          if (dir) {
+            ind[s4] = ir <= 0 ? 0 : ir >= DAY_HDR ? 65535 : (ir * SCALE16 + 0.5) | 0;
+            ind[s4 + 1] = ig <= 0 ? 0 : ig >= DAY_HDR ? 65535 : (ig * SCALE16 + 0.5) | 0;
+            ind[s4 + 2] = ib <= 0 ? 0 : ib >= DAY_HDR ? 65535 : (ib * SCALE16 + 0.5) | 0;
+            ind[s4 + 3] = bc[s4 + 3];
+            dir[s4] = dr <= 0 ? 0 : dr >= DAY_HDR ? 65535 : (dr * SCALE16 + 0.5) | 0;
+            dir[s4 + 1] = dg <= 0 ? 0 : dg >= DAY_HDR ? 65535 : (dg * SCALE16 + 0.5) | 0;
+            dir[s4 + 2] = db <= 0 ? 0 : db >= DAY_HDR ? 65535 : (db * SCALE16 + 0.5) | 0;
+            dir[s4 + 3] = dirFlag;
+          } else {
+            const sr0 = ir + dr, sg0 = ig + dg, sb0 = ib + db;
+            ind[s4] = sr0 <= 0 ? 0 : sr0 >= DAY_HDR ? 65535 : (sr0 * SCALE16 + 0.5) | 0;
+            ind[s4 + 1] = sg0 <= 0 ? 0 : sg0 >= DAY_HDR ? 65535 : (sg0 * SCALE16 + 0.5) | 0;
+            ind[s4 + 2] = sb0 <= 0 ? 0 : sb0 >= DAY_HDR ? 65535 : (sb0 * SCALE16 + 0.5) | 0;
+            ind[s4 + 3] = bc[s4 + 3];
+          }
+        }
+      }
+    } else for (let i = 0; i < n; i++) {
+      const s3 = i * 3, s4 = i * 4;
+      const x = bp[s3], y = bp[s3 + 1], z = bp[s3 + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      const nx = bn[s4] * INV127, ny = bn[s4 + 1] * INV127, nz = bn[s4 + 2] * INV127;
+      const cr = bc[s4] * INV65535, cg = bc[s4 + 1] * INV65535, cb = bc[s4 + 2] * INV65535;
+      const lr = bl[s4] * (2 * INV255), lg = bl[s4 + 1] * (2 * INV255), lb = bl[s4 + 2] * (2 * INV255), la = bl[s4 + 3] * INV255;
+      const hm = 0.5 * (ny * SKY_Y + nz * SKY_Z) + 0.5;
+      let amb = la;
+      if (doBounceCurve) {
+        const t = la <= 0.15 ? 0 : la >= 0.75 ? 1 : (la - 0.15) * (1 / 0.6);
+        const la13 = la * 1.3;
+        amb = (la13 < 1 ? la13 : 1) * (0.75 + 0.25 * t * t * (3 - 2 * t));
+      }
+      const ambPi = amb * INV_PI;
+      const br = useBounce ? bo![s4] * BOUNCE_SCALE : 0;
+      const bg = useBounce ? bo![s4 + 1] * BOUNCE_SCALE : 0;
+      const bb = useBounce ? bo![s4 + 2] * BOUNCE_SCALE : 0;
+      const ir = cr * ((gr + dhr * hm) * ambPi + lr + br);
+      const ig = cg * ((gg + dhg * hm) * ambPi + lg + bg);
+      const ib = cb * ((gb + dhb * hm) * ambPi + lb + bb);
+      const dotNL = nx * sx + ny * sy + nz * sz;
+      const la115 = la * 1.15;
+      const ds = dotNL > 0 ? dotNL * INV_PI * (0.8 + 0.2 * (la115 < 1 ? la115 : 1)) : 0;
+      const dr = cr * sr * ds, dg = cg * sg * ds, db = cb * sb * ds;
+      if (dir) {
+        ind[s4] = ir <= 0 ? 0 : ir >= DAY_HDR ? 65535 : (ir * SCALE16 + 0.5) | 0;
+        ind[s4 + 1] = ig <= 0 ? 0 : ig >= DAY_HDR ? 65535 : (ig * SCALE16 + 0.5) | 0;
+        ind[s4 + 2] = ib <= 0 ? 0 : ib >= DAY_HDR ? 65535 : (ib * SCALE16 + 0.5) | 0;
+        ind[s4 + 3] = bc[s4 + 3];
+        dir[s4] = dr <= 0 ? 0 : dr >= DAY_HDR ? 65535 : (dr * SCALE16 + 0.5) | 0;
+        dir[s4 + 1] = dg <= 0 ? 0 : dg >= DAY_HDR ? 65535 : (dg * SCALE16 + 0.5) | 0;
+        dir[s4 + 2] = db <= 0 ? 0 : db >= DAY_HDR ? 65535 : (db * SCALE16 + 0.5) | 0;
+        dir[s4 + 3] = dotNL > 0 ? 65535 : 0;
+      } else {
+        const sr0 = ir + dr, sg0 = ig + dg, sb0 = ib + db;
+        ind[s4] = sr0 <= 0 ? 0 : sr0 >= DAY_HDR ? 65535 : (sr0 * SCALE16 + 0.5) | 0;
+        ind[s4 + 1] = sg0 <= 0 ? 0 : sg0 >= DAY_HDR ? 65535 : (sg0 * SCALE16 + 0.5) | 0;
+        ind[s4 + 2] = sb0 <= 0 ? 0 : sb0 >= DAY_HDR ? 65535 : (sb0 * SCALE16 + 0.5) | 0;
+        ind[s4 + 3] = bc[s4 + 3];
+      }
+    }
+    g.setAttribute('position', new BufferAttribute(bp, 3));
+    if (day.shadows) g.setAttribute('normal', new BufferAttribute(bn, 4, true));
+    g.setAttribute('ind', new BufferAttribute(ind, 4, true));
+    if (dir) g.setAttribute('dir', new BufferAttribute(dir, 4, true));
+  } else {
+    for (let i = 0; i < bp.length; i += 3) {
+      const x = bp[i], y = bp[i + 1], z = bp[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    g.setAttribute('position', new BufferAttribute(bp, 3));
+    g.setAttribute('normal', new BufferAttribute(bn, 4, true));
+    g.setAttribute('color', new BufferAttribute(bc, 4, true));
+    g.setAttribute('light', new BufferAttribute(bl, 4, true));
+    if (bo) g.setAttribute('bounce', new BufferAttribute(bo, 4, true));
+  }
+  g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(idx) : idx, 1));
+  const box = new Box3(new Vector3(minX, minY, minZ), new Vector3(maxX, maxY, maxZ));
+  g.boundingBox = box;
+  g.boundingSphere = box.getBoundingSphere(new Sphere());
+  return g;
 }
+
 /** Splits a baked mesh into compact, frustum-cullable squares `step` metres wide. */
 export function patches(b: Baked, step: number, posOnly = false, day?: DayBake) {
   const { pos, idx } = b;
-  const lists = new Map<number, number[]>();
-  for (let i = 0; i < idx.length; i += 3) {
-    const v = idx[i] * 3, k = Math.floor(pos[v] / step) * 1000 + Math.floor(pos[v + 2] / step);
-    let l = lists.get(k);
-    if (!l) lists.set(k, l = []);
-    l.push(idx[i], idx[i + 1], idx[i + 2]);
+  const total = idx.length;
+  if (!total) return [];
+  const invStep = 1 / step;
+  const nVerts = pos.length / 3;
+  // Pure-quad fast path (every mesh produced by bake.ts / land.ts emits 4 vertices and 6 indices per quad).
+  if ((nVerts & 3) === 0 && total * 2 === nVerts * 3) {
+    const numQ = nVerts >> 2;
+    const qPatch = new Int32Array(numQ);
+    const gridMap = new Int32Array(32 * 32).fill(-1);
+    const counts: number[] = [];
+    let fallback = false;
+    for (let q = 0; q < numQ; q++) {
+      const v = q * 12;
+      const gx = Math.floor(pos[v] * invStep) + 16, gz = Math.floor(pos[v + 2] * invStep) + 16;
+      if ((gx | gz) < 0 || gx >= 32 || gz >= 32) { fallback = true; break; }
+      const cell = (gz << 5) | gx;
+      let pid = gridMap[cell];
+      if (pid < 0) { pid = counts.length; gridMap[cell] = pid; counts.push(0); }
+      qPatch[q] = pid;
+      counts[pid]++;
+    }
+    if (!fallback) {
+      const numPatches = counts.length;
+      const starts = new Int32Array(numPatches + 1);
+      for (let p = 0; p < numPatches; p++) starts[p + 1] = starts[p] + counts[p];
+      const cursor = starts.slice(0, numPatches);
+      const quadIds = new Int32Array(numQ);
+      for (let q = 0; q < numQ; q++) quadIds[cursor[qPatch[q]]++] = q;
+      const out: BufferGeometry[] = new Array(numPatches);
+      for (let p = 0; p < numPatches; p++) out[p] = packQuads(b, quadIds, starts[p], starts[p + 1], posOnly, day);
+      return out;
+    }
   }
-  return [...lists.values()].map(l => posOnly ? compactGround(b, l) : compact(b, l, day));
+  const tris = total / 3;
+  const triPatch = new Int32Array(tris);
+  const keyToId = new Map<number, number>();
+  const counts: number[] = [];
+  for (let t = 0, i = 0; t < tris; t++, i += 3) {
+    const v = idx[i] * 3;
+    const k = Math.floor(pos[v] * invStep) * 1024 + Math.floor(pos[v + 2] * invStep);
+    let pid = keyToId.get(k);
+    if (pid === undefined) { pid = counts.length; keyToId.set(k, pid); counts.push(0); }
+    triPatch[t] = pid;
+    counts[pid] += 3;
+  }
+  const numPatches = counts.length;
+  const starts = new Int32Array(numPatches + 1);
+  for (let p = 0; p < numPatches; p++) starts[p + 1] = starts[p] + counts[p];
+  const cursor = starts.slice(0, numPatches);
+  const grouped = new Uint32Array(total);
+  for (let t = 0, i = 0; t < tris; t++, i += 3) {
+    const p = triPatch[t];
+    const o = cursor[p];
+    grouped[o] = idx[i]; grouped[o + 1] = idx[i + 1]; grouped[o + 2] = idx[i + 2];
+    cursor[p] = o + 3;
+  }
+  const sc = makeScratch(nVerts);
+  const out: BufferGeometry[] = new Array(numPatches);
+  for (let p = 0; p < numPatches; p++) out[p] = compact(b, grouped.subarray(starts[p], starts[p + 1]), posOnly, day, sc);
+  return out;
 }

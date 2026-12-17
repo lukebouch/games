@@ -38,6 +38,7 @@ export const pauseMenu = ({ night, exploring, rank, play, choose, set, light, sa
       slider('Look speed', p.sens, SENS, 0.05, p.sens.toFixed(2), sens => set({ sens })),
       slider('Field of view', p.fov, FOV, 1, String(p.fov), fov => set({ fov })),
       h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.invert, onChange: (e: Event) => set({ invert: (e.currentTarget as HTMLInputElement).checked }) }), 'Turn up and down over'),
+      d === 'keys' && h('label', { class: 'tick', title: 'Ignore the system’s mouse speed and acceleration' }, h('input', { type: 'checkbox', checked: p.raw, onChange: (e: Event) => set({ raw: (e.currentTarget as HTMLInputElement).checked }) }), 'Raw mouse'),
       night && d === 'keys' && h('label', { class: 'tick' }, h('input', { type: 'checkbox', checked: p.wheelUp, onChange: (e: Event) => set({ wheelUp: (e.currentTarget as HTMLInputElement).checked }) }), 'Scroll up for a brighter light'),
       h('label', { class: 'pb-lighting' }, 'Lighting', h('select', {
         value: saver ? 'Low' : quality, disabled: saver, title: saver ? 'Battery saver uses low lighting' : 'Auto adjusts lighting to keep play smooth',

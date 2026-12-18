@@ -2,7 +2,7 @@
 
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
-- Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26+.
+- Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26.15.1+.
 - Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { same } from '../../kit/ui/dom.ts';
-import { COLORS, SEATS, liveOf, type Person, type RoomView } from '../protocol.ts';
+import { COLORS, liveOf, type Person, type RoomView } from '../protocol.ts';
 import { TalkMark } from './call.tsx';
 import { Copy } from './copy.tsx';
 import { blocked, crowd, headcount, hostName, isHost, range } from './facts.ts';
 import type { Manifest } from './game.ts';
-import { gameOf, games, partOf } from './games.ts';
+import { games, partOf } from './games.ts';
 import { clear, teach } from './howto.tsx';
 import { inviteLink, watchLink } from './links.ts';
 import { picks } from './memory.ts';
@@ -41,18 +41,17 @@ export function Party({ s, room, v }: In & { v: Voice }) {
   </div>
   <ul id="seats" aria-label="Players">
     {room.players.map(p => <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />)}
-    {Array.from({ length: Math.max(0, (gameOf(room.game)?.info.players[1] ?? SEATS) - room.players.length) }, (_, i) => <li key={`free${i}`} class="free" aria-hidden="true"><i /></li>)}
   </ul>
   </div>
 </>;
 }
 
 // ---- choosing a game ----
-const SHELF = 9; // slots on the shelf; ones without a game yet stay empty
 /** A game's box, as on the shelf. Its art is our own file, bundled at build time. */
 const Cover = ({ g, note }: { g: Manifest; note: string }) => <>
-  <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} /><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small>
+  <div class="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: g.art }} />
   {g.author && <i class="author">by <em>{g.author}</em></i>}
+  <div class="caption"><b>{g.info.name}</b><span>{g.info.tagline}</span><small>{note}</small></div>
 </>;
 export function Pick({ s, room }: In) {
   const host = isHost(at({ s, room }));
@@ -65,7 +64,6 @@ export function Pick({ s, room }: In) {
         // One that doesn't fit still opens, to read how to play and set it up.
         return <button key={g.info.id} class={why ? 'cover unfit' : 'cover'} disabled={!host} onClick={() => pick(g)}><Cover g={g} note={why || range(g.info.players)} /></button>;
       })}
-      {Array.from({ length: Math.max(0, SHELF - games.length) }, (_, i) => <div key={i} class="slot" aria-hidden="true" />)}
     </div>
   </>;
 }
@@ -167,8 +165,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
   return <>
     <button id="change" hidden={!host} onClick={() => s.send({ t: 'pick', game: '' })}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 10H4m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>Back to games</button>
     <div id="chosen">
-      <div id="box"><div class="cover"><Cover g={g} note={range(info.players)} /></div></div>
-      <p id="about">{info.about}</p>
+      <Cover g={g} note={range(info.players)} />
       <div id="play">
         <div id="go">
           {host && <button id="start" class="go" disabled={!!why} onClick={() => { flush.current(); s.send({ t: 'start' }); }}>{headcount(room) > 1 || why ? 'Start game' : 'Practice alone'}</button>}
@@ -177,6 +174,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
         </div>
         {host && why && <p id="why" role="status">{why}</p>}
       </div>
+      <p id="about">{info.about}</p>
       <div id="more"><button id="learn" onClick={learn}>How to play</button><Journal room={room} /></div>
     </div>
     <dialog id="rules" ref={box} aria-labelledby="ruleshead" onPointerDown={outside} onClose={() => { flush.current(); setOpen(false); }}>

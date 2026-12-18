@@ -43,7 +43,7 @@ export function joinScreen(s: Session) {
   watching = new URLSearchParams(location.search).has('watch');
   $('swap').onclick = () => { watching = !watching; showMode(); s.complain(''); };
   // As pictures, since art put straight into a page that is hidden later would hide the gradients other copies of it use.
-  $('covers').replaceChildren(...games.map(g => Object.assign(new Image(), { alt: '', src: `data:image/svg+xml,${encodeURIComponent(g.art)}` })));
+  $('covers').replaceChildren(...games.slice(0, 3).map(g => Object.assign(new Image(), { alt: '', src: `data:image/svg+xml,${encodeURIComponent(g.art)}` })));
   showMode();
   if (watching) codeBox.focus();
   $('form').onsubmit = e => { e.preventDefault(); enter(codeBox.value, true); };

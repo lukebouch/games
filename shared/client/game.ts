@@ -80,7 +80,7 @@ export type GameScreen = {
 };
 export type ClientGame = {
   info: GameInfo;
-  /** A 500x200 SVG for the game shelf. Keep the left half clear of detail: the name goes there. */
+  /** A 500x200 SVG for the game shelf. Keep the main subject near the vertical center for wide banners. */
   art: string;
   /** How to play with these settings. */
   tutorial(settings: Settings): Tutorial;

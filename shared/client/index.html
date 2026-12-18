@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#f4f5f6"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#16181b">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#f5f3ed"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#201f1c">
 <title>Bonus Room</title><meta name="apple-mobile-web-app-title" content="Bonus Room"><link rel="icon" href="data:,"><link rel="apple-touch-icon" href="./home.png"><link rel="manifest" href="./home.webmanifest"></head>
 <body data-screen="join">
 <header id="bar">
@@ -11,19 +11,26 @@
 <div id="deploy"></div>
 
 <section id="join">
-  <form id="form">
-    <h1>Bonus Room</h1>
-    <div id="who"><label for="name">Your name</label><input id="name" maxlength="14" required autocomplete="off" autofocus></div>
-    <div><label for="room">Room code</label>
-    <div class="tiles" id="tiles"><i></i><i></i><i></i><input id="room" maxlength="3" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="codehelp"></div></div>
-    <p id="codehelp">Type a friend’s code to join them, or make up your own to start a new room.</p>
-    <p id="error" role="alert"></p>
-    <button class="go" id="enter">Join room</button>
-    <button type="button" class="go" id="create">Create room</button>
+  <header><b class="brand">Bonus Room</b>
     <div id="links"><button type="button" id="swap">Spectate a room</button><button type="button" id="joinoptions">Settings</button></div>
-    <p id="agree">By joining, creating or spectating a room, you agree to the <a id="privacy" href="./privacy">Privacy and terms</a>.</p>
-  </form>
-  <div id="covers" aria-hidden="true"></div>
+  </header>
+  <div id="welcome">
+    <div id="intro">
+      <div id="covers" aria-hidden="true"></div>
+      <h1>Game night.</h1>
+      <p>Bring your friends. Pick a game.</p>
+    </div>
+    <form id="form">
+      <div id="who"><label for="name">Your name</label><input id="name" maxlength="14" required autocomplete="off" autofocus></div>
+      <div><label for="room">Room code</label>
+      <div class="tiles" id="tiles"><i></i><i></i><i></i><input id="room" maxlength="3" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="codehelp"></div></div>
+      <p id="codehelp">Type a friend’s code to join them, or make up your own to start a new room.</p>
+      <p id="error" role="alert"></p>
+      <button class="go" id="enter">Join room</button>
+      <button type="button" class="go" id="create">Create room</button>
+      <p id="agree">By joining, creating or spectating a room, you agree to the <a id="privacy" href="./privacy">Privacy and terms</a>.</p>
+    </form>
+  </div>
 </section>
 <section id="waiting"></section>
 <section id="pair"></section>

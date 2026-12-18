@@ -27,6 +27,7 @@ function open(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> {
   const land = ctx.settings.sea ? P.islands : [];
   signal.addEventListener('abort', () => A.setIntensity(0));
   const scene = world(stage, signal, !!ctx.settings.sea);
+  ctx.options([scene.graphics]);
   const overlay = document.createElement('canvas'),
     g = overlay.getContext('2d')!;
   overlay.style.cssText = scene.canvas.style.cssText + ';pointer-events:none';

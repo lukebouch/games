@@ -10,7 +10,8 @@ import { clamp, lerp } from '../../kit/math.ts';
 import { RESPAWN, type Event, type Ship, type View } from './rules.ts';
 import { seabed, DEPTH } from './seabed.ts';
 import { Display } from '../../kit/three/display.ts';
-import { LIGHTING, Quality, type Lighting } from '../../kit/three/quality.ts';
+import { LIGHTING, Quality } from '../../kit/three/quality.ts';
+import type { Option } from '../../kit/game.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 
 const { smoothstep } = T.MathUtils;
@@ -39,17 +40,12 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
   const tiers = new Quality({ start: software ? 'Low' : 'High', most: 2 });
   const coarse = matchMedia('(pointer: coarse)');
   const settings = preference('iron-tide.graphics', 'Auto', oneOf(...levels));
-  const quality = document.createElement('select');
-  quality.className = 'it-quality';
-  quality.setAttribute('aria-label', 'Graphics quality');
-  for (const level of levels) quality.add(new Option('Graphics · ' + level, level));
-  quality.value = settings.get();
-  quality.onchange = () => {
-    const level = oneOf(...levels)(quality.value);
-    if (level) settings.set(level);
-    quality.blur();
+  let chosen = settings.get();
+  /** For the settings dialog, under Iron Tide. Battery saver holds it at Low. */
+  const graphics: Option = {
+    kind: 'choice', label: 'Graphics', choices: levels, title: 'Auto adjusts graphics to keep play smooth', locked: () => saving() && 'Battery saver uses low graphics',
+    get: () => (saving() ? 'Low' : chosen), set: v => { const level = oneOf(...levels)(v); if (level) settings.set(chosen = level); },
   };
-  stage.append(quality);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(54, 1, 0.3, 1800);
   const sun = new T.DirectionalLight(0xffe0ab, 3.5);
@@ -172,9 +168,7 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     if (!w || !h || display.lost) return;
     const saver = saving();
     if (!software) tiers.start = coarse.matches ? 'Medium' : 'High';
-    tiers.frame(dt, quality.value as Lighting, saver, devicePixelRatio || 1);
-    quality.disabled = saver;
-    quality.title = saver ? 'Battery saver uses low graphics' : '';
+    tiers.frame(dt, chosen, saver, devicePixelRatio || 1);
     const level = tiers.level;
     const high = level === 'High';
     renderer.shadowMap.enabled = level !== 'Low';
@@ -322,7 +316,6 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     sea.dispose();
     effects.dispose();
     screen.dispose();
-    quality.remove();
     display.dispose();
     canvas.remove();
   });
@@ -335,5 +328,5 @@ export function world(stage: HTMLElement, signal: AbortSignal, coast: boolean) {
     if (!ray.ray.intersectPlane(water, hit)) hit.copy(ray.ray.direction).multiplyScalar(1000).add(camera.position);
     return { x: hit.x, y: hit.z };
   }
-  return { draw, event, pick, camera, canvas };
+  return { draw, event, pick, camera, canvas, graphics };
 }

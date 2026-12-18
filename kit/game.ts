@@ -1,6 +1,7 @@
 // What a game's server half and browser half say to each other, written down once so both are held to it.
 import type { GameInfo, Person, Settings as AnySettings, Wire } from '../shared/protocol.ts';
 import type { ClientGame, GameContext, GameScreen } from '../shared/client/game.ts';
+export type { Option } from '../shared/client/game.ts';
 import type { Match, MatchContext, ServerGame } from '../shared/server/match.ts';
 
 /** Untrusted data in, an input or null out. It must never throw. See validate.ts. */

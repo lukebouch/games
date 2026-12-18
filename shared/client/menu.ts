@@ -18,15 +18,15 @@ export function menu(now: number) {
   if (!p || (screen !== 'lobby' && phase !== 'ended' && !stuck && !dialog?.matches(':modal'))) { stepped(0, 0, now); return; }
   if (screen === 'lobby' && p.right.y) document.getElementById('lobby')!.scrollTop += p.right.y * 18;
   const { dx, dy } = steps(p), step = stepped(dx, dy, now);
-  const spots = reachable(document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(dialog ? 'dialog[open] :is(button, input, select)' : stuck ? '#stage :is(.loading, .pb-load) button' : '#update button, #asks, #handover, #call, #mic, #hangup, #sound, #shelf button, #setup button, #setup select, #endbtns button'));
+  const spots = reachable(document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(dialog ? 'dialog[open] :is(button, input, select)' : stuck ? '#stage :is(.loading, .pb-load) button' : '#update button, #asks, #handover, #call, #mic, #hangup, #openoptions, #shelf button, #setup button, #setup select, #endbtns button'));
   const at = spots.find(e => e === document.activeElement);
   if (dialog && p.hit('B')) { dialog.close(); return; }
   if (p.hit('B')) { const back = document.getElementById('change'); if (spots.some(e => e === back)) back!.click(); return; }
   if (!at) {
-    if (step || p.hit('A')) (spots.find(e => e.classList.contains('go')) ?? spots.find(e => !['asks', 'handover', 'reload', 'sound', 'call', 'mic', 'hangup'].includes(e.id)))?.focus();
+    if (step || p.hit('A')) (spots.find(e => e.classList.contains('go')) ?? spots.find(e => !['asks', 'handover', 'reload', 'openoptions', 'call', 'mic', 'hangup'].includes(e.id)))?.focus();
     return;
   }
-  if (at instanceof HTMLInputElement) {
+  if (at instanceof HTMLInputElement && at.type === 'range') {
     const by = +p.hit('RB') - +p.hit('LB') || (step ? dx : 0);
     if (by) { at.valueAsNumber += by * 5; for (const type of ['input', 'change']) at.dispatchEvent(new Event(type, { bubbles: true })); }
     if (by || dx) return;

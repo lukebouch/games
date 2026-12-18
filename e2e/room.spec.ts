@@ -62,35 +62,35 @@ test('a choice on its way to the server stays put when the room is redrawn', asy
   await expect(lives).toHaveValue(other);
 });
 
-const slider = (g: Guest, ch: string) => g.page.locator(`#volume [data-channel=${ch}]`);
+const slider = (g: Guest, ch: string) => g.page.locator(`#options [data-channel=${ch}]`);
 const levels = async (g: Guest, title: string, music: number, effects: number) => {
-  await g.page.locator('#sound').click();
+  await g.page.locator('#openoptions').click();
   await expect(g.page.locator('#volumehead')).toHaveText(title);
   await expect(slider(g, 'music')).toHaveValue(String(music)); await expect(slider(g, 'effects')).toHaveValue(String(effects));
-  await g.page.locator('#closevolume').click();
+  await g.page.locator('#closeoptions').click();
 };
 const again = async (g: Guest) => {
   await g.page.reload();
   await g.page.locator('#enter').click();
-  await expect(g.page.locator('#sound')).toBeVisible();
+  await expect(g.page.locator('#openoptions')).toBeVisible();
 };
 const turn = async (g: Guest, music: number, effects: number) => {
-  await g.page.locator('#sound').click();
+  await g.page.locator('#openoptions').click();
   await slider(g, 'music').fill(String(music)); await slider(g, 'effects').fill(String(effects));
   await g.page.keyboard.press('Escape');
-  await expect(g.page.locator('#volume')).toBeHidden();
+  await expect(g.page.locator('#options')).toBeHidden();
 };
 test('the lobby and each game remember their own volumes', async ({ visit }) => {
   const g = await visit('Vol');
   await g.page.goto('/');
-  await g.page.locator('#joinsound').click();
-  await slider(g, 'music').fill('40'); await g.page.locator('#closevolume').click();
+  await g.page.locator('#joinoptions').click();
+  await slider(g, 'music').fill('40'); await g.page.locator('#closeoptions').click();
   await create(g); await levels(g, 'Lobby volume', 40, 50);
   await turn(g, 20, 80);
   await pick(g, 'Boom Party'); await levels(g, 'Lobby volume', 20, 80);
   await start(g); await levels(g, 'Boom Party volume', 50, 50);
   await turn(g, 90, 10);
-  await expect(g.page.locator('#sound')).not.toBeFocused(); // keys are the game's again
+  await expect(g.page.locator('#openoptions')).not.toBeFocused(); // keys are the game's again
   await again(g); await levels(g, 'Boom Party volume', 90, 10);
   await endMatch(g); await levels(g, 'Lobby volume', 20, 80);
   await g.page.locator('#change').click(); await pick(g, 'Pecking Order'); await start(g);
@@ -99,20 +99,20 @@ test('the lobby and each game remember their own volumes', async ({ visit }) => 
   await endMatch(g); await again(g); await levels(g, 'Lobby volume', 20, 80);
 });
 
-test('the switch with the volume shows the FPS counter, keeps up with the ` key, and is remembered', async ({ visit }) => {
+test('the switch in the settings shows the FPS counter, keeps up with the ` key, and is remembered', async ({ visit }) => {
   const g = await visit(), fps = g.page.locator('#fps'), box = g.page.getByLabel('Show FPS');
   await g.page.goto('/');
   await expect(fps).toBeHidden();
-  await g.page.locator('#joinsound').click();
+  await g.page.locator('#joinoptions').click();
   await box.check();
   await expect(fps).toBeVisible();
-  await g.page.locator('#closevolume').click();
+  await g.page.locator('#closeoptions').click();
   await g.page.reload();
   await expect(fps).toBeVisible();
   await g.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // not into the name box
   await g.page.keyboard.press('Backquote');
   await expect(fps).toBeHidden();
-  await g.page.locator('#joinsound').click();
+  await g.page.locator('#joinoptions').click();
   await expect(box).not.toBeChecked();
 });
 
@@ -121,34 +121,34 @@ test('M and N turn music and effects off and back on, but not while typing', asy
   await g.page.goto('/');
   await g.page.locator('#name').pressSequentially('nm');
   await create(g);
-  const says = (t: string) => expect(g.page.locator('#sound')).toHaveText(t);
-  await says('Sound');
+  const says = (t: string) => expect(g.page.locator('#openoptions')).toHaveText(t);
+  await says('Settings');
   await turn(g, 70, 50);
-  await g.page.keyboard.press('KeyM'); await says('Music off');
-  await g.page.keyboard.press('KeyN'); await says('Sound off');
-  await g.page.keyboard.press('Control+KeyM'); await says('Sound off');
-  await again(g); await says('Sound off');
-  await g.page.keyboard.press('KeyM'); await says('Effects off');
+  await g.page.keyboard.press('KeyM'); await says('Settings · Music off');
+  await g.page.keyboard.press('KeyN'); await says('Settings · Sound off');
+  await g.page.keyboard.press('Control+KeyM'); await says('Settings · Sound off');
+  await again(g); await says('Settings · Sound off');
+  await g.page.keyboard.press('KeyM'); await says('Settings · Effects off');
   await levels(g, 'Lobby volume', 70, 0);
-  await g.page.locator('#sound').click(); await g.page.keyboard.press('KeyN');
+  await g.page.locator('#openoptions').click(); await g.page.keyboard.press('KeyN');
   await expect(slider(g, 'effects')).toHaveValue('50');
   await g.page.keyboard.press('Escape');
-  await pick(g, 'Boom Party'); await start(g); await says('Sound');
-  await g.page.keyboard.press('KeyM'); await says('Music off');
-  await endMatch(g); await says('Sound');
+  await pick(g, 'Boom Party'); await start(g); await says('Settings');
+  await g.page.keyboard.press('KeyM'); await says('Settings · Music off');
+  await endMatch(g); await says('Settings');
 });
 
 test('a controller works the volume sliders', async ({ visit }) => {
   const g = await visit('Pad', { pad: true });
   await create(g);
-  await g.page.locator('#sound').focus();
+  await g.page.locator('#openoptions').focus();
   await pad(g, ['A'], 120);
-  await expect(g.page.locator('#volume')).toBeVisible();
+  await expect(g.page.locator('#options')).toBeVisible();
   await slider(g, 'music').focus();
   await pad(g, ['RB'], 120); await expect(slider(g, 'music')).toHaveValue('55');
   await pad(g, ['left'], 120); await expect(slider(g, 'music')).toHaveValue('50');
   await pad(g, ['down'], 120); await expect(slider(g, 'effects')).toBeFocused();
-  await pad(g, ['B'], 120); await expect(g.page.locator('#volume')).toBeHidden();
+  await pad(g, ['B'], 120); await expect(g.page.locator('#options')).toBeHidden();
 });
 
 test('the host can make someone else the host, and it moves on when the host goes for good', async ({ visit }) => {

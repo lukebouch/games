@@ -31,10 +31,26 @@ Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing)
 
 A view whose patches would be mostly overhead can travel in another shape: give both halves the same `wire: { pack, unpack }` (`Wire` in shared/protocol.ts). The room sends `pack(view)`, the screen is handed `unpack` of what the browser rebuilt, and nothing else sees the difference. Paintball's `wire` in protocol.ts puts every player's place in one list, so that a view where everyone moved is one patch. The contract holds `unpack` to giving back exactly what was packed.
 
+### A player's own settings: `ctx.options`
+
+The settings dialog behind Settings in the bar holds everything a player sets for themselves: volume, the voice call, Show FPS and Battery saver for every game, the host's live settings mid-match, and, under the game's name, whatever the game on screen gives it. Put a game's own there, not in a menu or control of its own.
+
+```ts
+ctx.options([                          // until the game leaves the screen; calling again replaces them
+  { kind: 'range', label: 'Look speed', min: 0.1, max: 4, step: 0.05, get, set, shown: n => n.toFixed(2) },
+  { kind: 'switch', label: 'Raw mouse', get, set, hidden: () => device() !== 'keys' },
+  { kind: 'choice', label: 'Lighting', choices: LIGHTING, get, set, locked: () => saving() && 'Battery saver uses low lighting' },
+]);
+ctx.openOptions()                      // for a Settings button in the game's own menu
+```
+
+- `Option` is in `kit/game.ts`. The dialog reads `get` each time it draws, and draws again after each `set`, so `hidden` and `locked` can follow other settings. Keep the value with `preference` from `kit/input/store.ts`.
+- `title` is shown on hover, `keys` names a key that does the same. Paintball (`arena.ts`) and Iron Tide (`scene.ts`) are the examples.
+
 ### Live settings and `kit/proximity.ts`: who hears whom in the voice call
 
 ```ts
-Setting.live: true                      // the host can change it mid-match, from Settings in the bar. Never with a `most`
+Setting.live: true                      // the host can change it mid-match, under Match in the settings dialog. Never with a `most`
 match.configure?(settings)              // server: told of the change. Without it, the match keeps what it started with
 ctx.settings                            // browser: always up to date. screen.settings?(settings) if it must act at once
 ctx.hearing((id) => Hearing | null)     // shapes the voice call while the game is on screen; asked ~8 times a second

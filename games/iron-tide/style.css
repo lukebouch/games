@@ -26,22 +26,6 @@
 .touch[data-game=iron-tide] #game { padding: 0 }
 /* Aiming takes the right of the screen, above the Fire button. */
 [data-game=iron-tide] .it-aim { position: absolute; right: 0; bottom: 7.5rem; width: 45%; height: 50%; z-index: 1 }
-[data-game=iron-tide] .it-quality {
-  position: absolute;
-  z-index: 2;
-  top: 50px;
-  left: 14px;
-  width: auto;
-  min-height: 30px;
-  appearance: auto;
-  padding: 5px 8px;
-  border: 1px solid #abdfdc55;
-  border-radius: 3px;
-  background: #041c2be0;
-  color: white;
-  font: 12px monospace;
-  cursor: pointer;
-}
 /* At the end the scores sit at the top and the results below them, rather than one on top of the other. */
 [data-phase=ended][data-game=iron-tide] .it-card { top: .6rem; translate: -50% 0; max-height: calc(100% - 15rem) }
 [data-phase=ended][data-game=iron-tide] #end { top: auto; bottom: .8rem; translate: -50% 0; padding: 1.2rem 2rem 1.4rem }

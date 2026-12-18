@@ -25,8 +25,7 @@ import { Play } from './play.ts';
 import { Session } from './session.ts';
 import { MUTE_KEY } from './call.tsx';
 import { ANSWER_KEY, askers, drawAsks, howToAnswer, openAsks } from './asks.tsx';
-import { MUTES, closeSound, drawSound } from './sound.tsx';
-import { closeLive, drawLive } from './live.tsx';
+import { MUTES, closeOptions, drawOptions, gameOptions, openOptions } from './options.tsx';
 import { Title, Tools, pageName } from './toolbar.tsx';
 import { LOBBY, onVolume, toggleMute, useVolume } from './volume.ts';
 import { Voice } from './voice.ts';
@@ -47,7 +46,7 @@ const s = new Session({
   now, later: (run, ms) => void setTimeout(run, ms), tokens, tv: tvMemory,
   clock: { reset: A.resetClock, sample: A.clockSample }, updating: swapping,
 }, { changed: draw, entered, room: update, view: (v, own) => play.seen(v, own), news: t => play.feed(t), call: c => voice.joined(c), nocall: (refused, wait) => voice.turned(refused, wait), signal: (from, c, data) => voice.heard(from, c, data), adrift: () => play.banner('Reconnecting…'), left });
-const play = new Play(s, roster, draw, of => voice.hearing(of));
+const play = new Play(s, roster, draw, of => voice.hearing(of), { give: gameOptions, open: openOptions });
 const voice = new Voice({ send: m => s.send(m), changed: draw, tell: t => { s.tell(t); play.feed(t); } });
 s.name = names.get();
 reportTo(() => s.connected, m => s.send(m));
@@ -96,7 +95,7 @@ function update(room: RoomView, was: RoomView | null) {
   dataset.phase = room.phase;
   dataset.game = playing ? g.info.id : '';
   if (moved(was, room)) {
-    closeSound(); closeLive();
+    closeOptions();
     scrollTo(0, 0);
     $('lobby').scrollTop = 0;
     blur();
@@ -116,7 +115,7 @@ function update(room: RoomView, was: RoomView | null) {
 }
 function left() {
   lastRoom.set(s.code); // the hour counts from leaving
-  closeSound(); closeLive(); useVolume(LOBBY);
+  closeOptions(); useVolume(LOBBY);
   voice.leftRoom();
   A.stopMusic(); play.close();
   document.body.dataset.screen = 'join'; delete document.body.dataset.watching;
@@ -147,7 +146,7 @@ function draw() {
   // Back from a reconnect, what was there stays until the first word of the room.
   if (s.joined && !s.waiting && !room) return;
   document.title = pageName(s);
-  drawSound(voice); drawLive(s); drawAsks(s);
+  drawOptions(s, voice); drawAsks(s);
   put('title', <Title s={s} place={play.place} />);
   put('tools', <Tools s={s} v={voice} handOver={handOver} leave={leave} />);
   if (s.waiting) put('waiting', <Waiting s={s} />);

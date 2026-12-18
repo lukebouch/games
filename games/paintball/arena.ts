@@ -12,8 +12,8 @@ import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
 import { Hud } from './hud.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
-import { Input } from './input.ts';
-import { lighting } from './lighting.ts';
+import { FOV, Input, SENS } from './input.ts';
+import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
@@ -44,7 +44,8 @@ import { device, forDevice } from '../../kit/input/device.ts';
 import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
-import { save, saving } from '../../kit/canvas/battery.ts';
+import { saving } from '../../kit/canvas/battery.ts';
+import type { Option } from '../../kit/game.ts';
 import type { Input as Sent } from './wire.ts';
 import { hear, type Speaker, type Ear } from '../../kit/proximity.ts';
 import { walls } from './earshot.ts';
@@ -104,9 +105,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
-    night, exploring, play, choose: g => choose(g), set: p => input.set(p),
-    light: l => { field.lighting = l; lighting.set(field.lighting); cover(); },
-    save: on => { save(on); cover(); },
+    night, exploring, play, choose: g => choose(g), options: () => ctx.openOptions(),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;
@@ -120,11 +119,22 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
   input.night = night;
+  // In the settings dialog, under Paintball. Battery saver is there for every game.
+  const toggle = (label: string, key: 'invert' | 'raw' | 'wheelUp', o: Partial<Option> = {}): Option => ({ kind: 'switch', label, get: () => input.prefs[key], set: on => input.set({ [key]: on }), ...o } as Option);
+  ctx.options([
+    { kind: 'range', label: 'Look speed', min: SENS[0], max: SENS[1], step: 0.05, get: () => input.prefs.sens, set: sens => input.set({ sens }), shown: n => n.toFixed(2) },
+    { kind: 'range', label: 'Field of view', min: FOV[0], max: FOV[1], step: 1, get: () => input.prefs.fov, set: fov => input.set({ fov }) },
+    toggle('Turn up and down over', 'invert'),
+    toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
+    toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
+    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth', locked: () => saving() && 'Battery saver uses low lighting',
+      get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
+  ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
     const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
-    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, prefs: input.prefs, quality: field.lighting, saver: saving(), pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
+    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
       ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
     if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
     show(gear, !on && playing()); show(viewer, !on && playing());

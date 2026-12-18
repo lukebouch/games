@@ -8,6 +8,26 @@ import type { Tutorial } from './tutorial.ts';
  */
 export type Hearing = number | { gain: number; pan?: number; muffle?: number; radio?: boolean };
 
+/**
+ * One of this player's own settings, kept on this device, as against the room's. A game's are shown in the settings dialog
+ * under its name while it is on screen. The dialog reads `get` each time it draws, and draws again after each `set`.
+ */
+export type Option = {
+  label: string;
+  /** A line about it, shown when pointed at. */
+  title?: string;
+  /** The key that does the same in the game, shown beside it on a keyboard. */
+  keys?: string;
+  /** Left out while true, such as a mouse setting on a phone. */
+  hidden?: () => boolean;
+  /** Can't be changed while it gives a reason, shown in place of `title`. */
+  locked?: () => string | false;
+} & (
+  | { kind: 'range'; min: number; max: number; step: number; get(): number; set(n: number): void; /** What it shows beside the slider. */ shown?(n: number): string }
+  | { kind: 'switch'; get(): boolean; set(on: boolean): void }
+  | { kind: 'choice'; choices: readonly string[]; get(): string; set(choice: string): void }
+);
+
 /** What the platform gives a game while it is on screen. */
 export type GameContext = {
   /** Empty element to draw in. */
@@ -38,6 +58,10 @@ export type GameContext = {
    * call several times a second, so keep it cheap. null, or the game leaving the screen, has everyone heard as normal again.
    */
   hearing: (of: ((id: number) => Hearing) | null) => void;
+  /** Puts the game's own settings in the settings dialog, in place of any it gave before, until it leaves the screen. */
+  options: (list: readonly Option[]) => void;
+  /** Opens the settings dialog, as for a Settings button in the game's own menu. */
+  openOptions: () => void;
 };
 export type GameScreen = {
   /** `view` and `own` come from this game's own match on the server. */

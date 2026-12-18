@@ -117,8 +117,8 @@ test('each person has their own volume, kept when they come back and after a rel
   await tapMixer(a);
   const code = await create(a);
   await join(b, code); await join(c, code);
-  const slider = (g: Guest) => a.page.locator(`#volume [data-voice="${g.id}"]`), sound = a.page.locator('#sound');
-  await sound.click(); await expect(a.page.locator('#volume [data-voice]')).toHaveCount(0); await a.page.locator('#closevolume').click();
+  const slider = (g: Guest) => a.page.locator(`#options [data-voice="${g.id}"]`), sound = a.page.locator('#openoptions');
+  await sound.click(); await expect(a.page.locator('#options [data-voice]')).toHaveCount(0); await a.page.locator('#closeoptions').click();
   await a.page.locator('#call').click(); await letIn(a, b); await letIn(a, c);
   for (const g of all) await hears(g, 2);
   expect(await output(a)).toEqual({ loudest: 0, muted: [false, false] });
@@ -141,14 +141,14 @@ test('each person has their own volume, kept when they come back and after a rel
   await b.page.locator('#call').click(); await expect(slider(b)).toHaveValue('50');
   await expect(speaking(a, b)).toHaveCount(1);
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
-  await a.page.locator('#closevolume').click();
+  await a.page.locator('#closeoptions').click();
   await a.page.reload(); await join(a, code);
   await expect(a.page.locator('#mic')).toBeVisible();
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(quiet * 3);
   await expect.poll(async () => (await output(a)).muted.filter(m => m).length).toBe(1);
   await sound.click(); await expect(slider(b)).toHaveValue('50'); await expect(slider(c)).toHaveValue('100');
   await a.page.setViewportSize({ width: 360, height: 400 });
-  expect(await a.page.locator('#volume').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+  expect(await a.page.locator('#options').evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
 });
 
 test('in Paintball, the other team out of earshot is silent until the host turns proximity chat off mid-match', async ({ visit }) => {
@@ -164,15 +164,15 @@ test('in Paintball, the other team out of earshot is silent until the host turns
   await settings(a);
   await expect(a.page.locator('#settings label', { hasText: 'Voices carry' })).toHaveCount(0);
   await start(a, [a, b]);
-  await expect(b.page.locator('#tweak')).toHaveCount(0);
-  await a.page.locator('#tweak').click();
+  await b.page.locator('#openoptions').click(); await expect(b.page.locator('#live')).toHaveCount(0); await b.page.keyboard.press('Escape');
+  await a.page.locator('#openoptions').click();
   await expect(a.page.locator('#live select')).toHaveCount(3);
   await choose(a, '#live', 'Voices carry', 'Not far');
   await expect.poll(async () => { const o = await output(a); return o.muted.length === 1 && o.muted[0] && o.loudest < 0.001; }, { timeout: 30_000 }).toBe(true);
   await choose(a, '#live', 'Proximity chat', 'Off');
   await expect(b.page.locator('#feed')).toContainText('Ann set Proximity chat to Off');
   await expect.poll(async () => (await output(a)).loudest).toBeGreaterThan(0.001);
-  await a.page.locator('#closelive').click();
+  await a.page.locator('#closeoptions').click();
 });
 
 test('someone without a microphone can still listen', async ({ visit }) => {

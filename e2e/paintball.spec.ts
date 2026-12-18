@@ -42,11 +42,15 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   await create(g);
   await pick(g, 'Paintball');
   await start(g);
-  const menu = g.page.locator('.pb-menu'), saver = menu.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('#stage canvas').first();
-  await expect(saver).not.toBeChecked({ timeout: 30_000 });
+  const menu = g.page.locator('.pb-menu'), box = g.page.locator('#options'), saver = box.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('#stage canvas').first();
+  // From the menu over the game, into the settings dialog.
+  await menu.getByRole('button', { name: 'Settings' }).click({ timeout: 30_000 });
+  await expect(box.locator('#gameoptionshead')).toHaveText('Paintball');
+  await expect(box.getByRole('slider', { name: 'Look speed' })).toBeVisible();
+  await expect(saver).not.toBeChecked();
   const sharp = () => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
   await expect.poll(sharp).toBeCloseTo(1.75, 1);
-  const lighting = menu.getByRole('combobox', { name: 'Lighting' });
+  const lighting = box.getByRole('combobox', { name: 'Lighting' });
   await expect(lighting).toHaveValue('Auto');
   await lighting.selectOption('High');
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"High"');

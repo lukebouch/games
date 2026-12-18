@@ -1,7 +1,7 @@
 // Puts a game on screen.
 import { el, text } from '../../kit/ui/dom.ts';
 import { contain } from './contain.ts';
-import type { ClientGame, GameScreen, Manifest } from './game.ts';
+import type { ClientGame, GameScreen, Manifest, Option } from './game.ts';
 import type { RoomView, Settings, Wire } from '../protocol.ts';
 import type { Hearing } from './game.ts';
 import { partOf } from './games.ts';
@@ -39,7 +39,9 @@ export class Play {
   private hear: (of: ((id: number) => Hearing) | null) => void;
   /** The settings the screen was given, kept up to date. */
   private settings: Settings = {};
-  constructor(s: Session, marked: () => void, placed: () => void, hear: (of: ((id: number) => Hearing) | null) => void) { this.s = s; this.marked = marked; this.placed = placed; this.hear = hear; }
+  /** Where a game's own settings go, and how it opens them. */
+  private options: { give: (name: string, list: readonly Option[], signal: AbortSignal) => void; open: () => void };
+  constructor(s: Session, marked: () => void, placed: () => void, hear: (of: ((id: number) => Hearing) | null) => void, options: Play['options']) { this.s = s; this.marked = marked; this.placed = placed; this.hear = hear; this.options = options; }
   /** Whether a game is on screen, or on its way there. */
   get on() { return !!this.closing; }
   /** Whether what is on screen is a game that can carry on through a reconnect, rather than one loading or broken. */
@@ -119,6 +121,8 @@ export class Play {
         feed: t => this.feed(t),
         marks: m => { this.marks = m; this.marked(); },
         hearing: of => { if (!signal.aborted) this.hear(of); },
+        options: list => this.options.give(g.info.name, list, signal),
+        openOptions: () => { if (!signal.aborted) this.options.open(); },
       });
     } catch (e) {
       console.error(e); reportError(`open ${g.info.id}`, e);

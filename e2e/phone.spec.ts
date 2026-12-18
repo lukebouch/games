@@ -13,7 +13,7 @@ for (const [width, height, notch] of [[874, 290, 62], [874, 402, 62], [667, 240,
   expect(await box(g, '.hd-box canvas')).toMatchObject({ l: 0, t: 0, r: width, b: height });
   await g.page.locator('.hd-gear').tap(); await expect(g.page.locator('#leave')).toBeVisible();
   await g.page.screenshot({ path: info.outputPath('open.png') });
-  for (const id of ['#leave', '#endmatch', '#sound', '#share']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
+  for (const id of ['#leave', '#endmatch', '#openoptions', '#share']) await expect(g.page.locator(id)).toBeInViewport({ ratio: 0.99 });
   await g.page.locator('.hd-gear').tap(); await expect(g.page.locator('#leave')).toBeHidden();
   // In the call, the microphone can still be reached.
   await g.page.locator('.hd-gear').tap(); await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible();

@@ -36,6 +36,10 @@ _Avoid_: Bot, AI, computer, NPC
 The pieces games are made of, between the room and each game's own rules and art. It knows no game.
 _Avoid_: Engine, framework, library
 
+**Option**:
+One of a player's own settings, kept on their device, such as their volume or look speed. Each game can add its own. Unlike a room's settings, nobody else sees them.
+_Avoid_: Preference
+
 **Host**:
 The one player in a room who chooses the game and its settings, starts or ends each match, and lets people into the voice call. Between matches, in the lobby, they can make anyone else in the room the host instead.
 _Avoid_: Admin, owner

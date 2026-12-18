@@ -1,6 +1,7 @@
-// The volume sliders.
+// The volume sliders, and the switch for the FPS counter, as both are this player's own.
 import { render } from 'preact';
 import { click, startAudio } from './audio.ts';
+import { fpsShown, onFps, toggleFps } from './fps.ts';
 import { gameOf } from './games.ts';
 import { $ } from './page.ts';
 import { TalkMark } from './call.tsx';
@@ -49,10 +50,12 @@ function draw() {
       <output>{percent(volume(ch))}</output>
     </label>)}
     {voice && <Voices key="voices" v={voice} />}
+    <label key="fps" id="showfps"><input type="checkbox" checked={fpsShown()} onChange={toggleFps} /><span>Show FPS <kbd>`</kbd></span></label>
     <button id="closevolume" key="close" onClick={closeSound}>Done</button>
   </>, dialog);
 }
 onVolume(() => { if (dialog.open) draw(); });
+onFps(() => { if (dialog.open) draw(); });
 // Anywhere outside it closes it. A press that began on a slider and ended out there doesn't.
 dialog.addEventListener('pointerdown', e => {
   const r = dialog.getBoundingClientRect();

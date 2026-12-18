@@ -1,4 +1,4 @@
-// A count of frames drawn each second, in a corner, for any game. ` shows or hides it, and it is remembered.
+// A count of frames drawn each second, in a corner, for any game. ` or the switch with the volume shows or hides it, and it is remembered.
 
 export const FPS_KEY = 'Backquote';
 const el = document.createElement('div');
@@ -9,10 +9,15 @@ try { shown = localStorage.getItem('fps') === '1'; } catch { /* private mode */ 
 el.hidden = !shown;
 document.body.append(el);
 
+let heard = () => {};
+export const fpsShown = () => shown;
+/** Told whenever it is shown or hidden, so a switch for it can keep up with the key. */
+export function onFps(f: () => void) { heard = f; }
 export function toggleFps() {
   shown = !shown; el.hidden = !shown; frames = 0; since = 0;
   el.textContent = '… FPS';
   try { localStorage.setItem('fps', shown ? '1' : '0'); } catch { /* private mode */ }
+  heard();
 }
 /** Call on every frame that is drawn. */
 export function countFrame(ms: number) {

@@ -99,6 +99,23 @@ test('the lobby and each game remember their own volumes', async ({ visit }) => 
   await endMatch(g); await again(g); await levels(g, 'Lobby volume', 20, 80);
 });
 
+test('the switch with the volume shows the FPS counter, keeps up with the ` key, and is remembered', async ({ visit }) => {
+  const g = await visit(), fps = g.page.locator('#fps'), box = g.page.getByLabel('Show FPS');
+  await g.page.goto('/');
+  await expect(fps).toBeHidden();
+  await g.page.locator('#joinsound').click();
+  await box.check();
+  await expect(fps).toBeVisible();
+  await g.page.locator('#closevolume').click();
+  await g.page.reload();
+  await expect(fps).toBeVisible();
+  await g.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // not into the name box
+  await g.page.keyboard.press('Backquote');
+  await expect(fps).toBeHidden();
+  await g.page.locator('#joinsound').click();
+  await expect(box).not.toBeChecked();
+});
+
 test('M and N turn music and effects off and back on, but not while typing', async ({ visit }) => {
   const g = await visit('Moaning');
   await g.page.goto('/');

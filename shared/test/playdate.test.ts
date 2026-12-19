@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import WebSocket from 'ws';
-import { MOST_TICKS, PlaydateLink, readPlaydate } from '../server/playdate.ts';
+import { LET_GO, PlaydateLink, readPlaydate } from '../server/playdate.ts';
 import { games } from '../../games/server.ts';
 
 async function serve() {
@@ -66,8 +66,9 @@ test('a Playdate and a browser play Boom Party in one room', { timeout: 30_000 }
     // Once it is on, holding right on the D-pad turns its tank to face right.
     await pd.next(m => m.t === 'f' && m.ph === 1, 6000);
     const mine = (f: any) => f.p.find((p: any) => p[0] === joined.id);
-    const hold = setInterval(() => pd.say({ t: 'i', n: 2, dx: 1, dy: 0, a: false, b: false, c: null }), 33);
-    try { await pd.next(m => m.t === 'f' && mine(m)[4] === 0, 3000); } finally { clearInterval(hold); }
+    // Said once, and held by the server until it says otherwise.
+    pd.say({ t: 'i', dx: 1, dy: 0, a: false, b: false, c: null });
+    await pd.next(m => m.t === 'f' && mine(m)[4] === 0, 1000);
 
     // The browser plays the same match.
     const views = browser.got.filter(m => m.t === 'view' || m.t === 'v');
@@ -78,22 +79,37 @@ test('a Playdate and a browser play Boom Party in one room', { timeout: 30_000 }
 test('what a Playdate says is read with suspicion', () => {
   assert.equal(readPlaydate('nope'), null);
   assert.equal(readPlaydate(JSON.stringify({ t: 'pick', game: 'x' })), null); // only what a Playdate may say
-  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', n: 99, dx: 5, dy: -1, a: 1, b: true, c: -90, extra: 1 })),
-    { t: 'i', n: MOST_TICKS, dx: 0, dy: -1, a: false, b: true, c: 270 });
-  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', n: 0.5, c: 'up' })), { t: 'i', n: 1, dx: 0, dy: 0, a: false, b: false, c: null });
+  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', dx: 5, dy: -1, a: 1, b: true, c: -90, extra: 1 })),
+    { t: 'i', dx: 0, dy: -1, a: false, b: true, c: 270 });
+  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', c: 'up' })), { t: 'i', dx: 0, dy: 0, a: false, b: false, c: null });
   assert.deepEqual(readPlaydate(JSON.stringify({ t: 'join', name: 7, code: 'abc' })), { t: 'join', name: '', code: 'abc', token: '' });
 });
 
-test('a Playdate control stands for as many ticks as it says, as the room takes one a tick', () => {
+test('the server holds a Playdate\'s controls down tick by tick, keeps a quick tap, and lets go when it goes quiet', () => {
   const said: any[] = [];
-  const link = new PlaydateLink(games, 'boom-party', s => said.push(JSON.parse(s)), () => {});
-  link.toPlaydate(JSON.stringify({ t: 'joined', id: 4, code: 'ABC', token: 't', created: true }));
+  let now = 0;
+  const link = new PlaydateLink(games, 'boom-party', s => said.push(JSON.parse(s)), () => {}, () => now);
   const room = { phase: 'match', game: 'boom-party', settings: {}, host: 4, players: [], spectators: 0, matches: 2, result: null, music: [], clock: 0 };
+  const view = () => link.toPlaydate(JSON.stringify({ t: 'v', n: 0 })); // out of step, so it is asked for again, but it is still a broadcast: 2 ticks
+  link.toPlaydate(JSON.stringify({ t: 'joined', id: 4, code: 'ABC', token: 't', created: true }));
   link.toPlaydate(JSON.stringify({ t: 'room', room: { ...room, seated: [4] } }));
-  link.fromPlaydate(JSON.stringify({ t: 'i', n: 3, dx: 1, dy: 0, a: true, b: false, c: 90 }));
-  assert.deepEqual(said, [1, 2, 3].map(seq => ({ t: 'input', match: 2, data: { seq, dx: 1, dy: 0, a: true, f: false, aim: 0 } })));
+  const take = () => { const got = said.filter(m => m.t === 'input').map(m => m.data); said.length = 0; return got; };
+
+  link.fromPlaydate(JSON.stringify({ t: 'i', dx: 1, dy: 0, a: false, b: false, c: 90 }));
+  view(); view();
+  assert.deepEqual(take(), [1, 2, 3, 4].map(seq => ({ seq, dx: 1, dy: 0, a: false, f: false, aim: 0 })));
+  // A tap of A that is over before the next tick still drops a bomb, for one tick.
+  link.fromPlaydate(JSON.stringify({ t: 'i', dx: 1, dy: 0, a: true, b: false, c: 90 }));
+  link.fromPlaydate(JSON.stringify({ t: 'i', dx: 1, dy: 0, a: false, b: false, c: 90 }));
+  view();
+  assert.deepEqual(take().map(d => d.a), [true, false]);
+  // Quiet for too long: it lets go, but keeps aiming where it did.
+  now = LET_GO + 0.1;
+  view();
+  assert.deepEqual(take()[0], { seq: 7, dx: 0, dy: 0, a: false, f: false, aim: 0 });
   // Without a seat, it only watches.
   link.toPlaydate(JSON.stringify({ t: 'room', room: { ...room, seated: [5] } }));
-  link.fromPlaydate(JSON.stringify({ t: 'i', n: 1, dx: 1, dy: 0, a: true, b: false, c: null }));
-  assert.equal(said.length, 3);
+  link.fromPlaydate(JSON.stringify({ t: 'i', dx: 1, dy: 0, a: true, b: false, c: null }));
+  view();
+  assert.equal(take().length, 0);
 });

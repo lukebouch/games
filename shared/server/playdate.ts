@@ -18,13 +18,16 @@ export type PlaydateHalf<View = any, Own = any> = {
   input(held: Held): Record<string, unknown>;
 };
 
-/** What a Playdate says. Its controls (`i`) count the ticks they stand for, `n`, as it draws half as often as the server ticks. */
+/**
+ * What a Playdate says. Its controls (`i`) come only when they change, and every half second besides to show they still
+ * hold: sending them every frame is more than its Wi-Fi keeps up with. The server holds them down for it, tick by tick.
+ */
 export type PlaydateMsg =
   | { t: 'join'; name: string; code: string; token: string }
   | { t: 'start' } // host: choose its game if another is chosen, then start or rematch
   | { t: 'setup' } // host: end the match, or leave the result, back to the lobby
   | { t: 'leave' }
-  | { t: 'i'; n: number; dx: number; dy: number; a: boolean; b: boolean; c: number | null };
+  | { t: 'i'; dx: number; dy: number; a: boolean; b: boolean; c: number | null };
 /** What a Playdate is told. `ok` is whether the room's game can be played on one. Players are [id, name, color, connected]. */
 export type ToPlaydate =
   | { t: 'joined'; id: number; code: string; token: string }
@@ -32,8 +35,8 @@ export type ToPlaydate =
   | ({ t: 'f' } & Record<string, unknown>)
   | { t: 'error'; text: string };
 
-/** The most ticks one control may stand for: a Playdate that stalls longer than that loses the rest, rather than catch up all at once. */
-export const MOST_TICKS = 4;
+/** Seconds without word from a Playdate after which it lets go of everything, as it may have lost its connection. */
+export const LET_GO = 1.5;
 const word = raw.transform(v => (typeof v === 'string' ? v : ''));
 const READ = new Map<unknown, (m: unknown) => unknown>([
   ['join', message({ t: z.literal('join'), name: word, code: word, token: word })],
@@ -41,8 +44,7 @@ const READ = new Map<unknown, (m: unknown) => unknown>([
   ['setup', message({ t: z.literal('setup') })],
   ['leave', message({ t: z.literal('leave') })],
   ['i', message({
-    t: z.literal('i'), n: raw.transform(v => (Number.isInteger(v) ? Math.max(1, Math.min(MOST_TICKS, v as number)) : 1)),
-    dx: step, dy: step, a: flag, b: flag, c: raw.transform(v => (typeof v === 'number' && Number.isFinite(v) ? ((v % 360) + 360) % 360 : null)),
+    t: z.literal('i'), dx: step, dy: step, a: flag, b: flag, c: raw.transform(v => (typeof v === 'number' && Number.isFinite(v) ? ((v % 360) + 360) % 360 : null)),
   })],
 ]);
 /** Null for anything that isn't one. */
@@ -67,8 +69,13 @@ export class PlaydateLink {
   private room: RoomView | null = null;
   private told = '';
   private seq = 0;
-  constructor(games: ServerGame[], game: string, server: (s: string) => void, playdate: (s: string) => void) {
-    this.games = games; this.game = game; this.server = server; this.playdate = playdate;
+  /** What it holds, when it last said, and what it pressed since the last tick even if already let go, so a quick tap counts. */
+  private held: Held = { dx: 0, dy: 0, a: false, b: false, crank: null };
+  private heard = 0;
+  private tapped = { a: false, b: false };
+  private now: () => number;
+  constructor(games: ServerGame[], game: string, server: (s: string) => void, playdate: (s: string) => void, now = () => performance.now() / 1000) {
+    this.games = games; this.game = game; this.server = server; this.playdate = playdate; this.now = now;
     this.views = new Views(() => this.say({ t: 'resync' }));
   }
   private say(m: ClientMsg) { this.server(JSON.stringify(m)); }
@@ -87,11 +94,22 @@ export class PlaydateLink {
       if (room.game !== this.game) this.say({ t: 'pick', game: this.game });
       return this.say({ t: 'start' });
     }
-    // One for each tick it stands for, each as the room would take a browser's.
-    const half = room?.phase === 'match' ? this.half(room.game) : undefined;
+    this.held = { dx: m.dx, dy: m.dy, a: m.a, b: m.b, crank: m.c };
+    this.heard = this.now();
+    if (m.a) this.tapped.a = true;
+    if (m.b) this.tapped.b = true;
+  }
+
+  /** What it holds, for `ticks` ticks, each as the room would take a browser's. Called as each view goes, which is every 2 ticks. */
+  private hold(ticks: number) {
+    const room = this.room, half = room?.phase === 'match' ? this.half(room.game) : undefined;
     if (!room || !half || !room.seated?.includes(this.me)) return;
-    const data = half.input({ dx: m.dx, dy: m.dy, a: m.a, b: m.b, crank: m.c });
-    for (let k = 0; k < m.n; k++) this.say({ t: 'input', match: room.matches, data: { seq: ++this.seq, ...data } });
+    if (this.now() - this.heard > LET_GO) this.held = { dx: 0, dy: 0, a: false, b: false, crank: this.held.crank };
+    for (let k = 0; k < ticks; k++) {
+      const h = { ...this.held, a: this.held.a || this.tapped.a, b: this.held.b || this.tapped.b };
+      this.tapped = { a: false, b: false };
+      this.say({ t: 'input', match: room.matches, data: { seq: ++this.seq, ...half.input(h) } });
+    }
   }
 
   /** What the server would have sent a browser. */
@@ -104,6 +122,7 @@ export class PlaydateLink {
     if (m.t === 'error') return this.tell({ t: 'error', text: m.text });
     if (m.t === 'room') return this.roomChanged(m.room);
     if (m.t !== 'view' && m.t !== 'v') return; // calls, the clock and TVs are for browsers
+    this.hold(2); // a view goes every 2 ticks, so this keeps time with the match
     const seen = this.views.take(m), room = this.room, game = room ? this.games.find(g => g.info.id === room.game) : undefined;
     if (!seen || !room || !game?.playdate || room.phase === 'pick' || room.phase === 'setup') return;
     const view = game.wire ? game.wire.unpack(seen.view) : seen.view;

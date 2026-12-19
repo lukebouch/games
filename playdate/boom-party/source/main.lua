@@ -42,8 +42,14 @@ local wantOpen = false -- opened from update(), never from a callback, as the Pl
 local me, code, room, frame = 0, "", nil, nil
 local people = {} -- names by id
 local leaving = false
-local lastSent = 0
-local owed = 0 -- ticks of the server's not yet sent for
+-- Controls go only when they change, at most 10 times a second, and every half second besides so the server knows they still
+-- hold: it holds them down for every tick itself. Sending them every frame was more than the Playdate's Wi-Fi kept up with.
+local sentKey, lastSent = "", 0
+local SOONEST <const>, AGAIN <const> = 100, 500 -- ms
+-- What the Stats option shows: frames in, messages out, and the time reading and drawing take.
+local showStats = true -- on while we find out why a device freezes; off in the menu
+local stats = { frames = 0, sent = 0, fps = 0, sps = 0, poll = 0, draw = 0, second = 0 }
+local lastFrameAt = 0
 
 -- Sounds: a few plain blips, as the music stays on the computers.
 local boomSynth = snd.synth.new(snd.kWaveNoise)
@@ -65,7 +71,7 @@ local function sounds(events)
 end
 
 local function send(t)
-	if socket then socket:send(json.encode(t)) end
+	if socket and socket:send(json.encode(t)) then stats.sent += 1 end
 end
 
 local function onMessage(text)
@@ -88,6 +94,8 @@ local function onMessage(text)
 	elseif m.t == "f" then
 		sounds(Board.take(m))
 		frame = m
+		stats.frames += 1
+		lastFrameAt = playdate.getCurrentTimeMilliseconds()
 	elseif m.t == "error" then
 		message = m.text
 		if screen ~= "room" then
@@ -127,6 +135,7 @@ end
 -- The system menu: leave the room, or choose the server.
 local menu = playdate.getSystemMenu()
 menu:addMenuItem("Leave room", function() if screen == "room" or screen == "lost" then leave() end end)
+menu:addCheckmarkMenuItem("Stats", showStats, function(on) showStats = on end)
 menu:addOptionsMenuItem("Server", { "Online", "Local" }, saved.server, function(v) saved.server = v; keep() end)
 
 -- Typing a name or room code on the Playdate's keyboard.
@@ -236,6 +245,7 @@ Controls = {
 }
 local function pressed(b) return Controls.pressed(b) end
 import "autopilot"
+showStats = showStats or Autopilot.active == true
 
 local function formInput()
 	if pressed(playdate.kButtonUp) then field = math.max(1, field - 1) end
@@ -255,19 +265,35 @@ local function roomInput()
 		if pressed(playdate.kButtonA) and room.phase ~= "match" then send({ t = "start" }) end
 		if pressed(playdate.kButtonB) and (room.phase == "ended" or (room.phase == "match" and not playing)) then send({ t = "setup" }) end
 	end
-	if not playing or frame.ph ~= 1 then lastSent = playdate.getCurrentTimeMilliseconds(); owed = 0; return end
-	-- Each control says how many of the server's ticks (60 a second) it stands for, so a slow frame doesn't slow the tank.
-	local now = playdate.getCurrentTimeMilliseconds()
-	owed = owed + (now - lastSent) * 60 / 1000
-	lastSent = now
-	local n = math.floor(owed)
-	if n < 1 then return end
-	owed = owed - n
+	if not playing or frame.ph ~= 1 then sentKey = ""; return end
 	local B = Controls.held
 	local dx = (B(playdate.kButtonRight) and 1 or 0) - (B(playdate.kButtonLeft) and 1 or 0)
 	local dy = (B(playdate.kButtonDown) and 1 or 0) - (B(playdate.kButtonUp) and 1 or 0)
+	local a, b = B(playdate.kButtonA), B(playdate.kButtonB)
+	-- A press goes at once, even if let go again before the next frame. The crank counts in steps of 3 degrees.
+	local tap = pressed(playdate.kButtonA) or pressed(playdate.kButtonB)
+	a, b = a or pressed(playdate.kButtonA), b or pressed(playdate.kButtonB)
 	local c = Controls.crank()
-	send({ t = "i", n = math.min(4, n), dx = dx, dy = dy, a = B(playdate.kButtonA), b = B(playdate.kButtonB), c = c })
+	if c then c = c // 3 * 3 end
+	local key = dx .. "," .. dy .. "," .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c)
+	local now = playdate.getCurrentTimeMilliseconds()
+	local due = key ~= sentKey and (tap or now - lastSent >= SOONEST)
+	if not due and now - lastSent < AGAIN then return end
+	if not tap and socket:busy() then return end -- what was sent before is still going out: try again next frame
+	send({ t = "i", dx = dx, dy = dy, a = a, b = b, c = c })
+	sentKey, lastSent = key, now
+end
+
+local function drawStats()
+	local now = playdate.getCurrentTimeMilliseconds()
+	if now - stats.second >= 1000 then
+		stats.fps, stats.sps, stats.frames, stats.sent, stats.second = stats.frames, stats.sent, 0, 0, now
+	end
+	local text = string.format("in %d/s out %d/s\nread %dms draw %dms\nwaiting %d", stats.fps, stats.sps, stats.poll, stats.draw, socket and socket:pending() or 0)
+	gfx.setColor(gfx.kColorWhite)
+	gfx.fillRect(0, 0, 150, 52)
+	gfx.setColor(gfx.kColorBlack)
+	gfx.drawTextInRect(text, 4, 2, 146, 50)
 end
 
 -- For the autopilot.
@@ -280,7 +306,10 @@ end
 function playdate.update()
 	Autopilot.tick()
 	if wantOpen then wantOpen = false; socket:open() end
+	local t0 = playdate.getCurrentTimeMilliseconds()
 	if socket then socket:poll() end
+	local t1 = playdate.getCurrentTimeMilliseconds()
+	stats.poll = t1 - t0
 	local typing = playdate.keyboard.isVisible()
 	if screen == "form" then
 		if not typing then formInput() end
@@ -296,6 +325,7 @@ function playdate.update()
 		roomInput()
 		if (room.phase == "match" or room.phase == "ended") and room.ok and frame then
 			Board.draw(frame, me, people, code)
+			if room.phase == "match" and t1 - lastFrameAt > 2000 then Board.banner("Waiting for the server…") end
 			if room.phase == "ended" then
 				Board.banner(room.result or "Over")
 				gfx.setColor(gfx.kColorWhite)
@@ -309,6 +339,8 @@ function playdate.update()
 	elseif screen == "room" then
 		drawWaiting("Joining " .. code .. "…")
 	end
+	stats.draw = playdate.getCurrentTimeMilliseconds() - t1
+	if showStats then drawStats() end
 	Autopilot.after()
 end
 playdate.update = Autopilot.wrap(playdate.update)

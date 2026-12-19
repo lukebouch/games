@@ -40,7 +40,6 @@ function WS:open()
 	if not tcp then return self:fail("Not allowed to go online. Allow it in Settings > Permissions.") end
 	self.tcp = tcp
 	tcp:setConnectTimeout(10)
-	tcp:setReadTimeout(0)
 	tcp:setConnectionClosedCallback(function() if self.tcp == tcp then self:fail("The server closed the connection.") end end)
 	tcp:open(function(ok, err)
 		if self.tcp ~= tcp then return end
@@ -93,6 +92,12 @@ local function frame(op, payload)
 	for i = 1, n do out[i] = string.char(payload:byte(i) ~ key[((i - 1) & 3) + 1]) end
 	return head .. string.char(key[1], key[2], key[3], key[4]) .. table.concat(out)
 end
+
+-- Bytes handed to the Wi-Fi but not yet sent.
+function WS:pending()
+	return self.tcp and self.state == "open" and self.tcp:getSentBytesPending() or 0
+end
+function WS:busy() return self:pending() > 0 end
 
 function WS:send(text)
 	if self.state ~= "open" then return false end

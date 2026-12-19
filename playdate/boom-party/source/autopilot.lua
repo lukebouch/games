@@ -13,6 +13,7 @@ local argv = args
 
 local gfx <const> = playdate.graphics
 local DIR <const> = "/tmp/playdate-boom-party/"
+Autopilot.active = true
 local frames, shots, joined = 0, 0, false
 local held, justPressed, crank = {}, {}, 0
 local dx, dy = 0, 0

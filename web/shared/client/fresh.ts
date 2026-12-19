@@ -1,4 +1,5 @@
 // Noticing that the server has been updated since this page was loaded.
+import { QUICK } from '../protocol.ts';
 declare const __BUILD__: string;
 /** This page's build, put there by the bundler. Nothing in development. */
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : '';
@@ -29,6 +30,6 @@ export function comingBack(): Back | null {
     const raw = sessionStorage.getItem(BACK);
     sessionStorage.removeItem(BACK);
     const to = raw ? JSON.parse(raw) : null;
-    return typeof to?.code === 'string' && (to.draft || (to.code && (to.spectating || to.name))) ? to : null;
+    return typeof to?.code === 'string' && (to.draft || (to.code && (to.code === QUICK || to.spectating || to.name))) ? to : null;
   } catch { return null; }
 }

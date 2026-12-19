@@ -1,6 +1,6 @@
 // The front page. The form is in index.html, so that it shows at once. The games' covers follow.
 import { text } from '../../kit/ui/dom.ts';
-import { CODE } from '../protocol.ts';
+import { CODE, QUICK } from '../protocol.ts';
 import { comingBack } from './fresh.ts';
 import { startAudio } from './audio.ts';
 import { games } from './games.ts';
@@ -11,6 +11,7 @@ import type { Session } from './session.ts';
 
 const nameBox = $<HTMLInputElement>('name'), codeBox = $<HTMLInputElement>('room');
 const tiles = [...$('tiles').querySelectorAll('i')];
+const paintball = games.find(g => g.info.id === 'paintball');
 let watching = false;
 function showTiles() {
   codeBox.value = codeBox.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -20,6 +21,7 @@ function showTiles() {
 export function showCode() { codeBox.value = linked() || lastRoom.get(); showTiles(); }
 function showMode() {
   const on = watching;
+  $('online').hidden = on || !paintball;
   $('who').hidden = $('create').hidden = nameBox.disabled = on;
   text($('swap'), on ? 'Play instead' : 'Spectate a room');
   text($('enter'), on ? 'Spectate room' : 'Join room');
@@ -47,12 +49,26 @@ export function joinScreen(s: Session) {
   showMode();
   if (watching) codeBox.focus();
   $('form').onsubmit = e => { e.preventDefault(); enter(codeBox.value, true); };
+  if (paintball) {
+    $<HTMLImageElement>('quickart').src = `data:image/svg+xml,${encodeURIComponent(paintball.art)}`;
+    $('quick').onclick = () => { startAudio(); s.enter({ code: QUICK, spectating: false }); };
+    const count = async () => {
+      if (document.hidden || s.joined || watching) return;
+      try {
+        const response = await fetch('/quick');
+        const { players } = await response.json();
+        text($('population'), players ? `${players} playing online · 4 vs 4` : 'Play online · 4 vs 4');
+      } catch { /* Quick Play still works without a count. */ }
+    };
+    void count();
+    setInterval(count, 15_000);
+  }
   $('create').onclick = () => enter('', false);
   const back = comingBack();
   if (back?.draft) {
     nameBox.value = back.name; codeBox.value = back.code; watching = back.spectating;
     showTiles(); showMode();
-  } else if (back && CODE.test(back.code)) {
+  } else if (back && (back.code === QUICK || CODE.test(back.code))) {
     startAudio(); // silent until something is pressed
     s.restarting = !!back.restarted; // still on the way back in
     s.enter({ ...back, name: back.spectating ? undefined : back.name });

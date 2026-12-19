@@ -9,6 +9,8 @@ export const SEATS = 8;
 export const MAX_SPECTATORS = 20;
 /** Stands in for a player's id on a spectator's screen. Never anyone's id, bots included. */
 export const SPECTATOR = -1000;
+// A tab remembers its Quick Play seat separately from every three-character room code.
+export const QUICK = 'quick';
 export const CODE = /^[A-Z0-9]{3}$/;
 /** What a TV shows while it waits to be told which room to show. Four letters, so it can't be mistaken for a room code. */
 export const TV_CODE = /^[A-HJ-NP-Z]{4}$/;
@@ -66,6 +68,7 @@ export type RoomView = {
   seated?: number[];
   /** The id of the last match's journal, to download from /journals/<id>, until the next starts. Only for games that keep one. */
   journal?: string;
+  next?: { label: string; seconds: number };
 };
 /** `build` is the server's, or '' in development. A page from another build is out of date. */
 export type ServerMsg =
@@ -94,6 +97,8 @@ export type Device = { w: number; h: number; dpr: number; saver: boolean; gpu?: 
 export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing)
   | ({ t: 'device'; match: number } & Device) // once a match, as their FPS start to be counted
+  | { t: 'flag'; match: number; id: number; reason: 'cheating' | 'disruption' }
+  | { t: 'quick'; token: string }
   | { t: 'join'; name: string; code: string; token: string; back?: boolean } // no code makes one up; `back` (the same page on a new connection) never starts a new room, and keeps its place in the voice call
   | { t: 'watch'; code: string } // spectate a room, or wait for it to be created
   | { t: 'tv'; key: string; tv: string; code: string } // a TV: the code it had before, kept by `key`, and the room it was showing, if any

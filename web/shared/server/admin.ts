@@ -125,7 +125,7 @@ export function admin(app: FastifyInstance, a: Admin) {
     const r = a.rooms().find(r => r.code === req.params.code);
     if (!r) return html(res, 404, page('Not found', '<nav><a href="/admin">← Admin</a></nav><br><div class="card"><p class="empty">That room is closed.</p></div>', true));
     const rows = r.players.map(p => `<tr class="row"><td>${esc(p.name)}${p.id === r.host ? '<span class="tag">Host</span>' : ''}${p.connected ? '' : '<span class="tag">Away</span>'}</td><td class="n">${
-      p.id !== r.host && p.connected ? `<form class="inline" method="post" action="/admin/rooms/${esc(r.code)}/host"><input type="hidden" name="id" value="${p.id}"><button class="btn">Make host</button></form>` : ''}</td></tr>`).join('');
+      r.host && p.id !== r.host && p.connected ? `<form class="inline" method="post" action="/admin/rooms/${esc(r.code)}/host"><input type="hidden" name="id" value="${p.id}"><button class="btn">Make host</button></form>` : ''}</td></tr>`).join('');
     const failed = req.query.failed !== undefined ? '<p class="error">They couldn’t be made host. They may have left.</p><br>' : '';
     return html(res, 200, page(`Room ${r.code}`, `<nav><a href="/admin">← Admin</a></nav><br>${failed}<p>${esc(r.game ? nameOf(r.game) : 'No game picked')} · ${PHASE[r.phase]}${r.spectators ? ` · ${r.spectators} watching` : ''}</p>
 <div class="card">${rows ? `<table><tr><th>Player</th><th></th></tr>${rows}</table>` : '<p class="empty">Nobody is in it.</p>'}</div>`, true));

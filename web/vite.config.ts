@@ -114,5 +114,5 @@ export default defineConfig({
     // Named after the game it is for.
     rolldownOptions: { output: { chunkFileNames: c => `assets/${c.name === 'client' ? c.facadeModuleId?.split('/').at(-2) ?? c.name : c.name}-[hash].js` } },
   },
-  server: { fs: { allow: [root] }, proxy: { '/ws': { target: server, ws: true }, '/journals': { target: server }, '/deploy': { target: server } } },
+  server: { fs: { allow: [root] }, proxy: { '/quick': { target: server }, '/ws': { target: server, ws: true }, '/journals': { target: server }, '/deploy': { target: server } } },
 });

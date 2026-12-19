@@ -21,5 +21,5 @@ export const Update = ({ s }: { s: Session }) => s.joined && BUILD && s.build &&
 export const Restarting = ({ s }: { s: Session }) => s.restarting ? <div class="loading">
   <i aria-hidden="true" />
   <h2>Bonus Room is updating</h2>
-  <p>{s.code ? <>You’ll be back in room <b>{s.code}</b> automatically as soon as it’s ready.</> : 'This screen will come back automatically as soon as it’s ready.'}{s.room?.phase === 'match' && ' The match in progress has ended.'}</p>
+  <p>{s.quick ? 'You’ll rejoin Quick Play automatically.' : s.code ? <>You’ll be back in room <b>{s.code}</b> automatically as soon as it’s ready.</> : 'This screen will come back automatically as soon as it’s ready.'}{s.room?.phase === 'match' && ' The match in progress has ended.'}</p>
 </div> : null;

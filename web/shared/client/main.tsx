@@ -59,11 +59,12 @@ function entered(back: boolean, restarted: boolean) {
   if (refresh(s, s.build, restarted)) return;
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.
-  if (!s.spectating) { if (back) voice.again(); else voice.entered(s.code, s.name); }
+  if (!s.spectating && !s.quick) { if (back) voice.again(); else voice.entered(s.code, s.name); }
   again = back && play.lasting;
   if (!again) play.close(); // otherwise it waits for the room, to see whether it can carry on
   // A TV's address stays /tv, so that it can be bookmarked.
-  if (!s.isTv) {
+  if (s.quick) history.replaceState(null, '', location.pathname);
+  else if (!s.isTv) {
     history.replaceState(null, '', s.spectating ? watchLink(s.code) : inviteLink(s.code));
     lastRoom.set(s.code);
   }
@@ -81,7 +82,7 @@ function update(room: RoomView, was: RoomView | null) {
   // Before the music, which isn't fetched where it is turned off.
   // The game's levels while it is played; the lobby's from its result screen on.
   useVolume(room.phase === 'match' ? room.game : LOBBY);
-  voice.saw(room, s.id);
+  if (!s.quick) voice.saw(room, s.id);
   // The host hears of each new person asking to join the call, wherever they are.
   const asking = askers(s).filter(p => !was?.players.some(q => q.id === p.id && q.asking));
   if (asking.length) {
@@ -154,10 +155,12 @@ function draw() {
   put('update', <Update s={s} />);
   drawDeploy();
   if (!room) return;
-  const g = gameOf(room.game);
-  put('party', <Party s={s} v={voice} room={room} />);
-  put('pick', <Pick s={s} room={room} />);
-  put('setup', g && <Setup key={g.info.id} s={s} room={room} g={g} />);
+  if (!s.quick) {
+    const g = gameOf(room.game);
+    put('party', <Party s={s} v={voice} room={room} />);
+    put('pick', <Pick s={s} room={room} />);
+    put('setup', g && <Setup key={g.info.id} s={s} room={room} g={g} />);
+  }
   put('end', <End s={s} room={room} />);
   text($('gamecrowd'), crowd(room));
   roster();

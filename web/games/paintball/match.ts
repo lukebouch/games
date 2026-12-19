@@ -149,7 +149,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);
     const first = rnd() < 0.5 ? 0 : 1;
-    const robots = G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, G.SEATS[this.map] ?? G.MOST);
+    const robots = ctx.capacity ? ctx.capacity - who.length : G.robotsFor(this.settings, who.length, MAPS[this.map]?.level.robots ?? G.CROWDS, G.SEATS[this.map] ?? G.MOST);
     this.roam = who.length === 1 && !robots;
     if (this.teams) who.forEach((p, i) => { p.team = G.together(this.settings) ? first : (order.indexOf(i) + first) % 2; });
     const names = [...G.ROBOTS];
@@ -171,6 +171,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private say(e: Fresh<K.GameEvent>) { const made = { ...e, id: ++this.eventId } as K.GameEvent; this.events.must(made); this.diary?.event(made); }
   journal() { return this.diary?.text() ?? null; }
 
+  accepting() { return this.phase.is('ready') || (this.phase.is('play') && !this.overtime && this.phase.left > G.ticks(30)); }
   join(id: number, color: number) {
     this.full = true;
     let p = this.find(id);
@@ -240,6 +241,16 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.diary?.note('remove', p);
     this.drop(p);
     if (this.phase.is('over')) return;
+    if (this.ctx.capacity && !this.overtime && this.seats.people.length) {
+      const names = G.ROBOTS.filter(name => !this.players.some(q => q.bot === name));
+      const robot = this.seats.addRobot();
+      robot.team = p.team;
+      robot.bot = names[Math.floor(this.rnd() * names.length)];
+      this.crew ??= new Crew(this, this.rnd);
+      this.start(robot);
+      this.spawn(robot);
+      this.full = true;
+    }
     this.holders();
     const { people } = this.seats, foes = this.teams ? new Set(this.players.map(q => q.team)).size > 1 : this.players.length > 1;
     if (!people.length || !foes && !this.roam && !this.exploring) this.finish();
@@ -282,6 +293,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const steps: Step[] = isRobot(p.id) ? this.crew!.steps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
     if (!steps.length && p.alive && p.body.ride && this.phase.is('play')) carry(this.world, p.body, p.body.ride.car, this.ticks);
     for (const { seq, k, t } of steps) {
+      if (this.ctx.active && seq && !p.bot && (k.side || k.fwd || k.b & (K.FIRE | K.JUMP | K.USE) || k.yaw !== p.yaw || k.pitch !== p.pitch)) this.ctx.active(p.id);
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; }
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       if (seq && !p.moved && (k.fwd || k.side || k.b & (K.JUMP | K.CROUCH | K.FIRE | K.USE))) p.moved = true;
@@ -610,7 +622,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       let f = p.away ? K.AWAY : 0;
       if (p.back) f |= K.RESPAWNING;
       if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | p.shine | (p.peers ? K.PEERING : 0);
-      return { id: p.id, ...(p.bot ? { bot: p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
+      return { id: p.id, ...(p.bot ? { bot: this.ctx.capacity ? p.bot + ' (robot)' : p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;
@@ -644,4 +656,30 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
 
 /** While the room waits to start, robots learn the map chosen a little at a time, so they needn't stand about once it does. A surprise map isn't known yet. */
 const prepare = (s: G.Settings) => { const t = G.played(s); if (t.map >= 0 && t.fill > 0) guideOf(fieldFor(worldOf(t.map), t.mode), PREPARE); };
-export const paintball = G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire, prepare });
+// Draw every option once before reshuffling, without repeating at the boundary.
+function rotation(choices: number[], rnd: () => number) {
+  let deck: number[] = [], last: number;
+  return () => {
+    if (!deck.length) {
+      deck = shuffle(choices, rnd);
+      if (deck.at(-1) === last) deck.unshift(deck.pop()!);
+    }
+    return last = deck.pop()!;
+  };
+}
+
+export const paintball = {
+  ...G.GAME.server({ input: read, start: ctx => new PaintballMatch(ctx), wire: K.wire, prepare }),
+  playlist(rnd = Math.random) {
+    const map = rotation(G.MAP_NAMES.map((_, i) => i).filter(i => !G.LARGE.includes(i)), rnd);
+    const mode = rotation([G.TEAM_BATTLE, G.CAPTURE_HILL, G.CAPTURE_FLAG], rnd);
+    return {
+      capacity: 8,
+      next() {
+        const settings = { ...G.defaults(), map: map(), mode: mode(), teams: 1, together: 0, minutes: 5, time: 0, skill: 1, elytra: 0 };
+        const label = G.SETTINGS.mode.options.find(([value]) => value === settings.mode)![1];
+        return { settings, label: `${label} · ${G.MAP_NAMES[settings.map]}` };
+      },
+    };
+  },
+};

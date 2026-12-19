@@ -1,6 +1,7 @@
 // The settings dialog: everything this player sets for themselves, in one place. The volume and the voice call, the game's
 // own settings while it is on screen, the match's for the host partway through one, and this device's.
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
 import { saving, save } from '../../kit/canvas/battery.ts';
 import { liveOf } from '../protocol.ts';
 import { click, startAudio } from './audio.ts';
@@ -93,6 +94,25 @@ const DEVICE: Option[] = [
   { kind: 'switch', label: 'Show FPS', keys: '`', get: fpsShown, set: toggleFps },
   { kind: 'switch', label: 'Battery saver', title: 'Fewer frames and pixels, in every game on this device', get: saving, set: save },
 ];
+function ReportPlayer({ s }: { s: Session }) {
+  const room = s.room!, others = room.players.filter(p => p.id !== s.id);
+  const [sent, setSent] = useState(false);
+  if (!others.length) return null;
+  return <section>
+    <h3>Report a player</h3>
+    {sent ? <p role="status">Report sent.</p> : <form onSubmit={e => {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      s.send({ t: 'flag', match: room.matches, id: Number(data.get('player')), reason: data.get('reason') === 'cheating' ? 'cheating' : 'disruption' });
+      setSent(true);
+    }}>
+      <label class="choice">Player<select name="player" required><option value="">Choose a player</option>{others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label class="choice">Reason<select name="reason"><option value="disruption">Disruptive play</option><option value="cheating">Cheating</option></select></label>
+      <button type="submit" disabled={!s.connected}>Send report</button>
+    </form>}
+  </section>;
+}
+
 function draw() {
   const s = session, room = s?.room, tweak = !!s && canTweak(s) && gameOf(room!.game);
   const mine = own?.list.filter(o => !o.hidden?.()) ?? [];
@@ -117,6 +137,7 @@ function draw() {
         <p>Changes take effect right away, for everyone.</p>
         <Choices s={s!} room={room!} g={tweak} live />
       </section>}
+      {s?.quick && room && <ReportPlayer key={room.matches} s={s} />}
       <section key="device" id="deviceoptions" aria-labelledby="devicehead">
         <h3 id="devicehead">This device</h3>
         {DEVICE.map(o => <Row key={o.label} o={o} />)}

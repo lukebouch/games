@@ -1,5 +1,5 @@
 import { MAX_PLAYERS, MAX_SPECTATORS, SEATS, SPECTATOR, TICK, allowed, cleanSettings, defaultsOf, seatsFor, type Device, type Drawing, type FrameRates, type Person, type Phase, type ServerMsg, type Settings, type Wire } from '../protocol.ts';
-import type { Match, ServerGame } from './match.ts';
+import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
 import { Tracker } from '../delta.ts';
@@ -69,6 +69,30 @@ export const RESTORED_GRACE = 180;
 /** A group of players under one code. It outlives the matches they play. */
 export class Room {
   players: Player[] = [];
+  playlist?: Playlist;
+  private next?: ReturnType<Playlist['next']>;
+  private countdown = 0;
+  private activity = new Map<number, number>();
+
+  static quick(code: string, game: ServerGame, log: Log = quiet) {
+    if (!game.playlist) throw new Error('No playlist');
+    const r = new Room(code, [game], clock, log);
+    r.playlist = game.playlist();
+    r.game = game;
+    r.phase = 'setup';
+    r.saved.set(game.info.id, r.playlist.next().settings);
+    return r;
+  }
+
+  get population() { return this.players.filter(p => p.connected).length; }
+  get accepting() { return this.phase !== 'match' || !!this.match?.accepting?.(); }
+  get rotating() { return !!this.next && this.countdown === 1; }
+  /** A move between matches must honor the playlist shown on the results screen. */
+  follows(other: Room) {
+    const promised = other.next?.settings;
+    return this.phase === 'match' && !!promised && Object.entries(promised).every(([key, value]) => this.settings[key] === value);
+  }
+  idle(p: Player) { return this.ticks - (this.activity.get(p.id) ?? this.ticks) >= 90 / TICK; }
   readonly spectators = new Set<Spectator>();
   phase: Phase = 'pick';
   game: ServerGame | null = null;
@@ -128,7 +152,7 @@ export class Room {
   /** What is written down with anything that happens in it. Never anyone's name. */
   facts() {
     return {
-      room: this.code, game: this.game?.info.id ?? '', phase: this.phase, players: this.players.filter(p => p.connected).length,
+      room: this.code, game: this.game?.info.id ?? '', phase: this.phase, players: this.population,
       spectators: this.spectators.size, matches: this.matches, ...(this.match && { matchSeconds: Math.round((this.ticks - this.began) * TICK) }),
     };
   }
@@ -138,18 +162,23 @@ export class Room {
   /** `slow` is as for Player. `again` is the same page on a new connection, still in the voice call it was in, if any. */
   join(name: string, token: string, send: (s: string) => void, slow?: () => boolean, again = false): Player | string {
     const back = this.players.find(p => p.token === token);
-    if (!back && this.players.length >= MAX_PLAYERS) return 'That room is full.';
+    if (!back && this.players.length >= (this.playlist?.capacity ?? MAX_PLAYERS)) return 'That room is full.';
     const used = this.players.map(p => p.color);
     const p = back ?? { id: this.nextId++, name, color: [...Array(MAX_PLAYERS).keys()].find(c => !used.includes(c))!, token, send, slow, connected: true, gone: 0 };
     if (back) {
       // A page that reconnected keeps its place in the call. A new one, after a refresh or in another tab, isn't in it.
-      Object.assign(back, { send, slow, connected: true, gone: 0, name, ...(!again && { voice: 0, asking: undefined }) });
+      Object.assign(back, { send, slow, connected: true, gone: 0, name: this.playlist ? back.name : name, ...(!again && { voice: 0, asking: undefined }) });
       const r = this.sent?.players.get(back);
       if (r) r.at = -1; // on another socket, so it has nothing to build on
     }
     else this.players.push(p);
-    if (!this.players.some(q => q.id === this.host)) this.host = p.id;
-    if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
+    if (this.playlist) {
+      if (!back) p.name = ['Falcon', 'Otter', 'Gecko', 'Panda', 'Lynx', 'Toucan', 'Badger', 'Fox'][p.color] ?? `Player ${p.id}`;
+      this.activity.set(p.id, this.ticks);
+    } else if (!this.players.some(q => q.id === this.host)) this.host = p.id;
+    if (this.playlist && !this.match) this.begin();
+    else if (this.playlist && this.phase === 'ended') this.match?.watch?.();
+    else if (this.match && (this.seated.has(p.id) || this.seat(p))) this.match.join(p.id, p.color);
     this.dirty = true;
     return p;
   }
@@ -210,13 +239,18 @@ export class Room {
 
   start(p: Player) {
     if (p.id !== this.host || (this.phase !== 'setup' && this.phase !== 'ended')) return;
-    const [min] = this.game!.info.players, count = this.players.filter(q => q.connected).length, seats = seatsFor(this.game!.info, this.settings);
+    this.begin();
+  }
+  private begin() {
+    const [min] = this.game!.info.players, count = this.population, seats = this.playlist?.capacity ?? seatsFor(this.game!.info, this.settings);
     if (count < min || count > seats) return;
     // Those away keep a seat too while there is one, as they always have; those here come first.
     this.seated = new Set(); this.seats = seats;
     for (const q of [...this.players.filter(q => q.connected), ...this.players.filter(q => !q.connected)]) this.seat(q);
     this.sent = null;
-    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music, admin: id => !!this.players.find(q => q.id === id)?.admin });
+    this.match = this.game!.start({ players: () => this.players.filter(q => this.seated.has(q.id)), settings: { ...this.settings }, music: this.music,
+      ...(this.playlist && { capacity: this.playlist.capacity, active: (id: number) => this.activity.set(id, this.ticks) }),
+      admin: id => !!this.players.find(q => q.id === id)?.admin });
     this.phase = 'match'; this.matches++; this.began = this.ticks; this.journal = null;
     this.rates = []; this.lastReport.clear(); this.devices.clear();
     this.dirty = true;
@@ -256,6 +290,7 @@ export class Room {
 
   /** From the admin page, at any time, as from the host. Only someone here can be made host. Whether they are it now. */
   makeHost(id: unknown) {
+    if (this.playlist) return false;
     const q = this.players.find(q => q.id === id && q.connected);
     if (!q) return false;
     this.host = q.id;
@@ -271,6 +306,7 @@ export class Room {
    * in only once the host says yes: until then nobody is told of them, and nothing of theirs is passed on.
    */
   call(p: Player, on: boolean, muted: boolean) {
+    if (this.playlist) return;
     p.muted = muted;
     this.dirty = true;
     if (!on) {
@@ -334,14 +370,15 @@ export class Room {
     const gone = this.players.filter(p => p.gone >= 15);
     if (gone.length) {
       this.players = this.players.filter(p => p.gone < 15);
+      for (const p of gone) this.activity.delete(p.id);
       for (const p of gone) if (this.seated.delete(p.id)) this.match?.remove(p.id);
       // A seat given up goes to whoever is here watching for one.
-      if (this.match) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
+      if (this.match && !(this.playlist && this.phase === 'ended')) for (const p of this.players) if (p.connected && !this.seated.has(p.id) && this.seat(p)) this.match.join(p.id, p.color);
       this.dirty = true;
     }
     // The host keeps the role through a refresh; it passes on only once they are gone for good. Someone let into the call
     // comes first, even if they are away a moment, so the role never goes to whoever else is there and with it the call.
-    if (this.players.length && !this.players.some(p => p.id === this.host)) {
+    if (!this.playlist && this.players.length && !this.players.some(p => p.id === this.host)) {
       const { players: all } = this;
       this.host = (all.find(p => p.connected && p.trusted) ?? all.find(p => p.trusted) ?? all.find(p => p.connected) ?? all[0]).id;
       this.dirty = true;
@@ -350,11 +387,22 @@ export class Room {
     const host = this.players.find(p => p.id === this.host);
     if (host?.asking) this.enter(host);
 
+    if (this.next && this.population) {
+      if (--this.countdown <= 0) {
+        this.saved.set(this.game!.info.id, this.next.settings);
+        this.next = undefined;
+        this.begin();
+      } else if (this.countdown % (1 / TICK) === 0) this.dirty = true;
+    }
     // Waiting to start, the game may get ready for the match its settings make.
-    if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected)) this.game!.prepare?.(this.settings);
+    if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected)) this.game!.prepare?.(this.next?.settings ?? this.settings);
     if (this.phase === 'match') {
       this.match!.tick();
-      if (this.match!.result) { this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts()); this.write(); }
+      if (this.match!.result) {
+        this.phase = 'ended'; this.dirty = true; this.log('info', 'match.end', this.facts());
+        if (this.playlist) { this.next = this.playlist.next(); this.countdown = 12 / TICK; }
+        else this.write();
+      }
     }
     if (++this.ticks % 2 === 0) this.broadcast();
   }
@@ -393,6 +441,7 @@ export class Room {
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
           players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({ id, name, color, connected, ...(voice && { voice, muted }), ...(asking && { asking }) })),
           ...(this.match && { seated: [...this.seated] }),
+          ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
           ...(this.journal && { journal: this.journal }),
         },
       } satisfies ServerMsg);

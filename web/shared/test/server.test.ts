@@ -330,3 +330,41 @@ test('stopped for an update, it tells everyone it is restarting, and the next se
     assert.ok(next.logged().some(l => l.restored === 1));
   } finally { next.child.kill(); }
 });
+
+test('Quick Play accepts only the public playlist and counts people separately from code rooms', { timeout: 20_000 }, async () => {
+  const { child, port, logged } = await serve();
+  const opened: WebSocket[] = [];
+  const go = async (msg: object) => { const result = await say(port, msg); opened.push(result.ws); return result; };
+  try {
+    const friends = await go(join('Private', 'AAA'));
+    const a = await go({ t: 'quick', name: 'Private', game: 'boom-party', code: 'AAA', token: friends.reply.token });
+    assert.notEqual(a.reply.token, friends.reply.token);
+    assert.equal(a.reply.code, 'quick');
+    assert.equal((await go({ t: 'watch', code: a.reply.code })).reply.t, 'error');
+    const state = new Promise<any>(done => a.ws.on('message', data => {
+      const m = JSON.parse(String(data));
+      if (m.t === 'room' && m.room.players.length === 2) done(m.room);
+    }));
+    for (const msg of [{ t: 'setup' }, { t: 'pick', game: 'boom-party' }, { t: 'call', on: true }, { t: 'host', id: 1 }, { t: 'set', key: 'minutes', value: 12 }]) a.ws.send(JSON.stringify(msg));
+    const b = await go({ t: 'quick', token: '' });
+    const room = await state;
+    assert.equal(room.host, 0);
+    assert.equal(room.phase, 'match');
+    assert.equal(room.game, 'paintball');
+    assert.equal(room.settings.minutes, 5);
+    assert.ok(room.players.every((p: any) => !p.asking && !p.voice && p.name !== 'Private'));
+    for (const id of [a.reply.id, b.reply.id, b.reply.id]) a.ws.send(JSON.stringify({ t: 'flag', match: 1, id, reason: 'cheating' }));
+    const sync = new Promise<void>(done => a.ws.on('message', data => { if (JSON.parse(String(data)).t === 'sync') done(); }));
+    a.ws.send(JSON.stringify({ t: 'sync', at: 1 }));
+    await sync;
+    assert.equal(logged().filter(l => l.event === 'quick.report').length, 1);
+    const count = async () => (await fetch(`http://127.0.0.1:${port}/quick`)).json();
+    assert.deepEqual(await count(), { players: 2 });
+    b.ws.send(JSON.stringify({ t: 'leave' }));
+    await b.closed;
+    assert.deepEqual(await count(), { players: 1 });
+  } finally {
+    for (const ws of opened) ws.terminate();
+    child.kill();
+  }
+});

@@ -18,9 +18,17 @@
     <div id="intro">
       <div id="covers" aria-hidden="true"></div>
       <h1>Game night.</h1>
-      <p>Bring your friends. Pick a game.</p>
+      <p>Play online or bring your friends.</p>
     </div>
     <form id="form">
+      <div id="online" hidden>
+        <button type="button" id="quick">
+          <img id="quickart" alt="">
+          <span>Paintball <strong>Quick Play</strong><small id="population">Play online · 4 vs 4</small></span>
+        </button>
+        <p>We’ll give you a nickname. Robots fill open spots.</p>
+        <b>Or play with friends</b>
+      </div>
       <div id="who"><label for="name">Your name</label><input id="name" maxlength="14" required autocomplete="off" autofocus></div>
       <div><label for="room">Room code</label>
       <div class="tiles" id="tiles"><i></i><i></i><i></i><input id="room" maxlength="3" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="codehelp"></div></div>
@@ -28,7 +36,7 @@
       <p id="error" role="alert"></p>
       <button class="go" id="enter">Join room</button>
       <button type="button" class="go" id="create">Create room</button>
-      <p id="agree">By joining, creating or spectating a room, you agree to the <a id="privacy" href="./privacy">Privacy and terms</a>.</p>
+      <p id="agree">By playing or spectating, you agree to the <a id="privacy" href="./privacy">Privacy and terms</a>.</p>
     </form>
   </div>
 </section>

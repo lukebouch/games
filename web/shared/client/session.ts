@@ -1,5 +1,5 @@
 // This page's place in a room: getting in, staying connected, and what it has been told.
-import { SPECTATOR, type ClientMsg, type RoomView } from '../protocol.ts';
+import { QUICK, SPECTATOR, type ClientMsg, type RoomView } from '../protocol.ts';
 import { Connection, type Socket } from './connection.ts';
 import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
@@ -53,6 +53,7 @@ export const SLUGGISH = 0.25;
 export class Session {
   name = '';
   code = '';
+  get quick() { return this.code === QUICK; }
   /** SPECTATOR when spectating. */
   id = 0;
   joined = false;
@@ -93,6 +94,7 @@ export class Session {
     this.ports = ports; this.hooks = hooks;
     this.link = new Connection(ports.open, {
       hello: () => (this.isTv ? { t: 'tv', key: ports.tv.key(), tv: this.tv || ports.tv.get(), code: this.code }
+        : this.quick ? { t: 'quick', token: this.token }
         : this.spectating ? { t: 'watch', code: this.code } : { t: 'join', name: this.name, code: this.code, token: this.token, back: this.joined }),
       lost: code => this.lost(code),
       alive: () => { this.asked = 0; if (this.weak) { this.weak = false; hooks.changed(); } },
@@ -110,7 +112,7 @@ export class Session {
         },
         error: m => { if (this.isTv) this.tell(m.text); else if (this.joined) this.exit(m.text); else this.complain(m.text); },
         joined: m => {
-          const again = this.joined && !this.waiting && this.code === m.code && this.id === m.id;
+          const again = this.joined && !this.waiting && this.code === m.code && this.id === m.id && (!this.quick || this.token === m.token);
           this.build = m.build ?? ''; this.id = m.id; this.token = m.token; this.admin = !!m.admin; ports.tokens.set(m.code, m.token);
           // `code` is still the one that was asked for, or none.
           this.entered(m.code, m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '', false, again);
@@ -224,6 +226,7 @@ export class Session {
     // Nobody is there to press anything, so a TV keeps trying, less often the longer it has been.
     const tv = this.isTv;
     if (!this.joined && !tv) return this.complain(this.error || "Can't reach the server. Try again.");
+    if (code === 4003 && this.quick) return this.exit('You left Quick Play after 90 seconds of inactivity.');
     if (code === OTHER_TAB && !tv) return this.exit('You opened this room in another tab.');
     // Once it is restarting, every try that fails is too, until it is back.
     if (code === RESTART || this.ports.updating?.()) this.restarting = true;

@@ -45,11 +45,11 @@ export function Tools({ s, v, handOver, leave }: { s: Session; v: Voice; handOve
     {here && canHandOver(here) && <button id="handover" onClick={handOver}>Change host</button>}
     {here && isHost(here) && room.phase === 'match' && <Twice id="endmatch" sure="End for everyone?" act={() => s.send({ t: 'setup' })}>End match</Twice>}
     <button id="full" hidden={!here && !s.spectating || !document.fullscreenEnabled} aria-label={fullName} onClick={full}><Icon d={EXPAND} /><span>{fullName}</span></button>
-    {Voice.works && here && !s.spectating && <Call v={v} host={hostName(room)} />}
+    {!s.quick && Voice.works && here && !s.spectating && <Call v={v} host={hostName(room)} />}
     <button id="openoptions" title="Sound, controls, graphics and the match" onClick={e => { e.currentTarget.blur(); openOptions(); }}>Settings{muteLabel() && <span class="muted">{` · ${muteLabel()}`}</span>}</button>
-    <Copy id="share" title="Copy invite link" link={() => inviteLink(s.code)} blur>Code <b id="code">{s.code}</b></Copy>
+    {!s.quick && <Copy id="share" title="Copy invite link" link={() => inviteLink(s.code)} blur>Code <b id="code">{s.code}</b></Copy>}
     {!s.spectating && room?.phase === 'match'
       ? <Twice key="sure" id="leave" sure="Sure?" act={leave}>Leave</Twice>
-      : <button key="leave" id="leave" onClick={leave}>{s.isTv ? 'Stop showing' : s.spectating ? (s.waiting ? 'Stop waiting' : 'Stop watching') : 'Leave room'}</button>}
+      : <button key="leave" id="leave" onClick={leave}>{s.isTv ? 'Stop showing' : s.spectating ? (s.waiting ? 'Stop waiting' : 'Stop watching') : s.quick ? 'Leave Quick Play' : 'Leave room'}</button>}
   </>;
 }

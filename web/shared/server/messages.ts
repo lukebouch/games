@@ -12,6 +12,8 @@ const kind = <T extends string, S extends Parameters<typeof message>[0]>(t: T, s
 const fps = z.number().int().min(0).max(2000);
 const pixels = z.number().int().min(0).max(20_000);
 const KINDS = [
+  kind('flag', { match: id, id, reason: z.enum(['cheating', 'disruption']) }),
+  kind('quick', { token: word.transform(s => s.slice(0, 64)) }),
   kind('join', { name, code, token: word.transform(s => s.slice(0, 64)), back: flag }),
   kind('watch', { code }),
   kind('tv', { key: word.transform(s => s.slice(0, 64)), tv: code, code }),

@@ -32,7 +32,8 @@ export function End({ s, room }: { s: Session; room: RoomView }) {
       <button id="rematch" class="go" disabled={!!blocked(room, gameOf(room.game)?.info)} onClick={() => s.send({ t: 'start' })}>Rematch</button>
       <button id="again" onClick={() => s.send({ t: 'setup' })}>Change settings</button><button id="other" onClick={() => s.send({ t: 'pick', game: '' })}>Choose another game</button>
     </div>
-    <p id="endwait" hidden={host}>Waiting for the host to choose what’s next</p>
-    <p id="endjournal"><Journal room={room} /></p>
+    <p id="endwait" hidden={host}>{room.next ? `${room.next.label} · Starts in ${room.next.seconds}s` : 'Waiting for the host to choose what’s next'}</p>
+    {s.quick && <button id="quickleave" onClick={() => s.leave()}>Leave</button>}
+    {!s.quick && <p id="endjournal"><Journal room={room} /></p>}
   </>;
 }

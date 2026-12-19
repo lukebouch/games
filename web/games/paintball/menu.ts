@@ -18,13 +18,14 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
-type Actions = { night: boolean; exploring: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
+type Actions = { quick?: boolean; night: boolean; exploring: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
 export type Menu = { device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
 /** The menu over the game, as `mount` draws it. Look speed, lighting and the rest are in the settings dialog: see `options` in arena.ts. */
-export const pauseMenu = ({ night, exploring, rank, play, choose, options }: Actions) => ({ device: d, waiting, people, robots, pick, c, team, ranks }: Menu) => [
+export const pauseMenu = ({ quick, night, exploring, rank, play, choose, options }: Actions) => ({ device: d, waiting, people, robots, pick, c, team, ranks }: Menu) => [
   h('header', null,
     h('h2', null, 'Paintball'),
+    quick ? h('p', { class: 'pb-practice' }, `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`) :
     exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
   h('div', { class: 'pb-cols' },
     pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),

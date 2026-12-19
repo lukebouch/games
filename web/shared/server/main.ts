@@ -1,11 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
+import { QUICK, CODE, MAX_SIGNAL, MAX_SPECTATORS, TICK, TV_CODE, type ServerMsg } from '../protocol.ts';
 import { games } from '../../games/server.ts';
 import { OFF } from '../../games/shelf.ts';
 import { clock } from './music.ts';
 import { Room, type Player, type Spectator } from './room.ts';
+import { fullest } from './quick.ts';
 import { LIMITS, Window, visitor } from './limits.ts';
 import { read } from './messages.ts';
 import { buildOf, web } from './web.ts';
@@ -48,7 +49,8 @@ const http = await web(undefined, () => ({ rooms: rooms.size, players: sockets.s
       if (done) log('info', 'room.host', { ...r!.facts(), by: 'admin' });
       return done;
     },
-  } : undefined, (req, res) => deploys.listen(req, res));
+  } : undefined, (req, res) => deploys.listen(req, res),
+  () => [...rooms.values()].reduce((n, r) => n + (r.playlist ? r.population : 0), 0));
 
 const creator = new Map<Room, string>();
 const online = new Map<string, number>();
@@ -57,6 +59,7 @@ const creates = new Window(LIMITS.createsPer10Min, 600_000);
 const badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
 setInterval(() => { connects.sweep(); creates.sweep(); badCodes.sweep(); }, 60_000);
 const sockets = new Map<Player, WebSocket>();
+const transfers = new WeakMap<Player, (target: Room) => void>();
 /** Would-be spectators of rooms nobody has created yet, by code. Each is called once its room is. */
 const waiting = new Map<string, Set<(r: Room) => void>>();
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
@@ -109,6 +112,7 @@ wss.on('connection', (ws, req) => {
   const joinBy = setTimeout(() => { if (!me && !spectator && !unwait && !tv) ws.terminate(); }, 10_000);
   let room: Room | undefined, me: Player | undefined, spectator: Spectator | undefined, unwait: (() => void) | undefined, budget = 200, signals = 100_000, alive = true;
   /** What was being read, for when it goes wrong. Reports are only taken so often. */
+  const reported = new Set<number>();
   let doing = '', reports = 40;
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
   let tv = '';
@@ -170,6 +174,21 @@ wss.on('connection', (ws, req) => {
     if (!no && seen) was!.unwatch(seen);
     return no;
   };
+  function quick(target: Room, token: string = randomUUID()) {
+    const p = target.join('', token, deliver, slow);
+    if (typeof p === 'string') return fail(p);
+    const old = sockets.get(p);
+    room = target; me = p;
+    sockets.set(p, ws);
+    old?.close(4001, 'opened in another tab');
+    transfers.set(p, next => {
+      sockets.delete(p);
+      target.leave(p, true);
+      reported.clear();
+      quick(next);
+    });
+    deliver(JSON.stringify({ t: 'joined', id: p.id, code: QUICK, token, created: false, build } satisfies ServerMsg));
+  }
   const receive = (data: string) => {
     if (--budget < 0) { ws.close(4002, 'too many messages'); return; }
     const m = read(data);
@@ -207,6 +226,20 @@ wss.on('connection', (ws, req) => {
       if (found) { const no = watch(found); if (no) fail(no); return; }
       badCodes.take(ip); // waiting also tells them nobody is using it
       wait(code);
+    } else if (m.t === 'quick' && !me) {
+      const game = playable().find(g => g.info.id === 'paintball' && g.playlist);
+      if (!game) return fail('Quick Play is unavailable right now.');
+      const back = m.token && [...rooms.values()].find(r => r.playlist && r.players.some(p => p.token === m.token && p.gone !== Infinity));
+      if (back) return quick(back, m.token);
+      let target = fullest(rooms.values(), game.info.id);
+      if (!target) {
+        if (rooms.size >= 200) return fail('The server is full. Try again soon.');
+        if (!creates.take(ip)) return fail('Too many new matches. Try again in a few minutes.');
+        // Outside the code alphabet, so no invitation, spectator or TV can address it.
+        target = Room.quick('quick-' + randomUUID(), game, log);
+        rooms.set(target.code, target);
+      }
+      quick(target);
     } else if (m.t === 'join' && !me) {
       const { name } = m;
       let { code } = m, created = false;
@@ -240,6 +273,15 @@ wss.on('connection', (ws, req) => {
         for (const ready of queue ?? []) ready(room);
       }
     } else if (me && room && sockets.get(me) === ws) {
+      if (room.playlist && m.t === 'flag') {
+        if (m.match !== room.matches || me.id === m.id || reported.has(m.id) || reported.size >= 10) return;
+        const player = room.players.find(p => p.id === m.id);
+        if (!player) return;
+        reported.add(player.id);
+        log('warn', 'quick.report', { ...room.facts(), by: me.id, player: player.id, reason: m.reason, who: who(ip) });
+        return;
+      }
+      if (room.playlist && m.t !== 'input' && m.t !== 'leave') return;
       if (m.t === 'start') room.start(me);
       else if (m.t === 'pick') room.pick(me, m.game, m.settings);
       else if (m.t === 'set') room.configure(me, m.key, m.value);
@@ -273,8 +315,23 @@ setInterval(() => {
   last = now;
   for (; owed >= TICK; owed -= TICK)
     for (const r of rooms.values()) {
-      try { r.tick(); } catch (e) { shut(r, e); continue; }
-      if (r.empty > 60) { rooms.delete(r.code); creator.delete(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
+      try {
+        if (r.playlist) {
+          for (const p of r.players) if (p.connected && r.idle(p)) {
+            const ws = sockets.get(p);
+            sockets.delete(p);
+            r.leave(p, true);
+            ws?.close(4003, 'inactive');
+          }
+          // Only move a whole group between matches. Never split one up or interrupt play.
+          if (r.rotating && r.population && r.population === r.players.length) {
+            const target = fullest(rooms.values(), r.game!.info.id, r);
+            if (target) for (const p of r.players) transfers.get(p)?.(target);
+          }
+        }
+        r.tick();
+      } catch (e) { shut(r, e); continue; }
+      if (r.playlist ? !r.players.length : r.empty > 60) { rooms.delete(r.code); creator.delete(r); for (const s of r.spectators) s.close(); log('info', 'room.close', { ...r.facts(), rooms: rooms.size }); }
     }
 }, 4);
 
@@ -285,7 +342,7 @@ process.on('SIGTERM', () => {
   if (stopping) return;
   stopping = true;
   if (kept) try {
-    const open = [...rooms.values()].map(r => r.save()).filter(r => r.players.length);
+    const open = [...rooms.values()].filter(r => !r.playlist).map(r => r.save()).filter(r => r.players.length);
     keepRooms(kept, open);
     log('info', 'rooms.kept', { rooms: open.length });
   } catch (e) { log('error', 'rooms.keep.failed', errorOf(e)); }

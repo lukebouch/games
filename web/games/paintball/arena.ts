@@ -143,6 +143,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
+    quick: ctx.quick,
     night, exploring, play, choose: g => choose(g), options: () => ctx.openOptions(),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });

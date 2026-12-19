@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, DirectionalLight, Mesh, MeshPhy
 import { GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { bake, type Baked } from '../bake.ts';
 import { byDay } from '../night.ts';
+import { daylightUrl } from '../ultra.ts';
 import { Field } from '../scene.ts';
 import { pool } from '../water.ts';
 import { indexWorld, type World } from '../world.ts';
@@ -40,11 +41,16 @@ async function drawn(w: World, day: World, b: ReturnType<typeof baked>, eye: Eye
   const { f, canvas } = field;
   shown(canvas);
   f.setWorld(day, b);
+  f.lighting = b.ground ? 'Ultra' : 'Auto';
+  if (b.ground) await f.prepareDaylight();
   const fog = f.stage.fog as Fog | null;
-  if (fog) [fog.near, fog.far] = w.backdrop.land ? [700, 2300] : [600, 1800];
+  if (fog && !b.ground) [fog.near, fog.far] = w.backdrop.land ? [700, 2300] : [600, 1800];
   aim(f.cam, w, eye, innerWidth, innerHeight);
+  f.updateFrustum(innerWidth, innerHeight);
   f.render(1 / 60, false, innerWidth, innerHeight);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // The first frame activates the chosen quality and resets the fog to its in-game range.
+  if (fog && b.ground) [fog.near, fog.far] = [700, 2300];
   f.render(1 / 60, false, innerWidth, innerHeight);
 }
 
@@ -149,8 +155,8 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
   land.dispose(); sky.dispose(); heavens.dispose();
 }
 
-function baked(day: World) {
-  const it = bake(day);
+function baked(day: World, textured = false) {
+  const it = bake(day, textured);
   let r = it.next();
   while (!r.done) r = it.next();
   return r.value;
@@ -158,7 +164,8 @@ function baked(day: World) {
 
 /** Draws map `id` as seen from `eye`. Done once it resolves. */
 async function draw(id: number, eye: Eye) {
-  const w = worldOf(id), day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut), b = baked(day);
-  return onCard() ? traced(day, b, eye) : drawn(w, day, b, eye);
+  const w = worldOf(id), day = eye.cut === undefined ? byDay(w) : cutAt(byDay(w), eye.cut);
+  if (onCard()) return traced(day, baked(day), eye);
+  return drawn(w, day, baked(day, eye.cut === undefined && !!daylightUrl(day)), eye);
 }
 Object.assign(globalThis, { drawMap: draw });

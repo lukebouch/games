@@ -24,6 +24,7 @@ export class Paintwork {
   // Seed, birth time and the two drips' lengths.
   private shape = new BufferAttribute(new Float32Array(SQUARES * 16), 4);
   private get all() { return [this.pos, this.nor, this.col, this.lights, this.local, this.shape]; }
+  readonly wet = { value: false };
   readonly elapsed = { value: 0 };
   private cover = new Cover<Splat>();
   /** Oldest first. */
@@ -41,7 +42,7 @@ export class Paintwork {
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
-      s.uniforms.elapsed = this.elapsed;
+      s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet;
       // Flat, so the seed comes through exactly.
       const decl = `#include <common>
 varying vec2 vAt;
@@ -54,8 +55,9 @@ uniform float elapsed;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 vAt = local.xy; vFleck = local.z;
 vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`);
-      // Big flat pixels with a darker outline and a fixed shine. Bright whatever lights it by day, dimmer by night.
+      // Pixel outlines with a fixed shine, or a view-dependent wet sheen on Ultra.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + SHAPE + `
+uniform bool wet;
 const float PX = ${PX};`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
 float age = vShape.y;
@@ -65,8 +67,24 @@ vec2 found = vFleck > 0.0 ? fleckAt(at, vFleck, age)
 if (found.x >= 0.0) discard;
 // Flecks are too small for an edge.
 if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
-else if (found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
+else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
         .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
+if (wet) {
+  // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
+  float gloss = 1.0 - smoothstep(0.5, 6.0, age);
+  vec3 eye = normalize(vViewPosition);
+  vec3 lightDir = mat3(viewMatrix) * sun;
+  float edge = 1.0 - smoothstep(0.0, PX * 1.6, -found.x);
+  vec3 face = abs(normal * mat3(viewMatrix));
+  vec3 bulge = mat3(viewMatrix) * (face.x > 0.5 ? vec3(0.0, at.y, at.x) :
+    face.y > 0.5 ? vec3(at.x, 0.0, at.y) : vec3(at, 0.0));
+  vec3 n = normalize(normal + bulge * (0.85 + 1.5 * edge));
+  float glint = pow(max(0.0, dot(n, normalize(lightDir + eye))), 48.0);
+  float rim = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0);
+  outgoingLight *= 1.0 - gloss * (0.12 + 0.24 * edge);
+  outgoingLight += gloss * (vec3(1.0, 0.93, 0.8) * glint * 1.2 + vec3(0.68, 0.86, 1.0) * rim * 0.7);
+  if (found.y < 0.0) outgoingLight = mix(outgoingLight, vec3(1.0), 0.65 * gloss);
+}
 #include <opaque_fragment>`);
     };
     this.mesh = new Mesh(this.geo, m);

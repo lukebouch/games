@@ -38,28 +38,47 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
 });
 
 test('paintball’s battery saver draws fewer pixels, and is remembered', async ({ visit }) => {
-  const g = await visit('Host', { deviceScaleFactor: 2 });
+  const g = await visit('Host', { deviceScaleFactor: 2, viewport: { width: 640, height: 480 } });
+  const bakes: string[] = [];
+  g.page.on('response', r => { if (r.ok() && r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
   await create(g);
   await pick(g, 'Paintball');
+  await settings(g);
+  await g.page.getByRole('button', { name: 'Next map' }).click();
+  await expect(g.page.locator('#showcase h3')).toHaveText('Old Town');
   await start(g);
-  const menu = g.page.locator('.pb-menu'), box = g.page.locator('#options'), saver = box.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('#stage canvas').first();
+  const menu = g.page.locator('.pb-menu'), box = g.page.locator('#options'), saver = box.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('canvas[aria-label="The field"]');
   // From the menu over the game, into the settings dialog.
   await menu.getByRole('button', { name: 'Settings' }).click({ timeout: 30_000 });
   await expect(box.locator('#gameoptionshead')).toHaveText('Paintball');
   await expect(box.getByRole('slider', { name: 'Look speed' })).toBeVisible();
   await expect(saver).not.toBeChecked();
-  const sharp = () => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth);
-  await expect.poll(sharp).toBeCloseTo(1.75, 1);
+  // SwiftShader can downscale again before Playwright gets a turn. Record actual canvas
+  // sizes in the page, starting over when the battery saver changes the resolution cap.
+  await canvas.evaluate((c: HTMLCanvasElement) => {
+    const measure = () => { c.dataset.peak = String(Math.max(Number(c.dataset.peak ?? 0), c.width / c.clientWidth)); };
+    new MutationObserver(measure).observe(c, { attributes: true, attributeFilter: ['width'] });
+    measure();
+  });
+  const peak = () => canvas.evaluate(c => Number(c.dataset.peak));
   const lighting = box.getByRole('combobox', { name: 'Lighting' });
   await expect(lighting).toHaveValue('Auto');
   await lighting.selectOption('High');
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"High"');
+  await expect.poll(peak).toBeCloseTo(1.75, 1);
+  expect(bakes).toEqual([]);
+  await lighting.selectOption('Ultra');
+  await expect.poll(() => bakes).toEqual([expect.stringContaining('/assets/daylight-old-town-')]);
+  expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
+  await saver.evaluate(input => input.addEventListener('change', () => {
+    delete document.querySelector<HTMLCanvasElement>('canvas[aria-label="The field"]')!.dataset.peak;
+  }, { once: true }));
   await saver.check();
   await expect(lighting).toBeDisabled();
   await expect(lighting).toHaveValue('Low');
-  await expect.poll(sharp).toBeCloseTo(1, 1);
+  await expect.poll(peak).toBeCloseTo(1, 1);
   expect(await g.page.evaluate(() => localStorage.getItem('battery-saver'))).toBe('true');
   await saver.uncheck();
   await expect(lighting).toBeEnabled();
-  await expect(lighting).toHaveValue('High');
+  await expect(lighting).toHaveValue('Ultra');
 });

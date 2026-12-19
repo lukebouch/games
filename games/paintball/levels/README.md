@@ -97,3 +97,9 @@ The crag's rock is one `block` a column. Its snow, its darker beds and the turf 
 Stone pines shade the market. Put the same trade on opposite sides of the square since the copper pot and canvas shade give different cover.
 
 The hill is on the deck 5.5 m above the well. The market belfry stands on the plaza tower’s parapet at 6.3 m. Its roof begins at 11 m, clear of the hill flag. Paint rings the bell. Lay the market mosaic after the limestone lanes so its border meets the four streets.
+
+### Ultra daylight
+
+Old Town and Lakeside Camp have precomputed daytime lighting in `../maps/light/`. After changing geometry, colours, sun, terrain or mesh packing, run `npm run daylight -- old-town` (or `lakeside-camp`) before redrawing pictures. Omit the name to bake both. Commit the generated lighting with the map. The script traces 96 paths at each static vertex and at half-metre intervals on the ground, using the field's opaque collision boxes and terrain. Small decorations receive light but do not block the rays.
+
+Ultra fetches only the current field's lighting and uses High while it loads. A missing or incompatible bake, night play and other maps use High. Auto still tops out at High. The lake reflection draws scenery from a mirrored camera, omitting players and their contact shadows.

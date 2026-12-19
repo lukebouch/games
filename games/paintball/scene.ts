@@ -17,6 +17,10 @@ import { saving } from '../../kit/canvas/battery.ts';
 import { patches, shape, type DayBake } from './patches.ts';
 import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, SCOPE, seen, skyDome, THERMAL, type Vision, water } from './shading.ts';
 import { type Beam, Beams } from './beams.ts';
+import { fieldParts } from './daylight.ts';
+import { daylightUrl, loadDaylight } from './ultra.ts';
+import { Reflection } from './reflection.ts';
+import { ContactShading } from './contact-shading.ts';
 import { Paintwork } from './paintwork.ts';
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
@@ -52,7 +56,14 @@ export class Field {
   private time = { value: 0 };
   readonly ripples = new Ripples();
   private bg = new Color();
-  private water = water(this.time, this.ripples, this.bg, false);
+  private contactShading?: ContactShading;
+  private reflection = new Reflection();
+  private water = water(this.time, this.ripples, this.bg, false, this.reflection);
+  private groundUniforms?: GroundUniforms;
+  private daylight?: Awaited<ReturnType<typeof loadDaylight>>;
+  private daylightFile?: string;
+  private request?: AbortController;
+  private ultra = false;
   private waterFast = water(this.time, this.ripples, this.bg, true);
   private land: Mesh[] = [];
   private landSolid: Mesh[] = [];
@@ -131,10 +142,10 @@ export class Field {
   setWorld(w: World, b: Shot, night = false, watching = false) {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
+    this.daylightFile = night ? undefined : daylightUrl(w);
     this.outdoors = new Outdoors(w, b.wheels);
     const p = w.palette;
     const span = Math.max(w.w, w.d);
-    const step = Math.max(36, Math.ceil(span / 7));
     const gStep = Math.max(64, Math.ceil(span / 4));
     const shows = night ? w.boxes.filter(box => box.emit === 'show') : [];
     const dayWorld: DayBake | undefined = night ? undefined : (() => {
@@ -149,10 +160,11 @@ export class Field {
     this.matMain = stuff;
     this.matMainLow = night ? nightLowMat({ highLights: shows.length > 0 }) : dayLowMat({ hasDir: true });
     // Every map is split into compact frustum-culled patches sized to balance culling and low draw-call count.
-    this.landSolid = patches(b, step, false, dayWorld).map(g => new Mesh(g, stuff));
+    const parts = fieldParts(w, b, dayWorld);
+    this.landSolid = parts.solid.map(g => new Mesh(g, stuff));
     this.land = [...this.landSolid];
     if (b.ground && b.ground.mesh.idx.length) {
-      const gt = this.makeGround(b.ground);
+      const gt = this.groundUniforms = this.makeGround(b.ground);
       const gMat: Material = night
         ? nightStaticMat({ shadows: true, doubleShadow: true, ground: gt })
         : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true, ground: gt });
@@ -174,11 +186,11 @@ export class Field {
     }
     // Small decorative trim/props live in separate non-shadow-casting distance-culled patches.
     if (b.detailNear && b.detailNear.idx.length) {
-      this.detailNear = patches(b.detailNear, 36, false, dayWorld).map(g => new Mesh(g, stuff));
+      this.detailNear = parts.near.map(g => new Mesh(g, stuff));
       for (const m of this.detailNear) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     }
     if (b.detailMid && b.detailMid.idx.length) {
-      this.detailMid = patches(b.detailMid, 40, false, dayWorld).map(g => new Mesh(g, stuff));
+      this.detailMid = parts.mid.map(g => new Mesh(g, stuff));
       for (const m of this.detailMid) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     }
     seen.drift.value = seen.glow.value = seen.detail.value = 0;
@@ -440,17 +452,21 @@ export class Field {
   }
   private torch = false;
   private clearWorld() {
+    this.request?.abort(); this.request = undefined;
+    this.ultra = this.paint.wet.value = false; this.reflection.dispose();
+    this.contactShading?.dispose(); this.contactShading = undefined;
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
     seen.castSpots.value = 0; seen.ownSpot.value = 0;
     const mats = new Set<Material>();
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
-      if (m.material !== this.water && m.material !== this.waterFast) mats.add(m.material as Material);
+      if (m.material !== this.water && m.material !== this.waterFast && m.material !== this.daylight?.solid && m.material !== this.daylight?.floor) mats.add(m.material as Material);
     }
     for (const mat of [this.matMain, this.matMainLow, this.matGround, this.matGroundLow, this.matVistaNear, this.matVistaNearLow, this.matVistaFar, this.matVistaFarLow]) {
       if (mat) mats.add(mat);
     }
     for (const mat of mats) mat.dispose();
+    this.daylight?.dispose(); this.daylight = undefined; this.groundUniforms = undefined;
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
@@ -485,20 +501,43 @@ export class Field {
   /** Light where something is, for drawing it. */
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
   private sunshine = 1;
+  /** Play can start on High immediately. The offline picture renderer can wait for the bake. */
+  async prepareDaylight() {
+    const w = this.world, gt = this.groundUniforms;
+    if (!w || !gt || this.night || this.request) return;
+    const url = this.daylightFile;
+    if (!url) return;
+    const request = this.request = new AbortController();
+    const data = await loadDaylight(url, w, [...this.landSolid, ...this.detailNear, ...this.detailMid], gt, request.signal);
+    if (request.signal.aborted) data.dispose();
+    else this.daylight = data;
+  }
   private applyQuality(level: Level, saver: boolean) {
-    if (this.appliedLevel === level) return;
+    if (this.lighting !== 'Ultra' && !this.daylight && this.request) { this.request.abort(); this.request = undefined; }
+    const wanted = this.lighting === 'Ultra' && !saver && !this.night;
+    if (wanted && this.daylightFile && !this.request) {
+      void this.prepareDaylight().catch(e => { if (e.name !== 'AbortError') console.warn(e); });
+    }
+    const ultra = wanted && !!this.daylight;
+    if (this.appliedLevel === level && this.ultra === ultra) return;
+    this.ultra = this.paint.wet.value = ultra;
+    if (!ultra && this.contactShading) {
+      this.contactShading.dispose(); this.contactShading = undefined;
+      this.reflection.dispose();
+    }
     this.appliedLevel = level;
     const low = level === 'Low' || saver;
     seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
     seen.breeze.value = low ? 0 : 1;
     if (!low) this.fitShadowMap(level);
     // Swap static meshes to zero-shadow Low materials (and back on Medium/High) with zero shader recompiles.
-    const mMain = low && this.matMainLow ? this.matMainLow : this.matMain;
+    const mMain = ultra ? this.daylight!.solid : low && this.matMainLow ? this.matMainLow : this.matMain;
     if (mMain) {
       for (const m of this.landSolid) { m.material = mMain; m.receiveShadow = !low; }
+      for (const m of this.detailNear) { m.material = mMain; m.receiveShadow = !low; }
       for (const m of this.detailMid) { m.material = mMain; m.receiveShadow = !low; }
     }
-    const mGround = low && this.matGroundLow ? this.matGroundLow : this.matGround;
+    const mGround = ultra ? this.daylight!.floor : low && this.matGroundLow ? this.matGroundLow : this.matGround;
     if (mGround) for (const m of this.landGround) { m.material = mGround; m.receiveShadow = !low; }
     const mVN = low && this.matVistaNearLow ? this.matVistaNearLow : this.matVistaNear;
     if (mVN) for (const m of this.vistaNear) { m.material = mVN; m.receiveShadow = !low; }
@@ -523,7 +562,7 @@ export class Field {
   render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
-    q.frame(dt, this.lighting, saver, devicePixelRatio || 1);
+    q.frame(dt, this.lighting === 'Ultra' ? 'High' : this.lighting, saver, devicePixelRatio || 1);
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
     const level = q.level, low = level === 'Low' || saver;
     this.applyQuality(level, saver);
@@ -608,7 +647,12 @@ export class Field {
     this.things.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.flush();
-    this.gl.render(this.scene, this.cam);
+    if (this.ultra && this.world.name === 'Lakeside Camp' && this.waterMeshes.some(m => this.frustum.intersectsObject(m))) {
+      this.reflection.draw(this.gl, this.scene, this.cam, this.world.water[0].y, this.waterMeshes,
+        [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall]);
+    } else this.reflection.enabled.value = false;
+    if (this.ultra) (this.contactShading ??= new ContactShading()).draw(this.gl, this.scene, this.cam, this.sun);
+    else this.gl.render(this.scene, this.cam);
     this.paint.sent();
     if (!showHands) return;
     this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
@@ -636,7 +680,7 @@ export class Field {
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */
   get clock() { return seen.drift.value; }
   get stage() { return this.scene; }
-  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level }; }
+  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.ultra ? 'Ultra' : this.quality.level }; }
   dispose() {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();

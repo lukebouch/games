@@ -763,13 +763,13 @@ void main() {
 /** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality. */
 export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection) {
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => fast ? 'distantWater' : reflection ? 'lakeWater' : 'water';
+  m.customProgramCacheKey = () => fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water';
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     if (reflection) {
       s.uniforms.mirror = reflection.map;
       s.uniforms.mirrorProjection = reflection.projection;
-      s.uniforms.reflectLake = reflection.enabled;
+      s.uniforms.reflectWater = reflection.enabled;
     }
     s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
     s.uniforms.skyColour = { value: sky };
@@ -786,10 +786,10 @@ vChannel = channel.xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WATER_PARS + (reflection ? `
 uniform sampler2D mirror;
 uniform mat4 mirrorProjection;
-uniform bool reflectLake;` : ''))
+uniform bool reflectWater;` : ''))
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (fast ? WATER_LIGHT_FAST : WATER_LIGHT))
       .replace('#include <opaque_fragment>', fast ? '#include <opaque_fragment>' : `${reflection ? `
-if (reflectLake) {
+if (reflectWater) {
   vec4 projected = mirrorProjection * vec4(vWater.xyz, 1.0);
   vec2 screen = 0.5 + 0.5 * projected.xy / projected.w;
   vec2 ripple = (mat3(viewMatrix) * vec3(up.x, 0.0, up.z)).xy;

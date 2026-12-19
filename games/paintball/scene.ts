@@ -19,7 +19,7 @@ import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit
 import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
-import { Reflection } from './reflection.ts';
+import { Reflection, type WaterPlane } from './reflection.ts';
 import { ContactShading } from './contact-shading.ts';
 import { Paintwork } from './paintwork.ts';
 
@@ -57,8 +57,7 @@ export class Field {
   readonly ripples = new Ripples();
   private bg = new Color();
   private contactShading?: ContactShading;
-  private reflection = new Reflection();
-  private water = water(this.time, this.ripples, this.bg, false, this.reflection);
+  private waterPlanes: (WaterPlane & { reflection: Reflection; material: Material })[] = [];
   private groundUniforms?: GroundUniforms;
   private daylight?: Awaited<ReturnType<typeof loadDaylight>>;
   private daylightFile?: string;
@@ -222,12 +221,15 @@ export class Field {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
       m.position.set((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2); m.renderOrder = 2; this.extras.push(m);
     }
-    if (w.water.length) {
-      for (const g of waterPatches(w, 48)) {
-        const m = new Mesh(g, this.water);
-        m.receiveShadow = true; m.frustumCulled = true; m.renderOrder = 1;
-        this.waterMeshes.push(m); this.extras.push(m);
-      }
+    for (const { y, patches } of waterPatches(w)) {
+      const reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection);
+      const meshes = patches.map(g => {
+        const m = new Mesh(g, material);
+        m.receiveShadow = true; m.renderOrder = 1;
+        return m;
+      });
+      this.waterPlanes.push({ y, meshes, reflection, material });
+      this.waterMeshes.push(...meshes); this.extras.push(...meshes);
     }
     const white = new MeshBasicMaterial({ color: night ? '#0d1220' : '#fff', fog: false });
     if (!w.backdrop.land || night) for (const q of w.backdrop.clouds) for (const [cw, dx, dy] of [[13, 0, 0], [7, 1, 2.6]]) {
@@ -453,14 +455,16 @@ export class Field {
   private torch = false;
   private clearWorld() {
     this.request?.abort(); this.request = undefined;
-    this.ultra = this.paint.wet.value = false; this.reflection.dispose();
+    this.ultra = this.paint.wet.value = false;
     this.contactShading?.dispose(); this.contactShading = undefined;
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
     seen.castSpots.value = 0; seen.ownSpot.value = 0;
     const mats = new Set<Material>();
+    for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); }
+    this.waterPlanes = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
-      if (m.material !== this.water && m.material !== this.waterFast && m.material !== this.daylight?.solid && m.material !== this.daylight?.floor) mats.add(m.material as Material);
+      if (m.material !== this.waterFast && m.material !== this.daylight?.solid && m.material !== this.daylight?.floor) mats.add(m.material as Material);
     }
     for (const mat of [this.matMain, this.matMainLow, this.matGround, this.matGroundLow, this.matVistaNear, this.matVistaNearLow, this.matVistaFar, this.matVistaFarLow]) {
       if (mat) mats.add(mat);
@@ -523,7 +527,7 @@ export class Field {
     this.ultra = this.paint.wet.value = ultra;
     if (!ultra && this.contactShading) {
       this.contactShading.dispose(); this.contactShading = undefined;
-      this.reflection.dispose();
+      for (const plane of this.waterPlanes) plane.reflection.dispose();
     }
     this.appliedLevel = level;
     const low = level === 'Low' || saver;
@@ -544,8 +548,9 @@ export class Field {
     const mVF = low && this.matVistaFarLow ? this.matVistaFarLow : this.matVistaFar;
     if (mVF) for (const m of this.vistaMid) m.material = mVF;
     if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
-    const wMat = low ? this.waterFast : this.water;
-    for (const m of this.waterMeshes) { m.material = wMat; m.receiveShadow = !low; }
+    for (const { material, meshes } of this.waterPlanes) for (const m of meshes) {
+      m.material = low ? this.waterFast : material; m.receiveShadow = !low;
+    }
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
     if (!low && !this.night) {
@@ -647,12 +652,13 @@ export class Field {
     this.things.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.flush();
-    if (this.ultra && this.world.name === 'Lakeside Camp' && this.waterMeshes.some(m => this.frustum.intersectsObject(m))) {
-      this.reflection.draw(this.gl, this.scene, this.cam, this.world.water[0].y, this.waterMeshes,
-        [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall]);
-    } else this.reflection.enabled.value = false;
-    if (this.ultra) (this.contactShading ??= new ContactShading()).draw(this.gl, this.scene, this.cam, this.sun);
-    else this.gl.render(this.scene, this.cam);
+    if (this.ultra) {
+      const actors = [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall];
+      for (const plane of this.waterPlanes) {
+        plane.reflection.draw(this.gl, this.scene, this.cam, this.frustum, this.world, plane, this.waterMeshes, actors);
+      }
+      (this.contactShading ??= new ContactShading()).draw(this.gl, this.scene, this.cam, this.sun);
+    } else this.gl.render(this.scene, this.cam);
     this.paint.sent();
     if (!showHands) return;
     this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
@@ -685,7 +691,7 @@ export class Field {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.wildlife.dispose(); this.smoke.dispose();
-    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.water.dispose(); this.waterFast.dispose();
+    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.waterFast.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();
   }

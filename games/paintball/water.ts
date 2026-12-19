@@ -1,6 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
 import { lightAt } from './bake.ts';
-import { groundAt, type World } from './world.ts';
+import { groundAt, type Water, type World } from './world.ts';
 
 // Height in metres, horizontal wave vector and angular frequency. The path tracer takes a still at t = 0.
 const waves = [
@@ -68,21 +68,30 @@ export function pool(w: World, picture = false) {
   return g;
 }
 
-/** One-metre water grid split into frustum-culled patches for real-time play: 4x fewer triangles than the 0.5 m picture mesh while keeping shore banks sealed. */
-export function waterPatches(w: World, step = 48): BufferGeometry[] {
+/** A patch must lie on one mirror plane, even where a millrace meets a creek. */
+export function waterPatches(w: World, step = 48) {
+  const planes = new Map<number, Water[]>();
+  for (const q of w.water) {
+    let strips = planes.get(q.y);
+    if (!strips) planes.set(q.y, strips = []);
+    strips.push(q);
+  }
+  return Array.from(planes, ([y, strips]) => ({ y, patches: planePatches(w, strips, step) }));
+}
+
+/** One-metre grid for play, with shared vertices along the joins between strips. */
+function planePatches(w: World, strips: Water[], step: number): BufferGeometry[] {
   const pos: number[] = [], idx: number[] = [], light: number[] = [], channel: number[] = [], depth: number[] = [], count: number[] = [];
   const cells = new Set<number>(), at = new Map<number, number>(), l = [0, 0, 0, 0];
   // Cache water lighting on a 2 m grid (smooth ambient + lamps over water), cutting water raycasts 4x.
   const lightCache = new Map<number, [number, number, number, number]>();
   const v = [0, 0, 0, 0];
-  for (const q of w.water) {
-    const yKey = (Math.round(q.y * 100) + 4096) * 4194304;
-    const lyKey = (Math.round(q.y * 100) + 4096) * 1048576;
+  for (const q of strips) {
     const flow = q.flow;
     const cx = (q.x0 + q.x1) * 0.5, cz = (q.z0 + q.z1) * 0.5;
     for (let z = q.z0; z < q.z1; z++) {
-      const rz = Math.round(z), zKey = yKey + (rz + 1024) * 2048;
-      const lzKey = lyKey + ((rz >> 1) + 512) * 1024;
+      const rz = Math.round(z), zKey = (rz + 1024) * 2048;
+      const lzKey = ((rz >> 1) + 512) * 1024;
       for (let x = q.x0; x < q.x1; x++) {
         const rx = Math.round(x), key = zKey + (rx + 1024);
         if (cells.has(key)) continue;
@@ -96,7 +105,7 @@ export function waterPatches(w: World, step = 48): BufferGeometry[] {
         const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
         for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
           const a = x + i, b = z + j;
-          const k = yKey + (Math.round(b) + 1024) * 2048 + (Math.round(a) + 1024);
+          const k = (Math.round(b) + 1024) * 2048 + (Math.round(a) + 1024);
           let n = at.get(k);
           if (n === undefined) {
             at.set(k, n = count.length);

@@ -127,7 +127,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     toggle('Turn up and down over', 'invert'),
     toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
-    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Ultra adds daytime lighting on Old Town and Lakeside Camp and uses High elsewhere.', locked: () => saving() && 'Battery saver uses low lighting',
+    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Ultra adds bounce lighting, reflections and glossy paint on every map by day. It uses High at night and while loading.', locked: () => saving() && 'Battery saver uses low lighting',
       get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;

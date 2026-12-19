@@ -1,8 +1,8 @@
-// npm run daylight [old-town lakeside-camp]. Diffuse path tracing for the static daytime field.
+// npm run daylight [map names...]. Diffuse path tracing for the static daytime field.
 // Direct sunlight stays in the shadow map. Bake only the sky, bounced light and stationary lamps.
 import { writeFileSync } from 'node:fs';
 import { bake, rgb, sunny } from '../games/paintball/bake.ts';
-import { type Daylight, DENSITY, FIELDS, fieldParts, layout } from '../games/paintball/daylight.ts';
+import { type Daylight, DENSITY, fieldParts, layout } from '../games/paintball/daylight.ts';
 import { groundColour } from '../games/paintball/land.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
 import { worldOf } from '../games/paintball/maps/index.ts';
@@ -82,8 +82,8 @@ function trace(w: World): Daylight {
 }
 
 const only = process.argv.slice(2);
-for (const name of only.length ? only : FIELDS) {
-  if (!FIELDS.includes(name)) throw new Error('Unknown Ultra map ' + name);
+for (const name of only.length ? only : FILES) {
+  if (!FILES.includes(name)) throw new Error('Unknown Ultra map ' + name);
   console.time(name);
   const data = trace(byDay(worldOf(FILES.indexOf(name))));
   writeFileSync(new URL(`../games/paintball/maps/light/daylight-${name}.json`, import.meta.url), JSON.stringify(data) + '\n');

@@ -213,10 +213,11 @@ test('the bar has room for the call on a phone', async ({ visit }) => {
   await listenIn(g);
   await create(g);
   const { GAMES } = await import('./games.ts');
-  for (const { name } of GAMES) {
+  for (const { id, name } of GAMES) {
     await pick(g, name);
     if (await g.page.locator('#start').isDisabled()) { await g.page.locator('#change').tap(); continue; }
     await start(g);
+    if (id === 'paintball') await g.page.locator('.pb-gear:not(.pb-view)').tap();
     for (const call of [false, true]) for (const [width, height] of [[360, 667], [667, 360]]) {
       if (call && await g.page.locator('#call').isVisible()) { await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible(); }
       await g.page.setViewportSize({ width, height });

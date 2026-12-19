@@ -56,7 +56,7 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 
 1. Save `levels/<name>.json`. Append it in the same position in `../maps/index.ts`, `../maps/files.ts`, `MAP_NAMES` in `../rules.ts`, and `ABOUT` in `../manifest.ts`. The position is the map ID. Add it to `LARGE` if the field is over 40,000 square metres.
 2. Append the song in `../music.ts`. For an original score, see [the music renderer](../../../music/paintball/README.md). All four layers must loop together, and the ending can start at any point in the loop.
-3. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`. Run `npm run pictures -- <name>` after the last visual change, check the picture and commit it with the level.
+3. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`. After the last visual change, run `npm run daylight -- <name>` and then `npm run pictures -- <name>`. Check the picture and commit it and the [daylight bake](#ultra-daylight) with the level.
 
 ## Lantern Express
 
@@ -98,8 +98,12 @@ Stone pines shade the market. Put the same trade on opposite sides of the square
 
 The hill is on the deck 5.5 m above the well. The market belfry stands on the plaza tower’s parapet at 6.3 m. Its roof begins at 11 m, clear of the hill flag. Paint rings the bell. Lay the market mosaic after the limestone lanes so its border meets the four streets.
 
-### Ultra daylight
+## Ultra daylight
 
-Old Town and Lakeside Camp have precomputed daytime lighting in `../maps/light/`. After changing geometry, colours, sun, terrain or mesh packing, run `npm run daylight -- old-town` (or `lakeside-camp`) before redrawing pictures. Omit the name to bake both. Commit the generated lighting with the map. The script traces 96 paths at each static vertex and at half-metre intervals on the ground, using the field's opaque collision boxes and terrain. Small decorations receive light but do not block the rays.
+Every map in `../maps/files.ts` has precomputed daytime lighting in `../maps/light/`. After changing geometry, colours, sun, lamps, terrain or mesh packing, run `npm run daylight -- mill-creek castle-creek` with the affected file names, then `npm run pictures -- mill-creek castle-creek`. Omit the names to regenerate all maps. Inspect the pictures and commit them with the lighting and level changes.
 
-Ultra fetches only the current field's lighting and uses High while it loads. A missing or incompatible bake, night play and other maps use High. Auto still tops out at High. The lake reflection draws scenery from a mirrored camera, omitting players and their contact shadows.
+The bake traces 96 paths per static vertex and per half-metre ground sample. Opaque collision boxes and terrain block the rays. Small decorations receive light but do not block it. Direct sun stays in the shadow map. The game checks the vertex layout and buffer sizes before applying the bake.
+
+Ultra is opt-in. It fetches only the current map's daylight and uses High while loading, if the bake is unavailable or incompatible, and at night. Auto tops out at High. Battery saver forces Low without changing the saved choice.
+
+By day, Ultra adds soft sunlight, atmospheric scattering, screen-space contact shading and a wet sheen that fades as paint dries. Water patches at the same height share one mirrored view. The renderer skips planes above the eye, outside the camera view or too small to see. It checks sight lines to the water so a buried cistern or a creek behind a hill can skip its mirror pass. It hides players, their shadows, thermal silhouettes and the ring during each reflection pass.

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { bake } from './bake.ts';
-import { type Daylight, DENSITY, FIELDS, fieldParts, layout } from './daylight.ts';
+import { type Daylight, DENSITY, fieldParts, layout } from './daylight.ts';
 import { FILES } from './maps/files.ts';
 import { worldOf } from './maps/index.ts';
 import { byDay } from './night.ts';
 
-for (const file of FIELDS) test(file + ' daylight matches the live field', () => {
+for (const [id, file] of FILES.entries()) test(file + ' daylight matches the live field', () => {
   const data: Daylight = JSON.parse(readFileSync(new URL(`./maps/light/daylight-${file}.json`, import.meta.url), 'utf8'));
-  const w = byDay(worldOf(FILES.indexOf(file))), it = bake(w, true);
+  const w = byDay(worldOf(id)), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
   const { solid, near, mid } = fieldParts(w, r.value);

@@ -1,6 +1,34 @@
-import { Matrix4, type Mesh, type Object3D, PerspectiveCamera, Plane, type Scene, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { type Frustum, Matrix4, type Mesh, type Object3D, PerspectiveCamera, Plane, type Scene, Sphere, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { sees, type World } from './world.ts';
 
-/** Half-resolution mirror for the lake. Clip the reflected camera at the waterline to keep the lake bed out. */
+export type WaterPlane = { y: number; meshes: Mesh[] };
+const cell = new Sphere();
+
+/** Only mirror a plane if a patch is in view and the eye can see some water.
+ * Test nearby cells individually, sampling larger, distant patches more sparsely. */
+export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum, plane: WaterPlane) {
+  const { x, y, z } = eye.position, height = y - plane.y;
+  if (height <= 0.05) return false;
+  const zoom = eye.projectionMatrix.elements[5];
+  for (const m of plane.meshes) {
+    const g = m.geometry, box = g.boundingBox!;
+    if (!m.visible || !frustum.intersectsBox(box)) continue;
+    const distance = Math.max(height, box.distanceToPoint(eye.position)), index = g.index!;
+    // An upper estimate of projected area. Skip distant slivers even in an open valley.
+    const area = index.count / 6;
+    if (area * height * zoom * zoom < 0.001 * distance ** 3) continue;
+    // Each six indices in waterPatches start at the low x,z corner of a metre square.
+    const p = g.getAttribute('position'), stride = distance < 8 ? 1 : area > 1000 ? 13 : 5;
+    cell.radius = 0.75;
+    for (let i = 0; i < index.count; i += 6 * stride) {
+      const v = index.getX(i), at = cell.center.set(p.getX(v) + 0.5, plane.y + 0.08, p.getZ(v) + 0.5);
+      if (frustum.intersectsSphere(cell) && sees(w, x, y, z, at.x, at.y, at.z)) return true;
+    }
+  }
+  return false;
+}
+
+/** One half-resolution mirror per waterline. Clip away the bed. */
 export class Reflection {
   private camera = new PerspectiveCamera();
   private target = new WebGLRenderTarget(1, 1);
@@ -13,9 +41,10 @@ export class Reflection {
   readonly map = { value: this.target.texture };
   readonly enabled = { value: false };
 
-  draw(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, y: number, water: Mesh[], actors: Object3D[]) {
+  draw(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, frustum: Frustum, w: World, plane: WaterPlane, water: Mesh[], actors: Object3D[]) {
     this.enabled.value = false;
-    if (eye.position.y <= y + 0.05) return;
+    if (!visibleWater(w, eye, frustum, plane)) return;
+    const y = plane.y;
     const cam = this.camera;
     cam.position.copy(eye.position);
     cam.position.y = 2 * y - eye.position.y;
@@ -26,7 +55,7 @@ export class Reflection {
     cam.lookAt(this.forward.add(cam.position));
     cam.updateMatrixWorld();
     cam.projectionMatrix.copy(eye.projectionMatrix);
-    // Oblique near-plane projection. Keep the far corner opposite the lake on the far plane.
+    // Oblique near-plane projection. Keep the far corner opposite the water on the far plane.
     const p = this.plane;
     p.normal.set(0, 1, 0); p.constant = -y;
     p.applyMatrix4(cam.matrixWorldInverse);

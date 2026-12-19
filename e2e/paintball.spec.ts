@@ -1,5 +1,5 @@
 // Choosing a gun, as a mouse and keyboard player does.
-import { create, expect, pick, settings, start, test, told } from './kit.ts';
+import { colors, create, expect, pick, settings, start, test, told } from './kit.ts';
 
 test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({ visit }) => {
   const g = await visit('Host');
@@ -40,12 +40,12 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
 test('paintball’s battery saver draws fewer pixels, and is remembered', async ({ visit }) => {
   const g = await visit('Host', { deviceScaleFactor: 2, viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
-  g.page.on('response', r => { if (r.ok() && r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
+  g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
   await create(g);
   await pick(g, 'Paintball');
   await settings(g);
-  await g.page.getByRole('button', { name: 'Next map' }).click();
-  await expect(g.page.locator('#showcase h3')).toHaveText('Old Town');
+  await g.page.getByRole('button', { name: 'Previous map' }).click();
+  await expect(g.page.locator('#showcase h3')).toHaveText('Gold Rush Gulch');
   await start(g);
   const menu = g.page.locator('.pb-menu'), box = g.page.locator('#options'), saver = box.getByRole('checkbox', { name: 'Battery saver' }), canvas = g.page.locator('canvas[aria-label="The field"]');
   // From the menu over the game, into the settings dialog.
@@ -67,8 +67,10 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"High"');
   await expect.poll(peak).toBeCloseTo(1.75, 1);
   expect(bakes).toEqual([]);
+  const loaded = g.page.waitForResponse(r => r.ok() && r.url().includes('/assets/daylight-gold-rush-gulch-'));
   await lighting.selectOption('Ultra');
-  await expect.poll(() => bakes).toEqual([expect.stringContaining('/assets/daylight-old-town-')]);
+  await loaded;
+  expect(bakes).toHaveLength(1);
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
   await saver.evaluate(input => input.addEventListener('change', () => {
     delete document.querySelector<HTMLCanvasElement>('canvas[aria-label="The field"]')!.dataset.peak;
@@ -81,4 +83,21 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   await saver.uncheck();
   await expect(lighting).toBeEnabled();
   await expect(lighting).toHaveValue('Ultra');
+});
+
+test('a saved Ultra preference plays at night without fetching daylight', async ({ visit }) => {
+  const g = await visit('Host', { viewport: { width: 640, height: 480 } });
+  const bakes: string[] = [];
+  g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
+  await create(g);
+  await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
+  await pick(g, 'Paintball');
+  await settings(g);
+  await g.page.getByRole('button', { name: 'Next map' }).click();
+  await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
+  await start(g);
+  await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  await expect.poll(() => colors(g.page.locator('canvas[aria-label="The field"]'))).toBeGreaterThan(10);
+  expect(bakes).toEqual([]);
+  expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
 });

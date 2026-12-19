@@ -4,7 +4,6 @@ import type { Scene } from './bake.ts';
 import { patches, type DayBake } from './patches.ts';
 import type { World } from './world.ts';
 
-export const FIELDS = ['old-town', 'lakeside-camp'];
 export const DENSITY = 2;
 export function fieldParts(w: World, b: Scene, day?: DayBake) {
   return {

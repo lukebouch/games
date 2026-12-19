@@ -18,6 +18,7 @@ const tenths = (s: number) => Math.ceil(s * 10);
  * With a new map, `m` is its squares as digits (rules.ts FLOOR, BOX, FIXED) row by row, `mw` and `mh` its size, and `r` the robots' names.
  */
 export const playdate: PlaydateHalf<G.View, G.Own> = {
+  canSkip: v => !v.map && !v.events.length,
   frame(v, _own, _me, settings) {
     const s = G.inEffect(settings as G.Settings), full = (b: G.BombView) => (b.ghost ? G.LOB_FUSE : s.fuse);
     return {

@@ -24,6 +24,7 @@ Board.PATTERNS = {
 local BRICK <const> = { 0x88, 0xFF, 0x22, 0xFF, 0x88, 0xFF, 0x22, 0xFF }
 
 local smallFont = gfx.font.new("fonts/Roobert-10-Bold")
+Board.smallFont = smallFont
 local bigFont = gfx.font.new("fonts/Roobert-24-Medium")
 
 -- What the board knows between frames: the map and its picture, robots' names, and blasts still burning.

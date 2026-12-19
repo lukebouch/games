@@ -2,5 +2,5 @@ name=Boom Party
 author=Bonus Room
 description=Bomb your way out of your corner and blow up everyone else, in the same rooms as friends on a computer.
 bundleID=com.lukebouch.boomparty
-version=0.1
-buildNumber=1
+version=0.2
+buildNumber=2

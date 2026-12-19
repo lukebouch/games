@@ -50,6 +50,8 @@ local SOONEST <const>, AGAIN <const> = 100, 500 -- ms
 local showStats = true -- on while we find out why a device freezes; off in the menu
 local stats = { frames = 0, sent = 0, fps = 0, sps = 0, poll = 0, draw = 0, second = 0 }
 local lastFrameAt = 0
+local lastRetry, reconnecting, server = nil, false, nil
+local STALL <const>, JOIN_TIMEOUT <const> = 2000, 15000
 
 -- Sounds: a few plain blips, as the music stays on the computers.
 local boomSynth = snd.synth.new(snd.kWaveNoise)
@@ -90,6 +92,7 @@ local function onMessage(text)
 		if m.phase == "match" and (not was or was.phase ~= "match") then
 			frame = nil
 			Board.reset()
+			lastFrameAt = playdate.getCurrentTimeMilliseconds()
 		end
 	elseif m.t == "f" then
 		sounds(Board.take(m))
@@ -105,19 +108,22 @@ local function onMessage(text)
 	end
 end
 
-local function connect()
-	local s = SERVERS[saved.server]
+local function connect(back)
+	if not back then server, lastRetry = SERVERS[saved.server], nil end
+	if socket then socket:shut() end -- keep the seat, never send "leave" on a retry
+	room, frame, sentKey, lastSent = nil, nil, "", 0
 	message = nil
 	screen = "connecting"
+	reconnecting = back == true
 	leaving = false
-	socket = WS.new(s.host, s.port, s.ssl, "/playdate", {
+	socket = WS.new(server.host, server.port, server.ssl, "/playdate", {
 		onOpen = function()
-			send({ t = "join", name = saved.name, code = saved.code, token = saved.token })
+			send({ t = "join", name = saved.name, code = saved.code, token = saved.token, back = reconnecting })
 		end,
 		onMessage = onMessage,
 		onClose = function(why)
 			if leaving then return end
-			if screen == "room" then screen = "lost" else screen = "form" end
+			if screen == "room" or reconnecting then screen = "lost" else screen = "form" end
 			message = why
 		end,
 	})
@@ -125,6 +131,7 @@ local function connect()
 end
 
 local function leave()
+	wantOpen = false
 	leaving = true
 	send({ t = "leave" })
 	if socket then socket:close() end
@@ -290,12 +297,16 @@ local function drawStats()
 		stats.fps, stats.sps, stats.frames, stats.sent, stats.second = stats.frames, stats.sent, 0, 0, now
 	end
 	-- `got` is every byte read, in KB; `unread` what has come but isn't a whole message yet.
-	local text = string.format("in %d/s out %d/s\nread %dms draw %dms\nwaiting %d got %dK unread %d", stats.fps, stats.sps, stats.poll, stats.draw,
-		socket and socket:pending() or 0, socket and (socket.got or 0) // 1024 or 0, socket and #socket.buf or 0)
+	local waiting = socket and socket:pending() or 0
+	local got, unread = socket and (socket.got or 0) // 1024 or 0, socket and #socket.buf or 0
 	gfx.setColor(gfx.kColorWhite)
-	gfx.fillRect(0, 0, 200, 52)
+	gfx.fillRect(0, 0, 226, 44)
 	gfx.setColor(gfx.kColorBlack)
-	gfx.drawTextInRect(text, 4, 2, 196, 50)
+	gfx.setFont(Board.smallFont)
+	gfx.drawText(string.format("in %d/s   out %d/s   waiting %d", stats.fps, stats.sps, waiting), 4, 1)
+	gfx.drawText(string.format("read %dms   draw %dms", stats.poll, stats.draw), 4, 15)
+	gfx.drawText(string.format("got %dK   unread %d", got, unread), 4, 29)
+	gfx.setFont(gfx.getSystemFont())
 end
 
 -- For the autopilot.
@@ -312,22 +323,32 @@ function playdate.update()
 	if socket then socket:poll() end
 	local t1 = playdate.getCurrentTimeMilliseconds()
 	stats.poll = t1 - t0
+	-- A working upload doesn't mean we're receiving. Include the first room and first frame in the timeouts.
+	if (screen == "connecting" or (screen == "room" and not room)) and t1 - socket.since >= JOIN_TIMEOUT then
+		socket:fail("No answer from " .. server.host .. ". Try again.")
+	elseif screen == "room" and room and room.phase == "match" and room.ok and t1 - lastFrameAt >= STALL then
+		if lastRetry and t1 - lastRetry < 15000 then
+			socket:fail("Match updates stopped again.")
+		else
+			lastRetry = t1
+			connect(true)
+		end
+	end
 	local typing = playdate.keyboard.isVisible()
 	if screen == "form" then
 		if not typing then formInput() end
 		drawForm()
 	elseif screen == "connecting" then
-		drawWaiting("Connecting to " .. SERVERS[saved.server].host .. "…", "Ⓑ Cancel")
+		drawWaiting(reconnecting and ("Reconnecting to " .. code .. "…") or ("Connecting to " .. server.host .. "…"), "Ⓑ Cancel")
 		if pressed(playdate.kButtonB) then leave() end
 	elseif screen == "lost" then
 		drawWaiting(message or "Lost the connection.", "Ⓐ Reconnect   Ⓑ Leave")
-		if pressed(playdate.kButtonA) then connect()
+		if pressed(playdate.kButtonA) then lastRetry = nil; connect(true)
 		elseif pressed(playdate.kButtonB) then leave() end
 	elseif screen == "room" and room then
 		roomInput()
 		if (room.phase == "match" or room.phase == "ended") and room.ok and frame then
 			Board.draw(frame, me, people, code)
-			if room.phase == "match" and t1 - lastFrameAt > 2000 then Board.banner("Waiting for the server…") end
 			if room.phase == "ended" then
 				Board.banner(room.result or "Over")
 				gfx.setColor(gfx.kColorWhite)
@@ -342,7 +363,7 @@ function playdate.update()
 		drawWaiting("Joining " .. code .. "…")
 	end
 	stats.draw = playdate.getCurrentTimeMilliseconds() - t1
-	if showStats then drawStats() end
+	if showStats and screen == "room" and room and room.phase == "match" and room.ok then drawStats() end
 	Autopilot.after()
 end
 playdate.update = Autopilot.wrap(playdate.update)

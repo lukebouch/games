@@ -12,7 +12,9 @@ import type { ServerGame } from './match.ts';
 export type Held = { dx: number; dy: number; a: boolean; b: boolean; crank: number | null };
 /** How a game plays on a Playdate. */
 export type PlaydateHalf<View = any, Own = any> = {
-  /** What player `me` is sent of one view, small enough for a Playdate to read 30 times a second. `t` is added. */
+  /** Whether the next view can replace this one without losing anything like a blast or map change. */
+  canSkip(view: View): boolean;
+  /** What player `me` is sent of one view. `t` is added. */
   frame(view: View, own: Own, me: number, settings: Settings): Record<string, unknown>;
   /** The game's input for one tick of what is held, without its `seq`. The room still checks it as it would a browser's. */
   input(held: Held): Record<string, unknown>;
@@ -23,7 +25,7 @@ export type PlaydateHalf<View = any, Own = any> = {
  * hold: sending them every frame is more than its Wi-Fi keeps up with. The server holds them down for it, tick by tick.
  */
 export type PlaydateMsg =
-  | { t: 'join'; name: string; code: string; token: string }
+  | { t: 'join'; name: string; code: string; token: string; back?: boolean }
   | { t: 'start' } // host: choose its game if another is chosen, then start or rematch
   | { t: 'setup' } // host: end the match, or leave the result, back to the lobby
   | { t: 'leave' }
@@ -39,7 +41,7 @@ export type ToPlaydate =
 export const LET_GO = 1.5;
 const word = raw.transform(v => (typeof v === 'string' ? v : ''));
 const READ = new Map<unknown, (m: unknown) => unknown>([
-  ['join', message({ t: z.literal('join'), name: word, code: word, token: word })],
+  ['join', message({ t: z.literal('join'), name: word, code: word, token: word, back: flag })],
   ['start', message({ t: z.literal('start') })],
   ['setup', message({ t: z.literal('setup') })],
   ['leave', message({ t: z.literal('leave') })],
@@ -69,6 +71,7 @@ export class PlaydateLink {
   private room: RoomView | null = null;
   private told = '';
   private seq = 0;
+  private skip = 0;
   /** What it holds, when it last said, and what it pressed since the last tick even if already let go, so a quick tap counts. */
   private held: Held = { dx: 0, dy: 0, a: false, b: false, crank: null };
   private heard = 0;
@@ -86,7 +89,7 @@ export class PlaydateLink {
   fromPlaydate(text: string) {
     const m = readPlaydate(text), room = this.room;
     if (!m) return;
-    if (m.t === 'join') return this.say({ t: 'join', name: m.name, code: m.code, token: m.token });
+    if (m.t === 'join') return this.say(m);
     if (m.t === 'leave') return this.say({ t: 'leave' });
     if (m.t === 'setup') return this.say({ t: 'setup' });
     if (m.t === 'start') {
@@ -126,11 +129,15 @@ export class PlaydateLink {
     const seen = this.views.take(m), room = this.room, game = room ? this.games.find(g => g.info.id === room.game) : undefined;
     if (!seen || !room || !game?.playdate || room.phase === 'pick' || room.phase === 'setup') return;
     const view = game.wire ? game.wire.unpack(seen.view) : seen.view;
+    // Apply every delta and drive at 60 Hz, but send routine updates at 10 Hz to ease the device's receive load.
+    if (this.skip && game.playdate.canSkip(view)) { this.skip--; return; }
+    this.skip = 2;
     this.tell({ ...game.playdate.frame(view, seen.own, this.me, room.settings), t: 'f' });
   }
 
   /** Told again only when something it shows changed, not the music and the clock, which change all the time. */
   private roomChanged(room: RoomView) {
+    if (room.matches !== this.room?.matches || room.phase !== this.room?.phase) this.skip = 0;
     if (room.matches !== this.room?.matches) this.views.forget();
     this.room = room;
     const game = this.games.find(g => g.info.id === room.game);

@@ -73,7 +73,39 @@ test('a Playdate and a browser play Boom Party in one room', { timeout: 30_000 }
     // The browser plays the same match.
     const views = browser.got.filter(m => m.t === 'view' || m.t === 'v');
     assert.ok(views.length > 10);
+
+    // A stalled socket may still be open. Rejoin over a new one without losing the seat or map.
+    const back = await connect(`ws://127.0.0.1:${port}/playdate`);
+    back.say({ t: 'join', name: 'Pip', code: joined.code, token: joined.token, back: true });
+    assert.equal((await back.next(m => m.t === 'joined')).id, joined.id);
+    assert.equal((await back.next(m => m.t === 'room')).players.length, 2);
+    assert.ok(mine(await back.next(m => m.t === 'f' && m.m && m.ph === 1)));
+
+    const missing = await connect(`ws://127.0.0.1:${port}/playdate`);
+    missing.say({ t: 'join', name: 'Pip', code: 'OLD', token: joined.token, back: true });
+    assert.equal((await missing.next(() => true)).t, 'error');
   } finally { child.kill(); }
+});
+
+test('a Playdate gets fewer updates without losing controls, map changes or blasts', () => {
+  const frames: any[] = [], inputs: any[] = [];
+  const link = new PlaydateLink(games, 'boom-party', s => inputs.push(JSON.parse(s)), s => frames.push(JSON.parse(s)));
+  link.toPlaydate(JSON.stringify({ t: 'joined', id: 4, code: 'ABC', token: 't' }));
+  link.toPlaydate(JSON.stringify({ t: 'room', room: {
+    phase: 'match', game: 'boom-party', matches: 1, settings: {}, players: [], seated: [4],
+  } }));
+  frames.length = 0;
+  const view = (left: number, extra = {}) => link.toPlaydate(JSON.stringify({ t: 'view', n: 0, view: {
+    phase: 'play', left, players: [], bombs: [], shots: [], lobs: [], events: [], ...extra,
+  } }));
+  for (let i = 0; i < 30; i++) view(180 - i / 30);
+  assert.equal(frames.length, 10);
+  assert.equal(inputs.length, 60);
+  view(179);
+  view(179, { map: { w: 2, h: 1, cells: [0, 1] } });
+  view(179, { events: [{ e: 'boom', cells: [0, 1] }] });
+  assert.equal(frames.at(-2).m, '01');
+  assert.deepEqual(frames.at(-1).e, [[0, 0, 1]]);
 });
 
 test('what a Playdate says is read with suspicion', () => {
@@ -82,7 +114,7 @@ test('what a Playdate says is read with suspicion', () => {
   assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', dx: 5, dy: -1, a: 1, b: true, c: -90, extra: 1 })),
     { t: 'i', dx: 0, dy: -1, a: false, b: true, c: 270 });
   assert.deepEqual(readPlaydate(JSON.stringify({ t: 'i', c: 'up' })), { t: 'i', dx: 0, dy: 0, a: false, b: false, c: null });
-  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'join', name: 7, code: 'abc' })), { t: 'join', name: '', code: 'abc', token: '' });
+  assert.deepEqual(readPlaydate(JSON.stringify({ t: 'join', name: 7, code: 'abc' })), { t: 'join', name: '', code: 'abc', token: '', back: false });
 });
 
 test('the server holds a Playdate\'s controls down tick by tick, keeps a quick tap, and lets go when it goes quiet', () => {

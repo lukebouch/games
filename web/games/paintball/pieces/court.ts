@@ -17,7 +17,7 @@ export function duck(k: Kit, x: number, y: number, z: number, s: number, out: Si
   const part = (u: number, v: number, w: number, h: number, colour: string, t = 0.04) =>
     k.deco(i ? t : w * s, h * s, i ? w * s : t, colour, x + j * u * s + i * lift, y + v * s, z - i * u * s + j * lift, f);
   part(-0.04, 0.1, 0.66, 0.28, c); part(0.02, 0.03, 0.46, 0.1, c); part(-0.4, 0.3, 0.14, 0.14, c);
-  part(0.2, 0.36, 0.16, 0.14, c); part(0.25, 0.46, 0.3, 0.24, c); part(0.46, 0.52, 0.2, 0.08, BILL);
+  part(0.2, 0.36, 0.16, 0.14, c); part(0.25, 0.46, 0.3, 0.24, c); part(0.46, 0.52, 0.2, 0.08, BILL, 0.06);
   part(0.3, 0.6, 0.06, 0.06, INK, 0.08); part(-0.1, 0.19, 0.34, 0.12, GILT, 0.08);
 }
 
@@ -25,7 +25,7 @@ export function duck(k: Kit, x: number, y: number, z: number, s: number, out: Si
 export function banner(k: Kit, x: number, y: number, z: number, l: number, out: Side, c = GREEN) {
   const [i, j] = OUT[out], sway = { breeze: 0.12 };
   const put = (u: number, v: number, w: number, h: number, colour: string, lift: number, f: Flags = {}) => k.deco(i ? 0.05 : w, h, i ? w : 0.05, colour, x + j * u + i * lift, v, z - i * u + j * lift, f);
-  put(0, y - 0.1, 1.5, 0.1, GOLD, 0.1);
+  k.deco(i ? 0.14 : 1.5, 0.1, i ? 1.5 : 0.14, GOLD, x + i * 0.06, y - 0.1, z + j * 0.06);
   put(0, y - l + 0.35, 1.2, l - 0.45, c, 0.06, sway);
   for (const e of both) {
     put(e * 0.55, y - l + 0.35, 0.1, l - 0.45, GOLD, 0.075, sway);
@@ -89,8 +89,8 @@ const HALL = 4.3, WALK = 9.4, CROWN = 12.4, BELFRY = 16, STOREY = HALL - 0.35;
 const BODY: Rect = [-9, -6, 9, 6];
 /** The bell tower's square, on the northeast corner. The twin tower is its half turn. */
 const TOWER: Rect = [6.3, -8.7, 11.7, -3.3];
-/** The great stair's opening in the hall floor, by the east door. Its foot is 0.9 beyond, under the floor. */
-const STAIR: Rect = [3.6, 1.4, 7.1, 3];
+/** The great stair's opening in the hall floor, by the east door. The bottom tread stops short of the wall so there is room to turn. */
+const STAIR: Rect = [3.6, 1.4, 6.6, 3];
 const flip = ([a, b, c, d]: Rect, s: number): Rect => s > 0 ? [a, b, c, d] : [-c, -d, -a, -b];
 const slit = (at: number): Opening => [at, 0.6, 1.3, 2.9];
 const tall = (at: number, w = 1.3): Opening => [at, w, 1, 3.9];
@@ -121,33 +121,45 @@ function half(k: Kit, s: number, walls: string) {
   W('x', -3.55, 6.3, 11.2, WALK, CROWN - WALK, [[7.6, 1.3, 0, 2.3]], 0.5);
 
   // Up the tower: stairs along its far wall to the hall, then a ladder to the lookout.
-  const run = 4.4 / 9;
-  k.stairs(X(11.2 - run / 2), 0, X(-7.5), 1.4, 9, S('w'), STONE2, HALL / 9, run);
-  k.rail('x', X(9.6), HALL, X(-6.72), 3.2, [], 0.8, GREEN);
-  k.deco(3.2, 0.08, 0.22, GOLD, X(9.6), HALL + 0.8, X(-6.72));
+  // Turn on a square landing. A straight flight here leaves the first tread against the wall.
+  const rise = HALL / 8;
+  k.stairs(X(10.5), 0, X(-5.8), 1.4, 3, S('n'), STONE2, rise, 0.4);
+  k.box(3, 4 * rise, 1.4, STONE2, X(9.7), 0, X(-7.5));
+  k.stairs(X(9.6), 4 * rise, X(-7.5), 1.4, 4, S('w'), STONE2, rise, 0.4);
+  // Pale nosings pick out the turn in the shadow of the landing.
+  for (let i = 0; i < 4; i++) k.deco(1.4, 0.06, 0.08, TRIM, X(10.5), (i + 1) * rise - 0.05, X(-5.62 - i * 0.4));
+  for (let i = 0; i < 4; i++) k.deco(0.08, 0.06, 1.4, TRIM, X(9.78 - i * 0.4), (i + 5) * rise - 0.05, X(-7.5));
+  k.rail('x', X(9.7), HALL, X(-6.72), 3, [], 0.8, GREEN);
+  k.deco(3, 0.08, 0.22, GOLD, X(9.7), HALL + 0.8, X(-6.72));
   k.ladder(X(9.8), X(-5), HALL, WALK, S('s'));
+  k.bracket(X(11.2), 3.2, X(-5.1), S('w'));
   k.bracket(X(11.2), WALK + 2, X(-7.4), S('w'));
   k.bracket(X(11.2), HALL + 2.6, X(-4.6), S('w'));
 
   // The great stair: broad steps from beside the door up into the hall, with a green runner rodded in gold.
-  const [x0, z0, edge, z1] = STAIR, x1 = edge + 0.9, rise = HALL / 9, sz = (z0 + z1) / 2, rail = (x0 + edge) / 2;
-  k.stairs(X(x1 - run / 2), 0, X(sz), z1 - z0, 9, S('w'), STONE2, rise, run);
-  for (let n = 0; n < 9; n++) {
+  // The hall floor is the eighth tread. Leave a turning space by the door and
+  // keep every rise on its own half-metre navigation cell.
+  const [x0, z0, edge, z1] = STAIR, x1 = edge + 0.25, run = (x1 - x0) / 7, sz = (z0 + z1) / 2, rail = (x0 + edge) / 2;
+  k.stairs(X(x1 - run / 2), 0, X(sz), z1 - z0, 7, S('w'), STONE2, rise, run);
+  k.deco(0.1, rise, z1 - z0, STONE2, X(x0 - 0.05), HALL - rise, X(sz));
+  for (let n = 0; n < 7; n++) {
     const u = x1 - (n + 0.5) * run, h = (n + 1) * rise;
     k.deco(run, 0.03, 1.1, GREEN, X(u), h, X(sz)); k.deco(0.03, rise, 1.1, GREEN, X(u + run / 2 + 0.015), h - rise, X(sz));
     k.deco(0.05, 0.05, 1.24, GOLD, X(u + run / 2 + 0.04), h - rise, X(sz));
     // From the fourth step a balustrade you can see and shoot through, so the first steps are open to come at from the door.
     if (n >= 3) { k.barrier(run, 1, 0.1, X(u), h, X(z0 + 0.05)); k.deco(0.1, 0.9, 0.1, TRIM, X(u), h, X(z0 + 0.05)); }
   }
+  k.deco(0.03, rise, 1.1, GREEN, X(x0 + 0.015), HALL - rise, X(sz));
+  k.deco(0.05, 0.05, 1.24, GOLD, X(x0 + 0.04), HALL - rise, X(sz));
   // Its oak handrail slopes as the stair does, from a newel capped in gold.
   const nx = x1 - 3 * run, ny = 4 * rise + 0.95, slope = (HALL + 0.95 - ny) / (nx - x0 - 0.4), tilt = -s * Math.atan(slope), sloped = (l: number) => Math.hypot(l, l * slope);
   k.deco(sloped(nx - x0 - 0.4), 0.1, 0.12, OAK, X((x0 + 0.4 + nx) / 2), (ny + HALL + 0.95) / 2 - 0.05, X(z0 + 0.05), { rz: tilt });
-  k.off(0.44, ny + 0.1, 0.44, walls, X(nx + 0.2), 0, X(z0 - 0.08)); k.deco(0.54, 0.1, 0.54, TRIM, X(nx + 0.2), ny + 0.1, X(z0 - 0.08)); k.deco(0.24, 0.24, 0.24, GOLD, X(nx + 0.2), ny + 0.2, X(z0 - 0.08));
+  k.off(0.44, ny + 0.1, 0.44, walls, X(nx + 0.2), 0, X(z0 - 0.14)); k.deco(0.54, 0.1, 0.54, TRIM, X(nx + 0.2), ny + 0.1, X(z0 - 0.14)); k.deco(0.24, 0.24, 0.24, GOLD, X(nx + 0.2), ny + 0.2, X(z0 - 0.14));
   // Round the top, a parapet to fight from, newels capped in gold, and a lantern to light the way up.
   for (const v of [z0 - 0.125, z1 + 0.125]) { k.off(edge - x0, 0.95, 0.25, walls, X(rail), HALL, X(v)); k.deco(edge - x0, 0.08, 0.33, TRIM, X(rail), HALL + 0.95, X(v)); }
   k.off(0.25, 0.95, z1 - z0 + 0.5, walls, X(edge + 0.125), HALL, X(sz)); k.deco(0.33, 0.08, z1 - z0 + 0.5, TRIM, X(edge + 0.125), HALL + 0.95, X(sz));
   for (const v of [z0 - 0.125, z1 + 0.125]) { k.off(0.4, 1.25, 0.4, walls, X(x0 + 0.2), HALL, X(v)); k.deco(0.5, 0.1, 0.5, TRIM, X(x0 + 0.2), HALL + 1.25, X(v)); k.deco(0.22, 0.22, 0.22, GOLD, X(x0 + 0.2), HALL + 1.35, X(v)); }
-  k.lantern(X(x0 + 0.2), HALL + 1.85, X(z0 - 0.125), 4);
+  k.lantern(X(x0 + 0.2), HALL + 1.77, X(z0 - 0.125), 4);
   k.bracket(X(8.4), 3.1, X(z1 - 0.4), S('w'));
   // Beams under each floor, framing the stair's opening, and stout pillars holding up the hall.
   k.deco(0.36, 0.4, 10.8, OAK, X(3.2), STOREY - 0.4, 0);
@@ -206,7 +218,7 @@ function half(k: Kit, s: number, walls: string) {
   k.off(2.4, 0.95, 1, OAK, X(5.9), 0, X(-2.7));
   k.off(2, 1.9, 1.1, bell ? OAK : walls, X(7.2), 0, X(4.75));
   barrel(k, X(4.2), X(-4.7), 0); barrel(k, X(5.1), X(-4.85), 0);
-  k.lamp(X(5.4), STOREY - 0.25, 0, 7);
+  k.lamp(X(5.4), STOREY - 0.2, 0, 7);
   if (bell) guards(k); else kitchen(k, walls);
 
   // The great hall: a dais against the long wall with something on it under a hood, a table either side of the way in, and a chandelier over each.
@@ -222,6 +234,7 @@ function half(k: Kit, s: number, walls: string) {
 
 function chandelier(k: Kit, x: number, y: number, z: number) {
   k.deco(0.06, WALK - 0.35 - y, 0.06, IRON, x, y, z);
+  k.deco(1.6, 0.1, 0.08, IRON, x, y, z);
   for (const e of both) { k.deco(1.8, 0.1, 0.1, IRON, x, y, z + e * 0.85); k.deco(0.1, 0.1, 1.6, IRON, x + e * 0.85, y, z); }
   for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { k.deco(0.08, 0.22, 0.08, CLOTH, x + a * 0.85, y + 0.1, z + b * 0.85); k.deco(0.06, 0.1, 0.06, BLAZE, x + a * 0.85, y + 0.32, z + b * 0.85, lit); }
   k.lamps.push({ x, y: y + 0.4, z, i: 7 });
@@ -265,7 +278,7 @@ function kitchen(k: Kit, walls: string) {
   k.deco(1.2, 0.7, 0.06, INK, -7.2, 0.3, -4.17); k.deco(0.9, 0.4, 0.06, FLAME, -7.2, 0.35, -4.16, { glow: true, emit: 'embers' });
   k.deco(0.8, 0.5, 0.8, IRON, -7.4, 1.9, -4.75); k.deco(0.9, 0.08, 0.9, INK, -7.4, 2.4, -4.75);
   k.deco(1.4, STOREY - 2.6, 0.9, walls, -7.2, 2.6, -4.95);
-  k.deco(1.2, 0.08, 0.7, BOARD, -5.9, 0.95, 2.7);
+  k.deco(1.8, 0.08, 0.7, BOARD, -5.9, 0.95, 2.7);
   for (const [x, c] of [[-6.7, '#e8863c'], [-6.4, '#e8863c'], [-5.7, C.leaf3], [-5.2, '#c9ced6']] as const) k.deco(0.2, 0.14, 0.2, c, x, 1.03, 2.75);
   for (const x of [-7, -6, -5]) { k.deco(0.04, 0.6, 0.04, INK, x, STOREY - 0.6, 2.7); k.deco(0.3, 0.42, 0.24, x === -6 ? '#f2e6c4' : '#a85f3c', x, STOREY - 1.02, 2.7); }
   k.deco(3.6, 0.2, 0.2, OAK, -6, STOREY - 0.2, 2.7);
@@ -312,7 +325,7 @@ piece('Landmarks', 'ground', 'Great keep', { walls: colour(STONE) }, (k, v) => {
   // Floors over the undercroft and the hall, each with the way up through it.
   const towers = [flip(TOWER, 1), flip(TOWER, -1)].flatMap(t => cut(t, [BODY]));
   const floor = (y: number, holes: Rect[], c: string) => { for (const r of [BODY, ...towers]) k.slab(r, y, c, holes, 0.35); };
-  floor(HALL, both.flatMap(s => [flip([6.8, -8.2, 11.2, -6.8], s), flip(STAIR, s)]), FLOOR);
+  floor(HALL, both.flatMap(s => [flip([8.2, -8.2, 11.2, -6.8], s), flip(STAIR, s)]), FLOOR);
   floor(WALK, both.map(s => flip([9.2, -5, 10.4, -3.8], s)), STONE2);
   // Flagstones in the undercroft, open over the stairwell down to the cellars, and the rug down the hall.
   const inside: Rect = [-8.4, -5.4, 8.4, 5.4];
@@ -332,12 +345,13 @@ piece('Landmarks', 'ground', 'Castle well', {}, k => {
   k.barrier(1.5, 2.4, 1.5, 0, 0, 0);
   for (let i = 0; i < 8; i++) {
     const a = Math.PI * i / 4, c = Math.cos(a), s = Math.sin(a);
-    k.deco(0.34, 0.9, 0.9, i % 2 ? STONE : STONE2, c * 0.94, 0, s * 0.94, { ry: -a });
-    k.deco(0.44, 0.12, 0.95, TRIM, c * 0.96, 0.9, s * 0.96, { ry: -a });
+    k.deco(0.34, i % 2 ? 0.9 : 0.92, 0.94, i % 2 ? STONE : STONE2, c * 0.94, 0, s * 0.94, { ry: -a });
+    k.deco(0.44, 0.12, 0.99, TRIM, c * 0.96, 0.9, s * 0.96, { ry: -a });
   }
   k.deco(1.45, 0.04, 1.45, '#4fc3d6', 0, 0.62, 0); k.deco(1.45, 0.04, 1.45, '#4fc3d6', 0, 0.62, 0, { ry: Math.PI / 4 }); k.deco(0.3, 0.02, 0.12, '#c8f6ff', 0.2, 0.66, -0.2);
   for (const e of both) k.off(0.2, 1.6, 0.2, OAK, e * 0.95, 1, 0);
-  k.deco(1.7, 0.2, 0.2, BOARD, 0, 1.7, 0); k.deco(0.06, 0.34, 0.06, IRON, 1.12, 1.6, 0); k.deco(0.06, 0.06, 0.24, IRON, 1.12, 1.56, 0.12);
+  k.deco(1.7, 0.2, 0.2, BOARD, 0, 1.7, 0); k.deco(0.3, 0.08, 0.08, IRON, 0.98, 1.76, 0);
+  k.deco(0.06, 0.34, 0.06, IRON, 1.12, 1.6, 0); k.deco(0.06, 0.06, 0.24, IRON, 1.12, 1.56, 0.12);
   k.off(2.7, 0.18, 2, GREEN, 0, 2.6, 0); k.off(2.7, 0.2, 1.3, '#3d7f55', 0, 2.78, 0); k.off(2.7, 0.2, 0.6, GREEN, 0, 2.98, 0);
   for (const e of both) k.deco(2.8, 0.08, 0.08, GOLD, 0, 2.58, e * 1.02);
   k.deco(0.18, 0.3, 0.18, GOLD, 0, 3.18, 0);

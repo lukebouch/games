@@ -6,6 +6,16 @@ import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
 
+/** The view test is centred on the pivot. A waterfall hangs far below its lip, and a bird circles far from its axis. */
+export function sweepRadius(mesh: Mesh, m: Motion) {
+  const g = mesh.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const sphere = g.boundingSphere!;
+  const lift = m.kind === 'rock' && m.axis === 'lift' ? Math.abs(m.swing)
+    : m.kind === 'carousel' ? Math.abs(m.bob) * 0.46 : m.kind === 'boat' ? 0.17 : 0;
+  return sphere.center.length() + sphere.radius + lift;
+}
+
 /** Geometry is baked in world coordinates. Centre it once so the whole model turns about its hub. */
 export function animate(mesh: Mesh, m: Motion) {
   const { x, y, z, yaw } = m, phase = x * 0.13 + z * 0.21;
@@ -240,7 +250,10 @@ export class Outdoors {
       if (Math.hypot(x - eye.x, z - eye.z) > 65) continue;
       for (let i = 0; i < 48; i++) {
         const a = i * Math.PI / 4, u = (t * 0.78 + i / 48) % 1, radius = 0.2 + 4.5 * u;
-        r.reset().box(0.17, 0.26, 0.17, i % 2 ? '#aafaff' : '#55dfff', x + radius * Math.cos(a), b.y1 + u * (9 - 14 * u), z + radius * Math.sin(a));
+        const px = x + radius * Math.cos(a), py = b.y1 + u * (9 - 14 * u), pz = z + radius * Math.sin(a);
+        // Walking through the spray shouldn't let a single drop fill the view.
+        const size = Math.min(1, (Math.hypot(px - eye.x, py - eye.y, pz - eye.z) - 0.5) / 2.5);
+        if (size > 0) r.reset().box(0.17 * size, 0.26 * size, 0.17 * size, i % 2 ? '#aafaff' : '#55dfff', px, py, pz);
       }
     }
     for (const b of this.plumes) {

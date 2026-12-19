@@ -55,18 +55,28 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
   const at = (i: number) => points[(i + n) % n];
   const edge = (i: number, s: number, y = 0) => side(at(i), at(i - 1), at(i + 1), s, y);
   const width = coaster ? 1.15 : 0.82;
+  // Shift two piers along the track to clear the boarding gate and the north terrace stairs.
+  const piers = new Set<number>();
+  for (let i = 0; i <= n - 5; i += coaster ? 9 : 7) {
+    if (coaster && i === 0) piers.add(4);
+    else if (coaster && i === 72) piers.add(74);
+    else piers.add(i);
+  }
   for (let i = 0; i < n; i++) {
     const [x, y, z] = at(i);
     const speed = coaster ? Math.sqrt(70 + 15 * Math.max(0, 42 - y)) : 10;
     times.push(times[i] + step / speed);
-    for (const s of [-width, width]) beam(k, edge(i, s), edge(i + 1, s), 0.23, 0.26, coaster ? cherry : navy);
+    // The outer edge of the wide bed needs 20 cm of overlap in the tightest turns.
+    // Nest alternating lengths at each joint so their top and bottom faces don't shimmer.
+    const joint = i % 2 ? 0.02 : 0;
+    for (const s of [-width, width]) beam(k, edge(i, s), edge(i + 1, s), 0.23 + joint, 0.26 + joint, coaster ? cherry : navy);
     beam(k, edge(i, -width - 0.33, -0.22), edge(i, width + 0.33, -0.22), 0.34, 0.22, coaster ? gold : '#a85539');
-    beam(k, edge(i, 0, -0.55), edge(i + 1, 0, -0.55), coaster ? 0.6 : 2.5, 0.56, coaster ? cherry : '#408690', false, 0.16);
+    beam(k, edge(i, 0, -0.55), edge(i + 1, 0, -0.55), (coaster ? 0.6 : 2.5) + joint, 0.56 + joint, coaster ? cherry : '#408690', false, 0.23);
     if (coaster) beam(k, edge(i, 0, -0.86), edge(i + 1, 0, -0.86), 0.65, 0.29, cherry, true);
     if (i % 2 === 0) k.deco(0.42, 0.45, 0.42, gold, x, y - 1.18, z, glow);
-    if (i % (coaster ? 9 : 7) || i > n - 5) continue;
+    if (!piers.has(i)) continue;
     // Leave the pedestrian mine, the crossing track and the central subway ramp clear.
-    const mine = Math.abs(x + 59) < 13 && Math.abs(z + 56) < 3;
+    const mine = Math.abs(x + 59) < 16 && Math.abs(z + 56) < 3;
     const crossing = x < -81 && z > -42 && z < -36 && y > 20;
     const ramp = Math.abs(x) < 3 && z < -37 && z > -46;
     if (coaster && (mine || crossing || ramp)) continue;
@@ -84,19 +94,20 @@ function railway(k: Kit, keys: TrackPoint[], coaster: boolean) {
       const c = colours[(i * 2) % 8], engine = !coaster && !i, d = coaster ? 2.7 : 2.5;
       const box = (w: number, h: number, depth: number, colour: string, a: number, b: number, v = 0, lit = false) =>
         k.deco(w, h, depth, colour, x + a, y + b, z + v, { glow: lit });
-      const l = coaster ? 3 : 5;
-      box(l, 0.35, d, navy, 0, 0.37);
+      const l = coaster ? 3 : 5, deck = 0.72;
+      // The body and chassis are flush. Meet at the deck without overlapping their side faces.
+      box(l, deck - 0.37, d, navy, 0, 0.37);
       for (const s of [-1, 1]) for (const t of [-1, 1]) box(0.68, 0.6, 0.28, engine ? cherry : navy, s * l * 0.31, 0.1, t * width);
       if (engine) {
-        box(3, 1.45, 1.8, cherry, 0.95, 0.72);
-        box(2.1, 1.95, 2.5, mint, -1.45, 0.7);
+        box(2.85, 1.45, 1.8, cherry, 1.025, deck);
+        box(2.1, 2.65 - deck, 2.5, mint, -1.45, deck);
         box(2.6, 0.3, 3, cherry, -1.45, 2.65);
         box(0.63, 0.84, 0.63, navy, 1.5, 2.17);
         box(0.95, 0.4, 0.95, gold, 1.5, 3);
         box(0.16, 0.62, 0.62, ivory, 2.5, 1.3, 0, true);
         for (const s of [-1, 1]) box(1.22, 0.94, 0.1, '#a4f4ff', -1.45, 1.46, s * 1.25);
       } else {
-        box(l, 0.7, d, c, 0, 0.7);
+        box(l, 1.4 - deck, d, c, 0, deck);
         box(l + 0.05, 0.13, d + 0.06, gold, 0, 1.24, 0, true);
         for (const s of [-1, 1]) {
           box(0.46, 0.75, d * 0.35, navy, -l * 0.32, 1.4, s * d * 0.23);
@@ -143,7 +154,8 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
         const z = s * 2.3;
         beam(k, point(i, 2, z), point(i, r, z), 0.32, 0.38, ivory);
         beam(k, point(i, 7, z), point(i + 1, r - 3, z), 0.18, 0.18, c);
-        beam(k, point(i, r, z), point(i + 1, r, z), 0.62, 0.68, c, true);
+        // Alternate the rim depth so adjacent colours overlap cleanly at the joints.
+        beam(k, point(i, r, z), point(i + 1, r, z), i % 2 ? 0.62 : 0.68, 0.68, c, true);
         beam(k, point(i, r - 3, z), point(i + 1, r - 3, z), 0.43, 0.43, ivory);
         beam(k, point(i, r, z), point(i + 1, r - 3, z), 0.26, 0.26, gold);
         for (const radius of [8, 13, 18, 25]) {
@@ -162,7 +174,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
     k.moving({ kind: 'gondola', x, y: h, z: 0, yaw: 0, r, angle, lit: true }, () => {
       k.deco(0.35, 0.78, 0.35, navy, x, h - 0.78, 0);
       k.deco(3.8, 0.5, 3.7, c, x, h - 1.1, 0);
-      k.deco(3.4, 1.4, 3.3, '#66cdea', x, h - 2.5, 0);
+      k.deco(3.4, 1.35, 3.3, '#66cdea', x, h - 2.45, 0);
       for (const s of [-1, 1]) for (const t of [-1, 1]) k.deco(0.23, 1.42, 0.23, ivory, x + 1.65 * s, h - 2.5, 1.6 * t);
       k.deco(3.65, 1.35, 3.5, c, x, h - 3.8, 0);
       k.deco(3.72, 0.17, 3.58, gold, x, h - 2.73, 0, glow);
@@ -184,7 +196,9 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
         box(0.13, 5.4, 0.13, gold, 7.5, 2.4);
         box(4.1, 1, 1.1, cherry, 9.55, 7.6);
         for (const dx of [-1.4, 0, 1.4]) box(0.31, 0.32, 0.3, gold, 10.14, 7.95, dx, true);
-        for (let j = 0; j < 7; j++) box(4 - j * 0.51, 0.85, 1.9, c, 9.25 - j * 1.32, 8.45 + j * 0.69);
+        // The cream panels overlap the red ones on both faces of the rotating canopy.
+        const trim = i % 2 ? 0 : 0.035;
+        for (let j = 0; j < 7; j++) box(4 - j * 0.51, 0.85 + 2 * trim, 1.9, c, 9.25 - j * 1.32, 8.45 + j * 0.69 - trim);
       } else if ((i % 2 ? -1 : 1) === bob) {
         const coat = [ivory, '#a15135', '#f4bc70', '#5e426b'][i % 4];
         box(2, 0.86, 0.8, coat, 7.5, 3.75);
@@ -207,14 +221,23 @@ piece('Landmarks', 'ground', 'Carousel', {}, k => {
 
 // A bank of flumes coils around a splash pool. The last drop is a curtain of water into the pool.
 piece('Landmarks', 'ground', 'Rainbow falls', {}, k => {
-  const { points } = curve([[-18, 27, -12], [0, 25, -12], [14, 22, -10], [20, 18, 1], [15, 15, 12], [2, 12, 16], [-10, 9, 16], [-17, 7, 10], [-14, 5.5, 2], [-8, 4.8, 0], [0, 4.5, 0]], 1.35, false);
+  // Keep the radius of the last bend above 6.8 m so the inner lane never folds back on itself.
+  const keys: TrackPoint[] = [[-18, 27, -12], [0, 25, -12], [14, 22, -10], [20, 18, 1], [15, 15, 12], [4, 12, 18], [-4.5, 10.5, 18]];
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI * i / 8;
+    keys.push([-8 - 9 * Math.sin(a), 9.5 - 4.7 * i / 8, 9 + 9 * Math.cos(a)]);
+  }
+  keys.push([-4.5, 4.65, 0], [0, 4.5, 0]);
+  const { points } = curve(keys, 1.35, false);
   const edge = (i: number, s: number, h = 0) => side(points[i], points[Math.max(0, i - 1)], points[Math.min(i + 1, points.length - 1)], s, h);
+  // Piers and the launch platform straddle steps in the lazy river bed.
+  const bed = -1.25;
   const rainbow = ['#fa395c', '#ff8322', '#ffda1c', '#72dd39', '#00c9e3', '#8744ee'];
   for (let i = 0; i < points.length - 1; i++) {
     const strip = (at: number, lift: number, w: number, h: number, c: string, lit = false) =>
       beam(k, edge(i, at, lift), edge(i + 1, at, lift), w, h, c, lit, 0.31);
     for (const [lane, colour] of rainbow.entries()) {
-      strip(lane * 2.2 - 5.5, 0, 2.24, 0.65, colour);
+      strip(lane * 2.2 - 5.5, 0, 2.2, 0.65, colour);
       strip(lane * 2.2 - 6.6, 0.46, 0.4, 1.05, colour);
       strip(lane * 2.2 - 6.6, 1.01, 0.24, 0.11, colour, true);
     }
@@ -226,18 +249,17 @@ piece('Landmarks', 'ground', 'Rainbow falls', {}, k => {
         // Cantilever the first span over the returning flumes below.
         if (i === 4 && s === 1) continue;
         const [x, y, z] = edge(i, s * 4);
-        const floor = k.surface(x, z);
-        k.off(0.9, y - 0.72 - floor, 0.9, '#177ba5', x, floor, z);
+        k.off(0.9, y - 0.72 - bed, 0.9, '#177ba5', x, bed, z);
         k.deco(0.66, 0.66, 0.66, '#60f6ff', ...edge(i, s * 7, -1), glow);
       }
     }
   }
   for (const s of [-1, 1]) for (const t of [-1, 1]) {
     const x = -22 + s * 3.25, z = -12 + t * 6.5;
-    k.off(1.25, 32, 1.25, ivory, x, 0, z);
+    k.off(1.25, 28.8, 1.25, ivory, x, 3.2, z);
     for (let y = 6; y < 26; y += 5) beam(k, [x, y, z], [x - s * 6.5, y + 5, z], 0.55, 0.55, '#168eaa');
   }
-  k.off(8.7, 3.2, 15.3, '#1478a3', -22, 0, -12);
+  k.off(8.7, 3.2 - bed, 15.3, '#1478a3', -22, bed, -12);
   for (let i = 1; i <= 5; i++) {
     k.off(8.7, 0.5, 15.3, '#1478a3', -22, 1.5 + i * 5, -12);
     k.deco(8.8, 0.13, 15.4, rainbow[i], -22, 1.7 + i * 5, -12, glow);
@@ -245,7 +267,7 @@ piece('Landmarks', 'ground', 'Rainbow falls', {}, k => {
   for (let j = 0; j < 5; j++) k.deco(11 - j * 2, 0.75, 18 - j * 1.6, j % 2 ? ivory : cherry, -22, 31.7 + j * 0.75, -12);
   for (let j = 0; j < 6; j++) {
     const z = -5.5 + j * 2.2;
-    k.off(0.72, 5.7, 1.95, j % 2 ? '#50deed' : '#a3fbff', 0, -1.2, z);
+    k.off(0.72, 4.5 - bed, 1.95, j % 2 ? '#50deed' : '#a3fbff', 0, bed, z);
     k.deco(2.5, 0.65, 2.25, ivory, 0.5, -0.5, z);
   }
 });

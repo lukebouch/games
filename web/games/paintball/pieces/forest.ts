@@ -12,7 +12,7 @@ piece('Connectors', 'both', 'Ranger cabin', { roof: colour(RED) }, (k, v) => {
   hatch(k, hole);
   k.ladder(-1, 0, -3, 0, 'e');
   for (const z of [-1.1, 1.1]) k.off(2.2, 0.6, 0.16, TIMBER, 0, 0, z);
-  k.lamp(0, 2.72, 0, 5);
+  k.lamp(0, 2.8, 0, 5);
 });
 
 /** A walk between the trees runs through the lower deck. The cabin above looks over the fort. */
@@ -29,8 +29,10 @@ piece('Landmarks', 'ground', 'Fire lookout', {}, k => {
   k.box(6, 0.3, 5, C.wood, 0, 7.2, 0);
   k.ladder(0, -2.5, 4.3, 7.5, 'n');
   k.railing([-3, -2.5, 3, 2.5], 7.5, [['n', 0, 1.8]], 1, RED, 0.3);
+  // Carry the north railing's ladder opening through its cap.
+  k.deco(6.1, 0.12, 0.4, C.cream, 0, 8.5, 2.35);
   for (const s of [-1, 1]) {
-    k.deco(6.1, 0.12, 0.4, C.cream, 0, 8.5, s * 2.35);
+    k.deco(2.15, 0.12, 0.4, C.cream, s * 1.975, 8.5, -2.35);
     k.deco(0.4, 0.12, 4.3, C.cream, s * 2.85, 8.5, 0);
     for (const x of [-2.85, -1.25, 1.25, 2.85]) k.off(0.22, 1.85, 0.22, C.cream, x, 8.5, s * 2.35);
     k.hang(s * 1.8, 7.2, 0);
@@ -99,7 +101,7 @@ piece('Nature and rock', 'ground', 'Beaver', {}, k => {
 piece('Nature and rock', 'ground', 'Campfire', { bright: num(0, 0, 20, 1) }, (k, v) => {
   for (let i = 0; i < 10; i++) {
     const a = Math.PI * i / 5;
-    k.deco(0.4, 0.22, 0.38, i % 2 ? C.stone : C.stone2, Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, { ry: -a });
+    k.deco(0.4, 0.22, 0.33, i % 2 ? C.stone : C.stone2, Math.cos(a) * 0.72, 0, Math.sin(a) * 0.72, { ry: -a });
   }
   for (const s of [-1, 1]) k.deco(1.3, 0.16, 0.2, '#673c2c', 0, 0.05, 0, { ry: s * 0.75 });
   for (const [x, z, h] of [[-0.27, 0, 0.46], [0.24, -0.09, 0.55], [0, 0.12, 0.75]]) {

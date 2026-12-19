@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bake, rgb, sunny } from './bake.ts';
-import { C, Kit } from './kit.ts';
+import { C, Kit, spin } from './kit.ts';
 import { countryOf, vistaOf } from './land.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
@@ -61,8 +61,8 @@ test('a wall shades opposite sides at sunrise and sunset', () => {
     assert.ok(sunny(w, -east * 5, 1, 0));
   }
 });
-function bakedColours(k: Kit) {
-  const { pos, nor, col } = run(bake(k.done()));
+function bakedColours(k: Kit, textured = false) {
+  const { pos, nor, col } = run(bake(k.done(), textured));
   // Look inside the quads, away from the tiny lap along their edges.
   return function (x: number, y: number, z: number, axis: number) {
     const out = [];
@@ -89,6 +89,48 @@ test('a flush trim and the wall behind it draw just one surface, including over 
   assert.deepEqual(colours(1.23, 1.37, 0, 2), [[65535, 0, 0]]);
   assert.deepEqual(colours(-1.33, 2, -0.43, 1), [[0, 0, 65535]]);
   assert.deepEqual(colours(-1.33, 1.81, 0, 2), [[0, 0, 65535]]);
+});
+test('a trunk stays solid between rings of bark, even with distant details turned off', () => {
+  const k = new Kit({ name: 't', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.box(1, 7, 1, '#f00', 0, 0, 0);
+  for (let y = 0.1; y < 7; y += 0.85) k.deco(1.06, 0.18, 1.06, '#0f0', 0, y, 0);
+  const colours = bakedColours(k, true);
+  for (const y of [0.6, 3.3, 4.2, 5.9, 6.7]) assert.deepEqual(colours(0.1, y, 0.5, 2), [[65535, 0, 0]], 'trunk at ' + y);
+});
+test('three solid bands leave the post visible between them', () => {
+  const k = new Kit({ name: 'post', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.box(1, 0.8, 1, '#f00', 0, 0, 0);
+  for (const y of [0, 0.36, 0.72]) k.box(1.06, 0.08, 1.06, '#0f0', 0, y, 0);
+  const colours = bakedColours(k, true);
+  for (const y of [0.2, 0.6]) assert.deepEqual(colours(0.1, y, 0.5, 2), [[65535, 0, 0]]);
+});
+test('culling decorative trim at a distance cannot leave a hole in a wall', () => {
+  const k = new Kit({ name: 't', w: 20, d: 20 });
+  k.zone(6, 0, 6, 3, 3);
+  k.box(4, 2, 1, '#f00', 0, 0, -0.5);
+  k.deco(0.4, 1.4, 0.1, '#0f0', 0, 0, -0.05);
+  const colours = bakedColours(k, true);
+  assert.equal(colours(0.12, 1, 0, 2).length, 1);
+});
+test('turning a sloping branch with its tree preserves its corners and normals', () => {
+  const branch = (turn: number) => {
+    const k = new Kit({ name: 'tree', w: 20, d: 20 });
+    k.zone(6, 0, 6, 3, 3);
+    k.placed(0, 0, 0, turn, () => k.deco(2.6, 0.2, 0.2, '#f00', 1, 3, -0.6, { ry: 0.7, rz: 0.4 }));
+    const { pos, col, nor } = run(bake(k.done())), corners = [];
+    for (let p = 0, c = 0; p < pos.length; p += 3, c += 4) {
+      if (col[c] !== 65535 || col[c + 1] || col[c + 2]) continue;
+      const [x, z] = spin(pos[p], pos[p + 2], 4 - turn);
+      const [nx, nz] = spin(nor[c], nor[c + 2], 4 - turn);
+      corners.push([x, pos[p + 1], z, nx, nor[c + 1], nz].map(v => Math.round(v * 1000)).join());
+    }
+    return corners.sort();
+  };
+  const unturned = branch(0);
+  assert.equal(unturned.length, 24);
+  for (const turn of [1, 2, 3]) assert.deepEqual(branch(turn), unturned);
 });
 test('surroundings change nothing that is played on', () => {
   const [a, b] = [undefined, valley].map(s => buildLevel(bare(s)));

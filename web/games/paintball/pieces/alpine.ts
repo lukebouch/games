@@ -41,7 +41,10 @@ function skin(k: Kit, ax: Axis, v: number, out: number, a: number, b: number, y0
 /** What a face keeps clear for each opening, `y` up the wall: the opening and the trim round it. */
 const clear = (ops: Opening[], y = 0, by = 0.12): Rect[] => ops.map(([at, w, lo, hi]) => [at - w / 2 - by, y + lo - (lo ? by + 0.04 : 0), at + w / 2 + by, y + hi + by]);
 /** Eight sides, near enough round, on a face that looks south. x, y is its middle. */
-function disc(k: Kit, x: number, y: number, z: number, r: number, t: number, c: string, f: Flags = {}) { for (let i = 0; i < 4; i++) k.deco(2 * r, 0.83 * r, t, c, x, y - 0.415 * r, z, { rz: i * Math.PI / 4, ...f }); }
+function disc(k: Kit, x: number, y: number, z: number, r: number, t: number, c: string, f: Flags = {}) {
+  // Turn all four bars for consistent shading and step their faces apart by a millimetre.
+  for (let i = 1; i <= 4; i++) k.deco(2 * r, 0.83 * r, t + i * 0.002, c, x, y - 0.415 * r, z, { rz: i * Math.PI / 4, ...f });
+}
 /** A round thing lying flat, eight-sided, its bottom at y. */
 const round = (k: Kit, x: number, y: number, z: number, r: number, h: number, c: string, f: Flags = {}) => { k.deco(2 * r * 0.83, h, 2 * r * 0.83, c, x, y, z, f); k.deco(2 * r * 0.83, h, 2 * r * 0.83, c, x, y, z, { ...f, ry: Math.PI / 4 }); };
 /** A trough of geraniums, its bottom at y, `l` long across x on a face that looks south. */
@@ -67,7 +70,7 @@ function churn(k: Kit, x: number, y: number, z: number, off = false) {
   (off ? k.off : k.deco).call(k, 0.44, 0.62, 0.44, STEEL, x, y, z);
   k.deco(0.48, 0.06, 0.48, '#aeb6c1', x, y + 0.08, z); k.deco(0.48, 0.06, 0.48, '#aeb6c1', x, y + 0.5, z);
   k.deco(0.32, 0.12, 0.32, STEEL, x, y + 0.62, z); k.deco(0.22, 0.16, 0.22, STEEL, x, y + 0.74, z); k.deco(0.3, 0.06, 0.3, '#aeb6c1', x, y + 0.9, z);
-  for (const s of both) k.deco(0.05, 0.1, 0.12, IRON, x + s * 0.2, y + 0.7, z);
+  for (const s of both) k.deco(0.07, 0.1, 0.12, IRON, x + s * 0.19, y + 0.7, z);
 }
 /** A carved bear standing on its hind legs, looking south, its feet at y. About 1.3 m. */
 function bear(k: Kit, x: number, y: number, z: number, s = 1) {
@@ -79,7 +82,7 @@ function bear(k: Kit, x: number, y: number, z: number, s = 1) {
   p(0.34, 0.3, 0.3, FUR, 0, 0.92, 0.02); p(0.16, 0.12, 0.12, '#9a6a42', 0, 0.98, 0.2); p(0.07, 0.05, 0.05, INK, 0, 1.06, 0.26);
   for (const e of both) { p(0.09, 0.09, 0.06, FUR, e * 0.12, 1.2, 0.02); p(0.04, 0.04, 0.02, INK, e * 0.07, 1.1, 0.17); }
   // It holds a fish, as carved bears do.
-  p(0.36, 0.1, 0.06, '#8fb6c8', 0, 0.7, 0.26, { rz: 0.3 }); p(0.08, 0.14, 0.06, '#8fb6c8', 0.19, 0.76, 0.26);
+  p(0.5, 0.1, 0.08, '#8fb6c8', 0, 0.7, 0.21, { rz: 0.3 }); p(0.08, 0.14, 0.08, '#8fb6c8', 0.25, 0.79, 0.21);
 }
 /** A saw horse along x, its feet at y. */
 function sawHorse(k: Kit, x: number, y: number, z: number) {
@@ -93,7 +96,7 @@ function planks(k: Kit, x: number, y: number, z: number, l = 2.2) {
 /** A cowbell on its strap, hanging from y against a wall along `ax`. */
 function cowbell(k: Kit, x: number, y: number, z: number, s = 1, ax: Axis = 'x') {
   const a = ax === 'x', box = (w: number, h: number, d: number, c: string, dy: number) => k.deco(a ? w : d, h, a ? d : w, c, x, y + dy, z);
-  box(0.06, 0.24 * s, 0.03, GERANIUM, -0.24 * s); box(0.2 * s, 0.24 * s, 0.14 * s, BRASS, -0.5 * s); box(0.24 * s, 0.05, 0.18 * s, '#b8862e', -0.52 * s);
+  box(0.06, 0.26 * s, 0.03, GERANIUM, -0.26 * s); box(0.2 * s, 0.24 * s, 0.14 * s, BRASS, -0.5 * s); box(0.24 * s, 0.05, 0.18 * s, '#b8862e', -0.52 * s);
 }
 
 // ---- Buildings
@@ -119,7 +122,7 @@ piece('Buildings', 'ground', 'Chalet', {
       if (!clear(ground[sideZ]).some(([a, lo, b, hi]) => u + 0.4 > a && u - 0.4 < b && y + 0.3 > lo && y < hi)) k.deco(0.7, 0.3, 0.04, STONE2, u, y, s * (hz + 0.08));
       if (Math.abs(u) < hz - 0.5 && !clear(ground[sideX]).some(([a, lo, b, hi]) => u + 0.4 > a && u - 0.4 < b && y + 0.3 > lo && y < hi)) k.deco(0.04, 0.3, 0.7, STONE2, s * (hx + 0.08), y, u);
     }
-    k.deco(W + 0.2, 0.1, 0.1, STONE2, 0, stone - 0.05, s * (hz + 0.05)); k.deco(0.1, 0.1, D + 0.2, STONE2, s * (hx + 0.05), stone - 0.05, 0);
+    skin(k, 'x', s * hz, s, -hx - 0.1, hx + 0.1, stone - 0.05, stone + 0.05, STONE2, clear(ground[sideZ]), 0.1); k.deco(0.1, 0.1, D + 0.2, STONE2, s * (hx + 0.05), stone - 0.05, 0);
     for (let y = stone + 0.55; y < H - 0.1; y += 0.6) {
       const holes = (side: 'n' | 's' | 'e' | 'w') => [...clear(ground[side], 0, 0.1), ...(two ? clear(up[side], 3, 0.1) : [])];
       skin(k, 'x', s * hz, s, -hx - 0.2, hx + 0.2, y, y + 0.05, LARCH2, holes(sideZ), 0.04);
@@ -132,7 +135,7 @@ piece('Buildings', 'ground', 'Chalet', {
   // Lit blinds at the heads of the front windows, so by night the house is at home.
   for (const [at, w, lo, hi] of ground.s) if (lo) k.deco(w - 0.04, 0.26, 0.06, LIT, at, hi - 0.27, hz - 0.43, glow);
   if (two) for (const [at, w, lo, hi] of up.s) if (lo) k.deco(w - 0.04, 0.26, 0.06, LIT, at, 3 + hi - 0.27, hz - 0.43, glow);
-  for (let f = 0; f < fl; f++) k.lamp(0.6, f * 3 + 2.7, 0.4, 5);
+  for (let f = 0; f < fl; f++) k.lamp(0.6, f * 3 + (f === fl - 1 ? 2.75 : 2.6), 0.4, 5);
   k.deco(W - 0.8, 0.05, D - 0.8, PLASTER, 0, H - 0.05, 0);
   // The balcony across the front, upstairs; on one storey, flower boxes under the windows instead.
   const front = hz + (two ? 1.5 : 0.4);
@@ -144,13 +147,13 @@ piece('Buildings', 'ground', 'Chalet', {
     for (let x = -3.75; x <= 3.76; x += 0.75) k.deco(0.18, 0.18, 0.02, LARCH2, x, 3.36, hz + 1.55, { rz: Math.PI / 4 });
     k.deco(W + 0.1, 0.1, 0.2, LARCH2, 0, 3.92, hz + 1.44);
     for (const x of [-3.2, 0, 3.2]) { geraniums(k, x, 3.97, hz + 1.5, 1.6); k.deco(0.16, 0.7, 0.16, LARCH2, x, 2.4, hz + 0.5, { rx: -0.8 }); }
-  } else for (const [at, w, lo] of ground.s) if (lo) geraniums(k, at, lo - 0.3, hz + 0.24, w);
-  for (const [at, w, lo] of up.e) if (two && lo) geraniums(k, hx + 0.24, 3 + lo - 0.3, at, w, 'z');
+  } else for (const [at, w, lo] of ground.s) if (lo) geraniums(k, at, lo - 0.3, hz + 0.17, w);
+  for (const [at, w, lo] of up.e) if (two && lo) geraniums(k, hx + 0.17, 3 + lo - 0.3, at, w, 'z');
   // The roof: wide and shallow, out over the balcony, with stones to hold it down in the wind.
   const ridge = gable(k, { ax: 'z', across: W + 2.4, y: H, n: 4, rise: 0.34, top: 2.6, ends: [-hz - 0.8, front + 0.3], walls: [-hz, hz], c: v.roof, face: v.walls });
   for (const [x, z, i] of [[-4.4, -2.5, 0], [-4.5, 1.5, 0], [4.3, -0.5, 0], [4.5, 3.6, 0], [-3.1, 4.2, 1], [3, -3, 1], [-1.6, -1, 2], [1.7, 2.4, 2]]) k.deco(0.5, 0.24, 0.42, i % 2 ? GRANITE : GRANITE3, x, H + (i + 1) * 0.34, z);
   // A sun in the gable, and the chimney.
-  disc(k, 0, H + 0.62, hz + 0.08, 0.32, 0.05, '#f3c93c');
+  disc(k, 0, H + 0.62, hz + 0.07, 0.32, 0.05, '#f3c93c');
   k.off(0.8, ridge - H + 0.9, 0.8, STONE, 2.4, H, -1.8); k.deco(1, 0.16, 1, STONE2, 2.4, ridge + 0.74, -1.8); k.deco(0.5, 0.04, 0.5, INK, 2.4, ridge + 0.9, -1.8, { emit: 'smoke' });
   // Cover in every look: a bench by the door, a woodpile along the west wall.
   k.off(1.8, 0.46, 0.5, LARCH2, 1.8, 0, hz + 0.35); k.deco(1.9, 0.08, 0.56, LARCH, 1.8, 0.42, hz + 0.35);
@@ -158,7 +161,7 @@ piece('Buildings', 'ground', 'Chalet', {
   for (let i = 0; i < 9; i++) k.deco(0.04, 0.26, 0.26, i % 3 ? '#e0b07a' : '#c99561', -hx - 0.87, 0.14 + (i % 3) * 0.42, -2.7 + Math.floor(i / 3) * 1.9 + (i % 2) * 0.5);
   k.deco(0.9, 0.12, 5.8, LARCH2, -hx - 0.45, 1.4, -0.4);
   // Inside: the tiled stove, a table and a bench; upstairs a bed.
-  k.off(1.1, 1.5, 1.1, '#3f8f6f', 3.3, 0, -2.8); k.deco(1.2, 0.14, 1.2, '#2f6f55', 3.3, 1.5, -2.8);
+  k.off(0.9, 1.5, 1.1, '#3f8f6f', 3.6, 0, -2.95); k.deco(0.98, 0.14, 1.2, '#2f6f55', 3.6, 1.5, -2.95);
   k.off(1.6, 0.8, 1, LARCH2, 1.2, 0, 0.2); k.deco(1.7, 0.08, 1.1, LARCH, 1.2, 0.78, 0.2); k.deco(1.4, 0.02, 0.8, '#e05555', 1.2, 0.86, 0.2);
   if (two) { k.off(1.3, 0.5, 2.1, LARCH2, 3, 3, -2.6); k.deco(1.2, 0.14, 1.5, '#e05555', 3, 3.5, -2.3); k.deco(1, 0.16, 0.45, EDELWEISS, 3, 3.5, -3.3); }
   // Dressing, by look.
@@ -171,7 +174,7 @@ piece('Buildings', 'ground', 'Chalet', {
   } else if (v.look === 'dairy') {
     // Churns by the door, the herd's bells on a rack, and cheeses on a shelf under the eaves.
     churn(k, -3.75, 0, hz + 0.4); churn(k, -3.6, 0, hz + 0.95); churn(k, -1.05, 0, hz + 0.42);
-    k.deco(0.12, 0.12, 3.2, LARCH2, -hx - 0.12, 2.3, -0.4); for (const z of [-1.6, -0.8, 0, 0.8]) cowbell(k, -hx - 0.2, 2.3, z, z % 1.6 ? 1 : 1.3, 'z');
+    k.deco(0.2, 0.12, 3.2, LARCH2, -hx - 0.14, 2.3, -0.4); for (const z of [-1.6, -0.8, 0, 0.8]) cowbell(k, -hx - 0.2, 2.3, z, z % 1.6 ? 1 : 1.3, 'z');
     k.deco(0.3, 0.06, 3.6, LARCH2, hx + 0.2, H - 0.5, 0); for (const z of [-1.4, -0.7, 0, 0.7, 1.4]) { k.deco(0.32, 0.2, 0.32, CHEESE, hx + 0.2, H - 0.44, z); k.deco(0.32, 0.2, 0.32, CHEESE, hx + 0.2, H - 0.44, z, { ry: Math.PI / 4 }); }
     k.deco(1.2, 0.5, 0.05, EDELWEISS, -2.4, 2.45, hz + 0.08); k.deco(0.5, 0.26, 0.06, '#3b3530', -2.4, 2.57, hz + 0.1); k.deco(0.16, 0.16, 0.06, '#3b3530', -2.1, 2.72, hz + 0.1);
   } else {
@@ -198,7 +201,7 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
     const lit = Math.abs(x) < 4;
     k.deco(1.2, 1.5, 0.06, PLASTER, x, 4.15, hz + 0.02); k.deco(0.9, 1.2, 0.06, lit ? LIT : '#41526a', x, 4.3, hz + 0.05, lit ? glow : {});
     k.deco(0.06, 1.2, 0.07, PLASTER, x, 4.3, hz + 0.05); k.deco(1.4, 0.12, 0.2, STONE2, x, 4.1, hz + 0.08);
-    for (const e of both) k.deco(0.45, 1.3, 0.06, v.trim, x + e * 0.85, 4.25, hz + 0.06);
+    for (const e of both) k.deco(0.45, 1.3, 0.1, v.trim, x + e * 0.85, 4.25, hz + 0.04);
   }
   for (const x of [-5, 0, 5]) { k.deco(0.9, 1.2, 0.06, '#41526a', x, 4.3, -hz - 0.04); k.deco(1.1, 1.4, 0.04, PLASTER, x, 4.2, -hz - 0.02); }
   for (const e of both) { k.deco(0.06, 1.2, 0.9, '#41526a', e * (hx + 0.04), 4.3, 0); k.deco(0.04, 1.4, 1.1, PLASTER, e * (hx + 0.02), 4.2, 0); }
@@ -233,7 +236,7 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   for (const e of both) k.deco(0.12, 0.24, 0.06, '#6b3a1e', dx + 0.66, 0.18, dz + 0.04 + e * 0.2);
   k.deco(0.42, 0.14, 0.14, '#a0522d', dx - 0.6, 0.05, dz + 0.2, { ry: 0.4 }); k.deco(0.2, 0.18, 0.18, LARCH, dx + 0.6, 0.0, dz + 0.3); k.deco(0.22, 0.04, 0.2, BRASS, dx + 0.6, 0.08, dz + 0.3);
   // The name over the arcade.
-  k.deco(3.6, 1.1, 0.06, PLASTER, 0, 4.25, hz + 0.04); k.deco(3.8, 0.1, 0.1, STONE2, 0, 4.2, hz + 0.06); word(k, 'HOSPIZ', 0, 4.8, hz + 0.1, 0.13, '#6b3a1e');
+  k.deco(3.6, 1.1, 0.08, PLASTER, 0, 4.25, hz + 0.03); k.deco(3.8, 0.1, 0.1, STONE2, 0, 4.2, hz + 0.06); word(k, 'HOSPIZ', 0, 4.8, hz + 0.1, 0.13, '#6b3a1e');
   // The tower over the east end: solid to 14 m, then open on all four sides.
   const tx = 5.6, F = 14, B = F + 1.75, T = F + 3.3;
   k.off(3.4, F - 6, 3.4, v.walls, tx, 6, 0);
@@ -243,7 +246,11 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   for (const i of both) for (const j of both) k.off(0.5, T - F, 0.5, v.walls, tx + i * 1.45, F, j * 1.45);
   k.off(4.2, 0.3, 4.2, v.roof, tx, T, 0);
   for (let i = 0; i < 6; i++) k.off(3.6 - i * 0.6, 0.6, 3.6 - i * 0.6, v.roof, tx, T + 0.3 + i * 0.6, 0);
-  k.deco(3.4, 0.16, 0.2, LARCH2, tx, B + 0.92, 0); k.hang(tx + 1, T, 1, 0.45);
+  // A timber across each pair of piers bears the crossbeam and its iron hanger.
+  for (const e of both) k.deco(0.24, 0.2, 2.9, LARCH2, tx + e * 1.45, B + 0.72, 0);
+  k.deco(3.2, 0.2, 0.24, LARCH2, tx, B + 0.92, 0);
+  k.deco(0.12, 0.42, 0.12, INK, tx, B + 0.5, 0);
+  k.hang(tx + 1, T, 1, 0.45);
   // What hangs in it is solid either way, so the two looks stop paint alike.
   k.off(0.9, 1, 0.9, chapel ? '#c9a13a' : HAY, tx, B - 0.5, 0, chapel ? { voice: 'bell' } : {});
   const peak = T + 0.3 + 6 * 0.6;
@@ -255,10 +262,10 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
     for (const e of both) { k.deco(0.18, 0.6, 0.05, INK, tx + e * 0.6, 10.8, 1.72); k.deco(0.05, 0.6, 0.18, INK, tx + 1.72, 10.8, e * 0.6); }
   } else {
     // Hay and washing hung up to dry, and a tall chimney out of the top.
-    k.deco(0.05, 0.4, 0.05, INK, tx, B + 0.5, 0); k.deco(1.1, 0.2, 1.1, HAY2, tx, B - 0.6, 0);
+    k.deco(1.1, 0.2, 1.1, HAY2, tx, B - 0.6, 0);
     for (const e of both) {
-      k.deco(3, 0.04, 0.04, INK, tx, B + 0.6, e * 1.1);
-      for (let i = 0; i < 4; i++) k.deco(0.4, 0.5 + i % 2 * 0.2, 0.04, [EDELWEISS, GERANIUM, '#3f63d8', EDELWEISS][i], tx - 1.05 + i * 0.7, B + 0.1 - i % 2 * 0.2, e * 1.1, { breeze: 0.5 });
+      k.deco(3, 0.04, 0.04, INK, tx, B + 0.6, e * 1.35);
+      for (let i = 0; i < 4; i++) k.deco(0.4, 0.5 + i % 2 * 0.2, 0.04, [EDELWEISS, GERANIUM, '#3f63d8', EDELWEISS][i], tx - 1.05 + i * 0.7, B + 0.1 - i % 2 * 0.2, e * 1.35, { breeze: 0.5 });
     }
     k.deco(0.7, 2.4, 0.7, STONE, tx, peak - 1, 0); k.deco(0.9, 0.2, 0.9, STONE2, tx, peak + 1.4, 0); k.deco(0.5, 0.04, 0.5, INK, tx, peak + 1.6, 0, { emit: 'smoke' });
     disc(k, tx, 11.6, 1.73, 0.6, 0.06, '#41526a'); k.deco(0.06, 1, 0.07, PLASTER, tx, 11.1, 1.77);
@@ -284,7 +291,7 @@ piece('Buildings', 'ground', 'Alp hut', {}, k => {
   gable(k, { ax: 'z', across: w + 1, y: H, n: 3, rise: 0.36, top: 1.4, ends: [-hz - 0.3, hz + 0.5], walls: [-hz, hz], c: WEATHERED, face: '#a08060' });
   k.deco(w - 1, 0.04, 2 * hz - 1, '#6e5640', mx, H - 0.04, 0);
   for (const [x, z, i] of [[-0.3 - 2.3, -1.6, 0], [-2.7, 1.2, 0], [1.4, -0.6, 0], [1.5, 2.2, 0], [-1.7, 0.3, 1], [0.3, -1.9, 1], [0.4, 1.6, 1]]) k.deco(0.42, 0.22, 0.38, i ? GRANITE : GRANITE3, x, H + (i + 1) * 0.36, z);
-  k.lamp(mx, H - 0.3, 0, 4);
+  k.lamp(mx, H - 0.24, 0, 4);
   k.off(1, 0.4, 2, LARCH2, x0 + 1.1, 0, -1); k.deco(0.9, 0.12, 1.9, HAY, x0 + 1.1, 0.4, -1); k.deco(0.8, 0.1, 0.5, '#b8433a', x0 + 1.1, 0.5, -1.6);
   // The lean-to: two posts, a roof of planks, and the cauldron over its fire.
   for (const z of [-2.2, 2.2]) k.off(0.2, 2.2, 0.2, LARCH2, 3.1, 0, z);
@@ -295,7 +302,7 @@ piece('Buildings', 'ground', 'Alp hut', {}, k => {
   k.off(1.3, 0.28, 1.3, GRANITE2, cx, 0, cz);
   k.deco(0.7, 0.2, 0.7, EMBER, cx, 0.24, cz, { glow: true, emit: 'embers' }); k.deco(0.3, 0.3, 0.3, '#ffcf3f', cx, 0.28, cz, glow);
   k.off(0.7, 0.75, 0.7, COPPER, cx, 0.48, cz); round(k, cx, 0.62, cz, 0.6, 0.5, COPPER); round(k, cx, 0.5, cz, 0.46, 0.12, '#a85f2a'); round(k, cx, 1.12, cz, 0.62, 0.1, '#a85f2a');
-  k.deco(0.8, 0.02, 0.8, EDELWEISS, cx, 1.2, cz, { emit: 'smoke' });
+  k.deco(0.8, 0.04, 0.8, EDELWEISS, cx, 1.2, cz, { emit: 'smoke' });
   k.deco(0.12, 1.9, 0.12, IRON, cx, 0, cz - 0.75); k.deco(0.08, 0.08, 0.8, IRON, cx, 1.85, cz - 0.4); k.deco(0.04, 0.6, 0.04, IRON, cx, 1.25, cz);
   k.deco(0.06, 1.1, 0.06, LARCH, cx + 0.3, 1.1, cz + 0.2, { rz: -0.5 });
   k.hang(2.6, 2.08, -1.4, 0.4);
@@ -329,7 +336,7 @@ piece('Buildings', 'ground', 'Hay barn', {}, k => {
   for (let i = 0; i < 7; i++) k.deco(0.3 + i % 3 * 0.1, 0.12, 0.3, i % 2 ? HAY : HAY2, -1.1 + i * 0.36, F + 0.8, h + 0.02 + i % 2 * 0.06, { rx: 0.4, breeze: 0.4 });
   for (const [x, z] of [[-1.5, 0.6], [1.6, 1.1], [0.4, 1.8]]) k.deco(0.6, 0.12, 0.5, HAY, x, F, z, { ry: x });
   // The hoist beam over the door, and a lantern inside it.
-  k.deco(0.2, 0.2, 1.4, LOG2, 0, top + 0.3, h + 0.2); k.deco(0.12, 0.3, 0.3, IRON, 0, top - 0.05, h + 0.75); k.deco(0.03, 1.2, 0.03, '#d8bf73', 0, top - 1.2, h + 0.75, { breeze: 0.4 });
+  k.deco(0.2, 0.2, 1.4, LOG2, 0, top + 0.3, h + 0.2); k.deco(0.12, 0.36, 0.3, IRON, 0, top - 0.05, h + 0.75); k.deco(0.03, 1.2, 0.03, '#d8bf73', 0, top - 1.2, h + 0.75, { breeze: 0.4 });
   k.hang(-1.4, top, 1.6, 0.5);
   k.ladder(h, 0, 0, F, 'e', LARCH);
 });
@@ -347,7 +354,7 @@ piece('Buildings', 'ground', 'Wayside chapel', { walls: colour('#f7f3e8'), roof:
   k.deco(W - 0.8, 0.04, D - 0.8, STONE2, 0, 0, 0);
   const ridge = gable(k, { ax: 'z', across: W + 0.8, y: H, n: 5, rise: 0.42, top: 0.6, ends: [-hz - 0.3, hz + 0.6], walls: [-hz, hz], c: v.roof, face: v.walls });
   k.deco(W - 0.8, 0.04, D - 0.8, '#5b7fc4', 0, H - 0.04, 0);
-  for (const [x, z] of [[-0.6, -1.2], [0.7, -0.2], [-0.3, 0.9]]) k.deco(0.08, 0.02, 0.08, '#f3c93c', x, H - 0.07, z);
+  for (const [x, z] of [[-0.6, -1.2], [0.7, -0.2], [-0.3, 0.9]]) k.deco(0.08, 0.02, 0.08, '#f3c93c', x, H - 0.06, z);
   // The spire over the doorway end: a little open belfry and a steep shingled point.
   const sz = hz - 0.6, b = ridge - 0.2;
   k.off(1.1, 0.5, 1.1, v.walls, 0, b, sz);
@@ -375,7 +382,7 @@ piece('Furniture', 'ground', 'Cellar shelves', { look: choice('cheese', 'cheese'
   for (const s of both) k.deco(0.1, 2.04, 0.62, LARCH2, s * 1.17, 0, 0);
   if (v.look === 'cheese') {
     for (const y of [0.16, 0.81, 1.46]) for (let i = 0; i < 4; i++) { const x = -0.84 + i * 0.56; cheese(k, x, y, 0.08, 0.25); if ((i + y * 10) % 3 < 1) cheese(k, x, y + 0.17, 0.08, 0.22); }
-    k.deco(0.5, 0.1, 0.12, EDELWEISS, 0.9, 1.95, 0.24); k.deco(0.12, 0.2, 0.04, INK, -0.9, 1.7, 0.3);
+    k.deco(0.5, 0.1, 0.12, EDELWEISS, 0.9, 1.95, 0.24); k.deco(0.12, 0.2, 0.04, INK, -0.9, 1.7, 0.22);
   } else {
     // A bear, a cow, a goat; bowls and spoons; chisels and a mallet.
     bear(k, -0.75, 1.46, 0.05, 0.4); bear(k, 0.75, 0.16, 0.05, 0.38);
@@ -397,7 +404,7 @@ piece('Cover and props', 'ground', 'Saw bench', {}, k => {
   // The blade, half sunk in the bench, cutting along the log.
   disc(k, 1.25, 0.9, 0.4, 0.62, 0.03, STEEL); disc(k, 1.25, 0.9, 0.42, 0.14, 0.03, IRON);
   for (let i = 0; i < 6; i++) k.deco(0.08, 0.08, 0.035, '#9aa3ad', 1.25 + Math.cos(i * 0.6) * 0.64, 0.86 + Math.sin(i * 0.6) * 0.64, 0.4, { rz: 0.785 });
-  k.deco(0.6, 0.3, 0.06, '#e0b07a', 1.7, 0.76, 0.3); for (let i = 0; i < 5; i++) k.deco(0.1, 0.04, 0.1, '#e8c79a', 1.4 + i * 0.25, 0.01, 0.6 + i % 2 * 0.2);
+  k.deco(0.6, 0.3, 0.06, '#e0b07a', 1.7, 0.76, 0.3); for (let i = 0; i < 5; i++) k.deco(0.1, 0.04, 0.1, '#e8c79a', 1.4 + i * 0.25, 0, 0.6 + i % 2 * 0.2);
 });
 /** Three milk churns standing together, about 1 m high. */
 piece('Cover and props', 'ground', 'Milk churns', {}, k => {

@@ -32,13 +32,19 @@ piece('Terrain and water', 'ground', 'Lagoon', { w: num(60, 16, 200, 2), d: num(
 });
 
 piece('Nature and rock', 'ground', 'Coconut palm', { h: num(6, 4, 10) }, (k, { h }) => {
-  k.off(0.68, h, 0.68, '#975332', 0, 0, 0);
+  k.footing(0.68, h, 0.68, '#975332');
   for (let y = 0.1; y < h; y += 0.85) k.deco(0.74, 0.18, 0.74, '#bd7842', 0, y, 0);
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4, c = ['#21915c', '#59ba48', '#308b47', '#80c742'][i % 4];
-    for (const [r, w, y, tilt] of [[0.8, 1, 0.3, -0.38], [2.2, 1.3, 0.44, 0.18], [3.5, 0.82, 0.13, 0.55]]) {
-      const scale = i % 2 ? 0.8 : 1;
-      k.deco(w, 0.36, 1.6 * scale, c, Math.sin(a) * r * scale, h + y - 0.18, Math.cos(a) * r * scale, { ry: a, rx: tilt * Math.cos(a), breeze: r / 4 });
+    // Pitch each length of the frond before turning it around the trunk, so
+    // all eight arch out from the crown and the diagonal leaves don't flicker.
+    const scale = i % 2 ? 0.8 : 1;
+    let radius = 0, height = 0;
+    for (const [r, y, w] of [[1.45, 0.62, 1], [2.9, 0.38, 1.3], [4.1, -0.44, 0.82]]) {
+      const run = (r - radius) * scale, rise = y - height, mid = (r + radius) * scale / 2;
+      k.deco(Math.hypot(run, rise) + 0.2, 0.36, w, c, Math.sin(a) * mid, h + (y + height) / 2 - 0.18, Math.cos(a) * mid,
+        { ry: a - Math.PI / 2, rz: Math.atan2(rise, run), breeze: (r + radius) / 8 });
+      radius = r; height = y;
     }
     if (i % 2) k.deco(0.47, 0.52, 0.47, '#723c28', Math.sin(a) * 0.55, h - 0.65, Math.cos(a) * 0.55);
   }
@@ -48,13 +54,16 @@ const timber = '#703834', oak = '#a45730', pitch = '#332336', ivory = '#fff0bc',
 piece('Cover and props', 'ground', 'Treasure chest', {}, k => {
   k.off(1.7, 0.85, 1, oak, 0, 0, 0);
   k.deco(1.78, 0.14, 1.06, pitch, 0, 0.72, 0);
-  k.deco(1.7, 0.92, 0.2, timber, 0, 0.8, -0.44, { rx: -0.24 });
+  k.deco(1.76, 0.92, 0.2, timber, 0, 0.8, -0.44, { rx: -0.24 });
   for (const s of [-1, 1]) {
     k.deco(0.15, 0.86, 1.04, GOLD, s * 0.58, 0, 0);
     k.deco(0.15, 0.96, 0.24, GOLD, s * 0.58, 0.78, -0.44, { rx: -0.24 });
   }
   k.deco(0.3, 0.3, 0.08, GOLD, 0, 0.53, 0.56);
-  for (let i = 0; i < 20; i++) k.deco(0.29, k.rnd(0.1, 0.35), 0.24, i % 3 ? '#ffc322' : '#fff179', k.rnd(-0.67, 0.67), 0.85, k.rnd(-0.18, 0.31), { ry: i });
+  for (let i = 0; i < 20; i++) {
+    const base = i % 3 ? 0.85 : 0.83;
+    k.deco(0.29, k.rnd(0.95, 1.2) - base, 0.24, i % 3 ? '#ffc322' : '#fff179', k.rnd(-0.67, 0.67), base, k.rnd(-0.18, 0.31), { ry: i });
+  }
 });
 
 /** A limestone arch. Its teeth frame a passage through the rock. */
@@ -63,8 +72,9 @@ piece('Landmarks', 'ground', 'Skull rock', {}, k => {
   for (const s of [-1, 1]) {
     k.off(4.5, 4.5, 6, shade, s * 4.25, 0, 0);
     k.off(2.5, 4, 6.6, bone, s * 3.25, 0, 0);
-    k.off(3.5, 4, 5, '#a47758', s * 7, 0, -0.6);
-    k.off(3, 0.6, 4.6, '#59a845', s * 7, 4, -0.6);
+    // Leave the full width of the bridge approaches clear beside the cheeks.
+    k.off(3.5, 4, 4.6, '#a47758', s * 7, 0, -0.8);
+    k.off(3, 0.6, 4.2, '#59a845', s * 7, 4, -0.8);
   }
   k.off(11, 5.8, 7, bone, 0, 3.8, 0);
   k.off(9, 1.3, 6, bone, 0, 9.6, 0);
@@ -77,7 +87,7 @@ piece('Landmarks', 'ground', 'Skull rock', {}, k => {
   }
   k.deco(1.25, 1, 0.2, pitch, 0, 4.6, 3.55);
   for (const x of [-1.5, -0.5, 0.5, 1.5]) k.off(0.83, 1, 0.7, ivory, x, 3.05, 3.15);
-  k.lamp(0, 3.58, 0, 6);
+  k.lamp(0, 3.6, 0, 6);
 });
 
 /** The skull is picked out on both sides of the main sail. */
@@ -85,8 +95,9 @@ function mainsail(k: Kit, z: number) {
   k.deco(15, 0.34, 0.34, timber, 0, 15, z + 0.4);
   k.deco(14, 8, 0.24, '#242137', 0, 7, z + 0.55);
   for (let i = 0; i < 14; i++) {
-    const drop = [0.6, 1, 0.3, 1.5, 1.1, 0.8, 0.5][i % 7];
-    k.deco(1, drop, 0.24, '#242137', i - 6.5, 7 - drop, z + 0.55, { breeze: 0.4 });
+    // Even the longest tatters clear a standing player on the way up to the stern.
+    const drop = [0.45, 0.7, 0.2, 0.9, 0.65, 0.5, 0.3][i % 7];
+    k.deco(1, drop + 0.08, 0.2, '#242137', i - 6.5, 7 - drop, z + 0.55, { breeze: 0.4 });
   }
   for (const side of [-1, 1]) {
     const at = z + 0.55 + side * 0.14;
@@ -120,7 +131,7 @@ piece('Landmarks', 'ground', 'Pirate wreck', {}, k => {
       k.post(s * 5.8, z, s < 0 ? 'w' : 'e', 4.9);
     }
     for (const z of [-11, -5, -2.5, 2.5, 5]) k.deco(0.1, 0.94, 1.1, pitch, s * 6, 1.65, z);
-    k.crate(s * 3.5, s * 5, 1.35, 3.8);
+    k.crate(s < 0 ? -4 : 3.5, s * 5, 1.35, 3.8);
     k.deco(0.12, 10.9, 0.12, C.cream, s * 2.9, 3.99, -5.5, { rz: s * 0.566 });
   }
   k.off(0.82, 13.45, 0.82, timber, 0, 3.8, -5.5);
@@ -145,7 +156,8 @@ piece('Landmarks', 'ground', 'Pirate wreck', {}, k => {
   k.deco(1.55, 0.2, 1.55, pitch, 0, 4.85, 12.5);
   k.deco(2.8, 0.17, 0.23, oak, 0, 4.64, 12.5);
   k.box(12, 1.5, 4, oak, 0, 3.8, -11);
-  k.stairs(0, 3.8, -7.5, 3, 3, 'n', C.wood);
+  // The two paths round the mainmast lead straight up to the quarterdeck.
+  for (const s of [-1, 1]) k.stairs(s * 1.9, 3.8, -7.5, 2.2, 3, 'n', C.wood);
   k.off(12, 1, 0.35, timber, 0, 5.3, -12.82);
   for (const s of [-1, 1]) k.post(s * 5.5, -12.8, 'n', 6.3);
 });

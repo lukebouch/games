@@ -24,7 +24,8 @@ function steps(k: Kit, a: number, b: number, z: number): [number, number, number
 }
 /** The lowest ground under a w by d footprint round the middle, down to 1.5 below it, for a piece to reach down to on a slope. Upstairs it stays on its floor. */
 function low(k: Kit, w: number, d: number) {
-  if (k.surface(0, 0) < -0.3) return -0.1;
+  // On a terrace the local origin and the placement can sample opposite sides of a step.
+  if (k.surface(0, 0) < -1) return -0.1;
   let y = 0;
   for (let x = -w / 2; x < w / 2 + 0.99; x++) for (let z = -d / 2; z < d / 2 + 0.99; z++) y = Math.min(y, k.surface(Math.min(x, w / 2 - 0.01), Math.min(z, d / 2 - 0.01)));
   return Math.max(-1.5, y) - 0.1;
@@ -44,10 +45,11 @@ piece('Walls and forts', 'ground', 'Drystone wall', { l: num(10, 2, 30), h: num(
   let n = 0;
   for (const [a, b, y] of runs) {
     const m = (a + b) / 2, ea = a === -l / 2 ? 0.08 : 0, eb = b === l / 2 ? 0.08 : 0;
-    // Sunk a little, so no light shows under it where the ground steps. Between the stones it shows as stones of its own.
-    k.off(b - a, h + 0.3, 0.7, GRIT, m, y - 0.3, 0);
+    // A fractional wall end can span a step along and another across the wall.
+    // Carry the footing down both, keeping the cope at its original height.
+    k.off(b - a, h + 1, 0.7, GRIT, m, y - 1, 0);
     // A footing of big stones, wider than the wall, which narrows course by course to its cope.
-    k.deco(b - a + ea + eb, 0.35, 0.88, FOOT, m + (eb - ea) / 2, y - 0.05, 0);
+    k.deco(b - a + ea + eb, 1.3, 0.88, FOOT, m + (eb - ea) / 2, y - 1, 0);
     // Each stone goes right through, so it shows on both faces, and they lie in a checker so the core shows between them. At the wall's ends they wrap round.
     for (let u = a, i = 0; u < b - 0.05; i++) {
       const v = Math.min(b, u + 0.45 + hash(n, 1, seed) * 0.75), e = b - v < 0.3 ? b : v;
@@ -55,7 +57,9 @@ piece('Walls and forts', 'ground', 'Drystone wall', { l: num(10, 2, 30), h: num(
         // The bed of each stone, and the top, wander a little from the course line.
         const r = hash(n, 2, seed), d = 0.82 - c * 0.08 / (courses - 1), x0 = Math.max(a - ea, u - (u === a ? ea * 0.5 : 0.04)), x1 = Math.min(b + eb, e + (e === b ? eb * 0.5 : 0.04 - r * 0.1));
         const y0 = c ? (hash(n, 3, seed) - 0.5) * ch * 0.4 : 0, y1 = c < courses - 1 ? (hash(n, 4, seed) - 0.5) * ch * 0.4 : -r * 0.05;
-        k.deco(x1 - x0, ch + y1 - y0, d, r < 0.05 ? MOSS2 : ROCKS[Math.floor(hash(n, 5, seed) * 4)], (x0 + x1) / 2, y + 0.3 + c * ch + y0, 0, { rz: (hash(n, 6, seed) - 0.5) * 0.1 });
+        // Vary the stone depth with the colour so tilted neighbours never share a face.
+        const rock = Math.floor(hash(n, 5, seed) * ROCKS.length);
+        k.deco(x1 - x0, ch + y1 - y0, d + (r < 0.05 ? 0.02 : (rock - 2) * 0.01), r < 0.05 ? MOSS2 : ROCKS[rock], (x0 + x1) / 2, y + 0.3 + c * ch + y0, 0, { rz: (hash(n, 6, seed) - 0.5) * 0.1 });
       }
       u = e;
     }
@@ -110,9 +114,9 @@ piece('Cover and props', 'ground', 'Haystack', { look: choice('stack', 'stack', 
     for (const [x, z, h] of [[-0.3, 0, 1], [0.3, 0, 1], [0, -0.3, 1], [0, 0.3, 1], [0, 0, 1.3]]) {
       const lean = 0.2, f: Flags = x ? { rz: Math.sign(x) * lean } : z ? { rx: -Math.sign(z) * lean } : {};
       const part = (w: number, y0: number, y1: number, c: string, g: Flags = {}) => { const m = (y0 + y1) / 2; k.deco(w, y1 - y0, w, c, x - Math.sign(x) * m * lean, y0 - 0.05, z - Math.sign(z) * m * lean, { ...f, ...g }); };
-      part(0.36, 0, h * 0.72, x ? HAY : HAY2); part(0.4, h * 0.42, h * 0.5, HAY3); part(0.46, h * 0.68, h, x ? TIPS : EAR, { breeze: 0.3 });
+      part(x ? 0.34 : 0.36, lo, h * 0.72, x ? HAY : HAY2); part(0.4, h * 0.42, h * 0.5, HAY3); part(x ? 0.44 : 0.46, h * 0.68, h, x ? TIPS : EAR, { breeze: 0.3 });
     }
-    for (const x of [-0.75, 0.6]) k.deco(0.5, 0.05, 0.25, STRAW, x, 0, 0.55 - x * 0.4, { ry: x });
+    for (const [x, z] of [[-0.68, 0.68], [0.6, 0.31]]) k.deco(0.5, 0.05, 0.25, STRAW, x, k.surface(x, z), z, { ry: x });
     return;
   }
   // Square courses with the same turned through an eighth over them, so it reads round. Only the squares stop anything.
@@ -165,7 +169,7 @@ piece('Cover and props', 'ground', 'Scarecrow', {}, k => {
   k.moving({ kind: 'rock', x: 0, y: 1.6, z: 0, yaw: 0, axis: 'across', swing: 0.09, rate: 1.1 }, () => {
     k.deco(1.9, 0.1, 0.1, TIMBER, 0, 1.58, 0);
     k.deco(1.4, 0.24, 0.26, COAT, 0, 1.5, 0);
-    for (const i of both) { k.deco(0.12, 0.3, 0.3, STRAW, i * 0.76, 1.44, 0, { breeze: 0.4 }); k.deco(0.1, 0.18, 0.22, '#c44a3a', i * 0.42, 1.52, 0.02); }
+    for (const i of both) { k.deco(0.12, 0.3, 0.3, STRAW, i * 0.76, 1.44, 0, { breeze: 0.4 }); k.deco(0.1, 0.18, 0.02, '#c44a3a', i * 0.42, 1.52, 0.14); }
     k.deco(0.16, 0.18, 0.34, C.ink, 0.62, 1.74, 0); k.deco(0.14, 0.14, 0.14, C.ink, 0.62, 1.86, 0.18); k.deco(0.05, 0.04, 0.1, '#e0a53f', 0.62, 1.9, 0.29);
     k.deco(0.12, 0.04, 0.2, C.ink, 0.62, 1.8, -0.24, { rx: -0.4 });
   });
@@ -174,13 +178,13 @@ piece('Cover and props', 'ground', 'Scarecrow', {}, k => {
   k.deco(0.36, 0.3, 0.34, '#f2ead8', 0, 1.82, 0); k.deco(0.38, 0.12, 0.36, '#9a4f8a', 0, 1.98, 0);
   for (const i of both) k.deco(0.05, 0.05, 0.02, C.ink, i * 0.08, 1.92, 0.175);
   k.deco(0.1, 0.03, 0.02, C.ink, 0, 1.86, 0.175);
-  k.deco(0.72, 0.05, 0.7, HAT, 0, 2.08, 0, { rz: 0.08 }); k.deco(0.36, 0.22, 0.36, HAT, 0.02, 2.1, 0, { rz: 0.08 }); k.deco(0.38, 0.06, 0.38, '#c44a3a', 0.02, 2.12, 0, { rz: 0.08 });
+  k.deco(0.72, 0.05, 0.7, HAT, 0, 2.08, 0, { rz: 0.08 }); k.deco(0.36, 0.22, 0.35, HAT, 0.02, 2.1, 0, { rz: 0.08 }); k.deco(0.38, 0.06, 0.38, '#c44a3a', 0.02, 2.12, 0, { rz: 0.08 });
 });
 
 /** An orchard tree, shorter and rounder than the wild ones, its fruit showing in the leaves and a few windfalls under it. Gold fruit makes it a pear. */
 piece('Nature and rock', 'ground', 'Apple tree', { k: num(1, 0.6, 1.6), fruit: colour('#d8322b') }, (k, { k: s, fruit }) => {
-  k.off(0.5 * s, 2 * s + 0.4, 0.5 * s, '#7a5232', 0, -0.4, 0);
-  k.deco(0.54 * s, 0.5 * s + 0.4, 0.54 * s, '#ece6d6', 0, -0.4, 0);
+  k.off(0.5 * s, 2 * s + 0.5, 0.5 * s, '#7a5232', 0, -0.5, 0);
+  k.deco(0.54 * s, 0.5 * s + 0.5, 0.54 * s, '#ece6d6', 0, -0.5, 0);
   for (const i of both) beam(k, [0, 1.2 * s, 0], [i * 0.9 * s, 2 * s, 0], 0.24 * s, '#7a5232');
   // Low, but not so low as to stop anyone walking under it.
   k.off(3.4 * s, 0.95 * s, 3.4 * s, '#459a4e', 0, 1.95 * s, 0, { breeze: 0.16 });
@@ -191,7 +195,11 @@ piece('Nature and rock', 'ground', 'Apple tree', { k: num(1, 0.6, 1.6), fruit: c
   k.off(0.85 * s, 0.35 * s, 0.85 * s, '#66bd5c', 0, 4.05 * s, 0, { breeze: 1, emit: 'leaves' });
   for (const [x, y, z, b] of [[2.02, 2.15, 0.3, 0.16], [-2.02, 1.95, -0.6, 0.16], [0.5, 2.0, 2.02, 0.16], [-0.7, 2.3, -2.02, 0.16], [1.73, 2.0, -0.8, 0.16], [-1.3, 3.2, 1.37, 0.48], [1.37, 3.35, 0.5, 0.48], [0.2, 3.1, -1.37, 0.48], [-1.73, 2.05, 1.05, 0.16]])
     k.deco(0.22 * s, 0.22 * s, 0.22 * s, fruit, x * s, y * s, z * s, { breeze: b });
-  for (const [x, z] of [[1.6, 1.1], [-0.9, 1.9], [-1.8, -0.7], [0.6, -1.6]]) k.deco(0.2, 0.2, 0.2, fruit, x * s, k.surface(x * s, z * s), z * s);
+  // Windfalls settle on level patches. A half-cell offset can put a step under a fruit.
+  for (const [x, z] of [[1.6, 1.1], [-0.9, 1.9], [-1.8, -0.7], [0.6, -1.6]]) {
+    const u = x * s, v = z * s, y = k.surface(u, v);
+    if (both.every(i => both.every(j => k.surface(u + i * 0.6, v + j * 0.6) === y))) k.deco(0.2, 0.2, 0.2, fruit, u, y, v);
+  }
 });
 
 /** Crouch cover: three straw skeps on a bench, their bees zipping about. */
@@ -208,7 +216,7 @@ piece('Cover and props', 'ground', 'Beehives', {}, k => {
       for (const [r, y, a] of [[0.6, 0.75, 0], [0.5, 1.25, 2.6]]) k.deco(0.07, 0.06, 0.07, '#ffd23a', x + r * Math.cos(a + i), y, r * Math.sin(a + i), glow);
     });
   });
-  k.deco(0.5, 0.3, 0.4, '#4c9a48', -1.6, 0, 0.3); k.deco(0.4, 0.14, 0.3, '#9a7ed6', -1.6, 0.3, 0.3, { breeze: 0.4 });
+  k.deco(0.5, 0.8, 0.4, '#4c9a48', -1.6, -0.5, 0.3); k.deco(0.4, 0.14, 0.3, '#9a7ed6', -1.6, 0.3, 0.3, { breeze: 0.4 });
 });
 
 /** A tilled bed edged with boards a player steps over: cabbages, carrots and beans, or pumpkins on the vine. */
@@ -235,7 +243,7 @@ piece('Nature and rock', 'ground', 'Vegetable patch', { look: choice('greens', '
   // Runner beans up a wigwam of canes, in leaf and flowering red.
   for (const s of both) beam(k, [0.9 + s * 0.45, 0.1, 0.85], [0.9, 1.7, 0.85], 0.05, '#c9a468');
   for (const [x, y, c] of [[0.62, 0.35, '#4c9a48'], [1.16, 0.6, '#5fa84a'], [0.78, 0.95, '#4c9a48'], [1.0, 1.3, '#5fa84a']] as const) k.deco(0.26, 0.22, 0.26, c, x, y, 0.85, { breeze: 0.3 });
-  for (const [x, y] of [[0.7, 0.62], [1.08, 1.12]]) k.deco(0.08, 0.08, 0.08, '#e0402e', x, y, 0.99);
+  for (const [x, y] of [[0.7, 0.53], [0.86, 1.08]]) k.deco(0.08, 0.08, 0.08, '#e0402e', x, y, 0.99);
 });
 
 /** A tower mill you can go into: sacks on the ground floor and a ladder up to a lookout over its front. Its sails turn at the back, well over everyone's head. */
@@ -282,14 +290,14 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
   k.deco(5.5, 0.16, 5.5, FRAME, 0, 7.45, 0);
   k.off(4.8, 1.6, 4.8, walls, 0, 7.5, 0);
   k.deco(5.2, 0.26, 5.2, FRAME, 0, 9.1, 0);
-  [[5, 5.6], [4.2, 5], [3, 4.2], [1.6, 3]].forEach(([w, d], i) => k.off(w, 0.5 - i * 0.03, d, cap, 0, 9.36 + i * 0.48, -0.3));
+  [[5, 5.6], [4.2, 5], [3, 4.2], [1.6, 3]].forEach(([w, d], i) => k.off(w, i === 3 ? 0.41 : 0.48, d, cap, 0, 9.36 + i * 0.48, -0.3));
   k.deco(0.3, 0.3, 0.3, GOLD, 0, 11.2, -0.3);
   k.deco(0.5, 0.5, 1.6, C.trunk, 0, H - 0.25, Z + 1);
   // A fantail behind the cap, to turn it into the wind.
   for (const s of both) beam(k, [s * 0.3, 9.5, 2.2], [s * 0.3, 10.5, 3.6], 0.1, FRAME);
   k.moving({ kind: 'wheel', x: 0, y: 10.6, z: 3.65, yaw: 0, r: 0.9 }, () => {
-    for (let i = 0; i < 6; i++) { const b = i * TAU / 6; k.deco(0.05, 0.75, 0.26, i % 2 ? WOOL : GREEN, 0, 10.6 + 0.5 * Math.cos(b) - 0.375, 3.65 + 0.5 * Math.sin(b), { rx: b }); }
-    k.deco(0.2, 0.2, 0.2, DARK, 0, 10.5, 3.65);
+    for (let i = 0; i < 6; i++) { const b = i * TAU / 6; k.deco(i % 2 ? 0.08 : 0.05, 0.75, 0.26, i % 2 ? WOOL : GREEN, 0, 10.6 + 0.5 * Math.cos(b) - 0.375, 3.65 + 0.5 * Math.sin(b), { rx: b }); }
+    k.deco(0.76, 0.32, 0.32, DARK, 0, 10.44, 3.65);
   });
   // Four lattice sails, two spread with canvas and two furled.
   k.moving({ kind: 'wheel', x: 0, y: H, z: Z, yaw: -Math.PI / 2, r: R }, () => {
@@ -301,7 +309,7 @@ piece('Landmarks', 'ground', 'Windmill', { walls: colour(C.cream), cap: colour('
       beam(k, at(1.3, -0.3, Z - 0.08), at(R, -0.3, Z - 0.08), 0.1, FRAME);
       for (let j = 0; j < 8; j++) { const u = 1.35 + j * (R - 1.45) / 7; beam(k, at(u, -0.3, Z - 0.1), at(u, 1.6, Z - 0.1), 0.08, FRAME); }
       if (i % 2) beam(k, at(1.4, 0.3, Z - 0.1), at(R - 0.2, 0.3, Z - 0.1), 0.2, WOOL, {}, 0.2);
-      else beam(k, at(1.35, 0.8, Z + 0.02), at(R, 0.8, Z + 0.02), 1.5, WOOL, {}, 0.04);
+      else beam(k, at(1.35, 0.8, Z + 0.02), at(R - 0.08, 0.8, Z + 0.02), 1.5, WOOL, {}, 0.04);
     }
   });
 });
@@ -313,7 +321,7 @@ piece('Nature and rock', 'ground', 'Vine row', { l: num(5, 3, 12), seed: num(1, 
   let n = 0;
   for (const [a, b, y] of steps(k, -l / 2, l / 2, 0)) {
     // The shade under the leaves is the one solid part, sunk a little so no light shows under it where the ground steps.
-    k.off(b - a, 1.4, 0.56, SHADE, (a + b) / 2, y - 0.3, 0);
+    k.off(b - a, 1.6, 0.56, SHADE, (a + b) / 2, y - 0.5, 0);
     // The old arm the vines are trained along, on the low wire.
     k.deco(b - a, 0.09, 0.62, VINE, (a + b) / 2, y + 0.3, 0);
     // Leaves in masses along the top wire, each leaning a little, a little proud of the last or tucked behind it, swaying.
@@ -331,7 +339,7 @@ piece('Nature and rock', 'ground', 'Vine row', { l: num(5, 3, 12), seed: num(1, 
   const spans = Math.ceil((l - 0.12) / 2.5), top = (x: number) => [x, k.surface(x, 0) + 1.42, 0];
   for (let i = 0; i <= spans; i++) {
     const x = -l / 2 + 0.06 + i * (l - 0.12) / spans, end = i === 0 || i === spans;
-    k.deco(end ? 0.12 : 0.09, 1.52, end ? 0.12 : 0.09, TIMBER, x, k.surface(x, 0) - 0.05, 0);
+    k.deco(end ? 0.12 : 0.09, 2.47, end ? 0.12 : 0.09, TIMBER, x, k.surface(x, 0) - 1, 0);
   }
   for (let i = 0, j = 0; i < spans; i = j) {
     const at = (s: number) => top(-l / 2 + 0.06 + s * (l - 0.12) / spans), rise = (s: number) => at(s + 1)[1] - at(s)[1];
@@ -343,7 +351,7 @@ piece('Nature and rock', 'ground', 'Vine row', { l: num(5, 3, 12), seed: num(1, 
 /** Creek-bank reeds and bulrushes that sway, or lily pads with a flower or two to lie on the water. Give lilies the `y` of the water above the ground under them. */
 piece('Nature and rock', 'ground', 'Reeds', { look: choice('reeds', 'reeds', 'lilies') }, (k, { look }) => {
   if (look === 'lilies') {
-    for (const [x, z, w, c] of [[0, 0, 0.6, '#4f9a45'], [0.6, 0.35, 0.45, '#5aa84c'], [-0.55, 0.3, 0.5, '#5aa84c'], [0.15, -0.6, 0.42, '#4f9a45'], [-0.4, -0.45, 0.32, '#66b356'], [0.7, -0.35, 0.3, '#66b356']] as const)
+    for (const [x, z, w, c] of [[0, 0, 0.6, '#4f9a45'], [0.6, 0.35, 0.45, '#5aa84c'], [-0.65, 0.3, 0.5, '#5aa84c'], [0.15, -0.6, 0.42, '#4f9a45'], [-0.4, -0.45, 0.32, '#66b356'], [0.7, -0.35, 0.3, '#66b356']] as const)
       k.deco(w, 0.03, w, c, x, -0.01, z, { ry: x * 1.3 + z });
     for (const [x, z, c] of [[0.05, 0.05, '#fff6f2'], [0.6, 0.35, '#f4a9c4']] as const) {
       for (const r of [0, Math.PI / 4]) k.deco(0.24, 0.08, 0.24, c, x, 0.02, z, { ry: r });
@@ -352,13 +360,13 @@ piece('Nature and rock', 'ground', 'Reeds', { look: choice('reeds', 'reeds', 'li
     k.deco(0.08, 0.14, 0.08, '#f4a9c4', -0.4, 0.02, -0.45);
     return;
   }
-  for (const [x, z, w] of [[-0.15, 0.05, 0.6], [0.25, -0.2, 0.4]]) k.deco(w, 0.16, w * 0.8, '#3f7a3a', x, 0, z);
+  for (const [x, z, w] of [[-0.15, 0.05, 0.6], [0.25, -0.2, 0.4]]) k.deco(w, 0.66, w * 0.8, '#3f7a3a', x, -0.5, z);
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4, r = 0.15 + (i % 3) * 0.22, x = r * Math.cos(a), z = r * Math.sin(a), h = 1 + ((i * 7) % 5) * 0.18;
-    k.deco(0.06, h, 0.06, i % 2 ? '#5f8f3a' : '#7aa648', x, 0, z, { breeze: 0.2 });
+    k.deco(0.06, h + 0.5, 0.06, i % 2 ? '#5f8f3a' : '#7aa648', x, -0.5, z, { breeze: 0.2 });
     if (i % 3 === 0) k.deco(0.11, 0.3, 0.11, '#6b4226', x, h - 0.45, z, { breeze: 0.3 });
   }
-  for (const [x, z, a] of [[-0.4, 0.2, 0.35], [0.45, -0.1, -0.3], [0.1, 0.5, 0.25]]) k.deco(0.05, 1.1, 0.14, '#6f9a3c', x, 0, z, { rz: a, breeze: 0.25 });
+  for (const [x, z, a] of [[-0.4, 0.2, 0.35], [0.45, -0.1, -0.3], [0.1, 0.5, 0.25]]) k.deco(0.05, 1.75, 0.14, '#6f9a3c', x, -0.65, z, { rz: a, breeze: 0.25 });
 });
 
 /** A plank stage at the creek's edge, its front over the water: a rod in a forked stick with its float bobbing, a bucket with a fish in it, and a stool. Only the deck is solid. */

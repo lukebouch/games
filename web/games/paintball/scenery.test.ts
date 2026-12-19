@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, Frustum, Matrix4, Mesh, PerspectiveCamera, Raycaster, Sphere, Vector3 } from 'three';
 import { bake, rgb, type Baked, type Moving } from './bake.ts';
 import { Kit, spin } from './kit.ts';
 import { freight, vistaOf } from './land.ts';
@@ -8,7 +8,7 @@ import { buildLevel } from './level.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { shape } from './patches.ts';
 import { POLE } from './models.ts';
-import { animate, bellNear, meteors, Outdoors } from './scenery.ts';
+import { animate, bellNear, meteors, Outdoors, sweepRadius } from './scenery.ts';
 import { pieceOf } from './pieces/index.ts';
 import { Rig } from '../../kit/three/rig.ts';
 import { groundAt } from './world.ts';
@@ -40,6 +40,65 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.equal(start.max.z, later.max.z);
   assert.ok(Math.abs(start.max.x - later.max.x) > 0.01);
   assert.deepEqual(at(0), start);
+});
+
+test('the crossed slabs in round planters and fountains have distinct depths from above and below', () => {
+  for (const name of ['orange-tree', 'plaza-fountain']) {
+    const k = new Kit({ name, w: 20, d: 20 });
+    k.zone(8, 0, 8, 3, 3);
+    pieceOf(name).build(k);
+    const scene = finish(bake(k.done(), true));
+    const parts = [scene, scene.detailMid, scene.detailNear].flatMap(p => p ? [new Mesh(shape(p))] : []);
+    // Sample the overlap away from triangle edges. Even identical colours can have different baked light.
+    for (const dy of [-1, 1]) {
+      const ray = new Raycaster(new Vector3(0.23, dy < 0 ? 9 : 0.01, 0.14), new Vector3(0, dy, 0));
+      const depths = ray.intersectObjects(parts).map(hit => Math.round(hit.point.y * 1000));
+      assert.ok(depths.length > 1);
+      assert.equal(new Set(depths).size, depths.length, `${name} has overlapping faces at ${depths} mm`);
+    }
+  }
+});
+
+test('the view test covers the wings throughout an eagle’s orbit, even with the pivot off screen', () => {
+  const k = new Kit({ name: 'peak', w: 60, d: 60 });
+  k.zone(0, 0, 0, 3, 3);
+  k.placed(2, 40, -5, 0, () => pieceOf('eagle').build(k, { r: 16 }));
+  const [bird] = finish(bake(k.done(), true)).wheels;
+  const mesh = new Mesh(shape(bird)), pose = animate(mesh, bird.motion);
+  const r = sweepRadius(mesh, bird.motion), pivot = new Vector3(2, 40, -5);
+  const pos = mesh.geometry.getAttribute('position'), point = new Vector3();
+  for (let t = 0; t < 16; t++) {
+    pose(t);
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrix);
+      assert.ok(point.distanceTo(pivot) <= r);
+    }
+  }
+});
+
+test('a waterfall stays in view when turning away at the foot of the falls with the lip off screen', () => {
+  for (const [name, distance, drop, tilt] of [['falls-head', 4, 8.65, -5], ['waterfall', 7.7, 15.05, 0]] as const) {
+    const k = new Kit({ name, w: 60, d: 60 });
+    k.zone(19, 0, 19, 3, 3);
+    pieceOf(name).build(k, name === 'waterfall' ? { h: 16, w: 5 } : { look: 'falls' });
+    const sheet = finish(bake(k.done(), true)).wheels.find(p => p.motion.kind === 'rock' && p.motion.axis === 'along')!;
+    const m = sheet.motion, mesh = new Mesh(shape(sheet)), pose = animate(mesh, m);
+    pose(0.7);
+    const sphere = new Sphere(new Vector3(m.x, m.y, m.z), sweepRadius(mesh, m));
+    const camera = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
+    camera.position.set(m.x, m.y - drop, m.z + distance);
+    const pos = mesh.geometry.getAttribute('position'), point = new Vector3();
+    for (const yaw of [-52, -46, 0, 46, 52]) {
+      const a = yaw * Math.PI / 180;
+      camera.lookAt(camera.position.x + Math.sin(a), camera.position.y + Math.tan(tilt * Math.PI / 180), camera.position.z - Math.cos(a));
+      camera.updateMatrixWorld();
+      const view = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      let visible = 0;
+      for (let i = 0; i < pos.count; i++) if (view.containsPoint(point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrix))) visible++;
+      assert.ok(visible, `expected to see water at ${yaw}° on ${name}`);
+      assert.ok(view.intersectsSphere(sphere), `${name} vanished at ${yaw}°`);
+    }
+  }
 });
 
 test('reusing Old Town scenery keeps boats offshore on the next load', () => {
@@ -365,6 +424,23 @@ test('only the Lantern Express bell fox is found, by walking up to it rather tha
   assert.equal(at(1.5), bells[0]);
   assert.equal(at(5), undefined);
   assert.equal(at(1.5, 3), undefined);
+});
+
+test('a player can walk through waterfall spray without a drop filling the view', () => {
+  const k = new Kit({ name: 'falls', w: 24, d: 24 });
+  k.zone(5, 0, 5, 4, 4);
+  k.deco(0.5, 0.3, 0.5, '#fff', 0, -0.3, 0, { hide: true, emit: 'spray' });
+  const w = k.done(), out = new Outdoors(w, []);
+  const spray = (eye: Vector3) => {
+    const drops: { at: Vector3; height: number }[] = [];
+    const rig = new Rig((m, _width, height) => drops.push({ at: new Vector3(m[9], m[10], m[11]), height }));
+    out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, eye, 0.4, true);
+    return drops;
+  };
+  const far = spray(new Vector3(0, 2, 10)), eye = far[0].at, close = spray(eye);
+  assert.ok(close.some(drop => drop.height === far[0].height));
+  assert.ok(close.some(drop => drop.height < far[0].height));
+  for (const { at, height } of close) assert.ok(height > 0 && height < at.distanceTo(eye) / 10);
 });
 
 test('a found bell sparkles once, briefly, and gives off nothing before', () => {

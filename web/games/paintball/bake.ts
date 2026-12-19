@@ -717,9 +717,19 @@ export function decoNear(w: World) {
   };
 }
 
+/** Small props may disappear at a distance. Only permanent surfaces can hide other faces. */
+function detailOf(b: Box) {
+  if (!b.deco) return 0;
+  const dx = b.x1 - b.x0, dy = b.y1 - b.y0, dz = b.z1 - b.z0;
+  const max = Math.max(dx, dy, dz), min = Math.min(dx, dy, dz), mid = dx + dy + dz - max - min;
+  if (b.glow) return max <= 0.35 ? 2 : 0;
+  if (max <= 0.65 || (mid <= 0.2 && max <= 2.4) || mid <= 0.14) return 2;
+  return (max <= 1.6 && min <= 0.65) || (mid <= 0.6 && max <= 3.5) ? 1 : 0;
+}
+
 type DecoGrid = { start: Int32Array; dbox: Float64Array; maxY: Float32Array; minY: Float32Array; yMask: Uint32Array };
 /** Compact 1 m spatial grid for non-rotated decoration boxes, used inside bake() for fast filled() queries. */
-function makeDecoGrid(w: World, yBase: Int16Array, skipNear: boolean): DecoGrid {
+function makeDecoGrid(w: World, yBase: Int16Array, detail: Uint8Array): DecoGrid {
   const W = w.w, D = w.d, hw = W / 2, hd = D / 2, cells = W * D;
   const boxes = w.boxes, wb = w.grid.b;
   const nBoxes = boxes.length;
@@ -729,16 +739,8 @@ function makeDecoGrid(w: World, yBase: Int16Array, skipNear: boolean): DecoGrid 
   const start = new Int32Array(cells + 1);
   for (let idx = 0; idx < nBoxes; idx++) {
     const b = boxes[idx];
-    if (!b.deco || b.axle || b.hide || b.glow || b.rx || b.ry || b.rz) continue;
+    if (!b.deco || detail[idx] || b.axle || b.hide || b.glow || b.rx || b.ry || b.rz) continue;
     const o6 = idx * 6;
-    if (skipNear) {
-      // Distance-culled near props vanish at >45 m so they must not bury persistent geometry.
-      const dx = wb[o6 + 3] - wb[o6], dy = wb[o6 + 4] - wb[o6 + 1], dz = wb[o6 + 5] - wb[o6 + 2];
-      const maxD = dx > dy ? (dx > dz ? dx : dz) : (dy > dz ? dy : dz);
-      const minD = dx < dy ? (dx < dz ? dx : dz) : (dy < dz ? dy : dz);
-      const midD = dx + dy + dz - maxD - minD;
-      if (maxD <= 0.65 || (midD <= 0.2 && maxD <= 2.4) || midD <= 0.14) continue;
-    }
     let i0 = Math.floor(wb[o6] + hw), i1 = Math.floor(wb[o6 + 3] + hw);
     let k0 = Math.floor(wb[o6 + 2] + hd), k1 = Math.floor(wb[o6 + 5] + hd);
     if (i0 < 0) i0 = 0; if (i1 >= W) i1 = W - 1;
@@ -818,15 +820,23 @@ let sfGrpKeys = new Float64Array(1024);
 
 /** Coincident faces flicker even after buried faces have been culled. Keep the
  * finish over the solid, then the later of two pieces. Only cut the shared area. */
-function sharedFaces(w: World) {
+function sharedFaces(w: World, detail: Uint8Array) {
   const holes = new Map<number, Rect[]>(), eps = 1e-6;
   const { boxes } = w, wb = w.grid.b;
   const nBoxes = boxes.length;
-  const hasShared = new Uint8Array(nBoxes);
+  const hasShared = new Uint8Array(nBoxes), permanent = new Uint8Array(nBoxes);
   const omit = (i: number, f: number, r: Rect) => {
     hasShared[i] |= 1 << f;
     const key = i * 6 + f, list = holes.get(key);
     if (list) list.push(r); else holes.set(key, [r]);
+  };
+  const share = (aDeco: number, i: number, j: number, f: number, rect: Rect) => {
+    const behind = aDeco === isDeco[j] ? Math.min(i, j) : aDeco ? j : i;
+    const front = behind === i ? j : i;
+    // A face replacing part of a wall must survive distance culling. The rest
+    // of the trim can still go into the ordinary detail mesh.
+    if (detail[front] > detail[behind]) permanent[front] |= 1 << f;
+    omit(behind, f, rect);
   };
   const eligible = new Int32Array(nBoxes);
   const isDeco = new Uint8Array(nBoxes);
@@ -907,8 +917,7 @@ function sharedFaces(w: World) {
               if (u1 - u0 <= eps) continue;
               const v0 = av0 > wb[ob + v0Off] ? av0 : wb[ob + v0Off], v1 = av1 < wb[ob + v1Off] ? av1 : wb[ob + v1Off];
               if (v1 - v0 <= eps) continue;
-              const id = aDeco === isDeco[j] ? (i < j ? i : j) : aDeco ? j : i;
-              omit(id, f, [u0, v0, u1, v1]);
+              share(aDeco, i, j, f, [u0, v0, u1, v1]);
             }
           }
         } else {
@@ -925,8 +934,7 @@ function sharedFaces(w: World) {
               if (u1 - u0 <= eps) continue;
               const v0 = av0 > wb[ob + v0Off] ? av0 : wb[ob + v0Off], v1 = av1 < wb[ob + v1Off] ? av1 : wb[ob + v1Off];
               if (v1 - v0 <= eps) continue;
-              const id = aDeco === isDeco[j] ? (i < j ? i : j) : aDeco ? j : i;
-              omit(id, f, [u0, v0, u1, v1]);
+              share(aDeco, i, j, f, [u0, v0, u1, v1]);
             }
           }
         }
@@ -1001,7 +1009,7 @@ function sharedFaces(w: World) {
       }
     }
   }
-  return { holes, hasShared };
+  return { holes, hasShared, permanent };
 }
 
 /** Maximum per-channel difference (out of 255) allowed when merging coplanar quads with linear lighting/bounce. */
@@ -1131,6 +1139,8 @@ class Baker {
   readonly dGrid: DecoGrid;
   readonly shared: Map<number, Rect[]>;
   readonly hasShared: Uint8Array;
+  readonly permanent: Uint8Array;
+  readonly detail: Uint8Array;
   readonly country: ReturnType<typeof countryOf>;
   readonly hw: number; readonly hd: number; readonly W: number; readonly D: number;
   readonly sunX: number; readonly sunY: number; readonly sunZ: number;
@@ -1196,10 +1206,12 @@ class Baker {
     this.textured = textured;
     this.bGrid = gridOf(w);
     this.lGrid = lampGridOf(w);
-    this.dGrid = makeDecoGrid(w, this.bGrid.yBase, textured);
-    const sf = sharedFaces(w);
+    this.detail = textured ? Uint8Array.from(w.boxes, detailOf) : new Uint8Array(w.boxes.length);
+    const sf = sharedFaces(w, this.detail);
+    this.dGrid = makeDecoGrid(w, this.bGrid.yBase, this.detail);
     this.shared = sf.holes;
     this.hasShared = sf.hasShared;
+    this.permanent = sf.permanent;
     this.country = countryOf(w);
     this.W = w.w; this.D = w.d; this.hw = w.w / 2; this.hd = w.d / 2;
     this.sunX = w.sun[0]; this.sunY = w.sun[1]; this.sunZ = w.sun[2];
@@ -1575,58 +1587,30 @@ class Baker {
     return this.shade(sx, sy, sz, f, sx, sy, sz);
   }
 
-  private buriedRect(ax: number, atE: number, a: number, p: number, b: number, q: number, not: number): boolean {
-    const g = (b - a) * 0.25 < 0.02 ? (b - a) * 0.25 : 0.02;
-    const hb = (q - p) * 0.25 < 0.02 ? (q - p) * 0.25 : 0.02;
-    const mu = (a + b) * 0.5, mv = (p + q) * 0.5;
-    const a0 = a + g, b0 = b - g, p0 = p + hb, q0 = q - hb;
-    const bg = this.bGrid;
-    if (ax === 0) {
-      const hit = this.filledHit(atE, mu, mv, not);
-      if (hit === 0) return false;
-      if (hit === 2 && a0 > fillY0 && b0 < fillY1 && p0 > fillZ0 && q0 < fillZ1) return true;
-      if (hit === 1) {
-        const ci = Math.floor(atE + bg.hw), ck0 = Math.floor(p0 + bg.hd), ck1 = Math.floor(q0 + bg.hd);
-        if (ck0 === ck1) {
-          const hy = ci < 0 || ck0 < 0 || ci >= bg.w || ck0 >= bg.d ? 0 : bg.h[ck0 * bg.w + ci];
-          if (b0 < hy) return true;
-        }
-      }
-      return this.filled(atE, a0, p0, not) && this.filled(atE, b0, p0, not)
-        && this.filled(atE, a0, q0, not) && this.filled(atE, b0, q0, not)
-        && this.filled(atE, mu, p0, not) && this.filled(atE, mu, q0, not)
-        && this.filled(atE, a0, mv, not) && this.filled(atE, b0, mv, not);
+  /** Cull only when the whole face is covered. Separate bands of trim can cover
+   * the corners, edge midpoints and centre while leaving most of a post exposed. */
+  private buriedRect(ax: number, at: number, a: number, p: number, b: number, q: number, not: number): boolean {
+    const u = (a + b) / 2, v = (p + q) / 2;
+    const hit = this.filledHit(ax === 0 ? at : u, ax === 0 ? u : ax === 1 ? at : v, ax === 2 ? at : v, not);
+    if (!hit) return false;
+    const eps = 1e-6;
+    if (hit === 2) {
+      return a >= (ax === 0 ? fillY0 : fillX0) - eps && b <= (ax === 0 ? fillY1 : fillX1) + eps
+        && p >= (ax === 2 ? fillY0 : fillZ0) - eps && q <= (ax === 2 ? fillY1 : fillZ1) + eps;
     }
-    if (ax === 1) {
-      const hit = this.filledHit(mu, atE, mv, not);
-      if (hit === 0) return false;
-      if (hit === 2 && a0 > fillX0 && b0 < fillX1 && p0 > fillZ0 && q0 < fillZ1) return true;
-      if (hit === 1) {
-        const ci0 = Math.floor(a0 + bg.hw), ci1 = Math.floor(b0 + bg.hw), ck0 = Math.floor(p0 + bg.hd), ck1 = Math.floor(q0 + bg.hd);
-        if (ci0 === ci1 && ck0 === ck1) return true;
-      }
-      return this.filled(a0, atE, p0, not) && this.filled(b0, atE, p0, not)
-        && this.filled(a0, atE, q0, not) && this.filled(b0, atE, q0, not)
-        && this.filled(mu, atE, p0, not) && this.filled(mu, atE, q0, not)
-        && this.filled(a0, atE, mv, not) && this.filled(b0, atE, mv, not);
+    // A step down anywhere along the face can expose it.
+    const g = this.bGrid, top = ax === 0 ? b : ax === 1 ? at : q;
+    const i0 = Math.floor((ax === 0 ? at : a + eps) + g.hw), i1 = Math.floor((ax === 0 ? at : b - eps) + g.hw);
+    const k0 = Math.floor((ax === 2 ? at : p + eps) + g.hd), k1 = Math.floor((ax === 2 ? at : q - eps) + g.hd);
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const h = i < 0 || k < 0 || i >= g.w || k >= g.d ? 0 : g.h[k * g.w + i];
+      if (h < top - eps) return false;
     }
-    const hit = this.filledHit(mu, mv, atE, not);
-    if (hit === 0) return false;
-    if (hit === 2 && a0 > fillX0 && b0 < fillX1 && p0 > fillY0 && q0 < fillY1) return true;
-    if (hit === 1) {
-      const ck = Math.floor(atE + bg.hd), ci0 = Math.floor(a0 + bg.hw), ci1 = Math.floor(b0 + bg.hw);
-      if (ci0 === ci1) {
-        const hy = ci0 < 0 || ck < 0 || ci0 >= bg.w || ck >= bg.d ? 0 : bg.h[ck * bg.w + ci0];
-        if (q0 < hy) return true;
-      }
-    }
-    return this.filled(a0, p0, atE, not) && this.filled(b0, p0, atE, not)
-      && this.filled(a0, q0, atE, not) && this.filled(b0, q0, atE, not)
-      && this.filled(mu, p0, atE, not) && this.filled(mu, q0, atE, not)
-      && this.filled(a0, mv, atE, not) && this.filled(b0, mv, atE, not);
+    return true;
   }
 
   private emitFlatSide(dst: MeshOut, i: number, f: number, at: number, u0: number, v0: number, u1: number, v1: number, c: readonly number[], cr: number, cg: number, cb: number, l: number, ob: number, doLap: boolean, openAir: boolean) {
+    if (i >= 0 && (this.permanent[i] & (1 << f))) dst = this.fixed;
     const holes = i >= 0 && (this.hasShared[i] & (1 << f)) ? this.shared.get(i * 6 + f) : undefined;
     const ax = f >> 1, pos = (f & 1) === 0, atE = at + (pos ? 0.012 : -0.012), flip = pos !== (ax === 1);
     if (!holes) {
@@ -1949,9 +1933,12 @@ class Baker {
   }
 
   private solidSide(i: number, f: number, at: number, u: number, v: number, endU: number, endV: number, c: readonly number[], flat: number | null, id: number, hide: boolean, flatO: number, seg: number) {
+    const dst = this.out;
+    if (i >= 0 && (this.permanent[i] & (1 << f))) this.out = this.fixed;
     const holes = i >= 0 && (this.hasShared[i] & (1 << f)) ? this.shared.get(i * 6 + f) : undefined;
     if (!holes) this.face(f, at, u, v, endU, endV, c, flat, id, hide, seg, flatO);
     else for (const r of cut([u, v, endU, endV], holes)) this.face(f, at, r[0], r[1], r[2], r[3], c, flat, id, hide, seg, flatO);
+    this.out = dst;
   }
 
   solid(b: Box, i: number, flat: number | null, hide = true, skipBottom = false, flatO = 0) {
@@ -1982,15 +1969,27 @@ class Baker {
     dst.flatQuad(4, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, cr, cg, cb, flat, 0);
     dst.flatQuad(5, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, cr, cg, cb, flat, 0);
     const cx = Math.cos(b.rx ?? 0), sx = Math.sin(b.rx ?? 0), cy = Math.cos(b.ry ?? 0), sy = Math.sin(b.ry ?? 0), cz = Math.cos(b.rz ?? 0), sz = Math.sin(b.rz ?? 0);
+    // Rotate the three basis vectors once for both vertices and normals.
+    const rotate = (x: number, y: number, z: number) => {
+      if (b.xFirst) [y, z] = [y * cx - z * sx, y * sx + z * cx];
+      else [x, y] = [x * cz - y * sz, x * sz + y * cz];
+      [x, z] = [x * cy + z * sy, z * cy - x * sy];
+      if (b.xFirst) [x, y] = [x * cz - y * sz, x * sz + y * cz];
+      else [y, z] = [y * cx - z * sx, y * sx + z * cx];
+      return [x, y, z];
+    };
+    const [xx, xy, xz] = rotate(1, 0, 0), [yx, yy, yz] = rotate(0, 1, 0), [zx, zy, zz] = rotate(0, 0, 1);
     const pos = dst.pos, nor = dst.nor;
     for (let i = from; i < dst.n; i++) {
       const p = i * 3, o = i * 4;
-      let x = pos[p] - mx, y = pos[p + 1] - my, z = pos[p + 2] - mz, t = x * cz - y * sz;
-      y = x * sz + y * cz; x = t; t = x * cy + z * sy; z = z * cy - x * sy; x = t; t = y * cx - z * sx; z = y * sx + z * cx; y = t;
-      pos[p] = x + mx; pos[p + 1] = y + my; pos[p + 2] = z + mz;
-      let nx = nor[o], ny = nor[o + 1], nz = nor[o + 2]; t = nx * cz - ny * sz;
-      ny = nx * sz + ny * cz; nx = t; t = nx * cy + nz * sy; nz = nz * cy - nx * sy; nx = t; t = ny * cx - nz * sx; nz = ny * sx + nz * cx; ny = t;
-      nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
+      const x = pos[p] - mx, y = pos[p + 1] - my, z = pos[p + 2] - mz;
+      pos[p] = xx * x + yx * y + zx * z + mx;
+      pos[p + 1] = xy * x + yy * y + zy * z + my;
+      pos[p + 2] = xz * x + yz * y + zz * z + mz;
+      const nx = nor[o], ny = nor[o + 1], nz = nor[o + 2];
+      nor[o] = xx * nx + yx * ny + zx * nz;
+      nor[o + 1] = xy * nx + yy * ny + zy * nz;
+      nor[o + 2] = xz * nx + yz * ny + zz * nz;
     }
   }
 
@@ -2014,12 +2013,7 @@ class Baker {
         groundData[o4] = entry[1]; groundData[o4 + 1] = entry[2]; groundData[o4 + 2] = entry[3]; groundData[o4 + 3] = 255;
         if (y < waterY[c] - 0.01) continue;
         const yt = y + 0.012;
-        if ((bMax[c] > yt || dMax[c] > yt)
-          && this.filled(x + 0.5, yt, z + 0.5, -1)
-          && this.filled(x + 0.02, yt, z + 0.02, -1)
-          && this.filled(x + 0.98, yt, z + 0.02, -1)
-          && this.filled(x + 0.02, yt, z + 0.98, -1)
-          && this.filled(x + 0.98, yt, z + 0.98, -1)) continue;
+        if ((bMax[c] > yt || dMax[c] > yt) && this.buriedRect(1, yt, x, z, x + 1, z + 1, -1)) continue;
         vis[c] = 1;
       }
     }
@@ -2397,24 +2391,14 @@ class Baker {
         this.out = fixed;
       } else if (!b.hide) {
         let tinyProp = false;
-        let dx = 0, dy = 0, dz = 0, maxD = 0;
-        if (nearOut && midOut && b.deco) {
-          dx = b.x1 - b.x0; dy = b.y1 - b.y0; dz = b.z1 - b.z0;
-          maxD = Math.max(dx, dy, dz);
-          const minD = Math.min(dx, dy, dz), midD = dx + dy + dz - maxD - minD;
-          if (maxD <= (b.glow ? 0.35 : 0.65) || (!b.glow && midD <= 0.2 && maxD <= 2.4) || (!b.glow && midD <= 0.14)) {
-            this.out = nearOut;
-            this.noLap = true;
-            tinyProp = !b.glow && maxD <= 2.4;
-          } else if (!b.glow && ((maxD <= 1.6 && minD <= 0.65) || (midD <= 0.6 && maxD <= 3.5))) {
-            this.out = midOut;
-            tinyProp = maxD <= 1.6;
-            if (tinyProp) this.noLap = true;
-          } else {
-            this.out = fixed;
-          }
+        const detail = this.detail[i];
+        if (nearOut && midOut && detail) {
+          this.out = detail === 2 ? nearOut : midOut;
+          const max = Math.max(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
+          tinyProp = !b.glow && max <= (detail === 2 ? 2.4 : 1.6);
+          this.noLap = detail === 2 || tinyProp;
         }
-        const start = this.out.n;
+        const start = this.out.n, fixedStart = fixed.n;
         if (b.rx || b.ry || b.rz) {
           this.turned(b);
         } else if (b.glow) {
@@ -2430,12 +2414,17 @@ class Baker {
         } else {
           this.solid(b, i, null);
         }
-        markFinish(b, this.out.pos, this.out.nor, start, this.out.n);
-        if (b.breeze) for (let v = start; v < this.out.n; v++) this.out.col[v * 4 + 3] = (1 - b.breeze) * 65535;
+        this.finishBox(b, this.out, start);
+        if (this.out !== fixed && fixed.n > fixedStart) this.finishBox(b, fixed, fixedStart);
         this.out = fixed;
         this.noLap = false;
       }
     }
+  }
+
+  private finishBox(b: Box, dst: MeshOut, start: number) {
+    markFinish(b, dst.pos, dst.nor, start, dst.n);
+    if (b.breeze) for (let v = start; v < dst.n; v++) dst.col[v * 4 + 3] = (1 - b.breeze) * 65535;
   }
 }
 

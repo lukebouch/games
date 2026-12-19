@@ -62,6 +62,17 @@ export function weatherGround(w: World) {
       if (b.y1 > data[i * 4] + .4 && !b.breeze) data[i * 4 + 1] = 0;
     }
   }
+  // Thin floors and paving are decoration, so the collision grid misses them.
+  // Clear every cell they touch, including fractional strips along the walls.
+  for (const b of w.boxes) {
+    if (!b.deco || b.hide || b.breeze || b.rx || b.ry || b.rz || b.y1 - b.y0 > .25 || b.x1 - b.x0 < .6 || b.z1 - b.z0 < .6) continue;
+    const x0 = Math.max(0, Math.floor(b.x0 + w.w / 2 + 1e-6)), x1 = Math.min(w.w, b.x1 + w.w / 2 - 1e-6);
+    const z0 = Math.max(0, Math.floor(b.z0 + w.d / 2 + 1e-6)), z1 = Math.min(w.d, b.z1 + w.d / 2 - 1e-6);
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+      const i = 4 * (z * w.w + x);
+      if (b.y0 < data[i] + .25 && b.y1 > data[i]) data[i + 2] = 0;
+    }
+  }
   const tex = new DataTexture(data, w.w, w.d, RGBAFormat, FloatType);
   tex.needsUpdate = true;
   return tex;

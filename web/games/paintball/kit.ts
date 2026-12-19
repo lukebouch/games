@@ -1,5 +1,5 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along x and z.
-import { CAP, indexWorld, type Mechanism, type Base, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
+import { CAP, indexWorld, type Mechanism, type Base, type Bounds, type Box, type Flag, type Ladder, type Lamp, type Lift, type Palette, type Place, type Spawn, type Stand, type Water, type World, type Zone } from './world.ts';
 import { CEILING } from './rules.ts';
 import type { Surroundings } from './surroundings.ts';
 
@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'note' | 'rx' | 'ry' | 'rz'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'note' | 'rx' | 'ry' | 'rz' | 'panel'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -22,10 +22,17 @@ export const yawTo = (x0: number, z0: number, x1: number, z1: number) => Math.at
 export const door = (at = 0, w = 1.7, h = 2.3): Opening => [at, w, 0, h];
 export const win = (at = 0, w = 1.5): Opening => [at, w, 1.1, 2.2];
 
-type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: number; y1?: number; nx?: number; nz?: number; rx?: number; rz?: number };
+type Span = { x0: number; x1: number; z0: number; z1: number; y?: number; y0?: number; y1?: number; nx?: number; nz?: number; rx?: number; ry?: number; rz?: number; xFirst?: boolean };
 type Spot = { x: number; y: number; z: number; yaw?: number };
 /** A point turned about 0, 0 by quarters, clockwise as seen from above. */
 export const spin = (x: number, z: number, turn: number): [number, number] => { for (let i = 0; i < turn; i++) [x, z] = [-z + 0, x]; return [x, z]; };
+/** Turn the axes of an angled decoration with its piece. Apply the tilts in their
+ * original order or a sloping branch will point away from the trunk. */
+export function turnAxes(b: Pick<Box, 'rx' | 'ry' | 'rz' | 'xFirst'>, q: number) {
+  if (!b.rx && !b.rz) return;
+  if (q % 2 && (b.ry || (b.rx && b.rz))) b.xFirst = !b.xFirst;
+  for (let n = 0; n < q; n++) [b.rx, b.rz] = [-(b.rz ?? 0), b.rx ?? 0];
+}
 /** Repeatable chance from 0 to 1, from whole numbers: a place and, to tell uses apart, a seed. */
 export const hash = (x: number, z: number, s = 0) => { let n = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s, 982451653) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 
@@ -99,12 +106,13 @@ export type KitOptions = {
 export const FLOOR = 3, RISE = 0.5, RUN = 0.6, STAIR_W = 1.3, STAIR_L = 3;
 /** How long and how deep a base is. */
 export const BASE_L = 9, BASE_W = 5.2;
-/** Where a wide-fronted base's two front doors are centred, either side of the middle, and how wide they are. */
+/** Centres of the base doors either side of the middle, and their width. */
 export const BASE_DOOR = [2.1, 3.1] as const;
 
 export class Kit {
   readonly o: KitOptions;
   readonly boxes: Box[] = [];
+  private panels: Bounds[] = [];
   readonly ladders: Ladder[] = [];
   readonly lifts: Lift[] = [];
   readonly waters: Water[] = [];
@@ -160,7 +168,11 @@ export class Kit {
   /** Unseen, and only stops players. */
   barrier(w: number, h: number, d: number, x: number, y: number, z: number) { return this.off(w, h, d, '#fff', x, y, z, { hide: true, see: true }); }
   /** A floor with its surface at y, with holes. */
-  slab(r: Rect, y: number, c: string, holes: Rect[] = [], t = 0.2) { for (const [x0, z0, x1, z1] of cut(r, holes)) this.span(x0, y - t, z0, x1, y, z1, c); }
+  slab(r: Rect, y: number, c: string, holes: Rect[] = [], t = 0.2, flags: Flags = {}) {
+    const panel = holes.length ? { x0: r[0], z0: r[1], x1: r[2], z1: r[3], y0: y - t, y1: y } : undefined;
+    if (panel) this.panels.push(panel);
+    for (const [x0, z0, x1, z1] of cut(r, holes)) this.span(x0, y - t, z0, x1, y, z1, c, { ...flags, panel });
+  }
   /** A box `t` thick and `l` long running along an axis. */
   private bar(ax: Axis, l: number, h: number, t: number, c: string, x: number, y: number, z: number, f: Flags = {}) { return ax === 'x' ? this.box(l, h, t, c, x, y, z, f) : this.box(t, h, l, c, x, y, z, f); }
 
@@ -228,12 +240,12 @@ export class Kit {
 
   // ---- Ground
 
-  private cell(x: number, z: number) {
+  private cell(x: number, z: number, sample: 'cell' | 'point' = 'cell') {
     const f = this.frame;
     if (this.forms.length) this.settle();
     // By the middle of the column, which stays inside it however it is turned.
     if (f) {
-      const mx = Math.floor(x) + 0.5, mz = Math.floor(z) + 0.5, t = f.turn;
+      const mx = sample === 'point' ? x : Math.floor(x) + 0.5, mz = sample === 'point' ? z : Math.floor(z) + 0.5, t = f.turn;
       if (t === 0) { x = mx + f.x; z = mz + f.z; }
       else if (t === 1) { x = -mz + f.x; z = mx + f.z; }
       else if (t === 2) { x = -mx + f.x; z = -mz + f.z; }
@@ -246,8 +258,29 @@ export class Kit {
   height(x: number, z: number) { const c = this.cell(x, z); return (c < 0 ? 0 : this.h[c]) - (this.frame?.y ?? 0); }
   /** What something stands on if nobody says. While placing, that is what the piece was put on. */
   private floor(x: number, z: number) { return this.frame ? 0 : this.height(x, z); }
-  /** Height of the ground up there, whatever is dug under it. */
-  surface(x: number, z: number) { const c = this.cell(x, z); return (c < 0 ? 0 : this.top[c]) - (this.frame?.y ?? 0); }
+  /** Height above any tunnel. Digging uses local cells. Loose details need the exact point after placement. */
+  surface(x: number, z: number, sample: 'cell' | 'point' = 'cell') { const c = this.cell(x, z, sample); return (c < 0 ? 0 : this.top[c]) - this.ground0; }
+  /** Reach the lowest surface under a ground prop, keeping its top where it was.
+   * Sample in world space so a turned or off-centre footprint catches partial cells too. */
+  footing(w: number, h: number, d: number, c: string, x = 0, y = 0, z = 0, f: Flags = {}) {
+    const b = this.off(w, h, d, c, x, y, z, f);
+    if (this.forms.length) this.settle();
+    const frame = this.frame, turn = frame?.turn ?? 0, [dx, dz] = spin(x, z, turn);
+    const cx = dx + (frame?.x ?? 0) + this.w / 2, cz = dz + (frame?.z ?? 0) + this.d / 2;
+    const hw = (turn % 2 ? d : w) / 2, hd = (turn % 2 ? w : d) / 2;
+    // Leave props on decks alone. A tunnel roof is ground here, not the floor below it.
+    if (cx < 0 || cx >= this.w || cz < 0 || cz >= this.d || y + this.ground0 > this.top[Math.floor(cz) * this.w + Math.floor(cx)] + 1e-6) return b;
+    const x0 = Math.max(0, Math.floor(cx - hw + 1e-6)), x1 = Math.min(this.w, cx + hw - 1e-6);
+    const z0 = Math.max(0, Math.floor(cz - hd + 1e-6)), z1 = Math.min(this.d, cz + hd - 1e-6);
+    let low = b.y0, ceiling = -Infinity;
+    for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
+      const cell = j * this.w + i, roof = this.roofed[cell];
+      low = Math.min(low, this.top[cell] - this.ground0);
+      if (roof) ceiling = Math.max(ceiling, roof.top - CAP - this.ground0);
+    }
+    b.y0 = Math.min(b.y0, Math.max(low, ceiling));
+    return b;
+  }
   /** Colours the surface from x0, z0 up to but not including x1, z1. */
   tint(x0: number, z0: number, x1: number, z1: number, c: string) { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = this.cell(x, z); if (i >= 0) this.skin[i] = c; } }
   /** Digs a floor under the ground, unless it is deeper already. */
@@ -306,7 +339,7 @@ export class Kit {
   room(x0: number, z0: number, x1: number, z1: number, { depth = 3, c = C.dirt, top, lining, lamp = true }: DigOptions & { top?: number; lining?: string; lamp?: boolean } = {}) {
     for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) this.lower(x, z, -depth, c);
     this.roof(x0, z0, x1, z1, top, lining);
-    if (lamp) this.lamp((x0 + x1) / 2, (top ?? Math.min(0, this.surface((x0 + x1) / 2, (z0 + z1) / 2))) - 0.6, (z0 + z1) / 2);
+    if (lamp) this.lamp((x0 + x1) / 2, (top ?? Math.min(0, this.surface((x0 + x1) / 2, (z0 + z1) / 2))) - CAP - 0.2, (z0 + z1) / 2);
   }
   water(x0: number, z0: number, x1: number, z1: number, y: number, flow?: Water['flow']) {
     const q: Water = { x0, z0, x1, z1, y };
@@ -361,7 +394,20 @@ export class Kit {
       put(u, 0, p - 0.16, 0.15, w, C.wood, h - 0.15, {});
       // Unseen filling, so feet don't catch in the gaps.
       put(u, 0, p, 0.12, w, C.wood, h - 0.14, { hide: true, see: true });
-      for (const s of [-1, 1]) { put(u, s * w / 2, p, 0.08, 0.08, C.cream, h + 0.75, { deco: true }); put(u, s * w / 2, 0.08, 0.8, 0.08, C.cream, h - 0.05, { deco: true }); }
+      // Join at the ends of each span, not the centres of the stepped planks.
+      const left = at(i / n), right = at((i + 1) / n), rise = right - left;
+      const l = Math.hypot(p, rise) + 0.02, angle = Math.atan2(rise, p);
+      const slope = ax === 'x' ? { rz: angle } : { rx: -angle };
+      for (const s of [-1, 1]) {
+        const edge = s * w / 2, mid = (left + right) / 2;
+        put(u, edge, l, 0.08, 0.08, C.cream, mid + 0.75, { deco: true, ...slope });
+        put(u, edge, 0.07, mid - h + 0.87, 0.07, C.cream, h - 0.08, { deco: true });
+        put(u, edge - s * 0.08, l, 0.09, 0.09, C.dark, mid - 0.18, { deco: true, ...slope });
+      }
+    }
+    for (const end of [a, b]) for (const s of [-1, 1]) {
+      put(end, s * w / 2, 0.2, 1.22, 0.2, C.dark, y - 0.25, { deco: true });
+      put(end, s * w / 2, 0.23, 0.13, 0.23, C.cream, y + 0.72, { deco: true });
     }
   }
 
@@ -369,7 +415,10 @@ export class Kit {
 
   /** A wall along an axis with openings, which get a lintel and a sill. */
   wall(ax: Axis, x: number, z: number, l: number, h: number, ops: Opening[] = [], c = C.cream, y = 0, t = 0.4, trim: string = C.cream) {
-    const p = (a: number, b: number, y0: number, y1: number) => { if (b - a >= 0.02 && y1 - y0 >= 0.02) this.bar(ax, b - a, y1 - y0, t, c, ax === 'x' ? x + (a + b) / 2 : x, y + y0, ax === 'x' ? z : z + (a + b) / 2, { off: true }); };
+    const dx = (ax === 'x' ? l : t) / 2, dz = (ax === 'x' ? t : l) / 2;
+    const panel = ops.length ? { x0: x - dx, z0: z - dz, x1: x + dx, z1: z + dz, y0: y, y1: y + h } : undefined;
+    if (panel) this.panels.push(panel);
+    const p = (a: number, b: number, y0: number, y1: number) => { if (b - a >= 0.02 && y1 - y0 >= 0.02) this.bar(ax, b - a, y1 - y0, t, c, ax === 'x' ? x + (a + b) / 2 : x, y + y0, ax === 'x' ? z : z + (a + b) / 2, { off: true, panel }); };
     let a = -l / 2;
     for (const [at, w, y0, y1] of [...ops].sort((q, r) => q[0] - r[0])) {
       p(a, at - w / 2, 0, h); p(at - w / 2, at + w / 2, 0, y0); p(at - w / 2, at + w / 2, y1, h);
@@ -461,8 +510,9 @@ export class Kit {
     this.box(3.6, 0.3, 3.6, C.wood, x, y + h, z);
     this.railing([x - 1.8, z - 1.8, x + 1.8, z + 1.8], y + h + 0.3, [[side, 0, 1.4], ...gaps], 0.7, C.wood);
     this.off(4.2, 0.4, 4.2, rc, x, y + h + 2.4, z); this.off(2.6, 0.4, 2.6, rc, x, y + h + 2.8, z);
-    this.hang(x, y + h + 2.4, z, 0.5);
+    // Hang over the back rail, clear of the ladder and the head of anyone on the deck.
     const [i, j] = OUT[side];
+    this.hang(x - i * 1.65, y + h + 2.4, z - j * 1.65, 0.5);
     this.ladder(x + i * 1.8, z + j * 1.8, y, y + h + 0.3, side);
   }
   /** A platform round a tree with a ladder, its floor at y + 4.3. */
@@ -486,7 +536,7 @@ export class Kit {
   // ---- Props
 
   tree(x: number, z: number, k = 1, y = this.floor(x, z)) {
-    this.off(0.7 * k, 2.4 * k, 0.7 * k, C.trunk, x, y, z);
+    this.footing(0.7 * k, 2.4 * k, 0.7 * k, C.trunk, x, y, z);
     this.off(3 * k, 1.6 * k, 3 * k, C.leaf, x, y + 2 * k, z, { breeze: 0.16 });
     this.off(2.1 * k, 1.3 * k, 2.1 * k, C.leaf2, x, y + 3.5 * k, z, { breeze: 0.48 });
     this.off(k, 0.8 * k, k, C.leaf3, x, y + 4.8 * k, z, { breeze: 1, emit: 'leaves' });
@@ -498,7 +548,7 @@ export class Kit {
     for (const i of [-1, 1]) this.deco(0.22, 0.22, 0.08, '#515665', x, y + s - 0.25, z + i * (s / 2 + 0.03));
   }
   cover(x: number, z: number, w: number, d: number, c: string = C.blue, h = 1.3, y = this.floor(x, z)) { this.off(w, h, d, c, x, y, z); this.deco(w + 0.12, 0.14, d + 0.12, C.cream, x, y + h - 0.02, z); }
-  bush(x: number, z: number, k = 1, y = this.floor(x, z)) { this.off(1.8 * k, 1.1 * k, 1.4 * k, C.leaf, x, y, z, { breeze: 0.06 }); this.off(1.2 * k, 0.5 * k, k, C.leaf2, x, y + 1.1 * k, z, { breeze: 0.24 }); }
+  bush(x: number, z: number, k = 1, y = this.floor(x, z)) { this.footing(1.8 * k, 1.1 * k, 1.4 * k, C.leaf, x, y, z, { breeze: 0.06 }); this.off(1.2 * k, 0.5 * k, k, C.leaf2, x, y + 1.1 * k, z, { breeze: 0.24 }); }
   /** Layered rock. Its flat top counts as somewhere to walk unless `off`. Returns the height of the top. */
   rock(x: number, z: number, w: number, d: number, h: number, cs: string[] = ['#d98c5a', '#c97a4b', '#e6a36e'], f: Flags = {}, y = 0) {
     for (let i = 0, a = 0; a < h; i++, a += 2) { const t = Math.min(2, h - a); this.box(w - i * 0.5, t, d - i * 0.5, cs[i % cs.length], x, y + a, z, { ...f, ...(a + t < h ? { off: true } : {}) }); }
@@ -577,7 +627,7 @@ export class Kit {
   /** A lantern hung from something above, whose underside is at `top`. */
   hang(x: number, top: number, z: number, drop = 0.5) { this.deco(0.05, drop - 0.2, 0.05, C.ink, x, top - drop + 0.2, z); this.lantern(x, top - drop, z); }
   /** A lantern on a post, hanging out to a side. */
-  post(x: number, z: number, out: Side = 's', y = this.floor(x, z)) { this.off(0.18, 2.75, 0.18, C.dark, x, y, z); const [i, j] = OUT[out]; this.bracket(x + i * 0.09, y + 2.3, z + j * 0.09, out); }
+  post(x: number, z: number, out: Side = 's', y = this.floor(x, z)) { this.footing(0.18, 2.75, 0.18, C.dark, x, y, z); const [i, j] = OUT[out]; this.bracket(x + i * 0.09, y + 2.3, z + j * 0.09, out); }
   flag(x: number, y: number, z: number, c: string = C.red) { this.flags.push({ x, y, z, c }); }
   /** The hill, with its yellow outline and flag. Its flag moves with `fx, fz`, from its middle. */
   zone(x: number, y: number, z: number, w: number, d: number, { h = 2.5, fx = 0, fz = 0 } = {}) {
@@ -597,18 +647,18 @@ export class Kit {
 
   /**
    * A side's spawn building, with eight places to come in. It is long across the way it faces, with two doors there and one at each end. Needs level ground.
-   * `wide` gives it two wide front doors, with no window between, that every spawn stands straight behind.
+   * Each pair of columns starts behind an open door so holding forward takes everyone outside.
    */
-  base(side: 0 | 1, x: number, z: number, front: Side, wide = false) {
+  base(side: 0 | 1, x: number, z: number, front: Side) {
     const c = side ? C.blue : C.red, across = front === 'n' || front === 's', [w, d] = across ? [BASE_L, BASE_W] : [BASE_W, BASE_L], ops: Partial<Record<Side, Opening[]>> = {};
-    const face = wide ? [door(-BASE_DOOR[0], BASE_DOOR[1]), door(BASE_DOOR[0], BASE_DOOR[1])] : [door(-2.6), win(0, 1.2), door(2.6)];
+    const face = [door(-BASE_DOOR[0], BASE_DOOR[1]), door(BASE_DOOR[0], BASE_DOOR[1])];
     for (const s of ['n', 's', 'e', 'w'] as const) ops[s] = s === front ? face : s === FACING[front] ? [win(-2.4), win(2.4)] : [door()];
     this.house(x, z, w, d, { ...ops, c: side ? '#a9d2e8' : '#f0b8a0', rc: c, inner: false });
     this.deco(w - 0.8, 0.05, d - 0.8, C.cream, x, 2.96, z);
-    for (const i of [-1, 1]) this.lamp(x + (across ? i * 2.4 : 0), 2.7, z + (across ? 0 : i * 2.4), 6);
+    for (const i of [-1, 1]) this.lamp(x + (across ? i * w / 4 : 0), 2.6, z + (across ? 0 : i * d / 4), 6);
     const [i, j] = OUT[front];
     // The team's sign over the front, kept between the wide doors' lintels.
-    const sign = wide ? 0.44 : 1.6;
+    const sign = 0.44;
     this.deco(across ? sign : 0.06, 0.5, across ? 0.06 : sign, c, x + i * (w / 2 + 0.03), 2.4, z + j * (d / 2 + 0.03));
     this.bases.push({ side, x0: x - w / 2 + 0.2, z0: z - d / 2 + 0.2, x1: x + w / 2 - 0.2, z1: z + d / 2 - 0.2, y0: 0, y1: FLOOR });
     for (const a of [-3.1, -1.05, 1.05, 3.1]) for (const b of [-1.05, 1.05]) this.spawn(side, x + (across ? a : b), z + (across ? b : a), yawOf(front));
@@ -621,7 +671,7 @@ export class Kit {
     if (this.frame) throw new Error('Already placing something');
     const bFrom = this.boxes.length, ladFrom = this.ladders.length, wFrom = this.waters.length, baFrom = this.bases.length, lfFrom = this.lifts.length;
     const lmFrom = this.lamps.length, flFrom = this.flags.length, spFrom = this.spawns.length, scFrom = this.scattered.length, stFrom = this.stands.length, axFrom = this.axles.length;
-    const timbers = this.timbers.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
+    const timbers = this.timbers.length, panels = this.panels.length, hill = this.hill, q = ((turn % 4) + 4) % 4;
     this.frame = { x, y, z, turn: q };
     try { f(); } finally { this.frame = null; }
     const moveSpans = (l: Span[], from: number) => {
@@ -642,10 +692,11 @@ export class Kit {
           else if (q === 2) { b.nx = -nx; b.nz = -nz; }
           else if (q === 3) { b.nx = nz; b.nz = -nx; }
         }
-        for (let n = 0; n < q && (b.rx || b.rz); n++) { const rx = b.rx ?? 0; b.rx = -(b.rz ?? 0); b.rz = rx; }
+        turnAxes(b, q);
       }
     };
     moveSpans(this.boxes as Span[], bFrom);
+    moveSpans(this.panels, panels);
     if (this.ladders.length > ladFrom) moveSpans(this.ladders as Span[], ladFrom);
     if (this.waters.length > wFrom) moveSpans(this.waters as Span[], wFrom);
     if (this.bases.length > baFrom) moveSpans(this.bases as Span[], baFrom);
@@ -704,7 +755,12 @@ export class Kit {
         this.bar(t.ax, 0.35, 0.25, t.w, C.wood, t.ax === 'x' ? t.u : t.v, top - 0.25, t.ax === 'x' ? t.v : t.u, { deco: true });
       }
       const lx = t.ax === 'x' ? t.u + 2 : t.v, lz = t.ax === 'x' ? t.v : t.u + 2, lc = this.cell(lx, lz);
-      if (t.lamp && lc >= 0 && covered(lc) && !this.lamps.some(l => !l.night && Math.hypot(l.x - lx, l.z - lz) < 3.5 && Math.abs(l.y - top) < 2)) this.lamp(lx, Math.min(top, under(lc)) - 0.2, lz);
+      if (t.lamp && lc >= 0 && covered(lc) && !this.lamps.some(l => !l.night && Math.hypot(l.x - lx, l.z - lz) < 3.5 && Math.abs(l.y - top) < 2)) {
+        // The ceiling at the light can be a different height from the beam two metres back.
+        const beside = t.ax === 'x' ? lc - w : lc - 1;
+        const ceiling = covered(beside) ? Math.min(under(lc), under(beside)) : under(lc);
+        this.lamp(lx, ceiling - 0.2, lz);
+      }
     }
     const { post, thick, rails, c, wood } = land?.fence ?? { post: 1.8, thick: 0.2, rails: [0.6, 1.3], c: C.cream, wood: C.cream };
     for (const s of [-1, 1]) {

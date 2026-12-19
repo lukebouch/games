@@ -1,7 +1,7 @@
 // Paydirt, the false-fronted town of Gold Rush Gulch: its buildings, and what stands in and against them.
 // A `look` changes colour and decoration, and what is solid is the same in every look, so twins across the gulch play alike, but for one thing:
 // the office's strongroom is solid for the bank and the assay office and bars that let paint by for the sheriff and the store. Pair those like with like.
-import { C, FLOOR, cut, door, spin, win, type Axis, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
+import { C, FLOOR, cut, door, spin, turnAxes, win, type Axis, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import type { Mechanism } from '../world.ts';
 import { BOARD, BRASS, DARK, GOLD, INK, IRON, K1, K2, TIMBER, WHITE, bar, both, hatch, word } from './parts.ts';
 import { choice, colour, gaps, num, openings, piece, upstairs, yes } from './piece.ts';
@@ -20,7 +20,7 @@ function put(k: Kit, x: number, y: number, z: number, q: number, draw: () => voi
   for (const b of k.boxes.slice(from)) {
     const p = spin(b.x0, b.z0, q), r = spin(b.x1, b.z1, q);
     b.x0 = x + Math.min(p[0], r[0]); b.x1 = x + Math.max(p[0], r[0]); b.z0 = z + Math.min(p[1], r[1]); b.z1 = z + Math.max(p[1], r[1]); b.y0 += y; b.y1 += y;
-    for (let n = 0; n < q && (b.rx || b.rz); n++) [b.rx, b.rz] = [-(b.rz ?? 0), b.rx ?? 0];
+    turnAxes(b, q);
     if (b.axle) axles.add(b.axle);
   }
   for (const a of axles) { [a.x, a.z] = spin(a.x, a.z, q); a.x += x; a.y += y; a.z += z; a.yaw -= q * Math.PI / 2; }
@@ -34,7 +34,7 @@ function boards(k: Kit, ax: Axis, v: number, out: number, a: number, b: number, 
   for (let y = y0; y < y1; y += 0.3) for (const [p, lo, q, hi] of cut([a, y, b, y + 0.04], holes)) bar(k, ax, q - p, hi - lo, 0.06, c, (p + q) / 2, lo, v + out * 0.01);
 }
 /** The face a lot shows the street: clapboards, corner boards, and over the roof deck a false front whose panel rises `top`, braced from behind, with a cornice and the lot's word. `floors` are the openings, storey by storey. Returns the panel's width. */
-function front(k: Kit, w: number, d: number, top: number, c: string, trim: string, text: string, floors: Partial<Record<Side, Opening[]>>[]) {
+function front(k: Kit, w: number, d: number, top: number, c: string, trim: string, text: string, floors: Partial<Record<Side, Opening[]>>[], gaps: [Side, number, number][]) {
   const z = d / 2, y = floors.length * FLOOR, pw = Math.max(4, 0.45 * w), size = Math.min(0.22, (pw - 0.6) / (4 * text.length + 2)), bw = (4 * text.length + 2) * size, mid = y + top / 2, line = shade(c);
   k.off(pw, top - 0.8, 0.3, c, 0, y + 0.8, z - 0.15);
   k.deco(pw + 0.5, 0.18, 0.56, trim, 0, y + top, z - 0.15); k.deco(pw + 0.24, 0.12, 0.42, trim, 0, y + top - 0.12, z - 0.15);
@@ -43,7 +43,10 @@ function front(k: Kit, w: number, d: number, top: number, c: string, trim: strin
     for (const j of both) k.deco(0.6, y + 0.8, 0.6, trim, s * (w / 2 - 0.2), 0, j * (z - 0.2));
     k.deco(0.12, (top - 0.3) * 1.42, 0.12, TIMBER, s * pw / 3, y + (top - 0.3) * -0.21, z - 0.3 - (top - 0.3) / 2, { rx: Math.PI / 4 });
   }
-  const holes = (s: Side) => floors.flatMap((o, f) => clear(o[s] ?? [], f * FLOOR));
+  const holes = (s: Side) => [
+    ...floors.flatMap((o, f) => clear(o[s] ?? [], f * FLOOR)),
+    ...gaps.filter(([side]) => side === s).map(([, at, width]): Rect => [at - width / 2, y, at + width / 2, y + 0.8]),
+  ];
   // A blind at the head of each front window, lit from inside: by night the windows glow.
   floors.forEach((o, f) => { for (const [at, l, lo, hi] of o.s ?? []) if (lo) k.deco(l - 0.04, 0.24, 0.06, '#ffd98a', at, f * FLOOR + hi - 0.25, z - 0.2, glow); });
   boards(k, 'x', z, 1, 0.5 - w / 2, w / 2 - 0.5, 0.3, y + 0.75, line, holes('s')); k.deco(w - 1, 0.3, 0.1, trim, 0, y - 0.3, z);
@@ -53,7 +56,8 @@ function front(k: Kit, w: number, d: number, top: number, c: string, trim: strin
   return pw;
 }
 /** Where a porch's posts stand: at its ends and every 3.5 m or so between, but in no doorway. */
-const posts = (w: number, s: Opening[]) => { const n = Math.max(1, Math.round(w / 3.5)); return Array.from({ length: n + 1 }, (_, i) => (i / n - 0.5) * (w - 0.4)).filter(x => !s.some(q => !q[2] && Math.abs(x - q[0]) < 1)); };
+const posts = (w: number, s: Opening[], n = Math.max(1, Math.round(w / 3.5))) =>
+  Array.from({ length: n + 1 }, (_, i) => (i / n - 0.5) * (w - 0.4)).filter(x => !s.some(q => !q[2] && Math.abs(x - q[0]) < 1));
 /** A boardwalk `d` out from a wall at z, and posts at `xs` carrying whatever has its underside at y: a roof nobody stands on, or with `deck` a balcony and its railing. */
 function veranda(k: Kit, w: number, z: number, d: number, y: number, xs: number[], c: string, deck = false) {
   const m = z + d / 2;
@@ -80,6 +84,7 @@ function bottles(k: Kit, x0: number, x1: number, y: number, z: number, neck = tr
 function counter(k: Kit, l: number, c: string = TIMBER) {
   k.off(l, 1.1, 0.8, c, 0, 0, 0);
   k.deco(l + 0.12, 0.07, 0.96, DARK, 0, 1.08, 0); k.deco(l - 0.3, 0.06, 0.06, BRASS, 0, 0.2, 0.5);
+  for (const s of both) k.deco(0.08, 0.08, 0.13, BRASS, s * (l / 2 - 0.3), 0.19, 0.44);
   for (let i = 0, n = Math.round(l / 1.1); i < n; i++) k.deco(l / n - 0.24, 0.66, 0.05, shade(c, 1.18), (i + 0.5) * l / n - l / 2, 0.24, 0.4);
 }
 /** A brass grille over a counter, with a wicket in the middle. */
@@ -150,7 +155,7 @@ piece('Buildings', 'ground', 'Frontier shop', {
   for (const [s, o] of [['n', v.upN], ['e', v.upE], ['s', v.upS ?? (two && v.porch ? [door(), ...both.filter(() => v.w >= 8).map(i => win(i * (v.w / 2 - 1.7)))] : null)], ['w', v.upWest]] as const) if (o) up[s] = o;
   k.house(0, 0, v.w, v.d, { fl: v.storeys, r: 'flat', c: v.walls, n: v.n, e: v.e, s: v.s, w: v.west, up, stair: v.stair === 'any' ? undefined : v.stair, gaps: v.gaps, inner: false, deck: BOARD });
   for (let f = 0; f < v.storeys; f++) k.lamp(0, f * FLOOR + (two && !f ? 2.6 : 2.5), 0, 5);
-  front(k, v.w, v.d, 1.8, v.walls, v.trim, v.sign, [{ s: v.s, e: v.e, w: v.west }, { s: v.s.map(q => win(q[0])), e: v.e.map(q => win(q[0])), w: v.west.map(q => win(q[0])), ...up }].slice(0, v.storeys));
+  front(k, v.w, v.d, 1.8, v.walls, v.trim, v.sign, [{ s: v.s, e: v.e, w: v.west }, { s: v.s.map(q => win(q[0])), e: v.e.map(q => win(q[0])), w: v.west.map(q => win(q[0])), ...up }].slice(0, v.storeys), v.gaps);
   if (v.porch) veranda(k, v.w, v.d / 2, 2, two ? 2.8 : 2.7, posts(v.w, v.s), v.trim, two);
 });
 
@@ -158,11 +163,11 @@ piece('Buildings', 'ground', 'Frontier shop', {
 piece('Buildings', 'ground', 'Saloon', { look: choice('saloon', 'saloon', 'hotel'), walls: colour(SALMON), trim: colour(WHITE), gaps: gaps() }, (k, v) => {
   const bar = v.look === 'saloon', s = [door(0, 2.4), win(-4), win(4)], e = [door(1)], up = { s: [door(), win(-4), win(4)], e: [win(3.5)], n: [win(-4), win(4)], w: [] };
   k.house(0, 0, 13, 11, { fl: 2, r: 'flat', c: v.walls, s, e, n: [door(4)], w: [], up, stair: 'w', gaps: v.gaps, inner: false, deck: BOARD });
-  front(k, 13, 11, 2.2, v.walls, v.trim, bar ? 'SALOON' : 'HOTEL', [{ s, e }, up]);
+  front(k, 13, 11, 2.2, v.walls, v.trim, bar ? 'SALOON' : 'HOTEL', [{ s, e }, up], v.gaps);
   veranda(k, 13, 5.5, 2, 2.8, [-6.3, -2.2, 2.2, 6.3], v.trim, true);
   chandelier(k, 0, 2.8, 0.6); k.lamp(0, 5.5, 2.6, 6);
-  put(k, 1, 0, -3.9, 0, () => counter(k, 6));
-  put(k, 6.1, 0, 3.75, 1, () => upright(k, bar));
+  put(k, 0, 0, -3.9, 0, () => counter(k, 6));
+  put(k, 5.35, 0, 3.75, 1, () => upright(k, bar));
   for (const [x, z] of [[-1.5, 1.5], [2.5, 2]]) { k.off(1.4, 0.8, 1.4, DARK, x, 0, z); k.deco(1.5, 0.06, 1.5, bar ? '#3f8f5f' : WHITE, x, 0.8, z); }
   // Upstairs, three small rooms off a landing.
   for (const i of both) {
@@ -183,9 +188,10 @@ piece('Buildings', 'ground', 'Saloon', { look: choice('saloon', 'saloon', 'hotel
     for (let i = 0; i < 5; i++) k.deco(0.12, 0.012, 0.18, i % 2 ? WHITE : RED, -1.75 + i * 0.07, 0.86 + i * 0.012, 1.9, { ry: 0.5 - i * 0.25 });
     for (let i = 0; i < 4; i++) k.deco(0.1, 0.04 + i % 3 * 0.04, 0.1, CANDY[i], -1.4 + i % 2 * 0.18, 0.86, 1.3 + (i >> 1) * 0.18);
     k.deco(0.5, 0.04, 0.5, DARK, 2.6, 0.86, 2.2); k.deco(0.28, 0.16, 0.28, DARK, 2.6, 0.9, 2.2); k.deco(0.13, 0.26, 0.13, CANDY[3], 2.15, 0.86, 1.7); k.deco(0.05, 0.1, 0.05, CANDY[3], 2.15, 1.12, 1.7);
-    // The horseshoe: one over the door on its chain, and its big brother on the false front.
-    k.deco(0.04, 0.3, 0.04, C.ink, 0, 2.5, 7.4); horseshoe(k, 0, 2.3, 7.4, 0.5, { breeze: 0.5 });
-    k.deco(1.5, 0.22, 0.4, v.trim, 0, 8.38, 5.35); horseshoe(k, 0, 9.3, 5.35, 1.15);
+    // The horseshoe: one over the door on its chains, and its big brother on the false front.
+    for (const i of both) k.deco(0.04, 0.3, 0.04, C.ink, i * 0.16, 2.5, 7.4);
+    horseshoe(k, 0, 2.3, 7.4, 0.5, { breeze: 0.5 });
+    k.deco(1.5, 0.22, 0.4, v.trim, 0, 8.38, 5.35); horseshoe(k, 0, 9.17, 5.35, 1.15);
     put(k, -1.9, 1.35, 5.5, 0, () => poster(k)); put(k, 6.1, 1.4, -2.5, 1, () => poster(k));
   } else {
     for (const i of both) k.deco(0.07, 2.2, 1.15, DARK, i * 1.24, 0, 4.5);
@@ -193,19 +199,21 @@ piece('Buildings', 'ground', 'Saloon', { look: choice('saloon', 'saloon', 'hotel
     // The key rack: most of the keys are out.
     k.deco(2.7, 1.3, 0.06, DARK, 0.4, 1.15, -5.07);
     for (let i = 0; i < 15; i++) { const x = 0.4 + (i % 5 - 2) * 0.5, y = 1.26 + Math.floor(i / 5) * 0.38; k.deco(0.38, 0.28, 0.05, SACK, x, y, -5.03); if (i % 4 === 1) k.deco(0.06, 0.16, 0.04, BRASS, x, y + 0.06, -5); }
-    k.deco(0.2, 0.1, 0.2, BRASS, -1.2, 1.15, -3.8); k.deco(0.06, 0.06, 0.06, BRASS, -1.2, 1.25, -3.8); k.deco(0.6, 0.04, 0.4, WHITE, 0.4, 1.15, -3.8, { ry: 0.15 }); k.deco(0.03, 0.05, 0.4, DARK, 0.4, 1.15, -3.8, { ry: 0.15 });
+    k.deco(0.2, 0.1, 0.2, BRASS, -1.2, 1.15, -3.8); k.deco(0.06, 0.06, 0.06, BRASS, -1.2, 1.25, -3.8); k.deco(0.6, 0.04, 0.4, WHITE, 0.4, 1.15, -3.8, { ry: 0.15 }); k.deco(0.03, 0.05, 0.4, DARK, 0.4, 1.19, -3.8, { ry: 0.15 });
     for (const [x, z] of [[-1.5, 1.5], [2.5, 2]]) { k.deco(0.16, 0.2, 0.16, '#3fa7a0', x, 0.86, z); for (let i = 0; i < 3; i++) k.deco(0.12, 0.12, 0.12, CANDY[i], x + (i - 1) * 0.1, 1.06 + i % 2 * 0.07, z + (i - 1) * 0.06); }
     // A flag on the false front, to find the hotel by.
     k.deco(1.5, 0.22, 0.4, v.trim, 0, 8.38, 5.35); k.deco(0.08, 1.9, 0.08, WHITE, 0, 8.6, 5.35); k.deco(1.1, 0.6, 0.05, RED, 0.6, 9.85, 5.35, { breeze: 0.6 }); k.deco(1.1, 0.14, 0.06, WHITE, 0.6, 10.08, 5.35, { breeze: 0.6 });
   }
 });
 
-/** One building for the four that keep the town's valuables: the bank, the assay office, the sheriff's office and the general store. Each has a strongroom at the back with a hole in its floor: stand a ladder shaft under it, at the piece's 0, -1 and turned as the building is. */
+/** The bank, assay office, sheriff's office and general store share a strongroom.
+ * Centre a ladder shaft at local (0, -1) and turn it half a turn from the building
+ * so the rungs come up on the open door's side of the hole. */
 piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', 'assay', 'sheriff', 'store'), walls: colour(BUTTER), trim: colour(WHITE), gaps: gaps() }, (k, v) => {
   const { look } = v, bars = look === 'sheriff' || look === 'store', dug = look === 'bank' || look === 'sheriff', s = [door(), win(-3.5), win(3.5)], west = [win(2)], plate = look === 'bank' ? '#aab3bf' : BOARD;
   k.house(0, 0, 12, 10, { r: 'flat', c: v.walls, s, w: west, n: [], e: [], stair: 'e', gaps: v.gaps, inner: false, deck: BOARD });
   hatch(k, [-1, -2, 1, 0]);
-  const pw = front(k, 12, 10, 1.8, v.walls, v.trim, look.toUpperCase(), [{ s, w: west }]);
+  const pw = front(k, 12, 10, 1.8, v.walls, v.trim, look.toUpperCase(), [{ s, w: west }], v.gaps);
   veranda(k, 12, 5, 2, 2.7, posts(12, s), v.trim);
   k.lamp(0, 2.5, 3, 5); k.lamp(0, 2.5, -3, 4);
   // The strongroom: boards or steel, or for the cell and the stock cage bars, which stop people and let paint by.
@@ -216,8 +224,10 @@ piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', '
     for (let a = 0.15 - l / 2; a < l / 2; a += 0.3) bar(k, ax, 0.07, h, 0.07, C.ink, u + a, y, at);
     for (const a of h > 1 ? [0, 1.1, h - 0.1] : [0]) bar(k, ax, l, 0.1, 0.12, C.ink, u, y + a, at);
   };
-  for (const i of both) side(0.3, 2.7, 5.3, i * 2.15, 0, -1.95);
-  side(2.6, 2.7, 0.3, -0.7, 0, 0.55); side(1.4, 0.5, 0.3, 1.3, 2.2, 0.55);
+  // Leave a landing between the hatch and the shelves, leading straight out.
+  for (const x of [-2.15, 3.05]) side(0.3, 2.7, 5.3, x, 0, -1.95);
+  side(2.6, 2.7, 0.3, -0.7, 0, 0.55); side(0.5, 2.7, 0.3, 2.65, 0, 0.55);
+  side(1.8, 0.5, 0.3, 1.5, 2.2, 0.55);
   put(k, -3.85, 0, 1.4, 0, () => counter(k, 3.5, look === 'bank' ? DARK : TIMBER));
   // The hole: broken through from below, or a trapdoor stood open.
   if (dug) {
@@ -234,12 +244,12 @@ piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', '
     for (let i = 0; i < 3; i++) k.deco(0.86, 0.06, 0.06, BRASS, at(0.26)[0], 1.12, at(0.26)[1], { rz: i * Math.PI / 3, ...f });
     for (const y of [0.7, 1.5]) k.deco(0.18, 0.22, 0.18, C.ink, 0.55, y, 0.76);
     // Bare shelves, an empty strongbox, the bags the gold came in, and the one bar that was dropped.
-    for (const y of [0.7, 1.3, 1.9]) k.deco(0.3, 0.05, 3.6, TIMBER, 1.85, y, -2.3);
+    for (const y of [0.7, 1.3, 1.9]) k.deco(0.3, 0.05, 3.6, TIMBER, 2.75, y, -2.3);
     for (const y of [1.3, 1.9]) k.deco(1.9, 0.05, 0.3, TIMBER, -0.95, y, -4.45);
     k.off(1.9, 0.45, 0.8, IRON, -0.95, 0, -4.2); k.deco(1.7, 0.04, 0.6, C.ink, -0.95, 0.42, -4.2); k.deco(1.9, 0.8, 0.08, IRON, -0.95, 0.4, -4.5, { rx: -0.12 });
     for (const x of [-1.6, -0.3]) k.deco(0.1, 0.47, 0.84, BRASS, x, 0, -4.2);
     k.off(0.8, 0.5, 0.6, SACK, 1.5, 0, -3.5); k.deco(0.5, 0.14, 0.4, SACK, 1.55, 0.5, -3.45, { ry: 0.4 }); k.deco(0.2, 0.12, 0.2, '#cbb98e', 1.2, 0.5, -3.5);
-    k.deco(0.42, 0.09, 0.2, GOLD, 1.45, 0.04, -0.9, { ry: 0.5, glow: true }); k.deco(0.34, 0.07, 0.13, '#ffe07a', 1.45, 0.13, -0.9, { ry: 0.5, glow: true });
+    k.deco(0.42, 0.09, 0.2, GOLD, 2.35, 0.04, -2.7, { ry: 0.5, glow: true }); k.deco(0.34, 0.07, 0.13, '#ffe07a', 2.35, 0.13, -2.7, { ry: 0.5, glow: true });
     for (let i = 0; i < 3; i++) k.deco(pw * (0.62 - i * 0.2), 0.22, 0.4, v.trim, 0, 4.98 + i * 0.22, 4.85);
   } else if (look === 'sheriff') {
     put(k, -0.95, 0, -4.2, 0, () => bed(k, C.steel, 0.8));
@@ -252,8 +262,8 @@ piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', '
     // The rack of paint markers, hoppers and all.
     for (const y of [0.9, 1.6]) k.deco(1.5, 0.08, 0.14, DARK, -3.2, y, -4.53);
     for (let i = 0; i < 3; i++) { const x = -3.7 + i * 0.5; k.deco(0.07, 1.1, 0.07, C.ink, x, 0.75, -4.48); k.deco(0.1, 0.3, 0.16, C.ink, x, 0.75, -4.44); k.deco(0.18, 0.18, 0.18, CANDY[i], x, 1.4, -4.4); }
-    k.deco(0.16, 0.16, 0.03, BRASS, 2.5, 1.4, 0.36, { rz: 0.785 });
-    k.deco(1.2, 0.2, 0.4, v.trim, 0, 4.98, 4.85); disc(k, 0, 5.75, 4.85, 0.3, 0.12, GOLD); for (let i = 0; i < 3; i++) k.deco(1.1, 0.2, 0.1, GOLD, 0, 5.65, 4.85, { rz: Math.PI / 6 + i * Math.PI / 3 }); k.deco(0.2, 0.2, 0.16, BRASS, 0, 5.65, 4.85);
+    k.deco(0.16, 0.16, 0.03, BRASS, 3.05, 1.4, 0.305, { rz: 0.785 });
+    k.deco(1.2, 0.2, 0.4, v.trim, 0, 4.98, 4.85); k.deco(0.12, 0.4, 0.08, TIMBER, 0, 5.18, 4.85); disc(k, 0, 5.75, 4.85, 0.3, 0.12, GOLD); for (let i = 0; i < 3; i++) k.deco(1.1, 0.2, 0.1, GOLD, 0, 5.65, 4.85, { rz: Math.PI / 6 + i * Math.PI / 3 }); k.deco(0.24, 0.24, 0.16, BRASS, 0, 5.63, 4.85);
   } else if (look === 'assay') {
     k.off(1.9, 0.45, 0.8, TIMBER, -0.95, 0, -4.2); k.deco(1.96, 0.12, 0.86, DARK, -0.95, 0.45, -4.2); k.deco(0.16, 0.2, 0.06, BRASS, -0.95, 0.3, -3.78);
     for (const x of [-1.6, -0.3]) k.deco(0.1, 0.59, 0.9, IRON, x, 0, -4.2);
@@ -275,7 +285,7 @@ piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', '
     k.off(0.8, 0.5, 0.6, SACK, 1.5, 0, -3.5); k.deco(0.6, 0.26, 0.45, SACK, 1.5, 0.5, -3.5, { ry: 0.3 }); k.deco(0.2, 0.1, 0.2, '#cbb98e', 1.5, 0.76, -3.5);
     // Shelves of tins, a till, and jars of sweets on the counter.
     for (const y of [0.8, 1.4, 2]) { k.deco(3.1, 0.05, 0.3, TIMBER, -3.95, y, -4.45); bottles(k, -5.4, -2.5, y + 0.05, -4.45, false); }
-    for (const y of [0.7, 1.3, 1.9]) { k.deco(0.3, 0.05, 3.6, TIMBER, 1.85, y, -2.3); for (let i = 0; i < 5; i++) k.deco(0.2, 0.2, 0.24, CANDY[(i + y * 10) % 5], 1.85, y + 0.05, -3.8 + i * 0.7); }
+    for (const y of [0.7, 1.3, 1.9]) { k.deco(0.44, 0.05, 3.6, TIMBER, 2.82, y, -2.3); for (let i = 0; i < 5; i++) k.deco(0.2, 0.2, 0.24, CANDY[(i + y * 10) % 5], 2.75, y + 0.05, -3.8 + i * 0.7); }
     k.deco(0.5, 0.3, 0.4, BRASS, -2.7, 1.15, 1.4); k.deco(0.4, 0.14, 0.3, BRASS, -2.7, 1.45, 1.36); k.deco(0.56, 0.06, 0.2, DARK, -2.7, 1.15, 1.68);
     for (let i = 0; i < 3; i++) { k.deco(0.2, 0.3, 0.2, '#bfe6ee', -4.9 + i * 0.4, 1.15, 1.4); k.deco(0.16, 0.2, 0.16, CANDY[i], -4.9 + i * 0.4, 1.17, 1.4); k.deco(0.22, 0.05, 0.22, RED, -4.9 + i * 0.4, 1.45, 1.4); }
     k.deco(0.05, 1.5, 0.05, BOARD, 1.6, 0.1, 5.12, { rz: 0.12 }); k.deco(0.3, 0.3, 0.1, BRASS, 1.69, 0, 5.12);
@@ -318,7 +328,7 @@ piece('Buildings', 'ground', 'Chapel', { look: choice('church', 'church', 'depot
     k.deco(0.5, 0.04, 0.36, WHITE, -2.5, 1.17, -4.45, { rx: 0.3 }); k.deco(0.04, 0.05, 0.36, RED, -2.5, 1.18, -4.45, { rx: 0.3 });
     k.deco(0.12, 1, 0.08, TIMBER, -2.5, 1.5, -5.56); k.deco(0.6, 0.12, 0.08, TIMBER, -2.5, 2.1, -5.56);
     for (const x of [-3.6, -1.4]) { k.deco(0.1, 0.9, 0.1, BRASS, x, 0.04, -4.9); k.deco(0.07, 0.16, 0.07, '#fff0b0', x, 0.94, -4.9, glow); }
-    k.deco(0.26, 0.24, 0.26, '#3fa7a0', 0.6, 0.04, -5.2); for (let i = 0; i < 3; i++) k.deco(0.16, 0.16, 0.16, CANDY[i * 2 % 5], 0.5 + i * 0.1, 0.3 + i % 2 * 0.1, -5.2);
+    k.deco(0.26, 0.24, 0.26, '#3fa7a0', 0.6, 0.04, -5.2); for (let i = 0; i < 3; i++) k.deco(0.16, 0.16, 0.16, CANDY[i * 2 % 5], 0.5 + i * 0.1, 0.28 + i % 2 * 0.1, -5.2);
   } else {
     // The water tank, lettered so the stage knows where it is.
     k.deco(3.6, 2.2, 3.6, BOARD, 0, 10.5, 8); for (const y of [10.6, 12.4]) k.deco(3.72, 0.12, 3.72, DARK, 0, y, 8);
@@ -337,7 +347,7 @@ piece('Buildings', 'ground', 'Chapel', { look: choice('church', 'church', 'depot
 // ---- Parts, for these and for lots built from other houses
 
 /** Stands against a wall at 0, out to the south. */
-piece('Building parts', 'ground', 'Porch', { w: num(8, 3, 16), d: num(2, 1.5, 3), h: num(2.7, 2.4, 3.2), c: colour(WHITE) }, (k, v) => veranda(k, v.w, 0, v.d, v.h, posts(v.w, []), v.c));
+piece('Building parts', 'ground', 'Porch', { w: num(8, 3, 16), d: num(2, 1.5, 3), h: num(2.7, 2.4, 3.2), bays: num(0, 0, 6, 1), c: colour(WHITE) }, (k, v) => veranda(k, v.w, 0, v.d, v.h, posts(v.w, [], v.bays || undefined), v.c));
 /** A lettered board, read from both sides. Hung, it sways and creaks. */
 piece('Building parts', 'ground', 'Shop sign', { text: choice('SALOON', ...WORDS.slice(1)), c: colour(INK), board: colour(WHITE), hung: yes(false) }, (k, v) => {
   const size = 0.16, w = (4 * v.text.length + 2) * size, f: Flags = v.hung ? { breeze: 0.4 } : {};
@@ -345,12 +355,22 @@ piece('Building parts', 'ground', 'Shop sign', { text: choice('SALOON', ...WORDS
   for (const s of both) { word(k, v.text, 0, 3.5 * size, s * 0.05, size, v.c, s, f); if (v.hung) k.deco(0.04, 0.5, 0.04, C.ink, s * (w / 2 - 0.2), 7 * size, 0); }
 }, 3.3);
 /** Flags on a line that sags, `l` from end to end along x, for across a street; or a week's washing, left out. Its ends are at the height it stands. */
-piece('Building parts', 'ground', 'Bunting', { l: num(12, 3, 30), look: choice('flags', 'flags', 'washing') }, (k, { l, look }) => {
-  const wash = look === 'washing', n = Math.max(2, Math.round(l / (wash ? 0.9 : 0.62))), sag = (x: number) => (wash ? 0.12 : 0.05) * l * ((2 * x / l) ** 2 - 1);
+piece('Building parts', 'ground', 'Bunting', { l: num(12, 3, 30), look: choice('flags', 'flags', 'washing', 'long johns') }, (k, { l, look }) => {
+  const wash = look !== 'flags', suit = look === 'long johns';
+  const n = suit ? 2 * Math.floor(l / 2) + 1 : Math.max(2, Math.round(l / (wash ? 0.9 : 0.62)));
+  const sag = (i: number) => (wash ? 0.12 : 0.05) * l * ((2 * i / n - 1) ** 2 - 1);
   for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) * l / n - l / 2, y = sag(x), dy = sag(x + l / n / 2) - sag(x - l / n / 2), h = wash ? 0.5 + i * 7 % 3 * 0.18 : 0.34;
-    k.deco(Math.hypot(l / n, dy) + 0.02, 0.04, 0.04, INK, x, y, 0, { rz: Math.atan2(dy, l / n) });
-    if (wash) k.deco(0.44 + i * 5 % 3 * 0.12, h, 0.04, [WHITE, RED, WHITE, '#a4d4ee', SACK][i % 5], x, y - h, 0, { breeze: 0.5 });
+    const x = (i + 0.5) * l / n - l / 2, y = (sag(i) + sag(i + 1)) / 2, dy = sag(i + 1) - sag(i), h = 0.5 + i % 3 * 0.18;
+    k.deco(Math.hypot(l / n, dy) + 0.02, 0.04, 0.06, INK, x, y, 0, { rz: Math.atan2(dy, l / n) });
+    if (suit && i === (n - 1) / 2) {
+      // Hang the outfit from the centre of the line so it follows the sag.
+      k.deco(0.5, 0.58, 0.05, RED, x, y - 0.58, 0);
+      k.deco(0.08, 0.32, 0.06, WHITE, x, y - 0.38, 0);
+      for (const s of both) {
+        k.deco(0.2, 0.48, 0.05, RED, x + 0.15 * s, y - 1.06, 0);
+        k.deco(0.3, 0.18, 0.05, RED, x + 0.4 * s, y - 0.25, 0);
+      }
+    } else if (wash) k.deco(0.44 + i * 5 % 3 * 0.12, h, 0.04, [WHITE, RED, WHITE, '#a4d4ee', SACK][i % 5], x, y - h, 0, { breeze: 0.5 });
     else { k.deco(0.4, 0.2, 0.04, CANDY[i % 5], x, y - 0.2, 0, { breeze: 0.5 }); k.deco(0.2, 0.16, 0.04, CANDY[i % 5], x, y - 0.34, 0, { breeze: 0.8 }); }
   }
 }, 4.4);

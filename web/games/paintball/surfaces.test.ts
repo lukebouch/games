@@ -39,6 +39,34 @@ test('lighting subdivisions leave bevels only at the actual ends of a board, by 
   }
 });
 
+test('cutting windows and stairwells does not draw seams across plaster and floorboards', () => {
+  const k = yard();
+  k.placed(1, 1, 2, 1, () => {
+    k.wall('x', 0, 3, 8, 3, [[0, 2, 1, 2]]);
+    k.slab([-4, -4, 4, 4], 4, '#7a5232', [[-2, -2, 0, 1]]);
+  });
+  const w = k.done(), it = bake(w, true);
+  let result = it.next();
+  while (!result.done) result = it.next();
+  let wall = 0, floor = 0;
+  for (const g of fieldParts(w, result.value).solid) {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) {
+      const bits = n.array[4 * i + 3] & 15;
+      const x = p.getX(i), z = p.getZ(i);
+      if (n.getX(i) === -1 && Math.abs(x + 2.2) < .001 && p.getY(i) >= 3.5 && Math.abs(z - 2) < 2) {
+        assert.equal(bits & 3, 0, 'window cuts above the lintel');
+        wall++;
+      }
+      if (n.getY(i) === 1 && p.getY(i) === 5 && z > 3) {
+        assert.equal(bits & 3, x < -2.99 ? 1 : x > 4.99 ? 2 : 0, 'the deck beyond the stairwell');
+        floor++;
+      }
+    }
+  }
+  assert.ok(wall && floor);
+});
+
 test('a wall stops lantern light in the fog and the lit side points back to the lamp', () => {
   const k = yard();
   k.box(.5, 6, 10, '#777777', 0, 0, 0);
@@ -96,6 +124,21 @@ test('mist follows the highest water surface, skips rooms and leaves the grass o
   assert.ok(at(0).mist > 0 && at(0).mist < 1 && at(0).grass > 0);
   assert.equal(at(2).mist, 0);
   assert.equal(at(5).grass, 0);
+  tex.dispose();
+});
+
+test('grass stays out of wooden floors, including the edges of a turned house', () => {
+  const k = yard();
+  k.placed(.5, 0, .5, 1, () => k.house(0, 0, 8, 6));
+  k.deco(2, .08, 2, '#7a5232', 6, 2, 0);
+  k.deco(.1, .04, .1, '#ffe08a', 6.5, 0, .5);
+  const tex = weatherGround(k.done()), { data, width, height } = tex.image;
+  assert.ok(data);
+  const grass = (x: number, z: number) => data[4 * ((height / 2 + z) * width + width / 2 + x) + 2];
+  for (let z = -4; z <= 4; z++) for (let x = -3; x <= 3; x++) {
+    assert.equal(grass(x, z), 0, `grass through the floor at ${x}, ${z}`);
+  }
+  assert.ok(grass(6, 0), 'a raised awning and fallen petal leave the lawn intact');
   tex.dispose();
 });
 

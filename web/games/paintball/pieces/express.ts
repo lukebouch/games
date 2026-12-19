@@ -148,7 +148,7 @@ function clock(k: Kit, side: Side, y: number, d: number, r: number) {
     put(big ? 0.12 : 0.07, big ? 0.3 : 0.14, 0.04, big ? verm : inkDark, Math.sin(a) * r * 0.8, Math.cos(a) * r * 0.8, d + 0.13, turn(a));
   }
   for (const [a, l, w] of [[(5 + 50 / 60) * Math.PI / 6, r * 0.55, 0.13], [50 / 60 * 2 * Math.PI, r * 0.82, 0.08]]) put(w, l + 0.16, 0.04, inkDark, Math.sin(a) * (l / 2 - 0.08), Math.cos(a) * (l / 2 - 0.08), d + (w > 0.1 ? 0.16 : 0.2), turn(a));
-  put(0.16, 0.16, 0.06, gold, 0, 0, d + 0.22, {});
+  put(0.16, 0.16, 0.14, gold, 0, 0, d + 0.18, {});
 }
 
 /** A window to buy tickets at, in a wall that looks to a side, x, z on the wall. */
@@ -174,9 +174,9 @@ function ticketWindow(k: Kit, side: Side, x: number, z: number) {
 piece('Landmarks', 'ground', 'Station clock', {}, k => {
   const xs = [-9.5, -4.6, 4.6, 9.5], zs = [-6.5, -3.7, 3.7, 6.5], beamY = 3.45, eave = 3.95, upper = 7.2;
   // Stone paving with darker joints and a border.
-  k.deco(20, 0.03, 14, '#d9cbb0', 0, 0, 0);
-  for (let x = -8; x <= 8; x += 2) k.deco(0.05, 0.035, 13.4, '#c4b497', x, 0, 0);
-  for (let z = -6; z <= 6; z += 2) k.deco(19.4, 0.035, 0.05, '#c4b497', 0, 0, z);
+  k.deco(20, 0.05, 14, '#d9cbb0', 0, -0.02, 0);
+  for (let x = -8; x <= 8; x += 2) k.deco(0.05, 0.02, 13.4, '#c4b497', x, 0.015, 0);
+  for (let z = -6; z <= 6; z += 2) k.deco(19.4, 0.02, 0.05, '#c4b497', 0, 0.015, z);
   for (const s of both) { k.deco(20, 0.04, 0.35, stoneDark, 0, 0, s * 6.85); k.deco(0.35, 0.04, 14, stoneDark, s * 9.85, 0, 0); }
   // The outer frame, open on all four sides, and the four tall pillars round the middle.
   for (const x of xs) for (const z of zs) {
@@ -269,14 +269,14 @@ piece('Landmarks', 'ground', 'Station clock', {}, k => {
   }
   k.deco(8.8, 0.06, 0.06, gold, 0, beamY - 0.06, -6.25);
   // The departure board over the south way in, the station's name over the east and west, and ticket windows either side.
-  k.deco(3.8, 1.05, 0.16, timberDark, 0, 2.38, 6.5);
+  k.deco(3.8, beamY - 2.38, 0.16, timberDark, 0, 2.38, 6.5);
   for (let n = 0; n < 3; n++) {
     k.deco(3.4, 0.22, 0.18, cream, 0, 2.48 + n * 0.3, 6.5, glow);
     for (let m = 0; m < 6; m++) k.deco(m === 0 ? 0.5 : 0.22, 0.13, 0.2, m === 0 ? verm : inkDark, -1.45 + m * 0.55 + (m ? 0.2 : 0), 2.52 + n * 0.3, 6.5);
   }
   star(k, 'z', 0, 3.85, 6.5, 0.36, 0.2, gold);
   for (const s of both) {
-    k.deco(0.16, 0.95, 3.1, lacquer, s * 9.5, 2.45, 0);
+    k.deco(0.16, beamY - 2.45, 3.1, lacquer, s * 9.5, 2.45, 0);
     k.deco(0.18, 0.7, 2.9, white, s * 9.5, 2.6, 0);
     for (const u of [-0.9, -0.3, 0.3, 0.9]) k.deco(0.2, 0.42, 0.34, lacquer, s * 9.5, 2.74, u);
     k.deco(0.2, 0.1, 2.9, verm, s * 9.5, 2.5, 0);
@@ -289,7 +289,7 @@ function bench(k: Kit, x: number, z: number, l: number) {
   k.box(l, 0.42, 0.62, timber, x, 0, z);
   k.deco(l + 0.06, 0.05, 0.66, timberDark, x, 0.42, z);
   for (const s of both) k.deco(0.1, 0.42, 0.66, timberDark, x + s * (l / 2 - 0.2), 0, z);
-  k.deco(l, 0.5, 0.08, timber, x, 0.6, z - 0.32);
+  k.deco(l, 0.63, 0.08, timber, x, 0.47, z - 0.32);
 }
 
 /** A ticket office in the south corner on a side, with windows towards the hill and the middle. */
@@ -309,7 +309,7 @@ function kiosk(k: Kit, s: number) {
 }
 
 piece('Landmarks', 'ground', 'Shrine walk', {}, k => {
-  const deck = 3.5, plank = '#b77a4e', plank2 = '#a96d43', piers = [6.5, 11, 15.4];
+  const deck = 3.5, plank = '#b77a4e', plank2 = '#a96d43', piers = [6.5, 11, 15.5];
   // The deck, its planks, and vermilion fascia.
   k.box(32, 0.35, 6, plank, 0, deck - 0.35, 0);
   for (let x = -15.5; x < 16; x += 1) k.deco(0.5, 0.012, 5.9, plank2, x, deck, 0);
@@ -322,7 +322,7 @@ piece('Landmarks', 'ground', 'Shrine walk', {}, k => {
   for (const p of piers) for (const s of both) {
     for (const z of [-2.4, 2.4]) {
       const bed = k.height(s * p, z);
-      if (bed < 0) k.off(0.86, -bed, 0.86, stoneDark, s * p, bed, z);
+      if (bed < 0) k.off(0.92, -bed, 0.92, stoneDark, s * p, bed, z);
       pillar(k, s * p, z, deck - 0.35, 0.5);
     }
     k.off(0.3, 0.3, 5.1, verm, s * p, 2.5, 0);
@@ -345,14 +345,14 @@ piece('Landmarks', 'ground', 'Shrine walk', {}, k => {
     for (const z of both) hung(k, s * 8.6, deck + 2.45, z * 1.75, 0.2, 0.24, { mon: 0 });
     // Stone lanterns lighting the way beneath.
     for (const z of both) {
-      const bed = k.height(s * 4.7, z * 2.2);
-      if (bed < 0) k.off(0.66, -bed, 0.66, stoneDark, s * 4.7, bed, z * 2.2);
-      k.off(0.7, 0.35, 0.7, stoneDark, s * 4.7, 0, z * 2.2);
-      k.off(0.32, 0.8, 0.32, stone, s * 4.7, 0.35, z * 2.2);
-      k.off(0.66, 0.55, 0.66, stone, s * 4.7, 1.15, z * 2.2);
-      k.deco(0.68, 0.36, 0.68, '#ffcf7a', s * 4.7, 1.24, z * 2.2, glow);
-      k.off(0.95, 0.2, 0.95, stoneDark, s * 4.7, 1.7, z * 2.2);
-      k.deco(0.5, 0.2, 0.5, stoneDark, s * 4.7, 1.9, z * 2.2);
+      const bed = k.height(s * 4.6, z * 2.2);
+      if (bed < 0) k.off(0.7, -bed, 0.7, stoneDark, s * 4.6, bed, z * 2.2);
+      k.off(0.7, 0.35, 0.7, stoneDark, s * 4.6, 0, z * 2.2);
+      k.off(0.32, 0.8, 0.32, stone, s * 4.6, 0.35, z * 2.2);
+      k.off(0.66, 0.55, 0.66, stone, s * 4.6, 1.15, z * 2.2);
+      k.deco(0.68, 0.36, 0.68, '#ffcf7a', s * 4.6, 1.24, z * 2.2, glow);
+      k.off(0.95, 0.2, 0.95, stoneDark, s * 4.6, 1.7, z * 2.2);
+      k.deco(0.5, 0.2, 0.5, stoneDark, s * 4.6, 1.9, z * 2.2);
       k.lamps.push({ x: s * 4.2, y: 1.4, z: z * 2.2, i: 5, night: true });
     }
   }
@@ -387,14 +387,18 @@ piece('Landmarks', 'ground', 'Shrine walk', {}, k => {
   k.deco(0.36, 0.06, 0.36, '#c9932a', 0, deck + 1.8, -1.62);
   for (const [a, c] of [[-0.05, verm], [0.05, white]] as const) k.deco(0.06, 1.1, 0.06, c, a, deck + 0.6, -1.6, { breeze: 0.25 });
   for (const s of both) stoneFox(k, s * 1.6, deck, -2.45, s);
-  torii(k, 'x', 0, deck, -0.95, 3.0, 3.3, true);
+  torii(k, 'x', 0, deck, -1.2, 3.0, 3.3, true);
   // Lanterns on poles along the north rail, prayer plaques on one side and paper fortunes on the other.
   for (const x of [-13, -2.6, 2.6, 13]) {
     k.deco(0.12, 2.2, 0.12, lacquer, x, deck, -2.75);
     k.deco(0.6, 0.08, 0.08, verm, x, deck + 2.2, -2.75);
     hung(k, x + 0.25, deck + 2.2, -2.75, 0.12, 0.2, { mon: 2 });
   }
-  k.deco(2.4, 1.1, 0.08, timber, 5.2, deck + 0.95, -2.75);
+  for (const x of [4, 6.4]) {
+    k.deco(0.1, 2.05, 0.1, timberDark, x, deck, -2.75);
+    k.deco(0.1, 1.9, 0.1, timberDark, -x, deck, -2.75);
+  }
+  k.deco(2.4, 1.1, 0.12, timber, 5.2, deck + 0.95, -2.75);
   k.deco(2.6, 0.12, 0.3, ink, 5.2, deck + 2.05, -2.75);
   for (let n = 0; n < 12; n++) {
     const x = 4.25 + (n % 6) * 0.38, y = deck + 1.2 + Math.floor(n / 6) * 0.45;
@@ -535,7 +539,11 @@ function coach(k: Kit, s: number) {
       }
       u = Math.max(u, q);
     }
-    // Racks over the windows, and straps to hold.
+    // Ceiling brackets carry the luggage racks and the strap rail.
+    for (const v of [0.5, 5.5, 10.5, 15.5]) {
+      box(v - 0.03, v + 0.03, top - 0.25, top - 0.2, side, side * 2.1, gold);
+      box(v - 0.03, v + 0.03, top - 0.2, top - 0.04, side * 1.02, side * 1.08, gold);
+    }
     for (const v of [1.7, 2.0]) box(0.4, 15.6, floor + 2.32, floor + 2.36, side * v - 0.02, side * v + 0.02, gold);
     box(0.4, 15.6, top - 0.28, top - 0.25, side * 1.05 - 0.02, side * 1.05 + 0.02, gold);
     for (let v = 1.2; v < 15.4; v += 0.7) {
@@ -554,8 +562,8 @@ function coach(k: Kit, s: number) {
     star(k, 'z', X(8.5), floor + 0.81, side * 2.36, 0.2, 0.02, cream);
     for (const v of [1.8, 5.2, 8.6, 12, 15.4]) {
       if (ds.some(d => Math.abs(v - d) < 0.5)) continue;
-      k.deco(0.03, 0.14, 0.03, lacquer, X(v), top - 0.14, side * 2.5);
-      chochin(k, X(v), top - 0.43, side * 2.5, 0.14, { mon: 0, light: v === 5.2 || v === 12 });
+      box(v - 0.04, v + 0.04, top + 0.02, top + 0.08, side * 2.4, side * 2.55, lacquer);
+      hung(k, X(v), top + 0.02, side * 2.5, 0.23, 0.14, { mon: 0, light: v === 5.2 || v === 12 });
     }
   }
   // The roof, arched in steps.
@@ -564,7 +572,7 @@ function coach(k: Kit, s: number) {
   for (const v of [3, 7, 11, 15]) box(v - 0.35, v + 0.35, top + 0.6, top + 0.8, -0.3, 0.3, inkDark);
   box(0.2, 16.8, top - 0.04, top, -2.1, 2.1, cream);
   for (const v of [4, 12]) { box(v - 0.6, v + 0.6, top - 0.1, top - 0.04, -0.2, 0.2, '#fff3c8', { deco: true, glow: true }); k.lamp(X(v), top - 0.15, 0, 7); }
-  for (const v of [2.2, 8, 13.8]) { k.deco(0.03, 0.12, 0.03, lacquer, X(v), top - 0.16, 0); chochin(k, X(v), top - 0.42, 0, 0.13, { mon: 2, light: false }); }
+  for (const v of [2.2, 8, 13.8]) hung(k, X(v), top - 0.04, 0, 0.17, 0.13, { mon: 2, light: false });
   // The inner end has a door onto the gap, framed by its bellows.
   panel(k, 'z', X(0.1), -2.1, 2.1, floor, top, [[0, 1.2, 0, 2.15], [-1.45, 0.8, 1.25, 2.15], [1.45, 0.8, 1.25, 2.15]], jade, cream, 1.2);
   for (const z of both) box(-0.3, 0, floor, floor + 2.5, z * 0.75 - 0.12, z * 0.75 + 0.12, '#2b2b31');
@@ -593,11 +601,15 @@ function coach(k: Kit, s: number) {
   box(17, 17.35, 0.12, 0.5, -2.2, 2.2, lacquer);
   for (const z of both) box(17.35, 17.55, 0.22, 0.42, z * 1.5 - 0.12, z * 1.5 + 0.12, '#3f4048');
   box(17.35, 17.6, 0.2, 0.36, -0.15, 0.15, '#3f4048');
-  for (const z of both) link(k, [X(17.05), floor + 2.1, z * 0.9], [X(17.07), floor + 1.6, z * 0.75], 0.03, 0.03, lacquer);
+  for (const z of both) {
+    box(16.98, 17.09, floor + 2.05, floor + 2.13, z * 0.83, z * 0.92, lacquer);
+    link(k, [X(17.05), floor + 2.1, z * 0.9], [X(17.07), floor + 1.6, z * 0.75], 0.03, 0.03, lacquer);
+  }
   box(16.05, 16.78, floor, floor + 0.95, -2.1, -0.9, timberDark, { off: true });
   box(16.05, 16.78, floor + 0.95, floor + 1.0, -2.1, -0.9, gold);
   for (const v of [-1.8, -1.45, -1.1]) k.deco(0.12, 0.08, 0.12, '#fff3c8', X(16.6), floor + 1.0, v, glow);
   link(k, [X(16.4), floor + 1.0, -1.3], [X(16.4), floor + 1.25, -1.3], 0.05, 0.05, gold);
+  box(16.37, 16.43, floor + 1, floor + 1.18, -1.73, -1.67, lacquer);
   disc(k, 'x', X(16.4), floor + 1.3, -1.7, 0.16, 0.04, gold, {}, 3);
 }
 
@@ -626,10 +638,10 @@ function wares(k: Kit, kind: string) {
       const x = -3.25 + (i % 9) * 0.81, y = 1.6 + Math.floor(i / 9) * 0.62, n = i % 5;
       mask(k, x, y, -0.27, n === 2 ? '#e2412e' : n === 4 ? '#2a2328' : white, n === 2 ? gold : verm);
     }
-    for (let i = 0; i < 4; i++) mask(k, -2.6 + i * 0.7, counter + 0.03, 0.9, i % 2 ? white : gold, verm, true);
+    for (let i = 0; i < 4; i++) mask(k, -2.6 + i * 0.7, counter, 1.1, i % 2 ? white : gold, verm, true);
     for (const x of [1.1, 2.1, 3.1]) {
       k.deco(0.04, 0.85, 0.04, timber, x, counter, 1.2);
-      for (let j = 0; j < 4; j++) k.deco(0.26, 0.1, 0.02, [verm, gold, jade, cream][j], x, counter + 0.85, 1.22, { rz: j * Q, breeze: 0.8 });
+      for (let j = 0; j < 4; j++) k.deco(0.26, 0.1, 0.02, [verm, gold, jade, cream][j], x, counter + 0.85, 1.22 + j * 0.01, { rz: j * Q, breeze: 0.8 });
     }
   } else {
     for (const y of ys) for (let i = 0; i < 6; i++) {
@@ -655,7 +667,7 @@ function wares(k: Kit, kind: string) {
 }
 /** A festival mask on the wall, or lying on the counter. */
 function mask(k: Kit, x: number, y: number, z: number, face: string, mark: string, flat = false) {
-  const put = (w: number, h: number, dx: number, dy: number, c: string, dz = 0) => flat ? k.deco(w, 0.05, h, c, x + dx, y + dz, z - dy) : k.deco(w, h, 0.06, c, x + dx, y + dy, z + dz);
+  const put = (w: number, h: number, dx: number, dy: number, c: string, dz = 0) => flat ? k.deco(w, 0.05, h, c, x + dx, y + dz, z - dy - h / 2) : k.deco(w, h, 0.06, c, x + dx, y + dy, z + dz);
   put(0.36, 0.38, 0, 0, face);
   put(0.18, 0.16, 0, -0.1, face, 0.05);
   for (const s of both) {
@@ -680,7 +692,7 @@ piece('Buildings', 'ground', 'Festival shop', { kind: choice('tea', 'tea', 'mask
     k.deco(0.24, 0.4, 0.24, lacquer, s * 3.9, 0, 2.05);
     k.off(0.2, 2.75, 2.2, verm, s * 3.9, 0, 0.75);
     k.deco(0.05, 2.0, 0.62, c, s * 4.05, 0.6, 1.7, { breeze: 0.25 });
-    k.deco(0.06, 0.06, 0.7, lacquer, s * 4.05, 2.6, 1.7);
+    k.deco(0.1, 0.06, 0.7, lacquer, s * 4.03, 2.6, 1.7);
     star(k, 'x', s * 4.08, 2.25, 1.7, 0.3, 0.02, cream, { breeze: 0.25 });
     hung(k, s * 4.3, 2.75, 2.35, 0.1, 0.26, { mon: 2 });
   }
@@ -693,7 +705,7 @@ piece('Buildings', 'ground', 'Festival shop', { kind: choice('tea', 'tea', 'mask
   }
   k.deco(1.8, 0.62, 0.1, timberDark, 0, 2.97, 2.05);
   k.deco(1.6, 0.48, 0.12, cream, 0, 3.04, 2.05);
-  if (kind === 'tea') { k.deco(0.36, 0.24, 0.14, jade, 0, 3.18, 2.05, { rz: 0.5 }); k.deco(0.04, 0.22, 0.14, jadeDark, 0, 3.15, 2.05, { rz: 0.5 }); }
+  if (kind === 'tea') { k.deco(0.36, 0.24, 0.14, jade, 0, 3.18, 2.05, { rz: 0.5 }); k.deco(0.04, 0.22, 0.16, jadeDark, 0, 3.15, 2.05, { rz: 0.5 }); }
   else if (kind === 'mask') { k.deco(0.3, 0.3, 0.14, white, 0, 3.13, 2.05); for (const s of both) { k.deco(0.08, 0.12, 0.14, white, s * 0.1, 3.4, 2.05); k.deco(0.09, 0.03, 0.15, verm, s * 0.07, 3.33, 2.05); } }
   else { k.deco(0.5, 0.26, 0.14, '#d6b36a', 0, 3.18, 2.05); for (const a of [-0.13, 0.13]) k.deco(0.04, 0.27, 0.15, '#a37b3a', a, 3.17, 2.05); }
   wares(k, kind);
@@ -701,7 +713,7 @@ piece('Buildings', 'ground', 'Festival shop', { kind: choice('tea', 'tea', 'mask
 
 piece('Nature and rock', 'ground', 'Sakura', {}, k => {
   const bark = '#5b3a33', pinks = ['#f6b3c6', '#f9c8d6', '#ee93b0', '#fde4ec'];
-  k.off(0.6, 2.7, 0.6, bark, 0, 0, 0);
+  k.footing(0.6, 2.7, 0.6, bark);
   k.deco(0.72, 0.3, 0.72, '#4a2e28', 0, 0, 0);
   for (const y of [0.7, 1.5, 2.2]) k.deco(0.64, 0.05, 0.64, '#6e4a40', 0, y, 0);
   const ends: P3[] = [];
@@ -721,11 +733,11 @@ piece('Nature and rock', 'ground', 'Sakura', {}, k => {
       k.deco(k.rnd(0.7, 1.1), k.rnd(0.5, 0.8), k.rnd(0.7, 1.1), pinks[(i + j) % 4], x + Math.sin(a) * d, y - 0.3 + k.rnd(-0.1, 0.55), z + Math.cos(a) * d, { breeze: 0.3 + j * 0.1 });
     }
     k.deco(0.5, 0.4, 0.5, white, x + 0.2, y + 0.45, z - 0.15, { breeze: 0.4 });
-    k.deco(0.18, 0.5, 0.18, pinks[2], x + 0.6, y - 0.95, z + 0.4, { breeze: 0.8 });
+    k.deco(0.18, 0.66, 0.18, pinks[2], x + 0.6, y - 0.95, z + 0.4, { breeze: 0.8 });
   });
   for (let i = 0; i < 6; i++) {
-    const a = k.rnd(0, 6.28), d = k.rnd(0.6, 2.2), x = Math.sin(a) * d, z = Math.cos(a) * d;
-    k.deco(0.12, 0.015, 0.09, pinks[i % 4], x, k.surface(x, z) + 0.005, z, { ry: a });
+    const a = (i + k.rnd(0.15, 0.85)) * Math.PI / 3, d = k.rnd(0.6, 2.2), x = Math.sin(a) * d, z = Math.cos(a) * d;
+    k.deco(0.12, 0.015, 0.09, pinks[i % 4], x, k.surface(x, z, 'point') + 0.005, z, { ry: a });
   }
 });
 
@@ -735,7 +747,7 @@ piece('Lights', 'ground', 'Paper lamp', {}, k => {
   k.deco(0.22, 0.1, 0.22, gold, 0, 2.2, 0);
   link(k, [0, 3.35, 0], [0, 3.35, 0.95], 0.1, 0.1, verm);
   link(k, [0, 2.95, 0.02], [0, 3.32, 0.5], 0.06, 0.06, verm);
-  k.deco(0.1, 0.1, 0.1, gold, 0, 3.32, 0.95);
+  k.deco(0.12, 0.12, 0.12, gold, 0, 3.29, 0.95);
   k.deco(0.62, 0.1, 0.62, ink, 0, 3.7, 0);
   k.deco(0.4, 0.1, 0.4, ink2, 0, 3.8, 0);
   k.deco(0.12, 0.14, 0.12, gold, 0, 3.9, 0);
@@ -763,7 +775,7 @@ piece('Cover and props', 'ground', 'Travel bags', { high: yes(false) }, (k, { hi
   }
   // A satchel left leaning on the front, and luggage tags stamped with a fox.
   k.deco(0.5, 0.42, 0.2, '#9a5a32', 0.0, 0, 0.6, { rx: -0.12 });
-  k.deco(0.5, 0.14, 0.22, '#7b4a2c', 0.0, 0.3, 0.62, { rx: -0.12 });
+  k.deco(0.54, 0.14, 0.22, '#7b4a2c', 0.0, 0.3, 0.62, { rx: -0.12 });
   k.deco(0.07, 0.07, 0.02, brass, 0.0, 0.33, 0.73);
   for (const [x, y, z] of [[-0.2, 0.5, 0.47], [1.3, 0.4, 0.66], [-1.3, 1.0, 0.3]] as P3[]) {
     k.deco(0.02, 0.14, 0.02, tassel, x, y, z);
@@ -779,7 +791,7 @@ function bag(k: Kit, x: number, y: number, z: number, w: number, h: number, d: n
   k.deco(0.24, 0.06, 0.06, trim, x, y + h / 2, z + d / 2 + 0.02);
   k.deco(0.3, 0.04, 0.08, '#4c2c1e', x, y + h + 0.0, z);
   const tints = [verm, gold, '#7fd3c0', cream, '#6f8fd8'];
-  for (let n = 0; n < 3; n++) k.deco(k.rnd(0.14, 0.22), k.rnd(0.1, 0.16), 0.012, tints[(n + Math.round(w * 10)) % 5], x - w * 0.4 + n * w * 0.18 + w * 0.05, y + h * 0.3 + (n % 2) * 0.12, z + d / 2 + 0.006, { rz: k.rnd(-0.2, 0.2) });
+  for (let n = 0; n < 3; n++) k.deco(k.rnd(0.14, 0.22), k.rnd(0.1, 0.16), 0.012, tints[(n + Math.round(w * 10)) % 5], x + w * (n * 0.25 - 0.36), y + h * 0.3 + (n % 2) * 0.12, z + d / 2 + 0.006, { rz: k.rnd(-0.2, 0.2) });
 }
 
 piece('Cover and props', 'ground', 'Bell crate', {}, k => {
@@ -789,7 +801,7 @@ piece('Cover and props', 'ground', 'Bell crate', {}, k => {
   k.off(x1 - x0 - 0.16, 0.62, z1 - z0 - 0.16, straw, (x0 + x1) / 2, 0, (z0 + z1) / 2);
   for (const y of [0.08, 0.72]) for (const s of both) k.deco(x1 - x0 + 0.04, 0.1, 0.03, pine2, (x0 + x1) / 2, y, s > 0 ? z1 + 0.005 : z0 - 0.005);
   for (const a of both) for (const s of both) k.deco(0.1, h, 0.03, pine2, (x0 + x1) / 2 + a * 0.6, 0, s > 0 ? z1 + 0.005 : z0 - 0.005);
-  for (let i = 0; i < 14; i++) k.deco(k.rnd(0.12, 0.3), 0.03, 0.03, i % 3 ? straw : '#cfa957', k.rnd(x0 + 0.15, x1 - 0.15), 0.62 + k.rnd(0, 0.12), k.rnd(z0 + 0.15, z1 - 0.15), { ry: k.rnd(0, 3), rz: k.rnd(-0.4, 0.4) });
+  for (let i = 0; i < 14; i++) k.deco(k.rnd(0.12, 0.3), 0.03, 0.03, i % 3 ? straw : '#cfa957', k.rnd(x0 + 0.15, x1 - 0.15), k.rnd(0.605, 0.62), k.rnd(z0 + 0.15, z1 - 0.15), { ry: k.rnd(0, 3), rz: k.rnd(-0.4, 0.4) });
   const bx = (x0 + x1) / 2, bz = (z0 + z1) / 2;
   k.deco(0.46, 0.03, 0.5, '#7a5a2a', bx, 0.62, bz);
   k.deco(0.34, 0.035, 0.3, '#5e4420', bx, 0.62, bz - 0.02);
@@ -810,7 +822,7 @@ piece('Cover and props', 'ground', 'Bell crate', {}, k => {
   for (let i = 0; i < 9; i++) k.deco(0.06, 0.02, 0.06, gold, -0.85 + (i % 3) * 0.3 + (i > 5 ? 0.1 : 0), 0.015, 0.55 + Math.floor(i / 3) * 0.14, { ry: 0.2 });
   for (let i = 0; i < 3; i++) k.deco(0.6, 0.02, 0.03, cream, -0.5, 0.018, 0.6 + i * 0.12, { ry: 0.2 });
   link(k, [-0.1, 0.03, 0.62], [0.4, 0.03, 0.72], 0.04, 0.03, white);
-  link(k, [0.4, 0.03, 0.72], [0.62, 0.03, 0.52], 0.04, 0.03, tassel);
+  link(k, [0.4, 0.03, 0.72], [0.62, 0.03, 0.52], 0.04, 0.04, tassel);
   k.deco(0.1, 0.06, 0.1, tassel, 0.64, 0, 0.5);
 });
 
@@ -1016,7 +1028,7 @@ piece('Landmarks', 'ground', 'Fox lantern', { flute: yes(false) }, (k, { flute }
   } else {
     // A long transverse flute to its right, bound in red, a tassel and a paper streamer swaying from its end, and two gold notes drifting off.
     const a: P3 = [0.18, 2.44, 0.97], b: P3 = [-1.3, 2.3, 0.72];
-    link(k, a, b, 0.075, 0.075, lacquer);
+    link(k, at(a, b, 0.01), at(a, b, 0.99), 0.075, 0.075, lacquer);
     for (const t of [0.12, 0.42, 0.78]) link(k, at(a, b, t - 0.03), at(a, b, t + 0.03), 0.095, 0.095, verm);
     for (const t of [0, 1]) link(k, at(a, b, t - 0.02 * (t ? 1 : -1)), at(a, b, t), 0.1, 0.1, gold);
     for (const t of [0.52, 0.6, 0.68]) { const [x, y, z] = at(a, b, t); k.deco(0.035, 0.02, 0.035, gold, x, y + 0.035, z); }

@@ -22,16 +22,16 @@ function finish(b: Box) {
 
 export function markFinish(b: Box, pos: Float32Array, nor: Int8Array, start: number, end: number) {
   const material = finish(b) << 4;
-  const turned = b.rx || b.ry || b.rz;
+  const turned = b.rx || b.ry || b.rz, edge = b.panel ?? b;
   for (let i = start; i < end; i++) {
     const j = i * 4, x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
     // Project on the same axes as the shader. Allow for the 1.5 mm overlap that seals cracks.
     const side = nor[j] !== 0, flat = nor[j + 1] !== 0;
     const u = side ? z : x, v = flat ? z : y;
     nor[j + 3] = material | (turned ? 0 :
-      (u <= (side ? b.z0 : b.x0) + 0.002 ? 1 : 0) |
-      (u >= (side ? b.z1 : b.x1) - 0.002 ? 2 : 0) |
-      (v <= (flat ? b.z0 : b.y0) + 0.002 ? 4 : 0) |
-      (v >= (flat ? b.z1 : b.y1) - 0.002 ? 8 : 0));
+      (u <= (side ? edge.z0 : edge.x0) + 0.002 ? 1 : 0) |
+      (u >= (side ? edge.z1 : edge.x1) - 0.002 ? 2 : 0) |
+      (v <= (flat ? edge.z0 : edge.y0) + 0.002 ? 4 : 0) |
+      (v >= (flat ? edge.z1 : edge.y1) - 0.002 ? 8 : 0));
   }
 }

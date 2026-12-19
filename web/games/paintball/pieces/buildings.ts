@@ -19,7 +19,10 @@ function build(k: Kit, v: House) {
   const h = k.house(0, 0, v.w, v.d, { fl: v.storeys, r: v.roof, c: v.walls, rc: v.top, n: v.n, e: v.e, s: v.s, w: v.west, up, stair: v.stair === 'any' ? undefined : v.stair, noHatch: !v.hatch, gaps: v.gaps, deck: v.deck, parapet: v.parapet, inner: v.crate });
   facade(k, v, up);
   if (v.ceiling && v.roof === 'gable') k.deco(v.w - 0.8, 0.05, v.d - 0.8, C.cream, 0, h - 0.04, 0);
-  if (v.lamp && v.roof !== 'none') for (let f = 0; f < v.storeys; f++) k.lamp(0, f * FLOOR + (f === v.storeys - 1 ? 2.76 : 2.6) - (v.roof === 'flat' ? 0.26 : 0), 0, 5);
+  if (v.lamp && v.roof !== 'none') for (let f = 0; f < v.storeys; f++) {
+    const slab = f < v.storeys - 1 ? 0.2 : v.roof === 'flat' ? 0.3 : v.ceiling ? 0.04 : 0;
+    k.lamp(0, (f + 1) * FLOOR - slab - 0.2, 0, 5);
+  }
   return h;
 }
 /** Thin facade details, cut around the actual doors and windows on each floor. */
@@ -79,7 +82,7 @@ piece('Buildings', 'ground', 'Workmen hut', { roof: colour(C.blue) }, (k, v) => 
 });
 piece('Buildings', 'ground', 'Spawn base', { team: choice<'red' | 'blue'>('red', 'red', 'blue'), harbour: yes(false) }, (k, v) => {
   const side = v.team === 'red' ? 0 : 1;
-  k.base(side, 0, 0, 's', v.harbour);
+  k.base(side, 0, 0, 's');
   if (v.harbour) boatShed(k, side);
 });
 
@@ -116,7 +119,7 @@ function boatShed(k: Kit, side: 0 | 1) {
   const y = 1.75, R = 0.3, z = BACK + 0.24;
   for (let n = 0; n < 8; n++) {
     const a = n * Math.PI / 4;
-    k.deco(0.27, 0.11, 0.08, n % 2 ? C.cream : C.red, R * Math.cos(a), y + R * Math.sin(a) - 0.055, z, { rz: a + Math.PI / 2 });
+    k.deco(0.27, 0.11, n % 2 ? 0.1 : 0.08, n % 2 ? C.cream : C.red, R * Math.cos(a), y + R * Math.sin(a) - 0.055, z, { rz: a + Math.PI / 2 });
   }
   k.deco(0.22, 0.08, 0.1, NAVY, 0, y + R + 0.1, z - 0.02);
 }
@@ -285,11 +288,15 @@ piece('Walls and forts', 'ground', 'Castle gate', { w: num(4, 2, 6), c: colour(C
   k.deco(1.1, 0.62, 0.05, GOLD, 0, 3.37, 0.52); k.deco(0.96, 0.5, 0.06, GREEN, 0, 3.43, 0.53); duck(k, -0.03, 3.47, 0.53, 0.6, 's');
 });
 piece('Walls and forts', 'ground', 'Wall', { l: num(6, 1, 30), h: num(3, 0.5, 8), t: num(0.4, 0.2, 2), c: colour(C.cream), holes: openings(door(-1.4), win(1.4)) }, (k, v) => k.wall('x', 0, 0, v.l, v.h, v.holes, v.c, 0, v.t));
-piece('Walls and forts', 'ground', 'Ruined wall', { l: num(6, 2, 16), h: num(2, 1, 3) }, (k, v) => { k.off(v.l, v.h * 0.4, 0.4, STONE, 0, 0, 0); k.off(v.l * 0.6, v.h * 0.35, 0.4, STONE, -v.l * 0.2, v.h * 0.4, 0); k.off(v.l * 0.3, v.h * 0.25, 0.4, C.stone, -v.l * 0.35, v.h * 0.75, 0); });
+piece('Walls and forts', 'ground', 'Ruined wall', { l: num(6, 2, 16), h: num(2, 1, 3) }, (k, v) => { k.footing(v.l, v.h * 0.4, 0.4, STONE); k.off(v.l * 0.6, v.h * 0.35, 0.4, STONE, -v.l * 0.2, v.h * 0.4, 0); k.off(v.l * 0.3, v.h * 0.25, 0.4, C.stone, -v.l * 0.35, v.h * 0.75, 0); });
 piece('Walls and forts', 'ground', 'Battlements', { l: num(6, 2, 30), c: colour(C.stone) }, (k, v) => k.merlons('x', 0, 0, v.l, 0, v.c));
 piece('Walls and forts', 'ground', 'Railing', { l: num(5, 1, 30), c: colour(C.dark) }, (k, v) => k.rail('x', 0, 0, 0, v.l, [], 0.7, v.c));
 piece('Walls and forts', 'ground', 'Railing round', { w: num(5, 2, 20), d: num(4, 2, 20), gaps: gaps(['s', 0, 1.6]), c: colour(C.dark) }, (k, v) => k.railing([-v.w / 2, -v.d / 2, v.w / 2, v.d / 2], 0, v.gaps, 0.7, v.c));
-piece('Walls and forts', 'ground', 'Wall stairs', { h: num(4.3, 1, 8), w: num(1.6, 1, 4), c: colour(STONE) }, (k, v) => { const n = Math.ceil(v.h / 0.5), run = 0.5; k.stairs(-(n * run + 1.4) / 2 + run / 2, 0, 0, v.w, n, 'e', v.c, v.h / n, run); k.box(1.4, v.h, v.w, v.c, (n * run) / 2, 0, 0); });
+piece('Walls and forts', 'ground', 'Wall stairs', { h: num(4.3, 1, 8), w: num(1.6, 1, 4), landing: num(1.4, 1, 4), c: colour(STONE) }, (k, v) => {
+  const n = Math.ceil(v.h / 0.5), run = 0.5;
+  k.stairs(-(n * run + v.landing) / 2 + run / 2, 0, 0, v.w, n, 'e', v.c, v.h / n, run);
+  k.box(v.landing, v.h, v.w, v.c, (n * run) / 2, 0, 0);
+});
 piece('Walls and forts', 'ground', 'Pillar', { w: num(1, 0.3, 3), h: num(5, 1, 10), c: colour(C.stone) }, (k, v) => { k.off(v.w, v.h, v.w, v.c, 0, 0, 0); k.deco(v.w + 0.3, 0.4, v.w + 0.3, STONE, 0, 0, 0); k.deco(v.w + 0.3, 0.3, v.w + 0.3, STONE, 0, v.h - 0.3, 0); });
 
 // Landmarks: whole places, to hold or fight over.
@@ -307,13 +314,13 @@ piece('Landmarks', 'ground', 'Castle keep', { walls: colour('#c7c0b0') }, (k, v)
   }
 });
 piece('Landmarks', 'ground', 'Plaza tower', { c: colour(C.stone), banner: colour(C.red) }, (k, v) => {
-  for (const i of [-1, 1]) for (const j of [-1, 1]) { k.off(1, 5, 1, v.c, i * 3, 0, j * 3); k.deco(1.3, 0.4, 1.3, STONE, i * 3, 0, j * 3); k.deco(1.3, 0.3, 1.3, STONE, i * 3, 4.7, j * 3); k.lantern(i * 3.8, 6.52, j * 3.8, 4); }
+  for (const i of [-1, 1]) for (const j of [-1, 1]) { k.off(1, 5, 1, v.c, i * 3, 0, j * 3); k.deco(1.3, 0.4, 1.3, STONE, i * 3, 0, j * 3); k.deco(1.3, 0.3, 1.3, STONE, i * 3, 4.7, j * 3); k.lantern(i * 3.8, 6.5, j * 3.8, 4); }
   for (const s of [-1, 1]) k.deco(8.12, 0.18, 0.14, '#94553e', 0, 5.28, s * 4);
   k.box(8, 0.5, 8, v.c, 0, 5, 0); k.railing([-4, -4, 4, 4], 5.5, [['e', -2.4, 1.6], ['w', 2.4, 1.6]], 0.8, v.c, 0.3);
   for (const s of [-1, 1]) { k.stairs(s * 9.5, 0, s * -2.4, 1.6, 10, s > 0 ? 'w' : 'e', v.c, 5.5 / 11, 0.58); k.deco(0.06, 0.8, 1.6, v.banner, s * 4.02, 4.9, s * 1.2); k.hang(s * 2.4, 5, 0, 0.6); }
 });
-piece('Landmarks', 'ground', 'Mill', { walls: colour(C.cream) }, (k, v) => {
-  k.house(0, 0, 10, 9, { fl: 2, r: 'flat', c: v.walls, w: [door(1.6), win(-2)], s: [door(-1), win(2.6)], e: [win(-2.4, 1.2)], n: [win(-3), win(3)], up: { w: [win(2.4)], s: [win(-2.6), win(2.6)], n: [win(-3)], e: [win(3, 1)] }, stair: 'e', inner: false, gaps: [['n', -3.9, 1.8], ['w', 0, 1.6]] }); k.lamp(0, 2.7, 0, 6); k.lamp(0, 5.6, 0, 5);
+piece('Landmarks', 'ground', 'Mill', { walls: colour(C.cream), gaps: gaps() }, (k, v) => {
+  k.house(0, 0, 10, 9, { fl: 2, r: 'flat', c: v.walls, w: [door(1.6), win(-2)], s: [door(-1), win(2.6)], e: [win(-2.4, 1.2)], n: [win(-3), win(3)], up: { w: [win(2.4)], s: [win(-2.6), win(2.6)], n: [win(-3)], e: [win(3, 1)] }, stair: 'e', inner: false, gaps: [['n', -3.9, 1.8], ...v.gaps] }); k.lamp(0, 2.6, 0, 6); k.lamp(0, 5.5, 0, 5);
   k.wheel(5.8, 1.6, 1, 2.1, 10);
   k.deco(1.7, 0.4, 0.4, C.trunk, 5.5, 1.4, 1);
   k.stairs(3.9, 0, -5.5, 1.8, 12, 'w', C.wood); k.box(1.8, 0.3, 1.8, C.wood, -3.9, 5.7, -5.5); k.rail('x', -3.9, 6, -6.3, 1.8); k.rail('z', -4.72, 6, -5.5, 1.5);

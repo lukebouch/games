@@ -75,16 +75,16 @@ piece('Nature and rock', 'ground', 'Cow', { coat: choice('brown', 'brown', 'spot
       d(0.44, 0.06, 0.06, INK, px, py - 0.22, pz + 0.3);
     } else {
       d(0.42, 0.42, 0.55, c.head, px, py - 0.42, pz + 0.07);
-      d(0.36, 0.24, 0.16, c.muzzle, px, py - 0.42, pz + 0.42);
+      d(0.36, 0.24, 0.16, c.muzzle, px, py - 0.41, pz + 0.42);
       d(0.44, 0.06, 0.06, INK, px, py - 0.16, pz + 0.18);
     }
     for (const s of both) d(0.3, 0.08, 0.08, '#efe6cf', px + s * 0.27, py - 0.02, pz, { rz: s * 0.5 });
     d(0.8, 0.1, 0.14, coat === 'spotted' ? c.patch : c.head, px, py - 0.18, pz + 0.02);
     if (crown) {
       d(0.56, 0.1, 0.36, SHUTTER, px, py, pz);
-      [GERANIUM, GENTIAN, ARNICA, EDELWEISS, ALPENROSE].forEach((f, i) => d(0.17, 0.16, 0.17, f, px + (i - 2) * 0.12, py + 0.08, pz + (i % 2 ? -0.08 : 0.08), { breeze: 0.3 }));
+      [GERANIUM, GENTIAN, ARNICA, EDELWEISS, ALPENROSE].forEach((f, i) => d(0.15, 0.16, 0.15, f, px + (i - 2) * 0.12, py + 0.08, pz + (i % 2 ? -0.08 : 0.08), { breeze: 0.3 }));
       d(0.1, 0.38, 0.1, '#2f6b46', px, py + 0.1, pz - 0.12, { breeze: 0.5 });
-      d(0.08, 0.3, 0.04, GERANIUM, px + 0.2, py - 0.3, pz - 0.2, { breeze: 0.6 });
+      d(0.08, 0.32, 0.04, GERANIUM, px + 0.2, py - 0.31, pz - 0.2, { breeze: 0.6 });
     }
   };
   if (grazing) k.moving({ kind: 'rock', x: 0, y: 1.15, z: 0.62, yaw: 0, axis: 'along', swing: 0.07, rate: 1.4 }, () => { beam(k, [0, 1.2, 0.55], [0, 0.72, 1.0], 0.4, c.body, {}, 0.42); head(0, 0.68, 0.98, true); });
@@ -92,6 +92,7 @@ piece('Nature and rock', 'ground', 'Cow', { coat: choice('brown', 'brown', 'spot
   // The bell under her neck: a big one on a broad embroidered strap for the procession.
   const [bx, by, bz] = grazing ? [0, 0.5, 0.92] : lying ? [0, 0.3, 0.82] : [0, 0.68, 0.9], big = crown ? 1.5 : 1;
   if (crown) d(0.5, 0.14, 0.3, GERANIUM, bx, by + 0.24 * big, bz - 0.04);
+  else if (!lying && !grazing) d(0.08, 0.1, 0.06, LARCH_D, bx, by + 0.24, bz);
   d(0.2 * big, 0.24 * big, 0.18 * big, BRASS, bx, by, bz, { voice: 'cowbell' });
 });
 
@@ -106,8 +107,8 @@ piece('Nature and rock', 'ground', 'Goat', {}, k => {
   beam(k, [0, 0.62, 0.2], [0, 0.86, 0.38], 0.2, coat, {}, 0.18);
   k.moving({ kind: 'rock', x: 0, y: 0.8, z: 0.35, yaw: 0, axis: 'up', swing: 0.6, rate: 0.45 }, () => {
     k.deco(0.2, 0.2, 0.32, coat, 0, 0.78, 0.48);
-    k.deco(0.08, 0.21, 0.28, black, 0, 0.78, 0.53);
-    k.deco(0.08, 0.16, 0.07, '#d8cbb4', 0, 0.64, 0.58);
+    k.deco(0.08, 0.22, 0.28, black, 0, 0.77, 0.53);
+    k.deco(0.08, 0.13, 0.07, '#d8cbb4', 0, 0.64, 0.58);
     k.deco(0.42, 0.05, 0.08, coat, 0, 0.92, 0.4);
     for (const s of both) beam(k, [s * 0.06, 0.96, 0.44], [s * 0.06, 1.06, 0.14], 0.05, '#4d4a48');
   });
@@ -133,7 +134,7 @@ piece('Nature and rock', 'ground', 'Marmot', { burrow: yes(true) }, (k, { burrow
   k.deco(0.95, 0.14, 0.75, '#b39466', -0.8, 0.16, -0.38);
   k.deco(0.55, 0.1, 0.45, '#bc9c6c', -0.82, 0.3, -0.42);
   k.deco(0.34, 0.2, 0.04, '#2a211c', -0.8, 0.01, 0.15);
-  k.deco(0.2, 0.12, 0.18, GRANITE[2], -1.35, 0, 0.25, { ry: 0.5 });
+  k.deco(0.2, 0.12, 0.18, GRANITE[2], -1.32, 0, 0.3, { ry: 0.5 });
 });
 
 /** A billy with great swept horns, to stand on a crag's ledge. */
@@ -150,7 +151,7 @@ piece('Nature and rock', 'ground', 'Ibex', {}, k => {
   // Each horn sweeps up and back over its shoulders in an arc, thinning.
   for (const s of both) for (let i = 0; i < 3; i++) {
     const at = (a: number): TrackPoint => [s * 0.07, 1.36 + 0.46 * Math.sin(a), 0.16 + 0.46 * Math.cos(a)];
-    beam(k, at(0.25 + i * 0.8), at(1.05 + i * 0.8), 0.11 - i * 0.025, horn);
+    beam(k, at(i ? 0.25 + i * 0.8 : 0), at(1.05 + i * 0.8), 0.11 - i * 0.025, horn);
   }
 });
 
@@ -162,7 +163,7 @@ piece('Nature and rock', 'ground', 'Hospice dog', { pose: choice('sitting', 'sit
     k.deco(0.1, 0.33, 0.35, white, 0, y, z + 0.005);
     k.deco(0.26, 0.16, 0.16, white, 0, y, z + 0.24);
     k.deco(0.1, 0.06, 0.04, INK, 0, y + 0.1, z + 0.33);
-    k.deco(0.46, 0.2, 0.12, mask, 0, y + 0.08, z - 0.08);
+    k.deco(0.48, 0.2, 0.12, mask, 0, y + 0.08, z - 0.08);
     k.deco(0.38, 0.04, 0.04, INK, 0, y + 0.2, z + 0.15);
   };
   const barrel = (y: number, z: number) => {
@@ -193,20 +194,27 @@ piece('Nature and rock', 'ground', 'Eagle', { r: num(10, 4, 20) }, (k, { r }) =>
   const gold = '#7c5230', wing = '#5e3f26', tips = '#33261c', bank = 0.15;
   k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob: 0.7 }, () => {
     k.deco(0.34, 0.26, 0.95, gold, r, 0, 0, { voice: 'eagle' });
-    k.deco(0.24, 0.2, 0.26, '#e2c27c', r, 0.06, -0.58);
+    k.deco(0.24, 0.18, 0.26, '#e2c27c', r, 0.06, -0.58);
     k.deco(0.1, 0.1, 0.14, '#f2c14a', r, 0.04, -0.76);
     k.deco(0.48, 0.06, 0.44, wing, r, 0.08, 0.66);
     for (const s of both) {
       // Each part sits where turning the bird by `bank` about its body would put it.
       const at = (x: number, y: number) => y + x * bank;
       k.deco(1.1, 0.07, 0.62, gold, r + s * 0.72, at(s * 0.72, 0.16), -0.02, { rz: s * 0.1 + bank });
-      k.deco(1.1, 0.06, 0.54, wing, r + s * 1.75, at(s * 1.75, 0.27), 0.02, { rz: s * 0.14 + bank });
+      k.deco(1.1, 0.06, 0.54, wing, r + s * 1.75, at(s * 1.75, 0.27), 0, { rz: s * 0.14 + bank });
       for (const z of [-0.18, 0, 0.18]) k.deco(0.42, 0.04, 0.11, tips, r + s * 2.48, at(s * 2.48, 0.38), z + 0.04, { rz: s * 0.2 + bank });
     }
   });
 }, 16);
 
 // ---- Snow
+
+/** Tuck the low edge into each terrace, keeping the top at the intended height. */
+function footing(k: Kit, x0: number, z0: number, x1: number, z1: number) {
+  let low = 0;
+  for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) low = Math.min(low, k.surface(x, z));
+  return low;
+}
 
 /**
  * A drift, stepped up from the south in half metres or less so anybody can climb it, and steeper round the other sides.
@@ -222,7 +230,8 @@ piece('Nature and rock', 'ground', 'Snow bank', { w: num(6, 2, 16), d: num(4, 2,
     // Three lumps a step, their fronts and backs a little out of line, the lowest in shade.
     for (let j = 0; j < 3; j++) {
       const front = z1 - 0.15 * r(i * 9 + 2 + j), c = !i ? SNOW_S : (i + j) % 2 ? '#eaf2f9' : SNOW;
-      k.span(cuts[j], 0, z0 + 0.3 * r(i * 9 + 5 + j), cuts[j + 1], top, front, c);
+      const back = z0 + 0.3 * r(i * 9 + 5 + j);
+      k.span(cuts[j], footing(k, cuts[j], back, cuts[j + 1], front), back, cuts[j + 1], top, front, c);
       // Humps on the outer lumps, drawn only, clear of the middle where the way up runs.
       if (j !== 1 && r(i * 9 + 40 + j) < 0.7) k.deco((cuts[j + 1] - cuts[j]) * 0.7, 0.18, Math.min(0.6, front - z0 - 0.2), c === SNOW ? '#eaf2f9' : SNOW, (cuts[j] + cuts[j + 1]) / 2, top, front - 0.4);
     }
@@ -232,7 +241,11 @@ piece('Nature and rock', 'ground', 'Snow bank', { w: num(6, 2, 16), d: num(4, 2,
   // Rounded lumps on the top and along the back, drawn only, where nobody's way up runs.
   const H = n * rise;
   k.deco(Math.max(0.6, (x1 - x0) * 0.5), 0.2, 0.7, SNOW, (x0 + x1) / 2 + (r(90) - 0.5) * 0.4, H, z0 + 0.4);
-  for (const s of both) k.deco(0.9 + 0.6 * r(91 + s), Math.min(0.6, H * 0.45), 0.9, SNOW_S, s * (w / 2 - 0.1), 0, -d / 2 + 0.3 + r(93 + s) * 0.8);
+  for (const s of both) {
+    const width = 0.9 + 0.6 * r(91 + s), x = s * (w / 2 - 0.1), z = -d / 2 + 0.3 + r(93 + s) * 0.8;
+    const low = footing(k, x - width / 2, z - 0.45, x + width / 2, z + 0.45);
+    k.deco(width, Math.min(0.6, H * 0.45) - low, 0.9, SNOW_S, x, low, z);
+  }
 });
 
 /**
@@ -248,7 +261,7 @@ piece('Nature and rock', 'ground', 'Snow wall', { l: num(8, 2, 24), h: num(2.5, 
   [0.22, 0.42, 0.6, 0.8].forEach((f, j) => {
     for (let i = 0; i < n; i++) {
       const y = f * (h - 0.4) + 0.12 * (hash(i, j, 3) - 0.5);
-      k.deco(seg + 0.02, j === 2 ? 0.05 : 0.04, 0.03, j === 2 ? '#d6d0c2' : '#c2d8ee', -l / 2 + (i + 0.5) * seg, y, 0.005, { rz: 0.04 * (hash(i, j, 4) - 0.5) });
+      k.deco(seg - 0.004, j === 2 ? 0.05 : 0.04, 0.03, j === 2 ? '#d6d0c2' : '#c2d8ee', -l / 2 + (i + 0.5) * seg, y, 0.005, { rz: 0.04 * (hash(i, j, 4) - 0.5) });
     }
   });
   // Grey slush along its foot, and old snow heaped unevenly along its top.
@@ -266,8 +279,11 @@ piece('Nature and rock', 'ground', 'Snow patch', { w: num(8, 2, 40, 1), d: num(6
     else if (q < 1) k.tint(x, z, x + 1, z + 1, SNOW_S);
   });
   for (let i = 0; i < Math.min(6, Math.round(w * d / 24)) && inner.length; i++) {
-    const [x, z] = inner[Math.floor(hash(seed, i, 21) * inner.length)], px = x + 0.5, pz = z + 0.5, s = 0.5 + hash(seed, i, 22) * 0.8;
-    k.deco(s * 1.6, 0.08 + 0.12 * hash(seed, i, 23), s, i % 3 ? SNOW : SNOW_S, px, k.surface(px, pz), pz, { ry: hash(seed, i, 24) * 3 });
+    const [x, z] = inner[Math.floor(hash(seed, i, 21) * inner.length)], px = x + 0.5, pz = z + 0.5, y = k.surface(px, pz);
+    if (k.height(px, pz) !== y) continue; // The gallery mouth can be open above a cut.
+    // The rotated lump must fit a single metre at the lip of a drop.
+    const s = footing(k, x - 1, z - 1, x + 2, z + 2) < y ? 0.5 : 0.5 + hash(seed, i, 22) * 0.8;
+    k.deco(s * 1.6, 0.08 + 0.12 * hash(seed, i, 23), s, i % 3 ? SNOW : SNOW_S, px, y, pz, { ry: hash(seed, i, 24) * 3 });
   }
 });
 
@@ -299,7 +315,8 @@ piece('Nature and rock', 'ground', 'Sledge', {}, k => {
   }
   k.deco(0.48, 0.05, 0.78, LARCH, 0, 0.26, -0.05);
   for (const z of [-0.3, 0, 0.3]) k.deco(0.5, 0.02, 0.08, LARCH_D, 0, 0.3, z - 0.05);
-  beam(k, [0, 0.28, 0.6], [0.15, 0.02, 0.95], 0.025, GERANIUM);
+  k.deco(0.44, 0.06, 0.06, LARCH, 0, 0.25, 0.59);
+  beam(k, [0, 0.28, 0.6], [0, 0.01, 0.95], 0.025, GERANIUM);
 });
 
 /** A red and black marker for where the road runs under the snow. */
@@ -348,7 +365,7 @@ piece('Nature and rock', 'ground', 'Flower meadow', { w: num(12, 4, 40, 1), d: n
   // Clusters in the hearts of the clumps, as many as the boxes allow: a tuft of stalks with two flower heads on it.
   for (let i = 0, boxes = Math.floor(w * d / 6); hearts.length && boxes >= 3; i++, boxes -= 3) {
     const [x, z, c] = hearts[Math.floor(hash(seed, i, 34) * hearts.length)], px = x + 0.2 + 0.6 * hash(seed, i, 37), pz = z + 0.2 + 0.6 * hash(seed, i, 38), y = k.surface(px, pz), a = hash(seed, i, 36) * TAU;
-    k.deco(0.28, 0.22, 0.28, TUFT, px, y, pz, { breeze: 0.3, ry: a });
+    k.deco(0.28, 0.3, 0.28, TUFT, px, y, pz, { breeze: 0.3, ry: a });
     for (const [u, h] of [[0.1, 0.22], [-0.1, 0.3]]) k.deco(0.22, 0.12, 0.22, c, px + Math.cos(a) * u, y + h, pz + Math.sin(a) * u, { breeze: 0.6, ry: a });
   }
 });
@@ -362,7 +379,8 @@ piece('Nature and rock', 'ground', 'Scree', { w: num(10, 3, 40, 1), d: num(8, 3,
     if (q < 0.8) on.push([x, z]);
   });
   for (let i = 0; i < Math.min(14, Math.round(w * d / 12)) && on.length; i++) {
-    const [x, z] = on[Math.floor(hash(seed, i, 41) * on.length)], px = x + hash(seed, i, 42), pz = z + hash(seed, i, 43), s = 0.25 + 0.4 * hash(seed, i, 44), y = k.surface(px, pz);
+    const [x, z] = on[Math.floor(hash(seed, i, 41) * on.length)], px = x + 0.42 + 0.16 * hash(seed, i, 42), pz = z + 0.42 + 0.16 * hash(seed, i, 43), s = 0.25 + 0.4 * hash(seed, i, 44), y = k.surface(px, pz);
+    if (k.height(px, pz) !== y) continue;
     k.deco(s, s * (0.4 + 0.3 * hash(seed, i, 45)), s * 0.8, GRANITE[i % 3], px, y, pz, { ry: hash(seed, i, 46) * 3 });
     if (i % 3 === 0) k.deco(s * 0.5, s * 0.3, s * 0.5, GRANITE[(i + 2) % 3], px + 0.1, y + s * 0.4, pz, { ry: hash(seed, i, 47) * 3 });
   }
@@ -395,7 +413,8 @@ piece('Nature and rock', 'ground', 'Larch', { h: num(10, 6, 15) }, (k, { h }) =>
 
 /** Mountain pine in a low dark mound, 1.15 m: enough to hide behind crouching, not meant to be climbed. */
 piece('Nature and rock', 'ground', 'Dwarf pine', { k: num(1, 0.6, 1.6) }, (k, { k: s }) => {
-  k.off(2.6 * s, 0.75 * s, 2 * s, '#2d5638', 0, 0, 0, { breeze: 0.04 });
+  const low = footing(k, -1.3 * s, -s, 1.3 * s, s);
+  k.off(2.6 * s, 0.75 * s - low, 2 * s, '#2d5638', 0, low, 0, { breeze: 0.04 });
   k.off(1.8 * s, 0.4 * s, 1.4 * s, '#35633f', 0.15 * s, 0.75 * s, -0.1 * s, { breeze: 0.15 });
   // Lobes sprawl out round it, with pale new shoots on the tips.
   for (const [x, z, w, h, dd] of [[-1.3, 0.45, 1.1, 0.5, 0.9], [1.2, -0.5, 0.9, 0.55, 1], [0.3, 0.95, 1.2, 0.45, 0.5], [-0.5, -0.4, 0.9, 0.3, 0.8]]) k.deco(w * s, h * s, dd * s, '#2a5035', x * s, x === -0.5 ? 1.15 * s : 0, z * s, { breeze: 0.1 });
@@ -404,7 +423,8 @@ piece('Nature and rock', 'ground', 'Dwarf pine', { k: num(1, 0.6, 1.6) }, (k, { 
 
 /** A low bush in pink flower, the size of a bush and as solid. */
 piece('Nature and rock', 'ground', 'Alpenrose', { k: num(1, 0.5, 2) }, (k, { k: s }) => {
-  k.off(1.8 * s, 1.1 * s, 1.4 * s, '#3d6b3e', 0, 0, 0, { breeze: 0.06 });
+  const low = footing(k, -0.9 * s, -0.7 * s, 0.9 * s, 0.7 * s);
+  k.off(1.8 * s, 1.1 * s - low, 1.4 * s, '#3d6b3e', 0, low, 0, { breeze: 0.06 });
   k.off(1.2 * s, 0.5 * s, s, '#477a45', 0, 1.1 * s, 0, { breeze: 0.24 });
   // Trusses of flowers across its crown and spilling down its sides.
   for (const [x, y, z, w, h, d, i] of [[-0.3, 1.6, 0.15, 0.4, 0.1, 0.36, 0], [0.32, 1.6, -0.2, 0.36, 0.1, 0.34, 1], [0.12, 1.6, 0.32, 0.3, 0.08, 0.3, 2], [-0.1, 1.6, -0.32, 0.3, 0.08, 0.28, 1],
@@ -486,9 +506,9 @@ piece('Cover and props', 'ground', 'Trail sign', { a: choice<Place>('HOSPIZ', ..
   k.off(0.12, 2.8, 0.12, '#9aa0aa', 0, 0, 0);
   k.deco(0.18, 0.06, 0.18, '#6f7580', 0, 2.8, 0);
   boards.forEach((t, i) => {
-    const s = i % 2 ? -1 : 1, y = 2.55 - i * (H + 0.1), x = s * (0.07 + L / 2), q = H / Math.SQRT2;
+    const s = i % 2 ? -1 : 1, y = 2.55 - i * (H + 0.1), x = s * (0.05 + L / 2), q = H / Math.SQRT2;
     k.deco(L, H, 0.05, SIGN, x, y - H / 2, 0);
-    k.deco(q, q, 0.05, SIGN, s * (0.07 + L), y - q / 2, 0, { rz: Math.PI / 4 });
+    k.deco(q, q, 0.05, SIGN, s * (0.05 + L), y - q / 2, 0, { rz: Math.PI / 4 });
     letter(k, t, x - s * 0.04, y, 0.05, size, '#1f1f22');
   });
 });

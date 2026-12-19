@@ -2,24 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import { Kit } from './kit.ts';
+import { pieceOf } from './pieces/index.ts';
 import { buildLevel, type Level } from './level.ts';
 import { faults } from './faults.ts';
 import { judge, type Check } from './judge.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import { FILES } from './maps/files.ts';
-import { fits } from './physics.ts';
-import { isLarge, sees, wadeDepth } from './world.ts';
+import { fits, newBody, step } from './physics.ts';
+import { IDLE, tidy } from './protocol.ts';
+import { baseAt, isLarge, sees, wadeDepth } from './world.ts';
 import { readFileSync } from 'node:fs';
 
 const bare = (...pieces: Level['pieces']): Level => ({ name: 't', w: 40, d: 40, pieces: [{ piece: 'hill-zone', x: 15, z: 15 }, ...pieces] });
 
 MAPS.forEach(({ name, level }) => test(`${name} plays properly`, () => assert.deepEqual(judge(level), [])));
 
-test('every Lantern Express solo spawn has headroom and a floor underfoot', () => {
-  const w = worldOf(MAPS.findIndex(m => m.name === 'Lantern Express'));
-  for (const { x, y, z } of w.scattered) {
-    assert.ok(fits(w, x, y, z), `blocked spawn at ${x}, ${y}, ${z}`);
-    assert.ok(!fits(w, x, y - 0.02, z), `floating spawn at ${x}, ${y}, ${z}`);
+test('every spawn has solid footing, headroom and a clear run forward out of the base or into the field', () => {
+  for (const i of MAPS.keys()) {
+    const w = worldOf(i);
+    for (const { x, y, z, yaw, side } of [...w.spawns, ...w.scattered.map(s => ({ ...s, side: G.SOLO }))]) {
+      const where = `${w.name} spawn at ${x}, ${y}, ${z}`;
+      assert.ok(fits(w, x, y, z), 'blocked ' + where);
+      assert.ok(!fits(w, x, y - 0.02, z), 'floating ' + where);
+      const team = side !== G.SOLO, b = newBody(x, y, z, side);
+      const forward = tidy({ ...IDLE, fwd: 1, yaw });
+      for (let t = 0; t < (team ? 60 : 40); t++) step(w, b, forward);
+      assert.ok(Math.hypot(b.x - x, b.z - z) >= (team ? 4 : 1.8), 'stuck at ' + where);
+      if (team) assert.ok(!baseAt(w, b.x, b.y, b.z), 'still inside ' + where);
+    }
   }
 });
 
@@ -134,6 +144,30 @@ test('y is from the ground under a piece, so it goes up and down with the land',
   assert.equal(crateTop(8) - crateTop(3), 5);
   assert.equal(crateTop(8, 2) - crateTop(8), 2);
   assert.equal(crateTop(3, 2) - crateTop(3), 2);
+});
+test('the base of a turned hedge follows the low edge of its footprint without changing cover height', () => {
+  const k = new Kit({ name: 'slope', w: 20, d: 20 });
+  k.dig(-4, -4, 4, 4, 1);
+  k.dig(0, 2, 1, 3, 0.5);
+  const hedge = (turn: number, y: number) => {
+    const start = k.boxes.length;
+    k.placed(0.5, y, 0.25, turn, () => pieceOf('hedge').build(k, { w: 4 }));
+    const b = k.boxes.slice(start).find(b => !b.deco)!;
+    return [b.y0, b.y1];
+  };
+  assert.deepEqual(hedge(0, 1), [1, 3]);
+  assert.deepEqual(hedge(1, 1), [0.5, 3]);
+  assert.deepEqual(hedge(3, 4), [4, 6]);
+  k.room(-1, -1, 1, 1, { top: 1, lamp: false });
+  assert.deepEqual(hedge(1, 1), [0.65, 3], 'the footing stops at the tunnel ceiling');
+});
+test('loose details sample the actual spot on a slope after an off-grid turn', () => {
+  const k = new Kit({ name: 'petals', w: 20, d: 20 });
+  k.dig(0, 0, 1, 1, 1);
+  k.placed(0.5, 1, 0.5, 1, () => {
+    assert.equal(k.surface(0.4, 0.2, 'point'), 0);
+    assert.equal(k.surface(0.6, 0.2, 'point'), -1);
+  });
 });
 test('sculpted ground rises where it is dabbed up, and only there, never steeper than can be walked', () => {
   const w = hills({ piece: 'sculpt', x: 0, z: 0, set: { dabs: [[-10, 0, 14, 3], [-10, 0, 14, 2], [10, 0, 6, -2]] } }), { lie } = w.terrain, at = (x: number, z: number) => lie![(z + 40) * 80 + x + 40];

@@ -177,10 +177,12 @@ function sheaves(k: Kit, x: number, y: number, z: number, top: number) {
 function cabin(k: Kit, x: number, y: number, z: number) {
   k.deco(0.36, 0.26, 0.3, GRIP, x, y - 0.24, z); k.deco(0.14, 0.78, 0.14, GRIP, x, y - 1, z);
   k.deco(3.9, 0.3, 2.6, '#f6f8ef', x, y - 1.3, z);
-  k.deco(3.5, 1.25, 2.3, '#416278', x, y - 2.55, z);
   k.deco(3.5, 0.9, 2.3, '#d54435', x, y - 3.45, z);
   for (const dx of [-1.68, 0, 1.68]) k.deco(0.18, 1.25, 2.36, '#d54435', x + dx, y - 2.55, z);
-  for (const s of [-1, 1]) k.deco(1.2, 0.8, 0.04, '#ffe7a6', x - 0.84 * s, y - 2.35, z + s * 1.16, { glow: true });
+  for (const s of [-1, 1]) {
+    k.deco(1.5, 1.25, 2.3, '#416278', x - 0.84 * s, y - 2.55, z);
+    k.deco(1.2, 0.8, 0.04, '#ffe7a6', x - 0.84 * s, y - 2.35, z + s * 1.16, { glow: true });
+  }
   k.deco(3.6, 0.1, 2.4, GRIP, x, y - 3.5, z);
 }
 
@@ -271,7 +273,7 @@ piece('Landmarks', 'ground', 'Cableway', { l: num(252, 120, 280, 2), portal: num
     // Stairs up the far side, from the south corner as the west one stands.
     for (let i = 0; i < 7; i++) box(-5.8, low - 0.3, 3.9 - i * 0.6 - 0.3, -4.5, g + (i + 1) * 0.5, 3.9 - i * 0.6 + 0.3, STONE);
     deco(-5.86, g + 0.5, 4.2, -5.74, g + 1.5, 4.3, LARCH2); deco(-5.86, deck, 0, -5.74, deck + 1, 0.1, LARCH2);
-    beam(k, [X(-5.8), g + 1.5, Z(4.25)], [X(-5.8), deck + 1, Z(0.05)], 0.12, 0.1, LARCH);
+    beam(k, [X(-5.8), g + 1.5, Z(4.25)], [X(-5.8), deck + 1, Z(0.05)], 0.1, 0.1, LARCH);
     // A door into the base, and the sign over it.
     deco(-1, g, -D - 0.06, 1, g + 2.4, -D, LARCH2); deco(-1.15, g + 2.4, -D - 0.08, 1.15, g + 2.6, -D, accent);
     // Posts carry the roof clear of the cabins' way in and out and round the wheel.

@@ -52,12 +52,12 @@ piece('Cover and props', 'ground', 'Block', { w: num(2, 0.1, 30), h: num(2, 0.1,
 
 piece('Nature and rock', 'ground', 'Tree', { k: num(1.2, 0.6, 2.4) }, (k, v) => k.tree(0, 0, v.k));
 piece('Nature and rock', 'ground', 'Bush', { k: num(1, 0.5, 2) }, (k, v) => k.bush(0, 0, v.k));
-piece('Nature and rock', 'ground', 'Hedge', { w: num(5, 1, 16), d: num(1, 0.6, 4), h: num(2, 0.8, 3) }, (k, v) => { k.off(v.w, v.h, v.d, C.leaf, 0, 0, 0); k.deco(v.w + 0.2, 0.4, v.d + 0.2, C.leaf2, 0, v.h, 0); });
+piece('Nature and rock', 'ground', 'Hedge', { w: num(5, 1, 16), d: num(1, 0.6, 4), h: num(2, 0.8, 3) }, (k, v) => { k.footing(v.w, v.h, v.d, C.leaf); k.deco(v.w + 0.2, 0.4, v.d + 0.2, C.leaf2, 0, v.h, 0); });
 piece('Nature and rock', 'ground', 'Cactus', {}, k => k.cactus(0, 0));
 /** `look` changes only its colours. */
 piece('Nature and rock', 'ground', 'Boulder', { n: num(1, 0.5, 2), look: choice('sandstone', 'sandstone', 'granite', 'mossy') }, (k, { n, look }) => {
   const [a, b] = look === 'granite' ? ['#8e929c', '#a3a7b0'] : look === 'mossy' ? ['#878b93', '#6f9a4f'] : [K1, K2];
-  k.off(2.4 * n, 1.5 * n, 2 * n, a, 0, 0, 0); k.off(1.7 * n, 0.8 * n, 1.5 * n, b, -0.1, 1.5 * n, 0.1);
+  k.footing(2.4 * n, 1.5 * n, 2 * n, a); k.off(1.7 * n, 0.8 * n, 1.5 * n, b, -0.1, 1.5 * n, 0.1);
 });
 piece('Nature and rock', 'ground', 'Rubble heap', {}, k => { k.off(1, 0.5, 0.9, SEAM, 0, 0, 0); k.off(0.5, 0.3, 0.5, K2, -0.1, 0.5, 0.1); k.deco(0.4, 0.35, 0.4, K1, 0.5, 0, 0.45); k.deco(0.22, 0.2, 0.22, GOLD, 0.28, 0.5, -0.2); k.deco(0.2, 0.22, 0.2, GOLD, -0.55, 0, 0.1); });
 piece('Nature and rock', 'ground', 'Butte', { w: num(9, 3, 24), d: num(7, 3, 24), h: num(5.6, 2, 10, 0.1), straight: choice<Side | 'none' | 'nesw'>('s', 'none', 'n', 'e', 's', 'w', 'nesw') }, (k, v) => butte(k, -v.w / 2, -v.d / 2, v.w / 2, v.d / 2, v.h, v.straight === 'none' ? '' : v.straight));
@@ -83,12 +83,16 @@ piece('Landmarks', 'ground', 'Cave mesa', {}, k => {
 piece('Landmarks', 'ground', 'Cave knoll', {}, k => {
   const G = ['#8fcf5f', '#78bd4e', '#83c957'];
   // A recess for a ladder down, clear of the path through the cave.
-  k.off(10, 3, 3.2, G[0], 0, 0, 2.9);
+  k.off(10, 3, 4.2, G[0], 0, 0, 3.4);
   k.span(-5, 0, -4.5, 5, 3, -3.2, G[0], { off: true });
   for (const [a, b] of [[-5, -3.2], [-0.8, 5]]) k.span(a, 0, -3.2, b, 3, -1.3, G[0], { off: true });
-  k.box(10, 1, 9, G[0], 0, 3, 0); k.box(8, 1, 7, G[1], 0, 4, 0); k.box(6, 1, 5, G[2], 0, 5, 0);
+  k.box(10, 1, 10, G[0], 0, 3, 0.5); k.box(8, 1, 8, G[1], 0, 4, 0.5); k.box(6, 1, 6, G[2], 0, 5, 0.5);
   for (const s of [-1, 1]) { for (const j of [-1, 1]) k.deco(0.3, 2.6, 0.3, C.dark, s * 5.02, 0, j * 1.15); k.deco(0.4, 0.35, 3.1, C.wood, s * 5.02, 2.6, 0); }
-  k.stairs(-3, 0, 4.5 + 7.5 * 0.6, 2, 8, 'n', G[1]); k.box(2, 0.5, 0.5, G[1], -2, 4, 3.75); k.box(0.6, 0.5, 2, G[2], -3.3, 5, 0); k.lamp(0, 2.8, 0, 6);
+  // Continue the approach straight up the two terraces to the rope bridge.
+  k.stairs(-2, 0, 5.5 + 7.5 * 0.6, 2, 8, 'n', G[1]);
+  k.box(2, 0.5, 0.5, G[1], -2, 4, 4.75);
+  k.box(2, 0.5, 0.5, G[2], -2, 5, 3.75);
+  k.lamp(0, 2.8, 0, 6);
 });
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -177,4 +181,4 @@ piece('Lights', 'ground', 'Lantern', {}, (k, v) => k.lantern(0, 0, 0), 1);
 piece('Lights', 'ground', 'Wall lantern', {}, (k, v) => k.bracket(0, 0, 0, 's'), 2.2);
 piece('Lights', 'ground', 'Hanging lantern', { drop: num(0.8, 0.3, 2) }, (k, v) => k.hang(0, 0, 0, v.drop), 3);
 piece('Lights', 'ground', 'Lantern post', {}, k => k.post(0, 0, 's'));
-piece('Lights', 'ground', 'Street lamp', {}, k => { k.off(0.22, 3.2, 0.22, C.ink, 0, 0, 0); k.deco(0.5, 0.4, 0.5, '#fff0b0', 0, 3.2, 0, { glow: true }); k.deco(0.62, 0.14, 0.62, C.ink, 0, 3.6, 0); k.lamps.push({ x: 0, y: 3.4, z: 0, i: 6, night: true }); });
+piece('Lights', 'ground', 'Street lamp', {}, k => { k.footing(0.22, 3.2, 0.22, C.ink); k.deco(0.5, 0.4, 0.5, '#fff0b0', 0, 3.2, 0, { glow: true }); k.deco(0.62, 0.14, 0.62, C.ink, 0, 3.6, 0); k.lamps.push({ x: 0, y: 3.4, z: 0, i: 6, night: true }); });

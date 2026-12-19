@@ -9,7 +9,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { Boxes } from '../../kit/three/boxes.ts';
 import { isLarge, type Box, type World } from './world.ts';
 import { report } from '../../shared/client/report.ts';
-import { animate, meteors, nightShow, Outdoors } from './scenery.ts';
+import { animate, meteors, nightShow, Outdoors, sweepRadius } from './scenery.ts';
 import { lighting } from './lighting.ts';
 import { Quality, type Level } from '../../kit/three/quality.ts';
 import { Ripples, waterPatches } from './water.ts';
@@ -336,16 +336,14 @@ export class Field {
         const m = new Mesh(g, ghost ?? ('lit' in way && way.lit ? rides : material));
         m.receiveShadow = true;
         const pose = animate(m, way);
-        g.computeBoundingSphere();
-        const rad = g.boundingSphere?.radius ?? 2;
         if (ghost && way.kind === 'freight') {
           this.heavens.push(m);
           this.moving.push({ mesh: m, pose: t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); } });
         } else if (way.kind === 'train' && way.track.coaster) {
           this.moving.push({ mesh: m, pose: (_, time) => pose(time), cast: inArena });
         } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel') {
-          const small = way.kind === 'rock' && rad < 3.5;
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r: rad + (way.kind === 'carousel' ? 1 : 0.5), small, cast: inArena && !small });
+          const r = sweepRadius(m, way), small = way.kind === 'rock' && r < 3.5;
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small });
         } else {
           this.moving.push({ mesh: m, pose, cast: inArena });
         }

@@ -1,23 +1,23 @@
 // Adventure Island. Walkable architecture and scenery at street level.
-import { door, win, type Kit } from '../kit.ts';
+import { door, win, RISE, RUN, STAIR_L, STAIR_W, type Kit } from '../kit.ts';
 import { letters } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 
 const cream = '#fff2ce', navy = '#263859', cherry = '#e42b47', gold = '#ffbd22', teal = '#109eaa';
 const glow = { glow: true }, both = [-1, 1], candy = [cherry, gold, '#38d4c3', '#ff72aa', '#7663e6'];
 
-function marquee(k: Kit, text: string, y: number, z: number, size: number, c: string) {
+function marquee(k: Kit, text: string, y: number, z: number, size: number, c: string, depth = 0.5) {
   const width = (4 * text.length + 2) * size;
-  k.deco(width + 0.4, 8 * size, 0.45, c, 0, y - 1.5 * size, z);
-  k.deco(width, 7 * size, 0.5, navy, 0, y - size, z);
+  k.deco(width + 0.4, 8 * size, depth - 0.05, c, 0, y - 1.5 * size, z);
+  k.deco(width, 7 * size, depth, navy, 0, y - size, z);
   for (const s of both) {
     for (let i = 0; i < text.length; i++) {
       const rows = letters[text[i]];
       for (let j = 0; j < 5; j++) for (let a = 0; a < 3; a++) if (+rows[j] & (4 >> a)) {
-        k.deco(size, size, 0.1, cream, s * ((i - (text.length - 1) / 2) * 4 + a - 1) * size, y + (4 - j) * size, z + s * 0.28, glow);
+        k.deco(size, size, 0.1, cream, s * ((i - (text.length - 1) / 2) * 4 + a - 1) * size, y + (4 - j) * size, z + s * (depth / 2 + 0.03), glow);
       }
     }
-    for (let i = 0; i <= text.length * 2; i++) k.deco(size * 0.52, size * 0.52, 0.59, gold, (i - text.length) * 2 * size, y + (s > 0 ? 5.76 : -1.28) * size, z, glow);
+    for (let i = 0; i <= text.length * 2; i++) k.deco(size * 0.52, size * 0.52, depth + 0.09, gold, (i - text.length) * 2 * size, y + (s > 0 ? 5.76 : -1.28) * size, z, glow);
   }
 }
 
@@ -29,10 +29,11 @@ piece('Landmarks', 'ground', 'Park arch', { sign: choice('ISLAND', 'ISLAND', 'CA
     k.deco(1.8, 0.68, 1.8, gold, s * r, 7.8, 0);
     k.deco(0.14, 3, 0.14, navy, s * r, 8.4, 0);
     k.deco(2.45, 1.3, 0.1, c, s * (r + 1.25), 10, 0, { breeze: 0.57 });
-    k.bracket(s * r, 3.6, 0.7, 's');
+    k.bracket(s * r, 3.6, 0.675, 's');
   }
   k.deco(r * 2, 0.48, 1, gold, 0, 4.7, 0);
-  marquee(k, sign, 5.55, 0, size, c);
+  // Both faces of the sign stand proud of the pillars, including the end letters.
+  marquee(k, sign, 5.55, 0, size, c, 1.5);
 });
 
 piece('Buildings', 'ground', 'Prize booth', { sign: choice('WIN', 'WIN', 'POP', 'ICE', 'GIFTS', 'CAFE', 'PLAY'), c: colour(cherry) }, (k, { sign, c }) => {
@@ -120,10 +121,16 @@ piece('Landmarks', 'ground', 'Plaza fountain', {}, k => {
   for (let i = 0; i < 2; i++) {
     const y = 3.2 + i * 2.75, r = 3.7 - 1.6 * i;
     for (let j = 0; j < 12; j++) {
-      const a = j * Math.PI / 6, x = Math.sin(a), z = Math.cos(a), ry = a;
-      k.deco(r * 0.57, 0.37, r, cream, x * r / 2, y - 0.34, z * r / 2, { ry });
-      k.deco(r * 0.53, 0.27, 0.32, gold, x * r, y, z * r, { ry, glow: true });
-      k.deco(0.38, 2.67, 0.38, '#46dbee', x * (r - 0.34), y - 2.57, z * (r - 0.34), { ry, glow: j % 2 === 0 });
+      const ry = j * Math.PI / 6, x = Math.sin(ry), z = Math.cos(ry);
+      // Six slabs span the whole bowl. Nest their faces so overlapping spans never fight for depth.
+      if (j < 6) {
+        const lip = 0.008 * j, pool = r - 0.12;
+        k.deco(r * 0.54, 0.37 + 2 * lip, r * 2, cream, 0, y - 0.34 - lip, 0, { ry });
+        k.deco(pool * 0.54, 0.12 + 2 * lip, pool * 2, '#47dfff', 0, y + 0.01 - lip, 0, { ry, glow: true });
+      }
+      const joint = j % 2 ? 0.01 : 0;
+      k.deco(r * 0.53, 0.27 + 2 * joint, 0.32, gold, x * r, y - joint, z * r, { ry, glow: true });
+      k.deco(0.38, 2.75, 0.38, '#46dbee', x * (r - 0.34), y - 2.7, z * (r - 0.34), { ry, glow: j % 2 === 0 });
     }
   }
   k.deco(1.25, 1.25, 1.25, gold, 0, 6.1, 0, { rz: Math.PI / 4, glow: true, emit: 'spray' });
@@ -142,31 +149,44 @@ piece('Cover and props', 'ground', 'Midway planter', { c: colour(cherry), w: num
 });
 
 piece('Getting about', 'ground', 'Garden terrace', { c: colour(teal) }, (k, { c }) => {
+  const end = 7.8;
   k.box(8, 0.46, 18, cream, 0, 3.54, 0);
   for (const s of both) {
     k.stairs(0, 0, s * 14.25, 4, 8, s > 0 ? 'n' : 's', '#dc9861', 0.5, 0.7);
     k.rail('z', s * 3.9, 4, 0, 18, [], 0.85, c, 0.26);
     for (const t of both) {
-      k.off(1.1, 3.54, 1.1, c, 3.25 * s, 0, 7.9 * t);
-      k.off(1.4, 1, 1.4, cream, 3.25 * s, 0, 7.9 * t);
-      k.post(3.2 * s, 7.8 * t, t > 0 ? 's' : 'n', 4);
+      // Frame the promenade with pairs of piers. Keep the route from the arch to the flag open.
+      for (const z of [3.6, 7.9]) {
+        k.off(1.1, 3.54, 1.1, c, 3.25 * s, 0, z * t);
+        k.off(1.4, 1, 1.4, cream, 3.25 * s, 0, z * t);
+      }
+      k.post(3.2 * s, end * t, t > 0 ? 's' : 'n', 4);
     }
-    k.off(0.55, 3.54, 4, c, s * 3.25, 0, 0);
     k.hang(0, 3.54, 4 * s);
   }
-  for (let i = -5; i <= 5; i++) {
-    const y = 5.55 + 0.045 * i * i;
-    k.deco(1.6, 0.08, 0.08, navy, 3.2, y, i * 1.53, { ry: Math.PI / 2, rx: -0.06 * i });
-    k.deco(0.09, 0.63, 0.8, candy[(i + 5) % 5], 3.2, y - 0.6, i * 1.53, { breeze: 0.32 });
+  const n = 11, step = 2 * end / n, h = (i: number) => 5.6 + 1.05 * (2 * i / n - 1) ** 2;
+  for (let i = 0; i < n; i++) {
+    const z = (i + 0.5) * step - end, dy = h(i + 1) - h(i), y = h(i) + dy / 2;
+    const rx = -Math.atan2(dy, step);
+    k.deco(0.08, 0.08, Math.hypot(step, dy) + 0.04, navy, 3.2, y - 0.04, z, { rx });
+    // Centre the flag's top edge on the cord and limit sway so gusts can't pull it free.
+    const half = 0.315;
+    k.deco(0.09, 2 * half, 0.8, candy[i % candy.length], 3.2, y - half * (1 + Math.cos(rx)), z - half * Math.sin(rx), { rx, breeze: 0.2 });
   }
 });
 
 piece('Landmarks', 'ground', 'Haunted mansion', {}, k => {
   const slate = '#362954', plum = '#674581', lilac = '#af8dca', light = '#9eff93';
   const facade = [win(-6), win(-3), door(0, 2.6), win(3), win(6)];
-  const h = k.house(0, 0, 18, 12, { fl: 3, c: plum, rc: slate, floor: '#624462', n: facade, s: facade, e: [win(-3), win(3)], w: [win(-3), win(3)], inner: false });
+  const h = k.house(0, 0, 18, 12, { fl: 3, c: plum, rc: slate, floor: '#624462', n: facade, s: facade, e: [], w: [], inner: false });
+  // The towers close both side walls. Mark the alternating stairs in the dark.
+  for (let i = 0; i < 2; i++) {
+    const x = (i ? 1 : -1) * (9 - 0.4 - STAIR_W / 2);
+    for (let j = 0; j < 5; j++) k.deco(STAIR_W - 0.2, 0.055, 0.05, light, x, 3 * i + RISE * (j + 1) - 0.08, STAIR_L / 2 - RUN * j, glow);
+    k.lamp(x, 3 * i + 2.6, 2.5, 5);
+  }
   for (let i = 0; i < 3; i++) {
-    k.lamp(0, i * 3 + 2.55, 0, 8);
+    k.lamp(0, i * 3 + (i === 2 ? 2.8 : 2.6), 0, 8);
     for (const s of both) {
       k.deco(18.7, 0.29, 0.5, lilac, 0, i * 3 + 2.7, 6 * s);
       for (const x of [-6, -3, 3, 6]) {
@@ -191,7 +211,7 @@ piece('Landmarks', 'ground', 'Haunted mansion', {}, k => {
       }
     }
     for (let j = 0; j < 9; j++) k.off(8.5 - j * 0.92, 1.22, 10 - j * 1.08, j % 3 ? slate : '#503069', x, top + j * 1.22, 0);
-    k.deco(0.16, 3, 0.16, navy, x, top + 11, 0);
+    k.deco(0.16, 3, 0.16, navy, x, top + 9 * 1.22, 0);
     k.deco(0.8, 0.8, 0.8, gold, x, top + 13.6, 0, glow);
     // A luminous ghost in the gable.
     k.deco(6, 6.8, 1.3, slate, 0, 9, 6 * s);
@@ -244,7 +264,7 @@ piece('Landmarks', 'ground', 'Canyon tunnel', {}, k => {
     for (const t of both) {
       k.off(1.1, 5, 1.1, '#713c31', s * 11.6, 0, t * 2.7);
       k.deco(1.1, 5, 1.1, '#713c31', s * 9, 8.1, t * 2.9);
-      k.bracket(s * 11.6, 2.75, t * 3.3, t > 0 ? 's' : 'n');
+      k.bracket(s * 11.6, 2.75, t * 3.25, t > 0 ? 's' : 'n');
     }
     k.off(1.25, 0.8, 8, '#713c31', s * 11.6, 4.25, 0);
     k.deco(1.25, 0.8, 8, '#713c31', s * 9, 13, 0);
@@ -264,14 +284,14 @@ piece('Landmarks', 'ground', 'Canyon tunnel', {}, k => {
       k.deco(1.9 + (j % 3), 0.6, 0.58, stone[(j + 1) % 5], s * (j % 2 ? 6 : 3), h, t * (11.9 - Math.floor(h / 2.25) * 0.55));
     }
   }
-  for (const x of [-7, 0, 7]) k.lamp(x, 3.95, 0, 8);
+  for (const x of [-7, 0, 7]) k.lamp(x, 4, 0, 8);
 });
 
 piece('Landmarks', 'ground', 'Show beacon', {}, k => {
   k.off(2, 8.5, 2, navy, 0, 0, 0);
   for (const y of [0, 3, 6, 8]) k.deco(2.2, 0.4, 2.2, gold, 0, y, 0);
   k.deco(1.5, 0.6, 1.5, '#a4faff', 0, 8.5, 0, { glow: true, emit: 'show' });
-  k.bracket(0, 3.6, 1.1, 's');
+  k.bracket(0, 3.6, 1, 's');
 });
 
 piece('Cover and props', 'ground', 'Beach umbrella', { c: colour(cherry) }, (k, { c }) => {
@@ -297,7 +317,7 @@ piece('Lights', 'ground', 'Festival lights', { w: num(16, 8, 30) }, (k, { w }) =
   for (const s of both) {
     k.off(0.29, 5.35, 0.29, navy, s * w / 2, 0, 0);
     k.deco(0.54, 0.54, 0.54, gold, s * w / 2, 5.35, 0, glow);
-    k.bracket(s * w / 2, 3.1, 0.15, 's');
+    k.bracket(s * w / 2, 3.1, 0.145, 's');
   }
   const n = Math.ceil(w / 0.9), h = (i: number) => 4 + 1.3 * (2 * i / n - 1) ** 2;
   for (let i = 0; i < n; i++) {

@@ -1,5 +1,5 @@
 // Shapes that several pieces share.
-import { C, OUT, cut, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
+import { C, OUT, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
 
 export const K1 = '#d98c5a', K2 = '#c97a4b', K3 = '#e6a36e', SEAM = '#b5693f', IRON = '#6d7280', GOLD = '#f2c14a', BRICK = '#a8a39a';
 /** The frontier's woods, brass, ink and paint. */
@@ -45,10 +45,10 @@ export function ore(k: Kit, ax: Axis, v: number, a: number, b: number, floor: nu
 }
 /** Cuts a hole in the floor a house has just been given. */
 export function hatch(k: Kit, hole: Rect) {
-  const i = k.boxes.findIndex(b => b.deco && b.c === C.floor && b.x0 < hole[0] && b.x1 > hole[2] && b.z0 < hole[1] && b.z1 > hole[3]);
+  const i = k.boxes.findLastIndex(b => b.deco && b.c === C.floor && b.x0 < hole[0] && b.x1 > hole[2] && b.z0 < hole[1] && b.z1 > hole[3]);
   if (i < 0) throw new Error('A hatch must be inside a house, away from its walls');
   const [f] = k.boxes.splice(i, 1);
-  for (const [x0, z0, x1, z1] of cut([f.x0, f.z0, f.x1, f.z1], [hole])) k.span(x0, f.y0, z0, x1, f.y1, z1, f.c, { deco: true });
+  k.slab([f.x0, f.z0, f.x1, f.z1], f.y1, f.c, [hole], f.y1 - f.y0, { deco: true });
 }
 /** Steps outside up to a landing at `h`, whose middle is at x, z, climbing towards `dir`. */
 export function outsideStairs(k: Kit, x: number, z: number, h: number, w: number, dir: Side, c: string) {

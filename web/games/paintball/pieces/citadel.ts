@@ -112,8 +112,10 @@ piece('Walls and forts', 'ground', 'High citadel', {}, k => {
       k.wall('x', 0, s * 8.7, 22, h, [win(-8), win(-4.8), ...centre, win(4.8), win(8)], STONE, y, 0.6, TRIM);
       k.wall('z', s * 10.7, 0, 16.8, h, [door(-6.9, 2, 2.8), win(-3.5), i === 2 ? win(0, 2) : door(0, 3.2, 3.2), win(3.5), door(6.9, 2, 2.8)], STONE, y, 0.6, TRIM);
       const x = i === 1 ? -s : s, z = s * 6.5, n = i ? 8 : 9;
-      k.stairs(2.3 * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (top - y) / n, 0.6);
-      holes.push([x > 0 ? 2 : -2 - n * 0.6, z - 1.1, x > 0 ? 2 + n * 0.6 : -2, z + 1.1]);
+      // Leave a two-metre landing beside each throne for the turn up to the gallery.
+      const foot = i === 1 ? 3 : 2, end = foot + n * 0.6;
+      k.stairs((foot + 0.3) * x, y, z, 2.2, n, x > 0 ? 'e' : 'w', ASH, (top - y) / n, 0.6);
+      holes.push([x > 0 ? foot : -end, z - 1.1, x > 0 ? end : -foot, z + 1.1]);
       k.bracket(s * 2.8, y + 2.5, s * 8.4, s > 0 ? 'n' : 's');
       k.hang(s * 8, top - 0.35, 0, 0.55);
       for (const a of [-1, 1]) {

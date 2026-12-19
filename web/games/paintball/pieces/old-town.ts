@@ -33,14 +33,14 @@ piece('Terrain and water', 'ground', 'Market mosaic', {}, k => {
 piece('Landmarks', 'ground', 'Market belfry', {}, k => {
   // Leave room under the eaves for the hill flag on its 4.6 m pole.
   for (const i of both) for (const j of both) {
-    const x = i * 3, z = j * 3.82;
-    k.off(0.38, 4.6, 0.38, LIME, x, 0, z);
+    const x = i * 3, z = j * 3.85;
+    k.off(0.38, 4.6, 0.3, LIME, x, 0, z);
     for (const y of [0, 4.15]) k.deco(0.58, 0.36, 0.58, SEA, x, y, z);
     k.deco(1.55, 0.22, 0.3, LIME, x - i * 0.52, 4, z, { rz: -i * 0.64 });
     k.deco(0.3, 0.22, 1.55, LIME, x, 4, z - j * 0.52, { rx: j * 0.64 });
   }
   for (const s of both) {
-    k.deco(8.6, 0.35, 0.4, LIME, 0, 4.4, s * 3.82);
+    k.deco(8.6, 0.35, 0.4, LIME, 0, 4.4, s * 3.85);
     k.deco(0.4, 0.35, 8.4, LIME, s * 3, 4.4, 0);
     k.hang(s * 3, 4.4, 0, 0.75);
   }
@@ -83,7 +83,7 @@ const ORANGE = '#ff8518', LEMON = '#ffdc35', PINE = '#195f50', OAK = '#8a4929', 
 // Tall spires along the lanes. Keep the trunks bare at eye level and the lines tied
 // to the trees inside the foliage, even where the street steps down.
 piece('Nature and rock', 'ground', 'Italian cypress', { h: num(8, 6, 12) }, (k, { h }) => {
-  k.off(0.68, 3.4, 0.68, OAK, 0, -0.4, 0);
+  k.off(0.68, 3.5, 0.68, OAK, 0, -0.5, 0);
   const crown = h - 2.4;
   for (const [y, w, l, c] of [[0, 1.2, 0.35, PINE], [0.12, 1.68, 0.38, '#206a4a'], [0.46, 1.32, 0.28, '#287951'], [0.72, 0.88, 0.2, '#308759'], [0.9, 0.4, 0.1, '#549c56']] as const) {
     k.off(w, l * crown, w, c, 0, 2.4 + y * crown, 0, { breeze: y * 0.45 });
@@ -93,7 +93,9 @@ piece('Nature and rock', 'ground', 'Italian cypress', { h: num(8, 6, 12) }, (k, 
 
 // Stone pines spread out like parasols over the market.
 piece('Nature and rock', 'ground', 'Stone pine', { h: num(7, 5, 10) }, (k, { h }) => {
-  k.off(0.68, h + 0.4, 0.68, '#8b5039', 0, -0.4, 0);
+  // Root the trunk a full terrain step down, except above the thin sewer roof.
+  const depth = k.height(0, 0) < -2 ? 0.2 : 0.5;
+  k.off(0.68, h + depth, 0.68, '#8b5039', 0, -depth, 0);
   for (const s of both) {
     k.deco(0.39, 3.3, 0.42, OAK, s * 1.02, h - 2.62, 0, { rz: -s * 0.78 });
     k.deco(0.34, 2.7, 0.34, OAK, 0, h - 2.18, s * 0.9, { rx: s * 0.84 });
@@ -106,9 +108,9 @@ piece('Nature and rock', 'ground', 'Stone pine', { h: num(7, 5, 10) }, (k, { h }
 });
 
 piece('Nature and rock', 'ground', 'Citrus tree', { k: num(1.2, 1, 1.6), fruit: colour(ORANGE) }, (k, { k: s, fruit }) => {
-  k.off(0.5 * s, 2.6 * s, 0.5 * s, OAK, 0, -0.4, 0);
+  k.off(0.5 * s, 2.6 * s + 0.1, 0.5 * s, OAK, 0, -0.5, 0);
   // Limewash at the roots and a low fork with fruit hanging in pairs.
-  k.deco(0.54 * s, 1.25, 0.54 * s, LIME, 0, -0.4, 0);
+  k.deco(0.54 * s, 1.35, 0.54 * s, LIME, 0, -0.5, 0);
   for (const i of both) k.deco(0.29, 1.65 * s, 0.31, OAK, i * 0.51 * s, 1.06 * s, 0, { rz: -i * 0.76 });
   k.off(2.6 * s, 1.55 * s, 2.4 * s, '#247141', 0, 2 * s, 0, { breeze: 0.15 });
   k.off(1.6 * s, 0.72 * s, 1.6 * s, '#77b63e', -0.22 * s, 3.5 * s, 0, { breeze: 0.52, emit: 'leaves' });
@@ -141,7 +143,7 @@ piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marma
     k.off(0.14, 1.94, 0.14, OAK, 0, 1.1, -0.41);
     k.deco(3.16, 0.13, 0.16, OAK, 0, 2.96, -0.41);
     k.deco(3.36, 0.12, 2.12, '#d1bc91', 0, 2.98, 0, { rx: 0.18 });
-    k.deco(3.36, 0.22, 0.1, c, 0, 2.65, 1.02);
+    k.deco(3.28, 0.22, 0.1, c, 0, 2.65, 1.02);
     for (const i of [-1, 0, 1]) {
       k.deco(0.74, 0.24, 0.73, '#b5dbd9', i * 0.86, 1.14, 0.1);
       for (const s of both) k.deco(0.3, 0.18, 0.58, [LEMON, '#ff9caa', '#acf1a4'][i + 1], i * 0.86 + s * 0.16, 1.38, 0.1);
@@ -192,7 +194,7 @@ piece('Nature and rock', 'ground', 'Orchard trellis', { w: num(6, 3, 10, 1), h: 
   for (let i = 0; i < w; i++) {
     const x = i + 0.5 - w / 2;
     for (const s of both) {
-      k.deco(0.08, 1.37, 1.06, '#d49b5b', x, 0.72, 0, { rz: s * 0.72 });
+      k.deco(0.08, 1.37, 1.08 + s * 0.02, '#d49b5b', x, 0.72, 0, { rz: s * 0.72 });
       k.deco(0.22, 0.23, 0.22, i % 3 ? LEMON : ORANGE, x + s * 0.28, h - 0.27, s * 0.57);
     }
     const y = h - 0.42 + hash(i, w) * 0.22;

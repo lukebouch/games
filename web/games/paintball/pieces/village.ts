@@ -121,8 +121,12 @@ function storey(k: Kit, s: number, y: number, h: number) {
       k.deco(0.04, 0.1, 0.1, GOLD, i * (s / 2 + 0.07), y + 0.22 + h * 0.3, j * s * 0.09);
     }
     // A little balcony rail round the base, on the roof below.
-    k.deco(s + 0.7, 0.07, 0.07, VERM, 0, y + 0.42, i * (s / 2 + 0.32));
-    k.deco(0.07, 0.07, s + 0.7, VERM, i * (s / 2 + 0.32), y + 0.42, 0);
+    const edge = s / 2 + 0.32;
+    for (const j of both) k.deco(0.09, 0.42, 0.09, VERM, i * edge, y, j * edge);
+    k.deco(0.09, 0.42, 0.09, VERM, 0, y, i * edge);
+    k.deco(0.09, 0.42, 0.09, VERM, i * edge, y, 0);
+    k.deco(s + 0.7, 0.07, 0.07, VERM, 0, y + 0.42, i * edge);
+    k.deco(0.07, 0.07, s + 0.7, VERM, i * edge, y + 0.42, 0);
   }
 }
 
@@ -176,13 +180,13 @@ piece('Landmarks', 'ground', 'Hill pagoda', {}, k => {
   for (const i of both) { k.deco(0.3, 0.3, 0.5, ROPE, i * 0.85, G + 0.96, 0); k.deco(0.12, 0.3, 0.12, WHITE, 0, G + 0.96, i * 0.85); }
   // A straw rope with paper streamers across the front bay.
   k.deco(3, 0.22, 0.22, ROPE, 0, 3.15, 4.5); k.deco(1.2, 0.34, 0.3, ROPE, 0, 3.05, 4.5);
-  for (const x of [-1, -0.35, 0.35, 1]) { k.deco(0.14, 0.22, 0.03, WHITE, x, 2.85, 4.66, { breeze: 0.6 }); k.deco(0.14, 0.22, 0.03, WHITE, x + 0.07, 2.65, 4.66, { breeze: 0.8 }); }
+  for (const x of [-1, -0.35, 0.35, 1]) { k.deco(0.14, 0.32, 0.03, WHITE, x, 2.85, 4.6, { breeze: 0.6 }); k.deco(0.14, 0.22, 0.03, WHITE, x + 0.07, 2.65, 4.62, { breeze: 0.8 }); }
   // Up to the balcony.
-  k.stairs(-3.6, G, 1.8, 1.2, 7, 'n', DARK, 0.5, 0.6);
+  k.stairs(-3.6, G, 1.8, 1.2, 7, 'n', WOOD, 0.5, 0.6);
   k.slab(slab, DECK, WOOD, [well], 0.2);
   k.railing(slab, DECK, [], 0.85, VERM);
   band(k, 10.84, 10.84, DECK + 0.85, 0.05, GOLD, 0.2);
-  for (const [x, z] of [[2.7, 2.7], [2.7, -2.7]]) chochin(k, x, DECK - 0.85, z, { top: DECK - 0.2 });
+  for (const [x, z] of [[-2.7, 2.7], [2.7, 2.7], [2.7, -2.7], [-2.7, -2.7]]) chochin(k, x, DECK - 0.85, z, { top: DECK - 0.2 });
   // Silk screens on the platform side keep the balcony from overlooking the flags.
   for (const s of both) {
     k.off(5.5, 1.35, 0.12, INDIGO, s * 2.75, DECK + 0.85, 5.52);
@@ -209,7 +213,7 @@ piece('Landmarks', 'ground', 'Hill pagoda', {}, k => {
   k.deco(0.9, 0.07, 0.56, GOLD, 0, DECK, 0);
   k.off(0.5, 0.7, 1.8, VERM2, -1.9, DECK, 0); k.deco(0.6, 0.06, 1.9, GOLD, -1.9, DECK + 0.7, 0);
   for (const s of both) fox(k, -1.9, DECK + 0.76, s * 0.6, s, 0.4);
-  k.lamp(1.4, ROOM - 0.55, 1.4, 4);
+  k.lamp(1.4, ROOM - 0.5, 1.4, 4);
   for (const i of both) for (const j of both) chochin(k, i * 4.55, ROOM - 0.75, j * 4.55, { top: ROOM - 0.12, c: (i * j > 0 ? RED : CREAM), lit: i * j > 0 });
   // Four more tiers, each narrower, up to the spire.
   let y = roof(k, { w: 13.6, d: 13.6, y: ROOM, n: 4, top: 5.8, ridge: false });
@@ -266,7 +270,7 @@ function andon(k: Kit, x: number, y: number, z: number) {
 
 /** A two-storey inn, exactly 12 by 10 to its eaves. Dark timber below and plaster above, with slatted windows. Front door south, back door north, both hung with `c` curtains. Stairs up by the west wall; tatami, tea and an alcove inside. */
 piece('Buildings', 'ground', 'Ryokan', { c: colour('#2d4c8c') }, (k, { c }) => {
-  const UP = 3, TOP = 6, well: Rect = [-5, -0.6, -3.2, 3];
+  const UP = 3, TOP = 6, well: Rect = [-5, -1.2, -3.2, 2.4];
   for (const f of [0, 1]) {
     const y = f * UP, wall = f ? PLASTER : DARK;
     k.wall('x', 0, 4.2, 10.8, 3, f ? [win(-3.4, 1.8), win(0, 1.8), win(3.4, 1.8)] : [door(0, 1.8, 2.3), win(-3.4, 1.6), win(3.4, 1.6)], wall, y, 0.4, WOOD);
@@ -309,11 +313,13 @@ piece('Buildings', 'ground', 'Ryokan', { c: colour('#2d4c8c') }, (k, { c }) => {
   for (const [x, z, w, d] of [[1.55, -1.3, 1.8, 2.5], [1.55, 1.25, 1.8, 2.5], [3.8, -1.75, 2.1, 1.6], [3.8, 0, 2.1, 1.75], [3.8, 1.8, 2.1, 1.6]]) k.deco(w - 0.08, 0.04, d - 0.08, TATAMI, x, 0, z);
   tea(k, 2.8, 0.04, 0, VERM);
   andon(k, 4.5, 0, 3.4);
-  k.lamp(1, 2.58, 0, 6);
-  // Upstairs: a railed stairwell, futons, a gold screen and an alcove with a scroll, flowers and a fox mask.
-  k.stairs(-4.1, 0, 2.7, 1.8, 6, 'n', DARK, 0.5, 0.6);
+  k.lamp(1, 2.6, 0, 6);
+  // Leave 1.6 m inside the front wall for the turn from the door and light the first tread.
+  chochin(k, -3.1, 2.4, 2.9, { s: 0.65, c: CREAM, top: UP - 0.2 });
+  k.stairs(-4.1, 0, 2.1, 1.8, 6, 'n', WOOD, 0.5, 0.6);
   k.slab([-5, -4, 5, 4], UP, WOOD, [well], 0.2);
-  k.rail('z', -3.12, UP, 1.35, 3.3, [], 0.8, DARK); k.rail('x', -4.1, UP, 3.08, 1.8, [], 0.8, DARK);
+  k.rail('z', -3.12, UP, 0.75, 3.3, [], 0.8, DARK); k.rail('x', -4.1, UP, 2.48, 1.8, [], 0.8, DARK);
+  // Upstairs: futons, a gold screen and an alcove with a scroll, flowers and a fox mask.
   k.deco(6.6, 0.03, 7.8, TATAMI, 1.6, UP, 0);
   for (const x of [-1, 1.6, 4.2]) k.deco(0.05, 0.035, 7.8, TATAMI2, x, UP, 0);
   for (const x of [2.8, 4.1]) { k.deco(1, 0.14, 2.1, WHITE, x, UP, 1.6); k.deco(0.96, 0.1, 1.4, c, x, UP + 0.12, 1.9); k.deco(0.5, 0.12, 0.3, PAPER, x, UP + 0.14, 0.75); }
@@ -329,10 +335,12 @@ piece('Buildings', 'ground', 'Ryokan', { c: colour('#2d4c8c') }, (k, { c }) => {
   k.deco(0.18, 0.32, 0.18, JADE, 0.5, UP + 0.15, -3.65);
   for (const [dx, dy] of [[-0.12, 0.6], [0.1, 0.72], [0.02, 0.86]]) k.deco(0.12, 0.12, 0.12, '#f07a9a', 0.5 + dx, UP + dy, -3.65);
   k.deco(0.03, 0.5, 0.03, BEAM, 0.5, UP + 0.45, -3.65);
+  k.deco(0.025, 0.2, 0.025, BEAM, 0.44, UP + 0.47, -3.65, { rz: 0.6 });
+  k.deco(0.025, 0.2, 0.025, BEAM, 0.55, UP + 0.57, -3.65, { rz: -0.5 });
   k.deco(0.32, 0.38, 0.04, WHITE, 1.1, UP + 1.3, -3.97);
   for (const s of both) { k.deco(0.08, 0.14, 0.04, WHITE, 1.1 + s * 0.12, UP + 1.66, -3.97); k.deco(0.06, 0.12, 0.03, VERM, 1.1 + s * 0.08, UP + 1.45, -3.95); }
   andon(k, -2.6, UP, -3.4);
-  k.lamp(0.5, TOP - 0.24, 0, 5);
+  k.lamp(0.5, TOP - 0.32, 0, 5);
 });
 
 /** A wooden case of festival lanterns, the tops of six showing. */
@@ -364,7 +372,7 @@ piece('Buildings', 'ground', 'Rail depot', {}, k => {
     k.deco(0.06, 0.55, 3.2, DARK, s * 7.63, 3.88, 0);
     for (const z of [-1, -0.5, 0.5, 1]) k.deco(0.03, 0.26, 0.2, GOLD, s * 7.67, 4.02, z);
     k.deco(0.03, 0.34, 0.3, GOLD, s * 7.67, 3.98, 0);
-    k.deco(0.05, 0.7, 0.05, INK, s * 6.9, H - 0.7, 0);
+    k.deco(0.05, 0.75, 0.05, INK, s * 6.9, H - 0.75, 0);
     bell(k, s * 6.9, 3.3, 0, 0.55);
     for (const j of both) chochin(k, s * 5.6, H - 0.85, j * 4.72, { s: 0.8, c: j > 0 ? RED : CREAM, lit: j > 0, top: H - 0.12 });
   }
@@ -391,7 +399,9 @@ piece('Buildings', 'ground', 'Rail depot', {}, k => {
   for (const [x, y, z, c, w] of [[1.2, 0.14, -3.5, INDIGO, 0.7], [2.1, 0.14, -3.1, VERM, 0.6], [2.4, 0.14, -3.6, JADE, 0.55], [1.2, 0.63, -3.5, '#c98a3a', 0.45]] as const) parcel(k, x, y, z, c, w);
   // Along the south wall: a freight scale, a hand cart, crates with the bell crest.
   k.off(1, 0.18, 0.8, IRON, -3.4, 0, 3.4); k.off(0.12, 1.5, 0.12, IRON, -3.4, 0.18, 3.75);
-  k.deco(1.1, 0.06, 0.06, BEAM, -3.4, 1.62, 3.7); k.deco(0.14, 0.2, 0.14, GOLD, -2.95, 1.3, 3.7);
+  k.deco(1.1, 0.06, 0.06, BEAM, -3.4, 1.62, 3.7);
+  k.deco(0.03, 0.12, 0.03, IRON, -2.95, 1.5, 3.7);
+  k.deco(0.14, 0.2, 0.14, GOLD, -2.95, 1.3, 3.7);
   parcel(k, -3.4, 0.18, 3.35, VERM, 0.5);
   k.off(2, 0.12, 1.1, WOOD, -5.6, 0.55, 3.2);
   for (const s of both) { k.deco(1, 1, 0.08, BEAM, -5.6, 0.1, 3.2 + s * 0.62); k.deco(0.06, 0.06, 1.2, DARK, -4.2, 0.7, 3.2 + s * 0.45); }
@@ -411,7 +421,7 @@ piece('Landmarks', 'ground', 'Festival gate', {}, k => {
     k.off(0.7, 6.2, 0.7, VERM, x, 0, 0);
     k.deco(0.86, 0.7, 0.86, EAVE, x, 0, 0); k.deco(0.8, 0.1, 0.8, GOLD, x, 0.7, 0);
     k.deco(0.8, 0.16, 0.8, BEAM, x, 5.75, 0);
-    k.deco(0.2, 0.42, 0.5, DARK, x + s * 0.5, 5.02, 0);
+    k.deco(0.4, 0.46, 0.56, DARK, s * 4.95, 4.98, 0);
     for (const [j, c] of [VERM, WHITE, INDIGO, GOLD].entries()) k.deco(0.08, 1.6 + j * 0.2, 0.04, c, s * (4.8 + j * 0.09), 5 - 1.6 - j * 0.2, 0.24, { breeze: 0.7 });
   }
   k.off(10.2, 0.45, 0.4, VERM, 0, 5, 0);
@@ -420,7 +430,7 @@ piece('Landmarks', 'ground', 'Festival gate', {}, k => {
   for (const s of both) {
     k.deco(1, 0.36, 0.76, EAVE, s * 5.55, 6.65, 0, { rz: s * 0.28 });
     k.deco(0.14, 0.4, 0.8, GOLD, s * 5.95, 6.9, 0, { rz: s * 0.28 });
-    chochin(k, s * 5.55, 5.5, 0, { s: 0.9, c: CREAM, lit: false, top: 6.2 });
+    chochin(k, s * 5.55, 5.5, 0, { s: 0.9, c: CREAM, lit: false, top: 6.75 });
   }
   // The plaque between the beams.
   k.deco(0.36, 0.75, 0.3, VERM, 0, 5.45, 0);

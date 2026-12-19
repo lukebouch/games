@@ -33,7 +33,7 @@ function runs(a: number, b: number, cut: [number, number][]) {
  * Strata on a rock face that runs from a to b along an axis at `v` across it and looks `out` (1 or -1), `h` high from y0.
  * Decoration: thin where heads pass, so no eye gets inside it, and deep at the foot and under the rim, where it throws shadows.
  */
-function cliff(k: Kit, ax: Axis, v: number, a: number, b: number, y0: number, h: number, out: number, seed: number, lip = 0) {
+function cliff(k: Kit, ax: Axis, v: number, a: number, b: number, y0: number, h: number, out: number, seed: number, lip = 0, gaps: [number, number][] = []) {
   let n = 0;
   const r = () => hash(seed, n++), tall = h > 3.4;
   const put = (u: number, l: number, y: number, t: number, p: number, c: string, f: Flags = {}) => {
@@ -46,7 +46,11 @@ function cliff(k: Kit, ax: Axis, v: number, a: number, b: number, y0: number, h:
       let l = 1.2 + (most - 1.2) * r();
       if (b - u - l < 1) l = b - u;
       const p = deep * (0.35 + 0.65 * r());
-      if (r() >= broken) put(u, l, y, t, p, c);
+      if (r() >= broken) {
+        if (y + t > h && gaps.length) {
+          for (const [start, end] of runs(u, u + l, gaps)) put(start, end - start, y, t, p, c);
+        } else put(u, l, y, t, p, c);
+      }
       u += l;
     }
   };
@@ -69,7 +73,7 @@ function crag(k: Kit, w: number, d: number, h: number, seed: number, bare: [Side
   (['n', 's', 'e', 'w'] as const).forEach((s, i) => {
     const [dx, dz] = OUT[s], half = (dx ? d : w) / 2 + 0.25;
     for (const [p, q] of runs(-half, half, bare.filter(g => g[0] === s).map(g => [g[1] - g[2] / 2, g[1] + g[2] / 2])))
-      cliff(k, dx ? 'z' : 'x', (dx || dz) * (dx ? w : d) / 2, p, q, 0, h, dx || dz, seed * 8 + i * 2 + (p > -half ? 1 : 0));
+      cliff(k, dx ? 'z' : 'x', (dx || dz) * (dx ? w : d) / 2, p, q, 0, h, dx || dz, seed * 8 + i * 2 + (p > -half ? 1 : 0), -0.04);
   });
 }
 /** A boulder: one solid block nobody stands on, and loose stone on it. */
@@ -92,7 +96,7 @@ function trough(k: Kit, a: number, b: number, y: number, v: number, ax: Axis = '
     put(0.1, 0.08, 0.86, DARK, u, y + 0.42, 0.45);
     for (const s of legs ? [0.1, 0.8] : []) put(0.14, legs, 0.14, TIMBER, u, y - legs, s);
     beam(k, at(u, y - (legs || 0.8), 0.06), at(u, y - 0.14, 0.8), 0.12, DARK);
-    put(0.3, 0.04, 0.16, FOAM, u + 1.1, y + 0.28, 0.35 + (u * 7 % 3) * 0.1);
+    if (u + 1.25 <= b) put(0.3, 0.04, 0.16, FOAM, u + 1.1, y + 0.28, 0.35 + (Math.abs(u * 7) % 3) * 0.1);
   }
 }
 
@@ -165,7 +169,7 @@ piece('Nature and rock', 'ground', 'Mesa', { w: num(24, 6, 30), d: num(12, 6, 24
  */
 piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mill') }, (k, { look }) => {
   const mill = look === 'mill';
-  crag(k, 24, 10, 5, mill ? 6 : 2);
+  crag(k, 24, 10, 5, mill ? 6 : 2, [['e', 0, 2.4]]);
   for (const s of both) {
     cliff(k, 'x', 6, s < 0 ? -13.25 : 2.3, s < 0 ? -2.3 : 13.25, -4, 4, 1, 40 + s + (mill ? 5 : 0), 0.06);
     k.off(10.5, 0.6, 0.5, mill ? TIMBER : K2, s * 6.75, 5, 4.75);
@@ -175,8 +179,8 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
   k.off(1, 4.5, 5, mill ? '#3d2c22' : K2, 5.5, -4, 8.5);
   // Five lanterns in the same places on both rocks, so that neither's crossing is the better lit at night. Each look finds its own things to hang them from.
   const lanterns = () => {
-    k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); k.bracket(-1, 7.6, 4.9, 's'); k.bracket(9, 7.6, 4.9, 's');
-    k.deco(0.12, 2.3, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.56, 's');
+    k.hang(4, 10.2, 0, 2.2); k.hang(-5, 9.25, -1.1, 1.4); for (const x of [-1, 9]) k.bracket(x, 7.6, 4.87, 's');
+    k.deco(0.12, 2.4, 0.12, DARK, 5.5, 0.5, 10.5); k.bracket(5.5, 2.5, 10.54, 's');
   };
   if (mill) {
     const tin = ['#5d7686', '#718c9b'], wy = -1.25, R = 3.4;
@@ -205,13 +209,13 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     // The hoist out of the gable, its bucket swinging.
     k.deco(0.22, 0.22, 3.4, DARK, 4, 13.5, 5.9); beam(k, [4, 12.5, 5.2], [4, 13.5, 6.9], 0.14, DARK); k.deco(0.3, 0.3, 0.2, IRON, 4, 13.3, 7.3);
     k.moving({ kind: 'rock', x: 4, y: 13.4, z: 7.3, yaw: 0, axis: 'across', swing: 0.05, rate: 1 }, () => {
-      k.deco(0.05, 10.6, 0.05, INK, 4, 2.8, 7.3); k.deco(0.7, 0.6, 0.7, IRON, 4, 2.2, 7.3); k.deco(0.5, 0.2, 0.5, SEAM, 4, 2.8, 7.3); k.deco(0.16, 0.14, 0.16, GOLD, 4.1, 3, 7.3, lit);
+      k.deco(0.05, 10.7, 0.05, INK, 4, 2.7, 7.3); k.deco(0.7, 0.6, 0.7, IRON, 4, 2.2, 7.3); k.deco(0.5, 0.2, 0.5, SEAM, 4, 2.8, 7.3); k.deco(0.16, 0.14, 0.16, GOLD, 4.1, 3, 7.3, lit);
     });
     // One block is the ore bin and the other the boiler, under a lean-to, whose stack is the tallest thing in the gulch.
     k.deco(1.5, 0.3, 1.1, SEAM, 6, 6.2, -2); k.deco(0.3, 0.2, 0.3, GOLD, 6.3, 6.45, -1.8, lit); k.deco(0.6, 0.45, 0.06, '#ff8a3a', -6, 5.3, -1.24, lit);
     k.deco(0.7, 10.6, 0.7, IRON, -6, 6.2, -2); for (const y of [9.9, 13.2, 16.3]) k.deco(0.86, 0.2, 0.86, INK, -6, y, -2);
     k.deco(1, 0.3, 1, INK, -6, 16.8, -2); k.deco(0.5, 0.04, 0.5, INK, -6, 17.1, -2, { emit: 'smoke' });
-    for (let i = 0; i < 3; i++) k.deco(3, 0.3, 7.4, tin[i % 2], -2.4 - i * 2.7, 9.7 - i * 0.45, -1.1);
+    for (let i = 0; i < 3; i++) k.deco(3, 0.3, 7.6, tin[i % 2], -2.4 - i * 2.7, 9.7 - i * 0.45, -1.1);
     for (const z of [-4.7, 2.5]) { k.deco(0.26, 3.6, 0.26, TIMBER, -9, 5, z); beam(k, [-9.3, 8.7, z], [-1, 9.6, z], 0.2, DARK); }
     // The battery: five stamps over a mortar box, lifted out of step by the cam shaft behind them, which a belt turns from the wheel's pier.
     k.deco(4.7, 0.76, 0.8, IRON, 4.1, 5, 4.75);
@@ -223,7 +227,7 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     });
     k.moving({ kind: 'wheel', x: 4.4, y: 7.3, z: 4.3, yaw: 0, r: 0.4 }, () => {
       k.deco(6.2, 0.2, 0.2, IRON, 4.4, 7.2, 4.3);
-      for (let i = 0; i < 5; i++) k.deco(0.2, 0.44, 0.16, BRASS, 2.5 + i * 0.8, 7.2, 4.3, { rx: i * TAU / 5 });
+      for (let i = 0; i < 5; i++) k.deco(0.2, 0.44, 0.16, BRASS, 2.5 + i * 0.8, 7.23, 4.3, { rx: i * TAU / 5 });
       hoop(k, 'x', 7.42, 7.3, 4.3, 0.42, 8, 0.12, DARK, 2, 0.22);
     });
     k.deco(2.6, 0.16, 0.16, IRON, 6.4, 1.22, 8.6); k.deco(0.5, 0.8, 0.6, TIMBER, 5.5, 0.5, 8.6); hoop(k, 'x', 7.42, 1.3, 8.6, 0.6, 8, 0.14, DARK, 2, 0.22);
@@ -241,7 +245,7 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     // The wheel stands proud of the pier's end, facing up the gulch. The flume comes round to it on legs and spills on its falling side.
     k.moving({ kind: 'wheel', x: 5.5, y: wy, z: 11.85, yaw: -Math.PI / 2, r: R }, () => {
       for (const s of both) { hoop(k, 'z', 5.5, wy, 11.85 + s * 0.45, R - 0.15, 16, 0.3, TIMBER, 4, 0.14); hoop(k, 'z', 5.5, wy, 11.85 + s * 0.45, R * 0.5, 8, 0.14, DARK, 0, 0.1); }
-      for (let i = 0; i < 16; i++) { const a = i * TAU / 16; k.deco(0.6, 0.1, 1.04, '#d9a066', 5.5 + Math.cos(a) * (R - 0.3), wy + Math.sin(a) * (R - 0.3) - 0.05, 11.85, { rz: a }); }
+      for (let i = 0; i < 16; i++) { const a = i * TAU / 16; k.deco(0.6, 0.1, 0.96, '#d9a066', 5.5 + Math.cos(a) * (R - 0.3), wy + Math.sin(a) * (R - 0.3) - 0.05, 11.85, { rz: a }); }
       k.deco(0.5, 0.5, 1.5, IRON, 5.5, wy - 0.25, 11.75);
     });
     trough(k, 9.7, 13.25, -1.5, 6); trough(k, 6.1, 12.5, -1.5, 9, 'z', 2.5);
@@ -253,8 +257,8 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
     for (const s of both) beam(k, [-2.6, 5.72, 6.55 + s * 0.42], [-8.6, -0.68, 6.55 + s * 0.42], 0.4, TIMBER, {}, 0.08);
     for (const x of [-4, -5.6, -7.2]) { const y = 5.4 + (x + 2.6) * 6.4 / 6; k.deco(0.16, y + 4, 0.16, DARK, x, -4, 6.55); k.deco(0.12, 0.12, 0.7, DARK, x, y - 0.6, 6.2); }
     beam(k, [-4, -1.5, 6.55], [-5.6, 1.6, 6.55], 0.12, DARK); beam(k, [-5.6, -1.5, 6.55], [-7.2, 0.1, 6.55], 0.12, DARK);
-    for (const [x, y, c] of [[-8.9, -1.9, K2], [-9.1, -2.9, SEAM]] as const) k.deco(0.2, 0.2, 0.2, c, x, y, 6.6);
     k.deco(1.8, 0.4, 1.4, K2, -9.3, -4, 6.9); k.deco(1.1, 0.35, 0.9, SEAM, -9.2, -3.6, 6.85); k.deco(0.5, 0.25, 0.5, K1, -9.1, -3.25, 6.8); k.deco(0.16, 0.14, 0.16, GOLD, -8.8, -3.2, 7.1, lit);
+    k.deco(0.2, 0.2, 0.2, K2, -8.9, -3.25, 7.2); k.deco(0.2, 0.2, 0.2, SEAM, -9.1, -3, 6.9);
     lanterns();
     return;
   }
@@ -301,7 +305,7 @@ piece('Landmarks', 'ground', 'Falls head', { look: choice('falls', 'falls', 'mil
   // Foam and spray where it lands, a rainbow in the mist, and green things that like the wet.
   k.deco(0.5, 0.3, 0.5, FOAM, 0, -4.6, 7.2, { hide: true, emit: 'spray' });
   for (let i = 0; i < 6; i++) k.deco(0.7, 0.34, 0.5, i % 2 ? SPRAY : '#c8f6f6', (i - 2.5) * 0.8, -4.2 + i % 3 * 0.06, 6.6 + i % 2 * 0.4, { breeze: 0.6 });
-  ['#ff6b6b', '#ffb84d', '#fff06b', '#7be08a', '#6bc5ff'].forEach((c, i) => { for (let j = 0; j < 11; j++) { const at = (a: number): TrackPoint => [Math.cos(a) * (4.3 - i * 0.14), -4.6 + Math.sin(a) * (4.3 - i * 0.14), 9.6]; beam(k, at(j * Math.PI / 11), at((j + 1) * Math.PI / 11), 0.14, c, {}, 0.05); } });
+  ['#ff6b6b', '#ffb84d', '#fff06b', '#7be08a', '#6bc5ff'].forEach((c, i) => { for (let j = 0; j < 11; j++) { const at = (a: number): TrackPoint => [Math.cos(a) * (4.3 - i * 0.14), -4.6 + Math.sin(a) * (4.3 - i * 0.14), 9.6]; beam(k, at(j * Math.PI / 11), at((j + 1) * Math.PI / 11), 0.14, c, {}, 0.05 + i * 0.01); } });
   for (const [x, y, z, h] of [[-2.6, 0, 6.1, 0.9], [2.7, -1.2, 6.1, 1.5], [-3.2, -2.2, 6.2, 0.7], [2.5, 2.4, 5.2, 1.1], [-2.7, 3.3, 5.2, 0.8], [3.4, -4, 6.5, 0.6], [-2.5, -4, 6.6, 0.8], [-4.4, 1, 5.2, 0.6]]) {
     k.deco(0.5, h, 0.3, FERN, x, y, z, { breeze: 0.4 }); k.deco(0.3, h * 0.6, 0.34, '#a6d977', x + 0.2, y + h * 0.2, z, { breeze: 0.5 });
   }
@@ -328,12 +332,15 @@ piece('Nature and rock', 'ground', 'Rock outcrop', { w: num(8, 3, 16), d: num(6,
  * Strata on a pit's wall. It stands on the gulch floor with the wall along x behind it and its face to the south: give `y`, since the
  * ground under a wall's line is the floor on one bank and the rim on the other. Nothing touches it, so it narrows nothing.
  */
-piece('Nature and rock', 'ground', 'Gulch wall', { l: num(10, 2, 30, 1), h: num(4, 1, 6, 0.5), seed: num(1, 0, 99, 1) }, (k, { l, h, seed }) => {
-  cliff(k, 'x', 0, -l / 2 - 0.25, l / 2 + 0.25, 0, h, 1, seed + 200, 0.06);
+piece('Nature and rock', 'ground', 'Gulch wall', { l: num(10, 2, 30, 1), h: num(4, 1, 6, 0.5), seed: num(1, 0, 99, 1), gaps: gaps() }, (k, { l, h, seed, gaps }) => {
+  // Leave the rim clear at stairs and bridge ends, keeping the layered rock underneath.
+  const clear = gaps.map(([, at, w]): [number, number] => [at - w / 2, at + w / 2]);
+  cliff(k, 'x', 0, -l / 2 - 0.25, l / 2 + 0.25, 0, h, 1, seed + 200, 0.06, clear);
   for (let i = 0; i < l / 6; i++) {
     const x = (hash(seed, 90 + i) - 0.5) * (l - 1.2), s = 0.45 + 0.4 * hash(seed, 95 + i);
-    k.deco(s, s * 0.7, s * 0.8, STRATA[(seed + i) % 4], x, h + 0.05, 0.18);
-    k.deco(s * 0.8, s * 0.45, s * 0.7, STRATA[(seed + i + 2) % 4], -x * 0.9, 0, 0.75 + s * 0.4);
+    if (!clear.some(([a, b]) => x + s / 2 > a && x - s / 2 < b))
+      k.deco(s, s * 0.7, s * 0.8, STRATA[(seed + i) % 4], x, h, -s * 0.45);
+    k.deco(s * 0.8, s * 0.45, s * 0.7, STRATA[(seed + i + 2) % 4], -x * 0.9, 0, 0.55 + s * 0.2);
   }
 });
 
@@ -381,17 +388,17 @@ piece('Landmarks', 'ground', 'Windmill pump', { h: num(5, 4, 8, 0.5), look: choi
     // A patched awning, the claim's pennant, and the day's pan and pick left on the rail.
     for (let i = -3; i <= 3; i++) { k.deco(0.64, 0.12, 4.5, i % 2 ? CANVAS : TRIM, i * 0.64, h + 2.4, 0); k.deco(0.64, 0.3, 0.06, i % 2 ? CANVAS : TRIM, i * 0.64, h + 2.12, 2.25, { breeze: 0.5 }); }
     k.deco(0.1, 2, 0.1, DARK, 1.66, h + 2.4, -1.66); k.deco(1.2, 0.6, 0.05, GOLD, 2.3, h + 3.7, -1.66, { breeze: 0.7 }); k.deco(0.5, 0.3, 0.06, WHITE, 2.1, h + 3.85, -1.66, { breeze: 0.7 });
-    k.deco(0.5, 0.06, 0.5, IRON, -1.1, h + 1, -1.76); beam(k, [1.76, h + 0.3, -1], [1.76, h + 1.2, -0.3], 0.06, BOARD); k.deco(0.06, 0.1, 0.5, IRON, 1.76, h + 1.15, -0.3);
+    k.deco(0.5, 0.06, 0.5, IRON, -1.1, h + 1, -1.76); beam(k, [1.76, h + 0.3, -1], [1.76, h + 1.2, -0.3], 0.06, BOARD); k.deco(0.09, 0.1, 0.5, IRON, 1.76, h + 1.15, -0.3);
     return;
   }
   // The fan looks east, down the wind, and the rod under it works the pump.
   const y = h + 3.95;
   k.deco(0.2, 1.7, 0.2, DARK, 0, h + 2.4, 0);
   for (const s of both) beam(k, [0, h + 2.4, s * 1.3], [0, h + 3.5, 0], 0.12, DARK);
-  k.deco(0.6, 0.36, 0.36, IRON, 0.2, y - 0.18, 0); k.deco(2.3, 0.08, 0.08, DARK, -1.3, y - 0.04, 0); k.deco(1.1, 0.8, 0.06, BARN, -2.6, y - 0.4, 0); k.deco(0.3, 0.8, 0.07, WHITE, -2.25, y - 0.4, 0);
+  k.deco(0.72, 0.36, 0.36, IRON, 0.19, y - 0.18, 0); k.deco(2.3, 0.08, 0.08, DARK, -1.3, y - 0.04, 0); k.deco(1.1, 0.8, 0.06, BARN, -2.6, y - 0.4, 0); k.deco(0.3, 0.8, 0.07, WHITE, -2.25, y - 0.4, 0);
   k.moving({ kind: 'wheel', x: 0.62, y, z: 0, yaw: 0, r: 1.6 }, () => {
-    for (let i = 0; i < 12; i++) { const a = i * TAU / 12; k.deco(0.05, 1.05, 0.3, i % 3 ? TIN : WHITE, 0.62, y + Math.sin(a) * 1.02 - 0.525, Math.cos(a) * 1.02, { rx: Math.PI / 2 - a }); }
-    hoop(k, 'x', 0.66, y, 0, 1.52, 12, 0.07, IRON, 0); hoop(k, 'x', 0.66, y, 0, 0.6, 8, 0.07, IRON, 0); k.deco(0.2, 0.3, 0.3, BARN, 0.62, y - 0.15, 0);
+    for (let i = 0; i < 12; i++) { const a = i * TAU / 12; k.deco(0.05, 1.05, 0.26, i % 3 ? TIN : WHITE, 0.62, y + Math.sin(a) * 1.02 - 0.525, Math.cos(a) * 1.02, { rx: Math.PI / 2 - a }); }
+    hoop(k, 'x', 0.66, y, 0, 1.52, 12, 0.07, IRON, 0); hoop(k, 'x', 0.66, y, 0, 0.6, 8, 0.07, IRON); k.deco(0.2, 0.3, 0.3, BARN, 0.62, y - 0.15, 0);
   });
   k.moving({ kind: 'rock', x: 0, y: 0, z: 0, yaw: 0, axis: 'lift', swing: 0.3, rate: 1.9 }, () => k.deco(0.07, h - 1.1, 0.07, IRON, 0, 0.9, 0));
   k.deco(0.34, 1, 0.34, IRON, 0, 0, 0); k.deco(0.5, 0.1, 0.12, IRON, 0.4, 0.7, 0); k.deco(0.08, 0.1, 0.6, IRON, 0, 0.9, 0.3, { rx: 0.4 });
@@ -410,8 +417,13 @@ piece('Cover and props', 'ground', 'Wagon', { load: choice('canvas', 'canvas', '
   k.deco(0.1, 0.1, 1.3, gear, 3.5, 0.34, 0);
   if (load === 'open' || load === 'ore') {
     k.deco(3.3, 0.06, 1.6, DARK, 0, 1.5, 0); k.deco(0.5, 0.1, 1.5, BOARD, 1.4, 1.75, 0);
+    for (const s of both) k.deco(0.34, 0.19, 0.1, TIMBER, 1.4, 1.56, s * 0.6);
     if (load === 'open') { k.deco(0.8, 0.5, 0.7, '#e2d3ae', -1, 1.56, 0.2); k.deco(0.6, 0.6, 0.6, '#b07a44', 0, 1.56, -0.3); k.deco(0.7, 0.4, 0.6, '#e2d3ae', -0.3, 1.56, 0.4); }
-    else for (let i = 0; i < 7; i++) { k.deco(0.9 - i % 3 * 0.2, 0.3 + i % 2 * 0.2, 0.8, STRATA[i % 5], -1.2 + i * 0.36, 1.56 + (i % 3 === 1 ? 0.2 : 0), (i % 3 - 1) * 0.3); if (i % 2) k.deco(0.16, 0.14, 0.16, GOLD, -1.2 + i * 0.36, 2 + i % 3 * 0.1, (i % 3 - 1) * 0.3, lit); }
+    else for (let i = 0; i < 7; i++) {
+      const x = -1.2 + i * 0.36, z = (i % 3 - 1) * 0.3, h = 0.3 + i % 2 * 0.2 + (i % 3 === 1 ? 0.2 : 0);
+      k.deco(0.9 - i % 3 * 0.2, h, 0.8, STRATA[i % 5], x, 1.56, z);
+      if (i % 2) k.deco(0.16, 0.14, 0.16, GOLD, x, 1.56 + h, z, lit);
+    }
     return;
   }
   const top = load === 'canvas' ? CANVAS : coach ? body : '#e3b94a';
@@ -473,7 +485,7 @@ piece('Cover and props', 'ground', 'Sluice box', {}, k => {
   k.off(4, 0.8, 0.9, TIMBER, 0, 0, 0);
   for (const s of both) { k.deco(4.1, 0.3, 0.1, BOARD, 0, 0.7, s * 0.45); for (const x of [-1.8, 0, 1.8]) k.deco(0.16, 0.86, 0.16, DARK, x, 0, s * 0.46); }
   k.deco(3.9, 0.05, 0.76, WATER, 0, 0.82, 0);
-  for (let x = -1.6; x < 1.9; x += 0.5) { k.deco(0.07, 0.1, 0.78, DARK, x, 0.8, 0); if (x * 4 % 3) k.deco(0.07, 0.05, 0.07, GOLD, x + 0.12, 0.86, x % 0.6 - 0.1, lit); }
+  for (let x = -1.6; x < 1.9; x += 0.5) { k.deco(0.07, 0.1, 0.78, DARK, x, 0.8, 0); if (x * 4 % 3) k.deco(0.07, 0.05, 0.07, GOLD, x + 0.12, 0.84, x % 0.3, lit); }
   k.deco(0.9, 0.3, 0.8, '#b9a48e', 2.5, 0, 0.1); k.deco(0.5, 0.2, 0.5, '#9a8a78', 2.6, 0.3, 0); k.deco(0.5, 0.08, 0.5, IRON, -2.5, 0, 0.3); k.deco(0.24, 0.05, 0.24, GOLD, -2.5, 0.08, 0.3, lit);
 });
 
@@ -487,7 +499,7 @@ piece('Cover and props', 'ground', 'Gold pile', { n: num(1, 0.5, 2) }, (k, { n }
     k.lamps.push({ x: 0, y: 1.2 * n, z: 0.5 * n, i: 3 * n });
   }
   for (let i = 0; i < (core ? 12 : 5); i++) {
-    const a = i * 2.4, d = (core ? 0.75 : 0.3) + hash(i, 3) * 0.5;
+    const a = i * 2.4, d = (core ? 0.93 : 0.3) + hash(i, 3) * 0.5;
     if (i % 4 === 3 || !core && i < 3) bar(Math.cos(a) * d, 0, Math.sin(a) * d * 0.9, i, { ry: a * 3 });
     else k.deco(0.13 * n, 0.04 * n, 0.13 * n, '#ffe27a', Math.cos(a) * d * n, 0, Math.sin(a) * d * 0.9 * n, { ry: a, glow: true });
   }
@@ -511,11 +523,14 @@ piece('Mine and sewer dressing', 'underground', 'Dig heap', {}, k => {
 piece('Mine and sewer dressing', 'underground', 'Boarded drift', { w: num(2, 2, 6) }, (k, { w }) => {
   for (const s of both) {
     k.off(0.25, 2.65, 0.25, DARK, s * (w / 2 + 0.13), 0, 0);
-    for (const [y, l, tilt] of [[0.62, 0.5, 0.2], [1.1, 0.36, -0.15], [1.55, 0.56, 0.1]]) k.deco(l + s * 0.08, 0.2, 0.06, s * y > 1 ? TIMBER : BOARD, s * (w / 2 - l / 2), y + s * 0.07, s * 0.02, { rz: s * tilt });
+    for (const [y, l, tilt] of [[0.62, 0.5, 0.2], [1.1, 0.36, -0.15], [1.55, 0.56, 0.1]]) {
+      const length = l + s * 0.08;
+      k.deco(length, 0.2, 0.06, s * y > 1 ? TIMBER : BOARD, s * (w / 2 + 0.04 - length / 2), y + s * 0.07, s * 0.02, { rz: s * tilt });
+    }
   }
   k.deco(w + 0.5, 0.22, 0.07, BOARD, 0, 2.3, 0.02, { rz: 0.03 }); k.deco(w + 0.4, 0.22, 0.07, TIMBER, 0, 1.98, 0, { rz: -0.04 }); k.deco(w + 0.4, 0.2, 0.07, BOARD, 0, 0.12, 0.02, { rz: 0.03 });
   k.deco(0.7, 0.3, 0.03, WHITE, 0, 2.12, 0.07, { rz: -0.06 }); for (const x of [-0.2, 0, 0.2]) k.deco(0.1, 0.12, 0.03, BARN, x, 2.21, 0.09);
-  k.deco(1.3, 0.06, 0.22, BOARD, w / 2 - 0.5, 0, 0.6, { ry: 0.5 }); k.deco(1, 0.06, 0.22, TIMBER, -w / 2 + 0.3, 0.06, 0.8, { ry: -0.9 }); k.deco(0.6, 0.06, 0.2, BOARD, 0.1, 0, 1.2, { ry: 0.2 });
+  k.deco(1.3, 0.06, 0.22, BOARD, w / 2 - 0.5, 0, 0.6, { ry: 0.5 }); k.deco(1, 0.06, 0.22, TIMBER, -w / 2 + 0.3, 0, 0.8, { ry: -0.9 }); k.deco(0.6, 0.06, 0.2, BOARD, 0.1, 0, 1.2, { ry: 0.2 });
   k.lamp(w / 2 + 0.13, 2.4, 0.3, 4);
 });
 
@@ -562,7 +577,7 @@ piece('Nature and rock', 'ground', 'Cottonwood', { k: num(1.2, 0.6, 2) }, (k, { 
 piece('Nature and rock', 'ground', 'Vulture', { mode: choice('perched', 'perched', 'circling'), r: num(8, 3, 16) }, (k, { mode, r }) => {
   const coat = '#3a3340', wing = '#2b2630', bald = '#e0705c', bone = '#f0e0b0';
   if (mode === 'circling') return k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob: 0.6 }, () => {
-    k.deco(0.34, 0.24, 0.9, coat, r, 0, 0); k.deco(0.16, 0.14, 0.2, bald, r, 0.06, -0.55); k.deco(0.08, 0.07, 0.12, bone, r, 0.06, -0.7); k.deco(0.3, 0.08, 0.1, bone, r, 0.1, -0.42); k.deco(0.5, 0.06, 0.4, wing, r, 0.08, 0.6);
+    k.deco(0.34, 0.24, 0.9, coat, r, 0, 0); k.deco(0.16, 0.14, 0.2, bald, r, 0.06, -0.55); k.deco(0.08, 0.07, 0.12, bone, r, 0.08, -0.7); k.deco(0.3, 0.08, 0.1, bone, r, 0.1, -0.42); k.deco(0.5, 0.06, 0.4, wing, r, 0.08, 0.6);
     for (const s of both) {
       k.deco(1.1, 0.07, 0.55, coat, r + s * 0.7, 0.2, 0, { rz: s * 0.2 }); k.deco(0.9, 0.06, 0.46, wing, r + s * 1.6, 0.44, 0, { rz: s * 0.32 });
       for (const z of [-0.16, 0, 0.16]) k.deco(0.34, 0.04, 0.1, wing, r + s * 2.15, 0.64, z, { rz: s * 0.4 });
@@ -603,7 +618,7 @@ piece('Building parts', 'ground', 'Weather vane', {}, k => {
   k.moving({ kind: 'carousel', x: 0, y: 0, z: 0, yaw: 0, bob: 0 }, () => {
     k.deco(1.2, 0.05, 0.04, INK, 0, 1, 0); k.deco(0.18, 0.18, 0.04, INK, 0.6, 0.935, 0, { rz: Math.PI / 4 }); k.deco(0.24, 0.24, 0.03, INK, -0.55, 0.9, 0);
     k.deco(0.34, 0.2, 0.05, BRASS, 0, 1.15, 0); k.deco(0.1, 0.24, 0.05, BRASS, 0.15, 1.28, 0); k.deco(0.1, 0.06, 0.05, BARN, 0.15, 1.52, 0); k.deco(0.07, 0.04, 0.05, BRASS, 0.24, 1.42, 0);
-    k.deco(0.12, 0.32, 0.05, BRASS, -0.2, 1.2, 0, { rz: 0.5 }); k.deco(0.04, 0.12, 0.04, BRASS, 0, 1.04, 0);
+    k.deco(0.12, 0.32, 0.05, BRASS, -0.2, 1.2, 0, { rz: 0.5 }); k.deco(0.04, 0.11, 0.04, BRASS, 0, 1.05, 0);
   });
 });
 

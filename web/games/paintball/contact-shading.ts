@@ -1,4 +1,5 @@
 import { DepthTexture, type DirectionalLight, GLSL3, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, RGBFormat, type Scene, ShaderMaterial, SRGBColorSpace, UnsignedInt101111Type, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { HIGHLIGHTS } from './exposure.ts';
 import { CLOUDS, type Weather } from './weather.ts';
 import { LAMP_GRID, type Lamplight } from './lamplight.ts';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -78,6 +79,7 @@ export class ContactShading {
   private half: WebGLRenderTarget;
   private halfPixel = new Vector2();
   private unproj = new Vector4();
+  private shift = new Vector2();
   private toSun = new Matrix4();
   private sunDir = new Vector3();
 
@@ -89,14 +91,14 @@ export class ContactShading {
   private aoQuad: FullScreenQuad;
   private screen: FullScreenQuad;
 
-  constructor(weather?: Weather, lamps?: Lamplight) {
+  constructor(night: boolean, weather?: Weather, lamps?: Lamplight) {
     this.half = new WebGLRenderTarget(1, 1, { count: weather ? 2 : 1, depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.aoMaterial = new ShaderMaterial({
       glslVersion: GLSL3,
       depthTest: false, depthWrite: false,
       uniforms: {
         frame: { value: this.target.texture }, depths: { value: this.target.depthTexture },
-        shadow: { value: null }, toSun: { value: this.toSun }, sunDir: { value: this.sunDir },
+        shift: { value: this.shift }, shadow: { value: null }, toSun: { value: this.toSun }, sunDir: { value: this.sunDir },
         halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
         threshold: { value: lamps ? 0.52 : 1.05 },
       },
@@ -108,6 +110,7 @@ layout(location = 0) out vec4 outAO;
 layout(location = 1) out vec4 outBloom;
 #endif
 uniform sampler2D depths, frame;
+uniform vec2 shift;
 uniform mat4 toSun;
 #ifdef ULTRA
 uniform mat4 eyeToWorld;
@@ -129,7 +132,7 @@ float mistAt(vec3 p) {
   return land.y * bank * (1. - smoothstep(.24 * top, top, h));
 }
 #endif
-#ifdef NIGHT
+#if defined(ULTRA) && defined(NIGHT)
 ${LAMP_GRID}
 #endif
 uniform vec3 sunDir;
@@ -143,7 +146,7 @@ float viewZ(float d) {
 }
 vec3 pointAt(vec2 uv, float d) {
   float z = viewZ(d);
-  return vec3((uv * 2.0 - 1.0) * (-z) * unproj.xy, z);
+  return vec3((uv * 2.0 - 1.0 + shift) * (-z) * unproj.xy, z);
 }
 vec3 point(vec2 uv, vec2 depthSize, vec2 invDepthSize) {
   uv = (floor(uv * depthSize) + 0.5) * invDepthSize;
@@ -168,18 +171,18 @@ float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bou
   if (abs(left.z) < abs(dx.z)) dx = left;
   if (abs(down.z) < abs(dy.z)) dy = down;
   vec3 n = normalize(cross(dx, dy));
-  const int taps = 6;
+  const int taps = 10;
   float pixel = -2.0 * p.z * unproj.y * halfPixel.y;
   // A foreground silhouette can be metres from the floor behind it. Limit
   // contact to the world-space footprint of the search, even up close.
   float reach = min(0.6, 18.0 * pixel);
   float scale = reach / pixel;
   float sum = 0.0;
-  float angle = phase * 0.74;
+  float angle = .23 + phase * .4;
   vec2 ray = vec2(cos(angle), sin(angle));
   for (int i = 0; i < taps; i++) {
     float t = (float(i) + 0.5) * (1.0 / float(taps));
-    vec2 uv = coord + round(ray * (1.0 + scale * t * t)) * halfPixel;
+    vec2 uv = coord + ray * (1.0 + scale * t * t) * halfPixel;
     vec3 d = point(uv, depthSize, invDepthSize) - p;
     float r = length(d);
     float facing = dot(n, d) / max(r, 0.0001);
@@ -192,8 +195,8 @@ float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bou
     ray = mat2(-0.73737, 0.67549, -0.67549, -0.73737) * ray;
   }
   float fade = 1.0 - smoothstep(38.0, 85.0, -p.z);
-  bounce *= fade * (1.55 / float(taps));
-  return 1.0 - min(0.63, sum * (2.142 / float(taps))) * fade;
+  bounce *= fade * (1.18 / float(taps));
+  return 1.0 - min(0.67, sum * (2.47 / float(taps))) * fade;
 }
 void main() {
   vec2 depthSize = vec2(textureSize(depths, 0));
@@ -202,6 +205,7 @@ void main() {
   float phase = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
   vec3 bounce;
   float ao = shade(p, phase, depthSize, invDepthSize, bounce);
+  float code = 1. / (1. + max(0., -p.z) * .12);
   #ifdef ULTRA
     // Integrate haze and shafts together in the reduced-resolution lighting pass.
     // Only sample the air in front of the first surface. Cap extinction so it
@@ -251,7 +255,18 @@ void main() {
     vec3 bc = (bloomTap(coord + bd) + bloomTap(coord - bd)
              + bloomTap(coord + vec2(bd.x, -bd.y)) + bloomTap(coord + vec2(-bd.x, bd.y))) * 0.25;
     // Pack reciprocal linear depth in alpha so the composite pass avoids 4 full-res depth reads.
-    outBloom = vec4(bc, 1.0 / (1.0 + max(0.0, -p.z) * 0.12));
+    outBloom = vec4(bc, code);
+  #elif defined(NIGHT)
+    // The smaller tiers can borrow the shaft channel for a warm pool of
+    // light around the brightest visible lanterns, without an HDR buffer.
+    float light = 0.;
+    vec2 d = vec2(.65, .15);
+    for (int i = 0; i < 8; i++) {
+      vec3 c = texture(frame, coord + d * halfPixel * (1. + .58 * float(i))).rgb;
+      light += smoothstep(.43, .94, dot(c, vec3(.65, .32, .03)));
+      d = mat2(-.73737, .67549, -.67549, -.73737) * d;
+    }
+    outAO = vec4(ao, light * .125, 0., code);
   #else
     float lenP = length(p);
     vec3 direction = p / max(lenP, 0.0001);
@@ -271,7 +286,7 @@ void main() {
       }
       glow = min(1.0, reach * lit * scatter * (32.0 / float(steps)));
     }
-    outAO = vec4(ao, glow, 0.0, 1.0);
+    outAO = vec4(ao, glow, 0., code);
   #endif
 }`,
     });
@@ -281,42 +296,47 @@ void main() {
       uniforms: {
         frame: { value: this.target.texture },
         aoMap: { value: this.half.textures[0] },
+        focus: { value: 0 },
         depths: { value: this.target.depthTexture }, halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: `
 varying vec2 coord;
 uniform sampler2D frame, aoMap;
-#ifdef ULTRA
-uniform sampler2D bloomCore, bloomWide, depths;
+uniform float focus;
+${HIGHLIGHTS}
+uniform sampler2D depths;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
+#ifdef ULTRA
+uniform sampler2D bloomCore, bloomWide;
+#endif
 
-// Interpolate smoothly on flat surfaces (1 fetch); use depth-aware 2x2 bilateral weights
-// only along silhouettes, reading neighbour depths from the L1-cached half-res bloom alpha.
-vec4 lighting(float halfDepthCode) {
-  float z = unproj.w / (unproj.z + 2.0 * texture2D(depths, coord).x - 1.0);
-  float code = 1.0 / (1.0 + max(0.0, z) * 0.12);
-  if (abs(halfDepthCode - code) < 0.035) return texture2D(aoMap, coord);
-  vec2 p = coord / halfPixel - 0.5;
-  vec2 base = floor(p);
-  vec2 f = p - base;
-  vec2 uv00 = (base + 0.5) * halfPixel;
-  vec2 uv10 = uv00 + vec2(halfPixel.x, 0.0);
-  vec2 uv01 = uv00 + vec2(0.0, halfPixel.y);
-  vec2 uv11 = uv00 + halfPixel;
-  float dz00 = (texture2D(bloomCore, uv00).a - code) * 65.0;
-  float w00 = (1.0 - f.x) * (1.0 - f.y) / (1.0 + dz00 * dz00);
-  float dz10 = (texture2D(bloomCore, uv10).a - code) * 65.0;
-  float w10 = f.x * (1.0 - f.y) / (1.0 + dz10 * dz10);
-  float dz01 = (texture2D(bloomCore, uv01).a - code) * 65.0;
-  float w01 = (1.0 - f.x) * f.y / (1.0 + dz01 * dz01);
-  float dz11 = (texture2D(bloomCore, uv11).a - code) * 65.0;
-  float w11 = f.x * f.y / (1.0 + dz11 * dz11);
-  vec4 sum = texture2D(aoMap, uv00) * w00 + texture2D(aoMap, uv10) * w10
-           + texture2D(aoMap, uv01) * w01 + texture2D(aoMap, uv11) * w11;
-  float weight = w00 + w10 + w01 + w11;
-  return (sum + vec4(0.002, 0.0, 0.0, 0.0)) / (weight + 0.002);
+// Bilinear taps at half resolution soften contact shadows on flat surfaces.
+// Compare reciprocal depths so near rails don't throw a halo onto distant hills.
+vec4 neighbour(vec2 uv, float code, inout float weight) {
+  vec4 value = texture2D(aoMap, uv);
+  #ifdef ULTRA
+    float depth = texture2D(bloomCore, uv).a;
+  #else
+    float depth = value.a;
+  #endif
+  float delta = (depth - code) * 52.;
+  float w = 1. / (1. + delta * delta);
+  weight += w;
+  return value * w;
+}
+vec4 lighting(float z) {
+  float code = 1. / (1. + max(0., z) * .12);
+  float weight = .01;
+  vec4 sum = vec4(.01, 0., 0., 0.);
+  vec2 d = halfPixel * .68;
+  sum += neighbour(coord + d, code, weight);
+  sum += neighbour(coord - d, code, weight);
+  sum += neighbour(coord + vec2(-d.x, d.y), code, weight);
+  sum += neighbour(coord + vec2(d.x, -d.y), code, weight);
+  sum += neighbour(coord, code, weight);
+  return sum / weight;
 }
 
 // Fade in a small cross filter on high-contrast edges. A hard derivative cutoff
@@ -335,13 +355,28 @@ vec3 filtered(vec3 centre) {
   float contrast = (peak - low) / (peak + .04);
   return mix(centre, (n + s + e + w) * .25, .42 * smoothstep(.2, .6, contrast));
 }
-#endif
+// A shallow miniature lens only for the establishing shot. Avoid leaking
+// a bright distant sky across the focused silhouette of the landmark.
+vec3 lens(vec3 centre, float z) {
+  float blur = smoothstep(.19, 1., abs(1. - focus / max(.01, z)));
+  if (blur < .015) return centre;
+  vec2 radius = vec2(1. / float(textureSize(frame, 0).x) * float(textureSize(frame, 0).y), 1.) * (.0039 * blur);
+  vec3 result = centre;
+  vec2 d = vec2(.0, 1.);
+  for (int i = 0; i < 10; i++) {
+    d = mat2(-.73737, .67549, -.67549, -.73737) * d;
+    result += texture2D(frame, coord + radius * d * sqrt(float(i + 1) * .1)).rgb;
+  }
+  return mix(centre, result / 11., smoothstep(.0, .28, blur));
+}
 void main() {
-  vec3 col = texture2D(frame, coord).rgb;
+  float z = unproj.w / (unproj.z + 2. * texture2D(depths, coord).x - 1.);
+  vec3 col = filtered(texture2D(frame, coord).rgb);
+  if (focus > 0.) col = lens(col, z);
   #ifdef ULTRA
     vec4 bc = texture2D(bloomCore, coord);
-    vec4 light = lighting(bc.a);
-    col = filtered(col) * light.r;
+    vec4 light = lighting(z);
+    col *= light.r;
     vec3 bloom = bc.rgb * .38 + texture2D(bloomWide, coord).rgb * .62;
     #ifdef NIGHT
       col += light.gba * .21 + bloom * .72;
@@ -349,11 +384,13 @@ void main() {
       col = col * 1.055 + light.gba * .23 + bloom * .29;
     #endif
     // The shoulder lives here so the glow still sees the original lamp intensities.
-    vec3 shoulder = max(vec3(0.), col - .68);
-    col = min(col, vec3(.68)) + shoulder / (1. + 3.125 * shoulder);
+    col = highlights(col);
+  #elif defined(NIGHT)
+    vec2 light = lighting(z).rg;
+    col = col * mix(1., light.x, .73) * 1.06 + light.y * vec3(.18, .084, .028);
   #else
-    vec2 ag = texture2D(aoMap, coord).rg;
-    col = col * ag.x * 1.055 + (ag.y * 0.25) * vec3(1.0, 0.75, 0.42);
+    vec2 ag = lighting(z).rg;
+    col = col * ag.x * 1.05 + (ag.y * .21) * vec3(1., .76, .47);
   #endif
   vec2 edge = coord - 0.5;
   col *= 1.0 - 0.42 * dot(edge, edge);
@@ -365,11 +402,11 @@ void main() {
     this.aoQuad = new FullScreenQuad(this.aoMaterial);
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
+    for (const m of [this.aoMaterial, this.compositeMaterial]) {
+      if (weather) m.defines.ULTRA = 1;
+      if (night) m.defines.NIGHT = 1;
+    }
     if (weather) {
-      for (const m of [this.aoMaterial, this.compositeMaterial]) {
-        m.defines.ULTRA = 1;
-        if (lamps) m.defines.NIGHT = 1;
-      }
       Object.assign(this.aoMaterial.uniforms, weather.uniforms, lamps, { eyeToWorld: { value: new Matrix4() } });
       this.bloom = new Bloom(this.compositeMaterial, this.half.textures[1]);
     }
@@ -377,7 +414,7 @@ void main() {
     this.target.texture.magFilter = LinearFilter;
   }
 
-  draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight) {
+  draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, focus = 0) {
     const { width, height } = gl.domElement;
     if (this.bloom && !this.configured) {
       const ctx = gl.getContext() as WebGL2RenderingContext;
@@ -406,6 +443,8 @@ void main() {
     this.half.setSize(hw, hh);
     this.halfPixel.set(1 / hw, 1 / hh);
     const p = camera.projectionMatrix.elements;
+    this.shift.set(p[8], p[9]);
+    this.compositeMaterial.uniforms.focus.value = focus;
     this.unproj.set(1 / p[0], 1 / p[5], p[10], p[14]);
 
     gl.setRenderTarget(this.target);
@@ -427,12 +466,24 @@ void main() {
     gl.clear(true, true, false);
     this.screen.render(gl);
   }
+  /** Three chooses a linear output program for every offscreen pass. Borrow the
+   * small target only while submitting the programs, never across an await. */
+  compileOffscreen<T>(gl: WebGLRenderer, start: () => T) {
+    const previous = gl.getRenderTarget();
+    try {
+      gl.setRenderTarget(this.half);
+      return start();
+    } finally {
+      gl.setRenderTarget(previous);
+    }
+  }
   compileAsync(gl: WebGLRenderer) {
-    return Promise.all([
+    const screen = gl.compileAsync(new Mesh(quadGeo, this.compositeMaterial), quadCamera);
+    return this.compileOffscreen(gl, () => Promise.all([
+      screen,
       gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera),
-      gl.compileAsync(new Mesh(quadGeo, this.compositeMaterial), quadCamera),
       this.bloom?.compileAsync(gl),
-    ]);
+    ]));
   }
   dispose() {
     this.bloom?.dispose();

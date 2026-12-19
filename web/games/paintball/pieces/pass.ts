@@ -1,5 +1,7 @@
 // Alpine Pass moving and watery things: the cableway, becks and falls.
 import { hash, type Kit } from '../kit.ts';
+import { both } from './parts.ts';
+import { GILT, ICING } from './summit.ts';
 import { colour, num, piece, points } from './piece.ts';
 
 const WATER = '#52dfe0', POUR = '#9eeaf5', FOAM = '#f2ffff', SPRAY = '#f4fdff', PEBBLE = '#b9b4a8', BED = '#8e929c';
@@ -173,17 +175,39 @@ function sheaves(k: Kit, x: number, y: number, z: number, top: number) {
   k.deco(2.4, 0.3, 0.34, '#3a3f4c', x, y + 0.06, z);
   for (const s of [-1, 1]) k.deco(0.2, 0.34, 0.38, SIGN, x + s * 1.25, y + 0.04, z);
 }
-/** A cabin hanging from its grip at x, y, z, facing along x: white roof, blue glass, red skirts, and a lamp lit in it, as the old ones beyond the fence are. Decoration. */
-function cabin(k: Kit, x: number, y: number, z: number) {
-  k.deco(0.36, 0.26, 0.3, GRIP, x, y - 0.24, z); k.deco(0.14, 0.78, 0.14, GRIP, x, y - 1, z);
-  k.deco(3.9, 0.3, 2.6, '#f6f8ef', x, y - 1.3, z);
-  k.deco(3.5, 0.9, 2.3, '#d54435', x, y - 3.45, z);
-  for (const dx of [-1.68, 0, 1.68]) k.deco(0.18, 1.25, 2.36, '#d54435', x + dx, y - 2.55, z);
-  for (const s of [-1, 1]) {
-    k.deco(1.5, 1.25, 2.3, '#416278', x - 0.84 * s, y - 2.55, z);
-    k.deco(1.2, 0.8, 0.04, '#ffe7a6', x - 0.84 * s, y - 2.35, z + s * 1.16, { glow: true });
+/** The cabin hangs from its grip at x, y, z. Two opposite benches of
+ * travellers in knitted caps fit under its original 3.9 by 2.6 roof. */
+function cabin(k: Kit, x: number, y: number, z: number, car: number) {
+  const paint = ['#de402c', '#e69424', '#216e9f', '#1c9788'][car];
+  k.deco(.36, .26, .3, GRIP, x, y - .24, z);
+  k.deco(.14, .78, .14, GRIP, x, y - 1, z);
+  k.deco(3.9, .3, 2.6, ICING, x, y - 1.3, z);
+  k.deco(3.58, .16, 2.31, paint, x, y - 1, z);
+  k.deco(3.5, .9, 2.3, paint, x, y - 3.45, z);
+  k.deco(3.54, .12, 2.36, ICING, x, y - 2.74, z);
+  k.deco(3.6, .1, 2.4, GRIP, x, y - 3.5, z);
+  k.deco(3.41, 1.28, .18, '#30485d', x, y - 2.56, z);
+  for (const dx of [-1.68, 0, 1.68]) k.deco(.18, 1.25, 2.36, paint, x + dx, y - 2.55, z);
+  for (const side of both) {
+    // Panoramic end windows with brass grab rails.
+    k.deco(.13, 1.17, 2, '#31576c', x + side * 1.76, y - 2.51, z);
+    k.deco(.08, .11, 1.97, GILT, x + side * 1.84, y - 2.51, z);
+    k.deco(.06, .17, 1.89, '#80b3c7', x + side * 1.83, y - 1.71, z);
+    const at = z + side * 1.19;
+    k.deco(.4, .4, .084, GILT, x, y - 3.28, at, { rz: Math.PI / 4 });
+    k.deco(.2, .2, .094, ICING, x, y - 3.18, at + side * .035, { rz: Math.PI / 4 });
+    for (const seat of both) {
+      const px = x + .84 * seat, pz = z + .67 * side, hat = seat > 0 ? '#e94c31' : GILT;
+      k.deco(.64, .41, .56, seat > 0 ? '#2a9984' : '#da4c31', px, y - 2.61, pz);
+      k.deco(.59, .54, .54, '#ffba80', px, y - 2.24, pz);
+      k.deco(.66, .15, .59, hat, px, y - 1.75, pz);
+      k.deco(.47, .16, .5, hat, px, y - 1.6, pz);
+      k.deco(.23, .17, .22, ICING, px, y - 1.47, pz);
+      for (const a of both) k.deco(.072, .095, .051, '#251f28', px + a * .128, y - 2, pz + .268 * side);
+      k.deco(.62, .115, .58, ICING, px, y - 2.31, pz);
+      k.deco(.19, .22, .23, hat, px + .37 * seat, y - 2.52, z + .97 * side);
+    }
   }
-  k.deco(3.6, 0.1, 2.4, GRIP, x, y - 3.5, z);
 }
 
 /**
@@ -242,7 +266,24 @@ piece('Landmarks', 'ground', 'Cableway', { l: num(252, 120, 280, 2), portal: num
         beam(k, [r.x, r.y - 2.4, q * 9], [r.x, r.y + 0.8, q * 6.8], 0.2, 0.2, STEEL2);
       }
       k.off(1, 0.8, 19.6, STEEL, r.x, r.y + 0.8, 0);
-      k.deco(1.06, 0.16, 19.66, SIGN, r.x, r.y + 1.6, 0);
+      const paint = r.x < 0 ? v.west : v.east;
+      k.deco(1.06, .16, 19.66, SIGN, r.x, r.y + 1.6, 0);
+      k.deco(1.12, .77, 19.5, paint, r.x, r.y + .8, 0);
+      for (const s of both) {
+        k.deco(.87, 2.54, .84, paint, r.x, r.y - 1.7, 9 * s);
+        for (let j = 0; j < 3; j++) {
+          k.deco(1.14, .55, .43, ICING, r.x, r.y + .89, s * (8.71 - .93 * j), { rx: s * .42 });
+          k.deco(.91, .24, .9, ICING, r.x, r.y - 1.52 + j * .73, 9 * s);
+        }
+      }
+      // Painted peaks on both sides of the lintel stay between the cables.
+      k.deco(1.23, 1.73, 5.8, GRIP, r.x, r.y + .34, 0);
+      k.deco(1.28, 1.44, 5.55, '#217c90', r.x, r.y + .48, 0);
+      k.deco(1.36, .39, .39, GILT, r.x, r.y + 1.26, -1.71, { rx: Math.PI / 4 });
+      for (let j = 0; j < 4; j++) {
+        k.deco(1.37, .28, 2.53 - j * .68, ICING, r.x, r.y + .61 + .28 * j, -.21);
+        if (j < 3) k.deco(1.34, .28, 1.93 - j * .75, '#a4e1ed', r.x, r.y + .61 + .28 * j, 1.23);
+      }
       for (let z = -8; z <= 8; z += 4) beam(k, [r.x, r.y + 0.8, z - 2], [r.x, r.y + 1.6, z], 0.12, 0.12, STEEL2);
     }
   }
@@ -276,6 +317,27 @@ piece('Landmarks', 'ground', 'Cableway', { l: num(252, 120, 280, 2), portal: num
     beam(k, [X(-5.8), g + 1.5, Z(4.25)], [X(-5.8), deck + 1, Z(0.05)], 0.1, 0.1, LARCH);
     // A door into the base, and the sign over it.
     deco(-1, g, -D - 0.06, 1, g + 2.4, -D, LARCH2); deco(-1.15, g + 2.4, -D - 0.08, 1.15, g + 2.6, -D, accent);
+    // Two timber galleries below each departure platform, with a hanging
+    // flower box and a painted fascia on the face toward the village.
+    for (const side of both) {
+      const edge = (by: number) => side * (D + by);
+      for (const u of [-3, 3]) {
+        deco(u - .97, g + 1.13, edge(.01), u + .97, g + 2.41, edge(.1), LARCH2);
+        deco(u - .78, g + 1.29, edge(.1), u + .78, g + 2.25, edge(.17), '#34556b');
+        deco(u - .06, g + 1.29, edge(.17), u + .06, g + 2.25, edge(.2), PLASTER);
+        deco(u - 1, g + 1, edge(.02), u + 1, g + 1.23, edge(.26), accent);
+        deco(u - .9, g + 1.23, edge(.01), u + .9, g + 1.41, edge(.24), '#568454');
+        for (let j = -2; j <= 2; j++) deco(u + j * .35 - .1, g + 1.34, edge(.12), u + j * .35 + .1, g + 1.53, edge(.28), j % 2 ? '#eb4d36' : GILT);
+      }
+      deco(-4.52, deck + .04, edge(.02), 4.52, deck + 1.2, edge(.1), accent);
+      for (let i = -4; i <= 4; i++) k.deco(.46, .46, .11, i % 2 ? ICING : GILT, X(i * .96), deck + .37, Z(edge(.12)), { rz: Math.PI / 4 });
+    }
+    for (const u of [-4.39, 0, 4.39]) deco(4.51, g + .6, u - .12, 4.68, deck, u + .12, LARCH2);
+    for (const w of [-3.4, -1.25, 1.25, 3.4]) {
+      deco(4.51, g + 1.08, w - .81, 4.59, g + 2.43, w + .81, LARCH2);
+      deco(4.58, g + 1.22, w - .68, 4.62, g + 2.3, w + .68, '#44637b');
+      deco(4.62, g + 1.22, w - .06, 4.67, g + 2.3, w + .06, PLASTER);
+    }
     // Posts carry the roof clear of the cabins' way in and out and round the wheel.
     for (const u of [-4.35, 4.35]) for (const w of [-POST, POST]) {
       box(u - 0.15, deck, w - 0.15, u + 0.15, roof, w + 0.15, LARCH2, { off: true });
@@ -291,6 +353,7 @@ piece('Landmarks', 'ground', 'Cableway', { l: num(252, 120, 280, 2), portal: num
     for (const w of [-1, 1]) deco(-E - 0.06, roof - 0.04, w * (F - 0.04), E + 0.06, roof + 0.3, w * (F + 0.06), accent);
     for (const u of [-1, 1]) for (let i = 0; i < 4; i++) deco(u * E, roof + i * 0.45 - 0.04, -F - 0.06 + i * 1.45, u * (E + 0.06), roof + i * 0.45 + 0.12, F + 0.06 - i * 1.45, accent);
     deco(E + 0.06, roof + 0.5, -1.4, E + 0.1, roof + 1.3, 1.4, PLASTER); deco(E + 0.08, roof + 0.6, -1.2, E + 0.12, roof + 1.2, 1.2, accent);
+    for (let j = -1; j < 2; j++) k.deco(.06, .25, .25, GILT, X(E + .14), roof + .77, Z(j * .6), { rx: Math.PI / 4 });
     // The bull wheel, level under the roof, its rim in the village's colour, turned by the gear house over it.
     deco(-0.18, yc + 0.2, -0.18, 0.18, roof, 0.18, STEEL); deco(-0.7, roof - 0.9, -0.7, 0.7, roof - 0.35, 0.7, GRIP);
     k.moving({ kind: 'carousel', x: X(0), y: yc, z: 0, yaw: 0, bob: 0 }, () => {
@@ -324,6 +387,6 @@ piece('Landmarks', 'ground', 'Cableway', { l: num(252, 120, 280, 2), portal: num
     const from = Math.round(c * count / 4), points = [...pts.slice(from), ...pts.slice(0, from)], times = [0];
     for (let i = 0; i < count; i++) times.push(times[i] + dt[(i + from) % count]);
     const [x, y, z] = points[0];
-    k.moving({ kind: 'train', x, y, z, yaw: 0, track: { points, times, step }, offset: 0, upright: true }, () => cabin(k, x, y, z));
+    k.moving({ kind: 'train', x, y, z, yaw: 0, track: { points, times, step }, offset: 0, upright: true }, () => cabin(k, x, y, z, c));
   }
 });

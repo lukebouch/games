@@ -5,12 +5,13 @@ import type { Surroundings } from './surroundings.ts';
 export type Axle = { x: number; y: number; z: number; yaw: number; r: number };
 export type TrackPoint = [x: number, y: number, z: number];
 /** Samples at equal distances, with the time the lead car reaches each one. */
-export type Track = { points: TrackPoint[]; times: number[]; step: number; coaster?: true };
+export type Track = { points: TrackPoint[]; times: number[]; step: number; coaster?: true; miniature?: true };
 export type Mechanism = ({ kind: 'wheel' } & Axle) | ({ x: number; y: number; z: number; yaw: number; /** Lit by its own bulbs at night, as a fairground ride is. */ lit?: true } & (
   | { kind: 'ferris' }
+  | { kind: 'clock'; /** Seconds for one clockwise turn of this hand. */ period: number }
   | { kind: 'gondola'; r: number; angle: number }
   | { kind: 'carousel'; bob: number }
-  | { kind: 'train'; track: Track; offset: number; /** Stays upright, as a cable car hangs plumb from its rope, turning only to face along the track. */ upright?: true }
+  | { kind: 'train'; track: Track; offset: number; chimney?: [forward: number, height: number]; /** Stays upright, as a cable car hangs plumb from its rope, turning only to face along the track. */ upright?: true }
   | { kind: 'rock'; axis: 'up' | 'along' | 'across' | 'lift'; swing: number; rate: number; phase?: number }
 ));
 export type Bounds = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
@@ -34,7 +35,9 @@ export type Box = Bounds & {
   /** Wind response from 0 (fixed) to 1, uniform or varying from the bottom edge to the top. */
   breeze?: number | readonly [bottom: number, top: number];
   /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `snow` keeps a few flakes drifting down through it, day and night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
-  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell' | 'snow';
+  emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell' | 'snow' | 'pigeons' | 'macaws' | 'gulls' | 'auction' | 'citrus' | 'blossom' | 'windup' | 'sweep';
+  /** A perch and just the solids which shake it when hit share this id. */
+  roost?: number;
   /** What it sounds like (ambience.ts). A `bell`, `cowbell` or `alphorn` sounds, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */
   voice?: 'bell' | 'quack' | 'piano' | 'lute' | 'creak' | 'baa' | 'wind' | 'coyote' | 'whistle' | 'cowbell' | 'alphorn' | 'marmot' | 'herd' | 'eagle' | 'owl' | 'falls';
   /** Which note of the map's scale a voice that has a pitch sounds, counted up from its root. */

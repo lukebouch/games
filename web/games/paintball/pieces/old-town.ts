@@ -4,6 +4,7 @@ import { both, BRASS, GOLD, INK } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 
 const LIME = '#e1d5bd', TILE = '#99543d', SEA = '#536b67', LEAF = '#39844b';
+const GLAZE = '#168b83', DEEP = '#12565a', CREAM = '#fff7da', ORANGE = '#ff8518';
 
 // The kerbs follow the ground steps. Leave the ends open where lanes meet.
 piece('Terrain and water', 'ground', 'Limestone lane', { w: num(8, 4, 16, 2), l: num(24, 4, 160, 2) }, (k, { w, l }) => {
@@ -15,7 +16,7 @@ piece('Terrain and water', 'ground', 'Limestone lane', { w: num(8, 4, 16, 2), l:
   }
 });
 
-// A tiled diamond around the well, with a broken border at the four approaches.
+// A tiled diamond around the well. A gold centre in each of its four tips faces an incoming lane.
 piece('Terrain and water', 'ground', 'Market mosaic', {}, k => {
   for (let x = -16; x < 16; x++) for (let z = -15; z < 15; z++) {
     const a = Math.abs(x + 0.5), b = Math.abs(z + 0.5), r = a + b;
@@ -23,8 +24,10 @@ piece('Terrain and water', 'ground', 'Market mosaic', {}, k => {
     let c = ((x >> 1) + (z >> 1)) & 1 ? '#d6cbb5' : '#d0c5b0';
     if (edge === 0 && Math.min(a, b) > 4) c = '#a6957f';
     if (edge === 1 && Math.min(a, b) > 4) c = LIME;
-    if (r === 9 || r === 11) c = LIME;
-    if (r === 10) c = '#968a76';
+    if (r === 9 || r === 11) c = CREAM;
+    if (r === 10) c = '#639d8c';
+    const tip = Math.min(a, b) + Math.abs(Math.max(a, b) - 10);
+    if (tip <= 2) c = tip === 1 ? GOLD : GLAZE;
     k.tint(x, z, x + 1, z + 1, c);
   }
 });
@@ -35,7 +38,8 @@ piece('Landmarks', 'ground', 'Market belfry', {}, k => {
   for (const i of both) for (const j of both) {
     const x = i * 3, z = j * 3.85;
     k.off(0.38, 4.6, 0.3, LIME, x, 0, z);
-    for (const y of [0, 4.15]) k.deco(0.58, 0.36, 0.58, SEA, x, y, z);
+    for (const y of [0, 4.15]) k.deco(0.58, 0.36, 0.58, DEEP, x, y, z);
+    k.deco(0.46, 0.13, 0.46, GOLD, x, 0.36, z);
     k.deco(1.55, 0.22, 0.3, LIME, x - i * 0.52, 4, z, { rz: -i * 0.64 });
     k.deco(0.3, 0.22, 1.55, LIME, x, 4, z - j * 0.52, { rx: j * 0.64 });
   }
@@ -44,19 +48,29 @@ piece('Landmarks', 'ground', 'Market belfry', {}, k => {
     k.deco(0.4, 0.35, 8.4, LIME, s * 3, 4.4, 0);
     k.hang(s * 3, 4.4, 0, 0.75);
   }
-  k.off(9.2, 0.24, 9.2, INK, 0, 4.7, 0);
+  // Glazed tiles against the terracotta rooftops. Leave the lowest tread clear for the pigeons.
+  const roost = k.boxes.length;
+  k.off(9.2, 0.24, 9.2, DEEP, 0, 4.7, 0, { roost });
+  k.deco(9.54, 0.15, 9.54, GOLD, 0, 4.8, 0);
   for (let i = 0; i < 6; i++) {
     const w = 9.6 - i * 1.14;
-    k.off(w, 0.37, w, i % 2 ? '#ab6246' : TILE, 0, 4.94 + i * 0.37, 0);
+    k.off(w, 0.37, w, i % 2 ? '#28a59a' : GLAZE, 0, 4.94 + i * 0.37, 0, { roost, emit: i ? undefined : 'pigeons' });
   }
-  for (const x of both) for (const z of both) k.off(0.36, 2.7, 0.36, LIME, x * 1.14, 7.16, z * 1.14);
-  k.off(0.26, 0.46, 0.26, INK, 0, 9.4, 0);
-  k.off(2.6, 0.24, 0.3, INK, 0, 9.42, 0);
-  k.off(1.12, 1.32, 1.12, BRASS, 0, 8.1, 0, { voice: 'bell' });
-  k.off(1.54, 0.26, 1.54, GOLD, 0, 7.94, 0, { voice: 'bell' });
+  for (const x of both) for (const z of both) k.off(0.36, 2.7, 0.36, LIME, x * 1.14, 7.16, z * 1.14, { roost });
+  k.off(0.26, 0.46, 0.26, INK, 0, 9.4, 0, { roost });
+  k.off(2.6, 0.24, 0.3, INK, 0, 9.42, 0, { roost });
+  k.off(1.12, 1.32, 1.12, BRASS, 0, 8.1, 0, { voice: 'bell', roost });
+  k.off(1.54, 0.26, 1.54, GOLD, 0, 7.94, 0, { voice: 'bell', roost });
+  k.deco(1.25, 0.16, 1.25, GOLD, 0, 9.08, 0);
   k.deco(0.38, 0.4, 0.38, INK, 0, 7.56, 0);
-  k.off(3.5, 0.32, 3.5, LIME, 0, 9.86, 0);
-  for (let i = 0; i < 4; i++) k.off(3.8 - i * 0.92, 0.42, 3.8 - i * 0.92, SEA, 0, 10.18 + i * 0.42, 0);
+  k.off(3.5, 0.32, 3.5, GOLD, 0, 9.86, 0, { roost });
+  for (let i = 0; i < 4; i++) k.off(3.8 - i * 0.92, 0.42, 3.8 - i * 0.92, i % 2 ? GLAZE : DEEP, 0, 10.18 + i * 0.42, 0, { roost });
+  // An orange, with two leaves, crowns the citrus market.
+  k.deco(1.24, 1.59, 1.24, '#ffb12d', 0, 11.83, 0);
+  k.deco(1.84, 1.04, 1.84, ORANGE, 0, 12.1, 0);
+  k.deco(0.21, 0.45, 0.21, INK, 0, 13.36, 0);
+  k.deco(1.18, 0.34, 0.69, '#58b443', 0.51, 13.68, 0, { rz: 0.42 });
+  k.deco(0.83, 0.3, 0.62, '#208353', -0.36, 13.55, 0.12, { rz: -0.28 });
 }, 6.3);
 
 // The same footprint and height as the original cover, with glazed tiles on both faces.
@@ -78,7 +92,7 @@ piece('Building parts', 'ground', 'Bougainvillea', { w: num(3, 1, 8), c: colour(
   }
 }, 2.9);
 
-const ORANGE = '#ff8518', LEMON = '#ffdc35', PINE = '#195f50', OAK = '#8a4929', CREAM = '#fff7da';
+const LEMON = '#ffdc35', PINE = '#195f50', OAK = '#8a4929';
 
 // Tall spires along the lanes. Keep the trunks bare at eye level and the lines tied
 // to the trees inside the foliage, even where the street steps down.
@@ -128,13 +142,17 @@ piece('Nature and rock', 'ground', 'Citrus tree', { k: num(1.2, 1, 1.6), fruit: 
 // The leading edge of each cart faces south. Both trades have the same counter,
 // with a canvas shade over the ice and a copper pot over the marmalade.
 piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marmalade'), c: colour(SEA) }, (k, { trade, c }) => {
-  k.off(3, 1.1, 1.2, c, 0, 0, 0);
+  k.off(3, 1.1, 1.2, c, 0, 0, 0, { emit: 'citrus' });
   k.deco(3.18, 0.14, 1.38, CREAM, 0, 1, 0);
   for (const i of both) {
     k.deco(0.76, 0.76, 1.38, INK, i, 0.02, 0);
     k.deco(0.56, 0.56, 1.42, LIME, i, 0.12, 0);
     k.deco(0.22, 0.22, 1.46, BRASS, i, 0.29, 0);
     k.deco(0.73, 0.1, 0.1, OAK, -1.78, 0.81, i * 0.42);
+    // A tray on each end, with a lemon between two oranges.
+    k.deco(0.36, 0.08, 0.94, OAK, i * 1.43, 1.14, 0.09);
+    for (const j of [-1, 0, 1]) k.deco(0.26, 0.25, 0.26, j ? ORANGE : LEMON, i * 1.43, 1.22, 0.09 + j * 0.3);
+    k.deco(0.18, 0.06, 0.1, LEAF, i * 1.4, 1.46, 0.38, { rz: -i * 0.38 });
   }
   k.deco(0.44, 0.44, 1.25, CREAM, 0, 0.35, 0, { rz: Math.PI / 4 });
   k.deco(0.32, 0.32, 1.28, ORANGE, 0, 0.41, 0);
@@ -142,8 +160,12 @@ piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marma
   if (trade === 'ice') {
     k.off(0.14, 1.94, 0.14, OAK, 0, 1.1, -0.41);
     k.deco(3.16, 0.13, 0.16, OAK, 0, 2.96, -0.41);
-    k.deco(3.36, 0.12, 2.12, '#d1bc91', 0, 2.98, 0, { rx: 0.18 });
-    k.deco(3.28, 0.22, 0.1, c, 0, 2.65, 1.02);
+    const stripe = 3.36 / 5;
+    for (let i = -2; i <= 2; i++) {
+      const cloth = i % 2 ? CREAM : c;
+      k.deco(stripe, 0.12, 2.12, cloth, i * stripe, 2.98, 0, { rx: 0.18 });
+      k.deco(stripe, 0.22, 0.1, cloth, i * stripe, 2.65, 1.02);
+    }
     for (const i of [-1, 0, 1]) {
       k.deco(0.74, 0.24, 0.73, '#b5dbd9', i * 0.86, 1.14, 0.1);
       for (const s of both) k.deco(0.3, 0.18, 0.58, [LEMON, '#ff9caa', '#acf1a4'][i + 1], i * 0.86 + s * 0.16, 1.38, 0.1);
@@ -170,7 +192,7 @@ piece('Buildings', 'ground', 'Citrus cart', { trade: choice('ice', 'ice', 'marma
 piece('Cover and props', 'ground', 'Packing bench', { c: colour(SEA) }, (k, { c }) => {
   for (const j of [0, 1]) {
     const d = j ? 1.65 : 2.5, y = j * 0.8;
-    k.off(5, 0.8, d, '#99512f', 0, y, 0);
+    k.off(5, 0.8, d, '#99512f', 0, y, 0, j ? { emit: 'citrus' } : {});
     for (const i of [-2, -1, 0, 1, 2]) {
       for (const h of [0.04, 0.31, 0.58]) k.deco(0.97, 0.22, d + 0.04, (i + j) % 2 ? '#d9954e' : '#efb864', i, y + h, 0);
       k.deco(0.12, 0.78, d + 0.07, c, i - 0.39, y, 0);
@@ -180,7 +202,7 @@ piece('Cover and props', 'ground', 'Packing bench', { c: colour(SEA) }, (k, { c 
   for (const s of both) k.deco(5, 0.17, 0.1, OAK, 0, 1.6, s * 0.79);
   for (let i = -6; i <= 6; i++) for (const j of [-1, 0, 1]) {
     const x = i * 0.37, z = j * 0.39;
-    k.deco(0.32, 0.31, 0.32, i < -1 ? LEMON : ORANGE, x, 1.6, z, { ry: hash(i, j) });
+    k.deco(0.32, 0.31, 0.32, Math.abs(i) === 4 || Math.abs(i) === 5 ? LEMON : ORANGE, x, 1.6, z, { ry: hash(i, j) });
     if ((i + j) % 4 === 0) k.deco(0.2, 0.06, 0.12, LEAF, x + 0.06, 1.9, z, { rz: 0.24 });
   }
 });

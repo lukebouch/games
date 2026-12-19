@@ -61,16 +61,22 @@ export class Reflection {
     cam.lookAt(this.forward.add(cam.position));
     cam.updateMatrixWorld();
     cam.projectionMatrix.copy(eye.projectionMatrix);
+    // Reflecting both the look and up vectors reverses camera-right. Mirror
+    // the horizontal lens shift too, or an off-centre shot crops the water.
+    const e = cam.projectionMatrix.elements;
+    e[8] = -e[8];
     // Oblique near-plane projection. Keep the far corner opposite the water on the far plane.
     const p = this.plane;
     p.normal.set(0, 1, 0); p.constant = -y;
     p.applyMatrix4(cam.matrixWorldInverse);
     const c = this.clip.set(p.normal.x, p.normal.y, p.normal.z, p.constant);
-    const q = this.corner.set(Math.sign(c.x), Math.sign(c.y), 1, 1).applyMatrix4(eye.projectionMatrixInverse);
+    // Flip X on both sides of the eye's inverse to unproject the mirrored corner.
+    const q = this.corner.set(-Math.sign(c.x), Math.sign(c.y), 1, 1).applyMatrix4(eye.projectionMatrixInverse);
+    q.x = -q.x;
     if (c.dot(q) <= 0.001) return;
     c.multiplyScalar(2 / c.dot(q));
-    const e = cam.projectionMatrix.elements;
     e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const scale = Math.min(seen.ultra.value ? 0.35 : 0.3, limit / gl.domElement.width);
     this.target.setSize(Math.max(1, Math.round(gl.domElement.width * scale)), Math.max(1, Math.round(gl.domElement.height * scale)));

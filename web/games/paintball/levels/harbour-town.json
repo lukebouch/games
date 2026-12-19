@@ -4,10 +4,11 @@
   "d": 250,
   "ground": ["#90bc62","#84b85e"],
   "soil": "#c59a72",
-  "palette": {"sky":"#50b8ec","fog":"#ffe9cf","sun":"#ffdfa4","hemiSky":"#c3e5ff","hemiGround":"#c19985","azimuth":107,"elevation":29,"deep":"#107b93","shallow":"#4fe2cb","disc":1.4},
+  "palette": {"sky":"#489ed9","fog":"#ffdfc6","sun":"#ffdc9f","hemiSky":"#acd7ff","hemiGround":"#c5988c","azimuth":107,"elevation":28,"deep":"#0e718b","shallow":"#46dac7","disc":1.35},
   "surroundings": {
     "base": "coast",
     "water": -2.5,
+    "floor": "#69a866",
     "grass": ["#7dc05a","#6fb257","#93ca68","#5fa257"],
     "shore": "#f0dca6",
     "rock": "#b3a68f",

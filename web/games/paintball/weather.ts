@@ -1,6 +1,6 @@
 // Ultra's weather moves in world space. The sky, the light on surfaces and the
 // light scattered along a sightline all sample the same bank of clouds.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DataTexture, type DirectionalLight, DoubleSide, FloatType, InstancedBufferGeometry, LinearFilter, Mesh, Points, RepeatWrapping, RGBAFormat, RGFormat, type Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, type Color, DataTexture, type DirectionalLight, DoubleSide, FloatType, InstancedBufferGeometry, LinearFilter, Mesh, Points, RepeatWrapping, RGBAFormat, RGFormat, type Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { GRASS } from './kit.ts';
 import type { World } from './world.ts';
 
@@ -89,7 +89,88 @@ vec2 weatherUV(vec2 p) {
 float cloudCover(vec3 p, vec3 light) {
   vec2 uv = weatherUV(p.xz + (cloudBase + 10. - p.y) * light.xz / max(.1, light.y));
   return smoothstep(.455, .655, textureLod(weatherMap, uv, 0.).r);
+}
+// A large softbox overhead. Direct light comes and goes, bounced light stays.
+float cloudLight(vec3 p, vec3 light) {
+  return 1. - .52 * cloudCover(p, light);
 }`;
+
+/** Stepped cumulus for the presets below volumetric sky. Each bank is one draw.
+ * Stack a few unequal puffs over a common base. Face and height give each one a
+ * cool belly, a sunlit side and a pale cap even as the bank circles the valley. */
+export function cloudBank(sun: Vector3, horizon: Color, seed: number, count: number, low: boolean) {
+  const random = randomSequence(413 + seed * 71 + (low ? 31 : 0));
+  const pos: number[] = [], nor: number[] = [], level: number[] = [], idx: number[] = [];
+  const cube = new BoxGeometry(), v = cube.getAttribute('position'), n = cube.getAttribute('normal');
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.39996 + seed * .31;
+    const r = low ? 300 + random() * 170 : 410 + random() * 630;
+    const x = r * Math.cos(angle), z = r * Math.sin(angle);
+    const y = low ? 43 + random() * 42 : 115 + random() * 195;
+    const k = .9 + random() * 1.75, rise = low ? .3 : .5 + random() * .96;
+    const turn = random() > .5;
+    function block(dx: number, dy: number, dz: number, w: number, h: number, d: number) {
+      const start = level.length;
+      for (let j = 0; j < v.count; j++) {
+        const u = v.getX(j), t = v.getY(j) + .5, a = v.getZ(j);
+        pos.push(x + k * (turn ? dz + d * u : dx + w * u),
+                 y + k * rise * (dy + h * t),
+                 z + k * (turn ? dx + w * a : dz + d * a));
+        nor.push(n.getX(j), n.getY(j), n.getZ(j));
+        level.push(Math.min(1, (dy + h * t) / 24));
+      }
+      for (const j of cube.index!.array) idx.push(j + start);
+    }
+    const size = 46 + random() * 42;
+    block(0, 0, 0, size, 6, 26);
+    // A bank of mist below the ridges is intentionally thinner and flatter.
+    const stacks = low ? 2 : Math.floor(3 + random() * 3);
+    for (let j = 0; j < stacks; j++) {
+      const f = (j + .25 + random() * .5) / stacks - .5;
+      const dx = size * f, dz = (random() - .5) * 20;
+      const w = 20 + random() * 14, h = 6 + random() * (1 - Math.abs(f)) * 18;
+      const d = 22 + random() * 17, foot = .5 + random() * 4.5;
+      block(dx, foot, dz, w, h, d);
+      if (!low && h > 9) block(dx, foot + h, dz, w * .62, h * .42, d * .67);
+    }
+    if (!low && random() > .45) block(size * .7, 2, -4, 12 + random() * 14, 5, 16);
+  }
+  cube.dispose();
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('loft', new BufferAttribute(new Float32Array(level), 1));
+  g.setIndex(idx);
+  return new Mesh(g, new ShaderMaterial({
+    transparent: low, depthWrite: !low,
+    uniforms: { horizon: { value: horizon }, sun: { value: sun }, opacity: { value: low ? .19 : 1 } },
+    vertexShader: `
+attribute float loft;
+uniform vec3 horizon, sun;
+varying vec3 tint;
+void main() {
+  vec3 world = (modelMatrix * vec4(position, 1.)).xyz;
+  vec3 dir = normalize(world - cameraPosition);
+  vec3 face = mat3(modelMatrix) * normal;
+  float sunset = 1. - smoothstep(.28, .7, sun.y);
+  float halo = pow(max(0., dot(dir, sun)), 4.);
+  float sunward = smoothstep(-.42, .72, dot(face, sun));
+  vec3 shade = mix(vec3(.51, .68, .9), vec3(.51, .39, .61), sunset);
+  vec3 cream = mix(vec3(1., .98, .89), vec3(1., .68, .46), sunset);
+  float lit = clamp(.3 * loft + .18 + .58 * sunward + .17 * face.y, 0., 1.);
+  tint = mix(shade, cream, lit) + halo * (cream * .45 + .12);
+  tint = mix(tint, horizon, .08 + .48 * smoothstep(460., 1050., length(world)));
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+}`,
+    fragmentShader: `
+varying vec3 tint;
+uniform float opacity;
+void main() {
+  gl_FragColor = vec4(tint, opacity);
+  #include <colorspace_fragment>
+}`,
+  }));
+}
 
 export const CLOUD_SKY = `
 float density(vec3 p) {
@@ -115,6 +196,9 @@ vec3 cloudSky(vec3 sky, vec3 dir) {
   hash += dot(hash, hash.yzx + 33.33);
   float phase = .36 + .28 * fract((hash.x + hash.y) * hash.z);
   float halo = pow(max(0., dot(dir, sun)), 8.);
+  float sunset = 1. - smoothstep(.28, .7, sun.y);
+  vec3 underside = mix(vec3(.34, .48, .69), vec3(.43, .31, .53), sunset);
+  vec3 cap = mix(vec3(.92, .95, 1.), vec3(.99, .67, .54), sunset);
   vec3 col = vec3(0.);
   float transmit = 1.;
   for (int i = 0; i < 28; ++i) {
@@ -123,8 +207,8 @@ vec3 cloudSky(vec3 sky, vec3 dir) {
     if (rho <= .001) continue;
     float h = (p.y - cloudBase) / 32.;
     float light = exp(-2.6 * density(p + sun * 6.));
-    vec3 shade = mix(vec3(.28, .39, .55), vec3(.83, .89, .97), h);
-    vec3 glow = sunlight * (.53 + halo * .82) * light;
+    vec3 shade = mix(underside, cap, h);
+    vec3 glow = mix(sunlight, cap, .3) * (.61 + halo * .89) * light;
     float opacity = 1. - exp(-rho * stride * .22);
     col += transmit * opacity * (shade + glow);
     transmit *= 1. - opacity;
@@ -156,7 +240,7 @@ vec3 terrainAt(vec2 xz) {
 }
 float sunshine(vec3 p) {
   vec3 sc = (sunMatrix * vec4(p, 1.)).xyz;
-  return texture(sunDepth, sc - vec3(0., 0., .00015)) * (1. - .65 * cloudCover(p, lightDir));
+  return texture(sunDepth, sc - vec3(0., 0., .00015)) * cloudLight(p, lightDir);
 }`;
 
 function meadow(uniforms: ShaderMaterial['uniforms']) {

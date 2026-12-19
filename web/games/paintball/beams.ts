@@ -6,7 +6,7 @@ import type { Lamp, Shining } from './night.ts';
 import { SCOPE, seen, THERMAL, type Vision } from './shading.ts';
 
 /** Someone's light, from their eye, and how it shines. `mine` is the one at the camera, which needs no shadows: whatever it can't reach can't be seen. */
-export type Beam = Shining & Lamp & { mine: boolean };
+export type Beam = Shining & Lamp & { mine: boolean; hideGlare?: boolean };
 /** Other people's lights that light things up. Any more are only seen shining. */
 const CAST = 4, SHAFTS = 7, SHAFT = 6;
 /** The lights that are on, and what can be seen of them. */
@@ -101,8 +101,10 @@ export class Beams {
     this.haze.color.set(vision === SCOPE ? '#3cff6a' : '#b9b095');
     this.shafts.forEach(({ cone, flare }, i) => {
       const r = rest[i];
-      cone.visible = flare.visible = !!r && vision !== THERMAL;
-      if (!r || vision === THERMAL) return;
+      // The front camera looks straight into our own light. Keep the spot
+      // and the glowing lens on the model, with the face clear behind it.
+      cone.visible = flare.visible = !!r && !r.b.hideGlare && vision !== THERMAL;
+      if (!r || !cone.visible) return;
       const { b, d } = r, c = Math.cos(b.pitch), dx = -Math.sin(b.yaw) * c, dy = Math.sin(b.pitch), dz = -Math.cos(b.yaw) * c, h = cast(w, b.x, b.y, b.z, dx, dy, dz, SHAFT + 1), out = Math.min(0.9, Math.max(0, (h ? h.dist : 9) - 0.05)), x = b.x + dx * out, y = b.y - 0.3 + dy * out, z = b.z + dz * out;
       cone.position.set(x, y, z); cone.rotation.set(b.pitch, b.yaw, 0);
       const l = Math.max(0.02, Math.min(1, ((h ? h.dist : SHAFT + 1) - out) / SHAFT));

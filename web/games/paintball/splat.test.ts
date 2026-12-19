@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decoNear } from './bake.ts';
-import { Kit } from './kit.ts';
-import { CELL, form, maskSplash, merge, plane, snap, splash, squares, vary, type Tile } from './splat.ts';
+import { Kit, spin } from './kit.ts';
+import { pieceOf } from './pieces/index.ts';
+import { alreadyDrawn, CELL, form, maskSplash, merge, plane, snap, splash, squares, vary, type Tile } from './splat.ts';
+import { segment } from './world.ts';
+
+test('paint confirmations only skip a matching mark drawn by local prediction', () => {
+  assert.ok(!alreadyDrawn(undefined, [3, 2, 1]));
+  assert.ok(alreadyDrawn([3.05, 1.9, 1], [3, 2, 1]));
+  assert.ok(!alreadyDrawn([3, 2.3, 1.3], [3, 2, 1]));
+});
 
 function yard() {
   const k = new Kit({ name: 'Splash', w: 20, d: 20 });
@@ -63,6 +71,39 @@ test('a wall splash stops at an opening and its drips stop at raised trim', () =
   const fleck = splash(w, deco, 0, [0, 1.3, -1], [1, 0, 0], 0.1).tiles;
   assert.equal(fleck.length, 1);
   assert.equal(fleck[0].p[0], 0.1);
+});
+
+test('paint reaches the carved beak on all four bows while balls still stop on the flat hull', () => {
+  for (let turn = 0; turn < 4; turn++) {
+    const k = new Kit({ name: 'Wreck', w: 48, d: 48 });
+    k.zone(0, 2.5, 0, 3, 3);
+    k.placed(0, -1.3, 0, turn, () => pieceOf('pirate-wreck').build(k));
+    const w = k.done(), [x, z] = spin(0, 1, turn);
+    const h = segment(w, 18 * x, 1.79, 18 * z, 15 * x, 1.79, 15 * z)!;
+    assert.equal(h.dist, 2);
+    const { tiles } = splash(w, decoNear(w), 1, [h.x, h.y, h.z], [h.nx, h.ny, h.nz]);
+    assert.ok(tiles.some(({ p }) => Math.abs(x * p[0] + z * p[2] - 16.188) < 1e-6), `turn ${turn}`);
+  }
+});
+
+test('a panel hides the edge underneath it in either build order, exposed edges still stop paint and slanted trim stays out', () => {
+  for (const reverse of [false, true]) for (let turn = 0; turn < 4; turn++) {
+    const k = yard();
+    k.placed(0, 0, 0, turn, () => {
+      k.box(4, 4, 1, '#aaa', 0, 0, 0);
+      const rail = () => k.deco(2, .18, .12, '#945', 0, 2, .54);
+      const panel = () => k.deco(.54, .48, .18, '#73a', 0, 1.76, .58);
+      if (reverse) { panel(); rail(); } else { rail(); panel(); }
+      k.deco(.38, .38, .26, '#fda', 0, 1.81, .6, { rz: Math.PI / 4 });
+    });
+    const w = k.done(), near = decoNear(w), [x, z] = spin(0, 1, turn);
+    const fleck = (u: number) => splash(w, near, 0, [.5 * x + u * z, 2, .5 * z - u * x], [x, 0, z], .08).tiles;
+    const panel = fleck(0);
+    assert.equal(panel.length, 1);
+    assert.ok(Math.abs(panel[0].p[0] * x + panel[0].p[2] * z - .67) < 1e-6);
+    assert.deepEqual(fleck(.25), [], 'straddles the panel edge');
+    assert.deepEqual(fleck(.5), [], 'straddles the uncovered rail edge');
+  }
 });
 
 test('level surfaces have no drips and neither paint nor flecks stick to water', () => {

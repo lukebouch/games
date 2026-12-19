@@ -35,7 +35,7 @@ export async function loadDaylight(url: string, w: World, meshes: Mesh[], gt: Gr
   const tex = new DataTexture(ground, width, height, RGBAFormat);
   tex.minFilter = tex.magFilter = LinearFilter;
   tex.needsUpdate = true;
-  const opts = { bounce: true, shadows: true, doubleShadow: true, traced: true };
+  const opts = { bounce: true, shadows: true, field: true, traced: true };
   const solid = dayStaticMat(opts);
   const floor = dayStaticMat({ ...opts, ground: { ...gt, bounceMap: { value: tex } } });
   return { solid, floor, dispose() { solid.dispose(); floor.dispose(); tex.dispose(); } };

@@ -13,6 +13,7 @@ type Sound = (s: S.Sound, x: number, y: number, z: number, loud?: number) => voi
 
 export class Spray {
   list: Drop[] = [];
+  visible = true;
   private field: Field;
   private cam: { x: number; z: number };
   private world: () => World;
@@ -22,7 +23,7 @@ export class Spray {
   clear() { this.list = []; }
   /** `wide` is how many times further than a ball's the drops fly out to the sides. */
   burst(at: readonly number[], n: readonly number[], c: string, count: number, wide = 1, stain = true) {
-    if (replaying()) return;
+    if (!this.visible || replaying()) return;
     const surface = waterAt(this.world(), at[0], at[1], at[2]);
     if (surface !== undefined) { this.splash(at[0], surface, at[2], Math.min(1, count / 30)); return; }
     const calm = still();
@@ -46,7 +47,7 @@ export class Spray {
   }
   /** A crown of short jets and a few faster beads. Reuse the paint spray batch, without staining. */
   splash(x: number, y: number, z: number, strength: number) {
-    if (replaying()) return;
+    if (!this.visible || replaying()) return;
     this.sound(S.splash, x, y, z, strength);
     if (still() || (this.cam.x - x) ** 2 + (this.cam.z - z) ** 2 > 80 ** 2) return;
     this.field.ripples.add(x, z, strength);

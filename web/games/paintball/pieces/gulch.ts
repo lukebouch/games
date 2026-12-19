@@ -127,18 +127,33 @@ piece('Getting about', 'ground', 'Trestle bridge', { l: num(20, 8, 30, 2), w: nu
     for (const t of both) { k.deco(0.22, 2.7, 0.3, DARK, t * (l / 2 - 0.11), 0, s * (w / 2 - 0.1)); k.bracket(t * (l / 2 - 0.11), 2.3, s * (w / 2 - 0.25), s < 0 ? 's' : 'n'); }
   }
   if (!clock) return;
-  // The town clock, stopped at five to noon, with a face to every side.
-  k.off(0.8, 4.2, 0.8, WHITE, 0, 0, 0); k.deco(1.1, 0.4, 1.1, TIMBER, 0, 0, 0); k.deco(0.96, 0.12, 0.96, TIMBER, 0, 3.2, 0);
-  k.off(1.6, 1.6, 1.6, WHITE, 0, 4.2, 0);
-  for (const y of [4.14, 5.76]) k.deco(1.84, 0.14, 1.84, TIMBER, 0, y, 0);
-  for (let i = 0; i < 3; i++) k.deco(1.7 - i * 0.55, 0.3, 1.7 - i * 0.55, '#6f8fb0', 0, 5.9 + i * 0.3, 0);
+  // The town clock. The pendulum swings but it's always five to noon.
+  const enamel = '#166263', dark = '#203946';
+  k.off(.8, 4.2, .8, enamel, 0, 0, 0);
+  k.deco(1.1, .4, 1.1, dark, 0, 0, 0);
+  k.deco(.96, .12, .96, dark, 0, 3.2, 0);
+  for (const y of [.41, .57, 2.53, 3.14, 3.87]) k.deco(.92, .092, .92, BRASS, 0, y, 0);
+  k.off(1.6, 1.6, 1.6, dark, 0, 4.2, 0);
+  for (const y of [4.14, 5.76]) {
+    k.deco(1.91, .16, 1.91, dark, 0, y, 0);
+    k.deco(1.96, .066, 1.96, BRASS, 0, y + .07, 0);
+  }
+  for (let i = 0; i < 3; i++) k.deco(1.7 - i * .55, .3, 1.7 - i * .55, enamel, 0, 5.9 + i * .3, 0);
   k.deco(0.12, 0.5, 0.12, BRASS, 0, 6.8, 0); k.deco(0.26, 0.26, 0.26, BRASS, 0, 7.2, 0, lit);
   for (const s of both) {
+    k.deco(.45, 1.66, .049, dark, 0, .77, s * .412);
+    k.deco(.049, 1.66, .45, dark, s * .412, .77, 0);
+    k.deco(.24, .24, .055, GOLD, 0, 1.5, s * .445, { rz: Math.PI / 4 });
+    k.deco(.055, .24, .24, GOLD, s * .445, 1.5, 0, { rx: Math.PI / 4 });
+    k.deco(1.36, 1.36, .042, BRASS, 0, 4.32, s * .798);
+    k.deco(.042, 1.36, 1.36, BRASS, s * .798, 4.32, 0);
     k.deco(1.2, 1.2, 0.06, '#fffaf0', 0, 4.4, s * 0.81, lit); k.deco(0.06, 1.2, 1.2, '#fffaf0', s * 0.81, 4.4, 0, lit);
     for (const [a, len, t] of [[-0.52, 0.5, 0.07], [-0.05, 0.34, 0.1]]) {
-      const u = -s * Math.sin(a) * len, up = Math.cos(a) * len;
+      const u = s * Math.sin(a) * len, up = Math.cos(a) * len;
       beam(k, [0, 5, s * 0.86], [u, 5 + up, s * 0.86], t, INK, {}, 0.03); beam(k, [s * 0.86, 5, 0], [s * 0.86, 5 + up, -u], t, INK, {}, 0.03);
     }
+    k.deco(.12, .12, .057, BARN, 0, 4.94, s * .88);
+    k.deco(.057, .12, .12, BARN, s * .88, 4.94, 0);
     for (const [a, b] of [[0, 0.5], [0, -0.5], [0.5, 0], [-0.5, 0]]) { k.deco(0.1, 0.1, 0.03, INK, a, 4.95 + b, s * 0.85); k.deco(0.03, 0.1, 0.1, INK, s * 0.85, 4.95 + b, a); }
     k.bracket(s * 0.4, 3.5, 0, s < 0 ? 'w' : 'e');
   }
@@ -411,7 +426,11 @@ piece('Cover and props', 'ground', 'Wagon', { load: choice('canvas', 'canvas', '
   for (const s of both) {
     k.deco(3.5, 0.72, 0.08, body, 0, 0.8, s * 0.86); k.deco(0.08, 0.72, 1.8, body, s * 1.72, 0.8, 0);
     k.deco(3.56, 0.1, 0.12, coach ? BRASS : DARK, 0, 1.46, s * 0.88);
-    for (const [x, r] of [[1.15, 0.56], [-1.05, 0.74]]) { hoop(k, 'z', x, r, s * 1, r, 8, 0.12, gear, 4, 0.1); k.deco(0.24, 0.24, 0.2, DARK, x, r - 0.12, s * 1); }
+    for (const [x, r] of [[1.15, .56], [-1.05, .74]]) {
+      hoop(k, 'z', x, r, s, r, 8, .12, gear, 4, .1);
+      k.deco(.24, .24, .2, DARK, x, r - .12, s);
+      k.deco(.15, .15, .07, GOLD, x, r - .075, s * 1.11, { rz: Math.PI / 4 });
+    }
     beam(k, [1.7, 0.75, s * 0.3], [3.9, 0.3, s * 0.3], 0.09, gear);
   }
   k.deco(0.1, 0.1, 1.3, gear, 3.5, 0.34, 0);
@@ -432,6 +451,18 @@ piece('Cover and props', 'ground', 'Wagon', { load: choice('canvas', 'canvas', '
     // A prairie schooner: hoops under a bonnet, puckered round a dark opening at each end.
     k.deco(3.1, 0.26, 1.1, CANVAS, 0, 2.8, 0);
     for (let x = -1.4; x < 1.5; x += 0.7) { k.deco(0.1, 1.34, 1.66, TRIM, x, 1.5, 0); k.deco(0.1, 0.3, 1.16, TRIM, x, 2.8, 0); }
+    // An enamel sunset over two mesas, the mark of the stage line.
+    for (const s of both) {
+      const blue = '#226474';
+      k.deco(3.01, .16, .079, BARN, 0, 1.62, s * .816);
+      k.deco(2.19, .89, .07, blue, 0, 1.84, s * .834);
+      k.deco(2.05, .74, .06, '#ffbe42', 0, 1.915, s * .86);
+      k.deco(.44, .44, .05, '#fff6cf', s * .375, 2.146, s * .887, { rz: Math.PI / 4 });
+      k.deco(2.08, .2, .052, BARN, 0, 1.89, s * .91);
+      k.deco(.87, .23, .051, BARN, s * -.31, 2.071, s * .918);
+      k.deco(.49, .22, .048, BARN, s * -.37, 2.258, s * .923);
+      k.deco(.19, .37, .05, BARN, s * .72, 2.057, s * .924);
+    }
     for (const s of both) { k.deco(0.05, 0.95, 1, INK, s * 1.5, 1.6, 0); k.deco(0.12, 0.36, 0.5, CANVAS, s * 1.56, 2.4, 0, { breeze: 0.4 }); }
     k.deco(0.5, 0.1, 1.5, BOARD, 1.75, 1.55, 0);
   } else if (coach) {
@@ -445,6 +476,16 @@ piece('Cover and props', 'ground', 'Wagon', { load: choice('canvas', 'canvas', '
     k.deco(0.7, 0.5, 1.5, DARK, 1.85, 1.5, 0); k.deco(0.5, 0.12, 1.4, BARN, 1.9, 2, 0); k.deco(0.6, 0.9, 1.5, DARK, -1.95, 0.9, 0);
     k.deco(1, 0.45, 0.7, '#8a5a36', -0.6, 2.92, 0.2); k.deco(0.7, 0.35, 0.6, BARN, 0.5, 2.92, -0.25); k.deco(0.5, 0.3, 0.5, TRIM, -0.5, 3.37, 0.1);
   } else {
+    // Bundles of straw, held by two turns of twine per bale.
+    k.deco(3.035, .064, 1.64, '#ba7b2a', 0, 2.055, 0);
+    k.deco(.048, 1.2, 1.62, '#ba7b2a', 0, 1.51, 0);
+    for (const side of both) {
+      for (const x of [.38, 1.1]) k.deco(.064, 1.31, 1.67, '#936132', x * side, 1.5, 0);
+      for (let i = 0; i < 12; i++) {
+        const x = ((i * 7) % 12 - 5.5) * .242, y = 1.62 + .22 * (i % 5);
+        k.deco(.13 + .073 * (i % 3), .058, .039, i % 3 ? '#ffdd71' : '#ce9034', x, y, side * .804);
+      }
+    }
     for (let i = 0; i < 6; i++) k.deco(1.1, 0.3, 1.7 - i % 2 * 0.3, i % 2 ? '#f0cf6a' : '#d9a93e', -1.2 + i * 0.5, 2.7 + i % 3 * 0.12, 0, { breeze: 0.15 });
     for (const x of both) for (const z of both) k.deco(0.1, 1.5, 0.1, DARK, x * 1.5, 1.5, z * 0.82);
     beam(k, [0.4, 2.6, 0], [0.9, 3.9, 0], 0.06, BOARD); k.deco(0.06, 0.3, 0.4, IRON, 0.36, 2.5, 0, { rz: -0.37 });

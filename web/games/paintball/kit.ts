@@ -12,7 +12,7 @@ export type Axis = 'x' | 'z';
 /** A hole in a wall: middle along it, width, bottom and top. */
 export type Opening = [at: number, w: number, y0: number, y1: number];
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
-type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'voice' | 'note' | 'rx' | 'ry' | 'rz' | 'panel'>>;
+type Flags = Partial<Pick<Box, 'deco' | 'see' | 'off' | 'hide' | 'glow' | 'breeze' | 'emit' | 'roost' | 'voice' | 'note' | 'rx' | 'ry' | 'rz' | 'panel'>>;
 
 export const OUT: Record<Side, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 export const FACING: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -593,20 +593,20 @@ export class Kit {
     }
   }
   /** Decoration: a mill wheel against an east or west wall. y is the middle. */
-  wheel(x: number, y: number, z: number, r = 2.2, n = 8) {
+  wheel(x: number, y: number, z: number, r = 2.2, n = 8, paint = { paddle: C.wood, rim: C.trunk, spoke: C.dark, hub: C.dark }) {
     this.moving({ kind: 'wheel', x, y, z, yaw: 0, r }, () => {
       // Each paddle bridges two timber rims. The long edges of the rims meet at the next spoke.
       const rim = r * 0.88, length = 2 * rim * Math.tan(Math.PI / n);
       for (let i = 0; i < n; i++) {
         const a = i * Math.PI * 2 / n, dy = Math.sin(a), dz = Math.cos(a);
-        this.deco(1, 0.15, r * 0.27, C.wood, x, y + dy * r - 0.075, z + dz * r, { rx: -a });
+        this.deco(1, 0.15, r * 0.27, paint.paddle, x, y + dy * r - 0.075, z + dz * r, { rx: -a });
         for (const side of [-1, 1]) {
           const u = x + side * 0.45;
-          this.deco(0.16, length + 0.04, 0.2, C.trunk, u, y + dy * rim - length / 2 - 0.02, z + dz * rim, { rx: -a });
-          this.deco(0.13, 0.14, rim, C.dark, u, y + dy * rim / 2 - 0.07, z + dz * rim / 2, { rx: -a });
+          this.deco(0.16, length + 0.04, 0.2, paint.rim, u, y + dy * rim - length / 2 - 0.02, z + dz * rim, { rx: -a });
+          this.deco(0.13, 0.14, rim, paint.spoke, u, y + dy * rim / 2 - 0.07, z + dz * rim / 2, { rx: -a });
         }
       }
-      this.deco(1.18, 0.5, 0.5, C.dark, x, y - 0.25, z);
+      this.deco(1.18, 0.5, 0.5, paint.hub, x, y - 0.25, z);
     });
   }
   lamp(x: number, y: number, z: number, i = 9) { this.deco(0.4, 0.2, 0.4, '#fff0b0', x, y, z, { glow: true }); this.lamps.push({ x, y: y - 0.3, z, i }); }

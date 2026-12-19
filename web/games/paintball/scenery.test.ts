@@ -469,20 +469,30 @@ test('a player can walk through waterfall spray without a drop filling the view'
   for (const { at, height } of close) assert.ok(height > 0 && height < at.distanceTo(eye) / 10);
 });
 
-test('a found bell sparkles once, briefly, and gives off nothing before', () => {
+test('a found bell sparkles once, briefly, then six paper lanterns rise and fade', () => {
   const k = new Kit({ name: 'shrine', w: 24, d: 24 });
   k.zone(5, 0, 5, 4, 4);
   k.deco(0.1, 0.1, 0.05, '#ffd36a', 0, 0.5, 0, { emit: 'bell' });
   const w = k.done(), out = new Outdoors(w, []), bell = w.boxes.find(b => b.emit === 'bell')!;
   const drawn = (t: number) => {
-    let n = 0;
-    const rig = new Rig(() => n++);
+    let sparks = 0;
+    const lanterns: number[] = [];
+    const rig = new Rig((m, width, height, depth) => {
+      if (width === height && height === depth) sparks++;
+      if (width === 0.33 && height === 0.42) lanterns.push(m[10]);
+    });
     out.draw(w, { rig, light: [0, 0, 0, 1] }, rig, new Vector3(0, 1.6, 2), t, true);
-    return n;
+    return { sparks, lanterns };
   };
-  assert.equal(drawn(0), 0);
+  const empty = { sparks: 0, lanterns: [] };
+  assert.deepEqual(drawn(0), empty);
   out.sparkle(bell, 10);
-  assert.ok(drawn(10.2) > 10);
-  assert.equal(drawn(13), 0);
-  assert.equal(drawn(10.2), 0);
+  assert.deepEqual(drawn(10.2), { sparks: 16, lanterns: [] });
+  assert.equal(drawn(10.7).lanterns.length, 1);
+  const first = drawn(13), later = drawn(16);
+  assert.equal(first.sparks, 0);
+  assert.equal(first.lanterns.length, 6);
+  assert.ok(first.lanterns.every((y, i) => y < later.lanterns[i]));
+  assert.deepEqual(drawn(23), empty);
+  assert.deepEqual(drawn(10.2), empty);
 });

@@ -1,7 +1,8 @@
 // Lantern Express. A mountain station at golden hour on the eve of the fox lantern festival: ink-blue tiled roofs with lifted corners, vermilion timber, warm plaster and paper lanterns.
 import { OUT, cut, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
-import { GOLD } from './parts.ts';
+import { GOLD, word } from './parts.ts';
 import { choice, colour, num, piece, yes } from './piece.ts';
+import { stationRailway } from './station-railway.ts';
 
 const ink = '#2b3a5f', ink2 = '#33456d', inkDark = '#1c2640', tileEnd = '#6079a8';
 const verm = '#d8452b', vermDark = '#a8331f', plaster = '#f3e2c2', gold = GOLD, goldPale = '#ffe08a';
@@ -157,8 +158,8 @@ function ticketWindow(k: Kit, side: Side, x: number, z: number) {
   const put = (w: number, h: number, t: number, c: string, u: number, y: number, off: number, f: Look = {}) =>
     ax === 'x' ? k.deco(w, h, t, c, x + u, y, z + j * off, f) : k.deco(t, h, w, c, x + i * off, y, z + u, f);
   put(1.3, 0.8, 0.06, '#3a2c35', 0, 1.15, 0.01);
-  put(1.1, 0.6, 0.04, '#ffd58c', 0, 1.25, 0, glow);
-  for (let n = -2; n <= 2; n++) put(0.04, 0.8, 0.06, gold, n * 0.24, 1.15, 0.05);
+  put(1.1, 0.6, 0.04, '#ffc675', 0, 1.25, 0.05, glow);
+  for (let n = -2; n <= 2; n++) put(0.04, 0.8, 0.06, gold, n * 0.24, 1.15, 0.09);
   put(1.5, 0.1, 0.1, verm, 0, 1.95, 0.05);
   put(1.6, 0.07, 0.42, timber, 0, 1.08, 0.21);
   put(1.7, 0.36, 0.08, verm, 0, 2.1, 0.04);
@@ -169,6 +170,14 @@ function ticketWindow(k: Kit, side: Side, x: number, z: number) {
   put(0.1, 0.16, 0.18, lacquer, -0.15, 1.15, 0.24);
   put(0.12, 0.13, 0.12, gold, 0.5, 1.15, 0.24);
   put(0.05, 0.05, 0.05, gold, 0.5, 1.28, 0.24);
+  // Three skewers of festival dango on the counter that faces the shrine.
+  if (side === 'n') {
+    put(0.5, 0.04, 0.32, vermDark, 0.16, 1.15, 0.26);
+    for (const u of [0.01, 0.16, 0.31]) {
+      put(0.025, 0.025, 0.41, gold, u, 1.21, 0.29);
+      for (const [i, c] of ['#ff8b9c', cream, '#9acb55'].entries()) put(0.12, 0.12, 0.09, c, u, 1.19, 0.172 + i * 0.098);
+    }
+  }
 }
 
 piece('Landmarks', 'ground', 'Station clock', {}, k => {
@@ -200,6 +209,7 @@ piece('Landmarks', 'ground', 'Station clock', {}, k => {
   }
   // The lower roof is a ring, open to light over the hill, under a higher roof that carries the clock.
   roof(k, 0, eave, 0, 22.4, 16.4, { hole: [-6, -5, 6, 5], bells: true });
+  stationRailway(k);
   for (const s of both) {
     k.deco(12, 0.42, 0.14, verm, 0, 5.3, s * 5.05); k.deco(0.14, 0.42, 10, verm, s * 6.05, 5.3, 0);
     k.deco(12.1, 0.08, 0.2, gold, 0, 5.72, s * 5.05); k.deco(0.2, 0.08, 10.1, gold, s * 6.05, 5.72, 0);
@@ -268,11 +278,19 @@ piece('Landmarks', 'ground', 'Station clock', {}, k => {
     if (n === 0) star(k, 'z', 0, beamY - 0.4, -6.23, 0.42, 0.02, cream, { breeze: 0.3 });
   }
   k.deco(8.8, 0.06, 0.06, gold, 0, beamY - 0.06, -6.25);
-  // The departure board over the south way in, the station's name over the east and west, and ticket windows either side.
-  k.deco(3.8, beamY - 2.38, 0.16, timberDark, 0, 2.38, 6.5);
-  for (let n = 0; n < 3; n++) {
-    k.deco(3.4, 0.22, 0.18, cream, 0, 2.48 + n * 0.3, 6.5, glow);
-    for (let m = 0; m < 6; m++) k.deco(m === 0 ? 0.5 : 0.22, 0.13, 0.2, m === 0 ? verm : inkDark, -1.45 + m * 0.55 + (m ? 0.2 : 0), 2.52 + n * 0.3, 6.5);
+  // The evening departure, at ten to six like the clock above it. Readable from either side.
+  k.deco(3.8, beamY - 2.38, 0.4, inkDark, 0, 2.38, 6.5);
+  for (const h of [2.38, beamY - 0.08]) k.deco(3.86, 0.08, 0.48, gold, 0, h, 6.5);
+  for (const s of both) {
+    // Inlaid lamps are deep enough that even the small strokes stay lit on Low.
+    word(k, '17:50', s * 0.42, 2.91, 6.5 + s * 0.055, 0.13, goldPale, s, glow, 0.38);
+    const x = -s * 1.34, z = 6.5 + s * 0.23;
+    k.deco(0.68, 0.6, 0.08, jade, x, 2.64, z);
+    k.deco(0.5, 0.22, 0.08, cream, x, 2.94, z + s * 0.07, glow);
+    for (const i of both) {
+      k.deco(0.11, 0.11, 0.38, paper, x + i * 0.2, 2.72, 6.5 + s * 0.13, glow);
+      k.deco(0.12, 0.1, 0.08, gold, x + i * 0.2, 2.54, z, { rz: -i * 0.5 });
+    }
   }
   star(k, 'z', 0, 3.85, 6.5, 0.36, 0.2, gold);
   for (const s of both) {
@@ -301,10 +319,16 @@ function kiosk(k: Kit, s: number) {
   for (const a of both) for (const b of both) k.deco(0.22, 2.55, 0.22, verm, x + a * 1.36, 0, z + b * 0.96);
   ticketWindow(k, 'n', x, z - 1);
   ticketWindow(k, s > 0 ? 'w' : 'e', x - s * 1.4, z);
-  // A fare chart on the back.
-  k.deco(1.6, 1.1, 0.04, cream, x, 0.95, z + 1.02);
-  for (let n = 0; n < 4; n++) k.deco(1.4, 0.03, 0.05, inkDark, x, 1.15 + n * 0.22, z + 1.02);
-  k.deco(0.03, 1, 0.05, verm, x - 0.3, 1, z + 1.02);
+  // A route map on the back, with the interchange in gold.
+  k.deco(1.74, 1.18, 0.05, timberDark, x, 0.91, z + 1.02);
+  k.deco(1.6, 1.04, 0.05, cream, x, 0.98, z + 1.06);
+  k.deco(1.4, 0.08, 0.04, jadeDark, x, 1.46, z + 1.1);
+  k.deco(0.08, 0.8, 0.04, verm, x, 1.1, z + 1.12);
+  for (const side of both) {
+    k.deco(0.16, 0.16, 0.05, jadeDark, x + side * 0.62, 1.42, z + 1.13);
+    k.deco(0.16, 0.16, 0.05, verm, x, 1.42 + side * 0.35, z + 1.16);
+  }
+  k.deco(0.24, 0.24, 0.06, gold, x, 1.38, z + 1.17, { rz: Q });
   roof(k, x, 2.5, z, 3.6, 2.8, { ribs: false });
 }
 
@@ -727,7 +751,7 @@ piece('Nature and rock', 'ground', 'Sakura', {}, k => {
   ends.push([0, 4.9, 0]);
   link(k, [0, 2.6, 0], [0.2, 4.5, -0.1], 0.32, 0.32, bark);
   ends.forEach(([x, y, z], i) => {
-    k.off(1.7, 1.0, 1.7, pinks[i % 2], x, y - 0.35, z, { breeze: 0.12, emit: i === 6 ? 'petals' : undefined });
+    k.off(1.7, 1.0, 1.7, pinks[i % 2], x, y - 0.35, z, { breeze: 0.12, emit: i === 6 ? 'petals' : 'blossom' });
     for (let j = 0; j < 3; j++) {
       const a = i * 2.1 + j * 2.1, d = k.rnd(0.6, 1.0);
       k.deco(k.rnd(0.7, 1.1), k.rnd(0.5, 0.8), k.rnd(0.7, 1.1), pinks[(i + j) % 4], x + Math.sin(a) * d, y - 0.3 + k.rnd(-0.1, 0.55), z + Math.cos(a) * d, { breeze: 0.3 + j * 0.1 });

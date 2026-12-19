@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DirectionalLight, Mesh, PerspectiveCamera, Scene, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { DirectionalLight, Frustum, Mesh, PerspectiveCamera, Scene, SpotLight, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { Beams } from './beams.ts';
+import { lampOf } from './night.ts';
+import { EYES } from './shading.ts';
 import { ContactShading } from './contact-shading.ts';
 import { Weather, weatherGround } from './weather.ts';
 import { Kit } from './kit.ts';
@@ -15,12 +18,57 @@ function yard() {
   return kit;
 }
 
+test('facing your own flashlight hides its glare and keeps the same light on the field', () => {
+  const scene = new Scene(), beams = new Beams({ shadowMap: {} } as WebGLRenderer, scene);
+  const w = yard().done(), lamp = { x: 0, y: 1.5, z: 0, yaw: 0, pitch: 0, mine: false, ...lampOf(1, null) };
+  const eye = { x: 0, y: 1.8, z: -2.7 };
+  for (const hideGlare of [false, true, false]) {
+    beams.show(w, [{ ...lamp, hideGlare }], eye, EYES, new Frustum(), 65);
+    const spots = scene.children.filter(o => o instanceof SpotLight);
+    assert.deepEqual(spots.map(s => s.intensity).filter(Boolean), [lamp.power]);
+    assert.equal(beams.reflectionSkip.filter(o => o.visible).length, hideGlare ? 0 : 2);
+  }
+  beams.dispose(scene);
+});
+
+test('shader warmup uses the draw destination and restores it before compilation finishes', async () => {
+  const sun = new DirectionalLight(), weather = new Weather(yard().done(), new Scene(), false, { value: 0 }, sun);
+  const shading = new ContactShading(false, weather);
+  let target: WebGLRenderTarget | null = null;
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const outputs: boolean[] = [];
+  const gl = {
+    getRenderTarget: () => target,
+    setRenderTarget(t: WebGLRenderTarget | null) { target = t; },
+    compileAsync({ material }: { material: { uniforms: Record<string, unknown> } }) {
+      const screen = 'focus' in material.uniforms;
+      assert.equal(target === null, screen);
+      outputs.push(screen);
+      return pending;
+    },
+  } as unknown as WebGLRenderer;
+  const warm = shading.compileAsync(gl);
+  assert.deepEqual(outputs.sort(), [false, false, true]);
+  assert.equal(gl.getRenderTarget(), null);
+  const previous = new WebGLRenderTarget();
+  gl.setRenderTarget(previous);
+  assert.throws(() => shading.compileOffscreen(gl, () => {
+    assert.notEqual(gl.getRenderTarget(), previous);
+    throw new Error('probe failed');
+  }), /probe failed/);
+  assert.equal(gl.getRenderTarget(), previous);
+  finish();
+  await warm;
+  previous.dispose(); shading.dispose(); weather.dispose(); sun.dispose();
+});
+
 test('Ultra multisamples only the field, at a count supported by both its colour and depth buffers', () => {
   const scene = new Scene(), camera = new PerspectiveCamera(), sun = new DirectionalLight();
   sun.shadow.map = new WebGLRenderTarget();
   const weather = new Weather(yard().done(), scene, false, { value: 0 }, sun);
-  function draw(tier: 'High' | 'Ultra', extension: string, colour: number[] | null, depth: number[]) {
-    const shading = new ContactShading(tier === 'Ultra' ? weather : undefined);
+  function draw(tier: 'High' | 'Ultra', extension: string, colour: number[] | null, depth: number[], night = false) {
+    const shading = new ContactShading(night, tier === 'Ultra' ? weather : undefined);
     const samples: number[] = [];
     const context = {
       R11F_G11F_B10F: 1, RGBA16F: 2, SRGB8_ALPHA8: 3, DEPTH_COMPONENT24: 4,
@@ -47,6 +95,7 @@ test('Ultra multisamples only the field, at a count supported by both its colour
   assert.deepEqual(draw('Ultra', '', [2], [4]), [0, 0, 0]);
   assert.deepEqual(draw('Ultra', 'EXT_color_buffer_float', null, [4]), [0, 0, 0]);
   assert.deepEqual(draw('High', 'EXT_color_buffer_float', [4], [4]), [0, 0]);
+  assert.deepEqual(draw('High', '', [4], [4], true), [0, 0]);
   weather.dispose();
   sun.dispose();
 });

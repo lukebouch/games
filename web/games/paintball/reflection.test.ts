@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Frustum, Matrix4, Mesh, Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
+import { Frustum, Matrix4, Mesh, Object3D, PerspectiveCamera, Scene, Vector3, type WebGLRenderer } from 'three';
 import { FILES } from './maps/files.ts';
 import { worldOf } from './maps/index.ts';
 import { Reflection, visibleWater } from './reflection.ts';
@@ -53,6 +53,30 @@ test('a mirror draws scenery once, hiding actors and all water, and resets when 
   mirror.draw(gl, scene, eye, frustum, w, { y, meshes }, water, actors);
   assert.equal(mirror.enabled.value, false);
   assert.equal(heights.length, planes.length);
+  mirror.dispose();
+});
+
+test('an off-centre view keeps both edges of the water inside the mirror', () => {
+  const eye = new PerspectiveCamera(50, 1.6, .06, 1600), mirror = new Reflection();
+  eye.position.set(-20, 8, 14);
+  eye.lookAt(0, 0, -2);
+  eye.setViewOffset(1440, 900, 235, 38, 1440, 900);
+  eye.updateMatrixWorld();
+  const gl = {
+    domElement: { width: 1440, height: 900 },
+    getRenderTarget: () => null, setRenderTarget() {}, clear() {}, render() {},
+  } as unknown as WebGLRenderer;
+  const y = -.6;
+  mirror.drawPlane(gl, new Scene(), eye, y, [], [], 512);
+  assert.ok(mirror.enabled.value);
+  for (const x of [-.95, 0, .95]) {
+    const ray = new Vector3(x, -.4, 0).unproject(eye).sub(eye.position);
+    const onWater = ray.multiplyScalar((y - eye.position.y) / ray.y).add(eye.position);
+    const reflected = onWater.applyMatrix4(mirror.projection.value);
+    assert.ok(Math.abs(reflected.x + x) < 1e-6);
+    assert.ok(Math.abs(reflected.y + .4) < 1e-6);
+    assert.ok(Math.abs(reflected.z + 1) < 1e-6);
+  }
   mirror.dispose();
 });
 

@@ -56,7 +56,16 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 
 1. Save `levels/<name>.json`. Append it in the same position in `../maps/index.ts`, `../maps/files.ts`, `MAP_NAMES` in `../rules.ts`, and `ABOUT` in `../manifest.ts`. The position is the map ID. Add it to `LARGE` if the field is over 40,000 square metres.
 2. Append the song in `../music.ts`. For an original score, see [the music renderer](../../../../music/paintball/README.md). All four layers must loop together, and the ending can start at any point in the loop.
-3. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`. After the last visual change, run `npm run daylight -- <name>` and then `npm run pictures -- <name>`. Check the picture and commit it and the [daylight bake](#ultra-daylight) with the level.
+3. Give the field two opening shots in `VISITS` in `../arrival.ts`. Each needs a start and end position, a point to look at and a vertical field of view in degrees. Supply a final look point for a pan. Use `NIGHTS` when the night landmark is different. Frame the settings picture separately in `OWN` in `../../../scripts/paintball-pictures.ts`. Its focus point sets the centre and the distance of sharp focus.
+4. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts games/paintball/arrival.test.ts`. After the last visual change, run `npm run daylight -- <name>` and then `npm run pictures -- <name>`. Check the picture and commit it and the [daylight bake](#ultra-daylight) with the level.
+
+## Life on the field
+
+Keep new trim and little figures decorative so the same surfaces still catch paint and stop players. The passing vehicles and people in `../neighbours.ts` follow routes outside the fence. For a moving exhibit, the station railway in `../pieces/station-railway.ts` shows how to keep a `miniature` track separate from rideable cars.
+
+Paint hits carry a point and face normal. `Outdoors.startle` finds the existing box at that face. Mark the catch surface with `emit` set to `citrus` or `blossom` to spill fruit or petals. To add birds, give the perch and the solid faces that should wake its flock the same `roost` number, unique to that landmark. Set the perch's `emit` to `pigeons`, `macaws` or `gulls` and fit the seats in `../roost.ts` to the ledge.
+
+The first suitable `windup` or `bell` marker anchors a clockwork surprise. The lighthouse's `sweep` marker belongs at the lens. Check a new reaction from both sides and through a scope. Replaying a saved match should restore its paint without waking the scenery.
 
 ## Lantern Express
 
@@ -104,6 +113,8 @@ Every map in `../maps/files.ts` has precomputed daytime lighting in `../maps/lig
 
 The bake traces 96 paths per static vertex and per half-metre ground sample. Opaque collision boxes and terrain block the rays. Small decorations receive light but do not block it. Direct sun stays in the shadow map. The game checks the vertex layout and buffer sizes before applying the bake.
 
-Ultra is opt-in. It fetches only the current map's daylight and uses High while loading, if the bake is unavailable or incompatible, and at night. Auto tops out at High. Battery saver forces Low without changing the saved choice.
+High and Ultra share the current map's daylight download. Both start with local lighting, which also covers a missing or incompatible bake. Auto adjusts to frame time without fetching a bake. Battery saver forces Low without changing the saved choice.
 
-By day, Ultra adds soft sunlight, atmospheric scattering, screen-space contact shading and a wet sheen that fades as paint dries. Water patches at the same height share one mirrored view. The renderer skips planes above the eye, outside the camera view or too small to see. It checks sight lines to the water so a buried cistern or a creek behind a hill can skip its mirror pass. It hides players, their shadows, thermal silhouettes and the ring during each reflection pass.
+Medium and above add a finishing pass for sunlight and atmosphere. The opening view also uses depth of field, which switches off once play starts. High with baked daylight and Ultra add contact shading, wet paint and reflections. Water at the same height shares one mirrored view. Reflections skip hidden or tiny patches and exclude players, their shadows, thermal silhouettes and the ring.
+
+Ultra adds volumetric clouds, mist, moving shadows and grass by day, and light from lamps at night. Lantern Express also gets rain and puddles at night. Alpine Pass has northern lights on every setting. Reduced motion and battery saver hold a steady sky and matching illumination near the average brightness of a moving display.

@@ -5,16 +5,21 @@ import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
 import { SURFACE_FRAGMENT, SURFACE_VERTEX } from './surfaces.ts';
 import { CLOUDS, CLOUD_SKY, GUST } from './weather.ts';
+import { AURORA } from './aurora.ts';
+import { HIGHLIGHTS } from './exposure.ts';
 import { DAY_HDR } from './patches.ts';
-import { Ripples, SWELL, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
+import { Ripples, SWELL, WATER_FINISH, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
 export const EYES = 0, SCOPE = 1, THERMAL = 2;
 export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
-/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High), 3 = 12-tap PCF (Ultra). */
+/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode` selects off, Medium, High or Ultra. */
 export const seen = {
+  // Custom field shaders mix fog before converting to the display space.
+  // Three's fogColor is already encoded when drawing straight to the canvas.
+  air: { value: new Color() }, aurora: { value: new Vector3() },
   ultra: { value: false }, finish: { value: 1 }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
   castSpots: { value: 0 }, ownSpot: { value: 0 },
   drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
@@ -25,42 +30,48 @@ export const seen = {
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
-/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High), 3 = adaptive 4/8-tap rotated Vogel disk (Ultra). */
-const FAST_PCF = `if ( shadowMode < 0.5 ) {
-  shadow = 1.0;
-} else if ( shadowMode < 1.5 || shadowRadius <= 0.0 ) {
-  shadow = texture( shadowMap, shadowCoord.xyz );
-} else if (shadowMode > 2.5) {
-  // Branch-free, trig-free 4-angle rotated hardware 2x2 PCF (16 depth texels per pixel).
-  vec2 q = mod(floor(gl_FragCoord.xy), 2.0);
-  float diag = q.x != q.y ? 1.0 : 0.0;
-  float flip = q.x > 0.5 ? -1.0 : 1.0;
-  vec2 r = radius * 0.72;
-  vec2 a = (diag > 0.5 ? vec2(0.866, 0.5) : vec2(0.5, 0.866)) * flip * r;
-  vec2 b = vec2(-a.y, a.x);
-  float z = shadowCoord.z - .0001;
-  shadow = (
-    texture(shadowMap, vec3(shadowCoord.xy + a * 0.92, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy - a * 0.65, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy + b * 0.78, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy - b * 0.85, z))
-  ) * 0.25;
+/** Tent filter locked to the shadow texels, so soft shadows don't crawl as the camera moves.
+ * Pair adjacent weights in each axis: hardware bilinear comparison evaluates four of them at once.
+ * On High/Ultra widen the penumbra away from contact with the blocker. */
+const FAST_PCF = `if (shadowMode < .5) {
+  shadow = 1.;
+} else if (shadowRadius <= 0.) {
+  shadow = texture(shadowMap, shadowCoord.xyz);
 } else {
-  #ifdef TRACED
-    vec2 r = radius * 0.55;
-    float z = shadowCoord.z - 0.00012;
-  #else
-    vec2 r = radius * 0.45;
-    float z = shadowCoord.z;
-  #endif
-  vec2 a = vec2(r.x * 0.9, r.y * 0.45);
-  vec2 b = vec2(-r.x * 0.45, r.y * 0.9);
-  shadow = (
-    texture(shadowMap, vec3(shadowCoord.xy + a, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy - a, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy + b, z)) +
-    texture(shadowMap, vec3(shadowCoord.xy - b, z))
-  ) * 0.25;
+  vec2 pixel = shadowCoord.xy * shadowMapSize - .5;
+  vec2 base = floor(pixel) + .5;
+  vec2 f = fract(pixel);
+  float z = shadowCoord.z - .00009;
+  if (shadowMode < 1.5) {
+    // [1, 2, 1] at the sub-texel position f.
+    vec2 a = 3. - 2. * f, b = 1. + 2. * f;
+    vec2 p = (base - 1. + (2. - f) / a) * texelSize;
+    vec2 q = (base + 1. + f / b) * texelSize;
+    shadow = (a.x * a.y * texture(shadowMap, vec3(p, z))
+            + b.x * a.y * texture(shadowMap, vec3(q.x, p.y, z))
+            + a.x * b.y * texture(shadowMap, vec3(p.x, q.y, z))
+            + b.x * b.y * texture(shadowMap, vec3(q, z))) * .0625;
+  } else {
+    // [outer, inner, 4, inner, outer]. Narrow near a contact, wider on sunlit paths.
+    float blur = smoothstep(.7, 2.75, shadowRadius);
+    float outer = .28 + blur * 1.32, inner = 1.85 + blur * 1.4;
+    vec2 a = outer + inner * (1. - f);
+    float b = 4. + inner;
+    vec2 c = outer + inner * f;
+    vec2 p = (base - 2. + mix(vec2(inner), vec2(outer), f) / a) * texelSize;
+    vec2 q = (base + (inner + (4. - inner) * f) / b) * texelSize;
+    vec2 r = (base + 2. + outer * f / c) * texelSize;
+    float sum = 4. + 2. * (inner + outer);
+    shadow = (a.x * a.y * texture(shadowMap, vec3(p, z))
+            + b   * a.y * texture(shadowMap, vec3(q.x, p.y, z))
+            + c.x * a.y * texture(shadowMap, vec3(r.x, p.y, z))
+            + a.x * b   * texture(shadowMap, vec3(p.x, q.y, z))
+            + b   * b   * texture(shadowMap, vec3(q, z))
+            + c.x * b   * texture(shadowMap, vec3(r.x, q.y, z))
+            + a.x * c.y * texture(shadowMap, vec3(p.x, r.y, z))
+            + b   * c.y * texture(shadowMap, vec3(q.x, r.y, z))
+            + c.x * c.y * texture(shadowMap, vec3(r, z))) / (sum * sum);
+  }
 }`;
 const VOGEL_OLD = /float phi = interleavedGradientNoise\([\s\S]*?\) \* 0\.2;/;
 const FAST_SHADOW_PARS = 'uniform float shadowMode;\n' + ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
@@ -77,18 +88,10 @@ const AMBIENT = `float ambientLight(float sky) {
 const SUN_SHADOW = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform float detail, lift;
 float sunRadius(float radius) {
-  if (detail <= 0.0) return radius;
-  if (shadowMode > 2.5) {
-    vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift * 0.9, 0.0);
-    return 0.9 + (1.0 - texture(directionalShadowMap[0], above.xyz)) * 2.1;
-  }
-  vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
+  if (detail <= 0.0 || shadowMode < 1.5) return radius;
+  vec4 above = vDirectionalShadowCoord[0] - vec4(0., 0., lift, 0.);
   float openSky = texture(directionalShadowMap[0], above.xyz);
-  #ifdef TRACED
-    return 1.1 + (1.0 - openSky) * 1.65;
-  #else
-    return radius * (1.0 + detail * (1.0 - openSky) * 0.3);
-  #endif
+  return mix(radius, 1.1 + (1. - openSky) * 1.65, detail);
 }
 #endif`;
 /** Ground texture uniforms for textured terrain tops (1 m colour + (w+1)x(d+1) bilinear light and bounce). */
@@ -120,10 +123,10 @@ vBounce = bounce.rgb;
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
 reflectedLight.directDiffuse *= 0.8 + 0.2 * min(1.0, vLight.a * 1.15);
-if (day && shadowMode > 2.5) {
+if (day && shadowMode > .5) {
   // The separate camera for the marker stays at the origin.
   vec3 world = fieldEye - vViewPosition * mat3(viewMatrix);
-  reflectedLight.directDiffuse *= 1. - .65 * cloudCover(world, sun);
+  reflectedLight.directDiffuse *= cloudLight(world, sun);
 }
 #ifdef BOUNCE
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
@@ -176,18 +179,20 @@ vec3 inWind(vec3 p, float stiff) {
   return p;
 }`;
 /** Ultra-lean material for static day geometry: pre-baked vertex lighting (`ind`/`dir`), zero per-vertex lighting math, adaptive shadow taps. */
-export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
+export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
   if (opts.traced) defines.TRACED = '';
   if (opts.bounce) defines.BOUNCE = BOUNCE.toFixed(3);
   if (opts.ground) defines.GROUND_TEX = '';
   if (opts.shadows) defines.STATIC_SHADOW = '';
+  if (opts.field) defines.FIELD = '';
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {
     sun: seen.sun, lamps: seen.lamps, mist: seen.mist,
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundBounce: opts.ground.bounceMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
-  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
+  uniforms.weatherMap = seen.weatherMap;
   uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift; uniforms.finishOn = seen.finish;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
@@ -196,7 +201,7 @@ export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows:
   const hdr = DAY_HDR.toFixed(1);
   const mat = new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
-    ...(opts.doubleShadow ? { shadowSide: DoubleSide } : {}),
+    ...(opts.field ? { shadowSide: DoubleSide } : {}),
     vertexShader: `#include <common>
 #include <lights_pars_begin>
 #ifndef GROUND_TEX
@@ -228,7 +233,7 @@ const vec3 SKY_DIR = vec3(0.0, 0.87621591, -0.48191875);
 ${BREEZE_STATIC}
 ${SURFACE_VERTEX}
 void main() {
-  #ifdef FINISH
+  #if defined(FIELD) && !defined(GROUND_TEX)
     finishFace();
   #endif
   #ifdef GROUND_TEX
@@ -260,6 +265,7 @@ void main() {
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
+uniform vec3 airColour;
 uniform vec3 sun;
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <packing>
@@ -282,6 +288,8 @@ varying vec3 vCol;
 #endif
 uniform float mist;
 varying vec4 vView;
+${CLOUDS}
+${HIGHLIGHTS}
 ${SURFACE_FRAGMENT}
 void main() {
   #ifdef GROUND_TEX
@@ -309,11 +317,8 @@ void main() {
       vec3 indirect = vHemi * ambientLight(lt.a) + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lt.a))) + bn * (2.0 * BOUNCE);
     #endif
     vec3 direct = vDirBase * ((0.8 + 0.2 * min(1.0, lt.a * 1.15)) * sh);
-    #ifdef TRACED
-      vec3 col = diff * (indirect * vec3(0.86, 0.93, 1.06) + direct * vec3(1.55, 1.32, 1.05));
-    #else
-      vec3 col = diff * (indirect + direct);
-    #endif
+    vec3 fill = diff * indirect;
+    vec3 beam = diff * direct;
   #elif defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     float sh = 1.0;
     if (shadowMode > 0.5 && vDirect.r + vDirect.g + vDirect.b > 0.0) {
@@ -323,39 +328,55 @@ void main() {
         sh *= movingShade(vDirectionalShadowCoord[0].xyz);
       #endif
     }
+    vec3 fill = vIndirect;
+    vec3 beam = vDirect * sh;
+  #else
+    vec3 fill = vCol;
+    vec3 beam = vec3(0.);
+  #endif
+  vec3 wp = cameraPosition - vView.xyz;
+  #ifdef FIELD
+    // Cool open shade, warm key. Keep the sky fill when a cloud crosses the sun.
     #ifdef TRACED
-      vec3 col = vIndirect * vec3(0.86, 0.93, 1.06) + vDirect * sh * vec3(1.55, 1.32, 1.05);
+      beam *= vec3(1.34, 1.23, 1.10);
+      fill *= vec3(.86, .94, 1.09);
     #else
-      vec3 col = vIndirect + vDirect * sh;
+      beam *= vec3(1.23, 1.17, 1.08);
+      fill *= vec3(.80, .90, 1.09);
+    #endif
+    beam *= cloudLight(wp, sun);
+    vec3 col = fill + beam;
+    #if !defined(GROUND_TEX) || defined(FINISH)
+      if (finishOn > .5) col = finishSurface(col, wp, beam, sun, true);
     #endif
   #else
-    vec3 col = vCol;
+    vec3 col = fill + beam;
   #endif
-  #ifdef FINISH
-    if (finishOn > 0.5) {
-      #ifdef GROUND_TEX
-        vec3 beam = direct * diff;
-      #else
-        vec3 beam = vDirect * sh;
-      #endif
-      col = finishSurface(col, cameraPosition - vView.xyz, beam, sun, true);
-    }
-  #elif defined(TRACED)
-    // Gentle highlight rolloff on white plaster and stone.
-    vec3 shoulder = max(vec3(0.0), col - 0.6);
-    col = min(col, vec3(0.6)) + shoulder / (1.0 + 2.1 * shoulder);
+  #ifndef FINISH
+    col = highlights(col);
   #endif
   #ifdef USE_FOG
     float viewDist = length(vView.xyz);
-    col = mix(col, fogColor, smoothstep(fogNear, fogFar, vView.w));
-    float distanceAway = max(0.0, viewDist / fogNear - 0.06);
-    float haze = 0.25 * distanceAway / (1.6 + distanceAway);
-    col = mix(col, fogColor, haze);
+    float distanceAway = max(0., viewDist / fogNear - .13);
+    float haze = .22 * distanceAway / (1.85 + distanceAway);
+    #ifdef FIELD
+      col = mix(col, airColour, haze);
+    #else
+      // Separate the playable rooftops from the country. The ridge opposite
+      // the setting sun goes lilac while the side facing it catches peach.
+      float forward = max(0., dot(-vView.xyz, sun) / max(.01, viewDist));
+      float sunset = 1. - smoothstep(.28, .7, sun.y);
+      vec3 ridge = mix(vec3(.25, .49, .87), vec3(.42, .32, .65), sunset);
+      vec3 air = mix(ridge, airColour, .28 + .66 * forward * forward);
+      float hills = smoothstep(.42, 2.8, viewDist / fogNear);
+      col = mix(col, air, haze + .29 * hills);
+    #endif
+    col = mix(col, airColour, smoothstep(fogNear, fogFar, vView.w));
     if (mist > 0.0) {
       float altitude = cameraPosition.y - vView.y;
       float valley = 1.0 - smoothstep(8.0, 115.0, altitude);
       float bank = smoothstep(fogNear, fogNear + 245.0, viewDist);
-      col = mix(col, fogColor, mist * bank * (0.08 + 0.23 * valley));
+      col = mix(col, airColour, mist * bank * (0.08 + 0.23 * valley));
     }
   #endif
   gl_FragColor = vec4(col, 1.0);
@@ -364,8 +385,29 @@ void main() {
   });
   return mat;
 }
-/** Minimal Low-tier static day material: zero shadow maps, zero wind, per-vertex fog, only 4 varying floats. */
-export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms }) {
+// The exact same sky as the dome at the far clip, including on battery saver.
+// Compute this per vertex on Low, where the fog sometimes cuts across a peak.
+const GRADIENT = `
+vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
+  float up = max(0., dir.y);
+  vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
+  sky *= 1.0 - 0.34 * smoothstep(0.27, 1.0, up);
+  float d = max(0., 1. - dot(dir, sun));
+  if (!night) {
+    // Warm scattered light gathers close to the sun. Keep a cooler opposite
+    // horizon so looking away still shows the colour of the hour.
+    float late = 1. - smoothstep(.28, .72, sun.y);
+    float arc = smoothstep(0., .89, d);
+    float band = 1. - smoothstep(.02, .58, up);
+    vec3 dusk = mix(vec3(.40, .65, .98), vec3(.49, .37, .76), late);
+    sky = mix(sky, dusk, arc * band * (.30 + .37 * late));
+    sky += (1. - arc) * band * (.07 + late * .22) * vec3(1., .38, .096);
+  }
+  return sky;
+}`;
+
+/** Low-tier static daylight. No shadow maps or wind, per-vertex fog. */
+export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky: Color }) {
   const defines: Record<string, string> = {};
   if (opts.hasDir) defines.HAS_DIR = '';
   if (opts.ground) defines.GROUND_TEX = '';
@@ -373,7 +415,8 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms }) {
     sun: seen.sun, lamps: seen.lamps,
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundBounce: opts.ground.bounceMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
-  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps;
+  uniforms.skyTop = { value: opts.sky };
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -383,9 +426,10 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms }) {
     lights: !!opts.ground, fog: true, defines, uniforms,
     vertexShader: `#include <common>
 #include <fog_pars_vertex>
+${GRADIENT}
+uniform vec3 skyTop, airColour, sun;
 #ifdef GROUND_TEX
 #include <lights_pars_begin>
-uniform vec3 sun;
 varying vec2 vGroundXZ;
 varying vec3 vHemi;
 varying vec3 vDirBase;
@@ -397,7 +441,7 @@ attribute vec4 dir;
 #endif
 varying vec3 vCol;
 #endif
-varying float vFog;
+varying vec4 vFog;
 uniform float fogNear, fogFar;
 void main() {
   vec4 mvPos = viewMatrix * vec4(position, 1.0);
@@ -406,19 +450,22 @@ void main() {
   float f = smoothstep(fogNear, fogFar, depth);
   float distAway = max(0.0, depth / max(1.0, fogNear) - 0.06);
   float haze = 0.25 * distAway / (1.6 + distAway);
-  vFog = 1.0 - (1.0 - f) * (1.0 - haze);
+  vec3 sky = gradient(normalize(position - cameraPosition), sun, airColour, skyTop, false);
+  vFog = vec4(mix(airColour, sky, f), 1. - (1. - f) * (1. - haze));
   #ifdef GROUND_TEX
     vGroundXZ = position.xz;
     vHemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * SKY_DIR.y + 0.5) * RECIPROCAL_PI;
     vDirBase = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI);
   #elif defined(HAS_DIR)
-    vCol = (ind.rgb + dir.rgb) * ${hdr};
+    vCol = (ind.rgb * vec3(.81, .91, 1.1) + dir.rgb * vec3(1.18, 1.11, 1.)) * ${hdr};
   #else
     vCol = ind.rgb * ${hdr};
   #endif
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
+uniform vec3 airColour;
+${HIGHLIGHTS}
 #ifdef GROUND_TEX
 uniform sampler2D groundMap, groundLight, groundBounce;
 uniform vec2 groundHalf, groundSize;
@@ -430,7 +477,7 @@ varying vec3 vDirBase;
 #else
 varying vec3 vCol;
 #endif
-varying float vFog;
+varying vec4 vFog;
 void main() {
   #ifdef GROUND_TEX
     vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
@@ -439,26 +486,27 @@ void main() {
     vec3 bn = texture2D(groundBounce, luv).rgb;
     vec3 indirect = vHemi * ambientLight(lt.a) + lt.rgb * (2.0 * mix(1.0, lamps, step(0.02, lt.a))) + bn * (2.0 * ${BOUNCE.toFixed(3)});
     vec3 direct = vDirBase * (0.8 + 0.2 * min(1.0, lt.a * 1.15));
-    vec3 col = diff * (indirect + direct);
+    vec3 col = diff * (indirect * vec3(.81, .91, 1.1) + direct * vec3(1.18, 1.11, 1.));
   #else
     vec3 col = vCol;
   #endif
-  gl_FragColor = vec4(mix(col, fogColor, vFog), 1.0);
+  gl_FragColor = vec4(mix(highlights(col), vFog.rgb, vFog.a), 1.);
   #include <colorspace_fragment>
 }`,
   });
 }
 /** Lean static night material: identity transform, active-spotlight early-out in vertex and fragment, adaptive shadow taps, fast thermal path. */
-export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; doubleShadow?: boolean; ground?: GroundUniforms }) {
+export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms }) {
   const defines: Record<string, string> = {};
   if (opts.highLights) defines.HIGH_LIGHTS = '';
   if (opts.ground) defines.GROUND_TEX = '';
   if (opts.shadows) defines.STATIC_SHADOW = '';
+  if (opts.field) defines.FIELD = '';
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {
     sun: seen.sun, lamps: seen.lamps, vision: seen.vision, grain: seen.grain, castSpots: seen.castSpots, ownSpot: seen.ownSpot,
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
-  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain;
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain;
   uniforms.castSpots = seen.castSpots; uniforms.ownSpot = seen.ownSpot; uniforms.shadowMode = seen.shadowMode;
   uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.finishOn = seen.finish;
   if (opts.ground) {
@@ -467,7 +515,7 @@ export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; d
   }
   const mat = new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
-    ...(opts.doubleShadow ? { shadowSide: DoubleSide } : {}),
+    ...(opts.field ? { shadowSide: DoubleSide } : {}),
     vertexShader: `#include <common>
 #include <lights_pars_begin>
 #ifndef GROUND_TEX
@@ -495,7 +543,7 @@ varying vec2 vLightMeta;
 ${BREEZE_STATIC}
 ${SURFACE_VERTEX}
 void main() {
-  #ifdef FINISH
+  #if defined(FIELD) && !defined(GROUND_TEX)
     finishFace();
   #endif
   #ifdef GROUND_TEX
@@ -546,6 +594,7 @@ void main() {
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
+uniform vec3 airColour;
 #include <lights_pars_begin>
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
 #include <packing>
@@ -658,7 +707,7 @@ void main() {
     }
   #endif
   vec3 col = diff * (indirect + direct);
-  #ifdef FINISH
+  #if defined(FIELD) && (!defined(GROUND_TEX) || defined(FINISH))
     if (vision < .5 && finishOn > 0.5) {
       vec3 wp = cameraPosition + vMvPos * mat3(viewMatrix);
       col = finishSurface(col, wp, direct, sun, false);
@@ -670,7 +719,7 @@ void main() {
       // Only the bulbs high above the park shine past the normal night visibility limit.
       if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
     #endif
-    col = mix(col, fogColor, smoothstep(fogNear, range, -vMvPos.z));
+    col = mix(col, airColour, smoothstep(fogNear, range, -vMvPos.z));
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -692,7 +741,7 @@ export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniform
     sun: seen.sun, lamps: seen.lamps, vision: seen.vision, grain: seen.grain, ownSpot: seen.ownSpot,
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
-  uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain; uniforms.ownSpot = seen.ownSpot;
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain; uniforms.ownSpot = seen.ownSpot;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -739,6 +788,7 @@ void main() {
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
+uniform vec3 airColour;
 #include <lights_pars_begin>
 uniform float vision, lamps, grain;
 uniform int ownSpot;
@@ -813,7 +863,7 @@ void main() {
     #ifdef HIGH_LIGHTS
       if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
     #endif
-    col = mix(col, fogColor, smoothstep(fogNear, range, -vMvPos.z));
+    col = mix(col, airColour, smoothstep(fogNear, range, -vMvPos.z));
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -839,6 +889,7 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color, fas
     s.uniforms.ultra = seen.ultra;
     s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
     s.uniforms.skyColour = { value: sky };
+    s.uniforms.fishShadows = ripples.fishShadows;
     s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 ${fast ? '' : SWELL}
@@ -861,31 +912,23 @@ if (reflectWater && vision < .5) {
   vec2 ripple = (mat3(viewMatrix) * vec3(up.x, 0.0, up.z)).xy;
   screen += vec2(ripple.x, wave * 0.1 + ripple.y) * vec2(0.027, 0.058) * (1.0 - shore) * (0.3 + 0.7 * fine);
   vec3 reflected = texture2D(mirror, clamp(screen, 0.001, 0.999)).rgb;
-  float fresnel = (0.24 + 0.67 * g2) * (1.0 - shore * 0.8);
-  outgoingLight = mix(outgoingLight * vec3(0.28, 0.52, 0.61), reflected * vec3(0.85, 0.97, 1.0), fresnel);
+  outgoingLight = mirrorWater(outgoingLight, reflected, g2, shore, day);
   outgoingLight += vec3(0.35, 0.46, 0.5) * foam;
 }` : ''}
-if (ultra && day && shore > .0 && fine > .0) {
-  // Crossing wave fronts focus the sun into filaments in the shallows.
-  vec2 bed = vWater.xz * 5.8 + up.xz * .48;
-  vec2 a = sin(bed + sin(bed.yx * 1.27 + time * .81) + vec2(.73, -.54) * time);
-  vec2 b = sin(bed.yx * 1.41 + a + vec2(-.89, .57) * time);
-  float line = 1. - smoothstep(.0, .23, abs(dot(a, b)));
-  outgoingLight += reflectedLight.directDiffuse * (.68 * line * shore * fine);
-}
-outgoingLight += reflectedLight.directDiffuse * sparkle * 3.5;
+${WATER_FINISH}
 #include <opaque_fragment>`);
   };
   return m;
 }
 
 /** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
-export function skyDome(high: string, horizon: Color, night: boolean, disc = 1) {
+export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
+    defines: night && polar ? { AURORA: 1 } : {},
     uniforms: {
-      drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
+      aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
       sun: seen.sun, ultra: seen.ultra, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
@@ -899,21 +942,26 @@ uniform float bloom, wide;
 uniform bool night, ultra;
 ${CLOUDS}
 ${CLOUD_SKY}
+#ifdef AURORA
+${AURORA}
+#endif
+${GRADIENT}
 void main() {
   vec3 dir = normalize(ray);
-  float up = max(0.0, dir.y);
-  vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
-  sky *= 1.0 - 0.34 * smoothstep(0.27, 1.0, up);
-  float d = 1.0 - dot(dir, sun);
+  float d = max(0., 1. - dot(dir, sun));
+  vec3 sky = gradient(dir, sun, horizon, high, night);
+  #ifdef AURORA
+    sky += northernLights(dir);
+  #endif
   if (d < 0.6) {
     float glow = (1.0 - smoothstep(0.0, 0.6, d)) / (1.0 + 42.0 * d);
-    sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.03, 0.75, 0.15)) * glow;
+    sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.07, .69, .23)) * glow;
     if (!night) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d));
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
     float size = (night ? 0.039 : 0.063) * wide;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
     if (ultra) disc *= night ? 1.4 : 4.5;
-    sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
+    sky = mix(disc, sky, smoothstep(size - .0018, size + .0018, box));
   }
   if (ultra && !night) sky = cloudSky(sky, dir);
   gl_FragColor = vec4(sky, 1.0);

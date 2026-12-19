@@ -1,10 +1,16 @@
 import { carAt } from './coaster.ts';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, Vector3 } from 'three';
-import { groundAt, lieAt, type Axle, type Box, type World } from './world.ts';
+import { cast, groundAt, lieAt, type Axle, type Box, type Car, type World } from './world.ts';
 import { freight } from './land.ts';
 import { hash } from './kit.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Moving, Motion } from './bake.ts';
+import { Roost } from './roost.ts';
+import { FlyingFish } from './fish.ts';
+import { butterflies } from './butterflies.ts';
+import { Loose } from './loose.ts';
+import { Windup } from './windup.ts';
+import type { Ripples } from './water.ts';
 
 /** The view test is centred on the pivot. A waterfall hangs far below its lip, and a bird circles far from its axis. */
 export function sweepRadius(mesh: Mesh, m: Motion) {
@@ -13,7 +19,13 @@ export function sweepRadius(mesh: Mesh, m: Motion) {
   const sphere = g.boundingSphere!;
   const lift = m.kind === 'rock' && m.axis === 'lift' ? Math.abs(m.swing)
     : m.kind === 'carousel' ? Math.abs(m.bob) * 0.46 : m.kind === 'boat' ? 0.17 : 0;
-  return sphere.center.length() + sphere.radius + lift;
+  let travel = 0;
+  if (m.kind === 'train') {
+    // carAt measures displacement from the first point, with the carriage set back by its offset.
+    const [x0, y0, z0] = m.track.points[0];
+    for (const [x, y, z] of m.track.points) travel = Math.max(travel, Math.hypot(x - x0 + m.offset, y - y0, z - z0));
+  }
+  return sphere.center.length() + sphere.radius + lift + travel;
 }
 
 /** Geometry is baked in world coordinates. Centre it once so the whole model turns about its hub. */
@@ -47,6 +59,7 @@ export function animate(mesh: Mesh, m: Motion) {
         break;
       }
       case 'wheel': mesh.quaternion.setFromAxisAngle(along, -0.48 * t); break;
+      case 'clock': mesh.quaternion.setFromAxisAngle(across, -Math.PI * 2 * (t % m.period) / m.period); break;
       case 'rock': {
         const a = m.swing * Math.sin(m.rate * t + (m.phase ?? 0));
         if (m.axis === 'lift') mesh.position.y += Math.max(0, a);
@@ -101,8 +114,14 @@ const glow = [0.78, 0.68, 0.38, 0] as const;
 const sky = [0, 0, 0, 1] as const;
 /** Snow is whiter than whatever lights it, but not so bright by night that it shines. */
 const snowy = [0.4, 0.42, 0.45, 1] as const;
-/** Seconds a found bell sparkles for. */
-const MOTES = 2.4;
+/** Seconds a found bell sparkles for, and the flight of each of its paper lanterns. */
+const MOTES = 2.4, LIFT = 10, PAPER = 6;
+/** Castle Creek alone has fourteen braziers (182 boxes) before sky birds,
+ * leaves and spray. Allow another 32 for four simultaneous impacts. */
+export const WILDLIFE = 384;
+
+/** The arena accepts a sound only when the moving part itself is in sight. */
+export type SceneryCue = (cue: 'flutter' | 'ratchet' | 'fruitTap' | 'cowbell', x: number, y: number, z: number, loud: number) => boolean;
 
 /** The marked bell within a few metres of someone standing at x, y, z, if any. A floor above or below doesn't count. */
 export function bellNear(bells: readonly Box[], x: number, y: number, z: number) {
@@ -111,10 +130,17 @@ export function bellNear(bells: readonly Box[], x: number, y: number, z: number)
 
 /** Only the nearby trees shed leaves. At night a few fireflies take their place. */
 export class Outdoors {
+  private world: World;
+  private toy?: Windup;
+  private roosts: Roost[] = [];
+  private auction: { box: Box; hit: number; pending: boolean }[] = [];
+  private fish: FlyingFish;
+  private loose: Loose;
   private trees: { x: number; y: number; z: number; floor: number; seed: number }[] = [];
   private jets: Box[] = [];
   private plumes: Box[] = [];
   private races: Axle[] = [];
+  private engines: Car[] = [];
   private weeds: Box[] = [];
   /** Where snow drifts down: from the box's top through its footprint. */
   private flurries: Box[] = [];
@@ -122,8 +148,12 @@ export class Outdoors {
   private blossoms: { x: number; y: number; z: number; hx: number; hz: number; floor: number; seed: number }[] = [];
   /** A bell just found, and when by the drift clock. */
   private found?: { x: number; y: number; z: number; at: number };
-  constructor(w: World, wheels: Moving[]) {
+  constructor(w: World, wheels: Pick<Moving, 'motion'>[], ripples?: Ripples) {
+    this.world = w;
+    this.fish = new FlyingFish(w, ripples);
+    this.loose = new Loose(w);
     for (const wheel of wheels) {
+      if (wheel.motion.kind === 'train' && wheel.motion.chimney) this.engines.push(wheel.motion);
       if (wheel.motion.kind !== 'wheel') continue;
       const { x, y, z, yaw, r } = wheel.motion;
       const water = w.water.find(q => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1);
@@ -131,7 +161,10 @@ export class Outdoors {
     }
     for (const b of w.boxes) {
       if (!b.emit) continue;
-      if (b.emit === 'show' || b.emit === 'meteors' || b.emit === 'bell') continue;
+      if (b.emit === 'windup' || b.emit === 'bell') { this.toy ??= Windup.at(w, b); continue; }
+      if (b.emit === 'show' || b.emit === 'sweep' || b.emit === 'meteors' || b.emit === 'citrus' || b.emit === 'blossom') continue;
+      if (b.emit === 'pigeons' || b.emit === 'macaws' || b.emit === 'gulls') { this.roosts.push(new Roost(b, b.emit)); continue; }
+      if (b.emit === 'auction') { this.auction.push({ box: b, hit: -Infinity, pending: false }); continue; }
       if (b.emit === 'tumbleweed') { this.weeds.push(b); continue; }
       if (b.emit === 'spray') { this.jets.push(b); continue; }
       if (b.emit === 'snow') { this.flurries.push(b); continue; }
@@ -145,14 +178,49 @@ export class Outdoors {
       this.trees.push({ x, y: b.y0, z, floor: b.y0 - 4.8 * (b.x1 - b.x0), seed: hash(Math.round(x * 10), Math.round(z * 10), 8) });
     }
   }
+  startle(at: readonly number[], n: readonly number[], t: number) {
+    // The wire has the face and the point. A two-centimetre ray across it
+    // identifies the solid behind the paint. Allow for millimetre rounding,
+    // but reject rays that start inside a nearby solid or miss that face.
+    const hit = cast(this.world, at[0] + n[0] * .01, at[1] + n[1] * .01, at[2] + n[2] * .01, -n[0], -n[1], -n[2], .02);
+    if (!hit || hit.box < 0 || Math.abs(hit.dist - .01) > .001) return;
+    const box = this.world.boxes[hit.box];
+    if (this.toy?.body === box) { this.toy.wind(t); return; }
+    if (box.roost !== undefined) {
+      for (const roost of this.roosts) roost.startle(box, t);
+      // The little brass bell overlaps the post by 5 cm. Only paint inside
+      // its actual outline on the front of that post should ring it.
+      for (const a of this.auction) {
+        const b = a.box;
+        if (b.roost !== box.roost || t - a.hit < .7 || at[0] < b.x0 || at[0] > b.x1 || at[1] < b.y0 || at[1] > b.y1 || at[2] < b.z0 || at[2] > b.z1) continue;
+        a.hit = t; a.pending = true;
+      }
+    }
+    this.loose.hit(box, at, n, t);
+  }
   /** Lift a ring of gold motes off a bell, once, starting now. */
   sparkle(bell: Box, t: number) {
     this.found = { x: (bell.x0 + bell.x1) / 2, y: bell.y0, z: (bell.z0 + bell.z1) / 2, at: t };
   }
-  /** A glint on the bell, then sixteen gold motes that spiral up and out from it and wink out. */
+  /** The bell's gold glint gives way to six little lights rising by the fox, under the eaves. */
   private motes(r: Rig, eye: Vector3, t: number) {
-    const { x, y, z, at } = this.found!, u = (t - at) / MOTES;
-    if (u < 0 || u >= 1) { this.found = undefined; return; }
+    const { x, y, z, at } = this.found!, age = t - at, u = age / MOTES;
+    if (age < 0 || age >= LIFT + PAPER * 0.43) { this.found = undefined; return; }
+    for (let i = 0; i < PAPER; i++) {
+      const f = (age - (i + 1) * 0.43) / LIFT;
+      if (f <= 0 || f >= 1) continue;
+      const side = i % 2 ? 1 : -1, a = f * 8 + i * 2.4;
+      const px = x + 0.55 + side * (1.31 + 2 * f) + 5 * f * f + 0.22 * Math.sin(a);
+      const py = y + 0.65 + f * (14 + i * 0.8) + 0.2 * Math.sin(a * 1.3);
+      const pz = z - 0.65 + 0.18 * Math.sin(a * 1.6) + 5.6 * f * f;
+      const size = Math.min(1, f * 19, (1 - f) * 6, (Math.hypot(px - eye.x, py - eye.y, pz - eye.z) - 0.7) / 2.5);
+      if (size <= 0) continue;
+      r.reset().move(px, py, pz).ry(0.48 * a).rz(0.13 * Math.sin(a)).scale(size);
+      r.box(0.33, 0.42, 0.33, i % 3 ? '#ffb33f' : '#ff6542').box(0.346, 0.17, 0.346, i % 3 ? '#ffe895' : '#ffad5d');
+      for (const s of [-1, 1]) r.box(0.25, 0.05, 0.25, '#8c3020', 0, s * 0.228);
+      r.box(0.09, 0.07, 0.09, '#fff0ac', 0, -0.263).move(0, -0.28, 0).rz(0.35 * Math.cos(a * 2)).box(0.04, 0.14, 0.04, '#e74b29', 0, -0.06);
+    }
+    if (u >= 1) return;
     if (u < 0.2) {
       // Just in front of the bell as seen, so it is never inside it.
       const s = 0.32 * Math.sin(Math.PI * u / 0.2), facing = Math.atan2(eye.x - x, eye.z - z);
@@ -165,7 +233,7 @@ export class Outdoors {
       r.reset().box(size, size, size, i % 2 ? '#fff1b0' : '#ffc94a', x + out * Math.cos(a), y + 1.3 * u * (1.4 - u) + 0.05 * (i % 3), z + out * Math.sin(a));
     }
   }
-  draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean) {
+  draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean, hear?: SceneryCue) {
     const r = batch.rig;
     batch.light = night ? glow : sky;
     if (!night) { flock(r, w, t, 0); flock(r, w, t, 1); }
@@ -219,8 +287,23 @@ export class Outdoors {
         r.reset().move(fx, fy, fz).ry(t * 1.7 + a * 9).rx(t * 1.1 + c * 7).box(size, size, size, c < 0.5 ? '#ffffff' : '#eef5ff');
       }
     }
-    // Small arcs of spray where the turning paddles leave the mill race.
+    if (this.toy) {
+      batch.light = this.toy.light;
+      this.toy.draw(r, eye, t, hear);
+    }
     batch.light = sky;
+    for (const roost of this.roosts) roost.draw(r, eye, t, hear);
+    for (const a of this.auction) if (a.pending) {
+      a.pending = false;
+      const b = a.box;
+      if (t - a.hit < .16) hear?.('cowbell', (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, .32);
+    }
+    this.loose.draw(r, eye, t, hear);
+    if (!night) {
+      this.fish.draw(r, eye, t);
+      butterflies(w.name, r, eye, t);
+    }
+    // Small arcs of spray where the turning paddles leave the mill race.
     for (const { x, y, z, yaw, r: radius } of this.races) {
       r.reset().move(x, y, z).ry(yaw);
       for (let i = 0; i < 12; i++) {
@@ -254,6 +337,22 @@ export class Outdoors {
         // Walking through the spray shouldn't let a single drop fill the view.
         const size = Math.min(1, (Math.hypot(px - eye.x, py - eye.y, pz - eye.z) - 0.5) / 2.5);
         if (size > 0) r.reset().box(0.17 * size, 0.26 * size, 0.17 * size, i % 2 ? '#aafaff' : '#55dfff', px, py, pz);
+      }
+    }
+    // Sample where the chimney was at each chuff so the puffs hang in the air through a bend.
+    for (const engine of this.engines) {
+      if ((engine.x - eye.x) ** 2 + (engine.z - eye.z) ** 2 > 65 ** 2) continue;
+      const [forward, height] = engine.chimney!;
+      for (let i = 0; i < 3; i++) {
+        const age = (i + t * 3 % 1) / 3;
+        if (age > t) break;
+        if (age === 0) continue;
+        const p = carAt(engine, t - age), a = engine.yaw + p.turn;
+        const x = p.x + forward * Math.cos(a), z = p.z - forward * Math.sin(a);
+        if ((x - eye.x) ** 2 + (z - eye.z) ** 2 > 40 ** 2) continue;
+        const size = (0.18 + 0.3 * age) * Math.min(1, age * 14, (1 - age) * 4);
+        smoke.reset().move(x + age * age * 0.4, p.y + height + age * 1.26, z);
+        smoke.ry(age * 1.5).box(size, size * 0.9, size, '#fff4df');
       }
     }
     for (const b of this.plumes) {

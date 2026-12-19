@@ -7,6 +7,12 @@ import { waterOnFace, type Box, type World } from './world.ts';
 
 type Deco = (x: number, z: number) => Box[];
 type Point = [number, number, number];
+/** Only a mark we actually drew can stand in for the server's. A remote
+ * ball can finish its flight locally without ever painting a surface. */
+export function alreadyDrawn(prediction: Point | undefined, at: Point) {
+  return prediction !== undefined && Math.hypot(prediction[0] - at[0], prediction[1] - at[1], prediction[2] - at[2]) < .4;
+}
+
 /** u runs across the wall, v up it (along z for a floor). */
 export function plane(n: readonly number[]) {
   const ax = Math.abs(n[0]) > 0.5 ? 0 : Math.abs(n[1]) > 0.5 ? 1 : 2;
@@ -137,15 +143,19 @@ function place(w: World, deco: Deco, face: ReturnType<typeof plane>, p: Point, s
     p[ax] = at;
     p[u] -= a; p[v] -= b;
   }
+  // The edge of one strip of trim can be completely covered by a broader
+  // panel. Only reject a square if an edge still sticks out past its face.
+  let edge = -Infinity;
   for (const b of deco(p[0], p[2])) {
     const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
     if (p[u] < lo[u] - e || p[u] > hi[u] + e || p[v] < lo[v] - e || p[v] > hi[v] + e) continue;
     const out = sign > 0 ? hi[ax] : lo[ax], back = sign > 0 ? lo[ax] : hi[ax];
     if ((out - p[ax]) * sign <= 0 || (back - p[ax]) * sign > 0.01) continue;
-    if ((out - at) * sign > 0.2 || p[u] - e < lo[u] || p[u] + e > hi[u] || p[v] - e < lo[v] || p[v] + e > hi[v]) return false;
-    p[ax] = out;
+    if ((out - at) * sign > 0.2) return false;
+    if (p[u] - e < lo[u] || p[u] + e > hi[u] || p[v] - e < lo[v] || p[v] + e > hi[v]) edge = Math.max(edge, out * sign);
+    else p[ax] = out;
   }
-  return true;
+  return p[ax] * sign >= edge;
 }
 
 /** The size of a pixel of paint, as in `SHAPE`. */

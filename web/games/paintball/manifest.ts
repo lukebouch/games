@@ -3,21 +3,21 @@ import info from './rules.ts?info';
 import art from './art.svg';
 import { FILES } from './maps/files.ts';
 
-/** Each map from the south-east and above, made by `npm run pictures`. Only the one in sight is fetched. */
+/** A bird’s-eye view of each map, made by `npm run pictures`. Only the one in sight is fetched. */
 const pictures = import.meta.glob<string>('./maps/pictures/*.webp', { eager: true, query: '?url', import: 'default' });
 /** In the order of FILES. */
 const ABOUT = [
   'Climb the bell tower above the square or slip down the well into the old cistern.',
-  'A three-storey castle with treetop bridges, a crystal cavern and a logging creek',
-  'Farmhouses along a winding creek',
+  'Cross the treetop bridges to the three-storey fort, explore the crystal cavern or head for the logging creek.',
+  'Follow the sunflowers past the farmhouses to the water mill. Can you spot what the wheel turns?',
   'It’s the Duck Fair at the castle between the creeks, and the Golden Duck has left her plinth. Her ducklings are all over the valley.',
-  'Two summer camps across a lake',
-  'The pass is open: a hospice in the saddle, cable cars through the notch, herds going up and meltwater coming down',
-  'The morning catch comes in to a fish auction, a ferry landing and a signal lighthouse between two old towns',
-  'A stranded pirate ship between palm islands, with a skull cave and buried treasure',
+  'It’s regatta day at the two summer camps. Watch for jumping fish between the racing canoes.',
+  'Follow the herds up the pass under the cable cars. At night, the northern lights sweep over the snow.',
+  'The morning catch is in. Ring the fish auction bell or climb the lighthouse to watch the boats come in.',
+  'Search the stranded ship and the palm islands for buried treasure. The macaws keep watch over Skull Cave.',
   'Crouch under the CANYON arch to ride the coaster, or explore the rainbow slides, carnival and haunted mansion',
   'The last train has brought the lanterns for tonight’s festival. Where’s the departure bell?',
-  'A gold-rush town astride a creek, with a saloon, a robbed bank, a mine and a hoard behind the waterfall',
+  'The bank’s been robbed. Check the saloon, follow the creek past the mine and look behind the waterfall.',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',

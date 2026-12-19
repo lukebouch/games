@@ -25,6 +25,14 @@ for (const [id, field, looks, also] of [
   }
 });
 
+test('winter trim leaves the fort walks, lamps and climbing routes unchanged', () => {
+  for (const id of ['castle-turret', 'castle-wall', 'castle-gate']) {
+    const snow = id === 'castle-wall' ? { trim: 'alpine' } : { winter: true };
+    assert.deepEqual(shape(id, snow), shape(id), id);
+    assert.deepEqual(world(id, snow).ladders, world(id).ladders, id);
+  }
+});
+
 /** The solid box with a bell's voice, and whether a ball flying level at its middle from 20 m off in each direction meets nothing else first. */
 function bell(id: string, set: Record<string, unknown> = {}) {
   const w = world(id, set), b = w.boxes.find(q => q.voice === 'bell');

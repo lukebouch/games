@@ -10,6 +10,8 @@ const waves = [
 ];
 export const SWELL = `uniform float time;
 float swell(vec2 p) {
+  // Bend crossing wave fronts so the low sun breaks up into little flecks.
+  p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
   return ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - time * ${speed})`).join(' + ')};
 }`;
 
@@ -57,7 +59,10 @@ export function pool(w: World, picture = false) {
     shallows[i] = 1 - open;
     const amplitude = n < neighbours ? 0 : open * (1 - 0.48 * channel[o + 2]);
     channel[o + 3] = amplitude;
-    if (picture) for (const [h, a, b] of waves) pos[i * 3 + 1] += amplitude * h * Math.sin(x * a + z * b);
+    if (picture) {
+      const u = x + .67 * Math.sin(z * .52 + x * .17), v = z + .67 * Math.sin(x * .43 - z * .21);
+      for (const [h, a, b] of waves) pos[i * 3 + 1] += amplitude * h * Math.sin(u * a + v * b);
+    }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx);
@@ -187,22 +192,50 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
   return out;
 }
 
-const MAX_RINGS = 12;
+const MAX_RINGS = 12, LIFETIME = 1.45, MAX_FISH = 3;
 export class Ripples {
   readonly count = { value: 0 };
   readonly rings = { value: new Float32Array(MAX_RINGS * 4) };
+  readonly fishShadows = { value: new Float32Array(MAX_FISH * 4) };
+  private wakes = 0;
+  private shadows = 0;
+  private put(x: number, z: number, age: number, strength: number) {
+    const a = this.rings.value, i = this.count.value++ * 4;
+    a[i] = x; a[i + 1] = z; a[i + 2] = age; a[i + 3] = strength;
+  }
+  // Scenery borrows unused slots just for this frame. The fish know the exact
+  // age of each wake, so a skipped frame never loses a splash or repeats one.
+  wake(x: number, z: number, age: number, strength: number) {
+    if (age < 0 || age > LIFETIME || this.count.value >= MAX_RINGS) return;
+    this.put(x, z, age, strength);
+    this.wakes++;
+  }
+  shadow(x: number, z: number, height: number, scale: number, alongZ: boolean) {
+    if (this.shadows >= MAX_FISH || scale <= 0) return;
+    const a = this.fishShadows.value, i = this.shadows++ * 4;
+    a[i] = x; a[i + 1] = z; a[i + 2] = alongZ ? -scale : scale; a[i + 3] = Math.max(0, height);
+  }
+  private clearWakes() {
+    this.count.value = Math.max(0, this.count.value - this.wakes);
+    if (this.shadows) this.fishShadows.value.fill(0);
+    this.wakes = this.shadows = 0;
+  }
+  clear() {
+    this.clearWakes();
+    this.count.value = 0;
+  }
   add(x: number, z: number, strength: number) {
-    const a = this.rings.value;
-    if (this.count.value === MAX_RINGS) a.copyWithin(0, 4);
-    else this.count.value++;
-    a.set([x, z, 0, strength], (this.count.value - 1) * 4);
+    this.clearWakes();
+    if (this.count.value === MAX_RINGS) { this.rings.value.copyWithin(0, 4); this.count.value--; }
+    this.put(x, z, 0, strength);
   }
   advance(dt: number) {
+    this.clearWakes();
     const a = this.rings.value;
     let n = 0;
     for (let i = 0; i < this.count.value * 4; i += 4) {
       a[i + 2] += dt;
-      if (a[i + 2] > 1.45) continue;
+      if (a[i + 2] > LIFETIME) continue;
       if (n !== i) a.copyWithin(n, i, i + 4);
       n += 4;
     }
@@ -219,10 +252,27 @@ uniform vec3 deep, shallow, skyColour;
 uniform bool ultra;
 uniform int ringCount;
 uniform vec4 rings[${MAX_RINGS}];
+uniform vec4 fishShadows[${MAX_FISH}];
 
 // Keep the pixels on the world grid as the camera and the water move.
 vec2 pixel(vec2 p) { return (floor(p * 6.0) + 0.5) / 6.0; }
 float bands(float x, float steps) { return floor(x * steps + 0.5) / steps; }
+
+// Carry a trace of the turquoise shallows across open water. The same colours
+// continue past the fence, where there is no swell or mirror.
+vec3 lagoon(float shore, float tone, float grazing, bool sunlit) {
+  vec3 base = mix(deep, shallow, sunlit ? 0.14 + 0.86 * shore : shore) * tone;
+  vec3 skyTint = mix(skyColour, vec3(0.78, 0.93, 1.0), 0.55);
+  return mix(base, skyTint, 0.045 + 0.55 * bands(grazing, 9.0));
+}
+
+// Keep the painted blue-green body of the water under bright sky reflections.
+// At night preserve the deeper mirror for the glow of the lanterns.
+vec3 mirrorWater(vec3 base, vec3 reflected, float grazing, float shore, bool sunlit) {
+  float fresnel = (sunlit ? 0.13 + 0.58 * grazing : 0.24 + 0.67 * grazing) * (1.0 - 0.8 * shore);
+  vec3 tint = sunlit ? vec3(0.55, 0.82, 0.88) : vec3(0.28, 0.52, 0.61);
+  return mix(base * tint, reflected * vec3(0.85, 0.97, 1.0), fresnel);
+}
 `;
 
 export const WATER_LIGHT = `
@@ -252,7 +302,7 @@ for (int i = 0; i < ringCount; i++) {
   vec2 delta = p - r.xy;
   if (dot(delta, delta) > (radius + 0.35) * (radius + 0.35)) continue;
   float d = length(delta) - radius + 0.035 * wave;
-  float fade = r.w * (1.0 - smoothstep(0.08, 1.45, r.z));
+  float fade = r.w * (1.0 - smoothstep(0.08, ${LIFETIME}, r.z));
   float edge = 1.0 - smoothstep(0.04, 0.16, abs(d));
   float wake = 1.0 - smoothstep(0.02, 0.12, abs(d + 0.36));
   foam += fade * (edge + 0.54 * wake) * (0.9 + 0.27 * wave);
@@ -267,13 +317,45 @@ vec3 eye = normalize(cameraPosition - vWater.xyz);
 float g1 = 1.0 - clamp(dot(eye, up), 0.0, 1.0);
 float g2 = g1 * g1;
 float grazing = g2 * g2;
-float sparkle = pow(clamp(dot(reflect(-eye, up), sun), 0.0, 1.0), 140.0);
 float band = sin(dot(p, vec2(0.29, -0.17)) - time * 0.4 + sin(0.48 * p.y));
-float tone = bands(0.83 + 0.09 * band + 0.105 * wave * fine, 9.0);
-vec3 base = mix(deep, shallow, shore) * tone;
-vec3 skyTint = mix(skyColour, vec3(0.78, 0.93, 1.0), 0.55);
-diffuseColor.rgb = mix(base, skyTint, 0.045 + 0.62 * bands(grazing, 9.0));
+float tone = bands(0.92 + 0.08 * band + 0.065 * wave * fine, 10.0);
+diffuseColor.rgb = lagoon(shore, tone, grazing, day);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.96, 1.0), bands(clamp(foam, 0.0, 1.0), 5.0) * fine);
+foam *= fine;
+`;
+
+/** Light on the water after the mirror. The direct term already knows about
+ * roofs, bridges and passing clouds, so the shaded parts stay quiet. */
+export const WATER_FINISH = `
+if (day && reflectedLight.directDiffuse.g > 0.001) {
+  float sunlit = min(1.0, reflectedLight.directDiffuse.g / max(0.04, diffuseColor.g));
+  float glint = smoothstep(0.977, 0.999, dot(reflect(-eye, up), sun));
+  float crest = smoothstep(0.65, 1.48, wave) * fine;
+  outgoingLight += vec3(1., 0.96, 0.78) * (sunlit * glint * (0.12 + 1.28 * crest));
+  if (fine > 0.0 && band > -0.69) {
+    // Two staggered grids make broad, six-sided pools of light. Bend the
+    // corners with the waves and let just a few of their edges catch the sun.
+    vec2 tile = p * vec2(0.72, 0.59) + 0.17 * sin(p.yx * 2.1 + time * vec2(0.8, -0.64));
+    vec2 span = vec2(1.0, 1.73205);
+    vec2 a = mod(tile, span) - 0.5 * span;
+    vec2 b = mod(tile + 0.5 * span, span) - 0.5 * span;
+    vec2 cell = abs(dot(a, a) < dot(b, b) ? a : b);
+    float lip = max(cell.x, dot(cell, vec2(0.5, 0.866025)));
+    float caustic = smoothstep(0.37, 0.49, lip) * smoothstep(-0.45, 0.85, band + 0.24 * bend);
+    outgoingLight += vec3(0.38, 0.96, 1.) * (sunlit * fine * caustic * (0.15 + 0.24 * shore));
+  }
+}
+// A soft pool directly under each airborne fish. Broaden and lighten it
+// towards the top of the arc. The sign of the scale picks the long axis.
+for (int i = 0; i < ${MAX_FISH}; i++) {
+  vec4 fish = fishShadows[i];
+  if (fish.z == 0.) break;
+  vec2 offset = vWater.xz - fish.xy + sun.xz * (0.18 * fish.w);
+  vec2 radius = (vec2(0.45, 0.19) + 0.15 * fish.w) * abs(fish.z);
+  vec2 local = (fish.z < 0. ? offset.yx : offset) / radius;
+  float shade = (1. - smoothstep(0., 1., dot(local, local))) * (0.42 - 0.18 * fish.w);
+  outgoingLight *= 1. - shade * vec3(1., 0.85, 0.68);
+}
 `;
 
 /** Lightweight water lighting for distant vista water and Low quality: skips derivatives, ripple loops, and fine foam. */
@@ -281,14 +363,11 @@ export const WATER_LIGHT_FAST = `
 vec2 p = pixel(vWater.xz);
 float shore = bands(smoothstep(0.0, 0.92, vWater.w), 5.0);
 float band = sin(dot(p, vec2(0.29, -0.17)) - time * 0.4);
-float tone = bands(0.85 + 0.09 * band, 7.0);
-vec3 base = mix(deep, shallow, shore) * tone;
+float tone = bands(0.92 + 0.08 * band, 10.0);
 vec3 eye = normalize(cameraPosition - vWater.xyz);
 float g1 = 1.0 - clamp(eye.y, 0.0, 1.0);
 float g2 = g1 * g1;
 float grazing = g2 * g2;
-float sparkle = 0.0;
 normal = viewMatrix[1].xyz;
-vec3 skyTint = mix(skyColour, vec3(0.78, 0.93, 1.0), 0.55);
-diffuseColor.rgb = mix(base, skyTint, 0.045 + 0.62 * bands(grazing, 7.0));
+diffuseColor.rgb = lagoon(shore, tone, grazing, day);
 `;

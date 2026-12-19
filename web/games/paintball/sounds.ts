@@ -220,6 +220,32 @@ function shaped(k: Kit, gains: [at: number, gain: number][], filter?: [type: Biq
 }
 const major = (k: Kit) => k.n(1) > k.n(0) * 1.22;
 
+/** Two soft downstrokes. Bring each up from silence so there's no sharp attack. */
+export const flutter: Sound = kit => {
+  for (const [delay, gain] of [[0, 1], [0.125, 0.72]]) {
+    const { t, out, hiss, noise, crunch } = shaped({ ...kit, t: kit.t + delay }, [[0.033, gain], [0.066, gain * 0.82], [0.15, 0]]);
+    hiss(crunch, t, 0.23, 0.44, out, ['bandpass', 1050, 280]);
+    hiss(noise, t, 0.2, 0.23, out, ['bandpass', 2800, 800]);
+  }
+};
+
+/** A spring opening, then three teeth on the escapement, slowing as it unwinds. */
+export const ratchet: Sound = ({ t, out, tone, hiss, noise }) => {
+  tone({ wave: 'sine', from: 330, to: 780, t, len: 0.125, vol: 0.08, out });
+  for (const [late, vol] of [[0, 0.11], [0.045, 0.085], [0.115, 0.057]]) {
+    tone({ wave: 'triangle', from: 1240, to: 640, t: t + late, len: 0.027, vol, out });
+    hiss(noise, t + late, 0.022, vol, out, ['bandpass', 2650, 1400]);
+  }
+};
+
+/** A small hollow clop as a block of citrus lands. */
+export const fruitTap: Sound = ({ t, out, tone, hiss, crunch }) => {
+  const f = between(330, 370);
+  tone({ wave: 'sine', from: f, to: f * 0.66, t, len: 0.083, vol: 0.16, out });
+  tone({ wave: 'sine', from: f * 2.27, to: f * 1.75, t, len: 0.045, vol: 0.062, out });
+  hiss(crunch, t, 0.04, 0.11, out, ['lowpass', 1550, 480]);
+};
+
 /** A cast bell: hum, strike note, tierce, quint and nominal, and above them the sharp partials that make it a bell and no chime. The strike note is the keynote and the tierce the key's own third. The long ones are pairs a hair apart, which beat. */
 export const bell: Sound = kit => {
   const { t, out, n, tone, hiss, noise } = level(kit, 0.2), f = n(6), third = major(kit) ? 1.26 : 1.189, hard = between(0.7, 1.1);

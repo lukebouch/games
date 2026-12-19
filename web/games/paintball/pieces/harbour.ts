@@ -1,6 +1,6 @@
 // A harbour: its basin of shallow water behind stone quays, jetties out into it, boats tied up along them, and the lighthouse.
 import { C, RUN, cut, door, win, type Axis, type Kit, type Rect } from '../kit.ts';
-import { IRON, both, word } from './parts.ts';
+import { GOLD, IRON, both, word } from './parts.ts';
 import { colour, num, piece, yes } from './piece.ts';
 
 const QUAY = '#a9a49a', BED = '#b9a77d', HULL = '#f4ecd6';
@@ -26,7 +26,7 @@ function lifeRing(k: Kit, ax: Axis, x: number, y: number, z: number, r = 0.34) {
 }
 /** Signal flags along a line from a to b, hanging below it. */
 function bunting(k: Kit, a: [number, number, number], b: [number, number, number], n: number) {
-  link(k, a, b, 0.03, 0.03, C.ink);
+  link(k, a, b, 0.044, 0.044, C.ink);
   for (let i = 1; i <= n; i++) {
     const t = i / (n + 1), p = a.map((q, j) => q + (b[j] - q) * t), along = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]);
     k.deco(along ? 0.36 : 0.04, 0.36, along ? 0.04 : 0.36, FLAGS[i % FLAGS.length], p[0], p[1] - 0.36, p[2], { breeze: 0.15 });
@@ -133,6 +133,80 @@ piece('Cover and props', 'ground', 'Lobster pots', {}, k => {
   k.deco(1.4, 0.1, 0.1, '#e8863c', 0.2, 0, 0.9);
 });
 
+const NAVY = '#143955', MARINE = '#15716e';
+
+/** Small fittings screwed to each face of the lighthouse. Deck and window
+ * openings stay clear, including the doors on the two long approaches. */
+function lightkeeper(k: Kit, size: number, floors: number, top: number, red: string) {
+  for (const sign of both) for (const axis of ['x', 'z'] as const) {
+    // Offsets are across the face, above the floor and out from the plaster.
+    const face = (w: number, h: number, d: number, c: string, x: number, y: number, out = 0, angle = 0) => {
+      const at = sign * (size / 2 + d / 2 + out);
+      if (axis === 'z') k.deco(w, h, d, c, x, y, at, { rz: angle });
+      else k.deco(d, h, w, c, at, y, x, { rx: -angle });
+    };
+    const door = axis === 'z';
+    for (const i of both) {
+      // Plinth and iron straps under the gallery.
+      face(2.9, .46, .13, NAVY, i * 2.35, 0);
+      face(2.9, .07, .16, GOLD, i * 2.35, .46);
+      for (const x of [1.94, 3.32]) {
+        face(.2, .54, .21, NAVY, i * x, top - .86);
+        face(.25, .2, .4, NAVY, i * x, top - .52);
+        face(.13, .13, .05, GOLD, i * x, top - .77, .21);
+      }
+    }
+    if (!door) {
+      face(1.8, .46, .13, NAVY, 0, 0);
+      face(1.8, .07, .16, GOLD, 0, .46);
+    } else {
+      for (const i of both) {
+        face(.18, 2.4, .16, NAVY, i * .95, 0);
+        lifeRing(k, axis, i * 2.18, 1.52, sign * 3.94, .47);
+      }
+      face(2.24, .13, .29, NAVY, 0, 2.31);
+      face(2.1, .07, .18, GOLD, 0, 2.44);
+    }
+    // Hinged shutters with inset panels. The clear middle is exactly one metre.
+    for (let j = +door; j < floors; j++) {
+      const y = 3 * j + 1.1;
+      for (const i of both) {
+        face(.45, 1.19, .11, NAVY, i * .78, y - .04);
+        face(.32, .93, .04, MARINE, i * .78, y + .09, .11);
+        for (const dy of [.14, .86]) face(.28, .075, .055, GOLD, i * .7, y + dy, .15);
+      }
+      face(1.36, .11, .19, NAVY, 0, y - .14);
+      face(1.22, .085, .2, GOLD, 0, y + 1.12);
+    }
+    // A steering wheel in relief, with a brass boss in the centre.
+    const y = top + .05;
+    face(1.82, 1.82, .12, NAVY, 0, y - .91, .26);
+    for (let j = 0; j < 8; j++) {
+      const a = j * Math.PI / 4, x = Math.cos(a), h = Math.sin(a);
+      face(.49, .095, .065, GOLD, .55 * x, y + .55 * h - .0475, .45, a + Math.PI / 2);
+      face(.78, .08, .07, CLOTH, .39 * x, y + .39 * h - .04, .38, a);
+      face(.16, .125, .08, GOLD, .72 * x, y + .72 * h - .0625, .45, a);
+    }
+    face(.34, .34, .12, red, 0, y - .17, .46, Math.PI / 4);
+    face(.18, .18, .09, GOLD, 0, y - .09, .58);
+  }
+
+  // The optic sits high on the signal mast, out of reach even from the
+  // lamp-room roof. The stepped glass catches the sun between the brass rings.
+  const y = top + 4.82;
+  k.deco(.83, 1.83, .83, NAVY, 0, top + 2.9, 0);
+  k.deco(1.28, .34, 1.28, NAVY, 0, top + 2.9, 0);
+  for (const h of [3.22, 4.15]) k.deco(1.09, .16, 1.09, GOLD, 0, top + h, 0);
+  for (const [h, width, c] of [[-.3, 1.4, NAVY], [-.16, 2.55, GOLD], [0, 3.1, NAVY], [1.85, 3.24, NAVY], [2, 3.6, GOLD], [2.15, 3.22, red], [2.36, 2.6, red], [2.57, 1.92, red], [2.78, .92, NAVY]] as const)
+    k.deco(width, .16 + (h >= 2.15 ? .055 : 0), width, c, 0, y + h, 0);
+  for (const i of both) for (const j of both) k.deco(.16, 1.69, .16, NAVY, 1.14 * i, y + .16, 1.14 * j);
+  k.deco(1.86, 1.69, 1.86, '#ffdc73', 0, y + .16, 0, { glow: true, emit: 'sweep' });
+  for (let j = 0; j < 5; j++) {
+    const width = 2.16 - .12 * Math.abs(j - 2);
+    k.deco(width, .235, width, j === 2 ? '#fffbe4' : '#fff0aa', 0, y + .28 + j * .305, 0, { glow: true });
+  }
+}
+
 /**
  * Four storeys of tower with stairs inside, and its lamp room on the roof. Doors north and south.
  * With `signal`, a cornice, a railed gallery round the lantern and a signal mast flying pennants: all decoration, clear of the roof's floor.
@@ -167,11 +241,12 @@ piece('Landmarks', 'ground', 'Lighthouse', { storeys: num(4, 2, 4, 1), walls: co
         if (Math.abs(j) < 3) k.deco(0.05, 0.6, 0.05, C.ink, i * g, top + 2.1, j * g / 3);
       }
     }
-    // The signal mast above the lantern, its yard, and pennants from each yardarm down to the parapet.
-    k.deco(0.14, 3.2, 0.14, IRON, 0, top + 3.6, 0);
-    k.deco(4.4, 0.1, 0.1, IRON, 0, top + 5.9, 0);
-    k.deco(0.9, 0.5, 0.04, FLAGS[0], 0.5, top + 6.3, 0, { breeze: 0.6 });
-    for (const i of [-1, 1]) for (const j of [-1, 1]) bunting(k, [i * 2.2, top + 5.9, 0], [i * (s / 2 - 0.1), top + 1.1, j * (s / 2 - 0.1)], 5);
+    lightkeeper(k, s, v.storeys, top, v.stripes);
+    k.deco(.14, 1.72, .14, NAVY, 0, top + 7.65, 0);
+    k.deco(5.2, .1, .1, NAVY, 0, top + 8.1, 0);
+    k.deco(1.25, .65, .055, FLAGS[0], .69, top + 8.57, 0, { breeze: .6 });
+    k.deco(.26, .26, .26, GOLD, 0, top + 9.28, 0);
+    for (const i of both) for (const j of both) bunting(k, [i * 2.6, top + 8.1, 0], [i * (s / 2 - .1), top + 1.1, j * (s / 2 - .1)], 6);
   }
 });
 
@@ -180,7 +255,8 @@ piece('Buildings', 'ground', 'Fish auction', { c: colour('#d4553a') }, (k, { c }
   const W = 12, D = 6, eave = 3.2, ridge = 5.6, xs = [-5.85, -1.6, 1.6, 5.85];
   // Wet stone underfoot, a drain down the aisle.
   k.deco(W, 0.04, D, '#c9c6bd', 0, 0, 0); k.deco(0.3, 0.02, D, '#8f9aa0', 0, 0.04, 0);
-  for (const x of xs) for (const i of both) k.off(0.26, eave, 0.26, TIMBER, x, 0, i * (D / 2 - 0.15));
+  const roost = k.boxes.length;
+  for (const x of xs) for (const i of both) k.off(0.26, eave, 0.26, TIMBER, x, 0, i * (D / 2 - 0.15), { roost });
   // Eave plates, ties and king posts, so each gable reads as a truss.
   for (const i of both) k.deco(W + 0.3, 0.26, 0.26, TIMBER, 0, eave - 0.26, i * (D / 2 - 0.15));
   for (const x of xs) { k.deco(0.2, 0.22, D, TIMBER, x, eave - 0.2, 0); k.deco(0.16, ridge - eave, 0.16, TIMBER, x, eave, 0); }
@@ -191,7 +267,7 @@ piece('Buildings', 'ground', 'Fish auction', { c: colour('#d4553a') }, (k, { c }
     k.deco((W + 0.6) / n, 0.1, l, cc, x, eave - 0.1 + rise / 2 - 0.05, i * run / 2, { rx: i * Math.atan2(rise, run) });
     k.deco((W + 0.6) / n * 0.7, 0.32, 0.04, cc, x, eave - 0.41, i * run, { breeze: 0.2 });
   }
-  k.deco(W + 0.8, 0.2, 0.3, TIMBER, 0, ridge, 0);
+  k.deco(W + 0.8, 0.2, 0.3, TIMBER, 0, ridge, 0, { emit: 'gulls', roost });
   for (const i of both) {
     // Open gables, with the fish over each end of the aisle and a weathervane fish on the ridge.
     fish(k, 'x', i * (W / 2 - 0.05), eave + 0.9, 0, 1.4, c, 0.08);
@@ -217,7 +293,7 @@ piece('Buildings', 'ground', 'Fish auction', { c: colour('#d4553a') }, (k, { c }
     for (const e of both) link(k, [i * 1.6, eave - 1.45, -2.2], [i * 1.6 + e * 0.22, eave - 1.66, -2.2], 0.025, 0.025, IRON);
   }
   // The auctioneer's bell on the post by the aisle.
-  k.deco(0.24, 0.26, 0.24, '#d9a441', 1.6, 2.2, 3.05); k.deco(0.06, 0.1, 0.06, C.ink, 1.6, 2.1, 3.05);
+  k.deco(0.24, 0.26, 0.24, '#d9a441', 1.6, 2.2, 3.05, { emit: 'auction', roost }); k.deco(0.06, 0.1, 0.06, C.ink, 1.6, 2.1, 3.05);
   for (const i of both) {
     k.deco(0.05, rise * (1 - 1.5 / run) + 0.1, 0.05, IRON, 0, eave - 0.2, i * 1.5);
     k.lamp(0, eave - 0.4, i * 1.5, 6);

@@ -21,19 +21,78 @@ function marquee(k: Kit, text: string, y: number, z: number, size: number, c: st
   }
 }
 
+/** The gate mascot wears the same propeller cap as the little duck hidden in
+ * the park. Both sides greet you, including on the walk back to the plaza. */
+function welcome(k: Kit, r: number, c: string) {
+  const yellow = '#ffcd3b', bill = '#ff7922', blue = '#2075c6', sea = '#1bb898';
+  for (const s of both) {
+    const x = s * r;
+    // The tops of the candy-striped pillars turn into little tent roofs.
+    k.deco(2.65, .28, 2.65, cream, x, 8.38, 0);
+    for (let i = 0; i < 4; i++) {
+      const width = 2.38 - .5 * i, y = 8.66 + .389 * i;
+      k.deco(width, .39, width, c, x, y, 0);
+      k.deco(width + .05, .384, width * .29, cream, x, y + .003, 0);
+      k.deco(width * .29, .384, width + .05, cream, x, y + .003, 0);
+    }
+    k.deco(.59, .28, .59, gold, x, 10.214, 0);
+    k.deco(.14, 2.41, .14, navy, x, 10.38, 0);
+    k.deco(.36, .37, .36, gold, x, 12.74, 0, glow);
+    k.deco(1.72, 1.2, .1, c, x + s * .88, 11.32, 0, { breeze: .43 });
+    for (const a of both) k.deco(.88, .38, .105, c, x + s * 2.15, a > 0 ? 12.14 : 11.32, 0, { breeze: .75 });
+    // A pair of gilded wings climbing in steps behind the mascot.
+    for (let i = 0; i < 3; i++) {
+      const length = 5.3 - i * .89, centre = s * (1.3 + length / 2);
+      k.deco(length, .365, .68, gold, centre, 7.68 + .352 * i, 0);
+      k.deco(length - .15, .14, .72, cream, centre, 7.816 + .352 * i, 0);
+    }
+  }
+  k.deco(3.74, .61, 2.47, c, 0, 7.64, 0);
+  for (const s of both) {
+    // The wing tips curl over the top edge, well above the lettering.
+    k.deco(1.27, .66, 2.15, yellow, s * 2.085, 7.73, 0);
+    for (const j of [-1, 0, 1]) k.deco(.328, j ? .44 : .54, 2.26, '#ffe16c', s * 2.09 + j * .386, j ? 7.54 : 7.44, 0);
+  }
+  // The head looks from side to side under a free-spinning propeller.
+  k.moving({ kind: 'rock', x: 0, y: 8.25, z: 0, yaw: 0, axis: 'up', swing: .17, rate: .72, lit: true }, () => {
+    k.deco(3.49, 2.33, 2.32, yellow, 0, 8.25, 0);
+    k.deco(1.99, .22, 3.65, '#de512b', 0, 8.41, 0);
+    k.deco(2.25, .438, 3.92, bill, 0, 8.62, 0);
+    for (const s of both) {
+      k.deco(.491, .616, 2.479, navy, s * .91, 9.344, 0);
+      k.deco(.17, .16, 2.511, cream, s * .91 - .09, 9.68, 0);
+      k.deco(.425, .23, 2.39, '#ff834f', s * 1.387, 9.118, 0);
+    }
+    k.deco(3.89, .332, 3.187, blue, 0, 10.58, 0);
+    for (const s of both) k.deco(1.643, .797, 2.128, s < 0 ? c : sea, .8215 * s, 10.912, 0);
+    k.deco(2.271, .41, 1.87, gold, 0, 11.709, 0);
+  });
+  k.deco(.33, .61, .33, navy, 0, 12.119, 0);
+  k.moving({ kind: 'carousel', x: 0, y: 12.69, z: 0, yaw: 0, bob: 0, lit: true }, () => {
+    k.deco(.64, .57, .64, c, 0, 12.414, 0);
+    for (const s of both) {
+      k.deco(2.146, .28, .796, s < 0 ? blue : bill, s * 1.364, 12.554, 0, { rx: .24 * s });
+      k.deco(.38, .29, .808, cream, s * 2.555, 12.55, 0, { rx: .24 * s });
+    }
+  });
+}
+
 piece('Landmarks', 'ground', 'Park arch', { sign: choice('ISLAND', 'ISLAND', 'CANYON', 'CARNIVAL', 'SPLASH', 'HOLLOW', 'ADVENTURE ISLAND'), c: colour(teal) }, (k, { sign, c }) => {
   const size = sign.length > 10 ? 0.33 : 0.4, r = size * 2 * sign.length;
   for (const s of both) {
     k.off(1.35, 7.8, 1.35, c, s * r, 0, 0);
     for (let j = 0; j < 5; j++) k.deco(1.55, 0.38, 1.55, cream, s * r, j * 1.1, 0);
     k.deco(1.8, 0.68, 1.8, gold, s * r, 7.8, 0);
-    k.deco(0.14, 3, 0.14, navy, s * r, 8.4, 0);
-    k.deco(2.45, 1.3, 0.1, c, s * (r + 1.25), 10, 0, { breeze: 0.57 });
+    if (sign !== 'ADVENTURE ISLAND') {
+      k.deco(0.14, 3, 0.14, navy, s * r, 8.4, 0);
+      k.deco(2.45, 1.3, 0.1, c, s * (r + 1.25), 10, 0, { breeze: 0.57 });
+    }
     k.bracket(s * r, 3.6, 0.675, 's');
   }
   k.deco(r * 2, 0.48, 1, gold, 0, 4.7, 0);
   // Both faces of the sign stand proud of the pillars, including the end letters.
   marquee(k, sign, 5.55, 0, size, c, 1.5);
+  if (sign === 'ADVENTURE ISLAND') welcome(k, r, c);
 });
 
 piece('Buildings', 'ground', 'Prize booth', { sign: choice('WIN', 'WIN', 'POP', 'ICE', 'GIFTS', 'CAFE', 'PLAY'), c: colour(cherry) }, (k, { sign, c }) => {

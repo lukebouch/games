@@ -57,6 +57,25 @@ test('overlapping rings keep the newest ripples and expire independently', () =>
   assert.equal(r.count.value, 0);
 });
 
+test('fish wakes borrow empty slots for a single frame, without displacing footsteps or paint', () => {
+  const r = new Ripples(), capacity = r.rings.value.length / 4;
+  for (let i = 0; i < capacity - 1; i++) r.add(i, 0, .25);
+  r.wake(-1, -1, -.1, .5);
+  r.wake(-1, -1, 1.5, .5);
+  assert.equal(r.count.value, capacity - 1);
+  r.wake(16, 4, .75, .5);
+  r.wake(24, 7, .5, .5);
+  assert.deepEqual([...r.rings.value.slice(-4)], [16, 4, .75, .5]);
+  r.advance(.25);
+  assert.equal(r.count.value, capacity - 1);
+  r.wake(16, 4, 1, .5);
+  r.add(99, 2, 1);
+  r.wake(24, 7, .75, .5);
+  assert.equal(r.count.value, capacity);
+  assert.deepEqual([...r.rings.value.slice(0, 4)], [0, 0, .25, .25]);
+  assert.deepEqual([...r.rings.value.slice(-4)], [99, 2, 0, 1]);
+});
+
 test('a dry tunnel under the water keeps its floor and walls, while the open bed beside it stays hidden', () => {
   // A shelf 3 m down, a trench 4 m down across it under a roof, and water over all of it.
   const k = new Kit({ name: 'Basin', w: 24, d: 24 });

@@ -137,6 +137,41 @@ piece('Landmarks', 'ground', 'Canyon coaster', {}, k => {
   ], true);
 });
 
+/** The smiling sun rocks on the axle while its rays turn with the wheel.
+ * A stepped outline keeps the face legible across the midway. */
+function sun(k: Kit, y: number) {
+  for (const side of [-1, 1]) {
+    const z = 5.988 * side;
+    for (const [w, h, d] of [[8.38, 3.72, .58], [7.34, 6.06, .604], [6.04, 7.35, .627], [3.65, 8.39, .649]]) {
+      k.deco(w, h, d, '#ffbe2d', 0, y - h / 2, z);
+    }
+    for (const s of [-1, 1]) {
+      k.deco(.918, 1.32, .24, navy, s * 1.54, y + .08, side * 6.276);
+      k.deco(.374, .398, .149, ivory, s * 1.54 - .108, y + .811, side * 6.404, glow);
+      k.deco(1.18, .594, .146, '#fe7349', s * 2.685, y - .953, side * 6.286);
+      k.deco(.479, .76, .22, navy, s * 1.187, y - 1.495, side * 6.284);
+    }
+    k.deco(2.38, .506, .26, navy, 0, y - 1.895, side * 6.286);
+  }
+}
+
+/** An enamel star on each car. A pair of ducks ride in opposite cabins,
+ * peering out through the windows without changing the clearance below. */
+function cabin(k: Kit, x: number, h: number, passengers: boolean) {
+  k.deco(3.72, .168, 3.56, ivory, x, h - 1.22, 0);
+  k.deco(3.68, .174, 3.538, navy, x, h - 3.8, 0);
+  k.deco(.577, .577, 3.587, ivory, x, h - 3.444, 0, { rz: Math.PI / 4 });
+  k.deco(.32, .32, 3.658, gold, x, h - 3.315, 0, { rz: Math.PI / 4, glow: true });
+  for (const s of [-1, 1]) {
+    k.deco(.732, .181, 3.739, ivory, x + 1.072 * s, h - 1.348, 0);
+    if (passengers) {
+      k.deco(.88, .76, 3.42, '#ffd742', x + .748 * s, h - 2.414, 0);
+      k.deco(.53, .163, 3.675, '#ff7723', x + .748 * s, h - 2.31, 0);
+      for (const a of [-1, 1]) k.deco(.133, .173, 3.571, navy, x + .748 * s + .232 * a, h - 2, 0);
+    }
+  }
+}
+
 piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
   const y = 33, r = 25, n = 16;
   for (const s of [-1, 1]) {
@@ -144,7 +179,8 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
     k.deco(6.3, 0.45, 13.3, gold, s * 12, 2.65, 0);
     for (const t of [-1, 1]) beam(k, [12 * s, 2, t * 5], [0, y, t * 4], 1.4, 1.6, cherry);
   }
-  k.deco(3, 3, 10, navy, 0, y - 1.5, 0);
+  k.deco(3, 3, 12, navy, 0, y - 1.5, 0);
+  k.moving({ kind: 'rock', x: 0, y, z: 0, yaw: 0, axis: 'across', swing: .116, rate: .82, lit: true }, () => sun(k, y));
   k.moving({ kind: 'ferris', x: 0, y, z: 0, yaw: 0, lit: true }, () => {
     const point = (i: number, radius: number, z: number): TrackPoint => [radius * Math.cos(i * tau / n), y + radius * Math.sin(i * tau / n), z];
     for (let i = 0; i < n; i++) {
@@ -165,8 +201,14 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
       }
     }
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 4; i++) k.deco(9, 3.7, 0.75, cherry, 0, y - 1.85, s * 5.1, { rz: i * Math.PI / 4 });
-      for (let i = 0; i < 4; i++) k.deco(6, 1.4, 0.4, gold, 0, y - 0.7, s * 5.6, { rz: i * Math.PI / 4, glow: true });
+      for (let i = 0; i < 4; i++) k.deco(9.64, 4.06, .78 + i * .028, cherry, 0, y - 2.03, s * 5.181, { rz: i * Math.PI / 4 });
+      for (let i = 0; i < n; i++) {
+        const z = 5.221 * s, span = i % 2 ? 6.51 : 7.45;
+        beam(k, point(i, 4.52, z), point(i, span - .65, z), .476, 1.39, gold);
+        beam(k, point(i, span - .724, z), point(i, span, z), .468, .742, '#ff8d27');
+        const [x, top] = point(i, 5.46, z);
+        k.deco(.478, .478, .196, ivory, x, top - .239, z + s * .27, glow);
+      }
     }
   });
   for (let i = 0; i < n; i++) {
@@ -178,6 +220,7 @@ piece('Landmarks', 'ground', 'Ferris wheel', {}, k => {
       for (const s of [-1, 1]) for (const t of [-1, 1]) k.deco(0.23, 1.42, 0.23, ivory, x + 1.65 * s, h - 2.5, 1.6 * t);
       k.deco(3.65, 1.35, 3.5, c, x, h - 3.8, 0);
       k.deco(3.72, 0.17, 3.58, gold, x, h - 2.73, 0, glow);
+      cabin(k, x, h, i % 8 === 0);
     });
   }
 });

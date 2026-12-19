@@ -1,5 +1,6 @@
 // Choosing a gun, as a mouse and keyboard player does.
-import { create, expect, painted, pick, settings, start, test, told, type Guest } from './kit.ts';
+import { MAP_NAMES } from '../games/paintball/rules.ts';
+import { create, expect, join, painted, pick, settings, start, test, told, type Guest } from './kit.ts';
 
 // Wait for the new lighting to draw. The fixture catches shader compiler errors, but
 // WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
@@ -18,12 +19,26 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await start(g);
   const menu = g.page.locator('.pb-menu');
   await expect(menu.getByRole('button', { name: /^Sniper:/ })).toBeVisible({ timeout: 30_000 });
+  await expect(menu.locator('h2')).toHaveText(MAP_NAMES[g.last!.view.map]);
+  await expect(g.page.locator('.pb-hud')).toBeHidden();
+  await expect(menu.locator('.pb-live')).toHaveText(/^(Starts in \d|Live · \d+:\d\d)$/);
+  // A narrow desktop window can leave an almost square field below the toolbar.
+  const original = g.page.viewportSize()!;
+  await g.page.setViewportSize({ width: 360, height: 432 });
+  await expect(menu.locator('.pb-guns button').last()).toBeInViewport({ ratio: .98 });
+  await expect(menu.locator('.go')).toBeInViewport({ ratio: .99 });
+  await g.page.setViewportSize(original);
+  await menu.getByRole('button', { name: 'Controls', exact: true }).click();
+  await expect(menu.getByText('Move', { exact: true })).toBeVisible();
+  await menu.getByRole('button', { name: 'Guns', exact: true }).click();
   await menu.getByRole('button', { name: /^Sniper:/ }).click();
   await expect(menu.getByRole('button', { name: /^Sniper:/ })).toHaveAttribute('aria-pressed', 'true');
   await told(g, () => g.last?.own.me?.gun === 1, 'the server gave them the Sniper');
 
   await menu.getByRole('button', { name: /to play$/ }).click();
   await expect(menu).toBeHidden();
+  await expect(g.page.locator('.pb-hud')).toBeVisible();
+  await checkFrame(g);
   // Still where they began, so the guns are a key away and not in the way.
   const cards = g.page.locator('.pb-pick');
   await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
@@ -33,9 +48,15 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await g.page.keyboard.press('Digit3');
   await told(g, () => g.last?.own.me?.gun === 2, 'the server gave them the Pistol');
   await expect(cards).toBeHidden();
+  // Only the first menu may move the camera. Escape opens the regular
+  // pause menu on browsers which do not support pointer lock.
+  if (await g.page.evaluate(() => !!document.pointerLockElement)) await g.page.evaluate(() => document.exitPointerLock());
+  else await g.page.keyboard.press('Escape');
+  await expect(menu.locator('h2')).toHaveText('Paintball');
+  await expect(g.page.locator('.pb-hud')).toBeVisible();
 });
 
-test('paintball elimination tells when the ring closes', async ({ visit }) => {
+test('Elimination returns to the live ring and explains a late join before play', async ({ visit }) => {
   const g = await visit('Host');
   await create(g);
   await pick(g, 'Paintball');
@@ -43,8 +64,23 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
   await g.page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption({ label: 'Elimination' });
   await start(g);
   await told(g, () => g.last?.view.ring && g.last.view.phase === 'play', 'the ring is sent', 60_000);
-  await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
+  // No safe base in Elimination. With no input, the title shot must still
+  // give way to the live field and the ring warnings as the shield runs out.
+  const menu = g.page.locator('.pb-menu');
+  await expect(menu.locator('h2')).toHaveText('Paintball', { timeout: 30_000 });
+  await expect(g.page.locator('.pb-hud')).toBeVisible();
+  await menu.getByRole('button', { name: /to play$/ }).click();
   await expect(g.page.getByText(/The ring closes in \d+:\d\d/)).toBeVisible();
+
+  const late = await visit('Guest');
+  await join(late, g.code);
+  await told(late, () => late.last?.own.out === 'late', 'the guest waits for the next round');
+  const watch = late.page.locator('.pb-menu');
+  await expect(watch.getByText('Watching · You’ll play in the next match')).toBeVisible({ timeout: 30_000 });
+  await watch.getByRole('button', { name: 'Click to watch' }).click();
+  await expect(watch).toBeHidden();
+  await expect(late.page.locator('.pb-big')).toHaveText('Watching');
+  await expect(late.page.locator('.pb-big')).toBeVisible();
 });
 
 test('High and Ultra share daylight, and battery saver overrides the saved lighting', async ({ visit }) => {
@@ -141,4 +177,23 @@ test('a post darkens a nearby wall without casting a halo on a distant one', asy
   const { contact, halo } = await page.evaluate<{ contact: number; halo: number }>('window.shading');
   expect(contact).toBeGreaterThan(2);
   expect(Math.abs(halo)).toBeLessThan(1);
+});
+
+test('Alpine Pass opens on the northern lights with reduced motion and returns to the field', async ({ visit }) => {
+  const g = await visit('Host', { viewport: { width: 800, height: 560 }, reducedMotion: 'reduce' });
+  await create(g);
+  await pick(g, 'Paintball');
+  await settings(g);
+  const next = g.page.getByRole('button', { name: 'Next map' });
+  for (let i = 0; i <= MAP_NAMES.indexOf('Alpine Pass'); i++) await next.click();
+  await expect(g.page.locator('#showcase h3')).toHaveText('Alpine Pass');
+  await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
+  await start(g);
+  const menu = g.page.locator('.pb-menu');
+  await expect(menu.getByText('Northern lights')).toBeVisible({ timeout: 30_000 });
+  await checkFrame(g);
+  await menu.getByRole('button', { name: /to play$/ }).click();
+  await expect(menu).toBeHidden();
+  await expect(g.page.locator('.pb-hud')).toBeVisible();
+  await checkFrame(g);
 });

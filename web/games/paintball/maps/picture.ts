@@ -1,8 +1,10 @@
 // A map drawn whole by day for its picture in the settings, from a page of its own that scripts/paintball-pictures.ts opens. Nothing in the game imports it.
 // Path traced where there is a graphics card: sunlight and sky followed through a few bounces, with real reflections on water. Without one, drawn as the game draws it.
-import { BufferAttribute, BufferGeometry, Color, DirectionalLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer, type Fog } from 'three';
-import { GradientEquirectTexture, WebGLPathTracer } from 'three-gpu-pathtracer';
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, PerspectiveCamera, Scene, ShaderMaterial, WebGLRenderer, type Fog } from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { GradientEquirectTexture, PhysicalCamera, ShapedAreaLight, WebGLPathTracer } from 'three-gpu-pathtracer';
 import { bake, type Baked } from '../bake.ts';
+import { HIGHLIGHTS } from '../exposure.ts';
 import { byDay } from '../night.ts';
 import { daylightUrl } from '../ultra.ts';
 import { Field } from '../scene.ts';
@@ -14,7 +16,7 @@ const FOV = 50;
 /** Samples of each pixel. Fewer is grainy, more is slow. */
 const SAMPLES = 256;
 /** Turned `yaw` from the south (as the game turns), `el` above level, and `near` times as far as keeps the whole map in sight. `cut` leaves out everything above that height, to see into a building. */
-export type Eye = { yaw: number; el: number; near: number; cut?: number };
+export type Eye = { yaw: number; el: number; near: number; focus?: [number, number, number]; cut?: number };
 /** The map with nothing above `y`, and what reaches above it cut off there. */
 const cutAt = (w: World, y: number): World => indexWorld({ ...w, boxes: w.boxes.filter(b => b.y0 < y).map(b => ({ ...b, y1: Math.min(b.y1, y) })), lamps: w.lamps.filter(l => l.y < y) });
 
@@ -25,9 +27,11 @@ function aim(cam: PerspectiveCamera, w: World, eye: Eye, W: number, H: number) {
   const dist = eye.near * (1.04 * Math.max(w.w / 2 / (t * W / H), (w.d / 2 * Math.sin(o) + 6 * Math.cos(o)) / t) + w.d / 4 * Math.cos(o));
   const c = Math.cos(eye.el);
   cam.far = 2400; cam.fov = FOV; cam.aspect = W / H; cam.rotation.order = 'YXZ';
-  cam.position.set(Math.sin(eye.yaw) * c * dist, Math.sin(eye.el) * dist, Math.cos(eye.yaw) * c * dist);
+  const [x, y, z] = eye.focus ?? [0, 0, 0];
+  cam.position.set(x + Math.sin(eye.yaw) * c * dist, y + Math.sin(eye.el) * dist, z + Math.cos(eye.yaw) * c * dist);
   cam.rotation.set(-eye.el, eye.yaw, 0);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  return dist;
 }
 
 const shown = (c: HTMLCanvasElement | null) => { for (const x of document.querySelectorAll('canvas')) x.style.display = x === c ? 'block' : 'none'; };
@@ -89,7 +93,7 @@ function split(b: Baked) {
   };
   return { rest: geometry(rest), glow: [...glow].map(([key, idx]) => ({ colour: new Color(...key.split(',').map(x => +x / 65535)), geometry: geometry(idx) })) };
 }
-const WATER = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.06, metalness: 0, ior: 1.33 });
+const WATER = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.135, metalness: 0, ior: 1.33 });
 function pools(w: World, b: ReturnType<typeof baked>) {
   const out: BufferGeometry[] = [];
   if (w.water.length) out.push(pool(w, true));
@@ -100,7 +104,8 @@ function pools(w: World, b: ReturnType<typeof baked>) {
     g.computeVertexNormals();
     out.push(g);
   }
-  const deep = new Color(w.palette.deep), shallow = new Color(w.palette.shallow), c = new Color();
+  // The same trace of turquoise in open water as the playable lagoon.
+  const shallow = new Color(w.palette.shallow), deep = new Color(w.palette.deep).lerp(shallow, .14), c = new Color();
   for (const g of out) {
     const shore = g.getAttribute('shallows'), col = new Float32Array(g.getAttribute('position').count * 4).fill(1);
     for (let i = 0; i < col.length / 4; i++) c.copy(deep).lerp(shallow, shore?.getX(i) ?? 0).toArray(col, i * 4);
@@ -119,7 +124,7 @@ function onCard() {
 async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
   if (!tracer) {
     const canvas = sheet(), gl = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }), pt = new WebGLPathTracer(gl);
-    gl.setPixelRatio(1);
+    gl.setPixelRatio(1); pt.renderToCanvas = false;
     pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1; pt.dynamicLowRes = false; pt.rasterizeScene = false;
     pt.bounces = 4; pt.filterGlossyFactor = 0.5; pt.tiles.set(2, 2);
     tracer = { gl, pt, canvas };
@@ -131,16 +136,24 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
     for (const g of glow) scene.add(new Mesh(g.geometry, new MeshStandardMaterial({ color: g.colour, emissive: g.colour, emissiveIntensity: 2 })));
   }
   for (const g of pools(w, b)) scene.add(new Mesh(g, WATER));
-  // As bright as the game's sun, and its sky as bright as the game's sky light: 3.7 and 1.95 over pi.
-  const sun = new DirectionalLight(p.sun, 3.7);
-  sun.position.set(...w.sun); scene.add(sun, sun.target);
+  // A distant disc, the angular size of the painted sun. Scale radiance
+  // by its solid angle so wider sunsets soften shadows without overexposure.
+  const distance = 4800, angle = .041 * (p.disc ?? 1), diameter = distance * angle * 2;
+  const sun = new ShapedAreaLight(p.sun, 3.7 / (Math.PI * angle * angle), diameter, diameter);
+  sun.isCircular = true;
+  sun.position.set(...w.sun).multiplyScalar(distance);
+  sun.lookAt(0, 0, 0);
+  scene.add(sun);
   const sky = new GradientEquirectTexture(), heavens = new GradientEquirectTexture();
   sky.topColor.set(p.hemiSky); sky.bottomColor.set(p.hemiGround); sky.exponent = 1.5; sky.update();
   heavens.topColor.set(p.sky); heavens.bottomColor.set(p.fog); heavens.exponent = 3; heavens.update();
   scene.environment = sky; scene.environmentIntensity = 1.95 / Math.PI;
   scene.background = heavens;
-  const cam = new PerspectiveCamera();
-  aim(cam, w, eye, innerWidth, innerHeight);
+  const cam = new PhysicalCamera();
+  cam.focusDistance = aim(cam, w, eye, innerWidth, innerHeight);
+  // The tracer measures aperture in millimetres. Keep the same scale
+  // illusion on the big valleys as on the tightly framed islands.
+  cam.bokehSize = cam.focusDistance * 21;
   gl.setSize(innerWidth, innerHeight, false);
   shown(canvas);
   pt.setScene(scene, cam);
@@ -150,7 +163,24 @@ async function traced(w: World, b: ReturnType<typeof baked>, eye: Eye) {
     // While its shaders compile no samples are taken, so this waits every time.
     if (Math.floor(pt.samples) % 8 === 0) await new Promise(requestAnimationFrame);
   }
-  pt.renderSample();
+  // Develop the HDR image only once, with the game's highlight curve.
+  const paper = new ShaderMaterial({
+    uniforms: { frame: { value: pt.target.texture } },
+    vertexShader: `varying vec2 coord;
+void main() { coord = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+    fragmentShader: `varying vec2 coord;
+uniform sampler2D frame;
+${HIGHLIGHTS}
+void main() {
+  vec2 d = coord - .5;
+  vec3 colour = texture2D(frame, coord).rgb;
+  gl_FragColor = vec4(highlights(colour * (1.13 - .47 * dot(d, d))), 1.);
+  #include <colorspace_fragment>
+}`,
+  });
+  const quad = new FullScreenQuad(paper);
+  quad.render(gl);
+  quad.dispose(); paper.dispose();
   for (const o of scene.children) if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== land && o.material !== WATER) o.material.dispose(); }
   land.dispose(); sky.dispose(); heavens.dispose();
 }

@@ -11,7 +11,7 @@ const wall = new Mesh(new PlaneGeometry(16, 8), new MeshBasicMaterial({ color: '
 const post = new Mesh(new PlaneGeometry(.5, 4), new MeshBasicMaterial({ color: '#222222' }));
 post.position.z = -2;
 scene.add(sun, wall, post);
-const shading = new ContactShading();
+const shading = new ContactShading(false);
 
 function brightness(z: number, visible: boolean) {
   post.visible = visible;

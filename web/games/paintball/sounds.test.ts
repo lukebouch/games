@@ -108,6 +108,20 @@ function inKey(sound: S.Sound, chord = [0, 3, 7]) {
 }
 const cents = (hz: number, of: number) => 1200 * Math.log2(hz / of), C5 = 440 * 2 ** (3 / 12), E5 = 440 * 2 ** (7 / 12);
 
+test('two wing strokes swell from silence, the spring clicks slow down and a fallen fruit only taps', () => {
+  const { swells, notes } = inKey(S.flutter);
+  assert.equal(notes.length, 0);
+  assert.equal(swells.length, 2);
+  assert.ok(swells.every(s => s[0] === 0 && s.at(-1) === 0));
+  assert.ok(Math.max(...swells[1]) < Math.max(...swells[0]));
+  const spring = tones(S.ratchet), teeth = spring.filter(n => n.wave === 'triangle');
+  assert.equal(teeth.length, 3);
+  assert.ok(teeth[2].t - teeth[1].t > teeth[1].t - teeth[0].t);
+  assert.ok(spring.every(n => n.t + n.len < .16 && n.vol < .12));
+  const tap = tones(S.fruitTap);
+  assert.ok(tap.length && tap.every(n => n.t === 0 && n.len < .1 && n.vol < .17 && n.to! < n.from));
+});
+
 test('the church bell is struck on the keynote, its third the key\'s own, and hums long after', () => {
   const minor = inKey(S.bell).notes, major = inKey(S.bell, [0, 4, 7]).notes, near = (notes: typeof minor, hz: number) => notes.some(n => Math.abs(cents(n.from, hz)) < 6);
   for (const hz of [220, 440, C5, E5, 880]) assert.ok(near(minor, hz), `${hz}`);

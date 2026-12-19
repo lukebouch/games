@@ -6,7 +6,8 @@ import { colour, num, piece } from './piece.ts';
 type Flags = NonNullable<Parameters<Kit['deco']>[7]>;
 /** The castle's livery, a gold duck on green: neither team's. */
 export const GREEN = '#2f6b46', GOLD = '#ffca29';
-const GILT = '#d9a01a', BILL = '#f0892a', INK = '#2d2a2e', STONE = '#e6d9bc', STONE2 = '#cdbd9b', TRIM = '#f6eedb', SLATE = '#4d6a78', SLATE2 = '#5f7f8e';
+export const JADE = '#116760', JADE_LIGHT = '#1d8876';
+const GILT = '#d9a01a', BILL = '#f0892a', INK = '#2d2a2e', STONE = '#e6d9bc', STONE2 = '#cdbd9b', TRIM = '#f6eedb';
 const IRON = '#55595f', OAK = '#8a5a36', BOARD = '#b98352', BRONZE = '#d9a441', VELVET = '#8e2f4f', FLAME = '#ff7a2b', BLAZE = '#ffc94a', FLOOR = '#c19a6b', CLOTH = '#f7f0de';
 const lit = { glow: true };
 
@@ -22,16 +23,16 @@ export function duck(k: Kit, x: number, y: number, z: number, s: number, out: Si
 }
 
 /** A swallow-tailed banner with the duck, `l` long, hung from a gold bar at y against a face that looks `out`. */
-export function banner(k: Kit, x: number, y: number, z: number, l: number, out: Side, c = GREEN) {
+export function banner(k: Kit, x: number, y: number, z: number, l: number, out: Side, c = GREEN, width = 1) {
   const [i, j] = OUT[out], sway = { breeze: 0.12 };
-  const put = (u: number, v: number, w: number, h: number, colour: string, lift: number, f: Flags = {}) => k.deco(i ? 0.05 : w, h, i ? w : 0.05, colour, x + j * u + i * lift, v, z - i * u + j * lift, f);
-  k.deco(i ? 0.14 : 1.5, 0.1, i ? 1.5 : 0.14, GOLD, x + i * 0.06, y - 0.1, z + j * 0.06);
+  const put = (u: number, v: number, w: number, h: number, colour: string, lift: number, f: Flags = {}) => k.deco(i ? 0.05 : w * width, h, i ? w * width : 0.05, colour, x + j * u * width + i * lift, v, z - i * u * width + j * lift, f);
+  k.deco(i ? 0.14 : 1.5 * width, 0.1, i ? 1.5 * width : 0.14, GOLD, x + i * 0.06, y - 0.1, z + j * 0.06);
   put(0, y - l + 0.35, 1.2, l - 0.45, c, 0.06, sway);
   for (const e of both) {
     put(e * 0.55, y - l + 0.35, 0.1, l - 0.45, GOLD, 0.075, sway);
     put(e * 0.33, y - l, 0.54, 0.36, c, 0.06, { breeze: 0.3 });
   }
-  duck(k, x, y - l / 2 - 0.3, z, 0.85, out, sway, 0.1);
+  duck(k, x, y - l / 2 - 0.3 * width, z, 0.85 * width, out, sway, 0.1);
 }
 
 /** A trestle table along x laid for the fair, with a bench each side: waist-high cover. Its food is only drawn. */
@@ -190,8 +191,9 @@ function half(k: Kit, s: number, walls: string) {
   // A slim turret on the other corner, roofed in slate.
   const tx = X(9.7), tz = X(6.7);
   k.off(3.4, WALK + 2, 3.4, walls, tx, 0, tz); k.deco(3.7, 0.35, 3.7, TRIM, tx, WALK + 1.65, tz);
-  k.off(4.2, 0.3, 4.2, SLATE, tx, WALK + 2, tz);
-  for (let n = 0; n < 7; n++) k.off(3.6 - n * 0.5, 0.7, 3.6 - n * 0.5, n % 2 ? SLATE2 : SLATE, tx, WALK + 2.3 + n * 0.7, tz);
+  k.off(4.2, 0.3, 4.2, JADE, tx, WALK + 2, tz);
+  k.deco(4.26, 0.16, 4.26, GOLD, tx, WALK + 1.96, tz);
+  for (let n = 0; n < 7; n++) k.off(3.6 - n * 0.5, 0.7, 3.6 - n * 0.5, n % 2 ? JADE_LIGHT : JADE, tx, WALK + 2.3 + n * 0.7, tz);
   k.deco(0.32, 0.32, 0.32, GOLD, tx, WALK + 7.2, tz); k.deco(0.08, 0.7, 0.08, GOLD, tx, WALK + 7.5, tz);
   for (const y of [2.2, 6.4, 9.6]) { k.deco(0.06, 1, 0.24, INK, X(11.42), y, tz); k.deco(0.24, 1, 0.06, INK, tx, y, X(8.42)); }
 
@@ -203,7 +205,7 @@ function half(k: Kit, s: number, walls: string) {
   for (const [ax, v, a, b, o] of tower) { B(ax, v, a, b, o, WALK - 0.12, 0.24, 0.12, TRIM); B(ax, v, a, b, o, CROWN - 0.3, 0.3, 0.2, TRIM); }
 
   // Banners, flower boxes under the hall's windows, ivy, and lanterns by the doors.
-  banner(k, 0, WALK - 0.75, X(-6), 3.6, S('n'));
+  banner(k, 0, WALK - 0.75, X(-6), 3.8, S('n'), JADE, 2.1);
   banner(k, X(7.4), CROWN - 0.4, X(-8.7), 3.4, S('n'));
   for (const at of [-7, -4.4, 4.4]) flowers(k, X(at), HALL + 0.72, X(-6), S('n'));
   for (const [u, h] of [[-7.9, 3.1], [-7.4, 2.2], [-6.9, 3.6], [-6.3, 1.4]] as const) k.deco(0.5, h, 0.12, h > 3 ? C.leaf : '#527346', X(u), 0, X(-6.06));
@@ -284,7 +286,23 @@ function kitchen(k: Kit, walls: string) {
   k.deco(3.6, 0.2, 0.2, OAK, -6, STOREY - 0.2, 2.7);
 }
 
-/** Above the lookout: an open belfry whose bell rings when paint lands on it, a steep slate roof, and a gilded duck turning in the wind. */
+// The same carved bird on the high weather vane and the little roofs over the wells.
+function carvedDuck(k: Kit, x: number, y: number, z: number, scale: number) {
+  const part = (w: number, h: number, d: number, c: string, u: number, v: number, side = 0, rz = 0) =>
+    k.deco(w * scale, h * scale, d * scale, c, x + u * scale, y + v * scale, z + side * scale, { rz });
+  part(1.72, 0.29, 1.06, GILT, -0.22, 0);
+  part(2.23, 0.94, 1.42, GOLD, -0.2, 0.24);
+  part(0.66, 0.48, 0.91, GOLD, -1.32, 0.8, 0, -0.45);
+  part(1.22, 1.17, 1.26, GOLD, 0.65, 1.1);
+  part(0.75, 0.31, 0.94, BILL, 1.56, 1.29);
+  for (const s of both) {
+    part(0.27, 0.28, 0.1, INK, 0.88, 1.77, 0.65 * s);
+    part(0.09, 0.09, 0.05, TRIM, 0.94, 1.91, 0.71 * s);
+    part(1.11, 0.51, 0.2, GILT, -0.39, 0.47, 0.76 * s, -0.18);
+  }
+}
+
+/** The bell above the lookout rings when hit. A gilded duck turns above its jade roof. */
 function belfry(k: Kit, walls: string) {
   const x = 9, z = -6, w = 5.4;
   k.off(w + 0.2, 0.4, w + 0.2, walls, x, CROWN, z);
@@ -298,15 +316,16 @@ function belfry(k: Kit, walls: string) {
   k.off(1.3, 1.1, 1.3, BRONZE, x, BELFRY - 2.1, z, { voice: 'bell' });
   k.deco(1.56, 0.2, 1.56, BRONZE, x, BELFRY - 2.18, z); k.deco(1.36, 0.1, 1.36, GILT, x, BELFRY - 1.6, z); k.deco(0.7, 0.2, 0.7, BRONZE, x, BELFRY - 1, z); k.deco(0.16, 0.3, 0.16, INK, x, BELFRY - 2.42, z);
   k.hang(x + 1.4, BELFRY - 0.8, z, 0.9);
-  k.off(w + 1, 0.35, w + 1, SLATE, x, BELFRY, z);
-  k.deco(w + 1.1, 0.12, w + 1.1, GOLD, x, BELFRY - 0.05, z);
-  for (let n = 0; n < 10; n++) k.off(5.6 - n * 0.55, 0.65, 5.6 - n * 0.55, n % 2 ? SLATE2 : SLATE, x, BELFRY + 0.35 + n * 0.65, z);
+  k.off(w + 1, 0.35, w + 1, JADE, x, BELFRY, z);
+  k.deco(w + 1.1, 0.18, w + 1.1, GOLD, x, BELFRY - 0.05, z);
+  for (let n = 0; n < 10; n++) k.off(5.6 - n * 0.55, 0.65, 5.6 - n * 0.55, n % 2 ? JADE_LIGHT : JADE, x, BELFRY + 0.35 + n * 0.65, z);
   const top = BELFRY + 6.85;
-  k.deco(0.5, 0.45, 0.5, GOLD, x, top, z); k.deco(0.08, 1.5, 0.08, IRON, x, top + 0.4, z);
-  k.deco(1.2, 0.05, 0.05, IRON, x, top + 0.9, z); k.deco(0.05, 0.05, 1.2, IRON, x, top + 0.9, z);
-  k.moving({ kind: 'rock', x, y: top + 1.9, z, yaw: 0, axis: 'up', swing: 0.7, rate: 0.23 }, () => {
-    duck(k, x - 0.1, top + 1.75, z, 1.2, 's', {}, 0);
-    k.deco(1.6, 0.06, 0.06, GILT, x - 0.2, top + 1.7, z); k.deco(0.06, 0.34, 0.22, GILT, x - 0.95, top + 1.55, z);
+  k.deco(0.8, 0.45, 0.8, GOLD, x, top, z); k.deco(0.21, 1.5, 0.21, IRON, x, top + 0.4, z);
+  k.deco(2, 0.13, 0.13, IRON, x, top + 0.9, z); k.deco(0.13, 0.13, 2, IRON, x, top + 0.9, z);
+  k.moving({ kind: 'rock', x, y: top + 1.8, z, yaw: 0, axis: 'up', swing: 0.71, rate: 0.46 }, () => {
+    carvedDuck(k, x, top + 1.85, z, 1);
+    k.deco(4.2, 0.16, 0.18, GILT, x - 0.15, top + 1.7, z);
+    k.deco(0.16, 0.51, 0.54, GILT, x - 2.18, top + 1.53, z);
   });
 }
 
@@ -354,7 +373,7 @@ piece('Landmarks', 'ground', 'Castle well', {}, k => {
   k.deco(0.06, 0.34, 0.06, IRON, 1.12, 1.6, 0); k.deco(0.06, 0.06, 0.24, IRON, 1.12, 1.56, 0.12);
   k.off(2.7, 0.18, 2, GREEN, 0, 2.6, 0); k.off(2.7, 0.2, 1.3, '#3d7f55', 0, 2.78, 0); k.off(2.7, 0.2, 0.6, GREEN, 0, 2.98, 0);
   for (const e of both) k.deco(2.8, 0.08, 0.08, GOLD, 0, 2.58, e * 1.02);
-  k.deco(0.18, 0.3, 0.18, GOLD, 0, 3.18, 0);
+  carvedDuck(k, 0, 3.18, 0, 0.24);
   k.moving({ kind: 'rock', x: 0, y: 1.8, z: 0, yaw: 0, axis: 'across', swing: 0.12, rate: 1.3 }, () => {
     k.deco(0.03, 0.6, 0.03, '#cbb98e', 0.25, 1.2, 0);
     k.deco(0.3, 0.28, 0.3, OAK, 0.25, 0.92, 0); k.deco(0.32, 0.05, 0.32, IRON, 0.25, 1.1, 0);

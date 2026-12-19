@@ -21,8 +21,10 @@ import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { Field, nextPaint } from './scene.ts';
 import { Flyer } from './flyer.ts';
+import { alreadyDrawn } from './splat.ts';
 import { Spray } from './spray.ts';
-import { pauseMenu, type Menu } from './menu.ts';
+import { arrival, safeToVisit, visitFor } from './arrival.ts';
+import { matchStatus, pauseMenu, type Menu } from './menu.ts';
 import { EYES, HOT, SCOPE, THERMAL } from './shading.ts';
 import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
@@ -102,7 +104,7 @@ const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
 const LYING = OUT_FOR - 0.3;
 type Seen = { time: number; v: K.View };
-type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
+type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; prediction?: K.Vec; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number; shX: number; shY: number; shZ: number; shGy: number; shD: number };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
@@ -157,6 +159,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
+  // Only the initial menu has an establishing shot. Once control has passed
+  // to the player, pausing or losing pointer lock never moves their camera.
+  let beforePlay = !spectating, visitTime = 0;
+  let introducing: ReturnType<typeof visitFor> | null = null;
   input.night = night;
   // In the settings dialog, under Paintball. Battery saver is there for every game.
   const toggle = (label: string, key: 'invert' | 'raw' | 'wheelUp', o: Partial<Option> = {}): Option => ({ kind: 'switch', label, get: () => input.prefs[key], set: on => input.set({ [key]: on }), ...o } as Option);
@@ -170,16 +176,38 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     toggle('Turn up and down over', 'invert'),
     toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
-    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. High adds bounced daylight, reflections and glossy paint. Ultra adds drifting clouds, sunbeams, rolling mist, windblown grass, wet paint and softer shadows, plus rain on Lantern Express at night.', locked: () => saving() && 'Battery saver uses low lighting',
+    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight, reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.', locked: () => saving() && 'Battery saver uses low lighting',
       get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
   function cover() {
     const on = playing() && !input.active && !input.picking, opened = on && menu.root.hidden, all = snap?.players ?? [], robots = all.filter(p => isRobot(p.id)).length;
     const mine = all.find(p => p.id === myId);
-    menu.show(on ? { device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
+    if (input.active || input.picking) beforePlay = false;
+    if (beforePlay && world && snap) {
+      const p = own.me;
+      const sheltered = exploring || !!p && !!baseAt(world, p.x, p.y, p.z);
+      if (!safeToVisit(snap.phase, own, sheltered)) beforePlay = false;
+    }
+    const visit = on && beforePlay && world ? visitFor(world.name, night) : null;
+    const refocus = !!introducing && !visit && on && menu.root.contains(document.activeElement);
+    if (!!introducing !== !!visit) {
+      menu.root.classList.toggle('pb-arrival', !!visit);
+      hud.root.hidden = !!visit;
+      spray.visible = !visit;
+      if (visit) { spray.clear(); field.ripples.clear(); if (night) field.shine([]); }
+      else {
+        field.cam.clearViewOffset();
+        canvas.style.removeProperty('--pb-shot-opacity');
+      }
+    }
+    introducing = visit;
+    menu.show(on ? { status: matchStatus(snap, own), watching: !!own.out,
+      arrival: visit ? { name: world!.name, mode: G.MODE_NAMES[settings.mode], light: visit.light } : null,
+      device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
       ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
-    if (opened) { input.stand(); if (device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }
+    if (opened) input.stand();
+    if ((opened || refocus) && device() !== 'touch') menu.root.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true });
     show(gear, !on && playing()); show(viewer, !on && playing());
     if (soundedSens !== input.prefs.sens && !on) hud.say(`Look speed ${input.prefs.sens.toFixed(1)}`, performance.now() / 1000);
     if (shownView !== input.prefs.view && !on) hud.say(VIEWS[input.prefs.view], performance.now() / 1000);
@@ -225,6 +253,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const route = audio.source(world!, { x, y, z }, loud, motion);
     if (route) effect(s, clock() - 0.2, route);
   }
+  // Respond to a visible little performance, never to a hidden paint hit.
+  field.hearScenery = (cue, x, y, z, loud) => {
+    if (introducing || !world || !field.inView(x, y, z, 0) || !sees(world, cam.x, cam.y, cam.z, x, y, z)) return false;
+    sound(S[cue], x, y, z, loud);
+    return true;
+  };
   const tell = (s: S.Sound, side = 0, loud = 1) => effect(s, clock() - 0.2, audio.local(side, loud));
   /** What the map sounds like of itself. What is at a place is mixed afresh as the listener moves, as it lasts a while. */
   let ambience: Ambience | null = null;
@@ -380,21 +414,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hud.wipe();
     if (!first) tell(S.back);
   }
-  function paint(p: K.Paint & { quiet?: 1 }, restored = false) {
+  function paint(p: K.Paint & { quiet?: 1 }, restored = false, prediction?: K.Vec) {
     if (painted.has(p.b)) return;
     painted.add(p.b);
     // Forget only the oldest, so a mark still on the walls is never drawn twice.
     if (painted.size > G.PAINT_KEPT * 2) painted.delete(painted.values().next().value!);
+    if (alreadyDrawn(prediction, p.at)) return;
     impact(p.b, p.at, p.n, paintColor(snap!.mode, p.c), restored, !!p.quiet);
   }
   /** Predicted and confirmed hits have the same effect. Water leaves no paint, even on a replay. */
   function impact(seed: number, at: K.Vec, n: K.Vec, c: string, restored: boolean, quiet = false) {
-    const surface = field.splat(seed, at, n, c, !restored);
+    // The view queue drains before the opening shot is chosen. Keep the
+    // marks on the walls, but never replay a flock taking off or fruit falling.
+    const live = !restored && !beforePlay && !replaying();
+    const surface = field.splat(seed, at, n, c, live);
     if (restored) return;
+    if (live && surface === undefined) field.startle(at, n);
     // By a clock that runs whether or not frames are drawn, so a hidden tab or a field not yet drawn still rings each time.
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
-    if (quiet) return;
+    if (quiet || !live) return;
     if (surface !== undefined) spray.splash(at[0], surface, at[2], 0.38);
     else { sound(S.splat, ...at, 0.8); spray.burst(at, n, c, 12); }
   }
@@ -410,9 +449,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'paint': {
         const i = balls.findIndex(b => b.b === e.b), b = balls[i];
         if (i >= 0) balls.splice(i, 1);
-        // Already drawn when our own copy got there, unless that was somewhere else.
-        if (b?.spent && Math.hypot(b.ball.x - e.at[0], b.ball.y - e.at[1], b.ball.z - e.at[2]) < 0.4) { painted.add(e.b); break; }
-        paint(e);
+        paint(e, false, b?.prediction);
         break;
       }
       case 'toss': sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
@@ -499,7 +536,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     b.spent = true;
     if (!restored && hit === 'gone' && b.ball.t > 0) spray.burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
     if (hit === 'gone' || hit.on !== null || !b.mine) return;
-    impact(b.b || b.seq * 7 + 3, [hit.x, hit.y, hit.z], [hit.nx, hit.ny, hit.nz], b.c, restored);
+    b.prediction = [hit.x, hit.y, hit.z];
+    impact(b.b || b.seq * 7 + 3, b.prediction, [hit.nx, hit.ny, hit.nz], b.c, restored);
   }
   const marks: P.Target[] = [];
   /** Where others are drawn. Only to guess whether our own ball hit the wall behind them. */
@@ -599,18 +637,33 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // Battery saver spares these, as it spares every other sound: it saves on drawing.
     ambience?.tick(dt, cam, night, field.clock, voice);
     const w = boxW || box.clientWidth, h = boxH || box.clientHeight;
-    field.updateFrustum(w, h);
-    if (night) darkness();
-    paintHands(now, dt);
-    const blur = blurAmount() / 100;
-    field.turnBlur.update(cam.yaw, cam.pitch, dt, ahead.me && !spectating && input.active && !zoom ? blur : 0);
-    paintThings(now, dt, blur);
-    const ring = snap.ring;
-    field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
-    field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime);
+    if (!w || !h) return;
+    if (introducing) {
+      // The simulation and listener stay at the spawn. The shot draws only
+      // scenery: no live players, shot traces, paint, flashlights or name tags.
+      const calm = still() || saving();
+      if (!calm) visitTime += Math.min(.1, dt);
+      const shot = arrival(field.cam, introducing, visitTime, w, h, calm);
+      canvas.style.setProperty('--pb-shot-opacity', shot.dip ? String(1 - shot.dip) : null);
+      if (night) field.look(EYES, true);
+      field.updateFrustum(w, h);
+      field.things.begin(); field.streaks.begin(); field.shades.begin(); field.ghosts.begin();
+      field.ring(null);
+      field.render(dt, false, w, h, coasterTime, false, shot.focus);
+    } else {
+      field.updateFrustum(w, h);
+      if (night) darkness();
+      paintHands(now, dt);
+      const blur = blurAmount() / 100;
+      field.turnBlur.update(cam.yaw, cam.pitch, dt, ahead.me && !spectating && input.active && !zoom ? blur : 0);
+      paintThings(now, dt, blur);
+      const ring = snap.ring;
+      field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
+      field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
+      overlay(now, w, h);
+    }
     if (field.lost) say('The graphics card stopped. Reload the page if this stays.'); else if (lostShown) say(null);
     lostShown = field.lost;
-    overlay(now, w, h);
   }
   let lostShown = false;
   /** Bells marked in the level, and whether one has already been found this match. */
@@ -676,7 +729,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
       if (Math.floor(before / Math.PI) !== Math.floor(d.stride / Math.PI)) {
-        if (q.f & K.WADING && q.f & K.GROUNDED && !still() && field.inView(nx, ny, nz, 2)) field.ripples.add(nx, nz, 0.24);
+        if (!introducing && q.f & K.WADING && q.f & K.GROUNDED && !still() && field.inView(nx, ny, nz, 2)) field.ripples.add(nx, nz, 0.24);
       }
       d.crouch += ((q.f & K.CROUCHED ? 1 : 0) - d.crouch) * Math.min(1, dt * 14);
       d.yaw = jump ? yaw : yaw + turn(to[3] - yaw) * f; d.pitch = mix(pitch, to[4], f);
@@ -1024,8 +1077,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     beams.length = 0;
     for (const p of snap!.players) {
       const d = bodies.get(p.id);
-      if (p.id === myId && ahead.me && !spectating) { for (const l of lampsIn(myShine() | K.gunBits(ahead.me.gun))) beams.push({ ...eye, ...l, mine: !outside() }); }
-      else if (d?.shown && d.out < 0) for (const l of lampsIn(d.f)) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, ...l, mine: false });
+      if (p.id === myId && ahead.me && !spectating) {
+        const mine = !outside(), hideGlare = !mine && input.prefs.view === FACING;
+        for (const l of lampsIn(myShine() | K.gunBits(ahead.me.gun))) beams.push({ ...eye, ...l, mine, hideGlare });
+      } else if (d?.shown && d.out < 0) for (const l of lampsIn(d.f)) beams.push({ x: d.x, y: d.y + mix(G.EYE, G.EYE_LOW, d.crouch), z: d.z, yaw: d.yaw, pitch: d.pitch, ...l, mine: false });
     }
     field.look(peers() ? THERMAL : scoped() ? SCOPE : EYES);
     field.shine(beams);

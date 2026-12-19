@@ -1,6 +1,7 @@
 // Alpine Pass buildings: chalets, the hospice, alp huts, barns and chapels.
 // A `look` changes only decoration: what is solid and what is lit is the same in every look, so the two villages play alike.
 import { cut, door, win, type Axis, type Kit, type Opening, type Rect } from '../kit.ts';
+import { edelweiss, FIR, GILT } from './summit.ts';
 import { both, word } from './parts.ts';
 import { choice, colour, num, piece } from './piece.ts';
 
@@ -186,6 +187,48 @@ piece('Buildings', 'ground', 'Chalet', {
   }
 });
 
+/** A gilt clock on the chapel. A game second advances the dial by a minute.
+ * At rest the hands show ten past ten, also in the settings picture. */
+function mountainClock(k: Kit, x: number) {
+  const y = 11.64;
+  disc(k, x, y, 1.755, 1.26, .15, LARCH2);
+  disc(k, x, y, 1.86, 1.16, .095, GILT);
+  disc(k, x, y, 1.94, 1.02, .086, '#fff2cc');
+  for (let j = 0; j < 12; j++) {
+    const a = j * Math.PI / 6, h = j % 3 ? .14 : .26;
+    k.deco(.09, h, .05, INK, x + Math.sin(a) * .84, y + Math.cos(a) * .84 - h / 2, 2, { rz: -a });
+  }
+  for (const [period, length, z, color] of [[720, .55, 2.08, INK], [60, .79, 2.17, GERANIUM]] as const) {
+    const a = 610 * Math.PI * 2 / period;
+    k.moving({ kind: 'clock', x, y, z, period, yaw: 0 }, () => {
+      k.deco(.12, length, .08, color, x + Math.sin(a) * length / 2, y + (Math.cos(a) - 1) * length / 2, z, { rz: -a });
+    });
+  }
+  k.deco(.28, .28, .24, BRASS, x, y - .14, 2.14, { rz: Math.PI / 4 });
+}
+
+/** Snow slips off the steep roof in sheets, leaving the eaves bare. */
+function cornice(k: Kit, trim: string) {
+  for (const s of both) {
+    // The tower rises through the east end of the ridge.
+    for (let i = 0; i < 5; i++) {
+      const y = 6.56 + i * .56, z = 2.85 - i * .56;
+      const left = i < 2 ? -7.9 + i * 1.1 : -8.46, right = i < 2 ? -2 + i * 3.2 : 3.93;
+      k.deco(right - left, .15, .69, SNOW, (left + right) / 2, y - .04, s * z);
+      if (i < 2) k.deco(5 - i, .12, .68, SNOW2, 5 + .45 * i, y - .03, s * z);
+    }
+    k.deco(16.86, .17, .22, LARCH2, 0, 5.88, s * 3.02);
+    k.deco(16.93, .09, .2, trim, 0, 6.05, s * 3.06);
+    for (const x of [-7.6, -5.2, -2.6, 0, 2.6, 5.2, 7.6]) k.deco(.24, .26, .77, LARCH2, x, 5.7, s * 2.8);
+    // Carved eaves above the little window on each gable end.
+    for (const j of both) k.deco(.13, .2, 3.69, LARCH2, s * 8.08, 7.26, j * 1.25, { rx: j * .8 });
+    k.deco(.12, 2.57, .23, LARCH2, s * 8.1, 6, 0);
+    k.deco(.17, .21, 4.91, LARCH2, s * 8.08, 5.9, 0);
+  }
+  k.deco(12.44, .19, .83, SNOW, -2.27, 9.46, 0);
+  k.deco(3.9, .1, .51, SNOW2, -5.7, 9.64, 0);
+}
+
 /** The old fort's hospice: two storeys of stone with a steep slate roof, its back to the fort wall on the north and an arcade of pillars along its front.
  * The ground floor is a refectory with two doors under the arcade and one at the west end. Over the east end rises a tower whose open top is 14 m up:
  * a belfry whose bell rings when paint hits it, high enough to be hit from the yard or from outside the wall; or, for the `refuge`, a drying loft under a chimney. */
@@ -206,6 +249,9 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   for (const x of [-5, 0, 5]) { k.deco(0.9, 1.2, 0.06, '#41526a', x, 4.3, -hz - 0.04); k.deco(1.1, 1.4, 0.04, PLASTER, x, 4.2, -hz - 0.02); }
   for (const e of both) { k.deco(0.06, 1.2, 0.9, '#41526a', e * (hx + 0.04), 4.3, 0); k.deco(0.04, 1.4, 1.1, PLASTER, e * (hx + 0.02), 4.2, 0); }
   gable(k, { ax: 'x', across: D + 1.2, y: 6, n: 6, rise: 0.56, top: 0.6, ends: [-hx - 0.4, hx + 0.4], walls: [-hx, hx], c: v.roof, face: v.walls });
+  cornice(k, v.trim);
+  for (const x of [-6.45, -3.9, 3.9, 6.45]) geraniums(k, x, 3.93, hz + .2, 1.54);
+  for (const x of [-7.59, -2.37, 2.37, 7.59]) k.deco(.17, 2.1, .17, LARCH2, x, 3.83, hz + .05);
   // The arcade: pillars to fight round, round-headed bays, and a lean-to roof.
   const P = [-7.7, -5.2, -2.6, 0, 2.6, 5.2, 7.7];
   for (const x of P) {
@@ -220,6 +266,13 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   k.deco(W - 0.2, 0.04, 1.6, STONE2, 0, 0.01, hz + 0.95);
   k.deco(W - 0.4, 0.04, 2.2, PLASTER, 0, 3.16, hz + 1.1);
   for (const e of both) k.hang(e * 6.45, 3.2, hz + 1.2, 0.55);
+  k.deco(W + .52, .14, .13, LARCH2, 0, 3.13, A + .35);
+  for (const x of P) {
+    k.deco(.69, .2, .69, v.trim, x, 2.24, A - .3);
+    k.deco(.71, .073, .71, GILT, x, 2.17, A - .3);
+    k.deco(.68, .12, .68, LARCH2, x, .3, A - .3);
+  }
+  for (const x of [-6.45, -3.9, -1.3, 1.3, 3.9, 6.45]) k.deco(.35, .35, .1, v.trim, x, 2.69, A, { rz: Math.PI / 4 });
   // Benches under the arcade and, inside, the long table, the hearth and lamps.
   for (const x of [-5.2, 0, 5.2]) { k.off(1.6, 0.45, 0.45, LARCH2, x, 0, hz + 0.25); k.deco(1.7, 0.07, 0.5, LARCH, x, 0.42, hz + 0.25); }
   // The table's bench on the north meets the wall, leaving no slot to be stuck in.
@@ -246,6 +299,21 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   for (const i of both) for (const j of both) k.off(0.5, T - F, 0.5, v.walls, tx + i * 1.45, F, j * 1.45);
   k.off(4.2, 0.3, 4.2, v.roof, tx, T, 0);
   for (let i = 0; i < 6; i++) k.off(3.6 - i * 0.6, 0.6, 3.6 - i * 0.6, v.roof, tx, T + 0.3 + i * 0.6, 0);
+  // Exposed timbers, painted rails and a few inches of snow on the cap.
+  for (const [y, h, c] of [[9.5, .18, LARCH2], [13.39, .35, v.trim], [13.74, .14, GILT], [13.88, .17, LARCH2], [17.14, .21, GILT]] as const) {
+    k.deco(3.92, h, 3.92, c, tx, y, 0);
+  }
+  for (const i of both) for (const j of both) {
+    k.deco(.29, 3.72, .29, LARCH2, tx + i * 1.65, 9.68, j * 1.65);
+    k.deco(.57, .28, .57, v.trim, tx + i * 1.45, 16.79, j * 1.45);
+  }
+  for (const s of both) {
+    k.deco(.11, 2.59, 1.63, v.trim, tx + 1.77 * s, 10.41, 0);
+    for (const y of [10.59, 12.67]) k.deco(.13, .11, 1.65, GILT, tx + s * 1.78, y, 0);
+    for (let j = 0; j < 4; j++) k.deco(.09 + j * .006, 1.18, .23, SNOW, tx + s * 1.84, 11.05, 0, { rx: j * Math.PI / 4 });
+    k.deco(.12, .4, .4, GILT, tx + s * 1.89, 11.44, 0);
+  }
+  for (let i = 2; i <= 5; i++) k.deco(3.79 - i * .6, .17, 3.79 - i * .6, SNOW, tx, T + .76 + i * .6, 0);
   // A timber across each pair of piers bears the crossbeam and its iron hanger.
   for (const e of both) k.deco(0.24, 0.2, 2.9, LARCH2, tx + e * 1.45, B + 0.72, 0);
   k.deco(3.2, 0.2, 0.24, LARCH2, tx, B + 0.92, 0);
@@ -257,7 +325,7 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
   if (chapel) {
     k.deco(1.06, 0.14, 1.06, '#a8842a', tx, B - 0.58, 0); k.deco(0.5, 0.18, 0.5, '#c9a13a', tx, B + 0.5, 0); k.deco(0.14, 0.24, 0.14, INK, tx, B - 0.8, 0);
     // A clock on the south face, and a cross on top.
-    disc(k, tx, 11.6, 1.73, 0.85, 0.06, PLASTER); k.deco(0.07, 0.6, 0.04, INK, tx, 11.6, 1.78); k.deco(0.45, 0.07, 0.04, INK, tx + 0.22, 11.57, 1.78);
+    mountainClock(k, tx);
     k.deco(0.14, 1.3, 0.14, '#c9a13a', tx, peak, 0); k.deco(0.7, 0.14, 0.14, '#c9a13a', tx, peak + 0.8, 0);
     for (const e of both) { k.deco(0.18, 0.6, 0.05, INK, tx + e * 0.6, 10.8, 1.72); k.deco(0.05, 0.6, 0.18, INK, tx + 1.72, 10.8, e * 0.6); }
   } else {
@@ -268,7 +336,10 @@ piece('Buildings', 'ground', 'Hospice', { look: choice('chapel', 'chapel', 'refu
       for (let i = 0; i < 4; i++) k.deco(0.4, 0.5 + i % 2 * 0.2, 0.04, [EDELWEISS, GERANIUM, '#3f63d8', EDELWEISS][i], tx - 1.05 + i * 0.7, B + 0.1 - i % 2 * 0.2, e * 1.35, { breeze: 0.5 });
     }
     k.deco(0.7, 2.4, 0.7, STONE, tx, peak - 1, 0); k.deco(0.9, 0.2, 0.9, STONE2, tx, peak + 1.4, 0); k.deco(0.5, 0.04, 0.5, INK, tx, peak + 1.6, 0, { emit: 'smoke' });
-    disc(k, tx, 11.6, 1.73, 0.6, 0.06, '#41526a'); k.deco(0.06, 1, 0.07, PLASTER, tx, 11.1, 1.77);
+    disc(k, tx, 11.6, 1.76, 1.25, .15, LARCH2);
+    disc(k, tx, 11.6, 1.86, 1.13, .09, GILT);
+    disc(k, tx, 11.6, 1.94, 1.01, .09, FIR);
+    edelweiss(k, tx, 11.6, 2.02, 1.64);
   }
 });
 

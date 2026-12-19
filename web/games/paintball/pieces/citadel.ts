@@ -1,7 +1,8 @@
 import { C, door, win, type Kit, type Rect } from '../kit.ts';
 import { piece } from './piece.ts';
 
-const STONE = '#c8c1b0', ASH = '#8c8990', TRIM = '#ebe0c6', GOLD = '#eab047', INDIGO = '#354780';
+const STONE = '#d4c6ad', ASH = '#847c83', TRIM = '#fff1d1', GOLD = '#ffbf37', INDIGO = '#29458a';
+const INK = '#192c54', VELVET = '#ae3454';
 const HALL = 4.3, GALLERY = 8.3, ROOF = 12.3;
 const floors = [0, HALL, GALLERY, ROOF];
 const well: Rect = [-5, -4, 5, 4];
@@ -30,13 +31,14 @@ function tower(k: Kit, x: number, z: number) {
   k.deco(5.6, 0.3, 5.6, TRIM, x, ROOF - 0.35, z);
   if (spire) {
     k.off(5.4, 0.45, 5.4, GOLD, x, ROOF, z);
-    for (let i = 0; i < 8; i++) k.off(6 - i * 0.75, 0.85, 6 - i * 0.75, i % 2 ? INDIGO : '#425999', x, ROOF + 0.45 + i * 0.85, z);
+    for (let i = 0; i < 8; i++) k.off(6 - i * 0.75, 0.85, 6 - i * 0.75, i % 2 ? INDIGO : '#385fb4', x, ROOF + 0.45 + i * 0.85, z);
     k.deco(0.45, 0.8, 0.45, GOLD, x, ROOF + 7.25, z);
+    k.deco(0.94, 0.34, 0.94, GOLD, x, ROOF + 7.25, z);
     k.flag(x, ROOF + 8.05, z, C.yellow);
   } else {
     for (const s of [-1, 1]) k.merlons('x', x, z + s * 2.3, 5, ROOF, STONE, [], 0.45, 1, 2);
     k.merlons('z', x + (east ? 2.3 : -2.3), z, 3.6, ROOF, STONE);
-    k.flag(x, ROOF, z, INDIGO);
+    k.flag(x, ROOF, z, '#354780');
   }
 }
 
@@ -57,17 +59,53 @@ function causeway(k: Kit, s: number) {
 }
 
 function throne(k: Kit, s: number) {
-  const velvet = '#9d3348';
+  // A velvet canopy against the back wall, tucked between the stair landings.
+  k.deco(3.24, 3.48, 0.1, INDIGO, 0, HALL + 0.1, s * 8.36);
+  k.deco(3.5, 0.2, 0.42, GOLD, 0, HALL + 3.43, s * 8.2);
+  for (const edge of [-1, 1]) {
+    k.deco(0.43, 3.36, 0.26, VELVET, edge * 1.46, HALL + 0.07, s * 8.21);
+    k.deco(0.47, 0.15, 0.3, GOLD, edge * 1.46, HALL + 1.12, s * 8.21);
+  }
   k.off(2, 0.65, 1.6, C.trunk, 0, HALL, s * 7.3);
-  k.off(1.6, 0.22, 1.4, velvet, 0, HALL + 0.65, s * 7.25);
+  k.off(1.6, 0.22, 1.4, VELVET, 0, HALL + 0.65, s * 7.25);
   k.off(2, 2.2, 0.3, GOLD, 0, HALL + 0.65, s * 8);
-  k.deco(1.65, 1.7, 0.12, velvet, 0, HALL + 0.85, s * 7.84);
+  k.deco(1.65, 1.7, 0.12, VELVET, 0, HALL + 0.85, s * 7.84);
   for (const a of [-1, 1]) {
     k.off(0.25, 0.6, 1.4, GOLD, a * 0.88, HALL + 0.65, s * 7.2);
     k.deco(0.25, 0.35, 0.25, GOLD, a * 0.87, HALL + 2.85, s * 8);
   }
   k.deco(0.5, 0.45, 0.3, GOLD, 0, HALL + 2.85, s * 8);
   k.deco(0.24, 0.24, 0.1, '#56d4ce', 0, HALL + 2.86, s * 7.83, { glow: true });
+}
+
+/** Opposite faces of one clock. One second advances the dial by a minute. */
+function royalClock(k: Kit, s: number) {
+  const y = 7, yaw = s > 0 ? 0 : Math.PI;
+  // The pendulum hangs in the recess between the gateway lintel and the dial.
+  k.deco(1.7, 2, 0.2, INK, 0, 3.75, s * 9.09);
+  k.deco(4, 0.23, 0.38, GOLD, 0, 3.52, s * 9.18);
+  for (const side of [-1, 1]) k.deco(0.13, 1.88, 0.26, GOLD, side * 0.85, 3.75, s * 9.12);
+  k.moving({ kind: 'rock', axis: 'across', x: 0, y: 5.46, z: s * 9.32, yaw, swing: 0.34, rate: 2.9 }, () => {
+    k.deco(0.12, 1.2, 0.1, GOLD, 0, 4.26, s * 9.32);
+    k.deco(0.48, 0.48, 0.15, GOLD, 0, 4.02, s * 9.32, { rz: Math.PI / 4 });
+    k.deco(0.18, 0.18, 0.08, TRIM, 0, 4.17, s * 9.42);
+  });
+  k.deco(2.8, 2.8, 0.23, GOLD, 0, y - 1.4, s * 9.11, { rz: Math.PI / 4 });
+  k.deco(3.34, 3.34, 0.26, INDIGO, 0, y - 1.67, s * 9.27);
+  k.deco(2.92, 2.92, 0.13, GOLD, 0, y - 1.46, s * 9.43);
+  k.deco(2.62, 2.62, 0.1, TRIM, 0, y - 1.31, s * 9.53);
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, w = i % 3 ? 0.12 : 0.19, h = i % 3 ? 0.2 : 0.32;
+    k.deco(w, h, 0.07, INK, Math.sin(a) * 1.08, y + Math.cos(a) * 1.08 - h / 2, s * 9.6, { rz: -a });
+  }
+  // Set both faces to 10:08 at rest, including in the static map pictures.
+  for (const [period, length, width, depth, c] of [[720, 0.7, 0.2, 9.67, INK], [60, 0.97, 0.12, 9.78, VELVET]] as const) {
+    const a = s * (10 * 60 + 8) * Math.PI * 2 / period, z = s * depth;
+    k.moving({ kind: 'clock', period, x: 0, y, z, yaw }, () => {
+      k.deco(width, length, 0.1, c, Math.sin(a) * length / 2, y + (Math.cos(a) - 1) * length / 2, z, { rz: -a });
+    });
+  }
+  k.deco(0.29, 0.29, 0.34, GOLD, 0, y - 0.145, s * 9.72, { rz: Math.PI / 4 });
 }
 
 /** A tabletop model of the fort in the corner room. */
@@ -128,11 +166,16 @@ piece('Walls and forts', 'ground', 'High citadel', {}, k => {
     if (i) k.railing([-5.25, -4.25, 5.25, 4.25], top, [], 0.8, i === 1 ? C.dark : STONE, 0.25);
   }
   for (const s of [-1, 1]) {
+    royalClock(k, s);
+    k.deco(22, 0.26, 0.15, INDIGO, 0, ROOF - 0.48, s * 9.06);
+    k.deco(22, 0.17, 0.18, GOLD, 0, ROOF - 0.22, s * 9.06);
     k.merlons('x', 0, s * 8.75, 22, ROOF, STONE, [], 0.5, 1.15, 2);
     k.merlons('z', s * 10.75, 0, 9.8, ROOF, STONE, [], 0.5, 1.15, 2);
     for (const x of [-9.9, -3, 3, 9.9]) {
       k.off(0.9, ROOF, 0.7, ASH, x, 0, s * 9.2);
       for (const y of [0, HALL, GALLERY, ROOF - 0.6]) k.off(1.15, 0.6, 1, TRIM, x, y, s * 9.2);
+      k.deco(1.01, 0.3, 0.85, INDIGO, x, 0.6, s * 9.2);
+      k.deco(1.04, 0.12, 0.87, GOLD, x, 0.9, s * 9.2);
     }
     for (const x of [-3, 3]) standard(k, x, s * 9.67, 5.9);
     for (const x of [-13.5, 13.5]) standard(k, x, s * 10.1, 7.25);

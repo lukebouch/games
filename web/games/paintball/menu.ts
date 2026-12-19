@@ -1,7 +1,11 @@
 // The menu over the game: the gun, settings, and the controls.
 import * as G from './rules.ts';
+import type { Own, View } from './protocol.ts';
+import { mmss } from '../../kit/format.ts';
+import { TICK } from '../../shared/protocol.ts';
 import { Guns } from './hud.ts';
-import { Button, h } from '../../kit/ui/parts.ts';
+import { useState } from 'preact/hooks';
+import { Button, h, type ComponentChild } from '../../kit/ui/parts.ts';
 import { forDevice, type Device } from '../../kit/input/device.ts';
 
 /** What does what, on each device. */
@@ -17,29 +21,68 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
+/** The server keeps playing behind both the first menu and a pause. */
+export function matchStatus(view: View | null, own: Own) {
+  if (!view || view.mode === G.EXPLORE || view.phase === 'over') return '';
+  if (view.phase === 'ready') return `Starts in ${Math.max(1, Math.ceil(view.left))}`;
+  if (own.out === 'late') return 'Watching · You’ll play in the next match';
+  if (own.out) return 'Out · Watching the match';
+  if (own.outside !== undefined) return 'Get inside the ring!';
+  if (own.stay !== undefined) return 'Leave the base!';
+  if (own.back !== undefined) return `Back in ${Math.max(1, Math.ceil(own.back * TICK))}`;
+  return view.overtime ? 'Overtime' : `Live · ${mmss(view.left)}`;
+}
+
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
 type Actions = { quick?: boolean; night: boolean; exploring: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
-export type Menu = { device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
-/** The menu over the game, as `mount` draws it. Look speed, lighting and the rest are in the settings dialog: see `options` in arena.ts. */
-export const pauseMenu = ({ quick, night, exploring, rank, play, choose, options }: Actions) => ({ device: d, waiting, people, robots, pick, c, team, ranks }: Menu) => [
-  h('header', null,
-    h('h2', null, 'Paintball'),
-    quick ? h('p', { class: 'pb-practice' }, `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`) :
-    exploring ? h('p', { class: 'pb-practice' }, 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.') : people === 1 && h('p', { class: 'pb-practice' }, robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone: look around and shoot anything.')),
-  h('div', { class: 'pb-cols' },
-    pick !== null && h('section', null, h('h3', null, 'Gun'), h(Guns, { on: pick, c, choose: g => choose(g) })),
-    h('section', null,
-      h('div', { class: 'pb-keys' },
-        h('h3', null, 'Controls'),
-        h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))))),
-    ranks && h('section', { class: 'pb-admin' },
-      h('h3', null, 'Admin · Ranks'),
-      ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
-        h('span', { style: { '--c': r.c } }, r.name),
-        G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))))),
-  h('footer', null,
-    h('span', null, pick !== null && G.GUNS[pick].name),
+export type Menu = { status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
+type Pages = { guns: ComponentChild; controls: ComponentChild; admin: ComponentChild; footer: ComponentChild };
+
+/** Keep the field in view while choosing a gun. Controls and ranks occupy
+ * the same space as the guns and stay accessible on a short screen. */
+function Playbook({ guns, controls, admin, footer }: Pages) {
+  const [page, select] = useState('Guns');
+  const pages = [['Guns', guns], ['Controls', controls], ['Ranks', admin]] as const;
+  const open = pages.find(([name, panel]) => panel && page === name) ?? pages[1];
+  return h('div', { class: 'pb-book' },
+    h('div', { class: 'pb-index', role: 'group', 'aria-label': 'Match menu' },
+      pages.map(([name, panel]) => panel && h('button', { key: name, type: 'button', 'aria-pressed': open[0] === name, onClick: () => select(name) }, name))),
+    h('div', { key: open[0], class: 'pb-page', tabIndex: open[0] === 'Controls' ? 0 : undefined }, open[1]), footer);
+}
+
+/** The first menu introduces the location. Pausing later keeps the player's own view. */
+export const pauseMenu = ({ quick, night, exploring, rank, play, choose, options }: Actions) => ({ status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
+  const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
+    : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
+    : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
+    : '';
+  const info = (quick || !watching) && note && h('p', { class: 'pb-practice' }, note);
+  const guns = pick !== null && h(Guns, { on: pick, c, choose });
+  const controls = h('div', { class: 'pb-keys' },
+    !arrival && h('h3', null, 'Controls'),
+    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
+  const admin = ranks && h('section', { class: 'pb-admin' },
+    h('h3', null, 'Admin · Ranks'),
+    ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
+      h('span', { style: { '--c': r.c } }, r.name),
+      G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))));
+  const action = watching ? 'watch' : 'play';
+  const footer = h('footer', null,
+    !arrival && h('span', null, pick !== null && G.GUNS[pick].name),
     h(Button, { cls: 'pb-options', act: options, children: 'Settings' }),
-    h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: 'Click to play', pad: 'Press A to play', touch: 'Tap to play' }, d) })),
-];
+    h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: `Click to ${action}`, pad: `Press A to ${action}`, touch: `Tap to ${action}` }, d) }));
+  if (arrival) return [
+    h('header', null,
+      h('div', { class: 'pb-time' }, h('b', null, arrival.mode), h('span', null, arrival.light), status && h('span', { class: 'pb-live' }, status)),
+      h('h2', null, arrival.name), info),
+    h(Playbook, { guns, controls, admin, footer }),
+  ];
+  return [
+    h('header', null, h('h2', null, 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info),
+    h('div', { class: 'pb-cols' },
+      guns && h('section', null, h('h3', null, 'Gun'), guns),
+      h('section', null, controls), admin),
+    footer,
+  ];
+};

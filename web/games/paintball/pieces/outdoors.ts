@@ -1,13 +1,17 @@
 import { C, type Side } from '../kit.ts';
 import { GOLD, K1, K2, K3, SEAM, barrel, butte } from './parts.ts';
 import { choice, colour, dabs, num, piece, points, yes } from './piece.ts';
+import { bridgeTrim } from './waterside.ts';
 
 /** Their top edge is at 0, 0, and they come down from it to the south. */
 piece('Getting about', 'ground', 'Stairs', { h: num(3, 0.5, 10), w: num(2, 1, 6), run: num(0.6, 0.5, 0.8, 0.05), c: colour(C.wood) }, (k, v) => { const n = Math.ceil(v.h / 0.5 - 0.01); k.stairs(0, 0, (n - 0.5) * v.run, v.w, n, 'n', v.c, v.h / n, v.run); });
 /** Stands at the edge of what it leads up to. */
 piece('Getting about', 'ground', 'Ladder', { h: num(3, 1, 10), c: colour(C.cream) }, (k, v) => k.ladder(0, 0, 0, v.h, 's', v.c));
 piece('Getting about', 'ground', 'Platform', { w: num(5, 1, 20), d: num(4, 1, 20), h: num(3, 0.5, 10), c: colour(C.wood), legs: yes() }, (k, v) => { k.box(v.w, 0.3, v.d, v.c, 0, v.h - 0.3, 0); if (v.legs) for (const i of [-1, 1]) for (const j of [-1, 1]) k.off(0.25, v.h - 0.3, 0.25, C.dark, i * (v.w / 2 - 0.2), 0, j * (v.d / 2 - 0.2)); });
-piece('Getting about', 'ground', 'Bridge', { l: num(8, 2, 30), w: num(2.4, 1.2, 6) }, (k, v) => k.bridge('x', 0, 0, 0, v.l, v.w), 3);
+piece('Getting about', 'ground', 'Bridge', { l: num(8, 2, 30), w: num(2.4, 1.2, 6), finish: choice('plain', 'plain', 'regatta', 'mill') }, (k, v) => {
+  k.bridge('x', 0, 0, 0, v.l, v.w);
+  if (v.finish !== 'plain') bridgeTrim(k, v.l, v.w, v.finish);
+}, 3);
 piece('Getting about', 'ground', 'Rope bridge', { l: num(9, 3, 30), w: num(1.4, 1, 3), sag: num(0.6, 0, 2) }, (k, v) => k.rope('x', 0, -v.l / 2, v.l / 2, 0, v.sag, v.w), 4.3);
 piece('Getting about', 'ground', 'Fallen log', { l: num(8, 3, 16) }, (k, v) => { k.box(v.l, 0.8, 1.2, C.trunk, 0, 0, 0); for (const i of [-0.35, 0, 0.3]) k.deco(0.3, 0.1, 1.3, C.dark, i * v.l, 0.75, 0); });
 piece('Getting about', 'ground', 'Plank', { l: num(2.4, 1, 8), w: num(1.2, 0.5, 3) }, (k, v) => k.box(v.l, 0.1, v.w, C.wood, 0, 0, 0));
@@ -28,7 +32,7 @@ piece('Landmarks', 'ground', 'Golden duck', { scarf: colour(C.red) }, (k, { scar
   k.off(0.52, 0.32, 0.64, gold, 0, 0, 0, { voice: 'quack' });
   k.deco(0.3, 0.15, 0.15, gold, 0, 0.22, -0.395);
   k.deco(0.42, 0.09, 0.42, scarf, 0, 0.32, 0.12);
-  k.deco(0.4, 0.36, 0.4, gold, 0, 0.41, 0.12);
+  k.deco(0.4, 0.36, 0.4, gold, 0, 0.41, 0.12, { emit: 'windup' });
   k.deco(0.29, 0.09, 0.18, bill, 0, 0.46, 0.41);
   for (const s of [-1, 1]) {
     k.deco(0.08, 0.2, 0.4, '#ffe473', s * 0.3, 0.08, -0.04);

@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material, type ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
 import { handFov } from './models.ts';
@@ -9,7 +9,10 @@ import { still } from '../../kit/canvas/motion.ts';
 import { Boxes } from '../../kit/three/boxes.ts';
 import { isLarge, type Box, type World } from './world.ts';
 import { report } from '../../shared/client/report.ts';
-import { animate, meteors, nightShow, Outdoors, sweepRadius } from './scenery.ts';
+import { animate, meteors, nightShow, Outdoors, type SceneryCue, sweepRadius, WILDLIFE } from './scenery.ts';
+import { auroraAt, illuminatePass } from './aurora.ts';
+import { lighthouse } from './lighthouse.ts';
+import { Neighbours } from './neighbours.ts';
 import { lighting } from './lighting.ts';
 import { Quality, type Level } from '../../kit/three/quality.ts';
 import { Ripples, waterPatches } from './water.ts';
@@ -23,12 +26,13 @@ import { Reflection, type WaterPlane } from './reflection.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { Surfaces } from './surfaces.ts';
+import { cloudBank, cloudNoise } from './weather.ts';
 import { markerFinish } from './marker-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
 /** By how much the field is lit: the sky all round, and the sun or moon. */
-const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35] } as const;
+const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35], postcard: [.38, .56] } as const;
 
 /** Yields long enough for the browser to paint, without stalling in a background tab. */
 export const nextPaint = () => new Promise<void>(resolve => {
@@ -80,6 +84,7 @@ export class Field {
   private request?: AbortController;
   private traced = false;
   private surfaces?: Surfaces;
+  private cloudShade?: DataTexture;
   private waterFast = water(this.time, this.ripples, this.bg, true);
   private land: Mesh[] = [];
   private landSolid: Mesh[] = [];
@@ -100,8 +105,10 @@ export class Field {
   private matVistaNearLow: Material | null = null;
   private matVistaFar: Material | null = null;
   private matVistaFarLow: Material | null = null;
+  hearScenery?: SceneryCue;
   private outdoors?: Outdoors;
-  private wildlife = new Boxes(256, lit(new MeshLambertMaterial()));
+  private neighbours?: Neighbours;
+  private wildlife = new Boxes(WILDLIFE, lit(new MeshLambertMaterial()));
   private smoke = new Boxes(64, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false })));
   private moving: Mover[] = [];
   private extras: (Mesh | Points)[] = [];
@@ -198,8 +205,6 @@ export class Field {
     const setting = this.lighting === 'Ultra' ? 'High' : this.lighting;
     const level: Level = saver ? 'Low' : setting === 'Auto' ? this.quality.start : setting;
     this.applyQuality(level, saver);
-    const postProcess = this.vision === EYES && (!!this.surfaces || this.traced);
-    if (postProcess) this.contactShading ??= new ContactShading(this.surfaces?.weather, this.surfaces?.lamps);
     if (check()) { this.clearWorld(); return; }
     onProgress?.(0.84);
     await nextPaint();
@@ -214,7 +219,11 @@ export class Field {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
     this.daylightFile = night ? undefined : daylightUrl(w);
-    this.outdoors = new Outdoors(w, b.wheels);
+    this.outdoors = new Outdoors(w, b.wheels, this.ripples);
+    if (!night && w.backdrop.land) {
+      this.neighbours = new Neighbours(w, this.frustum);
+      this.scene.add(this.neighbours.mesh);
+    }
     const p = w.palette;
     const span = Math.max(w.w, w.d);
     const gStep = Math.max(64, Math.ceil(span / 4));
@@ -226,10 +235,10 @@ export class Field {
       return { sun: w.sun, sunCol: [cSun.r, cSun.g, cSun.b], hemiSky: [cSky.r, cSky.g, cSky.b], hemiGround: [cGnd.r, cGnd.g, cGnd.b], bounce: true, shadows: true };
     })();
     const stuff = night
-      ? nightStaticMat({ shadows: true, doubleShadow: true, highLights: shows.length > 0 })
-      : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true });
+      ? nightStaticMat({ shadows: true, field: true, highLights: shows.length > 0 })
+      : dayStaticMat({ bounce: true, shadows: true, field: true });
     this.matMain = stuff;
-    this.matMainLow = night ? nightLowMat({ highLights: shows.length > 0 }) : dayLowMat({ hasDir: true });
+    this.matMainLow = night ? nightLowMat({ highLights: shows.length > 0 }) : dayLowMat({ hasDir: true, sky: this.bg });
     seen.drift.value = seen.glow.value = seen.detail.value = 0;
     seen.breeze.value = 1;
     seen.sunColour.value.set(p.sun);
@@ -241,13 +250,14 @@ export class Field {
     this.dayFogNear = w.backdrop.land ? 110 - mist * 24 : 60;
     this.dayFogFar = w.backdrop.land ? 1050 - mist * 260 : 190;
     this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : new Fog(p.fog, this.dayFogNear, this.dayFogFar);
+    seen.air.value = this.scene.fog.color;
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
     this.nearSun.color.set(p.sun); this.nearSky.color.set(p.hemiSky); this.nearSky.groundColor.set(p.hemiGround);
     // More open sky on the north side. Even two faces out of the sun read separately.
     for (const sky of [this.sky, this.nearSky]) sky.position.set(0, 1, night ? 0 : -0.55);
-    this.night = night; this.watching = watching;
+    this.night = night; this.watching = watching; this.polar = night && w.name === 'Alpine Pass';
     if (night) { for (const s of [this.sun, this.nearSun]) s.color.set(NIGHT.moon); for (const s of [this.sky, this.nearSky]) { s.color.set(NIGHT.high); s.groundColor.set(NIGHT.low); } this.beams = new Beams(this.gl, this.scene); }
-    seen.lamps.value = night ? 0.2 : 1;
+    seen.lamps.value = 1;
     this.look(EYES);
     const r = isLarge(w) ? Math.hypot(w.w, w.d) / 2 + 4 : Math.max(w.w, w.d) / 2 + 12, c = this.sun.shadow.camera;
     this.shadowR = r;
@@ -261,15 +271,17 @@ export class Field {
   private mountLand(solid: BufferGeometry[], near: BufferGeometry[], mid: BufferGeometry[], b: Shot, night: boolean, shows: Box[], gStep: number) {
     const stuff = this.matMain!;
     // Every map is split into compact frustum-culled patches sized to balance culling and low draw-call count.
+    // Read the finish and original edges from the fourth normal byte in the same GPU buffer.
+    for (const parts of [solid, near, mid]) for (const g of parts) g.setAttribute('surface', g.getAttribute('normal'));
     this.landSolid = solid.map(g => new Mesh(g, stuff));
     this.land = [...this.landSolid];
     if (b.ground && b.ground.mesh.idx.length) {
       const gt = this.groundUniforms = this.makeGround(b.ground);
       const gMat = night
-        ? nightStaticMat({ shadows: true, doubleShadow: true, ground: gt })
-        : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true, ground: gt });
+        ? nightStaticMat({ shadows: true, field: true, ground: gt })
+        : dayStaticMat({ bounce: true, shadows: true, field: true, ground: gt });
       this.matGround = gMat;
-      this.matGroundLow = night ? nightLowMat({ ground: gt }) : dayLowMat({ ground: gt });
+      this.matGroundLow = night ? nightLowMat({ ground: gt }) : dayLowMat({ ground: gt, sky: this.bg });
       for (const g of patches(b.ground.mesh, gStep, true)) {
         const m = new Mesh(g, gMat);
         this.landGround.push(m);
@@ -341,9 +353,13 @@ export class Field {
           this.moving.push({ mesh: m, pose: t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); } });
         } else if (way.kind === 'train' && way.track.coaster) {
           this.moving.push({ mesh: m, pose: (_, time) => pose(time), cast: inArena });
-        } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel') {
-          const r = sweepRadius(m, way), small = way.kind === 'rock' && r < 3.5;
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small });
+        } else if (shows.length && 'lit' in way && way.lit) {
+          // The park's illuminated rides ignore night fog. Frustum-cull their
+          // moving parts like the rim, so a distant wheel keeps its face.
+          this.moving.push({ mesh: m, pose, cast: inArena });
+        } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel' || way.kind === 'clock' || (way.kind === 'train' && way.track.miniature)) {
+          const r = sweepRadius(m, way), small = way.kind === 'train' || (way.kind === 'rock' && r < 3.5);
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small && way.kind !== 'clock' });
         } else {
           this.moving.push({ mesh: m, pose, cast: inArena });
         }
@@ -351,33 +367,49 @@ export class Field {
       }
     }
     const horizon = new Color(night ? '#192648' : p.fog);
-    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc));
+    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar));
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
     } else if (w.backdrop.land) {
-      const hi = this.clouds(horizon, 0, 34); hi.renderOrder = 2; this.extras.push(hi); this.cloudMeshes.push(hi);
-      // A thinner, translucent layer between the mountain slopes.
-      if (mist) { const lo = this.clouds(horizon, 34, Math.round(18 * mist)); lo.renderOrder = 2; this.extras.push(lo); this.cloudMeshes.push(lo); }
+      for (const low of [false, true]) {
+        const count = low ? Math.round(15 * mist) : 28;
+        if (!count) continue;
+        const m = cloudBank(seen.sun.value, horizon, w.backdrop.land.seed, count, low);
+        m.renderOrder = 2;
+        this.extras.push(m); this.cloudMeshes.push(m);
+        this.moving.push({ pose: t => { m.rotation.y = t * (low ? .0011 : .0018); m.updateMatrix(); } });
+      }
     }
     this.heavens.push(...this.distant);
     this.extras.push(...this.distant);
     if (w.lamps.length) this.extras.push(halos(w, night));
+    for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
+    if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
     this.appliedLevel = null;
     this.sunlight();
     this.clearPaint();
   }
+  private compileField(start: () => void) {
+    if (this.contactShading) this.contactShading.compileOffscreen(this.gl, start);
+    else start();
+  }
   private async warmShaders() {
     if (this.lost) return;
     const tasks: Promise<unknown>[] = [
-      this.gl.compileAsync(this.scene, this.cam),
       this.gl.compileAsync(this.near, this.nearCam),
       this.turnBlur.compileAsync(this.gl),
     ];
+    // Night scopes and thermal binoculars bypass the composite. Queue their
+    // canvas variant first so the ordinary view is ready for the opening frame.
+    if (this.night && this.contactShading) tasks.push(this.gl.compileAsync(this.scene, this.cam));
+    this.compileField(() => {
+      tasks.push(this.gl.compileAsync(this.scene, this.cam));
+      if (this.surfaces?.shadows) tasks.push(this.surfaces.shadows.compileAsync(this.gl, this.sun));
+    });
     if (this.contactShading) tasks.push(this.contactShading.compileAsync(this.gl));
-    if (this.surfaces?.shadows) tasks.push(this.surfaces.shadows.compileAsync(this.gl, this.sun));
     await Promise.all(tasks);
   }
   private fitShadowMap(level: Level) {
@@ -434,8 +466,8 @@ export class Field {
     const dayFar = dayWorld ? { ...dayWorld, bounce: false, shadows: false } : undefined;
     const nearMat: Material = night ? nightStaticMat({ shadows: true }) : dayStaticMat({ bounce: false, shadows: true });
     const farMat: Material = night ? nightStaticMat({ shadows: false }) : dayStaticMat({ bounce: false, shadows: false });
-    const nearLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: true });
-    const farLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: false });
+    const nearLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: true, sky: this.bg });
+    const farLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: false, sky: this.bg });
     let usedNear = false, usedFar = false;
     const midEnd = v.mid ?? v.parts.length;
     for (let i = 0; i < v.parts.length; i++) {
@@ -473,38 +505,18 @@ export class Field {
       this.extras.push(m);
     }
   }
-  private clouds(haze: Color, start: number, count: number) {
-    const low = start > 0, q = new Color(), white = new Color('#ffffff');
-    const rnd = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); }, pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const face = (pts: number[][], s: number, t: number) => { const n = pos.length / 3; for (const v of pts) { pos.push(...v); q.copy(haze).lerp(white, s).multiplyScalar(t).toArray(col, col.length); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-    for (let i = start; i < start + count; i++) {
-      const turn = i * 2.39996, r = low ? 310 + rnd(i) * 180 : 420 + rnd(i) * 700;
-      const x = Math.cos(turn) * r, z = Math.sin(turn) * r, y = low ? 44 + rnd(i + 50) * 50 : 150 + rnd(i + 50) * 150;
-      const k = 1 + rnd(i + 99) * 1.4, height = low ? k * 0.42 : k, s = low ? 0.52 : 0.9 - (r - 420) / 700 * 0.55;
-      for (const [w, h, d, dx, dy, dz] of [[52, 9, 30, 0, 0, 0], [30, 9, 22, 8, 9, 2], [26, 7, 20, -22, 3, 8], [14, 6, 12, 4, 18, 0], [24, 6, 18, 28, 2, -6]]) {
-        const x0 = x + (dx - w / 2) * k, x1 = x0 + w * k, y0 = y + dy * height, y1 = y0 + h * height, z0 = z + (dz - d / 2) * k, z1 = z0 + d * k;
-        face([[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]], s, 1); face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], s, 0.88);
-        face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], s, 0.98); face([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], s, 0.92);
-        face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], s, 0.94); face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], s, 1);
-      }
-    }
-    const cg = new BufferGeometry();
-    cg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); cg.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); cg.setIndex(idx);
-    const m = new Mesh(cg, new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: low, depthWrite: !low, opacity: low ? 0.46 : 1 }));
-    // Slowly turn the cloud banks at different speeds so the horizon never runs out.
-    this.moving.push({ pose: t => { m.rotation.y = t * (low ? 0.0011 : 0.0018); m.updateMatrix(); } });
-    return m;
-  }
   /** Goes with the camera, so the sky is never any nearer. */
   private distant: (Mesh | Points)[] = [];
   private country: Country | null = null;
   /** The sun's shadows are drawn once. */
   private sunlight() { this.sun.shadow.needsUpdate = true; this.gl.shadowMap.needsUpdate = true; }
+  private polar = false; private postcard = false;
   private night = false; private watching = false; private vision: Vision = EYES;
   /** Stars, at the same places every night. */
   private stars() {
     const at: number[] = [];
-    for (let i = 0; i < 260; i++) {
+    const count = this.polar ? 1360 : 450;
+    for (let i = 0; i < count; i++) {
       const a = i * 2.39996, y = 0.06 + (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.92, r = Math.sqrt(1 - y * y);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       // Leave a gap for the moon.
@@ -512,21 +524,58 @@ export class Field {
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
-    return new Points(g, new PointsMaterial({ color: '#8f9bb8', size: 2, sizeAttenuation: false, fog: false }));
+    // A few bright guiding stars, many quiet pinpricks. Use the shared
+    // clock so the sky rests along with the world in reduced motion.
+    const stars = new Points(g, new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+      uniforms: { time: seen.drift },
+      vertexShader: `
+uniform float time;
+varying vec3 tint;
+void main() {
+  float key = fract(dot(position, vec3(.00251, .00473, .00811)));
+  float sparkle = .86 + .14 * sin(time * (1. + key) + position.x);
+  float warmth = fract(key * 123.7);
+  tint = mix(vec3(.53, .66, 1.), vec3(1., .86, .64), warmth);
+  tint *= (.047 + .73 * pow(key, 5.)) * sparkle;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  gl_PointSize = 1. + step(.82, key) + step(.981, key);
+}`,
+      fragmentShader: `
+varying vec3 tint;
+void main() {
+  vec2 d = gl_PointCoord - .5;
+  gl_FragColor = vec4(tint * exp(-8. * dot(d, d)), .86);
+  #include <colorspace_fragment>
+}`,
+    }));
+    stars.renderOrder = 3;
+    return stars;
   }
   /** Changes what it is looked at with. By day it is always bare eyes. */
-  look(v: Vision) {
+  look(v: Vision, postcard = false) {
+    this.postcard = postcard;
     this.vision = v = this.night ? v : EYES;
     seen.vision.value = v;
-    const [sky, sun] = LIT[!this.night ? 'day' : v === SCOPE ? 'scope' : this.watching ? 'watching' : 'night'];
+    const [sky, sun] = LIT[!this.night ? 'day' : v === SCOPE ? 'scope' : postcard ? 'postcard' : this.watching ? 'watching' : 'night'];
     this.sky.intensity = sky; this.sun.intensity = sun;
     if (this.night) {
+      // Expose the night establishing shot for the distant scenery. Revert
+      // to the short range of bare eyes before any live entities are shown.
+      seen.lamps.value = postcard ? .52 : .2;
+      if (this.polar && v !== EYES) {
+        this.sun.color.set(NIGHT.moon);
+        this.sky.color.set(NIGHT.high); this.sky.groundColor.set(NIGHT.low);
+      }
       this.bg.set(v === SCOPE ? '#03240c' : v === THERMAL ? '#07090b' : NIGHT.sky);
       this.gl.setClearColor(this.bg);
-      (this.scene.fog as Fog).color.set(v === SCOPE ? '#1c2c22' : NIGHT.sky);
+      (this.scene.fog as Fog).color.set(v === SCOPE ? '#1c2c22' : postcard ? '#202c51' : '#131e36');
     }
     // Bare eyes see little further than a bright light reaches. The scope and the binoculars see through the dark, and whoever is watching sees more.
-    if (this.night) { const f = this.scene.fog as Fog, short = v === EYES && !this.watching; f.near = short ? 12 : 25; f.far = short ? 65 : 130; }
+    if (this.night) {
+      const f = this.scene.fog as Fog, short = v === EYES && !this.watching;
+      f.near = postcard ? 28 : short ? 12 : 25; f.far = postcard ? 185 : short ? 65 : 130;
+    }
     for (const m of this.heavens) m.visible = v === EYES || v === SCOPE && m instanceof Points;
     if (!this.night || v !== EYES) for (const m of this.fogCull) m.visible = true;
   }
@@ -565,6 +614,7 @@ export class Field {
     this.request?.abort(); this.request = undefined;
     this.traced = seen.ultra.value = this.paint.wet.value = false;
     seen.weatherMap.value = null;
+    this.cloudShade?.dispose(); this.cloudShade = undefined;
     this.surfaces?.dispose(); this.surfaces = undefined;
     this.contactShading?.dispose(); this.contactShading = undefined;
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
@@ -584,6 +634,7 @@ export class Field {
     this.daylight?.dispose(); this.daylight = undefined; this.groundUniforms = undefined;
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
+    this.neighbours?.dispose(); this.neighbours = undefined;
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
     this.waterMeshes = []; this.vistaNear = []; this.vistaMid = []; this.vistaFar = []; this.vistaTrees = []; this.cloudMeshes = [];
     this.matMain = this.matMainLow = this.matGround = this.matGroundLow = null;
@@ -591,9 +642,15 @@ export class Field {
     this.extras = []; this.distant = []; this.country = null;
     this.appliedLevel = null;
   }
-  clearPaint() { this.paint.clear(); this.ripples.count.value = 0; }
+  clearPaint() { this.paint.clear(); this.ripples.clear(); }
   /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
   sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }
+  /** Only new impacts disturb the scenery. Loading an old wall of paint leaves it at rest. */
+  startle(at: readonly number[], n: readonly number[]) {
+    if (this.quality.level === 'Low' || still() || saving()) return;
+    const eye = this.cam.position;
+    if ((eye.x - at[0]) ** 2 + (eye.y - at[1]) ** 2 + (eye.z - at[2]) ** 2 < 86 ** 2) this.outdoors?.startle(at, n, seen.drift.value);
+  }
   private tmp = new Float32Array(4);
   /** Leaves paint on solid surfaces. Returns the waterline instead where there should be spray. */
   splat(seed: number, at: readonly number[], n: readonly number[], c: string, fresh = true, fleck = 0) {
@@ -628,12 +685,15 @@ export class Field {
     if (request.signal.aborted) { data.dispose(); return; }
     // Pre-compile the traced shaders asynchronously before swapping them onto the live field.
     if (this.surfaces) {
-      this.surfaces.apply(data.solid, [...this.landSolid, ...this.detailNear, ...this.detailMid]);
-      this.surfaces.apply(data.floor, this.landGround);
+      this.surfaces.apply(data.solid);
+      this.surfaces.apply(data.floor);
     }
     if (!this.lost && this.landSolid.length) {
-      const probes: Promise<unknown>[] = [this.gl.compileAsync(new Mesh(this.landSolid[0].geometry, data.solid), this.cam, this.scene)];
-      if (this.landGround.length) probes.push(this.gl.compileAsync(new Mesh(this.landGround[0].geometry, data.floor), this.cam, this.scene));
+      const probes: Promise<unknown>[] = [];
+      this.compileField(() => {
+        probes.push(this.gl.compileAsync(new Mesh(this.landSolid[0].geometry, data.solid), this.cam, this.scene));
+        if (this.landGround.length) probes.push(this.gl.compileAsync(new Mesh(this.landGround[0].geometry, data.floor), this.cam, this.scene));
+      });
       await Promise.all(probes);
     }
     if (request.signal.aborted) data.dispose();
@@ -648,7 +708,8 @@ export class Field {
     }
     const traced = wanted && !!this.daylight;
     if (this.appliedLevel === level && this.traced === traced && !!this.surfaces === ultra) return;
-    if (!!this.surfaces !== ultra || this.traced && !traced) {
+    const low = level === 'Low' || saver;
+    if (low || !!this.surfaces !== ultra || this.traced && !traced) {
       this.contactShading?.dispose(); this.contactShading = undefined;
       if (!traced && !ultra) for (const plane of this.waterPlanes) plane.reflection.dispose();
     }
@@ -659,22 +720,24 @@ export class Field {
     } else if (!ultra && this.surfaces) {
       this.surfaces.dispose(); this.surfaces = undefined;
     }
-    seen.weatherMap.value = this.surfaces?.weather.uniforms.weatherMap.value ?? null;
+    // The lightweight composite also runs on Auto. Only traced/Ultra draw reflections.
+    if (!low) this.contactShading ??= new ContactShading(this.night, this.surfaces?.weather, this.surfaces?.lamps);
     this.appliedLevel = level;
-    const low = level === 'Low' || saver;
+    const skyNoise = this.polar || !this.night && !low;
+    seen.weatherMap.value = this.surfaces?.weather.uniforms.weatherMap.value ?? (skyNoise ? this.cloudShade ??= cloudNoise() : null);
     seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : ultra ? 3 : 2;
     seen.breeze.value = low ? 0 : 1;
     if (!low) this.fitShadowMap(level);
     const mMain = traced ? this.daylight!.solid : low && this.matMainLow ? this.matMainLow : this.matMain;
     if (mMain) {
-      this.surfaces?.apply(mMain, [...this.landSolid, ...this.detailNear, ...this.detailMid]);
+      this.surfaces?.apply(mMain);
       for (const m of this.landSolid) { m.material = mMain; m.receiveShadow = !low; }
       for (const m of this.detailNear) { m.material = mMain; m.receiveShadow = !low; }
       for (const m of this.detailMid) { m.material = mMain; m.receiveShadow = !low; }
     }
     const mGround = traced ? this.daylight!.floor : low && this.matGroundLow ? this.matGroundLow : this.matGround;
     if (mGround) {
-      this.surfaces?.apply(mGround, this.landGround);
+      this.surfaces?.apply(mGround);
       for (const m of this.landGround) { m.material = mGround; m.receiveShadow = !low; }
     }
     const mVN = low && this.matVistaNearLow ? this.matVistaNearLow : this.matVistaNear;
@@ -698,7 +761,7 @@ export class Field {
       f.near = this.dayFogNear; f.far = this.dayFogFar;
     }
   }
-  render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
+  render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0, scoped = false, focus = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
     q.above = this.lighting === 'Ultra' ? 'Ultra' : undefined;
@@ -717,8 +780,15 @@ export class Field {
     this.paint.elapsed.value += dt;
     this.paint.tidy();
     const calm = still();
+    const polar = this.polar && this.vision === EYES;
+    if (polar) {
+      const phase = auroraAt(seen.aurora.value, coasterTime, calm || saver);
+      const [ambient, direct] = LIT[this.postcard ? 'postcard' : this.watching ? 'watching' : 'night'];
+      const fog = seen.air.value.set(this.postcard ? '#202c51' : '#131e36');
+      illuminatePass(phase, this.sky, this.sun, fog, ambient, direct);
+    }
     this.surfaces?.weather.show(postProcess, calm);
-    if (calm) this.ripples.count.value = 0;
+    if (calm) this.ripples.clear();
     else {
       this.ripples.advance(dt);
       this.time.value = (this.time.value + dt) % 6400;
@@ -731,14 +801,16 @@ export class Field {
       if (mv.mesh && mv.x !== undefined) {
         const dx = mv.x - pos.x, dy = mv.y! - pos.y, dz = mv.z! - pos.z;
         const d2 = dx * dx + dy * dy + dz * dz;
-        mv.mesh.visible = (!mv.small || d2 <= smallMoverFar * smallMoverFar) && this.inView(mv.x, mv.y!, mv.z!, mv.r!);
+        mv.mesh.visible = (!mv.small || d2 <= (smallMoverFar + mv.r!) ** 2) && this.inView(mv.x, mv.y!, mv.z!, mv.r!);
         // Offscreen props only need posing if they cast dynamic moving shadows.
         if (!mv.mesh.visible && !(mv.cast && this.surfaces?.shadows)) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
     }
     this.wildlife.begin(); this.smoke.begin();
-    if (!low && !calm && this.vision === EYES) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night);
+    const lively = !low && !calm && !scoped && this.vision === EYES;
+    this.neighbours?.draw(pos, seen.drift.value, lively, this.shades.rig);
+    if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night, this.hearScenery);
     this.wildlife.end(); this.smoke.end();
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = handFov(width < height); this.nearCam.updateProjectionMatrix(); }
     if (this.cam.fov !== this.lastFov || this.cam.aspect !== this.lastAspect) { this.lastFov = this.cam.fov; this.lastAspect = this.cam.aspect; this.cam.updateProjectionMatrix(); }
@@ -789,10 +861,12 @@ export class Field {
     }
     seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
     this.gl.info.reset();
-    if (!postProcess) this.gl.clear(true, true, false);
+    const composite = this.vision === EYES && this.contactShading;
+    if (!composite) this.gl.clear(true, true, false);
     this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
-    this.paint.flush();
+    this.paint.mesh.visible = !focus;
+    if (!focus) this.paint.flush();
     const rain = this.surfaces?.rain;
     if (this.vision !== THERMAL) this.surfaces?.shadows?.draw(this.gl, this.sun);
     if (rain) {
@@ -817,14 +891,20 @@ export class Field {
         this.beams?.mute(false);
       }
       if (rain) rain.streaks.visible = !calm;
-      (this.contactShading ??= new ContactShading(this.surfaces?.weather, this.surfaces?.lamps)).draw(this.gl, this.scene, this.cam, this.sun);
-    } else this.gl.render(this.scene, this.cam);
+    }
+    if (composite) composite.draw(this.gl, this.scene, this.cam, this.sun, focus);
+    else this.gl.render(this.scene, this.cam);
     this.turnBlur.draw(this.gl);
-    this.paint.sent();
+    if (!focus) this.paint.sent();
     if (!showHands) return;
     this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
     const [sky, sun] = LIT[this.night ? 'night' : 'day'];
-    this.nearSun.intensity = sun * this.sunshine; this.nearSky.intensity = sky + (this.torch ? 0.25 : 0);
+    if (this.polar) {
+      this.nearSun.color.copy(this.sun.color);
+      this.nearSky.color.copy(this.sky.color); this.nearSky.groundColor.copy(this.sky.groundColor);
+    }
+    this.nearSun.intensity = (polar ? this.sun.intensity : sun) * this.sunshine;
+    this.nearSky.intensity = (polar ? this.sky.intensity : sky) + (this.torch ? 0.25 : 0);
     this.nearCam.rotation.copy(this.cam.rotation);
     this.hands.end();
     // Map hands into [0, 0.05] depth instead of calling clearDepth(), avoiding a mid-frame TBDR tile flush while beating all world geometry (> 6.3 cm).
@@ -843,9 +923,9 @@ export class Field {
     const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
-  /** For the map pictures (maps/picture.ts), which push the fog back. The game never uses it. */
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */
   get clock() { return seen.drift.value; }
+  /** The map pictures push the fog back to see the whole field. */
   get stage() { return this.scene; }
   stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.surfaces ? 'Ultra' : this.quality.level }; }
   dispose() {

@@ -12,13 +12,14 @@ export const letters: Record<string, string> = {
   A: '25755', B: '65656', C: '34443', D: '65556', E: '74747', F: '74744', G: '34553', H: '55755',
   I: '72227', J: '11152', K: '55655', L: '44447', M: '57755', N: '57775', O: '25552', P: '65644',
   R: '65655', S: '74217', T: '72222', U: '55557', V: '55552', W: '55775', Y: '55222', Z: '71247',
+  0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71111', 8: '75757', 9: '75717', ':': '02020',
   ' ': '00000',
 };
 /** The boxes of each row of a letter: middle and width, in dots. */
 const RUNS = [[], [[1, 1]], [[0, 1]], [[0.5, 2]], [[-1, 1]], [[-1, 1], [1, 1]], [[-0.5, 2]], [[0, 3]]];
 /** A word in the lettering above on a face that looks south, or north with `s` -1. x, y is its middle. */
-export function word(k: Kit, text: string, x: number, y: number, z: number, size: number, c: string, s = 1, f: Flags = {}) {
-  [...text].forEach((ch, i) => { for (let j = 0; j < 5; j++) for (const [a, n] of RUNS[+letters[ch][j]]) k.deco(n * size, size, 0.06, c, x + s * ((i - (text.length - 1) / 2) * 4 + a) * size, y + (1.5 - j) * size, z, f); });
+export function word(k: Kit, text: string, x: number, y: number, z: number, size: number, c: string, s = 1, f: Flags = {}, depth = 0.06) {
+  [...text].forEach((ch, i) => { for (let j = 0; j < 5; j++) for (const [a, n] of RUNS[+letters[ch][j]]) k.deco(n * size, size, depth, c, x + s * ((i - (text.length - 1) / 2) * 4 + a) * size, y + (1.5 - j) * size, z, f); });
 }
 /** Block letters drawn dot by dot in ink, each a width and its rows of dots from the top, centred on x on a face that looks south (`s` 1) or north (-1). */
 export function write(k: Kit, text: [number, number[]][], x: number, y: number, z: number, p: number, s = 1) {

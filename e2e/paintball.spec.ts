@@ -1,5 +1,15 @@
 // Choosing a gun, as a mouse and keyboard player does.
-import { colors, create, expect, pick, settings, start, test, told } from './kit.ts';
+import { create, expect, painted, pick, settings, start, test, told, type Guest } from './kit.ts';
+
+// Wait for the new lighting to draw. The fixture catches shader compiler errors, but
+// WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
+async function checkFrame(g: Guest) {
+  const error = await g.page.locator('canvas[aria-label="The field"]').evaluate(async (c: HTMLCanvasElement) => {
+    await new Promise(requestAnimationFrame);
+    return c.getContext('webgl2')!.getError();
+  });
+  expect(error).toBe(0);
+}
 
 test('paintball takes the gun clicked in the menu before play, and E puts the guns up in the base', async ({ visit }) => {
   const g = await visit('Host');
@@ -37,7 +47,7 @@ test('paintball elimination tells when the ring closes', async ({ visit }) => {
   await expect(g.page.getByText(/The ring closes in \d+:\d\d/)).toBeVisible();
 });
 
-test('paintball’s battery saver draws fewer pixels, and is remembered', async ({ visit }) => {
+test('High and Ultra share daylight, and battery saver overrides the saved lighting', async ({ visit }) => {
   const g = await visit('Host', { deviceScaleFactor: 2, viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
   g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
@@ -63,13 +73,15 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   const peak = () => canvas.evaluate(c => Number(c.dataset.peak));
   const lighting = box.getByRole('combobox', { name: 'Lighting' });
   await expect(lighting).toHaveValue('Auto');
+  expect(bakes).toEqual([]);
+  const loaded = g.page.waitForResponse(r => r.ok() && r.url().includes('/assets/daylight-gold-rush-gulch-'));
   await lighting.selectOption('High');
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"High"');
   await expect.poll(peak).toBeCloseTo(1.75, 1);
-  expect(bakes).toEqual([]);
-  const loaded = g.page.waitForResponse(r => r.ok() && r.url().includes('/assets/daylight-gold-rush-gulch-'));
+  await (await loaded).finished();
+  await checkFrame(g);
   await lighting.selectOption('Ultra');
-  await loaded;
+  await checkFrame(g);
   expect(bakes).toHaveLength(1);
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
   await saver.evaluate(input => input.addEventListener('change', () => {
@@ -83,9 +95,11 @@ test('paintball’s battery saver draws fewer pixels, and is remembered', async 
   await saver.uncheck();
   await expect(lighting).toBeEnabled();
   await expect(lighting).toHaveValue('Ultra');
+  await checkFrame(g);
+  expect(bakes).toHaveLength(1);
 });
 
-test('a saved Ultra preference plays at night without fetching daylight', async ({ visit }) => {
+test('saved Ultra renders Lantern Express at night without fetching daylight', async ({ visit }) => {
   const g = await visit('Host', { viewport: { width: 640, height: 480 } });
   const bakes: string[] = [];
   g.page.on('request', r => { if (r.url().includes('/assets/daylight-')) bakes.push(r.url()); });
@@ -93,11 +107,15 @@ test('a saved Ultra preference plays at night without fetching daylight', async 
   await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
   await pick(g, 'Paintball');
   await settings(g);
-  await g.page.getByRole('button', { name: 'Next map' }).click();
+  const previous = g.page.getByRole('button', { name: 'Previous map' });
+  await previous.click();
+  await previous.click();
+  await expect(g.page.locator('#showcase h3')).toHaveText('Lantern Express');
   await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
   await start(g);
   await g.page.locator('.pb-menu').getByRole('button', { name: /to play$/ }).click();
-  await expect.poll(() => colors(g.page.locator('canvas[aria-label="The field"]'))).toBeGreaterThan(10);
+  await expect.poll(() => painted(g), { timeout: 60_000 }).toBeGreaterThan(10);
+  await checkFrame(g);
   expect(bakes).toEqual([]);
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
 });

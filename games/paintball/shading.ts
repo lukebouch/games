@@ -3,6 +3,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
+import { SURFACE_FRAGMENT, SURFACE_VERTEX } from './surfaces.ts';
 import { DAY_HDR } from './patches.ts';
 import { Ripples, SWELL, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
@@ -11,8 +12,9 @@ export const EYES = 0, SCOPE = 1, THERMAL = 2;
 export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
-/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High). */
+/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High), 3 = 12-tap PCF (Ultra). */
 export const seen = {
+  ultra: { value: false },
   castSpots: { value: 0 }, ownSpot: { value: 0 },
   drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
   // Two metres towards the sun, in the orthographic shadow map's depth units.
@@ -22,11 +24,19 @@ export const seen = {
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
-/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High). Uniform branch is zero-divergence. */
+/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High), 3 = 12-tap disk (Ultra). Uniform branch is zero-divergence. */
 const FAST_PCF = `if ( shadowMode < 0.5 ) {
   shadow = 1.0;
 } else if ( shadowMode < 1.5 ) {
   shadow = texture( shadowMap, shadowCoord.xyz );
+} else if (shadowMode > 2.5) {
+  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
+  shadow = 0.;
+  for (int i = 0; i < 12; ++i) {
+    vec2 offset = vogelDiskSample(i, 12, phi) * radius;
+    shadow += texture(shadowMap, vec3(shadowCoord.xy + offset, shadowCoord.z - .0001));
+  }
+  shadow /= 12.;
 } else {
   #ifdef TRACED
     vec2 r = radius * 0.55;
@@ -60,6 +70,16 @@ const SUN_SHADOW = `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform float detail, lift;
 float sunRadius(float radius) {
   if (detail <= 0.0) return radius;
+  if (shadowMode > 2.5) {
+    // Three blocker depths soften the shadow gradually as it leaves the caster.
+    vec3 pos = vDirectionalShadowCoord[0].xyz;
+    float width = .8;
+    for (int i = 0; i < 3; ++i) {
+      pos.z -= lift * (.28 + float(i) * .83);
+      width += (1. - texture(directionalShadowMap[0], pos)) * .95;
+    }
+    return width;
+  }
   vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
   float openSky = texture(directionalShadowMap[0], above.xyz);
   #ifdef TRACED
@@ -194,7 +214,11 @@ varying vec3 vCol;
 varying vec4 vView;
 const vec3 SKY_DIR = vec3(0.0, 0.87621591, -0.48191875);
 ${BREEZE_STATIC}
+${SURFACE_VERTEX}
 void main() {
+  #ifdef FINISH
+    finishFace();
+  #endif
   #ifdef GROUND_TEX
     vec3 wp = position;
   #else
@@ -246,6 +270,7 @@ varying vec3 vCol;
 #endif
 uniform float mist;
 varying vec4 vView;
+${SURFACE_FRAGMENT}
 void main() {
   #ifdef GROUND_TEX
     vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
@@ -261,6 +286,9 @@ void main() {
       if (shadowMode > 0.5 && sun.y > 0.0) {
         DirectionalLightShadow ds = directionalLightShadows[0];
         sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
+        #ifdef MOVING_SHADOW
+          sh *= movingShade(vDirectionalShadowCoord[0].xyz);
+        #endif
       }
     #endif
     #ifdef TRACED
@@ -279,6 +307,9 @@ void main() {
     if (shadowMode > 0.5 && vDirect.r + vDirect.g + vDirect.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
+      #ifdef MOVING_SHADOW
+        sh *= movingShade(vDirectionalShadowCoord[0].xyz);
+      #endif
     }
     #ifdef TRACED
       vec3 col = vIndirect * vec3(0.86, 0.93, 1.06) + vDirect * sh * vec3(1.55, 1.32, 1.05);
@@ -288,7 +319,14 @@ void main() {
   #else
     vec3 col = vCol;
   #endif
-  #ifdef TRACED
+  #ifdef FINISH
+    #ifdef GROUND_TEX
+      vec3 beam = direct * diff;
+    #else
+      vec3 beam = vDirect * sh;
+    #endif
+    col = finishSurface(col, cameraPosition - vView.xyz, beam, sun, true);
+  #elif defined(TRACED)
     // Gentle highlight rolloff on white plaster and stone.
     vec3 shoulder = max(vec3(0.0), col - 0.6);
     col = min(col, vec3(0.6)) + shoulder / (1.0 + 2.1 * shoulder);
@@ -441,7 +479,11 @@ varying vec3 vMoon;
 varying vec2 vLightMeta;
 #endif
 ${BREEZE_STATIC}
+${SURFACE_VERTEX}
 void main() {
+  #ifdef FINISH
+    finishFace();
+  #endif
   #ifdef GROUND_TEX
     vec3 wp = position;
   #else
@@ -496,6 +538,8 @@ void main() {
 ${FAST_SHADOW_PARS}
 #endif
 uniform float vision, lamps, grain;
+uniform vec3 sun;
+${SURFACE_FRAGMENT}
 uniform int castSpots, ownSpot;
 varying vec3 vMvPos;
 #ifdef GROUND_TEX
@@ -541,6 +585,9 @@ void main() {
     if (shadowMode > 0.5 && direct.r + direct.g + direct.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       direct *= getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, ds.shadowRadius, vDirectionalShadowCoord[0]);
+      #ifdef MOVING_SHADOW
+        direct *= movingShade(vDirectionalShadowCoord[0].xyz);
+      #endif
     }
   #endif
   #if NUM_SPOT_LIGHTS > 0
@@ -597,6 +644,12 @@ void main() {
     }
   #endif
   vec3 col = diff * (indirect + direct);
+  #ifdef FINISH
+    if (vision < .5) {
+      vec3 wp = cameraPosition + vMvPos * mat3(viewMatrix);
+      col = finishSurface(col, wp, direct, sun, false);
+    }
+  #endif
   #ifdef USE_FOG
     float range = fogFar;
     #ifdef HIGH_LIGHTS
@@ -769,6 +822,7 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color, fas
       s.uniforms.mirrorProjection = reflection.projection;
       s.uniforms.reflectWater = reflection.enabled;
     }
+    s.uniforms.ultra = seen.ultra;
     s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
     s.uniforms.skyColour = { value: sky };
     s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
@@ -787,7 +841,7 @@ uniform mat4 mirrorProjection;
 uniform bool reflectWater;` : ''))
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + (fast ? WATER_LIGHT_FAST : WATER_LIGHT))
       .replace('#include <opaque_fragment>', fast ? '#include <opaque_fragment>' : `${reflection ? `
-if (reflectWater) {
+if (reflectWater && vision < .5) {
   vec4 projected = mirrorProjection * vec4(vWater.xyz, 1.0);
   vec2 screen = 0.5 + 0.5 * projected.xy / projected.w;
   vec2 ripple = (mat3(viewMatrix) * vec3(up.x, 0.0, up.z)).xy;
@@ -797,6 +851,14 @@ if (reflectWater) {
   outgoingLight = mix(outgoingLight * vec3(0.28, 0.52, 0.61), reflected * vec3(0.85, 0.97, 1.0), fresnel);
   outgoingLight += vec3(0.35, 0.46, 0.5) * foam;
 }` : ''}
+if (ultra && day && shore > .0) {
+  // Crossing wave fronts focus the sun into filaments in the shallows.
+  vec2 bed = vWater.xz * 5.8 + up.xz * .48;
+  vec2 a = sin(bed + sin(bed.yx * 1.27 + time * .81) + vec2(.73, -.54) * time);
+  vec2 b = sin(bed.yx * 1.41 + a + vec2(-.89, .57) * time);
+  float line = 1. - smoothstep(.0, .23, abs(dot(a, b)));
+  outgoingLight += reflectedLight.directDiffuse * (.68 * line * shore * fine);
+}
 outgoingLight += reflectedLight.directDiffuse * sparkle * 3.5;
 #include <opaque_fragment>`);
   };
@@ -810,7 +872,7 @@ export function skyDome(high: string, horizon: Color, night: boolean, disc = 1) 
     side: BackSide, depthWrite: false,
     uniforms: {
       high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
+      sun: seen.sun, ultra: seen.ultra, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -820,7 +882,7 @@ void main() {
     fragmentShader: `varying vec3 ray;
 uniform vec3 high, horizon, sun, east, sunlight;
 uniform float bloom, wide;
-uniform bool night;
+uniform bool night, ultra;
 void main() {
   vec3 dir = normalize(ray);
   float up = max(0.0, dir.y);
@@ -834,6 +896,7 @@ void main() {
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
     float size = (night ? 0.039 : 0.063) * wide;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
+    if (ultra) disc *= night ? 1.4 : 4.5;
     sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
   }
   gl_FragColor = vec4(sky, 1.0);

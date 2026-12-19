@@ -1,4 +1,4 @@
-// Optional daylight. The ordinary High materials stay usable while the file arrives.
+// Optional daylight. The local materials stay usable while the file arrives.
 import { BufferAttribute, DataTexture, LinearFilter, type Mesh, RGBAFormat } from 'three';
 import { type Daylight, DENSITY, layout } from './daylight.ts';
 import { FILES } from './maps/files.ts';

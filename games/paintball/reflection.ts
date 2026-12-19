@@ -45,7 +45,11 @@ export class Reflection {
   draw(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, frustum: Frustum, w: World, plane: WaterPlane, water: Mesh[], actors: Object3D[]) {
     this.enabled.value = false;
     if (!visibleWater(w, eye, frustum, plane)) return;
-    const y = plane.y;
+    this.drawPlane(gl, scene, eye, plane.y, water, actors, seen.ultra.value ? 768 : 384);
+  }
+  drawPlane(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, y: number, water: Mesh[], actors: Object3D[], limit: number) {
+    this.enabled.value = false;
+    if (eye.position.y <= y + 0.05) return;
     const cam = this.camera;
     cam.position.copy(eye.position);
     cam.position.y = 2 * y - eye.position.y;
@@ -67,7 +71,7 @@ export class Reflection {
     const e = cam.projectionMatrix.elements;
     e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const scale = Math.min(0.3, 384 / gl.domElement.width);
+    const scale = Math.min(seen.ultra.value ? 0.5 : 0.3, limit / gl.domElement.width);
     this.target.setSize(Math.max(1, Math.round(gl.domElement.width * scale)), Math.max(1, Math.round(gl.domElement.height * scale)));
     // Keep opponents and their shadows out of reflections, including those behind the viewer.
     for (const group of [water, actors]) for (const m of group) if (m.visible) { m.visible = false; this.hidden.push(m); }

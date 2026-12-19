@@ -1,5 +1,6 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
 import { BEDROCK, CAP, TURF, groundAt, type Mechanism, type Box, type World } from './world.ts';
+import { markFinish } from './finish.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
@@ -2425,6 +2426,7 @@ class Baker {
         } else {
           this.solid(b, i, null);
         }
+        markFinish(b, this.out.pos, this.out.nor, start, this.out.n);
         if (b.breeze) for (let v = start; v < this.out.n; v++) this.out.col[v * 4 + 3] = (1 - b.breeze) * 65535;
         this.out = fixed;
         this.noLap = false;

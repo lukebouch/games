@@ -216,6 +216,7 @@ export const WATER_PARS = `varying vec4 vWater;
 varying vec3 vChannel;
 uniform float time;
 uniform vec3 deep, shallow, skyColour;
+uniform bool ultra;
 uniform int ringCount;
 uniform vec4 rings[${MAX_RINGS}];
 

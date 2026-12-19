@@ -38,6 +38,18 @@ export class Beams {
       this.shafts.push({ cone, flare }); scene.add(cone, flare);
     }
   }
+  // No flashlights in mirrors. Leave lights in the scene so three keeps the same
+  // shader program and still updates their shadow maps for the main view.
+  get reflectionSkip() { return this.shafts.flatMap(s => [s.cone, s.flare]); }
+  private lights = [this.own, ...this.spots];
+  private levels = new Float64Array(this.lights.length);
+  mute(muted: boolean) {
+    for (let i = 0; i < this.lights.length; i++) {
+      const light = this.lights[i];
+      if (muted) { this.levels[i] = light.intensity; light.intensity = 0; }
+      else light.intensity = this.levels[i];
+    }
+  }
   private rr = 0;
   private aim(s: SpotLight, b: Beam) { s.angle = b.angle; s.distance = b.far; s.penumbra = b.soft; s.intensity = b.power; const c = Math.cos(b.pitch); s.position.set(b.x, b.y, b.z); s.target.position.set(b.x - Math.sin(b.yaw) * c, b.y + Math.sin(b.pitch), b.z - Math.cos(b.yaw) * c); }
   show(w: World, all: readonly Beam[], cam: { x: number; y: number; z: number }, vision: Vision, frustum: Frustum, maxDist: number, maxCast = CAST) {

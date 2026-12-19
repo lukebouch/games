@@ -75,7 +75,7 @@ function packQuads(b: Baked, quadIds: Int32Array, start: number, end: number, po
       }
       // All 4 vertices of a quad share the same normal and base RGB colour.
       const s40 = sv * 4, d40 = dv * 4, s30 = sv * 3, d30 = dv * 3;
-      const bnx = bn[s40], bny = bn[s40 + 1], bnz = bn[s40 + 2], bnw = bn[s40 + 3];
+      const bnx = bn[s40], bny = bn[s40 + 1], bnz = bn[s40 + 2];
       const nx = bnx * INV127, ny = bny * INV127, nz = bnz * INV127;
       const hm = 0.5 * (ny * SKY_Y + nz * SKY_Z) + 0.5;
       const hmr = (gr + dhr * hm) * INV_PI, hmg = (gg + dhg * hm) * INV_PI, hmb = (gb + dhb * hm) * INV_PI;
@@ -126,7 +126,7 @@ function packQuads(b: Baked, quadIds: Int32Array, start: number, end: number, po
           if (x < minX) minX = x; if (x > maxX) maxX = x;
           if (y < minY) minY = y; if (y > maxY) maxY = y;
           if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-          if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bnw; }
+          if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bn[s40 + v * 4 + 3]; }
           ind[d4] = qIr; ind[d4 + 1] = qIg; ind[d4 + 2] = qIb; ind[d4 + 3] = bc[s40 + v * 4 + 3];
           if (dir) { dir[d4] = qDr; dir[d4 + 1] = qDg; dir[d4 + 2] = qDb; dir[d4 + 3] = dirFlag; }
         }
@@ -137,7 +137,7 @@ function packQuads(b: Baked, quadIds: Int32Array, start: number, end: number, po
         if (x < minX) minX = x; if (x > maxX) maxX = x;
         if (y < minY) minY = y; if (y > maxY) maxY = y;
         if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-        if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bnw; }
+        if (nor) { nor[d4] = bnx; nor[d4 + 1] = bny; nor[d4 + 2] = bnz; nor[d4 + 3] = bn[s40 + v * 4 + 3]; }
         const lr = bl[s4] * (2 * INV255), lg = bl[s4 + 1] * (2 * INV255), lb = bl[s4 + 2] * (2 * INV255), la = bl[s4 + 3] * INV255;
         let amb = la;
         if (doBounceCurve) {

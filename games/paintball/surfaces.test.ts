@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DirectionalLight, Scene } from 'three';
+import { Weather, weatherGround } from './weather.ts';
 import { Kit } from './kit.ts';
 import { bake } from './bake.ts';
 import { fieldParts } from './daylight.ts';
@@ -67,4 +69,52 @@ test('rain lands on the highest roof but passes through invisible barriers', () 
   assert.equal(data[centre], 4.5);
   assert.equal(data[centre + 4], 0);
   tex.dispose();
+});
+
+test('mist follows the highest water surface, skips rooms and leaves the grass on dry ground', () => {
+  const k = yard();
+  k.water(-6, 0, -3, 1, .5);
+  k.water(-5, 0, -4, 1, .75);
+  k.water(-4, 0, -3, 1, .25);
+  k.box(2, .3, 2, '#7a5232', 2, 3, 0);
+  k.box(2, .1, 2, '#7a5232', 5, 0, 0);
+  k.barrier(2, 5, 2, 0, 0, 0);
+  const w = k.done();
+  w.terrain.cap[10 * w.w + 7] = '#777777';
+  const tex = weatherGround(w);
+  const { data, width, height } = tex.image;
+  assert.ok(data);
+  const at = (x: number) => {
+    const i = 4 * (width * height / 2 + width / 2 + x);
+    return { y: data[i], mist: data[i + 1], grass: data[i + 2] };
+  };
+  assert.deepEqual(at(-6), { y: .5, mist: 1, grass: 0 });
+  assert.deepEqual(at(-5), { y: .75, mist: 1, grass: 0 });
+  assert.deepEqual(at(-4), at(-6));
+  assert.equal(at(-3).grass, 0);
+  assert.equal(at(0).y, 0);
+  assert.ok(at(0).mist > 0 && at(0).mist < 1 && at(0).grass > 0);
+  assert.equal(at(2).mist, 0);
+  assert.equal(at(5).grass, 0);
+  tex.dispose();
+});
+
+test('Ultra weather respects reduced motion and releases its scene objects and textures', () => {
+  const w = yard().done(), scene = new Scene(), sun = new DirectionalLight();
+  for (const night of [false, true]) {
+    const weather = new Weather(w, scene, night, { value: 0 }, sun);
+    const visible = () => scene.children.filter(m => m.visible);
+    weather.show(true, false);
+    assert.equal(visible().length, night ? 0 : 2);
+    weather.show(true, true);
+    assert.equal(visible().length, night ? 0 : 1);
+    weather.show(false, false);
+    assert.equal(visible().length, 0);
+    let disposed = 0;
+    for (const u of [weather.uniforms.weatherMap, weather.uniforms.groundAir]) u.value.addEventListener('dispose', () => disposed++);
+    weather.dispose();
+    assert.equal(disposed, 2);
+    assert.equal(scene.children.length, 0);
+  }
+  sun.dispose();
 });

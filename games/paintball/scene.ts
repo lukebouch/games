@@ -24,7 +24,7 @@ import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { Surfaces } from './surfaces.ts';
 import { markerFinish } from './marker-finish.ts';
-import { Paintwork } from './paintwork.ts';
+import { DRY, Paintwork } from './paintwork.ts';
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
 /** By how much the field is lit: the sky all round, and the sun or moon. */
@@ -241,7 +241,8 @@ export class Field {
     const white = new MeshBasicMaterial({ color: night ? '#0d1220' : '#fff', fog: false });
     if (!w.backdrop.land || night) for (const q of w.backdrop.clouds) for (const [cw, dx, dy] of [[13, 0, 0], [7, 1, 2.6]]) {
       const m = new Mesh(new BoxGeometry(cw * q.k, 2.6 * q.k, 4), white), a = Math.atan2(q.x, q.z);
-      m.rotation.y = a; m.position.set(q.x + dx * q.k * Math.cos(a), q.y + dy * q.k, q.z - dx * q.k * Math.sin(a)); m.renderOrder = 2; this.extras.push(m); this.heavens.push(m);
+      m.rotation.y = a; m.position.set(q.x + dx * q.k * Math.cos(a), q.y + dy * q.k, q.z - dx * q.k * Math.sin(a)); m.renderOrder = 2; this.extras.push(m);
+      if (night) this.heavens.push(m); else this.cloudMeshes.push(m);
     }
     this.country = countryOf(w);
     this.vista(b.vista, r, night, dayWorld);
@@ -464,6 +465,7 @@ export class Field {
   private clearWorld() {
     this.request?.abort(); this.request = undefined;
     this.traced = seen.ultra.value = this.paint.wet.value = false;
+    seen.weatherMap.value = null;
     this.surfaces?.dispose(); this.surfaces = undefined;
     this.contactShading?.dispose(); this.contactShading = undefined;
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
@@ -508,7 +510,7 @@ export class Field {
     const { tiles, drips, water } = splash(w, this.deco, seed, at, n, fleck);
     if (!tiles.length) return water;
     lightAt(w, at[0] + n[0] * 0.1, at[1] + n[1] * 0.1, at[2] + n[2] * 0.1, this.tmp);
-    const born = fresh && !still() ? this.paint.elapsed.value : -5;
+    const born = fresh && !still() ? this.paint.elapsed.value : -DRY;
     // Flecks all share seed 0, so tell them apart by where they land.
     const col = vary(rgb(c), fleck ? Math.round(at[0] * 100) * 7919 + Math.round(at[1] * 100) * 104729 + Math.round(at[2] * 100) : seedOf(seed));
     this.paint.add(tiles, at, n, seed, drips, fleck, col, this.tmp, born);
@@ -547,6 +549,7 @@ export class Field {
     } else if (!ultra && this.surfaces) {
       this.surfaces.dispose(); this.surfaces = undefined;
     }
+    seen.weatherMap.value = this.surfaces?.weather.uniforms.weatherMap.value ?? null;
     this.appliedLevel = level;
     const low = level === 'Low' || saver;
     seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : ultra ? 3 : 2;
@@ -568,7 +571,7 @@ export class Field {
     if (mVN) for (const m of this.vistaNear) { m.material = mVN; m.receiveShadow = !low; }
     const mVF = low && this.matVistaFarLow ? this.matVistaFarLow : this.matVistaFar;
     if (mVF) for (const m of this.vistaMid) m.material = mVF;
-    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
+    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low && !ultra;
     for (const { material, meshes } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? this.waterFast : material; m.receiveShadow = !low;
     }
@@ -604,6 +607,7 @@ export class Field {
     this.paint.elapsed.value += dt;
     this.paint.tidy();
     const calm = still();
+    this.surfaces?.weather.show(postProcess, calm);
     if (calm) this.ripples.count.value = 0;
     else {
       this.ripples.advance(dt);
@@ -611,6 +615,7 @@ export class Field {
       if (!saver) seen.drift.value += dt;
     }
     const pos = this.cam.position;
+    seen.eye.value.copy(pos);
     const smallMoverFar = low ? 28 : level === 'Medium' ? 55 : 95;
     for (const mv of this.moving) {
       if (mv.mesh && mv.x !== undefined) {
@@ -700,7 +705,7 @@ export class Field {
         this.beams?.mute(false);
       }
       if (rain) rain.streaks.visible = !calm;
-      (this.contactShading ??= new ContactShading(!!this.surfaces, this.surfaces?.lamps)).draw(this.gl, this.scene, this.cam, this.sun);
+      (this.contactShading ??= new ContactShading(this.surfaces?.weather, this.surfaces?.lamps)).draw(this.gl, this.scene, this.cam, this.sun);
     } else this.gl.render(this.scene, this.cam);
     this.turnBlur.draw(this.gl);
     this.paint.sent();

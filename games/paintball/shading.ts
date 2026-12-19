@@ -4,6 +4,7 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, Dat
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
 import { SURFACE_FRAGMENT, SURFACE_VERTEX } from './surfaces.ts';
+import { CLOUDS, CLOUD_SKY, GUST } from './weather.ts';
 import { DAY_HDR } from './patches.ts';
 import { Ripples, SWELL, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
@@ -14,7 +15,7 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High), 3 = 12-tap PCF (Ultra). */
 export const seen = {
-  ultra: { value: false },
+  ultra: { value: false }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
   castSpots: { value: 0 }, ownSpot: { value: 0 },
   drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
   // Two metres towards the sun, in the orthographic shadow map's depth units.
@@ -104,19 +105,25 @@ varying vec3 vBounce;
 uniform bool day;`;
     s.uniforms.sun = seen.sun; s.uniforms.detail = seen.detail; s.uniforms.shadowMode = seen.shadowMode;
     s.uniforms.lift = seen.lift;
+    s.uniforms.weatherMap = seen.weatherMap; s.uniforms.fieldEye = seen.eye; s.uniforms.drift = seen.drift;
     s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
 #ifdef BOUNCE
 vBounce = bounce.rgb;
 #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', common + '\nuniform float vision, lamps, grain, mist;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', common + CLOUDS + '\nuniform vec3 fieldEye;\nuniform float vision, lamps, grain, mist;')
       .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, SUN_SHADOW].join('\n'))
       .replace('#include <lights_fragment_begin>', GATED_LIGHTS_BEGIN.replace('directionalLightShadow.shadowRadius,', 'sunRadius(directionalLightShadow.shadowRadius),'))
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
 reflectedLight.directDiffuse *= 0.8 + 0.2 * min(1.0, vLight.a * 1.15);
+if (day && shadowMode > 2.5) {
+  // The separate camera for the marker stays at the origin.
+  vec3 world = fieldEye - vViewPosition * mat3(viewMatrix);
+  reflectedLight.directDiffuse *= 1. - .65 * cloudCover(world, sun);
+}
 #ifdef BOUNCE
 // Sunlight off what is near, coloured by it. Halved to fit, like lamplight. None by night.
 if (day) reflectedLight.indirectDiffuse += diffuseColor.rgb * vBounce * (2.0 * BOUNCE);
@@ -155,10 +162,14 @@ if (vision > 0.5) {
   return m;
 }
 /** A gust travels across neighbouring crowns. The trunk and all hard surfaces stay put. */
-const BREEZE_STATIC = `vec3 inWind(vec3 p, float stiff) {
+const BREEZE_STATIC = `${GUST}
+vec3 inWind(vec3 p, float stiff) {
   if (breeze > 0.0 && stiff < 0.999 && drift > 0.0) {
     float wave = dot(p.xz, vec2(0.23, 0.11)) - drift * 1.8;
     float gust = sin(wave) + 0.36 * sin(wave * 1.65 + p.y * 0.8 - drift);
+    #ifdef FINISH
+      gust = gust * .65 + 1.65 * gustAt(p, drift);
+    #endif
     p.xz += vec2(0.115, 0.047) * gust * (1.0 - stiff) * min(1.0, drift) * breeze;
   }
   return p;
@@ -871,7 +882,7 @@ export function skyDome(high: string, horizon: Color, night: boolean, disc = 1) 
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
     uniforms: {
-      high: { value: new Color(high) }, horizon: { value: horizon },
+      drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
       sun: seen.sun, ultra: seen.ultra, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
@@ -883,6 +894,8 @@ void main() {
 uniform vec3 high, horizon, sun, east, sunlight;
 uniform float bloom, wide;
 uniform bool night, ultra;
+${CLOUDS}
+${CLOUD_SKY}
 void main() {
   vec3 dir = normalize(ray);
   float up = max(0.0, dir.y);
@@ -899,6 +912,7 @@ void main() {
     if (ultra) disc *= night ? 1.4 : 4.5;
     sky = mix(disc, sky, smoothstep(size - 0.001, size + 0.001, box));
   }
+  if (ultra && !night) sky = cloudSky(sky, dir);
   gl_FragColor = vec4(sky, 1.0);
   #include <colorspace_fragment>
 }`,

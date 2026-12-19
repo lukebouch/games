@@ -1,4 +1,5 @@
 import { DepthTexture, type DirectionalLight, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, type PerspectiveCamera, type Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { CLOUDS, type Weather } from './weather.ts';
 import { LAMP_GRID, type Lamplight } from './lamplight.ts';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -87,8 +88,27 @@ export class ContactShading {
 varying vec2 coord;
 uniform sampler2D depths, frame;
 uniform mat4 toSun;
-#ifdef NIGHT
+#ifdef ULTRA
 uniform mat4 eyeToWorld;
+uniform vec3 lightDir;
+uniform sampler2D groundAir;
+${CLOUDS}
+// The banks roll more slowly than the clouds. Their tops break up into wisps.
+// Measure from the local surface so deep tunnels never fill with valley mist.
+float mistAt(vec3 p) {
+  vec2 uv = .5 + p.xz / vec2(textureSize(groundAir, 0));
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThanEqual(uv, vec2(1.)))) return 0.;
+  vec2 land = textureLod(groundAir, uv, 0.).rg;
+  float h = p.y - land.x;
+  if (h < 0. || h > 4. || land.y <= 0.) return 0.;
+  vec2 flow = (p.xz - drift * vec2(.84, .3)) / 155.;
+  vec2 shape = textureLod(weatherMap, flow + vec2(.02, -.035) * h, 0.).rg;
+  float bank = smoothstep(.4, .7, dot(shape, vec2(.72, .28)));
+  float top = .5 + land.y * 1.45 + 1.95 * bank;
+  return land.y * bank * (1. - smoothstep(.24 * top, top, h));
+}
+#endif
+#ifdef NIGHT
 ${LAMP_GRID}
 #endif
 uniform vec3 sunDir;
@@ -155,47 +175,67 @@ void main() {
   float phase = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
   vec3 bounce;
   float ao = shade(p, phase, bounce);
-  #ifndef NIGHT
-  // Sample the cached sunlight along the first few metres of the line of sight.
-  float lenP = length(p);
-  vec3 direction = p / max(lenP, 0.0001);
   #ifdef ULTRA
-    const int steps = 16;
-    float reach = min(48.0, lenP);
+    // Integrate haze and shafts together in the reduced-resolution lighting pass.
+    // Only sample the air in front of the first surface. Cap extinction so it
+    // never hides a distant player, even when looking along the lake.
+    const int steps = 24;
+    #ifdef NIGHT
+      float reach = min(36., length(p));
+    #else
+      float reach = min(72., length(p));
+    #endif
+    vec3 direction = normalize(p);
+    vec3 origin = eyeToWorld[3].xyz;
+    vec3 ray = mat3(eyeToWorld) * direction;
+    vec3 illumination = vec3(0.);
+    float fog = 0.;
+    #ifndef NIGHT
+      float forward = max(0., dot(direction, sunDir));
+      float scatter = .00055 + .006 * pow(forward, 5.);
+    #endif
+    for (int i = 0; i < steps; i++) {
+      float d = reach * ((float(i) + phase) / float(steps));
+      vec3 at = origin + ray * d;
+      float density = mistAt(at) * smoothstep(3., 10., d);
+      fog += density;
+      #ifdef NIGHT
+        illumination += lampsAt(at).a * (1. - .65 * d / 36.) * (.00735 + .012 * density) * vec3(1., .75, .42);
+      #else
+        vec3 sc = toSun[3].xyz + mat3(toSun) * direction * d;
+        float lit = texture(shadow, sc) * (1. - .88 * cloudCover(at, lightDir));
+        illumination += lit * (scatter + .009 * density) * vec3(1., .81, .51);
+      #endif
+    }
+    float stride = reach / float(steps);
+    float opacity = .24 * (1. - exp(-fog * stride * .105));
+    #ifdef NIGHT
+      vec3 haze = vec3(.045, .072, .135);
+    #else
+      vec3 haze = vec3(.64, .78, .9);
+    #endif
+    vec3 air = haze * opacity + min(illumination * stride, vec3(.18));
+    gl_FragColor = vec4(ao * (1. - opacity), bounce * 2. + air / .23);
   #else
+    // Sample the cached sunlight along the first few metres of the line of sight.
+    float lenP = length(p);
+    vec3 direction = p / max(lenP, 0.0001);
     const int steps = 4;
     float reach = min(30.0, lenP);
-  #endif
-  float forward = max(0.0, dot(direction, sunDir));
-  float f2 = forward * forward;
-  float scatter = 0.000024 + 0.00066 * (f2 * f2 * forward);
-  float glow = 0.0;
-  if (reach * scatter > 0.0002) {
-    vec3 start = toSun[3].xyz;
-    vec3 delta = mat3(toSun) * direction * reach;
-    float lit = 0.0;
-    for (int i = 0; i < steps; i++) {
-      vec3 pos = start + delta * ((float(i) + phase) / float(steps));
-      lit += texture(shadow, pos);
+    float forward = max(0.0, dot(direction, sunDir));
+    float f2 = forward * forward;
+    float scatter = 0.000024 + 0.00066 * (f2 * f2 * forward);
+    float glow = 0.0;
+    if (reach * scatter > 0.0002) {
+      vec3 start = toSun[3].xyz;
+      vec3 delta = mat3(toSun) * direction * reach;
+      float lit = 0.0;
+      for (int i = 0; i < steps; i++) {
+        vec3 pos = start + delta * ((float(i) + phase) / float(steps));
+        lit += texture(shadow, pos);
+      }
+      glow = min(1.0, reach * lit * scatter * (32.0 / float(steps)));
     }
-    glow = min(1.0, reach * lit * scatter * (32.0 / float(steps)));
-  }
-  #else
-    // Integrate only up to the first visible surface. Steam and rain catch light
-    // between the camera and the lanterns, including lights just outside the frame.
-    vec3 start = eyeToWorld[3].xyz;
-    float reach = min(36., length(p));
-    vec3 delta = mat3(eyeToWorld) * normalize(p) * reach;
-    float glow = 0.;
-    for (int i = 0; i < 20; i++) {
-      float t = (float(i) + phase) / 20.;
-      glow += lampsAt(start + delta * t).a * (1. - .65 * t);
-    }
-    glow *= reach * (.035 / 20.);
-  #endif
-  #ifdef ULTRA
-    gl_FragColor = vec4(ao, bounce * 2.0 + glow * vec3(1.0, 0.75, 0.42));
-  #else
     gl_FragColor = vec4(ao, glow, 0.0, 1.0);
   #endif
 }`,
@@ -288,13 +328,13 @@ void main() {
   private aoQuad = new FullScreenQuad(this.aoMaterial);
   private screen = new FullScreenQuad(this.compositeMaterial);
 
-  constructor(ultra = false, lamps?: Lamplight) {
-    if (ultra) {
+  constructor(weather?: Weather, lamps?: Lamplight) {
+    if (weather) {
       for (const m of [this.aoMaterial, this.compositeMaterial]) {
         m.defines.ULTRA = 1;
         if (lamps) m.defines.NIGHT = 1;
       }
-      if (lamps) Object.assign(this.aoMaterial.uniforms, lamps, { eyeToWorld: { value: new Matrix4() } });
+      Object.assign(this.aoMaterial.uniforms, weather.uniforms, lamps, { eyeToWorld: { value: new Matrix4() } });
       this.bloom = new Bloom(this.compositeMaterial, !!lamps);
     }
     this.target.texture.minFilter = LinearFilter;

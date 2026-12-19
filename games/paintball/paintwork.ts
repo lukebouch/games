@@ -10,6 +10,8 @@ import { lit, seen } from './shading.ts';
 const SQUARES = PAINT_KEPT * 8;
 /** Seconds until a splash has stopped growing and dripping, and what it hides can go. */
 const SETTLE = 2;
+/** The deepest part of a fresh splat has lost its sheen by this age. */
+export const DRY = 15;
 /** How to draw a splash's rectangles again when they are cut down or moved to another depth. */
 type Splat = { face: ReturnType<typeof plane>; centre: number[]; col: readonly number[]; light: number[]; shape: number[]; radius: number; settled: number; slots: Map<Part, number[]>; entry?: Entry<Splat> };
 export class Paintwork {
@@ -68,13 +70,22 @@ vec2 paintAt(vec2 p, float age) {
 float age = vShape.y;
 vec2 at = (floor(vAt / PX) + 0.5) * PX;
 vec2 found = paintAt(at, age);
-float gloss = 1.0 - smoothstep(0.5, 6.0, age);
+// Thin flecks dry first. The deep centre keeps its sheen after the rim goes matte.
+float thickness = smoothstep(0., .12, -found.x);
+float gloss = ultra ? 1. - smoothstep(1. + 2. * thickness, mix(8., ${DRY.toFixed(1)}, thickness), age)
+                    : 1. - smoothstep(.5, 6., age);
 bool liquid = ultra && vision < 0.5 && gloss > 0.0;
 if (liquid) {
   // A thick bead at the perimeter, a flatter pool inside. Take the slope in view
   // space before discarding, while neighbouring fragments still have heights.
   float depth = -paintAt(vAt, age).x;
   float height = 0.014 * smoothstep(-0.018, 0.035, depth) + 0.009 * smoothstep(0., 0.16, depth);
+  // A damped ripple runs out from impact, leaving small ridges in the pool.
+  float r = length(vAt);
+  float ripple = sin(85. * r - age * 32.) * exp(-4. * age - 14. * abs(r - .65 * age));
+  float ridges = sin(vAt.x * 43. + sin(vAt.y * 29.)) * sin(vAt.y * 62. + vShape.x);
+  float fine = 1. - smoothstep(.01, .04, length(fwidth(vAt)));
+  height += fine * smoothstep(0., .04, depth) * (.006 * ripple + .0013 * ridges);
   vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
   vec3 a = cross(dy, normal), b = cross(normal, dx);
   vec3 slope = (a * dFdx(height) + b * dFdy(height)) / max(dot(dx, a), 1.e-10);
@@ -89,14 +100,25 @@ if (liquid) {
   vec3 eye = normalize(vViewPosition);
   vec3 ray = reflect(-eye, normal);
   float rim = pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 4.0);
-  float glint = pow(max(0.0, dot(ray, mat3(viewMatrix) * sun)), 80.0);
+  float facing = max(0., dot(ray, mat3(viewMatrix) * sun));
+  float glint = .45 * pow(facing, 24.) + 2.4 * pow(facing, 220.);
   vec3 sky = getHemisphereLightIrradiance(hemisphereLights[0], ray) * (vLight.a * RECIPROCAL_PI);
   // Actual direct light includes shadowing and flashlights. Avoid a white highlight in darkness.
   vec3 incident = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.012));
-  vec3 reflection = (sky + 2.0 * lamps * vLight.rgb) * (0.09 + 0.72 * rim);
+  // Reflect the same moving banks as the sky, with a single soft lookup
+  // for the blurred reflection on curved paint.
+  vec3 worldRay = ray * mat3(viewMatrix);
+  if (day && worldRay.y > .05) {
+    vec3 p = cameraPosition - vViewPosition * mat3(viewMatrix);
+    float overcast = cloudCover(p, worldRay);
+    sky += mix(vec3(.06, .22, .48), vec3(.94, .96, 1.), overcast)
+         * vLight.a * smoothstep(.05, .3, worldRay.y);
+  }
+  vec3 reflection = (sky + 2.0 * lamps * vLight.rgb) * (.13 + .76 * rim);
   reflection += incident * (day ? 1.65 * glint : 0.65 * pow(max(0., dot(ray, eye)), 32.));
   if (found.y < 0.0) reflection += 0.5 * (sky + incident);
-  outgoingLight = outgoingLight * (1.0 - 0.18 * gloss) + reflection * gloss;
+  outgoingLight *= 1. - gloss * (.12 + .18 * (1. - thickness) + .22 * rim);
+  outgoingLight += reflection * gloss;
 } else if (wet && !ultra) {
   // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
   vec3 eye = normalize(vViewPosition);

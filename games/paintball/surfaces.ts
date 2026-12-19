@@ -1,5 +1,6 @@
 import { BufferAttribute, type Mesh, type ShaderMaterial, type Scene, type DirectionalLight } from 'three';
 import { LAMP_GRID, lamplight, type Lamplight } from './lamplight.ts';
+import { CLOUDS, Weather } from './weather.ts';
 import { Rain } from './rain.ts';
 import { MovingShadows } from './moving-shadows.ts';
 import type { World } from './world.ts';
@@ -7,11 +8,13 @@ import type { World } from './world.ts';
 /** Map resources that live only while Ultra is selected. The daytime material
  * may be replaced while the map is open, when its traced lighting finishes loading. */
 export class Surfaces {
+  readonly weather: Weather;
   readonly lamps?: Lamplight;
   readonly rain?: Rain;
   readonly shadows?: MovingShadows;
   private active = new Set<ShaderMaterial>();
   constructor(w: World, scene: Scene, night: boolean, drift: { value: number }, sun: DirectionalLight, movers: Mesh[]) {
+    this.weather = new Weather(w, scene, night, drift, sun);
     if (night) {
       this.lamps = lamplight(w);
       if (w.name === 'Lantern Express') {
@@ -25,6 +28,7 @@ export class Surfaces {
     if (this.active.has(material)) return;
     this.active.add(material);
     material.defines.FINISH = 1;
+    material.uniforms.weatherMap = this.weather.uniforms.weatherMap;
     if (this.lamps) {
       material.defines.LAMPLIGHT = 1;
       Object.assign(material.uniforms, this.lamps);
@@ -53,9 +57,11 @@ export class Surfaces {
       for (const uniforms of [this.lamps, this.rain?.uniforms]) {
         if (uniforms) for (const key of Object.keys(uniforms)) delete material.uniforms[key];
       }
+      delete material.uniforms.weatherMap;
       delete material.uniforms.movingShadow;
       material.needsUpdate = true;
     }
+    this.weather.dispose();
     this.rain?.dispose();
     this.lamps?.lampGrid.value.dispose();
     this.shadows?.dispose();
@@ -81,7 +87,7 @@ void finishFace() {
 
 export const SURFACE_FRAGMENT = `
 #ifdef FINISH
-uniform float drift;
+${CLOUDS}
 #ifdef MOVING_SHADOW
 uniform highp sampler2DShadow movingShadow;
 float movingShade(vec3 pos) {
@@ -146,10 +152,12 @@ vec3 finishSurface(vec3 col, vec3 p, vec3 direct, vec3 key, bool daytime) {
   if (daytime && kind != 4.) {
     // Project the moving cloud layer down the sun vector so a shadow crosses
     // roofs, walls and paving continuously. Leave the indirect sky light intact.
-    vec2 cloud = (p.xz - p.y * key.xz / max(key.y, .1) - drift * vec2(1.4, .43)) * .023;
-    float cover = smoothstep(.52, .82, .74 * grainAt(cloud) + .26 * grainAt(cloud * 2.7));
-    col -= direct * cover * vec3(.46, .38, .26);
-    direct *= 1. - .42 * cover;
+    float cover = cloudCover(p, key);
+    #ifdef TRACED
+      direct *= vec3(1.55, 1.32, 1.05);
+    #endif
+    col -= direct * cover * vec3(.65, .58, .46);
+    direct *= 1. - .65 * cover;
   }
   float brightness = max(col.r, max(col.g, col.b));
   if (kind == 4.) {

@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, PointsMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
 import { handFov } from './models.ts';
@@ -58,6 +58,7 @@ export class Field {
   private bg = new Color();
   private contactShading?: ContactShading;
   private waterPlanes: (WaterPlane & { reflection: Reflection; material: Material })[] = [];
+  private reflectionSkip: Object3D[] = [];
   private groundUniforms?: GroundUniforms;
   private daylight?: Awaited<ReturnType<typeof loadDaylight>>;
   private daylightFile?: string;
@@ -284,6 +285,7 @@ export class Field {
     this.extras.push(...this.distant);
     if (w.lamps.length) this.extras.push(halos(w, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
+    this.reflectionSkip = [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees];
     this.appliedLevel = null;
     this.sunlight();
     this.clearPaint();
@@ -462,6 +464,7 @@ export class Field {
     const mats = new Set<Material>();
     for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); }
     this.waterPlanes = [];
+    this.reflectionSkip = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
       if (m.material !== this.waterFast && m.material !== this.daylight?.solid && m.material !== this.daylight?.floor) mats.add(m.material as Material);
@@ -648,14 +651,15 @@ export class Field {
       if (m.visible) m.renderOrder = -20 + Math.min(19, Math.floor(dist / 20));
     }
     seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
-    this.gl.info.reset(); this.gl.clear(true, true, false);
+    this.gl.info.reset();
+    if (!this.ultra) this.gl.clear(true, true, false);
+    else if (showHands) this.gl.clear(false, true, false);
     this.things.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.flush();
     if (this.ultra) {
-      const actors = [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall];
       for (const plane of this.waterPlanes) {
-        plane.reflection.draw(this.gl, this.scene, this.cam, this.frustum, this.world, plane, this.waterMeshes, actors);
+        plane.reflection.draw(this.gl, this.scene, this.cam, this.frustum, this.world, plane, this.waterMeshes, this.reflectionSkip);
       }
       (this.contactShading ??= new ContactShading()).draw(this.gl, this.scene, this.cam, this.sun);
     } else this.gl.render(this.scene, this.cam);

@@ -29,12 +29,16 @@ const FAST_PCF = `if ( shadowMode < 0.5 ) {
   shadow = texture( shadowMap, shadowCoord.xyz );
 } else {
   #ifdef TRACED
-    shadow = 0.0;
-    for (int i = 0; i < 12; i++) {
-      vec2 offset = vogelDiskSample(i, 12, 0.0) * radius;
-      shadow += texture(shadowMap, vec3(shadowCoord.xy + offset, shadowCoord.z - 0.00012));
-    }
-    shadow /= 12.0;
+    vec2 r = radius * 0.55;
+    vec2 a = vec2(r.x * 0.9, r.y * 0.45);
+    vec2 b = vec2(-r.x * 0.45, r.y * 0.9);
+    float z = shadowCoord.z - 0.00012;
+    shadow = (
+      texture(shadowMap, vec3(shadowCoord.xy + a, z)) +
+      texture(shadowMap, vec3(shadowCoord.xy - a, z)) +
+      texture(shadowMap, vec3(shadowCoord.xy + b, z)) +
+      texture(shadowMap, vec3(shadowCoord.xy - b, z))
+    ) * 0.25;
   #else
   vec2 o = radius * 0.45;
   shadow = (

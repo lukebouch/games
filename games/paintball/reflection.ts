@@ -1,4 +1,5 @@
 import { type Frustum, Matrix4, type Mesh, type Object3D, PerspectiveCamera, Plane, type Scene, Sphere, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { seen } from './shading.ts';
 import { sees, type World } from './world.ts';
 
 export type WaterPlane = { y: number; meshes: Mesh[] };
@@ -66,17 +67,22 @@ export class Reflection {
     const e = cam.projectionMatrix.elements;
     e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const scale = Math.min(0.5, 960 / gl.domElement.width);
+    const scale = Math.min(0.3, 384 / gl.domElement.width);
     this.target.setSize(Math.max(1, Math.round(gl.domElement.width * scale)), Math.max(1, Math.round(gl.domElement.height * scale)));
     // Keep opponents and their shadows out of reflections, including those behind the viewer.
     for (const group of [water, actors]) for (const m of group) if (m.visible) { m.visible = false; this.hidden.push(m); }
     const previous = gl.getRenderTarget();
+    const prevShadow = seen.shadowMode.value, prevDetail = seen.detail.value;
     try {
+      seen.shadowMode.value = 0;
+      seen.detail.value = 0;
       gl.setRenderTarget(this.target);
       gl.clear();
       gl.render(scene, cam);
       this.enabled.value = true;
     } finally {
+      seen.shadowMode.value = prevShadow;
+      seen.detail.value = prevDetail;
       gl.setRenderTarget(previous);
       for (const m of this.hidden) m.visible = true;
       this.hidden.length = 0;

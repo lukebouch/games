@@ -36,6 +36,8 @@ type Mover = {
   x?: number; y?: number; z?: number; r?: number;
   /** Small local prop (cow tail, swinging sign, door) that can be distance-culled when far away. */
   small?: boolean;
+  /** Large arena mover inside the sun shadow frustum that casts a dynamic shadow on Ultra. */
+  cast?: boolean;
 };
 
 export class Field {
@@ -121,7 +123,7 @@ export class Field {
 
   /** Throws if there is no WebGL to draw with. */
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.shadowMap.autoUpdate = false;
     this.gl.autoClear = false; this.gl.info.autoReset = false;
     const gpu = (() => { try { const g = this.gl.getContext(); return String(g.getParameter(g.RENDERER)).slice(0, 80); } catch { return ''; } })();
@@ -251,12 +253,14 @@ export class Field {
       this.extras.push(show.sparks, show.cone);
       this.moving.push({ pose: t => show.pose(t, t > 0 && this.vision === EYES) });
     }
+    const wheelSet = new Set(b.wheels);
     const moving = [...b.wheels, ...b.vista.moving];
     if (moving.length) {
       const material = lit(new MeshLambertMaterial({ vertexColors: true }));
       const rides = shows.length ? lit(new MeshLambertMaterial({ vertexColors: true, fog: false })) : material;
       for (const part of moving) {
         const way = part.motion;
+        const inArena = wheelSet.has(part);
         // By night a train beyond the fence is a ghost of itself, seen through the dark and gone at either end.
         const ghost = night && way.kind === 'freight' ? new MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false }) : null;
         const g = shape(part);
@@ -269,11 +273,12 @@ export class Field {
           this.heavens.push(m);
           this.moving.push({ mesh: m, pose: t => { pose(t); ghost.opacity = 0.5 * Math.min(1, (way.l / 2 + 70 - Math.abs(freight(t, way.l).at)) / 50); } });
         } else if (way.kind === 'train' && way.track.coaster) {
-          this.moving.push({ mesh: m, pose: (_, time) => pose(time) });
+          this.moving.push({ mesh: m, pose: (_, time) => pose(time), cast: inArena });
         } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel') {
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r: rad + (way.kind === 'carousel' ? 1 : 0.5), small: way.kind === 'rock' && rad < 3.5 });
+          const small = way.kind === 'rock' && rad < 3.5;
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r: rad + (way.kind === 'carousel' ? 1 : 0.5), small, cast: inArena && !small });
         } else {
-          this.moving.push({ mesh: m, pose });
+          this.moving.push({ mesh: m, pose, cast: inArena });
         }
         this.extras.push(m);
       }
@@ -300,8 +305,8 @@ export class Field {
   private fitShadowMap(level: Level) {
     if (!this.world) return;
     const cap = this.gl.capabilities.maxTextureSize;
-    // Large maps use 4096 only on High; Medium uses 2048 (4x less VRAM, fits GPU L2 cache); Low skips shadow fetches altogether.
-    const want = Math.min(cap, level === 'High' && isLarge(this.world) ? 4096 : 2048);
+    // Large daytime maps use 4096 on High; Medium and night maps (dim moonlight) use 2048 to stay L2-cache friendly.
+    const want = Math.min(cap, level === 'High' && isLarge(this.world) && !this.night ? 4096 : 2048);
     if (this.sun.shadow.mapSize.x !== want) {
       this.sun.shadow.mapSize.set(want, want);
       this.sun.shadow.map?.dispose();
@@ -544,7 +549,7 @@ export class Field {
     }
     this.traced = traced;
     if (ultra && this.world && !this.surfaces) {
-      const casters = this.moving.flatMap(m => m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []);
+      const casters = this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []);
       this.surfaces = new Surfaces(this.world, this.scene, this.night, seen.drift, this.sun, casters);
     } else if (!ultra && this.surfaces) {
       this.surfaces.dispose(); this.surfaces = undefined;
@@ -622,8 +627,8 @@ export class Field {
         const dx = mv.x - pos.x, dy = mv.y! - pos.y, dz = mv.z! - pos.z;
         const d2 = dx * dx + dy * dy + dz * dz;
         mv.mesh.visible = (!mv.small || d2 <= smallMoverFar * smallMoverFar) && this.inView(mv.x, mv.y!, mv.z!, mv.r!);
-        // Offscreen props can still cast shadows into the view.
-        if (!mv.mesh.visible && !this.surfaces) continue;
+        // Offscreen props only need posing if they cast dynamic moving shadows.
+        if (!mv.mesh.visible && !(mv.cast && this.surfaces?.shadows)) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
     }
@@ -680,7 +685,6 @@ export class Field {
     seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
     this.gl.info.reset();
     if (!postProcess) this.gl.clear(true, true, false);
-    else if (showHands) this.gl.clear(false, true, false);
     this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.flush();
@@ -695,11 +699,14 @@ export class Field {
       this.beams?.mute(true);
       try {
         if (rain) {
-          rain.mirror.drawPlane(this.gl, this.scene, this.cam, 0, this.waterMeshes, this.reflectionSkip, 960);
+          rain.mirror.drawPlane(this.gl, this.scene, this.cam, 0, this.waterMeshes, this.reflectionSkip, 512);
           rain.uniforms.puddles.value = rain.mirror.map.value;
         }
+        let reflected = 0;
         for (const plane of this.waterPlanes) {
+          if (reflected >= 2) { plane.reflection.enabled.value = false; continue; }
           plane.reflection.draw(this.gl, this.scene, this.cam, this.frustum, this.world, plane, this.waterMeshes, this.reflectionSkip);
+          if (plane.reflection.enabled.value) reflected++;
         }
       } finally {
         this.beams?.mute(false);

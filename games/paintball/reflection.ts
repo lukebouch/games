@@ -19,7 +19,8 @@ export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum,
     const area = index.count / 6;
     if (area * height * zoom * zoom < 0.001 * distance ** 3) continue;
     // Each six indices in waterPatches start at the low x,z corner of a metre square.
-    const p = g.getAttribute('position'), stride = distance < 8 ? 1 : area > 1000 ? 13 : 5;
+    const p = g.getAttribute('position'), baseStride = distance < 8 ? 1 : area > 1000 ? 13 : 5;
+    const stride = Math.max(baseStride, Math.ceil(area / (distance < 8 ? 48 : 24)));
     cell.radius = 0.75;
     for (let i = 0; i < index.count; i += 6 * stride) {
       const v = index.getX(i), at = cell.center.set(p.getX(v) + 0.5, plane.y + 0.08, p.getZ(v) + 0.5);
@@ -32,7 +33,7 @@ export function visibleWater(w: World, eye: PerspectiveCamera, frustum: Frustum,
 /** One half-resolution mirror per waterline. Clip away the bed. */
 export class Reflection {
   private camera = new PerspectiveCamera();
-  private target = new WebGLRenderTarget(1, 1);
+  private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false });
   private plane = new Plane();
   private clip = new Vector4();
   private corner = new Vector4();
@@ -45,7 +46,7 @@ export class Reflection {
   draw(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, frustum: Frustum, w: World, plane: WaterPlane, water: Mesh[], actors: Object3D[]) {
     this.enabled.value = false;
     if (!visibleWater(w, eye, frustum, plane)) return;
-    this.drawPlane(gl, scene, eye, plane.y, water, actors, seen.ultra.value ? 768 : 384);
+    this.drawPlane(gl, scene, eye, plane.y, water, actors, seen.ultra.value ? 512 : 384);
   }
   drawPlane(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, y: number, water: Mesh[], actors: Object3D[], limit: number) {
     this.enabled.value = false;
@@ -71,15 +72,16 @@ export class Reflection {
     const e = cam.projectionMatrix.elements;
     e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const scale = Math.min(seen.ultra.value ? 0.5 : 0.3, limit / gl.domElement.width);
+    const scale = Math.min(seen.ultra.value ? 0.35 : 0.3, limit / gl.domElement.width);
     this.target.setSize(Math.max(1, Math.round(gl.domElement.width * scale)), Math.max(1, Math.round(gl.domElement.height * scale)));
     // Keep opponents and their shadows out of reflections, including those behind the viewer.
     for (const group of [water, actors]) for (const m of group) if (m.visible) { m.visible = false; this.hidden.push(m); }
     const previous = gl.getRenderTarget();
-    const prevShadow = seen.shadowMode.value, prevDetail = seen.detail.value;
+    const prevShadow = seen.shadowMode.value, prevDetail = seen.detail.value, prevFinish = seen.finish.value;
     try {
       seen.shadowMode.value = 0;
       seen.detail.value = 0;
+      seen.finish.value = 0;
       gl.setRenderTarget(this.target);
       gl.clear();
       gl.render(scene, cam);
@@ -87,6 +89,7 @@ export class Reflection {
     } finally {
       seen.shadowMode.value = prevShadow;
       seen.detail.value = prevDetail;
+      seen.finish.value = prevFinish;
       gl.setRenderTarget(previous);
       for (const m of this.hidden) m.visible = true;
       this.hidden.length = 0;

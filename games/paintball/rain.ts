@@ -32,7 +32,7 @@ export class Rain {
       puddles: { value: null as Texture | null }, streetProjection: this.mirror.projection, reflected: this.mirror.enabled,
     };
     // Drop positions wrap around the eye in world space, so strafing doesn't drag rain along.
-    const g = new BufferGeometry(), points = new Float32Array(5200 * 6);
+    const g = new BufferGeometry(), points = new Float32Array(2800 * 6);
     for (let i = 0; i < points.length; i += 6) {
       const x = Math.random() * 36, y = Math.random() * 18, z = Math.random() * 36;
       points.set([x, y, z, x, y + 0.19, z], i);

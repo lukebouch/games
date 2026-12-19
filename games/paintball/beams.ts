@@ -43,7 +43,18 @@ export class Beams {
   get reflectionSkip() { return this.shafts.flatMap(s => [s.cone, s.flare]); }
   private lights = [this.own, ...this.spots];
   private levels = new Float64Array(this.lights.length);
+  private savedCast = 0;
+  private savedOwn = 0;
   mute(muted: boolean) {
+    if (muted) {
+      this.savedCast = seen.castSpots.value;
+      this.savedOwn = seen.ownSpot.value;
+      seen.castSpots.value = 0;
+      seen.ownSpot.value = 0;
+    } else {
+      seen.castSpots.value = this.savedCast;
+      seen.ownSpot.value = this.savedOwn;
+    }
     for (let i = 0; i < this.lights.length; i++) {
       const light = this.lights[i];
       if (muted) { this.levels[i] = light.intensity; light.intensity = 0; }

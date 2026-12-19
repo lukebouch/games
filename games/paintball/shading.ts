@@ -15,7 +15,7 @@ export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 export const HOT = [9, 9, 9, 1] as const;
 /** Shared by every material. `lamps` is how bright lamplight is. `shadowMode`: 0 = off (Low), 1 = 1-tap HW PCF (Medium), 2 = 4-tap PCF (High), 3 = 12-tap PCF (Ultra). */
 export const seen = {
-  ultra: { value: false }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
+  ultra: { value: false }, finish: { value: 1 }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
   castSpots: { value: 0 }, ownSpot: { value: 0 },
   drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
   // Two metres towards the sun, in the orthographic shadow map's depth units.
@@ -25,19 +25,26 @@ export const seen = {
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
-/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High), 3 = 12-tap disk (Ultra). Uniform branch is zero-divergence. */
+/** Adaptive hardware PCF: 0 = off, 1 = 1-tap hardware 2x2 PCF (Medium), 2 = 4-tap hardware PCF (High), 3 = adaptive 4/8-tap rotated Vogel disk (Ultra). */
 const FAST_PCF = `if ( shadowMode < 0.5 ) {
   shadow = 1.0;
-} else if ( shadowMode < 1.5 ) {
+} else if ( shadowMode < 1.5 || shadowRadius <= 0.0 ) {
   shadow = texture( shadowMap, shadowCoord.xyz );
 } else if (shadowMode > 2.5) {
-  float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
-  shadow = 0.;
-  for (int i = 0; i < 12; ++i) {
-    vec2 offset = vogelDiskSample(i, 12, phi) * radius;
-    shadow += texture(shadowMap, vec3(shadowCoord.xy + offset, shadowCoord.z - .0001));
-  }
-  shadow /= 12.;
+  // Branch-free, trig-free 4-angle rotated hardware 2x2 PCF (16 depth texels per pixel).
+  vec2 q = mod(floor(gl_FragCoord.xy), 2.0);
+  float diag = q.x != q.y ? 1.0 : 0.0;
+  float flip = q.x > 0.5 ? -1.0 : 1.0;
+  vec2 r = radius * 0.72;
+  vec2 a = (diag > 0.5 ? vec2(0.866, 0.5) : vec2(0.5, 0.866)) * flip * r;
+  vec2 b = vec2(-a.y, a.x);
+  float z = shadowCoord.z - .0001;
+  shadow = (
+    texture(shadowMap, vec3(shadowCoord.xy + a * 0.92, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy - a * 0.65, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy + b * 0.78, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy - b * 0.85, z))
+  ) * 0.25;
 } else {
   #ifdef TRACED
     vec2 r = radius * 0.55;
@@ -72,14 +79,8 @@ uniform float detail, lift;
 float sunRadius(float radius) {
   if (detail <= 0.0) return radius;
   if (shadowMode > 2.5) {
-    // Three blocker depths soften the shadow gradually as it leaves the caster.
-    vec3 pos = vDirectionalShadowCoord[0].xyz;
-    float width = .8;
-    for (int i = 0; i < 3; ++i) {
-      pos.z -= lift * (.28 + float(i) * .83);
-      width += (1. - texture(directionalShadowMap[0], pos)) * .95;
-    }
-    return width;
+    vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift * 0.9, 0.0);
+    return 0.9 + (1.0 - texture(directionalShadowMap[0], above.xyz)) * 2.1;
   }
   vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
   float openSky = texture(directionalShadowMap[0], above.xyz);
@@ -114,7 +115,7 @@ vBounce = bounce.rgb;
 #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', common + CLOUDS + '\nuniform vec3 fieldEye;\nuniform float vision, lamps, grain, mist;')
       .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, SUN_SHADOW].join('\n'))
-      .replace('#include <lights_fragment_begin>', GATED_LIGHTS_BEGIN.replace('directionalLightShadow.shadowRadius,', 'sunRadius(directionalLightShadow.shadowRadius),'))
+      .replace('#include <lights_fragment_begin>', GATED_LIGHTS_BEGIN.replace('directionalLightShadow.shadowRadius,', 'sunRadius(directionalLightShadow.shadowRadius),').replace('spotLightShadow.shadowRadius,', '0.0,'))
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
@@ -187,7 +188,7 @@ export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows:
   }]);
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
   uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
-  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift; uniforms.finishOn = seen.finish;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -298,7 +299,7 @@ void main() {
         DirectionalLightShadow ds = directionalLightShadows[0];
         sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
         #ifdef MOVING_SHADOW
-          sh *= movingShade(vDirectionalShadowCoord[0].xyz);
+          if (sh > 0.001) sh *= movingShade(vDirectionalShadowCoord[0].xyz);
         #endif
       }
     #endif
@@ -331,12 +332,14 @@ void main() {
     vec3 col = vCol;
   #endif
   #ifdef FINISH
-    #ifdef GROUND_TEX
-      vec3 beam = direct * diff;
-    #else
-      vec3 beam = vDirect * sh;
-    #endif
-    col = finishSurface(col, cameraPosition - vView.xyz, beam, sun, true);
+    if (finishOn > 0.5) {
+      #ifdef GROUND_TEX
+        vec3 beam = direct * diff;
+      #else
+        vec3 beam = vDirect * sh;
+      #endif
+      col = finishSurface(col, cameraPosition - vView.xyz, beam, sun, true);
+    }
   #elif defined(TRACED)
     // Gentle highlight rolloff on white plaster and stone.
     vec3 shoulder = max(vec3(0.0), col - 0.6);
@@ -457,7 +460,7 @@ export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; d
   }]);
   uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain;
   uniforms.castSpots = seen.castSpots; uniforms.ownSpot = seen.ownSpot; uniforms.shadowMode = seen.shadowMode;
-  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.finishOn = seen.finish;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -595,7 +598,7 @@ void main() {
   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     if (shadowMode > 0.5 && direct.r + direct.g + direct.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
-      direct *= getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, ds.shadowRadius, vDirectionalShadowCoord[0]);
+      direct *= getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, 0.0, vDirectionalShadowCoord[0]);
       #ifdef MOVING_SHADOW
         direct *= movingShade(vDirectionalShadowCoord[0].xyz);
       #endif
@@ -622,7 +625,7 @@ void main() {
                   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP)
                     if (shadowMode > 0.5) {
                       SpotLightShadow ss = spotLightShadows[i];
-                      att *= getShadow(spotShadowMap[i], ss.shadowMapSize, ss.shadowIntensity, ss.shadowBias, ss.shadowRadius, vSpotLightCoord[i]);
+                      att *= getShadow(spotShadowMap[i], ss.shadowMapSize, ss.shadowIntensity, ss.shadowBias, 0.0, vSpotLightCoord[i]);
                     }
                   #endif
                   spotSum += sl.color * (ndl * RECIPROCAL_PI * att);
@@ -656,7 +659,7 @@ void main() {
   #endif
   vec3 col = diff * (indirect + direct);
   #ifdef FINISH
-    if (vision < .5) {
+    if (vision < .5 && finishOn > 0.5) {
       vec3 wp = cameraPosition + vMvPos * mat3(viewMatrix);
       col = finishSurface(col, wp, direct, sun, false);
     }
@@ -862,7 +865,7 @@ if (reflectWater && vision < .5) {
   outgoingLight = mix(outgoingLight * vec3(0.28, 0.52, 0.61), reflected * vec3(0.85, 0.97, 1.0), fresnel);
   outgoingLight += vec3(0.35, 0.46, 0.5) * foam;
 }` : ''}
-if (ultra && day && shore > .0) {
+if (ultra && day && shore > .0 && fine > .0) {
   // Crossing wave fronts focus the sun into filaments in the shallows.
   vec2 bed = vWater.xz * 5.8 + up.xz * .48;
   vec2 a = sin(bed + sin(bed.yx * 1.27 + time * .81) + vec2(.73, -.54) * time);

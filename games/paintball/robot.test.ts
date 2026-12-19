@@ -715,8 +715,8 @@ test('a robot with the elytra flies somewhere far, firing straight down to climb
   await learn(wide);
   let flew = 0;
   for (let seed = 1; seed <= 4; seed++) {
-    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, wide, seed), { m } = t, r = t.robots()[0];
-    r.rank = G.ELYTRA_RANK; r.marker.gun = G.RIFLE;
+    const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, elytra: 1 }, wide, seed), { m } = t, r = t.robots()[0];
+    r.marker.gun = G.RIFLE;
     let high = 0, shots = 0, landed = false;
     for (let i = 0; i < G.ticks(40) && !landed; i++) {
       benched(m); r.shield = 0; t.go(1);

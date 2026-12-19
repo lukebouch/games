@@ -144,7 +144,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- state ----
-  const ahead = new Predictor(), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
+  const ahead = new Predictor(settings.elytra === 1), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
@@ -288,8 +288,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const up = !!rank && !!o.rank && o.rank.n > rank;
     if (up && tells && !replaying()) {
       const { n } = o.rank!;
-      const hint = n === G.ELYTRA_RANK ? ' Double tap Space to fly where you look until you land, and fire to push yourself the other way: down to rise, ahead to slow.' : '';
-      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}!${hint}`, now, hint ? 4 : undefined);
+      hud.say(`Rank ${n} · ${G.PERKS[n - 2]}!`, now);
       tell(S.earn);
     }
     else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
@@ -801,7 +800,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
-      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1;
+      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1;
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;

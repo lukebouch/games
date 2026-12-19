@@ -290,7 +290,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
       const loading = p.marker.reload > 0;
-      if (P.stepAndTrigger(this.world, p.body, p.marker, k, p.rank, this.ticks)) shots.push(this.shoot(p, k, seq));
+      if (P.stepAndTrigger(this.world, p.body, p.marker, k, this.settings.elytra === 1, this.ticks)) shots.push(this.shoot(p, k, seq));
       if (p.busy) p.busy--;
       if (k.b & K.USE) this.use(p, k);
       if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });

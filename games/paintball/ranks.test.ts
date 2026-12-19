@@ -66,14 +66,11 @@ test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with tw
   assert.deepEqual([p.rank, p.grenades], [4, 2]);
 });
 
-test('rank 3 flies where it looks from a double tap of jump until it lands, shots only kick while flying, and only downward shots give lift, including on prediction replay', () => {
-  const { m, put, go, splat } = setup();
+test('with the elytra on, anyone flies where they look from a double tap of jump until they land, shots only kick while flying, and only downward shots give lift, including on prediction replay', () => {
+  const { m, put, go } = setup({ elytra: 1 });
   const p = put(1, 10, 0);
   const down = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
-  p.points = G.RANKS[G.ELYTRA_RANK - 1] - G.POINTS.splat;
-  splat(1, 2);
-  assert.equal(p.rank, G.ELYTRA_RANK);
-  put(1, 10, 0);
+  assert.equal(p.rank, 1);
   go({ 1: { ...down, b: K.FIRE } });
   assert.ok(p.body.ground);
   p.body.y = 14; p.body.ground = false;
@@ -111,7 +108,7 @@ test('rank 3 flies where it looks from a double tap of jump until it lands, shot
   // Facing down while going fast would dive, so come to a stop first.
   p.body.vx = p.body.vz = 0;
 
-  const ahead = new Predictor(), own = { ...m.viewFor(1), ack: 0 };
+  const ahead = new Predictor(true), own = { ...m.viewFor(1), ack: 0 };
   ahead.snap(m.world, own, true);
   const ammo = p.marker.ammo, before = p.body.vy;
   for (let i = 0; i <= G.FIRE_TICKS; i++) {
@@ -126,18 +123,18 @@ test('rank 3 flies where it looks from a double tap of jump until it lands, shot
 });
 
 /** A body flown from high in an open sky, and how it goes for `secs` seconds of `k` with `gun`. */
-function flight(gun: G.Gun = G.RIFLE, rank = G.ELYTRA_RANK) {
+function flight(gun: G.Gun = G.RIFLE, wings = true) {
   const k = new Kit({ name: 't', w: 1000, d: 1000 });
   k.zone(0, 0, 20, 6, 6);
   const w = { ...k.done(), ceiling: 1000 }, b = P.newBody(0, 0, 400), mk = P.newMarker(gun);
   b.y = 200; b.ground = false; b.glide = true;
-  return { b, go: (k: Partial<K.Control>, secs: number) => { for (let i = 0; i < secs * 60; i++) P.stepAndTrigger(w, b, mk, { ...K.IDLE, ...k }, rank); } };
+  return { b, go: (k: Partial<K.Control>, secs: number) => { for (let i = 0; i < secs * 60; i++) P.stepAndTrigger(w, b, mk, { ...K.IDLE, ...k }, wings); } };
 }
 const deg = Math.PI / 180;
 
-test('rank 2 has no elytra yet: it is rank 3 that flies', () => {
-  assert.equal(G.ELYTRA_RANK, 3);
-  const { b, go } = flight(G.RIFLE, 2);
+test('with the elytra off, which it is unless the match turns it on, no one flies', () => {
+  assert.equal(G.defaults().elytra, 0);
+  const { b, go } = flight(G.RIFLE, false);
   go({}, 1 / 60);
   assert.ok(!b.glide);
 });
@@ -175,7 +172,7 @@ test('a downward shot while flying lifts most with the Sniper', () => {
   const k = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
   const rise = (g: G.Gun) => {
     const b: P.Body = { ...P.newBody(0, 5, 0), glide: true };
-    P.stepAndTrigger(m.world, b, P.newMarker(g), k, G.ELYTRA_RANK);
+    P.stepAndTrigger(m.world, b, P.newMarker(g), k, true);
     return b.vy;
   };
   const sniper = rise(G.SNIPER);

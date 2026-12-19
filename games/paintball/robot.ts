@@ -761,7 +761,7 @@ export class Robot {
   /** Whether to fly where they are going rather than walk: with the elytra, somewhere far, under open sky with nothing in the way up high, and more often for the restless. */
   private takeOff(p: Player, f: Feet): boolean {
     const m = this.c.m, w = m.world, b = p.body, mk = p.marker, to = f.ways.at(-1);
-    if (p.rank < G.ELYTRA_RANK || !to || f.wanted >= 0 || !b.ground || b.wade || b.ride || b.crouch || this.shake > 0 || m.ticks < this.soar) return false;
+    if (m.settings.elytra !== 1 || !to || f.wanted >= 0 || !b.ground || b.wade || b.ride || b.crouch || this.shake > 0 || m.ticks < this.soar) return false;
     // The Sniper fires too seldom to climb on.
     if (mk.gun === G.SNIPER || mk.reload || mk.ammo < mk.hopper / 3) return false;
     this.soar = m.ticks + G.ticks(this.r(1, 3));

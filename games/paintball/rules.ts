@@ -24,6 +24,8 @@ export const SETTINGS = {
   /** How full robots make the map, as each map says in its level's `robots`. Not `robots`, so that numbers kept from before it was this are forgotten. */
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  /** Whether everyone, robots too, has the elytra. */
+  elytra: { label: 'Elytra', value: 0, options: [[0, 'Off'], [1, 'On']] },
   ...PROXIMITY,
   /** Changed only in a match, from its settings. */
   carry: { ...PROXIMITY.carry, liveOnly: true },
@@ -107,7 +109,7 @@ export const RUN = 6, CROUCH = 2, TUCK = 3, WADE = 0.7, CLIMB = 3.5;
 export const LIFT = 4;
 export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
 /**
- * The elytra flies from a double tap of jump, the second within DOUBLE_TAP ticks and in the air, until they land.
+ * The elytra, which everyone has when the match's `elytra` setting is on, flies from a double tap of jump, the second within DOUBLE_TAP ticks and in the air, until they land.
  * Its wing pushes back GLIDE_GRIP of their speed across it for each metre a second they go, keeping GLIDE_KEEP of what
  * that takes as speed ahead, or when going backward pushes back GLIDE_STALL of it, while the air takes GLIDE_DRAG
  * likewise, and they go no faster than GLIDE_TOP metres a second. Each shot in flight kicks them SHOT_KICK metres a
@@ -115,7 +117,7 @@ export const STEP_UP = 0.55, JUMP_UP = 1.15, JUMP = 7, GRAVITY = 20, FALL = 30;
  * kick them until they are flying.
  */
 export const DOUBLE_TAP = ticks(0.5);
-export const ELYTRA_RANK = 3, GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
+export const GLIDE_GRIP = 0.5, GLIDE_KEEP = 0.9, GLIDE_DRAG = 0.006, GLIDE_STALL = 0.1, GLIDE_TOP = 30, SHOT_KICK = 4, MAX_RISE = 5 * Math.SQRT2;
 export const GROUND_ACCEL = 60, AIR_ACCEL = 14;
 /** How close a player's middle may come to the edge of the world. */
 export const EDGE = 0.5;
@@ -157,7 +159,7 @@ export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100, back: 10 } as c
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 100, 300, 600];
 /** What reaching each rank from 2 brings, for the rest of the match. None of it is to the gun. */
-export const PERKS = ['A grenade each life', 'Elytra, and back sooner', 'Two grenades each life'];
+export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
 /** The least grenades they come back in with at each rank, from rank 1. */
 export const LIFE_NADES = [0, 1, 1, 2];
 /** From this rank they are out this many seconds after a splat rather than RESPAWN. */

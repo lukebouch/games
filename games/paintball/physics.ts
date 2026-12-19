@@ -55,7 +55,7 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
 }
 
 /** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank = 1, tick?: number): void {
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, wings = false, tick?: number): void {
   const press = !!(k.b & K.JUMP) && !b.jumping;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   const twice = press && !!b.tap;
@@ -86,7 +86,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, rank
   b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
   const lift = liftAt(w, b.x, b.y, b.z), held = b.ground || b.climb || !!lift;
   // With the elytra, a double tap of jump ending in the air flies where they look rather than walks, until they land.
-  if (rank < G.ELYTRA_RANK || held || b.wade) delete b.glide;
+  if (!wings || held || b.wade) delete b.glide;
   else if (twice) b.glide = true;
   const flying = !!b.glide;
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
@@ -228,8 +228,8 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 }
 
 /** Shared by the match, local prediction and replay of unacknowledged inputs. */
-export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, rank: number, tick?: number): boolean {
-  step(w, b, k, m.gun, rank, tick);
+export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings: boolean, tick?: number): boolean {
+  step(w, b, k, m.gun, wings, tick);
   if (!trigger(m, k, b)) return false;
   if (b.glide) {
     // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.

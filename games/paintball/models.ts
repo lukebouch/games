@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, ELYTRA_RANK, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
@@ -260,6 +260,8 @@ export type Pose = {
   peer?: boolean;
   /** Their match rank, which shows: see BAND and BEACON. */
   rank?: number;
+  /** Wearing the elytra, which the match's settings give everyone or no one. */
+  wings?: boolean;
 };
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
@@ -308,7 +310,7 @@ export function fighter(r: Rig, p: Pose) {
   }
   r.push().move(0, hip - 0.05, 0).rx(-lean);
   o.torso(r, c, p.team);
-  if (rank >= ELYTRA_RANK && !dead) elytra(r, c, p.air);
+  if (p.wings && !dead) elytra(r, c, p.air);
   // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
     const z = p.outfit === TROOPER ? -0.25 : -0.21, c = p.paint, edge = tint(c, 0.64);

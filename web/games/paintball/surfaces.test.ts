@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DirectionalLight, Scene } from 'three';
+import { DirectionalLight, PerspectiveCamera, Scene, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { ContactShading } from './contact-shading.ts';
 import { Weather, weatherGround } from './weather.ts';
 import { Kit } from './kit.ts';
 import { bake } from './bake.ts';
@@ -13,6 +14,42 @@ function yard() {
   kit.zone(0, 0, 0, 2, 2);
   return kit;
 }
+
+test('Ultra multisamples only the field, at a count supported by both its colour and depth buffers', () => {
+  const scene = new Scene(), camera = new PerspectiveCamera(), sun = new DirectionalLight();
+  sun.shadow.map = new WebGLRenderTarget();
+  const weather = new Weather(yard().done(), scene, false, { value: 0 }, sun);
+  function draw(tier: 'High' | 'Ultra', extension: string, colour: number[] | null, depth: number[]) {
+    const shading = new ContactShading(tier === 'Ultra' ? weather : undefined);
+    const samples: number[] = [];
+    const context = {
+      R11F_G11F_B10F: 1, RGBA16F: 2, SRGB8_ALPHA8: 3, DEPTH_COMPONENT24: 4,
+      getInternalformatParameter(_: number, format: number) {
+        if (format === this.DEPTH_COMPONENT24) return new Int32Array(depth);
+        assert.equal(format, extension === 'EXT_color_buffer_float' ? this.R11F_G11F_B10F : extension ? this.RGBA16F : this.SRGB8_ALPHA8);
+        return colour && new Int32Array(colour);
+      },
+    };
+    const gl = {
+      domElement: { width: 1280, height: 720 },
+      extensions: { has: (name: string) => name === extension },
+      getContext: () => context,
+      setRenderTarget(target: WebGLRenderTarget | null) { if (target) samples.push(target.samples); },
+      clear() {}, render() {},
+    } as unknown as WebGLRenderer;
+    shading.draw(gl, scene, camera, sun);
+    shading.dispose();
+    return samples;
+  }
+  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_float', [8, 4, 2], [8, 4, 2]), [4, 0, 0]);
+  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_half_float', [4, 2], [2]), [2, 0, 0]);
+  assert.deepEqual(draw('Ultra', '', [4], [4]), [4, 0, 0]);
+  assert.deepEqual(draw('Ultra', '', [2], [4]), [0, 0, 0]);
+  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_float', null, [4]), [0, 0, 0]);
+  assert.deepEqual(draw('High', 'EXT_color_buffer_float', [4], [4]), [0, 0]);
+  weather.dispose();
+  sun.dispose();
+});
 
 test('lighting subdivisions leave bevels only at the actual ends of a board, by day and night', () => {
   const k = yard();

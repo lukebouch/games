@@ -74,7 +74,7 @@ void main() {
  * MRT pass, then upsamples onto the full frame.
  * Draw hands separately afterwards so the marker cannot darken the field. */
 export class ContactShading {
-  private target = new WebGLRenderTarget(1, 1, { samples: 0, stencilBuffer: false, colorSpace: SRGBColorSpace, depthTexture: new DepthTexture(1, 1) });
+  private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false, colorSpace: SRGBColorSpace, depthTexture: new DepthTexture(1, 1) });
   private half: WebGLRenderTarget;
   private halfPixel = new Vector2();
   private unproj = new Vector4();
@@ -306,34 +306,29 @@ vec4 lighting(float halfDepthCode) {
   return (sum + vec4(0.002, 0.0, 0.0, 0.0)) / (weight + 0.002);
 }
 
-float luma(vec2 uv) {
-  return dot(texture2D(frame, uv).rgb, vec3(.2126, .7152, .0722));
-}
-// Smooth stair steps along high-contrast diagonals. Pre-gate on free quad derivatives
-// so flat and fine-grained surfaces skip all neighbour texture reads.
-vec3 filtered(vec3 centre, float slope, float lc) {
-  if (slope < max(0.024, lc * 0.22)) return centre;
+// Fade in a small cross filter on high-contrast edges. A hard derivative cutoff
+// switches on and off as thin rails and leaves move between pixel quads.
+vec3 filtered(vec3 centre) {
   vec2 pixel = 1.0 / vec2(textureSize(frame, 0));
-  float a = luma(coord - pixel), b = luma(coord + vec2(pixel.x, -pixel.y));
-  float c = luma(coord + vec2(-pixel.x, pixel.y)), d = luma(coord + pixel);
-  float peak = max(max(a, b), max(c, d));
-  float low = min(min(a, b), min(c, d));
-  if (peak - low < max(0.012, peak * 0.22)) return centre;
-  vec2 edge = vec2(a + b - c - d, b + d - a - c);
-  float longest = max(abs(edge.x), abs(edge.y));
-  vec2 offset = pixel * edge * (0.72 / max(0.001, longest));
-  float w = min(abs(edge.x), abs(edge.y)) / max(0.001, longest);
-  return mix(centre, 0.5 * (texture2D(frame, coord - offset).rgb + texture2D(frame, coord + offset).rgb), 0.7 * w);
+  vec3 n = texture2D(frame, coord + vec2(0., pixel.y)).rgb;
+  vec3 s = texture2D(frame, coord - vec2(0., pixel.y)).rgb;
+  vec3 e = texture2D(frame, coord + vec2(pixel.x, 0.)).rgb;
+  vec3 w = texture2D(frame, coord - vec2(pixel.x, 0.)).rgb;
+  const vec3 weights = vec3(.2126, .7152, .0722);
+  float lc = dot(centre, weights);
+  float ln = dot(n, weights), ls = dot(s, weights), le = dot(e, weights), lw = dot(w, weights);
+  float peak = max(lc, max(max(ln, ls), max(le, lw)));
+  float low = min(lc, min(min(ln, ls), min(le, lw)));
+  float contrast = (peak - low) / (peak + .04);
+  return mix(centre, (n + s + e + w) * .25, .42 * smoothstep(.2, .6, contrast));
 }
 #endif
 void main() {
   vec3 col = texture2D(frame, coord).rgb;
   #ifdef ULTRA
-    float lc = dot(col, vec3(.2126, .7152, .0722));
-    float slope = abs(dFdx(lc)) + abs(dFdy(lc));
     vec4 bc = texture2D(bloomCore, coord);
     vec4 light = lighting(bc.a);
-    col = filtered(col, slope, lc) * light.r;
+    col = filtered(col) * light.r;
     vec3 bloom = bc.rgb * .38 + texture2D(bloomWide, coord).rgb * .62;
     #ifdef NIGHT
       col += light.gba * .21 + bloom * .72;
@@ -372,15 +367,24 @@ void main() {
   draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight) {
     const { width, height } = gl.domElement;
     if (this.bloom && !this.configured) {
+      const ctx = gl.getContext() as WebGL2RenderingContext;
+      let format: number = ctx.SRGB8_ALPHA8;
       // Use packed 32-bit R11F_G11F_B10F HDR (half the bandwidth of RGBA16F) when float color attachments exist.
       if (gl.extensions.has('EXT_color_buffer_float')) {
+        format = ctx.R11F_G11F_B10F;
         this.target.texture.format = RGBFormat;
         this.target.texture.type = UnsignedInt101111Type;
         this.target.texture.colorSpace = LinearSRGBColorSpace;
       } else if (gl.extensions.has('EXT_color_buffer_half_float')) {
+        format = ctx.RGBA16F;
         this.target.texture.type = HalfFloatType;
         this.target.texture.colorSpace = LinearSRGBColorSpace;
       }
+      // The field is drawn offscreen, so canvas antialiasing cannot cover its edges.
+      // HDR and depth can support different sample counts on the same device.
+      const counts = (f: number): Int32Array | null => ctx.getInternalformatParameter(ctx.RENDERBUFFER, f, ctx.SAMPLES);
+      const colour = counts(format), depth = counts(ctx.DEPTH_COMPONENT24);
+      this.target.samples = [4, 2].find(n => colour?.includes(n) && depth?.includes(n)) ?? 0;
       this.configured = true;
     }
     const scale = Math.min(0.5, 448 / width);

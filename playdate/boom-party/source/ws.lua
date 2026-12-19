@@ -111,7 +111,7 @@ function WS:poll()
 	local n = tcp:getBytesAvailable()
 	if n and n > 0 then
 		local data = tcp:read(n)
-		if data then self.buf = self.buf .. data end
+		if data then self.buf = self.buf .. data; self.got = (self.got or 0) + #data end
 	end
 	if self.state == "handshake" then
 		local stop = self.buf:find("\r\n\r\n", 1, true)

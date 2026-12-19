@@ -289,11 +289,13 @@ local function drawStats()
 	if now - stats.second >= 1000 then
 		stats.fps, stats.sps, stats.frames, stats.sent, stats.second = stats.frames, stats.sent, 0, 0, now
 	end
-	local text = string.format("in %d/s out %d/s\nread %dms draw %dms\nwaiting %d", stats.fps, stats.sps, stats.poll, stats.draw, socket and socket:pending() or 0)
+	-- `got` is every byte read, in KB; `unread` what has come but isn't a whole message yet.
+	local text = string.format("in %d/s out %d/s\nread %dms draw %dms\nwaiting %d got %dK unread %d", stats.fps, stats.sps, stats.poll, stats.draw,
+		socket and socket:pending() or 0, socket and (socket.got or 0) // 1024 or 0, socket and #socket.buf or 0)
 	gfx.setColor(gfx.kColorWhite)
-	gfx.fillRect(0, 0, 150, 52)
+	gfx.fillRect(0, 0, 200, 52)
 	gfx.setColor(gfx.kColorBlack)
-	gfx.drawTextInRect(text, 4, 2, 146, 50)
+	gfx.drawTextInRect(text, 4, 2, 196, 50)
 end
 
 -- For the autopilot.

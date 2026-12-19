@@ -30,24 +30,19 @@ const FAST_PCF = `if ( shadowMode < 0.5 ) {
 } else {
   #ifdef TRACED
     vec2 r = radius * 0.55;
-    vec2 a = vec2(r.x * 0.9, r.y * 0.45);
-    vec2 b = vec2(-r.x * 0.45, r.y * 0.9);
     float z = shadowCoord.z - 0.00012;
-    shadow = (
-      texture(shadowMap, vec3(shadowCoord.xy + a, z)) +
-      texture(shadowMap, vec3(shadowCoord.xy - a, z)) +
-      texture(shadowMap, vec3(shadowCoord.xy + b, z)) +
-      texture(shadowMap, vec3(shadowCoord.xy - b, z))
-    ) * 0.25;
   #else
-  vec2 o = radius * 0.45;
-  shadow = (
-    texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x, -o.y ), shadowCoord.z ) ) +
-    texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x, -o.y ), shadowCoord.z ) ) +
-    texture( shadowMap, vec3( shadowCoord.xy + vec2( -o.x,  o.y ), shadowCoord.z ) ) +
-    texture( shadowMap, vec3( shadowCoord.xy + vec2(  o.x,  o.y ), shadowCoord.z ) )
-  ) * 0.25;
+    vec2 r = radius * 0.45;
+    float z = shadowCoord.z;
   #endif
+  vec2 a = vec2(r.x * 0.9, r.y * 0.45);
+  vec2 b = vec2(-r.x * 0.45, r.y * 0.9);
+  shadow = (
+    texture(shadowMap, vec3(shadowCoord.xy + a, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy - a, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy + b, z)) +
+    texture(shadowMap, vec3(shadowCoord.xy - b, z))
+  ) * 0.25;
 }`;
 const VOGEL_OLD = /float phi = interleavedGradientNoise\([\s\S]*?\) \* 0\.2;/;
 const FAST_SHADOW_PARS = 'uniform float shadowMode;\n' + ShaderChunk.shadowmap_pars_fragment.replace(VOGEL_OLD, FAST_PCF);
@@ -66,11 +61,10 @@ uniform float detail, lift;
 float sunRadius(float radius) {
   if (detail <= 0.0) return radius;
   vec4 above = vDirectionalShadowCoord[0] - vec4(0.0, 0.0, lift, 0.0);
+  float openSky = texture(directionalShadowMap[0], above.xyz);
   #ifdef TRACED
-    float openSky = texture(directionalShadowMap[0], above.xyz);
     return 1.1 + (1.0 - openSky) * 1.65;
   #else
-    float openSky = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1.0, 0.0, 2.6, above);
     return radius * (1.0 + detail * (1.0 - openSky) * 0.3);
   #endif
 }

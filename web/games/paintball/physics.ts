@@ -33,11 +33,12 @@ function kept(w: World, b: Body, axis: 0 | 2, d: number, h: number) {
   }
   return d;
 }
-/** Slides along x or z, up a step if one is in the way. */
-function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolean) {
+/** Slides along x or z. Climbers can step up onto a landing. Walkers can also step down. */
+function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: false | 'up' | 'both') {
   const got = move(w, b, axis, d, h), key = axis === 0 ? 'x' : 'z', was = b[key];
   b[key] += got;
-  if (got === d) return;
+  // Landing exactly against the next riser can shorten a stride by roundoff.
+  if (Math.abs(d - got) < 1e-9) return;
   if (step) {
     const x = b.x, y = b.y, z = b.z, up = move(w, b, 1, G.STEP_UP, h);
     b[key] = was; b.y += up;
@@ -47,9 +48,20 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: boolea
       const down = move(w, b, 1, -up, h);
       b.y += down;
       // Only onto something: never over nothing, which is for jumping.
-      if (b.y > y + 1e-4 && down > -up - 1e-9) { b.vy = Math.min(0, b.vy); if (far !== d) b[axis === 0 ? 'vx' : 'vz'] = 0; return; }
+      if (b.y > y + 1e-4 && down > -up - 1e-9) { b.vy = Math.min(0, b.vy); if (Math.abs(d - far) > 1e-9) b[axis === 0 ? 'vx' : 'vz'] = 0; return; }
     }
     b.x = x; b.y = y; b.z = z;
+    // At a stairwell lip the heels can clear a tread just as the head reaches
+    // the ceiling. Step onto the next tread and finish the stride under it.
+    if (step === 'both' && got) {
+      const drop = move(w, b, 1, -G.STEP_UP - 0.01, h);
+      if (drop < -1e-6 && drop >= -G.STEP_UP - 1e-6) {
+        b.y += drop;
+        const rest = d - got;
+        if (move(w, b, axis, rest, h) === rest) { b[key] += rest; return; }
+        b.y = y;
+      }
+    }
   }
   b[axis === 0 ? 'vx' : 'vz'] = 0;
 }
@@ -112,7 +124,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, wing
   if (flying && !b.climb) fly(b, k);
   else if (!b.climb && !lift) b.vy = Math.max(-G.FALL, b.vy - G.GRAVITY * TICK);
 
-  const steps = was && !jumped || b.climb || !!lift;
+  const steps = b.climb || lift ? 'up' : was && !jumped ? 'both' : false;
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   const ex = w.w / 2 - G.EDGE, ez = w.d / 2 - G.EDGE;

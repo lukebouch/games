@@ -35,6 +35,22 @@ test('stairs go up and down without leaving the floor', () => {
   run(w, b, 75, { fwd: 1, yaw: -E }, () => assert.ok(b.ground)); close(b.y, 0);
 });
 
+test('a runner keeps moving under a roof edge only if the step down gives enough headroom', () => {
+  for (const ceiling of [2.2, 1.7]) {
+    const w = make(k => {
+      k.box(3, 0.5, 2, '#fff', 1.8, 0, 0);
+      k.box(3, 0.3, 2, '#fff', -1.8, ceiling, 0);
+    });
+    // Halfway through the stride the heels leave the step and the head reaches the roof.
+    const b = { ...P.newBody(0.05, 0.5, 0), ground: true, vx: -G.RUN };
+    run(w, b, 1, { side: -1 });
+    assert.ok(b.ground && P.fits(w, b.x, b.y, b.z));
+    close(b.y, 0);
+    close(b.x, ceiling > G.TALL ? -0.05 : 0);
+    close(b.vx, ceiling > G.TALL ? -G.RUN : 0);
+  }
+});
+
 test('nobody stands up under something low', () => {
   const w = make(k => k.box(4, 1, 4, '#fff', 4, 1.3, 0)), b = P.newBody(0, 0, 0);
   run(w, b, 60, { fwd: 1, yaw: E }); close(b.x, 1.7);

@@ -53,7 +53,7 @@ test('players can climb every ladder and step off onto the intended floor', () =
   }
 });
 
-test('players can walk both sides of every stair flight and continue a metre past either end', t => {
+test('players can walk both sides of every stair flight without stopping and continue a metre past either end', t => {
   // Keep references to the steps so Kit.placed moves and turns them with the building.
   const stairs = Kit.prototype.stairs, flights: [Box, Box][] = [];
   t.mock.method(Kit.prototype, 'stairs', function (this: Kit, ...args: Parameters<typeof stairs>) {
@@ -82,7 +82,10 @@ test('players can walk both sides of every stair flight and continue a metre pas
           const p = { ...start, ground: true }, key = dx ? 'x' : 'z', s = Math.sign(end[key] - start[key]);
           const input = { ...IDLE, side: dx ? s : 0, fwd: dz ? -s : 0 };
           const short = () => (p[key] - end[key]) * s + approach < 1 - 0.02;
-          for (let tick = 0; tick < 300 && short(); tick++) step(w, p, input);
+          for (let tick = 0; tick < 300 && short(); tick++) {
+            step(w, p, input);
+            assert.ok((dx ? p.vx : p.vz) * s > 0, `${w.name} stalled at ${p.x}, ${p.y}, ${p.z}`);
+          }
           assert.ok(!short() && Math.abs(p.y - end.y) <= STEP_UP, `${w.name} stuck at ${p.x}, ${p.y}, ${p.z}`);
         }
       }

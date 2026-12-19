@@ -2,6 +2,7 @@ import * as G from './rules.ts';
 import { Crew } from './robot.ts';
 import { Diary } from './journal.ts';
 import { read } from './input.ts';
+import { playdate } from './playdate.ts';
 import { SONGS } from '../../shared/music.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
@@ -297,4 +298,4 @@ export function near(v: number, same = (_a: number, _b: number) => true) {
 }
 const same = (a: ReturnType<typeof G.fuseLook>, b: ReturnType<typeof G.fuseLook>) => a.hot === b.hot && a.spark === b.spark && a.lit === b.lit;
 
-export const boomParty = G.GAME.server({ input: read, start: ctx => new BoomMatch(ctx), wire: G.wire });
+export const boomParty = G.GAME.server({ input: read, start: ctx => new BoomMatch(ctx), wire: G.wire, playdate });

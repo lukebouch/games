@@ -1,5 +1,6 @@
 import type { GameInfo, Person, Settings, Wire } from '../protocol.ts';
 import type { Music } from './music.ts';
+import type { PlaydateHalf } from './playdate.ts';
 
 export type MatchContext = {
   /** Everyone in the room right now, including anyone briefly disconnected. */
@@ -35,4 +36,5 @@ export interface Match {
 }
 /** `parse` turns untrusted input into what the match takes, or null to drop it. `wire` is how its views travel, if not as they are. */
 /** `prepare` is called each tick a room has the game chosen but no match playing, with its settings, to get slow work for a match out of the way. */
-export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire; prepare?(settings: Settings): void };
+/** `playdate` is how it plays on a Playdate (playdate.ts), if it can be. */
+export type ServerGame = { info: GameInfo; start(ctx: MatchContext): Match; parse?: (data: unknown) => unknown; wire?: Wire; prepare?(settings: Settings): void; playdate?: PlaydateHalf };

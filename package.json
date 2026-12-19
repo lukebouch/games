@@ -18,7 +18,8 @@
     "new": "node scripts/new-game.ts",
     "bytes": "node scripts/bytes.ts",
     "daylight": "node scripts/paintball-light.ts",
-    "pictures": "node scripts/paintball-pictures.ts"
+    "pictures": "node scripts/paintball-pictures.ts",
+    "playdate": "\"${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}/bin/pdc\" playdate/boom-party/source playdate/boom-party/BoomParty.pdx"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

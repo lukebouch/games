@@ -46,6 +46,17 @@ Bomb your way out of your corner of a random brick-walled map and blow up everyo
 - Poison gas closes in on a random spot in stages until it covers the map. The white line shows where it stops next. A tank lasts 4 seconds in it. Bricks crumble just ahead of it. Tune it with `GAS_STAGES`.
 - Tuning values and the host's options (`SETTINGS`) are in `games/boom-party/rules.ts`.
 
+### On a Playdate
+
+Boom Party also plays on a [Playdate](https://play.date) (OS 2.7 or later, for its networking), in the same rooms as everyone on a computer. Its app is in `playdate/boom-party/`, in Lua.
+
+- Build: install the [Playdate SDK](https://play.date/dev/), then `npm run playdate` makes `playdate/boom-party/BoomParty.pdx`. Open it in the Simulator, or sideload it at play.date/account/sideload.
+- Enter a name and a room code, or leave the code blank for a new room, and Join. The first time, the Playdate asks whether it may go online. Server in the menu chooses Online (games.lukebouch.com) or Local (`npm start` on this computer, for the Simulator).
+- D-pad drives, A drops a bomb (as a ghost, hold A to lob), B fires, and the crank aims the turret. With the crank stowed, the turret points the way the tank faces. Each seat has a pattern instead of a color. Leave room is in the menu.
+- The host on a Playdate can start Boom Party, rematch or go back to the lobby, but not change settings. If the host picks another game, the Playdate sits it out.
+- The Playdate connects to `/playdate` with a WebSocket it speaks itself, over TLS. `shared/server/playdate.ts` joins the room for it, rebuilds each view, and sends only what `games/boom-party/playdate.ts` picks, in whole numbers, about 7 KB a second. Change that file with Boom Party's view.
+- `"Playdate Simulator" BoomParty.pdx autoplay CODE NAME` plays by itself against Local in room CODE, and saves the screen to `/tmp/playdate-boom-party/` every 2 seconds.
+
 ## Divot Derby
 
 <img src="games/divot-derby/icon.svg" width="64" height="64" alt="">

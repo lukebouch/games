@@ -15,6 +15,7 @@ import { signedInAs } from './admin.ts';
 import { DeployFeed } from './deploy.ts';
 import { join } from 'node:path';
 import { keepRooms, takeRooms } from './restart.ts';
+import { PlaydateLink } from './playdate.ts';
 
 // Written down before the process goes. Docker starts it again.
 for (const on of ['uncaughtException', 'unhandledRejection'] as const) process.on(on, e => { log('error', 'crash', { on, ...errorOf(e) }); process.exit(1); });
@@ -95,11 +96,15 @@ const SLOW = 16_384, MOST_BUFFERED = 1 << 20;
 const STUCK_MS = 15_000;
 const wss = new WebSocketServer({ server: http, maxPayload: MAX_SIGNAL + MOST });
 wss.on('connection', (ws, req) => {
+  // A Playdate speaks its own, smaller language (playdate.ts), which is turned into a browser's here and back.
+  const playdate = req.url?.split('?')[0] === '/playdate' ? new PlaydateLink(playable(), 'boom-party', s => receive(s), s => ws.send(s)) : null;
+  /** Sends what a browser is sent, or what a Playdate makes of it. */
+  const send = playdate ? (s: string) => playdate.toPlaydate(s) : (s: string) => ws.send(s);
   const ip = visitor(req), open = online.get(ip) ?? 0, admin = signedInAs(process.env.ADMIN_PASSWORD, req), ua = String(req.headers['user-agent'] ?? '').slice(0, 200);
   const refuse = (text: string) => {
     log('warn', 'refused', { why: text, who: who(ip) });
     ws.on('error', () => ws.terminate());
-    ws.send(JSON.stringify({ t: 'error', text })); ws.close(1013);
+    send(JSON.stringify({ t: 'error', text })); ws.close(1013);
     setTimeout(() => ws.terminate(), 2000);
   };
   if (wss.clients.size > LIMITS.connections) return refuse('The server is full. Try again soon.');
@@ -114,7 +119,7 @@ wss.on('connection', (ws, req) => {
   let tv = '';
   const refill = setInterval(() => { budget = 200; signals = Math.min(100_000, signals + 20_000); }, 1000);
   const beat = setInterval(() => { if (!alive) ws.terminate(); alive = false; ws.ping(); }, 10000);
-  const fail = (text: string) => ws.send(JSON.stringify({ t: 'error', text }));
+  const fail = (text: string) => send(JSON.stringify({ t: 'error', text }));
   ws.on('pong', () => (alive = true));
   ws.on('error', () => ws.terminate());
   ws.on('close', () => {
@@ -132,7 +137,7 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('message', data => {
     // One visitor's bad message must never take the server down for everyone.
-    try { receive(String(data)); } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
+    try { if (playdate) playdate.fromPlaydate(String(data)); else receive(String(data)); } catch (e) { log('error', 'message.failed', { msg: doing, ...(room ? room.facts() : {}), ...errorOf(e) }); ws.terminate(); }
   });
   // A connection that stalls for a moment is sent no views until it drains (see Room), rather than dropped: the rest is
   // small. Only one that has been stuck for long, or holds more than anyone should, goes, as no browser is reading it.
@@ -142,7 +147,7 @@ wss.on('connection', (ws, req) => {
     if (ws.bufferedAmount < SLOW) stuck = 0;
     else if (!stuck) stuck = Date.now();
     if (ws.bufferedAmount > MOST_BUFFERED || (stuck && Date.now() - stuck > STUCK_MS)) return ws.terminate();
-    ws.send(s);
+    send(s);
   };
   const wait = (code: string) => {
     const queue = waiting.get(code) ?? new Set();
@@ -183,7 +188,7 @@ wss.on('connection', (ws, req) => {
         { where, text, ...(stack && { stack }), ...(detail && { detail }), page, ...(page !== build && { stale: true }), ...(room ? room.facts() : {}), who: who(ip), ua });
     }
     // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
-    if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) ws.send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
+    if (m.t === 'sync' && (spectator || tv || unwait || (me && sockets.get(me) === ws))) send(JSON.stringify({ t: 'sync', at: m.at, clock: clock() } satisfies ServerMsg));
     else if (m.t === 'resync') { if (spectator) room!.resync(spectator); else if (me && room && sockets.get(me) === ws) room.resync(me); }
     else if (tv) { if (m.t === 'leave') { if (spectator) room!.unwatch(spectator); room = spectator = undefined; idle(); } } // only players say what a TV shows
     else if (spectator || unwait) { if (m.t === 'leave') ws.close(); } // anything else is for players
@@ -233,7 +238,7 @@ wss.on('connection', (ws, req) => {
       const old = sockets.get(r);
       me = r; sockets.set(me, ws); me.admin = admin; me.ua = ua;
       old?.close(4001, 'opened in another tab');
-      ws.send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
+      send(JSON.stringify({ t: 'joined', id: me.id, code, token, created, build, ...(admin && { admin: true as const }) } satisfies ServerMsg));
       if (created) {
         const queue = waiting.get(code);
         waiting.delete(code);
@@ -254,7 +259,7 @@ wss.on('connection', (ws, req) => {
       else if (m.t === 'device') room.device(me, m.match, m);
       else if (m.t === 'input') room.input(me, m.match, m.data);
       else if (m.t === 'cast') {
-        const say = (text: string) => ws.send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));
+        const say = (text: string) => send(JSON.stringify({ t: 'cast', text } satisfies ServerMsg));
         if (!TV_CODE.test(m.tv)) return say('A TV’s code is 4 letters.');
         if (badCodes.full(ip)) return say('Too many tries. Try again in a minute.');
         const screen = screens.get(m.tv);

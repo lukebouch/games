@@ -1,7 +1,7 @@
 name: games
 services:
   game:
-    build: .
+    build: web
     init: true # so stop and restart take effect immediately
     restart: unless-stopped
     environment:

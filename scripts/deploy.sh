@@ -5,7 +5,7 @@ set -uo pipefail
 
 stop() { why="$*"; echo "Not deployed: $*" >&2; exit 1; }
 
-# What it is doing, for every open page to show as it happens (shared/server/deploy.ts), in logs/deploy.json, which the
+# What it is doing, for every open page to show as it happens (web/shared/server/deploy.ts), in logs/deploy.json, which the
 # server can read. Only once it has the lock, so that a deploy turned away doesn't speak over the one that is running.
 # Written whole each time, so the server never reads half of it. Takes the phase, then jq's --arg or --argjson for the rest.
 report= phase= commit= subject= started= why=

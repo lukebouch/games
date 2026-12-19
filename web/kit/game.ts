@@ -3,7 +3,6 @@ import type { GameInfo, Person, Settings as AnySettings, Wire } from '../shared/
 import type { ClientGame, GameContext, GameScreen } from '../shared/client/game.ts';
 export type { Option } from '../shared/client/game.ts';
 import type { Match, MatchContext, ServerGame } from '../shared/server/match.ts';
-import type { PlaydateHalf } from '../shared/server/playdate.ts';
 
 /** Untrusted data in, an input or null out. It must never throw. See validate.ts. */
 export type Parse<Input> = (data: unknown) => Input | null;
@@ -21,8 +20,6 @@ export type ServerHalf<Settings, View, Own, Input, M extends GameMatch<View, Own
   wire?: Wire<View>;
   /** A little of what a match with these settings will need, done while the room waits to start one. */
   prepare?(settings: Settings): void;
-  /** How it plays on a Playdate, if it can be (shared/server/playdate.ts). */
-  playdate?: PlaydateHalf<View, Own>;
 };
 export type Context<Settings, Input> = Omit<GameContext, 'settings' | 'send'> & { settings: Settings; send(data: Input): void };
 export type Screen<View, Own> = Omit<GameScreen, 'view'> & { view(view: View, own: Own): void };
@@ -48,9 +45,7 @@ export type Game<Settings, View, Own, Input> = {
 export function defineGame<Settings extends AnySettings, View, Own, Input>(info: GameInfo): Game<Settings, View, Own, Input> {
   return {
     info,
-    server: ({ input, start, wire, prepare, playdate }) => ({
-      info, parse: input, start: ctx => start(ctx as typeof ctx & { settings: Settings }) as any, ...(wire && { wire }), ...(prepare && { prepare: s => prepare(s as Settings) }), ...(playdate && { playdate }),
-    }),
+    server: ({ input, start, wire, prepare }) => ({ info, parse: input, start: ctx => start(ctx as typeof ctx & { settings: Settings }) as any, ...(wire && { wire }), ...(prepare && { prepare: s => prepare(s as Settings) }) }),
     client: ({ art, tutorial, open, wire }) => ({ info, art, tutorial: s => tutorial(s as Settings), open: ctx => open(ctx as typeof ctx & { settings: Settings }) as GameScreen, ...(wire && { wire }) }),
   };
 }

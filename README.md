@@ -2,39 +2,40 @@
 
 Multiplayer browser games that friends play together in a room. The server runs the games; browsers only send inputs and draw.
 
-- Run: `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26.15.1+.
-- Test: `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
+- Run: in `web/`, `npm install && npm start`, then open http://localhost:3000 (set `PORT` to change it). Needs Node 26.15.1+.
+- Test (in `web/`, like every `npm` command here): `npm test`, `npm run check`, `npm run lint` and `npm run e2e`, or `npm run verify` for everything CI runs plus e2e, from a clean install. `npm run test:levels` is slow, and sees whether one or two robots can deliver each Dead Weight level
 - Join room joins the room with that code, or starts one if nobody is using it. Create room makes up a code.
 - Spectate on the front page (or a `?watch#CODE` link) shows a room on any screen without taking a seat: its lobby, then each match. Until someone creates the room, and again once it closes, a waiting screen shows. Up to 20 at once. They see only what isn't secret, so a second tab can't be used to cheat.
 - For a TV, open `/tv` once in its browser (a Fire TV Stick's Silk works) and bookmark it. It shows a 4-letter code, which stays the same from night to night. Anyone in a room chooses Show on TV in the lobby and types it, and the TV follows that room, as a spectator, until it closes or Stop showing is pressed; then it shows its code again. Any press of the remote goes full screen. It keeps trying to reach the server, and reloads itself onto a new version. Spectators' screens stay awake (over `https` only) and hide the pointer when it stops moving.
 - The host chooses a game, sets it up, and can end a match, switch games, or (from the lobby) make someone else the host. Anyone can leave partway through a match, which carries on without them. Sound has sliders for music and effects, remembered for each game and for the lobby. M and N turn either off and back on.
-- Join call starts talking with everyone else in the room's call, which lasts from game to game until you hang up or leave. Return to the same room code under the same name in this browser within five minutes and you automatically rejoin or ask the host again, keeping your mute setting. Hang up before leaving to prevent this. J, or Mic on, mutes you. The host is in at once; anyone else asks, and waits (Cancel stops asking) until the host lets them in. The host is told whoever asks, in the lobby or mid-match, and answers from the button in the bar, L, or View on a controller. Let in once, you can rejoin without asking for as long as you stay in the room, reloads and new hosts included. Someone told no can't ask again for a minute, and twice as long each time after. The server enforces it: nobody else is told of someone not let in, and nothing of theirs is passed on. When the host leaves, the role goes to someone in the call first, and whoever is asking waits for the new host. During a call, Sound has a slider for each other person in it, which changes only what you hear and is remembered by their name. Browsers send the sound straight to each other (WebRTC, in `shared/client/voice.ts`), so each can see the others' network address, and the server only introduces them. Public STUN servers help them find each other, and nothing is relayed, so some networks can't connect. Microphones need `https` or `localhost`. Spectators aren't in the call.
+- Join call starts talking with everyone else in the room's call, which lasts from game to game until you hang up or leave. Return to the same room code under the same name in this browser within five minutes and you automatically rejoin or ask the host again, keeping your mute setting. Hang up before leaving to prevent this. J, or Mic on, mutes you. The host is in at once; anyone else asks, and waits (Cancel stops asking) until the host lets them in. The host is told whoever asks, in the lobby or mid-match, and answers from the button in the bar, L, or View on a controller. Let in once, you can rejoin without asking for as long as you stay in the room, reloads and new hosts included. Someone told no can't ask again for a minute, and twice as long each time after. The server enforces it: nobody else is told of someone not let in, and nothing of theirs is passed on. When the host leaves, the role goes to someone in the call first, and whoever is asking waits for the new host. During a call, Sound has a slider for each other person in it, which changes only what you hear and is remembered by their name. Browsers send the sound straight to each other (WebRTC, in `web/shared/client/voice.ts`), so each can see the others' network address, and the server only introduces them. Public STUN servers help them find each other, and nothing is relayed, so some networks can't connect. Microphones need `https` or `localhost`. Spectators aren't in the call.
 - Xbox controllers plugged in over USB work on Windows and Mac: click into the page and press any button. Outside a match the stick moves, A selects, B goes back, and LB and RB change a setting. Browsers only allow controllers on `https` or `localhost`, and each player needs their own browser.
-- Music is generated from a seed in `shared/music.ts` and played against the server's clock, so everyone hears the same thing at once.
-- Each Boom Party match plays one of the songs in `shared/songs.ts`, or a generated one, never the same twice in a row.
+- Music is generated from a seed in `web/shared/music.ts` and played against the server's clock, so everyone hears the same thing at once.
+- Each Boom Party match plays one of the songs in `web/shared/songs.ts`, or a generated one, never the same twice in a row.
 - Docker: `docker compose up -d --build`. Set `HOST_BIND=0.0.0.0` to allow other computers (add `TRUST_PROXY=1` only if a proxy is the only way in), and `HOST_PORT` to change the port.
 - Deploy: `scripts/deploy.sh` pulls `main` into the main checkout, builds, swaps the container, and goes back to the previous version if the new one doesn't start. The commit it put live is in `.git/deployed`. It exits 0 when deployed, 1 when nothing changed on the server, 2 when the new version failed. It doesn't check who's playing unless given `--when-empty`, which builds first, then waits until no rooms are open before swapping. To restart with rooms still open, sign in at `/admin`, return to the home page and confirm **Apply now** in the update banner. This ends active games and disconnects everyone. To find out yourself, ask from inside the container: `docker compose exec -T game wget -qO- http://127.0.0.1:3000/status` gives `{"rooms":N,"players":N}`, and anything outside the container gets a 404. A room stays open for a minute after its last player leaves.
 - Logs: the server writes one JSON object per line to `logs/YYYY-MM-DD.jsonl` (UTC) in the main checkout, keeps 14 days, and prints the same to `docker compose logs game`. Each line has `t`, `level` and `event`: `server.start`, `crash`, `room.open`, `room.close`, `room.crash`, `match.start`, `match.end`, `message.failed`, `http.failed`, `refused`, `client.error` (from browsers) and `voice` (how each voice connection went, and microphones that failed). No names or addresses: `who` is a hash of the address that changes every restart. For example, `jq 'select(.level == "error")' logs/*.jsonl`. Over 60 of one event in a minute are only counted, in `dropped`.
-- Per-visitor connection and room limits are in `shared/server/limits.ts`.
+- Per-visitor connection and room limits are in `web/shared/server/limits.ts`.
 
 ## Layout
 
 Terms are defined in [CONTEXT.md](CONTEXT.md).
 
-- `shared/`: rooms, joining, the game shelf, settings, results, sound, and the server.
-- [`kit/`](kit/README.md): what games are made of: controls, canvas, cards, seats, robots, lag hiding, tests. It knows no game.
-- `games/<name>/`: one folder per game.
+- `web/shared/`: rooms, joining, the game shelf, settings, results, sound, and the server.
+- [`web/kit/`](web/kit/README.md): what games are made of: controls, canvas, cards, seats, robots, lag hiding, tests. It knows no game.
+- `web/games/<name>/`: one folder per browser game. Everything the server and browsers run is under `web/`, with its own `package.json`.
+- `playdate/<name>/`: one folder per Playdate game.
 
 ## Adding a game
 
-1. `npm run new -- moon-race` copies a small whole game (`kit/template/`) to `games/moon-race/` and lists it in `games/server.ts`, the contract tests and the e2e tests. The lobby finds its `manifest.ts` by itself. Its place on the shelf is in `games/shelf.ts`.
-2. Change its rules, art and [pieces from the kit](kit/README.md). The settings dialog, behind the gear beside Start, is built from `SETTINGS` in `rules.ts`, the card from `art.svg` (500x200), and how to play from `tutorial.ts`, drawn with the game's own art and rules.
+1. `npm run new -- moon-race` copies a small whole game (`web/kit/template/`) to `web/games/moon-race/` and lists it in `web/games/server.ts`, the contract tests and the e2e tests. The lobby finds its `manifest.ts` by itself. Its place on the shelf is in `web/games/shelf.ts`.
+2. Change its rules, art and [pieces from the kit](web/kit/README.md). The settings dialog, behind the gear beside Start, is built from `SETTINGS` in `rules.ts`, the card from `art.svg` (500x200), and how to play from `tutorial.ts`, drawn with the game's own art and rules.
 3. `npm run dev` serves the page and reloads it as you work. Run `npm start` beside it for the server, and again after changing what the server runs.
 4. `npm test`, `npm run check`, `npm run lint`, and `npm run e2e` (once `npx playwright install chromium` has been run).
 
 ## Boom Party
 
-<img src="games/boom-party/icon.svg" width="64" height="64" alt="">
+<img src="web/games/boom-party/icon.svg" width="64" height="64" alt="">
 
 Bomb your way out of your corner of a random brick-walled map and blow up everyone else.
 
@@ -44,36 +45,34 @@ Bomb your way out of your corner of a random brick-walled map and blow up everyo
 - Lives lets tanks come back somewhere safe, shielded for 2 seconds or until they shoot. If time runs out, most lives wins, then most kills. With Friendly fire off, your own bombs and shots can't kill you.
 - Robots (`robot.ts`) press the same buttons as people, by the same rules. By default three join someone who is alone. Robots and Robots are set how many and how good. With Robots on None, playing alone is practice.
 - Poison gas closes in on a random spot in stages until it covers the map. The white line shows where it stops next. A tank lasts 4 seconds in it. Bricks crumble just ahead of it. Tune it with `GAS_STAGES`.
-- Tuning values and the host's options (`SETTINGS`) are in `games/boom-party/rules.ts`.
+- Tuning values and the host's options (`SETTINGS`) are in `web/games/boom-party/rules.ts`.
 
 ### On a Playdate
 
-Boom Party also plays on a [Playdate](https://play.date) (OS 2.7 or later, for its networking), in the same rooms as everyone on a computer. Its app is in `playdate/boom-party/`, in Lua.
+Boom Party also plays on a [Playdate](https://play.date), alone against robots and with no network: the Playdate runs the whole match itself. Its app is in `playdate/boom-party/`, in Lua.
 
 - Build: install the [Playdate SDK](https://play.date/dev/), then `npm run playdate` makes `playdate/boom-party/BoomParty.pdx`. Open it in the Simulator, or sideload it at play.date/account/sideload.
-- Enter a name and a room code, or leave the code blank for a new room, and Join. The first time, the Playdate asks whether it may go online. Server in the menu chooses Online (games.lukebouch.com) or Local (`npm start` on this computer, for the Simulator).
-- D-pad drives, A drops a bomb (as a ghost, hold A to lob), B fires, and the crank aims the turret. With the crank stowed, the turret points the way the tank faces. Each seat has a pattern instead of a color. Leave room is in the menu.
-- The host on a Playdate can start Boom Party, rematch or go back to the lobby, but not change settings. If the host picks another game, the Playdate sits it out.
-- The Playdate connects to `/playdate` over a secure WebSocket. `shared/server/playdate.ts` rebuilds every view and sends a compact update about 10 times a second. `games/boom-party/playdate.ts` sends map changes and events such as blasts immediately. The Playdate reports control changes and repeats held controls every half second. The server applies them at 60 ticks a second.
-- After two seconds without a match update, the Playdate tries to rejoin the same room and seat. If updates stall again within 15 seconds, press A to retry or B to leave. During a match, Stats shows updates in, messages out, pending writes, read and draw times, total KB received and bytes waiting for a complete message.
-- `"Playdate Simulator" BoomParty.pdx autoplay CODE NAME` plays by itself against Local in room CODE, and saves the screen to `/tmp/playdate-boom-party/` every 2 seconds.
+- The first screen has the same settings as a room's host gets, with Robots for how many play against you. D-pad drives, A drops a bomb (as a ghost, hold A to lob), B fires, and the crank aims the turret. With the crank stowed, the turret points the way the tank faces. Each seat has a pattern instead of a color. The menu has Settings to leave a match, Music, and FPS.
+- `rules.lua`, `match.lua` and `robot.lua` are `web/games/boom-party/rules.ts`, `match.ts` and `robot.ts` in Lua, so a change to the rules there needs making here too. Robots try fewer bank shots at a time than on the server, and only one thinks each frame, to keep the Playdate's frame rate up.
+- The music is the browser's: `npm run playdate:songs` (which `npm run playdate` runs first) works out the notes with `web/shared/music.ts` and writes them to `songs.lua`. `music.lua` plays them and the sound effects on the Playdate's synths.
+- `"Playdate Simulator" BoomParty.pdx autoplay` plays by itself, match after match, and saves the screen to `/tmp/playdate-boom-party/` every 2 seconds with how long frames took. `autoplay crowd` plays 7 hard robots on a huge map.
 
 ## Divot Derby
 
-<img src="games/divot-derby/icon.svg" width="64" height="64" alt="">
+<img src="web/games/divot-derby/icon.svg" width="64" height="64" alt="">
 
 Competitive mini golf. Everyone putts at once, balls knock each other around, and the lowest total wins.
 
 - Drag back anywhere and let go to putt, or aim with arrows and putt with Space. Keys 1 to 4 heckle.
 - Controller: left stick aims, right stick or D-pad sets power (up and down) and turns finely, A or RT putts, B cancels. X, Y, LB and RB heckle.
 - Touch: drag back anywhere and let go; a second finger cancels; tap a remark to heckle.
-- Levels are one data file each. See [adding a level](games/divot-derby/levels/README.md).
-- Rules and the host's options (`SETTINGS`) are in `games/divot-derby/rules.ts`; ball physics in `physics.ts`.
+- Levels are one data file each. See [adding a level](web/games/divot-derby/levels/README.md).
+- Rules and the host's options (`SETTINGS`) are in `web/games/divot-derby/rules.ts`; ball physics in `physics.ts`.
 
 
 ## Pecking Order
 
-<img src="games/pecking-order/icon.svg" width="64" height="64" alt="">
+<img src="web/games/pecking-order/icon.svg" width="64" height="64" alt="">
 
 Chickens race downhill. After each lap, last place redraws the hill for the next one.
 
@@ -82,11 +81,11 @@ Chickens race downhill. After each lap, last place redraws the hill for the next
 - The editor is bottom of the standings, not whoever lost one lap. They drag strokes of hedge, log, mud, ice, gale or ramp, or rake some away. With the builder's pass, their own work doesn't slow them on the next lap. If they idle or leave, the farmer draws instead.
 - An edit that would leave no route down, without climbing, is refused. Finishing above last scores, and the last lap counts double.
 - Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a chicken belongs in `physics.ts`.
-- Courses are one data file each. See [adding a course](games/pecking-order/courses/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
+- Courses are one data file each. See [adding a course](web/games/pecking-order/courses/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
 
 ## Night Shift
 
-<img src="games/night-shift/icon.svg" width="64" height="64" alt="">
+<img src="web/games/night-shift/icon.svg" width="64" height="64" alt="">
 
 One badger guards a dark museum with a flashlight. Everyone else is a raccoon who poses as a statue and steals the exhibits. Guarding takes turns from match to match.
 
@@ -95,11 +94,11 @@ One badger guards a dark museum with a flashlight. Everyone else is a raccoon wh
 - Raccoons win by carrying enough loot out. The guard wins by locking up everyone at once or lasting until dawn. Grabbing real art stuns the guard.
 - The server sends the guard, and anyone watching, only what the light touches. Alarms and the loot count reach them late.
 - The night manager, a robot, guards in practice and covers for a guard who leaves.
-- Museums are one data file each. See [adding a museum](games/night-shift/maps/README.md). Rules and the host's options (`SETTINGS`) are in `games/night-shift/rules.ts`.
+- Museums are one data file each. See [adding a museum](web/games/night-shift/maps/README.md). Rules and the host's options (`SETTINGS`) are in `web/games/night-shift/rules.ts`.
 
 ## Dead Weight
 
-<img src="games/dead-weight/icon.svg" width="64" height="64" alt="">
+<img src="web/games/dead-weight/icon.svg" width="64" height="64" alt="">
 
 Co-op furniture moving for 2 to 6, or practice alone. Everyone is roped to one ridiculous thing and wins or loses together.
 
@@ -107,12 +106,12 @@ Co-op furniture moving for 2 to 6, or practice alone. Everyone is roped to one r
 - Controller: left stick or D-pad walks, A, RB or RT ties on and lets go. Touch: drag on the left, tap Rope.
 - Bumps cost condition. At 0%, or out of time, the job is lost and uses up a second chance. A job's score is its seconds plus its percent damage.
 - Each browser runs the same physics ahead on its own player's keys, then settles with the server, so pulling feels immediate.
-- Levels are one data file each. See [adding a level](games/dead-weight/levels/README.md).
-- Rules and the host's options (`SETTINGS`) are in `games/dead-weight/rules.ts`; ropes and the load in `physics.ts`; loads in `loads.ts`.
+- Levels are one data file each. See [adding a level](web/games/dead-weight/levels/README.md).
+- Rules and the host's options (`SETTINGS`) are in `web/games/dead-weight/rules.ts`; ropes and the load in `physics.ts`; loads in `loads.ts`.
 
 ## Repo Derby
 
-<img src="games/repo-derby/icon.svg" width="64" height="64" alt="">
+<img src="web/games/repo-derby/icon.svg" width="64" height="64" alt="">
 
 Tow trucks on a looping track fight over one prized wreck. Only laps completed while towing it score.
 
@@ -121,14 +120,14 @@ Tow trucks on a looping track fight over one prized wreck. Only laps completed w
 - A loose wreck is hooked at once. A towed one takes a line that holds for 0.9 seconds, so it can be outrun or swung away. A thief is safe for 5 seconds (longer in a crowd) and the victim can't fire for 4.
 - A lap starts wherever you hook the wreck. Lose it and you keep full quarters. A wreck nobody reaches is airlifted to where everyone has about as far to go. Whoever is hauling when time runs out may finish that lap if they hold on, with 5 seconds to come back if they drop out.
 - Robots fill empty seats and give them up to people. Alone without them, it's a time trial.
-- Songs are in `games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
+- Songs are in `web/games/repo-derby/music.ts`. Engines and everything else that sounds continuously are in `rig.ts` and `engine.ts`, one-off sounds in `sounds.ts`.
 - Each browser runs the race ahead of the server to hide lag (`predict.ts`), so anything that moves a truck belongs in `physics.ts`.
-- Tracks are one data file each. See [adding a track](games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
+- Tracks are one data file each. See [adding a track](web/games/repo-derby/tracks/README.md). The host's options (`SETTINGS`) are in `rules.ts`.
 
 
 ## Crumple Zone
 
-<img src="games/crumple-zone/icon.svg" width="64" height="64" alt="">
+<img src="web/games/crumple-zone/icon.svg" width="64" height="64" alt="">
 
 Demolition derby. Old cars smash each other to bits in a mud arena until one engine is left running, or score points for damage, or fight over a crown.
 
@@ -137,13 +136,13 @@ Demolition derby. Old cars smash each other to bits in a mud arena until one eng
 - Modes (`mode` in `rules.ts`): Last car running (one life; hulks stay where they died), Points for damage (engine percent taken from others, plus `WRECK_POINTS` a wreck; cars come back after `RESPAWN`), and Crown (wear it to score; a hard enough hit takes it).
 - Damage (`damage.ts`) is the heart of it. Each hit's energy comes from the closing speed and the reduced mass, and is shared by how much each car gives where it was hit. It pushes in the body at 24 places round it (`crush`, capped by `MOST_CRUSH`), wears the parts near it (`PARTS` in `car.ts`), and takes engine by zone: the nose is a cheap ram but wears the radiator, the sides are worst, and the rear is fairly safe, so backing into people saves your engine and a T-bone is devastating. Crush shortens the body that collides, bent wheels pull, a lost wheel drags its corner, a hurt engine misfires, and a boiling radiator cooks the engine slowly.
 - Arenas are data in `arenas.ts`: the Mud Bowl, The Crumble (its edge falls into a pit as the match goes on), the Figure Eight and the County Fair (ramps, oil and hay). `ground.ts` answers what the floor is like for both the physics and the drawing.
-- Robots (`robot.ts`) take run-ups, aim for sides, back in once their nose is gone, and avoid the pit. `node games/crumple-zone/sim.ts` plays whole robot matches to tune them and the damage.
+- Robots (`robot.ts`) take run-ups, aim for sides, back in once their nose is gone, and avoid the pit. `node web/games/crumple-zone/sim.ts` plays whole robot matches to tune them and the damage.
 - Each browser runs every car ahead of the server (`predict.ts`), so anything that moves or bends a car belongs in `physics.ts` or `damage.ts`.
 - It draws with three.js. Only `derby.ts`, `scene.ts`, `fx.ts`, `models.ts` and `deform.ts` may import it, and only `client.ts` may load `derby.ts`. The cars are built in `models.ts` and bent in `deform.ts` from the same crush and parts the physics keeps; the arenas and their surroundings are in `scene.ts`, and sparks, smoke, fire, glass and flying parts in `fx.ts`.
 
 ## Paintball
 
-<img src="games/paintball/icon.svg" width="64" height="64" alt="">
+<img src="web/games/paintball/icon.svg" width="64" height="64" alt="">
 
 Paintball, in first or third person, over ten blocky maps full of tunnels, rooftops and ladders. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play it alone against robots for practice.
 
@@ -157,20 +156,20 @@ Paintball, in first or third person, over ten blocky maps full of tunnels, rooft
 - In Capture the Flag (`flags.ts`), touch the other side's flag to take it and bring it to your own stand, with your own flag there, to score. A carrier who is splatted, leaves or goes into a base drops it. Its own side sends it home by touching it, and it goes by itself after 20 seconds. Everyone sees where both flags are. Score to win is a fifth of the number chosen: 2, 5 or 10.
 - Elimination (teams) and Last One Standing (no teams) give everyone one life (`isElimination` in `rules.ts`). A ring (`ring.ts`) takes in the whole map, then closes at `RING_PACE` (a slow walk) so that it is gone as the match length runs out, toward a random open spot in the middle half of the map. Only the map's size and the match length decide it, so every map has one. Outside it for `RING_OUT` (5 seconds) is out. The last side with anyone in wins, or those who went out last, together. Bases are ordinary ground (`fieldFor`), so a gun is chosen only until the first shot or the end of the shield. Anyone who joins after the countdown watches until the next match and takes no robot's place; the team scores are how many each side has left. Robots head inside before the ring reaches them.
 - The host can make it night (`time` in `rules.ts`). Lanterns (`Kit.lantern`, `bracket`, `hang`, `post`) hang on every map and are lit only then. T, or Up on a controller, turns on a flashlight others can see, 4 takes out thermal binoculars, zooming the rifle turns on its light, and the sniper's scope has night vision. What can be made out in the dark is in `night.ts`, and how it looks in `scene.ts` and `shading.ts`.
-- In the voice call, proximity chat is on unless the host turns it off: voices fade with distance (`Voices carry`: not far, some way or far) and are muffled by walls but not leaves (`earshot.ts`), and come from where the speaker stands. On teams a teammate out of earshot comes over a team radio, unless the host turns it off. Anyone out neither hears nor is heard. The host can change all three mid-match from Settings in the bar, under Match (`PROXIMITY` and `TEAM_RADIO` in `kit/proximity.ts`).
+- In the voice call, proximity chat is on unless the host turns it off: voices fade with distance (`Voices carry`: not far, some way or far) and are muffled by walls but not leaves (`earshot.ts`), and come from where the speaker stands. On teams a teammate out of earshot comes over a team radio, unless the host turns it off. Anyone out neither hears nor is heard. The host can change all three mid-match from Settings in the bar, under Match (`PROXIMITY` and `TEAM_RADIO` in `web/kit/proximity.ts`).
 - How far a ball may stray depends on stance, speed, zoom and barrel heat (`looseOf` and `spreadOf` in `physics.ts`, numbers in `rules.ts`), and the crosshair shows it. Zoom is part of each control, so both sides agree on it.
 - Balls are real and take time to arrive. Browsers draw everyone else `BEHIND` (in `rules.ts`) in the past, plus however long the network takes, and say with their controls which moment that was. The server tests balls against where everyone was then, from `REWIND` to `MOST_REWIND` in `match.ts`, following what each browser says only slowly. Grenades, sentries and robots have no lag, so theirs is always `REWIND`.
 - Each browser runs its own player ahead of the server (`predict.ts`), so anything that moves a player or a ball belongs in `physics.ts`. What the two say to each other is in `protocol.ts`.
 - It draws with three.js. `client.ts` loads `arena.ts` and all it imports the first time the game is opened. Nothing else may import `arena.ts`, `scene.ts`, what draws for them (`shading.ts`, `beams.ts`, `paintwork.ts`, `patches.ts`) or three.js, or everyone would download them.
-- Robots (`robot.ts`) play by the same physics and rules, and see, hear and turn like people. How many play, robots included, is the host's None, Few, Normal or Lots (`fill` in `rules.ts`), as each level says in its `robots`; robots give their places to people who join. They find their way with `nav.ts`, which is slow to work out, so a match does it a few milliseconds at a time and keeps it for every room. `bot.ts` is only for tests. `node games/paintball/sim.ts` plays whole matches of them to tune the numbers in `rules.ts`, map by map and mode by mode: what each gun does and from how far, which side wins, how long until a fight, the hill, flags and streaks. Its arguments are matches, maps, modes, crowd, skill and guns, and `-` keeps the default: `sim.ts 40 small battle - - pistol-rifle` gives one side Pistols and the other Rifles on every small map, and `sim.ts 10 alpine hill 8` puts 8 on Alpine Pass.
-- Each map has a song of recorded layers (`songs/`, made by `music/paintball`). The server's clock keeps everyone at the same moment of it, and `tension.ts` decides how many layers each player hears, from the state of the match, their streak, and the enemies near them. Its weights are at the top. Other games can do the same with `record` (`shared/client/stems.ts`) and `setIntensity` (`shared/client/audio.ts`).
+- Robots (`robot.ts`) play by the same physics and rules, and see, hear and turn like people. How many play, robots included, is the host's None, Few, Normal or Lots (`fill` in `rules.ts`), as each level says in its `robots`; robots give their places to people who join. They find their way with `nav.ts`, which is slow to work out, so a match does it a few milliseconds at a time and keeps it for every room. `bot.ts` is only for tests. `node web/games/paintball/sim.ts` plays whole matches of them to tune the numbers in `rules.ts`, map by map and mode by mode: what each gun does and from how far, which side wins, how long until a fight, the hill, flags and streaks. Its arguments are matches, maps, modes, crowd, skill and guns, and `-` keeps the default: `sim.ts 40 small battle - - pistol-rifle` gives one side Pistols and the other Rifles on every small map, and `sim.ts 10 alpine hill 8` puts 8 on Alpine Pass.
+- Each map has a song of recorded layers (`songs/`, made by `music/paintball`). The server's clock keeps everyone at the same moment of it, and `tension.ts` decides how many layers each player hears, from the state of the match, their streak, and the enemies near them. Its weights are at the top. Other games can do the same with `record` (`web/shared/client/stems.ts`) and `setIntensity` (`web/shared/client/audio.ts`).
 - Castle Creek, Lakeside Camp, Alpine Pass and Harbour Town are large maps (`isLarge` in `world.ts`, `LARGE` in `rules.ts`). Castle Creek is 320 by 280 m, with hills. Lakeside Camp is 300 by 240 m: two summer camps face each other across a lake you can wade, with an island, its boathouse and the hill in the middle, footbridges out to it, and woods with treehouses at each end. Alpine Pass is 320 by 300 m: a crag down the middle with a hospice in the old fort on the pass, a cableway from one village square to the other through the notch above it, a gallery through the rock either side, and a ladder climb over a col at each end; it is made by halves, everything on red's side turned half round onto blue's. Harbour Town is 300 by 250 m: two old towns face each other across a harbour you can wade, crossed by two long bridges, round its ends, through culverts under it, or by way of the lighthouse island in the middle, where the hill is. On teams each seats 24 (`mostFor` in `rules.ts`), people and robots together. The other maps, and Free-for-All and King of the Hill anywhere, seat 8, so with more people in the room those choices are greyed out and the match can't start on them. A surprise is only one of those when there are at least 10 to play, and always when more than 8 people are. On maps with hills, upstairs and underground are told by `lieAt`, not by height alone.
 - When time is up the whole screen goes the winner's colour (`ending` and `End` in `hud.ts`): who won and the score, the best three on a podium wearing what they wore, and everyone else after them, best first by points, then splats, then fewest outs. The host's buttons sit in a bar along the bottom.
-- Light is baked into each map's corners when it loads (`bake.ts`), and its shadow map is drawn once. Maps are data: see [levels](games/paintball/levels/README.md). The settings show each map as a picture, drawn by `npm run pictures` and kept in `maps/pictures/`: run it again after changing a map. Their pieces are in `pieces/`, made with `kit.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
+- Light is baked into each map's corners when it loads (`bake.ts`), and its shadow map is drawn once. Maps are data: see [levels](web/games/paintball/levels/README.md). The settings show each map as a picture, drawn by `npm run pictures` and kept in `maps/pictures/`: run it again after changing a map. Their pieces are in `pieces/`, made with `kit.ts`. The host's options (`SETTINGS`) are in `rules.ts`.
 
 ## Hung Out to Dry
 
-<img src="games/hung-out-to-dry/icon.svg" width="64" height="64" alt="">
+<img src="web/games/hung-out-to-dry/icon.svg" width="64" height="64" alt="">
 
 Biplanes over a fjord island trail clotheslines. Take laundry from the lines strung around it, cut other people's, catch what falls, and fly it all through the hoop. Most delivered wins, alone or in two teams.
 
@@ -181,11 +180,11 @@ Biplanes over a fjord island trail clotheslines. Take laundry from the lines str
 - Each browser runs its own plane ahead of the server (`predict.ts`), so anything that moves a plane belongs in `physics.ts`, which has the flight feel at its top. The camera's is at the top of `flight.ts`. The ground, village, bridge and lines are in `land.ts`, the same on both sides.
 - It draws with three.js. Only `flight.ts`, `scene.ts`, `craft.ts` and `paint.ts` may import it, and only `client.ts` may load `flight.ts`. The palette is in `look.ts`, and the paint and ink in `paint.ts`. What it should look like is in [docs/hung-out-to-dry](docs/hung-out-to-dry/README.md). A slow machine loses resolution first, then the brush, and never the ink (`pace.ts`).
 - The tutorial draws the same island, planes and laundry flat (`sketch.ts`), and flies them by the same physics. Someone watching sees whatever `director.ts` finds most interesting.
-- Robots (`robot.ts`) use the same controls and see what everyone is sent. `node games/hung-out-to-dry/sim.ts` plays whole matches of them to tune the numbers in `rules.ts` and how good each skill is (`sim.ts 40 5 mixed` has all three in one sky). The host's options (`SETTINGS`) are in `rules.ts`, and its songs in `music.ts`.
+- Robots (`robot.ts`) use the same controls and see what everyone is sent. `node web/games/hung-out-to-dry/sim.ts` plays whole matches of them to tune the numbers in `rules.ts` and how good each skill is (`sim.ts 40 5 mixed` has all three in one sky). The host's options (`SETTINGS`) are in `rules.ts`, and its songs in `music.ts`.
 
 ## JailBreak
 
-<img src="games/jailbreak/icon.svg" width="64" height="64" alt="">
+<img src="web/games/jailbreak/icon.svg" width="64" height="64" alt="">
 
 Blocky inmates work their way out of prison: farm, mine and smelt for money, buy keycards to get further in, beat the Warden, then get through town to the getaway car. Up to 8 players.
 

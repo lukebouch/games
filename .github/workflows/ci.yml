@@ -3,9 +3,14 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths: ['web/**', 'compose.yaml']
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: web
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -22,8 +27,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
+          node-version-file: web/.node-version
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm run lint
@@ -38,8 +44,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
+          node-version-file: web/.node-version
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm test
 
@@ -53,8 +60,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
+          node-version-file: web/.node-version
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build
 

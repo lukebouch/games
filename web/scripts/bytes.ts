@@ -17,7 +17,7 @@ import { PLANS } from './bytes/plans.ts';
 import { play, type Plan, type Played } from './bytes/room.ts';
 import { DEFLATE_MODEL, fieldBytes, patchBytes, mean, percentile, r1, sum, utf8 } from './bytes/wire.ts';
 
-const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist'), out = join(root, 'docs/bytes.json');
+const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist'), out = join(root, '../docs/bytes.json');
 const args = new Set(process.argv.slice(2)), check = args.has('--check');
 /** 60 seconds of match. */
 const TICKS = 3600, SECONDS = TICKS * TICK, SEED = 1;

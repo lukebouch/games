@@ -55,7 +55,7 @@ Each block is `[x, bottom, z, width, height, depth, colour, glow?]` relative to 
 ## Adding a level
 
 1. Save `levels/<name>.json`. Append it in the same position in `../maps/index.ts`, `../maps/files.ts`, `MAP_NAMES` in `../rules.ts`, and `ABOUT` in `../manifest.ts`. The position is the map ID. Add it to `LARGE` if the field is over 40,000 square metres.
-2. Append the song in `../music.ts`. For an original score, see [the music renderer](../../../music/paintball/README.md). All four layers must loop together, and the ending can start at any point in the loop.
+2. Append the song in `../music.ts`. For an original score, see [the music renderer](../../../../music/paintball/README.md). All four layers must loop together, and the ending can start at any point in the loop.
 3. Run `node --test games/paintball/level.test.ts games/paintball/land.test.ts`. After the last visual change, run `npm run daylight -- <name>` and then `npm run pictures -- <name>`. Check the picture and commit it and the [daylight bake](#ultra-daylight) with the level.
 
 ## Lantern Express

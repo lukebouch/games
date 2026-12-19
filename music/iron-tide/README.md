@@ -9,9 +9,9 @@ Run the following from this directory with ffmpeg on the path.
 
 ```sh
 ../paintball/v/bin/python undertow.py
-cp out/{signal,undertow,swell,victory,draw}.mp3 ../../games/iron-tide/songs/
+cp out/{signal,undertow,swell,victory,draw}.mp3 ../../web/games/iron-tide/songs/
 ```
 
 Listen to a one-minute match in `out/preview.mp3`. Only the five game files go in git.
 The two loops share 0.2 seconds of padding on either side of 80 seconds of music.
-Keep those times in sync with `games/iron-tide/recordings.ts`.
+Keep those times in sync with `web/games/iron-tide/recordings.ts`.

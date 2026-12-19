@@ -4,8 +4,8 @@ Completed December 13, 2026. The results below cover the lighting upgrade and th
 
 ## What changed
 
-- Commit `9bda87c` adds adaptive lighting in [quality.ts](../../kit/three/quality.ts), the rendering effects in [scene.ts](../../games/paintball/scene.ts) and a per-device Lighting selector in [arena.ts](../../games/paintball/arena.ts).
-- Commit `ab28acd` adds map-specific sunlight, landscape colours, architectural details and all seven regenerated [map pictures](../../games/paintball/maps/pictures/). Old Town and Lakeside Camp were visually checked. The duplicate render from the temporary copy was stopped.
+- Commit `9bda87c` adds adaptive lighting in [quality.ts](../../web/kit/three/quality.ts), the rendering effects in [scene.ts](../../web/games/paintball/scene.ts) and a per-device Lighting selector in [arena.ts](../../web/games/paintball/arena.ts).
+- Commit `ab28acd` adds map-specific sunlight, landscape colours, architectural details and all seven regenerated [map pictures](../../web/games/paintball/maps/pictures/). Old Town and Lakeside Camp were visually checked. The duplicate render from the temporary copy was stopped.
 
 ## Player settings
 
@@ -29,8 +29,8 @@ Each setting ran for 16 measured batches of 48 frames after warm-up. The order r
 ## Verification
 
 - Type checking and lint passed with `npm run check` and `npm run lint`.
-- All 426 tests passed with `node --test games/paintball/*.test.ts`.
-- All three browser tests passed with `npx playwright test e2e/paintball.spec.ts --workers=1`, including preference storage and battery saver.
+- All 426 tests passed with `node --test web/games/paintball/*.test.ts`.
+- All three browser tests passed with `npx playwright test web/e2e/paintball.spec.ts --workers=1`, including preference storage and battery saver.
 - WebGL checks covered daylight, night, the scope and thermal vision.
 
 For future tuning, measure frame times during a full match on a lower-powered phone and check how often Auto switches tiers as the device warms up.

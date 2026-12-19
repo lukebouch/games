@@ -19,7 +19,8 @@
     "bytes": "node scripts/bytes.ts",
     "daylight": "node scripts/paintball-light.ts",
     "pictures": "node scripts/paintball-pictures.ts",
-    "playdate": "\"${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}/bin/pdc\" playdate/boom-party/source playdate/boom-party/BoomParty.pdx"
+    "playdate:songs": "node ../scripts/playdate-songs.ts",
+    "playdate": "npm run playdate:songs && \"${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}/bin/pdc\" ../playdate/boom-party/source ../playdate/boom-party/BoomParty.pdx"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",

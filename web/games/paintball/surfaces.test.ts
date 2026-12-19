@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DirectionalLight, PerspectiveCamera, Scene, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { DirectionalLight, Mesh, PerspectiveCamera, Scene, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { ContactShading } from './contact-shading.ts';
 import { Weather, weatherGround } from './weather.ts';
 import { Kit } from './kit.ts';
@@ -177,6 +177,18 @@ test('grass stays out of wooden floors, including the edges of a turned house', 
   }
   assert.ok(grass(6, 0), 'a raised awning and fallen petal leave the lawn intact');
   tex.dispose();
+});
+
+test('grass sits behind solid objects without casting contact shadows across the ground', () => {
+  const scene = new Scene(), sun = new DirectionalLight();
+  const weather = new Weather(yard().done(), scene, false, { value: 0 }, sun);
+  const grass = scene.children.find(m => m instanceof Mesh);
+  assert.ok(grass);
+  assert.equal(grass.material.depthTest, true);
+  assert.equal(grass.material.depthWrite, false);
+  assert.equal(grass.material.transparent, true, 'draw after the opaque field');
+  weather.dispose();
+  sun.dispose();
 });
 
 test('Ultra weather respects reduced motion and releases its scene objects and textures', () => {

@@ -159,9 +159,21 @@ vec3 bloomTap(vec2 uv) {
 float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bounce) {
   bounce = vec3(0.0);
   if (p.z < -85.0) return 1.0;
-  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+  // At a silhouette the other pixel in a derivative pair may be on an
+  // entirely different surface. Use the nearer neighbour along each axis.
+  vec3 dx = point(coord + vec2(halfPixel.x, 0.), depthSize, invDepthSize) - p;
+  vec3 dy = point(coord + vec2(0., halfPixel.y), depthSize, invDepthSize) - p;
+  vec3 left = p - point(coord - vec2(halfPixel.x, 0.), depthSize, invDepthSize);
+  vec3 down = p - point(coord - vec2(0., halfPixel.y), depthSize, invDepthSize);
+  if (abs(left.z) < abs(dx.z)) dx = left;
+  if (abs(down.z) < abs(dy.z)) dy = down;
+  vec3 n = normalize(cross(dx, dy));
   const int taps = 6;
-  float scale = min(18.0, 0.85 / (-p.z * unproj.y * halfPixel.y));
+  float pixel = -2.0 * p.z * unproj.y * halfPixel.y;
+  // A foreground silhouette can be metres from the floor behind it. Limit
+  // contact to the world-space footprint of the search, even up close.
+  float reach = min(0.6, 18.0 * pixel);
+  float scale = reach / pixel;
   float sum = 0.0;
   float angle = phase * 0.74;
   vec2 ray = vec2(cos(angle), sin(angle));
@@ -171,9 +183,10 @@ float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bou
     vec3 d = point(uv, depthSize, invDepthSize) - p;
     float r = length(d);
     float facing = dot(n, d) / max(r, 0.0001);
-    sum += max(0.0, facing - 0.06) * (1.0 - smoothstep(0.1, 1.65, r));
+    float contact = 1.0 - smoothstep(0.0, reach, r);
+    sum += max(0.0, facing - 0.06) * contact;
     #ifdef ULTRA
-      float weight = max(0.0, facing - 0.025) * (1.0 - smoothstep(0.08, 1.15, r));
+      float weight = max(0.0, facing - 0.025) * contact;
       if (weight > 0.01) bounce += weight * min(texture(frame, uv).rgb, vec3(1.5));
     #endif
     ray = mat2(-0.73737, 0.67549, -0.67549, -0.73737) * ray;

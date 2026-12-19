@@ -128,3 +128,17 @@ test('saved Ultra renders Lantern Express at night without fetching daylight', a
   expect(bakes).toEqual([]);
   expect(await g.page.evaluate(() => localStorage.getItem('paintball:lighting'))).toBe('"Ultra"');
 });
+
+test('a post darkens a nearby wall without casting a halo on a distant one', async ({ page }) => {
+  // Use the real WebGL pass with no cast shadows, texture or player motion.
+  const { build } = await import('vite');
+  const bundle = await build({
+    configFile: false, logLevel: 'error',
+    build: { write: false, rolldownOptions: { input: './e2e/paintball-contact.ts' } },
+  });
+  if (!('output' in bundle)) throw new Error('Expected one contact shading fixture');
+  await page.addScriptTag({ content: bundle.output[0].code });
+  const { contact, halo } = await page.evaluate<{ contact: number; halo: number }>('window.shading');
+  expect(contact).toBeGreaterThan(2);
+  expect(Math.abs(halo)).toBeLessThan(1);
+});

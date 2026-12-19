@@ -160,42 +160,46 @@ float sunshine(vec3 p) {
 }`;
 
 function meadow(uniforms: ShaderMaterial['uniforms']) {
-  // Recycle a 36 m square of blades as the eye moves. Seed each by its world
+  // Recycle a 72 m square of blades as the eye moves. Seed each by its world
   // cell, so nothing shifts underfoot and cost is independent of map size.
   const g = new InstancedBufferGeometry();
   g.instanceCount = 144 * 144;
   g.setAttribute('position', new BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, -.35, .6, 0, .35, .6, 0, 0, 1, 0]), 3));
   g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
   const m = new ShaderMaterial({
-    uniforms, side: DoubleSide,
+    // Draw against the solid field, but leave its depth intact. Otherwise
+    // each moving blade casts a flickering patch of screen-space occlusion.
+    uniforms, side: DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
     vertexShader: `
 ${OUTDOORS}
 ${GUST}
-varying vec3 tint;
+varying vec4 tint;
 void main() {
-  vec2 grid = floor(cameraPosition.xz * 4.) + vec2(gl_InstanceID % 144, gl_InstanceID / 144) - 72.;
+  vec2 grid = floor(cameraPosition.xz * 2.) + vec2(gl_InstanceID % 144, gl_InstanceID / 144) - 72.;
   vec3 seed = fract(grid.xyx * vec3(.1031, .1030, .0973));
   seed += dot(seed, seed.yzx + 33.33);
   seed = fract((seed.xxy + seed.yzz) * seed.zyx);
-  vec2 root = (grid + seed.xy) * .25;
+  vec2 root = (grid + seed.xy) * .5;
   vec3 land = terrainAt(root);
   float dist = distance(root, cameraPosition.xz);
-  if (land.z == 0. || dist >= 17.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  if (land.z == 0. || dist >= 35.) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec3 p = vec3(root.x, land.x, root.y);
-  float h = position.y, scale = (1. - smoothstep(10., 17., dist)) * (.55 + .65 * seed.z);
+  float h = position.y, scale = .55 + .65 * seed.z;
   float gust = gustAt(p, drift);
   vec2 side = vec2(cos(seed.y * 6.28), sin(seed.y * 6.28));
   p.xz += scale * (.062 * position.x * side + h * h * (side * .055 + vec2(.105, .038) * gust));
   p.y += scale * h * (.19 - .038 * gust) - .012;
   vec3 grass = vec3((ivec3(int(land.z)) >> ivec3(16, 8, 0)) & 255) / 255.;
-  tint = grass * grass * (.32 + .94 * sunshine(p + vec3(0., .06, 0.))) * (.65 + h * .55);
-  tint += vec3(.09, .075, .006) * h * h * seed.x;
+  tint.rgb = grass * grass * (.32 + .94 * sunshine(p + vec3(0., .06, 0.))) * (.65 + h * .55);
+  tint.rgb += vec3(.09, .075, .006) * h * h * seed.x;
+  // Fade into the turf instead of shrinking into subpixel specks.
+  tint.a = 1. - smoothstep(8., 35., dist);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`,
     fragmentShader: `
-varying vec3 tint;
+varying vec4 tint;
 void main() {
-  gl_FragColor = vec4(tint, 1.);
+  gl_FragColor = tint;
   #include <colorspace_fragment>
 }`,
   });

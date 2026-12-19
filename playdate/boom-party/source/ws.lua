@@ -36,6 +36,7 @@ end
 function WS:open()
 	self.state = "connecting"
 	self.buf = ""
+	self.since = playdate.getCurrentTimeMilliseconds()
 	local tcp = net.tcp.new(self.host, self.port, self.ssl, "to play Boom Party with your friends")
 	if not tcp then return self:fail("Not allowed to go online. Allow it in Settings > Permissions.") end
 	self.tcp = tcp
@@ -105,7 +106,13 @@ function WS:send(text)
 end
 
 -- Reads whatever has arrived, and hands on each whole message.
+-- How long connecting may take, the handshake included, before it gives up rather than wait for good.
+local GIVE_UP <const> = 15000
+
 function WS:poll()
+	if (self.state == "connecting" or self.state == "handshake") and playdate.getCurrentTimeMilliseconds() - self.since > GIVE_UP then
+		return self:fail("No answer from " .. self.host .. ". Try again.")
+	end
 	local tcp = self.tcp
 	if not tcp or (self.state ~= "handshake" and self.state ~= "open") then return end
 	local n = tcp:getBytesAvailable()

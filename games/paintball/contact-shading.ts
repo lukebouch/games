@@ -1,7 +1,10 @@
-import { DepthTexture, type DirectionalLight, GLSL3, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, type PerspectiveCamera, RGBFormat, type Scene, ShaderMaterial, SRGBColorSpace, UnsignedInt101111Type, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { DepthTexture, type DirectionalLight, GLSL3, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, RGBFormat, type Scene, ShaderMaterial, SRGBColorSpace, UnsignedInt101111Type, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { CLOUDS, type Weather } from './weather.ts';
 import { LAMP_GRID, type Lamplight } from './lamplight.ts';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo = new PlaneGeometry(2, 2);
 
 const FULLSCREEN_VERT = `
 varying vec2 coord;
@@ -55,6 +58,9 @@ void main() {
     gl.setRenderTarget(this.wide);
     gl.clear(true, false, false);
     this.quad.render(gl);
+  }
+  compileAsync(gl: WebGLRenderer) {
+    return gl.compileAsync(new Mesh(quadGeo, this.blur), quadCamera);
   }
   dispose() {
     this.blur.dispose();
@@ -403,6 +409,13 @@ void main() {
     gl.setRenderTarget(null);
     gl.clear(true, true, false);
     this.screen.render(gl);
+  }
+  compileAsync(gl: WebGLRenderer) {
+    return Promise.all([
+      gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera),
+      gl.compileAsync(new Mesh(quadGeo, this.compositeMaterial), quadCamera),
+      this.bloom?.compileAsync(gl),
+    ]);
   }
   dispose() {
     this.bloom?.dispose();

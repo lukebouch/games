@@ -10,6 +10,8 @@ const files = import.meta.glob<string>('./maps/light/*.json', { eager: true, imp
 export const daylightUrl = (w: World) => files[`./maps/light/daylight-${FILES[MAP_NAMES.indexOf(w.name)]}.json`];
 
 function bytes(data: string) {
+  const fromBase64 = (Uint8Array as unknown as { fromBase64?: (s: string) => Uint8Array }).fromBase64;
+  if (fromBase64) return fromBase64(data);
   const binary = atob(data), out = new Uint8Array(binary.length);
   for (let i = 0; i < out.length; i++) out[i] = binary.charCodeAt(i);
   return out;

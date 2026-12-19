@@ -1,7 +1,10 @@
-import { FramebufferTexture, LinearFilter, MeshLambertMaterial, ShaderMaterial, Vector2, type WebGLRenderer } from 'three';
+import { FramebufferTexture, LinearFilter, Mesh, MeshLambertMaterial, OrthographicCamera, PlaneGeometry, ShaderMaterial, Vector2, type WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { angle } from '../../kit/math.ts';
 import { lit } from './shading.ts';
+
+const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo = new PlaneGeometry(2, 2);
 
 /** The field has already been drawn, with or without lighting effects. Sample that
  * one frame along the turn, before the gun and HUD. Never blend in an old frame. */
@@ -63,6 +66,9 @@ void main() {
     this.quad.render(gl);
   }
 
+  compileAsync(gl: WebGLRenderer) {
+    return gl.compileAsync(new Mesh(quadGeo, this.material), quadCamera);
+  }
   dispose() { this.frame.dispose(); this.material.dispose(); this.quad.dispose(); }
 }
 

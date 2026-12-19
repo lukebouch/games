@@ -51,6 +51,9 @@ export class MovingShadows {
     gl.render(this.scene, sun.shadow.camera);
     gl.setRenderTarget(previous);
   }
+  compileAsync(gl: WebGLRenderer, sun: DirectionalLight) {
+    return gl.compileAsync(this.scene, sun.shadow.camera);
+  }
   dispose() {
     this.material.dispose();
     this.target.dispose();

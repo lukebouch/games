@@ -2203,8 +2203,8 @@ class Baker {
     }
   }
 
-  finishOpenAndCorners() {
-    const W = this.W, D = this.D, hw = this.hw, hd = this.hd, vCols = W + 1;
+  finishOpenGrid() {
+    const W = this.W, D = this.D, vCols = W + 1;
     const isOpenMask = this.isOpenMask, openV = this.openV;
     for (let gk = 1; gk < D; gk++) {
       const vRow = gk * vCols, evenK = (gk & 1) === 0;
@@ -2226,8 +2226,12 @@ class Baker {
         openV[vi] = this.pushShade(l, o);
       }
     }
-    const vis = this.vis, h = this.w.terrain.h, tL = this.tL, tO = this.tO;
-    for (let k = 0; k < D; k++) {
+  }
+
+  finishCornerRows(k0: number, k1: number) {
+    const W = this.W, hw = this.hw, hd = this.hd, vCols = W + 1;
+    const vis = this.vis, h = this.w.terrain.h, openV = this.openV, tL = this.tL, tO = this.tO;
+    for (let k = k0; k < k1; k++) {
       const z = k - hd, mz = z + 0.5, row = k * W, vRow0 = k * vCols, vRow1 = (k + 1) * vCols;
       for (let i = 0; i < W; i++) {
         const c = row + i;
@@ -2439,11 +2443,12 @@ class Baker {
 export function* bake(w: World, texturedGround = false): Generator<number, Scene> {
   const bk = new Baker(w, texturedGround);
   const { W, D, hw, hd } = bk;
+  yield 0.01;
   if (texturedGround) {
     const capCache = new Map<string, [readonly number[], number, number, number]>();
     for (let k = 0; k < D; k += 32) {
       bk.groundVisRows(k, Math.min(D, k + 32), capCache);
-      yield Math.min(0.05, (k + 32) / D * 0.05);
+      yield 0.01 + Math.min(0.04, (k + 32) / D * 0.04);
     }
     bk.emitTerrainWalls();
     yield 0.15;
@@ -2452,7 +2457,11 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
       bk.sampleOpenGroundRows(gk, Math.min(D, gk + 32));
       yield 0.15 + Math.min(1, (gk + 32) / D) * 0.1;
     }
-    bk.finishOpenAndCorners();
+    bk.finishOpenGrid();
+    for (let k = 0; k < D; k += 32) {
+      bk.finishCornerRows(k, Math.min(D, k + 32));
+      yield 0.25 + Math.min(1, (k + 32) / D) * 0.04;
+    }
     bk.emitTexturedGround();
     yield 0.3;
   } else {
@@ -2470,9 +2479,9 @@ export function* bake(w: World, texturedGround = false): Generator<number, Scene
     yield 0.3;
   }
   const nBoxes = w.boxes.length;
-  for (let i = 0; i < nBoxes; i += 256) {
-    bk.bakeBoxRange(i, Math.min(nBoxes, i + 256));
-    yield 0.3 + Math.min(1, (i + 256) / (nBoxes || 1)) * 0.45;
+  for (let i = 0; i < nBoxes; i += 128) {
+    bk.bakeBoxRange(i, Math.min(nBoxes, i + 128));
+    yield 0.3 + Math.min(1, (i + 128) / (nBoxes || 1)) * 0.45;
   }
   const add = (bw: number, bh: number, bd: number, c: string, x: number, y: number, z: number) => bk.solid({ x0: x - bw / 2, y0: y, z0: z - bd / 2, x1: x + bw / 2, y1: y + bh, z1: z + bd / 2, c }, -1, DAY, false);
   for (const f of w.flags) add(0.16, POLE, 0.16, C.cream, f.x, f.y, f.z);

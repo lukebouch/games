@@ -19,7 +19,7 @@ import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grena
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
-import { Field } from './scene.ts';
+import { Field, nextPaint } from './scene.ts';
 import { Flyer } from './flyer.ts';
 import { Spray } from './spray.ts';
 import { pauseMenu, type Menu } from './menu.ts';
@@ -59,6 +59,44 @@ const HEAT_FAR = 90;
 const baked = new Map<number, Scene>();
 /** Finished maps, built once from their level. Never change one. */
 const worlds = new Map<number, World>();
+/** In-progress bake shared between lobby pre-baking and match loading so a match picks up where the lobby left off. */
+type BakeJob = { key: number; it: Generator<number, Scene>; progress: number };
+let activeBake: BakeJob | null = null;
+let prebakeToken = 0;
+
+/** Warms up a map in the lobby in tiny slices so the page stays smooth. */
+export async function prebake(map: number, night: boolean) {
+  const token = ++prebakeToken;
+  if (map < 0) return;
+  const key = map + (night ? G.MAP_NAMES.length : 0);
+  if (baked.has(key)) return;
+  let level: Level;
+  try { level = await levelOf(map); } catch { return; }
+  if (token !== prebakeToken || baked.has(key)) return;
+  let day = worlds.get(map);
+  if (!day) {
+    await nextPaint();
+    if (token !== prebakeToken || baked.has(key)) return;
+    worlds.set(map, day = buildLevel(level));
+  }
+  const w = night ? day : byDay(day);
+  if (!activeBake || activeBake.key !== key) activeBake = { key, it: bake(w, true), progress: 0 };
+  const job = activeBake;
+  while (token === prebakeToken && activeBake === job && !baked.has(key)) {
+    await nextPaint();
+    if (token !== prebakeToken || activeBake !== job || baked.has(key)) return;
+    for (let t = performance.now(); ;) {
+      const r = job.it.next();
+      if (r.done) {
+        baked.set(key, r.value);
+        if (activeBake === job) activeBake = null;
+        return;
+      }
+      job.progress = r.value;
+      if (performance.now() - t > 6) break;
+    }
+  }
+}
 /** How long you see yourself fall before you watch whoever did it. */
 const FALL_FOR = 0.6;
 /** How long after being splatted a body is as it stays lying. */
@@ -206,36 +244,65 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     take(v, o);
   }
-  /** Bakes the map a slice at a time, so the page stays alive. */
+  let buildAbort: AbortController | null = null;
+  signal.addEventListener('abort', () => { prebakeToken++; buildAbort?.abort(); });
+  /** Bakes the map and prepares its graphics a slice at a time, so the page stays alive. */
   async function build(map: number) {
+    prebakeToken++;
+    buildAbort?.abort();
+    const abort = buildAbort = new AbortController();
+    const cancelled = () => signal.aborted || abort.signal.aborted || wanted !== map;
     say('Mowing the grass…');
     let level: Level | null = null;
     if (!worlds.has(map)) {
       // Usually fetched already, when the room's settings named this map.
       try { level = await levelOf(map); } catch (e) {
         console.error(e); reportError(`paintball level ${map}`, e);
-        if (signal.aborted || wanted !== map) return;
+        if (cancelled()) return;
         if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map));
         return;
       }
-      if (signal.aborted || wanted !== map) return;
+      if (cancelled()) return;
     }
     try {
       let day = worlds.get(map);
-      if (!day) worlds.set(map, day = buildLevel(level!));
+      if (!day) {
+        await nextPaint();
+        if (cancelled()) return;
+        worlds.set(map, day = buildLevel(level!));
+        await nextPaint();
+        if (cancelled()) return;
+      }
       const key = map + (night ? G.MAP_NAMES.length : 0), w = fieldFor(night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
+      const fromCache = !!b;
       if (!b) {
-        const it = bake(w, true);
+        const job = activeBake?.key === key ? activeBake : (activeBake = { key, it: bake(w, true), progress: 0 });
+        if (job.progress > 0) say(`Mowing the grass… ${Math.round(job.progress * 70)}%`);
         for (let t = performance.now(); ;) {
-          const r = it.next();
-          if (r.done) { b = r.value; break; }
-          if (performance.now() - t > 40) { say(`Mowing the grass… ${Math.round(r.value * 100)}%`); await new Promise(f => setTimeout(f)); t = performance.now(); if (signal.aborted || wanted !== map) return; }
+          const r = job.it.next();
+          if (r.done) {
+            b = r.value;
+            baked.set(key, b);
+            if (activeBake === job) activeBake = null;
+            break;
+          }
+          job.progress = r.value;
+          if (performance.now() - t > 12) {
+            say(`Mowing the grass… ${Math.round(r.value * 70)}%`);
+            await nextPaint();
+            t = performance.now();
+            if (cancelled()) return;
+          }
         }
-        baked.set(key, b);
       }
-      if (signal.aborted || wanted !== map) return;
-      field.setWorld(w, b, night, spectating);
+      if (cancelled()) return;
+      const base = fromCache ? 0 : 70, span = 100 - base;
+      say(`Mowing the grass… ${base}%`);
+      await nextPaint();
+      if (cancelled()) return;
+      await field.loadWorld(w, b, night, spectating, p => say(`Mowing the grass… ${Math.min(99, Math.round(base + p * span))}%`), abort.signal);
+      if (cancelled()) return;
       world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);

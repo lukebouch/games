@@ -30,6 +30,14 @@ const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560'
 /** By how much the field is lit: the sky all round, and the sun or moon. */
 const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35] } as const;
 
+/** Yields long enough for the browser to paint, without stalling in a background tab. */
+export const nextPaint = () => new Promise<void>(resolve => {
+  let done = false;
+  const finish = () => { if (!done) { done = true; resolve(); } };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(finish);
+  setTimeout(finish, 32);
+});
+
 type Mover = {
   mesh?: Mesh;
   pose: (time: number, coasterTime: number) => void;
@@ -148,6 +156,61 @@ export class Field {
   }
   /** `watching` lets someone who isn't playing see a little more of a night. */
   setWorld(w: World, b: Shot, night = false, watching = false) {
+    const setup = this.beginWorld(w, b, night, watching);
+    const parts = fieldParts(w, b, setup.dayWorld);
+    this.mountLand(parts.solid, parts.near, parts.mid, b, night, setup.shows, setup.gStep);
+    this.vista(b.vista, setup.r, night, setup.dayWorld);
+    this.finishWorld(w, b, night, setup.shows);
+  }
+  /** Builds the field in small slices and compiles shaders off the main thread so the loading screen stays smooth. */
+  async loadWorld(w: World, b: Shot, night = false, watching = false, onProgress?: (p: number) => void, signal?: AbortSignal) {
+    const check = () => !!signal?.aborted || this.lost;
+    const setup = this.beginWorld(w, b, night, watching);
+    const solidStep = Math.max(36, Math.ceil(Math.max(w.w, w.d) / 7));
+    const solid = patches(b, solidStep, false, setup.dayWorld);
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.2);
+    await nextPaint();
+    if (check()) { this.clearWorld(); return; }
+
+    const near = b.detailNear ? patches(b.detailNear, 36, false, setup.dayWorld) : [];
+    const mid = b.detailMid ? patches(b.detailMid, 40, false, setup.dayWorld) : [];
+    this.mountLand(solid, near, mid, b, night, setup.shows, setup.gStep);
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.4);
+    await nextPaint();
+    if (check()) { this.clearWorld(); return; }
+
+    await this.vistaAsync(b.vista, setup.r, night, setup.dayWorld, signal);
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.6);
+    await nextPaint();
+    if (check()) { this.clearWorld(); return; }
+
+    this.finishWorld(w, b, night, setup.shows);
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.75);
+    await nextPaint();
+    if (check()) { this.clearWorld(); return; }
+
+    // Apply the initial quality tier (and Ultra surfaces/post-processing) before compiling shaders once.
+    const saver = saving();
+    const setting = this.lighting === 'Ultra' ? 'High' : this.lighting;
+    const level: Level = saver ? 'Low' : setting === 'Auto' ? this.quality.start : setting;
+    this.applyQuality(level, saver);
+    const postProcess = this.vision === EYES && (!!this.surfaces || this.traced);
+    if (postProcess) this.contactShading ??= new ContactShading(this.surfaces?.weather, this.surfaces?.lamps);
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.84);
+    await nextPaint();
+    if (check()) { this.clearWorld(); return; }
+
+    await this.warmShaders();
+    if (check()) { this.clearWorld(); return; }
+    onProgress?.(0.96);
+    await nextPaint();
+  }
+  private beginWorld(w: World, b: Shot, night: boolean, watching: boolean) {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
     this.daylightFile = night ? undefined : daylightUrl(w);
@@ -167,40 +230,6 @@ export class Field {
       : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true });
     this.matMain = stuff;
     this.matMainLow = night ? nightLowMat({ highLights: shows.length > 0 }) : dayLowMat({ hasDir: true });
-    // Every map is split into compact frustum-culled patches sized to balance culling and low draw-call count.
-    const parts = fieldParts(w, b, dayWorld);
-    this.landSolid = parts.solid.map(g => new Mesh(g, stuff));
-    this.land = [...this.landSolid];
-    if (b.ground && b.ground.mesh.idx.length) {
-      const gt = this.groundUniforms = this.makeGround(b.ground);
-      const gMat = night
-        ? nightStaticMat({ shadows: true, doubleShadow: true, ground: gt })
-        : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true, ground: gt });
-      this.matGround = gMat;
-      this.matGroundLow = night ? nightLowMat({ ground: gt }) : dayLowMat({ ground: gt });
-      for (const g of patches(b.ground.mesh, gStep, true)) {
-        const m = new Mesh(g, gMat);
-        this.landGround.push(m);
-        this.land.push(m);
-      }
-    }
-    const groundSet = new Set(this.landGround);
-    for (const m of this.land) {
-      // Flat ground never blocks eye-height night spotlights; skip it from night shadow passes.
-      m.castShadow = !night || !groundSet.has(m);
-      m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix();
-      this.scene.add(m);
-      if (!shows.length || m.geometry.boundingBox!.max.y <= 8) { this.fogCull.push(m); this.fogCullSet.add(m); }
-    }
-    // Small decorative trim/props live in separate non-shadow-casting distance-culled patches.
-    if (b.detailNear && b.detailNear.idx.length) {
-      this.detailNear = parts.near.map(g => new Mesh(g, stuff));
-      for (const m of this.detailNear) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
-    }
-    if (b.detailMid && b.detailMid.idx.length) {
-      this.detailMid = parts.mid.map(g => new Mesh(g, stuff));
-      for (const m of this.detailMid) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
-    }
     seen.drift.value = seen.glow.value = seen.detail.value = 0;
     seen.breeze.value = 1;
     seen.sunColour.value.set(p.sun);
@@ -226,13 +255,55 @@ export class Field {
     this.sun.position.copy(seen.sun.value).multiplyScalar(r + 35);
     c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 2 * r + 80; c.updateProjectionMatrix();
     seen.lift.value = 2 / (c.far - c.near);
+    this.country = countryOf(w);
+    return { gStep, shows, dayWorld, r };
+  }
+  private mountLand(solid: BufferGeometry[], near: BufferGeometry[], mid: BufferGeometry[], b: Shot, night: boolean, shows: Box[], gStep: number) {
+    const stuff = this.matMain!;
+    // Every map is split into compact frustum-culled patches sized to balance culling and low draw-call count.
+    this.landSolid = solid.map(g => new Mesh(g, stuff));
+    this.land = [...this.landSolid];
+    if (b.ground && b.ground.mesh.idx.length) {
+      const gt = this.groundUniforms = this.makeGround(b.ground);
+      const gMat = night
+        ? nightStaticMat({ shadows: true, doubleShadow: true, ground: gt })
+        : dayStaticMat({ bounce: true, shadows: true, doubleShadow: true, ground: gt });
+      this.matGround = gMat;
+      this.matGroundLow = night ? nightLowMat({ ground: gt }) : dayLowMat({ ground: gt });
+      for (const g of patches(b.ground.mesh, gStep, true)) {
+        const m = new Mesh(g, gMat);
+        this.landGround.push(m);
+        this.land.push(m);
+      }
+    }
+    const groundSet = new Set(this.landGround);
+    for (const m of this.land) {
+      // Flat ground never blocks eye-height night spotlights; skip it from night shadow passes.
+      m.castShadow = !night || !groundSet.has(m);
+      m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix();
+      this.scene.add(m);
+      if (!shows.length || m.geometry.boundingBox!.max.y <= 8) { this.fogCull.push(m); this.fogCullSet.add(m); }
+    }
+    // Small decorative trim/props live in separate non-shadow-casting distance-culled patches.
+    if (b.detailNear && b.detailNear.idx.length) {
+      this.detailNear = near.map(g => new Mesh(g, stuff));
+      for (const m of this.detailNear) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
+    }
+    if (b.detailMid && b.detailMid.idx.length) {
+      this.detailMid = mid.map(g => new Mesh(g, stuff));
+      for (const m of this.detailMid) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
+    }
+  }
+  private finishWorld(w: World, b: Shot, night: boolean, shows: Box[]) {
+    const p = w.palette;
+    const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     for (const q of w.bases) {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
       m.position.set((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2); m.renderOrder = 2; this.extras.push(m);
     }
-    for (const { y, patches } of waterPatches(w)) {
+    for (const { y, patches: waterP } of waterPatches(w)) {
       const reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection);
-      const meshes = patches.map(g => {
+      const meshes = waterP.map(g => {
         const m = new Mesh(g, material);
         m.receiveShadow = true; m.renderOrder = 1;
         return m;
@@ -246,8 +317,6 @@ export class Field {
       m.rotation.y = a; m.position.set(q.x + dx * q.k * Math.cos(a), q.y + dy * q.k, q.z - dx * q.k * Math.sin(a)); m.renderOrder = 2; this.extras.push(m);
       if (night) this.heavens.push(m); else this.cloudMeshes.push(m);
     }
-    this.country = countryOf(w);
-    this.vista(b.vista, r, night, dayWorld);
     for (const box of shows) {
       const show = nightShow(box);
       this.extras.push(show.sparks, show.cone);
@@ -302,6 +371,17 @@ export class Field {
     this.sunlight();
     this.clearPaint();
   }
+  private async warmShaders() {
+    if (this.lost) return;
+    const tasks: Promise<unknown>[] = [
+      this.gl.compileAsync(this.scene, this.cam),
+      this.gl.compileAsync(this.near, this.nearCam),
+      this.turnBlur.compileAsync(this.gl),
+    ];
+    if (this.contactShading) tasks.push(this.contactShading.compileAsync(this.gl));
+    if (this.surfaces?.shadows) tasks.push(this.surfaces.shadows.compileAsync(this.gl, this.sun));
+    await Promise.all(tasks);
+  }
   private fitShadowMap(level: Level) {
     if (!this.world) return;
     const cap = this.gl.capabilities.maxTextureSize;
@@ -338,6 +418,20 @@ export class Field {
   }
   /** What lies beyond the fence. Only the inner ring (within 48 m of the fence) receives map shadows; distant rings skip shadow math altogether. */
   private vista(v: Shot['vista'], shadowR: number, night: boolean, dayWorld?: DayBake) {
+    const it = this.vistaSteps(v, shadowR, night, dayWorld);
+    while (!it.next().done) { /* sync */ }
+  }
+  private async vistaAsync(v: Shot['vista'], shadowR: number, night: boolean, dayWorld?: DayBake, signal?: AbortSignal) {
+    const it = this.vistaSteps(v, shadowR, night, dayWorld);
+    for (let t = performance.now(); !it.next().done;) {
+      if (performance.now() - t > 12) {
+        await nextPaint();
+        if (signal?.aborted) return;
+        t = performance.now();
+      }
+    }
+  }
+  private *vistaSteps(v: Shot['vista'], shadowR: number, night: boolean, dayWorld?: DayBake) {
     const dayNear = dayWorld ? { ...dayWorld, bounce: false, shadows: true } : undefined;
     const dayFar = dayWorld ? { ...dayWorld, bounce: false, shadows: false } : undefined;
     const nearMat: Material = night ? nightStaticMat({ shadows: true }) : dayStaticMat({ bounce: false, shadows: true });
@@ -358,6 +452,7 @@ export class Field {
       if (inShadow) this.vistaNear.push(m);
       else if (i < midEnd) this.vistaMid.push(m);
       else this.vistaFar.push(m);
+      yield;
     }
     if (v.trees) for (const part of v.trees) {
       const g = shape(part, dayFar);
@@ -365,6 +460,7 @@ export class Field {
       usedFar = true;
       m.receiveShadow = false; m.renderOrder = 1;
       this.extras.push(m); this.fogCull.push(m); this.vistaTrees.push(m);
+      yield;
     }
     if (usedNear) { this.matVistaNear = nearMat; this.matVistaNearLow = nearLow; } else { nearMat.dispose(); nearLow?.dispose(); }
     if (usedFar) { this.matVistaFar = farMat; this.matVistaFarLow = farLow; } else { farMat.dispose(); farLow?.dispose(); }
@@ -531,6 +627,17 @@ export class Field {
     if (!url) return;
     const request = this.request = new AbortController();
     const data = await loadDaylight(url, w, [...this.landSolid, ...this.detailNear, ...this.detailMid], gt, request.signal);
+    if (request.signal.aborted) { data.dispose(); return; }
+    // Pre-compile the traced shaders asynchronously before swapping them onto the live field.
+    if (this.surfaces) {
+      this.surfaces.apply(data.solid, [...this.landSolid, ...this.detailNear, ...this.detailMid]);
+      this.surfaces.apply(data.floor, this.landGround);
+    }
+    if (!this.lost && this.landSolid.length) {
+      const probes: Promise<unknown>[] = [this.gl.compileAsync(new Mesh(this.landSolid[0].geometry, data.solid), this.cam, this.scene)];
+      if (this.landGround.length) probes.push(this.gl.compileAsync(new Mesh(this.landGround[0].geometry, data.floor), this.cam, this.scene));
+      await Promise.all(probes);
+    }
     if (request.signal.aborted) data.dispose();
     else this.daylight = data;
   }

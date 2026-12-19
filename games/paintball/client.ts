@@ -4,7 +4,7 @@ import './recordings.ts';
 import { replay } from '../../shared/client/replay.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import { reportError } from '../../shared/client/report.ts';
-import { GAME, type Settings } from './rules.ts';
+import { GAME, isNight, played, type Settings } from './rules.ts';
 import { wire, type Own, type View } from './protocol.ts';
 import type { Input } from './wire.ts';
 import { tutorial } from './tutorial.ts';
@@ -62,5 +62,10 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
 }
 
 // The lobby shows how to play for everyone, with the room's settings, from when the game is chosen and again whenever they change.
-// So that is when the level of the map they name is fetched, along with the field.
-export const paintball = GAME.client({ art, tutorial: s => { prefetchLevel(s.map); return tutorial(s); }, open, wire });
+// So that is when the level of the map they name is fetched, along with the field, and pre-baked in tiny slices.
+function prepare(s: Settings) {
+  prefetchLevel(s.map);
+  if (s.map >= 0) void field().then(a => a.prebake(s.map, isNight(played(s)))).catch(() => {});
+  else if (field.now) void field.now.prebake(-1, false);
+}
+export const paintball = GAME.client({ art, tutorial: s => { prepare(s); return tutorial(s); }, open, wire });

@@ -1979,6 +1979,8 @@ class Baker {
       return [x, y, z];
     };
     const [xx, xy, xz] = rotate(1, 0, 0), [yx, yy, yz] = rotate(0, 1, 0), [zx, zy, zz] = rotate(0, 0, 1);
+    // The fixed edge of sloping cloth is its top before rotation.
+    if (b.breeze && !b.axle) this.wind(b, dst, from);
     const pos = dst.pos, nor = dst.nor;
     for (let i = from; i < dst.n; i++) {
       const p = i * 3, o = i * 4;
@@ -2424,7 +2426,21 @@ class Baker {
 
   private finishBox(b: Box, dst: MeshOut, start: number) {
     markFinish(b, dst.pos, dst.nor, start, dst.n);
-    if (b.breeze) for (let v = start; v < dst.n; v++) dst.col[v * 4 + 3] = (1 - b.breeze) * 65535;
+    if (b.breeze && !(b.rx || b.ry || b.rz)) this.wind(b, dst, start);
+  }
+
+  private wind(b: Box, dst: MeshOut, start: number) {
+    const sway = b.breeze;
+    if (!sway) return;
+    if (typeof sway === 'number') {
+      for (let v = start; v < dst.n; v++) dst.col[v * 4 + 3] = (1 - sway) * 65535;
+    } else {
+      const [bottom, top] = sway;
+      for (let v = start; v < dst.n; v++) {
+        const t = Math.max(0, Math.min(1, (dst.pos[v * 3 + 1] - b.y0) / (b.y1 - b.y0)));
+        dst.col[v * 4 + 3] = (1 - (bottom + (top - bottom) * t)) * 65535;
+      }
+    }
   }
 }
 

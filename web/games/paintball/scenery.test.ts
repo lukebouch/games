@@ -42,6 +42,32 @@ test('a wheel on a turned building rotates as one about the placed axle and stay
   assert.deepEqual(at(0), start);
 });
 
+test('bunting stays pinned to the cord and both halves of a pennant move together at the seam', () => {
+  const k = new Kit({ name: 'bunting', w: 20, d: 20 });
+  k.zone(7, 0, 7, 2, 2);
+  k.placed(0, 4, 0, 0, () => pieceOf('bunting').build(k, { l: 3 }));
+  const w = k.done(), scene = finish(bake(w, true));
+  // On this short line each flag has its own colour. Check both the sloping and level sections.
+  const flags = new Map(w.boxes.filter(b => b.breeze).map(b => [b.c, b.rz ?? 0]));
+  assert.ok(flags.size > 1);
+  for (const [colour, angle] of flags) {
+    const c = rgb(colour), rows = new Map<number, number>();
+    for (const part of [scene, scene.detailMid, scene.detailNear]) if (part) {
+      for (let i = 0; i < part.pos.length / 3; i++) {
+        if (!c.every((v, j) => Math.abs(part.col[i * 4 + j] / 65535 - v) < 0.0001)) continue;
+        const height = part.pos[i * 3 + 1] * Math.cos(angle) - part.pos[i * 3] * Math.sin(angle);
+        const mm = Math.round(height * 1000), sway = Math.round((1 - part.col[i * 4 + 3] / 65535) * 1000);
+        if (rows.has(mm)) assert.equal(sway, rows.get(mm), 'the wind pulls the flag apart');
+        rows.set(mm, sway);
+      }
+    }
+    assert.equal(rows.size, 3, 'expected just the cord, seam and tip');
+    const [top, seam, tip] = [...rows].sort(([a], [b]) => b - a).map(([, sway]) => sway);
+    assert.equal(top, 0);
+    assert.ok(tip > seam && seam > 0);
+  }
+});
+
 test('the crossed slabs in round planters and fountains have distinct depths from above and below', () => {
   for (const name of ['orange-tree', 'plaza-fountain']) {
     const k = new Kit({ name, w: 20, d: 20 });

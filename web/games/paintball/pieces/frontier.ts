@@ -358,10 +358,21 @@ piece('Building parts', 'ground', 'Shop sign', { text: choice('SALOON', ...WORDS
 piece('Building parts', 'ground', 'Bunting', { l: num(12, 3, 30), look: choice('flags', 'flags', 'washing', 'long johns') }, (k, { l, look }) => {
   const wash = look !== 'flags', suit = look === 'long johns';
   const n = suit ? 2 * Math.floor(l / 2) + 1 : Math.max(2, Math.round(l / (wash ? 0.9 : 0.62)));
+  // Leave bare cord at the supports, with extra room for long washing lines tied into trees.
+  const ties = Math.min(wash ? 2 : 1, Math.floor(n / 5));
   const sag = (i: number) => (wash ? 0.12 : 0.05) * l * ((2 * i / n - 1) ** 2 - 1);
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5) * l / n - l / 2, y = (sag(i) + sag(i + 1)) / 2, dy = sag(i + 1) - sag(i), h = 0.5 + i % 3 * 0.18;
-    k.deco(Math.hypot(l / n, dy) + 0.02, 0.04, 0.06, INK, x, y, 0, { rz: Math.atan2(dy, l / n) });
+    const rz = Math.atan2(dy, l / n);
+    k.deco(Math.hypot(l / n, dy) + 0.02, 0.04, 0.06, INK, x, y, 0, { rz });
+    if (i < ties || i >= n - ties) continue;
+    // Measure down from the sloping cord. The two parts of a flag need the
+    // same wind response at their shared edge and none at the cord.
+    const cloth = (width: number, top: number, bottom: number, colour: string, sway: number) => {
+      const half = (bottom - top) / 2, mid = top + half;
+      k.deco(width, bottom - top, 0.04, colour, x + mid * Math.sin(rz), y + 0.01 - mid * Math.cos(rz) - half, 0,
+        { rz, breeze: [sway * bottom, sway * top] });
+    };
     if (suit && i === (n - 1) / 2) {
       // Hang the outfit from the centre of the line so it follows the sag.
       k.deco(0.5, 0.58, 0.05, RED, x, y - 0.58, 0);
@@ -370,8 +381,11 @@ piece('Building parts', 'ground', 'Bunting', { l: num(12, 3, 30), look: choice('
         k.deco(0.2, 0.48, 0.05, RED, x + 0.15 * s, y - 1.06, 0);
         k.deco(0.3, 0.18, 0.05, RED, x + 0.4 * s, y - 0.25, 0);
       }
-    } else if (wash) k.deco(0.44 + i * 5 % 3 * 0.12, h, 0.04, [WHITE, RED, WHITE, '#a4d4ee', SACK][i % 5], x, y - h, 0, { breeze: 0.5 });
-    else { k.deco(0.4, 0.2, 0.04, CANDY[i % 5], x, y - 0.2, 0, { breeze: 0.5 }); k.deco(0.2, 0.16, 0.04, CANDY[i % 5], x, y - 0.34, 0, { breeze: 0.8 }); }
+    } else if (wash) cloth(0.44 + i * 5 % 3 * 0.12, 0, h, [WHITE, RED, WHITE, '#a4d4ee', SACK][i % 5], 0.5 / h);
+    else {
+      cloth(0.4, 0, 0.2, CANDY[i % 5], 1.5);
+      cloth(0.2, 0.2, 0.34, CANDY[i % 5], 1.5);
+    }
   }
 }, 4.4);
 piece('Building parts', 'ground', 'Swing doors', { w: num(2.4, 1.6, 3) }, (k, v) => doors(k, v.w));

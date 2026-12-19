@@ -31,7 +31,8 @@ export type Box = Bounds & {
   glow?: boolean;
   /** Visual details only. A wheel's moving parts share one axle. */
   axle?: Mechanism;
-  breeze?: number;
+  /** Wind response from 0 (fixed) to 1, uniform or varying from the bottom edge to the top. */
+  breeze?: number | readonly [bottom: number, top: number];
   /** `petals` sheds blossom from beneath the box by day and keeps a few fireflies by night. `snow` keeps a few flakes drifting down through it, day and night. `bell` chimes and sparkles the first time a player walks up to it in a match. */
   emit?: 'smoke' | 'embers' | 'leaves' | 'petals' | 'show' | 'spray' | 'tumbleweed' | 'meteors' | 'bell' | 'snow';
   /** What it sounds like (ambience.ts). A `bell`, `cowbell` or `alphorn` sounds, and a `quack` quacks, when paint lands on it, unlike `emit: 'bell'`, which chimes once when walked up to. */

@@ -62,6 +62,11 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   await menu.getByRole('button', { name: 'Settings' }).click({ timeout: 30_000 });
   await expect(box.locator('#gameoptionshead')).toHaveText('Paintball');
   await expect(box.getByRole('slider', { name: 'Look speed' })).toBeVisible();
+  const blur = box.getByRole('slider', { name: 'Motion blur' });
+  await expect(blur).toHaveValue('40');
+  await blur.press('Home');
+  expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:prefs')!).blur)).toBe(0);
+  await blur.press('End');
   await expect(saver).not.toBeChecked();
   // SwiftShader can downscale again before Playwright gets a turn. Record actual canvas
   // sizes in the page, starting over when the battery saver changes the resolution cap.
@@ -88,11 +93,15 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
     delete document.querySelector<HTMLCanvasElement>('canvas[aria-label="The field"]')!.dataset.peak;
   }, { once: true }));
   await saver.check();
+  await expect(blur).toBeDisabled();
+  await expect(blur).toHaveValue('0');
   await expect(lighting).toBeDisabled();
   await expect(lighting).toHaveValue('Low');
   await expect.poll(peak).toBeCloseTo(1, 1);
   expect(await g.page.evaluate(() => localStorage.getItem('battery-saver'))).toBe('true');
   await saver.uncheck();
+  await expect(blur).toBeEnabled();
+  await expect(blur).toHaveValue('100');
   await expect(lighting).toBeEnabled();
   await expect(lighting).toHaveValue('Ultra');
   await checkFrame(g);

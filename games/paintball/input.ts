@@ -14,13 +14,13 @@ import { playable } from '../../kit/input/guard.ts';
 import { preference } from '../../kit/input/store.ts';
 import { clamp } from '../../kit/math.ts';
 
-export type Prefs = { sens: number; invert: boolean; fov: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean; /** The captured mouse moves without the system's speed and acceleration. */ raw: boolean };
+export type Prefs = { sens: number; invert: boolean; fov: number; blur: number; /** Which of VIEWS they see themselves in. */ view: number; /** Their light is on while they look down a gun. */ scopeLight: boolean; /** How bright the flashlight and the gun's light are, of LEVELS. */ torchLevel: number; gunLevel: number; /** Scrolling up makes a light brighter, where by default scrolling down does. */ wheelUp: boolean; /** The map is up. */ map: boolean; /** The captured mouse moves without the system's speed and acceleration. */ raw: boolean };
 const KEY = 'paintball:prefs', BASE = 0.0022;
 export const SENS: [min: number, max: number] = [0.1, 4], FOV: [min: number, max: number] = [60, 100];
 const lim = (n: number, [a, b]: [number, number]) => clamp(n, a, b);
-const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false, raw: false }, v => {
+const kept = preference<Prefs>(KEY, { sens: 1, invert: false, fov: 74, blur: 40, view: 0, scopeLight: false, torchLevel: LEVEL, gunLevel: LEVEL, wheelUp: false, map: false, raw: false }, v => {
   const p = (v ?? {}) as Partial<Prefs>, num = (v: unknown, d: number, r: [number, number]) => (typeof v === 'number' && Number.isFinite(v) ? lim(v, r) : d);
-  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true, raw: p.raw === true };
+  return { sens: num(p.sens, 1, SENS), invert: p.invert === true, fov: num(p.fov, 74, FOV), blur: num(p.blur, 40, [0, 100]), view: Math.round(num(p.view, 0, [0, VIEWS.length - 1])), scopeLight: p.scopeLight === true, torchLevel: Math.round(num(p.torchLevel, LEVEL, [0, LEVELS - 1])), gunLevel: Math.round(num(p.gunLevel, LEVEL, [0, LEVELS - 1])), wheelUp: p.wheelUp === true, map: p.map === true, raw: p.raw === true };
 });
 
 export class Input {

@@ -121,9 +121,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   input.night = night;
   // In the settings dialog, under Paintball. Battery saver is there for every game.
   const toggle = (label: string, key: 'invert' | 'raw' | 'wheelUp', o: Partial<Option> = {}): Option => ({ kind: 'switch', label, get: () => input.prefs[key], set: on => input.set({ [key]: on }), ...o } as Option);
+  const blurLocked = () => still() ? 'Reduced motion is on' : saving() && 'Battery saver turns off motion blur';
+  const blurAmount = () => blurLocked() ? 0 : input.prefs.blur;
   ctx.options([
     { kind: 'range', label: 'Look speed', min: SENS[0], max: SENS[1], step: 0.05, get: () => input.prefs.sens, set: sens => input.set({ sens }), shown: n => n.toFixed(2) },
     { kind: 'range', label: 'Field of view', min: FOV[0], max: FOV[1], step: 1, get: () => input.prefs.fov, set: fov => input.set({ fov }) },
+    { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind paintballs.', locked: blurLocked,
+      get: blurAmount, set: blur => input.set({ blur }), shown: n => n ? n + '%' : 'Off' },
     toggle('Turn up and down over', 'invert'),
     toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
@@ -530,7 +534,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     field.updateFrustum(w, h);
     if (night) darkness();
     paintHands(now, dt);
-    paintThings(now, dt);
+    const blur = blurAmount() / 100;
+    field.turnBlur.update(cam.yaw, cam.pitch, dt, ahead.me && !spectating && input.active && !zoom ? blur : 0);
+    paintThings(now, dt, blur);
     const ring = snap.ring;
     field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
     field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime);
@@ -788,10 +794,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   /** When the camera last dropped in behind each player, so it takes turns among them. */
   const droppedIn = new Map<number, number>();
-  function paintThings(now: number, dt: number) {
+  function paintThings(now: number, dt: number, blur: number) {
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();
-    t.begin(); field.shades.begin(); field.ghosts.begin();
+    t.begin(); field.streaks.begin(); field.shades.begin(); field.ghosts.begin();
     let turnLight = 0;
     for (const p of snap!.players) {
       const d = body(p.id);
@@ -844,8 +850,17 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const u = Math.max(0, 1 - b.age / (b.by === myId ? 0.11 : 0.22)), x = mix(b.px, b.ball.x, k) + b.dx * u, y = mix(b.py, b.ball.y, k) + b.dy * u, z = mix(b.pz, b.ball.z, k) + b.dz * u;
       if (!field.inView(x, y, z, 0.9)) continue;
       t.light = y < -0.4 ? DIM : AIR;
+      const { vx, vy, vz } = b.ball;
+      const sniper = b.gun === G.SNIPER;
+      if (blur && !warm && b.age > dt) {
+        // Keep the solid ball at its simulated position. The streak covers up to 12 ms of flight.
+        const length = Math.min(0.65, Math.hypot(vx, vy, vz) * 0.012 * blur), size = sniper ? 0.1 : 0.14;
+        field.streaks.light = t.light;
+        field.streaks.rig.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz)))
+          .box(size, size, length, b.c, 0, 0, length / 2 + (sniper ? 0.4 : 0));
+      }
       // The sniper's is drawn out along its way, or it would be gone before it was seen.
-      if (b.gun === G.SNIPER) { const { vx, vy, vz } = b.ball; r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz))).box(0.1, 0.1, 0.8, b.c); }
+      if (sniper) r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz))).box(0.1, 0.1, 0.8, b.c);
       else r.reset().move(x, y, z).ry(b.seed * 1.7 + b.age * 9).rx(b.age * 7).box(0.14, 0.14, 0.14, b.c);
     }
     t.light = AIR;

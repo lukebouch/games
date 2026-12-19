@@ -20,6 +20,7 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
+import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { Surfaces } from './surfaces.ts';
 import { markerFinish } from './marker-finish.ts';
@@ -41,6 +42,8 @@ export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
   /** Everything that moves. */
   readonly things: Boxes;
+  readonly streaks = new Boxes(220, streakMaterial());
+  readonly turnBlur = new TurnBlur();
   /** Your own hands and marker, drawn over the rest. */
   readonly hands: Boxes;
   readonly shades: Boxes;
@@ -136,7 +139,7 @@ export class Field {
     this.shades = new Boxes(40, contact());
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 3;
     this.wildlife.mesh.receiveShadow = true;
-    this.scene.add(this.wildlife.mesh, this.smoke.mesh, this.things.mesh, this.shades.mesh, this.ghosts.mesh);
+    this.scene.add(this.wildlife.mesh, this.smoke.mesh, this.things.mesh, this.streaks.mesh, this.shades.mesh, this.ghosts.mesh);
     this.wall.visible = false; this.wall.renderOrder = 2; this.scene.add(this.wall);
     this.near.add(this.nearSun, this.nearSky, this.hands.mesh);
     this.cam.rotation.order = this.nearCam.rotation.order = 'YXZ';
@@ -288,7 +291,7 @@ export class Field {
     this.extras.push(...this.distant);
     if (w.lamps.length) this.extras.push(halos(w, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
-    this.reflectionSkip = [this.things.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
+    this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     this.appliedLevel = null;
     this.sunlight();
     this.clearPaint();
@@ -672,7 +675,7 @@ export class Field {
     this.gl.info.reset();
     if (!postProcess) this.gl.clear(true, true, false);
     else if (showHands) this.gl.clear(false, true, false);
-    this.things.end(); this.shades.end(); this.ghosts.end();
+    this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.flush();
     const rain = this.surfaces?.rain;
@@ -698,6 +701,7 @@ export class Field {
       if (rain) rain.streaks.visible = !calm;
       (this.contactShading ??= new ContactShading(!!this.surfaces, this.surfaces?.lamps)).draw(this.gl, this.scene, this.cam, this.sun);
     } else this.gl.render(this.scene, this.cam);
+    this.turnBlur.draw(this.gl);
     this.paint.sent();
     if (!showHands) return;
     this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
@@ -730,6 +734,7 @@ export class Field {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.wildlife.dispose(); this.smoke.dispose();
+    this.turnBlur.dispose(); this.streaks.dispose();
     this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.waterFast.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.gl.dispose(); this.gl.forceContextLoss();

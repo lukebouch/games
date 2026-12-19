@@ -1,518 +1,1662 @@
--- Robots, from web/games/boom-party/robot.ts. They press the same buttons you do, through the same rules, and see nothing you
--- couldn't. Times are in seconds and angles in radians.
+-- Robots, from web/games/boom-party/robot.ts, heavily optimized for the Playdate's 168 MHz ARM Cortex-M7:
+--   * Flat generation-stamped dense arrays (zero per-frame table/closure allocations)
+--   * Plan + wait persistence with fast O(#nearby) danger pre-check (skips burns/routes/dig when safe & on-plan!)
+--   * Cached bomb blasts (computed once per bomb per mapGen) & proximity-culled burns()
+--   * Unified bounded early-exit route BFS + O(1) single-nearest-foe unique-box dig()
+--   * Exact 2D DDA raycasting with closed-form segment-entity checks & O(1) fast-path point()/steer()
 
 local R <const> = Rules
-local TICK <const>, FLOOR <const>, BOX <const> = R.TICK, R.FLOOR, R.BOX
-local min, max, abs, floor, huge, random <const> = math.min, math.max, math.abs, math.floor, math.huge, math.random
+local TICK <const>, FLOOR <const>, BOX <const>, FIXED <const> = R.TICK, R.FLOOR, R.BOX, R.FIXED
+local SHOT_STEP <const> = 1 / 60
+local SHOT_SPEED <const>, SHOT_RADIUS <const>, SHOT_BOUNCES <const> = R.SHOT_SPEED, R.SHOT_RADIUS, R.SHOT_BOUNCES
+local BARREL <const>, TANK_RADIUS <const>, BOMB_RADIUS <const>, SHOT_ARM <const> = R.BARREL, R.TANK_RADIUS, R.BOMB_RADIUS, R.SHOT_ARM
+local FLAME_DUR <const>, LOB_BLAST <const>, LOB_FUSE <const>, SPEED_UP_HALF <const> = R.FLAME, R.LOB_BLAST, R.LOB_FUSE, R.SPEED_UP / 2
+local min, max, abs, floor, sqrt, huge, random <const> = math.min, math.max, math.abs, math.floor, math.sqrt, math.huge, math.random
 local sin, cos, atan, pi <const> = math.sin, math.cos, math.atan, math.pi
-local hypot, sign <const> = R.hypot, R.sign
+local sign <const> = R.sign
 
 -- By skill. `notice` is how long a shot has to be on before they take it, and `rest` about how long until the next.
 local SKILLS <const> = {
-	{ react = 0.3, pause = 2.5, slip = 0.35, turn = 4, notice = 0.9, rest = 5, angles = 0, dodge = false, lob = 0.2 },
-	{ react = 0.15, pause = 1, slip = 0.2, turn = 7, notice = 0.5, rest = 2.5, angles = 12, dodge = true, lob = 0.08 },
-	{ react = 0.06, pause = 0.3, slip = 0.05, turn = 14, notice = 0.2, rest = 0.6, angles = 32, dodge = true, lob = 0.02 },
+	{ react = 0.35, pause = 2.5, slip = 0.35, turn = 4, notice = 0.9, rest = 5, angles = 0, dodge = false, lob = 0.2, lookRate = 0.45 },
+	{ react = 0.22, pause = 1, slip = 0.2, turn = 7, notice = 0.5, rest = 2.5, angles = 2, dodge = true, lob = 0.08, lookRate = 0.34 },
+	{ react = 0.12, pause = 0.3, slip = 0.05, turn = 14, notice = 0.2, rest = 0.6, angles = 2, dodge = true, lob = 0.02, lookRate = 0.24 },
 }
 local MARGIN <const> = 0.12 -- the room left either side of a blast
-local BRICK <const> = 5 -- a brick in the way is worth this many squares of driving
-local TRIES <const> = 6 -- places considered for a bomb each time
-local SIGHT <const> = 45 -- ticks ahead a shot is worked out
-local ANGLES <const> = 8 -- the most bank shots tried each time it looks
+local TRIES <const> = 2 -- top bomb spots considered each time (+1 random fallback)
+local MAX_EXPAND <const> = 48 -- max cells explored in a single route BFS
+local BURN_CULL_DIST <const> = 10 -- Manhattan distance beyond which unrelated bombs/shots cannot affect this robot
+local PLAN_TTL <const> = 1.2 -- seconds before re-evaluating an active safe path
+local WAIT_TTL <const> = 2.6 -- seconds a robot safely waits for its bomb to explode before replanning
+local SIGHT_T <const> = 45 / 60 -- 0.75s ahead a shot is worked out
+local DRIVE_T <const> = 20 / 60 -- 0.333s straight drive prediction
+local MAX_SHOT_RANGE <const> = SHOT_SPEED * SIGHT_T + 3.0
+local MAX_SHOT_RANGE2 <const> = MAX_SHOT_RANGE * MAX_SHOT_RANGE
+local REACH2 <const> = TANK_RADIUS * TANK_RADIUS
+local BOMB_HIT_R <const> = BOMB_RADIUS + SHOT_RADIUS
+local BOMB_HIT_R2 <const> = BOMB_HIT_R * BOMB_HIT_R
+local SELF_HIT_R <const> = TANK_RADIUS + SHOT_RADIUS * 2
+local SELF_HIT_R2 <const> = SELF_HIT_R * SELF_HIT_R
+local ARM_T <const> = SHOT_ARM / SHOT_SPEED
+local BARREL_T <const> = BARREL / SHOT_SPEED
+local SHOT_DODGE_T <const> = 36 / 60
 
+local TWO_PI <const> = 2 * pi
 local IDLE <const> = { dx = 0, dy = 0, a = false, f = false }
-local function turn(from, to) return atan(sin(to - from), cos(to - from)) end
+-- Fast trig-free angle wrap to [-pi, pi] (replaces 3 trig calls with 2 comparisons!).
+local function turn(from, to)
+	local d = to - from
+	if d > pi then d -= TWO_PI elseif d < -pi then d += TWO_PI end
+	if d > pi then d -= TWO_PI elseif d < -pi then d += TWO_PI end
+	return d
+end
 
 Crew = {}
 Crew.__index = Crew
 
 function Crew.new(m)
-	return setmetatable({ m = m, skill = SKILLS[m.settings.skill + 1] or SKILLS[2], brains = {}, nb = {}, thought = -1 }, Crew)
+	local N = m.grid.N
+	local self = setmetatable({
+		m = m,
+		skill = SKILLS[m.settings.skill + 1] or SKILLS[2],
+		brains = {},
+		thought = -1,
+		replanFrame = -2,
+		-- Flat dense arrays (1..N, indexed by cell + 1).
+		burnSt = {}, burnT1 = {}, burnE1 = {}, burnMaxE = {}, burnMinT = {}, burnHead = {},
+		curBurn = 0, baseBurn = 0, baseBurnId = 0,
+		baseBombSt = {},
+		exBurnSt = {}, exBurnCur = 0, exT = 0, exE = 0,
+		ovT = {}, ovE = {}, ovNext = {}, ovN = 0,
+		allC = {}, allR = {}, allF = {}, allO = {}, allG = {}, allGone = {}, allRef = {},
+		chainIdx = {}, brokenBuf = {}, hitSt = {}, hitCur = 0,
+		shutSt = {}, shutCur = 0,
+		rVis = {}, rTime = {}, rBack = {}, rOrder = {}, rCur = 0, rCount = 0,
+		eVis = {}, eTime = {}, eBack = {}, eOrder = {}, eCur = 0, eCount = 0,
+		goalSt = {}, goalCur = 0, goalX = {}, goalY = {},
+		openBuf = {}, goingSt = {}, goingCur = 0, bombSt = {}, bombCur = 0,
+		topC = {},
+		foes = {},
+		fX = {}, fY = {}, fVX = {}, fVY = {}, fStop = {}, fShield = {},
+		bX = {}, bY = {}, ways = {},
+		burnedSt = {}, burnedCur = 0, burnedChain = {},
+		nextBuf = { x = 0, y = 0, angle = 0, go = 0 },
+	}, Crew)
+	for i = 1, N do
+		self.burnSt[i] = 0; self.burnT1[i] = 0; self.burnE1[i] = 0
+		self.burnMaxE[i] = 0; self.burnMinT[i] = 0; self.burnHead[i] = 0
+		self.baseBombSt[i] = 0; self.exBurnSt[i] = 0
+		self.hitSt[i] = 0; self.shutSt[i] = 0
+		self.rVis[i] = 0; self.rTime[i] = 0; self.rBack[i] = -1; self.rOrder[i] = 0
+		self.eVis[i] = 0; self.eTime[i] = 0; self.eBack[i] = -1; self.eOrder[i] = 0
+		self.goalSt[i] = 0; self.openBuf[i] = 0; self.goingSt[i] = 0; self.bombSt[i] = 0
+		self.burnedSt[i] = 0
+	end
+	return self
 end
 
--- What a robot holds this tick.
-function Crew:control(p)
+-- Cache a bomb's blast cells & broken boxes on the bomb object itself, invalidated only when mapGen changes!
+local function bombBlast(grid, map, mapGen, b)
+	if b._bGen ~= mapGen then
+		local cells, nCells, boxes, nBoxes = grid.blastFast(map, b.cell, b.range)
+		local bc, bb = b._bCells, b._bBoxes
+		if not bc then bc, bb = {}, {}; b._bCells, b._bBoxes = bc, bb end
+		for i = 1, nCells do bc[i] = cells[i] end
+		b._bNCells = nCells
+		for i = 1, nBoxes do bb[i] = boxes[i] end
+		b._bNBoxes = nBoxes
+		b._bGen = mapGen
+	end
+	return b._bCells, b._bNCells, b._bBoxes, b._bNBoxes
+end
+
+-- Batch-steps all robots in one call (avoids per-robot method dispatch & repeated field lookups).
+function Crew:stepAll(players, nPlayers, orderP, orderC)
 	local m, skill = self.m, self.skill
-	local b = self.brains[p.id]
-	if not b then
-		b = { wait = random() * skill.react, path = {}, pause = 0.5 + random(), a = false, shot = nil, slip = 0, aim = p.aim, seen = 0, rest = 0, spot = -1, lob = 0, life = p.life }
-		self.brains[p.id] = b
-	end
-	if b.life ~= p.life then b.life, b.wait, b.path, b.shot, b.seen, b.spot = p.life, 0, {}, nil, 0, -1 end
-	if p.life == "ghost" then return self:haunt(p, b) end
-	if p.life ~= "alive" then return IDLE end
-	b.pause -= TICK; b.rest -= TICK; b.wait -= TICK; b.a = false
-	-- One robot thinks a frame at most, so a crowd of them can't stall the Playdate. The rest think on the next.
-	if b.wait <= 0 and self.thought ~= m.frame then
-		self.thought = m.frame
-		b.wait = skill.react * (0.8 + random() * 0.4)
-		self:think(p, b)
-	end
-	local f = self:point(p, b)
-	local dx, dy = self:steer(p, b)
-	if b.a then
-		-- Tanks move before they drop, and its way out is only good from the square it is on.
-		local grid = m.grid
-		local here, next = grid.cellOf(p.x, p.y), { x = p.x, y = p.y, angle = p.angle, go = p.go }
-		dx, dy = 0, 0
-		grid.moveTank(next, 0, 0, p.id, m.map, m.bombs, m.settings.speed)
-		if grid.cellOf(next.x, next.y) ~= here then b.a = false; b.pause = 0; b.wait = 0; b.path = { here } end
-	end
-	return { dx = dx, dy = dy, a = b.a, f = f, aim = m.settings.turrets > 0 and b.aim or nil }
-end
+	local grid, map, bombAt = m.grid, m.map, m.bombAt
+	local W = grid.W
+	local tSt, tGen, mapGen, frame = m.threatSt, m.threatGen, m.mapGen, m.frame
+	local hasLobs = #m.lobs > 0
+	local hasShots = #m.shots > 0
+	local hasBombs = #m.bombs > 0
+	local lobs, shots = m.lobs, m.shots
+	local turrets = m.settings.turrets > 0
+	local dodge = skill.dodge
+	local react = skill.react
+	local nOrd = 0
 
-function Crew:enemies(p)
-	local out = {}
-	for _, q in ipairs(self.m.players) do if q.id ~= p.id and q.life == "alive" then out[#out + 1] = q end end
-	return out
-end
-
--- ---- what will burn ----
-
--- When each square burns, for someone who is hurt by what `id` is: lists of { t, f (how long), owner } by square. `extra` is a
--- bomb they are thinking of dropping.
-function Crew:burns(id, extra, shots)
-	if shots == nil then shots = self.skill.dodge end
-	local m = self.m
-	local grid, map, s = m.grid, m.map, m.settings
-	local out = {}
-	local function add(c, t, length, owner)
-		if s.friendly == 0 and owner == id then return end
-		local list = out[c]
-		if not list then list = {}; out[c] = list end
-		list[#list + 1] = { t = t, f = length, owner = owner }
-	end
-	for _, f in ipairs(m.flames) do for _, c in ipairs(f.cells) do add(c, 0, f.ttl, f.owner) end end
-	local all = {}
-	for _, b in ipairs(m.bombs) do all[#all + 1] = { cell = b.cell, range = b.range, fuse = b.fuse, owner = b.owner, ghost = b.ghost } end
-	for _, l in ipairs(m.lobs) do all[#all + 1] = { cell = l.cell, range = R.LOB_BLAST, fuse = l.left + R.LOB_FUSE, owner = l.owner, ghost = true } end
-	if extra then all[#all + 1] = extra end
-	table.sort(all, function(a, b) return a.fuse < b.fuse end)
-	local gone, ground = {}, map
-	for _, first in ipairs(all) do
-		if not gone[first] then
-			gone[first] = true
-			-- Everything this one sets off goes with it, and sees the same bricks.
-			local chain, broken, k = { first }, {}, 1
-			while k <= #chain do
-				local b = chain[k]
-				local cells, boxes = grid.blast(ground, b.cell, b.range)
-				local hit = {}
-				for _, c in ipairs(cells) do add(c, first.fuse, R.FLAME, b.owner); hit[c] = true end
-				if not b.ghost then for _, c in ipairs(boxes) do broken[#broken + 1] = c end end
-				for _, o in ipairs(all) do
-					if not gone[o] and hit[o.cell] then gone[o] = true; chain[#chain + 1] = o end
+	for pi_idx = 2, nPlayers do
+		local p = players[pi_idx]
+		local life = p.life
+		if life ~= "dying" then
+			if life == "alive" then
+				local b = p._brain
+				if not b then
+					b = {
+						wait = 0, lookWait = random() * skill.lookRate,
+						planAge = 99, planMapGen = -1, waiting = false, sealed = false, digSpot = -1, fledBomb = false,
+						path = {}, pathN = 0, pathIdx = 1, pause = 0.5 + random(), a = false,
+						shot = nil, slip = 0, aim = p.aim, seen = 0, rest = 0, spot = -1, lob = 0, life = life,
+						out = { dx = 0, dy = 0, a = false, f = false, aim = nil },
+					}
+					p._brain = b
+					self.brains[p.id] = b
+				elseif b.life ~= life then
+					b.life, b.wait, b.lookWait, b.planAge, b.waiting, b.digSpot, b.fledBomb, b.pathN, b.pathIdx, b.shot, b.seen, b.spot = life, 0, 0, 99, false, -1, false, 0, 1, nil, 0, -1
 				end
-				k += 1
-			end
-			if #broken > 0 then
-				local copy = {}
-				for c, v in pairs(ground) do copy[c] = v end
-				for _, c in ipairs(broken) do copy[c] = FLOOR end
-				ground = copy
-			end
-		end
-	end
-	if shots then
-		for _, sh in ipairs(m.shots) do
-			if not (sh.owner == id and not sh.armed) then
-				local at = { x = sh.x, y = sh.y, vx = sh.vx, vy = sh.vy, bounces = sh.bounces }
-				for k = 1, 36 do
-					if at.bounces < 0 then break end
-					grid.moveShot(at, TICK, map)
-					add(grid.cellOf(at.x, at.y), k * TICK, TICK, sh.owner)
-				end
-			end
-		end
-	end
-	return out
-end
+				b.pause -= TICK; b.rest -= TICK; b.wait -= TICK; b.lookWait -= TICK; b.planAge += TICK; b.a = false
 
--- Whether a square stops `id`: walls, and bombs it isn't standing on. `also` is one more.
-function Crew:solid(id, also)
-	local map, shut = self.m.map, {}
-	for _, b in ipairs(self.m.bombs) do if not b.pass[id] then shut[b.cell] = true end end
-	return function(c) return map[c] ~= FLOOR or shut[c] == true or c == also end
-end
-
--- Everywhere a tank could drive without being burned on the way: seconds until each, the square before it, and the order.
-function Crew:routes(from, burns, solid)
-	local grid = self.m.grid
-	local step = 1 / self.m.settings.speed
-	local cells, back, order, nb = { [from] = 0 }, {}, { from }, self.nb
-	local i = 1
-	while i <= #order do
-		local c = order[i]
-		local t = cells[c] + step + (c == from and R.SPEED_UP / 2 or 0)
-		local here = burns[c]
-		local stay = true
-		if here then
-			for _, x in ipairs(here) do
-				-- Neither square may burn while it drives from one to the other.
-				if c ~= from and t + MARGIN > x.t and t - step < x.t + x.f then stay = false; break end
-				if c == from and x.t > 0 and t > x.t then stay = false; break end
-			end
-		end
-		if stay then
-			for k = 1, grid.neighbors(c, nb) do
-				local n = nb[k]
-				if cells[n] == nil and not solid(n) then
-					local ok, there = true, burns[n]
-					if there then
-						for _, x in ipairs(there) do
-							if t + step + MARGIN > x.t and t - step - MARGIN < x.t + x.f then ok = false; break end
+				-- Event-driven wakeup: O(1) instant danger detection + wake ONLY on arrival, brick break, plan expiry, or look due!
+				if self.thought ~= frame then
+					local px, py = p.x, p.y
+					local hx, hy = floor(px), floor(py)
+					local here = hy * W + hx
+					local dangerNow = tSt[here + 1] == tGen
+					if not dangerNow and hasLobs then
+						for li = 1, #lobs do
+							local lc = lobs[li].cell
+							if abs(lc % W - hx) + abs(lc // W - hy) <= 3 then dangerNow = true; break end
 						end
 					end
-					if ok then cells[n] = t; back[n] = c; order[#order + 1] = n end
+					if not dangerNow and hasShots and dodge and not b.sealed then
+						local pid = p.id
+						for si = 1, #shots do
+							local sh = shots[si]
+							if not (sh.owner == pid and not sh.armed) and abs(sh.x - px) + abs(sh.y - py) <= 6.5 then
+								dangerNow = true; break
+							end
+						end
+					end
+
+					if dangerNow then
+						-- Immediate unthrottled danger response!
+						if b.wait <= 0 then
+							self.thought = frame
+							b.wait = react
+							self:think(p, b)
+						end
+					else
+						local sameMap = b.planMapGen == mapGen
+						local path, pn = b.path, b.pathN
+						-- Advance pathIdx in O(1) if robot stepped onto the next square.
+						local idx = b.pathIdx
+						if idx < pn and path[idx + 1] == here then idx += 1; b.pathIdx = idx end
+						local onSafePlan = false
+						if sameMap then
+							if b.waiting and pn == 1 and path[1] == here and b.planAge < WAIT_TTL and (b.pause > 0 or hasBombs) then
+								onSafePlan = true
+							elseif b.fledBomb and pn > 0 and path[pn] == here and hasBombs then
+								path[1] = here; b.pathN = 1; b.pathIdx = 1; b.planAge = 0; b.waiting = true; b.fledBomb = false
+								onSafePlan = true
+							elseif pn > 1 and idx < pn and path[idx] == here and b.planAge < PLAN_TTL then
+								local nxt = path[idx + 1]
+								if tSt[nxt + 1] ~= tGen and not bombAt[nxt + 1] and map[nxt] == FLOOR then
+									onSafePlan = true
+								end
+							end
+						end
+
+						if onSafePlan then
+							-- Safe and following plan: only wake if unsealed and due to shoot OR an enemy is right in bomb-attack range!
+							if not b.sealed and b.wait <= 0 then
+								local blastLim = m.settings.blast + 1
+								local wantAttack = false
+								if b.pause <= 0 and m.settings.bombs > 0 then
+									local pid = p.id
+									for fi = 1, nPlayers do
+										local q = players[fi]
+										if q.id ~= pid and q.life == "alive" and abs(q.x - px) + abs(q.y - py) <= blastLim then
+											wantAttack = true; break
+										end
+									end
+								end
+								if wantAttack then
+									self.thought = frame
+									b.wait = react * (0.8 + random() * 0.4)
+									self:think(p, b)
+								elseif b.shot ~= nil or b.lookWait <= 0 then
+									self.thought = frame
+									b.wait = react * (0.8 + random() * 0.4)
+									b.lookWait = skill.lookRate * (0.8 + random() * 0.4)
+									self:look(p, b, self:fillEnemies(p))
+								else
+									b.wait = react
+								end
+							end
+						elseif b.wait <= 0 then
+							-- Needs a replan (arrived at waypoint / digSpot / brick broke / plan expired): stagger heavy replans!
+							if b.digSpot == here or self.replanFrame + 3 < frame then
+								self.thought = frame
+								b.wait = react * (0.8 + random() * 0.4)
+								self:think(p, b)
+							else
+								b.wait = TICK * 2
+							end
+						end
+					end
 				end
+
+				local f = (b.shot == nil and b.aim == p.angle) and false or self:point(p, b)
+				-- Idle waiting robot fast-path: skip steer, b.out writes, and Match:apply completely!
+				if b.waiting and b.pathN == 1 and p.go == 0 and not b.a and not f then
+					p.aim = turrets and b.aim or p.angle
+					p.held = false
+				else
+					local dx, dy = self:steer(p, b)
+					if b.a then
+						local here = floor(p.y) * W + floor(p.x)
+						local nb = self.nextBuf
+						nb.x, nb.y, nb.angle, nb.go, nb._dx, nb._dy, nb._ang = p.x, p.y, p.angle, p.go, nil, nil, nil
+						dx, dy = 0, 0
+						grid.moveTank(nb, 0, 0, p.id, map, bombAt, m.settings.speed)
+						if floor(nb.y) * W + floor(nb.x) ~= here then
+							b.a = false; b.pause = 0; b.wait = 0; b.path[1] = here; b.pathN = 1; b.pathIdx = 1; b.waiting = false
+						end
+					end
+					local out = b.out
+					out.dx, out.dy, out.a, out.f = dx, dy, b.a, f
+					out.aim = turrets and b.aim or nil
+					nOrd += 1; orderP[nOrd] = p; orderC[nOrd] = out
+				end
+			elseif life == "ghost" then
+				nOrd += 1; orderP[nOrd] = p; orderC[nOrd] = self:control(p)
 			end
 		end
-		i += 1
 	end
-	return { cells = cells, back = back, order = order }
+	return nOrd
 end
-local function follow(r, to)
-	local rev = { to }
-	local c = r.back[to]
-	while c ~= nil do rev[#rev + 1] = c; c = r.back[c] end
-	local path = {}
-	for k = #rev, 1, -1 do path[#path + 1] = rev[k] end
-	return path
-end
-local function safe(burns, c, t)
-	local list = burns[c]
-	if list then for _, x in ipairs(list) do if x.t + x.f >= t then return false end end end
-	return true
-end
--- Where to be so as not to burn, or -1 if it can't be helped.
-local function refuge(r, burns)
-	local best, bestT = -1, huge
-	for _, c in ipairs(r.order) do
-		local t = r.cells[c]
-		if safe(burns, c, t) and t < bestT then best, bestT = c, t end
+
+-- What a robot holds this tick (kept for autopilot.lua).
+function Crew:control(p)
+	local m, skill = self.m, self.skill
+	local b = p._brain
+	if not b then
+		b = {
+			wait = random() * skill.react, lookWait = random() * skill.lookRate,
+			planAge = 99, planMapGen = -1, waiting = false, sealed = false, digSpot = -1, fledBomb = false,
+			path = {}, pathN = 0, pathIdx = 1, pause = 0.5 + random(), a = false,
+			shot = nil, slip = 0, aim = p.aim, seen = 0, rest = 0, spot = -1, lob = 0, life = p.life,
+			out = { dx = 0, dy = 0, a = false, f = false, aim = nil },
+		}
+		p._brain = b
+		self.brains[p.id] = b
 	end
-	return best
-end
--- The way out after dropping a bomb at `cell`, if there is one.
-function Crew:escape(p, cell)
-	local s = self.m.settings
-	local burns = self:burns(p.id, { cell = cell, range = s.blast, fuse = s.fuse, owner = p.id, ghost = false })
-	local r = self:routes(cell, burns, self:solid(p.id))
-	local to = refuge(r, burns)
-	return to >= 0 and follow(r, to) or nil
-end
--- Squares to the nearest of `from`, with bricks costing `brick` each (nil: they can't be crossed).
-function Crew:distances(from, brick)
-	local grid, map, nb = self.m.grid, self.m.map, self.nb
-	local dist, ring, top = {}, { [0] = {} }, 0
-	for _, c in ipairs(from) do dist[c] = 0; ring[0][#ring[0] + 1] = c end
-	local d = 0
-	while d <= top do
-		local list = ring[d]
-		if list then
-			for _, c in ipairs(list) do
-				if dist[c] == d then
-					for k = 1, grid.neighbors(c, nb) do
-						local n = nb[k]
-						-- The price is for leaving toward `from`, so a brick's own distance includes breaking it.
-						local cost = map[n] == FLOOR and 1 or (map[n] == BOX and brick or nil)
-						if cost then
-							local e = d + cost
-							local was = dist[n]
-							if was == nil or e < was then
-								dist[n] = e
-								local r = ring[e]
-								if not r then r = {}; ring[e] = r end
-								r[#r + 1] = n
-								if e > top then top = e end
+	if b.life ~= p.life then
+		b.life, b.wait, b.lookWait, b.planAge, b.waiting, b.digSpot, b.fledBomb, b.pathN, b.pathIdx, b.shot, b.seen, b.spot = p.life, 0, 0, 99, false, -1, false, 0, 1, nil, 0, -1
+	end
+	if p.life == "ghost" then return self:haunt(p, b) end
+	if p.life ~= "alive" then return IDLE end
+	b.pause -= TICK; b.rest -= TICK; b.wait -= TICK; b.lookWait -= TICK; b.planAge += TICK; b.a = false
+	if b.wait <= 0 and self.thought ~= m.frame then
+		-- Ultra-fast O(1) bypass right inside control() using Match's pre-stamped threatSt & bombAt!
+		local skipThink = false
+		if b.planMapGen == m.mapGen and #m.lobs == 0 then
+			local sealed = b.sealed
+			if sealed or ((b.lookWait > 0 and b.shot == nil) and b.pause > 0 and (#m.shots == 0 or not skill.dodge)) then
+				local W = m.grid.W
+				local here = floor(p.y) * W + floor(p.x)
+				local tSt, tGen = m.threatSt, m.threatGen
+				if tSt[here + 1] ~= tGen then
+					local path, pn = b.path, b.pathN
+					if b.waiting and pn == 1 and path[1] == here and b.planAge < WAIT_TTL and (b.pause > 0 or #m.bombs > 0) then
+						skipThink = true
+					elseif b.fledBomb and pn > 0 and path[pn] == here and #m.bombs > 0 then
+						path[1] = here; b.pathN = 1; b.pathIdx = 1; b.planAge = 0; b.waiting = true; b.fledBomb = false
+						skipThink = true
+					elseif pn > 1 and b.planAge < PLAN_TTL then
+						local idx = b.pathIdx
+						if idx <= pn and path[idx] == here and idx < pn then
+							local nxt = path[idx + 1]
+							if tSt[nxt + 1] ~= tGen and not m.bombAt[nxt + 1] and m.map[nxt] == FLOOR then
+								skipThink = true
 							end
 						end
 					end
 				end
 			end
 		end
-		d += 1
-	end
-	return dist
-end
-
--- ---- deciding ----
-
-function Crew:think(p, b)
-	local m = self.m
-	local grid, map, s = m.grid, m.map, m.settings
-	local here = grid.cellOf(p.x, p.y)
-	local burns = self:burns(p.id)
-	local r = self:routes(here, burns, self:solid(p.id))
-	local foes = self:enemies(p)
-	self:look(p, b, foes)
-	if not safe(burns, here, 0) then
-		local to = refuge(r, burns)
-		if to >= 0 then b.path = follow(r, to); return end
-		-- Nowhere is safe, so put it off for as long as it can.
-		local function soon(c)
-			local t = huge
-			for _, x in ipairs(burns[c] or {}) do t = min(t, x.t) end
-			return t
+		if skipThink then
+			b.wait = skill.react * (0.8 + random() * 0.4)
+		else
+			self.thought = m.frame
+			b.wait = skill.react * (0.8 + random() * 0.4)
+			self:think(p, b)
 		end
-		local last = here
-		for _, c in ipairs(r.order) do if soon(c) > soon(last) then last = c end end
-		b.path = follow(r, last)
-		return
 	end
-	local goals = {}
-	for _, f in ipairs(foes) do goals[#goals + 1] = grid.cellOf(f.x, f.y) end
-	if #goals == 0 then b.path = {}; return end
-	local mine, onBomb = 0, false
-	for _, x in ipairs(m.bombs) do
-		if x.owner == p.id and not x.ghost then mine += 1 end
-		if x.cell == here then onBomb = true end
+	local f = (b.shot == nil and b.aim == p.angle) and false or self:point(p, b)
+	local dx, dy
+	if b.waiting and b.pathN == 1 and p.go == 0 then
+		dx, dy = 0, 0
+	else
+		dx, dy = self:steer(p, b)
 	end
-	local ready = s.bombs > mine and b.pause <= 0 and not onBomb
-	if ready and self:attack(p, b, here, foes) then return end
-
-	-- Nothing but squares that stay safe are worth stopping on.
-	local open = {}
-	for _, c in ipairs(r.order) do if safe(burns, c, r.cells[c]) then open[#open + 1] = c end end
-	local ground = self:distances(goals, nil)
-	if ground[here] ~= nil or (s.boxes == 0 and map[goals[1]] == FLOOR) then self:chase(p, b, here, r, open, ground)
-	else self:dig(p, b, here, r, open, self:distances(goals, BRICK), ready) end
-end
-
-function Crew:drop(b, path)
-	b.a, b.path, b.spot = true, path, -1
-	b.pause = self.skill.pause * (0.7 + random() * 0.6)
-end
-
--- Bombs anyone close enough to be caught, or who would have no way out.
-function Crew:attack(p, b, here, foes)
-	local m = self.m
-	local grid, map, s = m.grid, m.map, m.settings
-	local hit = grid.floodFloor(map, here, s.blast)
-	local near = {}
-	for _, f in ipairs(foes) do if hit[grid.cellOf(f.x, f.y)] then near[#near + 1] = f end end
-	if #near == 0 then return false end
-	local way = self:escape(p, here)
-	if not way then return false end
-	local bomb = { cell = here, range = s.blast, fuse = s.fuse, owner = p.id, ghost = false }
-	for _, f in ipairs(near) do
-		local c = grid.cellOf(f.x, f.y)
-		local good = hit[c] <= max(1, s.blast - 1)
-		if not good then
-			local burns = self:burns(f.id, bomb, false)
-			good = refuge(self:routes(c, burns, self:solid(f.id, here)), burns) < 0
+	if b.a then
+		local grid = m.grid
+		local here = floor(p.y) * grid.W + floor(p.x)
+		local nb = self.nextBuf
+		nb.x, nb.y, nb.angle, nb.go, nb._dx, nb._dy, nb._ang = p.x, p.y, p.angle, p.go, nil, nil, nil
+		dx, dy = 0, 0
+		grid.moveTank(nb, 0, 0, p.id, m.map, m.bombAt, m.settings.speed)
+		if floor(nb.y) * grid.W + floor(nb.x) ~= here then
+			b.a = false; b.pause = 0; b.wait = 0; b.path[1] = here; b.pathN = 1; b.pathIdx = 1; b.waiting = false
 		end
-		if good then self:drop(b, way); return true end
+	end
+	local out = b.out
+	out.dx, out.dy, out.a, out.f = dx, dy, b.a, f
+	out.aim = m.settings.turrets > 0 and b.aim or nil
+	return out
+end
+
+function Crew:fillEnemies(p)
+	local foes, n = self.foes, 0
+	local players = self.m.players
+	local pid = p.id
+	for i = 1, #players do
+		local q = players[i]
+		if q.id ~= pid and q.life == "alive" then n += 1; foes[n] = q end
+	end
+	return n
+end
+
+-- ---- what will burn ----
+
+local function addBurn(self, c, t, length, owner, id, friendly)
+	if friendly == 0 and owner == id then return end
+	local idx = c + 1
+	local cur = self.curBurn
+	local e = t + length
+	if self.burnSt[idx] ~= cur then
+		self.burnSt[idx] = cur
+		self.burnT1[idx] = t
+		self.burnE1[idx] = e
+		self.burnMaxE[idx] = e
+		self.burnMinT[idx] = t
+		self.burnHead[idx] = 0
+	else
+		local ovN = self.ovN + 1
+		self.ovN = ovN
+		self.ovT[ovN] = t
+		self.ovE[ovN] = e
+		self.ovNext[ovN] = self.burnHead[idx]
+		self.burnHead[idx] = ovN
+		if e > self.burnMaxE[idx] then self.burnMaxE[idx] = e end
+		if t < self.burnMinT[idx] then self.burnMinT[idx] = t end
+	end
+end
+
+-- O(#hazards) check: is any bomb, lob, flame, or shot even close enough to threaten (px, py)?
+local function anyHazardNear(m, W, px, py, blast, dodge)
+	local lim = blast + 2
+	local flames = m.flames
+	for i = 1, #flames do
+		local c0 = flames[i].cells[1]
+		if c0 and abs(c0 % W - px) + abs(c0 // W - py) <= lim + 2 then return true end
+	end
+	local bombs = m.bombs
+	for i = 1, #bombs do
+		local c = bombs[i].cell
+		if abs(c % W - px) + abs(c // W - py) <= lim + 1 then return true end
+	end
+	local lobs = m.lobs
+	for i = 1, #lobs do
+		local c = lobs[i].cell
+		if abs(c % W - px) + abs(c // W - py) <= 4 then return true end
+	end
+	if dodge then
+		local shots = m.shots
+		for i = 1, #shots do
+			local sh = shots[i]
+			if abs(sh.x - px) + abs(sh.y - py) <= 8.5 then return true end
+		end
 	end
 	return false
 end
 
-function Crew:chase(p, b, here, r, open, ground)
-	-- Going somewhere for a while keeps it from sitting beside someone it can't bomb.
-	local still = false
-	for _, c in ipairs(open) do if c == b.spot then still = true; break end end
-	if b.spot == here or not still then b.spot = -1 end
-	local gap = ground[here] or huge
-	if b.spot < 0 and ((self.m.settings.bombs == 0 and gap < 7) or (self.m.settings.bombs > 0 and gap < 2 and random() < 0.5)) then
-		b.spot = #open > 0 and open[random(#open)] or here
+function Crew:burns(id, exCell, exRange, exFuse, exOwner, shots, px, py)
+	if shots == nil then shots = self.skill.dodge end
+	local m = self.m
+	local flames, bombs, lobs, mshots = m.flames, m.bombs, m.lobs, m.shots
+	local nf, nb, nl = #flames, #bombs, #lobs
+	local ns = shots and #mshots or 0
+	self.curBurn += 1
+	self.ovN = 0
+	local cur = self.curBurn
+	if not exCell then
+		self.baseBurn = cur
+		self.baseBurnId = id
 	end
-	if b.spot >= 0 then b.path = follow(r, b.spot); return end
-	local best, bestD = here, ground[here] or huge
-	for _, c in ipairs(open) do
-		local d = ground[c] or huge
-		if d < bestD then best, bestD = c, d end
+	if nf == 0 and nb == 0 and nl == 0 and ns == 0 and not exCell then return cur end
+
+	local grid, map, s, mapGen = m.grid, m.map, m.settings, m.mapGen
+	local friendly = s.friendly
+	local W, H = grid.W, grid.H
+
+	for i = 1, nf do
+		local f = flames[i]
+		local cells, ttl, owner = f.cells, f.ttl, f.owner
+		local c0 = cells[1]
+		if not px or not c0 or abs(c0 % W - px) + abs(c0 // W - py) <= BURN_CULL_DIST then
+			for j = 1, #cells do addBurn(self, cells[j], 0, ttl, owner, id, friendly) end
+		end
 	end
-	b.path = follow(r, best)
+
+	local allC, allR, allF, allO, allG, allGone, allRef = self.allC, self.allR, self.allF, self.allO, self.allG, self.allGone, self.allRef
+	local baseBombSt = self.baseBombSt
+	local markBase = not exCell
+	local nAll = 0
+	for i = 1, nb do
+		local b = bombs[i]
+		local bc = b.cell
+		if not px or abs(bc % W - px) + abs(bc // W - py) <= BURN_CULL_DIST then
+			nAll += 1
+			allC[nAll], allR[nAll], allF[nAll], allO[nAll], allG[nAll], allGone[nAll], allRef[nAll] = bc, b.range, b.fuse, b.owner, b.ghost, false, b
+		end
+		if markBase then baseBombSt[bc + 1] = cur end
+	end
+	for i = 1, nl do
+		local l = lobs[i]
+		local lc = l.cell
+		if not px or abs(lc % W - px) + abs(lc // W - py) <= BURN_CULL_DIST then
+			nAll += 1
+			allC[nAll], allR[nAll], allF[nAll], allO[nAll], allG[nAll], allGone[nAll], allRef[nAll] = lc, LOB_BLAST, l.left + LOB_FUSE, l.owner, true, false, nil
+		end
+		if markBase then baseBombSt[lc + 1] = cur end
+	end
+	if exCell then
+		nAll += 1
+		allC[nAll], allR[nAll], allF[nAll], allO[nAll], allG[nAll], allGone[nAll], allRef[nAll] = exCell, exRange, exFuse, exOwner, false, false, nil
+	end
+
+	if nAll > 0 then
+		for i = 2, nAll do
+			local fc, fr, ff, fo, fg, fref = allC[i], allR[i], allF[i], allO[i], allG[i], allRef[i]
+			local j = i - 1
+			while j >= 1 and allF[j] > ff do
+				allC[j + 1], allR[j + 1], allF[j + 1], allO[j + 1], allG[j + 1], allRef[j + 1] = allC[j], allR[j], allF[j], allO[j], allG[j], allRef[j]
+				j -= 1
+			end
+			allC[j + 1], allR[j + 1], allF[j + 1], allO[j + 1], allG[j + 1], allRef[j + 1] = fc, fr, ff, fo, fg, fref
+		end
+
+		local brokenBuf, nBrokenTotal = self.brokenBuf, 0
+		local chainIdx, hitSt = self.chainIdx, self.hitSt
+		for first = 1, nAll do
+			if not allGone[first] then
+				allGone[first] = true
+				local firstFuse = allF[first]
+				chainIdx[1] = first
+				local cHead, cTail = 1, 1
+				local nBrokenHere = 0
+				while cHead <= cTail do
+					local bi = chainIdx[cHead]
+					cHead += 1
+					local cells, nCells, boxes, nBoxes
+					local ref = allRef[bi]
+					if ref and nBrokenTotal == 0 then
+						cells, nCells, boxes, nBoxes = bombBlast(grid, map, mapGen, ref)
+					else
+						cells, nCells, boxes, nBoxes = grid.blastFast(map, allC[bi], allR[bi])
+					end
+					local bOwner = allO[bi]
+					self.hitCur += 1
+					local hst = self.hitCur
+					for j = 1, nCells do
+						local c = cells[j]
+						addBurn(self, c, firstFuse, FLAME_DUR, bOwner, id, friendly)
+						hitSt[c + 1] = hst
+					end
+					if not allG[bi] then
+						for j = 1, nBoxes do
+							nBrokenTotal += 1
+							brokenBuf[nBrokenTotal] = boxes[j]
+							nBrokenHere += 1
+						end
+					end
+					if nAll > 1 then
+						for o = 1, nAll do
+							if not allGone[o] and hitSt[allC[o] + 1] == hst then
+								allGone[o] = true
+								cTail += 1
+								chainIdx[cTail] = o
+							end
+						end
+					end
+				end
+				if nBrokenHere > 0 and first < nAll then
+					for j = nBrokenTotal - nBrokenHere + 1, nBrokenTotal do map[brokenBuf[j]] = FLOOR end
+				else
+					nBrokenTotal -= nBrokenHere
+				end
+			end
+		end
+		for j = 1, nBrokenTotal do map[brokenBuf[j]] = BOX end
+	end
+
+	if ns > 0 then
+		for i = 1, ns do
+			local sh = mshots[i]
+			if not (sh.owner == id and not sh.armed) and (not px or abs(sh.x - px) + abs(sh.y - py) <= 9.0) then
+				local sx, sy, vx, vy, bounces = sh.x, sh.y, sh.vx, sh.vy, sh.bounces
+				local owner = sh.owner
+				local t0, rem = 0, SHOT_DODGE_T
+				while rem > 1e-4 and bounces >= 0 do
+					local cx, cy = floor(sx), floor(sy)
+					local stepX, invVx, nextX
+					if vx > 1e-6 then
+						stepX, invVx = 1, 1 / vx
+						nextX = (floor(sx + SHOT_RADIUS) + 1 - (sx + SHOT_RADIUS)) * invVx
+					elseif vx < -1e-6 then
+						stepX, invVx = -1, -1 / vx
+						nextX = ((sx - SHOT_RADIUS) - floor(sx - SHOT_RADIUS)) * invVx
+					else
+						stepX, invVx, nextX = 0, huge, huge
+					end
+					local stepY, invVy, nextY
+					if vy > 1e-6 then
+						stepY, invVy = 1, 1 / vy
+						nextY = (floor(sy + SHOT_RADIUS) + 1 - (sy + SHOT_RADIUS)) * invVy
+					elseif vy < -1e-6 then
+						stepY, invVy = -1, -1 / vy
+						nextY = ((sy - SHOT_RADIUS) - floor(sy - SHOT_RADIUS)) * invVy
+					else
+						stepY, invVy, nextY = 0, huge, huge
+					end
+					local prevT, hitAxis, segEnd = 0, 0, rem
+					while true do
+						local tNext = nextX < nextY and nextX or nextY
+						if tNext >= rem then
+							if cx >= 0 and cx < W and cy >= 0 and cy < H then
+								addBurn(self, cy * W + cx, t0 + prevT, (rem - prevT) + SHOT_STEP, owner, id, friendly)
+							end
+							segEnd = rem
+							break
+						end
+						if cx >= 0 and cx < W and cy >= 0 and cy < H then
+							addBurn(self, cy * W + cx, t0 + prevT, (tNext - prevT) + SHOT_STEP, owner, id, friendly)
+						end
+						prevT = tNext
+						if nextX <= nextY then
+							local nx, ny = cx + stepX, floor(sy + vy * tNext)
+							if nx < 0 or nx >= W or ny < 0 or ny >= H or map[ny * W + nx] ~= FLOOR then
+								segEnd = tNext; hitAxis = 1; break
+							end
+							cx = nx; nextX += invVx
+						else
+							local ny, nx = cy + stepY, floor(sx + vx * tNext)
+							if nx < 0 or nx >= W or ny < 0 or ny >= H or map[ny * W + nx] ~= FLOOR then
+								segEnd = tNext; hitAxis = 2; break
+							end
+							cy = ny; nextY += invVy
+						end
+					end
+					sx += vx * segEnd; sy += vy * segEnd
+					t0 += segEnd; rem -= segEnd
+					if hitAxis == 1 then vx = -vx; bounces -= 1
+					elseif hitAxis == 2 then vy = -vy; bounces -= 1
+					else break end
+				end
+			end
+		end
+	end
+	return cur
 end
 
--- Bombs through whatever bricks are on the cheapest way there.
-function Crew:dig(p, b, here, r, open, far, ready)
+local function cellSafe(self, c, t, useEx)
+	local idx = c + 1
+	if self.burnSt[idx] == self.curBurn and self.burnMaxE[idx] >= t then return false end
+	if useEx and self.exBurnSt[idx] == self.exBurnCur and self.exE >= t then return false end
+	return true
+end
+
+local function canStay(self, c, from, t, step, useEx)
+	local idx = c + 1
+	if self.burnSt[idx] == self.curBurn then
+		local t1, e1 = self.burnT1[idx], self.burnE1[idx]
+		if c == from then
+			if t1 > 0 and t > t1 then return false end
+			local h = self.burnHead[idx]
+			while h ~= 0 do
+				local xt = self.ovT[h]
+				if xt > 0 and t > xt then return false end
+				h = self.ovNext[h]
+			end
+		else
+			local tm, ts = t + MARGIN, t - step
+			if tm > t1 and ts < e1 then return false end
+			local h = self.burnHead[idx]
+			while h ~= 0 do
+				if tm > self.ovT[h] and ts < self.ovE[h] then return false end
+				h = self.ovNext[h]
+			end
+		end
+	end
+	if useEx and self.exBurnSt[idx] == self.exBurnCur then
+		if c == from then
+			if self.exT > 0 and t > self.exT then return false end
+		else
+			if t + MARGIN > self.exT and t - step < self.exE then return false end
+		end
+	end
+	return true
+end
+
+local function canEnter(self, n, t, step, useEx)
+	local idx = n + 1
+	if self.burnSt[idx] == self.curBurn then
+		local hi, lo = t + step + MARGIN, t - step - MARGIN
+		if hi > self.burnT1[idx] and lo < self.burnE1[idx] then return false end
+		local h = self.burnHead[idx]
+		while h ~= 0 do
+			if hi > self.ovT[h] and lo < self.ovE[h] then return false end
+			h = self.ovNext[h]
+		end
+	end
+	if useEx and self.exBurnSt[idx] == self.exBurnCur then
+		if t + step + MARGIN > self.exT and t - step - MARGIN < self.exE then return false end
+	end
+	return true
+end
+
+function Crew:markSolid(id, also)
+	self.shutCur += 1
+	local st, shutSt = self.shutCur, self.shutSt
+	local bombs = self.m.bombs
+	for i = 1, #bombs do
+		local b = bombs[i]
+		if not b.pass[id] then shutSt[b.cell + 1] = st end
+	end
+	if also then shutSt[also + 1] = st end
+	return st
+end
+
+function Crew:routes(from, id, gst)
 	local m = self.m
-	local grid, map, s, bombs = m.grid, m.map, m.settings, m.bombs
+	local grid, map, bombAt = m.grid, m.map, m.bombAt
+	local W, W1, LAST_ROW = grid.W, grid.W - 1, grid.W * (grid.H - 1)
+	local step = 1 / m.settings.speed
+	local goalSt = self.goalSt
+
+	self.rCur += 1
+	local rst = self.rCur
+	local rVis, rTime, rBack, rOrder = self.rVis, self.rTime, self.rBack, self.rOrder
+	rVis[from + 1] = rst
+	rTime[from + 1] = 0
+	rBack[from + 1] = -1
+	rOrder[1] = from
+	if gst and goalSt[from + 1] == gst then self.rCount = 1; return 1, from, false end
+
+	local head, tail = 1, 1
+	local hitGoal = -1
+	local burnSt, curBurn = self.burnSt, self.curBurn
+	while head <= tail do
+		local c = rOrder[head]
+		head += 1
+		local t = rTime[c + 1] + step + (c == from and SPEED_UP_HALF or 0)
+		if burnSt[c + 1] ~= curBurn or canStay(self, c, from, t, step, false) then
+			local x = c % W
+			if x > 0 then
+				local n = c - 1
+				if rVis[n + 1] ~= rst and map[n] == FLOOR then
+					local bm = bombAt[n + 1]
+					if (not bm or (bm.hasPass and bm.pass[id])) and (burnSt[n + 1] ~= curBurn or canEnter(self, n, t, step, false)) then
+						rVis[n + 1] = rst; rTime[n + 1] = t; rBack[n + 1] = c; tail += 1; rOrder[tail] = n
+						if gst and goalSt[n + 1] == gst then hitGoal = n; break end
+						if tail >= MAX_EXPAND then break end
+					end
+				end
+			end
+			if x < W1 then
+				local n = c + 1
+				if rVis[n + 1] ~= rst and map[n] == FLOOR then
+					local bm = bombAt[n + 1]
+					if (not bm or (bm.hasPass and bm.pass[id])) and (burnSt[n + 1] ~= curBurn or canEnter(self, n, t, step, false)) then
+						rVis[n + 1] = rst; rTime[n + 1] = t; rBack[n + 1] = c; tail += 1; rOrder[tail] = n
+						if gst and goalSt[n + 1] == gst then hitGoal = n; break end
+						if tail >= MAX_EXPAND then break end
+					end
+				end
+			end
+			if c >= W then
+				local n = c - W
+				if rVis[n + 1] ~= rst and map[n] == FLOOR then
+					local bm = bombAt[n + 1]
+					if (not bm or (bm.hasPass and bm.pass[id])) and (burnSt[n + 1] ~= curBurn or canEnter(self, n, t, step, false)) then
+						rVis[n + 1] = rst; rTime[n + 1] = t; rBack[n + 1] = c; tail += 1; rOrder[tail] = n
+						if gst and goalSt[n + 1] == gst then hitGoal = n; break end
+						if tail >= MAX_EXPAND then break end
+					end
+				end
+			end
+			if c < LAST_ROW then
+				local n = c + W
+				if rVis[n + 1] ~= rst and map[n] == FLOOR then
+					local bm = bombAt[n + 1]
+					if (not bm or (bm.hasPass and bm.pass[id])) and (burnSt[n + 1] ~= curBurn or canEnter(self, n, t, step, false)) then
+						rVis[n + 1] = rst; rTime[n + 1] = t; rBack[n + 1] = c; tail += 1; rOrder[tail] = n
+						if gst and goalSt[n + 1] == gst then hitGoal = n; break end
+						if tail >= MAX_EXPAND then break end
+					end
+				end
+			end
+		end
+	end
+	self.rCount = tail
+	return tail, hitGoal, tail >= MAX_EXPAND and hitGoal < 0
+end
+
+function Crew:findRefuge(from, id, also, useEx)
+	if cellSafe(self, from, 0, useEx) then
+		self.eBack[from + 1] = -1
+		self.eOrder[1] = from
+		self.eCount = 1
+		return from
+	end
+	local m = self.m
+	local grid, map, bombAt = m.grid, m.map, m.bombAt
+	local W, W1, LAST_ROW = grid.W, grid.W - 1, grid.W * (grid.H - 1)
+	local step = 1 / m.settings.speed
+
+	self.eCur += 1
+	local est = self.eCur
+	local eVis, eTime, eBack, eOrder = self.eVis, self.eTime, self.eBack, self.eOrder
+	local burnSt, curBurn = self.burnSt, self.curBurn
+	local exBurnSt, exCur = self.exBurnSt, useEx and self.exBurnCur or -1
+	eVis[from + 1] = est
+	eTime[from + 1] = 0
+	eBack[from + 1] = -1
+	eOrder[1] = from
+	local head, tail = 1, 1
+	while head <= tail do
+		local c = eOrder[head]
+		head += 1
+		local t = eTime[c + 1] + step + (c == from and SPEED_UP_HALF or 0)
+		if (burnSt[c + 1] ~= curBurn and exBurnSt[c + 1] ~= exCur) or canStay(self, c, from, t, step, useEx) then
+			local x = c % W
+			if x > 0 then
+				local n = c - 1
+				if eVis[n + 1] ~= est and map[n] == FLOOR and n ~= also then
+					local bm = bombAt[n + 1]
+					if not bm or (bm.hasPass and bm.pass[id]) then
+						if burnSt[n + 1] ~= curBurn and exBurnSt[n + 1] ~= exCur then
+							eBack[n + 1] = c; self.eCount = tail; return n
+						elseif canEnter(self, n, t, step, useEx) then
+							eVis[n + 1] = est; eTime[n + 1] = t; eBack[n + 1] = c
+							if cellSafe(self, n, t, useEx) then self.eCount = tail; return n end
+							tail += 1; eOrder[tail] = n
+						end
+					end
+				end
+			end
+			if x < W1 then
+				local n = c + 1
+				if eVis[n + 1] ~= est and map[n] == FLOOR and n ~= also then
+					local bm = bombAt[n + 1]
+					if not bm or (bm.hasPass and bm.pass[id]) then
+						if burnSt[n + 1] ~= curBurn and exBurnSt[n + 1] ~= exCur then
+							eBack[n + 1] = c; self.eCount = tail; return n
+						elseif canEnter(self, n, t, step, useEx) then
+							eVis[n + 1] = est; eTime[n + 1] = t; eBack[n + 1] = c
+							if cellSafe(self, n, t, useEx) then self.eCount = tail; return n end
+							tail += 1; eOrder[tail] = n
+						end
+					end
+				end
+			end
+			if c >= W then
+				local n = c - W
+				if eVis[n + 1] ~= est and map[n] == FLOOR and n ~= also then
+					local bm = bombAt[n + 1]
+					if not bm or (bm.hasPass and bm.pass[id]) then
+						if burnSt[n + 1] ~= curBurn and exBurnSt[n + 1] ~= exCur then
+							eBack[n + 1] = c; self.eCount = tail; return n
+						elseif canEnter(self, n, t, step, useEx) then
+							eVis[n + 1] = est; eTime[n + 1] = t; eBack[n + 1] = c
+							if cellSafe(self, n, t, useEx) then self.eCount = tail; return n end
+							tail += 1; eOrder[tail] = n
+						end
+					end
+				end
+			end
+			if c < LAST_ROW then
+				local n = c + W
+				if eVis[n + 1] ~= est and map[n] == FLOOR and n ~= also then
+					local bm = bombAt[n + 1]
+					if not bm or (bm.hasPass and bm.pass[id]) then
+						if burnSt[n + 1] ~= curBurn and exBurnSt[n + 1] ~= exCur then
+							eBack[n + 1] = c; self.eCount = tail; return n
+						elseif canEnter(self, n, t, step, useEx) then
+							eVis[n + 1] = est; eTime[n + 1] = t; eBack[n + 1] = c
+							if cellSafe(self, n, t, useEx) then self.eCount = tail; return n end
+							tail += 1; eOrder[tail] = n
+						end
+					end
+				end
+			end
+		end
+	end
+	self.eCount = tail
+	return -1
+end
+
+local function writePath(b, back, to, mapGen)
+	local path = b.path
+	local n = 1
+	path[1] = to
+	local c = back[to + 1]
+	while c >= 0 do
+		n += 1
+		path[n] = c
+		c = back[c + 1]
+	end
+	local i, j = 1, n
+	while i < j do
+		path[i], path[j] = path[j], path[i]
+		i += 1; j -= 1
+	end
+	b.pathN = n
+	b.pathIdx = 1
+	b.planAge = 0
+	b.planMapGen = mapGen
+	b.waiting = false
+	b.digSpot = -1
+	b.fledBomb = false
+end
+
+function Crew:escape(p, cell)
+	local m = self.m
+	local s = m.settings
+	if self.baseBurn == self.curBurn and self.baseBurnId == p.id then
+		local cells, nCells = m.grid.blastFast(m.map, cell, s.blast)
+		local chains = self.burnSt[cell + 1] == self.curBurn
+		if not chains then
+			local bbs, cur = self.baseBombSt, self.curBurn
+			for i = 1, nCells do
+				if bbs[cells[i] + 1] == cur then chains = true; break end
+			end
+		end
+		if not chains then
+			if s.friendly == 0 then
+				return self:findRefuge(cell, p.id, nil, false)
+			end
+			self.exBurnCur += 1
+			local exst, exBurnSt = self.exBurnCur, self.exBurnSt
+			for i = 1, nCells do exBurnSt[cells[i] + 1] = exst end
+			self.exT = s.fuse
+			self.exE = s.fuse + FLAME_DUR
+			return self:findRefuge(cell, p.id, nil, true)
+		end
+	end
+	local W = m.grid.W
+	self:burns(p.id, cell, s.blast, s.fuse, p.id, false, cell % W, cell // W)
+	return self:findRefuge(cell, p.id, nil, false)
+end
+
+-- ---- deciding ----
+
+-- O(1) threat check using Match's pre-stamped threatSt + bombAt, plus fast lob/shot check!
+local function cellsThreatened(m, W, px, py, c1, c2, id, friendly, dodge)
+	local tSt, tGen = m.threatSt, m.threatGen
+	if tSt[c1 + 1] == tGen then return true end
+	if c2 then
+		if tSt[c2 + 1] == tGen then return true end
+		local bm = m.bombAt[c2 + 1]
+		if bm and (not bm.hasPass or not bm.pass[id]) then return true end
+	end
+	local lobs = m.lobs
+	for i = 1, #lobs do
+		local l = lobs[i]
+		if abs(l.cell % W - px) + abs(l.cell // W - py) <= 3 then return true end
+	end
+	if dodge then
+		local shots = m.shots
+		for i = 1, #shots do
+			local sh = shots[i]
+			if not (sh.owner == id and not sh.armed) and abs(sh.x - px) + abs(sh.y - py) <= 6.5 then return true end
+		end
+	end
+	return false
+end
+
+function Crew:think(p, b)
+	local m = self.m
+	local grid, map, s, mapGen = m.grid, m.map, m.settings, m.mapGen
+	local W = grid.W
+	local hx, hy = floor(p.x), floor(p.y)
+	local here = hy * W + hx
+
+	-- Ultra-fast path: check existing plan, dig-spot arrival, or safe bomb-wait BEFORE fillEnemies/burns/routes/dig!
+	local sameMap = b.planMapGen == mapGen
+	local nxtCell = nil
+	local onPlan = false
+	if sameMap then
+		local path, pn = b.path, b.pathN
+		if b.waiting and pn == 1 and path[1] == here and b.planAge < WAIT_TTL and (b.pause > 0 or #m.bombs > 0) then
+			onPlan = true
+		elseif b.fledBomb and pn > 0 and path[pn] == here and #m.bombs > 0 then
+			-- Just arrived at our safe escape square after dropping a bomb: wait safely for it to detonate!
+			path[1] = here; b.pathN = 1; b.pathIdx = 1; b.planAge = 0; b.waiting = true; b.fledBomb = false
+			onPlan = true
+		elseif pn > 1 and b.planAge < PLAN_TTL then
+			local idx = b.pathIdx
+			if idx > pn or path[idx] ~= here then
+				idx = nil
+				for k = 1, pn do if path[k] == here then idx = k; b.pathIdx = k; break end end
+			end
+			if idx and idx < pn and map[path[idx + 1]] == FLOOR then
+				nxtCell = path[idx + 1]
+				onPlan = true
+			end
+		end
+	end
+
+	local threatened = cellsThreatened(m, W, hx, hy, here, nxtCell, p.id, s.friendly, self.skill.dodge)
+	if onPlan and not threatened then
+		-- Inside an unbroken sealed brick pocket, no enemy is reachable or shootable: return immediately!
+		if b.sealed and sameMap then return end
+		local needLook = b.shot ~= nil or b.lookWait <= 0
+		local canAttack = b.pause <= 0 and s.bombs > 0
+		if not needLook and not canAttack then return end
+		local nFoes = self:fillEnemies(p)
+		if needLook then
+			b.lookWait = self.skill.lookRate * (0.8 + random() * 0.4)
+			self:look(p, b, nFoes)
+		end
+		if not canAttack then return end
+		local foes, blast = self.foes, s.blast
+		local closeFoe = false
+		for i = 1, nFoes do
+			local f = foes[i]
+			if abs(floor(f.x) - hx) + abs(floor(f.y) - hy) <= blast then closeFoe = true; break end
+		end
+		if not closeFoe then return end
+	end
+
+	-- Shortcut: arrived at our planned digSpot on the same map -> drop bomb directly without re-running routes() + dig()!
+	if sameMap and b.digSpot == here and not threatened and b.pause <= 0 and s.bombs > 0 then
+		local mine, onBomb = 0, false
+		local bombs = m.bombs
+		for i = 1, #bombs do
+			local x = bombs[i]
+			if x.owner == p.id and not x.ghost then mine += 1 end
+			if x.cell == here then onBomb = true end
+		end
+		if s.bombs > mine and not onBomb then
+			local hazards = anyHazardNear(m, W, hx, hy, s.blast, self.skill.dodge)
+			if hazards then self:burns(p.id, nil, nil, nil, nil, nil, hx, hy)
+			else self.curBurn += 1; self.ovN = 0; self.baseBurn = self.curBurn; self.baseBurnId = p.id end
+			local to = self:escape(p, here)
+			if to >= 0 then
+				self:drop(b, self.eBack, to)
+				return
+			end
+		end
+		b.digSpot = -1
+	end
+
+	-- If another robot already did a heavy replan in the last 3 frames AND we aren't threatened, defer BEFORE fillEnemies/look/burns!
+	if not threatened and self.replanFrame + 3 >= m.frame then
+		b.wait = TICK * 2
+		return
+	end
+
+	local nFoes = self:fillEnemies(p)
+
+	-- Find nearest enemy coords quickly (used for attack check & sealed-pocket look skip).
+	local nearX, nearY, nearMD = hx, hy, huge
+	local foes, goalX, goalY = self.foes, self.goalX, self.goalY
+	for i = 1, nFoes do
+		local f = foes[i]
+		local fx, fy = floor(f.x), floor(f.y)
+		goalX[i], goalY[i] = fx, fy
+		local md = abs(fx - hx) + abs(fy - hy)
+		if md < nearMD then nearMD, nearX, nearY = md, fx, fy end
+	end
+
+	-- Throttled shooting check (skipped when sealed inside an unbroken brick pocket with no close foe).
+	if b.shot ~= nil or b.lookWait <= 0 then
+		if b.sealed and b.planMapGen == mapGen and nearMD > 5 then
+			b.lookWait = 0.5
+			b.shot = nil; b.seen = 0
+		else
+			b.lookWait = self.skill.lookRate * (0.8 + random() * 0.4)
+			self:look(p, b, nFoes)
+		end
+	end
+
+	local hazards = anyHazardNear(m, W, hx, hy, s.blast, self.skill.dodge)
+	if hazards then
+		self:burns(p.id, nil, nil, nil, nil, nil, hx, hy)
+	else
+		self.curBurn += 1; self.ovN = 0; self.baseBurn = self.curBurn; self.baseBurnId = p.id
+	end
+
+	-- Immediate danger: early-exit refuge BFS (never throttled!).
+	if hazards and not cellSafe(self, here, 0, false) then
+		local to = self:findRefuge(here, p.id, nil, false)
+		if to >= 0 then writePath(b, self.eBack, to, mapGen); return end
+		local eOrder, burnSt, burnMinT, curBurn = self.eOrder, self.burnSt, self.burnMinT, self.curBurn
+		local last = here
+		local lastT = burnSt[here + 1] == curBurn and burnMinT[here + 1] or huge
+		for i = 1, self.eCount do
+			local c = eOrder[i]
+			local ct = burnSt[c + 1] == curBurn and burnMinT[c + 1] or huge
+			if ct > lastT then last, lastT = c, ct end
+		end
+		writePath(b, self.eBack, last, mapGen)
+		return
+	end
+
+	if nFoes == 0 then b.pathN = 0; return end
+
+	-- Post-burns plan persistence: if our existing plan is STILL safe even with nearby hazards, keep it!
+	if onPlan then
+		local wantAttack = b.pause <= 0 and s.bombs > 0 and nearMD <= s.blast
+		if not wantAttack then
+			if nxtCell == nil then
+				return -- waiting safely at `here`
+			else
+				local step = 1 / s.speed
+				if canEnter(self, nxtCell, step, step, false) and cellSafe(self, nxtCell, step, false) then
+					local bombBlk = false
+					local bombs = m.bombs
+					for i = 1, #bombs do
+						local bm = bombs[i]
+						if bm.cell == nxtCell and not bm.pass[p.id] then bombBlk = true; break end
+					end
+					if not bombBlk then return end
+				end
+			end
+		end
+	end
+
+	-- Stagger heavy route/dig replans to at most 1 robot every 4 frames (emergency flee above is never throttled).
+	if self.replanFrame + 3 >= m.frame then
+		b.wait = TICK * 2
+		return
+	end
+	self.replanFrame = m.frame
+
+	self.goalCur += 1
+	local gst = self.goalCur
+	local goalSt = self.goalSt
+	for i = 1, nFoes do goalSt[goalY[i] * W + goalX[i] + 1] = gst end
+
+	local mine, onBomb = 0, false
+	local bombs = m.bombs
+	for i = 1, #bombs do
+		local x = bombs[i]
+		if x.owner == p.id and not x.ghost then mine += 1 end
+		if x.cell == here then onBomb = true end
+	end
+	local ready = s.bombs > mine and b.pause <= 0 and not onBomb
+	if ready and nearMD <= s.blast and self:attack(p, b, here, nFoes) then return end
+
+	local rCount, hitGoal, hitCap = self:routes(here, p.id, gst)
+
+	if hitGoal >= 0 then
+		b.sealed = false
+		local step = 1 / s.speed
+		local gap = self.rTime[hitGoal + 1] / step
+		local rOrder, rTime = self.rOrder, self.rTime
+		local still = false
+		if b.spot >= 0 and b.spot ~= here then
+			if self.rVis[b.spot + 1] == self.rCur and cellSafe(self, b.spot, rTime[b.spot + 1], false) then still = true end
+		end
+		if not still then b.spot = -1 end
+		if b.spot < 0 and ((s.bombs == 0 and gap < 7) or (s.bombs > 0 and gap < 2 and random() < 0.5)) then
+			local openBuf, nOpen = self.openBuf, 0
+			for i = 1, rCount do
+				local c = rOrder[i]
+				if cellSafe(self, c, rTime[c + 1], false) then nOpen += 1; openBuf[nOpen] = c end
+			end
+			b.spot = nOpen > 0 and openBuf[random(nOpen)] or here
+		end
+		if b.spot >= 0 then writePath(b, self.rBack, b.spot, mapGen); return end
+		local target = hitGoal
+		if not cellSafe(self, target, rTime[target + 1], false) then
+			local par = self.rBack[target + 1]
+			if par >= 0 then target = par end
+		end
+		writePath(b, self.rBack, target, mapGen)
+		return
+	end
+
+	local openBuf, nOpen = self.openBuf, 0
+	local rOrder, rTime = self.rOrder, self.rTime
+	if hazards then
+		for i = 1, rCount do
+			local c = rOrder[i]
+			if cellSafe(self, c, rTime[c + 1], false) then nOpen += 1; openBuf[nOpen] = c end
+		end
+	else
+		for i = 1, rCount do openBuf[i] = rOrder[i] end
+		nOpen = rCount
+	end
+
+	if hitCap or s.boxes == 0 then
+		b.sealed = false
+		local bestC, bestMD = here, nearMD
+		for i = 1, nOpen do
+			local c = openBuf[i]
+			local md = abs(c % W - nearX) + abs(c // W - nearY)
+			if md < bestMD then bestC, bestMD = c, md end
+		end
+		if bestMD <= nearMD - 2 or s.boxes == 0 then
+			writePath(b, self.rBack, bestC, mapGen)
+			return
+		end
+	else
+		b.sealed = true
+	end
+
+	self:dig(p, b, here, nOpen, nearX, nearY, ready)
+end
+
+function Crew:drop(b, back, to)
+	b.a, b.spot = true, -1
+	writePath(b, back, to, self.m.mapGen)
+	b.fledBomb = true
+	b.pause = self.skill.pause * (0.7 + random() * 0.6)
+end
+
+function Crew:attack(p, b, here, nFoes)
+	local m = self.m
+	local grid, map, s = m.grid, m.map, m.settings
+	local W, blast = grid.W, s.blast
+	local fVis, fDist, _, _, fst = grid.floodFloorFast(map, here, blast)
+	local foes, goalX, goalY = self.foes, self.goalX, self.goalY
+	local hasNear = false
+	for i = 1, nFoes do
+		if fVis[goalY[i] * W + goalX[i] + 1] == fst then hasNear = true; break end
+	end
+	if not hasNear then return false end
+	local to = self:escape(p, here)
+	if to < 0 then return false end
+	local closeLim = max(1, blast - 1)
+	for i = 1, nFoes do
+		local c = goalY[i] * W + goalX[i]
+		if fVis[c + 1] == fst then
+			local good = fDist[c + 1] <= closeLim
+			if not good then
+				local f = foes[i]
+				self:burns(f.id, here, blast, s.fuse, p.id, false, goalX[i], goalY[i])
+				good = self:findRefuge(c, f.id, here, false) < 0
+				if good then
+					to = self:escape(p, here)
+					if to < 0 then return false end
+				end
+			end
+			if good then self:drop(b, self.eBack, to); return true end
+		end
+	end
+	return false
+end
+
+-- Fast single-pass dig: scores cells directly adjacent to un-going bricks in ONE inline loop (zero extra passes/calls!).
+function Crew:dig(p, b, here, nOpen, nearX, nearY, ready)
+	local m = self.m
+	local grid, map, s, bombs, mapGen, bombAt = m.grid, m.map, m.settings, m.bombs, m.mapGen, m.bombAt
 	if s.bombs == 0 then return end
-	local step = 1 / s.speed
-	local going = {}
-	for _, x in ipairs(bombs) do
+	local W, W1, LAST_ROW = grid.W, grid.W - 1, grid.W * (grid.H - 1)
+	local speed = s.speed
+
+	self.goingCur += 1
+	local gst = self.goingCur
+	local goingSt = self.goingSt
+	for i = 1, #bombs do
+		local x = bombs[i]
 		if not x.ghost then
-			local _, boxes = grid.blast(map, x.cell, x.range)
-			for _, c in ipairs(boxes) do going[c] = true end
+			local _, _, boxes, nBoxes = bombBlast(grid, map, mapGen, x)
+			for j = 1, nBoxes do goingSt[boxes[j] + 1] = gst end
 		end
 	end
-	local cells = open
-	local has = false
-	for _, c in ipairs(open) do if c == here then has = true; break end end
-	if not has then
-		cells = { here }
-		for _, c in ipairs(open) do cells[#cells + 1] = c end
-	end
-	local spots = {}
-	local reach = min(s.blast, R.DIG - 1)
-	for _, c in ipairs(cells) do
-		local taken = false
-		for _, x in ipairs(bombs) do if x.cell == c then taken = true; break end end
-		if not taken then
-			local _, boxes = grid.blast(map, c, reach)
-			local near = huge
-			for _, x in ipairs(boxes) do if not going[x] then near = min(near, far[x] or huge) end end
-			if near < huge then spots[#spots + 1] = { c = c, cost = near + (r.cells[c] or 0) / step } end
+
+	local openBuf = self.openBuf
+	local hasHere = false
+	for i = 1, nOpen do if openBuf[i] == here then hasHere = true; break end end
+	if not hasHere then nOpen += 1; openBuf[nOpen] = here end
+
+	local rTime = self.rTime
+	local b1C, b1Cost = -1, huge
+	local b2C, b2Cost = -1, huge
+	local randPick, nExtra = -1, 0
+
+	-- Single inline pass over openBuf: find cells directly beside an un-going brick closest to (nearX, nearY).
+	for i = 1, nOpen do
+		local c = openBuf[i]
+		if not bombAt[c + 1] then
+			local x, y = c % W, c // W
+			local hasBox = (x > 0 and map[c - 1] == BOX and goingSt[c] ~= gst)
+				or (x < W1 and map[c + 1] == BOX and goingSt[c + 2] ~= gst)
+				or (c >= W and map[c - W] == BOX and goingSt[c - W + 1] ~= gst)
+				or (c < LAST_ROW and map[c + W] == BOX and goingSt[c + W + 1] ~= gst)
+			if hasBox then
+				local cost = abs(x - nearX) + abs(y - nearY) + (c == here and 0 or rTime[c + 1] * speed)
+				if cost < b1Cost then
+					if b2C >= 0 then
+						nExtra += 1; if random(nExtra) == 1 then randPick = b2C end
+					end
+					b2C, b2Cost = b1C, b1Cost
+					b1C, b1Cost = c, cost
+				elseif cost < b2Cost then
+					if b2C >= 0 then
+						nExtra += 1; if random(nExtra) == 1 then randPick = b2C end
+					end
+					b2C, b2Cost = c, cost
+				else
+					nExtra += 1
+					if random(nExtra) == 1 then randPick = c end
+				end
+			end
 		end
 	end
-	table.sort(spots, function(x, y) return x.cost < y.cost end)
-	local asked = {}
-	for k = 1, min(TRIES, #spots) do asked[k] = spots[k] end
-	-- Any square it could get out of is better than none at all, so some others are tried at random.
-	if #spots > TRIES then for _ = 1, 3 do asked[#asked + 1] = spots[TRIES + random(#spots - TRIES)] end end
-	for _, spot in ipairs(asked) do
-		local way = self:escape(p, spot.c)
-		if way then
-			if spot.c ~= here then b.path = follow(r, spot.c)
-			elseif ready then self:drop(b, way)
-			else b.path = { here } end
+
+	local cands = self.topC
+	local nCand = 0
+	if b1C >= 0 then nCand += 1; cands[nCand] = b1C end
+	if b2C >= 0 then nCand += 1; cands[nCand] = b2C end
+	if randPick >= 0 then nCand += 1; cands[nCand] = randPick end
+
+	if nCand == 0 then
+		for i = 1, nOpen do
+			local c = openBuf[i]
+			if not bombAt[c + 1] then
+				local x = c % W
+				local ok = false
+				if x > 0 and map[c - 1] == FLOOR then
+					local q = c - 1; local qx = x - 1
+					if (qx > 0 and map[q - 1] == BOX and goingSt[q] ~= gst)
+						or (q >= W and map[q - W] == BOX and goingSt[q - W + 1] ~= gst)
+						or (q < LAST_ROW and map[q + W] == BOX and goingSt[q + W + 1] ~= gst) then ok = true end
+				end
+				if not ok and x < W1 and map[c + 1] == FLOOR then
+					local q = c + 1; local qx = x + 1
+					if (qx < W1 and map[q + 1] == BOX and goingSt[q + 2] ~= gst)
+						or (q >= W and map[q - W] == BOX and goingSt[q - W + 1] ~= gst)
+						or (q < LAST_ROW and map[q + W] == BOX and goingSt[q + W + 1] ~= gst) then ok = true end
+				end
+				if not ok and c >= W and map[c - W] == FLOOR then
+					local q = c - W
+					if (x > 0 and map[q - 1] == BOX and goingSt[q] ~= gst)
+						or (x < W1 and map[q + 1] == BOX and goingSt[q + 2] ~= gst)
+						or (q >= W and map[q - W] == BOX and goingSt[q - W + 1] ~= gst) then ok = true end
+				end
+				if not ok and c < LAST_ROW and map[c + W] == FLOOR then
+					local q = c + W
+					if (x > 0 and map[q - 1] == BOX and goingSt[q] ~= gst)
+						or (x < W1 and map[q + 1] == BOX and goingSt[q + 2] ~= gst)
+						or (q < LAST_ROW and map[q + W] == BOX and goingSt[q + W + 1] ~= gst) then ok = true end
+				end
+				if ok then nCand += 1; cands[nCand] = c; if nCand >= 2 then break end end
+			end
+		end
+	end
+
+	for k = 1, nCand do
+		local sc = cands[k]
+		local to = self:escape(p, sc)
+		if to >= 0 then
+			if sc ~= here then
+				writePath(b, self.rBack, sc, mapGen)
+				b.digSpot = sc
+			elseif ready then self:drop(b, self.eBack, to)
+			else b.path[1] = here; b.pathN = 1; b.pathIdx = 1; b.planAge = 0; b.planMapGen = mapGen; b.waiting = true end
 			return
 		end
 	end
-	-- Waiting for a bomb to go off.
-	b.path = { here }
+	b.path[1] = here; b.pathN = 1; b.pathIdx = 1; b.planAge = 0; b.planMapGen = mapGen; b.waiting = true
 end
 
 -- ---- driving ----
 
 function Crew:steer(p, b)
 	local grid, s = self.m.grid, self.m.settings
-	local here = grid.cellOf(p.x, p.y)
-	local i
-	for k, c in ipairs(b.path) do if c == here then i = k; break end end
-	-- Shoved off its path by something, such as coming back to life: it holds still until it thinks again.
-	local next = i and (b.path[i + 1] or here) or here
-	local ax, ay = grid.center(next)
-	local mx, my = grid.center(here)
-	local x, y = ax - p.x, ay - p.y
-	local roll = s.speed * p.go * p.go * R.SLOW_DOWN / 2
-	if next == here then
-		local function rest(v, way)
-			local limit = sign(way) == sign(v) and max(0.12, roll) or 0.12
-			return abs(v) < limit and 0 or sign(v)
+	local W = grid.W
+	local hx, hy = floor(p.x), floor(p.y)
+	local here = hy * W + hx
+	local path, pn = b.path, b.pathN
+	local i = b.pathIdx
+	if i > pn or path[i] ~= here then
+		if i < pn and path[i + 1] == here then
+			i += 1; b.pathIdx = i
+		else
+			i = nil
+			for k = 1, pn do if path[k] == here then i = k; b.pathIdx = k; break end end
 		end
-		local dx = rest(x, cos(p.angle))
-		local dy = dx ~= 0 and 0 or rest(y, sin(p.angle))
-		return dx, dy
 	end
-	local across = next % grid.W ~= here % grid.W
+	local next = i and (i < pn and path[i + 1] or here) or here
+	local mx, my = hx + 0.5, hy + 0.5
+	local tol = s.speed * TICK * 0.55
+	if tol < 0.12 then tol = 0.12 end
+	if next == here then
+		local x, y = mx - p.x, my - p.y
+		if p.go == 0 then
+			local dx = abs(x) < tol and 0 or (x > 0 and 1 or -1)
+			if dx ~= 0 then return dx, 0 end
+			return 0, abs(y) < tol and 0 or (y > 0 and 1 or -1)
+		end
+		local roll = s.speed * p.go * p.go * R.SLOW_DOWN * 0.5
+		local cw = cos(p.angle)
+		local limX = ((cw > 0 and x > 0) or (cw < 0 and x < 0)) and (roll > tol and roll or tol) or tol
+		local dx = abs(x) < limX and 0 or (x > 0 and 1 or -1)
+		if dx ~= 0 then return dx, 0 end
+		local sw = sin(p.angle)
+		local limY = ((sw > 0 and y > 0) or (sw < 0 and y < 0)) and (roll > tol and roll or tol) or tol
+		return 0, abs(y) < limY and 0 or (y > 0 and 1 or -1)
+	end
+	local across = next - here == 1 or next - here == -1
 	local off = across and my - p.y or mx - p.x
-	-- Into its lane first, or it would catch on the corner.
-	if abs(off) > 0.12 then
-		if across then return 0, sign(off) else return sign(off), 0 end
+	if abs(off) > tol then
+		if across then return 0, off > 0 and 1 or -1 else return off > 0 and 1 or -1, 0 end
 	end
-	if across then return sign(x), 0 end
-	return 0, sign(y)
+	if across then return next > here and 1 or -1, 0 end
+	return 0, next > here and 1 or -1
 end
 
--- ---- shooting ----
+-- ---- shooting (exact 2D DDA raycasting) ----
 
--- Everything that goes with a bomb that is shot.
 function Crew:burned(bomb)
 	local m = self.m
-	local chain, out, inChain, k = { bomb }, {}, { [bomb] = true }, 1
-	while k <= #chain do
-		local cells = m.grid.blast(m.map, chain[k].cell, chain[k].range)
-		for _, c in ipairs(cells) do out[c] = true end
-		for _, o in ipairs(m.bombs) do
-			if not inChain[o] and out[o.cell] then inChain[o] = true; chain[#chain + 1] = o end
-		end
-		k += 1
-	end
-	return out
-end
--- Where everyone in `foes` might be over the next SIGHT ticks, and where the bombs are: the same for every way a shot is tried.
-local DRIVE <const> = 20 -- nobody drives straight for longer than this many ticks
-function Crew:sights(foes)
-	local m = self.m
-	local grid, map, speed = m.grid, m.map, m.settings.speed
-	local out = { foes = foes, xs = {}, ys = {}, bx = {}, by = {} }
-	for j, f in ipairs(foes) do
-		local xs, ys = {}, {}
-		local ca, sa = cos(f.angle), sin(f.angle)
-		for k = 1, DRIVE do
-			local v = speed * f.go * k * TICK
-			local x, y = f.x + ca * v, f.y + sa * v
-			if map[grid.cellOf(x, y)] ~= FLOOR then x, y = f.x, f.y end
-			xs[k], ys[k] = x, y
-		end
-		out.xs[j], out.ys[j] = xs, ys
-	end
-	for j, b in ipairs(m.bombs) do out.bx[j], out.by[j] = grid.center(b.cell) end
-	return out
-end
--- Whether a shot fired this way gets someone else before it can come back. `seen` is from sights.
-function Crew:hits(p, aim, seen)
-	local m = self.m
-	local grid, map, s, bombs = m.grid, m.map, m.settings, m.bombs
-	local foes, xs, ys, bx, by = seen.foes, seen.xs, seen.ys, seen.bx, seen.by
-	local sh = grid.fire(p.x, p.y, aim, map)
-	local cell = grid.cellOf(p.x, p.y)
-	local armed = false
-	local reach, near, close = R.TANK_RADIUS * R.TANK_RADIUS, R.BOMB_RADIUS + R.SHOT_RADIUS, R.TANK_RADIUS + R.SHOT_RADIUS * 2
-	near = near * near
-	for k = 1, SIGHT do
-		if sh.bounces < 0 then return false end
-		local kk = k < DRIVE and k or DRIVE
-		local sx, sy = sh.x, sh.y
-		for j = 1, #foes do
-			local dx, dy = xs[j][kk] - sx, ys[j][kk] - sy
-			if dx * dx + dy * dy < reach then return foes[j].shield <= 0 end
-		end
-		local ox, oy = sx - p.x, sy - p.y
-		local d = ox * ox + oy * oy
-		if d > R.SHOT_ARM * R.SHOT_ARM then armed = true end
-		if armed and s.friendly > 0 and d < close * close then return false end
-		for j = 1, #bombs do
-			local cx, cy = bx[j], by[j]
-			local b = bombs[j]
-			if (cx - sx) * (cx - sx) + (cy - sy) * (cy - sy) < near and (cx - sx) * sh.vx + (cy - sy) * sh.vy > 0 then
-				local burned = self:burned(b)
-				if burned[cell] then return false end
-				for _, f in ipairs(foes) do
-					if f.shield <= 0 and burned[grid.cellOf(f.x, f.y)] then return true end
-				end
-				return false
+	local grid, map, bombs, mapGen = m.grid, m.map, m.bombs, m.mapGen
+	self.burnedCur += 1
+	local st = self.burnedCur
+	local burnedSt, chain = self.burnedSt, self.burnedChain
+	chain[1] = bomb
+	local head, tail = 1, 1
+	local nBombs = #bombs
+	while head <= tail do
+		local cur = chain[head]
+		head += 1
+		local cells, nCells = bombBlast(grid, map, mapGen, cur)
+		for i = 1, nCells do burnedSt[cells[i] + 1] = st end
+		for i = 1, nBombs do
+			local o = bombs[i]
+			if burnedSt[o.cell + 1] == st then
+				local seen = false
+				for j = 1, tail do if chain[j] == o then seen = true; break end end
+				if not seen then tail += 1; chain[tail] = o end
 			end
 		end
-		grid.moveShot(sh, TICK, map)
+	end
+	return st
+end
+
+function Crew:prepSights(p, nFoes)
+	local m = self.m
+	local grid, map, speed, bombs = m.grid, m.map, m.settings.speed, m.bombs
+	local W, H = grid.W, grid.H
+	local foes = self.foes
+	local fX, fY, fVX, fVY, fStop, fShield = self.fX, self.fY, self.fVX, self.fVY, self.fStop, self.fShield
+	local px, py = p.x, p.y
+	local nNear = 0
+	for i = 1, nFoes do
+		local f = foes[i]
+		local dx, dy = f.x - px, f.y - py
+		if dx * dx + dy * dy <= MAX_SHOT_RANGE2 then
+			nNear += 1
+			fX[nNear] = f.x; fY[nNear] = f.y
+			local sp = speed * f.go
+			fShield[nNear] = f.shield
+			if sp < 0.01 then
+				fVX[nNear], fVY[nNear], fStop[nNear] = 0, 0, 0
+			else
+				local vx, vy = cos(f.angle) * sp, sin(f.angle) * sp
+				fVX[nNear], fVY[nNear] = vx, vy
+				local ex, ey = f.x + vx * DRIVE_T, f.y + vy * DRIVE_T
+				if ex >= 0 and ex < W and ey >= 0 and ey < H and map[floor(ey) * W + floor(ex)] == FLOOR then
+					fStop[nNear] = DRIVE_T
+				else
+					local mx, my = f.x + vx * (DRIVE_T * 0.5), f.y + vy * (DRIVE_T * 0.5)
+					fStop[nNear] = (mx >= 0 and mx < W and my >= 0 and my < H and map[floor(my) * W + floor(mx)] == FLOOR) and (DRIVE_T * 0.5) or 0
+				end
+			end
+		end
+	end
+	local bX, bY = self.bX, self.bY
+	for i = 1, #bombs do
+		local c = bombs[i].cell
+		bX[i] = c % W + 0.5
+		bY[i] = c // W + 0.5
+	end
+	return nNear
+end
+
+function Crew:hits(p, aim, nNear)
+	local m = self.m
+	local grid, map, s, bombs = m.grid, m.map, m.settings, m.bombs
+	local W, H = grid.W, grid.H
+	local px, py = p.x, p.y
+	local ca, sa = cos(aim), sin(aim)
+	local vx, vy = ca * SHOT_SPEED, sa * SHOT_SPEED
+	local sx, sy = px, py
+	local bounces = SHOT_BOUNCES
+
+	local bxTip, byTip = px + ca * BARREL, py + sa * BARREL
+	local ex0 = vx > 0 and SHOT_RADIUS or (vx < 0 and -SHOT_RADIUS or 0)
+	local ey0 = vy > 0 and SHOT_RADIUS or (vy < 0 and -SHOT_RADIUS or 0)
+	local tx0, ty0 = bxTip + ex0, byTip + ey0
+	if tx0 >= 0 and tx0 < W and ty0 >= 0 and ty0 < H
+		and map[floor(py) * W + floor(tx0)] == FLOOR
+		and map[floor(ty0) * W + floor(bxTip)] == FLOOR then
+		sx, sy = bxTip, byTip
+	else
+		local bLeft = BARREL_T
+		while bLeft > 1e-4 do
+			local dt = bLeft < SHOT_STEP and bLeft or SHOT_STEP
+			local nx = sx + vx * dt
+			local ex = vx > 0 and SHOT_RADIUS or (vx < 0 and -SHOT_RADIUS or 0)
+			local tx = nx + ex
+			if tx < 0 or sy < 0 or tx >= W or sy >= H or map[floor(sy) * W + floor(tx)] ~= FLOOR then
+				sx = 2 * (floor(tx) + (ex < 0 and 1 or 0) - ex) - nx; vx = -vx; bounces -= 1
+			else sx = nx end
+			local ny = sy + vy * dt
+			local ey = vy > 0 and SHOT_RADIUS or (vy < 0 and -SHOT_RADIUS or 0)
+			local ty = ny + ey
+			if sx < 0 or ty < 0 or sx >= W or ty >= H or map[floor(ty) * W + floor(sx)] ~= FLOOR then
+				sy = 2 * (floor(ty) + (ey < 0 and 1 or 0) - ey) - ny; vy = -vy; bounces -= 1
+			else sy = ny end
+			bLeft -= SHOT_STEP
+		end
+	end
+	if bounces < 0 then return false end
+
+	local fX, fY, fVX, fVY, fStop, fShield = self.fX, self.fY, self.fVX, self.fVY, self.fStop, self.fShield
+	local bX, bY = self.bX, self.bY
+	local nBombs = #bombs
+	local friendly = s.friendly > 0
+	local t0, rem = 0, SIGHT_T
+	local segIdx = 0
+	local invS2 = 1 / (SHOT_SPEED * SHOT_SPEED)
+
+	while rem > 1e-4 and bounces >= 0 do
+		segIdx += 1
+		local cx, cy = floor(sx), floor(sy)
+		local stepX, invVx, nextX
+		if vx > 1e-6 then
+			stepX, invVx = 1, 1 / vx
+			nextX = (floor(sx + SHOT_RADIUS) + 1 - (sx + SHOT_RADIUS)) * invVx
+		elseif vx < -1e-6 then
+			stepX, invVx = -1, -1 / vx
+			nextX = ((sx - SHOT_RADIUS) - floor(sx - SHOT_RADIUS)) * invVx
+		else
+			stepX, invVx, nextX = 0, huge, huge
+		end
+		local stepY, invVy, nextY
+		if vy > 1e-6 then
+			stepY, invVy = 1, 1 / vy
+			nextY = (floor(sy + SHOT_RADIUS) + 1 - (sy + SHOT_RADIUS)) * invVy
+		elseif vy < -1e-6 then
+			stepY, invVy = -1, -1 / vy
+			nextY = ((sy - SHOT_RADIUS) - floor(sy - SHOT_RADIUS)) * invVy
+		else
+			stepY, invVy, nextY = 0, huge, huge
+		end
+
+		local segLen, hitAxis = rem, 0
+		while true do
+			local tNext = nextX < nextY and nextX or nextY
+			if tNext >= rem then break end
+			if nextX <= nextY then
+				local nx, ny = cx + stepX, floor(sy + vy * tNext)
+				if nx < 0 or nx >= W or ny < 0 or ny >= H or map[ny * W + nx] ~= FLOOR then
+					segLen = tNext; hitAxis = 1; break
+				end
+				cx = nx; nextX += invVx
+			else
+				local ny, nx = cy + stepY, floor(sx + vx * tNext)
+				if nx < 0 or nx >= W or ny < 0 or ny >= H or map[ny * W + nx] ~= FLOOR then
+					segLen = tNext; hitAxis = 2; break
+				end
+				cy = ny; nextY += invVy
+			end
+		end
+
+		local ex, ey = sx + vx * segLen, sy + vy * segLen
+		local minX = (sx < ex and sx or ex) - 0.6
+		local maxX = (sx > ex and sx or ex) + 0.6
+		local minY = (sy < ey and sy or ey) - 0.6
+		local maxY = (sy > ey and sy or ey) + 0.6
+
+		local bestT, bestKind, bestBomb = huge, 0, 0
+
+		if friendly and segIdx > 1 and px >= minX and px <= maxX and py >= minY and py <= maxY then
+			local uStart = ARM_T - t0
+			if uStart < 0 then uStart = 0 end
+			if uStart <= segLen then
+				local rx, ry = sx - px, sy - py
+				local u = -(rx * vx + ry * vy) * invS2
+				if u < uStart then u = uStart elseif u > segLen then u = segLen end
+				local dx, dy = rx + vx * u, ry + vy * u
+				if dx * dx + dy * dy < SELF_HIT_R2 then bestT = u; bestKind = 2 end
+			end
+		end
+
+		for j = 1, nNear do
+			local stp = fStop[j]
+			local tEff = t0 < stp and t0 or stp
+			local fx0 = fX[j] + fVX[j] * tEff
+			local fy0 = fY[j] + fVY[j] * tEff
+			local mvx = t0 < stp and fVX[j] or 0
+			local mvy = t0 < stp and fVY[j] or 0
+			local fx1 = fx0 + mvx * segLen
+			local fy1 = fy0 + mvy * segLen
+			local fMinX = fx0 < fx1 and fx0 or fx1
+			local fMaxX = fx0 > fx1 and fx0 or fx1
+			if fMaxX >= minX and fMinX <= maxX then
+				local fMinY = fy0 < fy1 and fy0 or fy1
+				local fMaxY = fy0 > fy1 and fy0 or fy1
+				if fMaxY >= minY and fMinY <= maxY then
+					local rx, ry = sx - fx0, sy - fy0
+					local rvx, rvy = vx - mvx, vy - mvy
+					local den = rvx * rvx + rvy * rvy
+					local u = den > 1e-6 and (-(rx * rvx + ry * rvy) / den) or 0
+					if u < 0 then u = 0 elseif u > segLen then u = segLen end
+					local dx, dy = rx + rvx * u, ry + rvy * u
+					if dx * dx + dy * dy < REACH2 and u < bestT then
+						bestT = u; bestKind = fShield[j] <= 0 and 1 or 2
+					end
+				end
+			end
+		end
+
+		if nBombs > 0 then
+			for j = 1, nBombs do
+				local cx0, cy0 = bX[j], bY[j]
+				if cx0 >= minX and cx0 <= maxX and cy0 >= minY and cy0 <= maxY then
+					local rx, ry = sx - cx0, sy - cy0
+					local u = -(rx * vx + ry * vy) * invS2
+					if u < 0 then u = 0 elseif u > segLen then u = segLen end
+					local hx, hy = sx + vx * u, sy + vy * u
+					local dx, dy = cx0 - hx, cy0 - hy
+					if dx * dx + dy * dy < BOMB_HIT_R2 and dx * vx + dy * vy > 0 and u < bestT then
+						bestT = u; bestKind = 3; bestBomb = j
+					end
+				end
+			end
+		end
+
+		if bestKind == 1 then return true
+		elseif bestKind == 2 then return false
+		elseif bestKind == 3 then
+			local st = self:burned(bombs[bestBomb])
+			local burnedSt = self.burnedSt
+			if burnedSt[floor(py) * W + floor(px) + 1] == st then return false end
+			for j = 1, nNear do
+				if fShield[j] <= 0 and burnedSt[floor(fY[j]) * W + floor(fX[j]) + 1] == st then return true end
+			end
+			return false
+		end
+
+		sx, sy = ex, ey
+		t0 += segLen; rem -= segLen
+		if hitAxis == 1 then vx = -vx; bounces -= 1
+		elseif hitAxis == 2 then vy = -vy; bounces -= 1
+		else break end
 	end
 	return false
 end
--- Chooses where to point the gun.
-function Crew:look(p, b, foes)
+
+function Crew:look(p, b, nFoes)
 	local skill, s = self.skill, self.m.settings
 	b.shot = nil
-	if s.turrets == 0 or p.reload > 0.4 or b.rest > 0 or #foes == 0 then b.seen = 0; return end
+	if s.turrets == 0 or p.reload > 0.4 or b.rest > 0 or nFoes == 0 then b.seen = 0; return end
+	local nNear = self:prepSights(p, nFoes)
+	if nNear == 0 then b.seen = 0; return end
 	b.slip = (random() * 2 - 1) * skill.slip
-	local near = {}
-	for k, f in ipairs(foes) do near[k] = f end
-	table.sort(near, function(x, y) return hypot(x.x - p.x, x.y - p.y) < hypot(y.x - p.x, y.y - p.y) end)
-	local ways = {}
-	for k = 1, min(3, #near) do
-		local f = near[k]
-		local t = hypot(f.x - p.x, f.y - p.y) / R.SHOT_SPEED
-		local v = s.speed * f.go * t
-		ways[#ways + 1] = atan(f.y - p.y, f.x - p.x)
-		ways[#ways + 1] = atan(f.y + sin(f.angle) * v - p.y, f.x + cos(f.angle) * v - p.x)
+
+	local px, py = p.x, p.y
+	local fX, fY, fVX, fVY, fStop = self.fX, self.fY, self.fVX, self.fVY, self.fStop
+	local i1, i2 = 0, 0
+	local d1, d2 = huge, huge
+	for j = 1, nNear do
+		local dx, dy = fX[j] - px, fY[j] - py
+		local d = dx * dx + dy * dy
+		if d < d1 then i2, d2 = i1, d1; i1, d1 = j, d
+		elseif d < d2 then i2, d2 = j, d end
 	end
-	-- Fewer bank shots are tried at a time than in a browser, as each is flown out tick by tick and the Playdate is slow at it.
-	for _ = 1, min(skill.angles, ANGLES) do ways[#ways + 1] = random() * 2 * pi end
-	local seen = self:sights(foes)
-	for _, w in ipairs(ways) do
-		if self:hits(p, w, seen) then b.shot = w; break end
+
+	local ways, nw = self.ways, 0
+	if i1 > 0 then
+		local dx, dy = fX[i1] - px, fY[i1] - py
+		nw += 1; ways[nw] = atan(dy, dx)
+		if fStop[i1] > 0 then
+			local t = sqrt(dx * dx + dy * dy) / SHOT_SPEED
+			nw += 1; ways[nw] = atan(dy + fVY[i1] * t, dx + fVX[i1] * t)
+		end
 	end
-	b.seen = b.shot == nil and 0 or b.seen + skill.react
+	if i2 > 0 then
+		local dx, dy = fX[i2] - px, fY[i2] - py
+		nw += 1; ways[nw] = atan(dy, dx)
+		if fStop[i2] > 0 then
+			local t = sqrt(dx * dx + dy * dy) / SHOT_SPEED
+			nw += 1; ways[nw] = atan(dy + fVY[i2] * t, dx + fVX[i2] * t)
+		end
+	end
+	for _ = 1, skill.angles do nw += 1; ways[nw] = random() * 2 * pi end
+
+	for k = 1, nw do
+		if self:hits(p, ways[k], nNear) then b.shot = ways[k]; break end
+	end
+	b.seen = b.shot == nil and 0 or b.seen + skill.lookRate
 end
--- Turns the gun, and says whether to fire.
+
 function Crew:point(p, b)
 	local want = b.shot == nil and p.angle or b.shot + b.slip
-	local d = turn(b.aim, want)
-	local most = self.skill.turn * TICK
-	b.aim = turn(0, b.aim + max(-most, min(most, d)))
-	if b.shot == nil or p.reload > 0 or abs(d) > most or b.seen < self.skill.notice then return false end
-	local go = self:hits(p, b.shot, self:sights(self:enemies(p)))
+	if want == b.aim then
+		if b.shot == nil or p.reload > 0 or b.seen < self.skill.notice then return false end
+	else
+		local d = turn(b.aim, want)
+		local most = self.skill.turn * TICK
+		if abs(d) <= most then
+			b.aim = want
+		else
+			b.aim = turn(0, b.aim + (d > 0 and most or -most))
+			return false
+		end
+		if b.shot == nil or p.reload > 0 or b.seen < self.skill.notice then return false end
+	end
+	local nFoes = self:fillEnemies(p)
+	local nNear = self:prepSights(p, nFoes)
+	local go = nNear > 0 and self:hits(p, b.shot, nNear) or false
 	b.shot = nil
 	if go then b.seen = 0; b.rest = self.skill.rest * (0.5 + random()) end
 	return go
@@ -520,25 +1664,37 @@ end
 
 -- ---- haunting ----
 
--- Rides the rim until it is level with someone, then lobs a bomb at them.
 function Crew:haunt(p, b)
 	local m = self.m
 	local grid = m.grid
 	local ix, iy = grid.inward(p.x, p.y)
-	local function along(q) if ix ~= 0 then return q.y - p.y end return q.x - p.x end
-	local f
-	for _, q in ipairs(self:enemies(p)) do if not f or abs(along(q)) < abs(along(f)) then f = q end end
-	if not f then return IDLE end
-	if p.holding > 0 then return { dx = 0, dy = 0, a = p.holding < b.lob, f = false } end
-	local gap = along(f)
+	local nFoes = self:fillEnemies(p)
+	if nFoes == 0 then return IDLE end
+	local foes = self.foes
+	local f, bestGap = nil, huge
+	for i = 1, nFoes do
+		local q = foes[i]
+		local g = abs(ix ~= 0 and (q.y - p.y) or (q.x - p.x))
+		if g < bestGap then f, bestGap = q, g end
+	end
+	local out = b.out
+	if p.holding > 0 then
+		out.dx, out.dy, out.a, out.f, out.aim = 0, 0, p.holding < b.lob, false, nil
+		return out
+	end
+	local gap = ix ~= 0 and (f.y - p.y) or (f.x - p.x)
 	local d = abs(gap) > 0.3 and sign(gap) or 0
 	local mdx, mdy = 0, 0
 	if ix ~= 0 then mdy = d else mdx = d end
-	if p.cooldown > 0 or d ~= 0 or p.held then return { dx = mdx, dy = mdy, a = false, f = false } end
+	if p.cooldown > 0 or d ~= 0 or p.held then
+		out.dx, out.dy, out.a, out.f, out.aim = mdx, mdy, false, false, nil
+		return out
+	end
 	local depth
 	if ix ~= 0 then depth = ix > 0 and f.x or grid.W - f.x else depth = iy > 0 and f.y or grid.H - f.y end
 	local len = ix ~= 0 and grid.W or grid.H
 	local share = (depth - 0.5) / (len - 1) + (random() * 2 - 1) * self.skill.lob
-	b.lob = max(TICK * 2, min(1, share) * R.LOB_CHARGE)
-	return { dx = 0, dy = 0, a = grid.lobTarget(p.x, p.y, b.lob, m.map) >= 0, f = false }
+	b.lob = max(TICK, min(1, share) * R.LOB_CHARGE)
+	out.dx, out.dy, out.a, out.f, out.aim = 0, 0, grid.lobTarget(p.x, p.y, b.lob, m.map) >= 0, false, nil
+	return out
 end

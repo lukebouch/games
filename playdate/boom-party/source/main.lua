@@ -11,8 +11,10 @@ local gfx <const> = playdate.graphics
 local R <const> = Rules
 
 playdate.display.setRefreshRate(30)
+playdate.setMinimumGCTime(0.5)
+playdate.setGCScaling(0.25, 0.7)
 math.randomseed(playdate.getSecondsSinceEpoch())
-local TICKS <const> = 2 -- match ticks a frame: the rules run at 60 a second, as on the server
+local TICKS <const> = 1 -- 1 match tick per 30fps frame (shots substep at 60Hz inside moveShots)
 
 -- Kept between launches: the settings, and whether music plays.
 local saved = playdate.datastore.read() or {}
@@ -30,6 +32,7 @@ local screen = "setup" -- or "match"
 local row = #R.SETTINGS + 1 -- the settings screen starts on Start
 local top = 1 -- the first setting shown
 local match = nil
+local setupDirty = true
 
 Music.setOn(saved.music)
 Music.lobby()
@@ -41,16 +44,18 @@ local function start()
 	Board.take(match, {})
 	Music.countIn(3)
 	screen = "match"
+	collectgarbage("collect")
 end
 local function quit()
-	match, screen = nil, "setup"
+	match, screen, setupDirty = nil, "setup", true
 	Music.lobby()
+	collectgarbage("collect")
 end
 
 local menu = playdate.getSystemMenu()
 menu:addMenuItem("Settings", function() if screen == "match" then quit() end end)
 local showFPS = false
-menu:addCheckmarkMenuItem("FPS", false, function(on) showFPS = on end)
+menu:addCheckmarkMenuItem("FPS", false, function(on) showFPS = on; setupDirty = true end)
 menu:addCheckmarkMenuItem("Music", saved.music, function(on)
 	saved.music = on
 	Music.setOn(on)
@@ -79,6 +84,8 @@ local function optionIndex(d)
 end
 
 local function drawSetup()
+	if not setupDirty and not showFPS then return end
+	setupDirty = false
 	gfx.clear(gfx.kColorWhite)
 	gfx.setFont(Board.bigFont)
 	gfx.drawTextAligned("BOOM PARTY", 200, 6, kTextAlignment.center)
@@ -117,8 +124,8 @@ local function drawSetup()
 end
 
 local function setupInput()
-	if pressed(playdate.kButtonUp) then row = math.max(1, row - 1) end
-	if pressed(playdate.kButtonDown) then row = math.min(#R.SETTINGS + 1, row + 1) end
+	if pressed(playdate.kButtonUp) then row = math.max(1, row - 1); setupDirty = true end
+	if pressed(playdate.kButtonDown) then row = math.min(#R.SETTINGS + 1, row + 1); setupDirty = true end
 	local d = R.SETTINGS[row]
 	if d then
 		local step = (pressed(playdate.kButtonRight) and 1 or 0) - (pressed(playdate.kButtonLeft) and 1 or 0)
@@ -126,6 +133,7 @@ local function setupInput()
 			local i = (optionIndex(d) - 1 + step) % #d.options + 1
 			settings[d.key] = d.options[i][1]
 			keep()
+			setupDirty = true
 		end
 	end
 	if pressed(playdate.kButtonA) then start() end
@@ -134,7 +142,10 @@ end
 -- Match ----------------------------------------------------------------------------------------------------------------
 
 local function sounds(events)
-	for _, e in ipairs(events) do
+	local n = #events
+	if n == 0 then return end
+	for i = 1, n do
+		local e = events[i]
 		local k = e.e
 		if k == "boom" then Sfx.boom(#e.boxes)
 		elseif k == "dead" then if e.id == Match.ME then Sfx.myDeath() else Sfx.dead() end
@@ -148,29 +159,48 @@ local function sounds(events)
 	end
 end
 
--- What you hold, as the match takes it. A press counts even if it was let go again within the frame.
+-- What you hold, as the match takes it. Uses single getButtonState() call on hardware; falls back to Controls under Autopilot.
+local ctrlBuf = { dx = 0, dy = 0, a = false, f = false, aim = nil }
+local getButtonState <const> = playdate.getButtonState
+local kRight <const>, kLeft <const>, kDown <const>, kUp <const> = playdate.kButtonRight, playdate.kButtonLeft, playdate.kButtonDown, playdate.kButtonUp
+local kA <const>, kB <const> = playdate.kButtonA, playdate.kButtonB
+local isCrankDocked <const>, getCrankPosition <const>, rad <const> = playdate.isCrankDocked, playdate.getCrankPosition, math.rad
 local function control()
-	local B = Controls.held
-	local dx = (B(playdate.kButtonRight) and 1 or 0) - (B(playdate.kButtonLeft) and 1 or 0)
-	local dy = (B(playdate.kButtonDown) and 1 or 0) - (B(playdate.kButtonUp) and 1 or 0)
-	local a = B(playdate.kButtonA) or pressed(playdate.kButtonA)
-	local f = B(playdate.kButtonB) or pressed(playdate.kButtonB)
-	return { dx = dx, dy = dy, a = a, f = f, aim = Controls.aim() }
+	if Autopilot.active then
+		local B = Controls.held
+		ctrlBuf.dx = (B(kRight) and 1 or 0) - (B(kLeft) and 1 or 0)
+		ctrlBuf.dy = (B(kDown) and 1 or 0) - (B(kUp) and 1 or 0)
+		ctrlBuf.a = B(kA) or pressed(kA)
+		ctrlBuf.f = B(kB) or pressed(kB)
+		ctrlBuf.aim = Controls.aim()
+	else
+		local cur, just = getButtonState()
+		ctrlBuf.dx = ((cur & kRight) ~= 0 and 1 or 0) - ((cur & kLeft) ~= 0 and 1 or 0)
+		ctrlBuf.dy = ((cur & kDown) ~= 0 and 1 or 0) - ((cur & kUp) ~= 0 and 1 or 0)
+		ctrlBuf.a = ((cur | just) & kA) ~= 0
+		ctrlBuf.f = ((cur | just) & kB) ~= 0
+		ctrlBuf.aim = isCrankDocked() and nil or rad(getCrankPosition() - 90)
+	end
+	return ctrlBuf
 end
 
 local function matchFrame()
 	local done = match.phase == "over" and match.result
 	if done then
 		if pressed(playdate.kButtonA) then start(); return
-		elseif pressed(playdate.kButtonB) then match, screen = nil, "setup"; return end
+		elseif pressed(playdate.kButtonB) then quit(); return end
 	else
 		local c = control()
 		match.frame += 1
-		for _ = 1, TICKS do match:tick(c) end
+		match:tick(c)
 	end
 	local events = match:take()
-	sounds(events)
-	Board.take(match, events)
+	if #events > 0 then
+		sounds(events)
+		Board.take(match, events)
+	elseif match.mapChanged then
+		Board.take(match, events)
+	end
 	Board.draw(match)
 	if done then
 		gfx.setColor(gfx.kColorWhite)
@@ -183,6 +213,11 @@ end
 -- For the autopilot.
 function State() return screen, match, settings end
 Start = start
+
+function playdate.gameWillResume()
+	setupDirty = true
+	Board.invalidatePanel()
+end
 
 function playdate.update()
 	Autopilot.tick()

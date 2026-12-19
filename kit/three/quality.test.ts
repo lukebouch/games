@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Quality, type Lighting } from './quality.ts';
+import { Quality, drawing, type Lighting } from './quality.ts';
 
 function run(q: Quality, fps: number, seconds: number, setting: Lighting = 'Auto', saver = false) {
   for (let i = 0; i < fps * seconds; i++) q.frame(1 / fps, setting, saver, 2);
@@ -61,4 +61,13 @@ test('Auto can start higher, and the sharpest can be sharper', () => {
   assert.equal(q.level, 'Low');
   run(q, 30, 3, 'Auto', true);
   assert.equal(q.ratio, 1);
+});
+
+test('frame rates name a game\'s tier above High, unless the battery saver drops it', () => {
+  const q = new Quality();
+  q.above = 'Ultra';
+  run(q, 60, 1, 'High');
+  assert.equal(drawing()?.level, 'Ultra');
+  run(q, 60, 1, 'High', true);
+  assert.equal(drawing()?.level, 'Low');
 });

@@ -588,6 +588,7 @@ export class Field {
   render(dt: number, showHands: boolean, width: number, height: number, coasterTime = 0) {
     if (this.lost || !this.world || !width || !height) return;
     const q = this.quality, saver = saving();
+    q.above = this.lighting === 'Ultra' ? 'Ultra' : undefined;
     q.frame(dt, this.lighting === 'Ultra' ? 'High' : this.lighting, saver, devicePixelRatio || 1);
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
     const level = q.level, low = level === 'Low' || saver;

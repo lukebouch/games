@@ -8,7 +8,9 @@ export type Lighting = typeof LIGHTING[number];
 let last: { q: Quality; at: number } | undefined;
 /** How the 3D game showing now is drawing, or nothing if none has drawn in the last second. */
 export function drawing(now = performance.now()) {
-  return last && now - last.at < 1000 ? { level: last.q.level, ratio: Math.round(last.q.ratio * 100) / 100 } : undefined;
+  if (!last || now - last.at >= 1000) return undefined;
+  const { level, above, ratio } = last.q;
+  return { level: level === 'High' && above || level, ratio: Math.round(ratio * 100) / 100 };
 }
 
 /** Use whole windows of frame times, so one missed frame doesn't change the lighting.
@@ -17,6 +19,8 @@ export function drawing(now = performance.now()) {
 export type Level = Exclude<Lighting, 'Auto'>;
 export class Quality {
   level: Level = 'Medium';
+  /** A game's own tier above High, drawn on High's settings, which the frame rates sent name instead of High. */
+  above?: 'Ultra';
   ratio = 1;
   /** Where Auto starts, before any frames are timed. */
   start: Level;

@@ -49,7 +49,8 @@ test('FPS reports require bounded whole frame rates', () => {
 test('FPS reports may say how a 3D game was drawing', () => {
   const report = { t: 'fps', match: 1, min: 15, avg: 45, max: 60, level: 'High', ratio: 1.5 };
   assert.deepEqual(say(report), report);
-  for (const bad of [{ level: 'Ultra' }, { ratio: 0 }, { ratio: '1' }]) assert.equal(say({ ...report, ...bad }), null, JSON.stringify(bad));
+  assert.deepEqual(say({ ...report, level: 'Ultra' }), { ...report, level: 'Ultra' });
+  for (const bad of [{ level: 'Auto' }, { ratio: 0 }, { ratio: '1' }]) assert.equal(say({ ...report, ...bad }), null, JSON.stringify(bad));
 });
 
 test('devices are read, and kept short', () => {

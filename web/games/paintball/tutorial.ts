@@ -370,7 +370,7 @@ export function tutorial(all: Settings): Tutorial {
     tips: ['Jump in an elevator to go up. Crouch to go down.'],
   };
   const modes: Step[] = [
-    team ? { title: 'Red against blue', text: `Everyone is split into two even teams. Red wears a **square** and blue wears **two bars**. You can see these on vests, caps and flags. Your paint can’t hurt your own team.`, picture: teams }
+    team ? { title: 'Red against blue', text: `Everyone is split into two even teams. Red wears a **square** and blue wears **two bars**. You can see these on vests, caps and flags. Your paint goes straight through your own team.`, picture: teams }
       : { title: 'Everyone for themselves', text: 'You wear your own colour. Your paint is that colour too.', picture: everyone },
     ...(s.fill ? [{ title: 'Robots', text: `Robots fill the empty places, so you can play alone or with a few friends. They are ${['slow and clumsy', 'fairly good', 'very good'][s.skill]}, and can only see and hear what a player could. When someone joins and there is no room, a robot leaves to make space.`, picture: everyone }] : [{ title: 'Practice', text: 'If you play alone with no robots, nobody is against you. You can look around the field and shoot at things until time runs out.', picture: walk }]),
     ...(hills ? [{ title: 'Hold the hill', text: `Stand inside the yellow outline by the flag. For each second that ${side} hold it alone, ${side} get a point. If anyone else is inside it too, nobody scores. The marker on your screen shows the way to the hill. It also shows who holds it.`, picture: hill(team) }] : []),

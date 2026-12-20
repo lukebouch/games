@@ -16,7 +16,7 @@ import { TICK } from '../../shared/protocol.ts';
 import type { Player } from './match.ts';
 import { angle as spin, clamp } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { across, edge, inTheWay, plain, type Spot, toward, visible } from './sight.ts';
+import { across, edge, plain, type Spot, toward, visible } from './sight.ts';
 import type { Crew } from './crew.ts';
 
 export { SKILLS };
@@ -385,7 +385,7 @@ export class Robot {
     } else f?.stop();
     let buttons = p.marker.ammo === 0 && !p.marker.reload ? K.RELOAD : 0;
     const on = Math.abs(spin(ty - h.yaw)) < Math.max(0.01, Math.atan2(0.3, d)) && Math.abs(tp - h.pitch) < Math.max(0.015, Math.atan2(0.4, d));
-    if (on && !p.marker.reload && !this.swap && p.marker.ammo > 0 && b.ground && !inTheWay(this.c.mates(p), p, { body: { x: s.x, y: s.y - 0.4, z: s.z } })) buttons |= K.FIRE;
+    if (on && !p.marker.reload && !this.swap && p.marker.ammo > 0 && b.ground) buttons |= K.FIRE;
     return { ...K.IDLE, b: buttons | (this.temper.patient > 0.5 ? K.CROUCH : 0) };
   }
   private engage(p: Player, o: Player) {
@@ -583,10 +583,7 @@ export class Robot {
     // Someone just behind something, or a fight that drags on, at a good distance for it: a grenade.
     if ((m.ticks + this.id * 5) % LOOK === 0 && p.grenades && !this.duck && (this.gone || this.seen > G.ticks(2)) && d > G.BLAST + 2 && d < LOB && this.chance(0.1 + 0.4 * t.grenades) && this.toss(p, o)) return K.IDLE;
     // About to shoot from afar, the steady stop (and the Sniper always does), crouch if they like, and look down the gun; the rest shoot on the move and miss more.
-    // A teammate in the way, they don't shoot but step aside to get a clear line.
-    const mate = m.teams ? inTheWay(c.mates(p), p, foe) : undefined;
-    if (mate) { const want = across(b, h.yaw, mate.body) > 0 ? -1 : 1; if (Math.sign(this.side) !== want) { this.side = want; this.seg = G.ticks(0.4); } }
-    const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && !mate && !short && this.rest < G.ticks(0.3) && this.plant;
+    const can = this.seen > this.react && !this.hesitate && !p.marker.reload && !foe.shield && !this.swap, aiming = can && !short && this.rest < G.ticks(0.3) && this.plant;
     const k = this.footwork(p, foe, d, sn, aiming), follow = (person ? tracked * tracked : tracked) * (0.7 + 0.3 * t.steady);
     const miss = this.warn ? Math.atan2(this.wide, Math.max(1, d)) : 0;
     h.move(ty + miss + h.ex, tp + h.ey, this.tvy * follow, this.tvp * follow);
@@ -601,7 +598,7 @@ export class Robot {
         // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
         const ready = settled && landed && (!sn || tracked > 0.2);
-        if (ready && !mate && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
+        if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
           if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
           if (!p.marker.cool && this.warn) this.warn--;

@@ -472,8 +472,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private fly() {
     const still: Flying[] = [];
     for (const b of this.balls) {
-      // A trail is only of this life, so there is nowhere earlier to be hit.
-      const targets = this.players.filter(p => p.alive && p.id !== b.view.by).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
+      // A trail is only of this life, so there is nowhere earlier to be hit. On teams, paint goes through its own side, so no teammate soaks up a shot.
+      const targets = this.players.filter(p => p.alive && p.id !== b.view.by && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
       const ox = b.x, oy = b.y, oz = b.z, hit = P.stepBall(this.world, b, targets);
       // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
       if (this.sentries.length) {

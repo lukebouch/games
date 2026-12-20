@@ -542,10 +542,11 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     impact(b.b || b.seq * 7 + 3, b.prediction, [hit.nx, hit.ny, hit.nz], b.c, restored);
   }
   const marks: P.Target[] = [];
-  /** Where others are drawn. Only to guess whether our own ball hit the wall behind them. */
+  /** Where others are drawn. Only to guess whether our own ball hit the wall behind them. On teams, our paint goes through our own side. */
   function targets() {
     marks.length = 0;
-    for (const p of snap!.players) { const b = bodies.get(p.id); if (p.id !== myId && p.f & K.ALIVE && b?.shown) marks.push(P.targetOf(p.id, { x: b.x, y: b.y, z: b.z, crouch: !!(p.f & K.CROUCHED) })); }
+    const side = teams() ? player(myId)?.team ?? G.SOLO : G.SOLO;
+    for (const p of snap!.players) { const b = bodies.get(p.id); if (p.id !== myId && p.f & K.ALIVE && b?.shown && !(side >= 0 && p.team === side)) marks.push(P.targetOf(p.id, { x: b.x, y: b.y, z: b.z, crouch: !!(p.f & K.CROUCHED) })); }
     return marks;
   }
   const spray = new Spray(field, cam, () => world!, sound);

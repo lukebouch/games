@@ -82,7 +82,7 @@ export const outfitOf = (rank: number) => Math.min(Math.max(rank, 1), OUTFIT_NAM
 
 /** Player ticks are TICK (1/60 s). Countdowns kept in ticks end at 0. */
 export const ticks = (seconds: number) => Math.round(seconds / TICK);
-/** Seconds out after a splat. Paint never hurts the splatter's own team. */
+/** Seconds out after a splat. Paint goes through the splatter's own team. */
 export const RESPAWN = 5;
 export const COUNTDOWN = 3, SHIELD = 2, OVER = 6;
 /** Without teams they come in out in the open, so the shield lasts longer. */

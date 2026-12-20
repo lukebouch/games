@@ -16,15 +16,6 @@ export const plain = (m: PaintballMatch, p: Player, o: Player) => !baseAt(m.worl
 export const toward = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
 /** How far to the right of someone facing `yaw` a spot is. */
 export const across = (b: Spot, yaw: number, s: Spot) => (s.x - b.x) * Math.cos(yaw) - (s.z - b.z) * Math.sin(yaw);
-/** A teammate standing in the way of paint from `p` to `o`, if any: between them, near the line, and as high as it passes. */
-export function inTheWay(mates: Player[], p: Player, o: { body: Spot }): Player | undefined {
-  const b = p.body, q = o.body, dx = q.x - b.x, dz = q.z - b.z, l = Math.hypot(dx, dz), eye = eyeOf(b);
-  if (l < 0.1) return undefined;
-  return mates.find(m => {
-    const u = m.body, k = ((u.x - b.x) * dx + (u.z - b.z) * dz) / (l * l), y = eye + (q.y + 1 - eye) * k;
-    return k > 0 && k < 1 && Math.abs((u.x - b.x) * dz - (u.z - b.z) * dx) / l < 0.8 && y > u.y - 0.2 && y < u.y + 2;
-  });
-}
 /** Looks out from an eye either side of `way` for the nearest corner ahead: something close on one side and open ground just past it. Which way to look to see round it, or null. */
 export function edge(w: World, x: number, y: number, z: number, way: number): number | null {
   const offs = [-0.8, -0.55, -0.3, 0, 0.3, 0.55, 0.8], far = offs.map(o => { const a = way + o, hit = cast(w, x, y, z, -Math.sin(a), 0, -Math.cos(a), 20); return hit ? hit.dist : 20; });

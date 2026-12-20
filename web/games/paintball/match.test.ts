@@ -210,13 +210,14 @@ test('a shield stops paint', () => {
   assert.deepEqual(e.safe, 1);
 });
 
-test('paint never splats your own team, nor earns points', () => {
-  const { m, splat } = setup(4), [a, b] = ids(m, 0);
-  splat(a, b);
+test('paint goes through your own team, to splat whoever is behind them', () => {
+  const { m, put, go } = setup(4), [a, b] = ids(m, 0), [c] = ids(m, 1);
+  put(a, 10, 0); put(b, 13, 0); put(c, 16, 0);
+  m.view(); go({ [a]: { b: K.FIRE, yaw: -Math.PI / 2 } }); go({}, 12);
   assert.ok(m.find(b)!.alive);
-  const hit = m.view().events.find(e => e.e === 'hit') as K.GameEvent & { e: 'hit' };
-  assert.equal(hit.safe, 1);
-  assert.deepEqual([m.tally, m.find(a)!.splats, m.find(b)!.outs], [[0, 0], 0, 0]);
+  assert.ok(!m.find(c)!.alive);
+  assert.deepEqual(m.view().events.filter(e => e.e === 'hit').map(e => (e as K.GameEvent & { e: 'hit' }).on), [c]);
+  assert.deepEqual([m.tally, m.find(a)!.splats, m.find(b)!.outs], [[1, 0], 1, 0]);
 });
 
 test('hoppers empty and refill, and a held trigger through silence fires nothing', () => {

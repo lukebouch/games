@@ -41,6 +41,8 @@ export type State = {
   /** Where that is from the middle, in pixels, or null if it can't be seen. */
   aim: { x: number; y: number } | null;
   gun: G.Gun; item: G.Item; scoped: boolean;
+  /** The scope is the Rifle's, which shows more around it. */
+  wide: boolean;
   /** Looking through the binoculars. */
   thermal: boolean;
   /** How warm it is just past each side of the binoculars' view, left then right, from 0 to 1. */
@@ -268,7 +270,7 @@ export class Hud {
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
     show(this.ammo, mine);
-    show(this.scope, mine && s.scoped); this.root.classList.toggle('scoped', mine && s.scoped);
+    show(this.scope, mine && s.scoped); this.scope.classList.toggle('wide', s.wide); this.root.classList.toggle('scoped', mine && s.scoped);
     this.root.classList.toggle('cam', s.cam);
     const me = v.players.find(p => p.id === s.myId);
     if (mine) {

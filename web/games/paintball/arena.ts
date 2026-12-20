@@ -963,7 +963,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const b of balls) {
       if (b.spent) continue;
       // Anchor once to the rendered eye and gun, then let the ball follow its simulated path.
-      if (!b.age && b.mine && !b.b && ahead.me && !outside() && !scoped() && !peers()) {
+      if (!b.age && b.mine && !b.b && ahead.me && !outside() && !throughScope() && !peers()) {
         const tip = muzzle(r, hold, b.gun, input.yaw, input.pitch, field.cam.fov);
         b.dx = eye.x + tip[9] - b.px; b.dy = eye.y + tip[10] - b.py; b.dz = eye.z + tip[11] - b.pz;
       }
@@ -1028,7 +1028,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
-    if (!scoped() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
+    if (!throughScope() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
   }
   const sentryLights = new Map<number, Float32Array>();
   const flagLights = [new Float32Array([0, 0, 0, 1]), new Float32Array([0, 0, 0, 1])];
@@ -1066,6 +1066,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     t.light = AIR;
   }
   const scoped = () => ahead.me?.gun === G.SNIPER && input.item === G.SNIPER && zoom > 0.6;
+  /** Looking through the Rifle's scope, which is wider and doesn't see in the dark. */
+  const rifleScoped = () => ahead.me?.gun === G.RIFLE && input.item === G.RIFLE && zoom > 0.6;
+  /** Looking through either scope, so the gun and hands are out of the way. */
+  const throughScope = () => scoped() || rifleScoped();
   /** Looking through the binoculars. */
   const peers = () => !!ahead.me && !spectating && input.item === G.THERMAL && zoom > 0.6;
   /** Your lights that are on. */
@@ -1200,7 +1204,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
-    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && scoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

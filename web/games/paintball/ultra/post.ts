@@ -27,6 +27,8 @@ const glowing = uniform(.29);
 const threshold = uniform(1.05);
 const focus = uniform(0);
 const turn = uniform(new Vector2());
+/** Ultra's anti-aliasing already softens the frame, so its turn blur reaches further than High's (motion-blur.ts `TurnBlur`), over more taps each way to stay smooth. */
+const REACH = 2.5, TAPS = 6;
 const frameNo = uniform(0);
 
 /** The old composite's reduced resolution: at most half, and about 448 pixels across. */
@@ -226,10 +228,10 @@ export function chain(d: Drawn): V4 {
     const col = frame.sample(uv).rgb.add(d.overlay.sample(uv).rgb).toVar();
     If(turn.length().greaterThan(.0002), () => {
       // A quick turn: blur along it, keeping the sight line clear (motion-blur.ts `TurnBlur`).
-      const step = turn.mul(smoothstep(.12, .53, uv.sub(.5).length())).div(3);
-      const sum = col.mul(4).toVar();
-      for (let i = 1; i <= 3; i++) sum.addAssign(frame.sample(uv.add(step.mul(i))).rgb.add(frame.sample(uv.sub(step.mul(i))).rgb).mul(4 - i));
-      col.assign(sum.div(16));
+      const step = turn.mul(smoothstep(.12, .53, uv.sub(.5).length())).div(TAPS);
+      const sum = col.mul(TAPS + 1).toVar();
+      for (let i = 1; i <= TAPS; i++) sum.addAssign(frame.sample(uv.add(step.mul(i))).rgb.add(frame.sample(uv.sub(step.mul(i))).rgb).mul(TAPS + 1 - i));
+      col.assign(sum.div((TAPS + 1) ** 2));
     }).ElseIf(focus.greaterThan(0), () => {
       // A shallow miniature lens only for the establishing shot.
       const z = viewZ(uv);
@@ -264,5 +266,5 @@ export function update(f: Frame) {
   focus.value = f.focus;
   frameNo.value = f.calm ? 0 : (frameNo.value + 1) % 64;
   const w = f.cam.aspect;
-  if (f.calm) turn.value.set(0, 0); else turn.value.set(turning.x / w, turning.y);
+  if (f.calm) turn.value.set(0, 0); else turn.value.set(turning.x / w, turning.y).multiplyScalar(REACH);
 }

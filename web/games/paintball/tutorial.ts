@@ -331,7 +331,7 @@ const heat = pic(5.4, 2.4, (k, t) => {
   k.key('4', 120, 490, t > 0.15 && t < 0.4); k.key('F', 200, 490, t > 0.9 && t < 1.15 || t > 4.4 && t < 4.65);
 });
 
-/** Splat whoever has your flag, then touch it to send it home. */
+/** Splat whoever has your flag, then stand over it until it goes home. */
 const flagBack = pic(6, 1.2, (k, t) => {
   const hit = 1.3, hx = -1.4 + hit * 1.2, x = Math.min(hx, -1.4 + t * 1.2), walk = ramp(t, 1.9, 3.4), home = walk >= 1, bx = lerp(-3.8, hx - 0.6, ease(walk));
   field(k, s => {
@@ -347,7 +347,7 @@ const flagBack = pic(6, 1.2, (k, t) => {
     shot(s, t, hit - 0.35, [-3.5, 1.4, 0.8], [hx, 1.2, 0.1], BLUE, 0.35);
     s.paint();
   });
-  k.tag(home ? 'Home again' : t > hit ? 'Touch it to send it home' : 'Splat whoever has your flag', 500, 505, { size: 5, color: C.navy, ink: '#fff' });
+  k.tag(home ? 'Home again' : t > hit ? 'Guard it until it goes home' : 'Splat whoever has your flag', 500, 505, { size: 5, color: C.navy, ink: '#fff' });
 });
 
 export function tutorial(all: Settings): Tutorial {
@@ -376,7 +376,7 @@ export function tutorial(all: Settings): Tutorial {
     ...(hills ? [{ title: 'Hold the hill', text: `Stand inside the yellow outline by the flag. For each second that ${side} hold it alone, ${side} get a point. If anyone else is inside it too, nobody scores. The marker on your screen shows the way to the hill. It also shows who holds it.`, picture: hill(team) }] : []),
     ...(flag ? [
       { title: 'Capture their flag', text: 'Walk into the other team’s flag to take it. Then carry it to your own stand. The capture only counts while **your own flag is there**. When you take a flag, your protection ends. You can’t carry the flag into your base. It drops at the door.', picture: flags },
-      { title: 'Win yours back', text: `If you splat the player who has your flag, they drop it. Touch your flag to send it home. Do this before the other team picks it up again. If nobody touches it, it goes home after **${G.FLAG_HOME / 60} seconds**. Markers on everyone’s screen show where both flags are.`, picture: flagBack },
+      { title: 'Win yours back', text: `If you splat the player who has your flag, they drop it. It lies there for **${G.FLAG_HOME / 60} seconds**, then goes home. Until then the other team can pick it up again, so stand guard over it. Markers on everyone’s screen show where both flags are.`, picture: flagBack },
       { title: 'Drop your gun', text: `Press [G] to put your gun down, Left on a controller or Drop on a touch screen. Without it you run **twice as fast**, but you can’t fire. It stays where you left it until you are splatted. Stand by it and press [G] again to pick it back up, or go back to your base for a new one.`, picture: flags },
     ] : []),
     ...(elim ? [{ title: 'Stay inside the ring', text: `A pink wall rings the field. Near the end of the match it starts to close in, at a slow walk, until there is nothing left of it. Its middle is somewhere different each match. The map shows where it is. If you are outside it for **${G.RING_OUT / 60} seconds**, you are out. Step back in to start the count again.`, picture: ring }] : []),

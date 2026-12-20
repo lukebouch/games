@@ -349,11 +349,11 @@ export class Hud {
     if (!v.flags) return '';
     const name = (t: number) => (spectating || !me ? `the ${G.TEAM_NAMES[t]} flag` : t === me.team ? 'your flag' : 'their flag');
     const t = me?.team === G.BLUE ? 1 : 0, own = v.flags[t], theirs = v.flags[1 - t];
-    if (!spectating && theirs.by === myId) return own.state === 'home' ? 'Take their flag to your stand' : own.state === 'dropped' ? 'Return your flag so you can score' : 'You can’t score while they have your flag';
+    if (!spectating && theirs.by === myId) return own.state === 'home' ? 'Take their flag to your stand' : own.state === 'dropped' ? `Your flag goes home in ${Math.ceil(own.left ?? 0)} s, then you can score` : 'You can’t score while they have your flag';
     for (const i of [t, 1 - t]) {
       const f = v.flags[i], n = name(i);
       if (f.state === 'carried') return `${this.name(f.by!)} has ${n}`;
-      if (f.state === 'dropped') return `${n[0].toUpperCase()}${n.slice(1)} is on the ground`;
+      if (f.state === 'dropped') return `${n[0].toUpperCase()}${n.slice(1)} is on the ground, home in ${Math.ceil(f.left ?? 0)} s`;
     }
     return '';
   }

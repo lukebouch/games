@@ -1,4 +1,5 @@
 // Capture the Flag. Each side's flag starts on its stand. Touch the other side's to carry it off, and bring it to your own stand, with your own flag on it, to score.
+// A dropped flag lies where it fell until it goes home by itself: its own side can't send it back sooner, only stand over it.
 import * as G from './rules.ts';
 import { baseAt, cast, type World } from './world.ts';
 import type { FlagDid, FlagState } from './protocol.ts';
@@ -48,7 +49,6 @@ export class Flags {
       if (!p.alive || p.away || p.team < 0) continue;
       if (safe(p)) { this.drop(p); continue; }
       const own = this.list[p.team], theirs = this.list[1 - p.team];
-      if (own.state === 'dropped' && touches(p.body, own)) this.home(own, p.id, 'home');
       if (theirs.state !== 'carried' && touches(p.body, theirs)) { theirs.state = 'carried'; theirs.by = p.id; p.shield = 0; this.say({ of: theirs.team, by: p.id, did: 'take' }); }
       if (theirs.by !== p.id) continue;
       theirs.x = p.body.x; theirs.y = p.body.y; theirs.z = p.body.z;

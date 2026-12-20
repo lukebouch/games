@@ -492,7 +492,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'flag': {
         if (replaying()) break;
         const m = me0(v), ours = m?.team === e.of, good = e.did === 'home' ? ours : e.did === 'drop' ? ours : !ours, name = `${G.TEAM_NAMES[e.of]} flag`, who = e.by === myId ? 'You' : hud.name(e.by);
-        hud.say(e.did === 'home' ? e.by ? `${who} returned the ${name}` : `The ${name} is back home` : e.did === 'take' ? `${who} took the ${name}` : e.did === 'drop' ? `${who} dropped the ${name}` : `${who} captured the ${name}!`, now);
+        hud.say(e.did === 'home' ? `The ${name} is back home` : e.did === 'take' ? `${who} took the ${name}` : e.did === 'drop' ? `${who} dropped the ${name}` : `${who} captured the ${name}!`, now);
         tell(e.did === 'score' && good ? S.earn : S.hill(!m || good));
         if (e.did === 'take') { watched = e.by; focusAt = now; }
         break;

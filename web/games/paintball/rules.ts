@@ -155,7 +155,7 @@ export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
-export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100, back: 10 } as const;
+export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100 } as const;
 /** The points each rank starts at, from rank 1. Each costs more than the last. */
 export const RANKS = [0, 100, 300, 600];
 /** What reaching each rank from 2 brings, for the rest of the match. None of it is to the gun. */
@@ -202,8 +202,8 @@ export const NOBODY = 2;
 /** The longest a match goes on past its clock while its outcome is still in play (match.ts `open`), in seconds. Nobody splatted in it comes back. */
 export const OVERTIME = 60;
 
-/** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
-export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);
+/** How near a flag is touched, in metres, and how long a dropped one lies before it goes home. Only time sends it home, so a raid cut short leaves it out for the next. */
+export const FLAG_REACH = 1.2, FLAG_HOME = ticks(10);
 /** In Capture the Flag a gun may be put down, where it lies until its owner picks it up again within GUN_REACH metres, gets a new one in their own base, or is out. Without one they run BARE_PACE times as fast, whatever the gun. */
 export const BARE_PACE = 2, GUN_REACH = 1.5;
 

@@ -144,7 +144,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.teams = G.isTeams(this.settings.mode);
     this.onHill = G.isHill(this.settings.mode);
     this.night = G.isNight(this.settings);
-    this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => { this.say({ e: 'flag', ...h }); if (h.did === 'home' && h.by) this.earn(this.find(h.by), G.POINTS.back); }) : null;
+    this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
     this.seats = new Seats(ctx, make);
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);

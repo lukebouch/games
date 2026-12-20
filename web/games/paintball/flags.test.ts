@@ -26,13 +26,10 @@ function setup(n = 2, change: Partial<G.Settings> = {}, w: World = yard(), seed 
   return { ...t, m, go, put, side, did, red, blue, rf, bf, splat: (a: { id: number }, b: { id: number }) => { const p = m.find(a.id)!, q = m.find(b.id)!; put(p, q.body.x - 3, q.body.z); t.input(p.id, { a: 'run', k: [K.pack(p.inbox.ack + 1, K.tidy({ ...K.IDLE, b: K.FIRE, yaw: -Math.PI / 2 }))] }); go(14); assert.ok(!q.alive); } };
 }
 
-test('bringing their flag home and returning your own earn match points', () => {
-  const { put, red, rf } = setup();
+test('bringing their flag home earns match points', () => {
+  const { put, red } = setup();
   put(red, 10, 15); put(red, -10, -15);
   assert.equal(red.points, G.POINTS.cap);
-  Object.assign(rf, { state: 'dropped', left: 600, x: 0, z: 0 });
-  put(red, 0, 0);
-  assert.equal(red.points, G.POINTS.cap + G.POINTS.back);
 });
 
 test('a flag taken to your own stand scores, and goes back to its own', () => {
@@ -50,16 +47,19 @@ test('a flag taken to your own stand scores, and goes back to its own', () => {
 });
 
 test('it does not count while your own flag is away', () => {
-  const { m, put, red, blue } = setup();
+  const { m, go, put, red, blue } = setup();
   put(red, 10, 15); put(blue, -10, -15);
   put(red, -10, -15); put(blue, 10, 15);
   assert.deepEqual(m.tally, [0, 0]);
   put(blue, 0, 10); m.flags!.drop(blue); put(blue, 0, 0);
-  put(red, 0, 10); assert.equal(m.flags!.list[0].state, 'home');
+  // Touching it doesn't send it home: only time does.
+  put(red, 0, 10); assert.equal(m.flags!.list[0].state, 'dropped');
+  put(red, -10, -15); assert.deepEqual(m.tally, [0, 0]);
+  put(red, -10, -5); go(G.FLAG_HOME); assert.equal(m.flags!.list[0].state, 'home');
   put(red, -10, -15); assert.deepEqual(m.tally, [1, 0]);
 });
 
-test('a splatted carrier drops it, and either side may touch it there', () => {
+test('a splatted carrier drops it, the other side may take it up again, and its own side can only wait', () => {
   const { go, put, did, side, red, blue, bf, splat, m } = setup(4), mate = side(0, 1);
   put(red, 10, 15); put(red, 0, 5); did();
   splat(blue, red);
@@ -68,7 +68,7 @@ test('a splatted carrier drops it, and either side may touch it there', () => {
   assert.ok(m.view().flags![1].left! < 20 && m.tally[1] === 0);
   put(mate, 0, 5.5); assert.equal(bf.by, mate.id);
   m.flags!.drop(mate); put(mate, -20, 0);
-  put(blue, 0, 5); assert.deepEqual([bf.state, bf.x], ['home', 10]);
+  put(blue, 0, 5); assert.deepEqual([bf.state, bf.x], ['dropped', 0]);
   go(); assert.equal(blue.caps, 0);
 });
 

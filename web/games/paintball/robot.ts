@@ -909,7 +909,7 @@ export class Robot {
   }
   private whither(p: Player): number {
     const { c } = this, m = c.m;
-    if (this.errand) { this.loiter = this.errand.what === 'wait' ? G.ticks(1) : 0; return c.node(this.errand.to); }
+    if (this.errand) { this.loiter = this.errand.what === 'wait' || this.errand.what === 'cover' ? G.ticks(1) : 0; return c.node(this.errand.to); }
     if (this.rumour) return c.node(this.rumour);
     let pl = this.plan;
     // A sentry earned is worth a rethink, but not every moment when there is nowhere it is allowed. On the hill modes that is somewhere looking onto the hill (think()), and otherwise somewhere it watches the way the other side comes.
@@ -1019,8 +1019,9 @@ export class Robot {
     // After whoever has their flag go those nearest them, most of the side but not all, so that their own raid goes on.
     const hunters = c.mates(p).filter(o => isRobot(o.id) && c.robot(o).role?.kind !== 'lead'), nearer = hunters.filter(o => Math.hypot(o.body.x - own.x, o.body.z - own.z) < far(own)).length;
     const hunt = far(own) < 25 || nearer < Math.ceil((hunters.length + 1) * CHASE);
-    if (theirs.by === p.id) this.errand = own.state === 'dropped' ? go('fetch', own) : own.state === 'home' ? go('home', fl.stands[p.team]) : go('wait', fl.stands[p.team]);
-    else if (own.state === 'dropped' && (far(own) < 30 || near(own))) this.errand = go('fetch', own);
+    if (theirs.by === p.id) this.errand = own.state === 'home' ? go('home', fl.stands[p.team]) : go('wait', fl.stands[p.team]);
+    // Their own flag dropped, the nearest stand over it until it goes home, so the other side can't pick it up again.
+    else if (own.state === 'dropped' && (far(own) < 30 || near(own))) this.errand = go('cover', own);
     else if (own.state === 'carried' && !busy && hunt) this.errand = go('chase', this.cut(p, own, fl.stands[1 - p.team]));
     else if (theirs.state === 'dropped' && (far(theirs) < 15 || near(theirs))) this.errand = go('grab', theirs);
     else if (theirs.state === 'home' && (r?.kind === 'lead' && far(theirs) < 30 || (this.plan?.kind === 'raid' || r?.kind === 'escort') && far(theirs) < 12)) this.errand = go('grab', theirs);

@@ -170,6 +170,9 @@ test('a rocket comes down over a wall on whoever it was aimed at, splats those n
   assert.deepEqual([m.balls.length, p.marker.ammo], [1, G.GUNS[G.RPG].hopper - 1]);
   for (let i = 0; i < G.GUNS[G.RPG].life && m.balls.length; i++) go();
   assert.deepEqual([m.balls.length, m.find(1)!.alive, m.find(2)!.alive, m.find(3)!.alive, m.find(4)!.alive], [0, true, false, false, true]);
+  // About half the paint goes up into the sky; the rest lands.
+  const marks = m.view().events.filter(e => e.e === 'paint' && e.quiet).length;
+  assert.ok(marks >= G.ROCKET_MARKS / 3 && marks <= G.ROCKET_MARKS, `${marks} marks`);
 });
 
 test('a rocket at its owner\'s feet does them no harm', () => {

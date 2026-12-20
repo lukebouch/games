@@ -446,7 +446,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private burst(p: Player, n: { x: number; y: number; z: number }, reach: number, rewind: number, spared?: number, rocket = false) {
     const at: K.Vec = [K.mm(n.x), K.mm(n.y), K.mm(n.z)];
     this.say({ e: 'boom', by: p.id, at, ...(rocket ? { rocket: 1 as const } : {}) });
-    for (const h of Gear.sprayed(this.world, n, reach)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
+    for (const h of Gear.sprayed(this.world, n, reach, rocket ? G.ROCKET_MARKS : undefined)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
     // Grenades are drawn as far behind as everyone else, so lag makes no difference, and a rocket goes off on them as whoever fired it saw them.
     for (const o of this.players) {
       const s = ago(o.trail, rewind);

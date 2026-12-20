@@ -37,10 +37,10 @@ export function blasts(w: World, n: { x: number; y: number; z: number }, p: P.Ta
   const h = P.heightOf(p), y = clamp(n.y, p.y, p.y + h), d = Math.hypot(p.x - n.x, y - n.y, p.z - n.z);
   return d < reach && [0.3, 0.9].some(k => sees(w, n.x, n.y + 0.1, n.z, p.x, p.y + h * k, p.z));
 }
-/** Where a blast of `reach` metres leaves paint. */
-export function* sprayed(w: World, n: { x: number; y: number; z: number }, reach = G.BLAST) {
-  for (let i = 0; i < 14; i++) {
-    const up = 1 - (i + 0.5) / 7, r = Math.sqrt(1 - up * up), a = i * 2.4, hit = cast(w, n.x, n.y + 0.1, n.z, Math.cos(a) * r, up, Math.sin(a) * r, reach);
+/** Where a blast of `reach` metres leaves paint, flung `marks` ways spread evenly all round. */
+export function* sprayed(w: World, n: { x: number; y: number; z: number }, reach = G.BLAST, marks = 14) {
+  for (let i = 0; i < marks; i++) {
+    const up = 1 - (i + 0.5) * 2 / marks, r = Math.sqrt(1 - up * up), a = i * 2.4, hit = cast(w, n.x, n.y + 0.1, n.z, Math.cos(a) * r, up, Math.sin(a) * r, reach);
     if (hit) yield hit;
   }
 }

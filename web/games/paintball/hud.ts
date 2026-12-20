@@ -88,7 +88,7 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   marker(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
   s.paint();
 }
-export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;
+export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
 /** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
 const STATS = (() => {
   const of: [string, (g: (typeof G.GUNS)[number], i: number) => number][] = [['Range', (_, i) => G.reachOf(i as G.Gun)], ['Rate', g => 1 / g.fire], ['Hopper', g => g.hopper], ['Move', g => g.pace]];
@@ -197,7 +197,7 @@ export class Hud {
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
-    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, 'Click one or press 1 to 4 · Space keeps it'), h(Guns, { on, c, choose, keys })]);
+    this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, `Click one or press 1 to ${G.GUNS.length} · Space keeps it`), h(Guns, { on, c, choose, keys })]);
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));

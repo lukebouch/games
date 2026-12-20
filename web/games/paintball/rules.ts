@@ -133,22 +133,28 @@ export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.1
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
+/**
+ * The RPG is fired from the map: its rocket is lobbed high to come down on a spot chosen there, at most ROCKET_REACH metres off on the level,
+ * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired straight at anyone.
+ */
+export const ROCKET_SPEED = 28, ROCKET_REACH = 60, ROCKET_PITCH = 0.6;
 /** One of these is chosen for each life. `zoom` is how many times nearer it brings things, and steadies the aim a little. `tight` scales how far its balls stray, `pace` how fast whoever carries it runs, `sway` how much of the extra stray from moving or being in the air it keeps, `shake` how hard firing it jolts the view, in radians, and `rise` how far each shot lifts the aim, in radians. `settle` is how much of that lift the aim falls back by, and `recover` how quickly, a second. */
 export const GUNS = [
   { name: 'Rifle', lift: 1, hopper: HOPPER, fire: FIRE_TICKS, reload: RELOAD_TICKS, speed: BALL_SPEED * 1.25, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 2.2, tight: 0.525, pace: 1, sway: 1, shake: 0.006, rise: 0.006, settle: 0.8, recover: 9 },
   { name: 'Sniper', lift: 2.2, hopper: 5, fire: ticks(1.25), reload: ticks(4), speed: 165, gravity: 2, life: ticks(2.5), zoom: 5.2, tight: 1, pace: 1, sway: 1, shake: 0.02, rise: 0.055, settle: 0.9, recover: 3.5 },
   { name: 'Pistol', lift: 1, hopper: 15, fire: 9, reload: ticks(0.8), speed: 48, gravity: 8, life: ticks(0.75), zoom: 1.2, tight: 1, pace: 1.68, sway: 0.15, shake: 0.003, rise: 0.028, settle: 0.55, recover: 11 },
   { name: 'Machine Gun', lift: 1, hopper: 85, fire: 4, reload: ticks(3), speed: BALL_SPEED, gravity: BALL_GRAVITY, life: BALL_TICKS, zoom: 1.3, tight: 0.85, pace: 0.6, sway: 1, shake: 0.004, rise: 0.005, settle: 0.5, recover: 6 },
+  { name: 'RPG', lift: 3, hopper: 1, fire: ticks(0.9), reload: ticks(3.2), speed: ROCKET_SPEED, gravity: ROCKET_SPEED ** 2 / ROCKET_REACH, life: ticks(6), zoom: 1, tight: 0.3, pace: 0.8, sway: 1, shake: 0.03, rise: 0, settle: 0, recover: 4 },
 ] as const;
-export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3;
-export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE;
+export const RIFLE = 0, SNIPER = 1, PISTOL = 2, MACHINE = 3, RPG = 4;
+export type Gun = typeof RIFLE | typeof SNIPER | typeof PISTOL | typeof MACHINE | typeof RPG;
 /** How far a gun's balls carry, in metres, before they are gone. */
-export const reachOf = (g: Gun) => GUNS[g].speed * GUNS[g].life * TICK;
+export const reachOf = (g: Gun) => g === RPG ? ROCKET_REACH : GUNS[g].speed * GUNS[g].life * TICK;
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
-export const GRENADE = 4, SENTRY = 5, THERMAL = 6;
+export const GRENADE = 5, SENTRY = 6, THERMAL = 7;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
-export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'Grenade', 'Sentry', 'Thermal'] as const;
+export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
 /** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
@@ -174,6 +180,8 @@ export const rankOf = (points: number) => RANKS.filter(n => points >= n).length;
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);
 export const TOSS = 17, NADE_GRAVITY = 16, FUSE = ticks(1.6), BLAST = 12;
+/** The RPG's rocket bursts where it lands, on whoever it meets, or at the end of its flight, painting everyone within ROCKET_BLAST metres that it can see, as a grenade does, and further. Like a grenade it does whoever fired it no harm. */
+export const ROCKET_BLAST = 14;
 /** How far a sentry sees, how far it turns to either side (so 40 degrees in all), and how fast. */
 export const SENTRY_RANGE = 20, SENTRY_ARC = 20 * Math.PI / 180, SENTRY_TURN = 2.5, SENTRY_FIRE = ticks(0.4), SENTRY_SPREAD = 0.008;
 /** Sentries stay until broken or their owner leaves: hits of paint they take, what a grenade's blast does to one, and at how much left they blink. */

@@ -361,7 +361,7 @@ test('over a match each has a way of playing of its own, which changes, and team
 });
 
 test('on every map some lives are played with the Sniper, fought from further off, and they still splat people with it', async () => {
-  const far = [0, 0, 0, 0], ticks = [0, 0, 0, 0], lives = G.GUNS.map(() => new Set<string>()), splats = [0, 0, 0, 0];
+  const far = G.GUNS.map(() => 0), ticks = G.GUNS.map(() => 0), lives = G.GUNS.map(() => new Set<string>()), splats = G.GUNS.map(() => 0);
   for (const [map] of MAPS.entries()) for (const seed of [2, 3]) {
     const w = worldOf(map);
     await learn(w);
@@ -384,6 +384,8 @@ test('on every map some lives are played with the Sniper, fought from further of
   assert.ok(lives[G.SNIPER].size >= 8 && lives[G.SNIPER].size < lives[G.RIFLE].size, `lives ${lives.map(l => l.size)}`);
   assert.ok(far[G.SNIPER] / ticks[G.SNIPER] > far[G.RIFLE] / ticks[G.RIFLE] * 1.1, `fought from ${far[0] / ticks[0]} with the Rifle, ${far[1] / ticks[1]} with the Sniper`);
   assert.ok(splats[G.SNIPER] >= lives[G.SNIPER].size / 3, `${splats[G.SNIPER]} Sniper splats in ${lives[G.SNIPER].size} lives`);
+  // Now and then one takes the RPG, and lobs it to some effect.
+  assert.ok(lives[G.RPG].size >= 2 && splats[G.RPG] >= 1, `${splats[G.RPG]} RPG splats in ${lives[G.RPG].size} lives`);
 });
 
 /** An open yard with a wall to duck behind at x 14, z 1 to 7. */

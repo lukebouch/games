@@ -2,7 +2,7 @@
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that decides what
 // firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used where they fit.
 import { CROUCH, DROP, FIRE, GUN_LIGHT, JUMP, LIGHT, bright, gunBright, MAX_PITCH, RELOAD, USE, ZOOM, holding, type Control } from './protocol.ts';
-import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
+import { GRENADE, GUNS, ITEMS, LEVEL, LEVELS, RPG, SNIPER, RIFLE, SENTRY, THERMAL, slotOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { VIEWS } from './behind.ts';
 import { WheelKind } from './wheel.ts';
@@ -40,7 +40,13 @@ export class Input {
   item: Item = RIFLE;
   gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
-  stock = [1, 1, 1, 0, 0, 0];
+  stock = [1, 1, 1, 1, 1, 0, 0, 0];
+  /** With the RPG in hand, the map is up to choose where its rocket comes down, and moving the mouse, the right stick or a finger moves that spot rather than the view. */
+  targeting = false;
+  /** How far the spot has been moved since last asked, in screen pixels, right and down. */
+  nudge = { x: 0, y: 0 };
+  /** Fire was pressed with the map up: launch at the spot this tick. */
+  launch = false;
   /** The flashlight is on. */
   light = false;
   /** LIGHT, BRIGHT, GUN_LIGHT and GUN_BRIGHT as last sent: which lights of theirs are on, and how bright. */
@@ -121,9 +127,9 @@ export class Input {
       if (!on() || !playable(e, this.locked)) return;
       if (e.code === 'BracketLeft' || e.code === 'BracketRight') { this.set({ sens: lim(Math.round((this.prefs.sens + (e.code === 'BracketLeft' ? -0.1 : 0.1)) * 10) / 10, SENS) }); return; }
       if (e.code === 'Escape' && this.mousing) { this.menu = true; this.release(); changed(); return; }
-      // While the cards are up, 1 to 4 take a gun and go, Space, Enter or E keep the one in hand, and Esc is the menu.
+      // While the cards are up, 1 to 5 take a gun and go, Space, Enter or E keep the one in hand, and Esc is the menu.
       if (this.picking && !this.menu && on()) {
-        const n = /^Digit([1-4])$/.exec(e.code)?.[1];
+        const n = /^Digit([1-5])$/.exec(e.code)?.[1];
         if (n) { e.preventDefault(); this.pick(+n - 1 as Gun); this.resume(); }
         else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); this.resume(); }
         else if (e.code === 'Escape') this.openMenu();
@@ -201,6 +207,7 @@ export class Input {
   get waiting() { return this.asking; }
   private turn(x: number, y: number) {
     if (!this.active) return;
+    if (this.targeting) { this.nudge.x += x * this.prefs.sens; this.nudge.y += y * this.prefs.sens; return; }
     const k = BASE * this.prefs.sens * this.scale;
     this.yaw -= x * k; this.pitch = clamp(this.pitch - y * k * (this.prefs.invert ? -1 : 1), -MAX_PITCH, MAX_PITCH);
     this.turned.x += x * k; this.turned.y += y * k;
@@ -226,7 +233,8 @@ export class Input {
       if (this.active) {
         // Gentle near the middle of the stick, for fine aim.
         const n = Math.hypot(pad.right.x, pad.right.y), s = n * 3.4 * this.prefs.sens * this.scale * this.drag * dt;
-        if (n > 0) { this.yaw -= pad.right.x * s; this.pitch = clamp(this.pitch - pad.right.y * s * 0.72 * (this.prefs.invert ? -1 : 1), -MAX_PITCH, MAX_PITCH); this.turned.x += pad.right.x * s; }
+        if (n > 0 && this.targeting) { this.nudge.x += pad.right.x * n * 450 * this.prefs.sens * dt; this.nudge.y += pad.right.y * n * 450 * this.prefs.sens * dt; }
+        else if (n > 0) { this.yaw -= pad.right.x * s; this.pitch = clamp(this.pitch - pad.right.y * s * 0.72 * (this.prefs.invert ? -1 : 1), -MAX_PITCH, MAX_PITCH); this.turned.x += pad.right.x * s; }
       }
       b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT', 'RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
       if (pad.held('Y')) this.scores = true;
@@ -250,7 +258,14 @@ export class Input {
     // Right-click does whatever the selected item does: guns and binoculars zoom in, and the rest are thrown or placed, which firing does too.
     const fire = !!(b & FIRE);
     if (!fire && !sight) this.spent = false;
-    if (this.active) {
+    this.launch = false;
+    if (this.item !== RPG || !this.active) this.targeting = false;
+    if (this.active && this.item === RPG) {
+      // The RPG is only fired from the map: zoom puts it up or takes it down, and fire puts it up, or with it up, launches.
+      if (press || sight && !this.wasSight) this.targeting = !this.targeting;
+      else if (fire && !this.wasFire) { if (this.targeting) this.launch = true; else this.targeting = true; }
+      b &= ~FIRE;
+    } else if (this.active) {
       if (this.looks) { if (press) this.zoomed = !this.zoomed; if (!isGun(this.item)) b &= ~FIRE; }
       else {
         if (!this.spent && (press || sight && !this.wasSight || fire && !this.wasFire)) { b |= USE; this.spent = fire || sight; }
@@ -260,7 +275,7 @@ export class Input {
       if (this.spent) b &= ~FIRE;
     }
     this.wasFire = fire; this.wasSight = sight;
-    this.zoom = this.active && this.looks && !this.spent && (this.zoomed || sight);
+    this.zoom = this.active && this.looks && this.item !== RPG && !this.spent && (this.zoomed || sight);
     // Looking down a gun, T works the gun's light, which is off unless they turned it on the last time they did. The flashlight stays as it was. Down the Sniper there is nothing to work.
     const scoped = this.scoped, works = this.active && this.night && !this.sniping;
     if (flick && works) { if (scoped) this.set({ scopeLight: !this.prefs.scopeLight }); else this.light = !this.light; }

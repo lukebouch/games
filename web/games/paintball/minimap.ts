@@ -6,8 +6,10 @@ import type { World } from './world.ts';
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
 export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill'; /** The hill's size. */ w?: number; d?: number; };
+/** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
+export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number } };
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'flag'];
@@ -27,7 +29,7 @@ export class Minimap {
     this.root.hidden = true;
     parent.append(this.root);
   }
-  hide() { this.root.hidden = true; this.lastDraw = 0; }
+  hide() { this.root.hidden = true; this.lastDraw = 0; this.root.classList.remove('aiming'); }
 
   /** The field drawn once, from above with every roof on. */
   private bake(w: World) {
@@ -45,19 +47,28 @@ export class Minimap {
   draw(w: World, f: Frame) {
     const wasHidden = this.root.hidden;
     this.root.hidden = false;
+    this.root.classList.toggle('aiming', !!f.aim);
     const now = performance.now();
-    if (!wasHidden && now - this.lastDraw < 45) return;
+    if (!wasHidden && now - this.lastDraw < (f.aim ? 16 : 45)) return;
     this.lastDraw = now;
     const cv = this.canvas, dpr = Math.min(1.5, devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
     if (!cw || !ch) return;
     const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = this.g, base = this.bake(w), pad = 0.04 * Math.min(W, H), s = Math.min((W - pad * 2) / w.w, (H - pad * 2) / w.d);
+    // Aiming the RPG, only what it can reach, around them; otherwise the whole field.
+    // A square, slid back over the field near its edge, so that it is always full where the field allows.
+    const r = f.aim ? f.aim.reach * 1.12 : 0, keep = (v: number, half: number) => (half > r ? Math.max(-half + r, Math.min(half - r, v)) : 0);
+    const look = f.aim ? { x: keep(f.aim.from.x, w.w / 2), z: keep(f.aim.from.z, w.d / 2), r } : null;
+    const g = this.g, base = this.bake(w), pad = 0.04 * Math.min(W, H), s = look ? Math.min(W - pad * 2, H - pad * 2) / (2 * look.r) : Math.min((W - pad * 2) / w.w, (H - pad * 2) / w.d);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = true;
     // Metres to pixels, north up.
-    const ox = W / 2 - w.w / 2 * s, oz = H / 2 - w.d / 2 * s, px = (x: number) => ox + (x + w.w / 2) * s, pz = (z: number) => oz + (z + w.d / 2) * s;
+    const ox = W / 2 - ((look?.x ?? 0) + w.w / 2) * s, oz = H / 2 - ((look?.z ?? 0) + w.d / 2) * s, px = (x: number) => ox + (x + w.w / 2) * s, pz = (z: number) => oz + (z + w.d / 2) * s;
+    // What is shown: the field, cut down to a square round them while aiming.
+    const field: [number, number, number, number] = look ? [W / 2 - look.r * s, H / 2 - look.r * s, 2 * look.r * s, 2 * look.r * s] : [ox, oz, w.w * s, w.d * s];
+    g.save();
+    if (look) { g.beginPath(); g.rect(...field); g.clip(); g.fillStyle = '#0a1f1b'; g.fill(); }
     g.drawImage(base, ox, oz, w.w * s, w.d * s);
     // Glyphs keep their size whatever the scale.
     const u = dpr * 1.5;
@@ -110,5 +121,27 @@ export class Minimap {
       g.restore();
     }
     for (const p of pins) if (p.kind === 'flag') pin(p);
+    g.restore();
+    if (f.aim) this.aim(f.aim, px, pz, s, u, W, H, field);
   }
+  /** How far the RPG reaches, and the spot it would come down on with its blast, red where it can't reach, kept to the field. Then how to work it, under the field. */
+  private aim(a: Aim, px: (x: number) => number, pz: (z: number) => number, s: number, u: number, W: number, H: number, field: [number, number, number, number]) {
+    const g = this.g, x = px(a.x), y = pz(a.z), c = !a.ok ? '#ff4a34' : a.ready ? '#ffcf3f' : '#f4ecd6';
+    g.save();
+    g.beginPath(); g.rect(...field); g.clip();
+    g.beginPath(); g.arc(px(a.from.x), pz(a.from.z), a.reach * s, 0, Math.PI * 2);
+    g.setLineDash([8 * u, 6 * u]); g.lineWidth = 2 * u; g.strokeStyle = '#f4ecd6aa'; g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(px(a.from.x), pz(a.from.z)); g.lineTo(x, y); g.lineWidth = 1.5 * u; g.strokeStyle = c + '88'; g.stroke();
+    g.beginPath(); g.arc(x, y, Math.max(6 * u, a.blast * s), 0, Math.PI * 2);
+    g.fillStyle = c + '33'; g.fill(); g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = c; g.stroke();
+    g.translate(x, y); g.scale(u, u);
+    for (const r of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { g.save(); g.rotate(r); g.fillStyle = INK; g.fillRect(-2, 3, 4, 10); g.fillStyle = c; g.fillRect(-1, 4, 2, 8); g.restore(); }
+    g.restore();
+    g.save();
+    g.font = `700 ${Math.round(13 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round';
+    const text = !a.ok ? `Out of range: ${a.reach} m at most` : a.ready ? a.say : 'Reloading…';
+    g.lineWidth = 4 * u; g.strokeStyle = INK; g.strokeText(text, W / 2, H - 4 * u); g.fillStyle = '#fff'; g.fillText(text, W / 2, H - 4 * u);
+    g.restore();
+  }
+
 }

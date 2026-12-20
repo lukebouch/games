@@ -45,7 +45,7 @@ type Earned = 'ahead' | 'behind' | 'level';
 function tally() {
   return {
     matches: 0, ticks: 0, ms: 0,
-    lives: [0, 0, 0, 0], splats: [0, 0, 0, 0], outs: [0, 0, 0, 0], alive: [0, 0, 0, 0], bands: G.GUNS.map(() => [0, 0, 0]), dist: G.GUNS.map((): number[] => []),
+    lives: G.GUNS.map(() => 0), splats: G.GUNS.map(() => 0), outs: G.GUNS.map(() => 0), alive: G.GUNS.map(() => 0), bands: G.GUNS.map(() => [0, 0, 0]), dist: G.GUNS.map((): number[] => []),
     /** Splats not from a marker in hand. */
     other: { grenade: 0, sentry: 0 },
     wins: [0, 0, 0], sideWins: [0, 0, 0, 0], sideScore: G.GUNS.map((): number[] => []), score: [[] as number[], [] as number[]],

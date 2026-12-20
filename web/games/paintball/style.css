@@ -149,5 +149,5 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 /* ---- the map, over a darkened game ---- */
 .pb-map{inset:0;background:#161c29d9;padding:clamp(3.5rem,13cqh,7rem) 4% 4%;z-index:1}.pb-map canvas{display:block;width:100%;height:100%}
 /* No keys to turn it off or change it with, and no room beside the thumbs yet. */
-.touch:not(.pad) .pb-map{display:none}
+.touch:not(.pad) .pb-map:not(.aiming){display:none}
 .pb-cols section.pb-admin{gap:.45rem;flex-grow:1}.pb-rank{display:flex;align-items:center;gap:.3rem}.pb-rank span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;border-left:.5rem solid var(--c);padding-left:.4rem}.pb-rank button{width:2.1rem;height:2.1rem;padding:0;border:3px solid #20283a;border-radius:0;background:#e3d8bb;color:#20283a;font:800 1rem var(--body);cursor:pointer}.pb-rank button.on{background:#ffcf3f}

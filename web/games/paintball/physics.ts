@@ -281,9 +281,18 @@ export function fire(b: Body, m: Marker, k: K.Control, id: number, seq: number):
 /** A ball from anywhere, spread by `id` and `seq`. */
 export function shot(x: number, y: number, z: number, yaw0: number, pitch0: number, id: number, seq: number, gun: G.Gun, spread = 0): Ball {
   const { gravity, life, speed } = G.GUNS[gun];
+  // A rocket is only ever lobbed.
+  if (gun === G.RPG) pitch0 = Math.max(pitch0, G.ROCKET_PITCH);
   const n = Math.imul(Math.imul(id + 77, 0x9e3779b1) ^ seq, 0x85ebca6b), m = Math.imul(n ^ n >>> 15, 0xc2b2ae35), r = (m ^ m >>> 13) >>> 0;
   const yaw = yaw0 + ((r & 0xffff) / 0xffff - 0.5) * 2 * spread, pitch = pitch0 + ((r >>> 16) / 0xffff - 0.5) * 2 * spread, c = Math.cos(pitch) * speed;
   return { x, y, z, vx: -Math.sin(yaw) * c, vy: Math.sin(pitch) * speed, vz: -Math.cos(yaw) * c, t: life, g: gravity };
+}
+/** Which way to look to lob a rocket from an eye `dx`, `dy`, `dz` short of where it should come down, on the high arc, or null if it can't reach. */
+export function lob(dx: number, dy: number, dz: number): { yaw: number; pitch: number } | null {
+  const { speed: v, gravity: g } = G.GUNS[G.RPG], d = Math.hypot(dx, dz), v2 = v * v, disc = v2 * v2 - g * (g * d * d + 2 * dy * v2);
+  if (disc < 0) return null;
+  const pitch = Math.min(K.MAX_PITCH, Math.atan2(v2 + Math.sqrt(disc), g * d));
+  return pitch < G.ROCKET_PITCH ? null : { yaw: Math.atan2(-dx, -dz), pitch };
 }
 export type Target = { id: number; x: number; y: number; z: number; crouch: boolean };
 /** Where someone can be hit. */

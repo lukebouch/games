@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { Rig } from '../../kit/three/rig.ts';
 import { hands, muzzle, handFov } from './models.ts';
 import { HAND_BOXES } from './markers.ts';
-import { GUNS, MACHINE, PISTOL, RIFLE, SNIPER } from './rules.ts';
+import { GUNS, MACHINE, PISTOL, RIFLE, RPG, SNIPER } from './rules.ts';
 
 test('first-person shots line up with the barrel even looking straight down in flight', () => {
-  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER] as const) for (const pitch of [-1.5, 0, 1.4]) for (const tall of [false, true]) {
+  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER, RPG] as const) for (const pitch of [-1.5, 0, 1.4]) for (const tall of [false, true]) {
     const hold = { item, tall, c: '#ffffff', outfit: 0, ammo: 4, reload: -1, kick: 0.8, bobX: 0, bobY: 0, lagX: 0.02, lagY: 0.05, draw: 0, aim: 0 };
     // The bore at the front of the barrel is the furthest box forward.
     let front = Infinity, x = 0, y = 0;
@@ -24,7 +24,7 @@ test('first-person shots line up with the barrel even looking straight down in f
 });
 
 test('a full hopper and reload fit the first-person mesh for every gun', () => {
-  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER] as const) {
+  for (const item of [MACHINE, RIFLE, PISTOL, SNIPER, RPG] as const) {
     let n = 0;
     const r = new Rig(() => n++);
     const hold = { item, tall: false, c: '#ffffff', outfit: 0, ammo: GUNS[item].hopper, reload: .75, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, draw: 0, aim: 0, torch: true };

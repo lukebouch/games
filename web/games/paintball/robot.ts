@@ -239,12 +239,13 @@ export class Robot {
     // Later lives choose while out, since only a base lets them change once they are back.
     if (p.life <= 1) this.gun = this.c.arms?.(p) ?? this.pick(by);
   }
-  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The Pistol for the bold and restless, who would rather be quick, less on open maps, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
+  /** The Sniper for those who like it, more on open maps, and more after being picked off from afar. The RPG now and then for those who like grenades and keeping their distance. The Pistol for the bold and restless, who would rather be quick, less on open maps, and the Machine Gun for the patient who like to spray, who don't mind being slow. */
   private pick(by: Player | undefined): G.Gun {
     const t = this.temper, d = this.deaths.at(-1), far = !!by && !!d && (by.marker.gun === G.SNIPER || Math.hypot(by.body.x - d.x, by.body.z - d.z) > 30);
     if (this.chance(clamp(1.6 * (t.range - 0.6), 0, 0.5) * (0.4 + 0.6 * (this.c.guide ? open(this.c.guide) : 0.5)) + (far ? 0.15 * t.range : 0))) return G.SNIPER;
     if (this.chance(clamp(0.4 * (t.bold + t.restless) - 0.25, 0, 0.4) * clamp(1.3 - (this.c.guide ? open(this.c.guide) : 0.5), 0.3, 1))) return G.PISTOL;
-    return this.chance(clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3)) ? G.MACHINE : G.RIFLE;
+    const u = this.c.rnd(), heavy = clamp(0.5 * (t.spray + t.patient) - 0.3, 0, 0.3);
+    return u < heavy ? G.MACHINE : u > 1 - clamp(0.5 * (t.grenades + t.range) - 0.3, 0.03, 0.2) ? G.RPG : G.RIFLE;
   }
   private last(t: Trace | null) { if (t?.id !== this.trace?.id) this.nade = 0; this.trace = t; this.watch = t; }
   /** Somewhere the other side was just now. */
@@ -380,7 +381,8 @@ export class Robot {
     if (!s || m.ticks - this.scrapSeen > G.ticks(2)) { this.scrap = 0; return null; }
     const d = Math.hypot(s.x - b.x, s.z - b.z), gun = G.GUNS[p.marker.gun];
     if (d > G.reachOf(p.marker.gun) * 0.85) { this.scrap = 0; return null; }
-    const fly = d / (gun.speed), ty = toward(b, s), tp = Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    const fly = d / (gun.speed), at = p.marker.gun === G.RPG ? P.lob(s.x - b.x, s.y - eyeOf(b), s.z - b.z) : null;
+    const ty = at ? at.yaw : toward(b, s), tp = at ? at.pitch : Math.atan2(s.y + 0.6 - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     h.move(ty, tp);
     // In its arc and near enough to be shot: back out of it, sideways and away, still facing it.
     const facing = Math.abs(spin(s.yaw - Math.atan2(s.x - b.x, s.z - b.z))) < G.SENTRY_ARC * 1.6;
@@ -390,9 +392,21 @@ export class Robot {
       if (f.ways.length) return f.control(b, h.yaw);
     } else f?.stop();
     let buttons = p.marker.ammo === 0 && !p.marker.reload ? K.RELOAD : 0;
-    const on = Math.abs(spin(ty - h.yaw)) < Math.max(0.01, Math.atan2(0.3, d)) && Math.abs(tp - h.pitch) < Math.max(0.015, Math.atan2(0.4, d));
+    const wide = at ? 0.02 : 0, on = Math.abs(spin(ty - h.yaw)) < Math.max(0.01 + wide, Math.atan2(0.3, d)) && Math.abs(tp - h.pitch) < Math.max(0.015 + wide, Math.atan2(0.4, d));
     if (on && !p.marker.reload && !this.swap && p.marker.ammo > 0 && b.ground) buttons |= K.FIRE;
     return { ...K.IDLE, b: buttons | (this.temper.patient > 0.5 ? K.CROUCH : 0) };
+  }
+  /** Where to look to lob a rocket onto someone's feet as they will be when it comes down, `lead` of the way there. */
+  private lobAt(b: Body, o: Body, lead: number) {
+    const eye = eyeOf(b);
+    let at = P.lob(o.x - b.x, o.y - eye, o.z - b.z);
+    if (!at) return null;
+    // Twice is near enough: how long it flies hardly changes for where they are by then.
+    for (let i = 0; i < 2; i++) {
+      const { speed, gravity } = G.GUNS[G.RPG], vy: number = Math.sin(at.pitch) * speed, t: number = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * (eye - o.y)))) / gravity * lead;
+      at = P.lob(o.x + this.ev.x * t - b.x, o.y - eye, o.z + this.ev.z * t - b.z) ?? at;
+    }
+    return at;
   }
   private engage(p: Player, o: Player) {
     const t = this.temper, s = this.skill, b = p.body, tr = this.trace, m = this.c.m;
@@ -560,9 +574,11 @@ export class Robot {
     const catchUp = 1 / G.ticks(0.15 - 0.08 * t.quick - 0.03 * t.knack);
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
     // Each gun its own lead and drop.
-    const gun = G.GUNS[p.marker.gun], sn = p.marker.gun === G.SNIPER;
+    const gun = G.GUNS[p.marker.gun], sn = p.marker.gun === G.SNIPER, rpg = p.marker.gun === G.RPG;
     const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / (gun.speed), lead = fly * s.lead;
-    const ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    let ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
+    // A rocket is lobbed onto their feet, where they will be once it comes down.
+    if (rpg) { const at = this.lobAt(b, o, s.lead); if (at) { ty = at.yaw; tp = at.pitch; } }
     // A person can't see where a robot's eyes are, only where its gun goes, so on one the aim comes on more as theirs would.
     const person = !isRobot(foe.id);
     if (this.seen === 1) {
@@ -601,12 +617,12 @@ export class Robot {
       else {
         // On, as far as they can tell: tappers wait for it, sprayers don't, and the eager go as it swings on. A Sniper shot is a considered one, still and settled.
         const ey = spin(ty + miss + h.ex - h.yaw), ep = tp + h.ey - h.pitch;
-        const on = sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
+        const on = rpg ? clamp(Math.atan2(G.ROCKET_BLAST * 0.4, d), 0.02, 0.2) : sn ? clamp(Math.atan2(0.25, d), 0.008, 0.05) + (ey * h.vy > 0 ? t.eager * 0.015 : 0) : clamp(Math.atan2(0.45, d) * (1 + 2.5 * t.spray), 0.025, 0.16) + (ey * h.vy > 0 ? t.eager * 0.06 : 0);
         // Planted, they wait for the aim to settle; never in the air, unless very eager.
         const settled = !this.plant || p.marker.loose <= P.looseOf(b, p.marker.gun, zoom) * 1.2 + 1e-4, landed = b.ground || t.eager > 0.8;
         const ready = settled && landed && (!sn || tracked > 0.2);
         if (ready && Math.abs(ey) < on && Math.abs(ep) < on * 1.3 && d < G.reachOf(p.marker.gun) * 0.9 && plain(m, p, foe)) {
-          if (!this.burst) this.burst = sn ? 1 : Math.round(this.r(...s.burst));
+          if (!this.burst) this.burst = sn || rpg ? 1 : Math.round(this.r(...s.burst));
           buttons |= K.FIRE;
           if (!p.marker.cool && this.warn) this.warn--;
           if (!p.marker.cool && !--this.burst) {
@@ -766,8 +782,8 @@ export class Robot {
   private takeOff(p: Player, f: Feet): boolean {
     const m = this.c.m, w = m.world, b = p.body, mk = p.marker, to = f.ways.at(-1);
     if (m.settings.elytra !== 1 || !to || f.wanted >= 0 || !b.ground || b.wade || b.ride || b.crouch || this.shake > 0 || m.ticks < this.soar) return false;
-    // The Sniper fires too seldom to climb on.
-    if (mk.gun === G.SNIPER || mk.reload || mk.ammo < mk.hopper / 3) return false;
+    // The Sniper and the RPG fire too seldom to climb on.
+    if (mk.gun === G.SNIPER || mk.gun === G.RPG || mk.reload || mk.ammo < mk.hopper / 3) return false;
     this.soar = m.ticks + G.ticks(this.r(1, 3));
     const up = Math.max(b.y, to.y) + CRUISE;
     if (Math.hypot(to.x - b.x, to.z - b.z) < FLY || up + 2 > w.ceiling) return false;

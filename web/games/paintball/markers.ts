@@ -3,7 +3,7 @@
 // Across the field keep the silhouette but spend fewer boxes on it.
 import type { Rig } from '../../kit/three/rig.ts';
 import { C } from './look.ts';
-import { GUNS, MACHINE, PISTOL, RIFLE, SNIPER, type Gun } from './rules.ts';
+import { GUNS, MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from './rules.ts';
 
 export const HAND_BOXES = 320;
 export const STEEL = '#444b63';
@@ -18,6 +18,7 @@ export const HELD: Record<Gun, { barrel: number; grip: Point; fore: Point; stock
   [SNIPER]:  { barrel: 1.52, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4], stock: 0.8, top: 0.36 },
   [PISTOL]:  { barrel: 0.55, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08], stock: 0.25, top: 0.2 },
   [MACHINE]: { barrel: 1.06, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4], stock: 0.68, top: 0.31 },
+  [RPG]:     { barrel: 1.02, grip: [0, -0.2, 0.17], fore: [0, -0.21, -0.36], stock: 0.6, top: 0.24 },
 };
 
 /** Four intersecting strips form an octagon. Stagger their ends to avoid coplanar faces. */
@@ -204,7 +205,41 @@ function scope(r: Rig, c: string, ammo?: number) {
   r.pop();
 }
 
+/** A paint rocket launcher: a long tube over the shoulder with a flared back, and the rocket's painted nose out of the front while it is loaded. */
+function launcher(r: Rig, c: string, ammo?: number, kick = 0) {
+  const detail = ammo !== undefined, loaded = ammo === undefined || ammo > 0, end = -HELD[RPG].barrel;
+  r.push().move(0, .03, 0);
+  sleeve(r, .17, 1.24, ink, -.18, detail);
+  sleeve(r, .182, .46, c, -.3, detail);
+  sleeve(r, .186, .05, shell, -.56, detail);
+  sleeve(r, .186, .05, shell, -.04, detail);
+  sleeve(r, .2, .05, trim, -.79, detail);
+  sleeve(r, .206, .025, rubber, -.81, detail);
+  // The flared back, which kicks back as it fires.
+  r.push().move(0, 0, kick * .03);
+  sleeve(r, .21, .1, shell, .47, detail);
+  sleeve(r, .24, .06, ink, .54, detail);
+  sleeve(r, .25, .016, trim, .575, detail);
+  r.pop();
+  if (loaded) {
+    sleeve(r, .14, .08, c, end + .16, detail);
+    sleeve(r, .11, .05, c, end + .095, detail);
+    sleeve(r, .072, .035, cream, end + .052, detail);
+    r.box(.04, .04, .035, trim, 0, 0, end + .0175);
+  }
+  r.pop();
+  // A sight on the left, a grip under the front and a pad on the shoulder.
+  r.box(.035, .11, .05, STEEL, -.11, .1, -.42).box(.05, .05, .06, ink, -.11, .17, -.42).box(.03, .03, .007, lens, -.11, .17, -.455);
+  r.box(.035, .08, .05, STEEL, -.11, .09, .05).box(.045, .04, .04, trim, -.11, .14, .05);
+  const z = HELD[RPG].fore[2];
+  r.box(.094, .22, .096, rubber, 0, -.15, z).box(.107, .044, .113, trim, 0, -.25, z);
+  grip(r, detail);
+  r.box(.12, .05, .3, STEEL, 0, -.075, .06).box(.15, .08, .2, rubber, 0, -.03, .34);
+  if (detail) for (const s of sides) r.box(.012, .03, .2, trim, s * .092, .03, -.3);
+}
+
 export function marker(r: Rig, gun: Gun, c: string, ammo?: number, kick = 0) {
+  if (gun === RPG) { launcher(r, c, ammo, kick); return; }
   const detail = ammo !== undefined, small = gun === PISTOL, heavy = gun === MACHINE;
   const w = small ? .142 : heavy ? .202 : .17, length = small ? .44 : heavy ? .69 : .56;
   barrel(r, gun, c, detail);

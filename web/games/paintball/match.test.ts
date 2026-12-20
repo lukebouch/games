@@ -248,8 +248,8 @@ test('hits are judged by where people were drawn, only in this life and never th
     s.go({}, REWIND + 1);
     return { ...s, p, q };
   };
-  // It arrives on the ninth tick, so what counts is where they were at the end of the third.
-  for (const [moves, hit] of [[3, false], [4, true]] as const) {
+  // It arrives on the eighth tick, so what counts is where they were at the end of the second.
+  for (const [moves, hit] of [[2, false], [3, true]] as const) {
     const s = run(field(), 19);
     s.go({ 1: { b: K.FIRE, yaw: -Math.PI / 2 } });
     for (let t = 1; t < 14; t++) { if (t === moves) s.q.body.z = 3; s.go(); }

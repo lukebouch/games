@@ -174,7 +174,7 @@ test('balls drop, hit walls and players swept, and run out', () => {
   let n = 0, hit: ReturnType<typeof P.stepBall> = null;
   while (!hit) { hit = P.stepBall(w, ball); n++; }
   assert.ok(hit !== 'gone' && hit.on === null && hit.nx === -1 && hit.y < 1.65);
-  close(n, 16 / G.BALL_SPEED * 60, 1.5);
+  close(n, 16 / G.GUNS[G.RIFLE].speed * 60, 1.5);
   const b = P.fire(me, steady, k, 1, 5); let who: ReturnType<typeof P.stepBall> = null;
   while (!who) who = P.stepBall(w, b, [{ id: 4, x: 2, y: 0, z: 0, crouch: false }]);
   assert.ok(who !== 'gone' && who.on === 4 && who.x < 2);

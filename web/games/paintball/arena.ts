@@ -1217,7 +1217,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
-    const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it to pick it up' : null;
+    const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     hud.update({ bare, coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;

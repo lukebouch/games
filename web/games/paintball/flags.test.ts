@@ -171,3 +171,13 @@ test('a gun put down shows where it lies until its owner is splatted, and they c
   while (!red.alive) go();
   assert.equal(red.marker.down, undefined);
 });
+
+test('their own base gives them a new gun, and takes away the one they put down', () => {
+  const { m, input, go, put, red } = setup();
+  const q = put(red, -10, 0);
+  input(red.id, { a: 'run', k: [K.pack(q.inbox.ack + 1, K.tidy({ ...K.IDLE, b: K.DROP }))] }); go();
+  assert.ok(red.marker.down); red.marker.ammo = 3;
+  put(red, -20, 0);
+  assert.equal(red.marker.down, undefined); assert.equal(red.marker.ammo, red.marker.hopper);
+  assert.equal(m.view().guns, undefined);
+});

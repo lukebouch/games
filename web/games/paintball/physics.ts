@@ -3,7 +3,7 @@ import { atGate, carry } from './coaster.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
+import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
@@ -241,7 +241,7 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 
 /** Whether they are near enough their gun, lying where they put it, to pick it up. */
 export const reaches = (b: Body, m: Marker) => !!m.down && Math.hypot(b.x - m.down[0], b.z - m.down[2]) < G.GUN_REACH && Math.abs(b.y - m.down[1]) < 1.5;
-/** DROP puts their gun down at their feet, or picks it up again if they are by it. Anywhere else it does nothing. */
+/** DROP puts their gun down at their feet, or picks it up again if they are by it. Anywhere else it does nothing. Their own base gives them another (see stepAndTrigger). */
 function putDown(w: World, b: Body, m: Marker) {
   if (!m.down) {
     const floor = cast(w, b.x, b.y + 0.5, b.z, 0, -1, 0, 40);
@@ -254,6 +254,8 @@ function putDown(w: World, b: Body, m: Marker) {
 export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings: boolean, tick?: number, drops = false): boolean {
   if (drops && k.b & K.DROP) putDown(w, b, m);
   step(w, b, k, m.down ? null : m.gun, wings, tick);
+  // Their own base hands them a new gun, full, and the one they put down is gone.
+  if (m.down && b.side >= 0 && baseAt(w, b.x, b.y, b.z)?.side === b.side) { delete m.down; m.ammo = m.hopper; m.reload = 0; m.cool = 0; }
   if (!trigger(m, k, b)) return false;
   if (b.glide) {
     // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.

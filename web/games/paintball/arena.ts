@@ -15,6 +15,7 @@ import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor 
 import { FOV, Input, SENS } from './input.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
+import { marker } from './markers.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
@@ -109,7 +110,7 @@ type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: n
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
 export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null, again?: () => void) => void): Screen<K.View, K.Own> {
-  const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings), exploring = settings.mode === G.EXPLORE;
+  const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings), exploring = settings.mode === G.EXPLORE, drops = G.isFlag(settings.mode);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
   const field = new Field(canvas);
@@ -125,6 +126,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     fire: zone('fire', 'Fire', fire()), shoot: zone('shoot', 'Fire', fire()),
     jump: zone('jump', 'Jump'), duck: zone('duck', 'Crouch'), zoom: zone('zoom', 'Zoom'),
     reload: zone('reload', 'Reload', icon('<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>')),
+    ...(drops ? { drop: zone('drop', 'Drop your gun', 'Drop') } : {}),
   };
   const box = el('div', 'pb-box', canvas);
   ctx.stage.append(box);
@@ -146,7 +148,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
     quick: ctx.quick,
-    night, exploring, play, choose: g => choose(g), options: () => ctx.openOptions(),
+    night, exploring, drops, play, choose: g => choose(g), options: () => ctx.openOptions(),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;
@@ -215,7 +217,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- state ----
-  const ahead = new Predictor(settings.elytra === 1), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
+  const ahead = new Predictor(settings.elytra === 1, drops), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
@@ -560,7 +562,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const b of balls) fly(b);
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
-    const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0;
+    const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0, wasDown = !!m?.down;
     const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take(shownTick());
     if (i) ctx.send(i);
     if (!m || snap.phase !== 'play') return;
@@ -578,6 +580,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!could && m.reload > 0) tell(S.reload(m.refill * TICK), 0.16, 0.9);
     if (c.b & K.FIRE && m.reload > 0 && !dry) { tell(S.empty, 0.16); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload) dry = 0;
+    // Putting the gun down or picking it up, or trying to from too far away.
+    if (!!m.down !== wasDown) { tell(S.swap, 0.16); if (!m.down) { draw = 1; kick = 0; } } else if (drops && c.b & K.DROP && m.down) tell(S.empty, 0.16);
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
     // Steps are climbed smoothly.
     const rise = m.y - y;
@@ -745,8 +749,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     d.stride += (m.climb ? climbing ? 9 : 0 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0) * (m.vx * -Math.sin(d.yaw) + m.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1)) * dt;
     d.crouch += (+m.crouch - d.crouch) * Math.min(1, dt * 14);
     d.kick = still() ? 0 : kick; d.load = m.reload ? 1 - m.reload / m.refill : -1;
-    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.LIT | K.GLARE | K.GUN_GLARE;
-    d.f = p.f & ~mine | (m.crouch ? K.CROUCHED : 0) | (m.ground || !go ? K.GROUNDED : 0) | (m.climb ? K.CLIMBING : 0) | K.gunBits(m.gun) | (night ? myShine() : 0);
+    const mine = K.CROUCHED | K.GROUNDED | K.CLIMBING | K.GUN_BITS | K.UNARMED | K.LIT | K.GLARE | K.GUN_GLARE;
+    d.f = p.f & ~mine | (m.crouch ? K.CROUCHED : 0) | (m.ground || !go ? K.GROUNDED : 0) | (m.climb ? K.CLIMBING : 0) | K.gunBits(m.gun) | (m.down ? K.UNARMED : 0) | (night ? myShine() : 0);
   }
   let eyed: G.Item = G.RIFLE;
   const spot = { x: 0, y: 0, z: 0 };
@@ -755,7 +759,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     // The last ball out of the Sniper is watched through the scope until it lands, and the reload is under way meanwhile.
     linger = !m || !input.zoom || input.item !== G.SNIPER ? 0 : Math.max(0, linger - dt);
     if (linger > 0 && linger < G.GUNS[G.SNIPER].life * TICK - 0.3 && !balls.some(b => b.mine && b.gun === G.SNIPER && !b.spent)) linger = 0;
-    const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item) && snap!.phase !== 'over';
+    const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item && !m.down) && snap!.phase !== 'over';
     zoom = still() ? +up : clamp(zoom + (up ? dt : -dt) * 7, 0, 1);
     if (input.item !== eyed) { eyed = input.item; if (!up) zoom = 0; }
     const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.RIFLE].zoom) - 1) * zoom;
@@ -927,7 +931,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
-      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1;
+      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.bare = !!(f & K.UNARMED); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1;
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;
@@ -955,7 +959,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (fallen?.body && field.inView(fallen.x, fallen.y + 1, fallen.z, 2.2)) {
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
-      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE;
+      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false;
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
     const k = clamp(acc / TICK, 0, 1);
@@ -1028,6 +1032,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
+    // An empty hand where the gun was.
+    if (m.down && P.isGun(input.item)) return;
     if (!throughScope() && !peers() && !outside()) hands(h.rig.reset().ry(input.yaw).rx(input.pitch), hold);
   }
   const sentryLights = new Map<number, Float32Array>();
@@ -1053,6 +1059,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (p.end && Math.sin(now * 14) > 0.3) t.light = GLOW;
       if (peers()) t.light = HOT;
       sentry(r.reset().move(x, y, z), ballColor(p.by), p.yaw, q.aim + turn(p.aim - q.aim) * f, mix(q.pitch, p.pitch, f));
+    }
+    // Guns put down, on their sides where they were left.
+    for (const g of b.v.guns ?? []) {
+      const [x, y, z] = g.p;
+      if (!field.inView(x, y + 0.1, z, 1)) continue;
+      t.light = peers() ? HOT : AIR;
+      marker(r.reset().move(x, y + 0.09, z).ry(g.by * 2.3).rz(Math.PI / 2).scale(0.68), g.gun, colorOf(player(g.by)));
     }
     const m = ahead.me;
     if (m && !spectating && input.item === G.SENTRY && input.stock[G.SENTRY] && snap!.phase === 'play') {
@@ -1204,7 +1217,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const arrival = full ? 'All cars full' : elapsed < 1 || lap - elapsed < 0.1 ? 'Boarding' : `Next train in ${Math.ceil(lap - elapsed)}s`;
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
-    hud.update({ coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it to pick it up' : null;
+    hud.update({ bare, coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
@@ -1214,6 +1228,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       })}`);
     }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
+    if (zones.drop) { const say = m?.down ? 'Pick up' : 'Drop'; if (zones.drop.textContent !== say) { zones.drop.textContent = say; zones.drop.ariaLabel = m?.down ? 'Pick up your gun' : 'Drop your gun'; } }
     const act = input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
   }
   // On touch there is no Tab, so the scores at the top open the rest.

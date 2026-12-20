@@ -3,12 +3,12 @@ import { atGate, carry } from './coaster.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
+import { cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
-/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. */
-export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number };
+/** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
+export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number] };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
 export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.GUNS[gun].hopper, refill: G.GUNS[gun].reload });
 /** Whether something is a gun, rather than thrown or placed. */
@@ -66,8 +66,8 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, step: false 
   b[axis === 0 ? 'vx' : 'vz'] = 0;
 }
 
-/** Moves a player one tick, carrying `gun`. Yaw decides where forward is, and nothing depends on other players. */
-export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, wings = false, tick?: number): void {
+/** Moves a player one tick, carrying `gun`, or nothing if it is null. Yaw decides where forward is, and nothing depends on other players. */
+export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFLE, wings = false, tick?: number): void {
   const press = !!(k.b & K.JUMP) && !b.jumping;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   const twice = press && !!b.tap;
@@ -101,7 +101,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun = G.RIFLE, wing
   if (!wings || held || b.wade) delete b.glide;
   else if (twice) b.glide = true;
   const flying = !!b.glide;
-  const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * G.GUNS[gun].pace, wx = dx * speed, wz = dz * speed;
+  const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * (gun === null ? G.BARE_PACE : G.GUNS[gun].pace), wx = dx * speed, wz = dz * speed;
   if (!flying && (held || len)) {
     const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
@@ -232,16 +232,28 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
   const item = K.itemOf(k);
   const g = G.GUNS[m.gun];
   if (m.reload > 0 && --m.reload === 0) m.ammo = m.hopper;
-  if (!m.reload && m.ammo < m.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = m.refill;
-  if (!(k.b & K.FIRE) || !isGun(item) || m.cool || m.reload || !m.ammo) return false;
+  if (!m.reload && !m.down && m.ammo < m.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = m.refill;
+  if (!(k.b & K.FIRE) || !isGun(item) || m.down || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
   if (--m.ammo === 0) m.reload = m.refill;
   return true;
 }
 
-/** Shared by the match, local prediction and replay of unacknowledged inputs. */
-export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings: boolean, tick?: number): boolean {
-  step(w, b, k, m.gun, wings, tick);
+/** Whether they are near enough their gun, lying where they put it, to pick it up. */
+export const reaches = (b: Body, m: Marker) => !!m.down && Math.hypot(b.x - m.down[0], b.z - m.down[2]) < G.GUN_REACH && Math.abs(b.y - m.down[1]) < 1.5;
+/** DROP puts their gun down at their feet, or picks it up again if they are by it. Anywhere else it does nothing. */
+function putDown(w: World, b: Body, m: Marker) {
+  if (!m.down) {
+    const floor = cast(w, b.x, b.y + 0.5, b.z, 0, -1, 0, 40);
+    m.down = [b.x, floor ? floor.y : b.y, b.z];
+    m.reload = 0;
+  } else if (reaches(b, m)) delete m.down;
+}
+
+/** Shared by the match, local prediction and replay of unacknowledged inputs. `drops` is whether a gun may be put down, as in Capture the Flag. */
+export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings: boolean, tick?: number, drops = false): boolean {
+  if (drops && k.b & K.DROP) putDown(w, b, m);
+  step(w, b, k, m.down ? null : m.gun, wings, tick);
   if (!trigger(m, k, b)) return false;
   if (b.glide) {
     // Recoil pushes them opposite to where they fire: down lifts, ahead slows, behind speeds up, up drops.

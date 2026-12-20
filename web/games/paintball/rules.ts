@@ -204,6 +204,8 @@ export const OVERTIME = 60;
 
 /** How near a flag is touched, in metres, and how long a dropped one lies before it goes home by itself. */
 export const FLAG_REACH = 1.2, FLAG_HOME = ticks(20);
+/** In Capture the Flag a gun may be put down, where it lies until its owner picks it up again within GUN_REACH metres or is out. Without one they run BARE_PACE times as fast, whatever the gun. */
+export const BARE_PACE = 2, GUN_REACH = 1.5;
 
 // At night. Everyone has a flashlight and thermal binoculars, the rifle lights up when they look down it, and the sniper's scope sees in the dark.
 export const isNight = (s: { time: number }) => s.time === 1;

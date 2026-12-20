@@ -198,6 +198,8 @@ export type Pose = {
   gun: Gun;
   /** Holding up their binoculars. */
   peer?: boolean;
+  /** Their gun is put down, so their arms swing free. */
+  bare?: boolean;
   /** Their match rank, which shows: see BAND and BEACON. */
   rank?: number;
   /** Wearing the elytra, which the match's settings give everyone or no one. */
@@ -266,6 +268,8 @@ export function fighter(r: Rig, p: Pose) {
   if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a, bands);
   else if (p.climb) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.26, top + 0.25 + Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * 0.2, -0.36, s, a, bands);
   else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a, bands);
+  // Running empty-handed, each arm swings against its leg.
+  else if (p.bare) for (const s of [-1, 1]) { const go = Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * (p.air ? 0.3 : p.pace); arm(r, s * sx, sy, 0, s * 0.44, top - 0.5 + Math.abs(go) * 0.12, -go * 0.32, s, a, bands); }
   else {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);

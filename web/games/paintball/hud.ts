@@ -64,6 +64,8 @@ export type State = {
   cam: boolean;
   /** Which key puts up the guns, while there is a choice and they aren't up. */
   change: string | null;
+  /** Their gun lies where they put it down, and what to tell them about getting it back. */
+  bare: string | null;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
   pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
@@ -269,7 +271,7 @@ export class Hud {
     this.wide = Math.abs(dWide) < 0.05 ? s.gap : this.wide + dWide * 0.4;
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
-    show(this.ammo, mine);
+    show(this.ammo, mine && !s.bare);
     show(this.scope, mine && s.scoped); this.scope.classList.toggle('wide', s.wide); this.root.classList.toggle('scoped', mine && s.scoped);
     this.root.classList.toggle('cam', s.cam);
     const me = v.players.find(p => p.id === s.myId);
@@ -287,7 +289,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -297,7 +299,7 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
-    this.ask.show(mine && s.coaster ? s.coaster : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.

@@ -10,9 +10,9 @@ const JUMP = 3;
 type Me = P.Body & P.Marker;
 
 export class Predictor {
-  /** Whether the match gives everyone the elytra. */
-  private readonly wings: boolean;
-  constructor(wings = false) { this.wings = wings; }
+  /** Whether the match gives everyone the elytra, and lets guns be put down. */
+  private readonly wings: boolean; private readonly drops: boolean;
+  constructor(wings = false, drops = false) { this.wings = wings; this.drops = drops; }
   me: Me | null = null;
   life = -1;
   /** Where you were a tick ago, for drawing between ticks. */
@@ -31,7 +31,7 @@ export class Predictor {
     const before = this.me, fresh = own.life !== this.life || !before;
     const me = this.me = { ...own.me };
     this.life = own.life ?? -1;
-    this.keys.snap(own.ack, play ? k => P.stepAndTrigger(w, me, me, k, this.wings) : null);
+    this.keys.snap(own.ack, play ? k => P.stepAndTrigger(w, me, me, k, this.wings, undefined, this.drops) : null);
     const dx = fresh ? 0 : me.x - before!.x, dy = fresh ? 0 : me.y - before!.y, dz = fresh ? 0 : me.z - before!.z;
     if (fresh || Math.hypot(dx, dy, dz) > JUMP) this.still();
     else {
@@ -49,7 +49,7 @@ export class Predictor {
     this.hold();
     // Too far behind to guess any further. The server will catch us up.
     if (full || !me || !play) return null;
-    return P.stepAndTrigger(w, me, me, k, this.wings) ? P.fire(me, me, k, id, seq) : null;
+    return P.stepAndTrigger(w, me, me, k, this.wings, undefined, this.drops) ? P.fire(me, me, k, id, seq) : null;
   }
   private hold() { if (this.me) { this.was.x = this.me.x; this.was.y = this.me.y; this.was.z = this.me.z; } }
   /** Controls to send now. `t` is as in Input. */

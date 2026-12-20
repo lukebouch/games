@@ -202,3 +202,16 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
   P.trigger(s, K.IDLE, stood); assert.equal(P.spreadOf(s), L.still);
   s.reload = 9; P.trigger(s, zoom, stood); assert.equal(s.loose, L.still);
 });
+test('in Capture the Flag a gun put down leaves them twice as fast and unable to fire, until they pick it up by it', () => {
+  const w = make(() => {}), b = P.newBody(-9, 0, 0), m = P.newMarker(G.PISTOL), go = (k: Partial<K.Control>, n = 1, drops = true) => { let shots = 0; for (let i = 0; i < n; i++) shots += +P.stepAndTrigger(w, b, m, K.tidy({ ...K.IDLE, b: K.holding(G.PISTOL), ...k, ...(k.b ? { b: k.b | K.holding(G.PISTOL) } : {}) }), false, undefined, drops); return shots; };
+  go({}, 10);
+  go({ b: K.DROP }, 1, false); assert.equal(m.down, undefined, 'only where guns may be put down');
+  go({ b: K.DROP }); assert.ok(m.down); close(m.down![1], 0);
+  go({ fwd: 1, yaw: E }, 30); close(b.vx, G.RUN * G.BARE_PACE, 0.01);
+  assert.equal(go({ b: K.FIRE }, 30), 0);
+  go({ b: K.DROP }); assert.ok(m.down, 'too far away to pick it up');
+  go({ fwd: 1, yaw: -E }, 60); while (!P.reaches(b, m)) go({ fwd: 0.3, yaw: b.x > m.down![0] ? -E : E });
+  go({ b: K.DROP }); assert.equal(m.down, undefined);
+  go({ fwd: 1, yaw: E }, 30); close(b.vx, G.RUN * G.GUNS[G.PISTOL].pace, 0.01);
+  assert.ok(go({ b: K.FIRE }, 30) > 0);
+});

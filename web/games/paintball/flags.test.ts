@@ -159,3 +159,15 @@ test('robots go for the flag on every map, and bring some home', async () => {
   }
   assert.ok(caps >= 2, `${caps} of ${taken} came home`);
 });
+
+test('a gun put down shows where it lies until its owner is splatted, and they come back with it', () => {
+  const { m, input, go, put, red, blue, splat } = setup();
+  const q = put(red, 0, 0);
+  input(red.id, { a: 'run', k: [K.pack(q.inbox.ack + 1, K.tidy({ ...K.IDLE, b: K.DROP }))] }); go();
+  const v = m.view(), me = v.players.find(p => p.id === red.id)!;
+  assert.deepEqual(v.guns?.map(g => g.by), [red.id]); assert.ok(me.f & K.UNARMED);
+  splat(blue, red);
+  assert.equal(m.view().guns, undefined);
+  while (!red.alive) go();
+  assert.equal(red.marker.down, undefined);
+});

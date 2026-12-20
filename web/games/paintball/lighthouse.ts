@@ -58,6 +58,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
+  material.userData.ultra = { kind: 'lighthouse', night };
   material.forceSinglePass = true;
   const mesh = new Mesh(g, material);
   mesh.position.set((lens.x0 + lens.x1) * .5, (lens.y0 + lens.y1) * .5, (lens.z0 + lens.z1) * .5);

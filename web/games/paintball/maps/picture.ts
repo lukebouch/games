@@ -45,7 +45,8 @@ async function drawn(w: World, day: World, b: ReturnType<typeof baked>, eye: Eye
   const { f, canvas } = field;
   shown(canvas);
   f.setWorld(day, b);
-  f.lighting = b.ground ? 'Ultra' : 'Auto';
+  // Ultra draws on a canvas of its own (ultra/view.ts). High is the most this page draws without a path tracer.
+  f.lighting = b.ground ? 'High' : 'Auto';
   if (b.ground) await f.prepareDaylight();
   const fog = f.stage.fog as Fog | null;
   if (fog && !b.ground) [fog.near, fog.far] = w.backdrop.land ? [700, 2300] : [600, 1800];

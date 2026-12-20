@@ -7,6 +7,7 @@ import { seen } from './shading.ts';
 
 export function markerFinish(m: MeshLambertMaterial) {
   const before = m.onBeforeCompile;
+  m.userData.ultra = { kind: 'marker' };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     s.uniforms.polishOn = seen.shadowMode;

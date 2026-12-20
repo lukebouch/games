@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, type Materi
 import { PAINT_KEPT } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, type Tile } from './splat.ts';
 import { centreOf, Cover, type Entry, type Part } from './cover.ts';
-import { lit, seen } from './shading.ts';
+import { lit } from './shading.ts';
 
 /** Rectangles of paint. A splash is about 6, more where it wraps trim. Paint wholly hidden under newer paint is taken away and partly hidden paint cut down to what shows,
  * so this holds the paint that can be seen. Only when it is full does the oldest go to make room. */
@@ -42,9 +42,10 @@ export class Paintwork {
     this.geo.setAttribute('position', this.pos); this.geo.setAttribute('normal', this.nor); this.geo.setAttribute('color', this.col); this.geo.setAttribute('light', this.lights);
     this.geo.setAttribute('local', this.local); this.geo.setAttribute('shape', this.shape);
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
+    m.userData.ultra = { kind: 'paint', paint: this };
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
-      s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet; s.uniforms.ultra = seen.ultra;
+      s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet;
       // Flat, so the seed comes through exactly.
       const decl = `#include <common>
 varying vec2 vAt;
@@ -57,10 +58,9 @@ uniform float elapsed;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 vAt = local.xy; vFleck = local.z;
 vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`);
-      // The snapped outline must agree with Cover on every setting. Ultra samples the
-      // continuous shape too, so the lip follows the fingers, droplets and moving drips.
+      // The snapped outline must agree with Cover on every setting.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + SHAPE + `
-uniform bool wet, ultra;
+uniform bool wet;
 const float PX = ${PX};
 vec2 paintAt(vec2 p, float age) {
   return vFleck > 0.0 ? fleckAt(p, vFleck, age)
@@ -70,56 +70,13 @@ vec2 paintAt(vec2 p, float age) {
 float age = vShape.y;
 vec2 at = (floor(vAt / PX) + 0.5) * PX;
 vec2 found = paintAt(at, age);
-// Thin flecks dry first. The deep centre keeps its sheen after the rim goes matte.
-float thickness = smoothstep(0., .12, -found.x);
-float gloss = ultra ? 1. - smoothstep(1. + 2. * thickness, mix(8., ${DRY.toFixed(1)}, thickness), age)
-                    : 1. - smoothstep(.5, 6., age);
-bool liquid = ultra && vision < 0.5 && gloss > 0.0;
-if (liquid) {
-  // A thick bead at the perimeter, a flatter pool inside. Take the slope in view
-  // space before discarding, while neighbouring fragments still have heights.
-  float depth = -paintAt(vAt, age).x;
-  float height = 0.014 * smoothstep(-0.018, 0.035, depth) + 0.009 * smoothstep(0., 0.16, depth);
-  // A damped ripple runs out from impact, leaving small ridges in the pool.
-  float r = length(vAt);
-  float ripple = sin(85. * r - age * 32.) * exp(-4. * age - 14. * abs(r - .65 * age));
-  float ridges = sin(vAt.x * 43. + sin(vAt.y * 29.)) * sin(vAt.y * 62. + vShape.x);
-  float fine = 1. - smoothstep(.01, .04, length(fwidth(vAt)));
-  height += fine * smoothstep(0., .04, depth) * (.006 * ripple + .0013 * ridges);
-  vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
-  vec3 a = cross(dy, normal), b = cross(normal, dx);
-  vec3 slope = (a * dFdx(height) + b * dFdy(height)) / max(dot(dx, a), 1.e-10);
-  normal = normalize(normal - gloss * slope);
-}
+float gloss = 1. - smoothstep(.5, 6., age);
 if (found.x >= 0.0) discard;
 // Flecks are too small for an edge.
 if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
 else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
         .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
-if (liquid) {
-  vec3 eye = normalize(vViewPosition);
-  vec3 ray = reflect(-eye, normal);
-  float rim = pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 4.0);
-  float facing = max(0., dot(ray, mat3(viewMatrix) * sun));
-  float glint = .45 * pow(facing, 24.) + 2.4 * pow(facing, 220.);
-  vec3 sky = getHemisphereLightIrradiance(hemisphereLights[0], ray) * (vLight.a * RECIPROCAL_PI);
-  // Actual direct light includes shadowing and flashlights. Avoid a white highlight in darkness.
-  vec3 incident = reflectedLight.directDiffuse / max(diffuseColor.rgb, vec3(0.012));
-  // Reflect the same moving banks as the sky, with a single soft lookup
-  // for the blurred reflection on curved paint.
-  vec3 worldRay = ray * mat3(viewMatrix);
-  if (day && worldRay.y > .05) {
-    vec3 p = cameraPosition - vViewPosition * mat3(viewMatrix);
-    float overcast = cloudCover(p, worldRay);
-    sky += mix(vec3(.06, .22, .48), vec3(.94, .96, 1.), overcast)
-         * vLight.a * smoothstep(.05, .3, worldRay.y);
-  }
-  vec3 reflection = (sky + 2.0 * lamps * vLight.rgb) * (.13 + .76 * rim);
-  reflection += incident * (day ? 1.65 * glint : 0.65 * pow(max(0., dot(ray, eye)), 32.));
-  if (found.y < 0.0) reflection += 0.5 * (sky + incident);
-  outgoingLight *= 1. - gloss * (.12 + .18 * (1. - thickness) + .22 * rim);
-  outgoingLight += reflection * gloss;
-} else if (wet && !ultra) {
+if (wet) {
   // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
   vec3 eye = normalize(vViewPosition);
   vec3 lightDir = mat3(viewMatrix) * sun;

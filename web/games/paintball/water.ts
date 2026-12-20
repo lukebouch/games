@@ -3,7 +3,7 @@ import { lightAt } from './bake.ts';
 import { groundAt, type Water, type World } from './world.ts';
 
 // Height in metres, horizontal wave vector and angular frequency. The path tracer takes a still at t = 0.
-const waves = [
+export const waves = [
   [0.044, 1.12, 0.46, 3.45],
   [0.026, 0.65, -1.64, 4.15],
   [0.016, 2.58, 1.14, 5.26],
@@ -192,7 +192,7 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
   return out;
 }
 
-const MAX_RINGS = 12, LIFETIME = 1.45, MAX_FISH = 3;
+export const MAX_RINGS = 12, LIFETIME = 1.45, MAX_FISH = 3;
 export class Ripples {
   readonly count = { value: 0 };
   readonly rings = { value: new Float32Array(MAX_RINGS * 4) };
@@ -249,7 +249,6 @@ export const WATER_PARS = `varying vec4 vWater;
 varying vec3 vChannel;
 uniform float time;
 uniform vec3 deep, shallow, skyColour;
-uniform bool ultra;
 uniform int ringCount;
 uniform vec4 rings[${MAX_RINGS}];
 uniform vec4 fishShadows[${MAX_FISH}];

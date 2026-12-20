@@ -1,5 +1,5 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, WebGLRenderer, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
 import { handFov } from './models.ts';
@@ -25,10 +25,10 @@ import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
-import { Surfaces } from './surfaces.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
 import { markerFinish } from './marker-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
+import type { UltraView } from './ultra/view.ts';
 
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
 /** By how much the field is lit: the sky all round, and the sun or moon. */
@@ -83,7 +83,6 @@ export class Field {
   private daylightFile?: string;
   private request?: AbortController;
   private traced = false;
-  private surfaces?: Surfaces;
   private cloudShade?: DataTexture;
   private waterFast = water(this.time, this.ripples, this.bg, true);
   private land: Mesh[] = [];
@@ -132,6 +131,10 @@ export class Field {
   private deco: (x: number, z: number) => Box[] = () => [];
   lighting = lighting.get();
   private quality = new Quality();
+  /** Ultra's own renderer, loaded the first time Ultra is chosen. */
+  private ultra?: UltraView;
+  private ultraLoading?: Promise<void>;
+  private ultraSize = '';
   private ratio = 1;
   private w = 0; private h = 0;
   lost = false;
@@ -200,7 +203,7 @@ export class Field {
     await nextPaint();
     if (check()) { this.clearWorld(); return; }
 
-    // Apply the initial quality tier (and Ultra surfaces/post-processing) before compiling shaders once.
+    // Apply the initial quality tier before compiling shaders once.
     const saver = saving();
     const setting = this.lighting === 'Ultra' ? 'High' : this.lighting;
     const level: Level = saver ? 'Low' : setting === 'Auto' ? this.quality.start : setting;
@@ -388,10 +391,14 @@ export class Field {
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
+    for (const p of this.waterPlanes) p.reflection.skip = this.reflectionSkip;
     this.appliedLevel = null;
     this.sunlight();
     this.clearPaint();
+    this.ultra?.setWorld(w, night, this.casters());
   }
+  /** The arena's large moving parts, which cast moving shadows on Ultra by day. */
+  private casters() { return this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []); }
   private compileField(start: () => void) {
     if (this.contactShading) this.contactShading.compileOffscreen(this.gl, start);
     else start();
@@ -405,11 +412,9 @@ export class Field {
     // Night scopes and thermal binoculars bypass the composite. Queue their
     // canvas variant first so the ordinary view is ready for the opening frame.
     if (this.night && this.contactShading) tasks.push(this.gl.compileAsync(this.scene, this.cam));
-    this.compileField(() => {
-      tasks.push(this.gl.compileAsync(this.scene, this.cam));
-      if (this.surfaces?.shadows) tasks.push(this.surfaces.shadows.compileAsync(this.gl, this.sun));
-    });
+    this.compileField(() => { tasks.push(this.gl.compileAsync(this.scene, this.cam)); });
     if (this.contactShading) tasks.push(this.contactShading.compileAsync(this.gl));
+    if (this.lighting === 'Ultra' && !saving()) tasks.push(this.loadUltra().then(() => this.ultra?.warm(this.scene, this.cam)));
     await Promise.all(tasks);
   }
   private fitShadowMap(level: Level) {
@@ -527,6 +532,7 @@ export class Field {
     // A few bright guiding stars, many quiet pinpricks. Use the shared
     // clock so the sky rests along with the world in reduced motion.
     const stars = new Points(g, new ShaderMaterial({
+      userData: { ultra: { kind: 'stars' } },
       transparent: true, depthWrite: false, blending: AdditiveBlending,
       uniforms: { time: seen.drift },
       vertexShader: `
@@ -611,11 +617,11 @@ void main() {
   }
   private torch = false;
   private clearWorld() {
+    this.ultra?.setWorld(null);
     this.request?.abort(); this.request = undefined;
-    this.traced = seen.ultra.value = this.paint.wet.value = false;
+    this.traced = this.paint.wet.value = false;
     seen.weatherMap.value = null;
     this.cloudShade?.dispose(); this.cloudShade = undefined;
-    this.surfaces?.dispose(); this.surfaces = undefined;
     this.contactShading?.dispose(); this.contactShading = undefined;
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
     seen.castSpots.value = 0; seen.ownSpot.value = 0;
@@ -684,10 +690,6 @@ void main() {
     const data = await loadDaylight(url, w, [...this.landSolid, ...this.detailNear, ...this.detailMid], gt, request.signal);
     if (request.signal.aborted) { data.dispose(); return; }
     // Pre-compile the traced shaders asynchronously before swapping them onto the live field.
-    if (this.surfaces) {
-      this.surfaces.apply(data.solid);
-      this.surfaces.apply(data.floor);
-    }
     if (!this.lost && this.landSolid.length) {
       const probes: Promise<unknown>[] = [];
       this.compileField(() => {
@@ -699,52 +701,53 @@ void main() {
     if (request.signal.aborted) data.dispose();
     else this.daylight = data;
   }
+  /** Starts Ultra's renderer. Until it is ready, and wherever it fails, WebGL draws Ultra as High. */
+  private loadUltra() {
+    return this.ultraLoading ??= import('./ultra/view.ts').then(({ UltraView }) => {
+      if (this.lost) return;
+      this.ultra = new UltraView(this.gl.domElement, this.sun);
+      if (this.world) this.ultra.setWorld(this.world, this.night, this.casters());
+    }).catch(e => console.warn('Ultra could not load', e));
+  }
   private applyQuality(level: Level, saver: boolean) {
-    const ultra = this.lighting === 'Ultra' && !saver;
-    const wanted = (ultra || this.lighting === 'High') && !saver && !this.night;
+    // Ultra draws with its own renderer (ultra/view.ts). WebGL draws it as High when Ultra can't.
+    if (this.lighting === 'Ultra' && !saver) this.loadUltra();
+    const wanted = (this.lighting === 'Ultra' || this.lighting === 'High') && !saver && !this.night;
     if (!wanted && !this.daylight && this.request) { this.request.abort(); this.request = undefined; }
     if (wanted && this.daylightFile && !this.request) {
       void this.prepareDaylight().catch(e => { if (e.name !== 'AbortError') console.warn(e); });
     }
     const traced = wanted && !!this.daylight;
-    if (this.appliedLevel === level && this.traced === traced && !!this.surfaces === ultra) return;
+    if (this.appliedLevel === level && this.traced === traced) return;
     const low = level === 'Low' || saver;
-    if (low || !!this.surfaces !== ultra || this.traced && !traced) {
+    if (low || this.traced && !traced) {
       this.contactShading?.dispose(); this.contactShading = undefined;
-      if (!traced && !ultra) for (const plane of this.waterPlanes) plane.reflection.dispose();
+      if (!traced) for (const plane of this.waterPlanes) plane.reflection.dispose();
     }
     this.traced = traced;
-    if (ultra && this.world && !this.surfaces) {
-      const casters = this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []);
-      this.surfaces = new Surfaces(this.world, this.scene, this.night, seen.drift, this.sun, casters);
-    } else if (!ultra && this.surfaces) {
-      this.surfaces.dispose(); this.surfaces = undefined;
-    }
-    // The lightweight composite also runs on Auto. Only traced/Ultra draw reflections.
-    if (!low) this.contactShading ??= new ContactShading(this.night, this.surfaces?.weather, this.surfaces?.lamps);
+    // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
+    if (!low) this.contactShading ??= new ContactShading(this.night);
     this.appliedLevel = level;
     const skyNoise = this.polar || !this.night && !low;
-    seen.weatherMap.value = this.surfaces?.weather.uniforms.weatherMap.value ?? (skyNoise ? this.cloudShade ??= cloudNoise() : null);
-    seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : ultra ? 3 : 2;
+    seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
+    seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
     seen.breeze.value = low ? 0 : 1;
     if (!low) this.fitShadowMap(level);
     const mMain = traced ? this.daylight!.solid : low && this.matMainLow ? this.matMainLow : this.matMain;
     if (mMain) {
-      this.surfaces?.apply(mMain);
       for (const m of this.landSolid) { m.material = mMain; m.receiveShadow = !low; }
       for (const m of this.detailNear) { m.material = mMain; m.receiveShadow = !low; }
       for (const m of this.detailMid) { m.material = mMain; m.receiveShadow = !low; }
     }
     const mGround = traced ? this.daylight!.floor : low && this.matGroundLow ? this.matGroundLow : this.matGround;
     if (mGround) {
-      this.surfaces?.apply(mGround);
       for (const m of this.landGround) { m.material = mGround; m.receiveShadow = !low; }
     }
     const mVN = low && this.matVistaNearLow ? this.matVistaNearLow : this.matVistaNear;
     if (mVN) for (const m of this.vistaNear) { m.material = mVN; m.receiveShadow = !low; }
     const mVF = low && this.matVistaFarLow ? this.matVistaFarLow : this.matVistaFar;
     if (mVF) for (const m of this.vistaMid) m.material = mVF;
-    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low && !ultra;
+    if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
     for (const { material, meshes } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? this.waterFast : material; m.receiveShadow = !low;
     }
@@ -769,8 +772,7 @@ void main() {
     if (this.ratio !== q.ratio) { this.ratio = q.ratio; this.w = 0; }
     const level = q.level, low = level === 'Low' || saver;
     this.applyQuality(level, saver);
-    const postProcess = this.vision === EYES && (!!this.surfaces || this.traced);
-    seen.ultra.value = !!this.surfaces && postProcess;
+    const postProcess = this.vision === EYES && this.traced;
     this.paint.wet.value = postProcess;
     // Ease in without recompiling materials. Drop the extra shadow samples immediately on slow frames.
     const step = Math.min(1, dt * 5);
@@ -787,7 +789,6 @@ void main() {
       const fog = seen.air.value.set(this.postcard ? '#202c51' : '#131e36');
       illuminatePass(phase, this.sky, this.sun, fog, ambient, direct);
     }
-    this.surfaces?.weather.show(postProcess, calm);
     if (calm) this.ripples.clear();
     else {
       this.ripples.advance(dt);
@@ -802,8 +803,7 @@ void main() {
         const dx = mv.x - pos.x, dy = mv.y! - pos.y, dz = mv.z! - pos.z;
         const d2 = dx * dx + dy * dy + dz * dz;
         mv.mesh.visible = (!mv.small || d2 <= (smallMoverFar + mv.r!) ** 2) && this.inView(mv.x, mv.y!, mv.z!, mv.r!);
-        // Offscreen props only need posing if they cast dynamic moving shadows.
-        if (!mv.mesh.visible && !(mv.cast && this.surfaces?.shadows)) continue;
+        if (!mv.mesh.visible) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
     }
@@ -860,6 +860,27 @@ void main() {
       if (m.visible) m.renderOrder = -20 + Math.min(19, Math.floor(dist / 20));
     }
     seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
+    const ultra = this.ultra;
+    if (ultra && this.lighting === 'Ultra' && !saver && this.vision === EYES && !ultra.failed) {
+      this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
+      for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
+      this.paint.mesh.visible = !focus;
+      if (!focus) this.paint.flush();
+      const size = `${width}x${height}@${this.ratio}`;
+      if (size !== this.ultraSize) { this.ultraSize = size; ultra.setSize(width, height, this.ratio); }
+      if (showHands) this.handLight(dt, pos);
+      this.hands.end();
+      this.nearCam.rotation.copy(this.cam.rotation);
+      const drawn = ultra.draw({
+        scene: this.scene, cam: this.cam, near: this.near, nearCam: this.nearCam, hands: showHands, dt, calm,
+        sky: this.sky, nearSun: this.nearSun, nearSky: this.nearSky, night: this.night, clear: this.bg, eye: pos, focus,
+      });
+      ultra.show(drawn);
+      if (drawn) { if (!focus) this.paint.sent(); return; }
+    } else if (ultra) {
+      ultra.show(false);
+      if (ultra.lights.handBack()) this.gl.shadowMap.needsUpdate = true;
+    }
     this.gl.info.reset();
     const composite = this.vision === EYES && this.contactShading;
     if (!composite) this.gl.clear(true, true, false);
@@ -867,20 +888,9 @@ void main() {
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.mesh.visible = !focus;
     if (!focus) this.paint.flush();
-    const rain = this.surfaces?.rain;
-    if (this.vision !== THERMAL) this.surfaces?.shadows?.draw(this.gl, this.sun);
-    if (rain) {
-      rain.streaks.visible = false;
-      rain.uniforms.puddles.value = null;
-      rain.mirror.enabled.value = false;
-    }
     if (postProcess) {
       this.beams?.mute(true);
       try {
-        if (rain) {
-          rain.mirror.drawPlane(this.gl, this.scene, this.cam, 0, this.waterMeshes, this.reflectionSkip, 512);
-          rain.uniforms.puddles.value = rain.mirror.map.value;
-        }
         let reflected = 0;
         for (const plane of this.waterPlanes) {
           if (reflected >= 2) { plane.reflection.enabled.value = false; continue; }
@@ -890,21 +900,13 @@ void main() {
       } finally {
         this.beams?.mute(false);
       }
-      if (rain) rain.streaks.visible = !calm;
     }
     if (composite) composite.draw(this.gl, this.scene, this.cam, this.sun, focus);
     else this.gl.render(this.scene, this.cam);
     this.turnBlur.draw(this.gl);
     if (!focus) this.paint.sent();
     if (!showHands) return;
-    this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
-    const [sky, sun] = LIT[this.night ? 'night' : 'day'];
-    if (this.polar) {
-      this.nearSun.color.copy(this.sun.color);
-      this.nearSky.color.copy(this.sky.color); this.nearSky.groundColor.copy(this.sky.groundColor);
-    }
-    this.nearSun.intensity = (polar ? this.sun.intensity : sun) * this.sunshine;
-    this.nearSky.intensity = (polar ? this.sky.intensity : sky) + (this.torch ? 0.25 : 0);
+    this.handLight(dt, pos);
     this.nearCam.rotation.copy(this.cam.rotation);
     this.hands.end();
     // Map hands into [0, 0.05] depth instead of calling clearDepth(), avoiding a mid-frame TBDR tile flush while beating all world geometry (> 6.3 cm).
@@ -912,6 +914,19 @@ void main() {
     ctx.depthRange(0.0, 0.05);
     this.gl.render(this.near, this.nearCam);
     ctx.depthRange(0.0, 1.0);
+  }
+  /** The light on your own hands: the sun when you stand in it. */
+  private handLight(dt: number, pos: Vector3) {
+    if (!this.world) return;
+    this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
+    const [sky, sun] = LIT[this.night ? 'night' : 'day'];
+    const polar = this.polar && this.vision === EYES;
+    if (this.polar) {
+      this.nearSun.color.copy(this.sun.color);
+      this.nearSky.color.copy(this.sky.color); this.nearSky.groundColor.copy(this.sky.groundColor);
+    }
+    this.nearSun.intensity = (polar ? this.sun.intensity : sun) * this.sunshine;
+    this.nearSky.intensity = (polar ? this.sky.intensity : sky) + (this.torch ? 0.25 : 0);
   }
   /** Where Elimination's ring is now, or null for none. */
   ring(q: { x: number; z: number; r: number; closing: boolean } | null) {
@@ -927,7 +942,11 @@ void main() {
   get clock() { return seen.drift.value; }
   /** The map pictures push the fog back to see the whole field. */
   get stage() { return this.scene; }
-  stats() { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.surfaces ? 'Ultra' : this.quality.level }; }
+  stats() {
+    if (this.ultra?.ready && this.canvasUltra()) return { ...this.ultra.stats(), ratio: this.ratio, lighting: `Ultra (${this.ultra.backend})` };
+    return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles, geometries: this.gl.info.memory.geometries, textures: this.gl.info.memory.textures, ratio: this.ratio, lighting: this.quality.level };
+  }
+  private canvasUltra() { return this.ultra?.canvas.style.display === 'block'; }
   dispose() {
     this.clearWorld();
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
@@ -935,6 +954,7 @@ void main() {
     this.turnBlur.dispose(); this.streaks.dispose();
     this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.waterFast.dispose();
     this.sun.dispose(); this.nearSun.dispose();
+    this.ultra?.dispose(); this.ultra = undefined;
     this.gl.dispose(); this.gl.forceContextLoss();
   }
 }

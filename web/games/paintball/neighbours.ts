@@ -135,6 +135,7 @@ function rounds(w: World) {
 // through sunlight. Use the same fog, shadows and moving clouds as the field.
 function varnish() {
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
+  m.userData.ultra = { kind: 'varnish' };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DirectionalLight, Frustum, Mesh, PerspectiveCamera, Scene, SpotLight, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { Frustum, Scene, SpotLight, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { Beams } from './beams.ts';
 import { lampOf } from './night.ts';
 import { EYES } from './shading.ts';
 import { ContactShading } from './contact-shading.ts';
-import { Weather, weatherGround } from './weather.ts';
+import { weatherGround } from './weather.ts';
 import { Kit } from './kit.ts';
 import { bake } from './bake.ts';
 import { fieldParts } from './daylight.ts';
@@ -32,8 +32,7 @@ test('facing your own flashlight hides its glare and keeps the same light on the
 });
 
 test('shader warmup uses the draw destination and restores it before compilation finishes', async () => {
-  const sun = new DirectionalLight(), weather = new Weather(yard().done(), new Scene(), false, { value: 0 }, sun);
-  const shading = new ContactShading(false, weather);
+  const shading = new ContactShading(false);
   let target: WebGLRenderTarget | null = null;
   let finish!: () => void;
   const pending = new Promise<void>(resolve => { finish = resolve; });
@@ -49,7 +48,7 @@ test('shader warmup uses the draw destination and restores it before compilation
     },
   } as unknown as WebGLRenderer;
   const warm = shading.compileAsync(gl);
-  assert.deepEqual(outputs.sort(), [false, false, true]);
+  assert.deepEqual(outputs.sort(), [false, true]);
   assert.equal(gl.getRenderTarget(), null);
   const previous = new WebGLRenderTarget();
   gl.setRenderTarget(previous);
@@ -60,44 +59,7 @@ test('shader warmup uses the draw destination and restores it before compilation
   assert.equal(gl.getRenderTarget(), previous);
   finish();
   await warm;
-  previous.dispose(); shading.dispose(); weather.dispose(); sun.dispose();
-});
-
-test('Ultra multisamples only the field, at a count supported by both its colour and depth buffers', () => {
-  const scene = new Scene(), camera = new PerspectiveCamera(), sun = new DirectionalLight();
-  sun.shadow.map = new WebGLRenderTarget();
-  const weather = new Weather(yard().done(), scene, false, { value: 0 }, sun);
-  function draw(tier: 'High' | 'Ultra', extension: string, colour: number[] | null, depth: number[], night = false) {
-    const shading = new ContactShading(night, tier === 'Ultra' ? weather : undefined);
-    const samples: number[] = [];
-    const context = {
-      R11F_G11F_B10F: 1, RGBA16F: 2, SRGB8_ALPHA8: 3, DEPTH_COMPONENT24: 4,
-      getInternalformatParameter(_: number, format: number) {
-        if (format === this.DEPTH_COMPONENT24) return new Int32Array(depth);
-        assert.equal(format, extension === 'EXT_color_buffer_float' ? this.R11F_G11F_B10F : extension ? this.RGBA16F : this.SRGB8_ALPHA8);
-        return colour && new Int32Array(colour);
-      },
-    };
-    const gl = {
-      domElement: { width: 1280, height: 720 },
-      extensions: { has: (name: string) => name === extension },
-      getContext: () => context,
-      setRenderTarget(target: WebGLRenderTarget | null) { if (target) samples.push(target.samples); },
-      clear() {}, render() {},
-    } as unknown as WebGLRenderer;
-    shading.draw(gl, scene, camera, sun);
-    shading.dispose();
-    return samples;
-  }
-  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_float', [8, 4, 2], [8, 4, 2]), [4, 0, 0]);
-  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_half_float', [4, 2], [2]), [2, 0, 0]);
-  assert.deepEqual(draw('Ultra', '', [4], [4]), [4, 0, 0]);
-  assert.deepEqual(draw('Ultra', '', [2], [4]), [0, 0, 0]);
-  assert.deepEqual(draw('Ultra', 'EXT_color_buffer_float', null, [4]), [0, 0, 0]);
-  assert.deepEqual(draw('High', 'EXT_color_buffer_float', [4], [4]), [0, 0]);
-  assert.deepEqual(draw('High', '', [4], [4], true), [0, 0]);
-  weather.dispose();
-  sun.dispose();
+  previous.dispose(); shading.dispose();
 });
 
 test('lighting subdivisions leave bevels only at the actual ends of a board, by day and night', () => {
@@ -226,36 +188,4 @@ test('grass stays out of wooden floors, including the edges of a turned house', 
   }
   assert.ok(grass(6, 0), 'a raised awning and fallen petal leave the lawn intact');
   tex.dispose();
-});
-
-test('grass sits behind solid objects without casting contact shadows across the ground', () => {
-  const scene = new Scene(), sun = new DirectionalLight();
-  const weather = new Weather(yard().done(), scene, false, { value: 0 }, sun);
-  const grass = scene.children.find(m => m instanceof Mesh);
-  assert.ok(grass);
-  assert.equal(grass.material.depthTest, true);
-  assert.equal(grass.material.depthWrite, false);
-  assert.equal(grass.material.transparent, true, 'draw after the opaque field');
-  weather.dispose();
-  sun.dispose();
-});
-
-test('Ultra weather respects reduced motion and releases its scene objects and textures', () => {
-  const w = yard().done(), scene = new Scene(), sun = new DirectionalLight();
-  for (const night of [false, true]) {
-    const weather = new Weather(w, scene, night, { value: 0 }, sun);
-    const visible = () => scene.children.filter(m => m.visible);
-    weather.show(true, false);
-    assert.equal(visible().length, night ? 0 : 2);
-    weather.show(true, true);
-    assert.equal(visible().length, night ? 0 : 1);
-    weather.show(false, false);
-    assert.equal(visible().length, 0);
-    let disposed = 0;
-    for (const u of [weather.uniforms.weatherMap, weather.uniforms.groundAir]) u.value.addEventListener('dispose', () => disposed++);
-    weather.dispose();
-    assert.equal(disposed, 2);
-    assert.equal(scene.children.length, 0);
-  }
-  sun.dispose();
 });

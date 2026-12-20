@@ -3,8 +3,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
-import { SURFACE_FRAGMENT, SURFACE_VERTEX } from './surfaces.ts';
-import { CLOUDS, CLOUD_SKY, GUST } from './weather.ts';
+import { CLOUDS } from './weather.ts';
 import { AURORA } from './aurora.ts';
 import { HIGHLIGHTS } from './exposure.ts';
 import { DAY_HDR } from './patches.ts';
@@ -15,12 +14,12 @@ export const EYES = 0, SCOPE = 1, THERMAL = 2;
 export type Vision = typeof EYES | typeof SCOPE | typeof THERMAL;
 /** In place of light, for what is warm. Only the binoculars know what to do with it. */
 export const HOT = [9, 9, 9, 1] as const;
-/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode` selects off, Medium, High or Ultra. */
+/** Shared by every material. `lamps` is how bright lamplight is. `shadowMode` selects off, Medium or High. */
 export const seen = {
   // Custom field shaders mix fog before converting to the display space.
   // Three's fogColor is already encoded when drawing straight to the canvas.
   air: { value: new Color() }, aurora: { value: new Vector3() },
-  ultra: { value: false }, finish: { value: 1 }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
+  finish: { value: 1 }, eye: { value: new Vector3() }, weatherMap: { value: null as DataTexture | null },
   castSpots: { value: 0 }, ownSpot: { value: 0 },
   drift: { value: 0 }, breeze: { value: 1 }, glow: { value: 0 }, detail: { value: 0 }, shadowMode: { value: 1 }, sunColour: { value: new Color() },
   // Two metres towards the sun, in the orthographic shadow map's depth units.
@@ -32,7 +31,7 @@ export const seen = {
 const BOUNCE = 0.85;
 /** Tent filter locked to the shadow texels, so soft shadows don't crawl as the camera moves.
  * Pair adjacent weights in each axis: hardware bilinear comparison evaluates four of them at once.
- * On High/Ultra widen the penumbra away from contact with the blocker. */
+ * On High widen the penumbra away from contact with the blocker. */
 const FAST_PCF = `if (shadowMode < .5) {
   shadow = 1.;
 } else if (shadowRadius <= 0.) {
@@ -94,11 +93,85 @@ float sunRadius(float radius) {
   return mix(radius, 1.1 + (1. - openSky) * 1.65, detail);
 }
 #endif`;
+// The normal attribute is a normalized signed byte vector. "surface" is another
+// view of that same buffer, so we can read its fourth byte without another upload.
+const SURFACE_VERTEX = `
+#if defined(FIELD) && !defined(GROUND_TEX)
+attribute vec4 surface;
+varying vec4 vEdge;
+flat varying float vFinish;
+flat varying vec3 vFace;
+void finishFace() {
+  int bits = int(round(surface.w * 127.));
+  vFace = surface.xyz;
+  vFinish = float(bits >> 4);
+  vEdge = vec4(ivec4(bits) & ivec4(1, 2, 4, 8)) / vec4(1., 2., 4., 8.);
+}
+#endif`;
+
+const SURFACE_FRAGMENT = `
+#if defined(FIELD) && !defined(GROUND_TEX)
+uniform float finishOn;
+varying vec4 vEdge;
+flat varying float vFinish;
+flat varying vec3 vFace;
+
+// Keep the colour fields quiet. Most of the material cue is the way the light
+// turns over the lip of a block, so even the smaller presets get that contour.
+vec3 finishSurface(vec3 col, vec3 p, vec3 direct, vec3 key, bool daytime) {
+  vec3 eye = cameraPosition - p;
+  float dist = length(eye);
+  eye /= max(.001, dist);
+  float nearField = 1. - smoothstep(16., 52., dist);
+  vec3 n = vFace;
+  float kind = vFinish;
+  vec3 u = abs(n.x) > .5 ? vec3(0,0,1) : vec3(1,0,0);
+  vec3 v = abs(n.y) > .5 ? vec3(0,0,1) : vec3(0,1,0);
+  vec2 uv = vec2(dot(p,u), dot(p,v));
+  // Convert centimetres to a fraction of the original block. Fade thin
+  // silhouettes rather than drawing a bright outline on distant railings.
+  vec2 footprint = max(fwidth(uv), vec2(.0001));
+  vec4 rate = fwidth(vEdge);
+  float radius = kind == 3. ? .075 : kind == 5. ? .028 : .048;
+  vec4 width = clamp(rate * (radius / footprint + .65).xxyy, .0001, .48);
+  vec4 lip = (1. - smoothstep(vec4(0.), width, 1. - vEdge)) * (1. - smoothstep(.32, .92, rate));
+  vec3 bevel = (lip.y - lip.x) * u + (lip.w - lip.z) * v;
+  // Floor slabs meet flush. A high white rim here reads as a gap in the paving.
+  if (n.y > .96 && kind == 0.) bevel *= .28;
+  float edge = min(length(bevel), 1.) * nearField;
+  // Luminous paper keeps its dark ribs, even in front of a bright sunset.
+  if (kind == 4.) return col * (daytime ? .96 : 1.85) * (1. - .16 * edge);
+  if (nearField <= 0.) return col;
+
+  vec3 curved = normalize(n + bevel * nearField);
+  vec3 refl = reflect(-eye, curved);
+  float light = max(direct.r, max(direct.g, direct.b));
+  float brightness = max(col.r, max(col.g, col.b));
+  float gloss = kind == 1. ? .14 : kind == 2. ? .42 : kind == 5. ? .76 : kind == 6. ? .20 : .065;
+  if (kind == 3. && daytime) {
+    float back = max(0., dot(-eye, key));
+    col *= 1. + nearField * back * back * vec3(.75, .51, .08);
+  }
+  if (kind == 5.) col *= 1. + nearField * .34 * (smoothstep(-.18, .24, refl.y) - .5);
+  float facing = max(dot(curved, key), 0.);
+  float r1 = 1. - clamp(dot(curved, eye), 0., 1.);
+  float rim = r1 * r1 * r1 * r1;
+  float spec = light > .001 ? pow(max(0., dot(refl, key)), 18. + gloss * 100.) : 0.;
+  vec3 tint = daytime ? vec3(1., .82, .55) : vec3(.48, .66, 1.);
+  // A broad reflection of the sky on upward edges, a sharper glint in the sun.
+  float sky = max(0., curved.y) * edge;
+  col *= 1. + edge * (.5 * dot(bevel, key) + .06);
+  col += nearField * (tint * min(light, 1.) * spec * (gloss + .36 * edge) * facing
+       + vec3(.73, .86, 1.) * min(brightness, .62) * (gloss * rim + .18 * edge + .32 * sky));
+  return col;
+}
+#endif`;
 /** Ground texture uniforms for textured terrain tops (1 m colour + (w+1)x(d+1) bilinear light and bounce). */
 export type GroundUniforms = { map: { value: DataTexture }; lightMap: { value: DataTexture }; bounceMap: { value: DataTexture }; halfSize: { value: Vector2 }; size: { value: Vector2 } };
 /** Adds lamplight and daylight, baked or per box, to three's own sun and sky. With `bounce`, sunlight thrown back off what is near as well, baked with the map. */
 export function lit(m: MeshLambertMaterial, bounce = false) {
   if (bounce) m.defines = { ...m.defines, BOUNCE: BOUNCE.toFixed(3) };
+  m.userData.ultra = { kind: 'lit', bounce };
   m.onBeforeCompile = s => {
     const common = `#include <common>
 varying vec4 vLight;
@@ -166,14 +239,11 @@ if (vision > 0.5) {
   return m;
 }
 /** A gust travels across neighbouring crowns. The trunk and all hard surfaces stay put. */
-const BREEZE_STATIC = `${GUST}
+const BREEZE_STATIC = `
 vec3 inWind(vec3 p, float stiff) {
   if (breeze > 0.0 && stiff < 0.999 && drift > 0.0) {
     float wave = dot(p.xz, vec2(0.23, 0.11)) - drift * 1.8;
     float gust = sin(wave) + 0.36 * sin(wave * 1.65 + p.y * 0.8 - drift);
-    #ifdef FINISH
-      gust = gust * .65 + 1.65 * gustAt(p, drift);
-    #endif
     p.xz += vec2(0.115, 0.047) * gust * (1.0 - stiff) * min(1.0, drift) * breeze;
   }
   return p;
@@ -306,9 +376,6 @@ void main() {
       if (shadowMode > 0.5 && sun.y > 0.0) {
         DirectionalLightShadow ds = directionalLightShadows[0];
         sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
-        #ifdef MOVING_SHADOW
-          if (sh > 0.001) sh *= movingShade(vDirectionalShadowCoord[0].xyz);
-        #endif
       }
     #endif
     #ifdef TRACED
@@ -324,9 +391,6 @@ void main() {
     if (shadowMode > 0.5 && vDirect.r + vDirect.g + vDirect.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       sh = getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, sunRadius(ds.shadowRadius), vDirectionalShadowCoord[0]);
-      #ifdef MOVING_SHADOW
-        sh *= movingShade(vDirectionalShadowCoord[0].xyz);
-      #endif
     }
     vec3 fill = vIndirect;
     vec3 beam = vDirect * sh;
@@ -346,15 +410,13 @@ void main() {
     #endif
     beam *= cloudLight(wp, sun);
     vec3 col = fill + beam;
-    #if !defined(GROUND_TEX) || defined(FINISH)
+    #ifndef GROUND_TEX
       if (finishOn > .5) col = finishSurface(col, wp, beam, sun, true);
     #endif
   #else
     vec3 col = fill + beam;
   #endif
-  #ifndef FINISH
-    col = highlights(col);
-  #endif
+  col = highlights(col);
   #ifdef USE_FOG
     float viewDist = length(vView.xyz);
     float distanceAway = max(0., viewDist / fogNear - .13);
@@ -383,6 +445,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
+  mat.userData.ultra = { kind: 'day', opts };
   return mat;
 }
 // The exact same sky as the dome at the far clip, including on battery saver.
@@ -648,9 +711,6 @@ void main() {
     if (shadowMode > 0.5 && direct.r + direct.g + direct.b > 0.0) {
       DirectionalLightShadow ds = directionalLightShadows[0];
       direct *= getShadow(directionalShadowMap[0], ds.shadowMapSize, ds.shadowIntensity, ds.shadowBias, 0.0, vDirectionalShadowCoord[0]);
-      #ifdef MOVING_SHADOW
-        direct *= movingShade(vDirectionalShadowCoord[0].xyz);
-      #endif
     }
   #endif
   #if NUM_SPOT_LIGHTS > 0
@@ -707,7 +767,7 @@ void main() {
     }
   #endif
   vec3 col = diff * (indirect + direct);
-  #if defined(FIELD) && (!defined(GROUND_TEX) || defined(FINISH))
+  #if defined(FIELD) && !defined(GROUND_TEX)
     if (vision < .5 && finishOn > 0.5) {
       vec3 wp = cameraPosition + vMvPos * mat3(viewMatrix);
       col = finishSurface(col, wp, direct, sun, false);
@@ -730,6 +790,7 @@ void main() {
   }
 }`,
   });
+  mat.userData.ultra = { kind: 'night', opts };
   return mat;
 }
 /** Lean Low-tier night material: zero shadow maps or shadow varyings, only player's own torch + baked lamplight + moon + night vision. */
@@ -879,6 +940,7 @@ void main() {
 export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection) {
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
   m.customProgramCacheKey = () => fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water';
+  m.userData.ultra = { kind: 'water', fast, reflection, time, ripples, sky };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     if (reflection) {
@@ -886,7 +948,6 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color, fas
       s.uniforms.mirrorProjection = reflection.projection;
       s.uniforms.reflectWater = reflection.enabled;
     }
-    s.uniforms.ultra = seen.ultra;
     s.uniforms.time = time; s.uniforms.deep = seen.deep; s.uniforms.shallow = seen.shallow;
     s.uniforms.skyColour = { value: sky };
     s.uniforms.fishShadows = ripples.fishShadows;
@@ -929,7 +990,7 @@ export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, 
     defines: night && polar ? { AURORA: 1 } : {},
     uniforms: {
       aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, ultra: seen.ultra, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
+      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -939,9 +1000,8 @@ void main() {
     fragmentShader: `varying vec3 ray;
 uniform vec3 high, horizon, sun, east, sunlight;
 uniform float bloom, wide;
-uniform bool night, ultra;
+uniform bool night;
 ${CLOUDS}
-${CLOUD_SKY}
 #ifdef AURORA
 ${AURORA}
 #endif
@@ -960,14 +1020,13 @@ void main() {
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
     float size = (night ? 0.039 : 0.063) * wide;
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
-    if (ultra) disc *= night ? 1.4 : 4.5;
     sky = mix(disc, sky, smoothstep(size - .0018, size + .0018, box));
   }
-  if (ultra && !night) sky = cloudSky(sky, dir);
   gl_FragColor = vec4(sky, 1.0);
   #include <colorspace_fragment>
 }`,
   });
+  material.userData.ultra = { kind: 'sky', high: new Color(high), horizon, night, disc, east, polar };
   const dome = new Mesh(new SphereGeometry(1500, 24, 16), material);
   dome.renderOrder = 2; dome.frustumCulled = false;
   return dome;
@@ -979,7 +1038,7 @@ export function halos(w: World, night: boolean) {
   // Ceiling lamps cast from below the bulb. Lanterns cast from the centre.
   for (const l of w.lamps) pos.push(l.x, l.y + (l.night ? 0 : 0.4), l.z);
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  const m = new PointsMaterial({ color: '#ffb04e', size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
+  const m = new PointsMaterial({ userData: { ultra: { kind: 'halos', night } }, color: '#ffb04e', size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
   m.onBeforeCompile = s => {
     s.uniforms.vision = seen.vision; s.uniforms.bloom = seen.glow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float bloom;')
@@ -998,7 +1057,7 @@ diffuseColor.a *= strength * (core * core + 0.45 * bloom * falloff * falloff) * 
 
 /** Feather a single instanced footprint, strongest just under the feet. */
 export function contact() {
-  const m = new MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const m = new MeshBasicMaterial({ userData: { ultra: { kind: 'contact' } }, color: '#000', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   m.onBeforeCompile = s => {
     s.vertexShader = 'varying vec2 footprint;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfootprint = position.xz * 2.0;');
     s.fragmentShader = 'varying vec2 footprint;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a *= 1.0 - smoothstep(0.03, 1.0, dot(footprint, footprint));

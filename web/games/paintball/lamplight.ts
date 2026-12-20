@@ -40,13 +40,3 @@ export function lamplight(w: World) {
     lampScale: { value: new Vector3(1 / (width * STEP), 1 / (height * STEP), 1 / (depth * STEP)) },
   };
 }
-export type Lamplight = ReturnType<typeof lamplight>;
-
-export const LAMP_GRID = `
-uniform highp sampler3D lampGrid;
-uniform vec3 lampOrigin, lampScale;
-vec4 lampsAt(vec3 p) {
-  vec3 coord = (p - lampOrigin) * lampScale;
-  if (any(greaterThan(abs(coord - .5), vec3(.5)))) return vec4(vec3(128./255.), 0.);
-  return texture(lampGrid, coord);
-}`;

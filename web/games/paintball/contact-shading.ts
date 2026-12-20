@@ -1,7 +1,4 @@
-import { DepthTexture, type DirectionalLight, GLSL3, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, RGBFormat, type Scene, ShaderMaterial, SRGBColorSpace, UnsignedInt101111Type, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
-import { HIGHLIGHTS } from './exposure.ts';
-import { CLOUDS, type Weather } from './weather.ts';
-import { LAMP_GRID, type Lamplight } from './lamplight.ts';
+import { DepthTexture, type DirectionalLight, GLSL3, LinearFilter, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, type Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -21,58 +18,8 @@ void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-/** Wide bloom halo from the core already extracted in the AO MRT pass.
- * One tiny 13-tap multi-ring blur replaces a four-pass downsample chain. */
-class Bloom {
-  private wide = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
-  private blur = new ShaderMaterial({
-    depthTest: false, depthWrite: false,
-    uniforms: { source: { value: null as WebGLRenderTarget['texture'] | null } },
-    vertexShader: FULLSCREEN_VERT,
-    fragmentShader: `
-varying vec2 coord;
-uniform sampler2D source;
-void main() {
-  vec2 texel = 1.0 / vec2(textureSize(source, 0));
-  vec2 d1 = texel * 2.0;
-  vec2 d2 = texel * 5.0;
-  vec2 d3 = texel * 9.0;
-  vec3 c = texture2D(source, coord).rgb * 0.16;
-  c += (texture2D(source, coord + d1).rgb + texture2D(source, coord - d1).rgb
-      + texture2D(source, coord + vec2(d1.x, -d1.y)).rgb + texture2D(source, coord + vec2(-d1.x, d1.y)).rgb) * 0.10;
-  c += (texture2D(source, coord + vec2(d2.x, 0.0)).rgb + texture2D(source, coord - vec2(d2.x, 0.0)).rgb
-      + texture2D(source, coord + vec2(0.0, d2.y)).rgb + texture2D(source, coord - vec2(0.0, d2.y)).rgb) * 0.065;
-  c += (texture2D(source, coord + d3).rgb + texture2D(source, coord - d3).rgb
-      + texture2D(source, coord + vec2(d3.x, -d3.y)).rgb + texture2D(source, coord + vec2(-d3.x, d3.y)).rgb) * 0.045;
-  gl_FragColor = vec4(c, 1.0);
-}`,
-  });
-  private quad = new FullScreenQuad(this.blur);
-
-  constructor(material: ShaderMaterial, core: WebGLRenderTarget['texture']) {
-    this.blur.uniforms.source.value = core;
-    material.uniforms.bloomCore = { value: core };
-    material.uniforms.bloomWide = { value: this.wide.texture };
-  }
-  draw(gl: WebGLRenderer, width: number, height: number) {
-    this.wide.setSize(Math.max(1, width >> 2), Math.max(1, height >> 2));
-    gl.setRenderTarget(this.wide);
-    gl.clear(true, false, false);
-    this.quad.render(gl);
-  }
-  compileAsync(gl: WebGLRenderer) {
-    return gl.compileAsync(new Mesh(quadGeo, this.blur), quadCamera);
-  }
-  dispose() {
-    this.blur.dispose();
-    this.quad.dispose();
-    this.wide.dispose();
-  }
-}
-
-/** Small-scale occlusion for the feet of props, wall seams and moving objects, plus haze and sun scatter.
- * Runs SSAO, mist/scatter and (on Ultra) bloom extraction + encoded depth in one reduced-resolution
- * MRT pass, then upsamples onto the full frame.
+/** Small-scale occlusion for the feet of props, wall seams and moving objects, plus sun scatter.
+ * Runs SSAO, sun scatter and encoded depth in one reduced-resolution pass, then upsamples onto the full frame.
  * Draw hands separately afterwards so the marker cannot darken the field. */
 export class ContactShading {
   private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false, colorSpace: SRGBColorSpace, depthTexture: new DepthTexture(1, 1) });
@@ -83,16 +30,13 @@ export class ContactShading {
   private toSun = new Matrix4();
   private sunDir = new Vector3();
 
-  private bloom?: Bloom;
-  private configured = false;
-
   private aoMaterial: ShaderMaterial;
   private compositeMaterial: ShaderMaterial;
   private aoQuad: FullScreenQuad;
   private screen: FullScreenQuad;
 
-  constructor(night: boolean, weather?: Weather, lamps?: Lamplight) {
-    this.half = new WebGLRenderTarget(1, 1, { count: weather ? 2 : 1, depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+  constructor(night: boolean) {
+    this.half = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.aoMaterial = new ShaderMaterial({
       glslVersion: GLSL3,
       depthTest: false, depthWrite: false,
@@ -100,46 +44,18 @@ export class ContactShading {
         frame: { value: this.target.texture }, depths: { value: this.target.depthTexture },
         shift: { value: this.shift }, shadow: { value: null }, toSun: { value: this.toSun }, sunDir: { value: this.sunDir },
         halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
-        threshold: { value: lamps ? 0.52 : 1.05 },
       },
       vertexShader: FULLSCREEN_VERT_GLSL3,
       fragmentShader: `
 in vec2 coord;
 layout(location = 0) out vec4 outAO;
-#ifdef ULTRA
-layout(location = 1) out vec4 outBloom;
-#endif
 uniform sampler2D depths, frame;
 uniform vec2 shift;
 uniform mat4 toSun;
-#ifdef ULTRA
-uniform mat4 eyeToWorld;
-uniform vec3 lightDir;
-uniform sampler2D groundAir;
-${CLOUDS}
-// The banks roll more slowly than the clouds. Their tops break up into wisps.
-// Measure from the local surface so deep tunnels never fill with valley mist.
-float mistAt(vec3 p) {
-  vec2 uv = .5 + p.xz / vec2(textureSize(groundAir, 0));
-  if (any(lessThan(uv, vec2(0.))) || any(greaterThanEqual(uv, vec2(1.)))) return 0.;
-  vec2 land = textureLod(groundAir, uv, 0.).rg;
-  float h = p.y - land.x;
-  if (h < 0. || h > 4. || land.y <= 0.) return 0.;
-  vec2 flow = (p.xz - drift * vec2(.84, .3)) / 155.;
-  vec2 shape = textureLod(weatherMap, flow + vec2(.02, -.035) * h, 0.).rg;
-  float bank = smoothstep(.4, .7, dot(shape, vec2(.72, .28)));
-  float top = .5 + land.y * 1.45 + 1.95 * bank;
-  return land.y * bank * (1. - smoothstep(.24 * top, top, h));
-}
-#endif
-#if defined(ULTRA) && defined(NIGHT)
-${LAMP_GRID}
-#endif
 uniform vec3 sunDir;
 uniform highp sampler2DShadow shadow;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
-uniform float threshold;
 
 float viewZ(float d) {
   return -unproj.w / (unproj.z + (d * 2.0 - 1.0));
@@ -152,15 +68,7 @@ vec3 point(vec2 uv, vec2 depthSize, vec2 invDepthSize) {
   uv = (floor(uv * depthSize) + 0.5) * invDepthSize;
   return pointAt(uv, texture(depths, uv).x);
 }
-#ifdef ULTRA
-vec3 bloomTap(vec2 uv) {
-  vec3 c = texture(frame, uv).rgb;
-  float peak = max(c.r, max(c.g, c.b));
-  return min(c * 0.25, vec3(1.0)) * smoothstep(threshold * 0.65, threshold * 1.35, peak);
-}
-#endif
-float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bounce) {
-  bounce = vec3(0.0);
+float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize) {
   if (p.z < -85.0) return 1.0;
   // At a silhouette the other pixel in a derivative pair may be on an
   // entirely different surface. Use the nearer neighbour along each axis.
@@ -188,14 +96,9 @@ float shade(vec3 p, float phase, vec2 depthSize, vec2 invDepthSize, out vec3 bou
     float facing = dot(n, d) / max(r, 0.0001);
     float contact = 1.0 - smoothstep(0.0, reach, r);
     sum += max(0.0, facing - 0.06) * contact;
-    #ifdef ULTRA
-      float weight = max(0.0, facing - 0.025) * contact;
-      if (weight > 0.01) bounce += weight * min(texture(frame, uv).rgb, vec3(1.5));
-    #endif
     ray = mat2(-0.73737, 0.67549, -0.67549, -0.73737) * ray;
   }
   float fade = 1.0 - smoothstep(38.0, 85.0, -p.z);
-  bounce *= fade * (1.18 / float(taps));
   return 1.0 - min(0.67, sum * (2.47 / float(taps))) * fade;
 }
 void main() {
@@ -203,60 +106,9 @@ void main() {
   vec2 invDepthSize = 1.0 / depthSize;
   vec3 p = point(coord, depthSize, invDepthSize);
   float phase = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
-  vec3 bounce;
-  float ao = shade(p, phase, depthSize, invDepthSize, bounce);
+  float ao = shade(p, phase, depthSize, invDepthSize);
   float code = 1. / (1. + max(0., -p.z) * .12);
-  #ifdef ULTRA
-    // Integrate haze and shafts together in the reduced-resolution lighting pass.
-    // Only sample the air in front of the first surface. Cap extinction so it
-    // never hides a distant player, even when looking along the lake.
-    const int steps = 10;
-    float lenP = length(p);
-    #ifdef NIGHT
-      float reach = min(36., lenP);
-    #else
-      float reach = min(72., lenP);
-    #endif
-    vec3 direction = p / max(lenP, 0.0001);
-    vec3 origin = eyeToWorld[3].xyz;
-    vec3 ray = mat3(eyeToWorld) * direction;
-    vec3 illumination = vec3(0.);
-    float fog = 0.;
-    #ifndef NIGHT
-      float forward = max(0., dot(direction, sunDir));
-      float f2 = forward * forward;
-      float scatter = .00055 + .006 * (f2 * f2 * forward);
-      vec3 sunStart = toSun[3].xyz;
-      vec3 sunStep = mat3(toSun) * direction;
-    #endif
-    for (int i = 0; i < steps; i++) {
-      float d = reach * ((float(i) + phase) / float(steps));
-      vec3 at = origin + ray * d;
-      float density = mistAt(at) * smoothstep(3., 10., d);
-      fog += density;
-      #ifdef NIGHT
-        illumination += lampsAt(at).a * (1. - .65 * d / 36.) * (.00735 + .012 * density) * vec3(1., .75, .42);
-      #else
-        vec3 sc = sunStart + sunStep * d;
-        float lit = texture(shadow, sc) * (1. - .88 * cloudCover(at, lightDir));
-        illumination += lit * (scatter + .009 * density) * vec3(1., .81, .51);
-      #endif
-    }
-    float stride = reach / float(steps);
-    float opacity = .24 * (1. - exp(-fog * stride * .105));
-    #ifdef NIGHT
-      vec3 haze = vec3(.045, .072, .135);
-    #else
-      vec3 haze = vec3(.64, .78, .9);
-    #endif
-    vec3 air = haze * opacity + min(illumination * stride, vec3(.18));
-    outAO = vec4(ao * (1. - opacity), bounce * 2. + air / .23);
-    vec2 bd = halfPixel * 0.6;
-    vec3 bc = (bloomTap(coord + bd) + bloomTap(coord - bd)
-             + bloomTap(coord + vec2(bd.x, -bd.y)) + bloomTap(coord + vec2(-bd.x, bd.y))) * 0.25;
-    // Pack reciprocal linear depth in alpha so the composite pass avoids 4 full-res depth reads.
-    outBloom = vec4(bc, code);
-  #elif defined(NIGHT)
+  #ifdef NIGHT
     // The smaller tiers can borrow the shaft channel for a warm pool of
     // light around the brightest visible lanterns, without an HDR buffer.
     float light = 0.;
@@ -304,24 +156,15 @@ void main() {
 varying vec2 coord;
 uniform sampler2D frame, aoMap;
 uniform float focus;
-${HIGHLIGHTS}
 uniform sampler2D depths;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
-#ifdef ULTRA
-uniform sampler2D bloomCore, bloomWide;
-#endif
 
 // Bilinear taps at half resolution soften contact shadows on flat surfaces.
 // Compare reciprocal depths so near rails don't throw a halo onto distant hills.
 vec4 neighbour(vec2 uv, float code, inout float weight) {
   vec4 value = texture2D(aoMap, uv);
-  #ifdef ULTRA
-    float depth = texture2D(bloomCore, uv).a;
-  #else
-    float depth = value.a;
-  #endif
-  float delta = (depth - code) * 52.;
+  float delta = (value.a - code) * 52.;
   float w = 1. / (1. + delta * delta);
   weight += w;
   return value * w;
@@ -373,19 +216,7 @@ void main() {
   float z = unproj.w / (unproj.z + 2. * texture2D(depths, coord).x - 1.);
   vec3 col = filtered(texture2D(frame, coord).rgb);
   if (focus > 0.) col = lens(col, z);
-  #ifdef ULTRA
-    vec4 bc = texture2D(bloomCore, coord);
-    vec4 light = lighting(z);
-    col *= light.r;
-    vec3 bloom = bc.rgb * .38 + texture2D(bloomWide, coord).rgb * .62;
-    #ifdef NIGHT
-      col += light.gba * .21 + bloom * .72;
-    #else
-      col = col * 1.055 + light.gba * .23 + bloom * .29;
-    #endif
-    // The shoulder lives here so the glow still sees the original lamp intensities.
-    col = highlights(col);
-  #elif defined(NIGHT)
+  #ifdef NIGHT
     vec2 light = lighting(z).rg;
     col = col * mix(1., light.x, .73) * 1.06 + light.y * vec3(.18, .084, .028);
   #else
@@ -402,41 +233,13 @@ void main() {
     this.aoQuad = new FullScreenQuad(this.aoMaterial);
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
-    for (const m of [this.aoMaterial, this.compositeMaterial]) {
-      if (weather) m.defines.ULTRA = 1;
-      if (night) m.defines.NIGHT = 1;
-    }
-    if (weather) {
-      Object.assign(this.aoMaterial.uniforms, weather.uniforms, lamps, { eyeToWorld: { value: new Matrix4() } });
-      this.bloom = new Bloom(this.compositeMaterial, this.half.textures[1]);
-    }
+    if (night) for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
     this.target.texture.minFilter = LinearFilter;
     this.target.texture.magFilter = LinearFilter;
   }
 
   draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, focus = 0) {
     const { width, height } = gl.domElement;
-    if (this.bloom && !this.configured) {
-      const ctx = gl.getContext() as WebGL2RenderingContext;
-      let format: number = ctx.SRGB8_ALPHA8;
-      // Use packed 32-bit R11F_G11F_B10F HDR (half the bandwidth of RGBA16F) when float color attachments exist.
-      if (gl.extensions.has('EXT_color_buffer_float')) {
-        format = ctx.R11F_G11F_B10F;
-        this.target.texture.format = RGBFormat;
-        this.target.texture.type = UnsignedInt101111Type;
-        this.target.texture.colorSpace = LinearSRGBColorSpace;
-      } else if (gl.extensions.has('EXT_color_buffer_half_float')) {
-        format = ctx.RGBA16F;
-        this.target.texture.type = HalfFloatType;
-        this.target.texture.colorSpace = LinearSRGBColorSpace;
-      }
-      // The field is drawn offscreen, so canvas antialiasing cannot cover its edges.
-      // HDR and depth can support different sample counts on the same device.
-      const counts = (f: number): Int32Array | null => ctx.getInternalformatParameter(ctx.RENDERBUFFER, f, ctx.SAMPLES);
-      const colour = counts(format), depth = counts(ctx.DEPTH_COMPONENT24);
-      this.target.samples = [4, 2].find(n => colour?.includes(n) && depth?.includes(n)) ?? 0;
-      this.configured = true;
-    }
     const scale = Math.min(0.5, 448 / width);
     const hw = Math.max(1, Math.round(width * scale)), hh = Math.max(1, Math.round(height * scale));
     this.target.setSize(width, height);
@@ -451,7 +254,6 @@ void main() {
     gl.clear();
     gl.render(scene, camera);
 
-    if (this.aoMaterial.uniforms.eyeToWorld) this.aoMaterial.uniforms.eyeToWorld.value = camera.matrixWorld;
     this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
     const e = this.toSun.elements;
     this.sunDir.set(-e[2], -e[6], -e[10]).normalize();
@@ -460,7 +262,6 @@ void main() {
     gl.setRenderTarget(this.half);
     gl.clear(true, false, false);
     this.aoQuad.render(gl);
-    this.bloom?.draw(gl, hw, hh);
 
     gl.setRenderTarget(null);
     gl.clear(true, true, false);
@@ -482,11 +283,9 @@ void main() {
     return this.compileOffscreen(gl, () => Promise.all([
       screen,
       gl.compileAsync(new Mesh(quadGeo, this.aoMaterial), quadCamera),
-      this.bloom?.compileAsync(gl),
     ]));
   }
   dispose() {
-    this.bloom?.dispose();
     this.target.dispose();
     this.half.dispose();
     this.aoMaterial.dispose();

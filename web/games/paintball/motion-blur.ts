@@ -6,6 +6,9 @@ import { lit } from './shading.ts';
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
 
+/** The turn blur's reach this frame, in the units of `TurnBlur.radius` before the aspect is applied. Ultra draws its own blur from it. */
+export const turning = new Vector2();
+
 /** The field has already been drawn, with or without lighting effects. Sample that
  * one frame along the turn, before the gun and HUD. Never blend in an old frame. */
 export class TurnBlur {
@@ -45,11 +48,13 @@ void main() {
     const was = this.tracking;
     this.yaw = yaw; this.pitch = pitch; this.tracking = strength > 0;
     this.radius.set(0, 0);
+    turning.set(0, 0);
     if (!was || !this.tracking || dt <= 0 || dt > 0.1) return;
     // Ignore camera cuts and fine adjustments. Full strength at about a turn a second.
     const distance = Math.hypot(dx, dy), speed = distance / dt;
     if (distance > 0.75 || speed <= 1.5) return;
     this.radius.set(dx, dy).multiplyScalar(0.008 * strength * Math.min(1, (speed - 1.5) / 4.5) / distance);
+    turning.copy(this.radius);
   }
 
   draw(gl: WebGLRenderer) {
@@ -76,6 +81,7 @@ void main() {
 export function streakMaterial() {
   const m = lit(new MeshLambertMaterial({ transparent: true, depthWrite: false, opacity: 0.46 }));
   const before = m.onBeforeCompile;
+  m.userData.ultra = { kind: 'streak' };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     s.vertexShader = 'varying float fade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

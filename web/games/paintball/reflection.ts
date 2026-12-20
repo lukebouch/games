@@ -42,11 +42,14 @@ export class Reflection {
   readonly projection = { value: new Matrix4() };
   readonly map = { value: this.target.texture };
   readonly enabled = { value: false };
+  /** What the mirror leaves out besides the water, for Ultra, which draws its own mirrors (ultra/water.ts) without `draw`. */
+  skip: Object3D[] = [];
 
   draw(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, frustum: Frustum, w: World, plane: WaterPlane, water: Mesh[], actors: Object3D[]) {
     this.enabled.value = false;
+    this.skip = actors;
     if (!visibleWater(w, eye, frustum, plane)) return;
-    this.drawPlane(gl, scene, eye, plane.y, water, actors, seen.ultra.value ? 512 : 384);
+    this.drawPlane(gl, scene, eye, plane.y, water, actors, 384);
   }
   drawPlane(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera, y: number, water: Mesh[], actors: Object3D[], limit: number) {
     this.enabled.value = false;
@@ -78,7 +81,7 @@ export class Reflection {
     e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     this.projection.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const scale = Math.min(seen.ultra.value ? 0.35 : 0.3, limit / gl.domElement.width);
+    const scale = Math.min(0.3, limit / gl.domElement.width);
     this.target.setSize(Math.max(1, Math.round(gl.domElement.width * scale)), Math.max(1, Math.round(gl.domElement.height * scale)));
     // Keep opponents and their shadows out of reflections, including those behind the viewer.
     for (const group of [water, actors]) for (const m of group) if (m.visible) { m.visible = false; this.hidden.push(m); }

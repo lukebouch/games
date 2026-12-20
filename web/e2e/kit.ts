@@ -161,9 +161,11 @@ export async function colors(at: Locator): Promise<number> {
 /**
  * The same of a game that draws with WebGL, read from its canvas in the very frame it drew. Without a graphics card a screenshot of one
  * waits for frames that take a second each, half a minute in all. One that has stopped drawing, or is out of sight, reads as blank.
+ * A canvas marked `data-over` that is showing (Paintball's Ultra) draws in place of the one before it.
  */
 export const painted = (g: Guest): Promise<number> => g.page.evaluate(() => new Promise<number>(done => requestAnimationFrame(() => {
-  const cv = document.querySelector<HTMLCanvasElement>('#stage canvas'), r = cv?.getBoundingClientRect(), stage = document.getElementById('stage')!;
+  const over = [...document.querySelectorAll<HTMLCanvasElement>('#stage canvas[data-over]')].find(c => c.checkVisibility());
+  const cv = over ?? document.querySelector<HTMLCanvasElement>('#stage canvas'), r = cv?.getBoundingClientRect(), stage = document.getElementById('stage')!;
   if (!cv || !r!.width || !r!.height || !cv.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return done(0);
   const top = document.elementFromPoint(r!.x + r!.width / 2, r!.y + r!.height / 2);
   if (!top || !stage.contains(top) && !document.getElementById('banner')!.contains(top)) return done(0);

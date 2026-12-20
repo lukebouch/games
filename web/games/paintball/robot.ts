@@ -45,6 +45,8 @@ const CHASE = 0.6;
 const NARROW = 0.16;
 /** Metres past which, without a scope, someone is a speck and the aim wanders more and more. */
 const SPECK = 22;
+/** Metres past which even through the Sniper's scope the aim on a person wanders more and more, so that being picked off from beyond where they could see it coming is rare. */
+const SNIPE = 45;
 /** Ticks between looks round, as seeing is the costly part. */
 const LOOK = 6;
 /** Seconds someone out of sight is still the one they are on, as a moment behind a post or a flicker at the edge of sight is no reason to give up, and seconds in which they come back to them as they were. */
@@ -567,8 +569,8 @@ export class Robot {
     } else { this.tvy += (spin(ty - this.ty) * 60 - this.tvy) * 0.3; this.tvp += ((tp - this.tp) * 60 - this.tvp) * 0.3; }
     this.ty = ty; this.tp = tp;
     // Better the longer they have been on someone; worse on the move, just turned, or shaken.
-    // Far off, without a scope, more still: someone a long way off is a speck to anyone.
-    const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN, speck = sn ? 1 : 1 + (Math.max(0, d - SPECK) / 16) ** 2;
+    // Far off, without a scope, more still: someone a long way off is a speck to anyone. With one, a person far off still is.
+    const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN, speck = sn ? (person ? 1 + (Math.max(0, d - SNIPE) / 30) ** 2 : 1) : 1 + (Math.max(0, d - SPECK) / 16) ** 2;
     h.drift(s.wild * (sn ? 0.25 : 0.42) * speck * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy), 0.25 + 0.5 * t.steady, c.rnd);
     // A fight they would lose, they may walk away from: reloading, outnumbered, or a Sniper with someone close.
     if ((m.ticks + this.id * 5) % LOOK === 0 && !this.duck && this.seen > G.ticks(0.5)) {

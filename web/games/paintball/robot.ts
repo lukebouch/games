@@ -35,6 +35,10 @@ const SPOT = 30, QUIET = 40;
 const FLASH = 2, NEST = 40;
 /** Metres round the other side's way in that robots keep out of in a battle between sides. */
 const SPAWN = 25;
+/** Outs past splats that a person can be down before robots go easier on them, and how many more until they are as easy as they get. */
+const DOWN = 4, DOWN_MOST = 10;
+/** How much easier robots go on a person who keeps being splatted, from 0 to 1: one having a bad match gets a little longer to see them coming. */
+export const easeOn = (o: Player) => isRobot(o.id) ? 0 : clamp((o.outs - o.splats - DOWN) / DOWN_MOST, 0, 1);
 /** Seconds at most that whoever leads a raid waits, once a life, for those going with them. */
 const WAIT = 3;
 /** Seconds at most, once a life, that whoever leads a raid waits short of the other side's flag for those going with them, and how far short, in metres: in to the flag alone is in to its guards alone. */
@@ -402,10 +406,11 @@ export class Robot {
     else {
       this.seen = 0;
       // A person needs a moment to react to being seen too, so they wait about as long again as noticing took before firing at one.
-      const person = !isRobot(o.id);
-      this.react = known ? 0 : G.ticks(s.notice * (person ? this.r(0.5, 1) : this.r(0.1, 0.4)));
+      // Longer for one having a bad match, who gets another warning ball too.
+      const person = !isRobot(o.id), ease = easeOn(o);
+      this.react = known ? 0 : G.ticks(s.notice * (person ? this.r(0.5, 1) * (1 + ease) : this.r(0.1, 0.4)));
       // And the first ball or two at a person go close by, not on them: paint landing near is the warning a person gets that they have been seen.
-      this.warn = person && !known ? 1 + (this.chance(0.5) ? 1 : 0) : 0;
+      this.warn = person && !known ? 1 + (this.chance(0.5) ? 1 : 0) + (ease > 0.5 ? 1 : 0) : 0;
       this.wide = (this.chance(0.5) ? 1 : -1) * this.r(1, 1.8);
       this.hesitate = !known && this.chance(0.1 + 0.45 * t.jumpy * (1 - t.bold)) ? G.ticks(this.r(0.1, 0.45)) : 0;
       // They don't yet know which way someone is going.
@@ -568,10 +573,10 @@ export class Robot {
       if (person && Math.abs(spin(ty - h.yaw)) < 0.15) { h.ex += (this.chance(0.5) ? 1 : -1) * this.r(0.15, 0.35); h.ey += this.r(-0.08, 0.08); }
     } else { this.tvy += (spin(ty - this.ty) * 60 - this.tvy) * 0.3; this.tvp += ((tp - this.tp) * 60 - this.tvp) * 0.3; }
     this.ty = ty; this.tp = tp;
-    // Better the longer they have been on someone; worse on the move, just turned, or shaken.
+    // Better the longer they have been on someone; worse on the move, just turned, or shaken, or on a person having a bad match.
     // Far off, without a scope, more still: someone a long way off is a speck to anyone. With one, a person far off still is.
     const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN, speck = sn ? (person ? 1 + (Math.max(0, d - SNIPE) / 30) ** 2 : 1) : 1 + (Math.max(0, d - SPECK) / 16) ** 2;
-    h.drift(s.wild * (sn ? 0.25 : 0.42) * speck * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy), 0.25 + 0.5 * t.steady, c.rnd);
+    h.drift(s.wild * (sn ? 0.25 : 0.42) * speck * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy) * (1 + 0.6 * easeOn(foe)), 0.25 + 0.5 * t.steady, c.rnd);
     // A fight they would lose, they may walk away from: reloading, outnumbered, or a Sniper with someone close.
     if ((m.ticks + this.id * 5) % LOOK === 0 && !this.duck && this.seen > G.ticks(0.5)) {
       const mates = m.teams ? m.players.filter(q => q !== p && q.alive && q.team === p.team && Math.hypot(q.body.x - b.x, q.body.z - b.z) < 12).length : 0;

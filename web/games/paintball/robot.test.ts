@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { PaintballMatch, paintball } from './match.ts';
-import { HOLD, SKILLS } from './robot.ts';
+import { HOLD, SKILLS, easeOn } from './robot.ts';
 import { plain } from './sight.ts';
 import type { Crew } from './crew.ts';
 import { daring, Mood, skillOf, STYLES, temperOf, type Style, type Temper } from './temper.ts';
@@ -724,4 +724,12 @@ test('a robot with the elytra flies somewhere far, firing straight down to climb
     if (high > 4 && shots && landed) flew++;
   }
   assert.ok(flew >= 2, `flew ${flew} of 4`);
+});
+
+test('robots go easier on a person well down on splats, never on a robot', () => {
+  const as = (id: number, splats: number, outs: number) => ({ id, splats, outs }) as Parameters<typeof easeOn>[0];
+  assert.equal(easeOn(as(1, 10, 13)), 0);
+  assert.ok(easeOn(as(1, 5, 14)) > 0 && easeOn(as(1, 5, 14)) < 1);
+  assert.equal(easeOn(as(1, 0, 40)), 1);
+  assert.equal(easeOn(as(-1, 0, 40)), 0);
 });

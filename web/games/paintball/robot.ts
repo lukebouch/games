@@ -38,7 +38,7 @@ const SPAWN = 25;
 /** Seconds at most that whoever leads a raid waits, once a life, for those going with them. */
 const WAIT = 3;
 /** Seconds at most, once a life, that whoever leads a raid waits short of the other side's flag for those going with them, and how far short, in metres: in to the flag alone is in to its guards alone. */
-const GATHER = 15, SHORT = [50, 90];
+const GATHER = 5, SHORT = [50, 90];
 /** The share of a side's robots, nearest first, that go after whoever has their flag. Anyone close goes too. */
 const CHASE = 0.6;
 /** Half of how wide they see at night through the Sniper's scope. */
@@ -873,7 +873,8 @@ export class Robot {
     const setting = this.waits >= 0 && left >= 40 && Math.hypot(home.x - b.x, home.z - b.z) <= 40, short = this.gathered >= 0 && left >= SHORT[0] && left <= SHORT[1] && !setting;
     if (!setting && !short) return false;
     const with_ = this.c.mates(p).filter(o => isRobot(o.id) && this.c.robot(o).role?.with === p.id), d = with_.map(o => Math.hypot(o.body.x - b.x, o.body.z - b.z));
-    const close = d.filter(v => v < (short ? 20 : 12)).length, coming = d.filter(v => v >= (short ? 20 : 12) && v < (short ? 130 : 90)).length;
+    // Short of the flag, only for those nearly there: waiting long out there for anyone further back was most of a raid's life, and no gathering came of it.
+    const close = d.filter(v => v < (short ? 20 : 12)).length, coming = d.filter(v => v >= (short ? 20 : 12) && v < (short ? 50 : 90)).length;
     if (close * 2 >= with_.length || !coming) { if (setting) this.waits = 0; return false; }
     // Waited long enough, they go on, and don't wait there again this life.
     if (short) { if (++this.gathered > G.ticks(GATHER)) { this.gathered = -1; return false; } }

@@ -94,7 +94,7 @@
       {"kind":"forest","x":85,"z":145,"w":62,"d":36,"thick":0.7,"tree":"pine"}
     ]
   },
-  "robots": {"few":6,"normal":14,"lots":24},
+  "robots": {"few":6,"normal":18,"lots":24},
   "ringEnds": [{"x":0,"z":-98},{"x":0,"z":100}],
   "pieces": [
     {"piece":"level-ground","x":0,"z":-65,"set":{"w":26,"d":26,"h":6,"skirt":15}},

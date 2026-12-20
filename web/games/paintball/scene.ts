@@ -2,6 +2,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
 import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
+import { HAND_BOXES } from './markers.ts';
 import { handFov } from './models.ts';
 import { TEAM_COLORS } from './rules.ts';
 import { seedOf, splash, vary } from './splat.ts';
@@ -155,7 +156,7 @@ export class Field {
     // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other.
     this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
     // Up to 56, midway through a reload.
-    this.hands = new Boxes(120, markerFinish(lit(new MeshLambertMaterial())));
+    this.hands = new Boxes(HAND_BOXES, markerFinish(lit(new MeshLambertMaterial())));
     this.shades = new Boxes(40, contact());
     this.ghosts = new Boxes(3000, new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthTest: false, depthWrite: false, fog: false })); this.ghosts.shade = '#fff'; this.ghosts.mesh.renderOrder = 3;
     this.wildlife.mesh.receiveShadow = true;

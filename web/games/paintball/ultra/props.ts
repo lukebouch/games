@@ -8,7 +8,7 @@ import {
 import { MeshBasicNodeMaterial, PointsNodeMaterial, ReferenceAttributeNode, type MeshLambertMaterial, type Node } from 'three/webgpu';
 import { rgb } from '../../../kit/three/color.ts';
 import { C } from '../look.ts';
-import { STEEL } from '../models.ts';
+import { BRASS, STEEL } from '../markers.ts';
 import { DRY, type Paintwork } from '../paintwork.ts';
 import { PX } from '../splat.ts';
 import { cloudCover } from './common.ts';
@@ -213,7 +213,8 @@ function markerMaterial(m: MeshLambertMaterial, ctx: Parameters<Maker>[2]) {
   const faceAt = varying(vec2(positionGeometry.dot(uAxis), positionGeometry.dot(vAxis)).mul(size));
   const along = varying(mu.normalize()).setInterpolation('flat');
   // The same rig draws the sleeves and hands. Keep fabric matte, polish the steel and lens, and pick out the tiny blocks of paint in the hopper.
-  const polish = varying(select(near(ic, STEEL), float(.78), select(near(ic, C.lens), float(1), select(near(ic, C.ink), float(.36),
+  const metal = near(ic, STEEL).or(near(ic, BRASS));
+  const polish = varying(select(metal, float(.78), select(near(ic, C.lens), float(1), select(near(ic, C.ink), float(.36),
     select(size.x.max(size.y).lessThan(.05), float(.64), float(.08)))))).setInterpolation('flat');
   const light = varying(attribute('light', 'vec4'));
   t.outputNode = Fn(() => {

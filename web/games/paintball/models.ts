@@ -1,10 +1,10 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, MACHINE, PISTOL, RED, SENTRY, SNIPER, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, GUNS, RED, SENTRY, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { HELD, marker, STEEL } from './markers.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow, skin, pants, shoe, lens } = C;
-export const STEEL = '#444b63';
 const HOT = '#8c2f39', GLINT = '#e58a8a', HAIR = '#5a3b28', SOLE = '#d9d2bd';
 const Q = Math.PI / 4;
 
@@ -24,68 +24,8 @@ function badge(r: Rig, team: number, w: number, x: number, y: number, z: number,
   else if (team === BLUE) for (const i of [-1, 1]) r.box(w * 1.25, w * 0.34, d, cream, x, y + i * w * 0.36, z);
 }
 
-// The guns, the same in your own hands as in anyone's, furthest from your eye first, with the middle of the body at the rig and the barrel along -z.
-
-/** `ammo` is how many balls show. Without it the gun is full, and one block stands for them all. */
-type Held = { barrel: number; draw: (r: Rig, c: string, ammo?: number) => void; /** Where the right and left hands go. */ grip: readonly [number, number, number]; fore: readonly [number, number, number] };
 /** Where a light goes under the barrel. */
 const UNDER = [0, -0.13, -0.36] as const;
-
-function handle(r: Rig) { r.push().move(0, -0.07, 0.15).rx(-0.24).box(0.1, 0.26, 0.12, ink, 0, -0.1, 0).pop(); }
-
-/** A tournament marker, with a grip under the barrel, a hopper on top and an air tank for a stock. Of its thirty balls up to twenty show, eight below and twelve over them. */
-export function rifle(r: Rig, c: string, ammo?: number) {
-  r.box(0.115, 0.115, 0.14, c, 0, 0.03, -0.8).box(0.09, 0.09, 0.55, STEEL, 0, 0.03, -0.53);
-  r.box(0.085, 0.24, 0.085, STEEL, 0, -0.18, -0.2).box(0.16, 0.17, 0.56, ink).box(0.17, 0.05, 0.44, c, 0, 0.02, -0.02);
-  handle(r); r.box(0.26, 0.05, 0.36, ink, 0, 0.115, 0.02).box(0.26, 0.17, 0.03, ink, 0, 0.205, -0.145).box(0.03, 0.17, 0.3, ink, 0.115, 0.205, 0.02);
-  if (ammo === undefined) r.box(0.2, 0.13, 0.28, c, 0, 0.205, 0.02);
-  else for (let i = 0, n = Math.ceil(Math.min(30, ammo) * 20 / 30); i < n; i++) {
-    const n = i < 8 ? i : i - 8, x = i < 8 ? (n % 2 - 0.5) * 0.1 : (n % 3 - 1) * 0.068, z = i < 8 ? Math.floor(n / 2) * 0.078 - 0.09 : Math.floor(n / 3) * 0.078 - 0.1;
-    r.box(0.06, 0.07, 0.06, (i * 7 + (i >> 2)) % 3 ? c : tint(c, 1.24), x, i < 8 ? 0.175 : 0.24, z);
-  }
-  r.box(0.03, 0.17, 0.3, ink, -0.115, 0.205, 0.02).box(0.26, 0.17, 0.03, ink, 0, 0.205, 0.185);
-  r.push().move(0, -0.13, 0.26).rx(0.3).box(0.15, 0.15, 0.38, STEEL, 0, 0, 0.21).box(0.155, 0.155, 0.07, c, 0, 0, 0.24).pop();
-}
-/** A target rifle, with a folded bipod, five balls in a row down its left and a scope. */
-export function sniper(r: Rig, c: string, ammo?: number) {
-  r.box(0.1, 0.1, 0.16, c, 0, 0.03, -1.44).box(0.07, 0.07, 1.08, STEEL, 0, 0.03, -0.84);
-  for (const s of [-1, 1]) r.box(0.04, 0.04, 0.42, STEEL, s * 0.06, -0.08, -0.9);
-  r.box(0.12, 0.1, 0.5, ink, 0, -0.01, -0.5).box(0.15, 0.17, 0.7, ink).box(0.16, 0.05, 0.5, c, 0, 0, 0.02).box(0.14, 0.05, 0.44, yellow, -0.15, 0.06, 0).box(0.02, 0.1, 0.44, yellow, -0.22, 0.12, 0);
-  if (ammo === undefined) r.box(0.07, 0.07, 0.41, c, -0.15, 0.12, 0);
-  else for (let i = 0; i < Math.min(5, ammo); i++) r.box(0.07, 0.07, 0.07, i % 2 ? tint(c, 1.24) : c, -0.15, 0.12, (i - 2) * 0.085);
-  handle(r); r.box(0.06, 0.1, 0.3, STEEL, 0, 0.14, 0);
-  r.box(0.12, 0.12, 0.01, lens, 0, 0.22, -0.385).box(0.16, 0.16, 0.14, ink, 0, 0.22, -0.31).box(0.1, 0.1, 0.5, ink, 0, 0.22, 0).box(0.14, 0.14, 0.1, ink, 0, 0.22, 0.27).box(0.1, 0.1, 0.01, lens, 0, 0.22, 0.322);
-  r.box(0.08, 0.07, 0.4, ink, 0, 0.03, 0.54).box(0.05, 0.05, 0.34, STEEL, 0, -0.14, 0.58).box(0.1, 0.28, 0.05, ink, 0, -0.04, 0.76);
-}
-/** A light marker: a short barrel, a slide in their colour and a stick feed along its top, five pairs. Of its fifteen balls up to ten show. */
-export function pistol(r: Rig, c: string, ammo?: number) {
-  r.box(0.1, 0.1, 0.1, c, 0, 0.03, -0.5).box(0.07, 0.07, 0.3, STEEL, 0, 0.03, -0.32);
-  r.box(0.13, 0.15, 0.42, ink, 0, 0.01, -0.02).box(0.14, 0.04, 0.3, c, 0, 0.07, -0.06).box(0.03, 0.03, 0.16, ink, 0, -0.13, 0.01);
-  handle(r); r.box(0.03, 0.1, 0.4, ink, 0.075, 0.13, -0.02);
-  if (ammo === undefined) r.box(0.12, 0.07, 0.34, c, 0, 0.13, -0.02);
-  else for (let i = 0, n = Math.ceil(Math.min(15, ammo) * 10 / 15); i < n; i++) r.box(0.06, 0.07, 0.06, (i * 3 + (i >> 1)) % 3 ? c : tint(c, 1.24), (i % 2 - 0.5) * 0.065, 0.13, Math.floor(i / 2) * 0.07 - 0.16);
-  r.box(0.03, 0.1, 0.4, ink, -0.075, 0.13, -0.02).box(0.15, 0.1, 0.03, ink, 0, 0.13, 0.19);
-}
-/** A heavy marker: a long barrel in a vented jacket, a second grip ahead, and a big box hopper on top. Of its sixty balls up to twenty-four show, in two layers of twelve. */
-export function machine(r: Rig, c: string, ammo?: number) {
-  r.box(0.13, 0.13, 0.12, c, 0, 0.03, -1).box(0.07, 0.07, 0.3, STEEL, 0, 0.03, -0.82).box(0.14, 0.14, 0.5, ink, 0, 0.03, -0.5);
-  for (let i = 0; i < 4; i++) r.box(0.15, 0.04, 0.05, STEEL, 0, 0.06, -0.68 + i * 0.1);
-  r.box(0.085, 0.24, 0.085, STEEL, 0, -0.18, -0.4).box(0.18, 0.2, 0.6, ink, 0, -0.01, 0).box(0.19, 0.05, 0.46, c, 0, 0.04, -0.02);
-  handle(r); r.box(0.28, 0.05, 0.36, ink, 0, 0.115, 0).box(0.28, 0.17, 0.03, ink, 0, 0.205, -0.165).box(0.03, 0.17, 0.33, ink, 0.125, 0.205, 0);
-  if (ammo === undefined) r.box(0.22, 0.13, 0.3, c, 0, 0.205, 0);
-  else for (let i = 0, n = Math.ceil(Math.min(60, ammo) * 24 / 60); i < n; i++) {
-    const k = i % 12;
-    r.box(0.06, 0.06, 0.06, (i * 7 + (i >> 2)) % 3 ? c : tint(c, 1.24), (k % 3 - 1) * 0.075, i < 12 ? 0.175 : 0.24, (Math.floor(k / 3) - 1.5) * 0.08);
-  }
-  r.box(0.03, 0.17, 0.33, ink, -0.125, 0.205, 0).box(0.28, 0.17, 0.03, ink, 0, 0.205, 0.165);
-  r.push().move(0, -0.1, 0.3).rx(0.2).box(0.16, 0.18, 0.36, ink, 0, 0, 0.18).box(0.165, 0.185, 0.08, c, 0, 0, 0.3).pop();
-}
-const HELD: Record<Gun, Held> = {
-  [RIFLE]: { barrel: 0.87, draw: rifle, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.2] },
-  [SNIPER]: { barrel: 1.52, draw: sniper, grip: [0, -0.2, 0.17], fore: [0, -0.1, -0.4] },
-  [PISTOL]: { barrel: 0.55, draw: pistol, grip: [0, -0.2, 0.17], fore: [0, -0.24, 0.08] },
-  [MACHINE]: { barrel: 1.06, draw: machine, grip: [0, -0.2, 0.17], fore: [0, -0.19, -0.4] },
-};
 
 // What else is on the hotbar.
 
@@ -330,7 +270,7 @@ export function fighter(r: Rig, p: Pose) {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);
     arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
-    r.push().move(0, gy, gz).scale(G); g.draw(r, c); r.move(...UNDER); LAMP.set(r.m); r.pop();
+    r.push().move(0, gy, gz).scale(G); marker(r, p.gun, c, undefined, p.kick); r.move(...UNDER); LAMP.set(r.m); r.pop();
     arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a, bands);
     if (re > 0.2) r.box(0.12, 0.2, 0.12, c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
     r.pop();
@@ -387,7 +327,7 @@ export function hands(r: Rig, h: Hold) {
   const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  g.draw(r, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)));
+  marker(r, gun, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

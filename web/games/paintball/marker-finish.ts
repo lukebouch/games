@@ -2,7 +2,7 @@
 import type { MeshLambertMaterial } from 'three';
 import { rgb } from '../../kit/three/color.ts';
 import { C } from './look.ts';
-import { STEEL } from './models.ts';
+import { BRASS, STEEL } from './markers.ts';
 import { seen } from './shading.ts';
 
 export function markerFinish(m: MeshLambertMaterial) {
@@ -29,7 +29,8 @@ if (polishOn > .5) {
   vAlong = normalize(boxToView * u);
   // The same rig draws the sleeves and hands. Keep fabric matte, polish the steel
   // and lens, and pick out the individual tiny blocks of paint in the hopper.
-  vPolish = distance(instanceColor, vec3(${rgb(STEEL)})) < .001 ? .78 :
+  vPolish = distance(instanceColor, vec3(${rgb(STEEL)})) < .001 ||
+            distance(instanceColor, vec3(${rgb(BRASS)})) < .001 ? .78 :
             distance(instanceColor, vec3(${rgb(C.lens)})) < .001 ? 1. :
             distance(instanceColor, vec3(${rgb(C.ink)})) < .001 ? .36 :
             max(vFaceSize.x, vFaceSize.y) < .05 ? .64 : .08;

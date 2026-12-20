@@ -3,7 +3,8 @@ import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
-import { POSE, fighter, machine, pistol, rifle, sniper } from './models.ts';
+import { POSE, fighter } from './models.ts';
+import { HELD, marker } from './markers.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
@@ -68,9 +69,7 @@ export type State = {
   settings: G.Settings;
 };
 
-/** Each gun's model, and the space it fills: from the muzzle at -z to the end of the stock, and from the bottom of the grip to the top. */
-const MODEL = [[rifle, -0.87, 0.66, -0.42, 0.29], [sniper, -1.52, 0.8, -0.3, 0.3], [pistol, -0.55, 0.22, -0.36, 0.2], [machine, -1.06, 0.68, -0.42, 0.3]] as const;
-/** A gun as it is on the field, from its right and a little above and behind, filling the canvas whatever its length. Only drawn again when that changes. */
+/** A gun as it is on the field, from above its left side, filling the canvas whatever its length. Only drawn again when that changes. */
 function gunPicture(e: HTMLCanvasElement | null, gun: G.Gun, c: string) {
   const key = `${gun}${c}`, g = e?.getContext('2d');
   if (!e || !g || e.dataset.drawn === key) return;
@@ -78,12 +77,13 @@ function gunPicture(e: HTMLCanvasElement | null, gun: G.Gun, c: string) {
   g.clearRect(0, 0, e.width, e.height);
   drawGun(g, e.width, e.height, gun, c);
 }
-/** A gun from its right and a little above and behind, filling `w` by `h` from the canvas's origin. */
+/** A gun from above its left side, filling `w` by `h` from the canvas's origin. */
 export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: G.Gun, c: string) {
-  const [draw, z0, z1, y0, y1] = MODEL[gun], mid = (z0 + z1) / 2, fov = 24, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * w / h), (y1 - y0) * 0.62 / t);
+  const { barrel, stock: z1, top: y1 } = HELD[gun], z0 = -barrel, y0 = -.36;
+  const mid = (z0 + z1) / 2, fov = 6, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * w / h), (y1 - y0) * 0.61 / t);
   const s = new Sketch(g, w, h);
-  s.look(d * 0.98, (y0 + y1) / 2 + d * 0.16, mid + d * 0.12, 0, (y0 + y1) / 2, mid, fov);
-  draw(s.rig.reset(), c);
+  s.look(-d * 0.9, (y0 + y1) / 2 + d * 0.43, mid + d * 0.055, 0, (y0 + y1) / 2, mid, fov);
+  marker(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
   s.paint();
 }
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you'] as const;

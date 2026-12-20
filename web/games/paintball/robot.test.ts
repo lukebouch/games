@@ -646,7 +646,7 @@ test('elimination: robots don’t wander out of the ring, or get caught up high 
   }
 });
 
-test('capture the flag: each side has one robot going for the flag with a few going with it and some at home, and whoever brings the flag home, person or robot, has the rest round them', async () => {
+test('capture the flag: each side has one robot going for the flag with a few going with it, a small side leaves nobody at home, a robot keeps with me, and whoever brings the flag home, person or robot, has the rest round them', async () => {
   const w = worldOf(MAPS.findIndex(m => m.name === 'Old Town'));
   await learn(w);
   const { m, go } = setup(1, { mode: G.CAPTURE_FLAG, fill: 3 }, w, 1), crew = m['crew'] as Crew, me = m.find(1)!;
@@ -656,8 +656,9 @@ test('capture the flag: each side has one robot going for the flag with a few go
     const bots = m.players.filter(p => p.bot && p.alive && p.team === team), lead = bots.filter(p => role(p)?.kind === 'lead');
     assert.equal(lead.length, 1, `${G.TEAM_NAMES[team]} leads`);
     assert.ok(bots.some(p => role(p)?.kind === 'escort' && role(p)?.with === lead[0].id), `${G.TEAM_NAMES[team]} escorts`);
-    assert.ok(bots.some(p => role(p)?.kind === 'guard'), `${G.TEAM_NAMES[team]} guards`);
+    assert.ok(!bots.some(p => role(p)?.kind === 'guard'), `${G.TEAM_NAMES[team]} guards`);
   }
+  assert.ok(m.players.some(p => p.bot && p.alive && role(p)?.kind === 'escort' && role(p)?.with === me.id), 'nobody keeps with me');
   // I take the other side's flag and stand with it, out of reach of paint.
   const flag = m.flags!.list[1 - me.team];
   me.body = { ...me.body, x: flag.x, y: flag.y, z: flag.z, vx: 0, vz: 0 };

@@ -21,8 +21,10 @@ const EARSHOT = 40, NEAR = 3, PASS = 1.5, SHOUT = 45, WARN = 70;
 const BEHIND = 2;
 /** Milliseconds of a tick that may go on learning a map, during the countdown and after, and on finding ways, and the most places one search looks through before giving up. */
 const LEARN = 4, READY = 10, SEEK = 1, MOST = 60000;
-/** A side's raid: who leads it, who goes with them, and who stays to guard, and when that was dealt. */
-type Squad = { lead: number; escorts: number[]; guards: number[]; at: number };
+/** The share of a side's robots that keep with each person on it, at least one and at most three. */
+const PALS = 0.25;
+/** A side's raid: who leads it, who goes with them, who stays to guard, which robots keep with which person (robot, person), and when that was dealt. */
+type Squad = { lead: number; escorts: number[]; guards: number[]; pals: [number, number][]; at: number };
 
 /** Every robot in a match, and what they share. */
 export class Crew {
@@ -106,11 +108,13 @@ export class Crew {
     if (!m.flags || !m.teams || p.team < 0 || p.team > 1) return null;
     let s = this.squads[p.team];
     if (!s || m.ticks - s.at >= G.ticks(1) || !m.find(s.lead)?.alive) s = this.squads[p.team] = this.squad(p.team as 0 | 1, s);
-    return p.id === s.lead ? { kind: 'lead', with: 0 } : s.escorts.includes(p.id) ? { kind: 'escort', with: s.lead } : s.guards.includes(p.id) ? { kind: 'guard', with: 0 } : null;
+    const pal = s.pals.find(([r]) => r === p.id);
+    return p.id === s.lead ? { kind: 'lead', with: 0 } : s.escorts.includes(p.id) ? { kind: 'escort', with: s.lead } : pal ? { kind: 'escort', with: pal[1] } : s.guards.includes(p.id) ? { kind: 'guard', with: 0 } : null;
   }
   /**
    * Who does what. Whoever has the other side's flag, person or robot, is the one the rest go with, and nearly all of them do. Otherwise a robot goes for it: one of those that went with the last if any are left, else the one nearest the flag with teammates about it,
-   * and a few go with it, most of the side once it is two captures behind. A few nearest home stay to guard it, just the one once behind. Those already at something keep at it, so nobody is sent this way and that.
+   * and a few go with it, most of the side once it is two captures behind. A few more keep with each person on the side, so a person is never left to take on the other side alone.
+   * One nearest home stays to guard it on a big side, none on a small one or once behind. Those already at something keep at it, so nobody is sent this way and that.
    */
   private squad(team: 0 | 1, was: Squad | null): Squad {
     const m = this.m, fl = m.flags!, theirs = fl.list[1 - team], stand = fl.stands[team];
@@ -132,15 +136,21 @@ export class Crew {
       const score = (o: Player) => bots.filter(q => q !== o && far(q, o.body) < 15).length * 10 - far(o, theirs);
       lead = bots.reduce((a, o) => score(o) > score(a) ? o : a);
     }
-    if (!lead) return { lead: 0, escorts: [], guards: [], at: m.ticks };
+    if (!lead) return { lead: 0, escorts: [], guards: [], pals: [], at: m.ticks };
     // How many guard goes by the whole side, people too and whoever is out just now, so that a splat doesn't send everyone this way and that, but only robots are sent.
     // Whoever was going with the last one goes on with the next.
     const n = bots.length, all = m.players.filter(o => o.team === team), size = all.length, many = all.filter(o => isRobot(o.id)).length;
     // Two captures behind, guarding what they have lost already counts for less than getting one back, so most go.
     const behind = m.tally[1 - team] - m.tally[team] >= BEHIND;
-    const guards = keep(was?.guards, o => far(o, stand), size >= 4 ? (held || behind ? 1 : Math.round(size / 4)) : 0, [lead.id]);
-    const escorts = keep(was?.escorts, o => far(o, lead.body), held ? n : clamp(Math.round(many * (behind ? 0.7 : 0.45)), 1, behind ? 8 : 5), [lead.id, ...guards]);
-    return { lead: lead.id, escorts, guards, at: m.ticks };
+    const guards = keep(was?.guards, o => far(o, stand), size >= 6 && !behind ? Math.max(1, Math.floor(size / 8)) : 0, [lead.id]);
+    // With the flag on its way home everyone goes with whoever has it; otherwise a few keep with each person not leading.
+    const pals: [number, number][] = [];
+    if (!held) for (const h of m.players.filter(o => o.alive && o.team === team && !isRobot(o.id) && o !== lead)) {
+      const old = was?.pals.filter(([, q]) => q === h.id).map(([r]) => r);
+      for (const r of keep(old, o => far(o, h.body), clamp(Math.round(many * PALS), 1, 3), [lead.id, ...guards, ...pals.map(([r]) => r)])) pals.push([r, h.id]);
+    }
+    const escorts = keep(was?.escorts, o => far(o, lead.body), held ? n : clamp(Math.round(many * (behind ? 0.7 : 0.45)), 1, behind ? 8 : 5), [lead.id, ...guards, ...pals.map(([r]) => r)]);
+    return { lead: lead.id, escorts, guards, pals, at: m.ticks };
   }
   /** A place on the hill. */
   hill(): number {

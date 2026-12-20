@@ -949,7 +949,7 @@ export class Robot {
     // Picked off twice from afar by the same one, they go round to them; and anywhere to hold is out of sight of whoever got them last from afar.
     const nest = n >= 2 && d[n - 1].by && d[n - 1].by === d[n - 2].by && d[n - 1].far > NEST && d[n - 2].far > NEST && !d[n - 1].met ? d[n - 1] : null, eye = n && d[n - 1].far > NEST ? d[n - 1].from : null;
     if (nest) nest.met = true;
-    const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, burnt, taken });
+    const w = weigh(t, this.mood, { teams: m.teams, hill: m.onHill, flags: !!m.flags, sniper: sn, sentry: p.sentries > 0, dare: this.daring(p), mate: mates.length > 0, person: mates.some(o => !isRobot(o.id)), burnt, taken });
     // Even someone set in their ways tries something else now and then.
     if (this.plan) w[this.plan.kind] *= 0.6;
     let kind = choose(w, c.rnd);
@@ -987,9 +987,9 @@ export class Robot {
       pl.spot = c.node({ x: s.x + Math.cos(a) * d, y: s.y, z: s.z + Math.sin(a) * d }); pl.legs = [pl.spot]; pl.stay = hold(); pl.to = camp(m.world, 1 - p.team);
     } else if (kind === 'hill') pl.end = m.ticks + G.ticks(this.r(20, 45));
     else if (kind === 'mate') {
-      // The nearest, and a person rather than a robot.
+      // The nearest, and a person well before a robot.
       let near = Infinity;
-      for (const o of mates) { const dd = Math.hypot(o.body.x - b.x, o.body.z - b.z) * (isRobot(o.id) ? 1 : 0.6); if (dd < near) { near = dd; pl.mate = o.id; } }
+      for (const o of mates) { const dd = Math.hypot(o.body.x - b.x, o.body.z - b.z) * (isRobot(o.id) ? 1 : 0.2); if (dd < near) { near = dd; pl.mate = o.id; } }
       pl.end = m.ticks + G.ticks(this.r(10, 25));
       if (role?.kind === 'escort') { pl.mate = role.with; pl.end = m.ticks + G.ticks(120); }
     } else { pl.legs = [c.somewhere(b)]; pl.stay = this.chance(0.3 + 0.3 * t.patient) ? G.ticks(this.r(0.3, 1.2)) : 0; }

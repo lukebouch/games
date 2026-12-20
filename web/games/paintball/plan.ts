@@ -20,6 +20,8 @@ export type Moment = {
   dare: number;
   /** A teammate is alive to go with. */
   mate: boolean;
+  /** One of those teammates is a person, whom robots rather keep with. */
+  person?: boolean;
   /** What they were about when splatted twice in one place lately. */
   burnt: Kind | null;
   /** How many teammates are about each already. */
@@ -31,12 +33,12 @@ export function weigh(t: Temper, mood: Mood, n: Moment): Record<Kind, number> {
     push: (0.15 + 1.8 * t.bold * (1.2 - t.patient)) * (0.5 + n.dare),
     flank: 0.08 + 1.5 * t.sly * t.sly,
     hold: 0.05 + 0.7 * t.patient * (0.2 + Math.max(t.high, t.under)) + (n.sniper ? 1.2 : 0) + (n.sentry ? 1 : 0),
-    mate: n.teams && n.mate ? 1.0 * t.company * t.company : 0,
+    mate: n.teams && n.mate ? 1.0 * t.company * t.company + (n.person ? 1.2 : 0) : 0,
     roam: 0.25,
     hill: n.hill ? 1.6 + t.bold : 0,
     watch: n.hill ? 0.1 + 1.8 * t.patient * (t.range + t.high) / 2 + (n.sniper ? 0.8 : 0) : 0,
     raid: n.flags ? 1.8 + 1.4 * t.bold : 0,
-    guard: n.flags ? 0.4 + 1.5 * t.patient + (n.sniper ? 0.6 : 0) + (n.sentry ? 1.5 : 0) : 0,
+    guard: n.flags ? 0.15 + 0.6 * t.patient + (n.sniper ? 0.4 : 0) + (n.sentry ? 1 : 0) : 0,
   };
   if (n.hill) { w.push *= 0.4; w.flank *= 0.4; w.hold = 0; w.mate *= 0.5; w.roam = 0; }
   if (n.flags) { w.push *= 0.3; w.flank *= 0.5; w.hold *= 0.2; w.mate *= 0.8; w.roam = 0; }
@@ -48,7 +50,8 @@ export function weigh(t: Temper, mood: Mood, n: Moment): Record<Kind, number> {
   // Twice splatted doing the same thing in the same place: something else, and if anything the long way round.
   if (n.burnt) { w[n.burnt] *= 0.2; w.flank *= 1.5; }
   // Teammates don't all do one thing.
-  for (const k of KINDS) w[k] /= 1 + 0.8 * (n.taken[k] ?? 0);
+  // Keeping with a person is the exception: several may, as a person is who the game is for. Guarding is the other way: one or two at the flag is plenty.
+  for (const k of KINDS) w[k] /= 1 + (k === 'mate' && n.person ? 0.3 : k === 'guard' ? 1.5 : 0.8) * (n.taken[k] ?? 0);
   return w;
 }
 /** One of them, the liked ones much more often, so a robot has a way of playing that shows. */

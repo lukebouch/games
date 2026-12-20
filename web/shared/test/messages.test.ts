@@ -54,9 +54,9 @@ test('FPS reports may say how a 3D game was drawing', () => {
 });
 
 test('devices are read, and kept short', () => {
-  const d = { t: 'device', match: 1, w: 1920, h: 1080, dpr: 1.25, saver: false, gpu: 'ANGLE (NVIDIA GeForce RTX 3060)' };
+  const d = { t: 'device', match: 1, w: 1920, h: 1080, dpr: 1.25, saver: false, cap: 60, gpu: 'ANGLE (NVIDIA GeForce RTX 3060)' };
   assert.deepEqual(say(d), d);
-  const { gpu: _, ...plain } = d;
+  const { gpu: _, cap: __, ...plain } = d;
   assert.deepEqual(say({ ...plain, saver: 'yes', ua: 'x' }), plain);
-  for (const bad of [{ w: 1.5 }, { h: -1 }, { dpr: 0 }, { dpr: 99 }, { gpu: 'x'.repeat(121) }, { match: undefined }]) assert.equal(say({ ...d, ...bad }), null, JSON.stringify(bad));
+  for (const bad of [{ w: 1.5 }, { h: -1 }, { dpr: 0 }, { dpr: 99 }, { gpu: 'x'.repeat(121) }, { cap: 0 }, { cap: 60.5 }, { match: undefined }]) assert.equal(say({ ...d, ...bad }), null, JSON.stringify(bad));
 });

@@ -32,7 +32,7 @@ import { Voice } from './voice.ts';
 import { Waiting } from './waiting.tsx';
 import { Pair, hidePointer, onTv, pressToFill, stayAwake } from './tv.tsx';
 import { catchAll, flush, reportTo } from './report.ts';
-import { saving } from '../../kit/canvas/battery.ts';
+import { capped, saving } from '../../kit/canvas/battery.ts';
 import { FrameCounter } from './frameRates.ts';
 import { device } from './device.ts';
 import { drawing } from '../../kit/three/quality.ts';
@@ -205,13 +205,22 @@ function reportFrames(ms: number) {
   if (rates) s.send({ t: 'fps', match, ...rates, ...drawing(ms) });
 }
 
-/** Every refresh of the screen is drawn, however fast it is. The battery saver draws about 30 a second. */
+/** Every refresh of the screen is drawn, however fast it is, up to the player's FPS cap. The battery saver draws about 30 a second. */
 const SAVING = 25;
-let last = performance.now(), owed = 0;
+let last = performance.now(), owed = 0, paced = last;
+/** Whether the FPS cap lets this refresh be drawn. Keeps to the cap on average where it doesn't divide the screen's rate, as 60 does 144 Hz. */
+function due(ms: number, cap: number) {
+  const gap = 1000 / cap, since = ms - paced;
+  if (since >= 0 && since < gap - 1) return false; // a millisecond early is close enough, as refreshes jitter
+  paced = since >= gap && since < gap * 2 ? ms - since % gap : ms;
+  return true;
+}
 const menus = contain(), pictures = contain();
 function frame(ms: number) {
   requestAnimationFrame(frame); // first, so that nothing below can be the end of them
   if (saving() && ms - last < SAVING && ms >= last) return;
+  const cap = capped();
+  if (cap && !due(ms, cap)) return;
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms; owed += dt;
   countFrame(ms);

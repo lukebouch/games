@@ -1,6 +1,6 @@
 // What to give up when a machine can't keep up: fewer pixels, then the brush, then fewer pixels still. The ink stays.
 
-import { saving } from '../../kit/canvas/battery.ts';
+import { capped, saving } from '../../kit/canvas/battery.ts';
 
 /** Frames longer than SLOW count against it, until there have been LONG seconds of them. Quicker ones make up for them. */
 export const SLOW = 1 / 45, LONG = 1.2, FORGIVE = 0.7;
@@ -16,8 +16,9 @@ export class Pace {
   frame(dt: number): boolean {
     if (this.seen < WARM) { this.seen++; return false; }
     if (dt > 0.5) return false;
-    // The battery saver means to draw half as often, so that is no sign of a slow machine.
-    if (dt > (saving() ? SLOW * 2 : SLOW)) this.slow += Math.min(dt, 0.1); else this.slow = Math.max(0, this.slow - dt * FORGIVE);
+    // The battery saver means to draw half as often, and an FPS cap may mean fewer still, so neither is a sign of a slow machine.
+    const cap = capped();
+    if (dt > Math.max(saving() ? SLOW * 2 : SLOW, cap ? 1.5 / cap : 0)) this.slow += Math.min(dt, 0.1); else this.slow = Math.max(0, this.slow - dt * FORGIVE);
     if (this.slow < LONG) return false;
     this.slow = 0;
     if (this.ratio > SOFT) this.ratio = Math.max(SOFT, this.ratio * STEP);

@@ -354,9 +354,9 @@ export class Room {
   }
 
   /** Said again as their FPS start to be counted afresh, so the last is kept. */
-  device(p: Player, match: number, { w, h, dpr, saver, gpu }: Device) {
+  device(p: Player, match: number, { w, h, dpr, saver, cap, gpu }: Device) {
     if (!this.counting(p, match)) return;
-    this.devices.set(p.id, { ...(p.ua && { ua: p.ua }), w, h, dpr: Math.round(dpr * 100) / 100, saver, ...(gpu && { gpu }) });
+    this.devices.set(p.id, { ...(p.ua && { ua: p.ua }), w, h, dpr: Math.round(dpr * 100) / 100, saver, ...(cap && { cap }), ...(gpu && { gpu }) });
   }
 
   private counting(p: Player, match: number) { return this.phase === 'match' && match === this.matches && this.seated.has(p.id); }
@@ -424,7 +424,7 @@ export class Room {
         }
         header.devices = [...this.devices].map(([id, d]) => ({ id, ...d }));
         header.legend.devices = 'What each player with FPS plays on, by player id: ua is their browser\'s user agent, cut to 200 characters. '
-          + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, '
+          + 'If their page said: w and h are the window in CSS pixels, dpr its devicePixelRatio, saver whether battery saver capped drawing at about 30 FPS, cap the most FPS they chose to draw, '
           + 'and gpu the graphics card WebGL names.';
         text = JSON.stringify(header) + text.slice(end);
       }

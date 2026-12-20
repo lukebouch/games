@@ -1,3 +1,5 @@
+import { capped } from '../canvas/battery.ts';
+
 // How much lighting and how many pixels a device can draw smoothly, chosen as it goes from frame times.
 
 /** What a player can choose. Each game keeps their choice under its own name. */
@@ -49,7 +51,8 @@ export class Quality {
     this.elapsed += Math.min(dt, 0.1);
     this.frames++;
     if (this.elapsed < 1) return;
-    const fps = this.frames / this.elapsed;
+    // A cap below 60 is the player's choice, not a slow machine, so frames are judged as a share of it.
+    const cap = capped(), fps = this.frames / this.elapsed * (cap && cap < 60 && !saver ? 60 / cap : 1);
     this.elapsed = this.frames = 0;
     const auto = setting === 'Auto' && !saver;
     if (auto && fps < 50 && this.level !== 'Low') {

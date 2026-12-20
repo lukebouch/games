@@ -92,7 +92,7 @@ export type FrameRates = { min: number; max: number; avg: number };
 /** How a 3D game was drawing when FPS were sampled: its lighting level and pixels per CSS pixel, which it lowers to keep up. */
 export type Drawing = { level?: 'Low' | 'Medium' | 'High' | 'Ultra'; ratio?: number };
 /** The screen a player plays on, so their FPS can be told apart from someone else's. `gpu` is what WebGL calls the graphics card. */
-export type Device = { w: number; h: number; dpr: number; saver: boolean; gpu?: string };
+export type Device = { w: number; h: number; dpr: number; saver: boolean; cap?: number; gpu?: string };
 
 export type ClientMsg =
   | ({ t: 'fps'; match: number } & FrameRates & Drawing)

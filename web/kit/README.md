@@ -33,7 +33,7 @@ A view whose patches would be mostly overhead can travel in another shape: give 
 
 ### A player's own settings: `ctx.options`
 
-The settings dialog behind Settings in the bar holds everything a player sets for themselves: volume, the voice call, Show FPS and Battery saver for every game, the host's live settings mid-match, and, under the game's name, whatever the game on screen gives it. Put a game's own there, not in a menu or control of its own.
+The settings dialog behind Settings in the bar holds everything a player sets for themselves: volume, the voice call, Show FPS, FPS cap and Battery saver for every game, the host's live settings mid-match, and, under the game's name, whatever the game on screen gives it. Put a game's own there, not in a menu or control of its own.
 
 ```ts
 ctx.options([                          // until the game leaves the screen; calling again replaces them

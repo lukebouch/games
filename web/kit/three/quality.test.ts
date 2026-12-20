@@ -71,3 +71,14 @@ test('frame rates name a game\'s tier above High, unless the battery saver drops
   run(q, 60, 1, 'High', true);
   assert.equal(drawing()?.level, 'Low');
 });
+
+test('a frame rate held down by the FPS cap is no reason to lower the lighting', async () => {
+  const { setCap } = await import('../canvas/battery.ts');
+  setCap(30);
+  try {
+    const q = new Quality();
+    run(q, 30, 20);
+    assert.equal(q.level, 'High');
+    assert.equal(q.ratio, 1.75);
+  } finally { setCap(0); }
+});

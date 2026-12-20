@@ -446,14 +446,14 @@ test('the journal says what each player with FPS plays on, and how they were dra
   room.pick(a, 'paintball'); room.start(a);
   const screen = { w: 1920, h: 1080, dpr: 1.254, saver: false };
   room.device(a, 0, { ...screen, gpu: 'stale' }); // from the match before
-  room.device(a, 1, { ...screen, gpu: 'RTX' });
+  room.device(a, 1, { ...screen, cap: 60, gpu: 'RTX' });
   room.tick();
   room.fps(a, 1, { min: 100, max: 120, avg: 118, level: 'High', ratio: 1.749 });
   room.fps(b, 1, { min: 20, max: 60, avg: 40 });
   room.toSetup(a);
   const header = JSON.parse(kept[0].split('\n')[0]);
   assert.deepEqual(header.fps.map(({ id, level, ratio }: { id: number; level?: string; ratio?: number }) => [id, level, ratio]), [[a.id, 'High', 1.75], [b.id, undefined, undefined]]);
-  assert.deepEqual(header.devices, [{ id: a.id, ua: 'Windows Chrome', w: 1920, h: 1080, dpr: 1.25, saver: false, gpu: 'RTX' }, { id: b.id, ua: 'Mac Chrome' }]);
+  assert.deepEqual(header.devices, [{ id: a.id, ua: 'Windows Chrome', w: 1920, h: 1080, dpr: 1.25, saver: false, cap: 60, gpu: 'RTX' }, { id: b.id, ua: 'Mac Chrome' }]);
   assert.ok(header.legend.devices && header.legend.fps.includes('ratio'));
   assert.ok(!header.devices.some((d: { id: number }) => d.id === c.id));
   room.start(a); room.toSetup(a);

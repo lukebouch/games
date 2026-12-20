@@ -2,7 +2,7 @@
 // own settings while it is on screen, the match's for the host partway through one, and this device's.
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { saving, save } from '../../kit/canvas/battery.ts';
+import { CAPS, capped, saving, save, setCap } from '../../kit/canvas/battery.ts';
 import { liveOf } from '../protocol.ts';
 import { click, startAudio } from './audio.ts';
 import { TalkMark } from './call.tsx';
@@ -89,9 +89,13 @@ function Row({ o }: { o: Option }) {
     }
   }
 }
-/** Shown for every game: battery saver and the FPS counter hold on this device wherever it goes. */
+/** Shown for every game: battery saver, the FPS cap and the FPS counter hold on this device wherever it goes. */
 const DEVICE: Option[] = [
   { kind: 'switch', label: 'Show FPS', keys: '`', get: fpsShown, set: toggleFps },
+  {
+    kind: 'range', label: 'FPS cap', title: 'The most frames drawn each second, in every game on this device. Lower saves battery on fast screens',
+    min: 0, max: CAPS.length - 1, step: 1, get: () => CAPS.indexOf(capped() as typeof CAPS[number]), set: i => setCap(CAPS[i] ?? 0), shown: i => (CAPS[i] ? String(CAPS[i]) : 'Off'),
+  },
   { kind: 'switch', label: 'Battery saver', title: 'Fewer frames and pixels, in every game on this device', get: saving, set: save },
 ];
 function ReportPlayer({ s }: { s: Session }) {

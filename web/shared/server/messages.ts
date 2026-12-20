@@ -26,7 +26,7 @@ const KINDS = [
   kind('answer', { id: raw, yes: flag }),
   kind('signal', { to: id, call: id, mine: id, data: z.string().max(MAX_SIGNAL) }),
   kind('fps', { match: id, min: fps, max: fps, avg: fps, level: z.enum(['Low', 'Medium', 'High', 'Ultra']).optional(), ratio: z.number().min(0.1).max(8).optional() }),
-  kind('device', { match: id, w: pixels, h: pixels, dpr: z.number().min(0.1).max(16), saver: flag, gpu: z.string().max(120).optional() }),
+  kind('device', { match: id, w: pixels, h: pixels, dpr: z.number().min(0.1).max(16), saver: flag, cap: z.number().int().min(1).max(1000).optional(), gpu: z.string().max(120).optional() }),
   kind('input', { match: id, data: raw }),
   kind('sync', { at: z.number() }),
   kind('report', {

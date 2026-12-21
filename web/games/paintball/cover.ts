@@ -55,10 +55,12 @@ export class Cover<T> {
       for (const t of tiles) pixels(t, face, centre, f, r, s.drips, part);
       // Above whatever might show under it.
       let layer = 0;
-      for (const list of [part.sure, part.edge]) for (const p of list) {
+      // Read ownership once, before replacing it. Edge pixels never take ownership.
+      for (const p of part.edge) {
         const o = this.owner(pl, p);
         if (o) layer = Math.max(layer, this.parts.get(o)!.layer + 1);
-        for (const e of pl.edges.get(p) ?? []) layer = Math.max(layer, e.layer + 1);
+        const edges = pl.edges.get(p);
+        if (edges) for (const e of edges) layer = Math.max(layer, e.layer + 1);
       }
       const lose = (o: Part) => {
         shrunk.add(o);
@@ -67,9 +69,13 @@ export class Cover<T> {
       };
       for (const p of part.sure) {
         const o = this.owner(pl, p);
-        if (o) lose(this.parts.get(o)!);
+        if (o) {
+          const owner = this.parts.get(o)!;
+          layer = Math.max(layer, owner.layer + 1);
+          lose(owner);
+        }
         const e = pl.edges.get(p);
-        if (e) { pl.edges.delete(p); for (const q of e) lose(q); }
+        if (e) { pl.edges.delete(p); for (const q of e) { layer = Math.max(layer, q.layer + 1); lose(q); } }
         this.own(pl, p, part.id); part.shown++;
       }
       for (const p of part.edge) {
@@ -162,7 +168,7 @@ function pixels(t: Tile, face: Face, centre: readonly number[], f: Form | null, 
   const j0 = Math.round((t.p[v] - t.h / 2) / PX), j1 = Math.round((t.p[v] + t.h / 2) / PX);
   for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) {
     const x = (i + 0.5) * PX - centre[u], y = (j + 0.5) * PX - centre[v];
-    const d = f ? distance(f, x, y, drips) : Math.max(Math.abs(x), Math.abs(y)) - r;
+    const d = f ? distance(f, x, y, drips, -EDGE) : Math.max(Math.abs(x), Math.abs(y)) - r;
     if (d > EDGE) continue;
     (d < -EDGE ? part.sure : part.edge).push((i + OFF) * SPAN + j + OFF);
   }

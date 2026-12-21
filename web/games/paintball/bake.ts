@@ -107,7 +107,7 @@ type BakeGrid = {
 
 const bakeGrids = new WeakMap<World, BakeGrid>();
 
-function gridOf(w: World): BakeGrid {
+export function gridOf(w: World): BakeGrid {
   let g = bakeGrids.get(w);
   if (g) return g;
   const { start: ws, ids: wi, b: wb, see } = w.grid;
@@ -674,7 +674,10 @@ export function sunny(w: World, x: number, y: number, z: number) {
 
 /** Whether a point is in something solid and drawn. */
 export function inside(w: World, x: number, y: number, z: number, not = -1): boolean {
-  const g = gridOf(w);
+  return insideGrid(gridOf(w), x, y, z, not);
+}
+
+export function insideGrid(g: BakeGrid, x: number, y: number, z: number, not = -1): boolean {
   const i = Math.floor(x + g.hw), k = Math.floor(z + g.hd);
   if (i < 0 || k < 0 || i >= g.w || k >= g.d) return y < 0;
   const c = k * g.w + i;

@@ -151,6 +151,7 @@ test('a splash is merged into a few rectangles covering exactly its squares, on 
   for (const [hit, n] of hits) for (let seed = 1; seed <= 30; seed++) {
     const one = squares(w, deco, seed, hit, n), merged = splash(w, deco, seed, hit, n);
     assert.deepEqual(merged.drips, one.drips);
+    assert.deepEqual(merged.tiles, merge(one.tiles, plane(n)));
     for (const t of one.tiles) assert.ok(t.w === CELL && t.h === CELL);
     assert.deepEqual(cover(merged.tiles, n), cover(one.tiles, n));
     before += one.tiles.length; after += merged.tiles.length;

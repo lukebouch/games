@@ -2,7 +2,7 @@
 // It is drawn in big square pixels on a grid fixed to the world, to match the blocks everything else is made of.
 // The shape is drawn on squares laid over the surface. Each square works out the shape for itself on the graphics card, from the seed,
 // so `form` here and `SHAPE` below must agree. The squares only say where there is room for paint.
-import { inside } from './bake.ts';
+import { gridOf, insideGrid } from './bake.ts';
 import { waterOnFace, type Box, type World } from './world.ts';
 
 type Deco = (x: number, z: number) => Box[];
@@ -73,18 +73,24 @@ function capsule(x: number, y: number, ax: number, ay: number, bx: number, by: n
   return box(px - dx * h, py - dy * h) - r;
 }
 const BLEND = 0.04;
-function body(f: Form, x: number, y: number) {
+function body(f: Form, x: number, y: number, threshold = -Infinity) {
   let d = smin(circle(x, y, f.core[0]), circle(x, y, f.core[1]), BLEND);
-  for (const g of f.fingers) d = smin(d, Math.min(capsule(x, y, 0, 0, g.x, g.y, g.stem), box(x - g.x, y - g.y) - g.tip), BLEND);
+  // Smooth unions can only lower d. For threshold tests we can stop early.
+  for (const g of f.fingers) {
+    if (d < threshold) break;
+    d = smin(d, Math.min(capsule(x, y, 0, 0, g.x, g.y, g.stem), box(x - g.x, y - g.y) - g.tip), BLEND);
+  }
   return d;
 }
 function drip(d: Drip, len: number, x: number, y: number) {
   return smin(capsule(x, y, d.x, d.top, d.x, d.top - len, d.stem), circle(x, y, { x: d.x, y: d.top - len, r: d.ball }), BLEND);
 }
-/** How far from the edge of the settled shape, negative inside, with drips of the given lengths. */
-export function distance(f: Form, x: number, y: number, drips: readonly number[]) {
-  let d = body(f, x, y);
-  f.drips.forEach((g, k) => { if (drips[k] > 0) d = smin(d, drip(g, drips[k], x, y), BLEND); });
+/** How far from the edge of the settled shape, negative inside, with drips of the given lengths.
+ * With a threshold, distances below it may return early once safely inside. */
+export function distance(f: Form, x: number, y: number, drips: readonly number[], threshold = -Infinity) {
+  let d = body(f, x, y, threshold);
+  if (d < threshold) return d;
+  for (let k = 0; k < 2; k++) if (drips[k] > 0) d = smin(d, drip(f.drips[k], drips[k], x, y), BLEND);
   for (const c of f.dots) d = Math.min(d, circle(x, y, c));
   return d;
 }
@@ -122,24 +128,25 @@ export function maskSplash(seed: number, W: number, H: number, cover = 0.88) {
   }
   return out;
 }
-/** How far from the shape at its biggest, while it pops or a drip bounces. Negative inside. */
-function biggest(f: Form, x: number, y: number) {
-  let d = body(f, x / OVERSHOOT, y / OVERSHOOT) * OVERSHOOT;
-  for (const c of f.dots) d = Math.min(d, circle(x, y, c, c.r * OVERSHOOT));
-  return d;
+/** Can the popping body or a dot reach this square? */
+function reaches(f: Form, x: number, y: number, reach: number, bodyLimit: number) {
+  if ((box(x, y) / OVERSHOOT - f.R) * OVERSHOOT < reach) return true;
+  for (const c of f.dots) if (circle(x, y, c, c.r * OVERSHOOT) < reach) return true;
+  if (box(x, y) > bodyLimit) return false;
+  return body(f, x / OVERSHOOT, y / OVERSHOOT) * OVERSHOOT < reach;
 }
 
 /** Check all four corners and move the square out onto any trim that covers it. */
-function place(w: World, deco: Deco, face: ReturnType<typeof plane>, p: Point, size: number) {
+function place(w: World, grid: ReturnType<typeof gridOf>, deco: Deco, face: ReturnType<typeof plane>, p: Point, size: number) {
   const { ax, sign, u, v } = face, e = size * 0.49, at = p[ax];
   for (let i = 0; i < 4; i++) {
     const a = i & 1 ? e : -e, b = i & 2 ? e : -e;
     p[u] += a; p[v] += b;
     if (Math.abs(p[0]) > w.w / 2 || Math.abs(p[2]) > w.d / 2) return false;
     p[ax] = at - sign * 0.02;
-    if (!inside(w, ...p)) return false;
+    if (!insideGrid(grid, p[0], p[1], p[2])) return false;
     p[ax] = at + sign * 0.02;
-    if (inside(w, ...p)) return false;
+    if (insideGrid(grid, p[0], p[1], p[2])) return false;
     p[ax] = at;
     p[u] -= a; p[v] -= b;
   }
@@ -147,12 +154,15 @@ function place(w: World, deco: Deco, face: ReturnType<typeof plane>, p: Point, s
   // panel. Only reject a square if an edge still sticks out past its face.
   let edge = -Infinity;
   for (const b of deco(p[0], p[2])) {
-    const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1];
-    if (p[u] < lo[u] - e || p[u] > hi[u] + e || p[v] < lo[v] - e || p[v] > hi[v] + e) continue;
-    const out = sign > 0 ? hi[ax] : lo[ax], back = sign > 0 ? lo[ax] : hi[ax];
+    const loU = u === 0 ? b.x0 : b.z0, hiU = u === 0 ? b.x1 : b.z1;
+    if (p[u] < loU - e || p[u] > hiU + e) continue;
+    const loV = v === 1 ? b.y0 : b.z0, hiV = v === 1 ? b.y1 : b.z1;
+    if (p[v] < loV - e || p[v] > hiV + e) continue;
+    const lo = ax === 0 ? b.x0 : ax === 1 ? b.y0 : b.z0, hi = ax === 0 ? b.x1 : ax === 1 ? b.y1 : b.z1;
+    const out = sign > 0 ? hi : lo, back = sign > 0 ? lo : hi;
     if ((out - p[ax]) * sign <= 0 || (back - p[ax]) * sign > 0.01) continue;
     if ((out - at) * sign > 0.2) return false;
-    if (p[u] - e < lo[u] || p[u] + e > hi[u] || p[v] - e < lo[v] || p[v] + e > hi[v]) edge = Math.max(edge, out * sign);
+    if (p[u] - e < loU || p[u] + e > hiU || p[v] - e < loV || p[v] + e > hiV) edge = Math.max(edge, out * sign);
     else p[ax] = out;
   }
   return p[ax] * sign >= edge;
@@ -167,8 +177,7 @@ export const snap = (x: number) => Math.round(x / PX) * PX;
 /** Seeded so a restored splash has the same outline and dried drips as the original. A fleck is a single square drop of that size.
  * The squares are merged into as few rectangles as cover them, to keep the paint light on the graphics card. */
 export function splash(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck = 0): Mark {
-  const m = squares(w, deco, seed, hit, n, fleck);
-  return fleck ? m : { ...m, tiles: merge(m.tiles, plane(n)) };
+  return layout(w, deco, seed, hit, n, fleck, true);
 }
 /** Joins squares of one size on one face into rectangles covering exactly the same squares: along each row as far as it goes, then down while every square under it is there too. */
 export function merge(tiles: readonly Tile[], face: ReturnType<typeof plane>): Tile[] {
@@ -199,15 +208,37 @@ export function merge(tiles: readonly Tile[], face: ReturnType<typeof plane>): T
 }
 /** The splash as single squares, before `merge`. */
 export function squares(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck = 0): Mark {
+  return layout(w, deco, seed, hit, n, fleck, false);
+}
+
+function layout(w: World, deco: Deco, seed: number, hit: readonly number[], n: readonly number[], fleck: number, merged: boolean): Mark {
   const water = waterOnFace(w, hit, n);
   if (water !== undefined) return { water, tiles: [], drips: [0, 0] };
   const face = plane(n), { ax, u, v } = face, at = [...hit];
   at[u] = snap(at[u]); at[v] = snap(at[v]);
   const tiles: Tile[] = [], none: Mark = { tiles, drips: [0, 0] };
+  const grid = gridOf(w);
+  // Each 2 m column can contain hundreds of decorations. Keep their order
+  // (trim can stack), but skip any that cannot reach this splash's plane.
+  // Allow the full 20 cm lift, 1 cm gap and 1 mm for rounding.
+  const columns = new Map<Box[], Box[]>();
+  const nearby: Deco = (x, z) => {
+    const boxes = deco(x, z);
+    if (boxes.length < 8) return boxes;
+    let eligible = columns.get(boxes);
+    if (!eligible) {
+      eligible = boxes.filter(b => {
+        const lo = ax === 0 ? b.x0 : ax === 1 ? b.y0 : b.z0, hi = ax === 0 ? b.x1 : ax === 1 ? b.y1 : b.z1;
+        return face.sign > 0 ? hi > at[ax] && lo - at[ax] <= 0.211 : lo < at[ax] && at[ax] - hi <= 0.211;
+      });
+      columns.set(boxes, eligible);
+    }
+    return eligible;
+  };
   const point = (x: number, y: number, size: number) => {
     const p: Point = [at[0], at[1], at[2]];
     p[u] += x; p[v] += y;
-    return place(w, deco, face, p, size) ? p : null;
+    return place(w, grid, fleck ? deco : nearby, face, p, size) ? p : null;
   };
   if (fleck) {
     // Pixels count when their middle is inside, so two by two covers any fleck a ball throws.
@@ -216,19 +247,33 @@ export function squares(w: World, deco: Deco, seed: number, hit: readonly number
     return none;
   }
   const f = form(seedOf(seed)), s = CELL, reach = (s + PX) * Math.SQRT1_2 + 0.005;
-  const cells = new Map<number, Point | null>();
-  const cell = (i: number, j: number) => {
-    const k = (i + 64) * 256 + j + 128;
-    if (!cells.has(k)) cells.set(k, point(i * s, j * s, s));
-    return cells.get(k)!;
-  };
   let extent = 0;
   for (const g of f.fingers) extent = Math.max(extent, Math.hypot(g.x, g.y) + g.tip);
+  // Fingers extend past both core squares. Allow BLEND / 4 for each
+  // smooth union, then only loose dots can reach beyond this bound.
+  const bodyLimit = (extent + (1 + f.fingers.length) * BLEND / 4) * OVERSHOOT + reach;
   for (const c of f.dots) extent = Math.max(extent, Math.hypot(c.x, c.y) + c.r);
   const N = Math.ceil(extent * OVERSHOOT / s);
-  const keep = new Set<number>();
+  // One empty column on either side stops horizontal runs. Drips can
+  // start one row below the centre and probe up to twelve rows.
+  const bottom = Math.max(N, 12), stride = 2 * N + 3;
+  const index = (i: number, j: number) => (j + bottom) * stride + i + N + 1;
+  const cells: (Point | null | undefined)[] = new Array(stride * (bottom + N + 1));
+  const cell = (i: number, j: number) => {
+    const k = index(i, j);
+    if (cells[k] === undefined) cells[k] = point(i * s, j * s, s);
+    return cells[k];
+  };
+  const kept = new Uint8Array(cells.length);
+  let origin = -1;
+  const keep = (i: number, j: number) => {
+    const k = index(i, j);
+    if (origin < 0) origin = k;
+    if (!merged && !kept[k]) tiles.push({ p: cells[k]!, w: s, h: s });
+    kept[k] = 1;
+  };
   for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
-    if (biggest(f, i * s, j * s) < reach && cell(i, j)) keep.add((i + 64) * 256 + j + 128);
+    if (reaches(f, i * s, j * s, reach, bodyLimit) && cell(i, j)) keep(i, j);
   }
   const drips: [number, number] = [0, 0];
   // Follow the wall down, the full width of the drip. Stop at the first gap, ledge or change of trim.
@@ -247,10 +292,30 @@ export function squares(w: World, deco: Deco, seed: number, hit: readonly number
     if (len < 0.05) return;
     drips[k] = len;
     for (let jj = j0; jj > j; jj--) for (let i = i0; i <= i1; i++) {
-      if (drip(d, len * OVERSHOOT, i * s, jj * s) < reach) keep.add((i + 64) * 256 + jj + 128);
+      if (drip(d, len * OVERSHOOT, i * s, jj * s) < reach) keep(i, jj);
     }
   });
-  for (const k of keep) tiles.push({ p: cells.get(k)!, w: s, h: s });
+  // Already in grid order. Grow each rectangle right, then down, at one depth.
+  if (merged && origin >= 0) {
+    // Use the first retained square as in merge(), including corner rounding.
+    const ou = cells[origin]![u], ov = cells[origin]![v];
+    for (let k = index(-N, -bottom); k <= index(N, N); k++) {
+      if (!kept[k]) continue;
+      const p = cells[k]!, depth = p[ax];
+      let width = 1, height = 1;
+      while (kept[k + width] && cells[k + width]![ax] === depth) width++;
+      rows: for (;;) {
+        const row = k + height * stride;
+        for (let i = row; i < row + width; i++) if (!kept[i] || cells[i]![ax] !== depth) break rows;
+        height++;
+      }
+      for (let j = k; j < k + height * stride; j += stride) kept.fill(0, j, j + width);
+      p[u] = ou + (k % stride - origin % stride + (width - 1) / 2) * s;
+      p[v] = ov + (Math.floor(k / stride) - Math.floor(origin / stride) + (height - 1) / 2) * s;
+      tiles.push({ p, w: width * s, h: height * s });
+    }
+    tiles.sort((a, b) => a.p[ax] - b.p[ax]);
+  }
   return { tiles, drips };
 }
 

@@ -15,7 +15,7 @@ export type Place = {
   w: World; night: boolean;
   /** Arena movers that cast moving shadows by day (scene.ts `cast`). */
   casters: Object3D[];
-  /** Drawn only by Ultra: added to the field before it draws and taken away after. */
+  /** Drawn only by Ultra: attached until WebGL takes over or the map closes. */
   objects: Object3D[];
   /** Drawn by Ultra over the finished, anti-aliased field and added to it, so thin moving lines (rain) keep their strength.
    * Nothing hides them but what they test themselves against `Ctx.depth`. */

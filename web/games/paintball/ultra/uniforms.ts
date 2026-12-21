@@ -9,6 +9,7 @@ export const state = {
   fogNear: 110, fogFar: 1050, fogColour: new Color(),
   /** 1 by day, 0 by night. */
   day: 1,
+  mirroring: 0,
   /** The field's eye, for materials drawn with the hands' own camera. */
   eye: new Vector3(),
 };
@@ -34,6 +35,7 @@ export const u = {
   aurora: reference('value', 'vec3', seen.aurora),
   fogNear: reference('fogNear', 'float', state),
   fogFar: reference('fogFar', 'float', state),
+  mainView: reference('mirroring', 'float', state).lessThan(.5),
   day: reference('day', 'float', state),
   eye: reference('eye', 'vec3', state),
   /** Seamless cloud noise (weather.ts), red for the bank and green for its detail. */

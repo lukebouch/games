@@ -82,7 +82,7 @@ export function dayStatic(c: Ctx, opts: { traced?: boolean; bounce: boolean; sha
     let fill: V3, beam: V3;
     if (ground) {
       const { diff, lt, bn } = groundAt(ground, wp.xz, !!opts.traced);
-      if (opts.shadows) If(sunUp, () => { sh.assign(l.sunShadow); if (x.movingShade) sh.mulAssign(x.movingShade(wp)); });
+      if (opts.shadows) If(u.mainView.and(sunUp), () => { sh.assign(l.sunShadow); if (x.movingShade) sh.mulAssign(x.movingShade(wp)); });
       const hemi = mix(lit.ground, lit.sky, SKY_DIR.y.mul(.5).add(.5)).div(PI);
       const indirect = opts.traced
         ? bn.mul(bn).add(lt.rgb.mul(u.lamps)).mul(2)
@@ -91,7 +91,7 @@ export function dayStatic(c: Ctx, opts: { traced?: boolean; bounce: boolean; sha
       fill = diff.mul(indirect); beam = diff.mul(direct);
     } else if (dirBaked) {
       const dir = varying(dirBaked);
-      If(dir.r.add(dir.g).add(dir.b).greaterThan(0).and(dir.a.greaterThan(.5)), () => {
+      If(u.mainView.and(dir.r.add(dir.g).add(dir.b).greaterThan(0)).and(dir.a.greaterThan(.5)), () => {
         sh.assign(l.sunShadow);
         if (x.movingShade) sh.mulAssign(x.movingShade(wp));
       });
@@ -102,7 +102,8 @@ export function dayStatic(c: Ctx, opts: { traced?: boolean; bounce: boolean; sha
       // Cool open shade, warm key. Keep the sky fill when a cloud crosses the sun.
       const b = beam.mul(opts.traced ? vec3(1.34, 1.23, 1.10) : vec3(1.23, 1.17, 1.08)).mul(cloudLight(wp, u.sun)).toVar();
       const f = fill.mul(opts.traced ? vec3(.86, .94, 1.09) : vec3(.80, .90, 1.09));
-      col.assign(finishSurface(f.add(b), wp, b, u.sun, true, face, x));
+      col.assign(f.add(b));
+      If(u.mainView, () => { col.assign(finishSurface(col, wp, b, u.sun, true, face, x)); });
     } else col.assign(highlights(fill.add(beam)));
     return vec4(airAround(col, wp, positionView.z.negate(), !!opts.field), 1);
   })();
@@ -130,19 +131,21 @@ export function nightStatic(c: Ctx, opts: { highLights?: boolean; shadows: boole
     const hemi = ground ? lit.sky.div(PI) : skyLight(n).div(PI);
     const indirect = hemi.mul(lightA).add(lamp.mul(mix(float(1), u.lamps, step(.02, lightA)).mul(2)));
     const direct = lit.sun.mul(n.dot(u.sun).max(0).div(PI).mul(spotScale)).toVar();
-    if (opts.shadows) If(direct.r.add(direct.g).add(direct.b).greaterThan(0), () => {
+    if (opts.shadows) If(u.mainView.and(direct.r.add(direct.g).add(direct.b).greaterThan(0)), () => {
       direct.mulAssign(l.sunShadow);
       if (x.movingShade) direct.mulAssign(x.movingShade(wp));
     });
-    const spot = vec3(0).toVar();
-    for (let i = 0; i < SPOTS; i++) {
-      const s = spotAt(i, wp, n).toVar();
-      if (opts.shadows && i < l.spotShadows.length) If(s.r.add(s.g).add(s.b).greaterThan(0), () => { s.mulAssign(l.spotShadows[i]); });
-      spot.addAssign(s);
-    }
-    direct.addAssign(spot.div(PI).mul(spotScale));
+    If(u.mainView.and(lit.spots), () => {
+      const spot = vec3(0).toVar();
+      for (let i = 0; i < SPOTS; i++) {
+        const s = spotAt(i, wp, n).toVar();
+        if (opts.shadows && i < l.spotShadows.length) If(s.r.add(s.g).add(s.b).greaterThan(0), () => { s.mulAssign(l.spotShadows[i]); });
+        spot.addAssign(s);
+      }
+      direct.addAssign(spot.div(PI).mul(spotScale));
+    });
     const col = diff.mul(indirect.add(direct)).toVar();
-    if (opts.field) col.assign(finishSurface(col, wp, direct, u.sun, false, face, x));
+    if (opts.field) If(u.mainView, () => { col.assign(finishSurface(col, wp, direct, u.sun, false, face, x)); });
     // Only the bulbs high above the park shine past the normal night visibility limit.
     const range = opts.highLights ? select(lightA.lessThan(.02).and(wp.y.greaterThan(8)), float(165), u.fogFar) : u.fogFar;
     return vec4(mix(col, u.air, smoothstep(u.fogNear, range, positionView.z.negate())), 1);
@@ -163,15 +166,17 @@ export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bou
   if (bounce) indirect.addAssign(bounce.mul(u.day.mul(2 * BOUNCE)));
   const dotNL = n.dot(u.sun).max(0);
   const sun = lit.sun.mul(dotNL).toVar();
-  If(dotNL.greaterThan(0).and(lit.shadowed.greaterThan(.5)), () => { sun.mulAssign(l.sunShadow); });
+  If(u.mainView.and(dotNL.greaterThan(0)).and(lit.shadowed.greaterThan(.5)), () => { sun.mulAssign(l.sunShadow); });
   // Clouds cross the sun only by day.
-  sun.mulAssign(u.day.greaterThan(.5).select(cloudLight(world, u.sun), 1));
+  If(u.day.greaterThan(.5), () => { sun.mulAssign(cloudLight(world, u.sun)); });
   const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
-  for (let i = 0; i < SPOTS; i++) {
-    const s = spotAt(i, positionWorld, n).toVar();
-    if (i < l.spotShadows.length) If(s.r.add(s.g).add(s.b).greaterThan(0), () => { s.mulAssign(l.spotShadows[i]); });
-    direct.addAssign(s);
-  }
+  If(u.mainView.and(lit.spots), () => {
+    for (let i = 0; i < SPOTS; i++) {
+      const s = spotAt(i, positionWorld, n).toVar();
+      if (i < l.spotShadows.length) If(s.r.add(s.g).add(s.b).greaterThan(0), () => { s.mulAssign(l.spotShadows[i]); });
+      direct.addAssign(s);
+    }
+  });
   return { diffuse, n, world, light, direct: direct.div(PI), indirect };
 }
 

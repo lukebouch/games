@@ -15,7 +15,7 @@ import { canopy } from '../rain.ts';
 import { hashCell } from './common.ts';
 import type { Ctx, Maker, Place } from './context.ts';
 import type { Lights } from './light.ts';
-import { u } from './uniforms.ts';
+import { state, u } from './uniforms.ts';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -174,6 +174,7 @@ class Puddles extends Node {
     renderer.getDrawingBufferSize(this.size);
     const scale = Math.min(.35, 512 / Math.max(1, this.size.x));
     this.target.setSize(Math.max(1, Math.round(this.size.x * scale)), Math.max(1, Math.round(this.size.y * scale)));
+    const mirroring = state.mirroring;
     const target = renderer.getRenderTarget(), mrt = renderer.getMRT(), autoClear = renderer.autoClear;
     // The shadows were drawn for the field's eye. The mirror reuses them.
     const shadows = [this.lights.sun.shadow].map(s => [s, s.autoUpdate, s.needsUpdate] as const);
@@ -187,10 +188,12 @@ class Puddles extends Node {
       renderer.setMRT(null);
       renderer.setRenderTarget(this.target);
       renderer.autoClear = true;
+      state.mirroring = 1;
       renderer.render(scene, this.cam);
       this.image.value = this.target.texture;
       this.on.value = 1;
     } finally {
+      state.mirroring = mirroring;
       this.drawing = false;
       for (const [s, auto, needs] of shadows) { s.autoUpdate = auto; s.needsUpdate = needs; }
       for (const o of hidden) o.visible = true;

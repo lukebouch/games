@@ -7,6 +7,7 @@ import type { Ctx } from './context.ts';
 
 type V3 = Node<'vec3'>;
 const CLOUD_BASE = 96;
+const STEPS = 24;
 
 /** The exact same sky as the dome at the far clip (shading.ts GRADIENT). */
 export function gradient(dir: V3, sun: V3, horizon: V3, high: V3, night: boolean) {
@@ -29,21 +30,25 @@ function density(p: V3) {
   const h = p.y.sub(CLOUD_BASE).div(32);
   const uv = weatherUV(p.xz);
   const field = u.weatherMap.sample(uv).level(float(0)).rg;
-  // Billows on two upright planes give the sides and undersides relief independently of the footprint.
-  const side = u.weatherMap.sample(vec2(uv.x.add(uv.y.mul(.38)), h.mul(.056)).mul(2.4).add(field.g.mul(.035))).level(float(0)).rg;
-  const end = u.weatherMap.sample(vec2(uv.y.sub(uv.x.mul(.45)), h.mul(.045)).mul(3.3).add(side.r.mul(.045)).sub(u.drift.mul(.0004))).level(float(0)).rg;
-  const billows = vec2(field.g, field.g).add(side).add(end).sub(1.5).dot(vec2(.092, .068));
-  const dome = h.mul(2).sub(.75);
-  const profile = dome.mul(dome).mul(.24).add(h.mul(.06));
-  return field.r.lessThan(.29).select(0, smoothstep(.445, .575, field.r.add(billows).sub(profile)).mul(smoothstep(0, .1, h)).mul(smoothstep(.75, 1, h).oneMinus()));
+  const rho = float(0).toVar();
+  If(field.r.greaterThanEqual(.29), () => {
+    // Billows on two upright planes give the sides and undersides relief independently of the footprint.
+    const side = u.weatherMap.sample(vec2(uv.x.add(uv.y.mul(.38)), h.mul(.056)).mul(2.4).add(field.g.mul(.035))).level(float(0)).rg;
+    const end = u.weatherMap.sample(vec2(uv.y.sub(uv.x.mul(.45)), h.mul(.045)).mul(3.3).add(side.r.mul(.045)).sub(u.drift.mul(.0004))).level(float(0)).rg;
+    const billows = vec2(field.g, field.g).add(side).add(end).sub(1.5).dot(vec2(.092, .068));
+    const dome = h.mul(2).sub(.75);
+    const profile = dome.mul(dome).mul(.24).add(h.mul(.06));
+    rho.assign(smoothstep(.445, .575, field.r.add(billows).sub(profile)).mul(smoothstep(0, .1, h)).mul(smoothstep(.75, 1, h).oneMinus()));
+  });
+  return rho;
 }
 
 /** Marches the cloud layer above the field from the eye (weather.ts `cloudSky`). */
 function cloudSky(sky: V3, dir: V3, sun: V3, sunlight: V3) {
   const out = vec3(sky).toVar();
-  If(dir.y.greaterThanEqual(.055).and(cameraPosition.y.lessThan(CLOUD_BASE + 32)), () => {
+  If(u.mainView.and(dir.y.greaterThan(.085)).and(cameraPosition.y.lessThan(CLOUD_BASE + 32)), () => {
     const start = float(CLOUD_BASE).sub(cameraPosition.y).div(dir.y).max(0);
-    const stride = float(CLOUD_BASE + 32).sub(cameraPosition.y).div(dir.y).sub(start).div(28);
+    const stride = float(CLOUD_BASE + 32).sub(cameraPosition.y).div(dir.y).sub(start).div(STEPS);
     // Break up horizon bands without a repeating screen-space pattern.
     const hash = vec3(screenCoordinate.x, screenCoordinate.y, screenCoordinate.x).mul(vec3(.1031, .103, .0973)).fract().toVar();
     hash.addAssign(hash.dot(hash.yzx.add(33.33)));
@@ -53,7 +58,7 @@ function cloudSky(sky: V3, dir: V3, sun: V3, sunlight: V3) {
     const underside = mix(vec3(.34, .48, .69), vec3(.43, .31, .53), sunset);
     const cap = mix(vec3(.92, .95, 1), vec3(.99, .67, .54), sunset);
     const col = vec3(0).toVar(), transmit = float(1).toVar();
-    Loop(28, ({ i }) => {
+    Loop(STEPS, ({ i }) => {
       const p = cameraPosition.add(dir.mul(start.add(float(i).add(phase).mul(stride))));
       const rho = density(p).toVar();
       If(rho.greaterThan(.001), () => {

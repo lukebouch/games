@@ -18,9 +18,8 @@ export function prepare(place: Place, ctx: Ctx) {
   place.movingShade = () => shade;
   const was = new Map<Object3D, [number, boolean]>();
   place.frame.push(() => {
-    copy(ctx.lights.sun, sun);
     const size = Math.min(1024, Math.max(512, ctx.lights.sun.shadow.mapSize.x >> 2));
-    if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    copy(ctx.lights.sun, sun, size);
     sun.shadow.autoUpdate = true;
     for (const c of place.casters) { was.set(c, [c.layers.mask, c.castShadow]); c.layers.set(MOVERS); c.castShadow = true; }
   });

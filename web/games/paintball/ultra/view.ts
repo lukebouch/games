@@ -52,6 +52,7 @@ export class UltraView {
   private field: ReturnType<typeof pass>;
   private overlay: ReturnType<typeof pass>;
   private overlays = new Scene();
+  private watched?: Scene;
   ready = false;
   failed = false;
   /** Settles once the renderer has started, or failed to. */
@@ -88,7 +89,14 @@ export class UltraView {
     this.started = this.renderer.init().then(() => { this.ready = true; }, e => { this.failed = true; console.warn('Ultra could not start', e); });
   }
   get backend() { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; }
-  show(on: boolean) { this.canvas.style.display = on ? 'block' : 'none'; }
+  show(on: boolean) {
+    this.canvas.style.display = on ? 'block' : 'none';
+    if (!on) this.detach();
+  }
+  /** Leave the shared scene clean whenever WebGL takes over. */
+  private detach() {
+    for (const o of this.ctx.place?.objects ?? []) o.removeFromParent();
+  }
   setSize(width: number, height: number, ratio: number) {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
@@ -97,12 +105,18 @@ export class UltraView {
   /** A new map, or none. `casters` are the arena's moving parts that cast moving shadows by day. */
   setWorld(w: World | null, night = false, casters: Object3D[] = []) {
     const old = this.ctx.place;
+    this.detach();
+    this.overlays.clear();
     if (old) for (const d of old.dispose.splice(0)) d();
     this.ctx.place = undefined;
     if (!w) return;
     const place: Place = { w, night, casters, objects: [], overlays: [], frame: [], after: [], dispose: [], keep: new Map() };
     this.ctx.place = place;
+    this.watched = undefined;
     prepareNight(place, this.ctx); prepareOutdoors(place, this.ctx); prepareMovers(place, this.ctx);
+    if (place.overlays.length) this.overlays.add(...place.overlays);
+    // Only rainy maps need a full-size overlay. Else the pass just clears to black.
+    this.overlay.setResolutionScale(place.overlays.length ? 1 : .125);
   }
   private build() {
     const p = this.field;
@@ -156,7 +170,11 @@ export class UltraView {
     this.field.scene = f.scene;
     this.showHands.value = f.hands ? 1 : 0;
     if (f.hands) this.drawHands(f);
-    this.lights.watch(f.scene);
+    // Beams installs its fixed set of lights when the field loads a world.
+    if (this.watched !== f.scene) {
+      this.lights.watch(f.scene);
+      this.watched = f.scene;
+    }
     this.lights.sync(f.sky);
     syncUniforms(f.scene.fog as { near: number; far: number; color: Color } | null, f.night);
     state.eye.copy(f.eye);
@@ -165,15 +183,12 @@ export class UltraView {
     update(f);
     const place = this.ctx.place;
     if (place) for (const hook of place.frame) hook(f);
-    if (place?.objects.length) f.scene.add(...place.objects);
-    if (place?.overlays.length) this.overlays.add(...place.overlays);
+    if (place?.objects.length && place.objects[0].parent !== f.scene) f.scene.add(...place.objects);
     this.dress(f.scene);
     try {
       this.pipeline!.render();
     } finally {
       this.undress();
-      if (place?.objects.length) f.scene.remove(...place.objects);
-      if (place?.overlays.length) this.overlays.remove(...place.overlays);
       if (place) for (const hook of place.after) hook();
     }
     return true;

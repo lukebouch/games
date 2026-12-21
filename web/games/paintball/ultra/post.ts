@@ -90,12 +90,15 @@ function airFor(place: Place, d: Drawn, shadowMap: TextureNode | null, ground: D
     const inside = cell.x.greaterThanEqual(0).and(cell.y.greaterThanEqual(0)).and(cell.x.lessThan(mapSize.x)).and(cell.y.lessThan(mapSize.y));
     const land = textureLoad(ground, ivec2(clamp(cell, vec2(0), mapSize.sub(1)))).rg;
     const h = p.y.sub(land.x);
-    const flow = p.xz.sub(u.drift.mul(vec2(.84, .3))).div(155);
-    const shape = u.weatherMap.sample(flow.add(vec2(.02, -.035).mul(h))).level(float(0)).rg;
-    const bank = smoothstep(.4, .7, shape.dot(vec2(.72, .28)));
-    const top = land.y.mul(1.45).add(.5).add(bank.mul(1.95));
-    const mist = land.y.mul(bank).mul(smoothstep(top.mul(.24), top, h).oneMinus());
-    return inside.and(h.greaterThanEqual(0)).and(h.lessThanEqual(4)).and(land.y.greaterThan(0)).select(mist, float(0));
+    const density = float(0).toVar();
+    If(inside.and(h.greaterThanEqual(0)).and(h.lessThanEqual(4)).and(land.y.greaterThan(0)), () => {
+      const flow = p.xz.sub(u.drift.mul(vec2(.84, .3))).div(155);
+      const shape = u.weatherMap.sample(flow.add(vec2(.02, -.035).mul(h))).level(float(0)).rg;
+      const bank = smoothstep(.4, .7, shape.dot(vec2(.72, .28)));
+      const top = land.y.mul(1.45).add(.5).add(bank.mul(1.95));
+      density.assign(land.y.mul(bank).mul(smoothstep(top.mul(.24), top, h).oneMinus()));
+    });
+    return density;
   };
   const sunAt = (p: V3) => {
     if (!shadowMap) return float(1);

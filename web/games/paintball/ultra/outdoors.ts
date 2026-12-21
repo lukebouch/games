@@ -1,7 +1,7 @@
 // Ultra's outdoors by day: windblown grass and pollen in the sun (weather.ts `meadow` and `pollen`).
 // Both are drawn only by Ultra, and neither writes depth, so they never move the contact shading.
 import { AdditiveBlending, BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, type DataTexture, type Node } from 'three/webgpu';
-import { attribute, cameraPosition, clamp, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, float, Fn, instanceIndex, int, ivec2, positionGeometry, positionLocal, positionWorld, screenSize, smoothstep, textureLoad, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, clamp, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, float, Fn, If, instanceIndex, int, ivec2, positionGeometry, positionLocal, positionWorld, screenSize, smoothstep, textureLoad, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { weatherGround } from '../weather.ts';
 import { cloudLight, gustAt } from './common.ts';
 import { kept, type Ctx, type Maker, type Place } from './context.ts';
@@ -63,7 +63,11 @@ function meadow(place: Place, ctx: Ctx) {
   const xz = at.xz.add(side.mul(positionGeometry.x.mul(.062)).add(side.mul(.055).add(vec2(.105, .038).mul(gust)).mul(h.mul(h))).mul(scale));
   const y = at.y.add(scale.mul(h).mul(gust.mul(-.038).add(.19))).sub(.012);
   // Blades with no grass under them, or too far to see, collapse to a point and draw nothing.
-  m.positionNode = land.z.equal(0).or(dist.greaterThanEqual(35)).select(vec3(0, -1e4, 0), vec3(xz.x, y, xz.y));
+  m.positionNode = Fn(() => {
+    const pos = vec3(0, -1e4, 0).toVar();
+    If(land.z.notEqual(0).and(dist.lessThan(35)), () => { pos.assign(vec3(xz.x, y, xz.y)); });
+    return pos;
+  })();
   m.receivedShadowPositionNode = positionLocal.add(vec3(0, .06, 0));
   const grass = varying(vec3(int(land.z).shiftRight(int(16)).bitAnd(int(255)), int(land.z).shiftRight(int(8)).bitAnd(int(255)), int(land.z).bitAnd(int(255))).div(255));
   const tall = varying(h), glint = varying(seed.x), fade = varying(smoothstep(8, 35, dist).oneMinus());

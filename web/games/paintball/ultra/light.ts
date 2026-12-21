@@ -13,12 +13,14 @@ export const lights = {
   sun: new Color(), sky: new Color(), ground: new Color(), up: new Vector3(0, 1, 0),
   /** 0 for the hands, which the sun's shadow map doesn't cover. */
   shadowed: 1,
+  spots: 0,
 };
 export const lit = {
   sun: reference('sun', 'color', lights) as unknown as Node<'vec3'>,
   sky: reference('sky', 'color', lights) as unknown as Node<'vec3'>,
   ground: reference('ground', 'color', lights) as unknown as Node<'vec3'>,
   up: reference('up', 'vec3', lights),
+  spots: reference('spots', 'float', lights).greaterThan(0),
   shadowed: reference('shadowed', 'float', lights),
 };
 
@@ -69,6 +71,9 @@ export class Lights {
     lights.ground.copy(sky.groundColor).multiplyScalar(sky.intensity);
     lights.up.copy(sky.position).normalize();
     lights.shadowed = 1;
+    // Beams exists only at night. Even then, most frames have no active torch.
+    lights.spots = this.own?.intensity || this.field.some(s => s.intensity > 0) ? 1 : 0;
+    if (!lights.spots) return;
     this.casters.forEach((c, i) => {
       const f = this.field[i];
       if (f) { this.take(f, c); copy(f, c); } else c.intensity = 0;
@@ -83,7 +88,7 @@ export class Lights {
     lights.ground.copy(sky.groundColor).multiplyScalar(sky.intensity);
     lights.up.copy(sky.position).normalize();
     lights.shadowed = 0;
-    for (const c of spotColour) c.set(0, 0, 0);
+    lights.spots = 0;
   }
   /** WebGL draws again: it must redraw the shadows Ultra drew in its place. */
   handBack() {
@@ -110,12 +115,17 @@ function put(i: number, l: SpotLight) {
 }
 
 /** Copies a light, its aim and its shadow's settings. */
-export function copy(from: DirectionalLight | SpotLight, to: DirectionalLight | SpotLight) {
+export function copy(from: DirectionalLight | SpotLight, to: DirectionalLight | SpotLight, size?: number) {
   to.color.copy(from.color); to.intensity = from.intensity;
   to.position.copy(from.position); to.target.position.copy(from.target.position);
   const a = from.shadow, b = to.shadow;
   b.bias = a.bias; b.normalBias = a.normalBias; b.radius = a.radius; b.autoUpdate = false;
-  if (!b.mapSize.equals(a.mapSize)) { b.mapSize.copy(a.mapSize); b.map?.dispose(); b.map = null; b.needsUpdate = true; }
+  // Three's ShadowNode resizes its existing render target when it draws the shadow.
+  const width = size ?? a.mapSize.x, height = size ?? a.mapSize.y;
+  if (b.mapSize.x !== width || b.mapSize.y !== height) {
+    b.mapSize.set(width, height);
+    b.needsUpdate = true;
+  }
   if ((from as SpotLight).isSpotLight) {
     const f = from as SpotLight, t = to as SpotLight;
     t.angle = f.angle; t.penumbra = f.penumbra; t.distance = f.distance; t.decay = f.decay;

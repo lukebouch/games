@@ -73,7 +73,9 @@ function fastWater(r: Recipe) {
     const indirect = skyLight(up).mul(light.a).div(Math.PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2)));
     const sun = lit.sun.mul(u.sun.y.max(0)).mul(select(isDay(), cloudLight(at, u.sun), float(1)));
     const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
-    for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));
+    If(u.mainView.and(lit.spots), () => {
+      for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));
+    });
     const col = diffuse.mul(indirect.add(direct.div(Math.PI)));
     return vec4(litFog(col, at), 1);
   })();
@@ -178,7 +180,8 @@ class MirrorNode extends Node {
     const scale = Math.min(.35, 512 / Math.max(1, _size.x));
     m.target.setSize(Math.max(1, Math.round(_size.x * scale)), Math.max(1, Math.round(_size.y * scale)));
     const hidden: Object3D[] = [];
-    for (const group of [this.all.water, this.all.skip]) for (const o of group) if (o.visible) { o.visible = false; hidden.push(o); }
+    for (const group of [this.all.water, this.all.skip, this.all.place.objects]) for (const o of group) if (o.visible) { o.visible = false; hidden.push(o); }
+    const mirroring = state.mirroring;
     const target = renderer.getRenderTarget(), mrt = renderer.getMRT(), autoClear = renderer.autoClear;
     // The lit materials find the eye from here (field.ts `shadeLit`).
     _eye.copy(state.eye); state.eye.copy(cam.position);
@@ -187,9 +190,11 @@ class MirrorNode extends Node {
       renderer.setMRT(colourOnly);
       renderer.setRenderTarget(m.target);
       renderer.autoClear = true;
+      state.mirroring = 1;
       renderer.render(scene, cam);
       m.enabled.value = 1;
     } finally {
+      state.mirroring = mirroring;
       state.eye.copy(_eye);
       renderer.setMRT(mrt);
       renderer.setRenderTarget(target);

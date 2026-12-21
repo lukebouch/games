@@ -1,7 +1,7 @@
 // Works out where feet can get to, with the real limits of physics.ts. Robots find their way with it, and tests check the maps with it. It is slow work, so a match does it in slices.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, wadeDepth, type World } from './world.ts';
+import { type Base, isLarge, type Ladder, liftAt, lieAt, overlaps, type World } from './world.ts';
 import { type Body, fits } from './physics.ts';
 
 export type Move = 'walk' | 'jump' | 'drop' | 'ladder' | 'leap' | 'lift';
@@ -19,41 +19,153 @@ export type Nav = {
   /** Only by crouching. */
   duck: Uint8Array;
 };
-const R = G.HALF, E = 1e-4;
+const R = G.HALF, E = 1e-4, EPS = 1e-6;
 /** How much dearer a step in water is than one on dry ground. */
 const WADING = 2.5;
+const lim = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v);
 
 const drain = <T>(it: Generator<void, T>): T => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 export const buildNav = (world: World, cell = 0.5): Nav => drain(navSteps(world, cell));
 /** Stops often, to be carried on with later. */
 export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
-  const w = world, nx = Math.floor((w.w - 2 * G.EDGE) / cell) + 1, nz = Math.floor((w.d - 2 * G.EDGE) / cell) + 1, ox = -(nx - 1) * cell / 2, oz = -(nz - 1) * cell / 2;
-  const X: number[] = [], Y: number[] = [], Z: number[] = [], low: number[] = [], off: number[] = [], column = new Int32Array(nx * nz + 1);
-  const { start, ids, b } = w.grid;
-  const add = (x: number, z: number) => {
-    const tops = new Map<number, boolean>(), put = (y: number, o: boolean) => tops.set(y, (tops.get(y) ?? true) && o);
-    const i0 = Math.max(0, Math.floor(x - R + w.w / 2 + E)), i1 = Math.min(w.w - 1, Math.floor(x + R + w.w / 2 - E)), k0 = Math.max(0, Math.floor(z - R + w.d / 2 + E)), k1 = Math.min(w.d - 1, Math.floor(z + R + w.d / 2 - E));
-    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
-      const c = k * w.w + i;
-      put(w.terrain.h[c], false);
-      for (let j = start[c]; j < start[c + 1]; j++) {
-        const q = ids[j], o = q * 6;
-        if (x - R < b[o + 3] - E && x + R > b[o] + E && z - R < b[o + 5] - E && z + R > b[o + 2] + E) put(b[o + 4], !!w.boxes[q].off);
+  const w = world, W = w.w, D = w.d, hw = W / 2, hd = D / 2;
+  const nx = Math.floor((W - 2 * G.EDGE) / cell) + 1, nz = Math.floor((D - 2 * G.EDGE) / cell) + 1;
+  const ox = -(nx - 1) * cell / 2, oz = -(nz - 1) * cell / 2, cols = nx * nz;
+  const { start, ids, b } = w.grid, terrainH = w.terrain.h;
+  const lifts = w.lifts ?? [], hasLifts = lifts.length > 0;
+  const boxOff = new Uint8Array(w.boxes.length);
+  for (let q = 0; q < w.boxes.length; q++) if (w.boxes[q].off) boxOff[q] = 1;
+
+  let nodeCap = Math.max(16, Math.ceil(cols * 1.25)), n = 0;
+  let X = new Float64Array(nodeCap), Y = new Float64Array(nodeCap), Z = new Float64Array(nodeCap);
+  let low = new Uint8Array(nodeCap), off = new Uint8Array(nodeCap);
+  const column = new Int32Array(cols + 1);
+  const growNodes = () => {
+    nodeCap = Math.ceil(nodeCap * 1.5);
+    const nx_ = new Float64Array(nodeCap); nx_.set(X); X = nx_;
+    const ny_ = new Float64Array(nodeCap); ny_.set(Y); Y = ny_;
+    const nz_ = new Float64Array(nodeCap); nz_.set(Z); Z = nz_;
+    const nl_ = new Uint8Array(nodeCap); nl_.set(low); low = nl_;
+    const no_ = new Uint8Array(nodeCap); no_.set(off); off = no_;
+  };
+
+  // Reusable scratch buffers for columns that touch boxes or lifts.
+  let topCap = 64, topY = new Float64Array(topCap), topOff = new Uint8Array(topCap);
+  let boxCap = 64, boxY0 = new Float64Array(boxCap), boxY1 = new Float64Array(boxCap);
+  const growTops = () => {
+    topCap *= 2;
+    const ty = new Float64Array(topCap); ty.set(topY); topY = ty;
+    const to_ = new Uint8Array(topCap); to_.set(topOff); topOff = to_;
+  };
+  const growBoxBuf = () => {
+    boxCap *= 2;
+    const b0 = new Float64Array(boxCap); b0.set(boxY0); boxY0 = b0;
+    const b1 = new Float64Array(boxCap); b1.set(boxY1); boxY1 = b1;
+  };
+  const liftCols = hasLifts ? new Uint8Array(cols) : null;
+
+  const buildNodeRow = (k: number) => {
+    const z = oz + k * cell;
+    const k0 = Math.max(0, Math.floor(z - R + hd + E)), k1 = Math.min(D - 1, Math.floor(z + R + hd - E));
+    const ovK0 = lim(Math.floor(z - R + EPS + hd), D - 1), ovK1 = lim(Math.floor(z + R - EPS + hd), D - 1);
+    const zLoE = z - R + E, zHiE = z + R - E, zLo = z - R + EPS, zHi = z + R - EPS;
+    const rowCol = k * nx;
+    for (let i = 0; i < nx; i++) {
+      const col = rowCol + i;
+      const x = ox + i * cell;
+      const i0 = Math.max(0, Math.floor(x - R + hw + E)), i1 = Math.min(W - 1, Math.floor(x + R + hw - E));
+      const ovI0 = lim(Math.floor(x - R + EPS + hw), W - 1), ovI1 = lim(Math.floor(x + R - EPS + hw), W - 1);
+
+      let inLift = false;
+      if (hasLifts) {
+        for (let l = 0; l < lifts.length; l++) {
+          const lf = lifts[l];
+          if (x > lf.x0 && x < lf.x1 && z > lf.z0 && z < lf.z1) { inLift = true; liftCols![col] = 1; break; }
+        }
       }
-    }
-    // In an elevator, every stop is somewhere to stand.
-    for (const l of w.lifts ?? []) if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) for (const y of l.stops) put(y, false);
-    for (const [y, o] of [...tops].sort((p, q) => p[0] - q[0])) {
-      const tall = fits(w, x, y, z);
-      if (!tall && !fits(w, x, y, z, G.LOW)) continue;
-      X.push(x); Y.push(y); Z.push(z); low.push(tall ? 0 : 1); off.push(o ? 1 : 0);
+
+      let hasBox = false, maxH = -Infinity, minH = Infinity;
+      for (let kk = ovK0; kk <= ovK1; kk++) {
+        const row = kk * W;
+        for (let ii = ovI0; ii <= ovI1; ii++) {
+          const c = row + ii;
+          const h = terrainH[c];
+          if (h > maxH) maxH = h;
+          if (h < minH) minH = h;
+          if (start[c] < start[c + 1]) hasBox = true;
+        }
+      }
+
+      if (!hasBox && !inLift && i0 === ovI0 && i1 === ovI1 && k0 === ovK0 && k1 === ovK1 && (minH === maxH || maxH - minH > EPS)) {
+        // Open terrain with no boxes or lifts: only maxH fits, and it always fits standing.
+        if (n === nodeCap) growNodes();
+        X[n] = x; Y[n] = maxH; Z[n] = z; low[n] = 0; off[n] = 0; n++;
+      } else {
+        const xLoE = x - R + E, xHiE = x + R - E, xLo = x - R + EPS, xHi = x + R - EPS;
+        let topLen = 0, boxLen = 0;
+        const putTop = (y: number, o: number) => {
+          for (let t = 0; t < topLen; t++) {
+            if (topY[t] === y) { if (!o) topOff[t] = 0; return; }
+          }
+          if (topLen === topCap) growTops();
+          topY[topLen] = y; topOff[topLen] = o; topLen++;
+        };
+        for (let kk = ovK0; kk <= ovK1; kk++) {
+          const row = kk * W, inK = kk >= k0 && kk <= k1;
+          for (let ii = ovI0; ii <= ovI1; ii++) {
+            const c = row + ii, inCand = inK && ii >= i0 && ii <= i1;
+            if (inCand) putTop(terrainH[c], 0);
+            for (let j = start[c], end = start[c + 1]; j < end; j++) {
+              const q = ids[j], o = q * 6;
+              const bx0 = b[o], bx1 = b[o + 3], bz0 = b[o + 2], bz1 = b[o + 5];
+              if (xLo < bx1 && xHi > bx0 && zLo < bz1 && zHi > bz0) {
+                if (boxLen === boxCap) growBoxBuf();
+                boxY0[boxLen] = b[o + 1]; boxY1[boxLen] = b[o + 4]; boxLen++;
+              }
+              if (inCand && xLoE < bx1 && xHiE > bx0 && zLoE < bz1 && zHiE > bz0) {
+                putTop(b[o + 4], boxOff[q]);
+              }
+            }
+          }
+        }
+        // In an elevator, every stop is somewhere to stand.
+        if (inLift) for (let l = 0; l < lifts.length; l++) {
+          const lf = lifts[l];
+          if (x > lf.x0 && x < lf.x1 && z > lf.z0 && z < lf.z1) for (let s = 0; s < lf.stops.length; s++) putTop(lf.stops[s], 0);
+        }
+        // Insertion-sort candidate heights ascending.
+        for (let t = 1; t < topLen; t++) {
+          const ty = topY[t], to_ = topOff[t];
+          let p = t - 1;
+          while (p >= 0 && topY[p] > ty) { topY[p + 1] = topY[p]; topOff[p + 1] = topOff[p]; p--; }
+          topY[p + 1] = ty; topOff[p + 1] = to_;
+        }
+        for (let t = 0; t < topLen; t++) {
+          const y = topY[t], y0 = y + EPS;
+          if (y0 < maxH) continue;
+          const y1Tall = y + G.TALL - EPS, y1Low = y + G.LOW - EPS;
+          let tall = true, fitsLow = true;
+          for (let m = 0; m < boxLen; m++) {
+            if (y0 < boxY1[m]) {
+              const by0 = boxY0[m];
+              if (y1Low > by0) { fitsLow = false; break; }
+              if (y1Tall > by0) tall = false;
+            }
+          }
+          if (!fitsLow) continue;
+          if (n === nodeCap) growNodes();
+          X[n] = x; Y[n] = y; Z[n] = z; low[n] = tall ? 0 : 1; off[n] = topOff[t]; n++;
+        }
+      }
+      column[col + 1] = n;
     }
   };
-  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { add(ox + i * cell, oz + k * cell); column[k * nx + i + 1] = X.length; if (i % 16 === 15) yield; }
-  const n = X.length, first = new Int32Array(n + 1);
+  for (let k = 0; k < nz; k++) { buildNodeRow(k); yield; }
+
+  const first = new Int32Array(n + 1);
   // Millions of links on a large field. Write straight into the final buffers so
   // growing five JS arrays and then copying them doesn't exhaust the server heap.
-  let edges = 0, capacity = n * 8;
+  let edges = 0, capacity = Math.max(16, Math.ceil(n * 9));
   let to = new Int32Array(capacity), kind = new Uint8Array(capacity), cost = new Float64Array(capacity), via = new Int32Array(capacity), duck = new Uint8Array(capacity);
   function grow() {
     // Ladders and jumps can give a node more than eight neighbours.
@@ -64,89 +176,432 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
     const ladders = new Int32Array(capacity); ladders.set(via); via = ladders;
     const crouch = new Uint8Array(capacity); crouch.set(duck); duck = crouch;
   }
-  const tops: number[] = [], wet = new Uint8Array(n);
-  for (const l of w.ladders) { yield; tops.push(ladderTop(w, l, X, Y, Z, low)); }
-  if (w.water.length) for (let q = 0; q < n; q++) {
-    if (q % 512 === 0) yield;
-    wet[q] = wadeDepth(w, X[q], Y[q], Z[q]) > 0.1 ? 1 : 0;
-  }
-  /** Nothing in the way for a body crouched anywhere along a straight line at a height. */
-  const clear = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number) => !overlaps(w, Math.min(ax, bx) - R, y0, Math.min(az, bz) - R, Math.max(ax, bx) + R, y1, Math.max(az, bz) + R);
-  yield;
-  for (let a = 0; a < n; a++) {
-    if (a % 16 === 15) yield;
-    first[a] = edges;
-    const link = (t: number, k: number, c: number, d: boolean, l = -1) => {
-      if (edges === capacity) grow();
-      to[edges] = t; kind[edges] = k; cost[edges] = c; via[edges] = l; duck[edges] = d || low[a] || low[t] ? 1 : 0;
-      edges++;
-    };
-    const x = X[a], y = Y[a], z = Z[a], i = Math.round((x - ox) / cell), k = Math.round((z - oz) / cell), up = fits(w, x, y + G.STEP_UP, z, G.LOW), lift = liftAt(w, x, y, z), hop = (low[a] || lift ? false : fits(w, x, y + G.JUMP_UP, z, G.LOW));
-    for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) {
-      if (!di && !dk || i + di < 0 || k + dk < 0 || i + di >= nx || k + dk >= nz) continue;
-      const c = (k + dk) * nx + i + di, diag = di && dk, len = cell * (diag ? Math.SQRT2 : 1), bx = ox + (i + di) * cell, bz = oz + (k + dk) * cell;
-      let fell = false, level = false;
-      for (let q = column[c + 1] - 1; q >= column[c]; q--) {
-        const dy = Y[q] - y, slow = low[a] || low[q] ? 2 : 1;
-        if (dy > G.JUMP_UP) continue;
-        // Nobody falls in an elevator, or drops into one: it holds them at its stops.
-        if ((lift || liftAt(w, X[q], Y[q], Z[q])) && Math.abs(dy) > G.STEP_UP + E) continue;
-        const go = (h: number) => {
-          if (Math.abs(dy) <= G.STEP_UP + E) {
-            const t = Math.max(y, Y[q]), s = y + G.STEP_UP;
-            return clear(x, z, bx, bz, t, t + h) || !diag && up && clear(x, z, bx, bz, s, s + h) && clear(bx, bz, bx, bz, Y[q], s + h) ? WALK : -1;
-          }
-          return dy < 0 && !fell && !diag && clear(x, z, bx, bz, y, y + h) && clear(bx, bz, bx, bz, Y[q], y + h) ? DROP : -1;
-        };
-        let m = go(G.TALL);
-        const bent = m < 0;
-        if (bent) m = go(G.LOW);
-        // Wading is slow and in the open, so worth going round.
-        if (m === WALK) { link(q, WALK, len * (bent ? 2 : slow) * (wet[q] ? WADING : 1), bent); level = true; }
-        else if (m === DROP) { link(q, DROP, len + Math.min(3, -dy * 0.3), bent); fell = true; }
-        else if (!diag && hop && Math.abs(dy) <= G.JUMP_UP) {
-          const s = y + G.JUMP_UP, over = (h: number) => clear(x, z, bx, bz, s, s + h) && clear(bx, bz, bx, bz, Y[q], s + h);
-          if (over(G.TALL)) link(q, HOP, len + 1.7, false); else if (over(G.LOW)) link(q, HOP, len + 2, true);
+
+  const tops: number[] = [];
+  let ladderCols: Map<number, number[]> | null = null;
+  if (w.ladders.length) {
+    ladderCols = new Map();
+    for (let l = 0; l < w.ladders.length; l++) {
+      yield;
+      const q = w.ladders[l];
+      tops.push(ladderTop(w, q, X, Y, Z, low, column, nx, nz, ox, oz, cell));
+      const mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2;
+      const li0 = Math.max(0, Math.floor((mx - 0.8 - ox) / cell) - 1), li1 = Math.min(nx - 1, Math.ceil((mx + 0.8 - ox) / cell) + 1);
+      const lk0 = Math.max(0, Math.floor((mz - 0.8 - oz) / cell) - 1), lk1 = Math.min(nz - 1, Math.ceil((mz + 0.8 - oz) / cell) + 1);
+      for (let ck = lk0; ck <= lk1; ck++) {
+        const cz = oz + ck * cell;
+        if (Math.abs(cz - mz) > 0.8) continue;
+        for (let ci = li0; ci <= li1; ci++) {
+          const cx = ox + ci * cell;
+          if (Math.abs(cx - mx) > 0.8) continue;
+          const cc = ck * nx + ci;
+          let list = ladderCols.get(cc);
+          if (!list) ladderCols.set(cc, list = []);
+          list.push(l);
         }
       }
-      // Off an edge at a run. Only counted when looking for places nobody can get back from.
-      if (diag || level || low[a] || !hop || lift) continue;
-      for (let m = 2; m * cell <= 3.5; m++) {
-        const ci = i + di * m, ck = k + dk * m;
-        if (ci < 0 || ck < 0 || ci >= nx || ck >= nz || !clear(x, z, ox + ci * cell, oz + ck * cell, y + G.JUMP_UP, y + G.JUMP_UP + G.LOW)) break;
-        const cc = ck * nx + ci;
-        for (let q = column[cc + 1] - 1; q >= column[cc]; q--) if (Y[q] <= y + G.JUMP_UP && clear(X[q], Z[q], X[q], Z[q], Y[q], Math.max(y, Y[q]) + G.LOW)) { link(q, LEAP, m * cell * 3 + 2, true); break; }
-      }
-    }
-    // Up or down an elevator to its other stops, from right where they stand.
-    if (lift) for (let q = column[k * nx + i]; q < column[k * nx + i + 1]; q++) if (q !== a && lift.stops.includes(Y[q]) && y !== Y[q]) link(q, LIFT, liftCost(y, Y[q]), false);
-    for (let l = 0; l < w.ladders.length; l++) {
-      const q = w.ladders[l];
-      if (low[a] || y > q.y1 - G.STEP_UP || y < q.y0 - 0.6 || Math.abs(x - (q.x0 + q.x1) / 2) > 0.8 || Math.abs(z - (q.z0 + q.z1) / 2) > 0.8) continue;
-      const [cx, cz] = foot(q), t = tops[l];
-      if (t >= 0 && clear(x, z, cx, cz, y + 0.02, y + G.LOW) && fits(w, cx, y + 0.02, cz, q.y1 - y + G.LOW)) link(t, LADDER, (q.y1 - y) * 2, false, l);
     }
   }
+
+  const wet = new Uint8Array(n);
+  if (w.water.length) {
+    const waterDone = new Uint8Array(n);
+    for (let wi = 0; wi < w.water.length; wi++) {
+      if ((wi & 31) === 31) yield;
+      const q = w.water[wi];
+      const wi0 = Math.max(0, Math.floor((q.x0 - ox) / cell) - 1), wi1 = Math.min(nx - 1, Math.ceil((q.x1 - ox) / cell) + 1);
+      const wk0 = Math.max(0, Math.floor((q.z0 - oz) / cell) - 1), wk1 = Math.min(nz - 1, Math.ceil((q.z1 - oz) / cell) + 1);
+      for (let ck = wk0; ck <= wk1; ck++) {
+        const cz = oz + ck * cell;
+        if (cz < q.z0 || cz >= q.z1) continue;
+        const tk = Math.floor(cz + hd);
+        const tkIn = tk >= 0 && tk < D;
+        const rowCol = ck * nx, rowT = tk * W;
+        for (let ci = wi0; ci <= wi1; ci++) {
+          const cx = ox + ci * cell;
+          if (cx < q.x0 || cx >= q.x1) continue;
+          const ti = Math.floor(cx + hw);
+          const gh = tkIn && ti >= 0 && ti < W ? terrainH[rowT + ti] : 0;
+          if (gh >= q.y) continue;
+          const cc = rowCol + ci;
+          for (let a = column[cc]; a < column[cc + 1]; a++) {
+            if (!waterDone[a] && Y[a] < q.y && Y[a] > q.y - 1.5) {
+              waterDone[a] = 1;
+              if (q.y - Y[a] > 0.1) wet[a] = 1;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Classify 1 m terrain cells whose 3x3 neighbourhood has no boxes (1) and uniform height (2).
+  let openFlag: Uint8Array | null = null;
+  if (cell <= 0.5 && !hasLifts) {
+    openFlag = new Uint8Array(W * D);
+    for (let tk = 1; tk < D - 1; tk++) {
+      const row = tk * W;
+      for (let ti = 1; ti < W - 1; ti++) {
+        const h0 = terrainH[row + ti];
+        let hasBox = false, flat = true;
+        for (let dk = -1; dk <= 1; dk++) {
+          const r = (tk + dk) * W;
+          for (let di = -1; di <= 1; di++) {
+            const c = r + ti + di;
+            if (start[c] < start[c + 1]) { hasBox = true; break; }
+            if (terrainH[c] !== h0) flat = false;
+          }
+          if (hasBox) break;
+        }
+        if (!hasBox) openFlag[row + ti] = flat ? 2 : 1;
+      }
+    }
+  }
+
+  /** Returns 2 if TALL fits along [ax,az]->[bx,bz] at y0, 1 if only LOW fits, 0 if blocked. */
+  const clearH = (ax: number, az: number, bx: number, bz: number, y0: number): number => {
+    const x0 = (ax < bx ? ax : bx) - R + EPS, x1 = (ax > bx ? ax : bx) + R - EPS;
+    const z0 = (az < bz ? az : bz) - R + EPS, z1 = (az > bz ? az : bz) + R - EPS;
+    const yy0 = y0 + EPS, yy1Low = y0 + G.LOW - EPS, yy1Tall = y0 + G.TALL - EPS;
+    const gi0 = lim(Math.floor(x0 + hw), W - 1), gi1 = lim(Math.floor(x1 + hw), W - 1);
+    const gk0 = lim(Math.floor(z0 + hd), D - 1), gk1 = lim(Math.floor(z1 + hd), D - 1);
+    let res = 2;
+    for (let gk = gk0; gk <= gk1; gk++) {
+      const row = gk * W;
+      for (let gi = gi0; gi <= gi1; gi++) {
+        const c = row + gi;
+        if (yy0 < terrainH[c]) return 0;
+        for (let j = start[c], end = start[c + 1]; j < end; j++) {
+          const o = ids[j] * 6;
+          if (x0 < b[o + 3] && x1 > b[o] && yy0 < b[o + 4] && z0 < b[o + 5] && z1 > b[o + 2]) {
+            const by0 = b[o + 1];
+            if (yy1Low > by0) return 0;
+            if (yy1Tall > by0) res = 1;
+          }
+        }
+      }
+    }
+    return res;
+  };
+  /** Nothing in the way for a body crouched anywhere along a straight line at a height. */
+  const clear = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number): boolean => {
+    const x0 = (ax < bx ? ax : bx) - R + EPS, x1 = (ax > bx ? ax : bx) + R - EPS;
+    const z0 = (az < bz ? az : bz) - R + EPS, z1 = (az > bz ? az : bz) + R - EPS;
+    const yy0 = y0 + EPS, yy1 = y1 - EPS;
+    const gi0 = lim(Math.floor(x0 + hw), W - 1), gi1 = lim(Math.floor(x1 + hw), W - 1);
+    const gk0 = lim(Math.floor(z0 + hd), D - 1), gk1 = lim(Math.floor(z1 + hd), D - 1);
+    for (let gk = gk0; gk <= gk1; gk++) {
+      const row = gk * W;
+      for (let gi = gi0; gi <= gi1; gi++) {
+        const c = row + gi;
+        if (yy0 < terrainH[c]) return false;
+        for (let j = start[c], end = start[c + 1]; j < end; j++) {
+          const o = ids[j] * 6;
+          if (x0 < b[o + 3] && x1 > b[o] && yy0 < b[o + 4] && yy1 > b[o + 1] && z0 < b[o + 5] && z1 > b[o + 2]) return false;
+        }
+      }
+    }
+    return true;
+  };
+  const clearTerrain = (ax: number, az: number, bx: number, bz: number, y0: number): boolean => {
+    const x0 = (ax < bx ? ax : bx) - R + EPS, x1 = (ax > bx ? ax : bx) + R - EPS;
+    const z0 = (az < bz ? az : bz) - R + EPS, z1 = (az > bz ? az : bz) + R - EPS;
+    const yy0 = y0 + EPS;
+    const gi0 = lim(Math.floor(x0 + hw), W - 1), gi1 = lim(Math.floor(x1 + hw), W - 1);
+    const gk0 = lim(Math.floor(z0 + hd), D - 1), gk1 = lim(Math.floor(z1 + hd), D - 1);
+    for (let gk = gk0; gk <= gk1; gk++) {
+      const row = gk * W;
+      for (let gi = gi0; gi <= gi1; gi++) if (yy0 < terrainH[row + gi]) return false;
+    }
+    return true;
+  };
+
+  const cellDiag = cell * Math.SQRT2, incLeap = cell <= 2 * R;
+  const snugArr = new Uint8Array(n);
+  yield;
+
+  const buildEdgeRow = (k: number) => {
+    const rowCol = k * nx;
+    const z = oz + k * cell;
+    const tk = Math.floor(z + hd);
+    const interiorK = k > 0 && k < nz - 1;
+    for (let i = 0; i < nx; i++) {
+      const col = rowCol + i;
+      const a0 = column[col], a1 = column[col + 1];
+      if (a0 === a1) continue;
+      const x = ox + i * cell;
+      const ti = Math.floor(x + hw);
+      const oflag = openFlag && tk >= 0 && tk < D && ti >= 0 && ti < W ? openFlag[tk * W + ti] : 0;
+      const colLadders = ladderCols ? ladderCols.get(col) : undefined;
+      const colLift = liftCols ? liftCols[col] : 0;
+
+      // Fast path 1: completely flat, box-free 3x3 neighbourhood in interior of grid.
+      if (oflag === 2 && interiorK && i > 0 && i < nx - 1 && a1 - a0 === 1 && !low[a0]) {
+        const a = a0;
+        first[a] = edges;
+        if (edges + 8 > capacity) grow();
+        for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) {
+          if (!di && !dk) continue;
+          const q = column[(k + dk) * nx + i + di];
+          const len = di && dk ? cellDiag : cell;
+          to[edges] = q; kind[edges] = WALK; cost[edges] = wet[q] ? len * WADING : len; via[edges] = -1; duck[edges] = 0;
+          edges++;
+        }
+        snugArr[a] = 0;
+        if (colLadders) {
+          const y = Y[a];
+          for (let li = 0; li < colLadders.length; li++) {
+            const l = colLadders[li], q = w.ladders[l];
+            if (y > q.y1 - G.STEP_UP || y < q.y0 - 0.6) continue;
+            const [cx, cz] = foot(q), t = tops[l];
+            if (t >= 0 && clear(x, z, cx, cz, y + 0.02, y + G.LOW) && fits(w, cx, y + 0.02, cz, q.y1 - y + G.LOW)) {
+              if (edges === capacity) grow();
+              to[edges] = t; kind[edges] = LADDER; cost[edges] = (q.y1 - y) * 2; via[edges] = l; duck[edges] = 0; edges++;
+            }
+          }
+        }
+        continue;
+      }
+
+      // Fast path 2: box-free 3x3 neighbourhood (e.g. bare hills), no lifts.
+      if (oflag === 1 && a1 - a0 === 1 && !low[a0]) {
+        const a = a0, y = Y[a];
+        first[a] = edges;
+        let flatWalk = 0;
+        for (let di = -1; di <= 1; di++) {
+          const ni = i + di;
+          if (ni < 0 || ni >= nx) continue;
+          const bx = ox + ni * cell;
+          for (let dk = -1; dk <= 1; dk++) {
+            if (!di && !dk) continue;
+            const nk = k + dk;
+            if (nk < 0 || nk >= nz) continue;
+            const nc = nk * nx + ni, diag = !!(di && dk), len = diag ? cellDiag : cell, bz = oz + nk * cell;
+            let fell = false, level = false;
+            for (let q = column[nc + 1] - 1; q >= column[nc]; q--) {
+              const yq = Y[q], dy = yq - y;
+              if (dy > G.JUMP_UP) continue;
+              let m = -1;
+              if (Math.abs(dy) <= G.STEP_UP + E) {
+                const t = y > yq ? y : yq, s = y + G.STEP_UP;
+                if (clearTerrain(x, z, bx, bz, t) || (!diag && clearTerrain(x, z, bx, bz, s))) m = WALK;
+              } else if (dy < 0 && !fell && !diag && clearTerrain(x, z, bx, bz, y)) {
+                m = DROP;
+              }
+              if (m === WALK) {
+                if (edges === capacity) grow();
+                to[edges] = q; kind[edges] = WALK; cost[edges] = wet[q] ? len * WADING : len; via[edges] = -1; duck[edges] = 0; edges++;
+                level = true;
+                if (Math.abs(dy) < 0.3) flatWalk++;
+              } else if (m === DROP) {
+                if (edges === capacity) grow();
+                to[edges] = q; kind[edges] = DROP; cost[edges] = len + Math.min(3, -dy * 0.3); via[edges] = -1; duck[edges] = 0; edges++;
+                fell = true;
+              } else if (!diag && Math.abs(dy) <= G.JUMP_UP) {
+                if (clearTerrain(x, z, bx, bz, y + G.JUMP_UP)) {
+                  if (edges === capacity) grow();
+                  to[edges] = q; kind[edges] = HOP; cost[edges] = len + 1.7; via[edges] = -1; duck[edges] = 0; edges++;
+                }
+              }
+            }
+            if (diag || level) continue;
+            const ly0 = y + G.JUMP_UP, ly1 = ly0 + G.LOW;
+            let px = x, pz = z;
+            for (let m = 2; m * cell <= 3.5; m++) {
+              const ci = i + di * m, ck = k + dk * m;
+              if (ci < 0 || ck < 0 || ci >= nx || ck >= nz) break;
+              const cx = ox + ci * cell, cz = oz + ck * cell;
+              if (!clear(px, pz, cx, cz, ly0, ly1)) break;
+              if (incLeap) { px = cx; pz = cz; }
+              const cc = ck * nx + ci;
+              for (let q = column[cc + 1] - 1; q >= column[cc]; q--) {
+                const yq = Y[q];
+                if (yq > ly0) continue;
+                const needTop = (y > yq ? y : yq) + G.LOW;
+                if (needTop <= yq + (low[q] ? G.LOW : G.TALL) || clear(cx, cz, cx, cz, yq, needTop)) {
+                  if (edges === capacity) grow();
+                  to[edges] = q; kind[edges] = LEAP; cost[edges] = m * cell * 3 + 2; via[edges] = -1; duck[edges] = 1; edges++;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        snugArr[a] = flatWalk >= 8 ? 0 : 8 - flatWalk;
+        if (colLadders) {
+          for (let li = 0; li < colLadders.length; li++) {
+            const l = colLadders[li], q = w.ladders[l];
+            if (y > q.y1 - G.STEP_UP || y < q.y0 - 0.6) continue;
+            const [cx, cz] = foot(q), t = tops[l];
+            if (t >= 0 && clear(x, z, cx, cz, y + 0.02, y + G.LOW) && fits(w, cx, y + 0.02, cz, q.y1 - y + G.LOW)) {
+              if (edges === capacity) grow();
+              to[edges] = t; kind[edges] = LADDER; cost[edges] = (q.y1 - y) * 2; via[edges] = l; duck[edges] = 0; edges++;
+            }
+          }
+        }
+        continue;
+      }
+
+      // General path: columns near boxes, lifts, or map borders.
+      for (let a = a0; a < a1; a++) {
+        first[a] = edges;
+        const y = Y[a], lowA = low[a];
+        const lift = colLift ? liftAt(w, x, y, z) : null;
+        let up = -1, hop = lowA || lift ? 0 : -1;
+        let flatWalk = 0;
+        for (let di = -1; di <= 1; di++) {
+          const ni = i + di;
+          if (ni < 0 || ni >= nx) continue;
+          const bx = ox + ni * cell;
+          for (let dk = -1; dk <= 1; dk++) {
+            if (!di && !dk) continue;
+            const nk = k + dk;
+            if (nk < 0 || nk >= nz) continue;
+            const nc = nk * nx + ni, diag = !!(di && dk), len = diag ? cellDiag : cell, bz = oz + nk * cell;
+            const nLiftCol = liftCols ? liftCols[nc] : 0;
+            let fell = false, level = false;
+            for (let q = column[nc + 1] - 1; q >= column[nc]; q--) {
+              const yq = Y[q], dy = yq - y, lowQ = low[q], slow = lowA || lowQ ? 2 : 1;
+              if (dy > G.JUMP_UP) continue;
+              // Nobody falls in an elevator, or drops into one: it holds them at its stops.
+              if ((lift || (nLiftCol && liftAt(w, bx, yq, bz))) && Math.abs(dy) > G.STEP_UP + E) continue;
+              const qKnownTop = yq + (lowQ ? G.LOW : G.TALL);
+              let m = -1, bent = false;
+              if (Math.abs(dy) <= G.STEP_UP + E) {
+                const t = y > yq ? y : yq;
+                const ch = clearH(x, z, bx, bz, t);
+                if (ch === 2) m = WALK;
+                else {
+                  // Try step-up at TALL first (since TALL beats bent LOW).
+                  let stepH = 0;
+                  if (!diag) {
+                    const s = y + G.STEP_UP;
+                    if (up < 0) up = clear(x, z, x, z, s, s + G.LOW) ? 1 : 0;
+                    if (up) stepH = clearH(x, z, bx, bz, s);
+                    if (stepH === 2 && (s + G.TALL <= qKnownTop || clear(bx, bz, bx, bz, yq, s + G.TALL))) m = WALK;
+                  }
+                  if (m < 0) {
+                    bent = true;
+                    if (ch === 1) m = WALK;
+                    else if (stepH >= 1) {
+                      const s = y + G.STEP_UP;
+                      if (s + G.LOW <= qKnownTop || clear(bx, bz, bx, bz, yq, s + G.LOW)) m = WALK;
+                    }
+                  }
+                }
+              } else if (dy < 0 && !fell && !diag) {
+                const ch = clearH(x, z, bx, bz, y);
+                if (ch === 2 && (y + G.TALL <= qKnownTop || clear(bx, bz, bx, bz, yq, y + G.TALL))) m = DROP;
+                else if (ch >= 1) {
+                  bent = true;
+                  if (y + G.LOW <= qKnownTop || clear(bx, bz, bx, bz, yq, y + G.LOW)) m = DROP;
+                }
+              }
+              // Wading is slow and in the open, so worth going round.
+              if (m === WALK) {
+                if (edges === capacity) grow();
+                to[edges] = q; kind[edges] = WALK; cost[edges] = len * (bent ? 2 : slow) * (wet[q] ? WADING : 1); via[edges] = -1; duck[edges] = bent || lowA || lowQ ? 1 : 0; edges++;
+                level = true;
+                if (Math.abs(dy) < 0.3) flatWalk++;
+              } else if (m === DROP) {
+                if (edges === capacity) grow();
+                to[edges] = q; kind[edges] = DROP; cost[edges] = len + Math.min(3, -dy * 0.3); via[edges] = -1; duck[edges] = bent || lowA || lowQ ? 1 : 0; edges++;
+                fell = true;
+              } else if (!diag && Math.abs(dy) <= G.JUMP_UP) {
+                if (hop < 0) hop = clear(x, z, x, z, y + G.JUMP_UP, y + G.JUMP_UP + G.LOW) ? 1 : 0;
+                if (hop) {
+                  const s = y + G.JUMP_UP;
+                  const ch = clearH(x, z, bx, bz, s);
+                  if (ch === 2 && (s + G.TALL <= qKnownTop || clear(bx, bz, bx, bz, yq, s + G.TALL))) {
+                    if (edges === capacity) grow();
+                    to[edges] = q; kind[edges] = HOP; cost[edges] = len + 1.7; via[edges] = -1; duck[edges] = lowA || lowQ ? 1 : 0; edges++;
+                  } else if (ch >= 1 && (s + G.LOW <= qKnownTop || clear(bx, bz, bx, bz, yq, s + G.LOW))) {
+                    if (edges === capacity) grow();
+                    to[edges] = q; kind[edges] = HOP; cost[edges] = len + 2; via[edges] = -1; duck[edges] = 1; edges++;
+                  }
+                }
+              }
+            }
+            // Off an edge at a run. Only counted when looking for places nobody can get back from.
+            if (diag || level || lowA || lift) continue;
+            const ly0 = y + G.JUMP_UP, ly1 = ly0 + G.LOW;
+            if (hop < 0) hop = clear(x, z, x, z, ly0, ly1) ? 1 : 0;
+            if (!hop) continue;
+            let px = x, pz = z;
+            for (let m = 2; m * cell <= 3.5; m++) {
+              const ci = i + di * m, ck = k + dk * m;
+              if (ci < 0 || ck < 0 || ci >= nx || ck >= nz) break;
+              const cx = ox + ci * cell, cz = oz + ck * cell;
+              if (!clear(px, pz, cx, cz, ly0, ly1)) break;
+              if (incLeap) { px = cx; pz = cz; }
+              const cc = ck * nx + ci;
+              for (let q = column[cc + 1] - 1; q >= column[cc]; q--) {
+                const yq = Y[q];
+                if (yq > ly0) continue;
+                const needTop = (y > yq ? y : yq) + G.LOW;
+                if (needTop <= yq + (low[q] ? G.LOW : G.TALL) || clear(cx, cz, cx, cz, yq, needTop)) {
+                  if (edges === capacity) grow();
+                  to[edges] = q; kind[edges] = LEAP; cost[edges] = m * cell * 3 + 2; via[edges] = -1; duck[edges] = 1; edges++;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        snugArr[a] = flatWalk >= 8 ? 0 : 8 - flatWalk;
+        // Up or down an elevator to its other stops, from right where they stand.
+        if (lift) for (let q = a0; q < a1; q++) if (q !== a && lift.stops.includes(Y[q]) && y !== Y[q]) {
+          if (edges === capacity) grow();
+          to[edges] = q; kind[edges] = LIFT; cost[edges] = liftCost(y, Y[q]); via[edges] = -1; duck[edges] = lowA || low[q] ? 1 : 0; edges++;
+        }
+        if (colLadders && !lowA) {
+          for (let li = 0; li < colLadders.length; li++) {
+            const l = colLadders[li], q = w.ladders[l];
+            if (y > q.y1 - G.STEP_UP || y < q.y0 - 0.6) continue;
+            const [cx, cz] = foot(q), t = tops[l];
+            if (t >= 0 && clear(x, z, cx, cz, y + 0.02, y + G.LOW) && fits(w, cx, y + 0.02, cz, q.y1 - y + G.LOW)) {
+              if (edges === capacity) grow();
+              to[edges] = t; kind[edges] = LADDER; cost[edges] = (q.y1 - y) * 2; via[edges] = l; duck[edges] = low[t] ? 1 : 0; edges++;
+            }
+          }
+        }
+      }
+    }
+  };
+  for (let k = 0; k < nz; k++) { buildEdgeRow(k); yield; }
   first[n] = edges;
   yield;
-  const spot = { x: new Float64Array(X), y: new Float64Array(Y), z: new Float64Array(Z), low: new Uint8Array(low), off: new Uint8Array(off) };
-  yield;
-  return { world, cell, nx, nz, ...spot, wet, column, first, to: to.subarray(0, edges), kind: kind.subarray(0, edges), cost: cost.subarray(0, edges), via: via.subarray(0, edges), duck: duck.subarray(0, edges) };
+  const nav: Nav = {
+    world, cell, nx, nz,
+    x: X.subarray(0, n), y: Y.subarray(0, n), z: Z.subarray(0, n), low: low.subarray(0, n), off: off.subarray(0, n),
+    wet, column, first,
+    to: to.subarray(0, edges), kind: kind.subarray(0, edges), cost: cost.subarray(0, edges), via: via.subarray(0, edges), duck: duck.subarray(0, edges),
+  };
+  snugs.set(nav, snugArr);
+  return nav;
 }
 /** What going between two stops costs, as the distance a runner covers in the time, and a little for the wait. */
 const liftCost = (a: number, b: number) => Math.abs(b - a) / G.LIFT * G.RUN + 2;
 /** Where a body stands against the rungs. */
 const foot = (l: Ladder): [number, number] => [l.nx > 0 ? l.x0 + R + 0.005 : l.nx < 0 ? l.x1 - R - 0.005 : (l.x0 + l.x1) / 2, l.nz > 0 ? l.z0 + R + 0.005 : l.nz < 0 ? l.z1 - R - 0.005 : (l.z0 + l.z1) / 2];
-function ladderTop(w: World, l: Ladder, X: number[], Y: number[], Z: number[], low: number[]) {
+function ladderTop(w: World, l: Ladder, X: Float64Array, Y: Float64Array, Z: Float64Array, low: Uint8Array, column: Int32Array, nx: number, nz: number, ox: number, oz: number, cell: number) {
   const [fx, fz] = foot(l);
+  const ci = Math.round((fx - ox) / cell), ck = Math.round((fz - oz) / cell), rad = Math.ceil(1.6 / cell) + 1;
+  const k0 = Math.max(0, ck - rad), k1 = Math.min(nz - 1, ck + rad), i0 = Math.max(0, ci - rad), i1 = Math.min(nx - 1, ci + rad);
   let best = -1, at = 1.6;
-  for (let i = 0; i < X.length; i++) {
-    if (low[i] || Math.abs(Y[i] - l.y1) > G.STEP_UP) continue;
-    const along = -((X[i] - fx) * l.nx + (Z[i] - fz) * l.nz), across = l.nx ? Math.abs(Z[i] - fz) : Math.abs(X[i] - fx);
-    if (along < 0.3 || across > 0.5 || along + across >= at) continue;
-    // Straight over the top of the rungs.
-    if (overlaps(w, Math.min(X[i], fx) - R, Math.max(Y[i], l.y1), Math.min(Z[i], fz) - R, Math.max(X[i], fx) + R, l.y1 + G.TALL - 0.6, Math.max(Z[i], fz) + R)) continue;
-    at = along + across; best = i;
+  for (let k = k0; k <= k1; k++) {
+    const row = k * nx;
+    for (let i = i0; i <= i1; i++) {
+      const col = row + i;
+      for (let q = column[col]; q < column[col + 1]; q++) {
+        if (low[q] || Math.abs(Y[q] - l.y1) > G.STEP_UP) continue;
+        const along = -((X[q] - fx) * l.nx + (Z[q] - fz) * l.nz), across = l.nx ? Math.abs(Z[q] - fz) : Math.abs(X[q] - fx);
+        if (along < 0.3 || across > 0.5 || along + across >= at) continue;
+        // Straight over the top of the rungs.
+        if (overlaps(w, Math.min(X[q], fx) - R, Math.max(Y[q], l.y1), Math.min(Z[q], fz) - R, Math.max(X[q], fx) + R, l.y1 + G.TALL - 0.6, Math.max(Z[q], fz) + R)) continue;
+        at = along + across; best = q;
+      }
+    }
   }
   return best;
 }
@@ -173,50 +628,74 @@ const backs = new WeakMap<Nav, Back>();
 function* backSteps(n: Nav): Generator<void, Back> {
   const had = backs.get(n);
   if (had) return had;
-  const first = new Int32Array(n.x.length + 1), from = new Int32Array(n.to.length);
-  for (let e = 0; e < n.to.length; e++) { if (n.kind[e] !== LEAP) first[n.to[e] + 1]++; if (e % 65536 === 0) yield; }
-  for (let i = 1; i < first.length; i++) first[i] += first[i - 1];
-  const at = first.slice();
-  for (let i = 0; i < n.x.length; i++) { if (i % 8192 === 0) yield; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] !== LEAP) from[at[n.to[e]]++] = i; }
+  const len = n.x.length, eLen = n.to.length, to = n.to, kind = n.kind, nFirst = n.first;
+  const first = new Int32Array(len + 1);
+  for (let e = 0; e < eLen; e++) { if (kind[e] !== LEAP) first[to[e] + 1]++; if ((e & 65535) === 65535) yield; }
+  for (let i = 1; i <= len; i++) first[i] += first[i - 1];
+  const from = new Int32Array(first[len]), at = first.slice();
+  for (let i = 0; i < len; i++) {
+    if ((i & 16383) === 16383) yield;
+    for (let e = nFirst[i], end = nFirst[i + 1]; e < end; e++) if (kind[e] !== LEAP) from[at[to[e]]++] = i;
+  }
   const b = { first, from };
   backs.set(n, b);
   return b;
 }
 /** For a ring with its middle at `x`, `z`: from each node, the furthest from the middle that the way in to it on foot has to go, at least, or Infinity where there is none. Never less than how far the node is itself. Up on a ledge whose only way down is outside, that is further than it looks. */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
-  const back = yield* backSteps(n), out = new Float32Array(n.x.length).fill(Infinity), far = (i: number) => Math.hypot(n.x[i] - x, n.z[i] - z);
+  const back = yield* backSteps(n), nx = n.x, nz = n.z, len = nx.length;
+  const out = new Float32Array(len).fill(Infinity);
+  const bFirst = back.first, bFrom = back.from;
   // Metre by metre outwards, so each node is first reached the least far out it can be.
-  const buckets: number[][] = [], put = (i: number, d: number) => { out[i] = d; (buckets[Math.floor(d)] ??= []).push(i); };
+  const buckets: number[][] = [];
   for (let r = 1; r <= 8 && !buckets.length; r += 1.5)
-    for (let a = -r; a <= r; a += n.cell) for (let b = -r; b <= r; b += n.cell) { const [s, e] = columnAt(n, x + a, z + b); for (let i = s; i < e; i++) if (far(i) <= r && !n.off[i]) put(i, far(i)); }
+    for (let a = -r; a <= r; a += n.cell) for (let b = -r; b <= r; b += n.cell) {
+      const [s, e] = columnAt(n, x + a, z + b);
+      for (let i = s; i < e; i++) {
+        if (n.off[i]) continue;
+        const dx = nx[i] - x, dz = nz[i] - z, d = Math.sqrt(dx * dx + dz * dz);
+        if (d <= r) { out[i] = d; (buckets[d | 0] ??= []).push(i); }
+      }
+    }
   let k = 0;
   for (let d = 0; d < buckets.length; d++) {
     const list = buckets[d];
     if (!list) continue;
     for (let j = 0; j < list.length; j++) {
       const i = list[j], o = out[i];
-      if (Math.floor(o) !== d) continue;
-      if (++k % 4096 === 0) yield;
-      for (let e = back.first[i]; e < back.first[i + 1]; e++) { const t = back.from[e], v = Math.fround(Math.max(o, far(t))); if (v < out[t]) put(t, v); }
+      if ((o | 0) !== d) continue;
+      if ((++k & 4095) === 0) yield;
+      for (let e = bFirst[i], end = bFirst[i + 1]; e < end; e++) {
+        const t = bFrom[e], dx = nx[t] - x, dz = nz[t] - z, ft = Math.sqrt(dx * dx + dz * dz);
+        const v = Math.fround(o > ft ? o : ft);
+        if (v < out[t]) { out[t] = v; (buckets[v | 0] ??= []).push(t); }
+      }
     }
   }
   return out;
 }
 /** Everywhere that can be got to, or with `back` everywhere one can get here from. `leaps` counts running jumps over gaps too. */
 export function flood(n: Nav, from: number[], { back = false, leaps = false } = {}): Uint8Array {
-  const seen = new Uint8Array(n.x.length), q = from.filter(i => i >= 0);
-  let first = n.first, to = n.to, kind = n.kind;
-  if (back) {
-    first = new Int32Array(n.first.length); to = new Int32Array(n.to.length); kind = new Uint8Array(n.to.length);
-    for (const t of n.to) first[t + 1]++;
-    for (let i = 1; i < first.length; i++) first[i] += first[i - 1];
+  const len = n.x.length, seen = new Uint8Array(len), stack = new Int32Array(len);
+  let sp = 0;
+  for (let i = 0; i < from.length; i++) { const v = from[i]; if (v >= 0 && !seen[v]) { seen[v] = 1; stack[sp++] = v; } }
+  if (!back) {
+    const first = n.first, to = n.to, kind = n.kind;
+    if (leaps) {
+      while (sp) { const i = stack[--sp]; for (let e = first[i], end = first[i + 1]; e < end; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
+    } else {
+      while (sp) { const i = stack[--sp]; for (let e = first[i], end = first[i + 1]; e < end; e++) if (kind[e] !== LEAP) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
+    }
+  } else if (!leaps) {
+    const b = drain(backSteps(n)), first = b.first, to = b.from;
+    while (sp) { const i = stack[--sp]; for (let e = first[i], end = first[i + 1]; e < end; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
+  } else {
+    const first = new Int32Array(len + 1), to = new Int32Array(n.to.length), nTo = n.to, nFirst = n.first;
+    for (let e = 0; e < nTo.length; e++) first[nTo[e] + 1]++;
+    for (let i = 1; i <= len; i++) first[i] += first[i - 1];
     const at = first.slice();
-    for (let i = 0; i < n.x.length; i++) for (let e = n.first[i]; e < n.first[i + 1]; e++) { const p = at[n.to[e]]++; to[p] = i; kind[p] = n.kind[e]; }
-  }
-  for (const i of q) seen[i] = 1;
-  while (q.length) {
-    const i = q.pop()!;
-    for (let e = first[i]; e < first[i + 1]; e++) if (!seen[to[e]] && (leaps || kind[e] !== LEAP)) { seen[to[e]] = 1; q.push(to[e]); }
+    for (let i = 0; i < len; i++) for (let e = nFirst[i], end = nFirst[i + 1]; e < end; e++) to[at[nTo[e]]++] = i;
+    while (sp) { const i = stack[--sp]; for (let e = first[i], end = first[i + 1]; e < end; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
   }
   return seen;
 }
@@ -294,58 +773,544 @@ export function problems(r: Report): string[] {
 /** A place to head for, and how to get there from the one before. */
 export type Way = { x: number; y: number; z: number; by: Move; low: boolean; ladder: Ladder | null };
 /** The quickest way between two nodes, or null. Never leaps. */
-export const path = (n: Nav, from: number, to: number): Way[] | null => drain(pathSteps(n, from, to));
-/** Space for one search at a time, which is a lot to make for each. What is in it for a node only counts if its `stamp` is this search's `gen`, so nothing has to be cleared between searches. */
-export type Scratch = { g: Float64Array; came: Int32Array; f: Float64Array; done: Uint8Array; stamp: Uint32Array; gen: number };
-export const scratch = (n: Nav): Scratch => ({ g: new Float64Array(n.x.length), came: new Int32Array(n.x.length), f: new Float64Array(n.x.length), done: new Uint8Array(n.x.length), stamp: new Uint32Array(n.x.length), gen: 0 });
+export const path = (n: Nav, from: number, to: number): Way[] | null => {
+  let s = syncScratches.get(n);
+  if (!s) syncScratches.set(n, s = scratch(n));
+  return drain(pathSteps(n, from, to, s));
+};
+const syncScratches = new WeakMap<Nav, Scratch>();
+
+/** Coarse graph of strongly-connected walkable regions inside C x C grid chunks, for fast corridor-guided A*. */
+type Regions = {
+  count: number;
+  regionOf: Int32Array;
+  x: Float64Array; z: Float64Array;
+  /** Representative open standing node near each region's centroid. */
+  rep: Int32Array;
+  baseMask: Uint8Array;
+  first: Int32Array; to: Int32Array; cost: Float64Array;
+};
+type CoarseScratch = {
+  g: Float64Array; came: Int32Array; done: Uint8Array; stamp: Uint32Array; gen: number;
+  corridor: Uint32Array; cGen: number;
+  heap: Int32Array; heapF: Float64Array;
+  pathBuf: Int32Array;
+};
+const REGION_CHUNK = 8, REGION_MIN_NODES = 4096;
+const regionsMap = new WeakMap<Nav, Regions>();
+
+function coarseScratch(count: number): CoarseScratch {
+  return {
+    g: new Float64Array(count), came: new Int32Array(count), done: new Uint8Array(count), stamp: new Uint32Array(count), gen: 0,
+    corridor: new Uint32Array(count), cGen: 0,
+    heap: new Int32Array(Math.min(count, 2048) + 64), heapF: new Float64Array(Math.min(count, 2048) + 64),
+    pathBuf: new Int32Array(512),
+  };
+}
+
+/** Builds the coarse region graph in slices. Each region is strongly connected by symmetric WALK edges of uniform low/wet/base properties inside one chunk. */
+function* regionSteps(n: Nav): Generator<void, Regions> {
+  const had = regionsMap.get(n);
+  if (had) return had;
+  const len = n.x.length, nx = n.x, ny = n.y, nz = n.z, low = n.low, wet = n.wet;
+  const first = n.first, to = n.to, kind = n.kind, cost = n.cost, duck = n.duck, column = n.column;
+  const gridNx = n.nx, gridNz = n.nz, cnx = Math.ceil(gridNx / REGION_CHUNK);
+  const bases = n.world.bases, nBases = bases.length;
+
+  const chunkOf = new Int32Array(len), tagOf = new Uint8Array(len);
+  const buildTags = (kStart: number, kEnd: number) => {
+    for (let k = kStart; k < kEnd; k++) {
+      const ck = (k / REGION_CHUNK) | 0, row = k * gridNx, cRow = ck * cnx;
+      for (let i = 0; i < gridNx; i++) {
+        const col = row + i, a0 = column[col], a1 = column[col + 1];
+        if (a0 === a1) continue;
+        const ch = cRow + ((i / REGION_CHUNK) | 0);
+        for (let a = a0; a < a1; a++) {
+          chunkOf[a] = ch;
+          let mask = 0;
+          if (nBases) {
+            const x = nx[a], y = ny[a], z = nz[a];
+            for (let b = 0; b < nBases; b++) {
+              const q = bases[b];
+              if (x > q.x0 - R && x < q.x1 + R && z > q.z0 - R && z < q.z1 + R && y > q.y0 - 0.5 && y < q.y1) mask |= 1 << q.side;
+            }
+          }
+          tagOf[a] = low[a] | (wet[a] << 1) | (mask << 2);
+        }
+      }
+    }
+  };
+  for (let k = 0; k < gridNz; k += 32) { buildTags(k, Math.min(gridNz, k + 32)); yield; }
+
+  const regionOf = new Int32Array(len).fill(-1);
+  const nodeNext = new Int32Array(len);
+  const snugArr = snugOf(n), offArr = n.off;
+  let rCap = Math.max(64, Math.ceil(len / 32)), rCount = 0;
+  let regHead = new Int32Array(rCap), regX = new Float64Array(rCap), regZ = new Float64Array(rCap);
+  let regRep = new Int32Array(rCap), regBase = new Uint8Array(rCap), regFactor = new Float32Array(rCap);
+  const growReg = () => {
+    rCap *= 2;
+    const nh = new Int32Array(rCap); nh.set(regHead); regHead = nh;
+    const rx = new Float64Array(rCap); rx.set(regX); regX = rx;
+    const rz = new Float64Array(rCap); rz.set(regZ); regZ = rz;
+    const rp = new Int32Array(rCap); rp.set(regRep); regRep = rp;
+    const rb = new Uint8Array(rCap); rb.set(regBase); regBase = rb;
+    const rf = new Float32Array(rCap); rf.set(regFactor); regFactor = rf;
+  };
+  let bfsQ = new Int32Array(256);
+
+  const floodRegions = (aStart: number, aEnd: number) => {
+    for (let a = aStart; a < aEnd; a++) {
+      if (regionOf[a] !== -1) continue;
+      if (rCount === rCap) growReg();
+      const r = rCount++;
+      const ch = chunkOf[a], tg = tagOf[a], allowDuck = low[a];
+      regionOf[a] = r;
+      nodeNext[a] = -1;
+      let headNode = a;
+      let qh = 0, qt = 1;
+      bfsQ[0] = a;
+      let sx = nx[a], sz = nz[a];
+      while (qh < qt) {
+        const u = bfsQ[qh++];
+        for (let e = first[u], end = first[u + 1]; e < end; e++) {
+          if (kind[e] !== WALK) continue;
+          if (duck[e] && !allowDuck) continue;
+          const v = to[e];
+          if (regionOf[v] !== -1 || chunkOf[v] !== ch || tagOf[v] !== tg) continue;
+          // Require symmetric WALK so every region is strictly strongly connected.
+          let sym = false;
+          for (let re = first[v], rend = first[v + 1]; re < rend; re++) {
+            if (to[re] === u && kind[re] === WALK && (!duck[re] || allowDuck)) { sym = true; break; }
+          }
+          if (!sym) continue;
+          regionOf[v] = r;
+          nodeNext[v] = headNode;
+          headNode = v;
+          if (qt === bfsQ.length) { const nq = new Int32Array(bfsQ.length * 2); nq.set(bfsQ); bfsQ = nq; }
+          bfsQ[qt++] = v;
+          sx += nx[v]; sz += nz[v];
+        }
+      }
+      const cx = sx / qt, cz = sz / qt;
+      regHead[r] = headNode;
+      regX[r] = cx;
+      regZ[r] = cz;
+      regBase[r] = tg >> 2;
+      regFactor[r] = (allowDuck ? 2 : 1) * (wet[a] ? WADING : 1);
+      // Pick the most open node closest to the region's centroid as its representative waypoint.
+      let bestU = a, bestScore = Infinity;
+      for (let q = 0; q < qt; q++) {
+        const u = bfsQ[q], dx = nx[u] - cx, dz = nz[u] - cz;
+        const sc = (offArr[u] ? 1000 : 0) + snugArr[u] * 100 + dx * dx + dz * dz;
+        if (sc < bestScore) { bestScore = sc; bestU = u; }
+      }
+      regRep[r] = bestU;
+    }
+  };
+  for (let a = 0; a < len; a += 16384) { floodRegions(a, Math.min(len, a + 16384)); yield; }
+
+  // Pass 2: build deduplicated directed inter-region edges and reverse adjacency.
+  const rFirst = new Int32Array(rCount + 1);
+  let eCap = Math.max(64, rCount * 8), rEdges = 0;
+  let rTo = new Int32Array(eCap), rCost = new Float64Array(eCap);
+  const growREdges = () => {
+    eCap = Math.ceil(eCap * 1.5);
+    const nt = new Int32Array(eCap); nt.set(rTo); rTo = nt;
+    const nc = new Float64Array(eCap); nc.set(rCost); rCost = nc;
+  };
+  const seen = new Int32Array(rCount), edgeAt = new Int32Array(rCount);
+  const cell = n.cell;
+
+  const buildCoarseEdges = (rStart: number, rEnd: number) => {
+    for (let r = rStart; r < rEnd; r++) {
+      rFirst[r] = rEdges;
+      const mark = r + 1, rx = regX[r], rz = regZ[r], rf = regFactor[r];
+      const eStart = rEdges;
+      for (let u = regHead[r]; u !== -1; u = nodeNext[u]) {
+        const lowU = low[u];
+        for (let e = first[u], end = first[u + 1]; e < end; e++) {
+          const k = kind[e];
+          if (k === LEAP) continue;
+          const v = to[e], rb = regionOf[v];
+          if (rb === r) continue;
+          let extra = 0;
+          if (k === WALK) extra = duck[e] && !lowU && !low[v] ? 1 : 0;
+          else if (k === HOP || k === DROP) { const ex = cost[e] - cell; extra = ex > 0 ? ex : 0; }
+          else extra = cost[e];
+          if (seen[rb] !== mark) {
+            seen[rb] = mark;
+            if (rEdges === eCap) growREdges();
+            edgeAt[rb] = rEdges;
+            rTo[rEdges] = rb;
+            rCost[rEdges] = extra;
+            rEdges++;
+          } else {
+            const idx = edgeAt[rb];
+            if (extra < rCost[idx]) rCost[idx] = extra;
+          }
+        }
+      }
+      for (let idx = eStart; idx < rEdges; idx++) {
+        const rb = rTo[idx], dx = regX[rb] - rx, dz = regZ[rb] - rz;
+        rCost[idx] += Math.sqrt(dx * dx + dz * dz) * 0.5 * (rf + regFactor[rb]);
+      }
+    }
+  };
+  for (let r = 0; r < rCount; r += 2048) { buildCoarseEdges(r, Math.min(rCount, r + 2048)); yield; }
+  rFirst[rCount] = rEdges;
+
+  const reg: Regions = {
+    count: rCount, regionOf,
+    x: regX.subarray(0, rCount), z: regZ.subarray(0, rCount),
+    rep: regRep.subarray(0, rCount),
+    baseMask: regBase.subarray(0, rCount),
+    first: rFirst, to: rTo.subarray(0, rEdges), cost: rCost.subarray(0, rEdges),
+  };
+  regionsMap.set(n, reg);
+  return reg;
+}
+
+/** Runs coarse A* on `reg` from `startR` to `goalR`, writing the forward region sequence into `cs.pathBuf[0..pLen-1]`. Returns `pLen`, or 0 if unreachable. */
+function findCoarsePath(
+  reg: Regions, cs: CoarseScratch, startR: number, goalR: number, shutMask: number,
+  hasKeep: boolean, kx: number, kz: number, kr2: number,
+): number {
+  const { x, z, baseMask, first, to, cost } = reg;
+  const { g, came, done, stamp } = cs;
+  if (++cs.gen > 0xfffffff0) { stamp.fill(0); cs.gen = 1; }
+  const gen = cs.gen;
+  const gx = x[goalR], gz = z[goalR];
+
+  let heap = cs.heap, heapF = cs.heapF, hLen = 0;
+  const push = (node: number, nf: number) => {
+    if (hLen === heap.length) {
+      const nh = new Int32Array(heap.length * 2); nh.set(heap); heap = cs.heap = nh;
+      const nfh = new Float64Array(heapF.length * 2); nfh.set(heapF); heapF = cs.heapF = nfh;
+    }
+    let k = hLen++;
+    while (k > 0) {
+      const p = (k - 1) >> 2;
+      if (heapF[p] <= nf) break;
+      heap[k] = heap[p]; heapF[k] = heapF[p];
+      k = p;
+    }
+    heap[k] = node; heapF[k] = nf;
+  };
+  const pop = (): number => {
+    const top = heap[0], lastN = heap[--hLen], lastF = heapF[hLen];
+    if (hLen > 0) {
+      let k = 0;
+      for (;;) {
+        const c1 = (k << 2) + 1;
+        if (c1 >= hLen) break;
+        let m = c1, mf = heapF[c1];
+        const c2 = c1 + 1;
+        if (c2 < hLen) {
+          const f2 = heapF[c2];
+          if (f2 < mf) { mf = f2; m = c2; }
+          const c3 = c1 + 2;
+          if (c3 < hLen) {
+            const f3 = heapF[c3];
+            if (f3 < mf) { mf = f3; m = c3; }
+            const c4 = c1 + 3;
+            if (c4 < hLen) {
+              const f4 = heapF[c4];
+              if (f4 < mf) { mf = f4; m = c4; }
+            }
+          }
+        }
+        if (lastF <= mf) break;
+        heap[k] = heap[m]; heapF[k] = mf;
+        k = m;
+      }
+      heap[k] = lastN; heapF[k] = lastF;
+    }
+    return top;
+  };
+
+  stamp[startR] = gen; g[startR] = 0; came[startR] = -1; done[startR] = 0;
+  { const dx = x[startR] - gx, dz = z[startR] - gz; push(startR, Math.sqrt(dx * dx + dz * dz)); }
+
+  let reached = startR === goalR;
+  while (hLen > 0) {
+    const i = pop();
+    if (i === goalR) { reached = true; break; }
+    if (done[i]) continue;
+    done[i] = 1;
+    const gi = g[i];
+    for (let e = first[i], end = first[i + 1]; e < end; e++) {
+      const t = to[e];
+      if ((baseMask[t] & shutMask) !== 0) continue;
+      const st = stamp[t] === gen;
+      if (st && done[t]) continue;
+      let ec = cost[e];
+      if (hasKeep) { const dx = x[t] - kx, dz = z[t] - kz; if (dx * dx + dz * dz > kr2) ec *= 1 + OUTSIDE; }
+      const c = gi + ec;
+      if (st && c >= g[t]) continue;
+      stamp[t] = gen; done[t] = 0; g[t] = c; came[t] = i;
+      const dx = x[t] - gx, dz = z[t] - gz;
+      push(t, c + Math.sqrt(dx * dx + dz * dz));
+    }
+  }
+  if (!reached) return 0;
+
+  let pLen = 0, pBuf = cs.pathBuf;
+  for (let r = goalR; r !== -1; r = came[r]) {
+    if (pLen === pBuf.length) { const np = new Int32Array(pBuf.length * 2); np.set(pBuf); pBuf = cs.pathBuf = np; }
+    pBuf[pLen++] = r;
+    if (r === startR) break;
+  }
+  // Reverse in place so pBuf[0] === startR and pBuf[pLen - 1] === goalR.
+  for (let l = 0, r = pLen - 1; l < r; l++, r--) { const tmp = pBuf[l]; pBuf[l] = pBuf[r]; pBuf[r] = tmp; }
+  return pLen;
+}
+
+/** Marks the sub-corridor `pBuf[i0..i1]` + 1-hop neighbour halo and returns the corridor generation stamp. */
+function markSubCorridor(reg: Regions, cs: CoarseScratch, i0: number, i1: number, shutMask: number): number {
+  const { baseMask, first, to } = reg;
+  const { corridor, pathBuf } = cs;
+  if (++cs.cGen > 0xfffffff0) { corridor.fill(0); cs.cGen = 1; }
+  const cGen = cs.cGen;
+  for (let p = i0; p <= i1; p++) {
+    const r = pathBuf[p];
+    corridor[r] = cGen;
+    for (let e = first[r], end = first[r + 1]; e < end; e++) {
+      const nb = to[e];
+      if ((baseMask[nb] & shutMask) === 0) corridor[nb] = cGen;
+    }
+  }
+  return cGen;
+}
+
+/** Space for one search at a time, which is a lot to make for each. What is in it for a node only counts if its `stamp` matches this search's `gen`, so nothing has to be cleared between searches. */
+export type Scratch = {
+  g: Float64Array; came: Int32Array; cameNode: Int32Array; stamp: Uint32Array; gen: number;
+  heap: Int32Array; heapF: Float64Array;
+  coarse?: CoarseScratch;
+};
+export const scratch = (n: Nav): Scratch => ({
+  g: new Float64Array(n.x.length), came: new Int32Array(n.x.length), cameNode: new Int32Array(n.x.length),
+  stamp: new Uint32Array(n.x.length), gen: 0,
+  heap: new Int32Array(4096), heapF: new Float64Array(4096),
+});
 /** Looks through at most `most` nodes, and gives up after that. With `keep`, a circle, ways that go outside it cost more, so they keep in it where they can. */
 export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), side = -1, most = Infinity, keep: { x: number; z: number; r: number } | null = null): Generator<void, Way[] | null> {
   if (from < 0 || to < 0) return null;
-  const { g, came, f, done, stamp } = s;
-  if (++s.gen > 0xfffffff0) { stamp.fill(0); s.gen = 1; }
-  const gen = s.gen, touch = (i: number) => { if (stamp[i] !== gen) { stamp[i] = gen; g[i] = Infinity; came[i] = -1; f[i] = 0; done[i] = 0; } };
-  touch(from); touch(to);
-  const heap: number[] = [from];
-  // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
-  const keen = isLarge(n.world) ? 1.25 : 1, h = (i: number) => keen * Math.hypot(n.x[i] - n.x[to], n.z[i] - n.z[to]);
-  const push = (i: number) => { heap.push(i); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (f[heap[p]] <= f[heap[k]]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
-  const pop = () => {
-    const top = heap[0], last = heap.pop()!;
-    if (heap.length) { heap[0] = last; for (let k = 0; ;) { let m = k; for (const c of [2 * k + 1, 2 * k + 2]) if (c < heap.length && f[heap[c]] < f[heap[m]]) m = c; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } }
-    return top;
-  };
+  if (from === to) return [];
+  const nx = n.x, ny = n.y, nz = n.z, first = n.first, toArr = n.to, kind = n.kind, cost = n.cost;
+  const duck = n.duck, via = n.via, ladders = n.world.ladders, lowArr = n.low, offArr = n.off, wetArr = n.wet;
+  const snugArr = snugOf(n);
   // The other side's base, and as near as a body gets to it.
   const shut = side < 0 ? [] : n.world.bases.filter(q => q.side !== side);
+  const shutLen = shut.length;
+  const hasKeep = keep !== null, kx = keep ? keep.x : 0, kz = keep ? keep.z : 0, kr2 = keep ? keep.r * keep.r : 0;
+  // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
+  const keen = isLarge(n.world) ? 1.25 : 1;
+  const { g, came, cameNode, stamp } = s;
+
   let count = 0;
-  g[from] = 0; f[from] = h(from);
-  while (heap.length) {
-    const i = pop();
-    if (i === to) break;
-    if (done[i]) continue;
-    done[i] = 1;
-    if (++count > most) return null;
-    if (count % 64 === 0) yield;
-    for (let e = n.first[i]; e < n.first[i + 1]; e++) {
-      // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
-      const t = n.to[e];
-      touch(t);
-      let c = g[i] + n.cost[e] + (n.kind[e] === WALK ? TIGHT * snug(n, t) : 0);
-      if (keep && (n.x[t] - keep.x) ** 2 + (n.z[t] - keep.z) ** 2 > keep.r * keep.r) c += n.cost[e] * OUTSIDE;
-      if (n.kind[e] === LEAP || done[t] || c >= g[t]) continue;
-      if (shut.some(q => inside(q, n, t, R))) continue;
-      g[t] = c; came[t] = e; f[t] = c + h(t); push(t);
+  // Runs fine A* from `segFrom` until reaching `segTo` (or any valid node in `targetR` when `targetR >= 0`),
+  // appending raw Way[] to `out` and returning the reached node index (or -1 on failure/cap).
+  const runSegment = function* (
+    segFrom: number, segTo: number, out: Way[],
+    regionOf: Int32Array | null, corridor: Uint32Array | null, cGen: number,
+    targetR = -1, needOpen = false, aimX = nx[segTo], aimZ = nz[segTo],
+  ): Generator<void, number> {
+    if (segFrom === segTo) return segFrom;
+    const dx0 = nx[segFrom] - aimX, dz0 = nz[segFrom] - aimZ;
+    if (s.gen > 0xfffffff0) { stamp.fill(0); s.gen = 0; }
+    const openGen = s.gen + 1, closedGen = s.gen + 2;
+    s.gen = closedGen;
+
+    let heap = s.heap, heapF = s.heapF, hLen = 1;
+    stamp[segFrom] = openGen; g[segFrom] = 0; came[segFrom] = -1; cameNode[segFrom] = -1;
+    heap[0] = segFrom; heapF[0] = keen * Math.sqrt(dx0 * dx0 + dz0 * dz0);
+    let reached = -1;
+
+    // Run A* in batches inside a plain non-generator function so V8 compiles the inner loop cleanly.
+    const runBatch = (batch: number): number => {
+      let steps = 0;
+      while (hLen > 0) {
+        const i = heap[0];
+        const lastN = heap[--hLen], lastF = heapF[hLen];
+        if (hLen > 0) {
+          let k = 0;
+          for (;;) {
+            const c1 = (k << 2) + 1;
+            if (c1 >= hLen) break;
+            let m = c1, mf = heapF[c1];
+            const c2 = c1 + 1;
+            if (c2 < hLen) {
+              const f2 = heapF[c2];
+              if (f2 < mf) { mf = f2; m = c2; }
+              const c3 = c1 + 2;
+              if (c3 < hLen) {
+                const f3 = heapF[c3];
+                if (f3 < mf) { mf = f3; m = c3; }
+                const c4 = c1 + 3;
+                if (c4 < hLen) {
+                  const f4 = heapF[c4];
+                  if (f4 < mf) { mf = f4; m = c4; }
+                }
+              }
+            }
+            if (lastF <= mf) break;
+            heap[k] = heap[m]; heapF[k] = mf;
+            k = m;
+          }
+          heap[k] = lastN; heapF[k] = lastF;
+        }
+
+        if (targetR >= 0 ? (regionOf![i] === targetR && (!needOpen || (!lowArr[i] && !offArr[i] && !wetArr[i] && snugArr[i] === 0))) : i === segTo) {
+          reached = i;
+          return 1;
+        }
+        if (stamp[i] === closedGen) continue;
+        stamp[i] = closedGen;
+        if (++count > most) return -1;
+
+        const gi = g[i];
+        for (let e = first[i], end = first[i + 1]; e < end; e++) {
+          const ek = kind[e];
+          if (ek === LEAP) continue;
+          const t = toArr[e];
+          if (corridor !== null && corridor[regionOf![t]] !== cGen) continue;
+          const st = stamp[t];
+          if (st === closedGen) continue;
+          // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
+          const ec = cost[e];
+          let c = gi + ec + (ek === WALK ? TIGHT * snugArr[t] : 0);
+          if (hasKeep) {
+            const dkx = nx[t] - kx, dkz = nz[t] - kz;
+            if (dkx * dkx + dkz * dkz > kr2) c += ec * OUTSIDE;
+          }
+          if (st === openGen && c >= g[t]) continue;
+          if (shutLen > 0) {
+            const tx = nx[t], ty = ny[t], tz = nz[t];
+            let blocked = false;
+            for (let b = 0; b < shutLen; b++) {
+              const q = shut[b];
+              if (tx > q.x0 - R && tx < q.x1 + R && tz > q.z0 - R && tz < q.z1 + R && ty > q.y0 - 0.5 && ty < q.y1) { blocked = true; break; }
+            }
+            if (blocked) continue;
+          }
+          stamp[t] = openGen; g[t] = c; came[t] = e; cameNode[t] = i;
+          const dx = nx[t] - aimX, dz = nz[t] - aimZ;
+          const nf = c + keen * Math.sqrt(dx * dx + dz * dz);
+          if (hLen === heap.length) {
+            const nh = new Int32Array(heap.length * 2); nh.set(heap); heap = s.heap = nh;
+            const nfh = new Float64Array(heapF.length * 2); nfh.set(heapF); heapF = s.heapF = nfh;
+          }
+          let k = hLen++;
+          while (k > 0) {
+            const p = (k - 1) >> 2;
+            if (heapF[p] <= nf) break;
+            heap[k] = heap[p]; heapF[k] = heapF[p];
+            k = p;
+          }
+          heap[k] = t; heapF[k] = nf;
+        }
+        if (++steps >= batch) return 0;
+      }
+      return 1;
+    };
+
+    for (;;) {
+      const res = runBatch(256);
+      if (res < 0) return -1;
+      if (res > 0) break;
+      yield;
+    }
+
+    if (reached < 0) return -1;
+    const baseLen = out.length;
+    for (let i = reached; i !== segFrom; i = cameNode[i]) {
+      const e = came[i];
+      out.push({ x: nx[i], y: ny[i], z: nz[i], by: MOVES[kind[e]], low: !!duck[e], ladder: via[e] >= 0 ? ladders[via[e]] : null });
+    }
+    for (let l = baseLen, r = out.length - 1; l < r; l++, r--) { const tmp = out[l]; out[l] = out[r]; out[r] = tmp; }
+    return reached;
+  };
+
+  const dx0 = nx[from] - nx[to], dz0 = nz[from] - nz[to];
+  const straightDist = Math.sqrt(dx0 * dx0 + dz0 * dz0);
+
+  // Hierarchical corridor-segmented search on larger maps: coarse A* picks the globally optimal macro route,
+  // open dry stretches glide across via straight() in O(1), and obstructed spans run short fine A* sub-searches.
+  if (nx.length >= REGION_MIN_NODES && (straightDist >= 12 || hasKeep) && most >= 500) {
+    const reg = regionsMap.get(n) ?? (yield* regionSteps(n));
+    const startR = reg.regionOf[from], goalR = reg.regionOf[to];
+    let shutMask = 0;
+    for (let b = 0; b < shutLen; b++) shutMask |= 1 << shut[b].side;
+    if ((reg.baseMask[goalR] & shutMask) !== 0) return null;
+    if (startR !== goalR) {
+      let cs = s.coarse;
+      if (!cs || cs.corridor.length !== reg.count) s.coarse = cs = coarseScratch(reg.count);
+      const pLen = findCoarsePath(reg, cs, startR, goalR, shutMask, hasKeep, kx, kz, kr2);
+      if (!pLen) return null;
+
+      const pBuf = cs.pathBuf, regRep = reg.rep, regOf = reg.regionOf, regX = reg.x, regZ = reg.z;
+      const isOpenRep = (u: number) => !lowArr[u] && !offArr[u] && !wetArr[u] && snugArr[u] === 0;
+      const inKeepNode = (u: number) => {
+        if (!hasKeep) return true;
+        const dkx = nx[u] - kx, dkz = nz[u] - kz;
+        return dkx * dkx + dkz * dkz <= kr2;
+      };
+
+      const raw: Way[] = [];
+      let curNode = from, curIdx = 0;
+      while (curNode !== to) {
+        // 1. Try greedy straight-line dry walk from an open standing node to the furthest open region ahead (up to 16 m).
+        // With `keep`, allow gliding inside the circle, into it, or along outside segments, but never jumping out from inside.
+        let jumped = false;
+        if (isOpenRep(curNode)) {
+          const curIn = inKeepNode(curNode);
+          const maxK = curIdx + 5 < pLen - 1 ? curIdx + 5 : pLen - 1;
+          const ax = nx[curNode], ay = ny[curNode], az = nz[curNode];
+          for (let k = maxK; k > curIdx; k--) {
+            const isEnd = k === pLen - 1;
+            const cand = isEnd ? to : regRep[pBuf[k]];
+            if (cand === curNode || !isOpenRep(cand)) continue;
+            if (curIn && !inKeepNode(cand)) continue;
+            const dx = nx[cand] - ax, dz = nz[cand] - az;
+            if (dx * dx + dz * dz > 256) continue;
+            if (straight(n, { x: ax, y: ay, z: az }, { x: nx[cand], y: ny[cand], z: nz[cand] }, shut, snugArr, true)) {
+              raw.push({ x: nx[cand], y: ny[cand], z: nz[cand], by: 'walk', low: false, ladder: null });
+              curNode = cand;
+              curIdx = k;
+              jumped = true;
+              break;
+            }
+          }
+        }
+        if (jumped) continue;
+
+        // 2. Obstructed span: run fine A* inside a short sub-corridor and stop at the optimal entry into the target region
+        // (aimed toward the next region beyond it so we never detour to a chunk centroid).
+        let subIdx = curIdx + 2 < pLen - 1 ? curIdx + 2 : pLen - 1;
+        const capIdx = curIdx + 6 < pLen - 1 ? curIdx + 6 : pLen - 1;
+        while (subIdx < capIdx && !isOpenRep(regRep[pBuf[subIdx]])) subIdx++;
+        const isFinal = subIdx === pLen - 1;
+        const targetR = isFinal ? -1 : pBuf[subIdx];
+        const needOpen = !isFinal && isOpenRep(regRep[targetR]);
+        const aimR = isFinal ? -1 : (subIdx + 1 < pLen - 1 ? pBuf[subIdx + 1] : -1);
+        const aimX = isFinal ? nx[to] : (aimR >= 0 ? regX[aimR] : nx[to]);
+        const aimZ = isFinal ? nz[to] : (aimR >= 0 ? regZ[aimR] : nz[to]);
+        const cGen = markSubCorridor(reg, cs, curIdx, subIdx, shutMask);
+        const landed = yield* runSegment(curNode, isFinal ? to : regRep[targetR], raw, regOf, cs.corridor, cGen, targetR, needOpen, aimX, aimZ);
+        if (landed < 0) return null;
+        curNode = landed;
+        curIdx = subIdx;
+      }
+      return straighten(n, from, raw, shut, snugArr);
     }
   }
-  if (from !== to && came[to] < 0) return null;
-  const out: Way[] = [];
-  for (let i = to; i !== from;) {
-    const e = came[i];
-    out.push({ x: n.x[i], y: n.y[i], z: n.z[i], by: MOVES[n.kind[e]], low: !!n.duck[e], ladder: n.via[e] >= 0 ? n.world.ladders[n.via[e]] : null });
-    let lo = 0, hi = n.x.length;
-    while (lo < hi - 1) { const m = (lo + hi) >> 1; if (n.first[m] <= e) lo = m; else hi = m; }
-    i = lo;
-  }
-  return straighten(n, from, out.reverse(), shut);
+
+  // Short path, small map, or tight `most` cap: direct fine A*.
+  const raw: Way[] = [];
+  if ((yield* runSegment(from, to, raw, null, null, 0)) < 0) return null;
+  return straighten(n, from, raw, shut, snugArr);
 }
 
 type Spot = { x: number; y: number; z: number };
@@ -354,56 +1319,93 @@ const OUTSIDE = 3;
 /** Extra cost for each way on foot missing from a node, as next to a wall or an edge. */
 const TIGHT = 0.07;
 const snugs = new WeakMap<Nav, Uint8Array>();
-/** How many of the eight ways on foot are missing from a node, worked out the first time it is asked for. */
-function snug(n: Nav, i: number): number {
+/** How many of the eight ways on foot are missing from each node, precomputed during buildNav (or lazily once). */
+function snugOf(n: Nav): Uint8Array {
   let s = snugs.get(n);
-  if (!s) snugs.set(n, s = new Uint8Array(n.x.length).fill(255));
-  if (s[i] === 255) { let k = 0; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] === WALK && Math.abs(n.y[n.to[e]] - n.y[i]) < 0.3) k++; s[i] = Math.max(0, 8 - k); }
-  return s[i];
+  if (!s) {
+    const len = n.x.length, first = n.first, to = n.to, kind = n.kind, ny = n.y;
+    s = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      const yi = ny[i];
+      let k = 0;
+      for (let e = first[i], end = first[i + 1]; e < end; e++) if (kind[e] === WALK && Math.abs(ny[to[e]] - yi) < 0.3) k++;
+      s[i] = k >= 8 ? 0 : 8 - k;
+    }
+    snugs.set(n, s);
+  }
+  return s;
 }
-/** A standing node in a grid column near height `y`, or -1. */
-function standAt(n: Nav, i: number, k: number, y: number): number {
-  if (i < 0 || k < 0 || i >= n.nx || k >= n.nz) return -1;
-  const c = k * n.nx + i;
-  for (let q = n.column[c]; q < n.column[c + 1]; q++) if (Math.abs(n.y[q] - y) <= G.STEP_UP + E && !n.low[q] && !n.off[q]) return q;
-  return -1;
-}
-/** Whether a body can walk straight from `a` to `b`: standing room at every grid point round the line, no step bigger than a stair, and kept out of `shut`. */
-function straight(n: Nav, a: Spot, b: Spot, shut: Base[]): boolean {
-  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, d = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(d / (n.cell / 2)));
+/** Whether a body can walk straight from `a` to `b`: standing room at every grid point round the line, no step bigger than a stair, and kept out of `shut` (and `wet` when `dry`). */
+function straight(n: Nav, a: Spot, b: Spot, shut: Base[], snugArr: Uint8Array, dry = false): boolean {
+  const cell = n.cell, nxGrid = n.nx, nzGrid = n.nz, ox = -(nxGrid - 1) * cell / 2, oz = -(nzGrid - 1) * cell / 2;
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.sqrt(dx * dx + dz * dz), steps = Math.max(1, Math.ceil(d / (cell / 2)));
+  const colArr = n.column, ny = n.y, low = n.low, off = n.off, wet = n.wet, shutLen = shut.length, invCell = 1 / cell;
   let y = a.y;
   for (let s = 0; s <= steps; s++) {
-    const t = s / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, gi = (x - ox) / n.cell, gk = (z - oz) / n.cell, i0 = Math.floor(gi + E), k0 = Math.floor(gk + E);
-    let top = -Infinity;
+    const t = s / steps, x = a.x + dx * t, z = a.z + dz * t, gi = (x - ox) * invCell, gk = (z - oz) * invCell;
+    const i0 = Math.floor(gi + E), k0 = Math.floor(gk + E);
+    const farI = Math.abs(gi - i0) >= E, farK = Math.abs(gk - k0) >= E;
+    const mid = t * d > 0.6 && (1 - t) * d > 0.6;
+    if (i0 < 0 || k0 < 0 || (farI ? i0 + 1 : i0) >= nxGrid || (farK ? k0 + 1 : k0) >= nzGrid) return false;
     // A body anywhere in a cell fits if it fits at all four of its corners, as a cell is no wider than a body.
-    for (const [i, k] of [[i0, k0], [i0 + 1, k0], [i0, k0 + 1], [i0 + 1, k0 + 1]]) {
-      // On a grid line the far corners don't matter.
-      if (i > i0 && Math.abs(gi - i0) < E || k > k0 && Math.abs(gk - k0) < E) continue;
-      const q = standAt(n, i, k, y);
-      // Away from its ends a short cut keeps off walls and edges, where a body brushing past could be caught or tip off.
-      if (q < 0 || snug(n, q) > 1 && t * d > 0.6 && (1 - t) * d > 0.6) return false;
-      top = Math.max(top, n.y[q]);
+    const row0 = k0 * nxGrid;
+    let q = -1;
+    for (let p = colArr[row0 + i0], end = colArr[row0 + i0 + 1]; p < end; p++) if (Math.abs(ny[p] - y) <= G.STEP_UP + E && !low[p] && !off[p]) { q = p; break; }
+    if (q < 0 || (dry && wet[q]) || (mid && snugArr[q] > 1)) return false;
+    let top = ny[q];
+    if (farI) {
+      q = -1;
+      for (let p = colArr[row0 + i0 + 1], end = colArr[row0 + i0 + 2]; p < end; p++) if (Math.abs(ny[p] - y) <= G.STEP_UP + E && !low[p] && !off[p]) { q = p; break; }
+      if (q < 0 || (dry && wet[q]) || (mid && snugArr[q] > 1)) return false;
+      if (ny[q] > top) top = ny[q];
+    }
+    if (farK) {
+      const row1 = row0 + nxGrid;
+      q = -1;
+      for (let p = colArr[row1 + i0], end = colArr[row1 + i0 + 1]; p < end; p++) if (Math.abs(ny[p] - y) <= G.STEP_UP + E && !low[p] && !off[p]) { q = p; break; }
+      if (q < 0 || (dry && wet[q]) || (mid && snugArr[q] > 1)) return false;
+      if (ny[q] > top) top = ny[q];
+      if (farI) {
+        q = -1;
+        for (let p = colArr[row1 + i0 + 1], end = colArr[row1 + i0 + 2]; p < end; p++) if (Math.abs(ny[p] - y) <= G.STEP_UP + E && !low[p] && !off[p]) { q = p; break; }
+        if (q < 0 || (dry && wet[q]) || (mid && snugArr[q] > 1)) return false;
+        if (ny[q] > top) top = ny[q];
+      }
     }
     if (Math.abs(top - y) > G.STEP_UP + E) return false;
     y = top;
-    if (shut.some(q => x > q.x0 - R && x < q.x1 + R && z > q.z0 - R && z < q.z1 + R && y > q.y0 - 0.5 && y < q.y1)) return false;
+    for (let bi = 0; bi < shutLen; bi++) {
+      const sq = shut[bi];
+      if (x > sq.x0 - R && x < sq.x1 + R && z > sq.z0 - R && z < sq.z1 + R && y > sq.y0 - 0.5 && y < sq.y1) return false;
+    }
   }
   return Math.abs(y - b.y) <= G.STEP_UP + E;
 }
 /** Cuts out the grid's zigzags: on foot they go straight to the furthest way they can walk to directly. Jumps, drops, ladders and crawling are kept as they are. */
-function straighten(n: Nav, from: number, ways: Way[], shut: Base[]): Way[] {
-  const out: Way[] = [], plain = (w: Way) => w.by === 'walk' && !w.low && !w.ladder;
+function straighten(n: Nav, from: number, ways: Way[], shut: Base[], snugArr: Uint8Array): Way[] {
+  const out: Way[] = [], wLen = ways.length;
+  const plain = (w: Way) => w.by === 'walk' && !w.low && !w.ladder;
   let a: Spot = { x: n.x[from], y: n.y[from], z: n.z[from] }, low = !!n.low[from];
-  for (let i = 0; i < ways.length;) {
+  for (let i = 0; i < wLen;) {
     let j = i;
     // The last step before a jump, a drop or a crawl is kept, so they come up to it square on as the grid has it.
-    if (plain(ways[i]) && !low) for (let k = i + 1; k < ways.length && k < i + 32 && k - j <= 4; k++) { if (!plain(ways[k]) || ways[k + 1] && !plain(ways[k + 1])) break; if (straight(n, a, ways[k], shut)) j = k; }
+    if (plain(ways[i]) && !low) {
+      const cap = i + 31 < wLen - 1 ? i + 31 : wLen - 1;
+      let maxK = i;
+      while (maxK < cap && plain(ways[maxK + 1]) && (maxK + 2 >= wLen || plain(ways[maxK + 2]))) maxK++;
+      // Step by 4: mathematically identical to scanning k <= j + 4, with ~4x fewer straight() calls on open runs.
+      while (j < maxK) {
+        const hi = j + 4 < maxK ? j + 4 : maxK;
+        let hit = -1;
+        for (let k = hi; k > j; k--) if (straight(n, a, ways[k], shut, snugArr)) { hit = k; break; }
+        if (hit < 0) break;
+        j = hit;
+      }
+    }
     out.push(ways[j]); a = ways[j]; low = ways[j].low; i = j + 1;
   }
   return out;
 }
-
-const inside = (q: Base, n: Nav, i: number, by = 0) => n.x[i] > q.x0 - by && n.x[i] < q.x1 + by && n.z[i] > q.z0 - by && n.z[i] < q.z1 + by && n.y[i] > q.y0 - 0.5 && n.y[i] < q.y1;
 
 /** Further than this from the next way, a walker heads straight at it. */
 const STRAIGHT = 0.7;
@@ -484,22 +1486,50 @@ function* guideSteps(w: World): Generator<void, Guide> {
   yield;
   for (const s of w.spawns) starts.push(nodeAt(nav, s.x, s.y, s.z));
   const reach = yield* floodSteps(nav, starts), home = yield* floodSteps(nav, starts, true);
-  const under: number[] = [], ground: number[] = [], up: number[] = [], good = new Uint8Array(nav.x.length);
-  for (let i = 0; i < nav.x.length; i++) if (reach[i] && home[i] && !w.bases.some(q => inside(q, nav, i, R))) { good[i] = 1; if (!nav.off[i] && !nav.low[i] && !nav.wet[i]) { const h = nav.y[i] - lieAt(w, nav.x[i], nav.z[i]); (h < -1.3 ? under : h > 1.3 ? up : ground).push(i); } }
+  if (nav.x.length >= REGION_MIN_NODES) yield* regionSteps(nav);
+  const len = nav.x.length, nx = nav.x, ny = nav.y, nz = nav.z, off = nav.off, low = nav.low, wet = nav.wet;
+  const under: number[] = [], ground: number[] = [], up: number[] = [], good = new Uint8Array(len);
+  const bases = w.bases, nBases = bases.length, lie = w.terrain.lie, W = w.w, D = w.d, hw = W / 2, hd = D / 2;
+  for (let i = 0; i < len; i++) {
+    if (!reach[i] || !home[i]) continue;
+    const x = nx[i], y = ny[i], z = nz[i];
+    let inBase = false;
+    for (let b = 0; b < nBases; b++) {
+      const q = bases[b];
+      if (x > q.x0 - R && x < q.x1 + R && z > q.z0 - R && z < q.z1 + R && y > q.y0 - 0.5 && y < q.y1) { inBase = true; break; }
+    }
+    if (inBase) continue;
+    good[i] = 1;
+    if (!off[i] && !low[i] && !wet[i]) {
+      let ly = 0;
+      if (lie) {
+        const gi = Math.floor(x + hw), gk = Math.floor(z + hd);
+        if (gi >= 0 && gk >= 0 && gi < W && gk < D) ly = lie[gk * W + gi];
+      }
+      const h = y - ly;
+      if (h < -1.3) under.push(i); else if (h > 1.3) up.push(i); else ground.push(i);
+    }
+  }
   return { nav, under, ground, up, good };
 }
 function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint8Array> {
-  const it = new Uint8Array(n.x.length), q = from.filter(i => i >= 0);
-  for (const i of q) it[i] = 1;
-  if (!back) for (let k = 0; q.length;) { const i = q.pop()!; if (++k % 512 === 0) yield; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] !== LEAP && !it[n.to[e]]) { it[n.to[e]] = 1; q.push(n.to[e]); } }
-  else {
-    const first = new Int32Array(n.x.length + 1), to = new Int32Array(n.to.length);
-    for (let e = 0; e < n.to.length; e++) if (n.kind[e] !== LEAP) first[n.to[e] + 1]++;
-    for (let i = 1; i < first.length; i++) first[i] += first[i - 1];
-    const at = first.slice();
-    yield;
-    for (let i = 0; i < n.x.length; i++) { if (i % 1024 === 0) yield; for (let e = n.first[i]; e < n.first[i + 1]; e++) if (n.kind[e] !== LEAP) to[at[n.to[e]]++] = i; }
-    for (let k = 0; q.length;) { const i = q.pop()!; if (++k % 512 === 0) yield; for (let e = first[i]; e < first[i + 1]; e++) if (!it[to[e]]) { it[to[e]] = 1; q.push(to[e]); } }
+  const len = n.x.length, it = new Uint8Array(len), stack = new Int32Array(len);
+  let sp = 0;
+  for (let i = 0; i < from.length; i++) { const v = from[i]; if (v >= 0 && !it[v]) { it[v] = 1; stack[sp++] = v; } }
+  if (!back) {
+    const first = n.first, to = n.to, kind = n.kind;
+    for (let k = 0; sp;) {
+      const i = stack[--sp];
+      if ((++k & 4095) === 0) yield;
+      for (let e = first[i], end = first[i + 1]; e < end; e++) if (kind[e] !== LEAP) { const t = to[e]; if (!it[t]) { it[t] = 1; stack[sp++] = t; } }
+    }
+  } else {
+    const b = yield* backSteps(n), first = b.first, to = b.from;
+    for (let k = 0; sp;) {
+      const i = stack[--sp];
+      if ((++k & 4095) === 0) yield;
+      for (let e = first[i], end = first[i + 1]; e < end; e++) { const t = to[e]; if (!it[t]) { it[t] = 1; stack[sp++] = t; } }
+    }
   }
   return it;
 }

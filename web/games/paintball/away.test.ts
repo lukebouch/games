@@ -171,6 +171,7 @@ test('Explore keeps both bases open and robots moving, and paint, blasts and sen
   go({}, G.USE_TICKS);
   go({ [p.id]: { b: K.USE | K.holding(G.SENTRY), yaw: -E } });
   m.view();
+  put(q, 5, 0);
   go({ [p.id]: { b: K.FIRE | K.LIGHT, yaw: E } }, 30);
   assert.ok(p.shot && p.shine);
   assert.ok(m.view().events.some(e => e.e === 'hit' && e.by === p.id && e.on === q.id && e.safe));

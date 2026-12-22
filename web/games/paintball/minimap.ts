@@ -9,7 +9,7 @@ export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'h
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now, and `next` the circle it closes to, if that is known. A name's `note` goes under it. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Laid over the whole field, under all else. */ flood?: CanvasImageSource | null; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'crate', 'cross', 'flag'];
@@ -70,6 +70,7 @@ export class Minimap {
     g.save();
     if (look) { g.beginPath(); g.rect(...field); g.clip(); g.fillStyle = '#0a1f1b'; g.fill(); }
     g.drawImage(base, ox, oz, w.w * s, w.d * s);
+    if (f.flood) { g.globalAlpha = 0.72 + 0.28 * Math.sin(now / 260); g.drawImage(f.flood, ox, oz, w.w * s, w.d * s); g.globalAlpha = 1; }
     // Glyphs keep their size whatever the scale.
     const u = dpr * 1.5;
     const pins = [...f.pins].sort((a, b) => UNDER.indexOf(a.kind) - UNDER.indexOf(b.kind)), pin = (p: Pin) => {

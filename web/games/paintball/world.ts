@@ -1,4 +1,5 @@
 // A map as plain data, and fast questions about it for both the server and the browser. x is east, y up, z south.
+import type { Heavens } from './heavens.ts';
 import type { Surroundings } from './surroundings.ts';
 
 /** Pivot and radius of a decorative water wheel. */
@@ -18,6 +19,8 @@ export type Bounds = { x0: number; y0: number; z0: number; x1: number; y1: numbe
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = Bounds & {
   c: string;
+  /** What lies on it, such as snow, as the colour of its top. For looks only. */
+  top?: string;
   /** Original surface before cutting openings, shared by the remaining pieces. */
   panel?: Bounds;
   /** Only drawn: nothing touches it. */
@@ -89,6 +92,8 @@ export type WorldData = {
   /** Rooms full of air under deep water. */
   airs?: Bounds[];
   marks?: Mark[];
+  /** A sky, and an hour and a season, other than Paintball's (heavens.ts). For looks only. */
+  heavens?: Heavens;
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
   ringEnds?: { x: number; z: number }[];
 };
@@ -97,7 +102,7 @@ type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Arr
 export type Car = Extract<Mechanism, { kind: 'train' }>;
 /** The boxes to hide in by the one metre column they touch, as in `Grid`. */
 type Veils = { start: Int32Array; ids: Int32Array };
-export type World = WorldData & { coaster?: Car[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -126,8 +131,8 @@ export function indexWorld(data: WorldData): World {
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
   const cars = new Set<Car>();
   for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
-  const veils = veilsOf(boxes, w, d);
-  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const veils = veilsOf(boxes, w, d), deeps = data.water.filter(q => q.deep);
+  return { ...data, ...(deeps.length ? { deeps } : {}), ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
 function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
@@ -296,11 +301,29 @@ export const AFLOAT = 1.15;
 const wet = (w: World, q: Water, x: number, y: number, z: number) =>
   x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && (q.deep ? !airy(w, x, y, z) : y > q.y - 1.5) && groundAt(w, x, z) < q.y;
 /** Whether a point is in one of the rooms of air under deep water. */
-export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 && y < a.y1);
+export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 - SKIN && y < a.y1);
+/** Feet flat on the floor of a room of air are in it, not in the water under it. */
+const SKIN = 0.02;
+/** How far under deep water a point is, or 0 if it isn't. It is next to nothing to ask above the sea at rest. */
+export function sunk(w: World, x: number, y: number, z: number): number {
+  const top = w.surge?.(x, z);
+  if (top !== undefined) return top !== null && y < top && !airy(w, x, y, z) ? top - y : 0;
+  if (w.deeps) for (const q of w.deeps) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
+  return 0;
+}
+/** How deep someone has to be to be hidden from above, and how far anyone sees under water, in metres. */
+export const HIDDEN = 2.5, MURK = 30;
+/** Whether there is too much water between two eyes for either to see the other. */
+export function murky(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  if (!w.deeps) return false;
+  const a = sunk(w, ax, ay, az), b = sunk(w, bx, by, bz);
+  return a && b ? Math.hypot(bx - ax, by - ay, bz - az) > MURK : Math.max(a, b) > HIDDEN;
+}
 /** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
-  let top: number | undefined;
-  for (const q of w.water) if (wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
+  const sea = w.surge?.(x, z);
+  let top = typeof sea === 'number' && y <= sea && !airy(w, x, y, z) ? sea : undefined;
+  for (const q of w.water) if ((sea === undefined || !q.deep) && wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
   return top;
 }
 /** Test just in front of a vertical face. A hit on the underwater side of a quay can land exactly on its dry column. */

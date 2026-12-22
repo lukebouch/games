@@ -6,7 +6,7 @@ import { HalfFloatType, Node, NodeMaterial, NodeUpdateType, QuadMesh, RenderTarg
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { turning } from '../motion-blur.ts';
-import { cloudCover, highlights, lampsAt } from './common.ts';
+import { cloudCover, highlights, lampsAt, lowFog } from './common.ts';
 import type { Ctx, Frame, Place } from './context.ts';
 import { groundOf } from './outdoors.ts';
 import { u } from './uniforms.ts';
@@ -133,7 +133,7 @@ function airFor(place: Place, d: Drawn, shadowMap: TextureNode | null, ground: D
         if (lamps) illumination.addAssign(vec3(1, .75, .42).mul(lampsAt(lamps, at).a.mul(t.mul(-.65 / 36).add(1)).mul(density.mul(.012).add(.00735))));
       } else {
         const lit = sunAt(at).mul(cloudCover(at, lightDir).mul(-.88).add(1));
-        illumination.addAssign(vec3(1, .81, .51).mul(lit.mul(scatter.add(density.mul(.009)))));
+        illumination.addAssign((place.w.heavens ? u.shaft : vec3(1, .81, .51)).mul(lit.mul(scatter.add(density.mul(.009)))));
       }
     });
     const stride = reach.div(steps);
@@ -178,6 +178,7 @@ export function chain(d: Drawn): V4 {
     return false;
   });
 
+  const toView = uniform(eye.projectionMatrixInverse), toWorld = uniform(eye.matrixWorld), stands = uniform(eye.position);
   // Bilateral taps at reduced resolution keep contact and haze on the surface they belong to.
   const shaded = Fn(() => {
     const centre = code(screenUV);
@@ -197,7 +198,11 @@ export function chain(d: Drawn): V4 {
     // Contact fades out with distance, as the old shading did, so far hills never darken.
     const far = smoothstep(38, 85, viewZ(screenUV));
     const contact = mix(float(1), occ.add(.01).div(weight), far.oneMinus().mul(.6));
-    const col = d.beauty.rgb.mul(contact).mul(a.a.oneMinus()).mul(mix(float(1.055), float(1), night)).add(a.rgb);
+    const col = d.beauty.rgb.mul(contact).mul(a.a.oneMinus()).mul(mix(float(1.055), float(1), night)).add(a.rgb).toVar();
+    If(u.bank.y.greaterThan(0), () => {
+      const p = getViewPosition(screenUV, d.depth.sample(screenUV).r, toView) as V3;
+      col.assign(lowFog(col, stands, toWorld.mul(vec4(p, 1)).xyz));
+    });
     return vec4(col, 1);
   })();
   const smooth = traa(shaded, d.depth, d.motion, eye);

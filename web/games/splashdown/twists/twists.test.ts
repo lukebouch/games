@@ -36,7 +36,7 @@ test('what everyone has on a day is on them from the start, and isn’t left lyi
     const { m, go, put } = setup(name, { party: R.SOLO }, 3), [x, y, z] = [0, 60, 0];
     go(4);
     for (const p of m.players) assert.ok((p.body as Jumper)[worn], name);
-    const b = put(1, x, lieAt(m.world, x, z), z); assert.ok(y && b[worn]); m.loot.fill(0);
+    const b = put(1, x, lieAt(m.world, x, z), z); assert.ok(y && b[worn]); m.loot.fill(0); m.dropped = [];
     (m as unknown as { eliminate(p: unknown, fate: string): void }).eliminate(m.find(1), 'splat');
     assert.ok(!m.dropped.some(f => f.kind === worn), name);
   }

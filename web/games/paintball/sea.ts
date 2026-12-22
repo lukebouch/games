@@ -2,7 +2,7 @@
 // Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and the swell (water.ts).
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
-import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, Vector3, Vector4 } from 'three';
+import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, type Texture, Vector3, Vector4 } from 'three';
 import { waves } from './water.ts';
 
 /** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
@@ -13,9 +13,9 @@ const LENS = 0.22, NEAR = 0.42;
 
 /** Shared by every material, as `seen` is. */
 const uniforms = {
-  seaLevel: { value: -1e9 }, seaMode: { value: ABOVE as number }, seaTime: { value: 0 }, seaRooms: { value: 0 },
+  seaLevel: { value: -1e9 }, seaHigh: { value: -1e9 }, seaMode: { value: ABOVE as number }, seaTime: { value: 0 }, seaRooms: { value: 0 },
   seaEye: { value: new Vector3() }, seaSun: { value: new Vector3(0, 1, 0) }, seaLens: { value: new Matrix3() }, seaMap: { value: new Vector4(1, 1, 1, 1) },
-  seaWet: { value: null as DataTexture | null }, seaNet: { value: null as DataTexture | null },
+  seaWet: { value: null as Texture | null }, seaNet: { value: null as DataTexture | null },
   seaRoomLo: { value: Array.from({ length: ROOMS }, () => new Vector3()) }, seaRoomHi: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   // What the water itself looks like: lit from above, and glowing all round whoever is in it.
   seaBody: { value: new Vector3() }, seaBank: { value: new Vector3() }, seaGlow: { value: new Vector3() }, seaOpen: { value: 1 }, seaDay: { value: 1 }, seaHorizon: { value: new Color() },
@@ -96,6 +96,12 @@ export function apart(airs: readonly Bounds[]): Bounds[] {
   return out;
 }
 
+/**
+ * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the ground from `x`, `z`, `w` by `d` metres:
+ * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and gone, and how high up from that level.
+ */
+export type Flow = { map: Texture; x: number; z: number; w: number; d: number; /** As high as any of it is, or has been where it is still damp. */ high: number; /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null; /** How far whatever floats there is above where it would be at rest, however far out. */ rise(x: number, z: number): number };
+
 /** The sea of the world that is up: its maps for the graphics card, and where the eye is in it. */
 export class Sea {
   readonly level: number;
@@ -106,12 +112,21 @@ export class Sea {
   private net = causticNet();
   private airs: Bounds[];
   private far: Float64Array;
+  private moving: Flow | null = null;
   constructor(w: World, level: number) {
     this.w = w; this.level = level; this.wet = wetMap(w, level);
     this.airs = apart(w.airs ?? []); this.far = new Float64Array(this.airs.length);
     const u = uniforms;
-    u.seaLevel.value = level; u.seaWet.value = this.wet; u.seaNet.value = this.net; u.seaSun.value.set(...w.sun);
-    u.seaMap.value.set(w.w / 2, w.d / 2, 1 / w.w, 1 / w.d); u.seaMode.value = ABOVE; u.seaOpen.value = 1;
+    u.seaLevel.value = level; u.seaNet.value = this.net; u.seaSun.value.set(...w.sun);
+    u.seaMode.value = ABOVE; u.seaOpen.value = 1;
+    this.flow(null);
+  }
+  /** Has it go by where a game says the water is, until told that it lies as it always does. */
+  flow(f: Flow | null) {
+    const u = uniforms, { w, d } = this.w;
+    this.moving = f;
+    u.seaWet.value = f?.map ?? this.wet; u.seaHigh.value = f ? Math.max(f.high, this.level + 0.01) : this.level;
+    if (f) u.seaMap.value.set(-f.x, -f.z, 1 / f.w, 1 / f.d); else u.seaMap.value.set(w / 2, d / 2, 1 / w, 1 / d);
   }
   /** Whether the sea covers this column. Beyond the fence it is as at the fence. */
   covers(x: number, z: number) {
@@ -122,7 +137,7 @@ export class Sea {
   look(cam: PerspectiveCamera, time: number) {
     const u = uniforms, { x, y, z } = cam.position;
     u.seaTime.value = time; u.seaEye.value.copy(cam.position);
-    const over = this.covers(x, z) ? y - surfaceAt(x, z) : Infinity;
+    const top = this.moving ? this.moving.top(x, z) : this.covers(x, z) ? this.level : null, over = top === null ? Infinity : y - top - swellAt(x, z, time);
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);
     this.under = over < 0 && !dry;
     u.seaMode.value = !dry && Math.abs(over) < NEAR ? CROSSING : over < 0 ? BELOW : ABOVE;
@@ -151,14 +166,14 @@ export class Sea {
     }
     u.seaRooms.value = n;
   }
-  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to. */
-  colour(deep: Color, shallow: Color, light: Color, day: boolean) {
+  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to, and `glare` how much of the sun itself shines in, 0 to 1. */
+  colour(deep: Color, shallow: Color, light: Color, glare: number) {
     const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3);
-    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r'), glow('g'), glow('b')); u.seaDay.value = day ? 1 : 0;
+    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r'), glow('g'), glow('b')); u.seaDay.value = glare;
   }
   dispose() {
     this.wet.dispose(); this.net.dispose();
-    uniforms.seaLevel.value = -1e9; uniforms.seaMode.value = ABOVE; uniforms.seaRooms.value = 0; uniforms.seaWet.value = uniforms.seaNet.value = null;
+    uniforms.seaLevel.value = uniforms.seaHigh.value = -1e9; uniforms.seaMode.value = ABOVE; uniforms.seaRooms.value = 0; uniforms.seaWet.value = uniforms.seaNet.value = null;
   }
 }
 
@@ -173,14 +188,17 @@ const TAKES = vec(0.098, 0.066, 0.056), DIMS = vec(0.052, 0.026, 0.017), HIDES =
  *   col = seaSeen(col, p, below);                  // linear colour, seen through whatever water is between
  */
 export const SEA = `
-uniform highp float seaLevel, seaTime, seaOpen, seaDay;
+uniform highp float seaLevel, seaHigh, seaTime, seaOpen, seaDay;
 uniform int seaMode, seaRooms;
 uniform highp vec3 seaEye, seaSun;
-uniform vec3 seaBody, seaBank, seaGlow;
+uniform vec3 seaBody, seaBank, seaGlow, seaHorizon;
 uniform highp vec3 seaRoomLo[${ROOMS}], seaRoomHi[${ROOMS}];
 uniform highp mat3 seaLens;
 uniform highp vec4 seaMap;
 uniform sampler2D seaWet, seaNet;
+// Whether water covers this, how far above its level at rest it is, how damp what it has left is and how high up. Only a sea on the move has more than the first.
+vec4 seaOver(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.); }
+bool seaMoves() { return seaHigh > seaLevel; }
 float seaTop(vec2 p) {
   p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
   return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};
@@ -188,10 +206,16 @@ float seaTop(vec2 p) {
 bool seaBelow() {
   if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
-  return p.y < seaTop(p.xz);
+  float top = seaTop(p.xz);
+  if (seaMoves()) { vec4 over = seaOver(p.xz); return over.r > .5 && p.y < top + over.g; }
+  return p.y < top;
 }
-bool seaCovers(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.).r > .5; }
-bool seaWets(vec3 p) { return p.y < seaLevel && seaCovers(p.xz); }
+bool seaCovers(vec2 p) { return seaOver(p).r > .5; }
+bool seaWets(vec3 p) {
+  if (p.y >= seaHigh) return false;
+  vec4 over = seaOver(p.xz);
+  return over.r > .5 && (!seaMoves() || p.y < seaLevel + over.g);
+}
 // Two nets drift across each other. Only where both are bright is there a line, so they flicker and join as real ones do.
 float seaNetAt(vec2 p) {
   float a = texture2D(seaNet, p * .13 + seaTime * vec2(.013, .009)).r, b = texture2D(seaNet, p.yx * vec2(-.117, .117) + seaTime * vec2(-.011, .014)).r;
@@ -231,7 +255,7 @@ float seaRun(vec3 ray, float far) {
 // Nothing of it will show: it is too far through the water, or above the surface, which is drawn over it.
 bool seaLost(vec3 p) {
   vec3 ray = p - seaEye;
-  return dot(ray, ray) > 9000. || seaMode == ${BELOW} && p.y > seaLevel + .15 && seaCovers(seaEye.xz + ray.xz * ((seaLevel - seaEye.y) / ray.y));
+  return dot(ray, ray) > 9000. || !seaMoves() && seaMode == ${BELOW} && p.y > seaLevel + .15 && seaCovers(seaEye.xz + ray.xz * ((seaLevel - seaEye.y) / ray.y));
 }
 vec3 seaSeen(vec3 col, vec3 p, bool below) {
   vec3 ray = p - seaEye;
@@ -242,17 +266,38 @@ vec3 seaSeen(vec3 col, vec3 p, bool below) {
   }
   // From above, light comes up more steeply than it leaves, so even far out the bed is only half as far again as it is deep.
   float depth = seaLevel - p.y;
-  if (depth <= 0. || seaEye.y <= seaLevel || !seaCovers(p.xz - ray.xz * (depth / -ray.y))) return col;
+  if (seaMoves()) {
+    if (p.y >= seaHigh) return col;
+    vec4 over = seaOver(p.xz);
+    depth += over.g;
+    if (over.r < .5 || depth <= 0.) return col;
+  } else if (depth <= 0. || seaEye.y <= seaLevel || !seaCovers(p.xz - ray.xz * (depth / -ray.y))) return col;
   float up = ray.y * ray.y / dot(ray, ray);
   // Turquoise over the sand banks, and blue where it is deep.
   float run = depth / sqrt(1. - .5625 * (1. - up));
   return mix(mix(seaBank, seaBody, 1. - exp(-run * .2)), col, exp(-run * ${HIDES}));
 }
+// Ground and walls that water has been over and left: dark, with the sky shining on them, and in pools where it is flat. For what stands still: people dry sooner.
+vec3 seaDamp(vec3 col, vec3 p, float flat_) {
+  if (!seaMoves() || p.y >= seaHigh) return col;
+  vec4 over = seaOver(p.xz + vec2(.6) * (seaNetAt(p.xz * .4) - 1.));
+  float damp = over.b * (1. - smoothstep(-.1, .15, p.y - seaLevel - over.a));
+  // Under a film of water it is as dark, and what shines is the water. Deeper than that the water does the rest.
+  float film = over.r > .5 ? seaLevel + over.g - p.y : 0.;
+  damp *= 1. - smoothstep(.08, .6, film);
+  if (damp <= 0.) return col;
+  vec3 ray = normalize(p - seaEye);
+  float low = 1. + min(0., ray.y); low *= low;
+  float pool = sin(p.x * .9 + 1.3 * sin(p.z * .7)) * sin(p.z * .8 + 1.7 * sin(p.x * .6)) + .35 * sin(p.x * 2.7 + p.z * 1.9);
+  pool = smoothstep(.42, .5, pool * damp) * step(.7, flat_);
+  col *= 1. - damp * vec3(.44, .40, .34);
+  if (film > 0.) return col;
+  return mix(col, seaHorizon * vec3(.62, .84, 1.) * (.55 + .45 * seaDay), damp * max(0., flat_) * low * mix(.16 + .3 * low * low, .7, pool));
+}
 `;
 
 /** The surface from beneath: a bright round window of sky overhead, broken up by the swell, and past its edge a mirror of the deep. */
 export const CEILING = `
-uniform vec3 seaHorizon;
 vec3 seaCeiling(vec3 p, vec3 ray, float far, vec3 high) {
   float fine = 1. - smoothstep(9., 34., far);
   vec2 q = mix(p.xz, (floor(p.xz * 7.) + .5) / 7., step(far, 26.)), slow = q + .5 * sin(q.yx * .9 + seaTime * .5);

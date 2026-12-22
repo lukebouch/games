@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { bake, type Baked } from '../../paintball/bake.ts';
 import { buildLevel, type Level } from '../../paintball/level.ts';
 import { buildNav, flood, guideOf, nodeAt, pathSteps, type Guide } from '../../paintball/nav.ts';
 import { fits } from '../../paintball/physics.ts';
@@ -18,6 +19,7 @@ import { NONE } from '../twists/days.ts';
 import { GROUNDS, LOOSE, WIDE, cleared } from './grounds.ts';
 import { over } from './over.ts';
 import { LOW, visitors } from './server.ts';
+import { moved } from './show.ts';
 import { EACH, deal, findsOf, parties, placed, plot, standing, withTown } from './town.ts';
 import { VISITORS } from './visitors.ts';
 
@@ -177,6 +179,13 @@ test('snow lies evenly on a mown show ground, with nothing growing in it', () =>
     const c = d.terrain.cap[(z + w.d / 2) * W + x + W / 2];
     assert.ok(parseInt(c.slice(1, 3), 16) > 220 && !d.undergrowth![c], `${g.name} is ${c} at ${x}, ${z}`);
   }
+});
+
+test('none of the ground they are lit on is drawn over the island’s own', () => {
+  const v = VISITORS.find(v => v.id === 'fair')!, { pos, idx } = finish(bake(plot(island(), v, 0, '#86c353'), true)), lying = (b: { pos: ArrayLike<number>; idx: ArrayLike<number> }, y: number) => { let n = 0; for (let i = 0; i < b.idx.length; i += 3) if ([0, 1, 2].every(k => Math.abs(b.pos[b.idx[i + k] * 3 + 1] - y) < 1e-3)) n++; return n; };
+  assert.ok(lying({ pos, idx }, 0) > 0, 'there is some to take out');
+  const put = moved({ pos, idx } as unknown as Baked, 10, 5, -20);
+  assert.equal(lying(put, 5), 0); assert.ok(put.idx.length > 9000);
 });
 
 test('what is painted answers, for a while at the most once, and everything to find is put out once', () => {

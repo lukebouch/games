@@ -5,6 +5,7 @@ import { castable, floats, level } from '../parklife/ground.ts';
 import type { Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { isRoad } from '../toys/place.ts';
+import { landOf } from '../wildlife/land.ts';
 import { CASTS, open, patch, stand } from './ground.ts';
 import type { Exit, Home, Person } from './people.ts';
 
@@ -22,6 +23,12 @@ const EIGHT = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4), SIXTEEN = Ar
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
 const ahead = (p: { x: number; z: number }, yaw: number, d: number) => ({ x: p.x - Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d });
 
+/** Whether anything tall grows there or right by it, such as corn, where nobody would see them. */
+export function overgrown(w: World, p: Spot, r: number): boolean {
+  const { thick } = landOf(w);
+  for (let z = Math.floor(p.z - r + w.d / 2); z <= p.z + r + w.d / 2; z++) for (let x = Math.floor(p.x - r + w.w / 2); x <= p.x + r + w.w / 2; x++) if (thick[z * w.w + x]) return true;
+  return false;
+}
 /** The way there is most to be seen from there, over whatever is right in front of them. */
 function view(w: World, p: Spot): number {
   let best = 0, far = -1;
@@ -51,7 +58,7 @@ function mooring(w: World, p: Spot): Place | null {
 /** Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. */
 export function settle(w: World, k: Person, [hx, hz, hr]: Home, busy: readonly Busy[], rnd: () => number): Site | null {
   const from = shuffle([...LOOT, ...CLEARINGS].filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr), rnd).slice(0, k.water ? TRIES * 2 : TRIES);
-  const free = (p: Spot, r: number) => busy.every(b => off(b, p) > b.r + r) && LOOT.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) && !isRoad(w, p.x, p.z);
+  const free = (p: Spot, r: number) => busy.every(b => off(b, p) > b.r + r) && LOOT.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) && !isRoad(w, p.x, p.z) && !overgrown(w, p, r);
   for (const [x, y, z] of from) {
     const near = patch(w, { x, y, z }, YARD + 6);
     if (near.length < LEAST) continue;

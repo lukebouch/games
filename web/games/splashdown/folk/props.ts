@@ -293,7 +293,7 @@ export function bed(r: Rig, who: number, o: Setting, asleep: boolean, two: boole
   if (!far) for (let x = -w / 2 + 0.2; x < w / 2 - 0.1; x += 0.2) r.up(0.035, 0.7, 0.035, BRASS, x, 0.5, 1.1).up(0.035, 0.3, 0.035, BRASS, x, 0.5, -1.1);
   for (const s of two ? [-1, 1] : [0]) { r.up(two ? 0.8 : 0.9, 0.16, 0.42, '#ffffff', s * 0.45, 0.55, 0.8); if (asleep) r.push().move(s * 0.45, 0.68, 0.76).rx(-PROPPED).box(two ? 0.78 : 0.88, 0.28, 0.5, '#fbf8f2').pop(); }
   // Turned down at the top, and over whoever is under it, higher at their end than at their feet.
-  r.up(w + 0.16, 0.38, 1.2, a, 0, 0.2, -0.44).push().move(0, 0.55, -1.04).rx(asleep ? -0.24 : 0);
+  r.up(w + 0.16, 0.38, 1.2, a, 0, 0.2, -0.44).push().move(0, 0.55, -1.04).rx(asleep ? -0.2 : 0);
   r.up(w + 0.1, up + 0.3, 1.24, a, 0, -0.3, 0.62).up(w + 0.12, up + 0.33, 0.2, '#f7f3ea', 0, -0.3, 1.2);
   if (far < 2) { const n = two ? 5 : 3; for (let i = 0; i < n * 4; i++) if ((i + Math.floor(i / n)) % 2 || !far && i % 5 === 0) r.up(w / n - 0.06, 0.03, 0.24, i % 3 ? b : c, -w / 2 + (i % n + 0.5) * w / n, up - 0.005, 0.16 + Math.floor(i / n) * 0.29); }
   r.pop();
@@ -301,7 +301,7 @@ export function bed(r: Rig, who: number, o: Setting, asleep: boolean, two: boole
   r.pop();
 }
 /** How far up on their pillows they sleep, so that there is a face to see from the foot of the bed. */
-const PROPPED = 0.42;
+const PROPPED = 0.52;
 /** The rig is at the middle of a bed: leaves it at the feet of whoever lies there on their back, the second of two if `n`. */
 export const lie = (r: Rig, n: number) => r.move(n ? 0.86 : 0, 0.5, -0.74).rx(Math.PI / 2 - PROPPED).scale(0.92);
 /** Up from whoever is asleep. */

@@ -18,6 +18,7 @@ import { NONE } from '../twists/days.ts';
 import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
 import { stand } from './ground.ts';
+import { overgrown } from './homes.ts';
 import { linesOf } from './lines.ts';
 import { APART, DOLLY, FOLK, GUS, HETTY, MANY, NELL, NORMAN, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
 import { folk } from './server.ts';
@@ -57,6 +58,7 @@ test('a few different people live on the island each match, well apart, on groun
     for (const f of all) {
       met.add(f.p);
       for (const p of [f.home.work, f.home.crate, f.home.bed, f.home.quay]) assert.ok(Math.abs((stand(m.world, p.x, p.z, p.y) ?? 99) - p.y) < 0.01, `${f.k.name} at ${p.x}, ${p.y}, ${p.z}`);
+      for (const p of [f.home.work, f.home.crate, f.home.bed]) assert.ok(!overgrown(m.world, p, 0.5), `${f.k.name} is lost in the corn at ${p.x}, ${p.z}`);
       for (const o of all) if (o !== f) assert.ok(near(o.home.work, f.home.work) > APART - 25, `${f.k.name} and ${o.k.name}`);
     }
   }

@@ -90,7 +90,7 @@ function finch(coat: string, hat: string, sock: string, extra: Pick<Look, 'work'
       r.up(0.53, 0.11, 0.51, WOOL, 0, 0.42, 0).up(0.51, 0.1, 0.49, hat, 0, 0.52, 0).up(0.46, 0.08, 0.44, p.far > 1 ? hat : WOOL, 0, 0.62, 0).up(0.38, 0.09, 0.36, hat, 0, 0.7, 0).up(0.22, 0.2, 0.22, WOOL, 0, 0.78, 0);
       if (!p.far) r.push().move(0, 0.88, 0).ry(0.8).rz(0.8).box(0.2, 0.2, 0.2, WOOL).pop();
       if (p.act === 1 && p.rest >= 0) glasses(r, p);
-      else if (p.far < 2) { r.push().move(0, -0.2, -0.31).scale(0.72); glasses(r, p); r.pop(); }
+      else if (p.far < 2 && p.act !== NAP) { r.push().move(0, -0.2, -0.31).scale(0.72); glasses(r, p); r.pop(); }
     },
     hold(r, p, s) {
       if (s < 0 && p.dark && !full(p)) { lantern(r, p); return; }

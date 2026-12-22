@@ -74,6 +74,13 @@ export function sample(b: Bed, s: Still, x: number, z: number): Surface | null {
   }
   return of < 0.001 ? null : { y: y / of, vx: vx / of, vz: vz / of };
 }
+/** How high the water stands in the cell a spot is in after a step, for balls, eyes and ears, which are many and needn't have it any finer. */
+export const surgeOf = (b: Bed, s: Still | null) => (x: number, z: number): number | null | undefined => {
+  const i = Math.floor((x - b.x0) / CELL), k = Math.floor((z - b.z0) / CELL);
+  if (!s || i < 0 || k < 0 || i >= b.nx || k >= b.nz) return undefined;
+  const l = s.level[k * b.nx + i];
+  return l === DRY ? null : l;
+};
 /** How many steps whoever asks may have to wait for, a millisecond or so each. */
 const WAIT = 4;
 /** The surface at `x`, `z` while there is a wave: null where it is dry. For someone who joined halfway, `undefined` until whatever draws it has caught up. */

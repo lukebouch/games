@@ -17,7 +17,7 @@ import { Scout, shoreOf } from './scout.ts';
 import { Sea } from './sea.ts';
 import * as S from './sounds.ts';
 import { Lumps } from './spray.ts';
-import { DRY, forget, runOf, sample, type Run } from './tide.ts';
+import { DRY, forget, runOf, sample, surgeOf, type Run } from './tide.ts';
 import { CELL } from './water.ts';
 import { BACK, EVERY, LASTS, LONG, STEPS, WAYS, wayOf } from './wave.ts';
 import { Wrack } from './wrack.ts';
@@ -38,7 +38,7 @@ type On = {
   id: number; start: number; run: Run; from: number; sea: Sea; lumps: Lumps; look: Look; far: Look; frames: [Frame, Frame]; fars: [Frame, Frame]; n: number; none: Float32Array;
   scout: Scout; map: HTMLCanvasElement | null; gulls: Gulls; rnd(): number;
   /** Ticks since it set off, as drawn, and how many wails have been sounded. */ t: number; wails: number; /** Whether each cell has been under water, how damp it is from that, and how far up from the sea's level. */ been: Uint8Array; damp: Float32Array; mark: Float32Array;
-  /** Where the water is, for the field. */ flow: Flow; /** Whether it is up to be seen, and not the sea as it always is. */ drawn?: boolean; /** Whether the radio has said it is coming, and not yet that it has been. */ told: boolean;
+  /** Where the water is, for the field. */ flow: Flow; /** Whether it is up to be seen, and not the sea as it always is. */ drawn?: boolean; heard?: number; /** Whether the radio has said it is coming, and not yet that it has been. */ told: boolean;
 };
 type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen: boolean };
 
@@ -73,7 +73,7 @@ export const showWave: Show = stage => {
   function end() {
     if (!on) return;
     const w = stage.world();
-    if (w) { forget(w, on.id); field.moveWater(on.run.bed.sea, null); }
+    if (w) { forget(w, on.id); field.moveWater(on.run.bed.sea, null); w.surge = undefined; }
     left?.move(0, null, () => true);
     on.sea.dispose(); on.lumps.dispose(); on = null; adrift.clear();
   }
@@ -159,11 +159,13 @@ export const showWave: Show = stage => {
       if (!on) return;
       const to = on.t + dt / TICK;
       const t = on.t = Math.abs(due - on.t) > 30 ? due : to + (due - to) * Math.min(1, dt * 4), { bed } = on.run;
-      if (t * TICK > LASTS) { on.drawn = false; field.moveWater(bed.sea, null); for (const m of on.sea.meshes) m.visible = false; return; }
+      const world = stage.world()!;
+      if (t * TICK > LASTS) { on.drawn = false; world.surge = undefined; field.moveWater(bed.sea, null); for (const m of on.sea.meshes) m.visible = false; return; }
       if (on.told && t * TICK > CLEAR) { on.told = false; news('That was the wave. The beach is all yours again. Mind the fish.'); }
       const step = Math.min(STEPS - 1, Math.floor(t / EVERY)), up = on.run.reach(step + 1, SPARE), ready = take(on, step) && (field.lighting !== 'Ultra' || on.sea.ultra(field.waterAt(bed.sea).time));
       if (up && !on.map && on.scout.go(Infinity, AHEAD)) { on.map = flood(stage.world()!, on.scout); left = new Wrack(stage.world()!, on.scout, on.rnd); }
       field.moveWater(bed.sea, ready ? on.flow : null); on.drawn = ready;
+      if (step !== on.heard || !ready) { on.heard = step; world.surge = ready ? surgeOf(bed, on.run.after(step)) : undefined; }
       const s = on.run.after(step), now = on.run.after(step + 1);
       let crest = 0;
       if (s) for (let i = 1; i < LONG; i++) if (s.open[i] > s.open[crest]) crest = i;

@@ -34,6 +34,7 @@ export type Host = {
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
   /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
+  /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;

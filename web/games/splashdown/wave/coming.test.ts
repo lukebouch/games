@@ -4,7 +4,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
-import { groundAt, lieAt } from '../../paintball/world.ts';
+import { groundAt, lieAt, sunk } from '../../paintball/world.ts';
 import { step, type Jumper } from '../drop.ts';
 import { gunWith } from '../gear.ts';
 import { Splashdown } from '../match.ts';
@@ -84,6 +84,17 @@ test('the sea goes out before it comes in, and lies as it was once it is over', 
   for (let i = 0; i < LASTS - 1; i++) { go(1); const s = seaAt(w, x, z, body.tide), y = s ? s.y : groundAt(w, x, z); if (y < low && high < still + 0.5) low = y; if (y > high) { high = y; if (high > still + 1 && !first) first = i; } }
   assert.ok(low < still - 1.5); assert.ok(high > still + 2); assert.ok(first > 30 && first < 50, `it takes ${first} s`);
   go(2); assert.deepEqual(seaAt(w, x, z, body.tide), { y: still, vx: 0, vz: 0 });
+});
+test('on the bared bed people can be seen, and heard, and shot at, as nobody under water can', () => {
+  const { m, go, body, wave } = at(164, 215), w = m.world, x = 150;
+  let z = 236; while (groundAt(w, x, z) > seaAt(w, x, 275)!.y - 1) z++;
+  const eyes = groundAt(w, x, z) + 0.5, before = sunk(w, x, eyes, z);
+  assert.ok(before > 0);
+  Object.assign(body, { y: 10.5 }); wave.send(NORTH, 1);
+  let dry = 0, most = 0;
+  for (let i = 0; i < 60; i++) { go(1); const deep = sunk(w, x, eyes, z); if (!deep) dry++; most = Math.max(most, deep); }
+  assert.ok(dry > 5, `it is dry for ${dry} s`); assert.ok(most > before + 1);
+  go(LASTS - 58); assert.equal(sunk(w, x, eyes, z), before);
 });
 test('it carries off what lies about, and all of it comes to lie somewhere else, but for what is out of reach', () => {
   const { m, go, wave, body } = at(164, 215); Object.assign(body, { y: 10.5 });

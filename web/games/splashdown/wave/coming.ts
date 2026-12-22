@@ -11,7 +11,7 @@ import type { Surface, Tide } from '../sea/surface.ts';
 import { bedOf } from './bed.ts';
 import { Scout, shoreOf } from './scout.ts';
 import { TORN } from './swept.ts';
-import { forget, runOf, sample, type Run } from './tide.ts';
+import { forget, runOf, sample, surgeOf, type Run } from './tide.ts';
 import { CELL } from './water.ts';
 import { EVERY, LASTS, STEPS, WAYS } from './wave.ts';
 
@@ -63,7 +63,7 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
   }
   function end() {
     if (!on) return;
-    forget(w, on.id);
+    forget(w, on.id); host.surge(undefined);
     for (const a of adrift) settle(a);
     adrift = []; treasure = []; refuges.clear(); on = null;
     for (const p of host.players) delete jumper(p).tide;
@@ -147,7 +147,7 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
       if (t * TICK >= LASTS) { end(); return; }
       on.tide = { ...on.tide, t };
       on.run.reach(n + 1);
-      if (t % EVERY === 0) works(n);
+      if (t % EVERY === 0) { host.surge(surgeOf(on.run.bed, on.run.after(n))); works(n); }
       for (const p of host.players) if (p.alive) jumper(p).tide = on.tide;
     },
     moved(p) {

@@ -71,6 +71,10 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
   if (t > end) {
     return vec4(0., 0., 0., 0.);
   }
+  // Whoever is in it has light from all round, thrown back and forth, and it is as bright in there as fog in the sun.
+  vec4 here = lies(eye);
+  float within = clamp(here.z * 2.5, 0., 1.) * clamp((here.x + here.y * 1.3 - eye.y) / 3. + .3, 0., 1.);
+  vec3 dusk = mix(shade.xyz, lit.xyz * vec3(.84, .88, .94), within * .72);
   float pace = 1.6 + t * .006;
   t += pace * dither;
   for (int i = 0; i < STEPS; i++) {
@@ -102,10 +106,10 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         float side = clamp(.5 + (s.y - s1.y) * 2.8, 0., 1.);
         float folds = smoothstep(lit.w, lit.w + .34, s.y);
         float bright = clamp(light * (.1 + .3 * folds + .8 * side), 0., 1.);
-        vec3 dark = shade.xyz * ((.4 + .6 * smoothstep(0., .8, s.z)) * (.74 + .26 * folds));
+        vec3 dark = dusk * (mix(.4 + .6 * smoothstep(0., .8, s.z), 1., within * .75) * (.74 + .26 * folds));
         vec3 col = mix(dark, lit.xyz, bright);
         // What has come to rest is colder, with less of the sun in it.
-        col = mix(col, mix(shade.xyz * (.8 + .35 * s.z), lit.xyz, .22 + .2 * bright), s.w * .65);
+        col = mix(col, mix(dusk * (.8 + .35 * s.z), lit.xyz, .22 + .2 * bright), s.w * .65);
         col = mix(col, air.xyz, clamp((t - haze.x) / haze.y, 0., 1.) * haze.z);
         float hides = 1. - exp(-s.x * 1.05 * pace * close);
         sum += col * (hides * left);
@@ -116,7 +120,7 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
       if (hang > .01) {
         float wisp = textureLod(noise, vec3(p.x + clock.y * .5, p.y * 2., p.z) / 73., 0.).x;
         float hides = 1. - exp(-hang * (.25 + 1.3 * wisp) * .03 * pace * close);
-        sum += mix(shade.xyz * 1.1 + lit.xyz * .3, air.xyz, .35) * (hides * left);
+        sum += mix(dusk * 1.1 + lit.xyz * .3, air.xyz, .35) * (hides * left);
         left *= 1. - hides;
       }
       t += pace;
@@ -130,8 +134,8 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
     vec4 f = lies(on);
     hid += clamp((f.x + f.y * .95 - on.y) / 4., 0., 1.) * clamp(f.z * 1.5, 0., 1.);
   }
-  float dims = shade.w * (1. - exp(-hid * 1.4));
-  sum += shade.xyz * (.3 * dims * left);
+  float dims = shade.w * (1. - exp(-hid * 1.4)) * (1. - within);
+  sum += dusk * (.3 * dims * left);
   left *= 1. - dims;
   return vec4(sum, 1. - left);
 }`;

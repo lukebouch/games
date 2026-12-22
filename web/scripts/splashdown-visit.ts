@@ -114,7 +114,7 @@ function visit(page: Page) {
 export type Visit = ReturnType<typeof visit>;
 let failed = false;
 try {
-  const by = process.env.WITH, page = await browser.newPage(by === 'touch' ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width, height } });
+  const by = process.env.WITH, page = await browser.newPage(by === 'touch' ? { viewport: process.env.SIZE ? { width, height } : { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width, height } });
   if (by === 'pad') await page.addInitScript(FAKE_PAD);
   // Keeps hold of whatever goes to the speakers, for `hear`.
   await page.addInitScript(() => { const connect = AudioNode.prototype.connect as (...a: unknown[]) => unknown; AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) { if (a[0] instanceof AudioDestinationNode) (window as any).heard = this; return connect.apply(this, a); } as never; });

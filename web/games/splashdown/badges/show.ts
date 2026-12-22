@@ -27,7 +27,7 @@ export const showBadges: Show = ({ me, say }) => {
     },
     card(open) {
       if (!tasks.length || !v || v.phase === 'over' || !open && (clock > until || !me())) return null;
-      return { title: 'Ranger badges', note: open ? '' : forDevice({ keys: 'On your map (Y)', pad: 'On your map', touch: 'On your map' }), lines: tasks.map(t => ({ say: words(t), how: progress(t) ?? '', done: isDone(t) })) };
+      return { title: 'Ranger badges', note: open ? '' : forDevice({ keys: 'On your map (Y)', pad: 'On your map', touch: '' }), lines: tasks.map(t => ({ say: words(t), how: progress(t) ?? '', done: isDone(t) })) };
     },
   };
 };

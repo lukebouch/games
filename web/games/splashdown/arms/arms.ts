@@ -1,6 +1,6 @@
 // The server's side of what is thrown or set down, and of whoever is a bush: where each thing is, what it does to people, paint and sight, and when robots reach for one.
 import { GADGET, FIRE, JUMP, USE, itemOf, mm, IDLE, type Control } from '../../paintball/protocol.ts';
-import { THING, USE_TICKS, ticks } from '../../paintball/rules.ts';
+import { USE_TICKS, ticks } from '../../paintball/rules.ts';
 import { toss, type Nade } from '../../paintball/gear.ts';
 import { eyeOf } from '../../paintball/physics.ts';
 import { sees } from '../../paintball/world.ts';
@@ -8,8 +8,9 @@ import { isRobot } from '../../../kit/robots.ts';
 import type { Player } from '../../paintball/match.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import type { Thing } from '../gear.ts';
+import { thingIn } from '../slots.ts';
 import { DROPS } from './guns.ts';
-import { pocket } from './pocket.ts';
+import { manyOf, pocket } from './pocket.ts';
 import { BUSH, HITS, LASTS, OUT, PAD, SPRINKLER, TENT, THINGS, ageOf, clouds, cloth, flies, isThrown, rests, spotFor, stops, thrown, type Prop, type Tossed } from './rules.ts';
 
 export type Told = {
@@ -43,9 +44,9 @@ export const arms = (h: Host): Part => {
     props = [...props, { id, kind, by, at: h.ticks, x: mm(at.x), y: mm(at.y), z: mm(at.z), yaw: mm(yaw), n: 0 }];
     changed();
   }
-  /** Throws or sets down one of what is in their pocket. False if there is no room for it. */
-  function use(p: Player, k: Control): boolean {
-    const { kind, n } = jumper(p).pocket!, id = ++made;
+  /** Throws or sets down one of a kind they have. False if there is no room for it. */
+  function use(p: Player, k: Control, kind: Thing): boolean {
+    const id = ++made;
     if (isThrown(kind)) {
       const g = toss(p.body, k, id, p.id), t: Tossed = { id, kind, by: p.id, at: h.ticks, x: mm(g.x), y: mm(g.y), z: mm(g.z), vx: mm(g.vx), vy: mm(g.vy), vz: mm(g.vz) };
       going.push({ t, n: thrown(t) });
@@ -55,7 +56,7 @@ export const arms = (h: Host): Part => {
       if (!at) return false;
       put(id, kind, p.id, at, k.yaw);
     }
-    pocket(p, kind, n - 1);
+    pocket(p, kind, manyOf(p, kind) - 1);
     p.busy = USE_TICKS; p.shield = 0;
     return true;
   }
@@ -88,7 +89,7 @@ export const arms = (h: Host): Part => {
   const veils = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => props.some(p => p.kind === 'smoke' ? clouds(p, h.ticks, ax, ay, az, bx, by, bz) : p.kind === 'tent' && cloth(p, ax, ay, az, bx - ax, by - ay, bz - az) !== null);
   /** A robot in a fight uses what it has by what that is good for: smoke or a tent once it is shot at from afar, a duck off to one side, and a sprinkler up close. */
   function think(p: Player) {
-    const b = jumper(p), { kind } = b.pocket!, m = p.weapon, hot = h.ticks - (scared.get(p.id) ?? -Infinity) < SCARED;
+    const b = jumper(p), m = p.weapon, hot = h.ticks - (scared.get(p.id) ?? -Infinity) < SCARED;
     if (p.busy || !b.ground || !(hot || m.cool || m.reload) || (ready.get(p.id) ?? 0) > h.ticks) return;
     let foe: Player | null = null, d = 45;
     const eye = eyeOf(b);
@@ -96,10 +97,11 @@ export const arms = (h: Host): Part => {
       const far = Math.hypot(o.body.x - b.x, o.body.z - b.z);
       if (o.alive && far < d && against(p, o.id) && sees(h.world, b.x, eye, b.z, o.body.x, o.body.y + 1.2, o.body.z) && !veils(b.x, eye, b.z, o.body.x, o.body.y + 1.2, o.body.z)) { d = far; foe = o; }
     }
-    if (!foe || !(kind === 'sprinkler' ? d < 11 : kind === 'duck' ? d > 12 : hot && d > 9)) return;
+    const kind = foe && THINGS.find(k => b.things?.[k] && (k === 'sprinkler' ? d < 11 : k === 'duck' ? d > 12 : hot && d > 9));
+    if (!foe || !kind) return;
     // Thrown so that it comes down that far off.
     const reach = kind === 'duck' ? 9 : Math.min(8, d / 2), yaw = Math.atan2(b.x - foe.body.x, b.z - foe.body.z) + (kind === 'duck' ? (h.rnd() < 0.5 ? -0.8 : 0.8) : 0);
-    if (use(p, { ...IDLE, yaw, pitch: Math.asin(Math.min(1, reach * 16 / 289)) / 2 - 0.15 })) { ready.set(p.id, h.ticks + AGAIN); m.cool = Math.max(m.cool, ticks(0.4)); }
+    if (use(p, { ...IDLE, yaw, pitch: Math.asin(Math.min(1, reach * 16 / 289)) / 2 - 0.15 }, kind)) { ready.set(p.id, h.ticks + AGAIN); m.cool = Math.max(m.cool, ticks(0.4)); }
   }
   return {
     tick() {
@@ -110,7 +112,7 @@ export const arms = (h: Host): Part => {
       }
       for (const p of props) { if (ageOf(p, h.ticks) >= (LASTS[p.kind] ?? Infinity)) gone(p); else if (p.kind === 'sprinkler') run(p); }
       if (h.ticks % 3 === 0) { pads(); hush(); }
-      for (const p of h.players) if ((h.ticks + p.id) % 12 === 0 && p.alive && isRobot(p.id) && jumper(p).pocket) think(p);
+      for (const p of h.players) if ((h.ticks + p.id) % 12 === 0 && p.alive && isRobot(p.id) && jumper(p).things) think(p);
     },
     moved(p, k) {
       const b = jumper(p);
@@ -120,7 +122,8 @@ export const arms = (h: Host): Part => {
         const on = props.find(o => o.kind === 'pad' && Math.hypot(o.x - b.x, o.z - b.z) < PAD.half * 1.5 && Math.abs(o.y - b.y) < 1);
         if (on) { if (++on.n >= PAD.times) gone(on); else changed(); }
       }
-      if (k.b & USE && itemOf(k) === THING && b.pocket && !p.busy && !b.aboard && !b.air && !b.rail) use(p, k);
+      const kind = k.b & USE ? thingIn(itemOf(k)) : null;
+      if (kind && b.things?.[kind] && !p.busy && !b.aboard && !b.air && !b.rail) use(p, k, kind);
     },
     blocks(...way) {
       let near: number | null = null;
@@ -134,9 +137,9 @@ export const arms = (h: Host): Part => {
     },
     soaked(rough) { for (const p of props) if (p.kind !== 'smoke' && rough(p.x, p.y, p.z)) gone(p); },
     painted(by, [x, y, z]) {
-      for (const p of h.players) if (isRobot(p.id) && jumper(p).pocket && against(p, by) && Math.hypot(p.body.x - x, p.body.y + 1 - y, p.body.z - z) < 4) scared.set(p.id, h.ticks);
+      for (const p of h.players) if (isRobot(p.id) && jumper(p).things && against(p, by) && Math.hypot(p.body.x - x, p.body.y + 1 - y, p.body.z - z) < 4) scared.set(p.id, h.ticks);
     },
-    out(p) { still.delete(p.id); delete jumper(p).pocket; },
+    out(p) { still.delete(p.id); delete jumper(p).things; },
     veils,
     hides: (o, p) => !!jumper(o).bush && (still.get(o.id) ?? 0) >= BUSH.still && Math.hypot(o.body.x - p.body.x, o.body.z - p.body.z) > BUSH.near,
     /** Ducks and sprinklers of the other side's, and tents with one of them in or behind. */

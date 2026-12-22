@@ -174,7 +174,7 @@ export const twister = (host: Host, day: number, turns: number): Part & { strike
       }
       if (aloft.some(a => host.ticks >= a.to)) { for (const a of aloft) if (host.ticks >= a.to) drop(a); aloft = aloft.filter(a => host.ticks < a.to); tell(); }
     },
-    // Two, as one is taken off before what is in their pocket is asked for.
+    // Two, as one is taken off before what else is in hand is asked for.
     moved(p) { if (whirling(jumper(p))) p.busy = Math.max(p.busy, 2); },
     safe: p => whirling(jumper(p)),
     heed(p, to) {

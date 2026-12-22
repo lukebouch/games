@@ -178,10 +178,15 @@ function radar(r: Rig, t: number) {
 }
 /** What floats over the pad, and its marker. */
 export function floating(r: Rig, kind: Kind, t: number) {
-  const c = TINTS[kind], gun = GUN_OF[kind], bob = Math.sin(t * 2) * 0.05;
+  const c = TINTS[kind], bob = Math.sin(t * 2) * 0.05;
   // A marker bobs above it, to see it by over grass and from far off.
   r.push().move(0, 2 - bob * 1.6, 0).ry(-t).box(0.3, 0.1, 0.3, c).box(0.17, 0.32, 0.17, c, 0, -0.05, 0).pop();
-  r.push().move(0, 0.95 + bob, 0).ry(t * 0.8);
+  afloat(r.push().move(0, 0.95 + bob, 0).ry(t * 0.8), kind, t);
+  r.pop();
+}
+/** The thing itself, from its middle, as it floats there or is drawn for the slot it is in. */
+export function afloat(r: Rig, kind: Kind, t: number) {
+  const c = TINTS[kind], gun = GUN_OF[kind];
   if (gun !== undefined) {
     const [k, z] = FLOAT[gun];
     // Glints turn about a golden one.
@@ -207,7 +212,6 @@ export function floating(r: Rig, kind: Kind, t: number) {
     r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);
     r.scale(1.15); coat(r, 0.12);
   }
-  r.pop();
 }
 /** Over the front of a fighter who stands at the rig, looking along -z, with its hood down behind. Their sleeves, back and head show whose side they are on. */
 export function smock(r: Rig) {

@@ -37,3 +37,21 @@ test('your own water never fills the screen, whether or not it was put to the mu
   const near = shot(true, { spent: true }); near.ball.z = near.pz = -3; near.ball.t -= 3;
   assert.ok(fattest(near, true) < 0.3);
 });
+
+test('water that is swept from far off to something near leaves none of it hanging in the air', () => {
+  const streams = new Streams(1, () => true), r = new Rig(() => {}), shots: (Shot & { over: number })[] = [];
+  let n = 0;
+  const run = (seconds: number, fires: (n: number) => number | null) => {
+    for (const end = n + seconds * 60; n < end; n++) {
+      const flies = fires(n);
+      if (flies !== null) { const s = { ...shot(true), over: flies }; shots.push(s); streams.add(s); }
+      for (const s of shots) if (!s.spent) { s.px = s.ball.x; s.py = s.ball.y; s.pz = s.ball.z; s.ball.z -= 1; if (--s.over < 0) s.spent = true; else s.age += 1 / 60; }
+      streams.draw(shots, r, EYE, 1 / 60, 1, n / 60, () => MUZZLE);
+    }
+  };
+  // Held down for two seconds, over what is far off and then a post close by and then far off again.
+  run(2, n => (n % 6 ? null : n % 24 < 12 ? 40 : 2));
+  assert.ok(streams.count > 0, 'there is water while it is held down');
+  run(1.5, () => null);
+  assert.equal(streams.count, 0, 'and none once it is let go and all of it has landed');
+});

@@ -15,8 +15,8 @@ const BODY = '#62d0fa', PALE = '#a8ebff', SHINE = '#ffffff', BEAD = '#d9f7ff';
 /** What a jet needs to know of a shot. `d` is how far from its true place it is drawn at first, and `age` is in seconds. */
 export type Shot = { by: number; mine: boolean; seed: number; gun: G.Gun; ball: Ball; px: number; py: number; pz: number; dx: number; dy: number; dz: number; age: number; spent: boolean; sentry?: boolean };
 type Spot = { x: number; y: number; z: number };
-/** `age` goes on after it lands at `end`, until the last of its water has got there. `next` is the shot after it from the same gun. `sx` on is how far its muzzle has moved since. */
-type Jet = { of: Shot; age: number; end: number; next?: Jet; sx: number; sy: number; sz: number; /** Where it was last seen in flight, and on which frame, or 0. */ x: number; y: number; z: number; seen: number; /** Whether it has been put to your muzzle. */ held?: boolean };
+/** `age` goes on after it lands at `end`, until the last of its water has got there. `next` is the shot after it from the same gun, and `before` the one that runs into it, until that is done. `sx` on is how far its muzzle has moved since. */
+type Jet = { of: Shot; age: number; end: number; next?: Jet; before?: Jet; sx: number; sy: number; sz: number; /** Where it was last seen in flight, and on which frame, or 0. */ x: number; y: number; z: number; seen: number; /** Whether it has been put to your muzzle. */ held?: boolean };
 
 /** Boxes drawn in a frame at most. They share the field's 9000 with everyone and everything that moves. */
 export const MOST = 1500;
@@ -45,7 +45,7 @@ export class Streams {
     if (!Streams.jets(s.gun)) return;
     const key = `${s.by} ${s.sentry ? 'sentry' : ''} ${s.gun}`, was = this.last.get(key), j: Jet = { of: s, age: 0, end: Infinity, sx: 0, sy: 0, sz: 0, x: 0, y: 0, z: 0, seen: 0 };
     // Only one that comes straight after runs into it. Others leave a gap, as a trigger let go does.
-    if (was && s.gun !== G.SNIPER && was.age < span(s.gun) * 1.7) was.next = j;
+    if (was && s.gun !== G.SNIPER && was.age < span(s.gun) * 1.7) { was.next = j; if (this.jets.has(was.of)) j.before = was; }
     this.jets.set(s, j); this.last.set(key, j);
   }
   /** Draws every jet, `k` of the way from the last tick to the next. `shots` are those still in the air, and `from` is where a muzzle is now, or null if that isn't known. */
@@ -71,7 +71,11 @@ export class Streams {
     }
     for (const [s, j] of this.jets) {
       const after = j.next, tail = Math.max(0, after ? after.age : j.age - span(s.gun)), head = Math.min(j.age, j.end);
-      if (j.end < Infinity && head <= tail) { this.jets.delete(s); j.next = undefined; continue; }
+      if (j.end < Infinity && head <= tail) {
+        // One that landed sooner than the one before it, on something nearer, is kept until that has landed too: that one ends where this one's age says, and would hang there for good if it stopped.
+        if (!j.before) { this.jets.delete(s); if (after) after.before = j.next = undefined; }
+        continue;
+      }
       this.jet(j, tail, head, r, eye, k, now, from, calm, saver, crowd);
     }
     for (const [key, j] of this.last) if (!this.jets.has(j.of) && (j.age += dt) > 1) this.last.delete(key);

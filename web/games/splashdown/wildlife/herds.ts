@@ -58,6 +58,8 @@ const spot = newAt();
 export class Herds {
   readonly herds: Herd[] = [];
   readonly all: Animal[] = [];
+  /** Subset of `all` with `k.temper` (only these can warn/charge). */
+  private readonly tempers: Animal[] = [];
   readonly coat: number[][] = [];
   readonly dens: number[] = [];
   land: Land;
@@ -126,7 +128,7 @@ export class Herds {
     acts.forEach((act, j) => {
       const look = j === 0 && k.led ? LEADER : j >= many - young ? YOUNG : PLAIN;
       const a: Animal = { i: this.all.length, k, h, look, act, was: act, at: newAt(), until: ticks(this.span(2, 14)), crowded: 0, calm: 0, mad: null, load: null, quest: null, under: false, ...extra[j] };
-      this.all.push(a); h.all.push(a); this.coat.push([]); this.place(a, 0);
+      this.all.push(a); if (k.temper) this.tempers.push(a); h.all.push(a); this.coat.push([]); this.place(a, 0);
     });
     this.herds.push(h);
     return h;
@@ -682,12 +684,14 @@ export class Herds {
   }
   /** Which way a robot had better go to be out of the way of one that is coming, or null if none is. */
   dodge(p: Player): Place | null {
+    if (!this.tempers.length) return null;
     const b = p.body;
-    for (const a of this.all) {
-      if (!a.k.temper || Math.abs(a.at.x - b.x) > 24 || Math.abs(a.at.z - b.z) > 24) continue;
+    for (let i = 0; i < this.tempers.length; i++) {
+      const a = this.tempers[i], act = a.act[0];
+      if ((act !== WARN && act !== CHARGE) || Math.abs(a.at.x - b.x) > 24 || Math.abs(a.at.z - b.z) > 24) continue;
       const x = b.x - a.at.x, z = b.z - a.at.z, d = Math.hypot(x, z) || 1;
       // Pawing the ground at them: back off. Running at them: aside.
-      if (a.act[0] === WARN && a.mad?.p === p && d < 14) return { x: x / d, z: z / d };
+      if (act === WARN && a.mad?.p === p && d < 14) return { x: x / d, z: z / d };
       if (a.at.v < 4 || a.at.off) continue;
       const along = x * a.at.dx + z * a.at.dz, across = x * -a.at.dz + z * a.at.dx;
       if (along > -1 && along < 16 && Math.abs(across) < a.k.size[1] / 2 + 1.7) { const s = across < 0 ? -1 : 1; return { x: -a.at.dz * s, z: a.at.dx * s }; }

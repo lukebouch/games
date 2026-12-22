@@ -1,5 +1,6 @@
 // The island's animals and its legend: the server's side as a part of the match. What they do is in herds.ts and legend.ts.
 import * as K from '../../paintball/protocol.ts';
+import { fixed } from '../../../shared/delta.ts';
 import { specOf } from '../../paintball/rules.ts';
 import type { Host, Part } from '../parts.ts';
 import { KINDS as FINDS } from '../gear.ts';
@@ -25,7 +26,7 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
   /** Whether the legend was what a ball last met, rather than one of the animals. */
   let big = false, settled = false;
   let actsView: (readonly number[])[] = w.all.map(a => w.told(a)), coatsView: number[][] = [...w.coat], loadsView: number[] = [];
-  let wildView: Told['wild'] = { kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens };
+  let wildView: Told['wild'] = fixed({ kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens });
   return {
     herds: w, legend: l,
     tick() {
@@ -64,7 +65,7 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
         for (let i = 0; i < all.length; i++) { const ld = all[i].load; if (ld) next.push(all[i].i, 1 + FINDS.indexOf(ld.kind)); }
         if (next.length !== loadsView.length || next.some((v, i) => v !== loadsView[i])) { loadsView = next; dirty = true; }
       }
-      if (dirty) wildView = { kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens };
+      if (dirty) wildView = fixed({ kinds, acts: actsView, coats: coatsView, loads: loadsView, dens: w.dens });
       return { wild: wildView, legend: l.told() };
     },
   };

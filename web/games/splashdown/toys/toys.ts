@@ -1,5 +1,6 @@
 // The server's side of the toys: where they stand this match, what each does when it is splatted, and what comes out of it.
 import { TICK } from '../../../shared/protocol.ts';
+import { fixed } from '../../../shared/delta.ts';
 import type { Player } from '../../paintball/match.ts';
 import { fits } from '../../paintball/physics.ts';
 import type { Placed } from '../../paintball/level.ts';
@@ -25,8 +26,8 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
   let stand: number[] = [], done: number[] = [], due: { at: number; act: () => void }[] = [], met: { t: Toy; on: number } | null = null;
   const sweeps = new Map<number, number>(), spied = new Map<number, Map<number, number>>(), crosses = new Map<number, [number, number]>(), learnt = new Map<number, string[]>();
   /** Lists are new whenever anything in them is, so that one already sent never changes. */
-  const stood = () => { stand = all.flatMap(t => [kinds.indexOf(t.k), t.x, t.y, t.z, t.yaw, t.is]); };
-  const tell = (t: Toy) => { settle(t); done = [...done]; done.splice(t.i * 4, 4, t.n, t.t, t.by, t.on); };
+  const stood = () => { stand = fixed(all.flatMap(t => [kinds.indexOf(t.k), t.x, t.y, t.z, t.yaw, t.is])); };
+  const tell = (t: Toy) => { settle(t); const next = [...done]; next.splice(t.i * 4, 4, t.n, t.t, t.by, t.on); done = fixed(next); };
 
   /** Somewhere in front of it that a find can lie and be got to. */
   function before(t: Toy, i: number, of: number): readonly [number, number, number] {
@@ -58,7 +59,7 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
     dug(at) { for (const [id, [x, z]] of crosses) if (x === r2(at.x) && z === r2(at.z)) crosses.delete(id); },
   };
   for (const t of all) { t.k.start?.(t, works); settle(t); }
-  stood(); done = all.flatMap(t => [t.n, t.t, t.by, t.on]);
+  stood(); done = fixed(all.flatMap(t => [t.n, t.t, t.by, t.on]));
 
   function splat(by: Player, t: Toy, on: number) {
     if (h.ticks < t.next) return;

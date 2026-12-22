@@ -38,7 +38,13 @@ const BARE = 1.2;
 /** The most of it that what they carry takes off them, as with every slot full and everything on they would crawl. */
 const LADEN = 0.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
-const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - Math.min(LADEN, (b.pack ?? 0) + weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k]))));
+function paceOf(b: Jumper, m: P.Weapon): number {
+  let w = b.pack ?? 0;
+  const bag = P.bagOf(m);
+  for (let i = 0; i < bag.length; i++) w += weightOf(kindOf(bag[i]));
+  for (let i = 0; i < WORN.length; i++) if (b[WORN[i]]) w += weightOf(WORN[i]);
+  return BARE * (1 - Math.min(LADEN, w));
+}
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
 const WAYS: readonly Way[] = [whirled, snowed, ballooned, mounted, swept, perched, drive, ridden, trained, swim, gadgets];
 

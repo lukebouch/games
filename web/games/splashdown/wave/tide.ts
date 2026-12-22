@@ -43,8 +43,9 @@ export class Run {
     s.n = n; this.kept.push(s);
     for (let i = 0; i < LONG; i++) { s.open[i] = strip.bed[i] + strip.deep[i]; s.go[i] = (strip.east[i] + strip.east[i + 1]) / 2; }
     for (let b = 0; b < all.length; b += 4) for (let k = all[b]; k < all[b + 1]; k++) for (let i = all[b + 2]; i < all[b + 3]; i++) {
-      const c = k * nx + i, f = c + k, d = deep[c];
-      if (d <= FILM * 5) { s.level[c] = DRY; s.vx[c] = s.vz[c] = 0; continue; }
+      const c = k * nx + i, d = deep[c];
+      if (d <= FILM * 5) { if (s.level[c] !== DRY) { s.level[c] = DRY; s.vx[c] = s.vz[c] = 0; } continue; }
+      const f = c + k;
       s.level[c] = high[c] + d; s.vx[c] = (east[f] + east[f + 1]) / 2; s.vz[c] = (south[c] + south[c + nx]) / 2;
     }
   }

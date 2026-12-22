@@ -89,6 +89,12 @@ function json(v: unknown, key: string | number, called = false): unknown {
 const container = (v: unknown): object | null =>
   typeof v === 'object' && v !== null && (Array.isArray(v) || typeof (v as { toJSON?: unknown }).toJSON !== 'function') ? v : null;
 
+/** Opt-in marker for immutable view objects/arrays that are never mutated in place after creation. */
+const FIXED = new WeakSet<object>();
+const SRC = new WeakMap<object, { x: object; cost: number }>();
+/** Marks `x` as immutable so `Tracker` can skip diffing it in O(1) whenever the same reference appears again. */
+export function fixed<T extends object>(x: T): T { FIXED.add(x); return x; }
+
 /** A copy that shares nothing with `v`, which is already as JSON has it at its own level. Sets `cost`. */
 function copy(v: unknown): Snap {
   if (!isBox(v)) { cost = leaf(v as Prim); return v as Prim; }
@@ -101,6 +107,7 @@ function copy(v: unknown): Snap {
       c += cost;
     }
     cost = c;
+    if (FIXED.has(v)) SRC.set(out, { x: v, cost: c });
     return out;
   }
   const keys: string[] = [], vals: Snap[] = [];
@@ -111,7 +118,9 @@ function copy(v: unknown): Snap {
     c += 1 + cost;
   }
   cost = c;
-  return new Obj(keys, vals, new Array(keys.length));
+  const out = new Obj(keys, vals, new Array(keys.length));
+  if (FIXED.has(v)) SRC.set(out, { x: v, cost: c });
+  return out;
 }
 
 /**
@@ -119,8 +128,19 @@ function copy(v: unknown): Snap {
  * JSON, or undefined if nothing changed. Sets `fresh`, `cost` and `pcost`.
  */
 function diff(old: Snap, x: object): string | undefined {
-  if (Array.isArray(x)) { if (Array.isArray(old)) return diffList(old, x); }
-  else if (old instanceof Obj) return diffObject(old, x as Record<string, unknown>);
+  const isFixed = FIXED.has(x);
+  if (isFixed && isBox(old)) {
+    const s = SRC.get(old);
+    if (s && s.x === x) { fresh = old; cost = s.cost; return undefined; }
+  }
+  let res: string | undefined;
+  if (Array.isArray(x)) {
+    if (Array.isArray(old)) { res = diffList(old, x); if (isFixed && isBox(fresh)) SRC.set(fresh, { x, cost }); return res; }
+  } else if (old instanceof Obj) {
+    res = diffObject(old, x as Record<string, unknown>);
+    if (isFixed && isBox(fresh)) SRC.set(fresh, { x, cost });
+    return res;
+  }
   fresh = copy(x);
   pcost = cost + 1;
   return `[${JSON.stringify(x)}]`;

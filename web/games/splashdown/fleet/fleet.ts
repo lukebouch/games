@@ -1,6 +1,7 @@
 // The server's side of what there is to drive: where each one is, who is in it, getting in and out, and what happens when they meet each other, people and paint.
 import { isRobot } from '../../../kit/robots.ts';
 import { angle } from '../../../kit/math.ts';
+import { fixed } from '../../../shared/delta.ts';
 import type { Player } from '../../paintball/match.ts';
 import { REWIND } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
@@ -257,7 +258,7 @@ export const fleet = (host: Host): Part => {
         fleet.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(angle(q.yaw)), K.mm(q.pitch), K.mm(q.roll), Math.round((-Math.sin(q.yaw) * q.vx - Math.cos(q.yaw) * q.vz) * 10) / 10, helm(q.steer, q.gas), q.on & ~HORN | (toot > host.ticks ? HORN : 0));
         for (let i = 0; i < SEATS; i++) fleet.push(seats[i] ?? 0);
       }
-      return { fleet: fleetView = fleet };
+      return { fleet: fleetView = fixed(fleet) };
     },
   };
   function hailed(p: Player): One | null {

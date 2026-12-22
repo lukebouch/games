@@ -1,5 +1,6 @@
 // The server's side of what grows wild: who eats what, which puffballs have gone off, and which robots and animals help themselves.
 import { isRobot } from '../../../kit/robots.ts';
+import { fixed } from '../../../shared/delta.ts';
 import type { Player } from '../../paintball/match.ts';
 import { ticks } from '../../paintball/rules.ts';
 import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
@@ -44,8 +45,18 @@ const CHEST = 1.9, FURTHEST = 1.7;
 /** `taken` is whatever else has been put about the island for this match. */
 export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Taken[] = [], only?: readonly string[]): Part & { plants: readonly Grown[]; eats(p: Player, g: Grown): void } => {
   const used = [...taken, ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: BY[s.kind] + FURTHEST }] : [])), ...(h.world.marks ?? []).flatMap(m => (m.kind === 'chest' || m.kind === 'craft' ? [{ x: m.x, z: m.z, room: (m.kind === 'chest' ? CHEST : HULL) + FURTHEST }] : []))];
-  const sown = sow(h.world, season, h.rnd, used, lures(wild), only), plants = grown(landOf(h.world), sown);
+  const sown = fixed(sow(h.world, season, h.rnd, used, lures(wild), only)), plants = grown(landOf(h.world), sown);
   const [odd] = ODD[Math.floor(h.rnd() * ODD.length)], gone = new Set<number>(), ripe = plants.filter(g => g.ripe), balls = ripe.filter(g => g.kind === PUFFBALL), food = ripe.filter(g => g.kind !== PUFFBALL);
+  const BIN = 16, hw = h.world.w / 2, hd = h.world.d / 2, bnx = Math.max(1, Math.ceil(h.world.w / BIN)), bnz = Math.max(1, Math.ceil(h.world.d / BIN));
+  const binList = (list: readonly Grown[]) => {
+    const out: (Grown[] | undefined)[] = new Array(bnx * bnz);
+    for (const g of list) {
+      const cx = Math.max(0, Math.min(bnx - 1, Math.floor((g.x + hw) / BIN))), cz = Math.max(0, Math.min(bnz - 1, Math.floor((g.z + hd) / BIN)));
+      const c = cz * bnx + cx, a = out[c]; if (a) a.push(g); else out[c] = [g];
+    }
+    return out;
+  };
+  const ballBins = binList(balls);
   const eaters = new Map<number, { k: Effect; at: number; plant: number }>(), offered = new Map<number, number>(), mulls = new Map<number, number>(), plans = new Map<number, { g: Grown | null; till: number }>();
   /** Clouds there are, each with the prop it would be if somebody had thrown it, and puffballs about to go off, with when. */
   const puffs: { n: number; at: number; prop: Prop }[] = [], fuses = new Map<number, { g: Grown; at: number }>();
@@ -56,8 +67,13 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !whirling(b); };
   const touches = (p: Player, g: Grown, more = 0) => { const b = p.body, up = g.y - b.y; return up > -2.1 && up < 1.5 && Math.hypot(g.x - b.x, g.z - b.z) < plantOf(g.kind).reach + more; };
   function nearest(p: Player, more = 0): Grown | null {
+    const bx = p.body.x, bz = p.body.z;
     let best: Grown | null = null, near = Infinity;
-    for (const g of food) { if (Math.abs(g.x - p.body.x) > 4 || Math.abs(g.z - p.body.z) > 4 || gone.has(g.n) || !touches(p, g, more)) continue; const d = plainly(p, g); if (d < near) { near = d; best = g; } }
+    for (let i = 0; i < food.length; i++) {
+      const g = food[i];
+      if (Math.abs(g.x - bx) > 4 || Math.abs(g.z - bz) > 4 || gone.has(g.n) || !touches(p, g, more)) continue;
+      const d = plainly(p, g); if (d < near) { near = d; best = g; }
+    }
     return best;
   }
   const reach = (p: Player) => (free(p) ? nearest(p) : null);
@@ -105,7 +121,13 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
         // Hooves will do it as well as boots.
         const on = p.alive && b.mount, feet = on || b, wide = on ? TREAD + 0.5 : TREAD;
         if ((now + p.id) % 3 || !on && !free(p)) continue;
-        for (const g of balls) if (!gone.has(g.n) && Math.abs(g.x - feet.x) < wide && Math.abs(g.z - feet.z) < wide && Math.abs(g.y - feet.y) < 0.7) { burst(g); h.did(p, 'forage', PUFFBALL); }
+        const bx0 = Math.max(0, Math.floor((feet.x - wide + hw) / BIN)), bx1 = Math.min(bnx - 1, Math.floor((feet.x + wide + hw) / BIN));
+        const bz0 = Math.max(0, Math.floor((feet.z - wide + hd) / BIN)), bz1 = Math.min(bnz - 1, Math.floor((feet.z + wide + hd) / BIN));
+        for (let cz = bz0; cz <= bz1; cz++) for (let cx = bx0; cx <= bx1; cx++) {
+          const bin = ballBins[cz * bnx + cx];
+          if (!bin) continue;
+          for (let i = 0; i < bin.length; i++) { const g = bin[i]; if (!gone.has(g.n) && Math.abs(g.x - feet.x) < wide && Math.abs(g.z - feet.z) < wide && Math.abs(g.y - feet.y) < 0.7) { burst(g); h.did(p, 'forage', PUFFBALL); } }
+        }
         if (on || !isRobot(p.id) || now < (mulls.get(p.id) ?? 0)) continue;
         const g = nearest(p, PASSES - plantOf(0).reach);
         if (g) { mulls.set(p.id, now + ticks(MULLS)); if (fancies(p, g)) eats(p, g); }

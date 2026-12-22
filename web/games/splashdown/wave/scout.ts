@@ -32,9 +32,10 @@ export class Scout {
       const { water: { deep, awake }, n } = surge;
       for (let b = 0; b < awake.length; b += 4) for (let k = awake[b]; k < awake[b + 1]; k++) for (let c = k * nx + awake[b + 2], to = k * nx + awake[b + 3]; c < to; c++) {
         const d = deep[c];
-        if (still[c] > 0) { if (d <= FILM * 5 && still[c] > 0.3) { bare[c]++; if (from[c] < 0) from[c] = n; } continue; }
-        if (d < MATTERS) continue;
-        if (high[c] + d > top[c]) top[c] = high[c] + d;
+        if (d <= FILM * 5) { if (still[c] > 0.3) { bare[c]++; if (from[c] < 0) from[c] = n; } continue; }
+        if (d < MATTERS || still[c] > 0) continue;
+        const h = high[c] + d;
+        if (h > top[c]) top[c] = h;
         if (when[c] < 0) when[c] = n;
       }
       if (ms !== Infinity && performance.now() > until) break;

@@ -2,6 +2,7 @@ import type { ServerContext } from '../../kit/game.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
+import { fixed } from '../../shared/delta.ts';
 import { PaintballMatch, type Player, type Seen } from '../paintball/match.ts';
 import type { Step } from '../paintball/inbox.ts';
 import { guideOf } from '../paintball/nav.ts';
@@ -579,7 +580,7 @@ export class Splashdown extends PaintballMatch {
       else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
       else if (b.glide) gliding.push(p.id);
     }
-    return Object.assign({ ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: this.lootView ??= [...this.loot], dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
+    return Object.assign({ ...super.view(), flight: fixed(this.flight), aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: this.lootView ??= fixed([...this.loot]), dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
   }
 }
 

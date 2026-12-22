@@ -6,8 +6,9 @@ import { cast, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { opening } from '../canopy.ts';
 import type { Jumper, Way } from '../jumper.ts';
+import { seaAt } from '../sea/surface.ts';
 import { GATE } from './hull.ts';
-import { BANG, CAP, CAR, ENDS, HANG, LOADED, MAST, PULL, SNOUT, SPOUT, barrelAt, cableAt, carAt, climbAt, ease, gushAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
+import { BANG, CAP, CAR, ENDS, LOADED, MAST, PULL, SNOUT, SPOUT, barrelAt, carAt, climbAt, ease, gushAt, hangAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
 
 /** What has them. `n` is its place among the world's marks, or for a cable car its line's among them, and `t` how many ticks it has had them. */
 export type Rail =
@@ -49,19 +50,21 @@ const high = (w: World, b: Jumper) => !cast(w, b.x, b.y + 0.1, b.z, 0, -1, 0, DR
 /** Whether pressing jump now would open their parachute. */
 export const canOpen = (w: World, b: Jumper) => (b.rail?.on === 'flung' || b.rail?.on === 'shot') && b.rail.t > 8 && !b.wings && !b.jets && !b.glide && !b.swim && high(w, b);
 
-/** Hanging `u` of the way along, straight down. */
-function hangs(b: Jumper, q: Zip, u: number) { b.x = q.x0 + (q.x1 - q.x0) * u; b.y = cableAt(q, u) - HANG; b.z = q.z0 + (q.z1 - q.z0) * u; }
+/** Whether the great wave has come up to `up` metres over their feet, and so has them instead. */
+function under(w: World, b: Jumper, up: number) { const s = b.tide && seaAt(w, b.x, b.z, b.tide); return !!s && s.y > b.y + up; }
+
 function zip(w: World, q: Zip, b: Jumper, m: P.Weapon, k: K.Control, r: Rail & { on: 'zip' }) {
   const press = pressed(b, k), l = stretchAt(q, r.u), climb = climbAt(q, r.u) / l;
   const v = lim(r.v + (SHOVE - SLOPE * climb - DRAG * r.v * r.v) * TICK, SLOW, Math.min(FAST, sq(OFF * OFF + 2 * BRAKES * Math.max(0, 1 - r.u) * l))), u = r.u + v * TICK / l;
-  hangs(b, q, Math.min(1, u));
+  hangAt(q, Math.min(1, u), b);
   b.vx = q.dx * v * q.l / l; b.vy = v * climb; b.vz = q.dz * v * q.l / l;
   b.ground = b.climb = b.crouch = b.wade = false;
   if (u >= 1) {
     // Onto their feet and running.
     delete b.rail; b.vy = 0;
     if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);
-  } else if (press && r.t > 10 && P.fits(w, b.x, b.y, b.z)) { fling(b, q.n); b.vy += 2.5; }
+  } else if (under(w, b, 1)) delete b.rail;
+  else if (press && r.t > 10 && P.fits(w, b.x, b.y, b.z)) { fling(b, q.n); b.vy += 2.5; }
   else {
     const x = r.x * 0.87, y = r.y * 0.87, z = r.z * 0.87;
     b.x += x; b.y += y; b.z += z;
@@ -76,7 +79,7 @@ function grab(all: Rides, b: Jumper): (Rail & { on: 'zip' }) | null {
     const up = b.y - (q.y0 - ENDS);
     if (up < -0.8 || up > 1.6 || !near(b, q.x0, q.z0, GRAB)) continue;
     const u = Math.max(0, ((b.x - q.x0) * q.dx + (b.z - q.z0) * q.dz) / q.l), x = b.x, y = b.y, z = b.z;
-    hangs(b, q, u);
+    hangAt(q, u, b);
     const r = { on: 'zip', n: q.n, t: 0, u, v: lim(b.vx * q.dx + b.vz * q.dz, 3, 8), x: x - b.x, y: y - b.y, z: z - b.z } as const;
     delete b.glide; delete b.line;
     return r;
@@ -157,7 +160,7 @@ function shot(w: World, b: Jumper, m: P.Weapon, k: K.Control, r: Rail) {
   if (press && canOpen(w, b)) { glide(b, k); return false; }
   b.vy -= PULL * TICK;
   if (t < CLEAR) { b.x += b.vx * TICK; b.y += b.vy * TICK; b.z += b.vz * TICK; b.ground = false; } else P.carried(w, b);
-  if (b.ground || b.wade || t > 60 * 40) {
+  if (b.ground || b.wade || under(w, b, 0.5) || t > 60 * 40) {
     // Down in a puff, rolling to a stop.
     const v = sq(b.vx * b.vx + b.vz * b.vz); if (v > ROLL) { b.vx *= ROLL / v; b.vz *= ROLL / v; }
     delete b.rail;

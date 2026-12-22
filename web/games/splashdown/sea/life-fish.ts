@@ -26,11 +26,15 @@ const LOOKS = {
   lantern: { l: 0.32, h: 0.12, w: 0.08, body: '#16264f', fin: '#2b4a8a', line: [-0.28, '#7ff6ff'], eye: '#d9fff4', more: [[0.09, 0.03, 0.03, '#ff8df0', 0, 0.045, -0.02], [0.04, 0.04, 0.04, '#7ff6ff', 0, 0.02, 0.12]] },
   angel: { l: 0.7, h: 0.5, w: 0.12, body: '#2747c9', fin: '#ff9f2e', tail: 'fan', nose: '#ffe07a', bands: [[0.34, 0.04, '#ffd84a'], [0.45, 0.04, '#7fe3ff'], [0.56, 0.04, '#ffd84a'], [0.67, 0.04, '#7fe3ff']] },
   parrot: { l: 0.9, h: 0.34, w: 0.2, body: '#25b8a6', belly: '#ff8fb0', fin: '#ff6fa8', tail: 'fan', nose: '#ffd27a', bands: [[0.42, 0.05, '#5fdcc4'], [0.6, 0.05, '#5a86e8']] },
-  idol: { l: 0.44, h: 0.4, w: 0.08, body: '#fff6d8', fin: '#26282f', tail: 'fan', nose: '#ff9d3c', bands: [[0.3, 0.09, '#26282f'], [0.68, 0.1, '#26282f'], [0.52, 0.05, '#ffe25a']], more: [[0.02, 0.06, 0.5, '#ffffff', 0, 0.42, 0.18, 0.7]] },
+  idol: { l: 0.44, h: 0.4, w: 0.08, body: '#fff6d8', fin: '#26282f', tail: 'fan', nose: '#ff9d3c', bands: [[0.3, 0.09, '#26282f'], [0.68, 0.1, '#26282f'], [0.52, 0.05, '#ffe25a']],
+    // The streamer, from the top of its fin up and back.
+    more: [[0.02, 0.05, 0.26, '#ffffff', 0, 0.339, 0.074, -0.65], [0.018, 0.035, 0.29, '#ffffff', 0, 0.428, 0.308, -0.12]] },
   grouper: { l: 1.8, h: 0.62, w: 0.42, body: '#c9663a', belly: '#ffd9a8', fin: '#8f4030', tail: 'fan', nose: '#b9572f', bands: [[0.35, 0.05, '#f2a35e'], [0.55, 0.05, '#f2a35e'], [0.72, 0.05, '#f2a35e']], more: [[0.36, 0.05, 0.26, '#4a3326', 0, -0.14, -0.66], [0.3, 0.05, 0.2, '#d9c4a0', 0, -0.2, -0.68]] },
   clown: { l: 0.28, h: 0.15, w: 0.09, body: '#ff7a1f', fin: '#ff9a3d', tail: 'fan', bands: [[0.27, 0.07, '#ffffff'], [0.5, 0.08, '#ffffff'], [0.74, 0.05, '#ffffff']] },
 } satisfies Record<string, Look>;
 export type FishKind = keyof typeof LOOKS;
+/** The boxes a kind is made of. */
+export const partsOf = (kind: FishKind) => bits(LOOKS[kind]);
 export const LENGTH = Object.fromEntries(Object.entries(LOOKS).map(([k, q]) => [k, q.l])) as Record<FishKind, number>;
 
 /** Boxes made into one mesh, with their colours in it. */
@@ -68,7 +72,7 @@ export class Shoals {
   private of(kind: FishKind) {
     let k = this.kinds.get(kind);
     if (!k) {
-      const max = kind === 'silver' || kind === 'anthias' ? 320 : 170, g = weld(bits(LOOKS[kind])), mesh = new InstancedMesh(g, swimming(LOOKS[kind].l), max), light = new InstancedBufferAttribute(new Float32Array(max * 4), 4), beat = new InstancedBufferAttribute(new Float32Array(max), 1);
+      const max = kind === 'silver' || kind === 'anthias' ? 320 : 170, g = weld(partsOf(kind)), mesh = new InstancedMesh(g, swimming(LOOKS[kind].l), max), light = new InstancedBufferAttribute(new Float32Array(max * 4), 4), beat = new InstancedBufferAttribute(new Float32Array(max), 1);
       g.setAttribute('light', light); g.setAttribute('beat', beat); mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3); mesh.frustumCulled = false; mesh.receiveShadow = true;
       for (const a of [light, beat, mesh.instanceMatrix, mesh.instanceColor]) a.setUsage(DynamicDrawUsage);
       this.scene.add(mesh); this.kinds.set(kind, k = { mesh, light, beat, n: 0 });

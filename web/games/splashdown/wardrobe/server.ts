@@ -6,11 +6,11 @@ import type { Player } from '../../paintball/match.ts';
 import { cast, sees } from '../../paintball/world.ts';
 import type { Host, Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
-import { LAID, lookOf } from './deal.ts';
+import { LAID, REACH, lookOf } from './deal.ts';
 import { setOut } from './homes.ts';
 
-/** How near a hat is put on, how far away from one they have to go before they can have it back, in metres, and the most lying on the ground at once. */
-const REACH = 1, AWAY = 2.2, STREWN = 40;
+/** How far away from a hat they put on they have to go before they can have it back, in metres, and the most lying on the ground at once. */
+const AWAY = 2.2, STREWN = 40;
 export type Told = {
   /** What everyone starts in follows from this and their id. See deal.ts. */ outfits: number;
   /** Where the stands are, x, y and z each, and which hat is on each now. */ stands: number[]; racks: number[];

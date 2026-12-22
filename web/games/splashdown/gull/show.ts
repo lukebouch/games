@@ -5,6 +5,7 @@ import { angle as turn, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { cast } from '../../paintball/world.ts';
 import { bird } from '../../paintball/roost.ts';
+import { glimpse } from '../guide/glimpse.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { lookOf } from '../wardrobe/deal.ts';
@@ -112,7 +113,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
         const u = b.beat % 1, flaps = id === myId && mine ? mine.flap : !!(b.f & FLAPPING), beat = (u < 0.4 ? Math.cos(u / 0.4 * Math.PI) : -Math.cos((u - 0.4) / 0.6 * Math.PI)) * (flaps ? 0.75 : 0.12);
         const set = () => r.reset().move(b.x, b.y + 0.3, b.z).ry(b.yaw).rx(b.pitch * 0.8 + b.spin).rz(b.roll).move(0, -0.3, 0).scale(SIZE);
         // It leaves them holding the bird's head, where a small one of their own hat goes.
-        bird(set(), 'gulls', id, t, b.spread, beat, 0);
+        bird(set(), 'gulls', id, t, b.spread, beat, 0); if (id !== myId && glimpse('gull', b.x, b.y + 0.3, b.z, 1.2)) glimpse('gull/hat', b.x, b.y + 0.3, b.z, 1.2);
         hatOf(hatOn(id)).draw(r.move(0, 0.095, 0.01).scale(0.47), colour(id), t);
         bandana(set(), colour(id), b.spread);
       }

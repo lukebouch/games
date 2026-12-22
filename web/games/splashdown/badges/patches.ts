@@ -22,6 +22,7 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   heart: { cloth: '#f7b6c2', ink: { r: '#d9384a', w: '#fff' }, rows: ['........', '.rr..rr.', 'rwrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...', '........'] },
   berry: { cloth: '#cfe3a1', ink: { g: '#3f8f3a', r: '#b0305c', w: '#fff' }, rows: ['...gg...', '..gggg..', '...g....', '.rr..rr.', 'rwrrrwrr', 'rrrrrrrr', '.rr..rr.', '........'] },
   shoe: { cloth: '#b9d8e8', ink: { s: '#5b6470', w: '#fff', y: '#ffcf3f' }, rows: ['.ss..ss.', '.sw..ws.', 'ss....ss', 'sw....ws', 'ss....ss', '.sw..ws.', '.ssssss.', '..ssss..'] },
+  note: { cloth: '#f2a65a', ink: { k: '#20283a', w: '#fff' }, rows: ['...kkkk.', '...kkkk.', '...k..k.', '...k..k.', '...k..k.', '.kkk.kkk', '.kwk.kwk', '.kkk.kkk'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */
 export function patch(g: CanvasRenderingContext2D, which: string, x: number, y: number, r: number) {

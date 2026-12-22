@@ -67,6 +67,8 @@ export const HINTS: readonly string[] = [
   'Gulls eat fries. If you are out, consider being a gull.',
   'Crouching is quieter than running. The squirrels never learned this.',
   'When a great wave draws the sea out, there is treasure lying on the bare sand. Be quick.',
+  'Snow lies loose up on Thunder Peaks. Anything loud up there brings all of it down.',
+  'A twister leans the way it is going. So should you, in the other direction.',
   'Five stone beasts are asleep about the island. The old vault at the Lost Temple listens for them.',
   'There is often a map in a bottle on the beach. The cross is where you think it is.',
   'If something looks odd, splat it. You would not believe what some of it does.',

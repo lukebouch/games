@@ -8,12 +8,14 @@ import type { Vec } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
 import { roundsOf, GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
-import { sees, type Post } from '../../paintball/world.ts';
+import { cast, sees, type Post } from '../../paintball/world.ts';
 import { ROOM, standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
 import { dayAt } from '../skies/today.ts';
+import { dreadOf } from '../tempest/great.ts';
+import { onto } from '../tempest/slide.ts';
 import { fieldOf, strew, strewn } from '../toys/toy.ts';
-import { CROSS, DANCE, DOWN, DOWNS, DUCK, GIVE, GONE, HABIT, HAIL, HOVER, HURRY, IDLE, NAP, OFF, PACK, POINT as POINTS, RISE, RUN, SAIL, SULK, Trail, UPS, WALK, WATCH, WORK, crew, dm, here, lasts, newAt, there, where, type Act, type At } from './act.ts';
+import { CROSS, DANCE, DOWN, DOWNS, DUCK, GIVE, GONE, HABIT, HAIL, HOVER, HURRY, IDLE, NAP, OFF, PACK, POINT as POINTS, RISE, RUN, SAIL, SULK, Trail, UNDER, UPS, WALK, WATCH, WORK, crew, dm, here, lasts, newAt, there, where, type Act, type At } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT, type Favour } from './favours.ts';
 import { open, stand, straight, taken, way } from './ground.ts';
 import { settle, type Busy, type Site } from './homes.ts';
@@ -30,6 +32,8 @@ const THANKS = 3.2, CLOSE = 4.4, HAILS = 9;
 const GOES = 48, HUFFS = 22, CALLS = 40, DRIES = 16, RAINS = 5;
 /** How near paint has to land to matter to them, how high up they are safe from the great wave, and how far they will run to be. */
 const NEAR = 4.5, HIGH = 9, FAR = 62;
+/** How near a twister comes before they are out of its way, as a share of how far animals keep, how low a roof is that will do for it, and how far off to one side of an avalanche they will run, in metres. */
+const NIGH = 0.8, ROOF = 7, ASIDE = 16;
 /** Seconds until they would like something else done, once somebody has done the last. */
 const NEXT = [35, 60] as const;
 /** Paint kept on each of them. */
@@ -62,7 +66,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   const rnd = seeded(room.reduce((a, b) => (a * 31 + Math.round(b.x * 10) * 7 + Math.round(b.z * 10)) % 2147483647, 7) + 2147483647), w = h.world, span = (a: number, b: number) => a + rnd() * (b - a), some = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)];
   const all: Folk[] = [], errands = new Map<number, Errand>(), near = new Map<number, number>(), spot = newAt();
   const day = () => dayAt([...sky] as [number, number], h.left), night = day().hour === 'night';
-  let who: number[] = [], met: { f: Folk; n: number } | null = null, wave = false;
+  let who: number[] = [], met: { f: Folk; n: number } | null = null, wave = false, snow = false;
 
   // ---- Who is about, and where
   (function deal() {
@@ -189,7 +193,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   /** In the air, or on their way out: past asking. */
   const away = (f: Folk) => f.going > 0 || f.act[0] === HOVER;
   /** On their feet, or in bed, and able to talk. */
-  const here_ = (f: Folk) => !away(f) && f.act[0] !== DUCK && !(f.act[2] === RUN && f.at.rest < 0);
+  const here_ = (f: Folk) => !away(f) && f.act[0] !== DUCK && f.act[0] !== DOWN && !(f.act[2] === RUN && f.at.rest < 0);
   /** Out of the way of paint: down where they are the first time, and the next, off to somewhere it can't see them. */
   function scare(f: Folk, x: number, z: number, by: Player | undefined) {
     const now = h.ticks;
@@ -231,6 +235,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       errands.set(id, { ...e, stage: LEFT, till: now + ticks(3) });
     }
     f.offer = null; f.next = Infinity;
+    // Whoever is down there already stays there.
+    if (f.act[0] === DOWN) { f.going = 3; f.until = now; return; }
     if (f.act[0] === HOVER) { f.going = 3; f.was = f.act; f.act = [RISE, now - UPS, ...f.act.slice(2, 7), 0]; f.until = now + ticks(26); say(f, L.LEAVE, -1, true); return; }
     f.going = 1; say(f, L.LEAVE, -1, true);
     stop(f, PACK, f.at.yaw, 3.4);
@@ -245,9 +251,26 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     if (off(under, f.at) > 0.5 && go(f, IDLE, RUN, under, 0, 0)) { f.heed = f.until; return; }
     begin(f, [...here(HOVER, from(f), spot, f.at.yaw), 0], 1e5);
   }
-  /** Down again, or home again, once the sea has gone back where it belongs. */
+  /** Whether a twister or an avalanche (tempest/) is as good as upon them. Whoever is out of its way already waits until it is well past. */
+  function threat(f: Folk): boolean {
+    const d = dreadOf(w);
+    return !!d && (d.until ? f.fled || d.until(f.at.x, f.at.z) < Infinity : off(d, f.at) < d.r * (f.fled ? 1 : NIGH));
+  }
+  /** Under a roof from a twister, or off to one side of an avalanche, and wherever there is no time or room for that, down a hatch. */
+  function hide(f: Folk) {
+    const { until } = dreadOf(w)!;
+    f.fled = true; f.heed = 0;
+    say(f, until ? L.SLIDE : L.TWISTER, -1, true);
+    if (!until) { if (cast(w, f.at.x, f.at.y + 1.2, f.at.z, 0, 1, 0, ROOF)) { stop(f, DUCK, f.at.yaw, 1e5); return; } } else {
+      const left = until(f.at.x, f.at.z) - 1.5, aside = f.home.yard.filter(p => off(p, f.at) < Math.min(ASIDE, left * f.k.pace[RUN]) && until(p.x, p.z) === Infinity).sort((a, b) => off(a, f.at) - off(b, f.at));
+      for (const p of aside.slice(0, 3)) if (go(f, WATCH, RUN, p, 0, 1e5)) return;
+    }
+    begin(f, [...here(DOWN, from(f), spot, f.at.yaw), 0], 1e5);
+  }
+  /** Down again, or home again, once the sea has gone back where it belongs, or up again once whatever it was has gone over. */
   function settleDown(f: Folk, now: number) {
     f.fled = false; f.heed = 0;
+    if (f.act[0] === DOWN) { f.was = f.act; f.act = [...f.act.slice(0, 7), Math.max(now + REACT, f.act[1] + ticks(UNDER)) + ticks(UNDER + 1)]; f.until = f.act[7] + 20; return; }
     if (f.act[0] === HOVER) { const up = Math.max(now, f.act[1] + UPS); f.was = f.act; f.act = [...f.act.slice(0, 7), up + DOWNS]; f.until = up + DOWNS + 20; return; }
     f.until = now + ticks(span(3, 14));
   }
@@ -288,11 +311,12 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     if (f.act[0] === GONE) return;
     if (f.going) { leave(f, now); return; }
     if (!h.inside(f.at.x, f.at.z, GOES)) { pack(f, now); return; }
+    if (!f.fled && !f.gift && threat(f)) { hide(f); return; }
     if (wave && !f.fled && !f.heed && f.at.y < HIGH) f.heed = now + ticks(span(2, 9));
     if (f.heed && now >= f.heed) { if (f.fled) { f.heed = 0; begin(f, [...here(HOVER, from(f), spot, f.at.yaw), 0], 1e5); } else flee(f); return; }
     if (f.coat.length && now > f.dries) { f.coat = f.coat.slice(1); f.dries = now + ticks(day().rain > 0.2 ? RAINS : DRIES); }
     if (!f.offer && now > f.next) offer(f);
-    if (f.fled) { if (!wave) settleDown(f, now); return; }
+    if (f.fled) { if (!wave && !threat(f)) settleDown(f, now); return; }
     dodge(f, now);
     // Whoever it is that is nearest. Robots are no company.
     let p: Player | null = null, d = HAILS;
@@ -387,8 +411,11 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     folk: all, get posts() { return strewn(w); },
     press(p) { const f = by(p); if (f) press(p, f, p.yaw); return !!f; },
     tick() {
-      const now = h.ticks, on = !!w.surge;
+      const now = h.ticks, on = !!w.surge, slides = !!dreadOf(w)?.until;
       if (on !== wave) wave = on;
+      // What is theirs is on top of the snow from now on, not under it.
+      if (snow && !slides) for (const f of all) for (const p of [f.home.work, f.home.bed, f.home.quay, ...f.home.yard, ...(f.offer ? [f.offer.at] : [])]) onto(w, p);
+      snow = slides;
       for (const f of all) {
         if (f.act[0] === GONE) continue;
         where(w, f.k.pace, told(f, now), now, f.at);

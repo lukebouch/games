@@ -169,12 +169,13 @@ test('a robot that has gone up out of its way stays up until it is over, and goe
   assert.notEqual(where(), last); assert.notEqual(where(), inland, 'and while it is still on');
   go(60); assert.equal(where(), inland);
 });
-test('one comes in every match, at a different time and from a different side, once people are down', { timeout: 120_000 }, () => {
+test('one comes in every match, at a different time and from a different side, once people are down, unless there is a twister in its place', { timeout: 120_000 }, () => {
   const sides = new Set<number>(), times = new Set<number>();
-  for (let seed = 1; seed < 6; seed++) {
+  for (let seed = 1; seed < 7; seed++) {
     const { m, go } = setup({ fill: 0 }, seed);
-    let came = 0;
-    for (let i = 0; i < 160 && !came; i++) { go(1); if (m.view().wave.length) came = i; }
+    let came = 0, twister = false;
+    for (let i = 0; i < 160 && !came; i++) { go(1); if (m.view().wave.length) came = i; twister ||= m.view().twister.length > 0; }
+    if (twister) { assert.equal(came, 0); continue; }
     assert.ok(came > 60 && came < 145, `after ${came} s`);
     sides.add(m.view().wave[2]); times.add(came);
   }

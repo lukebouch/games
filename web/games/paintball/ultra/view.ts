@@ -3,6 +3,7 @@
 // The field keeps drawing with WebGL whenever Ultra can't: the presets below it, and the night scope and binoculars.
 import { Color, HalfFloatType, PerspectiveCamera, RenderPipeline, RenderTarget, Scene, WebGPURenderer, type DirectionalLight, type HemisphereLight, type Material, type Mesh, type NodeMaterial, type Object3D, type Vector3 } from 'three/webgpu';
 import { Fn, mix, mrt, output, pass, screenUV, texture, uniform, vec4, velocity } from 'three/tsl';
+import type { Veil } from '../veil.ts';
 import type { World } from '../world.ts';
 import type { Ctx, Frame, Place } from './context.ts';
 import { Lights } from './light.ts';
@@ -39,7 +40,7 @@ class Eye extends PerspectiveCamera {
 export type Draw = Frame & {
   near: Scene; nearCam: PerspectiveCamera; hands: boolean;
   sky: HemisphereLight; nearSun: DirectionalLight; nearSky: HemisphereLight;
-  clear: Color; eye: Vector3;
+  clear: Color; eye: Vector3; veil?: Veil;
 };
 
 export class UltraView {
@@ -180,8 +181,9 @@ export class UltraView {
     state.eye.copy(f.eye);
     this.eye.follow(f.cam);
     this.renderer.setClearColor(f.clear);
-    update(f);
     const place = this.ctx.place;
+    if (place) place.veil = this.backend === 'WebGPU' ? f.veil : undefined;
+    update(f, place?.veil);
     if (place) for (const hook of place.frame) hook(f);
     if (place?.objects.length && place.objects[0].parent !== f.scene) f.scene.add(...place.objects);
     this.dress(f.scene);

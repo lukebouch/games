@@ -4,6 +4,8 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
 import { jumper, type Host } from '../parts.ts';
 import type { Kind as Find } from '../gear.ts';
+import { dreadOf } from '../tempest/great.ts';
+import { onto } from '../tempest/slide.ts';
 import { can, cellAt, depthAt, floorAt, landOf, route, tenths, walks, type Land, type Needs } from './land.ts';
 import { BURROW, LODGE, STUMP } from './dens.ts';
 import { KINDS, LEADER, MOST, PLAIN, YOUNG, type Home, type Kind } from './kinds.ts';
@@ -144,13 +146,14 @@ export class Herds {
       const { rest } = a.at;
       where(this.land, needs, pace, told, a.i, tick, a.at).rest = rest;
     }
+    onto(this.host.world, a.at);
     const up = this.lift(a.i, tick);
     if (up) { a.at.y += up; a.at.off = 1; }
   }
   /** Works out where it will be when it begins on whatever is next, `late` ticks after everyone has had word of it, and gives that tick. */
   private from(a: Animal, late = 0): number {
     const t = this.host.ticks + REACT + Math.round(late);
-    where(this.land, a.k.needs, a.k.pace, this.told(a), a.i, t, spot);
+    where(this.land, a.k.needs, a.k.pace, this.told(a), a.i, t, spot); onto(this.host.world, spot);
     spot.x = tenths(spot.x) / 10; spot.z = tenths(spot.z) / 10;
     return t;
   }
@@ -262,7 +265,9 @@ export class Herds {
 
   private think(h: Herd, now: number) {
     if (h.heed && now >= h.heed) { h.heed = undefined; this.uphill(h); return; }
-    const { k } = h, t = this.nearest(h);
+    const { k } = h, t = this.nearest(h), d = k.life !== 'soar' && now >= h.calm && dreadOf(this.host.world);
+    // Nothing waits for a twister or an avalanche (tempest/).
+    if (d && Math.hypot(h.x - d.x, h.z - d.z) < d.r) { this.alarm(h, d.x, d.z, now); return; }
     switch (k.life) {
       case 'soar': return this.soar(h, now);
       case 'cave': return this.roost(h, now, t);
@@ -634,13 +639,17 @@ export class Herds {
       for (const a of h.all) if (!a.under) near = Math.min(near, Math.hypot(a.at.x - x, a.at.z - z));
       // The braver a kind is, the nearer it has to be.
       const nerve = k.temper ? 0.3 : k.name === 'cow' ? 0.35 : k.life === 'cave' ? 0.5 : 1;
-      if (near > far * nerve) continue;
-      if (k.life === 'cave') this.pour(h, now);
-      else if (k.life === 'shore') this.launch(h, { x, z });
-      else if (k.life === 'crag') { h.calm = now + 90; for (const a of h.all) if (!this.away(a) && !a.mad) this.spring(h, a, 2, { x, z }); }
-      else if (k.life === 'burrow') { h.calm = now + 60; for (const a of h.all) if (!a.under && a.act[0] !== HIDE) { if (k.name === 'crab') this.sink(a, 4, this.rnd() * 10); else if (!this.send(a, HIDE, h.den!, 4, this.rnd() * 10)) this.flee(a, { x, z }, 10); } }
-      else if (k.life !== 'thief') this.scatter(h, { x, z }, BOLT, null);
+      if (near <= far * nerve) this.alarm(h, x, z, now);
     }
+  }
+  /** Whatever a kind does when it wants nothing but to be somewhere else. */
+  private alarm(h: Herd, x: number, z: number, now: number) {
+    const { k } = h;
+    if (k.life === 'cave') this.pour(h, now);
+    else if (k.life === 'shore') this.launch(h, { x, z });
+    else if (k.life === 'crag') { h.calm = now + 90; for (const a of h.all) if (!this.away(a) && !a.mad) this.spring(h, a, 2, { x, z }); }
+    else if (k.life === 'burrow') { h.calm = now + 60; for (const a of h.all) if (!a.under && a.act[0] !== HIDE) { if (k.name === 'crab') this.sink(a, 4, this.rnd() * 10); else if (!this.send(a, HIDE, h.den!, 4, this.rnd() * 10)) this.flee(a, { x, z }, 10); } }
+    else if (k.life !== 'thief') this.scatter(h, { x, z }, BOLT, null);
   }
   shot(x: number, z: number) { this.noise(x, z, SHOT); }
   boom(by: Player, [x, y, z]: readonly [number, number, number], reach: number) {

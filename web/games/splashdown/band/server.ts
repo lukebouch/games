@@ -7,6 +7,7 @@ import * as P from '../../paintball/physics.ts';
 import { fits } from '../../paintball/physics.ts';
 import { sees, type Post } from '../../paintball/world.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
+import { whirling } from '../tempest/whirled.ts';
 import { strew } from '../toys/toy.ts';
 import { ABOUT, KINDS, WAYS, highOf } from './kinds.ts';
 import { POSES, type One } from './company.ts';
@@ -40,7 +41,7 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
   strew(w, posts, 'band');
   const at = new Map<number, Playing>(), seated = new Map<number, { s: Sit; yaw: number; since: number; till: number }>(), beside = new Map<string, number>(), pals = new Set<string>(), goals = new Map<number, Goal>();
   const between = ([a, b]: readonly [number, number]) => ticks(a + h.rnd() * (b - a)), foe = (p: Player, o: Player) => o !== p && o.alive && !(h.teams && o.team === p.team);
-  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.mount && !b.seat && !b.rail && !b.ride && !b.glide && !b.line && !b.tumble; };
+  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.mount && !b.seat && !b.rail && !b.ride && !b.glide && !b.line && !b.tumble && !b.snow && !whirling(b); };
   const used = (i: number) => h.players.some(p => p.alive && jumper(p).perch?.i === i), taken = (s: Sit) => [...seated.values()].some(o => o.s === s || (o.s.x - s.x) ** 2 + (o.s.z - s.z) ** 2 < 0.36 && Math.abs(o.s.y - s.y) < 1);
   /** What G would be for, for them, but for whatever else it may be more plainly for. */
   function handy(p: Player): Left | Sit | null {

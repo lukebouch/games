@@ -167,7 +167,7 @@ test('a robot that has gone up out of its way stays up until it is over, and goe
   // The further off it was, the longer they are given.
   for (let s = 0; s < 40 && where() === last; s++) go(1);
   assert.notEqual(where(), last); assert.notEqual(where(), inland, 'and while it is still on');
-  go(60); assert.equal(where(), inland);
+  go(LASTS); assert.equal(where(), inland);
 });
 test('one comes in every match, at a different time and from a different side, once people are down, unless there is a twister in its place', { timeout: 120_000 }, () => {
   const sides = new Set<number>(), times = new Set<number>();

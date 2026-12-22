@@ -234,7 +234,7 @@ test('it waits for the train to go by when its person has run over the line in f
     on(c.at, o); const at = (d: number) => ({ x: o.x - o.dz * d * way, z: o.z + o.dx * d * way }), p = newPal(KINDS[kind], 1), l = newLead(), act = [HEEL, 0]; tried++;
     // Until it has gone by, or stood there at a station and gone, and nine seconds more.
     for (let i = -30, left = 270; left && i < 2400; i++) {
-      if (i > 0 && !lineBy(w, o.x, o.y, o.z, from + i * 2)) left--;
+      if (i > 0 && !lineBy(w, o.x, o.y, o.z, from + i * 2) && !lineBy(w, p.x, p.y, p.z, from + i * 2)) left--;
       // Over in front of it at a run, and some way on from there.
       const t = i * TICK * 2, d = Math.min(6, Math.max(-4, -4 + (t + 0.2) * 6)), { x, z } = at(d), y = groundAt(w, x, z), tick = from + i * 2;
       if (i === -30) { const b = at(-5.2); put(p, b.x, groundAt(w, b.x, b.z), b.z, 0); }

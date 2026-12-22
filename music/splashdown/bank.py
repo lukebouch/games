@@ -162,6 +162,7 @@ BAND = {
     'chimes': (lambda: recorded(S + 'Hand Chimes', '^sus_'), span(48, 88), 2.6, None, .8),
     'glock': (lambda: soundfont(9, 66), span(72, 100), 1.5, None, .6),
     'vibes': (lambda: soundfont(11, 66), span(53, 85), 2.6, None, .5),
+    'steelpan': (lambda: soundfont(114, 78), span(52, 88), 1.6, soften(7000), .5),
     'timpani': (lambda: soundfont(47, 84), span(36, 52), 1.9, None, .5),
     'spicc': (lambda: recorded(K + 'Cello Section/spic', '_v1_'), span(36, 64), .5, None, .12),
 
@@ -179,6 +180,7 @@ BAND = {
     'concertina': (lambda: soundfont(23, 74, hold=6), span(45, 81), (.6, 1.6), None, .12),
     'harmonica': (lambda: recorded(A + 'Free Aerophones/Harmonica-Hohner-Super64/Sustains/Vib'), span(54, 86), (.6, 1.4), None, .14),
     'organ': (lambda: recorded(E + 'Renaissance Organ/Full'), span(46, 90), (.6, 1.4), None, .12),
+    'pipes': (lambda: soundfont(19, 76, hold=8), span(36, 88), (.8, 2.0), None, .35),
 }
 D = VC + 'Membranophones/Struck Membranophones/'
 def one(path): return lambda: load(glob.glob(path if '*' in path else glob.escape(path))[0])

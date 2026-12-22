@@ -18,7 +18,7 @@ import { KINDS as TOYS } from '../toys/table.ts';
 import { NONE } from '../twists/days.ts';
 import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK, WATCH } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
-import { stand } from './ground.ts';
+import { stand, way } from './ground.ts';
 import { overgrown } from './homes.ts';
 import { linesOf } from './lines.ts';
 import { APART, DOLLY, FOLK, GUS, HETTY, MANY, NELL, NORMAN, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
@@ -288,6 +288,15 @@ test('a good tune has them dancing', () => {
   go(1); const was = { x: t.x, z: t.z }; t.x = f.at.x + 6; t.z = f.at.z;
   for (const p of m.parts) p.did?.(me, 'toy', t.i);
   go(0.3); t.x = was.x; t.z = was.z; assert.equal(f.act[0], DANCE);
+});
+
+test('somebody who plays has whoever is about come over and dance for as long as it goes on, and no longer', () => {
+  const { f, w, m, go, put, me, body } = setup([PLUM]); go(1);
+  // Some way off over the same floor.
+  const at = Array.from({ length: 32 }, (_, i) => ({ x: f.at.x + Math.sin(i * 0.785) * (24 - (i >> 3) * 3), z: f.at.z + Math.cos(i * 0.785) * (24 - (i >> 3) * 3) })).map(p => ({ ...p, y: stand(w, p.x, p.z, f.at.y) })).find(p => p.y !== null && way(w, f.at, { ...p, y: p.y }))!;
+  put(1, at.x, at.y!, at.z); assert.ok(near(f.at, body) > 11);
+  let danced = 0; for (let i = 0; i < 6; i++) { for (const p of m.parts) p.did?.(me, 'tune', 0); for (let k = 0; k < 9; k++) { go(1); assert.ok(firm(w, f.at)); if (i > 3 && f.act[0] === DANCE && f.at.rest >= 0 && near(f.at, body) < 9) danced++; } }
+  assert.ok(danced > 16, `${danced} of 18 seconds`); go(15); assert.notEqual(f.act[0], DANCE);
 });
 
 test('hardly anything is sent about them, and there are words for all of it', () => {

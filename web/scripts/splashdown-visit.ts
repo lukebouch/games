@@ -72,7 +72,7 @@ function visit(page: Page) {
   return {
     page, wait, server: ask,
     async put(x: number, y: number | null, z: number) {
-      await ask(`for (const k of ['aboard', 'air', 'laid', 'ride', 'rail', 'drive', 'seat', 'swim', 'line', 'glide', 'breath']) delete b[k]; b.x = ${x}; b.z = ${z}; b.y = ${y ?? `world.groundAt(m.world, ${x}, ${z}) + 0.05`}; b.vx = b.vy = b.vz = 0; b.ground = false;`);
+      await ask(`for (const k of ['aboard', 'air', 'laid', 'ride', 'rail', 'drive', 'seat', 'swim', 'line', 'glide', 'breath', 'perch']) delete b[k]; b.x = ${x}; b.z = ${z}; b.y = ${y ?? `world.groundAt(m.world, ${x}, ${z}) + 0.05`}; b.vx = b.vy = b.vz = 0; b.ground = false;`);
       await wait(500);
     },
     async give(...kinds: string[]) {

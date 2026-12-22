@@ -16,6 +16,7 @@ import { DAYS as SKIES } from '../skies/days.ts';
 import { FOLK } from '../folk/people.ts';
 import { settle } from '../folk/homes.ts';
 import { standsOf } from '../parklife/stand.ts';
+import { deal as leave, sits } from '../band/places.ts';
 import { LIVES, RAIL } from '../steeds/kinds.ts';
 import { cellAt, depthAt, landOf } from '../wildlife/land.ts';
 import { GROUNDS, WIDE } from '../visitors/grounds.ts';
@@ -169,6 +170,22 @@ test('all there is to do in the park is still to be done, and nobody who lives h
     for (const [kind, { homes }] of Object.entries(LIVES)) for (const [x, z, r] of homes) {
       let was = 0, is = 0; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const c = cellAt(a, x + i, z + j); if (c >= 0 && Math.hypot(i, j) < r && a.head[c] > 40 && !a.thick[c] && (kind === 'dolphin' || depthAt(a, c) <= 0)) { was++; if (b.head[c] > 40 && !b.thick[c]) is++; } }
       if (is < was * 0.6) bad.push(`the ${kind} at ${x}, ${z} has ${is} of ${was} metres left`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('people can sit wherever nothing has been put up, whichever island was asked about first, and instruments are left where they can be played', () => {
+  const bad: string[] = [], seats = now.map(({ w }) => sits(w)), all = sits(usual);
+  for (const [i, { w, states }] of now.entries()) {
+    // Most of them are nowhere near any of it.
+    if (seats[i].length > all.length || seats[i].length < all.length * 0.9) bad.push(`${seats[i].length} of ${all.length} seats are left`);
+    for (const s of seats[i]) if (!all.includes(s) || !fits(w, s.fx, s.fy + 0.03, s.fz)) bad.push(`no sitting at ${at(s.x, s.y, s.z)}`);
+    const finds = states.flatMap(s => s.finds.map(([x, , z]) => ({ x, z, r: 1 })));
+    for (const n of [1, 2, 3, 4]) {
+      const left = leave(w, seeded(n), finds);
+      if (left.length < 8) bad.push(`only ${left.length} instruments`);
+      for (const q of left) if (!fits(w, q.x, q.y + 0.03, q.z) || q.look >= 0 && finds.some(f => Math.hypot(f.x - q.x, f.z - q.z) < f.r)) bad.push(`the ${q.kind} at ${at(q.x, q.y, q.z)} is in the way of something`);
     }
   }
   assert.deepEqual(bad, []);

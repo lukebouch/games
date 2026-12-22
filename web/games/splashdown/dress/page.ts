@@ -47,7 +47,7 @@ async function draw(v: View) {
     f.updateFrustum(innerWidth, innerHeight); f.things.begin(); f.streaks.begin(); f.shades.begin(); f.ghosts.begin();
     for (const s of states) {
       const l = new Float32Array(4); f.light(s.at[0], s.at[1] + 1.5, s.at[2], l); f.things.light = l as never;
-      s.draw?.(f.things.rig.reset(), v.t + i / 60, () => v.since + i / 60, from);
+      s.draw?.(f.things.rig.reset(), v.t + i / 60, () => v.since + i / 60, from, on => { f.things.light = (on ? [0.5, 0.5, 0.5, 1] : l) as never; });
       for (const m of here!.marks ?? []) if (m.kind === 'bounce' && m.is && m.is in SOFT) SOFT[m.is](f.things.rig.reset().move(m.x, m.y, m.z), 0);
       for (const [x, y, z, kinds] of s.finds) find(f.things.rig.reset().move(x, y, z), kinds[0], 1);
     }

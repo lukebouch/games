@@ -49,3 +49,15 @@ export const bleat: Sound = ({ t, out, tone }) => { const hz = between(290, 360)
 export const tick: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.012, 0.16, out, ['bandpass', 2300]); tone({ wave: 'square', from: 1250, to: 900, t, len: 0.018, vol: 0.05, out }); hiss(noise, t + 0.5, 0.012, 0.1, out, ['bandpass', 1600]); };
 /** Clockwork, let go of: its spring, and the wheels it turns. */
 export const ratchet: Sound = ({ t, out, tone, hiss, noise }) => { for (let i = 0; i < 22; i++) { const at = t + i * 0.035 + i * i * 0.0011; hiss(noise, at, 0.012, 0.13, out, ['bandpass', 3000 - i * 60]); tone({ wave: 'square', from: 420 + (i % 4) * 60, to: 380, t: at, len: 0.014, vol: 0.035, out }); } tone({ wave: 'triangle', from: 160, to: 520, t, len: 0.3, vol: 0.14, out }); };
+/** A whistle, blown by somebody with a hat to go with it. */
+export const peep: Sound = ({ t, out, tone, hiss, noise }) => { for (const [at, len] of [[0, 0.12], [0.2, 0.5]]) { for (let i = 0; i < len / 0.03; i++) tone({ wave: 'sine', from: i % 2 ? 2350 : 2680, to: i % 2 ? 2350 : 2680, t: t + at + i * 0.03, len: 0.032, vol: 0.12, out }); hiss(noise, t + at, len, 0.05, out, ['bandpass', 2600]); } };
+/** A large one, struck once by somebody who meant it. */
+export const gong: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.06, 0.18, out, ['bandpass', 700]); for (const [hz, vol, len] of [[98, 0.24, 4.2], [147.5, 0.12, 3.4], [223, 0.09, 2.6], [311, 0.06, 1.9], [468, 0.035, 1.2]]) { tone({ wave: 'sine', from: hz * 1.015, to: hz, t, len, vol, out }); tone({ wave: 'sine', from: hz * 1.024, to: hz * 1.009, t: t + 0.02, len, vol: vol * 0.7, out }); } };
+/** One bar on the big drum, and on the little ones beside it. */
+export const drums: Sound = ({ t, out, tone, hiss, crunch, noise }) => { for (const [at, big] of [[0, 1], [0.4, 0], [0.6, 0], [0.8, 1], [1.2, 1], [1.4, 0], [1.6, 1], [2, 0], [2.2, 0], [2.4, 1], [2.7, 1], [2.95, 0]]) if (big) { tone({ wave: 'sine', from: 118, to: 52, t: t + at, len: 0.24, vol: 0.3, out }); hiss(crunch, t + at, 0.05, 0.12, out, ['lowpass', 700]); } else { tone({ wave: 'triangle', from: 330, to: 210, t: t + at, len: 0.07, vol: 0.09, out }); hiss(noise, t + at, 0.03, 0.07, out, ['bandpass', 1900]); } };
+/** A paper dragon, or whoever is under it. */
+export const roar: Sound = ({ t, out, tone, hiss, crunch }) => { for (let i = 0; i < 20; i++) { const hz = 92 + 58 * Math.sin(i / 19 * Math.PI) + (i % 2) * 14; tone({ wave: 'sawtooth', from: hz * 1.1, to: hz * 0.92, t: t + i * 0.05, len: 0.055, vol: 0.13, out }); } hiss(crunch, t, 1, 0.3, out, ['bandpass', 640]); };
+/** A colander, with somebody in it. */
+export const clank: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.02, 0.16, out, ['highpass', 2200]); for (const [hz, vol] of [[640, 0.12], [1013, 0.08], [1702, 0.05], [2390, 0.03]]) tone({ wave: 'sine', from: hz, to: hz * 0.985, t, len: 0.55, vol, out }); };
+/** A shelf of snow, letting go. */
+export const flump: Sound = ({ t, out, hiss, crunch }) => { hiss(crunch, t, 0.35, 0.16, out, ['lowpass', 900]); hiss(crunch, t + 0.3, 0.16, 0.3, out, ['lowpass', 380]); };

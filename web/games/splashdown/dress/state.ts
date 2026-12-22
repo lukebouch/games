@@ -31,8 +31,8 @@ export type State = {
   /** What answers when paint lands on it: its middle, how far from that counts, what is heard, and the seconds it goes on for before it can again. */
   answers?: readonly { at: P3; r: number; sound: Sound; lasts?: number }[];
   hums?: readonly Hum[];
-  /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last painted, or Infinity. */
-  draw?(r: Rig, t: number, since: (n: number) => number, eye: P3): void;
+  /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last painted, or Infinity. `shine` turns the light of what is drawn after it on, for what shines by itself, and off again. */
+  draw?(r: Rig, t: number, since: (n: number) => number, eye: P3, shine: (on: boolean) => void): void;
 };
 
 export const groundOf = (w: World): Ground => (x, z) => groundAt(w, x, z);

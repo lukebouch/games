@@ -1,6 +1,7 @@
 // The browser's side of the places that are different today. They are in the island from the start (client.ts), so all there is to do here is draw what moves, make what can be heard, and have the radio let one or two of them slip.
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
+import type { Light } from '../../../kit/three/boxes.ts';
 import type { Show } from '../parts.ts';
 import { answerOf } from './server.ts';
 import { statesOf } from './deal.ts';
@@ -10,6 +11,8 @@ import type { State } from './state.ts';
 const SEEN = 240;
 /** Seconds into the match at which the radio mentions one of them, and then another, and how much later is too late to. */
 const TELL = [17, 58], LATE = 12;
+/** Lit by nothing but itself. */
+const GLOW: Light = [0.5, 0.5, 0.5, 1];
 
 export const showDress: Show = ({ field, view, news, sound, now }) => {
   let all: State[] = [], of = -1, tick = 0, told = 0, first = true;
@@ -17,6 +20,8 @@ export const showDress: Show = ({ field, view, news, sound, now }) => {
   const stirred = new Map<number, number>();
   let waits: number[][] = [];
   const eye: [number, number, number] = [0, 0, 0];
+  let day: Light = GLOW;
+  const shine = (on: boolean) => { field.things.light = on ? GLOW : day; };
   /** What the radio may mention: a different two of them in a different match. */
   const mentioned = () => { const l = all.filter(s => s.says), n = l.length ? of % l.length : 0; return [...l.slice(n), ...l.slice(0, n)].slice(0, TELL.length); };
   return {
@@ -57,8 +62,8 @@ export const showDress: Show = ({ field, view, news, sound, now }) => {
       for (let i = 0; i < all.length; i++) {
         const s = all[i], [x, y, z] = s.at;
         if (!s.draw || Math.hypot(x - c.x, z - c.z) > SEEN + s.r || !field.inView(x, y + 5, z, s.r + 4)) continue;
-        things.light = light;
-        s.draw(things.rig.reset(), t, n => still() ? Infinity : (tick - (stirred.get(answerOf(i, n)) ?? -Infinity)) * TICK, eye);
+        things.light = day = light;
+        s.draw(things.rig.reset(), t, n => still() ? Infinity : (tick - (stirred.get(answerOf(i, n)) ?? -Infinity)) * TICK, eye, shine);
       }
     },
   };

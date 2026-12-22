@@ -1,5 +1,6 @@
 // Whether there is room on the island for a rod, a camp or a pool, and which water is which. The script that writes stands.ts asks this, and so do the server and browsers as a match starts, so that nothing stands in the way of what has been built there since.
 import * as P from '../../paintball/physics.ts';
+import * as G from '../../paintball/rules.ts';
 import { cast, groundAt, sees, waterAt, type World } from '../../paintball/world.ts';
 import { PLACES } from '../places.ts';
 
@@ -47,6 +48,18 @@ export function level(w: World, { x, y, z }: { x: number; y: number; z: number }
     if (!h || Math.abs(h.y - y) > 0.07 || waterAt(w, X, y + 0.05, Z) !== undefined) return false;
   }
   return true;
+}
+/** How far to one side of whoever fishes the camera can turn, and how far down it can tilt, in radians, from the best. */
+const ASIDE = [0.25, -0.25, 0.4, -0.4, 0.15, -0.15], TILTED = [-0.12, -0.28, -0.42, -0.56, -0.7, -0.85];
+/** From behind them, `up` over their eyes and `back` metres off, the least turn and tilt that shows the float past whatever rail or edge they stand at, or null if none does. */
+export function watching(w: World, s: { x: number; y: number; z: number; yaw: number; float?: Float }, { up, back }: { up: number; back: number }): readonly [turn: number, tilt: number] | null {
+  const f = s.float, y = s.y + G.EYE + up;
+  if (!f) return null;
+  for (const tilt of TILTED) for (const turn of ASIDE) {
+    const a = s.yaw + turn, flat = Math.cos(tilt) * back, x = s.x + Math.sin(a) * flat, h = y - Math.sin(tilt) * back, z = s.z + Math.cos(a) * flat;
+    if (sees(w, s.x, y, s.z, x, h, z) && sees(w, x, h, z, f.x, f.y + 0.15, f.z)) return [turn, tilt];
+  }
+  return null;
 }
 /** How far in front of whoever looks through it a viewfinder's post stands. */
 export const POST = 0.62;

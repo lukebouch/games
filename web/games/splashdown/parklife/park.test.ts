@@ -14,7 +14,7 @@ import type { Host } from '../parts.ts';
 import { parklife } from './server.ts';
 import { CATCHES, bite, name } from './fish.ts';
 import { NONE } from '../twists/days.ts';
-import type { Water } from './ground.ts';
+import { watching, type Water } from './ground.ts';
 import * as S from './stand.ts';
 import type { Kind } from './stand.ts';
 
@@ -43,6 +43,10 @@ test('the island still has room for nearly everything there is to do on it', () 
   const all = S.standsOf(island());
   assert.ok(all.filter(s => s).length >= all.length * 0.9, `${all.filter(s => !s).length} of ${all.length} have been built over`);
   for (const kind of ['rod', 'viewer', 'fire', 'spring', 'stall', 'kite'] as const) assert.ok(all.filter(s => s?.kind === kind).length >= 5, kind);
+});
+test('the float can be seen from behind whoever fishes, at every rod there is', () => {
+  const w = island(), rods = S.standsOf(w).filter(s => s?.kind === 'rod'), blind = rods.filter(s => !watching(w, s!, { up: 0.35, back: 4.6 }));
+  assert.deepEqual(blind.map(s => [s!.x, s!.y, s!.z]), []);
 });
 test('nothing is set out where something else has been put for the match', () => {
   const { host, stands } = alone(4), all = stands.flatMap(s => s ?? []), toy = { x: all[40].x + 1, z: all[40].z, room: 1 };

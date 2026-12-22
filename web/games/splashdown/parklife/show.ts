@@ -14,7 +14,7 @@ import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
 import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
 import { GLOWS, catching } from './fishes.ts';
-import { POST, afloat } from './ground.ts';
+import { POST, afloat, watching } from './ground.ts';
 import * as M from './models.ts';
 import * as N from './sounds.ts';
 import * as S from './stand.ts';
@@ -32,7 +32,7 @@ const smooth = (u: number) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 
 const SAT = 0.36, SUNK = 0.58;
 /** How far over their eyes the camera is, and how far back, in metres: over the rail of a pier to watch the float, and low down to look up at a catch or a kite. */
 const STANDS_BACK: Partial<Record<Doing, { up: number; back: number }>> = {
-  [S.WAIT]: { up: 0.9, back: 4.8 }, [S.HOLD]: { up: -0.4, back: 3.9 }, [S.LIGHT]: { up: 0.4, back: 4.6 }, [S.TOAST]: { up: 0.35, back: 4.3 }, [S.SOAK]: { up: 0.35, back: 4.6 }, [S.DRINK]: { up: -0.2, back: 4.4 }, [S.FLY]: { up: -0.8, back: 6 },
+  [S.WAIT]: { up: 0.35, back: 4.6 }, [S.HOLD]: { up: -0.4, back: 3.9 }, [S.LIGHT]: { up: 0.4, back: 4.6 }, [S.TOAST]: { up: 0.35, back: 4.3 }, [S.SOAK]: { up: 0.35, back: 4.6 }, [S.DRINK]: { up: -0.2, back: 4.4 }, [S.FLY]: { up: -0.8, back: 6 },
 };
 const HANDS: Partial<Record<Doing, NonNullable<Hang['hands']>>> = {
   [S.HOLD]: [[-0.27, 1.3, -0.12], [0.27, 1.3, -0.12]], [S.LOOK]: [[-0.32, 0.36, -0.42], [0.32, 0.36, -0.42]], [S.LIGHT]: [[-0.1, 0.02, -0.5], [0.12, 0.08, -0.48]],
@@ -48,8 +48,8 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
   let v: View | null = null, own: Own = { ack: 0 }, clock = 0, crackled = 0, bubbled = 0, ticked = 0, near = 0;
   const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 }, water: Spot = { x: 0, y: 0, z: 0 };
   /** How the camera stands while you are at something: how far it has turned you to face it, of how far it means to. */
-  const view = { yaw: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
-  let facing = 0, seen = false;
+  const view = { yaw: 0, pitch: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
+  let facing = 0, tilt = 0, seen = false;
   let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0, record = GRAND;
   const stands = () => { const w = world(); return w ? S.standsOf(w) : []; }, mine = () => using.get(myId), since = (u: Use) => (clock - u.at) * TICK;
   // What is seen through a viewfinder, over the field and under everything that is said.
@@ -61,13 +61,16 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
   /** Which way you are turned to see it all, a little to one side so that you are not in the way yourself. */
   function faces(s: Stand) {
     const m = me();
-    return s.kind === 'kite' ? Math.atan2(-DOWNWIND[0], -DOWNWIND[1]) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + (s.kind === 'rod' ? 0.25 : 0.42);
+    return s.kind === 'kite' ? Math.atan2(-DOWNWIND[0], -DOWNWIND[1]) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + 0.42;
   }
   /** Told of what someone has just begun. */
   function begun(u: Use, was: Doing | null, fresh: boolean) {
     const s = stands()[u.n], my = u.id === myId;
     if (!s) return;
-    if (my && was === null) { facing = turn(faces(s) - u.yaw); view.yaw = 0; seen = false; Object.assign(view, STANDS_BACK[u.what] ?? STANDS_BACK[S.WAIT]); }
+    if (my && was === null) {
+      const stood = STANDS_BACK[u.what] ?? STANDS_BACK[S.WAIT]!, w = world(), [by, down] = (s.float && w && watching(w, s, stood)) ?? [0, 0];
+      facing = turn(s.float ? s.yaw + by - u.yaw : faces(s) - u.yaw); tilt = s.float ? down - u.pitch : 0; view.yaw = view.pitch = 0; seen = false; Object.assign(view, stood);
+    }
     const y = s.y + 1.2;
     if (u.what === S.WAIT) { if (was === S.BITE) { if (my) { tell(N.away); say('It got away. Wait for it to dip again', false); } } else if (fresh) sound(N.cast, s.x, y, s.z, 0.7); }
     else if (u.what === S.BITE) { const f = s.float!; splash(f.x, f.y, f.z, 0.35); if (my) tell(N.dip); else sound(N.plop, f.x, f.y, f.z, 0.8); }
@@ -189,7 +192,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       const u = mine(), on = u?.what === S.LOOK && since(u) > 0.25;
       if (u && seen) {
         const ease = still() ? 1 : 1 - Math.exp(-dt * 4), to = STANDS_BACK[u.what] ?? STANDS_BACK[S.WAIT]!;
-        view.yaw += (facing - view.yaw) * ease; view.up += (to.up - view.up) * ease; view.back += (to.back - view.back) * ease;
+        view.yaw += (facing - view.yaw) * ease; view.pitch += (tilt - view.pitch) * ease; view.up += (to.up - view.up) * ease; view.back += (to.back - view.back) * ease;
       }
       near += ((on ? 1 : 0) - near) * (still() ? 1 : 1 - Math.exp(-dt * 9));
       if (near < 0.01) near = 0;

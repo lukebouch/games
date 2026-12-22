@@ -1,5 +1,6 @@
 // What stands on the island that land.mjs draws, place by place. Each is a piece of a level, and the land is levelled under it unless `pad` is false.
-// `on` lets it stand on a road or a walk, `wet` in water, and `deck` puts its foot that high above the sea instead of on the ground.
+// `on` lets it stand on a road or a walk, `wet` in water, and `deck` puts its foot that high above the sea instead of on the ground. `at` is how high the ground is to be, and `crag` says it is only cut into the crags there. `cave` puts it on the floor of the cave there.
+// `room` is ground to keep clear round it without levelling it, as `pad` does with it, and `to` is where a ride goes: an x, a z, and how high the floor is there unless it is the ground.
 const site = (piece, x, z, turn = 0, set, more) => ({ piece, x, z, turn, ...(set ? { set } : {}), ...more });
 const door = (at = 0, w = 1.7, h = 2.3) => [at, w, 0, h], win = (at = 0, w = 1.5) => [at, w, 1.1, 2.2];
 
@@ -10,6 +11,13 @@ const COMET = [
 const AT = [160, 212];
 export const COASTER = COMET.map(([x, y, z]) => [x - AT[0], y, z - AT[1]]);
 
+const room = (w, d, turn = 0) => turn % 2 ? [-d / 2, -w / 2, d / 2, w / 2] : [-w / 2, -d / 2, w / 2, d / 2];
+/** A zip line from the top of a tower `h` high to a mat somewhere lower, both facing the way it goes. A `floor` is for one that ends on something built. */
+const zip = (x, z, turn, h, [X, Z, floor], more) => [site('zip-tower', x, z, turn, { h }, { pad: room(5, 5), to: [X, Z, floor], ...more }), ...(floor === undefined ? [site('zip-landing', X, Z, turn, undefined, { pad: room(4, 6, turn) })] : [])];
+/** A dock `l` long, by the point on the shore it runs out from. */
+const dock = (x, z, turn, l, boats, deck = 0) => site('boat-dock', x + [0, -1, 0, 1][turn] * l / 2, z + [1, 0, -1, 0][turn] * l / 2, turn, { l, boats }, { pad: false, wet: true, on: true, deck, room: room(10, l, turn) });
+const stand = (x, z, turn, c, n = 2) => site('golf-cart-stand', x, z, turn, { c, n }, { pad: room(8, 6, turn) }), shed = (x, z, turn, c) => site('buggy-shed', x, z, turn, { c }, { pad: room(9, 8, turn) });
+const palm = (x, z, h) => site('coconut-palm', x, z, 0, { h }), ramp = (x, z, turn, w, h) => site('stunt-ramp', x, z, turn, { w, h }, { pad: room(w, h * 2, turn) });
 /** A log building with its sign, and what stands in the lake. */
 const park = (sign, x, z, turn, set, more) => site('park-house', x, z, turn, { ...(sign === 'none' ? {} : { sign }), ...set }, more), WET = { pad: false, wet: true };
 
@@ -31,8 +39,8 @@ export const SITES = [
   ...[[134, 224, 2, 0], [150, 227, 2, 3], [246, 160, 3, 1]].map(([x, z, t, seed], i) => site('beach-huts', x, z, t, { n: i > 2 ? 3 : 5, seed }, { on: true })),
   ...[[176, 229, 2], [214, 210, 2], [246, 180, 3]].map(([x, z, t]) => site('lifeguard-tower', x, z, t, undefined, { on: true })),
   ...[[124, 231], [131.5, 231.5], [141, 233], [160, 231], [168, 226], [184, 224], [192, 221], [200, 216], [221, 202], [236, 187], [246, 173], [255, 158], [110, 222]].map(([x, z], i) => site('beach-umbrella', x, z, i % 4, i % 3 ? { c: ['#1f9e9a', '#ffc53d', '#4a8fe0'][i % 4 % 3] } : undefined, { on: true })),
-  site('boat', 118, 228, 1, { l: 8 }), site('boat', 228, 194, 0, { l: 7, c: '#ffcf3f' }), site('boat', 104, 226, 0, { l: 7, c: '#2f7de0' }), site('food-cart', 150, 158, 0, undefined, { on: true }), site('food-cart', 206, 174, 2, { c: '#ffc53d' }, { on: true }),
-  ...[[136, 176, 1], [146, 181, 1], [172, 160, 1], [165, 137.6, 0], [212, 133.5, 0], [251, 112, 1], [156, 180, 0], [168, 186, 0], [116, 146, 1], [132, 146, 1], [250, 128, 1], [218, 128, 0], [122, 117, 0], [104, 124, 1]].map(([x, z, t], i) => site('midway-planter', x, z, t, { w: 4 + i % 3, c: ['#e2483d', '#1f9e9a', '#f58fa6', '#7663e6'][i % 4] }, { on: true })),
+  site('boat', 118, 228, 1, { l: 8 }), site('boat', 228, 194, 0, { l: 7, c: '#ffcf3f' }), site('boat', 109, 229, 1, { l: 7, c: '#2f7de0' }), site('food-cart', 150, 158, 0, undefined, { on: true }), site('food-cart', 206, 174, 2, { c: '#ffc53d' }, { on: true }),
+  ...[[136, 176, 1], [146, 181, 1], [172, 160, 1], [162, 137.6, 0], [212, 133.5, 0], [251, 112, 1], [156, 180, 0], [168, 186, 0], [116, 146, 1], [132, 146, 1], [250, 128, 1], [218, 128, 0], [122, 117, 0], [104, 124, 1]].map(([x, z, t], i) => site('midway-planter', x, z, t, { w: 4 + i % 3, c: ['#e2483d', '#1f9e9a', '#f58fa6', '#7663e6'][i % 4] }, { on: true })),
 
   // ---- Main street
   site('seaside-hall', 61.5, 62, 0, { w: 11, d: 9, c: '#8fb87a', top: '#b5402f', sign: 'STORE', inside: 'shop', storeys: 2, n: [door(3), win(-3.4), win(-0.3)], s: [door(0, 2.4), win(-3.6), win(3.6)], e: [win(1)], west: [win(-2), win(2)] }),
@@ -69,7 +77,7 @@ export const SITES = [
 
   // ---- Thunder Peaks: the great lodge at the snow line, over the fall
   site('great-lodge', -184, -151, 0, undefined, { at: 27 }), park('STORE', -161, -147, 0, { w: 8, d: 6.5, storeys: 2, inside: 'workshop', chimney: 'e', porch: 's', n: [door(-2)], west: [win()], stair: 'w' }),
-  park('CABIN', -131, -140, 0, { inside: 'bunks', porch: 's', chimney: 'n', n: [], e: [door()] }), park('CABIN', -180, -178, 0, { w: 9, d: 7, inside: 'lounge', porch: 's', chimney: 'w', fire: true, n: [door(2)], e: [win()], west: [] }),
+  park('CABIN', -131, -140, 0, { inside: 'bunks', porch: 's', chimney: 'n', n: [], e: [door()] }, { at: 24.5 }), park('CABIN', -180, -178, 0, { w: 9, d: 7, inside: 'lounge', porch: 's', chimney: 'w', fire: true, n: [door(2)], e: [win()], west: [] }),
   site('park-sign', -158, -162.5, 0, { name: 'THUNDER PEAKS' }), site('log-pile', -156, -169), site('snowman', -190, -136, 0, undefined, { pad: false, on: true }), site('sledge', -176, -135, 0, undefined, { pad: false, on: true }),
   // The fire lookout, and the watchman's cabin
   site('park-lookout', -244, -65, 0, { h: 11 }), park('CABIN', -243, -54, 0, { w: 7, d: 6, inside: 'office', n: [door(-1)], e: [door()], west: [win()], s: [win()], chimney: 'none' }), site('log-pile', -248, -73, 0), site('park-sign', -232, -52, 0, { name: 'FIRE LOOKOUT' }, { on: true }),
@@ -139,4 +147,42 @@ export const SITES = [
   ...[[-184, 232, 'grazing'], [-160, 236, 'grazing'], [-157, 218, 'lying'], [-188, 238, 'lamb'], [26, 238, 'grazing'], [30, 230, 'lying'], [90, 142, 'grazing']].map(([x, z, look], i) => site('sheep', x, z, i % 4, { look }, { pad: false, on: true })), ...[[214, -40, 'grazing'], [248, -52, 'standing'], [-30, -46, 'grazing']].map(([x, z, pose], i) => site('cow', x, z, i, { pose, coat: i ? 'brown' : 'grey' }, { pad: false, on: true })),
   // The golden duck's ducklings got a long way from home. Nobody has found them all.
   ...[[36, 192, 'plain'], [22, -214, 'helmet'], [-28, 214, 'miner'], [-277, -142, 'crown'], [-149, -205, 'sailor'], [-198, 226, 'garland'], [60, 86.5, 'baker'], [14, -166, 'plain']].map(([x, z, look], i) => site('duckling', x, z, i % 4, { look }, { pad: false, on: true })),
+
+  // ---- Boats, so that there is one near wherever anybody comes down to the shore, and pedalos on the lake
+  dock(95, 44, 3, 24, 'mixed'), dock(152, -92, 0, 24, 'speedboat'), dock(256, 13, 1, 16, 'mixed'), dock(-139, -232, 2, 16, 'sub'), dock(-215, 175, 2, 24, 'mixed'), dock(110, -184, 2, 16, 'jetskis'), dock(-60, 212, 0, 20, 'jetskis'), dock(206, 121, 2, 20, 'pedalos'), dock(-120, 24, 2, 16, 'pedalos', 10),
+  // Golf carts where people land, each beside a road one can climb, and buggies where it is rough or sandy
+  stand(5, -62, 0, 'green'), stand(100, 135, 2, 'red', 3), stand(283, -9, 1, 'blue'), stand(-72, 38, 2, 'green'), stand(-14, 46, 0, 'blue'), stand(167, -128, 0, 'red'),
+  shed(68, 150, 0, 'red'), shed(-18, 187, 0, 'blue'), shed(98, 225, 0, 'green'), shed(-221, 190, 3, 'red'), shed(20, -139, 3, 'green'),
+  ramp(14, 208.5, 1, 5, 2), ramp(-30, 136, 1, 5, 2), ramp(-222, 208, 0, 5, 1.5), ramp(-151, 197, 3, 5, 2), site('stunt-ramp', 262, 140, 1, { w: 6, h: 3 }, { pad: room(6, 6, 1), on: true }),
+  // One for a jet ski, over the blue hole, and one across the shallows behind Stilt Town
+  site('stunt-ramp', 266, -231, 1, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8, 1) }), site('stunt-ramp', -124, 226, 2, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8) }),
+  site('balloon-field', 36, -36, 0, undefined, { pad: room(14, 14) }), site('balloon-field', -160, 176, 0, undefined, { pad: room(14, 14) }),
+
+  // ---- Zip lines, from every high place down to somewhere worth going
+  ...zip(-211, -166, 0, 6, [-96, -11], { at: 61, crag: true }), ...zip(-94, -177, 0, 8, [-82, -68], { at: 48, crag: true }), ...zip(-105, -85, 3, 11.5, [10, 16], { at: 40, crag: true }), ...zip(-232, -67, 3, 11, [-168, -4]), ...zip(268, 13.5, 0, 16, [244, 94]), ...zip(-238, 53, 0, 14, [-283, 157]), ...zip(12, 229, 3, 6, [108, 216]), ...zip(50, -202, 3, 12, [105, -247]), ...zip(-265, -160, 2, 14, [-297, -233]), ...zip(-58, 97, 1, 8, [-100, 137]),
+  // The cable car, from the lake over the tall fall to the pass, and on over the lodge's roof to the top
+  site('cable-station', -153, -44, 0, { h: 3 }, { pad: room(10, 10), to: [-145, -144] }), site('cable-station', -145, -144, 0, { h: 3 }, { pad: room(10, 10), to: [-213, -152] }), site('cable-station', -213, -151, 1, { h: 0.5 }, { pad: room(10, 10), at: 57, crag: true, to: [-145, -144] }),
+  // Cannons, three at the park and one on the castaway's islet for getting home
+  site('circus-cannon', 135, 184, 1, undefined, { pad: room(5, 7, 1), to: [26, 173] }), site('circus-cannon', 199, 175, 2, undefined, { pad: room(5, 7, 2), to: [287, -26] }), site('circus-cannon', 217, 160, 1, undefined, { pad: room(5, 7, 1), to: [-14, -12] }), site('circus-cannon', 126, -254, 0, undefined, { pad: room(5, 7), to: [94, -147] }),
+  // What throws people up again
+  ...[[-83, -236, 9], [-65, -233, 11], [-79, -247, 9], [-98, -234, 14], [90, -148, 12]].map(([x, z, up], i) => site('bounce-mushroom', x, z, 0, { up, seed: 3 + i * 7 }, { pad: room(5, 5) })), site('launch-geyser', -96, 65, 0, { up: 50 }, { pad: room(6, 6) }),
+
+  // ---- The islets. One where X marks the spot,
+  site('treasure-heap', -297, -248, 0, { r: 2, seed: 4 }), site('barrel-store', -306, -242), palm(-307, -237, 7), palm(-291, -248, 6), palm(-305, -251, 5.5), palm(-290.5, -239, 7.5),
+  // one where somebody waited for a ship,
+  site('castaway-camp', 111, -257, 0, { seed: 2 }, { pad: room(12, 10) }), palm(101, -259, 6.5), palm(120, -262, 7), palm(115, -246, 5.5), palm(131, -260, 6), palm(100.5, -252, 7.5),
+  // one with a shrine between grey stones that looks out to the open sea,
+  site('hidden-shrine', -299, 113, 1, { look: 'jungle' }, { pad: room(9, 9) }),
+  // a bar of sand with a boat left high and dry, and a snowman who came for the sun,
+  site('boat', 300.5, 148, 0, { l: 8, c: '#2f7de0' }), site('beach-umbrella', 301.5, 155, 0, { c: '#ffc53d' }), site('snowman', 299, 156, 1), site('camp-cooler', 298, 158, 1),
+  // and one with a single palm.
+  palm(206, 263.5, 8), site('fishing-spot', 203, 267, 0, undefined, { pad: false, wet: true, on: true }),
+
+  // ---- Small things for whoever goes and looks
+  site('rocking-chair', -97, -182, 1, undefined, { pad: [-1.5, -1.5, 1.5, 1.5], crag: true }), site('alphorn', -109, -101, 2, undefined, { pad: [-2.5, -1.5, 2.5, 1.5] }), site('summit-cross', -121, -101), site('crystal-outcrop', -170, 66),
+  ...[['bedroll', -152, -146, 1], ['lantern', -150.3, -147, 0], ['bookshelf', -147, -153, 0], ['table', 6, 227, 0], ['lantern', 6, 228.6, 0]].map(([piece, x, z, t]) => site(piece, x, z, t, undefined, { cave: true, pad: false, on: true })),
+  site('sheep', -122, 209, 0, { look: 'lying' }, { pad: false, on: true, wet: true, deck: 1.4 }),
 ];
+
+/** Something to drive that waits by itself, where no dock is: what, an x, a z and the way it points in quarter turns. */
+export const LOOSE = [['jetski', -283, -243, 1], ['speedboat', -300, -224, 0], ['jetski', 309, 156, 1], ['jetski', 268.5, 240, 1], ['speedboat', 284, 256, 1], ['jetski', 121, -238, 0], ['jetski', 198, 262, 2]];

@@ -6,7 +6,7 @@ const SEA = -0.6;
 /** Land to swim or drive to, each with one thing on it that is worth the trip: its middle, half its size each way, how rocky it is and how much it rises in the middle. */
 export const ISLETS = [
   { name: 'Treasure island', x: -299, z: -241, a: 13, b: 14, r: 0.1, up: 1.5 },
-  { name: 'Castaway', x: 116, z: -254, a: 15, b: 12, r: 0.1, up: 0.8 },
+  { name: 'Castaway', x: 116, z: -254, a: 20, b: 13.5, r: 0.1, up: 0.8 },
   { name: 'Shrine rock', x: -298, z: 113, a: 14, b: 13, r: 0.2, up: 1 },
   { name: 'Sandbar', x: 300, z: 150, a: 6.5, b: 13, r: 0, up: 0 },
   { name: 'Lone palm', x: 206, z: 264, a: 5, b: 4.6, r: 0, up: 0.4 },
@@ -22,6 +22,8 @@ const CITY = { x: 174, z: 26, a: 40, b: 60, y: -13 }, STREETS = [[[174, 10], [17
 const ABYSS = -22, TRENCH = curve([[197, -60, 4], [205, -42, 6], [212, -20, 6.5], [215, 4, 6], [222, 24, 7], [236, 40, 6], [256, 55, 6.5], [280, 66, 8], [304, 74, 6], [318, 78, 4]]);
 /** The round hole in the shelf at the island's northeast corner. */
 export const HOLE = { x: 284, z: -231, r: 13, shelf: 31, y: ABYSS };
+/** Street lamps, still lit, from the bar by the wreck down to the lab. */
+const LAMPS = [[-256, 203], [-259, 211], [-263, 218], [-268, 225], [-263, 232]];
 export const SUNK = [
   // ---- The Sunken City, in the middle of the bay, where the pier's cafe looks down on it
   sunk('drowned-temple', 174, -8, 0, undefined, 26, 34, CITY.y), ruins(156, 27, 12, 3, CITY.y), ruins(191, 27, 11, 8, CITY.y), ruins(158, 54, 11, 21, CITY.y), ruins(191, 54, 11, 34, CITY.y), ruins(148, -4, 9, 47, CITY.y), ruins(174, -46, 9, 55, CITY.y),
@@ -30,28 +32,30 @@ export const SUNK = [
   sunk('sunken-galleon', 135, 4, 1, undefined, 10, 34, -9.5, 4), coral(118, -20, 9, 'bright', 1), coral(119, 24, 8, 'bright', 14), coral(122, 70, 10, 'bright', 5), clam(127, -34, 1, 3), clam(130, 52, 2, 9),
   // The submarine, on the edge of the deep, and what is down there: arches over the way, and warm vents to breathe at
   sunk('sunken-submarine', 200, -14, 1, undefined, 7, 32, -14, 2),
-  vents(203, -46, 0, 11), vents(211, -25, 0, 12), vents(215, -4, 1, 13), vents(218, 15, 0, 14), vents(229, 33, 0, 15), vents(247, 49, 0, 16), vents(269, 61, 0, 17), vents(291, 70, 0, 18), arch(213, -13, 0, 13, 9, 4), arch(236, 40, 1, 14, 9, 7), clam(222, 25, 0, 22), clam(281, 67, 1, 26),
+  vents(203, -46, 0, 11), vents(211, -25, 0, 12), vents(215, -4, 1, 13), vents(218, 15, 0, 14), vents(229, 33, 0, 15), vents(247, 49, 0, 16), vents(269, 61, 0, 17), vents(291, 70, 0, 18), vents(310, 77, 0, 20), arch(213, -13, 0, 13, 9, 4), arch(236, 40, 1, 14, 9, 7), clam(222, 25, 0, 22), clam(281, 67, 1, 26),
   // Sea mounts with gardens on them, up in the light
   coral(146, -62, 9, 'bright', 27), coral(147, 82, 8, 'pale', 31), coral(208, 92, 9, 'bright', 33), coral(236, -16, 7, 'pale', 36), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 7, 12), clam(160, 100, 0, 41),
   // ---- The west cove: the kelp, with an air vent in a glade of it
   kelp(-236, 114, 34, 26, 10, 3), kelp(-268, 121, 20, 30, 6, 11), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 103, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-198, 146, 7, 'bright', 45), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
   // ---- The northeast corner: the blue hole, a bomber off the guns that were meant for it, and coral round the rim
-  vents(HOLE.x + 5, HOLE.z + 4, 0, 23), coral(262, -217, 7, 'bright', 51), coral(303, -249, 8, 'bright', 53), coral(300, -211, 7, 'pale', 57), clam(271, -249, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
+  vents(HOLE.x + 5, HOLE.z + 4, 0, 23), vents(HOLE.x - 5.5, HOLE.z - 6, 2, 25), coral(262, -217, 7, 'bright', 51), coral(303, -249, 8, 'bright', 53), coral(300, -211, 7, 'pale', 57), clam(271, -249, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
   // ---- The southeast corner, under the rig
-  vents(302, 252, 0, 31), vents(264, 226, 0, 32), sunk('freight', 276, 256, 0, undefined, 8, 4), sunk('freight', 296, 222, 1, undefined, 4, 8), coral(250, 250, 8, 'deep', 63), clam(268, 262, 1, 64),
-  // ---- The southwest corner, a long way from anywhere: the lab, and the cable that leads to it
-  sunk('sea-lab', -287, 241, 0, undefined, 36, 30, -18.5, 6), ...[[-262, 210], [-268, 216], [-274, 222]].map(([x, z], i) => sunk('pipe', x, z, i % 2, { l: 6, c: '#e8dfc8' }, 6, 6, undefined, 1)), vents(-258, 236, 0, 37), coral(-251, 262, 8, 'pale', 67), clam(-262, 258, 3, 68),
+  { ...sunk('sea-rig', 284, 240, 0, undefined, 30, 26, -15.5, 6), deck: 8.4 }, vents(302, 252, 0, 31), vents(264, 226, 0, 32), vents(284, 238, 0, 34), sunk('freight', 276, 256, 0, undefined, 8, 4), sunk('freight', 296, 222, 1, undefined, 4, 8), coral(250, 250, 8, 'deep', 63), clam(268, 262, 1, 64),
+  // ---- The southwest corner, a long way from anywhere: the lab, and a street of lamps that leads to it off the end of the bar
+  sunk('sea-lab', -287, 241, 0, undefined, 36, 30, -18.5, 6), ...LAMPS.map(([x, z]) => sunk('street-lamp', x, z, 0, undefined, 2, 2, undefined, 1)), sunk('bench', -260.5, 207, 1, undefined, 2, 3, undefined, 1), vents(-258, 236, 0, 37), vents(-291, 263, 1, 38), coral(-251, 262, 8, 'pale', 67), clam(-262, 258, 3, 68),
   // ---- Elsewhere round the coast
   sunk('whale-fall', 301, 106, 1, { l: 24 }, 8, 26, undefined, 4), coral(284, 122, 7, 'bright', 71), clam(288, 188, 0, 72), arch(298, 196, 0, 14, 8, 73),
   coral(66, 266, 8, 'bright', 74), kelp(12, 268, 26, 16, 4, 75), clam(38, 270, 1, 76), arch(-58, 264, 0, 14, 7, 77), coral(-128, 268, 9, 'bright', 78), kelp(-172, 268, 30, 16, 4, 79), clam(-196, 270, 2, 80),
   coral(-14, -254, 9, 'bright', 81), arch(-18, -236, 0, 12, 6, 82), clam(8, -260, 1, 83), coral(140, -222, 8, 'deep', 84), kelp(84, -226, 18, 20, 6, 85), clam(60, -262, 0, 86), arch(-126, -262, 0, 14, 8, 87), coral(-160, -262, 9, 'bright', 88), clam(-302, -204, 1, 89), coral(-300, -170, 8, 'pale', 90), clam(-310, -110, 0, 91), kelp(-306, 52, 18, 26, 8, 92), clam(-306, -36, 1, 93), vents(-190, -272, 0, 94), coral(306, -20, 7, 'bright', 95), clam(308, -140, 1, 96), vents(248, -188, 0, 97),
 ];
+/** Things nobody would think to find down there, each somewhere of its own. */
+SUNK.push(sunk('feast-table', 251, 14, 1, { l: 3 }, 4, 6, undefined, 3), sunk('lantern', 251, 17, 0, undefined, 2, 2, undefined, 1), sunk('station-wagon', 243, 5, 1, { c: '#e8c25a' }, 5, 4, undefined, 2), sunk('phone-box', 254, 51, 2, undefined, 3, 3, undefined, 2), sunk('piano', HOLE.x + 2, HOLE.z + 11.3, 2, undefined, 1, 1, -11, 0), sunk('street-lamp', HOLE.x + 4.5, HOLE.z + 10.6, 0, undefined, 1, 1, -11, 0));
 /** Rocks that come up out of the deep: their middle, how far they reach and how high they stand. */
 const MOUNTS = [[146, -34, 13, -4], [148, 74, 12, -4.5], [146, -62, 11, -4], [228, -12, 11, -5], [208, 92, 12, -4], [262, -196, 12, -5], [216, -262, 14, -4], [172, -238, 12, -5], [128, -226, 11, -5.5], [290, 218, 9, -7], [240, 270, 12, -5], [-250, 264, 12, -5], [-222, 98, 9, -5.5], [-176, 104, 9, -5], [304, 178, 11, -4.5], [-306, -76, 11, -4], [-112, 268, 9, -5], [28, -262, 11, -4.5], [306, -64, 10, -4.5], [-306, 226, 9, -8], [262, 80, 7, -3.5]];
 /** Where the sea stays shallow however far out: about Stilt Town, and the bar to the wreck. */
 const SHALLOWS = [[-98, 218, 50], [-266, 178, 34]];
 /** Where boats lie: deep enough to float them, half this far each way round the point. */
-const DREDGED = [[-139, -240, 8, 5, -4], [-56, 236, 6, 5, -2.5], [100, -207, 6, 5, -3]];
+const DREDGED = [[-139, -241, 7, 7, -4], [-60, 228, 7, 6, -2.5]];
 
 /** How the bed lies, given how far each metre is from land (`inland`, below 0 at sea) and how rocky the coast nearest is. */
 export function seaBed(inland, rocky, cellOf) {
@@ -86,7 +90,9 @@ export function seaBed(inland, rocky, cellOf) {
     for (const [a, b, p, q, to] of DREDGED) if (Math.abs(x - a) < p && Math.abs(z - b) < q) y = Math.min(y, to);
     // Whatever is out there, nobody wades off the end of a beach.
     if (rocky[c] < 0.45) y = Math.max(y, SEA - 1.4 - Math.max(0, d - 9) * 0.36);
-    return Math.min(y, SEA - 0.4);
+    y = Math.min(y, SEA - 0.4);
+    // Wet sand, then half a metre at a time, so that anyone can walk in and out again.
+    return rocky[c] < 0.45 && d < 5.4 ? Math.max(y, d < 1.5 ? -0.5 : d < 3.4 ? -1 : -3) : y;
   };
   return { at, flats };
 }

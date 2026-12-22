@@ -15,6 +15,8 @@ const REACH = {
   'Thunder Peaks': [36, 15], 'Granite Valley': [32, 11], 'Giant Grove': [42, 13], 'Mirror Lake': [48, 17], 'Geyser Basin': [36, 10], 'Red Canyon': [52, 15], 'Boardwalk Park': [70, 22], 'Lighthouse Point': [30, 10],
   'Sea Fort': [24, 13], 'Fern Gorge': [30, 10], 'Maple Mill': [30, 11], 'Lost Temple': [32, 11], 'Smugglers’ Cove': [25, 11], 'Harvest Farm': [22, 11], 'Dry Gulch': [23, 11], 'Stilt Town': [46, 13], 'The Maze': [34, 10],
 };
+/** How far those at sea reach. What lies there is up to the marks land-hoard.mjs put down, for LOOT is all to be walked to. */
+const AT_SEA = { 'Sunken City': 58, 'Deepwater Rig': 26, 'The Blue Hole': 32, 'Kelp Forest': 30 };
 const STOP = { Lodge: 0, 'Fire lookout': [16, 4], 'Ball field': [36, 4], 'Covered bridge': [14, 3], 'Main street': [38, 12], Campground: [26, 4], 'Ranger station': [22, 5], 'Old mine': [26, 6], Wreck: [18, 4],
   Observatory: [13, 4], Aeroplane: [18, 4], Roadside: [38, 8], 'Stones and mast': [22, 4], Chapel: [14, 4], 'Gun battery': [15, 4], 'Mushroom Hollow': [18, 3], Swamp: [14, 3], Saucer: [16, 3], 'Ice cave': [22, 3], 'Fall cave': 0, 'Old workings': [20, 3], 'West wood': [44, 5] };
 /** Tops worth the climb, with nothing over them. */
@@ -23,7 +25,9 @@ const TOPS = [[-116, -98], [-221, -163], [-96, -180], [6, 226]];
 const start = (() => { for (let r = 0; r < 40; r += 0.5) for (let a = 0; a < 6.28; a += 0.4) { const x = 186 + r * Math.cos(a), z = 172 + r * Math.sin(a), q = nodeAt(n, x, groundAt(w, x, z), z); if (q >= 0 && !n.off[q] && !n.low[q]) return q; } throw new Error('Nowhere to start'); })();
 const to = flood(n, [start]), from = flood(n, [start], { back: true }), { start: first, ids } = w.grid;
 const roof = (x, y, z) => { const c = Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2); for (let i = first[c]; i < first[c + 1]; i++) { const b = w.boxes[ids[i]]; if (!b.breeze && !b.hide && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y0 > y + 1.9 && b.y0 < y + 5 && b.x1 - b.x0 > 1.5 && b.z1 - b.z0 > 1.5) return true; } return false; };
-const clear = (x, y, z) => !overlaps(w, x - 0.62, y + 0.05, z - 0.62, x + 0.62, y + 1.8, z + 0.62) && fits(w, x, y + 0.01, z) && [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].every(([a, b]) => { const q = nodeAt(n, x + a, y, z + b, 0.3); return q >= 0 && Math.abs(n.y[q] - y) < 0.06; }) && waterAt(w, x, y - 0.5, z) === undefined;
+/** Not in the way of what is there already: a chest, a boat, the end of a ride. */
+const apart = (x, y, z) => w.marks.every(m => m.kind === 'secret' || Math.hypot(m.x - x, (m.y - y) * 0.5, m.z - z) > (m.kind === 'chest' ? 3 : 2.5) && (!m.to || Math.hypot(m.to[0] - x, m.to[2] - z) > 3));
+const clear = (x, y, z) => apart(x, y, z) && !overlaps(w, x - 0.62, y + 0.05, z - 0.62, x + 0.62, y + 1.8, z + 0.62) && fits(w, x, y + 0.01, z) && [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].every(([a, b]) => { const q = nodeAt(n, x + a, y, z + b, 0.3); return q >= 0 && Math.abs(n.y[q] - y) < 0.06; }) && waterAt(w, x, y - 0.5, z) === undefined;
 const cand = [], open = [];
 for (let i = 0; i < n.x.length; i++) {
   if (!to[i] || !from[i] || n.low[i] || n.off[i] || n.wet[i]) continue;
@@ -31,7 +35,7 @@ for (let i = 0; i < n.x.length; i++) {
   if (up || under) { if (clear(x, y, z)) cand.push({ x, y, z, up, under }); } else if (TOPS.some(([a, b]) => Math.hypot(a - x, b - z) < 4) || places.some(p => Math.hypot(p.x - x, p.z - z) < 14)) { if (clear(x, y, z)) open.push({ x, y, z, up, under }); }
 }
 // The middle of a place is somewhere to stand, for people start there too.
-const PLACES = places.map(p => { const at = open.filter(c => Math.abs(c.y - lieAt(w, c.x, c.z)) < 0.05 && Math.abs(c.y - land(c.x, c.z)) < 0.05 && !TOPS.some(([a, b]) => Math.hypot(a - c.x, b - c.z) < 4)).reduce((a, b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a); return { name: p.name, x: at.x, z: at.z, r: REACH[p.name][0], n: REACH[p.name][1] }; });
+const PLACES = places.filter(p => !p.sea).map(p => { const at = open.filter(c => Math.abs(c.y - lieAt(w, c.x, c.z)) < 0.05 && Math.abs(c.y - land(c.x, c.z)) < 0.05 && !TOPS.some(([a, b]) => Math.hypot(a - c.x, b - c.z) < 4)).reduce((a, b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a); return { name: p.name, x: at.x, z: at.z, r: REACH[p.name][0], n: REACH[p.name][1] }; });
 /** As far from one another as they will go, a floor apart counting for more than its height, and rather under a roof. */
 const spread = (list, m, gap, got = [], had = got.length) => { while (got.length - had < m) { let best = null, far = -1; for (const c of list) { let d = 60; for (const g of got) d = Math.min(d, Math.hypot(c.x - g.x, (c.y - g.y) * 1.6, c.z - g.z)); if (c.under) d *= 1.25; if (d > far) { far = d; best = c; } } if (!best || got.length > had && far < gap) break; got.push(best); } return got.slice(had); };
 const tops = TOPS.map(([a, b]) => open.filter(c => Math.hypot(a - c.x, b - c.z) < 4).sort((p, q) => q.y - p.y)[0]).filter(Boolean);
@@ -42,11 +46,16 @@ for (const s of stops) { const [r, m] = STOP[s.name] || []; if (!m) continue; co
 const all = LOOT.flatMap(l => l[1]), f = v => String(Math.round(v * 100) / 100); console.log(say.join('\n')); console.log({ loot: all.length, atPlaces: +(all.filter(c => PLACES.some(p => within(p, p.r)(c))).length / all.length).toFixed(2), under: all.filter(c => c.under).length, up: all.filter(c => c.up).length });
 const rows = LOOT.map(([name, g]) => `  // ${name}\n` + Array.from({ length: Math.ceil(g.length / 6) }, (_, i) => '  ' + g.slice(i * 6, i * 6 + 6).map(c => `[${f(c.x)}, ${f(c.y)}, ${f(c.z)}]`).join(', ') + ',').join('\n')).join('\n');
 writeFileSync(new URL('places.ts', dir), `// Where things are on the island, in metres: the places named on the map, and the spots where something to pick up can lie.
-export const PLACES: readonly { name: string; x: number; z: number; r: number }[] = [
-${PLACES.map(p => `  { name: '${p.name.replaceAll("'", "\\'")}', x: ${f(p.x)}, z: ${f(p.z)}, r: ${p.r} },`).join('\n')}
+export const PLACES: readonly { name: string; x: number; z: number; r: number; /** Out at sea, with nowhere to walk to. */ sea?: true }[] = [
+${[...PLACES, ...places.filter(p => p.sea).map(p => ({ ...p, r: AT_SEA[p.name] }))].map(p => `  { name: '${p.name.replaceAll("'", "\\'")}', x: ${f(p.x)}, z: ${f(p.z)}, r: ${p.r}${p.sea ? ', sea: true' : ''} },`).join('\n')}
 ];
+/** Those to walk to and from. */
+export const ASHORE = PLACES.filter(p => !p.sea);
 /** Feet, \`y\` metres up, on a floor with room to stand that can be walked to from every place and away again. Worked out from levels/island.json, so do it again after moving anything. */
 export const LOOT: readonly (readonly [x: number, y: number, z: number])[] = [
 ${rows}
+];
+/** Level ground under open sky, 5 m across, that can be walked to and away from: where a supply drop can land. Written by scripts/splashdown-island/clearings.ts, so run it again after moving anything. */
+export const CLEARINGS: readonly (readonly [x: number, y: number, z: number])[] = [
 ];
 `);

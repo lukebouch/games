@@ -9,7 +9,7 @@ import { push } from '../wave/swept.ts';
 import { LASTS, snowAt, type Slip, type Snow } from './slide.ts';
 
 export type { Slip };
-/** Taken along by it for `t` ticks so far, or stuck where it set, `-1`, and then how high they have worked their feet, and how many ticks ago they last kicked. */
+/** Taken along by it for `t` ticks so far, or stuck where it set, `-1`, and then how high they have worked their feet, and how many ticks ago they last kicked, or have been over it rather than in it. */
 export type Snowed = { t: number; y: number; since: number };
 
 /** How deep it has to be, in metres, and how fast, in metres a second, to take someone off their feet. */
@@ -22,6 +22,8 @@ const GRIPS = 7, STRUGGLE = 2.4;
 const SETS = 1, SHALLOW = 0.4;
 /** How far up each kick gets them, in metres, and ticks between two while the button is held. */
 const KICK = 0.26, AGAIN = G.ticks(0.3);
+/** Ticks they fly on with it when it drops away under them, over a step, before it has let go of them for good. */
+const HOLDS = 14;
 /** How much of their pace wading through what still moves costs them. */
 const SLOWS = 0.55;
 /** Deeper in it than this, in metres, they can't lift a gun. */
@@ -71,9 +73,16 @@ export const snowed: Way = (w, b, m, k) => {
   }
   const t = b.snow!.t;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
-  if (!s || v < SETS || s.y - b.y < 0.15) {
+  const out = !s || s.y - b.y < 0.15;
+  if (out || v < SETS) {
     // It has run out, or run on without them, or sets round them.
-    if (s && s.y - b.y > SHALLOW && v < SETS && t > 10) { b.snow = { t: -1, y: b.y, since: 0 }; b.vx = b.vy = b.vz = 0; b.ground = true; return digs(w, b, m, { ...k, b: k.b & ~K.JUMP }, b.snow); }
+    if (out && !b.ground && b.snow!.since < HOLDS) {
+      b.vy = Math.max(-16, b.vy - G.GRAVITY * TICK);
+      P.carried(under(w), b);
+      b.snow = { t: t + 1, y: b.y, since: b.snow!.since + 1 };
+      return false;
+    }
+    if (!out && s.y - b.y > SHALLOW && t > 10) { b.snow = { t: -1, y: b.y, since: 0 }; b.vx = b.vy = b.vz = 0; b.ground = true; return digs(w, b, m, { ...k, b: k.b & ~K.JUMP }, b.snow); }
     delete b.snow; return null;
   }
   const sin = Math.sin(k.yaw), cos = Math.cos(k.yaw), l = Math.max(1, Math.sqrt(k.side * k.side + k.fwd * k.fwd)), dx = (cos * k.side - sin * k.fwd) / l, dz = (-sin * k.side - cos * k.fwd) / l, e = 1 - 1 / (1 + GRIPS * TICK);

@@ -5,9 +5,9 @@ import { hash } from '../../paintball/kit.ts';
 import { lit } from '../../paintball/shading.ts';
 import { CLOUD, leanAt, type Foot } from './wind.ts';
 
-const MOST = 520;
+const MOST = 900;
 /** From the darkest of it to the lightest. */
-const GREYS = ['#6f737c', '#848893', '#9a9ea8', '#b3b6be', '#cdd0d6', '#e6e8ec'], WHITES = ['#b9c6d6', '#cfdae6', '#e0e8f0', '#eef3f8', '#f8fbfd', '#ffffff'];
+const GREYS = ['#6f737c', '#848893', '#9a9ea8', '#b3b6be', '#cdd0d6', '#e6e8ec'], WHITES = ['#dbe4ef', '#e4ebf3', '#ecf1f7', '#f3f7fa', '#fafcfd', '#ffffff'];
 
 export class Puffs {
   private readonly stuff = lit(new MeshLambertMaterial());
@@ -34,7 +34,7 @@ export class Puffs {
     }
     if (foot.force > 0.1) {
       this.boxes.shade = `#${skirt.getHexString()}`;
-      for (let i = 0; i < 70; i++) { const life = s * (0.5 + 0.3 * hash(i, 5, 77)) + hash(i, 6, 77), u = life % 1, r = (5 + 13 * u) * foot.wide, a = i * 2.4 + s * 1.3; this.add(foot.x + Math.cos(a) * r, foot.y + 1 + u * 12, foot.z + Math.sin(a) * r, (1.5 + 2.5 * u) * Math.min(1, (1 - u) * 4) * foot.force, a, 1); }
+      for (let i = 0; i < 180; i++) { const life = s * (0.5 + 0.3 * hash(i, 5, 77)) + hash(i, 6, 77), u = life % 1, r = (4 + 14 * u * (0.6 + 0.8 * hash(i, 7, 77))) * foot.wide, a = i * 2.4 + s * 1.3; this.add(foot.x + Math.cos(a) * r, foot.y + 0.5 + u * u * 13 * (0.4 + hash(i, 8, 77)), foot.z + Math.sin(a) * r, (0.6 + 1.2 * u) * Math.min(1, (1 - u) * 4, u * 6) * foot.force, a, 1); }
       this.boxes.shade = null;
     }
     this.end();

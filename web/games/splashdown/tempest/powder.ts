@@ -15,7 +15,7 @@ const FALLS = 5.2, DRAGS = 0.34, GRIPS = 2.6;
 /** How quickly it boils up, as a share of how fast it goes, and how high it can get, in metres. */
 const BOILS = 0.3, HIGHEST = 27;
 /** Seconds it takes to thin out by two thirds while it still goes, and once it doesn't. */
-const HANGS = 11, SETTLES = 5;
+const HANGS = 11, SETTLES = 3.4;
 /** Seconds after which what it is made of has gone round once, as drawn. */
 const ROUND = 2.6;
 
@@ -81,7 +81,8 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         float folds = clamp((s.y - .34) * 2.1, 0., 1.);
         vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.45 + .55 * folds) + folds * .22, 0., 1.)) * (.7 + .3 * smoothstep(0., .6, s.z));
         col = mix(col, air.xyz, clamp((t - haze.x) / haze.y, 0., 1.) * haze.z);
-        float hides = 1. - exp(-s.x * .62 * pace);
+        // Thinner about their own head, so that whoever is in it still sees what is next to them.
+        float hides = 1. - exp(-s.x * .62 * pace * (.14 + .86 * smoothstep(1., 16., t)));
         sum += col * (hides * left);
         left *= 1. - hides;
       }
@@ -173,13 +174,13 @@ export class Powder implements Veil {
     this.on = this.alive && high > low;
     if (this.on) { numbers.low.value.set(x0 + (i0 - 1) * WIDE, low - 6, z0 + (k0 - 1) * WIDE, 0); numbers.high.value.set(x0 + (i1 + 2) * WIDE, high + 1, z0 + (k1 + 2) * WIDE, 0); }
   }
-  /** In the light there is, seen as far as anyone can see. */
-  show(near: number, far: number) {
-    const n = this.numbers, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
+  /** In the light there is, seen as far as anyone can see. Ultra (`rich`) has a longer way from light to dark, and would have it all white. */
+  show(near: number, far: number, rich: boolean) {
+    const n = this.numbers, deep = rich ? 0.52 : 1, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
     n.clock.value.set(this.time / ROUND % 1, this.time * 0.9 % 4096, ROUND, 0);
     n.sun.value.set(sun.value.x, Math.max(0.35, sun.value.y), sun.value.z, 0);
     n.lit.value.set((cream.value.r + dim * 0.95) / 2, (cream.value.g + dim * 0.97) / 2, (cream.value.b + dim) / 2, 0);
-    n.shade.value.set(shade.value.r * 0.6, shade.value.g * 0.69, shade.value.b * 0.85, 0);
+    n.shade.value.set(shade.value.r * 0.6 * deep, shade.value.g * 0.69 * deep, shade.value.b * 0.85 * deep, 0);
     n.air.value.set(air.value.r, air.value.g, air.value.b, 0);
     n.haze.value.set(near, Math.max(60, far - near) * 1.4, 0.7, 0);
   }
@@ -195,9 +196,11 @@ export class Powder implements Veil {
     puffs.begin();
     for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) {
       const c = k * N + i, m = this.much[c];
-      if (m < 0.06) continue;
-      const seed = i * 7.3 + k * 3.1, a = this.time * 0.8 + seed, size = Math.min(5.5, 1 + this.tall[c] * 0.42) * Math.min(1, m * 3), y = this.bed[c] + this.tall[c] * (0.35 + 0.3 * Math.sin(seed)), x = this.x0 + (i + 0.5 + 0.3 * Math.sin(a)) * WIDE, z = this.z0 + (k + 0.5 + 0.3 * Math.cos(a)) * WIDE;
-      if (sees(x, y, z, size)) puffs.add(x, y, z, size, a * 0.5, 0.5 + 0.5 * Math.sin(seed * 1.7), true);
+      // Two to each patch of it: a big one low down, and a small one over that.
+      if (m > 0.06) for (let j = 0; j < 2; j++) {
+        const seed = i * 7.3 + k * 3.1 + j * 2.2, a = this.time * (0.8 + j * 0.5) + seed, size = Math.min(3.6, 0.8 + this.tall[c] * 0.26) * Math.min(1, m * 3) * (1 - j * 0.4), y = this.bed[c] + this.tall[c] * (0.25 + j * 0.3 + 0.25 * Math.sin(seed)), x = this.x0 + (i + 0.5 + 0.5 * Math.sin(a)) * WIDE, z = this.z0 + (k + 0.5 + 0.5 * Math.cos(a)) * WIDE;
+        if (sees(x, y, z, size)) puffs.add(x, y, z, size, a * 0.5, 0.35 + j * 0.3 + 0.3 * Math.sin(seed * 1.7), true);
+      }
     }
     puffs.end();
   }

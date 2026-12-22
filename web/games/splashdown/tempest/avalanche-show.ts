@@ -92,7 +92,7 @@ export const showAvalanche: Show = stage => {
       const sees = (x: number, y: number, z: number, r: number) => field.inView(x, y, z, r), eye = field.cam.position, fog = field.stage.fog as unknown as { near: number; far: number };
       if (powder) {
         if (t >= CRACK || powder.alive) powder.go(Math.min(dt, 0.1), step < STEPS && t >= CRACK ? a : null);
-        if (field.veils) { powder.show(fog.near, fog.far); if (puffs) puffs.mesh.visible = false; } else {
+        if (field.veils) { powder.show(fog.near, fog.far, field.veils === 'WebGPU'); if (puffs) puffs.mesh.visible = false; } else {
           if (!puffs) field.stage.add((puffs = new Puffs()).mesh);
           puffs.mesh.visible = powder.alive; if (powder.alive) powder.puff(puffs, sees);
         }

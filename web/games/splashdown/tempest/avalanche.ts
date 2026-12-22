@@ -53,6 +53,8 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
   function load(n: number) {
     face = n; start = 0; strain = 0; over = false;
     high.set(w.terrain.h);
+    // A match cut short may have left one by the same number.
+    letGo(w, id);
     const s = slideOf(w, { id, face });
     lay(w, s, s.after(0)!, high);
     host.nature({ high });
@@ -116,7 +118,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
     get face() { return face; },
     /** For trying one out: this face now, or the one that is loaded. */
     crack(n = face) {
-      if (start) { letGo(w, id); id++; } else if (n !== face) letGo(w, id);
+      if (start) { letGo(w, id); id++; }
       if (start || n !== face) load(n);
       claim(w, self); start = host.ticks; ahead.look(STEPS);
     },

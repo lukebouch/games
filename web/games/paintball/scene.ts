@@ -694,7 +694,7 @@ void main() {
     if (this.appliedLevel !== 'Low') { fog.near = this.dayFogNear; fog.far = this.dayFogFar; }
   }
   /** Whether a veil can be drawn as things are. Low has no picture of how far off everything is, and Ultra needs WebGPU for it. */
-  get veils() { return this.canvasUltra() ? this.ultra!.backend === 'WebGPU' : !!this.contactShading; }
+  get veils(): false | 'WebGL' | 'WebGPU' { return this.canvasUltra() ? this.ultra!.backend === 'WebGPU' && 'WebGPU' : !!this.contactShading && 'WebGL'; }
   /** Something in the air with no surface to it (veil.ts), or nothing. */
   veiled(v: Veil | null) {
     if (this.veil?.veil === v || !v && !this.veil) return;

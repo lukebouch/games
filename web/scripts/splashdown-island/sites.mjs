@@ -153,7 +153,7 @@ export const SITES = [
   // Golf carts where people land, each beside a road one can climb, and buggies where it is rough or sandy
   stand(5, -62, 0, 'green'), stand(100, 135, 2, 'red', 3), stand(283, -9, 1, 'blue'), stand(-72, 38, 3, 'green'), stand(-14, 46, 0, 'blue'), stand(167, -128, 0, 'red'),
   shed(68, 150, 0, 'red'), shed(-18, 187, 0, 'blue'), shed(98, 225, 0, 'green'), shed(-221, 190, 3, 'red'), shed(20, -139, 3, 'green'),
-  ramp(14, 208.5, 1, 5, 2), ramp(-30, 136, 1, 5, 2), ramp(-222, 208, 0, 5, 1.5), ramp(-151, 197, 3, 5, 2), site('stunt-ramp', 262, 140, 1, { w: 6, h: 3 }, { pad: room(6, 6, 1), on: true }),
+  ramp(14, 208.5, 1, 5, 2), ramp(-30, 136, 1, 5, 2), ramp(-151, 197, 3, 5, 2), site('stunt-ramp', 262, 140, 1, { w: 6, h: 3 }, { pad: room(6, 6, 1), on: true }),
   // One for a jet ski, over the blue hole, and one across the shallows behind Stilt Town
   site('stunt-ramp', 266, -231, 1, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8, 1) }), site('stunt-ramp', -124, 226, 2, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8) }),
   site('balloon-field', 36, -36, 0, undefined, { pad: room(14, 14) }), site('balloon-field', -160, 176, 0, undefined, { pad: room(14, 14) }),

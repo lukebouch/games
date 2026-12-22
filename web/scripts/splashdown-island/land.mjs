@@ -243,8 +243,8 @@ const press = ([px, pz, a, b, y, skirt, tilt = 0]) => { for (const [c, x, z] of 
 for (const p of PADS) press(p);
 // Where shows are to come: half as uneven as it was, and never by more than two metres either way.
 for (const [a, b] of GREENS) {
-  const lie = []; for (const [c] of cells([a - 12, b - 12, a + 12, b + 12])) lie.push(H[c]); lie.sort((p, q) => p - q); const y = lie[lie.length >> 1], tame = lie.at(-1) - lie[0] < 4;
-  if (!tame) for (const [c, x, z] of cells([a - 20, b - 20, a + 20, b + 20])) { if (inland[c] < 2 || lakeOff[c] < 3) continue; const q = Math.max(0, Math.max(Math.abs(x - a), Math.abs(z - b)) - 12); H[c] = lerp(y + clamp((H[c] - y) * 0.5, -2, 2), H[c], smooth(0, 8, q)); if (!q) steep[c] = red[c] = 0; }
+  const lie = []; for (const [c] of cells([a - 12, b - 12, a + 12, b + 12])) lie.push(H[c]); lie.sort((p, q) => p - q); const y = lie[lie.length >> 1], tame = lie.at(-1) - lie[0] < 4, skirt = Math.max(8, 1.6 * (lie.at(-1) - lie[0]));
+  if (!tame) for (const [c, x, z] of cells([a - 12 - skirt, b - 12 - skirt, a + 12 + skirt, b + 12 + skirt])) { if (inland[c] < 2 || lakeOff[c] < 3) continue; const q = Math.max(0, Math.max(Math.abs(x - a), Math.abs(z - b)) - 12); H[c] = lerp(y + clamp((H[c] - y) * 0.5, -2, 2), H[c], smooth(0, skirt, q)); if (!q) steep[c] = red[c] = 0; }
 }
 // What stands up among the crags is only cut into them, once they are there.
 for (const s of SITES) if (s.flat && !s.crag) { const [a, b, c, d] = s.foot, lie = []; for (const [n] of cells(s.foot)) lie.push(H[n]); lie.sort((p, q) => p - q); const pad = [(a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, Math.round(lie[lie.length >> 1] * 2) / 2, 7]; press(pad); PADS.push(pad); }
@@ -511,7 +511,7 @@ for (const [c, x, z] of cells()) {
   // and the springs on their own white stone, in rings of colour.
   const hot = Math.min(...SPRINGS.map(([a, b, p]) => (Math.hypot(x - a, z - b) + 1.2 * fbm(x, z, 5, 161)) / p)), pale = Math.hypot((x + 98) / 1.35, z - 57) + 9 * ragged;
   if (!t && lakeOff[c] > 4 && !flow[c] && !red[c]) { if (hot < 0.52) k = id.blue; else if (hot < 0.66) k = id.ring4; else if (hot < 0.8) k = id.ring3; else if (hot < 0.93) k = id.ring2; else if (hot < 1.06) k = id.ring1; else if (pale < 22) k = id.sinter; }
-  if (onGreen(x, z, 1) && !t && Number.isNaN(wet[c]) && !OPEN.has(k)) k = D2 > 0.26 ? id.straw : id.meadow;
+  if (onGreen(x, z, 4) && !t && Number.isNaN(wet[c]) && !OPEN.has(k)) k = D2 > 0.26 ? id.straw : id.meadow;
   cover[c] = k;
 }
 // Where X marks the spot.
@@ -590,7 +590,7 @@ const CAVES = [
   // The old workings, from the back of the mine under the mesa to the hidden pool.
   { look: 'mine', seed: 5, keys: [[-14, null, 230, 4, 3], [-7, 14, 232, 4, 3], [5, 12, 226, 9, 5], [18, 10.5, 216, 3.6, 3.2], [28, 9.5, 208, 3.6, 3.2], [34, 9.5, 199, 3.4, 3.2], [36, null, 190, 3.4, 3.5]] },
   // From the gorge up to the ring of stones, behind ivy.
-  { look: 'rock', seed: 17, vines: 2, keys: [[76, null, -150, 3, 3], [84, 5.5, -152, 3.2, 3.2], [92, 8, -152, 6, 3.6], [99, 11, -157, 3, 2.6], [107, null, -158, 3, 2.5]] },
+  { look: 'rock', seed: 17, vines: 2, keys: [[76, null, -150, 3, 3], [84, 5.5, -152, 3.2, 3.2], [92, 8.4, -152, 6, 3.6], [99, 11.6, -157, 3, 2.6], [107, null, -158, 3, 2.5]] },
 ];
 /** One to swim: from the bay right through the headland under the lighthouse road to the sea on the other side, with a hall in the middle to come up in. */
 const DIVE = [[238, -6, -16, 5, 4.5], [246, -5.5, -16, 4.5, 4], [255, -4, -17, 4.5, 4], [262, -1.5, -18, 8, 6.5, 1], [270, 0.5, -18, 12, 7, 1], [278, -1.5, -16, 6, 5, 1], [288, -5, -14, 4.5, 4], [298, -6, -13, 5, 4.5], [305, -6.5, -13, 5, 4.5]];
@@ -739,7 +739,7 @@ for (const r of ROADS) if (r.kind === 'dirt' || r.kind === 'trail' || r === ROAD
   if (noise(x / 11, z / 11, 207) < (r.kind === 'road' ? 0.52 : 0.4) || inland[c] < 4 || !Number.isNaN(wet[c]) || Y[c] > 54 || red[c]) continue;
   if (dry[c] > 0.3) { if (rnd() < 0.4) plant('sage', x, z); continue; } const [, , , low] = WOODS[woodsAt(x, z, c)]; plant(drawn(low), x, z);
 }
-for (let i = 0; i < 2400 && (counts.flowers ?? 0) < 34; i++) { const x = rnd(-300, 300), z = rnd(-260, 260), c = cellOf(x, z), y = Y[c] / 2; if (inland[c] > 16 && y > 2.5 && y < 28 && dry[c] < 0.1 && free(x, z, 2.2, 2)) { P('flower-meadow', Math.round(x), Math.round(z), { w: 5, d: 5, seed: i % 30, mix: ['alp', 'arnica', 'gentian'][i % 3] }); stand(x, z, 3); counts.flowers = (counts.flowers ?? 0) + 1; } }
+for (let i = 0; i < 2400 && (counts.flowers ?? 0) < 34; i++) { const x = rnd(-300, 300), z = rnd(-260, 260), c = cellOf(x, z), y = Y[c] / 2; if (inland[c] > 16 && y > 2.5 && y < 28 && dry[c] < 0.1 && !onGreen(x, z, 5) && free(x, z, 2.2, 2)) { P('flower-meadow', Math.round(x), Math.round(z), { w: 5, d: 5, seed: i % 30, mix: ['alp', 'arnica', 'gentian'][i % 3] }); stand(x, z, 3); counts.flowers = (counts.flowers ?? 0) + 1; } }
 for (const f of FALLS) { const bx = Math.round(f.x), bz = Math.round(f.z), g = Y[cellOf(bx + 0.01, bz + 0.01)] / 2; P('waterfall', bx, bz, { h: Math.round((f.hi - f.lo) * 2) / 2, w: f.w }, f.dir === 's' ? 0 : 3, Math.round((f.lo - g) * 100) / 100); }
 // Bridges. The covered one stands where the park road goes over the river to town.
 for (const o of over) {

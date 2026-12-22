@@ -42,7 +42,10 @@ test('someone caught on the beach is rolled along and loses the gun in their han
   assert.ok(rolled > 60 && north < z - 3, 'it carries them inland');
   assert.ok(least > 0 && least < Infinity, 'it costs them breath, and not all of it');
   assert.ok(me.alive); assert.deepEqual(P.bagOf(me.weapon).map(h => h.gun), [G.PISTOL]);
-  go(LASTS); assert.equal(body.tide, undefined); assert.equal(m.view().wave.length, 0);
+  // Wherever the ring closes on, it is not what this is about.
+  for (const s of m.ring!.stages!) Object.assign(s, { x: body.x, z: body.z });
+  go(LASTS);
+  assert.equal(body.tide, undefined); assert.equal(m.view().wave.length, 0);
   assert.ok(m.dropped.some(d => d.kind === 'rifle' && groundAt(m.world, d.p[0], d.p[2]) > -1.2), 'it is left lying where they can wade to it');
 });
 test('no gun fires while the water has them off their feet', () => {
@@ -59,7 +62,8 @@ test('nor can they throw or set down what is in their pocket', () => {
   const { go, m, body, wave, me } = at(150, 235);
   wave.send(NORTH, 1); go(40);
   let tried = 0;
-  for (let i = 0; i < 12 / TICK; i++) {
+  // Not to the last of it, when they are let go and may.
+  for (let i = 0; i < 12 / TICK && tried <= 60; i++) {
     const rolling = (body.tumble?.t ?? -1) >= 1;
     if (rolling) { if (tried & 1) pocket(me, 'duck', 1); else pocket(me, 'grenades', 1); tried++; }
     go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : G.THING) | (rolling ? K.USE : 0) });
@@ -134,7 +138,8 @@ test('it carries off whatever else is set down where it is rough, and leaves wha
   };
   stands(235); stands(215, 10.5); assert.equal(m.view().props.length, PROP * 2);
   wave.send(NORTH, 1); go(30); assert.equal(m.view().props.length, PROP * 2, 'not before it is there');
-  go(14); assert.equal(m.view().props.length, PROP); assert.ok(m.view().props[5] > 9);
+  // Gone with the water, and the other before it is time for that to go by itself.
+  go(12); assert.equal(m.view().props.length, PROP); assert.ok(m.view().props[5] > 9);
 });
 test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, () => {
   const { m, go, wave } = setup({ fill: 3 }), robots = () => m.players.filter(p => p.alive && p.id !== 1);

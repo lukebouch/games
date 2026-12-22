@@ -7,6 +7,7 @@ import { unpack } from '../../games/paintball/pieces/country.ts';
 import { fits } from '../../games/paintball/physics.ts';
 import { airy, cast, groundAt, overlaps, waterAt } from '../../games/paintball/world.ts';
 import { CHESTS, ROOFS, SECRETS } from './hoard.mjs';
+import { onGreen } from './greens.ts';
 import { Swum, afoot, shores } from './reach.ts';
 import { SUNK } from './sea.mjs';
 import { hash } from './sums.mjs';
@@ -86,7 +87,7 @@ put('mark', -80, 10.3, 50, { kind: 'geyser', n: 40 });
 
 // ---- And on high: roofs and heads to land on, and the tops of rocks no path goes to
 {
-  const high = [], add = (x, y, z, of) => { if (high.every(h => Math.hypot(h.x - x, h.z - z) > 24)) { high.push({ x, y, z }); put('mark', x, y, z, { kind: 'loot' }); console.log(`on high at ${of}: ${x}, ${y}, ${z}`); } }, lone = (x, y, z) => { const q = nodeAt(n, x, y, z, 0.4); return q < 0 || !walked[q]; };
+  const high = [], add = (x, y, z, of) => { if (!onGreen(x, z, 4) && high.every(h => Math.hypot(h.x - x, h.z - z) > 24)) { high.push({ x, y, z }); put('mark', x, y, z, { kind: 'loot' }); console.log(`on high at ${of}: ${x}, ${y}, ${z}`); } }, lone = (x, y, z) => { const q = nodeAt(n, x, y, z, 0.4); return q < 0 || !walked[q]; };
   for (const piece of ROOFS) for (const s of level.pieces.filter(p => p.piece === piece).slice(0, 1)) {
     const f = sites.find(t => t.x === s.x && t.z === s.z)?.foot ?? [s.x - 6, s.z - 6, s.x + 6, s.z + 6]; let best = null;
     for (let x = f[0]; x <= f[2]; x += 0.5) for (let z = f[1]; z <= f[3]; z += 0.5) { const h = cast(w, x, groundAt(w, x, z) + 60, z, 0, -1, 0, 70); if (!h || h.y < groundAt(w, x, z) + 3 || best && h.y <= best.y + 0.01) continue; const y = Math.round(h.y * 100) / 100; if ([[-0.45, 0], [0.45, 0], [0, -0.45], [0, 0.45]].every(([a, b]) => Math.abs((cast(w, x + a, y + 1, z + b, 0, -1, 0, 2)?.y ?? -99) - y) < 0.06) && fits(w, x, y + 0.02, z) && lone(x, y, z)) best = { x, y, z }; }

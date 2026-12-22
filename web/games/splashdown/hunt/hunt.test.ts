@@ -175,11 +175,13 @@ test('a robot now and then goes for one nobody is by, digs where it says, and le
   const bot = someone(robot), me = someone(1), m = match({ only: [PINNED], people: [bot, me] }), c = m.part.clues[0]; m.stand(bot, { ...c, x: c.x + 20 }); m.stand(me, { ...c, x: c.x + 10 }); for (let i = 0; i < 12; i++) { m.wait(1); assert.equal(m.part.quest!(bot), null); }
 });
 test('in a real match, somebody who picks one up and goes where it is drawn digs up what is there', () => {
-  const ctx = { settings: { ...R.defaults(), twist: NONE, fill: 0 }, players: () => [{ id: 1, name: 'A', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, m = new Splashdown(ctx, dice(21)), p = m.find(1)!, b = p.body as Jumper;
+  const ctx = { settings: { ...R.defaults(), twist: NONE, fill: 0 }, players: () => [{ id: 1, name: 'A', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, easy = (m: Splashdown) => { const { clues: l } = m.view(); return l.findIndex((how, j) => j % CLUE === 1 && [BOTTLE, PINNED].includes(how)) - 1; };
+  // Some matches have only a crab's and somebody's own.
+  let seed = 21, m = new Splashdown(ctx, dice(seed)); while (easy(m) < 0 && seed < 40) m = new Splashdown(ctx, dice(++seed));
+  const p = m.find(1)!, b = p.body as Jumper;
   let seq = 0; const go = (seconds: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < seconds / TICK; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never); m.tick(); } };
   go(G.COUNTDOWN + 1); delete b.aboard; const put = (x: number, y: number, z: number) => { Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); go(0.4); };
-  const v = m.view(); let i = 0; while (i < v.clues.length && ![BOTTLE, PINNED].includes(v.clues[i + 1])) i += CLUE;
-  assert.ok(i < v.clues.length); const [, how, x, y, z, yaw] = v.clues.slice(i, i + CLUE), a = how === PINNED ? yaw / 100 : 0; put(x + (how === PINNED ? Math.sin(a) * 0.7 : 0), how === PINNED ? y - 1.45 : y - 0.6, z + (how === PINNED ? Math.cos(a) * 0.7 : 0));
+  const v = m.view(), i = easy(m); assert.ok(i >= 0); const [, how, x, y, z, yaw] = v.clues.slice(i, i + CLUE), a = how === PINNED ? yaw / 100 : 0; put(x + (how === PINNED ? Math.sin(a) * 0.7 : 0), how === PINNED ? y - 1.45 : y - 0.6, z + (how === PINNED ? Math.cos(a) * 0.7 : 0));
   const { sketch: l } = m.viewFor(1); assert.ok(l?.length); const at = crossOf(l!); put(at.x, at.y + 0.02, at.z); assert.ok(m.viewFor(1).patch);
   for (let n = 0; n < DIGS; n++) { go(TICK, { b: K.DROP }); go(STROKE * TICK); }
   assert.equal(m.view().holes[4], DIGS); const lay = m.dropped.length; go(EMPTIED + 0.2); assert.ok(m.dropped.length > lay || m.view().dropped.length > 0 || (p.weapon.bag?.length ?? 0) > 1);

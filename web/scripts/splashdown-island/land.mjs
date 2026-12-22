@@ -701,14 +701,14 @@ const woodsAt = (x, z, c) => {
   return y > 9 && b < 0 ? 'slope' : 'fields';
 };
 const drawn = lot => { let q = rnd(0, Object.values(lot).reduce((s, v) => s + v, 0)); for (const [n, v] of Object.entries(lot)) if ((q -= v) <= 0) return n; return Object.keys(lot)[0]; };
-const plant = (name, x, z, slope) => { const [piece, r, set] = T[name]; if (!free(x, z, r, slope) || !LIGHT.has(piece) && onGreen(x, z, r + 1)) return false; const is = set?.(); if (!under(x, z, tall(piece, is))) return false; P(piece, x, z, is, Math.floor(rnd(0, 4))); stand(x, z, r + 0.5); counts[name] = (counts[name] ?? 0) + 1; return true; };
+const plant = (name, x, z, slope) => { const [piece, r, set] = T[name]; if (!free(x, z, r, slope) || !LIGHT.has(piece) && onGreen(x, z, r + 4)) return false; const is = set?.(); if (!under(x, z, tall(piece, is))) return false; P(piece, x, z, is, Math.floor(rnd(0, 4))); stand(x, z, r + 0.5); counts[name] = (counts[name] ?? 0) + 1; return true; };
 { // First the big rocks and the great dead trees, no two near each other nor near anything built.
   const at = SITES.map(s => [s.x, s.z]);
   for (let i = 0; i < 6000; i++) {
     const x = rnd(-300, 300), z = rnd(-262, 262), c = cellOf(x, z), y = Y[c] / 2, D2 = dry[c]; if (inland[c] < 9 || !Number.isNaN(wet[c]) || y > 27 || at.some(([a, b]) => Math.hypot(a - x, b - z) < 21)) continue;
     const here = woodsAt(x, z, c), [piece, r, set] = D2 > 0.3 ? any([['boulder-pile', 4.6, { look: 'red', seed: sd() }], ['climbable-butte', 4, { h: 3.5 }], ['boulder-pile', 4.6, { look: 'red', seed: sd() }]]) : here === 'dunes' ? ['boulder-pile', 4.6, { look: 'granite', seed: sd() }]
       : any([['boulder-pile', 4.6, { look: here === 'north' || here === 'south' ? 'granite' : 'mossy', seed: sd() }], ['boulder-pile', 4.6, { look: here === 'north' ? 'granite' : 'mossy', seed: sd() }], ['hollow-log', 5.6, { l: 10, seed: sd() }], here === 'fields' || here === 'downs' ? ['drystone-wall', 5] : ['stump', 2, { k: 2.1 }]]);
-    if (!free(x, z, r, 1.1) || !under(x, z, tall(piece, set)) || !LIGHT.has(piece) && onGreen(x, z, r + 1)) continue; P(piece, x, z, set, Math.floor(rnd(0, 4))); stand(x, z, r + 0.3); at.push([x, z]); counts.big = (counts.big ?? 0) + 1;
+    if (!free(x, z, r, 1.1) || !under(x, z, tall(piece, set)) || !LIGHT.has(piece) && onGreen(x, z, r + 4)) continue; P(piece, x, z, set, Math.floor(rnd(0, 4))); stand(x, z, r + 0.3); at.push([x, z]); counts.big = (counts.big ?? 0) + 1;
   }
 }
 for (let gz = -HD + 6; gz < HD - 6; gz += 4.4) for (let gx = -HW + 6; gx < HW - 6; gx += 4.4) {
@@ -778,7 +778,7 @@ for (const r of ROADS) {
   for (const limit of [14, 11.5, 10.5, 10]) for (const c of lone) {
     if (far[c] < limit) continue; const x = c % W + 0.5 - HW, z = Math.floor(c / W) + 0.5 - HD; if (inland[c] < 1.5 || !Number.isNaN(wet[c]) || far[c] < limit || steep[c] || red[c] === 1) continue;
     const sands = x > 98 && z > 88, dry2 = dry[c] > 0.3, [kind, set, r] = sands ? SANDS[Math.floor(rnd(0, SANDS.length))] : trail[c] ? [null] : [id.sinter, id.ring1, id.ring2, id.ring3, id.ring4, id.blue].includes(cover[c]) ? ['boulder', { n: 1.5, look: 'granite' }, 1.8] : dry2 ? [['sagebrush', { k: 1.7 }, 1.5], ['boulder', { n: 1.6 }, 1.8]][Math.floor(rnd(0, 2))] : [['boulder', { n: 1.5, look: 'mossy' }, 1.8], ['stump', { k: 2 }, 1.6], ['tree', { k: 1.6 }, 1.5], ['fallen-log', undefined, 3.4], ['hedge', { w: 3, d: 1.2, h: 1.3 }, 1.8]][Math.floor(rnd(0, 5))];
-    if (!kind || !LIGHT.has(kind) && onGreen(x, z, r + 1)) continue; let ok = true; for (const [n] of cells([x - r, z - r, x + r, z + r])) if (stood[n] || trail[n] || !Number.isNaN(wet[n]) || Math.abs(Y[n] - Y[c]) > 1) { ok = false; break; } if (!ok || !under(x, z, tall(kind, set))) continue;
+    if (!kind || !LIGHT.has(kind) && onGreen(x, z, r + 4)) continue; let ok = true; for (const [n] of cells([x - r, z - r, x + r, z + r])) if (stood[n] || trail[n] || !Number.isNaN(wet[n]) || Math.abs(Y[n] - Y[c]) > 1) { ok = false; break; } if (!ok || !under(x, z, tall(kind, set))) continue;
     P(kind, Math.floor(x), Math.floor(z), kind === 'beach-huts' ? { ...set, seed: put % 6 } : set, Math.floor(rnd(0, 4))); stand(x, z, r + 0.4); from(c); spread(); put++;
   }
   let open = 0, all = 0; const where = new Map(); for (let c = 0; c < N; c++) if (inland[c] > 1 && Number.isNaN(wet[c])) { all++; if (far[c] > 12.5) { open++; const k = `${Math.round((c % W - HW) / 20) * 20},${Math.round((Math.floor(c / W) - HD) / 20) * 20}`; where.set(k, (where.get(k) ?? 0) + 1); } }

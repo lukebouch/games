@@ -10,7 +10,7 @@ const ware = (f: number, on = 0): Ware => ({ f, kind: 0, x: 180, y: 0, z: 170, o
 test('whatever anyone says has every name and place in it filled in, and is short enough to be read on the run', () => {
   const heard: string[] = [];
   FAVOURS.forEach((v, i) => { heard.push(saying(v.who, L.ASK * 64 + i, ware(i), HERE, [0, 1, 2], toy), saying(v.who, L.THANKS * 64 + i, ware(i), HERE, [0, 1, 2], toy)); });
-  FOLK.forEach((_, p) => { for (let cue = L.CHAT; cue <= L.STILL; cue++) if (cue !== L.ASK && cue !== L.THANKS) L.linesOf(p, cue).forEach((_, n) => heard.push(saying(p, cue * 64 + n, ware(-1), HERE, [p], toy))); });
+  FOLK.forEach((_, p) => { for (let cue = L.CHAT; cue <= L.SLIDE; cue++) if (cue !== L.ASK && cue !== L.THANKS) L.linesOf(p, cue).forEach((_, n) => heard.push(saying(p, cue * 64 + n, ware(-1), HERE, [p], toy))); });
   assert.ok(heard.length > 200);
   for (const s of heard) { assert.ok(s.length > 4, 'nobody is lost for words'); assert.ok(!/[{}]|undefined/.test(s), s); assert.ok(s.length <= 112, `${s.length}: ${s}`); assert.match(s, /^[^a-z]/); }
 });

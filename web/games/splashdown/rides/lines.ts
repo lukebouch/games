@@ -1,6 +1,7 @@
 // Where the island's rides go and when, worked out once from the marks in its world. The server and browsers both do it and must agree to the last digit, so there is nothing here but + - * / and square roots.
 import { cast, waterAt, type Mark, type Post, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
+import { gone as lost } from '../tempest/halts.ts';
 
 export type Point = { x: number; y: number; z: number };
 const sq = Math.sqrt, lim = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -153,7 +154,7 @@ function gone(l: number, t: number) {
 /** Where one of its two cars is at a tick, which may be a fraction, into `out`. The second is as far from the last stop as the first is from the first. */
 export function carAt(c: Cable, side: 0 | 1, tick: number, out: Car): Car {
   const t = c.tracks[side], last = t.stops.length - 1;
-  let p = (tick + (side ? c.half : 0)) % (2 * c.half), s = 0, v = 0, at = -1, left = 0;
+  let p = (tick - lost(c, tick) + (side ? c.half : 0)) % (2 * c.half), s = 0, v = 0, at = -1, left = 0;
   if (p < 0) p += 2 * c.half;
   // On the way back it is the same over again from the other end.
   const back = p >= c.half; if (back) p -= c.half;

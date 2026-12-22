@@ -27,6 +27,8 @@ import { closingRing } from './closing.ts';
 import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
+import { DAYS, dayFor } from './twists/days.ts';
+import { twist } from './twists/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -44,6 +46,8 @@ const translated = (ctx: ServerContext<R.Settings>): ServerContext<G.Settings> =
 
 export class Splashdown extends PaintballMatch {
   readonly flight: Flight;
+  /** What is different today: one of DAYS. */
+  readonly day: number;
   readonly loot: number[];
   dropped: Find[] = [];
   /** Canopies on the ground, where each came down. They stay all match. */
@@ -70,9 +74,11 @@ export class Splashdown extends PaintballMatch {
     super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG, ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.flight = flightOver(world.w, world.d, rnd);
     this.long = ticksOf(this.flight);
-    this.loot = stock(deal(LOOT.length, rnd), rnd);
+    this.day = dayFor(ctx.settings.twist, rnd);
+    const { swap } = DAYS[this.day];
+    this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -96,6 +102,9 @@ export class Splashdown extends PaintballMatch {
     this.arm(p); p.grenades = p.sentries = 0; p.shield = 0;
     this.stands.set(p.id, n);
     p.yaw = board(p.body, this.flight, n);
+    const { worn = [], grenades = 0 } = DAYS[this.day];
+    for (const k of worn) (p.body as Jumper)[k] = true;
+    p.grenades = grenades;
     if (isRobot(p.id)) this.aims.set(p.id, this.aim(p));
   }
   /** Only until they are put in the plane. */
@@ -238,7 +247,7 @@ export class Splashdown extends PaintballMatch {
     const b = p.body as Jumper, w = this.world, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
     for (let n = p.grenades; n > 1; n -= 2) things.push(['grenades']);
     if (p.sentries) things.push(['sentry']);
-    for (const kind of WORN) if (b[kind]) things.push([kind]);
+    for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);
     things.forEach(([kind, n], i) => {
       const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
       const clear = P.fits(w, x, b.y + 0.02, z) && !P.fits(w, x, b.y - 0.3, z, 0.4) && sees(w, b.x, b.y + 1, b.z, x, b.y + 1, z);

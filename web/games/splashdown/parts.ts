@@ -9,6 +9,8 @@ import type { Control, Vec } from '../paintball/protocol.ts';
 import type { World } from '../paintball/world.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Light } from '../../kit/three/boxes.ts';
+import type { Outfit } from '../paintball/models.ts';
+import type { Cloth } from './chute.ts';
 import type { Ring } from '../paintball/ring.ts';
 import type { Find, Kind } from './gear.ts';
 import type { Jumper } from './jumper.ts';
@@ -61,16 +63,21 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
   /** The colour someone wears. */ colour(id: number): string;
   /** Tells everyone's radio something about the island as a whole, in a sentence or two. It waits its turn, though what is `urgent` cuts in. `say` is for what is only about them. */ news(words: string, urgent?: boolean): void;
+  /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
 export type Shown = {
+  world?(w: World, v: View): World;
   view?(v: View, o: Own): void;
   frame?(dt: number, tick: number, part: number): void;
   seat?(id: number): Spot | null;
   hang?(id: number): Hang | null;
   air?(): { yaw: number; roll: number; up: number; back: number } | null;
   wear?(id: number, r: Rig): void;
+  /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
+  cloth?(id: number): Cloth | null;
+  /** Whether something of this part's is on their back. */ back?(id: number): boolean;
   draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
   ask?(): string | null;
   worn?(): string[];
@@ -79,6 +86,8 @@ export type Shown = {
   pins?(): Pin[];
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;
+  /** Whether what a ball met there makes a noise of its own, and needn't clang as well. */ soft?(at: Vec): boolean;
   /** Something of theirs to show with the final scores, the same each time it is asked. */ keepsake?(): HTMLElement | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
   after?(k: Control, seq: number): boolean;

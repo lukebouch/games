@@ -8,6 +8,7 @@ import { groundAt, type World } from '../paintball/world.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
 import { showSkies } from './skies/show.ts';
+import { cleared } from './visitors/grounds.ts';
 import type { Shown } from './parts.ts';
 import level from './levels/island.json';
 
@@ -27,7 +28,7 @@ function field(day?: number) {
     ready = new Field(canvas); ready.lighting = 'Auto';
   }
   if (on === day) return ready;
-  on = day; plain ??= buildLevel(level as unknown as Level);
+  on = day; plain ??= buildLevel(cleared(level as unknown as Level));
   const t = performance.now(), w = dressed = day === undefined ? byDay(plain) : dress(plain, DAYS[day]), begun = performance.now(), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();

@@ -102,7 +102,7 @@ type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Arr
 export type Car = Extract<Mechanism, { kind: 'train' }>;
 /** The boxes to hide in by the one metre column they touch, as in `Grid`. */
 type Veils = { start: Int32Array; ids: Int32Array };
-export type World = WorldData & { coaster?: Car[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; coaster?: Car[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);

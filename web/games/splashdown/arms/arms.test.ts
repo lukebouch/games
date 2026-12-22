@@ -19,8 +19,8 @@ import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, suits } from './guns.ts';
 import { pocket, pocketOf } from './pocket.ts';
 import './models.ts';
 import { showArms } from './show.ts';
-import { inHand } from './things.ts';
-import { BUSH, CLOUD, DUCK, PAD, PROP, SPRINKLER, TENT, THINGS, cloth, clouds, flies, rests, thrown, type Prop, type Tossed } from './rules.ts';
+import { inHand, smoke } from './things.ts';
+import { BUSH, CLOUD, DUCK, PAD, PROP, SPRINKLER, TENT, THINGS, cloth, cloudAt, clouds, flies, rests, thrown, type Prop, type Tossed } from './rules.ts';
 
 const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 /** People down on the flat at Harvest Farm, a few metres apart along x, with nothing lying about. The odd ones are on one side and the even ones on the other. */
@@ -128,6 +128,24 @@ test('smoke is thickest in its middle and drifts with the breeze', () => {
   const p: Prop = { id: 1, kind: 'smoke', by: 1, at: 0, x: 0, y: 0, z: 0, yaw: 0, n: 0 }, over = (x: number, s: number) => clouds(p, G.ticks(s), x, 1.5, -20, x, 1.5, 20);
   assert.ok(!over(0, 0.01)); assert.ok(over(0, 2)); assert.ok(!over(-4.4, 12)); assert.ok(over(4.4, 12));
 });
+test('what smoke hides from robots it hides on a screen as well, from without and within, and nothing else', () => {
+  const p: Prop = { id: 1, kind: 'smoke', by: 1, at: 0, x: 0, y: 0, z: 0, yaw: 0, n: 0 }, tick = G.ticks(5), m = cloudAt(p, tick), rnd = seeded(3); let hid = 0, clear = 0, wrong = 0;
+  for (let i = 0; i < 600; i++) {
+    // From about eye height or a little above, to someone on the other side or in it.
+    const a = rnd() * 6.3, far = i % 3 ? 7 + rnd() * 14 : rnd() * 4, b = a + Math.PI + (rnd() - 0.5) * (i % 4 ? 1.6 : 6), off = 2 + rnd() * 10;
+    const eye = [m.x + Math.cos(a) * far, 1 + rnd() * (i % 2 ? 1 : 5), m.z + Math.sin(a) * far], to = [m.x + Math.cos(b) * off, 0.6 + rnd(), m.z + Math.sin(b) * off], way = to.map((v, j) => v - eye[j]), l = Math.hypot(...way);
+    let met = false;
+    const solid = new Rig((f, w, h, d) => {
+      const o = eye.map((v, j) => v - f[9 + j]); let from = 0, till = 1;
+      [w, h, d].forEach((s, j) => { const at = o[0] * f[j * 3] + o[1] * f[j * 3 + 1] + o[2] * f[j * 3 + 2], v = way[0] * f[j * 3] + way[1] * f[j * 3 + 1] + way[2] * f[j * 3 + 2], q = (-s / 2 - at) / v, r = (s / 2 - at) / v; from = Math.max(from, Math.min(q, r)); till = Math.min(till, Math.max(q, r)); });
+      met ||= from <= till;
+    });
+    smoke(solid.reset().move(m.x, m.y, m.z), new Rig(() => {}), '#3377ee', m.k, 1, eye[0] - m.x, eye[1] - m.y, eye[2] - m.z, Math.atan2(-way[0], -way[2]), Math.asin(way[1] / l), 1.2, 0.75);
+    const veiled = clouds(p, tick, eye[0], eye[1], eye[2], to[0], to[1], to[2]); if (veiled) hid++; else clear++;
+    if (veiled !== met) wrong++;
+  }
+  assert.ok(hid > 150 && clear > 50, `${hid} and ${clear}`); assert.ok(wrong / 600 < 0.08, `${wrong} of 600 differ`);
+});
 test('robots shoot at a duck and at whoever hides in a tent, but not at their own side’s', () => {
   const { m, go, who, give, use, props, put } = yard(3);
   give(1, 'duck'); use(1, 0, 0.2); go(2.5);
@@ -198,7 +216,7 @@ test('a browser draws everything that is out, as it comes, once it is hit and as
   const { m, go, body, give, use, props, put } = yard(2);
   put(2, -60); let drawn = 0, bad = 0;
   const rig = new Rig((e, ...rest) => { drawn++; if (![...e, ...rest.filter(v => typeof v === 'number')].every(Number.isFinite)) bad++; }), boxes = { rig, light: [0, 0, 0, 1] };
-  const field = { things: boxes, streaks: boxes, inView: () => true, cam: { position: { x: FLAT[0], y: 5, z: FLAT[1] + 9 }, rotation: { x: 0, y: 0 }, aspect: 1.6 } }, quiet = () => {};
+  const field = { things: boxes, streaks: boxes, inView: () => true, cam: { position: { x: FLAT[0], y: 5, z: FLAT[1] + 9 }, rotation: { x: 0, y: 0 }, aspect: 1.6, fov: 75 } }, quiet = () => {};
   const show = showArms({ field, myId: 1, me: () => body(1), world: () => m.world, yaw: () => 0, holding: () => G.THING, tell: quiet, sound: quiet, say: quiet, burst: quiet, colour: () => '#3377ee' } as never);
   let now = 0;
   const look = () => { const v = structuredClone(m.view()); show.view!(v as never, { kit: { grenades: 0, sentries: 0 } } as never); now += 0.1; show.frame!(0.1, m.ticks, 0); drawn = bad = 0; show.draw!(now, [0, 0, 0, 1] as never, id => body(id) as never); return drawn; };

@@ -149,42 +149,59 @@ export function sprigs(r: Rig) {
   r.box(0.14, 0.05, 0.14, '#fff', -0.12, 1.99, 0.1).box(0.06, 0.06, 0.06, yellow, -0.12, 2, 0.1);
 }
 
-/** Where each puff of a cloud is, in units of how far it reaches, with its size and how it is turned: a skin of them on the outside, and more in rings within, for whoever is in it. */
+/** Where each puff of a cloud is, on a ball as wide as 1, with its size and how it is turned. */
 const PUFFS = (() => {
-  const out: { x: number; y: number; z: number; r: number; s: number; a: number; b: number }[] = [];
-  let n = 0;
-  for (const [r, count] of [[0.94, 150], [0.66, 64], [0.36, 22], [0.08, 4]] as const) for (let i = 0; i < count; i++) {
-    const y = 1 - (i + 0.5) * 2 / count, w = Math.sqrt(1 - y * y), a = i * 2.39996, k = r * (0.93 + 0.14 * roll(++n, 1));
+  const out: { x: number; y: number; z: number; s: number; a: number }[] = [], count = 130;
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i + 0.5) * 2 / count, w = Math.sqrt(1 - y * y), a = i * 2.39996, k = 0.86 + 0.16 * roll(i, 1);
     // What would be under the ground is left out.
-    if (y * k * CLOUD.tall < -CLOUD.up - 0.3) continue;
-    out.push({ x: Math.cos(a) * w * k, y: y * k, z: Math.sin(a) * w * k, r, s: 1.05 + 0.55 * roll(n, 4) + (r > 0.9 ? 0 : 0.35), a: roll(n, 5) * 6, b: roll(n, 6) * 6 });
+    if (y * k * CLOUD.tall > -CLOUD.up - 0.2) out.push({ x: Math.cos(a) * w * k, y: y * k, z: Math.sin(a) * w * k, s: 1.7 + 0.9 * roll(i, 4), a: roll(i, 5) * 6 });
   }
   return out;
 })();
 /** From the foot of a cloud to its top, as shares of the way to white. Then darker, as it is nearly all lit by `haze`. */
-const RISE = [1.12, 1.24, 1.36, 1.48, 1.6].map(k => (c: string) => tint(tint(c, k), 0.36));
-/** Smoke from the middle of its cloud, `k` of its full size, as someone at `ex`, `ey`, `ez` from there sees it, with wisps of it on `film` round its edge. In it, they are given room to breathe and see no further than the next puff. */
-export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: number, ey: number, ez: number) {
-  const away = Math.hypot(ex, ey, ez) || 1, far = Math.hypot(ex, ey * 1.4, ez) > CLOUD.wide * 1.4, turn = Math.atan2(ex, ez), lean = Math.asin(ey / away);
-  for (const p of PUFFS) {
-    // Those within only matter from inside, and the far side of it never does.
-    const facing = (p.x * ex + p.y * ey + p.z * ez) / away;
-    if (far && (p.r < 0.9 || facing < -0.45)) continue;
-    const s = p.s * (0.35 + 0.65 * k), x = p.x * CLOUD.wide * k + Math.sin(t * 0.7 + p.a) * 0.16, y = p.y * CLOUD.tall * k + Math.sin(t * 0.9 + p.a * 2) * 0.12, z = p.z * CLOUD.wide * k + Math.cos(t * 0.6 + p.a) * 0.16;
-    if (!far && Math.hypot(x - ex, y - ey, z - ez) < s * 0.87 + 0.16) continue;
-    const shade = RISE[Math.max(0, Math.min(4, Math.floor((p.y + 0.55) * 3 + (p.b % 1))))](c);
-    r.push().move(x, y, z).ry(p.a + t * 0.12).rx(p.b).box(s, s * 0.9, s, shade).rx(Math.PI / 4).rz(Math.PI / 4).box(s * 0.9, s * 0.9, s * 0.9, shade).pop();
-    if (far && facing < 0.4) film.push().move(x * 1.05, y * 1.06, z * 1.05).ry(turn + Math.PI).rx(-lean).rz(p.a + t * 0.2).box(s * 1.75, s * 1.75, 0.02, shade).pop();
+const RISE = [1.14, 1.26, 1.38, 1.5, 1.62].map(k => (c: string) => tint(tint(c, k), 0.36)), rise = (y: number) => RISE[Math.max(0, Math.min(4, Math.round((y + 0.5) * 3)))];
+/** The sheets a cloud is solid with: how far each is from its middle towards whoever looks, and its share of the cloud's size. */
+const SHEETS = [[0, 0.95], [0.45, 0.85], [0.78, 0.58]] as const;
+/** How far ahead anything can be made out from inside. */
+const ARM = 1.45;
+/**
+ * Smoke from the middle of its cloud, `k` of its full size, for an eye at `ex`, `ey`, `ez` from there that looks by `yaw` and `pitch`, seeing `wide` and `high` metres to each side at a metre off.
+ * What is solid of it is always flat on to that eye, as boxes that meet at an angle would be drawn with a crease between them, which makes rock of it. The rest is panes of it on `film`.
+ */
+export function smoke(r: Rig, film: Rig, c: string, k: number, t: number, ex: number, ey: number, ez: number, yaw: number, pitch: number, wide: number, high: number) {
+  const w = CLOUD.wide * k, h = CLOUD.tall * k, within = (x: number, y: number, z: number) => (x * x + z * z) / (w * w) + y * y / (h * h) < 1;
+  if (within(ex, ey, ez)) {
+    // A wall of tiles at arm's length, wherever there is still smoke that far ahead.
+    r.move(ex, ey, ez).ry(yaw).rx(pitch);
+    const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), W = wide * ARM * 1.15 / 6, H = high * ARM * 1.15 / 4;
+    for (let i = -6; i <= 6; i++) for (let j = -4; j <= 4; j++) {
+      const x = i * W, y = j * H, up = y * cp + ARM * sp, back = y * sp - ARM * cp;
+      if (within(ex + x * cy + back * sy, ey + up, ez - x * sy + back * cy)) r.box(W * 1.04, H * 1.04, 0.02, RISE[2](c), x, y, -ARM);
+    }
+    for (let i = 0; i < 26; i++) {
+      const y = 1 - (i + 0.5) / 13, q = Math.sqrt(1 - y * y), a = i * 2.39996 + t * 0.12, d = 0.75 + 0.6 * roll(i, 7);
+      film.push().move(ex + Math.cos(a) * q * d, ey + y * d, ez + Math.sin(a) * q * d).ry(Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI).rx(-Math.asin(y)).rz(i + t * 0.1).box(d * 1.2, d * 1.2, 0.02, RISE[i % 5](c)).pop();
+    }
+    return;
   }
-  // Around whoever is in it, close enough that they can't make out the puffs beyond as shapes.
-  if (Math.hypot(ex / CLOUD.wide, ey / CLOUD.tall, ez / CLOUD.wide) < 0.85 * k) for (let i = 0; i < 26; i++) {
-    const y = 1 - (i + 0.5) / 13, w = Math.sqrt(1 - y * y), a = i * 2.39996 + t * 0.08, d = 1.15 + 0.5 * roll(i, 7);
-    film.push().move(ex + Math.cos(a) * w * d, ey + y * d, ez + Math.sin(a) * w * d).ry(Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI).rx(Math.asin(y)).rz(i + t * 0.1).box(d * 1.3, d * 1.3, 0.02, RISE[1 + i % 3](c)).pop();
+  const away = Math.hypot(ex, ey, ez), x = ex / away, y = ey / away, z = ez / away, turn = Math.atan2(ex, ez), lean = Math.asin(y), deep = 1 / Math.sqrt((x * x + z * z) / (w * w) + y * y / (h * h)), tall = Math.hypot(h * Math.cos(lean), w * y);
+  for (const [f, size] of SHEETS) {
+    r.push().move(x * deep * f, y * deep * f, z * deep * f).ry(turn).rx(-lean);
+    // As round as steps can be.
+    for (let i = 0; i < 5; i++) { const a = 0.22 + i * 0.28; r.box(2 * w * size * Math.cos(a), 2 * tall * size * Math.sin(a), 0.02, RISE[2](c), 0, 0, i * 0.004); }
+    r.pop();
+  }
+  for (const p of PUFFS) {
+    // None is seen on its far side.
+    if (p.x * x + p.y * y + p.z * z < -0.25) continue;
+    const s = p.s * (0.35 + 0.65 * k);
+    film.push().move(p.x * w + Math.sin(t * 0.7 + p.a) * 0.18, p.y * h + Math.sin(t * 0.9 + p.a * 2) * 0.14, p.z * w + Math.cos(t * 0.6 + p.a) * 0.18).ry(turn + Math.PI).rx(lean).rz(p.a + t * 0.15).box(s, s, 0.02, rise(p.y)(c)).pop();
   }
 }
-/** What smoke is lit by: much the same from every side, and as bright as the hour is, with a clear noon as 1. */
+/** What smoke is lit by: much the same from every side, and as bright as the hour is. */
 export function haze(w: World | null): readonly [number, number, number, number] {
-  const [sky, sun] = w?.heavens?.light ?? NOON, k = 1.7 * (sky + sun / 2) / (NOON[0] + NOON[1] / 2);
+  const [sky, sun] = w?.heavens?.light ?? NOON, k = 5 * (sky + sun / 2) / (NOON[0] + NOON[1] / 2);
   return [k, k, k, 0.6];
 }
 const NOON = [1.95, 3.7] as const;

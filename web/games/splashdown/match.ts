@@ -56,6 +56,8 @@ export class Splashdown extends PaintballMatch {
   private readonly ready: boolean;
   /** Asked in this order whenever only one of them can answer. */
   readonly parts: readonly Part[];
+  /** Whichever of them a ball last met. */
+  private met: Part | null = null;
 
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, world: World = island()) {
     super(translated(ctx), undefined, rnd, { map: R.MAP, world, crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG });
@@ -77,7 +79,7 @@ export class Splashdown extends PaintballMatch {
       world: this.world, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), drown: p => this.lose(p, 'sea'),
+      lay: (kind, at, n) => this.lay(kind, at, n), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'),
     };
   }
   /** With only a pistol, and not much paint. */
@@ -115,9 +117,12 @@ export class Splashdown extends PaintballMatch {
   protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.parts.some(q => q.safe?.(p)) || super.safe(p, rewind); }
   protected override blocks(...way: [number, number, number, number, number, number]) {
     let near: number | null = null;
-    for (const q of this.parts) { const at = q.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; }
+    for (const q of this.parts) { const at = q.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
     return near;
   }
+  protected override struck(p: Player, at: K.Vec) { this.met?.hit?.(p, at); }
+  protected override painted(by: number, at: K.Vec, n: K.Vec) { for (const q of this.parts) q.painted?.(by, at, n); }
+  protected override boomed(p: Player, at: K.Vec, reach: number) { for (const q of this.parts) q.boom?.(p, at, reach); }
   protected override outside(p: Player) { return !(p.body as Jumper).aboard && super.outside(p); }
   protected override robotSteps(p: Player): Step[] {
     const b = p.body as Jumper;
@@ -199,6 +204,13 @@ export class Splashdown extends PaintballMatch {
       P.draw(m, bag.map(h => h.gun === m.gun ? gunWith(gun, gold, n) : h), gun);
       this.lay(kindOf(out), at, inAll(out));
     }
+  }
+  /** The gun in their hands is gone from them, unless it is all they have. What it was and how many balls it had, or null. */
+  private disarm(p: Player): { kind: Kind; n: number } | null {
+    const m = p.weapon, out = P.inHand(m), left = P.bagOf(m).filter(h => h.gun !== m.gun);
+    if (!left.length) return null;
+    P.draw(m, left, left.reduce((a, h) => inAll(h) > inAll(a) ? h : a).gun);
+    return { kind: kindOf(out), n: inAll(out) };
   }
   /** What they carry now, with the gun in hand still in it. */
   private fill(p: Player, bag: readonly P.Held[]) { const m = p.weapon; m.bag = bag; m.spare = bag.find(h => h.gun === m.gun)!.spare; }

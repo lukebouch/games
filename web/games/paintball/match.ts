@@ -425,6 +425,12 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** How far along a ball's way this tick, 0 to 1, something of this game's own is in it, or null. */
   protected blocks(_ox: number, _oy: number, _oz: number, _dx: number, _dy: number, _dz: number): number | null { return null; }
+  /** A ball of theirs has stopped on what `blocks` last answered for. Rockets go off there instead. */
+  protected struck(_p: Player, _at: K.Vec) {}
+  /** Paint of theirs has landed on the map itself, from a ball or thrown out by a grenade or rocket. */
+  protected painted(_by: number, _at: K.Vec, _n: K.Vec) {}
+  /** A grenade or rocket of theirs has gone off, painting what is within `reach` metres in its sight. */
+  protected boomed(_p: Player, _at: K.Vec, _reach: number) {}
   /** Out for the rest of the match, in Elimination or in overtime. */
   protected eliminate(p: Player, fate: K.Fate) { p.fate = fate; p.lasted = this.ticks; p.back = 0; p.outside = 0; }
   /** A side: a team, or without teams a player. */
@@ -467,6 +473,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
     }
     for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
+    this.boomed(p, at, reach);
   }
   /** A rocket going off where it stopped, a little back along its way so that it isn't inside what it hit. */
   private rocket(b: Flying, x: number, y: number, z: number, spared?: number) {
@@ -477,6 +484,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.burst(p, { x: x - b.vx / l * 0.15, y: y - b.vy / l * 0.15, z: z - b.vz / l * 0.15 }, G.ROCKET_BLAST, b.rewind, spared, true);
   }
   private mark(paint: K.Paint, quiet = false) {
+    this.painted(paint.by, paint.at, paint.n);
     // A water hit still reaches everyone now, but has no mark for someone joining later.
     if (waterOnFace(this.world, paint.at, paint.n) === undefined) {
       this.paint.push(paint); this.newPaint++;
@@ -503,7 +511,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
         const x = ox + (b.x - ox) * along, y = oy + (b.y - oy) * along, z = oz + (b.z - oz) * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
         if (b.view.gun === G.RPG) this.rocket(b, x, y, z);
-        else this.say({ e: 'ding', b: b.view.b, by: b.view.by, at: [K.mm(x), K.mm(y), K.mm(z)], n: [K.mm(-b.vx / l), K.mm(-b.vy / l), K.mm(-b.vz / l)] });
+        else {
+          const by = this.find(b.view.by), at: K.Vec = [K.mm(x), K.mm(y), K.mm(z)];
+          this.say({ e: 'ding', b: b.view.b, by: b.view.by, at, n: [K.mm(-b.vx / l), K.mm(-b.vy / l), K.mm(-b.vz / l)] });
+          if (by) this.struck(by, at);
+        }
         continue;
       }
       // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.

@@ -13,7 +13,7 @@ function bones(k: Kit) {
   BACK.forEach(([x, y, z], i) => {
     const w = 0.62 + Math.min(i, 8) * 0.05, c = i % 2 ? BONE : SHADE;
     // Each reaches down past the one before, so that none hangs in the air.
-    k.box(0.84, 0.34, w, c, x, y - 0.34, z); k.off(0.7, 0.5, w * 0.72, c, x, y - 0.84, z);
+    k.box(0.84, 0.34, w, c, x, y - 0.34, z); { const h = Math.min(0.5, y - 0.34); k.off(0.7, h, w * 0.72, c, x, y - 0.34 - h, z); }
     k.deco(0.3, 0.6, 0.3, OLD, x + 0.41, y - 0.7, z); for (const s of both) k.deco(0.34, 0.16, 0.56, SHADE, x, y - 0.28, z + s * (w / 2 + 0.22), { rx: s * 0.35 });
     // Its spikes stand to one side of where feet go.
     if (i > 5 && i < 18) { k.deco(0.26, 0.4, 0.12, BONE, x, y - 0.02, z - w / 2 + 0.06); k.deco(0.14, 0.2, 0.1, BONE, x - 0.06, y + 0.38, z - w / 2 + 0.06); }
@@ -72,7 +72,7 @@ function tent(k: Kit, x: number, z: number, l: number, turn: number, c: string, 
   k.placed(x, 0, z, turn, () => {
     for (const s of both) for (let i = 0; i < 6; i++) k.off(0.5, 0.48, l, i % 3 === 2 ? trim : c, s * (1.88 - i * 0.33), 0.95 + i * 0.32, 0);
     for (const s of both) k.off(0.14, 1.1, l, c, s * 2.05, 0, 0);
-    k.deco(0.5, 0.2, l + 0.3, trim, 0, 2.85, 0); for (const e of both) { k.off(0.12, 2.8, 0.12, TIMBER, 0, 0, e * (l / 2 - 0.1)); for (const s of both) { rod(k, [s * 2, 1, e * l / 2], [s * 2.7, 0.02, e * (l / 2 + 0.5)], 0.04, WHITE); k.deco(0.5, 1.6, 0.08, trim, s * 1.7, 0, e * (l / 2 - 0.05), { rz: s * 0.2 }); } }
+    k.deco(0.5, 0.2, l + 0.3, trim, 0, 2.85, 0); for (const e of both) { k.deco(0.12, 2.8, 0.12, TIMBER, 0, 0, e * (l / 2 - 0.1)); for (const s of both) { rod(k, [s * 2, 1, e * l / 2], [s * 2.7, 0.02, e * (l / 2 + 0.5)], 0.04, WHITE); k.deco(0.5, 1.6, 0.08, trim, s * 1.7, 0, e * (l / 2 - 0.05), { rz: s * 0.2 }); } }
     k.deco(3.8, 0.03, l - 0.2, '#b58955', 0, 0, 0);
   });
 }

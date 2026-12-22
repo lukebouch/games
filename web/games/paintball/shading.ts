@@ -1,12 +1,13 @@
 // How the field is shaded with three.js: the materials for the map, water, sky and lamps, which share one set of uniforms (`seen`)
 // for the vision through scopes and binoculars, lamplight, sun and mist.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
 import { CLOUDS } from './weather.ts';
 import { AURORA } from './aurora.ts';
 import { HIGHLIGHTS } from './exposure.ts';
 import { DAY_HDR } from './patches.ts';
+import { CEILING, SEA, sea, seaKey } from './sea.ts';
 import { Ripples, SWELL, WATER_FINISH, WATER_LIGHT, WATER_LIGHT_FAST, WATER_PARS } from './water.ts';
 
 /** How the field is looked at: with bare eyes, through the sniper's scope at night, or through binoculars. */
@@ -188,6 +189,8 @@ export type GroundUniforms = { map: { value: DataTexture }; lightMap: { value: D
 export function lit(m: MeshLambertMaterial, bounce = false) {
   if (bounce) m.defines = { ...m.defines, BOUNCE: BOUNCE.toFixed(3) };
   m.userData.ultra = { kind: 'lit', bounce };
+  // Three goes by the source of the hook, which is the same with a sea and without.
+  m.customProgramCacheKey = function (this: Material) { return this.onBeforeCompile.toString() + seaKey(); };
   m.onBeforeCompile = s => {
     const common = `#include <common>
 varying vec4 vLight;
@@ -251,6 +254,43 @@ if (vision > 0.5) {
   }
 }`);
     s.uniforms.vision = seen.vision; s.uniforms.lamps = seen.lamps; s.uniforms.grain = seen.grain; s.uniforms.mist = seen.mist; s.uniforms.day = seen.day;
+    if (sea.on) inSea(s);
+  };
+  return m;
+}
+/** The light, the haze and the look of the water on anything in it or seen through it. Goes after the rest of `lit`, which leaves the names to replace. */
+function inSea(s: { uniforms: object; fragmentShader: string }) {
+  Object.assign(s.uniforms, sea.uniforms);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + SEA)
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+bool seaIn = seaBelow();
+#ifndef SEA_SURFACE
+vec3 seaAt = fieldEye - vViewPosition * mat3(viewMatrix);
+#endif`)
+    .replace('reflectedLight.directDiffuse *= 0.8 +', `#ifndef SEA_SURFACE
+// Whatever is a lamp itself is as bright down there.
+if (vLight.a > .02 && seaWets(seaAt + normal * mat3(viewMatrix) * .3)) seaLit(seaAt, reflectedLight.directDiffuse, reflectedLight.indirectDiffuse);
+#endif
+reflectedLight.directDiffuse *= 0.8 +`)
+    .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+#ifndef SEA_SURFACE
+gl_FragColor.rgb = seaSeen(gl_FragColor.rgb, seaAt, seaIn);
+#endif`)
+    .replace('#include <fog_fragment>', 'if (!seaIn) {\n#include <fog_fragment>').replace('#include <dithering_fragment>', '}\n#include <dithering_fragment>');
+}
+/** For three's own see-through materials: they fade out with the water between. */
+export function sunk<T extends Material>(m: T) {
+  const before = m.onBeforeCompile;
+  m.userData.ultra ??= { kind: 'plain' };
+  m.customProgramCacheKey = () => before.toString() + 'sunk' + seaKey();
+  m.onBeforeCompile = (s, gl) => {
+    before.call(m, s, gl);
+    if (!sea.on) return;
+    Object.assign(s.uniforms, sea.uniforms);
+    s.vertexShader = 'varying vec3 vSeaAt;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSeaAt = cameraPosition + mvPosition.xyz * mat3(viewMatrix);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaAt;\n' + SEA)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+if (seaBelow()) { vec3 ray = vSeaAt - seaEye; float far = length(ray); gl_FragColor.a *= exp(-.07 * seaRun(ray / far, far)); }`);
   };
   return m;
 }
@@ -378,7 +418,19 @@ varying vec4 vView;
 ${CLOUDS}
 ${HIGHLIGHTS}
 ${SURFACE_FRAGMENT}
+#ifdef SEA
+${SEA}
+#endif
 void main() {
+  #ifdef SEA
+    bool below = seaBelow();
+    vec3 seaAt = cameraPosition - vView.xyz;
+    if (below && seaLost(seaAt)) {
+      gl_FragColor = vec4(seaSeen(vec3(0.), seaAt, true), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   #ifdef GROUND_TEX
     vec3 diff = grained(texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb, vGroundXZ);
     vec2 luv = (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0);
@@ -416,6 +468,13 @@ void main() {
     vec3 beam = vec3(0.);
   #endif
   vec3 wp = cameraPosition - vView.xyz;
+  #if defined(SEA) && defined(FIELD)
+    #ifdef GROUND_TEX
+      if (seaWets(wp)) seaLit(wp, beam, fill);
+    #else
+      if (seaWets(wp + vFace * .3)) seaLit(wp, beam, fill);
+    #endif
+  #endif
   #ifdef FIELD
     // Cool open shade, warm key. Keep the sky fill when a cloud crosses the sun.
     #ifdef TRACED
@@ -434,6 +493,10 @@ void main() {
     vec3 col = fill + beam;
   #endif
   col = highlights(col);
+  #ifdef SEA
+    col = seaSeen(col, seaAt, below);
+    if (!below) {
+  #endif
   #ifdef USE_FOG
     float viewDist = length(vView.xyz);
     float distanceAway = max(0., viewDist / fogNear - .13);
@@ -458,10 +521,14 @@ void main() {
       col = mix(col, airColour, mist * bank * (0.08 + 0.23 * valley));
     }
   #endif
+  #ifdef SEA
+    }
+  #endif
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
   });
+  if (sea.on) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
   mat.userData.ultra = { kind: 'day', opts };
   return mat;
 }
@@ -502,6 +569,7 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
   const hdr = DAY_HDR.toFixed(1);
+  if (sea.on) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
   return new ShaderMaterial({
     lights: !!opts.ground, fog: true, defines, uniforms,
     vertexShader: `#include <common>
@@ -522,8 +590,14 @@ attribute vec4 dir;
 varying vec3 vCol;
 #endif
 varying vec4 vFog;
+#ifdef SEA
+varying vec3 vSeaAt;
+#endif
 uniform float fogNear, fogFar;
 void main() {
+  #ifdef SEA
+    vSeaAt = position;
+  #endif
   vec4 mvPos = viewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPos;
   float depth = -mvPos.z;
@@ -558,7 +632,20 @@ varying vec3 vDirBase;
 varying vec3 vCol;
 #endif
 varying vec4 vFog;
+#ifdef SEA
+varying vec3 vSeaAt;
+${SEA}
+#endif
 void main() {
+  #ifdef SEA
+    bool below = seaBelow();
+    vec3 seaAt = vSeaAt;
+    if (below && seaLost(seaAt)) {
+      gl_FragColor = vec4(seaSeen(vec3(0.), seaAt, true), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   #ifdef GROUND_TEX
     vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
     vec2 luv = (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0);
@@ -569,6 +656,17 @@ void main() {
     vec3 col = diff * (indirect * vec3(.81, .91, 1.1) + direct * vec3(1.18, 1.11, 1.));
   #else
     vec3 col = vCol;
+  #endif
+  #ifdef SEA
+    // The sun and sky are one colour by now, so say it was half and half.
+    vec3 side = normalize(cross(dFdx(vSeaAt), dFdy(vSeaAt)));
+    if (seaWets(vSeaAt + side * .3)) { vec3 beam = col * .55, fill = col * .45; seaLit(vSeaAt, beam, fill); col = beam + fill; }
+    if (below || vSeaAt.y < seaLevel) {
+      col = seaSeen(highlights(col), vSeaAt, below);
+      gl_FragColor = vec4(below ? col : mix(col, vFog.rgb, vFog.a), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
   #endif
   gl_FragColor = vec4(mix(highlights(col), vFog.rgb, vFog.a), 1.);
   #include <colorspace_fragment>
@@ -699,7 +797,19 @@ varying vec3 vIndirect;
 varying vec3 vMoon;
 varying vec2 vLightMeta;
 #endif
+#ifdef SEA
+${SEA}
+#endif
 void main() {
+  #ifdef SEA
+    bool below = seaBelow();
+    vec3 seaAt = cameraPosition + vMvPos * mat3(viewMatrix);
+    if (below && seaLost(seaAt)) {
+      gl_FragColor = vec4(seaSeen(vec3(0.), seaAt, true), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   #ifdef GROUND_TEX
     vec3 diff = grained(texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb, vGroundXZ);
     vec4 lt = texture2D(groundLight, (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0));
@@ -724,6 +834,9 @@ void main() {
     gl_FragColor = vec4(vec3(cold + noise * 0.05), 1.0);
     return;
   }
+  #ifdef SEA
+    if (seaWets(seaAt + N * mat3(viewMatrix) * .3)) seaLit(seaAt, moon, indirect);
+  #endif
   vec3 direct = moon;
   #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     if (shadowMode > 0.5 && direct.r + direct.g + direct.b > 0.0) {
@@ -793,6 +906,10 @@ void main() {
   #endif
   #ifdef USE_FOG
     float range = fogFar;
+    #ifdef SEA
+      col = seaSeen(col, seaAt, below);
+      if (below) range = 1e6;
+    #endif
     #ifdef HIGH_LIGHTS
       // Only the bulbs high above the park shine past the normal night visibility limit.
       if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
@@ -808,6 +925,7 @@ void main() {
   }
 }`,
   });
+  if (sea.on) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
   mat.userData.ultra = { kind: 'night', opts };
   return mat;
 }
@@ -825,6 +943,7 @@ export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniform
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
+  if (sea.on) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
   return new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
     vertexShader: `#include <common>
@@ -885,7 +1004,19 @@ varying vec3 vIndirect;
 varying vec3 vMoon;
 varying vec2 vLightMeta;
 #endif
+#ifdef SEA
+${SEA}
+#endif
 void main() {
+  #ifdef SEA
+    bool below = seaBelow();
+    vec3 seaAt = cameraPosition + vMvPos * mat3(viewMatrix);
+    if (below && seaLost(seaAt)) {
+      gl_FragColor = vec4(seaSeen(vec3(0.), seaAt, true), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   #ifdef GROUND_TEX
     vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
     vec4 lt = texture2D(groundLight, (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0));
@@ -910,6 +1041,9 @@ void main() {
     gl_FragColor = vec4(vec3(cold + noise * 0.05), 1.0);
     return;
   }
+  #ifdef SEA
+    if (seaWets(seaAt + N * mat3(viewMatrix) * .3)) seaLit(seaAt, moon, indirect);
+  #endif
   vec3 direct = moon;
   #if NUM_SPOT_LIGHTS > 0
     if (ownSpot > 0) {
@@ -939,6 +1073,10 @@ void main() {
   vec3 col = diff * (indirect + direct);
   #ifdef USE_FOG
     float range = fogFar;
+    #ifdef SEA
+      col = seaSeen(col, seaAt, below);
+      if (below) range = 1e6;
+    #endif
     #ifdef HIGH_LIGHTS
       if (lightA < 0.02 && cameraPosition.y + dot(vMvPos, viewMatrix[1].xyz) > 8.0) range = 165.0;
     #endif
@@ -954,11 +1092,14 @@ void main() {
 }`,
   });
 }
-/** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality. */
-export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection) {
+/** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality.
+ * `clear` is for the sea inside the fence, which shows what is under it. */
+export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection, clear = false) {
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water';
+  m.customProgramCacheKey = () => (fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water') + (clear ? 'clear' : '') + seaKey();
   m.userData.ultra = { kind: 'water', fast, reflection, time, ripples, sky };
+  // One draw for both sides, before anything else see-through: it hides from above whatever is in the water, and from below what is in the air.
+  if (clear) { m.transparent = true; m.forceSinglePass = true; }
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     if (reflection) {
@@ -971,12 +1112,12 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color, fas
     s.uniforms.fishShadows = ripples.fishShadows;
     s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-${fast ? '' : SWELL}
+${fast && !clear ? '' : SWELL}
 attribute float shallows;
 attribute vec4 channel;
 varying vec4 vWater;
 varying vec3 vChannel;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-${fast ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
+${fast && !clear ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
 vWater = vec4(transformed, shallows);
 vChannel = channel.xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WATER_PARS + (reflection ? `
@@ -996,6 +1137,25 @@ if (reflectWater && vision < .5) {
 }` : ''}
 ${WATER_FINISH}
 #include <opaque_fragment>`);
+    if (!sea.on) return;
+    s.fragmentShader = '#define SEA_SURFACE\n' + s.fragmentShader.replace('bool seaIn = seaBelow();', `bool seaIn = seaBelow();
+// Never the side of it that the eye is not on: the lens has gone through that already.
+if (seaIn == gl_FrontFacing) discard;
+if (seaIn) {
+  vec3 ray = vWater.xyz - seaEye;
+  float far = length(ray);
+  ray /= far;
+  gl_FragColor = vec4(seaThrough(seaCeiling(vWater.xyz, ray, far, skyColour), ray, seaRun(ray, far)), 1.);
+  #include <colorspace_fragment>
+  return;
+}`).replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + CEILING);
+    // Look down into it and it is clear, out across it and it is all sky. What shines on it shows whatever is below.
+    if (clear) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float seaDepth = (1. - vWater.w) * .7;
+float solid = mix(.12, .46, smoothstep(.3, 10., seaDepth));
+solid = mix(solid, 1., min(1., g2 * 1.25));
+${fast ? '' : 'solid = max(solid, clamp(foam * 1.2 + dot(outgoingLight - diffuseColor.rgb * 1.5, vec3(.5)), 0., 1.));'}
+diffuseColor.a = solid;
+#include <opaque_fragment>`);
   };
   return m;
 }
@@ -1005,8 +1165,9 @@ export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, 
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
-    defines: night && polar ? { AURORA: 1 } : {},
+    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(sea.on ? { SEA: 1 } : {}) },
     uniforms: {
+      ...(sea.on ? sea.uniforms : {}),
       aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
       sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
@@ -1024,8 +1185,25 @@ ${CLOUDS}
 ${AURORA}
 #endif
 ${GRADIENT}
+#ifdef SEA
+${SEA}
+#endif
 void main() {
   vec3 dir = normalize(ray);
+  #ifdef SEA
+    if (seaBelow()) {
+      gl_FragColor = vec4(seaThrough(vec3(0.), dir, 1e4), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+    // Through the surface near the fence and out over the bed as far as there is any.
+    vec2 seaAt = seaEye.xz - dir.xz * ((seaEye.y - seaLevel) / min(dir.y, -1e-5));
+    if (dir.y < 0. && seaEye.y > seaLevel && all(lessThan(abs(seaAt), seaMap.xy + 1.))) {
+      gl_FragColor = vec4(seaBody, 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   float d = max(0., 1. - dot(dir, sun));
   vec3 sky = gradient(dir, sun, horizon, high, night);
   #ifdef AURORA
@@ -1084,5 +1262,5 @@ export function contact() {
     s.fragmentShader = 'varying vec2 footprint;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a *= 1.0 - smoothstep(0.03, 1.0, dot(footprint, footprint));
 #include <opaque_fragment>`);
   };
-  return m;
+  return sunk(m);
 }

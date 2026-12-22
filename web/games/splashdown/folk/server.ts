@@ -18,29 +18,12 @@ import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT, type Favour } from './favour
 import { open, stand, straight, way } from './ground.ts';
 import { settle, type Busy, type Site } from './homes.ts';
 import * as L from './lines.ts';
-import { APART, FOLK, MANY, type Exit, type Person } from './people.ts';
-
-/** Numbers each has in Told.who and Told.wares, and the ways out by number. */
-export const WHO = 18, WARE = 7;
-export const EXITS: readonly Exit[] = ['boat', 'balloon', 'cellar'];
-/** In place of a favour: something to swap, and nothing just now. */
-export const SWAPS = -1, NONE = -2;
-export type Told = { folk?: {
-  /** WHO numbers each, which never change: their place in FOLK, then where they work, where their crate stands and where their bed does, x, y and z in tenths of a metre and yaw in hundredths, which of EXITS they leave by, and where that is. */ who: number[];
-  acts: Act[];
-  /** The paint on each: its colour, where it is and on whom, in one number (stain). */ coats: (readonly number[])[];
-  /** WARE numbers each: which of FAVOURS they would like done, or SWAPS or NONE; which of KINDS is on their crate, or -1; where whatever it is about is, in tenths of a metre; which toy, person or place that is; and who has what is to be brought back. */ wares: number[];
-  /** What each said last, as cue * 64 + which, and the tick they said it. */ says: number[];
-} };
-/** How far somebody has got with a favour: it is still to do, done and to be thanked for, all over, or no longer wanted, as somebody else has seen to it or whoever asked has gone. */
-export const TODO = 1, DONE = 2, OVER = 3, BEATEN = 4, LEFT = 5;
-/** `errand` is whose favour they are on, by place in Told.who, and how far they have got. */
-export type ToldOne = { errand?: [folk: number, stage: number] };
+import { APART, FOLK, MANY, type Person } from './people.ts';
+import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TALK, TODO, stain } from './told.ts';
 
 /** Ticks before what they decide begins, so that word of it is everywhere by then, and between two thoughts. */
 const REACT = 6, THINK = 10;
-/** Metres: how near E reaches them, thanks are given, somebody is spoken to, and somebody is asked from. */
-export const TALK = 2.7;
+/** Metres: how near thanks are given, somebody is spoken to, and somebody is asked from. */
 const THANKS = 3.2, CLOSE = 4.4, HAILS = 9;
 /** Seconds before the ring that they get ready to go, that somebody they were cross with is not spoken to, between two times they call out, and that paint stays on them, dry and in the rain. */
 const GOES = 48, HUFFS = 22, CALLS = 40, DRIES = 16, RAINS = 5;
@@ -56,8 +39,6 @@ const TUNES = ['bell', 'gong', 'chimes', 'piano', 'jukebox', 'cuckoo'];
 const ticks = (seconds: number) => Math.round(seconds / TICK);
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
 const yawTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.atan2(a.x - b.x, a.z - b.z);
-/** Paint of colour `c` on whichever of them, `up` of the way up and to that side, in eighths of a turn from the front. */
-export const stain = (c: number, who: number, side: number, up: number) => c + 32 * (side + 8 * (up + 16 * who));
 
 type Offer = { f: number; kind: Kind; /** The balls in it, if somebody handed it over. */ n?: number; at: Spot; on: number; has: number };
 /** `x` and `z` are where they have to keep still for it, and `still` for how many ticks they have. */

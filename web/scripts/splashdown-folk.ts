@@ -23,9 +23,13 @@ try {
   if (wants('parade')) { await page.evaluate(() => window.folk!.parade()); await save('parade'); }
   if (wants('far')) { await page.evaluate(() => window.folk!.parade(60, 2)); await save('far'); }
   if (wants('off')) { await page.evaluate(() => window.folk!.parade(34, 1)); await save('off'); }
+  if (wants('ways')) { await page.evaluate(() => window.folk!.ways()); await save('ways'); }
   for (const who of await page.evaluate(() => window.folk!.who)) {
     const [i, n] = who.split('.').map(Number);
     if (wants(who)) { await page.evaluate(([i, n]) => window.folk!.sheet(i, n), [i, n]); await save(who); }
+    if (!n && wants(`home-${i}`)) { await page.evaluate(i => window.folk!.home(i), i); await save(`home-${i}`); }
+    if (!n && only.includes(`night-${i}`)) { await page.evaluate(i => window.folk!.home(i, undefined, true), i); await save(`night-${i}`); }
+    if (!n && only.includes(`bed-${i}`)) { await page.evaluate(i => window.folk!.lying(i), i); await save(`bed-${i}`); }
     if (wants(`close-${who}`)) { await page.evaluate(([i, n]) => window.folk!.close(i, n), [i, n]); await save(`close-${who}`); }
   }
 } finally {

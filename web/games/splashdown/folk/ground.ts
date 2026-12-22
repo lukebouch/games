@@ -6,6 +6,8 @@ import type { Spot } from '../parts.ts';
 
 /** How high a step they take, up or down, in metres. */
 export const STEP = 0.6;
+/** How far out from whoever is fishing a float lies. */
+export const CASTS = 5;
 /** What may lie at their feet, and how much room they need over that. */
 const LITTLE = 0.56, ROOM = 1.35;
 /** How wet they will get their feet, in metres. */

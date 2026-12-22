@@ -28,6 +28,7 @@ export const wick: Look = {
     // It has had longer to grow than most people have had.
     r.box(0.5, 0.2, 0.2, BEARD, 0, 0.12, -0.18).box(0.42, 0.24, 0.18, BEARD, 0, -0.06, -0.21).box(0.3, 0.2, 0.15, BEARD, 0, -0.25, -0.23).box(0.15, 0.13, 0.1, BEARD, 0, -0.4, -0.24);
     if (!p.far) { const say = p.talk < 1.6 ? Math.abs(Math.sin(p.talk * 15)) * 0.06 : 0; r.box(0.12, 0.05, 0.04, tint(BEARD, 0.86), 0.09, 0.2 + say * 0.3, -0.27).box(0.12, 0.05, 0.04, tint(BEARD, 0.86), -0.09, 0.2 + say * 0.3, -0.27).box(0.1, 0.03 + say, 0.02, '#6b2b30', 0, 0.155, -0.285).box(0.02, 0.3, 0.02, tint(BEARD, 0.86), 0.08, -0.08, -0.305).box(0.02, 0.26, 0.02, tint(BEARD, 0.86), -0.07, -0.02, -0.305); }
+    if (p.less === 'hat') { r.up(0.3, 0.05, 0.3, BEARD, 0, 0.49, 0.06); return; }
     r.up(0.52, 0.1, 0.48, INK, 0, 0.47, 0).up(0.62, 0.13, 0.58, '#f4f1ea', 0, 0.55, 0.01);
     if (p.far < 2) r.up(0.4, 0.04, 0.2, INK, 0, 0.45, -0.32).box(0.14, 0.11, 0.03, BRASS, 0, 0.55, -0.255);
   },
@@ -69,6 +70,7 @@ export const nell: Look = {
     if (p.far < 2) { r.up(0.54, 0.2, 0.3, PLAIT, 0, 0.18, 0.1); for (const s of [-1, 1]) r.push().move(s * 0.27, 0.2, 0.02).rz(s * 0.12).box(0.12, 0.42, 0.12, PLAIT, 0, -0.22, 0).box(0.13, 0.05, 0.13, '#3f6f7d', 0, -0.38, 0).box(0.09, 0.09, 0.09, PLAIT, 0, -0.45, 0).pop(); }
     face(r, p, { skin: RUDDY, at: 0.27, front: 0.235, brow: '#8d8780', nose: '#bd6f55', snout: 0.11, cheeks: '#bd6f55', mouth: 0.1 });
     if (!p.far && p.talk > 1.6) r.push().move(0.1, 0.09, -0.27).rx(-0.2).box(0.03, 0.03, 0.2, '#5d4030', 0, 0, -0.06).box(0.08, 0.1, 0.08, '#5d4030', 0, 0.02, -0.18).pop();
+    if (p.less === 'hat') { r.up(0.54, 0.1, 0.5, PLAIT, 0, 0.42, 0).up(0.2, 0.16, 0.2, PLAIT, 0, 0.5, 0.1); return; }
     // Brim up at the front and halfway down her back.
     r.up(0.58, 0.16, 0.54, OIL, 0, 0.4, 0).up(0.48, 0.12, 0.46, OIL, 0, 0.55, 0).up(0.3, 0.06, 0.3, OIL, 0, 0.66, 0).push().move(0, 0.42, 0.34).rx(0.5).box(0.72, 0.05, 0.46, OIL, 0, 0, 0.08).pop().push().move(0, 0.42, -0.29).rx(0.45).box(0.64, 0.05, 0.2, OIL).pop();
     if (p.far < 2) r.box(0.6, 0.05, 0.56, DARK, 0, 0.44, 0).box(0.09, 0.05, 0.6, OIL, 0.33, 0.42, 0).box(0.09, 0.05, 0.6, OIL, -0.33, 0.42, 0);
@@ -80,6 +82,7 @@ export const nell: Look = {
     upright(r, p, 1);
     if (p.act === 1 && p.rest >= 0) r.rx(-0.95 + Math.sin(p.t * 0.9) * 0.05); else r.rx(0.7);
     r.limb(0, -0.28, 0, 0, 0.9, 0, 0.045, '#8a5a34').limb(0, 0.9, 0, 0, 2.1, 0, 0.026, '#a9793f').box(0.11, 0.11, 0.09, STEEL, 0.05, -0.1, 0.03);
+    for (let i = 0; i < 3; i++) p.tip[i] = r.m[9 + i] + r.m[3 + i] * 2.1;
   },
   work(j, p) { const u = Math.sin(p.t * 0.9) * 0.05; j[SIT] = 0.8; j[LEAN] = 0.12; j[RL] = 0.95 + u; j[RB] = 0.35; j[RO] = -0.05; j[LL] = 0.6; j[LB] = 0.7; j[LO] = -0.05; j[NOD] = -0.1; j[HEAD] = Math.sin(p.t * 0.23) * 0.25; },
   // It was this big. It gets bigger.

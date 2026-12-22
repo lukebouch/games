@@ -19,8 +19,9 @@ export type Pose = {
   cross: boolean; shut: boolean; wet: boolean; cold: boolean; dark: boolean; /** Something of theirs is missing, and has been asked for. */ less: string;
   coat: readonly number[]; paint(c: number): string;
   /** What is drawn from now on shines, or doesn't. */ glow(on: boolean): void;
+  /** Where the tip of whatever they fish with was last drawn, in the world. */ tip: Float64Array;
 };
-export const newPose = (): Pose => ({ j: new Float32Array(JOINTS), far: 0, n: 0, t: 0, step: 0, pace: 0, act: IDLE, rest: 1, talk: 9, cross: false, shut: false, wet: false, cold: false, dark: false, less: '', coat: [], paint: () => '#ffffff', glow() {} });
+export const newPose = (): Pose => ({ j: new Float32Array(JOINTS), far: 0, n: 0, t: 0, step: 0, pace: 0, act: IDLE, rest: 1, talk: 9, cross: false, shut: false, wet: false, cold: false, dark: false, less: '', coat: [], paint: () => '#ffffff', glow() {}, tip: new Float64Array(3) });
 
 export type Look = {
   /** How large they are drawn, how high their hips are over the ground, and their shoulders and neck over those, in metres. */ big?: number; hip: number; chest: number; neck: number;

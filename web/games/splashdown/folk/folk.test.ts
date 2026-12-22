@@ -20,7 +20,8 @@ import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
 import { stand } from './ground.ts';
 import { linesOf } from './lines.ts';
 import { APART, DOLLY, FOLK, GUS, HETTY, MANY, NELL, NORMAN, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
-import { BEATEN, DONE, OVER, SWAPS, TODO, WARE, folk } from './server.ts';
+import { folk } from './server.ts';
+import { BEATEN, DONE, OVER, SWAPS, TODO, WARE } from './told.ts';
 
 const NOON = 3, NIGHT = DAYS.findIndex(d => d.hour === 'night');
 /** A match with only these people living in it, and `people` in play, well away from any of them. */

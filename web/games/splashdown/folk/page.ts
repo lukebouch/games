@@ -3,11 +3,15 @@ import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Me
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
-import { CROSS, DANCE, DUCK, GIVE, HABIT, HAIL, IDLE, OFF, POINT, SULK, WORK } from './act.ts';
+import { CROSS, DANCE, DUCK, HABIT, HAIL, IDLE, NAP, OFF, SAIL, SULK, WORK } from './act.ts';
 import { doll, newPose, settle, strike, type Pose } from './doll.ts';
 import { LOOKS } from './looks.ts';
-import { FOLK } from './people.ts';
-import { stain } from './server.ts';
+import { FOLK, OTTOLINE } from './people.ts';
+import { balloon, bed, boat, bunch, camp, easel, hatch, lie, onEasel, props, snores, type Setting } from './props.ts';
+import { crate, sign, suitcase, thing } from './things.ts';
+import { stain } from './told.ts';
+import { Canvas } from './canvas.ts';
+import { THINGS } from './favours.ts';
 
 const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(20000, new MeshLambertMaterial());
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
@@ -57,7 +61,30 @@ function close(who: number, n = 0, act = WORK, t = 3.2) {
   [0.3, -1.1, 2.6].forEach((yaw, i) => one(who, n, { act, t, rest: 4 }, 2.6 - i * 2.6, 0, yaw));
   look([0, 1.9, -7.6], [0, 1.12, 0], 32, 6);
 }
+const setting = (far: number, dark = false): Setting => ({ far, t: 3.2, turn: 0, busy: true, dark, less: '', glow() {} });
+/** Where one of them works, with all that is theirs about them: `eye` is where from. */
+function home(who: number, eye: readonly number[] = [-3.6, 3.4, -7.4], dark = false, far = 0) {
+  const r = boxes.rig, o = setting(far, dark);
+  boxes.begin();
+  LOOKS[who].forEach((_, n) => one(who, n, { act: WORK, t: 3.2, rest: 4, dark }, n && who === 3 ? 1 : 0, n && who === 8 ? 0.3 + n * 0.95 : 0, 0, far));
+  props(r.reset(), who, o);
+  if (who === OTTOLINE) { easel(r.reset()); new Canvas().draw(onEasel(r), 1); r.pop(); }
+  if (dark) { bed(r.reset().move(3.4, 0, 0.6), who, o, false, who === 3); } else camp(r.reset().move(3.4, 0, 0.6), who, o);
+  crate(r.reset().move(-1.9, 0, 0.3), '#3f7f9a', who % 2 > 0, far); sign(r.reset().move(0, FOLK[who].tall + 0.5, 0), 1, '#ffd84a', who % 2 > 0);
+  look(eye, [0.9, 0.95, 0], 38, 9);
+}
+/** What they leave by, what they sleep in, and all that they lose. */
+function ways() {
+  const r = boxes.rig, o = setting(0, true);
+  boxes.begin();
+  balloon(r.reset().move(-9, 0, 4), 2, 1, o, false); balloon(r.reset().move(-4, 0, 2), 3, 0, o, true); balloon(r.reset().move(-3.6, 0, 9), 4, 0.5, o, false);
+  hatch(r.reset().move(-0.6, 0, 0), 1, 0, o); hatch(r.reset().move(-3, 0, -2), 0, 0, o); boat(r.reset().move(2.4, 0.2, 0).ry(0.6), '#3f86a8', 0.8, o); one(5, 0, { act: SAIL, t: 1, rest: 3 }, 2.4, 0, 0.6 + Math.PI);
+  bed(r.reset().move(6, 0, 1.5).ry(0.5), 3, o, true, true); snores(r.reset().move(6, 1.4, 2), 1.2, 0); one(6, 0, { act: OFF, rest: -1, pace: 0.6, step: 1 }, 5, -2.4, 0.7); suitcase(r.reset().move(4.3, 0.66, -2.2).ry(0.7), '#7a5638'); suitcase(r.reset().move(3, 0, -3), '#c0503e', true);
+  bunch(r.reset().move(9.4, 0, 2), 1, 1, 0); one(1, 0, { act: 14, t: 1 }, 9.4, 2, 0.4);
+  for (const [i, k] of THINGS.entries()) thing(r.reset().move(-6 + i * 1.15, 0, -5.2).ry(0.3), k, [2, 9, 8, 5, 2, 4, 0, 1, 6, 10, 7, 8][i], 0.4);
+  look([0, 5.4, -15.5], [0, 1.7, 0], 42, 15);
+}
+const lying = (who: number) => { boxes.begin(); const r = boxes.rig; bed(r.reset(), who, setting(0, true), true, who === 3); LOOKS[who].forEach((k, n) => { const p = Object.assign(newPose(), { act: NAP, rest: 2, shut: true, n, less: 'hat' }); strike(k, p, p.j); doll(lie(r.reset(), n), k, p); }); look([-2.6, 3, -3.4], [0.3, 0.6, 0], 36, 5); };
 const counts = () => FOLK.map((k, who) => `${k.name}: ${LOOKS[who].map((_, n) => [0, 1, 2].map(f => { boxes.begin(); return one(who, n, { act: WORK, t: 1 }, 0, 0, 0, f); }).join('/')).join(', ')}`);
-declare global { interface Window { folk?: { sheet: typeof sheet; parade: typeof parade; close: typeof close; counts: typeof counts; who: string[] } } }
-window.folk = { sheet, parade, close, counts, who: LOOKS.flatMap((l, i) => l.map((_, n) => `${i}.${n}`)) };
-void GIVE; void POINT;
+declare global { interface Window { folk?: { sheet: typeof sheet; parade: typeof parade; close: typeof close; home: typeof home; ways: typeof ways; lying: typeof lying; counts: typeof counts; who: string[] } } }
+window.folk = { sheet, parade, close, home, ways, lying, counts, who: LOOKS.flatMap((l, i) => l.map((_, n) => `${i}.${n}`)) };

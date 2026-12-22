@@ -7,7 +7,7 @@ import type { Flight } from './flight.ts';
 import type { Told as Awards } from './finale/awards.ts';
 import type { Told as Badges } from './badges/server.ts';
 import type { Told as Gulls, Mine as Gulled } from './gull/server.ts';
-import type { Told as Folk, ToldOne as FolkOne } from './folk/server.ts';
+import type { Told as Folk, ToldOne as FolkOne } from './folk/told.ts';
 import type { Told as Twist } from './twists/server.ts';
 import type { Told as Sea } from './sea/diving.ts';
 import type { Told as Tools } from './gadgets/tools.ts';

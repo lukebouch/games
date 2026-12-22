@@ -5,7 +5,7 @@ import { castable, floats, level } from '../parklife/ground.ts';
 import type { Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { isRoad } from '../toys/place.ts';
-import { open, patch, stand } from './ground.ts';
+import { CASTS, open, patch, stand } from './ground.ts';
 import type { Exit, Home, Person } from './people.ts';
 
 export type Place = Spot & { yaw: number };
@@ -18,8 +18,6 @@ export type Site = {
 };
 /** How far round where they work they go, how much of it there has to be, in metres, and how many places are tried in one home. */
 const YARD = 15, LEAST = 70, TRIES = 5;
-/** How far out her float lies. */
-export const CASTS = 5;
 const EIGHT = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4), SIXTEEN = Array.from({ length: 16 }, (_, i) => i * Math.PI / 8);
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
 const ahead = (p: { x: number; z: number }, yaw: number, d: number) => ({ x: p.x - Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d });
@@ -74,21 +72,21 @@ export function settle(w: World, k: Person, [hx, hz, hr]: Home, busy: readonly B
       for (const p of yard) if (off(p, at) >= least && clear(p, r) && level(w, p, r) && more(p)) { taken.push({ x: p.x, z: p.z, r }); return p; }
       return null;
     };
-    // Beside them or behind, never between them and what they look at.
-    const crate = find(0.7, 1.5, p => -Math.sin(at.yaw) * (p.x - at.x) - Math.cos(at.yaw) * (p.z - at.z) < 0.6);
+    // Beside them or behind, never between them and what they look at, or whoever comes that way to look at them.
+    const past = (p: Spot) => -Math.sin(at.yaw) * (p.x - at.x) - Math.cos(at.yaw) * (p.z - at.z) < 0.6, high = (p: Spot) => open(w, p, 45, 2.6), crate = find(0.7, 1.5, past);
     if (!crate) continue;
     let how = k.leaves, out: Place | null = null, quay: Spot | null = null;
     if (how === 'boat') for (const p of yard) if (off(p, at) > 3.5 && clear(p, 0.6) && (out = mooring(w, p))) { quay = p; taken.push({ x: p.x, z: p.z, r: 1 }); break; }
     if (!out) {
       // Without water there is always the sky, and without sky there is always down.
-      const up = how === 'cellar' ? null : find(1.3, 4.5, p => open(w, p, 45, 2.6)), spot = up ?? find(1.1, 4);
+      const up = how === 'cellar' ? null : find(1.3, 4.5, p => past(p) && high(p)) ?? find(1.3, 4.5, high), spot = up ?? find(1.1, 4, past) ?? find(1.1, 4);
       if (!spot) continue;
       how = up ? 'balloon' : 'cellar'; out = { ...spot, yaw: face(spot) }; quay = spot;
     }
-    const bed = find(1.25, 2.6);
+    const bed = find(1.25, 2.6, past) ?? find(1.25, 2.6);
     if (!bed) continue;
-    // Head to the nearest wall or away from it, it is all one to them, but square on.
-    return { work: at, crate: { ...crate, yaw: at.yaw }, bed: { ...bed, yaw: Math.round(face(bed) / (Math.PI / 2)) * Math.PI / 2 }, how, out, quay: quay!, yard: yard.filter(p => stand(w, p.x, p.z, p.y) !== null && taken.every(t => t.r === 0.9 || off(t, p) > t.r)) };
+    // All of it faces the way they do, so that from in front it is all to be seen.
+    return { work: at, crate: { ...crate, yaw: at.yaw }, bed: { ...bed, yaw: at.yaw }, how, out, quay: quay!, yard: yard.filter(p => stand(w, p.x, p.z, p.y) !== null && taken.every(t => t.r === 0.9 || off(t, p) > t.r)) };
   }
   return null;
 }

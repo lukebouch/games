@@ -101,10 +101,10 @@ test('a gilded chest stays shut without a key, keeps the key that opens it, and 
   assert.equal(m.view().chests[gilded], 1); assert.ok(!body(1).key);
   stand(1, 0, -4); go(EMPTIED + 0.1); const by = m.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12); assert.equal(by.length, 3); assert.ok(by.some(d => isGold(d.kind)));
 });
-test('G opens a chest from a step away, and does not swap a gun lying by it', () => {
+test('G opens a chest from a step away, and does not swap a gun lying behind them', () => {
   const { m, go, body, stand } = landed(), p = m.find(1)!;
   stand(1, 8, -6.2); go(0.2); assert.equal(m.view().chests[wooden], 0);
-  p.weapon.bag = undefined; m.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
+  p.weapon.bag = undefined; m.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z + 1] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
   go(TICK, { b: K.DROP }); assert.equal(m.view().chests[wooden], 1); assert.equal(p.weapon.gun, gun);
 });
 test('a find of the sea bed is taken like any other, but no robot goes after one', () => {

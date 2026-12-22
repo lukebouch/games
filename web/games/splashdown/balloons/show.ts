@@ -1,4 +1,5 @@
 // What the browser draws, plays and says of the balloons: each gliding between what the server tells, yours as you fly it, the light in its cloth and the holes, its shadow going over the land, how it sounds, and whatever shows the wind.
+import { SOAKED } from '../../paintball/streams.ts';
 import { MeshLambertMaterial, type MeshBasicMaterial } from 'three';
 import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
@@ -46,7 +47,7 @@ type Ship = Stands & {
 type Toy = Spot & { c: string; born: number };
 
 export const showBalloons: Show = stage => {
-  const { field, me, myId, world, tell, sound, colour, say, signal } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], toys: Toy[] = [], ways: (readonly [Stands, Fat | null])[] = [];
+  const { field, me, myId, world, tell, sound, say, signal } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], toys: Toy[] = [], ways: (readonly [Stands, Fat | null])[] = [];
   const solid = new Boxes(1500, lit(new MeshLambertMaterial())), dark = new Boxes(90, shadow()), mat = cloth(), wind = { x: 0, z: 0 }, foot = newFoot(), gust = newWind();
   solid.mesh.receiveShadow = true;
   let v: View | null = null, time = 0, added = false, was = -1, since = -9, hush = 0, warned = 0;
@@ -120,7 +121,7 @@ export const showBalloons: Show = stage => {
     s.bag[1 - near].mesh.visible = false; bag.mesh.visible = !out;
     if (out) return;
     const torn = v!.torn[s.n] ?? [];
-    if (s.torn !== torn) { s.torn = torn; for (const b of s.bag) b.paint(torn, colour); }
+    if (s.torn !== torn) { s.torn = torn; for (const b of s.bag) b.paint(torn, () => SOAKED); }
     // By day the flame hardly shows through it, and by night the whole of it is a lantern.
     const flick = still() ? 0.95 : 0.88 + 0.12 * Math.sin(time * 27 + s.n) * Math.sin(time * 11.3), to = s.flat ? 0 : s.on & BURN ? lit * flick : s.gas > 0 ? idle : 0;
     s.glow += (to - s.glow) * (s.on & BURN ? 0.4 : 0.1);

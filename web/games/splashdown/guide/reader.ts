@@ -62,7 +62,7 @@ function bind() {
   function front(): Node[] {
     const b = open(), last = ALL.filter(p => b[p.id]).reduce<Page | null>((q, p) => (q && (b[q.id].day > b[p.id].day || newThisMatch().indexOf(q.id) > newThisMatch().indexOf(p.id)) ? q : p), null), art = el('canvas');
     hang(art, last ?? ALL[1], !!last, undefined, true);
-    return [el('header', 'sd-title', el('small', '', 'A pocket'), el('h2', '', 'Field Guide'), el('small', '', 'to the living things of Paintball Island')), el('figure', last ? '' : 'blank', art), el('p', 'sd-owner', 'This book belongs to ', el('em', '', reader?.name(reader.myId) ?? ''))];
+    return [el('header', 'sd-title', el('small', '', 'A pocket'), el('h2', '', 'Field Guide'), el('small', '', 'to the living things of Splashdown Island')), el('figure', last ? '' : 'blank', art), el('p', 'sd-owner', 'This book belongs to ', el('em', '', reader?.name(reader.myId) ?? ''))];
   }
   /** Opposite it: how much of each chapter is filled in, and what is new. */
   function contents(): Node[] {

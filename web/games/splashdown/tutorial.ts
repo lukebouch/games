@@ -1,5 +1,6 @@
 import * as G from '../paintball/rules.ts';
 import { C } from '../paintball/look.ts';
+import { skin } from '../paintball/guns.ts';
 import { POSE, fighter, type Pose } from '../paintball/models.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
@@ -9,8 +10,10 @@ import { canopy, hung, type Shape } from './chute.ts';
 import { handsOn, craft } from './fleet/models.ts';
 import { gantry, trolley } from './rides/models.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
+import { GLEAM, SOAKERS, WATER } from './arms/soakers.ts';
 import { SOLO, type Settings } from './rules.ts';
-import { SLOTS, gunWith, type Kind } from './gear.ts';
+import { DRIPS, FILLS } from './soak/rules.ts';
+import { NAMES, SLOTS, gunWith, type Kind } from './gear.ts';
 
 const W = 1000, H = 562.5, [RED, BLUE] = G.TEAM_COLORS, PINK = '#ff3d7f', SEA = '#3aa3dc', SAND = '#ecd9a0', GRASS = ['#78bd4e', '#83c957'];
 const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
@@ -18,7 +21,9 @@ const pic = (loop: number, still: number, draw: (k: Kit, s: Sketch, t: number) =
   const { g } = k;
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   k.box(0, 0, W, H, '#7fd0f2');
-  draw(k, new Sketch(g, W, H), t);
+  // The page how to play is on may show Paintball's too, so the water guns are out only while this is drawn.
+  const was = skin(SOAKERS);
+  try { draw(k, new Sketch(g, W, H), t); } finally { skin(was); }
   g.restore();
 } });
 const man = (s: Sketch, x: number, y: number, z: number, yaw: number, p: Partial<Pose>, tip = 0) => { s.rig.reset().move(x, y, z).ry(yaw).rx(tip); fighter(s.rig, { ...POSE, outfit: 1, ...p }); };
@@ -92,14 +97,14 @@ const gather = (s: Sketch, k: Kit, t: number, kinds: readonly [Kind, string][], 
   s.paint();
   kinds.forEach(([, name], i) => { const u = t - TIMES[i]; if (u > 0 && u < 0.8) { const q = s.at(Math.min(4, SPOTS[i]), 2.5, 0); k.tag(name, q.x, q.y - u * 30, { size: 4.6 }); } });
 };
-/** A rifle, a tin of paint and a sniper are picked up on the way, and then the rifle is taken in hand again. */
+/** A rifle, a jug of water and a sniper are picked up on the way, and then the rifle is taken in hand again. */
 const loot = pic(7.4, 1.15, (k, s, t) => {
   const back = t > 6.2;
-  gather(s, k, t, [['rifle', 'Rifle'], ['paint', 'Paint tin'], ['sniper', 'Sniper']], got => ({ pose: { gun: got[2] && !back ? G.SNIPER : got[0] ? G.RIFLE : G.PISTOL } }));
-  if (t > 5.8) press(k, '2', 'LB', 'Rifle', back && t < 6.6);
+  gather(s, k, t, [['rifle', NAMES.rifle], ['paint', NAMES.paint], ['sniper', NAMES.sniper]], got => ({ pose: { gun: got[2] && !back ? G.SNIPER : got[0] ? G.RIFLE : G.PISTOL } }));
+  if (t > 5.8) press(k, '2', 'LB', NAMES.rifle, back && t < 6.6);
 });
 /** Rarer things, picked up the same way. */
-const rare = pic(6.2, 1.15, (k, s, t) => gather(s, k, t, [['smock', 'Paint smock'], ['wings', 'Wings'], ['goldRifle', 'Golden Rifle']], got => ({ smock: got[0], pose: { wings: got[1], gun: got[2] ? G.RIFLE : G.PISTOL } })));
+const rare = pic(6.2, 1.15, (k, s, t) => gather(s, k, t, [['smock', NAMES.smock], ['wings', NAMES.wings], ['goldRifle', NAMES.goldRifle]], got => ({ smock: got[0], pose: { wings: got[1], gun: got[2] ? G.RIFLE : G.PISTOL } })));
 /** The ring's wall around (`cx`, `cz`), as much of it as is from `a` to `b` round. */
 const wall = (k: Kit, s: Sketch, cx: number, cz: number, r: number, a: number, b: number) => {
   const { g } = k, top: { x: number; y: number }[] = [], foot: { x: number; y: number }[] = [], n = 48;
@@ -178,7 +183,7 @@ const about = pic(6, 2.6, (k, s, t) => {
   man(s, bx, 0.55, 5.35, Math.PI / 2, { c: RED, team: -1, sit: true, hands: handsOn('buggy', 0)! });
   craft(s.rig.reset().move(bx, 0.02 + Math.abs(Math.sin(t * 9)) * 0.05, 5.35).ry(Math.PI / 2), 'buggy', { ...look, spin: t * 14, steer: 0, n: 1 }); s.paint();
 });
-/** One hit and the last of the others is out, and there is dancing as the plane goes over. */
+/** One more hit and the last of the others is soaked through, and there is dancing as the plane goes over. */
 const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   const hit = t > 1, up = (i: number) => t > 1.6 ? Math.abs(Math.sin((t + i * 0.23) * 6)) * 0.55 : 0;
   s.look(-1, 2.2, 7, 0.4, 1.75, -1, 48);
@@ -186,7 +191,7 @@ const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   plane(s.rig.reset().move(52 - t * 3, 17, -90).ry(1.2), t, 1); s.paint();
   hut(s, -8.5, 0, -10, C.yellow); tree(s, -14, 0, -13, 1.4); s.paint();
   if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, outfit: 2, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
-  if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; s.rig.reset().box(0.15, 0.15, 0.15, BLUE, lerp(-0.6, 2.9, u), 1.2, lerp(-0.4, -3.2, u)); }
+  if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; for (let i = 0; i < 6; i++) { const q = u - i * 0.07; if (q > 0) s.rig.reset().box(0.15, 0.13, 0.15, i % 3 ? WATER : GLEAM, lerp(-0.6, 2.9, q), 1.2, lerp(-0.4, -3.2, q)); } }
   s.paint();
   const won = t > 1.6;
   for (const [i, x, z, outfit] of alone ? [[0, -0.8, 0.2, 1]] as const : [[2, -2.9, -1.2, 0], [1, 1, -1.4, 2], [0, -0.9, 0.2, 1]] as const) man(s, x, up(i), z, won ? Math.PI + 0.25 : -0.85, { c: BLUE, team: -1, outfit, bare: won, kick: i ? 0 : t > 0.75 && t < 0.9 ? 1 : 0 });
@@ -196,18 +201,21 @@ const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
 });
 const SOLE = last(true), SIDE = last(false);
 
+/** How anyone goes out. */
+const SOAKS = `You have **one life**. Every hit **soaks** you more, and soaked through, you are out. Keep clear for **${DRIPS / 60} seconds** and you start to dry.`;
+
 export function tutorial(s: Settings): Tutorial {
   const solo = s.party === SOLO, take = by('press [G]', 'press [Left]', 'tap [Take]');
   const steps: Step[] = [
     { title: 'Jump when you like', text: 'Walk about in the plane until its **ramp comes down** over the island. Then **run off the back** wherever you like: your **parachute** opens at once.', picture: jump },
     { title: 'Fly your parachute', text: `${by('[A] and [D] bank', 'Left and right on the left stick bank', 'Dragging left and right on the left banks')} you into a turn. ${by('[W]', 'Up', 'Up')} tips your **nose down**, to drop fast and gain speed. ${by('[S]', 'Down', 'Down')} tips your **nose up**: you climb on the speed you have, and slow as you do. Do it just above the ground to land softly.`, picture: steer },
-    { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
-    { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
+    { title: 'Find guns and water', text: `You land with a Squirter and **${(gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare) / gunWith(G.PISTOL).hopper} tanks** of water. Walk over things to pick them up. You carry **${SLOTS} water guns**, each with its own tank. **Stand in any water** to fill them, ${FILLS / 60} seconds for the one in hand, or find a **water jug**, which does it anywhere. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
+    { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **raincoat** takes the first of a soaking for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
     { title: 'Ride something', text: `**Boats, buggies, carts, balloons and a submarine** stand about for anyone: ${take} beside one to get in, and again to get out. **Zip lines**, cable cars and circus cannons go between the hills and over the water. There is plenty to find on the way: **treasure chests**, sunken ruins, wild animals, and three **ranger badges** to earn.`, picture: about },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     { title: 'Mind the great wave', text: 'Once in most matches a **great wave** comes in from the sea. Ranger Radio says which shore it is headed for, and you can see it from far off. Get **off the beach and up somewhere high**, or it carries you away. As the sea draws back before it, there is **treasure on the bare sand**.', picture: wave },
-    solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
-      : { title: 'Be the last side in', text: 'You have **one life**, and one hit puts you out. Your side wins if anyone on it is still in at the end.', picture: SIDE },
+    solo ? { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE }
+      : { title: 'Be the last side in', text: `${SOAKS} Your side wins if anyone on it is still in at the end.`, picture: SIDE },
   ];
   const controls = by<Lessons['controls']>(
     [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]'], ['Change guns', '[1] to [3]']],
@@ -223,9 +231,9 @@ export function tutorial(s: Settings): Tutorial {
         ['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')],
         ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
-        ['Throw a grenade', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
+        ['Throw a water balloon', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'A red and gold chest needs a golden key, and has the best of what there is.', 'Under water you can hold your breath for a while. A scuba tank lets you stay down.', 'Listen to Ranger Radio: it says who is visiting today, and where.', 'Jump early to pick your spot, and dive with your nose down to be first to the guns.', 'A dive builds speed. Nose up out of it to turn that into height.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'A red and gold chest needs a golden key, and has the best of what there is.', 'Under water you can hold your breath for a while. A scuba tank lets you stay down.', 'Listen to Ranger Radio: it says who is visiting today, and where.', 'Jump early to pick your spot, and dive with your nose down to be first to the guns.', 'A dive builds speed. Nose up out of it to turn that into height.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more water for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the water in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

@@ -1,4 +1,5 @@
 // What the browser draws, plays and says of the fleet: each one gliding between what the server tells, yours as you drive it, the camera behind it, its noises, wakes and dust, and the paint on it.
+import { SOAKED } from '../../paintball/streams.ts';
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { still } from '../../../kit/canvas/motion.ts';
@@ -41,7 +42,7 @@ type Ship = Pose & Look & {
 };
 
 export const showFleet: Show = stage => {
-  const { field, me, myId, world, tell, sound, colour } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Pose, Craft][] = [];
+  const { field, me, myId, world, tell, sound } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Pose, Craft][] = [];
   const solid = new Boxes(4200, lit(new MeshLambertMaterial())), foam = new Boxes(900, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false })));
   solid.mesh.receiveShadow = true; foam.mesh.renderOrder = 1;
   let v: View | null = null, time = 0, added = false;
@@ -198,7 +199,7 @@ export const showFleet: Show = stage => {
         const p = into(s, e.at[0] - s.x, e.at[1] - s.y, e.at[2] - s.z), q = SPEC[s.kind];
         if (Math.abs(p.x) > q.wide + 0.5 && s.kind !== 'balloon' || Math.abs(p.z) > q.long + 0.6 && s.kind !== 'balloon' || p.y < q.low - 0.3 || p.y > (s.kind === 'balloon' ? 15 : q.high + 0.4) || Math.hypot(p.x, p.z) > 5 || s.marks.some(m => m.b === e.b)) continue;
         const n = into(s, e.n[0], e.n[1], e.n[2]);
-        s.marks.push({ ...p, b: e.b, c: colour(e.by), nx: n.x, ny: n.y, nz: n.z, s: 0.26 + e.b % 5 * 0.035 });
+        s.marks.push({ ...p, b: e.b, c: SOAKED, nx: n.x, ny: n.y, nz: n.z, s: 0.26 + e.b % 5 * 0.035 });
         if (s.marks.length > MARKS) s.marks.shift();
         break;
       }

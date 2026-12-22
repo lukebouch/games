@@ -86,9 +86,9 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
   function helped(o: Own) {
     const is = { steady: o.steady ?? 0, clean: o.clean ?? 0, zip: o.zip ?? 0 };
     if (is.steady > had.steady + 1) say('A perfect marshmallow: your aim is steadier for a while', true);
-    if (is.clean > had.clean + 1) { say('Squeaky clean: the next paint slides right off you', true); tell(N.fresh); }
+    if (is.clean > had.clean + 1) { say('Squeaky clean: the next hit runs right off you', true); tell(N.fresh); }
     if (is.zip > had.zip + 1) say('Lemonade! You run quicker for a while', true);
-    if (!is.clean && had.clean > 1 && me()) { say('The paint slid right off you', true); tell(N.fresh); }
+    if (!is.clean && had.clean > 1 && me()) { say('The water ran right off you', true); tell(N.fresh); }
     had = is;
     const seen = new Set(o.spotted ?? []), more = [...seen].filter(id => !spied.has(id)).length;
     if (more && me()) { tell(N.spotted, 0, 0.8); if (!spied.size) say(`Spotted ${more === 1 ? 'someone' : more}: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows where`, false); }
@@ -281,7 +281,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       const u = mine(), out: Meter[] = [], t = u ? since(u) : 0;
       if (u?.what === S.LOOK) { const n = 1 - t / (S.LOOKING * TICK); out.push({ label: 'Coin', n: clamp(n, 0, 1), c: '#ffcf3f', low: n < 0.2 }); }
       if (u?.what === S.TOAST) out.push({ label: 'Toasting', n: clamp(t / (S.TOASTING * TICK), 0, 1), c: '#ffb02e' });
-      if (u?.what === S.SOAK) out.push({ label: 'Soaking', n: clamp(t / (S.SOAKING * TICK), 0, 1), c: '#4fd0c4' });
+      if (u?.what === S.SOAK) out.push({ label: 'Bathing', n: clamp(t / (S.SOAKING * TICK), 0, 1), c: '#4fd0c4' });
       return out;
     },
     pins: () => charts.filter(c => v?.loot[c.i]).map(({ x, z }): Pin => ({ x, z, c: '#ffc21a', kind: 'spot', name: 'Rare find' })),
@@ -295,7 +295,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
         if (u.what === S.LOOK) return 'Look about: whoever you find shows on your side’s map';
         if (u.what === S.LIGHT) return 'Lighting it: everyone will see the smoke';
         if (u.what === S.TOAST) return 'Toasting a marshmallow: keep still';
-        if (u.what === S.SOAK) return 'Soaking: when you are clean, the next paint slides off';
+        if (u.what === S.SOAK) return 'Bathing: when you are clean, the next hit runs off you';
         if (u.what === S.FLY) return 'Your kite shows whoever is about on your side’s map';
         return null;
       }

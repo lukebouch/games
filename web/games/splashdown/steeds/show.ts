@@ -6,7 +6,7 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Hang } from '../../paintball/arena.ts';
-import { paintColor } from '../../paintball/look.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
@@ -58,7 +58,7 @@ export const showSteeds: Show = stage => {
   const { field, me, myId, world, tell, sound, now } = stage, all: Beast[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Beast, number, boolean][] = [];
   const boxes = new Boxes(1500, lit(new MeshLambertMaterial())), hitch = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: 0, has: false };
   boxes.mesh.receiveShadow = true; field.adopt(boxes);
-  let v: View | null = null, time = 0, turned = 0, mode = 0, chat = 3, step = 0;
+  let v: View | null = null, time = 0, turned = 0, chat = 3, step = 0;
   /** Which one G would get you on, or -1. */
   let given = -1;
   /** Which is yours, since when, and where your eye last was in the saddle and out of it. */
@@ -70,7 +70,7 @@ export const showSteeds: Show = stage => {
   // ---- How each is held just now
   let under_: World | null = null, whose: Beast, sin = 0, cos = 1;
   const p: Look = {
-    n: 0, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [], paint: c => paintColor(mode, c), load: null, far: 0, tilt: 0, fur: 0, tucked: 0, ridden: false, flex: 0,
+    n: 0, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [], paint: () => SOAKED, load: null, far: 0, tilt: 0, fur: 0, tucked: 0, ridden: false, flex: 0,
     /** Each foot finds the ground for itself. */
     floor(x, z) {
       const b = whose, k = SIZE[b.kind];
@@ -270,7 +270,7 @@ export const showSteeds: Show = stage => {
   return {
     is: 'steed',
     view(next, own) {
-      v = next; mode = next.mode; given = own.steed ?? -1;
+      v = next; given = own.steed ?? -1;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.steeds });
       if (hist.length > 40) hist.shift();
       for (let i = 0; i < all.length; i++) if (next.steedCoats[i]) all[i].coat = next.steedCoats[i];
@@ -360,7 +360,7 @@ export const showSteeds: Show = stage => {
       const jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' }), leap = forDevice({ keys: 'Space to jump', pad: 'A to jump', touch: '' });
       return [...{
         horse: ['It takes low fences by itself', leap], bison: ['Give it room to stop'], ostrich: [`Hold ${jump} to come down slowly`],
-        tortoise: ['Its shell stops paint'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
+        tortoise: ['Its shell stops water'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
       }[b.kind], `${forDevice({ keys: 'G', pad: 'Left', touch: 'Take' })} to get off`].filter(Boolean).join(' · ');
     },
     /** Only those nobody is on, and only near by. */

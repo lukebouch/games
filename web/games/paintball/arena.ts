@@ -17,7 +17,7 @@ import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './le
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { beside } from './watching.ts';
-import { gunModel } from './guns.ts';
+import { gunModel, skin, type Skin } from './guns.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Outfit, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Frame, type Pin } from './minimap.ts';
@@ -28,6 +28,7 @@ import type { Rig } from '../../kit/three/rig.ts';
 import { Flyer } from './flyer.ts';
 import { alreadyDrawn, plane } from './splat.ts';
 import { Spray } from './spray.ts';
+import { DROPS, SOAKED, Streams } from './streams.ts';
 import { arrival, safeToVisit, visitFor } from './arrival.ts';
 import { keepStage, opensItself, splatted, stageNow, type Stage } from './first-gun.ts';
 import { matchStatus, pauseMenu, type Menu } from './menu.ts';
@@ -64,6 +65,8 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 export type Arm = { sound: S.Sound; hop?: S.Sound; land?: S.Sound; burst?: S.Sound; ball(r: Rig, c: string, age: number, seed: number, film: Rig): void };
 /** What they have to throw or set down: what using it does, in a word, and how it looks in the hand. */
 export type Pocket = { item: G.Item; name: string; n: number; act: string; hold?(r: Rig, c: string): void };
+/** Water in place of paint, for a game that is played with it: how the guns look, what they are called and what firing them sounds like, and what is lobbed in place of a rocket or a grenade, `size` metres across. */
+export type Water = { guns: Skin; names: Partial<Record<G.Gun, string>>; sounds: Partial<Record<G.Gun, S.Sound>>; balloon?(r: Rig, c: string, size: number): void };
 /** What another game on this engine brings: its field, any more ways to move, and what it draws and says besides. */
 export type Extra = {
   name: string; /** The scale its music is in, up from the keynote. */ scale: readonly number[];
@@ -79,6 +82,7 @@ export type Extra = {
   options?: readonly Option[];
   /** Guns of its own. */
   arms?: Partial<Record<G.Brought, Arm>>;
+  water?: Water;
   /** Something of its own to read, from the menu over the game: what the button says, and what opens it. */ book?: { says(): string; open(): void };
   open(t: { field: Field; /** Aborts as the game closes. */ signal: AbortSignal; myId: number; /** What lies over the picture, for a game to add to. */ hud: HTMLElement; /** What they have in hand. */ holding(): G.Item; /** Which way they look. */ yaw(): number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** What someone goes by. */ name(id: number): string;
@@ -219,10 +223,12 @@ export async function prebake(map: number, night: boolean) {
 }
 /** How long you see yourself fall before you watch whoever did it. */
 const FALL_FOR = 0.6;
+/** How many wet patches someone who joins is shown, still drying. The rest have had their time. */
+const STILL_WET = 60;
 /** How long after being splatted a body is as it stays lying. */
 const LYING = OUT_FOR - 0.3;
 type Seen = { time: number; v: K.View };
-type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; prediction?: K.Vec; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean; /** Its place among those that left the gun with it. */ n: number };
+type Ball = { b: number; by: number; seq: number; ball: P.Ball; c: string; /** Where it is drawn from, until it has caught up with where it is. */ dx: number; dy: number; dz: number; age: number; px: number; py: number; pz: number; spent: boolean; prediction?: K.Vec; passed?: boolean; seed: number; gun: G.Gun; /** Fired by us, and not by a sentry of ours. */ mine: boolean; /** Its place among those that left the gun with it. */ n: number; /** From a sentry. */ sentry?: boolean };
 type Body = { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; shown: boolean; stride: number; pace: number; crouch: number; kick: number; load: number; out: number; paint: string; light: Float32Array; next: number; f: number; life: number; fy: number; shX: number; shY: number; shZ: number; shGy: number; shD: number };
 
 /** Throws if there is no WebGL. `say` shows a message in place of the game, or null to show the game, with a button that calls `again` if there is one. */
@@ -230,7 +236,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const { myId, signal, spectating } = ctx, settings = G.played(ctx.settings), night = G.isNight(settings), exploring = settings.mode === G.EXPLORE, drops = G.isFlag(settings.mode);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = -1; canvas.setAttribute('aria-label', 'The field');
-  const field = new Field(canvas);
+  const field = new Field(canvas, !!extra?.water);
+  if (extra?.water) { const was = skin(extra.water.guns); signal.addEventListener('abort', () => skin(was)); }
   const zone = (cls: string, label: string, face: Node | string = label) => {
     const e = el('div', 'pb-touch ' + cls, face);
     e.ariaLabel = label;
@@ -256,6 +263,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
   const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else if (stage === 'new' && pickable() && i === input.item && i === input.gun) input.openPick(); else input.pick(exploring && i === input.item ? input.gun : i); }, by => { if (by) switchTo(by); else turned = true; });
+  hud.water = extra?.water?.names ?? null;
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -377,6 +385,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const ally = (mine: K.PlayerView | undefined, p: K.PlayerView) => exploring || !!mine && mine.team >= 0 && mine.team === p.team;
   const body = (id: number) => { let b = bodies.get(id); if (!b) bodies.set(id, b = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, shown: false, stride: 0, pace: 0, crouch: 0, kick: 0, load: -1, out: -1, paint: '#fff', light: new Float32Array([0, 0, 0, 1]), next: 0, f: 0, life: -1, fy: 0, shX: NaN, shY: NaN, shZ: NaN, shGy: NaN, shD: 0 }); return b; };
   const ballColor = (by: number) => { const p = player(by); return colorOf(p); };
+  /** What flies up where something of theirs lands: their paint, or water, which is nobody's. */
+  const thrown = (by: number) => (extra?.water ? DROPS : ballColor(by));
 
   // ---- sound ----
   const audio = arenaAudio(cam);
@@ -494,8 +504,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (more) { const p = more.pocket(); input.pocket = true; input.carry(kit.grenades, kit.sentries, p?.item === G.THING ? p.n : 0); }
     const fresh = ahead.snap(w, o, v.phase === 'play');
     if (v.full && !K.keptUp(was, seen, v)) {
-      seen = v.full.last; balls = []; spray.clear(); painted.clear(); hud.clearFeed(); field.clearPaint();
-      for (const p of v.full.paint) paint(p, true);
+      seen = v.full.last; balls = []; streams?.clear(); spray.clear(); painted.clear(); hud.clearFeed(); field.clearPaint();
+      // Water has dried by the time it is this far back.
+      for (const p of extra?.water ? v.full.paint.slice(-STILL_WET) : v.full.paint) paint(p, true);
       for (const b of v.full.balls) launch(b, true);
       for (const s of v.full.feed) hud.splat(v, s, now);
     }
@@ -590,7 +601,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (quiet || !live) return;
     if (surface !== undefined && !spray.deep(at[1], surface)) spray.splash(at[0], surface, at[2], 0.38);
     // Paint that got down to something in deep water only thuds there, and hangs as a cloud. One of many at once is only its share of the noise.
-    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(surface === undefined ? armOf(gun)?.land ?? S.splat : S.splat, ...at, (surface === undefined ? 0.8 : 0.35) * share); spray.burst(at, n, c, 12 * share); }
+    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(surface === undefined ? armOf(gun)?.land ?? S.splat : S.splat, ...at, (surface === undefined ? 0.8 : 0.35) * share); spray.burst(at, n, extra?.water ? DROPS : c, 12 * share); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -611,36 +622,35 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'toss': if (e.by === myId) lessons.did('grenade'); sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'placed': if (e.by === myId) lessons.did('sentry'); sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'boom':
-        if (e.gun) { const { reach, marks } = G.specOf(e.gun).blast!; sound(armOf(e.gun)?.burst ?? S.boom, ...e.at, 1); spray.burst(e.at, [0, 1, 0], ballColor(e.by), marks * 3, reach * 0.8); break; }
-        sound(S.boom, e.at[0], e.at[1], e.at[2], e.rocket ? 1.5 : 1.2); spray.burst(e.at, [0, 1, 0], ballColor(e.by), e.rocket ? 140 : 90, (e.rocket ? G.ROCKET_BLAST : G.BLAST) * 0.8); break;
+        if (e.gun) { const { reach, marks } = G.specOf(e.gun).blast!; sound(armOf(e.gun)?.burst ?? S.boom, ...e.at, 1); spray.burst(e.at, [0, 1, 0], thrown(e.by), marks * 3, reach * 0.8); break; }
+        sound(S.boom, e.at[0], e.at[1], e.at[2], e.rocket ? 1.5 : 1.2); spray.burst(e.at, [0, 1, 0], thrown(e.by), e.rocket ? 140 : 90, (e.rocket ? G.ROCKET_BLAST : G.BLAST) * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
         const soft = more?.soft(e.at);
-        spray.burst(e.at, e.n, ballColor(e.by), 6, 1, false);
+        spray.burst(e.at, e.n, thrown(e.by), 6, 1, false);
         sound(soft ? S.splat : S.ding, ...e.at, 0.5);
         if (e.by === myId && !soft) tell(S.safe);
         break;
       }
-      case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); spray.burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
+      case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); spray.burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], thrown(e.of), 40, 2); break;
       case 'hit': {
         balls = balls.filter(b => b.b !== e.b);
-        const c = ballColor(e.by);
-        if (e.on !== myId) spray.burst(e.at, e.n, c, e.safe ? 5 : 16, 1, !e.safe);
-        if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : 'out'); tell(e.safe ? S.safe : S.splatted); }
+        if (e.on !== myId) spray.burst(e.at, e.n, thrown(e.by), e.safe ? 5 : 16, 1, !e.safe);
+        if (e.by === myId && e.on !== myId) { hud.hit(e.safe ? 'safe' : e.wet ? 'wet' : 'out'); tell(e.safe ? S.safe : e.wet ? S.splat : S.splatted); }
         else if (e.on === myId && e.safe) tell(S.safe);
         sound(S.splat, ...e.at, e.on === myId || e.by === myId ? 0.55 : 1);
         break;
       }
       case 'out': {
         if (!replaying()) hud.splat(v, e, now);
-        const b = body(e.on), c = ballColor(e.by);
+        const b = body(e.on), c = extra?.water ? SOAKED : ballColor(e.by);
         b.out = 0; b.paint = c;
         if (e.on === myId) {
           hud.mask(c, e.id); tell(S.out);
           b.x = me.x; b.y = me.y; b.z = me.z; b.yaw = input.yaw; b.shown = true;
         }
-        if (b.shown) { const n = [0, 1, 0] as const; spray.burst([b.x, b.y + 1.1, b.z], n, c, 34, 1.35); }
+        if (b.shown) { const n = [0, 1, 0] as const; spray.burst([b.x, b.y + 1.1, b.z], n, thrown(e.by), 34, 1.35); }
         watched = e.by; focusAt = now;
         break;
       }
@@ -666,21 +676,24 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   const reloadOf = (f: number) => G.specOf(K.gunOf(f)).reload * TICK;
-  const armOf = (g: G.Gun | undefined) => G.isBrought(g) ? extra?.arms?.[g] : undefined, soundOf = (g: G.Gun) => armOf(g)?.sound ?? SOUND[g] ?? S.shot;
+  const armOf = (g: G.Gun | undefined) => G.isBrought(g) ? extra?.arms?.[g] : undefined, soundOf = (g: G.Gun) => armOf(g)?.sound ?? extra?.water?.sounds[g] ?? SOUND[g] ?? S.shot;
 
   // ---- paint in the air ----
-  function add(b: Ball) { balls.push(b); if (balls.length > 220) balls.shift(); return b; }
+  /** A stream cut short in the air would show, where one ball fewer doesn't. */
+  const flying = extra?.water ? 400 : 220;
+  function add(b: Ball) { balls.push(b); if (balls.length > flying) balls.shift(); streams?.add(b); return b; }
   function launch(e: K.BallView, restored = false) {
     P.fanned(P.ballOf(e.gun, ...e.at, ...e.v), e.seq).forEach((ball, n) => put(e, ball, n, restored));
   }
   function put(e: K.BallView, ball: P.Ball, i: number, restored: boolean) {
-    const b = add({ b: e.b + i, by: e.by, seq: e.seq, ball, c: ballColor(e.by), dx: 0, dy: 0, dz: 0, age: 0, px: 0, py: 0, pz: 0, spent: false, seed: e.b + i, gun: e.gun, mine: e.by === myId && !e.sentry, n: i });
+    const b = add({ b: e.b + i, by: e.by, seq: e.seq, ball, c: ballColor(e.by), dx: 0, dy: 0, dz: 0, age: 0, px: 0, py: 0, pz: 0, spent: false, seed: e.b + i, gun: e.gun, mine: e.by === myId && !e.sentry, n: i, sentry: !!e.sentry });
     const from = e.sentry ? undefined : bodies.get(e.by);
     const x = from?.shown ? from.x - Math.sin(from.yaw) * 0.7 : e.at[0], y = from?.shown ? from.y + (from.crouch > 0.5 ? 0.85 : 1.25) : e.at[1] - 0.2, z = from?.shown ? from.z - Math.cos(from.yaw) * 0.7 : e.at[2];
     b.px = b.ball.x; b.py = b.ball.y; b.pz = b.ball.z;
     // What hangs about was fired long before a joiner came.
     for (let n = Math.min(restored && ball.as ? ball.t : 30, Math.floor(tickNow() - e.tick)); n > 0 && !b.spent; n--) fly(b, restored);
-    if (!e.sentry && Math.hypot(x - e.at[0], y - e.at[1], z - e.at[2]) < 4) { b.dx = x - b.ball.x; b.dy = y - b.ball.y; b.dz = z - b.ball.z; }
+    // A sentry's stream has to start at the sentry, however late word of it came.
+    if ((!e.sentry || streams) && Math.hypot(x - e.at[0], y - e.at[1], z - e.at[2]) < 4) { b.dx = x - b.ball.x; b.dy = y - b.ball.y; b.dz = z - b.ball.z; }
   }
   /** One tick. A copy that lands waits out of sight for the server's word, except that our own paint shows at once. */
   function fly(b: Ball, restored = false) {
@@ -705,7 +718,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     if (!hit) return;
     b.spent = true;
-    if (!restored && hit === 'gone' && b.ball.t > 0) spray.burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], b.c, 4, 1, false);
+    if (!restored && hit === 'gone' && b.ball.t > 0) spray.burst([b.ball.x, b.ball.y, b.ball.z], [0, 1, 0], extra?.water ? DROPS : b.c, 4, 1, false);
     // A rocket's blast is the server's to say.
     if (hit === 'gone' || hit.on !== null || !b.mine || b.gun === G.RPG || b.ball.as?.blast) return;
     b.prediction = [hit.x, hit.y, hit.z];
@@ -720,6 +733,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     return marks;
   }
   const spray = new Spray(field, cam, () => world!, sound);
+  const streams = extra?.water ? new Streams(myId, (x, y, z, r) => field.inView(x, y, z, r)) : null;
 
   // ---- the RPG, fired from the map ----
   /** Where on the map a rocket of ours would come down, while it is up. Kept for the life, so it opens where it was. */
@@ -741,7 +755,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     { const dx = strike.x - m.x, dz = strike.z - m.z, d = Math.hypot(dx, dz), most = G.ROCKET_REACH * 1.08; if (d > most) { strike.x = m.x + dx / d * most; strike.z = m.z + dz / d * most; } }
     if (!input.launch || snap!.phase !== 'play') return;
     const at = strikeAim(m, strike);
-    if (!at) { hud.say('Too far for the RPG', performance.now() / 1000); tell(S.empty, 0.16); return; }
+    if (!at) { hud.say(`Too far for the ${extra?.water?.names[G.RPG] ?? 'RPG'}`, performance.now() / 1000); tell(S.empty, 0.16); return; }
     if (m.down || m.reload || m.cool || !m.ammo) { tell(S.empty, 0.16); return; }
     k.yaw = at.yaw; k.pitch = at.pitch; k.b |= K.FIRE;
   }
@@ -1159,6 +1173,18 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   /** When the camera last dropped in behind each player, so it takes turns among them. */
   const droppedIn = new Map<number, number>();
+  /** Where the water of a shot comes from now: the end of the gun it left, while whoever fired it still has it up. */
+  function spout(s: { by: number; mine: boolean; gun: G.Gun; sentry?: boolean }) {
+    if (s.sentry) return null;
+    if (s.mine && ahead.me && !outside()) {
+      // From just under the eye with a scope up, so that it doesn't fill the glass.
+      if (throughScope() || peers()) return { x: eye.x, y: eye.y - 0.16, z: eye.z };
+      const tip = muzzle(field.things.rig, hold, s.gun, input.yaw, input.pitch, field.cam.fov);
+      return { x: eye.x + tip[9], y: eye.y + tip[10], z: eye.z + tip[11] };
+    }
+    const b = bodies.get(s.by);
+    return b?.shown && b.out < 0 ? { x: b.x - Math.sin(b.yaw) * 0.7, y: b.y + (b.crouch > 0.5 ? 0.85 : 1.25) + Math.sin(b.pitch) * 0.6, z: b.z - Math.cos(b.yaw) * 0.7 } : null;
+  }
   function paintThings(now: number, dt: number, blur: number) {
     const t = field.things, r = t.rig, w = world!;
     const warm = night && peers();
@@ -1223,18 +1249,26 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       t.light = y < -0.4 ? DIM : AIR;
       const { vx, vy, vz } = b.ball;
       const sniper = b.gun === G.SNIPER;
-      if (blur && !warm && b.age > dt && !b.ball.as?.drift) {
+      // Drawn all together below, once each has moved on.
+      if (streams && Streams.jets(b.gun)) continue;
+      if (blur && !warm && b.age > dt && !b.ball.as?.drift && !(streams && b.gun === G.RPG)) {
         // Keep the solid ball at its simulated position. The streak covers up to 12 ms of flight.
         const length = Math.min(0.65, Math.hypot(vx, vy, vz) * 0.012 * blur), size = sniper ? 0.1 : 0.14;
         field.streaks.light = t.light;
         field.streaks.rig.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(Math.atan2(vy, Math.hypot(vx, vz)))
-          .box(size, size, length, b.c, 0, 0, length / 2 + (sniper ? 0.4 : 0));
+          .box(size, size, length, streams ? DROPS[1] : b.c, 0, 0, length / 2 + (sniper ? 0.4 : 0));
       }
       if (arm) {
         const film = field.streaks.rig, yaw = Math.atan2(-vx, -vz), up = Math.atan2(vy, Math.hypot(vx, vz));
         field.streaks.light = t.light;
         film.reset().move(x, y, z).ry(yaw).rx(up);
         arm.ball(r.reset().move(x, y, z).ry(yaw).rx(up), b.c, still() ? 0 : b.age, b.seed, film);
+        continue;
+      }
+      if (b.gun === G.RPG && extra?.water?.balloon) {
+        // A balloon tumbles, and leaks as it goes.
+        extra.water.balloon(r.reset().move(x, y, z).ry(Math.atan2(-vx, -vz)).rx(still() ? 0 : b.age * -5), b.c, 0.42);
+        for (let i = 1; i <= (saving() ? 3 : 7); i++) { const q = 0.03 * i, e = b.seed + i * 2.4; r.reset().move(x - vx * q + Math.sin(e) * 0.1, y - vy * q - 3 * q * q + Math.cos(e) * 0.08, z - vz * q + Math.cos(e * 1.7) * 0.1).ry(e).box(0.07, 0.07, 0.07, DROPS[i % 3]); }
         continue;
       }
       // A rocket points along its way, with smoke drawn out behind it.
@@ -1250,6 +1284,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       else r.reset().move(x, y, z).ry(b.seed * 1.7 + b.age * 9).rx(b.age * 7).box(0.14, 0.14, 0.14, b.c);
     }
     t.light = AIR;
+    streams?.draw(balls, r, cam, dt, k, now, spout);
     more?.draw(now, AIR, id => (id === myId && ahead.me && !spectating ? me : bodies.get(id)));
     kits(now);
     spray.draw(w, dt, r);
@@ -1308,7 +1343,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const q = a.v.nades?.find(o => o.id === p.id) ?? p, x = mix(q.p[0], p.p[0], f), y = mix(q.p[1], p.p[1], f), z = mix(q.p[2], p.p[2], f);
       if (!field.inView(x, y + 0.1, z, 0.5)) continue;
       t.light = AIR;
-      grenade(r.reset().move(x, y + 0.08, z).ry(now * 5 + p.id).rx(now * 7), ballColor(p.by));
+      const at = r.reset().move(x, y + 0.08, z).ry(now * 5 + p.id).rx(now * 7);
+      if (extra?.water?.balloon) extra.water.balloon(at, ballColor(p.by), 0.26); else grenade(at, ballColor(p.by));
     }
     const sentries = b.v.sentries ?? [];
     if (sentryLights.size > sentries.length + 12) sentryLights.clear();
@@ -1439,7 +1475,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
       room = !lessons.has('sentry') && kit.sentries > 0 && typeof site(m, input.yaw) !== 'string';
     }
-    return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, spare: m.spare, slots: input.slots, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
+    return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, spare: m.spare, slots: input.slots, water: !!extra?.water, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
       onHill: !!v.hill && inZone(world!.zone, m.x, m.y, m.z), contested: v.hill?.state === 'contested' }, device(), now);
   }
   function overlay(now: number, w: number, h: number) {

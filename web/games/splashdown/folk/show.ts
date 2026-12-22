@@ -4,7 +4,7 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { Boxes, type Light } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { paintColor } from '../../paintball/look.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import type { Pin } from '../../paintball/minimap.ts';
 import { ALIVE } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
@@ -68,11 +68,11 @@ export const showFolk: Show = s => {
   const { field } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
   boxes.mesh.receiveShadow = true;
   field.adopt(boxes); field.adopt(shades);
-  let v: View | null = null, all: One[] = [], who: readonly number[] | null = null, wares: readonly number[] | null = null, says: readonly number[] | null = null, mode = 0, tick = 0, time = 0, since = 0, turn = 0, hour = 'day', rain = 0, cold = false;
+  let v: View | null = null, all: One[] = [], who: readonly number[] | null = null, wares: readonly number[] | null = null, says: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, hour = 'day', rain = 0, cold = false;
   let errand: readonly [number, number] | null = null, talk: number | undefined, loud = -CALM, bar = 0, over = false;
   /** What of theirs is in the way, and what it was worked out for: whoever is about, and how many balloons have gone. */
   let litter: readonly Post[] = [], strewnFor: readonly number[] | null = null, left = 0, places: ((id: number) => Spot | undefined) | null = null;
-  const LOST = new Float32Array(4), paint = (c: number) => paintColor(mode, c), sitters: Sitter[] = [], point = new Vector3();
+  const LOST = new Float32Array(4), paint = () => SOAKED, sitters: Sitter[] = [], point = new Vector3();
   /** The light on whatever is being drawn now, for when it stops shining. */
   let lamp: Light = MARK;
   const glow = (on: boolean) => { boxes.light = on ? GLOW : lamp; };
@@ -345,7 +345,7 @@ export const showFolk: Show = s => {
     is: 'folk',
     view(next, own) {
       const f = next.folk;
-      v = next; mode = next.mode; over = next.phase === 'over';
+      v = next; over = next.phase === 'over';
       if (!f) return;
       if (f.who !== who && (!who || who.length !== f.who.length || f.who.some((n, i) => n !== who![i]))) meet(next);
       who = f.who;

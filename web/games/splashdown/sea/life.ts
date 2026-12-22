@@ -4,7 +4,7 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { hash } from '../../paintball/kit.ts';
 import { HOMES, type Home } from '../../paintball/pieces/homes.ts';
 import { lit } from '../../paintball/shading.ts';
-import { airy, groundAt, type World } from '../../paintball/world.ts';
+import { groundAt, type World } from '../../paintball/world.ts';
 import type { Show, Stage } from '../parts.ts';
 import { cloud, eels, glider, jellies, lamplit, lurker, paddler, scuttler, shoal, steeds, worrier, type Dweller, type Now, type Try } from './life-dwellers.ts';
 import { Shoals } from './life-fish.ts';
@@ -15,6 +15,8 @@ import { bubbling, clicks, ink, snaps, song } from './life-sounds.ts';
 
 /** How wide a patch of open sea is that has its own inhabitants, how near one has to be for them to be settled, and how far off they are forgotten again. */
 const PATCH = 24, NEAR = 64, GONE = 84;
+/** Nobody higher than this sees anything in the water, and from over it only what is this near shows through. */
+const HIGH = 45, THROUGH = 30;
 /** Goes at finding somewhere for each, one a frame, before they are given up on. */
 const GOES = 9;
 const { sin, cos, hypot, max, min, floor } = Math, TAU = Math.PI * 2;
@@ -95,8 +97,8 @@ class Sea {
     this.n = { t: 0, dt: 0, x: 0, y: 0, z: 0, who: new Float32Array(24 * 3), many: 0, fish: new Shoals(scene), solid: this.solid, soft: this.soft, motes: this.bubbles, light: (x, y, z, out) => field.light(x, y, z, out), inView: (x, y, z, r) => field.inView(x, y, z, r), clear: (x, y, z, r, h) => free(w, x, y, z, r, h), inked: (x, y, z) => s.sound(ink, x, y, z, 0.8) };
   }
   /** Whoever lives within reach is asked where they would like to be, nearest first, and those far behind are let go. */
-  private survey(x: number, z: number) {
-    const near = this.deep.some(q => x > q.x0 - NEAR && x < q.x1 + NEAR && z > q.z0 - NEAR && z < q.z1 + NEAR); this.near = near;
+  private survey(x: number, y: number, z: number) {
+    const near = y < HIGH && this.deep.some(q => x > q.x0 - NEAR && x < q.x1 + NEAR && z > q.z0 - NEAR && z < q.z1 + NEAR); this.near = near;
     for (const [k, q] of this.settled) if (!near || hypot(q.x - x, q.z - z) > GONE) { this.settled.delete(k); this.queue = this.queue.filter(o => o.into !== q); }
     if (!near) return;
     const move = (key: string, X: number, Z: number, who: () => Try[]) => { if (this.settled.has(key) || hypot(X - x, Z - z) > NEAR) return; const into: Settled = { x: X, z: Z, all: [] }; this.settled.set(key, into); for (const tries of who()) this.queue.push({ tries, go: 0, into }); };
@@ -109,11 +111,11 @@ class Sea {
     const d = q.tries(this.w, q.go++); if (d) q.into.all.push(d); if (d || q.go >= GOES) this.queue.splice(this.queue.indexOf(q), 1);
   }
   frame(dt: number) {
-    const { x, y, z } = this.s.field.cam.position, { w, n } = this, top = { y: 0 };
+    const { field } = this.s, { x, y, z } = field.cam.position, { n } = this;
     n.dt = min(dt, 0.1); this.look -= dt; this.lamp -= dt;
-    if (this.look <= 0) { this.look = 0.4; this.survey(x, z); }
+    if (this.look <= 0) { this.look = 0.4; this.survey(x, y, z); }
     if (!this.near) { this.under = false; return; }
-    this.settle(); this.under = depthAt(w, x, z, top) > 0 && y < top.y && !airy(w, x, y, z);
+    this.settle(); this.under = field.under;
     if (this.under) this.noises(dt, x, y, z);
   }
   /** Whatever is due to be heard from here. */
@@ -130,10 +132,11 @@ class Sea {
     fish.begin(); this.solid.begin(); this.soft.begin(); this.bubbles.begin();
     n.t = time; n.x = eye.x; n.y = eye.y; n.z = eye.z;
     if (this.near) {
-      if (this.under) {
+      const { under } = this;
+      if (under || eye.y < THROUGH) {
         n.many = 0; const add = (x: number, y: number, z: number) => { if (n.many < 24 && hypot(x - eye.x, z - eye.z) < 40) { n.who[n.many * 3] = x; n.who[n.many * 3 + 1] = y; n.who[n.many * 3 + 2] = z; n.many++; } };
         add(eye.x, eye.y, eye.z); for (const p of s.view()?.players ?? []) { const q = at(p.id); if (q && q.y < eye.y + 20) add(q.x, q.y + 0.8, q.z); }
-        const see = ((field.stage.fog as Fog | null)?.far ?? 60) + 4; let looked = this.lamp > 0; if (!looked) this.lamp = 0.09;
+        const see = under ? ((field.stage.fog as Fog | null)?.far ?? 60) + 4 : THROUGH + 6; let looked = this.lamp > 0; if (!looked) this.lamp = 0.09;
         for (const q of this.settled.values()) for (const d of q.all) {
           const off = hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z) - d.r, far = min(d.far, see); if (off > far || !n.inView(d.x, d.y, d.z, d.r + 1)) continue;
           // One light looked up at a time, and each in turn.
@@ -141,7 +144,7 @@ class Sea {
           d.draw(n, min(1, (far - max(0, off)) / 6));
         }
         for (const q of this.smokes) this.smoke(q, time);
-        this.drift(time); this.giants(time);
+        if (under) { this.drift(time); this.giants(time); }
       }
       for (const v of this.vents) this.column(v, time);
       this.dolphins(time);

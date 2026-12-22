@@ -54,7 +54,6 @@ function swimming(l: number) {
 float back = clamp(position.z / lengthOf + 0.4, 0.0, 1.0);
 transformed.x += sin(beat - back * 2.6) * back * back * lengthOf * 0.2;`);
   };
-  m.customProgramCacheKey = () => 'splashdown fish';
   return m;
 }
 

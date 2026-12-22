@@ -233,9 +233,9 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
 
 // ---- Under it
 /** How far under the water its middle is when it is up: with the bubble well out of it. */
-const FLOATS = 0.3;
+const FLOATS = -0.25;
 export function dive(w: World, q: Drive, k: K.Control, tide: Tide | undefined, near: Near | undefined, manned: boolean) {
-  const s = SPEC.sub, sea = waterAt(w, q.x, q.z, tide), top = sea ? sea.y - FLOATS : -Infinity, wet = !!sea && q.y < sea.y + 0.4;
+  const s = SPEC.sub, sea = waterAt(w, q.x, q.z, tide), top = sea ? sea.y - FLOATS : -Infinity, wet = !!sea && q.y < sea.y + 0.6;
   let fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw);
   const run = sea ?? { vx: 0, vz: 0 }, wx = q.vx - run.vx, wz = q.vz - run.vz;
   let v = wx * fx + wz * fz, side = wx * -fz + wz * fx;
@@ -253,7 +253,8 @@ export function dive(w: World, q: Drive, k: K.Control, tide: Tide | undefined, n
   along(q, fits, near);
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);
   if (wet) {
-    const up = manned && k.b & K.JUMP ? 3.4 : manned && k.b & K.CROUCH ? -3.4 : 0;
+    // No further up than it floats, however long that is held.
+    const up = manned && k.b & K.JUMP ? clamp((top - q.y) * 3, 0, 3.4) : manned && k.b & K.CROUCH ? -3.4 : 0;
     // It keeps off the bottom, and climbs what comes up ahead of it before it gets there.
     let bed = -Infinity;
     const ahead = v >= 0 ? 1 : -1;

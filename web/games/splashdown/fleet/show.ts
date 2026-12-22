@@ -45,7 +45,8 @@ export const showFleet: Show = stage => {
   let v: View | null = null, time = 0, added = false;
   /** Where the camera has turned to with what they drive, which way they looked, how much of that was our doing, and when they last looked round for themselves. */
   let round = 0, looked = 0, ours = 0, free = -9, since = -9, was = '';
-  const camera = { yaw: 0, roll: 0, up: 0, back: 0 };
+  /** Two, turn about, as the last one is compared with the next. */
+  let camera = { yaw: 0, roll: 0, up: 0, back: 0 }, spare = { ...camera };
 
   /** The one you are in and your seat in it, by your own controls. */
   const mine = (): readonly [Ship, number] | null => { const m = me(), id = m?.drive?.id ?? m?.seat?.id; return m && id !== undefined && ships[id] ? [ships[id], m.seat?.n ?? 0] : null; };
@@ -238,6 +239,7 @@ export const showFleet: Show = stage => {
       const own = mine(), w = world();
       if (!own || own[1] || !w) return null;
       const [s] = own, [up, back] = CAMERA[s.kind], x = s.at[0].x, y = s.at[0].y + 1.65, z = s.at[0].z, roof = cast(w, x, y, z, 0, 1, 0, up + 0.4);
+      [camera, spare] = [spare, camera];
       camera.yaw = round; camera.roll = still() ? 0 : s.roll * 0.3; camera.up = roof ? Math.max(0, roof.dist - 0.4) : up; camera.back = back + Math.min(3, Math.abs(s.speed) * 0.09);
       return camera;
     },

@@ -87,7 +87,8 @@ test('a submarine dives and comes up again, and nobody in it can sink it out of 
   for (let i = 0; i < 180; i++) q = moveOn(w, q, { ...K.IDLE, b: K.CROUCH });
   assert.ok(q.y < -6 && q.y > groundAt(w, q.x, q.z) + 0.9, `down to ${q.y}`);
   for (let i = 0; i < 420; i++) q = moveOn(w, q, { ...K.IDLE, b: K.JUMP });
-  assert.ok(q.y > -1.6 && q.y < -0.4, `up to ${q.y}`);
+  // Up means its back is out of the water and its belly isn't, with the sea at -0.6.
+  assert.ok(q.y > -0.6 && q.y < -0.2, `up to ${q.y}`);
 });
 test('a balloon rises while it burns, drifts on the wind and settles back on the ground by itself', () => {
   const w = cleared; let q = parked(0, 'balloon', FARM[0], groundAt(w, ...FARM), FARM[1], 0); const { x, y, z } = q;

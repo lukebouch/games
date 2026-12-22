@@ -77,12 +77,12 @@ piece('Buildings', 'ground', 'Buggy shed', { c: choice('red', 'red', 'blue', 'gr
   k.off(8.6, 0.55, 0.24, wall, 0, H - 0.55, 2.86);
   // A tin roof in two slopes, ribbed, with skylights.
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) k.off(1.6, 0.16, 7.6, tin, s * (3.9 - i * 1.5), H + i * 0.36, -0.4);
+    for (let i = 0; i < 3; i++) k.off(1.6, i ? 0.4 : 0.16, 7.6, tin, s * (3.9 - i * 1.5), H + i * 0.36 - (i ? 0.24 : 0), -0.4);
     for (let i = 0; i < 6; i++) k.deco(4.7, 0.07, 0.08, METAL, s * 2.35, H + 0.62, -3.9 + i * 1.4, { rz: -s * 0.235 });
     k.deco(1.1, 0.06, 1.6, '#bfe6f2', s * 2.4, H + 0.6, -0.5, { rz: -s * 0.235 });
   }
   k.off(0.9, 0.2, 7.7, METAL, 0, H + 1, -0.4);
-  k.off(3, 0.55, 0.22, wall, 0, H, 2.86); k.off(1.4, 0.4, 0.22, wall, 0, H + 0.5, 2.86);
+  for (const z of [2.86, -3.78]) { k.off(5.6, 0.36, 0.22, wall, 0, H, z); k.off(2.8, 0.4, 0.22, wall, 0, H + 0.34, z); }
   k.deco(3.6, 0.8, 0.1, WHITE, 0, H - 0.42, 3.02); word(k, 'BUGGIES', 0, H - 0.04, 3.08, 0.1, wall);
   // A bench with tools over it, a drum, a jack, tyres in a pile and one lamp.
   k.off(3, 0.85, 0.7, POST, -2.2, 0, -3.2); k.deco(3.1, 0.08, 0.76, PLANK, -2.2, 0.85, -3.2); k.deco(2.6, 1, 0.05, '#d8c49a', -2.2, 1.35, -3.62);

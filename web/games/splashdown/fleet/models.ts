@@ -281,7 +281,7 @@ function balloon(r: Rig, l: Look, c: string) {
   r.push().move(0, BANDS[0][1], 0).rz(sway).rx(sway * 0.7).move(0, -BANDS[0][1], 0);
   for (let i = 0; i < BANDS.length - 1; i++) {
     // Where it draws in fast, in thinner rows, so that their corners don't stick out.
-    const [a0, y0] = BANDS[i], [b0, y1] = BANDS[i + 1], rows = far ? 1 : Math.max(1, Math.round(Math.abs(b0 - a0) / 0.5)), lean = Math.atan2(b0 - a0, y1 - y0), tall = Math.hypot(y1 - y0, b0 - a0) / rows;
+    const [a0, y0] = BANDS[i], [b0, y1] = BANDS[i + 1], rows = far > 1 ? 1 : Math.max(1, Math.round(Math.abs(b0 - a0) / (far ? 0.5 : 0.2))), lean = Math.atan2(b0 - a0, y1 - y0), tall = Math.hypot(y1 - y0, b0 - a0) / rows;
     for (let u = 0; u < rows; u++) {
       const a = a0 + (b0 - a0) * u / rows, b = a0 + (b0 - a0) * (u + 1) / rows, y = y0 + (y1 - y0) * (u + 0.5) / rows, wide = 2 * Math.max(a, b) * Math.tan(Math.PI / all) + 0.03;
       for (let j = 0; j < all; j++) {

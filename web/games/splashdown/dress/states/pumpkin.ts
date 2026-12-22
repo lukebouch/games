@@ -23,7 +23,7 @@ function build(k: Kit) {
     if (d < 3) { if (i !== -1.5 || Math.abs(j) > 1) { const thick = d < 2.3 ? 0.6 : 1; k.off(RIB, thick, RIB, c, x, G + top - thick, z); } continue; }
     const low = d > 3.6 ? 0.55 : 0.35, side = Math.abs(j) > 3 ? 1.05 : RIB;
     if (Math.abs(j) < 3) { k.off(RIB, top - low, RIB, c, x, G + low, z); continue; }
-    for (const [x0, y0, x1, y1] of cut([(i - 0.5) * RIB, low, (i + 0.5) * RIB, top], j > 0 ? FRONT : BACK)) k.span(X + x0, G + y0, z - side / 2, X + x1, G + y1, z + side / 2, c, { off: true });
+    for (const [x0, y0, x1, y1] of cut([(i - 0.5) * RIB, low, (i + 0.5) * RIB, top], j > 0 ? FRONT : BACK)) k.span(X + x0, G + y0, z - side / 2, X + x1, G + y1, z + side / 2, c, { off: true, panel: { x0: x - RIB / 2, y0: G + low, z0: z - side / 2, x1: x + RIB / 2, y1: G + top, z1: z + side / 2 } });
   }
   // It sits on a narrower foot, and swells out over that.
   for (const [w, d, holes] of [[4.2, 7.9, [...FRONT, ...BACK]], [7.9, 4.2, []], [6.4, 6.4, [...FRONT, ...BACK]]] as const) for (const s of both) {

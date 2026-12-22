@@ -1,6 +1,7 @@
 // The places that aren't always as you left them, and how else each may be found. Where in the lists everything is says which it is in the view, so add to the ends.
 import type { State } from './state.ts';
 import { circles } from './states/circles.ts';
+import { frozen } from './states/frozen.ts';
 import { pumpkin } from './states/pumpkin.ts';
 import { suds } from './states/suds.ts';
 import { tea } from './states/tea.ts';
@@ -12,4 +13,5 @@ export const PLACES: readonly { name: string; states: readonly State[] }[] = [
   { name: 'The Maze', states: [tea] },
   { name: 'Harvest Farm', states: [pumpkin, circles] },
   { name: 'Geyser Basin', states: [suds] },
+  { name: 'Mirror Lake', states: [frozen] },
 ];

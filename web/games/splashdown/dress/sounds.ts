@@ -23,3 +23,17 @@ export const hum: Sound = k => { const g = swell(k, 0.09, 2.8); for (const [hz, 
 export const growl: Sound = ({ t, out, tone, hiss, crunch }) => { for (let i = 0; i < 12; i++) { const hz = 62 + 22 * Math.sin(i / 11 * Math.PI) + (i % 2) * 9; tone({ wave: 'sawtooth', from: hz, to: hz * 0.88, t: t + i * 0.07, len: 0.075, vol: 0.2 * Math.sin((i + 1) / 13 * Math.PI) + 0.03, out }); } hiss(crunch, t, 0.9, 0.24, out, ['bandpass', 340, 150]); };
 /** Rubber, stood on. */
 export const squeak: Sound = ({ t, out, tone }) => { const hz = between(560, 700); tone({ wave: 'triangle', from: hz, to: hz * 1.9, t, len: 0.16, vol: 0.2, out, hold: true }); tone({ wave: 'triangle', from: hz * 1.8, to: hz * 0.75, t: t + 0.2, len: 0.24, vol: 0.15, out, hold: true }); };
+/** A waltz off an old record: eight bars, and then it starts again. */
+const TUNE = [[7, 11, 14], [14, 11, 7], [9, 12, 16], [16, 14, 12], [11, 14, 19], [19, 16, 14], [12, 9, 6], [7, 7, -1]];
+export const waltz: Sound = ({ t, out, tone, hiss, crunch }) => {
+  const beat = 0.275, hz = (n: number) => 262 * 2 ** (n / 12);
+  hiss(crunch, t, beat * 24, 0.018, out, ['highpass', 2400]);
+  TUNE.forEach((bar, i) => {
+    const root = [7, 7, 2, 2, 7, 7, 2, 7][i] - 12;
+    tone({ wave: 'triangle', from: hz(root), to: hz(root), t: t + i * 3 * beat, len: 0.24, vol: 0.11, out });
+    for (const b of [1, 2]) for (const n of [root + 16, root + 19]) tone({ wave: 'triangle', from: hz(n), to: hz(n), t: t + (i * 3 + b) * beat, len: 0.1, vol: 0.035, out });
+    bar.forEach((n, b) => { if (n >= 0) for (const [k, vol] of [[1, 0.075], [2.01, 0.03]]) tone({ wave: 'sine', from: hz(n + 12) * k, to: hz(n + 12) * k, t: t + (i * 3 + b) * beat, len: 0.34, vol, out }); });
+  });
+};
+/** The needle, right across it. */
+export const scrape: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.28, 0.2, out, ['bandpass', 2600]); tone({ wave: 'sawtooth', from: 900, to: 240, t, len: 0.22, vol: 0.06, out }); };

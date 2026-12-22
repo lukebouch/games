@@ -6,7 +6,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, sunk, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; /** Something has steadied their hands, so that paint strays CALM times as far. */ calm?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
+export type Body = { waiting?: true; /** How much of the usual grip the floor under them gives, where that isn't all of it. */ slick?: number; /** Something has steadied their hands, so that paint strays CALM times as far. */ calm?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
 export type Weapon = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number];
   /** Balls left to refill it from. Without it they never run out, as in Paintball itself. */ spare?: number;
@@ -120,7 +120,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   const flying = !!b.glide;
   const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * (b.pace ?? (gun === null ? G.BARE_PACE : G.specOf(gun).pace)), wx = dx * speed, wz = dz * speed;
   if (!flying && (held || len)) {
-    const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
+    const a = (held ? G.GROUND_ACCEL * (b.slick ?? 1) : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
   }
 

@@ -27,7 +27,8 @@ import { coming } from './wave/coming.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
-import { skies } from './skies/skies.ts';
+import { pick as pickSky, skies } from './skies/skies.ts';
+import { DAYS as SKIES } from './skies/days.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
 import { GUN_OF, KINDS, LOAD, POCKET, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, hideKeys } from './gear.ts';
@@ -40,6 +41,9 @@ import { drops } from './drops/server.ts';
 import { parklife } from './parklife/server.ts';
 import { deal as dealTown, withTown } from './visitors/town.ts';
 import { visitors } from './visitors/server.ts';
+import { deal as dealDress } from './dress/deal.ts';
+import { withDress } from './dress/world.ts';
+import { dress } from './dress/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { awards } from './finale/awards.ts';
@@ -99,13 +103,16 @@ export class Splashdown extends PaintballMatch {
   /** Asked in this order whenever only one of them can answer. */
   readonly parts: readonly Part[];
   private readonly town: ReturnType<typeof visitors>;
+  private readonly dressed: ReturnType<typeof dress>;
   private readonly clothes: Wardrobe;
   /** Whichever of them a ball last met. */
   private met: Part | null = null;
 
   /** Visitors only come to the island itself. */
-  constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : []) {
-    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: ownOf(withTown(fieldFor(field, G.ELIMINATION), town)), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
+  constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : [], how?: number) {
+    // Which sky it is comes first, as what the places are like goes by the season.
+    const today = pickSky(ctx.settings.sky, rnd, ctx.music), states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[today]) : 0);
+    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: ownOf(withTown(withDress(fieldFor(field, G.ELIMINATION), states), town)), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.land = { ...this.world };
     this.flight = flightOver(field.w, field.d, rnd);
     this.long = ticksOf(this.flight);
@@ -113,13 +120,13 @@ export class Splashdown extends PaintballMatch {
     const { swap } = DAYS[this.day];
     this.loot = hideKeys(stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n), marksOf(this.world, 'chest').filter(isGilded).length, rnd);
     const host = this.host();
-    const sky = skies(host, ctx.settings.sky, ctx.settings.minutes * 60, ctx.music);
+    const sky = skies(host, today, ctx.settings.minutes * 60, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
     const locals = folk(host, sky.view().sky, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room + 1 })));
     this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys), ...locals.posts];
-    this.parts = [locals, fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
+    this.parts = [locals, fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -330,7 +337,7 @@ export class Splashdown extends PaintballMatch {
       const d = Math.hypot(f.p[0] - b.x, f.p[2] - b.z) + 3 * Math.abs(f.p[1] - b.y);
       if (d >= near && !mind.at) continue;
       const k = markOf(f.p), set = k === mind.at;
-      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, f) && !this.town.beyond(f.p) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; at = k; if (set) break; }
+      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, f) && !this.town.beyond(f.p) && !this.dressed.beyond(f.p) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; at = k; if (set) break; }
     }
     // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to and fro between the two.
     if (at !== mind.at) { mind.at = at; mind.till = now + (8 + near / 3) / TICK; }

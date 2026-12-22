@@ -9,6 +9,7 @@ import { fly, opening } from './canopy.ts';
 import { BEYOND, LIP, PACE, STANDS, fromHold, headingOf, rampAt, secondsOf, type Flight } from './flight.ts';
 import { WORN, kindOf, weightOf } from './gear.ts';
 import { sprung } from './arms/rules.ts';
+import { grip } from './dress/step.ts';
 import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
@@ -66,7 +67,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   const b = body as Jumper, item = K.itemOf(k);
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
-  b.pace = paceOf(b, m);
+  b.pace = paceOf(b, m); if (w.floors) grip(w, b);
   onward(b);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }

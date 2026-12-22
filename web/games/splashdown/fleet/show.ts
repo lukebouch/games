@@ -189,6 +189,7 @@ export const showFleet: Show = stage => {
   const G = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
+    is: 'craft',
     view(next) {
       v = next;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.fleet });

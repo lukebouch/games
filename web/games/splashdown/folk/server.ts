@@ -334,16 +334,21 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
 
   // ---- What people do about them
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride; };
-  /** Whoever of them G is for, for somebody there, unless it is more plainly for something else. */
-  function by(p: Player): Folk | null {
+  /** Whoever of them is most plainly in front of somebody there, and where the one of theirs is that is. */
+  function facing(p: Player): { f: Folk; at: At } | null {
     const b = p.body;
-    let best: Folk | null = null, least = Infinity;
+    let best: { f: Folk; at: At } | null = null, least = Infinity;
     if (isRobot(p.id) || !onFoot(p)) return null;
     for (const f of all) {
       if (Math.abs(f.at.x - b.x) > 9 || Math.abs(f.at.z - b.z) > 9 || Math.abs(f.at.y - b.y) > 1.8 || !here_(f)) continue;
-      for (let n = 0; n <= f.crew.length; n++) { const q = n ? f.crew[n - 1] : f.at, c = off(q, b) < TALK ? plainly(p, q) : Infinity; if (c < least) { least = c; best = f; } }
+      for (let n = 0; n <= f.crew.length; n++) { const q = n ? f.crew[n - 1] : f.at, c = off(q, b) < TALK ? plainly(p, q) : Infinity; if (c < least) { least = c; best = { f, at: q }; } }
     }
-    return best && h.reached(p).some(o => plainly(p, o) < least) ? null : best;
+    return best;
+  }
+  /** Whoever of them G is for, unless it is more plainly for something else. */
+  function by(p: Player): Folk | null {
+    const to = facing(p), least = to ? plainly(p, to.at) : 0;
+    return to && !h.reached(p).some(o => plainly(p, o) < least) ? to.f : null;
   }
   function press(p: Player, f: Folk, yaw: number) {
     const now = h.ticks, b = p.body, e = errands.get(p.id), o = f.offer, face = yawTo(f.at, b);
@@ -406,7 +411,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     return f <= 1 && y > -BALL_R && y < tall + BALL_R ? f : null;
   }
   return {
-    folk: all, get posts() { return strewn(w); },
+    is: 'folk', folk: all, get posts() { return strewn(w); },
+    reach: p => facing(p)?.at ?? null,
     press(p) { const f = by(p); if (f) press(p, f, p.yaw); return !!f; },
     tick() {
       const now = h.ticks, on = !!w.surge, slides = !!dreadOf(w)?.until;

@@ -195,6 +195,7 @@ export const showBalloons: Show = stage => {
   const G = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
+    is: 'balloon',
     view(next) {
       v = next;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.balloons });

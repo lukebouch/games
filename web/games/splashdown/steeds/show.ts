@@ -268,6 +268,7 @@ export const showSteeds: Show = stage => {
   const offered = () => { const m = me(); return m && !m.mount && within(m, m.herd) >= 0 ? all[given] ?? null : null; };
 
   return {
+    is: 'steed',
     view(next, own) {
       v = next; mode = next.mode; given = own.steed ?? -1;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.steeds });

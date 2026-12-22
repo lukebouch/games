@@ -164,7 +164,7 @@ export const showTwister: Show = stage => {
       }
     },
     pins: () => (s > REACHES && foot.force > 0.05 ? [{ x: foot.x, z: foot.z, c: '#d9d2e6', kind: 'spot' as const, name: 'Twister' }] : []),
-    ask() {
+    warn() {
       const m = stage.me();
       if (!m || s < 0 || m.aboard) return null;
       if (whirling(m)) return 'Look the way you want to be thrown';

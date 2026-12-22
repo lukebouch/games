@@ -28,7 +28,7 @@ import { coming } from './wave/coming.ts';
 import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
-import type { Host, Part } from './parts.ts';
+import { plainly, type Host, type Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
 import { steeds } from './steeds/steeds.ts';
 import { steer } from './pilot.ts';
@@ -53,7 +53,7 @@ import { gulls } from './gull/server.ts';
 import { folk } from './folk/server.ts';
 import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { read, type Input } from './wardrobe/wish.ts';
-import type { Chute, Own, View } from './protocol.ts';
+import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import * as R from './rules.ts';
 
 /** The most dropped things kept, oldest gone first. */
@@ -97,6 +97,8 @@ export class Splashdown extends PaintballMatch {
   private finds = 0;
   /** The last thing each person picked up. */
   private got = new Map<number, NonNullable<Own['got']>>();
+  /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
+  private readonly meant = new Map<number, string>();
   /** Set once everything here is, as Paintball's own constructor places everyone first. */
   private aloft = 0;
   private since = 0;
@@ -177,15 +179,23 @@ export class Splashdown extends PaintballMatch {
   /** There are no ranks: what anyone has, they found. */
   protected override earn() {}
   protected override rankAs() {}
-  override viewFor(id: number): Own { const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); return Object.assign({ ...own, ...(got ? { got } : {}) }, ...this.parts.map(q => q.own?.(id))); }
+  override viewFor(id: number): Own { const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.parts.map(q => q.own?.(id))); }
 
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
-    if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, true);
+    if (!up && k.b & K.DROP && !this.parts.some(q => !q.reach && q.press?.(p))) for (const q of this.uses(p)) if (q ? q.press!(p) : this.take(p, true)) break;
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
+  }
+  /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
+  private uses(p: Player): (Part | null)[] {
+    const all: [number, Part | null][] = [];
+    for (const q of this.parts) { const at = q.reach?.(p); if (at) all.push([plainly(p, at), q]); }
+    const [find] = this.swaps(p);
+    if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
+    return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
   /** Where they last came down, as a cannon or a geyser has them do it again. */
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
@@ -267,9 +277,12 @@ export class Splashdown extends PaintballMatch {
       yield f;
     }
   }
-  private take(p: Player, asked = false) {
+  /** What at their feet they would only take if asked, the plainest first. */
+  private swaps(p: Player) { return [...this.takes(p, true)].sort((a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] })); }
+  /** Whether there was anything. */
+  private take(p: Player, asked = false): boolean {
     const b = p.body as Jumper;
-    for (const f of this.takes(p, asked)) {
+    for (const f of asked ? this.swaps(p) : this.takes(p, false)) {
       const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun), inPocket = isPocketed(kind) ? pocketOf(p) : null;
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
@@ -283,8 +296,9 @@ export class Splashdown extends PaintballMatch {
       }
       else if (isWorn(kind)) b[kind] = true;
       if (!isRobot(p.id)) this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
-      return;
+      return true;
     }
+    return false;
   }
   private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number]) {
     const m = p.weapon, bag = P.bagOf(m), old = bag.find(h => h.gun === gun);
@@ -372,6 +386,7 @@ export class Splashdown extends PaintballMatch {
     if (!this.phase.is('play')) return;
     if (!this.aloft++) this.since = this.ticks - 1;
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
+    for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = p.body as Jumper, [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
     for (const p of this.players) { const had = pocketOf(p); (p.body as Jumper).pack = weightOf(...(had ? Array<Kind>(had.n).fill(had.kind) : []), ...(this.smocks.has(p.id) ? ['smock' as const] : [])); }
     for (const q of this.parts) q.tick?.();
     // With only robots left in, the rest goes by fast.

@@ -117,6 +117,8 @@ export type Extra = {
     status(): string;
     /** Whether there is nothing to do with a gun for now, so neither it nor its cards are shown. */
     idle(): boolean;
+    /** Whether they get about some other way than on foot, which what a new player is told doesn't go for. */ carried(): boolean;
+    /** Which way it is to where they should be, once they are outside the ring. */ way(): string;
     names: Frame['names'];
     /** What of theirs runs down, such as breath. */
     meters(): Meter[];
@@ -341,7 +343,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- state ----
-  const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]));
+  const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]), extra ? 1 : Infinity);
   const ahead = new Predictor(settings.elytra === 1, drops, extra?.step), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   /** The field as built, and as this match has it. */
   let plain: World | null = null;
@@ -1431,7 +1433,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function lesson(now: number, taken: boolean, choosing: boolean): string | null {
     const m = ahead.me, v = snap!;
     if (!m || spectating || taken || v.phase !== 'play' || !input.active || input.scores || boardOn || hud.saying || !minimap.root.hidden || own.outside !== undefined
-      || cardsUp() || more?.idle()) return lessons.ask(null, device(), now);
+      || cardsUp() || more?.idle() || more?.carried()) return lessons.ask(null, device(), now);
     if (now >= nextLook) {
       nextLook = now + 0.25;
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
@@ -1504,7 +1506,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
-    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters(), pocket: more.pocket(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    const here = coaster ?? more?.ask() ?? null;
+    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters(), pocket: more.pocket(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

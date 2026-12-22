@@ -230,7 +230,7 @@ export const showWave: Show = stage => {
         if (Math.hypot(f.x - e.x, f.z - e.z) < 90 && sees(f.x, y + 0.5, f.z, 1.5)) find(r.reset().move(f.x, y + 0.08 * Math.sin(now * 2.2 + n), f.z).rz(0.35 * Math.sin(now * 1.7 + n)).rx(0.3 * Math.sin(now * 1.3 + n * 2)), KINDS[f.kind], still() ? 0 : now);
       }
     },
-    ask() {
+    warn() {
       const m = stage.me();
       if (!on || !m || !on.map || m.aboard || m.air || on.t * TICK > PAST) return null;
       const { scout } = on;

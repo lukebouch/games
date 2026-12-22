@@ -324,7 +324,7 @@ export const steeds = (host: Host): Steeds => {
 
   deal();
   return {
-    all,
+    is: 'steed', all,
     only(these) { all.length = 0; hitch = null; for (const [kind, x, z] of these) add(kind, x, z, 0, [x, z, STRAYS]); },
     leave: off,
     press(p) {

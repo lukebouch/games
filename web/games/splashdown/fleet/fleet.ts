@@ -158,6 +158,7 @@ export const fleet = (host: Host): Part => {
 
   craftOf.set(w, { all: () => all.map(c => c.at), push(id, vx, vz) { const c = all[id]; if (SPEC[c.at.kind].seats.length && !c.moored) put(c, { ...c.at, vx, vz }); } });
   return {
+    is: 'craft',
     press(p) {
       const at = seatOf(p);
       if (!at) return getIn(p);

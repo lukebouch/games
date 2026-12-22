@@ -272,7 +272,7 @@ test('a gun that lies by somebody is there to be taken, and they are still there
   // Hands full, so that it would only be taken for another.
   P.draw(me.weapon, [G.PISTOL, G.RIFLE, G.MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never), G.RIFLE);
   const yaw = Math.atan2(b.x - f.at.x, b.z - f.at.z); h.lay('sniper', [b.x + Math.sin(yaw) * 0.6, b.y, b.z + Math.cos(yaw) * 0.6]);
-  const lying = () => m.view().dropped.length, was = lying(); assert.equal(h.reached(me).length, 1);
+  const lying = () => m.view().dropped.length, was = lying(); assert.equal(h.reached(me).length, 2, 'the gun, and them');
   press(1, { yaw }); assert.deepEqual(errand(), [0, TODO]); assert.equal(lying(), was);
   press(1, { yaw: yaw + Math.PI }); assert.ok(P.bagOf(me.weapon).some(q => q.gun === G.SNIPER));
 });

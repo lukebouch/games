@@ -93,7 +93,7 @@ export type State = {
   /** What a new player is to try next (lessons.ts). */
   lesson: string | null;
   /** What another game on this engine says at the top, in place of the mode's own line, and is called at the end. */
-  status?: string; title?: string; idle?: boolean;
+  status?: string; title?: string; idle?: boolean; /** Which way back inside the ring is. */ way?: string;
   /** No ranks here, nor what only they earn. */
   unranked?: boolean;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
@@ -234,7 +234,7 @@ export class Hud {
       more && h(Button, { key: 'l', label: 'Watch the one before', act: () => turn(-1), children: '‹' }),
       h('p', { key: 'who' }, who ? ['Watching ', h(Who, who)] : 'You’re out', more && h('small', null, how)),
       more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
-      turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, forDevice({ keys: h('br', null), pad: h('br', null), touch: null }), forDevice({ keys: 'Space', pad: 'A', touch: null })) }),
+      turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, device() !== 'touch' && h('br', null), forDevice({ keys: 'Space', pad: 'A', touch: '' })) }),
     ]);
     this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
     this.status.root.role = this.radio.root.role = 'status'; this.feed.root.ariaLive = 'off';
@@ -328,7 +328,7 @@ export class Hud {
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
     const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.pocket ? `${s.pocket.name}${s.pocket.n}` : ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.pocket ? `${s.pocket.name}${s.pocket.n}` : ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.way ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -365,7 +365,7 @@ export class Hud {
     } else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'sea' ? { words: 'You ran out of breath' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
-    } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
+    } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = s.way ?? 'Head for the middle of the map'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };

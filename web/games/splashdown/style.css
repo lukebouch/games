@@ -34,6 +34,21 @@ body:not(.touch:not(.pad)) .pb-hud:has(.pb-bar:not([hidden])>.worn){
 body.touch:not(.pad) .pb-meters{bottom:62px;flex-direction:column;gap:3px;font-size:11px}
 @container(max-width:540px){body.touch:not(.pad) .pb-meters{bottom:288px}}
 body.touch:not(.pad) .pb-meters i{width:5em}
+[data-game=splashdown].touch:not(.pad)[data-phase=match]{
+  /* So does what they are asked, out from under the radio, and over what runs down. */
+  @container(min-width:541px){
+    & .pb-hud .pb-ask{top:auto;bottom:62px;max-width:calc(100% - 340px)}
+    & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:86px}
+    & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:108px}
+  }
+  /* There is nothing to fire while their hands are full. */
+  &:has(.pb-hud.idle) :is(.fire,.shoot,.zoom,.reload){display:none}
+  /* The menu's name is where the scores are. */
+  &:has(.pb-menu:not([hidden])) :is(.pb-top,.pb-status,.pb-feed,.pb-radio){display:none}
+}
+/* Whoever is out has read so by now, and has somebody to watch. */
+[data-game=splashdown] :is(.pb-big.back,.pb-big.back+.pb-sub){animation:sd-read .4s 6s forwards}
+@keyframes sd-read{to{opacity:0;visibility:hidden}}
 
 /* The postcard home and what people did best, beside the podium where there is room and under it where there isn't. */
 .sd-keep{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:min(100%,37rem);margin:auto}

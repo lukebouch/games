@@ -342,6 +342,7 @@ export const showFolk: Show = s => {
   }
 
   return {
+    is: 'folk',
     view(next, own) {
       const f = next.folk;
       v = next; mode = next.mode; over = next.phase === 'over';

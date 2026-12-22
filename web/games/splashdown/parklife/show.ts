@@ -172,6 +172,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     }
   }
   return {
+    is: 'camp',
     view(next, o) {
       v = next; own = o;
       const gone = new Set(using.keys());

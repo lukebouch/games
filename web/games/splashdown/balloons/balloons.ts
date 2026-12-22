@@ -194,7 +194,7 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
   const highest = new Map<number, number>();
   const shape = (c: One): Fat | null => c.flat > 0.15 ? null : fatOf(c.design);
   return {
-    balloons: all,
+    is: 'balloon', balloons: all,
     press(p) {
       if (inside(p)) { getOut(p); return true; }
       const c = handy(p);

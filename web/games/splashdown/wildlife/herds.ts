@@ -379,7 +379,7 @@ export class Herds {
       // Up again once it has been quiet a while.
       const quiet = a.under && this.people.every(p => Math.hypot(p.body.x - a.at.x, p.body.z - a.at.z) > k.wary * 0.7);
       if (!quiet) a.until = Math.max(a.until, now + ticks(this.span(3, 7)));
-      else if (now > a.until) { const p = beside(this.land, k.needs, a.at, 3, this.rnd, 1.2) ?? a.at; this.set(a, CALM, [tenths(p.x), tenths(p.z)], this.span(3, 8)); }
+      else if (now > a.until) { const p = beside(this.land, k.needs, a.at, 3, this.rnd, 1.2), stays = this.span(3, 8); if (!p || !this.dash(a, CALM, p.x, p.z, stays)) this.set(a, CALM, [], stays); }
     }
     if (!t || t.d >= k.flee) return hid && h.all.every(a => a.under);
     if (now < h.calm) return true;

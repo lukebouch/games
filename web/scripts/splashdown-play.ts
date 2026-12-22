@@ -38,7 +38,7 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
     for (const kind of ['machine', 'wings', 'boots']) this.lay(kind, [x, y, z + 3]);
     b.x = x; b.y = y; b.z = z + 3; b.vx = b.vz = 0;
   };`);
-const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0]];
+const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0], ['fort', 28, -190], ['gorge', 80, -128], ['mill', 178, -132], ['temple', -270, -120], ['cove', -154, -205], ['farm', 0, -20], ['gulch', 20, 187], ['stilts', -95, 200], ['maze', -186, 214], ['ice cave', -226, -155]];
 const server = spawn(process.execPath, ['--import', BESIDE, 'shared/server/main.ts'], { cwd: root, env: { ...process.env, PORT: port, TUNNEL_HOST: '' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
 const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {

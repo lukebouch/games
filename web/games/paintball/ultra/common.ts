@@ -79,7 +79,8 @@ export function faceOf() {
   const bits = int(surface.w.mul(127).round());
   return {
     face: varying(surface.xyz).setInterpolation('flat'),
-    kind: varying(float(bits.shiftRight(4))).setInterpolation('flat'),
+    // Bare ground has kind 7 (finish.ts). Here it is finished like the paving round it.
+    kind: varying(float(bits.shiftRight(4)).mod(7)).setInterpolation('flat'),
     edge: varying(vec4(float(bits.bitAnd(1)), float(bits.bitAnd(2)).div(2), float(bits.bitAnd(4)).div(4), float(bits.bitAnd(8)).div(8))),
   };
 }

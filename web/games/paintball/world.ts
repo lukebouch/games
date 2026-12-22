@@ -24,6 +24,8 @@ export type Box = Bounds & {
   deco?: boolean;
   /** Stops players, but balls and sight go through. */
   see?: boolean;
+  /** Leaves and stalks to walk into and hide in: nothing touches them, but robots can't see far through them either. Always decoration. */
+  veil?: boolean;
   /** Not meant to be stood on (roofs, treetops, wall tops), so nav doesn't mind if nobody can get there. */
   off?: boolean;
   /** Not drawn. */
@@ -58,7 +60,7 @@ export type Lift = { x0: number; z0: number; x1: number; z1: number; stops: numb
 /** Mean surface height. A channel also has a downstream axis and the sideways offset of its centre from the rounded bed. */
 export type Water = { x0: number; z0: number; x1: number; z1: number; y: number; flow?: [dx: number, dz: number, offset: number] };
 /** `night` is a lantern, lit only then. */
-export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean };
+export type Lamp = { x: number; y: number; z: number; i: number; night?: boolean; /** What its glow in the air is coloured, if not as a lamp's. */ halo?: string };
 /** The foot of a pole. The browser draws them. `hill` takes the holder's colour, the rest wear `c`. */
 export type Flag = { x: number; y: number; z: number; c: string; hill?: boolean };
 /** A rectangle on the floor at y: feet within it and from 0.5 below to `h` above count. */
@@ -78,6 +80,8 @@ export type WorldData = {
   name: string; w: number; d: number;
   terrain: Terrain; boxes: Box[]; ladders: Ladder[]; /** Left out where there are none. */ lifts?: Lift[]; water: Water[]; lamps: Lamp[]; flags: Flag[];
   zone: Zone; spawns: Spawn[]; /** Where everyone comes in without teams: all over the map, outdoors. */ scattered: Place[]; bases: Base[]; stands: Stand[]; palette: Palette; backdrop: Backdrop;
+  /** What grows on each colour of ground, for looks only (undergrowth.ts). Left out on maps with bare ground. */
+  undergrowth?: Readonly<Record<string, string>>;
   /** How high the sky goes, as far as the ring's wall reaches. */
   ceiling: number;
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
@@ -86,7 +90,9 @@ export type WorldData = {
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };
 export type Car = Extract<Mechanism, { kind: 'train' }>;
-export type World = WorldData & { coaster?: Car[]; grid: Grid; sun: readonly [number, number, number] };
+/** The boxes to hide in by the one metre column they touch, as in `Grid`. */
+type Veils = { start: Int32Array; ids: Int32Array };
+export type World = WorldData & { coaster?: Car[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -115,7 +121,25 @@ export function indexWorld(data: WorldData): World {
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
   const cars = new Set<Car>();
   for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
-  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const veils = veilsOf(boxes, w, d);
+  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+}
+
+function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
+  if (!boxes.some(q => q.veil)) return undefined;
+  const cells = new Map<number, number[]>(), start = new Int32Array(w * d + 1);
+  boxes.forEach((q, i) => {
+    if (!q.veil) return;
+    for (let z = Math.max(0, Math.floor(q.z0 + d / 2)); z <= Math.min(d - 1, Math.floor(q.z1 + d / 2)); z++) for (let x = Math.max(0, Math.floor(q.x0 + w / 2)); x <= Math.min(w - 1, Math.floor(q.x1 + w / 2)); x++) {
+      const c = z * w + x, l = cells.get(c);
+      if (l) l.push(i); else cells.set(c, [i]);
+      start[c + 1]++;
+    }
+  });
+  for (let c = 0; c < w * d; c++) start[c + 1] += start[c];
+  const ids = new Int32Array(start[w * d]);
+  for (const [c, l] of cells) ids.set(l, start[c]);
+  return { start, ids };
 }
 
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */
@@ -222,7 +246,28 @@ export function segment(w: World, ax: number, ay: number, az: number, bx: number
   const x = bx - ax, y = by - ay, z = bz - az, l = Math.sqrt(x * x + y * y + z * z);
   return l < 1e-9 ? null : cast(w, ax, ay, az, x / l, y / l, z / l, l);
 }
-export const sees = (w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number) => !segment(w, ax, ay, az, bx, by, bz);
+export const sees = (w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number) => !segment(w, ax, ay, az, bx, by, bz) && !veiled(w, ax, ay, az, bx, by, bz);
+/** How much of anything to hide in it takes to hide someone, in metres. */
+const VEIL = 0.7;
+/** Whether there are enough leaves between two points to hide one from the other. */
+export function veiled(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  if (!w.veils) return false;
+  const { start, ids } = w.veils, b = w.grid.b, dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz), n = Math.ceil(l / 0.35), each = l / n;
+  let thick = 0;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, x = ax + dx * t, y = ay + dy * t, z = az + dz * t, gx = Math.floor(x + w.w / 2), gz = Math.floor(z + w.d / 2);
+    if (gx < 0 || gz < 0 || gx >= w.w || gz >= w.d) continue;
+    const c = gz * w.w + gx;
+    for (let j = start[c]; j < start[c + 1]; j++) {
+      const o = ids[j] * 6;
+      if (x < b[o] || x > b[o + 3] || y < b[o + 1] || y > b[o + 4] || z < b[o + 2] || z > b[o + 5]) continue;
+      thick += each;
+      if (thick >= VEIL) return true;
+      break;
+    }
+  }
+  return false;
+}
 
 /** The ladder these feet could climb, if any. */
 export function ladderAt(w: World, x: number, y: number, z: number, half: number): Ladder | null {

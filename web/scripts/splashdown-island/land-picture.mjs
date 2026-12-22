@@ -1,10 +1,14 @@
-// node scripts/splashdown-island/land-picture.mjs [names… | name=x,y,z,lookX,lookY,lookZ[,fov[,seconds]]]
+// node scripts/splashdown-island/land-picture.mjs [names… | name=x,y,z,lookX,lookY,lookZ[,fov[,seconds]] | name=@x,z,lookX,lookZ[,up]]
+// With an @ it is what someone standing at x, z sees, looking `up` metres above their own eyes as far off as the point they look at.
+// LIGHT=Ultra or LIGHT=Low draws them as that setting does, and NIGHT=1 after dark.
 // Draws the draft land.mjs wrote, as the game draws it, into the same folder. `plan` is the top view with each place marked.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { buildLevel } from '../../games/paintball/level.ts';
+import { groundAt } from '../../games/paintball/world.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), dir = process.env.DRAFT ?? join(root, 'node_modules/.cache/splashdown/draft'), only = process.argv.slice(2);
 const level = JSON.parse(readFileSync(join(dir, 'island.json'), 'utf8')), { places, stops } = JSON.parse(readFileSync(join(dir, 'places.json'), 'utf8'));
@@ -21,11 +25,12 @@ const VIEWS = {
   park: { from: [150, 70, 275], to: [185, 0, 160], fov: 62 }, 'park-jump': { from: [48, 105, 30], to: [185, 0, 150], fov: 62 }, 'park-promenade': { from: [112, 3.4, 108], to: [190, 8, 140], fov: 72 }, 'park-coaster': { from: [139, 3.2, 186], to: [200, 9, 196], fov: 75 }, 'park-wheel': { from: [211, 3.4, 178], to: [240, 20, 132], fov: 74 },
   'park-square': { from: [140, 4, 172], to: [178, 3, 183], fov: 75 }, 'park-dance-hall': { from: [153.6, 3.4, 153.8], to: [170, 2.2, 143], fov: 84 }, 'main-street': { from: [64, 9.5, 80.5], to: [92, 4, 88], fov: 80 }, town: { from: [30, 40, 120], to: [76, 0, 78], fov: 60 }, 'ball-field': { from: [96, 18, 34], to: [54, 0, -20], fov: 62 }, lighthouse: { from: [308, 16, 66], to: [272, 8, 0], fov: 62 },
 };
-for (const o of only) { const [name, at] = o.split('='); if (at) { const n = at.split(',').map(Number); VIEWS[name] = { from: n.slice(0, 3), to: n.slice(3, 6), fov: n[6] || 60, seconds: n[7] || 0 }; } }
+let world; const stood = ([x, z, X, Z, up = 0]) => { world ??= buildLevel(level); const y = groundAt(world, x, z) + 1.65; return { from: [x, y, z], to: [X, y + up, Z], fov: 75 }; };
+for (const o of only) { const [name, at] = o.split('='); if (at?.[0] === '@') VIEWS[name] = stood(at.slice(1).split(',').map(Number)); else if (at) { const n = at.split(',').map(Number); VIEWS[name] = { from: n.slice(0, 3), to: n.slice(3, 6), fov: n[6] || 60, seconds: n[7] || 0 }; } }
 const wanted = only.length ? only.map(o => o.split('=')[0]) : Object.keys(VIEWS);
 const vite = await createServer({ configFile: join(root, 'vite.config.ts'), server: { port: 0, watch: null, hmr: false }, logLevel: 'warn' });
 await vite.listen();
-const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
+const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-unsafe-webgpu', ...process.platform === 'darwin' ? ['--use-angle=metal'] : []] });
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', e => console.error(e));
@@ -33,7 +38,7 @@ try {
   await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'scripts/splashdown-island/land-view.ts')}"></script>` }));
   await page.goto(url);
   await page.waitForFunction('!!window.openLand', null, { timeout: 120_000 });
-  console.log('light and mesh', await page.evaluate(l => window.openLand(l), level), 'ms');
+  console.log('light and mesh', await page.evaluate(([l, light, night]) => window.openLand(l, light, night), [level, process.env.LIGHT, !!process.env.NIGHT]), 'ms');
   for (const name of wanted) {
     await page.evaluate(v => window.drawView(v), VIEWS[name]);
     if (name === 'plan') await page.evaluate(({ places, stops }) => {
@@ -42,7 +47,7 @@ try {
       const say = (p, size) => `<text x="${X(p.x)}" y="${Z(p.z) + size / 3}" font-size="${size}">${p.name}</text>`;
       document.body.insertAdjacentHTML('beforeend', `<svg id="plan" width="${innerWidth}" height="${innerHeight}" style="position:fixed;inset:0;font:800 18px sans-serif" text-anchor="middle">${places.map(p => poly(p, p.big ? '#e8402c' : '#2458d8')).join('')}${stops.map(p => poly(p, '#ffd23c')).join('')}<g fill="#fff" stroke="#1d2433" stroke-width="4" paint-order="stroke">${stops.map(p => say(p, 11)).join('')}${places.map(p => say(p, 17)).join('')}</g></svg>`);
     }, { places, stops });
-    const path = join(dir, `island-${name}.png`);
+    const path = join(dir, `island-${name}${process.env.LIGHT ? '-' + process.env.LIGHT.toLowerCase() : ''}${process.env.NIGHT ? '-night' : ''}.png`);
     await page.screenshot({ path, timeout: 120_000 });
     if (name === 'plan') await page.evaluate(() => document.getElementById('plan').remove());
     console.log(path);

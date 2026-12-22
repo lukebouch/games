@@ -14,6 +14,7 @@ import { animate, meteors, nightShow, Outdoors, type SceneryCue, sweepRadius, WI
 import { auroraAt, illuminatePass } from './aurora.ts';
 import { lighthouse } from './lighthouse.ts';
 import { Neighbours } from './neighbours.ts';
+import { Undergrowth } from './undergrowth.ts';
 import { lighting } from './lighting.ts';
 import { Quality, type Level } from '../../kit/three/quality.ts';
 import { Ripples, waterPatches } from './water.ts';
@@ -108,6 +109,7 @@ export class Field {
   hearScenery?: SceneryCue;
   private outdoors?: Outdoors;
   private neighbours?: Neighbours;
+  private undergrowth?: Undergrowth;
   private wildlife = new Boxes(WILDLIFE, lit(new MeshLambertMaterial()));
   private smoke = new Boxes(64, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.34, depthWrite: false })));
   private moving: Mover[] = [];
@@ -249,7 +251,7 @@ export class Field {
     seen.sun.value.set(...w.sun); this.nearSun.position.copy(seen.sun.value);
     seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
-    seen.mist.value = mist; seen.day.value = !night;
+    seen.mist.value = mist; seen.day.value = !night; seen.grainy.value = w.undergrowth ? 1 : 0;
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
     this.dayFogNear = w.backdrop.land ? 110 - mist * 24 : 60;
     this.dayFogFar = w.backdrop.land ? 1050 - mist * 260 : 190;
@@ -392,6 +394,7 @@ export class Field {
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
+    if (w.undergrowth && b.ground) { this.undergrowth = new Undergrowth(w, b.ground); this.scene.add(this.undergrowth.group); this.reflectionSkip.push(this.undergrowth.group); }
     for (const p of this.waterPlanes) p.reflection.skip = this.reflectionSkip;
     this.appliedLevel = null;
     this.sunlight();
@@ -642,6 +645,7 @@ void main() {
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
     this.neighbours?.dispose(); this.neighbours = undefined;
+    if (this.undergrowth) { this.scene.remove(this.undergrowth.group); this.undergrowth.dispose(); this.undergrowth = undefined; }
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
     this.waterMeshes = []; this.vistaNear = []; this.vistaMid = []; this.vistaFar = []; this.vistaTrees = []; this.cloudMeshes = [];
     this.matMain = this.matMainLow = this.matGround = this.matGroundLow = null;
@@ -811,6 +815,7 @@ void main() {
     this.wildlife.begin(); this.smoke.begin();
     const lively = !low && !calm && !scoped && this.vision === EYES;
     this.neighbours?.draw(pos, seen.drift.value, lively, this.shades.rig);
+    this.undergrowth?.update(pos, saver ? 0 : low ? 13 : level === 'Medium' ? 27 : 40);
     if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night, this.hearScenery);
     this.wildlife.end(); this.smoke.end();
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = handFov(width < height); this.nearCam.updateProjectionMatrix(); }

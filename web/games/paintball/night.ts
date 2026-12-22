@@ -35,8 +35,8 @@ export function byDay(w: World): World {
   if (!d) days.set(w, d = { ...w, lamps: w.lamps.filter(l => !l.night) });
   return d;
 }
-/** The colours leaves are drawn in, by the kit and on the land round about: green, autumn's, the pale ones of the frontier's sagebrush and cottonwoods, and the alp's larches, dwarf pines and alpenroses. */
-export const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57', '#9fb08a', '#b4c49c', '#b5cc5a', '#c9d86a', '#dbe37c', '#93c050', '#a3cb5a', '#b2d465', '#c0dc72', '#cfe582', '#2d5638', '#35633f', '#3d6b3e', '#477a45', '#195f50', '#206a4a', '#287951', '#308759', '#549c56', '#247141', '#77b63e', '#276a42']);
+/** The colours leaves are drawn in, by the kit and on the land round about: green, autumn's, the pale ones of the frontier's sagebrush and cottonwoods, the alp's larches, dwarf pines and alpenroses, and the island's birches, maples and willows. */
+export const LEAVES = new Set(['#3f9148', '#378544', '#4c9a48', '#4faa52', '#66bd5c', '#2f6b46', '#387a4c', '#2a5f45', '#42855a', '#43875a', '#4fa352', '#459a4e', '#d98a35', '#c8663a', '#e0a53f', '#e6a744', '#f0bf57', '#9fb08a', '#b4c49c', '#b5cc5a', '#c9d86a', '#dbe37c', '#93c050', '#a3cb5a', '#b2d465', '#c0dc72', '#cfe582', '#2d5638', '#35633f', '#3d6b3e', '#477a45', '#195f50', '#206a4a', '#287951', '#308759', '#549c56', '#247141', '#77b63e', '#276a42', '#7fb84a', '#97cc58', '#b4de72', '#b5342a', '#d3472f', '#e9683f', '#cf6420', '#e5822c', '#f7a243', '#d39a22', '#ebb734', '#ffd65c', '#3f8a45', '#55a14c', '#74bb58', '#6f9f3c', '#86b548', '#a0c95a', '#4fa052', '#6abb5c', '#5aa850']);
 const leafy = new WeakMap<World, Uint8Array>();
 /** Whether nothing but leaves stands between two points, so the binoculars see someone's warmth through them. */
 export function throughLeaves(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {

@@ -36,8 +36,8 @@ test('the island is as big as four Castle Creeks and not too heavy', () => {
   assert.ok(world.boxes.filter(b => !b.deco).length < 90_000);
 });
 
-test('there are seven or eight places, well apart, on the island', () => {
-  assert.ok(PLACES.length >= 7 && PLACES.length <= 8);
+test('there are sixteen to twenty places, well apart, on the island', () => {
+  assert.ok(PLACES.length >= 16 && PLACES.length <= 20);
   assert.equal(new Set(PLACES.map(p => p.name)).size, PLACES.length);
   for (const [i, p] of PLACES.entries()) {
     assert.ok(Math.abs(p.x) < world.w / 2 && Math.abs(p.z) < world.d / 2, p.name);

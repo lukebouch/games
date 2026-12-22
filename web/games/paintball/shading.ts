@@ -25,7 +25,7 @@ export const seen = {
   // Two metres towards the sun, in the orthographic shadow map's depth units.
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
-  vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, mist: { value: 0 }, day: { value: true },
+  vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
@@ -79,6 +79,21 @@ const GATED_LIGHTS_BEGIN = ShaderChunk.lights_fragment_begin.replaceAll(
   '( directLight.visible && receiveShadow ) ? getShadow(',
   '( directLight.visible && receiveShadow && shadowMode > 0.5 && dot( geometryNormal, directLight.direction ) > 0.0 ) ? getShadow(',
 );
+/** On a map with undergrowth, bare ground isn't flat paint either: broad patches of lighter and darker, and a fleck to every quarter metre close to. */
+const GRAIN = `uniform float grainy;
+float fleck(vec2 q) { return fract(sin(dot(mod(q, 1024.), vec2(12.9898, 78.233))) * 43758.5453); }
+float patchy(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); return mix(mix(fleck(i), fleck(i + vec2(1, 0)), f.x), mix(fleck(i + vec2(0, 1)), fleck(i + vec2(1)), f.x), f.y); }
+vec3 grained(vec3 c, vec2 p) {
+  if (grainy <= 0.) return c;
+  vec2 w = fwidth(p);
+  float print = max(w.x, w.y), green = clamp((c.g - max(c.r, c.b)) * 6., 0., 1.);
+  float broad = patchy(p * .16) + .5 * patchy(p * .43 + 7.) - .75, near = 1. - smoothstep(.06, .24, print);
+  c *= 1. + (.10 + .10 * green) * broad;
+  if (near <= 0.) return c;
+  float f = fleck(floor(p * 4.)), g = fleck(floor(p * 8.) + 31.);
+  float speck = (f - .5) * (.10 + .10 * green) + (g - .5) * .07 + .16 * green * step(.93, f) - .13 * step(f, .06);
+  return c * (1. + grainy * near * speck);
+}`;
 /** Open ground near a wall keeps nearly all its sky light, so only real corners and rooms go dark. */
 const AMBIENT = `float ambientLight(float sky) {
   return min(1.0, sky * 1.3) * mix(0.75, 1.0, smoothstep(0.15, 0.75, sky));
@@ -111,6 +126,7 @@ void finishFace() {
 
 const SURFACE_FRAGMENT = `
 #if defined(FIELD) && !defined(GROUND_TEX)
+${GRAIN}
 uniform float finishOn;
 varying vec4 vEdge;
 flat varying float vFinish;
@@ -263,7 +279,7 @@ export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows:
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
   uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
   uniforms.weatherMap = seen.weatherMap;
-  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift; uniforms.finishOn = seen.finish;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift; uniforms.finishOn = seen.finish; uniforms.grainy = seen.grainy;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -344,6 +360,7 @@ ${SUN_SHADOW}
 #endif
 #ifdef GROUND_TEX
 uniform sampler2D groundMap, groundLight, groundBounce;
+${GRAIN}
 uniform vec2 groundHalf, groundSize;
 uniform float lamps;
 ${AMBIENT}
@@ -363,7 +380,7 @@ ${HIGHLIGHTS}
 ${SURFACE_FRAGMENT}
 void main() {
   #ifdef GROUND_TEX
-    vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
+    vec3 diff = grained(texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb, vGroundXZ);
     vec2 luv = (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0);
     vec4 lt = texture2D(groundLight, luv);
     #ifdef TRACED
@@ -411,7 +428,7 @@ void main() {
     beam *= cloudLight(wp, sun);
     vec3 col = fill + beam;
     #ifndef GROUND_TEX
-      if (finishOn > .5) col = finishSurface(col, wp, beam, sun, true);
+      if (vFinish == 7.) col = grained(col, wp.xz); else if (finishOn > .5) col = finishSurface(col, wp, beam, sun, true);
     #endif
   #else
     vec3 col = fill + beam;
@@ -571,7 +588,7 @@ export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; f
   }]);
   uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.vision = seen.vision; uniforms.grain = seen.grain;
   uniforms.castSpots = seen.castSpots; uniforms.ownSpot = seen.ownSpot; uniforms.shadowMode = seen.shadowMode;
-  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.finishOn = seen.finish;
+  uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.finishOn = seen.finish; uniforms.grainy = seen.grainy;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -670,6 +687,7 @@ uniform int castSpots, ownSpot;
 varying vec3 vMvPos;
 #ifdef GROUND_TEX
 uniform sampler2D groundMap, groundLight;
+${GRAIN}
 uniform vec2 groundHalf, groundSize;
 varying vec2 vGroundXZ;
 varying vec3 vHemi;
@@ -683,7 +701,7 @@ varying vec2 vLightMeta;
 #endif
 void main() {
   #ifdef GROUND_TEX
-    vec3 diff = texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb;
+    vec3 diff = grained(texelFetch(groundMap, clamp(ivec2(floor(vGroundXZ + groundHalf)), ivec2(0), ivec2(groundSize) - 1), 0).rgb, vGroundXZ);
     vec4 lt = texture2D(groundLight, (vGroundXZ + groundHalf + 0.5) / (groundSize + 1.0));
     float lightA = lt.a;
     float spotScale = 0.38 + 0.62 * min(1.0, lightA * 1.15);
@@ -770,7 +788,7 @@ void main() {
   #if defined(FIELD) && !defined(GROUND_TEX)
     if (vision < .5 && finishOn > 0.5) {
       vec3 wp = cameraPosition + vMvPos * mat3(viewMatrix);
-      col = finishSurface(col, wp, direct, sun, false);
+      col = vFinish == 7. ? grained(col, wp.xz) : finishSurface(col, wp, direct, sun, false);
     }
   #endif
   #ifdef USE_FOG
@@ -1032,13 +1050,16 @@ void main() {
   return dome;
 }
 
+const HALO = '#ffb04e';
 /** One soft spot per lit lamp. Test against the scene depth so walls hide the glow too. */
 export function halos(w: World, night: boolean) {
   const g = new BufferGeometry(), pos: number[] = [];
   // Ceiling lamps cast from below the bulb. Lanterns cast from the centre.
   for (const l of w.lamps) pos.push(l.x, l.y + (l.night ? 0 : 0.4), l.z);
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  const m = new PointsMaterial({ userData: { ultra: { kind: 'halos', night } }, color: '#ffb04e', size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
+  // Each its own colour, if any is not a lamp's: a crystal's, or a mushroom's.
+  const own = w.lamps.some(l => l.halo); if (own) g.setAttribute('color', new BufferAttribute(new Float32Array(w.lamps.flatMap(l => new Color(l.halo ?? HALO).toArray())), 3));
+  const m = new PointsMaterial({ userData: { ultra: { kind: 'halos', night } }, color: own ? '#fff' : HALO, vertexColors: own, size: 1.55, transparent: true, opacity: night ? 0.62 : 0.32, blending: AdditiveBlending, depthWrite: false, fog: false });
   m.onBeforeCompile = s => {
     s.uniforms.vision = seen.vision; s.uniforms.bloom = seen.glow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float bloom;')

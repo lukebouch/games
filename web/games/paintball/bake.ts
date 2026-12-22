@@ -1,6 +1,6 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
 import { BEDROCK, CAP, TURF, groundAt, type Mechanism, type Box, type World } from './world.ts';
-import { markFinish } from './finish.ts';
+import { EARTH, markFinish } from './finish.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
 import { cut, type Rect } from './kit.ts';
@@ -722,7 +722,8 @@ export function decoNear(w: World) {
 
 /** Small props may disappear at a distance. Only permanent surfaces can hide other faces. */
 function detailOf(b: Box) {
-  if (!b.deco) return 0;
+  // Whatever hides somebody is there from any distance.
+  if (!b.deco || b.veil) return 0;
   const dx = b.x1 - b.x0, dy = b.y1 - b.y0, dz = b.z1 - b.z0;
   const max = Math.max(dx, dy, dz), min = Math.min(dx, dy, dz), mid = dx + dy + dz - max - min;
   if (b.glow) return max <= 0.35 ? 2 : 0;
@@ -2380,6 +2381,7 @@ class Baker {
       L[0] = tL[c00 * 4]; L[1] = tL[c01 * 4 + 2]; L[2] = tL[c11 * 4 + 3]; L[3] = tL[c10 * 4 + 1];
       O[0] = tO[c00 * 4]; O[1] = tO[c01 * 4 + 2]; O[2] = tO[c11 * 4 + 3]; O[3] = tO[c10 * 4 + 1];
       this.emitQuad(this.out, 2, col0, true);
+      if (this.w.undergrowth) for (let i = this.out.n - 4; i < this.out.n; i++) this.out.nor[i * 4 + 3] = EARTH << 4;
     }
   }
 

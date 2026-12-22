@@ -2,7 +2,7 @@
 // the soft footprint under players and the night's stars. Each follows the GLSL of the WebGL material it stands in for.
 import {
   attribute, cameraPosition, cross, dFdx, dFdy, diffuseColor, Discard, exp, float, Fn, fwidth, If, materialOpacity, mix, modelWorldMatrix,
-  normalGeometry, normalWorld, PI, positionGeometry, positionView, positionWorld, reference, reflect, select, smoothstep, uint,
+  normalGeometry, normalWorld, PI, positionGeometry, positionLocal, positionView, positionWorld, reference, reflect, select, smoothstep, uint,
   varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, PointsNodeMaterial, ReferenceAttributeNode, type MeshLambertMaterial, type Node } from 'three/webgpu';
@@ -11,7 +11,7 @@ import { C } from '../look.ts';
 import { IRON, STEEL, WOODS } from '../guns.ts';
 import { DRY, type Paintwork } from '../paintwork.ts';
 import { PX } from '../splat.ts';
-import { cloudCover } from './common.ts';
+import { cloudCover, inWind } from './common.ts';
 import type { Maker } from './context.ts';
 import { litFog, litMaterial, shadeLit } from './field.ts';
 import { lit, skyLight } from './light.ts';
@@ -295,6 +295,15 @@ export const makers: Record<string, Maker> = {
     // Instancing has already moved positionLocal: taper the box itself and place it again.
     t.positionNode = instanceMatrix().mul(vec4(tapered, 1)).xyz;
     t.opacityNode = materialOpacity.mul(varying(fade));
+    return t;
+  },
+  // Grass and flowers bend with the breeze and come up out of the ground as you come near (undergrowth.ts).
+  undergrowth: (m, r, c) => {
+    // Instancing has already put positionLocal in its place. Reading the matrix again would ask for more inputs than a graphics card takes.
+    const t = litMaterial(c.lights, litOptions(m as MeshLambertMaterial, r)), at = positionLocal.toVar();
+    const foot = attribute('foot', 'float'), reach = reference('value', 'float', r.far as object), up = at.y.sub(foot).max(0);
+    const stands = smoothstep(reach.mul(.72), reach, at.xz.sub(cameraPosition.xz).length()).oneMinus();
+    t.positionNode = inWind(vec3(at.x, foot.add(up.mul(stands)), at.z), up.mul(1.6).min(1).oneMinus());
     return t;
   },
   // Feather a single instanced footprint, strongest just under the feet.

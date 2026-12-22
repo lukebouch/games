@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Kit, cut, type KitOptions } from './kit.ts';
-import { cast, groundAt, inZone, overlaps, sees, slide, type World } from './world.ts';
+import { cast, groundAt, inZone, overlaps, sees, segment, slide, type World } from './world.ts';
 import { testYard } from './maps/test-yard.ts';
 
 const make = (f: (k: Kit) => void, o: Partial<KitOptions> = {}): World => { const k = new Kit({ name: 't', w: 20, d: 20, ...o }); k.zone(0, 0, 0, 2, 2); f(k); return k.done(); };
@@ -20,6 +20,16 @@ test('a ray gives the point, the face and the distance', () => {
   assert.equal(overlaps(w, 2.95, 0.5, 0, 3.05, 1, 0.1), true); // which still stops players
   const down = cast(w, 5, 9, 0, 0, -1, 0, 50)!;
   assert.deepEqual([down.y, down.ny], [2, 1]);
+});
+
+test('leaves deep enough to hide in hide someone, and never stop a ball or a step', () => {
+  const bush = (deep: number) => make(k => k.veil(6, 2, deep, '#fff', 0, 0, deep / 2));
+  const thick = bush(1.5), thin = bush(0.3);
+  assert.equal(sees(thick, 0, 1, -4, 0, 1, 5), false);
+  assert.equal(sees(thick, 0, 3, -4, 0, 3, 5), true, 'over the top');
+  assert.equal(sees(thick, 0, 1, 1.3, 0, 1, 5), true, 'out from the edge of it');
+  assert.equal(sees(thin, 0, 1, -4, 0, 1, 5), true, 'too thin to hide in');
+  assert.equal(segment(thick, 0, 1, -4, 0, 1, 5), null);
 });
 
 test('trench walls, floors and the meadow outside stop a ray', () => {

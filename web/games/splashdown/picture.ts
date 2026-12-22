@@ -15,7 +15,7 @@ function field() {
   if (ready) return ready;
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const w = byDay(buildLevel(level as unknown as Level)), f = new Field(canvas), it = bake(w);
+  const w = byDay(buildLevel(level as unknown as Level)), f = new Field(canvas), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
   f.setWorld(w, r.value);
@@ -31,13 +31,13 @@ async function draw({ from, to, fov = 50 }: View) {
   cam.position.set(...from);
   cam.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  // Twice, as the first sets the haze back to its range in play, which hides the far side of the island.
-  for (let i = 0; i < 2; i++) {
+  // The first sets the haze back to its range in play, which hides the far side of the island, and the undergrowth takes a while to come up.
+  for (let i = 0; i < (high ? 2 : 40); i++) {
     const fog = f.stage.fog as Fog | null;
     if (fog) [fog.near, fog.far] = high ? [1200, 6000] : [700, 2300];
     f.updateFrustum(innerWidth, innerHeight);
     f.render(1 / 60, false, innerWidth, innerHeight);
-    await frame(); await frame();
+    if (i % 20 < 2) await frame();
   }
 }
 Object.assign(globalThis, { drawView: draw });

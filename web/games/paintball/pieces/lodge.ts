@@ -199,7 +199,7 @@ piece('Landmarks', 'ground', 'Park lookout', { h: num(10, 6, 16, 0.5) }, (k, { h
 });
 
 /** A brown sign with cream letters between stone piers, two sided and thick enough to hide behind. */
-piece('Cover and props', 'ground', 'Park sign', { name: choice('THUNDER PEAKS', 'THUNDER PEAKS', 'GRANITE VALLEY', 'GIANT GROVE', 'MIRROR LAKE', 'GEYSER BASIN', 'RED CANYON', 'LIGHTHOUSE POINT', 'CAMPGROUND', 'RANGER STATION', 'OLD MINE', 'COVERED BRIDGE', 'FIRE LOOKOUT') }, (k, { name }) => {
+piece('Cover and props', 'ground', 'Park sign', { name: choice('THUNDER PEAKS', 'THUNDER PEAKS', 'GRANITE VALLEY', 'GIANT GROVE', 'MIRROR LAKE', 'GEYSER BASIN', 'RED CANYON', 'LIGHTHOUSE POINT', 'CAMPGROUND', 'RANGER STATION', 'OLD MINE', 'COVERED BRIDGE', 'FIRE LOOKOUT', 'SEA FORT', 'OBSERVATORY', 'FERN GORGE', 'SAWMILL', 'LOST TEMPLE', 'HARVEST FARM', 'DRY GULCH', 'STILT TOWN', 'THE MAZE') }, (k, { name }) => {
   const [w] = board(k, name, 0, 0.75, 0, 0.13, 1, true);
   k.off(w, 0.75, 0.6, RIVER[1], 0, 0, 0);
   for (const s of both) { k.off(0.8, 2.9, 0.8, RIVER[0], s * (w / 2 + 0.3), 0, 0); k.off(1, 0.25, 1, BEAM, s * (w / 2 + 0.3), 2.9, 0); for (let i = 0; i < 4; i++) k.deco(0.86, 0.4, 0.5, RIVER[(i + 2) % 5], s * (w / 2 + 0.3), 0.2 + i * 0.7, 0.18 * (i % 2 ? 1 : -1)); }

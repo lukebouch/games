@@ -34,9 +34,9 @@ export function unpack(rows: readonly string[], w: number): Int16Array {
  * a metre a metre are the lie of the land, and anything steeper is a cliff of its soil. `water` is still water, x0, z0, x1, z1 and its
  * height, or running water with which way it runs and how far off its middle that is. `falls` are white water from one level to the next:
  * middle, w, d, top and height. `rock` marks the columns, packed too, whose cliffs show layers of `strata`, each `bed` metres thick,
- * level all over the map as real ones are. Those marked 2 are plain `snow` down their sides.
+ * level all over the map as real ones are. Those marked 2 are plain `snow` down their sides, and those marked 3 are layers of `stone`.
  */
-piece('Landforms', 'ground', 'Drawn land', { w: num(8, 2, 1000, 2), heights: data(), cover: data(), colours: data(), water: data(), falls: data(), foam: colour('#f4fdff'), rock: data(), strata: data(), bed: num(1.5, 0.5, 6, 0.5), snow: colour('#e8eff7') }, (k, v) => {
+piece('Landforms', 'ground', 'Drawn land', { w: num(8, 2, 1000, 2), heights: data(), cover: data(), colours: data(), water: data(), falls: data(), foam: colour('#f4fdff'), rock: data(), strata: data(), stone: data(), bed: num(1.5, 0.5, 6, 0.5), snow: colour('#e8eff7') }, (k, v) => {
   const { w } = v, heights = v.heights as string[], d = heights.length;
   if (!d) return;
   const h = unpack(heights, w), cover = unpack(v.cover as string[], w), colours = v.colours as string[], hw = w / 2, hd = d / 2;
@@ -50,12 +50,12 @@ piece('Landforms', 'ground', 'Drawn land', { w: num(8, 2, 1000, 2), heights: dat
   for (const [x, z, a, b, y, t] of v.falls as number[][]) k.deco(a, t, b, v.foam, x, y, z, { breeze: 0.1 + 0.2 * hash(x, z) });
   if (!v.rock.length) return;
   // Thin sheets over the faces of a cliff, each as long as the face goes on at the same heights.
-  const rock = unpack(v.rock as string[], w), strata = v.strata as string[], T = 0.06, IN = 0.35;
-  const face = (c: number, n: number) => rock[c] && n >= 0 && n < h.length && h[c] - h[n] >= 3 - rock[c] ? (h[c] * 1000 + Math.max(h[n], -4) + 100) * 2 + (rock[c] - 1) : 0;
+  const rock = unpack(v.rock as string[], w), strata = v.strata as string[], stone = v.stone as string[], T = 0.06, IN = 0.35, LEAST = [0, 2, 1, 3];
+  const face = (c: number, n: number) => rock[c] && n >= 0 && n < h.length && h[c] - h[n] >= LEAST[rock[c]] ? (h[c] * 1000 + Math.max(h[n], -4) + 100) * 4 + rock[c] : 0;
   const sheet = (key: number, put: (y0: number, y1: number, c: string) => void) => {
-    const plain = key % 2, k2 = (key - plain) / 2, top = Math.floor(k2 / 1000) / 2 - IN, low = (k2 % 1000 - 100) / 2;
-    if (plain) { put(low, top, v.snow); return; }
-    for (let y = low; y < top;) { const i = Math.floor(y / v.bed + 1e-6), to = Math.min(top, (i + 1) * v.bed); put(y, to, strata[((i % strata.length) + strata.length) % strata.length]); y = to; }
+    const kind = key % 4, k2 = (key - kind) / 4, of = kind === 3 ? stone : strata, top = Math.floor(k2 / 1000) / 2 - IN, low = (k2 % 1000 - 100) / 2;
+    if (kind === 2) { put(low, top, v.snow); return; }
+    const bed = kind === 3 ? v.bed * 2 : v.bed; for (let y = low; y < top;) { const i = Math.floor(y / bed + 1e-6), to = Math.min(top, (i + 1) * bed); put(y, to, of[((i % of.length) + of.length) % of.length]); y = to; }
   };
   for (const s of [-1, 1]) {
     for (let j = 0; j < d; j++) for (let i = 0; i < w;) {

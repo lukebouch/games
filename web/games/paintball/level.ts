@@ -26,12 +26,14 @@ export type Level = {
   robots?: Crowds;
   /** Where Elimination's ring may finish besides somewhere random: half the matches pick one of these, each as likely, and the rest finish as on any map. Each needs room to stand. */
   ringEnds?: { x: number; z: number }[];
+  /** What grows on the ground, by its colour, with '' for the map's own grass: one of the habitats in undergrowth.ts. For looks only. */
+  undergrowth?: Record<string, string>;
   pieces: Placed[];
 };
 
 /** A level's own settings, as its Kit takes them. */
-export function kitOptions({ name, w, d, ground, soil, turf, lining, palette, surroundings: land }: Level): KitOptions {
-  return { name, w, d, ground: ground as [string, string] | undefined, soil, ...(turf ? { turf } : {}), lining, land, palette: { ...SUNNY, ...palette } };
+export function kitOptions({ name, w, d, ground, soil, turf, lining, palette, surroundings: land, undergrowth }: Level): KitOptions {
+  return { name, w, d, ground: ground as [string, string] | undefined, soil, ...(turf ? { turf } : {}), lining, land, ...(undergrowth ? { undergrowth } : {}), palette: { ...SUNNY, ...palette } };
 }
 /** How high a piece stands as it is put down: `y` above the ground under its middle, as the ground is by then. Landforms make that ground, so they are at 0. Rounded, so 1.6 above 1.3 is 2.9. */
 export const standing = (k: Kit, p: Placed, q: Piece) => (q.phase === 0 ? 0 : Math.round((k.surface(p.x, p.z) + (p.y ?? q.y)) * 1e6) / 1e6);

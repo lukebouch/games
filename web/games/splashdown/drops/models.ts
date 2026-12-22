@@ -20,12 +20,13 @@ export function crate(r: Rig, open: boolean) {
   for (const y of [-0.04, 1.3]) for (const s of [-1, 1]) r.up(1.6, 0.18, 0.2, ORANGE, 0, y, s * 0.7).up(0.2, 0.18, 1.6, ORANGE, s * 0.7, y, 0);
   for (let i = 0; i < 4; i++) r.push().ry(i * Math.PI / 2).box(0.7, 0.22, 0.04, cream, 0, 0.72, -0.77).box(0.22, 0.7, 0.04, cream, 0, 0.72, -0.775).pop();
 }
-/** Orange smoke from a flare at the rig, leaning on the wind, to see from right across the island. */
+/** Orange smoke from a flare at the rig, leaning on a wind that blows `wind` times as hard as a breeze, to see from right across the island. */
 const PUFFS = 16, TALL = 46;
-export function smoke(r: Rig, t: number) {
+export function smoke(r: Rig, t: number, wind = 1) {
+  const lean = 0.34 * wind ** 0.7;
   r.push().move(0, 0.12, 0).rz(Math.PI / 2).box(0.12, 0.4, 0.12, RED).pop();
   for (let i = 0; i < PUFFS; i++) {
     const u = (i / PUFFS + t * 0.045) % 1, up = u * TALL, k = (1.3 + 4.6 * u) * Math.min(1, (1 - u) * 5);
-    r.push().move(up * 0.34 + Math.sin(i * 2.4) * u * 1.6, 0.3 + up, Math.cos(i * 1.7) * u * 1.8).ry(i * 1.3 + t * 0.2).rx(i).box(k, k * 0.85, k, i & 1 ? '#ff9d42' : '#ffb268').pop();
+    r.push().move(up * lean + Math.sin(i * 2.4) * u * 1.6, 0.3 + up, Math.cos(i * 1.7) * u * 1.8).ry(i * 1.3 + t * 0.2).rx(i).box(k, k * 0.85, k, i & 1 ? '#ff9d42' : '#ffb268').pop();
   }
 }

@@ -8,6 +8,7 @@ import { groundAt, type World } from '../paintball/world.ts';
 import { DAYS } from './skies/days.ts';
 import { dress } from './skies/dress.ts';
 import { Skyline } from './skies/sky.ts';
+import { Deck } from './skies/deck.ts';
 import level from './levels/island.json';
 
 type Point = [x: number, y: number, z: number];
@@ -16,6 +17,7 @@ export type View = { from: [x: number, y: number | null, z: number]; to: Point; 
 
 let ready: Field | null = null, plain: World | null = null, on: number | undefined | null = null;
 const spent: Record<string, number> = {};
+let deck: Deck | null = null;
 function field(day?: number) {
   if (!ready) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
@@ -44,7 +46,7 @@ async function draw({ from: [x, y, z], to, fov = 50, day, turned = 0, lighting =
   // The first sets the haze back to its range in play, which hides the far side of the island, and the undergrowth takes a while to come up.
   for (let i = 0; i < (high ? 2 : 40); i++) {
     const fog = f.stage.fog as Fog | null;
-    if (sky) f.skies(sky); else if (fog) [fog.near, fog.far] = high ? [1200, 6000] : [700, 2300];
+    if (sky) { (deck ??= new Deck(f.stage)).show(cam.position, Math.min(1, Math.max(0, (sky.weather.x - 0.1) / 0.14)), sky.shade, sky.cream, f.clock); f.skies(sky); } else if (fog) [fog.near, fog.far] = high ? [1200, 6000] : [700, 2300];
     f.updateFrustum(innerWidth, innerHeight);
     f.render(1 / 60, false, innerWidth, innerHeight);
     if (i % 20 < 2) await frame();

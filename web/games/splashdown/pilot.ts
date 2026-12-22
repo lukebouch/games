@@ -6,9 +6,12 @@ import type { Air } from './canopy.ts';
 type Spot = { x: number; y: number; z: number };
 /** How far a canopy glides for each metre it sinks, a little less than it can, so as to arrive with height to lose. */
 const GLIDE = 2.1;
+/** And how fast it sinks, in metres a second. */
+const SINK = 4.6;
 /** What to do now to come down on `to`. */
 export function steer(b: P.Body, a: Air, to: Spot): { side: number; fwd: number; yaw: number; pitch: number } {
-  const dx = to.x - b.x, dz = to.z - b.z, far = Math.hypot(dx, dz), h = b.y - to.y, way = Math.atan2(-dx, -dz);
+  // The wind goes on carrying them for as long as they are up.
+  const [wx, wz] = a.wind ?? [0, 0], up = clamp((b.y - to.y) / SINK, 0, 25), dx = to.x - b.x - wx * up, dz = to.z - b.z - wz * up, far = Math.hypot(dx, dz), h = b.y - to.y, way = Math.atan2(-dx, -dz);
   // Right is below 0 in yaw.
   const off = turn(way - a.head), over = h - far / GLIDE, side = clamp(-off * 1.5 + a.bank * 0.35, -1, 1);
   const flare = h < 5 && b.vy < -1.5, near = far < 25 && h > 18;

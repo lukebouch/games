@@ -28,6 +28,8 @@ import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT } from './places.ts';
 import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
+import { showSkies } from './skies/show.ts';
+import { DAYS } from './skies/days.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -54,7 +56,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon, showSkies];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -215,7 +217,7 @@ export const ride: Extra['open'] = given => {
     },
     status() {
       if (!v) return '';
-      if (v.phase === 'ready') return 'Pick a place to land';
+      if (v.phase === 'ready') return `${DAYS[v.sky[0]].name} · Pick a place to land`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.

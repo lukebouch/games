@@ -18,6 +18,7 @@ import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
 import type { Host, Part } from './parts.ts';
+import { skies } from './skies/skies.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
 import { GUN_OF, KINDS, LOAD, SLOTS, WORN, deal, gunWith, inAll, isGold, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
@@ -72,11 +73,13 @@ export class Splashdown extends PaintballMatch {
     this.long = ticksOf(this.flight);
     this.loot = stock(deal(LOOT.length, rnd), rnd);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host)];
+    const sky = skies(host, ctx.settings.day, ctx.settings.minutes * 60, ctx.music);
+    if (sky.wind) this.flight.wind = sky.wind;
+    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host), sky];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
   }
   private host(): Host {
     // Inside its getters `this` is the host itself.

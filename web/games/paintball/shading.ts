@@ -26,6 +26,10 @@ export const seen = {
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
   // The sky's own colours and the weather (heavens.ts).
+  /** Whether the sky fades into plain air under the horizon, as the sea does: 1 where the world has a sky of its own and may be looked down on from high up. */
+  sunk: { value: 0 },
+  /** The colour of sunlight in the air, between the trees. */
+  shaft: { value: new Color() },
   warm: { value: new Vector4() }, dusk: { value: new Vector4() }, ridge: { value: new Color() }, shade: { value: new Color() }, cream: { value: new Color() },
   weather: { value: new Vector4(0, 1, 1, 1) }, bank: { value: new Vector4(0, 0, 1, 0) },
   vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
@@ -471,6 +475,7 @@ void main() {
 // Compute this per vertex on Low, where the fog sometimes cuts across a peak.
 const GRADIENT = `
 uniform vec4 warm, dusk;
+uniform float sunk;
 vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
   float up = max(0., dir.y);
   vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
@@ -480,7 +485,7 @@ vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
     // Warm scattered light gathers close to the sun. Keep a cooler opposite
     // horizon so looking away still shows the colour of the hour.
     float arc = smoothstep(0., .89, d);
-    float band = 1. - smoothstep(.02, .58, up);
+    float band = (1. - smoothstep(.02, .58, up)) * mix(1., smoothstep(-.17, -.01, dir.y), sunk);
     sky = mix(sky, dusk.rgb, arc * band * dusk.a);
     sky += (1. - arc) * band * warm.a * warm.rgb;
   }
@@ -497,7 +502,7 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundBounce: opts.ground.bounceMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
   uniforms.skyTop = { value: opts.sky };
-  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.warm = seen.warm; uniforms.dusk = seen.dusk; uniforms.weather = seen.weather;
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.warm = seen.warm; uniforms.dusk = seen.dusk; uniforms.sunk = seen.sunk; uniforms.weather = seen.weather;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -1009,7 +1014,7 @@ export function skyDome(high: string | Color, horizon: Color, night: boolean, di
     side: BackSide, depthWrite: false,
     defines: moon && polar ? { AURORA: 1 } : {},
     uniforms: {
-      aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, weather: seen.weather, warm: seen.warm, dusk: seen.dusk, high: { value: typeof high === 'string' ? new Color(high) : high }, horizon: { value: horizon },
+      aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, weather: seen.weather, warm: seen.warm, dusk: seen.dusk, sunk: seen.sunk, high: { value: typeof high === 'string' ? new Color(high) : high }, horizon: { value: horizon },
       sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, moon: { value: moon }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;

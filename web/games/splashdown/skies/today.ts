@@ -15,6 +15,8 @@ export type Today = {
   /** How hard it blows: 1 is a breeze, 3 a gale. */
   wind: number;
 };
+/** The way the wind blows on every day, along the field's axes: the way the clouds go. */
+export const DOWNWIND = [0.94, 0.34] as const;
 const num = (day: Day, k: 'rain' | 'snow' | 'bolts' | 'wind', rest: number, u: number) => { const a = day.look[k] ?? rest; return a + ((day.turns?.look[k] ?? a) - a) * u; };
 /** How far a day has turned with so many seconds of play left, 0 to 1. */
 export function turned(day: Day, turns: number, left: number) {

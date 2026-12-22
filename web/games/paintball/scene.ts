@@ -252,6 +252,7 @@ export class Field {
     seen.sunColour.value.set(p.sun);
     seen.sun.value.set(...w.sun); this.nearSun.position.copy(seen.sun.value);
     seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
+    seen.sunk.value = w.heavens ? 1 : 0; seen.shaft.value.setRGB(1, .76, .47);
     skyBy(w.sun[1], { warm: seen.warm.value, dusk: seen.dusk.value, ridge: seen.ridge.value, shade: seen.shade.value, cream: seen.cream.value, weather: seen.weather.value, bank: seen.bank.value });
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night; seen.grainy.value = w.undergrowth ? 1 : 0;
@@ -567,13 +568,16 @@ void main() {
     stars.renderOrder = 3;
     return stars;
   }
-  /** The sky and the air as they are now, in a world with heavens of its own. Everything drawn from now on goes by it. */
-  skies(s: Sky) {
+  /** The sky and the air as they are now, in a world with heavens of its own, and how much of the paint out in the open the rain has washed out, 0 to 1. Everything drawn from now on goes by it. */
+  skies(s: Sky, wash = 0) {
     const fog = this.scene.fog as Fog | null;
     if (!this.world?.heavens || !fog) return;
+    this.paint.wash.value = wash;
     this.bg.copy(s.high); this.gl.setClearColor(this.bg); fog.color.copy(s.air);
     for (const k of ['warm', 'dusk', 'weather', 'bank'] as const) seen[k].value.copy(s[k]);
     for (const k of ['ridge', 'shade', 'cream'] as const) seen[k].value.copy(s[k]);
+    // Moonlight between the trees is faint, and there is none of either under thick cloud.
+    seen.shaft.value.setRGB(1, .76, .47).lerp(seen.sunColour.value, .5).multiplyScalar((this.world.heavens.moon ? .1 : 1) * Math.min(1, s.weather.y) * Math.max(0, 1 - 4 * Math.max(0, s.weather.x)));
     this.dayFogNear = s.near; this.dayFogFar = s.far;
     // On Low, render() draws them in as far as the device needs.
     if (this.appliedLevel !== 'Low') { fog.near = s.near; fog.far = s.far; }
@@ -752,7 +756,7 @@ void main() {
     const skyNoise = this.polar || !this.night && !low;
     seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
     seen.shadowMode.value = low ? 0 : level === 'Medium' ? 1 : 2;
-    seen.breeze.value = low ? 0 : 1;
+    seen.breeze.value = low ? 0 : seen.weather.value.w ** 0.65;
     if (!low) this.fitShadowMap(level);
     const mMain = traced ? this.daylight!.solid : low && this.matMainLow ? this.matMainLow : this.matMain;
     if (mMain) {
@@ -832,7 +836,7 @@ void main() {
     const lively = !low && !calm && !scoped && this.vision === EYES;
     this.neighbours?.draw(pos, seen.drift.value, lively, this.shades.rig);
     this.undergrowth?.update(pos, saver ? 0 : low ? 13 : level === 'Medium' ? 27 : 40);
-    if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night || !!this.world.heavens?.moon, this.hearScenery);
+    if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night || !!this.world.heavens?.moon, this.hearScenery, seen.weather.value.w);
     this.wildlife.end(); this.smoke.end();
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = handFov(width < height); this.nearCam.updateProjectionMatrix(); }
     if (this.cam.fov !== this.lastFov || this.cam.aspect !== this.lastAspect) { this.lastFov = this.cam.fov; this.lastAspect = this.cam.aspect; this.cam.updateProjectionMatrix(); }
@@ -841,7 +845,7 @@ void main() {
       const f = this.scene.fog as Fog;
       const t = Math.max(0, Math.min(1, (this.ratio - 0.5) / 0.4));
       const scopeBoost = this.cam.fov < 45 ? 1.55 : 1;
-      const far = Math.min(this.dayFogFar, (112 + 118 * t) * scopeBoost);
+      const far = Math.min(this.dayFogFar, (112 + 118 * t) * scopeBoost + (this.world.heavens ? 4 * Math.max(0, pos.y - 25) : 0));
       const near = Math.min(this.dayFogNear, far * 0.36);
       f.near = near; f.far = far;
     }

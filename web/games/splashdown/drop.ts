@@ -97,7 +97,7 @@ function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, t
 function leap(w: World, b: Jumper, a: Aboard, k: K.Control) {
   const h = headingOf(a.f);
   delete b.aboard;
-  b.air = opening(k.yaw); b.ground = b.crouch = b.climb = false;
+  b.air = opening(k.yaw, a.f.wind); b.ground = b.crouch = b.climb = false;
   b.x = clamp(b.x, 1 - w.w / 2, w.w / 2 - 1); b.z = clamp(b.z, 1 - w.d / 2, w.d / 2 - 1);
   b.vx -= Math.sin(h) * PACE; b.vz -= Math.cos(h) * PACE; b.vy = Math.min(b.vy, -SINK);
 }

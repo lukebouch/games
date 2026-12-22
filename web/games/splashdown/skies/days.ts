@@ -84,24 +84,24 @@ const DAYS_: Day[] = [
   },
   {
     name: 'Golden hour', season: 'summer', hour: 'golden', weather: 'cloud',
-    sun: { from: 262, up: 15, c: '#ffa554', k: 6.4 }, sky: { up: '#93b0ea', down: '#b98468', k: 1.6 }, sea: ['#1f5f96', '#58c0b8'], windows: 0.3, banks: 30,
-    look: { high: '#3a72c4', air: '#ffd59a', warm: ['#ff8f36', 0.5], dusk: ['#8b80d6', 0.6], ridge: '#8a6aa8', shade: '#8a6a9e', cream: '#ffbf80', cover: 0.02, near: 100, far: 980 },
+    sun: { from: 262, up: 15, c: '#ffa554', k: 6.4 }, sky: { up: '#9ab8f2', down: '#c08c70', k: 1.9 }, sea: ['#2468a8', '#62c8c2'], windows: 0.3, banks: 30,
+    look: { high: '#3f7ed2', air: '#ffdcb2', warm: ['#ff8f36', 0.42], dusk: ['#9a90e2', 0.42], ridge: '#8a6aa8', shade: '#8a6a9e', cream: '#ffc890', cover: 0.02, near: 130, far: 1050 },
   },
   {
     name: 'Storm coming', season: 'summer', hour: 'day', weather: 'cloud',
     sun: { from: 118, up: 38, c: '#fff0cf', k: 3.9 }, sky: { up: '#b0cdf0', down: '#b0a490', k: 1.85 }, sea: ['#16688f', '#4cc7bd'], banks: 40, windows: 0.35,
-    look: { high: '#4287cf', air: '#cfdfe6', dusk: ['#3c4c70', 0.75], shade: '#5a6884', cream: '#f4eee2', cover: 0.03, wind: 1.7, near: 105, far: 950 },
-    turns: { weather: 'storm', over: 40, look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#262f48', 0.7], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
+    look: { high: '#4287cf', air: '#cfdfe6', dusk: ['#4c5e86', 0.5], shade: '#5a6884', cream: '#f4eee2', cover: 0.03, wind: 1.7, near: 105, far: 950 },
+    turns: { weather: 'storm', over: 40, look: { high: '#39465c', air: '#7e8e98', warm: ['#c8c4a0', 0.1], dusk: ['#3a465e', 0.5], ridge: '#4a5a6c', shade: '#333e54', cream: '#8d98a4', cover: 0.4, sun: 0.22, fill: 0.68, wind: 3, near: 45, far: 520, rain: 1, bolts: 0.8 } },
   },
   {
     name: 'Thunder at dusk', season: 'summer', hour: 'dusk', weather: 'storm',
-    sun: { from: 282, up: 11, c: '#ff8448', k: 5.2 }, sky: { up: '#7f8cc8', down: '#6a5668', k: 1.6 }, sea: ['#263f66', '#54859a'], banks: 44, windows: 0.75,
-    look: { high: '#252b46', air: '#a8707a', warm: ['#ff6b2e', 0.5], dusk: ['#2c3058', 0.8], ridge: '#4a4270', shade: '#2f2c48', cream: '#c8705e', cover: 0.16, sun: 0.75, fill: 0.95, wind: 2.4, near: 60, far: 760, rain: 0.8, bolts: 1 },
+    sun: { from: 282, up: 11, c: '#ff9a58', k: 6.2 }, sky: { up: '#8c9cd8', down: '#7a6a78', k: 2 }, sea: ['#2c4c78', '#5c94a8'], banks: 44, windows: 0.75,
+    look: { high: '#2b3452', air: '#827f9c', warm: ['#ff8434', 0.85], dusk: ['#3a4468', 0.5], ridge: '#4c5078', shade: '#363c58', cream: '#c48e7e', cover: 0.13, sun: 0.85, fill: 1, wind: 2.4, near: 60, far: 760, rain: 0.8, bolts: 1 },
   },
   {
     name: 'Midsummer night', season: 'summer', hour: 'night', weather: 'clear',
-    sun: { from: 150, up: 44, c: '#b4caff', k: 1.75, size: 1.7 }, sky: { up: '#5f80d8', down: '#3d4668', k: 1.25 }, sea: ['#0f2f66', '#2f7f9c'], banks: 14, windows: 0.7,
-    look: { high: '#0a1a4a', air: '#2d4a8c', dusk: ['#22407c', 0.3], warm: ['#4a78c8', 0.12], ridge: '#24407c', shade: '#1c2c5e', cream: '#7f9ad8', cover: -0.1, wind: 0.6, near: 100, far: 900 },
+    sun: { from: 150, up: 44, c: '#b8ceff', k: 2.2, size: 1.7 }, sky: { up: '#6688e0', down: '#465074', k: 1.45 }, sea: ['#0f2f66', '#2f7f9c'], banks: 14, windows: 0.7,
+    look: { high: '#0a1a4a', air: '#2d4a8c', dusk: ['#22407c', 0.3], warm: ['#4a78c8', 0.12], ridge: '#24407c', shade: '#1c2c5e', cream: '#5570b0', cover: -0.1, wind: 0.6, fill: 1.35, near: 100, far: 900 },
   },
   // ---- autumn
   {
@@ -118,12 +118,12 @@ const DAYS_: Day[] = [
   {
     name: 'Autumn rain', season: 'autumn', hour: 'day', weather: 'rain',
     sun: { from: 190, up: 40, c: '#e8ecf0', k: 1.5 }, sky: { up: '#c2ccd8', down: '#a08870', k: 2.15 }, sea: ['#3a5f70', '#7fa8a4'], banks: 40, windows: 0.55,
-    look: { high: '#808c9a', air: '#b6c0c4', warm: ['#d8d8cc', 0.05], dusk: ['#8a96a6', 0.4], ridge: '#8696a2', shade: '#76828f', cream: '#c4ccd0', cover: 0.32, sun: 0.7, wind: 1.3, near: 50, far: 560, rain: 0.75, drift: 0.12 },
+    look: { high: '#808c9a', air: '#b9c4c8', warm: ['#d8d8cc', 0.05], dusk: ['#8a96a6', 0.4], ridge: '#8696a2', shade: '#76828f', cream: '#c4ccd0', cover: 0.32, sun: 0.7, wind: 1.3, near: 60, far: 680, rain: 0.75, drift: 0.12 },
   },
   {
     name: 'Harvest moon', season: 'autumn', hour: 'night', weather: 'clear',
-    sun: { from: 105, up: 24, c: '#ffcf8c', k: 2.5, size: 3.4 }, sky: { up: '#6274c4', down: '#5a4450', k: 1.2 }, sea: ['#1a2c5c', '#3f6f8c'], banks: 10, windows: 0.8,
-    look: { high: '#0e1440', air: '#4a4478', warm: ['#ffa050', 0.16], dusk: ['#2a2c66', 0.4], ridge: '#3a3a70', shade: '#2a2650', cream: '#c89a80', cover: -0.12, wind: 0.8, drift: 0.25, near: 100, far: 900 },
+    sun: { from: 105, up: 24, c: '#ffd296', k: 3.1, size: 3.4 }, sky: { up: '#6c80d0', down: '#66505c', k: 1.5 }, sea: ['#1a2c5c', '#3f6f8c'], banks: 10, windows: 0.8,
+    look: { high: '#0e1440', air: '#4a4478', warm: ['#ffa050', 0.16], dusk: ['#2a2c66', 0.4], ridge: '#3a3a70', shade: '#2a2650', cream: '#80626c', cover: -0.12, wind: 0.8, fill: 1.35, drift: 0.25, near: 100, far: 900 },
   },
   // ---- winter
   {
@@ -144,13 +144,13 @@ const DAYS_: Day[] = [
   },
   {
     name: 'Blue hour', season: 'winter', hour: 'dusk', weather: 'cloud', white: 1,
-    sun: { from: 248, up: 9, c: '#ff8f7a', k: 4.4 }, sky: { up: '#7f9cf0', down: '#7a78b4', k: 1.35 }, sea: ['#1f3f7a', '#5f8cb8'], banks: 26, windows: 0.95,
-    look: { high: '#2a4a9c', air: '#d49ab4', warm: ['#ff8468', 0.4], dusk: ['#4a5cb8', 0.7], ridge: '#6a68b0', shade: '#55589c', cream: '#ffab9c', cover: 0, wind: 0.5, near: 95, far: 900, snow: 0.08 },
+    sun: { from: 248, up: 9, c: '#ff9c80', k: 5 }, sky: { up: '#86a4f4', down: '#8484bc', k: 1.55 }, sea: ['#1f3f7a', '#5f8cb8'], banks: 26, windows: 0.95,
+    look: { high: '#2c50a8', air: '#a9a8d8', warm: ['#ff8a68', 0.62], dusk: ['#5468c4', 0.5], ridge: '#6a68b0', shade: '#55589c', cream: '#ffab9c', cover: 0, wind: 0.5, near: 95, far: 900, snow: 0.08 },
   },
   {
     name: 'Northern lights', season: 'winter', hour: 'night', weather: 'clear', white: 1, polar: true,
-    sun: { from: 160, up: 38, c: '#a8d8f0', k: 1.45, size: 1.4 }, sky: { up: '#5a90c8', down: '#40587c', k: 1.1 }, sea: ['#0c2a4c', '#2a6a84'], banks: 8, windows: 0.85,
-    look: { high: '#061430', air: '#1f4460', dusk: ['#143a5c', 0.3], warm: ['#3a88a8', 0.1], ridge: '#1f4468', shade: '#16304c', cream: '#6fa8c0', cover: -0.15, wind: 0.5, near: 100, far: 900 },
+    sun: { from: 160, up: 38, c: '#b0dcf2', k: 2.1, size: 1.4 }, sky: { up: '#6498d0', down: '#4c6488', k: 1.4 }, sea: ['#0c2a4c', '#2a6a84'], banks: 8, windows: 0.85,
+    look: { high: '#061430', air: '#1f4460', dusk: ['#143a5c', 0.3], warm: ['#3a88a8', 0.1], ridge: '#1f4468', shade: '#16304c', cream: '#3c6a84', cover: -0.15, wind: 0.5, fill: 1.3, near: 100, far: 900 },
   },
 ];
 export const DAYS: readonly Day[] = DAYS_;

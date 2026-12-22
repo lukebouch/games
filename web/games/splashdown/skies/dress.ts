@@ -6,6 +6,7 @@ import { lumps } from '../../paintball/undergrowth.ts';
 import type { Heavens } from '../../paintball/heavens.ts';
 import type { Box, World } from '../../paintball/world.ts';
 import type { Day } from './days.ts';
+import { trim } from './trim.ts';
 
 type Rgb = readonly [number, number, number];
 const parsed = new Map<string, Rgb>();
@@ -56,7 +57,7 @@ const MIDDLE: Readonly<Record<string, number>> = { meadow: 0.68, lush: 0.59, woo
 const SETTLES: Readonly<Record<string, number>> = { sand: 0.62, path: 0.5, desert: 0.72, stones: 0.8, pads: 0.75, needles: 0.7, woods: 0.95 };
 
 /** The highest thing over each metre of ground, leaves aside. */
-function roofs(w: World) {
+export function roofs(w: World) {
   const top = Float32Array.from(w.terrain.h);
   for (const b of w.boxes) {
     if (b.hide || b.axle || b.breeze || b.x1 - b.x0 < 0.6 || b.z1 - b.z0 < 0.6 || LEAVES.has(b.c)) continue;
@@ -68,7 +69,7 @@ function roofs(w: World) {
 /** Glass: a thin upright sheet of pale or dark blue. */
 function glass(b: Box) {
   const x = b.x1 - b.x0, y = b.y1 - b.y0, z = b.z1 - b.z0;
-  if (b.glow || b.axle || Math.min(x, z) > 0.16 || Math.max(x, z) < 0.25 || Math.max(x, z) > 3.2 || y < 0.3 || y > 2.8) return false;
+  if (b.glow || b.axle || Math.min(x, z) > 0.16 || Math.max(x, z) < 0.25 || Math.max(x, z) > 2.4 || y < 0.45 || y > 2.8) return false;
   const { h, s } = hue(b.c);
   return h > 184 && h < 222 && s > 0.1 && s < 0.62;
 }
@@ -134,7 +135,7 @@ function plants(day: Day) {
 /** The island as it is on `day`. `w` is left as it was. */
 export function dress(w: World, day: Day): World {
   const { season, white = 0 } = day, winter = season === 'winter', night = day.hour === 'night', plant = plants(day), changed = season !== 'summer' || !!day.parched, W = w.w, D = w.d;
-  const roof = winter ? roofs(w) : null, lit = day.windows ?? 0;
+  const roof = winter || season === 'autumn' ? roofs(w) : null, lit = day.windows ?? 0;
   /** What has come down from the trees over each metre, or 0: one more than its place in `fell`. */
   const under = new Uint16Array(W * D), fell: string[] = [], fellAt = new Map<string, number>();
   const strew = (b: Box, c: string, wide: number) => {
@@ -144,6 +145,8 @@ export function dress(w: World, day: Day): World {
       if (b.y0 - w.terrain.h[i] < 9 && b.y0 > w.terrain.h[i] && hash(x, z, 411) < 0.72) under[i] = n;
     }
   };
+  /** What snow lies thick on: it hangs over the edges, where it shows from below. It comes after all the rest, so that every box keeps its number. */
+  const heaped: Box[] = [];
   const boxes = w.boxes.map((b, i): Box => {
     let q = b;
     if (b.hide) return b;
@@ -157,23 +160,33 @@ export function dress(w: World, day: Day): World {
     }
     // The same windows are lit in every match on this day, a house at a time more than one by one.
     if (lit && glass(b) && 0.45 * hash(Math.floor(x / 7), Math.floor(z / 7), 421) + 0.55 * hash(i, 7, 422) < lit) q = { ...b, c: hash(i, 3, 423) < 0.75 ? '#ffcf73' : '#ffb95a', glow: true };
-    if (roof && !b.glow && !b.axle && !q.top) {
+    if (winter && roof && !b.glow && !b.axle && !q.top) {
       const wide = b.x1 - b.x0, deep = b.z1 - b.z0, cell = Math.min(D - 1, Math.max(0, Math.floor(z + D / 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(x + W / 2)));
       // In a thin snowfall only what is high up or well out in the open is white.
-      if (Math.min(wide, deep) > 0.07 && b.y1 > 0.35 && b.y1 >= roof[cell] - 0.12 && hash(i, 5, 424) < 0.35 + 0.75 * white) q = { ...q, top: hash(Math.floor(x / 5), Math.floor(z / 5), 425) < 0.5 ? SNOW : '#e9f0f9' };
+      if (Math.min(wide, deep) > 0.07 && b.y1 > 0.35 && b.y1 >= roof[cell] - 0.12 && hash(i, 5, 424) < 0.35 + 0.75 * white) {
+        q = { ...q, top: hash(Math.floor(x / 5), Math.floor(z / 5), 425) < 0.5 ? SNOW : '#e9f0f9' };
+        const tree = !!b.breeze;
+        // Only on treetops and roofs that nobody can stand on, so it hides no paint.
+        if (b.off && !b.rx && !b.ry && !b.rz && Math.min(wide, deep) > (tree ? 0.7 : 1.2)) {
+          const out = tree ? 0.13 : 0.07, thick = (tree ? 0.12 : 0.1) + 0.1 * white, sway = typeof b.breeze === 'object' ? b.breeze[1] : b.breeze;
+          heaped.push({ x0: b.x0 - out, x1: b.x1 + out, z0: b.z0 - out, z1: b.z1 + out, y0: b.y1 - 0.05, y1: b.y1 + thick, c: q.top!, deco: true, ...(sway ? { breeze: sway } : {}) });
+        }
+      }
     }
     if (winter && (b.emit === 'leaves' || b.emit === 'petals' || b.emit === 'blossom') || season === 'autumn' && b.emit === 'petals') { q = { ...q }; delete q.emit; } else if (season === 'spring' && b.emit === 'leaves' && rgb(q.c)[2] > 0.75) q = { ...q, emit: 'petals' };
     return q;
   });
-  const terrain = changed ? grounds(w, day, under, fell, roof) : null, tint = tintOf(day), land = w.backdrop.land;
+  for (const b of heaped) boxes.push(b);
+  if (roof) for (const b of trim(w, day, heaped.filter(q => !q.breeze), roof)) boxes.push(b);
+  const terrain = changed || rainy(day) ? grounds(w, day, under, fell, roof) : null, tint = tintOf(day), land = w.backdrop.land;
   const { from, up, c, size } = day.sun, a = from * Math.PI / 180, e = up * Math.PI / 180;
   return {
     ...w, boxes, ...(terrain ? { terrain: terrain.terrain, undergrowth: terrain.undergrowth } : {}),
     // Lanterns hang unlit in broad daylight.
-    lamps: night || day.hour === 'dusk' ? w.lamps : w.lamps.filter(l => !l.night),
+    lamps: night || day.hour === 'dusk' ? w.lamps.map(l => ({ ...l, i: l.i * 1.45 })) : w.lamps.filter(l => !l.night),
     sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)],
     palette: { ...w.palette, sky: day.look.high, fog: day.look.air, sun: c, hemiSky: day.sky.up, hemiGround: day.sky.down, azimuth: from, elevation: up, deep: day.sea[0], shallow: day.sea[1], disc: size ?? w.palette.disc },
-    backdrop: land && tint ? { ...w.backdrop, land: { ...land, grass: land.grass.map(g => winter && white > 0.5 ? shaded('#e6edf6', g, 0.5, 0.1) : tint(g)) as typeof land.grass, wild: season === 'autumn' && land.wild === 'leafy' ? 'autumn' : land.wild } } : w.backdrop,
+    backdrop: land && tint ? { ...w.backdrop, land: { ...land, grass: land.grass.map(g => winter && white > 0.5 ? shaded('#e6edf6', g, 0.5, 0.1) : tint(g)) as typeof land.grass, ...(land.floor ? { floor: tint(land.floor) } : {}), ...(winter ? { shore: blend(land.shore, SNOW, 0.75 * white), rock: blend(land.rock, SNOW, 0.5 * white), rock2: blend(land.rock2, SNOW, 0.35 * white) } : {}), wild: season === 'autumn' && land.wild === 'leafy' ? 'autumn' : land.wild } } : w.backdrop,
     heavens: { light: [day.sky.k, day.sun.k], ...(night ? { moon: true } : {}), ...(day.polar ? { polar: true } : {}), banks: day.banks ?? 28, ...(winter ? { bare: true } : {}), ...(tint ? { tint } : {}) },
   };
 }
@@ -193,7 +206,17 @@ function grounds(w: World, day: Day, under: Uint16Array, fell: readonly string[]
     return to;
   };
   const wet = (i: number) => terrain.h[i] < 0.35;
-  const cap = terrain.cap.map((c, i) => {
+  const puddle = blend(day.look.air, day.look.high, 0.35), soaked = new Map<string, string>();
+  /** Darker, and with puddles where the ground is hard. */
+  const damp = (c: string, i: number) => {
+    const x = i % W, z = (i / W) | 0, y = terrain.h[i], kind = undergrowth[c] ?? habitat(c);
+    if (y < 0.3) return c;
+    if ((!kind || kind === 'path' || kind === 'stones' || kind === 'pads') && terrain.h[i - 1] === y && terrain.h[i + 1] === y && lumps(x, z, 5, 441) + 0.25 * lumps(x, z, 1.7, 442) > 0.86) return blend(c, puddle, 0.5);
+    let to = soaked.get(c);
+    if (to === undefined) { soaked.set(c, to = blend(c, '#2a323c', 0.17)); if (kind) undergrowth[to] = kind; }
+    return to;
+  };
+  const dried = terrain.cap.map((c, i) => {
     const x = i % W, z = (i / W) | 0, y = terrain.h[i], kind = habitat(c);
     if (y < -0.3) return c;
     if (season === 'winter') {
@@ -212,9 +235,12 @@ function grounds(w: World, day: Day, under: Uint16Array, fell: readonly string[]
     }
     return of(c);
   });
+  const cap = rainy(day) ? dried.map(damp) : dried;
   const side = terrain.turf && winterTurf(season, white, parched);
   const turfs = new Map<string, string>([['', '']]);
   const turf = side ? terrain.turf!.map(c => { let t = turfs.get(c); if (t === undefined) turfs.set(c, t = blend(c, side, 0.8)); return t; }) : terrain.turf;
   return { terrain: { ...terrain, cap, ...(turf ? { turf } : {}) }, undergrowth };
 }
+/** It has been raining since before they came. */
+const rainy = (day: Day) => (day.look.rain ?? 0) >= 0.5;
 const winterTurf = (season: Day['season'], white: number, parched?: boolean) => season === 'winter' ? blend('#8c8468', '#dfe7f0', white) : season === 'autumn' ? '#a88a44' : parched ? '#bfa858' : season === 'spring' ? '#76b84c' : undefined;

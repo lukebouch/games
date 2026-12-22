@@ -152,7 +152,7 @@ void main() {
       uniforms: {
         frame: { value: this.target.texture },
         aoMap: { value: this.half.textures[0] },
-        focus: { value: 0 },
+        focus: { value: 0 }, shaft: seen.shaft,
         depths: { value: this.target.depthTexture }, halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
         ...(bank ? { shift: { value: this.shift }, toWorld: { value: this.toWorld }, bank: seen.bank, air: seen.air, weatherMap: seen.weatherMap, drift: seen.drift } : {}),
       },
@@ -161,6 +161,7 @@ void main() {
 varying vec2 coord;
 uniform sampler2D frame, aoMap;
 uniform float focus;
+uniform vec3 shaft;
 uniform sampler2D depths;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
@@ -229,7 +230,7 @@ void main() {
     col = col * mix(1., light.x, .73) * 1.06 + light.y * vec3(.18, .084, .028);
   #else
     vec2 ag = lighting(z).rg;
-    col = col * ag.x * 1.05 + (ag.y * .21) * vec3(1., .76, .47);
+    col = col * ag.x * 1.05 + (ag.y * .21) * shaft;
   #endif
   #ifdef BANK
     if (bank.y > 0.) {

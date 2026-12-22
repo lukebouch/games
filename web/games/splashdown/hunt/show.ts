@@ -13,13 +13,13 @@ import { find, floating } from '../models.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { whirling } from '../tempest/whirled.ts';
-import { DESERT, SAND, SNOW, cellAt, landOf } from '../wildlife/land.ts';
+import { landOf } from '../wildlife/land.ts';
 import { Easel } from './easel.ts';
 import { FINDS, numberOf } from './finds.ts';
 import * as M from './models.ts';
 import { rising, type Rise } from './rising.ts';
 import * as S from './sounds.ts';
-import { BITE, BOTTLE, CLUE, CRAB, DIGS, HEAVE, HOLE, KEPT, LOOSE, PINNED, REACH, RUNS, SPADE, STROKE, TOUCH, met } from './told.ts';
+import { BITE, BOTTLE, CLUE, CRAB, DIGS, HEAVE, HOLE, KEPT, LOOKS, LOOSE, PINNED, REACH, RUNS, SPADE, STROKE, TOUCH, met } from './told.ts';
 import './style.css';
 
 /** How far off clues are drawn, and holes and whatever came up out of them, in metres, with all that is small on them, and with most of it. */
@@ -30,7 +30,7 @@ const EARS = 44, CARRIES = 85, LOUD = 120;
 const OUT = 1.05, EACH = 0.13, FLIGHT = 0.62;
 /** Seconds the wireless plays, and between two words from something small. */
 const PLAYS = 40, PEEPS = 5;
-const MAIN = numberOf('main'), WIRELESS = numberOf('wireless'), LAMP: Light = [0.8, 0.8, 0.8, 0], CHEST = 0.78;
+const MAIN = numberOf('main'), MOLE = numberOf('mole'), WIRELESS = numberOf('wireless'), LAMP: Light = [0.8, 0.8, 0.8, 0], CHEST = 0.78;
 /** What there is to say of having one, by how it was come by. */
 const HAD: Record<number, string> = {
   [BOTTLE]: 'No message in it. Only a drawing, with a cross on it', [PINNED]: 'Not one of the park’s. Somebody has drawn a place, and a cross to dig at',
@@ -64,10 +64,11 @@ export const showHunt: Show = s => {
     const dx = x - c.x, dz = z - c.z, e = field.cam.matrixWorld.elements;
     if (d < carry) tell(sound, (dx * e[0] + dz * e[2]) / d * 0.7, 0.22 * loud * (carry - d) / (carry - EARS));
   }
+  /** Loose ground is its own colour all the way down. What it is goes by what grows there, as every season has colours of its own. */
   function soilAt(x: number, z: number): M.Soil {
     const w = s.world(); if (!w) return M.EARTH;
-    const l = landOf(w), c = cellAt(l, x, z), of = c < 0 ? -1 : l.of[c];
-    return of === SNOW ? M.snowy(w.terrain.cap[c]) : of === SAND || of === DESERT ? M.sandy(w.terrain.cap[c]) : M.EARTH;
+    const cap = w.terrain.cap[Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2)], of = w.undergrowth?.[cap];
+    return of === 'snow' ? M.snowy(cap) : of === 'sand' || of === 'desert' ? M.sandy(cap) : M.EARTH;
   }
   /** Seconds since a hole was last dug in, or since what is in it began to come up. */
   const since = (h: Hole) => (tick - h.at) * TICK;
@@ -103,7 +104,7 @@ export const showHunt: Show = s => {
       }
       if (up) {
         const f = FINDS[what - 1], ours = diggers.get(myId);
-        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; facing -= (ASIDE - 0.3) * side; later(0.7, () => say(f.line, true)); }
+        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(0.7, () => say(f.line, true)); later(what - 1 === MOLE ? 0.8 : LOOKS - (still() ? 0.1 : 0.55), () => { if (!ours.done) facing -= (ASIDE - 0.3) * side; }); }
         for (const [t, sound, loud = 1] of S.HEARD[f.id]) later(t, () => heard(sound, x, y + 0.6, z, loud, LOUD));
         if (what - 1 === MAIN) { later(0.75, () => s.splash(x, y + 0.1, z, 1.2)); later(RUNS - 0.6, () => heard(S.ends, x, y + 0.4, z, 0.8)); }
         if (away(x, y, z) < 80) later(0.02, () => s.burst([x, y + 0.2, z], [0, 1, 0], h.soil[1], 22, 1, false));
@@ -161,14 +162,14 @@ export const showHunt: Show = s => {
   }
   const SWING: M.Swing = { hold: [0, 0, 0], tip: [0, 0, 0], lean: 0, load: 0 }, HANDS: [[number, number, number], [number, number, number]] = [[0, 0, 0], [0, 0, 0]], HUNG = { yaw: 0, pitch: 0, roll: 0, hands: HANDS };
   /** How the camera stands while you dig: behind you and to one side, so that the hole, the heap and you are all to be seen. It is given as two in turn, as arena.ts goes by the last to tell how far this has turned. */
-  const view = { yaw: 0, pitch: 0, roll: 0, up: 0.15, back: 2.7 }, given = [{ ...view }, { ...view }]; let facing = 0, tilt = 0, side = 1;
+  const view = { yaw: 0, pitch: 0, roll: 0, up: 0.15, back: 2.7 }, given = [{ ...view }, { ...view }]; let facing = 0, tilt = 0, side = 1, fresh = false;
   const stood: Spot = { x: 0, y: 0, z: 0 };
   /** Somebody begins on a hole. They face it, and if they are all but in it, take a step back. */
   function begins(id: number, at: number, x: number, z: number) {
     const p = id === myId ? s.me() : null, l = v!.players.find(q => q.id === id)?.p, px = p?.x ?? l?.[0] ?? x, pz = p?.z ?? l?.[2] ?? z, d = Math.hypot(px - x, pz - z), yaw = d > 0.15 ? Math.atan2(px - x, pz - z) : id === myId ? s.yaw() : l?.[3] ?? 0, by = Math.max(0, STANDS - d);
     diggers.set(id, { at, x, z, soil: soilAt(x, z), yaw, back: 0, dx: Math.sin(yaw) * (d > 0.15 ? by : STANDS), dz: Math.cos(yaw) * (d > 0.15 ? by : STANDS), done: false });
     if (id === myId) { const w = s.world(), of = M.sideOf(M.whichOf(x, z)), room = (e: number) => (w && p && cast(w, p.x, p.y + 1.7, p.z, Math.sin(yaw + ASIDE * e), 0.3, Math.cos(yaw + ASIDE * e), view.back + 0.4)?.dist) ?? 9;
-      side = room(of) < room(-of) - 0.3 ? -of : of; const to = yaw + ASIDE * side - s.yaw(); facing = Math.atan2(Math.sin(to), Math.cos(to)); tilt = -0.32 - (l?.[4] ?? 0); view.yaw = view.pitch = 0; }
+      side = room(of) < room(-of) - 0.3 ? -of : of; const to = yaw + ASIDE * side - s.yaw(); facing = Math.atan2(Math.sin(to), Math.cos(to)); tilt = -0.32 - (l?.[4] ?? 0); view.yaw = view.pitch = 0; fresh = true; }
   }
   /** How far they are through a stroke, 0 to 1. For anyone who asked for less motion it is with the spade in the ground. */
   const through = (q: Digger) => still() ? 0.5 : clamp((tick - q.at) / STROKE, 0, 1);
@@ -189,7 +190,7 @@ export const showHunt: Show = s => {
     frame(dt, at, part) {
       time += dt; tick = at + part; easel.frame(dt);
       if (due.length) { const now = due.filter(d => d.at <= time); if (now.length) { due = due.filter(d => d.at > time); for (const d of now) d.go(); } }
-      const by = still() ? 1 : 1 - Math.exp(-dt * 5); view.yaw += (facing - view.yaw) * by; view.pitch += (tilt - view.pitch) * by;
+      const by = fresh ? 0 : still() ? 1 : 1 - Math.exp(-dt * 5); fresh = false; view.yaw += (facing - view.yaw) * by; view.pitch += (tilt - view.pitch) * by;
       for (const [id, q] of diggers) { q.back += Math.max(-dt * STEPS, Math.min(dt * STEPS, (q.done ? 0 : 1) - q.back)); if (q.done && q.back <= 0) diggers.delete(id); }
       for (const [id, c] of children) if (!Number.isNaN(c.after.x)) follow(c, c.after, id, dt);
       const m = s.me(); for (const c of clues.values()) if (c.how === KEPT && m && !shown.has(c.id) && Math.hypot(c.x - m.x, c.z - m.z) < 5 && Math.abs(c.y - m.y) < 2) { shown.add(c.id); say('There is a drawing by the crate. It goes with a favour, or a swap', false); }

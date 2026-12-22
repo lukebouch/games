@@ -17,7 +17,7 @@ import { whirling } from '../tempest/whirled.ts';
 import { SAND, cellAt, depthAt, landOf } from '../wildlife/land.ts';
 import { AGAIN, FINDS, dealFinds, numberOf } from './finds.ts';
 import { adrift, beach, choose, pinned, seaOf, type Lie } from './lie.ts';
-import { BITE, BOTTLE, CRAB, DIGS, EMPTIED, KEPT, LOOSE, PINNED, REACH, RUNS, STROKE, TOUCH, met, type Mine, type Told } from './told.ts';
+import { BITE, BOTTLE, CRAB, DIGS, EMPTIED, KEPT, LOOKS, LOOSE, PINNED, REACH, RUNS, STROKE, TOUCH, met, type Mine, type Told } from './told.ts';
 import { scoutViews, viewsOf, type View } from './views.ts';
 
 const { pieces } = level as { pieces: Placed[] }, ticks = (seconds: number) => Math.round(seconds / TICK), r2 = (n: number) => Math.round(n * 100) / 100;
@@ -204,7 +204,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
         const p = h.find(id), o = s.to.view.cross, t = now - s.at;
         if (!p || !free(p) || Math.hypot(p.body.x - o.x, p.body.z - o.z) > STRAY) { digging.delete(id); continue; }
         if (t >= BITE && !s.bit) { s.bit = true; if (s.to.dug < DIGS) bite(p, s.to); }
-        if (t >= STROKE && s.more && s.to.dug < DIGS) digging.set(id, { to: s.to, at: now, more: false, bit: false }); else if (t > STROKE + ticks(DOWN)) digging.delete(id);
+        if (t >= STROKE && s.more && s.to.dug < DIGS) digging.set(id, { to: s.to, at: now, more: false, bit: false }); else if (t > (s.bit && s.to.dug === DIGS ? BITE + ticks(LOOKS) : STROKE + ticks(DOWN))) digging.delete(id);
       }
       for (const [id, s] of held) if (!s.to && now - s.at > ticks(BLANK)) held.delete(id);
       if (now % 2 === 0) for (const c of clues) if (c.crab) scuttle(c);

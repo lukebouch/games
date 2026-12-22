@@ -9,8 +9,8 @@ export const HOLE = 8;
 export const DIGS = 5, STROKE = 33, BITE = 17;
 /** Numbers for each in Told.spades: who, the tick this stroke began, and x and z of where they dig. */
 export const SPADE = 4;
-/** Seconds from something coming up until what was with it has come to rest, and how long a burst main runs. */
-export const EMPTIED = 2.3, RUNS = 26;
+/** Seconds from something coming up until what was with it has come to rest, how long whoever dug it up stands and looks, and how long a burst main runs. */
+export const EMPTIED = 2.3, LOOKS = 2.1, RUNS = 26;
 /** How near a cross somebody has to be to dig, and how near a clue to have it, in metres. */
 export const REACH = 1.6, TOUCH = 1.25;
 export type Told = {

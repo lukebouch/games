@@ -5,7 +5,7 @@ import { sketch, type Aim, type Picture } from './pen.ts';
 
 /** Milliseconds of every frame it may have, and dots across it on a computer and on a phone. */
 const SLIVER = 3.5, ACROSS = 880, SMALL = 640, TALL = 640 / 880;
-/** Seconds that the letter of the map's key is on a new one. */
+/** Seconds that what makes it large is on a new one: the map's key, or a controller's button for the scores. */
 const HINT = 9;
 /** What of the server's numbers for a sketch is which (told.ts Mine). */
 const aimOf = (n: readonly number[]): Aim => ({ x: n[0], y: n[1], z: n[2], yaw: n[3], pitch: n[4], wide: n[5], cross: { x: n[6], y: n[7], z: n[8] }, seed: n[9] });
@@ -21,7 +21,7 @@ export class Easel {
     this.drawn = drawn;
     this.box.className = 'hunt-sketch'; this.box.role = 'img'; this.box.ariaLabel = 'A sketch of somewhere on the island, with a cross on it'; this.box.hidden = true;
     const key = document.createElement('kbd'); this.box.append(document.createElement('i'), this.page, key); hud.append(this.box);
-    onDevice(d => { key.textContent = d === 'keys' ? 'Y' : d === 'pad' ? 'Map' : 'Tap'; }, signal);
+    onDevice(d => { key.textContent = d === 'touch' ? 'Tap' : 'Y'; }, signal);
     // There is no map to open on a touch screen, so there a finger makes it large and small.
     this.box.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.box.classList.toggle('large'); this.left = 0; this.box.classList.remove('new'); }, { signal });
   }

@@ -305,12 +305,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     ...(extra?.options ?? []),
     { kind: 'range', label: 'Look speed', min: SENS[0], max: SENS[1], step: 0.05, get: () => input.prefs.sens, set: sens => input.set({ sens }), shown: n => n.toFixed(2) },
     { kind: 'range', label: 'Field of view', min: FOV[0], max: FOV[1], step: 1, get: () => input.prefs.fov, set: fov => input.set({ fov }) },
-    { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind paintballs.', locked: blurLocked,
+    { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind ' + (extra?.water ? 'water balloons.' : 'paintballs.'), locked: blurLocked,
       get: blurAmount, set: blur => input.set({ blur }), shown: n => n ? n + '%' : 'Off' },
     toggle('Turn up and down over', 'invert'),
     toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
-    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight, reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.', locked: () => saving() && 'Battery saver uses low lighting',
+    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight'
+      + (extra ? ' and reflections. Ultra adds volumetric clouds, rolling mist and windblown grass.' : ', reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.'), locked: () => saving() && 'Battery saver uses low lighting',
       get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;

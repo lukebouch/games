@@ -2,7 +2,7 @@
 import { letters } from '../../paintball/pieces/parts.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 
-export const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PURPLE = '#8f5be8', YELLOW = '#ffcf3f', PINK = '#ff5fa2', GREEN = '#4fbf4a';
+export const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PURPLE = '#8f5be8', YELLOW = '#ffcf3f', PINK = '#ff5fa2', GREEN = '#4fbf4a', WET = '#8fe2ff';
 export const INK = '#2d3142', CREAM = '#f4ecd6', WHITE = '#fffaf0', STEEL = '#c3ccd6', IRON = '#5b6478', GOLD = '#ffc21a', BRASS = '#e0a93c', BRONZE = '#b9722f';
 export const WOOD = '#8a5f3f', DARK = '#5e3f28', BOARD = '#b98352', STONE = '#a4a89a', STONE2 = '#8b9084', MOSS = '#7d9a4a', LEAF = '#4f9a48', SKIN = '#eab98d', GLASS = '#a9dcec';
 /** Colours thrown up for a treat. */

@@ -136,6 +136,7 @@ function plants(day: Day) {
 export function dress(w: World, day: Day): World {
   const { season, white = 0 } = day, winter = season === 'winter', night = day.hour === 'night', plant = plants(day), changed = season !== 'summer' || !!day.parched, W = w.w, D = w.d;
   const roof = winter || season === 'autumn' ? roofs(w) : null, lit = day.windows ?? 0;
+  const dark = night || day.hour === 'dusk' ? roof ?? roofs(w) : null;
   /** What has come down from the trees over each metre, or 0: one more than its place in `fell`. */
   const under = new Uint16Array(W * D), fell: string[] = [], fellAt = new Map<string, number>();
   const strew = (b: Box, c: string, wide: number) => {
@@ -161,11 +162,13 @@ export function dress(w: World, day: Day): World {
     // The same windows are lit in every match on this day, a house at a time more than one by one.
     if (lit && glass(b) && 0.45 * hash(Math.floor(x / 7), Math.floor(z / 7), 421) + 0.55 * hash(i, 7, 422) < lit) q = { ...b, c: hash(i, 3, 423) < 0.75 ? '#ffcf73' : '#ffb95a', glow: true };
     if (winter && roof && !b.glow && !b.axle && !q.top) {
-      const wide = b.x1 - b.x0, deep = b.z1 - b.z0, cell = Math.min(D - 1, Math.max(0, Math.floor(z + D / 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(x + W / 2)));
+      const wide = b.x1 - b.x0, deep = b.z1 - b.z0, tree = !!b.breeze;
+      const open = (x: number, z: number) => b.y1 >= roof[Math.min(D - 1, Math.max(0, Math.floor(z + D / 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(x + W / 2)))] - 0.12;
+      // A tier of leaves under a smaller one has its middle covered, and still catches snow all round.
+      const shoulder = () => tree && wide > 2 && deep > 2 && +open(b.x0 + 0.4, z) + +open(b.x1 - 0.4, z) + +open(x, b.z0 + 0.4) + +open(x, b.z1 - 0.4) > 1;
       // In a thin snowfall only what is high up or well out in the open is white.
-      if (Math.min(wide, deep) > 0.07 && b.y1 > 0.35 && b.y1 >= roof[cell] - 0.12 && hash(i, 5, 424) < 0.35 + 0.75 * white) {
+      if (Math.min(wide, deep) > 0.07 && b.y1 > 0.35 && hash(i, 5, 424) < 0.35 + 0.75 * white && (open(x, z) || shoulder())) {
         q = { ...q, top: hash(Math.floor(x / 5), Math.floor(z / 5), 425) < 0.5 ? SNOW : '#e9f0f9' };
-        const tree = !!b.breeze;
         // Only on treetops and roofs that nobody can stand on, so it hides no paint.
         if (b.off && !b.rx && !b.ry && !b.rz && Math.min(wide, deep) > (tree ? 0.7 : 1.2)) {
           const out = tree ? 0.13 : 0.07, thick = (tree ? 0.12 : 0.1) + 0.1 * white, sway = typeof b.breeze === 'object' ? b.breeze[1] : b.breeze;
@@ -182,8 +185,8 @@ export function dress(w: World, day: Day): World {
   const { from, up, c, size } = day.sun, a = from * Math.PI / 180, e = up * Math.PI / 180;
   return {
     ...w, boxes, ...(terrain ? { terrain: terrain.terrain, undergrowth: terrain.undergrowth } : {}),
-    // Lanterns hang unlit in broad daylight.
-    lamps: night || day.hour === 'dusk' ? w.lamps.map(l => ({ ...l, i: l.i * 1.45 })) : w.lamps.filter(l => !l.night),
+    // Lanterns hang unlit in broad daylight. After dark rooms are bright enough for their windows to show from the street.
+    lamps: dark ? w.lamps.map(l => ({ ...l, i: l.i * (dark[Math.min(D - 1, Math.max(0, Math.floor(l.z + D / 2))) * W + Math.min(W - 1, Math.max(0, Math.floor(l.x + W / 2)))] > l.y + 0.2 ? 3 : 1.45) })) : w.lamps.filter(l => !l.night),
     sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)],
     palette: { ...w.palette, sky: day.look.high, fog: day.look.air, sun: c, hemiSky: day.sky.up, hemiGround: day.sky.down, azimuth: from, elevation: up, deep: day.sea[0], shallow: day.sea[1], disc: size ?? w.palette.disc },
     backdrop: land && tint ? { ...w.backdrop, land: { ...land, grass: land.grass.map(g => winter && white > 0.5 ? shaded('#e6edf6', g, 0.5, 0.1) : tint(g)) as typeof land.grass, ...(land.floor ? { floor: tint(land.floor) } : {}), ...(winter ? { shore: blend(land.shore, SNOW, 0.75 * white), rock: blend(land.rock, SNOW, 0.5 * white), rock2: blend(land.rock2, SNOW, 0.35 * white) } : {}), wild: season === 'autumn' && land.wild === 'leafy' ? 'autumn' : land.wild } } : w.backdrop,

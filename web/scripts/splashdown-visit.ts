@@ -6,7 +6,7 @@
 //   await t.press('KeyG')  await t.hold('KeyW', 2000)  await t.down('Space')  await t.up('Space')
 //   await t.wait(500)  await t.shot('name')  console.log(await t.rate())
 //   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
-// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, and DAY is which of twists/days.ts DAYS it is, an ordinary one if left out.
+// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, DAY is which of twists/days.ts DAYS it is, an ordinary one if left out, and TOWN is who is visiting the island and where, three numbers each as in visitors/town.ts, such as 0,1,2.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -30,8 +30,9 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     const l = JSON.parse(readFileSync(new URL(url), 'utf8')); l.pieces.push(...JSON.parse(readFileSync(changed, 'utf8')));
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
-  const { Splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
+  const { Splashdown, splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
   (await import(${here('splashdown/rules.ts')})).SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)};
+  if (${JSON.stringify(process.env.TOWN ?? '')}) splashdown.start = ctx => new Splashdown(ctx, undefined, undefined, [${(process.env.TOWN ?? '').split(',').filter(Boolean).map(Number)}]);
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {
     match = this; tick.call(this);

@@ -31,6 +31,7 @@ import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
 import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
+import { showVisitors } from './visitors/show.ts';
 import { showTrip } from './finale/show.ts';
 import { showBadges } from './badges/show.ts';
 import { Air } from './radio/air.ts';
@@ -64,7 +65,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -121,6 +122,7 @@ export const ride: Extra['open'] = given => {
     for (const d of v!.dropped) f(d.kind, ...d.p);
   };
   return {
+    world: (w, next) => parts.reduce((a, p) => p.world?.(a, next as View) ?? a, w),
     view(next, o) {
       v = next as View;
       for (const p of v.players) colours.set(p.id, colorOf(p));

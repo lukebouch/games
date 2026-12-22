@@ -67,6 +67,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
 export type Shown = {
+  world?(w: World, v: View): World;
   view?(v: View, o: Own): void;
   frame?(dt: number, tick: number, part: number): void;
   seat?(id: number): Spot | null;

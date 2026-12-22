@@ -77,6 +77,8 @@ export type Extra = {
     /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
     /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
     view(v: K.View, o: K.Own, now: number): void;
+    /** The field as this match has it, with whatever it alone has put on it, or `w` as it is. The same world each time it is asked in one match. */
+    world?(w: World, v: K.View): World;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
     /** Where someone being carried is, you among them, or null if nothing carries them or your own controls already say. */
@@ -309,6 +311,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   // ---- state ----
   const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]));
   const ahead = new Predictor(settings.elytra === 1, drops, extra?.step), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
+  /** The field as built, and as this match has it. */
+  let plain: World | null = null;
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
@@ -431,7 +435,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (cancelled()) return;
       await field.loadWorld(w, b, night, spectating, p => say(`Mowing the grass… ${Math.min(99, Math.round(base + p * span))}%`), abort.signal);
       if (cancelled()) return;
-      world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
+      world = plain = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
@@ -442,6 +446,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   const w0 = () => world!;
   function take(v: K.View, o: K.Own) {
+    if (more?.world) world = more.world(plain!, v);
     const now = performance.now() / 1000, was = snap, w = world!;
     snap = v; own = o; arrived = now; hud.know(v);
     playerMap.clear();

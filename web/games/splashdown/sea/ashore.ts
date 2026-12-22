@@ -1,5 +1,6 @@
 // Which way a robot in deep water swims to get out of it soonest: onto a beach, up onto a dock or a rock, or to a ladder. Worked out once for a map, over every metre of its sea.
 import { fits } from '../../paintball/physics.ts';
+import { HALF } from '../../paintball/rules.ts';
 import { AFLOAT, type World } from '../../paintball/world.ts';
 import { nodeAt, type Guide } from '../../paintball/nav.ts';
 import { SPEC, isBoat } from '../fleet/craft.ts';
@@ -63,7 +64,11 @@ export const BELOW = 1.95;
 /** Whether there is a dock or the like over all of that metre, with a way out from beneath it. */
 export const covered = (w: World, { low }: Ashore, x: number, z: number) => low[cellOf(w, x, z)] >= 0;
 /** Whether that metre is shallows that nobody can walk out of. */
-export const stranded = (w: World, { shoal, next }: Ashore, x: number, z: number) => { const c = cellOf(w, x, z); return c >= 0 && !!shoal[c] && next[c] >= 0; };
+export function stranded(w: World, { shoal, next }: Ashore, x: number, z: number): boolean {
+  const c = cellOf(w, x, z), is = (c: number) => c >= 0 && !!shoal[c] && next[c] >= 0;
+  // Right at the edge of a ledge their middle is out over deeper water, though they stand on what is under their heels.
+  return is(c) || c >= 0 && w.terrain.h[c] < (w.deeps?.[0]?.y ?? -Infinity) - AFLOAT && [-HALF, HALF].some(i => [-HALF, HALF].some(k => is(cellOf(w, x + i, z + k))));
+}
 /** How far ahead they look, in metres, so that they don't turn at every one. */
 const AHEAD = 4;
 /** Where to make for from there, or null if nothing near leads out. `there` is that it is what they get out onto. `beneath` is that there is a dock over them. */

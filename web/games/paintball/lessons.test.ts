@@ -112,6 +112,7 @@ test('climbable is a ladder or a wall in front, with somewhere to get to', () =>
   const at = (x: number) => ({ ...P.newBody(x, 0, 0), ground: true });
   const box = (h: number) => world(k => k.box(4, h, 4, '#fff', 4, 0, 0));
   assert.equal(climbable(box(3), at(1), E), 'wall');
+  assert.equal(climbable({ ...box(3), sheer: true }, at(1), E), null, 'walls here can\'t be climbed');
   assert.equal(climbable(box(3), at(1), W), null, 'behind them');
   assert.equal(climbable(box(3), at(-1), E), null, 'too far off');
   assert.equal(climbable(box(1), at(1), E), null, 'a jump does it');

@@ -123,7 +123,7 @@ export function climbable(w: World, b: P.Body, yaw: number): Climbable | null {
     const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2;
     if (y + 1 > l.y0 && y + 1 < l.y1 && fx * l.nx + fz * l.nz < -0.5 && Math.hypot(cx - x, cz - z) < LADDER_NEAR && sees(w, x, eye, z, cx, eye, cz)) return 'ladder';
   }
-  if (b.crouch) return null;
+  if (b.crouch || w.sheer) return null;
   const spot = (d: number, up: number) => P.fits(w, x + fx * d, y + up, z + fz * d), over = G.JUMP_UP + 0.05;
   let d = 0.1;
   while (spot(d, over)) if ((d += 0.1) > WALL_NEAR) return null;

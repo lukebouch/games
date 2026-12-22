@@ -579,7 +579,7 @@ const rows = a => Array.from({ length: D }, (_, k) => a.subarray(k * W, k * W + 
 const map = {
   name: 'Splashdown Island', w: W, d: D, ground: ['#84c050', '#8dc958'], soil: '#8f8f90', turf: '#6fa04c',
   palette: { sky: '#3f94e8', fog: '#cdeafb', sun: '#fff0cb', hemiSky: '#b9deff', hemiGround: '#c9b0a0', azimuth: 145, elevation: 46, deep: '#0f7fb8', shallow: '#45dfd4', disc: 1 },
-  robots: { few: 8, normal: 16, lots: 24 },
+  robots: { few: 8, normal: 16, lots: 24 }, sheer: true,
   surroundings: {
     base: 'coast', island: true, seed: 82, water: SEA, mist: 0.14, floor: '#56a96b', grass: ['#56ac51', '#398e4c', '#89c654', '#34814a'], shore: '#e9cf98', rock: '#8e929c', rock2: '#787d89', wild: 'pine', thick: 0.44,
     fence: { post: 0.01, thick: 0.01, rails: [], c: '#2f9fcb', wood: '#2f9fcb' },

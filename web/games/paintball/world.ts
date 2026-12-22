@@ -82,6 +82,8 @@ export type WorldData = {
   ceiling: number;
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
   ringEnds?: { x: number; z: number }[];
+  /** Walls can't be climbed, only ladders. Left out on most maps. */
+  sheer?: true;
 };
 /** Boxes by the one metre column they touch: ids[start[c]] to ids[start[c + 1] - 1]. `b` holds x0 y0 z0 x1 y1 z1 for each, and decoration isn't in it. */
 type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Array };

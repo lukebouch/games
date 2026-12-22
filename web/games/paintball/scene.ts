@@ -66,7 +66,7 @@ export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
   /** Everything that moves. */
   readonly things: Boxes;
-  readonly streaks = new Boxes(220, streakMaterial());
+  readonly streaks = new Boxes(800, streakMaterial());
   readonly turnBlur = new TurnBlur();
   /** Your own hands and gun, drawn over the rest. */
   readonly hands: Boxes;

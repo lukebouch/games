@@ -10,6 +10,7 @@ import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
+import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
 import type { Worn } from './gear.ts';
@@ -17,7 +18,7 @@ import type { Worn } from './gear.ts';
 /** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
 export type Jumper = P.Body & { [K in Worn]?: true } & {
   aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
-  /** What the grenades, sentry and smock they have weigh, which only the server knows. See gear.ts. */ pack?: number;
+  /** What the smock they wear and what is in their pocket weigh, which only the server knows. See gear.ts. */ pack?: number;
   /** While they are out of their depth. */ swim?: Swim;
   /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
   /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
@@ -26,6 +27,8 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail;
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
+  /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
+  /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.

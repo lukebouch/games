@@ -8,6 +8,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { fly, opening } from './canopy.ts';
 import { BEYOND, LIP, PACE, STANDS, fromHold, headingOf, rampAt, secondsOf, type Flight } from './flight.ts';
 import { WORN, kindOf, weightOf } from './gear.ts';
+import { sprung } from './arms/rules.ts';
 import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
@@ -98,6 +99,7 @@ function afoot(w: World, b: Jumper, m: P.Weapon, k: K.Control, wings: boolean, t
   const ball = P.stepAndTrigger(w, b, m, k, wings || !!b.wings && !!b.glide, tick, drops);
   if (flew && !b.glide) delete b.wings;
   if (b.boots && stood && !b.ground && k.b & K.JUMP && b.vy > G.JUMP - 1) b.vy += SPRING;
+  if (b.pads) sprung(b, b.pads);
   return ball;
 }
 /** Off the ramp, with the plane's speed and their own. Their canopy opens at once. */

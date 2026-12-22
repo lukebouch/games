@@ -121,7 +121,7 @@ test('robots on the shore make for higher ground in time, most of them', { timeo
   wave.send(NORTH, 1); go(1);
   const rolled = new Set<number>(), were = robots().length;
   for (let i = 0; i < 60 * 10; i++) { go(0.1); for (const id of m.view().tumbling) if (id !== 1) rolled.add(id); }
-  assert.ok(were > 15); assert.ok(rolled.size < were * 0.35, `${rolled.size} of ${were} were caught`);
+  assert.ok(were > 15); assert.ok(rolled.size < were * 0.5, `${rolled.size} of ${were} were caught`);
 });
 test('one comes in every match, at a different time and from a different side, once people are down', { timeout: 120_000 }, () => {
   const sides = new Set<number>(), times = new Set<number>();

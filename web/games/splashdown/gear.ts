@@ -1,44 +1,54 @@
 // What lies about the island to be found, and how much paint guns come with and take. The server deals it out; browsers draw it.
-import { GUNS, MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../paintball/rules.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from '../paintball/rules.ts';
 import type { Held } from '../paintball/physics.ts';
+import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
 
 /**
  * Guns, some of them of gold; tins of paint, which refill every gun carried; grenades and a sentry to set down; a smock, painted canvas to pull on, which takes one hit for whoever wears it;
  * wings for one more flight; boots to jump high in; a radar, which shows everyone near on the map; a scuba tank to breathe from under water and fins to swim fast in; a jetpack; a grappling hook;
- * and a golden key, for the gilded chests.
+ * and a golden key, for the gilded chests. Then guns that are each for one thing, more to throw or set down, and a bush to wear, which are finds of their own (arms/).
  */
-export const KINDS = ['rifle', 'sniper', 'machine', 'rpg', 'pistol', 'goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'paint', 'grenades', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'] as const;
+export const KINDS = ['rifle', 'sniper', 'machine', 'rpg', 'pistol', 'goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'paint', 'grenades', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', 'blunderbuss', 'bouncer', 'bubbles', 'slingshot', 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'] as const;
 export type Kind = (typeof KINDS)[number];
 /** What is worn or carried once and has a flag of its own on whoever has it. */
-export const WORN = ['wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'] as const satisfies readonly Kind[];
+export const WORN = ['wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', 'bush'] as const satisfies readonly Kind[];
 export type Worn = (typeof WORN)[number];
 export const isWorn = (k: Kind): k is Worn => (WORN as readonly Kind[]).includes(k);
+/** Guns that are each good for one thing. */
+export const ODD_GUNS = ['blunderbuss', 'bouncer', 'bubbles', 'slingshot'] as const satisfies readonly Kind[];
+/** What there is to throw, and to set down, besides grenades and the sentry. */
+export const THROWN = ['smoke', 'duck'] as const satisfies readonly Kind[], SET_DOWN = ['pad', 'tent', 'sprinkler'] as const satisfies readonly Kind[];
+export type Thing = (typeof THROWN)[number] | (typeof SET_DOWN)[number];
+/** Everything that goes in the one pocket, which holds one kind at a time: how many come together, and how many it holds. */
+export const POCKET = { grenades: { n: 2, most: 6 }, sentry: { n: 1, most: 1 }, smoke: { n: 2, most: 4 }, duck: { n: 2, most: 4 }, pad: { n: 2, most: 4 }, tent: { n: 1, most: 2 }, sprinkler: { n: 1, most: 2 } } as const satisfies Partial<Record<Kind, { n: number; most: number }>>;
+export type Pocketed = keyof typeof POCKET;
+export const isPocketed = (k: Kind): k is Pocketed => k in POCKET;
 /** How often each is dealt, out of their sum. Pistols only lie where they were left. */
-const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 3, jets: 3, hook: 4, key: 1.5 };
-export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER, machine: MACHINE, rpg: RPG, pistol: PISTOL, goldRifle: RIFLE, goldSniper: SNIPER, goldMachine: MACHINE, goldPistol: PISTOL };
+const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 3, jets: 3, hook: 4, key: 1.5, blunderbuss: 2.6, bouncer: 2.6, bubbles: 2.4, slingshot: 2.6, smoke: 2.8, duck: 2.6, pad: 2.4, tent: 2.8, sprinkler: 2.4, bush: 2.4 };
+export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER, machine: MACHINE, rpg: RPG, pistol: PISTOL, goldRifle: RIFLE, goldSniper: SNIPER, goldMachine: MACHINE, goldPistol: PISTOL, blunderbuss: BLUNDERBUSS, bouncer: BOUNCER, bubbles: BUBBLES, slingshot: SLINGSHOT };
 export const isGold = (k: Kind) => k.startsWith('gold');
 export const kindOf = (h: { gun: Gun; gold?: true }) => KINDS.find(k => GUN_OF[k] === h.gun && isGold(k) === !!h.gold) ?? 'pistol';
-export const NAMES: Record<Kind, string> = { rifle: 'Rifle', sniper: 'Sniper', machine: 'Machine Gun', rpg: 'RPG', pistol: 'Pistol', goldRifle: 'Golden Rifle', goldSniper: 'Golden Sniper', goldMachine: 'Golden Machine Gun', goldPistol: 'Golden Pistol', paint: 'Paint tin', grenades: '2 grenades', smock: 'Paint smock', sentry: 'Sentry', wings: 'Wings', boots: 'Spring boots', radar: 'Radar', scuba: 'Scuba tank', fins: 'Fins', jets: 'Jetpack', hook: 'Grappling hook', key: 'Golden key' };
-/** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all. */
+export const NAMES: Record<Kind, string> = { rifle: 'Rifle', sniper: 'Sniper', machine: 'Machine Gun', rpg: 'RPG', pistol: 'Pistol', goldRifle: 'Golden Rifle', goldSniper: 'Golden Sniper', goldMachine: 'Golden Machine Gun', goldPistol: 'Golden Pistol', paint: 'Paint tin', grenades: 'Grenades', smock: 'Paint smock', sentry: 'Sentry', wings: 'Wings', boots: 'Spring boots', radar: 'Radar', scuba: 'Scuba tank', fins: 'Fins', jets: 'Jetpack', hook: 'Grappling hook', key: 'Golden key', blunderbuss: 'Blunderbuss', bouncer: 'Bouncer', bubbles: 'Bubble Blower', slingshot: 'Slingshot', smoke: 'Smoke pots', duck: 'Decoy ducks', pad: 'Bounce pads', tent: 'Pop-up tent', sprinkler: 'Sprinkler', bush: 'Bush' };
+/** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all, or how many there are of what goes in a pocket. */
 export type Find = { id: number; kind: Kind; p: [x: number, y: number, z: number]; n?: number };
 
 /** How many guns anyone carries at once. */
 export const SLOTS = 3;
 /** The balls of each gun's in a tin of paint, by gun. Guns come with this many to spare, and take at most LOADS times as many. */
-export const LOAD: Record<Gun, number> = { [RIFLE]: 30, [SNIPER]: 5, [PISTOL]: 15, [MACHINE]: 45, [RPG]: 1 };
+export const LOAD: Record<number, number> = { [RIFLE]: 30, [SNIPER]: 5, [PISTOL]: 15, [MACHINE]: 45, [RPG]: 1, [BLUNDERBUSS]: 6, [BOUNCER]: 15, [BUBBLES]: 21, [SLINGSHOT]: 8 };
 const LOADS = 4;
 export const most = (g: Gun) => LOAD[g] * LOADS;
 /** A golden gun holds twice as much and refills in half the time. */
-const hopperOf = (g: Gun, gold: boolean) => GUNS[g].hopper * (gold ? 2 : 1);
+const hopperOf = (g: Gun, gold: boolean) => specOf(g).hopper * (gold ? 2 : 1);
 /** The balls that come with a gun nobody has had yet. */
 export const roundsOf = (g: Gun, gold: boolean) => hopperOf(g, gold) + LOAD[g];
 /** A gun with `rounds` balls in all: a full hopper first, and the rest to spare. */
 export function gunWith(gun: Gun, gold = false, rounds = roundsOf(gun, gold)): Held {
-  const hopper = hopperOf(gun, gold), ammo = Math.min(hopper, rounds), { reload } = GUNS[gun];
+  const hopper = hopperOf(gun, gold), ammo = Math.min(hopper, rounds), { reload } = specOf(gun);
   return { gun, ammo, spare: Math.min(most(gun), rounds - ammo), cool: 0, hopper, refill: gold ? Math.round(reload / 2) : reload, ...(gold ? { gold: true as const } : {}) };
 }
 /** How much slower each thing carried makes them. The paint in guns weighs nothing, or shooting would speed them up. */
-const WEIGHT: Record<Kind, number> = { rifle: 0.015, sniper: 0.015, machine: 0.02, rpg: 0.025, pistol: 0.005, goldRifle: 0.015, goldSniper: 0.015, goldMachine: 0.02, goldPistol: 0.005, paint: 0, grenades: 0.005, smock: 0.01, sentry: 0.02, wings: 0.01, boots: 0.005, radar: 0.005, scuba: 0.015, fins: 0.005, jets: 0.02, hook: 0.01, key: 0 };
+const WEIGHT: Record<Kind, number> = { rifle: 0.015, sniper: 0.015, machine: 0.02, rpg: 0.025, pistol: 0.005, goldRifle: 0.015, goldSniper: 0.015, goldMachine: 0.02, goldPistol: 0.005, paint: 0, grenades: 0.005, smock: 0.01, sentry: 0.02, wings: 0.01, boots: 0.005, radar: 0.005, scuba: 0.015, fins: 0.005, jets: 0.02, hook: 0.01, key: 0, blunderbuss: 0.02, bouncer: 0.015, bubbles: 0.01, slingshot: 0.005, smoke: 0.005, duck: 0.005, pad: 0.01, tent: 0.015, sprinkler: 0.02, bush: 0.01 };
 export const weightOf = (...kinds: Kind[]) => kinds.reduce((a, k) => a + WEIGHT[k], 0);
 export const inAll = (h: { ammo: number; spare?: number }) => h.ammo + (h.spare ?? 0);
 

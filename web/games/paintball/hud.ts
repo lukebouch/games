@@ -61,6 +61,7 @@ export type State = {
   gun: G.Gun; item: G.Item; scoped: boolean;
   /** Where they may carry several guns: what they carry, how many they may, balls left to refill the one in hand from, and what else they have on. */
   bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[]; meters?: Meter[]; card?: Card | null;
+  /** Where one place is for whatever they have to throw or set down, one kind of it at a time: what that is and how many, or null for nothing. */ pocket?: { item: G.Item; name: string; n: number } | null;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
   /** Looking through the binoculars. */
@@ -115,7 +116,7 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   const s = new Sketch(g, w, h);
   s.woods = WOODS;
   s.look(-d * 0.9, (y0 + y1) / 2 + d * 0.43, mid + d * 0.055, 0, (y0 + y1) / 2, mid, fov);
-  gunModel(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
+  gunModel(s.rig.reset(), gun, c, G.specOf(gun).hopper);
   s.paint();
 }
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
@@ -327,7 +328,7 @@ export class Hud {
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
     const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.pocket ? `${s.pocket.name}${s.pocket.n}` : ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -341,10 +342,11 @@ export class Hud {
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
       const b = s.bag![i];
-      return b ? { item: b.gun, key: i + 1, name: G.GUNS[b.gun].name, n: null, on: b.gun === s.item, paint: `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
+      return b ? { item: b.gun, key: i + 1, name: G.specOf(b.gun).name, n: null, on: b.gun === s.item, paint: `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
     });
     const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
-    this.bar.show(mine ? { slots: [...(bag ?? []), ...rest], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    const one = s.pocket !== undefined && ((p): Slot => ({ item: p?.item ?? null, key: slots + 1, name: p?.name ?? 'Empty', n: p?.n ?? 0, on: !!p && p.item === s.item }))(s.pocket);
+    this.bar.show(mine ? { slots: [...(bag ?? []), ...(one ? [one, ...rest.filter(r => r.item === G.THERMAL)] : rest)], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     this.meters.show(mine && s.meters?.length ? s.meters : null);
     this.card.show(mine && s.card ? s.card : null);
     this.radio.show(v.phase === 'play' && s.radio || null);

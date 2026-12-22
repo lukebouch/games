@@ -10,6 +10,8 @@ import { cloudCover, highlights, lampsAt, lowFog } from './common.ts';
 import type { Ctx, Frame, Place } from './context.ts';
 import { groundOf } from './outdoors.ts';
 import { u } from './uniforms.ts';
+import { veilFor } from './veil.ts';
+import { FINE, type Veil } from '../veil.ts';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -30,6 +32,8 @@ const turn = uniform(new Vector2());
 /** Ultra's anti-aliasing already softens the frame, so its turn blur reaches further than High's (motion-blur.ts `TurnBlur`), over more taps each way to stay smooth. */
 const REACH = 2.5, TAPS = 6;
 const frameNo = uniform(0);
+/** Whether there is a veil to be seen (../veil.ts). */
+const veiled = uniform(0);
 
 /** The old composite's reduced resolution: at most half, and about 448 pixels across. */
 const reduced = (width: number) => Math.min(.5, 448 / width);
@@ -178,6 +182,11 @@ export function chain(d: Drawn): V4 {
     return false;
   });
 
+  // A cloud of the game's own, if there is one. Until then its stage is a single pixel.
+  let hung: Veil | undefined;
+  const veil = new Stage(() => { hung = d.ctx.place?.veil; return hung ? veilFor(hung, d.depth, eye, frameNo) : null; },
+    w => (veiled.value ? Math.min(.5, FINE.Ultra.wide / w) : 1 / w), () => d.ctx.place?.veil !== hung);
+
   const toView = uniform(eye.projectionMatrixInverse), toWorld = uniform(eye.matrixWorld), stands = uniform(eye.position);
   // Bilateral taps at reduced resolution keep contact and haze on the surface they belong to.
   const shaded = Fn(() => {
@@ -202,6 +211,17 @@ export function chain(d: Drawn): V4 {
     If(u.bank.y.greaterThan(0), () => {
       const p = getViewPosition(screenUV, d.depth.sample(screenUV).r, toView) as V3;
       col.assign(lowFog(col, stands, toWorld.mul(vec4(p, 1)).xyz));
+    });
+    If(veiled.greaterThan(0), () => {
+      const sum = vec4(0).toVar(), all = float(.0001).toVar(), texels = dimsOf(veil.texture);
+      for (const [x, y] of [[1, 1], [-1, -1], [-1, 1], [1, -1]]) {
+        const uv = screenUV.add(vec2(x, y).mul(.7).div(texels));
+        const delta = code(uv.mul(texels).floor().add(.5).div(texels) as V2).sub(centre).mul(60);
+        const w = float(1).div(delta.mul(delta).add(1));
+        sum.addAssign(veil.texture.sample(uv).mul(w)); all.addAssign(w);
+      }
+      const v = sum.div(all);
+      col.assign(col.mul(v.a.oneMinus()).add(v.rgb));
     });
     return vec4(col, 1);
   })();
@@ -267,7 +287,8 @@ export function chain(d: Drawn): V4 {
 }
 
 /** Before each frame. */
-export function update(f: Frame) {
+export function update(f: Frame, veil?: Veil) {
+  veiled.value = veil?.on ? 1 : 0;
   night.value = f.night ? 1 : 0;
   glowing.value = f.night ? .72 : .29;
   threshold.value = f.night ? .52 : 1.05;

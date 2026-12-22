@@ -47,7 +47,7 @@ export function pinned(w: World, l: Land, pieces: readonly Placed[], rnd: () => 
     const x = p.x + nz * side, z = p.z - nx * side, c = cellAt(l, x + nx * 1.4, z + nz * 1.4), y = groundAt(w, x + nx * 1.4, z + nz * 1.4);
     if (!clear(p.x, p.z, not) || c < 0 || l.wide[c] < 1 || depthAt(l, c) > 0 || Math.abs(l.y[c] - y) > 0.3) continue;
     const fx = x + nx * 1, fz = z + nz * 1, foot = groundAt(w, fx, fz);
-    if (Math.abs(foot - y) > 0.55 || !fits(w, fx, foot + 0.02, fz)) continue;
+    if (Math.abs(foot - y) > 0.55 || ![0.9, 1, 1.1].every(d => fits(w, x + nx * d, foot + 0.02, z + nz * d))) continue;
     const hit = cast(w, x + nx * 1.6, y + PIN, z + nz * 1.6, -nx, 0, -nz, 1.7);
     if (hit && hit.dist > 1.35 && hit.dist < 1.6) return { x: r2(x + nx * (1.61 - hit.dist)), y: r2(y + PIN), z: r2(z + nz * (1.61 - hit.dist)), yaw: r2(yaw) };
   }

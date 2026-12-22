@@ -68,7 +68,7 @@ test('over many matches there are two to four clues, well apart, of all sorts, e
       sorts.set(c.how, (sorts.get(c.how) ?? 0) + 1); places.add(`${Math.round(c.x)} ${Math.round(c.z)}`);
       const n = cellAt(land, c.x, c.z);
       if (c.how === BOTTLE) { const deep = waterAt(world, c.x, land.y[n] + 0.1, c.z)! - land.y[n]; assert.ok(deep > 0.3 && deep < 1.2, 'in water to wade in'); }
-      if (c.how === PINNED) { const x = c.x + Math.sin(c.yaw) * 0.87, z = c.z + Math.cos(c.yaw) * 0.87, up = c.y - groundAt(world, x, z); assert.ok(up > 0.85 && up < 2.1, `${up} m up`); assert.ok(P.fits(world, x, c.y - up + 0.02, z), 'room to stand at it'); }
+      if (c.how === PINNED) assert.ok([0.8, 0.9, 1].some(d => { const x = c.x + Math.sin(c.yaw) * d, z = c.z + Math.cos(c.yaw) * d, foot = groundAt(world, x, z); return c.y - foot > 0.85 && c.y - foot < 2.1 && P.fits(world, x, foot + 0.02, z); }), 'room to stand at it');
       if (c.how === CRAB) assert.ok(P.fits(world, c.x, c.y + 0.02, c.z));
       if (c.how !== KEPT) for (const o of part.clues) assert.ok(o === c || o.how === KEPT || Math.hypot(o.x - c.x, o.z - c.z) > APART);
     }

@@ -100,7 +100,7 @@ export function apart(airs: readonly Bounds[]): Bounds[] {
  * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the ground from `x`, `z`, `w` by `d` metres:
  * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and gone, and how high up from that level.
  */
-export type Flow = { map: Texture; x: number; z: number; w: number; d: number; /** As high as any of it is, or has been where it is still damp. */ high: number; /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null };
+export type Flow = { map: Texture; x: number; z: number; w: number; d: number; /** As high as any of it is, or has been where it is still damp. */ high: number; /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null; /** How far whatever floats there is above where it would be at rest, however far out. */ rise(x: number, z: number): number };
 
 /** The sea of the world that is up: its maps for the graphics card, and where the eye is in it. */
 export class Sea {

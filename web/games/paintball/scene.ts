@@ -55,6 +55,8 @@ type Mover = {
   x?: number; y?: number; z?: number; r?: number;
   /** Small local prop (cow tail, swinging sign, door) that can be distance-culled when far away. */
   small?: boolean;
+  /** It floats on the sea, and goes up and down with it when a game moves that. */
+  floats?: boolean;
   /** Large arena mover inside the sun shadow frustum that casts a dynamic shadow on Ultra. */
   cast?: boolean;
 };
@@ -384,7 +386,7 @@ export class Field {
           this.moving.push({ mesh: m, pose, cast: inArena });
         } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel' || way.kind === 'clock' || (way.kind === 'train' && way.track.miniature)) {
           const r = sweepRadius(m, way), small = way.kind === 'train' || (way.kind === 'rock' && r < 3.5);
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small && way.kind !== 'clock' });
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, floats: way.kind === 'boat', cast: inArena && !small && way.kind !== 'clock' });
         } else {
           this.moving.push({ mesh: m, pose, cast: inArena });
         }
@@ -625,10 +627,11 @@ void main() {
     const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
     return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, plain: this.appliedLevel === 'Low' || saving() };
   }
+  private flow: Flow | null = null;
   /** Leaves out the water at that height and the open sea, for a game that says where they are instead, or shows them again. */
   moveWater(y: number, flow: Flow | null) {
     const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01), hidden = !!flow;
-    if (this.sea?.level === y) this.sea.flow(flow);
+    if (this.sea?.level === y) this.sea.flow(this.flow = flow);
     // Whether each is drawn at all is for the quality to say.
     for (const m of [...plane?.meshes ?? [], ...this.extras]) if (plane?.meshes.includes(m as Mesh) || m.userData.openSea) m.layers.set(hidden ? 31 : 0);
   }
@@ -697,7 +700,7 @@ void main() {
   private torch = false;
   private clearWorld() {
     this.ultra?.setWorld(null);
-    this.sea?.dispose(); this.sea = undefined;
+    this.sea?.dispose(); this.sea = undefined; this.flow = null;
     this.request?.abort(); this.request = undefined;
     this.traced = this.paint.wet.value = false;
     seen.weatherMap.value = null;
@@ -891,6 +894,7 @@ void main() {
         if (!mv.mesh.visible) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
+      if (this.flow && mv.floats && mv.mesh) { mv.mesh.position.y += this.flow.rise(mv.x!, mv.z!); mv.mesh.updateMatrix(); }
     }
     this.wildlife.begin(); this.smoke.begin();
     const lively = !low && !calm && !scoped && this.vision === EYES;

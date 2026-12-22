@@ -67,7 +67,7 @@ test('while a game moves the sea, the camera is under water by where that says i
   const s = new Sea(pit(true), -0.6), cam = new PerspectiveCamera(), map = new DataTexture(new Uint8Array(4), 1, 1);
   const at = (x: number, y: number, z: number) => { cam.position.set(x, y, z); s.look(cam, 0); return s.under; };
   try {
-    s.flow({ map, x: -16, z: -16, w: 32, d: 32, high: 5, top: x => x > 10 ? 5 : null });
+    s.flow({ map, x: -16, z: -16, w: 32, d: 32, high: 5, top: x => x > 10 ? 5 : null, rise: () => 0 });
     assert.equal(sea.uniforms.seaWet.value, map); assert.equal(sea.uniforms.seaHigh.value, 5);
     // Gone from where it was, and high over dry land.
     assert.equal(at(5, -4, 5), false); assert.equal(at(12, 3, 5), true); assert.equal(at(12, 8, 5), false);

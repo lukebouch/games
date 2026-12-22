@@ -64,7 +64,7 @@ export const showWave: Show = stage => {
       scout: new Scout(w, tide.from, tide.size), map: null, gulls: new Gulls(shoreOf(bed, WAYS).filter(s => s.open >> tide.from & 1), way, rnd), rnd, t, told: t * TICK < NEWS, wails: WAILS.filter(s => s < t * TICK - 1).length, been: new Uint8Array(cells),
       // The bed of the sea is wet through when the sea leaves it.
       damp: Float32Array.from(bed.still, d => d > 0 ? 1 : 0), mark: new Float32Array(cells),
-      flow: { map: sea.map, x: bed.x0, z: bed.z0, w: bed.nx * CELL, d: bed.nz * CELL, high: bed.sea, top: (x, z) => { const s = on && on.run.after(on.n); return s ? sample(bed, s, x, z)?.y ?? null : null; } },
+      flow: { map: sea.map, x: bed.x0, z: bed.z0, w: bed.nx * CELL, d: bed.nz * CELL, high: bed.sea, top: (x, z) => { const s = on && on.run.after(on.n); return s ? sample(bed, s, x, z)?.y ?? null : null; }, rise },
     };
     left = null; washed = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
@@ -105,6 +105,17 @@ export const showWave: Show = stage => {
       if (damp[c] > 0 && mark[c] > high) high = mark[c];
     }
     sea.tell(level, damp, mark); o.flow.high = bed.sea + high + 0.4;
+  }
+  /** How far the sea stands above its level at rest, or its bed where that is bare. */
+  function rise(x: number, z: number) {
+    const w = stage.world();
+    if (!on || !w) return 0;
+    const { run: { bed, surge }, from, t } = on, step = Math.min(STEPS - 1, Math.floor(t / EVERY));
+    if (x > bed.x0 + CELL && z > bed.z0 + CELL && x < bed.x0 + (bed.nx - 1) * CELL && z < bed.z0 + (bed.nz - 1) * CELL) return (seaAt(w, x, z, { id: on.id, from, size: surge.size, t })?.y ?? groundAt(w, x, z)) - bed.sea;
+    // Out there it is the same all along the wave.
+    const a = on.run.after(step), b = on.run.after(step + 1), [dx, dz] = wayOf(from), i = Math.max(0, Math.min(LONG - 1.001, (x * dx + z * dz + BACK) / CELL - 0.5)), j = Math.floor(i), u = i - j, f = Math.min(1, t / EVERY - step);
+    if (!a || !b) return 0;
+    return (a.open[j] * (1 - u) + a.open[j + 1] * u) * (1 - f) + (b.open[j] * (1 - u) + b.open[j + 1] * u) * f - bed.sea;
   }
   /** Speeds and leans along the strip, turned to the way the wave goes. */
   function turn(o: On, f: Frame) {
@@ -215,10 +226,7 @@ export const showWave: Show = stage => {
       return s > 0 && s < 60 ? `The wave gets here in ${s}: go higher up` : on.t * TICK < 45 ? 'The wave is coming: go higher up' : null;
     },
     heave(x, z) {
-      const w = stage.world();
-      if (!on?.drawn || !w) return null;
-      const s = seaAt(w, x, z, { id: on.id, from: on.from, size: on.run.surge.size, t: on.t });
-      return (s ? s.y : groundAt(w, x, z)) - on.run.bed.sea;
+      return on?.drawn ? rise(x, z) : null;
     },
     flood: () => (on && on.t * TICK < PAST ? on.map : null),
   };

@@ -13,7 +13,7 @@ import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
 import { chauffeur } from './chauffeur.ts';
-import { meet, out, room, clear, waterAt, type Pose } from './solid.ts';
+import { EACH_NEAR, meet, out, room, clear, waterAt, type Pose } from './solid.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
 export type { Told };
@@ -32,9 +32,11 @@ type One = { at: Drive; /** Where it keeps robots from walking, while it stands 
 
 /** Every craft of the match being played in a world, and a way to push one along, for whatever else goes about in it. */
 export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: number, vx: number, vz: number): void }>();
+/** Whatever else stands or goes about in a world that people and craft bump into, told as Jumper.near has it. */
+export const bulky = new WeakMap<World, () => readonly number[]>();
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
-  for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
+  for (const m of w.marks ?? []) if (m.kind === 'craft' && m.is !== 'balloon' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
     const kind = m.is as Craft, moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
     all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored });
   }
@@ -120,6 +122,8 @@ export const fleet = (host: Host): Part => {
       if (c === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8 || besideOf(q, x, z) > far) continue;
       about.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz));
     }
+    const more = bulky.get(w)?.() ?? [];
+    for (let i = 0; i < more.length; i += EACH_NEAR) if (Math.abs(more[i + 1] - x) < far && Math.abs(more[i + 3] - z) < far && Math.abs(more[i + 2] - y) < 8) for (let k = 0; k < EACH_NEAR; k++) about.push(more[i + k]);
     return about.length ? [...about] : undefined;
   }
   const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => a === b || !!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]);
@@ -199,7 +203,7 @@ export const fleet = (host: Host): Part => {
         for (let i = 1; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i])!; sit(jumper(p), c.at, i); if (isRobot(p.id) && c.empty > LEFT && (c.empty > 900 || besides(c, i, true))) getOut(p); }
       }
       for (const p of host.players) if (p.alive) {
-        const b = jumper(p), to = b.seat || b.aboard || b.air ? undefined : b.drive ? near(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id]) : near(b.x, b.y, b.z, CLOSE, null);
+        const b = jumper(p), to = b.seat || b.aboard || b.air || b.rail ? undefined : b.drive ? near(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id]) : near(b.x, b.y, b.z, CLOSE, null);
         if (same(b.near, to)) continue;
         if (to) b.near = to; else delete b.near;
       }

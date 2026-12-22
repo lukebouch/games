@@ -170,10 +170,12 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
   }
 
   // ---- Where a road goes over it, boards to roll across on and a cross either side to say so
-  for (const [s, w] of crossings) {
+  for (const [s, w, gates] of crossings) {
     const m = Math.max(3, Math.round(w / 1.1));
     for (let i = 0; i < m; i++) { const u = s - w / 2 + (i + 0.5) * w / m, c = i % 2 ? '#8d6b4a' : '#7c5c3e'; put(w / m - 0.05, 0.2, 1.28, c, u, 0, 0.02); for (const e of both) put(w / m - 0.05, 0.2, 0.8, c, u, e * 1.28, 0.02); }
     if (w > 7.5) continue; // Nobody drives along the beach.
+    // Gates come with crosses of their own, and move, so the game draws those. Only what is solid of them stands here.
+    if (gates) { for (const e of both) for (const o of both) { const [x, y, z] = by(s + e * (w / 2 + 0.3), o * 3.1); k.off(0.16, 3, 0.16, WHITE, x, y - 0.5, z); } continue; }
     for (const e of both) {
       const u = s + e * (w / 2 + 0.9), o = e * 2.9, [x, y, z] = by(u, o); k.off(0.2, 2.9, 0.2, WHITE, x, y - 0.3, z);
       for (const r of both) { const q = on(u), h = 0.62, px = q.dx * h, pz = q.dz * h; beam(k, [x - px, y + 2.3 - r * h, z - pz], [x + px, y + 2.3 + r * h, z + pz], 0.08, 0.24, WHITE); beam(k, [x - px * 0.2, y + 2.3 - r * h * 0.2, z - pz * 0.2], [x + px * 0.2, y + 2.3 + r * h * 0.2, z + pz * 0.2], 0.1, 0.2, '#e2483d'); }

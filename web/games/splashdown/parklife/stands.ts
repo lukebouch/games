@@ -45,8 +45,8 @@ export const VIEWERS: readonly Row[] = [
   [154, 7.5, 144, 1.178], // Boardwalk Park
   [122, 16, -130, 3.142], // Fern Gorge
   [224, 5.37, -66, 1.963], // Sunken City
-  [78, 9, 186, 5.105], // Boardwalk Park
   [-58, 18.5, 102, 2.749], // Red Canyon
+  [78, 9, 186, 5.105], // Boardwalk Park
   [216, 7.5, 144, 0.393], // Boardwalk Park
   [-32, 10.5, 4, 5.105], // Mirror Lake
   [-2, 23.5, 174, 0], // Dry Gulch

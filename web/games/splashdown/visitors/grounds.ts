@@ -8,7 +8,7 @@ export type Ground = { name: string; x: number; z: number; y: number; rim: reado
 export const WIDE = 22;
 /** Pieces that may be cleared off one: what grows, what lies about, and where nobody starts in Splashdown anyway. */
 export const LOOSE: ReadonlySet<string> = new Set(['fir', 'thicket', 'bracken', 'birch', 'maple', 'tree', 'sagebrush', 'boulder', 'larch', 'stump', 'snag', 'ivy', 'dwarf-pine', 'stone-pine', 'italian-cypress', 'flower-meadow', 'tall-stalks', 'cactus', 'fallen-log', 'twisted-tree', 'cottonwood', 'coconut-palm', 'beach-umbrella', 'willow', 'boulder-pile', 'log-pile', 'sakura', 'free-for-all-spawn']);
-/** Mown grass, in stripes, and raked sand. Neither is a colour anything grows on. */
+/** Mown grass, in stripes, and raked sand. Nothing grows on either. */
 const MOWN = ['#86c353', '#92cc5e'], RAKED = ['#eed7a0', '#f1dba6'];
 
 /** Written by scripts/splashdown-island/grounds.ts, so run it again after moving anything on the island. */
@@ -50,5 +50,6 @@ export function cleared(l: Level, grounds: readonly Ground[] = GROUNDS): Level {
   const rows = (a: Int16Array) => pack(Array.from({ length: d }, (_, k) => a.subarray(k * w, (k + 1) * w))), gone = new Set(grounds.flatMap(g => g.cleared.map(p => p.join())));
   const pieces: Placed[] = l.pieces.filter(p => !(LOOSE.has(p.piece) && gone.has(`${p.x},${p.z}`)));
   pieces[pieces.indexOf(land)] = { ...land, set: { ...land.set, heights: rows(h), cover: rows(cover), colours } };
-  return { ...l, pieces };
+  // No habitat of undergrowth.ts, so nothing comes up on it, but the seasons know it for grass (skies/dress.ts).
+  return { ...l, pieces, ...(l.undergrowth ? { undergrowth: { ...l.undergrowth, ...Object.fromEntries(MOWN.map(c => [c, 'lawn'])) } } : {}) };
 }

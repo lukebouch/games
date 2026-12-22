@@ -3,20 +3,18 @@ import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ALIVE } from '../../paintball/protocol.ts';
 import { TEAM_NAMES, isTeams } from '../../paintball/rules.ts';
-import { circleOf, isClosing } from '../../paintball/ring.ts';
 import { waterAt } from '../../paintball/world.ts';
 import { planeAt } from '../flight.ts';
 import type { Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
 import { Outdoors } from './ambience.ts';
+import { closeness } from './closeness.ts';
 import { dayOf, FINE } from './day.ts';
 import { unask, want } from './moments.ts';
 import { ears } from './player.ts';
 
 /** How near a shot is felt, in metres, how much each one adds, and seconds for that to wear off by two thirds. */
 const SHOTS = 45, EACH = 0.22, CALMS = 3.5;
-/** How near the ring's edge is felt while it closes, in metres. */
-const EDGE = 45;
 /** How few are left when it turns tense. */
 const FEW = 4;
 /** Seconds that being splatted has its own music, before it turns to whoever they watch. */
@@ -27,12 +25,6 @@ const WITH = 24;
 const DIVE = 13, EASED = 9;
 /** Seconds under water before the music goes under too. It is muffled from the first. */
 const SOAKED = 1.2;
-
-/** How close the ring is to catching someone at `x`, `z`, 0 to 1: all of it once it has. Nothing while it holds still, unless they are outside. */
-export function closeness(ring: NonNullable<View['ring']>, left: number, x: number, z: number) {
-  const c = circleOf(ring, left), out = Math.hypot(x - c.x, z - c.z) - c.r;
-  return out > 0 ? 1 : isClosing(ring, left) ? 0.85 * clamp(1 + out / EDGE, 0, 1) : 0;
-}
 
 export const showSound: Show = s => {
   const { signal, field, myId, world, left, me, view } = s, outdoors = new Outdoors(s);

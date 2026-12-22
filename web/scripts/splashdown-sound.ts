@@ -17,7 +17,7 @@ export function render(seed: number, bars: number, scene: (n: number) => Scene, 
   const band = new Band(); for (const [n, d] of tapes) band.bring(n, d);
   const long = barSeconds(seed) * RATE, L = new Float32Array(Math.ceil(bars * long) + LAP + 2), R = new Float32Array(L.length); let ms = 0, slow = 0, most = 0;
   for (let k = 0; k < bars; k++) {
-    const n = first + k, from = Math.round(k * long), notes = barOf(seed, n, scene(n)), t = performance.now(), [l, r] = band.play(notes, Math.round((k + 1) * long) - from, long / 4), took = performance.now() - t;
+    const n = first + k, from = 2 * Math.round(k * long / 2), notes = barOf(seed, n, scene(n)), t = performance.now(), [l, r] = band.play(notes, 2 * Math.round((k + 1) * long / 2) - from, long / 4), took = performance.now() - t;
     ms += took; slow = Math.max(slow, took); most = Math.max(most, band.sounding);
     for (let i = 0; i < l.length; i++) { L[from + i] += l[i]; R[from + i] += r[i]; }
   }

@@ -107,7 +107,7 @@ export class Playing implements Performer {
     while (this.at! - now < lead) {
       const scene = this.conductor.next(this.n, at, s => house.has(s, seed)), notes = barOf(seed, this.n, scene), starts: number = this.at!, out = this.out;
       chords.set(`${seed},${this.n}`, chordOf(seed, this.n, scene)); chords.delete(`${seed},${this.n - 8}`);
-      const length = Math.round(clamp(zero + (this.n + 1) * bar - starts, bar - BEND, bar + BEND) * RATE);
+      const length = 2 * Math.round(clamp(zero + (this.n + 1) * bar - starts, bar - BEND, bar + BEND) * RATE / 2);
       house.play({ notes, n: length, beat: length / 4, fresh }, p => { if (out === this.out) this.lay(p, starts, length); });
       this.at = starts + length / RATE; this.n++; fresh = false;
     }

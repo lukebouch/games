@@ -122,7 +122,7 @@ export const THEMES: Record<District, Theme> = {
   // Three to a beat, a shanty on a squeezebox and a tin whistle, with a drum like a hull on the swell.
   coast: {
     name: 'The coast and Lighthouse Point',
-    chords: { a: [4, 0, 4, 3], b: [4, 0, [3, 4], 4], c: [2, 3, 1, 4] },
+    chords: { a: [4, 0, 4, 3], b: [4, 0, [3, 4], 4], c: [2, 0, 5, 4] },
     tune: {
       a: ['-3:2/3 -3:1/3 1:2/3 1:1/3 6:4/3 5:2/3', '4:2/3 5:1/3 4:2/3 2:1/3 1:2', '-1:2/3 0:1/3 1:2/3 1:1/3 2:4/3 4:2/3', '5:3 _:1'],
       b: ['-3:2/3 -3:1/3 1:2/3 1:1/3 6:4/3 5:2/3', '4:2/3 5:1/3 4:2/3 2:1/3 1:2', '2:2/3 2:1/3 1:2/3 1:1/3 -1:4/3 -2:2/3', '-3:3 _:1'],

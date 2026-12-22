@@ -5,10 +5,11 @@
 //   await t.turn(1.2, -0.3)               looks that way: yaw, 0 being north and growing to the left, and pitch, in radians
 //   await t.press('KeyG')  await t.hold('KeyW', 2000)  await t.down('Space')  await t.up('Space')
 //   await t.wait(500)  await t.shot('name')  console.log(await t.rate())
+//   await t.hear('name', 8000)            records what is heard for that many milliseconds, as a .webm. MUSIC and EFFECTS say how loud each is, 0 to 100
 //   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
 // PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match.
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
@@ -74,6 +75,17 @@ function visit(page: Page) {
     async hold(key: string, ms: number) { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); },
     down: (key: string) => page.keyboard.down(key), up: (key: string) => page.keyboard.up(key),
     async shot(name: string) { const path = join(out, `${name}.png`); await page.screenshot({ path }); console.log(path); },
+    async hear(name: string, ms: number) {
+      const got = await page.evaluate(ms => new Promise<string>((done, failed) => {
+        const last = (window as any).heard as AudioNode | undefined;
+        if (!last) { failed(new Error('There is no sound yet')); return; }
+        const tap = (last.context as AudioContext).createMediaStreamDestination(), tape = new MediaRecorder(tap.stream, { audioBitsPerSecond: 256000 });
+        last.connect(tap);
+        tape.ondataavailable = e => { const r = new FileReader(); r.onload = () => done(String(r.result).split(',')[1]); r.readAsDataURL(e.data); };
+        tape.start(); setTimeout(() => { tape.stop(); last.disconnect(tap); }, ms);
+      }), ms), path = join(out, `${name}.webm`);
+      writeFileSync(path, Buffer.from(got, 'base64')); console.log(path);
+    },
     rate: (ms = 1500) => page.evaluate(ms => new Promise<{ fps: number; slowest: number }>(done => {
       let n = 0, was = performance.now(), slowest = 0; const t = was;
       const f = () => { const now = performance.now(); n++; slowest = Math.max(slowest, now - was); was = now; if (now - t > ms) done({ fps: Math.round(n * 1000 / (now - t)), slowest: Math.round(slowest) }); else requestAnimationFrame(f); };
@@ -85,7 +97,11 @@ export type Visit = ReturnType<typeof visit>;
 let failed = false;
 try {
   const page = await browser.newPage({ viewport: { width, height } });
+  // Keeps hold of whatever goes to the speakers, for `hear`.
+  await page.addInitScript(() => { const connect = AudioNode.prototype.connect as (...a: unknown[]) => unknown; AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) { if (a[0] instanceof AudioDestinationNode) (window as any).heard = this; return connect.apply(this, a); } as never; });
   page.on('pageerror', e => { failed = true; console.log('PAGE ERROR', e.stack); }); page.on('console', m => { if (m.type() === 'error') console.log('console:', m.text()); });
+  const { MUSIC, EFFECTS } = process.env;
+  if (MUSIC || EFFECTS) await page.addInitScript(v => localStorage.setItem('volume:splashdown', v), JSON.stringify({ music: Number(MUSIC ?? 50), effects: Number(EFFECTS ?? 50) }));
   if (process.env.PIECES) await page.route(/\/island[^/]*\.json/, r => r.fulfill({ contentType: 'application/json', body: text }));
   for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
   await page.goto(`http://localhost:${port}/`); await page.waitForLoadState('networkidle');

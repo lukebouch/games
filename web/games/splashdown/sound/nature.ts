@@ -281,7 +281,8 @@ export const takesOf = (c: Call) => (c === 'bird' ? 6 : 3);
 
 /** Takes the very bottom out, and brings it to the same loudness as the rest: a loop by how much there is of it all through, and a call by its loudest tenth of a second, neither ever past 1. */
 function level(x: Float32Array, call: boolean) {
-  const y = filter(x, 'high', 45), step = HZ / 10; let most = 0, all = 0, top = 0;
+  // A loop goes through the filter twice, and it is the second time that is kept, which begins as the first ended.
+  const y = call ? filter(x, 'high', 45) : filter(lay(lay(new Float32Array(2 * x.length), x), x, x.length / HZ), 'high', 45).slice(x.length), step = HZ / 10; let most = 0, all = 0, top = 0;
   for (let i = 0; i < y.length; i += step) { let s = 0, n = 0; for (let j = i; j < Math.min(y.length, i + step); j++, n++) { s += y[j] * y[j]; const a = Math.abs(y[j]); if (a > top) top = a; } all += s; if (n === step) most = Math.max(most, s / n); }
   const g = Math.min(0.95 / (top || 1), (call ? 0.18 : 0.1) / Math.sqrt((call ? most : all / y.length) || 1));
   for (let i = 0; i < y.length; i++) y[i] *= g;

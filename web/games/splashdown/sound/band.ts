@@ -86,7 +86,7 @@ export class Band {
       off: x.from ? 2 ** (x.from / 12) - 1 : 0, slide: Math.exp(-1 / (0.07 * RATE)), open: Math.min(1, 0.3 + 1.5 * x.g), was: 0,
     });
   }
-  /** Plays a bar of `n` samples, given how many there are to a beat. Gives back `n + LAP` a side: the last of them lap over the next bar's first. */
+  /** Plays a bar of `n` samples, an even number, as the hall takes them in twos, given how many there are to a beat. Gives back `n + LAP` a side: the last of them lap over the next bar's first. */
   play(notes: readonly Note[], n: number, beat: number): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
     for (const x of notes) this.start(x, beat);
     const L = new Float32Array(n + LAP), R = new Float32Array(n + LAP);

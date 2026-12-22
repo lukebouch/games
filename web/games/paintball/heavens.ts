@@ -1,6 +1,6 @@
 // A sky of its own, for a world that isn't always out under a clear summer noon. Paintball's maps have none, and look as they always have:
 // what is here only takes over the numbers their sky is drawn with. Splashdown picks one for each match (splashdown/skies/).
-import { Color, type Vector4 } from 'three';
+import { BufferAttribute, Color, CylinderGeometry, type Vector4 } from 'three';
 
 /** What of a sky is settled before the map is baked, as the light is baked with it. */
 export type Heavens = {
@@ -72,3 +72,12 @@ vec3 lowFog(vec3 col, vec3 eye, vec3 ray, float z) {
   vec3 lit = air * mix(1., .86 + .3 * roll, high);
   return mix(col, lit, hidden);
 }`;
+/** The wall round Elimination's ring under a sky of its own: metres above the eye, and how much of it shows there. It thins out upwards, as it would colour half the sky. */
+const THINS = [[-320, 1], [10, 1], [32, 0.45], [75, 0.12], [125, 0]] as const;
+export function thinWall() {
+  const g = new CylinderGeometry(1, 1, 1, 160, THINS.length - 1, true), at = g.attributes.position, seen = new Float32Array(at.count * 4).fill(1);
+  // Its rows go from the top down.
+  for (let i = 0; i < at.count; i++) { const [y, a] = THINS[THINS.length - 1 - Math.floor(i / 161)]; at.setY(i, y); seen[i * 4 + 3] = a; }
+  g.setAttribute('color', new BufferAttribute(seen, 4)); g.computeBoundingSphere();
+  return g;
+}

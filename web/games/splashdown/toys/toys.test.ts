@@ -12,10 +12,12 @@ import type { Kind as Find } from '../gear.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Host } from '../parts.ts';
+import { deal, withTown } from '../visitors/town.ts';
 import { GOOD } from './kinds/big.ts';
+import { placeAll } from './place.ts';
 import { KINDS } from './table.ts';
 import { Field, furnish, holdsOf, newToy, out, settle, type Kind, type Toy } from './toy.ts';
-import { toys } from './toys.ts';
+import { scoutToys, toys } from './toys.ts';
 
 const flat = () => indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float64Array(64 * 64), cap: Array(64 * 64).fill('#8fcb57'), w: 64, d: 64 }, boxes: [], ladders: [], water: [], lamps: [], flags: [], palette: { azimuth: 0, elevation: 45 } } as never);
 const kind = (name: string) => KINDS.find(k => k.name === name)!;
@@ -41,13 +43,15 @@ function yard(stand: { k: Kind; x?: number; z?: number; is?: number }[], { peopl
 }
 
 test('the island has plenty to splat, of many kinds, and never all in the same places', () => {
-  const world = { ...island() }, laid: string[] = [];
+  const world = { ...island() }, before = new Set<string>();
   for (const seed of [1, 2, 3]) {
     const { all } = yard([], { world, luck: dice(seed) }), l = all.length ? all : toys({ world, players: [], rnd: dice(seed), ticks: 0 } as unknown as Host).toys;
     const loose = l.filter(t => !t.k.where[0].on);
     assert.ok(loose.length >= 90, `only ${loose.length}`); assert.ok(new Set(l.map(t => t.k)).size >= 30);
-    for (const t of loose) assert.ok(!laid.includes(`${t.k.name} ${t.x} ${t.z}`));
-    laid.push(...loose.map(t => `${t.k.name} ${t.x} ${t.z}`));
+    // They are chosen from what one survey found, so a few turn up where one was before.
+    const spots = loose.map(t => `${t.k.name} ${t.x} ${t.z}`), again = spots.filter(s => before.has(s)).length;
+    assert.ok(again < loose.length * 0.4, `${again} of ${loose.length} are where one was in an earlier match`);
+    for (const s of spots) before.add(s);
   }
 });
 test('each stands on open, level ground or floats in the sea, clear of walls, water and roads, with room to stand before it', () => {
@@ -62,6 +66,16 @@ test('each stands on open, level ground or floats in the sea, clear of walls, wa
     if (!q.hung) assert.ok([0.1, 0.8, 1.4].some(more => P.fits(world, t.x + Math.sin(t.yaw) * (q.room + 0.5 + more), y + 0.05, t.z + Math.cos(t.yaw) * (q.room + 0.5 + more))), what);
     for (const o of l) assert.ok(o === t || Math.hypot(o.x - t.x, o.z - t.z) > 5, what);
   }
+});
+test('they keep clear of whoever is visiting the island, and choosing where they go holds no match up', () => {
+  const plain = island(), slow: number[] = [];
+  while (!scoutToys(plain, 50));
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const world = withTown(plain, deal(dice(seed))), from = performance.now(), l = placeAll(KINDS, world, [], dice(seed)); slow.push(performance.now() - from);
+    for (const t of l) for (const [x, z, r, tall] of t.rounds) assert.ok(!overlaps(world, x - r * 0.7, t.y + 0.05, z - r * 0.7, x + r * 0.7, t.y + tall, z + r * 0.7), `${t.k.name} at ${t.x}, ${t.z}`);
+  }
+  // Far more than it takes, as other tests run at the same time, and far less than looking for the places does.
+  assert.ok(slow.sort((a, b) => a - b)[2] < 10, `${slow[2]} ms`);
 });
 test('every one stops a ball, and says when it was splatted, by whom and where', () => {
   for (const k of KINDS) {
@@ -201,9 +215,10 @@ test('the wishing well keeps what is thrown in, unless it goes off', () => {
   it.part.boom!(it.by, [6, 0.3, 0], 5); it.wait(2); assert.equal(it.laid.length, 0, 'not from beside it');
   it.part.boom!(it.by, [0.4, 0.3, 0.2], 5); it.wait(2); assert.ok(it.laid.length >= 2); assert.deepEqual(it.part.own!(1).learnt, ['well']);
 });
-test('no two matches have the same answers', () => {
-  const world = { ...island() }, answers = [1, 2, 3].map(seed => { const l = toys({ world, players: [], rnd: dice(seed), ticks: 0 } as unknown as Host).toys, of = (name: string) => l.filter(t => t.k.name === name); return { tune: of('chimes').map(t => t.is).join(), heads: of('stone heads')[0].n, totems: of('totem').map(t => t.x).join(), buried: of('buried treasure').map(t => t.x).join() }; });
-  for (const what of ['tune', 'totems', 'buried'] as const) assert.equal(new Set(answers.map(a => a[what])).size, 3, what);
+test('matches have answers of their own', () => {
+  const world = { ...island() }, answers = Array.from({ length: 12 }, (_, i) => i + 1).map(seed => { const l = toys({ world, players: [], rnd: dice(seed), ticks: 0 } as unknown as Host).toys, of = (name: string) => l.filter(t => t.k.name === name); return { tune: of('chimes').map(t => t.is).join(), heads: of('stone heads')[0].n, totems: of('totem').map(t => t.x).join(), buried: of('buried treasure').map(t => t.x).join() }; });
+  // There are 625 tunes, so now and then two matches do have the same one.
+  for (const what of ['tune', 'totems', 'buried'] as const) assert.ok(new Set(answers.map(a => a[what])).size >= 10, what);
 });
 
 const run = (w: World, b: Jumper, m: P.Weapon, yaw: number, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, b, m, K.tidy({ ...K.IDLE, fwd: 1, yaw }), false, i, false); };

@@ -21,7 +21,7 @@ import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
 import { coming } from './wave/coming.ts';
-import { toys } from './toys/toys.ts';
+import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
 import { steer } from './pilot.ts';
@@ -340,6 +340,6 @@ export class Splashdown extends PaintballMatch {
 
 export const splashdown = R.GAME.server({
   input: read, start: ctx => new Splashdown(ctx), wire: K.wire as never,
-  prepare: s => { if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
+  prepare: s => { scoutToys(island(), 1.5); if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
 });
 export type { Input };

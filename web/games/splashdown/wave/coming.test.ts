@@ -67,8 +67,8 @@ test('a browser that runs the same controls has them end up in the very same pla
   for (let i = 0; i < 20 / TICK; i++) {
     const k = K.tidy({ ...K.IDLE, b: K.holding(me.weapon.gun) | (i % 70 < 3 ? K.JUMP : 0), side: Math.sin(i / 50), fwd: Math.cos(i / 80), yaw: i / 300 });
     step(m.world, copy, gun, k, false); go(TICK, k);
-    // Only the server tears a gun away.
-    if (gun.gun !== me.weapon.gun) Object.assign(gun, structuredClone(me.weapon));
+    // Only the server tears a gun away or picks one up, and says so, along with how fast that leaves them.
+    if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length) { Object.assign(gun, structuredClone(me.weapon)); copy.pace = body.pace; }
     rolled ||= (copy.tumble?.t ?? -1) >= 0;
     const { pack: _, ...a } = copy, { pack: __, ...b } = body;
     assert.deepEqual(a, b, `tick ${i}`);

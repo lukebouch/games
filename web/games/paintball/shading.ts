@@ -492,6 +492,13 @@ void main() {
   #else
     vec3 col = fill + beam;
   #endif
+  #if defined(SEA) && defined(FIELD)
+    #ifdef GROUND_TEX
+      col = seaDamp(col, wp, 1.);
+    #else
+      col = seaDamp(col, wp + vFace * .1, vFace.y);
+    #endif
+  #endif
   col = highlights(col);
   #ifdef SEA
     col = seaSeen(col, seaAt, below);
@@ -907,7 +914,7 @@ void main() {
   #ifdef USE_FOG
     float range = fogFar;
     #ifdef SEA
-      col = seaSeen(col, seaAt, below);
+      col = seaSeen(seaDamp(col, seaAt, (N * mat3(viewMatrix)).y), seaAt, below);
       if (below) range = 1e6;
     #endif
     #ifdef HIGH_LIGHTS
@@ -1074,7 +1081,7 @@ void main() {
   #ifdef USE_FOG
     float range = fogFar;
     #ifdef SEA
-      col = seaSeen(col, seaAt, below);
+      col = seaSeen(seaDamp(col, seaAt, (N * mat3(viewMatrix)).y), seaAt, below);
       if (below) range = 1e6;
     #endif
     #ifdef HIGH_LIGHTS

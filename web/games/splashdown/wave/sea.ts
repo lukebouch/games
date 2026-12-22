@@ -1,6 +1,7 @@
 // The sea while a great wave is about, in place of the still one: the water round and over the island from the simulation, and the open sea out to the horizon with the same wave coming in over it.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RepeatWrapping, RGBAFormat, Vector2, Vector4, type Color, type Material, type Vector3 } from 'three';
 import { water } from '../../paintball/shading.ts';
+import type { Place } from '../../paintball/ultra/context.ts';
 import type { Reflection } from '../../paintball/reflection.ts';
 import type { Ripples } from '../../paintball/water.ts';
 import type { Bed } from './bed.ts';
@@ -9,9 +10,11 @@ import type { Frame } from './look.ts';
 import { BACK, LONG } from './wave.ts';
 
 /** What the still sea is made of, so that this one matches it. */
-export type Stuff = { time: { value: number }; ripples: Ripples; sky: Color; reflection?: Reflection };
+export type Stuff = { time: { value: number }; ripples: Ripples; sky: Color; reflection?: Reflection; /** Whether what is under it shows through. */ clear: boolean };
 /** Cells across a patch, and how far off each fineness is drawn, in metres, with the size of its squares. The finest is only for where it breaks. */
 const PATCH = 10, FINE = [[0.5, 60], [1, 130], [2, 300], [4, Infinity]] as const;
+/** How long a patch is, in metres. */
+export const EDGE = PATCH * CELL;
 /** Metres round the edge of the grid over which the open sea takes over. */
 export const JOIN = 44;
 
@@ -120,7 +123,7 @@ vec3 tide(vec2 p, float square) {
   vFoam = vec4(rise.z / max(wet, .001), max(0., deep), q, hard) * vec4(all, 1., 1., all);
   vRun = vec4(run.xy / max(wet, .001) * all, s, dot(p, vec2(-way.y, way.x)));
   float open = clamp(deep / .7, 0., 1.);
-  shallows = 1. - open;
+  shallows = 1. - max(0., deep) / .7;
   channel = vec4(0., 0., 0., open * (1. - smoothstep(1., 4., square)) * (1. - .7 * hard));
   return to;
 }
@@ -156,31 +159,35 @@ const COVER = `
   froth *= mix(vec3(1.), vec3(.80, .97, 1.), breaking * steep);
   diffuseColor.rgb = mix(diffuseColor.rgb, froth, bands(clamp(cover, 0., 1.), 4.));
   foam = cover * .4;
+  // Foam, mud and a wall of water hide what is under them.
+  solid = max(max(bands(clamp(cover, 0., 1.), 4.), face), max(.6 * mud, .75 * breaking));
 }
 `.replaceAll('LACE', `${LACE}.`);
 
 /** The still sea's own material, taught where the wave has put the water and what foam lies on it. */
 function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean) {
-  const m = water(stuff.time, stuff.ripples, stuff.sky, fast, fast ? undefined : stuff.reflection), before = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const m = water(stuff.time, stuff.ripples, stuff.sky, fast, fast ? undefined : stuff.reflection, stuff.clear && !open), before = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.side = DoubleSide;
   m.customProgramCacheKey = () => `${key}-wave${open ? '-open' : ''}`;
-  m.userData.ultra = { ...m.userData.ultra, kind: 'wave', open, u };
+  // What Ultra needs is fetched when it is first drawn with that (`Sea.ultra`).
+  if (!fast) m.userData.ultra = { ...m.userData.ultra, kind: 'hide', open };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     Object.assign(s.uniforms, u, { time: stuff.time });
     s.vertexShader = s.vertexShader.replace('attribute float shallows;', 'float shallows;').replace('attribute vec4 channel;', 'vec4 channel;').replace('attribute vec4 light;', 'const vec4 light = vec4(0., 0., 0., 1.);')
       .replace('void main() {', `${s.vertexShader.includes('uniform float time') ? '' : 'uniform float time;'}\nattribute vec4 spot;${PARS}${SETUP}\nvoid main() {`)
-      .replace('#include <begin_vertex>', open ? 'vec2 still = way * (position.x + crest) + vec2(-way.y, way.x) * position.z;\nvec3 transformed = tide(still, 9.);' : 'vec3 transformed = tide(position.xz + spot.xy, spot.z);\ntransformed.y += position.y;')
+      .replace('#include <begin_vertex>', open ? 'vec2 still = way * (position.x + crest) + vec2(-way.y, way.x) * position.z;\nvec3 transformed = tide(still, 9.);' : `vec3 transformed = tide(position.xz + spot.xy, spot.z);\ntransformed.y += position.y * mod(floor(spot.w / (position.x <= 0. ? 1. : position.x >= ${EDGE}. ? 2. : position.z <= 0. ? 4. : 8.)), 2.);`)
       .replace('swell(position.xz)', 'swell(transformed.xz)');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D lace;\nuniform vec4 grid;\nvarying vec4 vFoam, vRun;\nvoid main() {${open ? `
 vec2 inside = abs(vWater.xz - grid.xy - .5 * grid.zw) - .5 * grid.zw + 6.;
 if (max(inside.x, inside.y) < 0.) discard;` : ''}`)
-      .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;' : ''}${COVER}\n#include <normal_fragment_maps>`);
+      .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;' : ''}float solid = 0.;${COVER}\n#include <normal_fragment_maps>`)
+      .replace('float solid = mix(', 'float hidden = solid;\nsolid = mix(').replace('diffuseColor.a = solid;', 'diffuseColor.a = max(solid, hidden);');
   };
   return m;
 }
 
-/** A square of patches' worth of water, `step` metres to a square, with a skirt hanging from its edge to hide the join with a coarser one. */
+/** A square of patches' worth of water, `step` metres to a square, with a skirt to let down from any of its edges to hide the join with a coarser one. `spot` has where it goes, how big its squares are, and which edges: 1 west, 2 east, 4 north, 8 south. */
 function square(step: number, most: number) {
   const size = PATCH * CELL, n = size / step, pos: number[] = [], idx: number[] = [], g = new InstancedBufferGeometry();
   for (let k = -1; k <= n + 1; k++) for (let i = -1; i <= n + 1; i++) { const out = i < 0 || k < 0 || i > n || k > n; pos.push(Math.min(n, Math.max(0, i)) * step, out ? -0.8 : 0, Math.min(n, Math.max(0, k)) * step); }
@@ -216,20 +223,38 @@ export class Sea {
   /** Patches with water in them after the last step, and those where it breaks. */
   private readonly wet: Uint8Array; private readonly rough: Uint8Array;
   private readonly px: number; private readonly pz: number;
+  /** How fine each patch is, or -1 where none is drawn. */
+  private readonly fine: Int8Array;
+  /** Where the water is and has been, for everything that is under it or wet from it. */
+  readonly map: DataTexture; private readonly told: Uint16Array;
   private plain = false;
   constructor(b: Bed, stuff: Stuff) {
     this.bed = b; this.u = uniforms(b);
     this.px = Math.ceil((b.nx - 1) / PATCH); this.pz = Math.ceil((b.nz - 1) / PATCH);
-    this.wet = new Uint8Array(this.px * this.pz); this.rough = new Uint8Array(this.px * this.pz);
+    this.wet = new Uint8Array(this.px * this.pz); this.rough = new Uint8Array(this.px * this.pz); this.fine = new Int8Array(this.px * this.pz);
+    this.told = new Uint16Array(b.nx * b.nz * 4); this.map = picture(this.told, b.nx, b.nz);
     this.made = [false, true].map(fast => [skin(stuff, this.u, fast, false), skin(stuff, this.u, fast, true)]);
     for (const [step] of FINE) {
       const s = square(step, this.px * this.pz), m = new Mesh(s.g, this.made[0][0]);
       this.squares.push(s); this.meshes.push(m);
     }
     this.wide = new Mesh(ocean(), this.made[0][1]); this.meshes.push(this.wide);
-    for (const m of this.meshes) { m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; m.matrixAutoUpdate = false; m.userData.water = true; }
+    for (const m of this.meshes) { m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = stuff.clear && m !== this.wide ? -1 : 1; m.matrixAutoUpdate = false; m.userData.water = true; }
     this.wide.matrixAutoUpdate = true;
   }
+  /** Gets it ready for Ultra to draw. Whether it is. */
+  ultra(time: { value: number }) {
+    if (this.taught === undefined) {
+      this.taught = false;
+      import('./ultra.ts').then(({ moved }) => {
+        for (const m of this.made[0]) { const r = m.userData.ultra as { open: boolean }; m.userData.ultra = { ...r, kind: 'water', moved: (place?: Place) => moved(this.u, time, r.open, place) }; }
+        this.taught = true;
+      // Without it the sea stays as it always is.
+      }, () => {});
+    }
+    return !!this.taught;
+  }
+  private taught?: boolean;
   /** Takes in a step as the later of the two it goes between. */
   take(f: Frame, far: Frame, level: Float32Array, breaks: readonly { x: number; z: number }[]) {
     const { u, bed: { nx, nz, x0, z0 }, wet, rough, px, pz } = this;
@@ -244,18 +269,44 @@ export class Sea {
     }
     for (const b of breaks) for (const dx of [-12, 12]) for (const dz of [-12, 12]) { const p = Math.floor((b.x + dx - x0 - CELL / 2) / CELL / PATCH), q = Math.floor((b.z + dz - z0 - CELL / 2) / CELL / PATCH); if (p >= 0 && q >= 0 && p < px && q < pz) rough[q * px + p] = 1; }
   }
+  /** How the water stands now, and how damp and how high up it has left what it has been over, cell by cell. `damp` goes from 0 to 1. */
+  tell(level: Float32Array, damp: Float32Array, mark: Float32Array) {
+    const { told, bed: { nx, nz, sea } } = this;
+    for (let k = 0, c = 0; k < nz; k++) for (let i = 0; i < nx; i++, c++) {
+      const o = c * 4, wet = level[c] > -999;
+      let y = wet ? level[c] - sea : 0;
+      if (!wet) {
+        // As high as next to it, so that the blend from cell to cell doesn't sink towards the edge.
+        let of = 0;
+        if (i > 0 && level[c - 1] > -999) y += level[c - 1] - sea, of++;
+        if (i + 1 < nx && level[c + 1] > -999) y += level[c + 1] - sea, of++;
+        if (k > 0 && level[c - nx] > -999) y += level[c - nx] - sea, of++;
+        if (k + 1 < nz && level[c + nx] > -999) y += level[c + nx] - sea, of++;
+        if (of) y /= of;
+      }
+      told[o] = wet ? 15360 : 0; told[o + 1] = DataUtils.toHalfFloat(y); told[o + 2] = DataUtils.toHalfFloat(damp[c]); told[o + 3] = DataUtils.toHalfFloat(mark[c]);
+    }
+    this.map.needsUpdate = true;
+  }
   /** Before each frame: which patches are in sight, how fine, and where the crest of the open sea is. */
   show(eye: Vector3, sees: (x: number, y: number, z: number, r: number) => boolean, crest: number, plain: boolean) {
-    const { squares, bed: { x0, z0 }, px, pz, wet, rough } = this, size = PATCH * CELL;
+    const { squares, bed: { x0, z0 }, px, pz, wet, rough, fine } = this, size = PATCH * CELL;
     if (plain !== this.plain) { this.plain = plain; for (const m of this.meshes) { m.material = this.made[plain ? 1 : 0][m === this.wide ? 1 : 0]; m.receiveShadow = !plain; } }
     for (const s of squares) s.g.instanceCount = 0;
+    fine.fill(-1);
     for (let q = 0; q < pz; q++) for (let p = 0; p < px; p++) {
       if (!wet[q * px + p]) continue;
       const x = x0 + CELL / 2 + p * size, z = z0 + CELL / 2 + q * size;
       if (!sees(x + size / 2, 2, z + size / 2, 34)) continue;
       const d = Math.hypot(Math.max(0, Math.abs(eye.x - x - size / 2) - size / 2), Math.max(0, Math.abs(eye.z - z - size / 2) - size / 2), Math.max(0, eye.y - 12));
-      const n = FINE.findIndex(([step, far]) => d < far && (step >= (plain ? 2 : 1) || !!rough[q * px + p])), s = squares[n];
-      s.spot.setXYZW(s.g.instanceCount++, x, z, FINE[n][0], 0);
+      fine[q * px + p] = FINE.findIndex(([step, far]) => d < far && (step >= (plain ? 2 : 1) || !!rough[q * px + p]));
+    }
+    for (let q = 0; q < pz; q++) for (let p = 0; p < px; p++) {
+      const c = q * px + p, n = fine[c];
+      if (n < 0) continue;
+      // Only where the next one is coarser: the water is clear, and a skirt shows through it.
+      const s = squares[n], edges = (p > 0 && fine[c - 1] > n ? 1 : 0) + (p + 1 < px && fine[c + 1] > n ? 2 : 0) + (q > 0 && fine[c - px] > n ? 4 : 0) + (q + 1 < pz && fine[c + px] > n ? 8 : 0);
+      s.spot.setXYZW(s.g.instanceCount++, x0 + CELL / 2 + p * size, z0 + CELL / 2 + q * size, FINE[n][0], edges);
     }
     for (const [i, s] of squares.entries()) { this.meshes[i].visible = s.g.instanceCount > 0; if (s.g.instanceCount) { s.spot.clearUpdateRanges(); s.spot.addUpdateRange(0, s.g.instanceCount * 4); s.spot.needsUpdate = true; } }
     this.u.crest.value = crest;
@@ -263,6 +314,7 @@ export class Sea {
   dispose() {
     for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); }
     for (const m of this.made.flat()) m.dispose();
+    this.map.dispose();
     for (const v of Object.values(this.u)) (v.value as Partial<DataTexture>).dispose?.();
   }
 }

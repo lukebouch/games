@@ -25,7 +25,7 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
-import { ABOVE, BELOW, Sea, sea } from './sea.ts';
+import { ABOVE, BELOW, type Flow, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
@@ -588,11 +588,12 @@ void main() {
   /** What the water at that height is made of, for a game that draws its own there for a while, and whether everything is drawn the plain way just now. */
   waterAt(y: number) {
     const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
-    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, plain: this.appliedLevel === 'Low' || saving() };
+    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, plain: this.appliedLevel === 'Low' || saving() };
   }
-  /** Leaves out the water at that height and the open sea, or shows them again. */
-  hideWater(y: number, hidden: boolean) {
-    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
+  /** Leaves out the water at that height and the open sea, for a game that says where they are instead, or shows them again. */
+  moveWater(y: number, flow: Flow | null) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01), hidden = !!flow;
+    if (this.sea?.level === y) this.sea.flow(flow);
     // Whether each is drawn at all is for the quality to say.
     for (const m of [...plane?.meshes ?? [], ...this.extras]) if (plane?.meshes.includes(m as Mesh) || m.userData.openSea) m.layers.set(hidden ? 31 : 0);
   }

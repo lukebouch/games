@@ -6,6 +6,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import { groundAt } from '../../paintball/world.ts';
 import { KINDS } from '../gear.ts';
 import { find } from '../models.ts';
+import type { Flow } from '../../paintball/sea.ts';
 import type { Show } from '../parts.ts';
 import { PLACES } from '../places.ts';
 import { seaAt, type Tide } from '../sea/surface.ts';
@@ -16,7 +17,7 @@ import { Scout, shoreOf } from './scout.ts';
 import { Sea } from './sea.ts';
 import * as S from './sounds.ts';
 import { Lumps } from './spray.ts';
-import { DRY, forget, runOf, type Run } from './tide.ts';
+import { DRY, forget, runOf, sample, type Run } from './tide.ts';
 import { CELL } from './water.ts';
 import { BACK, EVERY, LASTS, LONG, STEPS, WAYS, wayOf } from './wave.ts';
 import { Wrack } from './wrack.ts';
@@ -27,6 +28,8 @@ const SPARE = 7, AHEAD = 3;
 const WAILS = [0.6, 10.5, 20.5, 30];
 /** Anyone who gets here later than this, in seconds, isn't told it is coming. */
 const NEWS = 25;
+/** Seconds it takes the ground to dry, and the last of it to, however late it was wet. */
+const DRIES = 50, AIRS = 18;
 /** Seconds after which there is no more danger. */
 const PAST = 90;
 const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
@@ -34,7 +37,8 @@ const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
 type On = {
   id: number; start: number; run: Run; from: number; sea: Sea; lumps: Lumps; look: Look; far: Look; frames: [Frame, Frame]; fars: [Frame, Frame]; n: number; none: Float32Array;
   scout: Scout; map: HTMLCanvasElement | null; gulls: Gulls; rnd(): number;
-  /** Ticks since it set off, as drawn, and how many wails have been sounded. */ t: number; wails: number; /** Whether each cell has been under water. */ been: Uint8Array;
+  /** Ticks since it set off, as drawn, and how many wails have been sounded. */ t: number; wails: number; /** Whether each cell has been under water, how damp it is from that, and how far up from the sea's level. */ been: Uint8Array; damp: Float32Array; mark: Float32Array;
+  /** Where the water is, for the field. */ flow: Flow;
 };
 type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen: boolean };
 
@@ -53,6 +57,9 @@ export const showWave: Show = stage => {
     on = {
       id: tide.id, start, run, from: tide.from, sea, lumps: new Lumps(), look: new Look(bed.nx, bed.nz), far: new Look(LONG, 1), frames: [frame(cells), frame(cells)], fars: [frame(LONG), frame(LONG)], n: -1, none: new Float32Array(LONG),
       scout: new Scout(w, tide.from, tide.size), map: null, gulls: new Gulls(shoreOf(bed, WAYS).filter(s => s.open >> tide.from & 1), way, rnd), rnd, t, wails: WAILS.filter(s => s < t * TICK - 1).length, been: new Uint8Array(cells),
+      // The bed of the sea is wet through when the sea leaves it.
+      damp: Float32Array.from(bed.still, d => d > 0 ? 1 : 0), mark: new Float32Array(cells),
+      flow: { map: sea.map, x: bed.x0, z: bed.z0, w: bed.nx * CELL, d: bed.nz * CELL, high: bed.sea, top: (x, z) => { const s = on && on.run.after(on.n); return s ? sample(bed, s, x, z)?.y ?? null : null; } },
     };
     left = null; washed = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
@@ -61,7 +68,7 @@ export const showWave: Show = stage => {
   function end() {
     if (!on) return;
     const w = stage.world();
-    if (w) { forget(w, on.id); field.hideWater(on.run.bed.sea, false); }
+    if (w) { forget(w, on.id); field.moveWater(on.run.bed.sea, null); }
     left?.move(0, null, () => true);
     on.sea.dispose(); on.lumps.dispose(); on = null; adrift.clear();
   }
@@ -79,9 +86,20 @@ export const showWave: Show = stage => {
       // The strip runs along x, whichever way the wave goes.
       turn(o, far);
       o.sea.take(f, far, s.level, o.look.breaks);
-      for (let c = 0; c < s.level.length; c++) if (s.level[c] !== DRY) o.been[c] = 1;
+      soak(o, s.level);
     }
     return true;
+  }
+  /** What it is over is wet, up to where it reached, and dries once it has gone. */
+  function soak(o: On, level: Float32Array) {
+    const { been, damp, mark, sea, run: { bed } } = o, last = Math.min(1, Math.max(0, (LASTS - o.n * EVERY * TICK) / AIRS));
+    let high = 0;
+    for (let c = 0; c < level.length; c++) {
+      if (level[c] !== DRY) { been[c] = 1; damp[c] = last; mark[c] = Math.max(mark[c], level[c] - bed.sea); }
+      else if (bed.still[c] <= 0 && damp[c] > 0) damp[c] = Math.min(last, Math.max(0, damp[c] - EVERY * TICK / DRIES));
+      if (damp[c] > 0 && mark[c] > high) high = mark[c];
+    }
+    sea.tell(level, damp, mark); o.flow.high = bed.sea + high + 0.4;
   }
   /** Speeds and leans along the strip, turned to the way the wave goes. */
   function turn(o: On, f: Frame) {
@@ -125,10 +143,10 @@ export const showWave: Show = stage => {
       if (!on) return;
       const to = on.t + dt / TICK;
       const t = on.t = Math.abs(due - on.t) > 30 ? due : to + (due - to) * Math.min(1, dt * 4), { bed } = on.run;
-      if (t * TICK > LASTS) { field.hideWater(bed.sea, false); for (const m of on.sea.meshes) m.visible = false; return; }
-      const step = Math.min(STEPS - 1, Math.floor(t / EVERY)), up = on.run.reach(step + 1, SPARE), ready = take(on, step);
+      if (t * TICK > LASTS) { field.moveWater(bed.sea, null); for (const m of on.sea.meshes) m.visible = false; return; }
+      const step = Math.min(STEPS - 1, Math.floor(t / EVERY)), up = on.run.reach(step + 1, SPARE), ready = take(on, step) && (field.lighting !== 'Ultra' || on.sea.ultra(field.waterAt(bed.sea).time));
       if (up && !on.map && on.scout.go(Infinity, AHEAD)) { on.map = flood(stage.world()!, on.scout); left = new Wrack(stage.world()!, on.scout, on.rnd); }
-      field.hideWater(bed.sea, ready);
+      field.moveWater(bed.sea, ready ? on.flow : null);
       const s = on.run.after(step), now = on.run.after(step + 1);
       let crest = 0;
       if (s) for (let i = 1; i < LONG; i++) if (s.open[i] > s.open[crest]) crest = i;

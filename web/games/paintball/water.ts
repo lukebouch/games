@@ -1,5 +1,5 @@
 import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
-import { lightAt } from './bake.ts';
+import { isSea, lightAt, seaLevel } from './bake.ts';
 import { groundAt, type Water, type World } from './world.ts';
 
 // Height in metres, horizontal wave vector and angular frequency. The path tracer takes a still at t = 0.
@@ -87,7 +87,7 @@ export function waterPatches(w: World, step = 48) {
 /** One-metre grid for play, with shared vertices along the joins between strips. */
 function planePatches(w: World, strips: Water[], step: number): BufferGeometry[] {
   const pos: number[] = [], idx: number[] = [], light: number[] = [], channel: number[] = [], depth: number[] = [], count: number[] = [];
-  const cells = new Set<number>(), at = new Map<number, number>(), l = [0, 0, 0, 0];
+  const cells = new Set<number>(), at = new Map<number, number>(), l = [0, 0, 0, 0], sea = isSea(seaLevel(w), strips[0]);
   // Cache water lighting on a 2 m grid (smooth ambient + lamps over water), cutting water raycasts 4x.
   const lightCache = new Map<number, [number, number, number, number]>();
   const v = [0, 0, 0, 0];
@@ -138,7 +138,8 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
     light[o] *= inv2N; light[o + 1] *= inv2N; light[o + 2] *= inv2N; light[o + 3] *= invN;
     channel[o] *= invN; channel[o + 1] *= invN; channel[o + 2] *= invN;
     const open = Math.min(1, depth[i] / (4 * 0.7));
-    shallows[i] = 1 - open;
+    // Below nothing in the sea, by how deep it is: depth is (1 - shallows) * 0.7.
+    shallows[i] = sea ? 1 - depth[i] / (4 * 0.7) : 1 - open;
     channel[o + 3] = n < 4 ? 0 : open * (1 - 0.48 * channel[o + 2]);
   }
   const lists = new Map<number, number[]>();

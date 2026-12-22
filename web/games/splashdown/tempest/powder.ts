@@ -79,7 +79,7 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         vec3 up = stuff(p + sun.xyz * (2.2 + f.y * .13));
         float light = exp(-2.4 * up.x) * (.4 + .6 * s.z);
         float folds = clamp((s.y - .34) * 2.1, 0., 1.);
-        vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.45 + .55 * folds) + folds * .22, 0., 1.)) * (.62 + .38 * smoothstep(0., .6, s.z));
+        vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.45 + .55 * folds) + folds * .22, 0., 1.)) * (.7 + .3 * smoothstep(0., .6, s.z));
         col = mix(col, air.xyz, clamp((t - haze.x) / haze.y, 0., 1.) * haze.z);
         float hides = 1. - exp(-s.x * .62 * pace);
         sum += col * (hides * left);
@@ -179,7 +179,7 @@ export class Powder implements Veil {
     n.clock.value.set(this.time / ROUND % 1, this.time * 0.9 % 4096, ROUND, 0);
     n.sun.value.set(sun.value.x, Math.max(0.35, sun.value.y), sun.value.z, 0);
     n.lit.value.set((cream.value.r + dim * 0.95) / 2, (cream.value.g + dim * 0.97) / 2, (cream.value.b + dim) / 2, 0);
-    n.shade.value.set(shade.value.r * 0.5, shade.value.g * 0.6, shade.value.b * 0.78, 0);
+    n.shade.value.set(shade.value.r * 0.6, shade.value.g * 0.69, shade.value.b * 0.85, 0);
     n.air.value.set(air.value.r, air.value.g, air.value.b, 0);
     n.haze.value.set(near, Math.max(60, far - near) * 1.4, 0.7, 0);
   }

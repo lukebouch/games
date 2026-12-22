@@ -14,6 +14,7 @@ import { DAYS } from '../skies/days.ts';
 import { want } from '../sound/moments.ts';
 import { moo } from '../wildlife/sounds.ts';
 import { Funnel, grown } from './funnel.ts';
+import { gloom } from './gloom.ts';
 import { halt } from './halts.ts';
 import { Litter } from './litter.ts';
 import { Puffs } from './puffs.ts';
@@ -29,6 +30,8 @@ const SPRAY = new Color('#cfdde4'), EARTH = new Color('#7a6248');
 const TOLD = 2.5, NEWS = 30;
 /** Seconds after it touches that it finds a cow. */
 const COW = 7;
+/** How far from its middle its cloud darkens the day as much as it does, and how much further that takes to wear off, in metres. */
+const SHADES = 80, FADES = 240;
 /** How far off it is heard as well as can be, and how far off it is felt, by the music, in metres. */
 const HEARD = 42, FEARED = 135;
 
@@ -48,6 +51,7 @@ export const showTwister: Show = stage => {
   /** It has blown over. What it did to the grass stays until the match is done with. */
   function end(w: World | null, all = true) {
     if (funnel) funnel.on = false;
+    gloom.value = 0;
     litter?.dispose(); litter = null; puffs?.dispose(); puffs = null; s = -1; fear = 0;
     if (w) w.gale = undefined;
     if (all) { track?.dispose(); track = null; id = 0; }
@@ -104,17 +108,19 @@ export const showTwister: Show = stage => {
       const [n, start] = v.twister, me = stage.me(), t = Math.max(0, me?.gale ? me.gale.t - 1 + part : tick + part - start);
       if (n !== id) begin(w, n, t);
       s = t * TICK;
-      if (s > LASTS) { funnel.on = false; if (puffs) puffs.mesh.visible = false; return; }
+      if (s > LASTS) { funnel.on = false; gloom.value = 0; if (puffs) puffs.mesh.visible = false; return; }
       const tw = twisterOf(w, id);
       tw.at(t, foot);
       dust(w, dt); flicker();
+      const eye = field.cam.position;
+      gloom.value = grown(s) * Math.min(1, Math.max(0, 1 - (Math.hypot(foot.x + foot.lx - eye.x, foot.z + foot.lz - eye.z) - SHADES) / FADES));
       const fog = field.stage.fog as unknown as { near: number; far: number }, calm = still() ? 0.3 : saving() ? 0.5 : 1;
       funnel.show(s, foot, skirt, foot.force * Math.min(1, foot.wide), flash, fog.near, fog.far);
       if (field.veils) { if (puffs) puffs.mesh.visible = false; } else {
         if (!puffs) field.stage.add((puffs = new Puffs()).mesh);
         puffs.mesh.visible = true; puffs.funnel(s, foot, grown(s), skirt, (x, y, z, r) => field.inView(x, y, z, r));
       }
-      litter?.draw(Math.min(dt, 0.1), s, foot, field.cam.position, w, s - TOUCHES - COW, calm, (x, y, z, r) => field.inView(x, y, z, r));
+      litter?.draw(Math.min(dt, 0.1), s, foot, eye, w, s - TOUCHES - COW, calm, (x, y, z, r) => field.inView(x, y, z, r));
       track?.go(w, tw, t);
       if (v.phase !== 'play') return;
       if (told === 0 && s > TOLD) { told = 1; tell(S.gathers, side(foot.x - field.cam.position.x, foot.z - field.cam.position.z) * 0.6, 0.85); news(`The cloud over ${nearest(foot.x + foot.lx, foot.z + foot.lz)} has started to turn. If a twister comes your way, get indoors or get off to one side.`, true); }

@@ -9,6 +9,7 @@ import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { PIECE } from '../sounds.ts';
 import type { World } from '../../paintball/world.ts';
+import { gloom } from '../tempest/gloom.ts';
 import { DAYS } from './days.ts';
 import { Falling, Shelter, type Kind } from './falling.ts';
 import { Bow } from './bow.ts';
@@ -93,6 +94,11 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
         // It lights the island from where the sun is, so everything throws a shadow for a moment.
         s.weather.y = Math.max(s.weather.y, lerp(s.weather.y, 1.5, f)); s.weather.z += 0.8 * f;
         for (const k of ['high', 'air', 'cream', 'shade'] as const) s[k].lerp(LIT, 0.42 * f);
+      }
+      if (gloom.value > 0) {
+        const g = gloom.value;
+        s.weather.y *= 1 - 0.55 * g; s.weather.z *= 1 - 0.28 * g;
+        for (const k of ['high', 'air'] as const) s[k].lerp(s.shade, 0.36 * g);
       }
       if (v.phase === 'play') soaked = Math.min(1, soaked + rain * dt / WASH);
       field.skies(s, soaked);

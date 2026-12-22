@@ -1,5 +1,5 @@
 // Where the island's rides go and when, worked out once from the marks in its world. The server and browsers both do it and must agree to the last digit, so there is nothing here but + - * / and square roots.
-import { cast, waterAt, type Mark, type World } from '../../paintball/world.ts';
+import { cast, waterAt, type Mark, type Post, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 
 export type Point = { x: number; y: number; z: number };
@@ -236,6 +236,8 @@ export function ridesOf(w: World): Rides {
   }
   return r;
 }
+/** The cable cars' pylons, for robots to go round, from a little way into the ground up. */
+export const pylonsOf = (w: World): Post[] => ridesOf(w).cables.flatMap(c => c.pylons.map(p => ({ x: p.x, z: p.z, r: MAST, y0: p.foot - 1, y1: p.y + CAR.rope })));
 /** The highest cable within `r` metres of a spot, for whatever flies to keep over, as none of them is in the world: -Infinity if there is none. */
 export function strungOver(w: World, x: number, z: number, r: number): number {
   const all = ridesOf(w); let top = -Infinity;

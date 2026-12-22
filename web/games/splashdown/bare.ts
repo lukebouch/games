@@ -2,6 +2,7 @@
 import type { World } from '../paintball/world.ts';
 import type { Splashdown } from './match.ts';
 import type { Part } from './parts.ts';
+import { pylonsOf } from './rides/lines.ts';
 import { Field, furnish } from './toys/toy.ts';
 
 /** What each of those parts has that no other does: the toys, the animals and the great wave. */
@@ -10,6 +11,7 @@ const CHANCE = ['toys', 'herds', 'send'] as const;
 export function bare<M extends Splashdown>(m: M, keep?: typeof CHANCE[number]): M {
   const parts = m.parts as Part[];
   parts.splice(0, parts.length, ...parts.filter(p => !CHANCE.some(k => k !== keep && k in p)));
-  if (keep !== 'toys') furnish((m as unknown as { land: World }).land, new Field());
+  const { land } = m as unknown as { land: World };
+  if (keep !== 'toys') { furnish(land, new Field()); m.world.posts = land.posts = pylonsOf(land); }
   return m;
 }

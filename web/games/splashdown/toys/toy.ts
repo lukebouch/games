@@ -3,7 +3,7 @@
 import { fits } from '../../paintball/physics.ts';
 import type { Player } from '../../paintball/match.ts';
 import type { Sound } from '../../paintball/sounds.ts';
-import type { World } from '../../paintball/world.ts';
+import type { Post, World } from '../../paintball/world.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Host, Spot } from '../parts.ts';
@@ -232,6 +232,9 @@ export function keepOut(w: World, b: Jumper): void {
     else if (fits(w, b.x, b.y, b.z + nz * far)) b.z += nz * far;
   }
 }
+
+/** Whatever of them robots have to go round, as they stand when the match starts. */
+export const postsOf = (all: readonly Toy[]): Post[] => all.flatMap(t => t.rounds.map(([x, z, r, tall]) => ({ x, z, r, y0: t.y, y1: t.y + tall })));
 
 // ---- Telling browsers
 

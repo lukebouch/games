@@ -857,7 +857,7 @@ export class Robot {
   /** About the field, towards what was heard, or to the hill. */
   private roam(p: Player, f: Feet): K.Control {
     const b = p.body;
-    if (this.shake > 0) { this.shake--; this.still = 0; return { ...K.IDLE, b: this.shake % 40 > 30 ? K.JUMP : 0, side: this.side, fwd: 1 }; }
+    if (this.shake > 0) { this.shake--; this.still = 0; return { ...K.IDLE, b: this.shake > 30 ? K.JUMP : 0, side: this.side, fwd: 1 }; }
     if (f.lost) { f.lost = false; this.push(f); }
     // Leading a raid, they wait for those going with them to catch up.
     if (this.lag(p)) { if (f.ways.length) f.stop(); this.still = 0; return this.stand(p); }
@@ -883,7 +883,7 @@ export class Robot {
     if (f.ways.length && ++this.still > G.ticks(2.5)) {
       const went = Math.hypot(b.x - this.was.x, b.y - this.was.y, b.z - this.was.z);
       this.was = { ...b }; this.still = 0;
-      if (went < 0.8) this.push(f);
+      if (went < 0.8) this.push(f, true);
     }
     return f.ways.length ? f.control(b, this.hand.yaw) : K.IDLE;
   }
@@ -1131,7 +1131,8 @@ export class Robot {
     this.loiter = Math.hypot(q.vx, q.vz) < 1 && Math.hypot(n.x[to] - b.x, n.z[to] - b.z) < 3 ? G.ticks(this.r(0.3, 1.2)) : 0;
     return to;
   }
-  private push(f: Feet) { f.stop(); this.rumour = null; this.loiter = 0; this.shake = 30; this.side = this.r(-1, 1); this.glanceYaw = this.hand.yaw + this.r(-Math.PI, Math.PI); }
+  /** Off in any direction for a moment. `wedged` is in something they may have to jump out of, too. */
+  private push(f: Feet, wedged = false) { f.stop(); this.rumour = null; this.loiter = 0; this.shake = wedged ? 38 : 30; this.side = this.r(-1, 1); this.glanceYaw = this.hand.yaw + this.r(-Math.PI, Math.PI); }
   /** Along the way ahead, or null when not going anywhere. */
   private heading(p: Player, f: Feet): number | null {
     const b = p.body;

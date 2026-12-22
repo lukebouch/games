@@ -19,10 +19,12 @@ import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
+import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
+import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
@@ -60,6 +62,9 @@ type Aim = { to: Spot; /** Ticks aloft at which they leave the plane. */ at: num
 /** The same settings in Paintball's words, whatever the host changes on the way. */
 const translated = (ctx: ServerContext<R.Settings>): ServerContext<G.Settings> => Object.create(ctx, { settings: { get: () => R.asPaintball(ctx.settings) } });
 
+/** A world that is this match's alone, for what stands about in it only this time. */
+const ownOf = (w: World): World => (w.under ? w : { ...w, under: w });
+
 export class Splashdown extends PaintballMatch {
   readonly flight: Flight;
   /** What is different today: one of DAYS. */
@@ -92,7 +97,7 @@ export class Splashdown extends PaintballMatch {
 
   /** Visitors only come to the island itself. */
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : []) {
-    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: withTown(fieldFor(field, G.ELIMINATION), town), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
+    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: ownOf(withTown(fieldFor(field, G.ELIMINATION), town)), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.land = { ...this.world };
     this.flight = flightOver(field.w, field.d, rnd);
     this.long = ticksOf(this.flight);
@@ -104,6 +109,7 @@ export class Splashdown extends PaintballMatch {
     if (sky.wind) this.flight.wind = sky.wind;
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
+    this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
     this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);

@@ -16,14 +16,16 @@ import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
 import * as P from '../paintball/physics.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK, seatsFor } from '../../shared/protocol.ts';
+import { Walker, guideOf, nodeAt } from '../paintball/nav.ts';
+import { groundAt, type World } from '../paintball/world.ts';
 import { bare } from './bare.ts';
 
 const seeded = (n: number) => () => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
-function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5) {
+function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5, /** With everything the dice put there. */ whole = false) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const ctx = { settings: { ...R.defaults(), twist: NONE, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
   let r = seed * 7919 + 1;
-  const m = bare(new Splashdown(ctx, () => { r = (r + 0x6d2b79f5) | 0; return seeded(r)(); })), seq = new Map<number, number>();
+  const match = new Splashdown(ctx, () => { r = (r + 0x6d2b79f5) | 0; return seeded(r)(); }), m = whole ? match : bare(match), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => { for (let i = 0; i < seconds / TICK; i++) { press(id, k); m.tick(); } };
   return { m, go, press, me: m.find(1)!, body: m.find(1)!.body as Jumper };
@@ -195,6 +197,33 @@ test('most finds are something other than a gun, and every kind turns up', () =>
   const dealt = deal(20_000, seeded(3)).filter(Boolean).map(n => KINDS[n - 1]), guns = dealt.filter(k => GUN_OF[k] !== undefined).length / dealt.length;
   assert.ok(guns > 0.3 && guns < 0.5, `${guns}`);
   assert.deepEqual(KINDS.filter(k => !dealt.includes(k)), ['pistol', 'key'], 'pistols only lie where they were left, and keys are hidden one by one');
+});
+test('robots find their way round the cable cars\' pylons and every toy with something solid to it', { timeout: 120_000 }, () => {
+  const { m } = setup({ fill: 3 }, 1, 5, true), w = m.world, land = (m as unknown as { land: World }).land, posts = w.posts!;
+  while (!guideOf(w, 50));
+  const { nav, good } = guideOf(w, 0)!, stuck: unknown[] = [];
+  assert.ok(posts.length > 20);
+  let tried = 0;
+  for (const q of posts) for (const a of [0, Math.PI / 2]) {
+    const y = groundAt(w, q.x, q.z), ends = [a, a + Math.PI].map(t => nodeAt(nav, q.x + Math.sin(t) * 3, y, q.z + Math.cos(t) * 3, 0.6, good));
+    if (ends.some(n => n < 0 || Math.abs(nav.y[n] - y) > 1.2)) continue;
+    const [from, to] = ends, b = P.newBody(nav.x[from], nav.y[from] + 0.01, nav.z[from]) as Jumper, feet = new Walker(nav), gun = P.newWeapon(G.PISTOL);
+    // Only those with a short way round: over a wall or a cliff is another matter.
+    if (!feet.goTo(b, to) || feet.ways.reduce((l, t, i) => l + Math.hypot(t.x - (feet.ways[i - 1] ?? b).x, t.z - (feet.ways[i - 1] ?? b).z), 0) > 12) continue;
+    tried++;
+    for (let i = 0; i < 6 / TICK && !feet.arrived; i++) step(land, b, gun, feet.control(b), false, i, false);
+    if (!feet.arrived) stuck.push([q, a, b.x, b.y, b.z]);
+  }
+  assert.ok(tried > 20, `${tried} to walk round`); assert.deepEqual(stuck, []);
+});
+test('robots wedged between the ore train and the rail beside it jump out', { timeout: 120_000 }, () => {
+  const { m, go } = setup({ fill: 3 });
+  while (!guideOf(m.world, 50));
+  go(G.COUNTDOWN + 0.1);
+  const bots = m.players.filter(p => isRobot(p.id)).slice(0, 6), at = { x: -10.4, y: 17.51, z: 137 }, out = new Set<number>();
+  for (const [i, p] of bots.entries()) { const b = p.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, at, { z: at.z + i / 2, vx: 0, vy: 0, vz: 0 }); assert.ok(P.fits(m.world, b.x, b.y, b.z)); }
+  for (let s = 0; s < 60 && out.size < bots.length; s++) { go(1); for (const p of bots) if (!p.alive || Math.abs(p.body.x - at.x) > 1.5) out.add(p.id); }
+  assert.deepEqual(bots.filter(p => !out.has(p.id)).map(({ body: { x, y, z } }) => [x, y, z]), []);
 });
 test('robots land all over, find better guns and play it out to a result', { timeout: 120_000 }, () => {
   const { m, go } = setup({ minutes: 6 }, 1, 9);

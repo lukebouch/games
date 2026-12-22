@@ -1568,11 +1568,18 @@ const overs = new WeakMap<World, Guide>();
 function over(w: World, g: Guide): Guide {
   const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice();
   const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
+  const close = (q: number) => { shut[q] = off[q] = 1; good[q] = 0; };
   for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
   for (const id of seen) {
     const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));
     for (let k = Math.max(0, Math.ceil((b[o + 2] - R - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((b[o] - R - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
-      if (shut[q] || overlaps(w, n.x[q] - R, n.y[q], n.z[q] - R, n.x[q] + R, n.y[q] + G.TALL, n.z[q] + R)) { shut[q] = off[q] = 1; good[q] = 0; }
+      if (shut[q] || overlaps(w, n.x[q] - R, n.y[q], n.z[q] - R, n.x[q] + R, n.y[q] + G.TALL, n.z[q] + R)) close(q);
+    }
+  }
+  for (const p of w.posts ?? []) {
+    const r = p.r + R, i1 = Math.min(n.nx - 1, Math.floor((p.x + r - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((p.z + r - oz) / n.cell));
+    for (let k = Math.max(0, Math.ceil((p.z - r - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((p.x - r - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+      if (Math.hypot(n.x[q] - p.x, n.z[q] - p.z) < r && n.y[q] < p.y1 && n.y[q] + G.TALL > p.y0) close(q);
     }
   }
   return { ...g, nav: { ...n, world: w, off, of: n, shut }, good };

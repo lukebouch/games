@@ -87,7 +87,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
 
   // ---- Having one
   /** Whether they have their hands free: on their feet, or swimming. */
-  const free = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !whirling(b); };
+  const free = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !b.perch && !whirling(b); };
   /** What they hold is left lying at their feet, or in the water there. */
   function drop(p: Player) {
     const had = held.get(p.id), b = p.body;

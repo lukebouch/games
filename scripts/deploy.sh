@@ -51,7 +51,7 @@ main() {
   trap ended EXIT
   trap 'exit 143' TERM INT HUP
   tell building
-  git merge-base --is-ancestor HEAD FETCH_HEAD || stop "local main has commits that aren't pushed."
+  git merge-base --is-ancestor HEAD "$commit" || stop "local main has commits that aren't pushed."
 
   # Left stashed: putting them back could conflict. This script stays, or it could stash itself.
   local paths=(. ':(exclude)scripts/deploy.sh') dirty
@@ -62,7 +62,7 @@ main() {
     echo "$dirty"
     [ -z "$(git status --porcelain -- "${paths[@]}")" ] || stop "there are still uncommitted changes after stashing."
   fi
-  git merge --ff-only FETCH_HEAD || stop "couldn't update main."
+  git merge --ff-only "$commit" || stop "couldn't update main."
 
   # Kept under a tag, so there is something to go back to.
   old=$(docker compose ps -q game) || stop "can't reach Docker."
@@ -111,9 +111,10 @@ main() {
   fi
 
   # For anything that needs to know what's live, such as an automatic deploy.
-  git rev-parse HEAD >"$common/deployed"
+  # The commit it built, not HEAD, which a pull can move while this runs.
+  echo "$commit" >"$common/deployed"
   tell live
-  echo "Live: $(git log -1 --format='%h %s')"
+  echo "Live: $(git log -1 --format='%h %s' "$commit")"
   curl -fsS -o /dev/null --retry 3 --retry-all-errors --max-time 10 https://games.lukebouch.com/ ||
     echo "Warning: the container is healthy, but https://games.lukebouch.com isn't answering." >&2
   exit 0

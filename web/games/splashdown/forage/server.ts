@@ -4,7 +4,7 @@ import type { Player } from '../../paintball/match.ts';
 import { ticks } from '../../paintball/rules.ts';
 import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
 import { HULL, REACH as BY, standsOf } from '../parklife/stand.ts';
-import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import type { Season } from '../skies/days.ts';
 import { whirling } from '../tempest/whirled.ts';
 import type { Herds } from '../wildlife/herds.ts';
@@ -66,7 +66,7 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. Boats, chests and the like have been asked already, and nothing grows by those. */
   function meant(p: Player): Grown | null {
     const g = reach(p);
-    return g && h.reached(p).some(o => o !== g && off(p, o) < off(p, g)) ? null : g;
+    return g && h.reached(p).some(o => o !== g && plainly(p, o) < plainly(p, g)) ? null : g;
   }
   function eats(p: Player, g: Grown) {
     if (!pick(g.n)) return;

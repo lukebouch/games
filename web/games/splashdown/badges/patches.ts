@@ -23,6 +23,7 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   berry: { cloth: '#cfe3a1', ink: { g: '#3f8f3a', r: '#b0305c', w: '#fff' }, rows: ['...gg...', '..gggg..', '...g....', '.rr..rr.', 'rwrrrwrr', 'rrrrrrrr', '.rr..rr.', '........'] },
   shoe: { cloth: '#b9d8e8', ink: { s: '#5b6470', w: '#fff', y: '#ffcf3f' }, rows: ['.ss..ss.', '.sw..ws.', 'ss....ss', 'sw....ws', 'ss....ss', '.sw..ws.', '.ssssss.', '..ssss..'] },
   balloon: { cloth: '#9fd4ea', ink: { r: '#e2413a', y: '#ffc93c', k: '#5f3b22', b: '#b98548' }, rows: ['..ryyr..', '.rryyrr.', '.rryyrr.', '.rryyrr.', '..ryyr..', '...kk...', '..k..k..', '..bbbb..'] },
+  note: { cloth: '#f2a65a', ink: { k: '#20283a', w: '#fff' }, rows: ['...kkkk.', '...kkkk.', '...k..k.', '...k..k.', '...k..k.', '.kkk.kkk', '.kwk.kwk', '.kkk.kkk'] },
   spade: { cloth: '#ecd6a0', ink: { b: '#8a5228', s: '#5f7484', r: '#d0382c' }, rows: ['.bbb....', '..b.....', '..b.r..r', '..b..rr.', '.sss.rr.', '.sssr..r', '.sss....', '..s.....'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */

@@ -72,7 +72,7 @@ export const showHunt: Show = s => {
   }
   /** Seconds since a hole was last dug in, or since what is in it began to come up. */
   const since = (h: Hole) => (tick - h.at) * TICK;
-  const free = () => { const m = s.me(); return m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride && !m.mount && !m.glide && !m.tumble && !m.snow && !whirling(m) ? m : null; };
+  const free = () => { const m = s.me(); return m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride && !m.mount && !m.glide && !m.tumble && !m.snow && !m.perch && !whirling(m) ? m : null; };
 
   // ---- What the server says
   function readClues(l: readonly number[], w: World, first: boolean) {

@@ -25,7 +25,7 @@ const someone = (id: number, x = 0, z = 20) => ({ id, team: -1, alive: true, awa
 /** A match with nothing in it but these toys and people. `luck` is what every roll comes to, or a seed's worth of them. */
 function yard(stand: { k: Kind; x?: number; z?: number; is?: number }[], { people = [someone(1)], luck = dice(3), world = flat() }: { people?: Player[]; luck?: () => number; world?: World } = {}) {
   const laid: { kind: Find; at: readonly [number, number, number] }[] = [], disarmed: number[] = [], h = {
-    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, disarm: (p: Player): { kind: Find; n: number } | null => { disarmed.push(p.id); return { kind: 'rifle', n: 9 }; }, drown() {},
+    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, did() {}, disarm: (p: Player): { kind: Find; n: number } | null => { disarmed.push(p.id); return { kind: 'rifle', n: 9 }; }, drown() {},
     lay(k: Find, at: readonly [number, number, number]) { laid.push({ kind: k, at }); return laid.length; },
   };
   const part = toys(h as unknown as Host, KINDS, stand.map(({ k, x = 0, z = 0, is = 0 }, i) => newToy(i, k, { x, y: 0, z }, 0, is)));

@@ -143,7 +143,8 @@ test('one press of G beside one and it comes along, one at a time, and the first
   assert.equal(a.by, 1); assert.equal(a.act[0] as number, GLAD); assert.equal(s.view().with[a.n], 1); assert.equal(s.view().met[a.n], 1);
   s.go(4); assert.notEqual(a.act[0], GLAD);
   s.place(1, 14, 1.4); s.go(0.3); s.tap(); assert.equal(b.by, 1); assert.equal(a.by, 0); assert.ok(a.act[0] === WAY || a.act[0] === AWAY);
-  s.place(1, 0, 40); s.go(60); assert.equal(a.act[0], WAIT, 'home again'); assert.ok(Math.hypot(a.pal.x - a.home.x, a.pal.z - a.home.z) < 0.01);
+  // Not while they look that way, and then as soon as their backs are turned.
+  s.place(1, 0, 40); s.go(30); assert.equal(a.act[0], AWAY); s.place(1, 0, -30); s.go(3); assert.equal(a.act[0], WAIT, 'home again'); assert.ok(Math.hypot(a.pal.x - a.home.x, a.pal.z - a.home.z) < 0.01);
 });
 test('every one that waits comes down from where it waits and goes along, whatever its scene is made of', () => {
   const w = island(), s = setup(KINDS.map((_, i) => i), 1, w, true);
@@ -166,7 +167,7 @@ test('when they are out it sits by where that was, goes with whoever is kind to 
   const { x, z } = s.body(); s.part.out!(s.m.find(1) as Player); s.m.find(1)!.alive = false;
   assert.equal(a.by, 0); assert.equal(a.act[0], STAY); s.go(3); assert.ok(Math.hypot(a.pal.x - x, a.pal.z - z) < 1.6);
   s.place(2, a.pal.x - FARM[0] + 1, a.pal.z - FARM[1]); s.go(0.3); s.tap(2); assert.equal(a.by, 2);
-  s.part.out!(s.m.find(2) as Player); s.m.find(2)!.alive = false; s.go(110); assert.equal(a.act[0], WAIT);
+  s.part.out!(s.m.find(2) as Player); s.m.find(2)!.alive = false; s.place(3, 36, -30); s.go(110); assert.equal(a.act[0], WAIT);
 });
 test('one that has lost them turns up again by itself, from somewhere nobody was looking', () => {
   // A row of sheds to come out from behind.

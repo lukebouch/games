@@ -44,7 +44,7 @@ type One = {
 export const showPals: Show = s => {
   const { field, myId, say, burst } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
   boxes.mesh.receiveShadow = true; field.adopt(boxes); field.adopt(shades);
-  let v: View | null = null, all: One[] = [], movers: Pal[] = [], posts: Post[] = [], who: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, offered = 0, world: World | null = null, looked = 0;
+  let v: View | null = null, all: One[] = [], movers: Pal[] = [], posts: Post[] = [], who: readonly number[] | null = null, tick = 0, time = 0, since = 0, turn = 0, offered = 0, pats = 0, world: World | null = null, looked = 0;
   const eye = { x: 0, y: 0, z: 0 }, off = (x: number, y: number, z: number) => Math.hypot(x - eye.x, y - eye.y, z - eye.z);
 
   function meet(told: NonNullable<View['pals']>) {
@@ -108,7 +108,7 @@ export const showPals: Show = s => {
     if (what === POINT) voice(o, S.growl, 0.6, 0);
     else if (what === BUTT) voice(o, S.snort, 0.7);
     else if (what === STAY) o.chat = 2.5;
-    else if (what === GLAD) { cheers(o); if (was === WAIT || was === STAY) { if (kind === RACCOON && !o.done) voice(o, S.clang, 1); if (kind === PIGLET && !o.done) voice(o, S.gate, 0.9); if (kind === CRAB) voice(o, S.chink, 1); } }
+    else if (what === GLAD) { cheers(o); if (o.by === myId && was === HEEL) pats++; if (was === WAIT || was === STAY) { if (kind === RACCOON && !o.done) voice(o, S.clang, 1); if (kind === PIGLET && !o.done) voice(o, S.gate, 0.9); if (kind === CRAB) voice(o, S.chink, 1); } }
   }
 
   // ---- Where each looks, and what it is about while it waits
@@ -243,7 +243,8 @@ export const showPals: Show = s => {
       const o = all[Math.abs(offered) - 1];
       if (!o || !s.me()) { looked = 0; return null; }
       if (offered > 0) return `${press()} to ${kindOf(o.look).kind}`;
-      // Only while they stand and look at it.
+      // Only while they stand and look at it, and until they know.
+      if (pats > 1) return null;
       const m = s.me()!, a = Math.abs(angle(Math.atan2(m.x - o.pal.x, m.z - o.pal.z) - s.yaw()));
       looked = a < 0.7 ? looked + 1 : 0;
       return looked > 30 ? `${press()} to ${o.pal.kind.pat} ${nameOf(o.look)}` : null;

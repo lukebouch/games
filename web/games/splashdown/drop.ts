@@ -14,7 +14,9 @@ import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
 import { swim } from './sea/swim.ts';
+import { mounted } from './steeds/step.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
+import { digest, fed } from './forage/step.ts';
 import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
 import type { Jumper, Way } from './jumper.ts';
@@ -32,7 +34,7 @@ const BARE = 1.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
 const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k])));
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
-const WAYS: readonly Way[] = [swept, drive, ridden, swim, gadgets];
+const WAYS: readonly Way[] = [mounted, swept, drive, ridden, swim, gadgets];
 
 /** Whoever is still in goes out this far before the far shore, in metres, as they need a moment to get to the back. */
 const LAST = 150;
@@ -68,11 +70,11 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m); if (w.floors) grip(w, b);
-  onward(b);
+  onward(b); digest(w, b, k);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
     // With a tide, the sea isn't where it was.
-    const ball = afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops);
+    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops), ball = b.ate ? fed(w, b, k, go) : go(k);
     if (b.tide) b.wade ||= wading(w, b);
     keepOut(w, b);
     return ball;

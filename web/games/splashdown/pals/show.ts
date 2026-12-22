@@ -15,6 +15,7 @@ import { drawnFleet } from '../fleet/show.ts';
 import { glimpse } from '../guide/glimpse.ts';
 import { standsOf } from '../parklife/stand.ts';
 import type { Show, Spot } from '../parts.ts';
+import { drawnTrain } from '../railway/show.ts';
 import type { View } from '../protocol.ts';
 import { strew, strewn } from '../toys/toy.ts';
 import { DOES, ODD, PAGE, bundle } from './pages.ts';
@@ -25,6 +26,7 @@ import type { About } from './moves.ts';
 import { ROOM, TALL, postsAt, scene, seatIn } from './scenes.ts';
 import { rideIn } from './seats.ts';
 import * as S from './sounds.ts';
+import { carNo, placeIn } from './train.ts';
 import { BUTT, EACH, GLAD, HEEL, POINT, RIDE, STAY, WAIT, type Act } from './told.ts';
 
 /** The most boxes there are for them all, and shadows under them. */
@@ -213,7 +215,7 @@ export const showPals: Show = s => {
           if (what === WAIT) { if (pal.act !== o.act) { put(pal, o.home.x, o.home.y, o.home.z, o.home.yaw); pal.damp = 0; } waits(o, dt, by); }
           else {
             const ship = what === RIDE ? drawnFleet.all[o.act[2]] : undefined, foe = what === BUTT ? at(o.act[2]) ?? null : null;
-            go(w, pal, o.act, o.wet, person || o.by ? lead : null, dt, tick - (mine ? 0 : LATE), movers, ship ? rideIn(ship, CRAFT.indexOf(ship.kind), o.act[3]) : null, foe, near_ < 60 ? fireBy(w, lead) : null, tide);
+            go(w, pal, o.act, o.wet, person || o.by ? lead : null, dt, tick - (mine ? 0 : LATE), movers, ship ? rideIn(ship, CRAFT.indexOf(ship.kind), o.act[3]) : what === RIDE ? placeIn(drawnTrain.cars[carNo(o.act[2])], carNo(o.act[2]), o.act[3]) : null, foe, near_ < 60 ? fireBy(w, lead) : null, tide);
             // Everybody dances with whoever has won, or plays something, and a duck is never happier than when its person is soaked.
             o.sings = plays(o.by); if ((over || o.sings || o.kind === DUCK && wetness(o.by) > 25) && what === HEEL && pal.doing !== GOING && !pal.leap) { if (pal.doing !== GLADLY) pal.since = 0; pal.doing = GLADLY; pal.since = pal.since % 1.6 + dt; }
           }

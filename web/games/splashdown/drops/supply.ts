@@ -7,6 +7,7 @@ import * as P from '../../paintball/physics.ts';
 import { cast, type World } from '../../paintball/world.ts';
 import type { Kind } from '../gear.ts';
 import { CLEARINGS } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 
 /** `p` is where it lands, `at` the tick it set off, and `done` is there once its golden gun is gone. */
 export type Crate = { id: number; p: [x: number, y: number, z: number]; at: number; done?: 1 };
@@ -27,8 +28,8 @@ export const layout = ([x, y, z]: Crate['p']) => [[1, 0], [0, 1], [-1, 0], [0, -
 /** A golden gun, a smock, paint, and something rare. */
 export const contents = (rnd: () => number): Kind[] => [pick(['goldRifle', 'goldSniper', 'goldMachine'], rnd), 'smock', 'paint', pick(['rpg', 'wings', 'boots', 'radar', 'sentry', 'blunderbuss', 'bouncer', 'bubbles', 'slingshot', 'tent', 'sprinkler', 'bush'], rnd)];
 
-/** Whether there is room there under open sky, level enough for what is in one to lie round it. Whatever is built on the island later may be in the way of one of CLEARINGS. */
-export const isClear = (w: World, p: Crate['p']) => [p, ...layout(p)].every(([x, y, z]) => {
+/** Whether there is room there under open sky, off the railway, level enough for what is in one to lie round it. Whatever is built on the island later may be in the way of one of CLEARINGS. */
+export const isClear = (w: World, p: Crate['p']) => !inTheWay(...p, 1) && [p, ...layout(p)].every(([x, y, z]) => {
   const down = cast(w, x, y + HIGH, z, 0, -1, 0, HIGH + 1);
   return !!down && Math.abs(down.y - y) < 0.3 && P.fits(w, x, y + 0.31, z);
 });

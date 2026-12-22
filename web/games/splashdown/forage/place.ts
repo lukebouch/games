@@ -4,6 +4,7 @@ import { hash } from '../../paintball/kit.ts';
 import { overlaps, type World } from '../../paintball/world.ts';
 import type { Season } from '../skies/days.ts';
 import { LOOT, PLACES } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 import { DESERT, GRASS, OTHER, ROCK, SAND, SNOW, WOODS, cellAt, depthAt, landOf, type Land } from '../wildlife/land.ts';
 import { PATCH, PLANTS, SEASONS, SLOTS, plantOf, type Haunt, type Plant } from './plants.ts';
 
@@ -61,8 +62,8 @@ const known = new WeakMap<Land, Survey>();
 /** Whether a metre of ground would do for one that likes such a place. */
 function suits(w: World, l: Land, h: Haunt, c: number): boolean {
   const cap = w.terrain.cap[c], of = l.of[c], deep = depthAt(l, c), open = l.head[c] === 255;
-  // Nothing lies on it, and nobody has planted anything there.
-  if (l.thick[c] || l.head[c] < 19 || Math.abs(l.y[c] - w.terrain.h[c]) > 0.01) return false;
+  // Nothing lies on it, nobody has planted anything there, and no train goes over it.
+  if (l.thick[c] || l.head[c] < 19 || Math.abs(l.y[c] - w.terrain.h[c]) > 0.01 || inTheWay(c % l.w + 0.5 - l.w / 2, l.y[c], Math.floor(c / l.w) + 0.5 - l.d / 2)) return false;
   if (h === 'seabed') return open && deep > 1.7 && deep < 4.6 && l.water[c] < 0.3 && l.wide[c] >= 1;
   if (h === 'pond') return deep > 0.1 && deep < 1.05 && l.water[c] > 0.3 && (cap === STILL || of === WOODS || of === GRASS) && l.head[c] >= 21;
   if (deep > 0) return false;

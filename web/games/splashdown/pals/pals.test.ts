@@ -4,7 +4,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as G from '../../paintball/rules.ts';
-import { groundAt, indexWorld, type World } from '../../paintball/world.ts';
+import { cast, groundAt, indexWorld, overlaps, type World } from '../../paintball/world.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../drop.ts';
 import { island } from '../island.ts';
@@ -17,7 +17,12 @@ import { SHOULDER, follows, go, lies, newLead, newPal, put, tread, type Pal } fr
 import { CRAB, DOG, DUCK, FOX, KID, KINDS, PARROT, PIGLET, RACCOON, isOdd, lookOf } from './kinds.ts';
 import { deal } from './place.ts';
 import { pals } from './server.ts';
-import { AWAY, BUTT, EACH, GLAD, HEEL, POINT, ROOT, SHOT, STAY, WAIT, WAY } from './told.ts';
+import { CARS, SIDE, ahead, insides, into, outOf, trainAt } from '../railway/cars.ts';
+import { CROSSES, LENGTH, inTheWay, newOn, on } from '../railway/line.ts';
+import { Plan, newNow } from '../railway/plan.ts';
+import { lay, railsOf } from '../railway/step.ts';
+import { carNo, caught, placeIn, placesIn } from './train.ts';
+import { AWAY, BUTT, EACH, GLAD, HEEL, POINT, RIDE, ROOT, SHOT, STAY, WAIT, WAY } from './told.ts';
 
 const FARM = [8, -21] as const;
 type Box = World['boxes'][number];
@@ -209,3 +214,62 @@ test('water goes through one and only wets it, and it shakes itself', () => {
 test('what is sent is small, and the same again until something changes', () => {
   const s = setup([KID]), v = s.view(); assert.equal(v.who.length, s.part.all.length * EACH); s.go(1); assert.equal(s.view(), v); assert.ok(JSON.stringify(v).length < 700);
 });
+
+// ---- The railway
+/** Whether any of it is where the train is. */
+const under = (w: World, p: Pal, tick: number) => p.here && trainAt(railsOf(w)!.plan, tick).cars.some((f, c) => [[p.x, p.y, p.z], [p.hx, p.hy, p.hz]].some(([x, y, z]) => { const q = into(f, x, y + 0.2, z, { x: 0, y: 0, z: 0 }); return Math.abs(q.x) < SIDE && Math.abs(q.z) < CARS[c].half && q.y > -0.5 && q.y < 3; }));
+/** The island with a train that goes round it, and the tick its nose is `secs` seconds from some place on the line. */
+function rail() {
+  const w = island(), plan = new Plan(0, 60 * 480, 0, null), now = newNow(); lay(w, plan);
+  return { w, plan, when(s: number, secs: number) { for (let t = 700; t < 60 * 460; t += 2) { plan.at(t, now); if (Math.abs(now.v) > 3 && Math.abs(ahead(now, s) - Math.abs(now.v) * secs) < 0.4) return t; } return -1; } };
+}
+test('it waits for the train to go by when its person has run over the line in front of it, and then goes after them', () => {
+  const { w, when } = rail(), o = newOn(); let tried = 0, over = 0;
+  for (const c of CROSSES) for (const kind of [DOG, PIGLET, KID, DUCK]) for (const secs of [0.4, 1.2, 2.2]) for (const way of [1, -1]) {
+    const from = when(c.at, secs); if (from < 0) continue;
+    on(c.at, o); const at = (d: number) => ({ x: o.x - o.dz * d * way, z: o.z + o.dx * d * way }), p = newPal(KINDS[kind], 1), l = newLead(), act = [HEEL, 0]; tried++;
+    for (let i = -30; i < 540; i++) {
+      // Over in front of it at a run, and some way on from there.
+      const t = i * TICK * 2, d = Math.min(6, Math.max(-4, -4 + (t + 0.2) * 6)), { x, z } = at(d), y = groundAt(w, x, z), tick = from + i * 2;
+      if (i === -30) { const b = at(-5.2); put(p, b.x, groundAt(w, b.x, b.z), b.z, 0); }
+      follows(l, w, p.kind, x, y, z, 0, false, TICK * 2); go(w, p, act, 0, l, TICK * 2, tick, [p], null, null, null);
+      assert.ok(!under(w, p, tick), `${KINDS[kind].name} is under the train at ${c.at}, ${t} s after its person set off, ${secs} s ahead of it`);
+    }
+    const q = at(6); if (Math.hypot(p.x - q.x, p.z - q.z) < 6) over++;
+  }
+  assert.ok(tried > 40, `only ${tried} tries`); assert.ok(over > tried * 0.95, `${over} of ${tried} came over after them`);
+});
+test('one that has sat down on the line is off it before the train comes, or gone where it can\u2019t get off', () => {
+  const { w, when } = rail(), o = newOn(); let off_ = 0, gone = 0;
+  for (let s = 10; s < LENGTH; s += LENGTH / 70) for (const kind of [DOG, KID]) {
+    const from = when(s, 6); if (from < 0) continue;
+    on(s, o); const y = groundAt(w, o.x, o.z); if (Math.abs(y - o.y) > 1.5) continue;
+    const p = newPal(KINDS[kind], 1), l = newLead(), act = [HEEL, 0]; put(p, o.x, y, o.z, 0); let hid = false;
+    for (let i = 0; i < 720 && !hid; i++) { follows(l, w, p.kind, o.x, y, o.z, 0, false, TICK * 2); go(w, p, act, 0, l, TICK * 2, from + i * 2, [p], null, null, null); if (p.place === 0 && !p.leap && caught(w, p, from + i * 2)) hid = true; else assert.ok(!under(w, p, from + i * 2), `under it at ${s}`); }
+    if (hid) gone++; else off_++;
+  }
+  assert.ok(off_ > 60, `only ${off_}`); assert.ok(gone < off_ * 0.35, `${gone} had nowhere to go, and ${off_} did`);
+});
+test('there is room at each of its places on the train, whatever that carries today', () => {
+  for (let seed = 0; seed < 35; seed += 5) insides(seed).forEach((w, c) => {
+    assert.ok(placesIn(c) > 0);
+    for (let n = 0; n < placesIn(c); n++) for (const { long, size } of KINDS) {
+      const s = placeIn({ x: 0, y: 0, z: 0, fx: 0, fz: -1, up: 0, v: 0 }, c, n)!;
+      for (const d of [0, long]) { const x = s.x + Math.sin(s.yaw) * d, z = s.z + Math.cos(s.yaw) * d, h = cast(w, x, s.y + 0.3, z, 0, -1, 0, 1); assert.ok(d || h && Math.abs(h.y - s.y) < 0.02, `nothing under it in the ${CARS[c].kind} at ${n}`); assert.ok(!overlaps(w, x - 0.1, s.y + 0.45, z - 0.1, x + 0.1, s.y + Math.max(0.5, size[1]), z + 0.1), `no room in the ${CARS[c].kind} at ${n}, today being ${seed}`); }
+    }
+  });
+});
+test('it gets on the train with them, goes from car to car after them, and gets off when they do', () => {
+  const w = island(), s = setup([DOG], 1, w, true), [a] = s.ones, body = s.body(), me = s.m.find(1) as Player; assert.ok(a);
+  // Into the coach where it stands, and then the freight car.
+  const stand = (c: number, x: number, y: number, z: number) => { const q = outOf(trainAt(railsOf(s.host.world)!.plan, s.m.ticks).cars[c], x, y, z, { x: 0, y: 0, z: 0 }); delete body.aboard; delete body.air; delete body.train; Object.assign(body, { ...q, vx: 0, vy: 0, vz: 0, ground: true }); return q; };
+  const at = stand(2, 0, 1.15, 0); put(a.pal, at.x + 2, at.y - 1, at.z + 2, 0); s.part.take(me, a); s.go(4);
+  assert.equal(body.train?.on?.c, 2); assert.equal(a.act[0], RIDE); assert.equal(a.act[2], carNo(2)); assert.equal(a.pal.place, 2);
+  stand(4, 0.2, 1.15, 0.5); s.go(3); assert.equal(body.train?.on?.c, 4); assert.equal(a.act[2], carNo(4), 'it stayed where it was');
+  // Off they go, and it goes with them.
+  let far = 0, gone = 0; const was = { ...a.pal }; s.go(20, {}, () => { if (body.train?.on && a.act[0] === RIDE && !a.pal.leap) far = Math.max(far, Math.hypot(a.pal.x - body.x, a.pal.z - body.z)); gone = Math.hypot(a.pal.x - was.x, a.pal.z - was.z); });
+  assert.ok(gone > 15, `it went only ${gone} m`); assert.ok(far < 5, `${far} m from them`);
+  const f = trainAt(railsOf(s.host.world)!.plan, s.m.ticks).cars[4]; assert.ok(f.v !== 0); const off_ = outOf(f, 9, 0, 0, { x: 0, y: 0, z: 0 }); delete body.train; Object.assign(body, { x: off_.x, z: off_.z, y: groundAt(w, off_.x, off_.z), vx: 0, vy: 0, vz: 0, ground: true }); s.go(0.5); assert.notEqual(a.act[0], RIDE);
+  s.go(14); assert.ok(a.pal.here && Math.hypot(a.pal.x - body.x, a.pal.z - body.z) < 8, 'it is left behind');
+});
+test('none of them waits on the line', () => { const w = island(); for (let s = 1; s < 7; s++) { let r = s * 104729; for (const o of deal(w, () => (r = r * 16807 % 2147483647) / 2147483647, [])) assert.ok(!inTheWay(o.x, o.y, o.z, 1.5), `a ${KINDS[o.kind].name}`); } });

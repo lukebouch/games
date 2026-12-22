@@ -6,12 +6,13 @@ import { hash } from '../../paintball/kit.ts';
 import { seaAt, type Tide } from '../sea/surface.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { BEG, DIG, GREET, HOP, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, SPIN, STRETCH, type Doing, type Kind } from './kinds.ts';
+import { LEAST, lineBy, type Line } from './train.ts';
 import { AWAY, BUTT, COWER, GLAD, HEEL, POINT, RIDE, ROOT, STAY, WAIT, WAY, type Act } from './told.ts';
 
 /** Its person, as whoever runs this knows them. `v` is how fast they go over the ground and `head` the way they do, `on` whether there is something under their feet or they swim at the top, and `afoot` whether nothing carries them. */
 export type Lead = { x: number; y: number; z: number; vx: number; vz: number; v: number; head: number; yaw: number; on: boolean; afoot: boolean; crouch: boolean };
 export type Spot = { x: number; y: number; z: number };
-/** Where it is: on its own feet, on a shoulder, or in something of the fleet's. */
+/** Where it is: on its own feet, on a shoulder, or in something of the fleet's or a car of the train. */
 export const GROUND = 0, SHOULDER = 1, ABOARD = 2;
 /** What it is at besides what kinds.ts says: going somewhere, holding still at something it has noticed, being glad, missing somebody, rooting for something, and shaking itself. */
 export const GOING = -1, POINTS = -2, GLADLY = -3, MOPES = -4, ROOTS = -5, SHAKES = -6;
@@ -64,6 +65,8 @@ export function put(p: Pal, x: number, y: number, z: number, yaw: number) {
 const STEP = 0.62, DROP = 1.4;
 /** What `tread` found besides how high the floor is: how deep the water is there, and whether it is afloat in that. */
 const found = { wet: 0, swims: false };
+/** The match's tick, for wherever the train is. */
+let clock = 0;
 /** How high its feet are there, from about `y`, on whatever is under them or afloat, or NaN where there is no room or nothing to stand on. */
 export function tread(w: World, k: Kind, x: number, z: number, y: number, tide?: Tide): number {
   const h = cast(w, x, y + STEP, z, 0, -1, 0, STEP + DROP), l = landOf(w), c = cellAt(l, x, z), top = tide ? seaAt(w, x, z, tide)?.y ?? -1000 : c < 0 ? -1000 : l.water[c], floats = k.float ?? k.hip * 1.15;
@@ -95,6 +98,9 @@ export function clear(w: World, p: Pal, x: number, z: number, tide?: Tide, from:
 const GATHERS = 15, SLOWS = 22, BENDS = 1;
 /** One step the way it wants to go, `vx` and `vz` in metres a second, as far as the ground lets it. */
 function walk(w: World, p: Pal, dt: number, vx: number, vz: number, tide?: Tide) {
+  // Whatever it was about to do, it stays off the line while the train goes by, and jumps off if it is on it.
+  const by = lineBy(w, p.x, p.y, p.z, clock);
+  if (by) { if (by.out < by.keeps - LEAST - 0.1 && flees(w, p, by, tide)) return; const least = (by.keeps - by.out) * 2.2, o = vx * by.nx + vz * by.nz; if (o < least) { vx += by.nx * (least - o); vz += by.nz * (least - o); } }
   const { run } = p.kind, wants = Math.sqrt(vx * vx + vz * vz);
   let to = 0;
   if (wants > 0.05) {
@@ -107,8 +113,8 @@ function walk(w: World, p: Pal, dt: number, vx: number, vz: number, tide?: Tide)
   const lie = lies(p), bend = angle(p.yaw - lie);
   if (Math.abs(bend) > BENDS) p.yaw = lie + clamp(bend, -BENDS, BENDS);
   if (p.v > 0.01) {
-    const dx = -Math.sin(p.yaw) * p.v * dt, dz = -Math.cos(p.yaw) * p.v * dt;
-    let hit = true;
+    let dx = -Math.sin(p.yaw) * p.v * dt, dz = -Math.cos(p.yaw) * p.v * dt, hit = true;
+    if (by) { const o = dx * by.nx + dz * by.nz; if (o < 0 && by.out + o < by.keeps - LEAST) { dx -= by.nx * o; dz -= by.nz * o; } }
     // Along whatever is in the way, if not straight on.
     for (let i = 0; i < 3; i++) {
       const x = i < 2 ? dx : 0, z = i === 1 ? 0 : dz, y = tread(w, p.kind, p.x + x, p.z + z, p.y, tide);
@@ -119,6 +125,16 @@ function walk(w: World, p: Pal, dt: number, vx: number, vz: number, tide?: Tide)
     if (hit) p.v *= Math.exp(-dt * 6);
   } else { const y = tread(w, p.kind, p.x, p.z, p.y, tide); if (!Number.isNaN(y)) { p.y = y; p.wet = found.wet; p.swims = found.swims; } }
   trails(w, p, tide);
+}
+/** Off the line to whichever side it is nearer, or to the other, up onto a platform or down a bank. False where there is nowhere to go, as on a bridge. */
+function flees(w: World, p: Pal, by: Line, tide?: Tide): boolean {
+  const { out, nx, nz, keeps } = by;
+  for (const d of [keeps + 0.2 - out, -keeps - 0.2 - out]) for (const up of [1, 0, -1.6, -3]) {
+    const x = p.x + nx * d, z = p.z + nz * d, y = tread(w, p.kind, x, z, p.y + up, tide), way = Math.sign(d);
+    if (Number.isNaN(y) || found.swims && p.kind.float === undefined || cast(w, p.x, Math.max(p.y, y) + 0.45, p.z, nx * way, 0, nz * way, Math.abs(d))) continue;
+    leapTo(p, x, y, z); p.gx = x; p.gz = z; return true;
+  }
+  return false;
 }
 /** Its hips come after its chest, always as far off. */
 function trails(w: World, p: Pal, tide?: Tide) {
@@ -238,18 +254,19 @@ function thinks(w: World, p: Pal, l: Lead, tick: number, others: readonly Pal[],
     if (Math.abs(here.y - p.y) < 6 && Math.hypot(here.x - p.x, here.z - p.z) < 14 && clear(w, p, here.x, here.z, tide) && Math.abs(here.y - p.y) < 6) { p.gx = here.x; p.gz = here.z; p.stuck = 0; p.at = Math.max(p.at, i - 1); return; }
   }
   if (p.at >= p.made) { p.gx = p.x; p.gz = p.z; if (!going) { p.epoch = p.epoch < 0 ? -1 : p.epoch; return; } p.stuck += 0.1; return; }
-  // Where they jumped, or climbed, or came down, so does it, if that is no more than it can.
+  // Where they jumped, or climbed, or came down, so does it, if that is no more than it can, and not in front of the train.
+  const by = lineBy(w, p.x, p.y, p.z, clock);
   for (let i = Math.min(p.made - 1, p.at + 6); i >= p.at; i--) {
     crumb(p, i, here);
     const d = Math.hypot(here.x - p.x, here.z - p.z), up = here.y - p.y;
-    if (d > JUMPS || up > JUMPS_UP || up < -JUMPS_DOWN || p.swims && up > 1) continue;
+    if (d > JUMPS || up > JUMPS_UP || up < -JUMPS_DOWN || p.swims && up > 1 || by && by.out + (here.x - p.x) * by.nx + (here.z - p.z) * by.nz < by.keeps - LEAST) continue;
     const roof = cast(w, p.x, p.y + 0.3, p.z, 0, 1, 0, Math.max(0.1, up + 0.4)), over = Math.max(p.y, here.y) + 0.45, wall = d > 0.05 && cast(w, p.x, over, p.z, (here.x - p.x) / d, 0, (here.z - p.z) / d, d);
     if (roof || wall) continue;
     const y = tread(w, p.kind, here.x, here.z, here.y + 0.05, tide);
     if (Number.isNaN(y) || found.swims && p.kind.float === undefined) continue;
     leapTo(p, here.x, y, here.z); p.at = i + 1; p.stuck = 0; return;
   }
-  crumb(p, p.at, here); p.gx = here.x; p.gz = here.z; p.stuck += 0.1;
+  crumb(p, p.at, here); p.gx = here.x; p.gz = here.z; if (!by) p.stuck += 0.1;
 }
 /** Somewhere near by to get up on, for one that would sooner stand on something: `here` is filled in with where. */
 function high(w: World, p: Pal, e: number): boolean {
@@ -357,10 +374,10 @@ function down(w: World, p: Pal, l: Lead, tide?: Tide) {
   const x = l.x + dx / d * 0.75, z = l.z + dz / d * 0.75, y = tread(w, p.kind, x, z, l.y, tide);
   if (!Number.isNaN(y)) leapTo(p, x, y, z);
 }
-/** What it is about this moment, one step of it, `dt` seconds. `wet` is the tick it was last soaked at, `seat` where its place is in whatever of the fleet's it is in, `foe` whoever it has had enough of, and `fire` one that is lit, close by its person. */
+/** What it is about this moment, one step of it, `dt` seconds. `wet` is the tick it was last soaked at, `seat` where its place is in whatever it rides in, `foe` whoever it has had enough of, and `fire` one that is lit, close by its person. */
 export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: number, tick: number, others: readonly Pal[], seat: (Spot & { yaw: number }) | null, foe: Spot | null, fire: Spot | null, tide?: Tide) {
   const k = p.kind, what = act[0];
-  p.t += dt; p.damp = Math.max(0, p.damp - dt / DAMP);
+  clock = tick; p.t += dt; p.damp = Math.max(0, p.damp - dt / DAMP);
   if (wet !== p.soaked) { p.soaked = wet; if (wet && tick - wet < 240) { p.damp = 1; p.due = DRIPS + SHAKING; } }
   if (act !== p.act) {
     p.act = act; p.leg = 0; p.think = 0;
@@ -368,6 +385,8 @@ export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: 
     if (what === HEEL || what === GLAD) { p.lost = false; p.stuck = 0; }
     if (what !== HEEL && what !== GLAD) p.still = 0;
     if (what === GLAD && l) down(w, p, l, tide);
+    // Out of one car of the train and into another.
+    if (what === RIDE && p.place === ABOARD) p.place = GROUND;
   }
   if (what === AWAY) { p.here = false; return; }
   if (what === WAIT) return;

@@ -3,6 +3,7 @@ import { shuffle } from '../../../kit/math.ts';
 import type { World } from '../../paintball/world.ts';
 import { standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 import { isRoad } from '../toys/place.ts';
 import { strewn } from '../toys/toy.ts';
 import { OTHER, SAND, cellAt, depthAt, landOf, route, type Land, type Needs } from '../wildlife/land.ts';
@@ -37,7 +38,7 @@ function shore(l: Land, x: number, y: number, z: number, yaw: number, most: numb
 /** Which way it would face there, or null if it won't do. */
 function suits(w: World, l: Land, kind: number, k: Kind, x: number, z: number, rnd: () => number): number | null {
   const c = cellAt(l, x, z), room = ROOM[kind];
-  if (c < 0 || depthAt(l, c) || l.head[c] < (kind === KID ? 60 : 36) || k.on.length && !k.on.includes(l.of[c]) || !k.on.length && l.of[c] === SAND) return null;
+  if (c < 0 || depthAt(l, c) || l.head[c] < (kind === KID ? 60 : 36) || k.on.length && !k.on.includes(l.of[c]) || !k.on.length && l.of[c] === SAND || inTheWay(x, l.y[c], z, room + 1)) return null;
   // Level and dry all round, with nothing growing in it.
   const y = l.y[c], r = Math.ceil(room - 0.6);
   for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {

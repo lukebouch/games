@@ -4,7 +4,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
 import { bird, chickOf, duckOf, macawOf, type Bird } from '../wildlife/fowl.ts';
 import type { Look } from './body.ts';
-import { GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './go.ts';
+import { ABOARD, GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './go.ts';
 import { DUCK, HOP, KINDS, LIE, LOOK, PARROT, SIT, SLEEP, SNIFF, SPIN } from './kinds.ts';
 import type { About } from './moves.ts';
 
@@ -64,6 +64,8 @@ export function fusses(d: Wee, p: Pal, about: About, dt: number) {
 function follows(d: Wee, p: Pal, about: About, dt: number) {
   let x = p.hx, y = p.hy, z = p.hz, gap = GAP * 1.35;
   while (d.brood.length < 5) d.brood.push({ x, y, z, yaw: p.yaw, s: d.brood.length * 0.1, v: 0, from: y, hop: 1 });
+  // In anything that goes along they sit close round her, two and two.
+  if (p.place === ABOARD || p.leap?.to === ABOARD) { d.brood.forEach((c, i) => { const side = i % 2 ? 0.21 : -0.21, back = p.kind.long + 0.08 + 0.24 * (i >> 1); c.x = p.x + Math.sin(p.yaw) * back + Math.cos(p.yaw) * side; c.z = p.z + Math.cos(p.yaw) * back - Math.sin(p.yaw) * side; c.y = c.from = p.y; c.hop = 1; c.v = 0; c.yaw = p.yaw; }); return; }
   for (let i = 0; i < d.brood.length; i++) {
     const c = d.brood[i]; let dx = x - c.x, dz = z - c.z, l = Math.sqrt(dx * dx + dz * dz);
     if (d.fresh || l > 7) { const a = p.yaw + Math.sin(i * 2) * 0.3; c.x = x + Math.sin(a) * gap; c.z = z + Math.cos(a) * gap; c.y = c.from = about.floor(c.x, c.z, y); c.hop = 1; c.yaw = p.yaw; c.v = 0; dx = x - c.x; dz = z - c.z; l = gap; }

@@ -155,7 +155,7 @@ test('its body stops paint, whoever is at the wheel can be splatted over it, and
   const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 2);
   put(1, FARM[0] - 1.6, FARM[1]); put(2, FARM[0] - 9, FARM[1]); go(0.1); tap(1, K.DROP); go(2.5);
   const way = [FARM[0] - 9, 0, FARM[1], 18, 0, 0] as const, y = fleet()[2];
-  const over = (h: number) => m.parts[0].blocks!(way[0], y + h, way[2], way[3], 0, 0);
+  const over = (h: number) => m.parts[1].blocks!(way[0], y + h, way[2], way[3], 0, 0);
   assert.ok(over(0.4)! > 0.4 && over(0.4)! < 0.5, 'low down it is in the way'); assert.equal(over(1.5), null, 'and over its side it is open');
   const at = body(1), dx = at.x - body(2).x, dy = at.y + 1.4 - P.eyeOf(body(2)), aim = { yaw: -Math.PI / 2, pitch: Math.atan2(dy, dx), b: K.FIRE | K.holding(G.PISTOL) };
   for (let i = 0; i < 40 && m.find(1)!.alive; i++) { go(0.05, { 1: {}, 2: aim }); go(0.3, { 2: { ...aim, b: K.holding(G.PISTOL) } }); }

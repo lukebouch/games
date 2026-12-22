@@ -102,7 +102,7 @@ export type Extra = {
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
-    air(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
+    air(): { yaw: number; roll: number; up: number; back: number; pitch?: number; /** It only turns the view round with it, and leaves the camera where it is. */ only?: boolean } | null;
     /** Clothes of their own, in place of those for their rank, or null. */
     dress(id: number): Outfit | null;
     /** What else they wear, drawn from where they stand. */
@@ -968,7 +968,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (flying && flown) { input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw)); input.pitch = clamp(input.pitch + (flying.pitch ?? 0) - (flown.pitch ?? 0), -K.MAX_PITCH, K.MAX_PITCH); }
     if (flying) swung = flying; else behind = true;
     flown = flying;
-    aloft += ((flying && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));
+    aloft += ((flying && !flying.only && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));
     if (aloft < 0.01) aloft = 0;
     if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
     if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }

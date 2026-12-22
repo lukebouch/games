@@ -1,6 +1,7 @@
 // node scripts/splashdown-island/park.ts
 // Works out where Park life's rods, viewfinders, camps, hot springs, lemonade stands and kites can stand, and writes it into games/splashdown/parklife/stands.ts. Run it after changing the island.
 // Anything the island has grown over since is left out of a match (parklife/ground.ts), so forgetting to only costs a rod or two.
+import { inTheWay } from '../../games/splashdown/railway/line.ts';
 import { writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
 import { CLEARINGS, LOOT, PLACES } from '../../games/splashdown/places.ts';
@@ -25,9 +26,9 @@ const bare = (p: { x: number; y: number; z: number }, r: number) => { for (let x
 const open = (p: { x: number; y: number; z: number }) => !cast(w, p.x, p.y + 1.8, p.z, 0, 1, 0, 30);
 /** Clear of where loot lies and drops land, and of chests and rides. */
 const free = (p: { x: number; z: number }, r: number) => LOOT.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r) && CLEARINGS.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r + 1.5) && (w.marks ?? []).every(m => off(m, p) > r + (m.kind === 'craft' ? HULL + 0.5 : 1));
-/** Dry floors under open sky, one every couple of metres, which can be walked to and away from. */
+/** Dry floors under open sky and off the railway, one every couple of metres, which can be walked to and away from. */
 const floors: { x: number; y: number; z: number }[] = [];
-for (let i = 0; i < size; i++) if (there[i] && back[i] && !nav.wet[i] && !nav.off[i] && Math.abs(nav.x[i] - Math.round(nav.x[i])) < 0.3 && Math.abs(nav.z[i] - Math.round(nav.z[i])) < 0.3) { const p = { x: nav.x[i], y: round(nav.y[i]), z: nav.z[i] }; if (open(p)) floors.push(p); }
+for (let i = 0; i < size; i++) if (there[i] && back[i] && !nav.wet[i] && !nav.off[i] && Math.abs(nav.x[i] - Math.round(nav.x[i])) < 0.3 && Math.abs(nav.z[i] - Math.round(nav.z[i])) < 0.3) { const p = { x: nav.x[i], y: round(nav.y[i]), z: nav.z[i] }; if (open(p) && !inTheWay(p.x, p.y, p.z, 1)) floors.push(p); }
 /** The best of them, none within `apart` of another. */
 function choose<T extends At>(all: { at: T; k: number }[], apart: number, most: number, had: { x: number; z: number }[] = []) {
   const kept: T[] = [];

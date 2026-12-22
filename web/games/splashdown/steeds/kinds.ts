@@ -73,5 +73,5 @@ export const LIVES: Record<Name, { n: readonly [least: number, most: number]; of
   moose: { n: [1, 1], often: 8, homes: [[10, 30, 18], [-150, -112, 14], [-120, 0, 16], [36, 44, 14], [-98, -26, 14]] },
   dolphin: { n: [1, 2], often: 8, homes: [[150, 44, 16], [118, 4, 16], [206, -36, 18], [-246, 92, 18], [250, 120, 20], [92, 236, 18], [-60, -262, 16]] },
 };
-/** Where Dry Gulch hitches its horses: a rail, and which way they face it. */
-export const RAIL = { x: 2.5, z: 199.4, yaw: 0, long: 1.9, high: 1.15, room: 2 } as const;
+/** Where Dry Gulch hitches its horses: a rail along the side of the saloon, and which way they face it. */
+export const RAIL = { x: 7.5, z: 181.5, yaw: 1.57, long: 1.9, high: 1.15, room: 2 } as const;

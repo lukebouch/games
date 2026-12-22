@@ -79,7 +79,8 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
       const c = (z + D / 2) * W + x + W / 2;
       if (raw.terrain.h[c] === w.terrain.h[c]) continue;
       assert.ok(!paths.has(raw.terrain.cap[c]), `${g.name} moves a path at ${x}, ${z}`);
-      for (let j = firm.grid.start[c]; j < firm.grid.start[c + 1]; j++) assert.ok(firm.boxes[firm.grid.ids[j]].y0 > raw.terrain.h[c] + 14, `${g.name} moves the ground under something at ${x}, ${z}`);
+      // What only touches its edge isn't on it.
+      for (let j = firm.grid.start[c]; j < firm.grid.start[c + 1]; j++) { const b = firm.boxes[firm.grid.ids[j]]; assert.ok(b.x1 <= x || b.z1 <= z || b.x0 >= x + 1 || b.z0 >= z + 1 || b.y0 > raw.terrain.h[c] + 14, `${g.name} moves the ground under something at ${x}, ${z}`); }
     }
     const on = ([x, , z]: readonly [number, number, number], m = 0) => Math.abs(x - g.x) < HALF + m && Math.abs(z - g.z) < HALF + m;
     for (const l of LOOT) assert.ok(!on(l, 1), `${g.name} is over the find at ${l}`);

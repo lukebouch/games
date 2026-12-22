@@ -8,6 +8,7 @@ import level from '../levels/island.json' with { type: 'json' };
 import { level as flat } from '../parklife/ground.ts';
 import { LOOT } from '../places.ts';
 import { taken } from '../folk/ground.ts';
+import { inTheWay } from '../railway/line.ts';
 import { MAKES, PLANK, POSES, type PoseName } from './company.ts';
 import type { Kind } from './kinds.ts';
 
@@ -82,13 +83,13 @@ function grown(w: World, x: number, y: number, z: number, room: number): boolean
   for (let i = own.boxes.length; i < w.boxes.length; i++) if (w.boxes[i].deco && near(w.boxes[i])) return true;
   return false;
 }
-/** Somewhere level for `room` metres round, between `near` and `far` metres of a place, that can be seen from it, with nothing in it that is anybody's. */
+/** Somewhere level for `room` metres round, between `near` and `far` metres of a place, that can be seen from it, off the railway line and with nothing in it that is anybody's. */
 function spare(w: World, x: number, z: number, near: number, far: number, room: number, rnd: () => number, not: readonly { x: number; z: number; r: number }[], tries = 90): { x: number; y: number; z: number } | null {
   const g = floor(w, x, lieAt(w, x, z) + 2.4, z, 4);
   if (g === null) return null;
   for (let n = 0; n < tries; n++) {
     const a = rnd() * Math.PI * 2, d = near + (far - near) * Math.sqrt(rnd()), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, y = floor(w, X, g + 1.7, Z, 3.4);
-    if (y === null || not.some(o => (o.x - X) ** 2 + (o.z - Z) ** 2 < (o.r + room) ** 2) || LOOT.some(l => Math.abs(l[0] - X) < 1.1 && Math.abs(l[2] - Z) < 1.1 && Math.abs(l[1] - y) < 2)) continue;
+    if (y === null || inTheWay(X, y, Z, room) || not.some(o => (o.x - X) ** 2 + (o.z - Z) ** 2 < (o.r + room) ** 2) || LOOT.some(l => Math.abs(l[0] - X) < 1.1 && Math.abs(l[2] - Z) < 1.1 && Math.abs(l[1] - y) < 2)) continue;
     if (flat(w, { x: X, y, z: Z }, room) && !taken(w, X, y, Z) && sees(w, x, g + 1.5, z, X, y + 1.2, Z) && !grown(w, X, y, Z, room)) return { x: X, y, z: Z };
   }
   return null;

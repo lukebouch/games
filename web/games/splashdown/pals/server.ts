@@ -5,6 +5,7 @@ import type { Player } from '../../paintball/match.ts';
 import { ticks } from '../../paintball/rules.ts';
 import { sees } from '../../paintball/world.ts';
 import { marksOf } from '../chests/hoard.ts';
+import { inTheWay } from '../railway/line.ts';
 import { CRAFT, type Drive } from '../fleet/drive.ts';
 import type { Kind as Find } from '../gear.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
@@ -13,10 +14,11 @@ import type { Herds } from '../wildlife/herds.ts';
 import { strew } from '../toys/toy.ts';
 import { cellAt, can, landOf, route, type Needs } from '../wildlife/land.ts';
 import { ABOARD, BRACES, GROUND, follows, go, newLead, newPal, put, type Lead, type Pal } from './go.ts';
-import { CRAB, DOG, FOX, KID, KINDS, PARROT, PIGLET, RACCOON } from './kinds.ts';
+import { CRAB, DOG, DUCK, FOX, KID, KINDS, PARROT, PIGLET, RACCOON } from './kinds.ts';
 import { deal, type Dealt, type Taken } from './place.ts';
 import { postsAt, seatIn } from './scenes.ts';
 import { rideIn, ridesIn } from './seats.ts';
+import { carNo, caught, frameOf, placeIn, placesIn } from './train.ts';
 import { AWAY, BUTT, COWER, GLAD, HEEL, PATS, POINT, REACH, RIDE, ROOT, STAY, WAIT, WAY, tenth, voiceOf, SHOT, BOOM, CREAK, type Act, type Told } from './told.ts';
 
 /** Seconds it is glad for, once it has somebody, and once it has been patted. */
@@ -44,7 +46,7 @@ const EARSHOT = 42, REMEMBERS = 45, REPEATS = [8, 15] as const;
 /** How near a twister or an avalanche has to be for one to lie down flat, if nobody it knows is running from it, in metres. */
 const FEARS = 26;
 /** What one needs of the ground to come and go by itself. */
-const FEET: Needs = { wide: 0, tall: 8, step: 0.62, wade: 0.3 }, FINS: Needs = { ...FEET, float: 0.4 };
+const FEET: Needs = { wide: 0, tall: 8, step: 0.62, wade: 0.3, rails: true }, FINS: Needs = { ...FEET, float: 0.4 };
 
 type One = {
   n: number; s: Dealt; pal: Pal; home: { x: number; y: number; z: number; yaw: number };
@@ -98,7 +100,7 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     for (let i = 0; i < 5; i++) {
       // Behind them, for choice.
       const a = p.yaw + (rnd() - 0.5) * 4.4, d = late ? FAR + rnd() * 8 : TURNS_UP[0] + rnd() * (TURNS_UP[1] - TURNS_UP[0]), tx = x + Math.sin(a) * d, tz = z + Math.cos(a) * d, c = cellAt(land, tx, tz);
-      if (!can(land, FEET, c) || Math.abs(land.y[c] - b.y) > 9 || seen(tx, land.y[c], tz)) continue;
+      if (!can(land, FEET, c) || Math.abs(land.y[c] - b.y) > 9 || inTheWay(tx, land.y[c], tz, 0.8) || seen(tx, land.y[c], tz)) continue;
       const to = way(o, tx, tz, x, z, d * 1.7);
       if (to) return to;
     }
@@ -231,6 +233,12 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     for (const q of h.players) { const d = jumper(q).drive; if (d && d.id === b.seat.id) return d; }
     return null;
   }
+  /** A place in that car of the train that no other has, on the floor for choice if there are ducklings to think of, or -1. */
+  function roomIn(o: One, car: number): number {
+    const most = placesIn(car);
+    for (let i = 0; i < most; i++) { const n = o.s.kind === DUCK ? most - 1 - i : i; if (!all.some(q => q !== o && q.act[0] === RIDE && q.act[2] === carNo(car) && q.act[3] === n)) return n; }
+    return -1;
+  }
   const dreads = ({ x, z }: Spot) => { const d = dreadOf(w); return !!d && Math.hypot(x - d.x, z - d.z) < Math.min(FEARS, d.r); };
   const dt = 2 * TICK;
   /** One step for one of them, every other tick. */
@@ -241,12 +249,15 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
       lead = leads.get(o.by) ?? null;
       if (!lead) leads.set(o.by, lead = newLead());
       const b = jumper(p); follows(lead, w, pal.kind, b.x, b.y, b.z, p.yaw, b.crouch, dt, b.tide);
-      if (o.act[0] === RIDE) { const d = craftOf(p); if (d && d.id === o.act[2]) seat = rideIn(d, CRAFT.indexOf(d.kind), o.act[3]); }
+      if (o.act[0] === RIDE && o.act[2] < 0) seat = placeIn(frameOf(w, carNo(o.act[2]), now), carNo(o.act[2]), o.act[3]);
+      else if (o.act[0] === RIDE) { const d = craftOf(p); if (d && d.id === o.act[2]) seat = rideIn(d, CRAFT.indexOf(d.kind), o.act[3]); }
       if (o.act[0] === BUTT) foes = h.find(o.act[2])?.body ?? null;
     }
     const tide = p ? jumper(p).tide : undefined;
     if (o.act[0] === WAIT) return;
     go(w, pal, o.act, o.wet, lead, dt, now, movers, seat, foes, null, tide);
+    // Nowhere to jump to, and the train is upon it: it is gone before anybody can see how, and turns up again by itself.
+    if (pal.here && pal.place === GROUND && !pal.leap && caught(w, pal, now)) { act(o, AWAY); o.gone = now; return; }
     const what = o.act[0];
     if (!o.by) {
       // Nobody's: by where somebody went out, on its way home, or home before anybody knew.
@@ -271,12 +282,19 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
       else if (near < 5 || pal.since > 0.2 || now > o.till) act(o, HEEL);
       return;
     }
+    const car = jumper(p).train?.on?.c ?? -1;
+    if (what === RIDE && o.act[2] < 0 && car >= 0) { if (now % 60 < 2 && car !== carNo(o.act[2]) && !pal.leap) { const n = roomIn(o, car); if (n >= 0) act(o, RIDE, carNo(car), n); } return; }
     if (what === RIDE) { const d = craftOf(p); if (!d || d.id !== o.act[2]) act(o, HEEL); return; }
     if (what === BUTT) { butts(o); if (o.act[0] === BUTT && now > o.till) act(o, HEEL); return; }
     if (what === COWER) { if (now % 20 < 2 && (!dreads(pal) || lead!.on && lead!.v > 2)) act(o, HEEL); return; }
     if (what === POINT || what === ROOT) { if (now > o.till || Math.hypot(b.x - pal.x, b.z - pal.z) > 17 || what === ROOT && Math.hypot(b.x - o.act[2] / 10, b.z - o.act[3] / 10) < 1.3) act(o, HEEL); return; }
     // ---- Along with them
     if (now % 20 < 2 && pal.place === GROUND && !pal.leap && !pal.swims && !(lead!.on && lead!.v > 2) && dreads(pal)) { act(o, COWER); return; }
+    // Up into the train with them, from wherever it can run alongside.
+    if (car >= 0 && !pal.kind.shoulder) {
+      const n = now % 10 < 2 && !pal.leap ? roomIn(o, car) : -1, to = n < 0 ? null : placeIn(frameOf(w, car, now), car, n);
+      if (to && Math.hypot(to.x - pal.x, to.z - pal.z) < 7 && Math.abs(to.y - pal.y) < 4) { act(o, RIDE, carNo(car), n); return; }
+    }
     const c = craftOf(p);
     if (c && now % 10 < 2) {
       const n = CRAFT.indexOf(c.kind), at = Math.hypot(c.x - pal.x, c.z - pal.z) < 7 || pal.place !== GROUND ? ridesIn(n) : 0, free = Array.from({ length: at }, (_, i) => i).find(i => !all.some(q => q !== o && q.act[0] === RIDE && q.act[2] === c.id && q.act[3] === i));

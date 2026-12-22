@@ -28,7 +28,7 @@ const MURK = 0.55;
 /** The tangent of half of how wide one sees with nothing to their eye. */
 const WIDE = 0.754;
 /** What lives in the sea can only be seen from in it, but for the one that jumps out, and what is on a line. */
-const SWIMS = new Set(CHAPTERS.find(c => c.id === 'sea')!.pages.concat(ALL.filter(p => p.under)).map(p => p.id).filter(id => id !== 'dolphin')), wet = (id: string) => !id.endsWith('/line') && SWIMS.has(id.split('/')[0]), both = (id: string) => id === 'dolphin', /** Only ever seen a long way off. */ far = (id: string) => id === 'whale';
+const SWIMS = new Set(CHAPTERS.find(c => c.id === 'sea')!.pages.concat(ALL.filter(p => p.under)).map(p => p.id).filter(id => id !== 'dolphin')), wet = (id: string) => !id.endsWith('/line') && SWIMS.has(id.split('/')[0]), both = (id: string) => id === 'dolphin' || id.endsWith('/eaten'), /** Only ever seen a long way off. */ far = (id: string) => id === 'whale';
 /** How many of what lives round here the map has room for, and seconds between working out who that is. */
 const HERE = 5, AGAIN = 1.5;
 

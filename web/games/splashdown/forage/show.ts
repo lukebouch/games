@@ -261,7 +261,7 @@ export const showForage: Show = s => {
           const c = cloudAt(p.prop, tick);
           if (c.k > 0.03 && field.inView(c.x, c.y, c.z, 6)) smoke(things.rig.reset().move(c.x, c.y, c.z), film.rig.reset().move(c.x, c.y, c.z), SPORES, c.k, s.now(), e.x - c.x, e.y - c.y, e.z - c.z, cam.rotation.y, cam.rotation.x, high * cam.aspect, high);
           // It is seen from its own edge, or from wherever in it they are, as nothing can be seen through it.
-          if (c.k > 0.5) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z, d = Math.hypot(dx, dy, dz), k = Math.min(1, (CLOUD.tall * c.k * 0.92 - 0.8) / d); glimpse(NOTES[PUFFBALL].eaten, c.x + dx * k, c.y + dy * k, c.z + dz * k, 2, k === 1); }
+          if (c.k > 0.5) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z, k = Math.min(1, 1 / (Math.hypot(dx / CLOUD.wide, dy / CLOUD.tall, dz / CLOUD.wide) / c.k) - 0.6 / Math.hypot(dx, dy, dz)); glimpse(NOTES[PUFFBALL].eaten, c.x + dx * k, c.y + dy * k, c.z + dz * k, 2, k === 1); }
           // Nobody can stand in it for long and keep it to themselves.
           if (p.sneeze > 0 || c.k < 0.5) continue;
           p.sneeze = 1.3 + Math.random() * 1.9;

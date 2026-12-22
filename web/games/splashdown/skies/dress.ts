@@ -187,7 +187,7 @@ export function dress(w: World, day: Day): World {
     sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)],
     palette: { ...w.palette, sky: day.look.high, fog: day.look.air, sun: c, hemiSky: day.sky.up, hemiGround: day.sky.down, azimuth: from, elevation: up, deep: day.sea[0], shallow: day.sea[1], disc: size ?? w.palette.disc },
     backdrop: land && tint ? { ...w.backdrop, land: { ...land, grass: land.grass.map(g => winter && white > 0.5 ? shaded('#e6edf6', g, 0.5, 0.1) : tint(g)) as typeof land.grass, ...(land.floor ? { floor: tint(land.floor) } : {}), ...(winter ? { shore: blend(land.shore, SNOW, 0.75 * white), rock: blend(land.rock, SNOW, 0.5 * white), rock2: blend(land.rock2, SNOW, 0.35 * white) } : {}), wild: season === 'autumn' && land.wild === 'leafy' ? 'autumn' : land.wild } } : w.backdrop,
-    heavens: { light: [day.sky.k, day.sun.k], ...(night ? { moon: true } : {}), ...(day.polar ? { polar: true } : {}), banks: day.banks ?? 28, ...(winter ? { bare: true } : {}), ...(tint ? { tint } : {}) },
+    heavens: { light: [day.sky.k, day.sun.k], ...(night ? { moon: true } : {}), ...(day.polar ? { polar: true } : {}), banks: day.banks ?? 28, ...(tint ? { tint } : {}) },
   };
 }
 

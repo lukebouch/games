@@ -12,8 +12,6 @@ export type Heavens = {
   polar?: boolean;
   /** How many banks of cloud stand round the horizon. */
   banks: number;
-  /** Nothing flutters or falls from the trees by itself. */
-  bare?: boolean;
   /** Recolours what grows and what is built beyond the island, as the island itself was. Up is a face that looks at the sky. */
   tint?(c: string): string;
 };

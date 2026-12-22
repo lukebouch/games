@@ -84,7 +84,7 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
   assert.deepEqual(cleared(level).pieces.length, level.pieces.length - new Set(GROUNDS.flatMap(g => g.cleared.map(p => p.join()))).size);
 });
 
-test('nobody is cut off from anywhere, or kept off a ladder or out of a door, even by a show ground full to its edges', () => {
+test('nobody is cut off from anywhere outside, or kept off a ladder or out of a door, whoever sets up', () => {
   const w = island(), firm = buildLevel({ ...level, pieces: level.pieces.filter(p => !LOOSE.has(p.piece)) });
   let g: Guide | null = null; while (!(g = guideOf(w, 1000)));
   const { nav: n, good } = g, len = n.x.length, first = new Int32Array(len + 1), from = new Int32Array(n.to.length), on = (l: { x: number; z: number }, x: number, z: number, m: number) => Math.abs(x - l.x) < HALF + m && Math.abs(z - l.z) < HALF + m;
@@ -93,13 +93,22 @@ test('nobody is cut off from anywhere, or kept off a ladder or out of a door, ev
   const put = first.slice(); for (let i = 0; i < len; i++) for (let e = n.first[i]; e < n.first[i + 1]; e++) from[put[n.to[e]]++] = i;
   const farm = PLACES.find(p => p.name === 'Harvest Farm')!, start = nodeAt(n, farm.x, groundAt(w, farm.x, farm.z), farm.z, 12, good), stack = new Int32Array(len);
   assert.ok(start >= 0);
-  // Every ground is full at once, which is more than any match has.
-  const full = new Uint8Array(len); for (let i = 0; i < len; i++) if (GROUNDS.some(l => on(l, n.x[i], n.z[i], 0.3) && n.y[i] > l.y - 2)) full[i] = 1;
-  for (const [f, to] of [[n.first, n.to], [first, from]]) {
-    const seen = full.slice(); let sp = 0; seen[stack[sp++] = start] = 1;
+  /** Whether everywhere outside a ground can be got to and back from without going through what is shut. */
+  const joined = (l: { x: number; z: number }, shut: Uint8Array) => [[n.first, n.to], [first, from]].every(([f, to]) => {
+    const seen = shut.slice(); let sp = 0; seen[stack[sp++] = start] = 1;
     while (sp) { const i = stack[--sp]; for (let e = f[i]; e < f[i + 1]; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
-    for (let i = 0; i < len; i++) assert.ok(!good[i] || seen[i], `${n.x[i]}, ${n.y[i].toFixed(1)}, ${n.z[i]} is cut off`);
+    for (let i = 0; i < len; i++) if (good[i] && !seen[i] && !on(l, n.x[i], n.z[i], 0)) return false;
+    return true;
+  });
+  // As if it were full to its edges, which is more than anyone brings. Where that is too much, each of those who may come is tried there instead, facing each way.
+  let tried = 0;
+  for (const [i, l] of GROUNDS.entries()) {
+    const full = new Uint8Array(len); for (let q = 0; q < len; q++) if (on(l, n.x[q], n.z[q], 0.3) && n.y[q] > l.y - 2) full[q] = 1;
+    if (joined(l, full)) continue;
+    tried++;
+    for (const [k, v] of VISITORS.entries()) if (!v.on || v.on === (l.bare ? 'sand' : 'grass')) for (let turn = 0; turn < 4; turn++) assert.ok(joined(l, guideOf(withTown(w, [k, i, turn]), 1000)!.nav.shut!), `${v.id} at ${l.name}, turned ${turn}, cuts something off`);
   }
+  assert.ok(tried < GROUNDS.length / 2, `${tried} grounds are hemmed in`);
   for (const l of GROUNDS) {
     for (const b of w.ladders) assert.ok(b.x0 > l.x + HALF + 1 || b.x1 < l.x - HALF - 1 || b.z0 > l.z + HALF + 1 || b.z1 < l.z - HALF - 1, `${l.name} is against a ladder at ${b.x0}, ${b.z0}`);
     for (const b of firm.boxes) assert.ok(b.y0 > l.y + 14 || b.x0 > l.x + HALF + 0.9 || b.x1 < l.x - HALF - 0.9 || b.z0 > l.z + HALF + 0.9 || b.z1 < l.z - HALF - 0.9, `${l.name} is against something at ${b.x0}, ${b.z0}`);

@@ -70,8 +70,9 @@ test('a float thrown in dips, and pressed in time it brings up a catch, which le
 });
 test('left too long it gets away, and pressed too early there is nothing on it', () => {
   const it = setup(); it.at('rod'); it.press();
+  const lay = it.m.dropped.length;
   assert.ok(it.until(S.BITE)); it.go(S.DIP * TICK + 0.1); assert.equal(it.doing()?.what, S.WAIT);
-  it.press(); assert.equal(it.doing(), null); assert.equal(it.m.dropped.length, 0);
+  it.press(); assert.equal(it.doing(), null); assert.equal(it.m.dropped.length, lay);
 });
 test('walking off, firing or being splatted ends whatever they were at, and only one fishes at a rod', () => {
   const it = setup(2); it.at('rod'); it.press(); assert.ok(it.doing());
@@ -106,7 +107,8 @@ test('after a soak the next paint to hit them slides off, and only that', () => 
   const it = setup(2); it.at('spring'); it.press(); assert.equal(it.doing()?.what, S.SOAK);
   it.go(S.SOAKING * TICK + 0.2); assert.deepEqual(it.m.view().clean, [1]);
   const hit = () => (it.m as unknown as { strike(...a: unknown[]): void }).strike({ b: 1, by: 2, team: -1, from: { x: 0, y: 0, z: 0 } }, it.me, [0, 0, 0], [0, 1, 0]);
-  it.me.shield = 0; hit(); assert.ok(it.me.alive); assert.deepEqual(it.m.view().clean, []);
+  // Whatever they came by on the way there is no part of this.
+  it.m.smocks.clear(); it.me.shield = 0; hit(); assert.ok(it.me.alive); assert.deepEqual(it.m.view().clean, []);
   it.me.shield = 0; hit(); assert.ok(!it.me.alive);
 });
 test('lemonade makes them quicker for a while, and a jug runs out', () => {

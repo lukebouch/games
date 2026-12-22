@@ -30,12 +30,12 @@ const LIT = [0.8, 0.8, 0.8, 0] as const, HEARD = 26;
 const smooth = (u: number) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); };
 /** How far they sink to sit, in metres: on a log, and on the bottom of a pool. */
 const SAT = 0.36, SUNK = 0.58;
-/** How far over their eyes the camera is, and how far back, in metres: low enough that they stand clear of what is written under them, and lower still to look up at a catch or a kite. */
+/** How far over their eyes the camera is, and how far back, in metres: over the rail of a pier to watch the float, and low down to look up at a catch or a kite. */
 const STANDS_BACK: Partial<Record<Doing, { up: number; back: number }>> = {
-  [S.WAIT]: { up: 0.2, back: 4.8 }, [S.HOLD]: { up: -0.4, back: 3.9 }, [S.LIGHT]: { up: 0, back: 4.6 }, [S.TOAST]: { up: -0.35, back: 4.6 }, [S.SOAK]: { up: -0.2, back: 4.6 }, [S.DRINK]: { up: -0.2, back: 4.4 }, [S.FLY]: { up: -0.8, back: 6 },
+  [S.WAIT]: { up: 0.9, back: 4.8 }, [S.HOLD]: { up: -0.4, back: 3.9 }, [S.LIGHT]: { up: 0.4, back: 4.6 }, [S.TOAST]: { up: 0.35, back: 4.3 }, [S.SOAK]: { up: 0.35, back: 4.6 }, [S.DRINK]: { up: -0.2, back: 4.4 }, [S.FLY]: { up: -0.8, back: 6 },
 };
 const HANDS: Partial<Record<Doing, NonNullable<Hang['hands']>>> = {
-  [S.HOLD]: [[-0.27, 1.14, -0.12], [0.27, 1.14, -0.12]], [S.LOOK]: [[-0.32, 0.36, -0.42], [0.32, 0.36, -0.42]], [S.LIGHT]: [[-0.1, 0.02, -0.5], [0.12, 0.08, -0.48]],
+  [S.HOLD]: [[-0.27, 1.3, -0.12], [0.27, 1.3, -0.12]], [S.LOOK]: [[-0.32, 0.36, -0.42], [0.32, 0.36, -0.42]], [S.LIGHT]: [[-0.1, 0.02, -0.5], [0.12, 0.08, -0.48]],
   [S.TOAST]: [[-0.42, 0.12, -0.3], [0.2, 0.22, -0.44]], [S.SOAK]: [[-0.66, 0.4, 0.06], [0.66, 0.4, 0.06]], [S.DRINK]: [[-0.46, 0.02, -0.08], [0.1, 0.6, -0.36]], [S.FLY]: [[-0.24, 0.42, -0.42], [0.24, 0.42, -0.42]],
 };
 const FISHING: NonNullable<Hang['hands']> = [[0.0, 0.2, -0.24], [0.12, 0.3, -0.42]];
@@ -228,7 +228,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       } else if (u?.what === S.HOLD && CATCHES[u.fish]) {
         if (GLOWS.has(CATCHES[u.fish].id)) field.things.light = LIT;
         const up = 1 + (calm ? 0 : Math.abs(Math.sin(t * 7)) * 0.05 * Math.max(0, 1.4 - t));
-        r.push().move(0, 2.02 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); r.pop();
+        r.push().move(0, 2.2 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); r.pop();
         field.things.light = light;
       } else if (u?.what === S.TOAST) { r.push().move(0.19, 0.84, -0.42).rx(-0.12 + (calm ? 0 : Math.sin(t * 1.3) * 0.03)); M.marshmallow(r, smooth(t / (S.TOASTING * TICK))); r.pop(); }
       else if (u?.what === S.LIGHT) { r.push().move(0.02, 0.62, -0.56); r.box(0.08, 0.06, 0.06, '#5b6478', -0.07, 0, 0).box(0.05, 0.05, 0.14, '#c9ced8', 0.05, 0.02, 0); const f = [0.1, 0.62, 1.1].some(a => t > a && t < a + 0.12); if (f) { field.things.light = LIT; for (let i = 0; i < 6; i++) r.push().ry(i).rx(i * 1.7).box(0.03, 0.03, 0.26, '#ffe27a', 0, 0, -0.12).pop(); field.things.light = light; } r.pop(); }

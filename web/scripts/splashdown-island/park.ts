@@ -75,7 +75,8 @@ const VIEWERS = keep(choose(views, 62, 14));
 const LEVEL = (await import('../../games/splashdown/levels/island.json', { with: { type: 'json' } })).default as unknown as { pieces: { piece: string; x: number; z: number }[] };
 const TENTS = LEVEL.pieces.filter(p => ['canvas-tent', 'camper-trailer', 'prospector-tent', 'log-pile', 'picnic-table', 'turf-hut', 'hunting-blind', 'plane-wreck', 'crashed-plane'].includes(p.piece));
 const LIT = LEVEL.pieces.filter(p => p.piece === 'campfire');
-const flat = (r: number, most: number) => floors.filter(p => Math.round(p.x) % 1 === 0 && level(w, p, r) && level(w, p, r - 0.6) && bare(p, r) && free(p, most) && taken.every(q => off(p, q) > r + 2.5));
+/** Level ground `r` metres round, `most` from any find, and clear of everything already chosen by enough for the camera to stand back. */
+const flat = (r: number, most: number) => floors.filter(p => Math.round(p.x) % 1 === 0 && level(w, p, r) && level(w, p, r - 0.6) && bare(p, r) && free(p, most) && taken.every(q => off(p, q) > r + 5));
 const jitter = (p: { x: number; z: number }) => Math.sin(p.x * 12.9 + p.z * 78.2), turned = (p: { x: number; z: number }) => round(Math.sin(p.x * 7.7 + p.z * 31.3) * 3);
 const around = flat(2.2, 2.8).filter(p => p.y - groundAt(w, p.x, p.z) < 0.1);
 const FIRES = keep(choose(around.map(p => { const d = Math.min(...TENTS.map(t => off(t, p))); return { at: { ...p, yaw: turned(p) }, k: -Math.abs(d - 5) + jitter(p) - (LIT.some(c => off(c, p) < 14) ? 99 : 0) }; }).filter(q => q.k > -9), 34, 12));
@@ -85,7 +86,7 @@ const score = (p: { x: number; y: number; z: number }) => ({ at: { ...p, yaw: tu
 const SPRINGS = keep([...choose(inBasin.map(score), 14, 5), ...choose(hills.map(score), 45, 5)]);
 const shop = flat(1.7, 2.2);
 const STALLS = keep(['Boardwalk Park', 'Harvest Farm', 'Mirror Lake', 'Lighthouse Point', 'Stilt Town', 'Dry Gulch', 'Maple Mill', 'The Maze', 'Fern Gorge'].flatMap(n => { const c = place(n); return choose(shop.filter(p => off(p, c) < c.r + 8).map(p => { const yaw = Math.round(Math.atan2(-(c.x - p.x), -(c.z - p.z)) / (Math.PI / 4)) * Math.PI / 4; return { at: { ...p, yaw: round(yaw, 1000) }, k: -off(p, c) * 0.2 + jitter(p) }; }), 40, n === 'Boardwalk Park' ? 2 : 1); }));
-const windy = flat(1.4, 2.4).filter(p => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (cast(w, p.x, p.y + 1.6, p.z, Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8, 45)) return false; } return true; });
+const windy = flat(1.4, 2.4).filter(p => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (cast(w, p.x, p.y + 1.6, p.z, Math.cos(a) * 0.86, 0.51, Math.sin(a) * 0.86, 40)) return false; } return true; });
 const KITES = keep(choose(windy.map(p => { let k = 0; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, h = cast(w, p.x, p.y + 1.6, p.z, Math.cos(a), 0, Math.sin(a), 80); k += h ? h.dist : 80; } return { at: { ...p, yaw: turned(p) }, k: k / 90 + jitter(p) * 3 }; }), 85, 9));
 
 const by = (p: { x: number; z: number }) => PLACES.reduce((a, q) => off(p, q) - q.r < off(p, a) - a.r ? q : a);

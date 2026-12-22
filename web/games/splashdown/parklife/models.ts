@@ -3,6 +3,7 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { C } from '../../paintball/look.ts';
 import { tint } from '../../paintball/models.ts';
 import { STEEL } from '../../paintball/guns.ts';
+import { DOWNWIND } from '../skies/today.ts';
 
 const { ink, cream, yellow } = C;
 const WOOD = '#a8703c', DARK = '#7a4a26', PALE = '#d8a668', BARK = '#6b4326', RED = '#f0503c', TEAL = '#1f8f94', DEEP = '#156a72', WICKER = '#d2a35c', WICKER2 = '#b07f3c', STONE = '#9aa0ab', STONE2 = '#7f8693', MOSS = '#6f9a4a', WHITE = '#fffaf0', LEMON = '#ffe14a';
@@ -111,14 +112,14 @@ export function flames(r: Rig, burning: number, left: number, t: number) {
   r.up(0.5, 0.07, 0.5, '#ff5a1c', 0, 0.05, 0).push().ry(Q).up(0.5, 0.075, 0.5, '#ff8a2e', 0, 0.05, 0).pop();
   for (let i = 0; i < 9; i++) { const u = (t * (0.5 + chance(i) * 0.4) + chance(i * 7)) % 1, a = i * 2.1 + u * 2, k = 0.045 * (1 - u); r.push().move(Math.cos(a) * (0.12 + u * 0.35), 0.5 + u * 2.6, Math.sin(a) * (0.12 + u * 0.35)).ry(u * 9).box(k, k, k, u < 0.5 ? '#ffd24a' : '#ff7a2e').pop(); }
 }
-/** Its smoke, pale and thick, going up a long way and leaning on the wind, to see from right across the island. */
+/** Its smoke, thick and going up a long way before the wind has it, to see from right across the island. Grey enough to show against the sky as well as against trees. */
 export function smoke(r: Rig, burning: number, left: number, t: number) {
-  for (let i = 0; i < 18; i++) {
-    const u = (i / 18 + t * 0.035) % 1, high = u * 38;
+  for (let i = 0; i < 24; i++) {
+    const u = (i / 24 + t * 0.03) % 1, high = u * 52;
     // It has only got so far yet, and at the end what is there goes on up.
-    if (high > burning * 3.2 || left < 0.06 && high < (0.06 - left) * 600) continue;
-    const k = (0.45 + 3.4 * u) * Math.min(1, (1 - u) * 4), g = i % 3 ? '#e9ebee' : '#d3d8df';
-    r.push().move(high * 0.3 + Math.sin(i * 2.4 + t * 0.3) * u * 1.4, 1.5 + high, Math.cos(i * 1.7) * u * 1.6).ry(i * 1.3 + t * 0.15).rx(i).box(k, k * 0.82, k, g).box(k * 0.7, k * 1.1, k * 0.7, g).pop();
+    if (high > burning * 4 || left < 0.06 && high < (0.06 - left) * 800) continue;
+    const k = (0.5 + 4.8 * u) * Math.min(1, (1 - u) * 4), g = i % 3 ? '#c9ced8' : '#aeb5c2', lean = high * u * 0.42;
+    r.push().move(DOWNWIND[0] * lean + Math.sin(i * 2.4 + t * 0.3) * u * 1.6, 1.5 + high, DOWNWIND[1] * lean + Math.cos(i * 1.7) * u * 1.6).ry(i * 1.3 + t * 0.15).rx(i).box(k, k * 0.82, k, g).box(k * 0.7, k * 1.1, k * 0.7, g).pop();
   }
 }
 /** A marshmallow on a stick from where it is held, along -z: `done` from 0 to 1 goes from white to golden brown. */
@@ -145,8 +146,12 @@ export function spring(r: Rig, n: number, t: number) {
 }
 /** What comes off it. */
 export function steam(r: Rig, n: number, t: number) {
-  // Thin white wisps, widest low down over the water and gone to nothing at the top. Anything thicker looks like flying stones.
-  for (let i = 0; i < 26; i++) { const u = (t * 0.13 + i / 26 + chance(n)) % 1, a = i * 2.4 + n, d = 0.2 + chance(i * 5 + n) * 1.3, k = Math.min(1, u * 7) * (1 - u); r.push().move(Math.cos(a) * d * (1 - u * 0.4) + Math.sin(t * 0.9 + i) * 0.12 * u + u * 0.5, 0.42 + u * 2.2, Math.sin(a) * d * (1 - u * 0.4)).ry(i * 1.9 + t * 0.4).box(0.2 * k, 0.05 * k + 0.012, 0.07 * k, '#ffffff').box(0.09 * k, 0.13 * k, 0.05 * k, '#f2fbff', 0.05 * k, 0.04, 0).pop(); }
+  // Curling ribbons, as steam is drawn over a cup of tea: loose puffs look like stones, or a flock of birds.
+  for (let i = 0; i < 9; i++) {
+    const u = (t * 0.16 + i * 0.382 + chance(n)) % 1, a = i * 2.4 + n, d = 0.25 + chance(i * 5 + n) * 1.15, X = Math.cos(a) * d + u * 0.25, Z = Math.sin(a) * d, foot = 0.4 + u * 1.1, tall = 0.7 + chance(i + n) * 0.5;
+    let x = 0, y = 0;
+    for (let q = 0; q <= 7; q++) { const h = foot + tall * q / 7, w = X + Math.sin(h * 5.2 - t * 1.5 + i) * 0.1 * (0.4 + h * 0.5); if (q) r.limb(x, y, Z, w, h, Z, 0.055 * Math.sin(u * Math.PI) * Math.sin((q - 0.5) / 7 * Math.PI), '#f6fcff'); x = w; y = h; }
+  }
 }
 
 // ---- Lemonade

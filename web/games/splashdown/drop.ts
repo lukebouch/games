@@ -12,6 +12,7 @@ import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
 import { swim } from './sea/swim.ts';
+import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
 import type { Jumper, Way } from './jumper.ts';
 
@@ -66,7 +67,9 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   b.pace = paceOf(b, m);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
-    return afoot(w, b, m, k, wings, tick, drops);
+    const ball = afoot(w, b, m, k, wings, tick, drops);
+    keepOut(w, b);
+    return ball;
   }
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   if (b.aboard) {

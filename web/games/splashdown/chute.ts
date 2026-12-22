@@ -13,8 +13,16 @@ export type Shape = Pick<Air, 'open' | 'head' | 'nose' | 'bank' | 'left' | 'righ
 /** Cells side by side, how far over the jumper's chest they are, how far round from one end to the other, and how deep each is from nose to tail. */
 const CELLS = 9, LINES = 6.2, ROUND = 1.2, STEP = ROUND / CELLS, DEEP = 2.7, WIDE = STEP * LINES;
 const ROPE = '#efe6cf', STRAP = '#2d3142';
+/** What one is sewn from: CELLS strips side by side, each with a front, a middle and a back. */
+export type Cloth = {
+  /** The colour of the strip `i` from the left at its front, middle or back, 0 to 2. */
+  patch(i: number, j: number, c: string): string;
+  /** How much longer its back is than most. */ tail?(i: number): number;
+  /** Whatever is sewn onto it, `w` wide, from its middle. See canopies.ts for how high it has to be to show from below as well. */ sewn?(r: Rig, i: number, w: number, c: string): void;
+  /** Whatever trails from the end of its back. */ hem?(r: Rig, i: number, w: number, c: string, now: number): void;
+};
 /** Whose it is shows from any side: their colour, with cream between. */
-const cloth = (i: number, c: string) => (i === 2 || i === 6 ? C.cream : i === 4 ? C.yellow : c);
+export const PLAIN: Cloth = { patch: (i, _, c) => (i === 2 || i === 6 ? C.cream : i === 4 ? C.yellow : c) };
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const chance = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -22,16 +30,19 @@ const chance = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; retu
 export const hung = (r: Rig, x: number, y: number, z: number, a: Shape) => r.reset().move(x, y, z).ry(a.head).rx(a.nose).rz(-a.bank);
 
 /** From the jumper's chest, `now` for how it flaps as it fills. */
-export function canopy(r: Rig, a: Shape, c: string, now: number) {
+export function canopy(r: Rig, a: Shape, c: string, now: number, cloth = PLAIN) {
   const o = a.open, wide = 0.12 + 0.88 * smooth(clamp((o - 0.15) / 0.85, 0, 1)), up = LINES * smooth(clamp(o * 3.2, 0.1, 1)), flap = 1 - smooth(o), dark = tint(c, 0.45);
   for (let i = 0; i < CELLS; i++) {
-    const at = (i - (CELLS - 1) / 2) * STEP * wide, w = WIDE * wide + 0.03, pulled = i < 4 ? a.left : i > 4 ? a.right : Math.min(a.left, a.right), s = cloth(i, c), odd = (i & 1) * 0.03;
+    const at = (i - (CELLS - 1) / 2) * STEP * wide, w = WIDE * wide + 0.03, pulled = i < 4 ? a.left : i > 4 ? a.right : Math.min(a.left, a.right), end = cloth.patch(i, 2, c), long = DEEP * 0.27 * (cloth.tail?.(i) ?? 1), odd = (i & 1) * 0.03;
     r.push().rz(-at).move(0, up, 0);
     if (flap > 0.02) r.rx(Math.sin(now * 37 + i * 2.1) * 0.35 * flap).rz(Math.sin(now * 29 + i * 1.3) * 0.2 * flap);
     // An open mouth at the front, thick behind that and thin at the back, where the brakes pull it down.
     r.box(w * 0.9, 0.3, 0.1, dark, 0, 0.02, -DEEP * 0.46);
-    r.box(w, 0.44 - odd, DEEP * 0.4, s, 0, 0.05, -DEEP * 0.26).box(w, 0.32 - odd, DEEP * 0.32, s, 0, 0.02, DEEP * 0.1);
-    r.push().move(0, 0, DEEP * 0.25).rx(-0.05 - 0.75 * pulled).box(w, 0.17 - odd * 0.5, DEEP * 0.27, s === c ? tint(c, 0.82) : s, 0, 0, DEEP * 0.12).pop();
+    r.box(w, 0.44 - odd, DEEP * 0.4, cloth.patch(i, 0, c), 0, 0.05, -DEEP * 0.26).box(w, 0.32 - odd, DEEP * 0.32, cloth.patch(i, 1, c), 0, 0.02, DEEP * 0.1);
+    if (wide > 0.5) cloth.sewn?.(r, i, w, c);
+    r.push().move(0, 0, DEEP * 0.25).rx(-0.05 - 0.75 * pulled).box(w, 0.17 - odd * 0.5, long, end === c ? tint(c, 0.82) : end, 0, 0, long / 2 - DEEP * 0.015);
+    if (cloth.hem && wide > 0.5) cloth.hem(r.move(0, 0, long - DEEP * 0.015), i, w, c, now);
+    r.pop();
     if (i === 0 || i === CELLS - 1) r.box(0.05, 0.75, DEEP * 0.55, tint(c, 0.7), (i ? 1 : -1) * w / 2, -0.35, -DEEP * 0.12);
     r.pop();
   }
@@ -79,11 +90,11 @@ export function heap(w: World, { by, p: [x, y, z], yaw }: Chute, from: Shape | n
 /** Seconds from landing until it is all down. */
 export const SETTLE = 2.2;
 /** `t` seconds after they landed. The air goes out of it, and it comes down ahead of them from the front. */
-export function lying(r: Rig, q: Heap, c: string, t: number) {
+export function lying(r: Rig, q: Heap, c: string, t: number, cloth = PLAIN) {
   const { head, bank } = q.from, sh = Math.sin(head), ch = Math.cos(head);
   for (const [n, p] of q.scraps.entries()) {
     const late = 0.1 * p.along + 0.05 * Math.abs(p.cell - 4), u = clamp((t - late) / (SETTLE - 0.45), 0, 1);
-    const s = cloth(p.cell, c), shown = n % 5 === 3 && s === c ? tint(c, 0.86) : s;
+    const s = cloth.patch(p.cell, p.along, c), shown = n % 5 === 3 && s === c ? tint(c, 0.86) : s;
     if (u >= 1) { r.reset().move(p.x, p.y, p.z).ry(p.yaw).rx(p.tip).rz(p.roll).box(p.w, p.h, p.d, shown); continue; }
     const at = (p.cell - (CELLS - 1) / 2) * STEP + bank * (1 - u), side = Math.sin(at) * LINES, up = Math.cos(at) * LINES + 1.25, along = (p.along - 1) * DEEP / 3;
     // Forward at once and down slowly, then faster as it empties.

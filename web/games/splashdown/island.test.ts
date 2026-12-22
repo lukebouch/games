@@ -11,6 +11,7 @@ import { unpack } from '../paintball/pieces/country.ts';
 import { pieceOf } from '../paintball/pieces/index.ts';
 import { fits } from '../paintball/physics.ts';
 import { isClear, layout, type Crate } from './drops/supply.ts';
+import { cleared } from './visitors/grounds.ts';
 import { HALF } from '../paintball/rules.ts';
 import { groundAt, overlaps, waterAt, type Mark } from '../paintball/world.ts';
 
@@ -18,7 +19,7 @@ import { groundAt, overlaps, waterAt, type Mark } from '../paintball/world.ts';
 const draft = process.env.ISLAND, from = (file: string, live: string) => draft ? pathToFileURL(resolve(draft, file)) : new URL(live, import.meta.url);
 const { ASHORE, CLEARINGS, LOOT, PLACES } = await import(from('places.ts', './places.ts').href) as typeof import('./places.ts');
 
-const level = JSON.parse(readFileSync(from('island.json', './levels/island.json'), 'utf8')) as Level;
+const level = cleared(JSON.parse(readFileSync(from('island.json', './levels/island.json'), 'utf8')) as Level);
 const world = buildLevel(level), nav = buildNav(world);
 const at = ([x, y, z]: readonly [number, number, number]) => `${x}, ${y}, ${z}`;
 /** Whether feet there have a floor under them. */
@@ -172,7 +173,7 @@ test('a diver is never far from a breath, up, at a vent or in a room of air', ()
 });
 
 test('nobody falls into deep water off a beach', () => {
-  const land = level.pieces[0].set as { heights: string[]; cover: string[]; w: number; colours: string[] }, Y = unpack(land.heights, land.w), cover = unpack(land.cover, land.w), sands = new Set(['#f0d9a0', '#e6cb8e'].map(c => land.colours.indexOf(c) + 1));
+  const land = level.pieces.find(p => p.piece === 'drawn-land')!.set as { heights: string[]; cover: string[]; w: number; colours: string[] }, Y = unpack(land.heights, land.w), cover = unpack(land.cover, land.w), sands = new Set(['#f0d9a0', '#e6cb8e'].map(c => land.colours.indexOf(c) + 1));
   const docks = level.pieces.filter(p => p.piece === 'boat-dock'), bad: string[] = [];
   for (let i = 6; i < land.w - 6; i++) for (let k = 6; k < level.d - 6; k++) {
     const c = k * land.w + i, x = i - land.w / 2, z = k - level.d / 2; if (Y[c] > 1 || Y[c] < 0 || !sands.has(cover[c]) || docks.some(d => Math.hypot(d.x - x, d.z - z) < 22)) continue;

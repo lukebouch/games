@@ -3,7 +3,7 @@ import { atGate, carry } from './coaster.ts';
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
+import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, sunk, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
@@ -318,6 +318,7 @@ export const targetOf = (id: number, b: { x: number; y: number; z: number; crouc
 export type Impact = { x: number; y: number; z: number; nx: number; ny: number; nz: number; on: number | null; box: number };
 /** Flies a ball one tick. 'gone' once its time is up or it meets the edge of a base. Pass only targets it may hit, so never whoever fired it. */
 export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Impact | 'gone' | null {
+  if (w.deeps) soak(w, b);
   const ox = b.x, oy = b.y, oz = b.z;
   b.vy -= b.g * TICK;
   b.x += b.vx * TICK; b.y += b.vy * TICK; b.z += b.vz * TICK;
@@ -333,6 +334,14 @@ export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Imp
   if (hit) { b.x = hit.x; b.y = hit.y; b.z = hit.z; return { x: hit.x, y: hit.y, z: hit.z, nx: hit.nx, ny: hit.ny, nz: hit.nz, on: null, box: hit.box }; }
   return --b.t <= 0 ? 'gone' : null;
 }
+/** Deep water takes a ball's speed the faster it goes, so that any gun's reaches about 15 m, and it sinks a little and is spent. Only whatever falls, as a look along an aim doesn't. */
+function soak(w: World, b: Ball) {
+  if (!b.g || !sunk(w, b.x, b.y, b.z)) return;
+  const v = Math.hypot(b.vx, b.vy, b.vz), k = 1 / (1 + WATER_DRAG * v * TICK);
+  b.vx *= k; b.vy = b.vy * k - WATER_SINK * TICK; b.vz *= k;
+  if (v < SPENT) b.t = Math.min(b.t, 1);
+}
+const WATER_DRAG = 0.2, WATER_SINK = 9, SPENT = 4;
 /** How far along the way, 0 to 1, it meets a player's box. */
 function meets(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t: Target): number | null {
   const r = R + G.BALL_R, h = heightOf(t);

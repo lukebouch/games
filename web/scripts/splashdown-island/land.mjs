@@ -548,7 +548,7 @@ for (const s of SITES) if (s.to) {
 }
 /** How high each thing that grows is, from how it is set, if that is over a man's height. */
 const TALL = { fir: s => s.h, larch: s => s.h, birch: s => s.h, snag: s => s.h, 'stone-pine': s => s.h, 'italian-cypress': s => s.h, 'coconut-palm': s => s.h + 1, 'twisted-tree': s => s.h, hoodoo: s => s.h, sequoia: s => s.h, 'giant-mushrooms': s => s.h, tree: s => 5 * (s.k ?? 1), maple: s => 6 * (s.k ?? 1), willow: s => 6.5 * (s.k ?? 1), sakura: () => 6, 'apple-tree': s => 4 * (s.k ?? 1), cottonwood: s => 8 * (s.k ?? 1), 'dwarf-pine': s => 3 * (s.k ?? 1), 'boulder-pile': () => 5, 'climbable-butte': () => 5, 'tall-stalks': s => s.look === 'bamboo' ? 7 : 2.5, 'pole-line': () => 8 };
-const tall = (piece, set = {}) => TALL[piece]?.(set) ?? 2.4, under = (x, z, h) => { const r = h > 4 ? 2.5 : 1; for (const [c] of cells([x - r, z - r, x + r, z + r])) if (head[c] < h) return false; return true; };
+const tall = (piece, set = {}) => TALL[piece]?.(set) ?? 2.4, under = (x, z, h) => { const r = h > 4 ? 4 : 1; for (const [c] of cells([x - r, z - r, x + r, z + r])) if (head[c] < h) return false; return true; };
 const free = (x, z, r, slope = 1) => { const c0 = cellOf(x, z); for (const [c] of cells([x - r, z - r, x + r, z + r])) if (stood[c] || trail[c] || !Number.isNaN(wet[c]) || crag[c] || taken[c] === 1 || taken[c] === 2 || Math.abs(Y[c] - Y[c0]) > slope * 2 || roadOff[c] < 1) return false; return true; };
 for (let c = 0; c < N; c++) if (built[c]) stood[c] = 1;
 for (const s of SITES) for (const [c] of cells(s.legs || !s.flat ? [0, 0, 0, 0] : [s.foot[0] - 1, s.foot[1] - 1, s.foot[2] + 1, s.foot[3] + 1])) stood[c] = 1;

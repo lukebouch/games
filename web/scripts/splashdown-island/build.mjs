@@ -1,6 +1,6 @@
 // node scripts/splashdown-island/build.mjs
-// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, where supply drops land, and then its tests. Run it after changing the island, or any piece that stands on it.
-// About a minute and a half. `-- draft` stops before the game's own files are written.
+// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, and then its tests. Run it after changing the island, or any piece that stands on it.
+// About half a minute. With `draft` after it, it stops before the game's own files are written.
 import { spawn } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +19,8 @@ try {
   await Promise.all([run('land-loot.mjs'), run('land-check.mjs', '--expose-gc')]);
   if (!process.argv.includes('draft')) {
     copyFileSync(draft('island.json'), at('../../games/splashdown/levels/island.json')); copyFileSync(draft('places.ts'), at('../../games/splashdown/places.ts'));
-    // It reads the island in the game, so it has to come after.
-    await run('clearings.ts');
+    // They read the island in the game, so they have to come after, and drops keep off the show grounds.
+    await run('grounds.ts'); await run('clearings.ts');
     await run('games/splashdown/island.test.ts', '--test');
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; }

@@ -20,7 +20,9 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** While they are out of their depth. */ swim?: Swim;
   /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
   /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
+  /** Their jetpack is burning. */ jet?: true;
   /** The line of the hook they threw, while it is out. */ line?: Line;
+  /** E was down last tick, so that holding it is one press. */ gripped?: true;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;

@@ -27,6 +27,8 @@ export function worn(r: Rig) {
   r.box(0.1, 0.07, 0.03, yellow, 0, -0.06, -0.41).box(0.38, 0.05, 0.03, ink, 0, -0.06, -0.4);
   r.limb(0.06, 0.36, 0.1, 0.3, 0.42, -0.14, 0.05, ink).limb(0.3, 0.42, -0.14, 0.06, 0.42, -0.5, 0.05, ink).box(0.13, 0.09, 0.09, ink, 0.02, 0.43, -0.5);
 }
+/** A fin over the shoe of a foot (paintball/models.ts FEET, which is up at the shin). */
+export const wornFin = (r: Rig) => fin(r.move(0, -0.3, 0));
 /** One fin, on a foot that points along -z from the rig: a cuff round the heel, then a blade that widens. */
 export function fin(r: Rig) {
   const dark = tint(FIN, 0.72);

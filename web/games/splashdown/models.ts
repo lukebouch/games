@@ -5,6 +5,8 @@ import { C, GOLD } from '../paintball/look.ts';
 import { STEEL, gunModel } from '../paintball/guns.ts';
 import { grenade, sentry } from '../paintball/models.ts';
 import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../paintball/rules.ts';
+import { goldKey, hookAndLine, jetpack } from './gadgets/models.ts';
+import { fin, tank } from './sea/models.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
@@ -183,6 +185,12 @@ export function floating(r: Rig, kind: Kind, t: number) {
   else if (kind === 'wings') pack(r);
   else if (kind === 'boots') { for (const s of [-1, 1]) { r.push().move(s * 0.24, -0.35 + s * 0.05, 0); boot(r); r.pop(); } }
   else if (kind === 'radar') radar(r.move(0, -0.25, 0), t);
+  else if (kind === 'scuba') tank(r.rz(0.14).scale(1.35));
+  // Crossed, blades up, as they hang in a shop.
+  else if (kind === 'fins') { for (const s of [-1, 1]) { r.push().move(s * 0.17, -0.34, s * 0.07).rz(-s * 0.2).rx(Math.PI / 2 - 0.05).scale(1.3); fin(r); r.pop(); } }
+  else if (kind === 'jets') jetpack(r.rz(0.1).scale(1.2));
+  else if (kind === 'hook') hookAndLine(r.move(0, 0.05, 0));
+  else if (kind === 'key') goldKey(r.rz(0.12).scale(1.15));
   else {
     // Hung on a peg like washing.
     r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);

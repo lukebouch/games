@@ -11,7 +11,13 @@
   &[data-phase=match]:not(:has(.pb-menu:not([hidden]),.pb-load:not([hidden]),#stage>.loading,#asks,#asking,#net)) #bar{display:none}
 }
 /* What runs down, such as breath, over the guns: a bar each, which flashes once it is nearly gone. */
-.pb-meters{left:50%;bottom:calc(3.3% + 5.2rem);translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
+/* It goes up with the guns where those do (../paintball/style.css), and over what is worn, with what is asked over it. */
+.pb-meters,.pb-ask{--up:0rem;--worn:0rem}
+@container(max-width:1300px){.pb-hud:has(.pb-bar>:nth-child(5)) :is(.pb-meters,.pb-ask){--up:3.4rem}}
+@container(max-width:900px){.pb-meters,.pb-ask{--up:3.4rem!important}}
+.pb-hud:has(.pb-bar>.worn) :is(.pb-meters,.pb-ask){--worn:1.6rem}
+body:not(.touch:not(.pad)) .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 7.4rem + var(--up) + var(--worn))}
+.pb-meters{left:50%;bottom:calc(3.3% + 5.2rem + var(--up) + var(--worn));translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
 .pb-meters div{display:flex;align-items:center;gap:.45em;background:#20283acc;border:3px solid var(--ink);padding:.12em .5em}
 .pb-meters i{display:block;width:7.5em;height:.6em;border:2px solid var(--ink);background:linear-gradient(90deg,var(--m) calc(var(--n) * 100%),#20283a 0)}
 .pb-meters .low{border-color:#ff5a48}

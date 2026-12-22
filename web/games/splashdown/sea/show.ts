@@ -10,7 +10,8 @@ import type { Hang } from '../../paintball/arena.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { fin, worn } from './models.ts';
+import { bubbler } from './bubbles.ts';
+import { worn, wornFin } from './models.ts';
 import { PIECE, bubbles, deep, gasp, heart, plunge, regulator, stroke, surface } from './sounds.ts';
 import { seaAt } from './surface.ts';
 import { BREATH, FINS, FIN_ON, PACE, TANK_ON } from './swim.ts';
@@ -20,9 +21,9 @@ type Swimmer = {
   /** The last frame they were drawn in. */ seen: number; under: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; stroke: number; hard: number; flat: number; follow: number; up: number; busy: number; breath: number; foam: number; beat: number;
   hang: Hang & { swim: { stroke: number; hard: number; flat: number; follow: number }; hands?: [[number, number, number], [number, number, number]] }; reach: [[number, number, number], [number, number, number]];
 };
-/** What rises, floats or falls off them: bubbles, foam and drips. The pool is all there ever is, the oldest used again first. */
-type Fleck = { kind: 0 | 1 | 2; x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; top: number };
-const BUBBLE = 0, FOAM = 1, DRIP = 2, MOST = 260;
+/** What floats or falls off them: foam and drips. The pool is all there ever is, the oldest used again first. */
+type Fleck = { kind: 0 | 1; x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; at: number; life: number; top: number };
+const FOAM = 0, DRIP = 1, MOST = 200, BUBBLES = 220;
 /** How far off any of that is drawn, in metres. */
 const SEEN = 55;
 /** How high over their feet a swimmer turns about, at the top and under water, where they are doubled up in all that can be hit. */
@@ -33,14 +34,15 @@ const LAID = 1.38, LYING = 1.24, SUNK = 0.16, TREAD = 0.14;
 const ARMED = 1.1;
 /** Seconds after getting out for which they drip. */
 const WET = 3;
-/** Bubbles and foam are as bright as the light in them. */
+/** Foam is as bright as the light in it. */
 const WHITE = [0.24, 0.26, 0.3, 0.8] as const;
 /** Breath under this share of it is running low. */
 const LOW = 0.3;
 /** Seconds that how to dive is shown for, the first time they swim. */
 const TAUGHT = 7;
 
-export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash, view }) => {
+export const showSwimmers: Show = stage => {
+  const { field, myId, me, world, tell, sound, splash, view } = stage, air = bubbler(stage, BUBBLES);
   const all = new Map<number, Swimmer>(), dripping = new Map<number, { until: number; due: number }>(), flecks: Fleck[] = Array.from({ length: MOST }, () => ({ kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, at: 1, life: 0, top: 0 }));
   const heights = new Map<number, { y: number; vy: number }>();
   let time = 0, step = 0, count = 0, next = 0, beat = 0, hum = 0, swam = 0, low = false, players = new Map<number, PlayerView>(), gear = new Map<number, number>();
@@ -51,7 +53,7 @@ export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash
   }
   const off = (n: number) => (Math.random() - 0.5) * 2 * n;
   const near = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z) < SEEN; };
-  function puff(x: number, y: number, z: number, n: number, wide: number, top: number) { if (near(x, y, z)) for (let i = 0; i < n; i++) add(BUBBLE, x + off(wide), y + off(wide), z + off(wide), off(0.5), 0.6 + Math.random() * 0.7, off(0.5), 0.028 + Math.random() ** 2 * 0.085, 7, top); }
+  function puff(x: number, y: number, z: number, n: number, wide: number, top: number) { if (near(x, y, z)) for (let i = 0; i < n; i++) air.add(x + off(wide), y + off(wide), z + off(wide), off(0.5), 0.6 + Math.random() * 0.7, off(0.5), 0.045 + Math.random() ** 2 * 0.12, top); }
   /** Someone else is heard where they are, and you in your own ears. */
   const heard = (id: number, s: Parameters<typeof tell>[0], q: Spot, loud: number) => { if (id === myId) tell(s, 0, loud); else sound(s, q.x, q.y + 1, q.z, loud * 0.8); };
 
@@ -93,7 +95,8 @@ export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash
     if (q.beat < 0) { q.beat += Math.PI; if (fast > 0.45) { heard(id, stroke(under), p, 0.5); if (!under && near(p.x, p.y, p.z)) field.ripples.add(p.x, p.z, 0.26); } }
     if (under) {
       q.breath -= dt;
-      const c = Math.cos(yaw), s = Math.sin(yaw), fx = p.x - s * 0.5, fz = p.z - c * 0.5;
+      // Out past one ear or the other and up behind them, clear of their own sight.
+      const c = Math.cos(yaw), s = Math.sin(yaw), e = q.beat > 1.5 ? 0.42 : -0.42, fx = p.x + c * e + s * 0.25, fz = p.z - s * e + c * 0.25;
       if (q.breath < 0) { const tanked = !!(gear.get(id)! & TANK_ON); q.breath = tanked ? 3.4 : 2.6 + Math.random() * 1.6; puff(fx, p.y + 0.85, fz, tanked ? 9 : 5, 0.1, top); heard(id, tanked ? regulator : bubbles, p, tanked ? 0.5 : 0.35); }
       // More of them the faster they go: a whole trail behind a dive from high up.
       if (speed > 2 && Math.random() < dt * speed * speed * 0.35) puff(p.x - q.vx * 0.12, p.y + 0.55 - q.vy * 0.12, p.z - q.vz * 0.12, speed > 7 ? 2 : 1, 0.26, top);
@@ -120,20 +123,21 @@ export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash
     if (low && (beat -= dt) <= 0) { beat = lerp(0.5, 1.25, Math.max(0, left) / LOW); tell(heart(1 - Math.max(0, left) / LOW), 0, 1); }
   }
   function drawn(r: Rig, dt: number) {
+    const c = field.cam.position;
     for (const f of flecks) {
       if (f.at >= f.life) continue;
       f.at += dt;
-      if (f.kind === BUBBLE) { const v = 1 + f.s * 9, e = Math.min(1, dt * 3); f.vx += (Math.sin(f.at * 7 + f.s * 400) * 0.35 - f.vx) * e; f.vz += (Math.cos(f.at * 6 + f.s * 300) * 0.35 - f.vz) * e; f.vy += (v - f.vy) * e; }
-      else if (f.kind === DRIP) f.vy -= 11 * dt;
+      if (f.kind === DRIP) f.vy -= 11 * dt;
       f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
-      // Bubbles burst at the top, and drips are lost in it.
-      if (f.kind === BUBBLE && f.y > f.top - 0.03 || f.kind === DRIP && f.vy < 0 && f.y < f.top) { f.at = f.life; continue; }
+      // Drips are lost in the water.
+      if (f.kind === DRIP && f.vy < 0 && f.y < f.top) { f.at = f.life; continue; }
       if (!field.inView(f.x, f.y, f.z, 0.3)) continue;
-      const u = f.at / f.life;
+      // None right in front of anyone's eyes.
+      const u = f.at / f.life, near = clamp((Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z) - 0.4) / 0.8, 0, 1);
+      if (!near) continue;
       r.reset().move(f.x, f.y, f.z);
-      if (f.kind === BUBBLE) { const s = f.s * Math.min(1, f.at * 5) * (1 + 0.25 * Math.sin(f.at * 9 + f.s * 90)); r.ry(f.at * 2).box(s, s * 0.85, s, f.s > 0.06 ? '#d8f6ff' : '#f4fdff').box(s * 0.4, s * 0.4, s * 0.4, '#ffffff', s * 0.35, s * 0.35, -s * 0.35); }
-      else if (f.kind === FOAM) { const s = f.s * (1 + u * 1.6) * Math.min(1, (1 - u) * 2.4); r.ry(f.s * 60).box(s, 0.025, s * 0.7, '#f4fdff'); }
-      else r.box(f.s, f.s * 1.5, f.s, '#d6faff');
+      if (f.kind === FOAM) { const s = near * f.s * (1 + u * 1.6) * Math.min(1, (1 - u) * 2.4); r.ry(f.s * 60).box(s, 0.025, s * 0.7, '#f4fdff'); }
+      else r.box(f.s * near, f.s * 1.5 * near, f.s * near, '#d6faff');
     }
   }
   return {
@@ -146,7 +150,7 @@ export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash
     wear(id, r) {
       const g = gear.get(id) ?? 0, q = all.get(id), pv = players.get(id);
       if (g & TANK_ON) { r.m.set(BACK); worn(r); }
-      if (g & FIN_ON) for (const f of FEET) { r.m.set(f); fin(r); }
+      if (g & FIN_ON) for (const f of FEET) { r.m.set(f); wornFin(r); }
       // Their gun is slung while both hands swim.
       if (q?.hang.hands && q.seen >= count - 1 && pv) { r.m.set(BACK); r.move(0.08, -0.08, g & TANK_ON ? 0.27 : 0.08).rz(0.6).rx(-Math.PI / 2).scale(0.62); gunModel(r, gunOf(pv.f), '#f4ecd6'); }
     },
@@ -174,6 +178,7 @@ export const showSwimmers: Show = ({ field, myId, me, world, tell, sound, splash
       }
       field.things.light = WHITE;
       drawn(field.things.rig, step);
+      air.draw(step);
       mine(step);
     },
     blocks(ox, oy, oz, dx, dy, dz) {

@@ -114,7 +114,7 @@ export const arms = (h: Host): Part => {
     },
     moved(p, k) {
       const b = jumper(p);
-      if (b.bush) still.set(p.id, !b.ground || b.drive || b.seat || b.rail || b.swim || k.side || k.fwd || k.b & (FIRE | USE | JUMP | GADGET) ? 0 : (still.get(p.id) ?? 0) + 1);
+      if (b.bush) still.set(p.id, !b.ground || b.drive || b.seat || b.mount || b.rail || b.swim || k.side || k.fwd || k.b & (FIRE | USE | JUMP | GADGET) ? 0 : (still.get(p.id) ?? 0) + 1);
       // Only a pad ever gives them just that speed.
       if (b.pads && b.vy === PAD.up) {
         const on = props.find(o => o.kind === 'pad' && Math.hypot(o.x - b.x, o.z - b.z) < PAD.half * 1.5 && Math.abs(o.y - b.y) < 1);

@@ -298,7 +298,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
         if (u.what === S.FLY) return 'Your kite shows whoever is about on your side’s map';
         return null;
       }
-      if (!m.ground || m.swim || m.drive || m.seat || m.rail) return null;
+      if (!m.ground || m.swim || m.drive || m.seat || m.mount || m.rail) return null;
       const all = stands();
       let best = -1, close = Infinity;
       for (const n of v.park) { const s = all[n]; if (!s) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < close && d < S.REACH[s.kind] && Math.abs(s.y - m.y) < 1.3) { best = n; close = d; } }

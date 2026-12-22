@@ -1,19 +1,15 @@
-// The server's side of the railway: when it sets off, who is on it, what lies in it and at its stations, what paint that hits it does, and what it does to carts that are in its way. Where the train is follows from the match's ticks (plan.ts).
+// The server's side of the railway: when it sets off, who is on it, what lies in it and at its stations, and what paint that hits it does. Where the train is follows from the match's ticks (plan.ts).
 import { TICK } from '../../../shared/protocol.ts';
 import { pick } from '../../../kit/math.ts';
 import * as K from '../../paintball/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
-import type { World } from '../../paintball/world.ts';
-import type { Drive } from '../fleet/drive.ts';
-import { SPEC } from '../fleet/craft.ts';
-import { meet } from '../fleet/solid.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
-import { CARS, NOSE, ROOF, SEEDS, SIDE, SOLID, STOWED, TAIL, ahead, into, outOf, trainAt, type Spot } from './cars.ts';
+import { NOSE, SEEDS, SOLID, STOWED, TAIL, ahead, outOf, trainAt } from './cars.ts';
 import { inTheWay, nearest } from './line.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
-import { headOf, inWay, lay, railsOf, trained } from './step.ts';
+import { inWay, lay, trained } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
 
 export type { Told };
@@ -22,23 +18,6 @@ const NEVER = 1e9;
 /** What it carries that is worth catching a train for, and what waits on the platforms. */
 const FREIGHT: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol', 'rpg', 'smock', 'smock', 'sentry', 'wings', 'boots', 'radar', 'jets', 'jets', 'hook', 'hook', 'blunderbuss', 'bouncer', 'bubbles', 'bush', 'sprinkler'];
 const PARCELS: readonly Kind[] = ['rifle', 'machine', 'sniper', 'paint', 'paint', 'smock', 'grenades', 'smoke', 'duck', 'pad', 'tent', 'boots', 'hook', 'scuba', 'slingshot'];
-const a: Spot = { x: 0, y: 0, z: 0 };
-
-/** Someone's cart that the train has run into, thrown off the line, or null. `fits` is whether it could stand there. */
-export function shunted(w: World, tick: number, q: Drive, fits: (x: number, z: number) => boolean): Drive | null {
-  const all = railsOf(w); if (!all) return null;
-  const t = trainAt(all.plan, tick), s = SPEC[q.kind], n = { x: 0, z: 0 }, mid = t.cars[3]; if ((q.x - mid.x) ** 2 + (q.z - mid.z) ** 2 > 32 * 32) return null;
-  for (let c = 0; c < CARS.length; c++) {
-    const f = t.cars[c], fore = c ? 0 : 0.45; if (q.y + s.low > f.y + ROOF || q.y + s.high < f.y + 0.35) continue;
-    const deep = meet(q.x, q.z, q.yaw, s.wide, s.long, f.x + f.fx * fore, f.z + f.fz * fore, headOf(f), SIDE + 0.1, CARS[c].half + (c ? 0.3 : 0.45), n); if (!deep) continue;
-    // Off to the side it is more on already, and on ahead a little if it was hit head on. Something that heavy is only nudged by a train that stands.
-    into(f, q.x, q.y, q.z, a); const way = a.x < 0 ? -1 : 1, front = c === 0 && a.z < -CARS[0].half && f.v > 0.6 || c === CARS.length - 1 && a.z > CARS[c].half && f.v < -0.6, rx = -f.fz * way, rz = f.fx * way;
-    if (!front) { const out = Math.max(0, q.vx * n.x + q.vz * n.z), at = [deep + 0.03, deep + 0.4].map(d => [q.x + n.x * d, q.z + n.z * d]).find(([x, z]) => fits(x, z)) ?? [q.x, q.z]; const go = Math.max(out, f.v ? 1.6 : 0); return { ...q, x: at[0], z: at[1], vx: n.x * go, vz: n.z * go }; }
-    const hard = Math.abs(f.v), at = [[0.22, deep], [0.4, deep], [0.5, 0], [0.3, 0]].map(([o, d]) => [q.x + rx * o + n.x * d, q.z + rz * o + n.z * d]).find(([x, z]) => fits(x, z)) ?? [q.x, q.z];
-    return { ...q, x: at[0], z: at[1], vx: f.fx * f.v * 0.9 + rx * (3.4 + hard * 0.35), vz: f.fz * f.v * 0.9 + rz * (3.4 + hard * 0.35), vy: 1.5 + hard * 0.12, turn: way * (a.z < 0 ? 1 : -1) * (1.4 + hard * 0.18) };
-  }
-  return null;
-}
 
 export function railway(host: Host): Part & { readonly plan: Plan } {
   const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => 1 + KINDS.indexOf(pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd)));

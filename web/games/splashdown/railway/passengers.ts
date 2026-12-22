@@ -8,6 +8,7 @@ import * as P from '../../paintball/physics.ts';
 import { groundAt, overlaps, sees } from '../../paintball/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
+import { SPEC } from '../steeds/kinds.ts';
 import { CARS, NOSE, TAIL, ahead, into, newFrame, outOf, place, trainAt, type Train } from './cars.ts';
 import { STANDS, beside, newOn, on } from './line.ts';
 import { STOP, type Plan } from './plan.ts';
@@ -99,9 +100,11 @@ export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
   /** Off the line when the train comes, and not onto it until it has gone by. */
   function wary(p: Player, b: Jumper, t: Train): Step[] | null {
     const { now: n } = t; if (Math.abs(n.v) < 0.3) return null;
-    const q = beside(b.x, b.z); if (!q || q.off > 5 || q.off < -5 || b.y < q.y - 1.5 || b.y > q.y + 2.5) return null;
+    const q = beside(b.x, b.z), far = b.mount ? 9 : 5; if (!q || q.off > far || q.off < -far || b.y < q.y - 1.5 || b.y > q.y + 2.5) return null;
     const gap = ahead(n, q.s), soon = gap > -NOSE - TAIL - 2 && gap < Math.max(6, Math.abs(n.v) * SOON); if (!soon) { held.delete(p.id); return null; }
     on(q.s, here); const s = q.off < 0 ? -1 : 1, rx = -here.dz, rz = here.dx;
+    // In the saddle they are over it in a moment, and pull up only where there is still room to.
+    const pace = b.mount ? Math.max(0, -(b.vx * rx + b.vz * rz) * s) : 0; if (b.mount && Math.abs(q.off) - CLEAR - 1.4 < pace * pace / (2 * SPEC[b.mount.kind].stop)) return null;
     if (Math.abs(q.off) < CLEAR) {
       const room = (o: number) => { const x = here.x + rx * o * 2.7, z = here.z + rz * o * 2.7, y = Math.max(groundAt(w, x, z), here.y); return y < here.y + 0.6 && P.fits(w, x, y + 0.35, z); };
       const way = room(s) ? s : room(-s) ? -s : 0;

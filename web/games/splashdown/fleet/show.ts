@@ -181,7 +181,7 @@ export const showFleet: Show = stage => {
   }
   const nearest = (): Ship | null => {
     const m = me();
-    if (!m || m.rail || m.swim?.under && !ships.some(s => s.kind === 'sub')) return null;
+    if (!m || m.rail || m.mount || m.swim?.under && !ships.some(s => s.kind === 'sub')) return null;
     let best: Ship | null = null, near = REACH;
     for (const s of ships) { if (!levelWith(s, m.y) || !s.seats.slice(0, SPEC[s.kind].seats.length).includes(0)) continue; const d = besideOf(s, m.x, m.z); if (d < near) { near = d; best = s; } }
     return best;

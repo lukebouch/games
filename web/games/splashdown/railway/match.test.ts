@@ -5,29 +5,43 @@ import * as G from '../../paintball/rules.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import type { Player } from '../../paintball/match.ts';
-import { groundAt, overlaps } from '../../paintball/world.ts';
+import { groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { bare } from '../bare.ts';
 import { SPEC } from '../fleet/craft.ts';
 import { parked } from '../fleet/drive.ts';
-import { room } from '../fleet/solid.ts';
+import { meet, room } from '../fleet/solid.ts';
+import { step } from '../drop.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import type { Part } from '../parts.ts';
 import * as R from '../rules.ts';
+import { KINDS, SPEC as BEASTS } from '../steeds/kinds.ts';
+import type { Steed } from '../steeds/move.ts';
+import type { Steeds } from '../steeds/steeds.ts';
+import { sit } from '../steeds/step.ts';
 import { NONE } from '../twists/days.ts';
-import { BELL, CARS, NOSE, ROOF, STOWED, TAIL, WHISTLE, ahead, into, outOf, trainAt } from './cars.ts';
+import { BELL, CARS, NOSE, ROOF, SIDE, STOWED, TAIL, WHISTLE, ahead, into, outOf, trainAt } from './cars.ts';
 import { CROSSES, LENGTH, STANDS, inTheWay, newOn, on, wrap } from './line.ts';
 import { Plan, STOP, newNow } from './plan.ts';
-import { shunted, type railway } from './railway.ts';
+import type { railway } from './railway.ts';
+import { shunted } from './shunt.ts';
 import { STATIONS } from './route.ts';
 import { callFor, rings, shut } from './signals.ts';
-import { laidOff, lay, touchdown } from './step.ts';
+import { headOf, laidOff, lay, touchdown } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
 
 type Line = ReturnType<typeof railway>;
-function setup(seed = 5, fill = 0) {
+/** Works out every control in the saddle again as its rider's browser would, and checks that it comes to the same, once they have been told the train's time. */
+class Watched extends Splashdown {
+  protected override move(p: Player, k: K.Control) {
+    const b = structuredClone(p.body) as Jumper, g = structuredClone(p.weapon), ball = super.move(p, k), now = p.body as Jumper;
+    if (b.mount && now.mount && b.train) { step((this as unknown as { land: World }).land, b, g, k, false); assert.deepEqual({ ...b, pack: 0 }, { ...now, pack: 0 }); }
+    return ball;
+  }
+}
+function setup(seed = 5, fill = 0, keep?: 'only') {
   let r = seed * 7919 + 1; const rnd = () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 2 ** 32; };
-  const m = bare(new Splashdown({ settings: { ...R.defaults(), fill, twist: NONE }, players: () => [{ id: 1, name: 'P1', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, rnd));
+  const m = bare(new Watched({ settings: { ...R.defaults(), fill, twist: NONE }, players: () => [{ id: 1, name: 'P1', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, rnd), keep);
   let seq = 0; const go = (seconds: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < seconds / TICK; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never); m.tick(); } };
   const put = (p: Player, x: number, y: number, z: number) => { const b = p.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); };
   go(G.COUNTDOWN + 0.2); const line = (m as unknown as { parts: Part[] }).parts.find(p => 'plan' in p) as Line; return { m, go, put, line, me: m.find(1)!, train: () => trainAt(line.plan, m.ticks) };
@@ -74,7 +88,7 @@ test('a cart left on a crossing is thrown clear by the train, whole, and is not 
     if (Math.abs(plan.at(t, newNow()).v) < 2) continue;
     const at = on(c.at, newOn()), x = at.x - at.dz * off, z = at.z + at.dx * off; let q = parked(0, 'cart', x, groundAt(w, x, z), z, Math.atan2(-at.dx, -at.dz) + 1.4), hit = 0;
     for (let k = 0; k < 60 * 12; k++) {
-      const to = shunted(w, t + k, q, (a, b) => room(w, 'cart', a, q.y, b, q.yaw)); if (to) { hit++; q = { ...to }; }
+      const to = shunted(w, t + k, q, SPEC.cart, (a, b) => room(w, 'cart', a, q.y, b, q.yaw)); if (to) { hit++; q = { ...to }; }
       // Only slid here: what its wheels do then is the fleet's affair.
       if (room(w, 'cart', q.x + q.vx * TICK, q.y, q.z + q.vz * TICK, q.yaw)) q = { ...q, x: q.x + q.vx * TICK, z: q.z + q.vz * TICK }; q.vx *= 0.97; q.vz *= 0.97;
     }
@@ -96,4 +110,26 @@ test('robots left on the line are off it before the train comes, and none is eve
   const ways = all.map((p, i) => { const s = wrap(train().now.s + train().now.d * (NOSE + 34 + i * 7)), q = on(s, newOn()); put(p, q.x + (i % 3 - 1) * 0.5, q.y + 0.05, q.z); return s; });
   for (let i = 0; i < 60 * 26; i++) { go(TICK); for (const [n, p] of all.entries()) { const b = p.body as Jumper; if (p.alive && b.train?.hit === m.ticks) hits++; if (p.alive && Math.abs(ahead(train().now, ways[n])) < 1 && b.train?.on) on1++; } }
   assert.ok(hits <= 2, `${hits} were hit`);
+});
+
+/** How far an animal is into the train, at worst. */
+const into2 = (t: ReturnType<typeof trainAt>, q: Steed) => Math.max(...t.cars.map((f, c) => Math.abs(q.y - f.y) > 2.5 ? 0 : meet(q.x, q.z, q.yaw, BEASTS[q.kind].wide, BEASTS[q.kind].long, f.x, f.z, headOf(f), SIDE, CARS[c].half, { x: 0, z: 0 })));
+
+test('an animal left on the line is bundled out of the way of the train, which never goes through it, and doesn\u2019t stay there', () => {
+  for (const kind of KINDS) if (kind !== 'dolphin') for (const off of [-0.8, 0.3]) {
+    const { m, go, train } = setup(5, 0, 'only'), beasts = m.parts.find((p): p is Steeds => 'only' in p)!; go(STOP * TICK + 6);
+    const now = train().now, p = on(wrap(now.s + now.d * (NOSE + 16)), newOn()); beasts.only([[kind, p.x - p.dz * off, p.z + p.dx * off]]); let deep = 0, moved = 0; const from = beasts.all[0].at;
+    for (let i = 0; i < 60 * 9; i++) { go(TICK); const q = beasts.all[0].at; deep = Math.max(deep, into2(train(), q)); moved = Math.max(moved, Math.hypot(q.x - from.x, q.z - from.z)); }
+const q = beasts.all[0].at; assert.ok(deep < 0.25, `the train went ${deep} m into a ${kind}`); assert.ok(moved > 2 && !inTheWay(q.x, q.y, q.z), `a ${kind} is still on the line`);
+  }
+});
+
+test('whoever sits on one in the way of the train is shoved aside with it, and stays in the saddle', () => {
+  for (const kind of KINDS) if (kind !== 'dolphin') {
+    const { m, me, go, put, train } = setup(5, 0, 'only'), beasts = m.parts.find((p): p is Steeds => 'only' in p)!, b = me.body as Jumper; go(STOP * TICK + 6);
+    beasts.only([[kind, 4, -20]]); const q = beasts.all[0].at; put(me, q.x + BEASTS[kind].wide + 0.8, q.y, q.z); go(3 * TICK); go(TICK, { b: K.DROP }); go(2 * TICK); assert.ok(b.mount, `nobody got on the ${kind}`);
+    const now = train().now, p = on(wrap(now.s + now.d * (NOSE + 12)), newOn()); b.mount = { ...b.mount, x: p.x + p.dz * 0.4, y: p.y + 0.1, z: p.z - p.dx * 0.4 }; sit(b, b.mount); let deep = 0, moved = 0; const from = b.mount;
+    for (let i = 0; i < 60 * 9; i++) { go(TICK); assert.ok(b.mount && me.alive, `they were thrown off the ${kind}`); deep = Math.max(deep, into2(train(), b.mount)); moved = Math.max(moved, Math.hypot(b.mount.x - from.x, b.mount.z - from.z)); }
+    assert.ok(deep < 0.25, `the train went ${deep} m into a ${kind} with somebody on it`); assert.ok(moved > 2 && !inTheWay(b.mount!.x, b.mount!.y, b.mount!.z), `the ${kind} is still on the line`);
+  }
 });

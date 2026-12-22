@@ -8,6 +8,7 @@ import type { Tide } from '../sea/surface.ts';
 import { SPEC, isBoat } from './craft.ts';
 import { EACH_NEAR, meet, seatAt, type Near } from './solid.ts';
 import { afloat, dive, fly, wheel } from './moves.ts';
+import { sway } from '../tempest/sway.ts';
 
 /** Everything there is to drive, in the order the view numbers them. */
 export const CRAFT = ['buggy', 'cart', 'jetski', 'speedboat', 'sub', 'balloon', 'pedalo'] as const;
@@ -79,7 +80,7 @@ function clearOf(w: World, b: Jumper, near: Near) {
 /** At the wheel, or in a seat beside it. */
 export const drive: Way = (w, b, m, k) => {
   if (b.drive) {
-    const q = moveOn(w, b.drive, k, b.tide, b.near);
+    const q = sway(w, moveOn(w, b.drive, k, b.tide, b.near), b.gale, b.slip);
     b.drive = q;
     sit(b, q, 0);
     // Both hands are on the wheel.

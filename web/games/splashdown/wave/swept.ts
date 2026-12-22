@@ -80,7 +80,7 @@ export const swept: Way = (w, b, m, k) => {
   return false;
 };
 /** Moves them along, as far as there is room. */
-function push(w: World, b: Jumper, x: number, z: number) {
+export function push(w: World, b: Jumper, x: number, z: number) {
   const h = P.heightOf(b), y = b.y + 0.02, r = G.HALF;
   if (x) b.x += slide(w, 0, x, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);
   if (z) b.z += slide(w, 2, z, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);

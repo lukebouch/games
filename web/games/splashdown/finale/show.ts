@@ -10,6 +10,7 @@ import { today as dayNow } from '../skies/today.ts';
 import { DAYS } from '../twists/days.ts';
 import { TASKS, isDone, type Task } from '../badges/tasks.ts';
 import type { Award } from './awards.ts';
+import { guideButton } from '../guide/reader.ts';
 import { postcard } from './postcard.ts';
 import { newTrip, note, sort, words } from './trip.ts';
 
@@ -38,7 +39,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'splashdown-postcard.png'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }), 'Save postcard');
-    return el('div', 'sd-keep', el('figure', '', card, save), list);
+    return el('div', 'sd-keep', el('figure', '', card, el('div', 'sd-keep-do', guideButton(), save)), list);
   }
   return {
     view(next, o) {

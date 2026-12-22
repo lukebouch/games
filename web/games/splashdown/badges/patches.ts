@@ -19,6 +19,10 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   duck: { cloth: '#49b8c8', ink: { y: '#ffcf3f', o: '#ff7a2f', k: '#20283a', w: '#fff' }, rows: ['..yyy...', '.yyky...', 'ooyyy...', '..yy...y', '.yyyyyyy', '.yyyyyy.', '..yyyy..', 'ww.ww.ww'] },
   hook: { cloth: '#3f8f7a', ink: { w: '#f4ecd6', o: '#ff9d42', k: '#20283a', b: '#8a5228' }, rows: ['bb......', '..bb....', '....bbw.', '......w.', '.oo...w.', 'okooo.w.', 'oooooow.', '.oo..o..'] },
   paw: { cloth: '#c9854a', ink: { d: '#4a2c1a' }, rows: ['........', '..d..d..', 'd.d..d.d', 'd......d', '..dddd..', '.dddddd.', '.dddddd.', '..d..d..'] },
+  heart: { cloth: '#f7b6c2', ink: { r: '#d9384a', w: '#fff' }, rows: ['........', '.rr..rr.', 'rwrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...', '........'] },
+  berry: { cloth: '#cfe3a1', ink: { g: '#3f8f3a', r: '#b0305c', w: '#fff' }, rows: ['...gg...', '..gggg..', '...g....', '.rr..rr.', 'rwrrrwrr', 'rrrrrrrr', '.rr..rr.', '........'] },
+  shoe: { cloth: '#b9d8e8', ink: { s: '#5b6470', w: '#fff', y: '#ffcf3f' }, rows: ['.ss..ss.', '.sw..ws.', 'ss....ss', 'sw....ws', 'ss....ss', '.sw..ws.', '.ssssss.', '..ssss..'] },
+  balloon: { cloth: '#9fd4ea', ink: { r: '#e2413a', y: '#ffc93c', k: '#5f3b22', b: '#b98548' }, rows: ['..ryyr..', '.rryyrr.', '.rryyrr.', '.rryyrr.', '..ryyr..', '...kk...', '..k..k..', '..bbbb..'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */
 export function patch(g: CanvasRenderingContext2D, which: string, x: number, y: number, r: number) {

@@ -40,7 +40,7 @@ const LAG = 0.3;
  * It changes no faster than STEEP as the wheel goes along, and is never under the ground. `climb` is how high a step of the ground may be, and `boxes` one of anything built.
  */
 export function under(w: World, x: number, z: number, y: number, climb = CLIMB, boxes = climb): number {
-  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.terrain.h, i = Math.floor(x + hw), k = Math.floor(z + hd);
+  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.high ?? w.terrain.h, i = Math.floor(x + hw), k = Math.floor(z + hd);
   let best = groundAt(w, x, z);
   if (i < 0 || k < 0 || i >= w.w || k >= w.d) return best;
   // First what it is right over, as the next step is counted from that.
@@ -91,7 +91,7 @@ export const EACH_NEAR = 7;
 export type Near = readonly number[];
 /** Whether anything reaches into a box, which is let start higher over the ground than over what is built, as a hull slides up a beach but not onto a dock. */
 function full(w: World, x0: number, z0: number, x1: number, z1: number, earth: number, built: number, top: number): boolean {
-  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.terrain.h;
+  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.high ?? w.terrain.h;
   for (let k = Math.max(0, Math.floor(z0 + hd)); k <= Math.min(w.d - 1, Math.floor(z1 + hd)); k++) for (let i = Math.max(0, Math.floor(x0 + hw)); i <= Math.min(w.w - 1, Math.floor(x1 + hw)); i++) {
     const c = k * w.w + i;
     if (earth < h[c]) return true;

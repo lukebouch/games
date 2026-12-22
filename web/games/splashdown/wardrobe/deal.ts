@@ -5,6 +5,8 @@ import { COMMON } from './hats.ts';
 
 /** How many numbers each hat on the ground takes in View.strewn: whose it was, or 0, which it is, and where. */
 export const LAID = 5;
+/** How near a hat is put on, in metres. */
+export const REACH = 1;
 /** From 0 up to 1, the same every time for the same three. */
 export function chance(seed: number, id: number, n: number) {
   let h = Math.imul(seed ^ Math.imul(id + 97, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(n + 1, 0xc2b2ae35);

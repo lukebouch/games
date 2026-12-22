@@ -27,7 +27,7 @@ export const soaking = (h: Host, coats: Set<number>): Soaking => {
   /** Ticks each has stood in water without firing. */
   const dips = new Map<number, number>();
   /** Whether water is there to be scooped up: they wade or swim, on foot. */
-  const bathing = (p: Player) => { const b = jumper(p); return !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && (b.wade || !!b.swim || waterAt(h.world, b.x, b.y + 0.1, b.z) !== undefined); };
+  const bathing = (p: Player) => { const b = jumper(p); return !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && (b.wade || !!b.swim || waterAt(h.world, b.x, b.y + 0.1, b.z) !== undefined); };
   function fill(p: Player, was: number, now: number) {
     const m = p.weapon, bag = P.bagOf(m);
     if (!m.reload && m.ammo < m.hopper) m.ammo = Math.min(m.hopper, m.ammo + share(m.hopper, was, now, FILLS));

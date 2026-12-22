@@ -10,9 +10,15 @@ import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
+import type { Herd } from './steeds/ground.ts';
+import type { Steed } from './steeds/move.ts';
 import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
+import type { Gale } from './tempest/wind.ts';
+import type { Whirl } from './tempest/whirled.ts';
+import type { Slip, Snowed } from './tempest/snowed.ts';
+import type { Ate } from './forage/step.ts';
 import type { Worn } from './gear.ts';
 
 /** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
@@ -27,10 +33,14 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** E was down last tick, so that holding it is one press. */ gripped?: true;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
+  /** The animal they ride, as it moves, and those about them. */ mount?: Steed; herd?: Herd;
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
+  /** The twister, while there is one, and once it has them. */ gale?: Gale; whirl?: Whirl;
+  /** An avalanche, while it runs, and once it has them. */ slip?: Slip; snow?: Snowed;
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
-  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What carries them along: a zip line, a cable car, a cannon's shot, a balloon. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What they have eaten that is still doing something to them. */ ate?: Ate;
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.

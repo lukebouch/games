@@ -13,6 +13,7 @@ import type { Show, Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
 import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
+import { landed } from '../guide/wild.ts';
 import { GLOWS, catching } from './fishes.ts';
 import { POST, afloat, watching } from './ground.ts';
 import * as M from './models.ts';
@@ -134,7 +135,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     const from = 0.72 * (1 - out), px = s.x + (f.x - s.x) * from, pz = s.z + (f.z - s.z) * from, py = lerp(f.y, s.y + 1.95, smooth(out)) + Math.sin(out * Math.PI) * 1.1;
     M.line(r, u.tip, { x: px, y: py, z: pz }, 0);
     if (GLOWS.has(c.id)) field.things.light = LIT;
-    catching(r.reset().move(px, py, pz).ry(s.yaw).rx(1.3 - out * 1.3).ry(out * Math.PI / 2), u.fish, sizeOf(u.at + S.REELING), calm ? 0 : Math.sin(at * 30) * 0.5);
+    catching(r.reset().move(px, py, pz).ry(s.yaw).rx(1.3 - out * 1.3).ry(out * Math.PI / 2), u.fish, sizeOf(u.at + S.REELING), calm ? 0 : Math.sin(at * 30) * 0.5); landed(r, u.fish, sizeOf(u.at + S.REELING), u.id === myId);
   }
   /** Where a kite flies, `t` seconds after it was let go. */
   function aloft(s: Stand, at: number, t: number) {
@@ -234,7 +235,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       } else if (u?.what === S.HOLD && CATCHES[u.fish]) {
         if (GLOWS.has(CATCHES[u.fish].id)) field.things.light = LIT;
         const up = 1 + (calm ? 0 : Math.abs(Math.sin(t * 7)) * 0.05 * Math.max(0, 1.4 - t));
-        r.push().move(0, 2.2 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); r.pop();
+        r.push().move(0, 2.2 * up, -0.1).ry(Math.PI / 2); catching(r, u.fish, sizeOf(u.at), calm ? 0 : Math.sin(t * 17) * Math.max(0.12, 0.55 - t * 0.18)); landed(r, u.fish, sizeOf(u.at), id === myId); r.pop();
         field.things.light = light;
       } else if (u?.what === S.TOAST) { r.push().move(0.19, 0.84, -0.42).rx(-0.12 + (calm ? 0 : Math.sin(t * 1.3) * 0.03)); M.marshmallow(r, smooth(t / (S.TOASTING * TICK))); r.pop(); }
       else if (u?.what === S.LIGHT) { r.push().move(0.02, 0.62, -0.56); r.box(0.08, 0.06, 0.06, '#5b6478', -0.07, 0, 0).box(0.05, 0.05, 0.14, '#c9ced8', 0.05, 0.02, 0); const f = [0.1, 0.62, 1.1].some(a => t > a && t < a + 0.12); if (f) { field.things.light = LIT; for (let i = 0; i < 6; i++) r.push().ry(i).rx(i * 1.7).box(0.03, 0.03, 0.26, '#ffe27a', 0, 0, -0.12).pop(); field.things.light = light; } r.pop(); }
@@ -297,7 +298,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
         if (u.what === S.FLY) return 'Your kite shows whoever is about on your side’s map';
         return null;
       }
-      if (!m.ground || m.swim || m.drive || m.seat || m.rail) return null;
+      if (!m.ground || m.swim || m.drive || m.seat || m.mount || m.rail) return null;
       const all = stands();
       let best = -1, close = Infinity;
       for (const n of v.park) { const s = all[n]; if (!s) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < close && d < S.REACH[s.kind] && Math.abs(s.y - m.y) < 1.3) { best = n; close = d; } }

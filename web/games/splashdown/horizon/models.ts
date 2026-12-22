@@ -2,6 +2,8 @@
 // Nothing is laid flat over anything else, as from that far off the two would flicker.
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { hash } from '../../paintball/kit.ts';
+import { DESIGNS } from '../balloons/designs.ts';
+import { CLOTHS } from '../balloons/looks.ts';
 import type { At } from './routes.ts';
 
 /** What a block is made of, for the far scenery's own finish (paintball/far/sheet.ts), then how open it is and how much sun it gets. */
@@ -97,7 +99,8 @@ export function airship(b: Boxes, t: number) {
 /** How wide each ring of a balloon is, how far up and how high. */
 const RINGS = [[7, 0, 3.4], [12, 3.4, 3.6], [17, 7, 4], [20, 11, 5], [21, 16, 5], [18, 21, 3.6], [11, 24.6, 2.4]] as const, ROPES = [-1.8, 1.8];
 export function balloon(b: Boxes, t: number, i: number) {
-  const r = b.rig, a = PAINTS[(i * 2 + 1) % 8], c = i % 2 ? '#fff3da' : PAINTS[(i * 2 + 2) % 8];
+  // In the colours of those over the island, which are of the same club.
+  const r = b.rig, [a, c] = CLOTHS[DESIGNS[(i * 3 + 1) % 8]];
   b.light = SOLID;
   r.rx(sin(t * 0.4 + i) * 0.03).rz(cos(t * 0.33 + i) * 0.03);
   for (let k = 0; k < RINGS.length; k++) { const [w, y, h] = RINGS[k]; r.up(w, h, w * 0.72, k % 2 ? c : a, 0, y).up(w * 0.72, h, w, k % 2 ? a : c, 0, y); }

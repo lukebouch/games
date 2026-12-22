@@ -20,15 +20,18 @@ import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
+import { balloons } from './balloons/balloons.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
+import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
+import { steeds } from './steeds/steeds.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
 import { GUN_OF, KINDS, LOAD, POCKET, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, hideKeys } from './gear.ts';
@@ -39,13 +42,16 @@ import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
 import { parklife } from './parklife/server.ts';
-import { deal as dealTown, withTown } from './visitors/town.ts';
+import { deal as dealTown, parties, withTown } from './visitors/town.ts';
 import { visitors } from './visitors/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
+import { DAYS as SKIES } from './skies/days.ts';
+import { forage } from './forage/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
 import { gulls } from './gull/server.ts';
+import { folk } from './folk/server.ts';
 import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { read, type Input } from './wardrobe/wish.ts';
 import type { Chute, Own, View } from './protocol.ts';
@@ -118,8 +124,16 @@ export class Splashdown extends PaintballMatch {
     if (sky.wind) this.flight.wind = sky.wind;
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
-    this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), this.soak = soaking(host, this.smocks)];
+    const locals = folk(host, sky.view().sky, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room + 1 })));
+    this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys), ...locals.posts];
+    // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
+    const craft = fleet(host);
+    const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
+    let wild: ReturnType<typeof wildlife>;
+    let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
+    const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks)];
+    // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
+    this.parts = [balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground), ...parts];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -133,8 +147,9 @@ export class Splashdown extends PaintballMatch {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); }, get sight() { return sight(); }, get guide() { return guide(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), dab: (by, at, n, on) => this.dab(by, at, n, on), finds: () => this.lying(),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, nature: to => { Object.assign(this.world, to); Object.assign(this.land, to); }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), dab: (by, at, n, on) => this.dab(by, at, n, on), finds: () => this.lying(),
       sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
+      reached: p => [...this.parts.flatMap(q => q.reach?.(p) ?? []), ...[...this.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z }))],
       did: (p, what, which) => { for (const o of this.parts) o.did?.(p, what, which); },
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
@@ -169,7 +184,7 @@ export class Splashdown extends PaintballMatch {
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
-    if (up && !b.aboard && !b.air) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
+    if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
     if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, true);
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
@@ -245,13 +260,19 @@ export class Splashdown extends PaintballMatch {
     return !bot && isWorn(kind) && !b[kind];
   }
   /** Picks up what is at their feet: when `asked`, a gun they lack or another kind of thing for their pocket, in place of the gun in hand or what is in the pocket if there is no room, else whatever they want. */
-  private take(p: Player, asked = false) {
-    const b = p.body as Jumper;
+  private *takes(p: Player, asked: boolean) {
+    const b = p.body;
     for (const f of this.lying()) {
       if (Math.abs(f.p[0] - b.x) > R.REACH || Math.abs(f.p[2] - b.z) > R.REACH || Math.abs(f.p[1] - b.y) > 1.3) continue;
-      const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun);
-      const inPocket = isPocketed(kind) ? pocketOf(p) : null;
-      if (asked ? gun === undefined ? !isPocketed(kind) || inPocket?.kind === kind : had : !this.wants(p, f)) continue;
+      const { kind } = f, gun = GUN_OF[kind];
+      if (asked ? gun === undefined ? !isPocketed(kind) || pocketOf(p)?.kind === kind : P.bagOf(p.weapon).some(h => h.gun === gun) : !this.wants(p, f)) continue;
+      yield f;
+    }
+  }
+  private take(p: Player, asked = false) {
+    const b = p.body as Jumper;
+    for (const f of this.takes(p, asked)) {
+      const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun), inPocket = isPocketed(kind) ? pocketOf(p) : null;
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
       if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p);
@@ -302,7 +323,7 @@ export class Splashdown extends PaintballMatch {
   }
   /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
   private spill(p: Player) {
-    const b = p.body as Jumper, w = this.world, y = b.swim ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
+    const b = p.body as Jumper, w = this.world, y = b.swim || b.mount || b.rail ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
     const out = pocketOf(p);
     if (out) things.push([out.kind, out.n]);
     for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);

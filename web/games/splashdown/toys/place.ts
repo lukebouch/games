@@ -17,7 +17,7 @@ const GROUND: Record<string, readonly string[]> = {
 };
 const road = new Set(GROUND.road);
 const capAt = (w: World, x: number, z: number) => w.terrain.cap[Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2)] ?? '';
-const isRoad = (w: World, x: number, z: number) => road.has(capAt(w, x, z));
+export const isRoad = (w: World, x: number, z: number) => road.has(capAt(w, x, z));
 const inside = (w: World, x: number, z: number, edge = 12) => Math.abs(x) < w.w / 2 - edge && Math.abs(z) < w.d / 2 - edge;
 /** How high the sea stands. */
 const SEA = -0.6;
@@ -39,7 +39,7 @@ function clear(w: World, x: number, z: number, { room, tall, ground, hung }: Whe
   return y;
 }
 /** Whether someone can walk straight there, a step up or down at a time. */
-function walkable(w: World, from: Spot, x: number, z: number): boolean {
+export function walkable(w: World, from: Spot, x: number, z: number): boolean {
   const dx = x - from.x, dz = z - from.z, n = Math.ceil(Math.hypot(dx, dz) / 0.5);
   let y = groundAt(w, from.x, from.z);
   for (let i = 1; i <= n; i++) {
@@ -56,7 +56,7 @@ function overhead(w: World, x: number, y: number, z: number, low: number, high: 
 }
 
 /** Everywhere someone is known to be able to walk to that is out on the ground: what is for finding lies there, and people come in there. */
-function starts(w: World): Spot[] {
+export function starts(w: World): Spot[] {
   const all = [...LOOT.map(([x, y, z]) => ({ x, y, z })), ...w.scattered];
   return all.filter(s => Math.abs(groundAt(w, s.x, s.z) - s.y) < 0.3 && waterAt(w, s.x, s.y, s.z) === undefined);
 }

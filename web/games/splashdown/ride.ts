@@ -13,16 +13,23 @@ import { colorOf } from '../paintball/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, over } from './drop.ts';
 import { showArms } from './arms/show.ts';
+import { showBalloons } from './balloons/show.ts';
 import { showChests } from './chests/show.ts';
 import { showFleet } from './fleet/show.ts';
+import { showFolk } from './folk/show.ts';
+import { showForage } from './forage/show.ts';
 import { showGadgets } from './gadgets/show.ts';
 import { showHorizon } from './horizon/show.ts';
 import { showLife } from './sea/life.ts';
+import { showGuide } from './guide/show.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
+import { showSteeds } from './steeds/show.ts';
 import { showSwimmers } from './sea/show.ts';
 import { showWildlife } from './wildlife/show.ts';
 import { showWave } from './wave/show.ts';
+import { showAvalanche } from './tempest/avalanche-show.ts';
+import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
@@ -76,7 +83,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms, showSoak];
+const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -98,7 +105,7 @@ export const ride: Extra['open'] = given => {
   let got: number | null = null;
   const mine = () => me() as Mine | null;
   const air = new Air();
-  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), veiled: (...way) => parts.some(p => p.veils?.(...way)), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
@@ -152,7 +159,7 @@ export const ride: Extra['open'] = given => {
     finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
     soft: at => parts.some(p => p.soft?.(at)),
     wings,
-    dress: id => first(p => p.dress?.(id)),
+    dress(id) { const o = first(p => p.dress?.(id)); return first(p => p.alter?.(id, o)) ?? o; },
     frame(dt, tick, part) {
       if (!v) return;
       time += dt;
@@ -233,7 +240,7 @@ export const ride: Extra['open'] = given => {
       let here = first(p => p.ask?.());
       if (here) return here;
       const bag = bagOf(m), had = held();
-      each((kind, x, y, z) => {
+      if (!m.mount) each((kind, x, y, z) => {
         if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
         const gun = GUN_OF[kind], mine = gun !== undefined ? bag.length >= SLOTS && !bag.some(h => h.gun === gun) ? NAMES[kindOf(m)] : null : isPocketed(kind) && had && had.name !== NAMES[kind] ? had.name : null;
         if (mine) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`;
@@ -245,7 +252,7 @@ export const ride: Extra['open'] = given => {
       if (!v) return '';
       if (v.phase === 'ready') return `${SKIES[v.sky[0]].name} · ${v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land'}`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
-      const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
+      const m = mine(), w = world(), high = (m?.air || m?.rail?.on === 'balloon' && !m.rail.q.down) && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
       const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
       return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;

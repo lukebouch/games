@@ -215,22 +215,27 @@ const ROUND = 0.5;
 const STEP = 0.55;
 /** How wide someone is, as good as round. */
 const WIDE = 0.34;
+/** What else stands about for the match, which some other part has set out and people are kept out of just as they are of toys. */
+const lumps = new WeakMap<World, readonly Post[]>();
+export const strew = (w: World, all: readonly Post[]) => { lumps.set(w, all); };
+export const strewn = (w: World): readonly Post[] => lumps.get(w) ?? [];
 /** Moves someone who has walked into a toy back out of it, the way they came in or round it, so that nobody is ever stuck on one. The server and browsers both run it after every step on foot. */
 export function keepOut(w: World, b: Jumper): void {
-  const l = fields.get(w)?.near(b.x, b.z);
-  if (!l) return;
-  for (const t of l) for (const [x, z, r, tall] of t.rounds) {
-    const top = t.y + tall, reach = r + WIDE, dx = b.x - x, dz = b.z - z, d2 = dx * dx + dz * dz;
-    if (d2 >= reach * reach || b.y >= top || b.y + 1.7 < t.y) continue;
-    // Onto what is no taller than a step, and what they come down on top of.
-    if (b.y > top - STEP && b.vy <= 0 && d2 < (r + 0.1) * (r + 0.1) && fits(w, b.x, top, b.z)) { b.y = top; b.vy = 0; b.ground = true; continue; }
-    // Straight out, and on round whichever side of the whole toy they are making for, so that walking on always gets them past.
-    const d = Math.sqrt(d2), far = Math.min(SHOVE, reach - d), ox = d > 0.01 ? dx / d : 1, oz = d > 0.01 ? dz / d : 0, side = b.vx * (b.z - t.z) - b.vz * (b.x - t.x) < 0 ? -1 : 1, round = b.vx * ox + b.vz * oz > 0 ? side : -side;
-    const nx = ox - oz * ROUND * round, nz = oz + ox * ROUND * round;
-    if (fits(w, b.x + nx * far, b.y, b.z + nz * far)) { b.x += nx * far; b.z += nz * far; }
-    else if (fits(w, b.x + nx * far, b.y, b.z)) b.x += nx * far;
-    else if (fits(w, b.x, b.y, b.z + nz * far)) b.z += nz * far;
-  }
+  for (const t of fields.get(w)?.near(b.x, b.z) ?? []) for (const [x, z, r, tall] of t.rounds) shove(w, b, x, z, r, t.y, t.y + tall, t);
+  for (const l of strewn(w)) if (Math.abs(l.x - b.x) < 2 && Math.abs(l.z - b.z) < 2) shove(w, b, l.x, l.z, l.r, l.y0, l.y1, l);
+}
+/** Out of one round thing, `whole` being the middle of all that it is part of. */
+function shove(w: World, b: Jumper, x: number, z: number, r: number, foot: number, top: number, whole: { x: number; z: number }): void {
+  const reach = r + WIDE, dx = b.x - x, dz = b.z - z, d2 = dx * dx + dz * dz;
+  if (d2 >= reach * reach || b.y >= top || b.y + 1.7 < foot) return;
+  // Onto what is no taller than a step, and what they come down on top of.
+  if (b.y > top - STEP && b.vy <= 0 && d2 < (r + 0.1) * (r + 0.1) && fits(w, b.x, top, b.z)) { b.y = top; b.vy = 0; b.ground = true; return; }
+  // Straight out, and on round whichever side of the whole toy they are making for, so that walking on always gets them past.
+  const d = Math.sqrt(d2), far = Math.min(SHOVE, reach - d), ox = d > 0.01 ? dx / d : 1, oz = d > 0.01 ? dz / d : 0, side = b.vx * (b.z - whole.z) - b.vz * (b.x - whole.x) < 0 ? -1 : 1, round = b.vx * ox + b.vz * oz > 0 ? side : -side;
+  const nx = ox - oz * ROUND * round, nz = oz + ox * ROUND * round;
+  if (fits(w, b.x + nx * far, b.y, b.z + nz * far)) { b.x += nx * far; b.z += nz * far; }
+  else if (fits(w, b.x + nx * far, b.y, b.z)) b.x += nx * far;
+  else if (fits(w, b.x, b.y, b.z + nz * far)) b.z += nz * far;
 }
 
 /** Whatever of them robots have to go round, as they stand when the match starts. */

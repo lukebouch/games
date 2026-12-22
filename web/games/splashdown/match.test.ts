@@ -59,7 +59,7 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
 test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
   const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
   go(G.COUNTDOWN + 6 * 60 + 60);
-  assert.match(m.result ?? m.phase.name, /at Paintball Royale!$/);
+  assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
   assert.equal(m.view().won?.length, 1);
 });
 test('they walk about in the plane, which carries them along, and its walls and shut ramp keep them in', () => {

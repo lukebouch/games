@@ -6,14 +6,15 @@ import { REWIND } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
-import { AFLOAT, cast, segment } from '../../paintball/world.ts';
+import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
 import { opening } from '../canopy.ts';
-import { jumper, type Host, type Part } from '../parts.ts';
+import { AGAINST, jumper, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
 import { chauffeur } from './chauffeur.ts';
-import { meet, out, room, clear, waterAt, type Pose } from './solid.ts';
+import { EACH_NEAR, meet, out, room, clear, waterAt, type Pose } from './solid.ts';
+import { nowOf, stirs, sway, torn } from '../tempest/sway.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
 export type { Told };
@@ -30,9 +31,13 @@ const HAIL = 22, WAIT = 25, LEFT = 60;
 const ROUND = 0.36;
 type One = { at: Drive; /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void }; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
 
+/** Every craft of the match being played in a world, and a way to push one along, for whatever else goes about in it. */
+export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: number, vx: number, vz: number): void }>();
+/** Whatever else stands or goes about in a world that people and craft bump into, told as Jumper.near has it. */
+export const bulky = new WeakMap<World, () => readonly number[]>();
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
-  for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
+  for (const m of w.marks ?? []) if (m.kind === 'craft' && m.is !== 'balloon' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
     const kind = m.is as Craft, moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
     all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored });
   }
@@ -48,15 +53,20 @@ export const fleet = (host: Host): Part => {
     if (n) b.seat = { id: c.at.id, n }; else { b.drive = c.at; wake(c); }
     sit(b, c.at, n);
   }
-  function getIn(p: Player): boolean {
+  /** The nearest they could get into from there. */
+  function handy(p: Player): One | null {
     const b = jumper(p);
-    if (b.rail) return false;
+    if (b.rail || b.mount) return null;
     let best: One | null = null, near = REACH;
     for (const c of all) {
       if (!levelWith(c.at, b.y)) continue;
       const d = besideOf(c.at, b.x, b.z);
       if (d < near && (c.seats.includes(0) || c.seats.some(isRobot))) { near = d; best = c; }
     }
+    return best;
+  }
+  function getIn(p: Player): boolean {
+    const best = handy(p);
     if (!best) return false;
     let n = best.seats.indexOf(0);
     // A robot gives up its seat to a person.
@@ -113,6 +123,8 @@ export const fleet = (host: Host): Part => {
       if (c === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8 || besideOf(q, x, z) > far) continue;
       about.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz));
     }
+    const more = bulky.get(w)?.() ?? [];
+    for (let i = 0; i < more.length; i += EACH_NEAR) if (Math.abs(more[i + 1] - x) < far && Math.abs(more[i + 3] - z) < far && Math.abs(more[i + 2] - y) < 8) for (let k = 0; k < EACH_NEAR; k++) about.push(more[i + k]);
     return about.length ? [...about] : undefined;
   }
   const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => a === b || !!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]);
@@ -144,6 +156,7 @@ export const fleet = (host: Host): Part => {
 
   const drives = chauffeur(host, () => all.length, id => { const at = besides(all[id], 0, true); return at && { x: at.x, y: at.y, z: at.z }; }, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
 
+  craftOf.set(w, { all: () => all.map(c => c.at), push(id, vx, vz) { const c = all[id]; if (SPEC[c.at.kind].seats.length && !c.moored) put(c, { ...c.at, vx, vz }); } });
   return {
     press(p) {
       const at = seatOf(p);
@@ -152,6 +165,13 @@ export const fleet = (host: Host): Part => {
       // With nobody at the wheel, a passenger takes it first.
       if (n && !c.seats[0]) { c.seats[n] = 0; take(p, c, 0); } else getOut(p);
       return true;
+    },
+    reach(p) {
+      const { x, y, z } = p.body, c = seatOf(p) ? null : handy(p)?.at;
+      if (!c) return seatOf(p) ? p.body : null;
+      // The nearest side of it, more or less, as some of them are long. Right up against it is still a little way off, so that where they look counts.
+      const k = Math.max(AGAINST, besideOf(c, x, z)) / (Math.hypot(c.x - x, c.z - z) || 1);
+      return { x: x + (c.x - x) * k, y, z: z + (c.z - z) * k };
     },
     out(p) { drives.out(p); let_go(p); },
     heed: drives.heed,
@@ -166,11 +186,13 @@ export const fleet = (host: Host): Part => {
       }
       for (const c of all) {
         for (let i = 0; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i]); if (!p?.alive || !(i ? jumper(p).seat : jumper(p).drive)) { c.seats[i] = 0; wake(c); } }
-        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at;
+        if (c.seats.some(Boolean) && torn(w, c.at)) for (const id of [...c.seats]) { const p = id && host.find(id); if (p) getOut(p); }
+        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at, nature = nowOf(w);
         c.vx = was.vx; c.vz = was.vz;
         if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; }
-        else if (!c.moored && (c.awake || wave)) {
-          c.at = coast(w, was, wave, near(was.x, was.y, was.z, FAR, c));
+        else if (!c.moored && (c.awake || wave || nature && stirs(w, was))) {
+          c.awake = true;
+          c.at = sway(w, coast(w, was, wave, near(was.x, was.y, was.z, FAR, c)), nature?.gale, nature?.slip);
           if (!resting(was, c.at)) c.still = 0; else if (++c.still > SETTLE) { c.awake = false; c.at = { ...c.at, vx: 0, vy: 0, vz: 0, turn: 0, steer: 0, gas: 0 }; c.trail.length = 0; }
         }
         if (c.at.on & HORN) c.toot = host.ticks + TOOT;
@@ -184,7 +206,7 @@ export const fleet = (host: Host): Part => {
         for (let i = 1; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i])!; sit(jumper(p), c.at, i); if (isRobot(p.id) && c.empty > LEFT && (c.empty > 900 || besides(c, i, true))) getOut(p); }
       }
       for (const p of host.players) if (p.alive) {
-        const b = jumper(p), to = b.seat || b.aboard || b.air ? undefined : b.drive ? near(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id]) : near(b.x, b.y, b.z, CLOSE, null);
+        const b = jumper(p), to = b.seat || b.aboard || b.air || b.rail ? undefined : b.drive ? near(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id]) : near(b.x, b.y, b.z, CLOSE, null);
         if (same(b.near, to)) continue;
         if (to) b.near = to; else delete b.near;
       }

@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import { deal, withTown } from '../visitors/town.ts';
+import { dread } from '../tempest/great.ts';
 import { Herds, REACT, type Animal, type Herd } from './herds.ts';
 import { KINDS, YOUNG, type Kind, type Name } from './kinds.ts';
 import { around, can, cellAt, floorAt, landOf, restAt, route, walks } from './land.ts';
 import { L, W, seeded, setup } from './trial.ts';
-import { BALL, BOLT, CHARGE, FLY, LEAP, LOOK, SOAR, SWARM, WARN, newAt, where } from './way.ts';
+import { BALL, BOLT, CALM, CHARGE, FLY, HIDE, LEAP, LOOK, SOAR, SWARM, WARN, newAt, where } from './way.ts';
 import { wildlife } from './wildlife.ts';
 
 const acts = (w: Herds) => new Set(w.all.map(a => a.act[0]));
@@ -58,14 +59,65 @@ test('a herd stays together over a whole match', () => {
 });
 test('nothing it is told to do starts before word of it can have reached everybody, and it goes on from where it was', () => {
   const { w, go, near, state } = setup(['deer', 'goose', 'goat'], 4), at = newAt(), was = newAt();
-  go(6); const last = w.all.map(a => a.act); near(w.all.find(a => a.k.name === 'deer')!, 8);
+  go(6); const last = w.all.map(a => w.told(a)); near(w.all.find(a => a.k.name === 'deer')!, 8);
   go(20, () => w.all.forEach((a, i) => {
-    if (a.act === last[i]) return;
-    assert.ok(a.act[1] >= state.ticks + REACT, `${a.act[1] - state.ticks} ticks ahead`);
-    where(L, a.k.needs, a.k.pace, last[i], a.i, a.act[1], was); where(L, a.k.needs, a.k.pace, a.act, a.i, a.act[1], at);
-    assert.ok(Math.hypot(at.x - was.x, at.z - was.z) < 0.2 && Math.abs(at.y - was.y) < 1.3, `${a.k.name} jumps ${Math.hypot(at.x - was.x, at.z - was.z)}, ${at.y - was.y}, from ${last[i][0]} to ${a.act[0]}`);
-    last[i] = a.act;
+    const act = w.told(a);
+    if (act === last[i]) return;
+    assert.ok(act[1] >= state.ticks + REACT, `${act[1] - state.ticks} ticks ahead`);
+    where(L, a.k.needs, a.k.pace, last[i], a.i, act[1], was); where(L, a.k.needs, a.k.pace, act, a.i, act[1], at);
+    assert.ok(Math.hypot(at.x - was.x, at.z - was.z) < 0.2 && Math.abs(at.y - was.y) < 1.3, `${a.k.name} jumps ${Math.hypot(at.x - was.x, at.z - was.z)}, ${at.y - was.y}, from ${last[i][0]} to ${act[0]}`);
+    last[i] = act;
   }));
+});
+test('none of them skips ahead when it makes up its mind to go somewhere else, however long before it sets off', () => {
+  let changes = 0;
+  for (const seed of [7, 14, 71]) {
+    const { w, go, state, put } = setup(['deer', 'rabbit', 'bison', 'elk'], seed), rnd = seeded(seed), was = w.all.map(a => ({ x: a.at.x, z: a.at.z, act: a.act }));
+    go(40, () => {
+      if (state.ticks % 90 === 0) { const a = w.all[Math.floor(rnd() * w.all.length)], t = rnd() * 6.28; put(a.at.x + Math.sin(t) * 7, a.at.z + Math.cos(t) * 7); }
+      w.all.forEach((a, i) => {
+        // As far as it runs before word of what it does next has got round, and a little over.
+        const far = Math.hypot(a.at.x - was[i].x, a.at.z - was[i].z), most = (a.k.pace.charge ?? a.k.pace.run) * TICK * (REACT + 2) + 0.2;
+        if (a.act !== was[i].act) changes++;
+        assert.ok(far < most, `${a.k.name} skips ${far.toFixed(1)} m at ${state.ticks} in match ${seed}`);
+        was[i] = { x: a.at.x, z: a.at.z, act: a.act };
+      });
+    });
+  }
+  assert.ok(changes > 100, `${changes} changes of mind`);
+});
+test('no way there is has a higher step in it than whoever is to walk it can take, wherever in a metre it sets off from', () => {
+  const rnd = seeded(12); let long = 0;
+  for (let i = 0; i < 40000 && long < 700; i++) {
+    const n = KINDS[i % KINDS.length].needs, near = (at: number, by: number) => Math.round((at + (rnd() - 0.5) * by) * 10) / 10, x0 = near(0, 560), z0 = near(0, 480), x1 = near(x0, 24), z1 = near(z0, 24);
+    if (!can(L, n, cellAt(L, x0, z0)) || !can(L, n, cellAt(L, x1, z1))) continue;
+    const way = route(L, n, x0, z0, x1, z1);
+    if (!way || way.length < 6) continue;
+    long++;
+    for (let k = 0, x = x0, z = z0; k < way.length; k += 2) { assert.equal(walks(L, n, x, z, way[k], way[k + 1]), 1, `from ${x}, ${z} to ${way[k]}, ${way[k + 1]}, ${k / 2} corners along`); x = way[k]; z = way[k + 1]; }
+  }
+  assert.ok(long > 400, `${long} ways with corners`);
+});
+test('a way that ends on the very line where a bank begins doesn\'t get there', () => {
+  // Flat, with a bank a metre high along the south of it.
+  const N = 24, all = N * N, l = { w: N, d: N, y: Float32Array.from({ length: all }, (_, c) => (c >= 18 * N ? 1 : 0)), head: new Uint8Array(all).fill(255), wide: new Uint8Array(all).fill(6), water: new Float32Array(all).fill(-1000), of: new Uint8Array(all), thick: new Uint8Array(all) };
+  const n = { wide: 0, tall: 8, step: 0.56, wade: 0.5 };
+  for (let x = 0; x < 40; x++) for (let z = 0; z < 40; z++) assert.ok(walks(l, n, x / 10 - 4, z / 10 - 4, 3.2, 6) < 1, `from ${x / 10 - 4}, ${z / 10 - 4}`);
+});
+test('those that go to ground come up again without going through anything or up a bank', () => {
+  let up = 0;
+  for (const seed of [76, 77, 299]) {
+    const { w, go, state, put } = setup(['rabbit', 'crab', 'marmot'], seed), rnd = seeded(seed + 7), acts = w.all.map(a => a.act);
+    go(60, () => {
+      if (state.ticks % 420 === 0) { const a = w.all[Math.floor(rnd() * w.all.length)], t = rnd() * 6.28; put(a.at.x + Math.sin(t) * 5, a.at.z + Math.cos(t) * 5); } else if (state.ticks % 420 === 90) put(300, 270);
+      w.all.forEach((a, i) => {
+        if (a.act === acts[i]) return;
+        if (acts[i][0] === HIDE && a.act[0] === CALM) { up++; for (let k = 2; k + 3 < a.act.length; k += 2) assert.equal(walks(L, a.k.needs, a.act[k] / 10, a.act[k + 1] / 10, a.act[k + 2] / 10, a.act[k + 3] / 10), 1, `${a.k.name} in match ${seed}: ${a.act}`); }
+        acts[i] = a.act;
+      });
+    });
+  }
+  assert.ok(up > 20, `${up} came up`);
 });
 test('deer look up at somebody a way off, and run from them close by', () => {
   const { w, go, near } = setup(['deer'], 3), a = w.all[0];
@@ -202,4 +254,15 @@ test('a shot sends birds up from much further off than walking does', () => {
   const { w, go } = setup(['crow'], 2), a = w.all[0]; go(1);
   w.shot(a.at.x + 90, a.at.z); go(0.3); assert.ok(!acts(w).has(FLY));
   w.shot(a.at.x + 28, a.at.z); go(0.3); assert.ok(acts(w).has(FLY));
+});
+test('nothing waits about for a twister or an avalanche, and whoever stands where snow has come down stands on it', () => {
+  for (const name of ['deer', 'rabbit', 'goose', 'crow'] as const) {
+    const { w, host, go } = setup([name], 2), h = w.herds[0]; go(2);
+    const were = h.all.map(a => ({ ...a.at }));
+    dread(host.world, { x: h.x + 8, z: h.z, r: 40 }); go(3); dread(host.world, null);
+    assert.ok(h.all.filter((a, i) => a.under || Math.hypot(a.at.x - were[i].x, a.at.y - were[i].y, a.at.z - were[i].z) > 3).length > h.all.length / 2, name);
+  }
+  const { w, host, go } = setup(['cow'], 2), a = w.all[0]; go(1); const { y } = a.at;
+  Object.assign(host, { world: { ...W, high: W.terrain.h.map(h => h + 1) } }); go(0.2);
+  assert.ok(Math.abs(a.at.y - y - 1) < 0.3, `${a.at.y - y} m up`);
 });

@@ -162,11 +162,12 @@ export const showArms: Show = s => {
       ghost();
       if (lit?.w !== world()) lit = { w: world(), light: haze(world()) };
       things.light = film.light = lit!.light;
+      const high = Math.tan(field.cam.fov * Math.PI / 360);
       for (const d of out.values()) {
         const { p } = d;
         if (p.kind !== 'smoke' || !here(p)) continue;
         const c = cloudAt(p, tick);
-        if (c.k > 0.03 && field.inView(c.x, c.y, c.z, 6)) smoke(r.reset().move(c.x, c.y, c.z), film.rig.reset().move(c.x, c.y, c.z), s.colour(p.by), c.k, t, cam.x - c.x, cam.y - c.y, cam.z - c.z);
+        if (c.k > 0.03 && field.inView(c.x, c.y, c.z, 6)) smoke(r.reset().move(c.x, c.y, c.z), film.rig.reset().move(c.x, c.y, c.z), s.colour(p.by), c.k, t, cam.x - c.x, cam.y - c.y, cam.z - c.z, field.cam.rotation.y, field.cam.rotation.x, high * field.cam.aspect, high);
       }
       things.light = film.light = light;
     },

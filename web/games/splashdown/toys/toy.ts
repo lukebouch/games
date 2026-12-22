@@ -200,6 +200,13 @@ function meets(h: Hold, x: number, y: number, z: number, vx: number, vy: number,
 const fields = new WeakMap<World, Field>();
 export const furnish = (w: World, f: Field) => { fields.set(w, f); };
 export const fieldOf = (w: World): Field | undefined => fields.get(w);
+/** Whether no toy stands within `r` of here, for whatever anyone sets down. */
+export function clear(w: World, x: number, z: number, r: number): boolean {
+  const f = fields.get(w);
+  // Whatever is near enough is in the square of one of the corners.
+  for (let i = 0; f && i < 4; i++) for (const t of f.near(x + (i & 1 ? r : -r), z + (i & 2 ? r : -r)) ?? []) for (const [a, b, q] of t.rounds) if (Math.hypot(a - x, b - z) < q + r) return false;
+  return true;
+}
 /** How far a tick at most they are moved, a little faster than anyone runs, so that nobody is flung out of one. */
 const SHOVE = 0.2;
 /** And how much of that again goes sideways. */

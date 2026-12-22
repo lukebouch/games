@@ -15,7 +15,7 @@ import { glimpse } from '../guide/glimpse.ts';
 import { standsOf } from '../parklife/stand.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { strew } from '../toys/toy.ts';
+import { strew, strewn } from '../toys/toy.ts';
 import { DOES, ODD, PAGE, bundle } from './pages.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import { ABOARD, GLADLY, GOING, GROUND, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, follows, go, newLead, newPal, put, type Lead, type Pal } from './go.ts';
@@ -193,7 +193,7 @@ export const showPals: Show = s => {
       const w = s.world();
       if (!v || !w) return;
       world = w;
-      if (posts.length) strew(w, posts, 'pals');
+      if (posts.length && strewn(w, 'pals') !== posts) strew(w, posts, 'pals');
       time += dt; since += dt; tick += dt / TICK; turn++;
     },
     draw(_, __, at) {

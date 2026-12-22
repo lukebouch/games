@@ -4,6 +4,8 @@ import { clamp } from '../../../kit/math.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { tint } from '../../paintball/models.ts';
 import { CROSS, DANCE, DOWN, DUCK, GIVE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, PACK, POINT, RISE, SAIL, SULK, WATCH, WORK } from './act.ts';
+/** Seconds from one hop of somebody who dances to the next, when there is no tune to go by. */
+export const HOP = 0.85;
 
 /** Their joints. LEAN is forward and SWAY to their right, TURN is round to the left, SIT is how far down they are, from 0 to 1, and LIFT how far off the ground, in metres; HEAD turns left, NOD up and TIP to the right; then for each arm how far forward and up it is lifted, how far out, and how far bent. */
 export const LEAN = 0, SWAY = 1, TURN = 2, SIT = 3, LIFT = 4, HEAD = 5, NOD = 6, TIP = 7, LL = 8, LO = 9, LB = 10, RL = 11, RO = 12, RB = 13, JOINTS = 14;
@@ -60,7 +62,7 @@ export function strike(k: Look, p: Pose, j: Joints) {
     case DUCK: j[SIT] = 0.85; j[LEAN] = 0.5; j[LL] = j[RL] = 2.75; j[LO] = j[RO] = 0.5; j[LB] = j[RB] = 0.95; j[NOD] = -0.3 + Math.max(0, Math.sin(t * 1.1)) * 0.3; j[SWAY] = Math.sin(t * 22) * 0.012; break;
     case CROSS: j[RL] = 2.35 + Math.sin(t * 17) * 0.3; j[RO] = 0.25; j[RB] = 0.7; j[LO] = 0.62; j[LB] = 1.7; j[LL] = -0.3; j[LEAN] = 0.14; j[LIFT] = Math.max(0, Math.sin(t * 8.5)) * 0.04; break;
     case SULK: j[LL] = j[RL] = 0.75; j[LO] = j[RO] = -0.18; j[LB] = j[RB] = 1.75; j[NOD] = 0.3; j[LEAN] = -0.1; break;
-    case DANCE: { const b = t * 7.4; j[LIFT] = Math.abs(Math.sin(b / 2)) * 0.13; j[SWAY] = Math.sin(b / 2) * 0.15; j[TURN] = Math.sin(b / 4) * 0.7; j[LL] = 1.9 + Math.sin(b / 2) * 0.9; j[RL] = 1.9 - Math.sin(b / 2) * 0.9; j[LO] = j[RO] = 0.45; j[LB] = j[RB] = 0.6; j[TIP] = Math.sin(b / 2) * 0.2; break; }
+    case DANCE: { const b = t * Math.PI * 2 / HOP; j[LIFT] = Math.abs(Math.sin(b / 2)) * 0.13; j[SWAY] = Math.sin(b / 2) * 0.15; j[TURN] = Math.sin(b / 4) * 0.7; j[LL] = 1.9 + Math.sin(b / 2) * 0.9; j[RL] = 1.9 - Math.sin(b / 2) * 0.9; j[LO] = j[RO] = 0.45; j[LB] = j[RB] = 0.6; j[TIP] = Math.sin(b / 2) * 0.2; break; }
     case HAIL: j[RL] = 2.75; j[RO] = 0.35 + Math.sin(t * 11) * 0.32; j[RB] = 0.25; j[TIP] = 0.1; break;
     case GIVE: { const u = swing(rest / 0.6); j[LL] = j[RL] = 1.35 * u; j[LO] = j[RO] = -0.08; j[LB] = j[RB] = 0.3; j[LEAN] = 0.14 * u; j[NOD] = 0.1; break; }
     case POINT: j[RL] = 1.6 + Math.sin(t * 6) * 0.05; j[RO] = 0; j[RB] = 0; j[LO] = 0.6; j[LB] = 1.7; j[LL] = -0.3; break;

@@ -46,7 +46,7 @@ export function blowsOn(b: Jumper) {
 export const whirling = (b: Jumper) => !!b.whirl && b.whirl.t >= 0;
 function takes(b: Jumper) {
   b.whirl = { t: 0 };
-  delete b.air; delete b.laid; delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount;
+  delete b.air; delete b.laid; delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount; delete b.perch;
   b.ground = b.climb = b.crouch = b.wade = false;
 }
 /** Coming down by canopy, with whatever there is of its wind. If it draws them into its core, it has them again and `b.air` is gone. */

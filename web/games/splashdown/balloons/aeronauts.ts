@@ -14,6 +14,8 @@ import { EACH, LAYERS } from './wind.ts';
 
 /** How far off somewhere must be to be worth flying to, and at the most, how far they go out of their way to a balloon, and how often they think of it. */
 const FAR = 90, FURTHEST = 330, NEAR = 60, FANCY = 0.5;
+/** Anywhere nearer to a balloon than this is quicker on foot, in metres. */
+const WALKS = 50;
 /** How far to the side of where they want to be the wind may carry them, in metres. */
 const ASIDE = 45;
 /** Seconds they try to get to one, fly at the most, wait in it for the rest of their side, and leave them all alone after. */
@@ -44,9 +46,9 @@ export function aeronauts(host: Host, all: () => readonly One[], does: { board(p
   /** Somewhere to fly to from there: near where they were going if the wind goes there, else wherever it does go that the ring leaves alone. */
   function bound(c: One, to: Spot | null): Course {
     const good = (o: { x: number; z: number }) => !host.played || host.inside(o.x, o.z, 100);
-    if (to && good(to) && aside(c, to) < ASIDE * 1.5) return courseTo(to.x, to.z, c.at.y);
+    if (to && good(to) && off(to, c.at) > WALKS && aside(c, to) < ASIDE * 1.5) return courseTo(to.x, to.z, c.at.y);
     let best = ASHORE[0], least = Infinity;
-    for (const o of ASHORE) { const d = off(o, c.at), s = aside(c, o) + Math.abs(d - 150) * 0.2 + (good(o) ? 0 : 500) + (d < 50 ? 80 : 0) + host.rnd() * 25; if (s < least) { least = s; best = o; } }
+    for (const o of ASHORE) { const d = off(o, c.at), s = aside(c, o) + Math.abs(d - 150) * 0.2 + (good(o) ? 0 : 500) + (d < WALKS ? 400 : 0) + host.rnd() * 25; if (s < least) { least = s; best = o; } }
     return courseTo(best.x, best.z, c.at.y);
   }
   /** Whether somebody could walk on from where one stands, or swim. */
@@ -68,7 +70,8 @@ export function aeronauts(host: Host, all: () => readonly One[], does: { board(p
       if (!to || !isRobot(p.id) || !free(b) || b.swim) return to;
       if (t) {
         const c = all()[t.id];
-        if (host.ticks < t.till && !c.in.length && open(c)) { t.to = to; return { x: c.at.x, y: c.at.y, z: c.at.z }; }
+        // Not if they have thought of somewhere nearer on the way, or they would stand in it with nowhere to fly to.
+        if (host.ticks < t.till && !c.in.length && open(c) && off(c.at, to) > WALKS) { t.to = to; return { x: c.at.x, y: c.at.y, z: c.at.z }; }
         trips.delete(p.id); tired.set(p.id, after(ENOUGH));
       }
       const far = off(b, to), was = asked.get(p.id);

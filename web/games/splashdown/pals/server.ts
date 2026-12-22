@@ -76,7 +76,7 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
   const eye = (p: Player) => p.body.y + (p.body.crouch ? 1.1 : 1.65);
   /** Whether anybody at all would see it there. Robots don't mind where a dog comes from. */
   const seen = (x: number, y: number, z: number) => h.players.some(p => !isRobot(p.id) && Math.hypot(p.body.x - x, p.body.z - z) < NOTICED && (Math.hypot(p.body.x - x, p.body.z - z) < 4 || sees(w, p.body.x, eye(p), p.body.z, x, y + 0.45, z)));
-  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !b.whirl; };
+  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !b.whirl && !b.perch; };
   const foe = (p: Player, o: Player) => o.id !== p.id && o.alive && !(h.teams && o.team === p.team);
 
   // ---- Coming and going

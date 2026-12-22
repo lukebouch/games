@@ -20,7 +20,7 @@ import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
 /** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
-export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour' | 'forage';
+export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour' | 'forage' | 'ride';
 
 // ---- On the server
 /** What the match lets its parts do. */
@@ -52,6 +52,15 @@ export type Host = {
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
+/** What G does goes to whatever is nearest, and something right behind counts as twice this many metres further off than it is. */
+const SQUARELY = 2;
+/** How far off whatever they stand right up against counts as, in metres, for `reach`: any nearer and they are taken to be at it already. */
+export const AGAINST = 0.35;
+/** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
+export function plainly({ body: b, yaw }: Player, o: { x: number; z: number }): number {
+  const x = o.x - b.x, z = o.z - b.z, d = Math.sqrt(x * x + z * z);
+  return d < 0.3 ? d : d + SQUARELY * (1 + (Math.sin(yaw) * x + Math.cos(yaw) * z) / d);
+}
 export type Part = {
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
   /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;

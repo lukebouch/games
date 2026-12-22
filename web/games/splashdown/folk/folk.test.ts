@@ -152,15 +152,15 @@ test('a ball stops at them and leaves its paint, they stay in, and will not talk
   go(20); assert.equal(m.view().folk!.coats[0].length, 0);
 });
 
-test('they get out of the way of a cart', () => {
+for (const on of ['drive', 'mount'] as const) test(`they get out of the way of a ${on === 'drive' ? 'cart' : 'horse'}`, () => {
   let now = 700;
-  const p = { id: 1, alive: true, body: { x: 0, y: 0, z: 0, drive: { vx: 0, vz: 0 } } };
+  const p = { id: 1, alive: true, body: { x: 0, y: 0, z: 0, [on]: { vx: 0, vz: 0 } } as { x: number; y: number; z: number; drive?: object; mount?: object } };
   const { f, part } = setup([HETTY], { host: h => Object.create(h, { ticks: { get: () => now }, players: { get: () => [p] }, find: { value: () => p } }) as Host });
   for (let i = 0; i < 5; i++) {
     p.body.x = 999; for (const till = now + 360; now < till; now++) part.tick!();
     const a = i * 1.3, vx = -Math.sin(a) * 11, vz = -Math.cos(a) * 11, at = { ...f.at };
     // Straight at where they are, from 14 m off.
-    p.body.y = at.y; p.body.drive = { vx, vz };
+    p.body.y = at.y; p.body[on] = { vx, vz };
     let least = 99;
     for (let t = -1.3; t < 0.6; t += TICK) { p.body.x = at.x + vx * t; p.body.z = at.z + vz * t; now++; part.tick!(); least = Math.min(least, near(f.at, p.body)); }
     assert.ok(least > 1.6, `${least.toFixed(1)} m`);

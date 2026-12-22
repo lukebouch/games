@@ -224,6 +224,13 @@ export function gushAt(g: Geyser, tick: number, out: { warn: number; up: number;
   return out;
 }
 
+/** How fast a geyser throws up whatever is right there at a tick, in metres a second, or 0. */
+export function spouting(w: World, x: number, y: number, z: number, tick: number): number {
+  for (const g of ridesOf(w).geysers) if (Math.hypot(x - g.x, z - g.z) < SPOUT && y > g.y - 1 && y < g.y + 2 && gushAt(g, tick, spouts).up > 0) return g.v;
+  return 0;
+}
+const spouts = { warn: 0, up: 0, since: 0 };
+
 export type Rides = { zips: Zip[]; cables: Cable[]; cannons: Cannon[]; bounces: Bounce[]; geysers: Geyser[]; none: boolean };
 const known = new WeakMap<World, Rides>();
 /** Every ride there is on it. */

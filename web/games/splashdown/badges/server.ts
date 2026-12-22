@@ -29,7 +29,7 @@ export const badges = (h: Host): Part => {
         for (let i = 0; i < q.tasks.length; i++) {
           const t = q.tasks[i], k = t[0];
           // Walking is counted on their own feet only.
-          if (k === WALK) { if (b.ground && far < 1.5) got(p, q, i, t[3] + far); }
+          if (k === WALK) { if (b.ground && !b.mount && far < 1.5) got(p, q, i, t[3] + far); }
           else if (k === LAND) { if (!q.down && at(t[1])) got(p, q, i, 1); }
           else got(p, q, i, TASKS[k].now?.(t[3], b, p, at, t) ?? t[3]);
         }

@@ -15,6 +15,7 @@ export type Pose = {
   /** The paint on it, as herds.ts packs it, and the colour of each number. */ coat: readonly number[]; paint(c: number): string;
   /** What it is carrying off. */ load: Find | null;
   /** 0 near by, 1 a way off, 2 far away. */ far: number;
+  /** How steeply its body slopes, in radians, for one that is told that rather than going by its feet, and what is on its back, drawn from between its hips. */ tilt?: number; tack?(r: Rig, p: Pose): void;
 };
 export const INK = '#23233a', GLINT = '#ffffff';
 export const SIDES = [-1, 1] as const;
@@ -64,11 +65,19 @@ export function coat(r: Rig, p: Pose, skin: readonly Block[], base: number, size
 const BEATS = [[0.25, 0.75, 0, 0.5], [0, 0.5, 0.5, 0], [0.5, 0.62, 0, 0.12], [0.5, 0.56, 0, 0.05]] as const;
 /** How much of a stride each foot is on the ground, and how long a stride is for each metre of leg, and for each metre a second. */
 const DUTY = [0.62, 0.46, 0.28, 0.24], LONG = [1.95, 2.5, 4.2, 5], FAST = [0, 0.05, 0.14, 0.18];
+/** How far it goes in one stride, in metres, `hip` being how long its legs are. */
+export const strideOf = (hip: number, v: number, beat: number) => hip * LONG[beat] + v * FAST[beat];
+/** How far its body is up over where it stands, in metres, and how far it rocks back, in radians, `round` a stride. */
+export const rocking = { y: 0, back: 0 };
+export function rock(p: Pose, hip: number, beat: number, round: number, bound = 0) {
+  rocking.y = (beat === 3 ? bound * Math.max(0, Math.sin(round + 0.7)) : beat === 2 ? 0.09 * hip * Math.sin(round + 0.7) : 0.018 * hip * Math.sin(round * 2)) * p.go;
+  rocking.back = beat > 1 ? 0.13 * Math.sin(round + 2.2) * p.go : 0;
+}
 /** One foot of a stride: how far behind its hip it is, and how high off the ground under it, whatever that is. */
 const step = { z: 0, y: 0, up: 0 };
 /** `hip` is how long its legs are, `x`, `z` where its hip is, and `beat` which of BEATS it keeps. */
 export function stride(p: Pose, hip: number, x: number, z: number, i: number, beat: number, lift: number) {
-  const long = hip * LONG[beat] + p.v * FAST[beat], duty = DUTY[beat], at = ((p.s / long + BEATS[beat][i]) % 1 + 1) % 1, reach = duty * long / 2 * p.go;
+  const long = strideOf(hip, p.v, beat), duty = DUTY[beat], at = ((p.s / long + BEATS[beat][i]) % 1 + 1) % 1, reach = duty * long / 2 * p.go;
   if (at < duty || p.go < 0.02) { step.z = reach * (at / duty * 2 - 1) * (p.go < 0.02 ? 0 : 1); step.y = p.floor(x, z + step.z); step.up = 0; return step; }
   const u = (at - duty) / (1 - duty), left = z + reach + u * (long * p.go - 2 * reach), lands = z - reach - (1 - u) * (long * p.go - 2 * reach), k = u * u * (3 - 2 * u);
   step.z = mix(reach, -reach, k); step.up = Math.sin(u * Math.PI) * lift * hip * p.go; step.y = mix(p.floor(x, left), p.floor(x, lands), k);
@@ -99,6 +108,7 @@ export type Bones = {
   /** What of it is painted by a ball. */ skin: readonly Block[]; size: readonly [number, number, number];
   /** The rest of its body, its head from where the neck ends, and its tail from between its hips, `y` and `z` first. */ trim?: readonly Block[];
   head(r: Rig, p: Pose): void; tail?(r: Rig, p: Pose): void; extra?(r: Rig, p: Pose): void;
+  /** What grows along its neck, which goes `long` that way from the rig. */ mane?(r: Rig, long: number, p: Pose): void;
 };
 const FZ = [0, 0, 0, 0], FY = [0, 0, 0, 0], FU = [0, 0, 0, 0];
 /** Anything on four legs, from a rabbit to a bison, standing at the rig's place and facing the way it does. */
@@ -113,12 +123,12 @@ export function beast(r: Rig, p: Pose, b: Bones) {
   // Pawing the ground: one front foot reaches out and scrapes back.
   const paw = p.warn > 0.2 && p.off === 0 ? p.rest * 1.7 % 1 : -1;
   if (paw >= 0) { FZ[0] = (paw < 0.35 ? mix(0.3, -0.42, paw / 0.35) : mix(-0.42, 0.3, (paw - 0.35) / 0.4 > 1 ? 1 : (paw - 0.35) / 0.4)) * b.hip; FU[0] = paw < 0.35 ? Math.sin(paw / 0.35 * Math.PI) * 0.3 * b.hip : 0; }
-  const front = (FY[0] + FY[1]) / 2, back = (FY[2] + FY[3]) / 2, round = p.s / (b.hip * LONG[beat] + p.v * FAST[beat]) * TAU;
+  const front = (FY[0] + FY[1]) / 2, back = (FY[2] + FY[3]) / 2, round = p.s / strideOf(b.hip, p.v, beat) * TAU;
   const rear = b.rears && p.act === 4 ? clamp01(p.rest * 5) * clamp01((0.85 - p.rest) * 4) : 0;
-  const bob = (beat === 3 ? b.bound! * Math.max(0, Math.sin(round + 0.7)) : beat === 2 ? 0.09 * b.hip * Math.sin(round + 0.7) : 0.018 * b.hip * Math.sin(round * 2)) * p.go;
-  let pitch = Math.atan2(front - back, b.fore + b.hind) * 0.85 + (beat > 1 ? 0.13 * Math.sin(round + 2.2) * p.go : 0) - p.down * 0.09 - p.warn * 0.11 + (air ? p.climb : 0);
+  rock(p, b.hip, beat, round, b.bound);
+  let pitch = (p.tilt ?? Math.atan2(front - back, b.fore + b.hind) * 0.85) + rocking.back - p.down * 0.09 - p.warn * 0.11 + (air ? p.climb : 0);
   const breath = p.go < 0.1 ? Math.sin(p.t * 1.7 + p.n) * 0.006 * b.hip : 0;
-  let y = (front + back) / 2 + b.hip * (1 - p.lie * (b.low ?? 0.62)) + bob + breath, z0 = 0;
+  let y = (p.tilt === undefined ? (front + back) / 2 : 0) + b.hip * (1 - p.lie * (b.low ?? 0.62)) + rocking.y + breath, z0 = 0;
   if (rear) { pitch += rear * 1.02; y += Math.sin(rear * 1.02) * b.hind; z0 = (1 - Math.cos(rear * 1.02)) * b.hind * 0.6; }
   const sin = Math.sin(pitch), cos = Math.cos(pitch);
   if (p.lie > 0.55) {
@@ -144,10 +154,12 @@ export function beast(r: Rig, p: Pose, b: Bones) {
   const munch = p.down > 0.7 ? Math.sin(p.t * 2.3 + p.n) * 0.05 : 0, up = mix(mix(mix(n.up, n.up + 0.22, p.alert), graze, p.down), n.up * 0.4 - 0.42, p.warn) - rear * 0.4 - p.lie * 0.05 - (beat > 1 ? p.go * n.up * 0.45 : 0) + nod + munch;
   r.push().move(0, n.y, n.z).ry(p.turn * 0.55).rx(up - pitch * 0.7);
   const reach = n.long * (1 + p.down * 0.22);
+  if (b.mane) b.mane(r, reach, p);
   r.box(n.w, n.h, reach + n.h * 0.4, n.c, 0, 0, -reach / 2 + n.h * 0.1).move(0, 0, -reach).rx(-up + mix(mix(0, -0.95, p.down), -0.5, p.warn)).ry(p.turn * 0.45);
   b.head(r, p);
   r.pop();
   if (b.extra) b.extra(r, p);
+  if (p.tack) p.tack(r, p);
   r.pop();
 }
 /** A pair of eyes on the sides of a head `w` wide, closed now and then, with a brow down over them when it is angry. */

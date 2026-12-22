@@ -7,7 +7,7 @@ import type { Player } from '../../paintball/match.ts';
 import type { Vec } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
 import { roundsOf, GUN_OF, KINDS, type Kind } from '../gear.ts';
-import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import { cast, sees, type Post } from '../../paintball/world.ts';
 import { ROOM, standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
@@ -28,8 +28,6 @@ import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TALK, TODO, stain } from 
 const REACT = 6, THINK = 10;
 /** Metres: how near thanks are given, somebody is spoken to, and somebody is asked from. */
 const THANKS = 3.2, CLOSE = 4.4, HAILS = 9;
-/** What G does goes to whatever is nearest, and something right behind counts as twice this many metres further off than it is. */
-const SQUARELY = 2;
 /** Seconds before the ring that they get ready to go, that somebody they were cross with is not spoken to, between two times they call out, and that paint stays on them, dry and in the rain. */
 const GOES = 48, HUFFS = 22, CALLS = 40, DRIES = 16, RAINS = 5;
 /** How near paint has to land to matter to them, how high up they are safe from the great wave, and how far they will run to be. */
@@ -280,7 +278,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   function dodge(f: Folk, now: number) {
     if (now < f.dodged || f.act[0] === NAP) return;
     for (const p of h.players) {
-      const q = p.alive ? jumper(p).drive : undefined;
+      const q = p.alive ? jumper(p).drive ?? jumper(p).mount : undefined;
       if (!q) continue;
       const v2 = q.vx * q.vx + q.vz * q.vz, dx = f.at.x - p.body.x, dz = f.at.z - p.body.z;
       if (v2 < 9 || Math.abs(dx) > 34 || Math.abs(dz) > 34 || Math.abs(f.at.y - p.body.y) > 3) continue;
@@ -291,7 +289,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       for (const s of aside < 0 ? [-3, 3] : [3, -3]) {
         const to = { x: at.x + q.vz / v * s, y: at.y, z: at.z - q.vx / v * s }, y = stand(w, to.x, to.z, at.y);
         if (y === null || !straight(w, at, { ...to, y })) continue;
-        if (rnd() < 0.5) say(f, L.CART);
+        if (jumper(p).drive && rnd() < 0.5) say(f, L.CART);
         const yaw = yawTo(to, p.body);
         begin(f, there(CROSS, from(f), RUN, yaw, spot, [{ ...to, y }]), 1.6);
         return;
@@ -336,11 +334,6 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
 
   // ---- What people do about them
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride; };
-  /** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
-  function cost({ body: b, yaw }: Player, o: Spot): number {
-    const d = off(b, o);
-    return d < 0.3 ? d : d + SQUARELY * (1 + (Math.sin(yaw) * (o.x - b.x) + Math.cos(yaw) * (o.z - b.z)) / d);
-  }
   /** Whoever of them G is for, for somebody there, unless it is more plainly for something else. */
   function by(p: Player): Folk | null {
     const b = p.body;
@@ -348,9 +341,9 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     if (isRobot(p.id) || !onFoot(p)) return null;
     for (const f of all) {
       if (Math.abs(f.at.x - b.x) > 9 || Math.abs(f.at.z - b.z) > 9 || Math.abs(f.at.y - b.y) > 1.8 || !here_(f)) continue;
-      for (let n = 0; n <= f.crew.length; n++) { const q = n ? f.crew[n - 1] : f.at, c = off(q, b) < TALK ? cost(p, q) : Infinity; if (c < least) { least = c; best = f; } }
+      for (let n = 0; n <= f.crew.length; n++) { const q = n ? f.crew[n - 1] : f.at, c = off(q, b) < TALK ? plainly(p, q) : Infinity; if (c < least) { least = c; best = f; } }
     }
-    return best && h.reached(p).some(o => cost(p, o) < least) ? null : best;
+    return best && h.reached(p).some(o => plainly(p, o) < least) ? null : best;
   }
   function press(p: Player, f: Folk, yaw: number) {
     const now = h.ticks, b = p.body, e = errands.get(p.id), o = f.offer, face = yawTo(f.at, b);

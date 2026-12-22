@@ -8,6 +8,7 @@ import type { Told as Awards } from './finale/awards.ts';
 import type { Told as Badges } from './badges/server.ts';
 import type { Told as Gulls, Mine as Gulled } from './gull/server.ts';
 import type { Told as Folk, ToldOne as FolkOne } from './folk/told.ts';
+import type { Told as Steeds, ToldOne as SteedOne } from './steeds/steeds.ts';
 import type { Told as Twist } from './twists/server.ts';
 import type { Told as Sea } from './sea/diving.ts';
 import type { Told as Tools } from './gadgets/tools.ts';
@@ -27,7 +28,7 @@ import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
 export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Wildlife & Park & Folk & Forage & {
+export type View = K.View & Sea & Tools & Fleet & Steeds & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Wildlife & Park & Folk & Forage & {
   flight: Flight;
   /** Ticks since the plane set off, up to a while after it has gone. */
   aloft: number;
@@ -47,4 +48,4 @@ export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Wave 
   dropped: Find[];
 };
 /** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
-export type Own = K.Own & ParkOne & FolkOne & Foraging & Badges & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 } };
+export type Own = K.Own & ParkOne & FolkOne & SteedOne & Foraging & Badges & OwnToys & Gulled & { got?: { n: number; kind: Kind; more?: 1 } };

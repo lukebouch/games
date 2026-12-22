@@ -211,8 +211,10 @@ export type Pose = {
   wings?: boolean;
   /** Where their left and right hands are, from the middle of their hips, with no gun in them. */
   hands?: readonly [left: Point, right: Point];
-  /** Sitting down, their knees bent before them. */
-  sit?: boolean;
+  /** Sitting down, their knees bent before them, or, for a number, with a leg down either side of what they sit on, that far out in radians. */
+  sit?: boolean | number;
+  /** How far round to their left they have turned from the hips up, their legs staying as they are, in radians. */
+  twist?: number;
   /** What their left hand holds on to, from the middle of their hips, while the right keeps the gun. */
   grip?: Point;
   /** Swimming: how far through a stroke, how hard they kick, and from 0 upright, treading water, to 1 stretched out. */
@@ -254,14 +256,20 @@ export function fighter(r: Rig, p: Pose) {
     const gone = Math.max(0, Math.min(1, (p.out - OUT_FOR + 0.3) / 0.3));
     r.move(0, Math.sin(Math.min(1, p.out / 0.5) * Math.PI) * 0.35 + 0.16 * fall, 0.5 * fall).scale(1 - gone).rx(fall * fall * 1.42);
   }
-  const hip = 0.72 - crouch * 0.34, lean = crouch * 0.42 + (p.pace > 0.6 ? 0.06 : 0);
+  // Whoever sits stays in their seat, and only bends low.
+  const sit = !!p.sit && !dead, wide = sit && typeof p.sit === 'number' ? p.sit : 0, squat = sit ? 0 : crouch, hip = 0.72 - squat * 0.34, lean = crouch * (sit ? 0.85 : 0.42) + (p.pace > 0.6 ? 0.06 : 0);
   for (const s of [-1, 1]) {
-    const go = Math.sin(p.stride + (s > 0 ? 0 : Math.PI)), sit = p.sit && !dead, swing = dead ? -s * 0.25 : sit ? 1.42 : p.climb ? 0.5 + go * 0.5 : p.air ? s * 0.45 : go * 0.75 * p.pace;
+    const go = Math.sin(p.stride + (s > 0 ? 0 : Math.PI)), swing = dead ? -s * 0.25 : sit ? wide ? 0.95 : 1.42 : p.climb ? 0.5 + go * 0.5 : p.air ? s * 0.45 : go * 0.75 * p.pace;
     const kick = swim ? Math.sin(swim.stroke + (s > 0 ? 0 : Math.PI)) : 0, late = swim ? Math.max(0, -Math.cos(swim.stroke + (s > 0 ? 0 : Math.PI))) : 0;
-    const thigh = swim && !dead ? (0.6 + kick * 0.4) * (1 - swim.flat) + kick * 0.5 * swim.hard * swim.flat : swing + crouch * 1.15, knee = dead ? 0 : swim ? -(0.95 - kick * 0.4) * (1 - swim.flat) - (0.16 + late * 0.6 * swim.hard) * swim.flat : sit ? -1.4 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - crouch * 1.75;
-    r.push().move(s * 0.16, hip, 0).rx(thigh);
+    const thigh = swim && !dead ? (0.6 + kick * 0.4) * (1 - swim.flat) + kick * 0.5 * swim.hard * swim.flat : swing + squat * 1.15, knee = dead ? 0 : swim ? -(0.95 - kick * 0.4) * (1 - swim.flat) - (0.16 + late * 0.6 * swim.hard) * swim.flat : sit ? wide ? -1.05 : -1.4 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - squat * 1.75;
+    r.push().move(s * 0.16, hip, 0);
+    if (wide) r.rz(s * wide);
+    r.rx(thigh);
     o.thigh(r, c, s);
-    r.move(0, -0.32, 0).rx(knee);
+    r.move(0, -0.32, 0);
+    // Down past the flanks of whatever is between them.
+    if (wide) r.rx(-thigh).rz(-s * wide * 0.9).rx(thigh);
+    r.rx(knee);
     o.shin(r, c, s);
     // A swimmer's toes point.
     r.rx(swim && !dead ? -0.5 - 0.7 * swim.flat : -(thigh + knee) * (dead ? 0 : 0.8));
@@ -269,7 +277,9 @@ export function fighter(r: Rig, p: Pose) {
     o.foot(r, c, s);
     r.pop();
   }
-  r.push().move(0, hip - 0.05, 0).rx(-lean);
+  r.push().move(0, hip - 0.05, 0);
+  if (p.twist) r.ry(p.twist);
+  r.rx(-lean);
   o.torso(r, c, p.team);
   if (p.wings && !dead) elytra(r, c, p.air);
   r.push().move(0, 0.34, 0.2); BACK.set(r.m); r.pop();

@@ -14,6 +14,8 @@ export type Snowed = { t: number; y: number; since: number };
 
 /** How deep it has to be, in metres, and how fast, in metres a second, to take someone off their feet. */
 const DEEP = 0.42, FAST = 2.4;
+/** How deep it has to be to have them off an animal's back. */
+const BELLY = 0.8;
 /** How deep they are in it at the most, in metres, with their eyes just out, and how much of that they keep out of by swimming for it. */
 const SUNK = 1.38, SWIMS = 0.55;
 /** How quickly it has them going at its own speed, and how fast they can work their way across it, in metres a second. */
@@ -60,15 +62,17 @@ export const snowed: Way = (w, b, m, k) => {
   if (u && u.t < 0) return digs(w, b, m, k, u);
   const s = b.slip && snowAt(w, b.x, b.z, b.slip), v = s ? Math.sqrt(s.vx * s.vx + s.vz * s.vz) : 0;
   if (!u) {
-    if (!s || b.y > s.y - 0.12 || v < 0.6) return null;
-    if (s.deep < DEEP || v < FAST) {
+    if (!s || (b.mount ?? b).y > s.y - 0.12 || v < 0.6) return null;
+    if (s.deep < (b.mount ? BELLY : DEEP) || v < FAST) {
+      // What they ride wades on through it.
+      if (b.mount) return null;
       // Up to the shins in it they are slowed, and carried a little.
       const f = Math.min(1, s.deep / DEEP);
       b.pace = (b.pace ?? 1) * (1 - SLOWS * f);
       push(under(w), b, s.vx * f * 0.35 * TICK, s.vz * f * 0.35 * TICK);
       return null;
     }
-    delete b.swim; delete b.glide; delete b.line; delete b.rail;
+    delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount;
     b.snow = { t: 0, y: b.y, since: 0 };
   }
   const t = b.snow!.t;

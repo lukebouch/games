@@ -6,6 +6,7 @@ import { cast, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { fly, opening, type Air } from '../canopy.ts';
 import type { Jumper, Way } from '../jumper.ts';
+import { UNDER } from '../steeds/move.ts';
 import { push } from '../wave/swept.ts';
 import { CORE, LASTS, WIDENS, leanAt, newFoot, newWind, twisterOf, windAt, type Foot, type Wind } from './wind.ts';
 
@@ -45,7 +46,7 @@ export function blowsOn(b: Jumper) {
 export const whirling = (b: Jumper) => !!b.whirl && b.whirl.t >= 0;
 function takes(b: Jumper) {
   b.whirl = { t: 0 };
-  delete b.air; delete b.laid; delete b.swim; delete b.glide; delete b.line; delete b.rail;
+  delete b.air; delete b.laid; delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount;
   b.ground = b.climb = b.crouch = b.wade = false;
 }
 /** Coming down by canopy, with whatever there is of its wind. If it draws them into its core, it has them again and `b.air` is gone. */
@@ -67,12 +68,12 @@ export const whirled: Way = (w, b, m, k) => {
   if (b.drive || b.seat || b.rail && (b.rail.on === 'car' || b.rail.on === 'barrel')) { if (u && u.t >= 0) delete b.whirl; return null; }
   const g = gust(w, b);
   if (!u || u.t < 0) {
-    if (g.v < 1.5 || b.swim?.under) return null;
+    if (g.v < 1.5 || b.swim?.under || b.mount && b.mount.on & UNDER) return null;
     const under = !!cast(w, b.x, b.y + 1, b.z, 0, 1, 0, ROOF), hard = under ? g.v * INDOORS : g.v;
     if (!b.whirl && hard > (b.crouch ? LOW : TAKES)) takes(b);
     else {
-      // Hanging from a line, or in a shot from a cannon, they hold on until they can't.
-      if (b.rail) return null;
+      // Hanging from a line, in a shot from a cannon, or on something with four legs, they hold on until they can't.
+      if (b.rail || b.mount) return null;
       const l = hard / HARD, by = SHOVES * (l > 1 ? 1 : l * l) * (under ? INDOORS : 1) * (b.crouch ? 0.5 : 1) * TICK;
       push(w, b, g.x * by, g.z * by);
       return null;

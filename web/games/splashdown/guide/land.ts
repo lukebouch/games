@@ -1,4 +1,5 @@
 // The first chapter: whatever goes about on foot, or on its belly.
+import { PAGES as RIDDEN } from '../steeds/pages.ts';
 import { KINDS, LEADER, YOUNG, type Name } from '../wildlife/kinds.ts';
 import { BALL, BOLT, CALM, HIDE, LOOK, SLEEP, WARN } from '../wildlife/way.ts';
 import type { Chapter, Page } from './page.ts';
@@ -54,6 +55,7 @@ const PAGES: readonly Page[] = [
     draw: either(beast('cow', { act: LOOK, at: 2.2, n: 3 }), { calf: all(beast('cow', { act: LOOK, at: 2.2, n: 3, look: YOUNG, z: -0.8 }), beast('cow', { act: LOOK, at: 2.2, n: 3, x: 0.4, z: 0.7 })), lie: beast('cow', { act: SLEEP, at: 5, n: 3 }), roan: beast('cow', { act: LOOK, at: 2.2, n: 3, coat: 'cow/roan' }) }),
     more: [{ id: 'calf', name: 'A calf', hint: 'All knees.' }, { id: 'lie', name: 'Lying down', hint: 'Said to mean rain. It has never been right.' }, { id: 'roan', name: 'A blue roan', hint: 'Blue, if you squint. The farmer always does.', rare: true }],
   },
+  ...RIDDEN,
   {
     id: 'fox', name: 'Red fox', latin: 'Vulpes vulpes', where: 'Any wood, and most hedges.', when: 'All hours, but dressed for winter in winter.', hint: 'Orange, busy, and just leaving.',
     line: 'Buries its lunch in forty places and remembers thirty. The rest are now trees.', homes: homesOf('fox'), on: 'woods', turn: 0.4, fill: 1,

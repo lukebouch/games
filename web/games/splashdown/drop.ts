@@ -13,6 +13,7 @@ import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
 import { swim } from './sea/swim.ts';
+import { mounted } from './steeds/step.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
 import { slidesOn, snowed } from './tempest/snowed.ts';
 import { blowsOn, sailed, whirled } from './tempest/whirled.ts';
@@ -34,7 +35,7 @@ const BARE = 1.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
 const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k])));
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
-const WAYS: readonly Way[] = [whirled, snowed, swept, drive, ridden, swim, gadgets];
+const WAYS: readonly Way[] = [whirled, snowed, mounted, swept, drive, ridden, swim, gadgets];
 
 /** Whoever is still in goes out this far before the far shore, in metres, as they need a moment to get to the back. */
 const LAST = 150;

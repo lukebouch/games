@@ -32,7 +32,7 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
   const { Splashdown, splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
-  const { SETTINGS } = await import(${here('splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; SETTINGS.sky.value = ${Number(process.env.SKY ?? 3)};
+  const { SETTINGS } = await import(${here('splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; SETTINGS.sky.value = ${Number(process.env.SKY ?? 3)}; if (${robots}) SETTINGS.fill.value = ${robots};
   if (${JSON.stringify(process.env.TOWN ?? '')}) splashdown.start = ctx => new Splashdown(ctx, undefined, undefined, [${(process.env.TOWN ?? '').split(',').filter(Boolean).map(Number)}]);
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {

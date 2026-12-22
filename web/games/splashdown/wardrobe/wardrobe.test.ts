@@ -30,7 +30,9 @@ function match(seed = 3) {
   while (!m.phase.is('play')) m.tick();
   const { stands } = m.view(), at = (i: number) => stands.slice(i * 3, i * 3 + 3) as [number, number, number];
   const on = (id: number) => { const { hats, outfits } = m.view(), i = hats.findIndex((n, k) => !(k & 1) && n === id); return i < 0 ? lookOf(outfits, id).hat : hats[i + 1]; };
-  return { m, put, wait, at, on };
+  /** Somewhere to stand with no hat near. */
+  const off = LOOT.find(l => !stands.some((_, i) => i % 3 === 0 && Math.hypot(stands[i] - l[0], stands[i + 2] - l[2]) < 6))!;
+  return { m, put, wait, at, on, off };
 }
 
 test('of 24 people no two start in the same hat, none of them a rare one, and another match deals others', () => {
@@ -69,11 +71,11 @@ test('each hat waits on a stand with room round it, beside somewhere anyone can 
   assert.notDeepEqual(sets[0].map(s => s.hat).sort(), sets[1].map(s => s.hat).sort());
 });
 test('whoever walks up to a hat wears it and leaves their own there, and can have it back once they have been away', () => {
-  const { m, put, wait, at, on } = match(), [x, y, z] = at(0), was = on(1), there = m.view().racks[0];
+  const { m, put, wait, at, on, off } = match(), [x, y, z] = at(0), was = on(1), there = m.view().racks[0];
   put(1, x, y, z); wait(1);
   assert.equal(on(1), there); assert.equal(m.view().racks[0], was); assert.equal(on(2), lookOf(m.view().outfits, 2).hat);
   wait(2); assert.equal(on(1), there, 'they keep it on while they stand there');
-  put(1, ...LOOT[0]); wait(0.4); put(1, x, y, z); wait(0.4);
+  put(1, ...off); wait(0.4); put(1, x, y, z); wait(0.4);
   assert.equal(on(1), was); assert.equal(m.view().racks[0], there);
 });
 test('robots leave the hats for people', () => {
@@ -82,8 +84,8 @@ test('robots leave the hats for people', () => {
   assert.deepEqual(m.view().racks, racks);
 });
 test('the hat of whoever is splatted falls off, and anyone else can put it on', () => {
-  const { m, put, wait, on } = match(), hat = on(2);
-  put(2, ...LOOT[0]); m.tick();
+  const { m, put, wait, on, off } = match(), hat = on(2);
+  put(2, ...off); m.tick();
   (m as unknown as { lose(p: unknown, fate: string): void }).lose(m.find(2), 'ring');
   const { strewn } = m.view();
   assert.equal(strewn.length, LAID); assert.deepEqual(strewn.slice(0, 2), [2, hat]);

@@ -12,7 +12,7 @@ import { guideOf } from './nav.ts';
 import { Journal } from './journal.ts';
 import { MEMORY, pickSpawn, type Around, type Past } from './spawns.ts';
 import { MAPS, worldOf } from './maps/index.ts';
-import { baseAt, inZone, isLarge, sees, waterOnFace, type Place, type World } from './world.ts';
+import { baseAt, inZone, isLarge, murky, sees, waterOnFace, type Place, type World } from './world.ts';
 import { decoNear } from './bake.ts';
 import { Cover, type Entry } from './cover.ts';
 import { splash } from './splat.ts';
@@ -458,7 +458,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private guard(shots: Flying[]) {
     for (const s of this.sentries) {
       const p = this.find(s.by)!;
-      if (!Gear.stepSentry(this.world, s, this.players.filter(o => this.foes(p, o) && !o.shield && !this.safe(o)).map(o => o.body))) continue;
+      if (!Gear.stepSentry(this.world, s, this.players.filter(o => this.foes(p, o) && !o.shield && !this.safe(o) && !murky(this.world, s.x, s.y + Gear.SENTRY_EYE, s.z, o.body.x, P.eyeOf(o.body), o.body.z)).map(o => o.body))) continue;
       shots.push(this.fired(p, P.shot(s.x, s.y + Gear.SENTRY_EYE, s.z, s.aim, s.pitch, s.id, this.ticks, G.RIFLE, G.SENTRY_SPREAD), 0, G.RIFLE, true));
     }
   }

@@ -27,8 +27,8 @@ export function farShape(b: Far) {
   return g;
 }
 
-/** For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead. */
-export function farMat(sky: Color) {
+/** For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is for those. */
+export function farMat(sky: Color, boxes = false) {
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
   Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear });
   const m = new ShaderMaterial({
@@ -67,7 +67,7 @@ void main() {
 }`,
     fragmentShader: `#include <common>
 uniform vec3 airColour, skyTop, sun;
-uniform float clear;
+uniform float clear, fogNear, fogFar;
 uniform bool day;
 varying vec3 vCol, vFill, vBeam, vWorld;
 flat varying vec3 vFace;
@@ -115,7 +115,7 @@ void main() {
     float thread = mix(.5, chance(floor(p)), plain(p));
     col = mix(vec3(.5, .78, .9), vec3(1.25), thread) * (light * .4 + .62); clearer = .4;
   } else if (vKind == 3.) {
-    col = vCol * 1.25; clearer = .34;
+    col = vCol * 1.35; clearer = .62;
   } else if (vKind == 4.) {
     vec2 p = (side > .5 ? vec2(uv.x, vWorld.y + drift * 5.) : uv + drift * vec2(.7, .4)) / 9.;
     float crust = mix(.35, step(.64, chance(floor(p))), plain(p));
@@ -123,9 +123,9 @@ void main() {
     col = mix(vec3(1.7, .4, .03), vec3(.5, .07, .03), crust) * beat; clearer = .7;
   }
   col = highlights(col);
-  // Bluer first, as far hills are, and then away into the sky.
+  // Bluer first, as far hills are, and then away into the sky. By the water it is as thick as it is over the sea, which on Low is lost not far from the shore.
   float far_ = 1. - exp(-pow(dist / (clear * 1.6), 1.25)), foot = exp(-max(0., vWorld.y) / (16. + dist * .012));
-  float sea = smoothstep(clear * .06, clear, dist);
+  float sea = smoothstep(fogNear, fogFar, dist);
   vec3 sky = behind(dir);
   vec3 blue = mix(vec3(.23, .47, .82), sky, .42 + .5 * far_);
   float haze = max(far_, mix(far_, sea * .96, foot * .85)) * (1. - clearer);
@@ -134,7 +134,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
-  m.userData.ultra = { kind: 'far', sky };
+  m.userData.ultra = { kind: 'far', sky, boxes };
   return m;
 }
 
@@ -148,7 +148,7 @@ export function farSea(time: { value: number }, ripples: Ripples, sky: Color): M
     s.uniforms.skyTop = { value: sky }; s.uniforms.airColour = seen.air; s.uniforms.clear = seen.clear;
     s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 skyTop, airColour;\nuniform float clear;\n${BEHIND}\nvoid main() {`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-{ vec3 off = vWater.xyz - cameraPosition; float d = length(off); gl_FragColor = mix(gl_FragColor, linearToOutputTexel(vec4(behind(off / d), 1.)), smoothstep(clear * .4, clear * 1.5, d)); }`);
+{ vec3 off = vWater.xyz - cameraPosition; float d = length(off); gl_FragColor = mix(gl_FragColor, linearToOutputTexel(vec4(behind(off / d), 1.)), smoothstep(clear * .4, clear * 1.5, d) * step(vWater.y, cameraPosition.y)); }`);
   };
   return m;
 }

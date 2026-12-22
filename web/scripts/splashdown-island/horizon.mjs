@@ -10,7 +10,7 @@ const SEEN = [
   // North-east: the abbey, with mountains past it.
   at('abbey', 40, 1040, { k: 1, turn: -0.15 }), at('range', 38, 5600, { l: 2300, h: 420, turn: 0.1 }),
   // East-north-east: the volcano.
-  at('volcano', 69, 2350, { r: 800, h: 385, turn: 0.85 }), at('isle', 58, 1420, { r: 46, h: 34, tree: 'palm' }),
+  at('volcano', 69, 2350, { r: 800, h: 385, turn: 0.85 }), at('isle', 58, 1580, { r: 46, h: 34, tree: 'palm' }),
   // East: a lighthouse to answer the island's own.
   at('stack', 96, 610, { h: 30 }), at('range', 101, 6200, { l: 1500, h: 260 }),
   // South-east, under the sun: a railway over the sea.
@@ -30,7 +30,7 @@ const SEEN = [
 ];
 /** @param {number} sea how high the sea stands */
 export const horizon = sea => ({
-  base: 'coast', island: true, seed: 82, water: sea, mist: 0.14, floor: '#56a96b', grass: ['#56ac51', '#398e4c', '#89c654', '#34814a'], shore: '#e9cf98', rock: '#8e929c', rock2: '#787d89', wild: 'pine', thick: 0.44,
+  base: 'coast', island: true, seed: 82, water: sea, mist: 0.03, floor: '#56a96b', grass: ['#56ac51', '#398e4c', '#89c654', '#34814a'], shore: '#e9cf98', rock: '#8e929c', rock2: '#787d89', wild: 'pine', thick: 0.44,
   fence: { post: 0.01, thick: 0.01, rails: [], c: '#2f9fcb', wood: '#2f9fcb' },
   features: [], far: { clear: 2900, seen: SEEN },
 });

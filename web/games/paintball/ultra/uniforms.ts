@@ -33,6 +33,7 @@ export const u = {
   lamps: reference('value', 'float', seen.lamps),
   mist: reference('value', 'float', seen.mist),
   aurora: reference('value', 'vec3', seen.aurora),
+  clear: reference('value', 'float', seen.clear),
   fogNear: reference('fogNear', 'float', state),
   fogFar: reference('fogFar', 'float', state),
   mainView: reference('mirroring', 'float', state).lessThan(.5),

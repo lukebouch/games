@@ -226,9 +226,9 @@ export function giant(s: Sheet, f: Of<'giant'>) {
   const { l, h } = f, along = (u: number) => { let i = 1; while (i < line.length - 1 && line[i][0] < u) i++; const [a, b] = [line[i - 1], line[i]]; return lerp(a[1], b[1], max(0, min(1, (u - a[0]) / (b[0] - a[0])))); };
   const wide = (u: number) => (u < 0.07 ? 0.05 : u < 0.4 ? 0.075 : u < 0.73 ? 0.115 : u < 0.765 ? 0.04 : u > 0.832 && u < 0.866 ? 0.022 : 0.075);
   const inside = (x: number, z: number) => 1 - hypot(x / (l * 0.57), z / (l * 0.2)) + (fbm(x / (l * 0.12), z / (l * 0.12), 141, 3) - 0.5) * 0.3;
-  s.land({ w: l * 1.22, d: l * 0.5, s: l / 170, step: h / 44,
+  s.land({ w: l * 1.22, d: l * 0.5, s: l / 132, step: h / 36,
     high: (x, z) => {
-      const m = inside(x, z), u = x / l + 0.5, v = Math.abs(z / l), y = m <= 0 ? 0 : h * 0.1 * ease(0, 0.24, m) * (0.6 + 0.8 * noise(x / 30, z / 30, 142)); if (m <= 0 || u <= 0.02 || u >= 1) return y;
+      const m = inside(x, z), u = x / l + 0.5, v = Math.abs(z / l), y = m <= 0 ? 0 : 4 + h * 0.1 * ease(0, 0.24, m) * (0.6 + 0.8 * noise(x / 30, z / 30, 142)); if (m <= 0 || u <= 0.02 || u >= 1) return y;
       // Under the nose there is still a face, and an arm lies along the near side with its hand on the belly.
       const body = (t: number, k: number) => (v < k ? t * Math.sqrt(1 - (v / k) ** 2) : 0), face = u > 0.829 && u < 0.88 ? body(0.68, 0.075) : 0, arm = u > 0.44 && u < 0.69 ? 0.46 * Math.sqrt(max(0, 1 - ((z / l - 0.12 + (u < 0.52 ? (0.52 - u) * 0.9 : 0)) / 0.034) ** 2)) : 0;
       return max(y, h * max(body(along(u), wide(u)), face, arm));

@@ -9,6 +9,7 @@ import { visibleWater, type Reflection } from '../reflection.ts';
 import { LIFETIME, MAX_FISH, MAX_RINGS, waves, type Ripples } from '../water.ts';
 import { kept, type Ctx, type Frame, type Maker, type Place } from './context.ts';
 import { cloudLight } from './common.ts';
+import { intoSky } from './far.ts';
 import { litFog, shadeLit } from './field.ts';
 import { lit, skyLight, spotAt, SPOTS } from './light.ts';
 import { state, u } from './uniforms.ts';
@@ -17,7 +18,7 @@ type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
-type Recipe = { kind: string; fast: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
+type Recipe = { kind: string; fast: boolean; /** Past it lie islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -54,7 +55,7 @@ function base() {
 }
 
 /** Distant vista water, without swell, ripples or mirror (water.ts WATER_LIGHT_FAST). Its mesh takes no shadows. */
-function fastWater(r: Recipe) {
+function fastWater(r: Recipe, night: boolean) {
   const m = base();
   const time = reference('value', 'float', r.time), sky = reference('sky', 'color', r) as unknown as V3;
   const shallows = varying(attribute('shallows', 'float')), light = varying(attribute('light', 'vec4'));
@@ -76,8 +77,8 @@ function fastWater(r: Recipe) {
     If(u.mainView.and(lit.spots), () => {
       for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));
     });
-    const col = diffuse.mul(indirect.add(direct.div(Math.PI)));
-    return vec4(litFog(col, at), 1);
+    const col = litFog(diffuse.mul(indirect.add(direct.div(Math.PI))), at);
+    return vec4(r.far ? intoSky(col, at, sky, night) : col, 1);
   })();
   return m;
 }
@@ -322,6 +323,6 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
 export const makers: Record<string, Maker> = {
   water: (material, r, ctx) => {
     const recipe = r as unknown as Recipe;
-    return recipe.fast ? fastWater(recipe) : fullWater(recipe, material, ctx);
+    return recipe.fast ? fastWater(recipe, ctx.place?.night ?? false) : fullWater(recipe, material, ctx);
   },
 };

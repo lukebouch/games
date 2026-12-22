@@ -9,6 +9,8 @@ import type { Call } from './sounds.ts';
 const BOARD = 58, WARN = 46, SOON = 60;
 /** Seconds a crossing is shut for before the train gets there, how far off that can be at the most, and how far behind it opens again. */
 const AHEAD = 8, FAR = 75, CLEAR = 2;
+/** How near it is to a train that is about to set off for that to shut it, in metres. */
+const NEAR = 40;
 /** How much further its middle goes on this run, or on the one it is about to begin. */
 const left = (t: Now) => t.v || !t.run || t.at < 0 ? (t.run ? t.run.leg.long - wrap((t.s - t.run.leg.s) * t.run.leg.d) : 0) : Infinity;
 /** Whether it will get as far as a place `far` metres ahead of its front before it next stops. */
@@ -21,12 +23,12 @@ export function callFor(was: Now, now: Now): Call | null {
   for (const [at, l] of TUNNELS) if (passes(was, now, now.d > 0 ? at : at + l, WARN) && reaches(now, WARN)) return 'long';
   return null;
 }
-/** Whether the crossing at `s` is shut. `tick` is the match's. */
-export function shut(t: Now, s: number, tick: number): boolean {
+/** Whether the crossing at `s` is shut. `tick` is the match's, and `was` whether it was shut right before, as it doesn't open for a train that comes on slowly. */
+export function shut(t: Now, s: number, tick: number, was = false): boolean {
   const far = ahead(t, s); if (far <= 0) return far > -(NOSE + TAIL + CLEAR);
   if (far > FAR || !reaches(t, far)) return false;
-  const v = Math.abs(t.v); if (!v) return t.leaves - tick < 240 && far < 40;
-  return far < Math.max(v * AHEAD, 14);
+  const v = Math.abs(t.v); if (!v) return t.leaves - tick < 240 && far < NEAR;
+  return far < Math.max(v * AHEAD, was ? NEAR : 14);
 }
 /** Its bell rings as it comes into a station, and as it leaves one. */
 export function rings(t: Now): boolean { const v = Math.abs(t.v), on = t.run ? wrap((t.s - t.run.leg.s) * t.run.leg.d) : 0; return v > 0.05 && (left(t) < 24 || on < 20 && on < LENGTH / 2); }

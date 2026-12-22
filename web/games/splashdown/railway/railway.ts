@@ -5,12 +5,14 @@ import * as K from '../../paintball/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
+import { nowOf } from '../tempest/sway.ts';
 import { NOSE, SEEDS, SOLID, STOWED, TAIL, ahead, outOf, trainAt } from './cars.ts';
 import { inTheWay, nearest } from './line.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
 import { inWay, lay, trained } from './step.ts';
 import { GOODS, PLATFORM, type Told } from './told.ts';
+import { halting } from './weather.ts';
 
 export type { Told };
 /** Before play begins it stands where it will set off from, however long that is. */
@@ -21,7 +23,7 @@ const PARCELS: readonly Kind[] = ['rifle', 'machine', 'sniper', 'paint', 'paint'
 
 export function railway(host: Host): Part & { readonly plan: Plan } {
   const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => 1 + KINDS.indexOf(pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd)));
-  let plan = new Plan(NEVER, 60 * 480, seed, host.ring), all = lay(host.world, plan), rails: Told['rails'] = [NEVER, 0, seed], knocks: Told['knocks'] = [0, 0, 0], going = false, met: ReturnType<typeof inWay> = null;
+  let plan = new Plan(NEVER, 60 * 480, seed, host.ring), all = lay(host.world, plan), rails: Told['rails'] = [NEVER, 0, seed], knocks: Told['knocks'] = [0, 0, 0], going = false, storm = '', met: ReturnType<typeof inWay> = null;
   const now = () => trainAt(plan, host.ticks), cents = (n: number) => Math.round(n * 100) / 100, still = (p: Player): K.Control => ({ ...K.IDLE, b: K.holding(p.weapon.gun), yaw: p.yaw, pitch: p.pitch }), robots = passengers(host, () => plan, () => all);
   return {
     get plan() { return plan; },
@@ -30,6 +32,9 @@ export function railway(host: Host): Part & { readonly plan: Plan } {
       // Someone whose controls are late is still carried on.
       for (const p of host.players) if (p.alive) { const q = jumper(p); if (q.train?.on && q.train.t < host.ticks) { q.train = { ...q.train, t: host.ticks }; trained(host.world, q, { ...p.weapon }, still(p)); } }
       robots.tick();
+      // A twister or an avalanche has begun.
+      const { gale, slip } = nowOf(host.world) ?? {}, is = gale ? `gale ${gale.id}` : slip ? `slip ${slip.id}` : '';
+      if (is !== storm) { storm = is; const halt = is && halting(host.world, plan, host.ticks); if (halt) { rails = [...rails, ...halt]; plan = new Plan(rails[0], rails[1], seed, host.ring, rails.slice(3)); all = lay(host.world, plan); } }
       // Sentries, tents and the like that somebody has set down on the line go the way of anything left there.
       const { now: n } = now(); if (n.v && host.ticks % 6 === 0) host.wash(() => false, (x, y, z) => { if (!inTheWay(x, y + 0.5, z, -0.4)) return false; const gap = ahead(n, nearest(x, z).s); return gap < 0.6 && gap > -NOSE - TAIL; });
     },

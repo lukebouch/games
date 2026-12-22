@@ -27,6 +27,8 @@ const FOE = 40;
 const SOON = 3.4;
 /** How far from the middle of the line they are clear of the train. */
 const CLEAR = 2.2;
+/** Where it stands when it has stopped between two stations. */
+const OUT = 99;
 type Trip = { at: number; c: number; z: number; spot: Spot; /** Stations left to ride to, and the last they were at. */ stops: number; last: number; till: number };
 
 export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
@@ -118,11 +120,11 @@ export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
 
   return {
     tick() {
-      const t = now(), { now: n } = t;
-      if (kept && kept.at !== n.at) { for (const free of kept.free) free(); kept = null; }
-      if (!kept && n.at >= 0 && host.guide) {
+      const t = now(), { now: n } = t, stands = n.at >= 0 ? n.at : n.v ? -1 : OUT;
+      if (kept && kept.at !== stands) { for (const free of kept.free) free(); kept = null; }
+      if (!kept && stands >= 0 && host.guide) {
         const { guide } = host;
-        kept = { at: n.at, free: t.cars.map((g, c) => { const r = CARS[c].half + 2, q: Spot = { x: 0, y: 0, z: 0 }; return block(guide, g.x - r, g.z - r, g.x + r, g.z + r, (x, y, z) => { into(g, x, y, z, q); return Math.abs(q.x) < 1.96 && Math.abs(q.z) < CARS[c].half + 0.4 && q.y > -0.6 && q.y < 3.4; }); }) };
+        kept = { at: stands, free: t.cars.map((g, c) => { const r = CARS[c].half + 2, q: Spot = { x: 0, y: 0, z: 0 }; return block(guide, g.x - r, g.z - r, g.x + r, g.z + r, (x, y, z) => { into(g, x, y, z, q); return Math.abs(q.x) < 1.96 && Math.abs(q.z) < CARS[c].half + 0.4 && q.y > -0.6 && q.y < 3.4; }); }) };
       }
       for (const [id, trip] of trips) { const p = host.find(id); if (!p?.alive || !jumper(p).train?.on && trip.till < host.ticks) { trips.delete(id); tired.set(id, after(ENOUGH)); } }
     },

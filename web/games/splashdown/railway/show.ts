@@ -16,7 +16,7 @@ import { want } from '../sound/moments.ts';
 import { dark as darkness } from '../sound/wilds.ts';
 import type { View } from '../protocol.ts';
 import { roar, moo } from '../wildlife/sounds.ts';
-import { BELL, CARS, LOADS, NOSE, STOWED, WHISTLE, ahead, into, newFrame, outOf, place, today, trainAt } from './cars.ts';
+import { BELL, CARS, LOADS, NOSE, STOWED, TAIL, WHISTLE, ahead, into, newFrame, outOf, place, today, trainAt } from './cars.ts';
 import { Cars } from './cars-drawn.ts';
 import { CROSSES, LENGTH, TOP, beside, inTunnel, on, newOn } from './line.ts';
 import { BIG, COCKS, LIVERY, STACK, engineLive, gate, lodger, wheels } from './models.ts';
@@ -40,7 +40,7 @@ const EARS = 28, PLACED = 46;
 const EASE = 0.35, SET = 45;
 /** The most paint kept on it, and seconds that a line about it stays up. */
 const MARKS = 70, SAID = 5;
-const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'];
+const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], SNOW = ['#f6f9fd', '#dbe7f3'];
 
 type Rider = { c: number; x: number; y: number; z: number; /** How fast they walk about, by the car. */ vx: number; vz: number; on: boolean; /** Since when they have been on, or off, by `time`. */ since: number; /** What is left of the step between where they were drawn and where they are. */ ox: number; oy: number; oz: number; at: Spot & { vx: number; vz: number }; seen: number };
 type Mark = Spot & { car: number; nx: number; ny: number; nz: number; c: string; s: number; b: number };
@@ -58,9 +58,11 @@ export const showRailway: Show = stage => {
   /** The bell: how far it swings, and where in its swing it is. */
   let swing = 0, phase = 0;
   let blowing: { call: S.Call; at: number } | null = null, fret = 0, knocks: readonly number[] | null = null, warned = -9;
-  let rolls = 0, sings = 0, simmers = 0, lifts = 9, plume = 0, dark = 0, wind = 1, looked = 0, closed = false, ran = false;
+  let rolls = 0, sings = 0, simmers = 0, lifts = 9, plume = 0, ploughs = 0, dark = 0, wind = 1, looked = 0, closed = false, ran = false;
   let gates: Cross[] = [], due = Infinity, asked = 0, stood = -9, standing = -1, boarded = -9, turned = 0;
   const cam = field.cam.position, p: Spot = { x: 0, y: 0, z: 0 }, q: Spot = { x: 0, y: 0, z: 0 }, stack: Spot = { x: 0, y: 0, z: 0 }, glow = new Float32Array([0, 0, 0, 1]);
+  /** Just ahead of it, on the line. */
+  const way = newOn();
   /** Where I stood in my car at the last tick and stand at this one, and where that is on the field. */
   const mine = { t: -1, c: -1, x0: 0, y0: 0, z0: 0, x: 0, y: 0, z: 0, at: { x: 0, y: 0, z: 0 } };
   let glowed = 0;
@@ -149,6 +151,14 @@ export const showRailway: Show = stage => {
       // Water is blown out of the cylinders for the first few turns.
       if (speed < 2.2 && acc > 0.1) { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { outOf(engine, s * COCKS.x, COCKS.y, COCKS.z, p); smoke.puff(p.x, p.y, p.z, -engine.fz * s * (3 + i) + vx * 0.5, 0.3, engine.fx * s * (3 + i) + vz * 0.5, 0.9 + i * 0.15, 0.2, 1.1, 0.3, STEAM[i % 2]); } if (stroke % 2) hear(S.cocks, aboard(0, COCKS.x, COCKS.y, COCKS.z), 0.8, 60, true); }
     }
+    // Through snow that has come down on the line it goes with its cowcatcher down, and throws that off to both sides.
+    ploughs -= dt; if (speed > 0.5 && w?.high) {
+      on(forth > 0 ? now.s + NOSE + 2.5 : now.s - TAIL - 2.5, way); const deep = groundAt(w, way.x, way.z) - way.y;
+      if (deep > 0.2 && deep < 2.2) {
+        if (ploughs <= 0) { ploughs = S.PIECE / 2; hear(S.plough, aboard(forth > 0 ? 0 : 5, 0, 0.5, forth * -3.5), 0.7 + deep * 0.3, 90, true); }
+        for (const s of [-1, 1]) for (let i = 0; i < 2; i++) if (Math.random() < dt * (lively ? 34 : 8)) { const o = s * (0.7 + Math.random() * 0.8), f = 2.4 + Math.random() * 3; smoke.puff(way.x - way.dx * forth * 1.8 - way.dz * o, way.y + 0.3 + Math.random() * deep, way.z - way.dz * forth * 1.8 + way.dx * o, way.dx * now.v * 0.6 - way.dz * s * f, 2 + Math.random() * 2.6, way.dz * now.v * 0.6 + way.dx * s * f, 0.8 + Math.random() * 0.5, 0.3, 0.75, -5, SNOW[i]); }
+      }
+    }
     // It takes up the slack as it goes, one coupling after another.
     if (now.v && !before.v) for (let i = 1; i < CARS.length; i++) later.push({ at: time + (forth > 0 ? i : CARS.length - i) * 0.09, f: () => hear(S.couple, aboard(i, 0, 0.7, -CARS[i].half), 0.8, 46, true) });
     // Whatever goes on and on is loudest where the train is nearest.
@@ -179,8 +189,8 @@ export const showRailway: Show = stage => {
   }
   function crossings(dt: number) {
     for (const g of gates) {
-      const down = shut(now, g.s, clock); if (down !== g.shut) { g.shut = down; if (far(g.x, g.y, g.z) < WARNED) hear(S.arm, g, 0.7, 40); }
-      g.down = clamp(g.down + clamp((down ? 1 : 0) - g.down, -dt * 0.8, dt * 0.8), 0, 1); g.toll -= dt; if (down && g.toll <= 0) { g.toll = 0.5; g.ding = 0.3; hear(S.warning, g, 0.9, WARNED); } g.ding = Math.max(0, g.ding - dt);
+      const down = shut(now, g.s, clock, g.shut); if (down !== g.shut) { g.shut = down; if (far(g.x, g.y, g.z) < WARNED) hear(S.arm, g, 0.7, 40); }
+      g.down = clamp(g.down + clamp((down ? 1 : 0) - g.down, -dt * 0.8, dt * 0.8), 0, 1); g.toll -= dt; if (down && g.toll <= 0 && (now.v || now.leaves - clock < 240)) { g.toll = 0.5; g.ding = 0.3; hear(S.warning, g, 0.9, WARNED); } g.ding = Math.max(0, g.ding - dt);
       if (far(g.x, g.y, g.z) > GATES) continue;
       // An arm gives way to whoever goes through it all the same.
       for (const a of g.arms) {
@@ -222,7 +232,7 @@ export const showRailway: Show = stage => {
   return {
     view(next) {
       v = next; const { rails } = next, is = rails.join(); w ??= world();
-      if (is !== key || !plan) { key = is; plan = new Plan(rails[0], rails[1], rails[2], next.ring ?? null); clock = -1; }
+      if (is !== key || !plan) { key = is; const had = plan; plan = new Plan(rails[0], rails[1], rails[2], next.ring ?? null, rails.slice(3)); if (had?.since !== plan.since || had.seed !== plan.seed || had.whole !== plan.whole) clock = -1; }
       const at = world(); if (at) { all = lay(at, plan); if (at !== w || !gates.length) open(at); }
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push(next); if (hist.length > 40) hist.shift();
       paint(next); if (!knocks || next.knocks.some((n, i) => n !== knocks![i])) knocked(next.knocks);
@@ -238,7 +248,7 @@ export const showRailway: Show = stage => {
       for (let i = later.length - 1; i >= 0; i--) if (later[i].at <= time) later.splice(i, 1)[0].f();
       runs(dt); smoke.tick(dt, wind); crossings(dt);
       if (mine.t >= 0 && Math.abs(now.v) > 1) want('train', Math.abs(now.v) / TOP);
-      if (v.phase === 'play' && now.v) ran = true; if (!closed && ran && v.phase === 'play' && now.leaves === Infinity && !now.v) { closed = true; news('The railway has shut for the day. The ring got to the line first.'); }
+      if (v.phase === 'play' && now.v) ran = true; if (!closed && ran && v.phase === 'play' && now.leaves === Infinity && now.at >= 0) { closed = true; news('The railway has shut for the day. The ring got to the line first.'); }
       if (time - asked > 0.5) {
         asked = time; let at = -1; if (m?.ground && mine.t < 0) STATIONS.forEach((s, i) => { const e = beside(m.x, m.z); if (e && Math.abs(e.y + DECK - m.y) < 0.3 && Math.abs(((s.at - e.s + LENGTH * 1.5) % LENGTH) - LENGTH / 2) < 10 && e.off * s.side < 0) at = i; }); if (at < 0) STATIONS.forEach((s, i) => { if (!m?.ground || mine.t >= 0) return; const o = on(s.at, newOn()); if (Math.hypot(o.x - m.x, o.z - m.z) < 11 && Math.abs(o.y + DECK - m.y) < 0.3) at = i; });
         if (at !== standing) { standing = at; stood = time; } due = at < 0 ? Infinity : plan.due(at, Math.floor(clock));

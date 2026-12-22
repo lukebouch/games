@@ -22,6 +22,8 @@ export const joint = (gap: number, tunnel: boolean): Sound => ({ t, out, tone, h
 };
 /** Brake blocks on wheels, `v` from 0 to 1: it sings lower the slower it goes. */
 export const brakes = (v: number): Sound => k => { const out = swell(k, 0.4 * Math.min(1, v * 3 + 0.2), PIECE), f = 1500 + 700 * v; for (const [m, vol] of [[1, 0.045], [1.012, 0.035], [1.51, 0.02]]) k.tone({ wave: 'triangle', from: f * m, to: (f - 50) * m, t: k.t, len: PIECE, vol, out, hold: true }); k.hiss(k.noise, k.t, PIECE * 3, 0.09, out, ['bandpass', 3000]); };
+/** Its cowcatcher in deep snow. */
+export const plough: Sound = k => { const out = swell(k, 0.55, PIECE); k.hiss(k.crunch, k.t, PIECE * 3, 0.55, out, ['bandpass', 480]); k.hiss(k.noise, k.t, PIECE * 3, 0.2, out, ['bandpass', 2300]); };
 /** It takes up the slack: every coupling in turn, for whoever is by one of them. */
 export const couple: Sound = ({ t, out, tone, hiss, crunch }) => { hiss(crunch, t, 0.09, 0.8, out, ['bandpass', 1100, 420]); for (const [f, v] of [[318, 0.2], [521, 0.09], [743, 0.05]]) tone({ wave: 'triangle', from: f, to: f * 0.93, t, len: 0.2, vol: v, out }); tone({ wave: 'sine', from: 96, to: 48, t, len: 0.14, vol: 0.4, out }); };
 /** Steam with nothing to do while it stands: a leak here and there, and a tick as something cools. */

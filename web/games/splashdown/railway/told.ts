@@ -6,7 +6,7 @@ import { newOn, on } from './line.ts';
 /** How many numbers each has in Told.riding: their id, which car they are in, and where they are in it, x, y and z. */
 export const EACH = 5;
 export type Told = {
-  /** The tick play began at, how many it lasts and the number the train was dealt, for plan.ts Plan. */ rails: readonly [since: number, whole: number, seed: number];
+  /** The tick play began at, how many it lasts and the number the train was dealt, and then from which tick to which it stands still out on the line, each time, for plan.ts Plan. */ rails: readonly [since: number, whole: number, seed: number, ...halts: number[]];
   /** Who is on it, EACH numbers each. */ riding: number[];
   /** What lies in the freight car, by cars.ts STOWED, and then on the platforms, by PLATFORM: 0 for nothing, or one more than its place in gear.ts KINDS. */ goods: number[];
   /** How often the bell, the whistle and what is on the wagon have been splatted. */ knocks: readonly [bell: number, whistle: number, load: number];

@@ -48,17 +48,21 @@ function setup(seed = 5, fill = 0, keep?: 'only') {
 }
 const spot = () => ({ x: 0, y: 0, z: 0 }), said = (l: Line) => l.view!() as unknown as Told;
 
-test('gates are down well before the train is on a crossing, stay down while it is, and open again behind it', () => {
+test('gates are down well before the train is on a crossing, stay down while it is, and open again behind it and before one that stands still', () => {
   const p = new Plan(0, 28800, 0, null), now = newNow(), lead = new Map<number, number>(); let seen = 0;
   for (let t = 0; t < 28800; t += 6) {
     p.at(t, now);
     for (const q of CROSSES) {
-      const far = ahead(now, q.at), on = far <= 2 && far > -NOSE - TAIL - 0.5, is = shut(now, q.at, t); if (is) lead.set(q.at, (lead.get(q.at) ?? 0) + 6); else lead.delete(q.at);
+      const far = ahead(now, q.at), on = far <= 2 && far > -NOSE - TAIL - 0.5, is = shut(now, q.at, t, lead.has(q.at)); if (is) lead.set(q.at, (lead.get(q.at) ?? 0) + 6); else lead.delete(q.at);
       if (on && now.v) { seen++; assert.ok(is && lead.get(q.at)! > 150, `it runs over the crossing at ${q.at} with ${lead.get(q.at) ?? 0} ticks' warning`); }
       if (far < -NOSE - TAIL - 4 && far > -200 || far > 90) assert.ok(!is, `the crossing at ${q.at} is shut with the train ${far} m off`);
     }
   }
   assert.ok(seen > 500, `only ${seen}`);
+  // Stopped 25 m short of one for a minute, and then on.
+  let from = 0; let q = CROSSES[0]; for (let t = 0; !from; t++) { p.at(t, now); for (const c of CROSSES) { const far = ahead(now, c.at); if (Math.abs(now.v) > 7 && far < 45 && far > 44) { from = t; q = c; } } } const held = new Plan(0, 28800, 0, null, [from, from + 3600]); let was = false, open = 0, turns = 0;
+  for (let t = from - 600; t < from + 6000; t += 6) { held.at(t, now); const far = ahead(now, q.at), is = shut(now, q.at, t, was); if (is !== was) turns++; was = is; if (!now.v && now.at < 0 && !is) open++; if (now.v && far < 2 && far > -NOSE - TAIL) assert.ok(is, 'it runs over an open crossing'); }
+  assert.ok(open > 400, `it is open for ${open} looks`); assert.equal(turns, 4);
 });
 
 test('it whistles for every gated crossing once a lap, and rings its bell only near a station', () => {

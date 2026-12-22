@@ -8,6 +8,7 @@ import { groundAt } from '../../paintball/world.ts';
 import { GUN_OF, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
+import { ploughed } from '../railway/weather.ts';
 import { DAYS } from '../skies/days.ts';
 import { Ahead } from './ahead.ts';
 import { claim, dread, release, taken } from './great.ts';
@@ -132,7 +133,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
         if ((strain >= 1 || alone >= 0 && host.played >= alone) && !taken(w, self)) goes();
         return;
       }
-      if (over) return;
+      if (over) { ploughed(w, high, start + LASTS, host.ticks); return; }
       const t = host.ticks - start, n = stepAt(t), s = slideOf(w, { id, face }), slip = { id, face, t };
       s.reach(n + 1);
       if (t >= LASTS) { stops(); return; }

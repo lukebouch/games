@@ -40,7 +40,7 @@ export const SITES = [
   ...[[176, 229, 2], [214, 210, 2], [246, 180, 3]].map(([x, z, t]) => site('lifeguard-tower', x, z, t, undefined, { on: true })),
   ...[[124, 231], [131.5, 231.5], [141, 233], [160, 231], [168, 226], [184, 224], [192, 221], [200, 216], [221, 202], [236, 187], [246, 173], [255, 158], [110, 222]].map(([x, z], i) => site('beach-umbrella', x, z, i % 4, i % 3 ? { c: ['#1f9e9a', '#ffc53d', '#4a8fe0'][i % 4 % 3] } : undefined, { on: true })),
   site('boat', 118, 228, 1, { l: 8 }), site('boat', 228, 194, 0, { l: 7, c: '#ffcf3f' }), site('boat', 109, 229, 1, { l: 7, c: '#2f7de0' }), site('food-cart', 150, 158, 0, undefined, { on: true }), site('food-cart', 206, 174, 2, { c: '#ffc53d' }, { on: true }),
-  ...[[136, 176, 1], [146, 181, 1], [172, 160, 1], [162, 137.6, 0], [212, 133.5, 0], [251, 112, 1], [156, 180, 0], [168, 186, 0], [116, 146, 1], [132, 146, 1], [250, 128, 1], [218, 128, 0], [122, 117, 0], [104, 124, 1]].map(([x, z, t], i) => site('midway-planter', x, z, t, { w: 4 + i % 3, c: ['#e2483d', '#1f9e9a', '#f58fa6', '#7663e6'][i % 4] }, { on: true })),
+  ...[[136, 176, 1], [146, 181, 1], [172, 160, 1], [162, 137.6, 0], [212, 133.5, 0], [251, 112, 1], [156, 180, 0], [168, 186, 0], [116, 146, 1], [132, 146, 1], [250, 128, 1], [218, 128, 0], [122, 117, 0], [107, 124, 1]].map(([x, z, t], i) => site('midway-planter', x, z, t, { w: 4 + i % 3, c: ['#e2483d', '#1f9e9a', '#f58fa6', '#7663e6'][i % 4] }, { on: true })),
 
   // ---- Main street
   site('seaside-hall', 61.5, 62, 0, { w: 11, d: 9, c: '#8fb87a', top: '#b5402f', sign: 'STORE', inside: 'shop', storeys: 2, n: [door(3), win(-3.4), win(-0.3)], s: [door(0, 2.4), win(-3.6), win(3.6)], e: [win(1)], west: [win(-2), win(2)] }),
@@ -83,7 +83,7 @@ export const SITES = [
   site('park-lookout', -244, -65, 0, { h: 11 }), park('CABIN', -243, -54, 0, { w: 7, d: 6, inside: 'office', n: [door(-1)], e: [door()], west: [win()], s: [win()], chimney: 'none' }), site('log-pile', -248, -73, 0), site('park-sign', -232, -52, 0, { name: 'FIRE LOOKOUT' }, { on: true }),
   // ---- The old mine: its mouth, where the rails begin, the mill, the headframe and the assay office
   site('mine-mouth', -14, 212, 2, { l: 16 }), site('mine-headframe', -20.5, 208, 2), park('MILL', -30, 209.5, 0, { w: 11, d: 8, storeys: 2, balcony: true, inside: 'workshop', n: [door(2.5)], s: [door(-1, 2.4)], e: [win()], west: [win()], stair: 'e' }),
-  park('ASSAY', -30, 225, 0, { w: 7, d: 6, porch: 's', inside: 'office', n: [door(1.4)], e: [win()], west: [win()] }), ...[[-13.5, 206, 1], [-11, 193, 1], [-17, 203.5, 0]].map(([x, z, t]) => site('mine-cart', x, z, t, undefined, { on: true })), site('barrel-store', -37, 218), site('crate-stack', -24.5, 217.5), site('park-sign', -4, 206.5, 0, { name: 'OLD MINE' }),
+  park('ASSAY', -30, 225, 0, { w: 7, d: 6, porch: 's', inside: 'office', n: [door(1.4)], e: [win()], west: [win()] }), ...[[-13.5, 206, 1], [-11, 193, 1], [-17, 203.5, 0]].map(([x, z, t]) => site('mine-cart', x, z, t, undefined, { on: true })), site('barrel-store', -37, 218), site('crate-stack', -24.5, 217.5), site('park-sign', -4, 200, 0, { name: 'OLD MINE' }),
 
   // ---- Lighthouse Point: the light, its keeper's house, and a boat shed
   site('lighthouse', 289, 19, 0, { storeys: 4 }), park('KEEPER', 272, 21, 0, { w: 10, d: 7.5, storeys: 2, porch: 's', chimney: 'e', fire: true, inside: 'lounge', n: [door(-2)], s: [door(-1)], e: [], west: [win()], stair: 'w' }),
@@ -136,7 +136,7 @@ export const SITES = [
   // ---- The fishing village, on stilts over the west cove
   ...[[205, [[0, 0], [0, 34]], 2.6], [214, [[-1.3, 0], [-21, 0]], 2], [230, [[1.3, 0], [21, 0]], 2]].map(([z, keys, w]) => site('plank-walk', -95, z, 0, { keys, w, rail: 'none' }, { pad: false, wet: true, on: true, deck: 0.9 })),
   ...[[-100.8, 222, 0, '#c9785a', '#5f7f8c', 'home'], [-89.2, 218, 2, '#e0b04c', '#4f6b5a', 'store'], [-92, 243.5, 2, '#d9705c', '#54606e', 'fish'], [-112, 219.5, 2, '#5f93a8', '#8a4a35', 'fish'], [-108, 208.5, 0, '#d8d2c2', '#b5402f', 'store'], [-75, 235.5, 2, '#7fa86a', '#5f7f8c', 'home'], [-79, 224.5, 0, '#f0a7b0', '#4a6f8a', 'fish']].map(([x, z, t, c, roof, look]) => site('stilt-house', x, z, t, { c, roof, look, ladder: 'none' }, { pad: false, wet: true, on: true, deck: 0.9 })),
-  site('fish-auction', -79, 200, 0, undefined, { wet: true }), site('lobster-pots', -90, 201), site('lobster-pots', -101, 201), site('crate-stack', -69, 202), site('boat', -122, 209, 0, { l: 7, c: '#2f7de0' }), site('boat', -63, 206, 1, { l: 6, c: '#ffcf3f' }), site('boat', -67, 219, 1, { l: 7, c: '#ac4429' }, { wet: true, pad: false }), site('park-sign', -88, 189.5, 0, { name: 'STILT TOWN' }, { on: true }),
+  site('fish-auction', -79, 200, 0, undefined, { wet: true }), site('lobster-pots', -90, 201), site('lobster-pots', -101, 201), site('crate-stack', -69, 202), site('boat', -119, 209, 0, { l: 7, c: '#2f7de0' }), site('boat', -63, 206, 1, { l: 6, c: '#ffcf3f' }), site('boat', -67, 219, 1, { l: 7, c: '#ac4429' }, { wet: true, pad: false }), site('park-sign', -88, 189.5, 0, { name: 'STILT TOWN' }, { on: true }),
   // ---- The southwest downs: a maze with roses in the middle, a windmill over tulips, and a cottage
   site('hedge-maze', -198, 226), site('windmill', -166, 224), site('tulip-rows', -178, 208.5, 0, { w: 16, d: 8, seed: 1 }), site('tulip-rows', -160, 208, 0, { w: 14, d: 8, seed: 4 }), site('cottage', -176, 240, 0, { walls: '#f7e7d2', top: '#3f6f86' }), site('vegetable-patch', -168, 241), site('beehives', -184, 242), site('hay-bale', -156, 226), site('swing-tree', -152, 236), site('park-sign', -186, 208, 0, { name: 'THE MAZE' }), site('phone-box', -171, 188, 0, undefined, { on: true }), ...[[-216, 222], [-214, 234], [-206, 210], [-222, 212]].map(([x, z], i) => site('sakura', x, z, i)),
   // ---- South of town: the mansion's graveyard, and a field where something came down
@@ -153,7 +153,7 @@ export const SITES = [
   // Golf carts where people land, each beside a road one can climb, and buggies where it is rough or sandy
   stand(5, -62, 0, 'green'), stand(100, 135, 2, 'red', 3), stand(283, -9, 1, 'blue'), stand(-72, 38, 3, 'green'), stand(-14, 46, 0, 'blue'), stand(167, -128, 0, 'red'),
   shed(68, 150, 0, 'red'), shed(-18, 187, 0, 'blue'), shed(98, 225, 0, 'green'), shed(-221, 190, 3, 'red'), shed(20, -139, 3, 'green'),
-  ramp(14, 208.5, 1, 5, 2), ramp(-30, 136, 1, 5, 2), ramp(-151, 197, 3, 5, 2), site('stunt-ramp', 262, 140, 1, { w: 6, h: 3 }, { pad: room(6, 6, 1), on: true }),
+  ramp(14, 205, 1, 5, 2), ramp(-24, 137, 1, 5, 2), ramp(-151, 197, 3, 5, 2), site('stunt-ramp', 262, 140, 1, { w: 6, h: 3 }, { pad: room(6, 6, 1), on: true }),
   // One for a jet ski, over the blue hole, and one across the shallows behind Stilt Town
   site('stunt-ramp', 266, -231, 1, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8, 1) }), site('stunt-ramp', -124, 226, 2, { w: 7, h: 4 }, { pad: false, wet: true, deck: -2, room: room(7, 8) }),
   site('balloon-field', 36, -36, 0, undefined, { pad: room(14, 14) }), site('balloon-field', -160, 176, 0, undefined, { pad: room(14, 14) }),
@@ -183,7 +183,7 @@ export const SITES = [
   // ---- Small things for whoever goes and looks
   site('rocking-chair', -97, -182, 1, undefined, { pad: [-1.5, -1.5, 1.5, 1.5], crag: true }), site('alphorn', -109, -101, 2, undefined, { pad: [-2.5, -1.5, 2.5, 1.5] }), site('summit-cross', -121, -101), site('crystal-outcrop', -170, 66),
   ...[['bedroll', -152, -146, 1], ['lantern', -150.3, -147, 0], ['bookshelf', -147, -153, 0], ['table', 6, 227, 0], ['lantern', 6, 228.6, 0]].map(([piece, x, z, t]) => site(piece, x, z, t, undefined, { cave: true, pad: false, on: true })),
-  site('sheep', -122, 209, 0, { look: 'lying' }, { pad: false, on: true, wet: true, deck: 1.4 }),
+  site('sheep', -119, 209, 0, { look: 'lying' }, { pad: false, on: true, wet: true, deck: 1.4 }),
 ];
 
 /** Something to drive that waits by itself, where no dock is: what, an x, a z and the way it points in quarter turns. */

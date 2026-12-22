@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { FAR, setOff } from '../../scripts/splashdown-island/drives.ts';
+import { FAR, leap, setOff } from '../../scripts/splashdown-island/drives.ts';
+import { inLane } from '../../scripts/splashdown-island/lanes.ts';
 import { breath, footing, missed, rideAt, shores, snags, Swum } from '../../scripts/splashdown-island/reach.ts';
 import { buildLevel, type Level } from '../paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
@@ -12,7 +13,7 @@ import { pieceOf } from '../paintball/pieces/index.ts';
 import { fits } from '../paintball/physics.ts';
 import { isClear, layout, type Crate } from './drops/supply.ts';
 import { ridesOf } from './rides/lines.ts';
-import { cleared, GROUNDS, WIDE } from './visitors/grounds.ts';
+import { cleared, GROUNDS, LOOSE, WIDE } from './visitors/grounds.ts';
 import { HALF } from '../paintball/rules.ts';
 import { groundAt, overlaps, waterAt, type Mark } from '../paintball/world.ts';
 
@@ -184,6 +185,18 @@ test('whatever there is to drive has room where it waits, and gets clean away', 
   for (const m of marksOf('craft')) {
     const s = setOff(world, m); assert.ok(s.fits, `the ${name(m)} has no room`); assert.ok(s.slid < 0.3, `the ${name(m)} slides ${s.slid.toFixed(1)} m by itself`);
     assert.ok(s.went > FAR[m.is as keyof typeof FAR], `the ${name(m)} gets no further than ${s.went.toFixed(1)} m, to ${at([s.at.x, s.at.y, s.at.z])}`);
+  }
+});
+
+test('nothing stands in the way up to a stunt ramp or where its leap comes down, and a buggy or a jet ski goes over each', () => {
+  const ramps = level.pieces.filter(p => p.piece === 'stunt-ramp'); assert.ok(ramps.length >= 6);
+  for (const r of ramps) {
+    const where = `the ramp at ${r.x}, ${r.z}`; for (const p of level.pieces) if (LOOSE.has(p.piece) && p.piece !== 'free-for-all-spawn') assert.ok(!inLane(r, p.x, p.z, 0.5), `the ${p.piece} at ${p.x}, ${p.z} is in the way of ${where}`);
+    for (const g of GROUNDS) assert.ok(!inLane(r, g.x, g.z, WIDE / 2), `${g.name} is in the way of ${where}`);
+    for (const aside of [-1.2, -0.7, 0, 0.7, 1.2]) for (const boost of [false, true]) {
+      const l = leap(world, r, aside, boost, 25), how = `${where}, ${aside} m off its middle${boost ? ' and boosting' : ''}: ${JSON.stringify(l)}`;
+      assert.ok(l.back >= 10, how); assert.equal(l.hit, undefined, how); assert.ok(l.lip > 8 && l.down > 6, how);
+    }
   }
 });
 

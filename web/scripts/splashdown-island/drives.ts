@@ -1,8 +1,9 @@
 // Whether what waits on Splashdown's island to be driven gets away from where it waits, and how far along the roads: driven with the game's own wheels and hulls. For the scripts that lay the island out and the test that guards it.
 import * as K from '../../games/paintball/protocol.ts';
-import type { Mark, World } from '../../games/paintball/world.ts';
+import { groundAt, type Mark, type World } from '../../games/paintball/world.ts';
 import { coast, moveOn, parked, type Craft, type Drive } from '../../games/splashdown/fleet/drive.ts';
-import { room } from '../../games/splashdown/fleet/solid.ts';
+import { room, waterAt } from '../../games/splashdown/fleet/solid.ts';
+import { BACK, along, type Ramp } from './lanes.ts';
 import type { Spot } from './reach.ts';
 
 const ahead = { ...K.IDLE, fwd: 1 }, SECOND = 60;
@@ -26,4 +27,18 @@ export function tour(w: World, kind: Craft, line: readonly (readonly number[])[]
     const off = turned(to) - q.yaw, e = Math.atan2(Math.sin(off), Math.cos(off));
     q = moveOn(w, q, { ...K.IDLE, side: Math.max(-1, Math.min(1, -e * 2.5)), fwd: Math.hypot(q.vx, q.vz) < 3 ? 1 : Math.abs(e) > 0.9 ? 0.35 : Math.hypot(q.vx, q.vz) > 9 ? 0.2 : 0.85 });
   }
+}
+
+/** Drives straight at a ramp with the foot down, `aside` metres off its middle, from as far back in its lane as there is room. Says how far back that was, how fast it left the lip, how far on it came down, and where it ran into something, if it did before it was `far` metres past the lip or in the water. All in metres from the middle of the ramp. */
+export function leap(w: World, r: Ramp, aside: number, boost: boolean, far: number) {
+  const h = Number(r.set?.h ?? 2), top = (x: number, z: number) => waterAt(w, x, z)?.y ?? groundAt(w, x, z), [ax, az] = along(r, 0), [bx, bz] = along(r, 1), ux = bx - ax, uz = bz - az;
+  const from = (back: number) => { const [x, z] = along(r, -h - back), X = x - uz * aside, Z = z + ux * aside; return parked(0, waterAt(w, X, Z) ? 'jetski' : 'buggy', X, top(X, Z), Z, Math.atan2(-ux, -uz)); };
+  let back = BACK, q = from(back), lip = 0, down = 0, was = 0; while (back > 0 && !room(w, q.kind, q.x, q.y, q.z, q.yaw)) q = from(back -= 0.5);
+  const wet = q.kind === 'jetski';
+  for (let i = 0; i < 12 * SECOND; i++) {
+    q = moveOn(w, q, { ...ahead, b: boost ? K.JUMP : 0 }); const on = (q.x - r.x) * ux + (q.z - r.z) * uz, fast = Math.hypot(q.vx, q.vz);
+    if (on > h && !lip) lip = fast; if (on > h + 1 && !down && q.y - top(q.x, q.z) < 0.4) { down = on; if (!wet && waterAt(w, q.x, q.z)) break; }
+    if (on > h + far) break; if (fast < was - 2.5) return { back, lip, down, hit: on }; was = fast;
+  }
+  return { back, lip, down };
 }

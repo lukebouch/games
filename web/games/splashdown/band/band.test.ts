@@ -34,7 +34,7 @@ class Watched extends Splashdown {
   }
 }
 function setup(people = 1, more: Partial<ReturnType<typeof R.defaults>> = {}, seed = 77) {
-  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true })), m = new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, ...(people > 1 ? { party: R.SOLO } : {}), ...more }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>();
+  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true })), m = new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, ...(people > 1 ? { party: R.SOLO } : {}), ...more }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed), undefined, undefined, 0), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper, part = m.parts.find((p): p is ReturnType<typeof band> => 'sits' in p)!;

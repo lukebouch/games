@@ -14,6 +14,8 @@ const GRAVITY = 20;
 const BIT = 0.24;
 /** How much of its speed into a wall it keeps, coming back off it. */
 const BOUNCE = 0.22;
+/** How high it is with its roof brushing through leaves. */
+const DUCKED = 1.25;
 /** The most it is lifted in a tick, in metres. */
 const LIFT = 0.3;
 /** Seconds that a full boost lasts, and that it takes to come back. */
@@ -85,8 +87,9 @@ function settle(q: Drive, was: Readonly<Drive>, on: number, nose: number, fits: 
   if (!fits(q.x, q.y, q.z, q.yaw)) {
     // Something under or over its middle is in the way.
     const to = q.y;
-    q.y = was.y; q.up = Math.min(q.up, 0.1);
-    if (on - q.y < 0.4 && fits(q.x, q.y, q.z, q.yaw)) q.vy = 0;
+    q.y = was.y; q.up = q.y - on;
+    // Held down by a branch, on a slope, it may still go whichever way doesn't take it further in.
+    if (on - q.y < Math.max(0.4, 0.0001 - was.up) && fits(q.x, q.y, q.z, q.yaw)) q.vy = 0;
     else if (fits(was.x, was.y, was.z, was.yaw)) { q.x = was.x; q.z = was.z; q.yaw = was.yaw; q.vx *= -BOUNCE; q.vz *= -BOUNCE; q.vy = 0; q.turn = 0; }
     else { q.y = to; free(q, fits); }
   }
@@ -145,7 +148,9 @@ export function wheel(w: World, q: Drive, k: K.Control, tide: Tide | undefined, 
   const fast = Math.hypot(q.vx, q.vz), limit = s.top * s.boost * 1.12 + (sea ? Math.hypot(sea.vx, sea.vz) : 0);
   if (fast > limit) { q.vx *= limit / fast; q.vz *= limit / fast; }
   // Out of the water it can haul itself up a bank it couldn't climb on land, but not up through a roof.
-  const more = jammed(q, k, manned), built = CLIMB + more, climb = (wet > 0.3 && sea ? Math.max(CLIMB, sea.y + 1.15 - q.y) : CLIMB) + more, rise = Math.sin(q.pitch), tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise, climb, built), fits = tilted(rise);
+  const more = jammed(q, k, manned), built = CLIMB + more, climb = (wet > 0.3 && sea ? Math.max(CLIMB, sea.y + 1.15 - q.y) : CLIMB) + more, rise = Math.sin(q.pitch), level = climb - more;
+  // Jammed, or under a branch already, it ducks: its roof brushes through what is over it.
+  const ducks = more > 0 || !room(w, q.kind, q.x, q.y, q.z, q.yaw, rise, level, CLIMB), tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise, climb, built) || ducks && room(w, q.kind, x, y, z, yaw, rise, level, CLIMB, DUCKED), fits = tilted(rise);
   round(q, q.turn * TICK, fits, near);
   along(q, fits, near);
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);

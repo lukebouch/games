@@ -113,6 +113,27 @@ test('whoever walks into a cable car is carried in it to the next stop, can walk
   assert.equal(b.rail, undefined);
   assert.ok(Math.hypot(b.x - line.stops[1].x, b.z - line.stops[1].z) < 1.9);
 });
+test('a real station takes people from its deck and sets them down on the next one, and leaves nobody in anything solid', () => {
+  for (const h of [0, 3, 9]) {
+    const w = field([['cable-station', 0, 0, 0, 0, { h, x: 40, y: 0, z: 120 }], ['cable-station', 40, 0, 120, 2, { h, x: 0, y: 0, z: 0 }]]), [line] = ridesOf(w).cables, a = newCar();
+    for (const side of [0, 1] as const) {
+      const from = side ? 1 : 0, s = line.stops[from], t0 = side ? 60 : 60, r = runner(w, stand(s.x, s.y, s.z), t0), b = r.b;
+      if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);
+      carAt(line, side, r.t, a); assert.ok(a.open && a.at === from, 'it stands there with its gates open');
+      assert.ok(r.until(() => on(b) === 'car', 400, { fwd: 1, yaw: Math.atan2(b.x - a.x, b.z - a.z) }) < 200, `walked in off the deck at ${h} m`);
+      r.until(() => { carAt(line, side, r.t, a); return a.at >= 0 && a.at !== from && a.open; });
+      const deck = line.stops[a.at], back = { fwd: 1, yaw: Math.atan2(b.x - deck.x, b.z - deck.z) };
+      assert.ok(r.until(() => !b.rail, 200, back) < 200, 'walked out');
+      for (let i = 0; i < 30; i++) r.tick();
+      assert.ok(b.ground && P.fits(w, b.x, b.y, b.z), 'stands clear'); assert.ok(Math.abs(b.y - deck.y) < 0.05, `on the deck, not at ${b.y}`);
+      // And nothing on the far side of it traps anyone who gets out that way.
+      const q = runner(w, stand(a.x, a.y, a.z), r.t); q.tick();
+      q.until(() => !q.b.rail, 200, { fwd: 1, yaw: Math.atan2(deck.x - a.x, deck.z - a.z) });
+      for (let i = 0; i < 200; i++) q.tick();
+      assert.ok(q.b.ground && P.fits(w, q.b.x, q.b.y, q.b.z), 'clear on the far side too');
+    }
+  }
+});
 test('jump goes over the side of a cable car anywhere, and it does not take them back', () => {
   const w = field(LINE), [line] = ridesOf(w).cables, a = carAt(line, 0, 100, newCar()), b = stand(a.x, 3, a.z), r = runner(w, b, 100);
   r.until(() => carAt(line, 0, r.t, a).v > 8.9);
@@ -134,18 +155,21 @@ function host(w: World, bodies: Jumper[], ids = bodies.map((_, i) => i + 1)) {
 }
 test('a cannon lands whoever climbs into it within two metres of where it is aimed, and they come to no harm on the way in', () => {
   const rnd = seeded(8);
-  for (let i = 0; i < 60; i++) {
-    const a = (rnd() - 0.5) * 1.6, l = 70 + rnd() * 330, x = Math.sin(a) * l, z = Math.cos(a) * l, y = i % 3 ? 0 : rnd() * 30, turn = i % 4;
-    // Turned with the piece it belongs to.
-    const w = field([['circus-cannon', 0, 0, 0, turn, { x, y, z }]], undefined, 900, 900), c = ridesOf(w).cannons[0], b = stand(c.at.x, c.at.y, c.at.z), { part, h, go } = host(w, [b]);
-    go(1); assert.equal(on(b), 'barrel'); assert.ok(part.safe!(h.players[0]));
-    go(BANG); assert.equal(on(b), 'shot'); assert.ok(!part.safe!(h.players[0]));
-    let far = Infinity;
-    // Onto a ledge in the air there is nothing to land on, so it is how near they pass that counts.
-    for (let n = 0; n < 1500 && b.rail; n++) { go(1); far = Math.min(far, Math.hypot(b.x - c.to.x, b.y - c.to.y, b.z - c.to.z)); }
-    assert.ok(far < 2, `${far} m off, ${l} m away and ${y} m up`);
-    if (!y) assert.ok(Math.hypot(b.x - c.to.x, b.z - c.to.z) < 2 && Math.hypot(b.vx, b.vz) < 5, 'and there they stay');
-    assert.ok(P.fits(w, b.x, b.y, b.z));
+  // Turned with the piece it belongs to. In a row, each aimed ahead of the rest of them.
+  for (let turn = 0; turn < 4; turn++) {
+    const aims = Array.from({ length: 15 }, (_, i) => { const a = (rnd() - 0.5) * 1.6, l = 70 + rnd() * 330; return { l, x: Math.sin(a) * l, z: Math.cos(a) * l, y: i % 3 ? 0 : rnd() * 30 }; });
+    const w = field(aims.map(({ x, y, z }, i) => ['circus-cannon', turn % 2 ? 0 : (i - 7) * 14, 0, turn % 2 ? (i - 7) * 14 : 0, turn, { x, y, z }]), undefined, 1040, 1040);
+    for (const [i, { l, y }] of aims.entries()) {
+      const c = ridesOf(w).cannons[i], b = stand(c.at.x, c.at.y, c.at.z), { part, h, go } = host(w, [b]);
+      go(1); assert.equal(on(b), 'barrel'); assert.ok(part.safe!(h.players[0]));
+      go(BANG); assert.equal(on(b), 'shot'); assert.ok(!part.safe!(h.players[0]));
+      let far = Infinity;
+      // Onto a ledge in the air there is nothing to land on, so it is how near they pass that counts.
+      for (let n = 0; n < 1500 && b.rail; n++) { go(1); far = Math.min(far, Math.hypot(b.x - c.to.x, b.y - c.to.y, b.z - c.to.z)); }
+      assert.ok(far < 2, `${far} m off, ${l} m away and ${y} m up`);
+      if (!y) assert.ok(Math.hypot(b.x - c.to.x, b.z - c.to.z) < 2 && Math.hypot(b.vx, b.vz) < 5, 'and there they stay');
+      assert.ok(P.fits(w, b.x, b.y, b.z));
+    }
   }
 });
 test('a cannon takes one at a time, no robots, and jump climbs back out of it', () => {

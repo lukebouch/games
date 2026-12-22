@@ -14,7 +14,7 @@ const both = [-1, 1];
 /** A round thing lying flat, `r` from its middle to its edge and `h` thick, its middle at y. */
 export function round(r: Rig, R: number, h: number, c: string, y = 0, n = 4) {
   const l = 2 * R * Math.cos(Math.PI / 2 / n), w = 2 * R * Math.sin(Math.PI / 2 / n);
-  for (let i = 0; i < n; i++) { r.push().move(0, y, 0).ry(i * Math.PI / n); r.box(l, h - i * 0.004, w, c); r.pop(); }
+  for (let i = 0; i < n; i++) { r.push().move(0, y, 0).ry(i * Math.PI / n); r.box(l, h - i * 0.005 * Math.max(1, R), w, c); r.pop(); }
 }
 /** The same standing up, turning about x. */
 function wheel(r: Rig, R: number, t: number, c: string, n = 3) { const l = 2 * R * Math.cos(Math.PI / 2 / n), w = 2 * R * Math.sin(Math.PI / 2 / n); for (let i = 0; i < n; i++) r.push().rx(i * Math.PI / n).box(t - i * 0.004, w, l, c).pop(); }

@@ -17,7 +17,7 @@ import { dayAt, type Told as Sky } from '../skies/today.ts';
 import { nowOf } from '../tempest/sway.ts';
 import { DESIGNS, GUESTS, fatOf } from './designs.ts';
 import { BURNS, VENTS, fly, resting, type Balloon } from './fly.ts';
-import { courseTo, hold, steer, type Course } from './helm.ts';
+import { courseTo, dry, hold, steer, type Course } from './helm.ts';
 import { berths } from './place.ts';
 import { aeronauts } from './aeronauts.ts';
 import { BASKET, MIDDLE, NEAR, REACH, SEATS } from './shape.ts';
@@ -27,6 +27,8 @@ import { GUSTY, blown, blowAt, dealWinds, type Winds } from './wind.ts';
 
 /** How likely one, two and three of them are, that one of those is up already, and that somebody odd is along in one that is, and in one that isn't. */
 const MANY = [0.3, 0.45, 0.25], ADRIFT = 0.45, GUEST = 0.6, LURKS = 0.12;
+/** Once that time is over, how many seconds ahead of where it goes it looks for somewhere to come down, and for how many it is particular about that. */
+const SOON = 16, LATE = 60;
 /** How high one that drifts goes, for how many seconds, and how much gas is left in it, at the least and the most. It uses none till somebody is in it. */
 const HEIGHT = [32, 62] as const, STAYS = [80, 190] as const, LEFT = [0.4, 0.6] as const;
 /** The most holes that count, how many a blast makes and how many a twister, and how near a bolt has to come down to one, in metres. */
@@ -159,6 +161,12 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
     const q = c.at, r = c.course!, far = Math.abs(q.x) > hw * 0.75 || Math.abs(q.z) > hd * 0.75;
     if (host.ticks > c.till) {
       if (q.down) { c.course = null; return 0; }
+      // Wherever it is then, it makes for whatever lies nearest the way it goes, or it might be up there looking for a wind back for the rest of the match.
+      if (!r.lands && host.ticks % 240 === 0) {
+        const x = q.x + q.vx * SOON, z = q.z + q.vz * SOON, off = (o: { x: number; z: number }) => (o.x - x) ** 2 + (o.z - z) ** 2, to = ASHORE.reduce((a, b) => (off(b) < off(a) ? b : a));
+        r.x = to.x; r.z = to.z;
+        if (host.ticks > c.till + LATE / TICK && dry(w, q.x, q.z)) r.lands = true;
+      }
       return steer(w, q, r, host.ticks);
     }
     // The wind takes it where it likes, until that is out to sea.

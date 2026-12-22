@@ -67,7 +67,7 @@ export const totem: Kind = {
     look(r, s) {
       const { c } = BEASTS[s.is % 5], a = s.since(0), to = s.kin('vault'), k = clamp((a - 0.6) / (FLIES - 0.6)), w = Math.min(1, a * 2, (FLIES + 5 - a) / 2), m = s.mist();
       if (!s.n || w <= 0) return;
-      pillar(m, 2.6, 1.1 * w, 90, c); pillar(m, 2.6, 0.5 * w, 60, '#ffffff');
+      pillar(m, 2.6, 1.7 * w, 140, c); pillar(m, 2.6, 0.9 * w, 110, c);
       // What woke goes home: a light with a tail, over the island to where it is needed.
       if (!to || k <= 0 || k >= 1) return;
       const far = Math.hypot(to.x, to.z), at = (q: number) => [to.x * q, 3 + (to.y - 1) * q + Math.sin(q * Math.PI) * Math.min(70, 14 + far * 0.2), to.z * q] as const;

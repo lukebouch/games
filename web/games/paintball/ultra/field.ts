@@ -35,9 +35,7 @@ function airAround(col: V3, wp: V3, viewDepth: F, field: boolean) {
   else {
     // Separate the playable rooftops from the country. The ridge opposite the setting sun goes lilac while the side facing it catches peach.
     const forward = toEye.negate().dot(u.sun).div(viewDist.max(.01)).max(0);
-    const sunset = smoothstep(.28, .7, u.sun.y).oneMinus();
-    const ridge = mix(vec3(.25, .49, .87), vec3(.42, .32, .65), sunset);
-    const air = mix(ridge, u.air, forward.mul(forward).mul(.66).add(.28));
+    const air = mix(u.ridge, u.air, forward.mul(forward).mul(.66).add(.28));
     const hills = smoothstep(.42, 2.8, viewDist.div(u.fogNear));
     out.assign(mix(out, air, haze.add(hills.mul(.29))));
   }
@@ -100,11 +98,11 @@ export function dayStatic(c: Ctx, opts: { traced?: boolean; bounce: boolean; sha
     const col = vec3(0).toVar();
     if (opts.field) {
       // Cool open shade, warm key. Keep the sky fill when a cloud crosses the sun.
-      const b = beam.mul(opts.traced ? vec3(1.34, 1.23, 1.10) : vec3(1.23, 1.17, 1.08)).mul(cloudLight(wp, u.sun)).toVar();
-      const f = fill.mul(opts.traced ? vec3(.86, .94, 1.09) : vec3(.80, .90, 1.09));
+      const b = beam.mul(opts.traced ? vec3(1.34, 1.23, 1.10) : vec3(1.23, 1.17, 1.08)).mul(cloudLight(wp, u.sun)).mul(u.weather.y).toVar();
+      const f = fill.mul(u.weather.z).mul(opts.traced ? vec3(.86, .94, 1.09) : vec3(.80, .90, 1.09));
       col.assign(f.add(b));
       If(u.mainView, () => { col.assign(finishSurface(col, wp, b, u.sun, true, face, x)); });
-    } else col.assign(highlights(fill.add(beam)));
+    } else col.assign(highlights(fill.mul(u.weather.z).add(beam.mul(u.weather.y))));
     return vec4(airAround(col, wp, positionView.z.negate(), !!opts.field), 1);
   })();
   return m;
@@ -159,16 +157,16 @@ export type LitOptions = { bounce?: boolean; fog?: boolean; transparent?: boolea
 export type Shade = { diffuse: V3; n: V3; world: V3; light: Node<'vec4'>; direct: V3; indirect: V3 };
 
 /** Light reaching a Lambert surface of colour `diffuse` facing `n`, both world space. Fragment stage. */
-export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bounce: V3 | null, clouds = 1): Shade {
+export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bounce: V3 | null, clouds?: Node<'float'>): Shade {
   const world = u.eye.add(positionWorld.sub(cameraPosition));
   // Three divides the sky's light by π; the lamps and bounce are added after, as they are (shading.ts \`lit\`).
-  const indirect = skyLight(n).mul(light.a).div(PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2))).toVar();
+  const indirect = skyLight(n).mul(light.a).mul(u.weather.z).div(PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2))).toVar();
   if (bounce) indirect.addAssign(bounce.mul(u.day.mul(2 * BOUNCE)));
   const dotNL = n.dot(u.sun).max(0);
-  const sun = lit.sun.mul(dotNL).toVar();
+  const sun = lit.sun.mul(dotNL).mul(u.weather.y).toVar();
   If(u.mainView.and(dotNL.greaterThan(0)).and(lit.shadowed.greaterThan(.5)), () => { sun.mulAssign(l.sunShadow); });
   // Clouds cross the sun only by day.
-  If(u.day.greaterThan(.5), () => { sun.mulAssign(clouds === 1 ? cloudLight(world, u.sun) : mix(float(1), cloudLight(world, u.sun), clouds)); });
+  If(u.day.greaterThan(.5), () => { const c = cloudLight(world, u.sun); sun.mulAssign(clouds ? mix(float(1), c, clouds) : c); });
   const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
   If(u.mainView.and(lit.spots), () => {
     for (let i = 0; i < SPOTS; i++) {

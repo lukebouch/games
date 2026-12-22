@@ -18,7 +18,9 @@ type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
-type Recipe = { kind: string; fast: boolean; /** The sea, whose bed shows in the shallows. */ clear?: boolean; /** The rest of it, out to islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
+/** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours, which comes back as how much that hides of what is under it. */
+export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): F };
+type Recipe = { kind: string; fast: boolean; /** The sea, whose bed shows in the shallows. */ clear?: boolean; /** The rest of it, out to islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved; /** The level it is mirrored at, for that. */ y?: number };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -55,7 +57,7 @@ function base() {
 }
 
 /** Distant vista water, without swell, ripples or mirror (water.ts WATER_LIGHT_FAST). Its mesh takes no shadows. */
-function fastWater(r: Recipe, night: boolean) {
+function fastWater(r: Recipe, night: boolean, moon: boolean) {
   const m = base();
   const time = reference('value', 'float', r.time), sky = reference('sky', 'color', r) as unknown as V3;
   const shallows = varying(attribute('shallows', 'float')), light = varying(attribute('light', 'vec4'));
@@ -71,14 +73,14 @@ function fastWater(r: Recipe, night: boolean) {
     // Three's Lambert light facing straight up, as in shading.ts `lit`, without shadows.
     const up = vec3(0, 1, 0);
     // Three divides the sky's light by π, not the lamps added after it.
-    const indirect = skyLight(up).mul(light.a).div(Math.PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2)));
-    const sun = lit.sun.mul(u.sun.y.max(0)).mul(select(isDay(), cloudLight(at, u.sun), float(1)));
+    const indirect = skyLight(up).mul(light.a).mul(u.weather.z).div(Math.PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2)));
+    const sun = lit.sun.mul(u.sun.y.max(0)).mul(u.weather.y).mul(select(isDay(), cloudLight(at, u.sun), float(1)));
     const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
     If(u.mainView.and(lit.spots), () => {
       for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));
     });
     const col = litFog(diffuse.mul(indirect.add(direct.div(Math.PI))), at);
-    return vec4(r.far ? intoSky(col, at, sky, night) : col, 1);
+    return vec4(r.far ? intoSky(col, at, sky, night, moon) : col, 1);
   })();
   return m;
 }
@@ -87,7 +89,7 @@ const flag = () => uniform(0);
 
 /** One waterline's mirror, drawn by Ultra's renderer at a third of the screen. */
 type Mirror = {
-  material: Material; reflection?: Reflection; y: number; meshes: Mesh[]; searched: boolean;
+  material: Material; reflection?: Reflection; /** A game moves this water, so it can't be told from its mesh where it is, and it is mirrored whenever it is there. */ moved: boolean; y: number; meshes: Mesh[]; searched: boolean;
   /** Mirrored this frame: at most two waterlines are. */
   wanted: boolean;
   enabled: ReturnType<typeof flag>; projection: Matrix4; target: RenderTarget; camera: PerspectiveCamera;
@@ -120,10 +122,11 @@ function choose(all: Mirrors, f: Frame) {
     all.water.length = 0;
     f.scene.traverse(o => {
       const mesh = o as Mesh, m = all.list.find(m => m.material === mesh.material);
-      if (!m) return;
+      // Water without a mirror of its own is left out of the others' all the same, if it could stand in the way.
+      if (!m) { if ((mesh.material as Material | undefined)?.userData?.ultra?.moved) all.water.push(mesh); return; }
       m.meshes.push(mesh); all.water.push(mesh);
       const p = mesh.geometry.getAttribute('position');
-      if (p?.count) m.y = p.getY(0);
+      if (p?.count && !m.moved) m.y = p.getY(0);
     });
   }
   // The field gives the mirror what it leaves out (reflection.ts `skip`). Until it does, leave out what moves.
@@ -133,7 +136,7 @@ function choose(all: Mirrors, f: Frame) {
   _frustum.setFromProjectionMatrix(_m.multiplyMatrices(f.cam.projectionMatrix, f.cam.matrixWorldInverse), f.cam.coordinateSystem);
   let shown = 0;
   for (const m of all.list) {
-    m.wanted = shown < 2 && m.meshes.length > 0 && visibleWater(all.place.w, f.cam, _frustum, m);
+    m.wanted = shown < 2 && m.meshes.length > 0 && m.meshes[0].layers.test(f.cam.layers) && (m.moved ? m.meshes.some(q => q.visible) && f.cam.position.y > m.y + .05 : visibleWater(all.place.w, f.cam, _frustum, m));
     if (m.wanted) shown++;
     else m.enabled.value = 0;
   }
@@ -216,17 +219,21 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
   const fishData = Array.from({ length: MAX_FISH }, () => new Vector4());
   const fishes = uniformArray(fishData, 'vec4').onRenderUpdate(() => { fishData.forEach((v, i) => v.fromArray(ripples.fishShadows.value, i * 4)); });
   const ringCount = reference('value', 'int', ripples.count);
-  const channel = r.far ? vec4(0) : attribute('channel', 'vec4'), night = !!ctx.place?.night;
-  if (!r.far) m.positionNode = positionLocal.add(vec3(0, swell(positionLocal.xz, time).mul(channel.w), 0));
-  const shallows = varying(attribute('shallows', 'float')), vChannel = varying(channel.xyz), light = varying(attribute('light', 'vec4'));
+  const night = !!ctx.place?.night, moon = moonlit(ctx);
+  const moved = r.moved?.(ctx.place), channel = moved?.channel ?? (r.far ? vec4(0) : attribute('channel', 'vec4')), from = moved?.at ?? positionLocal;
+  if (moved) m.positionNode = Fn(() => { const p = vec3(from).toVar(); p.y.addAssign(swell(p.xz, time).mul(channel.w)); return p; })();
+  else if (!r.far) m.positionNode = positionLocal.add(vec3(0, swell(positionLocal.xz, time).mul(channel.w), 0));
+  const shallows = moved?.shallows ?? varying(attribute('shallows', 'float')), vChannel = moved ? vec3(0) : varying(channel.xyz), light = moved ? vec4(0, 0, 0, 1) : varying(attribute('light', 'vec4'));
   let mirror: Mirror | undefined, mirrorNode: MirrorNode | undefined;
   if (r.reflection && ctx.place) {
     const all = mirrorsOf(ctx.place);
     mirror = {
-      material, reflection: r.reflection, y: 0, meshes: [], searched: false, wanted: false, enabled: flag(),
+      material, reflection: r.reflection, moved: !!r.moved, y: r.y ?? 0, meshes: [], searched: false, wanted: false, enabled: flag(),
       projection: new Matrix4(), target: mirrorTarget(), camera: new PerspectiveCamera(),
     };
     all.list.push(mirror);
+    const gone = mirror;
+    material.addEventListener('dispose', () => { gone.target.dispose(); all.list = all.list.filter(m => m !== gone); });
     mirrorNode = new MirrorNode(mirror, all);
   }
   m.outputNode = Fn(() => {
@@ -276,7 +283,9 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const tone = bands(band.mul(.08).add(.92).add(wave.mul(.065).mul(fine)), 10);
     const diffuse = mix(lagoon(shore, tone, grazing, sky), vec3(.78, .96, 1), bands(clamp(foam, 0, 1), 5).mul(fine)).toVar();
     foam.mulAssign(fine);
-    const s = shadeLit(ctx.lights, diffuse, up, light, null, open ? .25 : 1);
+    const hides = moved?.cover(diffuse, foam, up, at).toVar();
+    // One cloud's shadow is hardly there on the open sea, but a sky full of them is another matter.
+    const s = shadeLit(ctx.lights, diffuse, up, light, null, open ? mix(float(.25), float(1), smoothstep(0, .2, u.weather.x)) : undefined);
     const directDiffuse = diffuse.mul(s.direct);
     const out = diffuse.mul(s.indirect).add(directDiffuse).toVar();
     if (mirror && mirrorNode) {
@@ -294,7 +303,7 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
       });
     }
     // No mirror is drawn for the far sea, only what would mostly be in it.
-    if (r.far) out.assign(mirrorWater(out, behind(reflect(eye.negate(), up), sky, night), g2, shore));
+    if (r.far) { const mirrored = mirrorWater(out, behind(reflect(eye.negate(), up), sky, night, moon), g2, shore); out.assign(hides ? mix(mirrored, out, hides) : mirrored); }
     // Light on the water after the mirror. The direct term already knows about roofs, bridges and passing clouds.
     If(isDay().and(directDiffuse.g.greaterThan(.001)), () => {
       const sunlit = directDiffuse.g.div(diffuse.g.max(.04)).min(1);
@@ -323,20 +332,23 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
       const shade = smoothstep(0, 1, local.dot(local)).oneMinus().mul(fish.w.mul(-.18).add(.42));
       out.mulAssign(vec3(1).sub(vec3(1, .85, .68).mul(shade)));
     });
-    if (r.far) return vec4(intoSky(litFog(out, s.world), at, sky, night), 1);
-    if (!r.clear) return vec4(litFog(out, s.world), 1);
+    const hazy = litFog(out, s.world);
+    if (r.far) return vec4(intoSky(hazy, s.world, sky, night, moon), 1);
+    if (!r.clear) return vec4(hazy, 1);
     // Clear at the edge, and its own colour within a few metres down or out across it, for Ultra has no light in the water to draw its bed by.
     const level = eye.y.max(0), run = depth.div(level.mul(level).oneMinus().mul(-.5625).add(1).sqrt());
     const seen = run.mul(-.62).exp().mul(.9).mul(g2.mul(1.25).min(1).oneMinus());
-    const shine = clamp(foam.mul(1.2).add(out.sub(diffuse.mul(1.5)).dot(vec3(.5))), 0, 1);
-    return vec4(litFog(out, s.world), seen.oneMinus().max(shine));
+    const solid = seen.oneMinus().max(clamp(foam.mul(1.2).add(out.sub(diffuse.mul(1.5)).dot(vec3(.5))), 0, 1));
+    return vec4(hazy, hides ? solid.max(hides) : solid);
   })();
   return m;
 }
 
+const moonlit = ({ place }: Ctx) => !!(place?.night || place?.w.heavens?.moon);
+
 export const makers: Record<string, Maker> = {
   water: (material, r, ctx) => {
     const recipe = r as unknown as Recipe;
-    return recipe.fast ? fastWater(recipe, ctx.place?.night ?? false) : fullWater(recipe, material, ctx);
+    return recipe.fast ? fastWater(recipe, ctx.place?.night ?? false, moonlit(ctx)) : fullWater(recipe, material, ctx);
   },
 };

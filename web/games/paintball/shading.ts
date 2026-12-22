@@ -1,6 +1,6 @@
 // How the field is shaded with three.js: the materials for the map, water, sky and lamps, which share one set of uniforms (`seen`)
 // for the vision through scopes and binoculars, lamplight, sun and mist.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BackSide, Color, DataTexture, DoubleSide, type Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Points, PointsMaterial, ShaderChunk, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4 } from 'three';
 import type { Reflection } from './reflection.ts';
 import type { World } from './world.ts';
 import { CLOUDS } from './weather.ts';
@@ -26,9 +26,18 @@ export const seen = {
   // Two metres towards the sun, in the orthographic shadow map's depth units.
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
+  // The sky's own colours and the weather (heavens.ts).
+  /** Whether the sky fades into plain air under the horizon, as the sea does: 1 where the world has a sky of its own and may be looked down on from high up. */
+  sunk: { value: 0 },
+  /** The colour of sunlight in the air, between the trees. */
+  shaft: { value: new Color() },
+  warm: { value: new Vector4() }, dusk: { value: new Vector4() }, ridge: { value: new Color() }, shade: { value: new Color() }, cream: { value: new Color() },
+  weather: { value: new Vector4(0, 1, 1, 1) }, bank: { value: new Vector4(0, 0, 1, 0) },
   vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
   /** How far off the open sea is lost in the haze, where there is anything beyond it (far/). */
   clear: { value: 1000 },
+  /** Whether the light in the sky is a moon's. */
+  moon: { value: false },
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
@@ -203,7 +212,7 @@ varying vec3 vBounce;
 uniform bool day;`;
     s.uniforms.sun = seen.sun; s.uniforms.detail = seen.detail; s.uniforms.shadowMode = seen.shadowMode;
     s.uniforms.lift = seen.lift;
-    s.uniforms.weatherMap = seen.weatherMap; s.uniforms.fieldEye = seen.eye; s.uniforms.drift = seen.drift;
+    s.uniforms.weatherMap = seen.weatherMap; s.uniforms.weather = seen.weather; s.uniforms.fieldEye = seen.eye; s.uniforms.drift = seen.drift;
     s.vertexShader = s.vertexShader.replace('#include <common>', common + '\nattribute vec4 light;\n#ifdef BOUNCE\nattribute vec4 bounce;\n#endif')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
 vLight = light;
@@ -214,9 +223,9 @@ vBounce = bounce.rgb;
       .replace('#include <shadowmap_pars_fragment>', [FAST_SHADOW_PARS, SUN_SHADOW].join('\n'))
       .replace('#include <lights_fragment_begin>', GATED_LIGHTS_BEGIN.replace('directionalLightShadow.shadowRadius,', 'sunRadius(directionalLightShadow.shadowRadius),').replace('spotLightShadow.shadowRadius,', '0.0,'))
       // What has no daylight at all is a lamp itself, which is bright whatever it lights.
-      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a;
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vLight.a * weather.z;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
-reflectedLight.directDiffuse *= 0.8 + 0.2 * min(1.0, vLight.a * 1.15);
+reflectedLight.directDiffuse *= (0.8 + 0.2 * min(1.0, vLight.a * 1.15)) * weather.y;
 if (day && shadowMode > .5) {
   // The separate camera for the gun stays at the origin.
   vec3 world = fieldEye - vViewPosition * mat3(viewMatrix);
@@ -320,7 +329,7 @@ export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows:
   }]);
   // Keep shared reactive uniform references intact after UniformsUtils.merge clones them.
   uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.mist = seen.mist;
-  uniforms.weatherMap = seen.weatherMap;
+  uniforms.weatherMap = seen.weatherMap; uniforms.weather = seen.weather; uniforms.ridge = seen.ridge;
   uniforms.drift = seen.drift; uniforms.breeze = seen.breeze; uniforms.detail = seen.detail; uniforms.shadowMode = seen.shadowMode; uniforms.lift = seen.lift; uniforms.finishOn = seen.finish; uniforms.grainy = seen.grainy;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
@@ -393,7 +402,7 @@ void main() {
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
-uniform vec3 airColour;
+uniform vec3 airColour, ridge;
 uniform vec3 sun;
 #if defined(STATIC_SHADOW) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
 #include <packing>
@@ -486,13 +495,21 @@ void main() {
       beam *= vec3(1.23, 1.17, 1.08);
       fill *= vec3(.80, .90, 1.09);
     #endif
-    beam *= cloudLight(wp, sun);
+    beam *= cloudLight(wp, sun) * weather.y;
+    fill *= weather.z;
     vec3 col = fill + beam;
     #ifndef GROUND_TEX
       if (vFinish == 7.) col = grained(col, wp.xz); else if (finishOn > .5) col = finishSurface(col, wp, beam, sun, true);
     #endif
   #else
-    vec3 col = fill + beam;
+    vec3 col = fill * weather.z + beam * weather.y;
+  #endif
+  #if defined(SEA) && defined(FIELD)
+    #ifdef GROUND_TEX
+      col = seaDamp(col, wp, 1.);
+    #else
+      col = seaDamp(col, wp + vFace * .1, vFace.y);
+    #endif
   #endif
   col = highlights(col);
   #ifdef SEA
@@ -509,8 +526,6 @@ void main() {
       // Separate the playable rooftops from the country. The ridge opposite
       // the setting sun goes lilac while the side facing it catches peach.
       float forward = max(0., dot(-vView.xyz, sun) / max(.01, viewDist));
-      float sunset = 1. - smoothstep(.28, .7, sun.y);
-      vec3 ridge = mix(vec3(.25, .49, .87), vec3(.42, .32, .65), sunset);
       vec3 air = mix(ridge, airColour, .28 + .66 * forward * forward);
       float hills = smoothstep(.42, 2.8, viewDist / fogNear);
       col = mix(col, air, haze + .29 * hills);
@@ -537,6 +552,8 @@ void main() {
 // The exact same sky as the dome at the far clip, including on battery saver.
 // Compute this per vertex on Low, where the fog sometimes cuts across a peak.
 export const GRADIENT = `
+uniform vec4 warm, dusk;
+uniform float sunk;
 vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
   float up = max(0., dir.y);
   vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
@@ -545,12 +562,10 @@ vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
   if (!night) {
     // Warm scattered light gathers close to the sun. Keep a cooler opposite
     // horizon so looking away still shows the colour of the hour.
-    float late = 1. - smoothstep(.28, .72, sun.y);
     float arc = smoothstep(0., .89, d);
-    float band = 1. - smoothstep(.02, .58, up);
-    vec3 dusk = mix(vec3(.40, .65, .98), vec3(.49, .37, .76), late);
-    sky = mix(sky, dusk, arc * band * (.30 + .37 * late));
-    sky += (1. - arc) * band * (.07 + late * .22) * vec3(1., .38, .096);
+    float band = (1. - smoothstep(.02, .58, up)) * mix(1., smoothstep(-.17, -.01, dir.y), sunk);
+    sky = mix(sky, dusk.rgb, arc * band * dusk.a);
+    sky += (1. - arc) * band * warm.a * warm.rgb;
   }
   return sky;
 }`;
@@ -565,7 +580,7 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky
     ...(opts.ground ? { groundMap: opts.ground.map, groundLight: opts.ground.lightMap, groundBounce: opts.ground.bounceMap, groundHalf: opts.ground.halfSize, groundSize: opts.ground.size } : {}),
   }]);
   uniforms.skyTop = { value: opts.sky };
-  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps;
+  uniforms.airColour = seen.air; uniforms.sun = seen.sun; uniforms.lamps = seen.lamps; uniforms.warm = seen.warm; uniforms.dusk = seen.dusk; uniforms.sunk = seen.sunk; uniforms.weather = seen.weather;
   if (opts.ground) {
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap; uniforms.groundBounce = opts.ground.bounceMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
@@ -578,6 +593,7 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky
 #include <fog_pars_vertex>
 ${GRADIENT}
 uniform vec3 skyTop, airColour, sun;
+uniform vec4 weather;
 #ifdef GROUND_TEX
 #include <lights_pars_begin>
 varying vec2 vGroundXZ;
@@ -610,12 +626,12 @@ void main() {
   vFog = vec4(mix(airColour, sky, f), 1. - (1. - f) * (1. - haze));
   #ifdef GROUND_TEX
     vGroundXZ = position.xz;
-    vHemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * SKY_DIR.y + 0.5) * RECIPROCAL_PI;
-    vDirBase = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI);
+    vHemi = mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 * SKY_DIR.y + 0.5) * RECIPROCAL_PI * weather.z;
+    vDirBase = directionalLights[0].color * (max(0.0, sun.y) * RECIPROCAL_PI * weather.y);
   #elif defined(HAS_DIR)
-    vCol = (ind.rgb * vec3(.81, .91, 1.1) + dir.rgb * vec3(1.18, 1.11, 1.)) * ${hdr};
+    vCol = (ind.rgb * vec3(.81, .91, 1.1) * weather.z + dir.rgb * vec3(1.18, 1.11, 1.) * weather.y) * ${hdr};
   #else
-    vCol = ind.rgb * ${hdr};
+    vCol = ind.rgb * ${hdr} * weather.z;
   #endif
 }`,
     fragmentShader: `#include <common>
@@ -663,8 +679,8 @@ void main() {
     // The sun and sky are one colour by now, so say it was half and half.
     vec3 side = normalize(cross(dFdx(vSeaAt), dFdy(vSeaAt)));
     if (seaWets(vSeaAt + side * .3)) { vec3 beam = col * .55, fill = col * .45; seaLit(vSeaAt, beam, fill); col = beam + fill; }
-    if (below || vSeaAt.y < seaLevel) {
-      col = seaSeen(highlights(col), vSeaAt, below);
+    if (below || vSeaAt.y < seaHigh) {
+      col = seaSeen(highlights(seaDamp(col, vSeaAt + side * .1, side.y)), vSeaAt, below);
       gl_FragColor = vec4(below ? col : mix(col, vFog.rgb, vFog.a), 1.);
       #include <colorspace_fragment>
       return;
@@ -909,7 +925,7 @@ void main() {
   #ifdef USE_FOG
     float range = fogFar;
     #ifdef SEA
-      col = seaSeen(col, seaAt, below);
+      col = seaSeen(seaDamp(col, seaAt, (N * mat3(viewMatrix)).y), seaAt, below);
       if (below) range = 1e6;
     #endif
     #ifdef HIGH_LIGHTS
@@ -1076,7 +1092,7 @@ void main() {
   #ifdef USE_FOG
     float range = fogFar;
     #ifdef SEA
-      col = seaSeen(col, seaAt, below);
+      col = seaSeen(seaDamp(col, seaAt, (N * mat3(viewMatrix)).y), seaAt, below);
       if (below) range = 1e6;
     #endif
     #ifdef HIGH_LIGHTS
@@ -1161,9 +1177,10 @@ if (seaIn) {
       .replace('float crest = smoothstep(0.65, 1.48, wave) * fine;', 'float crest = smoothstep(0.65, 1.48, wave) * fine * (.25 + .9 * gust);')
       .replace('vec2 tile = p *', 'vec2 tile = (p + roam) *')
       .replace('(0.15 + 0.24 * shore));', '(0.15 + 0.24 * shore) * (.12 + .6 * gust));');
-    // The shadow of a cloud on the sky's own light is hardly there: on the open sea it would be a dark blotch.
-    s.fragmentShader = s.fragmentShader.replace('*= cloudLight(world, sun)', '*= mix(1., cloudLight(world, sun), abs(vWater.y - seaLevel) < .3 ? .25 : 1.)');
-    if (!clear && (fast || part)) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (abs(vWater.y - seaLevel) < .1) outgoingLight = seaBeyond(outgoingLight, vWater.xyz, g2);\n#include <opaque_fragment>');
+    // The shadow of one cloud on the sky's own light is hardly there: on the open sea it would be a dark blotch. A sky full of them is another matter.
+    // `part` is the sea wherever a game has moved it to, and the rest may be a pond.
+    s.fragmentShader = s.fragmentShader.replace('*= cloudLight(world, sun)', `*= mix(1., cloudLight(world, sun), ${part ? '' : 'abs(vWater.y - seaLevel) > .3 ? 1. : '}mix(.25, 1., smoothstep(0., .2, weather.x)))`);
+    if (!clear && (fast || part)) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${part ? '' : 'if (abs(vWater.y - seaLevel) < .1) '}outgoingLight = seaBeyond(outgoingLight, vWater.xyz, g2);\n#include <opaque_fragment>`);
     // Look down into it and it is clear, out across it and it is all sky. What shines on it shows whatever is below.
     if (clear) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float seaDepth = (1. - vWater.w) * .7;
 float solid = mix(.12, .46, smoothstep(.3, 10., seaDepth));
@@ -1175,17 +1192,17 @@ diffuseColor.a = solid;
   return m;
 }
 
-/** The square sun or moon, its halo and the gradient down to the horizon in one draw. Over a sea it goes on below that as the haze the water ends in,
+/** The square sun or moon, its halo and the gradient down to the horizon in one draw. `moon` is there without the rest of Paintball's night in a world with heavens of its own,
  * and `wet` is for whoever is in the water. */
-export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false, ocean = false, wet = false) {
+export function skyDome(high: string | Color, horizon: Color, night: boolean, disc = 1, polar = false, moon = night, wet = false) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
-    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(ocean ? { OCEAN: 1 } : {}), ...(wet ? { SEA: 1 } : {}) },
+    defines: { ...(moon && polar ? { AURORA: 1 } : {}), ...(wet ? { SEA: 1 } : {}) },
     uniforms: {
-      ...(wet ? sea.uniforms : {}), ...(ocean ? { airColour: seen.air } : {}),
-      aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
-      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
+      ...(wet ? sea.uniforms : {}),
+      aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, weather: seen.weather, warm: seen.warm, dusk: seen.dusk, sunk: seen.sunk, high: { value: typeof high === 'string' ? new Color(high) : high }, horizon: { value: horizon },
+      sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, moon: { value: moon }, wide: { value: disc },
     },
     vertexShader: `varying vec3 ray;
 void main() {
@@ -1195,7 +1212,7 @@ void main() {
     fragmentShader: `varying vec3 ray;
 uniform vec3 high, horizon, sun, east, sunlight;
 uniform float bloom, wide;
-uniform bool night;
+uniform bool night, moon;
 ${CLOUDS}
 #ifdef AURORA
 ${AURORA}
@@ -1203,9 +1220,6 @@ ${AURORA}
 ${GRADIENT}
 #ifdef SEA
 ${SEA}
-#endif
-#ifdef OCEAN
-uniform vec3 airColour;
 #endif
 void main() {
   vec3 dir = normalize(ray);
@@ -1222,22 +1236,21 @@ void main() {
     sky += northernLights(dir);
   #endif
   if (d < 0.6) {
-    float glow = (1.0 - smoothstep(0.0, 0.6, d)) / (1.0 + 42.0 * d);
-    sky += (night ? vec3(0.04, 0.08, 0.16) : vec3(1.07, .69, .23)) * glow;
-    if (!night) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d));
+    // Thick cloud hides it all but for a pale patch.
+    float veil = 1. - .94 * smoothstep(0., .22, weather.x);
+    float glow = (1.0 - smoothstep(0.0, 0.6, d)) / (1.0 + 42.0 * d) * veil;
+    sky += (moon ? vec3(0.04, 0.08, 0.16) : vec3(1.07, .69, .23)) * glow;
+    if (!moon) sky += bloom * sunlight * (0.21 / (1.0 + 78.0 * d)) * veil;
     float box = max(abs(dot(dir, east)), abs(dot(dir, cross(sun, east))));
-    float size = (night ? 0.039 : 0.063) * wide;
-    vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
-    sky = mix(disc, sky, smoothstep(size - .0018, size + .0018, box));
+    float size = (moon ? 0.039 : 0.063) * wide;
+    vec3 disc = night ? vec3(0.67, 0.78, 1.0) : moon ? sunlight : vec3(1.0, 1.0, 0.88);
+    sky = mix(mix(sky, disc, veil), sky, smoothstep(size - .0018, size + .0018, box));
   }
-  #ifdef OCEAN
-    sky = mix(airColour, sky, smoothstep(-.05, -.02, dir.y));
-  #endif
   gl_FragColor = vec4(sky, 1.0);
   #include <colorspace_fragment>
 }`,
   });
-  material.userData.ultra = { kind: 'sky', high: new Color(high), horizon, night, disc, east, polar, ocean };
+  material.userData.ultra = { kind: 'sky', high: material.uniforms.high.value, horizon, night, moon, disc, east, polar };
   const dome = new Mesh(new SphereGeometry(1500, 24, 16), material);
   dome.renderOrder = 2; dome.frustumCulled = false;
   return dome;
@@ -1261,7 +1274,7 @@ gl_PointSize *= 1.0 + 0.8 * bloom;
 float d = -mvPosition.z;
 strength = smoothstep(0.3, 1.0, d) * (1.0 - smoothstep(18.0, 55.0, d));${wet ? `
 // Water spreads the light of a lamp in it wide, and carries it a long way.
-if (position.y < seaLevel) { gl_PointSize *= seaDay > .5 ? 1.5 : 2.6; strength = smoothstep(.3, 2., d) * exp(-.034 * d) * (seaDay > .5 ? .7 : 1.); }` : ''}`);
+if (position.y < seaLevel) { gl_PointSize *= seaNight < .5 ? 1.5 : 2.6; strength = smoothstep(.3, 2., d) * exp(-.034 * d) * (seaNight < .5 ? .7 : 1.); }` : ''}`);
     if (wet) { s.vertexShader = SEA_WHERE + s.vertexShader; Object.assign(s.uniforms, sea.uniforms); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float strength;\nuniform float vision, bloom;')
       .replace('#include <opaque_fragment>', `float falloff = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0);

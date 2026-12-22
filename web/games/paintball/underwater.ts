@@ -46,11 +46,11 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
   float wide = size * (.012 + .018 * other * other) / max(.1, gl_Position.w);
   gl_PointSize = clamp(wide, 1., 6.);
-  bool wet = p.y < seaTop(p.xz) - .04 && seaCovers(p.xz) && !seaInRoom(p);
-  float shown = wet ? (1. - smoothstep(.72, 1., edge)) * smoothstep(.3, .9, far) * min(1., wide * wide) * smoothstep(0., 1.2, seaLevel - seaEye.y) : 0.;
+  bool wet = p.y < seaRoof(p.xz) - .04 && seaCovers(p.xz) && !seaInRoom(p);
+  float shown = wet ? (1. - smoothstep(.72, 1., edge)) * smoothstep(.3, .9, far) * min(1., wide * wide) * smoothstep(0., 1.2, seaRoof(seaEye.xz) - seaEye.y) : 0.;
   // Caught by the light, all a little differently. By night most are only just there.
   vec3 pale = seaGlow * 2. + seaDay * vec3(.3, .36, .3);
-  float spark = seaDay > .5 ? 0. : step(.6, key) * pow(.5 + .5 * sin(seaTime * (.7 + other * 1.6) + key * 90.), 2.);
+  float spark = seaNight < .5 ? 0. : step(.6, key) * pow(.5 + .5 * sin(seaTime * (.7 + other * 1.6) + key * 90.), 2.);
   tint = vec4(mix(pale, vec3(.08, .8, .72), spark), shown * mix(.4 + .5 * other, 1., spark) * seaOpen);
   if (tint.a < .01) gl_Position = vec4(2., 2., 2., 1.);
 }`,
@@ -72,8 +72,8 @@ function waterline() {
     fragmentShader: `${SEA}
 void main() {
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
-  float over = p.y - seaTop(p.xz);
-  if (over < -.05 || over > .02) discard;
+  float over = p.y - seaRoof(p.xz);
+  if (over < -.05 || over > .02 || !seaCovers(p.xz)) discard;
   float line = 1. - smoothstep(.0004, .0022, abs(over));
   float band = over < 0. ? .62 * exp(over * 95.) : .3 * exp(-over * 330.);
   vec3 light = mix(vec3(.1, .17, .2), vec3(.8, .97, 1.), seaDay);

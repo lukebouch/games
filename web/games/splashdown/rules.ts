@@ -5,16 +5,18 @@ import * as G from '../paintball/rules.ts';
 import type { Input } from './wardrobe/wish.ts';
 import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
+import { DAYS as SKIES } from './skies/days.ts';
 
 export const NAME = 'Splashdown Island';
-/** The island, in place of one of Paintball's maps, and the song it borrows (its place in Paintball's SONGS). */
-export const MAP = 100, SONG = 5;
+/** The island, in place of one of Paintball's maps. */
+export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
   party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },
   minutes: { label: 'Match length', value: 8, options: [[6, '6 min'], [8, '8 min'], [12, '12 min']] },
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  sky: { label: 'Season and weather', value: ANY, options: [[ANY, 'Different each match'], ...SKIES.map((d, i): [number, string] => [i, d.name])] },
   twist: { label: 'Surprise', value: ANY, options: [[ANY, 'A different one each match'], ...DAYS.map((d, i): [number, string] => [i, i ? d.name : 'None'])] },
   ...PROXIMITY,
   carry: { ...PROXIMITY.carry, liveOnly: true },
@@ -43,6 +45,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Some places are known for what lies there, and supply drops with golden guns come down where everyone can see. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
+  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Now and then there is something odder: a gun that shoots round corners, a decoy duck, a tent to hide in. Some places are known for what lies there, and supply drops with golden guns come down where everyone can see. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

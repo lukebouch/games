@@ -2,7 +2,7 @@
 // Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and the swell (water.ts).
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
-import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, RGFormat, type Texture, Vector3, Vector4 } from 'three';
 import { waves } from './water.ts';
 
 /** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
@@ -14,12 +14,14 @@ const LENS = 0.22, NEAR = 0.42;
 
 /** Shared by every material, as `seen` is. */
 const uniforms = {
-  seaLevel: { value: -1e9 }, seaMode: { value: ABOVE as number }, seaTime: { value: 0 }, seaRooms: { value: 0 },
+  seaLevel: { value: -1e9 }, seaHigh: { value: -1e9 }, seaMode: { value: ABOVE as number }, seaTime: { value: 0 }, seaRooms: { value: 0 },
   seaEye: { value: new Vector3() }, seaSun: { value: new Vector3(0, 1, 0) }, seaLens: { value: new Matrix3() }, seaMap: { value: new Vector4(1, 1, 1, 1) },
-  seaWet: { value: null as DataTexture | null }, seaNet: { value: null as DataTexture | null },
+  seaWet: { value: null as Texture | null }, seaNet: { value: null as DataTexture | null },
+  // How deep it is at rest, and where, whatever a game does with the rest of it.
+  seaBed: { value: null as DataTexture | null }, seaFence: { value: new Vector4(1, 1, 1, 1) },
   seaRoomLo: { value: Array.from({ length: ROOMS }, () => new Vector3()) }, seaRoomHi: { value: Array.from({ length: ROOMS }, () => new Vector3()) },
   // What the water itself looks like: lit from above, and glowing all round whoever is in it.
-  seaBody: { value: new Vector3() }, seaBank: { value: new Vector3() }, seaSand: { value: new Vector3() }, seaGlow: { value: new Vector3() }, seaLight: { value: new Color() }, seaOpen: { value: 1 }, seaDay: { value: 1 }, seaHorizon: { value: new Color() },
+  seaBody: { value: new Vector3() }, seaBank: { value: new Vector3() }, seaSand: { value: new Vector3() }, seaGlow: { value: new Vector3() }, seaLight: { value: new Color() }, seaOpen: { value: 1 }, seaDay: { value: 1 }, seaNight: { value: 0 }, seaHorizon: { value: new Color() },
 };
 export const sea = {
   /** Set while a world with deep water is up. Materials made or compiled then know about it, and others are as if it did not exist. */
@@ -43,9 +45,9 @@ export const surfaceAt = (x: number, z: number) => uniforms.seaLevel.value + swe
 /** By how much more solid the foot of `curtain` is than the rest. */
 export const FOOT = 2.5;
 /** The ring's wall over a sea, a metre across and as tall as it is. Seen through from the air an even tint is only a sea of another colour, so it hangs in folds,
- * thins out above where anyone stands, and has a bright foot along the water. */
+ * and has a bright foot along the water. Above where anyone stands it thins out to nothing, or it would colour half the sky. */
 export function curtain(level: number, lo: number, hi: number) {
-  const rows = [[lo, 1], [level - 0.9, 1], [level - 0.6, FOOT], [level + 1.4, FOOT], [level + 1.9, 1], [level + 34, 1], [level + 95, 0.45], [hi, 0.3]], n = 160;
+  const top = level + 34, up = (t: number) => top + (hi - top) * t, rows = [[lo, 1], [level - 0.9, 1], [level - 0.6, FOOT], [level + 1.4, FOOT], [level + 1.9, 1], [top, 1], [up(0.25), 0.45], [up(0.6), 0.12], [hi, 0]], n = 160;
   const pos = new Float32Array(rows.length * (n + 1) * 3), tint = new Float32Array(rows.length * (n + 1) * 4).fill(1), idx: number[] = [];
   rows.forEach(([y, k], j) => {
     for (let i = 0; i <= n; i++) {
@@ -59,16 +61,16 @@ export function curtain(level: number, lo: number, hi: number) {
   return g;
 }
 
-/** One texel to a metre: nothing where no sea covers it, or else how deep it is there, in tenths of a metre and one over. */
+/** One texel to a metre: whether the sea covers it, and how deep it is there, in tenths of a metre. */
 function wetMap(w: World, level: number) {
-  const data = new Uint8Array(w.w * w.d), h = w.terrain.h;
+  const data = new Uint8Array(w.w * w.d * 2), h = w.terrain.h;
   for (const q of w.water) {
     if (!isSea(level, q)) continue;
     const i0 = Math.max(0, Math.round(q.x0 + w.w / 2)), i1 = Math.min(w.w, Math.round(q.x1 + w.w / 2));
     const k0 = Math.max(0, Math.round(q.z0 + w.d / 2)), k1 = Math.min(w.d, Math.round(q.z1 + w.d / 2));
-    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) if (h[k * w.w + i] < level) data[k * w.w + i] = 1 + Math.min(254, Math.round((level - h[k * w.w + i]) * 10));
+    for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * w.w + i; if (h[c] < level) { data[c * 2] = 255; data[c * 2 + 1] = Math.min(255, Math.round((level - h[c]) * 10)); } }
   }
-  const t = new DataTexture(data, w.w, w.d, RedFormat);
+  const t = new DataTexture(data, w.w, w.d, RGFormat);
   t.unpackAlignment = 1; t.minFilter = t.magFilter = NearestFilter; t.needsUpdate = true;
   return t;
 }
@@ -116,6 +118,12 @@ export function apart(airs: readonly Bounds[]): Bounds[] {
   return out;
 }
 
+/**
+ * The sea while it is on the move, for a game that moves it. For the graphics card, a picture of four numbers over the ground from `x`, `z`, `w` by `d` metres:
+ * whether water covers it, how far above the sea's level at rest it stands, how damp it is where water has been and gone, and how high up from that level.
+ */
+export type Flow = { map: Texture; x: number; z: number; w: number; d: number; /** As high as any of it is, or has been where it is still damp. */ high: number; /** The surface at a spot, or null where it is dry. */ top(x: number, z: number): number | null; /** How far whatever floats there is above where it would be at rest, however far out. */ rise(x: number, z: number): number };
+
 /** The sea of the world that is up: its maps for the graphics card, and where the eye is in it. */
 export class Sea {
   readonly level: number;
@@ -130,29 +138,39 @@ export class Sea {
   private far: Float64Array;
   /** What the bed is like all round by the fence, on average. */
   private readonly sand = new Color(0, 0, 0);
+  private moving: Flow | null = null;
   constructor(w: World, level: number) {
     this.w = w; this.level = level; this.wet = wetMap(w, level); this.shoal();
     this.airs = apart(w.airs ?? []); this.far = new Float64Array(this.airs.length);
     const u = uniforms;
-    u.seaLevel.value = level; u.seaWet.value = this.wet; u.seaNet.value = this.net; u.seaSun.value.set(...w.sun);
-    u.seaMap.value.set(w.w / 2, w.d / 2, 1 / w.w, 1 / w.d); u.seaMode.value = ABOVE; u.seaOpen.value = 1;
+    u.seaLevel.value = level; u.seaNet.value = this.net; u.seaSun.value.set(...w.sun);
+    u.seaBed.value = this.wet; u.seaFence.value.set(w.w / 2, w.d / 2, 1 / w.w, 1 / w.d);
+    u.seaMode.value = ABOVE; u.seaOpen.value = 1;
+    this.flow(null);
+  }
+  /** Has it go by where a game says the water is, until told that it lies as it always does. */
+  flow(f: Flow | null) {
+    const u = uniforms, { w, d } = this.w;
+    this.moving = f;
+    u.seaWet.value = f?.map ?? this.wet; u.seaHigh.value = f ? Math.max(f.high, this.level + 0.01) : this.level;
+    if (f) u.seaMap.value.set(-f.x, -f.z, 1 / f.w, 1 / f.d); else u.seaMap.value.set(w / 2, d / 2, 1 / w, 1 / d);
   }
   private shoal() {
     const { w, d, terrain: { cap } } = this.w, all = this.sand, one = new Color(), wet = this.wet.image.data as Uint8Array;
     let n = 0;
-    for (let k = 0; k < d; k += 2) for (let i = 0; i < w; i += k === 0 || k >= d - 2 ? 2 : w - 1) { const c = k * w + i; if (wet[c]) { all.add(one.set(cap[c])); n++; } }
+    for (let k = 0; k < d; k += 2) for (let i = 0; i < w; i += k === 0 || k >= d - 2 ? 2 : w - 1) { const c = k * w + i; if (wet[c * 2]) { all.add(one.set(cap[c])); n++; } }
     all.multiplyScalar(1 / Math.max(1, n));
   }
   /** Whether the sea covers this column. Beyond the fence it is as at the fence. */
   covers(x: number, z: number) {
     const { w, d } = this.w, i = Math.max(0, Math.min(w - 1, Math.floor(x + w / 2))), k = Math.max(0, Math.min(d - 1, Math.floor(z + d / 2)));
-    return (this.wet.image.data as Uint8Array)[k * w + i] > 0;
+    return (this.wet.image.data as Uint8Array)[(k * w + i) * 2] > 0;
   }
   /** Where the eye is, before anything is drawn. `time` is the swell's clock. */
   look(cam: PerspectiveCamera, time: number) {
     const u = uniforms, { x, y, z } = cam.position;
     u.seaTime.value = time; u.seaEye.value.copy(cam.position);
-    const over = this.covers(x, z) ? y - surfaceAt(x, z) : Infinity;
+    const top = this.moving ? this.moving.top(x, z) : this.covers(x, z) ? this.level : null, over = top === null ? Infinity : y - top - swellAt(x, z, time);
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);
     this.under = over < 0 && !dry;
     this.dry = over < 0 && dry;
@@ -185,15 +203,15 @@ export class Sea {
     }
     u.seaRooms.value = n;
   }
-  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to. */
-  colour(deep: Color, shallow: Color, light: Color, day: boolean) {
-    const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3), own = day ? NONE : SHINES;
-    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r') + own[0], glow('g') + own[1], glow('b') + own[2]); u.seaDay.value = day ? 1 : 0;
+  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to, `glare` how much of the sun itself shines in, 0 to 1, and `dark` is by night. */
+  colour(deep: Color, shallow: Color, light: Color, glare: number, dark: boolean) {
+    const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3), own = dark ? SHINES : NONE;
+    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r') + own[0], glow('g') + own[1], glow('b') + own[2]); u.seaDay.value = glare; u.seaNight.value = dark ? 1 : 0;
     u.seaLight.value.copy(light); u.seaSand.value.set(this.sand.r * light.r, this.sand.g * light.g, this.sand.b * light.b);
   }
   dispose() {
     this.wet.dispose(); this.net.dispose();
-    uniforms.seaLevel.value = -1e9; uniforms.seaMode.value = ABOVE; uniforms.seaRooms.value = 0; uniforms.seaWet.value = uniforms.seaNet.value = null;
+    uniforms.seaLevel.value = uniforms.seaHigh.value = -1e9; uniforms.seaMode.value = ABOVE; uniforms.seaRooms.value = 0; uniforms.seaWet.value = uniforms.seaBed.value = uniforms.seaNet.value = null;
   }
 }
 
@@ -206,19 +224,23 @@ const TAKES = vec(0.098, 0.066, 0.056), DIMS = vec(0.052, 0.026, 0.017), HIDES =
 
 /** Where the water is, for either shader. */
 export const SEA_WHERE = `
-uniform highp float seaLevel, seaTime, seaOpen, seaDay;
+uniform highp float seaLevel, seaHigh, seaTime, seaOpen, seaDay, seaNight;
 uniform highp int seaMode, seaRooms;
 uniform highp vec3 seaEye, seaSun;
 uniform highp vec3 seaBody, seaBank, seaGlow, seaLight;
 uniform highp vec3 seaRoomLo[${ROOMS}], seaRoomHi[${ROOMS}];
 uniform highp vec4 seaMap;
 uniform sampler2D seaWet, seaNet;
+// Whether water covers this, how far above its level at rest it is, how damp what it has left is and how high up. Only a sea on the move has more than the first.
+vec4 seaOver(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.); }
+bool seaMoves() { return seaHigh > seaLevel; }
 float seaTop(vec2 p) {
   p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
   return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};
 }
-bool seaCovers(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.).r > 0.; }
-float seaDepth(vec2 p) { return max(0., textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.).r * 25.5 - .1); }
+bool seaCovers(vec2 p) { return seaOver(p).r > .5; }
+// The same, wherever a game has put the water.
+float seaRoof(vec2 p) { return seaTop(p) + (seaMoves() ? seaOver(p).g : 0.); }
 bool seaInRoom(vec3 p) {
   for (int i = 0; i < seaRooms; i++) if (all(greaterThan(p, seaRoomLo[i])) && all(lessThan(p, seaRoomHi[i]))) return true;
   return false;
@@ -235,9 +257,15 @@ uniform highp mat3 seaLens;
 bool seaBelow() {
   if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
-  return p.y < seaTop(p.xz);
+  float top = seaTop(p.xz);
+  if (seaMoves()) { vec4 over = seaOver(p.xz); return over.r > .5 && p.y < top + over.g; }
+  return p.y < top;
 }
-bool seaWets(vec3 p) { return p.y < seaLevel && seaCovers(p.xz); }
+bool seaWets(vec3 p) {
+  if (p.y >= seaHigh) return false;
+  vec4 over = seaOver(p.xz);
+  return over.r > .5 && (!seaMoves() || p.y < seaLevel + over.g);
+}
 // Two nets drift across each other. Only where both are bright is there a line, so they flicker and join as real ones do.
 float seaNetAt(vec2 p) {
   float a = texture2D(seaNet, p * .13 + seaTime * vec2(.013, .009)).r, b = texture2D(seaNet, p.yx * vec2(-.117, .117) + seaTime * vec2(-.011, .014)).r;
@@ -262,7 +290,7 @@ void seaLit(vec3 p, inout vec3 beam, inout vec3 fill) {
   // Looked down on, the sides of the bed's steps would be a scatter of dark teeth. The water spreads the sun on to them too.
   if (seaMode != ${BELOW}) fill = max(fill, (seaLight * dim * .72 - beam) * smoothstep(0., 1., down));
   // The moon hardly reaches the bed, but its net does, on the water's own light.
-  if (seaDay < .5) fill += seaGlow * (.3 + .7 * dim) * (1.5 + 1.5 * net * sharp);
+  if (seaNight > .5) fill += seaGlow * (.3 + .7 * dim) * (1.5 + 1.5 * net * sharp);
 }
 // Light through \`run\` metres of water along \`ray\` from the eye, and the glow of the water itself, brighter towards the surface and the sun.
 vec3 seaThrough(vec3 col, vec3 ray, float run) {
@@ -288,12 +316,12 @@ float seaRun(vec3 ray, float far) {
 // Nothing of it will show: it is too far through the water, or above the surface, which is drawn over it.
 bool seaLost(vec3 p) {
   vec3 ray = p - seaEye;
-  return dot(ray, ray) > 9000. || seaMode == ${BELOW} && p.y > seaLevel + .15 && seaCovers(seaEye.xz + ray.xz * ((seaLevel - seaEye.y) / ray.y));
+  return dot(ray, ray) > 9000. || !seaMoves() && seaMode == ${BELOW} && p.y > seaLevel + .15 && seaCovers(seaEye.xz + ray.xz * ((seaLevel - seaEye.y) / ray.y));
 }
 // Seen across the surface so flat that it is all sky. No use in lighting the bed there.
 bool seaHidden(vec3 p) {
   vec3 ray = p - seaEye;
-  return p.y < seaLevel - .02 && seaEye.y > seaLevel && ray.y * ray.y < .0081 * dot(ray, ray) && seaCovers(p.xz - ray.xz * ((seaLevel - p.y) / -ray.y));
+  return !seaMoves() && p.y < seaLevel - .02 && seaEye.y > seaLevel && ray.y * ray.y < .0081 * dot(ray, ray) && seaCovers(p.xz - ray.xz * ((seaLevel - p.y) / -ray.y));
 }
 vec3 seaSeen(vec3 col, vec3 p, bool below) {
   vec3 ray = p - seaEye;
@@ -304,22 +332,48 @@ vec3 seaSeen(vec3 col, vec3 p, bool below) {
   }
   // From above, light comes up more steeply than it leaves, so even far out the bed is only half as far again as it is deep.
   float depth = seaLevel - p.y;
-  if (depth <= 0. || seaEye.y <= seaLevel || !seaCovers(p.xz - ray.xz * (depth / -ray.y))) return col;
+  if (seaMoves()) {
+    if (p.y >= seaHigh) return col;
+    vec4 over = seaOver(p.xz);
+    depth += over.g;
+    if (over.r < .5 || depth <= 0.) return col;
+  } else if (depth <= 0. || seaEye.y <= seaLevel || !seaCovers(p.xz - ray.xz * (depth / -ray.y))) return col;
   float up = ray.y * ray.y / dot(ray, ray);
   // Turquoise over the sand banks, and blue where it is deep.
   float run = depth / sqrt(1. - .5625 * (1. - up));
   return mix(mix(seaBank, seaBody, 1. - exp(-run * .2)), col, exp(-run * ${HIDES}));
 }
+// Ground and walls that water has been over and left: dark, with the sky shining on them, and in pools where it is flat. For what stands still: people dry sooner.
+vec3 seaDamp(vec3 col, vec3 p, float flat_) {
+  if (!seaMoves() || p.y >= seaHigh) return col;
+  vec4 over = seaOver(p.xz + vec2(.6) * (seaNetAt(p.xz * .4) - 1.));
+  float damp = over.b * (1. - smoothstep(-.1, .15, p.y - seaLevel - over.a));
+  // Under a film of water it is as dark, and what shines is the water. Deeper than that the water does the rest.
+  float film = over.r > .5 ? seaLevel + over.g - p.y : 0.;
+  damp *= 1. - smoothstep(.08, .6, film);
+  if (damp <= 0.) return col;
+  vec3 ray = normalize(p - seaEye);
+  float low = 1. + min(0., ray.y); low *= low;
+  float pool = sin(p.x * .9 + 1.3 * sin(p.z * .7)) * sin(p.z * .8 + 1.7 * sin(p.x * .6)) + .35 * sin(p.x * 2.7 + p.z * 1.9);
+  pool = smoothstep(.42, .5, pool * damp) * step(.7, flat_);
+  col *= 1. - damp * vec3(.44, .40, .34);
+  if (film > 0.) return col;
+  return mix(col, seaHorizon * vec3(.62, .84, 1.) * (.55 + .45 * seaDay), damp * max(0., flat_) * low * mix(.16 + .3 * low * low, .7, pool));
+}
 `;
 
 /** The surface from beneath: a bright round window of sky overhead, broken up by the swell, and past its edge a mirror of the deep. */
 export const CEILING = `
-uniform vec3 seaHorizon, seaSand;
+uniform vec3 seaSand;
+uniform sampler2D seaBed;
+uniform highp vec4 seaFence;
+// How deep it is at rest, as at the fence beyond that.
+float seaDepth(vec2 p) { return textureLod(seaBed, (p + seaFence.xy) * seaFence.zw, 0.).g * 25.5; }
 // The surface out beyond the fence, where no bed is drawn to be seen through it: as it would be. col is what shines on it, and slant is 1 looking across it.
 vec3 seaBeyond(vec3 col, vec3 p, float slant) {
   if (slant > .8) return col;
   // By how deep it is at the nearest of the fence, evening out as seabed.ts has it.
-  vec2 off = max(vec2(0.), abs(p.xz) - seaMap.xy);
+  vec2 off = max(vec2(0.), abs(p.xz) - seaFence.xy);
   float away = length(off), t = min(1., away / 50.), wide = 2. + .4 * away;
   float depth = 13.;
   if (t < 1.) {

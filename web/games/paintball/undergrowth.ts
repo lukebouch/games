@@ -8,7 +8,7 @@ import { hash } from './kit.ts';
 import { lit, seen } from './shading.ts';
 import { groundAt, waterAt, type World } from './world.ts';
 
-export type Habitat = 'meadow' | 'lush' | 'woods' | 'needles' | 'heath' | 'dune' | 'sand' | 'dry' | 'desert' | 'stones' | 'snow' | 'path' | 'pads';
+export type Habitat = 'meadow' | 'lush' | 'woods' | 'needles' | 'heath' | 'dune' | 'sand' | 'dry' | 'desert' | 'stones' | 'snow' | 'path' | 'pads' | 'bloom' | 'fallen' | 'frost';
 /** How big a patch is planted at once, in metres, and the most boxes one may take. */
 const CHUNK = 12, MOST = 900;
 /** Patches planted a frame once the first are in, and how many are remembered. */
@@ -89,6 +89,17 @@ const GROW: Record<Habitat, (r: Rig, f: Roll, x: number, z: number) => void> = {
   desert(r, f, x, z) { const roll = f(), t = lumps(x, z, 9, 223); if (roll < 0.14 * t) blades(r, f, 6, 0.24, STRAW, 0.045); else if (roll < 0.1 + 0.1 * t) pebbles(r, f, 4, WARM, 0.2); else if (roll > 0.982) r.push().ry(f() * 3).up(0.12, 0.22, 0.12, '#5f9a56').up(0.07, 0.1, 0.07, '#5f9a56', 0.1, 0.1, 0).up(0.06, 0.05, 0.06, '#ff6f9f', 0, 0.22, 0).pop(); else if (roll > 0.966) twig(r, f, '#c9b08a'); else if (roll > 0.95) flowers(r, f, 3, 0.2, '#ff7f4a', '#ffd23c', 0.09); },
   stones(r, f) { const roll = f(); if (roll < 0.3) pebbles(r, f, 4, GREY, 0.26); else if (roll < 0.36) blades(r, f, 5, 0.2, ['#93ab55', '#b4c065']); else if (roll < 0.4) flowers(r, f, 3, 0.13, '#cfa8ff', '#fff', 0.08); else if (roll < 0.46) litter(r, f, 3, ['#c9b23c', '#a9b56a', '#d98a3c'], 0.2, 0.16); },
   snow(r, f) { const roll = f(); if (roll < 0.07) pebbles(r, f, 3, ['#ffffff', '#e8f1fa'], 0.34); else if (roll < 0.1) blades(r, f, 4, 0.2, ['#a99b6a', '#8f8458']); else if (roll < 0.115) twig(r, f, '#6d5a4a'); },
+  // The three after these are a meadow's in other seasons: in flower, under fallen leaves, and frozen.
+  bloom(r, f, x, z) {
+    const drift = lumps(x, z, 9, 203), roll = f();
+    if (roll < 0.16 + 0.5 * Math.max(0, drift - 0.35)) DRIFTS[Math.floor(lumps(x, z, 34, 205) * 1.6 * DRIFTS.length) % DRIFTS.length](r, f);
+    else if (roll < 0.3) flowers(r, f, 4, 0.16, '#fffdf4', '#ffd84a', 0.08); else if (roll < 0.4) litter(r, f, 5, ['#ffd0de', '#fff0f4', '#f9b4c8'], 0.09, 0.07); else if (roll < 0.9) blades(r, f, 5, 0.2 + 0.16 * drift, GREENS); else clover(r, f, '#6cb84a');
+  },
+  fallen(r, f, x, z) {
+    const thick = lumps(x, z, 6, 227), roll = f(), turned = ['#d9512a', '#e8842e', '#f0b43c', '#b8322a', '#c98a3a'];
+    if (roll < 0.34 + 0.4 * thick) litter(r, f, 7, turned, 0.17, 0.13); else if (roll < 0.62 + 0.2 * thick) blades(r, f, 5, 0.22 + 0.22 * thick, ['#b5a24a', '#cbb65c', '#9c8f42']); else if (roll > 0.965) mushrooms(r, f, 3, '#d8432e', true); else if (roll > 0.94) twig(r, f, '#6d4a30'); else if (roll > 0.925) cone(r, f);
+  },
+  frost(r, f, x, z) { const roll = f(), t = lumps(x, z, 7, 229); if (roll < 0.25 + 0.4 * t) blades(r, f, 5, 0.2 + 0.16 * t, ['#b9ac7e', '#cfc7a4', '#dfe6ea', '#a0946a'], 0.045); else if (roll > 0.95) twig(r, f, '#7a6858'); else if (roll > 0.9) pebbles(r, f, 2, ['#ffffff', '#e8f1fa'], 0.24); },
   path(r, f) { const roll = f(); if (roll < 0.16) pebbles(r, f, 3, ['#a88a5a', '#d9bd86', '#8f7850', '#c4b8a0'], 0.13); else if (roll < 0.2) blades(r, f, 3, 0.14, GREENS); else if (roll < 0.23) litter(r, f, 3, LEAF, 0.1, 0.08); },
   pads(r, f, x, z) { const t = lumps(x, z, 9, 225); if (t > 0.6 && f() < (t - 0.5) * 2) pads(r, f); },
 };
@@ -111,7 +122,7 @@ export class Undergrowth {
   private readonly m = new Float32Array(MOST * 16); private readonly c = new Float32Array(MOST * 3); private readonly at = new Float32Array(MOST);
   private readonly rig = new Rig((m, w, h, d, c) => {
     if (this.n >= MOST) return;
-    const o = this.n * 16, a = this.m, q = rgb(c);
+    const o = this.n * 16, a = this.m, q = rgb(this.w.heavens?.tint?.(c) ?? c);
     for (let i = 0; i < 3; i++) { a[o + i] = m[i] * w; a[o + 4 + i] = m[3 + i] * h; a[o + 8 + i] = m[6 + i] * d; a[o + 12 + i] = m[9 + i]; this.c[this.n * 3 + i] = q[i]; }
     a[o + 15] = 1; this.at[this.n++] = this.foot;
   });

@@ -1,13 +1,12 @@
 // What the toys sound like. All made here, and whatever has a pitch keeps to one scale in the key of the song Splashdown plays, so that bells, chimes and a piano going off together still sound like music.
-import { songOf } from '../../paintball/music.ts';
 import type { Sound } from '../../paintball/sounds.ts';
-import { SONG } from '../rules.ts';
+import { keynote } from '../sound/music.ts';
 
 type Kit = Parameters<Sound>[0];
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 /** The five notes of a pentatonic scale on the song's keynote, counted up from the one near middle C. No two of them clash. */
 const STEPS = [0, 2, 4, 7, 9];
-export const note = (i: number) => 440 * 2 ** ((songOf(SONG).root + 12 + STEPS[(i % 5 + 5) % 5] + 12 * Math.floor(i / 5) - 69) / 12);
+export const note = (i: number) => 440 * 2 ** ((keynote() + 12 + STEPS[(i % 5 + 5) % 5] + 12 * Math.floor(i / 5) - 69) / 12);
 /** The same sounds through a gain of its own, that goes from silence to each of these by its second from the start, and through a filter if there is one. */
 function shaped(k: Kit, gains: readonly (readonly [at: number, gain: number])[], filter?: readonly [type: BiquadFilterType, hz: number, q?: number, to?: number]): Kit {
   const c = k.out.context, out = c.createGain(), end = k.t + gains[gains.length - 1][0];

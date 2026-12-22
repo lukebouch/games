@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PerspectiveCamera } from 'three';
+import { DataTexture, PerspectiveCamera } from 'three';
 import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
 import { ABOVE, apart, BELOW, CROSSING, curtain, FOOT, Sea, sea, surfaceAt } from './sea.ts';
@@ -67,6 +67,22 @@ test('the camera is under water below the swell, and not in a dry room down ther
   assert.equal(sea.mode.value, ABOVE); assert.ok(sea.level.value < -1e6);
 });
 
+test('while a game moves the sea, the camera is under water by where that says it is, and afterwards by where it always lies', () => {
+  const s = new Sea(pit(true), -0.6), cam = new PerspectiveCamera(), map = new DataTexture(new Uint8Array(4), 1, 1);
+  const at = (x: number, y: number, z: number) => { cam.position.set(x, y, z); s.look(cam, 0); return s.under; };
+  try {
+    s.flow({ map, x: -16, z: -16, w: 32, d: 32, high: 5, top: x => x > 10 ? 5 : null, rise: () => 0 });
+    assert.equal(sea.uniforms.seaWet.value, map); assert.equal(sea.uniforms.seaHigh.value, 5);
+    // How deep it is at rest is still there for the sea past the fence to look like.
+    assert.notEqual(sea.uniforms.seaBed.value, map); assert.deepEqual(sea.uniforms.seaFence.value.toArray(), [16, 16, 1 / 32, 1 / 32]);
+    // Gone from where it was, and high over dry land.
+    assert.equal(at(5, -4, 5), false); assert.equal(at(12, 3, 5), true); assert.equal(at(12, 8, 5), false);
+    s.flow(null);
+    assert.notEqual(sea.uniforms.seaWet.value, map); assert.equal(sea.uniforms.seaHigh.value, s.level);
+    assert.equal(at(5, -4, 5), true); assert.equal(at(12, 3, 5), false);
+  } finally { s.dispose(); }
+});
+
 test('rooms of air that overlap are cut so that none of the air counts twice', () => {
   const volume = (q: Bounds) => (q.x1 - q.x0) * (q.y1 - q.y0) * (q.z1 - q.z0), box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Bounds => ({ x0, y0, z0, x1, y1, z1 });
   const cut = apart([box(0, 0, 0, 4, 4, 4), box(2, 1, 1, 6, 3, 3), box(20, 0, 0, 21, 1, 1)]);
@@ -130,12 +146,12 @@ test('paint that hits something deep in the sea hangs there as a cloud, and does
 test('paint that hits the water itself, or anything in a pond, still splashes', () => {
   for (const [deep, y] of [[true, -0.7], [false, -0.7], [false, -2]] as const) { const { s, rings, sounds } = shot(deep, y); assert.equal(s.puffs.length, 0, `${deep} ${y}`); assert.equal(rings.length, 1); assert.deepEqual(sounds, [-0.6]); }
 });
-test('the ring over a sea is as solid as on any map wherever anyone stands, with a foot along the water that stands out', () => {
+test('the ring over a sea is as solid as on any map wherever anyone stands, with a foot along the water that stands out, and leaves the sky its colour', () => {
   const g = curtain(-0.6, -40, 140), pos = g.getAttribute('position'), tint = g.getAttribute('color'), rows = new Map<number, number[]>();
   for (let i = 0; i < pos.count; i++) { const y = Math.round(pos.getY(i) * 10) / 10; if (!rows.has(y)) rows.set(y, []); if (i % 161 < 160) rows.get(y)!.push(tint.getW(i) * FOOT); }
   const mean = (y: number) => { const l = rows.get(y)!; return l.reduce((a, b) => a + b, 0) / l.length; };
   for (const y of [-40, 1.3, 33.4]) assert.ok(Math.abs(mean(y) - 1) < 0.02, `${y} ${mean(y)}`);
-  assert.ok(mean(0.8) > 2); assert.ok(mean(140) < 0.5);
+  assert.ok(mean(0.8) > 2); assert.ok(mean(140) === 0);
   // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
   for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
 });

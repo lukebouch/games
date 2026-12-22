@@ -37,8 +37,8 @@ function rook(k: Kit, x: number, z: number, s: Side, door: number) {
     for (const [a, b, l, ax] of [[0, -1.2, 2.6, 'x'], [-1.2, 0, 2.2, 'z'], [1.2, 0, 2.2, 'z']] as const) k.wall(ax, a, b, l, h, [[0, 0.44, 1.5, 2.3]], s.c, BASE, 0.3, s.d);
     k.wall('x', 0, 1.2, 2.6, h, [[0, 1.1, 0, 2.2]], s.c, BASE, 0.3, s.d);
     for (const [y, t, e] of [[BASE, 0.45, 0.24], [BASE + 0.45, 0.14, 0.32], [h - 0.5, 0.16, 0.3]] as const) for (const q of both) { k.deco(2.7 + e, t, 0.12 + e / 2, y > 0.5 ? s.d : s.c, 0, y, -1.38); k.deco(0.12 + e / 2, t, 2.7 + e, y > 0.5 ? s.d : s.c, q * 1.38, y, 0); if (y > 1) k.deco(2.7 + e, t, 0.12 + e / 2, s.d, 0, y, 1.38); else k.deco(0.7, t, 0.12 + e / 2, y > 0.5 ? s.d : s.c, q * 1, y, 1.38); }
-    k.slab([-1.55, -1.55, 1.55, 1.55], h + BASE, s.c, [[-0.55, -1.05, 0.55, -0.15]]);
-    k.ladder(0, -1.05, BASE, h + BASE, 's', GOLD);
+    k.slab([-1.55, -1.55, 1.55, 1.55], h + BASE, s.c, [[-1.05, -1.05, -0.05, 0]]);
+    k.ladder(-0.55, 0, BASE, h + BASE, 'n', GOLD);
     for (const a of [-1.2, 0, 1.2]) for (const q of both) { k.off(0.7, 0.75, 0.3, s.c, a, h + BASE, q * 1.42); if (a === 0) k.off(0.3, 0.75, 0.7, s.c, q * 1.42, h + BASE, 0); else k.off(0.3, 0.75, 0.5, s.c, q * 1.42, h + BASE, a * 0.85); }
   });
 }
@@ -65,7 +65,7 @@ export const chess: Visitor = {
     k.deco(17.2, 0.16, 17.2, TIMBER, (x0 + x1) / 2, 0, (z0 + z1) / 2); k.deco(16.6, 0.2, 16.6, GOLD, (x0 + x1) / 2, 0, (z0 + z1) / 2);
     k.span(x0, 0, z0, x1, BASE, z1, IVORY); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) { const [x, z] = at(i, j); k.deco(S, 0.03, S, '#5a8a72', x, BASE, z); }
     // How the game stands, black at the top and to be mated in two.
-    rook(k, ...at(0, 0.1), DEEP, 0); rook(k, ...at(6.9, 6.9), PALE, 1);
+    rook(k, -8.5, -7.5, DEEP, 0); rook(k, 5, 6, PALE, 1);
     queen(k, 6, 2, DEEP); bishop(k, 2, 0, DEEP); knight(k, 5, 3, DEEP, 2); pawn(k, 1, 2, DEEP); pawn(k, 3, 2, DEEP); pawn(k, 6, 0, DEEP); pawn(k, 7, 3, DEEP);
     queen(k, 3, 5, PALE); bishop(k, 1, 5, PALE); knight(k, 4, 6, PALE, 0); pawn(k, 0, 5, PALE); pawn(k, 5, 5, PALE); pawn(k, 6, 5, PALE);
     { const [x, z] = at(1, 7), y = turned(k, x, foot(k, x, z, PALE), z, [[0.46, 0.5], [0.36, 1.9], [0.7, 0.16, IVORY2], [0.44, 0.14], [0.52, 0.3], [0.64, 0.3], [0.4, 0.2]], IVORY); k.off(0.18, 0.8, 0.18, GOLD, x, y, z); k.deco(0.56, 0.18, 0.18, GOLD, x, y + 0.36, z); }
@@ -83,7 +83,7 @@ export const chess: Visitor = {
     for (const s of both) { const x = (x0 + x1) / 2 + s * 8.9; k.off(0.18, 4, 0.18, WHITE, x, 0, z1 + 0.9); k.deco(0.3, 0.3, 0.3, BULB, x, 4, z1 + 0.9, glow); }
     pennants(k, [(x0 + x1) / 2 - 8.9, 3.9, z1 + 0.9], [(x0 + x1) / 2 + 8.9, 3.9, z1 + 0.9], 0.9, 0.9, [EBONY2, WHITE]);
   },
-  finds: [[at(6.9, 6.9)[0] + 0.7, 3.85, at(6.9, 6.9)[1] + 0.2, ['goldSniper', 'goldRifle']], [at(0, 0.1)[0], 0.31, at(0, 0.1)[1] + 0.3, ['smock', 'radar']], [9.3, 2.56, -3.4, ['sniper', 'boots']], [-6, 0, 9.6, ['paint', 'grenades']]],
+  finds: [[4.5, 3.85, 6.5, ['goldSniper', 'goldRifle']], [-8, 0.31, -7, ['smock', 'radar']], [9.3, 2.56, -3.4, ['sniper', 'boots']], [-6, 0, 9.6, ['paint', 'grenades']]],
   answers: [{ at: [KING[0], 2.2, KING[1]], r: 1.9, sound: 'clang' }, { at: [DUCK[0], 1.2, DUCK[1]], r: 1.1, sound: 'squeak' }, { at: [CX, 1.6, CZ], r: 2.5, sound: 'bell' }],
   draw(r, t, since) {
     // The king topples when he is splatted, and gets up again once nobody is looking.

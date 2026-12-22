@@ -15,7 +15,7 @@ export type Visitor = {
   /** Feet, on a floor of its own or the ground, and what may lie there, each as likely. */
   finds: readonly (readonly [x: number, y: number, z: number, kinds: readonly Kind[]])[];
   /** What answers when paint lands on it: its middle, and how far from that counts. */
-  answers?: readonly { at: P3; r: number; sound: 'bell' | 'boom' | 'squeak' | 'horn' | 'clang' | 'chirp' | 'roar' | 'woof' | 'whoosh' }[];
+  answers?: readonly { at: P3; r: number; sound: 'bell' | 'boom' | 'squeak' | 'horn' | 'clang' | 'chirp' | 'roar' | 'woof' | 'whoosh' | 'jingle' }[];
   /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last painted, or Infinity. */
   draw?(r: Rig, t: number, since: (n: number) => number): void;
 };

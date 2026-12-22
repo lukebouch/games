@@ -62,7 +62,7 @@ export const balloons: Visitor = {
     // Where the one in the air is tied, with a crate to stand on and wave from.
     k.off(1.4, 0.8, 1.4, STRAW, 7.4, 0, -6.6); for (const s of both) k.deco(0.1, 0.82, 1.44, DARK, 7.4 + s * 0.4, 0, -6.6); k.deco(0.3, 0.4, 0.3, IRON, 7.4, 0.8, -6.6);
     // The lorry it all came in.
-    k.placed(8.6, 0, -1.4, 1, () => { k.box(3.6, 0.2, 2.2, IRON, -0.7, 0.7, 0); for (const s of both) k.off(3.6, 0.6, 0.12, SKY, -0.7, 0.9, s * 1.05); k.off(0.12, 0.6, 2.2, SKY, 1.05, 0.9, 0); k.off(1.5, 1.7, 2.2, SKY, 1.95, 0.5, 0); k.deco(1.1, 0.7, 2.24, '#bfe4f2', 2.1, 1.3, 0); k.deco(1.6, 0.14, 2.3, WHITE, 1.95, 2.2, 0); k.deco(0.1, 0.24, 1.8, CREAM, 2.72, 0.6, 0); for (const s of both) { k.deco(0.12, 0.24, 0.34, '#ffe08a', 2.74, 0.95, s * 0.75, glow); wheel(k, 1.9, 0, s * 1.05, 0.42, INK, STEEL, 'z', 0.24); wheel(k, -1.5, 0, s * 1.05, 0.42, INK, STEEL, 'z', 0.24); } k.box(0.9, 0.5, 1.7, PINK, -1.9, 0.9, 0); k.box(0.9, 0.9, 1.5, GOLD, -0.9, 0.9, 0); });
+    k.placed(8.6, 0, -1.4, 1, () => { k.box(3.6, 0.2, 2.2, IRON, -0.7, 0.7, 0); for (const s of both) k.off(3.6, 0.6, 0.12, SKY, -0.7, 0.9, s * 1.05); k.off(0.12, 0.6, 2.2, SKY, 1.05, 0.9, 0); k.off(1.5, 1.7, 2.2, SKY, 1.95, 0.5, 0); k.deco(1.1, 0.7, 2.24, '#bfe4f2', 2.1, 1.3, 0); k.deco(1.6, 0.14, 2.3, WHITE, 1.95, 2.2, 0); k.deco(0.1, 0.24, 1.8, CREAM, 2.72, 0.6, 0); for (const s of both) { k.deco(0.12, 0.24, 0.34, '#ffe08a', 2.74, 0.95, s * 0.75, glow); wheel(k, 1.9, 0, s * 1.05, 0.42, INK, STEEL, 'z', 0.24); wheel(k, -1.5, 0, s * 1.05, 0.42, INK, STEEL, 'z', 0.24); } k.box(0.9, 0.9, 1.5, GOLD, -0.4, 0.9, 0); k.deco(0.94, 0.2, 1.54, PINK, -0.4, 1.3, 0); k.box(0.5, 0.45, 1.5, PLANK, -2.75, 0, 0); });
     picnic(k, -8.8, 7.6, 1, PLANK, SKY); k.deco(0.3, 0.3, 0.3, TEAL, -8.8, 0.87, 7.6); k.deco(0.24, 0.12, 0.12, TEAL, -8.6, 0.98, 7.6);
     k.off(4.2, 1.1, 0.14, NAVY, -5.6, 1.4, 10.2); for (const s of both) k.off(0.16, 2.8, 0.16, WHITE, -5.6 + s * 1.95, 0, 10.18); word(k, 'UP UP AND TEA', -5.6, 1.92, 10.3, 0.076, CREAM);
     pennants(k, [-3.7, 2.7, 10.18], [BX - 2.4, 3.3, BZ + 0.6], 0.4); pennants(k, [-7.5, 2.7, 10.18], [-10.6, 2.6, 6.2], 0.3); k.off(0.14, 2.7, 0.14, WHITE, -10.6, 0, 6.2);
@@ -70,7 +70,7 @@ export const balloons: Visitor = {
     for (const a of [0.785, -0.785]) k.deco(3.6, 0.03, 0.6, WHITE, 7.6, 0, -9 + 0.6, { ry: a });
     k.deco(0.5, 0.05, 0.3, DARK, 4.9, 0, -9.4, { ry: 0.4 });
   },
-  finds: [[PX, DECK + 0.16, PZ - 0.2, ['goldRifle', 'goldMachine', 'goldSniper']], [BX + 1.2, 0.03, BZ, ['wings', 'jets']], [8.6, 0.9, -1.5, ['smock', 'grenades']], [PX, 0, PZ + 0.4, ['paint', 'machine']]],
+  finds: [[PX, DECK + 0.16, PZ - 0.2, ['goldRifle', 'goldMachine', 'goldSniper']], [BX + 1.2, 0.03, BZ, ['wings', 'jets']], [8.6, 0.9, -3.1, ['smock', 'grenades']], [PX, 0, PZ + 0.4, ['paint', 'machine']]],
   answers: [{ at: [PX, POT, PZ], r: 4.6, sound: 'whoosh' }, { at: [BX, 1.6, BZ], r: 4.4, sound: 'squeak' }],
   draw(r, t, since) {
     const s = since(0), on = s < 1.6 || Math.sin(t * 0.6) > 0.8, h = on ? 1.1 + Math.sin(t * 31) * 0.2 : 0.25;

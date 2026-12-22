@@ -30,6 +30,8 @@ export const ANSWERS: Record<NonNullable<Visitor['answers']>[number]['sound'], S
   woof: ({ t, out, tone, hiss, noise }) => { for (const at of [0, 0.22]) { tone({ wave: 'sawtooth', from: 420, to: 190, t: t + at, len: 0.11, vol: 0.2, out }); tone({ wave: 'triangle', from: 640, to: 260, t: t + at, len: 0.12, vol: 0.2, out }); hiss(noise, t + at, 0.08, 0.16, out, ['bandpass', 900, 500]); } },
   /** A burner, full on. */
   whoosh: ({ t, out, tone, hiss, noise, crunch }) => { hiss(noise, t, 1.5, 0.4, out, ['bandpass', 500, 900]); hiss(crunch, t, 1.4, 0.4, out, ['lowpass', 700, 300]); tone({ wave: 'sine', from: 70, to: 90, t, len: 1.3, vol: 0.2, out, hold: true }); },
+  /** Every ice-cream van's tune, a little flat. */
+  jingle: ({ t, out, tone }) => { [659, 523, 587, 392, 392, 587, 659, 523].forEach((hz, i) => { const at = t + i * 0.2 + (i > 3 ? 0.2 : 0); tone({ wave: 'sine', from: hz * 1.98, t: at, len: 0.5, vol: 0.12, out }); tone({ wave: 'triangle', from: hz * 4, t: at, len: 0.16, vol: 0.05, out }); }); },
   /** Somebody from a long way off, saying hello. */
   chirp: ({ t, out, tone }) => { [880, 1320, 990, 1760, 1480].forEach((hz, i) => tone({ wave: i % 2 ? 'square' : 'sine', from: hz, to: hz * (i % 2 ? 0.8 : 1.3), t: t + i * 0.11, len: 0.1, vol: 0.09, out, hold: true })); },
 };

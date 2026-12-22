@@ -2,7 +2,7 @@
 import { cut, hash, type Kit, type Opening, type Rect } from '../kit.ts';
 import { both } from './parts.ts';
 import { num, piece } from './piece.ts';
-import { CORAL, PATINA, STONE, TAU, WORN, barnacles, beam, column, coral, courses, crystals, drift, fallen, hanging, jar, log, pool, posed, round, weed } from './growth.ts';
+import { CORAL, PATINA, STONE, TAU, WORN, barnacles, beam, cleared, column, coral, courses, crystals, drift, fallen, hanging, jar, log, pool, posed, round, weed } from './growth.ts';
 
 const GILT = '#f2c14a', BRASSY = '#c99a35', DARK = '#3d4a4c', TILE = ['#cf8f6c', '#c08060', '#d99f7c'];
 /** Somebody in a robe, `h` high on a plinth, looking south, or north with `s` -1. Each holds something else, or has lost their head. */
@@ -39,6 +39,7 @@ piece('Landmarks', 'ground', 'Drowned temple', {}, k => {
   const P = 2.6, C = 2.2, T = 6.1, H = T - P;
   const nave: Rect = [-1.5, -5.8, 1.5, 3.5], east: Rect = [1.5, -1.2, 13.4, 1.2], secret: Rect = [-7.2, -5.6, -1.5, -3.2], back: Rect = [-7.2, -17.4, -4.7, -5.6], ways = [nave, east, secret, back];
   const well: Rect = [-1.4, 0.8, 1.4, 3.5], basin: Rect = [-1.5, -5.8, 1.5, -2.8], shaft: Rect = [-7.1, -6.5, -4.8, -3.7], stage: Rect = [-11.4, -16.4, 11.4, 10.4];
+  for (const [a, b, c, d] of [nave, [1, -1.2, 17, 1.2], secret, [-7.2, -21, -4.7, -5.6]] as Rect[]) cleared(k, [a, b, c, d]);
   // The stage it stands on, with the passages through it, and two steps round that.
   for (const [a, b, c, d] of cut(stage, ways)) k.span(a, -1, b, c, C, d, STONE[1]);
   k.slab(stage, P, STONE[0], [well, basin, shaft], P - C);
@@ -85,7 +86,7 @@ piece('Landmarks', 'ground', 'Drowned temple', {}, k => {
   // The flooded nave: a rim round the well, light coming up it, and a great octopus on the wall, whose arms point down to it.
   for (const s of both) { k.deco(3.4, 0.14, 0.3, PATINA[1], 0, P, 2.15 + s * 1.5); k.deco(0.3, 0.14, 3.3, PATINA[1], s * 1.55, P, 2.15); } for (const s of both) statue(k, s * 5.6, P, 0.2, 2.7, s < 0 ? 2 : 3);
   const Z = -0.96; k.deco(1.5, 1.1, 0.16, CORAL[4], 0, P + 1.9, Z); k.deco(1.1, 0.4, 0.18, CORAL[4], 0, P + 2.8, Z); for (const s of both) { k.deco(0.34, 0.34, 0.24, '#fff7e0', s * 0.34, P + 2.05, Z); k.deco(0.16, 0.2, 0.28, DARK, s * 0.32, P + 2.08, Z); for (let i = 0; i < 4; i++) { const x = s * (0.3 + i * 0.62); k.deco(0.24, 0.9 + i * 0.05, 0.14, CORAL[4], x + s * 0.1, P + 1.15 + i * 0.08, Z, { rz: s * (0.1 + i * 0.22) }); k.deco(0.2, 0.7, 0.14, '#d44f41', x + s * (0.2 + i * 0.1), P + 0.5 + i * 0.16, Z, { rz: -s * (0.1 + i * 0.1) }); k.deco(0.1, 0.1, 0.18, '#ffd0c4', x + s * 0.12, P + 1.5, Z); } }
-  drift(k, 5.8, 3.9, 2.8, 2, 0.5, 1); weed(k, 6.6, P, 3.4, 1.8, 11); beam(k, [-6.8, P + 0.3, 4.4], [-2.6, P + 2.7, 3.9], 0.45, 0.5, '#8a6a4a', true); coral(k, -6.4, P, 2.9, 0.9, 3); k.off(0.9, 0.6, 0.8, STONE[1], -4.6, P, 2.4); jar(k, 4.4, P, 1, 3, true); jar(k, 3.6, P, 4.6, 5); hanging(k, 's', 4.2, 1.6, 3, T + 0.3, 1.2, 21);
+  drift(k, 5.8, 3.9, 2.8, 2, 0.5, 1, P); weed(k, 6.6, P, 3.4, 1.8, 11); beam(k, [-6.8, P + 0.3, 4.4], [-2.6, P + 2.7, 3.9], 0.45, 0.5, '#8a6a4a', true); coral(k, -6.4, P, 2.9, 0.9, 3); k.off(0.9, 0.6, 0.8, STONE[1], -4.6, P, 2.4); jar(k, 4.4, P, 1, 3, true); jar(k, 3.6, P, 4.6, 5); hanging(k, 's', 4.2, 1.6, 3, T + 0.3, 1.2, 21);
 
   // Under it: carvings, and crystals that lead on to the pool.
   for (const [x, z, s] of [[-1.42, 1.6, 1], [1.42, -2, -1], [-1.42, -1.6, 1]]) for (let i = 0; i < 3; i++) { k.deco(0.06, 0.16, 0.7, PATINA[i], x, 0.8 + i * 0.3, z, { rx: i % 2 ? 0.25 : -0.25 }); k.deco(0.08, 0.12, 0.12, GILT, x + s * 0.01, 0.86 + i * 0.3, z + 0.5); }

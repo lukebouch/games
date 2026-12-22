@@ -1,5 +1,5 @@
 // What years on the sea bed do to things, for the wrecks and ruins there: weed, barnacles, coral and drifted sand. Also shapes for what lies as it fell.
-import { hash, type Axis, type Kit, type Side } from '../kit.ts';
+import { hash, type Axis, type Kit, type Rect, type Side } from '../kit.ts';
 import { both } from './parts.ts';
 
 export const TAU = Math.PI * 2;
@@ -72,14 +72,22 @@ export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: 
   else if (of === 3) { k.deco(s * 0.3, s * 0.5, s * 0.3, pale, x, y - 0.05, z); k.deco(s * 1.3, s * 0.14, s, c, x, y + s * 0.42, z, { ry: seed }); k.deco(s * 0.8, s * 0.12, s * 0.7, c, x + s * 0.2, y + s * 0.68, z, { ry: seed + 1 }); }
   else for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; k.deco(s * 0.15, s * (0.8 + 0.4 * hash(i, seed, 220)), s * 0.15, i % 3 ? c : pale, x + s * 0.2 * Math.cos(a), y - 0.05, z + s * 0.2 * Math.sin(a), { rx: 0.4 * Math.sin(a), rz: -0.4 * Math.cos(a) }); }
 }
-/** Sand drifted against something: a low mound with eight sides and a flat top, and under it steps with nothing to trip on. */
-export function drift(k: Kit, x: number, z: number, w: number, d: number, h: number, seed: number) {
-  const n = upTo(h / 0.4), rim = 0.5, c = SAND[0]; for (let i = 0; i < n; i++) { const t = h * (i + 1) / n - 0.06, q = 0.86 * (1 - rim * t / h); k.box(w * q, t + 0.6, d * q, c, x, -0.6, z, { off: true, hide: true }); }
-  for (let i = 0; i < 8; i++) { const a = (i + 0.3 + 0.4 * hash(seed, 1, 221)) * TAU / 8, u = Math.cos(a) * w / 2, v = Math.sin(a) * d / 2; const wide = 0.7 * Math.hypot(Math.sin(a) * w / 2, Math.cos(a) * d / 2); beam(k, [x + u, -0.14, z + v], [x + u * rim, h - 0.16, z + v * rim], wide, 0.24, c);
+/** Sand drifted against something: a mound as round as it can be, drawn out along whichever way it is longer, with a flat top. Under it are steps with nothing to trip on. */
+export function drift(k: Kit, x: number, z: number, w: number, d: number, h: number, seed: number, y = 0) {
+  const c = SAND[0], long = w >= d, r = Math.min(w, d) / 2, l = Math.max(w, d) - 2 * r, rim = 0.5, wide = 0.76 * r, at = (u: number, q: number, v: number): At => long ? [x + u, y + q, z + v] : [x + v, y + q, z + u];
+  const n = upTo(h / 0.4); for (let i = 0; i < n; i++) { const t = h * (i + 1) / n - 0.06, q = 1.72 * r * (1 - rim * t / h); k.box(long ? l + q : q, t + 0.6, long ? q : l + q, c, x, y - 0.6, z, { off: true, hide: true }); }
+  for (let i = 0; i < 8; i++) {
+    // Three slopes round each end, and one along each side.
+    const a = i * TAU / 8, side = i % 4 === 2, e = side ? 0 : Math.sign(Math.round(Math.cos(a) * 9)) * l / 2, u = Math.cos(a), v = Math.sin(a), f = r * (0.95 + 0.12 * hash(i, seed, 221)), b = wide + (side ? l : 0);
+    beam(k, at(e + u * f, -0.14, v * f), at(e + u * r * rim, h - 0.16, v * r * rim), b, 0.24, c);
     // Where the bed drops away beside it, on down to that.
-    const g = bed(k, x + u * 1.1, z + v * 1.1); if (g < -0.1) beam(k, [x + u * 1.14, g - 0.2, z + v * 1.14], [x + u * 0.96, -0.1, z + v * 0.96], wide * 1.12, 0.24, c); }
-  for (const e of both) k.deco(w * rim * 0.84, 0.3, d * rim * 0.84, SAND[2], x, h - 0.33 + e * 0.01, z, { ry: seed + e * 0.4 });
+    if (y) continue;
+    const [X, , Z] = at(e + u * f * 1.1, 0, v * f * 1.1), g = bed(k, X, Z); if (g < -0.1) beam(k, at(e + u * (f + 0.16), g - 0.2, v * (f + 0.16)), at(e + u * f * 0.97, -0.08, v * f * 0.97), b + 0.36 * r, 0.24, c);
+  }
+  const top = 2 * r * rim * 0.9; k.deco(long ? l + top : top, 0.3, long ? top : l + top, SAND[2], x, y + h - 0.33, z); for (const e of l > 0.3 ? both : [0]) { const [X, , Z] = at(e * l / 2, 0, 0); k.deco(top, 0.3, top, SAND[2], X, y + h - 0.32, Z, { ry: TAU / 8 }); }
 }
+/** Takes away the sand in a way in, and just outside it, wherever the bed is higher than the foot of the piece. */
+export function cleared(k: Kit, [x0, z0, x1, z1]: Rect) { for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) if (k.surface(x, z) > 0) k.dig(x, z, x + 1, z + 1, 0); }
 /** Crystals that give light, `s` high. */
 export function crystals(k: Kit, x: number, y: number, z: number, s: number, seed: number, c = '#7ff5e0', c2 = '#5fd0ff') {
   for (let i = 0; i < 4; i++) { const a = i * 2.1 + seed, r = i ? s * 0.26 : 0, h = s * (i ? 0.45 + 0.3 * hash(i, seed, 223) : 1); k.deco(s * (i ? 0.17 : 0.24), h, s * (i ? 0.17 : 0.24), i % 2 ? c2 : c, x + r * Math.cos(a), y - 0.06, z + r * Math.sin(a), { glow: true, ry: a, rx: i ? 0.42 * Math.sin(a) : 0, rz: i ? -0.42 * Math.cos(a) : 0.08 }); }

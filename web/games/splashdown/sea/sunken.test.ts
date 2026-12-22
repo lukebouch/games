@@ -12,9 +12,9 @@ import { swim } from './swim.ts';
 
 /** Where to put their feet, or `up` where they are to come to the surface, which is all that `y` is then. */
 type At = readonly [x: number, y: number, z: number, up?: 'up'];
-/** A piece on a level bed under as much sea as there is off the island. */
-function sunk(id: string): World {
-  const k = new Kit({ name: id, w: 80, d: 80 }); pieceOf(id).build(k); k.zone(38, 0, 38, 2, 2);
+/** A piece under as much sea as there is off the island, on a level bed or on one that comes up a metre and a half at its northwest, as it does towards the shore. */
+function sunk(id: string, steep = false): World {
+  const k = new Kit({ name: id, w: 80, d: 80 }); if (steep) k.dig(-40, -40, 40, 40, (x, z) => Math.max(0, Math.min(3, Math.round((-x - z) / 6))) / 2); pieceOf(id).build(k); k.zone(38, 0, 38, 2, 2);
   return { ...k.done(), water: [{ x0: -40, z0: -40, x1: 40, z1: 40, y: 12, deep: true }], deeps: [{ x0: -40, z0: -40, x1: 40, z1: 40, y: 12, deep: true }] };
 }
 /** Swims and walks from the first place to each of the others by looking at it and pressing forwards, as someone new to it would. Returns how long it took, in seconds. */
@@ -44,6 +44,7 @@ const WAYS: [id: string, name: string, way: readonly At[]][] = [
   ['sea-lab', 'by the dock', [[20, 0.5, 0], [9.6, 0.5, 0], [9.6, 2.7, 0, 'up'], [7.4, 3, 0]]],
 ];
 for (const [id, name, way] of WAYS) test(`${id}: someone gets in ${name}, onto dry floor, and out again`, () => {
-  const w = sunk(id), back = [...way].reverse();
-  for (const fins of [false, true]) { assert.ok(goes(w, way, true, fins) < 16); assert.ok(goes(w, back, false, fins) < 16); }
+  const back = [...way].reverse();
+  // The laboratory stands on legs, and is swum under all round, so it has no way in for sand to lie in.
+  for (const steep of id === 'sea-lab' ? [false] : [false, true]) for (const fins of [false, true]) { const w = sunk(id, steep); assert.ok(goes(w, way, true, fins) < 16); assert.ok(goes(w, back, false, fins) < 16); }
 });

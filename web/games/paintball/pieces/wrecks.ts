@@ -2,7 +2,7 @@
 import { cut, hash, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
 import { barrel, both, word } from './parts.ts';
 import { piece } from './piece.ts';
-import { type At, CORAL, PATINA, RUST, TAU, WEED, barnacles, beam, coral, crystals, drift, drum, hanging, jar, log, pane, pool, round, weed } from './growth.ts';
+import { type At, CORAL, PATINA, RUST, TAU, WEED, barnacles, beam, cleared, coral, crystals, drift, drum, hanging, jar, log, pane, pool, round, weed } from './growth.ts';
 
 const GILT = '#f2c14a', IRON = '#4b5563', INK = '#2d3142', OAK = ['#a06a44', '#8d5a3a', '#b07a50'], RIB = '#6f452f', DECK = ['#c79a68', '#b5875a', '#d3aa7a'], SAIL = ['#e9dfc6', '#d8ccae', '#f3ecd8'], LAMP = '#ffd98a';
 /** Boards showing on a side of something wooden, or plates on something of iron, from `a` to `b` along it. */
@@ -17,7 +17,7 @@ const gun = (k: Kit, x: number, y: number, z: number, s: number) => { k.off(0.9,
  * ceiling comes up under the poop, where there is still air. The mainmast stands to 11 m. In the other half the hold leads to a hatch in the foredeck.
  */
 piece('Landmarks', 'ground', 'Sunken galleon', {}, k => {
-  const F = 0.5, D = 3.3, W = 4.2, back = -13.2, end = -1.6;
+  const F = 0.5, D = 3.3, W = 4.2, back = -13.2, end = -1.6; cleared(k, [-16, -3, 14, 3]); cleared(k, [-6, 3, -3, 7]);
   // The stern half: its floor, the turn of the bilge, and the sides, with a port for each gun and one place stove in.
   k.span(-16.4, -0.8, -3.6, end, F, 3.6, OAK[1]); k.span(back - 0.3, F, -3.8, back, D - 0.3, 3.8, RIB); k.span(-16.4, F, -3.4, back - 0.3, D - 0.3, 3.4, OAK[1]);
   const mid = (back + end) / 2, len = end - back, ports = (l: number, us: number[]): Opening[] => us.map(u => [u, 1, 0.15, 1.15]);
@@ -86,7 +86,7 @@ piece('Landmarks', 'ground', 'Sunken galleon', {}, k => {
   // Its anchor, out ahead.
   beam(k, [13.6, 0.1, 3.3], [15.6, 0.9, 4.2], 0.24, 0.24, IRON); beam(k, [13.2, 0.2, 4], [14, 0.2, 2.6], 0.3, 0.3, IRON); k.deco(0.5, 0.5, 0.12, IRON, 15.7, 0.7, 4.2, { ry: 0.5 });
   // Sand and growth.
-  drift(k, -9.5, 4.9, 6, 1.4, 0.8, 1); drift(k, -7, -4.7, 9, 1.6, 0.7, 2); drift(k, 6, -4.2, 5, 1.8, 0.8, 3); for (const [x, z, h] of [[-13, 4.8, 2.4], [-3.4, 4.7, 1.6], [-14.6, -4.7, 2.8], [-4, -4.8, 2], [3.4, 4.9, 1.5], [9, 5, 2.6], [10.6, -3.4, 2.4], [12.6, 3.1, 1.6], [2.6, -4.6, 1.8]]) weed(k, x, 0, z, h, Math.round(x * 3 + 70)); for (const [x, y, z] of [[-9.8, D, -3.2], [-3.2, D, 2.8], [-12, R + 0.25, 2.4], [5, 3.26, 2.6], [12, 4.8, 0.6]]) weed(k, x, y, z, 1.3, Math.round(x + 40), 3);
+  drift(k, -9.5, 4.8, 6, 2, 0.8, 1); drift(k, -7, -4.7, 9, 2, 0.7, 2); drift(k, 6, -4.2, 5, 1.8, 0.8, 3); for (const [x, z, h] of [[-13, 4.8, 2.4], [-3.4, 4.7, 1.6], [-14.6, -4.7, 2.8], [-4, -4.8, 2], [3.4, 4.9, 1.5], [9, 5, 2.6], [10.6, -3.4, 2.4], [12.6, 3.1, 1.6], [2.6, -4.6, 1.8]]) weed(k, x, 0, z, h, Math.round(x * 3 + 70)); for (const [x, y, z] of [[-9.8, D, -3.2], [-3.2, D, 2.8], [-12, R + 0.25, 2.4], [5, 3.26, 2.6], [12, 4.8, 0.6]]) weed(k, x, y, z, 1.3, Math.round(x + 40), 3);
   for (const [x, y, z, s] of [[-2.4, D, -3, 0.8], [-6.6, D, 3.1, 0.7], [-15, R + 0.25, -2.2, 0.9], [4.2, 3.1, -1.6, 0.8], [11, 0, 4.4, 1], [-1.2, 0, -4.4, 0.9], [-16.2, 0, 3.8, 1], [8.6, 0, -3.8, 0.9], [3, 0.2, 0.4, 0.6]]) coral(k, x, y, z, s, Math.round(x * 5 + z * 3 + 120)); for (const [s, v, u, y] of [['s', W, -12, 1.2], ['n', W, -9.2, 1.4], ['s', W + Z, 5, 1], ['n', 3.4, 5.8, 1.2], ['n', W, -2.6, 1.8]] as const) barnacles(k, s, v, u, y, 0.8, 8, Math.round(u + 30)); hanging(k, 's', W, -9, 2.6, D + 0.2, 1.1, 41); hanging(k, 'n', W, -13.4, 3, P, 1.3, 42); hanging(k, 's', 4, -14, 2.4, R + 0.2, 1, 43); hanging(k, 'n', 0, X + 0.4, 0.8, 7.7, 1.2, 44);
   k.mark('chest', -13.6, D, -2.4, { is: 'wood' }); k.mark('loot', -12.4, P, 1.6); k.mark('loot', -8.2, F, 0.3); k.mark('loot', 9.6, 0.74, Z); k.mark('loot', 1, 0, -0.4);
 });
@@ -182,7 +182,7 @@ piece('Landmarks', 'ground', 'Sunken bomber', {}, k => {
  * south side, swim along under the deck and up through a hatch into the bunk room, with the engines and what the crew left beyond. Eastward is the torpedo room, torn open to the north.
  */
 piece('Landmarks', 'ground', 'Sunken submarine', {}, k => {
-  const M = 2.75, R = 3.3, L = 0.12, F = 0.5, U = 2.9, TOP = '#9db0ba', TOP2 = '#8b9fab', LOW = '#b4553d', LOW2 = '#9c4733', PALE = '#c4d0c0', PALE2 = '#aebdad', STEEL = '#76838f', BRASSY = '#d9a441', RED = '#e5483a', gash = [-7.7, -5.2] as const, torn = [7.9, 10.5] as const;
+  const M = 2.75, R = 3.3, L = 0.12, F = 0.5, U = 2.9, TOP = '#9db0ba', TOP2 = '#8b9fab', LOW = '#b4553d', LOW2 = '#9c4733', PALE = '#c4d0c0', PALE2 = '#aebdad', STEEL = '#76838f', BRASSY = '#d9a441', RED = '#e5483a', gash = [-7.7, -5.2] as const, torn = [7.9, 10.5] as const; cleared(k, [-12, -2, 12, 2]); cleared(k, [-8, 2, -5, 7]); cleared(k, [7, -7, 11, -2]);
   /** Drawn leaning as the boat does: y and z from the middle of its hull, up being its own. */
   const tilt = (w: number, h: number, d: number, c: string, x: number, y: number, z: number, f: NonNullable<Parameters<Kit['deco']>[7]> = {}) => k.deco(w, h, d, c, x, M + (y + h / 2) * Math.cos(L) + z * Math.sin(L) - h / 2, z * Math.cos(L) - (y + h / 2) * Math.sin(L), { ...f, rx: (f.rx ?? 0) - L }), lean = (y: number) => -(y - M) * Math.tan(L);
   /** One of the sixteen plates round the hull, from one radius to another. The first is the one north of the top. */

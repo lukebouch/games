@@ -68,7 +68,7 @@ export const showWave: Show = stage => {
     };
     left = null; washed = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
-    if (on.told) news(`A great wave is on its way in from the ${whence(way)}. Off the beach, everybody, and up somewhere high.`, true);
+    if (on.told) news(`A great wave is coming for the ${whence(way)} shore. Off the beach, everybody, and up somewhere high.`, true);
   }
   function end() {
     if (!on) return;

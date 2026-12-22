@@ -85,13 +85,14 @@ function landed(people = 2, seed = 3, twist = NONE) {
   return { m, go, body, stand };
 }
 test('walking up to a chest opens it, once and for everyone, and what was in it can be picked up when it has landed', () => {
-  const { m, go, body, stand } = landed();
+  // What the shows leave lying elsewhere on the island is no part of this.
+  const { m, go, body, stand } = landed(), by = () => m.dropped.filter(d => Math.hypot(d.p[0] - 8, d.p[2] + 8) < 12).length;
   stand(1, 8, -4.5); go(0.2); assert.equal(m.view().chests[wooden], 0);
   go(1, { fwd: 1, yaw: 0 }); assert.ok(body(1).z > -7.4, 'it is solid'); assert.equal(m.view().chests[wooden], 1);
   stand(1, 0, -4);
-  const v = m.view(), out = v.hops.length / HOP; assert.ok(out >= 2 && v.hops.every(Number.isFinite)); assert.equal(m.dropped.length, 0, 'not while it is in the air');
-  go(EMPTIED); assert.equal(m.view().hops.length, 0); assert.equal(m.dropped.length, out);
-  m.dropped = []; stand(2, 8, -7.2); go(1); assert.equal(m.dropped.length + m.view().hops.length, 0, 'it is empty for the next');
+  const v = m.view(), out = v.hops.length / HOP; assert.ok(out >= 2 && v.hops.every(Number.isFinite)); assert.equal(by(), 0, 'not while it is in the air');
+  go(EMPTIED); assert.equal(m.view().hops.length, 0); assert.equal(by(), out);
+  m.dropped = []; stand(2, 8, -7.2); go(1); assert.equal(by() + m.view().hops.length, 0, 'it is empty for the next');
 });
 test('a gilded chest stays shut without a key, keeps the key that opens it, and gives a golden gun', () => {
   const { m, go, body, stand } = landed();

@@ -69,7 +69,7 @@ test('a call in the room goes on through games, dropped connections and people c
   await pick(a, 'Boom Party'); await start(a, all); await drawn(a);
   for (const g of all) await hears(g, 2);
   await endMatch(a); await a.page.locator('#change').click();
-  await pick(a, 'Pecking Order'); await start(a, all);
+  await pick(a, 'Night Shift'); await start(a, all);
   for (const g of all) await hears(g, 2);
   await endMatch(a);
 

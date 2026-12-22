@@ -48,7 +48,7 @@ test('a repeating key does not press its button again, nor does a page button ke
 
 test('a stick steers while the D-pad is pressed up', async ({ visit }) => {
   const g = await visit('Pad', { pad: true });
-  await create(g); await pick(g, 'Repo Derby'); await start(g); await play(g);
+  await create(g); await pick(g, 'Boom Party'); await start(g); await play(g);
   g.inputs.length = 0;
   await pad(g, ['up'], 300, [0.6, 0]);
   await expect.poll(() => g.inputs.some((i: any) => i.dx > 0.3 && i.dx < 1)).toBe(true);

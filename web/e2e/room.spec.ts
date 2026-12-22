@@ -93,9 +93,9 @@ test('the lobby and each game remember their own volumes', async ({ visit }) => 
   await expect(g.page.locator('#openoptions')).not.toBeFocused(); // keys are the game's again
   await again(g); await levels(g, 'Boom Party volume', 90, 10);
   await endMatch(g); await levels(g, 'Lobby volume', 20, 80);
-  await g.page.locator('#change').click(); await pick(g, 'Pecking Order'); await start(g);
-  await levels(g, 'Pecking Order volume', 50, 50);
-  await turn(g, 0, 100); await levels(g, 'Pecking Order volume', 0, 100);
+  await g.page.locator('#change').click(); await pick(g, 'Night Shift'); await start(g);
+  await levels(g, 'Night Shift volume', 50, 50);
+  await turn(g, 0, 100); await levels(g, 'Night Shift volume', 0, 100);
   await endMatch(g); await again(g); await levels(g, 'Lobby volume', 20, 80);
 });
 

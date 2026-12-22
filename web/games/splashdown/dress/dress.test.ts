@@ -133,6 +133,8 @@ test('every ride still runs clear, and any new ones do as well', () => {
     for (const m of w.marks!.slice(usual.marks!.length)) if (!to(m.x, m.y, m.z, 2) || m.to && !to(m.to[0], m.to[1], m.to[2], 2)) bad.push(`no way to the ${name(m)}, or on from it`);
     for (const m of marksOf(w, 'zip')) for (const p of snags(w, m, spot(m)).slice(0, 3)) bad.push(`the ${name(m)} runs into something at ${at(p.x, p.y, p.z)}`);
     for (const m of marksOf(w, 'cannon')) { const e = spot(m); if (missed(w, m, e).length || filled(e.x - 1.5, e.y + 0.6, e.z - 1.5, e.x + 1.5, e.y + 20, e.z + 1.5)) bad.push(`the ${name(m)} shoots people into something`); }
+    // What waits to be driven has room to set off, and a balloon the sky over it.
+    for (const m of marksOf(w, 'craft')) if (filled(m.x - 3, m.y + 0.1, m.z - 3, m.x + 3, m.y + (m.is === 'balloon' ? 46 : 3), m.z + 3)) bad.push(`the ${m.is} at ${at(m.x, m.y, m.z)} is hemmed in`);
     const { cables, bounces, geysers } = ridesOf(w);
     for (const c of cables) for (const t of c.tracks) for (let i = 0; i < t.x.length; i++) if (filled(t.x[i] - 0.9, t.y[i] + 0.05, t.z[i] - 0.9, t.x[i] + 0.9, t.y[i] + 3.5, t.z[i] + 0.9)) bad.push(`a cable car runs into something at ${at(t.x[i], t.y[i], t.z[i])}`);
     for (const g of [...bounces, ...geysers]) if (filled(g.x - 0.5, g.y + 3, g.z - 0.5, g.x + 0.5, g.y + 12, g.z + 0.5)) bad.push(`something is over ${at(g.x, g.y, g.z)}`);

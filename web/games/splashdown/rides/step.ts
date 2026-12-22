@@ -7,6 +7,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import { opening } from '../canopy.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt } from '../sea/surface.ts';
+import type { Aboard } from '../balloons/step.ts';
 import { GATE } from './hull.ts';
 import { BANG, CAP, CAR, ENDS, LOADED, MAST, PULL, SNOUT, SPOUT, barrelAt, carAt, climbAt, ease, gushAt, hangAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
 
@@ -18,7 +19,9 @@ export type Rail =
   | { on: 'car'; n: number; t: number; c: 0 | 1; f: number; g: number; vf: number; vg: number }
   /** Getting into a cannon, and waiting in its barrel. x, y and z are where they got in. */
   | { on: 'barrel'; n: number; t: number; x: number; y: number; z: number }
-  | { on: 'shot' | 'flung'; n: number; t: number };
+  | { on: 'shot' | 'flung'; n: number; t: number }
+  /** In a balloon's basket, which balloons/step.ts sees to. */
+  | Aboard;
 /** Kept while they are near a ride that goes by the match's clock, which browsers aren't given: the tick of their last control. `busy` is the server saying that the ride there isn't theirs to take just now. */
 export type By = { t: number; busy?: true };
 

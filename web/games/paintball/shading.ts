@@ -27,6 +27,8 @@ export const seen = {
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
   vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
+  /** How far off the open sea is lost in the haze, where there is anything beyond it (far/). */
+  clear: { value: 1000 },
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
@@ -534,7 +536,7 @@ void main() {
 }
 // The exact same sky as the dome at the far clip, including on battery saver.
 // Compute this per vertex on Low, where the fog sometimes cuts across a peak.
-const GRADIENT = `
+export const GRADIENT = `
 vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
   float up = max(0., dir.y);
   vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));

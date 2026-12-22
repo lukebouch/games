@@ -11,8 +11,8 @@ import { PLOT, parties, placed, plot, withTown, type Party } from './town.ts';
 
 /** How far off what moves there is drawn, in metres, and how long each frame may go on getting them ready, in milliseconds, before the match and during it. */
 const SEEN = 230, BEFORE = 9, DURING = 3;
-/** How many seconds into the match it is too late to say who is in town. */
-const LATE = 40;
+/** How many seconds into the match the radio is told who is in town, so that its good morning comes first, and when it is too late to. */
+const TELL = 1.5, LATE = 40;
 
 /** Takes out what lies beyond the plot, and puts the rest where it stands. */
 function moved(b: Baked, x: number, y: number, z: number): Baked {
@@ -63,10 +63,10 @@ export const showVisitors: Show = ({ field, news, sound, now }) => {
         if (a && !first) sound(ANSWERS[a.sound], ...placed(p, a.at), 1);
       }
       first = false;
-      if (told || v.phase !== 'play') return;
+      const s = v.aloft * TICK;
+      if (told || v.phase !== 'play' || s < TELL) return;
       told = true;
-      // The radio has said good morning by now, and this waits until it has.
-      if (all.length && v.aloft * TICK < LATE) news(`${all.map(({ visitor, ground }, i) => { const { says } = visitor; return `${i ? says[0].toLowerCase() + says.slice(1) : says} ${ground.name}`; }).join(', and ')}.`);
+      if (all.length && s < LATE) news(`${all.map(({ visitor, ground }, i) => { const { says } = visitor; return `${i ? says[0].toLowerCase() + says.slice(1) : says} ${ground.name}`; }).join(', and ')}.`);
     },
     frame(_dt, at, part) {
       tick = at + part;

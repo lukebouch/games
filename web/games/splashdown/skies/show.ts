@@ -99,8 +99,10 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
         s.weather.y = Math.max(s.weather.y, lerp(s.weather.y, 1.5, f)); s.weather.z += 0.8 * f;
         for (const k of ['high', 'air', 'cream', 'shade'] as const) s[k].lerp(LIT, 0.42 * f);
       }
-      if (gloom.gathers > 0 && !much('bolts', 1)) {
-        const g = gloom.gathers * GATHERS, e = gloom.gathers * EDGE;
+      // A day that has its storm by now needs no other.
+      const more = gloom.gathers * (1 - Math.min(1, much('bolts', u) * 3));
+      if (more > 0) {
+        const g = more * GATHERS, e = more * EDGE;
         for (const k of ['high', 'ridge', 'shade', 'cream'] as const) s[k].lerp(squall[k], g);
         s.air.lerp(squall.air, e); s.warm.lerp(squall.warm, e); s.dusk.lerp(squall.dusk, g); s.weather.lerp(squall.weather, g);
         s.near = lerp(s.near, squall.near, e); s.far = lerp(s.far, squall.far, e);

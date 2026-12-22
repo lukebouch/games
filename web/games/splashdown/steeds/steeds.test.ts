@@ -74,6 +74,8 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
   const [x, z] = [FARM[0], FARM[1] - 30], east = -Math.PI / 2, stand = () => { const s = setup([['horse', x + 4, z]]); s.put(1, x + 2.3, z); s.go(0.1); return s; };
   let s = stand(); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive); s.tap(1, K.DROP, { yaw: -east }); assert.ok(!s.body().mount && !s.body().drive, 'off again, whatever is about');
   s = stand(); s.tap(1, K.DROP, { yaw: -east }); assert.ok(s.body().drive && !s.body().mount);
+  // Right up against the cart, and still looking at the horse.
+  s = setup([['horse', x + 3, z]]); { const c = s.m.view().fleet; s.put(1, c[1] + 1, c[3]); } s.go(0.1); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive, 'against the cart');
   const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
   for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
     s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns.slice(0, SLOTS); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);

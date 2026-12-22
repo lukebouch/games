@@ -9,7 +9,7 @@ import * as P from '../../paintball/physics.ts';
 import { AFLOAT as FLOATS, cast, segment } from '../../paintball/world.ts';
 import { craftOf } from '../fleet/fleet.ts';
 import { meet, waterAt } from '../fleet/solid.ts';
-import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
+import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import { spouting } from '../rides/lines.ts';
@@ -299,7 +299,7 @@ export const steeds = (host: Host): Steeds => {
   function near(p: Player): Spot | null {
     const b = jumper(p), q = all[within(b, b.herd)]?.at;
     if (!q) return null;
-    const k = besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, b.x, b.z) / (Math.hypot(q.x - b.x, q.z - b.z) || 1);
+    const k = Math.max(AGAINST, besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, b.x, b.z)) / (Math.hypot(q.x - b.x, q.z - b.z) || 1);
     return { x: b.x + (q.x - b.x) * k, y: b.y, z: b.z + (q.z - b.z) * k };
   }
   /** Which of them G is for, for somebody there, by its id, unless it is more plainly for something else, or -1. */

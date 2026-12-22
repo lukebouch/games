@@ -53,6 +53,8 @@ export type Host = {
 export const jumper = (p: Player) => p.body as Jumper;
 /** What G does goes to whatever is nearest, and something right behind counts as twice this many metres further off than it is. */
 const SQUARELY = 2;
+/** How far off whatever they stand right up against counts as, in metres, for `reach`: any nearer and they are taken to be at it already. */
+export const AGAINST = 0.35;
 /** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
 export function plainly({ body: b, yaw }: Player, o: { x: number; z: number }): number {
   const x = o.x - b.x, z = o.z - b.z, d = Math.sqrt(x * x + z * z);

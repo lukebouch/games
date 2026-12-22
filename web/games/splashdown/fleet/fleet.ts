@@ -8,7 +8,7 @@ import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
 import { opening } from '../canopy.ts';
-import { jumper, type Host, type Part } from '../parts.ts';
+import { AGAINST, jumper, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
@@ -164,8 +164,8 @@ export const fleet = (host: Host): Part => {
     reach(p) {
       const { x, y, z } = p.body, c = seatOf(p) ? null : handy(p)?.at;
       if (!c) return seatOf(p) ? p.body : null;
-      // The nearest side of it, more or less, as some of them are long.
-      const k = besideOf(c, x, z) / (Math.hypot(c.x - x, c.z - z) || 1);
+      // The nearest side of it, more or less, as some of them are long. Right up against it is still a little way off, so that where they look counts.
+      const k = Math.max(AGAINST, besideOf(c, x, z)) / (Math.hypot(c.x - x, c.z - z) || 1);
       return { x: x + (c.x - x) * k, y, z: z + (c.z - z) * k };
     },
     out(p) { drives.out(p); let_go(p); },

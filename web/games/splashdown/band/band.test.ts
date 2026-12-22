@@ -16,6 +16,7 @@ import { Splashdown } from '../match.ts';
 import type { Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
+import { landOf, walks } from '../wildlife/land.ts';
 import type { wildlife } from '../wildlife/wildlife.ts';
 import { MADE, PLAYS, POSES, SET, SITS, bands, turnOf, type One } from './company.ts';
 import { KINDS } from './kinds.ts';
@@ -140,8 +141,8 @@ test('who plays with whom goes by who can hear whom, and those who take the tune
 });
 test('animals come to listen to whoever plays, and don’t mind somebody sitting by', () => {
   const s = setup(2), { herds } = s.m.parts.find((p): p is ReturnType<typeof wildlife> => 'herds' in p)!, cows = herds.all.filter(a => a.k.name === 'cow'), at = cows[0].at, q = s.part.left[0] as { x: number; y: number; z: number };
-  // As if it had been left a little way off from them.
-  const spot = Array.from({ length: 16 }, (_, i) => ({ x: at.x + Math.sin(i * Math.PI / 8) * 26, z: at.z + Math.cos(i * Math.PI / 8) * 26 })).map(p => ({ ...p, y: groundAt(world, p.x, p.z) })).find(p => Math.abs(p.y - at.y) < 2 && fits(world, p.x, p.y + 0.05, p.z) && fits(world, p.x + 2, groundAt(world, p.x + 2, p.z) + 0.05, p.z))!;
+  // As if it had been left a little way off from them, on their side of any water.
+  const spot = Array.from({ length: 16 }, (_, i) => ({ x: at.x + Math.sin(i * Math.PI / 8) * 26, z: at.z + Math.cos(i * Math.PI / 8) * 26 })).map(p => ({ ...p, y: groundAt(world, p.x, p.z) })).find(p => Math.abs(p.y - at.y) < 2 && walks(landOf(world), cows[0].k.needs, at.x, at.z, p.x, p.z) === 1 && fits(world, p.x, p.y + 0.05, p.z) && fits(world, p.x + 2, groundAt(world, p.x + 2, p.z) + 0.05, p.z))!;
   Object.assign(q, spot); for (const id of [1, 2]) s.put(id, spot.x, spot.y + 0.05, spot.z); s.part.put(s.m.find(1)!, s.part.left[0]); const x = spot.x + 2, y = groundAt(world, x, spot.z), z = spot.z;
   s.part.put(s.m.find(2)!, { pose: 0, x, y: y + 0.5, z, yaw: 0, fx: x, fy: y, fz: z, of: 0 });
   const near = () => herds.all.filter(a => Math.hypot(a.at.x - spot.x, a.at.z - spot.z) < 16).length, was = near(); let most = 0; for (let i = 0; i < 50 && most < was + 3; i++) { s.go(1); most = Math.max(most, near()); }

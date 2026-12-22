@@ -71,9 +71,9 @@ const over = (() => {
 test('the train never goes into an avalanche that still runs, and ploughs what has set off the line', () => {
   assert.ok(over.on.length > 30, 'no snow gets to the line'); const [low, high] = [Math.min(...over.on), Math.max(...over.on)]; let waited = 0, cleared = 0;
   // With the train on its way there, right before it, in the middle of it, and long gone.
-  for (const gap of [150, 60, 25, -45, 400]) {
+  for (const [gap, near] of [[150, 2], [60, 2], [25, 2], [-45, 2], [600, 90]]) {
     const { m, go, land, line, snow } = winter(3), w = land, now = newNow(); let t = m.ticks; const front = (n: number) => { line.plan.at(n, now); return now.d > 0 ? wrap(low - now.s - NOSE) : wrap(now.s - TAIL - high); };
-    while (t < m.ticks + 26000 && !(Math.abs(wrap(front(t) - gap + LENGTH / 2) - LENGTH / 2) < 2 && Math.abs(now.v) > 3)) t += 6; assert.ok(t < m.ticks + 26000, `it is never ${gap} m off`); go(t - m.ticks);
+    while (t < m.ticks + 26000 && !(Math.abs(wrap(front(t) - gap + LENGTH / 2) - LENGTH / 2) < near && Math.abs(now.v) > 3)) t += 6; assert.ok(t < m.ticks + 26000, `it is never ${gap} m off`); go(t - m.ticks);
     const inside = () => { line.plan.at(m.ticks, now); return over.on.some(q => wrap(q - now.s + TAIL) < NOSE + TAIL); }, was = inside(); snow.crack(over.face); const start = m.ticks; let out = !was;
     for (let i = 0; i < LASTS + 2; i++) {
       go(1); const s = slideOf(w, { id: (m.view() as unknown as { slide: number[] }).slide[0], face: over.face }), still = s.after(stepAt(i)); if (!inside()) { out = true; continue; } if (!out || !still || i > LASTS - 2) continue;

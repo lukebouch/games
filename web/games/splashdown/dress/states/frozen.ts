@@ -15,7 +15,7 @@ const X = -68.5, Z = -6.6, RX = 12, RZ = 6.3;
 const BAND: P3 = [-72, 10.55, 1.4];
 const inRink = (x: number, z: number, more = 0) => { const u = (x - X) / (RX + more), v = (z - Z) / (RZ + more); return u * u * u * u + v * v * v * v < 1; };
 /** Holes in it: where somebody means to go in, and one under every place on the piers to fish from (parklife/stands.ts). */
-const POOL = [-112, 4] as const, HOLES: readonly Rect[] = [[-114, 2, -110, 6], [-77, -1, -74, 2], [-141, -2, -139, 0], [-66, -23, -64, -21], [-84, -36, -81, -33], [-99, -25, -97, -23], [-43, -5, -40, -2]];
+const POOL = [-112, 4] as const, HOLES: readonly Rect[] = [[-114, 2, -110, 6], [-77, -1, -74, 2], [-141, -2, -139, 0], [-66, -23, -64, -21], [-94, -47, -91, -44], [-99, -25, -97, -23], [-43, -5, -40, -2]];
 const BISON: P3 = [-88, I, -30], COCOA: P3 = [-50.5, I, -5];
 
 /** Rough numbers from 0 to 1 that change slowly from one place to the next, for where the wind has left the snow. */

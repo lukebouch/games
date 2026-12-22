@@ -7,7 +7,7 @@
 //   await t.wait(500)  await t.shot('name')  console.log(await t.rate())
 //   await t.hear('name', 8000)            records what is heard for that many milliseconds, as a .webm. MUSIC and EFFECTS say how loud each is, 0 to 100
 //   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
-// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match.
+// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, and DAY is which of twists/days.ts DAYS it is, an ordinary one if left out.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,6 +32,7 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
   const { Splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
+  (await import(${here('splashdown/rules.ts')})).SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)};
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {
     match = this; tick.call(this);

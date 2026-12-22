@@ -288,7 +288,7 @@ vec3 seaDamp(vec3 col, vec3 p, float flat_) {
   float pool = sin(p.x * .9 + 1.3 * sin(p.z * .7)) * sin(p.z * .8 + 1.7 * sin(p.x * .6)) + .35 * sin(p.x * 2.7 + p.z * 1.9);
   pool = smoothstep(.42, .5, pool * damp) * step(.7, flat_);
   col *= 1. - damp * vec3(.44, .40, .34);
-  return mix(col, seaHorizon * (.55 + .45 * seaDay), damp * max(0., flat_) * low * mix(.16 + .3 * low * low, .7, pool));
+  return mix(col, seaHorizon * vec3(.62, .84, 1.) * (.55 + .45 * seaDay), damp * max(0., flat_) * low * mix(.16 + .3 * low * low, .7, pool));
 }
 `;
 

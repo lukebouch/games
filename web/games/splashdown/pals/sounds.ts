@@ -14,6 +14,8 @@ export const woof = (n: number, high = 1): Sound => k => { const f = between(330
 export const growl: Sound = k => { const f = between(82, 95); call(k, 0, 0.9, f, f * 1.08, 0.24, 1.2, ['bandpass', 420, 1, 520]); };
 /** It would like something, or misses somebody. */
 export const whine: Sound = k => { const f = between(900, 1050); call(k, 0, 0.42, f, f * 1.25, 0.1, 0, ['bandpass', 1500, 1.4, 1900], 'triangle'); call(k, 0.44, 0.34, f * 1.25, f * 0.82, 0.08, 0, ['bandpass', 1700, 1.4, 1200], 'triangle'); };
+/** It knows this one. It doesn't, but it knows there is one. */
+export const howl: Sound = k => { const f = between(380, 440); call(k, 0, 1.5, f, f * 1.5, 0.26, 0.3, ['bandpass', 760, 1.2, 1150]); call(k, 0.35, 1.3, f * 1.5, f * 1.34, 0.14, 0.2, ['bandpass', 1150, 1.4, 700], 'triangle'); };
 /** A wet coat, from one end to the other: ears against a head, and drops everywhere. */
 export const shake: Sound = k => {
   const m = mouth(k, 0, [[0.1, 0.7], [0.5, 1], [0.95, 0]], 'bandpass', 900, 0.5, 1500);

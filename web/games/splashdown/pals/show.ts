@@ -9,6 +9,7 @@ import { SOAKED } from '../../paintball/streams.ts';
 import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { cast, type Post, type World } from '../../paintball/world.ts';
+import { PLAYS } from '../band/company.ts';
 import { CRAFT } from '../fleet/drive.ts';
 import { drawnFleet } from '../fleet/show.ts';
 import { glimpse } from '../guide/glimpse.ts';
@@ -37,7 +38,7 @@ const LATE = 6;
 type One = {
   n: number; look: number; kind: number; pal: Pal; d: Drawn; lead: Lead; act: Act; sign: number; signed: number; by: number; wet: number; about: About; light: Float32Array; lit: number;
   /** Where its scene is, and how much of that is over, eased. */ x: number; y: number; z: number; yaw: number; met: number; done: number; home: { x: number; y: number; z: number; yaw: number }; shine: Float32Array;
-  /** When it next has something to say, how long it says it, and which way its ears are turned. */ chat: number; talks: number; hark: number | null; was: number; gone: number; drops: number; 
+  /** When it next has something to say, how long it says it, and which way its ears are turned. */ chat: number; talks: number; hark: number | null; was: number; gone: number; drops: number; /** Its person is playing something. */ sings: boolean; 
 };
 
 export const showPals: Show = s => {
@@ -52,7 +53,7 @@ export const showPals: Show = s => {
       const look = told.who[i], kind = look & 7, x = told.who[i + 1] / 10, y = told.who[i + 2] / 10, z = told.who[i + 3] / 10, yaw = told.who[i + 4] / 100, home = seatIn(kind, x, y, z, yaw), pal = newPal(KINDS[kind], n);
       put(pal, home.x, home.y, home.z, home.yaw); posts.push(...postsAt(kind, x, y, z, yaw));
       const look_ = { x: 0, y: 0, z: 0 };
-      const o: One = { n, look, kind, pal, d: newDrawn(), lead: newLead(), act: told.acts[n], sign: told.signs[n * 2], signed: told.signs[n * 2 + 1], by: told.with[n], wet: told.wets[n], light: new Float32Array([0.6, 0.6, 0.6, 1]), lit: -1, x, y, z, yaw, met: told.met[n], done: told.met[n], home, shine: new Float32Array([0.6, 0.6, 0.6, 1]), chat: 2 + n * 1.3, talks: 0, hark: null, was: GOING, gone: 0, drops: 0,
+      const o: One = { n, look, kind, pal, d: newDrawn(), lead: newLead(), act: told.acts[n], sign: told.signs[n * 2], signed: told.signs[n * 2 + 1], by: told.with[n], wet: told.wets[n], light: new Float32Array([0.6, 0.6, 0.6, 1]), lit: -1, x, y, z, yaw, met: told.met[n], done: told.met[n], home, shine: new Float32Array([0.6, 0.6, 0.6, 1]), chat: 2 + n * 1.3, talks: 0, hark: null, was: GOING, gone: 0, drops: 0, sings: false,
         about: { t: 0, look: look_, joy: 0, far: false, floor: (fx, fz, fy) => floorAt(world!, fx, fz, fy) } };
       spots.set(o, look_); all.push(o);
     }
@@ -91,6 +92,7 @@ export const showPals: Show = s => {
     }
     o.chat = 7 + Math.random() * 11;
     if (d === SLEEP) return;
+    if (o.sings) { voice(o, kind === DOG ? S.howl : kind === KID ? S.maa : kind === PIGLET ? S.wheee : kind === FOX ? S.yelp : kind === PARROT ? S.says(3) : S.chitter, 0.8, 1); o.chat = 4 + Math.random() * 6; return; }
     if (d === MOPES) { if (kind === DOG || kind === FOX) voice(o, S.whine, 0.7); else calls(o); return; }
     if (kind === DOG) { if (d === BEG || d === LOOK) voice(o, d === BEG ? S.whine : S.woof(1), 0.5); } else if (kind === PIGLET) voice(o, S.oink(1 + Math.floor(Math.random() * 3)), 0.45); else if (kind === KID) voice(o, S.maa, 0.4); else if (kind === RACCOON) voice(o, S.chitter, 0.35); else if (kind === CRAB && pal.place === GROUND) voice(o, S.clack, 0.4);
   }
@@ -141,6 +143,8 @@ export const showPals: Show = s => {
     else if (d === GOING && (time + o.n * 3.1) % 5.5 < 1.5) to(person.x, person.y + 1.4, person.z);
   }
 
+  /** Whether they are at an instrument. */
+  const plays = (id: number) => { const { plays } = v!.band; for (let i = 0; i < plays.length; i += PLAYS) if (plays[i] === id) return true; return false; };
   /** How wet they are, in hundredths. */
   const wetness = (id: number) => { for (let i = 0; i < v!.soaks.length; i += 2) if (v!.soaks[i] === id) return v!.soaks[i + 1]; return 0; };
   function draws(o: One, zoom: number) {
@@ -210,8 +214,8 @@ export const showPals: Show = s => {
           else {
             const ship = what === RIDE ? drawnFleet.all[o.act[2]] : undefined, foe = what === BUTT ? at(o.act[2]) ?? null : null;
             go(w, pal, o.act, o.wet, person || o.by ? lead : null, dt, tick - (mine ? 0 : LATE), movers, ship ? rideIn(ship, CRAFT.indexOf(ship.kind), o.act[3]) : null, foe, near_ < 60 ? fireBy(w, lead) : null, tide);
-            // Everybody dances with whoever has won, and a duck is never happier than when its person is soaked.
-            if ((over || o.kind === DUCK && (wetness(o.by) > 25)) && what === HEEL && pal.doing !== GOING && !pal.leap) { if (pal.doing !== GLADLY) pal.since = 0; pal.doing = GLADLY; pal.since = pal.since % 1.6 + dt; }
+            // Everybody dances with whoever has won, or plays something, and a duck is never happier than when its person is soaked.
+            o.sings = plays(o.by); if ((over || o.sings || o.kind === DUCK && wetness(o.by) > 25) && what === HEEL && pal.doing !== GOING && !pal.leap) { if (pal.doing !== GLADLY) pal.since = 0; pal.doing = GLADLY; pal.since = pal.since % 1.6 + dt; }
           }
           if (!pal.here) { o.was = GOING; continue; }
           if (pal.doing !== o.was) { o.was = pal.doing; if (near_ < 50) begins(o); }

@@ -35,6 +35,7 @@ export const chests = (host: Host, day: Day): Part => {
     if (open[i] || isGilded(c) && !b.key) return false;
     if (isGilded(c)) delete b.key;
     open[i] = 1;
+    host.did(p, 'chest', i);
     const kinds = hoard(isGilded(c), isUnder(world, c), rnd).map(today), to = spotsFor(world, c, kinds.length, { x: b.x, y: b.y, z: b.z });
     hops = [...hops, { at: host.ticks + ticks(EMPTIED), chest: i, things: kinds.map((kind, n) => ({ kind, to: to[n] })) }];
     return true;

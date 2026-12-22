@@ -18,6 +18,8 @@ import type { Jumper } from './jumper.ts';
 import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
+/** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
+export type Deed = 'chest' | 'toy';
 
 // ---- On the server
 /** What the match lets its parts do. */
@@ -38,6 +40,7 @@ export type Host = {
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** They did something, to whichever of its sort `which` says. */ did(p: Player, what: Deed, which: number): void;
   /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
@@ -53,6 +56,7 @@ export type Part = {
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ sight?(): number;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
+  /** What Host.did was told. */ did?(p: Player, what: Deed, which: number): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** What lies about that this part looks after, to be picked up like the rest. `far` is where robots can't get. */ lies?(): Iterable<{ kind: Kind; p: readonly [x: number, y: number, z: number]; far?: true; take(): void }>;
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;

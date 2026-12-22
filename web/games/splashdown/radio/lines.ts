@@ -1,6 +1,7 @@
 // What the ranger on Ranger Radio says. Everything about the island as a whole is told here, dryly, and never anything untrue about how to play.
 import { pick, shuffle } from '../../../kit/math.ts';
 import { PLACES } from '../places.ts';
+import type { Hour } from '../skies/today.ts';
 
 type Rnd = () => number;
 /** The same numbers for everyone in a match, from something they all know of it. */
@@ -11,7 +12,7 @@ const said = (name: string) => name.replace(/^The /, 'the ');
 export const nearest = (x: number, z: number): string => said(PLACES.reduce((a, p) => Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a).name);
 
 /** As the plane sets off, before whatever is different today. */
-export const hello = (rnd: Rnd) => pick(['Ranger Radio, good morning.', 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here. Lovely day for it.', 'Welcome to Splashdown Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
+export const hello = (rnd: Rnd, hour: Hour = 'day') => pick([`Ranger Radio, good ${hour === 'dawn' || hour === 'day' ? 'morning' : 'evening'}.`, 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here, awake and mostly dressed.', 'Welcome to Splashdown Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
 /** The ring is about to close round somewhere else. */
 export const moving = (x: number, z: number, last: boolean, rnd: Rnd) => { const at = nearest(x, z); return last
   ? pick([`Last circle, round ${at}. Everyone be nice.`, `It all ends by ${at}. No pushing.`, `One circle left, by ${at}. Good luck to all of you.`], rnd)
@@ -65,6 +66,16 @@ export const HINTS: readonly string[] = [
   'Orange smoke is a supply drop. Everyone else can see it as well.',
   'Gulls eat fries. If you are out, consider being a gull.',
   'Crouching is quieter than running. The squirrels never learned this.',
+  'When a great wave draws the sea out, there is treasure lying on the bare sand. Be quick.',
+  'Five stone beasts are asleep about the island. The old vault at the Lost Temple listens for them.',
+  'There is often a map in a bottle on the beach. The cross is where you think it is.',
+  'If something looks odd, splat it. You would not believe what some of it does.',
+  'Splat the dish up the radio mast, and it will tell you where everybody is.',
+  'A tent keeps the paint off you for a while. It is also rather cosy.',
+  'Hats are free. Walk up to a stand to take one, and leave yours for somebody else.',
+  'Keep still in a bush and you are a bush. Nobody looks twice at a bush.',
+  'A gilded chest wants a golden key. The keys are about. We counted them out, not in.',
+  'You may stay under the sea for as long as you can hold your breath. Tanks help.',
 ];
 /** What to say when nothing is going on, all match, in an order of its own: a joke or two for each hint. */
 export function chatter(rnd: Rnd): string[] {

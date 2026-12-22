@@ -74,9 +74,9 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
 
   // ---- Who sees what
   const eye = (p: Player) => p.body.y + (p.body.crouch ? 1.1 : 1.65);
-  /** Whether anybody at all would see it there, which nobody does well behind their own back. Robots don't mind where a dog comes from. */
+  /** Whether anybody still in would see it there, which nobody does well behind their own back. Robots don't mind where a dog comes from. */
   const seen = (x: number, y: number, z: number) => h.players.some(p => {
-    if (isRobot(p.id)) return false;
+    if (!p.alive || isRobot(p.id)) return false;
     const { body: b, yaw } = p, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz);
     return d < 4 || d < NOTICED && (d < BACKS || -(Math.sin(yaw) * dx + Math.cos(yaw) * dz) > d * 0.15) && sees(w, b.x, eye(p), b.z, x, y + 0.45, z);
   });
@@ -206,11 +206,11 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     const [what, when] = o.heard;
     sign(o, what && h.ticks - when < ticks(REMEMBERS) ? what : 1 + Math.floor(rnd() * 3)); o.next = span(REPEATS);
   }
-  /** Off it goes, and in a while it is back, with something in its mouth. */
-  function errand(o: One) {
+  /** Off it goes behind their back, and in a while it is back, with something in its mouth. */
+  function errand(o: One, p: Player) {
     const { x, z } = o.pal;
     for (let i = 0; i < 6; i++) {
-      const a = rnd() * 6.283, d = 14 + rnd() * 10, tx = x + Math.sin(a) * d, tz = z + Math.cos(a) * d;
+      const a = p.yaw + (rnd() - 0.5) * 3.6, d = 14 + rnd() * 10, tx = x + Math.sin(a) * d, tz = z + Math.cos(a) * d;
       const to = can(land, FEET, cellAt(land, tx, tz)) ? way(o, x, z, tx, tz, 40) : null;
       if (to) { act(o, WAY, ...to); o.till = h.ticks + ticks(9); o.owes = true; o.gone = h.ticks; return; }
     }
@@ -297,7 +297,7 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     if (k === DOG) { if ((now + o.n) % LOOKS < 2 && pal.place === GROUND && !pal.swims) points(o, p); }
     else if (k === PIGLET) { if (now % 40 < 2) roots(o, p); }
     else if (k === KID) { if (now % 6 < 2) crowded(o, p); }
-    else if (k === RACCOON) { if (!o.brings && lead!.v < 4 && h.left > 40) errand(o); }
+    else if (k === RACCOON) { if (!o.brings && lead!.v < 4 && h.left > 40) errand(o, p); }
   }
 
   return {

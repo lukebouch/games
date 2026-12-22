@@ -123,7 +123,9 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
   const m = bare(new Splashdown({ settings: { ...R.defaults(), fill: 0, twist: NONE, party: people > 1 ? R.SOLO : R.defaults().party }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), 'take'), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < seconds / TICK; i++) { if (m.phase.is('play')) m.phase.left = Math.max(m.phase.left, 9000); for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
-  const body = (id = 1) => m.find(id)!.body as Jumper, host = (m as unknown as { host(): Host }).host(), part: Pals = pals(host, [], undefined, kinds), parts = m.parts as Part[];
+  const body = (id = 1) => m.find(id)!.body as Jumper, host = (m as unknown as { host(): Host }).host(), parts = m.parts as Part[];
+  // There is little room on the green, so it may take a few goes to find some for them all.
+  let part = pals(host, [], undefined, kinds); for (let i = 0; i < 40 && part.all.length < kinds.length && !dealt; i++) part = pals(host, [], undefined, kinds);
   parts.splice(parts.findIndex(p => 'take' in p), 1, part);
   const place = (id: number, x: number, z: number, y = groundAt(world, x + FARM[0], z + FARM[1])) => { const b = body(id); delete b.aboard; delete b.air; Object.assign(b, { x: x + FARM[0], y, z: z + FARM[1], vx: 0, vy: 0, vz: 0, ground: true }); m.find(id)!.shield = 0; };
   go(G.COUNTDOWN + 0.2);

@@ -127,7 +127,7 @@ try {
   await page.goto(`http://localhost:${port}/`); await page.waitForLoadState('networkidle');
   await page.locator('#name').fill('Ada');
   await page.locator('#create').click();
-  await page.locator('#shelf button').filter({ has: page.getByText('Splashdown', { exact: true }) }).click({ timeout: 10_000 });
+  await page.locator('#shelf button').filter({ has: page.getByText('Paintball Royale', { exact: true }) }).click({ timeout: 10_000 });
   await page.locator('#options, [aria-label="Options"], #settings').first().waitFor({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(800);
   await page.locator('#start').click();

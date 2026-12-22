@@ -12,7 +12,7 @@ const said = (name: string) => name.replace(/^The /, 'the ');
 export const nearest = (x: number, z: number): string => said(PLACES.reduce((a, p) => Math.hypot(p.x - x, p.z - z) - p.r < Math.hypot(a.x - x, a.z - z) - a.r ? p : a).name);
 
 /** As the plane sets off, before whatever is different today. */
-export const hello = (rnd: Rnd, hour: Hour = 'day') => pick([`Ranger Radio, good ${hour === 'dawn' || hour === 'day' ? 'morning' : 'evening'}.`, 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here, awake and mostly dressed.', 'Welcome to Splashdown Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
+export const hello = (rnd: Rnd, hour: Hour = 'day') => pick([`Ranger Radio, good ${hour === 'dawn' || hour === 'day' ? 'morning' : 'evening'}.`, 'This is Ranger Radio. Seat belts, please.', 'Ranger Radio here, awake and mostly dressed.', 'Welcome to Paintball Island, says Ranger Radio.', 'Ranger Radio on the air.', 'You are listening to Ranger Radio. There is nothing else to listen to.'], rnd);
 /** The ring is about to close round somewhere else. */
 export const moving = (x: number, z: number, last: boolean, rnd: Rnd) => { const at = nearest(x, z); return last
   ? pick([`Last circle, round ${at}. Everyone be nice.`, `It all ends by ${at}. No pushing.`, `One circle left, by ${at}. Good luck to all of you.`], rnd)

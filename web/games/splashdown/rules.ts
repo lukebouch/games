@@ -7,7 +7,7 @@ import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
-export const NAME = 'Splashdown Island';
+export const NAME = 'Paintball Island';
 /** The island, in place of one of Paintball's maps. */
 export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
@@ -43,7 +43,7 @@ export const LANDED = G.ticks(2), SAVED = G.ticks(0.6);
 export const HURRY = 8;
 
 export const INFO: GameInfo = {
-  id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
+  id: 'splashdown', name: 'Paintball Royale', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
   about: 'Fly over a big island of national parks, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };

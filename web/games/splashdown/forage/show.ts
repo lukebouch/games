@@ -27,7 +27,7 @@ import './style.css';
 /** How far off what comes off people is bothered with, in metres, and off the plants themselves. */
 const SEEN = 70, STIRS = 17;
 /** What spores look like. */
-const SPORES = '#b79a5e';
+const SPORES = '#a37a3a';
 /** Seconds after a bite that it starts to work, and how many before its end that there is word of it. */
 const BITE = 0.5, WARN = 2.5;
 /** Seconds each piece of the bees is, and ticks between two honks. */
@@ -42,12 +42,13 @@ const BITES: Record<Id, readonly [crisp: number, c: string]> = { pepper: [0.8, '
 
 /** Someone with something at work in them, as drawn here. `ate` is the tick they began, `gone` how far they have come since the last step, and `due` is when the next of whatever comes off them is. */
 type Eater = Worn & { ate: number; plant: number; began: number; warned: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; placed: boolean; ground: boolean; gone: number; foot: 1 | -1; due: number; again: number; hum: number; hics: number; from: Outfit | null; wears: Outfit | null };
-const GLOWS: [number, number, number, number] = [0.8, 0.8, 0.8, 0], LIT: Light = [0.8, 0.8, 0.8, 0];
+/** What someone who glows is lit by, the light of lamps in red, green and blue and that of the day, and how far it goes towards that. */
+const GLOWS: [number, number, number, number] = [0, 0, 0, 0], GREENISH = [0.42, 0.95, 0.8, 0.45] as const, LIT: Light = [0.8, 0.8, 0.8, 0];
 
 export const showForage: Show = s => {
   const { field, myId, tell, say, burst } = s, bed = new Bed(field), bits = new Bits(), people = new Map<number, Eater>(), gone = new Set<number>();
   let v: View | null = null, sown: number[] | null = null, plants: Grown[] = [], food: Grown[] = [], balls: Grown[] = [], near: Grown[] = [], from: World | null = null;
-  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, trod = false, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
+  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, trod = false, ateAt = -Infinity, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
   let puffs: { prop: Prop; popped: boolean; sneeze: number }[] = [], lit: { w: World | null; light: Light } | null = null;
   const wind: [number, number] = [2, 0.7], later: { at: number; go(): void }[] = [], glare = new Float32Array(4);
   /** Over the picture and under everything that is written on it: the dark made light, and the edges of their sight. */
@@ -68,7 +69,7 @@ export const showForage: Show = s => {
     const [crisp, c] = BITES[plantOf(plant).id as Id];
     // Where they are isn't known until they are next drawn.
     later.push({ at: time + 0.02, go() { heard(q, S.crunch(crisp), 0.9); if (q.placed) burst([q.x, q.y + 1.5, q.z], [0, 0.6, 0], c, 9, 0.5, false); } }, { at: q.began, go() { if (people.get(id) === q) { heard(q, STARTS[k], 1); poof(q, 14); } } });
-    if (id === myId) say(plant === NAMELESS ? ODD.find(o => o[0] === k)![1] : plantOf(plant).line, plant === NAMELESS);
+    if (id === myId) { ateAt = time; say(plant === NAMELESS ? ODD.find(o => o[0] === k)![1] : plantOf(plant).line, plant === NAMELESS); }
   }
   function over(q: Eater) {
     const p = v!.players.find(p => p.id === q.id);
@@ -171,7 +172,7 @@ export const showForage: Show = s => {
     eyes.classList.toggle('out', !first); if (q) eyes.classList.toggle('jolt', q.jolt > 0.5 && !still());
     // The darker it is where they are, the more there is to be made of it.
     let to = 1;
-    if (on > 0 && a!.k === GLOW) { const c = field.cam.position, [sky, sun] = world()?.heavens?.light ?? NOON; field.light(c.x, c.y, c.z, glare); const l = (glare[0] * sky + glare[1] * sun + glare[2] * 2) / ((NOON[0] + NOON[1]) / 2); to = 1.06 + 1.5 * on * Math.max(0, 1 - l) ** 1.4; }
+    if (on > 0 && a!.k === GLOW) { const c = field.cam.position, h = world()?.heavens; field.light(c.x, c.y, c.z, glare); const l = glare[3] * (h?.moon ? 0.35 : h ? Math.min(1, (h.light[0] + h.light[1] / 2) / 3.8) : 1) + glare[1] * 0.6; to = 1.05 + 2.3 * on * Math.max(0, 1 - l) ** 1.4; }
     const k = bright + (to - bright) * (1 - Math.exp(-dt * 4));
     if (Math.abs(k - bright) > 0.004 || to === 1 && bright !== 1) { bright = Math.abs(k - to) < 0.01 ? to : k; air.style.backdropFilter = bright > 1.01 ? `brightness(${bright.toFixed(2)}) saturate(.85)` : ''; air.style.visibility = bright > 1.01 ? 'visible' : 'hidden'; }
   }
@@ -274,7 +275,7 @@ export const showForage: Show = s => {
       if (!q || !o || q.on <= 0) return null;
       if (q.from !== o) { q.from = o; q.wears = altered(o, q); }
       // They are lit from inside, whatever the light they stand in.
-      if (q.k === GLOW) { const l = field.things.light; for (let i = 0; i < 4; i++) GLOWS[i] = l[i] + ((i < 3 ? 0.72 : 0) - l[i]) * q.on; field.things.light = GLOWS; }
+      if (q.k === GLOW) { const l = field.things.light; for (let i = 0; i < 4; i++) GLOWS[i] = l[i] + (GREENISH[i] - l[i]) * q.on; field.things.light = GLOWS; }
       day = field.things.light;
       return q.wears;
     },
@@ -284,11 +285,11 @@ export const showForage: Show = s => {
       const g = reached(), name = !g ? 'it' : g.kind === NAMELESS ? 'the berry' : `the ${plantOf(g.kind).name}`;
       return `${forDevice({ keys: 'Press E', pad: 'Press RB', touch: 'Tap Eat' })} to eat ${name}`;
     },
-    gadget: () => (s.me()?.ripe ? 'Eat' : null),
+    // For a moment after it as well, or whoever is slow to let go of RB, which otherwise fires, would.
+    gadget: () => (s.me()?.ripe || time - ateAt < 0.7 ? 'Eat' : null),
     meters(): Meter[] { const a = s.me()?.ate; return a ? [{ label: EFFECTS[a.k].label, n: Math.ceil(a.t / a.of * 50) / 50, c: a.k === RAINBOW && !still() ? hue(time * 2) : EFFECTS[a.k].c, low: a.t * TICK < WARN + 0.5 }] : []; },
     blocks: (ox, oy, oz, dx, dy, dz) => met(balls, gone, ox, oy, oz, dx, dy, dz)?.f ?? null,
     soft: at => balls.some(g => Math.abs(g.x - at[0]) < 0.6 && Math.abs(g.y + 0.3 - at[1]) < 0.6 && Math.abs(g.z - at[2]) < 0.6),
     veils: (...way) => puffs.some(p => tick >= p.prop.at && clouds(p.prop, tick, ...way)),
   };
 };
-const NOON = [1.95, 3.7] as const;

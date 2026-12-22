@@ -8,6 +8,8 @@ import { PLANTS, type Haunt, type Id } from './plants.ts';
 
 /** The most boxes and shadows there are at once, how far off plants are drawn, in metres, how near all there is of one is, and how near its shadow. */
 const MOST = 7000, SHADES = 90, SEEN = 95, CLOSE = 24, SHADED = 40;
+/** How much larger one is drawn from further off than that, for a sharp eye to have something to find. */
+const LARGER = 1.22;
 /** Metres further off before one that is drawn in full is drawn plainly again, or not at all, so that nobody on the line between has it flicker. */
 const SLACK = 3;
 /** How far each gives in the wind, 1 being grass. Below nothing it is the sea that moves it. */
@@ -80,7 +82,7 @@ export class Bed {
       const { g, id } = s;
       if (!s.light) { s.light = new Float32Array(4); this.field.light(g.x + Math.sin(g.yaw) * 0.3, g.y + (id === 'honey' ? 1.5 : 0.5), g.z + Math.cos(g.yaw) * 0.3, s.light); }
       day = s.light; shine(false); this.base = g.y; this.give = GIVES[id] ?? 0;
-      plant(boxes.rig.reset().move(g.x, g.y, g.z).ry(g.yaw), g.kind, { n: g.n, state: s.state, far: s.as === 1, when, white: white && !UNDER.includes(PLANTS[g.kind].haunt), shine });
+      plant(boxes.rig.reset().move(g.x, g.y, g.z).ry(g.yaw).scale(s.as === 1 && id !== 'honey' ? LARGER : 1), g.kind, { n: g.n, state: s.state, far: s.as === 1, when, white: white && !UNDER.includes(PLANTS[g.kind].haunt), shine });
       const wide = SHADOW[id];
       if (wide && Math.hypot(g.x - eye.x, g.z - eye.z) < SHADED) { const k = wide * (s.state === RIPE ? 1 : 0.75); shades.rig.reset().move(g.x, g.y + 0.015, g.z).box(k, 0.004, k, '#000'); }
     }

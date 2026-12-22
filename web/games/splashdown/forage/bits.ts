@@ -22,7 +22,7 @@ const STAYS = [16, 9, 7, 3.2, 1.5] as const, FADES = [5, 3, 3, 0.9, 1.1] as cons
 type Mark = { kind: number; x: number; y: number; z: number; yaw: number; n: number; at: number };
 
 const MOST = 230, MARKS = 190;
-type Field = { things: { light: ArrayLike<number>; rig: Rig }; inView(x: number, y: number, z: number, r: number): boolean };
+type Field = { cam: { position: { x: number; y: number; z: number } }; things: { light: ArrayLike<number>; rig: Rig }; inView(x: number, y: number, z: number, r: number): boolean };
 const LIT = [0.75, 0.75, 0.75, 0] as const;
 
 export class Bits {
@@ -40,7 +40,7 @@ export class Bits {
   }
   /** Moves and draws them all, lit as the day is unless they shine. `wind` is how fast it goes along x and z, in metres a second. */
   draw(field: Field, dt: number, day: ArrayLike<number>, wind: readonly [number, number]) {
-    const { things } = field, r = things.rig;
+    const { things } = field, r = things.rig, eye = field.cam.position;
     for (const m of this.marks) {
       if (m.at >= STAYS[m.kind]) continue;
       m.at += dt;
@@ -54,7 +54,8 @@ export class Bits {
       const e = Math.min(1, dt * k.drag), blown = k.shape === 'seed' || k === SORTS.steam || k === SORTS.whiff ? 1 : 0;
       b.vx += (wind[0] * blown - b.vx) * e; b.vz += (wind[1] * blown - b.vz) * e; b.vy += k.shape ? (-k.pull - b.vy) * e : -k.pull * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      const u = b.at / k.life, s = k.s * b.s * (1 + (k.grow - 1) * u) * Math.min(1, (1 - u) * 4);
+      // What goes right by an eye would fill it.
+      const u = b.at / k.life, by = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), s = k.s * b.s * (1 + (k.grow - 1) * u) * Math.min(1, (1 - u) * 4, Math.max(0, (by - 0.35) / 1.5));
       if (s < 0.004 || !field.inView(b.x, b.y, b.z, 0.4)) continue;
       things.light = k.lit ? LIT : day;
       const c = k.c[k.turns ? Math.min(k.c.length - 1, Math.floor(u * k.c.length)) : b.n % k.c.length];

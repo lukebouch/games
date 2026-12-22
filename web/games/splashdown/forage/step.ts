@@ -104,7 +104,13 @@ export function fed(w: World, b: Jumper, k: K.Control, go: (k: K.Control) => boo
     n = b.ground ? n + 1 : 0;
     // On a stair or a kerb they wait until they are up it.
     if (b.ground && n > TOUCH && len > 0.3 && !held && b.vx * b.vx + b.vz * b.vz > 8) { b.vy = BOUND; b.ground = false; up = true; n = 0; }
-  } else if (a.k === HOP) { if (b.ground && !held && !b.wade) { b.vy = G.JUMP * HOPS[n % HOPS.length]; b.ground = false; n++; } }
+  } else if (a.k === HOP) {
+    if (b.ground && !held && !b.wade) {
+      b.vy = G.JUMP * HOPS[n % HOPS.length]; b.ground = false; n++;
+      // There is no time to stop between two, so those who mean to are helped to.
+      if (len < 0.1) { b.vx *= 0.3; b.vz *= 0.3; }
+    }
+  }
   else if (a.k === FROG) {
     if (leapt && len > 0.2) { b.vy = LEAP; b.vx = dx / len * FAR; b.vz = dz / len * FAR; up = true; n++; }
   } else if (a.k === STUCK) {

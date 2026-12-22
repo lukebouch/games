@@ -56,7 +56,7 @@ export function grown(l: Land, forage: readonly number[]): Grown[] {
 }
 
 // ---- The land, looked over once
-type Survey = { /** Every metre each haunt would do for, and every one that can be got to. */ at: Record<Haunt, Int32Array>; seen: Uint8Array; trunks: readonly (readonly [x: number, z: number, side: number])[] };
+type Survey = { /** Every metre each haunt would do for, every one that can be got to, and every one with something flat on it. */ at: Record<Haunt, Int32Array>; seen: Uint8Array; laid: Uint8Array; trunks: readonly (readonly [x: number, z: number, side: number])[] };
 const known = new WeakMap<Land, Survey>();
 /** Whether a metre of ground would do for one that likes such a place. */
 function suits(w: World, l: Land, h: Haunt, c: number): boolean {
@@ -99,6 +99,19 @@ function reached(w: World, l: Land): Uint8Array {
   }
   return seen;
 }
+/** Where something lies flat on the ground that can be walked over, as rails and their sleepers, mats and painted lines do. */
+function covered(w: World, l: Land): Uint8Array {
+  const laid = new Uint8Array(l.y.length);
+  for (const b of w.boxes) {
+    if (Math.max(b.x1 - b.x0, b.z1 - b.z0) < 1 || b.y1 - b.y0 > 0.6) continue;
+    const c = cellAt(l, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+    if (c < 0 || b.y0 > l.y[c] + 0.15 || b.y1 < l.y[c] || b.y1 > l.y[c] + 0.35) continue;
+    // One that is turned is taken to be as wide as it is long.
+    const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, r = b.ry ? Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 : 0, wx = Math.max(r, (b.x1 - b.x0) / 2) + 0.4, wz = Math.max(r, (b.z1 - b.z0) / 2) + 0.4;
+    for (let k = Math.floor(z - wz); k <= z + wz; k++) for (let i = Math.floor(x - wx); i <= x + wx; i++) { const c = cellAt(l, i + 0.5, k + 0.5); if (c >= 0) laid[c] = 1; }
+  }
+  return laid;
+}
 /** The bark of something with room for a comb on it, out of all that is as thick and as brown as a trunk and has something over it. */
 function trunks(w: World, l: Land, seen: Uint8Array): Survey['trunks'] {
   const all: [number, number, number][] = [];
@@ -119,14 +132,14 @@ function survey(w: World): Survey {
   const l = landOf(w);
   let s = known.get(l);
   if (s) return s;
-  const seen = reached(w, l), at = {} as Record<Haunt, Int32Array>;
+  const seen = reached(w, l), laid = covered(w, l), at = {} as Record<Haunt, Int32Array>;
   for (const h of new Set(PLANTS.map(p => p.haunt))) {
     if (h === 'trunk') { at[h] = new Int32Array(); continue; }
     const all: number[] = [];
-    for (let k = 14; k < l.d - 14; k++) for (let i = 14; i < l.w - 14; i++) { const c = k * l.w + i; if ((h === 'nowhere' || l.of[c] !== OTHER || h === 'cave' || h === 'seabed' || h === 'pond') && seen[c] && suits(w, l, h, c)) all.push(c); }
+    for (let k = 14; k < l.d - 14; k++) for (let i = 14; i < l.w - 14; i++) { const c = k * l.w + i; if ((h === 'nowhere' || l.of[c] !== OTHER || h === 'cave' || h === 'seabed' || h === 'pond') && seen[c] && !laid[c] && suits(w, l, h, c)) all.push(c); }
     at[h] = Int32Array.from(all);
   }
-  known.set(l, s = { at, seen, trunks: trunks(w, l, seen) });
+  known.set(l, s = { at, seen, laid, trunks: trunks(w, l, seen) });
   return s;
 }
 
@@ -167,7 +180,7 @@ export function sow(w: World, season: Season, rnd: () => number, taken: readonly
           let has = 0; up = 0;
           for (let k = 0; k < SLOTS && has < many; k++) {
             const q = spotOf(l, kind, x, z, side, k), c = cellAt(l, q.x, q.z);
-            if (c < 0 || !suits(w, l, p.haunt, c) || !clear(q.x, q.z) || overlaps(w, q.x - 0.12, q.y + 0.05, q.z - 0.12, q.x + 0.12, q.y + 0.6, q.z + 0.12)) continue;
+            if (c < 0 || s.laid[c] || !suits(w, l, p.haunt, c) || !clear(q.x, q.z) || overlaps(w, q.x - 0.12, q.y + 0.05, q.z - 0.12, q.x + 0.12, q.y + 0.6, q.z + 0.12)) continue;
             up |= 1 << k; has++;
           }
           if (has < p.many[0]) continue;

@@ -112,18 +112,18 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
 }
 
 // ---- What heads are made of
-/** Eyes at the corners of a face `w` wide, seen from in front and from the side, that blink, and look sorry. `white` is what is round them. */
-export function eyes(r: Rig, m: Moves, q: Look, w: number, y: number, z: number, k: number, c = INK, white: string | null = null) {
+/** Eyes at the corners of a face `w` wide, seen from in front and from the side, that blink, and look sorry. */
+export function eyes(r: Rig, m: Moves, q: Look, w: number, y: number, z: number, k: number, c = INK) {
   if (q.far > 1) return;
   const shut = m.shut > 0.5 || nowAndThen(q as unknown as Pose, 3.9, 0.14) > 0;
   for (const s of SIDES) {
     const x = s * (w / 2 - k * 0.42);
     if (shut) { r.box(k * 1.08, k * 0.22, k * 0.96, INK, x, y - k * 0.1, z); continue; }
-    if (white) r.box(k * 1.02, k * 1.5, k * 0.9, white, x - s * k * 0.1, y, z + k * 0.02);
     r.box(k * 1.06, k * 1.16, k * 0.98, c, x, y, z);
     if (q.far) continue;
-    if (c !== INK) r.box(k * 0.6, k * 0.72, k * 1.06, INK, x - s * k * 0.05, y, z);
-    r.box(k * 0.36, k * 0.36, k * 1.12, GLINT, x - s * k * 0.12, y + k * 0.26, z);
+    // The middle of it, and the light in it, go round the corner of its face with the rest.
+    if (c !== INK) r.box(k * 0.74, k * 0.8, k * 0.76, INK, x + s * k * 0.2, y - k * 0.04, z - k * 0.16);
+    r.box(k * 0.42, k * 0.38, k * 0.48, GLINT, x + s * k * 0.39, y + k * 0.24, z - k * 0.34);
     if (m.sad > 0.2) r.push().move(x, y + k * 0.62, z).rz(-s * 0.5 * m.sad).box(k * 1.5, k * 0.4 * m.sad, k * 1.1, INK).pop();
   }
 }

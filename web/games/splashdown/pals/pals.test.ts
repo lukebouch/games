@@ -25,7 +25,7 @@ type Box = World['boxes'][number];
 const green = (boxes: readonly Partial<Box>[] = [], up: (x: number, z: number) => number = () => 4) => {
   const w = island(), h = w.terrain.h.slice(), cap = [...w.terrain.cap], on = (x: number, z: number, r: number) => Math.abs(x - FARM[0]) < r && Math.abs(z - FARM[1]) < r;
   for (let i = 0; i < h.length; i++) { const x = i % w.w - w.w / 2 + 0.5, z = Math.floor(i / w.w) - w.d / 2 + 0.5; if (on(x, z, 50)) { h[i] = up(x - FARM[0], z - FARM[1]); cap[i] = '#8fcb57'; } }
-  return indexWorld({ ...w, terrain: { ...w.terrain, h, cap }, marks: [], water: w.water.filter(q => q.deep), boxes: [...w.boxes.filter(b => !on((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 54)), ...boxes.map(b => ({ ...w.boxes[0], ...b, x0: b.x0! + FARM[0], x1: b.x1! + FARM[0], z0: b.z0! + FARM[1], z1: b.z1! + FARM[1] }))] });
+  return indexWorld({ ...w, terrain: { ...w.terrain, h, cap }, marks: [], water: w.water.filter(q => q.deep), boxes: [...w.boxes.filter(b => !on((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 54)), ...boxes.map(b => ({ c: '#a5845c', y0: b.y0!, y1: b.y1!, x0: b.x0! + FARM[0], x1: b.x1! + FARM[0], z0: b.z0! + FARM[1], z1: b.z1! + FARM[1] }))] });
 };
 const flat = green();
 
@@ -43,7 +43,7 @@ test('each kind keeps up with somebody who runs, close by but never on top of th
   for (const [i, k] of KINDS.entries()) {
     let far = 0, on = 0, n = 0;
     along(flat, i, 14, t => ({ x: Math.sin(t * 0.5) * 12, z: -t * 2.6 + 18 }), (p, me, t) => {
-      if (p.place === SHOULDER) return;
+      if (p.kind.shoulder) return;
       if (t > 3) { far = Math.max(far, off(p, me)); n++; if (off(p, me) < 0.45) on++; }
       if (!p.leap) assert.ok(Math.abs(p.y - 4) < 1e-6, `${k.name} at ${p.y}`);
     });
@@ -122,7 +122,7 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
   let r = 77;
   const m = bare(new Splashdown({ settings: { ...R.defaults(), fill: 0, twist: NONE, party: people > 1 ? R.SOLO : R.defaults().party }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), 'take'), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
-  const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < seconds / TICK; i++) { m.phase.left = Math.max(m.phase.left, 9000); for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
+  const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < seconds / TICK; i++) { if (m.phase.is('play')) m.phase.left = Math.max(m.phase.left, 9000); for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper, host = (m as unknown as { host(): Host }).host(), part: Pals = pals(host, [], undefined, kinds), parts = m.parts as Part[];
   parts.splice(parts.findIndex(p => 'take' in p), 1, part);
   const place = (id: number, x: number, z: number, y = groundAt(world, x + FARM[0], z + FARM[1])) => { const b = body(id); delete b.aboard; delete b.air; Object.assign(b, { x: x + FARM[0], y, z: z + FARM[1], vx: 0, vy: 0, vz: 0, ground: true }); m.find(id)!.shield = 0; };

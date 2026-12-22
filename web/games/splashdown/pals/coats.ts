@@ -32,7 +32,7 @@ function dogOf(d: Dog): Build {
       if (d.blaze) r.box(0.075, 0.19, 0.03, d.blaze, 0, 0.09, -0.16).box(0.07, 0.03, 0.15, d.blaze, 0, 0.07, -0.23);
       if (d.white) for (const s of SIDES) r.box(0.1, 0.12, 0.02, d.white, s * 0.082, 0.05, -0.164);
       if (d.beard) r.box(0.17, 0.09, 0.1, d.beard, 0, -0.06, -0.26).box(0.12, 0.07, 0.06, d.beard, 0, -0.1, -0.24);
-      eyes(r, m, q, 0.27, 0.095, -0.13, 0.062, d.eye);
+      eyes(r, m, q, 0.27, 0.095, -0.149, 0.062, d.eye);
       // Brows that go up when it wants something.
       if (!q.far) for (const s of SIDES) r.push().move(s * 0.078, 0.158 + 0.014 * tick(q, 5.3, 1.2, s) + m.cock * s * 0.03, -0.167).rz(-s * (0.12 + 0.35 * m.sad)).box(0.07, 0.024, 0.02, d.brow ?? d.face).pop();
       mouth(r, m, q, 0.15, 0.16, -0.045, -0.15, d.face);
@@ -92,7 +92,7 @@ const foxOf = (f: Fox): Build => ({
     // Tufts on its cheeks.
     for (const s of SIDES) { r.push().move(s * 0.115, -0.015, -0.05).rz(s * 0.35).box(0.06, 0.12, 0.13, f.under).pop(); if (!q.far) r.box(0.05, 0.05, 0.02, f.under, s * 0.07, 0.01, -0.142); }
     if (f.mark && !q.far) r.box(0.035, 0.09, 0.02, f.mark, 0, 0.09, -0.142).box(0.03, 0.03, 0.02, f.mark, -0.05, 0.105, -0.142).box(0.03, 0.03, 0.02, f.mark, 0.05, 0.105, -0.142);
-    eyes(r, m, q, 0.24, 0.066, -0.115, 0.048, f.eye ?? '#5a3315'); mouth(r, m, q, 0.09, 0.13, -0.045, -0.15, f.under);
+    eyes(r, m, q, 0.24, 0.066, -0.124, 0.05, f.eye ?? '#d98a2b'); mouth(r, m, q, 0.09, 0.13, -0.045, -0.15, f.under);
     const k = f.big ?? 1; for (const s of SIDES) pricked(r, m, q, s, 0.078 + (k - 1) * 0.02, 0.12, -0.01, 0.1 * k, 0.17 * k, 0.045, f.c, f.inner ?? CREAM, f.ear, 0.14 + (k - 1) * 0.35);
   },
   tail(r, m, q) {
@@ -124,7 +124,7 @@ const coonOf = (k: Coon): Build => ({
     if (k.panda) { r.box(0.13, 0.085, 0.1, k.pale, 0, 0.005, -0.19); for (const s of SIDES) r.box(0.1, 0.09, 0.03, k.pale, s * 0.09, 0.12, -0.14).box(0.07, 0.09, 0.14, k.pale, s * 0.125, 0, -0.08).box(0.03, 0.1, 0.02, k.dark, s * 0.075, 0.0, -0.156); }
     else { r.box(0.296, 0.085, 0.15, k.dark, 0, 0.065, -0.09).box(0.25, 0.045, 0.02, k.pale, 0, 0.13, -0.152).box(0.05, 0.12, 0.022, k.dark, 0, 0.1, -0.154).box(0.13, 0.085, 0.12, k.pale, 0, 0, -0.2); for (const s of SIDES) if (!q.far) r.box(0.075, 0.08, 0.06, k.pale, s * 0.115, -0.015, -0.13); }
     r.box(0.06, 0.045, 0.035, INK, 0, 0.035, -0.265);
-    eyes(r, m, q, 0.29, 0.07, -0.125, 0.052, INK, k.panda ? null : '#cfccd6'); mouth(r, m, q, 0.12, 0.1, -0.04, -0.14, k.pale);
+    eyes(r, m, q, 0.29, 0.07, -0.15, 0.054, k.panda ? INK : '#f4efe2'); mouth(r, m, q, 0.12, 0.1, -0.04, -0.14, k.pale);
     for (const s of SIDES) pricked(r, m, q, s, 0.108, 0.14, -0.02, 0.1, 0.1, 0.045, k.panda ? k.pale : k.c, k.panda ? k.dark : k.pale, k.panda ? null : k.pale, 0.28);
   },
   tail(r, m, q) {
@@ -152,7 +152,7 @@ const pigOf = (k: Pig): Build => ({
     const sniffs = Math.sin(q.t * 13 + q.n) * 0.006 * (m.down + 0.4);
     r.box(0.15, 0.115, 0.09, k.snout, 0, 0.005 + sniffs, -0.2).box(0.165, 0.125, 0.03, k.pink, 0, 0.005 + sniffs, -0.245);
     if (!q.far) for (const s of SIDES) r.box(0.03, 0.05, 0.02, '#b0566a', s * 0.036, 0.008 + sniffs, -0.256).box(0.06, 0.05, 0.02, ROSE, s * 0.1, -0.03, -0.166);
-    eyes(r, m, q, 0.27, 0.075, -0.145, 0.05); mouth(r, m, q, 0.13, 0.09, -0.055, -0.15, k.pink);
+    eyes(r, m, q, 0.27, 0.08, -0.156, 0.054); mouth(r, m, q, 0.13, 0.09, -0.055, -0.15, k.pink);
     for (const s of SIDES) { r.push().move(s * 0.095, 0.135, -0.03).rz(-s * (0.35 + m.flap * 0.4 + 0.3 * tick(q, 2.9 + s * 0.6, 0.3, s))).up(0.115, 0.09, 0.045, k.ear ?? k.c).move(0, 0.09, -0.005).rx(-0.95 - m.flap * 0.5 + 0.55 * Math.max(0, m.prick)).up(0.095, 0.085, 0.04, k.ear ?? k.c); if (!q.far) r.up(0.06, 0.07, 0.01, k.snout, 0, 0, 0.022); r.pop(); }
   },
   tail(r, m, q) { if (q.far > 1) return; r.rz(m.beat * 0.0 + wags(m, 0.5)); const c = k.rump ?? k.c; r.box(0.035, 0.035, 0.07, c, 0, 0, 0.02).box(0.035, 0.075, 0.035, c, 0.02, 0.03, 0.055).box(0.065, 0.035, 0.035, c, -0.005, 0.062, 0.07).box(0.035, 0.05, 0.035, c, -0.03, 0.04, 0.085).box(0.04, 0.03, 0.04, k.snout, -0.012, 0.02, 0.1); },
@@ -186,7 +186,7 @@ const kidOf = (k: Kid): Build => ({
     if (q.far > 1) return;
     r.box(0.13, 0.06, 0.05, k.under, 0, -0.01, -0.21).box(0.06, 0.03, 0.02, '#e79a98', 0, 0.02, -0.235); if (k.blaze) r.box(0.06, 0.1, 0.19, k.blaze, 0, 0.07, -0.115);
     // Eyes with their middles on their sides.
-    eyes(r, m, q, 0.18, 0.06, -0.085, 0.048, '#f2c14a'); mouth(r, m, q, 0.11, 0.1, -0.04, -0.13, k.under);
+    eyes(r, m, q, 0.18, 0.06, -0.108, 0.05, '#f2c14a'); mouth(r, m, q, 0.11, 0.1, -0.04, -0.13, k.under);
     if (!q.far) r.box(0.04, 0.05, 0.035, k.under, 0, -0.08, -0.19);
     for (const s of SIDES) {
       r.push().move(s * 0.055, 0.105, -0.01).rz(-s * 0.16).rx(0.35).up(0.042, 0.06, 0.042, k.horn ?? '#8f8578').up(0.03, 0.045, 0.03, k.horn ?? '#6f665c', 0, 0.06, 0).pop();

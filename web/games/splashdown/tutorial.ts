@@ -124,6 +124,28 @@ const ring = pic(6, 2.6, (k, s, t) => {
   wall(k, s, 0, 0, r, -Math.PI / 2, Math.PI / 2);
   if (late) { const q = s.at(x, 4.6, z); k.say('!', q.x, q.y, { size: 9, color: PINK }); }
 });
+/** The great wave comes in and goes over the beach, and someone gets up the hill ahead of it. */
+const wave = pic(7, 3.1, (k, s, t) => {
+  // How far in it is, along z, how high it stands, and how far up the beach the water is after it has broken.
+  const u = ramp(t, 0, 4), z = lerp(-60, -5, u), tall = lerp(2.6, 6.4, u) * (1 - ramp(t, 3.8, 4.8)), up = ramp(t, 3.7, 4.9) * (1 - ramp(t, 5.6, 7)), shore = lerp(-7.5, 3.4, up), run = ramp(t, 1, 3.6);
+  s.look(-8.5, 4.4, 12.5, 0.9, 2.1, -4, 47);
+  s.layer = 0; s.flat(-200, -260, 200, z, 0, '#2f8fcb'); s.paint();
+  s.layer = 0; s.flat(-80, Math.max(z, -16), 80, 40, -0.02, SAND); s.paint();
+  // The sea draws back before it.
+  s.layer = 0; s.flat(-200, z, 200, Math.max(shore - 4 * ramp(t, 1, 3) * (1 - up), z), 0, SEA); s.paint();
+  if (tall > 0.1) for (let i = -9; i < 9; i++) {
+    const h = tall * (0.9 + 0.1 * Math.sin(i * 1.7 + t * 2)), x = i * 7 + 3.5;
+    s.rig.reset().move(x, 0, z).up(7, h, 3.4, i & 1 ? '#2b86c4' : '#3195d2').up(7, h * 0.72, 3, '#56bde2', 0, 0, 1.6).up(7, 0.5 + 0.4 * u, 1.5, '#fffaf0', 0, h - 0.2, 0.9 + u).up(7, 0.35 + 0.3 * u, 1.3, '#fffaf0', 0, 0, 3 + u);
+  }
+  s.paint();
+  if (up > 0.05) { for (let i = -20; i < 20; i++) s.rig.reset().up(3, 0.16, 0.8, '#fffaf0', i * 3, 0, shore + 0.5 * Math.sin(i * 2.1 + t * 2)); s.paint(); }
+  // A hill by the beach, with somewhere to stand on it.
+  for (const [i, [w, y]] of ([[11, 0], [8.4, 1], [6, 2]] as const).entries()) { s.layer = i + 1; s.rig.reset().up(w, 1, w * 0.86, GRASS[i & 1], 5.4, y, -1); s.paint(); }
+  tree(s, 3.6, 3, -3, 0.8); s.paint();
+  const x = lerp(-3.4, 4.2, run), y = x < -0.1 ? 0 : x < 1.2 ? 1 : x < 2.4 ? 2 : 3, going = run > 0 && run < 1;
+  man(s, x, y, 0.9, going ? -Math.PI / 2 : 0.6, { c: RED, team: -1, stride: t * 10, pace: going ? 1 : 0 }); s.paint();
+  if (t > 0.3 && t < 1.9) { const q = s.at(-3.2, 3.1, 0.9); k.say('!', q.x, q.y, { size: 9, color: PINK }); }
+});
 /** One hit and the last of the others is out, and there is dancing as the plane goes over. */
 const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   const hit = t > 1, up = (i: number) => t > 1.6 ? Math.abs(Math.sin((t + i * 0.23) * 6)) * 0.55 : 0;
@@ -150,6 +172,7 @@ export function tutorial(s: Settings): Tutorial {
     { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
     { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
+    { title: 'Mind the great wave', text: 'Once in most matches a **great wave** comes in from the sea. Ranger Radio says which shore it is headed for, and you can see it from far off. Get **off the beach and up somewhere high**, or it carries you away. As the sea draws back before it, there is **treasure on the bare sand**.', picture: wave },
     solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
       : { title: 'Be the last side in', text: 'You have **one life**, and one hit puts you out. Your side wins if anyone on it is still in at the end.', picture: SIDE },
   ];

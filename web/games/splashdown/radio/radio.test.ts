@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PLACES } from '../places.ts';
+import { DAYS as SKIES } from '../skies/days.ts';
 import { DAYS } from '../twists/days.ts';
+import { pick } from '../../../kit/math.ts';
 import { Air, lasts } from './air.ts';
 import { CHAT, HINTS, LEFT, chatter, firstOut, hello, moving, nearest, rampage, rolls } from './lines.ts';
 
 test('every line is short enough to read as you run, and names only places there are', () => {
   const all = [...CHAT, ...HINTS, ...Object.values(LEFT).flat()];
-  for (let s = 0; s < 60; s++) { const r = rolls(s * 991); for (const p of PLACES) all.push(moving(p.x, p.z, s % 2 === 0, r)); all.push(firstOut('Marmalade', r), rampage('Marmalade', 7, r)); for (const d of DAYS) all.push(`${hello(r)} Today: ${d.name}. ${d.about}.`); }
+  for (let s = 0; s < 60; s++) { const r = rolls(s * 991); for (const p of PLACES) all.push(moving(p.x, p.z, s % 2 === 0, r)); all.push(firstOut('Marmalade', r), rampage('Marmalade', 7, r)); for (const d of DAYS) { const y = pick(SKIES, r); all.push(`${hello(r, y.hour)} ${y.says} Today: ${d.name}. ${d.about}.`); } }
   const names = PLACES.map(p => p.name.replace(/^The /, ''));
   for (const l of all) {
-    assert.ok(l.length < 190 && !/undefined|NaN|—| {2}|\.\.|\?\./.test(l) && /[.?]$/.test(l), l);
+    assert.ok(l.length < 240 && !/undefined|NaN|—| {2}|\.\.|\?\./.test(l) && /[.?]$/.test(l), l);
     for (const [, two] of l.matchAll(/(?:near|round|at|by|Lost|Red|Fern|Maple|Mirror) ((?:[A-Z][a-z]+ ){1,2}[A-Z][a-z]+)/g)) assert.ok(names.some(n => two.includes(n) || n.includes(two)) || /Marmalade/.test(two), two);
   }
   for (const l of [...CHAT, ...HINTS]) assert.ok(l.length < 100, l);

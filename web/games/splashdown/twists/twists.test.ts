@@ -71,8 +71,8 @@ test('the parade’s balloons clear everything under them, and one hit often eno
   assert.equal(meets(at(), at().x + 20, at().y, at().z + 20, 0, -40, 0), null);
   for (let i = 0; i < TOUGH; i++) { assert.equal(m.view().prizes!.length, 0); for (const p of parts) p.hit?.(by, [at().x, at().y, at().z] as K.Vec); }
   assert.deepEqual(m.view().balloons, BALLOONS.map((_, i) => i === 2 ? 0 : TOUGH));
-  // Only what lands under it, as the animals and the shows leave things elsewhere on the island meanwhile.
-  const o = at(), by = () => m.dropped.filter(d => Math.hypot(d.p[0] - o.x, d.p[2] - o.z) < 15).length, lying = by(); m.phase.left = 20_000; go(FLOAT * TICK + 0.1); assert.equal(by(), lying + 4);
+  // Only by where it comes down, as the animals and the shows leave things elsewhere on the island meanwhile.
+  const [x, , z] = m.view().prizes![0].p, near = () => m.dropped.filter(d => Math.hypot(d.p[0] - x, d.p[2] - z) < 6).length, lying = near(); m.phase.left = 20_000; go(FLOAT * TICK + 0.1); assert.equal(near(), lying + 4);
 });
 
 test('whoever has most splats is wanted, and leaves gold where they go out', () => {

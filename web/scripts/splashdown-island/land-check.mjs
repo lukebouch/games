@@ -13,7 +13,7 @@ const level = read('island.json'), { places, stops, roads } = read('places.json'
 console.log('faults', faults(level));
 const before = used(), t2 = performance.now(), n = buildNav(w, 0.5), t3 = performance.now(), len = n.x.length;
 console.log({ build: Math.round(t1 - t0), nav: Math.round(t3 - t2), navMB: Math.round((used() - before) / 1e6), nodes: len, edges: n.to.length, boxes: w.boxes.length, solid: w.boxes.filter(b => !b.deco).length, water: w.water.length });
-const at = p => nodeAt(n, p.x + 0.3, groundAt(w, p.x + 0.3, p.z + 0.3), p.z + 0.3), start = at(places.find(p => p.name === 'Boardwalk Park')), brinks = shores(w, n), rides = w.marks.filter(m => m.to).map(m => footing(n, { x: m.to[0], y: m.to[1], z: m.to[2] })).filter(i => i >= 0), to = flood(n, [start, ...brinks, ...rides]), from = flood(n, [start, ...brinks], { back: true });
+const at = p => nodeAt(n, p.x + 0.3, p.y ?? groundAt(w, p.x + 0.3, p.z + 0.3), p.z + 0.3), start = at(places.find(p => p.name === 'Boardwalk Park')), brinks = shores(w, n), rides = w.marks.filter(m => m.to).map(m => footing(n, { x: m.to[0], y: m.to[1], z: m.to[2] })).filter(i => i >= 0), to = flood(n, [start, ...brinks, ...rides]), from = flood(n, [start, ...brinks], { back: true });
 // On foot alone, which is how robots go about.
 const walked = flood(n, [start]), home = flood(n, [start], { back: true });
 for (const p of [...places.filter(p => !p.sea), ...stops, ...w.scattered.map((s, i) => ({ ...s, name: `spawn ${i}` }))]) { const i = at(p); if (i < 0 || !walked[i] || !home[i]) console.log('CUT OFF', p.name, p.x, p.z, i < 0 ? 'nowhere to stand' : !walked[i] ? 'no way in' : 'no way out'); }

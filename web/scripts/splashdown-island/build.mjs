@@ -1,6 +1,6 @@
 // node scripts/splashdown-island/build.mjs
-// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, and then its tests. Run it after changing the island, or any piece that stands on it.
-// About half a minute. With `draft` after it, it stops before the game's own files are written.
+// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, where there are things to do in the park, and then its tests. Run it after changing the island, or any piece that stands on it.
+// About three quarters of a minute. With `draft` after it, it stops before the game's own files are written.
 import { spawn } from 'node:child_process';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,7 @@ try {
     for (let i = 0; i < secrets.length; i += 5) lines.push(`  ${secrets.slice(i, i + 5).map(s => `{ n: ${s.n}, name: '${s.name.replaceAll("'", '’')}' }`).join(', ')},\n`);
     writeFileSync(log, `${text.slice(0, text.indexOf('= [') + 3)}\n${lines.join('')}];\n`);
     // They read the island in the game, so they have to come after, and drops keep off the show grounds.
-    await run('grounds.ts'); await run('clearings.ts');
+    await run('grounds.ts'); await run('clearings.ts'); await run('park.ts');
     await run('games/splashdown/island.test.ts', '--test');
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; }

@@ -157,8 +157,8 @@ export const reachOf = (g: Gun) => g === RPG ? ROCKET_REACH : GUNS[g].speed * GU
 export const GRENADE = 5, SENTRY = 6, THERMAL = 7;
 export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
-/** The hotbar slot an item is in, which is its number key. */
-export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
+/** The hotbar slot an item is in, which is its number key. The first `guns` slots are for guns. */
+export const slotOf = (i: Item, guns = 1) => i < GRENADE ? 1 : i - GRENADE + guns + 1;
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
 export const POINTS = { splat: 10, assist: 5, held: 1, cap: 60 } as const;

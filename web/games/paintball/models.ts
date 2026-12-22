@@ -1,7 +1,7 @@
 // The fighters, what they carry and the flags, out of boxes.
 import { BLUE, GRENADE, GUNS, RED, SENTRY, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
 import { HELD, gunModel, STEEL } from './guns.ts';
-import { C } from './look.ts';
+import { C, GOLD } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow, skin, pants, shoe, lens } = C;
@@ -297,7 +297,7 @@ export function fighter(r: Rig, p: Pose) {
   r.pop();
 }
 
-export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; ammo: number; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
+export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
 export const handFov = (tall: boolean) => tall ? 74 : 62;
 
 function holdGun(r: Rig, h: Hold) {
@@ -335,7 +335,7 @@ export function hands(r: Rig, h: Hold) {
   const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  gunModel(r, gun, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
+  gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

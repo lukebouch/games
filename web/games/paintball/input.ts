@@ -41,6 +41,10 @@ export class Input {
   gun: Gun = RIFLE;
   /** How many of each item there are. Guns never run out. */
   stock = [1, 1, 1, 1, 1, 0, 0, 0];
+  /** The guns they carry, by slot, in a game where they may carry several, and how many slots there are for them. Any of them can be drawn at any time. */
+  bag: readonly Gun[] | null = null; slots = 1;
+  /** When the wheel last changed guns, as a trackpad's scrolling comes in a stream. */
+  private rolled = 0;
   /** With the RPG in hand, the map is up to choose where its rocket comes down, and moving the mouse, the right stick or a finger moves that spot rather than the view. */
   targeting = false;
   /** How far the spot has been moved since last asked, in screen pixels, right and down. */
@@ -113,7 +117,7 @@ export class Input {
     document.addEventListener('wheel', e => {
       if (!this.locked && !(this.mousing && e.target === canvas)) return;
       e.preventDefault();
-      if (!this.active || !this.night) return;
+      if (!this.active || !this.night && !this.bag) return;
       // Sideways counts as down and up, right as down, so it works with Shift held, which turns a Mac's wheel sideways.
       const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), dy = side ? e.deltaX : e.deltaY;
       const mouse = this.wheels.mouse(side ? { deltaX: 0, deltaY: dy, deltaMode: e.deltaMode, timeStamp: e.timeStamp, wheelDeltaY: (e as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX } : e);
@@ -122,6 +126,8 @@ export class Input {
       const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
+      // Where several guns are carried it goes through them instead.
+      if (this.bag) { if (e.timeStamp - this.rolled > (mouse ? 40 : 250)) { this.rolled = e.timeStamp; this.swap(dy > 0 ? 1 : -1, this.bag); } return; }
       this.dial += steps;
     }, { passive: false, signal });
     addEventListener('keydown', e => {
@@ -228,8 +234,9 @@ export class Input {
     if (this.active && this.tapped.has('map')) this.set({ map: !this.prefs.map });
     if (this.tapped.has('swap')) this.swap();
     // The first slot is the gun, and pressing it again is the next gun while there is a choice.
-    if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
-    for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i)}`)) this.pick(i);
+    if (this.bag) { for (let i = 0; i < this.slots; i++) if (this.tapped.has(`slot${i + 1}`) && i < this.bag.length) this.pick(this.bag[i]); }
+    else if (this.tapped.has('slot1')) this.pick(this.changing && isGun(this.item) ? (this.item + 1) % GUNS.length as Gun : this.gun);
+    for (const i of [GRENADE, SENTRY, THERMAL] as const) if (this.tapped.has(`slot${slotOf(i, this.slots)}`)) this.pick(i);
     let sight = this.sighting || this.sighted;
     this.sighted = false;
     this.tapped.clear(); this.clicked = false;
@@ -303,12 +310,20 @@ export class Input {
   get night() { return this.stock[THERMAL] > 0; }
   set night(on: boolean) { this.stock[THERMAL] = +on; }
   /** Selects something, if they have it. The sights come down. */
-  pick(i: Item) { if (isGun(i) && !this.changing) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
-  /** The next thing they have. */
-  private swap() { let i = this.item; do i = (i + 1) % ITEMS.length as Item; while (!this.has(i)); this.pick(i); }
-  private has(i: Item) { return isGun(i) ? this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
+  pick(i: Item) { if (isGun(i) && !this.changing && !this.bag?.includes(i)) i = this.gun; if (!this.has(i)) return; if (this.item !== i) this.zoomed = false; this.item = i; if (isGun(i)) this.gun = i; }
+  /** The next thing they have, or of `among`, or the one before. */
+  private swap(by: 1 | -1 = 1, among: readonly Item[] = this.bag ? [...this.bag, GRENADE, SENTRY, THERMAL] : ITEMS.map((_, i) => i as Item)) {
+    const l = among.filter(i => this.has(i)), at = l.indexOf(this.item);
+    if (l.length) this.pick(at < 0 ? this.gun : l[(at + by + l.length) % l.length]);
+  }
+  private has(i: Item) { return isGun(i) ? this.bag ? this.bag.includes(i) : this.changing || i === this.gun : !this.only && this.stock[i] > 0; }
   /** The gun they have, whatever they chose. */
   own(g: Gun) { if (isGun(this.item) && this.item !== g) { this.item = g; this.zoomed = false; } this.gun = g; }
+  /** The guns they carry, with `on` the one in hand. The one they chose stays chosen while they have it. */
+  carryGuns(bag: readonly Gun[], on: Gun, slots: number) {
+    this.bag = bag; this.slots = slots;
+    if (!bag.includes(this.gun)) this.own(on);
+  }
   /** What they carry now. Back to the gun when the last of something is gone. */
   carry(grenades: number, sentries: number) { this.stock[GRENADE] = grenades; this.stock[SENTRY] = sentries; if (!this.stock[this.item]) this.pick(this.gun); }
   lower() { this.zoomed = this.sighting = this.sighted = this.zoom = false; }

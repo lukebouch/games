@@ -53,7 +53,7 @@ test('anyone can walk from each place to every other', () => {
 });
 
 test('all loot lies on a dry floor with room to stand, and can be walked to and away from', () => {
-  assert.ok(LOOT.length >= 140 && LOOT.length <= 200, `${LOOT.length} spots`);
+  assert.ok(LOOT.length >= 240 && LOOT.length <= 320, `${LOOT.length} spots`);
   for (const l of LOOT) {
     const [x, y, z] = l, q = nodeAt(nav, x, y, z, 0.75);
     assert.ok(fits(world, x, y + 0.01, z), `no room at ${at(l)}`);

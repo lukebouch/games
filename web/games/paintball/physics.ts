@@ -6,11 +6,29 @@ import { TICK } from '../../shared/protocol.ts';
 import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
+export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
-export type Weapon = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number] };
+export type Weapon = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number];
+  /** Balls left to refill it from. Without it they never run out, as in Paintball itself. */ spare?: number;
+  /** Made of gold: it holds more and refills faster. */ gold?: true;
+  /** Every gun they carry, where they may carry several, this one among them as it was when it was last drawn. Never changed in place, as browsers keep what they were sent. */ bag?: readonly Held[] };
+/** A gun being carried, whether or not it is in hand. */
+export type Held = { gun: G.Gun; ammo: number; spare: number; cool: number; hopper: number; refill: number; gold?: true };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
 export const newWeapon = (gun: G.Gun = G.RIFLE): Weapon => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.GUNS[gun].hopper, refill: G.GUNS[gun].reload });
+/** Ticks before a gun just drawn can be fired. */
+export const DRAW = G.ticks(0.3);
+/** The one in hand, as it is now. */
+export const inHand = (m: Weapon): Held => ({ gun: m.gun, ammo: m.ammo, spare: m.spare ?? 0, cool: m.cool, hopper: m.hopper, refill: m.refill, ...(m.gold ? { gold: true as const } : {}) });
+/** All they carry as it is now, in the order of its slots. */
+export const bagOf = (m: Weapon): readonly Held[] => m.bag?.map(h => h.gun === m.gun ? inHand(m) : h) ?? [];
+/** Puts one of the guns in `bag` in hand. A reload under way is given up. */
+export function draw(m: Weapon, bag: readonly Held[], gun: G.Gun) {
+  const h = bag.find(h => h.gun === gun)!;
+  m.bag = bag; m.gun = h.gun; m.ammo = h.ammo; m.spare = h.spare; m.hopper = h.hopper; m.refill = h.refill;
+  m.reload = 0; m.cool = Math.max(DRAW, h.cool); m.loose = G.LOOSE.still;
+  if (h.gold) m.gold = true; else delete m.gold;
+}
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -100,7 +118,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   if (!wings || held || b.wade) delete b.glide;
   else if (twice) b.glide = true;
   const flying = !!b.glide;
-  const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * (gun === null ? G.BARE_PACE : G.GUNS[gun].pace), wx = dx * speed, wz = dz * speed;
+  const speed = (b.crouch ? held ? G.CROUCH : G.TUCK : G.RUN) * (b.wade ? G.WADE : 1) * (b.pace ?? (gun === null ? G.BARE_PACE : G.GUNS[gun].pace)), wx = dx * speed, wz = dz * speed;
   if (!flying && (held || len)) {
     const a = (held ? G.GROUND_ACCEL : G.AIR_ACCEL) * TICK, ex = wx - b.vx, ez = wz - b.vz, e = Math.sqrt(ex * ex + ez * ez);
     if (e <= a) { b.vx = wx; b.vz = wz; } else { b.vx += ex / e * a; b.vz += ez / e * a; }
@@ -226,11 +244,15 @@ export function trigger(m: Weapon, k: K.Control, b: Body): boolean {
   if (m.cool > 0) m.cool--;
   const item = K.itemOf(k);
   const g = G.GUNS[m.gun];
-  if (m.reload > 0 && --m.reload === 0) m.ammo = m.hopper;
-  if (!m.reload && !m.down && m.ammo < m.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = m.refill;
+  if (m.reload > 0 && --m.reload === 0) {
+    const n = Math.min(m.hopper - m.ammo, m.spare ?? Infinity);
+    m.ammo += n;
+    if (m.spare !== undefined) m.spare -= n;
+  }
+  if (!m.reload && !m.down && m.spare !== 0 && m.ammo < m.hopper && (m.ammo === 0 || k.b & K.RELOAD)) m.reload = m.refill;
   if (!(k.b & K.FIRE) || !isGun(item) || m.down || m.cool || m.reload || !m.ammo) return false;
   m.cool = g.fire;
-  if (--m.ammo === 0) m.reload = m.refill;
+  if (--m.ammo === 0 && m.spare !== 0) m.reload = m.refill;
   return true;
 }
 

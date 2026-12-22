@@ -1,6 +1,7 @@
 // What is written over the field. What moves or changes every frame is plain elements; the rest only draws when it has changed.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
+import type { Held } from './physics.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
@@ -26,10 +27,10 @@ type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; 
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
-type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
+type Slot = { /** Or null for room for a gun. */ item: G.Item | null; key: number; name: string; n: number | null; on: boolean; /** What a gun holds and has to spare, where paint runs out, and whether it is made of gold. */ paint?: string; gold?: boolean };
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
-type Bar = { slots: Slot[]; light: boolean | null; rank: Rank | null };
+type Bar = { worn: string[]; slots: Slot[]; light: boolean | null; rank: Rank | null };
 const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));
 const NADE = 'M4 0h4v1H6v1h1v1h1v1h1v4H8v1H7v1H3V9H2V8H1V4h1V3h1V2h1z', TURRET = 'M0 2h5V1h4v4H7v1l3 4H8L6 7l-2 3H2l3-4V4H0z';
 /** The stretch from their rank to the next: a small mark for each grenade on the way, and the next rank and its sentry at the end. */
@@ -54,6 +55,8 @@ export type State = {
   /** Where that is from the middle, in pixels, or null if it can't be seen. */
   aim: { x: number; y: number } | null;
   gun: G.Gun; item: G.Item; scoped: boolean;
+  /** Where they may carry several guns: what they carry, how many they may, balls left to refill the one in hand from, and what else they have on. */
+  bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[];
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
   /** Looking through the binoculars. */
@@ -201,7 +204,8 @@ export class Hud {
     this.status = this.part<string>('pb-status', s => s);
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.on ? [' splatted ', h(Who, l.on)] : ' splatted themselves')));
     this.bar = this.part<Bar>('pb-bar', m => [
-      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
+      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none ' : ''}${s.gold ? 'gold' : ''}`, onPointerDown: () => { if (s.item !== null) use(s.item); } }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null, s.paint && h('small', null, s.paint))),
+      m.worn.length > 0 && h('p', { key: 'worn', class: 'worn' }, m.worn.map(w => h('span', { key: w }, w))),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
@@ -295,7 +299,7 @@ export class Hud {
     this.root.classList.toggle('cam', s.cam);
     const me = v.players.find(p => p.id === s.myId);
     if (mine) {
-      const ak = `${s.gun}|${s.ammo}|${s.reload}|${s.hopper}|${colorOf(me)}`;
+      const ak = `${s.gun}|${s.ammo}|${s.spare}|${s.reload}|${s.hopper}|${colorOf(me)}`;
       if (ak !== this.lastAmmoKey) {
         this.lastAmmoKey = ak;
         css(this.ammo, '--c', colorOf(me));
@@ -303,12 +307,13 @@ export class Hud {
         const k = Math.min(s.hopper, this.cells.length);
         const n = s.reload > 0 ? Math.floor((1 - s.reload / s.refill) * k) : Math.ceil(s.ammo / s.hopper * k);
         this.cells.forEach((e, i) => { show(e, i < k); const on = i < n; if ((e.className === 'e') === on) e.className = on ? '' : 'e'; });
-        text(this.count, s.reload > 0 ? '…' : String(s.ammo));
+        text(this.count, `${s.reload > 0 ? '…' : s.ammo}${s.spare === undefined ? '' : ` / ${s.spare}`}`);
         this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -320,7 +325,12 @@ export class Hud {
     this.status.show((s.status ?? this.line(s, me)) || null);
     this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || i === s.gun), light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
+      const b = s.bag![i];
+      return b ? { item: b.gun, key: i + 1, name: G.GUNS[b.gun].name, n: null, on: b.gun === s.item, paint: `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
+    });
+    const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
+    this.bar.show(mine ? { slots: [...(bag ?? []), ...rest], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

@@ -6,18 +6,17 @@ import { forDevice } from '../../kit/input/device.ts';
 import { mmss } from '../../kit/format.ts';
 import { clamp, lerp, angle as turn } from '../../kit/math.ts';
 import { ALIVE } from '../paintball/protocol.ts';
-import type { Weapon } from '../paintball/physics.ts';
-import { PISTOL } from '../paintball/rules.ts';
+import { bagOf, type Weapon } from '../paintball/physics.ts';
 import { colorOf } from '../paintball/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, type Jumper } from './drop.ts';
 import { BEYOND, PACE, planeAt, headingOf, secondsOf, standAt } from './flight.ts';
-import { GUN_OF, KINDS, NAMES, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT, PLACES } from './places.ts';
-import { AIR, type Chute, type View } from './protocol.ts';
-import { REACH } from './rules.ts';
+import { AIR, type Chute, type Own, type View } from './protocol.ts';
+import { RADAR, REACH } from './rules.ts';
 
 /** How far off finds are drawn, in metres, and the most at once. */
 const SEEN = 75, MOST = 28;
@@ -30,13 +29,23 @@ const CLOSE = { up: 0.5, back: 4.5 }, WIDE = { up: 2.6, back: 10.5 };
 /** Someone in the air as drawn: eased from one view to the next. */
 type Flyer = Shape & { seen: number };
 
-export const ride: Extra['open'] = ({ field, me, myId, world, tell }) => {
+/** What each find does for whoever has just picked it up, where its name doesn't say. */
+const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds twice as much and reloads twice as fast` : ({
+  paint: 'Paint tin: more for every gun you carry', smock: 'Paint smock: it takes one hit for you',
+  wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
+  boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
+} as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
+const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar'];
+
+export const ride: Extra['open'] = ({ field, me, myId, world, tell, say }) => {
   let v: View | null = null, t = 0, time = 0;
   const flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
   let hum = 0, blow = 0, openedAt = 0;
   /** How far round your canopy has taken you. */
   let round = 0;
+  /** How many finds they had when last told. */
+  let got: number | null = null;
   const mine = () => me() as (Jumper & Weapon) | null;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
   function ease(id: number, a: Shape, k: number) {
@@ -67,7 +76,19 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell }) => {
     for (const d of v!.dropped) f(d.kind, ...d.p);
   };
   return {
-    view(next) { v = next as View; for (const p of v.players) colours.set(p.id, colorOf(p)); },
+    view(next, o) {
+      v = next as View;
+      for (const p of v.players) colours.set(p.id, colorOf(p));
+      const last = (o as Own).got, n = last?.n ?? 0;
+      if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
+      got = n;
+    },
+    worn() {
+      const m = mine();
+      return !m ? [] : [v?.smocks.includes(myId) && 'Smock', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar'].filter(s => typeof s === 'string');
+    },
+    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR; },
+    wings(id) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); },
     frame(dt, tick, part) {
       if (!v) return;
       time += dt;
@@ -139,11 +160,13 @@ export const ride: Extra['open'] = ({ field, me, myId, world, tell }) => {
         return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W dives · S brakes', pad: 'Left stick steers · Up dives · Down brakes', touch: 'Drag on the left to steer · Up dives · Down brakes' }) : null;
       }
       let here: string | null = null;
+      const bag = bagOf(m);
       each((kind, x, y, z) => {
         const gun = GUN_OF[kind];
-        if (Math.abs(x - m.x) < REACH && Math.abs(z - m.z) < REACH && Math.abs(y - m.y) < 1.3 && gun !== undefined && gun !== m.gun && m.gun !== PISTOL) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap for the ${NAMES[kind]}`;
+        if (Math.abs(x - m.x) < REACH && Math.abs(z - m.z) < REACH && Math.abs(y - m.y) < 1.3 && gun !== undefined && bag.length >= SLOTS && !bag.some(h => h.gun === gun)) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[kindOf(m)]} for the ${NAMES[kind]}`;
       });
-      return here;
+      if (here || inAll(m)) return here;
+      return bag.some(inAll) ? forDevice({ keys: 'Out of paint: press Q for another gun', pad: 'Out of paint: press LB for another gun', touch: 'Out of paint: tap another gun' }) : 'Out of paint: find a paint tin or another gun';
     },
     status() {
       if (!v) return '';

@@ -1,9 +1,10 @@
 // The plane everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
-import { GUN_OF, type Kind } from './gear.ts';
+import { GUN_OF, isGold, type Kind } from './gear.ts';
 import { HOLD_L, HOLD_W } from './flight.ts';
-import { C } from '../paintball/look.ts';
+import { C, GOLD } from '../paintball/look.ts';
 import { STEEL, gunModel } from '../paintball/guns.ts';
 import { grenade, sentry } from '../paintball/models.ts';
+import { MACHINE, PISTOL, RIFLE, RPG, SNIPER, type Gun } from '../paintball/rules.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
@@ -77,9 +78,9 @@ export function plane(r: Rig, t: number, go: boolean) {
 // ---- What lies about
 
 /** What marks each kind of loot from afar, on its pad and in its paint. */
-export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2' };
+export const TINTS: Record<Kind, string> = { rifle: BLUE, sniper: PURPLE, machine: ORANGE, rpg: '#e8303a', pistol: '#8e97aa', goldRifle: GOLD, goldSniper: GOLD, goldMachine: GOLD, goldPistol: GOLD, paint: '#4fbf4a', grenades: TEAL, smock: yellow, sentry: '#ff5fa2', wings: '#f4ecd6', boots: '#a8502e', radar: '#20283a' };
 /** How big each floats, so a rocket launcher doesn't dwarf a rifle, and how far back its middle is. */
-const FLOAT: Partial<Record<Kind, readonly [k: number, z: number]>> = { rifle: [1.25, 0.1], sniper: [1.05, 0.36], machine: [1.2, 0.19], rpg: [1.2, 0.2] };
+const FLOAT: Record<Gun, readonly [k: number, z: number]> = { [RIFLE]: [1.25, 0.1], [SNIPER]: [1.05, 0.36], [MACHINE]: [1.2, 0.19], [RPG]: [1.2, 0.2], [PISTOL]: [1.6, 0.15] };
 
 /** The front of the smock from the middle of its neck, looking along -z, `d` thick. */
 function apron(r: Rig, d: number) {
@@ -94,6 +95,37 @@ export function find(r: Rig, kind: Kind, t: number) {
   for (let i = 0; i < 4; i++) r.push().ry(i * Q).up(1.3, 0.1, 0.54, cream, 0, 0, 0).up(1.06, 0.22, 0.44, c, 0, 0, 0).pop();
   floating(r, kind, t);
 }
+/** A tin of paint with a dripping lip and its handle up. */
+function tin(r: Rig) {
+  for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.5, 0.58, 0.5, STEEL, 0, 0, 0).up(0.505, 0.26, 0.505, cream, 0, 0.14, 0).up(0.56, 0.06, 0.56, '#8e97aa', 0, 0.55, 0).up(0.46, 0.04, 0.46, TINTS.paint, 0, 0.59, 0).pop();
+  r.box(0.2, 0.18, 0.02, RED, -0.05, 0.27, -0.27).box(0.12, 0.12, 0.02, BLUE, 0.1, 0.32, -0.275).box(0.1, 0.09, 0.02, yellow, 0.06, 0.2, -0.275);
+  r.box(0.1, 0.3, 0.03, TINTS.paint, 0.14, 0.48, -0.29).box(0.08, 0.17, 0.03, TINTS.paint, -0.16, 0.53, -0.29);
+  r.limb(-0.29, 0.52, 0, -0.17, 0.86, 0, 0.035, ink).limb(0.29, 0.52, 0, 0.17, 0.86, 0, 0.035, ink).box(0.36, 0.06, 0.06, HIDE, 0, 0.86, 0);
+}
+/** A pair of folded wings with their straps. */
+function pack(r: Rig) {
+  r.box(0.24, 0.42, 0.14, HIDE).box(0.26, 0.06, 0.16, yellow, 0, 0.1, 0).box(0.26, 0.06, 0.16, yellow, 0, -0.12, 0);
+  for (const s of [-1, 1]) {
+    r.push().move(s * 0.13, 0.16, 0).rz(s * 0.32);
+    [[0.2, 0.72, cream], [0.18, 0.58, RED], [0.17, 0.44, cream], [0.15, 0.3, BLUE]].forEach(([w, h, c], i) => { r.box(w as number, h as number, 0.05, c as string, s * (0.09 + i * 0.14), 0.12 - (h as number) / 2, i * 0.012); });
+    r.box(0.62, 0.07, 0.08, SHADE, s * 0.3, 0.13, 0).pop();
+  }
+}
+/** A boot on a coiled spring. */
+function boot(r: Rig) {
+  for (let i = 0; i < 3; i++) r.push().move(0, 0.04 + i * 0.09, 0).ry(i * 0.5).box(0.25, 0.045, 0.25, i & 1 ? '#8e97aa' : STEEL).pop();
+  r.up(0.27, 0.07, 0.5, ink, 0, 0.27, -0.06).up(0.24, 0.17, 0.46, TINTS.boots, 0, 0.34, -0.06).up(0.24, 0.34, 0.25, TINTS.boots, 0, 0.45, 0.045).up(0.28, 0.09, 0.29, cream, 0, 0.75, 0.045);
+  for (const y of [0.5, 0.6]) r.box(0.18, 0.03, 0.02, yellow, 0, y, -0.09);
+}
+/** A box with a round green screen and a dish that turns. */
+function radar(r: Rig, t: number) {
+  r.up(0.5, 0.46, 0.2, TEAL, 0, 0, 0).up(0.54, 0.07, 0.24, ink, 0, 0, 0).up(0.54, 0.07, 0.24, ink, 0, 0.41, 0);
+  for (const s of [-1, 1]) {
+    r.push().ry(s > 0 ? 0 : Math.PI).box(0.3, 0.24, 0.02, '#10351f', -0.05, 0.24, -0.105).box(0.24, 0.3, 0.02, '#10351f', -0.05, 0.24, -0.104);
+    r.push().move(-0.05, 0.24, -0.12).rz(-t * 2.4).box(0.02, 0.13, 0.01, '#7dff8a', 0, 0.065, 0).pop().box(0.045, 0.045, 0.012, '#7dff8a', 0.02, 0.3, -0.12).box(0.06, 0.06, 0.03, RED, 0.18, 0.31, -0.11).box(0.06, 0.06, 0.03, yellow, 0.18, 0.19, -0.11).pop();
+  }
+  r.up(0.05, 0.2, 0.05, STEEL, 0, 0.48, 0).push().move(0, 0.74, 0).ry(t * 1.6).rx(0.35).box(0.42, 0.26, 0.05, cream).box(0.5, 0.14, 0.045, cream).box(0.05, 0.05, 0.16, RED, 0, 0, -0.09).pop();
+}
 /** What floats over the pad, and its marker. */
 export function floating(r: Rig, kind: Kind, t: number) {
   const c = TINTS[kind], gun = GUN_OF[kind], bob = Math.sin(t * 2) * 0.05;
@@ -101,13 +133,19 @@ export function floating(r: Rig, kind: Kind, t: number) {
   r.push().move(0, 2 - bob * 1.6, 0).ry(-t).box(0.3, 0.1, 0.3, c).box(0.17, 0.32, 0.17, c, 0, -0.05, 0).pop();
   r.push().move(0, 0.95 + bob, 0).ry(t * 0.8);
   if (gun !== undefined) {
-    const [k, z] = FLOAT[kind]!;
+    const [k, z] = FLOAT[gun];
+    // Glints turn about a golden one.
+    if (isGold(kind)) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = 0.05 + 0.05 * Math.max(0, Math.sin(t * 5 + i * 1.7)); r.box(s, s, s, '#fff3b8', Math.cos(a) * 0.55, 0.28 * Math.sin(t * 1.7 + i * 2), Math.sin(a) * 0.55); }
     r.rx(0.12).scale(k).move(0, 0, z); gunModel(r, gun, c);
   } else if (kind === 'grenades') {
     for (const s of [-1, 1]) { r.push().move(s * 0.27, -0.08 + s * 0.08, 0).rz(-s * 0.22).scale(1.75); grenade(r, c); r.pop(); }
   } else if (kind === 'sentry') {
     r.move(0, -0.5, 0).scale(0.95); sentry(r, c, 0, 0, 0);
-  } else {
+  } else if (kind === 'paint') tin(r.move(0, -0.3, 0).rz(0.12));
+  else if (kind === 'wings') pack(r);
+  else if (kind === 'boots') { for (const s of [-1, 1]) { r.push().move(s * 0.24, -0.35 + s * 0.05, 0); boot(r); r.pop(); } }
+  else if (kind === 'radar') radar(r.move(0, -0.25, 0), t);
+  else {
     // Hung on a peg like washing.
     r.move(0, 0.42, 0).box(0.08, 0.16, 0.08, STEEL, 0, 0.12, 0).box(0.66, 0.07, 0.07, HIDE, 0, 0.04, 0);
     r.scale(1.15); apron(r, 0.12);

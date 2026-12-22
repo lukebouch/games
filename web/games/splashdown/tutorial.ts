@@ -8,7 +8,7 @@ import { STANDS } from './flight.ts';
 import { canopy, hung, type Shape } from './chute.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
 import { SOLO, type Settings } from './rules.ts';
-import type { Kind } from './gear.ts';
+import { SLOTS, gunWith, type Kind } from './gear.ts';
 
 const W = 1000, H = 562.5, [RED, BLUE] = G.TEAM_COLORS, PINK = '#ff3d7f', SEA = '#3aa3dc', SAND = '#ecd9a0', GRASS = ['#78bd4e', '#83c957'];
 const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
@@ -77,21 +77,27 @@ const lying = (k: Kit, s: Sketch, x: number, z: number, kind: Kind, t: number) =
   }
   floating(s.rig.reset().move(x, 0, z), kind, t); s.paint();
 };
-/** A rifle and a smock are picked up on the way, then the rifle is swapped for a sniper. */
-const loot = pic(6, 1.15, (k, s, t) => {
-  const p = along(t, [0, -5.4, 1.4], [1.7, -1.7, 0.2], [2, -1.7, 0.2], [3.4, 1.4, 0.2], [3.7, 1.4, 0.2], [4.9, 4.2, 0.2]), got = { rifle: t > 1.7, smock: t > 3.4, sniper: t > 5.2 };
+/** Someone walking along a row of finds, one every so often, and what each is called as it is picked up. */
+const TIMES = [1.7, 3.4, 5.2] as const, SPOTS = [-1.7, 1.4, 4.4] as const;
+const gather = (s: Sketch, k: Kit, t: number, kinds: readonly [Kind, string][], wear: (got: readonly boolean[]) => { pose: Partial<Pose>; smock?: boolean }) => {
+  const p = along(t, [0, -5.4, 1.4], [1.7, -1.7, 0.2], [2, -1.7, 0.2], [3.4, 1.4, 0.2], [3.7, 1.4, 0.2], [4.9, 4.2, 0.2]), got = TIMES.map(at => t > at);
   s.look(0.5, 3.1, 8.4, 0.4, 0.95, -0.4, 44);
   lawn(s); hut(s, -6, 0, -9, RED); tree(s, 6.5, 0, -9, 1.3); tree(s, -13, 0, -12, 1.6); s.paint();
-  const there: [Kind, number, boolean][] = [['rifle', -1.7, got.rifle], ['smock', 1.4, got.smock], ['sniper', 4.4, got.sniper]];
-  for (const [kind, x, gone] of there) if (!gone) lying(k, s, x, -0.6, kind, t + 2);
-  if (got.sniper) lying(k, s, 4.4, -0.6, 'rifle', t + 2);
-  const yaw = -Math.PI / 2 + (p.moving ? 0 : -0.5);
-  man(s, p.x, 0, p.y + 0.4, yaw, { c: BLUE, team: -1, stride: t * 9, pace: p.moving ? 0.8 : 0, gun: got.sniper ? G.SNIPER : got.rifle ? G.RIFLE : G.PISTOL });
-  if (got.smock) smock(s.rig.reset().move(p.x, 0, p.y + 0.4).ry(yaw));
+  kinds.forEach(([kind], i) => { if (!got[i]) lying(k, s, SPOTS[i], -0.6, kind, t + 2); });
+  const yaw = -Math.PI / 2 + (p.moving ? 0 : -0.5), { pose, smock: worn } = wear(got);
+  man(s, p.x, 0, p.y + 0.4, yaw, { c: BLUE, team: -1, stride: t * 9, pace: p.moving ? 0.8 : 0, ...pose });
+  if (worn) smock(s.rig.reset().move(p.x, 0, p.y + 0.4).ry(yaw));
   s.paint();
-  for (const [at, what, x] of [[1.7, 'Rifle', -1.7], [3.4, 'Paint smock', 1.4], [5.2, 'Sniper', 4]] as const) if (t > at && t < at + 0.8) { const q = s.at(x, 2.5, 0); k.tag(what, q.x, q.y - (t - at) * 30, { size: 4.6 }); }
-  if (t > 4.6) press(k, 'G', 'Left', 'Take', t > 5.05 && t < 5.4);
+  kinds.forEach(([, name], i) => { const u = t - TIMES[i]; if (u > 0 && u < 0.8) { const q = s.at(Math.min(4, SPOTS[i]), 2.5, 0); k.tag(name, q.x, q.y - u * 30, { size: 4.6 }); } });
+};
+/** A rifle, a tin of paint and a sniper are picked up on the way, and then the rifle is taken in hand again. */
+const loot = pic(7.4, 1.15, (k, s, t) => {
+  const back = t > 6.2;
+  gather(s, k, t, [['rifle', 'Rifle'], ['paint', 'Paint tin'], ['sniper', 'Sniper']], got => ({ pose: { gun: got[2] && !back ? G.SNIPER : got[0] ? G.RIFLE : G.PISTOL } }));
+  if (t > 5.8) press(k, '2', 'LB', 'Rifle', back && t < 6.6);
 });
+/** Rarer things, picked up the same way. */
+const rare = pic(6.2, 1.15, (k, s, t) => gather(s, k, t, [['smock', 'Paint smock'], ['wings', 'Wings'], ['goldRifle', 'Golden Rifle']], got => ({ smock: got[0], pose: { wings: got[1], gun: got[2] ? G.RIFLE : G.PISTOL } })));
 /** The ring's wall around (`cx`, `cz`), as much of it as is from `a` to `b` round. */
 const wall = (k: Kit, s: Sketch, cx: number, cz: number, r: number, a: number, b: number) => {
   const { g } = k, top: { x: number; y: number }[] = [], foot: { x: number; y: number }[] = [], n = 48;
@@ -139,27 +145,29 @@ export function tutorial(s: Settings): Tutorial {
   const steps: Step[] = [
     { title: 'Jump when you like', text: `${by('Press [Space]', 'Press [A]', 'Tap [Jump]')} to jump out of the plane anywhere over the island. You fall fast: press it again to open your **parachute**, or wait and it opens by itself.`, picture: jump },
     { title: 'Fly your parachute', text: `${by('[A] and [D] pull', 'The left stick pulls', 'Dragging on the left pulls')} a brake, and you **bank into the turn**. ${by('[W] dives', 'Push up to dive', 'Drag up to dive')}. ${by('[S] slows you down', 'Pull down to slow', 'Drag down to slow')}: do it just above the ground to **flare** and land softly.`, picture: steer },
-    { title: 'Find your gear', text: `You land with only a pistol. Walk over guns, grenades and smocks to pick them up. To swap a gun you found for another, stand by it and ${take}. A **paint smock** takes one hit for you, and a rare **sentry** guards wherever you set it down.`, picture: loot },
+    { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
+    { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down.`, picture: rare },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. Outside it for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
       : { title: 'Be the last side in', text: 'You have **one life**, and one hit puts you out. Your side wins if anyone on it is still in at the end.', picture: SIDE },
   ];
   const controls = by<Lessons['controls']>(
-    [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]'], ['Swap guns', '[G]']],
-    [['Move', 'Left stick'], ['Look', 'Right stick'], ['Fire', '[RT]'], ['Jump', '[A]'], ['Swap guns', '[Left]']],
-    [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['Fire', 'A crosshair button, on either side'], ['Jump', '[Jump]'], ['Swap guns', '[Take]']]);
+    [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]'], ['Change guns', '[1] to [3]']],
+    [['Move', 'Left stick'], ['Look', 'Right stick'], ['Fire', '[RT]'], ['Jump', '[A]'], ['Change guns', '[LB]']],
+    [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['Fire', 'A crosshair button, on either side'], ['Jump', '[Jump]'], ['Change guns', 'Tap one at the bottom']]);
   return {
     goal: `Fly over the island, parachute in, gear up, and be the last ${solo ? 'one' : 'side'} still in.`,
     controls, chapters: [{ title: 'The basics', steps }], tips: [],
     more: {
       about: 'Other controls and tips', chapters: [],
       controls: [
+        ['Swap for a gun you find', by('[G]', '[Left]', '[Take]')],
         ['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')],
         ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
-        ['Throw a grenade', by('[2], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
+        ['Throw a grenade', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, so you can tell them apart from afar.', 'Whoever goes out leaves what they had where they fell.', `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

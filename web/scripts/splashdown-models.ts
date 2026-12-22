@@ -27,7 +27,7 @@ try {
     await page.locator('canvas').screenshot({ path });
     console.log(path);
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     if (only.length && !only.includes('cards')) continue;
     await page.evaluate(n => window.models!.card(n), i);
     const path = join(out, `models-card-${i + 1}.png`);

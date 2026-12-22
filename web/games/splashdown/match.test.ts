@@ -7,7 +7,8 @@ import * as G from '../paintball/rules.ts';
 import { step, type Jumper } from './drop.ts';
 import { LOOT } from './places.ts';
 import { placeFor } from '../paintball/gear.ts';
-import { KINDS, deal } from './gear.ts';
+import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
+import * as P from '../paintball/physics.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK, seatsFor } from '../../shared/protocol.ts';
 
@@ -91,16 +92,91 @@ test('prediction replays the ride and the way down exactly', () => {
   assert.ok(body.air?.open);
   assert.deepEqual(copy, body);
 });
-test('finds: a gun replaces the pistol, G swaps it, and a smock takes one hit', () => {
-  const { m, go, body, me } = setup({ fill: 0 });
+/** Someone down on the island by themselves, with a way to put finds at their feet. */
+function landed() {
+  const it = setup({ fill: 0 }), { m, go, body } = it, at = LOOT[0];
   go(75, { pitch: -1 });
-  const at = LOOT[0], put = (kind: number) => { m.loot.fill(0); m.dropped = []; m.loot[0] = kind; Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 }); };
-  put(1); go(0.5); assert.equal(me.weapon.gun, G.RIFLE); assert.equal(m.loot[0], 0);
-  put(2); go(0.5); assert.equal(me.weapon.gun, G.RIFLE, 'not without asking');
-  go(TICK, { b: K.DROP }); assert.equal(me.weapon.gun, G.SNIPER); assert.deepEqual(m.dropped.map(d => d.kind), ['rifle']);
-  put(6); go(0.5); assert.ok(m.smocks.has(1));
-  const spared = (m as unknown as { spared(p: unknown): boolean });
+  const put = (...kinds: Kind[]) => { m.loot.fill(0); m.dropped = kinds.map((kind, i) => ({ id: 1000 + i, kind, p: [...at] as [number, number, number] })); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 }); };
+  const bag = () => P.bagOf(it.me.weapon).map(h => [h.gun, h.ammo, h.spare]), hold = (g: G.Gun) => ({ b: K.holding(g) });
+  return { ...it, put, bag, hold, lies: () => m.dropped.map(d => d.kind) };
+}
+test('three guns are carried, each with its own paint, and G swaps the one in hand for a fourth', () => {
+  const { go, me, put, bag, hold, lies } = landed();
+  assert.deepEqual(bag(), [[G.PISTOL, 15, 15]]);
+  put('rifle', 'machine', 'sniper'); go(1, hold(G.PISTOL));
+  assert.deepEqual(bag(), [[G.PISTOL, 15, 15], [G.RIFLE, 30, 30], [G.MACHINE, 85, 45]]);
+  assert.equal(me.weapon.gun, G.PISTOL, 'nothing changes hands by itself'); assert.deepEqual(lies(), ['sniper']);
+  go(0.5, hold(G.RIFLE)); go(TICK, { b: K.holding(G.RIFLE) | K.FIRE });
+  assert.equal(me.weapon.gun, G.RIFLE); assert.equal(me.weapon.ammo, 29);
+  go(0.5, hold(G.MACHINE)); assert.equal(me.weapon.ammo, 85);
+  go(0.5, hold(G.RIFLE)); assert.equal(me.weapon.ammo, 29, 'as it was left');
+  go(TICK, { b: K.holding(G.RIFLE) | K.DROP });
+  assert.deepEqual(bag(), [[G.PISTOL, 15, 15], [G.SNIPER, 5, 5], [G.MACHINE, 85, 45]]); assert.equal(me.weapon.gun, G.SNIPER);
+  assert.deepEqual(lies(), ['rifle']);
+  go(TICK, { b: K.holding(G.SNIPER) | K.DROP }); assert.deepEqual(bag()[1], [G.RIFLE, 30, 29], 'with the paint it was left with');
+});
+test('paint runs out, and a tin or another of the same gun brings more, up to a limit', () => {
+  const { go, me, put, bag, hold, lies } = landed(), fire = { b: K.holding(G.PISTOL) | K.FIRE };
+  put(); go(12, fire);
+  assert.deepEqual(bag(), [[G.PISTOL, 0, 0]]); assert.equal(me.weapon.reload, 0);
+  put('paint'); go(1.5, hold(G.PISTOL)); assert.deepEqual(bag(), [[G.PISTOL, 15, 0]]);
+  put('rifle', 'rifle', 'rifle', 'rifle', 'paint', 'paint', 'paint', 'paint', 'paint'); go(2, hold(G.PISTOL));
+  const [pistol, rifle] = bag(); assert.equal(rifle[2], most(G.RIFLE)); assert.equal(pistol[2], most(G.PISTOL)); assert.ok(lies().includes('paint'), 'none is wasted');
+});
+test('a golden gun takes over from a plain one, holding twice as much', () => {
+  const { go, me, put, hold } = landed();
+  put('rifle'); go(0.5, hold(G.RIFLE)); put('goldRifle'); go(0.5, hold(G.RIFLE));
+  assert.ok(me.weapon.gold); assert.equal(me.weapon.ammo, 60); assert.equal(me.weapon.spare, 90); assert.equal(me.weapon.refill * 2, G.RELOAD_TICKS);
+  go(0.5, hold(G.PISTOL)); assert.ok(!me.weapon.gold); go(0.5, hold(G.RIFLE)); assert.ok(me.weapon.gold);
+});
+test('a smock takes one hit, boots jump high, and wings open once, high up', () => {
+  const { m, go, me, body, put } = landed();
+  put('smock', 'boots', 'wings', 'radar'); go(1);
+  assert.ok(m.smocks.has(1) && body.boots && body.wings && body.radar);
+  const spared = m as unknown as { spared(p: unknown): boolean };
   assert.equal(spared.spared(me), true); assert.equal(spared.spared(me), false);
+  // Out in the open, on the flat by Boardwalk Park.
+  Object.assign(body, { x: 120, z: 100, y: 60, vx: 0, vy: 0, vz: 0 }); go(4);
+  const y = body.y; let top = 0;
+  go(TICK, { b: K.JUMP }); for (let i = 0; i < 60; i++) { go(TICK, { b: i > 5 && i < 8 ? K.JUMP : 0 }); top = Math.max(top, body.y - y); }
+  assert.ok(top > 2.3 && top < 3.2, `${top}`); assert.ok(body.wings, 'a hop does not use them up');
+  Object.assign(body, { y: y + 40, ground: false }); go(0.2); go(TICK, { b: K.JUMP, pitch: -0.4 });
+  assert.ok(body.glide); assert.ok(m.view().gliding.includes(1));
+  go(15, { pitch: -0.4 }); assert.ok(body.ground && !body.glide && !body.wings);
+});
+test('prediction replays changing guns, reloading from what is left, and wings exactly, without touching what the server sent', () => {
+  const { m, go, me, body, put } = landed();
+  put('rifle', 'boots', 'wings'); go(1, { b: K.holding(G.PISTOL) }); Object.assign(body, { x: 120, z: 100, y: 60, ground: false });
+  const sent = structuredClone({ ...body, ...me.weapon }), copy = { ...sent }, kept = structuredClone(sent);
+  for (let i = 0; i < 900; i++) {
+    const k = K.tidy({ ...K.IDLE, b: K.holding(i % 300 < 150 ? G.RIFLE : G.PISTOL) | (i % 7 ? K.FIRE : 0) | (i % 90 === 20 ? K.JUMP : 0), fwd: 1, yaw: i / 200, pitch: -0.3 });
+    step(m.world, copy, copy, k, false, undefined, false); go(TICK, k);
+  }
+  assert.deepEqual(copy, { ...body, ...me.weapon }); assert.deepEqual(sent, kept);
+});
+test('no gun is quicker to run with than another, and each thing carried slows them a little', () => {
+  const { go, me, body, put, hold } = landed();
+  const run = (g: G.Gun) => { Object.assign(body, { x: 120, z: 100, y: 60, vx: 0, vz: 0, ground: false }); go(1.2, { ...hold(g), fwd: 1 }); return Math.hypot(body.vx, body.vz); };
+  put(); const bare = run(G.PISTOL);
+  assert.ok(bare > G.RUN);
+  put('machine', 'rpg'); go(1);
+  const two = run(G.PISTOL); assert.equal(me.weapon.gun, G.PISTOL);
+  assert.ok(Math.abs(run(G.MACHINE) - two) < 1e-9); assert.equal(me.weapon.gun, G.MACHINE); assert.ok(Math.abs(run(G.RPG) - two) < 1e-9);
+  put('grenades', 'grenades', 'grenades', 'smock', 'sentry', 'boots', 'wings', 'radar'); go(2);
+  const all = run(G.PISTOL);
+  assert.ok(all < two && two < bare && all > bare * 0.85, `${bare} ${two} ${all}`);
+});
+test('whoever goes out leaves all they had, with the paint that was in it', () => {
+  const { m, go, me, put, hold } = landed();
+  put('rifle', 'goldPistol', 'boots', 'grenades'); go(1, hold(G.PISTOL)); put(); go(0.2);
+  (m as unknown as { eliminate(p: unknown, fate: string): void }).eliminate(me, 'splat');
+  assert.deepEqual(m.dropped.map(d => d.kind).sort(), ['boots', 'goldPistol', 'grenades', 'rifle']);
+  assert.equal(m.dropped.find(d => d.kind === 'rifle')!.n, 60);
+});
+test('most finds are something other than a gun, and every kind turns up', () => {
+  const dealt = deal(20_000, seeded(3)).filter(Boolean).map(n => KINDS[n - 1]), guns = dealt.filter(k => GUN_OF[k] !== undefined).length / dealt.length;
+  assert.ok(guns > 0.3 && guns < 0.5, `${guns}`);
+  assert.deepEqual(KINDS.filter(k => !dealt.includes(k)), ['pistol']);
 });
 test('robots land all over, find better guns and play it out to a result', { timeout: 120_000 }, () => {
   const { m, go } = setup({ minutes: 6 }, 1, 9);

@@ -574,7 +574,7 @@ export class Robot {
     const catchUp = 1 / G.ticks(0.15 - 0.08 * t.quick - 0.03 * t.knack);
     this.ev.x += (o.vx - this.ev.x) * catchUp; this.ev.z += (o.vz - this.ev.z) * catchUp;
     // Each gun its own lead and drop.
-    const gun = G.GUNS[p.weapon.gun], sn = p.weapon.gun === G.SNIPER, rpg = p.weapon.gun === G.RPG;
+    const gun = G.GUNS[p.weapon.gun], sn = p.weapon.gun === G.SNIPER, rpg = p.weapon.gun === G.RPG, /** Nothing left to shoot, where paint runs out. */ dry = !p.weapon.ammo && p.weapon.spare === 0;
     const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), up = o.crouch ? 0.7 : 1.05, fly = Math.hypot(d, o.y - b.y) / (gun.speed), lead = fly * s.lead;
     let ty = Math.atan2(-(dx + this.ev.x * lead), -(dz + this.ev.z * lead)), tp = Math.atan2(o.y + up - eyeOf(b) + gun.gravity * fly * fly / 2, Math.max(0.5, d));
     // A rocket is lobbed onto their feet, where they will be once it comes down.
@@ -593,11 +593,11 @@ export class Robot {
     // Far off, without a scope, more still: someone a long way off is a speck to anyone. With one, a person far off still is.
     const tracked = Math.min(1, this.seen / G.ticks(0.8 + 1.6 * (1 - t.steady))), speed = Math.hypot(b.vx, b.vz) / G.RUN, speck = sn ? (person ? 1 + (Math.max(0, d - SNIPE) / 30) ** 2 : 1) : 1 + (Math.max(0, d - SPECK) / 16) ** 2;
     h.drift(s.wild * (sn ? 0.25 : 0.42) * speck * (1.5 - 0.9 * tracked) * (1 + 0.8 * speed * (1.2 - t.steady)) * (1 + 1.2 * this.mood.shaken + 0.5 * this.mood.tilt) * (1 + 0.6 * h.busy) * (1 + 0.6 * easeOn(foe)), 0.25 + 0.5 * t.steady, c.rnd);
-    // A fight they would lose, they may walk away from: reloading, outnumbered, or a Sniper with someone close.
+    // A fight they would lose, they may walk away from: reloading, out of paint, outnumbered, or a Sniper with someone close.
     if ((m.ticks + this.id * 5) % LOOK === 0 && !this.duck && this.seen > G.ticks(0.5)) {
       const mates = m.teams ? m.players.filter(q => q !== p && q.alive && q.team === p.team && Math.hypot(q.body.x - b.x, q.body.z - b.z) < 12).length : 0;
       // Someone who keeps splatting them, the less bold would rather not face.
-      const owed = Math.min(3, this.grudge.get(foe.id) ?? 0), bad = (p.weapon.reload ? 0.3 : 0) + Math.max(0, this.many - 1 - mates) * 0.3 + (sn && d < 10 ? 0.5 : 0) + (owed >= 2 ? 0.15 * owed * (1 - t.bold) : 0);
+      const owed = Math.min(3, this.grudge.get(foe.id) ?? 0), bad = (p.weapon.reload ? 0.3 : 0) + (dry ? 1.5 : 0) + Math.max(0, this.many - 1 - mates) * 0.3 + (sn && d < 10 ? 0.5 : 0) + (owed >= 2 ? 0.15 * owed * (1 - t.bold) : 0);
       if (bad > 0.3 && !this.brave && this.chance((bad - 0.8 * this.daring(p)) * 0.15)) { this.decline(p, foe); return K.IDLE; }
     }
     // Too far off to shoot back, the less daring get out of it; the rest close in at a run.
@@ -606,7 +606,7 @@ export class Robot {
     // Someone just behind something, or a fight that drags on, at a good distance for it: a grenade.
     if ((m.ticks + this.id * 5) % LOOK === 0 && p.grenades && !this.duck && (this.gone || this.seen > G.ticks(2)) && d > G.BLAST + 2 && d < LOB && this.chance(0.1 + 0.4 * t.grenades) && this.toss(p, o)) return K.IDLE;
     // About to shoot from afar, the steady stop (and the Sniper always does), crouch if they like, and look down the gun; the rest shoot on the move and miss more.
-    const can = this.seen > this.react && !this.hesitate && !p.weapon.reload && !foe.shield && !this.swap, aiming = can && !short && this.rest < G.ticks(0.3) && this.plant;
+    const can = this.seen > this.react && !this.hesitate && !p.weapon.reload && !dry && !foe.shield && !this.swap, aiming = can && !short && this.rest < G.ticks(0.3) && this.plant;
     const k = this.footwork(p, foe, d, sn, aiming), follow = (person ? tracked * tracked : tracked) * (0.7 + 0.3 * t.steady);
     const miss = this.warn ? Math.atan2(this.wide, Math.max(1, d)) : 0;
     h.move(ty + miss + h.ex, tp + h.ey, this.tvy * follow, this.tvp * follow);

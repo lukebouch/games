@@ -1,6 +1,6 @@
 // Paintball's messages, and what this game adds to them.
 import type * as K from '../paintball/protocol.ts';
-import type { Find } from './gear.ts';
+import type { Find, Kind } from './gear.ts';
 import type { Flight } from './flight.ts';
 
 export const AIR = 7;
@@ -16,11 +16,12 @@ export type View = K.View & {
   air: number[];
   /** Where each canopy came down. */
   chutes: Chute[];
-  /** Who wears a smock. */
-  smocks: number[];
+  /** Who flies on wings they found, and who wears a smock. */
+  gliding: number[]; smocks: number[];
   /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
   loot: number[];
   /** What people have dropped. */
   dropped: Find[];
 };
-export type Own = K.Own;
+/** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
+export type Own = K.Own & { got?: { n: number; kind: Kind; more?: 1 } };

@@ -11,8 +11,8 @@ const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.u
 const level = read('island.json'), drawn = level.pieces[0].set, heights = unpack(drawn.heights, drawn.w), land = (x, z) => Math.max(...[-0.3, 0.3].flatMap(a => [-0.3, 0.3].map(b => heights[Math.floor(z + b + level.d / 2) * drawn.w + Math.floor(x + a + drawn.w / 2)]))) / 2;
 const w = buildLevel(level), n = buildNav(w), { places, stops } = read('places.json');
 /** How far each place reaches, none into another, and how many things lie there. */
-const REACH = { 'Thunder Peaks': [37, 15], 'Granite Valley': [34, 11], 'Giant Grove': [42, 13], 'Mirror Lake': [54, 17], 'Geyser Basin': [36, 11], 'Red Canyon': [60, 15], 'Boardwalk Park': [70, 22], 'Lighthouse Point': [30, 11] };
-const STOP = { Lodge: 0, 'Fire lookout': [16, 4], 'Ball field': [36, 4], 'Covered bridge': [14, 2], 'Main street': [38, 12], Campground: [26, 4], 'Ranger station': [22, 5], 'Old mine': [26, 7], Wreck: [18, 4] };
+const REACH = { 'Thunder Peaks': [37, 24], 'Granite Valley': [34, 18], 'Giant Grove': [42, 21], 'Mirror Lake': [54, 27], 'Geyser Basin': [36, 18], 'Red Canyon': [60, 25], 'Boardwalk Park': [70, 36], 'Lighthouse Point': [30, 18] };
+const STOP = { Lodge: 0, 'Fire lookout': [16, 6], 'Ball field': [36, 7], 'Covered bridge': [14, 3], 'Main street': [38, 20], Campground: [26, 7], 'Ranger station': [22, 8], 'Old mine': [26, 11], Wreck: [18, 6] };
 /** Tops worth the climb, with nothing over them. */
 const TOPS = [[-116, -98], [-221, -163], [-96, -180], [6, 226]];
 
@@ -34,7 +34,7 @@ const tops = TOPS.map(([a, b]) => open.filter(c => Math.hypot(a - c.x, b - c.z) 
 const within = (p, r) => c => Math.hypot(c.x - p.x, c.z - p.z) <= r - 0.5, LOOT = [], say = [], own = c => PLACES.some(p => within(p, p.r + 1)(c));
 for (const p of PLACES) { const here = tops.filter(within(p, p.r)), list = cand.filter(within(p, p.r)), got = [...here, ...spread(list, p.n - here.length, 4, [...here])]; LOOT.push([p.name, got]); say.push(`${p.name} ${got.length} of ${list.length}`); }
 for (const s of stops) { const [r, m] = STOP[s.name] || []; if (!m) continue; const list = cand.filter(c => within(s, r)(c) && !own(c)), got = spread(list, m, 3.5); LOOT.push([s.name, got]); say.push(`${s.name} ${got.length} of ${list.length}`); }
-{ const had = LOOT.flatMap(l => l[1]), rest = tops.filter(c => !had.includes(c)), more = [...rest]; for (let i = 0; i < 9 - rest.length; i++) { const [c] = spread(cand.filter(c => !own(c)), 1, 0, [...had, ...more]); if (!c || [...had, ...more].some(g => Math.hypot(c.x - g.x, c.z - g.z) < 14)) break; more.push(c); } LOOT.push(['Tops and cabins between them', more]); say.push(`between ${more.map(c => `${c.x},${c.z}`).join(' ')}`); }
+{ const had = LOOT.flatMap(l => l[1]), rest = tops.filter(c => !had.includes(c)), more = [...rest]; for (let i = 0; i < 14 - rest.length; i++) { const [c] = spread(cand.filter(c => !own(c)), 1, 0, [...had, ...more]); if (!c || [...had, ...more].some(g => Math.hypot(c.x - g.x, c.z - g.z) < 14)) break; more.push(c); } LOOT.push(['Tops and cabins between them', more]); say.push(`between ${more.map(c => `${c.x},${c.z}`).join(' ')}`); }
 const all = LOOT.flatMap(l => l[1]), f = v => String(Math.round(v * 100) / 100); console.log(say.join('\n')); console.log({ loot: all.length, atPlaces: +(all.filter(c => PLACES.some(p => within(p, p.r)(c))).length / all.length).toFixed(2), under: all.filter(c => c.under).length, up: all.filter(c => c.up).length });
 const rows = LOOT.map(([name, g]) => `  // ${name}\n` + Array.from({ length: Math.ceil(g.length / 6) }, (_, i) => '  ' + g.slice(i * 6, i * 6 + 6).map(c => `[${f(c.x)}, ${f(c.y)}, ${f(c.z)}]`).join(', ') + ',').join('\n')).join('\n');
 writeFileSync(new URL('places.ts', dir), `// Where things are on the island, in metres: the places named on the map, and the spots where something to pick up can lie.

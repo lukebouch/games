@@ -20,6 +20,8 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
     tick.call(this);
     const p = this.players.find(p => p.id === 1), b = p?.body;
     if (b?.air?.open && b.y < 40 && !this.over) { this.over = true; b.x = 40; b.z = -60; }
+    // Nobody splats them once down, so that all of it gets its picture.
+    if (b?.ground && !b.aboard) p.shield = 600;
     if (!b?.ground && !b?.ride || b.aboard || b.air || !${!!process.env.TOUR} && (this.down = (this.down ?? 0) + 1) < 420) return;
     if (${!!process.env.TOUR}) {
       this.phase.left = Math.max(this.phase.left, 25000); p.shield = 600;
@@ -32,7 +34,8 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
     if (put.has(this)) return;
     put.add(this);
     const [x, y, z] = LOOT[${process.env.SPOT ?? 9}];
-    ['rifle', 'sniper', 'machine', 'smock', 'sentry'].forEach((kind, i) => this.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
+    ['rifle', 'paint', 'goldSniper', 'radar', 'sentry'].forEach((kind, i) => this.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
+    for (const kind of ['machine', 'wings', 'boots']) this.lay(kind, [x, y, z + 3]);
     b.x = x; b.y = y; b.z = z + 3; b.vx = b.vz = 0;
   };`);
 const TOUR: [name: string, x: number, z: number, y?: number][] = [['peaks', -150, -150], ['valley', -153, -80], ['grove', -205, 25], ['lake', -20, 5], ['springs', -90, 75], ['canyon', -30, 125], ['town', 120, 100], ['park', 170, 165], ['wheel', 215, 140], ['lighthouse', 270, 0]];
@@ -84,6 +87,8 @@ try {
     throw new Error('Tour done');
   }
   await press('KeyW', 700); await shot('9-found'); await press('KeyW', 900); await shot('9-ground');
+  for (const n of [1, 2, 3, 4]) { await page.keyboard.press(`Digit${n}`); await page.waitForTimeout(700); await shot(`9-slot-${n}`); }
+  await page.keyboard.press('Digit1'); await page.mouse.down(); await page.waitForTimeout(6000); await page.mouse.up(); await shot('9-empty');
   await page.keyboard.down('Tab'); await page.waitForTimeout(300); await shot('10-tab'); await page.keyboard.up('Tab');
   await page.keyboard.press('KeyY'); await page.waitForTimeout(500); await shot('11-map'); await page.keyboard.press('KeyY'); await page.keyboard.press('Escape'); await page.evaluate(() => document.exitPointerLock()); await page.waitForTimeout(500); await shot('12-menu');
   const fps = await page.evaluate(() => new Promise<number>(done => { let n = 0; const t = performance.now(), f = () => { n++; if (performance.now() - t > 2000) done(n / 2); else requestAnimationFrame(f); }; f(); }));

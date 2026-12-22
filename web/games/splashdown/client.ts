@@ -8,6 +8,7 @@ import type { Context, Screen } from '../../kit/game.ts';
 import type { Own, View } from './protocol.ts';
 import { asPaintball, GAME, NAME, SONG, type Settings } from './rules.ts';
 import { step } from './drop.ts';
+import { SLOTS } from './gear.ts';
 import { ride } from './ride.ts';
 import { tutorial } from './tutorial.ts';
 import art from './art.svg';
@@ -32,6 +33,6 @@ field.prefetch();
 function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   void level().catch(() => {});
   const inner = Object.create(ctx, { settings: { get: () => asPaintball(ctx.settings) } }) as Parameters<typeof openField>[0];
-  return openField(inner, { name: NAME, song: SONG, coaster: 'Comet', level, step, open: ride }) as Screen<View, Own>;
+  return openField(inner, { name: NAME, song: SONG, coaster: 'Comet', slots: SLOTS, level, step, open: ride }) as Screen<View, Own>;
 }
 export const splashdown = GAME.client({ art, tutorial, open, wire: wire as never });

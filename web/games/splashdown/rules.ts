@@ -31,6 +31,8 @@ export const QUIET = 0.3;
 export const CALM = 0.35;
 /** How near a find is picked up, in metres. */
 export const REACH = 1.4;
+/** How far off a radar finds people for the map, in metres. */
+export const RADAR = 80;
 /** Ticks of safety on landing, and once a smock has taken a hit. */
 export const LANDED = G.ticks(2), SAVED = G.ticks(0.6);
 /** How many times faster the clock runs once no people are left in, so nobody waits long for the robots to finish. */
@@ -39,6 +41,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
+  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

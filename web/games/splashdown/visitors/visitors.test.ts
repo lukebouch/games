@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { buildLevel, type Level } from '../../paintball/level.ts';
-import { buildNav, flood, guideOf, nodeAt, pathSteps } from '../../paintball/nav.ts';
+import { buildNav, flood, guideOf, nodeAt, pathSteps, type Guide } from '../../paintball/nav.ts';
 import { fits } from '../../paintball/physics.ts';
 import { Kit } from '../../paintball/kit.ts';
 import { groundAt, indexWorld, waterAt } from '../../paintball/world.ts';
 import { island } from '../island.ts';
 import { LOOT, PLACES } from '../places.ts';
+import type { Jumper } from '../jumper.ts';
+import { Splashdown } from '../match.ts';
 import type { Host } from '../parts.ts';
+import * as R from '../rules.ts';
+import { NONE } from '../twists/days.ts';
 import { GROUNDS, LOOSE, WIDE, cleared } from './grounds.ts';
 import { over } from './over.ts';
 import { LOW, visitors } from './server.ts';
@@ -80,6 +84,28 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
   assert.deepEqual(cleared(level).pieces.length, level.pieces.length - new Set(GROUNDS.flatMap(g => g.cleared.map(p => p.join()))).size);
 });
 
+test('nobody is cut off from anywhere, or kept off a ladder or out of a door, even by a show ground full to its edges', () => {
+  const w = island(), firm = buildLevel({ ...level, pieces: level.pieces.filter(p => !LOOSE.has(p.piece)) });
+  let g: Guide | null = null; while (!(g = guideOf(w, 1000)));
+  const { nav: n, good } = g, len = n.x.length, first = new Int32Array(len + 1), from = new Int32Array(n.to.length), on = (l: { x: number; z: number }, x: number, z: number, m: number) => Math.abs(x - l.x) < HALF + m && Math.abs(z - l.z) < HALF + m;
+  for (const t of n.to) first[t + 1]++;
+  for (let i = 0; i < len; i++) first[i + 1] += first[i];
+  const put = first.slice(); for (let i = 0; i < len; i++) for (let e = n.first[i]; e < n.first[i + 1]; e++) from[put[n.to[e]]++] = i;
+  const farm = PLACES.find(p => p.name === 'Harvest Farm')!, start = nodeAt(n, farm.x, groundAt(w, farm.x, farm.z), farm.z, 12, good), stack = new Int32Array(len);
+  assert.ok(start >= 0);
+  // Every ground is full at once, which is more than any match has.
+  const full = new Uint8Array(len); for (let i = 0; i < len; i++) if (GROUNDS.some(l => on(l, n.x[i], n.z[i], 0.3) && n.y[i] > l.y - 2)) full[i] = 1;
+  for (const [f, to] of [[n.first, n.to], [first, from]]) {
+    const seen = full.slice(); let sp = 0; seen[stack[sp++] = start] = 1;
+    while (sp) { const i = stack[--sp]; for (let e = f[i]; e < f[i + 1]; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
+    for (let i = 0; i < len; i++) assert.ok(!good[i] || seen[i], `${n.x[i]}, ${n.y[i].toFixed(1)}, ${n.z[i]} is cut off`);
+  }
+  for (const l of GROUNDS) {
+    for (const b of w.ladders) assert.ok(b.x0 > l.x + HALF + 1 || b.x1 < l.x - HALF - 1 || b.z0 > l.z + HALF + 1 || b.z1 < l.z - HALF - 1, `${l.name} is against a ladder at ${b.x0}, ${b.z0}`);
+    for (const b of firm.boxes) assert.ok(b.y0 > l.y + 14 || b.x0 > l.x + HALF + 0.9 || b.x1 < l.x - HALF - 0.9 || b.z0 > l.z + HALF + 0.9 || b.z1 < l.z - HALF - 0.9, `${l.name} is against something at ${b.x0}, ${b.z0}`);
+  }
+});
+
 test('people can get to all there is to find at each, and off again from wherever they climb', () => {
   for (const v of VISITORS) {
     // As if there were a cliff all round, since one side or another of a show ground may have a bank.
@@ -117,6 +143,21 @@ test('robots go round and between, and fetch what lies on the ground', () => {
     for (const { at } of findsOf(p)) if (at[1] < g.y + LOW) { const q = nodeAt(nav, ...at, 0.75, good); assert.ok(q >= 0 && walk(sides[0], q), `${name}: robots can't fetch what is at ${at}`); }
   }
   assert.equal(w.grid.ids.length, had);
+});
+
+test('a robot that comes down on top of something gets off it by itself', () => {
+  const ctx = { settings: { ...R.defaults(), fill: 1, party: R.SOLO, twist: NONE }, players: () => [{ id: 1, name: 'P', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
+  while (!guideOf(island(), 1000));
+  for (const town of [[0, 0, 0], [3, 5, 1], [5, 1, 2]]) {
+    const m = new Splashdown(ctx, seeded(9), undefined, town), [p] = parties(town), g = p.ground, robot = m.players.find(q => q.id !== 1)!, b = robot.body as Jumper;
+    while (!m.phase.is('play')) m.tick();
+    const [x, y, z] = findsOf(p).map(f => f.at).reduce((a, c) => c[1] > a[1] ? c : a);
+    delete b.aboard; delete b.air; Object.assign(b, { x, y: y + 0.05, z, vx: 0, vy: 0, vz: 0, ground: true });
+    const on = () => robot.alive && Math.abs(b.x - g.x) < HALF - 0.4 && Math.abs(b.z - g.z) < HALF - 0.4 && b.y > g.y + LOW;
+    assert.ok(on(), p.visitor.id);
+    let t = 0; while (on() && t < 60 * 60) { m.tick(); t++; }
+    assert.ok(!on(), `${p.visitor.id}: still at ${b.x - g.x}, ${b.y - g.y}, ${b.z - g.z}`);
+  }
 });
 
 test('what is painted answers, for a while at the most once, and everything to find is put out once', () => {

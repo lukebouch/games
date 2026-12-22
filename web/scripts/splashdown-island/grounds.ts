@@ -10,8 +10,8 @@ import { lieAt } from '../../games/paintball/world.ts';
 import { LOOT, PLACES } from '../../games/splashdown/places.ts';
 import { LOOSE, WIDE, beyond, cleared, eased, type Ground } from '../../games/splashdown/visitors/grounds.ts';
 
-/** How many, how far apart at least, how far one may be from level before, in metres, and how much overhead must be clear. */
-const MOST = 14, APART = 56, SLOPE = 8, HEAD = 20, RIM = 7;
+/** How many, how far apart at least, how far one may be from level before, in metres, how much overhead must be clear, how wide a rim may be, and how far from the edge anything built must stand, so there is room to get at its doors and ladders past whatever a visitor sets out. */
+const MOST = 14, APART = 44, SLOPE = 8, HEAD = 20, RIM = 7, ELBOW = 1;
 const NAMES = ['Bison Meadow', 'Larkspur Meadow', 'Huckleberry Flat', 'Elk Glade', 'Cricket Green', 'Foxglove Bank', 'Juniper Flat', 'Marmot Green', 'Bluebell Clearing', 'Quail Hollow', 'Thistle Field', 'Badger Green'], SHORES = ['Sandpiper Strand', 'Pelican Sands', 'Driftwood Strand', 'Tern Beach'];
 const level = JSON.parse(readFileSync(new URL('../../games/splashdown/levels/island.json', import.meta.url), 'utf8')) as Level;
 const k = new Kit(kitOptions(level)), whose: number[] = [], all = level.pieces.map(p => ({ p, q: pieceOf(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
@@ -20,7 +20,7 @@ const w = k.done(), W = w.w, D = w.d, { h, cap, lie } = w.terrain, at = (x: numb
 /** Colours of open ground: not a road, a path, bare rock or a floor. */
 const natural = new Set([...level.ground ?? [], ...Object.entries(level.undergrowth ?? {}).filter(([c, v]) => c && !['path', 'pads', 'stones'].includes(v)).map(([c]) => c)]), sandy = new Set(Object.entries(level.undergrowth ?? {}).filter(([, v]) => v === 'sand' || v === 'dune').map(([c]) => c));
 /** Columns that must be left as they are, and what loose pieces reach into each. */
-const kept = new Uint8Array(W * D), loose = new Map<number, Set<number>>();
+const kept = new Uint8Array(W * D), built = new Uint8Array(W * D), loose = new Map<number, Set<number>>();
 for (let c = 0; c < W * D; c++) if (!natural.has(cap[c]) || lie && Math.abs(lie[c] - h[c]) > 0.01) kept[c] = 1;
 for (const q of w.water) for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) if (h[at(Math.floor(x), Math.floor(z))] < q.y + 0.3) kept[at(Math.floor(x), Math.floor(z))] = 1;
 w.boxes.forEach((b, i) => {
@@ -29,15 +29,18 @@ w.boxes.forEach((b, i) => {
   for (let z = Math.max(-D / 2, Math.floor(b.z0)); z <= Math.min(D / 2 - 1, Math.ceil(b.z1) - 1); z++) for (let x = Math.max(-W / 2, Math.floor(b.x0)); x <= Math.min(W / 2 - 1, Math.ceil(b.x1) - 1); x++) {
     const c = at(x, z);
     if (b.y0 > h[c] + HEAD) continue;
-    if (!LOOSE.has(piece)) kept[c] = 1; else { const s = loose.get(c); if (s) s.add(n); else loose.set(c, new Set([n])); }
+    if (!LOOSE.has(piece)) kept[c] = built[c] = 1; else { const s = loose.get(c); if (s) s.add(n); else loose.set(c, new Set([n])); }
   }
 });
+// Whoever climbs a ladder needs room behind them as well.
+for (const b of w.ladders) for (let z = Math.floor(b.z0) - 1; z <= Math.ceil(b.z1); z++) for (let x = Math.floor(b.x0) - 1; x <= Math.ceil(b.x1); x++) if (Math.abs(x) < W / 2 && Math.abs(z) < D / 2) built[at(x, z)] = 1;
 for (const [x, y, z] of LOOT) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const c = at(Math.floor(x) + i, Math.floor(z) + j); if (y > h[c] - 3) kept[c] = 1; }
 
 /** Levels a square to the height that moves the least earth, and eases the land round it as far as it can without touching what must be kept. */
 function level_(x: number, z: number): (Ground & { cost: number }) | null {
   const ys: number[] = [], r = WIDE / 2; let sand = 0;
   for (let j = z - r; j < z + r; j++) for (let i = x - r; i < x + r; i++) { const c = at(i, j); if (kept[c]) return null; ys.push(h[c]); if (sandy.has(cap[c])) sand++; }
+  for (let j = z - r - ELBOW; j < z + r + ELBOW; j++) for (let i = x - r - ELBOW; i < x + r + ELBOW; i++) if (built[at(i, j)]) return null;
   ys.sort((a, b) => a - b);
   if (ys.at(-1)! - ys[0] > SLOPE) return null;
   const y = ys[Math.floor(ys.length / 2)];

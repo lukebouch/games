@@ -41,7 +41,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** An avalanche, while it runs, and once it has them. */ slip?: Slip; snow?: Snowed;
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
-  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What carries them along: a zip line, a cable car, a cannon's shot, a balloon. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
   /** What they have eaten that is still doing something to them. */ ate?: Ate;
 };
 /**

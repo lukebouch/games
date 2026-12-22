@@ -47,7 +47,7 @@ function painted(k: Kit) {
 }
 /** A tin of paint, large, with its lid off and more down the side than in it. */
 const tin = (k: Kit, x: number, z: number, c: string, s: number) => { turned(k, x, G, z, [[0.62 * s, 1.1 * s, STEEL], [0.67 * s, 0.08 * s, '#c9ced6']], STEEL); k.deco(1 * s, 0.07 * s, 1 * s, c, x, G + 1.15 * s, z); k.deco(1.26 * s, 0.5 * s, 0.9 * s, CREAM, x, G + 0.35 * s, z); k.deco(1.27 * s, 0.3 * s, 0.6 * s, c, x, G + 0.45 * s, z); for (const [a, l] of [[-0.3, 0.7], [0.1, 0.95], [0.32, 0.45]]) { k.deco(0.17 * s, l * s, 0.06, c, x + a * s, G + (1.14 - l) * s, z + 0.64 * s); k.deco(0.06, l * 0.8 * s, 0.16 * s, c, x - 0.64 * s, G + (1.14 - l * 0.8) * s, z + a * s); } };
-/** Paint that was spilt, and trodden in. */
+/** What ran down it, and lies round its foot. */
 const spill = (k: Kit, x: number, z: number, c: string, s: number) => { for (const [a, b, w, d] of [[0, 0, 1.5, 1.1], [0.5, 0.4, 1, 1], [-0.6, 0.2, 0.7, 0.6], [0.9, -0.3, 0.4, 0.3], [-0.9, -0.4, 0.3, 0.3]]) k.deco(w * s, 0.03, d * s, c, x + a * s, G, z + b * s, { ry: a }); };
 function scaffold(k: Kit) {
   // Against the west side, a storey at a time, up to where the wall round the roof can be got over.
@@ -67,8 +67,7 @@ function scaffold(k: Kit) {
 }
 function build(k: Kit) {
   const rnd = chance(88); painted(k); scaffold(k);
-  tin(k, 280.4, 16.6, SKY, 1.5); tin(k, 281.4, 21.9, PINK, 1.15); tin(k, 295.9, 24.6, TEAL, 1.4); tin(k, 294.7, 13.2, GOLD, 1.2); tin(k, 291.6, 27, RED, 1);
-  spill(k, 281, 18.7, SKY, 1.2); spill(k, 283.2, 23.6, PINK, 1); spill(k, 294.4, 25.8, TEAL, 1); spill(k, 295.6, 15.4, GOLD, 1.1); spill(k, 288.4, 27.4, RED, 0.9);
+  for (const [x, z, c, s] of [[280.4, 16.6, SKY, 1.5], [281.4, 21.9, PINK, 1.15], [295.9, 24.6, TEAL, 1.4], [294.7, 13.2, GOLD, 1.2], [291.6, 27, RED, 1]] as const) { tin(k, x, z, c, s); spill(k, x + 0.25 * s, z + 0.55 * s, c, 0.9 * s); }
   // Off home, in paint.
   for (let i = 0; i < 9; i++) for (const s of both) k.deco(0.12, 0.025, 0.26, i < 5 ? SKY : '#8fbdf0', 279.6 - i * 0.55 + rnd(-0.05, 0.05), G, 18.4 + i * 0.12 + s * 0.14 + (i % 2) * 0.05, { ry: 1.4 });
   // The plan, as agreed with the keeper: one small whale, by the door.

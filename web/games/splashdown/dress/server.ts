@@ -1,4 +1,4 @@
-// The server's side of the places that are different today: puts out what there is to find at each, tells everyone what has just been painted there that answers, and gets robots down off what they don't climb on.
+// The server's side of the places that are different today: puts out what there is to find at each, tells everyone what has just been soaked there that answers, and gets robots down off what they don't climb on.
 import { pick } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import * as K from '../../paintball/protocol.ts';
@@ -9,7 +9,7 @@ import { statesOf } from './deal.ts';
 
 export type Told = {
   /** Which places are different today and how, as deal.ts has it. It never changes in a match. */ dress: number;
-  /** What has answered to paint, two numbers each: which, by `answerOf`, and the tick it last did. */ stirred: number[];
+  /** What has answered to being hit, two numbers each: which, by `answerOf`, and the tick it last did. */ stirred: number[];
 };
 /** The number of the `n`th thing that answers at the `i`th of the places that are different. */
 export const answerOf = (i: number, n: number) => i * 10 + n;

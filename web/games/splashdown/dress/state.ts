@@ -28,10 +28,10 @@ export type State = {
   /** Floors laid over ground there was a way across already, which then goes over them. `slick` is how much of the usual grip they give. */ floors?: readonly (Bounds & { slick?: number })[];
   /** Feet, and what may lie there, each as likely. `up` is for what robots leave alone, as they don't climb on any of this. */
   finds: readonly (readonly [x: number, y: number, z: number, kinds: readonly Kind[], up?: 'up'])[];
-  /** What answers when paint lands on it: its middle, how far from that counts, what is heard, and the seconds it goes on for before it can again. */
+  /** What answers when water lands on it: its middle, how far from that counts, what is heard, and the seconds it goes on for before it can again. */
   answers?: readonly { at: P3; r: number; sound: Sound; lasts?: number }[];
   hums?: readonly Hum[];
-  /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last painted, or Infinity. `shine` turns the light of what is drawn after it on, for what shines by itself, and off again. */
+  /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last hit, or Infinity. `shine` turns the light of what is drawn after it on, for what shines by itself, and off again. */
   draw?(r: Rig, t: number, since: (n: number) => number, eye: P3, shine: (on: boolean) => void): void;
 };
 

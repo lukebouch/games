@@ -1,4 +1,4 @@
-// node scripts/splashdown-dress.ts <folder> <state>[+state…] [name=x,y,z,lookX,lookY,lookZ[,fov[,day[,seconds since it was painted]]]…]
+// node scripts/splashdown-dress.ts <folder> <state>[+state…] [name=x,y,z,lookX,lookY,lookZ[,fov[,day[,seconds since it was hit]]]…]
 // Draws places on Splashdown's island in a state they may be found in (games/splashdown/dress/places.ts), as the game draws them, to look at after changing one: from round about, far off and the air, or wherever is asked. A height of -99 is a pair of eyes over the ground there.
 // DAY is which of skies/days.ts DAYS it is, 3 if left out, NEAR leaves out what is further off than that many metres, which is quicker, and SIZE is how big the pictures are.
 import { mkdirSync } from 'node:fs';

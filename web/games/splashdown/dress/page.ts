@@ -15,7 +15,7 @@ import { named, statesOf } from './deal.ts';
 import { SOFT } from './soft.ts';
 import { withDress } from './world.ts';
 
-export type View = { ids: string[]; day: number; from: [x: number, y: number, z: number]; to: [x: number, y: number, z: number]; fov: number; /** What the clock says, and how long ago anything there was painted, in seconds. */ t: number; since: number; /** Only what stands within that many metres of the first of them, which is much quicker. */ near?: number };
+export type View = { ids: string[]; day: number; from: [x: number, y: number, z: number]; to: [x: number, y: number, z: number]; fov: number; /** What the clock says, and how long ago anything there was hit, in seconds. */ t: number; since: number; /** Only what stands within that many metres of the first of them, which is much quicker. */ near?: number };
 let field: Field | null = null, plain: World | null = null, was = '', here: World | null = null, sky: Shown | null = null;
 const told = { sky: [0, 0], phase: 'play', left: 0, tick: 0, flight: { x0: 0, z0: 0, x1: 1, z1: 0, y: 230 } }, frame = () => new Promise(r => requestAnimationFrame(r));
 function open({ ids, day, near }: View) {

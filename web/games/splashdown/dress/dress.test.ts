@@ -62,7 +62,7 @@ test('the number that says which is dealt the same from the same seed and is exa
   assert.equal(withDress(usual, 0), usual);
 });
 
-test('each is built the same every time, inside its own place, of walls that stop paint where they look to be', () => {
+test('each is built the same every time, inside its own place, of walls that stop water where they look to be', () => {
   const wide: string[] = [];
   for (const s of ALL) {
     const { boxes, ladders } = partsOf(s, usual); let far = 0;
@@ -191,7 +191,7 @@ test('people can sit wherever nothing has been put up, whichever island was aske
   assert.deepEqual(bad, []);
 });
 
-test('what is painted answers, once in a while at the most, and everything to find is put out once', () => {
+test('what is soaked answers, once in a while at the most, and everything to find is put out once', () => {
   const code = named(['duel', 'octopus']), laid: number[][] = [], host = { ticks: 100, rnd: seeded(3), world: withDress(usual, code), lay: (_: string, at: number[]) => laid.push(at) }, part = dress(host as unknown as Host, code), all = statesOf(code), i = all.findIndex(s => s.id === 'duel'), man = all[i].answers![1], id = answerOf(i, 1);
   part.tick!(); part.tick!();
   assert.deepEqual(laid, all.flatMap(s => s.finds.map(([x, y, z]) => [x, y, z])));

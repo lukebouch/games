@@ -74,7 +74,7 @@ export const duel: State = {
   draw(r, t, since) {
     const at = t % ROUND, drawn = at > NOON && at < ROUND - 1.6, q = at - NOON;
     MEN.forEach((m, i) => {
-      // Whichever of them has been painted is out of true for a moment, and wound up tighter.
+      // Whichever of them has been hit is out of true for a moment, and wound up tighter.
       const hit = since(i), odd = hit < 2 ? Math.sin(hit * 26) * 0.12 * (1 - hit / 2) : 0, slow = i === (Math.floor(t / ROUND) & 1) ? 0.16 : 0, up = drawn ? Math.min(1, Math.max(0, (q - slow) * 7)) : at < NOON ? 0 : Math.max(0, 1 - (at - ROUND + 1.6)), itch = at > NOON - 5 && at < NOON ? Math.sin(t * 24) * 0.05 : 0;
       r.push().move(m.x, G, Z).ry(-m.turn * Math.PI / 2).rz(odd);
       gun(r, m, up, drawn ? Math.min(1, Math.max(0, (q - slow - 0.2) * 5)) : 0, itch);

@@ -113,7 +113,8 @@ export const ride: Extra['open'] = given => {
   /** Down where they landed. It falls if they were seen coming down, and otherwise has been there a while. */
   function lay(c: Chute) {
     const w = world();
-    if (heaps.has(c.by) || !w) return;
+    const had = heaps.get(c.by);
+    if (!w || had && Math.hypot(had.x - c.p[0], had.z - c.p[2]) < 0.5) return;
     const from = flyers.get(c.by);
     heaps.set(c.by, { ...heap(w, c, from ? { ...from } : null), at: from && !still() ? time : -Infinity });
     if (c.by === myId && from) tell(crumple, 0, 0.8);
@@ -165,7 +166,7 @@ export const ride: Extra['open'] = given => {
         ease(myId, m.air, 1 - Math.exp(-dt * 28));
         if (was !== undefined) round += turn(flyers.get(myId)!.head - was);
       }
-      for (const c of v.chutes) lay(c);
+      for (const c of v.chutes) if (c.by !== myId || !m?.laid) lay(c);
       // Yours is down as soon as you are, without waiting for word of it.
       if (m?.laid) lay({ by: myId, p: [m.laid[0], m.laid[1], m.laid[2]], yaw: m.laid[3] });
       for (const all of [flyers, riders]) for (const [id, f] of all) if (f.seen < time - 0.5) all.delete(id);

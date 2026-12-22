@@ -8,7 +8,7 @@ import type { Air } from './canopy.ts';
 import type { Drive, Seat } from './fleet/drive.ts';
 import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
-import type { Rail } from './rides/step.ts';
+import type { By, Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
 import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
@@ -25,10 +25,10 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** The line of the hook they threw, while it is out. */ line?: Line;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
-  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail;
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
+  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.

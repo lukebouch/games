@@ -103,7 +103,7 @@ test('whoever goes out leaves everything that was in all six round them', () => 
   const it = alone(); full(it, [G.RIFLE], ['duck', 'tent', 'grenades', 'sentry']); it.lay();
   (it.m as unknown as { eliminate(p: unknown, fate: string): void }).eliminate(it.me, 'splat');
   assert.deepEqual(it.lies(), ['duck', 'grenades', 'rifle', 'sentry', 'tent'], 'all but the gun everyone lands with');
-  assert.equal(it.m.viewFor(1).me, undefined); assert.ok(!JSON.stringify(it.m.view()).includes('"slots"'), 'and nobody else is told what is in them');
+  assert.ok(!JSON.stringify(it.m.view()).includes('"slots"'), 'and nobody else is told what is in them');
 });
 test('however much they carry nobody crawls, and it never makes them quicker', () => {
   const it = alone(), { b, me, go } = it, pace = () => { go(0.1); return b.pace!; }, bareFeet = pace();

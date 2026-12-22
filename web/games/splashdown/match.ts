@@ -10,6 +10,7 @@ import * as P from '../paintball/physics.ts';
 import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { lieAt, sees, type World, AFLOAT, sunk } from '../paintball/world.ts';
+import './sound/music.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { chests } from './chests/chests.ts';
 import { diving } from './sea/diving.ts';
@@ -85,7 +86,7 @@ export class Splashdown extends PaintballMatch {
 
   /** Visitors only come to the island itself. */
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : []) {
-    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: withTown(fieldFor(field, G.ELIMINATION), town), crowds: R.CROWDS, seats: G.MOST_LARGE, song: R.SONG, ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
+    super(translated(ctx), undefined, rnd, { name: R.INFO.name, map: R.MAP, world: withTown(fieldFor(field, G.ELIMINATION), town), crowds: R.CROWDS, seats: G.MOST_LARGE, music: ['island', 'islandEnd'], ring: (w, rnd) => closingRing(w, ctx.settings.minutes * 60 * (1 - R.QUIET), rnd) });
     this.land = { ...this.world };
     this.flight = flightOver(field.w, field.d, rnd);
     this.long = ticksOf(this.flight);

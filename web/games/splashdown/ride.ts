@@ -41,6 +41,7 @@ import { Air } from './radio/air.ts';
 import { showRadio } from './radio/show.ts';
 import { voice } from './radio/sounds.ts';
 import { showGulls } from './gull/show.ts';
+import { showSound } from './sound/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
@@ -68,7 +69,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -90,7 +91,7 @@ export const ride: Extra['open'] = given => {
   let got: number | null = null;
   const mine = () => me() as Mine | null;
   const air = new Air();
-  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };

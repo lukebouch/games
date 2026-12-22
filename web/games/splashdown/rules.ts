@@ -8,8 +8,8 @@ import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
 export const NAME = 'Splashdown Island';
-/** The island, in place of one of Paintball's maps, and the song it borrows (its place in Paintball's SONGS). */
-export const MAP = 100, SONG = 5;
+/** The island, in place of one of Paintball's maps. */
+export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
   party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },

@@ -7,6 +7,7 @@ import { canopy, hung } from '../chute.ts';
 import { crate } from '../drops/models.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { want } from '../sound/moments.ts';
 import { DAYS, isCalled } from './days.ts';
 import { GLOW, UNDER, balloon, crater, crown, glowing, star, warning } from './models.ts';
 import { BALLOONS, COMING, TOUGH, balloonAt, prizeAt, routeOver, meets, starAt, type Route } from './sky.ts';
@@ -15,6 +16,8 @@ import { deflate, falling, landed, squeak } from './sounds.ts';
 const EMBER = '#ff8a3c', FEST = ['#e8465a', '#ffcf3f', '#3aa7e0', '#4fbf4a', '#f4ecd6'];
 /** Seconds a burst balloon takes to blow itself out, and how far off things are heard, in metres. */
 const SPENT = 3, HEARD = 160;
+/** How near one of the parade's balloons has music of its own, in metres. */
+const MERRY = 70;
 /** What each of BALLOONS is called. */
 const CALLED = ['bison', 'trout', 'duck', 'bear', 'hot dog', 'beaver'];
 
@@ -86,6 +89,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
         const q = v.prizes?.find(q => q.id === i + 1);
         if (v.balloons[i]) {
           const b = balloonAt(route, i, tick), d = now() - hitAt[i], shake = d < 1 ? Math.sin(d * 26) * (1 - d) * 0.16 : 0;
+          if (from(b.x, b.y, b.z) < MERRY) want('surprise');
           if (!field.inView(b.x, b.y - 2, b.z, 11)) continue;
           r.reset().move(b.x, b.y, b.z).ry(b.yaw).rz(shake + Math.sin(clock * 0.6 + i) * 0.05).rx(Math.sin(clock * 0.45 + i * 2) * 0.05);
           balloon(r, BALLOONS[i], clock + i, v.balloons[i] / TOUGH);

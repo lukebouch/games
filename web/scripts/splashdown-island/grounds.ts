@@ -8,6 +8,7 @@ import { pieceOf } from '../../games/paintball/pieces/index.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { lieAt } from '../../games/paintball/world.ts';
 import { LOOT, PLACES } from '../../games/splashdown/places.ts';
+import { GREENS } from './greens.ts';
 import { hanging } from './reach.ts';
 import { LOOSE, WIDE, beyond, cleared, eased, type Ground } from '../../games/splashdown/visitors/grounds.ts';
 
@@ -66,7 +67,9 @@ function level_(x: number, z: number): (Ground & { cost: number }) | null {
 }
 const found: (Ground & { cost: number })[] = [];
 for (let z = -D / 2 + 20; z < D / 2 - 20; z++) for (let x = -W / 2 + 20; x < W / 2 - 20; x++) { const g = level_(x, z); if (g) found.push(g); }
-found.sort((a, b) => a.cost - b.cost);
+// Those the island leaves open for them first, then whatever else is best.
+const left = (g: Ground) => GREENS.some(([x, z]) => Math.abs(g.x - x) < 3 && Math.abs(g.z - z) < 3);
+found.sort((a, b) => Number(left(b)) - Number(left(a)) || a.cost - b.cost);
 const grounds: Ground[] = [];
 for (const { cost, ...g } of found) {
   if (grounds.length >= MOST || !grounds.every(o => Math.hypot(o.x - g.x, o.z - g.z) >= APART)) continue;

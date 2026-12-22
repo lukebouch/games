@@ -5,6 +5,7 @@ import { buildLevel } from '../../games/paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { unpack } from '../../games/paintball/pieces/country.ts';
 import { fits } from '../../games/paintball/physics.ts';
+import { onGreen } from './greens.ts';
 import { groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
 
 const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
@@ -32,6 +33,7 @@ const cand = [], open = [];
 for (let i = 0; i < n.x.length; i++) {
   if (!to[i] || !from[i] || n.low[i] || n.off[i] || n.wet[i]) continue;
   const x = n.x[i], y = n.y[i], z = n.z[i], up = y - land(x, z) > 2.3, under = land(x, z) > y + 2 || roof(x, y, z);
+  if (y < land(x, z) + 3 && onGreen(x, z, 3)) continue;
   if (up || under) { if (clear(x, y, z)) cand.push({ x, y, z, up, under }); } else if (TOPS.some(([a, b]) => Math.hypot(a - x, b - z) < 4) || places.some(p => Math.hypot(p.x - x, p.z - z) < 14)) { if (clear(x, y, z)) open.push({ x, y, z, up, under }); }
 }
 // The middle of a place is somewhere to stand, for people start there too.

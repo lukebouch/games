@@ -81,8 +81,8 @@ const finds = w.marks.filter(m => m.kind === 'loot' || m.kind === 'chest').map(m
 
 lap('finds');
 
-// The geyser that was always here throws whoever stands on its cone.
-for (const g of level.pieces.filter(p => p.piece === 'geyser')) put('mark', g.x, cast(w, g.x, land(g.x, g.z) + 9, g.z, 0, -1, 0, 12).y, g.z, { kind: 'geyser', n: 60 });
+// The hot pool by the bath house goes off now and then, with whoever is standing in it.
+put('mark', -80, 10.3, 50, { kind: 'geyser', n: 40 });
 
 // ---- And on high: roofs and heads to land on, and the tops of rocks no path goes to
 {

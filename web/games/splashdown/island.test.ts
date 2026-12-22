@@ -11,7 +11,8 @@ import { unpack } from '../paintball/pieces/country.ts';
 import { pieceOf } from '../paintball/pieces/index.ts';
 import { fits } from '../paintball/physics.ts';
 import { isClear, layout, type Crate } from './drops/supply.ts';
-import { cleared } from './visitors/grounds.ts';
+import { ridesOf } from './rides/lines.ts';
+import { cleared, GROUNDS, WIDE } from './visitors/grounds.ts';
 import { HALF } from '../paintball/rules.ts';
 import { groundAt, overlaps, waterAt, type Mark } from '../paintball/world.ts';
 
@@ -146,9 +147,18 @@ test('cannons shoot people over everything and onto open ground', () => {
   }
 });
 
-test('the cable car stops where its marks lead', () => {
+test('the cable car stops where its marks lead, and runs into nothing on the way', () => {
   const stops = marksOf('cable'); assert.ok(stops.length >= 3);
   for (const m of stops) assert.ok(stops.some(o => o !== m && Math.hypot(o.x - m.to![0], o.z - m.to![2]) < 5), `${name(m)} leads nowhere`);
+  for (const c of ridesOf(world).cables) for (const t of c.tracks) for (let i = 0; i < t.x.length; i++) {
+    const [x, y, z] = [t.x[i], t.y[i], t.z[i]]; if (t.stops.some(s => Math.abs(s - i / 2) < 4.5)) continue;
+    assert.ok(!overlaps(world, x - 0.9, y + 0.05, z - 0.9, x + 0.9, y + 3.5, z + 0.9), `a cable car runs into something at ${at([Math.round(x), Math.round(y), Math.round(z)])}`);
+  }
+});
+
+test('there is gentle, open ground for every show that may come to visit', () => {
+  assert.ok(GROUNDS.length >= 14, `only ${GROUNDS.length} show grounds`);
+  for (const m of [...marksOf('chest'), ...marksOf('secret')]) assert.ok(!GROUNDS.some(g => Math.max(Math.abs(g.x - m.x), Math.abs(g.z - m.z)) < WIDE / 2 && m.y > g.y - 2 && m.y < g.y + 4), `the ${name(m)} is under a show`);
 });
 
 test('boats float, and wheels and the balloon stand on dry ground with room to set off', () => {

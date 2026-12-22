@@ -125,7 +125,7 @@ export const SITES = [
   // Giant Grove: a walk from tree to tree
   site('canopy-walk', -242, -4, 0, { keys: [[0, 0], [0, 24], [0, 48], [22, 48], [44, 48]], ladders: [[0, 0], [44, 48]] }, { pad: false, deck: 19, keep: [[2.9, -6, 2.2], [46.9, 54, 2.2]] }), site('treehouse', -216, -36, 0), site('hunting-blind', -262, 34, 3), site('hollow-log', -234, -34, 0, { l: 12, seed: 2 }),
   // The wood south of it, down to the west cove
-  site('broken-tower', -222, 62, 2), site('school-bus', -150, 58, 2, { c: '#7fae8c' }), site('swing-tree', -164, 78), park('CABIN', -190, 74, 2, { w: 8, d: 6.5, porch: 's', chimney: 'w', fire: true, inside: 'lounge', n: [door()], e: [win()] }), site('balloon-wreck', -252, 58, 0, { c: '#347ad9', c2: '#ffffff' }), site('hunting-blind', -134, 72, 1),
+  site('broken-tower', -222, 62, 2), site('school-bus', -150, 58, 2, { c: '#7fae8c' }), site('swing-tree', -164, 78), park('CABIN', -190, 74, 2, { w: 8, d: 6.5, porch: 's', chimney: 'w', fire: true, inside: 'lounge', n: [door()], e: [win()] }), site('balloon-wreck', -252, 58, 0, { c: '#347ad9', c2: '#ffffff' }), site('hunting-blind', -119, 84, 1),
   // ---- Harvest Farm, in the meadows between the lake and the river
   site('red-barn', -12, -28), site('silo', -22.5, -29), site('corn-maze', 8, -4, 0, { nx: 7, nz: 6 }, { pad: [-16, -14, 16, 14] }), site('tractor', 4, -22), site('hand-cart', 9, -24, 0, { load: 'apples' }), site('cottage', 14, -36, 2, { walls: '#f3ead2', top: '#b5402f', storeys: 2 }), site('vegetable-patch', 21, -33, 0, { look: 'greens' }), site('vegetable-patch', 21, -37.5, 0, { look: 'pumpkins' }), site('castle-well', 6, -34), site('scarecrow', 24.5, 11), site('chickens', 8, -30), ...[[-20, -40, 0, 'grazing'], [-24, -37, 1, 'lying'], [-22, -19.5, 3, 'standing']].map(([x, z, t, pose]) => site('cow', x, z, t, { pose, coat: 'spotted' })), ...[[-21, -12], [-25, -8], [-18, -6]].map(([x, z], i) => site('haystack', x, z, i, i % 2 ? { look: 'stooks' } : undefined)), site('split-rail-fence', -28, -14, 1), site('split-rail-fence', -28, -25, 1), site('park-sign', -3, -47.5, 0, { name: 'HARVEST FARM' }, { on: true }),
   // The swamp in the river's old bend: a trapper's house on stilts, and planks to it
@@ -160,6 +160,8 @@ export const SITES = [
 
   // ---- Zip lines, from every high place down to somewhere worth going
   ...zip(-211, -166, 0, 6, [-96, -11], { at: 61, crag: true }), ...zip(-94, -177, 0, 8, [-82, -68], { at: 48, crag: true }), ...zip(-105, -85, 3, 11.5, [10, 16], { at: 40, crag: true }), ...zip(-232, -67, 3, 11, [-168, -4]), ...zip(268, 13.5, 0, 16, [244, 94]), ...zip(-238, 53, 0, 14, [-283, 157]), ...zip(12, 229, 3, 6, [108, 216]), ...zip(50, -202, 3, 12, [105, -247]), ...zip(-265, -160, 2, 14, [-297, -233]), ...zip(-58, 97, 1, 8, [-100, 137]),
+  // Where the rig's own line comes down, on the beach by the park
+  site('zip-landing', 232, 199, 1, undefined, { pad: room(4, 6, 1) }),
   // The cable car, from the lake over the tall fall to the pass, and on over the lodge's roof to the top
   site('cable-station', -153, -44, 0, { h: 3 }, { pad: room(10, 10), to: [-145, -144] }), site('cable-station', -145, -144, 0, { h: 3 }, { pad: room(10, 10), to: [-213, -152] }), site('cable-station', -213, -151, 1, { h: 0.5 }, { pad: room(10, 10), at: 57, crag: true, to: [-145, -144] }),
   // Cannons, three at the park and one on the castaway's islet for getting home

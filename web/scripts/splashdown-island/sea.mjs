@@ -40,7 +40,7 @@ export const SUNK = [
   // ---- The northeast corner: the blue hole, a bomber off the guns that were meant for it, and coral round the rim
   vents(HOLE.x + 5, HOLE.z + 4, 0, 23), vents(HOLE.x - 5.5, HOLE.z - 6, 2, 25), coral(262, -217, 7, 'bright', 51), coral(303, -249, 8, 'bright', 53), coral(300, -211, 7, 'pale', 57), clam(271, -249, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
   // ---- The southeast corner, under the rig
-  { ...sunk('sea-rig', 284, 240, 0, undefined, 30, 26, -15.5, 6), deck: 8.4 }, vents(302, 252, 0, 31), vents(264, 226, 0, 32), vents(284, 238, 0, 34), sunk('freight', 276, 256, 0, undefined, 8, 4), sunk('freight', 296, 222, 1, undefined, 4, 8), coral(250, 250, 8, 'deep', 63), clam(268, 262, 1, 64),
+  { ...sunk('sea-rig', 284, 240, 0, undefined, 30, 26, -15.5, 6), deck: 8.4, to: [232, 199] }, vents(302, 252, 0, 31), vents(264, 226, 0, 32), vents(284, 238, 0, 34), sunk('freight', 276, 256, 0, undefined, 8, 4), sunk('freight', 296, 222, 1, undefined, 4, 8), coral(250, 250, 8, 'deep', 63), clam(268, 262, 1, 64),
   // ---- The southwest corner, a long way from anywhere: the lab, and a street of lamps that leads to it off the end of the bar
   sunk('sea-lab', -287, 241, 0, undefined, 36, 30, -18.5, 6), ...LAMPS.map(([x, z]) => sunk('street-lamp', x, z, 0, undefined, 2, 2, undefined, 1)), sunk('bench', -260.5, 207, 1, undefined, 2, 3, undefined, 1), vents(-258, 236, 0, 37), vents(-291, 263, 1, 38), coral(-251, 262, 8, 'pale', 67), clam(-262, 258, 3, 68),
   // ---- Elsewhere round the coast

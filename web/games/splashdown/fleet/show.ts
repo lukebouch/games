@@ -240,12 +240,12 @@ export const showFleet: Show = stage => {
     air() {
       const own = mine(), w = world();
       if (!own || own[1] || !w) return null;
-      const [s] = own, [up, back] = CAMERA[s.kind], x = s.at[0].x, y = s.at[0].y + 1.65, z = s.at[0].z, roof = cast(w, x, y, z, 0, 1, 0, up + 0.4), far = back + Math.min(3, Math.abs(s.speed) * 0.09), look = field.cam.rotation.y;
+      const [s] = own, [up, back] = CAMERA[s.kind], x = s.at[0].x, y = s.at[0].y + 1.65, z = s.at[0].z, roof = cast(w, x, y, z, 0, 1, 0, up + 0.4), far = back + Math.min(3, Math.abs(s.speed) * 0.09), look = field.cam.rotation.y, tip = field.cam.rotation.x, flat = Math.cos(tip);
       // Coming out from under an awning it would look down on that, so it stays as low as it must to see them till it is out as well.
       const over = roof ? Math.max(0, roof.dist - 0.4) : up;
       let best = -1;
       // Nor does it go up past the edge of it, only as far as all is clear on the way there.
-      for (const u of RISES) { const l = Math.hypot(far, u * over); if (!cast(w, x, y, z, Math.sin(look) * far / l, u * over / l, Math.cos(look) * far / l, l)) best = u * over; else if (best >= 0) break; }
+      for (const u of RISES) if (!cast(w, x, y + u * over, z, Math.sin(look) * flat, -Math.sin(tip), Math.cos(look) * flat, far + 0.4)) best = u * over; else if (best >= 0) break;
       if (best < 0) best = over;
       high += (best - high) * (since === time ? 1 : 1 - Math.exp(-step * (best < high ? 14 : 3)));
       [camera, spare] = [spare, camera];

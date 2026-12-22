@@ -20,7 +20,7 @@ type V3 = Node<'vec3'>;
 
 /** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours. */
 export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): void };
-type Recipe = { kind: string; fast: boolean; /** Past it lie islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved };
+type Recipe = { kind: string; fast: boolean; /** Past it lie islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved; /** The level it is mirrored at, for that. */ y?: number };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -89,7 +89,7 @@ const flag = () => uniform(0);
 
 /** One waterline's mirror, drawn by Ultra's renderer at a third of the screen. */
 type Mirror = {
-  material: Material; reflection?: Reflection; y: number; meshes: Mesh[]; searched: boolean;
+  material: Material; reflection?: Reflection; /** A game moves this water, so it can't be told from its mesh where it is, and it is mirrored whenever it is there. */ moved: boolean; y: number; meshes: Mesh[]; searched: boolean;
   /** Mirrored this frame: at most two waterlines are. */
   wanted: boolean;
   enabled: ReturnType<typeof flag>; projection: Matrix4; target: RenderTarget; camera: PerspectiveCamera;
@@ -122,10 +122,11 @@ function choose(all: Mirrors, f: Frame) {
     all.water.length = 0;
     f.scene.traverse(o => {
       const mesh = o as Mesh, m = all.list.find(m => m.material === mesh.material);
-      if (!m) return;
+      // Water without a mirror of its own is left out of the others' all the same, if it could stand in the way.
+      if (!m) { if ((mesh.material as Material | undefined)?.userData?.ultra?.moved) all.water.push(mesh); return; }
       m.meshes.push(mesh); all.water.push(mesh);
       const p = mesh.geometry.getAttribute('position');
-      if (p?.count) m.y = p.getY(0);
+      if (p?.count && !m.moved) m.y = p.getY(0);
     });
   }
   // The field gives the mirror what it leaves out (reflection.ts `skip`). Until it does, leave out what moves.
@@ -135,7 +136,7 @@ function choose(all: Mirrors, f: Frame) {
   _frustum.setFromProjectionMatrix(_m.multiplyMatrices(f.cam.projectionMatrix, f.cam.matrixWorldInverse), f.cam.coordinateSystem);
   let shown = 0;
   for (const m of all.list) {
-    m.wanted = shown < 2 && m.meshes.length > 0 && visibleWater(all.place.w, f.cam, _frustum, m);
+    m.wanted = shown < 2 && m.meshes.length > 0 && m.meshes[0].layers.test(f.cam.layers) && (m.moved ? m.meshes.some(q => q.visible) && f.cam.position.y > m.y + .05 : visibleWater(all.place.w, f.cam, _frustum, m));
     if (m.wanted) shown++;
     else m.enabled.value = 0;
   }
@@ -225,10 +226,12 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
   if (r.reflection && ctx.place) {
     const all = mirrorsOf(ctx.place);
     mirror = {
-      material, reflection: r.reflection, y: 0, meshes: [], searched: false, wanted: false, enabled: flag(),
+      material, reflection: r.reflection, moved: !!r.moved, y: r.y ?? 0, meshes: [], searched: false, wanted: false, enabled: flag(),
       projection: new Matrix4(), target: mirrorTarget(), camera: new PerspectiveCamera(),
     };
     all.list.push(mirror);
+    const gone = mirror;
+    material.addEventListener('dispose', () => { gone.target.dispose(); all.list = all.list.filter(m => m !== gone); });
     mirrorNode = new MirrorNode(mirror, all);
   }
   m.outputNode = Fn(() => {

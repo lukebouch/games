@@ -3,10 +3,10 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
 import { fits } from '../../paintball/physics.ts';
 import type { Placed } from '../../paintball/level.ts';
-import { groundAt, sees } from '../../paintball/world.ts';
+import { groundAt, sees, type World } from '../../paintball/world.ts';
 import level from '../levels/island.json' with { type: 'json' };
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
-import { placeAll } from './place.ts';
+import { placeAll, scout } from './place.ts';
 import { KINDS } from './table.ts';
 import { Field, furnish, holdsOf, out, settle, type Kind, type ToldOwn, type Toy, type Works } from './toy.ts';
 
@@ -16,6 +16,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Whoever is up and about on the island, or in the sea. */
 const about = (p: Player) => p.alive && !p.away && !jumper(p).aboard && !jumper(p).air;
 
+/** Gets on with finding places for toys on an island, for that many milliseconds, so that a match needn't. */
+export const scoutToys = (w: World, ms: number) => scout(KINDS, w, ms);
 /** `only` is for a page or a test that wants toys of its own, already where they are to stand. */
 export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Part & { readonly toys: readonly Toy[] } {
   const all = only ?? placeAll(kinds, h.world, (level as { pieces: Placed[] }).pieces, h.rnd), field = new Field(), busy = all.filter(t => t.k.turn);

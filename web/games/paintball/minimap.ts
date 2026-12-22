@@ -124,9 +124,11 @@ export class Minimap {
     }
     if (f.names) {
       g.save(); g.font = `800 ${Math.round(12 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * u; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
-      for (const n of f.names) { g.strokeText(n.name, px(n.x), pz(n.z)); g.fillText(n.name, px(n.x), pz(n.z)); }
+      // Kept on the field, whatever is beside it.
+      const mid = (n: { x: number; name: string }) => { const half = g.measureText(n.name).width / 2 + 5 * u; return Math.max(ox + half, Math.min(ox + w.w * s - half, px(n.x))); }, at = f.names.map(mid);
+      f.names.forEach((n, i) => { g.strokeText(n.name, at[i], pz(n.z)); g.fillText(n.name, at[i], pz(n.z)); });
       g.font = `800 ${Math.round(9 * u)}px sans-serif`; g.lineWidth = 3 * u; g.fillStyle = '#ffcf3f';
-      for (const n of f.names) if (n.note) { g.strokeText(n.note, px(n.x), pz(n.z) + 12 * u); g.fillText(n.note, px(n.x), pz(n.z) + 12 * u); }
+      f.names.forEach((n, i) => { if (n.note) { g.strokeText(n.note, at[i], pz(n.z) + 12 * u); g.fillText(n.note, at[i], pz(n.z) + 12 * u); } });
       g.restore();
     }
     for (const p of pins) if (p.kind !== 'flag') pin(p);

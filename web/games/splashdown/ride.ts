@@ -65,7 +65,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
   paint: 'Paint tin: more for every gun you carry', smock: 'Paint smock: it takes one hit for you',
   wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
   boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
-  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: 'Golden key: it opens a gilded chest',
+  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: `Golden key: ${forDevice({ keys: 'your map (Y) shows what it opens', pad: 'your map shows what it opens', touch: 'it opens a gilded chest' })}`,
   jets: `Jetpack: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} in the air to fly`, hook: `Grappling hook: ${forDevice({ keys: 'press E', pad: 'press RB', touch: 'tap Hook' })} to throw it at a wall and be pulled there`,
   blunderbuss: 'Blunderbuss: get close', bouncer: 'Bouncer: shoot it round corners', bubbles: 'Bubble Blower: leave some where they will walk', slingshot: 'Slingshot: nobody hears it',
   smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops paint for a while', sprinkler: 'Sprinkler: set it down and stand back',
@@ -130,6 +130,7 @@ export const ride: Extra['open'] = given => {
   const each = (f: (kind: Kind, x: number, y: number, z: number) => void) => {
     v!.loot.forEach((n, i) => { if (n) f(KINDS[n - 1], ...LOOT[i] as [number, number, number]); });
     for (const d of v!.dropped) f(d.kind, ...d.p);
+    for (const p of parts) p.lies?.(f);
   };
   return {
     world: (w, next) => parts.reduce((a, p) => p.world?.(a, next as View) ?? a, w),

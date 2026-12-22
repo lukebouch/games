@@ -34,9 +34,9 @@ function duck(r: Rig, c: string, w: number, tip: number) {
   r.push().rx(-tip * 1.5).box(0.42, 0.2, 0.06, c, 0, 0.12, 0).box(0.3, 0.1, 0.07, c, -w * 0.02, 0.24, 0).box(0.18, 0.18, 0.07, c, w * 0.16, 0.32, 0).box(0.12, 0.05, 0.06, ORANGE, w * 0.3, 0.3, 0).box(0.03, 0.04, 0.08, INK, w * 0.18, 0.35, 0).box(0.1, 0.12, 0.06, c, -w * 0.24, 0.24, 0); disc(r, 0.075, 0.09, WHITE, -w * 0.04, 0.14, 0); disc(r, 0.04, 0.1, RED, -w * 0.04, 0.14, 0); r.pop();
 }
 export const gallery: Kind = {
-  name: 'shooting gallery', big: true, where: [{ n: 1, at: ['Boardwalk Park'], room: 2.75, tall: 3.8 }],
+  name: 'shooting gallery', big: true, where: [{ n: 1, at: ['Boardwalk Park'], room: 2.75, tall: 5 }],
   holds: (t, clock) => [...Array.from({ length: DUCKS }, (_, i): Hold => { if (t.n >> i & 1) return GONE; const [x, y, z] = duckAt(i, clock); return [x, y + 0.2, z, 0.5, 0.46, 0.14]; }), [0, 1.6, -1.15, 5, 3.2, 0.2], [0, 0.5, 0.75, 4.8, 1, 0.5]],
-  solid: [-1.95, -0.98, 0, 0.98, 1.95].map(x => [x, -0.15, 0.95, 3.4] as const), rest: 0.04, size: 3.4, tall: 4.2, shade: 0, seen: 150, clean: true,
+  solid: [-1.95, -0.98, 0, 0.98, 1.95].map(x => [x, -0.15, 0.95, 3.4] as const), rest: 0.04, size: 3.4, tall: 5, shade: 0, seen: 150, clean: true,
   does(t, _, on, w) {
     // The boards behind only knock, and so does everything once the prize is won and until they come up again.
     if (on >= DUCKS || t.n === SHOT) return;
@@ -57,9 +57,9 @@ export const gallery: Kind = {
     disc(r, 0.42, 0.05, YELLOW, 1.4, 2.75, -1.1); for (const [x, y] of [[-1.5, 2.8], [0.2, 2.6]]) r.box(0.7, 0.2, 0.05, WHITE, x, y, -1.09).box(0.4, 0.18, 0.05, WHITE, x + 0.1, y + 0.16, -1.09);
     // Waves in three rows, and the ducks going along behind each.
     for (let row = 0; row < 3; row++) for (let i = 0; i < 10; i++) { const y = 1.3 + row * 0.5, z = 0.03 - row * 0.32, up = Math.sin(s.now * 2 + i * 1.1 + row) * 0.025; r.box(0.47, 0.16, 0.05, ['#3f9fd8', '#2f86c4', '#2570ab'][row], (i - 4.5) * 0.47, y + up, z).box(0.2, 0.06, 0.052, WHITE, (i - 4.5) * 0.47, y + 0.08 + up, z); }
-    for (let i = 0; i < DUCKS; i++) { const [x, y, z] = duckAt(i, s.clock), row = Math.floor(i / 3), down = s.n >> i & 1, tip = down ? Math.min(1, s.since(i) * 7) : s.on >= 30 ? 1 - ease(s.age, 0.3, i * 0.05) : 0; if (tip < 1) r.push().move(x, y, z), duck(r, [YELLOW, PINK, WHITE][row], row === 1 ? -1 : 1, tip), r.pop(); }
+    for (let i = 0; i < DUCKS; i++) { const [x, y, z] = duckAt(i, s.clock), row = Math.floor(i / 3), down = s.n >> i & 1, tip = down ? Math.min(1, s.since(i) * 7) : s.on >= 30 ? 1 - ease(s.age, 0.3, i * 0.05) : 0; if (tip < 1) r.push().move(x, y, z), duck(r, [YELLOW, PINK, '#7fd45a'][row], row === 1 ? -1 : 1, tip), r.pop(); }
     // How many they have, and how long is left to get the rest.
-    r.up(5.2, 0.62, 0.16, RED, 0, 3.3, 0.96); word(r, party && s.age * 3 % 1 < 0.5 ? 'WINNER!' : 'DUCKS', 0, 3.62, 1.06, 0.075, WHITE);
+    r.up(5.2, 0.62, 0.16, RED, 0, 3.3, 0.96); for (const x of both) r.up(0.14, 0.9, 0.14, WOOD, x * 1.2, 3.8, 0.6); r.up(3.3, 0.86, 0.12, YELLOW, 0, 4.2, 0.72).up(3.1, 0.68, 0.14, RED, 0, 4.29, 0.73); word(r, party && s.age * 3 % 1 < 0.5 ? 'WINNER!' : 'DUCKS', 0, 4.63, 0.82, party ? 0.095 : 0.12, WHITE);
     let first = 0; for (let i = 0; i < DUCKS; i++) if (s.n >> i & 1) first = Math.max(first, s.since(i));
     for (let i = 0; i < DUCKS; i++) { const on = s.n >> i & 1; s.lit(!!on); r.box(0.16, 0.16, 0.1, on ? GOLD : '#7a5a2a', (i - 4) * 0.26, 3.14, 0.98); } s.lit(false);
     if (s.n && !all) { const k = clamp(1 - first / TIME); s.lit(true).box(4.4 * k, 0.05, 0.06, k < 0.3 && s.now * 4 % 1 < 0.5 ? RED : GREEN, 0, 2.98, 1); s.lit(false); }
@@ -109,7 +109,7 @@ const FUSE = 2.4, ROCKETS = 34, EVERY = 0.62, SHOW = FUSE + ROCKETS * EVERY + 4;
 /** One rocket of a display: when it goes up, how long it climbs, how high and where from. The first few go up from the box itself. */
 function rocket(i: number, seed: number) {
   const near = i % 4 === 0, a = hash(i, seed) * TAU, d = near ? hash(i, seed + 1) * 8 : 30 + hash(i, seed + 1) * 220;
-  return { at: FUSE + i * EVERY + hash(i, seed + 2) * 0.4, climb: 1.5, up: 48 + hash(i, seed + 3) * 40, x: Math.cos(a) * d, z: Math.sin(a) * d, size: 0.6 + hash(i, seed + 4) * 0.9, how: Math.floor(hash(i, seed + 5) * 4) };
+  return { at: FUSE + i * EVERY + hash(i, seed + 2) * 0.4, climb: 1.5, up: 48 + hash(i, seed + 3) * 40, x: Math.cos(a) * d, z: Math.sin(a) * d, size: 0.7 + hash(i, seed + 4) * 0.9, how: Math.floor(hash(i, seed + 5) * 4) };
 }
 export const fireworks: Kind = {
   name: 'fireworks', big: true, where: [{ n: 1, at: ['Sea Fort', 'Stilt Town', 'Dry Gulch', 'Granite Valley', 'Lighthouse Point', 'Harvest Farm', 'Boardwalk Park'], room: 1.3, tall: 2.2 }, { n: 1, at: ['Boardwalk Park', 'Mirror Lake', 'Geyser Basin', 'The Maze'], room: 1.3, tall: 2.2 }],
@@ -135,12 +135,13 @@ export const fireworks: Kind = {
       for (let i = 0; i < ROCKETS; i++) {
         const q = rocket(i, s.i), t = s.age - q.at; if (t < 0 || t > q.climb + 2.6) continue;
         const c = i % 3 ? PARTY[(i * 5 + s.i) % 8] : s.c, c2 = PARTY[(i * 3 + 2) % 8];
-        if (t < q.climb) { const k = t / q.climb, y = q.up * (1 - (1 - k) ** 2); for (let j = 0; j < 4; j++) r.box(0.5 - j * 0.09, 1.3, 0.5 - j * 0.09, j ? ORANGE : '#fff2b0', q.x + Math.sin(t * 9 + i) * 0.4, y - j * 1.5, q.z); continue; }
-        const a = t - q.climb, open = 1 - Math.exp(-a * 3.2), fade = 1 - ease(a, 1.5, 1.1), n = 46, big = 15 * q.size;
+        if (t < q.climb) { const k = t / q.climb, y = q.up * (1 - (1 - k) ** 2); for (let j = 0; j < 6; j++) r.box(1.1 - j * 0.16, 2.2, 1.1 - j * 0.16, j ? j & 1 ? ORANGE : YELLOW : '#fff2b0', q.x + Math.sin(t * 9 + i) * 0.4, y - j * 2.3, q.z); continue; }
+        const a = t - q.climb, open = 1 - Math.exp(-a * 3.2), fade = 1 - ease(a, 1.5, 1.1), n = 60, big = 21 * q.size;
+        if (a < 0.16) { const z = 9 * q.size * (1 - a / 0.2); r.push().move(q.x, q.up, q.z).ry(i).box(z, z, z, '#ffffff').rx(0.8).rz(0.8).box(z, z, z, '#fff6c8').pop(); }
         for (let j = 0; j < n; j++) {
           // Evenly over a ball, or a ring, a palm or a burst within a burst.
           const v = 1 - 2 * (j + 0.5) / n, h = Math.sqrt(1 - v * v), th = j * 2.39996, ring = q.how === 1, inner = q.how === 2 && j % 3 === 0 ? 0.45 : 1;
-          const x = (ring ? Math.cos(j / n * TAU) : Math.cos(th) * h) * inner, y = (ring ? Math.sin(j / n * TAU) * 0.35 : q.how === 3 ? Math.abs(v) * 0.9 : v) * inner, z = (ring ? Math.sin(j / n * TAU) : Math.sin(th) * h) * inner, d = big * open, drop = a * a * (q.how === 3 ? 3.4 : 1.7), z2 = (0.95 - 0.25 * open) * fade * (0.6 + q.size * 0.5) * (q.how === 3 && a > 0.8 && hash(j, Math.floor(a * 12)) < 0.4 ? 0.3 : 1);
+          const x = (ring ? Math.cos(j / n * TAU) : Math.cos(th) * h) * inner, y = (ring ? Math.sin(j / n * TAU) * 0.35 : q.how === 3 ? Math.abs(v) * 0.9 : v) * inner, z = (ring ? Math.sin(j / n * TAU) : Math.sin(th) * h) * inner, d = big * open, drop = a * a * (q.how === 3 ? 3.4 : 1.7), z2 = (2.3 - 0.8 * open) * fade * (0.6 + q.size * 0.5) * (q.how === 3 && a > 0.8 && hash(j, Math.floor(a * 12)) < 0.4 ? 0.3 : 1);
           r.box(z2, z2 * 1.5, z2, a < 0.12 ? WHITE : inner < 1 ? c2 : c, q.x + x * d, q.up + y * d - drop, q.z + z * d);
         }
       }
@@ -150,17 +151,23 @@ export const fireworks: Kind = {
 
 // ---- The dish on the radio mast
 const SWEEP = 8, WARMS = 50;
+const PANELS = 10, PLATE = ['#aab4c0', '#c3ccd6', '#dbe2ea', '#f2f5f8', RED] as const;
+/** Its rings of panels from the middle out: how far out each is and how far forward, how long and how steep it is, and how wide so that they meet. */
+const BOWL = [0.1, 0.52, 0.92, 1.28, 1.52, 1.6].flatMap((q, i, l) => {
+  if (!i) return [];
+  const p = l[i - 1], deep = (n: number) => 0.24 * n * n, dz = deep(q) - deep(p); return [[(p + q) / 2, (deep(p) + deep(q)) / 2, Math.hypot(q - p, dz) + 0.02, Math.atan(dz / (q - p)), 2.06 * q * Math.tan(Math.PI / PANELS)] as const];
+});
 export const dish: Kind = {
   name: 'dish', big: true, where: [{ n: 9, on: 'radio-mast', off: [-1.95, 22.4, 1], room: 0, tall: 0 }],
-  holds: [[-0.9, 0, 0, 2.4, 2.9, 2.9]], rest: WARMS, size: 2.4, shade: 0, seen: 260, clean: true,
+  holds: [[-1.6, 0.6, 0, 3, 3, 3]], rest: WARMS, size: 3.2, shade: 0, seen: 260, clean: true,
   does(t, by, _, w) { t.n++; w.reveal(by, SWEEP); },
   look(r, s) {
     const on = s.age < SWEEP, ready = s.age > WARMS || !s.n, turn = on ? s.age * 1.6 : Math.sin(s.now * 0.15) * 0.5;
-    r.box(0.9, 0.12, 0.12, IRON, -0.5, 0, 0); r.push().move(-0.95, 0, 0).ry(-Math.PI / 2 + turn).rx(-0.35);
-    drum(r, 0.16, 0.5, IRON, -0.5); for (const [q, z, c] of [[0.35, 0.05, '#aab4c0'], [0.75, 0.14, '#c8d0da'], [1.12, 0.3, '#dbe2ea'], [1.42, 0.52, '#eef2f6']] as const) for (let i = 0; i < 8; i++) r.push().rz(i * TAU / 8).move(0, q, z).rx(0.5 + q * 0.12).box(q * 0.84, 0.46, 0.05, c).pop();
-    for (let i = 0; i < 3; i++) r.push().rz(i * TAU / 3).move(0, 1.3, 0.55).rx(-0.95).box(0.05, 0.05, 1.5, IRON, 0, 0.55, 0.35).pop(); r.box(0.26, 0.26, 0.34, RED, 0, 0, 1.25); s.lit(on || ready).box(0.14, 0.14, 0.1, on ? WHITE : ready ? '#5aff7a' : '#6b3030', 0, 0, 1.45); s.lit(false).pop();
+    r.box(1.7, 0.14, 0.14, IRON, -0.8, 0, 0).up(0.14, 0.5, 0.14, IRON, -1.6, 0, 0); r.push().move(-1.6, 0.55, 0).ry(-Math.PI / 2 + turn).rx(-0.4); drum(r, 0.2, 0.3, IRON, -0.32);
+    BOWL.forEach(([q, z, long, tilt, wide], k) => { for (let i = 0; i < PANELS; i++) r.push().rz(i * TAU / PANELS).move(0, q, z).rx(tilt).box(wide, long, 0.05, PLATE[k]).pop(); });
+    for (let i = 0; i < 3; i++) r.push().rz(i * TAU / 3).move(0, 0.67, 0.8).rx(0.97).box(0.05, 0.05, 1.42, IRON).pop(); r.box(0.26, 0.26, 0.3, RED, 0, 0, 1.22); s.lit(on || ready).box(0.14, 0.14, 0.1, on ? WHITE : ready ? '#5aff7a' : '#6b3030', 0, 0, 1.4); s.lit(false).pop();
     // A light at its elbow, green when it is ready to be set going again.
-    s.lit(on || ready).box(0.3, 0.3, 0.3, on ? Math.floor(s.age * 4) & 1 ? '#fff' : '#ff4a3c' : ready ? '#5aff7a' : '#5b3030', -0.2, -0.7, 0); s.lit(false);
+    s.lit(on || ready).box(0.3, 0.3, 0.3, on ? Math.floor(s.age * 4) & 1 ? '#fff' : '#ff4a3c' : ready ? '#5aff7a' : '#5b3030', -0.35, 0.2, 0); s.lit(false);
   },
   hear(_, fx) { fx.play(S.after([0, S.clunk], [0.25, S.ping], [3.9, S.ping]), 1.5, 240); fx.news('Somebody is at the dish on the radio mast, and can see every one of you on their map.'); },
   sky: { long: SWEEP, look(r, s) { for (let i = 0; i < 3; i++) { const f = (s.age / 2.4 + i / 3) % 1, q = 2 + f * 60, z = 0.5 * (1 - f); for (let j = 0; j < 30; j++) { const a = j * TAU / 30; r.push().move(Math.cos(a) * q, f * 3, Math.sin(a) * q).ry(-a).box(z * 0.6, z * 0.6, q * 0.13, s.c).pop(); } } } },
@@ -195,7 +202,7 @@ export const lens: Kind = {
 // ---- The water tower
 const BURSTS = 4, REFILL = 75, POURS = 4;
 export const tower: Kind = {
-  name: 'water tower', big: true, where: [{ n: 9, on: 'water-tower', off: [0, 5.2, 0], room: 0, tall: 0 }],
+  name: 'water tower', big: true, where: [{ n: 9, on: 'water-tower', off: [0, 2.3, 0], room: 0, tall: 0 }],
   holds: t => t.n >= BURSTS ? [] : [[0, 1.5, 0, 3.2, 3, 3.2]], rest: 0.35, size: 3, tall: 4, shade: 0, seen: 140, clean: true,
   does(t, _, __, w) {
     if (++t.n < BURSTS) return;
@@ -205,20 +212,23 @@ export const tower: Kind = {
   turn(t, w) { if (t.n >= BURSTS && w.host.ticks > t.mind[0]) { t.n = 0; w.tell(t); } },
   look(r, s) {
     const dry = s.n >= BURSTS, left = dry ? 1 - ease(s.age, 2.4, 0.3) : 1 - s.n * 0.05;
-    // A gauge up its side.
-    r.box(0.24, 2.3, 0.06, INK, 0, 1.5, 1.56); s.lit(false).box(0.14, 2.1 * left, 0.08, '#4fc3f0', 0, 0.45 + 1.05 * left, 1.57); for (let i = 0; i < 5; i++) r.box(0.3, 0.03, 0.07, WHITE, 0, 0.5 + i * 0.5, 1.57);
-    r.push().move(0, 1.5, 0); for (let i = 0; i < 4; i++) { r.push().ry(i * TAU / 4 + TAU / 8).move(0, 0, 1.52); disc(r, 0.34, 0.05, WHITE); disc(r, 0.22, 0.06, '#4fc3f0'); disc(r, 0.09, 0.07, WHITE); r.pop(); } r.pop();
+    // A target on each side, and a gauge up two of them. There is a ladder up the middle of one.
+    for (let i = 0; i < 4; i++) {
+      r.push().ry(i * TAU / 4); r.push().move(-0.58, 1.5, 1.53); disc(r, 0.36, 0.05, WHITE); disc(r, 0.24, 0.07, '#4fc3f0'); disc(r, 0.1, 0.09, WHITE); r.pop();
+      if (i % 2 === 0) { r.box(0.26, 2.3, 0.06, INK, 0.6, 1.5, 1.53).box(0.15, 2.1 * left, 0.08, '#4fc3f0', 0.6, 0.45 + 1.05 * left, 1.54); for (let k = 0; k < 5; k++) r.box(0.32, 0.03, 0.08, WHITE, 0.6, 0.5 + k * 0.5, 1.54); }
+      r.pop();
+    }
     s.lit(true);
     // A leak for each splat, and then the bottom drops out of it.
-    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.5 + f * 1.8, q = 0.13 + f * 0.05; r.box(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * 6.2, Math.cos(a) * d); } }
-    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.box(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, 0.1 - f * f * 5.3, Math.sin(a) * d); }
-      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.box(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, -5.15 + Math.sin(f * Math.PI) * 1.3, Math.sin(a) * d); } }
+    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.6 + f * 1.3, q = 0.13 + f * 0.05; r.box(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * 3.4, Math.cos(a) * d); } }
+    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.box(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, -f * f * 2.3, Math.sin(a) * d); }
+      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.box(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, -2.25 + Math.sin(f * Math.PI) * 1.1, Math.sin(a) * d); } }
     s.lit(false);
-    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.box(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, -5.18 + i * 0.001, Math.sin(a) * d); } }
-    const flap = dry ? Math.min(1.7, spring(s.age, 1.6, 2, 0.3) * 1.5) * (1 - ease(s.age, 2, REFILL - 3)) : 0; r.push().move(-0.7, -0.05, 0).rz(-flap).box(1.4, 0.08, 1.4, IRON, 0.7, 0, 0).pop();
+    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.box(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, -2.28 + i * 0.001, Math.sin(a) * d); } }
+    const flap = dry ? Math.min(1.7, spring(s.age, 1.6, 2, 0.3) * 1.5) * (1 - ease(s.age, 2, REFILL - 3)) : 0; r.push().move(-0.7, -0.14, 0).rz(-flap).box(1.4, 0.08, 1.4, IRON, 0.7, 0, 0).pop();
   },
   hear(s, fx) { if (s.n >= BURSTS) fx.play(S.after([0, S.creak], [0.35, S.deluge]), 1.7, 160); else fx.play(S.after([0, S.tin], [0.05, S.gush(1.2, 0.5)]), 1, 70); },
-  runs(s, fx) { if (s.n >= BURSTS && during(s.age, 0.8, POURS)) fx.wet((hash(Math.floor(s.age * 30)) - 0.5) * 4, -5.2, (hash(Math.floor(s.age * 30), 1) - 0.5) * 4, 0.8); },
+  runs(s, fx) { if (s.n >= BURSTS && during(s.age, 0.8, POURS)) fx.wet((hash(Math.floor(s.age * 30)) - 0.5) * 4, -2.25, (hash(Math.floor(s.age * 30), 1) - 0.5) * 4, 0.8); },
 };
 
 // ---- The rockfall

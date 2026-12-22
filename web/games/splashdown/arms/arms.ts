@@ -132,6 +132,7 @@ export const arms = (h: Host): Part => {
     boom(by, [x, y, z], reach) {
       for (const p of props) if (HITS[p.kind] && against(by, p.by) && Math.hypot(p.x - x, p.y + 0.7 - y, p.z - z) < reach + 0.5 && sees(h.world, x, y + 0.2, z, p.x, p.y + 0.9, p.z)) hurt(p, reach > 5 ? Infinity : 5);
     },
+    soaked(rough) { for (const p of props) if (p.kind !== 'smoke' && rough(p.x, p.y, p.z)) gone(p); },
     painted(by, [x, y, z]) {
       for (const p of h.players) if (isRobot(p.id) && jumper(p).pocket && against(p, by) && Math.hypot(p.body.x - x, p.body.y + 1 - y, p.body.z - z) < 4) scared.set(p.id, h.ticks);
     },

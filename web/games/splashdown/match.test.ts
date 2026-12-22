@@ -191,7 +191,7 @@ test('whoever goes out leaves all they had, with the paint that was in it', () =
 test('most finds are something other than a gun, and every kind turns up', () => {
   const dealt = deal(20_000, seeded(3)).filter(Boolean).map(n => KINDS[n - 1]), guns = dealt.filter(k => GUN_OF[k] !== undefined).length / dealt.length;
   assert.ok(guns > 0.3 && guns < 0.5, `${guns}`);
-  assert.deepEqual(KINDS.filter(k => !dealt.includes(k)), ['pistol']);
+  assert.deepEqual(KINDS.filter(k => !dealt.includes(k)), ['pistol', 'key'], 'pistols only lie where they were left, and keys are hidden one by one');
 });
 test('robots land all over, find better guns and play it out to a result', { timeout: 120_000 }, () => {
   const { m, go } = setup({ minutes: 6 }, 1, 9);

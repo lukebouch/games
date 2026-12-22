@@ -2,7 +2,7 @@
 import { groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { seaAt, type Surface, type Tide } from '../sea/surface.ts';
 import { SPEC, type Part, type Point } from './craft.ts';
-import { CRAFT, type Craft } from './drive.ts';
+import { BULK, type Craft } from './drive.ts';
 
 /** Which way up something is, and where. `roll` leans it over to its right and `pitch` lifts its nose. */
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
@@ -86,7 +86,7 @@ export function waterAt(w: World, x: number, z: number, tide?: Tide, any = false
 
 // ---- Walls and other craft
 
-/** Other craft near by, seven numbers each: its place in CRAFT, x, y, z, its yaw, and how fast it goes along x and z. */
+/** Other craft near by, seven numbers each: its place in BULK, x, y, z, its yaw, and how fast it goes along x and z. */
 export const EACH_NEAR = 7;
 export type Near = readonly number[];
 /** Whether anything reaches into a box, which is let start higher over the ground than over what is built, as a hull slides up a beach but not onto a dock. */
@@ -141,7 +141,7 @@ export function against(kind: Craft, x: number, y: number, z: number, yaw: numbe
   const s = SPEC[kind], q = { x: 0, z: 0 };
   let worst = 0;
   for (let i = 0; i < near.length; i += EACH_NEAR) {
-    const o = SPEC[CRAFT[near[i]]], bx = near[i + 1], by = near[i + 2], bz = near[i + 3], far = s.long + s.wide + o.long + o.wide;
+    const o = BULK[near[i]], bx = near[i + 1], by = near[i + 2], bz = near[i + 3], far = s.long + s.wide + o.long + o.wide;
     if (Math.abs(bx - x) > far || Math.abs(bz - z) > far || y + s.low >= by + o.high || y + s.high <= by + o.low) continue;
     const deep = meet(x, z, yaw, s.wide, s.long, bx, bz, near[i + 4], o.wide, o.long, q);
     if (deep > worst) { worst = deep; if (n) { n.x = q.x; n.z = q.z; n.vx = near[i + 5]; n.vz = near[i + 6]; } }

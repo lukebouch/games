@@ -5,11 +5,16 @@ const hearing = (g: Guest) => g.page.evaluate(async () => {
   const w = window as any;
   return Promise.all((w.pcs as RTCPeerConnection[]).filter(p => p.connectionState === 'connected').map(async p => [...(await p.getStats()).values()].find((r: any) => r.type === 'inbound-rtp')?.totalAudioEnergy ?? 0));
 });
-const listenIn = (g: Guest) => g.page.addInitScript(() => {
-  const Real = RTCPeerConnection, all: RTCPeerConnection[] = [];
-  (window as any).pcs = all;
-  window.RTCPeerConnection = class extends Real { constructor(c?: RTCConfiguration) { super({ ...c, iceServers: [] }); all.push(this); } };
-});
+/** Keeps what they connect with, for `hearing`. */
+async function listenIn(g: Guest) {
+  // As somebody who has said yes to the microphone. Chrome hides the address of whoever hasn't behind a name that it asks the network about, and where that gets no answer nobody connects.
+  await g.ctx.grantPermissions(['microphone']);
+  await g.page.addInitScript(() => {
+    const Real = RTCPeerConnection, all: RTCPeerConnection[] = [];
+    (window as any).pcs = all;
+    window.RTCPeerConnection = class extends Real { constructor(c?: RTCConfiguration) { super({ ...c, iceServers: [] }); all.push(this); } };
+  });
+}
 /** Sound arrives from this many people, and keeps coming. */
 async function hears(g: Guest, n: number) {
   await expect.poll(async () => (await hearing(g)).filter(e => e > 0).length, { message: `${g.name} hears ${n}`, timeout: 30_000 }).toBe(n);
@@ -178,6 +183,7 @@ test('in Paintball, the other team out of earshot is silent until the host turns
 test('someone without a microphone can still listen', async ({ visit }) => {
   const a = await visit('Ann'), b = await visit('Bea');
   for (const g of [a, b]) await listenIn(g);
+  await b.ctx.clearPermissions();
   await b.page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotFoundError'); }; });
   await join(b, await create(a));
   await a.page.locator('#call').click(); await letIn(a, b);
@@ -217,7 +223,7 @@ test('the bar has room for the call on a phone', async ({ visit }) => {
     await pick(g, name);
     if (await g.page.locator('#start').isDisabled()) { await g.page.locator('#change').tap(); continue; }
     await start(g);
-    if (id === 'paintball') await g.page.locator('.pb-gear:not(.pb-view)').tap();
+    if (id === 'paintball' || id === 'splashdown') await g.page.locator('.pb-gear:not(.pb-view)').tap();
     for (const call of [false, true]) for (const [width, height] of [[360, 667], [667, 360]]) {
       if (call && await g.page.locator('#call').isVisible()) { await g.page.locator('#call').tap(); await expect(g.page.locator('#mic')).toBeVisible(); }
       await g.page.setViewportSize({ width, height });

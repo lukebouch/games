@@ -5,14 +5,18 @@ import { slide, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import type { Tide } from '../sea/surface.ts';
-import { SPEC, isBoat } from './craft.ts';
+import { SPEC, isBoat, type Spec } from './craft.ts';
 import { EACH_NEAR, meet, seatAt, type Near } from './solid.ts';
-import { afloat, dive, fly, wheel } from './moves.ts';
+import { afloat, dive, wheel } from './moves.ts';
 import { sway } from '../tempest/sway.ts';
 
 /** Everything there is to drive, in the order the view numbers them. */
-export const CRAFT = ['buggy', 'cart', 'jetski', 'speedboat', 'sub', 'balloon', 'pedalo'] as const;
+export const CRAFT = ['buggy', 'cart', 'jetski', 'speedboat', 'sub', 'pedalo'] as const;
 export type Craft = (typeof CRAFT)[number];
+/** How big and heavy whatever people and craft bump into is: everything there is to drive, by its place in CRAFT, and then the basket of a hot-air balloon (balloons/). */
+export const BULK: readonly Pick<Spec, 'wide' | 'long' | 'low' | 'high' | 'mass'>[] = [...CRAFT.map(k => SPEC[k]), { wide: 1.15, long: 1.15, low: 0, high: 1.3, mass: 2 }];
+/** Where that basket is among them. */
+export const BASKET_AT = CRAFT.length;
 /** One of the fleet, `id` being its place in it from 0, and all there is to know of how it moves. Replaced every tick, never changed. */
 export type Drive = {
   id: number; kind: Craft;
@@ -21,24 +25,23 @@ export type Drive = {
   /** How fast it turns to its left, in radians a second. */ turn: number;
   /** Where the wheel is, -1 full left to 1 full right, and how hard the motor works, -1 to 1. */ steer: number; gas: number;
   /** How far it is over what would hold it up, in metres: 0 on the ground or afloat, more in a jump. */ up: number;
-  /** What is left of its boost, 0 to 1. For the balloon, how hot it is. */ fuel: number;
+  /** What is left of its boost, 0 to 1. */ fuel: number;
   /** Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so that no hole holds it. */ jam: number;
   /** HORN, BOOST and the rest, added up. */ on: number;
 };
-/** What others see and hear of it: its horn, its boost or burner, its tyres sliding, the wheels or hull off the ground, and a hull that is on the ground. */
+/** What others see and hear of it: its horn, its boost, its tyres sliding, the wheels or hull off the ground, and a hull that is on the ground. */
 export const HORN = 1, BOOST = 2, SKID = 4, ALOFT = 8, AGROUND = 16;
 /** The one they ride in, and which of its seats they are in, from 1. */
 export type Seat = { id: number; n: number };
 
 export const parked = (id: number, kind: Craft, x: number, y: number, z: number, yaw: number): Drive =>
-  ({ id, kind, x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, turn: 0, steer: 0, gas: 0, up: 0, fuel: kind === 'balloon' ? 0 : 1, jam: 0, on: 0 });
+  ({ id, kind, x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, turn: 0, steer: 0, gas: 0, up: 0, fuel: 1, jam: 0, on: 0 });
 
 /** What a craft does this tick for whoever is at the wheel, or for nobody. `near` is the other craft about it. */
 export function moveOn(w: World, at: Drive, k: K.Control, tide?: Tide, near?: Near, manned = true): Drive {
   const q = { ...at };
   q.on = manned && k.b & K.GADGET ? HORN : 0;
-  if (q.kind === 'balloon') fly(w, q, k, tide, near, manned);
-  else if (q.kind === 'sub') dive(w, q, k, tide, near, manned);
+  if (q.kind === 'sub') dive(w, q, k, tide, near, manned);
   else if (isBoat(q.kind)) afloat(w, q, k, tide, near, manned);
   else wheel(w, q, k, tide, near, manned);
   return q;
@@ -60,7 +63,7 @@ const PUSH = 0.16, SLIP = 0.035;
 function clearOf(w: World, b: Jumper, near: Near) {
   const h = P.heightOf(b), n = { x: 0, z: 0 };
   for (let i = 0; i < near.length; i += EACH_NEAR) {
-    const kind = CRAFT[near[i]], s = SPEC[kind], x = near[i + 1], y = near[i + 2], z = near[i + 3], vx = near[i + 5], vz = near[i + 6];
+    const s = BULK[near[i]], x = near[i + 1], y = near[i + 2], z = near[i + 3], vx = near[i + 5], vz = near[i + 6];
     if (b.y >= y + Math.min(s.high, 2) - 0.1 || b.y + h <= y + s.low) continue;
     const deep = meet(b.x, b.z, 0, 0.3, 0.3, x, z, near[i + 4], s.wide, s.long, n);
     if (!deep) continue;

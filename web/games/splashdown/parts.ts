@@ -1,6 +1,6 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
-import type { Extra, Hang } from '../paintball/arena.ts';
+import type { Extra, Hang, Lens } from '../paintball/arena.ts';
 import type { Meter } from '../paintball/hud.ts';
 import type { Pin } from '../paintball/minimap.ts';
 import type { Player } from '../paintball/match.ts';
@@ -40,6 +40,7 @@ export type Part = {
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
   /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
+  /** Paint that would have splatted them doesn't, as something of this part's saves them. Asked only once nothing else does, so it may use that up. */ spared?(p: Player): boolean;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
@@ -72,6 +73,8 @@ export type Shown = {
   meters?(): Meter[];
   pins?(): Pin[];
   gadget?(): string | null;
+  finds?(x: number, z: number): boolean;
+  lens?(): Lens | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
 };

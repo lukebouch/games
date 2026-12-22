@@ -683,6 +683,8 @@ void main() {
     this.paint.add(tiles, at, n, seed, drips, fleck, col, this.tmp, born);
   }
   /** Light where something is, for drawing it. */
+  /** What it draws on, for a game that lays something over it. */
+  get canvas() { return this.gl.domElement; }
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
   private sunshine = 1;
   /** Play starts with the local lighting. The offline picture renderer can wait for the bake. */

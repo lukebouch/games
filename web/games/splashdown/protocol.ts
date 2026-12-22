@@ -8,11 +8,12 @@ import type { Told as Tools } from './gadgets/tools.ts';
 import type { Told as Fleet } from './fleet/fleet.ts';
 import type { Told as Rides } from './rides/rides.ts';
 import type { Told as Chests } from './chests/chests.ts';
+import type { Told as Park, ToldOne as ParkOne } from './parklife/server.ts';
 
 export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & {
+export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Park & {
   flight: Flight;
   /** Ticks since the plane set off. */
   aloft: number;
@@ -30,4 +31,4 @@ export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & {
   dropped: Find[];
 };
 /** `got` is the last thing they picked up and how many that makes, and `more` is there if it was only paint for a gun they had. */
-export type Own = K.Own & { got?: { n: number; kind: Kind; more?: 1 } };
+export type Own = K.Own & ParkOne & { got?: { n: number; kind: Kind; more?: 1 } };

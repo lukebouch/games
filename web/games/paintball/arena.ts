@@ -104,12 +104,16 @@ export type Extra = {
     meters(): Meter[];
     /** What else to put on the map. */
     pins(): Pin[];
+    /** What they look through that is fixed to the ground, or null: they see out of it with their own eyes. */
+    lens(): Lens | null;
     /** What E would do now, in a word or two for the button on a touch screen, or null for nothing. */
     gadget(): string | null;
     /** How far along a ball's way this tick, 0 to 1, something else is in it, or null. */
     blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   };
 };
+/** How many times nearer it brings things, and how far it turns from `yaw`, in radians: to either side, down and up. */
+export type Lens = { near: number; yaw: number; wide: number; low: number; high: number };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
 export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean };
 /** How high their chest is over their feet. */
@@ -903,7 +907,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item && !m.down) && snap!.phase !== 'over';
     zoom = still() ? +up : clamp(zoom + (up ? dt : -dt) * 7, 0, 1);
     if (input.item !== eyed) { eyed = input.item; if (!up) zoom = 0; }
-    const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.RIFLE].zoom) - 1) * zoom;
+    const lens = m && !spectating ? more?.lens() ?? null : null;
+    if (lens) { input.yaw = turn(lens.yaw + clamp(turn(input.yaw - lens.yaw), -lens.wide, lens.wide)); input.pitch = clamp(input.pitch, lens.low, lens.high); }
+    const near = lens?.near ?? 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.GUNS[m?.gun ?? G.RIFLE].zoom) - 1) * zoom;
     input.scale = 1 / near;
     field.cam.fov = Math.atan(Math.tan(input.prefs.fov * Math.PI / 360) / near) * 360 / Math.PI;
     // The aim is thrown up at once, then eases part of the way back down.
@@ -920,7 +926,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       bob += v * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
-      const view = input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
+      const view = lens ? FIRST : input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
       place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {

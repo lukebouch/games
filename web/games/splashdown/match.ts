@@ -27,6 +27,7 @@ import { closingRing } from './closing.ts';
 import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
+import { parklife } from './parklife/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -72,7 +73,7 @@ export class Splashdown extends PaintballMatch {
     this.long = ticksOf(this.flight);
     this.loot = stock(deal(LOOT.length, rnd), rnd);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host), diving(host), tools(host), parklife(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -257,7 +258,7 @@ export class Splashdown extends PaintballMatch {
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
-    if (!this.smocks.delete(p.id)) return false;
+    if (!this.smocks.delete(p.id) && !this.parts.some(q => q.spared?.(p))) return false;
     p.shield = R.SAVED;
     return true;
   }

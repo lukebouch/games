@@ -30,7 +30,7 @@ function setup(seed = 5, fill = 0) {
   const m = bare(new Splashdown({ settings: { ...R.defaults(), fill, twist: NONE }, players: () => [{ id: 1, name: 'P1', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, rnd));
   let seq = 0; const go = (seconds: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < seconds / TICK; i++) { m.input(1, { a: 'run', k: [K.pack(++seq, K.tidy({ ...K.IDLE, ...k }))] } as never); m.tick(); } };
   const put = (p: Player, x: number, y: number, z: number) => { const b = p.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); };
-  go(G.COUNTDOWN + 0.2); const line = (m as unknown as { parts: Part[] }).parts[0] as Line; return { m, go, put, line, me: m.find(1)!, train: () => trainAt(line.plan, m.ticks) };
+  go(G.COUNTDOWN + 0.2); const line = (m as unknown as { parts: Part[] }).parts.find(p => 'plan' in p) as Line; return { m, go, put, line, me: m.find(1)!, train: () => trainAt(line.plan, m.ticks) };
 }
 const spot = () => ({ x: 0, y: 0, z: 0 }), said = (l: Line) => l.view!() as unknown as Told;
 

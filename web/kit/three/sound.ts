@@ -85,7 +85,8 @@ export function spatialAudio(cam: Camera) {
       };
     },
     source(clear: Clear, at: Spot, loud: number, motion?: Motion) {
-      if (levelAt(Math.hypot(at.x - cam.x, at.y - cam.y, at.z - cam.z), loud) < 0.03) return;
+      // Put this way round, nothing is heard from something that is nowhere either, which the browser would throw at.
+      if (!(levelAt(Math.hypot(at.x - cam.x, at.y - cam.y, at.z - cam.z), loud) >= 0.03)) return;
       return (ctx: AudioContext, fx: GainNode) => {
         if (listener !== ctx.listener) { listener = ctx.listener; orient(listener, cam); }
         const input = ctx.createGain(), air = ctx.createBiquadFilter(), pan = ctx.createPanner();

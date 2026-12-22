@@ -15,6 +15,8 @@ import { showArms } from './arms/show.ts';
 import { showChests } from './chests/show.ts';
 import { showRailway } from './railway/show.ts';
 import { showFleet } from './fleet/show.ts';
+import { showFolk } from './folk/show.ts';
+import { showForage } from './forage/show.ts';
 import { showGadgets } from './gadgets/show.ts';
 import { showHorizon } from './horizon/show.ts';
 import { showLife } from './sea/life.ts';
@@ -77,7 +79,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showRailway, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
+const shows = (air: Air) => [showRadio(air), showFolk, showRailway, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms, showForage];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -153,7 +155,7 @@ export const ride: Extra['open'] = given => {
     finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
     soft: at => parts.some(p => p.soft?.(at)),
     wings,
-    dress: id => first(p => p.dress?.(id)),
+    dress(id) { const o = first(p => p.dress?.(id)); return first(p => p.alter?.(id, o)) ?? o; },
     frame(dt, tick, part) {
       if (!v) return;
       time += dt;

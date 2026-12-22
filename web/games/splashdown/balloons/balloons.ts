@@ -52,8 +52,8 @@ export const balloonsOf = new WeakMap<World, { all(): readonly Balloon[]; push(i
 /** What it needs to know of a legend: whether it flies, where it is, and where its lightning strikes, as wildlife/legend.ts has it. */
 export type Bird = { k: { leaves: string }; at: Spot; gone: boolean; marks: readonly number[] };
 
-/** `there` is whatever else has been put about the island for this match, and how much room it takes. */
-export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: number; z: number; room: number }[], bird?: Bird): Part & { balloons: readonly One[] } {
+/** `there` is whatever else has been put about the island for this match, and how much room it takes, and `meet` is where the balloon meet is, if it is there. */
+export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: number; z: number; room: number }[], bird?: Bird, meet?: { x: number; z: number }): Part & { balloons: readonly One[] } {
   const w = host.world, { rnd } = host, calm = dealWinds(rnd), hw = w.w / 2, hd = w.d / 2, all: One[] = [];
   const taken = [...there, ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...(w.marks ?? []).filter(m => m.is !== 'balloon').map(({ x, z, kind }) => ({ x, z, room: kind === 'craft' ? 3 : 1 }))];
   const clear = (x: number, z: number, room: number) => taken.every(o => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.room + room) ** 2);
@@ -64,7 +64,7 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
   const many = rnd(), n = many < MANY[0] ? 1 : many < MANY[0] + MANY[1] ? 2 : 3, looks = new Set<number>();
   const design = () => { let d; do d = Math.floor(rnd() * DESIGNS.length); while (looks.has(d)); looks.add(d); return d; }, guest = () => 1 + Math.floor(rnd() * (GUESTS.length - 1));
   const add = (at: Balloon, who: number, course: One['course']): One => { const o: One = { at, design: design(), guest: who, in: [], torn: [], flat: 0, spent: 0, waits: 0, trail: [], now: { x: 0, y: 0, z: 0, yaw: 0, ax: 0, az: 0 }, course, till: 0 }; o.now = stands(at); all.push(o); return o; };
-  const drifts = rnd() < ADRIFT, spots = berths(w, drifts ? n - 1 : n, rnd, clear);
+  const drifts = rnd() < ADRIFT, spots = berths(w, drifts && !(meet && n < 2) ? n - 1 : n, rnd, clear, meet);
   for (const { x, y, z } of spots) { const a = rnd() * Math.PI * 2; add({ ...resting(all.length, x, y, z, winds), c: Math.cos(a), s: Math.sin(a) }, rnd() < LURKS ? guest() : 0, null); }
   if (drifts || !all.length) {
     // Up already, a good way upwind of somewhere, so that it comes over the island.

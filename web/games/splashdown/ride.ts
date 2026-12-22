@@ -249,7 +249,7 @@ export const ride: Extra['open'] = given => {
       if (!v) return '';
       if (v.phase === 'ready') return `${SKIES[v.sky[0]].name} · ${v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land'}`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
-      const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
+      const m = mine(), w = world(), high = (m?.air || m?.rail?.on === 'balloon') && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
       const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
       return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;

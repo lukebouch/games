@@ -128,6 +128,10 @@ test('there is always somewhere to tie them down, in the open and not near each 
     for (const b of some) { assert.equal(groundAt(w, b.x, b.z), b.y); assert.ok(!overlaps(w, b.x - 4, b.y + 4, b.z - 4, b.x + 4, b.y + 40, b.z + 4)); }
   }
 });
+test('one is tied down as near to the balloon meet as there is room', () => {
+  const w = island(), meet = { x: 66, z: 114 };
+  for (let s = 1; s < 12; s++) assert.ok(berths(w, 1, dice(s * 13), () => true, meet).some(b => Math.hypot(b.x - meet.x, b.z - meet.z) < 80));
+});
 test('left to itself it finds the height that takes it near to where it is bound', () => {
   const w = island(), rnd = dice(5), miss: number[] = [];
   for (let run = 0; run < 14; run++) {

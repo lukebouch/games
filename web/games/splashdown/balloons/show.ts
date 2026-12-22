@@ -9,7 +9,7 @@ import { contact, lit, seen } from '../../paintball/shading.ts';
 import { groundAt } from '../../paintball/world.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { today } from '../skies/today.ts';
+import { today, type Hour } from '../skies/today.ts';
 import { basket, burner, guest, streamer, tethers, toy } from './basket.ts';
 import { FAR, bags, cloth, type Bag } from './cloth.ts';
 import { DESIGNS, GUESTS, fatOf } from './designs.ts';
@@ -30,6 +30,8 @@ const TAUGHT = 9;
 const LETS = 11, RISES = 2.4, POPS = 96;
 /** How long the line under it is, with a ribbon every so often, in metres, which shows how it blows lower down. */
 const LINE = 15, RIBBON = 3;
+/** How much of the little flame that is always lit shows in the cloth, by the hour. */
+const GLOWS: Partial<Record<Hour, number>> = { night: 0.42, dusk: 0.3, dawn: 0.08, golden: 0.06 };
 /** Shadow: how many spots of it there are each way, and how far apart. */
 const SPOTS = 3, SPREAD = 1.7;
 type Aboard = { id: number; r: number; d: number; at: Spot & { vx: number; vz: number } };
@@ -37,7 +39,7 @@ type Ship = Stands & {
   n: number; design: number; heat: number; gas: number; on: number; holes: number; flat: number; guest: number; who: Aboard[];
   vx: number; vy: number; vz: number; /** Its own light, and when that was last looked up. */ light: Float32Array; lit: number;
   /** How much of its flame shows in the cloth. */ glow: number; bag: readonly [Bag, Bag]; /** The paint on it, as it was last put there. */ torn: readonly number[] | null;
-  /** When the next piece of each noise is due. */ hum: number; hiss: number; creak: number; fell: number; lean: number;
+  /** When the next piece of each noise is due. */ hum: number; hiss: number; creak: number; fell: number; lean: number; /** How small whoever odd is in it has made itself for whoever got in. */ low: number;
   /** When the next little balloon goes. */ next: number;
 };
 type Toy = Spot & { c: string; born: number };
@@ -52,7 +54,7 @@ export const showBalloons: Show = stage => {
 
   const make = (n: number, f: readonly number[], o: number): Ship => ({
     n, design: f[o], x: f[o + 1], y: f[o + 2], z: f[o + 3], yaw: f[o + 4], ax: f[o + 5], az: f[o + 6], heat: f[o + 7], gas: f[o + 8], on: f[o + 9], holes: f[o + 10], flat: f[o + 11], guest: f[o + 12], who: Array.from({ length: SEATS }, () => ({ id: 0, r: 0, d: 0, at: { x: 0, y: 0, z: 0, vx: 0, vz: 0 } })),
-    vx: 0, vy: 0, vz: 0, light: new Float32Array([0, 0, 0, 1]), lit: -9, glow: 0, bag: bags(DESIGNS[f[o]], fatOf(f[o]), mat, field.things.mesh.parent!), torn: null, hum: 0, hiss: 0, creak: 1, fell: 0, lean: 0, next: 2 + n * 3.3,
+    vx: 0, vy: 0, vz: 0, light: new Float32Array([0, 0, 0, 1]), lit: -9, glow: 0, bag: bags(DESIGNS[f[o]], fatOf(f[o]), mat, field.things.mesh.parent!), torn: null, hum: 0, hiss: 0, creak: 1, fell: 0, lean: 0, low: 0, next: 2 + n * 3.3,
   });
   /** The one you are in, by your own controls. */
   const mine = () => { const r = me()?.rail; return r?.on === 'balloon' ? r : null; };
@@ -61,6 +63,7 @@ export const showBalloons: Show = stage => {
     while (hist.length > 2 && hist[1].tick <= tick) hist.shift();
     const a = hist[0], b = hist[1] ?? a, k = b === a ? 0 : clamp((tick - a.tick) / (b.tick - a.tick || 1), 0, 1), own = mine();
     for (let o = 0, n = 0; o < a.f.length; o += EACH, n++) {
+      if (ships[n] && ships[n].design !== a.f[o]) { for (const q of ships[n].bag) q.dispose(); delete ships[n]; }
       const f = a.f, g = b.f, s = ships[n] ??= make(n, f, o), on = s.on, by = (i: number) => lerp(f[o + i], g[o + i], k), { x, y, z } = s;
       if (own?.n !== n) { s.x = by(1); s.y = by(2); s.z = by(3); s.yaw = f[o + 4] + angle(g[o + 4] - f[o + 4]) * k; s.ax = by(5); s.az = by(6); s.heat = by(7); s.gas = by(8); s.on = f[o + 9]; }
       s.holes = f[o + 10]; if (!s.flat && f[o + 11] > 0 && time > 1 && how(s) < 60) sound(sigh, s.x, s.y + 4, s.z, 0.9); s.flat = by(11); s.guest = f[o + 12];
@@ -111,14 +114,14 @@ export const showBalloons: Show = stage => {
   }
 
   /** Its cloth, over its basket: it leans with that, breathes with the flame, and once there is nothing in it lies down the way the wind goes. */
-  function hoist(s: Ship, night: boolean) {
+  function hoist(s: Ship, idle: number) {
     const w = world(), d = how(s), near = d < FAR ? 0 : 1, bag = s.bag[near], out = d > 900 || !w;
     s.bag[1 - near].mesh.visible = false; bag.mesh.visible = !out;
     if (out) return;
     const torn = v!.torn[s.n] ?? [];
     if (s.torn !== torn) { s.torn = torn; for (const b of s.bag) b.paint(torn, colour); }
     // By day the flame hardly shows through it, and by night the whole of it is a lantern.
-    const flick = still() ? 0.95 : 0.88 + 0.12 * Math.sin(time * 27 + s.n) * Math.sin(time * 11.3), to = s.flat ? 0 : s.on & BURN ? 1 * flick : s.gas > 0 && night ? 0.2 : 0;
+    const flick = still() ? 0.95 : 0.88 + 0.12 * Math.sin(time * 27 + s.n) * Math.sin(time * 11.3), to = s.flat ? 0 : s.on & BURN ? 1 * flick : s.gas > 0 ? idle : 0;
     s.glow += (to - s.glow) * (s.on & BURN ? 0.4 : 0.1);
     bag.shine(s.light, Math.round(s.glow * 40) / 40);
     const e = bag.mesh.matrix.elements, c = Math.cos(s.yaw), n = Math.sin(s.yaw), slack = s.flat ? 1 : clamp(0.93 + s.heat * 0.12, 0.93, 1), u = 1 / Math.sqrt(1 + s.ax * s.ax + s.az * s.az);
@@ -205,6 +208,7 @@ export const showBalloons: Show = stage => {
       for (const s of ships) {
         const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
         for (const o of s.who) if (o.id) { const x = o.r * c + o.d * n, z = o.d * c - o.r * n, { at } = o, r = o.at.vx, d = o.at.vz; at.x = s.x + x; at.y = s.y + BASKET.floor - s.ax * x - s.az * z; at.z = s.z + z; at.vx = r * c + d * n; at.vz = d * c - r * n; }
+        s.low += ((s.who.some(o => o.id) ? 1 : 0) - s.low) * Math.min(1, dt * 4);
         noises(s, dt);
         if (time - s.lit > 0.3) { s.lit = time; field.light(s.x, s.y + 3, s.z, s.light); }
       }
@@ -218,16 +222,16 @@ export const showBalloons: Show = stage => {
       solid.begin(); dark.begin();
       const w = world(), t = still() ? 0 : time, now = today(v);
       if (w && v) {
-        const night = now?.hour === 'night', sunny = !night && (now?.rain ?? 0) < 0.2 && (now?.snow ?? 0) < 0.2;
+        const night = now?.hour === 'night', idle = GLOWS[now?.hour ?? 'day'] ?? 0, sunny = !night && (now?.rain ?? 0) < 0.2 && (now?.snow ?? 0) < 0.2;
         for (const s of ships) {
           const d = how(s), far = d < FULL ? 0 : d < PART ? 1 : 2, c = CLOTHS[DESIGNS[s.design]], own = was === s.n;
-          hoist(s, night); if (sunny && !s.flat) shades(s);
+          hoist(s, idle); if (sunny && !s.flat) shades(s);
           if (d > SEEN || !field.inView(s.x, s.y + (far < 2 ? 0 : 2), s.z, far < 2 ? 18 : 6)) continue;
           solid.light = s.light;
           const at = () => solid.rig.reset().move(s.x, s.y, s.z).rz(-Math.atan(s.ax)).rx(Math.atan(s.az)).ry(s.yaw);
           basket(at(), far, s.gas, c[0]);
           if (!s.flat) burner(at(), far, s.on & BURN ? 1 : 0, s.gas > 0 && far < 2, t, on => { solid.light = on ? FIRE : s.light; });
-          if (far < 2) { tethers(at(), !!(s.on & TIED), Math.min(1.3, s.y + 0.9 - groundAt(w, s.x, s.z)), c[1], (x, z) => groundAt(w, s.x + x * Math.cos(s.yaw) + z * Math.sin(s.yaw), s.z + z * Math.cos(s.yaw) - x * Math.sin(s.yaw)) - s.y); if (s.guest) guest(at(), GUESTS[s.guest] as Exclude<(typeof GUESTS)[number], ''>, t, s.n); }
+          if (far < 2) { tethers(at(), !!(s.on & TIED), Math.min(1.3, s.y + 0.9 - groundAt(w, s.x, s.z)), c[1], (x, z) => groundAt(w, s.x + x * Math.cos(s.yaw) + z * Math.sin(s.yaw), s.z + z * Math.cos(s.yaw) - x * Math.sin(s.yaw)) - s.y); if (s.guest) guest(at(), GUESTS[s.guest] as Exclude<(typeof GUESTS)[number], ''>, t, s.n, s.low); }
           if (!s.flat) breezes(s, own ? 0 : far);
           if (far < 2 && s.holes) streams(s);
           if (far < 2) { const g = groundAt(w, s.x, s.z); if (s.y - g < 4) dark.rig.reset().move(s.x, Math.max(-0.55, g) + 0.03, s.z).box(3.6, 0.01, 3.6, '#000'); }

@@ -40,7 +40,7 @@ import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
 import { parklife } from './parklife/server.ts';
-import { deal as dealTown, withTown } from './visitors/town.ts';
+import { deal as dealTown, parties, withTown } from './visitors/town.ts';
 import { visitors } from './visitors/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
@@ -130,7 +130,7 @@ export class Splashdown extends PaintballMatch {
     let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
     const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about)];
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
-    this.parts = [balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend), ...parts];
+    this.parts = [balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground), ...parts];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

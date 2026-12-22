@@ -39,11 +39,15 @@ export function survey(w: World): Berth[] {
 }
 /** How far apart two are tied down, in metres, and how likely one is to be on a field made for it. */
 const APART = 105, FIELD = 0.65;
-/** `n` of them for a match, as far as there is room. `clear` says whether nothing of the match's own is in the way. */
-export function berths(w: World, n: number, rnd: () => number, clear: (x: number, z: number, room: number) => boolean): Berth[] {
+/** How far from the balloon meet one may be tied down to be of it, in metres. */
+const OF_IT = 80;
+/** `n` of them for a match, as far as there is room. `clear` says whether nothing of the match's own is in the way, and `meet` is where the balloon meet is on the days there is one, which has one of them beside it. */
+export function berths(w: World, n: number, rnd: () => number, clear: (x: number, z: number, room: number) => boolean, meet?: { x: number; z: number }): Berth[] {
   const all = survey(w), fields = all.filter(b => b.field), out: Berth[] = [];
   const good = (b: Berth) => out.every(o => (o.x - b.x) ** 2 + (o.z - b.z) ** 2 > APART * APART) && clear(b.x, b.z, BASKET.half + 2.4) && (b.field || opens(w, b.x, b.z));
-  if (fields.length && rnd() < FIELD) { const b = fields[Math.floor(rnd() * fields.length)]; if (good(b)) out.push(b); }
+  const far = (b: Berth) => (b.x - meet!.x) ** 2 + (b.z - meet!.z) ** 2, by = meet && all.filter(b => far(b) < OF_IT ** 2).sort((a, b) => far(a) - far(b)).find(good);
+  if (by) out.push(by);
+  if (out.length < n && fields.length && rnd() < FIELD) { const b = fields[Math.floor(rnd() * fields.length)]; if (good(b)) out.push(b); }
   for (let i = 0; out.length < n && all.length && i < 200; i++) { const b = all[Math.floor(rnd() * all.length)]; if (good(b)) out.push(b); }
   return out;
 }

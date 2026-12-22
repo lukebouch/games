@@ -65,10 +65,12 @@ export function streamer(r: Rig, x: number, z: number, long: number, wide: numbe
 }
 
 type Guest = Exclude<(typeof GUESTS)[number], ''>;
-/** Whoever is along, in the back of the basket, looking about. `t` runs on and `n` is which balloon it is, so that no two do the same. */
-export function guest(r: Rig, who: Guest, t: number, n: number) {
+/** Whoever is along, in the back of the basket, looking about. `t` runs on, `n` is which balloon it is, so that no two do the same, and `low` is how far it has made itself small, 0 to 1, for people who want to see out. */
+export function guest(r: Rig, who: Guest, t: number, n: number, low: number) {
   const look = Math.sin(t * 0.37 + n * 2) * 0.9 + Math.sin(t * 0.13 + n) * 0.5, nod = Math.sin(t * 0.61 + n) * 0.12;
   r.push().move(0, floor, 0.62);
+  if (who === 'goose') r.move(0, high - floor + 0.02, 0.44);
+  r.scale(1 - 0.42 * low);
   if (who === 'sheep') {
     // Sitting up, all wool.
     r.up(0.46, 0.78, 0.42, '#e9e2d0', 0, 0.2); for (let i = 0; i < 15; i++) { const a = i * 2.4, y = 0.24 + (i % 5) * 0.16; r.box(0.21, 0.19, 0.21, i % 3 ? '#f7f2e6' : '#ded5bf', Math.sin(a) * 0.23, y, Math.cos(a) * 0.2); } for (const s of both) r.up(0.1, 0.22, 0.1, INK, s * 0.14, 0).box(0.1, 0.3, 0.1, INK, s * 0.2, 0.7, -0.26);
@@ -81,7 +83,7 @@ export function guest(r: Rig, who: Guest, t: number, n: number) {
     r.up(0.38, 0.14, 0.36, RED, 0, 0.12).up(0.28, 0.16, 0.26, RED, 0, 0.26, 0.02).up(0.16, 0.18, 0.16, RED, 0, 0.42, 0.05);
   } else if (who === 'goose') {
     // On the rim, thinking of flying, and thinking better of it.
-    const f = Math.max(0, Math.sin(t * 0.7 + n)) ** 8; r.move(0, high - floor + 0.02, 0.44).ry(look * 0.5).up(0.34, 0.32, 0.6, WHITE, 0, 0.12).up(0.2, 0.16, 0.2, '#e9e4d6', 0, 0.22, 0.36); for (const s of both) r.push().move(s * 0.18, 0.36, 0.04).rz(s * f * 1.5).box(0.06 + f * 0.5, 0.24 - f * 0.18, 0.46, '#e9e4d6', s * (0.02 + f * 0.24), 0, 0).pop().up(0.05, 0.13, 0.05, ORANGE, s * 0.08, 0);
+    const f = Math.max(0, Math.sin(t * 0.7 + n)) ** 8; r.ry(look * 0.5).up(0.34, 0.32, 0.6, WHITE, 0, 0.12).up(0.2, 0.16, 0.2, '#e9e4d6', 0, 0.22, 0.36); for (const s of both) r.push().move(s * 0.18, 0.36, 0.04).rz(s * f * 1.5).box(0.06 + f * 0.5, 0.24 - f * 0.18, 0.46, '#e9e4d6', s * (0.02 + f * 0.24), 0, 0).pop().up(0.05, 0.13, 0.05, ORANGE, s * 0.08, 0);
     r.move(0, 0.4, -0.26).rx(nod).up(0.13, 0.42, 0.13, WHITE).move(0, 0.48, -0.03).ry(look).box(0.18, 0.17, 0.22, WHITE).box(0.1, 0.07, 0.15, ORANGE, 0, -0.02, -0.17); for (const s of both) r.box(0.02, 0.04, 0.04, INK, s * 0.095, 0.03, -0.04);
   } else if (who === 'scarecrow') {
     r.box(0.08, 1.5, 0.08, DARK, 0, 0.75).box(1.36, 0.07, 0.07, DARK, 0, 1.12).up(0.44, 0.6, 0.26, '#6a86c9', 0, 0.62).box(0.12, 0.12, 0.02, GOLD, 0.1, 0.95, -0.14); for (const s of both) r.box(0.42, 0.15, 0.17, '#6a86c9', s * 0.42, 1.12).box(0.14, 0.1, 0.12, GOLD, s * 0.68, 1.12);

@@ -10,7 +10,8 @@ import { bagOf, fits } from '../../paintball/physics.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import type { Player } from '../../paintball/match.ts';
 import { step, type Jumper } from '../drop.ts';
-import { SLOTS, gunWith } from '../gear.ts';
+import { gunWith } from '../gear.ts';
+import { pocket } from '../arms/pocket.ts';
 import { island } from '../island.ts';
 import { Splashdown } from '../match.ts';
 import type { Part } from '../parts.ts';
@@ -119,7 +120,7 @@ test('one hit gets somebody up from an instrument or a bench, still in and with 
 });
 test('G is for a gun lying by a bench, whichever of them is looked at, and for the bench once that is gone', () => {
   const s = setup(), q = s.part.sits.find(o => o.pose === 0 && !s.part.left.some(l => Math.hypot(l.x - o.x, l.z - o.z) < 4))!, p = s.m.find(1)!, h = { yaw: q.yaw! };
-  p.weapon.bag = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false)).slice(0, SLOTS);
+  p.weapon.bag = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false)); for (const k of ['duck', 'tent', 'smoke'] as const) pocket(p, k, 1);
   const x = q.fx - Math.sin(q.yaw!) * 0.6, z = q.fz - Math.cos(q.yaw!) * 0.6, offered = () => s.m.viewFor(1).perch; s.put(1, x, q.fy + 0.02, z); s.go(0.2, { 1: h }); assert.equal(offered(), -1, 'not offered the bench');
   (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [x + Math.cos(q.yaw!) * 0.6, q.fy, z - Math.sin(q.yaw!) * 0.6], 2);
   s.go(0.1, { 1: h }); assert.equal(offered(), undefined, 'offered the bench rather than the gun'); s.go(TICK, { 1: { ...h, b: K.DROP } }); s.go(3 * TICK, { 1: h }); assert.equal(s.body().perch, undefined); assert.ok(bagOf(p.weapon).some(g => g.gun === G.RPG));

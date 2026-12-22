@@ -24,6 +24,7 @@ import { blowsOn, sailed, whirled } from './tempest/whirled.ts';
 import { digest, fed } from './forage/step.ts';
 import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
+import { swapped } from './slots.ts';
 import type { Jumper, Way } from './jumper.ts';
 
 /** `at` is them in the hold (hold.ts), and all else on their body follows from it: where that is on the field, and how fast they go about in the plane. */
@@ -34,8 +35,10 @@ export type { Jumper };
 const HIGH = 3;
 /** How fast they run with nothing on them, as a share of Paintball's own. */
 const BARE = 1.2;
+/** The most of it that what they carry takes off them, as with every slot full and everything on they would crawl. */
+const LADEN = 0.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
-const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k])));
+const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - Math.min(LADEN, (b.pack ?? 0) + weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k]))));
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
 const WAYS: readonly Way[] = [whirled, snowed, ballooned, mounted, swept, perched, drive, ridden, trained, swim, gadgets];
 
@@ -69,7 +72,8 @@ export const heightOver = (w: World, b: P.Body, most = 400) => cast(w, b.x, b.y 
 
 /** Like physics.ts stepAndTrigger, which it calls once nobody is in the air. */
 export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops) => {
-  const b = body as Jumper, item = K.itemOf(k);
+  const b = body as Jumper, item = K.itemOf(k), move = K.moveOf(k);
+  if (move && b.slots) b.slots = swapped(b.slots, ...move);
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m); if (w.floors) grip(w, b);

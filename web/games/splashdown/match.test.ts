@@ -13,6 +13,7 @@ import { HOLD_L, HOLD_W, LIP, headingOf } from './flight.ts';
 import { ABOARD } from './protocol.ts';
 import { placeFor } from '../paintball/gear.ts';
 import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
+import { pocket } from './arms/pocket.ts';
 import * as P from '../paintball/physics.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK, seatsFor } from '../../shared/protocol.ts';
@@ -118,9 +119,10 @@ function landed() {
   const bag = () => P.bagOf(it.me.weapon).map(h => [h.gun, h.ammo, h.spare]), hold = (g: G.Gun) => ({ b: K.holding(g) });
   return { ...it, put, bag, hold, lies: () => m.dropped.map(d => d.kind) };
 }
-test('three guns are carried, each with its own paint, and G swaps the one in hand for a fourth', () => {
+test('several guns are carried, each with its own paint, and with no room for another G swaps the one in hand', () => {
   const { go, me, put, bag, hold, lies } = landed();
   assert.deepEqual(bag(), [[G.PISTOL, 15, 15]]);
+  pocket(me, 'grenades', 1); pocket(me, 'sentry', 1); pocket(me, 'tent', 1);
   put('rifle', 'machine', 'sniper'); go(1, hold(G.PISTOL));
   assert.deepEqual(bag(), [[G.PISTOL, 15, 15], [G.RIFLE, 30, 30], [G.MACHINE, 85, 45]]);
   assert.equal(me.weapon.gun, G.PISTOL, 'nothing changes hands by itself'); assert.deepEqual(lies(), ['sniper']);

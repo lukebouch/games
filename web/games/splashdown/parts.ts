@@ -138,7 +138,7 @@ export type Shown = {
   veils?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
   hides?(id: number): boolean;
   dots?(): Dot[];
-  /** What of this part is in their pocket, unless that is grenades or a sentry. */ pocket?(): Pocket | null;
+  /** Every kind of thing they have to throw or set down. */ things?(): readonly Pocket[];
   used?(): void;
   after?(k: Control, seq: number): boolean;
   soul?(dt: number): Soul | null;

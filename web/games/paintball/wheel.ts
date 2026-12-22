@@ -12,4 +12,6 @@ export class WheelKind {
     this.last = e.timeStamp;
     return this.was;
   }
+  /** How many notches of a wheel an event is, as a page that is busy hears of several in one. On a Mac a quick notch counts for several as well, so there each is taken for one. */
+  static notches(e: { wheelDeltaY?: number }, mac: boolean) { const n = Math.abs(e.wheelDeltaY ?? 0) / 120; return !mac && Number.isInteger(n) && n > 0 ? n : 1; }
 }

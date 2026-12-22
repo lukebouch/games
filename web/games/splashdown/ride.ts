@@ -36,7 +36,7 @@ import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
-import { GUN_OF, KINDS, NAMES, ODD_GUNS, SLOTS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, NAMES, ODD_GUNS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
@@ -60,6 +60,8 @@ import { showSound } from './sound/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
+import { itemOf, kindIn } from './slots.ts';
+import { like, likes } from './order.ts';
 
 /** How far off finds are drawn, in metres, and the most at once. */
 const SEEN = 75, MOST = 28;
@@ -113,7 +115,7 @@ export const ride: Extra['open'] = given => {
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
-  const held = () => first(p => p.pocket?.());
+  const things = () => parts.flatMap(p => p.things?.() ?? []);
   function wings(id: number) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); }
   const cloth = (id: number) => first(p => p.cloth?.(id)) ?? undefined;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
@@ -243,11 +245,15 @@ export const ride: Extra['open'] = given => {
       }
       let here = first(p => p.ask?.());
       if (here) return here;
-      const bag = bagOf(m), had = held();
+      const bag = bagOf(m), full = !!m.slots && !m.slots.includes(null), kind = kindIn(given.holding()), hand = kind && m.slots?.includes(given.holding()) ? kind : null;
       if (!m.mount) each((kind, x, y, z) => {
         if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
-        const gun = GUN_OF[kind], mine = gun !== undefined ? bag.length >= SLOTS && !bag.some(h => h.gun === gun) ? NAMES[kindOf(m)] : null : isPocketed(kind) && had && had.name !== NAMES[kind] ? had.name : null;
-        if (mine) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`;
+        // Anything there is room for is theirs already.
+        if (!full) return;
+        const gun = GUN_OF[kind];
+        if (gun !== undefined ? bag.some(h => h.gun === gun) : !isPocketed(kind) || m.slots!.includes(itemOf(kind))) return;
+        here = gun === undefined && !hand && bag.length < 2 ? `Hold something else to swap it for the ${NAMES[kind]}`
+          : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
       });
       if (here || inAll(m)) return here;
       return bag.some(inAll) ? forDevice({ keys: 'Out of water: stand in some, or press Q for another gun', pad: 'Out of water: stand in some, or press LB for another gun', touch: 'Out of water: stand in some, or tap another gun' }) : 'Out of water: stand in some, or find a jug or another gun';
@@ -270,7 +276,9 @@ export const ride: Extra['open'] = given => {
     flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
-    pocket: held,
+    things,
+    row: () => mine()?.slots ?? null,
+    likes, like,
     used() { for (const p of parts) p.used?.(); },
     veils: (...way) => parts.some(p => p.veils?.(...way)),
     hides: id => parts.some(p => p.hides?.(id)),

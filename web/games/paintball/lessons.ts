@@ -15,8 +15,8 @@ export const lessonsIn = (v: unknown): Lesson[] | undefined => (Array.isArray(v)
 /** How things are for someone who is playing and could do as they are told. */
 export type Now = {
   gun: G.Gun; item: G.Item; ammo: number; hopper: number; reload: number;
-  /** Balls left to reload from, where they run out, and how many slots guns have, where there are several. */
-  spare?: number; slots?: number;
+  /** Balls left to reload from, where they run out, and what is in each slot, where they put them in order themselves. */
+  spare?: number; row?: readonly (G.Item | null)[] | null;
   /** In a base, which no paint leaves. */
   safe: boolean;
   /** They are being told how to change their gun, which only moving is worth interrupting. */
@@ -100,13 +100,13 @@ export class Lessons {
 
 /** What to press for each, by the names the controls have in the menu and on the screen. */
 export function words(l: Lesson, s: Now, d: Device): string {
-  const by = (keys: string, pad: string, touch: string) => ({ keys, pad, touch })[d], wet = s.water;
+  const by = (keys: string, pad: string, touch: string) => ({ keys, pad, touch })[d], wet = s.water, key = (i: G.Item) => (s.row ? s.row.indexOf(i) + 1 : G.slotOf(i));
   switch (l) {
     case 'hill': return `Hill contested! ${wet ? 'Soak' : 'Splat'} them to claim it`;
     case 'sentry': return s.item === G.SENTRY ? by('Click to place your sentry', 'Press RT to place your sentry', 'Tap Place to put down your sentry')
-      : by(`Press ${G.slotOf(G.SENTRY, s.slots)}, then click to place your sentry`, 'LB to your sentry, then RT to place it', 'Tap Sentry, then Place');
+      : by(`Press ${key(G.SENTRY)}, then click to place your sentry`, 'LB to your sentry, then RT to place it', 'Tap Sentry, then Place');
     case 'grenade': { const it = wet ? 'water balloon' : 'grenade'; return s.item === G.GRENADE ? by(`Click to throw your ${it}`, `Press RT to throw your ${it}`, `Tap Throw to throw your ${it}`)
-      : by(`Press ${G.slotOf(G.GRENADE, s.slots)}, then click to throw your ${it}`, `LB to your ${it}, then RT to throw it`, `Tap ${wet ? 'Water balloons' : 'Grenade'}, then Throw`); }
+      : by(`Press ${key(G.GRENADE)}, then click to throw your ${it}`, `LB to your ${it}, then RT to throw it`, `Tap ${wet ? 'Water balloons' : 'Grenade'}, then Throw`); }
     case 'move': return by('W A S D to move, mouse to look', 'Left stick to move, right stick to look', 'Drag on the left to move, right to look');
     case 'fire': return s.gun === G.RPG ? by('Click for the map, aim, then click to fire', 'RT for the map, aim, then RT to fire', 'Tap Map, drag to aim, then fire')
       : by('Click to fire', 'Press RT to fire', 'Tap a crosshair button to fire');

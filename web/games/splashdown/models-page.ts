@@ -2,12 +2,13 @@
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
 import { POSE, fighter, hands, type Hold, BACK, FEET } from '../paintball/models.ts';
-import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, THING, specOf, type Gun } from '../paintball/rules.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from '../paintball/rules.ts';
 import { GOLD } from '../paintball/look.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
 import { FLYING } from './arms/models.ts';
 import { bush, duck, inHand, pad, pot, smoke as fog, sprigs, sprinkler, tent } from './arms/things.ts';
 import { THINGS } from './arms/rules.ts';
+import { itemOf } from './slots.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
@@ -91,7 +92,7 @@ const SHOTS: Record<string, Shot> = {
   'odd-side': { eye: [-7, 1.6, -0.6], to: [0, 1.15, -0.6], fov: 42, size: 6, ground: 0, draw: b => ODD.forEach((g, i) => armed(b, i * 0.02, (1.5 - i) * 1.6 - 0.2, 0, g, i, { reload: -1 })) },
   'odd-close': { eye: [-2.6, 0.8, -1.1], to: [0, 0, 0], fov: 46, size: 4, ground: -9, draw: b => ODD.forEach((g, i) => gunModel(b.rig.reset().move(0, 0.55 - Math.floor(i / 2) * 1.05, (0.5 - i % 2) * 1.6 + 0.1).scale(1.05), g, COLORS[i], 9, 0)) },
   'odd-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held([...ODD.map(item => ({ item })), { item: SLINGSHOT, ammo: 0 }, { item: BLUNDERBUSS, kick: 1 }]) },
-  'thing-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held(THINGS.map(k => ({ item: THING, thing: (r, c) => inHand(r, k, c) }))) },
+  'thing-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held(THINGS.map(k => ({ item: itemOf(k), thing: (r, c) => inHand(r, k, c) }))) },
   'in-the-air': { eye: [-3, 1.2, -2.2], to: [0, 0.9, 0], fov: 40, size: 5, ground: 0, draw: (b, f) => { ODD.forEach((g, i) => { for (let k = 0; k < 3; k++) { const at = (o: Boxes) => o.rig.reset().move(0, 0.4 + k * 0.72 + (i & 1) * 0.1, (1.5 - i) * 0.9 + k * 0.13); FLYING[g](at(b), COLORS[i], 0.8 + k * 0.4, i * 5 + k, at(f)); } }); } },
   things: { eye: [1.5, 3, -8.5], to: [0, 0.8, 0], fov: 50, size: 9, ground: 0, draw: b => { armed(b, 4.6, -0.4, 0.2, BLUNDERBUSS, 0); tent(b.rig.reset().move(2.4, 0, 0.6).ry(0.35), COLORS[0], 1, 0, 0); duck(b.rig.reset().move(0, 0, 0).ry(0.4), COLORS[1]); pad(b.rig.reset().move(-1.9, 0, -0.6), COLORS[2]); sprinkler(b.rig.reset().move(-3.6, 0, 0), COLORS[3], 0.6, 0, true); bush(b.rig.reset().move(-5.2, 0, 0.6).ry(0.2), 4, 0); pot(b.rig.reset().move(0.6, 0, -2), COLORS[4], 0.4); } },
   'things-worn': { eye: [-1.5, 2.6, 7.5], to: [0, 0.9, 0], fov: 50, size: 9, ground: 0, draw: b => { tent(b.rig.reset().move(3, 0, 0), COLORS[0], 1, 0, 0); tent(b.rig.reset().move(-0.6, 0, 0).ry(Math.PI - 0.3), COLORS[1], 0.92, 0.05, 11); duck(b.rig.reset().move(-3, 0, 0.6).ry(2.8), COLORS[1], 0.6); pad(b.rig.reset().move(-4.6, 0, 1), COLORS[2], 0.8, 0.9); armed(b, 1.3, 1.6, 0.3, BOUNCER, 2); sprigs(b.rig.reset().move(1.3, 0, 1.6).ry(0.3)); armed(b, -1.9, 2.6, 2.6, SLINGSHOT, 3); sprigs(b.rig.reset().move(-1.9, 0, 2.6).ry(2.6)); } },
@@ -135,7 +136,7 @@ function show(name: string) {
 /** How many boxes each model takes. */
 function counts() {
   const of = (draw: () => void) => { boxes.begin(); boxes.rig.reset(); draw(); return boxes.count; };
-  return { ...fleetCounts(boxes), ...railwayCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])), out: { tent: of(() => tent(boxes.rig, COLORS[0], 1, 0, 10)), duck: of(() => duck(boxes.rig, COLORS[0])), pad: of(() => pad(boxes.rig, COLORS[0])), sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])), bush: of(() => bush(boxes.rig, 1, 0)), fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0, 0, 0, 1.2, 0.75)), 'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0, 0, 0, 1.2, 0.75)), bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)), hands: ODD.map(item => of(() => held([{ item }])(boxes))), 'hands on things': THINGS.map(k => of(() => held([{ item: THING, thing: (r, c) => inHand(r, k, c) }])(boxes))) } };
+  return { ...fleetCounts(boxes), ...railwayCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])), out: { tent: of(() => tent(boxes.rig, COLORS[0], 1, 0, 10)), duck: of(() => duck(boxes.rig, COLORS[0])), pad: of(() => pad(boxes.rig, COLORS[0])), sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])), bush: of(() => bush(boxes.rig, 1, 0)), fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0, 0, 0, 1.2, 0.75)), 'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0, 0, 0, 1.2, 0.75)), bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)), hands: ODD.map(item => of(() => held([{ item }])(boxes))), 'hands on things': THINGS.map(k => of(() => held([{ item: itemOf(k), thing: (r, c) => inHand(r, k, c) }])(boxes))) } };
 }
 /** One of how to play's pictures, by itself over everything, at a moment or at its still one. */
 function card(n: number, at?: number, party = 0) {

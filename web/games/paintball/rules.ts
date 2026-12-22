@@ -178,12 +178,14 @@ export const reachOf = (g: Gun) => { if (g === RPG) return ROCKET_REACH; const {
 
 // The hotbar, in order. The guns come first, so a Gun is an item too, and share the first slot.
 export const GRENADE = 5, SENTRY = 6, THERMAL = 7;
-/** What another game brings to throw or set down, whichever of them they have. */
+/** What another game brings to throw or set down, each kind a number of its own from here to 31. */
 export const THING = 16;
-export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL | typeof THING;
+export type Bring = typeof THING | 17 | 18 | 19 | 20 | 21 | 22 | 23;
+export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL | Bring;
+export const isBring = (i: Item): i is Bring => i >= THING;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
-/** The hotbar slot an item is in, which is its number key. The first `guns` slots are for guns. */
-export const slotOf = (i: Item, guns = 1) => i < GRENADE || i >= BROUGHT && i < THING ? 1 : i === THING ? guns + 1 : i - GRENADE + guns + 1;
+/** The hotbar slot an item is in, which is its number key. */
+export const slotOf = (i: Item) => (i < GRENADE ? 1 : i - GRENADE + 2);
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
 export const POINTS = { splat: 10, assist: 5, held: 1, cap: 60 } as const;

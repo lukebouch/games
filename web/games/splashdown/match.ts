@@ -15,7 +15,7 @@ import { board, heightOver, step, type Jumper } from './drop.ts';
 import { arms } from './arms/arms.ts';
 import { soaking, type Soaking } from './soak/server.ts';
 import { suits } from './arms/guns.ts';
-import { hasRoom, pocket, pocketOf } from './arms/pocket.ts';
+import { hasRoom, kindsOf, manyOf, pocket, settle, taken } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
@@ -37,7 +37,7 @@ import { pick as pickSky, skies } from './skies/skies.ts';
 import { steeds } from './steeds/steeds.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
-import { GUN_OF, KINDS, LOAD, POCKET, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, hideKeys } from './gear.ts';
+import { GUN_OF, KINDS, LOAD, POCKET, ROBOT, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, type Pocketed, hideKeys } from './gear.ts';
 import { island, isIsland } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
 import { closingRing } from './closing.ts';
@@ -63,6 +63,7 @@ import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { read, type Input } from './wardrobe/wish.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
+import { kindIn } from './slots.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 120;
@@ -180,6 +181,7 @@ export class Splashdown extends PaintballMatch {
     const { worn = [], grenades = 0 } = DAYS[this.day];
     for (const k of worn) (p.body as Jumper)[k] = true;
     p.grenades = grenades;
+    delete (p.body as Jumper).slots; settle(p);
     if (isRobot(p.id)) this.aims.set(p.id, this.aim(p));
   }
   /** Only until they are put in the plane. */
@@ -199,7 +201,7 @@ export class Splashdown extends PaintballMatch {
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
-    if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, true);
+    if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, k);
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
   }
@@ -250,7 +252,7 @@ export class Splashdown extends PaintballMatch {
   }
 
   // ---- finds ----
-  /** How many balls a gun nobody has had yet comes with, or how many there are of what goes in a pocket. */
+  /** How many balls a gun nobody has had yet comes with, or how many there are of what is thrown or set down. */
   private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? isPocketed(kind) ? POCKET[kind].n : 0 : roundsOf(gun, isGold(kind)); }
   private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; far?: true; take(): void }> {
     for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
@@ -259,7 +261,7 @@ export class Splashdown extends PaintballMatch {
   }
   /**
    * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
-   * Robots fill up only once they run low, and leave what they can't use: the RPG, which is aimed on the map, bounce pads, and what is only for getting about or finding people.
+   * Robots fill up only once they run low, carry no more than they find a use for, and leave what they can't use: the RPG, which is aimed on the map, bounce pads, and what is only for getting about or finding people.
    */
   private wants(p: Player, { kind, n, far }: { kind: Kind; n: number; far?: true }) {
     const bot = isRobot(p.id), b = p.body as Jumper, bag = P.bagOf(p.weapon), gun = GUN_OF[kind];
@@ -267,49 +269,60 @@ export class Splashdown extends PaintballMatch {
     if (gun !== undefined) {
       const h = bag.find(h => h.gun === gun);
       if (!n || bot && gun === G.RPG) return false;
-      return !h ? bag.length < SLOTS : isGold(kind) && !h.gold || h.spare < (bot ? LOAD[gun] : most(gun));
+      return !h ? taken(p) < SLOTS && !(bot && bag.length >= ROBOT.guns) : isGold(kind) && !h.gold || h.spare < (bot ? LOAD[gun] : most(gun));
     }
     if (kind === 'paint') return bag.some(h => bot ? h.spare < LOAD[h.gun] : h.spare <= most(h.gun) - LOAD[h.gun]);
-    if (isPocketed(kind)) return hasRoom(p, kind) && !(bot && kind === 'pad');
+    if (isPocketed(kind)) return hasRoom(p, kind) && !(bot && (kind === 'pad' || !manyOf(p, kind) && kindsOf(p).length >= ROBOT.kinds));
     if (kind === 'smock') return !this.smocks.has(p.id);
     return !bot && isWorn(kind) && !b[kind];
   }
-  /** Picks up what is at their feet: when `asked`, a gun they lack or another kind of thing for their pocket, in place of the gun in hand or what is in the pocket if there is no room, else whatever they want. */
-  private *takes(p: Player, asked: boolean) {
-    const b = p.body;
+  /** What they have in hand, a gun or a kind of thing, by the last they did or by `k`. */
+  private hand(p: Player, k: K.Control = p.inbox.held): Pocketed | null { const kind = kindIn(K.itemOf(k)); return kind && manyOf(p, kind) ? kind : null; }
+  /**
+   * What is at their feet that they'd have: when `asked`, a gun or a kind of thing they lack, in place of what is in hand if there is no room, else whatever they want.
+   * Their only gun never goes for something that can't be fired, so nobody is left without one.
+   */
+  private *takes(p: Player, asked: boolean, k?: K.Control) {
+    const b = p.body, stuck = asked && taken(p) >= SLOTS && P.bagOf(p.weapon).length < 2 && !this.hand(p, k);
     for (const f of this.lying()) {
       if (Math.abs(f.p[0] - b.x) > R.REACH || Math.abs(f.p[2] - b.z) > R.REACH || Math.abs(f.p[1] - b.y) > 1.3) continue;
       const { kind } = f, gun = GUN_OF[kind];
-      if (asked ? gun === undefined ? !isPocketed(kind) || pocketOf(p)?.kind === kind : P.bagOf(p.weapon).some(h => h.gun === gun) : !this.wants(p, f)) continue;
+      if (asked ? gun === undefined ? stuck || !isPocketed(kind) || manyOf(p, kind) > 0 : P.bagOf(p.weapon).some(h => h.gun === gun) : !this.wants(p, f)) continue;
       yield f;
     }
   }
-  private take(p: Player, asked = false) {
+  /** Picks up the first of those. `k` is their control, when they asked. */
+  private take(p: Player, k?: K.Control) {
     const b = p.body as Jumper;
-    for (const f of this.takes(p, asked)) {
-      const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun), inPocket = isPocketed(kind) ? pocketOf(p) : null;
+    for (const f of this.takes(p, !!k, k)) {
+      const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun);
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
-      if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p);
+      // What they lack takes the place of what is in hand, once every slot is full.
+      const swap = !!k && taken(p) >= SLOTS, thing = swap ? this.hand(p, k) : null;
+      if (thing) { this.lay(thing, f.p, manyOf(p, thing)); pocket(p, thing, 0); }
+      if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p, !!thing);
       else if (kind === 'paint') this.fill(p, P.bagOf(p.weapon).map(h => ({ ...h, spare: Math.min(most(h.gun), h.spare + LOAD[h.gun]) })));
       else if (kind === 'smock') this.smocks.add(p.id);
       else if (isPocketed(kind)) {
-        const same = inPocket?.kind === kind;
-        pocket(p, kind, Math.min(POCKET[kind].most, f.n + (same ? inPocket.n : 0)));
-        if (inPocket && !same) this.lay(inPocket.kind, f.p, inPocket.n);
+        const out = swap && !thing ? this.disarm(p) : null;
+        if (out) this.lay(out.kind, f.p, out.n);
+        pocket(p, kind, Math.min(POCKET[kind].most, f.n + manyOf(p, kind)));
       }
       else if (isWorn(kind)) b[kind] = true;
       if (!isRobot(p.id)) this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
       return;
     }
   }
-  private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number]) {
+  /** `draws` has it in hand at once, for what was. */
+  private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number], draws: boolean) {
     const m = p.weapon, bag = P.bagOf(m), old = bag.find(h => h.gun === gun);
     if (old) {
       // Gold takes over from the plain one, and its paint. Otherwise it is only paint for the one they have.
       const now = gold && !old.gold ? gunWith(gun, true, n + inAll(old)) : { ...old, spare: Math.min(most(gun), old.spare + n) }, next = bag.map(h => h === old ? now : h);
       if (gold && !old.gold && m.gun === gun) P.draw(m, next, gun); else this.fill(p, next);
-    } else if (bag.length < SLOTS) this.fill(p, [...bag, gunWith(gun, gold, n)]);
+    } else if (draws) P.draw(m, [...bag, gunWith(gun, gold, n)], gun);
+    else if (taken(p) < SLOTS) this.fill(p, [...bag, gunWith(gun, gold, n)]);
     else {
       const out = P.inHand(m);
       P.draw(m, bag.map(h => h.gun === m.gun ? gunWith(gun, gold, n) : h), gun);
@@ -339,8 +352,7 @@ export class Splashdown extends PaintballMatch {
   /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
   private spill(p: Player) {
     const b = p.body as Jumper, w = this.world, y = b.swim || b.mount || b.rail ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
-    const out = pocketOf(p);
-    if (out) things.push([out.kind, out.n]);
+    for (const kind of kindsOf(p)) things.push([kind, manyOf(p, kind)]);
     for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);
     things.forEach(([kind, n], i) => {
       const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
@@ -390,8 +402,9 @@ export class Splashdown extends PaintballMatch {
     if (!this.phase.is('play')) return;
     if (!this.aloft++) this.since = this.ticks - 1;
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
-    for (const p of this.players) { const had = pocketOf(p); (p.body as Jumper).pack = weightOf(...(had ? Array<Kind>(had.n).fill(had.kind) : []), ...(this.smocks.has(p.id) ? ['smock' as const] : [])); }
+    for (const p of this.players) { let pack = this.smocks.has(p.id) ? weightOf('smock') : 0; for (const kind of kindsOf(p)) pack += weightOf(kind) * manyOf(p, kind); (p.body as Jumper).pack = pack; }
     for (const q of this.parts) q.tick?.();
+    for (const p of this.players) if (p.alive) settle(p);
     // With only robots left in, the rest goes by fast.
     const { people } = this.seats;
     if (people.length && people.every(p => p.fate)) this.phase.left = Math.max(0, this.phase.left - (R.HURRY - 1));

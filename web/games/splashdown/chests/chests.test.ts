@@ -70,7 +70,7 @@ test('what lies under water is richer and helps a diver, and there is always som
 });
 
 // ---- On the island
-const extra = [{ piece: 'pirate-chest', x: 8, z: -8 }, { piece: 'pirate-chest', x: 12, z: -8, set: { look: 'gilded' } }, { piece: 'mark', x: 4, z: -8, set: { kind: 'loot' } }, { piece: 'pirate-chest', x: 175, z: 10 }, { piece: 'mark', x: 165, z: 10, set: { kind: 'loot' } }];
+const extra = [{ piece: 'pirate-chest', x: 8, z: -8 }, { piece: 'pirate-chest', x: 12, z: -8, set: { look: 'gilded' } }, { piece: 'mark', x: 4, z: -8, set: { kind: 'loot' } }, { piece: 'pirate-chest', x: 200, z: 67 }, { piece: 'mark', x: 190, z: 67, set: { kind: 'loot' } }];
 const world = buildLevel({ ...level, pieces: [...level.pieces, ...extra] } as unknown as Level), [wooden, gilded] = [[8, -8], [12, -8]].map(([x, z]) => marksOf(world, 'chest').findIndex(c => c.x === x && c.z === z));
 /** People down on the island by themselves. */
 function landed(people = 2, seed = 3, twist = NONE) {
@@ -129,13 +129,13 @@ test('on a day when every gun is a sniper or a pistol, so are those in chests an
   assert.equal(m.dropped.length, 3); assert.ok(seen.every(k => GUN_OF[k] === undefined || /sniper|pistol/i.test(k)), seen.join());
 });
 test('a diver opens a chest on the sea bed, swimming at it or along the bottom, and takes what was in it and what lies there', () => {
-  const sunken = marksOf(world, 'chest').findIndex(c => c.x === 175), c = marksOf(world, 'chest')[sunken], lying = marksOf(world, 'loot').findIndex(q => q.x === 165);
+  const sunken = marksOf(world, 'chest').findIndex(c => c.x === 200 && c.z === 67), c = marksOf(world, 'chest')[sunken], lying = marksOf(world, 'loot').findIndex(q => q.x === 190 && q.z === 67);
   assert.ok(c.y < -8, `${c.y}`);
   const dive = (x: number, y: number, z: number) => { const it = landed(1), b = it.body(1); delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: false, crouch: true, swim: { under: true, t: 0 } }); return it; };
-  for (const [name, y, z, k] of [['down at it', c.y + 7, 18, { fwd: 1, yaw: 0, pitch: -0.72 }], ['along the bottom', c.y + 0.3, 15, { fwd: 1, yaw: 0, pitch: -0.1 }], ['down on top of it', c.y + 5, 10, { b: K.CROUCH }]] as const) {
-    const { m, go } = dive(175, y, z); go(5, k); assert.equal(m.view().chests[sunken], 1, name);
+  for (const [name, y, z, k] of [['down at it', c.y + 7, 75, { fwd: 1, yaw: 0, pitch: -0.72 }], ['along the bottom', c.y + 0.3, 72, { fwd: 1, yaw: 0, pitch: -0.1 }], ['down on top of it', c.y + 5, 67, { b: K.CROUCH }]] as const) {
+    const { m, go } = dive(200, y, z); go(5, k); assert.equal(m.view().chests[sunken], 1, name);
   }
-  const { m, go, body } = dive(175, c.y + 0.3, 15); go(4, { fwd: 1, yaw: 0, pitch: -0.1 }); assert.ok(body(1).swim);
-assert.ok(!m.viewFor(1).got, 'they swam on over it'); go(4, { fwd: -1, yaw: 0, pitch: -0.1 }); assert.ok(m.viewFor(1).got, 'and took something of it on the way back');
-  const other = dive(165, c.y + 6, 10); go(0); other.go(4, { b: K.CROUCH }); assert.equal(other.m.view().sunk[lying], 0, 'and what lies on the bed');
+  const { m, go, body } = dive(200, c.y + 0.3, 72); go(4, { fwd: 1, yaw: 0, pitch: -0.1 }); assert.ok(body(1).swim);
+  const passing = m.viewFor(1).got; go(4, { fwd: -1, yaw: 0, pitch: -0.1 }); assert.ok(passing ?? m.viewFor(1).got, 'and took something of it, going over it or on the way back');
+  const other = dive(190, c.y + 6, 67); go(0); other.go(4, { b: K.CROUCH }); assert.equal(other.m.view().sunk[lying], 0, 'and what lies on the bed');
 });

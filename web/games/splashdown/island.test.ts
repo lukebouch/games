@@ -170,6 +170,16 @@ test('boats float, and wheels and the balloon stand on dry ground with room to s
   }
 });
 
+test('every dock, stand, shed, ramp, balloon, zip line, cable car and cannon on land can be walked to, and away from', () => {
+  const far = (x: number, z: number) => Math.min(...PLACES.filter(p => p.sea).map(p => Math.hypot(p.x - x, p.z - z) - p.r)) < 0 || Math.hypot(x - 126, z + 254) < 20;
+  const walked = (x: number, y: number, z: number, r: number, up: number) => { for (let i = 0; i < nav.x.length; i++) if (there[i] && back[i] && !nav.off[i] && Math.abs(nav.y[i] - y) < up && Math.hypot(nav.x[i] - x, nav.z[i] - z) < r) return true; return false; };
+  for (const p of level.pieces) if (['boat-dock', 'golf-cart-stand', 'buggy-shed', 'balloon-field', 'stunt-ramp'].includes(p.piece) && !far(p.x, p.z)) {
+    const wet = waterAt(world, p.x, -1.2, p.z) !== undefined; if (p.piece === 'stunt-ramp' && wet) continue;
+    const y = p.piece === 'boat-dock' ? groundAt(world, p.x, p.z) + (p.y ?? 0) : groundAt(world, p.x, p.z); assert.ok(walked(p.x, y, p.z, 6, p.piece === 'boat-dock' ? 0.4 : 2.5), `nobody can walk to the ${p.piece} at ${p.x}, ${p.z}`);
+  }
+  for (const m of ['zip', 'cable', 'cannon'].flatMap(k => marksOf(k))) if (!far(m.x, m.z)) assert.ok(walked(m.x, m.y, m.z, 3.5, 1.5), `nobody can walk to the ${name(m)}`);
+});
+
 test('whatever there is to drive has room where it waits, and gets clean away', () => {
   for (const m of marksOf('craft')) {
     const s = setOff(world, m); assert.ok(s.fits, `the ${name(m)} has no room`); assert.ok(s.slid < 0.3, `the ${name(m)} slides ${s.slid.toFixed(1)} m by itself`);

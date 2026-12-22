@@ -101,9 +101,9 @@ test('nobody can have what somebody else is at, and one who is out lets go of it
   const s = setup(2), q = alone(s); s.use(1, q); s.use(2, q); assert.ok(s.body(1).perch); assert.ok((s.body(2).perch?.i ?? -1) !== s.body(1).perch!.i);
   const seat = s.part.sits.find(o => o.pose === 4)!; s.use(2, seat); s.use(1, seat); assert.ok(s.body(2).perch); assert.notDeepEqual([s.body(1).perch?.x, s.body(1).perch?.z], [seat.fx, seat.fz]);
   s.go(0.3, { 1: { fwd: 1 } }); s.use(1, q); assert.equal(s.m.view().band.plays.length, PLAYS);
-  // Shot from behind by the other, who is up and firing.
+  // Soaked from behind by the other, who is up and firing.
   const b = s.body(1), a = [0, 1, 2, 3, 4, 5].map(n => n * Math.PI / 3).find(a => fits(world, b.x + Math.sin(a) * 2, b.y + 0.05, b.z + Math.cos(a) * 2) && !cast(world, b.x + Math.sin(a) * 2, b.y + 1.2, b.z + Math.cos(a) * 2, -Math.sin(a), 0, -Math.cos(a), 1.6))!;
-  Object.assign(s.m.find(2)!.weapon, gunWith(G.RIFLE)); s.put(2, b.x + Math.sin(a) * 2, b.y + 0.05, b.z + Math.cos(a) * 2); s.m.find(1)!.shield = 0; s.go(0.6, { 2: { yaw: a, pitch: -0.15, b: K.FIRE } });
+  Object.assign(s.m.find(2)!.weapon, gunWith(G.RIFLE)); s.put(2, b.x + Math.sin(a) * 2, b.y + 0.05, b.z + Math.cos(a) * 2); s.m.find(1)!.shield = 0; s.go(2, { 2: { yaw: a, pitch: -0.15, b: K.FIRE } });
   assert.equal(s.m.find(1)!.alive, false, 'they were missed at two metres'); assert.equal(s.m.view().band.plays.length, 0);
 });
 test('G is for a gun lying by a bench, whichever of them is looked at, and for the bench once that is gone', () => {

@@ -11,6 +11,7 @@ import { jumper, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
+import { chauffeur } from './chauffeur.ts';
 import { meet, out, room, clear, waterAt, type Pose } from './solid.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
@@ -132,6 +133,8 @@ export const fleet = (host: Host): Part => {
     put(b, { ...q, ...moved(q, share - 1), vx: vbx, vz: vbz, turn: q.turn + spin * (1 - share) });
   }
 
+  const drives = chauffeur(host, () => all.length, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
+
   return {
     press(p) {
       const at = seatOf(p);
@@ -141,7 +144,9 @@ export const fleet = (host: Host): Part => {
       if (n && !c.seats[0]) { c.seats[n] = 0; take(p, c, 0); } else getOut(p);
       return true;
     },
-    out: let_go,
+    out(p) { drives.out(p); let_go(p); },
+    heed: drives.heed,
+    steps: drives.steps,
     tick() {
       if (!all.length) return;
       const wave = tide();
@@ -173,8 +178,12 @@ export const fleet = (host: Host): Part => {
         if (same(b.near, to)) continue;
         if (to) b.near = to; else delete b.near;
       }
-      if (host.teams && host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
-        const b = jumper(p), c = !b.seat && !b.rail && !b.aboard && !b.air && hailed(p);
+      if (host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
+        const b = jumper(p);
+        if (b.drive || b.seat || b.rail || b.aboard || b.air) continue;
+        const mine = all[drives.wants(p)];
+        if (mine && !mine.seats.some(Boolean) && besideOf(mine.at, b.x, b.z) < REACH && levelWith(mine.at, b.y)) { take(p, mine, 0); drives.set(p); continue; }
+        const c = host.teams && hailed(p);
         if (c && besideOf(c.at, b.x, b.z) < REACH + 0.6 && levelWith(c.at, b.y)) take(p, c, c.seats.indexOf(0, 1));
       }
     },

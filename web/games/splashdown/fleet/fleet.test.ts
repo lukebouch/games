@@ -220,3 +220,18 @@ test('a boat, its driver and its passenger ride the great wave together, whether
     assert.equal(fleet(i)[11], 2, 'the passenger stays'); tap(2, K.DROP); assert.ok(body(2).drive, 'and takes the wheel');
   }
 });
+test('a robot bound for somewhere far off takes a cart that stands by its way, drives there and gets out', () => {
+  const w: World = { ...island(), marks: island().marks!.filter(m => m.kind === 'craft' && m.is === 'cart') }, { m, go, put } = setup(w, 1, { fill: 1 }), at = w.marks![0], far = { x: -111, z: -78 };
+  const r = m.players.find(p => isRobot(p.id))!, part = m.parts.find(p => p.heed && p.blocks)!, b = () => r.body as Jumper, left = () => Math.hypot(b().x - far.x, b().z - far.z);
+  // It takes a fancy to one only now and then, so it is asked about somewhere a little different each time.
+  Object.assign((m as unknown as { crew: object }).crew, { quest: (p: Player) => p === r ? part.heed!(p, { x: far.x, y: 19, z: far.z - m.ticks % 7 * 2 }) : null });
+  put(1, 283, 40); put(r.id, at.x - 6, at.z - 6); const from = left();
+  let drove = 0; for (let t = 0; t < 45 && (!drove || b().drive); t++) { go(1); if (b().drive) drove++; }
+  assert.ok(drove > 5, `it drove for ${drove} s`); assert.ok(from - left() > 60, `it got ${from - left()} m nearer`);
+  assert.ok(!b().drive && r.alive && P.fits(w, b().x, b().y, b().z), 'and is on its feet again');
+});
+test('a jet ski leaps off the ramp out at sea and comes down on the water', () => {
+  const w = island(), ramp = [266, -231]; let q = parked(0, 'jetski', ramp[0] - 40, -0.6, ramp[1], -Math.PI / 2), high = -9, air = 0;
+  for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1 }); high = Math.max(high, q.y); if (q.y > 1 && q.x > ramp[0] + 4) air++; }
+  assert.ok(high > 2.5 && air > 20, `up to ${high}, for ${air} ticks`); assert.ok(q.x > ramp[0] + 20 && Math.abs(q.y + 0.6) < 0.6, `it goes on, at ${q.x}, ${q.y}`);
+});

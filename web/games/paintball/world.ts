@@ -102,7 +102,7 @@ type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Arr
 export type Car = Extract<Mechanism, { kind: 'train' }>;
 /** The boxes to hide in by the one metre column they touch, as in `Grid`. */
 type Veils = { start: Int32Array; ids: Int32Array };
-export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -304,8 +304,10 @@ const wet = (w: World, q: Water, x: number, y: number, z: number) =>
 export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 - SKIN && y < a.y1);
 /** Feet flat on the floor of a room of air are in it, not in the water under it. */
 const SKIN = 0.02;
-/** How far under deep water a point is, or 0 if it isn't. It is the sea at rest, and next to nothing to ask above it. */
+/** How far under deep water a point is, or 0 if it isn't. It is next to nothing to ask above the sea at rest. */
 export function sunk(w: World, x: number, y: number, z: number): number {
+  const top = w.surge?.(x, z);
+  if (top !== undefined) return top !== null && y < top && !airy(w, x, y, z) ? top - y : 0;
   if (w.deeps) for (const q of w.deeps) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
   return 0;
 }
@@ -319,8 +321,9 @@ export function murky(w: World, ax: number, ay: number, az: number, bx: number, 
 }
 /** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
-  let top: number | undefined;
-  for (const q of w.water) if (wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
+  const sea = w.surge?.(x, z);
+  let top = typeof sea === 'number' && y <= sea && !airy(w, x, y, z) ? sea : undefined;
+  for (const q of w.water) if ((sea === undefined || !q.deep) && wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
   return top;
 }
 /** Test just in front of a vertical face. A hit on the underwater side of a quay can land exactly on its dry column. */

@@ -119,6 +119,8 @@ export type Extra = {
     radio(): string | null;
     /** What else to put on the map. */
     pins(): Pin[];
+    /** A picture of the ground that water will come over, laid over the whole map, or null. */
+    flood(): CanvasImageSource | null;
     /** Each control once you are out for good: whether it was for this, rather than for choosing whom to watch. */
     after(k: K.Control, seq: number): boolean;
     /** What someone who is out for good can turn into with Jump, and the camera while they are that, or null. */
@@ -1370,7 +1372,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
     if (more) pins.push(...more.pins());
-    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: circleOf(ring, ringLeft()), next: aheadOf(ring, ringLeft()) } : {}), ...(aim ? { aim } : {}) });
+    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names, flood: more.flood() } : {}), ...(ring ? { ring: circleOf(ring, ringLeft()), next: aheadOf(ring, ringLeft()) } : {}), ...(aim ? { aim } : {}) });
   }
   /** What is in front of them, looked up a few times a second. */
   let near: Climbable | null = null, room = false, nextLook = 0;

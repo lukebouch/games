@@ -17,6 +17,7 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
+import { coming } from './wave/coming.ts';
 import { toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
@@ -95,11 +96,11 @@ export class Splashdown extends PaintballMatch {
     const host = this.host();
     const sky = skies(host, ctx.settings.sky, ctx.settings.minutes * 60, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
   }
   override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
@@ -109,7 +110,8 @@ export class Splashdown extends PaintballMatch {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => this.wash(wet, rough), surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
+      sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
     };
   }
   /** With only a pistol, and not much paint. */

@@ -176,6 +176,10 @@ const HULL = {
 const chop = (x: number, z: number) => 0.17 * Math.sin(x * 0.42 + z * 0.19) + 0.13 * Math.sin(z * 0.53 - x * 0.23 + 1.3) + 0.06 * Math.sin((x + z) * 0.9);
 /** How high a step out of the water a hull slides up, of the shore and of anything built: not onto a dock. */
 const SHORE = 0.62, DOCK = 0.44;
+/** Once its bow is over boards, it is on a ramp, and goes on up the next step. */
+const RAMP = 0.62;
+/** Whether there are boards right under it there, near enough to its keel to matter. */
+const decked = (w: World, x: number, z: number, y: number) => { const top = under(w, x, z, y, 0, 0); return top > y - 0.9 && top > groundAt(w, x, z) + 0.3; };
 export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined, near: Near | undefined, manned: boolean) {
   const from = { ...q }, s = SPEC[q.kind], h = HULL[q.kind as keyof typeof HULL], keel = DRAFT[q.kind]! * 0.8;
   const sea = waterAt(w, q.x, q.z, tide), wet = !!sea && q.up < 0.3, hold = wet ? 1 : q.up < 0.3 ? 0.35 : 0.06, ground = !!(q.on & AGROUND);
@@ -184,7 +188,7 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   let v = wx * fx + wz * fz, side = wx * -fz + wz * fx;
   q.gas += ((manned ? k.fwd : 0) - q.gas) * ease(8);
   // How much of it lies on the bottom is felt below, from 0 to 1, and kept in the last tick's lean on it.
-  const depth = sea ? sea.y - Math.max(groundAt(w, q.x, q.z), groundAt(w, q.x + fx * s.long, q.z + fz * s.long)) : 0, shoal = wet ? clamp((depth - 0.3) / 1.6, 0.3, 1) : 0.12;
+  const depth = sea ? sea.y - Math.max(groundAt(w, q.x, q.z), groundAt(w, q.x + fx * s.long, q.z + fz * s.long)) : 0, boards = !wet && q.up < 0.3 && decked(w, q.x, q.z, q.y), shoal = wet ? clamp((depth - 0.3) / 1.6, 0.3, 1) : boards ? 1 : 0.12;
   if (q.up < 0.3) {
     const top = s.top * (boost ? s.boost : 1) * (q.kind === 'pedalo' ? 1 : shoal);
     v = pull(v, manned ? k.fwd : 0, Math.max(top, 1.6), Math.max(s.back * (wet ? 1 : 0.4), 1.5), s.go * (boost ? 1.6 : 1) * (wet ? 1 : 0.5), s.go * 1.3, manned ? 1.6 + Math.abs(v) * 0.16 : 1 + Math.abs(v) * 0.4);
@@ -195,7 +199,7 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   const push = Math.abs(v) / h.tight + (manned ? Math.abs(k.fwd) * 0.35 : 0) + (q.kind === 'pedalo' ? 0.5 : 0.12);
   q.turn += (-q.steer * Math.min(h.spin, push) * (v < -0.4 ? -1 : 1) - q.turn) * ease(5) * hold;
   q.vx = fx * v - fz * side + run.vx; q.vz = fz * v + fx * side + run.vz;
-  const rise = Math.sin(q.pitch), shore = SHORE + jammed(q, k, manned), dock = DOCK;
+  const rise = Math.sin(q.pitch), shore = SHORE + jammed(q, k, manned), dock = decked(w, q.x + fx * s.long * 0.7, q.z + fz * s.long * 0.7, q.y) ? RAMP : DOCK;
   const tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise * 0.6, shore, dock), fits = tilted(rise);
   let fast = Math.hypot(q.vx, q.vz);
   const limit = s.top * s.boost * 1.12 + Math.hypot(run.vx, run.vz);
@@ -204,10 +208,10 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   along(q, fits, near);
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);
   // What holds it up at its bow, its stern and each side: the water, or the ground under its keel.
-  let dry = 0, wide = 0, gx = 0, gz = 0;
+  let dry = 0, built = 0, wide = 0, gx = 0, gz = 0;
   const lift = (x: number, f: number) => {
     const px = q.x + fx * f - fz * x, pz = q.z + fz * f + fx * x, top = waterAt(w, px, pz, tide), bed = under(w, px, pz, q.y + rise * 0.6 * f - keel, shore, dock) + keel, d = top ? top.y - bed : -1;
-    if (d < 0) { dry++; gx -= px - q.x; gz -= pz - q.z; }
+    if (d < 0) { dry++; if (bed - keel > groundAt(w, px, pz) + 0.1) built++; gx -= px - q.x; gz -= pz - q.z; }
     // Chop only where it is deep and wide enough for some.
     const open = top ? clamp((d - 1.4) / 3, 0, 1) : 0;
     wide += open;
@@ -215,8 +219,8 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   };
   const long = s.long * 0.72, half = s.wide * 0.7, a = lift(0, long), b = lift(0, -long), c = lift(-half, 0), d = lift(half, 0), was = q.y - q.up;
   if (dry) {
-    // It scrapes to a stop, and slides back toward the water by itself.
-    const drag = Math.exp(-(1.5 * dry) * TICK);
+    // It scrapes to a stop, and slides back toward the water by itself. Boards are slick, so that it flies off a ramp.
+    const drag = Math.exp(-(1.5 * dry - 1.4 * built) * TICK);
     q.vx = near0(q.vx * drag, dry * 0.35 * TICK); q.vz = near0(q.vz * drag, dry * 0.35 * TICK);
     if (dry < 4) { const l = Math.hypot(gx, gz) || 1; q.vx += gx / l * 2.2 * TICK; q.vz += gz / l * 2.2 * TICK; }
     q.on |= AGROUND;

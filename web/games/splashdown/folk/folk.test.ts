@@ -122,7 +122,7 @@ test('from an avalanche they get off to one side of it if there is time, or else
     for (let i = 0; i < 14; i++) { dread(w, { x, z: f.at.z, r: 52, until }); left -= 0.5; go(0.5); }
     if (f.act[0] === WATCH) { ran++; assert.ok(f.at.x >= x + wide - 0.1); } else { dug++; assert.ok(f.act[0] === DOWN && f.at.rest > 2.6, `${f.k.name} does ${f.act[0]}`); }
     h.nature({ high: w.terrain.h.map(g => g + 1) }); go(2); dread(w, null); go(8);
-    const [now] = f.act; assert.ok(now !== DOWN && now !== GONE); if (wide === 400 && Math.abs(y - lieAt({ ...w, high: undefined }, x, f.at.z)) < 0.1) assert.ok(f.at.y > y + 0.4, `${f.k.name} is up at ${f.at.y}, from ${y}`);
+    const now = f.act.at(0); assert.ok(now !== DOWN && now !== GONE); if (wide === 400 && Math.abs(y - lieAt({ ...w, high: undefined }, x, f.at.z)) < 0.1) assert.ok(f.at.y > y + 0.4, `${f.k.name} is up at ${f.at.y}, from ${y}`);
   }
   assert.ok(ran > 0 && dug > 3, `${ran} ran and ${dug} went down`);
 });

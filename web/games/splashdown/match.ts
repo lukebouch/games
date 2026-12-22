@@ -366,7 +366,7 @@ export class Splashdown extends PaintballMatch {
     p.shield = R.SAVED;
     return true;
   }
-  protected override withstood(p: Player, gun: G.Gun | undefined) { return this.soak.douse(p, gun); }
+  protected override withstood(p: Player, gun: G.Gun | undefined) { const only = this.soak.douse(p, gun); if (only) for (const q of this.parts) q.doused?.(p); return only; }
   /** What they had is left where they fell. */
   protected override eliminate(p: Player, fate: K.Fate) {
     super.eliminate(p, fate);

@@ -173,6 +173,20 @@ test('a robot that comes down on top of something gets off it by itself', () => 
   }
 });
 
+test('a robot that has come down inside something finds the door', () => {
+  const ctx = { settings: { ...R.defaults(), fill: 3, party: R.SOLO, twist: NONE }, players: () => [{ id: 1, name: 'P', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
+  while (!guideOf(island(), 1000));
+  // A circus wagon, a film star's trailer, and the saucer's cabin, by where in them, before they are turned.
+  for (const [id, spots] of [['circus', [[8.8, 1.1, -3.4], [8.2, 1.1, -5.6], [9.3, 1.1, -5]]], ['film', [[8.9, 0.45, -4.3], [9, 0.45, -1], [8.4, 0.45, -5.4]]], ['saucer', [[-2.1, 2.6, -2.2], [-3.6, 2.6, -2.4], [-1, 2.6, -1.6]]]] as const) {
+    const n = VISITORS.findIndex(v => v.id === id), town = [n, 5, 0], m = new Splashdown(ctx, seeded(9), undefined, town), [p] = parties(town), g = p.ground, robots = m.players.filter(q => q.id !== 1).slice(0, 9);
+    while (!m.phase.is('play')) m.tick();
+    robots.forEach((q, i) => { const b = q.body as Jumper, [x, y, z] = placed(p, spots[i % 3]); delete b.aboard; delete b.air; Object.assign(b, { x, y: y + 0.05, z, vx: 0, vy: 0, vz: 0, ground: true }); assert.ok(fits(m.world, x, y + 0.05, z), `${id} has no room at ${spots[i % 3]}`); });
+    const out = new Set<number>();
+    for (let t = 0; t < 40 * 60 && out.size < robots.length; t++) { m.phase.left = Math.max(m.phase.left, 9000); for (const q of robots) q.shield = 600; m.tick(); for (const q of robots) if (q.body.y < g.y + LOW || Math.hypot(q.body.x - g.x, q.body.z - g.z) > WIDE) out.add(q.id); }
+    assert.equal(out.size, robots.length, `${id}: ${robots.filter(q => !out.has(q.id)).map(q => [q.body.x - g.x, q.body.y - g.y, q.body.z - g.z].map(v => v.toFixed(1)))}`);
+  }
+});
+
 test('snow lies evenly on a mown show ground, with nothing growing in it', () => {
   const w = island(), d = dress(w, SKIES.find(s => s.name === 'Fresh powder')!), W = w.w;
   for (const g of GROUNDS) if (!g.bare) for (let z = g.z - HALF; z < g.z + HALF; z++) for (let x = g.x - HALF; x < g.x + HALF; x++) {

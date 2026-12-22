@@ -6,7 +6,7 @@
 /** Metres across a cell, and seconds in a step: two ticks. */
 export const CELL = 2, STEP = 1 / 30;
 /** How hard it is pulled, in metres a second every second. A little more than on Earth, as people fall harder here too. */
-const G = 14;
+const G = 16;
 /** How steep a heap of it stands, as a rise for each metre along, how steep the ground must be to keep it going once it does, and how fast it may go for how deep it is: the higher, the faster. */
 export const STANDS = 0.3;
 const RUNS = 0.13, CHURN = 6000;
@@ -54,14 +54,17 @@ export class Flow {
   private push() {
     const { nx, bed, deep, east, south, east2, south2, i0, i1, k0, k1 } = this, w = nx + 1, pull = G * STEP;
     let top = 0;
-    /** What one side does, between cells `a` and `c`, going at `v` along and `u` across it, with what is upstream of it going at `up`. */
-    const side = (a: number, c: number, v: number, u: number, up: number) => {
+    /** What one side does, between cells `a` and `c`, going at `v` along and `u` across it, with the sides `before` and `after` it going at those. */
+    const side = (a: number, c: number, v: number, u: number, before: number, after: number) => {
       const ha = deep[a], hc = deep[c];
       if (ha <= FILM && hc <= FILM) return 0;
       const ba = bed[a], bc = bed[c], lip = ba > bc ? ba : bc;
       // Nothing goes over a step it doesn't stand higher than.
       if (ba + ha <= lip && bc + hc <= lip) return 0;
       let s = (ba + ha - bc - hc) / CELL;
+      // The front goes on at the speed of what is right behind it.
+      if (v === 0) { if (before > 0 && hc <= FILM) v = before; else if (after < 0 && ha <= FILM) v = after; }
+      const up = v > 0 ? before : after;
       if (s > SHEER) s = SHEER; else if (s < -SHEER) s = -SHEER;
       const flat = 1 / (1 + s * s), h = v > 0 ? ha : v < 0 ? hc : ha > hc ? ha : hc, thick = h > 0.15 ? h : 0.15;
       // What comes from behind brings its speed with it.
@@ -77,11 +80,11 @@ export class Flow {
     };
     for (let k = k0; k < k1; k++) for (let i = i0; i <= i1; i++) {
       const c = k * nx + i, f = c + k, v = east[f];
-      east2[f] = side(c - 1, c, v, (south[c - 1] + south[c] + south[c - 1 + nx] + south[c + nx]) / 4, v > 0 ? east[f - 1] : east[f + 1]);
+      east2[f] = side(c - 1, c, v, (south[c - 1] + south[c] + south[c - 1 + nx] + south[c + nx]) / 4, east[f - 1], east[f + 1]);
     }
     for (let k = k0; k <= k1; k++) for (let i = i0; i < i1; i++) {
       const c = k * nx + i, f = c + k, v = south[c];
-      south2[c] = side(c - nx, c, v, (east[f - w] + east[f - w + 1] + east[f] + east[f + 1]) / 4, v > 0 ? south[c - nx] : south[c + nx]);
+      south2[c] = side(c - nx, c, v, (east[f - w] + east[f - w + 1] + east[f] + east[f + 1]) / 4, south[c - nx], south[c + nx]);
     }
     for (let k = k0; k < k1; k++) { const o = k * w; for (let f = o + i0; f <= o + i1; f++) east[f] = east2[f]; }
     for (let k = k0; k <= k1; k++) { const o = k * nx; for (let c = o + i0; c < o + i1; c++) south[c] = south2[c]; }

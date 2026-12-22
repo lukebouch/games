@@ -12,7 +12,7 @@ const APART = 26, MOST = 8;
 /** How far a face has to have below it for its snow to be worth watching, in metres, and how far along that is looked for, in cells. */
 const FALL = 14, ALONG = 55;
 /** How deep fresh snow lies on a face, in metres, and what more of it there is to pick up on the slopes below. */
-export const SLAB = 1.7;
+export const SLAB = 1.9;
 const LIES = 0.3;
 
 /** Somewhere up there that is loaded: its cells by their place in the whole hill's grid, its middle, and which way is down. */

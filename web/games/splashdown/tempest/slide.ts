@@ -8,9 +8,9 @@ import { SLAB, hillOf, type Face, type Hill } from './hill.ts';
 /** For whoever is about while there is one: which it is, and how many ticks ago the face cracked. */
 export type Slip = { readonly id: number; readonly face: number; readonly t: number };
 /** Ticks in a step of the flow, and from the crack until it goes. */
-export const EVERY = Math.round(STEP / TICK), CRACK = 100;
+export const EVERY = Math.round(STEP / TICK), CRACK = 150;
 /** Steps until all of it lies still, and the tick by which it does. */
-export const STEPS = 1080, LASTS = CRACK + STEPS * EVERY;
+export const STEPS = 780, LASTS = CRACK + STEPS * EVERY;
 /** Cells along each side of the piece of the hill it is worked out on, and how far below the face's middle that is centred, in metres. */
 export const SIDE = 116;
 const BELOW = 44;

@@ -39,13 +39,14 @@ export function matchStatus(view: View | null, own: Own) {
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
 type Actions = { quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
-export type Menu = { status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
+export type Menu = { /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
 type Pages = { guns: ComponentChild; controls: ComponentChild; admin: ComponentChild; footer: ComponentChild };
 
-/** Keep the field in view while choosing a gun. Controls and ranks occupy
+/** Someone `fresh` starts at the controls, with the guns a tab away.
+ * Keep the field in view while choosing a gun. Controls and ranks occupy
  * the same space as the guns and stay accessible on a short screen. */
-function Playbook({ guns, controls, admin, footer }: Pages) {
-  const [page, select] = useState('Guns');
+function Playbook({ fresh, guns, controls, admin, footer }: Pages & { fresh: boolean }) {
+  const [page, select] = useState(fresh ? 'Controls' : 'Guns');
   const pages = [['Guns', guns], ['Controls', controls], ['Ranks', admin]] as const;
   const open = pages.find(([name, panel]) => panel && page === name) ?? pages[1];
   return h('div', { class: 'pb-book' },
@@ -55,7 +56,7 @@ function Playbook({ guns, controls, admin, footer }: Pages) {
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, options }: Actions) => ({ status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
+export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, options }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
@@ -79,7 +80,7 @@ export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, 
     h('header', null,
       h('div', { class: 'pb-time' }, h('b', null, arrival.mode), h('span', null, arrival.light), status && h('span', { class: 'pb-live' }, status)),
       h('h2', null, arrival.name), info),
-    h(Playbook, { guns, controls, admin, footer }),
+    h(Playbook, { fresh, guns, controls, admin, footer }),
   ];
   return [
     h('header', null, h('h2', null, 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info),

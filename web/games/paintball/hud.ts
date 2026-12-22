@@ -62,7 +62,7 @@ export type State = {
   coaster: string | null;
   /** Out, and watching whoever did it. */
   cam: boolean;
-  /** Which key puts up the guns, while there is a choice and they aren't up. */
+  /** How to change guns, while there is a choice and the cards aren't up. */
   change: string | null;
   /** Their gun lies where they put it down, and what to tell them about getting it back. */
   bare: string | null;
@@ -91,22 +91,13 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   s.paint();
 }
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
-/** How each gun measures up to the others, 1 to 5, spread by ratio so that a gun twice as good looks it however big the numbers. */
-const STATS = (() => {
-  const of: [string, (g: (typeof G.GUNS)[number], i: number) => number][] = [['Range', (_, i) => G.reachOf(i as G.Gun)], ['Rate', g => 1 / g.fire], ['Hopper', g => g.hopper], ['Move', g => g.pace]];
-  return of.map(([name, f]) => {
-    const v = G.GUNS.map(f), lo = Math.log(Math.min(...v)), hi = Math.log(Math.max(...v));
-    return { name, n: v.map(x => hi > lo ? 1 + Math.round(4 * (Math.log(x) - lo) / (hi - lo)) : 3) };
-  });
-})();
 /** The guns, to choose one of for this life. `keys` shows which number takes each. */
 export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; choose: (g: G.Gun) => void; keys?: boolean }) => h('div', { class: 'pb-guns', role: 'group', 'aria-label': 'Your gun for this life' }, G.GUNS.map((g, i) =>
-  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
+  h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}${i === G.RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
     keys && h('kbd', null, i + 1),
-    h('b', null, g.name),
+    h('b', null, g.name, i === G.RPG && h('em', null, 'Advanced')),
     h('canvas', { width: 240, height: 100, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
-    h('small', null, `${ROLE[i]} · ${g.hopper}`),
-    h('div', { class: 'stats', 'aria-hidden': 'true' }, STATS.map(t => [h('span', null, t.name), h('span', null, [1, 2, 3, 4, 5].map(k => h('i', { class: k <= t.n[i] ? 'f' : '' })))])))));
+    h('small', null, ROLE[i], h('span', null, `Holds ${g.hopper}`)))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */
 function portrait(e: HTMLCanvasElement | null, outfit: number, c: string, team: number) {
@@ -303,7 +294,7 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
-    this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
     // The middle of the screen.

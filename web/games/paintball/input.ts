@@ -63,6 +63,8 @@ export class Input {
   picking = false;
   /** The mouse was let go for picking, so losing it doesn't open the menu. */
   private freeing = false;
+  /** On a controller or touch, where the cards needn't let go of a mouse: someone new asked for them. */
+  asked = false;
   /** Guns can be changed now: with the mouse, only while the cards or the menu are up, or before play has caught the mouse. */
   private get changing() { return this.choosing && (this.picking || !this.active || device() !== 'keys'); }
   /** Whether they want to look down the gun. */
@@ -165,6 +167,7 @@ export class Input {
   openMenu() { this.menu = true; this.picking = false; this.unlock(); this.changed(); }
   /** Lets the mouse go and puts up the guns, when it plays by capturing the mouse. */
   openPick() {
+    if (device() !== 'keys' && !this.menu) this.asked = true;
     if (device() !== 'keys' || this.menu || this.picking) return;
     this.picking = true; this.release();
     if (this.locked) { this.freeing = true; document.exitPointerLock(); }
@@ -238,7 +241,7 @@ export class Input {
       }
       b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT', 'RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
       if (pad.held('Y')) this.scores = true;
-      if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) this.swap(); flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); drop ||= pad.hit('left'); }
+      if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) { this.swap(); if (this.choosing && isGun(this.item)) this.openPick(); } flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu(); drop ||= pad.hit('left'); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');
     }
     const ts = this.stick(), t = { fire: this.buttons.fire() || this.buttons.shoot(), jump: this.buttons.jump(), duck: this.buttons.duck(), reload: this.buttons.reload(), zoom: this.buttons.zoom() };

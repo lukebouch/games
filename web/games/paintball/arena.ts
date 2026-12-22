@@ -26,6 +26,7 @@ import { Flyer } from './flyer.ts';
 import { alreadyDrawn } from './splat.ts';
 import { Spray } from './spray.ts';
 import { arrival, safeToVisit, visitFor } from './arrival.ts';
+import { keepStage, opensItself, splatted, stageNow, type Stage } from './first-gun.ts';
 import { matchStatus, pauseMenu, type Menu } from './menu.ts';
 import { EYES, HOT, SCOPE, THERMAL } from './shading.ts';
 import type { Beam } from './beams.ts';
@@ -141,7 +142,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   });
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else input.pick(exploring && i === input.item ? input.gun : i); });
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else if (stage === 'new' && pickable() && i === input.item && i === input.gun) input.openPick(); else input.pick(exploring && i === input.item ? input.gun : i); });
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -162,9 +163,14 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Whether there is a gun to choose. */
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
   /** Taking a gun from the cards catches the mouse again, to aim with it. */
-  const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); if (input.picking) input.resume(); cover(); };
+  const choose = (g: G.Gun) => { if (!pickable()) return; input.pick(g); input.asked = false; if (input.picking) input.resume(); cover(); };
   /** Whether there was a choice last time, so the cards come up when one opens while out. Walking into their own base only says E puts them up, so as not to stop them. */
   let couldPick = false;
+  /** Whether they are new, and so the cards wait for their first splat out. */
+  let stage = stageNow();
+  /** The gun cards are on the screen: on a controller or touch whenever there is a choice, but for someone new only once asked for. */
+  const cardsUp = () => pickable() && !input.menu && (input.picking || device() !== 'keys' && (stage !== 'new' || input.asked));
+  const reach = (s: Stage) => { if (stage !== s && !replaying()) keepStage(stage = s); };
   // Only the initial menu has an establishing shot. Once control has passed
   // to the player, pausing or losing pointer lock never moves their camera.
   let beforePlay = !spectating, visitTime = 0;
@@ -208,7 +214,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       }
     }
     introducing = visit;
-    menu.show(on ? { status: matchStatus(snap, own), watching: !!own.out,
+    // The menu has the same cards.
+    if (on && stage === 'due' && pickable()) reach('known');
+    menu.show(on ? { fresh: stage === 'new', status: matchStatus(snap, own), watching: !!own.out,
       arrival: visit ? { name: world!.name, mode: G.MODE_NAMES[settings.mode], light: visit.light } : null,
       device: device(), waiting: input.waiting, people: all.length - robots, robots, pick: pickable() ? input.gun : null, c: colorOf(mine), team: mine?.team ?? G.SOLO,
       ranks: ctx.admin ? all.map(p => ({ id: p.id, name: hud.name(p.id), c: colorOf(p), n: p.rank ?? 1 })) : null } : null);
@@ -377,7 +385,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     for (const b of balls) if (!b.b && b.seq <= o.ack) b.spent = true;
     if (o.me) { if (held !== null && held !== o.me.gun) { draw = 1; kick = 0; tell(S.swap, 0.16); } held = o.me.gun; } else held = null;
     input.choosing = pickable();
-    if (!input.choosing) input.closePick(); else if (!couldPick && input.active && !o.me) input.openPick();
+    if (stage === 'new' && !spectating && splatted(o)) reach('due');
+    if (!input.choosing) {
+      input.asked = false;
+      // The countdown ran out on cards nobody asked for, so give the mouse back. If the browser won't, the menu is up as ever.
+      if (prompted && input.picking && document.hasFocus()) input.resume(); else input.closePick();
+    } else if (input.active && opensItself(stage, { could: couldPick, alive: !!o.me, ready: v.phase === 'ready' })) { prompted = !!o.me; input.openPick(); reach('known'); }
+    if (!input.picking) prompted = false;
     couldPick = input.choosing; input.only = !o.me || v.phase === 'ready';
     if (o.me && !o.pick) input.own(o.me.gun);
     else if (first && o.gun !== undefined) input.own(o.gun);
@@ -394,6 +408,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     ctx.marks(new Map(v.players.map(p => [p.id, { out: !(p.f & K.ALIVE), note: String(p.score) }])));
   }
   let held: G.Gun | null = null;
+  /** The cards came up by themselves in a countdown. */
+  let prompted = false;
   let kit = { streak: 0, grenades: 0, sentries: 0 }, rank = 0;
   function earned(o: K.Own, tells: boolean, now: number) {
     if (!o.kit) return;
@@ -1208,7 +1224,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function lesson(now: number, taken: boolean, choosing: boolean): string | null {
     const m = ahead.me, v = snap!;
     if (!m || spectating || taken || v.phase !== 'play' || !input.active || input.scores || boardOn || hud.saying || !minimap.root.hidden || own.outside !== undefined
-      || pickable() && device() !== 'keys') return lessons.ask(null, device(), now);
+      || cardsUp()) return lessons.ask(null, device(), now);
     if (now >= nextLook) {
       nextLook = now + 0.25;
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
@@ -1279,8 +1295,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
-    const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null;
-    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
+    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

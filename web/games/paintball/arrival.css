@@ -46,10 +46,7 @@
 .pb-page .pb-guns button:hover {background:#304563}
 .pb-page .pb-guns .on,.pb-page .pb-guns .on:hover {border-color:var(--ink); background:var(--sun); color:var(--ink)}
 #stage .pb-page .pb-guns .on canvas {background:#ffe696}
-.pb-page .pb-guns .on small {color:inherit}
-.pb-page .pb-guns .stats {font-size:.68em; gap:.3em .7em; padding:.14em .24em .36em}
-.pb-page .pb-guns .on i {background:#19263829}
-.pb-page .pb-guns .on i.f {background:var(--ink)}
+.pb-page .pb-guns .on small,.pb-page .pb-guns .on small span {color:inherit}
 .pb-page .pb-keys {margin:0; gap:0}
 .pb-page dl {display:block; font-size:clamp(.84rem,1.2cqw,1.05rem)}
 .pb-page dl div {padding:.4em 0}
@@ -69,7 +66,8 @@
   .pb-book footer {padding:.4rem}
   .pb-book .go {padding:.46em}
   .pb-page .pb-guns button {align-content:center; gap:.22rem}
-  .pb-page .pb-guns .stats {display:none}
+  .pb-page .pb-guns small span {display:inline}
+  .pb-page .pb-guns small span:before {content:' · '}
   .pb-arrival header {bottom:8%}
 }
 @container arrival (max-height:400px) {
@@ -85,7 +83,8 @@
   .pb-page {padding:.5rem}
   .pb-page .pb-guns button {gap:.1rem; padding:.23rem; font-size:.81rem}
   #stage .pb-page .pb-guns canvas {width:min(100%,4.25rem); justify-self:center}
-  .pb-page .pb-guns .stats {display:none}
+  .pb-page .pb-guns small span {display:inline}
+  .pb-page .pb-guns small span:before {content:' · '}
   .pb-book footer {padding:.4rem}
 }
 @container arrival (max-height:400px) {
@@ -107,7 +106,7 @@
   .pb-arrival .pb-practice {display:none}
 }
 /* Measure the space left after the tabs and footer. On the shortest
-   screens a gun and its name fit side by side, with all four guns in view. */
+   screens a gun and its name fit side by side, with every gun in view. */
 @container loadout (max-height:184px) or (max-width:225px) {
   .pb-page .pb-guns {gap:.28rem}
   .pb-page .pb-guns button {border-width:2px; padding:.15rem; gap:.14em}
@@ -116,7 +115,8 @@
   #stage .pb-page .pb-guns canvas {width:min(100%,38cqh); justify-self:center}
 }
 @container loadout (max-height:116px) {
-  .pb-page .pb-guns button {display:flex; align-items:center; justify-content:space-evenly}
+  .pb-page .pb-guns {gap:.14rem .28rem}
+  .pb-page .pb-guns button {display:flex; align-items:center; justify-content:space-evenly; padding:0 .15rem}
   .pb-page .pb-guns b {font-size:clamp(.65rem,4cqw,.85rem)}
   #stage .pb-page .pb-guns canvas {order:-1; width:min(32%,40cqh)}
 }

@@ -18,7 +18,10 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await pick(g, 'Paintball');
   await start(g);
   const menu = g.page.locator('.pb-menu');
-  await expect(menu.getByRole('button', { name: /^Sniper:/ })).toBeVisible({ timeout: 30_000 });
+  // Someone new starts at the controls, with the guns a tab away.
+  await expect(menu.getByText('Move', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await menu.getByRole('button', { name: 'Guns', exact: true }).click();
+  await expect(menu.getByRole('button', { name: /^RPG, advanced:/ })).toBeVisible();
   await expect(menu.locator('h2')).toHaveText(MAP_NAMES[g.last!.view.map]);
   await expect(g.page.locator('.pb-hud')).toBeHidden();
   await expect(menu.locator('.pb-live')).toHaveText(/^(Starts in \d|Live · \d+:\d\d)$/);
@@ -44,7 +47,9 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   // Someone new is told how to move first, and never again once they have.
   await expect(g.page.locator('.pb-ask')).toHaveText('W A S D to move, mouse to look');
   await until(g, () => g.last?.view.phase === 'play', async () => {});
-  await hold(g, ['KeyS', 'KeyA'], 600);
+  // Whichever way there is room, as some start against a wall.
+  const moved = () => g.page.evaluate(() => !!localStorage.getItem('paintball:learned')?.includes('move'));
+  for (const k of ['KeyS', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyA']) if (!await moved()) await hold(g, [k], 350);
   await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
   expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:learned')!))).toContain('move');
   await expect(cards).toBeHidden();

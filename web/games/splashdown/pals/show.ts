@@ -221,7 +221,8 @@ export const showPals: Show = s => {
           if (pal.doing !== o.was) { o.was = pal.doing; if (near_ < 50) begins(o); }
           about.t = s.now() + o.n * 2.7; about.far = near_ * zoom > PART * 1.3; about.joy = over || person && o.kind === DUCK && (lead.on && pal.swims) ? 1 : 0.7;
           looks(o, person, by);
-          if (near_ < SEEN * 1.3) settlePal(o.d, pal, about, dt, o.look);
+          // From where it is now, which on its first frame is not where it was.
+          if (off(pal.x, pal.y, pal.z) * Math.min(zoom, 1) < SEEN * 1.3) settlePal(o.d, pal, about, dt, o.look);
           o.talks = Math.max(0, o.talks - dt); o.d.w.says = o.talks > 0 ? 1 : 0; if (o.talks > 0) o.d.m.mouth = Math.max(o.d.m.mouth, 0.7);
           // A fox's ears go round to whatever it is that it hears.
           const hark = o.kind === FOX && o.sign && what !== WAIT ? angle(angle((o.sign - 1) * Math.PI / 8 + Math.PI) - pal.yaw) : null; o.hark = hark === null ? null : o.hark === null ? hark : o.hark + angle(hark - o.hark) * Math.min(1, dt * 9);

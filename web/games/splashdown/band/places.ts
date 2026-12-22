@@ -1,6 +1,6 @@
 // Where people can sit and where the instruments were left, worked out from the island as it stands when a match starts, so that whatever is built or moved on it brings its own places along. Only the server asks, and what it finds is tried against the world first: whatever isn't as expected is left out.
 import { angle, shuffle } from '../../../kit/math.ts';
-import { cast, lieAt, sees, waterAt, type World } from '../../paintball/world.ts';
+import { cast, lieAt, overlaps, sees, waterAt, type World } from '../../paintball/world.ts';
 import { fits } from '../../paintball/physics.ts';
 import { spin } from '../../paintball/kit.ts';
 import type { Placed } from '../../paintball/level.ts';
@@ -32,10 +32,20 @@ function on(w: World, out: Sit[], p: Placed, pose: PoseName, x: number, z: numbe
   out.push({ pose: POSES.indexOf(pose), x: X, y: top, z: Z, yaw: face, fx, fy: top, fz, of });
 }
 const found = new WeakMap<object, Sit[]>();
-/** Everywhere on the island to sit. Its own parts are all there is to go by, so this is the same for every match. */
+/** Everywhere on the island to sit, but for what is built over this match. Its own parts are all there is to go by, so the rest is the same for every match. */
 export function sits(w: World): Sit[] {
-  const had = found.get(w.terrain);
-  if (had) return had;
+  const own = w.under ?? w, had = found.get(own.terrain), all = had ?? seats(own);
+  if (!had) found.set(own.terrain, all);
+  return own === w ? all : all.filter(s => stays(w, own, s));
+}
+/** Whether they can still sit there, with whatever has been put up on the island since. */
+function stays(w: World, own: World, { pose, x, y, z, yaw, fx, fy, fz }: Sit): boolean {
+  const full = (v: World) => overlaps(v, x - 0.3, y + 0.05, z - 0.3, x + 0.3, y + 1.3, z + 0.3);
+  return fits(w, fx, fy + 0.03, fz) && waterAt(w, fx, fy + 0.05, fz) === undefined && (!full(w) || full(own)) && (pose !== POSES.indexOf('edge') || hangs(w, { x, y, z, yaw }));
+}
+/** Nobody hangs their feet over dry land. */
+const hangs = (w: World, s: Pick<Sit, 'x' | 'y' | 'z' | 'yaw'>) => cast(w, s.x - Math.sin(s.yaw!) * 0.75, s.y + 0.4, s.z - Math.cos(s.yaw!) * 0.75, 0, -1, 0, 1.2) === null;
+function seats(w: World): Sit[] {
   const all: Sit[] = [], S = Math.PI;
   for (const p of named('bench')) for (const x of [-0.5, 0.5]) on(w, all, p, 'bench', x, 0.06, S, 0.4, 0.6, 0.12);
   for (const p of named('picnic-table')) for (const s of [-1, 1]) for (const x of [-0.6, 0.6]) on(w, all, p, 'table', x, s * 1.05, s < 0 ? S : 0, 0.4, 0.6, -0.04);
@@ -53,23 +63,23 @@ export function sits(w: World): Sit[] {
     const swing = axle.swing === 0.22 && axle.rate === 1.5, y = swing || axle.swing === 0.12 && axle.rate === 1.6 ? floor(w, axle.x, axle.y - (swing ? 3.1 : -0.6), axle.z, 2.6) : null;
     if (y !== null && fits(w, axle.x, y + 0.03, axle.z)) all.push({ pose: POSES.indexOf(swing ? 'swing' : 'rocker'), x: axle.x, y: swing ? axle.y - 4.1 : y + 0.46, z: axle.z, yaw: angle(swing ? S + axle.yaw : S + axle.yaw - Q), fx: axle.x, fy: y, fz: axle.z, of: -1 });
   }
-  // Nobody hangs their feet over dry land.
-  const good = all.filter(s => s.pose !== POSES.indexOf('edge') || cast(w, s.x - Math.sin(s.yaw!) * 0.75, s.y + 0.4, s.z - Math.cos(s.yaw!) * 0.75, 0, -1, 0, 1.2) === null);
-  found.set(w.terrain, good);
-  return good;
+  return all.filter(s => s.pose !== POSES.indexOf('edge') || hangs(w, s));
 }
 
 type Box = World['boxes'][number];
-/** Whatever can be walked through, by the PATCH metres it is over. */
+/** Whatever of the island's own can be walked through, by the PATCH metres it is over. */
 const airy = new WeakMap<object, Map<number, Box[]>>(), PATCH = 8;
 /** Whether something is there that can be walked through but would be in their face, such as standing corn. */
 function grown(w: World, x: number, y: number, z: number, room: number): boolean {
-  let all = airy.get(w.terrain);
+  const own = w.under ?? w, near = (b: Box) => b.x0 < x + room && b.x1 > x - room && b.z0 < z + room && b.z1 > z - room && b.y0 < y + 1.8 && b.y1 > y + 0.35;
+  let all = airy.get(own.terrain);
   if (!all) {
-    airy.set(w.terrain, all = new Map());
-    for (const b of w.boxes) if (b.deco && b.y1 - b.y0 > 0.2) for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) for (let k = Math.floor(b.z0 / PATCH); k * PATCH < b.z1; k++) { const at = i * 4096 + k, had = all.get(at); if (had) had.push(b); else all.set(at, [b]); }
+    airy.set(own.terrain, all = new Map());
+    for (const b of own.boxes) if (b.deco && b.y1 - b.y0 > 0.2) for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) for (let k = Math.floor(b.z0 / PATCH); k * PATCH < b.z1; k++) { const at = i * 4096 + k, had = all.get(at); if (had) had.push(b); else all.set(at, [b]); }
   }
-  for (let i = Math.floor((x - room) / PATCH); i * PATCH < x + room; i++) for (let k = Math.floor((z - room) / PATCH); k * PATCH < z + room; k++) if (all.get(i * 4096 + k)?.some(b => b.x0 < x + room && b.x1 > x - room && b.z0 < z + room && b.z1 > z - room && b.y0 < y + 1.8 && b.y1 > y + 0.35)) return true;
+  for (let i = Math.floor((x - room) / PATCH); i * PATCH < x + room; i++) for (let k = Math.floor((z - room) / PATCH); k * PATCH < z + room; k++) if (all.get(i * 4096 + k)?.some(near)) return true;
+  // What was put up for the match comes after all the island's.
+  for (let i = own.boxes.length; i < w.boxes.length; i++) if (w.boxes[i].deco && near(w.boxes[i])) return true;
   return false;
 }
 /** Somewhere level for `room` metres round, between `near` and `far` metres of a place, that can be seen from it, with nothing in it that is anybody's. */

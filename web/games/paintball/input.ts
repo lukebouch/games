@@ -130,8 +130,8 @@ export class Input {
       const steps = (this.prefs.wheelUp ? -1 : 1) * (mouse ? Math.sign(dy) : Math.trunc(this.spun / 60));
       if (!steps) return;
       this.spun = 0;
-      // Where several guns are carried it goes through them instead.
-      if (this.bag) { if (e.timeStamp - this.rolled > (mouse ? 40 : 250)) { this.rolled = e.timeStamp; this.swap(dy > 0 ? 1 : -1, this.bag); } return; }
+      // Where several guns are carried it goes through them instead, and on to whatever is in the pocket.
+      if (this.bag) { if (e.timeStamp - this.rolled > (mouse ? 40 : 250)) { this.rolled = e.timeStamp; this.swap(dy > 0 ? 1 : -1, this.pocket ? [...this.bag, GRENADE, SENTRY, THING] : this.bag); } return; }
       this.dial += steps;
     }, { passive: false, signal });
     addEventListener('keydown', e => {

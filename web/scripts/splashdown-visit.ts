@@ -7,7 +7,7 @@
 //   await t.wait(500)  await t.shot('name')  console.log(await t.rate())
 //   await t.hear('name', 8000)            records what is heard for that many milliseconds, as a .webm. MUSIC and EFFECTS say how loud each is, 0 to 100
 //   await t.server('return b.breath')     runs code in the match itself, `m` being the Splashdown, `p` your Player and `b` its body, and gives back what it returns, as JSON
-// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, DAY is which of twists/days.ts DAYS it is, an ordinary one if left out, SKY which of skies/days.ts DAYS, a clear noon if left out, and TOWN is who is visiting the island and where, three numbers each as in visitors/town.ts, such as 0,1,2.
+// PIECES is a JSON file of more pieces to put on the island for the visit, as in levels/island.json, and SIZE is how big the window is. ROBOTS=1 to 3 fills the match, DAY is which of twists/days.ts DAYS it is, an ordinary one if left out, SKY which of skies/days.ts DAYS, a clear noon if left out, and TOWN is who is visiting the island and where, three numbers each as in visitors/town.ts, such as 0,1,2. DRESS is which places are not as usual and how, by the names of their states in dress/places.ts, such as frozen,tea, or none, and is dealt as in any match if left out.
 // LIGHTING is Auto, Low, Medium, High or Ultra. KEPT is a JSON file of what is on the device beforehand, by its key: {"splashdown:guide": {}}.
 // WITH=touch plays on a phone's screen, turned sideways, and WITH=pad has a controller that a plan works by `await t.pad([0, 0, 0, 0], ['LB'], 100)`: the sticks, what is held, and for how long.
 import { spawn } from 'node:child_process';
@@ -35,7 +35,8 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
   } });
   const { Splashdown, splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), { pocket } = await import(${here('splashdown/arms/pocket.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
   const { SETTINGS } = await import(${here('splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; SETTINGS.sky.value = ${Number(process.env.SKY ?? 3)}; if (${robots}) SETTINGS.fill.value = ${robots};
-  if (${JSON.stringify(process.env.TOWN ?? '')}) splashdown.start = ctx => new Splashdown(ctx, undefined, undefined, [${(process.env.TOWN ?? '').split(',').filter(Boolean).map(Number)}]);
+  const { named } = await import(${here('splashdown/dress/deal.ts')}), town = ${JSON.stringify(process.env.TOWN ? process.env.TOWN.split(',').map(Number) : null)}, dress = ${JSON.stringify(process.env.DRESS?.split(',') ?? null)};
+  if (town || dress) splashdown.start = ctx => new Splashdown(ctx, undefined, undefined, town ?? undefined, dress ? named(dress) : undefined);
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {
     match = this; tick.call(this);

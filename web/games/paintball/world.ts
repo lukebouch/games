@@ -106,7 +106,8 @@ export type Car = Extract<Mechanism, { kind: 'train' }>;
 type Veils = { start: Int32Array; ids: Int32Array };
 /** Something round that stands there for one match without being among the boxes, as whatever game put it there keeps people out of it in its own way: its middle, how wide it is, and from how low to how high. */
 export type Post = { x: number; z: number; r: number; y0: number; y1: number };
-export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; /** For robots to go round, along with whatever else is only there for that match. */ posts?: readonly Post[]; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; /** The height of each square metre of ground as it stands now, in place of the terrain's own, where a game lays something on it that is ground while it lies there. */ high?: Float64Array; /** Changes the speed of a ball where it is, for a game with wind to bend its way. */ gale?: (b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) => void; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type Floor = Bounds & { slick?: number };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; /** For robots to go round, along with whatever else is only there for that match. */ posts?: readonly Post[]; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; /** The height of each square metre of ground as it stands now, in place of the terrain's own, where a game lays something on it that is ground while it lies there. */ high?: Float64Array; /** Changes the speed of a ball where it is, for a game with wind to bend its way. */ gale?: (b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) => void; /** Laid for that match over ground there is a way across, so that robots go over them instead (nav.ts over), and how much of the usual grip each gives, if not all of it. */ floors?: readonly Floor[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -139,7 +140,8 @@ export function indexWorld(data: WorldData): World {
   return { ...data, ...(deeps.length ? { deeps } : {}), ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
-function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
+/** Every box to hide in, by where it is. */
+export function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
   if (!boxes.some(q => q.veil)) return undefined;
   const cells = new Map<number, number[]>(), start = new Int32Array(w * d + 1);
   boxes.forEach((q, i) => {

@@ -9,10 +9,11 @@ import { GUN_OF, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { DAYS } from '../skies/days.ts';
+import { Ahead } from './ahead.ts';
 import { claim, dread, release, taken } from './great.ts';
 import { CELL } from './flow.ts';
 import { hillOf } from './hill.ts';
-import { CRACK, EVERY, LASTS, SIDE, STEPS, Slide, lay, letGo, sample, slideOf, stepAt } from './slide.ts';
+import { CRACK, EVERY, LASTS, SIDE, STEPS, lay, letGo, sample, slideOf, stepAt } from './slide.ts';
 import { buried, sliding } from './snowed.ts';
 import { setNow } from './sway.ts';
 
@@ -46,7 +47,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
   let id = 1 + Math.floor(host.rnd() * 1e9), face = dealt, start = 0, strain = 0, alone = -1, planned = false, over = false;
   const high = new Float64Array(w.terrain.h.length);
   /** Looked at ahead, a step a tick while they are still landing: when it first gets to each cell. */
-  let ahead: { s: Slide; when: Int16Array } | null = null;
+  let ahead: Ahead;
   const refuges = new Map<number, { to: Spot; till: number }>(), buriedThere: { kind: Kind; n: number; x: number; z: number }[] = [];
   /** A face, loaded: what lies on it is ground, too. */
   function load(n: number) {
@@ -55,30 +56,15 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
     const s = slideOf(w, { id, face });
     lay(w, s, s.after(0)!, high);
     host.nature({ high });
-    ahead = { s: new Slide(w, face), when: new Int16Array(SIDE * SIDE).fill(-1) };
-  }
-  function look(steps: number) {
-    const { s, when } = ahead!;
-    for (let j = 0; j < steps && !s.done; j++) {
-      s.reach(s.n + 1);
-      const { deep, i0, i1, k0, k1 } = s.flow;
-      if (s.n % 4 === 0) for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * SIDE + i; if (when[c] < 0 && deep[c] > 0.25) when[c] = s.n; }
-    }
+    ahead = new Ahead(w, face);
   }
   load(dealt);
 
   const at = () => hill.faces[face];
-  /** Seconds from the crack until it gets within a cell or two of a spot, or Infinity. */
-  function reaches(x: number, z: number, room = 2) {
-    const { s, when } = ahead!, i = Math.floor((x - s.x0) / CELL), k = Math.floor((z - s.z0) / CELL);
-    let first = Infinity;
-    for (let q = k - room; q <= k + room; q++) for (let p = i - room; p <= i + room; p++) if (p >= 0 && q >= 0 && p < SIDE && q < SIDE && when[q * SIDE + p] >= 0) first = Math.min(first, when[q * SIDE + p]);
-    return first * EVERY * TICK + CRACK * TICK;
-  }
   /** It gives. */
   function goes() {
     if (start || !claim(w, self)) return;
-    start = host.ticks; look(STEPS);
+    start = host.ticks; ahead.look(STEPS);
   }
   function noise(x: number, z: number, far: number, much: number) {
     if (start || !hill || host.played < NOT_BEFORE * (host.played + host.left)) return;
@@ -119,7 +105,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
     let best: Spot = { x, y, z }, near = Infinity;
     for (const all of [LOOT, CLEARINGS]) for (const [sx, sy, sz] of all) {
       const d = Math.hypot(sx - x, sz - z) + 2 * Math.max(0, sy - y);
-      if (d < 4 || d > near || reaches(sx, sz) < Infinity || !host.inside(sx, sz, 30)) continue;
+      if (d < 4 || d > near || ahead.reaches(sx, sz) < Infinity || !host.inside(sx, sz, 30)) continue;
       const far = d * (0.85 + 0.4 * host.rnd());
       if (far < near) { near = far; best = { x: sx, y: sy, z: sz }; }
     }
@@ -132,12 +118,12 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
     crack(n = face) {
       if (start) { letGo(w, id); id++; } else if (n !== face) letGo(w, id);
       if (start || n !== face) load(n);
-      claim(w, self); start = host.ticks; look(STEPS);
+      claim(w, self); start = host.ticks; ahead.look(STEPS);
     },
     tick() {
       if (!planned && host.played < 1) { planned = true; if (host.rnd() < ALONE) alone = (host.played + host.left) * (WHEN[0] + host.rnd() * (WHEN[1] - WHEN[0])); }
       if (!start) {
-        look(1);
+        ahead.look(1);
         strain = Math.max(0, strain - EASES * TICK);
         if (host.ticks % 30 === 0) for (const p of host.players) if (p.alive && p.body.ground && Math.hypot(p.body.x - at().x, p.body.z - at().z) < 16 && Math.abs(p.body.y - at().y) < 14) noise(p.body.x, p.body.z, 20, TREADS);
         if ((strain >= 1 || alone >= 0 && host.played >= alone) && !taken(w, self)) goes();
@@ -176,7 +162,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
       const t = (host.ticks - start) * TICK;
       if (!start || over || t < NOTICE[0] + (NOTICE[1] - NOTICE[0]) * ((p.id * 0.618 % 1 + 1) % 1)) return to;
       const { x, z } = p.body;
-      return reaches(x, z) > t && reaches(x, z) < Infinity || refuges.has(p.id) || to && reaches(to.x, to.z) < Infinity && t < 25 ? flees(p) : to;
+      return ahead.reaches(x, z) > t && ahead.reaches(x, z) < Infinity || refuges.has(p.id) || to && ahead.reaches(to.x, to.z) < Infinity && t < 25 ? flees(p) : to;
     },
     out(p) { const b = jumper(p); delete b.slip; delete b.snow; refuges.delete(p.id); },
     view: () => ({ slide: [id, face, start], snowed: start ? host.players.flatMap(p => { const b = jumper(p); return p.alive && b.snow ? [p.id, buried(b) ? 1 : 0] : []; }) : [] }),

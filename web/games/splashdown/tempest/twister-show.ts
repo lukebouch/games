@@ -1,5 +1,5 @@
 // What the browser draws, plays and says of the twister.
-import { Color, type Data3DTexture } from 'three';
+import { Color } from 'three';
 import { saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
@@ -17,16 +17,14 @@ import { Funnel, grown } from './funnel.ts';
 import { halt } from './halts.ts';
 import { Litter } from './litter.ts';
 import { Puffs } from './puffs.ts';
-import { noise } from './noise.ts';
 import * as S from './sounds.ts';
+import { stuff } from './stuff.ts';
 import { Track, grows } from './track.ts';
 import { whirling } from './whirled.ts';
 import { CORE, FAILS, LASTS, REACHES, TOUCHES, WIDENS, bends, leanAt, newFoot, numbers, twisterOf } from './wind.ts';
 
 /** What it throws up over water, and over whatever grows. */
 const SPRAY = new Color('#cfdde4'), EARTH = new Color('#7a6248');
-/** Milliseconds a frame may spend on making the stuff of the clouds. */
-const SPARE = 1.5;
 /** Seconds in that the radio speaks of it. Anyone who gets here later than so many isn't told. */
 const TOLD = 2.5, NEWS = 30;
 /** Seconds after it touches that it finds a cow. */
@@ -36,15 +34,11 @@ const HEARD = 42, FEARED = 135;
 
 export const showTwister: Show = stage => {
   const { field, tell, news, sound } = stage;
-  let stuff: Data3DTexture | null = null, making: Generator<void, Data3DTexture> | null = null, funnel: Funnel | null = null, litter: Litter | null = null, puffs: Puffs | null = null, track: Track | null = null, on: World | null = null;
+  let funnel: Funnel | null = null, litter: Litter | null = null, puffs: Puffs | null = null, track: Track | null = null, on: World | null = null;
   let id = 0, time = 0, spin = 0, next = 0, s = -1, told = 0, stops = '', fear = 0;
   const foot = newFoot(), ahead = newFoot(), skirt = new Color(), under = new Color(), flash = { x: 0, y: 0, z: 0, w: 0 }, cow = { x: 0, y: 0, z: 0, a: 0 };
   /** Whether there can be one today at all, for whatever is worth getting ready. */
   const may = (day: number) => { const d = DAYS[day] ?? DAYS[0]; return !d.white && !!(d.look.bolts || d.turns?.look.bolts || (d.look.wind ?? 1) >= 1.3); };
-  function make() {
-    making ??= noise();
-    for (const until = performance.now() + SPARE; performance.now() < until;) { const r = making.next(); if (r.done) { stuff = r.value; making = null; return; } }
-  }
   function begin(w: World, n: number, late: number) {
     end(w); id = n; told = late * TICK > NEWS ? 2 : 0;
     litter = new Litter(); track = new Track();
@@ -97,10 +91,12 @@ export const showTwister: Show = stage => {
       const v = stage.view(), w = stage.world();
       time += dt; spin += dt;
       if (!v || !w) return;
-      if (w !== on) { end(null); on = w; if (funnel) field.veiled(funnel = null); stops = ''; }
+      if (w !== on) { end(null); on = w; if (funnel) { funnel = null; field.veiled(null); } stops = ''; }
       if (!v.twister.length && !may(v.sky[0])) return;
-      if (!stuff) { make(); return; }
-      if (!funnel) { funnel = new Funnel(stuff); skirt.copy(EARTH); field.veiled(funnel); }
+      if (!funnel) {
+        const of = stuff(); if (!of) return;
+        funnel = new Funnel(of); skirt.copy(EARTH); field.veiled(funnel);
+      }
       // The cable cars hang still by the clock, here as there.
       const key = v.halts.join();
       if (key !== stops) { stops = key; ridesOf(w).cables.forEach((c, i) => halt(c, v.halts.flatMap((n, k) => (k % 3 === 0 && n === i ? [v.halts[k + 1], v.halts[k + 2]] : [])))); }

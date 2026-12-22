@@ -22,6 +22,7 @@ import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
 import { showWildlife } from './wildlife/show.ts';
 import { showWave } from './wave/show.ts';
+import { showAvalanche } from './tempest/avalanche-show.ts';
 import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
@@ -76,7 +77,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showArms];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;

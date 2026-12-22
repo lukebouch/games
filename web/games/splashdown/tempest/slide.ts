@@ -81,6 +81,7 @@ export function slideOf(w: World, { id, face }: { id: number; face: number }): S
   let all = slides.get(terrain);
   if (!all) slides.set(terrain, all = new Map());
   let s = all.get(id);
+  if (s && s.face !== s.hill.faces[face]) s = undefined;
   // Whichever was asked about last is kept longest.
   if (s && all.size > MOST / 2) { all.delete(id); all.set(id, s); }
   if (!s) { all.set(id, s = new Slide(w, face)); if (all.size > MOST) all.delete(all.keys().next().value!); }

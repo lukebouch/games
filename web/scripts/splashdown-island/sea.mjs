@@ -92,7 +92,7 @@ export function seaBed(inland, rocky, cellOf) {
     if (rocky[c] < 0.45) y = Math.max(y, SEA - 1.4 - Math.max(0, d - 9) * 0.36);
     y = Math.min(y, SEA - 0.4);
     // Wet sand, then half a metre at a time, so that anyone can walk in and out again.
-    return rocky[c] < 0.45 && d < 5.4 ? Math.max(y, d < 1.5 ? -0.5 : d < 3.4 ? -1 : -3) : y;
+    return rocky[c] < 0.6 && d < 5.4 ? Math.max(y, d < 1.5 ? -0.5 : d < 3.4 ? -1 : -3) : y;
   };
   return { at, flats };
 }

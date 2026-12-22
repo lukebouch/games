@@ -73,7 +73,8 @@ export function tread(w: World, k: Kind, x: number, z: number, y: number, tide?:
   found.wet = 0; found.swims = false;
   if (c < 0 || h && h.dist < 1e-6) return NaN;
   const floor = h ? h.y : -Infinity;
-  if (top > floor + 0.02 && top < y + 2.6) {
+  // Water a long way down is nothing to jump to, and there may be none at all.
+  if (top > floor + 0.02 && top < y + 2.6 && top > y - 6) {
     found.wet = Math.min(top - floor, floats);
     if (top - floats > floor) { found.swims = true; return top - floats; }
   }
@@ -180,6 +181,8 @@ function leaps(w: World, p: Pal, dt: number, end: Spot | null, yaw: number, tide
 // ---- Along with somebody
 /** How long it is at one thing before it thinks of another, how long they have stood still before it gives up on going anywhere, and then before it goes to sleep, in seconds. */
 const MULLS = 7, SETTLES = 0.35, DOZES = 30;
+/** How far from them it never gets by itself, so that one further off than that has yet to come after them, in metres. */
+const STRAYS = 7.5;
 /** How far off it loses them for good, how long it tries to get past something, in metres and seconds, and how far and high it jumps to where they went. */
 const LOSES = 58, GIVES_UP = 2.6, JUMPS = 4.6, JUMPS_UP = 1.8, JUMPS_DOWN = 5;
 const crumb = (p: Pal, i: number, o: Spot) => { const c = i % TRACKS * 3; o.x = p.track[c]; o.y = p.track[c + 1]; o.z = p.track[c + 2]; return o; };
@@ -225,7 +228,7 @@ function idles(w: World, p: Pal, l: Lead, e: number, others: readonly Pal[], fir
 }
 /** Works out where it is off to now. */
 function thinks(w: World, p: Pal, l: Lead, tick: number, others: readonly Pal[], fire: Spot | null, tide?: Tide) {
-  const { heel: [side, ahead, strays] } = p.kind, going = l.v > 0.7 || p.still < SETTLES;
+  const { heel: [side, ahead, strays] } = p.kind, going = l.v > 0.7 || p.still < SETTLES || Math.hypot(l.x - p.x, l.z - p.z) > STRAYS;
   let x: number, z: number;
   if (going) {
     p.doing = GOING; p.epoch = -1; p.faces = false;

@@ -22,7 +22,7 @@ import { CARS, SIDE, ahead, insides, into, outOf, trainAt } from '../railway/car
 import { CROSSES, LENGTH, inTheWay, newOn, on } from '../railway/line.ts';
 import { Plan, newNow } from '../railway/plan.ts';
 import { lay, railsOf } from '../railway/step.ts';
-import { carNo, caught, placeIn, placesIn } from './train.ts';
+import { carNo, caught, lineBy, placeIn, placesIn } from './train.ts';
 import { AWAY, BUTT, EACH, GLAD, HEEL, POINT, RIDE, ROOT, SHOT, STAY, WAIT, WAY } from './told.ts';
 
 const FARM = [8, -21] as const;
@@ -232,7 +232,9 @@ test('it waits for the train to go by when its person has run over the line in f
   for (const c of CROSSES) for (const kind of [DOG, PIGLET, KID, DUCK]) for (const secs of [0.4, 1.2, 2.2]) for (const way of [1, -1]) {
     const from = when(c.at, secs); if (from < 0) continue;
     on(c.at, o); const at = (d: number) => ({ x: o.x - o.dz * d * way, z: o.z + o.dx * d * way }), p = newPal(KINDS[kind], 1), l = newLead(), act = [HEEL, 0]; tried++;
-    for (let i = -30; i < 540; i++) {
+    // Until it has gone by, or stood there at a station and gone, and nine seconds more.
+    for (let i = -30, left = 270; left && i < 2400; i++) {
+      if (i > 0 && !lineBy(w, o.x, o.y, o.z, from + i * 2)) left--;
       // Over in front of it at a run, and some way on from there.
       const t = i * TICK * 2, d = Math.min(6, Math.max(-4, -4 + (t + 0.2) * 6)), { x, z } = at(d), y = groundAt(w, x, z), tick = from + i * 2;
       if (i === -30) { const b = at(-5.2); put(p, b.x, groundAt(w, b.x, b.z), b.z, 0); }
@@ -275,5 +277,8 @@ test('it gets on the train with them, goes from car to car after them, and gets 
   assert.ok(gone > 15, `it went only ${gone} m`); assert.ok(far < 5, `${far} m from them`);
   const f = trainAt(railsOf(s.host.world)!.plan, s.m.ticks).cars[4]; assert.ok(f.v !== 0); const off_ = outOf(f, 9, 0, 0, { x: 0, y: 0, z: 0 }); delete body.train; Object.assign(body, { x: off_.x, z: off_.z, y: groundAt(w, off_.x, off_.z), vx: 0, vy: 0, vz: 0, ground: true }); s.go(0.5); assert.notEqual(a.act[0], RIDE);
   s.go(14); assert.ok(a.pal.here && Math.hypot(a.pal.x - body.x, a.pal.z - body.z) < 8, 'it is left behind');
+});
+test('nothing under it at all is nowhere to go, whether it swims or not', () => {
+  const w = green([], x => (x > 0 ? 4 : 14)); for (const k of KINDS) { const y = tread(w, k, FARM[0] + 3, FARM[1], 14); assert.ok(Number.isNaN(y), `${k.name} at ${y}`); }
 });
 test('none of them waits on the line', () => { const w = island(); for (let s = 1; s < 7; s++) { let r = s * 104729; for (const o of deal(w, () => (r = r * 16807 % 2147483647) / 2147483647, [])) assert.ok(!inTheWay(o.x, o.y, o.z, 1.5), `a ${KINDS[o.kind].name}`); } });

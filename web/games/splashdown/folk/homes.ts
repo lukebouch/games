@@ -23,11 +23,12 @@ const EIGHT = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4), SIXTEEN = Ar
 const off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
 const ahead = (p: { x: number; z: number }, yaw: number, d: number) => ({ x: p.x - Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d });
 
-/** Whether anything tall grows there or right by it, such as corn, where nobody would see them. */
+/** Whether they would be in among something tall there, such as corn, where nobody would see them. One such thing is only a post. */
 export function overgrown(w: World, p: Spot, r: number): boolean {
-  const { thick } = landOf(w);
-  for (let z = Math.floor(p.z - r + w.d / 2); z <= p.z + r + w.d / 2; z++) for (let x = Math.floor(p.x - r + w.w / 2); x <= p.x + r + w.w / 2; x++) if (thick[z * w.w + x]) return true;
-  return false;
+  const { thick } = landOf(w), x0 = Math.floor(p.x - r + w.w / 2), x1 = Math.floor(p.x + r + w.w / 2), z0 = Math.floor(p.z - r + w.d / 2), z1 = Math.floor(p.z + r + w.d / 2);
+  let n = 0;
+  for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = x0 - 1; x <= x1 + 1; x++) n += thick[z * w.w + x] ?? 0;
+  return n > 3;
 }
 /** The way there is most to be seen from there, over whatever is right in front of them. */
 function view(w: World, p: Spot): number {

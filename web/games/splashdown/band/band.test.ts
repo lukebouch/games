@@ -34,7 +34,7 @@ class Watched extends Splashdown {
   }
 }
 function setup(people = 1, more: Partial<ReturnType<typeof R.defaults>> = {}, seed = 77) {
-  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true })), m = new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, ...(people > 1 ? { party: R.SOLO } : {}), ...more }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>();
+  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true })), m = new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, ...(people > 1 ? { party: R.SOLO } : {}), ...more }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed), undefined, undefined, 0), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper, part = m.parts.find((p): p is ReturnType<typeof band> => 'sits' in p)!;
@@ -105,6 +105,16 @@ test('nobody can have what somebody else is at, and one who is out lets go of it
   const b = s.body(1), a = [0, 1, 2, 3, 4, 5].map(n => n * Math.PI / 3).find(a => fits(world, b.x + Math.sin(a) * 2, b.y + 0.05, b.z + Math.cos(a) * 2) && !cast(world, b.x + Math.sin(a) * 2, b.y + 1.2, b.z + Math.cos(a) * 2, -Math.sin(a), 0, -Math.cos(a), 1.6))!;
   Object.assign(s.m.find(2)!.weapon, gunWith(G.RIFLE)); s.put(2, b.x + Math.sin(a) * 2, b.y + 0.05, b.z + Math.cos(a) * 2); s.m.find(1)!.shield = 0; s.go(2, { 2: { yaw: a, pitch: -0.15, b: K.FIRE } });
   assert.equal(s.m.find(1)!.alive, false, 'they were missed at two metres'); assert.equal(s.m.view().band.plays.length, 0);
+});
+test('one hit gets somebody up from an instrument or a bench, still in and with their gun to hand', () => {
+  for (const q of [(s: ReturnType<typeof setup>) => alone(s), (s: ReturnType<typeof setup>) => s.part.sits.find(o => o.pose === 0)!]) {
+    const s = setup(2), at = q(s); s.use(1, at); assert.ok(s.body(1).perch); s.go(0.5); assert.ok(s.body(1).perch); const p = s.m.find(1)!, b = s.body(1), high = b.crouch ? 0.7 : 1.2; p.shield = 0;
+    const a = Array.from({ length: 12 }, (_, n) => n * Math.PI / 6).find(a => fits(world, b.x + Math.sin(a) * 2.5, b.y + 0.05, b.z + Math.cos(a) * 2.5) && !cast(world, b.x, b.y + high, b.z, Math.sin(a), 0, Math.cos(a), 2.6))!; assert.notEqual(a, undefined);
+    Object.assign(s.m.find(2)!.weapon, gunWith(G.RIFLE)); s.put(2, b.x + Math.sin(a) * 2.5, b.y + 0.05, b.z + Math.cos(a) * 2.5);
+    let hit = false; for (let i = 0; i < 90 && !hit; i++) { s.go(TICK, { 2: { yaw: a, pitch: -0.2, b: K.FIRE } }); hit = s.m.view().soaks.length > 0; }
+    assert.ok(hit, 'they were missed'); assert.ok(p.alive); assert.equal(b.perch, undefined, 'sat on through it'); const v = s.m.view().band; assert.equal(v.plays.length + v.sits.length, 0);
+    const n = p.weapon.ammo; s.go(0.3, { 1: { b: K.FIRE } }); assert.ok(p.weapon.ammo < n, 'they could not shoot back');
+  }
 });
 test('G is for a gun lying by a bench, whichever of them is looked at, and for the bench once that is gone', () => {
   const s = setup(), q = s.part.sits.find(o => o.pose === 0 && !s.part.left.some(l => Math.hypot(l.x - o.x, l.z - o.z) < 4))!, p = s.m.find(1)!, h = { yaw: q.yaw! };

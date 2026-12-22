@@ -149,6 +149,8 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
       const yaw = q.i >= 0 ? left[q.i].yaw : seated.get(p.id)!.yaw, n = Math.floor(t / 300) + p.id, more = q.i >= 0 && t % 300 === 150 ? (n * 7 % 3 - 1) || (q.busy < WAYS - 1 ? 1 : -1) : 0, show = q.i >= 0 && t % 390 === 260 ? K.FIRE : 0;
       return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: yaw + (q.i < 0 ? Math.sin(t * 0.01) * 0.5 : 0), pitch: q.i >= 0 ? [0, 0.3, 0, -0.3][n % 4] : 0, side: more, b: hold | show }) }];
     },
+    // A soaking ends the tune, or the sit down, and leaves them on their feet to do something about it.
+    doused(p) { if (jumper(p).perch) { up(p); if (isRobot(p.id)) rest(p); } },
     out(p) { up(p); goals.delete(p.id); },
     view: () => ({ band: {
       set, made,

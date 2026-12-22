@@ -113,7 +113,7 @@ export const showBand: Show = s => {
   }
   /** They have shown off, and how long ago. */
   function shown(p: Player, more: number, fresh: boolean) {
-    if (more !== p.more && !fresh) { p.flash = 1; const c = s.colour(p.id); if (!calm() && offTo(p.x, p.y, p.z) < NOTED) s.burst([p.x, p.y + 1.7, p.z], [0, 1, 0], c, 7, 0.8, false); }
+    if (more !== p.more && !fresh) { p.flash = 1; if (!calm() && offTo(p.x, p.y, p.z) < NOTED) s.burst([p.x, p.y + 1.7, p.z], [0, 1, 0], PAPER[2], 7, 0.8, false); }
     p.more = more;
   }
   /** Where a seat has got to, and whoever is in it with it. */

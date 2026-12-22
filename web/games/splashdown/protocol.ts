@@ -24,6 +24,7 @@ import type { Told as Wave } from './wave/coming.ts';
 import type { Told as Tempest } from './tempest/tempest.ts';
 import type { Told as Skies } from './skies/today.ts';
 import type { Told as Visitors } from './visitors/server.ts';
+import type { Told as Dress } from './dress/server.ts';
 import type { Told as Wardrobe } from './wardrobe/server.ts';
 import type { Told as Toys, ToldOwn as OwnToys } from './toys/toy.ts';
 import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
@@ -31,7 +32,7 @@ import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
 export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
-export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Soaks & Wildlife & Park & Folk & Forage & Band & {
+export type View = K.View & Sea & Tools & Fleet & Balloons & Steeds & Rides & Chests & Drops & Wave & Tempest & Twist & Visitors & Dress & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Soaks & Wildlife & Park & Folk & Forage & Band & {
   flight: Flight;
   /** Ticks since the plane set off, up to a while after it has gone. */
   aloft: number;

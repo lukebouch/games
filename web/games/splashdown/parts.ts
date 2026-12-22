@@ -74,6 +74,7 @@ export type Part = {
   /** Where a robot off somewhere, or nowhere, should go instead, whatever it was after. */ heed?(p: Player, to: Spot | null): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** Paint that would have splatted them doesn't, as something of this part's saves them. Asked only once nothing else does, so it may use that up. */ spared?(p: Player): boolean;
+  /** They have been hit, and are only wetter for it, or their raincoat is. */ doused?(p: Player): void;
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ sight?(): number;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** What Host.did was told. */ did?(p: Player, what: Deed, which: number): void;

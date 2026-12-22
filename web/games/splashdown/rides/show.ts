@@ -12,6 +12,7 @@ import type { Show, Spot } from '../parts.ts';
 import { hitCar } from './hull.ts';
 import { AIMED, BANG, BAY, CAR, ENDS, HANG, LOADED, SNOUT, barrelAt, cableAt, carAt, climbAt, gushAt, hangAt, newCar, ridesOf, stretchAt, type Bounce, type Cable, type Cannon, type Car, type Geyser, type Point, type Rides, type Track, type Zip } from './lines.ts';
 import { BAR, CREAM, FLAGS, FUSE, GLOW, INK, SUN, barrel, bullwheel, cap, gantry, gondola, pylon, raft, trolley } from './models.ts';
+import { SOFT } from '../dress/soft.ts';
 import { EACH, ON } from './rides.ts';
 import * as S from './sounds.ts';
 import { canOpen, type Rail } from './step.ts';
@@ -384,7 +385,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
       for (const [id, r] of on) if (r.on === 'zip') held(solid, id, r);
       for (const way of ways) cable(solid, way);
       for (const g of guns) gun(solid, g);
-      for (const p of pads) if (field.inView(p.q.x, p.q.y, p.q.z, 3)) { solid.light = p.light; const r = solid.rig.reset().move(p.q.x, p.q.y, p.q.z); if (p.is === 'raft') raft(r, p.press); else cap(r, p.is, p.press, p.lean * Math.cos((time - p.at) * 11), p.turn, far(p.q.x, p.q.y, p.q.z) < 40); }
+      for (const p of pads) if (field.inView(p.q.x, p.q.y, p.q.z, 3)) { solid.light = p.light; const r = solid.rig.reset().move(p.q.x, p.q.y, p.q.z); if (p.is === 'raft') raft(r, p.press); else if (p.is in SOFT) SOFT[p.is](r, p.press); else cap(r, p.is, p.press, p.lean * Math.cos((time - p.at) * 11), p.turn, far(p.q.x, p.q.y, p.q.z) < 40); }
       for (const s of spouts) water(wet, solid, s);
       cloud(wet);
       solid.end(); wet.end();

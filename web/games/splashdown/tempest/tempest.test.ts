@@ -162,7 +162,7 @@ test('nobody can be buried where nothing lies, and a day without snow has no ava
   const { m, go, me } = setup({ sky: NOON }); go(60); for (const p of m.parts) p.boom?.(me, [-200, 30, -100], 60); go(2); assert.deepEqual(m.view().slide, []);
 });
 test('robots in its way get off to one side, most of them, and none ends up inside anything', { timeout: 90_000 }, () => {
-  const it = setup({ sky: SNOW, fill: 1, party: R.SOLO }, 9), { m, go, snow } = it, [s] = inTheWay(m.world), robots = () => m.players.filter(p => p.alive && p.id !== 1);
+  const it = setup({ sky: SNOW, fill: 2, party: R.SOLO }, 9), { m, go, snow } = it, [s] = inTheWay(m.world), robots = () => m.players.filter(p => p.alive && p.id !== 1);
   go(75); const own = robots().slice(0, 10);
   own.forEach((p, i) => { const b = p.body as Jumper, a = i / 10 * 6.283; delete b.air; delete b.aboard; delete b.drive; delete b.rail; const x = s.x + Math.sin(a) * (3 + i), z = s.z + Math.cos(a) * (3 + i); Object.assign(b, { x, z, y: lieAt(m.world, x, z), vx: 0, vy: 0, vz: 0, ground: true }); });
   snow.crack(0); const had = new Set<number>();

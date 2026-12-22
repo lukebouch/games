@@ -89,7 +89,7 @@ test('a browser that runs the same controls has them end up in the very same pla
     const k = K.tidy({ ...K.IDLE, b: K.holding(me.weapon.gun) | (i % 70 < 3 ? K.JUMP : 0), side: Math.sin(i / 50), fwd: Math.cos(i / 80), yaw: i / 300 });
     step(land, copy, gun, k, false); go(TICK, k);
     // Only the server tears a gun away or picks one up, and says so, along with how fast that leaves them.
-    if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length || copy.pack !== body.pack) { Object.assign(gun, structuredClone(me.weapon)); copy.pace = body.pace; if (body.pack !== undefined) copy.pack = body.pack; }
+    if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length || copy.pack !== body.pack) { Object.assign(gun, structuredClone(me.weapon)); copy.slots = body.slots; copy.pace = body.pace; if (body.pack !== undefined) copy.pack = body.pack; }
     rolled ||= (copy.tumble?.t ?? -1) >= 0;
     // Nor does a browser know what they carry in their pack, or what there is to drive nearby, but from the server.
     copy.pack = body.pack; if (body.near) copy.near = body.near; else delete copy.near;

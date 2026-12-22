@@ -120,7 +120,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   &:has(.pb-menu:not([hidden])) .pb-touch,&:has(.pb-watch:not([hidden])) .pb-touch:not(.look){display:none}
   & .pb-loadout{display:flex;align-items:center;gap:4px;left:50%;translate:-50% 0;bottom:8px;width:max-content;max-width:calc(100% - 320px)}
   & .pb-bar,& .pb-ammo{position:static;translate:none}
-  & .pb-ammo div,& .pb-bar kbd,& .pb-bar .none{display:none}
+  & .pb-ammo div,& .pb-bar kbd,& .pb-bar:not(.pb-hotbar) .none{display:none}
   & .pb-ammo span{border-radius:8px;line-height:36px;font-size:16px}
   & .pb-bar{gap:4px;font-size:12px;flex-wrap:wrap;justify-content:center}
   & .pb-bar div{pointer-events:auto;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 9px;border:2px solid transparent;border-radius:9px}
@@ -210,7 +210,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .pb-hotbar li{pointer-events:auto;touch-action:none;border-width:2px;border-radius:8px;overflow:visible}
   & .pb-hotbar li::before{border-radius:0 0 6px 6px}
   & .pb-hotbar.sort li:not(.none){border-bottom-width:2px;margin:0;height:var(--s)}
-  & .pb-hotbar kbd{display:none}& .pb-hotbar .none{display:block}
+  & .pb-hotbar kbd{display:none}
   & .pb-hotbar li b{border-radius:6px;bottom:calc(100% + 4px);font-size:12px}
   & .pb-hotbar li.up{translate:0 -10px}
   & .pb-loadout:has(.pb-hotbar:not([hidden])) .pb-ammo{display:none}

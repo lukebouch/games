@@ -67,6 +67,9 @@ body.touch:not(.pad) .pb-meters i{width:5em}
   .pb-end section:has(.sd-keep) h2{font-size:clamp(2.2rem,8cqh,5rem)}
 }
 @media(prefers-reduced-motion:no-preference){.sd-keep figure{animation:sd-post .5s .35s cubic-bezier(.2,1.3,.4,1) both}@keyframes sd-post{from{translate:0 40%;rotate:9deg;opacity:0}}}
+/* What there is to press at the end stands in one line, and on a phone so does the room's bar, on the same ground, as the postcard runs under it. */
+[data-game=splashdown]:has(.pb-end:not([hidden])){& #end{gap:.8rem}& #endjournal{margin:0}}
+@media(max-height:500px){[data-game=splashdown].touch:not(.pad,[data-watching])[data-phase=ended]:has(.pb-end:not([hidden])) #bar{left:0;background:#20283a}}
 /* Nothing is said over being told to get inside the ring. */
 .pb-hud:has(.pb-big.warn:not([hidden])) .pb-radio{visibility:hidden}
 /* The radio, in the colours of a park's own signs. */

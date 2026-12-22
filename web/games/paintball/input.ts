@@ -266,7 +266,7 @@ export class Input {
       b |= (pad.held('A') ? JUMP : 0) | (pad.held('B') ? CROUCH : 0) | (pad.held('RT') || !this.gadget && pad.held('RB') ? FIRE : 0) | (pad.held('X') ? RELOAD : 0);
       gadget ||= pad.held('RB');
       if (pad.held('Y')) this.scores = true;
-      if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) { this.swap(); if (this.choosing && isGun(this.item)) this.openPick(); } flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('menu')) this.openMenu();
+      if (this.active) { sight ||= pad.held('LT'); if (pad.hit('LB')) { this.swap(); if (this.choosing && isGun(this.item)) this.openPick(); } flick ||= pad.hit('up'); if (pad.hit('down')) this.turnView(); if (pad.hit('view')) this.turnMap(); if (pad.hit('menu')) this.openMenu();
         // With the scores up it moves what is in hand along the slots, for anyone who puts them in order.
         if (this.row && pad.held('Y')) this.shift(+pad.hit('right') - +pad.hit('left')); else drop ||= pad.hit('left'); }
       go ||= pad.hit('A'); dx ||= +pad.hit('right', 'RB') - +pad.hit('left', 'LB');

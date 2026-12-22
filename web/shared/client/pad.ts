@@ -48,6 +48,8 @@ export function padReader(o: { dialogs?: boolean } = {}) {
     if (!o.dialogs && document.querySelector('dialog:modal')) { was = null; theirs = held; return null; }
     // One pressed in a dialog stays the dialog's until it is let go, though the dialog closed with it.
     for (const b of theirs) if (!held.has(b)) theirs.delete(b);
+    // View answers whoever asks to join the call (shared/client/asks.tsx), and is the game's again once nobody does.
+    if (!o.dialogs && held.has('view') && document.querySelector('#asks')) theirs.add('view');
     const now = new Set([...held].filter(b => !theirs.has(b))), before = was ?? now; // held since before we looked isn't a press
     was = now;
     return {

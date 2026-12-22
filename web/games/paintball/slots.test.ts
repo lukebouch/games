@@ -72,6 +72,16 @@ test('a controller takes the next with LB, and with the scores up moves what is 
   assert.deepEqual(swaps, [[0, 1]]); assert.ok(!(k.b & 1048576), 'and nothing is put down'); assert.ok(press('left').b & 1048576);
   pads.length = 0; press(); done();
 });
+test('a controller opens and closes the map with its View button, once a press', () => {
+  const { input, done } = controls([...ROW]), was = input.prefs.map;
+  pads.push({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons });
+  const press = (on: boolean) => { buttons[8].pressed = on; buttons[8].value = +on; input.tick(1 / 60); return input.prefs.map; };
+  press(false); assert.equal(press(true), !was); assert.equal(press(true), !was, 'held'); press(false); assert.equal(press(true), was);
+  // While someone asks to join the call it answers them instead, and is not the game's until it is let go.
+  const ask = page.querySelector; page.querySelector = ((q: string) => q === '#asks' ? {} : null) as unknown as typeof ask;
+  press(false); assert.equal(press(true), was); page.querySelector = ask; assert.equal(press(true), was); press(false); assert.equal(press(true), !was);
+  press(false); pads.length = 0; input.tick(1 / 60); done();
+});
 test('Paintball keeps its own items, where 1 to 5 and Q work as they did', () => {
   const { input, key, done } = controls([PISTOL]);
   input.row = null; input.choosing = false; input.own(MACHINE); input.carry(2, 0);

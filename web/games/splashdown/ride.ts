@@ -83,8 +83,8 @@ type Rider = { x: number; y: number; z: number; vx: number; vz: number; seen: nu
 const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds twice as much and reloads twice as fast` : ({
   paint: 'Water jug: more for every gun you carry', smock: 'Raincoat: it takes the first of a soaking for you',
   wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
-  boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
-  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: `Golden key: ${forDevice({ keys: 'your map (Y) shows what it opens', pad: 'your map shows what it opens', touch: 'your map shows what it opens' })}`,
+  boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map (View button)', touch: 'your map' })} shows everyone within ${RADAR} m`,
+  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: `Golden key: ${forDevice({ keys: 'your map (Y) shows what it opens', pad: 'your map (View button) shows what it opens', touch: 'your map shows what it opens' })}`,
   jets: `Jetpack: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} in the air to fly`, hook: `Grappling hook: ${forDevice({ keys: 'press E', pad: 'press RB', touch: 'tap Hook' })} to throw it at a wall and be pulled there`,
   blunderbuss: 'Blunderbuss: get close', bouncer: 'Bouncer: shoot it round corners', bubbles: 'Bubble Blower: leave some where they will walk', slingshot: 'Slingshot: nobody hears it',
   smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops water for a while', sprinkler: 'Sprinkler: set it down and stand back',

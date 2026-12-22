@@ -54,6 +54,7 @@ export type Part = {
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ sight?(): number;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** What lies about that this part looks after, to be picked up like the rest. `far` is where robots can't get. */ lies?(): Iterable<{ kind: Kind; p: readonly [x: number, y: number, z: number]; far?: true; take(): void }>;
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
   /** Paint has landed on the island itself: whose, where, and which way that surface faces. */ painted?(by: number, at: Vec, n: Vec): void;
   /** A grenade or rocket of theirs went off, painting whatever is within `reach` metres in its sight. */ boom?(by: Player, at: Vec, reach: number): void;
@@ -98,6 +99,7 @@ export type Shown = {
   flood?(): CanvasImageSource | null;
   heave?(x: number, z: number): number | null;
   gadget?(): string | null;
+  /** Everything this part has lying about, for ride.ts to draw with the rest. */ lies?(f: (kind: Kind, x: number, y: number, z: number) => void): void;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;
   /** Whether what a ball met there makes a noise of its own, and needn't clang as well. */ soft?(at: Vec): boolean;

@@ -8,13 +8,14 @@ import { REACH } from './swim.ts';
 
 /** `next` is the metre to swim to from each, itself where they can get out, and -1 where there is no way. `out` is what to make for there. */
 export type Ashore = { next: Int32Array; out: Map<number, readonly [x: number, z: number]> };
-const made = new WeakMap<World, Ashore>();
+/** By the land they are for, as each match has a world of its own, and nothing that comes and goes from one to the next stands in the sea. */
+const made = new WeakMap<World['terrain'], Ashore>();
 const cellOf = (w: World, x: number, z: number) => { const i = Math.floor(x + w.w / 2), k = Math.floor(z + w.d / 2); return i < 0 || k < 0 || i >= w.w || k >= w.d ? -1 : k * w.w + i; };
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** Only onto places that robots can go on from, by `guide`. */
 export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
-  const had = made.get(w);
+  const had = made.get(w.terrain);
   if (had) return had;
   const { h } = w.terrain, { start } = w.grid, n = w.w * w.d, next = new Int32Array(n).fill(-1), out: Ashore['out'] = new Map(), open = new Uint8Array(n), top = new Float32Array(n).fill(-Infinity);
   const at = (c: number): [number, number] => [c % w.w + 0.5 - w.w / 2, Math.floor(c / w.w) + 0.5 - w.d / 2];
@@ -45,7 +46,7 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
     }
   }
   const a = { next, out };
-  made.set(w, a);
+  made.set(w.terrain, a);
   return a;
 }
 /** How far ahead they look, in metres, so that they don't turn at every one. */

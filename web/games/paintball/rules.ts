@@ -135,6 +135,8 @@ export const LOOSE = { still: 0.0119, move: 0.01764, air: 0.0602 }, STEADY = 0.1
 export const STILL = 0.5;
 /** What zooming in leaves of that, except in the air. */
 export const ZOOM_STEADY = 0.8;
+/** And with calm hands (physics.ts Body), which only Splashdown gives anyone. */
+export const CALM = 0.55;
 /**
  * The RPG is fired from the map: its rocket is lobbed high to come down on a spot chosen there, at most ROCKET_REACH metres off on the level,
  * which is as far as its speed carries it at 45 degrees. It never leaves lower than ROCKET_PITCH, so it can't be fired straight at anyone.

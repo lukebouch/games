@@ -20,6 +20,7 @@ import { showLife } from './sea/life.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
+import { showWildlife } from './wildlife/show.ts';
 import { showWave } from './wave/show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
@@ -31,6 +32,7 @@ import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT } from './places.ts';
 import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
+import { showPark } from './parklife/show.ts';
 import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
 import { showVisitors } from './visitors/show.ts';
@@ -73,7 +75,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -255,6 +257,7 @@ export const ride: Extra['open'] = given => {
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
+    lens: () => first(p => p.lens?.()),
     pocket: held,
     used() { for (const p of parts) p.used?.(); },
     veils: (...way) => parts.some(p => p.veils?.(...way)),

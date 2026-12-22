@@ -125,6 +125,8 @@ export type Extra = {
     radio(): string | null;
     /** What else to put on the map. */
     pins(): Pin[];
+    /** What they look through that is fixed to the ground, or null: they see out of it with their own eyes. */
+    lens(): Lens | null;
     /** A picture of the ground that water will come over, laid over the whole map, or null. */
     flood(): CanvasImageSource | null;
     /** Each control once you are out for good: whether it was for this, rather than for choosing whom to watch. */
@@ -148,6 +150,8 @@ export type Extra = {
     dots(): Dot[];
   };
 };
+/** How many times nearer it brings things, and how far it turns from `yaw`, in radians: to either side, down and up. */
+export type Lens = { near: number; yaw: number; wide: number; low: number; high: number };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
 export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean; /** What their left hand holds on to, with their gun in the other. */ grip?: Pose['grip'];
   /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number;
@@ -581,10 +585,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet || !live) return;
-    // Paint that got down to the bed of deep water only thuds there.
-    if (surface !== undefined) { if (surface - at[1] < 1.6) spray.splash(at[0], surface, at[2], 0.38); else sound(S.splat, ...at, 0.35); }
-    // One of many at once is only its share of the noise.
-    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(armOf(gun)?.land ?? S.splat, ...at, 0.8 * share); spray.burst(at, n, c, 12 * share); }
+    if (surface !== undefined && !spray.deep(at[1], surface)) spray.splash(at[0], surface, at[2], 0.38);
+    // Paint that got down to something in deep water only thuds there, and hangs as a cloud. One of many at once is only its share of the noise.
+    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(surface === undefined ? armOf(gun)?.land ?? S.splat : S.splat, ...at, (surface === undefined ? 0.8 : 0.35) * share); spray.burst(at, n, c, 12 * share); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {
@@ -984,7 +987,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item && !m.down) && snap!.phase !== 'over';
     zoom = still() ? +up : clamp(zoom + (up ? dt : -dt) * 7, 0, 1);
     if (input.item !== eyed) { eyed = input.item; if (!up) zoom = 0; }
-    const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.specOf(m?.gun ?? G.RIFLE).zoom) - 1) * zoom;
+    const lens = m && !spectating ? more?.lens() ?? null : null;
+    if (lens) { input.yaw = turn(lens.yaw + clamp(turn(input.yaw - lens.yaw), -lens.wide, lens.wide)); input.pitch = clamp(input.pitch, lens.low, lens.high); }
+    const near = lens?.near ?? 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.specOf(m?.gun ?? G.RIFLE).zoom) - 1) * zoom;
     input.scale = 1 / near;
     field.cam.fov = Math.atan(Math.tan(input.prefs.fov * Math.PI / 360) / near) * 360 / Math.PI;
     // The aim is thrown up at once, then eases part of the way back down.
@@ -1001,7 +1006,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       bob += v * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
-      const view = input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
+      const view = lens ? FIRST : input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
       place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {

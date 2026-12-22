@@ -7,6 +7,8 @@ import { cast } from '../../paintball/world.ts';
 import { bird } from '../../paintball/roost.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { lookOf } from '../wardrobe/deal.ts';
+import { hatOf } from '../wardrobe/hats.ts';
 import { fly, type Gull } from './fly.ts';
 import { bandana, drip, fries } from './models.ts';
 import { DIZZIED, DOWN, FALL, FLAPPING, GULL } from './server.ts';
@@ -27,6 +29,8 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
   /** Where the last tick had it, for drawing between ticks, and how your controls had it facing. */
   let was = { x: 0, y: 0, z: 0 }, look = { yaw: 0, pitch: 0 }, bank = 0;
   const places: { seq: number; x: number; y: number; z: number }[] = [], birds = new Map<number, Bird>(), heard = new Set<number>();
+  /** Which hat they wore last, or were dealt. */
+  const hatOn = (id: number) => { const l = v!.hats; for (let i = 0; i < l.length; i += 2) if (l[i] === id) return l[i + 1]; return lookOf(v!.outfits, id).hat; };
   const from = (x: number, y: number, z: number) => { const c = field.cam.position; return Math.hypot(x - c.x, y - c.y, z - c.z); };
   /** Yours is wherever your own controls have taken it, put right by however far out it was when the server last ran one. */
   function right(x: number, y: number, z: number, down: boolean, ack: number) {
@@ -107,7 +111,9 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
         // Wings come down hard and up easily.
         const u = b.beat % 1, flaps = id === myId && mine ? mine.flap : !!(b.f & FLAPPING), beat = (u < 0.4 ? Math.cos(u / 0.4 * Math.PI) : -Math.cos((u - 0.4) / 0.6 * Math.PI)) * (flaps ? 0.75 : 0.12);
         const set = () => r.reset().move(b.x, b.y + 0.3, b.z).ry(b.yaw).rx(b.pitch * 0.8 + b.spin).rz(b.roll).move(0, -0.3, 0).scale(SIZE);
+        // It leaves them holding the bird's head, where a small one of their own hat goes.
         bird(set(), 'gulls', id, t, b.spread, beat, 0);
+        hatOf(hatOn(id)).draw(r.move(0, 0.095, 0.01).scale(0.47), colour(id), t);
         bandana(set(), colour(id), b.spread);
       }
       for (const d of v.dabs ?? []) {

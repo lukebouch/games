@@ -26,8 +26,10 @@ export type Told = {
 
 /** When it sets off, as shares of the match. It takes about 40 seconds to reach the shore, and by then people should be down and looking about. The second is only for long matches, and not for every one. */
 const FIRST = [0.16, 0.27] as const, SECOND = [0.42, 0.52] as const, LONG_ONE = 10 * 60, AGAIN = 0.65;
-/** Seconds before it sets off that it is looked ahead at, and how long after that whoever is on the shore should still be inside the ring. */
-const AHEAD = 18, SPARE = 65;
+/** Seconds before it sets off that it is looked ahead at, at this much of a step a tick, and how long after that whoever is on the shore should still be inside the ring. */
+const AHEAD = 62, SPARE = 109, LOOKING = 0.34;
+/** How much of the water's next step is worked out in each tick before it is due, so that no tick has all of it to do. */
+const SHARE = 0.25;
 /** How many stretches of shore it has to come in at to be worth it. */
 const WORTH = 45;
 /** Seconds before robots have noticed, at the least and at the most, and until they come back down. */
@@ -141,13 +143,13 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
         const from = side();
         if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: new Scout(w, from, size) }; }
       }
-      // A step a tick is done well before it is due.
-      if (next?.scout.go(1) && host.played >= plan[0]) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }
+      // Four ticks to a step, which is done just before it is due.
+      if (next?.scout.some(LOOKING) && host.played >= plan[0]) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }
       if (!on) return;
       const t = host.ticks - on.start, n = Math.floor(t / EVERY);
       if (t * TICK >= LASTS) { end(); return; }
       on.tide = { ...on.tide, t };
-      on.run.reach(n + 1);
+      on.run.reach(n + 1); on.run.some(n + 2, SHARE);
       if (t % EVERY === 0) { host.surge(surgeOf(on.run.bed, on.run.after(n))); works(n); }
       for (const p of host.players) if (p.alive) jumper(p).tide = on.tide;
     },

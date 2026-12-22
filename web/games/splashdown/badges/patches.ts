@@ -10,6 +10,15 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   star: { cloth: '#20283a', ink: { y: '#ffcf3f' }, rows: ['...y....', '...yy...', 'yyyyyyy.', '.yyyyy..', '..yyyy..', '..yyyyy.', '.yy..yy.', '........'] },
   eye: { cloth: '#f4ecd6', ink: { r: '#e8463a', w: '#fff' }, rows: ['..rrrr..', '.rwwwwr.', 'rwwrrwwr', 'rwrrrrwr', 'rwrrrrwr', 'rwwrrwwr', '.rwwwwr.', '..rrrr..'] },
   wing: { cloth: '#3fbf9b', ink: { y: '#ffcf3f', r: '#ff5a48', k: '#20283a' }, rows: ['..rryy..', '.rrryyy.', 'rrrryyyy', 'k..k..k.', '.k.k.k..', '..kkk...', '...k....', '...k....'] },
+  wheel: { cloth: '#ff9d42', ink: { k: '#20283a', w: '#fff', r: '#e8463a' }, rows: ['..kkkk..', '.k.ww.k.', 'k..ww..k', 'kwwrrwwk', 'kwwrrwwk', 'k..ww..k', '.k.ww.k.', '..kkkk..'] },
+  line: { cloth: '#6fc3e8', ink: { k: '#20283a', r: '#e8463a', s: '#f0c39a', b: '#2f5fb0' }, rows: ['kk......', '..kkk...', '...s.kkk', '...s....', '..rs....', '.srr....', '..rrb...', '....bb..'] },
+  cannon: { cloth: '#e8463a', ink: { k: '#20283a', g: '#5b6470', y: '#ffcf3f', w: '#fff' }, rows: ['......y.', '....gy.w', '...ggg..', '..ggggg.', '.ggggg..', 'kkggg...', 'kwkk....', 'kkk.....'] },
+  car: { cloth: '#cfe6f2', ink: { k: '#20283a', r: '#d1492f', w: '#fff', b: '#4aa3d8' }, rows: ['k.......', '.kkkk...', '...kkkkk', '...k....', '.rrrrrr.', '.rbrrbr.', '.rrrrrr.', '..wwww..'] },
+  mask: { cloth: '#1f5f9e', ink: { y: '#ffcf3f', b: '#9fe0f0', w: '#fff' }, rows: ['......y.', '......y.', 'yyyyy.y.', 'ybbby.y.', 'ybwby.y.', 'yy.yyyy.', '........', 'w..w...w'] },
+  chest: { cloth: '#7a5fc0', ink: { b: '#8a5228', d: '#5d3620', y: '#ffcf3f' }, rows: ['........', '..y.y...', '.dbbbbd.', 'dbbbbbbd', 'dyyyyyyd', 'dbbyybbd', 'dbbyybbd', 'dddddddd'] },
+  duck: { cloth: '#49b8c8', ink: { y: '#ffcf3f', o: '#ff7a2f', k: '#20283a', w: '#fff' }, rows: ['..yyy...', '.yyky...', 'ooyyy...', '..yy...y', '.yyyyyyy', '.yyyyyy.', '..yyyy..', 'ww.ww.ww'] },
+  hook: { cloth: '#3f8f7a', ink: { w: '#f4ecd6', o: '#ff9d42', k: '#20283a', b: '#8a5228' }, rows: ['bb......', '..bb....', '....bbw.', '......w.', '.oo...w.', 'okooo.w.', 'oooooow.', '.oo..o..'] },
+  paw: { cloth: '#c9854a', ink: { d: '#4a2c1a' }, rows: ['........', '..d..d..', 'd.d..d.d', 'd......d', '..dddd..', '.dddddd.', '.dddddd.', '..d..d..'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */
 export function patch(g: CanvasRenderingContext2D, which: string, x: number, y: number, r: number) {

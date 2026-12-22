@@ -31,7 +31,7 @@ test('where a spot is, is told by the nearest place', () => {
 
 test('a postcard says something fit to read, however the match went', () => {
   const full = newTrip(); for (let i = 0; i < 400; i++) note(full, { x: i - 200, y: i / 10, z: i / 2, ground: true, swim: i > 300 }, i);
-  for (let s = 1; s < 60; s++) for (const t of [newTrip(), full]) for (const e of [END, { ...END, won: true, splats: 3, finds: 9, gold: 1, day: 'Hook Day', sky: 'Snow' }, { ...END, fate: 'splat', by: 'Crumpet' }, { ...END, fate: 'ring' }, { ...END, fate: 'sea' }, { ...END, fate: 'splat', gull: [s % 4, s % 3] as const }, { ...END, fate: 'away' }]) {
+  for (let s = 1; s < 60; s++) for (const t of [newTrip(), full]) for (const e of [END, { ...END, won: true, splats: 3, finds: 9, gold: 1, day: 'Hook Day', sky: 'a snowy winter evening' }, { ...END, fate: 'splat', by: 'Crumpet' }, { ...END, fate: 'ring' }, { ...END, fate: 'sea' }, { ...END, fate: 'splat', gull: [s % 4, s % 3] as const }, { ...END, fate: 'away' }]) {
     const l = words(t, e, seeded(s));
     assert.ok(l.length >= 3 && l.length <= 10); for (const w of l) assert.ok(w.length < 90 && !/undefined|null|NaN|\s\.|\.\./.test(w), w);
   }

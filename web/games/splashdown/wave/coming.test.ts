@@ -67,9 +67,10 @@ test('nor can they throw or set down what is in their pocket', () => {
     const rolling = (body.tumble?.t ?? -1) >= 1;
     if (rolling) { if (tried & 1) pocket(me, 'duck', 1); else pocket(me, 'grenades', 1); tried++; }
     go(TICK, { b: K.holding(tried & 1 ? G.GRENADE : G.THING) | (rolling ? K.USE : 0) });
-    if (rolling) assert.ok(me.grenades || body.pocket);
+    // The tick that has them back on their feet, they may.
+    if (rolling && (body.tumble?.t ?? -1) >= 0) { assert.ok(me.grenades || body.pocket); assert.equal(m.view().props.length + m.view().tossed.length, 0); }
   }
-  assert.ok(tried > 60); assert.equal(m.view().props.length + m.view().tossed.length, 0);
+  assert.ok(tried > 60);
 });
 test('nothing happens to anyone who got up out of its way', () => {
   const { go, me, body, wave } = at(164, 215), y = 10.5;
@@ -136,10 +137,10 @@ test('it carries off whatever else is set down where it is rough, and leaves wha
     Object.assign(body, { z, y, ground: true }); go(0.8, { b: K.holding(G.THING) });
     pocket(me, 'duck', 1); go(TICK, { b: K.holding(G.THING) | K.USE, pitch: -1.4 }); go(1.5);
   };
-  stands(235); stands(215, 10.5); assert.equal(m.view().props.length, PROP * 2);
-  wave.send(NORTH, 1); go(30); assert.equal(m.view().props.length, PROP * 2, 'not before it is there');
-  // Gone with the water, and the other before it is time for that to go by itself.
-  go(12); assert.equal(m.view().props.length, PROP); assert.ok(m.view().props[5] > 9);
+  // They last 45 seconds by themselves.
+  wave.send(NORTH, 1); go(28); stands(235); stands(215, 10.5);
+  assert.equal(m.view().props.length, PROP * 2, 'not before it is there');
+  go(16); assert.equal(m.view().props.length, PROP); assert.ok(m.view().props[5] > 9);
 });
 test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, () => {
   const { m, go, wave } = setup({ fill: 3 }), robots = () => m.players.filter(p => p.alive && p.id !== 1);

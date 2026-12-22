@@ -21,6 +21,7 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
+import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
@@ -34,6 +35,7 @@ import { closingRing } from './closing.ts';
 import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
+import { parklife } from './parklife/server.ts';
 import { deal as dealTown, withTown } from './visitors/town.ts';
 import { visitors } from './visitors/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
@@ -100,25 +102,29 @@ export class Splashdown extends PaintballMatch {
     const host = this.host();
     const sky = skies(host, ctx.settings.sky, ctx.settings.minutes * 60, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky, arms(host)];
+    // The toys find their places first, and what there is to do in the park keeps clear of them.
+    const play = toys(host);
+    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.sight() * lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
   }
   override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
     // Inside its getters `this` is the host itself.
-    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over');
+    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over'), sight = () => this.sight();
     return {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
-      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); },
+      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); }, get sight() { return sight(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), dab: (by, at, n, on) => this.dab(by, at, n, on), finds: () => this.lying(),
       sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
+      did: (p, what, which) => { for (const o of this.parts) o.did?.(p, what, which); },
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
   }
+  private sight() { return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), 1); }
   /** With only a pistol, and not much paint. */
   private arm(p: Player) { const h = gunWith(G.PISTOL); p.weapon = P.newWeapon(G.PISTOL); p.weapon.spare = h.spare; p.weapon.bag = [h]; }
   /** Into the first free stand. */
@@ -303,7 +309,7 @@ export class Splashdown extends PaintballMatch {
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
-    if (!this.smocks.delete(p.id)) return false;
+    if (!this.parts.some(q => q.spared?.(p)) && !this.smocks.delete(p.id)) return false;
     p.shield = R.SAVED;
     return true;
   }

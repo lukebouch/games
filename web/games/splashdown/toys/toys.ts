@@ -64,6 +64,7 @@ export function toys(h: Host, kinds: readonly Kind[] = KINDS, only?: Toy[]): Par
     if (h.ticks < t.next) return;
     const { k } = t;
     t.next = h.ticks + Math.round((k.rest ?? REST) / TICK); t.t = h.ticks; t.by = by.id; t.on = on;
+    h.did(by, 'toy', t.i);
     if (k.does) k.does(t, by, on, works); else t.n++;
     if (k.gives && !t.gave && t.n >= (k.gives.from ?? 1)) { t.gave = 1; if (h.rnd() < k.gives.odds) works.pay(t, works.pick(k.gives.of)); }
     tell(t);

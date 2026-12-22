@@ -198,13 +198,13 @@ export function placeAll(kinds: readonly Kind[], w: World, pieces: readonly Plac
   // The largest first, while there is still room for them.
   const jobs = kinds.flatMap(k => k.where.map(q => ({ k, q }))).sort((a, b) => +!!b.q.on - +!!a.q.on || b.q.room - a.q.room);
   for (const { k, q } of jobs) {
-    /** Which way it comes, or for one that hangs, how long its rope is. */
+    /** Which way it comes, or how long its rope is or the legs under it are. */
     const way = (rope: number) => rope || (q.ways ? Math.floor(rnd() * q.ways) : 0);
     if (q.on) {
       const all = shuffle(pieces.filter(p => p.piece === q.on), rnd), n = Math.min(all.length, between(q.n));
       for (const p of all.slice(0, n)) {
         const [x, y, z] = q.off ?? [0, 0, 0], [ox, oz] = spin(x, z, p.turn ?? 0);
-        put(k, { x: p.x + ox, y: standsAt(w, p) + y, z: p.z + oz }, -(p.turn ?? 0) * Math.PI / 2, way(0));
+        put(k, { x: p.x + ox, y: standsAt(w, p) + y, z: p.z + oz }, -(p.turn ?? 0) * Math.PI / 2, way(q.legs ? Math.round(Number(p.set?.legs ?? q.legs) * 10) : 0));
       }
       continue;
     }

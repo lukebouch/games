@@ -19,6 +19,7 @@ import { showLife } from './sea/life.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
+import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
@@ -63,7 +64,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -132,7 +133,8 @@ export const ride: Extra['open'] = given => {
       const m = mine();
       return !m ? [] : [v?.smocks.includes(myId) && 'Smock', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
     },
-    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()); },
+    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
+    soft: at => parts.some(p => p.soft?.(at)),
     wings,
     dress: id => first(p => p.dress?.(id)),
     frame(dt, tick, part) {

@@ -53,7 +53,7 @@ function build(k: Kit) {
 export const carnival: State = {
   id: 'carnival', says: 'It is carnival at Boardwalk Park. The dragon has right of way.', at: [156, G, 168.5], r: 28, build,
   on: d => (d.weather === 'storm' || d.weather === 'rain' ? 0 : d.hour === 'dusk' || d.hour === 'night' ? 2 : d.season === 'winter' ? 0.5 : 1),
-  finds: [[154.6, G, 170.4, ['smoke', 'grenades', 'blunderbuss']], [DRUM[0] - 0.2, G, DRUM[2] - 1.8, ['smock', 'bubbles', 'duck']], [179.8, G, 166.8, ['jets', 'boots', 'grenades']]],
+  finds: [[155.1, G, 170.6, ['smoke', 'grenades', 'blunderbuss']], [DRUM[0] - 1.1, G, DRUM[2] - 1.8, ['smock', 'bubbles', 'duck']], [179.8, G, 166.8, ['jets', 'boots', 'grenades']]],
   answers: [{ at: HEAD, r: 2, sound: roar, lasts: 3 }, { at: [DRUM[0], G + 1.6, DRUM[2]], r: 1.3, sound: drums, lasts: 1.6 }],
   hums: [{ at: [DRUM[0], G + 1.6, DRUM[2]], every: [3.2, 3.2], far: 60, loud: 0.7, sound: drums }],
   draw(r, t, since, [ex, , ez]) {

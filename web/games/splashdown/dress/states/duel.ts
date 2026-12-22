@@ -9,7 +9,7 @@ import { chime, ratchet, tick } from '../sounds.ts';
 const G = 18, Z = 179.6, STEEL = '#aab0bc';
 /** Where the two of them stand, which way each looks (quarter turns from south), and what each is painted in. The one in the black hat is on the east. */
 const MEN = [{ x: 13.8, turn: 3, hat: CREAM, band: RED, shirt: '#d9483c', coat: '#2f6fc4', legs: '#d9b36a', tash: '#b5652c' }, { x: 25, turn: 1, hat: '#34303c', band: '#7a57b8', shirt: '#8a7bb0', coat: '#3d3848', legs: '#4c4658', tash: '#24212b' }] as const;
-const CLOCK: P3 = [19.4, G, 184.2], STAND: P3 = [25.7, G, 173.2];
+const CLOCK: P3 = [19.4, G, 184.2], STAND: P3 = [14.4, G, 172.6];
 /** Seconds from one noon to the next, and how far in they draw. */
 const ROUND = 22, NOON = 17;
 
@@ -51,7 +51,7 @@ function build(k: Kit) {
   });
   // ---- What to be behind when it starts: bales, a board with the odds, and a box each, which is only sensible.
   for (const [x, z, w, d, h] of [[17.6, 176.4, 1.7, 0.9, 0.9], [18.6, 176.4, 0.9, 0.9, 1.7], [21.8, 183, 1.8, 0.9, 0.9], [16.2, 183.9, 0.9, 1.8, 0.9], [28.2, 177.5, 0.9, 1.7, 1], [21.4, 175.8, 1.7, 0.9, 0.9]] as const) { k.off(w, h, d, '#dcb850', x, G, z); for (const u of [-0.28, 0.28]) k.deco(w > d ? 0.06 : w + 0.03, h + 0.02, w > d ? d + 0.03 : 0.06, '#a9803a', x + (w > d ? u * w : 0), G, z + (w > d ? 0 : u * d)); }
-  k.placed(16.4, G, 173.4, 0, () => { for (const s of both) k.off(0.12, 2.5, 0.12, TIMBER, s * 1.1, 0, 0); k.off(2.4, 1.6, 0.1, '#3a4a44', 0, 0.8, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 0.72, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 2.38, 0.02); word(k, 'HIGH NOON', 0, 2.1, 0.1, 0.055, GOLD); word(k, 'WHITE 2 TO 1', 0, 1.6, 0.1, 0.05, WHITE); word(k, 'BLACK 2 TO 1', 0, 1.15, 0.1, 0.05, WHITE); });
+  k.placed(22.6, G, 174.2, 0, () => { for (const s of both) k.off(0.12, 2.5, 0.12, TIMBER, s * 1.1, 0, 0); k.off(2.4, 1.6, 0.1, '#3a4a44', 0, 0.8, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 0.72, 0.02); k.deco(2.5, 0.12, 0.14, PLANK, 0, 2.38, 0.02); word(k, 'HIGH NOON', 0, 2.1, 0.1, 0.055, GOLD); word(k, 'WHITE 2 TO 1', 0, 1.6, 0.1, 0.05, WHITE); word(k, 'BLACK 2 TO 1', 0, 1.15, 0.1, 0.05, WHITE); });
   for (const [i, m] of MEN.entries()) { const x = m.x + (i ? 2.4 : -0.4), z = Z + (i ? 4.4 : -3.9); k.off(0.72, 0.42, 1.9, PLANK, x, G, z); k.deco(0.95, 0.42, 1, PLANK, x, G, z - 0.3); k.deco(0.98, 0.1, 1.95, TIMBER, x + (i ? 0.05 : -0.2), G + 0.42, z, { ry: i ? 0 : 0.18 }); k.deco(0.12, 0.03, 0.8, GOLD, x + (i ? 0.05 : -0.2), G + 0.52, z - 0.1); k.deco(0.4, 0.03, 0.12, GOLD, x + (i ? 0.05 : -0.2), G + 0.52, z - 0.25); }
 }
 /** His right arm, with what is in it. `up` goes from 0, at his hip, to 1, straight out, and `flag` is how much of the flag has come out. */

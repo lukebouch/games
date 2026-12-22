@@ -52,9 +52,9 @@ function build(k: Kit, ground: Ground) {
   k.placed(GONG[0], GONG[1], GONG[2], 0, () => { for (const s of both) { k.off(0.24, 3.1, 0.3, RED, s * 1.35, 0, 0); k.off(0.5, 0.25, 0.9, INK, s * 1.35, 0, 0); } k.off(3.5, 0.26, 0.36, RED, 0, 2.95, 0); for (const s of both) k.deco(0.5, 0.2, 0.4, GOLD, s * 1.75, 3.1, 0, { rz: s * 0.35 }); k.deco(1.2, 0.3, 1.2, STONE, 1.9, 0, 0.9); k.deco(0.12, 1.1, 0.12, PLANK, 1.9, 0.3, 0.9, { rz: 0.4 }); k.deco(0.36, 0.36, 0.36, CREAM, 1.7, 1.25, 0.9, { rz: 0.4 }); });
 }
 export const lamps: State = {
-  id: 'lamps', says: 'The Lost Temple has been lit. We don’t know who by, and nor does the electricity company.', at: [X, 17, Z], r: 22, build,
+  id: 'lamps', says: 'The Lost Temple has been lit. We don’t know who by, and nor does the electricity company.', at: [X, 17, Z], r: 31.5, build,
   on: d => (d.weather === 'storm' ? 0 : d.weather === 'rain' ? 0.4 : d.hour === 'night' ? 3 : d.hour === 'dusk' ? 2 : 0.8),
-  finds: [[X + 2.4, 22, Z + 3.2, ['goldRifle', 'goldMachine', 'goldSniper']], [-286, 14.5, -127.4, ['smoke', 'grenades', 'smock']], [-265.6, 14.5, -146, ['smoke', 'tent', 'radar']]],
+  finds: [[X + 2.4, 22, Z + 3.7, ['goldRifle', 'goldMachine', 'goldSniper']], [-286, 14.5, -127.4, ['smoke', 'grenades', 'smock']], [-265.6, 14.5, -146, ['smoke', 'tent', 'radar']]],
   answers: [{ at: [GONG[0], GONG[1] + 1.7, GONG[2]], r: 1.5, sound: gong, lasts: 5 }],
   draw(r, t, since, [ex, , ez], shine) {
     const rung = since(0), near = Math.hypot(ex - X, ez - Z) < 60;

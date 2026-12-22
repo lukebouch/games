@@ -1582,8 +1582,8 @@ function over(w: World, g: Guide): Guide {
   const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice(), y = w.floors ? n.y.slice() : n.y, wet = w.floors ? n.wet.slice() : n.wet;
   const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
   const close = (q: number) => { shut[q] = off[q] = 1; good[q] = 0; };
-  // What there was to stand on under a new floor is on it now.
-  for (const f of w.floors ?? []) for (let q = 0; q < y.length; q++) if (n.x[q] > f.x0 && n.x[q] < f.x1 && n.z[q] > f.z0 && n.z[q] < f.z1 && y[q] > f.y0 - UNDER && y[q] < f.y1) { y[q] = f.y1; wet[q] = 0; }
+  // What there was to stand on under a new floor is on it now, and out of bounds where there is a hole in it.
+  for (const f of w.floors ?? []) for (let q = 0; q < y.length; q++) if (n.x[q] > f.x0 && n.x[q] < f.x1 && n.z[q] > f.z0 && n.z[q] < f.z1 && y[q] > f.y0 - UNDER && y[q] < f.y1) { y[q] = f.y1; wet[q] = 0; if (!overlaps(w, n.x[q] - R, f.y1 - 0.1, n.z[q] - R, n.x[q] + R, f.y1, n.z[q] + R)) close(q); }
   for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
   for (const id of seen) {
     const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));

@@ -84,7 +84,9 @@ function bison(k: Kit) {
 }
 function cocoa(k: Kit) {
   const [x, y, z] = COCOA; k.placed(x, y, z, 1, () => {
-    for (const s of both) { k.off(3.6, 0.2, 0.2, TIMBER, 0, 0, s * 0.95); k.deco(0.5, 0.2, 0.2, TIMBER, 1.95, 0.12, s * 0.95, { rz: 0.5 }); k.off(0.14, 2.3, 2.2, RED, s * 1.55, 0.2, 0); for (let i = 0; i < 3; i++) k.deco(0.15, 2.3, 0.3, CREAM, s * 1.555, 0.2, -0.75 + i * 0.75); }
+    for (const s of both) { k.off(3.6, 0.2, 0.2, TIMBER, 0, 0, s * 0.95); k.deco(0.5, 0.2, 0.2, TIMBER, 1.95, 0.12, s * 0.95, { rz: 0.5 }); if (s < 0) { k.off(0.14, 2.3, 2.2, RED, -1.55, 0.2, 0); for (let i = 0; i < 3; i++) k.deco(0.15, 2.3, 0.3, CREAM, -1.555, 0.2, -0.75 + i * 0.75); } }
+    // It is gone into by one end.
+    k.off(0.14, 2.3, 0.6, RED, 1.55, 0.2, 0.8); k.off(0.14, 2.3, 0.34, CREAM, 1.55, 0.2, -0.93); k.off(0.14, 0.3, 2.2, RED, 1.55, 2.2, 0);
     k.box(3.2, 0.12, 2.2, PLANK, 0, 0.2, 0); k.off(3.2, 2.3, 0.14, RED, 0, 0.2, -1.05); k.off(3.2, 0.95, 0.14, CREAM, 0, 0.2, 1.05); k.off(3.4, 0.1, 0.62, PLANK, 0, 1.15, 1.15); k.off(3.7, 0.16, 3, SKY, 0, 2.5, 0.1); k.deco(3.2, 0.5, 0.12, NAVY, 0, 2.02, 1.12); word(k, 'COCOA', 0, 2.28, 1.2, 0.085, WHITE);
     for (let i = 0; i < 8; i++) k.deco(0.47, 0.3, 0.06, i % 2 ? RED : CREAM, -1.63 + i * 0.466, 2.3, 1.62, { breeze: [0.4, 0] });
     for (let i = 0; i < 4; i++) { const c = [TEAL, GOLD, PINK, SKY][i]; k.deco(0.24, 0.26, 0.24, c, -1.1 + i * 0.5, 1.25, 1.2); k.deco(0.18, 0.06, 0.18, CREAM, -1.1 + i * 0.5, 1.48, 1.2); } k.deco(0.5, 0.5, 0.5, '#8b909c', 1.1, 1.25, 1.05); k.deco(0.12, 0.12, 0.12, INK, 1.1, 1.75, 1.05, { emit: 'smoke' });
@@ -100,6 +102,8 @@ function cocoa(k: Kit) {
 function pool(k: Kit) {
   const [x, z] = POOL, n = k.boxes.length;
   for (const s of both) { k.deco(4.3, 0.1, 0.4, SNOW, x, I, z + s * 2.1); k.deco(0.4, 0.1, 4.3, SNOW, x + s * 2.1, I, z); }
+  // All are cut with a ledge round the inside, to climb out by.
+  for (const [x0, z0, x1, z1] of HOLES) for (const s of both) { k.box(x1 - x0, 0.75, 0.55, PALE, (x0 + x1) / 2, 7.95, s > 0 ? z1 - 0.275 : z0 + 0.275); k.box(0.55, 0.75, z1 - z0 - 1.1, PALE, s > 0 ? x1 - 0.275 : x0 + 0.275, 7.95, (z0 + z1) / 2); }
   // The smaller holes each have a flag by them, and what came out of them.
   for (const [x0, z0, x1, z1] of HOLES.slice(1)) { for (const s of both) { k.deco(x1 - x0 + 0.2, 0.08, 0.24, SNOW, (x0 + x1) / 2, I, s > 0 ? z1 + 0.05 : z0 - 0.05); k.deco(0.24, 0.08, z1 - z0 + 0.2, SNOW, s > 0 ? x1 + 0.05 : x0 - 0.05, I, (z0 + z1) / 2); } }
   for (const b of k.boxes.slice(n)) b.top = SNOW;
@@ -114,7 +118,7 @@ function rink(k: Kit) {
   // What was swept off it lies round it in heaps, chest high, with ways in between.
   for (let i = 0; i < 16; i++) {
     const a = (i + 0.5) * Math.PI / 8, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(c * c * c * c + s * s * s * s, 0.25), x = X + c * q * (RX + 1.3), z = Z + s * q * (RZ + 1.3);
-    if (i === 5 || i === 4 || i === 7 || i === 15 || i === 0 || i === 11 || i === 12) continue;
+    if (i === 5 || i === 4 || i === 7 || i === 15 || i === 0 || i === 11 || i === 12 || i === 13) continue;
     heap(k, x, z, 2.7 + (i % 3) * 0.5, 1.25, 0.95 + (i % 4) * 0.16, Math.abs(s * q) > 0.97 ? 'x' : Math.abs(c * q) > 0.97 ? 'z' : c * s > 0 ? 1 : -1);
   }
   // Lights on poles all round, and across.
@@ -141,14 +145,14 @@ function rink(k: Kit) {
 function build(k: Kit, ground: Ground) {
   const rnd = chance(1907);
   ice(k, ground); rink(k); bison(k); cocoa(k); pool(k);
-  hut(k, -118, -31, 0, TEAL, CREAM, true); hut(k, -106.5, -43, 3, RED, WHITE, false); hut(k, -132, -14, 1, GOLD, TIMBER, true); hut(k, -146, 6, 2, SKY, CREAM, false);
+  hut(k, -118, -31, 0, TEAL, CREAM, true); hut(k, -106.5, -43, 3, RED, WHITE, false); hut(k, -132, -14, 1, GOLD, TIMBER, true); hut(k, -134, 12, 2, SKY, CREAM, false);
   // Where the cold has run across it.
   for (const [x, z, a, n] of [[-128, -46, 0.5, 9], [-150, -30, 0.2, 8], [-100, 14, 2.6, 7], [-78, -40, 1.9, 8], [-50, 8, 3.6, 6], [-140, 18, 5.6, 8]]) {
     let x0 = x, z0 = z, d = a; const pts: [number, number][] = [[x0, z0]]; for (let i = 0; i < n; i++) { d += rnd(-0.6, 0.6); const l = rnd(1.8, 4.2); x0 += Math.cos(d) * l; z0 += Math.sin(d) * l; pts.push([x0, z0]); if (i % 3 === 1) scratch(k, [[x0, z0], [x0 + Math.cos(d + 1) * l * 0.7, z0 + Math.sin(d + 1) * l * 0.7]], '#f6fcff', 0.1); }
     scratch(k, pts, '#f6fcff', 0.13);
   }
   // Drifts to get behind on the way across.
-  for (const [x, z, w, way] of [[-95, -36, 4.4, 1], [-124, -44, 4, 'z'], [-141, -24, 4.6, -1], [-116, 15.5, 3.6, 'x'], [-151, -12, 4.2, 'z'], [-76, -27, 4.2, 1], [-48.5, 6.5, 3.4, -1], [-128, 1, 4, 1], [-96, 9, 3.8, 'x'], [-122, -12, 3.6, 'z']] as const) heap(k, x, z, w, 1.7, 1.15, way);
+  for (const [x, z, w, way] of [[-95, -36, 4.4, 1], [-124, -44, 4, 'z'], [-141, -24, 4.6, -1], [-110, 12, 3.6, 'x'], [-151, -12, 4.2, 'z'], [-76, -27, 4.2, 1], [-48.5, 6.5, 3.4, -1], [-128, 1, 4, 1], [-96, 9, 3.8, 'x'], [-122, -12, 3.6, 'z']] as const) heap(k, x, z, w, 1.7, 1.15, way);
   // A step up from the ice to each of the piers.
   for (const [x, z, w, d] of [[-57.9, -17, 1.2, 2.4], [-85.4, -8, 2.4, 1.4], [-74, 5, 1.4, 2.4], [-83.9, -44, 1.4, 2.4]]) { k.box(w, 0.6, d, SNOW, x, I, z); k.boxes[k.boxes.length - 1].top = SNOW; }
 }

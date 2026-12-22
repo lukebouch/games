@@ -19,7 +19,7 @@ const AGAIN = 0.4;
 const PATIENCE = 120, TRY = 40;
 
 export function dress(h: Host, code: number): Part & { /** Whether robots had better leave something lying there alone. */ beyond(at: readonly [number, number, number]): boolean } {
-  const all = statesOf(code), stirred = new Map<number, number>(), w = h.world, had = w.under?.boxes.length ?? w.boxes.length;
+  const all = statesOf(code), stirred = new Map<number, number>(), w = h.world, had = w.under?.boxes.length ?? w.boxes.length, holes = all.flatMap(s => s.wets ?? []);
   const answers = all.flatMap((s, i) => (s.answers ?? []).map((a, n) => ({ ...a, id: answerOf(i, n) }))), up = new Map<number, { n: number; yaw: number }>();
   /** Whether what they stand on there was put there for today, and isn't a floor robots know. */
   const aloft = (x: number, y: number, z: number) => {
@@ -41,10 +41,12 @@ export function dress(h: Host, code: number): Part & { /** Whether robots had be
     beyond: ([x, y, z]) => all.some(s => s.finds.some(f => f[4] && f[0] === x && f[2] === z)) || aloft(x, y, z),
     // The way about that robots know has none of this in it, so one that lands up there jumps off, trying one way after another.
     steps(p) {
-      const { x, y, z } = p.body;
-      if (!all.length || !aloft(x, y, z)) { up.delete(p.id); return null; }
+      const { x, y, z } = p.body, hole = holes.find(q => x > q.x0 - 0.3 && x < q.x1 + 0.3 && z > q.z0 - 0.3 && z < q.z1 + 0.3 && y < q.y - 0.2);
+      if (!all.length || !hole && !aloft(x, y, z)) { up.delete(p.id); return null; }
       let on = up.get(p.id);
       if (!on) up.set(p.id, on = { n: 0, yaw: 0 });
+      // Out of a hole in the ice by whichever side is nearest, up the ledge round it.
+      if (hole) { const dx = x - (hole.x0 + hole.x1) / 2, dz = z - (hole.z0 + hole.z1) / 2; return [{ seq: 1, k: K.tidy({ ...K.IDLE, fwd: 1, yaw: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? -1 : 1) * Math.PI / 2 : dz > 0 ? Math.PI : 0, b: K.holding(p.weapon.gun) | (++on.n % 20 < 4 ? K.JUMP : 0) }) }]; }
       const n = ++on.n, go = Math.floor(n / TRY);
       if (n >= PATIENCE && n % TRY === 0) on.yaw = (go % 3 < 2 ? wayDown(w, x, y, z) : null) ?? p.id + go * 2.4;
       return n < PATIENCE ? null : [{ seq: 1, k: K.tidy({ ...K.IDLE, fwd: 1, yaw: on.yaw, b: K.holding(p.weapon.gun) | (n % 20 < 4 ? K.JUMP : 0) }) }];

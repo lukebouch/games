@@ -52,16 +52,16 @@ const spill = (k: Kit, x: number, z: number, c: string, s: number) => { for (con
 function scaffold(k: Kit) {
   // Against the west side, a storey at a time, up to where the wall round the roof can be got over.
   const x0 = X - R - 2.1, x1 = X - R - 0.35, L: readonly number[] = [3, 6, 9.2];
-  for (const x of [x0, x1]) for (const z of [Z - 3.3, Z, Z + 3.3]) { k.off(0.12, 13, 0.12, STEEL, x, G, z); k.deco(0.3, 0.08, 0.3, PLANK, x, G, z); }
+  for (const x of [x0, x1]) for (const z of [Z - 3.6, Z, Z + 3.6]) { k.off(0.12, 13, 0.12, STEEL, x, G, z); k.deco(0.3, 0.08, 0.3, PLANK, x, G, z); }
   for (const [i, y] of L.entries()) {
     // Each has a gap for the ladder at the other end from the last.
-    const n = i % 2 ? 1 : -1; k.box(1.95, 0.12, 5.3, PLANK, (x0 + x1) / 2, G + y - 0.12, Z - n * 0.7); for (const q of [-0.5, 0, 0.5]) k.deco(0.03, 0.02, 5.3, TIMBER, (x0 + x1) / 2 + q, G + y, Z - n * 0.7);
-    for (const h of [0.55, 1.05]) k.off(0.08, 0.08, 6.7, STEEL, x0, G + y + h, Z); for (const s of both) for (const h of [0.55, 1.05]) k.off(1.75, 0.08, 0.08, STEEL, (x0 + x1) / 2, G + y + h, Z + s * 3.3);
-    k.ladder((x0 + x1) / 2, Z + n * 2.25, G + (i ? L[i - 1] : 0), G + y, n > 0 ? 's' : 'n', RED); for (const s of both) rod(k, [x0, G + y - 2.9, Z + s * 3.3], [x0, G + y - 0.2, Z], 0.06, STEEL);
+    const n = i % 2 ? -1 : 1; k.box(1.95, 0.12, 5.6, PLANK, (x0 + x1) / 2, G + y - 0.12, Z - n * 0.85); for (const q of [-0.5, 0, 0.5]) k.deco(0.03, 0.02, 5.6, TIMBER, (x0 + x1) / 2 + q, G + y, Z - n * 0.85);
+    for (const h of [0.55, 1.05]) k.off(0.08, 0.08, 7.3, STEEL, x0, G + y + h, Z); for (const s of both) for (const h of [0.55, 1.05]) k.off(1.75, 0.08, 0.08, STEEL, (x0 + x1) / 2, G + y + h, Z + s * 3.6);
+    k.ladder((x0 + x1) / 2, Z + n * 2.25, G + (i ? L[i - 1] : 0), G + y, n > 0 ? 's' : 'n', RED); for (const s of both) rod(k, [x0, G + y - 2.9, Z + s * 3.6], [x0, G + y - 0.2, Z], 0.06, STEEL);
   }
   // Over the wall at the top.
   k.box(1.2, 0.5, 1.2, PLANK, X - R - 0.95, G + 9.2, Z - 0.6); k.box(1, 1, 1.2, PLANK, X - R - 0.7, G + 9.2, Z - 1.8); k.box(1.1, 1.55, 1.2, PLANK, X - R - 0.75, G + 9.2, Z - 3); k.box(1.6, 0.12, 1, PLANK, X - R - 0.1, G + 13.1, Z - 2.9); k.ladder(X - R - 0.4, Z - 2.9, G + 10.75, G + 13.2, 'w', RED);
-  for (const [y, z, c] of [[3, 1.7, SKY], [6, -2, PINK], [9.2, 2.4, '#3f86dc']] as const) { k.deco(0.42, 0.4, 0.42, STEEL, x0 + 0.5, G + y, Z + z); k.deco(0.34, 0.03, 0.34, c, x0 + 0.5, G + y + 0.4, Z + z); k.deco(0.09, 0.45, 0.1, PLANK, x0 + 0.55, G + y + 0.3, Z + z, { rz: 0.4 }); }
+  for (const [y, z, c] of [[3, 1.3, SKY], [6, 2.4, PINK], [9.2, 1.4, '#3f86dc']] as const) { k.deco(0.42, 0.4, 0.42, STEEL, x0 + 0.5, G + y, Z + z); k.deco(0.34, 0.03, 0.34, c, x0 + 0.5, G + y + 0.4, Z + z); k.deco(0.09, 0.45, 0.1, PLANK, x0 + 0.55, G + y + 0.3, Z + z, { rz: 0.4 }); }
   // Sheets over the rails, which were meant to catch it.
   k.deco(0.06, 1.3, 2, CREAM, x0 - 0.06, G + 5.7, Z + 1.7, { breeze: [0.7, 0] }); for (const [a, b, c] of [[5.9, 1.2, SKY], [6.3, 2.2, PINK], [6.5, 1.6, GOLD]] as const) k.deco(0.07, 0.3, 0.32, c, x0 - 0.07, G + a, Z + b, { breeze: 0.4 });
 }

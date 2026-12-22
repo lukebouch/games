@@ -38,7 +38,7 @@ function build(k: Kit) {
   const top = y, cx = X - 0.85; for (const [a, b] of [[3.7, 3.7], [4.3, 2], [2, 4.3]]) k.off(a, 0.6, b, WHITE, cx, top - 0.35, Z);
   ([[3.2, 0.6, 0, 0], [2.7, 0.6, 0.15, 0.55], [2.2, 0.6, 0.5, 1.1], [1.8, 0.6, 1.1, 1.55], [1.45, 0.6, 1.8, 1.75], [1.15, 0.55, 2.5, 1.6], [0.9, 0.55, 3.1, 1.2]] as const).forEach(([w, h, dz, dy], i) => k.off(w, h + 0.12, w, i % 2 ? CREAM : RED, cx, top + 0.25 + dy, Z + dz));
   // ---- Three arms over the side, flat enough and broad enough to walk up: to the beach, to the trees, and off the bow.
-  arm(k, [[X + 2.4, DECK + 0.6, Z - 1.4], [X + 4.4, DECK + 0.55, Z - 1.6], [-160.6, DECK + 0.3, -215.2], [-158.6, 3.2, -215.6], [-156.6, 1.9, -215.2], [-154.9, 1.5, -213.8], [-153.7, 1.3, -212.4]], 1.75, 0.75);
+  arm(k, [[X + 2.4, DECK + 0.6, Z], [X + 4.4, DECK + 0.55, Z - 0.1], [-160.6, DECK + 0.3, -213.7], [-158.6, 3.2, -214.3], [-156.6, 1.9, -214.4], [-154.9, 1.5, -213.5], [-153.7, 1.3, -212.4]], 1.75, 0.75);
   arm(k, [[X - 2.2, DECK + 0.6, Z + 0.3], [X - 4.4, DECK + 0.5, Z - 0.6], [-173.6, DECK + 0.2, -214.6], [-175.8, 3.3, -215], [-177.8, 2.1, -214.4], [-179.4, 1.7, -212.8], [-179.8, 1.6, -211]], 1.7, 0.7);
   arm(k, [[X - 0.6, DECK + 0.6, Z + 2.6], [-168.8, DECK + 0.5, -208.4], [-168.9, DECK + 0.45, -204.6], [-168.4, DECK + 0.35, -201.4], [-167.8, 3.4, -199.4], [-166.8, 2.3, -197.6], [-165.2, 2.2, -196.6]], 1.6, 0.7, [1, 0, 0]);
   // The first has a fork in it, and the fork has a marshmallow on it, which has been over the fire for some time.
@@ -53,7 +53,7 @@ function build(k: Kit) {
   // One round the bear it sleeps with, one over the rail with a slipper on, and one with a chart, which it was reading.
   arm(k, [[X + 2, DECK + 0.6, Z - 2.3], [-163.9, DECK + 0.7, -217.2], [-162.9, DECK + 0.65, -218.4], [-163.4, DECK + 0.62, -219.6], [-164.6, DECK + 0.6, -219.7]], 0.95, 0.5, [0, 0, -1]);
   k.placed(-164.2, DECK, -218.5, 0, () => { const B = '#b5824f'; k.off(0.62, 0.66, 0.5, B, 0, 0, 0); k.deco(0.56, 0.5, 0.48, B, 0, 0.62, 0.02); k.deco(0.26, 0.2, 0.12, CREAM, 0, 0.7, 0.28); k.deco(0.1, 0.08, 0.05, INK, 0, 0.82, 0.34); for (const s of both) { k.deco(0.18, 0.18, 0.12, B, s * 0.24, 1.04, 0); k.deco(0.07, 0.08, 0.04, INK, s * 0.13, 0.92, 0.26); k.deco(0.2, 0.22, 0.42, B, s * 0.2, 0, 0.32); } k.deco(0.4, 0.14, 0.52, RED, 0, 0.56, 0); });
-  const [sx, sy, sz] = arm(k, [[X - 2, DECK + 0.6, Z + 1.6], [-171.4, DECK + 0.9, -210.4], [-173, DECK + 1.9, -209.4], [-173.8, DECK + 1.4, -209.2], [-174, 4.2, -209.3], [-174.2, 2.7, -209.6]], 1, 0.5, [-1, 0, 0]);
+  const [sx, sy, sz] = arm(k, [[X - 2, DECK + 0.6, Z + 1.3], [-171.6, DECK + 0.9, -211.6], [-173.2, DECK + 1.9, -210.2], [-173.8, DECK + 1.4, -209.2], [-174, 4.2, -209.3], [-174.2, 2.7, -209.6]], 1, 0.5, [-1, 0, 0]);
   k.deco(0.9, 0.3, 0.55, PINK, sx - 0.12, sy - 0.75, sz); k.deco(0.5, 0.34, 0.58, PINK, sx - 0.32, sy - 0.62, sz); for (const s of both) k.deco(0.14, 0.32, 0.12, PINK, sx - 0.4, sy - 0.3, sz + s * 0.15); k.deco(0.06, 0.08, 0.08, INK, sx - 0.6, sy - 0.5, sz);
   arm(k, [[X - 1.6, DECK + 0.6, Z - 2.1], [-170, DECK + 0.7, -216.6], [-171.2, DECK + 0.65, -217.6], [-171.4, DECK + 0.55, -218.6]], 0.95, 0.5, [-1, 0, 0]);
   k.deco(1.1, 0.03, 0.9, CREAM, -170, DECK + 0.02, -218.4, { ry: 0.3 }); k.deco(0.3, 0.035, 0.24, '#8bc34f', -170.1, DECK + 0.02, -218.5, { ry: 0.5 }); k.deco(0.14, 0.04, 0.14, RED, -169.75, DECK + 0.02, -218.3, { ry: 0.8 });
@@ -62,7 +62,7 @@ function build(k: Kit) {
 }
 export const octopus: State = {
   id: 'octopus', says: 'There is an octopus asleep on the wreck at Smugglers’ Cove. It is a light sleeper, and it is not light.', at: [X, DECK, Z], r: 23, build, on: d => (d.weather === 'storm' ? 0.5 : 1),
-  finds: [[-164.4, DECK, -209.6, ['grenades', 'smoke', 'hook']], [-170.4, DECK, -219.6, ['scuba', 'fins', 'radar']], [-156.4, 1, -210.4, ['smock', 'tent', 'grenades']]],
+  finds: [[-165.1, DECK, -208.9, ['grenades', 'smoke', 'hook']], [-169.9, DECK, -219.3, ['scuba', 'fins', 'radar']], [-156.4, 1, -210.4, ['smock', 'tent', 'grenades']]],
   answers: [{ at: [X, DECK + 4, Z], r: 4.4, sound: grumble, lasts: 4 }],
   hums: [{ at: [X + 1.5, DECK + 2, Z], every: [4.6, 5.2], far: 46, loud: 0.8, sound: snore }],
   draw(r, t, since) {

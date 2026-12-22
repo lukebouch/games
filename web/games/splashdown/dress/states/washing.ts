@@ -6,7 +6,7 @@ import { froth, hanging, shade, strung, type Hung } from '../shapes.ts';
 import { flap, gurgle, wail } from '../sounds.ts';
 
 /** The decks, the walk down the middle and where the mast stands, beside it. */
-const DECK = 0.9, X = -95, MAST: P3 = [-93.35, DECK, 227.4], NEST = 7.1, TUB: P3 = [-101.6, DECK, 225];
+const DECK = 0.9, X = -95, MAST: P3 = [-93.35, DECK, 227.4], NEST = 8.6, TUB: P3 = [-101.6, DECK, 225];
 const PEG = '#c98d4b';
 
 /** Two pegs `w` apart. */
@@ -48,7 +48,7 @@ function build(k: Kit) {
   const rnd = chance(4711);
   // ---- Sheets across the walk and beside it, one after another from the beach to the far house.
   const line = DECK + 2.32;
-  ([[208.4, LINEN, 'stripes'], [212.2, LINEN, undefined], [229.4, '#bfe0f2', 'spots'], [233.6, LINEN, 'check'], [237.2, '#ffe39a', undefined]] as const).forEach(([z, c, how]) => {
+  ([[209.2, LINEN, 'stripes'], [212.6, LINEN, undefined], [229.4, '#bfe0f2', 'spots'], [235.4, LINEN, 'check'], [238.2, '#ffe39a', undefined]] as const).forEach(([z, c, how]) => {
     for (const s of both) pole(k, X + s * 1.45, z, line + 0.1);
     rod(k, [X - 1.45, line, z], [X + 1.45, line, z], 0.05, CREAM); sheet(k, X, z, 2.5, true, line, c, how);
   });
@@ -82,7 +82,7 @@ function build(k: Kit) {
   pinks.forEach((c, i) => { const [x, y, z] = row.at(0.1 + i * 0.145); shirt(hanging(k, x, y, z, row.turn), c, undefined, 1.15); });
   { const [x, y, z] = row.at(0.95), g = hanging(k, x, y, z, row.turn); sock(g, RED, '#b3271f', 0); }
   // Sheets on poles in the shallows, for whoever comes by water, and quilts put out to dry on every roof.
-  ([[-113.2, 226.6, 4], [-110.4, 231.4, 5], [-112.6, 236.4, 4]] as const).forEach(([x0, z, many], j) => {
+  ([[-113.2, 226.6, 4], [-110.4, 231.4, 4], [-112.6, 236.4, 4]] as const).forEach(([x0, z, many], j) => {
     for (let i = 0; i <= many; i += 2) pole(k, x0 + i * 2.75, z, 2.95);
     if (many % 2) pole(k, x0 + many * 2.75, z, 2.95);
     rod(k, [x0, 2.8, z], [x0 + many * 2.75, 2.8, z], 0.05, CREAM);
@@ -105,16 +105,15 @@ function build(k: Kit) {
   froth(k, tx, ty + 0.72, tz, 0.95, 0.62, 34, rnd, ['#ffffff', '#eef8ff', '#e2f1fb', '#fdf0f6']); froth(k, tx + 1, ty + 0.05, tz + 0.75, 0.7, 0.2, 14, rnd, ['#ffffff', '#eef8ff', '#e2f1fb']);
   k.deco(0.6, 0.95, 0.08, PLANK, tx - 0.35, ty + 0.55, tz + 0.55, { rx: -0.35 }); for (let i = 0; i < 6; i++) k.deco(0.46, 0.05, 0.05, '#c9d3dc', tx - 0.35, ty + 0.72 + i * 0.1, tz + 0.63 - i * 0.035, { rx: -0.35 });
   for (const [x, z, c] of [[-103.6, 225.4, SKY], [-91.9, 215.2, GOLD]] as const) { k.off(0.95, 0.42, 0.7, '#d6a868', x, DECK, z); for (let i = 0; i < 3; i++) k.deco(1, 0.05, 0.75, '#b98a4e', x, DECK + 0.08 + i * 0.13, z); for (let i = 0; i < 6; i++) k.deco(0.4, 0.22, 0.34, [c, WHITE, PINK, WHITE, TEAL, CREAM][i], x + (i % 3 - 1) * 0.26, DECK + 0.36 + (i > 2 ? 0.1 : 0), z + (i > 2 ? 0.14 : -0.14), { ry: i }); }
-  // Down from the mast to the sand, along the longest line of all.
-  k.mark('zip', mx + 1.1, NEST, mz, { to: [-86.4, 1.05, 194.4] });
-  k.off(0.2, 3.4, 0.2, PLANK, -86.4, 0.6, 193.9);
+  // Down from the mast to the hill behind the town, along the longest line of all.
+  k.mark('zip', mx + 1.1, NEST, mz, { to: [-101, 4, 176] }); k.off(0.2, 3.4, 0.2, PLANK, -101.2, 3.4, 175.4);
 }
 
 export const washing: State = {
   id: 'washing', says: 'It is washing day at Stilt Town. Somebody has put a red sock in with the whites.',
   on: d => (d.weather === 'snow' || d.weather === 'rain' || d.weather === 'storm' ? 0 : d.season === 'winter' ? 0.2 : 1),
-  at: [-93, 1, 222], r: 27, build,
-  finds: [[-98.6, DECK, 225.4, ['smock', 'smock', 'boots']], [MAST[0] + 1, NEST, MAST[2] - 0.7, ['sniper', 'wings', 'hook'], 'up'], [-91.2, DECK, 214.7, ['smock', 'grenades', 'bush']]],
+  at: [-93, 1, 222], r: 47, build,
+  finds: [[-98.6, DECK, 225.4, ['smock', 'smock', 'boots']], [MAST[0] + 1, NEST, MAST[2] - 0.7, ['sniper', 'wings', 'hook'], 'up'], [-90.5, DECK, 214.9, ['smock', 'grenades', 'bush']]],
   answers: [{ at: [TUB[0], TUB[1] + 0.8, TUB[2]], r: 1.5, sound: gurgle, lasts: 2 }, { at: [-91, 2.2, 224.6], r: 1.4, sound: wail, lasts: 3 }],
   hums: [{ at: [-95, 3, 212], every: [1.4, 3.6], far: 26, sound: flap }, { at: [-95, 4, 231], every: [1.2, 3.8], far: 28, sound: flap }, { at: TUB, every: [2.5, 5], far: 16, loud: 0.6, sound: gurgle }],
   draw(r, t, since) {

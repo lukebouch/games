@@ -46,7 +46,7 @@ function build(k: Kit, ground: Ground) {
 }
 export const suds: State = {
   id: 'suds', says: 'Would whoever put soap in the geyser please say so. The bear would like a word.', on: d => (d.weather === 'storm' ? 0.4 : d.season === 'winter' ? 0.8 : 1),
-  at: [-100, 11, 59], r: 24, build,
+  at: [-100, 11, 59], r: 25, build,
   finds: [[-96, G, 61.6, ['bubbles', 'bubbles', 'smock']], [-115.8, G, 65.4, ['bubbles', 'smoke', 'fins']], [-86.4, G, 46.4, ['bubbles', 'grenades', 'hook']]],
   answers: [{ at: [BEAR[0], BEAR[1] + 1.4, BEAR[2]], r: 1.7, sound: growl, lasts: 1.8 }, { at: [DUCK[0], DUCK[1] + 1, DUCK[2]], r: 1.6, sound: squeak, lasts: 0.8 }],
   hums: [{ at: [-96, 11, 65], every: [0.9, 2.4], far: 28, loud: 0.7, sound: gurgle }, { at: [-119, 11, 68], every: [1.1, 2.8], far: 26, loud: 0.7, sound: gurgle }, { at: [BEAR[0], 11.5, BEAR[2]], every: [7, 13], far: 22, loud: 0.45, sound: growl }],

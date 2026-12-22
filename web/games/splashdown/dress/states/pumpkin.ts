@@ -64,7 +64,7 @@ function build(k: Kit) {
 export const pumpkin: State = {
   id: 'pumpkin', says: 'The pumpkin at Harvest Farm has been measured. Twice, as nobody believed the first one.', on: d => (d.season === 'autumn' ? 3 : 0),
   at: [X, G + 2, Z], r: 17, build,
-  finds: [[X - 0.9, G, Z - 2.2, ['smoke', 'grenades', 'duck']], [X + 2.3, G, Z - 1.3, ['blunderbuss', 'smock', 'bouncer']], [X - 0.7, G + 5.3, Z + 1.7, ['sniper', 'radar', 'boots'], 'up']],
+  finds: [[X - 0.6, G, Z - 1.8, ['smoke', 'grenades', 'duck']], [X + 1.9, G, Z - 1.1, ['blunderbuss', 'smock', 'bouncer']], [X - 1, G + 5.45, Z + 2, ['sniper', 'radar', 'boots'], 'up']],
   answers: [{ at: [X, G + 2.4, Z + 4.2], r: 2.6, sound: cackle, lasts: 1.6 }],
   draw(r, t, since) {
     const s = since(0), wild = s < 1.6 ? 1 + 1.4 * (1 - s / 1.6) : 1, f = 1 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 17.3);

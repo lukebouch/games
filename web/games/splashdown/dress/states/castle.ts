@@ -14,17 +14,18 @@ const DOWN: P3 = [-152, 11.5, -112], GUARDS: readonly P3[] = [[-192.6, 25, -116.
 
 /** Nothing more settles on what has been patted flat. */
 const packed = (k: Kit, from: number) => { for (const b of k.boxes.slice(from)) if (b.c === SNOW || b.c === PACK || b.c === BLUE) b.top = SNOW; };
-/** Blocks along a wall from a to b, in courses, each a little in or out of line. It is walked along on top, behind a row of teeth. */
-function wall(k: Kit, x0: number, z0: number, x1: number, z1: number, out: 1 | -1, foot: number, gap?: readonly [number, number]) {
+/** Blocks along a wall from a to b, in courses, each a little in or out of line. It is walked along on top, behind a row of teeth, but where it is `bare`. */
+function wall(k: Kit, x0: number, z0: number, x1: number, z1: number, out: 1 | -1, foot: number, gap?: readonly [number, number], bare?: readonly [number, number]) {
   const along = z0 === z1, a0 = along ? x0 : z0, a1 = along ? x1 : z1, at = along ? z0 : x0, put = (a: number, b: number, y0: number, y1: number, i: number, o: number, c: string) => { const t = THICK / 2 - i; if (along) k.span(a, y0, at - t + o, b, y1, at + t + o, c); else k.span(at - t + o, y0, a, at + t + o, y1, b, c); };
   const runs: [number, number, number][] = gap ? [[a0, gap[0], foot], [gap[1], a1, foot], [gap[0], gap[1], WALK - 0.55]] : [[a0, a1, foot]];
   for (const [a, b, f] of runs) { let y = WALK, row = 0; while (y > f + 0.01) { const lo = Math.max(f, y - 0.7), n = Math.max(1, Math.round((b - a) / 1.5)); for (let i = 0; i < n; i++) put(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, lo, y, 0, ((i * 7 + row * 5) % 3 - 1) * 0.035, [SNOW, PACK, SNOW, BLUE][(i + row * 2) % 4]); y = lo; row++; } }
-  const m = Math.floor((a1 - a0) / 1.25); for (let i = 0; i < m; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / m, o = at + out * (THICK / 2 - 0.2); if (along) k.off(0.72, 0.75, 0.4, i % 2 ? SNOW : PACK, a, WALK, o); else k.off(0.4, 0.75, 0.72, i % 2 ? SNOW : PACK, o, WALK, a); }
+  const m = Math.floor((a1 - a0) / 1.25); for (let i = 0; i < m; i++) { const a = a0 + (i + 0.5) * (a1 - a0) / m, o = at + out * (THICK / 2 - 0.2); if (bare && a > bare[0] && a < bare[1]) continue; if (along) k.off(0.72, 0.75, 0.4, i % 2 ? SNOW : PACK, a, WALK, o); else k.off(0.4, 0.75, 0.72, i % 2 ? SNOW : PACK, o, WALK, a); }
 }
 /** What comes out of a bucket if it is tapped: narrower at the top, with a rim, and teeth round that. */
 function tower(k: Kit, x: number, z: number, y: number, foot: number) {
   const h = y - foot; for (const [u, r, c] of [[0, 1.95, BLUE], [0.34, 1.85, PACK], [0.67, 1.75, SNOW]] as const) disc(k, x, foot + h * u, z, r, h / 3, c, {}); disc(k, x, y - 0.55, z, 1.98, 0.3, SNOW, { deco: true });
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; k.off(0.55, 0.8, 0.55, i % 2 ? SNOW : PACK, x + Math.cos(a) * 1.55, y, z + Math.sin(a) * 1.55); }
+  // Its teeth, with a gap at the top of the ladder.
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8, s = x < -190 ? 1 : -1; if (Math.cos(a) * s > 0.9) continue; k.off(0.55, 0.8, 0.55, i % 2 ? SNOW : PACK, x + Math.cos(a) * 1.55, y, z + Math.sin(a) * 1.55); }
   // Panes of ice, with a light on behind each.
   for (const s of both) { k.deco(0.5, 0.95, 0.12, ICE, x, y - 2, z + s * 1.78, { glow: true }); k.deco(0.12, 0.95, 0.5, ICE, x + s * 1.78, y - 2, z, { glow: true }); k.deco(0.7, 0.14, 0.16, BLUE, x, y - 2.12, z + s * 1.8); k.deco(0.16, 0.14, 0.7, BLUE, x + s * 1.8, y - 2.12, z); }
 }
@@ -39,11 +40,13 @@ function guard(k: Kit, [x, y, z]: P3, scarf: string, side: number) {
 }
 function build(k: Kit, ground: Ground) {
   const n = k.boxes.length, gx = -190;
-  wall(k, W, N, E, N, -1, 24.6); wall(k, W, S, E, S, 1, 23, [gx - 1.25, gx + 1.25]); wall(k, W, N, W, S, -1, 24.6); wall(k, E, N, E, S, 1, 21.4, [-127.6, -125.4]);
-  for (const [x, z, y] of TOWERS) tower(k, x, z, y, 21.2); packed(k, n);
+  wall(k, W, N, E, N, -1, 24.6); wall(k, W, S, E, S, 1, 23, [gx - 1.25, gx + 1.25]); wall(k, W, N, W, S, -1, 24.6, undefined, [-128, -124]); wall(k, E, N, E, S, 1, 21.4, [-127.6, -125.4]);
+  for (const [x, z, y] of TOWERS) tower(k, x, z, y, 21.2);
+  // A cliff comes close behind it, with a drift up from there to the wall, so whoever built it has forgotten one side.
+  k.box(0.7, 0.75, 3.4, SNOW, W - 1.05, 26.45, -126, {}); k.box(0.5, 0.35, 2.2, PACK, W - 1.55, 26.45, -126, {}); packed(k, n);
   // Up onto the walls from inside, and from there up the towers.
   k.ladder(-193.2, N + THICK / 2 + 0.02, 25, WALK, 's', PLANK); k.ladder(-187.2, S - THICK / 2 - 0.02, ground(-187.2, S - 1.2), WALK, 'n', PLANK);
-  k.ladder(E - 1.98, N + 0.55, WALK, 33.2, 'w', RED); k.ladder(E - 1.98, S - 0.55, WALK, 30, 'w', RED); k.ladder(W + 1.98, N + 0.55, WALK, 30, 'e', RED); k.ladder(W + 1.98, S - 0.55, WALK, 29.4, 'e', RED);
+  TOWERS.forEach(([x, z, y]) => { const s = x < -190 ? 1 : -1; k.ladder(x + s * 1.98, z, WALK, y + 0.04, s > 0 ? 'e' : 'w', RED); });
   // ---- The gate: skis crossed over it, a wreath of mittens, and rules.
   for (const s of both) { rod(k, [gx - s * 1.5, WALK + 0.2, S + 0.85], [gx + s * 1.3, WALK + 2.5, S + 0.85], 0.2, s > 0 ? RED : TEAL, {}, 0.07); k.deco(0.3, 0.2, 0.09, GOLD, gx, WALK + 1.25, S + 0.9); k.lamps.push({ x: gx + s * 2, y: WALK - 0.4, z: S + 1.4, i: 9, night: true }); k.deco(0.34, 0.5, 0.34, '#ffd98a', gx + s * 1.75, WALK - 1.15, S + 1, { glow: true }); k.deco(0.42, 0.08, 0.42, INK, gx + s * 1.75, WALK - 0.65, S + 1); }
   k.deco(2.7, 0.62, 0.08, PLANK, gx, WALK - 0.62, S + 0.86); word(k, 'NO GROWN UPS', gx, WALK - 0.27, S + 0.93, 0.05, CREAM); GUARDS.forEach((g, i) => guard(k, [g[0], ground(g[0], g[2]), g[2]], i ? TEAL : RED, i ? 1 : -1));
@@ -60,8 +63,8 @@ function build(k: Kit, ground: Ground) {
   const [ox, oz, oy] = TOWERS[2]; k.off(0.16, 2.9, 0.16, RED, ox - 0.5, oy, oz - 0.5); k.off(0.16, 3, 0.16, RED, DOWN[0] + 0.5, DOWN[1], DOWN[2] + 0.5); k.deco(0.7, 0.7, 0.05, GAY[0], DOWN[0] + 0.5, DOWN[1] + 2, DOWN[2] + 0.6, { rz: 0.785 }); k.mark('zip', ox, oy, oz, { to: [...DOWN] });
 }
 export const castle: State = {
-  id: 'castle', says: 'There is a castle on Thunder Peaks that was not there at bedtime. Two buckets are missing from stores.', at: [-190, 25, -126], r: 17, build, on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
-  finds: [[TOWERS[1][0] + 0.2, TOWERS[1][2], TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'wings'], 'up'], [-194.6, 25, -126.5, ['smock', 'tent', 'smoke']], [-186.6, 24.5, -122, ['grenades', 'boots', 'hook']]],
+  id: 'castle', says: 'There is a castle on Thunder Peaks that was not there at bedtime. Two buckets are missing from stores.', at: [-190, 25, -126], r: 39, build, on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
+  finds: [[TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'wings'], 'up'], [-194.6, 25, -126.5, ['smock', 'tent', 'smoke']], [-186.6, 25, -122.2, ['grenades', 'boots', 'hook']]],
   answers: GUARDS.map(([x, y, z]) => ({ at: [x, y + 1.7, z] as P3, r: 1.2, sound: clank, lasts: 1.2 })),
   hums: [{ at: [-190, 28, -126], every: [6, 14], far: 26, loud: 0.5, sound: flump }],
   draw(r, t, since) {

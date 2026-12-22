@@ -94,7 +94,7 @@ export const tea: State = {
   id: 'tea', says: 'There is tea in the middle of The Maze. It has been going on since Tuesday.', on: d => (d.weather === 'storm' ? 0.4 : 1),
   at: [X, G + 1, Z], r: 15, build,
   alters: b => (b.emit === 'spray' || b.c === '#6fd3e0' ? null : b),
-  finds: [[-199.4, G, 227.65, ['smoke', 'pad', 'duck']], [-196.2, G, 227.4, ['smock', 'blunderbuss', 'bubbles']], [-194.6, G + 2.5, 236.9, ['boots', 'wings', 'jets'], 'up']],
+  finds: [[-200.1, G, 227.4, ['smoke', 'pad', 'duck']], [-195.9, G, 227.2, ['smock', 'blunderbuss', 'bubbles']], [-194.6, G + 2.5, 236.9, ['boots', 'wings', 'jets'], 'up']],
   answers: [{ at: [BOOKS[0], G + 4.2, BOOKS[2]], r: 2.6, sound: chime, lasts: 1.2 }, { at: [X, G + 1.4, Z], r: 1, sound: snore, lasts: 2.6 }],
   hums: [{ at: [TABLE.x - 2, G + 1.2, TABLE.z + 0.6], every: [3.4, 4.2], far: 20, loud: 0.8, sound: snore }, { at: [X, G + 2, Z], every: [5, 11], far: 30, loud: 0.5, sound: chime }],
   draw(r, t, since) {

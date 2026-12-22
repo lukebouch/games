@@ -18,11 +18,11 @@ const THERE = 9, FOE = 26;
 /** What they try in their heads, one a tick: how far to steer, and forward or back. Then the ticks ahead they look, and how often they think again. */
 const TRIES = [[0, 1], [-0.45, 1], [0.45, 1], [-1, 1], [1, 1], [-0.8, -1], [0.8, -1]] as const, AHEAD = 66, AGAIN = 14;
 
-type Trip = { to: Spot; /** Which one they are after or in. */ id: number; till: number; aboard: boolean; /** The nearest they have been, and when. */ best: number; at: number; /** What they do now, and the best so far of what they are thinking over. */ now: readonly [number, number]; next: readonly [number, number]; score: number };
+type Trip = { to: Spot; /** Where they get in. */ by: Spot; /** Which one they are after or in. */ id: number; till: number; aboard: boolean; /** The nearest they have been, and when. */ best: number; at: number; /** What they do now, and the best so far of what they are thinking over. */ now: readonly [number, number]; next: readonly [number, number]; score: number };
 export type Chauffeur = ReturnType<typeof chauffeur>;
 
-/** `free` is where one stands if nobody has it, and `leave` gets them out. */
-export function chauffeur(host: Host, count: () => number, free: (id: number) => Drive | null, leave: (p: Player) => void) {
+/** `beside` is where to get in, `free` is where one stands if nobody has it, and `leave` gets them out. */
+export function chauffeur(host: Host, count: () => number, beside: (id: number) => Spot | null, free: (id: number) => Drive | null, leave: (p: Player) => void) {
   const w = host.world, trips = new Map<number, Trip>(), tired = new Map<number, number>(), asked = new Map<number, Spot>();
   const after = (seconds: number) => host.ticks + seconds * 60, off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   const done = (p: Player) => { trips.delete(p.id); tired.set(p.id, after(ENOUGH)); };
@@ -41,7 +41,7 @@ export function chauffeur(host: Host, count: () => number, free: (id: number) =>
       if (!to || !isRobot(p.id) || b.drive || b.seat || b.rail || b.swim) return to;
       if (t && !t.aboard) {
         const c = free(t.id);
-        if (c && host.ticks < t.till) { t.to = to; return { x: c.x, y: c.y, z: c.z }; }
+        if (c && host.ticks < t.till) { t.to = to; return t.by; }
         done(p);
       }
       const far = off(b, to), was = asked.get(p.id);
@@ -55,9 +55,10 @@ export function chauffeur(host: Host, count: () => number, free: (id: number) =>
         if (!c || d > near || Math.abs(c.y - b.y) > 5 || d + off(c, to) > far * LONGER || [...trips.values()].some(o => o.id === id)) continue;
         near = d; best = c;
       }
-      if (!best) return to;
-      trips.set(p.id, { to, id: best.id, till: after(WALK), aboard: false, best: 1e9, at: 0, now: TRIES[0], next: TRIES[0], score: -1e9 });
-      return { x: best.x, y: best.y, z: best.z };
+      const by = best && beside(best.id);
+      if (!best || !by) return to;
+      trips.set(p.id, { to, by, id: best.id, till: after(WALK), aboard: false, best: 1e9, at: 0, now: TRIES[0], next: TRIES[0], score: -1e9 });
+      return by;
     },
     /** Whether they mean to take the wheel of that one. */
     wants: (p: Player) => { const t = trips.get(p.id); return t && !t.aboard ? t.id : -1; },

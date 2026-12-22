@@ -222,6 +222,16 @@ test('browsers know how long it is since the plane set off all match long, for a
   for (let i = 0; i < 12; i++) { const v = m.view(), t = (v.tick - v.since) * TICK; assert.ok(t > 0 && (was < 0 || Math.abs(t - was - 10) < 0.05), `${t} s, 10 s after ${was}`); assert.equal(v.aloft < 60 * 45 ? v.aloft : v.tick - v.since, v.tick - v.since); was = t; go(10); }
   assert.ok(was > 100);
 });
+test('robots stay set on one find, however the way there goes, and give it up for a while if they never get to it', () => {
+  const { m, go, body } = setup({ fill: 0, party: R.SOLO }, 2); go(G.COUNTDOWN + 0.5);
+  const { x, y, z } = { x: 8, y: groundAt(m.world, 8, -21), z: -21 }, to = () => (m as unknown as { quest(p: unknown): { x: number; z: number } | null }).quest(m.find(1)!)?.x;
+  const stand = (at: number) => { delete body.aboard; delete body.air; Object.assign(body, { x: at, y, z, vx: 0, vy: 0, vz: 0 }); };
+  m.loot.fill(0); m.dropped = [];
+  const lay = (at: number) => (m as unknown as { lay(kind: string, at: readonly number[]): number }).lay('paint', [at, y, z]); lay(x - 10); lay(x + 10);
+  stand(x - 2); assert.equal(to(), x - 10); stand(x + 3); assert.equal(to(), x - 10, 'nearer the other one now');
+  for (let i = 0; i < 20; i++) { go(1); stand(x + 3); to(); }
+  assert.equal(to(), x + 10); stand(x - 6); assert.equal(to(), x + 10, 'and not back to the first');
+});
 test('robots wedged between the ore train and the rail beside it jump out', { timeout: 120_000 }, () => {
   const { m, go } = setup({ fill: 3 });
   while (!guideOf(m.world, 50));

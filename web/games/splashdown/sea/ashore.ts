@@ -6,8 +6,8 @@ import { SPEC, isBoat } from '../fleet/craft.ts';
 import type { Craft } from '../fleet/drive.ts';
 import { REACH } from './swim.ts';
 
-/** `next` is the metre to swim to from each, itself where they can get out, and -1 where there is no way. `out` is what to make for there. `low` is the same for whoever is beneath a dock, out into the open again. */
-export type Ashore = { next: Int32Array; low: Int32Array; out: Map<number, readonly [x: number, z: number]> };
+/** `next` is the metre to swim to from each, itself where they can get out, and -1 where there is no way. `out` is what to make for there. `low` is the same for whoever is beneath a dock, out into the open again. `shoal` is where they can stand, but the bank is more than a step up, so that they climb out as from the deep. */
+export type Ashore = { next: Int32Array; low: Int32Array; shoal: Uint8Array; out: Map<number, readonly [x: number, z: number]> };
 /** By the land they are for, as each match has a world of its own, and nothing that comes and goes from one to the next stands in the sea. */
 const made = new WeakMap<World['terrain'], Ashore>();
 const cellOf = (w: World, x: number, z: number) => { const i = Math.floor(x + w.w / 2), k = Math.floor(z + w.d / 2); return i < 0 || k < 0 || i >= w.w || k >= w.d ? -1 : k * w.w + i; };
@@ -17,7 +17,7 @@ const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1,
 export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
   const had = made.get(w.terrain);
   if (had) return had;
-  const { h } = w.terrain, { start } = w.grid, n = w.w * w.d, next = new Int32Array(n).fill(-1), low = new Int32Array(n).fill(-1), out: Ashore['out'] = new Map(), open = new Uint8Array(n), under = new Uint8Array(n), top = new Float32Array(n).fill(-Infinity);
+  const { h } = w.terrain, { start } = w.grid, n = w.w * w.d, next = new Int32Array(n).fill(-1), low = new Int32Array(n).fill(-1), out: Ashore['out'] = new Map(), open = new Uint8Array(n), under = new Uint8Array(n), shoal = new Uint8Array(n), top = new Float32Array(n).fill(-Infinity);
   const at = (c: number): [number, number] => [c % w.w + 0.5 - w.w / 2, Math.floor(c / w.w) + 0.5 - w.d / 2];
   for (const q of w.deeps ?? []) for (let z = Math.max(q.z0, -w.d / 2); z < Math.min(q.z1, w.d / 2); z++) for (let x = Math.max(q.x0, -w.w / 2); x < Math.min(q.x1, w.w / 2); x++) {
     const c = cellOf(w, x, z), [mx, mz] = at(c);
@@ -25,6 +25,8 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
     if (h[c] < q.y - AFLOAT && (start[c] === start[c + 1] || fits(w, mx, q.y - 1.25, mz, 1.7))) open[c] = 1;
     else if (h[c] < q.y - AFLOAT && fits(w, mx, Math.max(q.y - BELOW, h[c] + 0.05), mz, 1.2)) under[c] = 1;
   }
+  for (const walked of [0, 1]) for (let i = 0; i < nav.x.length; i++) if (nav.wet[i] && !good[i] !== !!walked) { const c = cellOf(w, nav.x[i], nav.z[i]); if (!open[c] && !under[c] && !nav.low[i]) shoal[c] = 1 - walked; }
+  for (let c = 0; c < n; c++) if (shoal[c]) open[c] = 1;
   // Round whatever is moored there, too.
   for (const m of w.marks ?? []) if (m.kind === 'craft' && (isBoat(m.is as Craft) || m.is === 'sub')) {
     const { wide, long } = SPEC[m.is as Craft], s = Math.sin(m.yaw), k = Math.cos(m.yaw);
@@ -52,7 +54,7 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
   queue.length = 0;
   for (let c = 0; c < n; c++) if (under[c]) for (const [i, k] of AROUND) { const e = c + k * w.w + i; if (!(i && k) && open[e] && next[e] >= 0) { low[c] = e; queue.push(c); break; } }
   spread(under, low);
-  const a = { next, low, out };
+  const a = { next, low, shoal, out };
   made.set(w.terrain, a);
   return a;
 }
@@ -60,6 +62,8 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
 export const BELOW = 1.95;
 /** Whether there is a dock or the like over all of that metre, with a way out from beneath it. */
 export const covered = (w: World, { low }: Ashore, x: number, z: number) => low[cellOf(w, x, z)] >= 0;
+/** Whether that metre is shallows that nobody can walk out of. */
+export const stranded = (w: World, { shoal, next }: Ashore, x: number, z: number) => { const c = cellOf(w, x, z); return c >= 0 && !!shoal[c] && next[c] >= 0; };
 /** How far ahead they look, in metres, so that they don't turn at every one. */
 const AHEAD = 4;
 /** Where to make for from there, or null if nothing near leads out. `there` is that it is what they get out onto. `beneath` is that there is a dock over them. */

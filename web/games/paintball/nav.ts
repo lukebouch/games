@@ -336,6 +336,11 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
     return true;
   };
 
+  /** Whether there is something to stand on in that column between two heights. */
+  const held = (c: number, y0: number, y1: number): boolean => { for (let q = column[c]; q < column[c + 1]; q++) if (Y[q] > y0 - E && Y[q] < y1 + E) return true; return false; };
+  /** Whether a step up or down across a corner can fall down a hole to either side of it, so that it has to be gone round square. */
+  const hollow = (i: number, k: number, ni: number, nk: number, y: number, yq: number): boolean => { const y0 = y < yq ? y : yq, y1 = y > yq ? y : yq; return y1 - y0 > E && !(held(k * nx + ni, y0, y1) && held(nk * nx + i, y0, y1)); };
+
   const cellDiag = cell * Math.SQRT2, incLeap = cell <= 2 * R;
   const snugArr = new Uint8Array(n);
   yield;
@@ -408,6 +413,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
               } else if (dy < 0 && !fell && !diag && clearTerrain(x, z, bx, bz, y)) {
                 m = DROP;
               }
+              if (m === WALK && diag && hollow(i, k, ni, nk, y, yq)) m = -1;
               if (m === WALK) {
                 if (edges === capacity) grow();
                 to[edges] = q; kind[edges] = WALK; cost[edges] = wet[q] ? len * WADING : len; via[edges] = -1; duck[edges] = 0; edges++;
@@ -509,6 +515,7 @@ export function* navSteps(world: World, cell = 0.5): Generator<void, Nav> {
                     }
                   }
                 }
+                if (m === WALK && diag && hollow(i, k, ni, nk, y, yq)) m = -1;
               } else if (dy < 0 && !fell && !diag) {
                 const ch = clearH(x, z, bx, bz, y);
                 if (ch === 2 && (y + G.TALL <= qKnownTop || clear(bx, bz, bx, bz, yq, y + G.TALL))) m = DROP;
@@ -1480,7 +1487,11 @@ export class Walker {
     // Not getting anywhere: back off and think again.
     else if (++this.slow > 60) { this.back = 8 + ++this.tries % 5 * 6; this.slow = 0; }
     if (this.back > 0) {
-      if (--this.back === 0) this.goTo(b, this.goal);
+      if (--this.back === 0 && this.goal >= 0) {
+        // In the air there may be nowhere to start from, and then they keep to the way they had until they land.
+        const { goal, ways } = this;
+        if (!this.goTo(b, goal)) { this.goal = goal; this.ways = ways; }
+      }
       tx = 2 * b.x - tx; tz = 2 * b.z - tz;
     }
     const careful = t.by !== 'walk' || this.ways[1]?.by !== 'walk', k = t.ladder || t.by === 'jump' && !b.ground ? 10 : careful ? 2.5 : 8;
@@ -1505,7 +1516,7 @@ export class Walker {
 }
 
 /** What robots share about a map. */
-export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array };
+export type Guide = { nav: Nav; /** Places out of the water that can be got to and back from, by level: under the ground, on it and above it. */ under: number[]; ground: number[]; up: number[]; /** Where they can be sent. */ good: Uint8Array; /** The same with only what the map itself has on it. */ was?: Uint8Array };
 // Worlds live for the life of the server. Keep builds alive between lobby ticks,
 // but let the last match holding a guide release it when it ends.
 const guides = new WeakMap<World, WeakRef<Guide>>();
@@ -1582,7 +1593,18 @@ function over(w: World, g: Guide): Guide {
       if (Math.hypot(n.x[q] - p.x, n.z[q] - p.z) < r && n.y[q] < p.y1 && n.y[q] + G.TALL > p.y0) close(q);
     }
   }
-  return { ...g, nav: { ...n, world: w, off, of: n, shut }, good };
+  return { ...g, nav: { ...n, world: w, off, of: n, shut }, good, was: g.good };
+}
+/** Keeps the robots of one match, whose own `g` is, out of wherever between `x0`, `z0` and `x1`, `z1` `fills` says something has come to stand, and gives back what lets them in again once it has gone. */
+export function block({ nav: n, good, was }: Guide, x0: number, z0: number, x1: number, z1: number, fills: (x: number, y: number, z: number) => boolean): () => void {
+  const { shut, off, of } = n, all: number[] = [];
+  if (!shut || !of || !was) return () => {};
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, i1 = Math.min(n.nx - 1, Math.floor((x1 - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((z1 - oz) / n.cell));
+  for (let k = Math.max(0, Math.ceil((z0 - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((x0 - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+    // Something else may stand there already, so each is counted.
+    if (shut[q] < 255 && fills(n.x[q], n.y[q], n.z[q])) { all.push(q); shut[q]++; off[q] = 1; good[q] = 0; }
+  }
+  return () => { for (const q of all) if (!--shut[q]) { off[q] = of.off[q]; good[q] = was[q]; } };
 }
 /** The guide to a map, made once for every room and worked on for at most `ms` at a time. Null until it is finished. */
 export function guideOf(w: World, ms: number): Guide | null {

@@ -63,11 +63,13 @@ function clearOf(w: World, b: Jumper, near: Near) {
     if (b.y >= y + Math.min(s.high, 2) - 0.1 || b.y + h <= y + s.low) continue;
     const deep = meet(b.x, b.z, 0, 0.3, 0.3, x, z, near[i + 4], s.wide, s.long, n);
     if (!deep) continue;
-    const hit = (vx - b.vx) * n.x + (vz - b.vz) * n.z, go = Math.min(deep, PUSH + Math.max(0, hit) * TICK);
-    const slip = b.vx * n.x + b.vz * n.z < -1 ? (n.x * (b.z - z) - n.z * (b.x - x) < 0 ? -SLIP : SLIP) : 0;
+    const comes = vx * n.x + vz * n.z, hit = comes - b.vx * n.x - b.vz * n.z, go = Math.min(deep, PUSH + Math.max(0, hit) * TICK);
+    // The way they are already going along it, or else to its nearer end.
+    const along = b.vz * n.x - b.vx * n.z, side = Math.abs(along) > 0.5 ? along : n.x * (b.z - z) - n.z * (b.x - x), slip = b.vx * n.x + b.vz * n.z < -1 ? (side < 0 ? -SLIP : SLIP) : 0;
     b.x += slide(w, 0, n.x * go - n.z * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
     b.z += slide(w, 2, n.z * go + n.x * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
-    if (hit > 2.5) {
+    // It is the craft that has to be going: whoever runs into one that stands there only stops.
+    if (Math.min(comes, hit) > 2.5) {
       b.vx = vx * 0.8 + n.x * 4; b.vz = vz * 0.8 + n.z * 4;
       if (b.ground) { b.vy = Math.min(5, 2.5 + hit * 0.15); b.ground = false; }
     }

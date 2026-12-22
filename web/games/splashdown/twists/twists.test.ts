@@ -62,6 +62,16 @@ test('a falling star is seen coming, lands where it said it would, throws whoeve
   assert.equal(by(), lying + 3); assert.equal(starAt(s, m.ticks).far, 0);
 });
 
+test('robots go to a star that has landed only while something they could use lies by it', () => {
+  const { m, go, put } = setup('Falling Stars', { party: R.SOLO }, 2, 4); go(4);
+  while (!m.view().stars!.length) { m.phase.left = Math.max(m.phase.left, 20_000); go(0.5); }
+  const s = m.view().stars![0], me = m.find(1)!, to = () => m.parts.find(p => 'stars' in p.view())!.quest!(me);
+  put(1, s.p[0] + 20, s.p[1], s.p[2]); assert.equal(to(), null, 'not before it is down');
+  while (m.ticks <= s.at) m.tick();
+  put(1, s.p[0] + 20, s.p[1], s.p[2]); assert.deepEqual(to(), { x: s.p[0], y: s.p[1], z: s.p[2] });
+  for (const f of m.dropped) { f.kind = 'pistol'; f.n = 0; }
+  assert.equal(to(), null, 'only an empty pistol is left');
+});
 test('the parade’s balloons clear everything under them, and one hit often enough bursts and lets its prize down', () => {
   const w = island(), r = routeOver(w);
   for (let n = 0; n < BALLOONS.length; n++) for (let t = 0; t < 60 * 60 * 8; t += 300) { const b = balloonAt(r, n, t); assert.ok(b.y - SIZE[1] - 4 > lieAt(w, b.x, b.z), `${n} at ${t}`); }

@@ -152,6 +152,20 @@ test('robots on the shore make for higher ground in time, most of them', { timeo
   for (let i = 0; i < 60 * 10; i++) { go(0.1); for (const id of m.view().tumbling) if (id !== 1) rolled.add(id); }
   assert.ok(were > 15); assert.ok(rolled.size < were * 0.5, `${rolled.size} of ${were} were caught`);
 });
+test('a robot that has gone up out of its way stays up until it is over, and goes from one dry place to the next', () => {
+  const { m, go, body, wave } = at(150, 215), robot = { ...m.find(1)!, id: -3 } as never, inland = { x: 8, y: 11, z: -21 }, where = () => wave.heed!(robot, inland)!;
+  wave.send(NORTH, 1); go(12);
+  const first = where(), been = [first]; assert.notDeepEqual(first, inland);
+  // Nearly there, their own feet are dry already.
+  Object.assign(body, { x: first.x + 5, y: first.y, z: first.z }); assert.equal(where(), first);
+  for (let i = 0; i < 4; i++) {
+    const last = been.at(-1)!; Object.assign(body, { x: last.x, y: last.y, z: last.z }); const next = where();
+    assert.ok(been.every(q => Math.hypot(q.x - next.x, q.z - next.z) > 0.5), 'never back to the same place'); assert.equal(where(), next); been.push(next);
+  }
+  // One they never get to is given up.
+  const last = been.at(-1)!; Object.assign(body, { x: last.x + 30 }); assert.equal(where(), last); go(25); assert.notEqual(where(), last);
+  go(60); assert.equal(where(), inland);
+});
 test('one comes in every match, at a different time and from a different side, once people are down', { timeout: 120_000 }, () => {
   const sides = new Set<number>(), times = new Set<number>();
   for (let seed = 1; seed < 6; seed++) {

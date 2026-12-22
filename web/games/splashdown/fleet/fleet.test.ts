@@ -4,7 +4,7 @@ import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
-import { guideOf } from '../../paintball/nav.ts';
+import { Walker, guideOf } from '../../paintball/nav.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as G from '../../paintball/rules.ts';
 import * as P from '../../paintball/physics.ts';
@@ -183,6 +183,21 @@ test('nobody walks through one, and one going fast shoves them aside without spl
   let shoved = 0;
   for (let i = 0; i < 150; i++) { go(TICK, { 1: { fwd: 1 } }); shoved = Math.max(shoved, speed(body(2))); }
   assert.ok(shoved > 5 && m.find(2)!.alive);
+});
+test('whoever runs into one that stands there is not thrown back, but gets round it by going on', () => {
+  for (const off of [0, 0.4, -0.7]) for (const kind of ['cart', 'buggy'] as const) {
+    const { go, body, put } = setup(withCraft([kind, FARM[0], FARM[1], 0.3]), 1), b = body();
+    put(1, FARM[0] - 6, FARM[1] + off); go(0.1);
+    for (let i = 0; i < 240; i++) { const x = b.x; go(TICK, { 1: { fwd: 1, yaw: -Math.PI / 2 } }); assert.ok(b.ground && b.x > x - 0.12, `${kind}: from ${x} to ${b.x}`); }
+    assert.ok(b.x > FARM[0] + 3, `${kind} ${off}: only as far as ${b.x - FARM[0]}`);
+  }
+});
+test('robots walk round one that has come to stand in their way, and straight on again once it has gone', { timeout: 120_000 }, () => {
+  const [X, Z] = FARM, w = withCraft(['buggy', X, Z, 0.4]), { m, go, put, tap } = setup(w, 1, { fill: 3 }); while (!guideOf(m.world, 50)); go(0.5);
+  const { nav } = guideOf(m.world, 0)!, walk = () => { const b = P.newBody(X - 6, groundAt(w, X - 6, Z), Z) as Jumper, feet = new Walker(nav); assert.ok(feet.go(b, X + 6, groundAt(w, X + 6, Z), Z)); return feet.ways.map((q, i) => [feet.ways[i - 1] ?? b, q] as const); };
+  const through = () => walk().some(([a, b]) => Array.from({ length: 21 }, (_, i) => i / 20).some(t => meet(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0, 0.3, 0.3, X, Z, 0.4, SPEC.buggy.wide, SPEC.buggy.long) > 0));
+  assert.ok(!through());
+  put(1, X - 1.8, Z); go(0.1); tap(1, K.DROP); go(2, { 1: { fwd: 1 } }); assert.ok(through());
 });
 test('the horn is heard while it is held, and a boat full of robots makes room for a person', () => {
   const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 1, { fill: 3 });

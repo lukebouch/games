@@ -7,6 +7,7 @@ import type { Bait, Player } from '../paintball/match.ts';
 import type { Gun } from '../paintball/rules.ts';
 import type { Weapon } from '../paintball/physics.ts';
 import type { Control, Vec } from '../paintball/protocol.ts';
+import type { Guide } from '../paintball/nav.ts';
 import type { World } from '../paintball/world.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Light } from '../../kit/three/boxes.ts';
@@ -31,6 +32,7 @@ export type Host = {
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ readonly sight: number;
   /** Whether smoke or a disguise keeps `p` from making `o` out from there, when nothing of the island is in the way. */ hid(p: Player, from: Spot, o: Player): boolean;
   rnd(): number;
+  /** How robots find their way about in this match, once that is worked out, or null. */ readonly guide: Guide | null;
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
   /** The ring closing in, for the circles it stops at. */ readonly ring: Ring;

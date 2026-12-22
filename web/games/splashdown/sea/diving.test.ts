@@ -78,13 +78,23 @@ test('robots that end up in deep water make for the nearest way out at once, fro
   const left = bots.map((p, i) => ({ p, i })).filter(({ p }) => !out.has(p.id)); assert.deepEqual(left.map(({ p, i }) => [from[i], p.body.x, p.body.y, p.body.z]), []);
   assert.ok(bots.every(p => p.alive || p.fate !== 'sea'));
 });
+test('robots standing in shallows below a bank too high to walk up climb out onto it', { timeout: 120_000 }, () => {
+  const { m, go } = setup({ fill: 3 }), w = m.world; while (!guideOf(w, 50));
+  const { nav, good } = guideOf(w, 0)!, low: number[] = [], bots = m.players.filter(p => isRobot(p.id)), out = new Set<number>();
+  for (let i = 0; i < nav.x.length; i++) if (nav.wet[i] && !good[i] && !nav.low[i] && nav.y[i] < SEA - 0.5) low.push(i);
+  const from = bots.map((p, k) => { const i = low[Math.floor((k + 0.5) / bots.length * low.length)]; put(p, nav.x[i], nav.y[i], nav.z[i], { ground: true }); (p as { shield: number }).shield = 1e6; return [nav.x[i], nav.z[i]]; });
+  for (let s = 0; s < 60 && out.size < bots.length; s++) { go(1); for (const p of bots) if (!p.alive || p.body.ground && p.body.y > SEA) out.add(p.id); }
+  assert.deepEqual(from.filter((_, i) => !out.has(bots[i].id)), []); assert.ok(bots.every(p => p.alive || p.fate !== 'sea'));
+});
 for (const [how, breath] of [['', BREATH], [', even with hardly any breath left', 30]] as const) test(`robots beneath a dock, with boats moored at it, find their way out from under it${how}`, { timeout: 120_000 }, () => {
   const { m, go } = setup({ fill: 3 }), w = m.world, bots = m.players.filter(p => isRobot(p.id)), docks = [[107, 44], [152, -80], [110, -192], [-139, -240], [-60, 222], [206, 111]] as const;
   while (!guideOf(w, 50));
   const from = bots.map((p, i) => {
     const [X, Z] = docks[i % docks.length]; let x = X, z = Z;
     for (let k = 0; k < 90 && (groundAt(w, x, z) > -3 || P.fits(w, x, -1.8, z) || !P.fits(w, x, -2.4, z, 1.2)); k++) { const a = i * 2.4 + k * 0.7, d = (i * 3.1 + k * 2.3) % 12; x = X + Math.cos(a) * d; z = Z + Math.sin(a) * d; }
-    put(p, x, -2.4, z, { ...UNDER, breath }); Object.assign(p.body, { x, y: -2.4, z, crouch: true }); (p as { shield: number }).shield = 1e6;
+    put(p, x, -2.4, z, { ...UNDER, breath }); Object.assign(p.body, { x, y: -2.4, z, crouch: true });
+    // Some with their heads up in what air there is beneath the boards.
+    if (i % 4 === 3) Object.assign(p.body, { y: -2.04, swim: { t: 0 } }); (p as { shield: number }).shield = 1e6;
     return { x, z, beneath: !P.fits(w, x, -1.8, z) };
   }), out = new Set<number>();
   assert.ok(from.filter(f => f.beneath).length > bots.length / 2, 'most of them have a dock over them');

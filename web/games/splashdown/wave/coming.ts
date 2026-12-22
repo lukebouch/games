@@ -34,18 +34,22 @@ const SHARE = 0.25;
 const WORTH = 45;
 /** Seconds before robots have noticed, at the least and at the most, and until they come back down. */
 const NOTICE = [2, 11] as const, BACK_DOWN = 92;
+/** Seconds they try to get to somewhere dry, and one more for every three metres. */
+const TRY = 8;
 /** How many things worth having lie on the bared sea bed, what they are, how far apart, and for how many steps their spot must lie bare. */
 const TREASURE = 5, WORTHWHILE: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'smock', 'rpg', 'wings', 'sentry'], APART = 26, LONG_ENOUGH = 70;
 /** Water this deep and fast picks up what lies about, and lets it lie again once it is as shallow as this. It goes this much of the water's speed, for at most so many steps. */
 const LIFTS = 0.35, FAST = 0.9, LETS = 0.22, FLOATS = 0.8, LONGEST = 450;
 
 type Adrift = { id: number; kind: Kind; n: number; x: number; z: number; since: number; /** The last of the land it came over. */ land: Spot };
+/** Where a robot has made for out of its way, the tick it goes on from there, or gives up on getting there, and where it has been since it came up. */
+type Refuge = { to: Spot; till: number; been: Spot[] };
 
 export const coming = (host: Host): Part & { send(from: number, size: number): void } => {
   const w = host.world, plan: number[] = [];
   let next: { from: number; size: number; scout: Scout } | null = null, on: { id: number; start: number; tide: Tide; run: Run; scout: Scout } | null = null;
   let floated = 0, adrift: Adrift[] = [], treasure: { x: number; y: number; z: number; at: number; kind: Kind }[] = [];
-  const refuges = new Map<number, Spot>(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
+  const refuges = new Map<number, Refuge>(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
 
   /** Which way it should go to come in at plenty of shore that the ring leaves alone, or -1. */
   function side() {
@@ -117,19 +121,23 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
   }
   /** Whether it gets to someone there, and hasn't been and gone. */
   const danger = (s: Spot) => !!on && on.tide.t * TICK < BACK_DOWN && on.scout.reaches(s.x, s.y, s.z);
-  /** The nearest place it doesn't get to, with a little to choose between. */
+  /** The nearest place it doesn't get to, with a little to choose between, and once there the nearest they haven't been to. */
   function refuge(p: Player): Spot {
-    const had = refuges.get(p.id), { x, y, z } = p.body;
-    if (had && Math.hypot(had.x - x, had.z - z) > 3) return had;
-    let best: Spot = had ?? { x, y, z }, near = Infinity;
+    const had = refuges.get(p.id), been = had?.been ?? [], { x, y, z } = p.body;
+    if (had && host.ticks < had.till && (had.to === been.at(-1) || Math.hypot(had.to.x - x, had.to.z - z) > 3)) return had.to;
+    if (had) been.push(had.to);
+    let best: Spot | null = null, near = Infinity;
     for (const all of [LOOT, CLEARINGS]) for (const [sx, sy, sz] of all) {
       const d = Math.hypot(sx - x, sz - z) + 2 * Math.abs(sy - y);
-      if (d > near || d < 3 || !host.inside(sx, sz, 40) || on!.scout.reaches(sx, sy - 0.5, sz)) continue;
+      if (d > near || d < 3 || !host.inside(sx, sz, 40) || been.some(o => o.x === sx && o.z === sz) || on!.scout.reaches(sx, sy - 0.5, sz)) continue;
       const far = d * (0.8 + 0.5 * host.rnd());
       if (far < near) { near = far; best = { x: sx, y: sy, z: sz }; }
     }
-    refuges.set(p.id, best);
-    return best;
+    // With nowhere left to go they stay where they are.
+    const to = best ?? { x, y, z };
+    if (!best) been.push(to);
+    refuges.set(p.id, { to, till: host.ticks + (best ? TRY + near / 3 : TRY) / TICK, been });
+    return to;
   }
   return {
     /** For trying one out: this one now, and none of its own after it. */
@@ -161,8 +169,8 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     },
     heed(p, to) {
       if (!on || on.tide.t * TICK < NOTICE[0] + (NOTICE[1] - NOTICE[0]) * ((p.id * 0.618) % 1 + 1) % 1) return to;
-      if (danger(p.body)) return refuge(p);
-      return to && danger(to) ? refuge(p) : to;
+      // Once they have gone up they stay up until it is over, rather than set off down again as soon as their own feet would keep dry.
+      return on.tide.t * TICK < BACK_DOWN && refuges.has(p.id) || danger(p.body) || to && danger(to) ? refuge(p) : to;
     },
     out(p) { const b = jumper(p); delete b.tide; delete b.tumble; refuges.delete(p.id); },
     view() {

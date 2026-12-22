@@ -76,7 +76,7 @@ const stars = (h: Host): Partial<Part> => {
       }
       for (const s of stars) if (s.at === h.ticks) land(s);
     },
-    quest: p => nearest(h, p, stars.filter(s => s.at < h.ticks && brought.get(s.id)?.some(id => h.lying.some(f => f.id === id))).map(s => s.p)),
+    quest: p => nearest(h, p, stars.filter(s => s.at < h.ticks && h.lying.some(f => brought.get(s.id)?.includes(f.id) && h.wants(p, f))).map(s => s.p)),
     view: () => ({ stars }),
   };
 };

@@ -54,6 +54,10 @@ import * as R from './rules.ts';
 const LITTER = 120;
 /** How far off robots notice finds, in metres, how far with no paint left, and how far from the plane's line they pick somewhere to land. */
 const NOTICE = 80, DRY = 160, STRAY = 190;
+/** Ticks for which a robot thinks no more of something it could not get to. */
+const FORGET = 90 / TICK;
+/** A number for where something lies, never 0. */
+const markOf = ([x, , z]: readonly [number, number, number]) => 1 + Math.round((x + 500) * 10) * 10000 + Math.round((z + 500) * 10);
 /** Far enough from the other side's robots to land, in metres. */
 const SPREAD = 110;
 type Spot = { x: number; y: number; z: number };
@@ -79,6 +83,8 @@ export class Splashdown extends PaintballMatch {
   private readonly roams = new Roam();
   /** Where each robot means to come down. */
   private aims = new Map<number, Aim>();
+  /** What each robot is set on picking up, by markOf, until when it tries, and what it has given up on, with when it may think of it again. */
+  private readonly minds = new Map<number, { at: number; till: number; not: Map<number, number> }>();
   /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
   private readonly land: World;
   private readonly long: number;
@@ -120,10 +126,10 @@ export class Splashdown extends PaintballMatch {
   override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
     // Inside its getters `this` is the host itself.
-    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over'), sight = () => this.sight();
+    const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over'), sight = () => this.sight(), guide = () => this.crew?.guide ?? null;
     return {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
-      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); }, get sight() { return sight(); },
+      get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); }, get sight() { return sight(); }, get guide() { return guide(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
       lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), dab: (by, at, n, on) => this.dab(by, at, n, on), finds: () => this.lying(),
       sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
@@ -306,11 +312,19 @@ export class Splashdown extends PaintballMatch {
   }
   /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */
   private quest(p: Player): Spot | null {
-    let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY;
+    const mind = this.minds.get(p.id) ?? { at: 0, till: 0, not: new Map<number, number>() }, now = this.ticks, b = p.body;
+    this.minds.set(p.id, mind);
+    // What they have not got to by now they leave be for a while: it may be on a roof, or behind a wall.
+    if (mind.at && now > mind.till) { mind.not.set(mind.at, now + FORGET); mind.at = 0; }
+    let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY, at = 0;
     for (const f of this.lying()) {
-      const d = Math.hypot(f.p[0] - p.body.x, f.p[2] - p.body.z) + 3 * Math.abs(f.p[1] - p.body.y);
-      if (d < near && this.wants(p, f) && !this.town.beyond(f.p) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; }
+      const d = Math.hypot(f.p[0] - b.x, f.p[2] - b.z) + 3 * Math.abs(f.p[1] - b.y);
+      if (d >= near && !mind.at) continue;
+      const k = markOf(f.p), set = k === mind.at;
+      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, f) && !this.town.beyond(f.p) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; at = k; if (set) break; }
     }
+    // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to and fro between the two.
+    if (at !== mind.at) { mind.at = at; mind.till = now + (8 + near / 3) / TICK; }
     if (best) return best;
     for (const q of this.parts) { const to = q.quest?.(p); if (to) return to; }
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);

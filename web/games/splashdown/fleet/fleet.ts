@@ -5,6 +5,7 @@ import type { Player } from '../../paintball/match.ts';
 import { REWIND } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
+import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment } from '../../paintball/world.ts';
 import { opening } from '../canopy.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
@@ -25,7 +26,9 @@ const SETTLE = 30, TOOT = 5;
 const CHUTE = 9;
 /** Robots get in with someone of theirs who stops within this many metres of them, for this many ticks, and out again so many after nobody drives. */
 const HAIL = 22, WAIT = 25, LEFT = 60;
-type One = { at: Drive; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
+/** How near the middle of a robot may come to the side of one that stands there, in metres: a little over half its own width. */
+const ROUND = 0.36;
+type One = { at: Drive; /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; yaw: number; free(): void }; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
 
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
@@ -115,6 +118,12 @@ export const fleet = (host: Host): Part => {
   const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => a === b || !!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]);
   /** Puts how one goes after a meeting back where it is kept, which is with its driver if it has one. */
   function put(c: One, q: Drive) { c.at = q; const p = c.seats[0] ? host.find(c.seats[0]) : undefined; if (p) jumper(p).drive = q; wake(c); }
+  /** Has robots walk round one once it stands somewhere, and lets them through again when it has gone. */
+  function keep(c: One) {
+    const { x, y, z, yaw, kind } = c.at, s = SPEC[kind], far = Math.hypot(s.wide, s.long) + ROUND, k = c.kept;
+    if (k && (c.awake || Math.abs(k.x - x) + Math.abs(k.z - z) > 0.2 || Math.abs(angle(k.yaw - yaw)) > 0.1)) { k.free(); delete c.kept; }
+    if (!c.awake && !c.kept && host.guide) c.kept = { x, z, yaw, free: block(host.guide, x - far, z - far, x + far, z + far, (px, py, pz) => py < y + s.high && py + 1.8 > y + s.low && meet(px, pz, 0, ROUND, ROUND, x, z, yaw, s.wide, s.long) > 0) };
+  }
   const n = { x: 0, z: 0 };
   /** Two that touch share what speed they met with by their weight, and are never left inside each other. */
   function bump(a: One, b: One) {
@@ -133,7 +142,7 @@ export const fleet = (host: Host): Part => {
     put(b, { ...q, ...moved(q, share - 1), vx: vbx, vz: vbz, turn: q.turn + spin * (1 - share) });
   }
 
-  const drives = chauffeur(host, () => all.length, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
+  const drives = chauffeur(host, () => all.length, id => { const at = besides(all[id], 0, true); return at && { x: at.x, y: at.y, z: at.z }; }, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
 
   return {
     press(p) {
@@ -170,6 +179,7 @@ export const fleet = (host: Host): Part => {
       }
       for (let i = 0; i < all.length; i++) if (all[i].awake) for (let j = 0; j < all.length; j++) if (j !== i && (j > i || !all[j].awake)) bump(all[i], all[j]);
       for (const c of all) {
+        keep(c);
         if (c.awake) { c.trail.push(c.at); if (c.trail.length > REWIND + 1) c.trail.shift(); }
         for (let i = 1; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i])!; sit(jumper(p), c.at, i); if (isRobot(p.id) && c.empty > LEFT && (c.empty > 900 || besides(c, i, true))) getOut(p); }
       }

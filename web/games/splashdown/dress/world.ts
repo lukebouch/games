@@ -28,6 +28,7 @@ export function withDress(w: World, code: number | undefined): World {
     return b;
   });
   if (dry.length) water = water.filter(q => !dry.some(s => s.dries!(q)));
+  if (all.some(s => s.wets)) water = [...water, ...all.flatMap(s => s.wets ?? [])];
   const more = all.map(s => partsOf(s, w)), out = over({ ...w, boxes, water }, { boxes: more.flatMap(m => m.boxes), ladders: more.flatMap(m => m.ladders), flags: more.flatMap(m => m.flags), lamps: more.flatMap(m => m.lamps) });
   out.under = w.under ?? w;
   if (floors.length) out.floors = floors;

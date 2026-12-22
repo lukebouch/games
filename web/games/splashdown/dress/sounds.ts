@@ -37,3 +37,9 @@ export const waltz: Sound = ({ t, out, tone, hiss, crunch }) => {
 };
 /** The needle, right across it. */
 export const scrape: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.28, 0.2, out, ['bandpass', 2600]); tone({ wave: 'sawtooth', from: 900, to: 240, t, len: 0.22, vol: 0.06, out }); };
+/** Something very large, woken. */
+export const grumble: Sound = ({ t, out, tone, hiss, crunch }) => { for (let i = 0; i < 18; i++) { const hz = 46 + 20 * Math.sin(i / 17 * Math.PI) + (i % 3) * 5; tone({ wave: 'sawtooth', from: hz, to: hz * 0.9, t: t + i * 0.08, len: 0.09, vol: 0.13, out }); } hiss(crunch, t + 0.15, 0.7, 0.3, out, ['lowpass', 900]); };
+/** Somebody small, very pleased with themselves. */
+export const giggle: Sound = ({ t, out, tone }) => { const hz = between(520, 720), n = 4 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = hz * (1 + 0.12 * Math.sin(i * 1.7)); for (const [k, vol] of [[1, 0.09], [2, 0.03]]) tone({ wave: 'triangle', from: f * k * 1.18, to: f * k * 0.92, t: t + i * 0.115, len: 0.075, vol, out }); } };
+/** Something thrown into a full tin. */
+export const splosh: Sound = ({ t, out, tone, hiss, crunch, noise }) => { tone({ wave: 'sine', from: 190, to: 70, t, len: 0.22, vol: 0.3, out }); hiss(crunch, t, 0.3, 0.3, out, ['lowpass', 1500]); hiss(noise, t + 0.32, 0.25, 0.08, out, ['bandpass', 1900]); };

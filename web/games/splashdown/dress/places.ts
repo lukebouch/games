@@ -2,10 +2,12 @@
 import type { State } from './state.ts';
 import { circles } from './states/circles.ts';
 import { frozen } from './states/frozen.ts';
+import { octopus } from './states/octopus.ts';
 import { pumpkin } from './states/pumpkin.ts';
 import { suds } from './states/suds.ts';
 import { tea } from './states/tea.ts';
 import { washing } from './states/washing.ts';
+import { whales } from './states/whales.ts';
 
 /** What each place may be besides as usual: three at most. */
 export const PLACES: readonly { name: string; states: readonly State[] }[] = [
@@ -14,4 +16,6 @@ export const PLACES: readonly { name: string; states: readonly State[] }[] = [
   { name: 'Harvest Farm', states: [pumpkin, circles] },
   { name: 'Geyser Basin', states: [suds] },
   { name: 'Mirror Lake', states: [frozen] },
+  { name: 'Smugglers’ Cove', states: [octopus] },
+  { name: 'Lighthouse Point', states: [whales] },
 ];

@@ -14,7 +14,9 @@ const X = -68.5, Z = -6.6, RX = 12, RZ = 6.3;
 /** The end of the pier on its south side, which the music has been set up on. */
 const BAND: P3 = [-72, 10.55, 1.4];
 const inRink = (x: number, z: number, more = 0) => { const u = (x - X) / (RX + more), v = (z - Z) / (RZ + more); return u * u * u * u + v * v * v * v < 1; };
-const BISON: P3 = [-88, I, -30], POOL = [-112, 4] as const, COCOA: P3 = [-50.5, I, -5];
+/** Holes in it: where somebody means to go in, and one under every place on the piers to fish from (parklife/stands.ts). */
+const POOL = [-112, 4] as const, HOLES: readonly Rect[] = [[-114, 2, -110, 6], [-77, -1, -74, 2], [-141, -2, -139, 0], [-66, -23, -64, -21], [-84, -36, -81, -33], [-99, -25, -97, -23], [-43, -5, -40, -2]];
+const BISON: P3 = [-88, I, -30], COCOA: P3 = [-50.5, I, -5];
 
 /** Rough numbers from 0 to 1 that change slowly from one place to the next, for where the wind has left the snow. */
 const lumps = (x: number, z: number) => 0.5 + 0.25 * Math.sin(x * 0.21 + Math.sin(z * 0.13) * 2.1) + 0.25 * Math.sin(z * 0.27 + Math.sin(x * 0.11 + 1) * 2.4);
@@ -23,15 +25,14 @@ function ice(k: Kit, ground: Ground) {
   // In squares 2 m wide, each clear, dusted or drifted over, and joined up into as few boxes as will do. It goes right down to the bed, as nobody wants to find out what is under it.
   const of = (x: number, z: number) => {
     if (inRink(x, z)) return inRink(x, z, -2) ? SWEPT : CLEAR;
-    if (Math.abs(x - POOL[0]) < 2 && Math.abs(z - POOL[1]) < 2) return null;
-    // A way swept from the cocoa to the rink.
+        // A way swept from the cocoa to the rink.
     if (Math.abs(z + 6) < 1.1 && x > -58 && x < -53) return CLEAR;
     const n = lumps(x, z); return n > 0.76 ? SNOW : n > 0.6 ? DRIFT : n > 0.36 ? PALE : CLEAR;
   };
   for (const [x0, z0, x1, z1] of LAKE) {
     const s = 1, w = x1 - x0, d = z1 - z0, cells: (string | null)[] = [], panel = { x0, y0: 7.9, z0, x1, y1: I, z1 };
     // Colours go by squares of 2 m, but its edge follows the shore a metre at a time.
-    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const x = x0 + i + 0.5, z = z0 + j + 0.5; cells.push(ground(x, z) >= I ? null : of(inRink(x, z, 1) ? x : Math.floor(x / 2) * 2 + 1, inRink(x, z, 1) ? z : Math.floor(z / 2) * 2 + 1)); }
+    for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { const x = x0 + i + 0.5, z = z0 + j + 0.5; cells.push(ground(x, z) >= I || HOLES.some(h => x > h[0] && x < h[2] && z > h[1] && z < h[3]) ? null : of(inRink(x, z, 1) ? x : Math.floor(x / 2) * 2 + 1, inRink(x, z, 1) ? z : Math.floor(z / 2) * 2 + 1)); }
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {
       const c = cells[j * w + i]; if (!c) continue;
       let a = 1, b = 1; while (i + a < w && cells[j * w + i + a] === c) a++;
@@ -45,10 +46,12 @@ function ice(k: Kit, ground: Ground) {
 function scratch(k: Kit, pts: readonly (readonly [number, number])[], c = '#ffffff', t = 0.07) {
   for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = Math.hypot(bx - ax, bz - az); k.deco(l + t, 0.014, t, c, (ax + bx) / 2, I, (az + bz) / 2, { ry: Math.atan2(az - bz, bx - ax) }); k.boxes[k.boxes.length - 1].top = c; }
 }
-/** Something white that isn't to have more snow on it. */
-const heap = (k: Kit, x: number, z: number, w: number, d: number, h: number, ry = 0) => {
-  const n = k.boxes.length; k.box(w, h * 0.62, d, DRIFT, x, I, z, { ry, off: true }); k.box(w * 0.72, h, d * 0.7, SNOW, x, I, z, { ry, off: true }); k.deco(w * 0.3, h * 0.4, d * 0.4, DRIFT, x + w * 0.4, I, z + d * 0.36, { ry: ry + 0.6 }); for (const b of k.boxes.slice(n)) b.top = SNOW;
-};
+/** Swept or blown snow, `long` metres of it: from west to east, from north to south, or slantwise up (1) or down (-1) as it goes east. It isn't to have more snow on it. */
+function heap(k: Kit, x: number, z: number, long: number, d: number, h: number, way: 'x' | 'z' | 1 | -1) {
+  const n = k.boxes.length, one = (x: number, z: number, w: number, d: number, h: number) => { k.off(w, h * 0.62, d, DRIFT, x, I, z); k.off(w * 0.78, h, d * 0.74, SNOW, x, I, z); };
+  if (way === 'x') one(x, z, long, d, h); else if (way === 'z') one(x, z, d, long, h); else for (let i = 0; i < 3; i++) { const u = (i - 1) * long * 0.27; one(x + u, z - way * u, long * 0.42, d, h - (i === 1 ? 0 : 0.14)); }
+  const s = way === 'z' ? [d * 0.55, long * 0.3] : [long * 0.4, d * 0.6]; k.deco(0.8, h * 0.4, 0.6, DRIFT, x + s[0], I, z + s[1], { ry: 0.6 }); for (const b of k.boxes.slice(n)) b.top = SNOW;
+}
 /** One of the huts for fishing out of, which has been dragged out here and faces its hole. */
 function hut(k: Kit, x: number, z: number, turn: number, c: string, band: string, stove: boolean) {
   k.placed(x, I, z, turn, () => {
@@ -73,7 +76,7 @@ function bison(k: Kit) {
     for (const s of both) { k.deco(0.34, 0.3, 0.6, C, 2.5, 2.45, s * 0.88); k.deco(0.28, 0.62, 0.26, C, 2.5, 2.5, s * 1.12); k.deco(0.2, 0.3, 0.2, WHITE, 2.55, 3.05, s * 1.04); k.deco(0.06, 0.2, 0.2, '#4c8bab', 3.09, 2.28, s * 0.45); k.deco(0.4, 0.14, 0.4, B, 2.25, 2.2, s * 0.8, { rx: s * 0.4 }); }
     k.deco(0.16, 1.1, 0.16, B, -2.56, 1.9, 0.5, { rz: -0.22 }); k.deco(0.28, 0.35, 0.28, C, -2.75, 1.6, 0.5);
     // Not a finished one.
-    k.box(1.5, 0.75, 1.1, A, -3.6, 0, 1.4, { ry: 0.3 }); k.deco(0.6, 0.35, 0.5, C, -3.2, 0, 2.3, { ry: 1 }); for (let i = 0; i < 9; i++) k.deco(0.16 + (i % 3) * 0.1, 0.12, 0.2, i % 2 ? A : C, -2.6 + i * 0.62, 0, 2.05 + (i * 7 % 4) * 0.24, { ry: i });
+    k.box(1.5, 0.75, 1.1, A, -3.6, 0, 1.4); k.deco(0.6, 0.35, 0.5, C, -3.2, 0, 2.3, { ry: 1 }); for (let i = 0; i < 9; i++) k.deco(0.16 + (i % 3) * 0.1, 0.12, 0.2, i % 2 ? A : C, -2.6 + i * 0.62, 0, 2.05 + (i * 7 % 4) * 0.24, { ry: i });
     k.deco(0.1, 0.1, 0.9, PLANK, -3.7, 0.76, 1.3, { ry: 0.5 }); k.deco(0.3, 0.26, 0.26, '#6d7480', -3.9, 0.72, 0.95, { ry: 0.5 }); k.deco(0.7, 0.05, 0.12, '#8b909c', -3.2, 0.76, 1.6, { ry: -0.4 });
   });
   for (const b of k.boxes.slice(n)) if (b.c === A || b.c === B || b.c === C) b.top = '#eef8fc';
@@ -96,8 +99,11 @@ function cocoa(k: Kit) {
 /** Where a square has been sawn out for whoever can't be told. */
 function pool(k: Kit) {
   const [x, z] = POOL, n = k.boxes.length;
-  k.span(x - 2, 7.9, z - 2, x + 2, I - 0.55, z + 2, '#2f7ea4'); k.boxes[k.boxes.length - 1].top = '#3f9cc4';
-  for (const s of both) { k.deco(4.3, 0.1, 0.4, SNOW, x, I, z + s * 2.1); k.deco(0.4, 0.1, 4.3, SNOW, x + s * 2.1, I, z); } for (const b of k.boxes.slice(n + 1)) b.top = SNOW;
+  for (const s of both) { k.deco(4.3, 0.1, 0.4, SNOW, x, I, z + s * 2.1); k.deco(0.4, 0.1, 4.3, SNOW, x + s * 2.1, I, z); }
+  // The smaller holes each have a flag by them, and what came out of them.
+  for (const [x0, z0, x1, z1] of HOLES.slice(1)) { for (const s of both) { k.deco(x1 - x0 + 0.2, 0.08, 0.24, SNOW, (x0 + x1) / 2, I, s > 0 ? z1 + 0.05 : z0 - 0.05); k.deco(0.24, 0.08, z1 - z0 + 0.2, SNOW, s > 0 ? x1 + 0.05 : x0 - 0.05, I, (z0 + z1) / 2); } }
+  for (const b of k.boxes.slice(n)) b.top = SNOW;
+  for (const [x0, , , z1] of HOLES.slice(1)) { k.deco(0.07, 1.5, 0.07, TIMBER, x0 - 0.35, I, z1 + 0.35); k.deco(0.6, 0.36, 0.04, RED, x0 - 0.02, I + 1.1, z1 + 0.35, { breeze: 0.5 }); k.deco(0.55, 0.45, 0.55, '#cfe9f5', x0 - 0.5, I, z1 + 1, { ry: 0.5 }); }
   for (const s of both) { k.deco(0.07, 1.4, 0.07, WHITE, x + 1.95, I - 0.55, z + s * 0.3); k.deco(0.45, 0.07, 0.07, WHITE, x + 2.12, I + 0.8, z + s * 0.3); k.deco(0.07, 0.8, 0.07, WHITE, x + 2.32, I, z + s * 0.3); } for (const d of [-0.4, -0.1]) k.deco(0.07, 0.06, 0.6, WHITE, x + 1.95, I + d, z);
   // A deckchair, a parasol, slippers, and the sign.
   k.placed(x + 4, I, z + 2.6, 3, () => { for (const s of both) { rod(k, [s * 0.4, 0, 0.7], [s * 0.4, 1.15, -0.6], 0.07, PLANK); rod(k, [s * 0.4, 0, -0.6], [s * 0.4, 0.6, 0.6], 0.07, PLANK); } for (let i = 0; i < 5; i++) k.deco(0.15, 0.05, 1.5, i % 2 ? WHITE : RED, -0.3 + i * 0.15, 0.55, 0, { rx: 0.72 }); });
@@ -109,7 +115,7 @@ function rink(k: Kit) {
   for (let i = 0; i < 16; i++) {
     const a = (i + 0.5) * Math.PI / 8, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(c * c * c * c + s * s * s * s, 0.25), x = X + c * q * (RX + 1.3), z = Z + s * q * (RZ + 1.3);
     if (i === 5 || i === 4 || i === 7 || i === 15 || i === 0 || i === 11 || i === 12) continue;
-    heap(k, x, z, 2.7 + (i % 3) * 0.5, 1.25, 0.95 + (i % 4) * 0.16, Math.abs(s * q) > 0.97 ? 0 : Math.abs(c * q) > 0.97 ? Math.PI / 2 : (c * s > 0 ? 1 : -1) * 0.7);
+    heap(k, x, z, 2.7 + (i % 3) * 0.5, 1.25, 0.95 + (i % 4) * 0.16, Math.abs(s * q) > 0.97 ? 'x' : Math.abs(c * q) > 0.97 ? 'z' : c * s > 0 ? 1 : -1);
   }
   // Lights on poles all round, and across.
   const at = Array.from({ length: 8 }, (_, i): P3 => { const a = i * Math.PI / 4 + 0.3, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(c * c * c * c + s * s * s * s, 0.25); return [X + c * q * (RX + 2.4), I + 4.1, Z + s * q * (RZ + 2.4)]; });
@@ -142,7 +148,7 @@ function build(k: Kit, ground: Ground) {
     scratch(k, pts, '#f6fcff', 0.13);
   }
   // Drifts to get behind on the way across.
-  for (const [x, z, w, a] of [[-97, -34, 4.4, 0.4], [-124, -44, 4, 1.9], [-141, -24, 4.6, 0.9], [-116, 15.5, 3.6, 0.1], [-151, -12, 4.2, 1.4], [-76, -27, 4.2, 2.6], [-48.5, 6.5, 3.4, 0.7], [-128, 1, 4, 2.3], [-96, 9, 3.8, 0.2], [-122, -12, 3.6, 1.2]]) heap(k, x, z, w, 1.7, 1.15, a);
+  for (const [x, z, w, way] of [[-95, -36, 4.4, 1], [-124, -44, 4, 'z'], [-141, -24, 4.6, -1], [-116, 15.5, 3.6, 'x'], [-151, -12, 4.2, 'z'], [-76, -27, 4.2, 1], [-48.5, 6.5, 3.4, -1], [-128, 1, 4, 1], [-96, 9, 3.8, 'x'], [-122, -12, 3.6, 'z']] as const) heap(k, x, z, w, 1.7, 1.15, way);
   // A step up from the ice to each of the piers.
   for (const [x, z, w, d] of [[-57.9, -17, 1.2, 2.4], [-85.4, -8, 2.4, 1.4], [-74, 5, 1.4, 2.4], [-83.9, -44, 1.4, 2.4]]) { k.box(w, 0.6, d, SNOW, x, I, z); k.boxes[k.boxes.length - 1].top = SNOW; }
 }
@@ -160,6 +166,7 @@ export const frozen: State = {
   id: 'frozen', says: 'Mirror Lake has frozen over. We tested it with a bison.', on: d => (d.season === 'winter' ? 3 : 0),
   at: [-100, I, -15], r: 82, build, floors: LAKE.map(([x0, z0, x1, z1]) => ({ x0, y0: 7.9, z0, x1, y1: I, z1, slick: 0.16 })),
   dries: q => q.y > 9 && q.y < 9.8 && !q.flow && LAKE.some(([x0, z0, x1, z1]) => q.x0 === x0 && q.z0 === z0 && q.x1 === x1 && q.z1 === z1),
+  wets: HOLES.map(([x0, z0, x1, z1]) => ({ x0, z0, x1, z1, y: I - 0.05 })),
   finds: [[-118, I + 0.14, -31, ['hook', 'smoke', 'pad']], [-132, I + 0.14, -14, ['fins', 'tent', 'grenades']], [BISON[0], I + 4.4, BISON[2] + 1.5, ['sniper', 'boots', 'wings'], 'up'], [COCOA[0], I + 0.32, COCOA[2], ['smock', 'bubbles', 'jets']]],
   answers: [{ at: [BAND[0], BAND[1] + 1.5, BAND[2]], r: 1.2, sound: scrape, lasts: 2.4 }],
   hums: [{ at: [BAND[0], BAND[1] + 1.6, BAND[2]], every: [6.6, 6.6], far: 52, loud: 0.8, sound: waltz }],
@@ -173,7 +180,7 @@ export const frozen: State = {
     // One in the middle that can really do it, till the music stops.
     r.push().move(X - 1.8, I + 0.08, Z).ry(hush ? 1 : t * 7); penguin(r, hush ? 1 : 0, hush ? 1.2 : 1.9, 0, GOLD, near); r.pop();
     // Whoever is in the pool comes up to see, and goes down again.
-    const up = Math.max(0, Math.min(1, Math.sin(t * 0.7) * 3 + 1)); r.push().move(POOL[0] - 0.4, I - 0.55 - 1.05 * (1 - up), POOL[1]).ry(Math.sin(t * 0.45) * 1.2).up(0.62, 0.8, 0.62, '#8b909c', 0, 0, 0).up(0.5, 0.42, 0.5, '#9aa0ac', 0, 0.75, -0.06).up(0.34, 0.2, 0.24, '#c9ced6', 0, 0.78, -0.34).up(0.12, 0.09, 0.06, INK, 0, 0.92, -0.47).up(0.68, 0.12, 0.6, PINK, 0, 1.1, -0.04).up(0.1, 0.1, 0.05, INK, -0.14, 1.0, -0.32).up(0.1, 0.1, 0.05, INK, 0.14, 1.0, -0.32).pop();
+    const up = Math.max(0, Math.min(1, Math.sin(t * 0.7) * 3 + 1)); r.push().move(POOL[0] - 0.4, I - 0.5 - 1.05 * (1 - up), POOL[1]).ry(Math.sin(t * 0.45) * 1.2).up(0.62, 0.8, 0.62, '#8b909c', 0, 0, 0).up(0.5, 0.42, 0.5, '#9aa0ac', 0, 0.75, -0.06).up(0.34, 0.2, 0.24, '#c9ced6', 0, 0.78, -0.34).up(0.12, 0.09, 0.06, INK, 0, 0.92, -0.47).up(0.68, 0.12, 0.6, PINK, 0, 1.1, -0.04).up(0.1, 0.1, 0.05, INK, -0.14, 1.0, -0.32).up(0.1, 0.1, 0.05, INK, 0.14, 1.0, -0.32).pop();
     // The record goes round.
     r.push().move(BAND[0], BAND[1] + 1.2, BAND[2]).ry(hush ? 0 : t * 5).box(0.5, 0.02, 0.06, '#5a5f70', 0, 0.02, 0).pop();
   },

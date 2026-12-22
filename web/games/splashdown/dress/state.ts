@@ -24,6 +24,7 @@ export type State = {
   /** What of the island's own is not as it was: another look for a box, or null for one that isn't there. Only for decoration, as walls stay where they are, and asked only of what is within `r`. The same box is given back as itself if nothing is different about it. */
   alters?(b: Box): Box | null;
   /** Water that isn't there, by what is. */ dries?(q: World['water'][number]): boolean;
+  /** Water that is, besides. */ wets?: World['water'];
   /** Floors laid over ground there was a way across already, which then goes over them. `slick` is how much of the usual grip they give. */ floors?: readonly (Bounds & { slick?: number })[];
   /** Feet, and what may lie there, each as likely. `up` is for what robots leave alone, as they don't climb on any of this. */
   finds: readonly (readonly [x: number, y: number, z: number, kinds: readonly Kind[], up?: 'up'])[];

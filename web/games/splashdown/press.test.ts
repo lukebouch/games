@@ -33,7 +33,7 @@ type Inside = { lay(kind: Kind, at: K.Vec): void; parts: Part[]; world: World; t
 /** Everywhere there is something to press G for: what is there now, and the spots where things lie. */
 const placesIn = (m: Splashdown): (() => Spot[])[] => {
   const of = (is: string) => m.parts.find(q => q.is === is) as any, craft = m.view().fleet;
-  return [() => of('balloon').balloons.map((c: { at: Spot }) => c.at), () => of('folk').folk.map((f: { at: Spot }) => f.at), () => of('steed').all.map((s: { at: Spot }) => s.at), () => of('plant').plants.filter((g: { ripe: boolean }) => g.ripe),
+  return [() => of('balloon').balloons.map((c: { at: Spot }) => c.at), () => of('folk').folk.map((f: { at: Spot }) => f.at), () => of('steed').all.map((s: { at: Spot }) => s.at), () => of('plant').plants.filter((g: { ripe: boolean }) => g.ripe), () => of('pal').all.map((o: { pal: Spot }) => o.pal),
     () => ((m as unknown as Inside).world.marks ?? []).filter(q => q.kind === 'craft' && craft.length || q.kind === 'chest'), () => LOOT.map(([x, y, z]) => ({ x, y, z }))];
 };
 
@@ -68,12 +68,12 @@ for (const seed of [2, 5, 8]) test(`a press of G does what it was said to, and f
     if (b.tide || b.gale || b.slip) continue;
     const [line, use] = told(), there = [...in_.parts.flatMap(q => { const at = q.reach?.(p); return at ? [{ is: q.is ?? USE_ELSE, d: plainly(p, at) }] : []; }), ...in_.swaps(p).slice(0, 1).map(f => ({ is: USE_FIND, d: plainly(p, { x: f.p[0], z: f.p[2] }) }))].sort((q, o) => q.d - o.d);
     if (there.length > 1 && there[1].d - there[0].d < 0.05) continue;
-    did = null; const at = `${line} at ${x.toFixed(1)}, ${z.toFixed(1)}, with ${there.map(q => `${q.is} ${q.d.toFixed(2)}`).join(', ')}`;
+    const patted = ((m.viewFor(1) as Own).pal ?? 0) < 0; did = null; const at = `${line} at ${x.toFixed(1)}, ${z.toFixed(1)}, with ${there.map(q => `${q.is} ${q.d.toFixed(2)}`).join(', ')}`;
     step(K.DROP); step();
     assert.equal(use, there[0]?.is, `the plainest is what they are told of: ${at}`);
     if (use) assert.equal(did, use, `and what they get: ${at}`);
-    // A chest has nothing to say. It opens as they walk up to it.
-    if (use && use !== 'chest') assert.ok(line, `something is said: ${at}`);
+    // A chest has nothing to say. It opens as they walk up to it. Nor is it said of their own animal, but once they have looked at it for a moment.
+    if (use && use !== 'chest' && !patted) assert.ok(line, `something is said: ${at}`);
     if (did === USE_FIND) assert.ok(line!.endsWith(NAMES[got]), `they get the one it named, and not the ${NAMES[got]}: ${at}`); else assert.ok(!line?.includes(' to swap your ') || use === 'folk', `nothing is said of swapping: ${at}`);
     if (use) tried.set(use, (tried.get(use) ?? 0) + 1); if (there.length > 1) mixed++;
     for (let k = 0; k < 3 && (b.drive || b.seat || b.mount || b.rail); k++) { step(K.DROP); step(); }

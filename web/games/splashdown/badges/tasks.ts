@@ -55,10 +55,11 @@ export const TASKS: readonly Sort[] = [
   { patch: 'note', need: 2, unit: '', say: () => 'Play a tune on two instruments', deed: 'tune' },
   { patch: 'spade', need: 1, say: () => 'Find a sketch, and dig at its cross', deed: 'dig' },
   { patch: 'train', need: 30, unit: 's', say: () => 'Take the train', now: (n, b) => (b.train?.on ? n + EVERY : n) },
+  { patch: 'bone', need: 1, say: () => 'Make friends with a stray animal', deed: 'pal' },
 ];
 export const WALK = 1, LAND = 10;
 /** The sorts a set is dealt from: one from each list, so that nobody has only splatting to do, or only walking. */
-const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17, 19, 20, 21, 24], [2, 3, 4, LAND, 11, 12, 13, 14, 15, 18, 22, 23, 25, 26], [6, 7, 8, 9, 16]];
+const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17, 19, 20, 21, 24, 27], [2, 3, 4, LAND, 11, 12, 13, 14, 15, 18, 22, 23, 25, 26], [6, 7, 8, 9, 16]];
 /** How far apart two places to see are, at the most, in metres. */
 const APART = 240;
 

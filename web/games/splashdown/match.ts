@@ -55,6 +55,7 @@ import { twist } from './twists/server.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 import { forage } from './forage/server.ts';
 import { hunt, scoutHunt } from './hunt/server.ts';
+import { pals } from './pals/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
 import { gulls } from './gull/server.ts';
@@ -149,7 +150,10 @@ export class Splashdown extends PaintballMatch {
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
     const up = balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 })), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground);
     const kept = [...about, ...statesOf(states).flatMap(s => s.finds.map(([x, , z]) => ({ x, z, room: 0 }))), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : [])), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 })), ...up.balloons.map(({ at: { x, z } }) => ({ x, z, room: 4 }))];
-    this.parts = [up, ...parts, hunt(host, isIsland(field) ? field : null, kept, locals)];
+    const dug = hunt(host, isIsland(field) ? field : null, kept, locals);
+    this.parts = [up, ...parts, dug];
+    // The small animals that take to people find room among everything else, and are the last that G is for.
+    this.parts = [...this.parts, pals(host, [...kept, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2.5 })), ...dug.caches.map(({ view: { cross: { x, z } } }) => ({ x, z, room: 1.5 })), ...dug.clues.map(({ x, z }) => ({ x, z, room: 1 }))], wild.herds)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

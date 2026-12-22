@@ -54,10 +54,14 @@ function upon(r: Rig, f: Frame) {
   return r;
 }
 
+/** Its cars as they were last drawn, front to back, for whatever else is in one. */
+export const drawnTrain: { cars: readonly Frame[] } = { cars: [] };
+
 export const showRailway: Show = stage => {
   const { field, me, myId, world, tell, sound, burst, news } = stage;
   let v: View | null = null, plan: Plan | null = null, all: Rails | null = null, key = '', cars: Cars | null = null, live: Boxes | null = null, air: Boxes | null = null, damp: Boxes | null = null, w: World | null = null;
   const hist: View[] = [], frames = CARS.map(newFrame), was = CARS.map(() => 0), smoke = new Smoke(), now = newNow(), before = newNow(), riders = new Map<number, Rider>(), marks: Mark[] = [], later: { at: number; f(): void }[] = [];
+  drawnTrain.cars = frames;
   /** The match's tick as the train is drawn, and seconds that only go on. */
   let clock = -1, time = 0;
   /** Metres it has gone, to turn its wheels by, how hard it is working, and which stroke of it was last heard and seen. */

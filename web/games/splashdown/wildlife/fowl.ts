@@ -4,7 +4,7 @@ import { GLINT, INK, SIDES, blocks, clamp01, coat, mix, nowAndThen, shanks, wing
 import { LEADER, YOUNG } from './kinds.ts';
 
 /** What tells one bird from another. */
-type Bird = {
+export type Bird = {
   /** How high its hips are, how far apart its feet, how thick its shanks, how big its feet and what colour they are. */ hip: number; out: number; shank: number; foot: number; leg: string;
   /** Its body from over the hips, and the size a ball knows it by. */ skin: readonly Block[]; trim?: readonly Block[]; size: readonly [number, number, number];
   wing: Wing;
@@ -13,7 +13,7 @@ type Bird = {
   /** How far its body tips up from level, standing. */ tilt?: number;
   /** Swims with its feet out of sight. */ swims?: true;
 };
-function bird(r: Rig, p: Pose, b: Bird) {
+export function bird(r: Rig, p: Pose, b: Bird) {
   const swims = !!b.swims && p.wet > 0.12 && p.spread < 0.5, waddle = p.go * Math.sin(p.s / b.hip * 1.6), air = p.spread, peck = p.down * (0.75 + 0.25 * Math.sin(p.t * 7 + p.n)), y = swims ? 0.02 : b.hip * (1 - p.lie * 0.75) - air * b.hip * 0.3;
   if (!swims) shanks(r, p, b.hip, b.out, b.shank, b.leg, b.foot, y);
   // Now and then a duck has its tail in the air and its head under water.
@@ -31,7 +31,7 @@ function bird(r: Rig, p: Pose, b: Bird) {
   r.pop().pop();
 }
 /** Eyes on the sides of its head. */
-const eye = (r: Rig, p: Pose, w: number, y: number, z: number, k: number, rim?: string) => { if (p.far > 1) return; const shut = nowAndThen(p, 3.7, 0.12) > 0; for (const s of SIDES) { if (rim && !p.far) r.box(0.014, k * 1.9, k * 1.9, rim, s * w / 2, y, z); r.box(0.028, shut ? k * 0.2 : k, k, INK, s * w / 2, y, z); if (!p.far && !shut) r.box(0.032, k * 0.35, k * 0.35, GLINT, s * w / 2, y + k * 0.22, z - k * 0.2); } };
+export const eye = (r: Rig, p: Pose, w: number, y: number, z: number, k: number, rim?: string) => { if (p.far > 1) return; const shut = nowAndThen(p, 3.7, 0.12) > 0; for (const s of SIDES) { if (rim && !p.far) r.box(0.014, k * 1.9, k * 1.9, rim, s * w / 2, y, z); r.box(0.028, shut ? k * 0.2 : k, k, INK, s * w / 2, y, z); if (!p.far && !shut) r.box(0.032, k * 0.35, k * 0.35, GLINT, s * w / 2, y + k * 0.22, z - k * 0.2); } };
 
 // ---- Hens, a cock and chicks
 const henOf = (c: string, dark: string, tail: string, cock = false): Bird => ({
@@ -48,7 +48,7 @@ const henOf = (c: string, dark: string, tail: string, cock = false): Bird => ({
 });
 const HENS = [henOf('#fff8ea', '#e6d6b8', '#f3e6cc'), henOf('#c8733c', '#9c5228', '#7e4122'), henOf('#5c4a52', '#43353d', '#f3e6cc')], COCK = henOf('#b8482a', '#8b2f22', '#1f7a5c', true);
 /** Yellow, and all fluff: what chicks, ducklings and the like are. */
-const chickOf = (c: string, bill: string, swims?: true): Bird => ({
+export const chickOf = (c: string, bill: string, swims?: true): Bird => ({
   hip: 0.12, out: 0.06, shank: 0.03, foot: 0.09, leg: bill, size: [0.5, 0.35, 0.6], ...(swims ? { swims } : {}),
   skin: [[0.24, 0.21, 0.25, c, 0, 0.1, 0]], wing: { at: [0.12, 0.13, -0.02], inner: 0.08, outer: 0.05, broad: 0.12, tip: 0.1, c: ['#f2bd2e', '#f2bd2e'], beat: 9, glide: 0 },
   neck: { y: 0.2, z: -0.07, long: 0.05, w: 0.14, up: 1.2, fly: 0.9, c }, head(r, p) { r.box(0.21, 0.2, 0.2, c, 0, 0.07, -0.01).box(0.09, 0.05, 0.08, bill, 0, 0.05, -0.14); eye(r, p, 0.21, 0.1, -0.05, 0.045); }, tail(r) { r.box(0.1, 0.08, 0.07, c, 0, 0.15, 0.14); },
@@ -57,7 +57,7 @@ const CHICK = chickOf('#ffd84a', '#f58f2c'), DUCKLING = chickOf('#ffdf5c', '#f28
 export const hen = (r: Rig, p: Pose) => { if (p.look === YOUNG) bird(r.scale(0.9), p, CHICK); else bird(r, p, p.look === LEADER ? COCK : HENS[p.n % 3]); };
 
 // ---- Ducks and geese
-const duckOf = (back: string, side: string, breast: string, head: string, collar: string | null, bill: string): Bird => ({
+export const duckOf = (back: string, side: string, breast: string, head: string, collar: string | null, bill: string): Bird => ({
   hip: 0.13, out: 0.07, shank: 0.035, foot: 0.11, leg: '#f28a2c', size: [0.6, 0.35, 0.45], swims: true,
   skin: [[0.27, 0.18, 0.4, side, 0, 0.1, 0.03], [0.24, 0.17, 0.12, breast, 0, 0.12, -0.2]], trim: [[0.22, 0.06, 0.36, back, 0, 0.2, 0.05, 1]],
   wing: { at: [0.13, 0.17, -0.1], inner: 0.24, outer: 0.24, broad: 0.18, tip: 0.13, c: [back, back], beat: 5, glide: 0, edge: '#3f6fd6' },
@@ -103,7 +103,7 @@ const PELICAN: Bird = {
 export const pelican = (r: Rig, p: Pose) => bird(r, p, PELICAN);
 
 // ---- Macaws
-const macawOf = (back: string, head: string, belly: string, wing: string, tip: string, patch: string): Bird => ({
+export const macawOf = (back: string, head: string, belly: string, wing: string, tip: string, patch: string): Bird => ({
   hip: 0.1, out: 0.05, shank: 0.045, foot: 0.09, leg: '#594349', size: [0.6, 0.4, 0.7], tilt: 0.85,
   skin: [[0.24, 0.24, 0.36, back, 0, 0.08, 0.02]], trim: [[0.2, 0.06, 0.3, belly, 0, -0.05, -0.02, 1]],
   wing: { at: [0.12, 0.15, -0.08], inner: 0.28, outer: 0.3, broad: 0.22, tip: 0.17, c: [wing, tip], beat: 3.6, glide: 0.15, edge: tip },

@@ -13,6 +13,9 @@ export const ISLETS = [
 ];
 
 // ---- What is put on the bed, which is levelled under it: how big it is each way as it stands, and how high its floor is, or else as the bed lies there
+/** How high each kind stands, so that the bed can be let down until it is all under water. The galleon's mast, the rig and the first of the lamps are meant to show. */
+const TALL = { 'coral-garden': s => s.r > 5 ? 5.8 : 3, 'sea-arch': s => s.h + 2, 'giant-clam': () => 1.9, 'sea-vents': () => 7, // With room for its smoke.
+  'whale-fall': s => s.l * 0.245 };
 const sunk = (piece, x, z, turn, set, w, d, y, skirt = 5) => ({ piece, x, z, turn, ...(set ? { set } : {}), w, d, y, skirt });
 const ruins = (x, z, r, seed, y) => sunk('drowned-ruins', x, z, 0, { r, seed }, r * 2, r * 2, y, 6), coral = (x, z, r, look, seed, y) => sunk('coral-garden', x, z, 0, { r, look, seed }, r * 1.5, r * 1.5, y, 4), clam = (x, z, turn, seed) => sunk('giant-clam', x, z, turn, { seed }, 4, 4, undefined, 2);
 const arch = (x, z, turn, w, h, seed) => sunk('sea-arch', x, z, turn, { w, h, seed }, turn % 2 ? 4 : w, turn % 2 ? w : 4, undefined, 3), vents = (x, z, turn, seed) => sunk('sea-vents', x, z, turn, { seed }, 7, 7, undefined, 3), kelp = (x, z, w, d, h, seed) => sunk('kelp-forest', x, z, 0, { w, d, h, seed }, w, d, undefined, 7);
@@ -26,27 +29,27 @@ export const HOLE = { x: 284, z: -231, r: 13, shelf: 31, y: ABYSS };
 const LAMPS = [[-256, 203], [-259, 211], [-263, 218], [-268, 225], [-263, 232]];
 export const SUNK = [
   // ---- The Sunken City, in the middle of the bay, where the pier's cafe looks down on it
-  sunk('drowned-temple', 174, -8, 0, undefined, 26, 34, CITY.y), ruins(156, 27, 12, 3, CITY.y), ruins(191, 27, 11, 8, CITY.y), ruins(158, 54, 11, 21, CITY.y), ruins(191, 54, 11, 34, CITY.y), ruins(148, -4, 9, 47, CITY.y), ruins(174, -46, 9, 55, CITY.y),
-  sunk('fallen-colossus', 174, 73, 0, undefined, 18, 9, CITY.y), vents(140, 40, 1, 2), vents(203, 14, 3, 6),
+  sunk('drowned-temple', 174, -8, 0, undefined, 26, 34, CITY.y), ruins(156, 27, 12, 3, CITY.y), ruins(191, 27, 11, 8, CITY.y), ruins(158, 54, 11, 21, CITY.y), ruins(191, 54, 11, 34, CITY.y), ruins(152, -5, 7, 47, CITY.y), ruins(174, -46, 9, 55, CITY.y),
+  sunk('fallen-colossus', 174, 73, 0, undefined, 18, 9, CITY.y), vents(140, 40, 1, 2), vents(203, 14, 3, 6), coral(183, 40, 4, 'bright', 101), coral(166, 66, 4, 'bright', 102), coral(164, 14, 3, 'pale', 103), coral(181, 64, 3, 'bright', 104),
   // The galleon on a ledge of the slope under the west beach, and coral on the shelf over it
-  sunk('sunken-galleon', 135, 4, 1, undefined, 10, 34, -9.5, 4), coral(118, -20, 9, 'bright', 1), coral(119, 24, 8, 'bright', 14), coral(122, 70, 10, 'bright', 5), clam(127, -34, 1, 3), clam(130, 52, 2, 9),
+  sunk('sunken-galleon', 135, 4, 1, undefined, 12, 35, -9.5, 4), coral(113, -25, 5, 'bright', 1), coral(123, -22, 5, 'pale', 2), coral(116, -12, 4, 'bright', 4), coral(121, 27, 8, 'bright', 14), coral(116, 65, 4, 'pale', 8), coral(125, 68, 7, 'bright', 5), coral(119, 77, 5, 'bright', 9), clam(127, -34, 1, 3), clam(130, 52, 2, 9),
   // The submarine, on the edge of the deep, and what is down there: arches over the way, and warm vents to breathe at
-  sunk('sunken-submarine', 200, -14, 1, undefined, 7, 32, -14, 2),
+  sunk('sunken-submarine', 200, -14, 1, undefined, 12, 33, -14, 2),
   vents(203, -46, 0, 11), vents(211, -25, 0, 12), vents(215, -4, 1, 13), vents(218, 15, 0, 14), vents(229, 33, 0, 15), vents(247, 49, 0, 16), vents(269, 61, 0, 17), vents(291, 70, 0, 18), vents(310, 77, 0, 20), arch(213, -13, 0, 13, 9, 4), arch(236, 40, 1, 14, 9, 7), clam(222, 25, 0, 22), clam(281, 67, 1, 26),
   // Sea mounts with gardens on them, up in the light
-  coral(146, -62, 9, 'bright', 27), coral(147, 82, 8, 'pale', 31), coral(208, 92, 9, 'bright', 33), coral(236, -16, 7, 'pale', 36), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 4.5, 12), clam(160, 100, 0, 41),
+  coral(143, -58, 5, 'bright', 27), coral(149, -65, 5, 'bright', 28), coral(147, 82, 8, 'pale', 31), coral(204, 89, 5, 'bright', 33), coral(212, 94, 5, 'pale', 34), coral(230, 0, 7, 'pale', 36, -9), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 4.5, 12), clam(160, 100, 0, 41),
   // ---- The west cove: the kelp, with an air vent in a glade of it
-  kelp(-236, 114, 34, 26, 10, 3), kelp(-268, 121, 20, 30, 6, 11), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 103, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-198, 146, 7, 'bright', 45), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
+  kelp(-236, 114, 34, 26, 10, 3), kelp(-268, 121, 20, 30, 6, 11), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 93, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-201, 143, 5, 'bright', 45), coral(-193, 149, 4, 'pale', 46), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
   // ---- The northeast corner: the blue hole, a bomber off the guns that were meant for it, and coral round the rim
-  vents(HOLE.x + 5, HOLE.z + 4, 0, 23), vents(HOLE.x - 5.5, HOLE.z - 6, 2, 25), coral(262, -217, 7, 'bright', 51), coral(303, -249, 8, 'bright', 53), coral(300, -211, 7, 'pale', 57), clam(271, -249, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
+  vents(HOLE.x + 5, HOLE.z + 4, 0, 23), vents(HOLE.x - 5.5, HOLE.z - 6, 2, 25), coral(250, -221, 8, 'bright', 51), coral(263, -264, 8, 'bright', 53), coral(300, -201, 7, 'pale', 57), coral(306, -264, 7, 'bright', 59), clam(266, -254, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
   // ---- The southeast corner, under the rig
   { ...sunk('sea-rig', 284, 240, 1, undefined, 26, 30, -15.5, 6), deck: 8.4, to: [232, 199] }, vents(302, 252, 0, 31), vents(264, 226, 0, 32), vents(284, 238, 0, 34), sunk('freight', 276, 256, 0, undefined, 8, 4), sunk('freight', 296, 222, 1, undefined, 4, 8), coral(250, 250, 8, 'deep', 63), clam(268, 262, 1, 64),
   // ---- The southwest corner, a long way from anywhere: the lab, and a street of lamps that leads to it off the end of the bar
   sunk('sea-lab', -287, 241, 0, undefined, 36, 30, -18.5, 6), ...LAMPS.map(([x, z]) => sunk('street-lamp', x, z, 0, undefined, 2, 2, undefined, 1)), sunk('bench', -260.5, 207, 1, undefined, 2, 3, undefined, 1), vents(-258, 236, 0, 37), vents(-291, 263, 1, 38), coral(-251, 262, 8, 'pale', 67), clam(-262, 258, 3, 68),
   // ---- Elsewhere round the coast
-  sunk('whale-fall', 301, 106, 1, { l: 24 }, 8, 26, undefined, 4), coral(284, 122, 7, 'bright', 71), clam(288, 188, 0, 72), arch(298, 196, 0, 14, 8, 73),
-  coral(66, 266, 8, 'bright', 74), kelp(12, 268, 26, 16, 4, 75), clam(38, 270, 1, 76), arch(-58, 264, 0, 14, 7, 77), coral(-128, 268, 9, 'bright', 78), kelp(-172, 268, 30, 16, 4, 79), clam(-196, 270, 2, 80),
-  coral(-14, -254, 9, 'bright', 81), arch(-18, -236, 0, 12, 6, 82), clam(8, -260, 1, 83), coral(140, -222, 8, 'deep', 84), kelp(84, -226, 18, 20, 6, 85), clam(60, -262, 0, 86), arch(-126, -262, 0, 14, 8, 87), coral(-160, -262, 9, 'bright', 88), clam(-302, -204, 1, 89), coral(-300, -170, 8, 'pale', 90), clam(-310, -110, 0, 91), kelp(-306, 52, 18, 26, 8, 92), clam(-306, -36, 1, 93), vents(-190, -272, 0, 94), coral(306, -20, 7, 'bright', 95), clam(308, -140, 1, 96), vents(248, -188, 0, 97),
+  sunk('whale-fall', 298, 88, 0, { l: 24 }, 26, 10, -8.5, 5), coral(289, 107, 5, 'bright', 71), clam(288, 188, 0, 72), arch(299, 207, 0, 14, 8, 73),
+  coral(66, 266, 8, 'bright', 74), kelp(12, 268, 26, 16, 4, 75), clam(38, 270, 1, 76), arch(-58, 264, 0, 14, 6, 77), coral(-128, 268, 9, 'bright', 78), kelp(-172, 268, 30, 16, 4, 79), clam(-196, 270, 2, 80),
+  coral(-14, -254, 9, 'bright', 81), arch(-18, -240, 0, 12, 4, 82), clam(8, -260, 1, 83), coral(140, -222, 8, 'deep', 84), kelp(84, -226, 18, 20, 6, 85), clam(60, -262, 0, 86), arch(-126, -262, 0, 14, 6, 87), coral(-160, -262, 9, 'bright', 88), clam(-302, -204, 1, 89), coral(-306, -172, 5, 'pale', 90), clam(-310, -110, 0, 91), kelp(-306, 52, 18, 26, 8, 92), clam(-306, -36, 1, 93), vents(-190, -272, 0, 94), coral(309, -32, 5, 'bright', 95), coral(313, -1, 5, 'pale', 98), clam(308, -140, 1, 96), vents(248, -188, 0, 97),
 ];
 /** Things nobody would think to find down there, each somewhere of its own. */
 SUNK.push(sunk('feast-table', 251, 14, 1, { l: 3 }, 4, 6, undefined, 3), sunk('lantern', 251, 17, 0, undefined, 2, 2, undefined, 1), sunk('station-wagon', 243, 5, 1, { c: '#e8c25a' }, 5, 4, undefined, 2), sunk('phone-box', 254, 51, 2, undefined, 3, 3, undefined, 2), sunk('piano', HOLE.x + 2, HOLE.z + 11.3, 2, undefined, 1, 1, -11, 0), sunk('street-lamp', HOLE.x + 4.5, HOLE.z + 10.6, 0, undefined, 1, 1, -11, 0));
@@ -72,7 +75,12 @@ export function seaBed(inland, rocky, cellOf) {
     const bx = Math.floor(x / 2), bz = Math.floor(z / 2), crag = fbm(bx * 2, bz * 2, 15, 309, 2) - 0.5; if (crag > 0 && deep > 3.5) deep = Math.max(3, deep - Math.min(5, 1 + crag * 16 + 1.5 * hash(bx, bz, 311)));
     return SEA - wade - Math.max(0, deep);
   };
-  const flats = SUNK.map(s => { let y = s.y; if (y === undefined) { const all = []; for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) all.push(shaped(s.x + i * s.w / 4, s.z + k * s.d / 4)); all.sort((a, b) => a - b); y = Math.round(all[12] * 2) / 2; } return { ...s, y }; });
+  const flats = SUNK.map(s => {
+    let y = s.y; if (y === undefined) { const all = []; for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) all.push(lies(s.x + i * s.w / 4, s.z + k * s.d / 4)); all.sort((a, b) => a - b); y = Math.round(all[12] * 2) / 2; }
+    const tall = TALL[s.piece]?.(s.set); if (tall) y = Math.min(y, Math.floor((SEA - 0.8 - tall) * 2) / 2);
+    // Kelp grows to just under the top of the water, however deep it stands.
+    return { ...s, y, ...(s.piece === 'kelp-forest' ? { set: { ...s.set, h: clamp(Math.floor((SEA - 0.4 - y) * 2) / 2, 2, 14) } } : {}) };
+  });
   function shaped(x, z) {
     let y = wild(x, z); const bx = Math.floor(x / 2) * 2 + 1, bz = Math.floor(z / 2) * 2 + 1;
     { const q = Math.hypot((x - CITY.x) / CITY.a, (z - CITY.z) / CITY.b) + 0.08 * fbm(x, z, 14, 313); if (q < 1.2) y = lerp(CITY.y, y, smooth(0.8, 1.2, q)); }
@@ -83,13 +91,13 @@ export function seaBed(inland, rocky, cellOf) {
       const rim = Math.hypot(bx - HOLE.x, bz - HOLE.z) + 0.9 * hash(bx, bz, 327); if (rim < HOLE.r) y = rim > HOLE.r - 3.4 && a > 0.6 && a < 2.4 ? -11 : HOLE.y; }
     return y;
   }
+  /** The same, but whatever is out there, nobody wades off the end of a beach. */
+  function lies(x, z) { const c = cellOf(x, z); return rocky[c] < 0.45 ? Math.max(shaped(x, z), SEA - 1.4 - Math.max(0, -inland[c] - 9) * 0.36) : shaped(x, z); }
   /** How high it is there. */
   const at = (x, z) => {
-    let y = shaped(x, z); const c = cellOf(x, z), d = -inland[c];
+    let y = lies(x, z); const c = cellOf(x, z), d = -inland[c];
     for (const s of flats) { const q = Math.hypot(Math.max(0, Math.abs(x - s.x) - s.w / 2 - 0.5), Math.max(0, Math.abs(z - s.z) - s.d / 2 - 0.5)); if (q < s.skirt) y = lerp(s.y, y, smooth(0, s.skirt, q)); }
     for (const [a, b, p, q, to] of DREDGED) if (Math.abs(x - a) < p && Math.abs(z - b) < q) y = Math.min(y, to);
-    // Whatever is out there, nobody wades off the end of a beach.
-    if (rocky[c] < 0.45) y = Math.max(y, SEA - 1.4 - Math.max(0, d - 9) * 0.36);
     y = Math.min(y, SEA - 0.4);
     // Wet sand, then half a metre at a time, so that anyone can walk in and out again.
     return rocky[c] < 0.6 && d < 5.4 ? Math.max(y, d < 1.5 ? -0.5 : d < 3.4 ? -1 : -3) : y;

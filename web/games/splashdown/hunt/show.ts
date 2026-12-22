@@ -40,7 +40,7 @@ const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap 
 
 /** A clue as this browser draws it: where it has got to, how fast it goes, and what light falls on it. */
 type Clue = { id: number; how: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; yaw: number; go: number; s: number; way: number; light: Float32Array; afloat: boolean; due: number; seen: number };
-type Hole = { id: number; x: number; y: number; z: number; dug: number; at: number; what: number; yaw: number; light: Float32Array; soil: M.Soil; piece: number; n: number };
+type Hole = { id: number; x: number; y: number; z: number; dug: number; at: number; what: number; yaw: number; light: Float32Array; soil: M.Soil; piece: number; n: number; /** When each spadeful came out. */ flew: number[] };
 /** Something on its way out of a hole. */
 type Out = { from: number; kind: number; n: number; x: number; y: number; z: number; down: boolean };
 /** Which way they face, and how far they have stepped back from it and to where, 0 to 1 and in metres. */
@@ -62,7 +62,7 @@ export const showHunt: Show = s => {
     const c = field.cam.position, d = away(x, y, z);
     if (d < EARS) { s.sound(sound, x, y, z, loud); return; }
     const dx = x - c.x, dz = z - c.z, e = field.cam.matrixWorld.elements;
-    if (d < carry) tell(sound, (dx * e[0] + dz * e[2]) / d * 0.7, 0.22 * loud * (carry - d) / (carry - EARS));
+    if (d < carry) tell(sound, (dx * e[0] + dz * e[2]) / d * 0.7, 0.5 * loud * (carry - d) / (carry - EARS));
   }
   /** Loose ground is its own colour all the way down. What it is goes by what grows there, as every season has colours of its own. */
   function soilAt(x: number, z: number): M.Soil {
@@ -96,15 +96,16 @@ export const showHunt: Show = s => {
   function readHoles(l: readonly number[], first: boolean) {
     for (let i = 0; i < l.length; i += HOLE) {
       const [id, x, y, z, dug, at, what] = l.slice(i, i + HOLE); let h = holes.get(id);
-      if (!h) holes.set(id, h = { id, x, y, z, dug: 0, at: 0, what: 0, yaw: 0, light: lightAt(x, y, z), soil: soilAt(x, z), piece: 0, n: 0 });
+      if (!h) holes.set(id, h = { id, x, y, z, dug: 0, at: 0, what: 0, yaw: 0, light: lightAt(x, y, z), soil: soilAt(x, z), piece: 0, n: 0, flew: [] });
       const more = dug > h.dug, up = what && !h.what; h.dug = dug; h.at = at; h.what = what; h.yaw = l[i + 7] / 100;
       if (first) continue;
       if (more) {
-        heard(S.bite(dug), x, y + 0.2, z, 1.1, CARRIES); later(0.5, () => heard(S.heap, x, y + 0.3, z, 0.6)); if (away(x, y, z) < 70) s.burst([x, y + 0.1, z], [0, 1, 0], h.soil[0], 9, 0.7, false);
+        h.flew.push(at);
+        heard(S.bite(dug), x, y + 0.2, z, 0.5, CARRIES); later(0.5, () => heard(S.heap, x, y + 0.3, z, 0.6)); if (away(x, y, z) < 70) s.burst([x, y + 0.1, z], [0, 1, 0], h.soil[0], 9, 0.7, false);
       }
       if (up) {
         const f = FINDS[what - 1], ours = diggers.get(myId);
-        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(0.7, () => say(f.line, true)); later(what - 1 === MOLE ? 0.8 : LOOKS - (still() ? 0.1 : 0.55), () => { if (!ours.done) facing -= (ASIDE - 0.3) * side; }); }
+        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(0.7, () => say(f.line, true)); later(what - 1 === MOLE ? 0.8 : what - 1 === MAIN ? 1.1 : LOOKS - (still() ? 0.1 : 0.55), () => { if (!ours.done) facing -= (ASIDE - 0.3) * side; }); }
         for (const [t, sound, loud = 1] of S.HEARD[f.id]) later(t, () => heard(sound, x, y + 0.6, z, loud, LOUD));
         if (what - 1 === MAIN) { later(0.75, () => s.splash(x, y + 0.1, z, 1.2)); later(RUNS - 0.6, () => heard(S.ends, x, y + 0.4, z, 0.8)); }
         if (away(x, y, z) < 80) later(0.02, () => s.burst([x, y + 0.2, z], [0, 1, 0], h.soil[1], 22, 1, false));
@@ -148,6 +149,7 @@ export const showHunt: Show = s => {
     const t = field.things, r = t.rig, far = d < NEAR ? 0 : d < SOME ? 1 : 2, age = since(h); t.light = glow = h.light;
     r.reset().move(h.x, h.y, h.z).ry(h.yaw); M.hole(r, h.soil, h.dug, M.whichOf(h.x, h.z), far);
     if (!still() && age < 2) M.clods(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil, age - (M.FLUNG - BITE / STROKE) * STROKE * TICK, M.whichOf(h.x, h.z), h.dug, far);
+    if (!still()) for (const at of h.flew) { const t = (tick - at) * TICK; if (t > 0 && t < M.HANGS) M.dust(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil[0], t, M.whichOf(h.x, h.z), at, d); }
     if (!h.what || age < 0) return;
     RISE.real = age; RISE.t = still() ? Math.max(age, 60) : age; RISE.clock = now; RISE.n = M.whichOf(h.x, h.z); RISE.soil = h.soil;
     rising(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.what - 1, RISE); t.light = h.light;
@@ -204,7 +206,7 @@ export const showHunt: Show = s => {
       }
       for (const h of holes.values()) {
         const t = since(h), what = h.what - 1; if (what !== MAIN && what !== WIRELESS || t < 0 || (h.piece -= dt) > 0) continue;
-        if (what === MAIN && t > 0.6 && t < RUNS - 0.8) { h.piece = S.SPOUT / 2; heard(S.spout, h.x, h.y + 1, h.z, 0.75, LOUD); s.splash(h.x + Math.random() - 0.5, h.y + 0.1, h.z + Math.random() - 0.5, 0.35); }
+        if (what === MAIN && t > 0.6 && t < RUNS - 0.8) { h.piece = S.SPOUT / 2; heard(S.spout, h.x, h.y + 1, h.z, 0.42, LOUD); s.splash(h.x + Math.random() - 0.5, h.y + 0.1, h.z + Math.random() - 0.5, 0.35); }
         if (what === WIRELESS && t > 1.1 && t < PLAYS - S.PHRASE) { h.piece = S.PHRASE; heard(S.dance(h.n++), h.x, h.y + 0.5, h.z, 0.8); }
       }
     },
@@ -227,7 +229,7 @@ export const showHunt: Show = s => {
       if (!v) return;
       const t = field.things, clock = still() ? 0 : now;
       for (const c of clues.values()) { const d = away(c.x, c.y, c.z); if (d < FAR && field.inView(c.x, c.y + 0.5, c.z, 1.4)) drawClue(c, d, clock); }
-      for (const h of holes.values()) { const d = away(h.x, h.y, h.z); if (d < DUG && field.inView(h.x, h.y + (h.what - 1 === MAIN ? 3 : 0.6), h.z, h.what - 1 === MAIN ? 6 : 2.6)) drawHole(h, d, clock || (h.what - 1 === MAIN ? 0.37 : 0)); }
+      for (const h of holes.values()) { const d = away(h.x, h.y, h.z); if (d < DUG && field.inView(h.x, h.y + (h.what - 1 === MAIN ? 3 : 1.6), h.z, h.what - 1 === MAIN ? 6 : 4)) drawHole(h, d, clock || (h.what - 1 === MAIN ? 0.37 : 0)); }
       t.light = light;
       for (const o of out) drawOut(o, clock);
       if (patch && ![...holes.values()].some(h => Math.hypot(h.x - patch![0], h.z - patch![2]) < 0.5)) M.patch(t.rig.reset().move(patch[0], patch[1], patch[2]), soil, M.whichOf(patch[0], patch[2]));

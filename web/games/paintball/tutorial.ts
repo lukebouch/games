@@ -4,7 +4,8 @@ import { POSE, cloth, fighter, grenade, hands, sentry, banner, type Hold, type P
 import { Sketch } from '../../kit/three/sketch.ts';
 import { ROLE, drawGun } from './hud.ts';
 import { chance } from './chance.ts';
-import { ramp, type Kit, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
+import { ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
+import { device, forDevice } from '../../kit/input/device.ts';
 import { COLORS, type Settings } from '../../shared/protocol.ts';
 
 const W = 1000, H = 562.5, VIEW: Picture['view'] = [0, 0, W], [RED, BLUE] = G.TEAM_COLORS, WOOD = '#c98d4d', DARK = '#a96f38';
@@ -36,6 +37,22 @@ const cross = (k: Kit, hit = false, gap = 6) => {
 };
 const blot = (s: Sketch, x: number, y: number, z: number, c: string, seed: number, size = 0.09) => { const r = chance(seed); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i, j) + r() * 1.8 - 0.9 < 3.2) s.rig.reset().box(size, size, 0.02, c, x + i * size, y + j * size, z); };
 const ammoBar = (k: Kit, n: number, c: string) => { for (let i = 0; i < 20; i++) { k.box(26 + i * 17, 500, 13, 34, C.navy); k.box(29 + i * 17, 503, 7, 28, i < Math.ceil(n * 20 / G.HOPPER) ? c : '#ffffff88'); } k.box(374, 494, 66, 46, C.navy); k.say(String(n), 407, 518, { size: 3.4, edge: null }); };
+/** What the pictures show being pressed, on each device. */
+const PRESS = {
+  fire: { keys: '', pad: 'RT', touch: 'Fire' }, zoom: { keys: 'F', pad: 'LT', touch: 'Zoom' }, reload: { keys: 'R', pad: 'X', touch: 'Reload' }, crouch: { keys: 'C', pad: 'B', touch: 'Crouch' },
+  grenade: { keys: '2', pad: 'LB', touch: 'Grenade' }, thermal: { keys: '4', pad: 'LB', touch: 'Thermal' }, light: { keys: 'T', pad: 'Up', touch: 'Light' },
+};
+/** One of those, with its key or the mouse at `x`, `y`. The names of buttons are longer, so they go in a row: `nth` is the place in it. */
+const press = (k: Kit, what: keyof typeof PRESS, x: number, y: number, down: boolean, nth = 0) => {
+  const d = device();
+  if (d !== 'keys') k.key(PRESS[what][d], 120 + nth * (d === 'pad' ? 130 : 200), y > 430 ? 490 : 420, down);
+  else if (what === 'fire') k.mouse(x, y, down);
+  else k.key(PRESS[what].keys, x, y, down);
+};
+/** A controller's stick, or a thumb dragging on the screen. */
+const stick = (k: Kit, x: number, y: number, dx: number, dy: number) => { k.disc(x, y, 64, '#20283a99'); k.ring(x, y, 64, '#fff', 5); k.disc(x + dx * 34, y + dy * 34, 28, dx || dy ? C.yellow : '#fff'); };
+/** Walking forward. */
+const ahead = (k: Kit, x: number, y: number, down: boolean) => { if (device() === 'keys') k.key('W', x, y, down); else stick(k, x, y - 20, 0, down ? -1 : 0); };
 const pic = (loop: number, at: number, draw: Picture['draw']): Picture => ({ view: VIEW, loop, still: at, draw });
 const ease = (x: number) => x * x * (3 - 2 * x);
 /** 0 to 1 from `a` to `b`, starting and stopping gently. */
@@ -58,7 +75,7 @@ const kickAt = (t: number, times: number[]) => Math.max(0, ...times.map(a => t >
 /** The scene the first-person pictures share. */
 const yard = (s: Sketch) => { ground(s); fence(s, -13); tree(s, -7, -11, 1.4); tree(s, 8, -11, 1.2); };
 
-/** W, A, S and D, each held while it moves you and not otherwise, then the mouse to look around. */
+/** Walking each way, with what does it held only while it moves you, then looking around. */
 const walk = pic(8.2, 0.9, (k, t) => {
   const W_ = [0.3, 1.4], A_ = [1.8, 2.8], S_ = [3.2, 4.3], D_ = [4.7, 5.7], held = ([a, b]: number[]) => t > a - 0.05 && t < b - 0.1;
   const x = -1.4 * span(t, A_[0], A_[1]) + 1.4 * span(t, D_[0], D_[1]), z = 6 - 2 * span(t, W_[0], W_[1]) + 2 * span(t, S_[0], S_[1]);
@@ -69,6 +86,7 @@ const walk = pic(8.2, 0.9, (k, t) => {
     mine(s, moving ? { bobX: Math.sin(t * 9) * 0.012, bobY: -Math.abs(Math.cos(t * 9)) * 0.012, lagX: side * 0.02 } : { lagX: -Math.cos(look * Math.PI * 2) * 0.03 * (look > 0 && look < 1 ? 1 : 0) });
   });
   cross(k, false, moving ? 16 : 6);
+  if (device() !== 'keys') { stick(k, 130, 440, -side, +held(S_) - +held(W_)); stick(k, 870, 440, -yaw / 0.38, 0); return; }
   k.key('W', 120, 400, held(W_)); k.key('A', 45, 485, held(A_)); k.key('S', 120, 485, held(S_)); k.key('D', 195, 485, held(D_));
   if (t > 5.8) k.mouse(880 - yaw * 220, 430);
 });
@@ -103,12 +121,12 @@ const shoot = pic(2.4, 0.75, (k, t) => {
     for (let i = 0; i < n; i++) { const u = (t - i / 6) / 0.3; if (u > 0 && u < 1 && !(hit && i > 3)) s.rig.reset().move(0.3 * (1 - u), 1.35 + u * 0.1 + Math.sin(u * 3) * 0.1, 5.2 - u * 8.4).ry(i + t * 8).box(0.14, 0.14, 0.14, BLUE); }
     mine(s, { ammo: G.HOPPER - n, kick });
   });
-  cross(k, hit && t < 1.4); ammoBar(k, G.HOPPER - n, BLUE); k.mouse(60, 395, t < 1.5);
+  cross(k, hit && t < 1.4); ammoBar(k, G.HOPPER - n, BLUE); press(k, 'fire', 60, 395, t < 1.5);
 });
 const reload = pic(3.4, 1.9, (k, t) => {
   const u = t < 0.8 ? -1 : t < 2.8 ? (t - 0.8) / 2 : -1, n = t < 0.8 ? 4 - Math.floor(t * 6) : t < 2.8 ? 0 : G.HOPPER;
   field(k, s => { s.eye(0, 1.65, 6, 0, 0, 62); ground(s); fence(s, -13); cover(s, 1, -4, 4, 0.8, BLUE); tree(s, -6, -10, 1.3); mine(s, { ammo: Math.max(0, n), reload: u, kick: t < 0.66 ? 1 - (t * 6) % 1 : 0 }); });
-  cross(k); ammoBar(k, u >= 0 ? Math.floor(u * G.HOPPER) : Math.max(0, n), BLUE); k.key('R', 120, 420, t > 0.7 && t < 1.1);
+  cross(k); ammoBar(k, u >= 0 ? Math.floor(u * G.HOPPER) : Math.max(0, n), BLUE); press(k, 'reload', 120, 420, t > 0.7 && t < 1.1);
 });
 const snipe = pic(4, 2, (k, t) => {
   const up = ramp(t, 1, 1.15) - ramp(t, 3.3, 3.45), n = t < 2.4 ? 5 : 4, hit = t > 2.5;
@@ -123,7 +141,7 @@ const snipe = pic(4, 2, (k, t) => {
     g.fillStyle = '#0b0f18'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(W / 2 + H * 0.46, H / 2); g.arc(W / 2, H / 2, H * 0.46, 0, Math.PI * 2, true); g.fill();
     k.line(W / 2 - H * 0.46, H / 2, W / 2 + H * 0.46, H / 2, '#0b0f18', 3); k.line(W / 2, H * 0.04, W / 2, H * 0.96, '#0b0f18', 3);
   } else cross(k);
-  k.key('F', 120, 500, t > 0.9 && t < 1.2 || t > 3.2 && t < 3.5); k.mouse(190, 450, t > 2.3 && t < 2.55);
+  press(k, 'zoom', 120, 500, t > 0.9 && t < 1.2 || t > 3.2 && t < 3.5); press(k, 'fire', 190, 450, t > 2.3 && t < 2.55, 1);
 });
 const throwing = pic(3.4, 2, (k, t) => {
   const gone = t > 0.9, u = Math.min(1, Math.max(0, t - 0.9) / 1.1), boom = t - 2;
@@ -136,7 +154,7 @@ const throwing = pic(3.4, 2, (k, t) => {
     if (boom > 0 && boom < 0.4) for (let i = 0; i < 16; i++) s.rig.reset().box(0.2, 0.2, 0.2, BLUE, Math.cos(i * 2.4) * boom * 6, 0.6 + (i % 4) * boom * 1.6, -3 + Math.sin(i * 2.4) * boom * 3);
     mine(s, { item, draw });
   });
-  cross(k); k.key('2', 120, 490, t > 0.05 && t < 0.3); k.mouse(190, 450, t > 0.75 && t < 0.95);
+  cross(k); press(k, 'grenade', 120, 490, t > 0.05 && t < 0.3); press(k, 'fire', 190, 450, t > 0.75 && t < 0.95, 1);
 });
 const guard = pic(4, 1.6, (k, t) => {
   const hit = t > 1.7;
@@ -171,7 +189,11 @@ const guns = pic(5, 1.5, (k, t) => {
     s.eye(0, 1.65, 6, 0, 0, 62); yard(s); cover(s, 2.2, -8, 2, 0.8, RED); man(s, 0, 0, -11, 0.2, { c: RED, team: 0, outfit: 0 });
     mine(s, { item: gun, ammo: G.GUNS[gun].hopper, draw: picked ? 1 - span(t, 2.1, 2.6) : 0 });
   });
-  if (open) { for (let i = 0; i < 4; i++) card(k, i, lerp(H + 20, 370, rise), i === gun, i === 1 && t > 1.3); k.mouse(mx, my, t > 1.6 && t < 1.85); }
+  if (open) {
+    for (let i = 0; i < 4; i++) card(k, i, lerp(H + 20, 370, rise), i === gun, i === 1 && t > 1.3);
+    const d = device(), down = t > 1.6 && t < 1.85;
+    if (d === 'keys') k.mouse(mx, my, down); else if (d === 'pad') k.key('LB', 120, 300, down); else if (down) k.ring(mx, my, 34, '#fff', 8);
+  }
   else cross(k);
 });
 const DUCK = [1.05, 1.35, 1.65, 1.95];
@@ -189,7 +211,7 @@ const duck = pic(3.8, 1.5, (k, t) => {
     });
     s.paint();
   });
-  k.key('C', 120, 480, d > 0.5);
+  press(k, 'crouch', 120, 480, d > 0.5);
 });
 /** How far a shot can miss: wide on the run, steady standing still. */
 const steady = pic(7, 4.3, (k, t) => {
@@ -203,7 +225,7 @@ const steady = pic(7, 4.3, (k, t) => {
     mine(s, { ammo: G.HOPPER - fired, kick: kickAt(t, shots), ...(run ? { bobX: Math.sin(t * 12) * 0.02, bobY: -Math.abs(Math.cos(t * 12)) * 0.02 } : {}) });
   });
   cross(k, hit && t < 4.4, gap); ammoBar(k, G.HOPPER - fired, BLUE);
-  k.key('W', 120, 420, run); k.mouse(260, 390, t > 3.65 && t < 4.2);
+  ahead(k, 120, 420, run); press(k, 'fire', 260, 390, t > 3.65 && t < 4.2, 1);
   k.tag(run ? 'Moving: shots go wide' : 'Standing still: steady', 500, 60, { size: 4.2, color: C.navy, ink: '#fff' });
 });
 const climb = pic(4, 1.3, (k, t) => {
@@ -216,7 +238,7 @@ const climb = pic(4, 1.3, (k, t) => {
     s.layer = 3; man(s, 0, y, up ? 0.4 - Math.min(1.6, (t - 2.4) * 2) : 0.4 + 1.6 * (1 - ramp(t, 0, 0.4)), 0, { c: BLUE, team: 1, outfit: 0, climb: !up && t > 0.4, stride: up || t < 0.4 ? t * 9 : y * 5, pace: up && t < 3.2 || t < 0.4 ? 0.8 : 0 });
     s.paint();
   });
-  k.key('W', 120, 480, t < 3.2);
+  ahead(k, 120, 480, t < 3.2);
 });
 const under = pic(4, 1, (k, t) => {
   k.box(0, 0, W, H, '#6b5230');
@@ -299,7 +321,7 @@ const dark = pic(5, 1.6, (k, t) => {
   const on = t > 0.8 && t < 4;
   field(k, s => { s.eye(0, 1.65, 6, 0, 0, 62); night(s); s.paint(); });
   if (on) beam(k, 0.7); else { k.g.fillStyle = '#05070ee0'; k.g.fillRect(0, 0, W, H); }
-  cross(k); k.key('T', 120, 490, t > 0.7 && t < 0.95 || t > 3.9 && t < 4.15);
+  cross(k); press(k, 'light', 120, 490, t > 0.7 && t < 0.95 || t > 3.9 && t < 4.15);
   if (on) k.tag('Others see it too', 500, 500, { size: 4.4, color: C.navy, ink: '#fff' });
 });
 /** Zoomed in, then the light on the gun: narrower and further than the flashlight. */
@@ -308,7 +330,7 @@ const aimDark = pic(5.6, 2.6, (k, t) => {
   field(k, s => { s.eye(0, 1.65, 6, 0, 0, 62 - zoom * 18); night(s); mine(s, { aim: zoom, torch: true }); });
   if (lit) beam(k, 0.42); else { k.g.fillStyle = '#05070ee0'; k.g.fillRect(0, 0, W, H); }
   cross(k, false, 6 - zoom * 3);
-  k.key('F', 120, 490, t > 0.5 && t < 0.75 || t > 4.6 && t < 4.85); k.key('T', 200, 490, t > 1.5 && t < 1.75);
+  press(k, 'zoom', 120, 490, t > 0.5 && t < 0.75 || t > 4.6 && t < 4.85); press(k, 'light', 200, 490, t > 1.5 && t < 1.75, 1);
   if (lit) k.tag('Others see it too', 500, 500, { size: 4.4, color: C.navy, ink: '#fff' });
 });
 /** Out come the binoculars, and through them people glow white, whichever side they are on. */
@@ -328,7 +350,7 @@ const heat = pic(5.4, 2.4, (k, t) => {
     s.eye(0, 1.65, 6, 0, 0, 30); man(s, x, 0, -3.4, 0.2, { c: '#ffffff', team: -1, stride: t * 7, pace: 0.5 }); s.paint();
     g.restore();
   }
-  k.key('4', 120, 490, t > 0.15 && t < 0.4); k.key('F', 200, 490, t > 0.9 && t < 1.15 || t > 4.4 && t < 4.65);
+  press(k, 'thermal', 120, 490, t > 0.15 && t < 0.4); press(k, 'zoom', 200, 490, t > 0.9 && t < 1.15 || t > 4.4 && t < 4.65, 1);
 });
 
 /** Splat whoever has your flag, then stand over it until it goes home. */
@@ -350,63 +372,122 @@ const flagBack = pic(6, 1.2, (k, t) => {
   k.tag(home ? 'Home again' : t > hit ? 'Guard it until it goes home' : 'Splat whoever has your flag', 500, 505, { size: 5, color: C.navy, ink: '#fff' });
 });
 
+/** Picks by the device in use. */
+const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
+type Controls = Lessons['controls'];
+/** What does what, on the device in use: what a first match needs, and the rest. */
+function controls(s: G.Settings): { main: Controls; rest: Controls } {
+  const night = G.isNight(s), exploring = s.mode === G.EXPLORE, when = exploring ? 'in a base' : G.isElimination(s.mode) ? 'before the match starts' : G.isTeams(s.mode) ? 'in your base' : 'while you are protected';
+  const crouch: Controls = [['Crouch', by('[C] or [Shift]', '[B]', '[Crouch]')]];
+  const fly = (jump: string) => `Double tap ${jump} to fly where you look until you land. Fire to push yourself the other way: down to rise, ahead to slow.`;
+  return {
+    main: [
+      ...by<Controls>(
+        [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Jump', '[Space]']],
+        [['Move', 'Left stick'], ['Look', 'Right stick'], ['Fire', '[RT]'], ['Jump', '[A]']],
+        [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['Fire', 'A crosshair button, on either side'], ['Jump', '[Jump]']]),
+      ...(exploring ? crouch : []),
+    ],
+    rest: [
+      ...(exploring ? [] : crouch),
+      ['Reload', by('[R]', '[X]', 'The button with a circling arrow')],
+      ['Zoom, throw or place', by('Right-click, or [F]', '[LT]', '[Zoom], which changes with what you hold')],
+      ['Change item', by(`[1] to [${night ? 4 : 3}], or [Q] for the next one`, '[LB] for the next one', 'Tap it at the bottom')],
+      ['Change gun', by(`[E] ${when}`, `[LB] ${when}`, `Tap a gun ${when}`)],
+      ...(night ? [['Flashlight', by('[T]. Scroll to make it brighter or dimmer.', '[Up]', 'Tap Light at the bottom')]] as Controls : []),
+      ...(G.isFlag(s.mode) ? [['Drop or pick up gun', by('[G]', '[Left]', '[Drop]')]] as Controls : []),
+      ...(s.elytra === 1 ? [['Fly', fly(by('[Space]', '[A]', '[Jump]'))]] as Controls : []),
+      ['See yourself', `${by('[V]', '[Down]', '[View]')}. Again for the front, and once more to go back.`],
+      ...by<Controls>([['Map', '[Y]']], [], []),
+      ...(exploring ? [] : [['Scores', by('Hold [Tab]', 'Hold [Y]', 'Tap the scores at the top')]] as Controls),
+      ['Menu', by('[Esc]', '[Menu]', 'The button with three lines')],
+    ],
+  };
+}
+
 export function tutorial(all: Settings): Tutorial {
-  const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), side = team ? 'your team' : 'you', base = team && !elim;
+  const s = G.played(all as G.Settings), team = G.isTeams(s.mode), hills = G.isHill(s.mode), flag = G.isFlag(s.mode), elim = G.isElimination(s.mode), rounds = s.mode === G.ATTACK_DEFEND, side = team ? 'your team' : 'you', base = team && !elim;
+  const { main, rest } = controls(s), light = by('Press [T]', 'Press [Up]', 'Tap **Light**'), fire = by('click', 'press [RT]', 'tap a crosshair button');
+  const move = by('Walk with [W] [A] [S] [D] and look with the mouse. Press [Esc] to get your mouse back.', 'Walk with the left stick and look with the right.', 'Drag on the left to walk, and on the right to look.');
   const after: Step[] = [
-    { title: 'Find your way', text: 'It is dark. Lanterns and lamps give a little light, but you can’t see much else. Press [T] to turn on your **flashlight**. Its beam is wide. But everyone can see the light, and they can see who is holding it.', picture: dark },
-    { title: 'Look for heat', text: 'Everyone carries **thermal binoculars**. Press [4] to take them out. Then hold the right mouse button or press [F] to look through them. People show up white, even in the dark. But you can’t tell which side they are on. Your view is narrow, and you can’t shoot. The binoculars make no light, so nobody can see you use them.', picture: heat },
-    { title: 'Aim in the dark', text: 'Your flashlight stays as it was when you zoom in. Press [T] while zoomed in to turn on the light on your gun too. Others can see it, just like a flashlight. It stays on the next time you zoom in, until you turn it off. Scroll the mouse wheel to change how bright a light is. Scroll past the dimmest to turn it off, and back to turn it on. A bright light is narrow and reaches far. A dim one is wide. Your gun’s light is narrower than your flashlight. The **sniper** has no light, because its scope has night vision and can see without one. It has the narrowest view of all.', picture: aimDark },
-    { title: 'Robots and sentries', text: 'Robots have flashlights too. A robot can only see you if you are close, under a lamp, in someone’s beam, showing a light, firing, or in a sniper’s scope. Sentries find you by your heat, so the dark does not hide you from them.', picture: heat },
+    { title: 'Find your way', text: `Lanterns and lamps give only a little light. ${light} for your **flashlight**. Everyone can see its beam, and who is holding it.`, picture: dark },
+    { title: 'Look for heat', text: `Everyone carries **thermal binoculars**. ${by('Press [4], then hold the right mouse button or press [F]', 'Press [LB] until they are out, then hold [LT]', 'Tap **Thermal**, then [Zoom]')} to look through them. People show up white, but you can’t tell which side they are on. You can’t shoot while you look. The binoculars make no light, so they don’t give you away.`, picture: heat },
+    { title: 'Aim in the dark', text: `Zoomed in, ${by('[T]', '[Up]', '**Light**')} works the light on your gun instead. It is narrower than your flashlight, others can see it too, and it stays as you leave it for the next time you zoom in. ${by('Scroll to make a light brighter or dimmer, or past the dimmest to turn it off. A bright one is narrow and reaches far, a dim one is wide. ', '', '')}The **sniper** has no light: its scope sees in the dark, but its view is the narrowest of all.`, picture: aimDark },
+    { title: 'Robots and sentries', text: 'Robots have flashlights too. They only see you if you are close, under a lamp, in someone’s beam, showing a light, firing, or in a sniper’s scope. Sentries find you by your heat, so the dark does not hide you.', picture: heat },
   ];
   if (s.mode === G.EXPLORE) return {
-    goal: 'Roam the whole map, including both bases. Everyone is on your side: you see them all on the map and by name, and paint never splats anyone. The round lasts until the last player leaves.',
-    controls: [['Move', '[W] [A] [S] [D] or arrows'], ['Look', 'Move the mouse'], ['Fire', 'Click'], ['Reload', '[R]'], ['Hotbar', '[1] to [4], or [Q]'], ['Change gun', '[E] in a base'], ['Jump', '[Space]'], ['Crouch', '[C] or [Shift]'], ['Map', '[Y]'], ['Change view', '[V]'], ['Menu', '[Esc]']],
+    goal: `Roam the whole map, including both bases. Everyone is on your side${by(': you see them all on the map and by name', ': you see them all on the map and by name', ' and you see all their names')}, and paint never splats anyone. The round lasts until the last player leaves.`,
+    controls: main,
     chapters: [{ title: 'Getting around', steps: [
-      { title: 'Explore', text: s.fill ? 'Robots wander the map too. You can walk right up to them, and they won’t shoot.' : 'Look around on your own or bring friends along.', picture: walk },
+      { title: 'Explore', text: `${move} ${s.fill ? 'Robots wander the map too, and they won’t shoot.' : 'Go alone or bring friends along.'}`, picture: walk },
       { title: 'Climb', text: 'Hold forward and Jump against a wall to climb. Walk into ladders to go up. Falls never hurt you.', picture: climb },
       { title: 'Go underground', text: 'Look for tunnels and crouch to get through low passages.', picture: under },
-      ...(G.isNight(s) ? after.slice(0, 2) : []),
     ] }],
-    tips: ['Jump in an elevator to go up. Crouch to go down.'],
+    tips: [],
+    more: { about: G.isNight(s) ? 'Other controls, night and elevators' : 'Other controls and elevators', controls: rest, chapters: [{ title: 'At night', steps: G.isNight(s) ? after.slice(0, 2) : [] }], tips: ['Jump in an elevator to go up. Crouch to go down.'] },
   };
-  const rounds = s.mode === G.ATTACK_DEFEND;
+  const splatted: Step = rounds ? { title: 'One hit splats you', text: `Attackers come back in their base after **${G.RESPAWN} seconds**. Defenders have **one life**, and wait for the next round.`, picture: out('base', true, G.RESPAWN) }
+    : elim ? { title: 'One hit and you’re out', text: `You have **one life**. After that you watch ${team ? 'your team' : 'the others'} play on until the match ends.`, picture: out('last', team, G.RESPAWN) }
+    : { title: 'One hit splats you', text: `You come back **${G.RESPAWN} seconds** later, ${team ? 'safe in your own base' : 'somewhere away from everyone'}.`, picture: out(team ? 'base' : 'away', team, G.RESPAWN) };
+  const objective: Step = rounds ? { title: 'Take the hill, or guard it', text: 'Follow the marker to the hill. Attackers have to hold it **alone**: if a defender steps inside or all attackers leave, the capture starts over. Teams switch roles after each round.', picture: hill(true) }
+    : elim ? { title: 'Stay inside the ring', text: `Near the end, a pink wall closes in until nothing is left. Outside it for **${G.RING_OUT / 60} seconds**, you are out. Step back in to start the count again.`, picture: ring }
+    : flag ? { title: 'Capture their flag', text: 'Walk into the other team’s flag to take it, then carry it to your own stand. It only counts while **your own flag is there**.', picture: flags }
+    : hills ? { title: 'Hold the hill', text: `Follow the marker and stand inside the yellow outline. Every second ${side} hold it **alone** is a point. If anyone else is inside it too, nobody scores.`, picture: hill(team) }
+    : team ? { title: 'Splat the other team', text: 'Every splat is a point for your team. Red wears a **square**, blue wears **two bars**. Your paint goes straight through your own team.', picture: teams }
+    : { title: 'Splat everyone', text: 'It is everyone for themselves, and every splat is a point. You and your paint have your own colour.', picture: everyone };
   const modes: Step[] = [
-    team ? { title: 'Red against blue', text: `Everyone is split into two even teams. Red wears a **square** and blue wears **two bars**. You can see these on vests, caps and flags. Your paint goes straight through your own team.`, picture: teams }
-      : { title: 'Everyone for themselves', text: 'You wear your own colour. Your paint is that colour too.', picture: everyone },
-    ...(s.fill ? [{ title: 'Robots', text: `Robots fill the empty places, so you can play alone or with a few friends. They are ${['slow and clumsy', 'fairly good', 'very good'][s.skill]}, and can only see and hear what a player could. When someone joins and there is no room, a robot leaves to make space.`, picture: everyone }] : [{ title: 'Practice', text: 'If you play alone with no robots, nobody is against you. You can look around the field and shoot at things until time runs out.', picture: walk }]),
-    ...(hills ? [{ title: 'Hold the hill', text: `Stand inside the yellow outline by the flag. For each second that ${side} hold it alone, ${side} get a point. If anyone else is inside it too, nobody scores. The marker on your screen shows the way to the hill. It also shows who holds it.`, picture: hill(team) }] : []),
+    ...(team && (hills || flag || elim || rounds) ? [{ title: 'Red against blue', text: 'There are two even teams. Red wears a **square** and blue wears **two bars**, on vests, caps and flags. Your paint goes straight through your own team.', picture: teams }] : []),
+    ...(!team && (hills || elim) ? [{ title: 'Everyone for themselves', text: 'You wear your own colour. Your paint is that colour too.', picture: everyone }] : []),
+    s.fill ? { title: 'Robots', text: `Robots fill the empty places. They are ${['slow and clumsy', 'fairly good', 'very good'][s.skill]}, and can only see and hear what a player could. One leaves whenever someone joins and there is no room.`, picture: everyone }
+      : { title: 'Practice', text: 'Alone with no robots, nobody is against you. Look around the field and shoot at things until time runs out.', picture: walk },
     ...(flag ? [
-      { title: 'Capture their flag', text: 'Walk into the other team’s flag to take it. Then carry it to your own stand. The capture only counts while **your own flag is there**. When you take a flag, your protection ends. You can’t carry the flag into your base. It drops at the door.', picture: flags },
-      { title: 'Win yours back', text: `If you splat the player who has your flag, they drop it. It lies there for **${G.FLAG_HOME / 60} seconds**, then goes home. Until then the other team can pick it up again, so stand guard over it. Markers on everyone’s screen show where both flags are.`, picture: flagBack },
-      { title: 'Drop your gun', text: `Press [G] to put your gun down, Left on a controller or Drop on a touch screen. Without it you run **twice as fast**, but you can’t fire. It stays where you left it until you are splatted. Stand by it and press [G] again to pick it back up, or go back to your base for a new one.`, picture: flags },
+      { title: 'Win yours back', text: `Splat whoever has your flag and they drop it. It lies there for **${G.FLAG_HOME / 60} seconds**, then goes home. Until then the other team can pick it up again, so guard it. Markers show where both flags are.`, picture: flagBack },
+      { title: 'Drop your gun', text: `${by('Press [G]', 'Press [Left]', 'Tap [Drop]')} to put your gun down. Without it you run **twice as fast**, but you can’t fire. It stays there until you are splatted. ${by('Press [G]', 'Press [Left]', 'Tap [Pick up]')} beside it to take it back, or get a new one in your base.`, picture: flags },
     ] : []),
-    ...(elim ? [{ title: 'Stay inside the ring', text: `A pink wall rings the field. Near the end of the match it starts to close in, at a slow walk, until there is nothing left of it. Its middle is somewhere different each match. The map shows where it is. If you are outside it for **${G.RING_OUT / 60} seconds**, you are out. Step back in to start the count again.`, picture: ring }] : []),
-    rounds ? { title: 'Attack & Defend', text: `Attackers come back after **${G.RESPAWN} seconds**. Defenders have **one life**. Follow the marker to the hill. If a defender steps inside or all attackers leave, the capture starts over. Switch roles after each round.`, picture: hill(true) }
-    : elim ? { title: 'One life', text: `**One hit** splats you, and you are out until the match ends. Then you watch ${team ? 'your team' : 'the others'} play on. ${team ? 'Bases are open to everyone, and paint goes in and out of them. ' : ''}At first nothing can hurt you for ${team ? G.SHIELD : G.SOLO_SHIELD} seconds. This protection ends early if you shoot, throw a grenade or place a sentry. If you join after the match has begun, you watch until the next one.`, picture: out('last', team, G.RESPAWN) }
-    : { title: 'Getting splatted', text: `**One hit** splats you. You come back ${G.RESPAWN} seconds later. While you wait, you watch the player who splatted you. ${team ? 'You come back in your base. Only your team can go in, and no paint can get in or out. After you leave your base' : 'You come back somewhere else on the map, away from everyone. At first'}, nothing can hurt you for ${team ? G.SHIELD : G.SOLO_SHIELD} seconds. This protection ends early if you shoot, throw a grenade or place a sentry.`, picture: out(team ? 'base' : 'away', team, G.RESPAWN) },
   ];
   return {
-    goal: rounds ? `First to ${G.ROUNDS_TO_WIN} rounds wins. Attackers must hold the hill alone for ${G.CAPTURE_SECONDS} seconds or splat every defender. Defenders win if they hold out for ${G.ROUND_SECONDS} seconds.` : elim ? `Be the last ${team ? 'team with anyone' : 'one'} still in. You have one life, and the ring closes to nothing after ${s.minutes} minutes. If the last ${team ? 'players' : 'two'} go out together, they share the win.` : flag ? `Carry the other team’s flag to your own stand. The team with the most captures after ${s.minutes} minutes wins.` : hills ? `Hold the hill for as many seconds as you can. ${team ? 'A team gets a point for every second it holds the hill alone' : 'You get a point for every second you hold the hill alone'}. The ${team ? 'team' : 'player'} with the most points after ${s.minutes} minutes wins.` : `Splat ${team ? 'the other team' : 'everyone'} with paintballs. The ${team ? 'team' : 'player'} with the most splats after ${s.minutes} minutes wins.`,
-    controls: [['Move', '[W] [A] [S] [D] or arrows'], ['Look and fire', 'Move the mouse to look. Click to fire.'], ['Jump, crouch', '[Space] to jump. [C] or [Shift] to crouch.'], ['Reload', '[R]. Your gun also reloads by itself when it runs out.'], ['Zoom, throw or place', 'Right-click, or [F]'], ['Hotbar', `Press [1] to [${G.isNight(s) ? 4 : 3}] to pick an item, or [Q] for the next one.`], ...(G.isNight(s) ? [['Flashlight', '[T], Up on a controller, or Light on a touch screen. Scroll the mouse wheel to make it brighter or dimmer, or to turn it off and on.'] as [string, string]] : []), ['See yourself', '[V], Down on a controller, or View on a touch screen. Press it again to see yourself from the front. Press it once more to go back to first person.'], ...(s.elytra === 1 ? [['Fly', 'Everyone has an elytra. Double tap [Space] to fly where you look until you land, and fire to push yourself the other way: down to rise, ahead to slow.'] as [string, string]] : []), ['Scores, menu', 'Hold [Tab] to see the scores. Press [Esc] for the menu.'], ['Controller', 'The sticks move and look. RT fires. A jumps. B crouches. X reloads. LT zooms, throws or places. LB picks the next item. Y shows the scores.'], ['Touch', 'Drag on the left to move. Drag on the right to look. There are buttons for everything else.']],
-    chapters: [
-      { title: 'Playing', steps: [
-        { title: 'Get about', text: 'Click the game. After that, moving the mouse looks around. Walk with [W] [A] [S] [D]. Press [Esc] to get your mouse back. You can also change how fast you look there.', picture: walk },
-        { title: 'Splat someone', text: 'Hold the mouse button to fire.', picture: shoot },
-        { title: 'Choose a gun', text: `Pick a gun from the cards: click one, or press [1] to [5]. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** is fired from the map: click or right-click to open it, move the mouse to choose a spot up to ${G.ROCKET_REACH} m away, and click to lob a paint rocket that splats everyone near where it lands, even behind walls. You choose ${elim ? 'before the match starts' : `while you wait to come back after a splat, and you can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
-        { title: 'Watch your hopper', text: 'The hopper holds your paintballs. You can see how many are left. Press [R] to fill it, best behind cover.', picture: reload },
-        { title: 'Steady your aim', text: `Your crosshair shows how far a shot can miss. **Stand still** to aim best. Moving makes your aim worse, and jumping worst of all.`, picture: steady },
-        { title: 'Zoom in and snipe', text: 'Hold the right mouse button or press [F] to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.', picture: snipe },
-        { title: 'Earn grenades', text: `Get **${G.GRENADE_STREAK}** splats without being splatted to earn a grenade. Press [2] to take one out, then fire to throw it. It splats enemies near it who aren’t behind something. You keep grenades when you are splatted.`, picture: throwing },
-        { title: 'Earn a sentry', text: `Get **${G.SENTRY_STREAK}** splats in a row to earn a sentry. Press [3], look where it should guard, then fire to put it down. It shoots enemies in front of it until **${G.SENTRY_HP} hits** of paint break it, or a grenade or two. You can have **${G.SENTRY_MOST}** down at once.`, picture: guard },
-        { title: 'Keep your head down', text: 'Press [C] or [Shift] to crouch behind cover. You move slowly.', picture: duck },
-      ] },
-      { title: 'The field', steps: [
-        { title: 'Climb', text: 'Hold forward and Jump against a wall or tall object to climb. Keep moving forward to get on top. For ladders, just walk into them. Falls never hurt you.', picture: climb },
-        { title: 'Go underground', text: 'Every field has tunnels. They are a safe way to cross the field, unless someone is waiting at the other end.', picture: under },
-      ] },
-      ...(G.isNight(s) ? [{ title: 'At night', steps: after }] : []),
-      { title: hills || flag ? 'Scoring' : 'Teams and scores', steps: modes },
-    ].map(c => ({ ...c, title: c.title === 'Teams and scores' && !team ? 'Scores' : c.title })),
-    tips: ['What you wear shows your rank: everyone starts as a Rookie, goes Pro at rank 2 and becomes a Trooper at rank 3.', 'Paint stays where it lands. You can use it to see where people have been shooting.', 'You only see another player’s name when you can see them and aim near them.' + (team ? ' You always see the names of your own team.' : ''), 'You can walk up steps that are about knee high without jumping.', ...(hills ? ['The flag turns the colour of whoever held the hill last.'] : []), ...(s.map < 0 ? ['The map is a surprise each match.'] : [])],
+    goal: rounds ? `First to ${G.ROUNDS_TO_WIN} rounds wins. Attackers must hold the hill alone for ${G.CAPTURE_SECONDS} seconds or splat every defender. Defenders win if they hold out for ${G.ROUND_SECONDS} seconds.` : elim ? `Be the last ${team ? 'team with anyone' : 'one'} still in. You have one life, and the ring closes to nothing after ${s.minutes} minutes. If the last ${team ? 'players' : 'two'} go out together, they share the win.` : flag ? `Carry the other team’s flag to your own stand. The team with the most captures after ${s.minutes} minutes wins.` : hills ? `Hold the hill for as many seconds as you can. The ${team ? 'team' : 'player'} with the most points after ${s.minutes} minutes wins.` : `Splat ${team ? 'the other team' : 'everyone'} with paintballs. The ${team ? 'team' : 'player'} with the most splats after ${s.minutes} minutes wins.`,
+    controls: main,
+    chapters: [{ title: 'The basics', steps: [
+      { title: 'Move and look', text: move, picture: walk },
+      { title: 'Shoot', text: `${by('Hold the mouse button to fire.', 'Hold [RT] to fire.', 'Hold a crosshair button to fire. The one on the right also looks around as you drag.')} Your gun reloads by itself when it runs out.`, picture: shoot },
+      splatted, objective,
+    ] }],
+    tips: [],
+    more: {
+      about: `Other controls, guns, grenades, climbing${G.isNight(s) ? ', night' : ''} and tips`,
+      controls: rest,
+      chapters: [
+        { title: 'Guns and gear', steps: [
+          { title: 'Choose a gun', text: `${by('Click a card, or press [1] to [5]', 'Press [LB] for the next one', 'Tap a card')}. The **rifle** does a bit of everything. The **sniper** hits from far away but fires slowly. With the **pistol** you run faster. The **machine gun** fires fastest, but you move slowly. The **RPG** fires from the map: ${fire} to open it, choose a spot up to ${G.ROCKET_REACH} m away, and ${fire} again. Its rocket splats everyone near where it lands, even behind walls. You choose ${elim ? 'before the match starts' : `while you wait to come back, and can change ${base ? 'whenever you are in your base' : 'until your protection runs out'}`}.`, picture: guns },
+          { title: 'Watch your hopper', text: `It holds your paintballs, and shows how many are left. ${by('Press [R]', 'Press [X]', 'Tap the circling arrow')} to fill it, best behind cover.`, picture: reload },
+          { title: 'Steady your aim', text: 'Your crosshair shows how far a shot can miss. **Stand still** to aim best. Moving makes it worse, and jumping worst of all.', picture: steady },
+          { title: 'Zoom in and snipe', text: `${by('Hold the right mouse button, or press [F]', 'Hold [LT]', 'Tap [Zoom]')} to zoom in. The **sniper** zooms in furthest, and its paint flies straight and far.`, picture: snipe },
+          { title: 'Earn grenades', text: `Get **${G.GRENADE_STREAK}** splats in a row to earn a grenade. ${by('Press [2] to take it out, then click to throw it.', 'Press [LB] until it is out, then [RT] to throw it.', 'Tap it at the bottom, then tap [Throw].')} It splats enemies near it who aren’t behind something. You keep grenades when you are splatted.`, picture: throwing },
+          { title: 'Earn a sentry', text: `Get **${G.SENTRY_STREAK}** splats in a row to earn a sentry. ${by('Press [3], look where it should guard, then click to place it.', 'Press [LB] until it is out, look where it should guard, then press [RT].', 'Tap it at the bottom, look where it should guard, then tap [Place].')} It shoots enemies in front of it until **${G.SENTRY_HP} hits** of paint break it, or a grenade or two. You can have **${G.SENTRY_MOST}** down at once.`, picture: guard },
+        ] },
+        { title: 'The field', steps: [
+          { title: 'Keep your head down', text: `${by('Press [C] or [Shift]', 'Press [B]', 'Tap [Crouch]')} to crouch behind cover. You move slowly.`, picture: duck },
+          { title: 'Climb', text: 'Hold forward and Jump against a wall or tall object, and keep going to get on top. For ladders, just walk into them. Falls never hurt you.', picture: climb },
+          { title: 'Go underground', text: 'Every field has tunnels. They are a safe way across, unless someone is waiting at the other end.', picture: under },
+        ] },
+        { title: 'At night', steps: G.isNight(s) ? after : [] },
+        { title: flag ? 'Flags and teams' : 'Other players', steps: modes },
+      ],
+      tips: [
+        ...(base ? ['Only your team can go into your base, and no paint gets in or out.'] : elim && team ? ['Bases are open to everyone, and paint goes in and out of them.'] : []),
+        `${base ? 'After you leave your base' : elim ? 'At first' : 'When you come back'}, nothing can hurt you for ${team ? G.SHIELD : G.SOLO_SHIELD} seconds. This ends early if you shoot, throw a grenade or place a sentry${flag ? ', or take a flag' : ''}.`,
+        ...(elim || rounds ? [`If you join after the ${rounds ? 'round' : 'match'} has begun${rounds ? ' as a defender' : ''}, you watch until the next one.`] : []),
+        ...(elim ? [`The ring’s middle is somewhere different each match.${by(' The map shows where it is.', ' The map shows where it is.', '')}`] : []),
+        ...(flag ? ['You can’t hide a flag in a base. Carry it into one and it goes straight home.'] : []),
+        ...(hills ? ['The flag on the hill turns the colour of whoever held it last, and the marker shows who holds it now.'] : []),
+        'You can change how fast you look in the menu.',
+        'What you wear shows your rank: everyone starts as a Rookie, goes Pro at rank 2 and becomes a Trooper at rank 3.',
+        'Paint stays where it lands, so you can see where people have been shooting.',
+        'You only see another player’s name when you can see them and aim near them.' + (team ? ' You always see the names of your own team.' : ''),
+        'You can walk up steps that are about knee high without jumping.',
+        ...(s.map < 0 ? ['The map is a surprise each match.'] : []),
+      ],
+    },
   };
 }

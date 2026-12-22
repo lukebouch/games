@@ -235,6 +235,11 @@ body[data-screen=lobby]{padding-bottom:0}#pick,#setup{padding-bottom:calc(3rem +
 #howto canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:.6rem;background:#202327}#howto h4{margin:.9rem 0 .25rem;font:700 1.1rem/1.25 var(--body)}#howto ol p{text-wrap:pretty;max-width:52ch}
 #howto .tips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.7rem 1.6rem;padding-left:1.2rem;list-style:disc}body.pad #howto>header:after{content:"Controller: right stick scrolls";grid-column:1}
 @media(min-width:1100px){#howto li:only-child:has(canvas){grid-column:span 2;display:grid;grid-template:auto 1fr/minmax(0,1fr) minmax(0,1fr);column-gap:1.6rem}#howto li:only-child canvas{grid-row:span 2}#howto li:only-child h4{margin-top:.4rem}}
+/* What a tutorial folds away. Four cards above it sit in one row or two, never three and one. */
+@media(min-width:680px){#howto:has(>details)>section ol:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1100px){#howto:has(>details)>section ol:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+#howto details{margin-top:2.2rem;border-top:1px solid var(--line)}#howto summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem;padding:1rem 2rem 1rem 0;position:relative;cursor:pointer;list-style:none}#howto summary::-webkit-details-marker{display:none}#howto summary b{font-size:1.3rem;line-height:1.2}#howto summary span{color:var(--sub)}
+#howto summary:after{content:"";position:absolute;right:.5rem;top:1.35rem;width:.6rem;height:.6rem;border:solid;border-width:0 2.5px 2.5px 0;rotate:45deg}#howto details[open] summary:after{rotate:225deg;top:1.65rem}#howto summary:hover b{text-decoration:underline;text-underline-offset:.2em}
+#howto details>section:first-of-type h3{margin-top:1rem}@media(min-width:1000px){#howto details .keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2.4rem}#howto details .keys div:nth-child(2){border-top:0}}
 
 /* ---- in game ---- */
 #game{flex:1;min-height:0;padding:0 1.2rem .8rem;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) var(--side,13rem);gap:.5rem 1.2rem}

@@ -1,12 +1,13 @@
 // The page that teaches a game (tutorial.ts).
 import { render } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Settings } from '../protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
+import { onDevice } from '../../kit/input/device.ts';
 import { fit } from './draw.ts';
 import type { ClientGame } from './game.ts';
 import { showLoading, type Part } from './load.ts';
-import { kit, type Kit, type Picture, type Step, type Tutorial } from './tutorial.ts';
+import { kit, type Kit, type Picture, type Lessons, type Step, type Tutorial } from './tutorial.ts';
 
 const showing = new Map<Element, { g: CanvasRenderingContext2D; picture: Picture; kit: Kit }>(), all = new Map<Element, Picture>();
 const watch = new IntersectionObserver(list => {
@@ -43,22 +44,40 @@ function Moving({ picture }: { picture: Picture }) {
   return <canvas aria-hidden="true" ref={ref} />;
 }
 // A canvas is only ever used for one picture, which may leave it in any state.
-const Lesson = ({ step }: { step: Step }) => <li><Moving key={step.picture} picture={step.picture} /><h4>{step.title}</h4><p><Rich text={step.text} /></p></li>;
-const Page = ({ name, t: { goal, controls, chapters, tips } }: { name: string; t: Tutorial }) => <>
-  <header>
-    <h2>{`How to play ${name}`}</h2><p class="goal"><Rich text={goal} /></p>
-    <dl class="keys">{controls.map(([what, how]) => <div><dt>{what}</dt><dd><Rich text={how} /></dd></div>)}</dl>
-  </header>
+const Lesson = ({ step }: { step: Step }) => <li><Moving key={step.picture} picture={step.picture} /><h4>{step.title}</h4><p key={step.text}><Rich text={step.text} /></p></li>;
+// Words are keyed by what they say, so a change of settings or device makes them again rather than turning one row into another.
+const Keys = ({ controls }: Pick<Lessons, 'controls'>) => <dl class="keys">{controls.map(([what, how]) => <div key={what}><dt>{what}</dt><dd key={how}><Rich text={how} /></dd></div>)}</dl>;
+const Chapters = ({ chapters, tips }: Pick<Lessons, 'chapters' | 'tips'>) => <>
   {chapters.filter(c => c.steps.length).map(c => <section><h3>{c.title}</h3><ol>{c.steps.map(step => <Lesson step={step} />)}</ol></section>)}
-  <section><h3>Good to know</h3><ul class="tips">{tips.map(t => <li><Rich text={t} /></li>)}</ul></section>
+  {tips.length > 0 && <section><h3>Good to know</h3><ul class="tips">{tips.map(t => <li key={t}><Rich text={t} /></li>)}</ul></section>}
 </>;
+/** `open` is kept here so that it outlasts a change of settings, even to ones with nothing more to say. */
+function Page({ name, t: { goal, controls, chapters, tips, more } }: { name: string; t: Tutorial }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <header>
+      <h2>{`How to play ${name}`}</h2><p class="goal"><Rich text={goal} /></p>
+      <Keys controls={controls} />
+    </header>
+    <Chapters chapters={chapters} tips={tips} />
+    {more && <details open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+      <summary><b>More</b> <span>{more.about}</span></summary>
+      <section><h3>More controls</h3><Keys controls={more.controls} /></section>
+      <Chapters chapters={more.chapters} tips={more.tips} />
+    </details>}
+  </>;
+}
 
 /** Fills `box` with how to play, once the game has loaded. Gives back what calls that off. */
 export function teach(box: HTMLElement, name: string, game: Part<ClientGame>, settings: () => Settings) {
-  let on = true;
-  const show = (g: ClientGame) => { box.querySelector(':scope > .loading')?.remove(); render(<Page name={name} t={g.tutorial(settings())} />, box); };
+  const off = new AbortController();
+  const show = (g: ClientGame) => {
+    box.querySelector(':scope > .loading')?.remove();
+    let t: Tutorial | null = null;
+    onDevice(() => { if (!t || t.more) render(<Page name={name} t={t = g.tutorial(settings())} />, box); }, off.signal);
+  };
   if (game.now) show(game.now);
-  else showLoading(box, name, game, () => on, show);
-  return () => { on = false; };
+  else showLoading(box, name, game, () => !off.signal.aborted, show);
+  return () => off.abort();
 }
 export const clear = (box: HTMLElement) => render(null, box);

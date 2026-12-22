@@ -1,6 +1,6 @@
 // Choosing a gun, as a mouse and keyboard player does.
 import { MAP_NAMES } from '../games/paintball/rules.ts';
-import { create, expect, hold, join, painted, pick, settings, start, test, told, until, type Guest } from './kit.ts';
+import { colors, create, expect, hold, join, pad, painted, pick, settings, start, test, told, until, type Guest } from './kit.ts';
 
 // Wait for the new lighting to draw. The fixture catches shader compiler errors, but
 // WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
@@ -201,4 +201,45 @@ test('Alpine Pass opens on the northern lights with reduced motion and returns t
   await expect(menu).toBeHidden();
   await expect(g.page.locator('.pb-hud')).toBeVisible();
   await checkFrame(g);
+});
+
+test('paintball shows the basics for the device in use, and keeps the rest under More, which stays open', async ({ visit }) => {
+  const g = await visit('Host', { pad: true });
+  await create(g);
+  await pick(g, 'Paintball');
+  const page = g.page.locator('#howto'), more = page.locator('details'), summary = more.locator('summary'), keys = page.locator('header .keys');
+  await expect(page.locator('ol > li').filter({ visible: true })).toHaveCount(4);
+  await expect(keys).toContainText('W');
+  await expect(more).not.toHaveAttribute('open');
+
+  await summary.focus();
+  await g.page.keyboard.press('Enter');
+  await expect(more).toHaveAttribute('open');
+  const last = more.locator('canvas').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(() => colors(last), { message: 'pictures under More are drawn' }).toBeGreaterThan(5);
+
+  // Settings change what the page says, and Explore has far less to say.
+  const mode = async (name: string, says: string) => {
+    await settings(g);
+    await g.page.locator('#settings').getByLabel('Mode').selectOption(name);
+    await g.page.locator('#closerules').click();
+    await expect(page.locator('ol').first()).toContainText(says);
+    await expect(more).toHaveAttribute('open');
+  };
+  await mode('Capture the Flag', 'Capture their flag');
+  await mode('Explore', 'Go underground');
+  await mode('Elimination', 'Stay inside the ring');
+
+  await pad(g, ['down'], 100);
+  await expect(keys).toContainText('Left stick');
+  await expect(keys).not.toContainText('Move the mouse');
+  await expect(more).toHaveAttribute('open');
+
+  // A controller can fold it away too.
+  await summary.focus();
+  await pad(g, ['A'], 100);
+  await expect(more).not.toHaveAttribute('open');
+  await g.page.keyboard.press('Shift');
+  await expect(keys).toContainText('Move the mouse');
 });

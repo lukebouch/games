@@ -12,12 +12,16 @@ export type Picture = {
 };
 /** In `text`, [Space] is drawn as a key and **this** is bold. */
 export type Step = { title: string; text: string; picture: Picture };
-export type Tutorial = {
-  goal: string;
+export type Lessons = {
   controls: [what: string, how: string][];
   chapters: { title: string; steps: Step[] }[];
   /** Short advice that needs no picture. */
   tips: string[];
+};
+export type Tutorial = Lessons & {
+  goal: string;
+  /** Folded away until it is asked for. A tutorial with this is also asked for again when someone switches between keyboard, controller and touch, so it can have words for each. `about` says what is in there. */
+  more?: Lessons & { about: string };
 };
 
 // ---- for drawing pictures ----

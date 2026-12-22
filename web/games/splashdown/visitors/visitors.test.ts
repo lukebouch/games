@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { buildLevel, type Level } from '../../paintball/level.ts';
+import { buildNav, flood, guideOf, nodeAt, pathSteps } from '../../paintball/nav.ts';
+import { fits } from '../../paintball/physics.ts';
+import { Kit } from '../../paintball/kit.ts';
+import { groundAt, indexWorld, waterAt } from '../../paintball/world.ts';
+import { island } from '../island.ts';
+import { LOOT, PLACES } from '../places.ts';
+import type { Host } from '../parts.ts';
+import { GROUNDS, LOOSE, WIDE, cleared } from './grounds.ts';
+import { over } from './over.ts';
+import { LOW, visitors } from './server.ts';
+import { EACH, deal, findsOf, parties, placed, plot, standing, withTown } from './town.ts';
+import { VISITORS } from './visitors.ts';
+
+const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const HALF = WIDE / 2, level = JSON.parse(readFileSync(new URL('../levels/island.json', import.meta.url), 'utf8')) as Level;
+const finish = <T>(g: Generator<unknown, T>) => { let r = g.next(); while (!r.done) r = g.next(); return r.value; };
+
+test('a world with more on it is the same as one built with it all, and leaves the one under it alone', () => {
+  const k = new Kit({ name: 'yard', w: 40, d: 30 }); k.zone(0, 0, 4, 4, 1); k.house(-8, 0, 8, 6); k.crate(6, 3);
+  const w = k.done(), had = structuredClone(w.grid), more = standing(VISITORS[0], 1, 4, 2, -3), o = over(w, more);
+  const all = indexWorld({ ...w, boxes: [...w.boxes, ...more.boxes], ladders: [...w.ladders, ...more.ladders], flags: [...w.flags, ...more.flags], lamps: [...w.lamps, ...more.lamps] });
+  assert.deepEqual(o.grid, all.grid); assert.deepEqual(o.ladders, all.ladders);
+  assert.deepEqual(w.grid, had);
+});
+
+test('every match has one or two, each by itself, a good way apart', () => {
+  const who = new Set<number>(), where = new Set<number>(), sizes = new Set<number>();
+  for (let seed = 1; seed <= 600; seed++) {
+    const town = deal(seeded(seed)), all = parties(town);
+    assert.ok(all.length === town.length / EACH && all.length >= 1 && all.length <= 2, `seed ${seed} has ${all.length}`);
+    sizes.add(all.length);
+    if (all.length > 1) { const [a, b] = all; assert.notEqual(a.visitor, b.visitor); assert.ok(Math.hypot(a.ground.x - b.ground.x, a.ground.z - b.ground.z) > 100); }
+    for (let i = 0; i < town.length; i += EACH) { who.add(town[i]); where.add(town[i + 1]); }
+    for (const p of all) if (p.visitor.on) assert.equal(p.visitor.on, p.ground.bare ? 'sand' : 'grass');
+  }
+  assert.equal(sizes.size, 2);
+  assert.equal(who.size, VISITORS.length); assert.equal(where.size, GROUNDS.length);
+});
+
+test('nothing of theirs is ever off the ground cleared for them, whichever way they face', () => {
+  for (const v of VISITORS) {
+    for (let turn = 0; turn < 4; turn++) for (const b of standing(v, turn, 0, 0, 0).boxes) {
+      if (b.deco) continue;
+      assert.ok(b.x0 > -HALF - 0.01 && b.x1 < HALF + 0.01 && b.z0 > -HALF - 0.01 && b.z1 < HALF + 0.01, `${v.id}: ${b.c} at ${b.x0}, ${b.y0}, ${b.z0} to ${b.x1}, ${b.y1}, ${b.z1}`);
+      assert.ok(b.y0 >= 0, `${v.id} goes under the ground`);
+    }
+  }
+});
+
+test('no show ground is on a road or a path, by a door, in water, or where anything lies', () => {
+  const raw = buildLevel(level), w = island(), W = raw.w, D = raw.d;
+  const paths = new Set(Object.entries(level.undergrowth ?? {}).filter(([, v]) => ['path', 'pads', 'stones'].includes(v)).map(([c]) => c));
+  assert.ok(paths.size, 'the island has paths');
+  // Whatever stands on the island once what is loose has been cleared off it.
+  const firm = buildLevel({ ...level, pieces: level.pieces.filter(p => !LOOSE.has(p.piece)) });
+  for (const g of GROUNDS) {
+    for (let z = g.z - HALF; z < g.z + HALF; z++) for (let x = g.x - HALF; x < g.x + HALF; x++) {
+      const c = (z + D / 2) * W + x + W / 2;
+      assert.equal(w.terrain.h[c], g.y, `${g.name} is not level at ${x}, ${z}`);
+      assert.ok(!paths.has(raw.terrain.cap[c]), `${g.name} has a path over it at ${x}, ${z}`);
+      assert.equal(waterAt(w, x + 0.5, g.y, z + 0.5), undefined, `${g.name} is under water at ${x}, ${z}`);
+      for (let j = w.grid.start[c]; j < w.grid.start[c + 1]; j++) assert.ok(w.boxes[w.grid.ids[j]].y0 > g.y + 14, `${g.name} has something on it at ${x}, ${z}`);
+    }
+    // The land is eased up or down round it, but never where there is a path or anything built.
+    const r = HALF + Math.max(...g.rim);
+    for (let z = g.z - r; z < g.z + r; z++) for (let x = g.x - r; x < g.x + r; x++) {
+      const c = (z + D / 2) * W + x + W / 2;
+      if (raw.terrain.h[c] === w.terrain.h[c]) continue;
+      assert.ok(!paths.has(raw.terrain.cap[c]), `${g.name} moves a path at ${x}, ${z}`);
+      for (let j = firm.grid.start[c]; j < firm.grid.start[c + 1]; j++) assert.ok(firm.boxes[firm.grid.ids[j]].y0 > raw.terrain.h[c] + 14, `${g.name} moves the ground under something at ${x}, ${z}`);
+    }
+    const on = ([x, , z]: readonly [number, number, number], m = 0) => Math.abs(x - g.x) < HALF + m && Math.abs(z - g.z) < HALF + m;
+    for (const l of LOOT) assert.ok(!on(l, 1), `${g.name} is over the find at ${l}`);
+    for (const p of PLACES) assert.ok(!on([p.x, 0, p.z]), `${g.name} is on ${p.name}`);
+  }
+  assert.deepEqual(cleared(level).pieces.length, level.pieces.length - new Set(GROUNDS.flatMap(g => g.cleared.map(p => p.join()))).size);
+});
+
+test('people can get to all there is to find at each, and off again from wherever they climb', () => {
+  for (const v of VISITORS) {
+    const w = plot(island(), v, 0, '#86c353'), nav = buildNav(w), edge = nodeAt(nav, -18, 0, -18, 0.75), there = flood(nav, [edge]), back = flood(nav, [edge], { back: true });
+    assert.ok(v.finds.length >= 2 && v.finds.length <= 4, `${v.id} has ${v.finds.length} finds`);
+    for (const [x, y, z] of v.finds) {
+      const q = nodeAt(nav, x, y, z, 0.75), at = `${v.id} ${x.toFixed(1)}, ${y}, ${z.toFixed(1)}`;
+      assert.ok(fits(w, x, y + 0.02, z), `no room at ${at}`);
+      assert.ok(y < 0.1 || !fits(w, x, y - 0.15, z), `no floor at ${at}`);
+      assert.ok(q >= 0 && Math.abs(nav.y[q] - y) < 0.4 && there[q] && back[q], `no way to ${at} and back`);
+    }
+    assert.ok(v.finds.some(f => f[1] > 1.4), `${v.id} has nothing up high`);
+    for (let q = 0; q < nav.x.length; q++) assert.ok(!there[q] || back[q], `${v.id} has no way off from ${nav.x[q]}, ${nav.y[q].toFixed(2)}, ${nav.z[q]}`);
+  }
+});
+
+test('robots go round and between, and fetch what lies on the ground', () => {
+  const w = island(), had = w.grid.ids.length;
+  while (!guideOf(w, 1000));
+  for (const [i, v] of VISITORS.entries()) for (const [n, g] of GROUNDS.entries()) {
+    if (v.on && v.on !== (g.bare ? 'sand' : 'grass')) continue;
+    const town = [i, n, (i + n) % 4], here = withTown(w, town), { nav, good } = guideOf(here, 0)!, [p] = parties(town), name = `${v.id} at ${g.name}`;
+    const walk = (a: number, b: number) => finish(pathSteps(nav, a, b));
+    // From the open just outside it, on whichever sides can be got to at all.
+    const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => nodeAt(nav, g.x + a * (HALF - 0.6), g.y, g.z + b * (HALF - 0.6), 2, good)).filter(q => q >= 0);
+    assert.ok(sides.length > 1, name);
+    for (const q of sides.slice(1)) {
+      const way = walk(sides[0], q);
+      assert.ok(way, `${name}: no way across`);
+      for (const s of way) assert.ok(s.low || s.ladder || fits(here, s.x, s.y + 0.02, s.z), `${name}: through something at ${s.x}, ${s.z}`);
+    }
+    for (const { at } of findsOf(p)) if (at[1] < g.y + LOW) { const q = nodeAt(nav, ...at, 0.75, good); assert.ok(q >= 0 && walk(sides[0], q), `${name}: robots can't fetch what is at ${at}`); }
+  }
+  assert.equal(w.grid.ids.length, had);
+});
+
+test('what is painted answers, for a while at the most once, and everything to find is put out once', () => {
+  const laid: number[][] = [], host = { ticks: 100, rnd: seeded(3), lay: (_: string, at: number[]) => laid.push(at) }, town = [0, 1, 2], part = visitors(host as unknown as Host, town), [p] = parties(town), [bell] = p.visitor.answers!;
+  part.tick!(); part.tick!();
+  assert.deepEqual(laid, findsOf(p).map(f => f.at));
+  part.painted!(1, [p.ground.x, p.ground.y + 40, p.ground.z], [0, 1, 0]); assert.deepEqual(part.view().rung, []);
+  part.painted!(1, placed(p, bell.at), [0, 1, 0]); assert.deepEqual(part.view().rung, [0, 100]);
+  host.ticks = 105; part.painted!(1, placed(p, bell.at), [0, 1, 0]); assert.deepEqual(part.view().rung, [0, 100]);
+  host.ticks = 200; part.painted!(1, placed(p, bell.at), [0, 1, 0]); assert.deepEqual(part.view().rung, [0, 200]);
+  assert.ok(groundAt(island(), p.ground.x, p.ground.z) === p.ground.y);
+});

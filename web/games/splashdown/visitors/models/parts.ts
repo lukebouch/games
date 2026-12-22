@@ -10,11 +10,12 @@ export type Visitor = {
   /** What the map calls it, and what everyone is told as the match starts, before the name of where it is. */
   name: string; says: string;
   /** Its pin's colour on the map. */ c: string;
+  /** The only ground it suits, if it doesn't suit both. */ on?: 'sand' | 'grass';
   build(k: Kit): void;
   /** Feet, on a floor of its own or the ground, and what may lie there, each as likely. */
   finds: readonly (readonly [x: number, y: number, z: number, kinds: readonly Kind[]])[];
   /** What answers when paint lands on it: its middle, and how far from that counts. */
-  answers?: readonly { at: P3; r: number; sound: 'bell' | 'boom' | 'squeak' | 'horn' | 'clang' | 'chirp' }[];
+  answers?: readonly { at: P3; r: number; sound: 'bell' | 'boom' | 'squeak' | 'horn' | 'clang' | 'chirp' | 'roar' | 'woof' | 'whoosh' }[];
   /** What moves, drawn afresh each frame. `t` stands still for whoever asked for less motion, and `since` is the seconds since one of `answers` was last painted, or Infinity. */
   draw?(r: Rig, t: number, since: (n: number) => number): void;
 };
@@ -78,4 +79,19 @@ export function wheel(k: Kit, x: number, y: number, z: number, r: number, c: str
 export function fling(i: number, s: number, up: number, wide: number): P3 {
   const a = i * 2.399, v = 0.4 + 0.6 * ((i * 0.618) % 1), drag = (1 - Math.exp(-1.6 * s)) / 1.6;
   return [Math.cos(a) * wide * v * drag, up * (0.6 + 0.4 * ((i * 0.37) % 1)) * drag * 1.6 - 1.7 * s * s * 0.5, Math.sin(a) * wide * v * drag];
+}
+/** A round slab, `r` out from x, z, its bottom at y: three boxes that make an octagon. */
+export function disc(k: Kit, x: number, y: number, z: number, r: number, h: number, c: string, f: Flags = off) {
+  k.box(r * 1.5, h, r * 1.5, c, x, y, z, f); k.box(r * 2, h, r * 0.84, c, x, y, z, f); k.box(r * 0.84, h, r * 2, c, x, y, z, f);
+}
+/** Something turned on a lathe: rounds one on another, each how far out and how high, from y up. Gives the height of its top. */
+export function turned(k: Kit, x: number, y: number, z: number, rounds: readonly (readonly [r: number, h: number, c?: string])[], c: string, f: Flags = off): number {
+  for (const [r, h, own] of rounds) { disc(k, x, y, z, r, h, own ?? c, f); y += h; }
+  return y;
+}
+/** A table with a bench along each side, its length east and west. */
+export function picnic(k: Kit, x: number, z: number, turn = 0, c = PLANK, cloth?: string) {
+  const put = (w: number, h: number, d: number, col: string, a: number, y: number, b: number, solid = false) => { const [i, j] = turn % 2 ? [-b, a] : [a, b]; k.box(turn % 2 ? d : w, h, turn % 2 ? w : d, col, x + i, y, z + j, solid ? {} : { deco: true }); };
+  put(2.2, 0.12, 0.9, c, 0, 0.72, 0, true); if (cloth) { put(1.5, 0.03, 0.94, cloth, 0, 0.84, 0); for (const s of both) put(1.5, 0.2, 0.03, cloth, 0, 0.64, s * 0.46); }
+  for (const s of both) { put(2.2, 0.1, 0.35, c, 0, 0.36, s * 0.85, true); put(0.12, 0.74, 0.7, TIMBER, s * 0.8, 0, 0); put(0.12, 0.1, 1.9, TIMBER, s * 0.8, 0.27, 0); }
 }

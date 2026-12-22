@@ -6,6 +6,8 @@ import { cleared } from './visitors/grounds.ts';
 import level from './levels/island.json' with { type: 'json' };
 
 let built: World | null = null;
+/** Whether a world is the island, without building it to find out. */
+export const isIsland = (w: World) => w === built;
 /** Never change it. */
 export function island(): World {
   if (built) return built;

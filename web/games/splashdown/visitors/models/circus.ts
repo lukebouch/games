@@ -4,10 +4,10 @@ import { word } from '../../../paintball/pieces/parts.ts';
 import { CREAM, DARK, GAY, GOLD, INK, IRON, NAVY, PINK, PLANK, RED, SKY, STEEL, STRAW, TEAL, TIMBER, WHITE, around, ball, both, bulbs, columns, fling, glow, off, pennants, rod, slice, wheel, type Visitor } from './parts.ts';
 
 /** The big top: its middle, how far out its wall is, how high that is, and how high the platforms of the high wire are. */
-const TX = -1, TZ = -3, R = 7.5, EAVE = 3.4, WIRE = 4.6, POLE = 3.4;
+const TX = -1, TZ = -3, R = 7.5, EAVE = 3.5, WIRE = 3.8, POLE = 3;
 const canvas = (x: number, z: number) => slice(x, z, 16) % 2 ? RED : CREAM;
 /** The roof's height over a point: steeper toward the poles, as canvas hangs. */
-const roof = (r: number) => EAVE + 7.4 * Math.max(0, 1 - r / R) ** 1.35;
+const roof = (r: number) => EAVE + 8.2 * Math.max(0, 1 - r / R) ** 1.2;
 /** The hole in the crown, for whoever climbs up there. */
 const CROWN = 1.05;
 
@@ -32,8 +32,8 @@ function bigTop(k: Kit) {
   for (let i = 0; i < 20; i++) { const a = (i + 0.5) / 20 * Math.PI * 2, x = Math.cos(a) * 3.35, z = Math.sin(a) * 3.35; if (Math.abs(x) > 1.1) { k.off(0.95, 0.42, 0.95, i & 1 ? RED : WHITE, TX + x, 0, TZ + z); k.deco(1, 0.08, 1, GOLD, TX + x, 0.42, TZ + z); } }
   // Benches in three steps either side, blue with a star on each end.
   for (const s of both) for (let t = 0; t < 3; t++) {
-    const x = TX + s * (4.75 + t * 0.85), l = [6.4, 6, 5][t];
-    k.box(0.85, 0.5 * (t + 1), l, t & 1 ? SKY : NAVY, x, 0, TZ); k.deco(0.5, 0.05, l - 0.2, CREAM, x, 0.5 * (t + 1), TZ);
+    const x = TX + s * (4.75 + t * 0.85), l = [6.4, 6, 6][t];
+    k.box(0.85, 0.5 * (t + 1), l, t & 1 ? SKY : NAVY, x, 0, TZ); if (t > 1) k.box(1.05, 0.5 * (t + 1), l, NAVY, x + s * 0.95, 0, TZ); k.deco(0.5, 0.05, l - 0.2, CREAM, x, 0.5 * (t + 1), TZ);
     for (const e of both) k.deco(0.4, 0.4, 0.04, GOLD, x, 0.5 * t + 0.06, TZ + e * (l / 2 + 0.01), { rz: 0.78 });
   }
 }
@@ -54,10 +54,10 @@ function highWire(k: Kit) {
   for (let i = -5; i <= 5; i++) rod(k, [TX + i * 0.44, 2.7, TZ - 2], [TX + i * 0.44, 2.7, TZ + 2], 0.035, WHITE);
   for (const i of both) for (const j of both) rod(k, [TX + i * 2.2, 2.7, TZ + j * 2], [TX + i * 2.9, 0.42, TZ + j * 2.5], 0.09, IRON);
   // Two swings, to and fro across the ring.
-  for (const s of both) k.moving({ kind: 'rock', axis: 'across', swing: 0.5, rate: 1.5, phase: s, x: TX + s * 2.2, y: 7.3, z: TZ + s * 1.4, yaw: 0 }, () => {
+  for (const s of both) k.moving({ kind: 'rock', axis: 'across', swing: 0.5, rate: 1.5, phase: s, x: TX + s * 2.2, y: 6.9, z: TZ + s * 1.4, yaw: 0 }, () => {
     const x = TX + s * 2.2, z = TZ + s * 1.4;
-    for (const e of both) k.deco(0.05, 2.6, 0.05, CREAM, x, 4.7, z + e * 0.45);
-    k.deco(0.12, 0.12, 1.2, GOLD, x, 4.6, z);
+    for (const e of both) k.deco(0.05, 2.6, 0.05, CREAM, x, 4.3, z + e * 0.45);
+    k.deco(0.12, 0.12, 1.2, GOLD, x, 4.2, z);
   });
 }
 
@@ -116,18 +116,19 @@ function lion(k: Kit) {
   k.placed(LX, 0, LZ, 1, () => {
     k.box(5, 0.35, 2.5, RED, 0, 0.75, 0); k.deco(5.2, 0.14, 2.7, GOLD, 0, 0.98, 0);
     k.off(5.2, 0.3, 2.8, NAVY, 0, 3.3, 0); k.off(4.4, 0.25, 2, NAVY, 0, 3.6, 0); k.deco(5.4, 0.14, 3, GOLD, 0, 3.24, 0);
-    for (const s of both) { k.off(0.4, 2.2, 2.5, RED, s * 2.3, 1.1, 0); k.deco(0.44, 1.6, 0.1, GOLD, s * 2.3, 1.4, 1.27); k.deco(0.44, 1.6, 0.1, GOLD, s * 2.3, 1.4, -1.27); }
+    k.off(0.4, 2.2, 2.5, RED, -2.3, 1.1, 0); for (const e of both) k.off(0.4, 2.2, 0.5, RED, 2.3, 1.1, e);
+    for (const s of both) { k.deco(0.44, 1.6, 0.1, GOLD, s * 2.3, 1.4, 1.27); k.deco(0.44, 1.6, 0.1, GOLD, s * 2.3, 1.4, -1.27); }
     k.off(4.4, 2.2, 0.2, '#b8352c', 0, 1.1, -1.1);
     // Bars. Balls go between them.
-    for (let i = 0; i < 9; i++) if (i !== 7) k.deco(0.09, 2.2, 0.09, IRON, -1.9 + i * 0.46, 1.1, 1.14);
-    k.off(3.4, 2.2, 0.1, IRON, -0.45, 1.1, 1.14, { hide: true, see: true });
+    for (let i = 0; i < 9; i++) k.deco(0.09, 2.2, 0.09, IRON, -1.9 + i * 0.46, 1.1, 1.14);
+    k.off(4.4, 2.2, 0.1, IRON, 0, 1.1, 1.14, { hide: true, see: true });
     for (const s of both) for (const e of both) wheel(k, s * 1.6, 0, e * 1.3, 0.62, GOLD, SKY, 'z', 0.18);
     k.deco(2.4, 0.75, 0.1, GOLD, 0, 3.75, 1.3); k.deco(2.2, 0.6, 0.12, RED, 0, 3.82, 1.31); word(k, 'LION', 0, 4.12, 1.39, 0.1, CREAM);
     // A cat, asleep on a cushion.
     k.deco(1.1, 0.16, 0.9, PINK, -0.9, 1.1, 0); k.deco(0.6, 0.26, 0.4, '#e8963c', -0.9, 1.26, 0); k.deco(0.1, 0.27, 0.41, '#c9742a', -0.8, 1.26, 0); k.deco(0.1, 0.27, 0.41, '#c9742a', -1.02, 1.26, 0);
     k.deco(0.28, 0.25, 0.28, '#e8963c', -1.28, 1.26, 0.12); for (const e of both) k.deco(0.08, 0.09, 0.05, '#e8963c', -1.28 + e * 0.09, 1.5, 0.12); k.deco(0.3, 0.09, 0.1, '#c9742a', -0.6, 1.26, 0.26, { ry: 0.6 }); k.deco(0.05, 0.04, 0.02, PINK, -1.28, 1.34, 0.27);
-    // Steps up to the gap in the bars.
-    k.box(1.1, 0.4, 0.7, PLANK, 1.35, 0, 1.75); k.box(1.1, 0.75, 0.4, PLANK, 1.35, 0, 1.3);
+    // Steps up to the end, which somebody has left open.
+    k.box(0.5, 0.75, 1.2, PLANK, 2.8, 0, 0); k.box(0.5, 0.4, 1.2, PLANK, 3.3, 0, 0); k.deco(0.1, 2.1, 1.3, IRON, 2.62, 1.12, 1.5, { ry: 0.9 });
   });
 }
 
@@ -148,7 +149,7 @@ export const circus: Visitor = {
     ball(k, 4.8, 1.45, 8.6, 0.78, 0.26, (x, _, z) => GAY[slice(x, z, 6)]);
     for (const [x, z, t] of [[-9.6, -6.5, 0], [-9.6, -4.9, 0]]) k.placed(x, 0, z, t, () => { k.off(1.5, 1, 1.2, STRAW, 0, 0, 0); for (const s of both) k.deco(0.1, 1.02, 1.24, DARK, s * 0.4, 0, 0); });
   },
-  finds: [[TX, WIRE, TZ - POLE, ['goldRifle', 'goldSniper', 'goldMachine']], [LX, 1.1, LZ + 1.1, ['smock', 'boots']], [TX, 0.05, TZ, ['paint', 'grenades']], [CX + 2.4, 0, CZ + 1.8, ['machine', 'rpg']]],
+  finds: [[TX, WIRE, TZ - POLE, ['goldRifle', 'goldSniper', 'goldMachine']], [LX, 1.1, LZ + 0.6, ['smock', 'boots']], [TX, 0.05, TZ, ['paint', 'grenades']], [CX + 2.4, 0, CZ + 1.8, ['machine', 'rpg']]],
   answers: [{ at: [SX, 0.6, SZ + 0.2], r: 1.15, sound: 'bell' }, { at: [CX - 1.5, 2.2, CZ], r: 2.7, sound: 'boom' }],
   draw(r, t, since) {
     // The puck, up and down again. Without anyone to hit it, it lies at the bottom.

@@ -1,5 +1,5 @@
 // What is different about today. Nearly every match has one surprise, settled as it starts: something everyone has, something about what lies around, or something that comes out of the sky.
-import { PISTOL, SNIPER } from '../../paintball/rules.ts';
+import { PISTOL, RPG, SNIPER } from '../../paintball/rules.ts';
 import { GUN_OF, KINDS, isGold, type Kind, type Worn } from '../gear.ts';
 
 export type Day = {
@@ -11,7 +11,8 @@ export type Day = {
   /** Supply drops come all through the match, not only as the ring closes. */ airmail?: true;
   /** What goes on by itself (server.ts and show.ts). */ goes?: 'rollcall' | 'wanted' | 'stars' | 'parade';
 };
-const goldOf = (k: Kind) => KINDS.find(g => isGold(g) && !isGold(k) && GUN_OF[g] === GUN_OF[k] && GUN_OF[k] !== undefined) ?? k;
+/** The golden one of a gun, or for one of the odd ones, which there are none of, a golden rifle. */
+const goldOf = (k: Kind): Kind => GUN_OF[k] === undefined || isGold(k) ? k : KINDS.find(g => isGold(g) && GUN_OF[g] === GUN_OF[k]) ?? (GUN_OF[k] === RPG ? k : 'goldRifle');
 
 /** The first is a day like any other. They are kept by number, in settings and in what is sent, so add to the end. */
 export const DAYS: readonly Day[] = [

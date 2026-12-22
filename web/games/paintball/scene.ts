@@ -25,7 +25,7 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
-import { ABOVE, BELOW, Sea, sea } from './sea.ts';
+import { ABOVE, BELOW, type Flow, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
@@ -56,6 +56,8 @@ type Mover = {
   x?: number; y?: number; z?: number; r?: number;
   /** Small local prop (cow tail, swinging sign, door) that can be distance-culled when far away. */
   small?: boolean;
+  /** It floats on the sea, and goes up and down with it when a game moves that. */
+  floats?: boolean;
   /** Large arena mover inside the sun shadow frustum that casts a dynamic shadow on Ultra. */
   cast?: boolean;
 };
@@ -64,7 +66,7 @@ export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
   /** Everything that moves. */
   readonly things: Boxes;
-  readonly streaks = new Boxes(220, streakMaterial());
+  readonly streaks = new Boxes(800, streakMaterial());
   readonly turnBlur = new TurnBlur();
   /** Your own hands and gun, drawn over the rest. */
   readonly hands: Boxes;
@@ -388,7 +390,7 @@ export class Field {
           this.moving.push({ mesh: m, pose, cast: inArena });
         } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel' || way.kind === 'clock' || (way.kind === 'train' && way.track.miniature)) {
           const r = sweepRadius(m, way), small = way.kind === 'train' || (way.kind === 'rock' && r < 3.5);
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small && way.kind !== 'clock' });
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, floats: way.kind === 'boat', cast: inArena && !small && way.kind !== 'clock' });
         } else {
           this.moving.push({ mesh: m, pose, cast: inArena });
         }
@@ -574,7 +576,7 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, this.waterFast); m.renderOrder = 1;
+      const m = new Mesh(g, this.waterFast); m.renderOrder = 1; m.userData.openSea = true;
       this.extras.push(m);
     }
   }
@@ -625,6 +627,19 @@ void main() {
     }));
     stars.renderOrder = 3;
     return stars;
+  }
+  /** What the water at that height is made of, for a game that draws its own there for a while, whether everything is drawn the plain way just now, and how light it is out there, about 1.4 being a fine noon. */
+  waterAt(y: number) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
+    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, light: this.white.g, plain: this.appliedLevel === 'Low' || saving() };
+  }
+  private flow: Flow | null = null;
+  /** Leaves out the water at that height and the open sea, for a game that says where they are instead, or shows them again. */
+  moveWater(y: number, flow: Flow | null) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01), hidden = !!flow;
+    if (this.sea?.level === y) this.sea.flow(this.flow = flow);
+    // Whether each is drawn at all is for the quality to say.
+    for (const m of [...plane?.meshes ?? [], ...this.extras]) if (plane?.meshes.includes(m as Mesh) || m.userData.openSea) m.layers.set(hidden ? 31 : 0);
   }
   /** The sky and the air as they are now, in a world with heavens of its own, and how much of the paint out in the open the rain has washed out, 0 to 1. Everything drawn from now on goes by it. */
   skies(s: Sky, wash = 0) {
@@ -706,7 +721,7 @@ void main() {
   private torch = false;
   private clearWorld() {
     this.ultra?.setWorld(null);
-    this.sea?.dispose(); this.sea = undefined;
+    this.sea?.dispose(); this.sea = undefined; this.flow = null;
     this.request?.abort(); this.request = undefined;
     this.traced = this.paint.wet.value = false;
     seen.weatherMap.value = null;
@@ -740,6 +755,8 @@ void main() {
     this.extras = []; this.distant = []; this.country = null; this.guest = [];
     this.appliedLevel = null;
   }
+  /** Takes off the paint where `wet` says. */
+  rinse(wet: (x: number, y: number, z: number) => boolean) { this.paint.rinse(wet); }
   clearPaint() { this.paint.clear(); this.ripples.clear(); }
   /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
   sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }
@@ -898,6 +915,7 @@ void main() {
         if (!mv.mesh.visible) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
+      if (this.flow && mv.floats && mv.mesh) { mv.mesh.position.y += this.flow.rise(mv.x!, mv.z!); mv.mesh.updateMatrix(); }
     }
     this.wildlife.begin(); this.smoke.begin();
     const lively = !low && !calm && !scoped && this.vision === EYES;

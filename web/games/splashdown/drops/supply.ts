@@ -25,7 +25,7 @@ export const dueAt = (stages: readonly Stage[], n: number) => n ? stages[n].to :
 /** One thing to each side of where it lands. */
 export const layout = ([x, y, z]: Crate['p']) => [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([i, j]) => [x + i * ROUND, y, z + j * ROUND] as [number, number, number]);
 /** A golden gun, a smock, paint, and something rare. */
-export const contents = (rnd: () => number): Kind[] => [pick(['goldRifle', 'goldSniper', 'goldMachine'], rnd), 'smock', 'paint', pick(['rpg', 'wings', 'boots', 'radar', 'sentry'], rnd)];
+export const contents = (rnd: () => number): Kind[] => [pick(['goldRifle', 'goldSniper', 'goldMachine'], rnd), 'smock', 'paint', pick(['rpg', 'wings', 'boots', 'radar', 'sentry', 'blunderbuss', 'bouncer', 'bubbles', 'slingshot', 'tent', 'sprinkler', 'bush'], rnd)];
 
 /** Whether there is room there under open sky, level enough for what is in one to lie round it. Whatever is built on the island later may be in the way of one of CLEARINGS. */
 export const isClear = (w: World, p: Crate['p']) => [p, ...layout(p)].every(([x, y, z]) => {

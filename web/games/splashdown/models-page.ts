@@ -1,13 +1,21 @@
 // A bare page that draws the models for scripts/splashdown-models.ts, lit much as on the field.
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
-import { POSE, fighter } from '../paintball/models.ts';
+import { POSE, fighter, hands, type Hold } from '../paintball/models.ts';
+import { THING, type Gun } from '../paintball/rules.ts';
+import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
+import { FLYING } from './arms/models.ts';
+import { bush, duck, inHand, pad, pot, smoke as fog, sprigs, sprinkler, tent } from './arms/things.ts';
+import { THINGS } from './arms/rules.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
+import { gunModel } from '../paintball/guns.ts';
+import { streakMaterial } from '../paintball/motion-blur.ts';
 import { crate, smoke } from './drops/models.ts';
+import { FLEET, fleetCounts } from './fleet/shots.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
@@ -15,7 +23,7 @@ import type { Shape } from './chute.ts';
 import { indexWorld } from '../paintball/world.ts';
 import { shots as wardrobe } from './wardrobe/page.ts';
 
-type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes) => void };
+type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes, film: Boxes) => void };
 const crowd = (b: Boxes) => STANDS.forEach(([x, z, yaw], i) => { b.rig.reset().move(x, 0, z).ry(yaw); fighter(b.rig, { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3 }); });
 const ride = (down: number, full = true) => (b: Boxes) => { plane(b.rig.reset(), 1.3, down); if (full) crowd(b); };
 /** Someone under a canopy, their chest at `x`, `y`, `z`. */
@@ -28,8 +36,14 @@ const jumper = (b: Boxes, i: number, x: number, y: number, z: number, a: Partial
 const FLAT = indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float32Array(64 * 64) }, boxes: [], ladders: [], water: [], lamps: [], flags: [], palette: { azimuth: 0, elevation: 45 } } as never);
 /** Eight of them in a row. */
 const loot = (gap: number, from = 0) => (b: Boxes) => KINDS.slice(from, from + 8).forEach((k, i) => find(b.rig.reset().move((3.5 - i) * gap, 0, 0), k, k === 'smock' ? 0.35 : 2.2 + i * 0.35));
+const ODD: readonly OddGun[] = [BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT];
+/** Someone holding a gun of these, `yaw` round. */
+const armed = (b: Boxes, x: number, z: number, yaw: number, gun: Gun, i: number, more = {}) => fighter(b.rig.reset().move(x, 0, z).ry(yaw), { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3, gun, ...more });
+/** What someone sees of their own hands, looking along -z from the middle, eight at once in a grid. */
+const held = (list: Partial<Hold>[]) => (b: Boxes) => list.forEach((h, i) => hands(b.rig.reset().move((i % 3 - 1) * 2.1, 1.1 - Math.floor(i / 3) * 1.7, -1.4), { c: COLORS[i % 4], outfit: 0, ammo: 9, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: BLUNDERBUSS, aim: 0, ...h }));
 /** Everything there is a picture of. */
 const SHOTS: Record<string, Shot> = {
+  ...FLEET,
   plane: { eye: [27, 9, -31], to: [0, 2, 3], fov: 52, size: 40, ground: -60, draw: ride(0) },
   behind: { eye: [16, 6, 42], to: [0, 2, 6], fov: 48, size: 40, ground: -60, draw: ride(1) },
   below: { eye: [30, -44, -34], to: [0, 0, 3], fov: 42, size: 40, ground: -60, draw: ride(1) },
@@ -45,19 +59,30 @@ const SHOTS: Record<string, Shot> = {
   settling: { eye: [9, 5, 9], to: [0, 2.5, -2], fov: 60, size: 14, ground: 0, draw: b => { for (const [i, t] of [0.5, 1, 1.5].entries()) lying(b.rig, heap(FLAT, { by: i + 1, p: [(i - 1) * 9, 0, 0], yaw: 0 }, null), COLORS[i], t); } },
   loot: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75) },
   gear: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 8) },
+  arms: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 21) },
+  'arms-2': { eye: [0, 2.4, -7], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: b => (['pad', 'tent', 'sprinkler', 'bush'] as const).forEach((k, i) => find(b.rig.reset().move((1.5 - i) * 1.8, 0, 0), k, 2.2 + i)) },
+  'odd-guns': { eye: [-1.5, 2, -5.4], to: [0, 1, 0], fov: 44, size: 6, ground: 0, draw: b => ODD.forEach((g, i) => armed(b, (1.5 - i) * 1.45, 0, 0.5, g, i)) },
+  'odd-side': { eye: [-7, 1.6, -0.6], to: [0, 1.15, -0.6], fov: 42, size: 6, ground: 0, draw: b => ODD.forEach((g, i) => armed(b, i * 0.02, (1.5 - i) * 1.6 - 0.2, 0, g, i, { reload: -1 })) },
+  'odd-close': { eye: [-2.6, 0.8, -1.1], to: [0, 0, 0], fov: 46, size: 4, ground: -9, draw: b => ODD.forEach((g, i) => gunModel(b.rig.reset().move(0, 0.55 - Math.floor(i / 2) * 1.05, (0.5 - i % 2) * 1.6 + 0.1).scale(1.05), g, COLORS[i], 9, 0)) },
+  'odd-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held([...ODD.map(item => ({ item })), { item: SLINGSHOT, ammo: 0 }, { item: BLUNDERBUSS, kick: 1 }]) },
+  'thing-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held(THINGS.map(k => ({ item: THING, thing: (r, c) => inHand(r, k, c) }))) },
+  'in-the-air': { eye: [-3, 1.2, -2.2], to: [0, 0.9, 0], fov: 40, size: 5, ground: 0, draw: (b, f) => { ODD.forEach((g, i) => { for (let k = 0; k < 3; k++) { const at = (o: Boxes) => o.rig.reset().move(0, 0.4 + k * 0.72 + (i & 1) * 0.1, (1.5 - i) * 0.9 + k * 0.13); FLYING[g](at(b), COLORS[i], 0.8 + k * 0.4, i * 5 + k, at(f)); } }); } },
+  things: { eye: [1.5, 3, -8.5], to: [0, 0.8, 0], fov: 50, size: 9, ground: 0, draw: b => { armed(b, 4.6, -0.4, 0.2, BLUNDERBUSS, 0); tent(b.rig.reset().move(2.4, 0, 0.6).ry(0.35), COLORS[0], 1, 0, 0); duck(b.rig.reset().move(0, 0, 0).ry(0.4), COLORS[1]); pad(b.rig.reset().move(-1.9, 0, -0.6), COLORS[2]); sprinkler(b.rig.reset().move(-3.6, 0, 0), COLORS[3], 0.6, 0, true); bush(b.rig.reset().move(-5.2, 0, 0.6).ry(0.2), 4, 0); pot(b.rig.reset().move(0.6, 0, -2), COLORS[4], 0.4); } },
+  'things-worn': { eye: [-1.5, 2.6, 7.5], to: [0, 0.9, 0], fov: 50, size: 9, ground: 0, draw: b => { tent(b.rig.reset().move(3, 0, 0), COLORS[0], 1, 0, 0); tent(b.rig.reset().move(-0.6, 0, 0).ry(Math.PI - 0.3), COLORS[1], 0.92, 0.05, 11); duck(b.rig.reset().move(-3, 0, 0.6).ry(2.8), COLORS[1], 0.6); pad(b.rig.reset().move(-4.6, 0, 1), COLORS[2], 0.8, 0.9); armed(b, 1.3, 1.6, 0.3, BOUNCER, 2); sprigs(b.rig.reset().move(1.3, 0, 1.6).ry(0.3)); armed(b, -1.9, 2.6, 2.6, SLINGSHOT, 3); sprigs(b.rig.reset().move(-1.9, 0, 2.6).ry(2.6)); } },
   'loot-25m': { eye: [0, 1.65, -25], to: [0, 0.8, 0], fov: 40, size: 14, ground: 0, grass: true, draw: loot(3, 8) },
   crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
   smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
   ...wardrobe(FLAT),
 };
-const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial());
+// Smoke has no picture here: it is lit by the field's own light, so look at it in the game.
+const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial()), film = new Boxes(800, streakMaterial());
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
 scene.background = new Color('#7fd0f2'); boxes.mesh.castShadow = boxes.mesh.receiveShadow = true;
 const land = new Mesh(new BoxGeometry(400, 1, 400), new MeshLambertMaterial({ color: '#78bd4e' })); land.receiveShadow = true;
 const sea = new Mesh(new BoxGeometry(9000, 1, 9000), new MeshLambertMaterial({ color: '#3aa3dc' }));
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
-scene.add(boxes.mesh, land, sea, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
+scene.add(boxes.mesh, film.mesh, land, sea, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
 
 function show(name: string) {
   const s = SHOTS[name], cam = new PerspectiveCamera(s.fov ?? 45, W / H, 0.1, 6000), k = s.size ?? 20, c = sun.shadow.camera;
@@ -65,14 +90,14 @@ function show(name: string) {
   sun.target.position.set(0, k > 20 ? 14 : 0, 0); sun.position.set(k, k * 1.7, -k * 1.2);
   c.left = c.bottom = -k; c.right = c.top = k; c.near = 0.1; c.far = k * 5; c.updateProjectionMatrix();
   land.position.y = (s.ground ?? 0) - 0.5; sea.position.y = land.position.y - 0.6;
-  boxes.begin(); s.draw(boxes);
+  boxes.begin(); film.begin(); s.draw(boxes, film);
   if (s.grass) for (let i = 0; i < 900; i++) { const x = Math.sin(i * 12.9898) * 9, z = Math.cos(i * 78.233) * 12 - 9; boxes.rig.reset().up(0.05, 0.28, 0.05, i & 1 ? '#5da23c' : '#8fd05f', x, 0, z); }
-  boxes.end(); gl.render(scene, cam);
+  boxes.end(); film.end(); gl.render(scene, cam);
 }
 /** How many boxes each model takes. */
 function counts() {
   const of = (draw: () => void) => { boxes.begin(); boxes.rig.reset(); draw(); return boxes.count; };
-  return { plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])) };
+  return { ...fleetCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])), out: { tent: of(() => tent(boxes.rig, COLORS[0], 1, 0, 10)), duck: of(() => duck(boxes.rig, COLORS[0])), pad: of(() => pad(boxes.rig, COLORS[0])), sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])), bush: of(() => bush(boxes.rig, 1, 0)), fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0)), 'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0)), bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)), hands: ODD.map(item => of(() => held([{ item }])(boxes))), 'hands on things': THINGS.map(k => of(() => held([{ item: THING, thing: (r, c) => inHand(r, k, c) }])(boxes))) } };
 }
 /** One of how to play's pictures, by itself over everything, at a moment or at its still one. */
 function card(n: number, at?: number, party = 0) {

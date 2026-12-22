@@ -1,5 +1,6 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, GUNS, RED, SENTRY, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, RED, SENTRY, RIFLE, THERMAL, THING, specOf, type Gun, type Item } from './rules.ts';
+import { isGun } from './physics.ts';
 import { HELD, gunModel, STEEL } from './guns.ts';
 import { C, GOLD } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
@@ -212,6 +213,8 @@ export type Pose = {
   hands?: readonly [left: Point, right: Point];
   /** Sitting down, their knees bent before them. */
   sit?: boolean;
+  /** Swimming: how far through a stroke, how hard they kick, and from 0 upright, treading water, to 1 stretched out. */
+  swim?: Readonly<{ stroke: number; hard: number; flat: number }>;
 };
 type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
@@ -219,6 +222,8 @@ export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace:
 export const OUT_FOR = 1.5;
 /** Where the last fighter drawn carries a light, looking along -z: under their gun's barrel, or else on their chest. */
 export const LAMP: Frame = new Float64Array(12);
+/** The middle of the back of the last fighter drawn, and their left and right feet, for what else they wear there. */
+export const BACK: Frame = new Float64Array(12), FEET: readonly [left: Frame, right: Frame] = [new Float64Array(12), new Float64Array(12)];
 /** From BEACON_RANK, a short stalk rises behind the head of the last fighter drawn, and the light on its top is here, to be drawn glowing (beacon). */
 export const BEACON: Frame = new Float64Array(12);
 export const BEACON_RANK = 4;
@@ -240,7 +245,7 @@ function elytra(r: Rig, c: string, open: boolean) {
 
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {
-  const { c, crouch } = p, o = p.wear ?? outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
+  const { c, swim } = p, crouch = swim ? 0 : p.crouch, o = p.wear ?? outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
   r.push().scale(0.94);
   if (dead) {
     // Thrown back onto the grass, then gone.
@@ -250,18 +255,22 @@ export function fighter(r: Rig, p: Pose) {
   const hip = 0.72 - crouch * 0.34, lean = crouch * 0.42 + (p.pace > 0.6 ? 0.06 : 0);
   for (const s of [-1, 1]) {
     const go = Math.sin(p.stride + (s > 0 ? 0 : Math.PI)), sit = p.sit && !dead, swing = dead ? -s * 0.25 : sit ? 1.42 : p.climb ? 0.5 + go * 0.5 : p.air ? s * 0.45 : go * 0.75 * p.pace;
-    const thigh = swing + crouch * 1.15, knee = dead ? 0 : sit ? -1.4 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - crouch * 1.75;
+    const kick = swim ? Math.sin(swim.stroke + (s > 0 ? 0 : Math.PI)) : 0, late = swim ? Math.max(0, -Math.cos(swim.stroke + (s > 0 ? 0 : Math.PI))) : 0;
+    const thigh = swim && !dead ? (0.6 + kick * 0.4) * (1 - swim.flat) + kick * 0.5 * swim.hard * swim.flat : swing + crouch * 1.15, knee = dead ? 0 : swim ? -(0.95 - kick * 0.4) * (1 - swim.flat) - (0.16 + late * 0.6 * swim.hard) * swim.flat : sit ? -1.4 : p.climb ? -0.9 : p.air ? -0.7 : -Math.max(0, -Math.cos(p.stride + (s > 0 ? 0 : Math.PI))) * 0.8 * p.pace - crouch * 1.75;
     r.push().move(s * 0.16, hip, 0).rx(thigh);
     o.thigh(r, c, s);
     r.move(0, -0.32, 0).rx(knee);
     o.shin(r, c, s);
-    r.rx(-(thigh + knee) * (dead ? 0 : 0.8));
+    // A swimmer's toes point.
+    r.rx(swim && !dead ? -0.5 - 0.7 * swim.flat : -(thigh + knee) * (dead ? 0 : 0.8));
+    FEET[s < 0 ? 0 : 1].set(r.m);
     o.foot(r, c, s);
     r.pop();
   }
   r.push().move(0, hip - 0.05, 0).rx(-lean);
   o.torso(r, c, p.team);
   if (p.wings && !dead) elytra(r, c, p.air);
+  r.push().move(0, 0.34, 0.2); BACK.set(r.m); r.pop();
   // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
     const z = o.chest ?? (p.outfit === TROOPER ? -0.25 : -0.21), c = p.paint, edge = tint(c, 0.64);
@@ -303,7 +312,7 @@ export function fighter(r: Rig, p: Pose) {
   r.pop();
 }
 
-export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; /** Clothes of their own instead. */ wear?: Outfit | null; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
+export type Hold = { c: string; /** Which of OUTFITS they wear, for their sleeves. */ outfit: number; /** Clothes of their own instead. */ wear?: Outfit | null; ammo: number; /** The gun is made of gold. */ gold?: boolean; reload: number; kick: number; bobX: number; bobY: number; lagX: number; lagY: number; tall: boolean; draw: number; item: Item; /** Draws what another game brings to throw or set down, while that is in hand. */ thing?: (r: Rig, c: string) => void; /** 0 at the hip to 1 looking down it. */ aim: number; /** There is a light under the barrel. */ torch?: boolean };
 export const handFov = (tall: boolean) => tall ? 74 : 62;
 
 function holdGun(r: Rig, h: Hold) {
@@ -331,17 +340,18 @@ export function hands(r: Rig, h: Hold) {
     r.pop();
     return;
   }
-  if (h.item === GRENADE || h.item === SENTRY) {
-    if (h.item === GRENADE) grenade(r.push().move(0, 0.08, -0.1).scale(1.7), c); else sentry(r.push().move(0, -0.1, -0.2).scale(0.4), c, 0, 0, 0);
+  if (h.item === GRENADE || h.item === SENTRY || h.item === THING) {
+    if (h.item === THING) h.thing?.(r.push().move(0, 0.02, -0.1), c);
+    else if (h.item === GRENADE) grenade(r.push().move(0, 0.08, -0.1).scale(1.7), c); else sentry(r.push().move(0, -0.1, -0.2).scale(0.4), c, 0, 0, 0);
     r.pop();
     r.box(0.2, 0.17, 0.2, a.glove, 0, -0.17, 0.02).box(0.21, 0.21, 0.8, a.fore, 0.08, -0.22, 0.5);
     r.pop();
     return;
   }
-  const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
+  const gun = isGun(h.item) ? h.item : RIFLE, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
+  gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * specOf(gun).hopper)), h.kick);
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

@@ -70,7 +70,9 @@ export const showWardrobe: Show = ({ field, myId, colour, say, laden, me, now: c
       if (!v) return;
       const r = field.things.rig, eye = field.cam.position, t = still() ? 0 : now, { stands, racks, strewn } = v;
       const seen = (x: number, y: number, z: number) => Math.hypot(x - eye.x, y - eye.y, z - eye.z) < SEEN && field.inView(x, y + 0.9, z, 1.3);
-      for (let i = 0; i < racks.length; i++) { const x = stands[i * 3], y = stands[i * 3 + 1], z = stands[i * 3 + 2]; if (seen(x, y, z)) stand(r.reset().move(x, y, z), racks[i], FRESH[i % FRESH.length], t); }
+      // People walk right through a stand, and the hat on it is as high as their eyes.
+      const within = (x: number, y: number, z: number) => Math.hypot(x - eye.x, z - eye.z) < 0.85 && Math.abs(y + 1.5 - eye.y) < 1.2;
+      for (let i = 0; i < racks.length; i++) { const x = stands[i * 3], y = stands[i * 3 + 1], z = stands[i * 3 + 2]; if (seen(x, y, z) && !within(x, y, z)) stand(r.reset().move(x, y, z), racks[i], FRESH[i % FRESH.length], t); }
       for (let i = 0; i < strewn.length; i += LAID) {
         const [by, hat, x, y, z] = [strewn[i], strewn[i + 1], strewn[i + 2], strewn[i + 3], strewn[i + 4]], k = key(strewn, i);
         if (!fallen.has(k)) { const p = by ? at(by) : undefined; fallen.set(k, p && !still() ? { at: now, x: p.x, y: p.y + 1.6, z: p.z } : null); }

@@ -8,8 +8,8 @@ import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
 export const NAME = 'Splashdown Island';
-/** The island, in place of one of Paintball's maps, and the song it borrows (its place in Paintball's SONGS). */
-export const MAP = 100, SONG = 5;
+/** The island, in place of one of Paintball's maps. */
+export const MAP = 100;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
   party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },
@@ -45,6 +45,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Some places are known for what lies there, and supply drops with golden guns come down where everyone can see. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
+  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. You land with a pistol and little paint, so look for more: carry up to three guns, refill them from paint tins, and find golden guns, wings, spring boots and a radar. Now and then there is something odder: a gun that shoots round corners, a decoy duck, a tent to hide in. Some places are known for what lies there, and supply drops with golden guns come down where everyone can see. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

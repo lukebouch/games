@@ -1,9 +1,10 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
-import type { Extra, Hang, Soul } from '../paintball/arena.ts';
+import type { Extra, Hang, Pocket, Soul } from '../paintball/arena.ts';
 import type { Card, Meter } from '../paintball/hud.ts';
-import type { Pin } from '../paintball/minimap.ts';
-import type { Player } from '../paintball/match.ts';
+import type { Dot, Pin } from '../paintball/minimap.ts';
+import type { Bait, Player } from '../paintball/match.ts';
+import type { Gun } from '../paintball/rules.ts';
 import type { Weapon } from '../paintball/physics.ts';
 import type { Control, Vec } from '../paintball/protocol.ts';
 import type { World } from '../paintball/world.ts';
@@ -33,7 +34,11 @@ export type Host = {
   /** Leaves something lying there, and gives its Find's id. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): number;
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
+  /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
+  /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
+  /** Washes off the paint where `wet` says, and breaks the sentries where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
@@ -44,6 +49,7 @@ export type Part = {
   /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
   /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
+  /** Where a robot off somewhere, or nowhere, should go instead, whatever it was after. */ heed?(p: Player, to: Spot | null): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ sight?(): number;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
@@ -51,6 +57,9 @@ export type Part = {
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
   /** Paint has landed on the island itself: whose, where, and which way that surface faces. */ painted?(by: number, at: Vec, n: Vec): void;
   /** A grenade or rocket of theirs went off, painting whatever is within `reach` metres in its sight. */ boom?(by: Player, at: Vec, reach: number): void;
+  /** Whether something of this part hides one spot from another, though paint may go through it. */ veils?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
+  /** Whether `p` can't tell that someone in plain sight is someone. */ hides?(o: Player, p: Player): boolean;
+  /** What of this part a robot would break. Ids are below 0. */ baits?(p: Player): readonly Bait[];
   /** What everyone is told, 30 times a second: numbers rounded, in flat lists where there are many, as only what changed is sent. */ view(): Partial<View>;
   /** What only they are told. */ own?(id: number): Partial<Own>;
 };
@@ -63,7 +72,9 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
   /** The colour someone wears. */ colour(id: number): string;
   /** Tells everyone's radio something about the island as a whole, in a sentence or two. It waits its turn, though what is `urgent` cuts in. `say` is for what is only about them. */ news(words: string, urgent?: boolean): void;
+  /** What the radio is saying, or null. */ radio(): string | null;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
+  /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
@@ -84,12 +95,19 @@ export type Shown = {
   meters?(): Meter[];
   card?(open: boolean): Card | null;
   pins?(): Pin[];
+  flood?(): CanvasImageSource | null;
+  heave?(x: number, z: number): number | null;
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;
   /** Whether what a ball met there makes a noise of its own, and needn't clang as well. */ soft?(at: Vec): boolean;
   /** Something of theirs to show with the final scores, the same each time it is asked. */ keepsake?(): HTMLElement | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
+  veils?(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
+  hides?(id: number): boolean;
+  dots?(): Dot[];
+  /** What of this part is in their pocket, unless that is grenades or a sentry. */ pocket?(): Pocket | null;
+  used?(): void;
   after?(k: Control, seq: number): boolean;
   soul?(dt: number): Soul | null;
   /** What someone who is out can turn into. */ turns?: string;

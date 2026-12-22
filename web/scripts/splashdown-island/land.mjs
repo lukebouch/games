@@ -795,7 +795,7 @@ for (const [is, a, b, turn] of LOOSE) { // As near there as it floats.
 // ---- Where people start without the balloon, and the hill every level must have
 let spawns = 0;
 for (let z = -240; z <= 240; z += 40) for (let x = -290; x <= 290; x += 41) for (let i = 0; i < 160; i++) {
-  const X = Math.round(x + rnd(-18, 18)), Z = Math.round(z + rnd(-18, 18)), c = cellOf(X + 0.01, Z + 0.01); if (inland[c] < 9 || near8[c] < 4 || isle[c]) continue;
+  const X = Math.round(x + rnd(-18, 18)), Z = Math.round(z + rnd(-18, 18)), c = cellOf(X + 0.01, Z + 0.01); if (inland[c] < 9 || near8[c] < 4 || isle[c] || onGreen(X, Z, 12)) continue; // A show's ground is levelled, and eased for 7 m round it.
   let ok = true; for (const [n] of cells([X - 2, Z - 2, X + 2, Z + 2])) if (Y[n] !== Y[c] || stood[n] || !Number.isNaN(wet[n]) || crag[n] || steep[n]) { ok = false; break; } if (!ok) continue;
   P('free-for-all-spawn', X, Z, undefined, Math.floor(rnd(0, 4))); stand(X, Z, 2); spawns++; break;
 }

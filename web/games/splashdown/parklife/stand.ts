@@ -13,6 +13,8 @@ export const SHARE: Record<Kind, number> = { rod: 0.7, viewer: 0.72, fire: 0.75,
 export const REACH: Record<Kind, number> = { rod: 1.7, viewer: 1.5, fire: 2.4, spring: 2, stall: 2, kite: 1.7 }, STRAY = 0.9;
 /** How much room each takes up, in metres round where they stand to use it. */
 export const ROOM: Record<Kind, number> = { rod: 1.4, viewer: 1.5, fire: 2.4, spring: 2.5, stall: 2, kite: 1.6 };
+/** How much more it leaves round the middle of a boat, cart or balloon, so that one press is never for both. */
+export const HULL = 3.5;
 /** Only one at a time can use these. */
 export const ALONE: readonly Kind[] = ['rod', 'viewer', 'kite'];
 
@@ -30,8 +32,8 @@ export function standsOf(w: World): (Stand | null)[] {
     ...VIEWERS.map(([x, y, z, yaw]) => (lookout(w, { x, y, z, yaw }) ? { kind: 'viewer' as const, x, y, z, yaw } : null)), ...at('fire', FIRES, 1.6), ...at('spring', SPRINGS, 2), ...at('stall', STALLS, 1.2), ...at('kite', KITES, 0.6),
   ];
   w.surge = surge;
-  // A chest, or where a ride is got on, has the spot to itself.
-  for (const [i, s] of all.entries()) if (s && w.marks?.some(m => Math.hypot(m.x - s.x, m.z - s.z) < ROOM[s.kind] && Math.abs(m.y - s.y) < 4)) all[i] = null;
+  // A chest, or where a ride is got on, has the spot to itself, and a boat all its length.
+  for (const [i, s] of all.entries()) if (s && w.marks?.some(m => Math.hypot(m.x - s.x, m.z - s.z) < ROOM[s.kind] + (m.kind === 'craft' ? HULL : 0) && Math.abs(m.y - s.y) < 4)) all[i] = null;
   known.set(w, all);
   return all;
 }

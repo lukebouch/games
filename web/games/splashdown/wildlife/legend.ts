@@ -36,6 +36,8 @@ const COAT = 46;
 const DRAWN = 130, WORTH = 1500;
 /** What somebody on foot needs, for the way its footprints lead. */
 const AFOOT: Needs = { wide: 0, tall: 22, step: 0.56, wade: 0.4 };
+/** How far the thunderbird keeps over whatever is under it, in metres. */
+const CLEAR = 9;
 
 const ticks = (s: number) => Math.round(s / TICK), yawTo = (dx: number, dz: number) => Math.round(Math.atan2(-dx, -dz) * 100);
 const spot = newAt();
@@ -236,7 +238,7 @@ export class Fable {
     }
     this.face(LOOK, b, 1.2);
   }
-  /** The top of whatever stands highest where it would be circling, roofs and treetops and all. */
+  /** The top of whatever stands highest where it would be circling, roofs and treetops and all, though a thin mast may be missed. */
   private tallest(x: number, z: number): number {
     const { world: w } = this.host, from = 150;
     let top = 0;
@@ -248,8 +250,8 @@ export class Fable {
     const { home, act: a } = this, dx = b.x - home[0], dz = b.z - home[1], d = Math.hypot(dx, dz) || 1, f = Math.min(1, 55 / d), t = this.host.ticks + REACT, x = home[0] + dx * f, z = home[1] + dz * f;
     const far = Math.hypot(a[5] - a[2], a[6] - a[3]), u = clamp((t - a[1]) * TICK * 14 / (far / 10 + 12), 0, 1), s = u * u * (3 - 2 * u), mid = (i: number) => Math.round(a[i] + (a[i + 3] - a[i]) * s);
     // High enough there, and high enough all the way over.
-    const x0 = mid(2) / 10, z0 = mid(3) / 10, y0 = mid(4) / 10; let y = Math.max(floorAt(this.land, x, z) + 13, this.tallest(x, z) + 6);
-    for (const g of [0.2, 0.35, 0.5, 0.65, 0.8]) y = Math.max(y, y0 + (this.tallest(x0 + (x - x0) * g, z0 + (z - z0) * g) + 6 - y0) / g);
+    const x0 = mid(2) / 10, z0 = mid(3) / 10, y0 = mid(4) / 10; let y = Math.max(floorAt(this.land, x, z) + 13, this.tallest(x, z) + CLEAR);
+    for (const g of [0.2, 0.35, 0.5, 0.65, 0.8]) y = Math.max(y, y0 + (this.tallest(x0 + (x - x0) * g, z0 + (z - z0) * g) + CLEAR - y0) / g);
     this.act = [SOAR, t, mid(2), mid(3), mid(4), tenths(x), tenths(z), tenths(y), 130];
   }
   /** What comes of it: whoever is in the way goes flying, and what was in their hands goes the other way. */

@@ -7,6 +7,7 @@ import { CLEARINGS, LOOT, PLACES } from '../../games/splashdown/places.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { cast, groundAt, lieAt, sees } from '../../games/paintball/world.ts';
 import { castable, floats, level, lookout, type Water } from '../../games/splashdown/parklife/ground.ts';
+import { HULL } from '../../games/splashdown/parklife/stand.ts';
 
 const w = island(), nav = buildNav(w), size = nav.x.length;
 const place = (name: string) => PLACES.find(p => p.name === name)!;
@@ -23,7 +24,7 @@ for (const q of w.boxes) if (q.deco && q.y1 - q.y0 > 0.25) for (let x = Math.flo
 const bare = (p: { x: number; y: number; z: number }, r: number) => { for (let x = Math.floor(p.x - r); x <= p.x + r; x++) for (let z = Math.floor(p.z - r); z <= p.z + r; z++) for (const q of leaves.get(x * 4096 + z) ?? []) if (q.x1 > p.x - r && q.x0 < p.x + r && q.z1 > p.z - r && q.z0 < p.z + r && q.y1 > p.y + 0.15 && q.y0 < p.y + 2) return false; return true; };
 const open = (p: { x: number; y: number; z: number }) => !cast(w, p.x, p.y + 1.8, p.z, 0, 1, 0, 30);
 /** Clear of where loot lies and drops land, and of chests and rides. */
-const free = (p: { x: number; z: number }, r: number) => LOOT.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r) && CLEARINGS.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r + 1.5) && (w.marks ?? []).every(m => off(m, p) > r + 1);
+const free = (p: { x: number; z: number }, r: number) => LOOT.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r) && CLEARINGS.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > r + 1.5) && (w.marks ?? []).every(m => off(m, p) > r + (m.kind === 'craft' ? HULL + 0.5 : 1));
 /** Dry floors under open sky, one every couple of metres, which can be walked to and away from. */
 const floors: { x: number; y: number; z: number }[] = [];
 for (let i = 0; i < size; i++) if (there[i] && back[i] && !nav.wet[i] && !nav.off[i] && Math.abs(nav.x[i] - Math.round(nav.x[i])) < 0.3 && Math.abs(nav.z[i] - Math.round(nav.z[i])) < 0.3) { const p = { x: nav.x[i], y: round(nav.y[i]), z: nav.z[i] }; if (open(p)) floors.push(p); }

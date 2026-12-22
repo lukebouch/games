@@ -53,7 +53,7 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
   for (const kind of kinds) { const all = stands.flatMap((s, i) => (s?.kind === kind && there.every(o => Math.hypot(o.x - s.x, o.z - s.z) > o.room + S.ROOM[kind]) ? [i] : [])); for (const i of shuffle(all, h.rnd).slice(0, Math.ceil(all.length * S.SHARE[kind]))) out.add(i); }
   const park = [...out].sort((a, b) => a - b), ticks = (seconds: number) => Math.round(seconds / TICK), later = (from: number, to: number) => ticks(from + h.rnd() * (to - from));
   const side = (p: Player) => (h.teams ? p.team : 1000 + p.id), foe = (p: Player, o: Player) => o !== p && o.alive && !(h.teams && o.team === p.team);
-  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.seat && !b.rail && !b.ride && !b.glide && !b.line; };
+  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.seat && !b.mount && !b.rail && !b.ride && !b.glide && !b.line; };
   const taken = (n: number, by: number) => S.ALONE.includes(stands[n]!.kind) && [...using].some(([id, u]) => id !== by && u.n === n);
   const near = (p: Player, s: Stand) => Math.abs(p.body.y - s.y) < 1.3 && Math.hypot(p.body.x - s.x, p.body.z - s.z) < S.REACH[s.kind];
   /** Whether the sea has gone out from under its float. */

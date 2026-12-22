@@ -4,7 +4,7 @@ import type { Player } from '../../paintball/match.ts';
 import { ticks } from '../../paintball/rules.ts';
 import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
 import { HULL, REACH as BY, standsOf } from '../parklife/stand.ts';
-import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import type { Season } from '../skies/days.ts';
 import type { Herds } from '../wildlife/herds.ts';
 import { landOf } from '../wildlife/land.ts';
@@ -52,7 +52,7 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   const tell = () => { told = [...eaters].flatMap(([id, e]) => [id, e.k, e.at, e.plant]); };
   const pick = (n: number) => { if (gone.has(n)) return false; gone.add(n); foraged = [...foraged, n]; return true; };
   /** Whether they have their hands and mouth free: on their feet, or swimming. */
-  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.glide && !b.tumble; };
+  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble; };
   const touches = (p: Player, g: Grown, more = 0) => { const b = p.body, up = g.y - b.y; return up > -2.1 && up < 1.5 && Math.hypot(g.x - b.x, g.z - b.z) < plantOf(g.kind).reach + more; };
   /** How far off something is, counting twice as far to the side of where they look, and three times behind them. */
   const off = (p: Player, o: Spot) => { const dx = o.x - p.body.x, dz = o.z - p.body.z; return 2 * Math.hypot(dx, dz) + dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw); };
@@ -65,7 +65,7 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. Boats, chests and the like have been asked already, and nothing grows by those. */
   function meant(p: Player): Grown | null {
     const g = reach(p);
-    return g && h.reached(p).some(o => o !== g && off(p, o) < off(p, g)) ? null : g;
+    return g && h.reached(p).some(o => o !== g && plainly(p, o) < plainly(p, g)) ? null : g;
   }
   function eats(p: Player, g: Grown) {
     if (!pick(g.n)) return;
@@ -103,9 +103,11 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
         if ((now + p.id) % LOOKS === 0 && !isRobot(p.id)) { const g = meant(p); if (g) offered.set(p.id, g.n); else offered.delete(p.id); }
         const e = eaters.get(p.id);
         if (e && (!b.ate || !p.alive)) { eaters.delete(p.id); tell(); }
-        if ((now + p.id) % 3 || !free(p)) continue;
-        for (const g of balls) if (!gone.has(g.n) && Math.abs(g.x - b.x) < TREAD && Math.abs(g.z - b.z) < TREAD && Math.abs(g.y - b.y) < 0.7) { burst(g); h.did(p, 'forage', PUFFBALL); }
-        if (!isRobot(p.id) || now < (mulls.get(p.id) ?? 0)) continue;
+        // Hooves will do it as well as boots.
+        const on = p.alive && b.mount, feet = on || b, wide = on ? TREAD + 0.5 : TREAD;
+        if ((now + p.id) % 3 || !on && !free(p)) continue;
+        for (const g of balls) if (!gone.has(g.n) && Math.abs(g.x - feet.x) < wide && Math.abs(g.z - feet.z) < wide && Math.abs(g.y - feet.y) < 0.7) { burst(g); h.did(p, 'forage', PUFFBALL); }
+        if (on || !isRobot(p.id) || now < (mulls.get(p.id) ?? 0)) continue;
         const g = nearest(p, PASSES - plantOf(0).reach);
         if (g) { mulls.set(p.id, now + ticks(MULLS)); if (fancies(p, g)) eats(p, g); }
       }

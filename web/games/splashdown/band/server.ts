@@ -6,7 +6,7 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import { fits } from '../../paintball/physics.ts';
 import { sees, type Post } from '../../paintball/world.ts';
-import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
 import { strew } from '../toys/toy.ts';
 import { ABOUT, KINDS, WAYS, highOf } from './kinds.ts';
 import { POSES, type One } from './company.ts';
@@ -16,8 +16,8 @@ import { lumps } from './solid.ts';
 
 /** How near G reaches an instrument, and somewhere to sit, in metres. */
 const REACH = 1.75, SEAT = 1.45;
-/** How much further off something counts as being that is right behind them, in metres, as for the island's people (folk/). */
-const SQUARELY = 1.2;
+/** How much further off somewhere to sit counts as being than it is, in metres, as whatever else is there is likelier to be what they are after. */
+const LAST = 0.9;
 /** Seconds between one time that somebody playing gives themselves away and the next, and the most of their range that robots hear. */
 const HEARD = 2.5, EARS = 110;
 /** Seconds that two sit or play side by side before they are friends, and how near each other that is, in metres. */
@@ -40,20 +40,28 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
   strew(w, posts, 'band');
   const at = new Map<number, Playing>(), seated = new Map<number, { s: Sit; yaw: number; since: number; till: number }>(), beside = new Map<string, number>(), pals = new Set<string>(), goals = new Map<number, Goal>();
   const between = ([a, b]: readonly [number, number]) => ticks(a + h.rnd() * (b - a)), foe = (p: Player, o: Player) => o !== p && o.alive && !(h.teams && o.team === p.team);
-  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.seat && !b.rail && !b.ride && !b.glide && !b.line && !b.tumble; };
+  const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.mount && !b.seat && !b.rail && !b.ride && !b.glide && !b.line && !b.tumble; };
   const used = (i: number) => h.players.some(p => p.alive && jumper(p).perch?.i === i), taken = (s: Sit) => [...seated.values()].some(o => o.s === s || (o.s.x - s.x) ** 2 + (o.s.z - s.z) ** 2 < 0.36 && Math.abs(o.s.y - s.y) < 1);
-  /** How plainly G is for something there: the least is the plainest. */
-  function cost({ body: b, yaw }: Player, o: Spot): number { const d = Math.hypot(o.x - b.x, o.z - b.z); return d < 0.3 ? d : d + SQUARELY * (1 + (Math.sin(yaw) * (o.x - b.x) + Math.cos(yaw) * (o.z - b.z)) / d); }
   /** What G would be for, for them, but for whatever else it may be more plainly for. */
   function handy(p: Player): Left | Sit | null {
     const b = p.body;
     if (!onFoot(p) || !b.ground) return null;
     let best: Left | Sit | null = null, least = Infinity;
-    left.forEach((q, i) => { if (Math.abs(q.x - b.x) < REACH && Math.abs(q.z - b.z) < REACH && Math.abs(q.y - b.y) < 1.2 && Math.hypot(q.x - b.x, q.z - b.z) < REACH && !used(i)) { const c = cost(p, q) - 0.4; if (c < least) { least = c; best = q; } } });
-    for (const s of places) if (Math.abs(s.x - b.x) < SEAT && Math.abs(s.z - b.z) < SEAT && s.y - b.y < 1.3 && s.y - b.y > -0.6 && Math.hypot(s.x - b.x, s.z - b.z) < SEAT) { const c = cost(p, s); if (c < least && !taken(s)) { least = c; best = s; } }
+    left.forEach((q, i) => { if (Math.abs(q.x - b.x) < REACH && Math.abs(q.z - b.z) < REACH && Math.abs(q.y - b.y) < 1.2 && Math.hypot(q.x - b.x, q.z - b.z) < REACH && !used(i)) { const c = plainly(p, q) - 0.4; if (c < least) { least = c; best = q; } } });
+    for (const s of places) if (Math.abs(s.x - b.x) < SEAT && Math.abs(s.z - b.z) < SEAT && s.y - b.y < 1.3 && s.y - b.y > -0.6 && Math.hypot(s.x - b.x, s.z - b.z) < SEAT) { const c = plainly(p, s); if (c < least && !taken(s)) { least = c; best = s; } }
     return best;
   }
-  const reach = (p: Player): Spot | null => (jumper(p).perch ? p.body : handy(p));
+  /** Where that counts as being, for G to be shared with whatever else is there. */
+  function told({ body: b, yaw }: Player, q: Left | Sit): Spot {
+    const x = q.x - b.x, z = q.z - b.z, d = Math.sqrt(x * x + z * z), far = Math.max(AGAINST, d) + ('pose' in q ? LAST : 0), k = d > 0.05 ? far / d : 0;
+    return k ? { x: b.x + x * k, y: b.y, z: b.z + z * k } : { x: b.x - Math.sin(yaw) * far, y: b.y, z: b.z - Math.cos(yaw) * far };
+  }
+  const reach = (p: Player): Spot | null => { if (jumper(p).perch) return p.body; const q = handy(p); return q && told(p, q); };
+  /** What G is for, for them, unless it is more plainly for something else. */
+  function wish(p: Player): Left | Sit | null {
+    const q = handy(p), least = q ? plainly(p, told(p, q)) - 1e-6 : 0;
+    return q && !h.reached(p).some(o => plainly(p, o) < least) ? q : null;
+  }
   function put(p: Player, q: Left | Sit) {
     const b = jumper(p), i = left.indexOf(q as Left);
     delete b.line; delete b.jet;
@@ -92,10 +100,8 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
     press(p) {
       const b = jumper(p);
       if (b.perch) { up(p); return true; }
-      const q = handy(p);
+      const q = wish(p);
       if (!q) return false;
-      const c = cost(p, q), own = q as Spot;
-      if (h.reached(p).some(o => o !== own && cost(p, o) < c)) return false;
       put(p, q);
       return true;
     },
@@ -153,7 +159,7 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
       const p = h.find(id), b = p && jumper(p);
       // Only for whoever has slowed down by it, so that nobody running past is told a thing.
       if (!p || isRobot(id) || !b || b.perch || b.vx * b.vx + b.vz * b.vz > 9) return {};
-      const q = handy(p);
+      const q = wish(p);
       return !q ? {} : { perch: 'pose' in q ? -1 - q.pose : 1 + left.indexOf(q) };
     },
   };

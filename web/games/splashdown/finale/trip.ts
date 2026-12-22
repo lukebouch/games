@@ -39,7 +39,7 @@ export function where(x: number, z: number, places: readonly Place[] = PLACES): 
   return Math.hypot(by.x - x, by.z - z) < by.r ? `at ${name}` : `near ${name}`;
 }
 /** How it went: `fate` is what put them out, if anything did, and `by` who. */
-export type End = { won: boolean; tied?: boolean; fate: string | null; by: string | null; splats: number; finds: number; gold: number; day: string | null; sky?: string | null };
+export type End = { won: boolean; tied?: boolean; fate: string | null; by: string | null; splats: number; finds: number; gold: number; day: string | null; sky?: string | null; /** Helpings of fries eaten and heads hit as a gull, if they were one. */ gull?: readonly [number, number] | null };
 /** What the postcard says, a line at a time, put differently from one match to the next. */
 export function words(t: Trip, e: End, rnd: () => number): string[] {
   const l = t.landed, say = (...of: string[]) => pick(of, rnd), end = t.route.length ? where(t.route[t.route.length - 2], t.route[t.route.length - 1]) : '';
@@ -53,6 +53,7 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
   if (e.day || e.sky) lines.push(`${e.day ? `It was ${e.day}` : 'The sky'}${e.sky ? `${e.day ? ', and the sky' : ''} was all ${e.sky.toLowerCase()}` : ''}.`);
   if (e.splats) lines.push(say(`I got ${e.splats} of them.`, `Splats: ${e.splats}. They were very good about it.`));
   lines.push(e.tied ? say('Nobody won, or everybody did.', 'We called it a draw.') : e.won ? say('We came home dry!', 'Not a drop on us at the end.', 'And we won!') : e.fate === 'ring' ? say(`The ring caught me up ${end}.`, `I stayed too long ${end}.`) : e.fate === 'sea' ? 'I ran out of breath down there.' : e.fate && e.by ? say(`Then ${e.by} got me ${end}.`, `All went well until I met ${e.by} ${end}.`) : e.fate ? `It ended ${end}.` : say('We nearly had it.', 'So close!'));
+  if (e.gull) { const [n, on] = e.gull; lines.push(`Then I was a seagull${n ? `, and had ${n === 1 ? 'somebody’s fries' : `${n} helpings of fries`}` : ''}${on ? `${n ? '.' : ','} ${on === 1 ? (n ? 'Got someone on the head.' : 'and got someone on the head.') : `${n ? 'Got' : 'and got'} ${on} people on the head.`}` : '.'}`); }
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));
   return lines;
 }

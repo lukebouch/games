@@ -21,7 +21,7 @@ const SAYS: Record<Award, (n: number) => [what: string, how: string]> = {
 
 export const showTrip: Show = ({ world, myId, me, name }) => {
   const trip = newTrip();
-  let v: View | null = null, own: Own | null = null, badges: Task[] = [], since = 0, finds = 0, gold = 0, by = 0, last: Mine | null = null, made: HTMLElement | null = null;
+  let v: View | null = null, own: Own | null = null, gull: Own['gull'] | null = null, badges: Task[] = [], since = 0, finds = 0, gold = 0, by = 0, last: Mine | null = null, made: HTMLElement | null = null;
   /** Once, as the scores come up. */
   function make(v: View): HTMLElement | null {
     const w = world(), mine = v.players.find(p => p.id === myId), list = el('ul', 'sd-awards');
@@ -30,7 +30,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
     const won = (v.won ?? []).some(n => n === name(myId) || n === TEAM_NAMES[mine.team]), fate = own?.out ?? null;
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase(), day = v.day ? DAYS[v.day]?.name ?? null : null, n = Math.round(Math.abs(v.flight.x0 + v.flight.z0));
     let seed = n * 7919 + myId; const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
-    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day }, rnd), `${name(myId)}`, { day, won, n, date: today, patches: badges.filter(isDone).map(([k]) => TASKS[k].patch) });
+    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day, gull }, rnd), `${name(myId)}`, { day, won, n, date: today, patches: badges.filter(isDone).map(([k]) => TASKS[k].patch) });
     card.setAttribute('role', 'img'); card.ariaLabel = 'A postcard of your trip, with the way you went drawn on the island';
     const save = button('ghost', () => card.toBlob(b => {
       if (!b) return;
@@ -41,7 +41,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
   }
   return {
     view(next, o) {
-      v = next; own = o; badges = o.badges ?? badges;
+      v = next; own = o; badges = o.badges ?? badges; gull = o.gull ?? gull;
       if (o.got && o.got.n > finds) { finds = o.got.n; if (isGold(o.got.kind)) gold++; }
       if (o.out && o.by && o.by !== myId) by = o.by;
     },

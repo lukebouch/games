@@ -34,3 +34,8 @@ body.touch:not(.pad) .pb-meters i{width:5em}
   .pb-end section:has(.sd-keep) h2{font-size:clamp(2.2rem,8cqh,5rem)}
 }
 @media(prefers-reduced-motion:no-preference){.sd-keep figure{animation:sd-post .5s .35s cubic-bezier(.2,1.3,.4,1) both}@keyframes sd-post{from{translate:0 40%;rotate:9deg;opacity:0}}}
+/* The radio, in the colours of a park's own signs. */
+.pb-radio{left:50%;top:calc(2.3% + clamp(1.5rem,4cqh,2.3rem) + clamp(1.7rem,4.1cqh,2.6rem));translate:-50% 0;display:flex;align-items:center;gap:.6em;width:max-content;max-width:min(34rem,46cqw);box-sizing:border-box;background:#5a3a22;color:#fff0cf;border:3px solid var(--ink);box-shadow:inset 0 0 0 2px #ffcf3f66;padding:.38em .8em .42em .65em;font:600 clamp(.74rem,2cqh,1.05rem)/1.28 var(--body);animation:pb-in .22s;z-index:1}
+.pb-radio i{flex:none;position:relative;align-self:center;width:1.3em;height:1.95em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' shape-rendering='crispEdges'%3E%3Cpath fill='%2320283a' d='M1 0h2v5H1zM0 5h12v13H0z'/%3E%3Cpath fill='%2346526b' d='M2 11h8v1H2zM2 13h8v1H2zM2 15h8v1H2z'/%3E%3Cpath fill='%23ffcf3f' d='M2 7h5v2H2z'/%3E%3Cpath fill='%23ff5a48' d='M9 7h1v2H9z'/%3E%3C/svg%3E") 0/100% 100% no-repeat}.pb-radio i::after{content:'';position:absolute;left:.42em;top:-.1em;width:.55em;height:.55em;box-sizing:border-box;border:.13em solid #ffcf3f;border-left-color:#0000;border-bottom-color:#0000;border-radius:0 100% 0 0;animation:sd-on-air .9s steps(2) infinite}
+@keyframes sd-on-air{to{opacity:0}}@media(prefers-reduced-motion:reduce){.pb-radio,.pb-radio i::after{animation:none}}
+.touch:not(.pad) .pb-radio{max-width:52cqw;font-size:11px}@media(max-width:600px){.pb-radio{max-width:90cqw;font-size:.72rem}}

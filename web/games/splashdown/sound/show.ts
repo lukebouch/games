@@ -3,7 +3,6 @@ import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ALIVE } from '../../paintball/protocol.ts';
 import { TEAM_NAMES, isTeams } from '../../paintball/rules.ts';
-import { waterAt } from '../../paintball/world.ts';
 import { planeAt } from '../flight.ts';
 import type { Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
@@ -30,8 +29,8 @@ const SOAKED = 1.2;
 export const showSound: Show = s => {
   const { signal, field, myId, world, left, me, view } = s, outdoors = new Outdoors(s);
   let seen = 0, first = true, soaked = 0, played = false, mourning = 0, diving = false;
-  unask(); Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, won: null });
-  signal.addEventListener('abort', () => { unask(); ears.known = false; ears.ring = ears.fight = ears.under = 0; });
+  unask(); Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, talk: false, won: null });
+  signal.addEventListener('abort', () => { unask(); ears.known = false; ears.ring = ears.fight = ears.under = 0; ears.talk = false; });
   return {
     view(v, o) {
       const cam = field.cam.position;
@@ -46,13 +45,12 @@ export const showSound: Show = s => {
       if (v.phase === 'over' && v.won) { const mine = v.players.find(p => p.id === myId); ears.won = !mine || (isTeams(v.mode) ? v.won.includes(TEAM_NAMES[mine.team]) : !!(mine.f & ALIVE)); }
     },
     frame(dt, tick) {
-      const v = view(), w = world();
-      if (!v || !w) return;
+      const v = view();
+      if (!v || !world()) return;
       const cam = field.cam.position, m = me(), day = dayOf(v) ?? FINE;
-      ears.known = true; ears.x = cam.x; ears.z = cam.z; ears.dark = dark(day); ears.snow = day.snow;
+      ears.known = true; ears.x = cam.x; ears.z = cam.z; ears.dark = dark(day); ears.snow = day.snow; ears.talk = !!s.radio();
       ears.fight = Math.max(0, ears.fight - dt * Math.max(0.05, ears.fight) / CALMS);
-      const top = waterAt(w, cam.x, cam.y, cam.z), under = top !== undefined && top > cam.y + 0.05;
-      ears.under = clamp(ears.under + (under ? dt : -dt) * 6, 0, 1); soaked = under ? soaked + dt : 0;
+      ears.under = clamp(ears.under + (field.under ? dt : -dt) * 6, 0, 1); soaked = field.under ? soaked + dt : 0;
       if (soaked > SOAKED) want('deep');
       ears.ring = v.phase === 'play' && v.ring && !m?.aboard && !m?.air ? closeness(v.ring, left(), m ? m.x : cam.x, m ? m.z : cam.z) : 0;
       mourning = Math.max(0, mourning - dt);

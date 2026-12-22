@@ -32,6 +32,10 @@ import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
 import { showTrip } from './finale/show.ts';
 import { showBadges } from './badges/show.ts';
+import { Air } from './radio/air.ts';
+import { showRadio } from './radio/show.ts';
+import { voice } from './radio/sounds.ts';
+import { showGulls } from './gull/show.ts';
 import { showSound } from './sound/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
@@ -59,7 +63,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showLife, showHorizon, showSound];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showSound];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -80,12 +84,11 @@ export const ride: Extra['open'] = given => {
   /** How many finds they had when last told. */
   let got: number | null = null;
   const mine = () => me() as Mine | null;
-  const stage: Stage = { ...given, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time) };
-  const parts: Shown[] = SHOWS.map(open => open(stage));
+  const air = new Air();
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time) };
+  const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
-  /** Which of the ring's circles they have been told of, or null before the first view. */
-  let circle: number | null = null;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
   function ease(id: number, a: Shape, k: number) {
     let f = flyers.get(id);
@@ -122,10 +125,6 @@ export const ride: Extra['open'] = given => {
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
       got = n;
       for (const p of parts) p.view?.(v, o as Own);
-      if (v.phase !== 'play') return;
-      const ahead = aheadOf(v.ring!, v.left)?.n ?? 0;
-      if (circle !== null && ahead > circle) say(`The next ring is on your map${forDevice({ keys: ' (Y)', pad: '', touch: '' })}`, false);
-      circle = ahead;
     },
     worn() {
       const m = mine();
@@ -156,6 +155,7 @@ export const ride: Extra['open'] = given => {
       for (const all of [flyers, riders]) for (const [id, f] of all) if (f.seen < time - 0.5) all.delete(id);
       noises(dt, v.phase === 'over' ? null : m);
       for (const p of parts) p.frame?.(dt, tick, part);
+      if (air.tick(dt) && air.on && v.phase === 'play') tell(voice(air.on), 0, 0.5);
     },
     seat(id) {
       const q = riders.get(id);
@@ -201,7 +201,8 @@ export const ride: Extra['open'] = given => {
     },
     ask() {
       const m = mine();
-      if (!v || !m || v.phase === 'over') return null;
+      if (!v || v.phase === 'over') return null;
+      if (!m) return first(p => p.ask?.());
       if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
         const w = world();
@@ -231,8 +232,12 @@ export const ride: Extra['open'] = given => {
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     card: open => first(p => p.card?.(open)),
+    radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     gadget: () => first(p => p.gadget?.()),
+    after: (k, seq) => parts.some(p => p.after?.(k, seq)),
+    soul: dt => first(p => p.soul?.(dt)),
+    turns: parts.find(p => p.turns)?.turns ?? null,
     keepsake: () => first(p => p.keepsake?.()),
     blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };

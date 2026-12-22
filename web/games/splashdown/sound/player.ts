@@ -11,8 +11,8 @@ import { DISTRICTS } from './regions.ts';
 import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from './score.ts';
 import type { Ask, Played } from './worker.ts';
 
-/** What the music goes by, set as often as you like. `known` once there is somewhere to listen from, `under` is how far under water they are, 0 to 1, and `won` how the match ended for them, null until it has. */
-export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, dark: 0, snow: 0, won: null as boolean | null };
+/** What the music goes by, set as often as you like. `known` once there is somewhere to listen from, `under` is how far under water they are, 0 to 1, `talk` whether the radio is talking, and `won` how the match ended for them, null until it has. */
+export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, talk: false, dark: 0, snow: 0, won: null as boolean | null };
 
 /** Seconds before a bar begins that it is asked for: no earlier than it has to be, so that the music can turn at the next bar line. A hidden page wakes only once a second. */
 const LEAD = 0.55, HIDDEN = 3.4;
@@ -24,6 +24,8 @@ const KEEP = 20;
 const NEAR = 150;
 /** How much louder the band is played than it comes, which leaves the calm of it about where Paintball's songs are at their calmest and no moment louder than those at their height. */
 const LOUD = 1.6;
+/** How much of it is taken off by the thick of a fight, and by the radio talking. */
+const FIGHT = 0.35, TALK = 0.3;
 /** Hertz that get through under water, and out of it. */
 const MURK = 520, CLEAR = 15000;
 /** Seconds before a fetch that failed is tried again. */
@@ -77,7 +79,7 @@ sayChords((seed, bar, beat) => chordAt(chords.get(`${seed},${bar}`) ?? 0, beat))
 /** One cue, playing. `now` is what it goes by at the moment. */
 export class Playing implements Performer {
   private house: House | null = null; private conductor = new Conductor();
-  /** Everything goes through these: the murk of being under water, and a hand that turns it down while there are shots about. */
+  /** Everything goes through these: the murk of being under water, and a hand that turns it down while there are shots about or somebody is on the radio. */
   private murk: BiquadFilterNode; private hand: GainNode; private out: GainNode;
   /** The next bar, and the audio time it begins at, or null before there is one that follows on. */
   private n = 0; private at: number | null = null;
@@ -127,7 +129,7 @@ export class Playing implements Performer {
   }
   /** What is there at once, without waiting for a bar line. Told only what has changed, so as not to fill the timeline. */
   private steer(now: number, { fight }: Now) {
-    const under = Math.round(ears.under * 20) / 20, hand = Math.round(LOUD * (1 - 0.35 * fight) * 20) / 20, { sent } = this;
+    const under = Math.round(ears.under * 20) / 20, hand = Math.round(LOUD * (1 - FIGHT * fight) * (ears.talk ? 1 - TALK : 1) * 20) / 20, { sent } = this;
     if (under !== sent.under) { sent.under = under; this.murk.frequency.setTargetAtTime(CLEAR * (MURK / CLEAR) ** under, now, 0.09); }
     if (hand !== sent.hand) { this.hand.gain.setTargetAtTime(hand, now, hand < sent.hand ? 0.12 : 1.2); sent.hand = hand; }
   }

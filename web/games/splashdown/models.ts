@@ -1,6 +1,6 @@
 // The plane everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
 import { GUN_OF, isGold, type Kind } from './gear.ts';
-import { HOLD_L, HOLD_W } from './flight.ts';
+import { BENCH, FREIGHT, HOLD_H, HOLD_L, HOLD_W, RAMP } from './flight.ts';
 import { C, GOLD } from '../paintball/look.ts';
 import { STEEL, gunModel } from '../paintball/guns.ts';
 import { grenade, sentry } from '../paintball/models.ts';
@@ -14,65 +14,103 @@ const Q = Math.PI / 4;
 
 // ---- The plane
 
-const X = HOLD_W / 2, Z = HOLD_L / 2, TOP = 2.75;
-/** Where the engines hang under the wing. */
-const ENGINES = [-5.6, 5.6];
+const X = HOLD_W / 2, Z = HOLD_L / 2, TOP = HOLD_H;
+/** Where the engines hang under the wing, and how far forward and up the wing is. */
+const ENGINES = [-11, -5.8, 5.8, 11], WING = -1.6, HIGH = TOP + 1.1;
+/** The windows down each side: how far along each is, how wide, and between what heights. */
+const PANES = [-7.4, -4.4, -1.4, 1.6, 4.6, 7.6], PANE = 0.8, SILL = 1.55, HEAD = 2.25;
 
 function hull(r: Rig) {
-  // The belly, under a floor people stand on, with a painted edge to mind.
-  r.up(HOLD_W, 0.14, HOLD_L, DECK, 0, -0.14, 0).up(HOLD_W + 0.24, 0.3, HOLD_L, RED, 0, -0.44, 0).up(HOLD_W - 0.7, 0.45, HOLD_L + 1, SHELL, 0, -0.86, 0).up(HOLD_W - 2, 0.2, HOLD_L, SHADE, 0, -1.04, 0);
-  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) r.up(0.2, 0.03, HOLD_L / 12, i & 1 ? ink : yellow, s * (X - 0.1), 0, (i + 0.5) * HOLD_L / 12 - Z);
-  for (let i = -2; i <= 2; i++) r.up(0.05, 0.02, HOLD_L - 0.6, RIB, i * 0.7, 0, 0);
-  // The roof, and the ribs that hold it up beside the open sides.
-  r.up(HOLD_W + 0.24, 0.42, HOLD_L, SHELL, 0, TOP, 0).up(HOLD_W - 0.6, 0.3, HOLD_L, SHELL, 0, TOP + 0.42, 0).up(HOLD_W + 0.28, 0.14, HOLD_L, BLUE, 0, TOP + 0.05, 0);
-  for (const s of [-1, 1]) for (const z of [-Z + 0.12, -Z / 3, Z / 3, Z - 0.12]) r.up(0.2, TOP, 0.24, SHELL, s * (X + 0.02), 0, z).up(0.08, TOP, 0.3, RIB, s * (X - 0.1), 0, z);
-  for (let i = 0; i < 5; i++) r.up(HOLD_W, 0.1, 0.12, RIB, 0, TOP - 0.1, (i - 2) * 2.4);
-  // A cable down the middle with straps to hold.
-  r.up(0.05, 0.05, HOLD_L, STEEL, 0, TOP - 0.3, 0);
-  for (let i = 0; i < 9; i++) r.up(0.06, 0.34, 0.03, yellow, 0, TOP - 0.62, (i - 4) * 1.3).up(0.2, 0.05, 0.05, yellow, 0, TOP - 0.66, (i - 4) * 1.3);
+  r.up(HOLD_W, 0.14, HOLD_L, DECK, 0, -0.14, 0).up(HOLD_W + 0.5, 0.42, HOLD_L, RED, 0, -0.56, 0).up(HOLD_W - 0.5, 0.45, HOLD_L + 0.4, SHELL, 0, -1.01, 0).up(HOLD_W - 2, 0.2, HOLD_L - 1, SHADE, 0, -1.2, 0);
+  // Rollers down the middle of the floor, and a painted line to keep the benches' feet behind.
+  for (const x of [-0.9, 0.9]) { r.up(0.3, 0.02, HOLD_L - 5, RIB, x, 0, 1.6); for (let i = 0; i < 10; i++) r.up(0.24, 0.03, 0.1, ink, x, 0, i * 1.5 - 5); }
+  for (const s of [-1, 1]) r.up(0.08, 0.02, HOLD_L - 1, yellow, s * (X - BENCH.w - 0.12), 0, 0.3);
+  // The sides, up to the windows, between them and over them. The windows are only gaps.
+  for (const s of [-1, 1]) {
+    const x = s * (X + 0.125);
+    r.up(0.25, SILL, HOLD_L, SHELL, x, 0, 0).up(0.25, TOP - HEAD, HOLD_L, SHELL, x, HEAD, 0).up(0.03, 0.5, HOLD_L, BLUE, s * (X + 0.26), 0.85, 0).up(0.03, 0.12, HOLD_L, yellow, s * (X + 0.26), 0.68, 0);
+    let from = -Z;
+    for (const z of [...PANES, Infinity]) { const to = Math.min(Z, z - PANE / 2); r.up(0.25, HEAD - SILL, to - from, SHELL, x, SILL, (from + to) / 2); from = z + PANE / 2; }
+    for (let i = 0; i < 8; i++) r.up(0.1, TOP, 0.16, RIB, s * (X - 0.04), 0, i * 3 - 9 + (i === 7 ? -2.15 : 0)).up(0.5, 0.12, 0.16, RIB, s * (X - 0.24), TOP - 0.2, i * 3 - 9 + (i === 7 ? -2.15 : 0));
+    r.up(0.06, 0.1, HOLD_L - 1, SHADE, s * (X - 0.05), 1.3, 0).up(0.06, 0.1, HOLD_L - 1, SHADE, s * (X - 0.05), 2.45, 0);
+    bench(r, s);
+  }
+  // The roof, rounded off by a narrower one on top.
+  r.up(HOLD_W + 0.5, 0.55, HOLD_L, SHELL, 0, TOP, 0).up(HOLD_W - 0.8, 0.45, HOLD_L, SHELL, 0, TOP + 0.55, 0);
+  for (let i = 0; i < 8; i++) r.up(HOLD_W, 0.1, 0.16, RIB, 0, TOP - 0.1, i * 2.7 - 9.4);
+  for (let i = 0; i < 4; i++) r.up(0.5, 0.05, 1.2, '#fff6d8', 0, TOP - 0.15, i * 5.4 - 8);
+  // A cable down each side, with straps to hold.
+  for (const s of [-1, 1]) {
+    r.up(0.05, 0.05, HOLD_L - 0.4, STEEL, s * 1.5, TOP - 0.4, 0);
+    for (let i = 0; i < 8; i++) r.up(0.03, 0.55, 0.06, yellow, s * 1.5, TOP - 0.93, i * 2 - 5.4).up(0.05, 0.05, 0.22, yellow, s * 1.5, TOP - 0.97, i * 2 - 5.4);
+  }
+}
+/** Red webbing on a frame, along one side. */
+function bench(r: Rig, s: number) {
+  const { w, h, z0, z1 } = BENCH, x = s * (X - w / 2), d = z1 - z0, m = (z0 + z1) / 2, n = 9;
+  r.up(w, 0.07, d, RED, x, h - 0.07, m).up(0.05, 0.09, d, STEEL, s * (X - w), h - 0.09, m).up(0.05, 0.62, d, RED, s * (X - 0.08), h + 0.1, m);
+  for (let i = 0; i <= n; i++) r.up(0.05, h, 0.05, STEEL, s * (X - w + 0.03), 0, z0 + 0.05 + i * (d - 0.1) / n);
+}
+/** Crates under straps, right at the front. */
+function freight(r: Rig) {
+  for (const [i, [x, z, w, h, d]] of FREIGHT.entries()) {
+    const from = i === 2 ? FREIGHT[0][3] : 0, tall = h - from, c = i === 1 ? TEAL : '#c08a4f', edge = i === 1 ? '#0e8f8b' : HIDE;
+    r.up(w - 0.06, tall, d - 0.06, c, x, from, z).up(w, 0.12, d, edge, x, from, z).up(w, 0.12, d, edge, x, h - 0.12, z);
+    for (const k of [-0.28, 0.28]) r.up(0.1, tall + 0.03, d + 0.03, yellow, x + k * w, from, z);
+  }
 }
 function nose(r: Rig) {
-  // A wall behind the pilots, then the front of it narrowing in steps.
-  r.up(HOLD_W, TOP, 0.16, RIB, 0, 0, -Z - 0.06).up(1, 2, 0.06, HIDE, 0, 0, -Z + 0.04);
-  for (const [w, y, h, d, z, c] of [[5.1, -0.8, 4, 1.7, 0.95, SHELL], [4.5, -0.7, 3.4, 1.3, 2.4, SHELL], [3.7, -0.6, 2.4, 1.1, 3.55, SHELL], [2.7, -0.45, 1.8, 0.8, 4.45, SHELL], [1.6, -0.2, 1.1, 0.5, 5.05, RED]] as const) r.up(w, h, d, c, 0, y, -Z - z);
-  r.up(4.54, 0.3, 1.34, RED, 0, -0.1, -Z - 2.4).up(5.14, 0.3, 1.74, RED, 0, -0.1, -Z - 0.95).up(3.74, 0.3, 1.14, RED, 0, -0.1, -Z - 3.55);
-  r.up(3.9, 0.85, 0.2, GLASS, 0, 1.7, -Z - 3.02).up(4.56, 0.8, 0.8, GLASS, 0, 1.72, -Z - 2.45).up(0.14, 0.9, 0.24, SHELL, 0, 1.68, -Z - 3.03);
+  // A wall behind the pilots with a door in it, then the front of it narrowing in steps.
+  r.up(HOLD_W, TOP, 0.16, RIB, 0, 0, -Z - 0.06).up(1, 2.1, 0.06, HIDE, 2.4, 0, -Z + 0.04);
+  for (const [w, y, h, d, z, c] of [[6.4, -1, 5.7, 2, 1.1, SHELL], [5.7, -0.95, 4.7, 1.5, 2.8, SHELL], [4.8, -0.85, 3.2, 1.3, 4.2, SHELL], [3.7, -0.65, 2.4, 1, 5.3, SHELL], [2.4, -0.35, 1.7, 0.8, 6.2, ink]] as const) r.up(w, h, d, c, 0, y, -Z - z);
+  for (const [w, d, z] of [[6.44, 2.04, 1.1], [5.74, 1.54, 2.8], [4.84, 1.34, 4.2]] as const) r.up(w, 0.42, d, RED, 0, -0.56, -Z - z).up(w, 0.5, d, BLUE, 0, 0.85, -Z - z);
+  r.up(4.7, 1.05, 0.3, GLASS, 0, 2.45, -Z - 3.5).up(5.76, 0.95, 1, GLASS, 0, 2.5, -Z - 2.9).up(0.9, 0.55, 0.1, GLASS, 1.2, 1.55, -Z - 4.86).up(0.9, 0.55, 0.1, GLASS, -1.2, 1.55, -Z - 4.86);
+  for (const x of [-1.2, 0, 1.2]) r.up(0.13, 1.1, 0.34, SHELL, x, 2.43, -Z - 3.52);
 }
-function tail(r: Rig) {
-  // It rises to a point over the ramp, which is let down behind.
-  for (const [w, y, h, d, z] of [[4.9, 2.55, 1.05, 2.4, 1.2], [4, 2.7, 1.05, 2.4, 3.6], [3, 2.9, 0.95, 2.2, 5.9], [1.9, 3.1, 0.8, 2, 8]] as const) r.up(w, h, d, SHELL, 0, y, Z + z).up(w + 0.04, 0.14, d, BLUE, 0, y + 0.18, Z + z);
-  for (const s of [-1, 1]) r.push().move(s * (X - 0.1), 1.6, Z + 1).rx(-0.5).box(0.16, 1.7, 2.5, SHELL).pop();
-  r.push().move(0, -0.14, Z).rx(-0.42).box(HOLD_W - 0.8, 0.16, 3.4, DECK, 0, 0, 1.7);
-  for (let i = 0; i < 5; i++) r.box(HOLD_W - 1.2, 0.04, 0.1, i & 1 ? ink : yellow, 0, 0.1, 0.5 + i * 0.6);
+/** Its back end rises to a point over the ramp, which is hinged at the end of the floor and shuts up against it. */
+function tail(r: Rig, down: number) {
+  const a = (1 - down) * 0.98, tip = [Math.sin(a) * RAMP - 0.14, Z + Math.cos(a) * RAMP];
+  for (const [w, y, h, d, z] of [[HOLD_W + 0.5, TOP, 1, RAMP, RAMP / 2], [5.2, TOP + 0.15, 0.8, 2.6, RAMP + 1.3], [3.8, TOP + 0.3, 0.6, 2.6, RAMP + 3.9], [2.4, TOP + 0.42, 0.44, 2.6, RAMP + 6.5]] as const) r.up(w, h, d, SHELL, 0, y, Z + z).up(w + 0.04, 0.16, d - 0.02, BLUE, 0, y + 0.16, Z + z);
+  // The sides go halfway along the ramp, then slope up over it.
+  for (const s of [-1, 1]) {
+    r.up(0.25, TOP, RAMP / 2, SHELL, s * (X + 0.125), 0, Z + RAMP / 4).up(0.03, 0.5, RAMP / 2, BLUE, s * (X + 0.26), 0.85, Z + RAMP / 4).up(0.25, 0.42, RAMP / 2, RED, s * (X + 0.125), -0.42, Z + RAMP / 4);
+    r.up(0.25, 1.9, RAMP / 4, SHELL, s * (X + 0.125), TOP - 1.9, Z + RAMP * 5 / 8).up(0.25, 0.9, RAMP / 4, SHELL, s * (X + 0.125), TOP - 0.9, Z + RAMP * 7 / 8);
+    r.limb(s * (X - 0.12), TOP - 0.3, Z + RAMP / 2 - 0.2, s * (X - 0.12), tip[0] * 0.8, Z + (tip[1] - Z) * 0.8, 0.09, STEEL);
+  }
+  r.push().move(0, -0.14, Z).rx(-a).up(HOLD_W, 0.14, RAMP, DECK, 0, 0, RAMP / 2).up(HOLD_W - 0.5, 0.2, RAMP - 0.3, SHADE, 0, -0.2, RAMP / 2);
+  for (let i = 0; i < 6; i++) r.up(HOLD_W - 1, 0.02, 0.1, RIB, 0, 0.14, 0.4 + i * 0.6);
+  for (let i = 0; i < 12; i++) r.up(HOLD_W / 12, 0.025, 0.4, i & 1 ? ink : yellow, (i - 5.5) * HOLD_W / 12, 0.14, RAMP - 0.2);
   r.pop();
-  // The fin, with the badge on it, and the little wing on top.
-  for (const [h, d, y, z] of [[1.6, 3.6, 3.7, 7.4], [1.6, 3, 5.3, 8], [1.4, 2.4, 6.9, 8.6]] as const) r.up(0.3, h, d, BLUE, 0, y, Z + z);
-  for (const s of [-1, 1]) r.push().move(s * 0.17, 5.5, Z + 7.8).box(0.05, 1.1, 1.3, yellow).box(0.05, 1.6, 0.7, yellow).box(0.05, 0.4, 1.9, yellow, 0, 0.1, 0).box(0.05, 0.9, 0.24, yellow, 0, -0.9, 0.3).box(0.08, 0.5, 0.6, RED).pop();
-  r.up(9.6, 0.24, 1.9, SHELL, 0, 8.3, Z + 8.9).up(9.64, 0.26, 0.4, RED, 0, 8.29, Z + 8.1);
+  // The fin, with the badge on it, and the little wing under it.
+  const back = Z + RAMP;
+  for (const [h, d, y, z] of [[2, 6, TOP + 0.9, 4.4], [2, 4.9, TOP + 2.9, 5.1], [2, 3.9, TOP + 4.9, 5.7], [1.2, 3, TOP + 6.9, 6.2]] as const) r.up(0.4, h, d, y > TOP + 6 ? RED : BLUE, 0, y, back + z);
+  for (const s of [-1, 1]) r.push().move(s * 0.22, TOP + 4.2, back + 5.2).box(0.05, 1.5, 1.8, yellow).box(0.05, 2.2, 1, yellow).box(0.05, 0.6, 2.6, yellow, 0, 0.1, 0).box(0.05, 1.2, 0.34, yellow, 0, -1.2, 0.4).box(0.08, 0.7, 0.8, RED).pop();
+  r.up(8, 0.32, 3, SHELL, 0, TOP + 0.9, back + 6.2);
+  for (const s of [-1, 1]) r.up(4, 0.26, 2.3, SHELL, s * 6, TOP + 0.93, back + 6.4).up(1.4, 0.24, 1.9, RED, s * 8.6, TOP + 0.94, back + 6.5);
 }
 function wing(r: Rig, t: number) {
-  r.up(5, 0.5, 4.4, SHELL, 0, TOP + 0.6, -1.6);
+  r.up(HOLD_W - 0.4, 0.75, 5.6, SHELL, 0, TOP + 0.75, WING);
   for (const s of [-1, 1]) {
-    r.push().move(s * 2.4, TOP + 0.85, -1.6).rz(s * 0.035);
-    r.box(6, 0.42, 3.8, SHELL, s * 3, 0, 0).box(5, 0.32, 3.1, SHELL, s * 8.4, 0, -0.1).box(3, 0.24, 2.5, RED, s * 12.3, 0, -0.2).box(8, 0.12, 0.7, SHADE, s * 5.4, -0.04, 1.75);
-    r.box(0.24, 0.24, 0.4, s < 0 ? RED : '#4fd06a', s * 13.9, 0, -0.4).pop();
+    r.push().move(s * 2.6, HIGH, WING).rz(s * 0.025);
+    r.box(8, 0.6, 4.8, SHELL, s * 4, 0, 0).box(6, 0.46, 4, SHELL, s * 11, 0, -0.15).box(4.4, 0.34, 3.2, SHELL, s * 16.1, 0, -0.3).box(1.8, 0.3, 2.7, RED, s * 19.1, 0, -0.35).box(11.4, 0.14, 0.9, SHADE, s * 6.4, -0.05, 2.2);
+    r.box(0.3, 0.3, 0.5, s < 0 ? RED : '#4fd06a', s * 20, 0, -0.6).pop();
   }
   for (const [i, x] of ENGINES.entries()) {
-    r.up(1.2, 1.15, 3.4, SHELL, x, TOP + 0.05, -3.2).up(1.24, 0.26, 3.44, BLUE, x, TOP + 0.5, -3.2).up(0.9, 0.85, 0.5, ink, x, TOP + 0.2, -5.1).box(0.42, 0.42, 0.6, yellow, x, TOP + 0.62, -5.5);
+    const y = HIGH - 0.55;
+    r.box(1.3, 1.3, 4.6, SHELL, x, y, WING - 2.6).box(1.34, 0.3, 4.64, BLUE, x, y, WING - 2.6).box(1, 1, 0.6, ink, x, y, WING - 5.1).box(0.46, 0.46, 0.8, yellow, x, y, WING - 5.6).box(0.7, 0.6, 0.8, ink, x, y - 0.1, WING);
     // Turning too fast to follow, so a frame shows them anywhere round.
-    r.push().move(x, TOP + 0.62, -5.55).rz((i ? -1 : 1) * t * 23);
-    for (let k = 0; k < 2; k++) r.push().rz(k * Math.PI / 2).box(0.26, 4.1, 0.07, ink).box(0.27, 0.4, 0.08, yellow, 0, 1.86, 0).box(0.27, 0.4, 0.08, yellow, 0, -1.86, 0).pop();
+    r.push().move(x, y, WING - 5.65).rz((i & 1 ? -1 : 1) * t * 23 + i);
+    for (let k = 0; k < 2; k++) r.push().rz(k * Math.PI / 2).box(0.32, 4.3, 0.08, ink).box(0.33, 0.42, 0.09, yellow, 0, 1.94, 0).box(0.33, 0.42, 0.09, yellow, 0, -1.94, 0).pop();
     r.pop();
   }
-  // Wheels, which stay out.
-  for (const s of [-1, 1]) r.up(0.8, 0.9, 2.8, SHELL, s * (X + 0.1), -1.2, 1.2).box(0.34, 1, 1, ink, s * (X + 0.2), -1.4, 0.7).box(0.34, 1, 1, ink, s * (X + 0.2), -1.4, 1.8);
-  r.box(0.3, 0.8, 0.8, ink, 0, -1.4, -Z - 2.2);
+  // The bulges its wheels are drawn up into.
+  for (const s of [-1, 1]) r.up(0.9, 1.5, 6, SHELL, s * (X + 0.6), -1.1, 1).up(0.94, 0.42, 6.04, RED, s * (X + 0.6), -0.56, 1).up(0.6, 1, 1.2, SHELL, s * (X + 0.5), -0.9, -2.5).up(0.6, 1, 1.2, SHELL, s * (X + 0.5), -0.9, 4.5);
 }
-/** From the middle of its hold's floor, heading along -z. `go` is whether the light by each way out is green. */
-export function plane(r: Rig, t: number, go: boolean) {
-  hull(r); nose(r); tail(r); wing(r, t);
-  for (const s of [-1, 1]) r.box(0.16, 0.34, 0.2, ink, s * (X - 0.2), 2.3, -Z / 3).box(0.08, 0.22, 0.12, go ? '#6cf08a' : '#ff5a48', s * (X - 0.3), 2.3, -Z / 3);
-  r.box(0.4, 0.2, 0.14, ink, 0, 2.5, Z - 0.1).box(0.26, 0.12, 0.08, go ? '#6cf08a' : '#ff5a48', 0, 2.5, Z - 0.2);
+/** From the middle of its hold's floor, heading along -z. `down` is how far its ramp is let down, 0 to 1, and the lights by it turn green once it is all the way. */
+export function plane(r: Rig, t: number, down: number) {
+  hull(r); freight(r); nose(r); tail(r, down); wing(r, t);
+  const lit = down >= 1 ? '#6cf08a' : '#ff5a48';
+  for (const s of [-1, 1]) r.box(0.24, 0.5, 0.24, ink, s * (X - 0.16), 2.9, Z - 0.3).box(0.16, 0.34, 0.3, lit, s * (X - 0.16), 2.9, Z - 0.3);
 }
 
 // ---- What lies about

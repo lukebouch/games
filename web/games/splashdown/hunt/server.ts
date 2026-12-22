@@ -152,7 +152,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
     tell();
   }
   const fling = (p: Player, dx: number, dz: number, out: number, high: number) => { const b = p.body; b.vx = dx * out; b.vz = dz * out; b.vy = high; b.ground = b.climb = false; delete jumper(p).glide; thrown.set(p.id, h.ticks + ticks(1.4)); };
-  /** Here it comes. */
+  /** Here it comes. A main throws up whoever is in it, and fills what they carry. */
   function up(p: Player, c: Cache) {
     const { x, y, z } = c.view.cross, next = c.leg || rnd() > AGAIN || !ready() ? null : choose(viewsOf(real!), c.view.cross, h.inside, rnd, spoken, isRobot(p.id));
     c.what = c.leg ? numberOf('hoard') : next ? numberOf('tube') : finds.shift() ?? 0;
@@ -165,7 +165,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
     const { id } = FINDS[c.what];
     if (next) { const to = drawnOf(next, 1); later(EMPTIED - 0.5, () => { if (free(p) && Math.hypot(p.body.x - x, p.body.z - z) < 9) give(p, to, 1); else { put(LOOSE, { x: x + 0.7, y: floor(x + 0.7, y, z), z, yaw: 0 }, to, 1); tell(); } }); }
     if (id === 'mole') later(SURPRISE, () => { for (const o of h.players) { const dx = o.body.x - x, dz = o.body.z - z, d = Math.hypot(dx, dz) || 1; if (free(o) && d < 2 && Math.abs(o.body.y - y) < 1.5) fling(o, dx / d, dz / d, SHOVE, 4); } });
-    if (id === 'main') for (let t = SURPRISE; t < RUNS; t += 0.15) later(t, () => { for (const o of h.players) { const dx = o.body.x - x, dz = o.body.z - z, d = Math.hypot(dx, dz) || 1; if (free(o) && !jumper(o).swim && d < (t > SURPRISE ? WIDE : REACH) && o.body.y > y - 1 && o.body.y < y + 2.5 && (thrown.get(o.id) ?? 0) < h.ticks) fling(o, dx / d, dz / d, 1.6, SPOUT); } });
+    if (id === 'main') for (let t = SURPRISE; t < RUNS; t += 0.15) later(t, () => { for (const o of h.players) { const dx = o.body.x - x, dz = o.body.z - z, d = Math.hypot(dx, dz) || 1; if (free(o) && !jumper(o).swim && d < (t > SURPRISE ? WIDE : REACH) && o.body.y > y - 1 && o.body.y < y + 2.5 && (thrown.get(o.id) ?? 0) < h.ticks) { fling(o, dx / d, dz / d, 1.6, SPOUT); if (!o.weapon.reload) o.weapon.ammo = o.weapon.hopper; } } });
     if (id === 'egg') later(EMPTIED, () => { if (p.alive) mothers.add(p.id); });
   }
 
@@ -189,7 +189,8 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
       return take(p, m.clue);
     },
     reach: spotOf,
-    moved(p, k) { if (k.b & K.FIRE) digging.delete(p.id); },
+    /** Getting wet stops nobody: they go on, or drop the spade by firing or by walking off. Once it is all dug, any step will do. */
+    moved(p, k) { const s = digging.get(p.id); if (s && (k.b & K.FIRE || s.to.dug === DIGS && (k.fwd || k.side))) digging.delete(p.id); },
     did(p, what, which) {
       if (what !== 'favour' && what !== 'swap') return;
       const c = clues.find(c => c.how === KEPT && c.yaw === which);

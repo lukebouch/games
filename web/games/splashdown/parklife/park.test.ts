@@ -122,7 +122,7 @@ test('after a soak the next paint to hit them slides off, and only that', () => 
   const hit = () => (it.m as unknown as { strike(...a: unknown[]): void }).strike({ b: 1, by: 2, team: -1, from: { x: 0, y: 0, z: 0 } }, it.me, [0, 0, 0], [0, 1, 0]);
   // Whatever they came by on the way there is no part of this.
   it.m.smocks.clear(); it.me.shield = 0; hit(); assert.ok(it.me.alive); assert.deepEqual(it.m.view().clean, []);
-  it.me.shield = 0; hit(); assert.ok(!it.me.alive);
+  it.me.shield = 0; hit(); assert.equal(it.m.view().soaks[0], 1, 'and the one after that wets them');
 });
 test('lemonade makes them quicker for a while, and a jug runs out', () => {
   const it = setup(), { n, s } = it.at('stall'), pace = () => { it.go(0.1); return it.body.pace!; }, was = pace();

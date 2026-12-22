@@ -124,7 +124,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       // Only gulls care where there are fries.
       if (mine) for (let i = 0, f = v.fries ?? []; i < f.length; i += 3) if (field.inView(f[i], f[i + 1] + 0.6, f[i + 2], 2)) { fries(r.reset().move(f[i], f[i + 1], f[i + 2]), t + i); beam(f[i], f[i + 1], f[i + 2]); }
     },
-    ask: () => mine && clock - since < TAUGHT ? forDevice({ keys: 'Look to steer · Space or W to flap · Click drops paint · E to watch instead', pad: 'Look to steer · A to flap · RT drops paint · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire drops paint' }) : null,
+    ask: () => mine && clock - since < TAUGHT ? forDevice({ keys: 'Look to steer · Space or W to flap · Click drops water · E to watch instead', pad: 'Look to steer · A to flap · RT drops water · RB to watch instead', touch: 'Look to steer · Jump to flap · Fire drops water' }) : null,
     gadget: () => (mine ? 'Watch' : null),
     pins: () => mine ? Array.from({ length: (v?.fries?.length ?? 0) / 3 }, (_, i) => ({ x: v!.fries![i * 3], z: v!.fries![i * 3 + 2], c: GOLD, kind: 'spot' as const, name: 'Fries' })) : [],
   };

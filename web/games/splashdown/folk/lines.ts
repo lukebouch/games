@@ -12,7 +12,7 @@ type Lines = Partial<Record<Cue, readonly string[]>>;
 /** For whoever has nothing of their own to say about it. */
 const ANYONE: Lines = {
   [ONLY]: ['You have only the one gun. Keep it. You will want it.', 'That is your last one. I could not.'],
-  [DUCKS]: ['Not again.', 'I live here!', 'Mind the paint!'],
+  [DUCKS]: ['Not again.', 'I live here!', 'Mind the washing!'],
   [HUFF]: ['I am still damp. Ask me later.', 'Not until this is dry.', 'I am not talking to you. That was me not talking.'],
   [LATE]: ['Somebody else has seen to it. You had a nice walk.', 'All done already, love. Never mind.'],
   [CART]: ['Pavement! Pavement!', 'There is a bell on those for a reason.'],
@@ -23,7 +23,7 @@ const ANYONE: Lines = {
 };
 const OWN: Record<number, Lines> = {
   [PLUM]: {
-    [CHAT]: ['I swept this path this morning. This morning.', 'Please take your paint home with you.', 'Nineteen years. It was trees, mostly. Trees are quiet.', 'You are all very welcome. That is what the sign says.'],
+    [CHAT]: ['I swept this path this morning. This morning.', 'Please take your puddles home with you.', 'Nineteen years. It was trees, mostly. Trees are quiet.', 'You are all very welcome. That is what the sign says.'],
     [SWAP]: ['Hand that in, and you can have this out of lost property.', 'I have to confiscate one of those a day. Swap?'],
     [SWAPPED]: ['Thank you. That goes in the cupboard with the others.'],
     [DUCKS]: ['I have only just done that bit!', 'There is a sign!'],
@@ -36,7 +36,7 @@ const OWN: Record<number, Lines> = {
     [CHAT]: ['I light it at dusk. It lights itself at dusk. We do not speak of it.', 'You hear that? That is quiet, that is. Old quiet.', 'I counted the stairs again. There is one more.', 'A ship came by in 1987. Lovely, it was.'],
     [SWAP]: ['Leave that with me. Take this. The tide left it.', 'That for this. The sea would do you a worse deal.'],
     [SWAPPED]: ['It will go on the shelf, by the other one.'],
-    [HIT]: ['I have been wetter.', 'Red sky at night. Painted keeper by day.', 'That will not come out of the beard.'],
+    [HIT]: ['I have been wetter.', 'Red sky at night. Dripping keeper by day.', 'That will be in the beard till Friday.'],
     [WOKEN]: ['Is it lit?'], [RAIN]: ['Call this rain.'], [SNOW]: ['The sea does not know it is snowing. Nobody tell it.'], [WAVE]: ['That one has a name. Up. Now.'],
     [TWISTER]: ['Seen one take a lighthouse. It gave it back.'], [SLIDE]: ['That is not surf. Down. Down now.'],
     [LEAVE]: ['Tide is right. I never liked goodbyes. Mind the lamp.'], [TUNE]: ['We had a tune like that. It sank.'],
@@ -62,11 +62,11 @@ const OWN: Record<number, Lines> = {
     [LEAVE]: ['Come along, Arthur. We are migrating.'], [TUNE]: ['Remember this one? You trod on my foot to it.'],
   },
   [OTTOLINE]: {
-    [CHAT]: ['I paint only what I see. I am so sorry about what I see.', 'It is not finished. It is never finished. It is for sale.', 'Everyone here works in paint. Nobody signs it.', 'The light is perfect. You are in it.'],
+    [CHAT]: ['I paint only what I see. I am so sorry about what I see.', 'It is not finished. It is never finished. It is for sale.', 'I work in oils. Everyone here works in water. It does not mix.', 'The light is perfect. You are in it.'],
     [SWAP]: ['That is a brush with no manners. Trade me.', 'Give me that, for the still life. Have this.'],
     [SWAPPED]: ['I shall paint it next to a pear.'],
     [DUCKS]: ['Critics!', 'I was using that air!'],
-    [HIT]: ['Bold. Derivative, but bold.', 'You have ruined this smock. It is better.', 'I see what you were trying to do.'],
+    [HIT]: ['Bold. Derivative, but bold.', 'It has run. It is a watercolour now. It is better.', 'I see what you were trying to do.'],
     [WOKEN]: ['I was dreaming in ochre!'], [RAIN]: ['Now it is a watercolour. Fine. Fine.'], [SNOW]: ['White on white. Somebody has done this one.'], [WAVE]: ['Seascape! Too much seascape!'],
     [TWISTER]: ['Look at the brushwork! From below. From well below.'], [SLIDE]: ['A blank canvas, and it is coming for me.'],
     [LEAVE]: ['I am going up for the perspective.'], [TUNE]: ['Oh, I hear it in purple.'],
@@ -82,7 +82,7 @@ const OWN: Record<number, Lines> = {
     [LEAVE]: ['I am off where it is quiet. The sea.'], [TUNE]: ['The fish hate this one.'],
   },
   [GUS]: {
-    [CHAT]: ['There is gold under here. Everywhere I have dug, it was next to.', 'Forty years. You do not stop when it is this close.', 'Yellow! Oh. That is your paint.', 'My mule left. She said it was her or the gold.'],
+    [CHAT]: ['There is gold under here. Everywhere I have dug, it was next to.', 'Forty years. You do not stop when it is this close.', 'Something glittered! Oh. That is your puddle.', 'My mule left. She said it was her or the gold.'],
     [SWAP]: ['That has good metal in it. Swap you for this. It has none.', 'Trade? I will melt it down for the gold.'],
     [SWAPPED]: ['Heavy. Heavy is a good sign.'],
     [DUCKS]: ['Claim jumpers!', 'You will not have it! There is not any! Yet!'],
@@ -126,7 +126,7 @@ const OWN: Record<number, Lines> = {
     [SWAP]: ['Does that make a noise? Then I need it. Have this.', 'I will give you this for that. I am short of percussion.'],
     [SWAPPED]: ['Listen to that. B flat. Magnificent.'],
     [DUCKS]: ['Everybody is a critic!', 'That was not in time!'],
-    [HIT]: ['It is in the tuba. It is in the tuba!', 'Somebody has painted a wrong note.', 'I take that as applause.'],
+    [HIT]: ['It is in the tuba. It is in the tuba!', 'That was a wet note.', 'I take that as applause.'],
     [WOKEN]: ['And a one, and a— Oh.'], [RAIN]: ['The drum gets sad in the wet.'], [SNOW]: ['Cold valves. Everything is a bit lower today.'], [WAVE]: ['Women and tubas first!'],
     [TWISTER]: ['It is playing me! It is playing me!'], [SLIDE]: ['I only did the one low note!'],
     [LEAVE]: ['Thank you! You have been here! Goodnight!'], [TUNE]: ['Somebody else is playing! Finally! From the top!'],

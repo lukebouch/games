@@ -100,7 +100,7 @@ test('one clue at a time: another is only had by asking, and the old one is left
   m.take(m.me); assert.deepEqual(m.own().sketch, first, 'walking by it is not enough'); assert.equal(m.part.clues.length, 1);
   assert.ok(m.part.reach!(m.me)); assert.ok(m.part.press!(m.me)); const second = m.own().sketch!; assert.notDeepEqual(second, first);
   assert.deepEqual(m.part.clues.map(c => c.how), [LOOSE]);
-  m.part.out!(m.me); assert.equal(m.own().sketch, undefined); assert.equal(m.part.clues.length, 2, 'and what they hold is dropped if they are splatted');
+  m.part.out!(m.me); assert.equal(m.own().sketch, undefined); assert.equal(m.part.clues.length, 2, 'and what they hold is dropped if they are soaked through');
   m.me.alive = false; const o = someone(2); m.people.push(o); m.stand(o, m.part.clues[0]); m.wait(0.2); assert.deepEqual(m.own(2).sketch!.slice(0, 9), first.slice(0, 9), 'whoever comes along has the same one');
 });
 test('five spadefuls bring something up, with or without the sketch, and what is with it lies about for anybody', () => {
@@ -111,12 +111,14 @@ test('five spadefuls bring something up, with or without the sketch, and what is
   assert.ok(m.laid.length >= 1); assert.deepEqual(m.told().heaved, []); for (const o of m.laid) assert.ok(Math.hypot(o.at[0] - at.x, o.at[2] - at.z) < 6);
   m.stand(b, at); assert.equal(m.part.press!(b), false, 'there is only one thing under there');
 });
-test('digging stops if they shoot or wander off, and what is dug stays dug', () => {
+test('digging stops if they shoot or wander off, or take a step once it is all dug, and what is dug stays dug', () => {
   const m = match({ only: [BOTTLE] }); m.take(m.me); const at = crossOf(m.own().sketch!); m.stand(m.me, at);
   m.part.press!(m.me); m.wait(0.4); assert.equal(m.told().spades[0], 1); assert.equal(m.told().holes[4], 1);
   m.part.moved!(m.me, { ...K.IDLE, b: K.FIRE }); assert.deepEqual(m.told().spades, []);
   m.part.press!(m.me); m.stand(m.me, { ...at, x: at.x + 3 }); m.wait(0.1); assert.deepEqual(m.told().spades, []); assert.equal(m.told().holes[4], 1);
+  m.stand(m.me, at); m.part.press!(m.me); m.wait(0.4); m.part.moved!(m.me, { ...K.IDLE, fwd: 1 }); assert.equal(m.told().spades[0], 1, 'a step does not put them off'); m.wait(2);
   m.stand(m.me, at); m.me.body.mount = {} as never; assert.equal(m.part.press!(m.me), false, 'nobody digs from a horse');
+  delete m.me.body.mount; for (let i = 2; i < DIGS; i++) { m.part.press!(m.me); m.wait((STROKE + 1) * TICK); } assert.equal(m.told().holes[4], DIGS); assert.equal(m.told().spades[0], 1, 'they look at what has come up'); m.part.moved!(m.me, { ...K.IDLE, fwd: 1 }); assert.deepEqual(m.told().spades, []);
 });
 test('some sketches lead to a second, and the second to the best there is', () => {
   let again = 0; const n = 60, seen = new Set<number>();
@@ -137,10 +139,10 @@ test('a mole shoves whoever woke him, and a burst main throws whoever steps in i
     const m = match({ only: [BOTTLE], seed }); m.take(m.me); const at = crossOf(m.own().sketch!); m.stand(m.me, at); m.dig(m.me);
     if (m.told().holes[6] - 1 !== numberOf(id)) continue;
     done = true; m.stand(m.me, { ...at, x: at.x + 0.3 }); m.wait(0.9); assert.ok(m.me.body.vy > 3, id);
-    m.stand(m.me, at); m.wait(2); assert.equal(m.me.body.vy > 3, id === 'main'); m.wait(30); m.stand(m.me, at); m.wait(2); assert.equal(m.me.body.vy, 0);
+    m.stand(m.me, at); m.me.weapon.ammo = 1; m.wait(2); assert.equal(m.me.body.vy > 3, id === 'main'); if (id === 'main') assert.equal(m.me.weapon.ammo, m.me.weapon.hopper, 'and there is water in it for whoever wants some'); m.wait(30); m.stand(m.me, at); m.wait(2); assert.equal(m.me.body.vy, 0);
   }
 });
-test('a crab keeps out of reach of a walk, gets tired, and lets go if it is splatted', () => {
+test('a crab keeps out of reach of a walk, gets tired, and lets go if it is hit', () => {
   const m = match({ only: [CRAB] }), c = m.part.clues[0], from = { x: c.x, z: c.z }; m.wait(3); assert.deepEqual({ x: c.x, z: c.z }, from, 'left alone it stays put');
   let ran = 0; for (let i = 0; i < 20; i++) { m.stand(m.me, { x: c.x + 3, y: c.y, z: c.z }); const x = c.x, z = c.z; m.wait(1); ran += Math.hypot(c.x - x, c.z - z); assert.ok(Math.hypot(c.x - from.x, c.z - from.z) < 14.5); const n = cellAt(land, c.x, c.z); assert.ok(land.wide[n] >= 1 && Math.abs(land.y[n] - c.y) < 0.01, 'on open ground'); }
   assert.ok(ran > 12, `${ran} m`);

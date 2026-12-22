@@ -22,14 +22,14 @@ export const DAYS: readonly Day[] = [
   { name: 'Hook Day', about: 'Everyone has a grappling hook', worn: ['hook'] },
   { name: 'Jetpack Day', about: 'Everyone has a jetpack', worn: ['jets'] },
   { name: 'Gold Rush', about: 'Every gun on the island is a golden one', swap: goldOf },
-  { name: 'Sharpshooters’ Day', about: 'Every gun on the island is a sniper or a pistol', swap: (k, rnd) => {
+  { name: 'Sharpshooters’ Day', about: 'Every gun on the island is a Long Jet or a Squirter', swap: (k, rnd) => {
     const gun = GUN_OF[k];
     if (gun === undefined || gun === SNIPER || gun === PISTOL) return k;
     return isGold(k) ? 'goldSniper' : rnd() < 0.75 ? 'sniper' : 'goldPistol';
   } },
-  { name: 'Food Fight', about: 'Everyone starts with six grenades, and there are plenty more', grenades: 6, swap: (k, rnd) => rnd() < 0.3 && !isGold(k) ? 'grenades' : k },
+  { name: 'Balloon Fight', about: 'Everyone starts with six water balloons, and there are plenty more', grenades: 6, swap: (k, rnd) => rnd() < 0.3 && !isGold(k) ? 'grenades' : k },
   { name: 'Roll Call', about: 'Once a minute, everyone is on the map for a few seconds', goes: 'rollcall' },
-  { name: 'Most Wanted', about: 'Whoever has the most splats wears a crown and is on everyone’s map. Splat them for gold', goes: 'wanted' },
+  { name: 'Most Wanted', about: 'Whoever has soaked the most wears a crown and is on everyone’s map. Soak them for gold', goes: 'wanted' },
   { name: 'Airmail Day', about: 'Supply drops keep on coming', airmail: true },
   { name: 'Falling Stars', about: 'Stars come down all over the island. Stand clear, then see what they brought', goes: 'stars' },
   { name: 'Runaway Parade', about: 'The parade’s balloons got away. Burst one, and its prize is yours to find', goes: 'parade' },

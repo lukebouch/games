@@ -1,4 +1,4 @@
-/* The sketch somebody holds. Small, it lies in the corner at the bottom left, over whatever paint is in hand, and goes beside the map when that is open. */
+/* The sketch somebody holds. Small, it lies in the corner at the bottom left, over the water in hand, and goes beside the map when that is open. */
 .hunt-sketch{--w:clamp(150px,19cqw,290px);left:1.6%;bottom:calc(3.3% + 8.6cqh);width:var(--w);aspect-ratio:880/640;rotate:-2.5deg;transform-origin:0 100%;filter:drop-shadow(0 .25em .2em #10172870);z-index:2}
 .hunt-sketch>i{position:absolute;inset:3.5% 3%;background:radial-gradient(circle at 30% 20%,#0000 55%,#8a6a3355),#e6d2a0}
 .hunt-sketch.inked>i{opacity:0;transition:opacity .2s 1s}

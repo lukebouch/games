@@ -280,7 +280,7 @@ function* ink(page: Raster, L: Lens): Generator<void, Picture> {
   };
   // The cross, laid on the ground as far as the eye goes, but never too flat or too small to see.
   const cX = aim.cross.x - aim.x, cY = aim.cross.y - aim.y, cZ = aim.cross.z - aim.z, cf = cX * L.fx + cY * L.fy + cZ * L.fz, crossX = w / 2 + (cX * L.rx + cZ * L.rz) / cf * zoom, crossY = h / 2 - (cX * L.ux + cY * L.uy + cZ * L.uz) / cf * zoom, big = Math.max(w * 0.036, Math.min(w * 0.07, 1.5 / cf * zoom)), flat = 0.56;
-  /** One stroke of a brush with red paint on it: fat where it was set down, thinner and drier where it was lifted. */
+  /** One stroke of a brush with red ink on it: fat where it was set down, thinner and drier where it was lifted. */
   const stroke = (x: number, y: number, ax: number, ay: number, bx: number, by: number, s: number) => {
     const dx = bx - ax, dy = by - ay, l = Math.sqrt(dx * dx + dy * dy), t = ((x - ax) * dx + (y - ay) * dy) / l, side = ((x - ax) * dy - (y - ay) * dx) / l + Math.sin(t / l * 3 + s) * l * 0.02, past = t < 0 ? -t : t > l ? t - l : 0, u = Math.max(0, Math.min(1, t / l));
     const wide = w * 0.0098 * (1.12 - 0.42 * u + 0.16 * noise(u * 7 + s, s * 3)), d = Math.sqrt(past * past * 1.3 + side * side);

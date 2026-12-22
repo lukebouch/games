@@ -10,7 +10,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { overlaps, type World } from '../../paintball/world.ts';
 import type { Show, Spot } from '../parts.ts';
 import { hitCar } from './hull.ts';
-import { AIMED, BANG, BAY, CAR, ENDS, HANG, LOADED, SNOUT, barrelAt, cableAt, carAt, climbAt, gushAt, newCar, ridesOf, stretchAt, type Bounce, type Cable, type Cannon, type Car, type Geyser, type Point, type Rides, type Track, type Zip } from './lines.ts';
+import { AIMED, BANG, BAY, CAR, ENDS, HANG, LOADED, SNOUT, barrelAt, cableAt, carAt, climbAt, gushAt, hangAt, newCar, ridesOf, stretchAt, type Bounce, type Cable, type Cannon, type Car, type Geyser, type Point, type Rides, type Track, type Zip } from './lines.ts';
 import { BAR, CREAM, FLAGS, FUSE, GLOW, INK, SUN, barrel, bullwheel, cap, gantry, gondola, pylon, raft, trolley } from './models.ts';
 import { EACH, ON } from './rides.ts';
 import * as S from './sounds.ts';
@@ -31,8 +31,6 @@ type Pad = { q: Bounce; is: string; at: number; press: number; pressing: number;
 type Spout = { g: Geyser; warn: number; up: number; since: number; due: number; light: Float32Array };
 
 const DAY: Light = [0, 0, 0, 1];
-/** How far to the right of a line's cable whoever hangs from it by their left hand is, and how far behind their hand. */
-const ASIDE = 0.27, BEHIND = 0.14;
 /** Metres between a line's flags, and how big they are close to. */
 const APART = 2.6, FLAG = 0.44;
 /** How far off a geyser and a cannon are heard, in metres. */
@@ -157,16 +155,16 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     if (p && !(m?.air) && r.a > 30) { if (m) tell(S.poof, 0, 1); else hear(S.poof, p.x, p.y, p.z, 1); for (let i = 0; i < 20; i++) { const a = i * 0.63, v = 2 + Math.random() * 2.6; puff(p.x, p.y + 0.3, p.z, Math.cos(a) * v, 0.6 + Math.random() * 1.8, Math.sin(a) * v, 0.8 + Math.random() * 0.8, 0.5, 2.4, 0.5, i % 4 ? CREAM : '#e4d5a8'); } }
   }
 
-  /** Under a line's cable, where whoever hangs from it is: their feet. */
-  function hangs(r: Rider, q: Zip, x: number, y: number, z: number) {
-    const u = clamp(r.a, 0, 1), k = Math.min(1, (time - r.since) * 2.4) * Math.min(1, (1 - u) * q.l / 3), aside = ASIDE * k, back = (BEHIND + r.pitch * 0.35) * k;
-    r.x = lerp(q.x0, q.x1, u) - q.dz * aside - q.dx * back + x; r.y = cableAt(q, u) - HANG + y; r.z = lerp(q.z0, q.z1, u) + q.dx * aside - q.dz * back + z;
+  /** Under a line's cable, where whoever hangs from it is: their feet. Anyone else is drawn `on` a little, more nearly under their hand than their eyes are. */
+  function hangs(r: Rider, q: Zip, x: number, y: number, z: number, on = 0) {
+    const u = clamp(r.a, 0, 1), swing = (r.pitch * 0.3 - on) * Math.min(1, (time - r.since) * 2.4, (1 - u) * q.l / 3);
+    hangAt(q, u, r); r.x += x - q.dx * swing; r.y += y; r.z += z - q.dz * swing;
   }
   function follow(id: number, r: Rider, dt: number, tick: number) {
     if (id !== myId || !me()) {
       const [t0, a0, b0] = r.was, [t1, a1, b1] = r.is, u = t1 > t0 ? clamp((tick - t0) / (t1 - t0), 0, 1.5) : 1, a = r.a;
       r.a = lerp(a0, a1, u); r.b = lerp(b0, b1, u);
-      if (r.on === 'zip') { const l = lines.find(l => l.q.n === r.n); if (l && dt) { r.v += clamp((r.a - a) * stretchAt(l.q, r.a) / dt - r.v, -30 * dt, 30 * dt); hangs(r, l.q, 0, 0, 0); } }
+      if (r.on === 'zip') { const l = lines.find(l => l.q.n === r.n); if (l && dt) { r.v += clamp((r.a - a) * stretchAt(l.q, r.a) / dt - r.v, -30 * dt, 30 * dt); hangs(r, l.q, 0, 0, 0, 0.32); } }
     }
     if (r.on === 'zip' && dt) {
       // A weight on a string: thrown back as they gather speed, forward as they are braked, and never quite still.
@@ -267,9 +265,9 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     trolley(r.reset().move(x, y, z).ry(Math.atan2(-q.dx, -q.dz)).rx(Math.atan2(climbAt(q, u), q.l)), -u * q.l / 0.085 % 6.283, -o.pitch * 0.6, d < 25);
     const m = me();
     if (id !== myId || !m || Math.hypot(cam.position.x - o.x, cam.position.y - o.y - 1.65, cam.position.z - o.z) > 0.5) return;
-    // From a shoulder just out of sight, up to the bar.
-    const a = cam.rotation.y, s = Math.sin(a), c = Math.cos(a), sx = cam.position.x - c * 0.46 - s * -0.12, sy = cam.position.y - 0.42, sz = cam.position.z + s * 0.46 - c * -0.12, hx = x, hy = y - BAR, hz = z, e = 0.72, ex = lerp(sx, hx, e), ey = lerp(sy, hy, e), ez = lerp(sz, hz, e);
-    r.reset().limb(sx, sy, sz, ex, ey, ez, 0.15, colour(myId)).limb(ex, ey, ez, hx, hy, hz, 0.12, CREAM); r.reset().move(hx, hy, hz).ry(Math.atan2(-q.dx, -q.dz)).box(0.17, 0.15, 0.16, '#e9b48a').box(0.18, 0.05, 0.17, '#d99f76', 0, 0.03, -0.01);
+    // From a shoulder out of sight below, up to the bar.
+    const a = cam.rotation.y, s = Math.sin(a), c = Math.cos(a), sx = cam.position.x - c * 0.36 - s * 0.08, sy = cam.position.y - 0.56, sz = cam.position.z + s * 0.36 - c * 0.08, hx = x, hy = y - BAR + 0.05, hz = z, e = 0.7, ex = lerp(sx, hx, e), ey = lerp(sy, hy, e), ez = lerp(sz, hz, e);
+    r.reset().limb(sx, sy, sz, ex, ey, ez, 0.078, colour(myId)).limb(ex, ey, ez, lerp(sx, hx, 0.93), lerp(sy, hy, 0.93), lerp(sz, hz, 0.93), 0.062, CREAM); r.reset().move(hx, hy, hz).ry(Math.atan2(-q.dx, -q.dz)).box(0.12, 0.11, 0.12, '#e9b48a'); for (let i = 0; i < 4; i++) r.box(0.026, 0.1, 0.03, '#d99f76', -0.045 + i * 0.03, 0.01, -0.07);
   }
   function cable(b: Boxes, way: Way) {
     const r = b.rig; b.light = DAY;
@@ -293,7 +291,7 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
   }
   function water(b: Boxes, s: Boxes, o: Spout) {
     const { g } = o, d = far(g.x, g.y, g.z); if (d > 500 || !field.inView(g.x, g.y + g.h / 2, g.z, g.h / 2 + 4)) return;
-    const t = still() ? 0 : time, r = b.rig, q = s.rig, wide = Math.max(1, d / 130); b.light = DAY; s.light = o.light;
+    const t = still() ? 0 : time, r = b.rig, q = s.rig, wide = Math.max(1, d / 60), froth = d > 90 ? q : r; b.light = DAY; s.light = o.light;
     // It heaves and spits first.
     if (o.warn > 0) {
       for (let i = 0; i < 6; i++) { const f = (t * (0.7 + o.warn) + i * 0.37) % 1, a = i * 2.4, R = 0.2 + 0.75 * ((i * 0.618) % 1), k = Math.sin(f * Math.PI) * (0.2 + 0.4 * o.warn); q.reset().move(g.x + Math.cos(a) * R, g.y + k * 0.25, g.z + Math.sin(a) * R).ry(a).box(k, k * 0.7, k, i % 2 ? '#bdeefc' : '#e9fbff'); }
@@ -302,16 +300,18 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
     if (o.up <= 0) return;
     const h = g.h * o.up, thin = clamp(o.up * 2, 0.3, 1);
     // Water in the middle going up fast, froth round it, and all of it breaking up at the top.
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 1.3, R = i ? 0.34 : 0, top = h * [1.02, 0.86, 0.74, 0.93, 0.66][i] * (1 + 0.05 * Math.sin(t * 9 + i * 2)); s.light = DAY; q.reset().move(g.x + Math.cos(a) * R, g.y - 0.2, g.z + Math.sin(a) * R).ry(a).up((i ? 0.5 : 0.8) * thin * wide, top, (i ? 0.5 : 0.8) * thin * wide, i % 2 ? '#c4edfb' : '#eefbff'); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + t * 1.3, R = i ? 0.34 : 0, top = h * [1.02, 0.86, 0.74, 0.93, 0.66][i] * (1 + 0.05 * Math.sin(t * 9 + i * 2)); s.light = DAY; q.reset().move(g.x + Math.cos(a) * R, g.y - 0.2, g.z + Math.sin(a) * R).ry(a).up((i ? 0.5 : 0.8) * thin * wide, top, (i ? 0.5 : 0.8) * thin * wide, i % 2 ? d > 90 ? '#7fcdea' : '#c4edfb' : '#eefbff'); }
     const n = 22;
     for (let i = 0; i < n; i++) {
       const f = (i / n + t * 0.9) % 1, y = f * h, R = (0.75 + 0.35 * Math.sin(i * 2.1) + 1.5 * f * f * f) * thin * wide, a = i * 2.4 + t * 2;
-      r.reset().move(g.x + Math.cos(a) * 0.4 * (0.5 + f), g.y + y, g.z + Math.sin(a) * 0.4 * (0.5 + f)).ry(a).box(R * 1.5, h / n * 1.7, R * 1.5, i % 3 ? '#ffffff' : '#cdeffb');
+      froth.reset().move(g.x + Math.cos(a) * 0.4 * (0.5 + f), g.y + y, g.z + Math.sin(a) * 0.4 * (0.5 + f)).ry(a).box(R * 1.5, h / n * 1.7, R * 1.5, i % 3 ? '#ffffff' : '#cdeffb');
     }
     for (let i = 0; i < 26; i++) {
       const f = (t * (0.55 + 0.02 * (i % 7)) + i * 0.381) % 1, a = i * 2.4, R = (0.5 + 4.4 * f) * thin, y = h + 1.4 + 5 * f * (1 - f) * 2 - 13 * f * f, k = 0.5 * (1.1 - f) * wide;
       q.reset().move(g.x + Math.cos(a) * R, g.y + y, g.z + Math.sin(a) * R).ry(a + t).box(k, k * 1.6, k, i % 3 ? '#ffffff' : '#c4edfb');
     }
+    // From far off it is solid white, under a head of steam that leans away on the wind.
+    if (d > 90) for (let i = 0; i < 9; i++) { const f = (i / 9 + t * 0.12) % 1, k = Math.sin(Math.PI * Math.min(1, f * 1.15 + 0.1)) * (1.5 + 2.6 * f) * wide * thin * 0.8, a = i * 2.4; q.reset().move(g.x + f * 9 * thin + Math.cos(a) * wide * 0.5, g.y + h + 1 + f * 5, g.z + Math.sin(a) * wide * 0.5).ry(a + f).rz(a).box(k, k * 0.8, k, i % 3 ? '#ffffff' : '#dcf1f8'); }
     // Round its foot it comes back down.
     for (let i = 0; i < 12; i++) { const f = (t * 1.6 + i * 0.27) % 1, a = i * 0.524, R = 1 + 1.9 * f, k = 0.4 * (1 - f * 0.6); r.reset().move(g.x + Math.cos(a) * R, g.y + 1.5 * f * (1 - f) * 2.2, g.z + Math.sin(a) * R).ry(a).box(k, k, k, '#ffffff'); }
   }
@@ -365,7 +365,8 @@ export const showRides: Show = ({ field, myId, me, world, view, tell, sound, bur
       if (r.on === 'zip') {
         const l = lines.find(l => l.q.n === r.n); if (!l) return null;
         const { q } = l, u = clamp(r.a, 0, 1), yaw = yawFor(id), off = turn(yaw - Math.atan2(-q.dx, -q.dz)), h = { yaw, pitch: r.pitch * Math.cos(off), roll: r.roll + r.pitch * Math.sin(off) + 0.2 };
-        return { ...h, grip: toHips(lerp(q.x0, q.x1, u) - r.x, cableAt(q, u) - BAR - r.y - 1.25, lerp(q.z0, q.z1, u) - r.z, h) };
+        // Their legs up until they are clear of the deck.
+        return { ...h, sit: u * q.l < 2.6, grip: toHips(lerp(q.x0, q.x1, u) - r.x, cableAt(q, u) - BAR - r.y - 1.25, lerp(q.z0, q.z1, u) - r.z, h) };
       }
       if (r.on === 'barrel') { const g = guns.find(g => g.c.n === r.n); if (!g || r.a < 14) return null; const { d } = g; return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)) - Math.PI / 2, roll: 0, hands: [[-0.3, 0.1, -0.2], [0.3, 0.1, -0.2]] }; }
       if (r.on !== 'shot') return null;

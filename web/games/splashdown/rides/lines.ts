@@ -12,7 +12,9 @@ const frontOf = (m: Mark) => ({ x: Math.round(Math.sin(m.yaw)) + 0, z: Math.roun
 // ---- Zip lines
 
 /** How far under the cable the feet of whoever hangs from it are, and how high the cable's ends are over the floors there. */
-export const HANG = 2.25, ENDS = 2.6;
+export const HANG = 2.15, ENDS = 2.6;
+/** How far to the right of the cable they hang, holding on with their left hand, and how far behind that hand, which is so ahead of their eyes and up to the left. */
+const ASIDE = 0.27, BEHIND = 0.6;
 /** How far it sags for each metre it goes, unless that would have it climb again before the end. */
 const SAG = 0.032;
 /** From the cable's upper end to its lower. `n` is its mark, `l` how far it goes along the ground, that way, and `sag` how far it hangs below a straight line in the middle. */
@@ -28,6 +30,13 @@ export const climbAt = (q: Zip, u: number) => q.y1 - q.y0 - 4 * q.sag * (1 - 2 *
 /** Metres of cable for each whole way along. */
 export const stretchAt = (q: Zip, u: number) => { const c = climbAt(q, u); return sq(q.l * q.l + c * c); };
 
+/** Where the feet are of whoever hangs `u` of the way along it. At both ends they are right under it, where the handle is taken and let go. */
+export function hangAt(q: Zip, u: number, out: Point): Point {
+  const k = Math.min(1, u * q.l / 3, (1 - u) * q.l / 3), a = ASIDE * k, b = BEHIND * k;
+  out.x = q.x0 + (q.x1 - q.x0) * u - q.dz * a - q.dx * b; out.y = cableAt(q, u) - HANG; out.z = q.z0 + (q.z1 - q.z0) * u + q.dx * a - q.dz * b;
+  return out;
+}
+
 // ---- The cable car
 
 /** How far either side of the middle of a station its two cars stop, and how high their floors are over its own. */
@@ -38,6 +47,8 @@ export const CAR = { l: 1.35, w: 0.8, side: 0.95, roof: 2.45, rope: 3.7 } as con
 const PACE = 9, PUSH = 1.5, WAIT = 9, SHUT = 1, WAITS = Math.round(WAIT / TICK);
 /** How far straight out of a station it goes before it turns to the next, and how much room it is given over whatever is below. */
 const OUT = 7.5, CLEAR = 2.6;
+/** How much of that is level, whatever comes after it. */
+const LEVEL = 5.5;
 const EACH = 0.5;
 /** One car's way from the first stop to the last, sampled every EACH metres: where its floor is and which way along that is. */
 export type Track = { side: 1 | -1; x: Float64Array; y: Float64Array; z: Float64Array; dx: Float64Array; dz: Float64Array; /** How far along each stop is. */ stops: number[] };
@@ -103,7 +114,7 @@ function cableOf(w: World, stops: Mark[]): Cable {
   const [one, two] = tracks, ys = new Map<number, Float64Array>();
   for (const t of tracks) ys.set(t.side, new Float64Array(t.X.length));
   for (let i = 1; i < stops.length; i++) {
-    const a = one.at[i - 1], b = one.at[i], n = b - a, c = two.at[i - 1], d = two.at[i], y0 = stops[i - 1].y + SILL, y1 = stops[i].y + SILL, from = Math.max(y0, y1) + 160, still = Math.round(OUT / EACH);
+    const a = one.at[i - 1], b = one.at[i], n = b - a, c = two.at[i - 1], d = two.at[i], y0 = stops[i - 1].y + SILL, y1 = stops[i].y + SILL, from = Math.max(y0, y1) + 160, still = Math.round(OUT / EACH), flat = Math.round(LEVEL / EACH);
     const other = (j: number) => c + Math.round((j - a) * (d - c) / n), need = new Float64Array(n + 1), y = new Float64Array(n + 1);
     for (let j = still; j <= n - still; j++) need[j] = Math.max(topAt(w, one.X[a + j], one.Z[a + j], from), topAt(w, two.X[other(a + j)], two.Z[other(a + j)], from)) + CLEAR;
     const span = (p: number, q: number, yp: number, yq: number, deep: number) => {
@@ -118,8 +129,8 @@ function cableOf(w: World, stops: Mark[]): Cable {
     };
     y.fill(y0, 0, still + 1); y.fill(y1, n - still);
     span(still, n - still, y0, y1, 0);
-    // The rope runs over the wheels of a pylon in a curve.
-    for (let pass = 0; pass < 3; pass++) { const was = y.slice(); for (let j = still + 1; j < n - still; j++) { let s = 0, c2 = 0; for (let e = -5; e <= 5; e++) { const q = lim(j + e, 0, n); s += was[q]; c2++; } y[j] = s / c2; } }
+    // The rope runs over the wheels of a pylon in a curve, and bends more gently still outside a station, from where a car is clear of its deck.
+    for (let pass = 0; pass < 3; pass++) { const was = y.slice(); for (let j = flat + 1; j < n - flat; j++) { const end = Math.min(j, n - j) - flat, h = Math.min(end, end < 24 ? 9 : 5); let s = 0; for (let e = -h; e <= h; e++) s += was[j + e]; y[j] = s / (2 * h + 1); } }
     for (const t of tracks) { const Y = ys.get(t.side)!, p = t.at[i - 1], q = t.at[i]; for (let j = p; j <= q; j++) Y[j] = y[Math.round((j - p) * n / (q - p))]; }
   }
   const built = tracks.map(({ side, X, Z, at }): Track => {
@@ -224,4 +235,14 @@ export function ridesOf(w: World): Rides {
     known.set(w, r);
   }
   return r;
+}
+/** The highest cable within `r` metres of a spot, for whatever flies to keep over, as none of them is in the world: -Infinity if there is none. */
+export function strungOver(w: World, x: number, z: number, r: number): number {
+  const all = ridesOf(w); let top = -Infinity;
+  for (const q of all.zips) {
+    const d = (x - q.x0) * q.dx + (z - q.z0) * q.dz, off = (x - q.x0) * q.dz - (z - q.z0) * q.dx;
+    if (off > -r && off < r && d > -r && d < q.l + r) top = Math.max(top, cableAt(q, lim((d - r) / q.l, 0, 1)));
+  }
+  for (const c of all.cables) if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) for (const t of c.tracks) for (let i = 0; i < t.x.length; i += 4) if ((t.x[i] - x) * (t.x[i] - x) + (t.z[i] - z) * (t.z[i] - z) < r * r) top = Math.max(top, t.y[i] + CAR.rope);
+  return top;
 }

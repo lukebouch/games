@@ -378,7 +378,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       h.lay(o.kind, [b.x, b.y, b.z], o.n);
       // What they were given is what they have to swap from now on.
       f.offer = { ...o, kind: had.kind, n: had.n || roundsOf(GUN_OF[had.kind]!, false) };
-      say(f, L.SWAPPED, -1, true); stop(f, GIVE, face, 2);
+      say(f, L.SWAPPED, -1, true); stop(f, GIVE, face, 2); h.did(p, 'swap', f.p);
       return;
     }
     take(p, f, o, FAVOURS[o.f].sort === CARRY ? DONE : TODO);

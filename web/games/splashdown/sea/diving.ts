@@ -34,9 +34,11 @@ export function diving(host: Host): Part {
     const guide = guideOf(w, 0), sea = guide && ashoreOf(w, guide), y = had ?? { yaw: p.yaw, x: b.x, z: b.z, since: host.ticks, veer: 0, by: 0, breath: Infinity };
     // Under a dock it keeps down until it is out from under the edge, however much room there is to stand up where it is.
     const low = b.crouch && !fits(w, b.x, b.y, b.z) || !!b.swim?.under && !!sea && covered(w, sea, b.x, b.z), to = sea && towards(w, sea, b.x, b.z, low);
-    // Short of breath, with its head in what air there is beneath the boards, it fills its lungs first.
-    const breath = b.breath ?? Infinity, fill = breath < FILL && breath > y.breath, down = low && !fill && b.y > (seaAt(w, b.x, b.z, b.tide)?.y ?? Infinity) - BELOW;
+    // Short of breath, with its head in what air there is beneath the boards or on the way up to it, it fills its lungs first.
+    const breath = b.breath ?? Infinity, fill = breath < FILL && breath >= y.breath, down = low && !fill && b.y > (seaAt(w, b.x, b.z, b.tide)?.y ?? Infinity) - BELOW;
     y.breath = breath;
+    // Out from under it they come up before they go on, or the way round a corner of it leads them back beneath.
+    const up = !low && !!b.swim?.under && !!to;
     ways.set(p.id, y);
     if (host.ticks - y.since > CHECK) {
       if (Math.hypot(b.x - y.x, b.z - y.z) < GOT) { y.veer = VEER; y.by = (host.rnd() < 0.5 ? -1 : 1) * (0.8 + host.rnd()); }
@@ -45,8 +47,8 @@ export function diving(host: Host): Part {
     if (to) y.yaw = Math.atan2(b.x - to.x, b.z - to.z);
     const go = y.yaw + (y.veer > 0 ? (y.veer--, y.by) : 0), off = Math.atan2(Math.sin(go - p.yaw), Math.cos(go - p.yaw)), yaw = p.yaw + clamp(off, -TURN, TURN), a = go - yaw;
     // Now and then a hop, for whatever only hangs over the water.
-    const hop = to?.there && host.ticks % 60 < 6 && !b.climb && Math.hypot(b.x - to.x, b.z - to.z) < 2.5;
-    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (down ? K.CROUCH : hop && !low ? K.JUMP : 0) }) }];
+    const hop = !low && to?.there && host.ticks % 60 < 6 && !b.climb && Math.hypot(b.x - to.x, b.z - to.z) < 2.5;
+    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (down ? K.CROUCH : up || hop ? K.JUMP : 0) }) }];
   }
   return {
     steps,

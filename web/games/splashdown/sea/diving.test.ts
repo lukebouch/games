@@ -88,6 +88,6 @@ for (const [how, breath] of [['', BREATH], [', even with hardly any breath left'
     return { x, z, beneath: !P.fits(w, x, -1.8, z) };
   }), out = new Set<number>();
   assert.ok(from.filter(f => f.beneath).length > bots.length / 2, 'most of them have a dock over them');
-  for (let s = 0; s < 70 && out.size < bots.length; s++) { go(1); for (const p of bots) if (!p.alive || p.body.ground) out.add(p.id); }
+  for (let s = 0; s < 70 && out.size < bots.length; s++) { go(1); for (const p of bots) if (p.alive && p.body.ground) out.add(p.id); }
   assert.deepEqual(bots.flatMap((p, i) => (out.has(p.id) ? [] : [[from[i], p.body.x, p.body.y, p.body.z]])), []);
 });

@@ -10,7 +10,8 @@ import { songOf } from './music.ts';
 import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
-import { Hud, type Card, type Meter } from './hud.ts';
+import { Hud, tank, type Card, type Meter } from './hud.ts';
+import { Hotbar, type Slots } from './hotbar.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor, type Solid } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
@@ -63,7 +64,7 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 
 /** A gun it brings: what firing it, one bouncing, one landing and one going off sound like, and how one looks in the air, drawn from its middle with -z the way it is going. `film` is the same place for what can be seen through: a box there shows by its -z side, and fades to nothing at the other. */
 export type Arm = { sound: S.Sound; hop?: S.Sound; land?: S.Sound; burst?: S.Sound; ball(r: Rig, c: string, age: number, seed: number, film: Rig): void };
-/** What they have to throw or set down: what using it does, in a word, and how it looks in the hand. */
+/** Some of a kind of thing they have to throw or set down: what using it does, in a word, and how it looks in the hand. */
 export type Pocket = { item: G.Item; name: string; n: number; act: string; hold?(r: Rig, c: string): void };
 /** Water in place of paint, for a game that is played with it: how the guns look, what they are called and what firing them sounds like, and what is lobbed in place of a rocket or a grenade, `size` metres across. */
 export type Water = { guns: Skin; names: Partial<Record<G.Gun, string>>; sounds: Partial<Record<G.Gun, S.Sound>>; balloon?(r: Rig, c: string, size: number): void };
@@ -76,8 +77,8 @@ export type Extra = {
   /** The day this match is played on, from its first view, where not every match looks the same: a number of its own, and the world as it looks then, with everything that can be touched where it was. */
   today?(v: K.View): { key: number; dress(w: World): World };
   step: typeof P.stepAndTrigger;
-  /** How many guns each may carry. */
-  slots: number;
+  /** Draws a gun or a thing by its number, filling a canvas, for the slot it is in. */
+  picture(g: CanvasRenderingContext2D, w: number, h: number, i: G.Item, gold: boolean): void;
   /** Settings of its own, before the rest. */
   options?: readonly Option[];
   /** Guns of its own. */
@@ -146,9 +147,13 @@ export type Extra = {
     keepsake(): HTMLElement | null;
     /** How far along a ball's way this tick, 0 to 1, something else is in it, or null. */
     blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
-    /** What is in the one place there is for things to throw or set down, or null for nothing, and what to do about using it where that can't be done. */
-    pocket(): Pocket | null;
+    /** Every kind of thing they have to throw or set down, and what to do about using the one in hand where that can't be done. */
+    things(): readonly Pocket[];
     used(): void;
+    /** What is in each slot of theirs, a gun or a kind of thing, which they put in order themselves. */
+    row(): readonly (G.Item | null)[] | null;
+    /** Where they like one of those to be, which it goes to as they pick it up, or null, and being told where they have moved one. */
+    likes(i: G.Item): number | null; like(i: G.Item, at: number): void;
     /** Whether something of its own hides one spot from another, such as smoke. */
     veils(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
     /** Whether someone looks like something else for now, drawn by `draw`, and so is neither shown nor named. */
@@ -281,6 +286,20 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   menu.root.hidden = true;
   const playing = () => !spectating && document.body.dataset.phase === 'match' && !!world;
   const input = new Input(canvas, zones, playing, () => cover(), signal);
+  if (extra) {
+    /** Has two of their slots change places, if anything can be moved now. */
+    const swap = (from: number, to: number) => {
+      const row = input.row, a = row?.[from], b = row?.[to];
+      if (!row || !ahead.me || snap?.phase !== 'play') return false;
+      input.move(from, to);
+      if (a !== null && a !== undefined) more?.like(a, to);
+      if (b !== null && b !== undefined) more?.like(b, from);
+      return true;
+    };
+    const bar = new Hotbar({ use: i => input.pick(i), swap, picture: extra.picture }, signal);
+    hud.sorts(bar);
+    input.sorter = { nudge: (x, y) => bar.nudge(x, y), press: down => bar.press(down), shift: (from, to) => { if (swap(from, to)) bar.sorted(); } };
+  }
   canvas.onclick = () => { if (playing() && !input.active) input.resume(); };
   /** Whether there is a gun to choose. */
   const pickable = () => !spectating && !!snap && snap.phase !== 'over' && (!!own.pick || own.back !== undefined);
@@ -503,7 +522,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     past.push({ time: v.tick * TICK, v }, now);
     earned(o, was !== null, now);
     more?.view(v, o, now);
-    if (more) { const p = more.pocket(); input.pocket = true; input.carry(kit.grenades, kit.sentries, p?.item === G.THING ? p.n : 0); }
+    if (more) input.carry(kit.grenades, kit.sentries);
     const fresh = ahead.snap(w, o, v.phase === 'play');
     if (v.full && !K.keptUp(was, seen, v)) {
       seen = v.full.last; balls = []; streams?.clear(); spray.clear(); painted.clear(); hud.clearFeed(); field.clearPaint();
@@ -525,13 +544,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else if (input.active && opensItself(stage, { could: couldPick, alive: !!o.me, ready: v.phase === 'ready' })) { prompted = !!o.me; input.openPick(); reach('known'); }
     if (!input.picking) prompted = false;
     couldPick = input.choosing; input.only = !o.me || v.phase === 'ready';
-    const bag = ahead.me?.bag;
-    if (bag) {
-      const had = input.bag, found = had && bag.find(h => !had.includes(h.gun));
-      input.carryGuns(bag.map(h => h.gun), ahead.me!.gun, extra!.slots);
-      // Whatever they find is better than the pistol they came with, though not one they had to put a gun down for, which is in hand already.
-      if (found && bag.length > had.length && input.item === G.PISTOL) input.pick(found.gun);
-    }
+    if (more?.row()) stowed(v.phase === 'play');
     else if (o.me && !o.pick) input.own(o.me.gun);
     else if (first && o.gun !== undefined) input.own(o.gun);
     if (fresh && o.me) arrive(v, first);
@@ -545,6 +558,23 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (!v.round && was?.hill && v.hill && me0(was)?.score !== me0(v)?.score && !spectating) tell(S.point);
     for (const id of bodies.keys()) if (!v.players.some(p => p.id === id)) bodies.delete(id);
     ctx.marks(new Map(v.players.map(p => [p.id, { out: !(p.f & K.ALIVE), note: String(p.score) }])));
+  }
+  /** What was in each of their slots when last looked at in play. */
+  let had: readonly (G.Item | null)[] | null = null;
+  /** Tells the controls what is in which slot, and finds a place for whatever is new. */
+  function stowed(play: boolean) {
+    const row = more!.row()!, was = had, count = (r: typeof row) => r.reduce<number>((n, i) => n + +(i !== null), 0);
+    input.stow(row, ahead.me!.gun);
+    if (!play) { input.settle(); return; }
+    had = row;
+    if (was === row) return;
+    // Whatever they find is better than the pistol they came with, though not one they had to put a gun down for, which is in hand already.
+    const found = was && input.item === G.PISTOL && count(row) > count(was) ? row.find(i => i !== null && P.isGun(i) && !was.includes(i)) : null;
+    if (found !== null && found !== undefined) input.pick(found);
+    row.forEach((i, n) => {
+      const to = i === null || was?.includes(i) ? null : more!.likes(i);
+      if (to !== null && to !== n && row[to] === null) input.move(n, to);
+    });
   }
   let held: G.Gun | null = null;
   /** The cards came up by themselves in a countdown. */
@@ -794,6 +824,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (i) ctx.send(i);
     if (!m && own.out && snap.phase === 'play') more?.after(c, ahead.seq);
     if (!m || snap.phase !== 'play') return;
+    // What they moved has moved.
+    if (more?.row()) stowed(true);
     lessons.watch(c, m, !!ball, could);
     if (ball) {
       for (const [n, one] of P.fanned(ball, ahead.seq).entries()) {
@@ -812,7 +844,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (c.b & K.FIRE && (m.reload > 0 || !m.ammo) && !dry) { tell(S.empty, 0.16); dry = 1; } else if (!(c.b & K.FIRE) || !m.reload && m.ammo) dry = 0;
     // Putting the gun down or picking it up, or trying to from too far away.
     if (!!m.down !== wasDown) { tell(S.swap, 0.16); if (!m.down) { draw = 1; kick = 0; } } else if (drops && c.b & K.DROP && m.down) tell(S.empty, 0.16);
-    if (c.b & K.USE && input.item === G.THING) more?.used();
+    if (c.b & K.USE && G.isBring(input.item)) more?.used();
     if (c.b & K.USE && input.item === G.SENTRY) { const s = site(m, c.yaw); if (typeof s === 'string') { hud.say(s, performance.now() / 1000); tell(S.empty, 0.16); } }
     // Steps are climbed smoothly.
     const rise = m.y - y;
@@ -1315,6 +1347,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     t.light = AIR;
   }
 
+  /** The kind of thing they have in hand, if this game brought it. */
+  const inHand = () => (more && !P.isGun(input.item) ? more.things().find(t => t.item === input.item) : undefined);
   function paintHands(now: number, dt: number) {
     const m = ahead.me, h = field.hands;
     h.begin();
@@ -1327,7 +1361,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const speed = m.ground && snap!.phase === 'play' ? Math.min(1, Math.hypot(m.vx, m.vz) / 6) : 0;
     sway += (speed - sway) * go;
     const calm = still();
-    hold.c = colorOf(player(myId)); hold.gold = !!m.gold; hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.wear = more?.dress(myId); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.thing = more?.pocket()?.hold; hold.aim = zoom; hold.kick = calm ? 0 : kick;
+    hold.c = colorOf(player(myId)); hold.gold = !!m.gold; hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.wear = more?.dress(myId); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.thing = inHand()?.hold; hold.aim = zoom; hold.kick = calm ? 0 : kick;
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER; hold.one = !!more?.hang(myId)?.grip;
@@ -1477,8 +1511,24 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
       room = !lessons.has('sentry') && kit.sentries > 0 && typeof site(m, input.yaw) !== 'string';
     }
-    return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, spare: m.spare, slots: input.slots, water: !!extra?.water, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
+    return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, spare: m.spare, row: input.row, water: !!extra?.water, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
       onHill: !!v.hill && inZone(world!.zone, m.x, m.y, m.z), contested: v.hill?.state === 'contested' }, device(), now);
+  }
+  /** What is in their slots, for the bar, looked up a few times a second and whenever they do something about it. */
+  let bar: Slots | null = null, barNext = 0;
+  function carried(now: number): Slots | null {
+    const m = ahead.me, row = more?.row(), sort = input.sorting ? input.locked ? 'point' as const : 'free' as const : device() === 'pad' ? input.scores ? 'pad' as const : null : input.menu || boardOn ? 'free' as const : null;
+    if (!m || !row) return null;
+    if (bar && now < barNext && bar.on === input.item && bar.sort === sort && bar.slots.every((s, i) => (s?.item ?? null) === row[i])) return bar;
+    barNext = now + 0.07;
+    const guns = P.bagOf(m), things = more!.things(), names = extra!.water?.names;
+    return bar = { on: input.item, sort, worn: more!.worn(), slots: row.map(item => {
+      if (item === null) return null;
+      const g = guns.find(h => h.gun === item), t = things.find(t => t.item === item);
+      if (!g) return t ? { item, name: t.name, gold: false, full: null, left: '', spare: `×${t.n}` } : null;
+      const [left, spare = ''] = tank(g.ammo, g.hopper, g.spare).split(' ');
+      return { item, name: names?.[g.gun] ?? G.specOf(g.gun).name, gold: !!g.gold, full: Math.min(1, g.ammo / g.hopper), left, spare };
+    }) };
   }
   function overlay(now: number, w: number, h: number) {
     const m = ahead.me, mine = me0(snap!), alive = !!m;
@@ -1545,7 +1595,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
     const here = coaster ?? more?.ask() ?? null;
-    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters(), pocket: more.pocket(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, carried: carried(now), meters: more.meters(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
@@ -1559,7 +1609,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (zones.gadget) { show(zones.gadget, !!input.gadget); if (input.gadget && zones.gadget.textContent !== input.gadget) { zones.gadget.textContent = input.gadget; zones.gadget.ariaLabel = input.gadget; } }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
     if (zones.drop && drops) { const say = m?.down ? 'Pick up' : 'Drop'; if (zones.drop.textContent !== say) { zones.drop.textContent = say; zones.drop.ariaLabel = m?.down ? 'Pick up your gun' : 'Drop your gun'; } }
-    const act = input.item === G.THING ? more?.pocket()?.act ?? 'Throw' : input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : input.item === G.RPG ? 'Map' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
+    const act = G.isBring(input.item) ? inHand()?.act ?? 'Throw' : input.item === G.GRENADE ? 'Throw' : input.item === G.SENTRY ? 'Place' : input.item === G.RPG ? 'Map' : 'Zoom'; if (zones.zoom.textContent !== act) { zones.zoom.textContent = act; zones.zoom.ariaLabel = act; }
   }
   // On touch there is no Tab, so the scores at the top open the rest.
   hud.scores.addEventListener('click', () => { boardOn = !boardOn; }, { signal });

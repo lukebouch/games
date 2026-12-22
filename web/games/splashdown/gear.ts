@@ -19,7 +19,7 @@ export const ODD_GUNS = ['blunderbuss', 'bouncer', 'bubbles', 'slingshot'] as co
 /** What there is to throw, and to set down, besides grenades and the sentry. */
 export const THROWN = ['smoke', 'duck'] as const satisfies readonly Kind[], SET_DOWN = ['pad', 'tent', 'sprinkler'] as const satisfies readonly Kind[];
 export type Thing = (typeof THROWN)[number] | (typeof SET_DOWN)[number];
-/** Everything that goes in the one pocket, which holds one kind at a time: how many come together, and how many it holds. */
+/** Everything that is carried to be thrown or set down, each kind in a slot of its own: how many come together, and how many of them anyone carries. */
 export const POCKET = { grenades: { n: 2, most: 6 }, sentry: { n: 1, most: 1 }, smoke: { n: 2, most: 4 }, duck: { n: 2, most: 4 }, pad: { n: 2, most: 4 }, tent: { n: 1, most: 2 }, sprinkler: { n: 1, most: 2 } } as const satisfies Partial<Record<Kind, { n: number; most: number }>>;
 export type Pocketed = keyof typeof POCKET;
 export const isPocketed = (k: Kind): k is Pocketed => k in POCKET;
@@ -29,11 +29,13 @@ export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER
 export const isGold = (k: Kind) => k.startsWith('gold');
 export const kindOf = (h: { gun: Gun; gold?: true }) => KINDS.find(k => GUN_OF[k] === h.gun && isGold(k) === !!h.gold) ?? 'pistol';
 export const NAMES: Record<Kind, string> = { rifle: 'Soaker', sniper: 'Long Jet', machine: 'Drencher', rpg: 'Balloon Launcher', pistol: 'Squirter', goldRifle: 'Golden Soaker', goldSniper: 'Golden Long Jet', goldMachine: 'Golden Drencher', goldPistol: 'Golden Squirter', paint: 'Water jug', grenades: 'Water balloons', smock: 'Raincoat', sentry: 'Sentry', wings: 'Wings', boots: 'Spring boots', radar: 'Radar', scuba: 'Scuba tank', fins: 'Fins', jets: 'Jetpack', hook: 'Grappling hook', key: 'Golden key', blunderbuss: 'Blunderbuss', bouncer: 'Bouncer', bubbles: 'Bubble Blower', slingshot: 'Slingshot', smoke: 'Smoke pots', duck: 'Decoy ducks', pad: 'Bounce pads', tent: 'Pop-up tent', sprinkler: 'Sprinkler', bush: 'Bush' };
-/** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all, or how many there are of what goes in a pocket. */
+/** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all, or how many there are of what is thrown or set down. */
 export type Find = { id: number; kind: Kind; p: [x: number, y: number, z: number]; n?: number };
 
-/** How many guns anyone carries at once. */
-export const SLOTS = 3;
+/** How many slots anyone has for what they carry, a gun or a kind of thing in each. */
+export const SLOTS = 6;
+/** The most guns a robot carries, and kinds of things, which is about what it finds a use for. */
+export const ROBOT = { guns: 3, kinds: 2 };
 /** The balls of each gun's in a jug of water, by gun. Guns come with this many to spare, and take at most LOADS times as many. */
 export const LOAD: Record<number, number> = { [RIFLE]: 30, [SNIPER]: 5, [PISTOL]: 15, [MACHINE]: 45, [RPG]: 1, [BLUNDERBUSS]: 6, [BOUNCER]: 15, [BUBBLES]: 21, [SLINGSHOT]: 8 };
 const LOADS = 4;

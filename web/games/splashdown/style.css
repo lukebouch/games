@@ -10,40 +10,26 @@
   &:has(.pb-menu:not([hidden])) :is(.pb-top,.pb-status,.pb-feed){display:none}
   &[data-phase=match]:not(:has(.pb-menu:not([hidden]),.pb-load:not([hidden]),#stage>.loading,#asks,#asking,#net)) #bar{display:none}
 }
-/* What runs down, such as breath, over the guns: a bar each, which flashes once it is nearly gone. */
-/* It goes up with the guns where those do (../paintball/style.css), and over what is worn, with what is asked over it. */
-.pb-meters,.pb-ask{--up:0rem;--worn:0rem}
-@container(max-width:1300px){.pb-hud:has(.pb-bar>:nth-child(5)) :is(.pb-meters,.pb-ask){--up:3.4rem}}
-@container(max-width:900px){.pb-meters,.pb-ask{--up:3.4rem!important}}
-.pb-hud:has(.pb-bar>.worn) :is(.pb-meters,.pb-ask){--worn:1.6rem}
-body:not(.touch:not(.pad)) .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 7.4rem + var(--up) + var(--worn))}
-.pb-meters{left:50%;bottom:calc(3.3% + 5.2rem + var(--up) + var(--worn));translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
+/* What runs down, such as breath, over the slots and whatever is over those (../paintball/style.css): a bar each, which flashes once it is nearly gone. What they are asked goes over that. */
+.pb-meters{left:50%;bottom:var(--over);translate:-50% 0;display:flex;gap:.4rem;font-size:clamp(.7rem,2cqh,1rem)}
+body:not(.touch:not(.pad)) .pb-hud{& .pb-ask{bottom:calc(var(--over) + .3rem)}&:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(var(--over) + 2.1rem)}}
 .pb-meters div{display:flex;align-items:center;gap:.45em;background:#20283acc;border:3px solid var(--ink);padding:.12em .5em}
 .pb-meters i{display:block;width:7.5em;height:.6em;border:2px solid var(--ink);background:linear-gradient(90deg,var(--m) calc(var(--n) * 100%),#20283a 0)}
 .pb-meters .low{border-color:#ff5a48}
 @media(prefers-reduced-motion:no-preference){.pb-meters .low{animation:pb-low .5s steps(2,jump-none) infinite}@keyframes pb-low{to{background:#a5262b}}}
-/* Over what they wear, where they wear anything, and what they are asked goes over both. */
-body:not(.touch:not(.pad)) .pb-hud:has(.pb-bar:not([hidden])>.worn){
-  /* The guns are put away while their hands are full, so there is nothing to keep clear of. */
-  &.idle .pb-ask{bottom:calc(3.3% + 7.4rem)}
-  &:not(.idle) .pb-meters{bottom:calc(3.3% + 6.6rem)}
-  &:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 9rem)}
-  @container(max-width:1300px){&:not(.idle) .pb-meters{bottom:calc(3.3% + 10rem)}&:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 12.4rem)}}
-}
-/* On a phone, over the guns. */
-body.touch:not(.pad) .pb-hud:not(.idle):has(.pb-bar>.worn) :is(.pb-meters,.pb-ask){--worn:20px}body.touch:not(.pad) .pb-hud.idle :is(.pb-meters,.pb-ask){--worn:0px}
-body.touch:not(.pad) .pb-meters{bottom:calc(62px + var(--worn));flex-direction:column;gap:3px;font-size:11px}
-@container(max-width:540px){body.touch:not(.pad) .pb-meters{bottom:288px}}
+/* On a phone, over the slots. */
+body.touch:not(.pad) .pb-meters{bottom:calc(8px + var(--s) + 1.6rem + var(--worn));flex-direction:column;gap:3px;font-size:11px}
+@container(max-width:540px){body.touch:not(.pad) .pb-meters{bottom:calc(234px + var(--s) + 1.6rem + var(--worn))}}
 body.touch:not(.pad) .pb-meters i{width:5em}
 [data-game=splashdown].touch:not(.pad)[data-phase=match]{
   /* So does what they are asked, out from under the radio, and over what runs down. */
   @container(min-width:541px){
-    & .pb-hud .pb-ask{top:auto;bottom:calc(62px + var(--worn));max-width:calc(100% - 340px)}
-    & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(86px + var(--worn))}
-    & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:calc(108px + var(--worn))}
+    & .pb-hud .pb-ask{top:auto;bottom:calc(8px + var(--s) + 1.6rem + var(--worn));max-width:calc(100% - 340px)}
+    & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(32px + var(--s) + 1.6rem + var(--worn))}
+    & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:calc(54px + var(--s) + 1.6rem + var(--worn))}
   }
-  /* The badges reach as far as the radio does, so that they are done above the buttons on the left. */
-  @container(min-width:541px){& .pb-card{max-width:min(13.5rem,25.5cqw)}}
+  /* The badges reach as far as the radio does, and are set close, so that they are done above the buttons on the left. */
+  @container(min-width:541px){& .pb-card{top:52px;max-width:min(13.5rem,25.5cqw);padding-block:.2em .3em;font-size:clamp(10.5px,1.5cqw,11px)}& .pb-card>b{margin:0}& .pb-card li{line-height:1.05}}
   /* Under what is left of the time, which is nearer the top here than on a desktop. */
   & .pb-big.warn{top:56px}& .pb-big.warn+.pb-sub{top:90px}
   /* There is nothing to fire while their hands are full. */

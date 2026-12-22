@@ -13,7 +13,7 @@ import type { Perch } from './band/perch.ts';
 import type { Swim } from './sea/swim.ts';
 import type { Herd } from './steeds/ground.ts';
 import type { Steed } from './steeds/move.ts';
-import type { Pocket } from './arms/pocket.ts';
+import type { Things } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
 import type { Gale } from './tempest/wind.ts';
@@ -21,11 +21,12 @@ import type { Whirl } from './tempest/whirled.ts';
 import type { Slip, Snowed } from './tempest/snowed.ts';
 import type { Ate } from './forage/step.ts';
 import type { Worn } from './gear.ts';
+import type { Row } from './slots.ts';
 
 /** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
 export type Jumper = P.Body & { [K in Worn]?: true } & {
   aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
-  /** What the smock they wear and what is in their pocket weigh, which only the server knows. See gear.ts. */ pack?: number;
+  /** What the smock they wear and what they have to throw or set down weigh, which only the server knows. See gear.ts. */ pack?: number;
   /** While they are out of their depth. */ swim?: Swim;
   /** While they play an instrument, or sit. */ perch?: Perch;
   /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
@@ -39,7 +40,8 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
   /** The twister, while there is one, and once it has them. */ gale?: Gale; whirl?: Whirl;
   /** An avalanche, while it runs, and once it has them. */ slip?: Slip; snow?: Snowed;
-  /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
+  /** What they have to throw or set down, besides grenades and sentries. */ things?: Things;
+  /** What is in each slot of theirs. */ slots?: Row;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
   /** What carries them along: a zip line, a cable car, a cannon's shot, a balloon. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
   /** What they have eaten that is still doing something to them. */ ate?: Ate;

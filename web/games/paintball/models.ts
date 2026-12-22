@@ -1,5 +1,5 @@
 // The fighters, what they carry and the flags, out of boxes.
-import { BLUE, GRENADE, RED, SENTRY, RIFLE, THERMAL, THING, specOf, type Gun, type Item } from './rules.ts';
+import { BLUE, GRENADE, RED, SENTRY, RIFLE, THERMAL, isBring, specOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
 import { HELD, gunModel, skinned, STEEL } from './guns.ts';
 import { C, GOLD } from './look.ts';
@@ -361,8 +361,8 @@ export function hands(r: Rig, h: Hold) {
     r.pop();
     return;
   }
-  if (h.item === GRENADE || h.item === SENTRY || h.item === THING) {
-    if (h.item === THING) h.thing?.(r.push().move(0, 0.02, -0.1), c);
+  if (h.item === GRENADE || h.item === SENTRY || isBring(h.item)) {
+    if (isBring(h.item)) h.thing?.(r.push().move(0, 0.02, -0.1), c);
     else if (h.item === GRENADE) grenade(r.push().move(0, 0.08, -0.1).scale(1.7), c); else sentry(r.push().move(0, -0.1, -0.2).scale(0.4), c, 0, 0, 0);
     r.pop();
     r.box(0.2, 0.17, 0.2, a.glove, 0, -0.17, 0.02).box(0.21, 0.21, 0.8, a.fore, 0.08, -0.22, 0.5);

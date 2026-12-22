@@ -6,8 +6,8 @@ import type { Level } from '../paintball/level.ts';
 import { ARMS } from './arms/arsenal.ts';
 import { withDress } from './dress/world.ts';
 import { step } from './drop.ts';
-import { SLOTS } from './gear.ts';
 import { openGuide } from './guide/reader.ts';
+import { picture } from './pictures.ts';
 import type { View } from './protocol.ts';
 import { ride } from './ride.ts';
 import { NAME, type Settings } from './rules.ts';
@@ -20,6 +20,6 @@ import type { Input } from './wardrobe/wish.ts';
 import { WATER } from './water.ts';
 
 export const extra = (ctx: Context<Settings, Input>, level: () => Promise<Level>): Extra => ({
-  name: NAME, scale: MAJOR, coaster: 'Comet', slots: SLOTS, arms: ARMS, water: WATER, level, step, today: v => { const { sky: [n], dress: how = 0 } = v as View; return { key: how * DAYS.length + n, dress: w => painted(dress(withDress(w, how), DAYS[n]), w) }; }, open: ride,
+  name: NAME, scale: MAJOR, coaster: 'Comet', picture, arms: ARMS, water: WATER, level, step, today: v => { const { sky: [n], dress: how = 0 } = v as View; return { key: how * DAYS.length + n, dress: w => painted(dress(withDress(w, how), DAYS[n]), w) }; }, open: ride,
   book: { says: () => forDevice({ keys: 'Field guide', pad: 'X: Field guide' }), open: openGuide }, ...(ctx.spectating ? {} : { options: favourites(ctx.send) }),
 });

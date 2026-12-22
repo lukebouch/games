@@ -76,7 +76,7 @@ function visit(page: Page) {
       await wait(500);
     },
     async give(...kinds: string[]) {
-      await ask(`for (const kind of ${JSON.stringify(kinds)}) { const gun = gear.GUN_OF[kind]; if (gun !== undefined) p.weapon.bag = [...P.bagOf(p.weapon).filter(h => h.gun !== gun), gear.gunWith(gun, gear.isGold(kind))].slice(-3); else if (gear.isPocketed(kind)) pocket(p, kind, gear.POCKET[kind].most); else if (kind === 'smock') m.smocks.add(p.id); else b[kind] = true; }`);
+      await ask(`for (const kind of ${JSON.stringify(kinds)}) { const gun = gear.GUN_OF[kind]; if (gun !== undefined) p.weapon.bag = [...P.bagOf(p.weapon).filter(h => h.gun !== gun), gear.gunWith(gun, gear.isGold(kind))].slice(-gear.SLOTS); else if (gear.isPocketed(kind)) pocket(p, kind, gear.POCKET[kind].most); else if (kind === 'smock') m.smocks.add(p.id); else b[kind] = true; }`);
       await wait(300);
     },
     /** By the server's word for where they look now, so it is right whatever has turned them since. */

@@ -1,11 +1,11 @@
 // What is written over the field. What moves or changes every frame is plain elements; the rest only draws when it has changed.
 import * as G from './rules.ts';
 import * as K from './protocol.ts';
-import type { Held } from './physics.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
 import { HELD, WOODS, gunModel } from './guns.ts';
+import { Hotbar, type Slots } from './hotbar.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
@@ -29,20 +29,20 @@ const WET: typeof PAINT = { did: 'soaked', by: 'Soaked by ', own: 'Your own wate
 /** What water is drawn in, whoever fired it. */
 const WATER = '#38b6f2';
 /** How full a tank is, and how many more there are to spare, as `72% +2`. One with anything left in it is never at 0%. */
-const tank = (ammo: number, holds: number, spare = 0) => `${ammo > 0 ? Math.max(1, Math.round(ammo / holds * 100)) : 0}%${spare > 0 ? ` +${Math.ceil(spare / holds)}` : ''}`;
+export const tank = (ammo: number, holds: number, spare = 0) => `${ammo > 0 ? Math.max(1, Math.round(ammo / holds * 100)) : 0}%${spare > 0 ? ` +${Math.ceil(spare / holds)}` : ''}`;
 
 type Line = { key: number; me: boolean; by: Who; on: Who | null; ring: boolean; sea: boolean; x: number };
 type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
-type Slot = { /** Or null for room for a gun. */ item: G.Item | null; key: number; name: string; n: number | null; on: boolean; /** What a gun holds and has to spare, where paint runs out, and whether it is made of gold. */ paint?: string; gold?: boolean };
+type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
 /** Their match rank, and the match points they have toward the one after. */
 type Rank = { n: number; points: number };
 /** Something that runs down and fills up again, such as breath or fuel: `n` from 0 to 1, and `low` once it matters. */
 /** A short list of what there is to do, with how far along each is. */
 export type Card = { title: string; note: string; lines: { say: string; how: string; done: boolean }[] };
 export type Meter = { label: string; n: number; c: string; low?: boolean };
-type Bar = { worn: string[]; slots: Slot[]; light: boolean | null; rank: Rank | null };
+type Bar = { slots: Slot[]; light: boolean | null; rank: Rank | null };
 const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));
 const NADE = 'M4 0h4v1H6v1h1v1h1v1h1v4H8v1H7v1H3V9H2V8H1V4h1V3h1V2h1z', TURRET = 'M0 2h5V1h4v4H7v1l3 4H8L6 7l-2 3H2l3-4V4H0z';
 /** The stretch from their rank to the next: a small mark for each grenade on the way, and the next rank and its sentry at the end. */
@@ -67,9 +67,8 @@ export type State = {
   /** Where that is from the middle, in pixels, or null if it can't be seen. */
   aim: { x: number; y: number } | null;
   gun: G.Gun; item: G.Item; scoped: boolean;
-  /** Where they may carry several guns: what they carry, how many they may, balls left to refill the one in hand from, and what else they have on. */
-  bag?: readonly Held[]; slots?: number; spare?: number; worn?: string[]; meters?: Meter[]; card?: Card | null;
-  /** Where one place is for whatever they have to throw or set down, one kind of it at a time: what that is and how many, or null for nothing. */ pocket?: { item: G.Item; name: string; n: number } | null;
+  /** Where they carry several guns, and put them and all else in order themselves: what is in each slot, which takes the place of the bar, and balls left to refill the one in hand from. */
+  carried?: Slots | null; spare?: number; meters?: Meter[]; card?: Card | null;
   /** The scope is the Rifle's, which shows more around it. */
   wide: boolean;
   /** Looking through the binoculars. */
@@ -206,8 +205,13 @@ export class Hud {
 
   /** Something of theirs to show with the final scores, from a game that has it. */
   keep: (() => HTMLElement | null) | null = null;
+  /** The bar of slots they put in order themselves, for a game with one. */
+  hotbar: Hotbar | null = null;
   /** What the guns are called where they fire water, and null where it is paint. It is all worded and drawn to match. */
   water: Names | null = null;
+  private readonly loadout: HTMLElement;
+  /** Puts up a bar of slots in place of the usual one. */
+  sorts(b: Hotbar) { this.hotbar = b; this.loadout.prepend(b.root); }
   private get said() { return this.water ? WET : PAINT; }
 
   private signal: AbortSignal;
@@ -227,15 +231,15 @@ export class Hud {
     this.status = this.part<string>('pb-status', s => s);
     this.feed = this.part<Line[]>('pb-feed', lines => lines.map(l => h('p', { key: l.key, class: l.me ? 'me' : '' }, h(Who, l.by), l.ring ? ' was caught outside the ring' : l.sea ? ' ran out of breath' : l.on ? [` ${this.said.did} `, h(Who, l.on)] : ` ${this.said.did} themselves`)));
     this.bar = this.part<Bar>('pb-bar', m => [
-      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none ' : ''}${s.gold ? 'gold' : ''}`, onPointerDown: () => { if (s.item !== null) use(s.item); } }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null, s.paint && h('small', null, s.paint))),
-      m.worn.length > 0 && h('p', { key: 'worn', class: 'worn' }, m.worn.map(w => h('span', { key: w }, w))),
+      m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
       m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
     this.card = this.part<Card>('pb-card', c => [h('b', null, c.title), h('ul', null, c.lines.map(l => h('li', { key: l.say, class: l.done ? 'done' : '' }, l.say, l.how && h('i', null, l.how)))), c.note && h('small', null, c.note)]);
     this.radio = this.part<string>('pb-radio', s => [h('i', null), h('span', { key: s }, s)]);
     this.meters = this.part<Meter[]>('pb-meters', l => l.map(m => h('div', { key: m.label, class: m.low ? 'low' : '', style: { '--n': m.n, '--m': m.c } }, h('span', null, m.label), h('i', { role: 'progressbar', 'aria-label': m.label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.n * 100) }))));
-    this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
+    this.loadout = el('div', 'pb-loadout', this.bar.root, this.ammo);
+    this.root.append(this.loadout);
     this.big = this.part<string>('pb-big', s => s);
     this.sub = this.part<{ words: string; by?: Who }>('pb-sub', m => [m.words, m.by && h(Who, m.by)]);
     this.picks = this.part<{ on: G.Gun; keys: boolean; c: string }>('pb-pick', ({ on, keys, c }) => [keys && h('p', null, `Click one or press 1 to ${G.GUNS.length} · Space keeps it`), h(Guns, { on, c, choose, keys, names: this.water ?? {} })]);
@@ -340,9 +344,9 @@ export class Hud {
         this.ammo.classList.toggle('low', s.ammo <= s.hopper / 5 || s.reload > 0);
       }
     }
+    this.hotbar?.update(mine && s.carried || null);
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.pocket ? `${s.pocket.name}${s.pocket.n}` : ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.way ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.way ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -354,13 +358,8 @@ export class Hud {
     this.status.show((s.status ?? this.line(s, me)) || null);
     this.ask.show((mine || s.soul && v.phase === 'play') && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
-      const b = s.bag![i];
-      return b ? { item: b.gun, key: i + 1, name: this.water?.[b.gun] ?? G.specOf(b.gun).name, n: null, on: b.gun === s.item, paint: this.water ? tank(b.ammo, b.hopper, b.spare) : `${b.ammo} / ${b.spare}`, gold: !!b.gold } : { item: null, key: i + 1, name: 'Empty', n: 0, on: false };
-    });
-    const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item, slots) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || !bag && i === s.gun);
-    const one = s.pocket !== undefined && ((p): Slot => ({ item: p?.item ?? null, key: slots + 1, name: p?.name ?? 'Empty', n: p?.n ?? 0, on: !!p && p.item === s.item }))(s.pocket);
-    this.bar.show(mine ? { slots: [...(bag ?? []), ...(one ? [one, ...rest.filter(r => r.item === G.THERMAL)] : rest)], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    const rest = G.ITEMS.map((name, i): Slot => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun);
+    this.bar.show(mine && !this.hotbar ? { slots: rest, light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     this.meters.show(mine && s.meters?.length ? s.meters : null);
     this.card.show(mine && s.card ? s.card : null);
     this.radio.show(v.phase === 'play' && s.radio || null);

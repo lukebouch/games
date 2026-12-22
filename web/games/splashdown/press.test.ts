@@ -4,15 +4,18 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { dice } from '../../kit/testing/match.ts';
 import * as P from '../paintball/physics.ts';
+import type { Item } from '../paintball/rules.ts';
 import * as K from '../paintball/protocol.ts';
 import { groundAt, type World } from '../paintball/world.ts';
-import { GUN_OF, KINDS, NAMES, gunWith, isPocketed, type Kind } from './gear.ts';
+import { kindsOf, pocket } from './arms/pocket.ts';
+import { GUN_OF, KINDS, NAMES, SLOTS, gunWith, isPocketed, type Kind, type Pocketed } from './gear.ts';
 import type { Jumper } from './jumper.ts';
 import { Splashdown } from './match.ts';
 import { plainly, type Part, type Spot } from './parts.ts';
 import { LOOT } from './places.ts';
 import { USE_ELSE, USE_FIND, type Own, type View } from './protocol.ts';
 import * as R from './rules.ts';
+import { itemOf } from './slots.ts';
 import { NONE } from './twists/days.ts';
 
 // The browser's side, with a stand-in for the page that has everything and does nothing.
@@ -26,7 +29,7 @@ const page = { document: any, window: globalThis, innerWidth: 1280, innerHeight:
 for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
 const { ride } = await import('./ride.ts');
 
-type Inside = { lay(kind: Kind, at: K.Vec): void; parts: Part[]; world: World; take(p: K.PlayerView, asked?: boolean): boolean; got: Map<number, NonNullable<Own['got']>>; swaps(p: unknown): { kind: Kind; p: K.Vec }[] };
+type Inside = { lay(kind: Kind, at: K.Vec): void; parts: Part[]; world: World; take(p: K.PlayerView, k?: K.Control): boolean; got: Map<number, NonNullable<Own['got']>>; swaps(p: unknown): { kind: Kind; p: K.Vec }[] };
 /** Everywhere there is something to press G for: what is there now, and the spots where things lie. */
 const placesIn = (m: Splashdown): (() => Spot[])[] => {
   const of = (is: string) => m.parts.find(q => q.is === is) as any, craft = m.view().fleet;
@@ -34,14 +37,16 @@ const placesIn = (m: Splashdown): (() => Spot[])[] => {
     () => ((m as unknown as Inside).world.marks ?? []).filter(q => q.kind === 'craft' && craft.length || q.kind === 'chest'), () => LOOT.map(([x, y, z]) => ({ x, y, z }))];
 };
 
+const CARRIED: readonly Pocketed[] = ['grenades', 'sentry', 'smoke', 'duck', 'pad'];
+
 for (const seed of [2, 5, 8]) test(`a press of G does what it was said to, and for whatever is most plainly in front of them (${seed})`, () => {
   const rnd = dice(seed), ctx = { settings: { ...R.defaults(), twist: NONE, fill: 0 }, players: () => [{ id: 1, name: 'Ada', color: 0, connected: true }], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } };
   const m = new Splashdown(ctx as never, rnd), in_ = m as unknown as Inside, p = m.find(1)!;
-  let n = 0, did: string | null = null, got: Kind = 'paint', me: unknown = null;
+  let n = 0, hand: Item = 0, did: string | null = null, got: Kind = 'paint', me: unknown = null;
   for (const q of m.parts) { const { press } = q; if (press) q.press = who => { const yes = press.call(q, who); if (yes) did = q.is ?? USE_ELSE; return yes; }; }
-  const { take } = in_; in_.take = function (who, asked) { const yes = take.call(this, who, asked); if (yes && asked) { did = USE_FIND; got = this.got.get(1)!.kind; } return yes; };
-  const step = (b = 0) => { m.input(1, { a: 'run', k: [K.pack(++n, K.tidy({ ...K.IDLE, yaw: p.yaw, b: b | K.holding(p.weapon.gun) }))] } as never); m.tick(); };
-  const says = ride({ field: any, signal: new AbortController().signal, myId: 1, hud: any, holding: () => 0, yaw: () => p.yaw, me: () => me, world: () => in_.world, left: () => 300, tell() {}, say() {}, name: () => 'Ada', sound() {}, splash() {}, burst() {} } as never);
+  const { take } = in_; in_.take = function (who, k) { const yes = take.call(this, who, k); if (yes && k) { did = USE_FIND; got = this.got.get(1)!.kind; } return yes; };
+  const step = (b = 0) => { m.input(1, { a: 'run', k: [K.pack(++n, K.tidy({ ...K.IDLE, yaw: p.yaw, b: b | K.holding(hand) }))] } as never); m.tick(); };
+  const says = ride({ field: any, signal: new AbortController().signal, myId: 1, hud: any, holding: () => hand, yaw: () => p.yaw, me: () => me, world: () => in_.world, left: () => 300, tell() {}, say() {}, name: () => 'Ada', sound() {}, splash() {}, burst() {} } as never);
   const told = () => { const v = JSON.parse(JSON.stringify(m.view())) as View, o = JSON.parse(JSON.stringify(m.viewFor(1))) as Own; me = { ...structuredClone(p.body), ...structuredClone(p.weapon) }; says.view(v, o, 0); says.frame(1 / 30, v.tick, 0); return [says.ask(), o.use] as const; };
   while (!m.phase.is('play')) step();
   const all = placesIn(m), guns = KINDS.filter(k => GUN_OF[k] !== undefined || isPocketed(k)), tried = new Map<string, number>(); let mixed = 0;
@@ -51,8 +56,12 @@ for (const seed of [2, 5, 8]) test(`a press of G does what it was said to, and f
     for (const k of ['aboard', 'air', 'laid', 'ride', 'rail', 'drive', 'seat', 'swim', 'line', 'glide', 'breath', 'mount', 'whirl', 'snow', 'tumble', 'ate', 'herd'] as const) delete b[k];
     Object.assign(b, { x, y: groundAt(in_.world, x, z) + 0.02, z, vx: 0, vy: 0, vz: 0 });
     if (!P.fits(in_.world, x, b.y + 0.05, z) || Math.abs(b.y - s.y) > 3) continue;
-    // Their hands are full, and now and then there is something more lying about, or two or three.
-    m.phase.left = Math.max(m.phase.left, 20000); p.shield = 600; P.draw(p.weapon, ([2, 0, 1] as const).map(gun => gunWith(gun)), 2);
+    // Every slot of theirs is full, with a gun in hand, or something to throw, or the only gun they have. Now and then there is something more lying about, or two or three.
+    const bag = i % 3 === 2 ? [2] as const : [2, 0, 1] as const, things = CARRIED.slice(0, SLOTS - bag.length);
+    m.phase.left = Math.max(m.phase.left, 20000); p.shield = 600; P.draw(p.weapon, bag.map(gun => gunWith(gun)), 2);
+    for (const kind of kindsOf(p)) pocket(p, kind, 0);
+    for (const kind of things) pocket(p, kind, 2);
+    delete b.slots; hand = i % 3 === 1 ? itemOf(things[1]) : 2;
     for (let k = Math.floor(rnd() * 4) - 1; k > 0; k--) in_.lay(guns[Math.floor(rnd() * guns.length)], [x + rnd() * 1.6 - 0.8, b.y, z + rnd() * 1.6 - 0.8]);
     p.yaw = rnd() * 6.283; for (let k = 0; k < 10 || (m.ticks + 1) % 3; k++) step();
     // A wave, a twister or an avalanche on its way is said first, and what is as plain as something else could go either way by the time they press.

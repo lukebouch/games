@@ -35,7 +35,7 @@ import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
 import { plainly, type Mine, type Shown, type Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
-import { GUN_OF, KINDS, NAMES, ODD_GUNS, SLOTS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, NAMES, ODD_GUNS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
@@ -59,6 +59,8 @@ import { showSound } from './sound/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
+import { itemOf, kindIn } from './slots.ts';
+import { like, likes } from './order.ts';
 
 /** Each eighth of a turn, from straight ahead round to the right: an arrow for it, and words. */
 const WAYS = [['↑', 'straight ahead'], ['↗', 'ahead, to your right'], ['→', 'to your right'], ['↘', 'behind you, to your right'], ['↓', 'right behind you'], ['↙', 'behind you, to your left'], ['←', 'to your left'], ['↖', 'ahead, to your left']];
@@ -91,7 +93,7 @@ const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'rada
 const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand, showHunt];
 
 export const ride: Extra['open'] = given => {
-  const { field, me, myId, world, left, tell, say, yaw } = given;
+  const { field, me, myId, world, left, tell, say, yaw, holding } = given;
   let v: View | null = null, t = 0, time = 0;
   const riders = new Map<number, Rider>(), flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
@@ -116,7 +118,7 @@ export const ride: Extra['open'] = given => {
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
-  const held = () => first(p => p.pocket?.());
+  const things = () => parts.flatMap(p => p.things?.() ?? []);
   function wings(id: number) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); }
   const cloth = (id: number) => first(p => p.cloth?.(id)) ?? undefined;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
@@ -144,12 +146,18 @@ export const ride: Extra['open'] = given => {
   }
   /** What lies at their feet that they would have to put something down for. */
   function swap(m: Mine): string | null {
-    const bag = bagOf(m), had = held(), eyes = { body: m, yaw: yaw() };
+    // Anything there is room for is theirs already.
+    if (m.mount || !m.slots || m.slots.includes(null)) return null;
+    const bag = bagOf(m), kind = kindIn(holding()), hand = kind && m.slots.includes(holding()) ? kind : null, eyes = { body: m, yaw: yaw() };
     let best: string | null = null, least = Infinity;
-    if (!m.mount) each((kind, x, y, z) => {
+    each((kind, x, y, z) => {
       if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
-      const gun = GUN_OF[kind], mine = gun !== undefined ? bag.length >= SLOTS && !bag.some(h => h.gun === gun) ? NAMES[kindOf(m)] : null : isPocketed(kind) && had && had.name !== NAMES[kind] ? had.name : null, d = mine ? plainly(eyes, { x, z }) : Infinity;
-      if (d < least) { least = d; best = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`; }
+      // Their only gun is never put down for something to throw, so any gun lying there comes before that.
+      const gun = GUN_OF[kind], stuck = gun === undefined && !hand && bag.length < 2, d = plainly(eyes, { x, z }) + (stuck ? 100 : 0);
+      if (d >= least || (gun !== undefined ? bag.some(h => h.gun === gun) : !isPocketed(kind) || m.slots!.includes(itemOf(kind)))) return;
+      least = d;
+      best = stuck ? `Hold something else to swap it for the ${NAMES[kind]}`
+        : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
     });
     return best;
   }
@@ -284,7 +292,9 @@ export const ride: Extra['open'] = given => {
     flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
-    pocket: held,
+    things,
+    row: () => mine()?.slots ?? null,
+    likes, like,
     used() { for (const p of parts) p.used?.(); },
     veils: (...way) => parts.some(p => p.veils?.(...way)),
     hides: id => parts.some(p => p.hides?.(id)),

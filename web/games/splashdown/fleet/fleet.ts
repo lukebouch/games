@@ -8,6 +8,7 @@ import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
 import { AGAINST, jumper, type Host, type Part } from '../parts.ts';
+import { shunted } from '../railway/shunt.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
@@ -192,6 +193,7 @@ export const fleet = (host: Host): Part => {
         c.stood = p && slow ? c.stood + 1 : 0; c.empty = p ? 0 : c.empty + 1;
       }
       for (let i = 0; i < all.length; i++) if (all[i].awake) for (let j = 0; j < all.length; j++) if (j !== i && (j > i || !all[j].awake)) bump(all[i], all[j]);
+      for (const c of all) { const to = shunted(w, host.ticks, c.at, SPEC[c.at.kind], (x, z) => fits(c.at, x, z)); if (to) put(c, to); }
       for (const c of all) {
         keep(c);
         if (c.awake) { c.trail.push(c.at); if (c.trail.length > REWIND + 1) c.trail.shift(); }

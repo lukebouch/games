@@ -114,5 +114,7 @@ export class Drift {
     }
     return n;
   }
+  /** Some of what had set has been cleared away. */
+  stir() { this.last = Math.min(this.last, 20); }
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshLambertMaterial).dispose(); this.mesh.dispose(); }
 }

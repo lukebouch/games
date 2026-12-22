@@ -1,6 +1,7 @@
 // The island as an animal knows it, a metre at a time: how high the ground is, how much room there is over and around it, what grows on it and where water stands.
 // The server finds ways over it and browsers stand feet on it, from the same world, so both know the same ground. Made once for each world.
 import type { World } from '../../paintball/world.ts';
+import { inTheWay } from '../railway/line.ts';
 
 /** What the ground is made of. */
 export const OTHER = 0, GRASS = 1, WOODS = 2, ROCK = 3, SNOW = 4, SAND = 5, DESERT = 6;
@@ -25,7 +26,8 @@ export type Land = {
   w: number; d: number;
   /** How high the floor of each metre is, row by row from the northwest corner as in the world's terrain. */ y: Float32Array;
   /** Clear space over it, in tenths of a metre, up to OPEN. */ head: Uint8Array;
-  /** How many metres it is to the nearest wall, trunk or edge: 0 on one. */ wide: Uint8Array;
+  /** How many metres it is to the nearest wall, trunk or edge, or to the railway: 0 on one. */ wide: Uint8Array;
+  /** The same with the railway only as so much ground, for whatever somebody takes across it. */ open: Uint8Array;
   /** How high water stands there, or far below everything where there is none. */ water: Float32Array;
   /** What it is made of. */ of: Uint8Array;
   /** 1 where something tall grows that can be walked through, such as corn. */ thick: Uint8Array;
@@ -64,11 +66,16 @@ function survey(w: World): Land {
     const edge = (o: number) => Math.abs(y[o] - y[c]) > EDGE && !(water[c] > y[c] && water[o] > y[o]);
     if (x === 0 || z === 0 || x === W - 1 || z === D - 1 || head[c] < 22 || edge(c - 1) || edge(c + 1) || edge(c - W) || edge(c + W)) wide[c] = 0;
   }
-  // Down and back up again, each metre one further from the nearest thing than its nearest neighbour.
+  const open = wide.slice();
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (inTheWay(x + 0.5 - W / 2, y[z * W + x], z + 0.5 - D / 2)) wide[z * W + x] = 0;
+  spread(wide, W, D); spread(open, W, D);
+  return { w: W, d: D, y, head, wide, open, water, of, thick };
+}
+/** Down and back up again, each metre one further from the nearest thing than its nearest neighbour. */
+function spread(wide: Uint8Array, W: number, D: number): void {
   const near = (c: number, o: number) => { if (wide[o] + 1 < wide[c]) wide[c] = wide[o] + 1; };
   for (let z = 1; z < D - 1; z++) for (let x = 1; x < W - 1; x++) { const c = z * W + x; near(c, c - 1); near(c, c - W); near(c, c - W - 1); near(c, c - W + 1); }
   for (let z = D - 2; z > 0; z--) for (let x = W - 2; x > 0; x--) { const c = z * W + x; near(c, c + 1); near(c, c + W); near(c, c + W + 1); near(c, c + W - 1); }
-  return { w: W, d: D, y, head, wide, water, of, thick };
 }
 
 /** The same land with more standing on it, to plan ways round: each at x, z and so many metres to every side. Where the ground is stays the same, so that nobody else need know. */
@@ -96,9 +103,9 @@ export const floorAt = (l: Land, x: number, z: number): number => { const c = ce
 /** How deep water is there, or 0 where it is dry. */
 export const depthAt = (l: Land, c: number): number => c < 0 ? 0 : Math.max(0, l.water[c] - l.y[c]);
 
-/** What an animal needs of the ground: metres to each side, tenths of a metre overhead, how high a step it takes, and how deep it wades. One that swims keeps `float` metres of itself under water and may go anywhere there is some, or only where it is `least` metres deep. */
-export type Needs = { wide: number; tall: number; step: number; wade: number; float?: number; least?: number };
-export const can = (l: Land, n: Needs, c: number): boolean => c >= 0 && l.head[c] >= n.tall && l.wide[c] >= n.wide && (n.float !== undefined ? n.least === undefined || depthAt(l, c) >= n.least : depthAt(l, c) <= n.wade);
+/** What an animal needs of the ground: metres to each side, tenths of a metre overhead, how high a step it takes, and how deep it wades. One that swims keeps `float` metres of itself under water and may go anywhere there is some, or only where it is `least` metres deep. One with `rails` goes over the railway, which nothing does by itself. */
+export type Needs = { wide: number; tall: number; step: number; wade: number; float?: number; least?: number; rails?: boolean };
+export const can = (l: Land, n: Needs, c: number): boolean => c >= 0 && l.head[c] >= n.tall && (n.rails ? l.open : l.wide)[c] >= n.wide && (n.float !== undefined ? n.least === undefined || depthAt(l, c) >= n.least : depthAt(l, c) <= n.wade);
 /** Where its feet or its belly are there. */
 export function restAt(l: Land, n: Needs, x: number, z: number): number {
   const c = cellAt(l, x, z);

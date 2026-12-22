@@ -12,9 +12,9 @@ const LOOK = {
 
 /**
  * A cave from mouth to mouth. Each of `keys` is an x, how high the floor is there, a z, how wide it is and how high its roof is over the floor. Where
- * the hill isn't thick enough to roof it, it is a cutting. What stands along its walls is there to hide behind.
+ * the hill isn't thick enough to roof it, it is a cutting. One that `joins` opens into whatever was dug before it. What stands along its walls is there to hide behind.
  */
-piece('Underground', 'underground', 'Cave', { keys: data(), look: choice('rock', 'rock', 'ice', 'glow', 'mine'), vines: num(0, 0, 2, 1), seed: num(1, 0, 99, 1) }, (k, v) => {
+piece('Underground', 'underground', 'Cave', { keys: data(), look: choice('rock', 'rock', 'ice', 'glow', 'mine'), vines: num(0, 0, 2, 1), seed: num(1, 0, 99, 1), joins: num(0, 0, 1, 1) }, (k, v) => {
   const keys = v.keys as [number, number, number, number, number][], L = LOOK[v.look]; if (keys.length < 2) return;
   const cells = new Map<string, { x: number; z: number; y: number; to: number; off: number; r: number; u: number; roofed: boolean }>(), at = (x: number, z: number) => cells.get(`${x},${z}`);
   // How far along each point is, and what it is like at any distance.
@@ -26,7 +26,7 @@ piece('Underground', 'underground', 'Cave', { keys: data(), look: choice('rock',
     for (let i = 1; i < keys.length; i++) { const [ax, , az] = keys[i - 1], [bx, , bz] = keys[i], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz))), e = Math.hypot(X - ax - dx * t, Z - az - dz * t); if (e < off) { off = e; u = run[i - 1] + t * (run[i] - run[i - 1]); } }
     // Nothing dug by water has straight sides, but the mouths keep to theirs.
     const [, y, , w, h] = along(u), wild = Math.min(1, Math.min(u, all - u) / 5), r = w / 2 + wild * (v.look === 'mine' ? 0.4 : 1) * (hash(Math.floor(x / 2), Math.floor(z / 2), v.seed) - 0.35); if (off > r) continue;
-    const floor = Math.round(y * 2) / 2, to = floor + Math.max(2.5, Math.round(h * (1 - 0.32 * (off / r) ** 2) * 2) / 2), top = k.surface(x, z); if (top <= floor) continue;
+    const floor = Math.round(y * 2) / 2, to = floor + Math.max(2.5, Math.round(h * (1 - 0.32 * (off / r) ** 2) * 2) / 2), top = k.surface(x, z); if (top <= floor || v.joins && k.height(x, z) < floor + 1) continue;
     cells.set(`${x},${z}`, { x, z, y: floor, to, off, r, u, roofed: top - to >= 0.6 });
   }
   // No roof over a corner of a cutting, nor a slit of sky in a roof.
@@ -38,7 +38,7 @@ piece('Underground', 'underground', 'Cave', { keys: data(), look: choice('rock',
   // Its walls, in bands, each sheet as long as the wall goes on alike.
   const T = 0.08;
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const c of cells.values()) {
-    const face = (q = at(0.5, 0)) => { if (!q || at(q.x + a, q.z + b)) return 0; const top = Math.min(q.roofed ? q.to : 99, k.surface(q.x, q.z), k.surface(q.x + a, q.z + b)); return top > q.y + 0.4 ? q.y * 1000 + top : 0; };
+    const face = (q = at(0.5, 0)) => { if (!q || at(q.x + a, q.z + b) || v.joins && k.height(q.x + a, q.z + b) < q.y + 2) return 0; const top = Math.min(q.roofed ? q.to : 99, k.surface(q.x, q.z), k.surface(q.x + a, q.z + b)); return top > q.y + 0.4 ? q.y * 1000 + top : 0; };
     const f = face(c), back = a ? at(c.x, c.z - 1) : at(c.x - 1, c.z); if (!f || back && face(back) === f) continue;
     let n = 1; while (face(at(c.x + (a ? 0 : n), c.z + (a ? n : 0))) === f) n++;
     const y = c.y, top = f - y * 1000;

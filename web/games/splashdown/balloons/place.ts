@@ -1,6 +1,7 @@
 // Where balloons are tied down for a match: open, level, dry ground with nothing over it, that can be walked to. The island is looked over once, and each match picks among what was found.
 import { groundAt, overlaps, waterAt, type World } from '../../paintball/world.ts';
 import { PLACES } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 import { strungOver } from '../rides/lines.ts';
 import { isRoad, starts, walkable } from '../toys/place.ts';
 import { GROUNDS } from '../visitors/grounds.ts';
@@ -16,7 +17,7 @@ const STEP = 4, ROUND = 26, WALK = 34;
 function opens(w: World, x: number, z: number): boolean {
   if (Math.abs(x) > w.w / 2 - 40 || Math.abs(z) > w.d / 2 - 40) return false;
   const y = groundAt(w, x, z);
-  if (y < 0 || waterAt(w, x, y + 0.02, z) !== undefined || isRoad(w, x, z)) return false;
+  if (y < 0 || waterAt(w, x, y + 0.02, z) !== undefined || isRoad(w, x, z) || inTheWay(x, y, z, WIDE)) return false;
   for (let a = Math.floor(x - FOOT); a <= x + FOOT; a++) for (let b = Math.floor(z - FOOT); b <= z + FOOT; b++) if (groundAt(w, a + 0.5, b + 0.5) !== y) return false;
   return !overlaps(w, x - FOOT, y + 0.05, z - FOOT, x + FOOT, y + 4, z + FOOT) && !overlaps(w, x - WIDE, y + 3, z - WIDE, x + WIDE, y + HIGH, z + WIDE) && strungOver(w, x, z, WIDE) === -Infinity;
 }

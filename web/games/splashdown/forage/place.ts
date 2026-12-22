@@ -4,6 +4,7 @@ import { hash } from '../../paintball/kit.ts';
 import { overlaps, type World } from '../../paintball/world.ts';
 import type { Season } from '../skies/days.ts';
 import { LOOT, PLACES } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 import { DESERT, GRASS, OTHER, ROCK, SAND, SNOW, WOODS, cellAt, depthAt, landOf, type Land } from '../wildlife/land.ts';
 import { PATCH, PLANTS, SEASONS, SLOTS, plantOf, type Haunt, type Plant } from './plants.ts';
 
@@ -58,8 +59,8 @@ export function grown(l: Land, forage: readonly number[]): Grown[] {
 // ---- The land, looked over once
 type Survey = { /** Every metre each haunt would do for, every one that can be got to, and every one with something flat on it. */ at: Record<Haunt, Int32Array>; seen: Uint8Array; laid: Uint8Array; trunks: readonly (readonly [x: number, z: number, side: number])[] };
 const known = new WeakMap<Land, Survey>();
-/** Nothing lies on it, and nobody has planted anything there. */
-const bare = (w: World, l: Land, c: number) => !l.thick[c] && l.head[c] >= 19 && Math.abs(l.y[c] - w.terrain.h[c]) <= 0.01;
+/** Nothing lies on it, nobody has planted anything there, and no train goes over it. */
+const bare = (w: World, l: Land, c: number) => !l.thick[c] && l.head[c] >= 19 && Math.abs(l.y[c] - w.terrain.h[c]) <= 0.01 && !inTheWay(c % l.w + 0.5 - l.w / 2, l.y[c], Math.floor(c / l.w) + 0.5 - l.d / 2);
 /** Whether a metre of ground would do for one that likes such a place. */
 function suits(w: World, l: Land, h: Haunt, c: number): boolean {
   const cap = w.terrain.cap[c], of = l.of[c], deep = depthAt(l, c), open = l.head[c] === 255;

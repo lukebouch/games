@@ -32,6 +32,7 @@ import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
+import { gulls } from './gull/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -84,7 +85,7 @@ export class Splashdown extends PaintballMatch {
     const { swap } = DAYS[this.day];
     this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), toys(host), badges(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), toys(host), badges(host), gulls(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -97,7 +98,7 @@ export class Splashdown extends PaintballMatch {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
     };
   }
   /** With only a pistol, and not much paint. */
@@ -135,6 +136,7 @@ export class Splashdown extends PaintballMatch {
     return ball;
   }
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { this.chutes.push({ by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }); }
+  protected override after(p: Player, k: K.Control) { for (const q of this.parts) q.after?.(p, k); }
   /** Nobody is splatted on the way down. */
   protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.parts.some(q => q.safe?.(p)) || super.safe(p, rewind); }
   protected override blocks(...way: [number, number, number, number, number, number]) {

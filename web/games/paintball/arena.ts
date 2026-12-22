@@ -107,8 +107,14 @@ export type Extra = {
     meters(): Meter[];
     /** What there is to do, to list at the side for a while, or for as long as the map is `open`. */
     card(open: boolean): Card | null;
+    /** What is being said on the radio, or null. */
+    radio(): string | null;
     /** What else to put on the map. */
     pins(): Pin[];
+    /** Each control once you are out for good: whether it was for this, rather than for choosing whom to watch. */
+    after(k: K.Control, seq: number): boolean;
+    /** What someone who is out for good can turn into with Jump, and the camera while they are that, or null. */
+    turns: string | null; soul(dt: number): Soul | null;
     /** What E would do now, in a word or two for the button on a touch screen, or null for nothing. */
     gadget(): string | null;
     /** Something of theirs to show with the final scores, or null. The same each time it is asked. */
@@ -119,6 +125,8 @@ export type Extra = {
 };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
 export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean };
+/** A camera of its own, and how far over it leans. */
+export type Soul = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
 /** What each gun sounds like. */
@@ -207,7 +215,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   });
   ro.observe(box);
   signal.addEventListener('abort', () => ro.disconnect());
-  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else if (stage === 'new' && pickable() && i === input.item && i === input.gun) input.openPick(); else input.pick(exploring && i === input.item ? input.gun : i); }, by => switchTo(by));
+  const hud = new Hud(ctx.stage, signal, ctx.players, myId, g => choose(g), i => { if (i === 'light') input.flick(); else if (stage === 'new' && pickable() && i === input.item && i === input.gun) input.openPick(); else input.pick(exploring && i === input.item ? input.gun : i); }, by => { if (by) switchTo(by); else turned = true; });
   const minimap = new Minimap(hud.root);
   const gear = button('pb-gear', () => input.openMenu(), drawn('', '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 5h18v3H3zm0 6h18v3H3zm0 6h18v3H3z"/></svg>'));
   gear.ariaLabel = 'Settings';
@@ -687,6 +695,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   input.viewing = () => { if (!flown) return false; behind = !behind; hud.say(VIEWS[behind ? THIRD : FIRST], performance.now() / 1000); return true; };
 
   // ---- every tick ----
+  /** Yours, while you are something else, and whether they asked to be by the button for it. */
+  let soul: Soul | null = null, turned = false;
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
   function tick() {
     if (!world || !snap) return;
@@ -699,10 +709,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (balls.some(b => b.b < 0 || b.spent && !b.b && b.seq <= own.ack)) balls = balls.filter(b => b.b >= 0 && !(b.spent && !b.b && b.seq <= own.ack));
     if (spectating) { if (k.dx) cycle(k.dx); if (k.go) soar(); return; }
     aimStrike(k);
-    if (input.active && (k.dx || k.go)) switchTo(k.dx < 0 ? -1 : 1);
+    if (turned) { turned = false; k.b |= K.JUMP; k.go = true; }
+    if (input.active && (k.dx || k.go) && !soul && !(more?.turns && own.out && k.b & K.JUMP)) switchTo(k.dx < 0 ? -1 : 1);
     const c = K.tidy(k), m = ahead.me, y = m?.y ?? 0, vy = m?.vy ?? 0, could = !!m && m.reload > 0, wasDown = !!m?.down;
     const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take(shownTick());
     if (i) ctx.send(i);
+    if (!m && own.out && snap.phase === 'play') more?.after(c, ahead.seq);
     if (!m || snap.phase !== 'play') return;
     lessons.watch(c, m, !!ball, could);
     if (ball) {
@@ -905,7 +917,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let eyed: G.Item = G.RIFLE;
   const spot = { x: 0, y: 0, z: 0 };
   function camera(now: number, dt: number) {
-    const m = ahead.me, w = world!, c = cam;
+    const m = ahead.me, w = world!, c = cam, had = soul;
+    soul = !m && !spectating && dead && more?.soul(dt) || null;
+    if (had && !soul && chased) moveTo(chased);
     // The last ball out of the Sniper is watched through the scope until it lands, and the reload is under way meanwhile.
     linger = !m || !input.zoom || input.item !== G.SNIPER ? 0 : Math.max(0, linger - dt);
     if (linger > 0 && linger < G.GUNS[G.SNIPER].life * TICK - 0.3 && !balls.some(b => b.mine && b.gun === G.SNIPER && !b.spent)) linger = 0;
@@ -939,6 +953,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         if (flown) { c.yaw = eye.yaw; c.pitch = eye.pitch; }
       }
       body(myId).shown = outside();
+    } else if (soul) { c.x = soul.x; c.y = soul.y; c.z = soul.z; c.yaw = soul.yaw; c.pitch = soul.pitch;
     } else if (!spectating && dead && chase(now, dt)) {
       // Watching whoever did it.
     } else if (!spectating && dead && placed && bodies.get(myId)) {
@@ -956,7 +971,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else watch(now, dt);
     // Firing jolts the view, harder the heavier the gun; mostly up, as the barrel climbs. Down a scope it is magnified, so it is cut back, though not all the way.
     const j = m && !spectating ? shake / Math.sqrt(near) : 0;
-    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2) - (flown && m && !spectating && !still() ? flown.roll * mix(0.85, 0.4, aloft) : 0));
+    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2) - (flown && m && !spectating && !still() ? flown.roll * mix(0.85, 0.4, aloft) : soul && !still() ? soul.roll : 0));
   }
   /** Once you have fallen, behind whoever splatted you, or over where they fell. False if it isn't time yet, or there is nobody to watch. */
   function chase(now: number, dt: number) {
@@ -1001,7 +1016,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** On to watching someone else, from behind them. */
   function moveTo(id: number) { chased = id; fallen = null; last = null; swoop = null; lookFrom = input.yaw; input.pitch = 0; looked.yaw = looked.pitch = 0; }
   /** Whether they are out for good and watching, and so may choose whom. */
-  const choosing = () => !spectating && !!own.out && !!chased && snap?.phase === 'play';
+  const choosing = () => !spectating && !!own.out && !!chased && !soul && snap?.phase === 'play';
   /** The next one still in, either way round. */
   function switchTo(by: 1 | -1) { const next = choosing() ? nextUp(chased, by) : 0; if (next) moveTo(next); }
   /** When whoever is watched went down. */
@@ -1322,7 +1337,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       else if (more?.finds(d.x, d.z)) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'foe' });
       else if (seen !== undefined && now - seen < 2.5) dots.push({ x: d.x, z: d.z, yaw: d.yaw, c: colorOf(q), kind: 'foe', a: Math.min(1, (2.5 - (now - seen)) / 1) });
     }
-    if (m) dots.push({ x: m.x, z: m.z, yaw: cam.yaw, c: colorOf(mine), kind: 'me' });
+    if (m || soul) dots.push({ x: (m ?? soul!).x, z: (m ?? soul!).z, yaw: cam.yaw, c: colorOf(mine), kind: 'me' });
     const hl = v.hill, z = world!.zone;
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
@@ -1411,7 +1426,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
-    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters(), card: more.card(input.prefs.map) } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased) } : null, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, ...(m?.bag ? { bag: P.bagOf(m), slots: extra!.slots } : {}), worn: more.worn(), meters: more.meters(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({
@@ -1420,7 +1435,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         touch: `${flying ? 'Drag to look around. ' : ''}Tap to change who you watch, or tap the scores for the rest.`,
       })}`);
     }
-    input.gadget = alive && more ? more.gadget() : null;
+    input.gadget = (alive || soul) && more ? more.gadget() : null;
+    ctx.stage.classList.toggle('pb-soul', !!soul);
     if (zones.gadget) { show(zones.gadget, !!input.gadget); if (input.gadget && zones.gadget.textContent !== input.gadget) { zones.gadget.textContent = input.gadget; zones.gadget.ariaLabel = input.gadget; } }
     zones.duck.classList.toggle('on', input.ducking); zones.zoom.classList.toggle('on', input.zoom);
     if (zones.drop && drops) { const say = m?.down ? 'Pick up' : 'Drop'; if (zones.drop.textContent !== say) { zones.drop.textContent = say; zones.drop.ariaLabel = m?.down ? 'Pick up your gun' : 'Drop your gun'; } }

@@ -88,6 +88,7 @@ export type Look = {
 export type Effects = {
   /** Plays a sound there. `carry` is how far off it can still be heard, in metres, and `by` whoever it goes about with, by id. */ play(s: Sound, loud?: number, carry?: number, by?: number): void;
   /** The same from somewhere else than the toy itself. */ from(x: number, y: number, z: number, s: Sound, loud?: number, carry?: number): void;
+  /** Has the ranger tell everyone about it, in a sentence or two. Only for what matters to all of them. */ news(words: string): void;
   /** Throws out bits of a colour. */ burst(x: number, y: number, z: number, c: string, n: number, wide?: number, stain?: boolean): void;
   /** Water where it lands, on the ground or in the sea. */ wet(x: number, y: number, z: number, strength: number): void;
 };

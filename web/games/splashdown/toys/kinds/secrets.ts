@@ -94,7 +94,7 @@ export const vault: Kind = {
     r.pop();
   },
   hear(s, fx) {
-    if (s.on === 20) { fx.play(S.after([0, S.chime(9)], [0.2, S.grind(SWINGS)], [SWINGS, S.fanfare(true)], [SWINGS, S.gong]), 1.8, 400); for (let i = 0; i < 5; i++) fx.burst((i - 2) * 0.55, 2.9, 0.5, BEASTS[i].c, 12, 1.6); }
+    if (s.on === 20) { fx.news('The old vault at the Lost Temple is open. I have been trying to do that for thirty years.'); fx.play(S.after([0, S.chime(9)], [0.2, S.grind(SWINGS)], [SWINGS, S.fanfare(true)], [SWINGS, S.gong]), 1.8, 400); for (let i = 0; i < 5; i++) fx.burst((i - 2) * 0.55, 2.9, 0.5, BEASTS[i].c, 12, 1.6); }
     else if (s.on >= 10) { fx.play(S.after([0, S.chime(s.on - 5)], [0.1, S.stone]), 1.2, 120); fx.burst((s.on - 12) * 0.55, 2.9, 0.4, BEASTS[s.on - 10].c, 14, 1); }
     else fx.play(S.stone, 0.8);
   },

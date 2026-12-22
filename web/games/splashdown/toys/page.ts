@@ -70,7 +70,7 @@ const field = { things, shades, streaks, cam, light: (_: number, __: number, ___
 const motes: { x: number; y: number; z: number; vx: number; vy: number; vz: number; c: string; t: number }[] = [];
 const throwUp = (x: number, y: number, z: number, c: string, n: number, wide: number) => { for (let i = 0; i < n; i++) motes.push({ x, y, z, vx: (rnd() - 0.5) * 4 * wide, vy: 1.5 + rnd() * 3, vz: (rnd() - 0.5) * 4 * wide, c, t: 0 }); };
 const stage = {
-  field, myId: 1, world: () => world, view: () => null, me: () => null, colour: (id: number) => COLOURS[id] ?? COLOURS[0], now: () => ticks * TICK, left: () => 200, say() {},
+  field, myId: 1, world: () => world, view: () => null, me: () => null, colour: (id: number) => COLOURS[id] ?? COLOURS[0], now: () => ticks * TICK, left: () => 200, say() {}, news() {},
   tell: (s: Sound, side = 0, loud = 1) => effect(s, clock(), ears.local(side, loud)),
   sound: (s: Sound, x: number, y: number, z: number, loud = 1, motion?: Parameters<typeof ears.source>[3]) => { const at = ears.source(() => true, { x, y, z }, loud, motion); if (at) effect(s, clock(), at); },
   splash: (x: number, y: number, z: number, k: number) => throwUp(x, y, z, '#bfeaf8', Math.ceil(k * 2), 0.5), burst: (at: number[], _: number[], c: string, n: number, wide = 1) => throwUp(at[0], at[1], at[2], c, n, wide),

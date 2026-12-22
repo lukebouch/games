@@ -125,7 +125,7 @@ export const fireworks: Kind = {
     r.push().move(1.1, 0.12, 0.62).ry(0.5).box(0.05, 0.05, 0.6, s.n ? INK : CREAM, -0.08, 0, 0).pop().box(0.6, 0.05, 0.05, s.n ? INK : CREAM, 0.7, 0.12, 0.78);
     if (lit) { s.lit(true); const k = s.age / FUSE, x = 1.15 - k * 1.3, y = k < 0.3 ? 0.7 - k * 2 : 0.14 + Math.max(0, k - 0.7) * 2.4; for (let i = 0; i < 9; i++) { const f = hash(i, Math.floor(s.age * 24)), a = f * TAU, q = 0.05 + hash(i, 3) * 0.05; r.box(q, q, q, i % 3 ? '#ffe36a' : WHITE, x + Math.cos(a) * 0.2 * f, y + hash(i, Math.floor(s.age * 20)) * 0.3, 0.74 + Math.sin(a) * 0.2); } s.lit(false); }
   },
-  hear: (_, fx) => fx.play(S.after([0, S.clunk], [0.1, S.fizz(FUSE)]), 1.2, 90),
+  hear(_, fx) { fx.play(S.after([0, S.clunk], [0.1, S.fizz(FUSE)]), 1.2, 90); fx.news('Somebody has found the fireworks. I had one job.'); },
   runs(s, fx, dt) {
     for (let i = 0; i < ROCKETS; i++) { const q = rocket(i, s.i), t = s.age - q.at; if (during(t, 0, dt)) { if (i % 4 === 0) fx.play(S.whoosh, 1, 120); } else if (during(t, q.climb, q.climb + dt)) fx.from(q.x, q.up, q.z, S.bang(q.size * 0.7), 1.5, 700); }
   },
@@ -162,7 +162,7 @@ export const dish: Kind = {
     // A light at its elbow, green when it is ready to be set going again.
     s.lit(on || ready).box(0.3, 0.3, 0.3, on ? Math.floor(s.age * 4) & 1 ? '#fff' : '#ff4a3c' : ready ? '#5aff7a' : '#5b3030', -0.2, -0.7, 0); s.lit(false);
   },
-  hear: (_, fx) => fx.play(S.after([0, S.clunk], [0.25, S.ping], [3.9, S.ping]), 1.5, 240),
+  hear(_, fx) { fx.play(S.after([0, S.clunk], [0.25, S.ping], [3.9, S.ping]), 1.5, 240); fx.news('Somebody is at the dish on the radio mast, and can see every one of you on their map.'); },
   sky: { long: SWEEP, look(r, s) { for (let i = 0; i < 3; i++) { const f = (s.age / 2.4 + i / 3) % 1, q = 2 + f * 60, z = 0.5 * (1 - f); for (let j = 0; j < 30; j++) { const a = j * TAU / 30; r.push().move(Math.cos(a) * q, f * 3, Math.sin(a) * q).ry(-a).box(z * 0.6, z * 0.6, q * 0.13, s.c).pop(); } } } },
 };
 
@@ -185,7 +185,7 @@ export const lens: Kind = {
     const on = s.age < BEAM, a = on ? beamAt(s.age) : s.now * 0.3;
     r.push().ry(a); for (const x of both) { s.lit(on); disc(r, 0.62, 0.1, on ? '#fffbe0' : '#ffe9a0', 0, 0, x * 1.06); disc(r, 0.4, 0.14, on ? WHITE : '#fff4c8', 0, 0, x * 1.08); s.lit(false); for (let i = 0; i < 8; i++) r.push().move(0, 0, x * 1.08).rz(i * TAU / 8).box(0.5, 0.07, 0.12, BRASS, 0, 0.66, 0).pop(); } r.pop();
   },
-  hear: (_, fx) => fx.play(S.after([0, S.clunk], [0.3, S.foghorn], [6, S.foghorn]), 1.7, 420),
+  hear(_, fx) { fx.play(S.after([0, S.clunk], [0.3, S.foghorn], [6, S.foghorn]), 1.7, 420); fx.news('The lighthouse is lit. Whoever its beam goes over is on somebody’s map.'); },
   sky: {
     long: BEAM,
     look(_, s) { const k = Math.min(1, s.age * 2, BEAM - s.age), a = beamAt(s.age), m = s.mist(); for (const x of both) for (const [wide, long] of [[0.9, 60], [1.7, 130], [2.8, 210]]) m.push().ry(a + (x > 0 ? 0 : Math.PI)).move(0, 0, 1).rx(0.05).box(wide * k, wide * k, long, '#fff6c8', 0, 0, long / 2).pop(); },

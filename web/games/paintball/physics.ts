@@ -6,7 +6,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, sunk, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
+export type Body = { waiting?: true; /** Something has steadied their hands, so that paint strays CALM times as far. */ calm?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; /** How fast they run, as a share of RUN, whatever gun they hold. Without it, that goes by the gun. */ pace?: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
 export type Weapon = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number];
   /** Balls left to refill it from. Without it they never run out, as in Paintball itself. */ spare?: number;
@@ -227,13 +227,13 @@ const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 
 /** How far a ball may stray once they have held this for a while. */
 export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
-  const L = G.LOOSE;
+  const L = G.LOOSE, k = b.calm ? G.CALM : 1;
   // A light gun keeps less of what moving adds.
   const { sway } = G.specOf(gun), moved = (l: number) => L.still + (l - L.still) * sway;
-  if (!b.ground || b.climb) return moved(L.air);
+  if (!b.ground || b.climb) return moved(L.air) * k;
   const still = Math.hypot(b.vx, b.vz) < G.STILL;
-  if (gun === G.SNIPER && still) return zoom ? 0 : L.still;
-  return (still ? L.still : moved(L.move)) * (zoom ? G.ZOOM_STEADY : 1);
+  if (gun === G.SNIPER && still) return zoom ? 0 : L.still * k;
+  return (still ? L.still : moved(L.move)) * (zoom ? G.ZOOM_STEADY : 1) * k;
 }
 /** How far a ball fired now may stray. */
 export const spreadOf = (m: Weapon) => m.loose * G.specOf(m.gun).tight;

@@ -5,6 +5,7 @@ import { lieAt, type World } from '../../paintball/world.ts';
 import { isGold } from '../gear.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
+import { island } from '../island.ts';
 import { PLACES } from '../places.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
@@ -22,7 +23,7 @@ function setup(seed = 5) {
 }
 
 test('everyone is dealt three different things to do, each of them put into words', () => {
-  const seen = new Set<number>(), full = { marks: ['craft', 'zip', 'cannon', 'cable', 'chest'].map(kind => ({ kind, x: 0, y: 0, z: 0 })) } as unknown as World;
+  const seen = new Set<number>(), full: World = { ...island(), marks: ['craft', 'zip', 'cannon', 'cable', 'chest'].map(kind => ({ kind, x: 0, y: 0, z: 0, yaw: 0 })) };
   for (let s = 1; s < 600; s++) {
     const l = dealTasks(full, seeded(s)); assert.equal(l.length, 3); assert.equal(new Set(l.map(t => t[0])).size, 3);
     for (const t of l) { seen.add(t[0]); assert.ok(!isDone(t)); assert.ok(words(t).length < 60 && !/undefined| $|at $/.test(words(t)), words(t)); if (TASKS[t[0]].places === 2) assert.ok(t[1] !== t[2]); }
@@ -54,7 +55,7 @@ test('landing somewhere counts only as they come down', () => {
 });
 
 test('nobody is asked for what the island has none of', () => {
-  const bare = { marks: [] } as unknown as World;
+  const bare: World = { ...island(), marks: [] };
   for (let s = 1; s < 300; s++) for (const [k] of dealTasks(bare, seeded(s))) assert.ok(TASKS[k].can?.(bare) ?? true, words([k, 0, 1, 0]));
 });
 

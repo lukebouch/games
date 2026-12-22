@@ -564,7 +564,7 @@ export class Herds {
     }
     return near;
   }
-  hit(by: Player, at: readonly [number, number, number]) { const a = this.met; if (a) { this.stain(a, by, at[0], at[1], at[2]); this.sting(a, by); } }
+  hit(by: Player, at: readonly [number, number, number]) { const a = this.met; if (a) { this.stain(a, by, at[0], at[1], at[2]); this.sting(a, by); this.host.did(by, 'animal', a.i); } }
   /** Its coat keeps the paint, where it landed. */
   private stain(a: Animal, by: Player, x: number, y: number, z: number) {
     const [l, w, h] = a.k.size, k = a.look === YOUNG ? 0.6 : 1, rx = x - a.at.x, rz = z - a.at.z;

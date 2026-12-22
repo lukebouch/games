@@ -22,6 +22,14 @@ body:not(.touch:not(.pad)) .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:
 .pb-meters i{display:block;width:7.5em;height:.6em;border:2px solid var(--ink);background:linear-gradient(90deg,var(--m) calc(var(--n) * 100%),#20283a 0)}
 .pb-meters .low{border-color:#ff5a48}
 @media(prefers-reduced-motion:no-preference){.pb-meters .low{animation:pb-low .5s steps(2,jump-none) infinite}@keyframes pb-low{to{background:#a5262b}}}
+/* Over what they wear, where they wear anything, and what they are asked goes over both. */
+body:not(.touch:not(.pad)) .pb-hud:has(.pb-bar:not([hidden])>.worn){
+  /* The guns are put away while their hands are full, so there is nothing to keep clear of. */
+  &.idle .pb-ask{bottom:calc(3.3% + 7.4rem)}
+  &:not(.idle) .pb-meters{bottom:calc(3.3% + 6.6rem)}
+  &:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 9rem)}
+  @container(max-width:1300px){&:not(.idle) .pb-meters{bottom:calc(3.3% + 10rem)}&:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 12.4rem)}}
+}
 body.touch:not(.pad) .pb-meters{position:static;translate:none;flex-direction:column;gap:3px;font-size:11px}
 body.touch:not(.pad) .pb-meters i{width:5em}
 

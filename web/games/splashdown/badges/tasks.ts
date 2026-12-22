@@ -6,6 +6,7 @@ import type { World } from '../../paintball/world.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Deed } from '../parts.ts';
 import type { Kind } from '../gear.ts';
+import { standsOf } from '../parklife/stand.ts';
 import { PLACES } from '../places.ts';
 
 /** One as dealt: which of TASKS it is, up to two of PLACES it is about, and how far they have got. It goes to the browser as it is. */
@@ -45,10 +46,12 @@ export const TASKS: readonly Sort[] = [
   { patch: 'mask', need: 15, unit: 's', say: () => 'Have a look under the sea', now: (n, b) => (b.swim?.under ? n + EVERY : n) },
   { patch: 'chest', need: 1, say: () => 'Open a treasure chest', deed: 'chest', can: has('chest') },
   { patch: 'duck', need: 4, unit: '', say: () => 'Splat four odd things, to see what they do', deed: 'toy' },
+  { patch: 'hook', need: 1, say: () => 'Catch a fish', deed: 'fish', can: w => standsOf(w).some(s => s?.kind === 'rod') },
+  { patch: 'paw', need: 3, unit: '', say: () => 'Paint three wild animals', deed: 'animal' },
 ];
 export const WALK = 1, LAND = 10;
 /** The sorts a set is dealt from: one from each list, so that nobody has only splatting to do, or only walking. */
-const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17], [2, 3, 4, LAND, 11, 12, 13, 14, 15], [6, 7, 8, 9, 16]];
+const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17, 19], [2, 3, 4, LAND, 11, 12, 13, 14, 15, 18], [6, 7, 8, 9, 16]];
 /** How far apart two places to see are, at the most, in metres. */
 const APART = 240;
 

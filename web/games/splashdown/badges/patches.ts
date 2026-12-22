@@ -17,6 +17,8 @@ const DRAWN: Record<string, { cloth: string; ink: Record<string, string>; rows: 
   mask: { cloth: '#1f5f9e', ink: { y: '#ffcf3f', b: '#9fe0f0', w: '#fff' }, rows: ['......y.', '......y.', 'yyyyy.y.', 'ybbby.y.', 'ybwby.y.', 'yy.yyyy.', '........', 'w..w...w'] },
   chest: { cloth: '#7a5fc0', ink: { b: '#8a5228', d: '#5d3620', y: '#ffcf3f' }, rows: ['........', '..y.y...', '.dbbbbd.', 'dbbbbbbd', 'dyyyyyyd', 'dbbyybbd', 'dbbyybbd', 'dddddddd'] },
   duck: { cloth: '#49b8c8', ink: { y: '#ffcf3f', o: '#ff7a2f', k: '#20283a', w: '#fff' }, rows: ['..yyy...', '.yyky...', 'ooyyy...', '..yy...y', '.yyyyyyy', '.yyyyyy.', '..yyyy..', 'ww.ww.ww'] },
+  hook: { cloth: '#3f8f7a', ink: { w: '#f4ecd6', o: '#ff9d42', k: '#20283a', b: '#8a5228' }, rows: ['bb......', '..bb....', '....bbw.', '......w.', '.oo...w.', 'okooo.w.', 'oooooow.', '.oo..o..'] },
+  paw: { cloth: '#c9854a', ink: { d: '#4a2c1a' }, rows: ['........', '..d..d..', 'd.d..d.d', 'd......d', '..dddd..', '.dddddd.', '.dddddd.', '..d..d..'] },
 };
 /** Its middle at `x`, `y`, and `r` out to its edge. */
 export function patch(g: CanvasRenderingContext2D, which: string, x: number, y: number, r: number) {

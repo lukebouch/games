@@ -23,6 +23,7 @@ export function setup(only: readonly Name[], seed = 1) {
     world: W, players, teams: true, rnd: seeded(seed), get ticks() { return state.ticks; }, played: 60, left: 300, lying: [], ring: {} as Ring, find: () => p, inside: () => true, wants: () => true, disarm: () => null, drown() {},
     lay(kind: Find, at: readonly [number, number, number], n = 0) { laid.push({ kind, n, p: [...at] }); return laid.length; },
     *finds() { for (const f of [...laid]) yield { ...f, take: () => { laid.splice(laid.indexOf(f), 1); } }; },
+    did() {},
   } as unknown as Host;
   const w = new Herds(host, only), go = (seconds: number, each?: () => void) => { for (let i = 0; i < seconds / TICK; i++) { state.ticks++; w.tick(); each?.(); } };
   const put = (x: number, z: number, who = p) => { Object.assign(who.body, { x, z, y: floorAt(L, x, z), vx: 0, vy: 0, vz: 0, ground: true }); };

@@ -17,6 +17,9 @@ import { streakMaterial } from '../paintball/motion-blur.ts';
 import { crate, smoke } from './drops/models.ts';
 import { flames, grapnel, wornHook, wornJets, wornKey } from './gadgets/models.ts';
 import { worn, wornFin } from './sea/models.ts';
+import * as Park from './parklife/models.ts';
+import { CATCHES } from './parklife/fish.ts';
+import { catching } from './parklife/fishes.ts';
 import { FLEET, fleetCounts } from './fleet/shots.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
@@ -88,6 +91,14 @@ const SHOTS: Record<string, Shot> = {
   'loot-25m': { eye: [0, 1.65, -25], to: [0, 0.8, 0], fov: 40, size: 14, ground: 0, grass: true, draw: loot(3, 8) },
   crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
   smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
+  // Things to do in the park, and everything there is to catch.
+  park: { eye: [1, 3.6, -11.5], to: [0, 0.9, 0], fov: 50, size: 10, ground: 0, draw: b => { const tip = { x: 0, y: 0, z: 0 }, at = (x: number, z: number, yaw: number) => b.rig.reset().move(x, 0, z).ry(yaw); Park.stall(at(-5.2, 1.4, 2.8), 4, 6, 1); Park.pitch(at(-1.9, 0, 0.6), 0, true, tip); Park.viewfinder(at(0.3, 0, 0.5), 0.2, 0.05, 0); Park.campfire(at(2.8, -0.5, 0.6), 1, 20, 0.7, 2.2); Park.flames(at(2.8, -0.5, 0.6), 20, 0.7, 2.2); Park.spring(at(6.2, 3, 0), 3, 1); Park.steam(at(6.2, 3, 0), 3, 1); Park.mast(at(0.6, 4, 0.4), 0, 1, true); } },
+  viewer: { eye: [-1.5, 1.9, -2.6], to: [0, 1.05, 0], fov: 34, size: 5, ground: 0, draw: b => { Park.viewfinder(b.rig.reset().move(-0.55, 0, 0).ry(0.3), 0.2, 0.05, 0); Park.viewfinder(b.rig.reset().move(0.75, 0, 0).ry(2.7), 0.1, -0.1, 0); } },
+  stall: { eye: [1.2, 2, 4.6], to: [0, 1.25, -0.6], fov: 44, size: 6, ground: 0, draw: b => Park.stall(b.rig.reset(), 4, 6, 1) },
+  camp: { eye: [2.2, 2.4, 3.6], to: [0, 0.4, 0], fov: 44, size: 6, ground: 0, draw: b => Park.campfire(b.rig.reset(), 1, -1, 1, 1) },
+  spring: { eye: [2.8, 3, 5.4], to: [0, 0.4, 0], fov: 46, size: 7, ground: 0, draw: b => { Park.spring(b.rig.reset(), 2, 1); Park.steam(b.rig.reset(), 2, 1); } },
+  kites: { eye: [0, 0.8, -8], to: [0, 0.2, 0], fov: 50, size: 8, ground: -9, draw: b => [0, 1, 2, 3, 4].forEach(i => Park.kite(b.rig.reset().move((i - 2) * 2.3, 1.2, 0), i, i, 1)) },
+  catches: { eye: [-0.01, 3.4, -8.6], to: [0, 0, 0], fov: 47, size: 9, ground: -3, draw: b => CATCHES.forEach((_, i) => catching(b.rig.reset().move((2.5 - i % 6) * 1.7, 1.9 - Math.floor(i / 6) * 1.25, 0).ry(Math.PI / 2 + 0.35), i, 0.5, 0.2)) },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
   ...wardrobe(FLAT),
 };

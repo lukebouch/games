@@ -1,11 +1,12 @@
 // node scripts/splashdown-island/clearings.ts
-// Works out where supply drops can land and writes it into games/splashdown/places.ts as CLEARINGS. Run it after changing the island.
+// Works out where supply drops can land, clear of every ride, and writes it into games/splashdown/places.ts as CLEARINGS. Run it after changing the island.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { island } from '../../games/splashdown/island.ts';
 import { isClear, layout, type Crate } from '../../games/splashdown/drops/supply.ts';
 import { PLACES } from '../../games/splashdown/places.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { cast, lieAt, waterAt } from '../../games/paintball/world.ts';
+import { rideAt } from './reach.ts';
 
 /** Metres between places tried, and between those kept. */
 const STEP = 4, APART = 24;
@@ -15,7 +16,7 @@ function middle({ x, z }: { x: number; z: number }) {
   throw new Error('Nowhere to start from');
 }
 const from = [middle(PLACES.find(p => p.name === 'Harvest Farm')!)], there = flood(nav, from), back = flood(nav, from, { back: true });
-const good = (p: Crate['p']) => isClear(w, p) && [p, ...layout(p)].every(([x, y, z]) => { const q = nodeAt(nav, x, y, z, 0.75); return q >= 0 && !nav.wet[q] && there[q] && back[q] && !waterAt(w, x, y + 0.05, z); });
+const good = (p: Crate['p']) => isClear(w, p) && !rideAt(w, p[0], p[2]) && [p, ...layout(p)].every(([x, y, z]) => { const q = nodeAt(nav, x, y, z, 0.75); return q >= 0 && !nav.wet[q] && there[q] && back[q] && !waterAt(w, x, y + 0.05, z); });
 const all: Crate['p'][] = [], kept: Crate['p'][] = [];
 for (let x = STEP - w.w / 2; x < w.w / 2; x += STEP) for (let z = STEP - w.d / 2; z < w.d / 2; z += STEP) {
   const top = cast(w, x, 250, z, 0, -1, 0, 300);

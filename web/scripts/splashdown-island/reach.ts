@@ -1,6 +1,7 @@
 // Where there is to get to on Splashdown's island other than on foot, and whether the way is clear: swimming, under water or on top of it, and along its rides. For the scripts that lay it out and the test that guards it.
 import { type Nav, nodeAt } from '../../games/paintball/nav.ts';
 import { AFLOAT, airy, groundAt, overlaps, waterAt, type Mark, type World } from '../../games/paintball/world.ts';
+import { ridesOf } from '../../games/splashdown/rides/lines.ts';
 
 export type Spot = { x: number; y: number; z: number };
 /** How far over the floor each end of a zip line's cable is, how far under it hang the feet of whoever is on it, and how far it sags for each metre it goes (rides/lines.ts). */
@@ -83,4 +84,17 @@ export function breath(w: World, p: Spot, vents: readonly Mark[]) {
   for (const v of vents) best = Math.min(best, Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z));
   for (const a of w.airs ?? []) best = Math.min(best, Math.hypot(Math.max(a.x0 - p.x, 0, p.x - a.x1), Math.max(a.y0 - p.y, 0, p.y - a.y1), Math.max(a.z0 - p.z, 0, p.z - a.z1)));
   return best;
+}
+
+/** Which ride goes through there, or sets people down there, if any does: nothing may be put, or come down on a parachute, where people ride. */
+export function rideAt(w: World, x: number, z: number): string | null {
+  const { zips, cables, cannons, geysers, bounces } = ridesOf(w), off = (a: number, b: number) => Math.hypot(a - x, b - z);
+  for (const q of zips) { const d = Math.max(0, Math.min(q.l, (x - q.x0) * q.dx + (z - q.z0) * q.dz)); if (off(q.x0 + q.dx * d, q.z0 + q.dz * d) < 5 || off(q.x1, q.z1) < 8) return `the line at ${q.x0}, ${q.z0}`; }
+  for (const c of cables) { for (const t of c.tracks) for (let i = 0; i < t.x.length; i++) if (off(t.x[i], t.z[i]) < 5) return 'the cable car'; if (c.pylons.some(p => off(p.x, p.z) < 7)) return 'a mast of the cable car'; }
+  for (const c of cannons) {
+    if (off(c.at.x, c.at.z) < 7 || off(c.to.x, c.to.z) < 9) return `the cannon at ${c.at.x}, ${c.at.z}`;
+    // Near its ends people are low enough to meet somebody standing there, or a crate on its way down.
+    for (let i = 0, y = c.from.y, v = c.v.y; i < c.ticks; i++) { v -= 14 / 60; y += v / 60; if (y < groundAt(w, x, z) + 20 && off(c.from.x + c.v.x * i / 60, c.from.z + c.v.z * i / 60) < 4.5) return `the flight from ${c.at.x}, ${c.at.z}`; }
+  }
+  return [...geysers, ...bounces].some(g => off(g.x, g.z) < 6) ? 'a geyser or a mushroom' : null;
 }

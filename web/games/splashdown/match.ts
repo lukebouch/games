@@ -19,6 +19,7 @@ import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
+import { balloons } from './balloons/balloons.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
@@ -40,7 +41,7 @@ import { Roam } from './roam.ts';
 import { stock } from './stock.ts';
 import { drops } from './drops/server.ts';
 import { parklife } from './parklife/server.ts';
-import { deal as dealTown, withTown } from './visitors/town.ts';
+import { deal as dealTown, parties, withTown } from './visitors/town.ts';
 import { visitors } from './visitors/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
@@ -127,8 +128,13 @@ export class Splashdown extends PaintballMatch {
     // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
     const craft = fleet(host);
     const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
-    let wild: ReturnType<typeof wildlife>, grows: ReturnType<typeof forage>;
-    this.parts = [locals, steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), grows = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), hunt(host, isIsland(field) ? field : null, [...about, ...grows.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : []))], locals)];
+    let wild: ReturnType<typeof wildlife>;
+    let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
+    const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky)];
+    // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
+    const up = balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground);
+    const kept = [...about, ...plants.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : [])), ...up.balloons.map(({ at: { x, z } }) => ({ x, z, room: 4 }))];
+    this.parts = [up, ...parts, hunt(host, isIsland(field) ? field : null, kept, locals)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -318,7 +324,7 @@ export class Splashdown extends PaintballMatch {
   }
   /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
   private spill(p: Player) {
-    const b = p.body as Jumper, w = this.world, y = b.swim || b.mount ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
+    const b = p.body as Jumper, w = this.world, y = b.swim || b.mount || b.rail ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
     const out = pocketOf(p);
     if (out) things.push([out.kind, out.n]);
     for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);

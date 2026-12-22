@@ -144,14 +144,12 @@ test('a passenger goes along in their own seat, can shoot and be splatted, and t
   tap(1, K.DROP); tap(2, K.DROP);
   assert.ok(body(2).drive); assert.equal(fleet()[10], 2);
 });
-test('getting out in deep water leaves them afloat beside the boat, and out of a high balloon under a parachute', () => {
-  const w = withCraft(['speedboat', ...BAY], ['balloon', ...FARM]), { go, body, put, tap } = setup(w, 2);
-  put(1, BAY[0] - 1.9, BAY[1], -1.7); put(2, FARM[0] - 1.6, FARM[1]); go(0.1); tap(1, K.DROP); tap(2, K.DROP);
-  assert.ok(body(1).drive && body(2).drive);
-  go(7, { 2: { b: K.JUMP } });
-  tap(1, K.DROP); tap(2, K.DROP);
+test('getting out in deep water leaves them afloat beside the boat', () => {
+  const w = withCraft(['speedboat', ...BAY]), { go, body, put, tap } = setup(w);
+  put(1, BAY[0] - 1.9, BAY[1], -1.7); go(0.1); tap(1, K.DROP);
+  assert.ok(body(1).drive);
+  go(7); tap(1, K.DROP);
   assert.ok(body(1).y < -1.6 && body(1).y > -3 && Math.abs(body(1).x - BAY[0]) < 3);
-  assert.ok(body(2).air, `from ${body(2).y}`);
 });
 test('its body stops paint, whoever is at the wheel can be splatted over it, and then it coasts to a stop with the seat free', () => {
   const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 2);

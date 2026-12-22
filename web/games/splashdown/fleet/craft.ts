@@ -59,7 +59,7 @@ export const SPEC: Record<Craft, Spec> = {
   },
   balloon: {
     name: 'hot-air balloon', stands: true, seats: [[-0.46, 0.18, -0.46], [0.46, 0.18, -0.46], [-0.46, 0.18, 0.46], [0.46, 0.18, 0.46]],
-    wide: 0.95, long: 0.95, low: 0, high: 1.3, posts: [0], post: 0.95, top: 6, back: 6, go: 1.6, boost: 1, mass: 2,
+    wide: 1.15, long: 1.15, low: 0, high: 1.3, posts: [0], post: 0.95, top: 6, back: 6, go: 1.6, boost: 1, mass: 2,
     body: [[-0.95, 0, -0.95, 0.95, 1.12, 0.95], [-3.2, 6, -3.2, 3.2, 14, 3.2]],
   },
 };

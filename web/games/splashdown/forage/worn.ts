@@ -29,6 +29,7 @@ export function altered(o: Outfit, q: Worn): Outfit {
     foot(r, c, s) { o.foot(r, c, s); if (q.on > 0.15) boot(r, q, s); },
     torso(r, c, team) {
       o.torso(r, c, team);
+      if (q.on <= 0.05) return;
       // Room for a very large breath.
       if (q.k === LUNGS) { const k = q.on * (1 + 0.03 * Math.sin(q.t * 1.4)); r.box(0.6 + 0.24 * k, 0.42 + 0.06 * k, 0.32 + 0.34 * k, c, 0, 0.42, 0).box(0.5 + 0.2 * k, 0.5 + 0.1 * k, 0.28 + 0.26 * k, c, 0, 0.42, 0); for (const y of [0.32, 0.42, 0.52]) r.box(0.05, 0.05, 0.03, '#fffaf0', 0, y, -(0.16 + 0.17 * k) - 0.01); }
       if (q.k === HONK) for (let i = 0; i < 5; i++) r.push().move((i - 2) * 0.07, 0.08, 0.2).rx(0.75 + 0.35 * q.jolt).ry((i - 2) * 0.16).box(0.1, 0.05, (0.34 - Math.abs(i - 2) * 0.05) * q.on, i % 2 ? '#f4ecd6' : '#ffffff', 0, 0, 0.12).pop();

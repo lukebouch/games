@@ -197,6 +197,7 @@ function meets(h: Hold, x: number, y: number, z: number, vx: number, vy: number,
 /** The toys of the match being played in a world: the server has a world of its own for each match, and a browser only ever plays one. */
 const fields = new WeakMap<World, Field>();
 export const furnish = (w: World, f: Field) => { fields.set(w, f); };
+export const fieldOf = (w: World): Field | undefined => fields.get(w);
 /** How far a tick at most they are moved, a little faster than anyone runs, so that nobody is flung out of one. */
 const SHOVE = 0.2;
 /** And how much of that again goes sideways. */

@@ -36,6 +36,7 @@ export type Host = {
   /** Leaves something lying there, and gives its Find's id. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): number;
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
+  /** Everything there is to pick up, dealt or dropped, how many balls are in it, where it lies, and a way to take it away. */ finds(): Iterable<{ kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; take(): void }>;
   /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;

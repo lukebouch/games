@@ -76,6 +76,10 @@ export const HINTS: readonly string[] = [
   'Keep still in a bush and you are a bush. Nobody looks twice at a bush.',
   'A gilded chest wants a golden key. The keys are about. We counted them out, not in.',
   'You may stay under the sea for as long as you can hold your breath. Tanks help.',
+  'If every goose in a field goes up at once, somebody is standing in the geese.',
+  'A bison pawing the ground is not waving at you. Step to one side.',
+  'Raccoons take things. Splat one and it will give them back.',
+  'If every animal on the shore is running uphill, run uphill.',
 ];
 /** What to say when nothing is going on, all match, in an order of its own: a joke or two for each hint. */
 export function chatter(rnd: Rnd): string[] {

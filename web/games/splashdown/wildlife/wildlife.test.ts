@@ -58,14 +58,32 @@ test('a herd stays together over a whole match', () => {
 });
 test('nothing it is told to do starts before word of it can have reached everybody, and it goes on from where it was', () => {
   const { w, go, near, state } = setup(['deer', 'goose', 'goat'], 4), at = newAt(), was = newAt();
-  go(6); const last = w.all.map(a => a.act); near(w.all.find(a => a.k.name === 'deer')!, 8);
+  go(6); const last = w.all.map(a => w.told(a)); near(w.all.find(a => a.k.name === 'deer')!, 8);
   go(20, () => w.all.forEach((a, i) => {
-    if (a.act === last[i]) return;
-    assert.ok(a.act[1] >= state.ticks + REACT, `${a.act[1] - state.ticks} ticks ahead`);
-    where(L, a.k.needs, a.k.pace, last[i], a.i, a.act[1], was); where(L, a.k.needs, a.k.pace, a.act, a.i, a.act[1], at);
-    assert.ok(Math.hypot(at.x - was.x, at.z - was.z) < 0.2 && Math.abs(at.y - was.y) < 1.3, `${a.k.name} jumps ${Math.hypot(at.x - was.x, at.z - was.z)}, ${at.y - was.y}, from ${last[i][0]} to ${a.act[0]}`);
-    last[i] = a.act;
+    const act = w.told(a);
+    if (act === last[i]) return;
+    assert.ok(act[1] >= state.ticks + REACT, `${act[1] - state.ticks} ticks ahead`);
+    where(L, a.k.needs, a.k.pace, last[i], a.i, act[1], was); where(L, a.k.needs, a.k.pace, act, a.i, act[1], at);
+    assert.ok(Math.hypot(at.x - was.x, at.z - was.z) < 0.2 && Math.abs(at.y - was.y) < 1.3, `${a.k.name} jumps ${Math.hypot(at.x - was.x, at.z - was.z)}, ${at.y - was.y}, from ${last[i][0]} to ${act[0]}`);
+    last[i] = act;
   }));
+});
+test('none of them skips ahead when it makes up its mind to go somewhere else, however long before it sets off', () => {
+  let changes = 0;
+  for (const seed of [7, 14, 71]) {
+    const { w, go, state, put } = setup(['deer', 'rabbit', 'bison', 'elk'], seed), rnd = seeded(seed), was = w.all.map(a => ({ x: a.at.x, z: a.at.z, act: a.act }));
+    go(40, () => {
+      if (state.ticks % 90 === 0) { const a = w.all[Math.floor(rnd() * w.all.length)], t = rnd() * 6.28; put(a.at.x + Math.sin(t) * 7, a.at.z + Math.cos(t) * 7); }
+      w.all.forEach((a, i) => {
+        // As far as it runs before word of what it does next has got round, and a little over.
+        const far = Math.hypot(a.at.x - was[i].x, a.at.z - was[i].z), most = (a.k.pace.charge ?? a.k.pace.run) * TICK * (REACT + 2) + 0.2;
+        if (a.act !== was[i].act) changes++;
+        assert.ok(far < most, `${a.k.name} skips ${far.toFixed(1)} m at ${state.ticks} in match ${seed}`);
+        was[i] = { x: a.at.x, z: a.at.z, act: a.act };
+      });
+    });
+  }
+  assert.ok(changes > 100, `${changes} changes of mind`);
 });
 test('no way there is has a higher step in it than whoever is to walk it can take, wherever in a metre it sets off from', () => {
   const rnd = seeded(12); let long = 0;

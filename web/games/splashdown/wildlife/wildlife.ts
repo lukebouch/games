@@ -49,6 +49,6 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
     hit: (by, at) => big ? l.hit(by, at) : w.hit(by, at),
     painted: (_, at) => w.landed(...at),
     boom(by, at, reach) { w.boom(by, at, reach); l.boom(by, at, reach); },
-    view: () => ({ wild: { kinds, acts: w.all.map(a => a.act), coats: [...w.coat], loads: w.all.flatMap(a => a.load ? [a.i, 1 + FINDS.indexOf(a.load.kind)] : []), dens: w.dens }, legend: l.told() }),
+    view: () => ({ wild: { kinds, acts: w.all.map(a => w.told(a)), coats: [...w.coat], loads: w.all.flatMap(a => a.load ? [a.i, 1 + FINDS.indexOf(a.load.kind)] : []), dens: w.dens }, legend: l.told() }),
   };
 };

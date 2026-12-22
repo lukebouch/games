@@ -31,18 +31,21 @@ body:not(.touch:not(.pad)) .pb-hud:has(.pb-bar:not([hidden])>.worn){
   @container(max-width:1300px){&:not(.idle) .pb-meters{bottom:calc(3.3% + 10rem)}&:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 12.4rem)}}
 }
 /* On a phone, over the guns. */
-body.touch:not(.pad) .pb-meters{bottom:62px;flex-direction:column;gap:3px;font-size:11px}
+body.touch:not(.pad) .pb-hud:not(.idle):has(.pb-bar>.worn) :is(.pb-meters,.pb-ask){--worn:20px}body.touch:not(.pad) .pb-hud.idle :is(.pb-meters,.pb-ask){--worn:0px}
+body.touch:not(.pad) .pb-meters{bottom:calc(62px + var(--worn));flex-direction:column;gap:3px;font-size:11px}
 @container(max-width:540px){body.touch:not(.pad) .pb-meters{bottom:288px}}
 body.touch:not(.pad) .pb-meters i{width:5em}
 [data-game=splashdown].touch:not(.pad)[data-phase=match]{
   /* So does what they are asked, out from under the radio, and over what runs down. */
   @container(min-width:541px){
-    & .pb-hud .pb-ask{top:auto;bottom:62px;max-width:calc(100% - 340px)}
-    & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:86px}
-    & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:108px}
+    & .pb-hud .pb-ask{top:auto;bottom:calc(62px + var(--worn));max-width:calc(100% - 340px)}
+    & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(86px + var(--worn))}
+    & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:calc(108px + var(--worn))}
   }
   /* The badges reach as far as the radio does, so that they are done above the buttons on the left. */
   @container(min-width:541px){& .pb-card{max-width:min(13.5rem,25.5cqw)}}
+  /* Under what is left of the time, which is nearer the top here than on a desktop. */
+  & .pb-big.warn{top:56px}& .pb-big.warn+.pb-sub{top:90px}
   /* There is nothing to fire while their hands are full. */
   &:has(.pb-hud.idle) :is(.fire,.shoot,.zoom,.reload){display:none}
   /* The menu's name is where the scores are. */
@@ -52,7 +55,7 @@ body.touch:not(.pad) .pb-meters i{width:5em}
 [data-game=splashdown] :is(.pb-big.back,.pb-big.back+.pb-sub){animation:sd-read .4s 6s forwards}
 @keyframes sd-read{to{opacity:0;visibility:hidden}}
 /* Clear of what the radio has to say, which is two lines at most. */
-@media(min-width:601px){[data-game=splashdown] .pb-hud.cam{.pb-big.back{top:31%}.pb-big.back+.pb-sub{top:25%}}}
+@media(min-width:601px){[data-game=splashdown] .pb-hud.cam{.pb-big.back{top:max(31%,131px)}.pb-big.back+.pb-sub{top:max(25%,108px)}}}
 
 /* The postcard home and what people did best, beside the podium where there is room and under it where there isn't. */
 .sd-keep{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:min(100%,37rem);margin:auto}

@@ -6,7 +6,7 @@ import { choice, colour, data, piece } from './piece.ts';
 
 const RAIL = '#8d95a3', TIE = ['#5f4733', '#6d523b', '#664c37'], BALLAST = '#a39d92', GRIT = '#b3ac9f', P = ['#8a5b36', '#7d5130', '#946540'], IRONWORK = '#9c3b2e', IRONDARK = '#7d2e24', STONE = ['#b9b4a8', '#a9a498', '#c6c1b4', '#9f9a8f'], LINING = ['#8b7f74', '#7d7268', '#978a7e', '#72685f'], LANTERN = '#ffe28a';
 /** Half how wide a deck is, how far out a refuge reaches, half how wide a tunnel is and how high, all in metres from the middle of the line and its bed. */
-const DECK = 1.95, BAY = 3.7, BORE = 3.1, TALL = 5;
+const DECK = 1.95, BAY = 3.7, BORE = 3.1, TALL = 5, WAY = 5.6;
 type Flags = Parameters<Kit['deco']>[7];
 type At = { x: number; y: number; z: number; dx: number; dz: number };
 type Cell = { x: number; z: number; s: number; off: number; y: number };
@@ -21,11 +21,11 @@ function beam(k: Kit, a: readonly number[], b: readonly number[], w: number, h: 
 
 /**
  * `keys` are points two metres apart all the way round, each an x, how high the bed is and a z, the last one two metres from the first. The rest are places along it in metres from the first of them:
- * bridges as where each begins, how long it is and which of LOOKS it is, and `legs` where one stands on something; tunnels as where each begins and its length; refuges to stand in while a train goes by, and which side they are on; crossings with how wide the road is and whether it has gates.
+ * bridges as where each begins, how long it is and which of LOOKS it is, and `legs` where one stands on something; tunnels as where each begins and its length; refuges to stand in while a train goes by, and which side they are on; `ways` where a cave dug after it opens into a tunnel, on which side and how wide; crossings with how wide the road is and whether it has gates.
  */
-piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: data(), tunnels: data(), refuges: data(), crossings: data() }, (k, v) => {
+piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: data(), tunnels: data(), refuges: data(), crossings: data(), ways: data() }, (k, v) => {
   const keys = v.keys as [number, number, number][], n = keys.length, all = n * 2, list = (q: unknown) => q as number[][]; if (n < 3) return;
-  const wrap = (s: number) => ((s % all) + all) % all, within = (s: number, [a, l]: readonly number[], by = 0) => wrap(s - a + by) <= l + 2 * by, bridges = list(v.bridges), tunnels = list(v.tunnels), refuges = list(v.refuges), crossings = list(v.crossings), legs = (v.legs as unknown as number[][]).flat();
+  const wrap = (s: number) => ((s % all) + all) % all, within = (s: number, [a, l]: readonly number[], by = 0) => wrap(s - a + by) <= l + 2 * by, bridges = list(v.bridges), tunnels = list(v.tunnels), refuges = list(v.refuges), crossings = list(v.crossings), ways = list(v.ways), legs = (v.legs as unknown as number[][]).flat();
   /** Where the line is `s` metres along it, and which way it goes there. */
   const on = (s: number): At => {
     const u = wrap(s) / 2, i = Math.floor(u) % n, t = u - Math.floor(u), a = keys[i], b = keys[(i + 1) % n], o = keys[(i + n - 1) % n], q = keys[(i + 2) % n], l0 = [b[0] - o[0], b[2] - o[2]], l1 = [q[0] - a[0], q[2] - a[2]], dx = l0[0] + (l1[0] - l0[0]) * t, dz = l0[1] + (l1[1] - l0[1]) * t, l = Math.hypot(dx, dz);
@@ -38,7 +38,7 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
   const bridge = (s: number) => bridges.find(q => within(s, q)), tunnel = (s: number) => tunnels.find(q => within(s, q)), bay = (s: number, off: number) => refuges.some(([a, side]) => Math.min(wrap(s - a), wrap(a - s)) < 1.15 && off * side > 0);
 
   // Every column near it, how far along it is and how far to the right.
-  const cells = new Map<string, Cell>(), cell = (x: number, z: number) => cells.get(`${x},${z}`), R = 5.4;
+  const cells = new Map<string, Cell>(), cell = (x: number, z: number) => cells.get(`${x},${z}`), R = 6.6;
   for (let i = 0; i < n; i++) {
     const a = keys[i], b = keys[(i + 1) % n], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz);
     for (let z = Math.floor(Math.min(a[2], b[2]) - R); z < Math.max(a[2], b[2]) + R; z++) for (let x = Math.floor(Math.min(a[0], b[0]) - R); x < Math.max(a[0], b[0]) + R; x++) {
@@ -53,10 +53,10 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
   };
 
   // ---- The ground: a bed of ballast, or what is dug out for a tunnel
-  const dug = (c: Cell) => { const off = Math.abs(c.off); return !!tunnel(c.s) && (off <= BORE || off < 4.9 && bay(c.s, c.off)); };
+  const way = (c: Cell) => ways.some(([a, side, w]) => Math.min(wrap(c.s - a), wrap(a - c.s)) < w / 2 && c.off * side > 0), dug = (c: Cell) => { const off = Math.abs(c.off); return !!tunnel(c.s) && (off <= BORE || off < 4.9 && bay(c.s, c.off) || off < WAY && way(c)); };
   for (const c of cells.values()) {
     const off = Math.abs(c.off);
-    if (tunnel(c.s)) { if (!dug(c)) continue; k.sink(c.x, c.z, c.x + 1, c.z + 1, c.y, off < 1.9 ? BALLAST : GRIT); k.roof(c.x, c.z, c.x + 1, c.z + 1, undefined, LINING[3], Math.min(c.y + (off > BORE ? 2.6 : off > 2.3 ? 4 : off > 1.4 ? 4.6 : TALL), k.surface(c.x, c.z) - 0.6)); }
+    if (tunnel(c.s)) { if (!dug(c)) continue; k.sink(c.x, c.z, c.x + 1, c.z + 1, c.y, off < 1.9 ? BALLAST : GRIT); k.roof(c.x, c.z, c.x + 1, c.z + 1, undefined, LINING[3], Math.min(c.y + (off > BORE ? way(c) ? 3.2 : 2.6 : off > 2.3 ? 4 : off > 1.4 ? 4.6 : TALL), k.surface(c.x, c.z) - 0.6)); }
     else if (!bridge(c.s) && off <= 2.6) { const road = crossings.some(q => Math.min(wrap(c.s - q[0]), wrap(q[0] - c.s)) < q[1] / 2 + 0.2); k.dig(c.x, c.z, c.x + 1, c.z + 1, c.y, road ? undefined : off < 1.9 ? BALLAST : GRIT); }
   }
 
@@ -147,8 +147,8 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
   for (const [a, l] of tunnels) {
     // Its walls in courses of stone, but for where something else opens into it.
     for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const c of cells.values()) {
-      if (!within(c.s, [a, l]) || !dug(c)) continue; const q = cell(c.x + i, c.z + j); if (q && (dug(q) || !tunnel(q.s)) || k.height(c.x + i, c.z + j) < c.y + 2) continue;
-      const top = Math.min(c.y + (Math.abs(c.off) > BORE ? 2.6 : TALL), k.surface(c.x, c.z) - 0.6); let m = 0;
+      if (!within(c.s, [a, l]) || !dug(c)) continue; const q = cell(c.x + i, c.z + j); if (q && (dug(q) || !tunnel(q.s)) || k.height(c.x + i, c.z + j) < c.y + 2 || way(c) && (!q || Math.abs(q.off) >= WAY && Math.abs(q.off) - Math.abs(c.off) > 0.7)) continue;
+      const top = Math.min(c.y + (Math.abs(c.off) > BORE ? way(c) ? 3.2 : 2.6 : TALL), k.surface(c.x, c.z) - 0.6); let m = 0;
       for (let y = c.y - 0.1; y < top; y += 0.85, m++) k.deco(i ? 0.08 : 1, Math.min(0.85, top - y), i ? 1 : 0.08, LINING[(m + (hash(c.x + c.z, m, 7) > 0.6 ? 1 : 0)) & 3], c.x + 0.5 + i * 0.46, y, c.z + 0.5 + j * 0.46);
     }
     // Timber sets, a lantern on every third, and a board over each hole in the wall to stand in.
@@ -158,6 +158,8 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
       if (m % 3 === 1) { const e = m % 2 ? 1 : -1, [x, y, z] = by(a + s, e * 2.3, 3); put(0.24, 0.3, 0.24, LANTERN, a + s, e * 2.3, 2.9, { glow: true }); put(0.3, 0.08, 0.3, IRON, a + s, e * 2.3, 3.2); k.lamps.push({ x, y, z, i: 7 }); }
     }
     for (const [s, e] of refuges) if (within(s, [a, l])) { put(2.5, 0.3, 0.2, P[2], s, e * 3, 2.45); for (const o of both) put(0.22, 2.5, 0.22, P[0], s + o * 1.15, e * 3, 0); put(0.18, 0.22, 0.18, '#e2483d', s, e * 2.86, 2.5, { glow: true }); }
+    // Older timber, and a board to say so, where another way comes in.
+    for (const [s, e, w] of ways) if (within(s, [a, l])) { for (const d of [3.05, 4.7]) { for (const o of both) put(0.34, 3, 0.34, P[1], s + o * (w / 2 - 0.1), e * d, 0); put(w + 0.7, 0.34, 0.36, P[2], s, e * d, 2.86); } put(1.9, 0.5, 0.1, '#8a6a45', s, e * 2.84, 3.3); put(0.24, 0.3, 0.24, LANTERN, s, e * 2.8, 2.5, { glow: true }); const [x, y, z] = by(s, e * 2.6, 2.4); k.lamps.push({ x, y, z, i: 6 }); }
     // A portal of cut stone at either end, with the year it was finished over it.
     for (const e of both) {
       const s = e < 0 ? a - 0.1 : a + l + 0.1;

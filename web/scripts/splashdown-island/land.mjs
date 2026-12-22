@@ -788,7 +788,7 @@ for (const r of ROADS) {
 }
 
 // ---- The railway. The land is fitted to it once everything else is there, so that whatever it doesn't touch stays as it was.
-const RAIL = railway(), beside = new Float32Array(N).fill(99); // How far the line is from each column.
+let route = ''; const RAIL = railway(), beside = new Float32Array(N).fill(99); // How far the line is from each column.
 /** How far round it each thing that grows or stands about reaches. Whatever isn't here stays where it is, as a bridge does. */
 const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['boulder-pile', 4.6], ['climbable-butte', 4], ['hollow-log', 5.6], ['sagebrush', 1.4], ['bush', 1.4], ['cactus', 1], ['cottonwood', 1.6], ['coconut-palm', 1], ['hoodoo', 1.6], ['hedge', 2.2], ['beach-umbrella', 1.5], ['crate-stack', 1.5], ['barrel-store', 1.5], ['beach-huts', 3.8], ['boat', 3.4], ['street-lamp', 0.8], ['bench', 1.2], ['midway-planter', 2.4], ['road-sign', 0.8], ['flower-meadow', 2.5], ['drystone-wall', 5]]);
 {
@@ -805,12 +805,15 @@ const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['bou
   }
   // The tracks it cut off, first grown over where they went and then laid where they go.
   const natural = (x, z, c) => dry[c] > 0.3 ? noise(x / 6, z / 6, 211) > 0.55 ? id.straw : id.redsand : inland[c] < 24 && rocky[c] < 0.4 && Y[c] < 7 ? id.sand : noise(x / 7, z / 7, 211) > 0.6 ? id.lush : id.meadow;
-  const layTrack = (r, pts) => {
-    const was = r.line; r.pts = pts; r.line = curve(pts); const n = r.line.length; let y = r.line.map(([x, z]) => { const q = RAIL.near(x, z); return q.off < 4 ? q.y : Y[cellOf(x, z)] / 2; }); const pin = r.line.map(([x, z]) => RAIL.near(x, z).off < 4);
-    for (let t = 0; t < 30; t++) y = y.map((v, i) => i && i < n - 1 && !pin[i] ? (y[i - 1] + v * 2 + y[i + 1]) / 4 : v); r.y = y;
-    for (const [c, x, z] of cells(boxOf(was, 4))) if (trail[c] === 2 && near(was, x, z).off < r.w / 2 + 0.6 && near(r.line, x, z).off > r.w / 2) { trail[c] = 0; cover[c] = natural(x, z, c); }
-    const line = r.line.map((p, i) => [p[0], p[1], y[i]]);
-    for (const [c, x, z] of cells(boxOf(line, r.w / 2 + 6))) { if (set[c] || trail[c] === 1) continue; const m = near(line, x, z), out = Math.max(0, m.off - r.w / 2), to = lerp(m.p[2], m.q[2], m.u) * 2; if (out > 6) continue; Y[c] = Math.round(clamp(Y[c], to - out, to + out)); if (!out) { trail[c] = 2; crag[c] = steep[c] = 0; cover[c] = noise(x / 2, z / 2, 131) > 0.66 ? id.dirt2 : id.dirt; } }
+  const laid = new Uint8Array(N), layTrack = (r, pts) => {
+    const was = r.line, again = !pts; if (pts) { r.pts = pts; r.line = curve(pts); }
+    const n = r.line.length, crosses = r.line.map(([x, z]) => { const q = RAIL.near(x, z); return q.off < 4 && !RAIL.tunnel(q.at) && !RAIL.bridge(q.at) ? q.y : undefined; }), along = [0]; for (let i = 1; i < n; i++) along.push(along[i - 1] + Math.hypot(r.line[i][0] - r.line[i - 1][0], r.line[i][1] - r.line[i - 1][1]));
+    let y = r.line.map(([x, z], i) => crosses[i] ?? Y[cellOf(x, z)] / 2); const pins = [...crosses.keys()].filter(i => crosses[i] !== undefined);
+    // It climbs away from the line no more steeply than anything on wheels gets up.
+    for (let t = 0; t < 30; t++) y = y.map((v, i) => i && i < n - 1 && crosses[i] === undefined ? (y[i - 1] + v * 2 + y[i + 1]) / 4 : v); for (const j of pins) y = y.map((v, i) => { const d = 0.27 * Math.abs(along[i] - along[j]); return clamp(v, crosses[j] - d, crosses[j] + d); }); r.y = y;
+    if (!again) for (const [c, x, z] of cells(boxOf(was, 4))) if (trail[c] === 2 && near(was, x, z).off < r.w / 2 + 0.6 && near(r.line, x, z).off > r.w / 2) { trail[c] = 0; cover[c] = natural(x, z, c); }
+    const line = r.line.map((p, i) => [p[0], p[1], y[i], Math.min(...pins.map(j => Math.abs(along[i] - along[j])))]);
+    for (const [c, x, z] of cells(boxOf(line, r.w / 2 + 6))) { if (set[c] || trail[c] === 1) continue; const m = near(line, x, z), out = Math.max(0, m.off - r.w / 2), to = lerp(m.p[2], m.q[2], m.u) * 2; if (out > 6 || again && m.p[3] > 50) continue; Y[c] = Math.round(clamp(Y[c], to - out, to + out)); if (!out) { laid[c] = 1; trail[c] = 2; crag[c] = steep[c] = 0; cover[c] = noise(x / 2, z / 2, 131) > 0.66 ? id.dirt2 : id.dirt; } }
   };
   for (const { from, pts } of TRACKS) layTrack(ROADS.find(r => r.kind === 'dirt' && r.pts[0][0] === from[0] && r.pts[0][1] === from[1]), pts);
   // Banks and cuttings. A bank is a slope of grass to walk up. A deep cutting goes through rock, in steps as high as anyone can jump.
@@ -820,9 +823,9 @@ const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['bou
   // A platform's own ground is on the level of the line, with room behind it to walk.
   const PLATFORM = 7.2; for (const [c, , , { at, off, y, side }] of WAY) if (off > BED && off < PLATFORM && RAIL.station(at, side) && !RAIL.bridge(at)) { earth += Math.abs(Math.round(2 * y) - Y[c]); Y[c] = Math.round(2 * y); set[c] = 1; crag[c] = steep[c] = red[c] = 0; if (!trail[c]) cover[c] = id.gravel; }
   for (const [c, x, z, { at, off, y, side }] of WAY) {
-    if (RAIL.bridge(at)) { if (off < BED + 1 && !set[c] && trail[c] !== 1 && Y[c] > 2 * (y - 1)) Y[c] = Math.floor(2 * (y - 1)); continue; }
+    if (RAIL.bridge(at)) { if (off < BED + 1 && !set[c] && trail[c] !== 1 && Y[c] > 2 * (y - 1)) Y[c] = Math.floor(2 * (y - 1)); if (trail[c] === 1 && RAIL.bridge(at).look !== 'stone') Y[c] = Math.min(Y[c], Math.floor(2 * (y - 3.3) + 0.5 * Math.max(0, off - 2))); continue; }
     if (RAIL.tunnel(at)) { const top = Math.ceil(2 * (y + HEADROOM + OVER)) + Math.round(3 * hash(Math.floor(x / 2), Math.floor(z / 2), 213)) - Math.max(0, Math.round((off - BORE - 1.5) * 3)); if (off < BORE + 7 && Y[c] < top && !set[c]) { earth += top - Y[c]; Y[c] = top; crag[c] = dry[c] > 0.3 ? 2 : 1; } continue; }
-    const road = trail[c] >= 1 && trail[c] <= 3 && RAIL.crossings.some(q => Math.hypot(q.x - x, q.z - z) < 24), rock = Y[c] > 2 * y + 5, half = RAIL.station(at, side) ? PLATFORM : Y[c] > 2 * y + 1 ? DITCH : BED, out = Math.max(0, off - half) * (road ? 0.3 : rock ? 2 : 1), to = clamp(Y[c], 2 * y - out, 2 * y + out);
+    if (laid[c] && off > BED || trail[c] === 1 && off > BED && !RAIL.crossings.some(q => q.gate && Math.hypot(q.x - x, q.z - z) < 24)) continue; const road = trail[c] === 1 || trail[c] === 3 && RAIL.crossings.some(q => Math.hypot(q.x - x, q.z - z) < 24), rock = Y[c] > 2 * y + 5, half = RAIL.station(at, side) ? PLATFORM : Y[c] > 2 * y + 1 ? DITCH : BED, past = Math.max(0, off - half), out = past * (road ? 0.3 : rock ? 2 : 1), to = clamp(Y[c], 2 * y - (inland[c] < 18 && !road ? past * 2 : out), 2 * y + out); // Down to the shore it is steeper, and leaves the shore as it was.
     if (set[c] && off > BED || inland[c] <= 0 && off > BED) continue; const h = Math.round(to); if (h === Y[c] && off > BED) continue;
     earth += Math.abs(h - Y[c]); const moved = Math.abs(h - Y[c]) > 0; Y[c] = h; if (off <= half) crag[c] = steep[c] = red[c] = 0; else if (rock && h > 2 * y + 1) { crag[c] = dry[c] > 0.3 ? 2 : 1; continue; } else if (moved) crag[c] = steep[c] = 0;
     if (off < BED && !(trail[c] >= 1 && trail[c] <= 3)) { trail[c] = 6; cover[c] = id.ballast; } else if (moved && !trail[c] && Number.isNaN(wet[c])) cover[c] = off < DITCH ? id.gravel : natural(x, z, c);
@@ -840,10 +843,17 @@ const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['bou
   for (const p of green) if (p.piece === 'railroad') p.set = { keys: p.set.keys.filter(([x, z]) => { const X = p.x + x, Z = p.z + z; return Z < 150 ? X > 4 : Z > 178; }) };
   // The old workings are cut in two by the tunnel, and open into it from either side.
   const cave = green.findIndex(p => p.piece === 'cave' && p.set.seed === WORKINGS.seed), old = green[cave], { at } = RAIL.near(...WORKINGS.meet), [dx, dz] = RAIL.way(at), [mx, my, mz] = RAIL.line[at], i = old.set.keys.findIndex(q => (q[0] - mx) * -dz + (q[2] - mz) * dx < 0), mouth = (s, along) => [r2(mx - dz * s * (BORE - 0.6) + dx * along), Math.floor(2 * my) / 2, r2(mz + dx * s * (BORE - 0.6) + dz * along), 3.6, 3.2];
-  green.splice(cave, 1, { ...old, set: { ...old.set, keys: [...old.set.keys.slice(0, i - 1), mouth(1, -2)] } }, { ...old, set: { ...old.set, seed: 6, keys: [mouth(-1, 2), ...old.set.keys.slice(i)] } }); console.log('old workings', JSON.stringify(green.slice(cave, cave + 2).map(p => p.set.keys)));
+  green.splice(cave, 1); const workings = [{ ...old, set: { ...old.set, keys: [...old.set.keys.slice(0, i - 1), mouth(1, 0)], joins: 1 } }, { ...old, set: { ...old.set, seed: 6, keys: [mouth(-1, 0), ...old.set.keys.slice(i)], joins: 1 } }]; console.log('old workings', JSON.stringify(workings.map(p => p.set.keys)));
   // The line itself, and a station at each place it stops.
-  const legs = RAIL.legs((_, x, z) => { for (const [c, X, Z] of cells([x - 3.5, z - 3.5, x + 3.5, z + 3.5])) if (trail[c] >= 1 && trail[c] <= 5 && Math.hypot(X - x, Z - z) < 3.4) return false; return true; }), here = -Y[cellOf(0.01, 0.01)] / 2;
-  P('railway', 0, 0, { keys: L.filter((_, i) => i % 2 === 0).map(p => p.map(v => Math.round(v * 1000) / 1000)), bridges: RAIL.bridges.map(b => [b.a, b.l, ['stone', 'timber', 'pile', 'iron'].indexOf(b.look)]), legs: legs.map(s => [s]), tunnels: RAIL.tunnels.map(t => [t.a, t.l]), refuges: RAIL.refuges, crossings: RAIL.crossings.map(q => [q.at, q.w, q.gate ? 1 : 0]) }, 0, here);
+  const legs = RAIL.legs((_, x, z) => { for (const [c, X, Z] of cells([x - 3.5, z - 3.5, x + 3.5, z + 3.5])) if (trail[c] >= 1 && trail[c] <= 5 && Math.hypot(X - x, Z - z) < 3.4) return false; return !SITES.some(r => r.piece === 'stunt-ramp' && inLane(r, x, z, 2.4)); }), here = -Y[cellOf(0.01, 0.01)] / 2;
+  P('railway', 0, 0, { keys: L.filter((_, i) => i % 2 === 0).map(p => p.map(v => Math.round(v * 1000) / 1000)), bridges: RAIL.bridges.map(b => [b.a, b.l, ['stone', 'timber', 'pile', 'iron'].indexOf(b.look)]), legs: legs.map(s => [s]), tunnels: RAIL.tunnels.map(t => [t.a, t.l]), refuges: RAIL.refuges, crossings: RAIL.crossings.map(q => [q.at, q.w, q.gate ? 1 : 0]), ways: [[at, 1, 3.6], [at, -1, 3.6]] }, 0, here); green.push(...workings);
+  // The same for the game, which works out from it where the train is.
+  const key = p => p.map(v => Math.round(v * 1000) / 1000).join(', ');
+  route = `// Made by scripts/splashdown-island/land.mjs along with the island. Don't edit it.\n/** The railway round the island: the middle of its bed every 2 m, as x, y and z one after another, the last next to the first. Everything else is so many metres along it. */\nexport const LINE: readonly number[] = [\n${L.filter((_, i) => i % 2 === 0).map((p, i) => `${i % 8 ? '' : '  '}${key(p)},${i % 8 === 7 ? '\n' : ' '}`).join('').trimEnd()}\n];
+/** Where it stops, which side of the line the platform is on for a train going forwards (1 is the right), and the colour of its sign. */\nexport const STATIONS: readonly { name: string; at: number; side: 1 | -1; c: string }[] = [\n${RAIL.stations.map(s => `  { name: '${s.name}', at: ${s.at}, side: ${s.side}, c: '${s.c}' },`).join('\n')}\n];
+/** Level crossings: how far along, how wide the road is, and whether it has gates. */\nexport const CROSSINGS: readonly (readonly [at: number, w: number, gates: boolean])[] = [${RAIL.crossings.map(q => `[${q.at}, ${q.w}, ${!!q.gate}]`).join(', ')}];
+/** Bridges and tunnels: where each begins, how long it is, and what a bridge is built of. */\nexport const BRIDGES: readonly (readonly [at: number, l: number, of: 'stone' | 'timber' | 'pile' | 'iron'])[] = [${RAIL.bridges.map(b => `[${b.a}, ${b.l}, '${b.look}']`).join(', ')}];\nexport const TUNNELS: readonly (readonly [at: number, l: number])[] = [${RAIL.tunnels.map(t => `[${t.a}, ${t.l}]`).join(', ')}];
+/** Places to stand aside on the bridges and in the tunnels, and which side each is on. */\nexport const REFUGES: readonly (readonly [at: number, side: 1 | -1])[] = [${RAIL.refuges.map(([s, side]) => `[${s}, ${side}]`).join(', ')}];\n`;
   for (const s of RAIL.stations) { const [dx, dz] = RAIL.way(s.at), turn = [0, 1, 2, 3].find(t => { const [a, b] = spin(0, -1, t); return a * -dz * s.side + b * dx * s.side > 0.9; }), y = L[s.at][1]; green.push({ piece: 'railway-station', x: s.x, z: s.z, y: r2(y - Y[cellOf(s.x + 0.01, s.z + 0.01)] / 2), ...(turn ? { turn } : {}), set: { name: s.name.toUpperCase(), look: s.look, c: s.c } }); }
   for (const [c, , , { off, at: k }] of WAY) if (off < 5 && !RAIL.tunnel(k)) stood[c] = 1;
   for (const p of green) if (!p.foot && !['cave', 'sea-cave', 'pole-line', 'guard-rail', 'railroad', 'railway', 'railway-station'].includes(p.piece) && offLine(p.x, p.z).off < 3 && !RAIL.tunnel(offLine(p.x, p.z).at)) console.log('ON THE LINE', p.piece, p.x, p.z);
@@ -888,7 +898,7 @@ const map = {
 mkdirSync(out, { recursive: true });
 if (process.env.GRID) writeFileSync(process.env.GRID, JSON.stringify({ Y: [...Y], cover: [...cover], colours: NAMES.map(n => COLOURS[n]), trail: [...trail], built: [...built].map((b, c) => b || set[c]), crag: [...crag], wet: [...wet].map(v => Number.isNaN(v) ? 0 : 1), pieces: green }));
 const text = JSON.stringify(map);
-writeFileSync(new URL('island.json', out), text);
+writeFileSync(new URL('island.json', out), text); writeFileSync(new URL('railway.ts', out), route);
 const at = ({ far, ...p }) => ({ ...p, y: Y[cellOf(p.x, p.z)] / 2 });
 writeFileSync(new URL('places.json', out), JSON.stringify({ bare: map.pieces.length, sites: SITES.filter(s => s.parts.length > 3).map(s => ({ name: s.set?.sign ?? s.piece, x: s.x, z: s.z, foot: s.foot })),  places: PLACES.map(at), stops: STOPS.map(at), roads: ROADS.map(r => ({ kind: r.kind, pts: r.pts, line: r.line.map(([x, z], i) => [x, z, r.y[i]].map(r2)) })), bridges: over }, null, 1));
 const t = performance.now(), world = buildLevel(JSON.parse(text)), ms = Math.round(performance.now() - t);

@@ -1,8 +1,8 @@
 // node scripts/splashdown-island/build.mjs
-// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, where there are things to do in the park, and then its tests. Run it after changing the island, or any piece that stands on it.
+// Makes the whole island afresh and puts it in the game: the land and all that stands on it, the treasure, the loot, the show grounds, where supply drops land, where there are things to do in the park, the way the railway goes, and then its tests. Run it after changing the island, or any piece that stands on it.
 // About three quarters of a minute. With `draft` after it, it stops before the game's own files are written.
 import { spawn } from 'node:child_process';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const at = file => fileURLToPath(new URL(file, import.meta.url)), web = at('../../'), draft = file => at(`../../node_modules/.cache/splashdown/draft/${file}`);
@@ -18,7 +18,7 @@ try {
   await run('land-hoard.mjs');
   await Promise.all([run('land-loot.mjs'), run('land-check.mjs', '--expose-gc')]);
   if (!process.argv.includes('draft')) {
-    copyFileSync(draft('island.json'), at('../../games/splashdown/levels/island.json')); copyFileSync(draft('places.ts'), at('../../games/splashdown/places.ts'));
+    copyFileSync(draft('island.json'), at('../../games/splashdown/levels/island.json')); copyFileSync(draft('places.ts'), at('../../games/splashdown/places.ts')); mkdirSync(at('../../games/splashdown/railway/'), { recursive: true }); copyFileSync(draft('railway.ts'), at('../../games/splashdown/railway/route.ts'));
     // The explorer's log calls the secrets what they are called here.
     const log = at('../../games/splashdown/log/secrets.ts'), text = readFileSync(log, 'utf8'), secrets = JSON.parse(readFileSync(at('secrets.json'), 'utf8')), lines = [];
     for (let i = 0; i < secrets.length; i += 5) lines.push(`  ${secrets.slice(i, i + 5).map(s => `{ n: ${s.n}, name: '${s.name.replaceAll("'", '’')}' }`).join(', ')},\n`);

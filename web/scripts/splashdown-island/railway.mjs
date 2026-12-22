@@ -19,7 +19,7 @@ export const STATIONS = [
 ];
 /** What carries it over whatever it can't bank up, from one place to another along the line. It stands on something every `every` metres, and between `wide` ones, twice as far apart, there is room for boats to go under it. */
 export const BRIDGES = [
-  { look: 'stone', every: 8, from: [-24, -13], to: [-31, 34] }, { look: 'timber', every: 5, from: [-34, 81], to: [-13.5, 91] }, { look: 'timber', every: 5, from: [-12, 108], to: [-12, 164] }, { look: 'pile', every: 5.5, from: [107.5, 84], to: [110, -64], wide: [[106, 49.5], [105, -6]] }, { look: 'timber', every: 5, from: [110, -64], to: [187, -119] }, { look: 'iron', every: 99, from: [89, -168], to: [70, -170] },
+  { look: 'stone', every: 8, from: [-24, -13], to: [-31, 34] }, { look: 'timber', every: 5, from: [-34, 81], to: [-13.5, 91] }, { look: 'timber', every: 5, from: [-12, 108], to: [-12, 164] }, { look: 'pile', every: 5.5, from: [107.5, 84], to: [110, -64], wide: [[106, 49.5], [105, -6]] }, { look: 'timber', every: 5, from: [110, -64], to: [188, -125] }, { look: 'iron', every: 99, from: [89, -168], to: [70, -170] },
 ];
 export const TUNNELS = [{ from: [-12, 174], to: [58, 210] }, { from: [-30.5, -118], to: [-31, -103] }];
 /** Level crossings, and how wide the road is. A `gate` comes down across it. */
@@ -83,13 +83,13 @@ export function railway() {
  * as the island is laid out with it where it was, so that everything that grows comes up where it always has, and it is moved after that.
  */
 export const MOVED = [
-  ['silo', -22.5, -29, -18, -41], ['haystack', -21, -12, -16, -10.5], ['haystack', -25, -8, -13, -14], ['park-house', -70, 74, -58, 63], ['ore-train', -12, 141, 21, 79, 0], ['canvas-tent', -14, 152, -20, 150.5],
-  ['graves', 98, 160, 102, 159.5], ['graves', 98, 168, 100, 168], ['golf-cart-stand', 100, 135, 114.5, 137], ['station-wagon', 106, 114, 112, 119],
+  ['silo', -22.5, -29, -18, -41], ['haystack', -21, -12, -18.5, -10], ['haystack', -25, -8, -9.5, -16], ['park-house', -70, 74, -58, 63], ['ore-train', -12, 141, 21, 79, 0], ['canvas-tent', -14, 152, -20, 150.5],
+  ['graves', 98, 160, 102, 159.5], ['graves', 98, 168, 100, 168], ['golf-cart-stand', 100, 135, 109.5, 148, 0], ['station-wagon', 106, 114, 114, 108],
   ['beach-umbrella', 110, -56, 115, -54], ['boat', 114, -66, 119, -62], ['beach-umbrella', 118, -76, 123, -73], ['lifeguard-tower', 128, -92, 133, -86], ['beach-umbrella', 136, -96, 141, -90], ['boat', 172, -98, 174, -95],
   ['park-sign', 184, -139, 177, -138.5], ['graves', 194, -146, 197.5, -149, 1], ['graves', 194, -153, 199, -161], ['park-house', 146, -168, 148, -178], ['park-house', 125, -176, 125, -177.5], ['park-sign', 35, -186, 36, -179.5], ['swing-tree', -34, -88, -42, -86],
 ];
 /** Dirt tracks that went where the line does now, by where they set out from, and how they go instead. */
-export const TRACKS = [{ from: [188, -124], pts: [[207, -125], [202, -132], [208, -136], [220, -136], [234, -137]] }, { from: [186, -112], pts: [[202, -132], [195, -133.7], [188, -134], [179, -134], [166, -138]] }];
+export const TRACKS = [{ from: [122, 204] }, { from: [188, -124], pts: [[207, -125], [202, -132], [208, -136], [220, -136], [234, -137]] }, { from: [186, -112], pts: [[202, -132], [195, -133.7], [188, -134], [179, -134], [166, -138]] }];
 /** Half how wide the bed is on a bank, and in a cutting, where there is a ditch each side to stand in while a train goes by. How much is dug out for a tunnel, across and up, and what must be left over its roof. */
 export const BED = 2.6, DITCH = 3.6, BORE = 3, HEADROOM = 5, OVER = 0.7;
 /** The old workings meet the tunnel under Dry Gulch on the level, on their way to the hidden pool. So there are two of them, one each side of it. */

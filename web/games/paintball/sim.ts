@@ -46,7 +46,7 @@ function tally() {
   return {
     matches: 0, ticks: 0, ms: 0,
     lives: G.GUNS.map(() => 0), splats: G.GUNS.map(() => 0), outs: G.GUNS.map(() => 0), alive: G.GUNS.map(() => 0), bands: G.GUNS.map(() => [0, 0, 0]), dist: G.GUNS.map((): number[] => []),
-    /** Splats not from a marker in hand. */
+    /** Splats not from a gun in hand. */
     other: { grenade: 0, sentry: 0 },
     wins: [0, 0, 0], sideWins: [0, 0, 0, 0], sideScore: G.GUNS.map((): number[] => []), score: [[] as number[], [] as number[]],
     seen: [] as number[], fired: [] as number[], length: [] as number[], early: 0, bare: 0, ended: 0, unseen: 0, lives_: 0,
@@ -129,7 +129,7 @@ function play(map: number, mode: number, r: number, t: Tally) {
       else if (e.e === 'paint' || e.e === 'gone') balls.delete(e.b);
       else if (e.e === 'hit') { if (hit) balls.delete(hit.b); hit = e.safe ? null : { b: e.b, on: e.on, at: e.at }; if (e.safe) balls.delete(e.b); }
       // The first life starts when the countdown ends.
-      else if (e.e === 'back') lives.set(e.on, { start: Math.max(m.ticks, G.ticks(G.COUNTDOWN)), gun: m.find(e.on)!.marker.gun, seen: -1, fired: -1, shieldEnd: -1, trip: -1 });
+      else if (e.e === 'back') lives.set(e.on, { start: Math.max(m.ticks, G.ticks(G.COUNTDOWN)), gun: m.find(e.on)!.weapon.gun, seen: -1, fired: -1, shieldEnd: -1, trip: -1 });
       else if (e.e === 'toss') thrown.set(e.by, queue.get(e.by)!.grenade.shift() ?? 'level');
       else if (e.e === 'placed') placed.set(e.by, queue.get(e.by)!.sentry.shift() ?? 'level');
       else if (e.e === 'hill') { if (owner !== -2) t.changes++; owner = e.by; }
@@ -184,10 +184,10 @@ function play(map: number, mode: number, r: number, t: Tally) {
       const l = lives.get(p.id);
       if (l) {
         // A robot's gun is in hand by its first tick of a life.
-        if (m.ticks - l.start <= 2) l.gun = p.marker.gun;
+        if (m.ticks - l.start <= 2) l.gun = p.weapon.gun;
         const s = shield.get(p.id) ?? 0;
         if (s > 0 && !p.shield && l.shieldEnd < 0) l.shieldEnd = m.ticks;
-        if (l.fired < 0 && p.marker.cool > 0 && m.ticks > l.start + 1) l.fired = m.ticks;
+        if (l.fired < 0 && p.weapon.cool > 0 && m.ticks > l.start + 1) l.fired = m.ticks;
         if (l.seen < 0 && (m.ticks + p.id) % 6 === 0 && m.players.some(o => o.alive && o !== p && (!m.teams || o.team !== p.team) && Math.hypot(o.body.x - p.body.x, o.body.z - p.body.z) < 60 && plain(m, p, o))) l.seen = m.ticks;
         if (m.onHill && l.trip < 0 && inZone(world.zone, p.body.x, p.body.y, p.body.z)) { l.trip = m.ticks; t.trip.push((m.ticks - l.start) / SEC); t.tripBy[l.gun].push((m.ticks - l.start) / SEC); }
       }

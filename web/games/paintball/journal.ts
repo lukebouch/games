@@ -68,7 +68,7 @@ export class Journal {
   private get ended() { return this.lines.ended; }
   private write(k: string, o: object = {}) { this.lines.write(k, o); }
   private who(p: Player) { return { id: p.id, name: p.bot || this.m.seats.name(p.id), team: p.team, ...(p.bot && { robot: true }) }; }
-  private gun(p: Player) { return G.GUNS[p.marker.gun].name; }
+  private gun(p: Player) { return G.GUNS[p.weapon.gun].name; }
 
   /** Something the match told everyone. Paint on the world, balls that vanish and reloads are left out, and shots are only counted: there are too many. */
   event(e: K.GameEvent) {
@@ -125,9 +125,9 @@ export class Journal {
       const fired = this.shots.get(p.id) ?? 0, b = p.body, base = baseAt(m.world, b.x, b.y, b.z);
       if (!p.alive) return { id: p.id, alive: false, ...(p.back && { back: r1(p.back * TICK) }), ...(p.fate && { fate: p.fate }), ...(p.away && { away: true }) };
       return {
-        id: p.id, at: at(b), yaw: r2(p.yaw), pitch: r2(p.pitch), speed: r1(Math.hypot(b.vx, b.vz)), gun: this.gun(p), ammo: p.marker.ammo,
+        id: p.id, at: at(b), yaw: r2(p.yaw), pitch: r2(p.pitch), speed: r1(Math.hypot(b.vx, b.vz)), gun: this.gun(p), ammo: p.weapon.ammo,
         ...(fired && { fired }), ...(b.crouch && { crouch: true }), ...(!b.ground && !b.climb && { air: true }), ...(b.climb && { climbing: true }), ...(b.wade && { wading: true }),
-        ...(p.marker.reload && { reloading: true }), ...(p.shield && { shield: true }), ...(base && { base: base.side }), ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
+        ...(p.weapon.reload && { reloading: true }), ...(p.shield && { shield: true }), ...(base && { base: base.side }), ...(p.outside && { outsideRing: r1(p.outside * TICK) }),
         ...(p.away && { away: true }), ...(p.grenades && { grenades: p.grenades }), ...(p.sentries && { sentries: p.sentries }),
       };
     });

@@ -39,5 +39,5 @@ export function visible(m: PaintballMatch, p: Player, o: Player, far: number): n
 
 /** Whether someone's lights fall on a point near enough for a robot to make out who is there. */
 function lit(m: PaintballMatch, q: Player, x: number, y: number, z: number) {
-  return lampsIn(q.shine | K.gunBits(q.marker.gun)).some(l => falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch, ...l }, x, y, z, TORCH * l.far / G.BEAM_FAR));
+  return lampsIn(q.shine | K.gunBits(q.weapon.gun)).some(l => falls(m.world, { x: q.body.x, y: eyeOf(q.body), z: q.body.z, yaw: q.yaw, pitch: q.pitch, ...l }, x, y, z, TORCH * l.far / G.BEAM_FAR));
 }

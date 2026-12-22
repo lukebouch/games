@@ -1,7 +1,7 @@
 // What the match and the browser say to each other. Positions are metres, y up, `y` of a player is their feet.
 // Yaw 0 looks along -z and grows to the left, pitch grows upward, like a three.js camera with rotation order YXZ.
 import type { Wire } from '../../shared/protocol.ts';
-import type { Body, Marker } from './physics.ts';
+import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
 import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
 
@@ -231,7 +231,7 @@ export type Own = {
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
   /** Exact, unrounded state to carry on predicting from. Left out while out. It is only stepped in the `play` phase: in others show it as it is, free to look around. */
-  me?: Body & Marker;
+  me?: Body & Weapon;
   /** Matches PlayerView.life. When it changes, take `me` as it is and forget any smoothing. */
   life?: number;
   /** Splats since they were last out, and what they carry. */

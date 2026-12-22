@@ -116,7 +116,7 @@ test('the Machine Gun walks slower, fires faster', () => {
   for (let i = 0; i < 30; i++) P.step(w, b, c, G.MACHINE);
   close(b.vx, G.RUN * G.GUNS[G.MACHINE].pace, 0.01); assert.ok(b.vx < G.RUN * 0.7);
   const stood = { ...P.newBody(0, 0, 0), ground: true }, burst = (gun: G.Gun, n: number) => {
-    const m = P.newMarker(gun), k = { ...K.IDLE, b: K.FIRE | K.holding(gun) };
+    const m = P.newWeapon(gun), k = { ...K.IDLE, b: K.FIRE | K.holding(gun) };
     let shots = 0;
     for (let i = 0; i < n; i++) if (P.trigger(m, k, stood)) shots++;
     return { m, shots };
@@ -157,13 +157,13 @@ test('controls survive packing, and nonsense is refused', () => {
   for (const bad of [null, [], [1, 2, 3, 4, 5], [0, 0, 0, 0, 0, 0], [1, K.BUTTONS + 1, 0, 0, 0, 0], [1, 0, 101, 0, 0, 0], [1, 0, 0, 0, NaN, 0], [1, 0, 0, 0, 0, '0']]) assert.equal(K.unpack(bad), null);
 });
 
-const stood: P.Body = { ...P.newBody(0, 0, 0), ground: true }, steady = P.newMarker();
+const stood: P.Body = { ...P.newBody(0, 0, 0), ground: true }, steady = P.newWeapon();
 test('the rifle fires 6 a second, empties after 30 and reloads by itself', () => {
-  const m = P.newMarker(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
+  const m = P.newWeapon(), k = { ...K.IDLE, b: K.FIRE }, at: number[] = [];
   for (let i = 0; i < 440; i++) if (P.trigger(m, k, stood)) at.push(i);
   assert.equal(at[1] - at[0], 10);
   assert.equal(at[30] - at[29], G.RELOAD_TICKS);
-  const n = P.newMarker(); P.trigger(n, k, stood);
+  const n = P.newWeapon(); P.trigger(n, k, stood);
   for (let i = 0; i < G.RELOAD_TICKS + 1; i++) P.trigger(n, { ...k, b: K.RELOAD }, stood);
   assert.equal(n.ammo, G.HOPPER);
 });
@@ -192,18 +192,18 @@ test('how they stand decides how far paint strays, and it settles in about 0.3 s
   assert.ok(loose({}, true) < loose({}));
   assert.equal(loose({ ground: false }, true), L.air);
   assert.deepEqual([loose({}, true, G.SNIPER), loose({}, false, G.SNIPER), loose(run, false, G.SNIPER)], [0, L.still, L.move]);
-  const m = P.newMarker(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.move);
+  const m = P.newWeapon(); P.trigger(m, K.IDLE, { ...stood, ...run }); assert.equal(m.loose, L.move);
   P.trigger(m, K.IDLE, stood); assert.ok(m.loose > L.move - (L.move - L.still) * 0.2);
   for (let i = 0; i < 18; i++) P.trigger(m, K.IDLE, stood);
   assert.ok(m.loose < L.still * 1.1);
-  const s = P.newMarker(G.SNIPER), zoom = { ...K.IDLE, b: K.ZOOM | K.holding(G.SNIPER) };
+  const s = P.newWeapon(G.SNIPER), zoom = { ...K.IDLE, b: K.ZOOM | K.holding(G.SNIPER) };
   for (let i = 0; i < 30; i++) P.trigger(s, zoom, stood);
   assert.equal(P.spreadOf(s), 0);
   P.trigger(s, K.IDLE, stood); assert.equal(P.spreadOf(s), L.still);
   s.reload = 9; P.trigger(s, zoom, stood); assert.equal(s.loose, L.still);
 });
 test('in Capture the Flag a gun put down leaves them twice as fast and unable to fire, until they pick it up by it', () => {
-  const w = make(() => {}), b = P.newBody(-9, 0, 0), m = P.newMarker(G.PISTOL), go = (k: Partial<K.Control>, n = 1, drops = true) => { let shots = 0; for (let i = 0; i < n; i++) shots += +P.stepAndTrigger(w, b, m, K.tidy({ ...K.IDLE, b: K.holding(G.PISTOL), ...k, ...(k.b ? { b: k.b | K.holding(G.PISTOL) } : {}) }), false, undefined, drops); return shots; };
+  const w = make(() => {}), b = P.newBody(-9, 0, 0), m = P.newWeapon(G.PISTOL), go = (k: Partial<K.Control>, n = 1, drops = true) => { let shots = 0; for (let i = 0; i < n; i++) shots += +P.stepAndTrigger(w, b, m, K.tidy({ ...K.IDLE, b: K.holding(G.PISTOL), ...k, ...(k.b ? { b: k.b | K.holding(G.PISTOL) } : {}) }), false, undefined, drops); return shots; };
   go({}, 10);
   go({ b: K.DROP }, 1, false); assert.equal(m.down, undefined, 'only where guns may be put down');
   go({ b: K.DROP }); assert.ok(m.down); close(m.down![1], 0);

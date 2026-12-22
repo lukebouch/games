@@ -1,5 +1,5 @@
 import type { Kit } from '../../shared/client/audio.ts';
-import { RATE, renderMarker, type Voice } from './marker-audio.ts';
+import { RATE, renderGunshot, type Voice } from './gun-audio.ts';
 
 export type Sound = (k: Kit) => void;
 const between = (low: number, high: number) => low + Math.random() * (high - low);
@@ -15,13 +15,13 @@ function level(k: Kit, gain: number): Kit {
 
 // Rotate through the same four takes as the audition. Each buffer is built
 // on first use and shared by all players, including spatially panned shots.
-function marker(voice: Voice): Sound {
+function gunshot(voice: Voice): Sound {
   const takes: AudioBuffer[] = [];
   let next = 0;
   return ({ t, out, sample }) => {
     let buffer = takes[next];
     if (!buffer) {
-      const data = renderMarker(voice, next);
+      const data = renderGunshot(voice, next);
       buffer = out.context.createBuffer(1, data.length, RATE);
       buffer.copyToChannel(data, 0);
       takes[next] = buffer;
@@ -30,10 +30,10 @@ function marker(voice: Voice): Sound {
     sample(buffer, t, out);
   };
 }
-export const shot = marker('rifle');
+export const shot = gunshot('rifle');
 export const sentry = shot;
-export const snipe = marker('sniper');
-export const pop = marker('pistol');
+export const snipe = gunshot('sniper');
+export const pop = gunshot('pistol');
 
 function tap({ out, tone, hiss, noise }: Kit, t: number, hz: number, vol: number, pitch: number, stretch: number) {
   tone({ wave: 'triangle', from: hz * pitch, to: hz * 0.53, t, len: 0.053 * stretch, vol, out });

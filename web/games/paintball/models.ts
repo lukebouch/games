@@ -1,6 +1,6 @@
 // The fighters, what they carry and the flags, out of boxes.
 import { BLUE, GRENADE, GUNS, RED, SENTRY, RIFLE, THERMAL, type Gun, type Item } from './rules.ts';
-import { HELD, marker, STEEL } from './markers.ts';
+import { HELD, gunModel, STEEL } from './guns.ts';
 import { C } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
@@ -274,7 +274,7 @@ export function fighter(r: Rig, p: Pose) {
     const re = p.reload >= 0 ? Math.sin(Math.min(1, p.reload) * Math.PI) : 0, g = HELD[p.gun], G = 0.68, gy = -0.04, gz = -0.34;
     r.push().move(0, top - 0.08, 0).rx(p.pitch + lean - re * 0.35).move(0, 0, p.kick * 0.06);
     arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
-    r.push().move(0, gy, gz).scale(G); marker(r, p.gun, c, undefined, p.kick); r.move(...UNDER); LAMP.set(r.m); r.pop();
+    r.push().move(0, gy, gz).scale(G); gunModel(r, p.gun, c, undefined, p.kick); r.move(...UNDER); LAMP.set(r.m); r.pop();
     arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a, bands);
     if (re > 0.2) r.box(0.12, 0.2, 0.12, c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
     r.pop();
@@ -331,7 +331,7 @@ export function hands(r: Rig, h: Hold) {
   const gun = h.item < GRENADE ? h.item as Gun : RIFLE, g = HELD[gun];
   if (u < 0) r.limb(g.fore[0] - 0.02, g.fore[1] - 0.04, g.fore[2] + 0.04, -0.6, -0.4, 0.42, 0.2, a.fore).box(0.2, 0.15, 0.2, a.glove, g.fore[0] - 0.02, g.fore[1], g.fore[2]);
   if (h.torch) torch(r.push().move(...UNDER)).pop();
-  marker(r, gun, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
+  gunModel(r, gun, c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * GUNS[gun].hopper)), h.kick);
   if (u >= 0) {
     // The left hand tips a pod of paint over the hopper.
     const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);

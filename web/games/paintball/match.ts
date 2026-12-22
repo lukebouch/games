@@ -48,7 +48,7 @@ export type Player = {
   caps: number;
   alive: boolean; away: boolean;
   life: number; shield: number; back: number; by: number;
-  body: P.Body; marker: P.Marker; inbox: Inbox;
+  body: P.Body; weapon: P.Weapon; inbox: Inbox;
   yaw: number; pitch: number;
   /** Where they were at the end of the last few ticks of this life, latest last. */
   trail: Spot[];
@@ -77,7 +77,7 @@ export type Player = {
 type Flying = P.Ball & { view: K.BallView; team: number; c: number; /** Its owner's when it was fired, all the way. */ rewind: number; /** Robots it has gone past close enough to feel. */ felt?: number[] };
 type Fresh<T> = T extends { id: number } ? Omit<T, 'id'> : never;
 
-const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), marker: P.newMarker(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: G.START_NADES, sentries: 0, points: 0, rank: 1, near: new Map(), busy: 0, grace: 0, outside: 0, fate: '', lasted: -1 });
+const make = (id: number, color: number): Player => ({ id, color, bot: '', team: G.SOLO, splats: 0, outs: 0, held: 0, caps: 0, alive: false, away: false, life: 0, shield: 0, back: 0, by: 0, body: P.newBody(0, 0, 0), weapon: P.newWeapon(), inbox: new Inbox(), yaw: 0, pitch: 0, trail: [], rewind: REWIND, fired: false, shot: false, peers: false, shine: 0, streak: 0, grenades: G.START_NADES, sentries: 0, points: 0, rank: 1, near: new Map(), busy: 0, grace: 0, outside: 0, fate: '', lasted: -1 });
 
 /** A map for "Surprise me": any that fits everyone. Without robots, a large map only when nothing else fits, as it would be empty. */
 export function surprise(s: G.Settings, people: number, rnd: () => number): number {
@@ -275,7 +275,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.used.push({ x: s.x, y: s.y, z: s.z, ago: 0, tick: this.ticks });
     p.alive = true; p.life++; p.back = 0; p.shield = this.exploring ? 0 : G.ticks(this.teams ? G.SHIELD : G.SOLO_SHIELD);
     p.body = P.newBody(s.x, s.y, s.z, p.team); p.body.ground = true;
-    p.marker = P.newMarker(p.marker.gun); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
+    p.weapon = P.newWeapon(p.weapon.gun); p.shot = false; p.trail = []; p.grace = G.GRACE; p.near.clear();
     p.yaw = s.yaw; p.pitch = 0;
     this.say({ e: 'back', on: p.id, at: [s.x, s.y, s.z] });
   }
@@ -299,18 +299,18 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (seq) { p.yaw = k.yaw; p.pitch = k.pitch; }
       if (typeof t === 'number') p.rewind = toward(p.rewind, clamp(this.ticks - t, REWIND, MOST_REWIND), FOLLOW);
       const item = K.itemOf(k);
-      if (seq && P.isGun(item) && p.marker.gun !== item && this.choosing(p)) p.marker = P.newMarker(item);
+      if (seq && P.isGun(item) && p.weapon.gun !== item && this.choosing(p)) p.weapon = P.newWeapon(item);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
       if (!this.phase.is('play') || !p.alive) continue;
-      const loading = p.marker.reload > 0;
-      if (P.stepAndTrigger(this.world, p.body, p.marker, k, this.settings.elytra === 1, this.ticks, !!this.flags)) shots.push(this.shoot(p, k, seq));
+      const loading = p.weapon.reload > 0;
+      if (P.stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags)) shots.push(this.shoot(p, k, seq));
       if (p.busy) p.busy--;
       if (k.b & K.USE) this.use(p, k);
-      if (!loading && p.marker.reload > 0) this.say({ e: 'reload', by: p.id });
+      if (!loading && p.weapon.reload > 0) this.say({ e: 'reload', by: p.id });
     }
   }
   /** Whether they may choose a gun: in the countdown, while out, and in their own base. Without teams, which have no base of their own, while their shield lasts. Elimination has no bases, so there it is the first seconds of play, until they fire. In Explore, in either base. Never while their gun lies where they put it down, which their own base ends. */
-  private choosing(p: Player) { if (p.alive && p.marker.down) return false; if (this.exploring) return this.phase.is('ready') || this.phase.is('play') && (!p.alive || !!baseAt(this.world, p.body.x, p.body.y, p.body.z)); return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0 || !!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE)); }
+  private choosing(p: Player) { if (p.alive && p.weapon.down) return false; if (this.exploring) return this.phase.is('ready') || this.phase.is('play') && (!p.alive || !!baseAt(this.world, p.body.x, p.body.y, p.body.z)); return this.phase.is('ready') || this.phase.is('play') && (!p.alive || this.home(p) || !this.teams && p.shield > 0 || !!this.ring && !p.shot && this.phase.t < G.ticks(G.OPENING_CHOICE)); }
   /** Standing in their own side's base. */
   private home(p: Player) { const { x, y, z } = p.body; return this.teams && baseAt(this.world, x, y, z)?.side === p.team; }
   /** Whether nothing can hurt them where they are. Where others see them counts as well as where they have got to. */
@@ -334,10 +334,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
   }
   private shoot(p: Player, k: K.Control, seq: number): Flying {
-    const b = P.fire(p.body, p.marker, k, p.id, seq);
+    const b = P.fire(p.body, p.weapon, k, p.id, seq);
     if (!baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield = 0;
     p.fired = p.shot = true;
-    const ball = this.fired(p, b, seq, p.marker.gun);
+    const ball = this.fired(p, b, seq, p.weapon.gun);
     this.crew?.hear(p);
     return ball;
   }
@@ -587,7 +587,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private takeDefense(p: Player, seat?: Player) {
     if (!seat?.alive || seat.team !== p.team) return this.eliminate(p, 'late');
     p.alive = true; p.life++; p.grace = G.GRACE;
-    p.body = seat.body; p.marker = seat.marker; p.yaw = seat.yaw; p.pitch = seat.pitch;
+    p.body = seat.body; p.weapon = seat.weapon; p.yaw = seat.yaw; p.pitch = seat.pitch;
     p.shield = seat.shield; p.trail = seat.trail;
   }
 
@@ -664,7 +664,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       const b = p.body;
       let f = p.away ? K.AWAY : 0;
       if (p.back) f |= K.RESPAWNING;
-      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.marker.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.marker.gun) | (p.marker.down ? K.UNARMED : 0) | p.shine | (p.peers ? K.PEERING : 0);
+      if (p.alive) f |= K.ALIVE | (b.crouch ? K.CROUCHED : 0) | (p.weapon.reload ? K.RELOADING : 0) | (p.shield ? K.SHIELDED : 0) | (b.ground ? K.GROUNDED : 0) | (b.climb ? K.CLIMBING : 0) | (p.fired ? K.FIRING : 0) | (b.wade ? K.WADING : 0) | K.gunBits(p.weapon.gun) | (p.weapon.down ? K.UNARMED : 0) | p.shine | (p.peers ? K.PEERING : 0);
       return { id: p.id, ...(p.bot ? { bot: this.ctx.capacity ? p.bot + ' (robot)' : p.bot, ...(this.crew?.style(p) ? { style: this.crew.style(p) } : {}) } : {}), color: p.color, team: p.team, score: this.scoreOf(p), splats: p.splats, outs: p.outs, f, life: p.life, ...(p.rank > 1 ? { rank: p.rank } : {}), ...(p.alive && b.ride ? { car: b.ride.car } : {}), ...(p.alive ? { p: [K.mm(b.x), K.mm(b.y), K.mm(b.z), K.mm(p.yaw), K.mm(p.pitch)] as K.PlayerView['p'] } : {}) };
     });
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
@@ -678,7 +678,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.onHill) view.hill = { ...this.hill };
     if (this.flags) view.flags = this.flags.list.map(f => ({ state: f.state, p: [K.mm(f.x), K.mm(f.y), K.mm(f.z)], ...(f.by ? { by: f.by } : {}), ...(f.state === 'dropped' ? { left: K.mm(f.left * TICK) } : {}) })) as K.View['flags'];
     // A gun lies where it was put down only while its owner is in.
-    const guns = this.flags ? this.players.filter(p => p.alive && p.marker.down).map(p => ({ by: p.id, gun: p.marker.gun, p: p.marker.down!.map(K.mm) as K.Vec })) : [];
+    const guns = this.flags ? this.players.filter(p => p.alive && p.weapon.down).map(p => ({ by: p.id, gun: p.weapon.gun, p: p.weapon.down!.map(K.mm) as K.Vec })) : [];
     if (guns.length) view.guns = guns;
     // As it was before this view's events, which everyone gets anyway.
     if (this.full) view.full = {
@@ -695,9 +695,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const p = id === SPECTATOR ? undefined : this.find(id);
     if (!p) return { ack: 0 };
     const kit = { streak: p.streak, grenades: p.grenades, sentries: p.sentries }, rank = { n: p.rank, points: Math.floor(p.points + 1e-6) };
-    if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.marker }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
+    if (p.alive) return { ack: p.inbox.ack, kit, rank, me: { ...p.body, ...p.weapon }, life: p.life, shield: p.shield, ...(this.choosing(p) ? { pick: 1 as const } : {}), ...(p.outside ? { outside: G.RING_OUT - p.outside } : {}) };
     if (p.fate) return { ack: p.inbox.ack, kit, rank, out: p.fate, by: p.by };
-    return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.marker.gun } : {}) };
+    return { ack: p.inbox.ack, kit, rank, ...(p.back ? { back: p.back, by: p.by, gun: p.weapon.gun } : {}) };
   }
 }
 

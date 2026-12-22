@@ -1,4 +1,4 @@
-// Ultra's props: paint on the field, the marker in your hands, the neighbours' varnished vehicles, ball streaks,
+// Ultra's props: paint on the field, the gun in your hands, the neighbours' varnished vehicles, ball streaks,
 // the soft footprint under players and the night's stars. Each follows the GLSL of the WebGL material it stands in for.
 import {
   attribute, cameraPosition, cross, dFdx, dFdy, diffuseColor, Discard, exp, float, Fn, fwidth, If, materialOpacity, mix, modelWorldMatrix,
@@ -8,7 +8,7 @@ import {
 import { MeshBasicNodeMaterial, PointsNodeMaterial, ReferenceAttributeNode, type MeshLambertMaterial, type Node } from 'three/webgpu';
 import { rgb } from '../../../kit/three/color.ts';
 import { C } from '../look.ts';
-import { BRASS, STEEL } from '../markers.ts';
+import { IRON, STEEL, WOODS } from '../guns.ts';
 import { DRY, type Paintwork } from '../paintwork.ts';
 import { PX } from '../splat.ts';
 import { cloudCover } from './common.ts';
@@ -194,13 +194,24 @@ function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters
   return t;
 }
 
-// ---- The marker in your hands (marker-finish.ts) ----
+// ---- The gun in your hands (gun-finish.ts) ----
 
 const instanceMatrix = () => new ReferenceAttributeNode('instanceMatrix', 'mat4') as unknown as Node<'mat4'>;
 const instanceColour = () => new ReferenceAttributeNode('instanceColor', 'vec3') as unknown as V3;
 const near = (c: V3, hex: string) => c.distance(vec3(...rgb(hex))).lessThan(.001);
 
-function markerMaterial(m: MeshLambertMaterial, ctx: Parameters<Maker>[2]) {
+/** The grain of the wood (gun-finish.ts woodGrain). `kind` is 1 along a piece or 2 across its end. */
+const woodGrain = (p: V2, seed: F, kind: F): F => {
+  const q = p.sub(vec2(seed.mul(3.1).sin().mul(.07), seed.mul(5.3).sin().mul(.015)));
+  const knot = exp(q.x.mul(q.x).mul(-900).sub(q.y.mul(q.y).mul(5000))).mul(.85).oneMinus();
+  const along = q.y.mul(knot).add(p.x.mul(24).add(seed).sin().mul(.0022)).add(p.x.mul(61).add(seed.mul(2)).sin().mul(.0009)).mul(85);
+  const rings = p.add(vec2(seed.sin().mul(.011), seed.mul(1.7).sin().mul(.007))).length().mul(115);
+  const f = select(kind.greaterThan(1.5), rings, along).toVar(), t = f.fract();
+  const line = smoothstep(.45, .85, t).mul(smoothstep(.88, 1, t).oneMinus()).mul(smoothstep(.3, .8, fwidth(f)).oneMinus());
+  return float(1.05).sub(line.mul(.36)).sub(f.mul(1.9).add(seed).sin().mul(.07));
+};
+
+function gunMaterial(m: MeshLambertMaterial, ctx: Parameters<Maker>[2]) {
   const l = ctx.lights;
   const t = new MeshBasicNodeMaterial({ fog: false });
   // Work on the two axes of each face, in metres after the rig scales the unit cube.
@@ -212,17 +223,26 @@ function markerMaterial(m: MeshLambertMaterial, ctx: Parameters<Maker>[2]) {
   const faceSize = varying(size).setInterpolation('flat');
   const faceAt = varying(vec2(positionGeometry.dot(uAxis), positionGeometry.dot(vAxis)).mul(size));
   const along = varying(mu.normalize()).setInterpolation('flat');
-  // The same rig draws the sleeves and hands. Keep fabric matte, polish the steel and lens, and pick out the tiny blocks of paint in the hopper.
-  const metal = near(ic, STEEL).or(near(ic, BRASS));
+  // The same rig draws the sleeves and hands. Keep fabric matte, polish the metal and lens, and pick out the tiny blocks of paint poured in a reload.
+  const metal = near(ic, STEEL).or(near(ic, IRON));
   const polish = varying(select(metal, float(.78), select(near(ic, C.lens), float(1), select(near(ic, C.ink), float(.36),
     select(size.x.max(size.y).lessThan(.05), float(.64), float(.08)))))).setInterpolation('flat');
+  // Grain runs along the longest side of each piece of wood.
+  const whole = vec3(box.mul(vec4(1, 0, 0, 0)).xyz.length(), box.mul(vec4(0, 1, 0, 0)).xyz.length(), box.mul(vec4(0, 0, 1, 0)).xyz.length());
+  const way = select(whole.x.greaterThan(whole.y.max(whole.z)), vec3(1, 0, 0), select(whole.y.greaterThan(whole.z), vec3(0, 1, 0), vec3(0, 0, 1)));
+  const end = normalGeometry.dot(way).abs().greaterThan(.5), at = positionGeometry.mul(whole);
+  const grainAt = varying(vec2(at.dot(select(end, way.yzx, way)), at.dot(select(end, way.zxy, cross(normalGeometry, way)))));
+  const seed = varying(whole.dot(vec3(91, 57, 23)).add(normalGeometry.dot(vec3(1, 2, 4)))).setInterpolation('flat');
+  const timber = near(ic, WOODS[0]).or(near(ic, WOODS[1]));
+  const kind = varying(select(timber, select(end, float(2), float(1)), float(0))).setInterpolation('flat');
   const light = varying(attribute('light', 'vec4'));
   t.outputNode = Fn(() => {
+    const colour = diffuseColor.rgb.mul(select(kind.greaterThan(.5), woodGrain(grainAt, seed, kind), float(1))).toVar();
     const margin = faceSize.mul(.5).sub(faceAt.abs());
     const slope = faceAt.sign().mul(smoothstep(vec2(0), faceSize.mul(.3).min(vec2(.0038)), margin).oneMinus());
     const n0 = normalWorld;
     const n = n0.add(along.mul(slope.x).add(cross(n0, along).mul(slope.y)).mul(.82)).normalize().toVar();
-    const s = shadeLit(l, diffuseColor.rgb, n, light, null);
+    const s = shadeLit(l, colour, n, light, null);
     const col = s.diffuse.mul(s.indirect.add(s.direct)).toVar();
     // The near camera stays at the origin: the eye is where the camera is.
     const eye = cameraPosition.sub(positionWorld).normalize();
@@ -256,7 +276,7 @@ function starsMaterial() {
 
 export const makers: Record<string, Maker> = {
   paint: (m, r, c) => paintMaterial(m as MeshLambertMaterial, r.paint as Paintwork, c),
-  marker: (m, _, c) => markerMaterial(m as MeshLambertMaterial, c),
+  gun: (m, _, c) => gunMaterial(m as MeshLambertMaterial, c),
   // Broad sky reflection on painted wood, and a soft glint when it turns through sunlight.
   varnish: (m, r, c) => litMaterial(c.lights, litOptions(m as MeshLambertMaterial, r), s => {
     const eye = cameraPosition.sub(positionWorld).normalize();

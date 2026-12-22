@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig } from '../../kit/three/rig.ts';
 import { hands, muzzle, handFov } from './models.ts';
-import { HAND_BOXES } from './markers.ts';
+import { HAND_BOXES } from './guns.ts';
 import { GUNS, MACHINE, PISTOL, RIFLE, RPG, SNIPER } from './rules.ts';
 
 test('first-person shots line up with the barrel even looking straight down in flight', () => {

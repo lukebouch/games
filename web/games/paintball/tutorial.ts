@@ -3,6 +3,7 @@ import { C } from './look.ts';
 import { POSE, cloth, fighter, grenade, hands, sentry, banner, type Hold, type Pose } from './models.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { ROLE, drawGun } from './hud.ts';
+import { WOODS } from './guns.ts';
 import { chance } from './chance.ts';
 import { ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
@@ -27,7 +28,7 @@ const tree = (s: Sketch, x: number, z: number, k = 1) => { s.rig.reset().up(0.7 
 const fence = (s: Sketch, z: number) => { for (let x = -14; x <= 14; x += 2.5) s.rig.reset().up(0.25, 1.5, 0.25, C.cream, x, 0, z); for (const y of [0.5, 1.1]) s.rig.reset().up(28, 0.2, 0.1, C.cream, 0, y, z); };
 const HOLD: Hold = { c: BLUE, outfit: 1, ammo: G.HOPPER, reload: -1, kick: 0, bobX: 0, bobY: 0, lagX: 0, lagY: 0, tall: false, draw: 0, item: G.RIFLE, aim: 0 };
 /** Your own hands, drawn over everything painted so far. */
-const mine = (s: Sketch, h: Partial<Hold>) => { s.paint(); s.eye(0, 0, 0, 0, 0, 62); s.stacked = true; hands(s.rig.reset(), { ...HOLD, ...h }); s.paint(); };
+const mine = (s: Sketch, h: Partial<Hold>) => { s.paint(); s.eye(0, 0, 0, 0, 0, 62); s.stacked = true; s.woods = WOODS; hands(s.rig.reset(), { ...HOLD, ...h }); s.paint(); };
 /** The crosshair. `gap` is how far its arms stand from the middle: wider the more a shot can miss. */
 const cross = (k: Kit, hit = false, gap = 6) => {
   const x = W / 2, y = H / 2;

@@ -7,7 +7,7 @@ import { Smooth } from '../../kit/net/smooth.ts';
 
 /** Further out than this and it is a jump, not a correction. */
 const JUMP = 3;
-type Me = P.Body & P.Marker;
+type Me = P.Body & P.Weapon;
 
 export class Predictor {
   /** Whether the match gives everyone the elytra, and lets guns be put down. */
@@ -41,7 +41,7 @@ export class Predictor {
     return fresh;
   }
   private still() { this.offs.forget(0); if (this.me) { this.was.x = this.me.x; this.was.y = this.me.y; this.was.z = this.me.z; } }
-  /** One tick of your own controls, which must be tidy. Returns the ball if one leaves the marker. */
+  /** One tick of your own controls, which must be tidy. Returns the ball if one leaves the gun. */
   tick(w: World, k: K.Control, play: boolean, id: number): P.Ball | null {
     const { full } = this.keys, { seq } = this.keys.send(k), me = this.me;
     this.unsent.push(K.pack(seq, k));

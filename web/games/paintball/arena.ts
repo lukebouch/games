@@ -16,7 +16,7 @@ import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
-import { marker } from './markers.ts';
+import { gunModel } from './guns.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Pin } from './minimap.ts';
@@ -793,7 +793,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
   }
   /** You, as others see you but without the wait. The camera says whether you are drawn. */
-  function myself(d: Body, p: K.PlayerView, m: P.Body & P.Marker, dt: number) {
+  function myself(d: Body, p: K.PlayerView, m: P.Body & P.Weapon, dt: number) {
     const go = snap!.phase === 'play', speed = go ? Math.hypot(m.vx, m.vz) : 0, climbing = go && m.climb && Math.abs(m.vy) > 0.1;
     d.x = me.x; d.y = me.y + climb.at(clamp(acc / TICK, 0, 1)); d.z = me.z; d.yaw = input.yaw; d.pitch = input.pitch; d.out = -1;
     d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
@@ -1124,7 +1124,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const [x, y, z] = g.p;
       if (!field.inView(x, y + 0.1, z, 1)) continue;
       t.light = peers() ? HOT : AIR;
-      marker(r.reset().move(x, y + 0.09, z).ry(g.by * 2.3).rz(Math.PI / 2).scale(0.68), g.gun, colorOf(player(g.by)));
+      gunModel(r.reset().move(x, y + 0.09, z).ry(g.by * 2.3).rz(Math.PI / 2).scale(0.68), g.gun, colorOf(player(g.by)));
     }
     const m = ahead.me;
     if (m && !spectating && input.item === G.SENTRY && input.stock[G.SENTRY] && snap!.phase === 'play') {

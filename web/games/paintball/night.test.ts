@@ -40,7 +40,7 @@ test('a flashlight shows, as does the light on a gun being looked down when turn
   is(K.ZOOM | K.holding(G.THERMAL), K.PEERING);
   is(K.ZOOM | K.LIGHT | K.holding(G.THERMAL), K.PEERING | K.SHINING);
   is(K.ZOOM | K.holding(G.SENTRY), 0);
-  p.shield = 60; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.marker.gun, G.SNIPER);
+  p.shield = 60; is(K.ZOOM | K.holding(G.SNIPER), 0); assert.equal(p.weapon.gun, G.SNIPER);
   is(K.ZOOM | K.GUN_LIGHT | K.holding(G.SNIPER), 0);
   is(K.ZOOM | K.GUN_LIGHT | K.LIGHT | K.holding(G.SNIPER), K.SHINING);
 });
@@ -67,7 +67,7 @@ test('nothing is fired, thrown or placed with the binoculars, or with items ther
   const { m, go, put } = setup(), p = put(1, 0, 0);
   p.grenades = p.sentries = 1;
   for (const i of [G.THERMAL, 7]) go(K.FIRE | K.USE | K.holding(i as G.Item), 3);
-  assert.deepEqual([m.balls.length, m.nades.length, m.sentries.length, p.marker.ammo], [0, 0, 0, G.HOPPER]);
+  assert.deepEqual([m.balls.length, m.nades.length, m.sentries.length, p.weapon.ammo], [0, 0, 0, G.HOPPER]);
 });
 test('a beam falls on what is in front of it and near enough, and not through a wall', () => {
   const { w } = setup({}, k => k.box(0.4, 3, 4, '#fff', 10, 0, 0)), l = { x: 0, y: 1.65, z: 0, yaw: E, pitch: 0, angle: G.BEAM, far: G.BEAM_FAR };

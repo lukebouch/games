@@ -20,7 +20,7 @@ void main() {
 
 /** Small-scale occlusion for the feet of props, wall seams and moving objects, plus sun scatter.
  * Runs SSAO, sun scatter and encoded depth in one reduced-resolution pass, then upsamples onto the full frame.
- * Draw hands separately afterwards so the marker cannot darken the field. */
+ * Draw hands separately afterwards so the gun cannot darken the field. */
 export class ContactShading {
   private target = new WebGLRenderTarget(1, 1, { stencilBuffer: false, colorSpace: SRGBColorSpace, depthTexture: new DepthTexture(1, 1) });
   private half: WebGLRenderTarget;

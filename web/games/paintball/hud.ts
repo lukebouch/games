@@ -4,7 +4,7 @@ import * as K from './protocol.ts';
 import { maskSplash } from './splat.ts';
 import { colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
-import { HELD, marker } from './markers.ts';
+import { HELD, WOODS, gunModel } from './guns.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
@@ -97,8 +97,9 @@ export function drawGun(g: CanvasRenderingContext2D, w: number, h: number, gun: 
   const { barrel, stock: z1, top: y1 } = HELD[gun], z0 = -barrel, y0 = -.36;
   const mid = (z0 + z1) / 2, fov = 6, t = Math.tan(fov * Math.PI / 360), d = Math.max((z1 - z0) * 0.56 / (t * w / h), (y1 - y0) * 0.61 / t);
   const s = new Sketch(g, w, h);
+  s.woods = WOODS;
   s.look(-d * 0.9, (y0 + y1) / 2 + d * 0.43, mid + d * 0.055, 0, (y0 + y1) / 2, mid, fov);
-  marker(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
+  gunModel(s.rig.reset(), gun, c, G.GUNS[gun].hopper);
   s.paint();
 }
 export const ROLE = ['All-rounder', 'Long scope, sees in dark', 'Run faster', 'Fastest, but slows you', 'Rockets, aimed on the map'] as const;
@@ -107,7 +108,7 @@ export const Guns = ({ on, c, choose, keys = false }: { on: G.Gun; c: string; ch
   h('button', { type: 'button', class: i === on ? 'on' : '', 'aria-pressed': i === on, 'aria-label': `${g.name}${i === G.RPG ? ', advanced' : ''}: ${ROLE[i]}, holds ${g.hopper}`, onClick: () => choose(i as G.Gun) },
     keys && h('kbd', null, i + 1),
     h('b', null, g.name, i === G.RPG && h('em', null, 'Advanced')),
-    h('canvas', { width: 240, height: 100, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
+    h('canvas', { width: 480, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => gunPicture(e, i as G.Gun, c) }),
     h('small', null, ROLE[i], h('span', null, `Holds ${g.hopper}`)))));
 
 /** One outfit, worn in their colour, on a canvas that is only drawn again when that changes. */

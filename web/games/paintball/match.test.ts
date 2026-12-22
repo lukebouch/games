@@ -37,7 +37,7 @@ function setup(n: number, change: Partial<G.Settings> = {}, w = field(), skip = 
       t.tick();
     }
   };
-  const put = (id: number, x: number, z: number, y = 0) => { const p = m.find(id)!; p.body = P.newBody(x, y, z); p.body.ground = true; p.trail = []; p.shield = 0; p.marker = P.newMarker(); return p; };
+  const put = (id: number, x: number, z: number, y = 0) => { const p = m.find(id)!; p.body = P.newBody(x, y, z); p.body.ground = true; p.trail = []; p.shield = 0; p.weapon = P.newWeapon(); return p; };
   const splat = (a: number, b: number) => {
     const p = m.find(a)!, q = m.find(b)!;
     if (!q.alive) for (let i = 0; i < 400 && !q.alive; i++) go();
@@ -134,9 +134,9 @@ test('speed is the same however the controls are sent', () => {
 
 test('what the browser predicts is exactly what the server does, through jitter', () => {
   const w = testYard(), { m } = setup(2, { mode: G.FREE_FOR_ALL }, w), rnd = seeded(4);
-  const own = m.viewFor(1).me!, body: P.Body & P.Marker = { ...own }, at: string[] = [], shots: number[] = [];
+  const own = m.viewFor(1).me!, body: P.Body & P.Weapon = { ...own }, at: string[] = [], shots: number[] = [];
   let out: K.Packed[] = [], checked = 0;
-  const strip = (o: P.Body & P.Marker) => JSON.stringify(o, Object.keys(o).sort());
+  const strip = (o: P.Body & P.Weapon) => JSON.stringify(o, Object.keys(o).sort());
   m.view();
   for (let t = 1; t <= 600; t++) {
     const k = K.tidy({ b: (t % 90 < 5 ? K.JUMP : 0) | (t % 100 < 50 ? K.FIRE : 0) | (t % 130 > 100 ? K.CROUCH : 0), side: rnd() - 0.5, fwd: 1, yaw: t / 40, pitch: 0 });
@@ -224,10 +224,10 @@ test('hoppers empty and refill, and a held trigger through silence fires nothing
   const { m, put, go } = setup(2);
   const p = put(1, 0, 0);
   m.view(); go({ 1: { b: K.FIRE, yaw: 0, pitch: 1 } }, 291);
-  assert.equal(p.marker.ammo, 0);
+  assert.equal(p.weapon.ammo, 0);
   const e = m.view().events;
   assert.deepEqual([e.filter(q => q.e === 'shot').length, e.filter(q => q.e === 'reload').length], [30, 1]);
-  go({}, 125); assert.equal(p.marker.ammo, 30);
+  go({}, 125); assert.equal(p.weapon.ammo, 30);
   go({ 1: { b: K.FIRE } }); m.view();
   for (let i = 0; i < 60; i++) m.tick();
   assert.equal(m.view().events.filter(q => q.e === 'shot').length, 0);
@@ -447,11 +447,11 @@ test('taking over in another tab restarts the numbering and nothing else', () =>
 
 test('leaving and coming back in time changes nothing, so a refresh is no use', () => {
   const { m, go, put, leave, join } = setup(2), p = put(2, 5, 5);
-  go(); Object.assign(p, { shield: 30 }); p.marker = { ...P.newMarker(), ammo: 3 };
+  go(); Object.assign(p, { shield: 30 }); p.weapon = { ...P.newWeapon(), ammo: 3 };
   const { x, y, z } = p.body;
   leave(2); go({}, 20); m.view();
   join(2);
-  assert.deepEqual([p.body.x, p.body.y, p.body.z, p.marker.ammo], [x, y, z, 3]);
+  assert.deepEqual([p.body.x, p.body.y, p.body.z, p.weapon.ammo], [x, y, z, 3]);
   assert.deepEqual([p.alive, p.shield, p.life], [true, 10, 1]);
   assert.ok(!m.view().events.some(e => e.e === 'back'));
   leave(2); leave(2); join(2); join(2); assert.equal(p.life, 1);
@@ -510,7 +510,7 @@ test('joiners are not sent paint wholly hidden under newer paint', () => {
   m.view();
   put(1, 0, 0);
   let hits = 0;
-  for (let i = 0; i < 80; i++) { m.find(1)!.marker = P.newMarker(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); hits += m.view().events.filter(e => e.e === 'paint').length; }
+  for (let i = 0; i < 80; i++) { m.find(1)!.weapon = P.newWeapon(); go({ 1: { b: K.FIRE, yaw: 0, pitch: -1 } }, 2); hits += m.view().events.filter(e => e.e === 'paint').length; }
   go({}, 20); hits += m.view().events.filter(e => e.e === 'paint').length;
   m.watch();
   const kept = m.view().full!.paint;

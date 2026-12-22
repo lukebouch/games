@@ -226,7 +226,7 @@ test('paint going past their head from behind is felt though it lands far off; p
   assert.equal(felt(6), false);
 });
 
-test('a marker going off out of sight 35 m away is heard, and they look that way rather than go', async () => {
+test('a gun going off out of sight 35 m away is heard, and they look that way rather than go', async () => {
   await learn(yard);
   const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, yard, 1), { m } = t, me = m.find(1)!, r = t.robots()[0], crew = crewOf(m);
   const R = crew.robot(r) as unknown as { intel: { x: number; z: number }[]; rumour: unknown; hand: { yaw: number } };
@@ -368,7 +368,7 @@ test('on every map some lives are played with the Sniper, fought from further of
     const { m } = setup(1, { map, mode: (map + seed) % 2 ? G.FREE_FOR_ALL : G.TEAM_BATTLE, fill: 3, minutes: 3 }, w, seed), crew = crewOf(m), steps = crew.steps.bind(crew), chose = new Map<number, string>();
     crew.steps = p => {
       // The gun they chose a tick ago took.
-      if (chose.get(p.id)?.startsWith(`${p.life} `)) assert.equal(chose.get(p.id), `${p.life} ${p.marker.gun}`);
+      if (chose.get(p.id)?.startsWith(`${p.life} `)) assert.equal(chose.get(p.id), `${p.life} ${p.weapon.gun}`);
       const s = steps(p), k = s[0].k, r = crew.robot(p), o = r.foe ? m.find(r.foe) : undefined, g = r.gun;
       chose.set(p.id, `${p.life} ${g}`);
       if (m.phase.is('play') && p.alive) {
@@ -379,7 +379,7 @@ test('on every map some lives are played with the Sniper, fought from further of
       }
       return s;
     };
-    while (m.phase.is('play')) { m.tick(); for (const e of m.view().events) if (e.e === 'out' && e.by < 0) splats[m.find(e.by)!.marker.gun]++; }
+    while (m.phase.is('play')) { m.tick(); for (const e of m.view().events) if (e.e === 'out' && e.by < 0) splats[m.find(e.by)!.weapon.gun]++; }
   }
   assert.ok(lives[G.SNIPER].size >= 8 && lives[G.SNIPER].size < lives[G.RIFLE].size, `lives ${lives.map(l => l.size)}`);
   assert.ok(far[G.SNIPER] / ticks[G.SNIPER] > far[G.RIFLE] / ticks[G.RIFLE] * 1.1, `fought from ${far[0] / ticks[0]} with the Rifle, ${far[1] / ticks[1]} with the Sniper`);
@@ -424,7 +424,7 @@ test('a robot with a grenade that loses someone too far off to throw at goes aft
   let thrown = 0;
   for (let seed = 1; seed <= 6; seed++) {
     const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, skill: 2 }, walled, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
-    r.grenades = 1; r.marker.gun = G.RIFLE; Object.assign(bot.temper, { grenades: 1, bold: 1, patient: 0 });
+    r.grenades = 1; r.weapon.gun = G.RIFLE; Object.assign(bot.temper, { grenades: 1, bold: 1, patient: 0 });
     (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
     const at = (z: number) => { me.shield = 100; Object.assign(me.body, { x: 16, y: 0, z, vx: 0, vz: 0 }); };
     // Seen in the open 30 m off, then behind the wall.
@@ -499,7 +499,7 @@ test('a match with robots goes exactly the same way again from the same seed', a
     const { m, go } = setup(1, { mode: G.TEAM_BATTLE, fill: 3 }, w, 9);
     for (const p of m.players) if (p.bot) p.grenades = 1;
     go(G.ticks(60));
-    return m.players.map(p => [p.body.x, p.body.y, p.body.z, p.splats, p.outs, p.grenades, p.marker.gun, p.bot ? crewOf(m).robot(p).plan?.kind : '']);
+    return m.players.map(p => [p.body.x, p.body.y, p.body.z, p.splats, p.outs, p.grenades, p.weapon.gun, p.bot ? crewOf(m).robot(p).plan?.kind : '']);
   };
   assert.deepEqual(run(), run());
 });
@@ -569,7 +569,7 @@ test('a robot shoots past a teammate between it and someone, as paint goes throu
   await learn(walled);
   const t = setup(1, { mode: G.TEAM_BATTLE, fill: 2, skill: 2 }, walled, 2), { m } = t, me = m.find(1)!, crew = crewOf(m), steps = crew.steps.bind(crew);
   const [front, rear] = t.robots().filter(p => p.team !== me.team), R = crew.robot(rear);
-  for (const p of [front, rear]) { (crew.robot(p).skill as { notice: number }).notice = 0.01; (crew.robot(p) as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2; p.marker.gun = G.RIFLE; }
+  for (const p of [front, rear]) { (crew.robot(p).skill as { notice: number }).notice = 0.01; (crew.robot(p) as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2; p.weapon.gun = G.RIFLE; }
   let fired = 0;
   crew.steps = p => { const s = steps(p); if (p === rear && s[0].k.b & K.FIRE) fired++; return s; };
   for (let i = 0; i < G.ticks(3) && !fired; i++) {
@@ -587,11 +587,11 @@ test('a Sniper going off is seen from further than they can see someone standing
   await learn(walled);
   const spotted = (firing: boolean) => {
     const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, skill: 2 }, walled, 3), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
-    Object.assign(bot.skill, { notice: 0.01, far: 40 }); r.marker.gun = G.RIFLE; me.marker.gun = G.SNIPER;
+    Object.assign(bot.skill, { notice: 0.01, far: 40 }); r.weapon.gun = G.RIFLE; me.weapon.gun = G.SNIPER;
     for (let i = 0; i < 120 && !bot.foe; i++) {
       Object.assign(r.body, { x: -28, y: 0, z: -20, vx: 0, vz: 0 }); Object.assign(me.body, { x: 28, y: 0, z: 20, vx: 0, vz: 0 }); me.shield = 100;
       (bot as unknown as { hand: { yaw: number } }).hand.yaw = Math.atan2(-56, -40);
-      me.marker.cool = firing ? 30 : 0; t.go(1);
+      me.weapon.cool = firing ? 30 : 0; t.go(1);
     }
     return bot.foe === me.id;
   };
@@ -700,7 +700,7 @@ test('a robot that sees a sentry of the other side breaks it from where it canâ€
     const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1 }, open, seed), { m } = t, me = m.find(1)!, r = t.robots()[0], bot = crewOf(m).robot(r);
     // Facing east, so a robot to the west is behind it.
     m.sentries.push({ id: 900, by: me.id, x: 0, y: 0, z: 0, yaw: -Math.PI / 2, aim: -Math.PI / 2, pitch: 0, cool: 0, hp: G.SENTRY_HP });
-    benched(m); Object.assign(r.body, { x: -22, y: 0, z: 0, vx: 0, vz: 0 }); r.shield = 0; r.marker.gun = G.RIFLE;
+    benched(m); Object.assign(r.body, { x: -22, y: 0, z: 0, vx: 0, vz: 0 }); r.shield = 0; r.weapon.gun = G.RIFLE;
     (bot as unknown as { hand: { yaw: number } }).hand.yaw = -Math.PI / 2;
     let by = 0;
     for (let i = 0; i < G.ticks(30) && !by; i++) { benched(m); t.go(1); for (const e of m.view().events) if (e.e === 'wreck') by = e.by; }
@@ -716,7 +716,7 @@ test('a robot with the elytra flies somewhere far, firing straight down to climb
   let flew = 0;
   for (let seed = 1; seed <= 4; seed++) {
     const t = setup(1, { mode: G.FREE_FOR_ALL, fill: 1, elytra: 1 }, wide, seed), { m } = t, r = t.robots()[0];
-    r.marker.gun = G.RIFLE;
+    r.weapon.gun = G.RIFLE;
     let high = 0, shots = 0, landed = false;
     for (let i = 0; i < G.ticks(40) && !landed; i++) {
       benched(m); r.shield = 0; t.go(1);

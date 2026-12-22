@@ -23,8 +23,8 @@ function setup(change: Partial<G.Settings> = {}, n = 2) {
   let seq = 0;
   const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) { seq++; for (const p of m.players) if (p.id > 0) m.input(p.id, { a: 'run', k: [K.pack(seq, K.tidy({ ...K.IDLE, yaw: p.yaw, ...ks[p.id] }))] }); t.tick(); } };
   const put = (id: number, x: number, z: number) => { const p = m.find(id)!; p.body = P.newBody(x, 0, z); p.body.ground = true; p.trail = []; p.shield = 0; p.alive = true; p.back = 0; return p; };
-  /** `a` splats `b`, with a full marker. */
-  const splat = (a: number, b: number) => { const p = put(a, 10, 0); p.marker.ammo = p.marker.hopper; p.marker.reload = p.marker.cool = 0; put(b, 13, 0); go({ [a]: { b: K.FIRE, yaw: E } }); go({}, 12); };
+  /** `a` splats `b`, with a full gun. */
+  const splat = (a: number, b: number) => { const p = put(a, 10, 0); p.weapon.ammo = p.weapon.hopper; p.weapon.reload = p.weapon.cool = 0; put(b, 13, 0); go({ [a]: { b: K.FIRE, yaw: E } }); go({}, 12); };
   return { m, go, put, splat, t };
 }
 
@@ -82,7 +82,7 @@ test('a sentry’s splats score but earn nothing, for its owner or as an assist'
   // A near miss of a sentry's, and then someone else splats them.
   put(2, 13, 0); sentry(10, 1, 2);
   assert.ok(m.find(2)!.alive);
-  const q = put(3, 10, 0); q.marker = P.newMarker(); go({ 3: { b: K.FIRE, yaw: E } }); go({}, 12);
+  const q = put(3, 10, 0); q.weapon = P.newWeapon(); go({ 3: { b: K.FIRE, yaw: E } }); go({}, 12);
   assert.ok(!m.find(2)!.alive);
   assert.deepEqual(points(), [0, 0, G.POINTS.splat]);
 });
@@ -150,14 +150,14 @@ test('with the elytra on, anyone flies where they look from a double tap of jump
 
   const ahead = new Predictor(true), own = { ...m.viewFor(1), ack: 0 };
   ahead.snap(m.world, own, true);
-  const ammo = p.marker.ammo, before = p.body.vy;
+  const ammo = p.weapon.ammo, before = p.body.vy;
   for (let i = 0; i <= G.FIRE_TICKS; i++) {
     go({ 1: down });
     ahead.tick(m.world, down, true, 1);
     assert.equal(ahead.me!.vy, p.body.vy);
     if (!i) assert.ok(p.body.vy > before + G.SHOT_KICK / 2);
   }
-  assert.equal(p.marker.ammo, ammo - 2);
+  assert.equal(p.weapon.ammo, ammo - 2);
   ahead.snap(m.world, own, true);
   assert.deepEqual([ahead.me!.y, ahead.me!.vy], [p.body.y, p.body.vy]);
 });
@@ -166,7 +166,7 @@ test('with the elytra on, anyone flies where they look from a double tap of jump
 function flight(gun: G.Gun = G.RIFLE, wings = true) {
   const k = new Kit({ name: 't', w: 1000, d: 1000 });
   k.zone(0, 0, 20, 6, 6);
-  const w = { ...k.done(), ceiling: 1000 }, b = P.newBody(0, 0, 400), mk = P.newMarker(gun);
+  const w = { ...k.done(), ceiling: 1000 }, b = P.newBody(0, 0, 400), mk = P.newWeapon(gun);
   b.y = 200; b.ground = false; b.glide = true;
   return { b, go: (k: Partial<K.Control>, secs: number) => { for (let i = 0; i < secs * 60; i++) P.stepAndTrigger(w, b, mk, { ...K.IDLE, ...k }, wings); } };
 }
@@ -212,7 +212,7 @@ test('a downward shot while flying lifts most with the Sniper', () => {
   const k = { ...K.IDLE, b: K.FIRE | K.JUMP, pitch: -K.MAX_PITCH };
   const rise = (g: G.Gun) => {
     const b: P.Body = { ...P.newBody(0, 5, 0), glide: true };
-    P.stepAndTrigger(m.world, b, P.newMarker(g), k, true);
+    P.stepAndTrigger(m.world, b, P.newWeapon(g), k, true);
     return b.vy;
   };
   const sniper = rise(G.SNIPER);

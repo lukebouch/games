@@ -38,10 +38,10 @@ test('for five seconds a body stays where it is, for everyone to see, and then i
   const s = setup(); s.put(s.p, 0, 10); s.put(s.q, 0, -10); s.p.streak = 2; s.p.grenades = 1;
   s.go({ [s.p.id]: { b: K.CROUCH | K.FIRE, fwd: 1, yaw: E } }, 5);
   s.t.leave(s.p.id); s.go({}, 10);
-  const { ammo } = s.p.marker, at = s.of(s.p.id);
+  const { ammo } = s.p.weapon, at = s.of(s.p.id);
   assert.ok(at.f & K.ALIVE && at.f & K.AWAY && !(at.f & K.CROUCHED));
   s.go({}, G.GRACE - 10);
-  assert.deepEqual([s.of(s.p.id).p, s.p.marker.ammo, s.p.alive], [at.p, ammo, true]);
+  assert.deepEqual([s.of(s.p.id).p, s.p.weapon.ammo, s.p.alive], [at.p, ammo, true]);
   s.m.view(); s.go();
   const v = s.m.view();
   assert.deepEqual([s.p.alive, s.p.outs, s.q.splats, s.m.tally, s.p.streak, s.p.grenades], [false, 0, 0, [0, 0], 0, 1]);

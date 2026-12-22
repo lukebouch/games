@@ -8,9 +8,9 @@ import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, s
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
 export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
-export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number] };
+export type Weapon = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number] };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
-export const newMarker = (gun: G.Gun = G.RIFLE): Marker => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.GUNS[gun].hopper, refill: G.GUNS[gun].reload });
+export const newWeapon = (gun: G.Gun = G.RIFLE): Weapon => ({ gun, ammo: G.GUNS[gun].hopper, cool: 0, reload: 0, loose: G.LOOSE.still, hopper: G.GUNS[gun].hopper, refill: G.GUNS[gun].reload });
 /** Whether something is a gun, rather than thrown or placed. */
 export const isGun = (i: G.Item): i is G.Gun => i < G.GRENADE;
 export const heightOf = (b: { crouch: boolean }) => (b.crouch ? G.LOW : G.TALL);
@@ -201,9 +201,9 @@ export function looseOf(b: Body, gun: G.Gun, zoom: boolean): number {
   return (still ? L.still : moved(L.move)) * (zoom ? G.ZOOM_STEADY : 1);
 }
 /** How far a ball fired now may stray. */
-export const spreadOf = (m: Marker) => m.loose * G.GUNS[m.gun].tight;
-/** Runs the marker for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
-export function trigger(m: Marker, k: K.Control, b: Body): boolean {
+export const spreadOf = (m: Weapon) => m.loose * G.GUNS[m.gun].tight;
+/** Runs the gun for one tick. True if a ball leaves it now, and then `fire` makes the ball. Call after step(). */
+export function trigger(m: Weapon, k: K.Control, b: Body): boolean {
   const to = looseOf(b, m.gun, !!(k.b & K.ZOOM) && !m.reload && isGun(K.itemOf(k)));
   m.loose = m.loose - to < 0.0005 ? to : m.loose + (to - m.loose) * G.STEADY;
   if (m.cool > 0) m.cool--;
@@ -218,9 +218,9 @@ export function trigger(m: Marker, k: K.Control, b: Body): boolean {
 }
 
 /** Whether they are near enough their gun, lying where they put it, to pick it up. */
-export const reaches = (b: Body, m: Marker) => !!m.down && Math.hypot(b.x - m.down[0], b.z - m.down[2]) < G.GUN_REACH && Math.abs(b.y - m.down[1]) < 1.5;
+export const reaches = (b: Body, m: Weapon) => !!m.down && Math.hypot(b.x - m.down[0], b.z - m.down[2]) < G.GUN_REACH && Math.abs(b.y - m.down[1]) < 1.5;
 /** DROP puts their gun down at their feet, or picks it up again if they are by it. Anywhere else it does nothing. Their own base gives them another (see stepAndTrigger). */
-function putDown(w: World, b: Body, m: Marker) {
+function putDown(w: World, b: Body, m: Weapon) {
   if (!m.down) {
     const floor = cast(w, b.x, b.y + 0.5, b.z, 0, -1, 0, 40);
     m.down = [b.x, floor ? floor.y : b.y, b.z];
@@ -229,7 +229,7 @@ function putDown(w: World, b: Body, m: Marker) {
 }
 
 /** Shared by the match, local prediction and replay of unacknowledged inputs. `drops` is whether a gun may be put down, as in Capture the Flag. */
-export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings: boolean, tick?: number, drops = false): boolean {
+export function stepAndTrigger(w: World, b: Body, m: Weapon, k: K.Control, wings: boolean, tick?: number, drops = false): boolean {
   if (drops && k.b & K.DROP) putDown(w, b, m);
   step(w, b, k, m.down ? null : m.gun, wings, tick);
   // Their own base hands them a new gun, full, and the one they put down is gone.
@@ -253,7 +253,7 @@ export function stepAndTrigger(w: World, b: Body, m: Marker, k: K.Control, wings
 /** `t` is ticks left to fly, and `g` how hard it is pulled down. */
 export type Ball = { g: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number };
 /** A ball from a player's eye. Where in its spread it goes depends only on who fired it and on which control, so the browser guesses it exactly. */
-export function fire(b: Body, m: Marker, k: K.Control, id: number, seq: number): Ball {
+export function fire(b: Body, m: Weapon, k: K.Control, id: number, seq: number): Ball {
   return shot(b.x, eyeOf(b), b.z, k.yaw, k.pitch, id, seq, m.gun, spreadOf(m));
 }
 /** A ball from anywhere, spread by `id` and `seq`. */

@@ -8,7 +8,7 @@ const voices = {
 };
 export type Voice = keyof typeof voices;
 
-export function renderMarker(voice: Voice, take: number) {
+export function renderGunshot(voice: Voice, take: number) {
   const m = voices[voice], rifle = voice === 'rifle', pistol = voice === 'pistol';
   let seed = 12347 * m.base + m.seed + take * 961;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;

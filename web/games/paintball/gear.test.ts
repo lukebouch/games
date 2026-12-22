@@ -31,7 +31,7 @@ test('the sniper is faster, flatter and slower to fire, and a gun is for life', 
   const w = yard(), drop = (gun: G.Gun) => { const b = P.shot(0, 1.65, 0, E, 0, 1, 1, gun); let n = 0; while (b.x < 20) { P.stepBall(w, b); n++; } return { n, y: b.y }; };
   const a = drop(G.RIFLE), b = drop(G.SNIPER);
   assert.ok(b.n < a.n / 2 && 1.65 - b.y < (1.65 - a.y) / 4);
-  const m = P.newMarker(G.SNIPER), at: number[] = [];
+  const m = P.newWeapon(G.SNIPER), at: number[] = [];
   for (let i = 0; i < 400 && at.length < 2; i++) if (P.trigger(m, { ...K.IDLE, b: K.FIRE }, { ...P.newBody(0, 0, 0), ground: true })) at.push(i);
   assert.deepEqual([m.gun, at[1] - at[0], m.ammo], [G.SNIPER, G.GUNS[G.SNIPER].fire, 3]);
 });
@@ -89,7 +89,7 @@ test('a sentry needs room, stays until enough paint breaks it, blinking near the
   const s = a.m.sentries[0], pitch = Math.atan2(s.y + 0.6 - G.EYE, 6);
   const fire = (id: number, ticks: number) => {
     const events: K.GameEvent[] = [];
-    for (let i = 0; i < ticks && a.m.sentries.includes(s); i++) { const q = a.m.find(id)!; if (q.marker.ammo < 2) q.marker = P.newMarker(); a.go({ [id]: { b: K.FIRE, yaw: E, pitch } }); events.push(...a.m.view().events); }
+    for (let i = 0; i < ticks && a.m.sentries.includes(s); i++) { const q = a.m.find(id)!; if (q.weapon.ammo < 2) q.weapon = P.newWeapon(); a.go({ [id]: { b: K.FIRE, yaw: E, pitch } }); events.push(...a.m.view().events); }
     return events;
   };
   a.put(2, -20, 20); a.put(1, s.x - 6, s.z);
@@ -148,12 +148,12 @@ const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} 
 
 test('a rocket comes down over a wall on whoever it was aimed at, splats those near it, and spares its owner and those further off', () => {
   const { m, go, put } = setup({ mode: G.FREE_FOR_ALL }, yard(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)), 4);
-  const p = put(1, 0, 0); p.marker = P.newMarker(G.RPG);
+  const p = put(1, 0, 0); p.weapon = P.newWeapon(G.RPG);
   put(2, 20, 0); put(3, 24, 8); put(4, 20, 24);
   go({}, 5);
   const at = P.lob(20, -1.65, 0)!;
   go({ 1: { b: K.FIRE | K.holding(G.RPG), yaw: at.yaw, pitch: at.pitch } });
-  assert.deepEqual([m.balls.length, p.marker.ammo], [1, G.GUNS[G.RPG].hopper - 1]);
+  assert.deepEqual([m.balls.length, p.weapon.ammo], [1, G.GUNS[G.RPG].hopper - 1]);
   for (let i = 0; i < G.GUNS[G.RPG].life && m.balls.length; i++) go();
   assert.deepEqual([m.balls.length, m.find(1)!.alive, m.find(2)!.alive, m.find(3)!.alive, m.find(4)!.alive], [0, true, false, false, true]);
   // About half the paint goes up into the sky; the rest lands.
@@ -163,7 +163,7 @@ test('a rocket comes down over a wall on whoever it was aimed at, splats those n
 
 test('a rocket at its owner\'s feet does them no harm', () => {
   const { m, go, put } = setup({ mode: G.FREE_FOR_ALL }, yard(), 2);
-  const p = put(1, 0, 0); p.marker = P.newMarker(G.RPG); put(2, 0, 20);
+  const p = put(1, 0, 0); p.weapon = P.newWeapon(G.RPG); put(2, 0, 20);
   go({}, 5);
   go({ 1: { b: K.FIRE | K.holding(G.RPG), pitch: K.MAX_PITCH } });
   for (let i = 0; i < G.GUNS[G.RPG].life && m.balls.length; i++) go();

@@ -49,12 +49,12 @@ function shoot(rtt: number, jitter = 0, says = true) {
     if (m.ticks % TURN === 0) q.trail = [];
     q.shield = 0; q.body = { ...P.newBody(FAR, 0, z(m.ticks + 1)), ground: true };
     if (!p.trail.length) { p.body = { ...P.newBody(0, 0, 0), ground: true }; p.shield = 0; }
-    p.marker.ammo = 20;
+    p.weapon.ammo = 20;
   };
   let ready = false;
   for (let n = 0; n < 100 * 60; n++) {
     now += TICK;
-    if (m.phase.is('play') && !ready) { put(p, 0, 0); p.marker = P.newMarker(); ready = true; }
+    if (m.phase.is('play') && !ready) { put(p, 0, 0); p.weapon = P.newWeapon(); ready = true; }
     link.run(TICK, stay);
   }
   return { shots, hits, rewind: p.rewind };

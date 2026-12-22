@@ -15,7 +15,7 @@ import { isRobot } from '../../kit/robots.ts';
 import { Robot, type Role, SOON } from './robot.ts';
 import type { Spot } from './sight.ts';
 
-/** How far a marker is heard, how near paint has to land to be felt, how near their head it has to pass, how far a teammate's shout carries, and how far a teammate's splat is heard about. */
+/** How far a gun is heard, how near paint has to land to be felt, how near their head it has to pass, how far a teammate's shout carries, and how far a teammate's splat is heard about. */
 const EARSHOT = 40, NEAR = 3, PASS = 1.5, SHOUT = 45, WARN = 70;
 /** Captures behind at which a side sends nearly everyone on its raid. */
 const BEHIND = 2;

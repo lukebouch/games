@@ -9,7 +9,7 @@ import { testYard } from './maps/test-yard.ts';
 const w = testYard();
 /** A server that gets controls `lag` ticks late and answers as late, exactly as the match runs them. */
 function play(lag: number, n: number, control: (t: number) => Partial<K.Control>, drop: (seq: number) => boolean = () => false) {
-  const server = { ...P.newBody(0, 0, -24), ...P.newMarker(), ground: true }, ahead = new Predictor(), up: { at: number; k: K.Packed[] }[] = [], down: { at: number; own: K.Own }[] = [];
+  const server = { ...P.newBody(0, 0, -24), ...P.newWeapon(), ground: true }, ahead = new Predictor(), up: { at: number; k: K.Packed[] }[] = [], down: { at: number; own: K.Own }[] = [];
   let ack = 0, worst = 0;
   const mine: P.Ball[] = [], theirs: P.Ball[] = [];
   down.push({ at: 0, own: { ack: 0, me: { ...server }, life: 1 } });
@@ -49,17 +49,17 @@ test('a lost control is corrected smoothly, and settles', () => {
 });
 test('a new life is taken as it is, and being out leaves nothing to draw', () => {
   const p = new Predictor(), at = { x: 0, y: 0, z: 0 };
-  assert.equal(p.snap(w, { ack: 0, me: { ...P.newBody(0, 0, -24), ...P.newMarker() }, life: 1 }, true), true);
+  assert.equal(p.snap(w, { ack: 0, me: { ...P.newBody(0, 0, -24), ...P.newWeapon() }, life: 1 }, true), true);
   p.tick(w, K.tidy({ ...K.IDLE, fwd: 1 }), true, 1);
   p.snap(w, { ack: 1, back: 60, by: 2 }, true);
   assert.equal(p.at(1, at), false);
   assert.equal(p.tick(w, K.tidy({ ...K.IDLE, b: K.FIRE }), true, 1), null);
   assert.equal(p.seq, 2);
-  assert.equal(p.snap(w, { ack: 2, me: { ...P.newBody(10, 0, 10), ...P.newMarker() }, life: 2 }, true), true);
+  assert.equal(p.snap(w, { ack: 2, me: { ...P.newBody(10, 0, 10), ...P.newWeapon() }, life: 2 }, true), true);
   assert.ok(p.at(0.5, at)); assert.deepEqual([at.x, at.z], [10, 10]);
 });
 test('nothing moves in the countdown, but controls still go out', () => {
-  const p = new Predictor(), me = { ...P.newBody(0, 0, -24), ...P.newMarker() };
+  const p = new Predictor(), me = { ...P.newBody(0, 0, -24), ...P.newWeapon() };
   p.snap(w, { ack: 0, me, life: 1 }, false);
   assert.equal(p.tick(w, K.tidy({ ...K.IDLE, fwd: 1, b: K.FIRE }), false, 1), null);
   assert.deepEqual([p.me!.x, p.me!.z], [0, -24]);
@@ -67,13 +67,13 @@ test('nothing moves in the countdown, but controls still go out', () => {
 });
 test('guessing stops while the server is silent', () => {
   const p = new Predictor();
-  p.snap(w, { ack: 0, me: { ...P.newBody(0, 0, -24), ...P.newMarker() }, life: 1 }, true);
+  p.snap(w, { ack: 0, me: { ...P.newBody(0, 0, -24), ...P.newWeapon() }, life: 1 }, true);
   for (let i = 0; i < 200; i++) p.tick(w, K.tidy({ ...K.IDLE, fwd: 0.2, yaw: Math.PI / 2 }), true, 1);
   assert.ok(Math.abs(p.me!.x) < 0.2 * 6 * (AHEAD + 1) / 60);
 });
 
 test('on a new connection it counts afresh, as the server does, and forgets what was never used', () => {
-  const ahead = new Predictor(), me = { ...P.newBody(0, 0, -24), ...P.newMarker(), ground: true };
+  const ahead = new Predictor(), me = { ...P.newBody(0, 0, -24), ...P.newWeapon(), ground: true };
   ahead.snap(w, { ack: 0, me, life: 1 }, true);
   for (let i = 0; i < 60; i++) ahead.tick(w, K.tidy({ ...K.IDLE, fwd: 1 }), true, 7);
   assert.equal(ahead.seq, 60);

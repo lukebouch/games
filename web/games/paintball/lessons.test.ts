@@ -72,7 +72,7 @@ test('the hill is learned by winning it back or reading for a while, not by bein
 });
 
 test('playing teaches: moving, firing, reloading by hand, zooming and climbing', () => {
-  const l = new Lessons([], () => {}), m = { ...P.newBody(0, 0, 0), ...P.newMarker(), ground: true }, k = (o: Partial<K.Control>) => ({ ...K.IDLE, ...o });
+  const l = new Lessons([], () => {}), m = { ...P.newBody(0, 0, 0), ...P.newWeapon(), ground: true }, k = (o: Partial<K.Control>) => ({ ...K.IDLE, ...o });
   for (let i = 0; i < 30; i++) l.watch(k({ fwd: 1 }), m, false, false);
   assert.ok(!l.has('move'), 'pushing at a wall is not moving');
   for (let i = 0; i < 30; i++) l.watch(k({ fwd: 1 }), { ...m, vx: 6 }, false, false);

@@ -15,7 +15,7 @@ const E = -Math.PI / 2;
 const yard = () => { const k = new Kit({ name: 't', w: 64, d: 56 }); k.zone(0, 0, 20, 6, 6); k.base(0, -20, 0, 'e'); k.base(1, 20, 0, 'w'); return k.done(); };
 function setup(change: Partial<G.Settings> = {}, n = 2) {
   const w = yard(), t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings }, w, () => 0.4) }, n, { map: 0, fill: 0, mode: G.TEAM_BATTLE, ...change }), { m } = t, seq = new Map<number, number>();
-  const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) { for (const p of m.players) { const s = (seq.get(p.id) ?? 0) + 1; seq.set(p.id, s); m.input(p.id, { a: 'run', k: [K.pack(s, K.tidy({ ...K.IDLE, yaw: p.yaw, b: K.holding(p.marker.gun), ...ks[p.id] }))] }); } t.tick(); } };
+  const go = (ks: Record<number, Partial<K.Control>> = {}, ticks = 1) => { for (let i = 0; i < ticks; i++) { for (const p of m.players) { const s = (seq.get(p.id) ?? 0) + 1; seq.set(p.id, s); m.input(p.id, { a: 'run', k: [K.pack(s, K.tidy({ ...K.IDLE, yaw: p.yaw, b: K.holding(p.weapon.gun), ...ks[p.id] }))] }); } t.tick(); } };
   const put = (p: (typeof m.players)[number], x: number, z: number) => { p.body = P.newBody(x, 0, z, p.team); p.body.ground = true; p.trail = []; p.shield = 0; return p; };
   return { w, m, go, put, t };
 }
@@ -76,30 +76,30 @@ test('nobody is hurt in a base, with or without teams, and what is left of the s
 
 test('a gun is chosen in the countdown, in the base until leaving it, and while out, and not otherwise', () => {
   const s = setup(), [a, b] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
-  pick(G.SNIPER); assert.deepEqual([a.marker.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
+  pick(G.SNIPER); assert.deepEqual([a.weapon.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
   play(s);
-  pick(G.RIFLE); assert.equal(a.marker.gun, G.RIFLE);
+  pick(G.RIFLE); assert.equal(a.weapon.gun, G.RIFLE);
   s.put(a, 0, 0); s.go(); assert.equal(s.m.viewFor(a.id).pick, undefined);
-  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
+  pick(G.SNIPER, 3); assert.equal(a.weapon.gun, G.RIFLE);
   s.put(b, -3, 0); s.go({}, 2); s.put(b, -3, 0); s.go({ [b.id]: { b: K.FIRE, yaw: E } }); s.go({}, 12);
   assert.ok(!a.alive);
   pick(G.SNIPER); assert.equal(s.m.viewFor(a.id).gun, G.SNIPER);
   for (let i = 0; i < 400 && !a.alive; i++) pick(G.SNIPER);
-  assert.ok(a.alive && (a.marker.gun as number) === G.SNIPER && a.marker.ammo === G.GUNS[G.SNIPER].hopper);
-  pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
-  pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
+  assert.ok(a.alive && (a.weapon.gun as number) === G.SNIPER && a.weapon.ammo === G.GUNS[G.SNIPER].hopper);
+  pick(G.PISTOL); assert.equal(a.weapon.gun, G.PISTOL);
+  pick(G.SNIPER); assert.equal(a.weapon.gun, G.SNIPER);
   // Firing doesn't stop it while they are still in their base.
-  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.RIFLE); assert.equal(a.marker.gun, G.RIFLE);
+  s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); pick(G.RIFLE); assert.equal(a.weapon.gun, G.RIFLE);
 });
 
 test('with teams, coming back into their own base lets them change gun again', () => {
   const s = setup(), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases.find(b => b.side === a.team)!;
   play(s);
-  s.put(a, 0, 0); s.go(); pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
+  s.put(a, 0, 0); s.go(); pick(G.SNIPER, 3); assert.equal(a.weapon.gun, G.RIFLE);
   s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go(); assert.equal(s.m.viewFor(a.id).pick, 1);
-  pick(G.SNIPER); assert.equal(a.marker.gun, G.SNIPER);
+  pick(G.SNIPER); assert.equal(a.weapon.gun, G.SNIPER);
   s.put(a, 0, 0); s.go(); assert.equal(s.m.viewFor(a.id).pick, undefined);
-  pick(G.PISTOL, 3); assert.equal(a.marker.gun, G.SNIPER);
+  pick(G.PISTOL, 3); assert.equal(a.weapon.gun, G.SNIPER);
 });
 
 test('in Elimination, which has no bases, a gun can be changed for the first seconds of play, until they fire', () => {
@@ -107,22 +107,22 @@ test('in Elimination, which has no bases, a gun can be changed for the first sec
     const s = setup({ mode }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
     // Out in the open, with no shield.
     play(s); s.put(a, 0, 0); s.go();
-    pick(G.SNIPER); assert.deepEqual([a.marker.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
+    pick(G.SNIPER); assert.deepEqual([a.weapon.gun, s.m.viewFor(a.id).pick], [G.SNIPER, 1]);
     s.go({ [a.id]: { b: K.FIRE | K.holding(G.SNIPER) } }); assert.equal(s.m.viewFor(a.id).pick, undefined);
-    pick(G.RIFLE, 3); assert.equal(a.marker.gun, G.SNIPER);
+    pick(G.RIFLE, 3); assert.equal(a.weapon.gun, G.SNIPER);
   }
   const s = setup({ mode: G.ELIMINATION }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n);
   play(s); s.put(a, 0, 0);
-  s.go({}, G.ticks(G.OPENING_CHOICE) - 3); pick(G.PISTOL); assert.equal(a.marker.gun, G.PISTOL);
+  s.go({}, G.ticks(G.OPENING_CHOICE) - 3); pick(G.PISTOL); assert.equal(a.weapon.gun, G.PISTOL);
   s.go({}, 3); assert.equal(s.m.viewFor(a.id).pick, undefined);
-  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.PISTOL);
+  pick(G.SNIPER, 3); assert.equal(a.weapon.gun, G.PISTOL);
 });
 
 test('without teams, a base gives no second choice', () => {
   const s = setup({ mode: G.FREE_FOR_ALL }), [a] = s.m.players, pick = (g: G.Gun, n = 1) => s.go({ [a.id]: { b: K.holding(g) } }, n), q = s.w.bases[0];
   play(s);
   s.put(a, 0, 0); s.go(); s.put(a, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2); s.go();
-  pick(G.SNIPER, 3); assert.equal(a.marker.gun, G.RIFLE);
+  pick(G.SNIPER, 3); assert.equal(a.weapon.gun, G.RIFLE);
 });
 
 test('anyone let into a base may stay as long as they like, and is as safe at the end as at the start', () => {

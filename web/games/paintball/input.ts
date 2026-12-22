@@ -32,7 +32,7 @@ export class Input {
   menu = false;
   /** The mouse steers the view without being captured, where browsers won't capture it. */
   loose = false;
-  /** How far the view turned since last asked, for the marker to lag behind. */
+  /** How far the view turned since last asked, for the gun to lag behind. */
   turned = { x: 0, y: 0 };
   /** Slows a controller's aim when someone is under it. */
   drag = 1;

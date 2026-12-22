@@ -421,7 +421,7 @@ piece('Buildings', 'ground', 'Frontier office', { look: choice('bank', 'bank', '
     k.deco(0.5, 0.03, 0.36, WHITE, -4.6, 1.15, 1.35, { ry: 0.2 }); k.deco(0.16, 0.18, 0.16, '#3fa7a0', -3, 1.15, 1.5); k.deco(0.44, 0.04, 0.44, DARK, -3.7, 1.15, 1.4); k.deco(0.24, 0.16, 0.24, DARK, -3.7, 1.19, 1.4);
     for (const x of [-5.1, -4.4]) put(k, x, 1.3, -4.6, 0, () => poster(k));
     put(k, -1.7, 1.3, 5, 0, () => poster(k));
-    // The rack of paint markers, hoppers and all.
+    // The rack of paint guns, hoppers and all.
     for (const y of [0.9, 1.6]) k.deco(1.5, 0.08, 0.14, DARK, -3.2, y, -4.53);
     for (let i = 0; i < 3; i++) { const x = -3.7 + i * 0.5; k.deco(0.07, 1.1, 0.07, C.ink, x, 0.75, -4.48); k.deco(0.1, 0.3, 0.16, C.ink, x, 0.75, -4.44); k.deco(0.18, 0.18, 0.18, CANDY[i], x, 1.4, -4.4); }
     k.deco(0.16, 0.16, 0.03, BRASS, 3.05, 1.4, 0.305, { rz: 0.785 });

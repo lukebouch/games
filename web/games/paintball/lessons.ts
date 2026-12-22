@@ -51,7 +51,7 @@ export class Lessons {
     this.save([...this.done]);
   }
   /** Looks at one tick of play, after it: what was held, how it left them, whether a ball left their gun, and whether they were already reloading. */
-  watch(k: K.Control, m: P.Body & P.Marker, fired: boolean, loading: boolean) {
+  watch(k: K.Control, m: P.Body & P.Weapon, fired: boolean, loading: boolean) {
     if ((k.side || k.fwd) && !m.ride && Math.hypot(m.vx, m.vz) > 1 && ++this.moved >= MOVED) this.did('move');
     if (fired) this.did('fire');
     // An empty hopper refills by itself, which teaches nothing.

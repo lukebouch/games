@@ -197,7 +197,7 @@ vBounce = bounce.rgb;
 reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight.rgb * 2.0 * mix(1.0, lamps, step(0.02, vLight.a));
 reflectedLight.directDiffuse *= 0.8 + 0.2 * min(1.0, vLight.a * 1.15);
 if (day && shadowMode > .5) {
-  // The separate camera for the marker stays at the origin.
+  // The separate camera for the gun stays at the origin.
   vec3 world = fieldEye - vViewPosition * mat3(viewMatrix);
   reflectedLight.directDiffuse *= cloudLight(world, sun);
 }

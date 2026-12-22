@@ -41,7 +41,7 @@ export class Bot {
     const foe = m.players.find(p => p.id === this.foe && p.alive);
     if (foe) {
       // Leads them, and allows for the drop and for being tested against where they were.
-      const gun = G.GUNS[me.marker.gun], dx0 = foe.body.x - b.x, dz0 = foe.body.z - b.z, t = Math.hypot(dx0, dz0) / gun.speed, lead = t - G.BEHIND;
+      const gun = G.GUNS[me.weapon.gun], dx0 = foe.body.x - b.x, dz0 = foe.body.z - b.z, t = Math.hypot(dx0, dz0) / gun.speed, lead = t - G.BEHIND;
       const dx = dx0 + foe.body.vx * lead, dz = dz0 + foe.body.vz * lead, dy = foe.body.y + 1 - eyeOf(b) + gun.gravity * t * t / 2;
       const ready = ++this.aware > 12;
       return K.tidy({ b: ready ? K.FIRE : 0, side: this.strafe, fwd: 0, yaw: Math.atan2(-dx, -dz) + this.wild, pitch: Math.atan2(dy, Math.hypot(dx, dz)) + this.tall });
@@ -55,6 +55,6 @@ export class Bot {
       if (!this.walker.goTo(b, at)) this.walker.go(b, 0, 0, 0);
     }
     const k = this.walker.control(b);
-    return this.rnd() < 0.01 && me.marker.ammo < 8 ? { ...k, b: k.b | K.RELOAD } : k;
+    return this.rnd() < 0.01 && me.weapon.ammo < 8 ? { ...k, b: k.b | K.RELOAD } : k;
   }
 }

@@ -1,5 +1,5 @@
 // The cars as they stand on the field: each is drawn once into boxes of its own and carried along whole, with the light it goes through on it, and its lamps shining out of it.
-import { AdditiveBlending, ConeGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Matrix4 } from 'three';
+import { AdditiveBlending, ConeGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Matrix4 } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { lit } from '../../paintball/shading.ts';
 import type { Stage } from '../parts.ts';
@@ -12,6 +12,13 @@ const MOST = 620, OFTEN = 0.2, SELDOM = 1.5, NEAR = 70;
 const INSIDE: Record<string, readonly [from: number, to: number]> = { engine: [1.25, 3.3], tender: [9, 9], coach: [-3.3, 3.3], wagon: [9, 9], freight: [-3.22, 3.22], caboose: [-2.9, 1.9] };
 /** What its lamps give whatever is in there with them, and how much of the sky comes in at the windows. */
 const LAMPLIT = [0.2, 0.15, 0.08] as const, SHADE = 0.6;
+/** Light in the air has no edge to it: it fades to nothing where the cone is looked at along its side. */
+function soft(m: MeshBasicMaterial) {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSide, vTo;').replace('#include <project_vertex>', '#include <project_vertex>\nvSide = normalMatrix * normal; vTo = mvPosition.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSide, vTo;').replace('#include <color_fragment>', '#include <color_fragment>\nfloat edge = abs(dot(normalize(vSide), normalize(vTo))); diffuseColor.rgb *= edge * edge;');
+  };
+}
 
 export class Cars {
   readonly boxes: readonly Boxes[] = CARS.map(() => new Boxes(MOST, lit(new MeshLambertMaterial())));
@@ -25,9 +32,9 @@ export class Cars {
     this.field = field;
     for (const { mesh } of this.boxes) { mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; }
     // Bright at the lamp and nothing at the far end.
-    const cone = new ConeGeometry(4.4, 30, 14, 1, true); cone.translate(0, -15, 0); cone.rotateX(Math.PI / 2); const p = cone.getAttribute('position'), c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const k = Math.max(0, 1 + p.getZ(i) / 30) ** 2; c[i * 3] = 0.34 * k; c[i * 3 + 1] = 0.3 * k; c[i * 3 + 2] = 0.19 * k; }
-    cone.setAttribute('color', new Float32BufferAttribute(c, 3)); this.beam = new Mesh(cone, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false })); this.beam.matrixAutoUpdate = false; this.beam.renderOrder = 2;
+    const cone = new ConeGeometry(4.4, 30, 24, 4, true); cone.translate(0, -15, 0); cone.rotateX(Math.PI / 2); const p = cone.getAttribute('position'), c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const k = Math.max(0, 1 + p.getZ(i) / 30) ** 2; c[i * 3] = 0.3 * k; c[i * 3 + 1] = 0.265 * k; c[i * 3 + 2] = 0.17 * k; }
+    cone.setAttribute('color', new Float32BufferAttribute(c, 3)); this.beam = new Mesh(cone, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide })); soft(this.beam.material); this.beam.matrixAutoUpdate = false; this.beam.renderOrder = 2;
     field.stage.add(...this.boxes.map(b => b.mesh), this.beam);
   }
   /** Draws them as they are today. */

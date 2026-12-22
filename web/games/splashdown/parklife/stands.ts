@@ -43,7 +43,7 @@ export const VIEWERS: readonly Row[] = [
   [-106, 51.5, -84, 3.927], // Mirror Lake
   [72, 13, 64, 1.178], // Sunken City
   [154, 7.5, 144, 1.178], // Boardwalk Park
-  [122, 16, -130, 2.749], // Fern Gorge
+  [122, 16, -130, 3.142], // Fern Gorge
   [224, 5.37, -66, 1.963], // Sunken City
   [78, 9, 186, 5.105], // Boardwalk Park
   [-58, 18.5, 102, 2.749], // Red Canyon
@@ -97,9 +97,9 @@ export const KITES: readonly Row[] = [
   [-124, 42, -99, -2.24], // Granite Valley
   [256, 1, 98, -1.48], // Boardwalk Park
   [170, 7.5, 144, -2.69], // Boardwalk Park
+  [74, 10.5, 95, -1.21], // Red Canyon
   [20, 18, 171, 2.37], // Dry Gulch
   [-301, 0.5, 171, -0.53], // Kelp Forest
   [159, 1, 244, 2.41], // Boardwalk Park
-  [80, 13, 67, -2.83], // Sunken City
-  [133, 14, -143, -2.17], // Maple Mill
+  [282, 16, -33, 2.84], // Lighthouse Point
 ];

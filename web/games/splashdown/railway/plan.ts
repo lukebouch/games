@@ -32,7 +32,7 @@ export class Plan {
   }
   /** Works out as many runs as it takes to know where it is then. */
   private upTo(tick: number) {
-    while (!this.done && (this.runs.at(-1)?.till ?? 0) + STOP <= tick + 1) {
+    while (!this.done && (this.runs.at(-1)?.till ?? this.since) + STOP <= tick + 1) {
       const was = this.runs.at(-1), i = was ? was.leg.to : this.begins, d = was?.leg.d ?? 1, at = was ? was.till + STOP : this.since + STOP;
       // On round if it can, or back the way it came. Once it can do neither it stays where it is for good, and its fire goes out.
       const leg = [legFrom(i, d), legFrom(i, d > 0 ? -1 : 1)].find(q => this.clear(q, at));

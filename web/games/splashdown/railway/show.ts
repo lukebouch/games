@@ -12,6 +12,7 @@ import { KINDS } from '../gear.ts';
 import { glimpse } from '../guide/glimpse.ts';
 import { today as dayOf } from '../skies/today.ts';
 import type { Show, Spot } from '../parts.ts';
+import { want } from '../sound/moments.ts';
 import { dark as darkness } from '../sound/wilds.ts';
 import type { View } from '../protocol.ts';
 import { roar, moo } from '../wildlife/sounds.ts';
@@ -235,6 +236,7 @@ export const showRailway: Show = stage => {
       if (time - looked > 1) { looked = time; const day = dayOf(v); if (day) { dark = darkness(day); wind = day.wind; } }
       for (let i = later.length - 1; i >= 0; i--) if (later[i].at <= time) later.splice(i, 1)[0].f();
       runs(dt); smoke.tick(dt, wind); crossings(dt);
+      if (mine.t >= 0 && Math.abs(now.v) > 1) want('train', Math.abs(now.v) / TOP);
       if (v.phase === 'play' && now.v) ran = true; if (!closed && ran && v.phase === 'play' && now.leaves === Infinity && !now.v) { closed = true; news('The railway has shut for the day. The ring got to the line first.'); }
       if (time - asked > 0.5) {
         asked = time; let at = -1; if (m?.ground && mine.t < 0) STATIONS.forEach((s, i) => { const e = beside(m.x, m.z); if (e && Math.abs(e.y + DECK - m.y) < 0.3 && Math.abs(((s.at - e.s + LENGTH * 1.5) % LENGTH) - LENGTH / 2) < 10 && e.off * s.side < 0) at = i; }); if (at < 0) STATIONS.forEach((s, i) => { if (!m?.ground || mine.t >= 0) return; const o = on(s.at, newOn()); if (Math.hypot(o.x - m.x, o.z - m.z) < 11 && Math.abs(o.y + DECK - m.y) < 0.3) at = i; });

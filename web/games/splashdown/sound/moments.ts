@@ -12,6 +12,20 @@ const CALL = '0:1 4:1 9:2';
 
 const pieces = <M extends string>(all: Record<M, Piece>) => all;
 export const PIECES = pieces({
+  /** On the train: brushes that go at the wheels' own pace, a banjo that won't sit still, and a mouth organ that has heard the whistle. */
+  train: {
+    name: 'On the train', chords: [0, 3, 0, [1, 4]],
+    play(p, bar, level) {
+      const roll = p.pick([[0, 2, 4, 1, 3, 5, 2, 4], [0, 3, 1, 4, 2, 5, 3, 4]], 1), loud = 0.5 + 0.5 * level, half = bar % 16 < 8;
+      p.beat('brush', 'X.xxX.xxX.xxX.xx', 4, 0.075 * loud, 0.1); p.beat('brush2', '....X.......X...', 4, 0.07 * loud, -0.1); if (level > 0.5) p.beat('cajon', 'x.......x..x....', 4, 0.11);
+      for (let k = 0; k < 16; k++) if (k % 8 !== 7) p.put('banjo', p.tone(roll[k % 8], 55, k / 4), k / 4, 0.4, (k % 4 ? 0.09 : 0.14) * loud, 0.35);
+      p.put('bass', p.low(33), 0, 0.9, 0.34); p.put('bass', p.low(33, 2, true), 2, 0.9, 0.3); for (const at of [1, 3]) p.strum('steel', 55, at, 0.2, 0.11, -0.35, 3, 0.01);
+      p.hold('strings', 57, 0.07);
+      if (bar >= 2) p.sing(half ? 'harmonica' : 'fiddle', ['0:1 4:1 9:1.5 8:.5', '7:1.5 5:.5 3:2', '4:1 2:.5 0:.5 2:1 4:1', p.round % 2 ? '3:1 5:1 4:2' : '5:1 3:1 1:2'][p.bar], 1, half ? 0.38 : 0.42, half ? 0.15 : -0.15);
+      // Two of its notes at once, long and then short, as the engine's are.
+      if (bar % 8 === 1) for (const d of [4, 7]) { p.put('harmonica', p.deg(d, 0), 1, 1.3, 0.16, 0.4); p.put('harmonica', p.deg(d, 0), 2.6, 0.9, 0.13, 0.4); }
+    },
+  },
   /** Something odd is afoot: this match's surprise. Tiptoes, and the tune played with a straight face. */
   surprise: {
     name: 'A surprise', chords: [0, 1, [0, 3], 4],

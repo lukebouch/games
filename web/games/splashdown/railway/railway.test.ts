@@ -5,6 +5,9 @@ import * as P from '../../paintball/physics.ts';
 import { overlaps } from '../../paintball/world.ts';
 import type { Ring } from '../../paintball/ring.ts';
 import { island } from '../island.ts';
+import { CLEARINGS, LOOT } from '../places.ts';
+import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from '../parklife/stands.ts';
+import { GROUNDS } from '../visitors/grounds.ts';
 import type { Jumper } from '../jumper.ts';
 import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, into, outOf, trainAt } from './cars.ts';
 import { CROSSES, LENGTH, STANDS, between, beside as by, inTheWay, inTunnel, legFrom, limit, nearest, newOn, on, wrap } from './line.ts';
@@ -39,6 +42,12 @@ test('nothing on the island stands where the train goes', () => {
     const [x, y, z] = beside(s, off); if (overlaps(world, x - 0.12, y + low, z - 0.12, x + 0.12, y + high, z + 0.12)) hit.add(`${Math.round(s)}: ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}, ${off} off`);
   }
   assert.deepEqual([...hit], []);
+});
+
+test('nothing that the island deals out lies or stands where the train goes', () => {
+  for (const [what, all] of Object.entries({ LOOT, CLEARINGS, RODS, VIEWERS, FIRES, SPRINGS, STALLS, KITES })) for (const [x, y, z] of all) assert.ok(!inTheWay(x, y, z, 0.3), `${what} at ${x}, ${z}`);
+  for (const m of world.marks ?? []) assert.ok(m.kind === 'railway' || !inTheWay(m.x, m.y, m.z, 0.5), `a ${m.kind} at ${m.x}, ${m.z}`);
+  for (const g of GROUNDS) for (let a = -11; a <= 11; a++) for (let b = -11; b <= 11; b++) assert.ok(!inTheWay(g.x + a, g.y, g.z + b), `the show ground at ${g.x}, ${g.z}`);
 });
 
 test('there is floor all along the line, and somewhere to stand aside on every bridge and in every tunnel', () => {

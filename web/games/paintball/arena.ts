@@ -525,7 +525,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet || !live) return;
-    if (surface !== undefined) spray.splash(at[0], surface, at[2], 0.38);
+    if (surface !== undefined && !spray.deep(at[1], surface)) spray.splash(at[0], surface, at[2], 0.38);
     else { sound(S.splat, ...at, 0.8); spray.burst(at, n, c, 12); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {

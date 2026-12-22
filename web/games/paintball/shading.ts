@@ -305,7 +305,7 @@ vec3 inWind(vec3 p, float stiff) {
   return p;
 }`;
 /** Ultra-lean material for static day geometry: pre-baked vertex lighting (`ind`/`dir`), zero per-vertex lighting math, adaptive shadow taps. */
-export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms }) {
+export function dayStaticMat(opts: { traced?: boolean; bounce: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms; sea?: boolean }) {
   const defines: Record<string, string> = {};
   if (opts.traced) defines.TRACED = '';
   if (opts.bounce) defines.BOUNCE = BOUNCE.toFixed(3);
@@ -528,7 +528,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
-  if (sea.on) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
+  if (opts.sea) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
   mat.userData.ultra = { kind: 'day', opts };
   return mat;
 }
@@ -554,7 +554,7 @@ vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
 }`;
 
 /** Low-tier static daylight. No shadow maps or wind, per-vertex fog. */
-export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky: Color }) {
+export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky: Color; sea?: boolean }) {
   const defines: Record<string, string> = {};
   if (opts.hasDir) defines.HAS_DIR = '';
   if (opts.ground) defines.GROUND_TEX = '';
@@ -569,7 +569,7 @@ export function dayLowMat(opts: { hasDir?: boolean; ground?: GroundUniforms; sky
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
   const hdr = DAY_HDR.toFixed(1);
-  if (sea.on) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
+  if (opts.sea) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
   return new ShaderMaterial({
     lights: !!opts.ground, fog: true, defines, uniforms,
     vertexShader: `#include <common>
@@ -674,7 +674,7 @@ void main() {
   });
 }
 /** Lean static night material: identity transform, active-spotlight early-out in vertex and fragment, adaptive shadow taps, fast thermal path. */
-export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms }) {
+export function nightStaticMat(opts: { highLights?: boolean; shadows: boolean; field?: boolean; ground?: GroundUniforms; sea?: boolean }) {
   const defines: Record<string, string> = {};
   if (opts.highLights) defines.HIGH_LIGHTS = '';
   if (opts.ground) defines.GROUND_TEX = '';
@@ -925,12 +925,12 @@ void main() {
   }
 }`,
   });
-  if (sea.on) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
+  if (opts.sea) { mat.defines.SEA = ''; Object.assign(mat.uniforms, sea.uniforms); }
   mat.userData.ultra = { kind: 'night', opts };
   return mat;
 }
 /** Lean Low-tier night material: zero shadow maps or shadow varyings, only player's own torch + baked lamplight + moon + night vision. */
-export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniforms }) {
+export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniforms; sea?: boolean }) {
   const defines: Record<string, string> = {};
   if (opts.highLights) defines.HIGH_LIGHTS = '';
   if (opts.ground) defines.GROUND_TEX = '';
@@ -943,7 +943,7 @@ export function nightLowMat(opts: { highLights?: boolean; ground?: GroundUniform
     uniforms.groundMap = opts.ground.map; uniforms.groundLight = opts.ground.lightMap;
     uniforms.groundHalf = opts.ground.halfSize; uniforms.groundSize = opts.ground.size;
   }
-  if (sea.on) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
+  if (opts.sea) { defines.SEA = ''; Object.assign(uniforms, sea.uniforms); }
   return new ShaderMaterial({
     lights: true, fog: true, defines, uniforms,
     vertexShader: `#include <common>
@@ -1161,13 +1161,13 @@ diffuseColor.a = solid;
 }
 
 /** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
-export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false) {
+export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false, wet = false) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
-    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(sea.on ? { SEA: 1 } : {}) },
+    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(wet ? { SEA: 1 } : {}) },
     uniforms: {
-      ...(sea.on ? sea.uniforms : {}),
+      ...(wet ? sea.uniforms : {}),
       aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
       sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
@@ -1193,13 +1193,6 @@ void main() {
   #ifdef SEA
     if (seaBelow()) {
       gl_FragColor = vec4(seaThrough(vec3(0.), dir, 1e4), 1.);
-      #include <colorspace_fragment>
-      return;
-    }
-    // Through the surface near the fence and out over the bed as far as there is any.
-    vec2 seaAt = seaEye.xz - dir.xz * ((seaEye.y - seaLevel) / min(dir.y, -1e-5));
-    if (dir.y < 0. && seaEye.y > seaLevel && all(lessThan(abs(seaAt), seaMap.xy + 1.))) {
-      gl_FragColor = vec4(seaBody, 1.);
       #include <colorspace_fragment>
       return;
     }

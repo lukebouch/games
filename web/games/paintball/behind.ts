@@ -4,15 +4,16 @@ import { TICK } from '../../shared/protocol.ts';
 import { BEHIND, FACING, FIRST, INSIDE, VIEWS, place as put, roomFor as room, type Solid, type Spot } from '../../kit/three/camera.ts';
 import { cast, overlaps, type World } from './world.ts';
 
-export { BEHIND, FACING, FIRST, INSIDE, VIEWS };
+export { BEHIND, FACING, FIRST, INSIDE, VIEWS, type Solid };
 const solids = new WeakMap<World, Solid>();
-function solid(w: World): Solid {
+function solid(w: World | Solid): Solid {
+  if ('cast' in w) return w;
   let s = solids.get(w);
   if (!s) solids.set(w, s = { cast: (...a) => cast(w, ...a), overlaps: (...a) => overlaps(w, ...a) });
   return s;
 }
-export const roomFor = (w: World, eye: Spot, view: number, most?: number) => room(solid(w), eye, view, most);
-export const place = (w: World, eye: Spot, view: number, back: number, out: Spot) => put(solid(w), eye, view, back, out);
+export const roomFor = (w: World | Solid, eye: Spot, view: number, most?: number) => room(solid(w), eye, view, most);
+export const place = (w: World | Solid, eye: Spot, view: number, back: number, out: Spot) => put(solid(w), eye, view, back, out);
 /** What is straight ahead of an eye: the first wall or player, or somewhere far off. */
 export function aimedAt(w: World, eye: Spot, targets: Iterable<P.Target>, far = 80) {
   const c = Math.cos(eye.pitch) * far / TICK;

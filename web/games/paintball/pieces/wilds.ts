@@ -85,7 +85,7 @@ piece('Nature and rock', 'ground', 'Bracken', { k: num(1, 0.6, 1.6), seed: num(1
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + hash(i, seed, 95), l = n * (1.25 + 0.4 * hash(i, seed, 96)), c = pick(['#4f9a47', '#62ad52', '#458c43'], hash(i, seed, 97)), x = Math.cos(a), z = Math.sin(a); k.veil(l, 0.07, 0.5 * n, c, x * l * 0.36, g + 0.75 * n, z * l * 0.36, { ry: -a, rz: 0.85, breeze: 0.3 }); k.veil(l * 0.75, 0.06, 0.42 * n, c, x * l * 0.98, g + 1.12 * n, z * l * 0.98, { ry: -a, rz: -0.35, breeze: 0.5 }); }
 });
 /** A stand of tall stalks, `w` by `d`: reeds and bulrushes by the water, dry grass on the plateau, bamboo, or corn. */
-const stalks = (k: Kit, look: 'reeds' | 'straw' | 'bamboo' | 'corn', cells: Iterable<[x: number, z: number]>, seed: number) => {
+export const stalks = (k: Kit, look: 'reeds' | 'straw' | 'bamboo' | 'corn', cells: Iterable<[x: number, z: number]>, seed: number) => {
   // Robots see no farther into it than people do, without so many stalks.
   for (const [x, z] of cells) { const h = { corn: 2.1, reeds: 1.8, bamboo: 2.2, straw: 1.4 }[look]; k.veil(0.62, h, 0.62, '#7fa53a', x, k.surface(x, z), z, { hide: true }); }
   for (const [x0, z0] of cells) for (let i = 0; i < 2; i++) {

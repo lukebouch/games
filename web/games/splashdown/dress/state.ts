@@ -20,7 +20,7 @@ export type State = {
   /** What Ranger Radio may have to say about it. */ says?: string;
   /** How likely it is on such a day beside the others of its place, 0 being never and 1 usual. Any day will do if it is left out. */ on?(d: Day): number;
   /** Its middle, and how far from there anything of it reaches, in metres. */ at: P3; r: number;
-  build(k: Kit, ground: Ground): void;
+  /** `w` is the island as usual. */ build(k: Kit, ground: Ground, w: World): void;
   /** What of the island's own is not as it was: another look for a box, or null for one that isn't there. Only for decoration, as walls stay where they are, and asked only of what is within `r`. The same box is given back as itself if nothing is different about it. */
   alters?(b: Box): Box | null;
   /** Water that isn't there, by what is. */ dries?(q: World['water'][number]): boolean;

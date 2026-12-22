@@ -30,3 +30,20 @@ export function froth(k: Kit, x: number, y: number, z: number, r: number, tall: 
     k.deco(s, s, s, colours[i % colours.length], x + Math.cos(a) * d * r, y + tall * (1 - d * d) * rnd(0.55, 1) - s * 0.35, z + Math.sin(a) * d * r, { ry: rnd(0, 1.5), rx: rnd(-0.4, 0.4), ...f });
   }
 }
+/** One storey of something rounded, of cells `s` metres square: `of` gives a cell its colour by its middle, or null for none. Cells that match are joined both ways into as few and as large boxes as will do, so that it doesn't look like brickwork. */
+export function layer(k: Kit, y0: number, y1: number, s: number, r: number, of: (x: number, z: number) => string | null, f: Flags, X = 0, Z = 0) {
+  const n = Math.ceil(r / s), w = 2 * n, cells: (string | null)[] = [];
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) cells.push(of((i - n + 0.5) * s, (j - n + 0.5) * s));
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    const c = cells[j * w + i]; if (!c) continue;
+    let along = 1, down = 1;
+    while (i + along < w && cells[j * w + i + along] === c) along++;
+    while (j + down < w && cells[(j + down) * w + i] === c) down++;
+    // Whichever way is longer first, and then as far the other way as all of that goes.
+    const wide = along >= down; let a = wide ? along : 1, d = wide ? 1 : down;
+    const full = (i0: number, j0: number, i1: number, j1: number) => { for (let q = j0; q < j1; q++) for (let p = i0; p < i1; p++) if (cells[q * w + p] !== c) return false; return true; };
+    if (wide) while (j + d < w && full(i, j + d, i + a, j + d + 1)) d++; else while (i + a < w && full(i + a, j, i + a + 1, j + d)) a++;
+    for (let q = j; q < j + d; q++) for (let p = i; p < i + a; p++) cells[q * w + p] = null;
+    k.span(X + (i - n) * s, y0, Z + (j - n) * s, X + (i - n + a) * s, y1, Z + (j - n + d) * s, c, f);
+  }
+}

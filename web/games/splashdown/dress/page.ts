@@ -12,6 +12,7 @@ import { showSkies } from '../skies/show.ts';
 import { cleared } from '../visitors/grounds.ts';
 import level from '../levels/island.json';
 import { named, statesOf } from './deal.ts';
+import { SOFT } from './soft.ts';
 import { withDress } from './world.ts';
 
 export type View = { ids: string[]; day: number; from: [x: number, y: number, z: number]; to: [x: number, y: number, z: number]; fov: number; /** What the clock says, and how long ago anything there was painted, in seconds. */ t: number; since: number; /** Only what stands within that many metres of the first of them, which is much quicker. */ near?: number };
@@ -47,6 +48,7 @@ async function draw(v: View) {
     for (const s of states) {
       const l = new Float32Array(4); f.light(s.at[0], s.at[1] + 1.5, s.at[2], l); f.things.light = l as never;
       s.draw?.(f.things.rig.reset(), v.t + i / 60, () => v.since + i / 60, from);
+      for (const m of here!.marks ?? []) if (m.kind === 'bounce' && m.is && m.is in SOFT) SOFT[m.is](f.things.rig.reset().move(m.x, m.y, m.z), 0);
       for (const [x, y, z, kinds] of s.finds) find(f.things.rig.reset().move(x, y, z), kinds[0], 1);
     }
     f.render(1 / 60, false, innerWidth, innerHeight);

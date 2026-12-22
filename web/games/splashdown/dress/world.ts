@@ -9,7 +9,7 @@ import { groundOf, type State } from './state.ts';
 const built = new Map<State, More & { marks: Mark[] }>();
 export function partsOf(s: State, w: World): More & { marks: Mark[] } {
   let m = built.get(s);
-  if (!m) { const k = new Kit({ name: s.id, w: 2, d: 2 }); s.build(k, groundOf(w)); built.set(s, m = { boxes: k.boxes, ladders: k.ladders, flags: k.flags, lamps: k.lamps, marks: k.marks }); }
+  if (!m) { const k = new Kit({ name: s.id, w: 2, d: 2 }); s.build(k, groundOf(w), w); built.set(s, m = { boxes: k.boxes, ladders: k.ladders, flags: k.flags, lamps: k.lamps, marks: k.marks }); }
   return m;
 }
 /** The island in the states `code` says. `w` itself is left as it is, every box in it keeps its number, and no wall of its own goes. */

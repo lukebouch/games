@@ -32,7 +32,7 @@ function match(seed: number, party: number, minutes: number): Told {
       for (const p of m.players) {
         if (p.fate && !out.has(p.id)) {
           out.add(p.id); told.fates.push(p.fate); told.when.push(m.ticks * TICK);
-          if (p.fate === 'splat') told.guns.push(G.GUNS[m.find(p.by)?.weapon.gun ?? G.PISTOL].name);
+          if (p.fate === 'splat') told.guns.push(G.specOf(m.find(p.by)?.weapon.gun ?? G.PISTOL).name);
         }
         if (p.fate || !p.body.ground) continue;
         const was = still.get(p.id);

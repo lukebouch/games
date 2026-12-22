@@ -13,6 +13,10 @@ export const KNOWN: Readonly<Record<string, { note: string; n: number; kinds: re
   'Stilt Town': { note: 'Radars', n: 4, kinds: ['radar'] },
   'Maple Mill': { note: 'Paint smocks', n: 4, kinds: ['smock'] },
   'Smugglers’ Cove': { note: 'Grenades', n: 5, kinds: ['grenades'] },
+  'The Maze': { note: 'Bouncers', n: 3, kinds: ['bouncer'] },
+  'Harvest Farm': { note: 'Sprinklers', n: 3, kinds: ['sprinkler'] },
+  'Mirror Lake': { note: 'Tents', n: 3, kinds: ['tent'] },
+  'Dry Gulch': { note: 'Blunderbusses', n: 3, kinds: ['blunderbuss'] },
 };
 /** The places as the map names them. */
 export const NAMED = PLACES.map(({ name, x, z }) => ({ name, x, z, ...(KNOWN[name] ? { note: KNOWN[name].note } : {}) }));

@@ -155,8 +155,8 @@ export class Field {
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 2048) s.shadow.mapSize.set(size, size);
     this.scene.add(s, s.target, this.sky, this.paint.mesh);
-    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other.
-    this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
+    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other. Splashdown's 24 are up to 5200 all in the air together, dressed and under their canopies, besides its plane and finds.
+    this.things = new Boxes(9000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
     // Up to 56, midway through a reload.
     this.hands = new Boxes(HAND_BOXES, gunFinish(lit(new MeshLambertMaterial())));
     this.shades = new Boxes(40, contact());

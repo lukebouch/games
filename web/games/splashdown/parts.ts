@@ -44,6 +44,7 @@ export type Host = {
   /** Everything there is to pick up, dealt or dropped, how many balls are in it, where it lies, and a way to take it away. */ finds(): Iterable<{ kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; take(): void }>;
   /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
+  /** The ground as it stands under snow that has come down on it, and wind for balls to bend in (world.ts World.high and gale). */ nature(to: Pick<World, 'high' | 'gale'>): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
   /** Everything that G would be for, for them, but for whatever has no `reach` (Part): where each is. */ reached(p: Player): Spot[];

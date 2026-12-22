@@ -40,11 +40,11 @@ export const ateIs = (b: Jumper, k: Effect) => b.ate?.k === k;
 /** They eat something. Whatever they had before is over. */
 export function eat(b: Jumper, k: Effect, plant: number) { b.ate = { k, t: lasting(k), of: lasting(k), p: plant, n: 0 }; }
 
-/** A tick less of it, whatever they are doing. Water puts out a pepper and washes off honey. */
+/** A tick less of it, whatever they are doing. Water puts out a pepper and washes off honey, and so does an avalanche. */
 export function digest(w: World, b: Jumper, k: K.Control) {
   const a = b.ate;
   if (!a) return;
-  if (a.t <= 1 || (a.k === HOT || a.k === STUCK) && (b.wade || b.swim || b.tumble)) { delete b.ate; return; }
+  if (a.t <= 1 || (a.k === HOT || a.k === STUCK) && (b.wade || b.swim || b.tumble || b.snow)) { delete b.ate; return; }
   b.ate = { ...a, t: a.t - 1 };
   // Afloat, a jump gets them up onto ice of their own.
   if (a.k === FROST && b.swim && !b.swim.under && k.b & K.JUMP && !b.jumping) {

@@ -5,6 +5,7 @@ import * as G from '../../paintball/rules.ts';
 import { cast, groundAt, ladderAt, slide, type World } from '../../paintball/world.ts';
 import { SPRING } from '../gear.ts';
 import type { Jumper, Way } from '../jumper.ts';
+import { whirling } from '../tempest/whirled.ts';
 import { BELL, BOARD, CARS, FLOOR, ROOF, SIDE, WHISTLE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
 import { beside, inTheWay, newOn, on } from './line.ts';
 import type { Plan } from './plan.ts';
@@ -123,7 +124,7 @@ export function onTime(w: World, b: Jumper, tick?: number): void {
   if (!all || now === undefined) { if (r) delete b.train; return; }
   const mid = trainAt(all.plan, now).cars[3], x = b.x - mid.x, z = b.z - mid.z;
   // Whatever else has them now has them off it.
-  const on = r?.on && now - r.t < 4 && !b.rail && !b.drive && !b.seat && !b.mount && !b.swim && !b.tumble && !b.air && !b.line ? r.on : undefined;
+  const on = r?.on && now - r.t < 4 && !b.rail && !b.drive && !b.seat && !b.mount && !b.swim && !b.tumble && !b.snow && !whirling(b) && !b.air && !b.line ? r.on : undefined;
   if (!on && x * x + z * z > NEAR * NEAR) { if (r) delete b.train; return; }
   b.train = on ? { t: now, on } : r?.hit !== undefined && now - r.hit < DAZED ? { t: now, hit: r.hit } : { t: now };
 }

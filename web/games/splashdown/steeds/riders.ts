@@ -6,6 +6,7 @@ import type { Player } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
 import { sees } from '../../paintball/world.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
+import { dreadOf } from '../tempest/great.ts';
 import { can, cellAt, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import type { Name } from './kinds.ts';
 import type { Steed } from './move.ts';
@@ -28,7 +29,7 @@ export type Riders = ReturnType<typeof riders>;
 
 /** `ones` are those there are, `free` whether one would have them, and `leave` gets them off. */
 export function riders(host: Host, land: () => Land, needs: (kind: Name) => Needs, ones: () => readonly Steed[], free: (id: number) => boolean, leave: (p: Player) => void) {
-  const w = host.world, trips = new Map<number, Trip>(), tired = new Map<number, number>(), asked = new Map<number, Spot>();
+  const w = host.world, trips = new Map<number, Trip>(), tired = new Map<number, number>(), asked = new Map<number, Spot>(), fled = new Set<number>();
   const after = (seconds: number) => host.ticks + seconds * 60, off = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   const done = (p: Player) => { trips.delete(p.id); tired.set(p.id, after(ENOUGH)); };
   /** Corners of a way there, or as far toward it as they look, or null. */
@@ -73,7 +74,7 @@ export function riders(host: Host, land: () => Land, needs: (kind: Name) => Need
     /** Whether they mean to get on that one. */
     wants: (p: Player) => { const t = trips.get(p.id); return t && !t.on ? t.id : -1; },
     set(p: Player) { const t = trips.get(p.id); if (t) { t.on = true; t.till = after(RIDE); t.best = 1e9; t.at = host.ticks; } },
-    out(p: Player) { trips.delete(p.id); },
+    out(p: Player) { trips.delete(p.id); fled.delete(p.id); },
     /** What a robot in the saddle does this tick, or null for one that isn't. */
     steps(p: Player): Step[] | null {
       const b = jumper(p), q = b.mount, t = trips.get(p.id);
@@ -86,6 +87,9 @@ export function riders(host: Host, land: () => Land, needs: (kind: Name) => Need
         if (!foe && t && Math.hypot(q.vx, q.vz) > 3) { t.till = Math.min(t.till, host.ticks); if (host.ticks - t.till < 80) return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw: q.yaw, pitch: 0, b: K.holding(p.weapon.gun) }) }]; }
         leave(p); done(p); return null;
       }
+      // Nobody rides into a twister, or on down before an avalanche.
+      const d = dreadOf(w), near = d ? Math.max(0.1, off(q, d)) : 1;
+      if (d && near < d.r * 1.3) { t.at = host.ticks; if (host.ticks > t.plan || !fled.has(p.id)) { t.way = plan(q, { x: q.x + (q.x - d.x) / near * PLANS, y: q.y, z: q.z + (q.z - d.z) / near * PLANS }); t.plan = host.ticks + AGAIN; fled.add(p.id); } } else fled.delete(p.id);
       while (t.way.length > 2 && Math.hypot(t.way[0] - q.x, t.way[1] - q.z) < CORNER) t.way.splice(0, 2);
       if (!t.way.length || host.ticks > t.plan || Math.hypot(t.way[0] - q.x, t.way[1] - q.z) < CORNER) { t.way = plan(q, t.to); t.plan = host.ticks + AGAIN; }
       const way = Math.atan2(q.x - t.way[0], q.z - t.way[1]), turn = angle(way - p.yaw);

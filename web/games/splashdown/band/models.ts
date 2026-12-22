@@ -214,7 +214,7 @@ export function throne(r: Rig, far: boolean) {
   r.up(0.92, 0.3, 0.72, SEA, 0, 0.28, 0).up(0.98, 0.06, 0.78, GOLD, 0, 0.5, 0).up(0.76, 0.08, 0.6, '#b3324a', 0, 0.54, -0.04);
   for (const s of both) { r.up(0.17, 0.4, 0.74, SEA, s * 0.5, 0.5, 0).up(0.21, 0.07, 0.78, GOLD, s * 0.5, 0.86, 0); ball(r, 0.1, PEARL, s * 0.5, 0.98, -0.32); r.up(0.13, 0.36, 0.13, CORAL, s * 0.5, 0.28, -0.4); }
   // Its back is a great shell.
-  for (let i = -3; i <= 3; i++) { r.push().move(0, 0.62, 0.36).rz(-i * 0.24).up(0.2, 1.32 - Math.abs(i) * 0.12, 0.12, i & 1 ? '#f6a79a' : CORAL, 0, 0.02, 0); if (!far) r.up(0.05, 1.16 - Math.abs(i) * 0.12, 0.03, PEARL, 0, 0.06, -0.07); ball(r, 0.1, i & 1 ? GOLD : PEARL, 0, 1.38 - Math.abs(i) * 0.12, 0); r.pop(); }
+  for (let i = -3; i <= 3; i++) { r.push().move(0, 0.62, 0.36).rz(-i * 0.24).up(0.2, 1.32 - Math.abs(i) * 0.12, 0.12, i & 1 ? '#f6a79a' : CORAL, 0, 0.02, Math.abs(i) * 0.014); if (!far) r.up(0.05, 1.16 - Math.abs(i) * 0.12, 0.03, PEARL, 0, 0.06, -0.07 + Math.abs(i) * 0.014); ball(r, 0.1, i & 1 ? GOLD : PEARL, 0, 1.38 - Math.abs(i) * 0.12, 0); r.pop(); }
   r.up(0.62, 0.7, 0.06, '#b3324a', 0, 0.62, 0.27);
   if (far) return;
   for (const s of both) for (let i = 0; i < 4; i++) r.push().move(s * (0.62 + (i & 1) * 0.06), 0.14, 0.3 - i * 0.2).rz(-s * (0.3 + (i % 3) * 0.2)).up(0.07, 0.34 + (i % 3) * 0.14, 0.07, i & 1 ? CORAL : '#ffb35c').up(0.05, 0.16, 0.05, i & 1 ? CORAL : '#ffb35c', s * 0.07, 0.2, 0).pop();

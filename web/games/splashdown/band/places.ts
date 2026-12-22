@@ -59,6 +59,19 @@ export function sits(w: World): Sit[] {
   return good;
 }
 
+type Box = World['boxes'][number];
+/** Whatever can be walked through, by the PATCH metres it is over. */
+const airy = new WeakMap<object, Map<number, Box[]>>(), PATCH = 8;
+/** Whether something is there that can be walked through but would be in their face, such as standing corn. */
+function grown(w: World, x: number, y: number, z: number, room: number): boolean {
+  let all = airy.get(w.terrain);
+  if (!all) {
+    airy.set(w.terrain, all = new Map());
+    for (const b of w.boxes) if (b.deco && b.y1 - b.y0 > 0.2) for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) for (let k = Math.floor(b.z0 / PATCH); k * PATCH < b.z1; k++) { const at = i * 4096 + k, had = all.get(at); if (had) had.push(b); else all.set(at, [b]); }
+  }
+  for (let i = Math.floor((x - room) / PATCH); i * PATCH < x + room; i++) for (let k = Math.floor((z - room) / PATCH); k * PATCH < z + room; k++) if (all.get(i * 4096 + k)?.some(b => b.x0 < x + room && b.x1 > x - room && b.z0 < z + room && b.z1 > z - room && b.y0 < y + 1.8 && b.y1 > y + 0.35)) return true;
+  return false;
+}
 /** Somewhere level for `room` metres round, between `near` and `far` metres of a place, that can be seen from it, with nothing in it that is anybody's. */
 function spare(w: World, x: number, z: number, near: number, far: number, room: number, rnd: () => number, not: readonly { x: number; z: number; r: number }[], tries = 90): { x: number; y: number; z: number } | null {
   const g = floor(w, x, lieAt(w, x, z) + 2.4, z, 4);
@@ -66,7 +79,7 @@ function spare(w: World, x: number, z: number, near: number, far: number, room: 
   for (let n = 0; n < tries; n++) {
     const a = rnd() * Math.PI * 2, d = near + (far - near) * Math.sqrt(rnd()), X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, y = floor(w, X, g + 1.7, Z, 3.4);
     if (y === null || not.some(o => (o.x - X) ** 2 + (o.z - Z) ** 2 < (o.r + room) ** 2) || LOOT.some(l => Math.abs(l[0] - X) < 1.1 && Math.abs(l[2] - Z) < 1.1 && Math.abs(l[1] - y) < 2)) continue;
-    if (flat(w, { x: X, y, z: Z }, room) && !taken(w, X, y, Z) && sees(w, x, g + 1.5, z, X, y + 1.2, Z)) return { x: X, y, z: Z };
+    if (flat(w, { x: X, y, z: Z }, room) && !taken(w, X, y, Z) && sees(w, x, g + 1.5, z, X, y + 1.2, Z) && !grown(w, X, y, Z, room)) return { x: X, y, z: Z };
   }
   return null;
 }

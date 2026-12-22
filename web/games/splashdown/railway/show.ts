@@ -1,13 +1,13 @@
 // The railway in the browser: the train and everyone on it, drawn where the match's clock says it is, its smoke and its noise, the crossings that shut for it, and the line on the map.
 import { MeshLambertMaterial } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
+import type { Rig } from '../../../kit/three/rig.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Pin } from '../../paintball/minimap.ts';
 import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
-import { SOAKED } from '../../paintball/streams.ts';
 import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { KINDS } from '../gear.ts';
 import { glimpse } from '../guide/glimpse.ts';
@@ -17,7 +17,7 @@ import { want } from '../sound/moments.ts';
 import { dark as darkness } from '../sound/wilds.ts';
 import type { View } from '../protocol.ts';
 import { roar, moo } from '../wildlife/sounds.ts';
-import { BELL, CARS, LOADS, NOSE, STOWED, TAIL, WHISTLE, ahead, into, newFrame, outOf, place, today, trainAt } from './cars.ts';
+import { BELL, CARS, LOADS, NOSE, STOWED, TAIL, WHISTLE, ahead, into, newFrame, outOf, place, today, trainAt, type Frame } from './cars.ts';
 import { Cars } from './cars-drawn.ts';
 import { CROSSES, LENGTH, TOP, beside, inTunnel, on, newOn } from './line.ts';
 import { BIG, COCKS, LIVERY, STACK, engineLive, gate, lodger, wheels } from './models.ts';
@@ -41,16 +41,22 @@ const EARS = 28, PLACED = 46;
 const EASE = 0.35, SET = 45;
 /** The most wet marks on it, how many seconds one takes to dry and after how many it begins to, and how long a line about it stays up. */
 const MARKS = 70, DRY = 20, DRIES = 8, SAID = 5;
-const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], SNOW = ['#f6f9fd', '#dbe7f3'];
+const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], /** As a wall is when it is wet (paintball/paintwork.ts). */ WET = '#26597c', GLINT = '#eafaff', SNOW = ['#f6f9fd', '#dbe7f3'];
 
 type Rider = { c: number; x: number; y: number; z: number; /** How fast they walk about, by the car. */ vx: number; vz: number; on: boolean; /** Since when they have been on, or off, by `time`. */ since: number; /** What is left of the step between where they were drawn and where they are. */ ox: number; oy: number; oz: number; at: Spot & { vx: number; vz: number }; seen: number };
 type Mark = Spot & { car: number; nx: number; ny: number; nz: number; s: number; b: number; /** Since when it has been there, by `time`. */ at: number };
 type Arm = { x: number; y: number; z: number; ry: number; /** The way its arm lies, over the road. */ dx: number; dz: number; give: number; light: Float32Array };
 type Cross = { s: number; x: number; y: number; z: number; arms: Arm[]; down: number; shut: boolean; ding: number; toll: number };
 
+/** Put a rig on a car, with its middle on the rails and its front along minus z. */
+function upon(r: Rig, f: Frame) {
+  const a = r.reset().m; a[0] = -f.fz; a[1] = 0; a[2] = f.fx; a[3] = 0; a[4] = 1; a[5] = 0; a[6] = -f.fx; a[7] = -f.up; a[8] = -f.fz; a[9] = f.x; a[10] = f.y; a[11] = f.z;
+  return r;
+}
+
 export const showRailway: Show = stage => {
   const { field, me, myId, world, tell, sound, burst, news } = stage;
-  let v: View | null = null, plan: Plan | null = null, all: Rails | null = null, key = '', cars: Cars | null = null, live: Boxes | null = null, air: Boxes | null = null, w: World | null = null;
+  let v: View | null = null, plan: Plan | null = null, all: Rails | null = null, key = '', cars: Cars | null = null, live: Boxes | null = null, air: Boxes | null = null, damp: Boxes | null = null, w: World | null = null;
   const hist: View[] = [], frames = CARS.map(newFrame), was = CARS.map(() => 0), smoke = new Smoke(), now = newNow(), before = newNow(), riders = new Map<number, Rider>(), marks: Mark[] = [], later: { at: number; f(): void }[] = [];
   /** The match's tick as the train is drawn, and seconds that only go on. */
   let clock = -1, time = 0;
@@ -269,22 +275,31 @@ export const showRailway: Show = stage => {
     draw() {
       if (!plan || !v || clock < 0) return;
       if (!cars) {
-        cars = new Cars(field); live = new Boxes(2600, lit(new MeshLambertMaterial())); air = new Boxes(660, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.72, depthWrite: false }))); live.mesh.receiveShadow = true; air.mesh.renderOrder = 2; field.stage.add(live.mesh, air.mesh);
+        cars = new Cars(field); live = new Boxes(2600, lit(new MeshLambertMaterial())); air = new Boxes(660, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.72, depthWrite: false })));
+        damp = new Boxes(MARKS * 7, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false }))); live.mesh.receiveShadow = true; damp.mesh.renderOrder = 1; air.mesh.renderOrder = 2; field.stage.add(live.mesh, damp.mesh, air.mesh);
       }
       const { livery, load } = today(plan.seed), l = LIVERY[livery], under = inTunnel(now.s + NOSE), fired = now.leaves !== Infinity, t = still() ? 0 : time, flicker = still() ? 0.6 : 0.6 + 0.25 * Math.sin(time * 9) + 0.15 * Math.sin(time * 23);
       cars.draw(plan.seed, frames, time, dark, fired ? Math.max(dark, under ? 0.8 : 0) : 0); live!.begin();
       if (time > glowed) { glowed = time + 0.2; field.light(frames[2].x, frames[2].y + 1.5, frames[2].z, glow); }
       for (let i = 0; i < CARS.length; i++) {
         const f = frames[i], d = far(f.x, f.y + 1, f.z); if (d > TURNS || !cars.boxes[i].mesh.visible) continue;
-        const r = live!.rig.reset(), a = r.m; a[0] = -f.fz; a[1] = 0; a[2] = f.fx; a[3] = 0; a[4] = 1; a[5] = 0; a[6] = -f.fx; a[7] = -f.up; a[8] = -f.fz; a[9] = f.x; a[10] = f.y; a[11] = f.z; live!.light = glow; const near = d < FULL;
+        const r = upon(live!.rig, f), a = r.m; live!.light = glow; const near = d < FULL;
         if (i) wheels(live!, CARS[i].kind, gone / BIG, near); else engineLive(live!, l, gone / BIG, swing * Math.sin(phase), fired ? 0.4 + 0.6 * clamp(Math.abs(now.v) / 4, 0, 1) : 0, flicker, near);
         if (i === 3) { lodger(live!, LOADS[load].is, t, fret, near); if (d < 60) { outOf(f, 0, 2.1, 0, p); if (LOADS[load].is === 'cow') glimpse('cow', p.x, p.y, p.z, 2.4); else if (LOADS[load].is === 'circus') glimpse('bear', p.x, p.y, p.z, 1.8); } }
-        for (const m of marks) if (m.car === i && d < 70) { const s = m.s * clamp((DRY - time + m.at) / (DRY - DRIES), 0, 1); r.push().move(m.x, m.y, m.z); if (Math.abs(m.ny) > 0.5) r.rx(Math.PI / 2); else if (Math.abs(m.nx) > 0.5) r.ry(Math.PI / 2); r.rz(m.b * 1.7).box(s, s * 0.8, 0.045, SOAKED).box(s * 0.55, s * 1.25, 0.05, SOAKED); if (near) r.box(s * 0.3, s * 0.3, 0.045, SOAKED, s * 0.78, s * 0.4, 0); r.pop(); }
         if (d < 80) { const s = field.shades.rig.reset(), b = s.m; b.set(a); s.box(2.5, 0.004, CARS[i].half * 2, '#000', 0, 0.2, 0); }
       }
       const flash = still() ? 3 : Math.floor(time * 2.4) % 2 + 1;
       for (const g of gates) { const d = far(g.x, g.y, g.z); if (d > GATES || !field.inView(g.x, g.y + 1.5, g.z, 8)) continue; for (const a of g.arms) { live!.light = a.light; const u = g.down * (1 - a.give * 0.6), ease = u * u * (3 - 2 * u); live!.rig.reset().move(a.x, a.y, a.z).ry(a.ry); gate(live!, ease, g.shut ? flash : 0, g.ding * 0.6, d < FULL); } }
-      live!.end(); air!.begin(); smoke.draw(air!, dark); air!.end();
+      live!.end(); air!.begin(); smoke.draw(air!, dark);
+      // A wet patch darkens what is under it, glints while it is fresh, and draws in as it dries. No part of it lies over another, or that would be darker still.
+      damp!.begin(); damp!.light = glow; for (const m of marks) {
+        const f = frames[m.car], d = far(f.x, f.y + 1, f.z), age = time - m.at, s = m.s * clamp((DRY - age) / (DRY - DRIES), 0, 1); if (d > 70) continue;
+        const r = upon(damp!.rig, f).move(m.x, m.y, m.z); if (Math.abs(m.ny) > 0.5) r.rx(Math.PI / 2); else if (Math.abs(m.nx) > 0.5) r.ry(Math.PI / 2);
+        r.rz(m.b * 1.7).box(s, s * 0.8, 0.03, WET); if (d > FULL) continue;
+        r.box(s * 0.55, s * 0.22, 0.03, WET, s * 0.06, s * 0.51, 0).box(s * 0.62, s * 0.2, 0.03, WET, -s * 0.05, -s * 0.5, 0).box(s * 0.16, s * 0.4, 0.03, WET, -s * 0.58, s * 0.05, 0).box(s * 0.22, s * 0.22, 0.03, WET, s * 0.78, s * 0.4, 0);
+        if (age < 3) { const g = 1 - age / 3; r.box(s * 0.34 * g, s * 0.09, 0.05, GLINT, -s * 0.12, s * 0.2, 0).box(s * 0.1, s * 0.09 * g, 0.05, GLINT, s * 0.2, s * 0.2, 0); }
+      }
+      damp!.end(); air!.end();
     },
     ask() {
       if (!plan || v?.phase !== 'play') return null;

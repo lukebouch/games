@@ -80,9 +80,9 @@ export class Crew {
   style(p: Player) { return this.robots.get(p.id)?.temper.style; }
   /** What a robot that has played is like and about, for the match's journal. */
   about(p: Player) { return this.robots.get(p.id); }
-  hear(o: Player) {
+  hear(o: Player, far = EARSHOT) {
     if (sunk(this.m.world, o.body.x, eyeOf(o.body), o.body.z) > HIDDEN) return;
-    for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < EARSHOT) this.robot(p).hear(p, o.body);
+    for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < far) this.robot(p).hear(p, o.body);
   }
   /** Paint from the other side landing within a couple of metres, or stopped by a shield or a base, fired from `from`. Whoever already felt it go past, in `felt`, doesn't feel it again. */
   paint(at: [number, number, number], by: Player | undefined, from: Spot & { sentry?: boolean }, felt: readonly number[] = []) {

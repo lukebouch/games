@@ -3,7 +3,7 @@ import type { Box, Flag, Ladder, Lamp, World } from '../../paintball/world.ts';
 
 export type More = { boxes: Box[]; ladders: Ladder[]; flags: Flag[]; lamps: Lamp[] };
 
-/** `w` with more on it. Only the columns something stands in are indexed again, and all the rest is copied as it is, which takes a millisecond or two for the whole island. */
+/** `w` with more on it, which may be a map that already has more on it than its own. Only the columns something stands in are indexed again, and all the rest is copied as it is, which takes a millisecond or two for the whole island. */
 export function over(w: World, more: More): World {
   const { w: W, d: D, grid } = w, hw = W / 2, hd = D / 2, had = w.boxes.length, in_ = new Map<number, number[]>();
   let added = 0;
@@ -28,5 +28,5 @@ export function over(w: World, more: More): World {
   }
   for (const shift = to - from; col < start.length; col++) start[col] = grid.start[col] + shift;
   ids.set(grid.ids.subarray(from), to);
-  return { ...w, boxes: w.boxes.concat(more.boxes), ladders: w.ladders.concat(more.ladders), flags: w.flags.concat(more.flags), lamps: w.lamps.concat(more.lamps), grid: { start, ids, b, see }, under: w };
+  return { ...w, boxes: w.boxes.concat(more.boxes), ladders: w.ladders.concat(more.ladders), flags: w.flags.concat(more.flags), lamps: w.lamps.concat(more.lamps), grid: { start, ids, b, see }, under: w.under ?? w };
 }

@@ -8,6 +8,7 @@ import { BASKET } from '../balloons/shape.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { nowOf } from '../tempest/sway.ts';
+import type { Day } from '../twists/days.ts';
 import { NOSE, SEEDS, SOLID, STOWED, TAIL, ahead, outOf, trainAt } from './cars.ts';
 import { inTheWay, nearest } from './line.ts';
 import { passengers } from './passengers.ts';
@@ -26,8 +27,9 @@ const PARCELS: readonly Kind[] = ['rifle', 'machine', 'sniper', 'paint', 'paint'
 
 /** How fast a balloon is bumped off it, out to the side and up, in metres a second. */
 const BUMP = 1.8, LIFTS = 2.2, SIZE = { wide: BASKET.half, long: BASKET.half, low: 0, high: BASKET.tall };
-export function railway(host: Host): Part & { readonly plan: Plan } {
-  const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => 1 + KINDS.indexOf(pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd)));
+/** `day` is what is odd about today, which goes for what the train carries too. */
+export function railway(host: Host, day: Day): Part & { readonly plan: Plan } {
+  const seed = Math.floor(host.rnd() * SEEDS), goods = Array.from({ length: GOODS }, (_, i) => { const kind = pick(i < STOWED.length ? FREIGHT : PARCELS, host.rnd); return 1 + KINDS.indexOf(day.swap ? day.swap(kind, host.rnd) : kind); });
   let plan = new Plan(NEVER, 60 * 480, seed, host.ring), all = lay(host.world, plan), rails: Told['rails'] = [NEVER, 0, seed], knocks: Told['knocks'] = [0, 0, 0], going = false, storm = '', met: ReturnType<typeof inWay> = null;
   const now = () => trainAt(plan, host.ticks), cents = (n: number) => Math.round(n * 100) / 100, still = (p: Player): K.Control => ({ ...K.IDLE, b: K.holding(p.weapon.gun), yaw: p.yaw, pitch: p.pitch }), robots = passengers(host, () => plan, () => all);
   return {

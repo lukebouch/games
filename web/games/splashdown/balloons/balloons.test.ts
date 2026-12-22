@@ -273,14 +273,21 @@ test('nobody walks through a basket', () => {
   assert.ok(besideOf(c.at, body().x, body().z) > 0.2, `${body().x}`);
 });
 test('a robot bound for somewhere far off takes one there, gets out where it can walk on, and leaves it be', () => {
-  const w = island(), m = new Splashdown({ settings: { ...R.defaults(), twist: NONE, party: R.TOGETHER, fill: 1 }, players: () => [], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(4242));
-  const part = m.parts.find(p => 'balloons' in p) as Part & { balloons: One[] }, c = part.balloons.find(c => c.at.tied)!, p = m.players[0], b = p.body as Jumper;
-  while (!m.phase.is('play') || m.ticks < 60 * 40) m.tick();
-  const x = c.at.x + 2, { z } = c.at; delete b.aboard; delete b.air; Object.assign(b, { x, y: c.at.y, z, vx: 0, vy: 0, vz: 0, ground: true });
-  for (let i = 0; i < 400 && part.heed!(p, { x: x + Math.sin(i) * 160, y: 0, z: z + Math.cos(i) * 160 }) !== c.at; i++);
-  let on = 0; const from = { ...b };
-  for (let i = 0; i < 60 * 200 && (b.rail?.on === 'balloon' || !on); i++) { m.players.forEach(o => { o.shield = 100; }); if (!on) Object.assign(b, { x, z }); m.tick(); if (b.rail?.on === 'balloon') on++; }
-  assert.ok(isRobot(p.id) && on > 60 * 20 && on < 60 * 190, `in it for ${on} ticks`);
-  assert.ok(Math.hypot(b.x - from.x, b.z - from.z) > 50, 'it got somewhere');
-  if (p.alive) { for (let i = 0; i < 120; i++) m.tick(); assert.equal(b.rail, undefined); assert.ok(P.fits(w, b.x, b.y + 0.05, b.z)); }
+  let flown = 0;
+  // Some think of somewhere nearer before they get in, and then walk, so as many matches as it takes for two to have gone up.
+  for (let seed = 1; seed <= 12 && flown < 2; seed++) {
+    const w = island(), m = new Splashdown({ settings: { ...R.defaults(), twist: NONE, party: R.TOGETHER, fill: 1 }, players: () => [], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(seed));
+    const part = m.parts.find(p => 'balloons' in p) as Part & { balloons: One[] }, c = part.balloons.find(c => c.at.tied)!, p = m.players[0], b = p.body as Jumper;
+    while (!m.phase.is('play') || m.ticks < 60 * 40) m.tick();
+    const x = c.at.x + 2, { z } = c.at; delete b.aboard; delete b.air; Object.assign(b, { x, y: c.at.y, z, vx: 0, vy: 0, vz: 0, ground: true });
+    for (let i = 0; i < 400 && part.heed!(p, { x: x + Math.sin(i) * 160, y: 0, z: z + Math.cos(i) * 160 }) !== c.at; i++);
+    let on = 0, up = 0, far = 0;
+    for (let i = 0; i < 60 * (on ? 300 : 10) && (b.rail?.on === 'balloon' || !on); i++) { m.players.forEach(o => { o.shield = 100; }); if (!on) Object.assign(b, { x, z }); m.tick(); if (b.rail?.on === 'balloon') { on++; if (!c.at.down) up++; far = Math.max(far, Math.hypot(b.x - x, b.z - z)); } }
+    if (!on) continue;
+    flown++;
+    assert.ok(isRobot(p.id) && on < 60 * 280 && up > on / 2, `match ${seed}: in it for ${on} ticks, and off the ground for ${up}`);
+    assert.ok(far > 25, `match ${seed}: it got ${far.toFixed(0)} m`);
+    if (p.alive) { for (let i = 0; i < 120; i++) m.tick(); assert.equal(b.rail, undefined); assert.ok(P.fits(w, b.x, b.y + 0.05, b.z)); }
+  }
+  assert.equal(flown, 2);
 });

@@ -9,6 +9,7 @@ import type { Drive, Seat } from './fleet/drive.ts';
 import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
+import type { Perch } from './band/perch.ts';
 import type { Riding } from './railway/step.ts';
 import type { Swim } from './sea/swim.ts';
 import type { Herd } from './steeds/ground.ts';
@@ -27,6 +28,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
   /** What the smock they wear and what is in their pocket weigh, which only the server knows. See gear.ts. */ pack?: number;
   /** While they are out of their depth. */ swim?: Swim;
+  /** While they play an instrument, or sit. */ perch?: Perch;
   /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
   /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
   /** Their jetpack is burning. */ jet?: true;

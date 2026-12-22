@@ -124,7 +124,7 @@ export function onTime(w: World, b: Jumper, tick?: number): void {
   if (!all || now === undefined) { if (r) delete b.train; return; }
   const mid = trainAt(all.plan, now).cars[3], x = b.x - mid.x, z = b.z - mid.z;
   // Whatever else has them now has them off it.
-  const on = r?.on && now - r.t < 4 && !b.rail && !b.drive && !b.seat && !b.mount && !b.swim && !b.tumble && !b.snow && !whirling(b) && !b.air && !b.line ? r.on : undefined;
+  const on = r?.on && now - r.t < 4 && !b.rail && !b.drive && !b.seat && !b.perch && !b.mount && !b.swim && !b.tumble && !b.snow && !whirling(b) && !b.air && !b.line ? r.on : undefined;
   if (!on && x * x + z * z > NEAR * NEAR) { if (r) delete b.train; return; }
   b.train = on ? { t: now, on } : r?.hit !== undefined && now - r.hit < DAZED ? { t: now, hit: r.hit } : { t: now };
 }

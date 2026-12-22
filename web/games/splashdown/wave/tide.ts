@@ -44,12 +44,13 @@ export class Run {
   after(step: number): Still | null { return this.kept[step - this.kept[0].n] ?? null; }
 }
 
-const runs = new WeakMap<World, Map<number, Run>>();
-/** How many waves are kept at once, one for each match going on in this world. */
+/** By the lie of the land, which is one and the same however many matches put things of their own on it. */
+const runs = new WeakMap<World['terrain'], Map<number, Run>>();
+/** How many waves are kept at once, one for each match going on here. */
 const MOST = 12;
 export function runOf(w: World, { id, from, size }: Tide): Run {
-  let all = runs.get(w);
-  if (!all) runs.set(w, all = new Map());
+  let all = runs.get(w.terrain);
+  if (!all) runs.set(w.terrain, all = new Map());
   let r = all.get(id);
   if (!r) {
     all.set(id, r = new Run(w, from, size));
@@ -58,7 +59,7 @@ export function runOf(w: World, { id, from, size }: Tide): Run {
   return r;
 }
 /** It is over, and can be let go. */
-export function forget(w: World, id: number) { runs.get(w)?.delete(id); }
+export function forget(w: World, id: number) { runs.get(w.terrain)?.delete(id); }
 
 /** What the four cells round a spot say, those that are dry having no say. */
 export function sample(b: Bed, s: Still, x: number, z: number): Surface | null {

@@ -167,8 +167,8 @@ export class Field {
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 2048) s.shadow.mapSize.set(size, size);
     this.scene.add(s, s.target, this.sky, this.paint.mesh);
-    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other.
-    this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
+    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other. Splashdown's 24 are up to 5200 all in the air together, dressed and under their canopies, besides its plane and finds.
+    this.things = new Boxes(9000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
     // Up to 56, midway through a reload.
     this.hands = new Boxes(HAND_BOXES, gunFinish(lit(new MeshLambertMaterial())));
     this.shades = new Boxes(40, contact());
@@ -253,6 +253,7 @@ export class Field {
       const cGnd = new Color(p.hemiGround).multiplyScalar(LIT.day[0]);
       return { sun: w.sun, sunCol: [cSun.r, cSun.g, cSun.b], hemiSky: [cSky.r, cSky.g, cSky.b], hemiGround: [cGnd.r, cGnd.g, cGnd.b], bounce: true, shadows: true };
     })();
+    this.dayWorld = dayWorld;
     const stuff = night
       ? nightStaticMat({ shadows: true, field: true, highLights: shows.length > 0 })
       : dayStaticMat({ bounce: true, shadows: true, field: true });
@@ -423,6 +424,40 @@ export class Field {
     this.sunlight();
     this.clearPaint();
     this.ultra?.setWorld(w, night, this.casters());
+  }
+  private dayWorld: DayBake | undefined;
+  private guest: Mesh[] = [];
+  /** What stands on the field for one match only: `w` is the world with it, and each of `shots` some of it, baked by itself where it stands. Whatever stood there before is taken away. */
+  guests(w: World, shots: readonly Shot[]) {
+    const stuff = this.matMain;
+    if (!stuff) return;
+    const gone = new Set(this.guest), stay = <T extends Mesh | Points>(l: T[]) => l.filter(m => !gone.has(m as Mesh));
+    for (const m of gone) { this.scene.remove(m); m.geometry.dispose(); }
+    this.moving = this.moving.filter(m => !m.mesh || !gone.has(m.mesh));
+    this.land = stay(this.land); this.landSolid = stay(this.landSolid); this.detailNear = stay(this.detailNear); this.detailMid = stay(this.detailMid); this.extras = stay(this.extras); this.fogCull = stay(this.fogCull);
+    this.guest = [];
+    this.world = w; this.deco = decoNear(w);
+    const add = (g: BufferGeometry, material: Material, cast: boolean) => {
+      const m = new Mesh(g, material);
+      m.castShadow = cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
+      this.guest.push(m); this.scene.add(m);
+      return m;
+    };
+    let ride: Material | undefined;
+    for (const b of shots) {
+      const parts = (q: Shot['detailNear'], cast: boolean) => (q?.idx.length ? patches(q, 40, false, this.dayWorld) : []).map(g => { g.setAttribute('surface', g.getAttribute('normal')); return add(g, stuff, cast); });
+      const solid = parts(b, true);
+      this.landSolid.push(...solid); this.land.push(...solid); this.fogCull.push(...solid); for (const m of solid) this.fogCullSet.add(m);
+      this.detailNear.push(...parts(b.detailNear, false)); this.detailMid.push(...parts(b.detailMid, false));
+      for (const part of b.wheels) {
+        const m = add(shape(part), ride ??= lit(new MeshLambertMaterial({ vertexColors: true })), false), way = part.motion, pose = animate(m, way);
+        this.extras.push(m); this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r: sweepRadius(m, way) });
+      }
+    }
+    // Drawn at the quality in use from the next frame, with the sun's shadows done again.
+    this.appliedLevel = null;
+    this.sunlight();
+    this.ultra?.setWorld(w, this.night, this.casters());
   }
   /** The arena's large moving parts, which cast moving shadows on Ultra by day. */
   private casters() { return this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []); }
@@ -693,7 +728,7 @@ void main() {
     this.waterMeshes = []; this.vistaNear = []; this.vistaMid = []; this.vistaFar = []; this.vistaTrees = []; this.cloudMeshes = [];
     this.matMain = this.matMainLow = this.matGround = this.matGroundLow = null;
     this.matVistaNear = this.matVistaNearLow = this.matVistaFar = this.matVistaFarLow = null;
-    this.extras = []; this.distant = []; this.country = null;
+    this.extras = []; this.distant = []; this.country = null; this.guest = [];
     this.appliedLevel = null;
   }
   /** Takes off the paint where `wet` says. */

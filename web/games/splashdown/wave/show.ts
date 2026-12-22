@@ -42,11 +42,16 @@ type On = {
 };
 type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen: boolean };
 
+/** Which way it comes from, in words. `way` is where it goes, x to the east and z to the south. */
+function whence([x, z]: readonly [number, number]) {
+  const ns = z < -0.4 ? 'south' : z > 0.4 ? 'north' : '', ew = x < -0.4 ? 'east' : x > 0.4 ? 'west' : '';
+  return ns + ew;
+}
 /** The same numbers in every browser. */
 const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
 
 export const showWave: Show = stage => {
-  const { field, tell, say, sound } = stage;
+  const { field, tell, news, sound } = stage;
   let on: On | null = null, left: Wrack | null = null, time = 0, next = 0, low = 0, loud = 0, side = 0, wash = 0, spin = 0, washed = 0;
   const adrift = new Map<number, Float>();
   function begin(tide: Tide, start: number, t: number) {
@@ -63,7 +68,7 @@ export const showWave: Show = stage => {
     };
     left = null; washed = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
-    if (t * TICK < NEWS) say('A great wave is coming: get away from the shore', false);
+    if (t * TICK < NEWS) news(`A great wave is on its way in from the ${whence(way)}. Off the beach, everybody, and up somewhere high.`, true);
   }
   function end() {
     if (!on) return;

@@ -18,6 +18,8 @@ export type Nav = {
   first: Int32Array; to: Int32Array; kind: Uint8Array; cost: Float64Array; via: Int32Array;
   /** Only by crouching. */
   duck: Uint8Array;
+  /** For one match with more on its map than the map has: the map's own nav, all of whose ways this one shares, and which of its places are built over (nav.ts over). */
+  of?: Nav; shut?: Uint8Array;
 };
 const R = G.HALF, E = 1e-4, EPS = 1e-6;
 /** How much dearer a step in water is than one on dry ground. */
@@ -630,7 +632,7 @@ export function nodeAt(n: Nav, x: number, y: number, z: number, reach = 1.5, ok?
   let best = -1, at = Infinity;
   for (let k = Math.max(0, ck - r); k <= Math.min(n.nz - 1, ck + r); k++) for (let i = Math.max(0, ci - r); i <= Math.min(n.nx - 1, ci + r); i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
     const up = n.y[q] - y, d = Math.hypot(n.x[q] - x, n.z[q] - z) + Math.abs(up) * (up > G.STEP_UP ? 6 : up < -2.5 ? 4 : 1.2);
-    if (d < at && Math.abs(up) < 6 && (!ok || ok[q])) { at = d; best = q; }
+    if (d < at && Math.abs(up) < 6 && (!ok || ok[q]) && !n.shut?.[q]) { at = d; best = q; }
   }
   return best;
 }
@@ -644,6 +646,7 @@ export function columnAt(n: Nav, x: number, z: number): [number, number] {
 type Back = { first: Int32Array; from: Int32Array };
 const backs = new WeakMap<Nav, Back>();
 function* backSteps(n: Nav): Generator<void, Back> {
+  if (n.of) return yield* backSteps(n.of);
   const had = backs.get(n);
   if (had) return had;
   const len = n.x.length, eLen = n.to.length, to = n.to, kind = n.kind, nFirst = n.first;
@@ -661,7 +664,7 @@ function* backSteps(n: Nav): Generator<void, Back> {
 }
 /** For a ring with its middle at `x`, `z`: from each node, the furthest from the middle that the way in to it on foot has to go, at least, or Infinity where there is none. Never less than how far the node is itself. Up on a ledge whose only way down is outside, that is further than it looks. */
 export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Float32Array> {
-  const back = yield* backSteps(n), nx = n.x, nz = n.z, len = nx.length;
+  const back = yield* backSteps(n), nx = n.x, nz = n.z, len = nx.length, built = n.shut;
   const out = new Float32Array(len).fill(Infinity);
   const bFirst = back.first, bFrom = back.from;
   // Metre by metre outwards, so each node is first reached the least far out it can be.
@@ -685,6 +688,7 @@ export function* outwardSteps(n: Nav, x: number, z: number): Generator<void, Flo
       if ((++k & 4095) === 0) yield;
       for (let e = bFirst[i], end = bFirst[i + 1]; e < end; e++) {
         const t = bFrom[e], dx = nx[t] - x, dz = nz[t] - z, ft = Math.sqrt(dx * dx + dz * dz);
+        if (built?.[t]) continue;
         const v = Math.fround(o > ft ? o : ft);
         if (v < out[t]) { out[t] = v; (buckets[v | 0] ??= []).push(t); }
       }
@@ -828,6 +832,7 @@ function coarseScratch(count: number): CoarseScratch {
 
 /** Builds the coarse region graph in slices. Each region is strongly connected by symmetric WALK edges of uniform low/wet/base properties inside one chunk. */
 function* regionSteps(n: Nav): Generator<void, Regions> {
+  if (n.of) return yield* regionSteps(n.of);
   const had = regionsMap.get(n);
   if (had) return had;
   const len = n.x.length, nx = n.x, ny = n.y, nz = n.z, low = n.low, wet = n.wet;
@@ -1126,6 +1131,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
   // Over long ways it needn't be quite the quickest, or finding it takes too long, the more so as keeping off walls makes for more to look through.
   const keen = isLarge(n.world) ? 1.25 : 1;
   const { g, came, cameNode, stamp } = s;
+  const built = n.shut ?? null;
 
   let count = 0;
   // Runs fine A* from `segFrom` until reaching `segTo` (or any valid node in `targetR` when `targetR >= 0`),
@@ -1195,7 +1201,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
           const t = toArr[e];
           if (corridor !== null && corridor[regionOf![t]] !== cGen) continue;
           const st = stamp[t];
-          if (st === closedGen) continue;
+          if (st === closedGen || built !== null && built[t]) continue;
           // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
           const ec = cost[e];
           let c = gi + ec + (ek === WALK ? TIGHT * snugArr[t] : 0);
@@ -1257,7 +1263,7 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
   // Hierarchical corridor-segmented search on larger maps: coarse A* picks the globally optimal macro route,
   // open dry stretches glide across via straight() in O(1), and obstructed spans run short fine A* sub-searches.
   if (nx.length >= REGION_MIN_NODES && (straightDist >= 12 || hasKeep) && most >= 500) {
-    const reg = regionsMap.get(n) ?? (yield* regionSteps(n));
+    const reg = regionsMap.get(n.of ?? n) ?? (yield* regionSteps(n));
     const startR = reg.regionOf[from], goalR = reg.regionOf[to];
     let shutMask = 0;
     for (let b = 0; b < shutLen; b++) shutMask |= 1 << shut[b].side;
@@ -1317,7 +1323,11 @@ export function* pathSteps(n: Nav, from: number, to: number, s = scratch(n), sid
         const aimZ = isFinal ? nz[to] : (aimR >= 0 ? regZ[aimR] : nz[to]);
         const cGen = markSubCorridor(reg, cs, curIdx, subIdx, shutMask);
         const landed = yield* runSegment(curNode, isFinal ? to : regRep[targetR], raw, regOf, cs.corridor, cGen, targetR, needOpen, aimX, aimZ);
-        if (landed < 0) return null;
+        if (landed < 0) {
+          // The rough way was worked out without what this match has built on it, so go round that with the whole field to look in.
+          if (built === null || (yield* runSegment(curNode, to, raw, null, null, 0)) < 0) return null;
+          break;
+        }
         curNode = landed;
         curIdx = subIdx;
       }
@@ -1339,6 +1349,7 @@ const TIGHT = 0.07;
 const snugs = new WeakMap<Nav, Uint8Array>();
 /** How many of the eight ways on foot are missing from each node, precomputed during buildNav (or lazily once). */
 function snugOf(n: Nav): Uint8Array {
+  if (n.of) return snugOf(n.of);
   let s = snugs.get(n);
   if (!s) {
     const len = n.x.length, first = n.first, to = n.to, kind = n.kind, ny = n.y;
@@ -1552,8 +1563,27 @@ function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint
   }
   return it;
 }
+const overs = new WeakMap<World, Guide>();
+/** The guide to a map with more on it for one match. All it has of its own is which places are built over, so that robots go round and between. They don't climb on any of it. */
+function over(w: World, g: Guide): Guide {
+  const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice();
+  const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
+  for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
+  for (const id of seen) {
+    const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));
+    for (let k = Math.max(0, Math.ceil((b[o + 2] - R - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((b[o] - R - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
+      if (shut[q] || overlaps(w, n.x[q] - R, n.y[q], n.z[q] - R, n.x[q] + R, n.y[q] + G.TALL, n.z[q] + R)) { shut[q] = off[q] = 1; good[q] = 0; }
+    }
+  }
+  return { ...g, nav: { ...n, world: w, off, of: n, shut }, good };
+}
 /** The guide to a map, made once for every room and worked on for at most `ms` at a time. Null until it is finished. */
 export function guideOf(w: World, ms: number): Guide | null {
+  if (w.under) {
+    let o = overs.get(w);
+    if (!o) { const g = guideOf(w.under, ms); if (g) overs.set(w, o = over(w, g)); }
+    return o ?? null;
+  }
   const t = performance.now();
   for (const [world, job] of preparing) if (world !== w && t - job.last > 1000) preparing.delete(world);
   let g = preparing.get(w);

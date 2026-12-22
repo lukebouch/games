@@ -5,14 +5,14 @@ import type { World } from './world.ts';
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'spot' | 'crate'; /** The hill's size. */ w?: number; d?: number; /** What a spot is called, if it says. */ name?: string };
+export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'spot' | 'crate' | 'cross'; /** The hill's size. */ w?: number; d?: number; /** What a spot is called, if it says. */ name?: string };
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now, and `next` the circle it closes to, if that is known. A name's `note` goes under it. */
 export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Laid over the whole field, under all else. */ flood?: CanvasImageSource | null; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
-const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'crate', 'flag'];
+const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'crate', 'cross', 'flag'];
 
 export class Minimap {
   readonly root: HTMLDivElement;
@@ -89,6 +89,9 @@ export class Minimap {
         g.translate(x, y); g.scale(u, u);
         g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fillStyle = p.c; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
         if (p.name) { g.font = '800 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeText(p.name, 0, 9); g.fillStyle = '#fff'; g.fillText(p.name, 0, 9); }
+      } else if (p.kind === 'cross') {
+        g.translate(x, y); g.scale(u, u); g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-7, -7); g.lineTo(7, 7); g.moveTo(7, -7); g.lineTo(-7, 7); g.lineWidth = 8; g.strokeStyle = '#fff6e0'; g.stroke(); g.lineWidth = 4.5; g.strokeStyle = p.c; g.stroke();
       } else if (p.kind === 'crate') {
         // A box under a little parachute.
         g.translate(x, y); g.scale(u * 1.2, u * 1.2); g.lineJoin = 'round';

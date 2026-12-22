@@ -20,6 +20,7 @@ import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
 import { showWave } from './wave/show.ts';
+import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
@@ -31,8 +32,14 @@ import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
 import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
+import { showVisitors } from './visitors/show.ts';
 import { showTrip } from './finale/show.ts';
 import { showBadges } from './badges/show.ts';
+import { Air } from './radio/air.ts';
+import { showRadio } from './radio/show.ts';
+import { voice } from './radio/sounds.ts';
+import { showGulls } from './gull/show.ts';
+import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -59,7 +66,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showBadges, showLog, showTrip, showLife, showHorizon];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -80,12 +87,13 @@ export const ride: Extra['open'] = given => {
   /** How many finds they had when last told. */
   let got: number | null = null;
   const mine = () => me() as Mine | null;
-  const stage: Stage = { ...given, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time) };
-  const parts: Shown[] = SHOWS.map(open => open(stage));
+  const air = new Air();
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
-  /** Which of the ring's circles they have been told of, or null before the first view. */
-  let circle: number | null = null;
+  function wings(id: number) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); }
+  const cloth = (id: number) => first(p => p.cloth?.(id)) ?? undefined;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
   function ease(id: number, a: Shape, k: number) {
     let f = flyers.get(id);
@@ -115,6 +123,7 @@ export const ride: Extra['open'] = given => {
     for (const d of v!.dropped) f(d.kind, ...d.p);
   };
   return {
+    world: (w, next) => parts.reduce((a, p) => p.world?.(a, next as View) ?? a, w),
     view(next, o) {
       v = next as View;
       for (const p of v.players) colours.set(p.id, colorOf(p));
@@ -122,17 +131,15 @@ export const ride: Extra['open'] = given => {
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More paint for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
       got = n;
       for (const p of parts) p.view?.(v, o as Own);
-      if (v.phase !== 'play') return;
-      const ahead = aheadOf(v.ring!, v.left)?.n ?? 0;
-      if (circle !== null && ahead > circle) say(`The next ring is on your map${forDevice({ keys: ' (Y)', pad: '', touch: '' })}`, false);
-      circle = ahead;
     },
     worn() {
       const m = mine();
       return !m ? [] : [v?.smocks.includes(myId) && 'Smock', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
     },
-    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()); },
-    wings(id) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); },
+    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()) || parts.some(p => p.finds?.(x, z)); },
+    soft: at => parts.some(p => p.soft?.(at)),
+    wings,
+    dress: id => first(p => p.dress?.(id)),
     frame(dt, tick, part) {
       if (!v) return;
       time += dt;
@@ -156,6 +163,7 @@ export const ride: Extra['open'] = given => {
       for (const all of [flyers, riders]) for (const [id, f] of all) if (f.seen < time - 0.5) all.delete(id);
       noises(dt, v.phase === 'over' ? null : m);
       for (const p of parts) p.frame?.(dt, tick, part);
+      if (air.tick(dt) && air.on && v.phase === 'play') tell(voice(air.on), 0, 0.5);
     },
     seat(id) {
       const q = riders.get(id);
@@ -188,9 +196,9 @@ export const ride: Extra['open'] = given => {
       for (const [id, f] of flyers) {
         if (f.seen < time) continue;
         const p = at(id);
-        if (p && field.inView(p.x, p.y + 4, p.z, 7)) canopy(hung(r, p.x, p.y + 1.25, p.z, f), f, colours.get(id) ?? '#f4ecd6', still() ? 0 : now);
+        if (p && field.inView(p.x, p.y + 4, p.z, 7)) canopy(hung(r, p.x, p.y + 1.25, p.z, f), f, colours.get(id) ?? '#f4ecd6', still() ? 0 : now, cloth(id));
       }
-      for (const [id, q] of heaps) if (field.inView(q.x, q.y + 2, q.z, 9)) lying(r, q, colours.get(id) ?? '#f4ecd6', time - q.at);
+      for (const [id, q] of heaps) if (field.inView(q.x, q.y + 2, q.z, 9)) lying(r, q, colours.get(id) ?? '#f4ecd6', time - q.at, cloth(id));
       near.length = 0;
       each((kind, x, y, z) => { const d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < SEEN && field.inView(x, y + 0.7, z, 1.2)) near.push({ d, kind, x, y, z }); });
       near.sort((p, q) => p.d - q.d);
@@ -201,7 +209,8 @@ export const ride: Extra['open'] = given => {
     },
     ask() {
       const m = mine();
-      if (!v || !m || v.phase === 'over') return null;
+      if (!v || v.phase === 'over') return null;
+      if (!m) return first(p => p.ask?.());
       if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
         const w = world();
@@ -231,9 +240,13 @@ export const ride: Extra['open'] = given => {
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     card: open => first(p => p.card?.(open)),
+    radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
+    after: (k, seq) => parts.some(p => p.after?.(k, seq)),
+    soul: dt => first(p => p.soul?.(dt)),
+    turns: parts.find(p => p.turns)?.turns ?? null,
     keepsake: () => first(p => p.keepsake?.()),
     blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };

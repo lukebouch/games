@@ -308,6 +308,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   protected move(p: Player, k: K.Control): boolean { return P.stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags); }
   /** Whether paint that would have splatted them doesn't. Asked only once nothing else stops it, so it may use up whatever saves them. */
   protected spared(_p: Player): boolean { return false; }
+  /** One control of someone who is out for good. */
+  protected after(_p: Player, _k: K.Control) {}
   private run(p: Player, shots: Flying[]) {
     const steps: Step[] = isRobot(p.id) ? this.robotSteps(p) : p.away ? [{ seq: 0, k: p.inbox.held }] : p.inbox.next();
     if (!steps.length && p.alive && p.body.ride && this.phase.is('play')) carry(this.world, p.body, p.body.ride.car, this.ticks);
@@ -318,6 +320,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       const item = K.itemOf(k);
       if (seq && P.isGun(item) && p.weapon.gun !== item && this.choosing(p)) p.weapon = P.newWeapon(item);
       if (this.night) { p.shine = shineOf(k.b); p.peers = peering(k.b); }
+      if (this.phase.is('play') && p.fate) this.after(p, k);
       if (!this.phase.is('play') || !p.alive) continue;
       const loading = p.weapon.reload > 0;
       if (this.move(p, k)) shots.push(this.shoot(p, k, seq));
@@ -496,6 +499,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.newPaint -= this.paint.slice(fresh).filter(p => gone.has(p)).length;
     this.paint = this.paint.filter(p => !gone.has(p));
     for (const p of marks) { this.cover.drop(this.covers.get(p)!); this.covers.delete(p); }
+  }
+  /** Paint of theirs that hurts nobody, on the island or on someone. */
+  protected dab(by: Player, at: K.Vec, n: K.Vec, on?: Player) {
+    const b = ++this.ballId;
+    if (on) this.say({ e: 'hit', b, by: by.id, on: on.id, at, n, safe: 1 }); else this.mark({ b, by: by.id, c: this.teams ? by.team : by.color, at, n });
   }
   private mark(paint: K.Paint, quiet = false) {
     this.painted(paint.by, paint.at, paint.n);

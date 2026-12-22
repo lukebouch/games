@@ -15,10 +15,10 @@ export type Bed = {
   /** The level of the sea at rest, and how deep it is in each cell then. */ sea: number; still: Float64Array;
 };
 
-const beds = new WeakMap<World, Bed>();
-/** Worked out once for a world, and never changed. */
+const beds = new WeakMap<World['terrain'], Bed>();
+/** Worked out once for the lie of the land, whatever stands about on it, and never changed. */
 export function bedOf(w: World): Bed {
-  const had = beds.get(w);
+  const had = beds.get(w.terrain);
   if (had) return had;
   const sea = seaOf(w), nx = (w.w + 2 * ROOM) / CELL, nz = (w.d + 2 * ROOM) / CELL, x0 = -w.w / 2 - ROOM, z0 = -w.d / 2 - ROOM;
   const high = new Float64Array(nx * nz), rough = new Float64Array(nx * nz), still = new Float64Array(nx * nz);
@@ -48,7 +48,7 @@ export function bedOf(w: World): Bed {
     for (const [to, on] of [[c - 1, i > 0], [c + 1, i < nx - 1], [c - nx, c >= nx], [c + nx, c < nx * nz - nx]] as const) if (on && !seen[to] && high[to] < sea) { seen[to] = 1; next.push(to); }
   }
   const bed = { nx, nz, x0, z0, high, rough, sea, still };
-  beds.set(w, bed);
+  beds.set(w.terrain, bed);
   return bed;
 }
 /** The level of the sea round the island: that of the widest water there is. */

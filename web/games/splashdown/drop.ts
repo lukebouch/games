@@ -13,6 +13,7 @@ import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
 import { swim } from './sea/swim.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
+import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
 import type { Jumper, Way } from './jumper.ts';
 
@@ -68,10 +69,10 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   onward(b);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
-    if (!b.tide) return afoot(w, b, m, k, wings, tick, drops);
-    // The sea isn't where it was.
-    const ball = afoot(drained(w), b, m, k, wings, tick, drops);
-    b.wade ||= wading(w, b);
+    // With a tide, the sea isn't where it was.
+    const ball = afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops);
+    if (b.tide) b.wade ||= wading(w, b);
+    keepOut(w, b);
     return ball;
   }
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;

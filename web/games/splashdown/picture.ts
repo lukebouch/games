@@ -4,6 +4,7 @@ import { bake } from '../paintball/bake.ts';
 import { buildLevel, type Level } from '../paintball/level.ts';
 import { byDay } from '../paintball/night.ts';
 import { Field } from '../paintball/scene.ts';
+import { cleared } from './visitors/grounds.ts';
 import level from './levels/island.json';
 
 type Point = [x: number, y: number, z: number];
@@ -15,7 +16,7 @@ function field() {
   if (ready) return ready;
   const canvas = document.body.appendChild(document.createElement('canvas'));
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-  const w = byDay(buildLevel(level as unknown as Level)), f = new Field(canvas), it = bake(w, true);
+  const w = byDay(buildLevel(cleared(level as unknown as Level))), f = new Field(canvas), it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
   f.setWorld(w, r.value);

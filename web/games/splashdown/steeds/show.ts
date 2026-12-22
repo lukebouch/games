@@ -11,6 +11,7 @@ import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { under, waterAt } from '../fleet/solid.ts';
+import { glimpse } from '../guide/glimpse.ts';
 import { meant, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { nowAndThen, strideOf } from '../wildlife/bones.ts';
@@ -18,6 +19,7 @@ import { DESERT, GRASS, ROCK, SAND, SNOW, WOODS, cellAt, landOf } from '../wildl
 import { KINDS, SPEC, type Name } from './kinds.ts';
 import { SIZE, rail, steed, type Look } from './models.ts';
 import { AFLOAT, ALOFT, BALKS, GRAZES, TUCKED, UNDER, WILD } from './move.ts';
+import { HEN, PINTO, RUSSET } from './pages.ts';
 import { seated } from './rider.ts';
 import * as S from './sounds.ts';
 import { besideOf, within } from './step.ts';
@@ -85,6 +87,16 @@ export const showSteeds: Show = stage => {
     p.down = Math.max(b.down, b.bows * BOWS[b.kind]); p.alert = b.alert; p.warn = b.kind === 'horse' ? 0 : b.warn; p.spread = b.spread; p.tucked = b.tucked; p.turn = b.looks; p.lean = b.lean; p.flex = b.flex;
     p.fur = b.fur; p.coat = b.coat; p.ridden = b.rider > 0; p.far = b.far; p.lie = 0; p.wet = b.wet ? 0.3 : 0;
     return p;
+  }
+
+  /** Tells the field guide what is to be seen of one, its middle at `y`. */
+  function noted({ kind, x, z, fur, go, gait, tucked }: Beast, y: number, size: number) {
+    if (!glimpse(kind, x, y, z, size)) return;
+    if (gait > 1.5 && go > 0.8 && (kind === 'horse' || kind === 'ostrich')) glimpse(kind === 'horse' ? 'horse/run' : 'ostrich/run', x, y, z, size);
+    if (kind === 'horse' && fur === PINTO) glimpse('horse/pinto', x, y, z, size);
+    if (kind === 'ostrich' && fur === HEN) glimpse('ostrich/hen', x, y, z, size);
+    if (kind === 'tortoise' && fur === RUSSET) glimpse('tortoise/russet', x, y, z, size);
+    if (kind === 'tortoise' && tucked > 0.8) glimpse('tortoise/shut', x, y, z, size);
   }
 
   // ---- Where each is
@@ -321,7 +333,7 @@ export const showSteeds: Show = stage => {
         if (d > SEEN || !field.inView(b.x, b.y + s.high / 2, b.z, s.long * 1.5 + 0.6)) continue;
         boxes.light = b.light; b.far = d < FULL ? 0 : d < PART ? 1 : 2;
         steed(r.reset().move(b.x, b.y, b.z).ry(b.yaw), b.kind, pose(b));
-        foam(b, d);
+        foam(b, d); if (d < PART) noted(b, b.y + (b.kind === 'dolphin' ? 0 : s.high * 0.55), s.long * 2);
         if (d > PART || b.kind === 'dolphin' || b.on & AFLOAT) continue;
         const y = b.on & ALOFT ? under(w, b.x, b.z, b.y, 0) : b.y, small = 1 - clamp((b.y - y) / 5, 0, 0.7);
         field.shades.rig.reset().move(b.x, y + 0.02, b.z).ry(b.yaw).rx(b.on & ALOFT ? 0 : b.pitch).box(s.wide * 2.2 * small, 0.004, s.long * 1.75 * small, '#000');

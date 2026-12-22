@@ -154,7 +154,9 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         float folds = .28 + 1.15 * s.w;
         vec3 pale = mix(shade.xyz, cream.xyz, clamp(.12 + .78 * side * side, 0., 1.));
         vec3 funnel = pale * folds * mix(1.02, .62, smoothstep(.45, 1.05, u));
-        vec3 skirt = dust.xyz * (.42 + .6 * side) * (.32 + 1.1 * s.w) * mix(.75, 1.15, clamp(h / 20., 0., 1.));
+        // What it throws up is of its own colour, but in the same light as the rest, and there is air between.
+        vec3 falls = mix(shade.xyz * 1.2, cream.xyz * 1.15, clamp(.16 + .78 * side, 0., 1.));
+        vec3 skirt = mix(dust.xyz * falls * 1.4, pale, .2) * (.32 + 1.1 * s.w) * mix(.75, 1.15, clamp(h / 20., 0., 1.));
         // The cloud is dark underneath and light on top.
         float up = clamp((p.y - hangs(length(p.xz - foot.xz - lean.xy))) / 48., 0., 1.);
         vec3 over = mix(shade.xyz * .56, cream.xyz, up * up * .85 + .12) * (.55 + .8 * s.w);

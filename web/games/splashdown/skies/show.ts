@@ -25,13 +25,17 @@ const SOUND = 340, LATEST = 3;
 const LOW = 25, HIGH = 180;
 /** How much more cloud than on a fine day it takes for it to close over, and to cover the sky (days.ts Look). */
 const THIN = 0.1, THICK = 0.24;
+/** The sky that gathers for a twister (tempest/) on a day with no storm of its own, how far it goes toward that, and how far at the horizon, which stays lighter. */
+const SQUALL = DAYS.find(d => d.turns?.look.bolts)!, GATHERS = 0.88, EDGE = 0.62;
+/** Wind like this on a day without snow may bring one. */
+const BLOWY = 1.3;
 /** Seconds of the hardest rain that it takes to wash the paint pale. */
 const WASH = 12;
 const LIT = new Color('#dfe3ff'), WHITE = new Color('#ffffff');
 
 export const showSkies: Show = ({ field, world, view, left, tell, news, me }) => {
   let on: World | null = null, day = -1, line: Skyline | null = null, roof: Shelter | null = null;
-  const falls = new Map<Kind, Falling>(), c = new Color();
+  const falls = new Map<Kind, Falling>(), c = new Color(), squall = new Skyline(SQUALL).at(1);
   let rod: Rod | null = null, bow: Bow | null = null, deck: Deck | null = null, last: Bolt | null = null, heard: Bolt | null = null, due: { at: number; near: number; side: number }[] = [];
   /** Seconds until the next piece of the rain's and the wind's sound. */
   let patter = 0, gale = 0, time = 0;
@@ -49,7 +53,7 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
     if (any('drift')) { const kind = season === 'spring' ? 'petals' : 'leaves'; falls.set(kind, new Falling(kind, field.stage)); }
     if (any('bolts')) rod ??= new Rod(field.stage);
     if (any('bow')) bow ??= new Bow(field.stage);
-    if (Math.max(look.cover ?? 0, turns?.look.cover ?? 0) > THIN) deck ??= new Deck(field.stage);
+    if (Math.max(look.cover ?? 0, turns?.look.cover ?? 0) > THIN || (look.wind ?? 1) >= BLOWY && !DAYS[day].white) deck ??= new Deck(field.stage);
   }
   /** How hard something blows about now, as it goes from one weather to the next. */
   const much = (k: 'rain' | 'snow' | 'drift' | 'bolts' | 'bow' | 'wind', u: number) => { const { look, turns } = DAYS[day], from = look[k] ?? (k === 'wind' ? 1 : 0); return lerp(from, turns?.look[k] ?? from, u); };
@@ -94,6 +98,12 @@ export const showSkies: Show = ({ field, world, view, left, tell, news, me }) =>
         // It lights the island from where the sun is, so everything throws a shadow for a moment.
         s.weather.y = Math.max(s.weather.y, lerp(s.weather.y, 1.5, f)); s.weather.z += 0.8 * f;
         for (const k of ['high', 'air', 'cream', 'shade'] as const) s[k].lerp(LIT, 0.42 * f);
+      }
+      if (gloom.gathers > 0 && !much('bolts', 1)) {
+        const g = gloom.gathers * GATHERS, e = gloom.gathers * EDGE;
+        for (const k of ['high', 'ridge', 'shade', 'cream'] as const) s[k].lerp(squall[k], g);
+        s.air.lerp(squall.air, e); s.warm.lerp(squall.warm, e); s.dusk.lerp(squall.dusk, g); s.weather.lerp(squall.weather, g);
+        s.near = lerp(s.near, squall.near, e); s.far = lerp(s.far, squall.far, e);
       }
       if (gloom.value > 0) {
         const g = gloom.value;

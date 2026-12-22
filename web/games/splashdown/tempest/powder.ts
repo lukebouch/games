@@ -13,39 +13,47 @@ const STEP = 1 / 30;
 /** How hard it is pulled down a slope, and what slows it, for each second; how fast it is drawn along by the snow under it. */
 const FALLS = 5.2, DRAGS = 0.34, GRIPS = 2.6;
 /** How quickly it boils up, as a share of how fast it goes, and how high it can get, in metres. */
-const BOILS = 0.3, HIGHEST = 27;
+const BOILS = 0.34, HIGHEST = 33;
+/** How much faster it boils up in front, where it runs into still air. */
+const HEADS = 2.6;
 /** Seconds it takes to thin out by two thirds while it still goes, and once it doesn't. */
 const HANGS = 11, SETTLES = 3.4;
+/** How much of it is left behind as haze, for each second, and seconds until that has thinned by two thirds. */
+const LEAVES = 0.5, LINGERS = 17;
 /** Seconds after which what it is made of has gone round once, as drawn. */
 const ROUND = 2.6;
 
 const CODE = `
-// How much of it is in the air there. The second number is how light it is for its heaps, and the third how far up in it that is.
-vec3 stuff(vec3 p) {
-  vec2 at = (p.xz - grid.xy) / grid.z;
-  vec4 f = textureLod(puff, at, 0.);
+// How far up the ground, how high the powder stands there, how much there is of it, and how much haze it has left behind.
+vec4 lies(vec3 p) {
+  return textureLod(puff, (p.xz - grid.xy) / grid.z, 0.);
+}
+// How much of it is in the air there, how light it is for its heaps, how far up in it that is, and how nearly it has come to rest.
+vec4 stuff(vec3 p, vec4 f) {
   float h = p.y - f.x;
-  if (f.z < .012 || h > f.y * 1.45 + 1. || h < -9.) {
-    return vec3(0., .5, 0.);
+  if (f.z < .012 || h > f.y * 1.5 + 1. || h < -9.) {
+    return vec4(0., .5, 0., 1.);
   }
-  vec4 goes = textureLod(drift, at, 0.);
-  // The same heaps twice, each carried along for a while and faded out as it is taken back.
+  vec4 goes = textureLod(drift, (p.xz - grid.xy) / grid.z, 0.);
+  // The same heaps twice, each carried along for a while and faded out as it is taken back. They roll over forward as they go.
   float a0 = fract(clock.x);
   float a1 = fract(clock.x + .5);
-  vec3 q = vec3(p.x, (p.y - f.x * .6) * 1.15 - clock.y, p.z);
-  vec3 off = vec3(goes.x, -abs(goes.z), goes.y) * clock.z;
-  float n0 = textureLod(noise, (q - off * (a0 - .5)) / 41., 0.).y;
-  float n1 = textureLod(noise, (q - off * (a1 - .5)) / 41. + vec3(.37, .11, .59), 0.).y;
+  vec3 q = vec3(p.x, (p.y - f.x * .6) * 1.1 - clock.y, p.z);
+  vec3 off = vec3(goes.x, -abs(goes.z), goes.y) * (clock.z * (.75 + .5 * clamp(h / max(f.y, 1.), 0., 1.)));
+  float n0 = textureLod(noise, (q - off * (a0 - .5)) / 74., 0.).y;
+  float n1 = textureLod(noise, (q - off * (a1 - .5)) / 74. + vec3(.37, .11, .59), 0.).y;
   float heap = mix(n0, n1, abs(a0 * 2. - 1.));
-  float f0 = textureLod(noise, (q - off * (a0 - .5)) / 12.5, 0.).y;
-  float f1 = textureLod(noise, (q - off * (a1 - .5)) / 12.5 + vec3(.71, .23, .05), 0.).y;
+  float f0 = textureLod(noise, (q - off * (a0 - .5)) / 23., 0.).y;
+  float f1 = textureLod(noise, (q - off * (a1 - .5)) / 23. + vec3(.71, .23, .05), 0.).y;
   float fine = mix(f0, f1, abs(a0 * 2. - 1.));
-  float body = heap * .64 + fine * .36;
-  float top = f.y * (.3 + 1.1 * body);
-  float edge = clamp((top - h) / (.5 + f.y * .09), 0., 1.);
-  // Where there is less of it, it goes to rags rather than to mist.
-  float much = clamp(f.z * 1.5 - (1. - body) * .55, 0., 1.);
-  return vec3(edge * much, body, clamp(h / max(top, 1.), 0., 1.));
+  float body = heap * .66 + fine * .34;
+  // Each heap stands well up out of the next, and is as steep as a wall.
+  float top = f.y * (.16 + 1.42 * body);
+  float edge = clamp((top - h) / (.6 + f.y * .07), 0., 1.);
+  // Where there is less of it, it goes to rags rather than to mist, and where it comes to rest it thins.
+  float rest = 1. - smoothstep(.6, 3., goes.z);
+  float much = clamp(f.z * 1.6 - (1. - body) * (.55 + .5 * rest), 0., 1.) * (1. - .45 * rest);
+  return vec4(edge * much, body, clamp(h / max(f.y * 1.1, 1.), 0., 1.), rest);
 }
 vec4 veil(vec3 eye, vec3 way, float far, float dither) {
   vec3 sum = vec3(0.);
@@ -67,28 +75,61 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
       break;
     }
     vec3 p = eye + way * t;
-    vec4 f = textureLod(puff, (p.xz - grid.xy) / grid.z, 0.);
-    float over = p.y - f.x - f.y * 1.45 - 1.;
+    vec4 f = lies(p);
+    float up = p.y - f.x;
+    float over = min(up - f.y * 1.5 - 1., max(up - 13., .3 - f.w * 20.));
+    if (f.z < .012) {
+      over = max(up - 13., 5. - f.w * 400.);
+    }
     pace = 1.5 + t * .009;
-    if (over > 1. || f.z < .012) {
+    if (over > 1.) {
       t += clamp(over * .55, pace * 1.3, 11.);
     } else {
-      vec3 s = stuff(p);
+      // Thinner about their own head, so that whoever is in it still sees what is next to them.
+      float close = .14 + .86 * smoothstep(1., 16., t);
+      vec4 s = stuff(p, f);
       if (s.x > .004) {
-        // What of the sun gets there, from how much more there is a little way toward it.
-        vec3 up = stuff(p + sun.xyz * (2.2 + f.y * .13));
-        float light = exp(-2.4 * up.x) * (.4 + .6 * s.z);
-        float folds = smoothstep(lit.w, lit.w + .3, s.y);
-        vec3 col = mix(shade.xyz, lit.xyz, clamp(light * (.28 + .72 * folds) + folds * .2, 0., 1.)) * (.7 + .3 * smoothstep(0., .6, s.z));
+        // What of the sun gets there, from how much more there is a little way toward it, and further on.
+        vec3 on = p + sun.xyz * (2. + f.y * .11);
+        vec3 on2 = p + sun.xyz * (5. + f.y * .42);
+        vec4 s1 = stuff(on, lies(on));
+        vec4 s2 = stuff(on2, lies(on2));
+        float light = exp(-s1.x * 1.7 - s2.x * 1.5) * (.35 + .65 * s.z);
+        // Each heap has a side to the sun and one away from it, and between them it is dark.
+        float side = clamp(.5 + (s.y - s1.y) * 2.8, 0., 1.);
+        float folds = smoothstep(lit.w, lit.w + .34, s.y);
+        float bright = clamp(light * (.1 + .3 * folds + .8 * side), 0., 1.);
+        vec3 dark = shade.xyz * ((.4 + .6 * smoothstep(0., .8, s.z)) * (.74 + .26 * folds));
+        vec3 col = mix(dark, lit.xyz, bright);
+        // What has come to rest is colder, with less of the sun in it.
+        col = mix(col, mix(shade.xyz * (.8 + .35 * s.z), lit.xyz, .22 + .2 * bright), s.w * .65);
         col = mix(col, air.xyz, clamp((t - haze.x) / haze.y, 0., 1.) * haze.z);
-        // Thinner about their own head, so that whoever is in it still sees what is next to them.
-        float hides = 1. - exp(-s.x * .62 * pace * (.14 + .86 * smoothstep(1., 16., t)));
+        float hides = 1. - exp(-s.x * 1.05 * pace * close);
         sum += col * (hides * left);
+        left *= 1. - hides;
+      }
+      // What hangs over where it has been.
+      float hang = f.w * clamp((13. - up) / 9., 0., 1.) * smoothstep(-6., 0., up);
+      if (hang > .01) {
+        float wisp = textureLod(noise, vec3(p.x + clock.y * .5, p.y * 2., p.z) / 73., 0.).x;
+        float hides = 1. - exp(-hang * (.25 + 1.3 * wisp) * .03 * pace * close);
+        sum += mix(shade.xyz * 1.1 + lit.xyz * .3, air.xyz, .35) * (hides * left);
         left *= 1. - hides;
       }
       t += pace;
     }
   }
+  // Its shadow on whatever is behind it, which is what tells how high it stands.
+  vec3 g = eye + way * far;
+  float hid = 0.;
+  for (int i = 1; i < 4; i++) {
+    vec3 on = g + sun.xyz * (float(i) * float(i) * 3.4);
+    vec4 f = lies(on);
+    hid += clamp((f.x + f.y * .95 - on.y) / 4., 0., 1.) * clamp(f.z * 1.5, 0., 1.);
+  }
+  float dims = shade.w * (1. - exp(-hid * 1.4));
+  sum += shade.xyz * (.3 * dims * left);
+  left *= 1. - dims;
   return vec4(sum, 1. - left);
 }`;
 const NUMBERS = ['grid', 'low', 'high', 'clock', 'sun', 'lit', 'shade', 'air', 'haze'] as const;
@@ -104,8 +145,8 @@ export class Powder implements Veil {
   readonly pictures: { noise: { value: Data3DTexture }; puff: { value: DataTexture }; drift: { value: DataTexture } };
   /** The ground under each cell, and what is over it: how much there is, how high it stands, and which way it goes. */
   private readonly bed = new Float32Array(N * N);
-  private much = new Float32Array(N * N); private tall = new Float32Array(N * N); private u = new Float32Array(N * N); private v = new Float32Array(N * N);
-  private spare = [0, 1, 2, 3].map(() => new Float32Array(N * N));
+  private much = new Float32Array(N * N); private tall = new Float32Array(N * N); private u = new Float32Array(N * N); private v = new Float32Array(N * N); private hung = new Float32Array(N * N);
+  private spare = [0, 1, 2, 3, 4].map(() => new Float32Array(N * N));
   private owed = 0; private time = 0; private x0 = 0; private z0 = 0;
   /** Whether there is any of it left. */
   alive = false;
@@ -114,7 +155,7 @@ export class Powder implements Veil {
   start(s: Slide) {
     const { bed } = s.flow;
     this.x0 = s.x0; this.z0 = s.z0; this.owed = this.time = 0; this.alive = false; this.on = false;
-    for (const l of [this.much, this.tall, this.u, this.v]) l.fill(0);
+    for (const l of [this.much, this.tall, this.u, this.v, this.hung]) l.fill(0);
     for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) { const c = k * 2 * SIDE + i * 2; this.bed[k * N + i] = (bed[c] + bed[c + 1] + bed[c + SIDE] + bed[c + SIDE + 1]) / 4; }
     this.numbers.grid.value.set(s.x0, s.z0, N * WIDE, 0);
   }
@@ -126,7 +167,7 @@ export class Powder implements Veil {
     if (done) this.tell();
   }
   private step(a: Still | null) {
-    const { bed, much, tall, u, v, spare: [m2, t2, u2, v2] } = this;
+    const { bed, much, tall, u, v, hung, spare: [m2, t2, u2, v2, h2] } = this;
     if (a) for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) {
       const c = k * N + i;
       let flux = 0, vx = 0, vz = 0;
@@ -139,7 +180,7 @@ export class Powder implements Veil {
       u[c] += (vx * 1.22 - u[c]) * e; v[c] += (vz * 1.22 - v[c]) * e;
     }
     // Carried along by itself: each cell gets what was a step's way upwind of it.
-    let any = 0;
+    let any = 0, hangs = 0;
     for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) {
       const c = k * N + i, p = Math.min(N - 1.01, Math.max(0, i - u[c] * STEP / WIDE)), q = Math.min(N - 1.01, Math.max(0, k - v[c] * STEP / WIDE)), pi = Math.floor(p), qi = Math.floor(q), x = p - pi, y = q - qi, o = qi * N + pi, w0 = (1 - x) * (1 - y), w1 = x * (1 - y), w2 = (1 - x) * y, w3 = x * y;
       const of = (l: Float32Array) => l[o] * w0 + l[o + 1] * w1 + l[o + N] * w2 + l[o + N + 1] * w3, round = (l: Float32Array) => (l[c - 1] + l[c + 1] + l[c - N] + l[c + N]) / 4;
@@ -151,36 +192,45 @@ export class Powder implements Veil {
         const heavy = Math.min(1, m * 2);
         a0 += (bed[c - 1] - bed[c + 1]) / (2 * WIDE) * FALLS * heavy * STEP * 2; b0 += (bed[c - N] - bed[c + N]) / (2 * WIDE) * FALLS * heavy * STEP * 2;
         const slow = 1 / (1 + DRAGS * STEP * (1 + s * 0.06)); a0 *= slow; b0 *= slow;
-        t = Math.min(HIGHEST, t + s * BOILS * STEP * Math.min(1, m * 5) * (1 - t / HIGHEST)); m /= 1 + STEP / (s > 4 ? HANGS : SETTLES);
+        // How much less there is a little way on than here: all of it at the front, and none behind that.
+        const pi2 = Math.max(0, Math.min(N - 1, Math.round(i + a0 / (s + 0.1) * 2.4))), qi2 = Math.max(0, Math.min(N - 1, Math.round(k + b0 / (s + 0.1) * 2.4))), head = Math.max(0, Math.min(1, 1 - much[qi2 * N + pi2] / m * 1.6));
+        t = Math.min(HIGHEST, t + s * BOILS * (1 + HEADS * head) * STEP * Math.min(1, m * 5) * (1 - t / HIGHEST)); m /= 1 + STEP / (s > 4 ? HANGS : SETTLES);
         if (s < 3) t += (Math.max(2, t * 0.7) - t) * 0.12 * STEP;
         any += m;
       } else { m = 0; t *= 0.97; a0 *= 0.9; b0 *= 0.9; }
+      h2[c] = Math.min(1, (hung[c] + (round(hung) - hung[c]) * 0.05 + m * LEAVES * STEP) / (1 + STEP / LINGERS));
+      hangs += h2[c];
       m2[c] = m; t2[c] = t; u2[c] = a0; v2[c] = b0;
     }
-    this.spare = [much, tall, u, v]; this.much = m2; this.tall = t2; this.u = u2; this.v = v2;
-    this.alive = any > 0.25;
+    this.spare = [much, tall, u, v, hung]; this.much = m2; this.tall = t2; this.u = u2; this.v = v2; this.hung = h2;
+    this.alive = any > 0.25 || hangs > 6;
   }
   private tell() {
-    const { bed, much, tall, u, v, x0, z0, pictures: { puff: { value: puff }, drift: { value: drift } }, numbers } = this, p = puff.image.data as Uint16Array, d = drift.image.data as Uint16Array, half = DataUtils.toHalfFloat;
+    const { bed, much, tall, u, v, hung, x0, z0, pictures: { puff: { value: puff }, drift: { value: drift } }, numbers } = this, p = puff.image.data as Uint16Array, d = drift.image.data as Uint16Array, half = DataUtils.toHalfFloat;
     let i0 = N, i1 = 0, k0 = N, k1 = 0, low = Infinity, high = -Infinity;
     for (let c = 0, o = 0; c < N * N; c++, o += 4) {
-      p[o] = half(bed[c]); p[o + 1] = half(tall[c]); p[o + 2] = half(Math.min(1, much[c])); d[o] = half(u[c]); d[o + 1] = half(v[c]); d[o + 2] = half(Math.sqrt(u[c] * u[c] + v[c] * v[c]) * 0.35);
-      if (much[c] < 0.01) continue;
+      p[o] = half(bed[c]); p[o + 1] = half(tall[c]); p[o + 2] = half(Math.min(1, much[c])); p[o + 3] = half(hung[c] < 0.02 ? 0 : hung[c]); d[o] = half(u[c]); d[o + 1] = half(v[c]); d[o + 2] = half(Math.sqrt(u[c] * u[c] + v[c] * v[c]) * 0.35);
+      if (much[c] < 0.01 && hung[c] < 0.02) continue;
       const i = c % N, k = (c - i) / N;
       if (i < i0) i0 = i; if (i > i1) i1 = i; if (k < k0) k0 = k; if (k > k1) k1 = k;
-      if (bed[c] < low) low = bed[c]; if (bed[c] + tall[c] * 1.45 > high) high = bed[c] + tall[c] * 1.45;
+      if (bed[c] < low) low = bed[c]; const top = bed[c] + Math.max(13, much[c] < 0.01 ? 0 : tall[c] * 1.5); if (top > high) high = top;
     }
     puff.needsUpdate = drift.needsUpdate = true;
     this.on = this.alive && high > low;
-    if (this.on) { numbers.low.value.set(x0 + (i0 - 1) * WIDE, low - 6, z0 + (k0 - 1) * WIDE, 0); numbers.high.value.set(x0 + (i1 + 2) * WIDE, high + 1, z0 + (k1 + 2) * WIDE, 0); }
+    if (this.on) { 
+      // With room for its shadow, on the side away from the sun.
+      const { x, y, z } = seen.sun.value, long = 26 / Math.max(0.35, y);
+      numbers.low.value.set(x0 + (i0 - 1) * WIDE - Math.max(0, x) * long, low - 9, z0 + (k0 - 1) * WIDE - Math.max(0, z) * long, 0);
+      numbers.high.value.set(x0 + (i1 + 2) * WIDE + Math.max(0, -x) * long, high + 1, z0 + (k1 + 2) * WIDE + Math.max(0, -z) * long, 0);
+    }
   }
   /** In the light there is, seen as far as anyone can see. Ultra (`rich`) has a longer way from light to dark, and would have it all one white. */
   show(near: number, far: number, rich: boolean) {
-    const n = this.numbers, own = rich ? { r: 0.26, g: 0.38, b: 0.6, lit: 1.16, folds: 0.4 } : { r: 0.6, g: 0.69, b: 0.85, lit: 1, folds: 0.32 }, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
+    const n = this.numbers, own = rich ? { r: 0.29, g: 0.38, b: 0.54, lit: 1, folds: 0.3 } : { r: 0.62, g: 0.69, b: 0.82, lit: 0.88, folds: 0.26 }, { cream, shade, air, sun, weather } = seen, dim = Math.min(1, 0.45 + 0.55 * weather.value.y);
     n.clock.value.set(this.time / ROUND % 1, this.time * 0.9 % 4096, ROUND, 0);
     n.sun.value.set(sun.value.x, Math.max(0.35, sun.value.y), sun.value.z, 0);
     n.lit.value.set((cream.value.r + dim * 0.95) / 2, (cream.value.g + dim * 0.97) / 2, (cream.value.b + dim) / 2, 0).multiplyScalar(own.lit).setW(own.folds);
-    n.shade.value.set(shade.value.r * own.r, shade.value.g * own.g, shade.value.b * own.b, 0);
+    n.shade.value.set(shade.value.r * own.r, shade.value.g * own.g, shade.value.b * own.b, 0.52 * weather.value.y);
     n.air.value.set(air.value.r, air.value.g, air.value.b, 0);
     n.haze.value.set(near, Math.max(60, far - near) * 1.4, 0.7, 0);
   }

@@ -14,6 +14,7 @@ import { DAYS } from '../skies/days.ts';
 import { want } from '../sound/moments.ts';
 import { moo } from '../wildlife/sounds.ts';
 import { Funnel, grown } from './funnel.ts';
+import { seaOf } from '../wave/bed.ts';
 import { gloom } from './gloom.ts';
 import { halt } from './halts.ts';
 import { Litter } from './litter.ts';
@@ -22,7 +23,7 @@ import * as S from './sounds.ts';
 import { stuff } from './stuff.ts';
 import { Track, grows } from './track.ts';
 import { whirling } from './whirled.ts';
-import { CORE, FAILS, LASTS, REACHES, TOUCHES, WIDENS, bends, leanAt, newFoot, numbers, twisterOf } from './wind.ts';
+import { CORE, FAILS, LASTS, REACHES, TOUCHES, WIDENS, bends, ease, leanAt, newFoot, numbers, twisterOf } from './wind.ts';
 
 /** What it throws up over water, and over whatever grows. */
 const SPRAY = new Color('#cfdde4'), EARTH = new Color('#7a6248');
@@ -30,6 +31,8 @@ const SPRAY = new Color('#cfdde4'), EARTH = new Color('#7a6248');
 const TOLD = 2.5, NEWS = 30;
 /** Seconds after it touches that it finds a cow. */
 const COW = 7;
+/** Seconds in that the whole sky has gathered over it, which is before the funnel is more than a point. */
+const GATHERED = 13;
 /** How far from its middle its cloud darkens the day as much as it does, and how much further that takes to wear off, in metres. */
 const SHADES = 80, FADES = 240;
 /** How far off it is heard as well as can be, and how far off it is felt, by the music, in metres. */
@@ -51,7 +54,7 @@ export const showTwister: Show = stage => {
   /** It has blown over. What it did to the grass stays until the match is done with. */
   function end(w: World | null, all = true) {
     if (funnel) funnel.on = false;
-    gloom.value = 0;
+    gloom.value = gloom.gathers = 0;
     litter?.dispose(); litter = null; puffs?.dispose(); puffs = null; s = -1; fear = 0;
     if (w) w.gale = undefined;
     if (all) { track?.dispose(); track = null; id = 0; }
@@ -59,7 +62,7 @@ export const showTwister: Show = stage => {
   /** What is under it now. */
   function dust(w: World, dt: number) {
     const { terrain } = w, i = Math.floor(foot.x + w.w / 2), k = Math.floor(foot.z + w.d / 2);
-    if (foot.wet || i < 0 || k < 0 || i >= w.w || k >= w.d) under.copy(SPRAY);
+    if (foot.wet || i < 0 || k < 0 || i >= w.w || k >= w.d || terrain.h[k * w.w + i] < seaOf(w)) under.copy(SPRAY);
     else { const cap = terrain.cap[k * w.w + i]; if (grows(cap)) under.copy(EARTH); else { const [r, g, b] = groundColour(cap, w.backdrop.ground); under.setRGB(r, g, b).lerp(EARTH, 0.25); } }
     skirt.lerp(under, 1 - Math.exp(-dt * 1.6));
   }
@@ -108,11 +111,12 @@ export const showTwister: Show = stage => {
       const [n, start] = v.twister, me = stage.me(), t = Math.max(0, me?.gale ? me.gale.t - 1 + part : tick + part - start);
       if (n !== id) begin(w, n, t);
       s = t * TICK;
-      if (s > LASTS) { funnel.on = false; gloom.value = 0; if (puffs) puffs.mesh.visible = false; return; }
+      if (s > LASTS) { funnel.on = false; gloom.value = gloom.gathers = 0; if (puffs) puffs.mesh.visible = false; return; }
       const tw = twisterOf(w, id);
       tw.at(t, foot);
       dust(w, dt); flicker();
       const eye = field.cam.position;
+      gloom.gathers = ease(s, 0, GATHERED) * (1 - ease(s, FAILS + 2, LASTS));
       gloom.value = grown(s) * Math.min(1, Math.max(0, 1 - (Math.hypot(foot.x + foot.lx - eye.x, foot.z + foot.lz - eye.z) - SHADES) / FADES));
       const fog = field.stage.fog as unknown as { near: number; far: number }, calm = still() ? 0.3 : saving() ? 0.5 : 1;
       funnel.show(s, foot, skirt, foot.force * Math.min(1, foot.wide), flash, fog.near, fog.far);

@@ -58,11 +58,12 @@ export function grown(l: Land, forage: readonly number[]): Grown[] {
 // ---- The land, looked over once
 type Survey = { /** Every metre each haunt would do for, every one that can be got to, and every one with something flat on it. */ at: Record<Haunt, Int32Array>; seen: Uint8Array; laid: Uint8Array; trunks: readonly (readonly [x: number, z: number, side: number])[] };
 const known = new WeakMap<Land, Survey>();
+/** Nothing lies on it, and nobody has planted anything there. */
+const bare = (w: World, l: Land, c: number) => !l.thick[c] && l.head[c] >= 19 && Math.abs(l.y[c] - w.terrain.h[c]) <= 0.01;
 /** Whether a metre of ground would do for one that likes such a place. */
 function suits(w: World, l: Land, h: Haunt, c: number): boolean {
   const cap = w.terrain.cap[c], of = l.of[c], deep = depthAt(l, c), open = l.head[c] === 255;
-  // Nothing lies on it, and nobody has planted anything there.
-  if (l.thick[c] || l.head[c] < 19 || Math.abs(l.y[c] - w.terrain.h[c]) > 0.01) return false;
+  if (!bare(w, l, c)) return false;
   if (h === 'seabed') return open && deep > 1.7 && deep < 4.6 && l.water[c] < 0.3 && l.wide[c] >= 1;
   if (h === 'pond') return deep > 0.1 && deep < 1.05 && l.water[c] > 0.3 && (cap === STILL || of === WOODS || of === GRASS) && l.head[c] >= 21;
   if (deep > 0) return false;
@@ -132,11 +133,14 @@ function survey(w: World): Survey {
   const l = landOf(w);
   let s = known.get(l);
   if (s) return s;
-  const seen = reached(w, l), laid = covered(w, l), at = {} as Record<Haunt, Int32Array>;
+  const seen = reached(w, l), laid = covered(w, l), at = {} as Record<Haunt, Int32Array>, some: number[] = [];
+  // Every match has land of its own, and its server stands still while this is done, so what would do for nothing is left out once and not for each haunt.
+  for (let k = 14; k < l.d - 14; k++) for (let i = 14; i < l.w - 14; i++) { const c = k * l.w + i; if (seen[c] && !laid[c] && bare(w, l, c)) some.push(c); }
   for (const h of new Set(PLANTS.map(p => p.haunt))) {
     if (h === 'trunk') { at[h] = new Int32Array(); continue; }
     const all: number[] = [];
-    for (let k = 14; k < l.d - 14; k++) for (let i = 14; i < l.w - 14; i++) { const c = k * l.w + i; if ((h === 'nowhere' || l.of[c] !== OTHER || h === 'cave' || h === 'seabed' || h === 'pond') && seen[c] && !laid[c] && suits(w, l, h, c)) all.push(c); }
+    const any = h === 'nowhere' || h === 'cave' || h === 'seabed' || h === 'pond';
+    for (const c of some) if ((any || l.of[c] !== OTHER) && suits(w, l, h, c)) all.push(c);
     at[h] = Int32Array.from(all);
   }
   known.set(l, s = { at, seen, laid, trunks: trunks(w, l, seen) });

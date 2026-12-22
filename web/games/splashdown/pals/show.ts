@@ -5,7 +5,6 @@ import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import type { Rig } from '../../../kit/three/rig.ts';
 import { SOAKED } from '../../paintball/streams.ts';
 import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
@@ -17,6 +16,7 @@ import { standsOf } from '../parklife/stand.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { strew } from '../toys/toy.ts';
+import { DOES, ODD, PAGE, bundle } from './pages.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import { ABOARD, GLADLY, GOING, GROUND, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, follows, go, newLead, newPal, put, type Lead, type Pal } from './go.ts';
 import { BEG, CRAB, DIG, DOG, DUCK, FOX, GREET, HOP, KID, KINDS, LOOK, PARROT, PIGLET, RACCOON, ROLL, SIT, SLEEP, SNIFF, SPIN, isOdd, kindOf, nameOf } from './kinds.ts';
@@ -151,14 +151,16 @@ export const showPals: Show = s => {
     if (o.lit < 0 || (o.n + turn) % 10 === 0) { o.lit = time; field.light(pal.x, pal.y + 0.4, pal.z, o.light); }
     boxes.light = o.light;
     r.reset().move(pal.x, pal.y, pal.z);
-    drawPal(r, o.d, pal, o.about, o.look, seen < FULL ? 0 : seen < PART ? 1 : 2, o.about.t, o.hark, o.kind === RACCOON && o.sign ? carries : null, o.act[0] === WAIT && !o.met);
+    drawPal(r, o.d, pal, o.about, o.look, seen < FULL ? 0 : seen < PART ? 1 : 2, o.about.t, o.hark, o.kind === RACCOON && o.sign ? bundle : null, o.act[0] === WAIT && !o.met);
     const y = pal.place === GROUND && !pal.leap && !pal.swims;
     if (y && seen < 45) shades.rig.reset().move((pal.x + pal.hx) / 2, Math.min(pal.y, pal.hy) + 0.02, (pal.z + pal.hz) / 2).ry(Math.atan2(pal.hx - pal.x, pal.hz - pal.z)).box(size[1] * 1.3, 0.004, size[0] * 0.95, '#000');
-    const page = PAGES[o.kind]; glimpse(page, pal.x, pal.y + size[2] / 2, pal.z, Math.max(0.8, size[0])); if (isOdd(o.look)) glimpse(`${page}/odd`, pal.x, pal.y + size[2] / 2, pal.z, Math.max(0.8, size[0]));
+    const mid = pal.y + size[2] / 2, wide = Math.max(0.8, size[0]); glimpse(PAGE[o.kind], pal.x, mid, pal.z, wide); if (isOdd(o.look)) glimpse(ODD[o.kind], pal.x, mid, pal.z, wide); if (does(o)) glimpse(DOES[o.kind], pal.x, mid, pal.z, wide);
   }
   /** Whether you look out of your own eyes, rather than at yourself from behind. */
   const inside = () => { const m = s.me(), c = field.cam.position; return !!m && Math.hypot(c.x - m.x, c.z - m.z) < 0.5 && c.y - m.y < 2.1; };
-  const PAGES = KINDS.map(k => `pal-${k.name}`), press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
+  /** Whether it is at what there is a picture of on its page. */
+  const does = ({ kind, pal, sign }: One) => { const d = pal.doing; return kind === DOG ? d === POINTS : kind === DUCK ? pal.swims : kind === PARROT ? d === SPIN || d === HOP || d === GLADLY : kind === RACCOON ? !!sign : kind === PIGLET ? d === ROLL && pal.since > 0.5 : kind === KID ? !!pal.leap : d === SLEEP && pal.since > 1; };
+  const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
     view(next, own) {
@@ -267,5 +269,3 @@ export const showPals: Show = s => {
     return null;
   }
 };
-/** What it brings, held up in its teeth: a bundle in a spotted cloth, as nobody is to know until it is put down. */
-const carries = (r: Rig) => { r.push().move(0, -0.09, -0.27).rz(0.1).box(0.2, 0.17, 0.18, '#e2473f').box(0.09, 0.07, 0.08, '#c93a33', 0, 0.11, 0).box(0.204, 0.045, 0.05, '#fff6e6', 0, 0.02, 0.03).box(0.05, 0.045, 0.184, '#fff6e6', -0.04, -0.04, 0).pop(); };

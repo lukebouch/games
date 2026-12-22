@@ -22,6 +22,7 @@ import { read, type Input } from './wire.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { Events } from '../../kit/match/events.ts';
 import { endMusic } from '../../kit/match/music.ts';
+import type { Mode } from '../../shared/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
@@ -86,15 +87,15 @@ export function surprise(s: G.Settings, people: number, rnd: () => number): numb
   return some[Math.floor(rnd() * some.length)].i;
 }
 
-/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, the song, by its place in SONGS, and the game's name. */
-export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; song: number; /** Its own way for Elimination's ring to close. */ ring?: (w: World, rnd: () => number) => Ring };
+/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, and the game's name. */
+export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; /** What plays during the match and as it ends, each match's own number varying it. */ music: readonly [Mode, Mode]; /** Its own way for Elimination's ring to close. */ ring?: (w: World, rnd: () => number) => Ring };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
   readonly settings: G.Settings;
   readonly map: number;
   private readonly name: string;
-  private readonly song: number;
+  private readonly song: number; private readonly ending: Mode;
   readonly world: World;
   readonly teams: boolean;
   readonly onHill: boolean;
@@ -173,7 +174,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.diary = new Journal(this, p => this.crew?.about(p));
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
     for (const i of order) this.spawn(this.players[i]);
-    ctx.music.cue('skirmish', undefined, this.song = venue?.song ?? this.map);
+    const [tune, ending] = venue?.music ?? ['skirmish', 'skirmishEnd'] as const;
+    this.ending = ending; this.song = ctx.music.cue(tune, undefined, venue ? undefined : this.map).seed;
   }
 
   /** In the order they came. */
@@ -687,7 +689,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const won = this.won = this.exploring ? [] : this.winners();
     this.headline = outcome(won, { win: a => `${a} wins at ${this.name}!`, pair: (a, b) => `${a} and ${b} share the win at ${this.name}!`, none: 'Nobody is left.' });
     this.diary?.end(this.headline, won);
-    endMusic(this.ctx, 'skirmishEnd', { seed: this.song, fanfare: G.OVER });
+    endMusic(this.ctx, this.ending, { seed: this.song, fanfare: G.OVER });
   }
   /** By score, unless only one side is still here. In Elimination, whoever lasted longest. */
   private winners(): string[] {

@@ -28,6 +28,7 @@ import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT } from './places.ts';
 import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
+import { showSound } from './sound/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -54,7 +55,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon, showSound];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;

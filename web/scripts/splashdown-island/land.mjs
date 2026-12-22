@@ -12,6 +12,7 @@ import { horizon } from './horizon.mjs';
 import { ISLETS, bedCover, seaBed } from './sea.mjs';
 import { LOOSE as LIGHT } from '../../games/splashdown/visitors/grounds.ts';
 import { GREENS, onGreen } from './greens.ts';
+import { inLane } from './lanes.ts';
 import { hanging } from './reach.ts';
 import { LOOSE, SITES } from './sites.mjs';
 import { clamp, curve, fbm, hash, lerp, near, noise, smooth } from './sums.mjs';
@@ -783,6 +784,15 @@ for (const r of ROADS) {
   }
   let open = 0, all = 0; const where = new Map(); for (let c = 0; c < N; c++) if (inland[c] > 1 && Number.isNaN(wet[c])) { all++; if (far[c] > 12.5) { open++; const k = `${Math.round((c % W - HW) / 20) * 20},${Math.round((Math.floor(c / W) - HD) / 20) * 20}`; where.set(k, (where.get(k) ?? 0) + 1); } }
   console.log('cover added', put, 'further than 12.5 m from any', (open / all * 100).toFixed(2) + '%', [...where].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e.join(':')).join('  '));
+}
+
+// ---- Nothing in the way of whoever drives at a ramp, or comes down off one. It is taken out last, so that the rest of the island grows as it would have.
+{
+  const ramps = SITES.filter(s => s.piece === 'stunt-ramp'), gone = [];
+  // How far each reaches round it. Whatever isn't here stays, as a bridge does.
+  const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['boulder-pile', 4.6], ['climbable-butte', 4], ['hollow-log', 5.6], ['sagebrush', 1.4], ['bush', 1.4], ['cactus', 1], ['cottonwood', 1.6], ['coconut-palm', 1], ['hoodoo', 1.6], ['hedge', 2.2], ['beach-umbrella', 1.5], ['crate-stack', 1.5], ['barrel-store', 1.5], ['beach-huts', 3.8], ['boat', 3.4], ['street-lamp', 0.8], ['bench', 1.2], ['midway-planter', 2.4], ['road-sign', 0.8]]);
+  for (let i = green.length - 1; i >= 0; i--) { const p = green[i]; if (!p.foot && WIDE.has(p.piece) && ramps.some(r => inLane(r, p.x, p.z, WIDE.get(p.piece)))) gone.push(...green.splice(i, 1)); }
+  console.log('out of the way of the ramps', gone.length, gone.map(p => `${p.piece} ${p.x},${p.z}`).join('; '));
 }
 
 // ---- On the bed of the sea

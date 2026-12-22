@@ -39,11 +39,14 @@ test('which are about differs from match to match, and there are never too many'
   assert.equal(new Set(kinds).size, kinds.length);
 });
 test('left alone they go about on foot for minutes without ever being in a wall or stepping off an edge', () => {
-  const { w, go } = setup(['bison', 'elk', 'deer', 'fox', 'cow', 'hen', 'moose', 'rabbit', 'crab', 'seal', 'beaver'], 5), from = w.all.map(a => [a.at.x, a.at.z]), was = w.all.map(a => a.at.y);
+  const { w, go } = setup(['bison', 'elk', 'deer', 'fox', 'cow', 'hen', 'moose', 'rabbit', 'crab', 'seal', 'beaver'], 5), from = w.all.map(a => [a.at.x, a.at.z]), was = w.all.map(a => ({ ...a.at })), told = w.all.map(a => [a.act, a.act]);
   let moved = 0;
   go(150, () => w.all.forEach((a, i) => {
     assert.ok(can(L, { ...a.k.needs, wide: 0 }, cellAt(L, a.at.x, a.at.z)), `${a.k.name} at ${a.at.x}, ${a.at.z}`);
-    assert.ok(Math.abs(a.at.y - was[i]) <= a.k.needs.step + 0.01, `${a.k.name} steps ${a.at.y - was[i]}`); was[i] = a.at.y;
+    // Over a corner where four squares of ground meet it takes two steps at once, by way of one of the other two. Told to do something new it is put where it will set off from, which the next test but one is about.
+    const p = was[i], [before, now] = told[i], by = (y: number) => Math.max(Math.abs(y - p.y), Math.abs(a.at.y - y)) <= a.k.needs.step + 0.01;
+    if (before === now) assert.ok(by(p.y) || by(restAt(L, a.k.needs, a.at.x, p.z)) || by(restAt(L, a.k.needs, p.x, a.at.z)), `${a.k.name} steps ${a.at.y - p.y} at ${a.at.x}, ${a.at.z}`);
+    was[i] = { ...a.at }; told[i] = [now, a.act];
   }));
   w.all.forEach((a, i) => { if (Math.hypot(a.at.x - from[i][0], a.at.z - from[i][1]) > 3) moved++; });
   assert.ok(moved > w.all.length / 3, `${moved} of ${w.all.length} went anywhere`);

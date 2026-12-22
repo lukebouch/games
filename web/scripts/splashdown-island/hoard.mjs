@@ -15,7 +15,7 @@ export const SECRETS = [
   { name: 'Crashed Saucer', x: 58, z: 238 }, { name: 'The Lost Prince', x: -277, z: -142 }, { name: 'Old Bones', x: 57, z: 134 }, { name: 'Message in Stones', x: 114, z: -252 }, { name: 'Sleeping Giant', x: 174, z: 73, sea: true },
   { name: 'Heart of Roses', x: -198, z: 226 }, { name: 'Ring of Stones', x: 113, z: -158 }, { name: 'Whale’s Rest', x: 298, z: 91, sea: true }, { name: 'Street to Nowhere', x: -260.5, z: 209, sea: true }, { name: 'Snowman’s Holiday', x: 299, z: 156 },
   { name: 'Table for Two', x: 251, z: 14, sea: true }, { name: 'Wrong Turn', x: 243, z: 5, sea: true }, { name: 'Nobody Home', x: 254, z: 51, sea: true }, { name: 'The Last Recital', x: 286, z: -219.7, sea: true }, { name: 'Best Seat', x: -97, z: -182 },
-  { name: 'Hermit’s Nook', x: -149, z: -149, y: 11.5 }, { name: 'Captain Baa', x: -122, z: 209 }, { name: 'Miner’s Lunch', x: 6, z: 227, y: 12 }, { name: 'The Big Horn', x: -109, z: -101 }, { name: 'Fallen Star', x: -170, z: 66 },
+  { name: 'Hermit’s Nook', x: -149, z: -149, y: 11.5 }, { name: 'Captain Baa', x: -119, z: 209 }, { name: 'Miner’s Lunch', x: 6, z: 227, y: 12 }, { name: 'The Big Horn', x: -109, z: -101 }, { name: 'Fallen Star', x: -170, z: 66 },
 ].map((s, i) => ({ n: i + 1, ...s }));
 
 /** Pieces with a roof, a deck or a head to land on, where a glider finds something nobody on foot can. */

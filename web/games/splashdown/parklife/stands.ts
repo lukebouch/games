@@ -17,7 +17,7 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [258, 0.5, 16, 2.749, 'deep', 7], // Lighthouse Point
   [-288, 0.5, -70, 0.393, 'deep', 7], // Lost Temple
   [67, 0.5, -216, 4.32, 'deep', 7], // Sea Fort
-  [-32, 5, 137, 0.393, 'river', 7], // Red Canyon
+  [-25, 5.5, 136, 0, 'river', 7], // Red Canyon
   [-145, 11, -61, 0.393, 'river', 7], // Granite Valley
   [45, 1.5, 15, 2.356, 'river', 7], // Harvest Farm
   [-38, 11, 5, 3.927, 'river', 7], // Mirror Lake
@@ -39,18 +39,18 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [-95, 0.9, 207, 3.927, 'marsh', 7], // Stilt Town
 ];
 export const VIEWERS: readonly Row[] = [
+  [4, 19, 96, 0.393], // Red Canyon
   [154, 9, -122, 2.749], // Maple Mill
-  [2, 19, 96, 0.393], // Red Canyon
-  [-106, 51.5, -84, 3.927], // Mirror Lake
-  [72, 13, 66, 0.393], // Sunken City
-  [224, 5.37, -66, 1.963], // Sunken City
   [154, 7.5, 144, 1.178], // Boardwalk Park
+  [-106, 51.5, -84, 3.927], // Mirror Lake
+  [72, 13, 64, 1.178], // Sunken City
+  [224, 5.37, -66, 1.963], // Sunken City
   [216, 7.5, 144, 0.393], // Boardwalk Park
-  [-42, 11, 8, 4.712], // Mirror Lake
+  [-42, 11, 8, 5.498], // Mirror Lake
+  [-74, 18.5, 94, 1.571], // Red Canyon
   [-120, 10, 20, 1.178], // Geyser Basin
-  [-142, 13.6, 178, 0.785], // Stilt Town
-  [-74, 18.5, 94, 1.571], // Geyser Basin
-  [-2, 23.5, 174, 0], // Red Canyon
+  [-134, 15.2, 178, 1.178], // Stilt Town
+  [-2, 23.5, 174, 0], // Dry Gulch
   [290, 20.5, 16, 1.571], // Lighthouse Point
   [-208, 57, -150, 4.32], // Thunder Peaks
 ];
@@ -93,13 +93,13 @@ export const STALLS: readonly Row[] = [
   [66, 9, -144, -1.571], // Fern Gorge
 ];
 export const KITES: readonly Row[] = [
-  [-138, 13.6, 183, -0.1], // Stilt Town
+  [-139, 13.6, 183, 2.95], // Stilt Town
   [-124, 42, -99, -2.24], // Granite Valley
-  [252, 1, 96, 0.98], // Boardwalk Park
+  [256, 1, 98, -1.48], // Boardwalk Park
   [170, 7.5, 144, -2.69], // Boardwalk Park
-  [79, 2, 0, -2.76], // Sunken City
-  [159, 1, 244, 2.41], // Boardwalk Park
-  [-290, 0.5, 181, 2.98], // Kelp Forest
   [74, 10.5, 95, -1.21], // Red Canyon
+  [-301, 0.5, 171, -0.53], // Kelp Forest
+  [159, 1, 244, 2.41], // Boardwalk Park
   [20, 18, 171, 2.37], // Dry Gulch
+  [79, 2, 0, -2.76], // Sunken City
 ];

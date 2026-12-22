@@ -166,10 +166,10 @@ export class Sea {
     }
     u.seaRooms.value = n;
   }
-  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to. */
-  colour(deep: Color, shallow: Color, light: Color, day: boolean) {
+  /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to, and `glare` how much of the sun itself shines in, 0 to 1. */
+  colour(deep: Color, shallow: Color, light: Color, glare: number) {
     const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3);
-    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r'), glow('g'), glow('b')); u.seaDay.value = day ? 1 : 0;
+    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r'), glow('g'), glow('b')); u.seaDay.value = glare;
   }
   dispose() {
     this.wet.dispose(); this.net.dispose();

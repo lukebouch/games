@@ -72,8 +72,8 @@ function fastWater(r: Recipe) {
     // Three's Lambert light facing straight up, as in shading.ts `lit`, without shadows.
     const up = vec3(0, 1, 0);
     // Three divides the sky's light by π, not the lamps added after it.
-    const indirect = skyLight(up).mul(light.a).div(Math.PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2)));
-    const sun = lit.sun.mul(u.sun.y.max(0)).mul(select(isDay(), cloudLight(at, u.sun), float(1)));
+    const indirect = skyLight(up).mul(light.a).mul(u.weather.z).div(Math.PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2)));
+    const sun = lit.sun.mul(u.sun.y.max(0)).mul(u.weather.y).mul(select(isDay(), cloudLight(at, u.sun), float(1)));
     const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
     If(u.mainView.and(lit.spots), () => {
       for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));

@@ -233,7 +233,7 @@ export class Outdoors {
       r.reset().box(size, size, size, i % 2 ? '#fff1b0' : '#ffc94a', x + out * Math.cos(a), y + 1.3 * u * (1.4 - u) + 0.05 * (i % 3), z + out * Math.sin(a));
     }
   }
-  draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean, hear?: SceneryCue) {
+  draw(w: World, batch: { rig: Rig; light: readonly [number, number, number, number] | Float32Array }, smoke: Rig, eye: Vector3, t: number, night: boolean, hear?: SceneryCue, wind = 1) {
     const r = batch.rig;
     batch.light = night ? glow : sky;
     if (!night) { flock(r, w, t, 0); flock(r, w, t, 1); }
@@ -361,7 +361,7 @@ export class Outdoors {
         for (let i = 0; i < 7; i++) {
           const u = (t * 0.18 + i / 7 + Math.abs(x)) % 1, a = t - u * 4 + z;
           const size = (0.42 + 1.25 * u) * Math.min(1, (1 - u) * 3, u * 15);
-          smoke.reset().move(x + 3.6 * u * u + u * 0.4 * Math.sin(a), y + 5.6 * u, z + u * (1.4 + 0.4 * Math.cos(a)));
+          smoke.reset().move(x + 3.6 * wind * u * u + u * 0.4 * Math.sin(a), y + 5.6 * u, z + u * (1.4 * wind + 0.4 * Math.cos(a)));
           smoke.ry(a * 0.3).box(size, size * 0.84, size, '#e3e1d8');
         }
       } else {

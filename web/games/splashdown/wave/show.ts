@@ -178,7 +178,7 @@ export const showWave: Show = stage => {
       on.lumps.move(dt, on.look.breaks, field.cam.position, (x, y, z, r) => field.inView(x, y, z, r), level, still() ? 0.12 : saving() ? 0.4 : 1);
       left?.move(dt, c => now?.level[c] !== DRY, c => !!on!.been[c]);
       const { been } = on;
-      if (now && step >= washed + 5) washed = step, field.wash((x, y, z) => { const c = at(x, z), l = now.level[c]; return !!been[c] && l !== DRY && l > y + 0.05; });
+      if (now && step >= washed + 5) washed = step, field.rinse((x, y, z) => { const c = at(x, z), l = now.level[c]; return !!been[c] && l !== DRY && l > y + 0.05; });
       if (time > next && v?.phase === 'play') {
         next = time + S.PIECE / 2;
         noises(on, far);

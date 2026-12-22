@@ -5,6 +5,7 @@ import * as G from '../paintball/rules.ts';
 import type { Input } from './wardrobe/wish.ts';
 import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
+import { DAYS as SKIES } from './skies/days.ts';
 
 export const NAME = 'Splashdown Island';
 /** The island, in place of one of Paintball's maps, and the song it borrows (its place in Paintball's SONGS). */
@@ -15,6 +16,7 @@ export const SETTINGS = {
   minutes: { label: 'Match length', value: 8, options: [[6, '6 min'], [8, '8 min'], [12, '12 min']] },
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  sky: { label: 'Season and weather', value: ANY, options: [[ANY, 'Different each match'], ...SKIES.map((d, i): [number, string] => [i, d.name])] },
   twist: { label: 'Surprise', value: ANY, options: [[ANY, 'A different one each match'], ...DAYS.map((d, i): [number, string] => [i, i ? d.name : 'None'])] },
   ...PROXIMITY,
   carry: { ...PROXIMITY.carry, liveOnly: true },

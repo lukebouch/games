@@ -35,6 +35,8 @@ import { showTwist } from './twists/show.ts';
 import { showVisitors } from './visitors/show.ts';
 import { showTrip } from './finale/show.ts';
 import { showBadges } from './badges/show.ts';
+import { showSkies } from './skies/show.ts';
+import { DAYS as SKIES } from './skies/days.ts';
 import { Air } from './radio/air.ts';
 import { showRadio } from './radio/show.ts';
 import { voice } from './radio/sounds.ts';
@@ -66,7 +68,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showWave, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -229,7 +231,7 @@ export const ride: Extra['open'] = given => {
     },
     status() {
       if (!v) return '';
-      if (v.phase === 'ready') return v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land';
+      if (v.phase === 'ready') return `${SKIES[v.sky[0]].name} · ${v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land'}`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.

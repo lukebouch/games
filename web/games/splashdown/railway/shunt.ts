@@ -12,11 +12,13 @@ type Thing = { x: number; y: number; z: number; yaw: number; vx: number; vy: num
 /** Half its width and its length, and from where to where it is, up from its own middle. */
 type Size = { wide: number; long: number; low: number; high: number };
 const a: Spot = { x: 0, y: 0, z: 0 }, n = { x: 0, z: 0 };
+let cachedPlan: unknown = null, cachedTick = -1, cachedTrain: ReturnType<typeof trainAt> | null = null;
 
 /** Something that the train has run into, thrown off the line or nudged out of its side, or null. `fits` is whether it could stand there. */
 export function shunted<T extends Thing>(w: World, tick: number, q: T, s: Size, fits: (x: number, z: number) => boolean): T | null {
   const all = railsOf(w); if (!all) return null;
-  const t = trainAt(all.plan, tick), mid = t.cars[3]; if ((q.x - mid.x) ** 2 + (q.z - mid.z) ** 2 > 32 * 32) return null;
+  if (cachedPlan !== all.plan || cachedTick !== tick) { cachedPlan = all.plan; cachedTick = tick; cachedTrain = trainAt(all.plan, tick); }
+  const t = cachedTrain!, mid = t.cars[3]; if ((q.x - mid.x) ** 2 + (q.z - mid.z) ** 2 > 32 * 32) return null;
   for (let c = 0; c < CARS.length; c++) {
     const f = t.cars[c], fore = c ? 0 : 0.45; if (q.y + s.low > f.y + ROOF || q.y + s.high < f.y + 0.35) continue;
     const deep = meet(q.x, q.z, q.yaw, s.wide, s.long, f.x + f.fx * fore, f.z + f.fz * fore, headOf(f), SIDE + 0.1, CARS[c].half + (c ? 0.3 : 0.45), n); if (!deep) continue;

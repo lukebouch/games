@@ -19,11 +19,17 @@ export function pocket(p: Player, kind: Pocketed, n: number) {
   const b = p.body as Jumper, { [kind]: _, ...rest } = b.things ?? {}, things: Things = n > 0 ? { ...rest, [kind]: n } : rest;
   if (Object.keys(things).length) b.things = things; else delete b.things;
 }
+/** All pocketed item kinds, computed once. */
+export const POCKET_KINDS = Object.keys(POCKET) as Pocketed[];
 /** Every kind of them they have some of. */
-export const kindsOf = (p: Player): Pocketed[] => (Object.keys(POCKET) as Pocketed[]).filter(k => manyOf(p, k) > 0);
+export const kindsOf = (p: Player): Pocketed[] => POCKET_KINDS.filter(k => manyOf(p, k) > 0);
 const guns = (p: Player) => p.weapon.bag?.length ?? 1;
 /** How many slots what they carry takes. */
-export const taken = (p: Player) => guns(p) + kindsOf(p).length;
+export function taken(p: Player): number {
+  let n = guns(p);
+  for (let i = 0; i < POCKET_KINDS.length; i++) if (manyOf(p, POCKET_KINDS[i]) > 0) n++;
+  return n;
+}
 /** Whether they have room for one more of a kind: on top of those they have, or in a slot of its own. */
 export function hasRoom(p: Player, kind: Pocketed) { const n = manyOf(p, kind); return n ? n < POCKET[kind].most : taken(p) < SLOTS; }
 

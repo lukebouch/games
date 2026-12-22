@@ -38,10 +38,26 @@ type Thing = { of: string; /** Which way its front faces, if that is the side to
 /** All that is known on this island, with how high each stands. */
 function* things(w: World, pieces: readonly Placed[]): Generator<void, Thing[]> {
   const all: Thing[] = pieces.flatMap(p => { const k = KNOWN[p.piece]; return k ? [{ of: p.piece, front: FACED.has(p.piece) ? -(p.turn ?? 0) * Math.PI / 2 : null, x: p.x, z: p.z, r: k[0], sure: k[1], low: groundAt(w, p.x, p.z), top: -Infinity, boxes: new Set<number>(), list: [] }] : []; });
+  const cell = 16, hw = w.w / 2, hd = w.d / 2, nx = Math.ceil(w.w / cell), nz = Math.ceil(w.d / cell);
+  const bins: (Thing[] | undefined)[] = new Array(nx * nz);
+  for (const t of all) {
+    const i0 = Math.max(0, Math.floor((t.x - t.r + hw) / cell)), i1 = Math.min(nx - 1, Math.floor((t.x + t.r + hw) / cell));
+    const k0 = Math.max(0, Math.floor((t.z - t.r + hd) / cell)), k1 = Math.min(nz - 1, Math.floor((t.z + t.r + hd) / cell));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const c = k * nx + i, a = bins[c]; if (a) a.push(t); else bins[c] = [t];
+    }
+  }
   for (let i = 0; i < w.boxes.length; i++) {
     const b = w.boxes[i];
-    if (!b.hide && !b.veil && !(b.breeze && isLeaf(b.c))) for (const t of all) { const x = (b.x0 + b.x1) / 2 - t.x, z = (b.z0 + b.z1) / 2 - t.z; if (x * x + z * z < t.r * t.r && b.y1 > t.low - 1.5) { t.boxes.add(i); if (b.y1 > t.top) t.top = b.y1; } }
-    if (i % 6000 === 5999) yield;
+    if (!b.hide && !b.veil && !(b.breeze && isLeaf(b.c))) {
+      const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, cx = Math.floor((mx + hw) / cell), cz = Math.floor((mz + hd) / cell);
+      const near = cx >= 0 && cz >= 0 && cx < nx && cz < nz ? bins[cz * nx + cx] : undefined;
+      if (near) for (let j = 0; j < near.length; j++) {
+        const t = near[j], x = mx - t.x, z = mz - t.z;
+        if (x * x + z * z < t.r * t.r && b.y1 > t.low - 1.5) { t.boxes.add(i); if (b.y1 > t.top) t.top = b.y1; }
+      }
+    }
+    if (i % 12000 === 11999) yield;
   }
   for (const t of all) t.list = [...t.boxes];
   return all.filter(t => t.list.length);
@@ -133,10 +149,27 @@ class Survey {
   private *look(w: World, pieces: readonly Placed[]): Generator<void> {
     const rnd = seeded(20262), all = yield* things(w, pieces), l = landOf(w);
     yield;
-    const been = yield* walked(l), spots: (readonly [x: number, z: number])[][] = all.map(() => []);
-    for (let k = 8; k < l.d - 8; k++) {
-      for (let i = 8; i < l.w - 8; i++) if (been[k * l.w + i]) { const x = i + 0.5 - l.w / 2, z = k + 0.5 - l.d / 2; let ok: boolean | null = null; for (let n = 0; n < all.length; n++) { const t = all[n]; if (Math.abs(x - t.x) < t.r + BY && Math.abs(z - t.z) < t.r + BY && (ok ??= diggable(w, l, x, z))) spots[n].push([x, z]); } }
-      if (k % 8 === 7) yield;
+    const been = yield* walked(l), spots: (readonly [x: number, z: number])[][] = all.map(() => []), dig = new Uint8Array(l.w * l.d);
+    const hw = l.w / 2, hd = l.d / 2;
+    for (let n = 0; n < all.length; n++) {
+      const t = all[n], span = t.r + BY;
+      const i0 = Math.max(8, Math.floor(t.x - span + hw)), i1 = Math.min(l.w - 9, Math.ceil(t.x + span + hw));
+      const k0 = Math.max(8, Math.floor(t.z - span + hd)), k1 = Math.min(l.d - 9, Math.ceil(t.z + span + hd));
+      for (let k = k0; k <= k1; k++) {
+        const z = k + 0.5 - hd;
+        if (Math.abs(z - t.z) >= span) continue;
+        const row = k * l.w;
+        for (let i = i0; i <= i1; i++) {
+          const c = row + i;
+          if (!been[c]) continue;
+          const x = i + 0.5 - hw;
+          if (Math.abs(x - t.x) >= span) continue;
+          let ok = dig[c];
+          if (!ok) dig[c] = ok = diggable(w, l, x, z) ? 2 : 1;
+          if (ok === 2) spots[n].push([x, z]);
+        }
+      }
+      yield;
     }
     // Once round everything for each view that is wanted of it, so that a match that can't wait has some of all sorts.
     for (let n = 0; n < EACH; n++) for (const [q, t] of all.entries()) {

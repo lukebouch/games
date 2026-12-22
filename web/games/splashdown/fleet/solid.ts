@@ -1,5 +1,5 @@
 // What a craft meets: the ground as wheels feel it, walls, water, and other craft. Everything here only looks, and gives the same answer to the server and to browsers.
-import { groundAt, overlaps, type World } from '../../paintball/world.ts';
+import { groundAt, overlaps, watersAt, type World } from '../../paintball/world.ts';
 import { seaAt, type Surface, type Tide } from '../sea/surface.ts';
 import { SPEC, type Part, type Point } from './craft.ts';
 import { BULK, type Craft } from './drive.ts';
@@ -80,7 +80,7 @@ export function waterAt(w: World, x: number, z: number, tide?: Tide, any = false
   const sea = seaAt(w, x, z, tide);
   if (sea) return sea;
   let y = -Infinity;
-  for (const q of w.water) if (!q.deep && (any || !q.flow) && q.y > y && x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1) y = q.y;
+  for (const q of watersAt(w, x, z)) if (!q.deep && (any || !q.flow) && q.y > y && x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1) y = q.y;
   return y > groundAt(w, x, z) ? { y, vx: 0, vz: 0 } : null;
 }
 

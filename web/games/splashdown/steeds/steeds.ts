@@ -249,18 +249,28 @@ export const steeds = (host: Host): Steeds => {
   // ---- Meetings
   /** The great wave is the same for everyone. */
   const tide = () => { for (const p of host.players) { const t = p.alive && jumper(p).tide; if (t) return t; } return undefined; };
+  const wetNear = (x: number, z: number) => {
+    const s = w.surge;
+    return !s || s(x, z) !== null || s(x + 4, z) !== null || s(x - 4, z) !== null || s(x, z + 4) !== null || s(x, z - 4) !== null;
+  };
+  const herdBuf: number[] = [];
   function herd(x: number, y: number, z: number, far: number, not: One | null): number[] | undefined {
-    const out: number[] = [];
+    herdBuf.length = 0;
     for (const s of all) {
       const q = s.at;
       if (s === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8) continue;
       const r = s.rider ? host.find(s.rider) : undefined;
-      out.push(q.id, KINDS.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz), !r || isRobot(r.id) ? 1 : 0);
+      herdBuf.push(q.id, KINDS.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz), !r || isRobot(r.id) ? 1 : 0);
     }
-    if (hitch && Math.abs(hitch.x - x) < far && Math.abs(hitch.z - z) < far) out.push(-1, KINDS.length, hitch.x, hitch.y, hitch.z, hitch.yaw, 0, 0, 0);
-    return out.length ? out : undefined;
+    if (hitch && Math.abs(hitch.x - x) < far && Math.abs(hitch.z - z) < far) herdBuf.push(-1, KINDS.length, hitch.x, hitch.y, hitch.z, hitch.yaw, 0, 0, 0);
+    return herdBuf.length ? herdBuf : undefined;
   }
-  const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => a === b || !!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]);
+  const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
   /** One that is heavy and going somewhere puts lighter ones and craft out of its way. */
   function barge(s: One) {
     const q = s.at, { mass, toss, wide, long } = SPEC[q.kind], fast = Math.hypot(q.vx, q.vz);
@@ -350,6 +360,7 @@ export const steeds = (host: Host): Steeds => {
       if (!all.length) return;
       fence();
       const wave = tide();
+      let crafts: ReturnType<NonNullable<ReturnType<typeof craftOf.get>>['all']> | null = null;
       for (const p of host.players) {
         const b = jumper(p), m = b.mount;
         if (!m) continue;
@@ -368,9 +379,10 @@ export const steeds = (host: Host): Steeds => {
           // The train puts one that is in its way out of it, and it goes on by itself from there.
           const hit = struck(w, s.at, host.ticks, 0); if (hit) { put(s, hit); scare(s, hit.x - hit.vx, hit.z - hit.vz, 0.6); }
           const was = s.at, k = mind(s), moves = !!k.fwd || !!k.b || was.wild > 0;
-          if (moves || wave || was !== s.at) wake(s);
+          if (moves || wave && wetNear(was.x, was.z) || was !== s.at) wake(s);
           if (s.awake) {
-            const next = moveOn(w, s.at, k, wave, herd(was.x, was.y, was.z, 9, s), listed(craftOf.get(w)?.all() ?? [], was.x, was.y, was.z, 9), false);
+            crafts ??= craftOf.get(w)?.all() ?? [];
+            const next = moveOn(w, s.at, k, wave, herd(was.x, was.y, was.z, 9, s), listed(crafts, was.x, was.y, was.z, 9), false);
             if (moves) next.on &= ~GRAZES;
             s.at = next;
             const rests = Math.hypot(next.vx, next.vz) < 0.03 && Math.abs(next.y - was.y) < 0.0005 && Math.abs(next.turn) < 0.01 && Math.abs(next.pitch - was.pitch) < 0.0005 && !next.wild && !(next.on & (ALOFT | AFLOAT));
@@ -386,7 +398,7 @@ export const steeds = (host: Host): Steeds => {
       for (const p of host.players) if (p.alive) {
         const b = jumper(p), to = b.aboard || b.air || b.seat || b.drive || b.rail ? undefined : b.mount ? herd(b.x, b.y, b.z, FAR, all[b.mount.id]) : herd(b.x, b.y, b.z, CLOSE, null);
         if (same(b.herd, to)) continue;
-        if (to) b.herd = to; else delete b.herd;
+        if (to) b.herd = [...to]; else delete b.herd;
       }
       if (host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
         const s = all[saddled.wants(p)], b = jumper(p);

@@ -107,19 +107,27 @@ export const fleet = (host: Host): Part => {
 
   /** The great wave is the same for everyone. */
   const tide = () => { for (const p of host.players) { const t = p.alive && jumper(p).tide; if (t) return t; } return undefined; };
+  const wetNear = (x: number, z: number) => {
+    const s = w.surge;
+    return !s || s(x, z) !== null || s(x + 4, z) !== null || s(x - 4, z) !== null || s(x, z + 4) !== null || s(x, z - 4) !== null;
+  };
   const about: number[] = [];
-  function near(x: number, y: number, z: number, far: number, not: One | null): number[] | undefined {
+  function fillNear(x: number, y: number, z: number, far: number, not: One | null, more: readonly number[]): number[] | undefined {
     about.length = 0;
     for (const c of all) {
       const q = c.at;
       if (c === not || Math.abs(q.x - x) > far || Math.abs(q.z - z) > far || Math.abs(q.y - y) > 8 || besideOf(q, x, z) > far) continue;
       about.push(CRAFT.indexOf(q.kind), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(q.yaw), K.mm(q.vx), K.mm(q.vz));
     }
-    const more = bulky.get(w)?.() ?? [];
     for (let i = 0; i < more.length; i += EACH_NEAR) if (Math.abs(more[i + 1] - x) < far && Math.abs(more[i + 3] - z) < far && Math.abs(more[i + 2] - y) < 8) for (let k = 0; k < EACH_NEAR; k++) about.push(more[i + k]);
-    return about.length ? [...about] : undefined;
+    return about.length ? about : undefined;
   }
-  const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => a === b || !!a && !!b && a.length === b.length && a.every((n, i) => n === b[i]);
+  const same = (a: readonly number[] | undefined, b: readonly number[] | undefined) => {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  };
   /** Puts how one goes after a meeting back where it is kept, which is with its driver if it has one. */
   function put(c: One, q: Drive) { c.at = q; const p = c.seats[0] ? host.find(c.seats[0]) : undefined; if (p) jumper(p).drive = q; wake(c); }
   /** Has robots walk round one once it stands somewhere, and lets them through again when it has gone. */
@@ -171,7 +179,7 @@ export const fleet = (host: Host): Part => {
     steps: drives.steps,
     tick() {
       if (!all.length) return;
-      const wave = tide();
+      const wave = tide(), nature = nowOf(w), more = bulky.get(w)?.() ?? [];
       for (const p of host.players) {
         const b = jumper(p);
         // Whoever has just taken over from a robot, or has gone, is put right here.
@@ -180,12 +188,12 @@ export const fleet = (host: Host): Part => {
       for (const c of all) {
         for (let i = 0; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i]); if (!p?.alive || !(i ? jumper(p).seat : jumper(p).drive)) { c.seats[i] = 0; wake(c); } }
         if (c.seats.some(Boolean) && torn(w, c.at)) for (const id of [...c.seats]) { const p = id && host.find(id); if (p) getOut(p); }
-        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at, nature = nowOf(w);
+        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at;
         c.vx = was.vx; c.vz = was.vz;
         if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; }
-        else if (!c.moored && (c.awake || wave || nature && stirs(w, was))) {
+        else if (!c.moored && (c.awake || wave && wetNear(was.x, was.z) || nature && stirs(w, was))) {
           c.awake = true;
-          c.at = sway(w, coast(w, was, wave, near(was.x, was.y, was.z, FAR, c)), nature?.gale, nature?.slip);
+          c.at = sway(w, coast(w, was, wave, fillNear(was.x, was.y, was.z, FAR, c, more)), nature?.gale, nature?.slip);
           if (!resting(was, c.at)) c.still = 0; else if (++c.still > SETTLE) { c.awake = false; c.at = { ...c.at, vx: 0, vy: 0, vz: 0, turn: 0, steer: 0, gas: 0 }; c.trail.length = 0; }
         }
         if (c.at.on & HORN) c.toot = host.ticks + TOOT;
@@ -200,9 +208,9 @@ export const fleet = (host: Host): Part => {
         for (let i = 1; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i])!; sit(jumper(p), c.at, i); if (isRobot(p.id) && c.empty > LEFT && (c.empty > 900 || besides(c, i, true))) getOut(p); }
       }
       for (const p of host.players) if (p.alive) {
-        const b = jumper(p), to = b.seat || b.aboard || b.air || b.rail ? undefined : b.drive ? near(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id]) : near(b.x, b.y, b.z, CLOSE, null);
+        const b = jumper(p), to = b.seat || b.aboard || b.air || b.rail ? undefined : b.drive ? fillNear(b.drive.x, b.drive.y, b.drive.z, FAR, all[b.drive.id], more) : fillNear(b.x, b.y, b.z, CLOSE, null, more);
         if (same(b.near, to)) continue;
-        if (to) b.near = to; else delete b.near;
+        if (to) b.near = [...to]; else delete b.near;
       }
       if (host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
         const b = jumper(p);

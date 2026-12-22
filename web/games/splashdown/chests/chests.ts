@@ -25,16 +25,16 @@ const TOUCH = 0.35, GRASP = 1.3, PASSING = 1.6;
 type Hop = { at: number; chest: number; things: { kind: Kind; to: Spot }[] };
 
 export const chests = (host: Host, day: Day): Part => {
-  const { world, rnd } = host, all = marksOf(world, 'chest'), places = marksOf(world, 'loot'), open = all.map(() => 0);
+  const { world, rnd } = host, all = marksOf(world, 'chest'), places = marksOf(world, 'loot'), pos = places.map(m => [m.x, m.y, m.z] as const), open = all.map(() => 0);
   /** On a day that is particular about guns, so is all of this. */
   const today = (k: Kind) => day.swap && GUN_OF[k] !== undefined ? day.swap(k, rnd) : k, sunk = sink(world, rnd).map(n => 1 + KINDS.indexOf(today(KINDS[n - 1])));
-  let hops: Hop[] = [];
+  let hops: Hop[] = [], openView = [...open], sunkView = [...sunk];
   /** Opens it, if it isn't open and, for a gilded one, they have a key, which it keeps. */
   function lift(i: number, p: Player) {
     const c = all[i], b = jumper(p);
     if (open[i] || isGilded(c) && !b.key) return false;
     if (isGilded(c)) delete b.key;
-    open[i] = 1;
+    open[i] = 1; openView = [...open];
     host.did(p, 'chest', i);
     const kinds = hoard(isGilded(c), isUnder(world, c), rnd).map(today), to = spotsFor(world, c, kinds.length, { x: b.x, y: b.y, z: b.z });
     hops = [...hops, { at: host.ticks + ticks(EMPTIED), chest: i, things: kinds.map((kind, n) => ({ kind, to: to[n] })) }];
@@ -52,8 +52,8 @@ export const chests = (host: Host, day: Day): Part => {
       for (const p of host.players) if (!busy(p)) for (let i = 0; i < all.length; i++) if (!open[i] && isAt(world, all[i], p.body, isRobot(p.id) ? PASSING : TOUCH)) lift(i, p);
     },
     *lies() {
-      for (let i = 0; i < sunk.length; i++) if (sunk[i]) { const m = places[i]; yield { kind: KINDS[sunk[i] - 1], p: [m.x, m.y, m.z], far: true, take: () => { sunk[i] = 0; } }; }
+      for (let i = 0; i < sunk.length; i++) if (sunk[i]) yield { kind: KINDS[sunk[i] - 1], p: pos[i], far: true, take: () => { sunk[i] = 0; sunkView = [...sunk]; } };
     },
-    view: () => ({ chests: [...open], hops: hops.flatMap(h => h.things.flatMap(({ kind, to }) => [h.chest, 1 + KINDS.indexOf(kind), K.mm(to.x), K.mm(to.y), K.mm(to.z)])), sunk: [...sunk] }),
+    view: () => ({ chests: openView, hops: hops.length ? hops.flatMap(h => h.things.flatMap(({ kind, to }) => [h.chest, 1 + KINDS.indexOf(kind), K.mm(to.x), K.mm(to.y), K.mm(to.z)])) : [], sunk: sunkView }),
   };
 };

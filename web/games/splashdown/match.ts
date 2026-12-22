@@ -15,7 +15,7 @@ import { board, heightOver, step, type Jumper } from './drop.ts';
 import { arms } from './arms/arms.ts';
 import { soaking, type Soaking } from './soak/server.ts';
 import { suits } from './arms/guns.ts';
-import { hasRoom, kindsOf, manyOf, pocket, settle, taken } from './arms/pocket.ts';
+import { POCKET_KINDS, hasRoom, kindsOf, manyOf, pocket, settle, taken } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
@@ -76,6 +76,19 @@ const FORGET = 90 / TICK;
 const markOf = ([x, , z]: readonly [number, number, number]) => 1 + Math.round((x + 500) * 10) * 10000 + Math.round((z + 500) * 10);
 /** Far enough from the other side's robots to land, in metres. */
 const SPREAD = 110;
+/** Static 2D spatial index over LOOT so proximity lookups don't scan all 318 spots. */
+const LOOT_CELL = 16;
+const LOOT_GRID = (() => {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, , z] of LOOT) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const nx = Math.max(1, Math.floor((x1 - x0) / LOOT_CELL) + 1), nz = Math.max(1, Math.floor((z1 - z0) / LOOT_CELL) + 1);
+  const cells: (number[] | undefined)[] = new Array(nx * nz);
+  for (let i = 0; i < LOOT.length; i++) {
+    const cx = Math.floor((LOOT[i][0] - x0) / LOOT_CELL), cz = Math.floor((LOOT[i][2] - z0) / LOOT_CELL), c = cz * nx + cx;
+    const a = cells[c]; if (a) a.push(i); else cells[c] = [i];
+  }
+  return { x0, z0, nx, nz, cells };
+})();
 type Spot = { x: number; y: number; z: number };
 type Aim = { to: Spot; /** Ticks aloft at which they leave the plane. */ at: number };
 
@@ -121,6 +134,24 @@ export class Splashdown extends PaintballMatch {
   private readonly soak: Soaking;
   /** Whichever of them a ball last met. */
   private met: Part | null = null;
+  /** Snapshot of `loot` for view() so unchanged views share the same array reference. */
+  private lootView: number[] | null = null;
+  /** Cached sight() for the current tick, and pre-filtered part hooks (re-synced if `parts` is spliced, e.g. by bare()). */
+  private seenSight = 1;
+  private partsLen = -1;
+  private tickParts: Part[] = [];
+  private movedParts: Part[] = [];
+  private blocksParts: Part[] = [];
+  private veilsParts: Part[] = [];
+  private hidesParts: Part[] = [];
+  private reachParts: Part[] = [];
+  private liesParts: Part[] = [];
+  private stepsParts: Part[] = [];
+  private ownParts: Part[] = [];
+  private sightParts: Part[] = [];
+  private safeParts: Part[] = [];
+  private questParts: Part[] = [];
+  private heedParts: Part[] = [];
 
   /** Visitors only come to the island itself. */
   constructor(ctx: ServerContext<R.Settings>, rnd: () => number = Math.random, field: World = island(), town = isIsland(field) ? dealTown(rnd) : [], how?: number) {
@@ -157,7 +188,9 @@ export class Splashdown extends PaintballMatch {
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.sight() * lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => { this.syncParts(); return this.heedParts.reduce<Spot | null>((to, q) => q.heed!(p, to), this.quest(p)); }; this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.sight() * lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
+    this.syncParts();
+    this.updateSight();
   }
   override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
@@ -175,7 +208,29 @@ export class Splashdown extends PaintballMatch {
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
   }
-  private sight() { return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), 1); }
+  private syncParts() {
+    if (this.partsLen === this.parts.length) return;
+    this.partsLen = this.parts.length;
+    this.tickParts = this.parts.filter(q => q.tick);
+    this.movedParts = this.parts.filter(q => q.moved);
+    this.blocksParts = this.parts.filter(q => q.blocks);
+    this.veilsParts = this.parts.filter(q => q.veils);
+    this.hidesParts = this.parts.filter(q => q.hides);
+    this.reachParts = this.parts.filter(q => q.reach);
+    this.liesParts = this.parts.filter(q => q.lies);
+    this.stepsParts = this.parts.filter(q => q.steps);
+    this.ownParts = this.parts.filter(q => q.own);
+    this.sightParts = this.parts.filter(q => q.sight);
+    this.safeParts = this.parts.filter(q => q.safe);
+    this.questParts = this.parts.filter(q => q.quest);
+    this.heedParts = this.parts.filter(q => q.heed);
+  }
+  private updateSight() {
+    let far = 1;
+    for (const q of this.sightParts) far *= q.sight!();
+    this.seenSight = far;
+  }
+  private sight() { return this.seenSight; }
   /** With only a pistol, and not much paint. */
   private arm(p: Player) { const h = gunWith(G.PISTOL); p.weapon = P.newWeapon(G.PISTOL); p.weapon.spare = h.spare; p.weapon.bag = [h]; }
   /** Into the first free stand. */
@@ -201,20 +256,20 @@ export class Splashdown extends PaintballMatch {
   /** There are no ranks: what anyone has, they found. */
   protected override earn() {}
   protected override rankAs() {}
-  override viewFor(id: number): Own { const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.parts.map(q => q.own?.(id))); }
+  override viewFor(id: number): Own { this.syncParts(); const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.ownParts.map(q => q.own!(id))); }
 
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
     if (!up && k.b & K.DROP && !this.parts.some(q => !q.reach && q.press?.(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.take(p, k)) break;
-    for (const q of this.parts) q.moved?.(p, k);
+    for (const q of this.movedParts) q.moved!(p, k);
     return ball;
   }
   /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
   private uses(p: Player, k?: K.Control): (Part | null)[] {
     const all: [number, Part | null][] = [];
-    for (const q of this.parts) { const at = q.reach?.(p); if (at) all.push([plainly(p, at), q]); }
+    for (const q of this.reachParts) { const at = q.reach!(p); if (at) all.push([plainly(p, at), q]); }
     const [find] = this.swaps(p, k);
     if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
     return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
@@ -223,23 +278,23 @@ export class Splashdown extends PaintballMatch {
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
   protected override after(p: Player, k: K.Control) { for (const q of this.parts) q.after?.(p, k); }
   /** Nobody is splatted on the way down. */
-  protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.parts.some(q => q.safe?.(p)) || super.safe(p, rewind); }
+  protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.safeParts.some(q => q.safe!(p)) || super.safe(p, rewind); }
   protected override blocks(...way: [number, number, number, number, number, number]) {
     let near: number | null = null;
-    for (const q of this.parts) { const at = q.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
+    for (const q of this.blocksParts) { const at = q.blocks!(...way); if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
     return near;
   }
   protected override asShown(by: number, p: Player, at: Seen, back: number) { return broughtOn(this.land, this.find(by)?.body, p.body, at, this.ticks, back); }
   protected override struck(p: Player, at: K.Vec) { this.met?.hit?.(p, at); }
   protected override painted(by: number, at: K.Vec, n: K.Vec) { for (const q of this.parts) q.painted?.(by, at, n); }
   protected override boomed(p: Player, at: K.Vec, reach: number) { for (const q of this.parts) q.boom?.(p, at, reach); }
-  override veils(...way: [number, number, number, number, number, number]) { return this.ready && this.parts.some(q => q.veils?.(...way)); }
-  override hides(o: Player, p: Player) { return this.ready && this.parts.some(q => q.hides?.(o, p)); }
+  override veils(...way: [number, number, number, number, number, number]) { return this.ready && this.veilsParts.some(q => q.veils!(...way)); }
+  override hides(o: Player, p: Player) { return this.ready && this.hidesParts.some(q => q.hides!(o, p)); }
   override baits(p: Player) { return this.ready ? this.parts.flatMap(q => q.baits?.(p) ?? []) : []; }
   protected override outside(p: Player) { return !(p.body as Jumper).aboard && super.outside(p); }
   protected override robotSteps(p: Player): Step[] {
     const b = p.body as Jumper;
-    if (!b.aboard && !b.air) { for (const q of this.parts) { const steps = q.steps?.(p); if (steps) return steps; } return super.robotSteps(p); }
+    if (!b.aboard && !b.air) { for (const q of this.stepsParts) { const steps = q.steps!(p); if (steps) return steps; } return super.robotSteps(p); }
     const { to, at } = this.aims.get(p.id)!, hold = K.holding(p.weapon.gun);
     if (b.aboard) {
       // The way back is clear from every stand.
@@ -269,9 +324,9 @@ export class Splashdown extends PaintballMatch {
   /** How many balls a gun nobody has had yet comes with, or how many there are of what is thrown or set down. */
   private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? isPocketed(kind) ? POCKET[kind].n : 0 : roundsOf(gun, isGold(kind)); }
   private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; far?: true; take(): void }> {
-    for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
+    for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; this.lootView = null; } }; }
     for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? this.loaded(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
-    for (const q of this.parts) for (const f of q.lies?.() ?? []) yield { ...f, n: this.loaded(f.kind) };
+    for (const q of this.liesParts) for (const f of q.lies!()) yield { ...f, n: this.loaded(f.kind) };
   }
   /**
    * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
@@ -297,12 +352,41 @@ export class Splashdown extends PaintballMatch {
    * Their only gun never goes for something that can't be fired, so nobody is left without one.
    */
   private *takes(p: Player, asked: boolean, k?: K.Control) {
-    const b = p.body, stuck = asked && taken(p) >= SLOTS && P.bagOf(p.weapon).length < 2 && !this.hand(p, k);
-    for (const f of this.lying()) {
-      if (Math.abs(f.p[0] - b.x) > R.REACH || Math.abs(f.p[2] - b.z) > R.REACH || Math.abs(f.p[1] - b.y) > 1.3) continue;
-      const { kind } = f, gun = GUN_OF[kind];
-      if (asked ? gun === undefined ? stuck || !isPocketed(kind) || manyOf(p, kind) > 0 : P.bagOf(p.weapon).some(h => h.gun === gun) : !this.wants(p, f)) continue;
-      yield f;
+    const b = p.body, bx = b.x, by = b.y, bz = b.z;
+    const bag = P.bagOf(p.weapon), stuck = asked && taken(p) >= SLOTS && bag.length < 2 && !this.hand(p, k);
+    const fits = (kind: Kind, n: number, far?: true) => {
+      const gun = GUN_OF[kind];
+      return asked ? !(gun === undefined ? stuck || !isPocketed(kind) || manyOf(p, kind) > 0 : bag.some(h => h.gun === gun)) : this.wants(p, { kind, n, far });
+    };
+    const { x0, z0, nx, nz, cells } = LOOT_GRID;
+    const cx0 = Math.max(0, Math.floor((bx - R.REACH - x0) / LOOT_CELL)), cx1 = Math.min(nx - 1, Math.floor((bx + R.REACH - x0) / LOOT_CELL));
+    const cz0 = Math.max(0, Math.floor((bz - R.REACH - z0) / LOOT_CELL)), cz1 = Math.min(nz - 1, Math.floor((bz + R.REACH - z0) / LOOT_CELL));
+    for (let cz = cz0; cz <= cz1; cz++) for (let cx = cx0; cx <= cx1; cx++) {
+      const bin = cells[cz * nx + cx];
+      if (!bin) continue;
+      for (let j = 0; j < bin.length; j++) {
+        const i = bin[j], code = this.loot[i];
+        if (!code) continue;
+        const pos = LOOT[i];
+        if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+        const kind = KINDS[code - 1], n = this.loaded(kind);
+        if (!fits(kind, n)) continue;
+        yield { kind, n, p: pos, take: () => { this.loot[i] = 0; this.lootView = null; } };
+      }
+    }
+    for (const f of this.dropped) {
+      const pos = f.p;
+      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+      const n = f.n ?? this.loaded(f.kind);
+      if (!fits(f.kind, n)) continue;
+      yield { kind: f.kind, n, p: pos, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
+    }
+    for (const q of this.liesParts) for (const f of q.lies!()) {
+      const pos = f.p;
+      if (Math.abs(pos[0] - bx) > R.REACH || Math.abs(pos[2] - bz) > R.REACH || Math.abs(pos[1] - by) > 1.3) continue;
+      const n = this.loaded(f.kind);
+      if (!fits(f.kind, n, f.far)) continue;
+      yield { ...f, n };
     }
   }
   /** What at their feet they would only take if asked, the plainest first. */
@@ -384,17 +468,37 @@ export class Splashdown extends PaintballMatch {
     // What they have not got to by now they leave be for a while: it may be on a roof, or behind a wall.
     if (mind.at && now > mind.till) { mind.not.set(mind.at, now + FORGET); mind.at = 0; }
     let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY, at = 0;
-    for (const f of this.lying()) {
-      const d = Math.hypot(f.p[0] - b.x, f.p[2] - b.z) + 3 * Math.abs(f.p[1] - b.y);
-      if (d >= near && !mind.at) continue;
-      const k = markOf(f.p), set = k === mind.at;
-      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, f) && !this.town.beyond(f.p) && !this.dressed.beyond(f.p) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; at = k; if (set) break; }
+    const bx = b.x, by = b.y, bz = b.z, leftRing = this.phase.left * TICK - 20, ring = this.ring!;
+    const consider = (kind: Kind, n: number, pos: readonly [number, number, number], far?: true): boolean => {
+      const dx = pos[0] - bx, dz = pos[2] - bz, dy = Math.abs(pos[1] - by);
+      // Fast Manhattan lower-bound before hypot.
+      if (!mind.at && (Math.abs(dx) >= near || Math.abs(dz) >= near || 3 * dy >= near)) return false;
+      const d = Math.hypot(dx, dz) + 3 * dy;
+      if (d >= near && !mind.at) return false;
+      const k = markOf(pos), set = k === mind.at;
+      if ((set || d < near && (mind.not.get(k) ?? 0) < now) && this.wants(p, { kind, n, far }) && !this.town.beyond(pos) && !this.dressed.beyond(pos) && inRing(ring, leftRing, pos[0], pos[2]) && !sunk(this.world, pos[0], pos[1] + AFLOAT, pos[2])) {
+        near = d; best = { x: pos[0], y: pos[1], z: pos[2] }; at = k;
+        return set;
+      }
+      return false;
+    };
+    let done = false;
+    for (let i = 0; i < this.loot.length; i++) {
+      const code = this.loot[i];
+      if (!code) continue;
+      const kind = KINDS[code - 1];
+      if (consider(kind, this.loaded(kind), LOOT[i])) { done = true; break; }
+    }
+    if (!done) for (const f of this.dropped) if (consider(f.kind, f.n ?? this.loaded(f.kind), f.p)) { done = true; break; }
+    if (!done) for (const q of this.liesParts) {
+      for (const f of q.lies!()) if (consider(f.kind, this.loaded(f.kind), f.p, f.far)) { done = true; break; }
+      if (done) break;
     }
     // Once set on something they stay with it, or the way round to one thing takes them nearer another and they go to and fro between the two.
     if (at !== mind.at) { mind.at = at; mind.till = now + (8 + near / 3) / TICK; }
     if (best) return best;
-    for (const q of this.parts) { const to = q.quest?.(p); if (to) return to; }
-    return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
+    for (const q of this.questParts) { const to = q.quest!(p); if (to) return to; }
+    return this.roams.next(p, this.players, ring, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
     if (!this.parts.some(q => q.spared?.(p))) return false;
@@ -415,13 +519,15 @@ export class Splashdown extends PaintballMatch {
   }
 
   override tick() {
+    this.syncParts();
+    this.updateSight();
     super.tick();
     if (!this.phase.is('play')) return;
     if (!this.aloft++) this.since = this.ticks - 1;
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
     for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = p.body as Jumper, [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
-    for (const p of this.players) { let pack = this.smocks.has(p.id) ? weightOf('smock') : 0; for (const kind of kindsOf(p)) pack += weightOf(kind) * manyOf(p, kind); (p.body as Jumper).pack = pack; }
-    for (const q of this.parts) q.tick?.();
+    for (const p of this.players) { let pack = this.smocks.has(p.id) ? weightOf('smock') : 0; for (let i = 0; i < POCKET_KINDS.length; i++) { const kind = POCKET_KINDS[i], n = manyOf(p, kind); if (n) pack += weightOf(kind) * n; } (p.body as Jumper).pack = pack; }
+    for (const q of this.tickParts) q.tick!();
     for (const p of this.players) if (p.alive) settle(p);
     // With only robots left in, the rest goes by fast.
     const { people } = this.seats;
@@ -435,7 +541,7 @@ export class Splashdown extends PaintballMatch {
       else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
       else if (b.glide) gliding.push(p.id);
     }
-    return Object.assign({ ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
+    return Object.assign({ ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: this.lootView ??= [...this.loot], dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
   }
 }
 

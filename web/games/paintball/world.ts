@@ -285,9 +285,47 @@ export function veiled(w: World, ax: number, ay: number, az: number, bx: number,
   return false;
 }
 
+const SPAN = 16;
+type Bins<T> = { nx: number; nz: number; hw: number; hd: number; cells: (T[] | undefined)[] };
+const waterBins = new WeakMap<readonly Water[], Bins<Water>>();
+const ladderBins = new WeakMap<readonly Ladder[], Bins<Ladder>>();
+function buildBins<T extends { x0: number; z0: number; x1: number; z1: number }>(list: readonly T[], w: number, d: number, pad = 0): Bins<T> {
+  const hw = w / 2, hd = d / 2, nx = Math.ceil(w / SPAN), nz = Math.ceil(d / SPAN), cells: (T[] | undefined)[] = new Array(nx * nz);
+  for (const q of list) {
+    const i0 = Math.max(0, Math.floor((q.x0 + hw - pad) / SPAN)), i1 = Math.min(nx - 1, Math.floor((q.x1 + hw + pad) / SPAN));
+    const k0 = Math.max(0, Math.floor((q.z0 + hd - pad) / SPAN)), k1 = Math.min(nz - 1, Math.floor((q.z1 + hd + pad) / SPAN));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      const c = k * nx + i, a = cells[c];
+      if (a) a.push(q); else cells[c] = [q];
+    }
+  }
+  return { nx, nz, hw, hd, cells };
+}
+const EMPTY_WATER: readonly Water[] = [];
+/** The water boxes that overlap the cell containing `x`, `z`. */
+export function watersAt(w: World, x: number, z: number): readonly Water[] {
+  if (w.water.length < 12) return w.water;
+  let b = waterBins.get(w.water);
+  if (!b) waterBins.set(w.water, b = buildBins(w.water, w.w, w.d, 1));
+  const i = Math.floor((x + b.hw) / SPAN), k = Math.floor((z + b.hd) / SPAN);
+  if (i < 0 || k < 0 || i >= b.nx || k >= b.nz) return w.water;
+  return b.cells[k * b.nx + i] ?? EMPTY_WATER;
+}
+
 /** The ladder these feet could climb, if any. */
 export function ladderAt(w: World, x: number, y: number, z: number, half: number): Ladder | null {
-  for (const l of w.ladders) {
+  let list: readonly Ladder[] = w.ladders;
+  if (list.length >= 12 && half <= 1) {
+    let b = ladderBins.get(list);
+    if (!b) ladderBins.set(list, b = buildBins(list, w.w, w.d, 1));
+    const i = Math.floor((x + b.hw) / SPAN), k = Math.floor((z + b.hd) / SPAN);
+    if (i >= 0 && k >= 0 && i < b.nx && k < b.nz) {
+      const cell = b.cells[k * b.nx + i];
+      if (!cell) return null;
+      list = cell;
+    }
+  }
+  for (const l of list) {
     // Their middle must be in line with the rungs, and their body close against them.
     const r = l.nx ? x + half > l.x0 && x - half < l.x1 && z > l.z0 && z < l.z1 : z + half > l.z0 && z - half < l.z1 && x > l.x0 && x < l.x1;
     if (r && y + 1 > l.y0 && y < l.y1) return l;
@@ -314,7 +352,7 @@ const SKIN = 0.02;
 export function sunk(w: World, x: number, y: number, z: number): number {
   const top = w.surge?.(x, z);
   if (top !== undefined) return top !== null && y < top && !airy(w, x, y, z) ? top - y : 0;
-  if (w.deeps) for (const q of w.deeps) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
+  if (w.deeps) for (const q of watersAt(w, x, z)) if (q.deep && y < q.y && wet(w, q, x, y, z)) return q.y - y;
   return 0;
 }
 /** How deep someone has to be to be hidden from above, and how far anyone sees under water, in metres. */
@@ -329,7 +367,7 @@ export function murky(w: World, ax: number, ay: number, az: number, bx: number, 
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
   const sea = w.surge?.(x, z);
   let top = typeof sea === 'number' && y <= sea && !airy(w, x, y, z) ? sea : undefined;
-  for (const q of w.water) if ((sea === undefined || !q.deep) && wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
+  for (const q of watersAt(w, x, z)) if ((sea === undefined || !q.deep) && wet(w, q, x, y, z) && (top === undefined || top < q.y)) top = q.y;
   return top;
 }
 /** Test just in front of a vertical face. A hit on the underwater side of a quay can land exactly on its dry column. */
@@ -337,7 +375,7 @@ export const waterOnFace = (w: World, at: readonly number[], n: readonly number[
   waterAt(w, at[0] + n[0] * 0.001, at[1], at[2] + n[2] * 0.001);
 /** How deep the water is at these feet. */
 export function wadeDepth(w: World, x: number, y: number, z: number): number {
-  for (const q of w.water) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
+  for (const q of watersAt(w, x, z)) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
   return 0;
 }
 /** The base these feet are in, if any. */

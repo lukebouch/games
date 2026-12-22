@@ -1,5 +1,5 @@
 // How high the sea stands and which way it runs: the one place that swimmers and boats ask, so that whatever moves the sea has only to answer here.
-import { groundAt, type World } from '../../paintball/world.ts';
+import { groundAt, watersAt, type World } from '../../paintball/world.ts';
 import { tideAt } from '../wave/tide.ts';
 
 /** The great wave as it is for someone just now: which one, where from, how big, and ticks since it set off. In their body only while there is one, and replaced, never changed. */
@@ -12,6 +12,6 @@ export function seaAt(w: World, x: number, z: number, tide?: Tide): Surface | nu
   const s = tide && tideAt(w, x, z, tide);
   if (s !== undefined) return s;
   let y: number | null = null;
-  for (const q of w.water) if (q.deep && x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && (y === null || q.y > y)) y = q.y;
+  for (const q of watersAt(w, x, z)) if (q.deep && x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && (y === null || q.y > y)) y = q.y;
   return y === null || groundAt(w, x, z) >= y ? null : { y, vx: 0, vz: 0 };
 }

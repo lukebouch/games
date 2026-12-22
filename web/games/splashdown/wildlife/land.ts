@@ -1,6 +1,6 @@
 // The island as an animal knows it, a metre at a time: how high the ground is, how much room there is over and around it, what grows on it and where water stands.
 // The server finds ways over it and browsers stand feet on it, from the same world, so both know the same ground. Made once for each world.
-import type { World } from '../../paintball/world.ts';
+import { watersAt, type World } from '../../paintball/world.ts';
 import { inTheWay } from '../railway/line.ts';
 
 /** What the ground is made of. */
@@ -38,8 +38,87 @@ const known = new WeakMap<object, Land>();
 export function landOf(w: World): Land {
   // Copies of a world share its grid, and one with visitors on it has another of its own.
   let l = known.get(w.grid);
-  if (!l) known.set(w.grid, l = survey(w));
+  if (!l) {
+    l = w.under && w.under.grid !== w.grid && w.boxes.length >= w.under.boxes.length ? patch(w, landOf(w.under)) : survey(w);
+    known.set(w.grid, l);
+  }
   return l;
+}
+/** Updates only the cells touched by boxes added on top of `w.under`, leaving the rest of `base` as it is. */
+function patch(w: World, base: Land): Land {
+  const W = w.w, D = w.d, hw = W / 2, hd = D / 2, { start, ids, b } = w.grid, { h } = w.terrain;
+  const from = w.under!.boxes.length;
+  const y = base.y.slice(), head = base.head.slice(), wide = base.wide.slice(), open = base.open.slice(), water = base.water.slice(), thick = base.thick.slice();
+  const rects: [x0: number, z0: number, x1: number, z1: number][] = [];
+  for (let i = from; i < w.boxes.length; i++) {
+    const o = w.boxes[i];
+    if (o.deco || o.hide) {
+      const x = Math.floor((o.x0 + o.x1 + W) / 2), z = Math.floor((o.z0 + o.z1 + D) / 2), c = z * W + x;
+      if (x >= 0 && z >= 0 && x < W && z < D && o.y0 < h[c] + 1.2 && o.y1 > h[c] + 1.1) thick[c] = 1;
+    }
+    if (o.deco) continue;
+    const x0 = Math.max(0, Math.floor(o.x0 + hw - 0.01)), x1 = Math.min(W - 1, Math.floor(o.x1 + hw + 0.01));
+    const z0 = Math.max(0, Math.floor(o.z0 + hd - 0.01)), z1 = Math.min(D - 1, Math.floor(o.z1 + hd + 0.01));
+    if (x0 > x1 || z0 > z1) continue;
+    rects.push([x0, z0, x1, z1]);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const c = z * W + x;
+      let top = h[c], over = Infinity;
+      for (let go = 0; go < 2; go++) for (let j = start[c]; j < start[c + 1]; j++) { const p = ids[j] * 6, y1 = b[p + 4]; if (b[p + 1] <= top + 0.3 && y1 > top && y1 <= h[c] + LITTLE) top = y1; }
+      for (let j = start[c]; j < start[c + 1]; j++) { const p = ids[j] * 6; if (b[p + 4] > top + 0.02 && b[p + 1] < over) over = b[p + 1]; }
+      y[c] = top; head[c] = Math.max(0, Math.min(OPEN, Math.floor((over - top) * 10 + 0.001)));
+      let wy = DRY;
+      for (const q of watersAt(w, x + 0.5 - hw, z + 0.5 - hd)) if (x >= Math.floor(q.x0 + hw) && x < q.x1 + hw && z >= Math.floor(q.z0 + hd) && z < q.z1 + hd && top < q.y && q.y > wy && (q.deep || top > q.y - 1.5)) wy = q.y;
+      water[c] = wy;
+    }
+  }
+  if (w.water !== w.under!.water) {
+    const oldW = w.under!.water;
+    const changedWater = w.water.filter((q, i) => q !== oldW[i]).concat(oldW.filter((q, i) => q !== w.water[i]));
+    for (const q of changedWater) {
+      const x0 = Math.max(0, Math.floor(q.x0 + hw)), x1 = Math.min(W - 1, Math.ceil(q.x1 + hw) - 1);
+      const z0 = Math.max(0, Math.floor(q.z0 + hd)), z1 = Math.min(D - 1, Math.ceil(q.z1 + hd) - 1);
+      if (x0 > x1 || z0 > z1) continue;
+      rects.push([x0, z0, x1, z1]);
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const c = z * W + x, top = y[c];
+        let wy = DRY;
+        for (const p of watersAt(w, x + 0.5 - hw, z + 0.5 - hd)) if (x >= Math.floor(p.x0 + hw) && x < p.x1 + hw && z >= Math.floor(p.z0 + hd) && z < p.z1 + hd && top < p.y && p.y > wy && (p.deep || top > p.y - 1.5)) wy = p.y;
+        water[c] = wy;
+      }
+    }
+  }
+  const pad = WIDEST + 1;
+  // Merge overlapping padded rects so overlapping boxes are only reset and spread once, with exact results.
+  const merged: [x0: number, z0: number, x1: number, z1: number][] = [];
+  for (const [rx0, rz0, rx1, rz1] of rects) {
+    let x0 = Math.max(0, rx0 - pad), z0 = Math.max(0, rz0 - pad), x1 = Math.min(W - 1, rx1 + pad), z1 = Math.min(D - 1, rz1 + pad);
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const m = merged[i];
+      if (x0 <= m[2] + 1 && x1 >= m[0] - 1 && z0 <= m[3] + 1 && z1 >= m[1] - 1) {
+        if (m[0] < x0) x0 = m[0]; if (m[1] < z0) z0 = m[1]; if (m[2] > x1) x1 = m[2]; if (m[3] > z1) z1 = m[3];
+        merged.splice(i, 1);
+      }
+    }
+    merged.push([x0, z0, x1, z1]);
+  }
+  for (const [x0, z0, x1, z1] of merged) {
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const c = z * W + x;
+      const edge = (o: number) => Math.abs(y[o] - y[c]) > EDGE && !(water[c] > y[c] && water[o] > y[o]);
+      const blocked = x === 0 || z === 0 || x === W - 1 || z === D - 1 || head[c] < 22 || edge(c - 1) || edge(c + 1) || edge(c - W) || edge(c + W);
+      open[c] = blocked ? 0 : WIDEST;
+      wide[c] = blocked || inTheWay(x + 0.5 - hw, y[c], z + 0.5 - hd) ? 0 : WIDEST;
+    }
+    spreadRect(wide, W, Math.max(1, x0), Math.max(1, z0), Math.min(W - 2, x1), Math.min(D - 2, z1));
+    spreadRect(open, W, Math.max(1, x0), Math.max(1, z0), Math.min(W - 2, x1), Math.min(D - 2, z1));
+  }
+  return { w: W, d: D, y, head, wide, open, water, of: base.of, thick };
+}
+function spreadRect(wide: Uint8Array, W: number, x0: number, z0: number, x1: number, z1: number): void {
+  const near = (c: number, o: number) => { if (wide[o] + 1 < wide[c]) wide[c] = wide[o] + 1; };
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const c = z * W + x; near(c, c - 1); near(c, c - W); near(c, c - W - 1); near(c, c - W + 1); }
+  for (let z = z1; z >= z0; z--) for (let x = x1; x >= x0; x--) { const c = z * W + x; near(c, c + 1); near(c, c + W); near(c, c + W + 1); near(c, c + W - 1); }
 }
 function survey(w: World): Land {
   const W = w.w, D = w.d, n = W * D, { start, ids, b } = w.grid, { h, cap } = w.terrain;

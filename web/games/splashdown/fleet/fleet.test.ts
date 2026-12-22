@@ -16,6 +16,7 @@ import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Driv
 import { EACH } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
 import { bare } from '../bare.ts';
+import type { coming } from '../wave/coming.ts';
 
 type Spot = [is: Craft, x: number, z: number, yaw?: number];
 /** A field and a deep bay on the island, levelled and cleared here so that these go on working as the island changes. */
@@ -36,10 +37,10 @@ class Watched extends Splashdown {
     return ball;
   }
 }
-function setup(world: World, people = 1, settings: Partial<R.Settings> = {}) {
+function setup(world: World, people = 1, settings: Partial<R.Settings> = {}, keep?: 'send') {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   let r = 77;
-  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world)), seq = new Map<number, number>();
+  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), keep), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}) => { for (let i = 0; i < seconds / TICK; i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper;
@@ -194,4 +195,28 @@ test('the horn is heard while it is held, and a boat full of robots makes room f
   go(3, { 1: { fwd: 1 } }); const r = m.find(riders[0])!;
   assert.ok(Math.hypot(r.body.x - body().x, r.body.z - body().z) < 1.6, 'and ride along');
   tap(1, K.DROP); go(8); assert.ok(fleet().slice(10).every(id => id !== riders[0]), 'and get out again');
+});
+
+test('a boat, its driver and its passenger ride the great wave together, whether it lies still or makes for it', { timeout: 60_000 }, () => {
+  // Off the beach in the south, where the wave comes in from the open sea.
+  const w: World = { ...island(), marks: [{ kind: 'craft', is: 'speedboat', x: -60, y: -0.6, z: 262, yaw: Math.PI }, { kind: 'craft', is: 'jetski', x: -20, y: -0.6, z: 262, yaw: Math.PI }] };
+  for (const [i, k] of [[0, {}], [1, { fwd: 1, b: K.JUMP }]] as [number, Partial<K.Control>][]) {
+    const { m, go, body, put, tap, fleet } = setup(w, 2, {}, 'send'), at = w.marks![i];
+    for (const id of [1, 2]) { put(id, at.x - 1.9, at.z, -1.7); go(0.1); tap(id, K.DROP); }
+    assert.ok(body().drive && body(2).seat, 'both get in from the water');
+    const wave = m.parts.find(p => 'send' in p) as ReturnType<typeof coming>;
+    wave.send(8, 1); let high = -9, fast = 0;
+    for (let t = 0; t < 95 / TICK; t++) {
+      const was = { ...body() }; go(TICK, { 1: t > 34 / TICK ? k : {} });
+      const b = body(), p = body(2), q = b.drive;
+      assert.ok(q && p.seat && m.find(1)!.alive && m.find(2)!.alive, `both are still in it after ${t} ticks`);
+      assert.ok(Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) < 2.6, 'and together');
+      assert.ok(Math.hypot(b.x - was.x, b.y - was.y, b.z - was.z) < 0.9, `nobody is flung, at ${b.x}, ${b.y}, ${b.z}`);
+      assert.ok(q.y > groundAt(w, q.x, q.z) - 0.6, `it is not driven under, at ${q.x}, ${q.y}, ${q.z}`);
+      high = Math.max(high, q.y); fast = Math.max(fast, speed(q));
+    }
+    assert.ok(high > 0.8, `the wave lifts it, to ${high}`); assert.ok(fast < 30, `it goes ${fast}`);
+    tap(1, K.DROP); const b = body(); assert.ok(!b.drive && P.fits(w, b.x, b.y, b.z), 'and they can get out');
+    assert.equal(fleet(i)[11], 2, 'the passenger stays'); tap(2, K.DROP); assert.ok(body(2).drive, 'and takes the wheel');
+  }
 });

@@ -22,7 +22,7 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
 /** Where several guns are carried, and found lying about. */
-const FOUND: Record<Device, string[][]> = { keys: [['Your guns', '1 to 3, or the wheel'], ['Grenade, sentry', '4, 5'], ['Swap guns, ride, open or use', 'G']], pad: [['Swap guns, ride, open or use', 'Left']], touch: [['Swap guns, ride, open or use', 'Take']] };
+const FOUND: Record<Device, string[][]> = { keys: [['Your guns', '1 to 3, or the wheel'], ['Water balloons, sentry', '4, 5'], ['Swap guns, ride, open or use', 'G']], pad: [['Swap guns, ride, open or use', 'Left']], touch: [['Swap guns, ride, open or use', 'Take']] };
 
 /** What Capture the Flag adds to them. */
 const FLAG_CONTROLS = { keys: [['Drop or pick up gun', 'G']], pad: [['Drop or pick up gun', 'Left']], touch: [['Drop or pick up gun', 'Drop']] };

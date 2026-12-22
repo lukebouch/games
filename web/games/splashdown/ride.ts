@@ -253,8 +253,8 @@ export const ride: Extra['open'] = given => {
       if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
         const w = world();
-        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to nose up and land softly`;
-        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W noses down · S noses up', pad: 'Left stick steers · Push to nose down · Pull to nose up', touch: 'Drag on the left to steer · Up noses down · Down noses up' }) : null;
+        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to land softly`;
+        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W dives · S slows', pad: 'Left stick steers · Push to dive · Pull to slow', touch: 'Drag on the left to steer · Up dives · Down slows' }) : null;
       }
       const warning = first(p => p.warn?.());
       if (warning) return warning;

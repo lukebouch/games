@@ -134,7 +134,7 @@ try {
   await page.waitForTimeout(800);
   await page.locator('#start').click();
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
-  await go.waitFor({ timeout: 60_000 }); await (by === 'touch' ? go.tap() : go.click()); await page.waitForTimeout(1500);
+  await go.waitFor({ timeout: 60_000 }); void (by === 'touch' ? go.tap() : go.click()).catch(() => {}); /* A tap may wait for ever on a page this busy, though it has been felt. */ await go.waitFor({ state: 'hidden', timeout: 30_000 }); await page.waitForTimeout(1500);
   const t = visit(page);
   if (!robots) await t.server('for (const q of m.players) if (q !== p && q.alive) { q.alive = false; }');
   const { default: follow } = await import(pathToFileURL(resolve(plan)).href) as { default: (t: Visit) => Promise<void> };

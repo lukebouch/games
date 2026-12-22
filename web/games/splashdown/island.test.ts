@@ -6,12 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { buildLevel, type Level } from '../paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
 import { fits } from '../paintball/physics.ts';
+import { isClear, layout, type Crate } from './drops/supply.ts';
 import { HALF } from '../paintball/rules.ts';
 import { groundAt, overlaps, waterAt } from '../paintball/world.ts';
 
 /** The island in the game, or a draft of it: ISLAND names a folder with an island.json and a places.ts. */
 const draft = process.env.ISLAND, from = (file: string, live: string) => draft ? pathToFileURL(resolve(draft, file)) : new URL(live, import.meta.url);
-const { LOOT, PLACES } = await import(from('places.ts', './places.ts').href) as typeof import('./places.ts');
+const { CLEARINGS, LOOT, PLACES } = await import(from('places.ts', './places.ts').href) as typeof import('./places.ts');
 
 const level = JSON.parse(readFileSync(from('island.json', './levels/island.json'), 'utf8')) as Level;
 const world = buildLevel(level), nav = buildNav(world);
@@ -62,6 +63,19 @@ test('all loot lies on a dry floor with room to stand, and can be walked to and 
     assert.ok(q >= 0 && Math.abs(nav.y[q] - y) < 0.3, `nowhere to stand at ${at(l)}`);
     assert.ok(there[q], `no way to ${at(l)}`);
     assert.ok(back[q], `no way back from ${at(l)}`);
+  }
+});
+
+test('supply drops land on level ground under open sky that can be walked to and away from', () => {
+  assert.ok(CLEARINGS.length >= 90);
+  for (const l of CLEARINGS) {
+    const p: Crate['p'] = [...l];
+    assert.ok(isClear(world, p), `no room, or something over ${at(l)}`);
+    for (const [x, y, z] of [p, ...layout(p)]) {
+      const q = nodeAt(nav, x, y, z, 0.75);
+      assert.equal(waterAt(world, x, y + 0.05, z), undefined, `under water at ${at(l)}`);
+      assert.ok(q >= 0 && there[q] && back[q], `no way to ${at(l)} or back`);
+    }
   }
 });
 

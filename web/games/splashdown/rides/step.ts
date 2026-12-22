@@ -4,7 +4,7 @@ import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
 import { cast, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { falling, opened } from '../canopy.ts';
+import { opening } from '../canopy.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { BANG, CAP, CAR, ENDS, HANG, LOADED, PULL, SNOUT, SPOUT, barrelAt, cableAt, carAt, climbAt, ease, gushAt, newCar, ridesOf, stretchAt, type Cannon, type Point, type Rides, type Zip } from './lines.ts';
 
@@ -43,7 +43,7 @@ const timed = (all: Rides, b: Jumper) => b.rail?.on === 'car' || all.zips.some(q
 function pressed(b: Jumper, k: K.Control) { const was = b.jumping; if (k.b & K.JUMP) b.jumping = true; else delete b.jumping; return !!(k.b & K.JUMP) && !was; }
 const fling = (b: Jumper, n: number) => { b.rail = { on: 'flung', n, t: 0 }; b.ground = b.climb = b.crouch = false; };
 /** Their parachute again, as they are high enough. */
-const glide = (b: Jumper, k: K.Control) => { b.air = opened(falling(k.yaw)); delete b.rail; b.jumping = true; b.ground = false; };
+const glide = (b: Jumper, k: K.Control) => { b.air = opening(k.yaw); delete b.rail; b.jumping = true; b.ground = false; };
 const high = (w: World, b: Jumper) => !cast(w, b.x, b.y + 0.1, b.z, 0, -1, 0, DROP);
 /** Whether pressing jump now would open their parachute. */
 export const canOpen = (w: World, b: Jumper) => (b.rail?.on === 'flung' || b.rail?.on === 'shot') && b.rail.t > 8 && !b.wings && !b.jets && !b.glide && !b.swim && high(w, b);

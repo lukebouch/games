@@ -97,7 +97,7 @@ export const PLANS: Plan[] = [
   },
   {
     game: 'splashdown', settings: { fill: 3 }, people: 4,
-    how: '4 people with scripted browsers (jump out about halfway, then run about) and 20 robots: all 24 seats, friends on one side.',
+    how: '4 people with scripted browsers (run about the plane until they are hurried out of it, then about the island) and 20 robots: all 24 seats, friends on one side.',
     script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [PB.pack(seq, PB.tidy({ b: PB.holding(RIFLE) | (seq % 1200 > 1190 ? PB.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
   },
   {

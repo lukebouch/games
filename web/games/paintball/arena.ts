@@ -11,7 +11,7 @@ import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
 import { Hud, type Meter } from './hud.ts';
-import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
+import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor, type Solid } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
@@ -20,7 +20,7 @@ import { beside } from './watching.ts';
 import { gunModel } from './guns.ts';
 import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
-import { Minimap, type Dot, type Pin } from './minimap.ts';
+import { Minimap, type Dot, type Frame, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
 import { Field, nextPaint } from './scene.ts';
 import type { Light } from '../../kit/three/boxes.ts';
@@ -36,7 +36,7 @@ import type { Beam } from './beams.ts';
 import { bellNear } from './scenery.ts';
 import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts';
 import { levelOf } from './maps/fetch.ts';
-import { fieldFor, radiusOf } from './ring.ts';
+import { aheadOf, circleOf, fieldFor, isClosing } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
 import { baseAt, cast, inZone, liftAt, sees, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -69,15 +69,17 @@ export type Extra = {
   step: typeof P.stepAndTrigger;
   /** How many guns each may carry. */
   slots: number;
-  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
+  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
     /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
     /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
     view(v: K.View, o: K.Own, now: number): void;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
-    /** Where someone being carried is drawn, you among them, or null if nothing carries them or your own controls already say. */
-    seat(id: number): { x: number; y: number; z: number } | null;
+    /** Where someone being carried is, you among them, or null if nothing carries them or your own controls already say. */
+    seat(id: number): { x: number; y: number; z: number; /** How fast they walk about in it, along the field's axes, if they can. */ vx?: number; vz?: number } | null;
+    /** What keeps the camera in while something you can walk about in carries you, or null for the field itself. */
+    around(): Solid | null;
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
@@ -97,7 +99,7 @@ export type Extra = {
     status(): string;
     /** Whether there is nothing to do with a gun for now, so neither it nor its cards are shown. */
     idle(): boolean;
-    names: readonly { x: number; z: number; name: string }[];
+    names: Frame['names'];
     /** What of theirs runs down, such as breath. */
     meters(): Meter[];
     /** What else to put on the map. */
@@ -669,7 +671,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Until when something rare is being named, which a common find doesn't talk over. */
   let told = 0;
   /** What this game adds, if it isn't Paintball itself. */
-  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
+  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, left: () => ringLeft(), tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
     sound: (s, x, y, z, loud, motion) => { if (world) sound(s, x, y, z, loud, motion); }, splash: (x, y, z, k) => spray.splash(x, y, z, k), burst: (at, n, c, count, wide, stain) => spray.burst(at, n, c, count, wide, stain) }) ?? null;
   /** The camera while in the air: how far it has gone from your own eye to behind you, 0 to 1, whether it is to go there, and what it last went by. */
   let aloft = 0, behind = true, flown: ReturnType<NonNullable<typeof more>['air']> = null, swung = { up: 0, back: 0 };
@@ -790,7 +792,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       field.turnBlur.update(cam.yaw, cam.pitch, dt, ahead.me && !spectating && input.active && !zoom ? blur : 0);
       paintThings(now, dt, blur);
       const ring = snap.ring;
-      field.ring(ring && snap.phase !== 'over' ? { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()), closing: ringLeft() < ring.s } : null);
+      field.ring(ring && snap.phase !== 'over' ? { ...circleOf(ring, ringLeft()), closing: isClosing(ring, ringLeft()) } : null);
       field.render(dt, !spectating && !!ahead.me && !outside(), w, h, coasterTime, scoped() || peers());
       overlay(now, w, h);
     }
@@ -861,13 +863,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (d.out >= 0 && q.life === d.life) continue;
       d.out = -1;
       const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p;
-      const rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : more?.seat(p.id) ?? null;
+      const inside = more?.seat(p.id) ?? null, rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : inside, walks = rider === inside && inside?.vx !== undefined;
       const nx = rider?.x ?? mix(x, to[0], f), ny = rider?.y ?? mix(y, to[1], f), nz = rider?.z ?? mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
-      const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
+      const vx = walks ? inside!.vx! : jump || !dt ? 0 : (nx - d.x) / dt, vz = walks ? inside!.vz ?? 0 : jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
-      const speed = rider ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
+      const speed = rider && !walks ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
@@ -918,9 +920,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       bob += v * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
-      const view = input.prefs.view, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(w, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
+      const view = input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
-      place(w, eye, how === FACING ? FACING : THIRD, back, c);
+      place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {
         // Straight behind and above, so all of the canopy is in sight.
         const s = Math.sin(eye.yaw), q = Math.cos(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), y = eye.y + swung.up, h = cast(w, eye.x, y, eye.z, s * cp, -sp, q * cp, swung.back + 0.4), far = h ? Math.max(0, h.dist - 0.4) : swung.back;
@@ -1316,11 +1318,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
+    pins.push(...more?.pins() ?? []);
     const ring = v.ring;
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
     if (more) pins.push(...more.pins());
-    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}), ...(aim ? { aim } : {}) });
+    minimap.draw(world!, { dots, pins, ...(more ? { names: more.names } : {}), ...(ring ? { ring: circleOf(ring, ringLeft()), next: aheadOf(ring, ringLeft()) } : {}), ...(aim ? { aim } : {}) });
   }
   /** What is in front of them, looked up a few times a second. */
   let near: Climbable | null = null, room = false, nextLook = 0;

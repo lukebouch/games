@@ -11,7 +11,7 @@ import type { Host } from '../parts.ts';
 import type { Player } from '../../paintball/match.ts';
 import { robotId } from '../../../kit/robots.ts';
 import { hitCar } from './hull.ts';
-import { BANG, CAR, HANG, cableAt, carAt, gushAt, newCar, ridesOf } from './lines.ts';
+import { BANG, CAR, cableAt, carAt, gushAt, newCar, ridesOf } from './lines.ts';
 import { rides } from './rides.ts';
 import type { Rail } from './step.ts';
 
@@ -62,8 +62,8 @@ test('jump lets go of a zip line with the speed it had, and from high up opens a
   const v = b.vx; assert.ok(v > 12);
   r.tick({ b: K.JUMP }); assert.equal(on(b), 'flung'); assert.ok(Math.abs(b.vx - v) < 1);
   for (let i = 0; i < 12; i++) r.tick({ b: K.JUMP });
-  assert.ok(!b.air, 'holding it is not pressing it again');
-  r.tick(); r.tick({ b: K.JUMP }); assert.ok(b.air?.open);
+  assert.equal(b.air, undefined, 'holding it is not pressing it again');
+  r.tick(); r.tick({ b: K.JUMP }); assert.ok((b as Jumper).air?.open);
   r.until(() => !b.air, 9000); assert.ok(b.y < 1);
 });
 test('someone on a zip line can shoot', () => {

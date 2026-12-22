@@ -66,6 +66,8 @@ export type Extra = {
   /** What its coaster is called. */
   coaster: string;
   level(): Promise<Level>;
+  /** The day this match is played on, from its first view, where not every match looks the same: a number of its own, and the world as it looks then, with everything that can be touched where it was. */
+  today?(v: K.View): { key: number; dress(w: World): World };
   step: typeof P.stepAndTrigger;
   /** How many guns each may carry. */
   slots: number;
@@ -122,6 +124,12 @@ const HEAT_FAR = 90;
 const baked = new Map<number, Scene>();
 /** Finished maps, built once from their level. Never change one. */
 const worlds = new Map<number, World>();
+/** The one such world last dressed for its day. There are too many days to keep more than one, or more than its one bake. */
+let dressing: { key: number; w: World } | null = null;
+function dressed(key: number, w: World, today: { dress(w: World): World }) {
+  if (dressing?.key !== key) { if (dressing) baked.delete(dressing.key); dressing = { key, w: today.dress(w) }; }
+  return dressing.w;
+}
 /** In-progress bake shared between lobby pre-baking and match loading so a match picks up where the lobby left off. */
 type BakeJob = { key: number; it: Generator<number, Scene>; progress: number };
 let activeBake: BakeJob | null = null;
@@ -341,7 +349,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
-    if (wanted !== v.map) { wanted = v.map; ctx.place(extra?.name ?? G.MAP_NAMES[v.map] ?? ''); world = null; queue = []; void build(v.map); }
+    if (wanted !== v.map) { wanted = v.map; ctx.place(extra?.name ?? G.MAP_NAMES[v.map] ?? ''); world = null; queue = []; void build(v.map, extra?.today?.(v)); }
     if (!world) {
       queue.push([v, o]);
       // While a level that didn't arrive waits to be tried again. Only what happened lately matters, but a whole view must not be lost.
@@ -353,7 +361,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let buildAbort: AbortController | null = null;
   signal.addEventListener('abort', () => { prebakeToken++; buildAbort?.abort(); });
   /** Bakes the map and prepares its graphics a slice at a time, so the page stays alive. */
-  async function build(map: number) {
+  async function build(map: number, today?: ReturnType<NonNullable<Extra['today']>>) {
     prebakeToken++;
     buildAbort?.abort();
     const abort = buildAbort = new AbortController();
@@ -365,7 +373,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       try { level = await (extra ? extra.level() : levelOf(map)); } catch (e) {
         console.error(e); reportError(`paintball level ${map}`, e);
         if (cancelled()) return;
-        if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map));
+        if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map, today));
         return;
       }
       if (cancelled()) return;
@@ -379,7 +387,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         await nextPaint();
         if (cancelled()) return;
       }
-      const key = map + (night ? G.MAP_NAMES.length : 0), w = fieldFor(night ? day : byDay(day), settings.mode);
+      const key = map + (night ? G.MAP_NAMES.length : 0) + (today ? 1000 * (1 + today.key) : 0), w = fieldFor(today ? dressed(key, day, today) : night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
       const fromCache = !!b;
       if (!b) {

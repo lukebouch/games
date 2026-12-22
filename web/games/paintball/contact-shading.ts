@@ -1,5 +1,7 @@
 import { DepthTexture, type DirectionalLight, GLSL3, LinearFilter, Matrix4, Mesh, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, type Scene, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { BANK } from './heavens.ts';
+import { seen } from './shading.ts';
 
 const quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const quadGeo = new PlaneGeometry(2, 2);
@@ -29,13 +31,15 @@ export class ContactShading {
   private shift = new Vector2();
   private toSun = new Matrix4();
   private sunDir = new Vector3();
+  private toWorld = new Matrix4();
 
   private aoMaterial: ShaderMaterial;
   private compositeMaterial: ShaderMaterial;
   private aoQuad: FullScreenQuad;
   private screen: FullScreenQuad;
 
-  constructor(night: boolean) {
+  /** `bank` is fog lying low (heavens.ts), for a world that has some. */
+  constructor(night: boolean, bank = false) {
     this.half = new WebGLRenderTarget(1, 1, { depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.aoMaterial = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -150,6 +154,7 @@ void main() {
         aoMap: { value: this.half.textures[0] },
         focus: { value: 0 },
         depths: { value: this.target.depthTexture }, halfPixel: { value: this.halfPixel }, unproj: { value: this.unproj },
+        ...(bank ? { shift: { value: this.shift }, toWorld: { value: this.toWorld }, bank: seen.bank, air: seen.air, weatherMap: seen.weatherMap, drift: seen.drift } : {}),
       },
       vertexShader: FULLSCREEN_VERT,
       fragmentShader: `
@@ -159,6 +164,9 @@ uniform float focus;
 uniform sampler2D depths;
 uniform vec2 halfPixel;
 uniform vec4 unproj;
+#ifdef BANK
+${BANK}
+#endif
 
 // Bilinear taps at half resolution soften contact shadows on flat surfaces.
 // Compare reciprocal depths so near rails don't throw a halo onto distant hills.
@@ -223,6 +231,12 @@ void main() {
     vec2 ag = lighting(z).rg;
     col = col * ag.x * 1.05 + (ag.y * .21) * vec3(1., .76, .47);
   #endif
+  #ifdef BANK
+    if (bank.y > 0.) {
+      vec3 ray = mat3(toWorld) * vec3((coord * 2. - 1. + shift) * unproj.xy, -1.);
+      col = lowFog(col, toWorld[3].xyz, ray, z);
+    }
+  #endif
   vec2 edge = coord - 0.5;
   col *= 1.0 - 0.42 * dot(edge, edge);
   gl_FragColor = vec4(col, 1.0);
@@ -234,6 +248,7 @@ void main() {
     this.screen = new FullScreenQuad(this.compositeMaterial);
 
     if (night) for (const m of [this.aoMaterial, this.compositeMaterial]) m.defines.NIGHT = 1;
+    if (bank) this.compositeMaterial.defines.BANK = 1;
     this.target.texture.minFilter = LinearFilter;
     this.target.texture.magFilter = LinearFilter;
   }
@@ -254,7 +269,7 @@ void main() {
     gl.clear();
     gl.render(scene, camera);
 
-    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld);
+    this.toSun.multiplyMatrices(sun.shadow.matrix, camera.matrixWorld); this.toWorld.copy(camera.matrixWorld);
     const e = this.toSun.elements;
     this.sunDir.set(-e[2], -e[6], -e[10]).normalize();
     this.aoMaterial.uniforms.shadow.value = sun.shadow.map!.depthTexture;

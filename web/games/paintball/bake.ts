@@ -2431,7 +2431,14 @@ class Baker {
 
   private finishBox(b: Box, dst: MeshOut, start: number) {
     markFinish(b, dst.pos, dst.nor, start, dst.n);
+    if (b.top) this.cover(b.top, dst, start);
     if (b.breeze && !(b.rx || b.ry || b.rz)) this.wind(b, dst, start);
+  }
+
+  /** Snow, or whatever else lies on what looks up at the sky. */
+  private cover(top: string, dst: MeshOut, start: number) {
+    const c = this.boxColor(top);
+    for (let v = start; v < dst.n; v++) if (dst.nor[v * 4 + 1] > 60) for (let i = 0; i < 3; i++) dst.col[v * 4 + i] = c[i] * 65535;
   }
 
   private wind(b: Box, dst: MeshOut, start: number) {

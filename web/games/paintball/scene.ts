@@ -28,6 +28,7 @@ import { Reflection, type WaterPlane } from './reflection.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
+import { skyBy, type Sky } from './heavens.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
@@ -235,9 +236,10 @@ export class Field {
     const gStep = Math.max(64, Math.ceil(span / 4));
     const shows = night ? w.boxes.filter(box => box.emit === 'show') : [];
     const dayWorld: DayBake | undefined = night ? undefined : (() => {
-      const cSun = new Color(p.sun).multiplyScalar(LIT.day[1]);
-      const cSky = new Color(p.hemiSky).multiplyScalar(LIT.day[0]);
-      const cGnd = new Color(p.hemiGround).multiplyScalar(LIT.day[0]);
+      const [sky, sun] = w.heavens?.light ?? LIT.day;
+      const cSun = new Color(p.sun).multiplyScalar(sun);
+      const cSky = new Color(p.hemiSky).multiplyScalar(sky);
+      const cGnd = new Color(p.hemiGround).multiplyScalar(sky);
       return { sun: w.sun, sunCol: [cSun.r, cSun.g, cSun.b], hemiSky: [cSky.r, cSky.g, cSky.b], hemiGround: [cGnd.r, cGnd.g, cGnd.b], bounce: true, shadows: true };
     })();
     const stuff = night
@@ -250,6 +252,7 @@ export class Field {
     seen.sunColour.value.set(p.sun);
     seen.sun.value.set(...w.sun); this.nearSun.position.copy(seen.sun.value);
     seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
+    skyBy(w.sun[1], { warm: seen.warm.value, dusk: seen.dusk.value, ridge: seen.ridge.value, shade: seen.shade.value, cream: seen.cream.value, weather: seen.weather.value, bank: seen.bank.value });
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night; seen.grainy.value = w.undergrowth ? 1 : 0;
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
@@ -372,16 +375,18 @@ export class Field {
         this.extras.push(m);
       }
     }
-    const horizon = new Color(night ? '#192648' : p.fog);
-    this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar));
+    // A sky that changes shares its colours with the air, so that both change at once.
+    const own = night ? undefined : w.heavens, horizon = own ? seen.air.value : new Color(night ? '#192648' : p.fog);
+    this.distant.push(skyDome(night ? NIGHT.sky : own ? this.bg : p.sky, horizon, night, p.disc, own ? own.polar : this.polar, night || own?.moon));
+    if (own?.moon) this.distant.push(this.stars());
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
     } else if (w.backdrop.land) {
       for (const low of [false, true]) {
-        const count = low ? Math.round(15 * mist) : 28;
+        const count = low ? Math.round(15 * mist) : own?.banks ?? 28;
         if (!count) continue;
-        const m = cloudBank(seen.sun.value, horizon, w.backdrop.land.seed, count, low);
+        const m = cloudBank(seen.sun.value, horizon, w.backdrop.land.seed, count, low, seen);
         m.renderOrder = 2;
         this.extras.push(m); this.cloudMeshes.push(m);
         this.moving.push({ pose: t => { m.rotation.y = t * (low ? .0011 : .0018); m.updateMatrix(); } });
@@ -389,8 +394,8 @@ export class Field {
     }
     this.heavens.push(...this.distant);
     this.extras.push(...this.distant);
-    if (w.lamps.length) this.extras.push(halos(w, night));
-    for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night));
+    if (w.lamps.length) this.extras.push(halos(w, night || !!own?.moon));
+    for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night || !!own?.moon));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
@@ -562,12 +567,23 @@ void main() {
     stars.renderOrder = 3;
     return stars;
   }
+  /** The sky and the air as they are now, in a world with heavens of its own. Everything drawn from now on goes by it. */
+  skies(s: Sky) {
+    const fog = this.scene.fog as Fog | null;
+    if (!this.world?.heavens || !fog) return;
+    this.bg.copy(s.high); this.gl.setClearColor(this.bg); fog.color.copy(s.air);
+    for (const k of ['warm', 'dusk', 'weather', 'bank'] as const) seen[k].value.copy(s[k]);
+    for (const k of ['ridge', 'shade', 'cream'] as const) seen[k].value.copy(s[k]);
+    this.dayFogNear = s.near; this.dayFogFar = s.far;
+    // On Low, render() draws them in as far as the device needs.
+    if (this.appliedLevel !== 'Low') { fog.near = s.near; fog.far = s.far; }
+  }
   /** Changes what it is looked at with. By day it is always bare eyes. */
   look(v: Vision, postcard = false) {
     this.postcard = postcard;
     this.vision = v = this.night ? v : EYES;
     seen.vision.value = v;
-    const [sky, sun] = LIT[!this.night ? 'day' : v === SCOPE ? 'scope' : postcard ? 'postcard' : this.watching ? 'watching' : 'night'];
+    const [sky, sun] = !this.night && this.world?.heavens?.light || LIT[!this.night ? 'day' : v === SCOPE ? 'scope' : postcard ? 'postcard' : this.watching ? 'watching' : 'night'];
     this.sky.intensity = sky; this.sun.intensity = sun;
     if (this.night) {
       // Expose the night establishing shot for the distant scenery. Revert
@@ -731,7 +747,7 @@ void main() {
     }
     this.traced = traced;
     // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
-    if (!low) this.contactShading ??= new ContactShading(this.night);
+    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.world?.heavens);
     this.appliedLevel = level;
     const skyNoise = this.polar || !this.night && !low;
     seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
@@ -816,7 +832,7 @@ void main() {
     const lively = !low && !calm && !scoped && this.vision === EYES;
     this.neighbours?.draw(pos, seen.drift.value, lively, this.shades.rig);
     this.undergrowth?.update(pos, saver ? 0 : low ? 13 : level === 'Medium' ? 27 : 40);
-    if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night, this.hearScenery);
+    if (lively) this.outdoors?.draw(this.world, this.wildlife, this.smoke.rig, pos, seen.drift.value, this.night || !!this.world.heavens?.moon, this.hearScenery);
     this.wildlife.end(); this.smoke.end();
     if (width !== this.w || height !== this.h) { this.w = width; this.h = height; this.gl.setPixelRatio(this.ratio); this.gl.setSize(width, height, false); this.cam.aspect = this.nearCam.aspect = width / height; this.nearCam.fov = handFov(width < height); this.nearCam.updateProjectionMatrix(); }
     if (this.cam.fov !== this.lastFov || this.cam.aspect !== this.lastAspect) { this.lastFov = this.cam.fov; this.lastAspect = this.cam.aspect; this.cam.updateProjectionMatrix(); }
@@ -925,7 +941,7 @@ void main() {
   private handLight(dt: number, pos: Vector3) {
     if (!this.world) return;
     this.sunshine += ((sunny(this.world, pos.x, pos.y, pos.z) ? 1 : 0) - this.sunshine) * Math.min(1, dt * 9);
-    const [sky, sun] = LIT[this.night ? 'night' : 'day'];
+    const own = this.night ? undefined : this.world.heavens, [sky, sun] = own?.light ?? LIT[this.night ? 'night' : 'day'];
     const polar = this.polar && this.vision === EYES;
     if (this.polar) {
       this.nearSun.color.copy(this.sun.color);

@@ -80,8 +80,8 @@ class Sea {
   private n: Now;
   /** How long since it was last seen who is near, and since a light was looked up. */
   private look = 0; private lamp = 0;
-  /** How dark it is where you are, 0 to 1. */
-  private dark = 0;
+  /** How dark it is where you are, 0 to 1, and when to look again. */
+  private dark = 0; private gloom = 0;
   private hush = { vent: 0, reef: 2, clicks: 9, song: 14 };
   /** The big one far off: when it next goes by, and where it is and which way it goes while it does. */
   private giant = { wait: 25, x: 0, y: 0, z: 0, dx: 0, dz: 0, left: 0, n: 0 };
@@ -164,7 +164,7 @@ class Sea {
   }
   /** Specks all about you. By day they only show how you move, and where it is dark they shine. */
   private drift(t: number) {
-    const { n } = this, wide = 14; if (this.lamp <= 0.09 && this.look < 0.05) { n.light(n.x, n.y, n.z, this.lit4); this.dark = max(0, 1 - this.lit4[3] * 1.5); }
+    const { n } = this, wide = 14; if ((this.gloom -= n.dt) <= 0) { this.gloom = 0.3; n.light(n.x, n.y, n.z, this.lit4); this.dark = max(0, 1 - this.lit4[3] * 1.5); }
     const top = { y: 0 }, deep = depthAt(this.w, n.x, n.z, top), glow = max(this.dark, min(1, max(0, (top.y - n.y - 7) / 8)) * 0.7); if (!deep) return;
     for (let i = 0; i < 150; i++) {
       const wrap = (a: number, b: number) => b + (((a - b + wide / 2) % wide) + wide) % wide - wide / 2, x = wrap(hash(i, 1, 431) * wide + t * 0.12, n.x), y = wrap(hash(i, 2, 431) * wide + 0.3 * sin(t * 0.3 + i), n.y), z = wrap(hash(i, 3, 431) * wide + 0.4 * sin(t * 0.1 + i), n.z), d = hypot(x - n.x, y - n.y, z - n.z); if (d < 0.7 || y > top.y - 0.1) continue;
@@ -200,13 +200,14 @@ class Sea {
       if (h > -0.9 || this.under) dolphin(this.solid.rig.reset().move(X, Y, Z).ry(Math.atan2(-ux, -uz)).rx(Math.atan2(climb, max(5, v)) * 1.5).scale(0.92 + 0.1 * i), t + i, -Math.sign(h) * sin(a * Math.PI) * 1.6);
     }
   }
+  dispose() { const { solid, soft, bubbles } = this; for (const m of [solid.mesh, soft.mesh, bubbles.mesh]) m.removeFromParent(); solid.dispose(); soft.dispose(); bubbles.dispose(); this.n.fish.dispose(); }
   count() { return { fish: this.n.fish.drawn, solid: this.solid.count, soft: this.soft.count, dwellers: [...this.settled.values()].reduce((a, q) => a + q.all.length, 0), queue: this.queue.length }; }
 }
 
 export const showLife: Show = s => {
   let sea: Sea | null = null, of: World | null = null;
   const shown = {
-    frame(dt: number) { const w = s.world(); if (w !== of) { of = w; sea = w?.water.some(q => q.deep) ? new Sea(w, s) : null; } sea?.frame(dt); },
+    frame(dt: number) { const w = s.world(); if (w !== of) { of = w; sea?.dispose(); sea = w?.water.some(q => q.deep) ? new Sea(w, s) : null; } sea?.frame(dt); },
     draw(_: number, __: unknown, at: (id: number) => { x: number; y: number; z: number } | undefined) { sea?.draw(s.now(), at); },
     /** For whoever measures it. */ count: () => sea?.count(),
   };

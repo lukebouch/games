@@ -1,6 +1,7 @@
 // The smallest things in the sea: bubbles going up, and what drifts in the water and glows where it is dark.
 import { DynamicDrawUsage, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type BufferGeometry, type Object3D } from 'three';
 import { lit } from '../../paintball/shading.ts';
+import { send } from './life-fish.ts';
 
 export class Motes {
   readonly mesh: InstancedMesh;
@@ -22,6 +23,7 @@ export class Motes {
   }
   end() {
     const { mesh, n } = this; mesh.count = n; mesh.visible = n > 0; if (!n) return;
-    for (const a of [mesh.instanceMatrix, mesh.instanceColor!, this.light]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+    send(mesh.instanceMatrix, n); send(mesh.instanceColor!, n); send(this.light, n);
   }
+  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshLambertMaterial).dispose(); this.mesh.dispose(); }
 }

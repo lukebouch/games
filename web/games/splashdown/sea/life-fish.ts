@@ -59,7 +59,7 @@ transformed.x += sin(beat - back * 2.6) * back * back * lengthOf * 0.2;`);
 }
 
 /** Only as much of it as is used goes to the graphics card. */
-const send = (a: InstancedBufferAttribute, n: number) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+export const send = (a: InstancedBufferAttribute, n: number) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
 
 export class Shoals {
   private kinds = new Map<FishKind, { mesh: InstancedMesh; light: InstancedBufferAttribute; beat: InstancedBufferAttribute; n: number }>();

@@ -298,8 +298,9 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
         // Render targets are read top down.
         const screen = ndc.mul(.5).add(.5).add(shift);
         const reflected = texture(mirror.target.texture, clamp(vec2(screen.x, screen.y.oneMinus()), .001, .999)).rgb;
-        out.assign(mirrorWater(out, reflected, g2, shore));
-        out.addAssign(vec3(.35, .46, .5).mul(foam));
+        // Foam and a wall of breaking water are no mirror.
+        const mirrored = mirrorWater(out, reflected, g2, shore).add(vec3(.35, .46, .5).mul(foam));
+        out.assign(hides ? mix(mirrored, out, hides) : mirrored);
       });
     }
     // No mirror is drawn for the far sea, only what would mostly be in it.

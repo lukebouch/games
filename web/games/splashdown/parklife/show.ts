@@ -61,7 +61,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
   /** Which way you are turned to see it all, a little to one side so that you are not in the way yourself. */
   function faces(s: Stand) {
     const m = me();
-    return s.kind === 'kite' ? Math.atan2(-DOWNWIND[0], -DOWNWIND[1]) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + 0.42;
+    return s.kind === 'kite' ? Math.atan2(-DOWNWIND[0], -DOWNWIND[1]) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + (s.kind === 'rod' ? 0.25 : 0.42);
   }
   /** Told of what someone has just begun. */
   function begun(u: Use, was: Doing | null, fresh: boolean) {

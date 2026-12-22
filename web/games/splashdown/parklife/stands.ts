@@ -40,19 +40,19 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
 ];
 export const VIEWERS: readonly Row[] = [
   [2, 19, 96, 0.393], // Red Canyon
-  [76, 10.5, 96, 4.32], // Red Canyon
   [154, 9, -122, 2.749], // Maple Mill
+  [76, 10.5, 96, 4.32], // Red Canyon
   [-94, 37.5, -96, 4.32], // Mirror Lake
   [224, 5.37, -64, 1.963], // Maple Mill
   [216, 7.5, 144, 0.393], // Boardwalk Park
   [-58, 13.5, 112, 3.142], // Red Canyon
+  [86, 14, -146, 1.963], // Fern Gorge
+  [58, 9.5, -78, 3.534], // Fern Gorge
   [12, 26, 222, 5.89], // Dry Gulch
+  [-28, 15.5, -92, 4.32], // Mirror Lake
   [-32, 10, 4, 5.105], // Mirror Lake
   [286, 20.5, 20, 0], // Lighthouse Point
-  [-138, 13.6, 182, 1.963], // Stilt Town
-  [64, 6.1, -50, 5.89], // Harvest Farm
-  [-122, 10.5, 110, 3.142], // Geyser Basin
-  [-148, 10.55, 6, 3.142], // Giant Grove
+  [-140, 13.6, 168, 1.178], // Stilt Town
 ];
 export const FIRES: readonly Row[] = [
   [-111, 10.5, 72, -2.33], // Geyser Basin
@@ -64,8 +64,8 @@ export const FIRES: readonly Row[] = [
   [157, 12.5, -148, 2.23], // Maple Mill
   [-258, 10, 36, 2.52], // Giant Grove
   [-9, 5, 150, 2.87], // Red Canyon
-  [47, 9, -151, 2], // Fern Gorge
-  [5, 9.5, -108, 2.05], // Mirror Lake
+  [4, 9.5, -107, -2.11], // Mirror Lake
+  [48, 9, -151, -1.91], // Fern Gorge
   [-189, 6, -210, 3], // Smugglers’ Cove
 ];
 export const SPRINGS: readonly Row[] = [
@@ -76,8 +76,8 @@ export const SPRINGS: readonly Row[] = [
   [-110, 10.5, 63, 0.62], // Geyser Basin
   [-145, 11.5, -110, 2.6], // Granite Valley
   [-177, 11, -12, 2.8], // Giant Grove
+  [55, 9, -154, 3], // Fern Gorge
   [-119, 10.5, -66, 2], // Mirror Lake
-  [42, 9, -139, 0.66], // Fern Gorge
   [-249, 11, 28, 2.58], // Giant Grove
 ];
 export const STALLS: readonly Row[] = [
@@ -93,13 +93,13 @@ export const STALLS: readonly Row[] = [
   [66, 9, -144, -1.571], // Fern Gorge
 ];
 export const KITES: readonly Row[] = [
-  [9, 26, 226, -2.32], // Dry Gulch
-  [7, 19, 96, -2.81], // Red Canyon
+  [-23, 18, 102, -1.25], // Red Canyon
   [-128, 15.2, 175, -1.64], // Stilt Town
   [-114, 43, -96, 1.19], // Granite Valley
   [246, 0.5, 90, -2.78], // Boardwalk Park
   [170, 7.5, 144, -2.69], // Boardwalk Park
   [-303, 0.5, 169, -1.06], // The Maze
-  [72, 2.5, -8, 2.01], // Harvest Farm
+  [33, 18, 169, 2.69], // Dry Gulch
+  [73, 13, 68, 2.89], // Red Canyon
   [190, 0.5, 229, -2.03], // Boardwalk Park
 ];

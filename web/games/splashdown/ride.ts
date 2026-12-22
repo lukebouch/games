@@ -10,7 +10,7 @@ import { ALIVE } from '../paintball/protocol.ts';
 import { bagOf } from '../paintball/physics.ts';
 import { colorOf } from '../paintball/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
-import { canJump, heightOver } from './drop.ts';
+import { canJump, heightOver, over } from './drop.ts';
 import { showChests } from './chests/show.ts';
 import { showFleet } from './fleet/show.ts';
 import { showGadgets } from './gadgets/show.ts';
@@ -20,26 +20,29 @@ import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
-import { BEYOND, PACE, planeAt, headingOf, secondsOf, standAt } from './flight.ts';
+import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
+import { around } from './hold.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT } from './places.ts';
 import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
-import { AIR, type Chute, type Own, type View } from './protocol.ts';
+import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
 /** How far off finds are drawn, in metres, and the most at once. */
 const SEEN = 75, MOST = 28;
 /** Seconds the plane goes on past the far shore before it is gone. */
 const GONE = 9;
-/** Seconds that how to fly stays up once a canopy is open, and how low it says to flare, in metres. */
+/** Seconds that how to fly stays up once a canopy is open, and how low it says to nose up, in metres. */
 const TAUGHT = 9, FLARE = 16;
-/** How far up over the jumper the camera looks from, and how far back: falling, then under a canopy. */
+/** How far up over the jumper the camera looks from, and how far back: just out of the plane, then under a full canopy. */
 const CLOSE = { up: 0.5, back: 4.5 }, WIDE = { up: 2.6, back: 10.5 };
 /** Someone in the air as drawn: eased from one view to the next. */
 type Flyer = Shape & { seen: number };
+/** Someone in the plane as drawn: where they are in its hold, and how fast they go about in it. */
+type Rider = { x: number; y: number; z: number; vx: number; vz: number; seen: number };
 
 /** What each find does for whoever has just picked it up, where its name doesn't say. */
 const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds twice as much and reloads twice as fast` : ({
@@ -56,9 +59,17 @@ const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGa
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
   let v: View | null = null, t = 0, time = 0;
-  const flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
+  const riders = new Map<number, Rider>(), flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
   let hum = 0, blow = 0, openedAt = 0;
+  /** Whoever is walking about in the plane is eased from one view to the next in its hold, as it takes them all along at once. */
+  function walk(id: number, x: number, y: number, z: number, dt: number) {
+    const q = riders.get(id), k = 1 - Math.exp(-dt * 14);
+    if (!q) { riders.set(id, { x, y, z, vx: 0, vz: 0, seen: time }); return; }
+    const dx = (x - q.x) * k, dz = (z - q.z) * k;
+    q.x += dx; q.y += (y - q.y) * k; q.z += dz; q.seen = time;
+    if (dt) { q.vx = dx / dt; q.vz = dz / dt; }
+  }
   /** How far round your canopy has taken you. */
   let round = 0;
   /** How many finds they had when last told. */
@@ -124,6 +135,7 @@ export const ride: Extra['open'] = given => {
       // Aboard, it goes by your own controls, otherwise by the moment everyone else is drawn at, and in the countdown it is on its way in. Easing between them, it never jumps.
       const to = v.phase === 'ready' ? -v.left : a ? (a.t - 1 + part) * TICK : Math.max(0, v.aloft - (v.tick - tick)) * TICK;
       t = Math.abs(to - t) > 1 ? to : t + dt + (to - t - dt) * (a && v.phase !== 'ready' ? 1 : Math.min(1, dt * 3));
+      for (let i = 0; i < v.aboard.length; i += ABOARD) walk(v.aboard[i], v.aboard[i + 1], v.aboard[i + 2], v.aboard[i + 3], dt);
       for (let i = 0; i < v.air.length; i += AIR) {
         const [id, open, head, nose, bank, left, right] = v.air.slice(i, i + AIR);
         if (id !== myId || !m) ease(id, { open, head, nose, bank, left, right }, 1 - Math.exp(-dt * 11));
@@ -131,21 +143,22 @@ export const ride: Extra['open'] = given => {
       if (m?.air) {
         const was = flyers.get(myId)?.head;
         ease(myId, m.air, 1 - Math.exp(-dt * 28));
-        // Falling, they turn to face the way they look, so only a canopy takes the view round with it.
-        if (m.air.open && was !== undefined) round += turn(flyers.get(myId)!.head - was);
+        if (was !== undefined) round += turn(flyers.get(myId)!.head - was);
       }
       for (const c of v.chutes) lay(c);
       // Yours is down as soon as you are, without waiting for word of it.
       if (m?.laid) lay({ by: myId, p: [m.laid[0], m.laid[1], m.laid[2]], yaw: m.laid[3] });
-      for (const [id, f] of flyers) if (f.seen < time - 0.5) flyers.delete(id);
+      for (const all of [flyers, riders]) for (const [id, f] of all) if (f.seen < time - 0.5) all.delete(id);
       noises(dt, v.phase === 'over' ? null : m);
       for (const p of parts) p.frame?.(dt, tick, part);
     },
     seat(id) {
-      const n = v?.aboard.indexOf(id) ?? -1;
-      // Once it is under way, your own controls say where you are in it.
-      return n >= 0 ? id === myId && v!.phase !== 'ready' ? null : standAt(v!.flight, n, t) : first(p => p.seat?.(id));
+      const q = riders.get(id);
+      if (!v || !q || q.seen < time) return first(p => p.seat?.(id));
+      const h = headingOf(v.flight), s = Math.sin(h), c = Math.cos(h);
+      return { ...fromHold(v.flight, t, q.x, q.y, q.z), vx: q.vx * c + q.vz * s, vz: -q.vx * s + q.vz * c };
     },
+    around() { return v && (v.phase === 'ready' || mine()?.aboard) ? around(v.flight, t) : null; },
     hang(id) {
       const f = flyers.get(id);
       if (!f || f.seen < time) return first(p => p.hang?.(id));
@@ -156,7 +169,7 @@ export const ride: Extra['open'] = given => {
     air() {
       const f = flyers.get(myId);
       if (!mine()?.air || !f) return first(p => p.air?.());
-      return { yaw: round, roll: f.open ? f.bank : 0, up: lerp(CLOSE.up, WIDE.up, f.open), back: lerp(CLOSE.back, WIDE.back, f.open) };
+      return { yaw: round, roll: f.bank, up: lerp(CLOSE.up, WIDE.up, f.open), back: lerp(CLOSE.back, WIDE.back, f.open) };
     },
     wear(id, r) { if (v?.smocks.includes(id)) smock(r); for (const p of parts) p.wear?.(id, r); },
     draw(now, light, at) {
@@ -165,10 +178,10 @@ export const ride: Extra['open'] = given => {
       things.light = light;
       if (t < secondsOf(v.flight) + GONE) {
         const p = planeAt(v.flight, t);
-        if (field.inView(p.x, p.y + 2, p.z, 18)) plane(r.reset().move(p.x, p.y, p.z).ry(headingOf(v.flight)), still() ? 0.02 : now, v.phase === 'play' && t * PACE > BEYOND);
+        if (field.inView(p.x, p.y + 3, p.z, 32)) plane(r.reset().move(p.x, p.y, p.z).ry(headingOf(v.flight)), still() ? 0.02 : now, rampAt(t));
       }
       for (const [id, f] of flyers) {
-        if (!f.open || f.seen < time) continue;
+        if (f.seen < time) continue;
         const p = at(id);
         if (p && field.inView(p.x, p.y + 4, p.z, 7)) canopy(hung(r, p.x, p.y + 1.25, p.z, f), f, colours.get(id) ?? '#f4ecd6', still() ? 0 : now);
       }
@@ -184,12 +197,11 @@ export const ride: Extra['open'] = given => {
     ask() {
       const m = mine();
       if (!v || !m || v.phase === 'over') return null;
-      if (m.aboard) return canJump(m.aboard) && v.phase === 'play' ? `${forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' })} to jump out` : 'Jumping starts over the island';
+      if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
-        if (!m.air.open) return `${forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' })} to open your parachute`;
         const w = world();
-        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to flare and land softly`;
-        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W dives · S brakes', pad: 'Left stick steers · Up dives · Down brakes', touch: 'Drag on the left to steer · Up dives · Down brakes' }) : null;
+        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to nose up and land softly`;
+        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W noses down · S noses up', pad: 'Left stick steers · Push to nose down · Pull to nose up', touch: 'Drag on the left to steer · Up noses down · Down noses up' }) : null;
       }
       let here = first(p => p.ask?.());
       if (here) return here;

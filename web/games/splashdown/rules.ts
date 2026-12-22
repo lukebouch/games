@@ -27,8 +27,8 @@ export const CROWDS: G.Crowds = { few: 8, normal: 18, lots: 24 };
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
-/** How far off robots notice anyone until then, as a share of how far they do after. */
-export const CALM = 0.35;
+/** How far off robots notice anyone while people are still coming down and looking about, as a share of how far they do from half way through the match on. It grows from one to the other, so that the first minutes are for finding things and the last for fighting. */
+export const CALM = 0.35, EARLY = 0.2, BOLD = 0.55;
 /** How near a find is picked up, in metres. */
 export const REACH = 1.4;
 /** How far off a radar finds people for the map, in metres. */

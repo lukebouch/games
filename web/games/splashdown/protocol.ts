@@ -9,14 +9,14 @@ import type { Told as Fleet } from './fleet/fleet.ts';
 import type { Told as Rides } from './rides/rides.ts';
 import type { Told as Chests } from './chests/chests.ts';
 
-export const AIR = 7;
+export const AIR = 7, ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
 export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & {
   flight: Flight;
   /** Ticks since the plane set off. */
   aloft: number;
-  /** Who is at each of STANDS, or 0. */
+  /** Everyone still in the plane, ABOARD numbers each: their id, then where they are in its hold. */
   aboard: number[];
   /** Everyone coming down, AIR numbers each: their id, then canopy.ts Air's `open`, `head`, `nose`, `bank`, `left` and `right`. */
   air: number[];

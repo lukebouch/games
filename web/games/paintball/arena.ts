@@ -11,7 +11,7 @@ import { arenaAudio, nearPass, type Motion } from './spatial.ts';
 import { crowded, placeFor } from './gear.ts';
 import { bake, type Scene } from './bake.ts';
 import { Hud, type Meter } from './hud.ts';
-import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
+import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor, type Solid } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
 import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
@@ -76,8 +76,10 @@ export type Extra = {
     view(v: K.View, o: K.Own, now: number): void;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
-    /** Where someone being carried is drawn, you among them, or null if nothing carries them or your own controls already say. */
-    seat(id: number): { x: number; y: number; z: number } | null;
+    /** Where someone being carried is, you among them, or null if nothing carries them or your own controls already say. */
+    seat(id: number): { x: number; y: number; z: number; /** How fast they walk about in it, along the field's axes, if they can. */ vx?: number; vz?: number } | null;
+    /** What keeps the camera in while something you can walk about in carries you, or null for the field itself. */
+    around(): Solid | null;
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
@@ -861,13 +863,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (d.out >= 0 && q.life === d.life) continue;
       d.out = -1;
       const [x, y, z, yaw, pitch] = q.p, to = q === pa && pb?.p && pb.life === q.life ? pb.p : q.p;
-      const rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : more?.seat(p.id) ?? null;
+      const inside = more?.seat(p.id) ?? null, rider = cars && q.car !== undefined ? seat(cars[q.car], coasterTime) : inside, walks = rider === inside && inside?.vx !== undefined;
       const nx = rider?.x ?? mix(x, to[0], f), ny = rider?.y ?? mix(y, to[1], f), nz = rider?.z ?? mix(z, to[2], f);
       const jump = !d.shown || d.life !== q.life;
       if (jump) { d.stride = p.id; d.pace = 0; }
-      const vx = jump || !dt ? 0 : (nx - d.x) / dt, vz = jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
+      const vx = walks ? inside!.vx! : jump || !dt ? 0 : (nx - d.x) / dt, vz = walks ? inside!.vz ?? 0 : jump || !dt ? 0 : (nz - d.z) / dt, k = Math.min(1, dt * 14);
       d.vx += (vx - d.vx) * k; d.vz += (vz - d.vz) * k;
-      const speed = rider ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
+      const speed = rider && !walks ? 0 : Math.hypot(d.vx, d.vz), back = d.vx * -Math.sin(d.yaw) + d.vz * -Math.cos(d.yaw) < -0.5 ? -1 : 1;
       d.pace += (Math.min(1, speed / 5) - d.pace) * Math.min(1, dt * 12);
       const before = d.stride;
       d.stride += (q.f & K.CLIMBING ? 9 : Math.max(speed * 2.15, d.pace > 0.05 ? 2 : 0)) * dt * (q.f & K.CLIMBING ? 1 : back);
@@ -918,9 +920,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       bob += v * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
-      const view = input.prefs.view, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(w, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
+      const view = input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
-      place(w, eye, how === FACING ? FACING : THIRD, back, c);
+      place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {
         // Straight behind and above, so all of the canopy is in sight.
         const s = Math.sin(eye.yaw), q = Math.cos(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), y = eye.y + swung.up, h = cast(w, eye.x, y, eye.z, s * cp, -sp, q * cp, swung.back + 0.4), far = h ? Math.max(0, h.dist - 0.4) : swung.back;

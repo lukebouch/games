@@ -4,7 +4,7 @@ import { POSE, fighter, type Pose } from '../paintball/models.ts';
 import { Sketch } from '../../kit/three/sketch.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { along, ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
-import { STANDS } from './flight.ts';
+import { LIP } from './flight.ts';
 import { canopy, hung, type Shape } from './chute.ts';
 import { TINTS, floating, plane, smock } from './models.ts';
 import { SOLO, type Settings } from './rules.ts';
@@ -46,28 +46,28 @@ const jumper = (s: Sketch, x: number, y: number, z: number, a: Shape, c: string,
   s.paint();
 };
 const CREW = ['#f0503c', '#8f5be8', '#12b5b0', '#ff8a1f', '#ffcf3f', '#2f7de0'];
-/** The plane crosses the island, and someone goes out of its side, falls and opens their parachute. */
-const jump = pic(6, 3.1, (k, s, t) => {
-  const go = 1.3, u = t - go, x = 7 - t * 1.1, yaw = 1.15, c = Math.cos(yaw), d = Math.sin(yaw), at = (n: number) => { const [i, j, turned] = STANDS[n]; return [x + i * c + j * d, 7.4, 6 - i * d + j * c, yaw + turned] as const; };
-  s.look(12, 9, -19, 1.2, 6.6, 0, 54);
+/** Seen from behind the plane, someone runs down its hold and off the ramp, and their parachute opens. */
+const jump = pic(6, 3, (k, s, t) => {
+  const go = 1.6, u = t - go, on = Math.max(0, u), yaw = Math.PI + 0.5, c = Math.cos(yaw), d = Math.sin(yaw), px = 9.5 + on * 3.2, pz = 24 + on * 6;
+  const at = (x: number, z: number) => [px + x * c + z * d, pz - x * d + z * c] as const;
+  s.look(-3, 9.6, -13, 1, 6.6, 6, 54);
   island(s, 0);
-  plane(s.rig.reset().move(x, 7.4, 6).ry(yaw), t, t > 0.7); s.paint();
-  for (let n = 0; n < 20; n += 2) if (n !== 4 || u < 0) { const [px, py, pz, w] = at(n); man(s, px, py, pz, w, { c: CREW[(n / 2) % 6], outfit: n % 3, team: -1 }); }
+  plane(s.rig.reset().move(px, 6.6, pz).ry(yaw), t, 1); s.paint();
+  const run = (n: number, x: number, z: number, away: number) => { const [i, j] = at(x, z); man(s, i, 6.6, j, yaw + away, { c: CREW[n], outfit: n % 3, team: -1, stride: t * 9, pace: away ? 0.9 : 0 }); };
+  for (const [n, x, z] of [[1, -1.9, 3], [2, 1.9, 5], [3, -1.7, 7.5]] as const) run(n, x, z, 0);
+  if (u < 0) run(0, 0.2, lerp(3, LIP, t / go), Math.PI);
   s.paint();
-  if (u >= 0) {
-    const [px, py, pz] = at(4), open = ramp(u, 1.5, 2.5), fell = Math.min(u, 1.7), sank = Math.max(0, u - 1.7);
-    jumper(s, px + u * 0.3, py + 1.2 - fell * fell * 2.5 - sank * 0.75, pz - 1.5 * Math.min(1, u * 2) - u * 1.3, { open, head: 0.5, nose: -0.1, bank: 0, left: 0, right: 0 }, RED, t);
-  }
-  press(k, 'Space', 'A', 'Jump', t > go - 0.2 && t < go + 0.2 || u > 1.3 && u < 1.7);
+  if (u >= 0) { const [x, z] = [9.5 + 0.2 * c + LIP * d, 24 - 0.2 * d + LIP * c], open = ramp(u, 0, 1.3); jumper(s, x - u * 0.7, 7.85 - 1.1 * Math.min(1, u) - u * 0.55, z - 1.4 * Math.min(1, u * 1.5) - u * 0.5, { open, head: 0.3, nose: -0.15, bank: 0, left: 0, right: 0 }, RED, t); }
+  press(k, 'W', '↑', '↑', u < 0);
 });
-/** Seen from behind, they pull one brake, lean into the turn, and then the other. */
-const steer = pic(6, 1.5, (k, s, t) => {
-  const w = t * Math.PI / 3, pull = Math.sin(w), bank = 0.75 * Math.sin(w - 0.5), side = -Math.cos(w - 0.9);
+/** Seen from behind, they bank one way and the other, then nose down and gain speed, and nose up and slow. */
+const steer = pic(8, 1, (k, s, t) => {
+  const turns = t < 4, w = turns ? t * Math.PI / 2 : 0, pull = Math.sin(w), bank = 0.7 * Math.sin(w) ** 3, tip = turns ? 0 : t < 6 ? -ramp(t, 4, 4.7) * (1 - ramp(t, 5.7, 6)) : ramp(t, 6, 6.7) * (1 - ramp(t, 7.5, 8));
   s.look(0, 9.5, -14, 0, 5.6, 0, 58);
   island(s, 0);
-  jumper(s, -side * 3.2, 4 + Math.abs(bank) * -0.5, 0, { open: 1, head: Math.PI - bank * 0.5, nose: -0.15, bank, left: Math.max(0, -pull), right: Math.max(0, pull) }, RED, t);
-  const left = pull < -0.25, right = pull > 0.25;
-  if (device() === 'keys') { k.key('A', 110, 495, left); k.key('D', 230, 495, right); } else k.key(left ? '←' : '→', 130, 495, left || right);
+  jumper(s, turns ? -(1 - Math.cos(w)) * 1.6 : 0, 4 + Math.abs(bank) * -0.5 + tip * 1.3, 0, { open: 1, head: Math.PI - bank * 0.5, nose: -0.15 + tip * 0.6, bank, left: Math.max(0, -pull), right: Math.max(0, pull) }, RED, t);
+  const left = pull < -0.25, right = pull > 0.25, down = tip < -0.25, up = tip > 0.25;
+  if (device() === 'keys') { k.key('W', 170, 420, down); k.key('A', 92, 495, left); k.key('S', 170, 495, up); k.key('D', 248, 495, right); } else k.key(left ? '←' : right ? '→' : down ? '↑' : up ? '↓' : '→', 130, 495, left || right || down || up);
 });
 /** A find on its pad, which is flat shapes here, as its boxes run through each other. */
 const lying = (k: Kit, s: Sketch, x: number, z: number, kind: Kind, t: number) => {
@@ -129,7 +129,7 @@ const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   const hit = t > 1, up = (i: number) => t > 1.6 ? Math.abs(Math.sin((t + i * 0.23) * 6)) * 0.55 : 0;
   s.look(-1, 2.2, 7, 0.4, 1.75, -1, 48);
   lawn(s); s.paint();
-  plane(s.rig.reset().move(34 - t * 3, 15, -62).ry(1.2), t, true); s.paint();
+  plane(s.rig.reset().move(52 - t * 3, 17, -90).ry(1.2), t, 1); s.paint();
   hut(s, -8.5, 0, -10, C.yellow); tree(s, -14, 0, -13, 1.4); s.paint();
   if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, outfit: 2, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
   if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; s.rig.reset().box(0.15, 0.15, 0.15, BLUE, lerp(-0.6, 2.9, u), 1.2, lerp(-0.4, -3.2, u)); }
@@ -145,8 +145,8 @@ const SOLE = last(true), SIDE = last(false);
 export function tutorial(s: Settings): Tutorial {
   const solo = s.party === SOLO, take = by('press [G]', 'press [Left]', 'tap [Take]');
   const steps: Step[] = [
-    { title: 'Jump when you like', text: `${by('Press [Space]', 'Press [A]', 'Tap [Jump]')} to jump out of the plane anywhere over the island. You fall fast: press it again to open your **parachute**, or wait and it opens by itself.`, picture: jump },
-    { title: 'Fly your parachute', text: `${by('[A] and [D] pull', 'The left stick pulls', 'Dragging on the left pulls')} a brake, and you **bank into the turn**. ${by('[W] dives', 'Push up to dive', 'Drag up to dive')}. ${by('[S] slows you down', 'Pull down to slow', 'Drag down to slow')}: do it just above the ground to **flare** and land softly.`, picture: steer },
+    { title: 'Jump when you like', text: 'Walk about in the plane until its **ramp comes down** over the island. Then **run off the back** wherever you like: your **parachute** opens at once.', picture: jump },
+    { title: 'Fly your parachute', text: `${by('[A] and [D] bank', 'Left and right on the left stick bank', 'Dragging left and right on the left banks')} you into a turn. ${by('[W]', 'Up', 'Up')} tips your **nose down**, to drop fast and gain speed. ${by('[S]', 'Down', 'Down')} tips your **nose up**: you climb on the speed you have, and slow as you do. Do it just above the ground to land softly.`, picture: steer },
     { title: 'Find guns and paint', text: `You land with a pistol and **${gunWith(G.PISTOL).ammo + gunWith(G.PISTOL).spare} shots**. Walk over things to pick them up. You carry **${SLOTS} guns**, each with its own paint, and a **paint tin** adds more to all of them. ${by('Press [1] to [3], or roll the wheel,', 'Press [LB]', 'Tap one at the bottom')} to change guns. With no room for another, ${take} to swap.`, picture: loot },
     { title: 'Look for rare finds', text: `**Golden guns** hold twice as much and reload twice as fast. A **paint smock** takes one hit for you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun: follow the orange smoke, but so will everyone else.`, picture: rare },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. It closes a stage at a time and holds still between, and your map shows **the next circle** as a dashed line. Outside the wall for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
@@ -169,7 +169,7 @@ export function tutorial(s: Settings): Tutorial {
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
         ['Throw a grenade', by('[4], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Your map names what some places are known for: jump there to be sure of finding it.', 'Jump early to pick your spot, and dive with your nose down to be first to the guns.', 'A dive builds speed. Nose up out of it to turn that into height.', 'Each kind of find has its own colour, and anything golden is worth a detour.', 'Another of a gun you carry is more paint for it.', 'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.', 'Whoever goes out leaves what they had, and the paint in it, where they fell.', `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`, `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

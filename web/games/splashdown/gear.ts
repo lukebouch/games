@@ -13,8 +13,8 @@ export type Kind = (typeof KINDS)[number];
 export const WORN = ['wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'] as const satisfies readonly Kind[];
 export type Worn = (typeof WORN)[number];
 export const isWorn = (k: Kind): k is Worn => (WORN as readonly Kind[]).includes(k);
-/** How often each is dealt, out of their sum. Pistols only lie where they were left. */
-const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 3, jets: 3, hook: 4, key: 1.5 };
+/** How often each is dealt, out of their sum. Pistols only lie where they were left, and keys are counted out, one for each gilded chest. */
+const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 2.5, jets: 3, hook: 4, key: 0 };
 export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER, machine: MACHINE, rpg: RPG, pistol: PISTOL, goldRifle: RIFLE, goldSniper: SNIPER, goldMachine: MACHINE, goldPistol: PISTOL };
 export const isGold = (k: Kind) => k.startsWith('gold');
 export const kindOf = (h: { gun: Gun; gold?: true }) => KINDS.find(k => GUN_OF[k] === h.gun && isGold(k) === !!h.gold) ?? 'pistol';
@@ -48,3 +48,9 @@ export const deal = (n: number, rnd: () => number): number[] => Array.from({ len
   let u = rnd() * KINDS.reduce((a, k) => a + ODDS[k], 0);
   return 1 + KINDS.findIndex(k => (u -= ODDS[k]) < 0);
 });
+/** Puts `n` golden keys about in one of those, where there was only a tin of paint or nothing, so that no place loses what it is known for. */
+export function hideKeys(loot: number[], n: number, rnd: () => number): number[] {
+  const out = [...loot], plain = out.flatMap((k, i) => !k || KINDS[k - 1] === 'paint' ? [i] : []);
+  for (; n > 0 && plain.length; n--) out[plain.splice(Math.floor(rnd() * plain.length), 1)[0]] = 1 + KINDS.indexOf('key');
+  return out;
+}

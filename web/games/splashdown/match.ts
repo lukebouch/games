@@ -12,6 +12,7 @@ import * as G from '../paintball/rules.ts';
 import { lieAt, sees, type World, AFLOAT, sunk } from '../paintball/world.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { chests } from './chests/chests.ts';
+import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
@@ -20,7 +21,7 @@ import { toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
-import { GUN_OF, KINDS, LOAD, SLOTS, WORN, deal, gunWith, inAll, isGold, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, LOAD, SLOTS, WORN, deal, gunWith, hideKeys, inAll, isGold, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
 import { island, isIsland } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
 import { closingRing } from './closing.ts';
@@ -89,9 +90,9 @@ export class Splashdown extends PaintballMatch {
     this.long = ticksOf(this.flight);
     this.day = dayFor(ctx.settings.twist, rnd);
     const { swap } = DAYS[this.day];
-    this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
+    this.loot = hideKeys(stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n), marksOf(this.world, 'chest').filter(isGilded).length, rnd);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host)];
+    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -186,16 +187,18 @@ export class Splashdown extends PaintballMatch {
   // ---- finds ----
   /** How many balls a gun nobody has had yet comes with. */
   private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? 0 : roundsOf(gun, isGold(kind)); }
-  private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; take(): void }> {
+  private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; far?: true; take(): void }> {
     for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
     for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? this.loaded(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
+    for (const q of this.parts) for (const f of q.lies?.() ?? []) yield { ...f, n: this.loaded(f.kind) };
   }
   /**
    * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
    * Robots fill up only once they run low, and leave what they can't use: the RPG, which is aimed on the map, and what is only for getting about or finding people.
    */
-  private wants(p: Player, { kind, n }: { kind: Kind; n: number }) {
+  private wants(p: Player, { kind, n, far }: { kind: Kind; n: number; far?: true }) {
     const bot = isRobot(p.id), b = p.body as Jumper, bag = P.bagOf(p.weapon), gun = GUN_OF[kind];
+    if (bot && far) return false;
     if (gun !== undefined) {
       const h = bag.find(h => h.gun === gun);
       if (!n || bot && gun === G.RPG) return false;

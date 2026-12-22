@@ -31,6 +31,8 @@ Start with the `surroundings` object from a similar level. Choose a `base` terra
 
 Edit `features` in the same coordinates as the playable pieces. A road or river takes a `course` of absolute `[x,z]` points. Other features take an `x` and `z` and can be turned in quarter turns. If you resize a level, move its scenery to clear the new fence.
 
+For islands kilometres out to sea, give an `island` a `far`: how far off the sea is lost in the haze (`clear`, in metres) and the islands `seen`, each a kind from `sight` in `../surroundings.ts` with its middle's `x` and `z` and its size. They face the middle of the map, or are turned from that by `turn` radians. `../far/` draws them. Paintball's own maps have none; Splashdown's are in `scripts/splashdown-island/horizon.mjs`.
+
 Windmill sails turn, balloons drift and scenery boats bob. The `cableway` feature in Alpine Pass runs four cars along two cables. Place it by its middle tower and allow 128 metres on each side along the x axis before turning it. A `train` feature with the same `x`, `z`, `l`, `h` and `turn` as a `viaduct` sends a freight train over it about once a minute, there and then back. The far whistle of an `ambience` piece then blows as the train comes out from either end, instead of every so often. At night it is a ghost. The in-game renderer animates these features and the settings pictures show their starting positions: the train half way over.
 
 For a custom landmark, define a model once and place it as many times as needed. This example puts two beacons in the same level's `surroundings` object.

@@ -17,7 +17,7 @@ export const ROOM: Record<Kind, number> = { rod: 1.4, viewer: 1.5, fire: 2.4, sp
 export const ALONE: readonly Kind[] = ['rod', 'viewer', 'kite'];
 
 const known = new WeakMap<World, (Stand | null)[]>();
-/** Every place for one, in the same order on the server and in browsers. Null where the island has been built over since stands.ts was written. */
+/** Every place for one, in the same order on the server and in browsers. Null where the island has been built over since stands.ts was written, or has something else there. */
 export function standsOf(w: World): (Stand | null)[] {
   let all = known.get(w);
   if (all) return all;
@@ -30,6 +30,8 @@ export function standsOf(w: World): (Stand | null)[] {
     ...VIEWERS.map(([x, y, z, yaw]) => (lookout(w, { x, y, z, yaw }) ? { kind: 'viewer' as const, x, y, z, yaw } : null)), ...at('fire', FIRES, 1.6), ...at('spring', SPRINGS, 2), ...at('stall', STALLS, 1.2), ...at('kite', KITES, 0.6),
   ];
   w.surge = surge;
+  // A chest, or where a ride is got on, has the spot to itself.
+  for (const [i, s] of all.entries()) if (s && w.marks?.some(m => Math.hypot(m.x - s.x, m.z - s.z) < ROOM[s.kind] && Math.abs(m.y - s.y) < 4)) all[i] = null;
   known.set(w, all);
   return all;
 }

@@ -34,6 +34,10 @@ export const seen = {
   warm: { value: new Vector4() }, dusk: { value: new Vector4() }, ridge: { value: new Color() }, shade: { value: new Color() }, cream: { value: new Color() },
   weather: { value: new Vector4(0, 1, 1, 1) }, bank: { value: new Vector4(0, 0, 1, 0) },
   vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
+  /** How far off the open sea is lost in the haze, where there is anything beyond it (far/). */
+  clear: { value: 1000 },
+  /** Whether the light in the sky is a moon's. */
+  moon: { value: false },
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
@@ -547,7 +551,7 @@ void main() {
 }
 // The exact same sky as the dome at the far clip, including on battery saver.
 // Compute this per vertex on Low, where the fog sometimes cuts across a peak.
-const GRADIENT = `
+export const GRADIENT = `
 uniform vec4 warm, dusk;
 uniform float sunk;
 vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
@@ -675,8 +679,8 @@ void main() {
     // The sun and sky are one colour by now, so say it was half and half.
     vec3 side = normalize(cross(dFdx(vSeaAt), dFdy(vSeaAt)));
     if (seaWets(vSeaAt + side * .3)) { vec3 beam = col * .55, fill = col * .45; seaLit(vSeaAt, beam, fill); col = beam + fill; }
-    if (below || vSeaAt.y < seaLevel) {
-      col = seaSeen(highlights(col), vSeaAt, below);
+    if (below || vSeaAt.y < seaHigh) {
+      col = seaSeen(highlights(seaDamp(col, vSeaAt + side * .1, side.y)), vSeaAt, below);
       gl_FragColor = vec4(below ? col : mix(col, vFog.rgb, vFog.a), 1.);
       #include <colorspace_fragment>
       return;

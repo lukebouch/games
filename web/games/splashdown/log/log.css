@@ -44,11 +44,17 @@
 @container(min-aspect-ratio:19/10){.sd-log section{--u:calc(var(--side)/36);width:min(calc((100cqw - var(--wide))/2 - 2*var(--gap)),calc(var(--side)*.86))}.sd-log ul{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* A touch screen has no map to open, so it is there for a while once they are out, small and without its names. */
 .touch:not(.pad) .sd-stamp{--u:11px;right:18px;top:66px}
-@container(max-height:480px){
+@container(max-height:480px) or (max-width:600px){
   .sd-stamp{width:calc(19*var(--u));height:calc(8*var(--u))}
   .sd-stamp>div{display:grid;grid-template:auto 1fr/calc(7*var(--u)) 1fr;column-gap:calc(.8*var(--u));text-align:left;justify-items:start;align-items:start}
   .sd-stamp canvas{grid-row:1/3;height:calc(6.1*var(--u))}.sd-stamp b{place-items:start;padding-right:calc(2.6*var(--u))}
   .sd-stamp i{top:calc(3.4*var(--u))}
+}
+/* On a phone held upright, one of them at a time goes under the radio and what it says to do, with the badges giving way. */
+@container(max-width:600px){
+  .sd-stamp,.touch:not(.pad) .sd-stamp{--u:10px;top:31%}
+  .pb-card,.touch:not(.pad) .pb-card{top:31%;max-width:62cqw}
+  .pb-hud:has(.sd-stamp.on) .pb-card{display:none}
 }
 .touch:not(.pad) .sd-log.out{display:block;left:8px;top:62px;width:232px;padding:8px 10px 6px;box-sizing:border-box;background:#fff6e0;color:#20283a;border:3px solid #20283a;
   & section{all:unset;display:block}& h3{font-size:15px;border:0;padding:0}& h3 span{font-size:12px}

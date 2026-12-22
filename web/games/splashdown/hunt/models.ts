@@ -9,8 +9,8 @@ const PAPER = '#ecdcb0', SHADE = '#d3bb84', OLD = '#b3935c', INK = '#4b3b2b', CR
 /** What each kind of ground is made of: as it is turned over, in lumps, and at the bottom of a hole. */
 export type Soil = readonly [light: string, mid: string, dark: string, deep: string];
 export const EARTH: Soil = ['#a4744a', '#855a37', '#664428', '#2d1c12'];
-/** What a place is dug out of, by the colour of the ground there and of what is under it. Snow comes up with the rest. */
-export const soilOf = (cap: string, under: string, snow: boolean): Soil => [snow ? cap : tint(under, 1.22), under, tint(under, 0.76), tint(under, 0.34)];
+/** Sand is the same colour all the way down, and snow comes up with what is under it. */
+export const sandy = (cap: string): Soil => [tint(cap, 1.12), tint(cap, 0.9), tint(cap, 0.72), tint(cap, 0.34)], snowy = (cap: string): Soil => [cap, EARTH[1], EARTH[2], EARTH[3]];
 
 /** A sheet by its middle, facing +z, with as much of what is drawn on it as can be made out from there. */
 function sheet(r: Rig, w: number, h: number, n: number, far: number) {
@@ -51,11 +51,16 @@ export function bottle(r: Rig, t: number, afloat: boolean, n: number, far: numbe
   if (far < 2) for (const s of both) r.push().move(0.14, 1.24, Math.sin(t * 5 + n - 0.9) * 0.028).rz(s * 0.78).box(0.17, 0.035, 0.03, WHITE).pop();
   r.pop();
 }
-/** Pinned up by its top edge, the rest of it lifting in the wind. */
+/** Pinned up by its top edge, the rest of it lifting in the wind, with a red ribbon from either pin to be seen by. */
 export function pinned(r: Rig, t: number, n: number, far: number) {
-  const w = 0.62, h = 0.48, blow = 0.1 + 0.07 * Math.sin(t * 2.3 + n) + 0.05 * Math.sin(t * 5.1);
+  const w = 0.78, h = 0.6, blow = 0.1 + 0.07 * Math.sin(t * 2.3 + n) + 0.05 * Math.sin(t * 5.1);
   r.push().move(0, h / 2, 0.02).rz((n % 5 - 2) * 0.025).rx(-Math.max(0, blow)).move(0, -h / 2, 0); sheet(r, w, h, n, far); r.pop();
-  for (const s of both) ball(r, 0.026, s > 0 ? BRASS : RED, s * w * 0.4, h / 2 - 0.035, 0.05);
+  for (const s of both) {
+    ball(r, 0.036, BRASS, s * w * 0.42, h / 2 - 0.035, 0.05);
+    r.push().move(s * w * 0.47, h / 2 - 0.02, 0.05).rz(s * 0.16);
+    for (let i = 0; i < 4; i++) r.rz(s * 0.07 * Math.sin(t * 3.1 + n - i * 0.8)).rx(-0.05 - 0.12 * Math.max(0, Math.sin(t * 2.7 + s - i))).box(0.085, 0.21, 0.014, i % 2 ? '#e8402f' : RED, 0, -0.1, 0).move(0, -0.2, 0);
+    r.pop();
+  }
 }
 /** Lying on the ground, or on the water, its edges curling. */
 export function loose(r: Rig, t: number, n: number, afloat: boolean, far: number) {
@@ -137,13 +142,13 @@ export function hole(r: Rig, soil: Soil, dug: number, n: number, far: number) {
   r.pop();
 }
 /** What a spadeful is like on its way to the heap, `t` seconds after it left the blade. From the hole. */
-export function clods(r: Rig, soil: Soil, t: number, n: number, dug: number) {
-  const s = sideOf(n);
-  if (t > 0 && t < 0.95) for (let i = 0; i < 13; i++) {
-    const long = 0.5 + 0.35 * hash(i, dug), u = t / long;
+export function clods(r: Rig, soil: Soil, t: number, n: number, dug: number, far = 0) {
+  const s = sideOf(n), big = [1, 1.35, 1.9][far];
+  if (t > 0 && t < 1.2) for (let i = 0; i < 17; i++) {
+    const high = i > 12, long = high ? 0.95 + 0.25 * hash(i, dug) : 0.5 + 0.35 * hash(i, dug), u = t / long;
     if (u >= 1) continue;
-    const a = hash(dug, i) * TAU, d = 0.42 * hash(i, n + dug), k = (0.07 + 0.1 * hash(n, i + dug)) * Math.min(1, (1 - u) * 5), wild = i > 9 ? 1.6 : 1, x = s * (0.55 + (HEAP[0] * wild - 0.55) * u) + Math.cos(a) * d * u, z = 0.1 + (HEAP[1] * wild - 0.1) * u + Math.sin(a) * d * u;
-    r.push().move(x, 1.05 * (1 - u) + (1.5 + 2.1 * hash(i, 3)) * u * (1 - u), z).ry(a + t * 9).rx(t * 11).box(k, k, k, soil[i % 3]).pop();
+    const a = hash(dug, i) * TAU, d = 0.42 * hash(i, n + dug), k = (0.07 + 0.1 * hash(n, i + dug)) * Math.min(1, (1 - u) * 5) * big, wild = i > 9 ? 1.6 : 1, x = s * (0.55 + (HEAP[0] * wild - 0.55) * u) + Math.cos(a) * d * u, z = 0.1 + (HEAP[1] * wild - 0.1) * u + Math.sin(a) * d * u;
+    r.push().move(x, 1.05 * (1 - u) + (high ? 7.5 + 4.5 * hash(i, dug + 3) : 1.5 + 2.1 * hash(i, 3)) * u * (1 - u), z).ry(a + t * 9).rx(t * 11).box(k, k, k, soil[i % 3]).pop();
   }
 }
 

@@ -137,7 +137,11 @@ const LOOKS: Record<FindId, Look> = {
     // A column of it, never the same twice, that breaks at the top and comes down all round.
     const high = 6.2 * k;
     q.lit(false);
-    for (let i = 0; i < 9; i++) { const u = (i / 9 + clock * 1.9) % 1, w = 0.34 + 0.34 * u + 0.07 * Math.sin(clock * 21 + i * 3); r.push().move(Math.sin(clock * 5 + u * 6) * 0.1 * u, high * u * 0.92, Math.cos(clock * 4 + u * 5) * 0.1 * u).ry(i * 1.3 + clock * 3).box(w, high / 8.2, w, i % 3 === 0 ? FOAM : i % 3 === 1 ? WATER2 : WATER).pop(); }
+    r.up(0.3, high * 0.7, 0.3, WATER2, 0, 0.1, 0);
+    for (let i = 0; i < 26; i++) {
+      const u = (i / 26 + clock * (1.5 + 0.5 * hash(i, 8))) % 1, a = i * 2.4 + clock * 2, d = 0.1 + 0.26 * u * u + 0.05 * Math.sin(clock * 23 + i), w = (0.13 + 0.12 * hash(i, 9)) * (1 + 0.5 * u);
+      r.push().move(Math.cos(a) * d, 0.1 + high * u * 0.95, Math.sin(a) * d).ry(a).rx(0.05 + 0.12 * u).box(w, high * (0.17 - 0.09 * u), w, i % 5 === 0 ? WATER : i % 2 ? FOAM : WATER2).pop();
+    }
     for (let i = 0; i < 46; i++) {
       const u = (hash(i, 1) + clock * (0.55 + 0.18 * hash(i, 2))) % 1, a = i * 2.4 + n, out = (0.5 + 1.9 * hash(i, 4)) * u, top = high * (0.8 + 0.25 * hash(i, 6)), y = top * (1 - (u * 1.02) ** 2) + 1.2 * k * u * (1 - u) * 4, s = (0.09 + 0.17 * hash(3, i)) * (1 - 0.4 * u);
       if (y > 0) r.push().move(Math.cos(a) * out, y, Math.sin(a) * out).ry(a).rx(u * 5).box(s, s * 1.5, s, i % 3 ? WATER2 : FOAM).pop();

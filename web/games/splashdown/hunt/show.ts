@@ -5,14 +5,14 @@ import type { Light } from '../../../kit/three/boxes.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Sound } from '../../paintball/sounds.ts';
-import { waterAt, type World } from '../../paintball/world.ts';
+import { cast, waterAt, type World } from '../../paintball/world.ts';
 import { land as landed } from '../chests/sounds.ts';
 import { WHO } from '../folk/told.ts';
 import { KINDS } from '../gear.ts';
 import { find, floating } from '../models.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
-import { SNOW, cellAt, landOf } from '../wildlife/land.ts';
+import { DESERT, SAND, SNOW, cellAt, landOf } from '../wildlife/land.ts';
 import { Easel } from './easel.ts';
 import { FINDS, numberOf } from './finds.ts';
 import * as M from './models.ts';
@@ -48,6 +48,8 @@ type Digger = { at: number; x: number; z: number; soil: M.Soil; yaw: number; bac
 type Child = { x: number; y: number; z: number; yaw: number; go: number; s: number; trail: number[]; due: number; after: Spot };
 /** How far from the middle of a hole somebody who digs it stands, in metres, and how fast they step back to there, in how much of the way a second. */
 const STANDS = 0.98, STEPS = 6;
+/** How far round to one side of you the camera goes while you dig, in radians. It comes back most of the way for what comes up. */
+const ASIDE = 1.2;
 
 export const showHunt: Show = s => {
   const { field, myId, tell, say } = s, clues = new Map<number, Clue>(), holes = new Map<number, Hole>(), diggers = new Map<number, Digger>(), children = new Map<number, Child>();
@@ -63,8 +65,8 @@ export const showHunt: Show = s => {
   }
   function soilAt(x: number, z: number): M.Soil {
     const w = s.world(); if (!w) return M.EARTH;
-    const l = landOf(w), c = cellAt(l, x, z), { cap, soil } = w.terrain;
-    return c < 0 || !soil[c] ? M.EARTH : M.soilOf(cap[c], soil[c], l.of[c] === SNOW);
+    const l = landOf(w), c = cellAt(l, x, z), of = c < 0 ? -1 : l.of[c];
+    return of === SNOW ? M.snowy(w.terrain.cap[c]) : of === SAND || of === DESERT ? M.sandy(w.terrain.cap[c]) : M.EARTH;
   }
   /** Seconds since a hole was last dug in, or since what is in it began to come up. */
   const since = (h: Hole) => (tick - h.at) * TICK;
@@ -100,7 +102,7 @@ export const showHunt: Show = s => {
       }
       if (up) {
         const f = FINDS[what - 1], ours = diggers.get(myId);
-        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; later(0.7, () => say(f.line, true)); }
+        if (ours && !ours.done && Math.hypot(ours.x - x, ours.z - z) < 0.5) { mine = true; facing -= (ASIDE - 0.3) * side; later(0.7, () => say(f.line, true)); }
         for (const [t, sound, loud = 1] of S.HEARD[f.id]) later(t, () => heard(sound, x, y + 0.6, z, loud, LOUD));
         if (what - 1 === MAIN) { later(0.75, () => s.splash(x, y + 0.1, z, 1.2)); later(RUNS - 0.6, () => heard(S.ends, x, y + 0.4, z, 0.8)); }
         if (away(x, y, z) < 80) later(0.02, () => s.burst([x, y + 0.2, z], [0, 1, 0], h.soil[1], 22, 1, false));
@@ -143,7 +145,7 @@ export const showHunt: Show = s => {
   function drawHole(h: Hole, d: number, now: number) {
     const t = field.things, r = t.rig, far = d < NEAR ? 0 : d < SOME ? 1 : 2, age = since(h); t.light = glow = h.light;
     r.reset().move(h.x, h.y, h.z).ry(h.yaw); M.hole(r, h.soil, h.dug, M.whichOf(h.x, h.z), far);
-    if (!still() && age < 2 && d < 70) M.clods(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil, age - (M.FLUNG - BITE / STROKE) * STROKE * TICK, M.whichOf(h.x, h.z), h.dug);
+    if (!still() && age < 2) M.clods(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.soil, age - (M.FLUNG - BITE / STROKE) * STROKE * TICK, M.whichOf(h.x, h.z), h.dug, far);
     if (!h.what || age < 0) return;
     RISE.real = age; RISE.t = still() ? Math.max(age, 60) : age; RISE.clock = now; RISE.n = M.whichOf(h.x, h.z); RISE.soil = h.soil;
     rising(r.reset().move(h.x, h.y, h.z).ry(h.yaw), h.what - 1, RISE); t.light = h.light;
@@ -158,13 +160,14 @@ export const showHunt: Show = s => {
   }
   const SWING: M.Swing = { hold: [0, 0, 0], tip: [0, 0, 0], lean: 0, load: 0 }, HANDS: [[number, number, number], [number, number, number]] = [[0, 0, 0], [0, 0, 0]], HUNG = { yaw: 0, pitch: 0, roll: 0, hands: HANDS };
   /** How the camera stands while you dig: behind you and to one side, so that the hole, the heap and you are all to be seen. It is given as two in turn, as arena.ts goes by the last to tell how far this has turned. */
-  const view = { yaw: 0, pitch: 0, roll: 0, up: 0.35, back: 4.1 }, given = [{ ...view }, { ...view }]; let facing = 0, tilt = 0;
+  const view = { yaw: 0, pitch: 0, roll: 0, up: 0.15, back: 2.7 }, given = [{ ...view }, { ...view }]; let facing = 0, tilt = 0, side = 1;
   const stood: Spot = { x: 0, y: 0, z: 0 };
   /** Somebody begins on a hole. They face it, and if they are all but in it, take a step back. */
   function begins(id: number, at: number, x: number, z: number) {
     const p = id === myId ? s.me() : null, l = v!.players.find(q => q.id === id)?.p, px = p?.x ?? l?.[0] ?? x, pz = p?.z ?? l?.[2] ?? z, d = Math.hypot(px - x, pz - z), yaw = d > 0.15 ? Math.atan2(px - x, pz - z) : id === myId ? s.yaw() : l?.[3] ?? 0, by = Math.max(0, STANDS - d);
     diggers.set(id, { at, x, z, soil: soilAt(x, z), yaw, back: 0, dx: Math.sin(yaw) * (d > 0.15 ? by : STANDS), dz: Math.cos(yaw) * (d > 0.15 ? by : STANDS), done: false });
-    if (id === myId) { const to = yaw + 0.62 * M.sideOf(M.whichOf(x, z)) - s.yaw(); facing = Math.atan2(Math.sin(to), Math.cos(to)); tilt = -0.32 - (l?.[4] ?? 0); view.yaw = view.pitch = 0; }
+    if (id === myId) { const w = s.world(), of = M.sideOf(M.whichOf(x, z)), room = (e: number) => (w && p && cast(w, p.x, p.y + 1.7, p.z, Math.sin(yaw + ASIDE * e), 0.3, Math.cos(yaw + ASIDE * e), view.back + 0.4)?.dist) ?? 9;
+      side = room(of) < room(-of) - 0.3 ? -of : of; const to = yaw + ASIDE * side - s.yaw(); facing = Math.atan2(Math.sin(to), Math.cos(to)); tilt = -0.32 - (l?.[4] ?? 0); view.yaw = view.pitch = 0; }
   }
   /** How far they are through a stroke, 0 to 1. For anyone who asked for less motion it is with the spade in the ground. */
   const through = (q: Digger) => still() ? 0.5 : clamp((tick - q.at) / STROKE, 0, 1);

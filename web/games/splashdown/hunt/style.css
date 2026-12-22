@@ -15,7 +15,10 @@
 .touch:not(.pad) .hunt-sketch{--w:clamp(104px,17cqw,150px);left:auto;right:max(18px,env(safe-area-inset-right));top:64px;bottom:auto;pointer-events:auto;transform-origin:100% 0;rotate:2deg;
   &.large{--w:min(74cqw,112cqh);right:50%;top:50%;translate:50% -50%;transform-origin:50% 50%;z-index:6}
   & kbd{font-size:.72rem;border-width:2px}&.large kbd{opacity:0}
+  transition:opacity .3s;
 }
+/* The page for somewhere new comes up in the same corner of a phone, and has it to itself. */
+.touch:not(.pad) .pb-hud:has(.sd-stamp.on) .hunt-sketch:not(.large){opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
   .hunt-sketch{animation:hunt-got .42s cubic-bezier(.2,1.4,.5,1)}
   @keyframes hunt-got{from{translate:-20% 60%;rotate:-24deg;scale:.4;opacity:0}}

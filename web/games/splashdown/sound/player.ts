@@ -11,8 +11,8 @@ import { DISTRICTS } from './regions.ts';
 import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from './score.ts';
 import type { Ask, Played } from './worker.ts';
 
-/** What the music goes by, set as often as you like. `known` once there is somewhere to listen from, `under` is how far under water they are, 0 to 1, `talk` whether the radio is talking, and `won` how the match ended for them, null until it has. */
-export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, talk: false, dark: 0, snow: 0, won: null as boolean | null };
+/** What the music goes by, set as often as you like. `known` once there is somewhere to listen from, `under` is how far under water they are, 0 to 1, `talk` whether the radio is talking, `guest` how near somebody is who is playing an instrument (band/) and `solo` how near one who has the tune, and `won` how the match ended for them, null until it has. */
+export const ears = { known: false, x: 0, z: 0, ring: 0, fight: 0, under: 0, talk: false, guest: 0, solo: 0, dark: 0, snow: 0, won: null as boolean | null };
 
 /** Seconds before a bar begins that it is asked for: no earlier than it has to be, so that the music can turn at the next bar line. A hidden page wakes only once a second. */
 const LEAD = 0.55, HIDDEN = 3.4;
@@ -24,8 +24,8 @@ const KEEP = 20;
 const NEAR = 150;
 /** How much louder the band is played than it comes, which leaves the calm of it about where Paintball's songs are at their calmest and no moment louder than those at their height. */
 const LOUD = 1.6;
-/** How much of it is taken off by the thick of a fight, and by the radio talking. */
-const FIGHT = 0.35, TALK = 0.3;
+/** How much of it is taken off by the thick of a fight, by the radio talking, and by somebody playing beside them. */
+const FIGHT = 0.35, TALK = 0.3, GUEST = 0.3;
 /** Hertz that get through under water, and out of it. */
 const MURK = 520, CLEAR = 15000;
 /** Seconds before a fetch that failed is tried again. */
@@ -33,8 +33,8 @@ const RETRY = 5;
 
 const files = import.meta.glob<string>('./bank/*.mp3', { eager: true, import: 'default', query: '?url' });
 
-/** The band's worker and what it has been given. One is shared by all of a match's music, and let go some time after it. */
-class House {
+/** The band's worker and what it has been given. One is shared by all of a match's music and by whoever plays along with it (band/), and let go some time after it. */
+export class House {
   private static open: House | null = null;
   private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   private had = new Set<Instruments>(); private coming = new Set<Instruments>(); private failed = new Map<Instruments, number>();
@@ -48,6 +48,7 @@ class House {
     this.worker.onerror = e => console.warn('The band stopped:', e.message);
   }
   private send(ask: Ask, give: Transferable[] = []) { this.worker.postMessage(ask, give); }
+  owns = (i: Instruments) => this.had.has(i);
   has = (s: Scene, seed: number) => this.cast(seed, s).every(i => this.had.has(i));
   private casts = new Map<string, Instruments[]>();
   cast(seed: number, s: Scene) {
@@ -70,8 +71,12 @@ class House {
     this.coming.delete(i);
   }
   play(ask: Omit<Extract<Ask, { play: number }>, 'play'>, then: (p: Played) => void) { this.waiting.set(++this.asked, then); this.send({ play: this.asked, ...ask }); }
+  /** One player who has stopped. */
+  gone(who: number) { this.send({ gone: who }); }
 }
 
+/** What is on the music stands, for whoever plays along: the match, the audio time it began at, and what each of the last few bars is of. It is kept up whether or not anyone has the music on. */
+export const sheet = { c: null as AudioContext | null, seed: 0, zero: 0, scenes: new Map<number, Scene>() };
 /** Which chord each of the last few bars is on, for effects to be in tune with. */
 const chords = new Map<string, Chord>();
 sayChords((seed, bar, beat) => chordAt(chords.get(`${seed},${bar}`) ?? 0, beat));
@@ -94,7 +99,9 @@ export class Playing implements Performer {
     this.out = c.createGain(); this.out.connect(this.murk);
   }
   keep(zero: number, _level: number, wanted: boolean) {
-    if (!wanted) { if (this.at !== null) this.cut(); return; }
+    if (sheet.seed !== this.seed) sheet.scenes.clear();
+    Object.assign(sheet, { c: this.c, seed: this.seed, zero });
+    if (!wanted) { if (this.at !== null) this.cut(); this.idle(zero); return; }
     const house = this.house ??= House.enter(), c = this.c, now = c.currentTime, { bar, seed } = this, at = this.now();
     if (!at) return;
     house.want(this.needs(house, at));
@@ -110,11 +117,18 @@ export class Playing implements Performer {
     }
     while (this.at! - now < lead) {
       const scene = this.conductor.next(this.n, at, s => house.has(s, seed)), notes = barOf(seed, this.n, scene), starts: number = this.at!, out = this.out;
-      chords.set(`${seed},${this.n}`, chordOf(seed, this.n, scene)); chords.delete(`${seed},${this.n - 8}`);
+      this.set(this.n, scene);
       const length = 2 * Math.round(clamp(zero + (this.n + 1) * bar - starts, bar - BEND, bar + BEND) * RATE / 2);
       house.play({ notes, n: length, beat: length / 4, fresh }, p => { if (out === this.out) this.lay(p, starts, length); });
       this.at = starts + length / RATE; this.n++; fresh = false;
     }
+  }
+  /** Notes down what a bar is of, for whoever goes by it. */
+  private set(n: number, scene: Scene) { sheet.scenes.set(n, scene); sheet.scenes.delete(n - 8); chords.set(`${this.seed},${n}`, chordOf(this.seed, n, scene)); chords.delete(`${this.seed},${n - 8}`); }
+  /** With the music off, only the pages are turned. */
+  private idle(zero: number) {
+    const at = this.now(), n = Math.floor((this.c.currentTime + LEAD - zero) / this.bar);
+    if (at && n >= 0 && !sheet.scenes.has(n)) this.set(n, this.conductor.next(n, at));
   }
   private lay({ sides }: Played, at: number, length: number) {
     const c = this.c, late = c.currentTime + 0.02 - at, buffer = c.createBuffer(2, length + LAP, RATE), source = c.createBufferSource();
@@ -129,7 +143,7 @@ export class Playing implements Performer {
   }
   /** What is there at once, without waiting for a bar line. Told only what has changed, so as not to fill the timeline. */
   private steer(now: number, { fight }: Now) {
-    const under = Math.round(ears.under * 20) / 20, hand = Math.round(LOUD * (1 - FIGHT * fight) * (ears.talk ? 1 - TALK : 1) * 20) / 20, { sent } = this;
+    const under = Math.round(ears.under * 20) / 20, hand = Math.round(LOUD * (1 - FIGHT * fight) * (ears.talk ? 1 - TALK : 1) * (1 - GUEST * ears.guest) * 20) / 20, { sent } = this;
     if (under !== sent.under) { sent.under = under; this.murk.frequency.setTargetAtTime(CLEAR * (MURK / CLEAR) ** under, now, 0.09); }
     if (hand !== sent.hand) { this.hand.gain.setTargetAtTime(hand, now, hand < sent.hand ? 0.12 : 1.2); sent.hand = hand; }
   }
@@ -145,13 +159,13 @@ export class Playing implements Performer {
     this.sources = new Set(); this.at = null; this.out = c.createGain(); this.out.connect(this.murk);
     setTimeout(() => { for (const s of sources) s.stop(); out.disconnect(); }, 200);
   }
-  stop() { this.cut(); this.house?.leave(); this.house = null; setTimeout(() => { this.murk.disconnect(); this.hand.disconnect(); }, 400); }
+  stop() { if (sheet.c === this.c && sheet.seed === this.seed) { sheet.c = null; sheet.scenes.clear(); } this.cut(); this.house?.leave(); this.house = null; setTimeout(() => { this.murk.disconnect(); this.hand.disconnect(); }, 400); }
 }
 
 const moment = (m: Moment): Scene => ({ ...CALM, moment: m, level: 1 });
 /** On the way down in order, then wherever they could soon be, then the rest of what may happen. */
 const ahead = (x: number, z: number): Scene[] => [...(['plane', 'fall', 'canopy'] as const).map(moment), ...soon(x, z, DISTRICTS, NEAR).map(at => ({ ...CALM, at })), ...MOMENTS.map(moment)];
-perform('island', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => ({ x: ears.x, z: ears.z, ring: ears.ring, fight: ears.fight, dark: ears.dark, snow: ears.snow,
+perform('island', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => ({ x: ears.x, z: ears.z, ring: ears.ring, fight: ears.fight, guest: ears.solo, dark: ears.dark, snow: ears.snow,
   // Until the field is there to be seen, they are on their way to it.
   moment: ears.known ? wanted() : { moment: 'plane', level: 1 } }), () => ahead(ears.x, ears.z)));
 perform('islandEnd', (cue: Cue, c, into) => new Playing(cue.seed, c, into, () => (ears.won === null ? null : { x: ears.x, z: ears.z, ring: 0, fight: 0, moment: { moment: ears.won ? 'won' : 'lost', level: 1 } }), () => []));

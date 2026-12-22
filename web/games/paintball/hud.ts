@@ -297,7 +297,7 @@ export class Hud {
     const mineFirst = me?.team === G.BLUE ? [G.BLUE, G.RED] : [G.RED, G.BLUE], solo = teams ? [] : ranked(v.players, p => p.score), first = me ?? solo[0];
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
-    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(s.settings.minutes * 60) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
+    this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
     this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.change ? `Press ${s.change} to change your gun` : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
@@ -305,8 +305,16 @@ export class Hud {
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
-    if (v.phase === 'ready') { big = String(Math.max(1, Math.ceil(v.left))); sub.words = explore ? 'Paint can’t splat anyone' : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves'; }
-    else if (gone) {
+    if (v.phase === 'ready') {
+      big = String(Math.max(1, Math.ceil(v.left)));
+      if (v.round) sub.words = !me ? `${G.TEAM_NAMES[v.round.attack]} attacks` : me.team === v.round.attack
+        ? `Attack · Hold the hill for ${G.CAPTURE_SECONDS}s or splat all defenders`
+        : 'Defend the hill · One life';
+      else sub.words = explore ? 'Paint can’t splat anyone' : me && teams ? `You’re on ${G.TEAM_NAMES[me.team]}` : hill ? 'Hold the hill' : v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';
+    } else if (gone && v.round) {
+      big = gone === 'late' ? 'Watching' : 'Out';
+      sub.words = 'You’re back next round';
+    } else if (gone) {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
@@ -314,7 +322,7 @@ export class Hud {
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
-    } else if (v.left > s.settings.minutes * 60 - 0.9) big = 'Go!';
+    } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : (own.outside || own.stay !== undefined) && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
@@ -324,6 +332,17 @@ export class Hud {
   }
   private line(s: State, me: K.PlayerView | undefined): string {
     const { v } = s;
+    if (v.round && v.phase !== 'over') {
+      const { number, attack, capture, previous } = v.round;
+      if (v.phase === 'ready') {
+        const last = previous === undefined ? '' : `${G.TEAM_NAMES[previous]} won · `;
+        return `${last}Round ${number} · First to ${G.ROUNDS_TO_WIN}`;
+      }
+      const role = !me ? `${G.TEAM_NAMES[attack]} attacks` : me.team === attack ? 'Attack' : 'Defend';
+      const left = v.players.filter(p => p.team !== attack && p.f & K.ALIVE).length;
+      const status = capture ? `Capture in ${Math.ceil(G.CAPTURE_SECONDS - capture)}s` : v.hill?.state === 'contested' ? 'Contested' : `${left} defender${left === 1 ? '' : 's'} left`;
+      return `Round ${number} · ${role} · ${status}`;
+    }
     if (v.phase === 'ready') return G.MODE_NAMES[v.mode];
     if (v.phase === 'over') return '';
     if (s.own.shut && s.alive) return `Out of time in the base: it lets you back in ${Math.ceil(s.own.shut / 60)} s`;

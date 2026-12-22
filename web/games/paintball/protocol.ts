@@ -169,6 +169,8 @@ export type View = {
   teams?: [number, number];
   /** On hill modes. */
   hill?: Hill;
+  /** Attack & Defend. Capture time is in seconds. */
+  round?: { number: number; attack: number; capture: number; previous?: number };
   /** Red's flag and blue's, in Capture the Flag. */
   flags?: [FlagView, FlagView];
   /** Guns put down in Capture the Flag, each by its owner `by`. Left out if there are none. */

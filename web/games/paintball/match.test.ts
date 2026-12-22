@@ -793,3 +793,64 @@ test('Canyon Coaster takes waiting players in separate cars, carries them a full
   assert.ok(!a.ride && !a.ground && a.vy > 0);
   assert.ok(b.ride);
 });
+
+test('Attack & Defend needs five continuous seconds and switches roles after capture', () => {
+  const { m, put, go } = setup(2, { mode: G.ATTACK_DEFEND, teams: 0 });
+  const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
+  assert.equal(m.view().left, 90);
+  put(a, 0, 20);
+  go({}, 299);
+  assert.deepEqual(m.teamScores, [0, 0]);
+  put(d, 1, 20);
+  go();
+  assert.equal(m.view().round?.capture, 0);
+  put(d, 12, 0);
+  go({}, 299);
+  assert.equal(m.phase.name, 'play');
+  go();
+  assert.deepEqual(m.teamScores, [1, 0]);
+  assert.deepEqual(m.view().round, { number: 2, attack: G.BLUE, previous: G.RED, capture: 0 });
+  assert.equal(m.phase.name, 'ready');
+});
+
+test('Attackers return after five seconds, defenders sit out until the next round', () => {
+  const { m, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
+  const [a] = ids(m, G.RED), [d, other] = ids(m, G.BLUE);
+  splat(d, a);
+  assert.ok(m.find(a)!.back > 280);
+  go({}, m.find(a)!.back);
+  assert.ok(m.find(a)!.alive);
+  splat(a, d);
+  go({}, 301);
+  assert.equal(m.viewFor(d).out, 'splat');
+  assert.deepEqual(m.teamScores, [0, 0]);
+  splat(a, other);
+  assert.deepEqual(m.teamScores, [1, 0]);
+  assert.ok(m.players.every(p => p.alive && !p.fate && !p.back));
+});
+
+test('Defenders win on time, first to four wins even after seven rounds', () => {
+  const { m, go } = setup(2, { mode: G.ATTACK_DEFEND });
+  for (let i = 0; i < 7; i++) {
+    if (i) go({}, G.ticks(G.COUNTDOWN));
+    m.phase.enter('play', 1);
+    go();
+    assert.equal(m.overtime, false);
+  }
+  assert.deepEqual(m.teamScores, [3, 4]);
+  assert.deepEqual(m.view().won, ['Blue']);
+});
+
+test('A late defender waits for the next round and reconnecting cannot restore a life', () => {
+  const { m, join, leave, splat, go } = setup(4, { mode: G.ATTACK_DEFEND });
+  const [a] = ids(m, G.RED), [d] = ids(m, G.BLUE);
+  splat(a, d);
+  leave(d); join(d);
+  assert.equal(m.viewFor(d).out, 'splat');
+  join(5); join(6);
+  const late = ids(m, G.BLUE).find(id => id > 4)!;
+  assert.equal(m.viewFor(late).out, 'late');
+  m.phase.enter('play', 1);
+  go();
+  assert.ok(m.viewFor(late).me);
+});

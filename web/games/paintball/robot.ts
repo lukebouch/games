@@ -226,9 +226,9 @@ export class Robot {
   /** Standing still on purpose: holding a spot, or a look round. */
   get waiting() { return this.loiter > 0 && !!this.feet?.idle; }
   private begin(p: Player) {
-    // Only a splat ends a life, so a robot on its second is coming back from one.
+    // A new round also starts a life, without a splatter.
     const by = this.life >= 1 ? this.c.m.find(p.by) : undefined;
-    if (this.life >= 1) { this.mood.sore = 1; this.mood.by = p.by; }
+    if (this.life >= 1 && !(this.c.m.round && this.c.m.phase.is('ready'))) { this.mood.sore = 1; this.mood.by = p.by; }
     this.life = p.life; this.hand.reset(p.yaw); this.role = null; this.mood.shaken = 0; this.had = p.splats;
     this.carry = this.pin = 0; this.sx = this.sz = 0; this.corner = null;
     this.foe = this.seen = this.burst = this.rest = this.still = this.shake = this.loiter = this.startle = this.swap = this.many = this.shy.id = this.gone = this.nade = this.waited = this.waits = this.gathered = this.scrap = 0;
@@ -980,6 +980,10 @@ export class Robot {
     if (role) kind = role.kind === 'lead' ? 'raid' : role.kind === 'escort' ? 'mate' : 'guard';
     // A sentry on the hill modes is for covering the hill.
     if (p.sentries && m.onHill && m.ticks >= this.mull - G.ticks(10)) kind = 'watch';
+    // Defenders can cover the point without standing on it. Attackers need someone inside.
+    const defending = m.round && p.team !== m.round.attack;
+    if (defending) kind = 'watch';
+    else if (m.round && !taken.hill) kind = 'hill';
     const to = nest?.from && kind === 'flank' ? nest.from : this.front(p), pl: Plan = { kind, legs: [], spot: -1, stay: G.ticks(this.r(0.3, 1.5)), face: null, end: 0, mate: 0, to, placed: false };
     const hold = () => G.ticks(Math.min(HOLD, this.r(3, 9) * (0.5 + t.patient) * (sn ? 1.4 : 1)));
     if (kind === 'push') pl.legs = [c.node(to)];
@@ -989,7 +993,18 @@ export class Robot {
       for (let i = 0; i < 3; i++) { pl.spot = perch(c.guide!, b, to, t, sn, [...d, ...held], c.rnd, sides); if (!eye || !sees(m.world, eye.x, eye.y + 1.6, eye.z, c.at(pl.spot).x, c.at(pl.spot).y + 1.2, c.at(pl.spot).z)) break; }
       pl.legs = [pl.spot]; pl.stay = hold();
     }
-    else if (kind === 'watch') { pl.spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd); if (pl.spot >= 0) { pl.legs = [pl.spot]; pl.stay = hold(); } else { pl.kind = 'hill'; pl.end = m.ticks + G.ticks(this.r(20, 45)); } }
+    else if (kind === 'watch') {
+      // Prefer a nearby sightline so defenders don't cross the open hill to reach the far side.
+      let nearest = Infinity;
+      for (let i = 0; i < (defending ? 4 : 1); i++) {
+        const spot = overlook(c.guide!, p.sentries > 0 ? (x, z) => !c.crowded(p, x, z) : null, c.rnd);
+        if (spot < 0) continue;
+        const at = c.at(spot), distance = Math.hypot(at.x - b.x, at.z - b.z);
+        if (distance < nearest) { nearest = distance; pl.spot = spot; }
+      }
+      if (pl.spot >= 0) { pl.legs = [pl.spot]; pl.stay = hold(); }
+      else { pl.kind = 'hill'; pl.end = m.ticks + G.ticks(this.r(20, 45)); }
+    }
     else if (kind === 'raid') {
       // The long way round as often as straight there. Leading it, whichever way their side has lately seen the fewest of the other side, as a fight on the way there is the end of it.
       const at = m.flags!.list[1 - p.team], tr = c.traffic;

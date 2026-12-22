@@ -13,8 +13,8 @@ export const MOST = 8, MOST_TEAMS = 16, MOST_LARGE = 24;
 /** How many each map seats with teams, in the order of MAP_NAMES. */
 export const SEATS = MAP_NAMES.map((_, i) => LARGE.includes(i) ? MOST_LARGE : MOST_TEAMS);
 export const SETTINGS = {
-  /** Explore uses individual colours. Other modes except Capture the Flag have a solo variant. */
-  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination'], [7, 'Explore', MOST]] },
+  /** Explore uses individual colours. Other modes except Capture the Flag and Attack & Defend have a solo variant. */
+  mode: { label: 'Mode', value: 0, options: [[0, 'Splat Battle'], [2, 'King of the Hill'], [4, 'Capture the Flag'], [5, 'Elimination'], [8, 'Attack & Defend'], [7, 'Explore', MOST]] },
   teams: { label: 'Teams', value: 1, options: [[1, 'On'], [0, 'Off', MOST]] },
   /** With teams, people all on one side, against robots. */
   together: { label: 'People', value: 0, options: [[0, 'Split between teams'], [1, 'All on one team']] },
@@ -36,17 +36,19 @@ export const defaults = () => defaultsOf(SETTINGS) as Settings;
 export const INFO: GameInfo = {
   id: 'paintball', name: 'Paintball', players: [1, MOST_LARGE], settings: SETTINGS,
   tagline: 'Blocky paintball on a sunny day.',
-  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
+  about: 'First-person paintball over eleven blocky maps full of tunnels, rooftops and ladders, six of them big enough for 24 players. Splat the other side, hold the hill, capture their flag, take turns attacking and defending the hill, or be the last one in as the ring closes. Play in teams or solo, or choose Explore to roam with friends and robots where paint never splats anyone and there’s no time limit.',
 };
 
-export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7;
+export const TEAM_BATTLE = 0, FREE_FOR_ALL = 1, CAPTURE_HILL = 2, KING_HILL = 3, CAPTURE_FLAG = 4, ELIMINATION = 5, LAST_STANDING = 6, EXPLORE = 7, ATTACK_DEFEND = 8;
+export const ROUND_SECONDS = 90, CAPTURE_SECONDS = 5, ROUNDS_TO_WIN = 4;
+export const playSeconds = (s: Settings) => s.mode === ATTACK_DEFEND ? ROUND_SECONDS : s.minutes * 60;
 /** What each mode is called in play, in the order above. */
-export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore'];
-/** The mode played, from the mode chosen and whether there are teams. Capture the Flag always has them. */
+export const MODE_NAMES = ['Team Battle', 'Free-for-All', 'Capture the Hill', 'King of the Hill', 'Capture the Flag', 'Elimination', 'Last One Standing', 'Explore', 'Attack & Defend'];
+/** The mode played, from the mode chosen and whether there are teams. Capture the Flag and Attack & Defend always have them. */
 export const modeOf = (s: { mode: number; teams?: number }) => s.teams === 0 && (s.mode === TEAM_BATTLE || s.mode === CAPTURE_HILL || s.mode === ELIMINATION) ? s.mode + 1 : s.mode;
 /** Settings with `mode` the one played. */
 export const played = (s: Settings): Settings => ({ ...s, mode: modeOf(s) });
-export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTURE_HILL || mode === CAPTURE_FLAG || mode === ELIMINATION;
+export const isTeams = (mode: number) => mode === TEAM_BATTLE || mode === CAPTURE_HILL || mode === CAPTURE_FLAG || mode === ELIMINATION || mode === ATTACK_DEFEND;
 /** One life each, inside a ring that closes to nothing as the match runs out (ring.ts). Bases are ordinary ground, and the last side in wins. */
 export const isElimination = (mode: number) => mode === ELIMINATION || mode === LAST_STANDING;
 export const isHill = (mode: number) => mode === CAPTURE_HILL || mode === KING_HILL;

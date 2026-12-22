@@ -111,6 +111,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   /** Splats, or ticks held, or captures, by team. They outlast whoever earned them. */
   tally: [number, number] = [0, 0];
   hill: K.Hill = { by: null, state: 'empty', holders: [] };
+  readonly round?: NonNullable<K.View['round']>;
+  private captureTicks = 0;
   result: string | null = null;
   /** The clock has run out and the match goes on, for OVERTIME at most, until `open` says its outcome is settled. */
   overtime = false;
@@ -142,7 +144,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
     this.exploring = this.settings.mode === G.EXPLORE;
     this.teams = G.isTeams(this.settings.mode);
-    this.onHill = G.isHill(this.settings.mode);
+    if (this.settings.mode === G.ATTACK_DEFEND) {
+      this.round = { number: 1, attack: G.RED, capture: 0 };
+      this.hill.by = G.BLUE;
+    }
+    this.onHill = G.isHill(this.settings.mode) || !!this.round;
     this.night = G.isNight(this.settings);
     this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
     this.seats = new Seats(ctx, make);
@@ -184,6 +190,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       this.start(p);
       this.diary?.note('join', p, seat);
       if (late) this.eliminate(p, 'late');
+      else if (this.defending(p) && this.phase.is('play')) this.takeDefense(p, seat);
     } else if (p.away) this.diary?.note('join', p);
     p.inbox.reset();
     p.away = false;
@@ -248,7 +255,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       robot.bot = names[Math.floor(this.rnd() * names.length)];
       this.crew ??= new Crew(this, this.rnd);
       this.start(robot);
-      this.spawn(robot);
+      if (this.defending(robot) && this.phase.is('play')) this.takeDefense(robot, p);
+      else this.spawn(robot);
       this.full = true;
     }
     this.holders();
@@ -284,7 +292,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const shots: Flying[] = [];
     this.crew?.tick();
     for (const p of this.players) this.run(p, shots);
-    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(this.settings.minutes * 60)); }
+    if (this.phase.is('ready')) { if (up) this.phase.enter('play', this.exploring ? 0 : G.ticks(G.playSeconds(this.settings))); }
     else if (this.phase.is('play')) this.play(shots, up);
     else if (up && !this.result) this.result = this.headline;
     this.diary?.tick();
@@ -351,7 +359,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (p.back && !--p.back && !p.away) this.spawn(p);
       if (!p.alive) continue;
       // Gone too long: this life is over, though nobody splatted them.
-      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.barred = false; p.stay = Math.max(p.stay, G.BASE_LEAST); if (this.ring || this.overtime) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
+      if (p.away && --p.grace < 0) { p.alive = false; p.streak = 0; p.by = 0; p.barred = false; p.stay = Math.max(p.stay, G.BASE_LEAST); if (this.ring || this.overtime || this.defending(p)) this.eliminate(p, 'away'); else p.back = G.ticks(G.RESPAWN); continue; }
       if (this.ring && this.outside(p)) continue;
       if (p.body.waiting && !p.away && !isRobot(p.id) && atGate(this.world, p.body)) {
         const cars = this.world.coaster!, gate = cars[0];
@@ -372,6 +380,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     // Explore is a match with no splats and nothing to win: everyone is on everyone's side.
     if (this.exploring) return;
     for (const p of this.players) if (p.shield && !baseAt(this.world, p.body.x, p.body.y, p.body.z)) p.shield--;
+    if (this.round) return this.playRound(this.round, up);
     if (this.onHill) this.hold();
     for (const p of this.flags?.tick(this.players) ?? []) { p.caps++; this.tally[p.team]++; this.earn(p, G.POINTS.cap); }
     // In Elimination time running out only closes the ring, and whoever is left is soon out of it.
@@ -532,7 +541,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();
     p.stay = G.BASE_STAY; p.barred = false;
-    if (this.ring || this.overtime) this.eliminate(p, 'splat'); else p.back = G.ticks(p.rank >= G.SOON_RANK ? G.SOON : G.RESPAWN);
+    if (this.ring || this.overtime || this.defending(p)) this.eliminate(p, 'splat'); else p.back = G.ticks(!this.round && p.rank >= G.SOON_RANK ? G.SOON : G.RESPAWN);
     this.flags?.drop(p);
     this.outs.push({ x: p.body.x, y: p.body.y, z: p.body.z, ago: 0, tick: this.ticks });
     this.feed.push({ by, on: p.id }); this.newFeed++;
@@ -596,6 +605,49 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.hill.state = !this.hill.holders.length ? 'empty' : this.hill.holders.length > 1 ? 'contested' : 'held';
     return on;
   }
+  private defending(p: Player) { return !!this.round && p.team !== this.round.attack; }
+
+  // Replacing a defender transfers the life in progress, including position and protection.
+  // A new seat or an already splatted defender must wait until the next round.
+  private takeDefense(p: Player, seat?: Player) {
+    if (!seat?.alive || seat.team !== p.team) return this.eliminate(p, 'late');
+    p.alive = true; p.life++; p.grace = G.GRACE;
+    p.body = seat.body; p.marker = seat.marker; p.yaw = seat.yaw; p.pitch = seat.pitch;
+    p.shield = seat.shield; p.stay = seat.stay; p.barred = seat.barred; p.trail = seat.trail;
+  }
+
+  private playRound(round: NonNullable<K.View['round']>, up: boolean) {
+    this.holders();
+    const h = this.hill, attack = round.attack;
+    const capturing = h.state === 'held' && h.holders[0] === attack;
+    this.captureTicks = capturing ? this.captureTicks + 1 : 0;
+    round.capture = this.captureTicks * TICK;
+    h.by = capturing ? attack : 1 - attack;
+    // A capture or last splat on the buzzer counts. An empty practice side isn't a wipe.
+    const wiped = this.players.some(p => this.defending(p)) && !this.players.some(p => this.defending(p) && p.alive);
+    const taken = wiped || this.captureTicks >= G.ticks(G.CAPTURE_SECONDS);
+    if (!taken && !up) return;
+    const winner = taken ? attack : 1 - attack;
+    if (++this.tally[winner] === G.ROUNDS_TO_WIN) return this.finish();
+
+    round.previous = winner;
+    round.number++;
+    round.attack = 1 - attack;
+    round.capture = this.captureTicks = 0;
+    this.hill = { by: attack, holders: [], state: 'empty' };
+    this.balls = []; this.nades = []; this.sentries = [];
+    this.outs = []; this.used = [];
+    this.phase.enter('ready', G.ticks(G.COUNTDOWN));
+    for (const p of this.players) {
+      p.alive = false; p.fate = ''; p.lasted = -1; p.back = p.by = p.busy = p.streak = 0;
+      p.stay = G.BASE_STAY; p.barred = false;
+    }
+    for (const p of this.players) {
+      if (!p.away) this.spawn(p);
+      else if (this.defending(p)) this.eliminate(p, 'away');
+    }
+  }
+
   private hold() {
     const on = this.holders()!, h = this.hill;
     if (h.state !== 'held') return;
@@ -605,11 +657,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
 
 
-  scoreOf(p: Player) { return this.onHill ? Math.floor(p.held * TICK + 1e-6) : this.flags ? p.caps : p.splats; }
+  scoreOf(p: Player) { return this.onHill && !this.round ? Math.floor(p.held * TICK + 1e-6) : this.flags ? p.caps : p.splats; }
   get teamScores(): [number, number] {
     // In Elimination, how many each side has still in.
     if (this.ring) return [G.RED, G.BLUE].map(t => this.players.filter(p => p.team === t && !p.fate).length) as [number, number];
-    return this.onHill ? this.tally.map(n => Math.floor(n * TICK + 1e-6)) as [number, number] : [...this.tally]; }
+    return this.onHill && !this.round ? this.tally.map(n => Math.floor(n * TICK + 1e-6)) as [number, number] : [...this.tally]; }
   private tops() { return this.teams ? this.teamScores : this.players.map(p => this.scoreOf(p)); }
   private finish() {
     this.phase.enter('over', G.ticks(G.OVER));
@@ -648,6 +700,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     if (this.phase.is('over')) view.won = this.won;
     if (this.nades.length) view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
     if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}) }));
+    if (this.round) view.round = { ...this.round };
     if (this.onHill) view.hill = { ...this.hill };
     if (this.flags) view.flags = this.flags.list.map(f => ({ state: f.state, p: [K.mm(f.x), K.mm(f.y), K.mm(f.z)], ...(f.by ? { by: f.by } : {}), ...(f.state === 'dropped' ? { left: K.mm(f.left * TICK) } : {}) })) as K.View['flags'];
     // A gun lies where it was put down only while its owner is in.

@@ -15,9 +15,9 @@ import { DISTRICTS } from '../games/splashdown/sound/regions.ts';
 import { CALM, barOf, type Scene } from '../games/splashdown/sound/score.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), bank = join(root, 'games/splashdown/sound/bank'), out = process.env.OUT ?? join(root, 'node_modules/.cache/splashdown/sound');
-type Sides = [Float32Array, Float32Array];
+export type Sides = [Float32Array, Float32Array];
 
-function tapes() {
+export function tapes() {
   return new Map(readdirSync(bank).filter(f => f.endsWith('.mp3')).map(f => {
     const b = execFileSync('ffmpeg', ['-v', 'error', '-i', join(bank, f), '-f', 'f32le', '-ac', '1', '-ar', String(RATE), '-'], { maxBuffer: 1 << 28 });
     return [f.slice(0, -4) as Instruments, fromClick(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)))];
@@ -35,18 +35,18 @@ export function render(bring: ReturnType<typeof tapes>, seed: number, bars: numb
   }
   return { sides: [L, R] as Sides, slowest, most };
 }
-function save(name: string, [L, R]: Sides) {
-  const pcm = new Int16Array(L.length * 2), h = Buffer.alloc(44), file = join(out, `${name}.wav`);
+export function save(name: string, [L, R]: Sides, to = out) {
+  const pcm = new Int16Array(L.length * 2), h = Buffer.alloc(44), file = join(to, `${name}.wav`);
   for (let i = 0; i < L.length; i++) { pcm[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; pcm[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
   h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.byteLength, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.byteLength, 40);
   writeFileSync(file, Buffer.concat([h, Buffer.from(pcm.buffer)]));
   return file;
 }
 /** How loud a file is, as heard (LUFS). */
-function loud(file: string) { const r = execFileSync('/bin/sh', ['-c', 'ffmpeg -hide_banner -nostats -i "$1" -af ebur128 -f null - 2>&1', '-', file], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+)/.exec(r.slice(r.lastIndexOf('Summary')))![1]); }
-const dB = (x: number) => (20 * Math.log10(x || 1e-6)).toFixed(1);
+export function loud(file: string) { const r = execFileSync('/bin/sh', ['-c', 'ffmpeg -hide_banner -nostats -i "$1" -af ebur128 -f null - 2>&1', '-', file], { encoding: 'utf8' }); return Number(/I:\s+(-?[\d.]+)/.exec(r.slice(r.lastIndexOf('Summary')))![1]); }
+export const dB = (x: number) => (20 * Math.log10(x || 1e-6)).toFixed(1);
 /** The highest peak, how much of it is low, middle and high, below 200 Hz and above 2 kHz being the ends, and the biggest jump from one hundredth of a second's loudness to the next's peak. */
-function facts([L, R]: Sides) {
+export function facts([L, R]: Sides) {
   let peak = 0, a = 0, b = 0, low = 0, high = 0, all = 0; const ka = 1 - Math.exp(-2 * Math.PI * 200 / RATE), kb = 1 - Math.exp(-2 * Math.PI * 2000 / RATE);
   for (let i = 0; i < L.length; i++) { const x = (L[i] + R[i]) / 2; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); a += (x - a) * ka; b += (x - b) * kb; low += a * a; high += (x - b) ** 2; all += x * x; }
   const share = (x: number) => String(Math.round(100 * x / (all || 1))).padStart(2);

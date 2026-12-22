@@ -25,7 +25,7 @@ export function stand(b: Jumper, { r, d, q }: Pick<Aboard, 'r' | 'd' | 'q'>) {
   b.x = q.x + x; b.y = q.y + BASKET.floor - q.ax * x - q.az * z; b.z = q.z + z;
 }
 /** Whether they are where they could climb into one at all. */
-export const free = (b: Jumper) => !b.rail && !b.mount && !b.aboard && !b.air && !b.drive && !b.seat && !b.ride && !b.tumble && !b.snow && !(b.whirl && b.whirl.t >= 0);
+export const free = (b: Jumper) => !b.rail && !b.mount && !b.aboard && !b.air && !b.drive && !b.seat && !b.ride && !b.tumble && !b.snow && !b.perch && !(b.whirl && b.whirl.t >= 0);
 /** How far a point is from the side of its basket, on the level: 0 inside it. */
 export function besideOf(q: { x: number; z: number; c: number; s: number }, x: number, z: number): number {
   const dx = x - q.x, dz = z - q.z, r = Math.max(0, Math.abs(dx * q.c - dz * q.s) - BASKET.half), d = Math.max(0, Math.abs(dx * q.s + dz * q.c) - BASKET.half);

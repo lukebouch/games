@@ -37,9 +37,10 @@ export type Scene = {
   /** What is going on that has a piece of its own, how far along that is, 0 to 1, and the bar it began. */ moment: Moment | null; level: number; began: number;
   /** How close the ring is to catching them, 0 to 1. It is a layer over whatever else there is. */ ring: number;
   /** Shots about them, 0 to 1: the tune stands aside, so that they can hear. */ fight: number;
+  /** How near somebody is who has picked up an instrument and taken the tune (band/), 0 to 1: whoever has it otherwise lets them. */ guest: number;
   /** How dark it is and how hard it snows, 0 to 1: the drums are put away by night, and sleigh bells come out in the snow. */ dark: number; snow: number;
 };
-export const CALM: Scene = { at: 'lake', near: 1, since: 0, moment: null, level: 0, began: 0, ring: 0, fight: 0, dark: 0, snow: 0 };
+export const CALM: Scene = { at: 'lake', near: 1, since: 0, moment: null, level: 0, began: 0, ring: 0, fight: 0, guest: 0, dark: 0, snow: 0 };
 
 /** A line of the tune: each note is a step of the scale up from the keynote and how many beats it lasts, `_` being a rest. A bar to a string. */
 export type Tune = readonly [string, string, string, string];
@@ -72,9 +73,10 @@ export class Page {
   /** Goes up by one each time the form comes round. */
   readonly round: number;
   private chord: Chord; private root: number; private luck: () => number;
-  constructor(seed: number, n: number, part: Part, round: number, chord: Chord) {
+  /** `salt` is for one more player, who isn't to do what the last one did. */
+  constructor(seed: number, n: number, part: Part, round: number, chord: Chord, salt = 0) {
     this.seed = seed; this.n = n; this.part = part; this.bar = n % PART; this.round = round; this.chord = chord; this.root = tuningOf(seed).root;
-    this.luck = random(Math.imul(seed ^ n * 7919, 0x9e3779b1));
+    this.luck = random(Math.imul(seed ^ n * 7919, 0x9e3779b1) ^ salt);
   }
   /** Of the scale: a MIDI note, `octave` up. */
   deg(d: number, octave = 0) { return this.root + MAJOR[((d % 7) + 7) % 7] + 12 * (Math.floor(d / 7) + octave); }
@@ -162,11 +164,11 @@ export function barOf(seed: number, n: number, s: Scene): Note[] {
       if (part !== 'hush') { page.gain = quiet * ease(s.near, 0.15, 0.8) * (1 - 0.35 * s.fight); if (page.gain > 0.05) { page.drums = 1 - 0.55 * s.dark; theme.band(page); page.drums = 1; if (s.snow > 0.1) page.beat('jingle', 'X.x.x.x.', 2, 0.035 * (0.5 + 0.5 * s.snow), 0.35); } }
     }
     if (isLine(part)) {
-      page.gain = quiet * ease(s.near, 0.3, 0.85) * (1 - 0.9 * s.fight);
+      page.gain = quiet * ease(s.near, 0.3, 0.85) * (1 - 0.9 * Math.max(s.fight, s.guest));
       const { i, octave, g, pan } = leadOf(seed, s.at, round, part);
       if (page.gain > 0.05) { page.sing(i, theme.tune[part][page.bar], octave, g, pan ?? 0, BANK[i].notes[3] ? 0.94 : 1.4); theme.answer?.(page); }
       // Out between places only the tune's first notes are left of it, now and then.
-      else if (part === 'a' && page.bar === 0 && s.near < 0.3 && !s.fight) { page.gain = quiet; page.sing('harp', theme.tune.a[0], 0, 0.16, 0.3, 1.6); }
+      else if (part === 'a' && page.bar === 0 && s.near < 0.3 && !s.fight && !s.guest) { page.gain = quiet; page.sing('harp', theme.tune.a[0], 0, 0.16, 0.3, 1.6); }
     }
     if (moment) { page.gain = 1; moment.play(page, n - s.began, s.level); }
   }

@@ -66,6 +66,8 @@ export class Band {
   private sent = new Float32Array(0);
   /** An instrument has come: its file, from its click on. */
   bring(name: Instruments, data: Int16Array) { this.bank.set(name, data); }
+  /** Somebody else, on the same instruments. */
+  another() { const b = new Band(); b.bank = this.bank; return b; }
   has(name: Instruments) { return this.bank.has(name); }
   get sounding() { return this.voices.length; }
   /** Stops dead, for when what comes next doesn't follow on. */

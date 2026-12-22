@@ -72,7 +72,7 @@ export const snowed: Way = (w, b, m, k) => {
       push(under(w), b, s.vx * f * 0.35 * TICK, s.vz * f * 0.35 * TICK);
       return null;
     }
-    delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount;
+    delete b.swim; delete b.glide; delete b.line; delete b.rail; delete b.mount; delete b.perch;
     b.snow = { t: 0, y: b.y, since: 0 };
   }
   const t = b.snow!.t;

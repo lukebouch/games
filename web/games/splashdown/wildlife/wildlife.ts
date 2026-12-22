@@ -40,6 +40,7 @@ export const wildlife = (host: Host, only?: readonly string[], which?: number): 
       return [{ seq: 1, k: K.tidy({ ...K.IDLE, b: K.holding(p.weapon.gun) | jump, side: to.x * c - to.z * s, fwd: -to.x * s - to.z * c, yaw: p.yaw, pitch: p.pitch }) }];
     },
     quest: p => l.quest(p),
+    did(p, what) { if (what === 'tune') w.lure(p.body.x, p.body.z); },
     out(p) { w.fallen(p.body.x, p.body.z); },
     blocks(...way) {
       const a = w.blocks(...way), b = l.blocks(...way);

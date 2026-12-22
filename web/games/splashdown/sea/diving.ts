@@ -6,7 +6,8 @@ import type { Step } from '../../paintball/inbox.ts';
 import type { Player } from '../../paintball/match.ts';
 import { clamp } from '../../../kit/math.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
-import { ashoreOf, towards } from './ashore.ts';
+import { BELOW, ashoreOf, covered, towards } from './ashore.ts';
+import { seaAt } from './surface.ts';
 import { FIN_ON, LAST, TANK_ON, breathe } from './swim.ts';
 
 export type Told = {
@@ -16,9 +17,11 @@ export type Told = {
   divers: number[];
 };
 /** A robot on its way out: what it makes for, and where it was a while ago, to tell when it gets nowhere. */
-type Way = { yaw: number; x: number; z: number; since: number; /** Ticks of trying another way, and which. */ veer: number; by: number };
+type Way = { yaw: number; x: number; z: number; since: number; /** Ticks of trying another way, and which. */ veer: number; by: number; /** The breath it had a tick ago. */ breath: number };
 /** Ticks between looks at whether a robot is getting anywhere, how far it should have got, and for how long it then tries another way. */
 const CHECK = 90, GOT = 0.8, VEER = 50;
+/** Ticks of breath it gets back before it goes down again, if it ran short of it. */
+const FILL = 600;
 /** How fast it turns, in radians a tick. */
 const TURN = 0.09;
 
@@ -28,9 +31,12 @@ export function diving(host: Host): Part {
     const b = jumper(p), had = ways.get(p.id);
     // On a ladder or over an edge it carries on until it stands somewhere.
     if (!b.swim && !(had && !b.ground)) { if (had) ways.delete(p.id); return null; }
-    // Under a dock it keeps down until it is out from under the edge.
-    const low = b.crouch && !fits(w, b.x, b.y, b.z);
-    const guide = guideOf(w, 0), to = guide && towards(w, ashoreOf(w, guide), b.x, b.z, low), y = had ?? { yaw: p.yaw, x: b.x, z: b.z, since: host.ticks, veer: 0, by: 0 };
+    const guide = guideOf(w, 0), sea = guide && ashoreOf(w, guide), y = had ?? { yaw: p.yaw, x: b.x, z: b.z, since: host.ticks, veer: 0, by: 0, breath: Infinity };
+    // Under a dock it keeps down until it is out from under the edge, however much room there is to stand up where it is.
+    const low = b.crouch && !fits(w, b.x, b.y, b.z) || !!b.swim?.under && !!sea && covered(w, sea, b.x, b.z), to = sea && towards(w, sea, b.x, b.z, low);
+    // Short of breath, with its head in what air there is beneath the boards, it fills its lungs first.
+    const breath = b.breath ?? Infinity, fill = breath < FILL && breath > y.breath, down = low && !fill && b.y > (seaAt(w, b.x, b.z, b.tide)?.y ?? Infinity) - BELOW;
+    y.breath = breath;
     ways.set(p.id, y);
     if (host.ticks - y.since > CHECK) {
       if (Math.hypot(b.x - y.x, b.z - y.z) < GOT) { y.veer = VEER; y.by = (host.rnd() < 0.5 ? -1 : 1) * (0.8 + host.rnd()); }
@@ -40,7 +46,7 @@ export function diving(host: Host): Part {
     const go = y.yaw + (y.veer > 0 ? (y.veer--, y.by) : 0), off = Math.atan2(Math.sin(go - p.yaw), Math.cos(go - p.yaw)), yaw = p.yaw + clamp(off, -TURN, TURN), a = go - yaw;
     // Now and then a hop, for whatever only hangs over the water.
     const hop = to?.there && host.ticks % 60 < 6 && !b.climb && Math.hypot(b.x - to.x, b.z - to.z) < 2.5;
-    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (low ? K.CROUCH : hop ? K.JUMP : 0) }) }];
+    return [{ seq: 1, k: K.tidy({ ...K.IDLE, yaw, fwd: Math.cos(a), side: -Math.sin(a), b: K.holding(p.weapon.gun) | (down ? K.CROUCH : hop && !low ? K.JUMP : 0) }) }];
   }
   return {
     steps,

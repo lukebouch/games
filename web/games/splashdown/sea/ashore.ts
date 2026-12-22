@@ -23,7 +23,7 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
     const c = cellOf(w, x, z), [mx, mz] = at(c);
     top[c] = q.y;
     if (h[c] < q.y - AFLOAT && (start[c] === start[c + 1] || fits(w, mx, q.y - 1.25, mz, 1.7))) open[c] = 1;
-    else if (h[c] < q.y - AFLOAT && fits(w, mx, Math.max(q.y - 1.95, h[c] + 0.05), mz, 1.2)) under[c] = 1;
+    else if (h[c] < q.y - AFLOAT && fits(w, mx, Math.max(q.y - BELOW, h[c] + 0.05), mz, 1.2)) under[c] = 1;
   }
   // Round whatever is moored there, too.
   for (const m of w.marks ?? []) if (m.kind === 'craft' && (isBoat(m.is as Craft) || m.is === 'sub')) {
@@ -56,6 +56,10 @@ export function ashoreOf(w: World, { nav, good }: Guide): Ashore {
   made.set(w.terrain, a);
   return a;
 }
+/** How far down whoever is beneath a dock keeps, in metres from the surface to their feet: clear of the boards along its edges, which hang lower than the rest of it. */
+export const BELOW = 1.95;
+/** Whether there is a dock or the like over all of that metre, with a way out from beneath it. */
+export const covered = (w: World, { low }: Ashore, x: number, z: number) => low[cellOf(w, x, z)] >= 0;
 /** How far ahead they look, in metres, so that they don't turn at every one. */
 const AHEAD = 4;
 /** Where to make for from there, or null if nothing near leads out. `there` is that it is what they get out onto. `beneath` is that there is a dock over them. */

@@ -87,39 +87,41 @@ export function waterPatches(w: World, step = 48) {
 /** One-metre grid for play, with shared vertices along the joins between strips. */
 function planePatches(w: World, strips: Water[], step: number): BufferGeometry[] {
   const pos: number[] = [], idx: number[] = [], light: number[] = [], channel: number[] = [], depth: number[] = [], count: number[] = [];
-  const cells = new Set<number>(), at = new Map<number, number>(), l = [0, 0, 0, 0], sea = isSea(seaLevel(w), strips[0]);
-  // Cache water lighting on a 2 m grid (smooth ambient + lamps over water), cutting water raycasts 4x.
-  const lightCache = new Map<number, [number, number, number, number]>();
+  const l = [0, 0, 0, 0], sea = isSea(seaLevel(w), strips[0]);
+  // Grids over all of it, as a sea has hundreds of thousands of corners: which metres are in, the number each corner has plus one, and the light every 2 m, which cuts water raycasts 4x.
+  let gx0 = Infinity, gz0 = Infinity, gx1 = -Infinity, gz1 = -Infinity;
+  for (const q of strips) { gx0 = Math.min(gx0, Math.round(q.x0)); gz0 = Math.min(gz0, Math.round(q.z0)); gx1 = Math.max(gx1, Math.round(q.x1) + 1); gz1 = Math.max(gz1, Math.round(q.z1) + 1); }
+  const gw = gx1 - gx0 + 1, cells = new Uint8Array(gw * (gz1 - gz0 + 1)), at = new Int32Array(cells.length);
+  const lx0 = gx0 >> 1, lz0 = gz0 >> 1, lw = (gx1 >> 1) - lx0 + 1, lit = new Uint8Array(lw * ((gz1 >> 1) - lz0 + 1)), lights = new Float64Array(lit.length * 4);
   const v = [0, 0, 0, 0];
   for (const q of strips) {
     const flow = q.flow;
     const cx = (q.x0 + q.x1) * 0.5, cz = (q.z0 + q.z1) * 0.5;
     for (let z = q.z0; z < q.z1; z++) {
-      const rz = Math.round(z), zKey = (rz + 1024) * 2048;
-      const lzKey = ((rz >> 1) + 512) * 1024;
+      const rz = Math.round(z), row = (rz - gz0) * gw - gx0, lightRow = ((rz >> 1) - lz0) * lw - lx0;
       for (let x = q.x0; x < q.x1; x++) {
-        const rx = Math.round(x), key = zKey + (rx + 1024);
-        if (cells.has(key)) continue;
-        cells.add(key);
-        const lk = lzKey + ((rx >> 1) + 512);
-        let lc = lightCache.get(lk);
-        if (!lc) {
+        const rx = Math.round(x);
+        if (cells[row + rx]) continue;
+        cells[row + rx] = 1;
+        const lk = lightRow + (rx >> 1), lo = lk * 4;
+        if (!lit[lk]) {
+          lit[lk] = 1;
           lightAt(w, (rx & ~1) + 1, q.y + 0.25, (rz & ~1) + 1, l);
-          lightCache.set(lk, lc = [l[0], l[1], l[2], l[3]]);
+          lights[lo] = l[0]; lights[lo + 1] = l[1]; lights[lo + 2] = l[2]; lights[lo + 3] = l[3];
         }
         const d = Math.max(0, q.y - groundAt(w, x + 0.5, z + 0.5));
         for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
           const a = x + i, b = z + j;
-          const k = (Math.round(b) + 1024) * 2048 + (Math.round(a) + 1024);
-          let n = at.get(k);
-          if (n === undefined) {
-            at.set(k, n = count.length);
+          const k = (Math.round(b) - gz0) * gw + Math.round(a) - gx0;
+          let n = at[k] - 1;
+          if (n < 0) {
+            at[k] = (n = count.length) + 1;
             pos.push(a, q.y, b); light.push(0, 0, 0, 0); channel.push(0, 0, 0, 0); depth.push(0); count.push(0);
           }
           v[j * 2 + i] = n;
           const o = n * 4;
           count[n]++; depth[n] += d;
-          light[o] += lc[0]; light[o + 1] += lc[1]; light[o + 2] += lc[2]; light[o + 3] += lc[3];
+          light[o] += lights[lo]; light[o + 1] += lights[lo + 1]; light[o + 2] += lights[lo + 2]; light[o + 3] += lights[lo + 3];
           if (flow) {
             const [dx, dz, offset] = flow;
             channel[o] += a * dx + b * dz;
@@ -150,10 +152,9 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
     if (!list) lists.set(k, list = []);
     list.push(idx[i], idx[i + 1], idx[i + 2]);
   }
-  const remap = new Int32Array(totalV);
+  const remap = new Int32Array(totalV).fill(-1);
   const out: BufferGeometry[] = [];
   for (const list of lists.values()) {
-    remap.fill(-1);
     const uniq: number[] = [], outIdx = new Uint32Array(list.length);
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
@@ -167,6 +168,7 @@ function planePatches(w: World, strips: Water[], step: number): BufferGeometry[]
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
     for (let i = 0; i < n; i++) {
       const s = uniq[i], s3 = s * 3, d3 = i * 3, s4 = s * 4, d4 = i * 4;
+      remap[s] = -1;
       const px = pos[s3], py = pos[s3 + 1], pz = pos[s3 + 2];
       pArr[d3] = px; pArr[d3 + 1] = py; pArr[d3 + 2] = pz;
       nArr[d4 + 1] = 127;

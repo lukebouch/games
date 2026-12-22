@@ -120,6 +120,8 @@ export const ride: Extra['open'] = given => {
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
+  /** Those a ball may hit something of, asked about for every ball in the air. */
+  const solid = parts.filter(p => p.blocks);
   const things = () => parts.flatMap(p => p.things?.() ?? []);
   function wings(id: number) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); }
   const cloth = (id: number) => first(p => p.cloth?.(id)) ?? undefined;
@@ -168,7 +170,7 @@ export const ride: Extra['open'] = given => {
   const near: { d: number; kind: Kind; x: number; y: number; z: number }[] = [];
   /** Everything lying about. */
   const each = (f: (kind: Kind, x: number, y: number, z: number) => void) => {
-    v!.loot.forEach((n, i) => { if (n) f(KINDS[n - 1], ...LOOT[i] as [number, number, number]); });
+    v!.loot.forEach((n, i) => { if (n) { const at = LOOT[i]; f(KINDS[n - 1], at[0], at[1], at[2]); } });
     for (const d of v!.dropped) f(d.kind, ...d.p);
     for (const p of parts) p.lies?.(f);
   };
@@ -250,7 +252,7 @@ export const ride: Extra['open'] = given => {
       }
       for (const [id, q] of heaps) if (field.inView(q.x, q.y + 2, q.z, 9)) lying(r, q, colours.get(id) ?? '#f4ecd6', time - q.at, cloth(id));
       near.length = 0;
-      each((kind, x, y, z) => { const d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < SEEN && field.inView(x, y + 0.7, z, 1.2)) near.push({ d, kind, x, y, z }); });
+      each((kind, x, y, z) => { const dx = x - c.x, dy = y - c.y, dz = z - c.z, d = dx * dx + dy * dy + dz * dz; if (d < SEEN * SEEN && field.inView(x, y + 0.7, z, 1.2)) near.push({ d, kind, x, y, z }); });
       near.sort((p, q) => p.d - q.d);
       things.light = light;
       for (const f of near.slice(0, MOST)) find(r.reset().move(f.x, f.y, f.z), f.kind, still() ? 0 : now);
@@ -305,6 +307,6 @@ export const ride: Extra['open'] = given => {
     soul: dt => first(p => p.soul?.(dt)),
     turns: parts.find(p => p.turns)?.turns ?? null,
     keepsake: () => first(p => p.keepsake?.()),
-    blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
+    blocks: (...way) => { let near: number | null = null; for (const p of solid) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };
 };

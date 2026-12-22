@@ -6,7 +6,7 @@ import { wire } from '../paintball/protocol.ts';
 import { Outdated, part } from '../../shared/client/load.ts';
 import type { Context, Screen } from '../../kit/game.ts';
 import type { Own, View } from './protocol.ts';
-import { asPaintball, GAME, type Settings } from './rules.ts';
+import { asPaintball, GAME, MAP, type Settings } from './rules.ts';
 import './sound/player.ts';
 import { cleared } from './visitors/grounds.ts';
 import { tutorial } from './tutorial.ts';
@@ -30,9 +30,12 @@ function level(): Promise<Level> {
 const drawn = part('games/splashdown/field.ts', () => import('./field.ts'));
 field.prefetch(); drawn.prefetch();
 
+/** The lobby shows how to play from when the game is picked, so the island is fetched and built from then on, ready to be lit for whichever day the match has. */
+function prepare() { void Promise.all([field(), drawn()]).then(([a, f]) => a.prebuild(MAP, level, f.survey)).catch(() => {}); }
+
 function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   void level().catch(() => {});
   const inner = Object.create(ctx, { settings: { get: () => asPaintball(ctx.settings) } }) as Parameters<typeof openField>[0];
   return openField(inner, async () => (await drawn()).extra(ctx, level)) as Screen<View, Own>;
 }
-export const splashdown = GAME.client({ art, tutorial, open, wire: wire as never });
+export const splashdown = GAME.client({ art, tutorial: s => { prepare(); return tutorial(s); }, open, wire: wire as never });

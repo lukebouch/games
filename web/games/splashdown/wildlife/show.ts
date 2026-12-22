@@ -4,6 +4,7 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { SOAKED } from '../../paintball/streams.ts';
 import { contact, lit } from '../../paintball/shading.ts';
+import { BALL_R } from '../../paintball/rules.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { KINDS as FINDS } from '../gear.ts';
 import type { Show } from '../parts.ts';
@@ -11,7 +12,7 @@ import type { View } from '../protocol.ts';
 import { honks, lifted } from '../forage/beasts.ts';
 import { newDrawn, pose, settle, type Drawn } from './drawn.ts';
 import { legendShow } from './legend-show.ts';
-import { LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
+import { KINDS, LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
 import { onto } from '../tempest/slide.ts';
 import { cellAt, floorAt, landOf, type Land } from './land.ts';
 import { meets } from './meets.ts';
@@ -26,6 +27,8 @@ const MOST = 6400, SHADES = 92;
 const AHEAD = 3;
 /** How far off flying birds are still drawn, in metres, and from how far they are drawn larger so as to be seen, up to how much. */
 const FLOCK = 420, SMALL_FROM = 55, LARGER = 2.3;
+/** No animal is met by a ball further from it than this, so most need no closer look. */
+const REACH = Math.max(...KINDS.map(k => (k.size[0] + k.size[1]) / 2)) + BALL_R;
 /** What each says to itself, says when it looks up, and says when it is off. */
 const VOICE: Partial<Record<Name, readonly [idle: Sound | null, wary: Sound | null, off: Sound | null]>> = {
   bison: [S.snort, S.snort, S.snort], moose: [S.moo, S.snort, S.snort], bear: [null, S.snort, S.roar], elk: [S.bugle, S.blow, S.blow], deer: [null, S.blow, S.blow], cow: [S.moo, S.moo, S.moo],
@@ -42,6 +45,8 @@ export const showWildlife: Show = s => {
   let v: View | null = null, all: Beast[] = [], kinds: readonly number[] | null = null, land: Land | null = null, now = 0, tick = 0, chat = 2, turn = 0, since = 0;
   /** When each herd was last heard going, by the first of them, so that a flock makes one noise. */
   const gone = new Map<string, number>();
+  /** The light at each den, which stays as it is for as long as the ground does. */
+  const homes: Float32Array[] = [];
   const paint = () => SOAKED;
 
   function meet(next: View) {
@@ -111,7 +116,9 @@ export const showWildlife: Show = s => {
     frame(dt) {
       const w = s.world();
       if (!v || !w) return;
-      land = landOf(w); legend.frame(dt, land); now += dt; tick += dt / TICK; turn++;
+      const ground = landOf(w);
+      if (ground !== land) { land = ground; homes.length = 0; }
+      legend.frame(dt, land); now += dt; tick += dt / TICK; turn++;
       since += dt;
       for (let i = 0; i < all.length; i++) { const b = all[i]; where(land, b.k.needs, b.k.pace, b.act, i, tick + AHEAD, b.at); onto(w, b.at); stir(b, dt); b.at.y += b.up = v.grazed.length ? lifted(v.grazed, i, tick + AHEAD) : 0; }
       // One of those near by has something to say for itself.
@@ -124,12 +131,12 @@ export const showWildlife: Show = s => {
     draw(_, __, at) {
       boxes.begin(); shades.begin();
       if (v && land) {
-        const c = field.cam.position, zoom = Math.tan(field.cam.fov * Math.PI / 360) / 0.754, { dens } = v.wild, t = s.now();
+        const c = field.cam.position, zoom = Math.tan(field.cam.fov * Math.PI / 360) / 0.754, { dens } = v.wild, t = s.now(), most = (FLOCK / zoom) ** 2;
         for (let i = 0; i < all.length; i++) {
           const b = all[i];
           strike(b, at);
           const dx = b.at.x - c.x, dz = b.at.z - c.z;
-          if (dx * dx + dz * dz > (FLOCK / zoom) ** 2) continue;
+          if (dx * dx + dz * dz > most) continue;
           settle(b.d, b.up ? null : land, b.k, b.at, b.act, i, b.look, t, since);
           // Nothing under it, it goes on walking.
           if (b.up > 0.3) { pose.go = 0.55; pose.gait = 0; pose.s = t * 0.8 + i; }
@@ -139,7 +146,9 @@ export const showWildlife: Show = s => {
         for (let i = 0; i < dens.length; i += 3) {
           const x = dens[i + 1] / 10, z = dens[i + 2] / 10, y = floorAt(land, x, z), d = Math.hypot(x - c.x, y - c.y, z - c.z) * zoom;
           if (d > 140 || !field.inView(x, y + 0.6, z, 2.5)) continue;
-          field.light(x, y + 1.5, z, HOME); boxes.light = HOME;
+          let home = homes[i / 3];
+          if (!home) field.light(x, y + 1.5, z, home = homes[i / 3] = new Float32Array([0.5, 0.5, 0.5, 1]));
+          boxes.light = home;
           den(r.reset().move(x, y, z).ry(dens[i + 1] % 7), dens[i], d < 30 ? 0 : d < 70 ? 1 : 2);
         }
         legend.draw(zoom);
@@ -148,7 +157,10 @@ export const showWildlife: Show = s => {
     },
     blocks(ox, oy, oz, dx, dy, dz) {
       let near = legend.blocks(ox, oy, oz, dx, dy, dz);
-      for (const b of all) {
+      const x0 = Math.min(ox, ox + dx) - REACH, x1 = Math.max(ox, ox + dx) + REACH, z0 = Math.min(oz, oz + dz) - REACH, z1 = Math.max(oz, oz + dz) + REACH;
+      for (let i = 0; i < all.length; i++) {
+        const b = all[i], { x, z } = b.at;
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
         if (b.act[0] === HIDE && b.at.rest > 0) continue;
         const f = meets(b.at, b.k, b.size, ox, oy, oz, dx, dy, dz);
         if (f !== null && (near === null || f < near)) near = f;
@@ -158,4 +170,3 @@ export const showWildlife: Show = s => {
     pins: () => legend.pins(),
   };
 };
-const HOME = new Float32Array([0.5, 0.5, 0.5, 1]);

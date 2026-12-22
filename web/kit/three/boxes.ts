@@ -18,6 +18,11 @@ export class Boxes {
   private max: number;
   private lights: InstancedBufferAttribute;
   private geo = new BoxGeometry(1, 1, 1);
+  private matArr: Float32Array;
+  private colArr: Float32Array;
+  private lightArr: Float32Array;
+  private lastC = '';
+  private lastRgb: readonly [number, number, number] = [0, 0, 0];
   constructor(max: number, mat: Material) {
     this.max = max;
     this.mesh = new InstancedMesh(this.geo, mat, max);
@@ -26,6 +31,9 @@ export class Boxes {
     this.lights = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
     this.geo.setAttribute('light', this.lights);
     for (const a of [this.mesh.instanceMatrix, this.mesh.instanceColor, this.lights]) a.setUsage(DynamicDrawUsage);
+    this.matArr = this.mesh.instanceMatrix.array as Float32Array;
+    this.colArr = this.mesh.instanceColor.array as Float32Array;
+    this.lightArr = this.lights.array as Float32Array;
     this.rig = new Rig((m, w, h, d, c) => this.add(m, w, h, d, c));
   }
   /** How many have been added since `begin`. */
@@ -33,14 +41,17 @@ export class Boxes {
   add(m: Frame, w: number, h: number, d: number, c: string) {
     const n = this.n;
     if (n >= this.max) return;
-    const a = this.mesh.instanceMatrix.array as Float32Array, o = n * 16;
+    const a = this.matArr, o = n * 16;
     a[o] = m[0] * w; a[o + 1] = m[1] * w; a[o + 2] = m[2] * w;
     a[o + 4] = m[3] * h; a[o + 5] = m[4] * h; a[o + 6] = m[5] * h;
     a[o + 8] = m[6] * d; a[o + 9] = m[7] * d; a[o + 10] = m[8] * d;
     a[o + 12] = m[9]; a[o + 13] = m[10]; a[o + 14] = m[11]; a[o + 15] = 1;
-    const k = this.mesh.instanceColor!.array as Float32Array, q = rgb(this.shade ?? c), o3 = n * 3;
+    const col = this.shade ?? c;
+    let q = this.lastRgb;
+    if (col !== this.lastC) { this.lastC = col; q = this.lastRgb = rgb(col); }
+    const k = this.colArr, o3 = n * 3;
     k[o3] = q[0]; k[o3 + 1] = q[1]; k[o3 + 2] = q[2];
-    const l = this.lights.array as Float32Array, src = this.light, o4 = n * 4;
+    const l = this.lightArr, src = this.light, o4 = n * 4;
     l[o4] = src[0]; l[o4 + 1] = src[1]; l[o4 + 2] = src[2]; l[o4 + 3] = src[3];
     this.n = n + 1;
   }

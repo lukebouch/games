@@ -227,6 +227,22 @@ export async function prebake(map: number, night: boolean) {
     }
   }
 }
+/** Builds the island or whatever else a game brings of its own while the lobby is quiet, so that a match has only to light it. `ready` gets it then, for whatever else can be worked out ahead. One that can't be fetched is tried again by the match. */
+export async function prebuild(map: number, get: () => Promise<Level>, ready: (w: World) => void) {
+  if (worlds.has(map)) return;
+  let level: Level;
+  try { level = await get(); } catch { return; }
+  await quiet();
+  if (worlds.has(map)) return;
+  const w = buildLevel(level);
+  worlds.set(map, w);
+  await quiet();
+  ready(w);
+}
+/** When the page has nothing else to do, or in two seconds. */
+const quiet = () => new Promise<void>(done => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => done(), { timeout: 2000 }); else setTimeout(done, 200); });
+/** How many milliseconds of a match's loading are done between one paint and the next. Each paint waited for is time lost, and all that moves by then is a percentage. */
+const SLICE = 28;
 /** How long you see yourself fall before you watch whoever did it. */
 const FALL_FOR = 0.6;
 /** How many wet patches someone who joins is shown, still drying. The rest have had their time. */
@@ -491,7 +507,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
             break;
           }
           job.progress = r.value;
-          if (performance.now() - t > 12) {
+          if (performance.now() - t > SLICE) {
             say(`Mowing the grass… ${Math.round(r.value * 70)}%`);
             await nextPaint();
             t = performance.now();

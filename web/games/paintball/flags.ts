@@ -6,7 +6,7 @@ import type { FlagDid, FlagState } from './protocol.ts';
 import type { Player } from './match.ts';
 
 type Spot = { x: number; y: number; z: number };
-/** `by` is who carries it, or 0. `x, y, z` is where it is, or where its carrier last was outside a base. `left` is ticks until it goes home by itself. */
+/** `by` is who carries it, or 0. `x, y, z` is where it is, or where its carrier is. `left` is ticks until it goes home by itself. */
 export type Flag = Spot & { team: 0 | 1; state: FlagState; by: number; left: number };
 /** Something that happened to the flag of team `of`, at the hands of player `by`, or 0 if it went home by itself. */
 export type Happened = { of: 0 | 1; by: number; did: FlagDid };
@@ -45,9 +45,9 @@ export class Flags {
     const scored: Player[] = [], safe = (p: Player) => !!baseAt(this.world, p.body.x, p.body.y, p.body.z);
     for (const f of this.list) if (f.state === 'dropped' && --f.left <= 0) this.home(f, 0, 'home');
     for (const p of players) {
-      // A base is no place to hide a flag: it stays at the door.
+      // A base is no place to hide a flag: carried into one, it goes home.
       if (!p.alive || p.away || p.team < 0) continue;
-      if (safe(p)) { this.drop(p); continue; }
+      if (safe(p)) { const f = this.held(p); if (f) this.home(f, p.id, 'home'); continue; }
       const own = this.list[p.team], theirs = this.list[1 - p.team];
       if (theirs.state !== 'carried' && touches(p.body, theirs)) { theirs.state = 'carried'; theirs.by = p.id; p.shield = 0; this.say({ of: theirs.team, by: p.id, did: 'take' }); }
       if (theirs.by !== p.id) continue;

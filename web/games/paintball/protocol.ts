@@ -248,10 +248,6 @@ export type Own = {
   pick?: 1;
   /** In Elimination: ticks left to get back inside the ring, while outside it. */
   outside?: number;
-  /** Ticks they may still stay in the base they are in before it puts them out, once that is few enough to show. */
-  stay?: number;
-  /** A base has put them out: ticks until one lets them in again. */
-  shut?: number;
   /** In Elimination, or in overtime: how they went out, for the rest of the match. */
   out?: Fate;
 };

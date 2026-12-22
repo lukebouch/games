@@ -6,7 +6,7 @@ import { ticks } from './rules.ts';
 /** The server keeps playing under the first menu. Give the player their view
  * and warnings back at least a second before their shield runs down. */
 export function safeToVisit(phase: Phase, own: Own, sheltered: boolean) {
-  if (phase === 'over' || own.out || own.back !== undefined || own.outside !== undefined || own.stay !== undefined) return false;
+  if (phase === 'over' || own.out || own.back !== undefined || own.outside !== undefined) return false;
   return phase === 'ready' || sheltered || (own.shield ?? 0) > ticks(1);
 }
 

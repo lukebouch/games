@@ -86,13 +86,13 @@ test('it falls to whatever is below', () => {
 });
 
 test('a base is no place for one, taking one ends a shield, and those who leave let go', () => {
-  const { put, m, leave, remove, join, red, side, bf, blue, rf } = setup(4);
+  const { put, m, leave, remove, join, red, side, bf, blue, rf, did } = setup(4);
   red.shield = 100; red.body = P.newBody(10, 0, 15, 0); m.tick();
   assert.deepEqual([bf.by, red.shield], [red.id, 0]);
-  put(red, -14, 2); put(red, -18, 2);
-  assert.deepEqual([bf.state, bf.x, bf.z], ['dropped', -14, 2]);
+  put(red, -14, 2); did(); put(red, -18, 2);
+  assert.deepEqual([bf.state, bf.by, bf.x, bf.z, m.tally, did()], ['home', 0, 10, 15, [0, 0], [`home 1 ${red.id}`]]);
   const mate = side(0, 1);
-  put(mate, -14, 2); assert.equal(bf.by, mate.id);
+  put(mate, 10, 15); put(mate, -14, 2); assert.equal(bf.by, mate.id);
   leave(mate.id); assert.equal(bf.state, 'dropped');
   join(mate.id); m.tick(); assert.equal(bf.by, mate.id);
   remove(mate.id); assert.equal(bf.state, 'dropped');

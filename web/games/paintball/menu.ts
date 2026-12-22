@@ -32,7 +32,6 @@ export function matchStatus(view: View | null, own: Own) {
   if (own.out === 'late') return 'Watching · You’ll play in the next match';
   if (own.out) return 'Out · Watching the match';
   if (own.outside !== undefined) return 'Get inside the ring!';
-  if (own.stay !== undefined) return 'Leave the base!';
   if (own.back !== undefined) return `Back in ${Math.max(1, Math.ceil(own.back * TICK))}`;
   return view.overtime ? 'Overtime' : `Live · ${mmss(view.left)}`;
 }

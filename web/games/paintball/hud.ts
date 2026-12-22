@@ -318,13 +318,12 @@ export class Hud {
       big = gone === 'late' ? 'Watching' : 'Out';
       sub = gone === 'late' ? { words: 'This match had begun. You’ll play in the next one' } : gone === 'ring' ? { words: 'Caught outside the ring' } : gone === 'away' ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (own.outside && s.alive) { big = `Get inside the ring! ${Math.max(1, Math.ceil(own.outside / 60))}`; sub.words = 'Head for the middle of the map'; }
-    else if (own.stay !== undefined && s.alive) { big = `Leave the base! ${Math.max(1, Math.ceil(own.stay / 60))}`; sub.words = 'It puts you out when your time in it is up'; }
     else if (out) {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
     this.big.show(big || null);
-    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : (own.outside || own.stay !== undefined) && s.alive ? ' warn' : ''}`;
+    this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
     this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
@@ -345,7 +344,6 @@ export class Hud {
     }
     if (v.phase === 'ready') return G.MODE_NAMES[v.mode];
     if (v.phase === 'over') return '';
-    if (s.own.shut && s.alive) return `Out of time in the base: it lets you back in ${Math.ceil(s.own.shut / 60)} s`;
     if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
     if (v.hill) {
       const h = v.hill, team = G.isTeams(v.mode), who = h.by === null ? '' : team ? G.TEAM_NAMES[h.by] : h.by === s.myId ? 'You' : this.name(h.by);

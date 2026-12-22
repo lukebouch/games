@@ -6,7 +6,7 @@ import { TICK } from '../../shared/protocol.ts';
 import { baseAt, cast, crosses, groundAt, ladderAt, liftAt, overlaps, segment, slide, stopNear, wadeDepth, type World } from './world.ts';
 
 /** x, y, z is the middle of the feet. Plain numbers, so JSON carries it exactly and `{ ...body }` copies it. */
-export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, -1 for any, or NOBODY for none: the match says which, and a base they are in that they may not be puts them out. */ side: number; };
+export type Body = { waiting?: true; /** Flying with the elytra, from pressing jump twice quickly, the second time in the air, until they land. */ glide?: true; /** Jump was down last tick, so holding it from the ground doesn't start a glide. */ jumping?: true; /** Ticks left for another press of jump to count as the second of a double tap. */ tap?: number; ride?: { car: number; tick: number }; x: number; y: number; z: number; vx: number; vy: number; vz: number; crouch: boolean; ground: boolean; climb: boolean; wade: boolean; /** Whose bases they may go into, or -1 for any. */ side: number; };
 /** The gun they came in with: ticks until it can fire again, and until its hopper is full. `loose` is how far it may stray for how they stand. `hopper` and `refill` are how many balls it holds and how many ticks a reload takes. `down` is where it lies while they have put it down. */
 export type Marker = { gun: G.Gun; ammo: number; cool: number; reload: number; loose: number; hopper: number; refill: number; down?: [x: number, y: number, z: number] };
 export const newBody = (x: number, y: number, z: number, side = G.SOLO): Body => ({ x, y, z, vx: 0, vy: 0, vz: 0, crouch: false, ground: false, climb: false, wade: false, side });
@@ -88,7 +88,6 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   if (crouch) b.crouch = true;
   else if (b.crouch && fits(w, b.x, b.y, b.z)) b.crouch = false;
   const h = heightOf(b);
-  if (b.side >= 0) putOut(w, b);
   if (!fits(w, b.x, b.y, b.z, h)) unstick(w, b);
 
   let { side, fwd } = k;
@@ -177,27 +176,6 @@ function fly(b: Body, k: K.Control) {
   if (w > G.GLIDE_TOP) { const f = G.GLIDE_TOP / w; b.vx *= f; b.vy *= f; b.vz *= f; }
 }
 
-/** Puts a body that is in a base it is kept out of just outside its walls, at the nearest place there is room to stand. */
-export function putOut(w: World, b: Body): void {
-  const h = heightOf(b), q = w.bases.find(q => q.side !== b.side && b.x > q.x0 && b.x < q.x1 && b.z > q.z0 && b.z < q.z1 && b.y < q.y1 && b.y + h > q.y0);
-  if (!q) return;
-  // Just clear of the wall, which is as thick again outside as the base is drawn within it, or further off where something is in the way all round.
-  for (const m of [R + 0.3, R + 1, R + 2, R + 4]) {
-    const spots: [number, number][] = [];
-    for (let x = q.x0 - m; x < q.x1 + m; x += 0.5) spots.push([x, q.z0 - m], [x, q.z1 + m]);
-    for (let z = q.z0 - m; z < q.z1 + m; z += 0.5) spots.push([q.x0 - m, z], [q.x1 + m, z]);
-    spots.sort((s, t) => Math.hypot(s[0] - b.x, s[1] - b.z) - Math.hypot(t[0] - b.x, t[1] - b.z));
-    for (const [x, z] of spots) {
-      if (Math.abs(x) > w.w / 2 - G.EDGE || Math.abs(z) > w.d / 2 - G.EDGE || w.bases.some(o => o.side !== b.side && x + R > o.x0 && x - R < o.x1 && z + R > o.z0 && z - R < o.z1)) continue;
-      for (let up = 0; up <= 1; up += 0.25) {
-        const y = Math.max(b.y, groundAt(w, x, z)) + up;
-        if (!fits(w, x, y, z, h)) continue;
-        b.x = x; b.y = y; b.z = z; b.vx = b.vy = b.vz = 0; b.ground = b.climb = false;
-        return;
-      }
-    }
-  }
-}
 /** Puts a body that is inside something in the nearest clear place, preferring straight up a little. */
 export function unstick(w: World, b: Body): void {
   const h = heightOf(b);

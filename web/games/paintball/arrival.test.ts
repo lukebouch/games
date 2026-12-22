@@ -13,7 +13,7 @@ test('the opening shot yields to threats, urgent warnings and spectating', () =>
   assert.ok(safeToVisit('play', shielded, false));
   assert.ok(!safeToVisit('play', { ...bare, shield: ticks(1) }, false));
   assert.ok(!safeToVisit('play', bare, false));
-  for (const state of [{ out: 'late' }, { out: 'ring' }, { back: 0 }, { stay: 0 }, { outside: 90 }] as const) {
+  for (const state of [{ out: 'late' }, { out: 'ring' }, { back: 0 }, { outside: 90 }] as const) {
     assert.ok(!safeToVisit('play', { ...shielded, ...state }, true));
   }
   assert.ok(!safeToVisit('over', shielded, true));

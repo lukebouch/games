@@ -36,6 +36,8 @@ const DRIES = 50, AIRS = 18;
 const SOAKS = 0.08;
 /** Seconds after which there is no more danger, and when the radio says so. */
 const PAST = 90, CLEAR = 97;
+/** For how long before it gets to somebody nothing else is said to them, in seconds. */
+const SOON = 20, NOTHING: readonly [null, boolean] = [null, false];
 /** How much of a threat it has to be before it has the music (peril.ts), seconds that takes to die away from its height, so that a lull between two waves doesn't end it, and how far eyes are above feet. */
 const FEARED = 0.08, CALMS = 9, EYES = 1.6;
 const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
@@ -51,7 +53,7 @@ type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen:
 /** Which way it comes from, in words. `way` is where it goes, x to the east and z to the south. */
 function whence([x, z]: readonly [number, number]) {
   const ns = z < -0.4 ? 'south' : z > 0.4 ? 'north' : '', ew = x < -0.4 ? 'east' : x > 0.4 ? 'west' : '';
-  return ns + ew;
+  return ns && ew ? `${ns}-${ew}` : ns || ew;
 }
 /** The same numbers in every browser. */
 const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
@@ -151,6 +153,15 @@ export const showWave: Show = stage => {
     if (slam && Math.random() < 0.12) sound(S.slam, slam.x, slam.foot + 1, slam.z, 1.3);
   }
   const mine = () => { const m = stage.me(); return m && (m.tumble?.t ?? -1) >= 0 ? m : null; };
+  /** What there is to say of it to whoever it would reach where they are, and whether that can't wait. */
+  function coming(): readonly [string | null, boolean] {
+    const m = stage.me();
+    if (!on || !m || !on.map || m.aboard || m.air || on.t * TICK > PAST) return NOTHING;
+    const { scout } = on;
+    if (m.y > scout.bed.sea + 0.3 && !scout.reaches(m.x, m.y, m.z)) return NOTHING;
+    const c = scout.cell(m.x, m.z), when = c >= 0 && scout.when[c] >= 0 ? scout.when[c] * EVERY - on.t : 0, s = Math.ceil(when * TICK);
+    return s > 0 && s < 60 ? [`The wave gets here in ${s} s: go higher up`, s <= SOON] : on.t * TICK < 45 ? ['The wave is coming: go higher up', on.t * TICK > 45 - SOON] : NOTHING;
+  }
   return {
     frame(dt, tick, part) {
       const v = stage.view(), w = v?.wave, me = stage.me();
@@ -230,14 +241,9 @@ export const showWave: Show = stage => {
         if (Math.hypot(f.x - e.x, f.z - e.z) < 90 && sees(f.x, y + 0.5, f.z, 1.5)) find(r.reset().move(f.x, y + 0.08 * Math.sin(now * 2.2 + n), f.z).rz(0.35 * Math.sin(now * 1.7 + n)).rx(0.3 * Math.sin(now * 1.3 + n * 2)), KINDS[f.kind], still() ? 0 : now);
       }
     },
-    ask() {
-      const m = stage.me();
-      if (!on || !m || !on.map || m.aboard || m.air || on.t * TICK > PAST) return null;
-      const { scout } = on;
-      if (m.y > scout.bed.sea + 0.3 && !scout.reaches(m.x, m.y, m.z)) return null;
-      const c = scout.cell(m.x, m.z), when = c >= 0 && scout.when[c] >= 0 ? scout.when[c] * EVERY - on.t : 0, s = Math.ceil(when * TICK);
-      return s > 0 && s < 60 ? `The wave gets here in ${s}: go higher up` : on.t * TICK < 45 ? 'The wave is coming: go higher up' : null;
-    },
+    // Its last seconds come before anything else there is to say. Until then whatever G is for does, as that may be a way out.
+    warn: () => { const [says, soon] = coming(); return soon ? says : null; },
+    ask: () => coming()[0],
     heave(x, z) {
       return on?.drawn ? rise(x, z) : null;
     },

@@ -9,7 +9,7 @@ import { CHAT, HINTS, LEFT, chatter, firstOut, hello, moving, nearest, rampage, 
 
 test('every line is short enough to read as you run, and names only places there are', () => {
   const all = [...CHAT, ...HINTS, ...Object.values(LEFT).flat()];
-  for (let s = 0; s < 60; s++) { const r = rolls(s * 991); for (const p of PLACES) all.push(moving(p.x, p.z, s % 2 === 0, r)); all.push(firstOut('Marmalade', r), rampage('Marmalade', 7, r)); for (const d of DAYS) { const y = pick(SKIES, r); all.push(`${hello(r, y.hour)} ${y.says} Today: ${d.name}. ${d.about}.`); } }
+  for (let s = 0; s < 60; s++) { const r = rolls(s * 991); for (const p of PLACES) all.push(moving(p.x, p.z, s % 2 === 0, r)); all.push(firstOut('Marmalade', r), rampage('Marmalade', 7, r)); for (const d of DAYS) { const y = pick(SKIES, r); all.push(`${hello(r, y.hour)} ${y.says}`, `${hello(r, y.hour)} Today: ${d.name}. ${d.about}.`); } }
   const names = PLACES.map(p => p.name.replace(/^The /, ''));
   for (const l of all) {
     assert.ok(l.length < 240 && !/undefined|NaN|—| {2}|\.\.|\?\./.test(l) && /[.?]$/.test(l), l);

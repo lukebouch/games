@@ -97,7 +97,7 @@ export const band = (h: Host, room: readonly { x: number; z: number; r: number }
     return best;
   }
   return {
-    left, sits: places, posts, put, reach,
+    is: 'band', left, sits: places, posts, put, reach,
     press(p) {
       const b = jumper(p);
       if (b.perch) { up(p); return true; }

@@ -91,5 +91,4 @@ export const CLOTHS = [
   { name: 'Feathers', patch: (i, j, c) => tint(c, [1.3, 1, 0.74][(j + (i & 1)) % 3]), tail: i => [0.7, 1.15, 0.85, 1.35, 1, 1.35, 0.85, 1.15, 0.7][i], sewn(r, i, w, c) { for (const z of [-0.75, -0.25, 0.3]) { on(r, w * 0.5, 0.1, i & 1 ? cream : yellow, 0, z + (i & 1) * 0.14); on(r, 0.04, 0.4, tint(c, 0.55), 0, z - 0.2 + (i & 1) * 0.14); } }, hem(r, i, w, c) { r.box(w * 0.55, 0.13, 0.22, i & 1 ? cream : tint(c, 0.6), 0, 0, 0.08); } },
 ] as const satisfies readonly (Cloth & { name: string })[];
 
-export type CanopyName = (typeof CLOTHS)[number]['name'];
 export const clothOf = (n: number): Cloth => CLOTHS[n] ?? PLAIN;

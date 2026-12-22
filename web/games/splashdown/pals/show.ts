@@ -169,6 +169,7 @@ export const showPals: Show = s => {
   const press = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
+    is: 'pal',
     view(next, own) {
       const told = next.pals;
       offered = own.pal ?? 0; v = next;

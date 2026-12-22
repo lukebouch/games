@@ -15,7 +15,7 @@ const waiting = (w: World) => w.marks!.filter(q => q.kind === 'craft').map(m => 
 const drive = (w: World, q: Drive, secs: number, k: Partial<K.Control>) => { for (let i = 0; i < secs * 60; i++) q = moveOn(w, q, { ...K.IDLE, ...k }); return q; };
 
 const LANDS: [string, World][] = [
-  ...[1, 2, 3].map((n): [string, World] => [`Golf cart stand for ${n}`, yard('golf-cart-stand', { n })]), ['Buggy shed', yard('buggy-shed')], ['Balloon field', yard('balloon-field')],
+  ...[1, 2, 3].map((n): [string, World] => [`Golf cart stand for ${n}`, yard('golf-cart-stand', { n })]), ['Buggy shed', yard('buggy-shed')],
   ...['mixed', 'jetskis', 'speedboat', 'pedalos', 'sub'].map((boats): [string, World] => [`Boat dock with ${boats}`, yard('boat-dock', { boats }, 9)]), ['Boat dock at its shortest', yard('boat-dock', { l: 8 }, 9)],
 ];
 for (const [name, w] of LANDS) test(`${name}: everything waiting there stays put, and goes off without a scrape`, () => {
@@ -25,7 +25,6 @@ for (const [name, w] of LANDS) test(`${name}: everything waiting there stays put
     assert.ok(Math.hypot(q.x - m.x, q.z - m.z) < 0.05, `${q.kind} drifted`);
     assert.ok(Math.abs(q.y - (waterAt(w, q.x, q.z)?.y ?? groundAt(w, q.x, q.z))) < 0.35, `${q.kind} rests at ${q.y}`);
     assert.ok(room(w, q.kind, q.x, q.y, q.z, q.yaw), `${q.kind} has no room`);
-    if (q.kind === 'balloon') { assert.ok(drive(w, q, 8, { b: K.JUMP }).y > q.y + 15); continue; }
     const off = drive(w, q, 3, { fwd: 1 });
     // Its nose is to the south, and nothing is in its way.
     assert.ok(off.z - q.z > (q.kind === 'pedalo' ? 5 : 10) && Math.abs(off.x - q.x) < 0.3, `${q.kind} got to ${off.x - q.x}, ${off.z - q.z}`);

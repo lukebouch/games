@@ -1,4 +1,4 @@
-// What the fleet sounds like: a motor each, a horn each, tyres, hulls on the water and the balloon's burner.
+// What the fleet sounds like: a motor each, a horn each, tyres, and hulls on the water.
 import type { Sound } from '../../paintball/sounds.ts';
 import { swell } from '../swell.ts';
 import type { Craft } from './drive.ts';
@@ -32,14 +32,10 @@ export const motor = (kind: Craft, from: number, to: number, load: number): Soun
     const out = swell(k, 0.9 * Math.min(1, to * 2.5), PIECE);
     for (let i = 0; i < 2; i++) hiss(noise, t + i * len / 2 + 0.03, 0.09, 0.3, out, ['bandpass', between(500, 800), 260]);
     tone({ wave: 'triangle', from: between(900, 980), to: 1240, t: t + 0.1, len: 0.11, vol: 0.05, out });
-  } else if (kind === 'sub') {
+  } else {
     const out = swell(k, 0.55 + load * 0.2, PIECE);
     for (const [m, v] of [[1, 0.2], [2.01, 0.08], [3, 0.03]]) tone({ wave: 'triangle', from: on(52, 88).from * m, to: on(52, 88).to * m, t, len, vol: v, out, hold: true });
     hiss(crunch, t, len * 4, 0.16, out, ['lowpass', 180]);
-  } else {
-    const out = swell(k, 1, PIECE);
-    // The burner, or only the wind in the ropes.
-    if (load > 0.5) { hiss(noise, t, len * 4, 0.5, out, ['bandpass', 520]); hiss(crunch, t, len * 4, 0.6, out, ['lowpass', 300]); } else hiss(noise, t, len * 4, 0.035, out, ['bandpass', 380]);
   }
 };
 /** Rubber on grass and grit. */
@@ -75,7 +71,5 @@ export const horn = (kind: Craft): Sound => k => {
   // A swan of sorts.
   else if (kind === 'pedalo') for (const at of [0, 0.2]) { tone({ wave: 'sawtooth', from: 430, to: 300, t: t + at, len: 0.14, vol: 0.2, out }); tone({ wave: 'p25', from: 650, to: 450, t: t + at, len: 0.12, vol: 0.1, out }); hiss(noise, t + at, 0.08, 0.12, out, ['bandpass', 1500, 900]); }
   // One ping, and what comes back of it.
-  else if (kind === 'sub') for (const [at, v] of [[0, 0.32], [0.34, 0.1], [0.66, 0.04]]) { tone({ wave: 'sine', from: 1318, to: 1290, t: t + at, len: 0.5, vol: v, out }); tone({ wave: 'sine', from: 2637, t: t + at, len: 0.16, vol: v * 0.2, out }); }
-  // A hunting horn over the hills.
-  else [[294, 0, 0.14], [392, 0.16, 0.14], [494, 0.32, 0.4]].forEach(([f, at, len]) => { toot([f], at, len, 0.14, 'sawtooth'); toot([f * 1.5], at, len, 0.05, 'triangle'); });
+  else for (const [at, v] of [[0, 0.32], [0.34, 0.1], [0.66, 0.04]]) { tone({ wave: 'sine', from: 1318, to: 1290, t: t + at, len: 0.5, vol: v, out }); tone({ wave: 'sine', from: 2637, t: t + at, len: 0.16, vol: v * 0.2, out }); }
 };

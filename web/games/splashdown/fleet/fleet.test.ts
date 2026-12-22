@@ -13,7 +13,7 @@ import { groundAt, indexWorld, type World } from '../../paintball/world.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { SPEC, isBoat, most } from './craft.ts';
-import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
+import { BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
 import { EACH } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
 import { bare } from '../bare.ts';
@@ -57,7 +57,7 @@ test('thousands of random turns over the real island leave every craft on it, in
     let q: Drive | null = null;
     while (!q) {
       const x = (rnd() - 0.5) * (w.w - 20), z = (rnd() - 0.5) * (w.d - 20), yaw = rnd() * 6.2, sea = waterAt(w, x, z), y = sea?.y ?? groundAt(w, x, z), wants = isBoat(kind) || kind === 'sub';
-      if (wants === !!sea && (!wants || y - groundAt(w, x, z) > (kind === 'sub' ? 3 : 0.8)) && (kind === 'sub' || kind === 'balloon' ? clear : room)(w, kind, x, y, z, yaw)) q = parked(0, kind, x, y, z, yaw);
+      if (wants === !!sea && (!wants || y - groundAt(w, x, z) > (kind === 'sub' ? 3 : 0.8)) && (kind === 'sub' ? clear : room)(w, kind, x, y, z, yaw)) q = parked(0, kind, x, y, z, yaw);
     }
     let k = K.IDLE;
     for (let t = 0; t < 1200; t++) {
@@ -92,13 +92,6 @@ test('a submarine dives and comes up again, and nobody in it can sink it out of 
   for (let i = 0; i < 420; i++) q = moveOn(w, q, { ...K.IDLE, b: K.JUMP });
   // Up means its back is out of the water and its belly isn't, with the sea at -0.6.
   assert.ok(q.y > -0.6 && q.y < -0.2, `up to ${q.y}`);
-});
-test('a balloon rises while it burns, drifts on the wind and settles back on the ground by itself', () => {
-  const w = cleared; let q = parked(0, 'balloon', FARM[0], groundAt(w, ...FARM), FARM[1], 0); const { x, y, z } = q;
-  for (let i = 0; i < 480; i++) q = moveOn(w, q, { ...K.IDLE, b: K.JUMP });
-  assert.ok(q.y > y + 15 && q.on & ALOFT && Math.hypot(q.x - x, q.z - z) > 3);
-  for (let i = 0; i < 60 * 90; i++) q = coast(w, q);
-  assert.ok(!(q.on & ALOFT) && speed(q) < 0.05);
 });
 test('a craft with nobody at the wheel goes where a great wave takes it, and stops once it has gone', () => {
   const w = cleared;

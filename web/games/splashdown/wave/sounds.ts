@@ -11,8 +11,6 @@ function dull({ out }: Kit, hz: number) {
   f.type = 'lowpass'; f.frequency.value = hz; f.connect(out);
   return f;
 }
-/** Seconds a wail lasts, from the first turn of the handle until it has wound down. */
-export const WAIL = 8.5;
 /** Wound up by hand to a howl on two notes, held, and let run down. `near` is 1 beside it, and less further off, where only the low of it carries. */
 export const siren = (near: number): Sound => k => {
   const out = dull(k, 700 + 2600 * near * near);

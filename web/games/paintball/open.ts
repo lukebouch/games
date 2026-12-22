@@ -17,8 +17,8 @@ type Arena = typeof import('./arena.ts');
 
 export const field = part('games/paintball/arena.ts', (): Promise<Arena> => import('./arena.ts'));
 
-/** The field, or word of how it is coming. `extra` is what another game on this engine brings. */
-export function openField(ctx: Context<Settings, Input>, extra?: Extra): Screen<View, Own> {
+/** The field, or word of how it is coming. `extra` is what another game on this engine brings, or gets it, to be fetched along with the field. */
+export function openField(ctx: Context<Settings, Input>, extra?: Extra | (() => Promise<Extra>)): Screen<View, Own> {
   const card = mount<{ words: string; retry?: () => void }>(ctx.stage, ctx.signal, m => [
     h('p', null, m.words), m.retry && h(Button, { act: m.retry, children: 'Try again' }),
   ], { cls: 'pb-load' });
@@ -27,15 +27,15 @@ export function openField(ctx: Context<Settings, Input>, extra?: Extra): Screen<
   ctx.signal.addEventListener('abort', () => { gone = true; waiting = []; });
   async function start() {
     card.show({ words: 'Getting the field ready…' });
-    let arena: Arena;
-    try { arena = await field(); } catch (e) {
+    let arena: Arena, more: Extra | undefined;
+    try { [arena, more] = await Promise.all([field(), typeof extra === 'function' ? extra() : extra]); } catch (e) {
       console.error(e); reportError('paintball load', e);
       if (!gone && e instanceof Outdated) card.show({ words: 'The field didn’t load. Reload the page to try again.' }); else if (!gone) card.show({ words: 'The field didn’t load. Check your connection.', retry: () => void start() });
       return;
     }
     if (gone) return;
     try {
-      const s = arena.arena(ctx, (words, retry) => card.show(words === null ? null : { words, retry }), extra);
+      const s = arena.arena(ctx, (words, retry) => card.show(words === null ? null : { words, retry }), more);
       replay(waiting, ([v, o]) => s.view(v, o));
       waiting = []; screen = s;
     } catch (e) {

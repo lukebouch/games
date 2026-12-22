@@ -50,6 +50,11 @@
   .sd-stamp canvas{grid-row:1/3;height:calc(6.1*var(--u))}.sd-stamp b{place-items:start;padding-right:calc(2.6*var(--u))}
   .sd-stamp i{top:calc(3.4*var(--u))}
 }
+/* A small phone has no room for it beside the radio, so it goes under, as does what is noted in the guide, and whom they watch makes way for the page. */
+@container(min-width:601px) and (max-width:720px){
+  body.touch:not(.pad) :is(.sd-stamp,.sd-noted){--u:10px;top:108px}
+  .touch:not(.pad) .pb-hud:has(.sd-log.out) .pb-watch{left:auto;right:8px;translate:none}
+}
 /* On a phone held upright, one of them at a time goes under the radio and what it says to do, with the badges giving way. */
 @container(max-width:600px){
   .sd-stamp,.touch:not(.pad) .sd-stamp{--u:10px;top:31%}

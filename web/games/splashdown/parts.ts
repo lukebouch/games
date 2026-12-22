@@ -59,13 +59,14 @@ const SQUARELY = 2;
 /** How far off whatever they stand right up against counts as, in metres, for `reach`: any nearer and they are taken to be at it already. */
 export const AGAINST = 0.35;
 /** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
-export function plainly({ body: b, yaw }: Player, o: { x: number; z: number }): number {
+export function plainly({ body: b, yaw }: { body: { x: number; z: number }; yaw: number }, o: { x: number; z: number }): number {
   const x = o.x - b.x, z = o.z - b.z, d = Math.sqrt(x * x + z * z);
   return d < 0.3 ? d : d + SQUARELY * (1 + (Math.sin(yaw) * x + Math.cos(yaw) * z) / d);
 }
 export type Part = {
+  /** The name that its show has too (Shown), so that what is said of G is said by whichever part a press would go to. */ is?: string;
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
-  /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
+  /** They pressed G. True if that was for this part, so that nothing else takes it. Asked first of whatever has no `reach`, and then of the rest, the plainest first. */ press?(p: Player): boolean;
   /** What that would be for just now, if it were for this part: where it is, or where they are themselves if they are already at it, or null. */ reach?(p: Player): Spot | null;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
@@ -107,6 +108,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
 export type Shown = {
+  /** The part's name (Part), if G is for anything in it. */ is?: string;
   world?(w: World, v: View): World;
   view?(v: View, o: Own): void;
   frame?(dt: number, tick: number, part: number): void;
@@ -121,6 +123,7 @@ export type Shown = {
   /** Whether something of this part's is on their back. */ back?(id: number): boolean;
   draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
   ask?(): string | null;
+  /** What can't wait, such as a wave that is coming: it is said ahead of whatever G is for. */ warn?(): string | null;
   worn?(): string[];
   meters?(): Meter[];
   card?(open: boolean): Card | null;
@@ -145,3 +148,9 @@ export type Shown = {
   /** What someone who is out can turn into. */ turns?: string;
 };
 export type Show = (s: Stage) => Shown;
+/** Pins for the nearest of each kind within `far` metres, saying what it is: a map with one for everything can't be read, and one that doesn't say what it is for is no use. */
+export function nearby<T extends { x: number; z: number; kind: string }>(all: readonly T[], me: { x: number; z: number }, far: number, name: (o: T) => string, colour: (o: T) => string): Pin[] {
+  const best = new Map<string, [number, T]>();
+  for (const o of all) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < far && d < (best.get(o.kind)?.[0] ?? Infinity)) best.set(o.kind, [d, o]); }
+  return [...best.values()].map(([, o]) => { const n = name(o); return { x: o.x, z: o.z, c: colour(o), kind: 'spot', name: n[0].toUpperCase() + n.slice(1) }; });
+}

@@ -1,8 +1,7 @@
 // What a steed meets: walls, roofs too low for whoever is on it, things standing about, craft and other steeds. Everything here only looks, and gives the same answer to the server and to browsers.
 // How the ground feels under it is as a wheel feels it (fleet/solid.ts under), so that it goes up the island's steps as if they were slopes.
 import type { World } from '../../paintball/world.ts';
-import { SPEC as CRAFTS } from '../fleet/craft.ts';
-import { CRAFT, type Drive } from '../fleet/drive.ts';
+import { BULK, CRAFT, type Drive } from '../fleet/drive.ts';
 import { EACH_NEAR, meet, under, type Near } from '../fleet/solid.ts';
 import { fieldOf, strewn } from '../toys/toy.ts';
 import { KINDS, RAIL, SPEC, type Name } from './kinds.ts';
@@ -88,7 +87,7 @@ export function against(w: World, kind: Name, x: number, y: number, z: number, y
     if (deep) seen(deep, n.x, n.z, herd[i + 6], herd[i + 7], k < KINDS.length ? SPEC[KINDS[k]].mass : Infinity);
   }
   if (craft) for (let i = 0; i < craft.length; i += EACH_NEAR) {
-    const o = CRAFTS[CRAFT[craft[i]]], by = craft[i + 2], far = s.long + s.wide + o.long + o.wide;
+    const o = BULK[craft[i]], by = craft[i + 2], far = s.long + s.wide + o.long + o.wide;
     if (Math.abs(craft[i + 1] - x) > far || Math.abs(craft[i + 3] - z) > far || low >= by + Math.min(2, o.high) || high <= by + o.low) continue;
     const deep = meet(x, z, yaw, s.wide, s.long, craft[i + 1], craft[i + 3], craft[i + 4], o.wide, o.long, n);
     if (deep) seen(deep, n.x, n.z, craft[i + 5], craft[i + 6], o.mass * 4);

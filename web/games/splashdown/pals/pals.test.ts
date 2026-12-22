@@ -11,6 +11,7 @@ import { island } from '../island.ts';
 import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import type { Host, Part } from '../parts.ts';
+import type { Own } from '../protocol.ts';
 import { NONE } from '../twists/days.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { SHOULDER, follows, go, lies, newLead, newPal, put, tread, type Pal } from './go.ts';
@@ -166,7 +167,10 @@ test('every one that waits comes down from where it waits and goes along, whatev
 test('a second press pats it, but never when G has something else to do', () => {
   const s = setup([DOG]), [a] = s.ones; s.with_();
   s.go(6); const b = s.body(); put(a.pal, b.x + 1, 4, b.z, 0); a.pal.still = 5; s.go(0.2); assert.equal(s.own(), -a.n - 1); s.tap(); assert.equal(a.act[0], GLAD);
-  s.go(4); s.parts.push({ view: () => ({}), reach: p => ({ x: p.body.x + 1, y: 4, z: p.body.z }) }); put(a.pal, b.x + 1, 4, b.z, 0); s.go(0.3); assert.equal(s.own(), 0);
+  const use = () => (s.m.viewFor(1) as Own).use;
+  s.go(4); put(a.pal, b.x + 1, 4, b.z, 0); s.go(0.3); assert.equal(use(), 'pal');
+  let other = 0; s.parts.push({ is: 'other', view: () => ({}), reach: p => ({ x: p.body.x, y: 4, z: p.body.z + 2 }), press: () => { other++; return true; } }); s.go(0.3); assert.equal(use(), 'other');
+  s.tap(); assert.equal(other, 1); assert.notEqual(a.act[0], GLAD, 'patted, instead of what they were told of');
 });
 test('when they are out it sits by where that was, goes with whoever is kind to it next, or else goes home', () => {
   const s = setup([RACCOON], 3), [a] = s.ones; s.with_();

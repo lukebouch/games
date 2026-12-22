@@ -8,7 +8,7 @@ import { marksOf } from '../chests/hoard.ts';
 import { inTheWay } from '../railway/line.ts';
 import { CRAFT, type Drive } from '../fleet/drive.ts';
 import type { Kind as Find } from '../gear.ts';
-import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
+import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { dreadOf } from '../tempest/great.ts';
 import type { Herds } from '../wildlife/herds.ts';
 import { strew } from '../toys/toy.ts';
@@ -135,17 +135,10 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     for (const o of all) if (waits(o)) { const d = off(p, o); if (d < near) { near = d; best = o; } }
     return best;
   }
-  /** Whichever G would be for, if it isn't more plainly for something else. */
-  function meant(p: Player): One | null {
-    const o = nearest(p);
-    if (!o) return null;
-    const mine = Math.max(AGAINST, plainly(p, o.pal));
-    return h.reached(p).some(q => (Math.abs(q.x - o.pal.x) > 1e-6 || Math.abs(q.z - o.pal.z) > 1e-6) && plainly(p, q) < mine) ? null : o;
-  }
-  /** Their own, close enough to pat, when there is nothing else at all that G would do. */
+  /** Their own, close enough to pat. */
   function pats(p: Player): One | null {
     const o = with_(p.id);
-    return o && free(p) && o.act[0] === HEEL && o.pal.here && o.pal.place === GROUND && !o.pal.leap && off(p, o) < PATS && Math.hypot(p.body.vx, p.body.vz) < 2 && !h.reached(p).length ? o : null;
+    return o && free(p) && o.act[0] === HEEL && o.pal.here && o.pal.place === GROUND && !o.pal.leap && off(p, o) < PATS && Math.hypot(p.body.vx, p.body.vz) < 2 ? o : null;
   }
 
   // ---- What each is good at
@@ -319,10 +312,11 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
   }
 
   return {
-    all, take,
-    reach(p) { const o = nearest(p); return o && at(o); },
+    is: 'pal', all, take,
+    // Patting their own is as far off as can be, so that it comes after everything else that G would do.
+    reach(p) { const o = nearest(p); return o ? at(o) : pats(p) && { x: p.body.x + 1e4, y: p.body.y, z: p.body.z }; },
     press(p) {
-      const o = meant(p);
+      const o = nearest(p);
       if (o) { take(p, o); return true; }
       const mine = pats(p);
       if (!mine) return false;
@@ -332,7 +326,7 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
       const now = h.ticks;
       if (h.played && !h.over) for (const p of h.players) {
         if (p.fired) { shots.set(p.id, now); if (p.alive) hears(SHOT + p.weapon.gun, p.body.x, p.body.z); }
-        if ((now + p.id) % 6 === 0 && !isRobot(p.id)) { const o = p.alive ? meant(p) : null, mine = o || !p.alive ? null : pats(p); if (o) offered.set(p.id, o.n + 1); else if (mine) offered.set(p.id, -mine.n - 1); else offered.delete(p.id); }
+        if ((now + p.id) % 6 === 0 && !isRobot(p.id)) { const o = p.alive ? nearest(p) : null, mine = o || !p.alive ? null : pats(p); if (o) offered.set(p.id, o.n + 1); else if (mine) offered.set(p.id, -mine.n - 1); else offered.delete(p.id); }
         // One that happens to be going by, and has none.
         if (isRobot(p.id) && (now + p.id * 7) % 60 === 0 && !with_(p.id) && free(p) && all.filter(o => isRobot(o.by)).length < ROBOTS) { const o = all.find(o => o.act[0] === WAIT && off(p, o) < PASSES); if (o && rnd() < FANCIES) take(p, o); }
       }

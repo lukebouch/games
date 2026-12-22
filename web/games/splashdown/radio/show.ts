@@ -25,7 +25,7 @@ export const showRadio = (air: Air): Show => ({ left, news, name }) => {
         rnd = rolls(Math.round(Math.abs(v.flight.x0 * 37 + v.flight.z0 * 101)) + v.players.length); chat = chatter(rnd);
         const day = v.day ? DAYS[v.day] : null, sky = SKIES[v.sky[0]];
         // Only to those who were there for it.
-        if (was) news(`${hello(rnd, sky.hour)} ${sky.says}${day ? ` Today: ${day.name}. ${day.about}.` : ''}`);
+        if (was) news(`${hello(rnd, sky.hour)} ${day ? `Today: ${day.name}. ${day.about}.` : sky.says}`);
         circle = ring?.n ?? 0; alive = here; top = Math.max(0, ...MANY.filter(n => v!.players.some(p => p.splats >= n)));
         return;
       }

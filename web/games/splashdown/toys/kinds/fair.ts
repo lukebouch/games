@@ -3,7 +3,7 @@ import { letters } from '../../../paintball/pieces/parts.ts';
 import type { Rig } from '../../../../kit/three/rig.ts';
 import * as S from '../sounds.ts';
 import { GONE, type Kind } from '../toy.ts';
-import { BLUE, BRASS, CREAM, DARK, GLASS, GOLD, GREEN, INK, IRON, ORANGE, PARTY, PINK, PURPLE, RED, STEEL, STONE, TAU, TEAL, WHITE, WOOD, YELLOW, ball, both, disc, drum, ease, hash, hop, spring, sway, word } from '../craft.ts';
+import { BLUE, BRASS, CREAM, DARK, GLASS, GOLD, GREEN, INK, IRON, ORANGE, PARTY, PINK, PURPLE, RED, STEEL, STONE, TAU, TEAL, WET, WHITE, WOOD, YELLOW, ball, both, disc, drum, ease, hash, hop, spring, sway, word } from '../craft.ts';
 
 const BUNCH = [[0, 2.5, 0], [-0.42, 2.2, 0.16], [0.44, 2.28, 0.1], [-0.2, 2.05, -0.38], [0.26, 1.95, 0.42], [0.1, 2.12, -0.5]] as const, ALL = 2 ** BUNCH.length - 1;
 /** Tied to a bucket of sand. Each that is popped is a bit of its count. */
@@ -63,7 +63,7 @@ export const buoy: Kind = {
     drum(r, 0.95, 0.42, c, -0.2); drum(r, 1.02, 0.12, INK, 0.05); drum(r, 0.75, 0.1, c2, 0.22);
     for (const x of both) for (const z of both) r.push().move(x * 0.42, 0.3, z * 0.42).rz(x * 0.16).rx(-z * 0.16).up(0.08, 1.85, 0.08, c).pop(); for (const [y, q] of [[0.95, 0.66], [1.65, 0.46]]) for (const x of both) r.box(0.05, 0.05, q, c2, x * q / 2, y, 0).box(q, 0.05, 0.05, c2, 0, y, x * q / 2);
     r.push().move(0, 1.62, 0).rx(sway(s.age, 1.2, 0.5) * 0.7 + Math.sin(t * 0.9 - 0.6) * 0.2); drum(r, 0.13, 0.12, BRASS, -0.2); drum(r, 0.2, 0.2, GOLD, -0.4); drum(r, 0.25, 0.06, BRASS, -0.44); r.box(0.07, 0.12, 0.07, INK, 0, -0.48, 0).pop();
-    r.up(0.5, 0.08, 0.5, INK, 0, 2.1, 0).up(0.2, 0.32, 0.2, IRON, 0, 2.18, 0).up(0.34, 0.06, 0.34, INK, 0, 2.5, 0); s.lit(s.age < 9 || Math.sin(t * 2.2) > 0.6); drum(r, 0.15, 0.24, s.n ? s.c : c === YELLOW ? WHITE : c, 2.22); s.lit(false);
+    r.up(0.5, 0.08, 0.5, INK, 0, 2.1, 0).up(0.2, 0.32, 0.2, IRON, 0, 2.18, 0).up(0.34, 0.06, 0.34, INK, 0, 2.5, 0); s.lit(s.age < 9 || Math.sin(t * 2.2) > 0.6); drum(r, 0.15, 0.24, s.n ? WET : c === YELLOW ? WHITE : c, 2.22); s.lit(false);
     r.box(0.46, 0.4, 0.04, c2, 0, 1.2, 0.42); word(r, '123456789'[s.i % 9], 0, 1.2, 0.45, 0.06, c2 === INK ? YELLOW : c); r.pop();
     // The ring of foam it sits in.
     for (let i = 0; i < 12; i++) { const a = i * TAU / 12, q = 1.12 + Math.sin(t * 1.3 + i) * 0.07; r.box(0.34, 0.03, 0.2, WHITE, Math.cos(a) * q, 0.02, Math.sin(a) * q); }
@@ -130,7 +130,7 @@ export const gumballs: Kind = {
     // Three of them get away.
     if (s.n) for (let i = 0; i < 3; i++) { const t = s.age - 0.45 - i * 0.18; if (t < 0 || t > 9) continue; const y = hop(t, 0.4 + i * 0.15, 4, 0.5) ?? 0, d = 0.3 + Math.min(t, 2.6) * (0.55 + i * 0.15), a = (hash(s.n, i) - 0.5) * 1.6, q = 0.16 * (1 - ease(t, 0.5, 8.3)); r.push().move(Math.sin(a) * d, y + q / 2, Math.cos(a) * d).rx(Math.min(t, 2.6) * 6); ball(r, q / 1.7, PARTY[(s.n * 3 + i) % 8]); r.pop(); }
   },
-  hear(s, fx) { fx.play(S.after([0, S.winding(0.4)], [0.2, S.patter(9, 700)], [0.45, S.pop], [0.63, S.pop], [0.81, S.pop]), 0.8, 45); fx.burst(0, 1.2, 0, s.c, 4, 0.5); },
+  hear(s, fx) { fx.play(S.after([0, S.winding(0.4)], [0.2, S.patter(9, 700)], [0.45, S.pop], [0.63, S.pop], [0.81, S.pop]), 0.8, 45); fx.burst(0, 1.2, 0, WET, 4, 0.5); },
 };
 
 const FLOPS = 5.2;

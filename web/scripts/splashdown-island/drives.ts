@@ -7,15 +7,15 @@ import { BACK, along, type Ramp } from './lanes.ts';
 import type { Spot } from './reach.ts';
 
 const ahead = { ...K.IDLE, fwd: 1 }, SECOND = 60;
-/** Left alone for a second and a half and then driven straight on for three: how far it slid, whether it has room to stand, and how far it got. The balloon goes up instead. */
+/** Left alone for a second and a half and then driven straight on for three: how far it slid, whether it has room to stand, and how far it got. */
 export function setOff(w: World, m: Mark, secs = 3) {
   let q = parked(0, m.is as Craft, m.x, m.y, m.z, m.yaw); for (let i = 0; i < 1.5 * SECOND; i++) q = coast(w, q);
-  const from = q, fits = room(w, q.kind, q.x, q.y, q.z, q.yaw); if (q.kind === 'balloon') secs = 8;
-  for (let i = 0; i < secs * SECOND; i++) q = moveOn(w, q, q.kind === 'balloon' ? { ...K.IDLE, b: K.JUMP } : ahead);
-  return { slid: Math.hypot(from.x - m.x, from.z - m.z), fits, went: q.kind === 'balloon' ? q.y - from.y : Math.hypot(q.x - from.x, q.z - from.z), at: q as Spot };
+  const from = q, fits = room(w, q.kind, q.x, q.y, q.z, q.yaw);
+  for (let i = 0; i < secs * SECOND; i++) q = moveOn(w, q, ahead);
+  return { slid: Math.hypot(from.x - m.x, from.z - m.z), fits, went: Math.hypot(q.x - from.x, q.z - from.z), at: q as Spot };
 }
 /** How far each should get in that time, with something to spare. */
-export const FAR: Record<Craft, number> = { buggy: 14, cart: 12, jetski: 14, speedboat: 12, sub: 7, pedalo: 4, balloon: 15 };
+export const FAR: Record<Craft, number> = { buggy: 14, cart: 12, jetski: 14, speedboat: 12, sub: 7, pedalo: 4 };
 
 /** Drives along a line of points as anybody would, slowing for the bends. Says where it was when it had got no further for six seconds, or nothing if it got there. */
 export function tour(w: World, kind: Craft, line: readonly (readonly number[])[], y: number): { x: number; y: number; z: number; of: number } | undefined {

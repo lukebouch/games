@@ -36,7 +36,6 @@ const BEAR = 36, JIG = 9;
 export const HIC = 104;
 const JOLT = 3.1;
 
-export const ateIs = (b: Jumper, k: Effect) => b.ate?.k === k;
 /** They eat something. Whatever they had before is over. */
 export function eat(b: Jumper, k: Effect, plant: number) { b.ate = { k, t: lasting(k), of: lasting(k), p: plant, n: 0 }; }
 

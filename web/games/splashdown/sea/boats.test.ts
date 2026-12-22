@@ -34,7 +34,7 @@ function setup(is: Craft) {
 
 test('a swimmer climbs into every boat with G, and out again into the water, where they swim at the surface', () => {
   for (const is of CRAFT) {
-    if (is === 'buggy' || is === 'cart' || is === 'balloon') continue;
+    if (is === 'buggy' || is === 'cart') continue;
     const { m, b, go, tap, seats } = setup(is); go(1); assert.ok(b().swim && !b().swim!.under, is);
     tap(); assert.ok(b().drive && !b().swim, `${is}: in from the water`); assert.equal(seats()[0], 1); assert.deepEqual(m.view().swimmers, []);
     go(2, { fwd: 1, b: is === 'sub' ? 0 : K.JUMP });

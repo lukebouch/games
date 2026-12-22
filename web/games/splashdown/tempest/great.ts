@@ -20,8 +20,8 @@ const first = new WeakSet<World>();
 export const comesFirst = (w: World) => { first.add(w); };
 export const isFirst = (w: World) => first.has(w);
 
-/** Somewhere to keep well away from, and how far, in metres. */
-export type Dread = { x: number; z: number; r: number };
+/** Somewhere to keep well away from, and how far, in metres. Where what is there goes only one way, `until` says how many seconds it will be before it gets to a spot, or Infinity. */
+export type Dread = { x: number; z: number; r: number; until?: (x: number, z: number) => number };
 const dreads = new WeakMap<World, Dread>();
 export function dread(w: World, d: Dread | null) { if (d) dreads.set(w, d); else dreads.delete(w); }
 export const dreadOf = (w: World): Dread | undefined => dreads.get(w);

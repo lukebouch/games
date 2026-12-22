@@ -63,6 +63,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
   load(dealt);
 
   const at = () => hill.faces[face];
+  const until = (x: number, z: number) => ahead.reaches(x, z, 3) - (host.ticks - start) * TICK;
   /** It gives. */
   function goes() {
     if (start || !claim(w, self)) return;
@@ -144,7 +145,7 @@ export const avalanche = (host: Host, day: number): Part & { crack(face?: number
         if (f) b.slip = slip; else delete b.slip;
       }
       const f = at(), far = Math.min(70, Math.max(0, t - CRACK) * TICK * 9);
-      dread(w, { x: f.x + f.dx * far, z: f.z + f.dz * far, r: 52 });
+      dread(w, { x: f.x + f.dx * far, z: f.z + f.dz * far, r: 52, until });
     },
     moved(p, k) {
       const b = jumper(p);

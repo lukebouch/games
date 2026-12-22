@@ -9,7 +9,7 @@ import type { Page } from './page.ts';
 export const BLANK = '#cdb98a';
 /** Colours that shine by themselves wherever they are. */
 const GLOWS = new Set(['#9ffff0', '#7ff6ff', '#5cffd8', '#e8fffa', '#d9f6ff', '#e6fbff', '#d4f5ff', '#fdfeff', '#ffd6f2', SHINE]);
-const LAMPS = new Set([...GLOWS, '#ff9fd8', '#ff5fb4']);
+const LAMPS = new Set([...GLOWS, '#ff9fd8', '#ff5fb4', '#ffd98a', '#ffe2a0']);
 /** Nose to the left, and coming toward you a little, unless a page has it otherwise. */
 const TURN = 0.5;
 export function sceneOf(p: Page, seen: boolean, id?: string): Scene {

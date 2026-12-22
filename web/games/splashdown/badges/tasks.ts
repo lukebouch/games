@@ -48,10 +48,11 @@ export const TASKS: readonly Sort[] = [
   { patch: 'duck', need: 4, unit: '', say: () => 'Splat four odd things, to see what they do', deed: 'toy' },
   { patch: 'hook', need: 1, say: () => 'Catch a fish', deed: 'fish', can: w => standsOf(w).some(s => s?.kind === 'rod') },
   { patch: 'paw', need: 3, unit: '', say: () => 'Paint three wild animals', deed: 'animal' },
+  { patch: 'heart', need: 1, say: () => 'Do somebody who lives here a favour', deed: 'favour' },
 ];
 export const WALK = 1, LAND = 10;
 /** The sorts a set is dealt from: one from each list, so that nobody has only splatting to do, or only walking. */
-const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17, 19], [2, 3, 4, LAND, 11, 12, 13, 14, 15, 18], [6, 7, 8, 9, 16]];
+const SETS: readonly (readonly number[])[] = [[0, 0, 1, 5, 17, 19, 20], [2, 3, 4, LAND, 11, 12, 13, 14, 15, 18], [6, 7, 8, 9, 16]];
 /** How far apart two places to see are, at the most, in metres. */
 const APART = 240;
 

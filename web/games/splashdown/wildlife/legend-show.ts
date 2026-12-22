@@ -1,4 +1,5 @@
 // The browser's side of the legend: where it has got to and what it looks like doing it, what it leaves about before anybody finds it, and what comes of bothering it.
+import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
@@ -132,7 +133,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
   function spray(w: number) {
     const u = w - WIND.spout; if (u < 0 || u > BLOWS + 0.35) return;
     boxes.light = WET;
-    const front = Math.min(act[5] / 10, u * JET), back = Math.max(0, (u - BLOWS) * JET), n = 30, { big } = LEGENDS[MOSSY], out = 3.7 * big, y0 = at.y + 4.1 * big, x0 = at.x + at.dx * out, z0 = at.z + at.dz * out, eye = field.cam.position, yaw = Math.atan2(-at.dx, -at.dz), end = top(at.x + at.dx * act[5] / 10, at.z + at.dz * act[5] / 10) + 0.9, all = act[5] / 10;
+    const front = Math.min(act[5] / 10, u * JET), back = Math.max(0, (u - BLOWS) * JET), n = 30, { big } = LEGENDS[MOSSY], out = 3.7 * big, y0 = at.y + 4.1 * big, x0 = at.x + at.dx * out, z0 = at.z + at.dz * out, eye = field.cam.position, yaw = Math.atan2(-at.dx, -at.dz), end = top(at.x + at.dx * act[5] / 10, at.z + at.dz * act[5] / 10) + 0.9, all = act[5] / 10, now = s.now();
     for (let i = 0; i < n; i++) {
       const l = out + (i + (now * 9 % 1)) / n * (all - out); if (l > front || l < back) continue;
       const f = (l - out) / Math.max(1, all - out), y = mix(y0, end, f * f * 0.75 + f * 0.25), wide = 0.45 + f * 1.5, j = Math.sin(i * 5.3 + now * 31) * 0.12 * (1 + f);
@@ -144,7 +145,8 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     boxes.light = light;
   }
   function lightning(f: Fall) {
-    const u = (tick - f.at) * TICK; if (u < 0 || u > 0.26 || (u > 0.1 && u < 0.14)) return;
+    const u = (tick - f.at) * TICK; // It flickers, except for whoever would rather it did not.
+    if (u < 0 || u > 0.26 || (u > 0.1 && u < 0.14 && !still())) return;
     boxes.light = FLASH;
     let x = f.x + Math.sin(f.at) * 7, z = f.z + Math.cos(f.at) * 7, y = f.y + 46;
     for (let i = 1; i <= 8; i++) {
@@ -184,7 +186,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
   }
   /** Rings on the water round it, and a V behind it when it goes anywhere. */
   function wake() {
-    const y = top(at.x, at.z) + 0.04, go = clamp01(at.v / 3);
+    const y = top(at.x, at.z) + 0.04, go = clamp01(at.v / 3), now = s.now();
     for (let i = 0; i < 12; i++) {
       const u = (now * 0.35 + i / 12) % 1, side = i & 1 ? 1 : -1, back = 2 + u * 13;
       if (go > 0.1) { r.reset().move(d.x, y, d.z).ry(d.yaw).move(side * (1 + back * 0.36), 0, back - 2).ry(side * 0.34).box(0.34, 0.03, 1.9 * go * (1 - u * 0.5), i % 3 ? '#e6f6fc' : '#b5deee'); continue; }
@@ -242,7 +244,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
       for (const f of falls) {
         const wait = f.at - tick, reach = t.kind === BIRD ? STRUCK : SPLAT;
         if (!field.inView(f.x, f.y + 4, f.z, 30)) continue;
-        if (wait > 0) { boxes.light = FLASH; warning(r.reset().move(f.x, f.y, f.z), clamp01(1 - wait / (WIND.bolts * 60)), reach, now); boxes.light = light; }
+        if (wait > 0) { boxes.light = FLASH; warning(r.reset().move(f.x, f.y, f.z), clamp01(1 - wait / (WIND.bolts * 60)), reach, s.now()); boxes.light = light; }
         if (t.kind === BIRD) lightning(f);
         else if (f.from && wait > 0) { const u = 1 - wait / THROWN; r.reset().move(mix(f.from[0], f.x, u), mix(f.from[1], f.y + 0.6, u) + Math.sin(u * Math.PI) * 7, mix(f.from[2], f.z, u)).ry(u * 5).rx(u * 9); if (t.kind === YETI) snowball(r, 1.5 + u * 0.6, 0); else log(r, 1.15); }
         else if (f.from && wait > -90) { r.reset().move(f.x, f.y + 0.2 + wait * 0.006, f.z); if (t.kind === YETI) { for (let i = 0; i < 6; i++) r.push().ry(i * 1.05).move(0, 0, 0.7 + (i % 2) * 0.6).up(0.7, 0.4, 0.6, '#f3f7fd').pop(); } else log(r.ry(f.x), 1.15); }

@@ -12,7 +12,7 @@ import { waterAt } from '../fleet/solid.ts';
 import { AGAINST, jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { ASHORE } from '../places.ts';
 import { gushAt, ridesOf } from '../rides/lines.ts';
-import { boltAt } from '../skies/lightning.ts';
+import { boltAt } from '../skies/bolt.ts';
 import { dayAt, type Told as Sky } from '../skies/today.ts';
 import { nowOf } from '../tempest/sway.ts';
 import { DESIGNS, GUESTS, fatOf } from './designs.ts';

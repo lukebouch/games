@@ -35,24 +35,27 @@ vec4 stuff(vec3 p, vec4 f) {
     return vec4(0., .5, 0., 1.);
   }
   vec4 goes = textureLod(drift, (p.xz - grid.xy) / grid.z, 0.);
-  // The same heaps twice, each carried along for a while and faded out as it is taken back. They roll over forward as they go.
+  // The same heaps twice, each carried along for a while and swallowed by the other as it is taken back, so that they swell and go under. They roll over forward as they go.
   float a0 = fract(clock.x);
   float a1 = fract(clock.x + .5);
+  float w1 = abs(a0 * 2. - 1.);
+  float g0 = clamp(2.4 - 2.4 * w1, 0., 1.);
+  float g1 = clamp(2.4 * w1, 0., 1.);
   vec3 q = vec3(p.x, (p.y - f.x * .6) * 1.1 - clock.y, p.z);
   vec3 off = vec3(goes.x, -abs(goes.z), goes.y) * (clock.z * (.75 + .5 * clamp(h / max(f.y, 1.), 0., 1.)));
   float n0 = textureLod(noise, (q - off * (a0 - .5)) / 74., 0.).y;
   float n1 = textureLod(noise, (q - off * (a1 - .5)) / 74. + vec3(.37, .11, .59), 0.).y;
-  float heap = mix(n0, n1, abs(a0 * 2. - 1.));
+  float heap = max(n0 * g0, n1 * g1);
   float f0 = textureLod(noise, (q - off * (a0 - .5)) / 23., 0.).y;
   float f1 = textureLod(noise, (q - off * (a1 - .5)) / 23. + vec3(.71, .23, .05), 0.).y;
-  float fine = mix(f0, f1, abs(a0 * 2. - 1.));
-  float body = heap * .66 + fine * .34;
+  float fine = max(f0 * g0, f1 * g1);
+  float body = clamp((heap * .68 + fine * .32 - .52) * 2.5, 0., 1.);
   // Each heap stands well up out of the next, and is as steep as a wall.
-  float top = f.y * (.16 + 1.42 * body);
-  float edge = clamp((top - h) / (.6 + f.y * .07), 0., 1.);
-  // Where there is less of it, it goes to rags rather than to mist, and where it comes to rest it thins.
+  float top = f.y * (.45 + .95 * body);
+  float edge = clamp((top - h) / (.4 + f.y * .045), 0., 1.);
+  // It is as thick as a wall right to its edge, which is made of heaps as well, and goes to rags and thins only where it comes to rest.
   float rest = 1. - smoothstep(.6, 3., goes.z);
-  float much = clamp(f.z * 1.6 - (1. - body) * (.55 + .5 * rest), 0., 1.) * (1. - .45 * rest);
+  float much = clamp((f.z - .04 - (1. - body) * (.17 + .4 * rest)) * mix(5., 1.7, rest), 0., 1.) * (1. - .45 * rest);
   return vec4(edge * much, body, clamp(h / max(f.y * 1.1, 1.), 0., 1.), rest);
 }
 vec4 veil(vec3 eye, vec3 way, float far, float dither) {

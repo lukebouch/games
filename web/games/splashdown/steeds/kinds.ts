@@ -9,7 +9,7 @@ export type Name = (typeof KINDS)[number];
 export type Fright = 'bolt' | 'charge' | 'dash' | 'tuck' | 'sit' | 'dive';
 export type Spec = {
   name: string;
-  /** Where the hips of whoever rides it are. */ seat: Point;
+  /** Where the hips of whoever rides it are, how high its own are, which it tips about on a slope, and how far it sinks when it sits or draws in its legs. */ seat: Point; hip: number; sinks: number;
   /** Half its width and half its length, and how high it is, for meeting people, craft and each other. */ wide: number; long: number; high: number;
   /** What of it stops paint. */ body: readonly Part[];
   /** Upright square posts which stand for it against walls: how far forward each is, and half their width. */ posts: readonly number[]; post: number;
@@ -26,37 +26,37 @@ export type Spec = {
 export const SPEC: Record<Name, Spec> = {
   // Quick, and turns wide. It takes a fence by itself.
   horse: {
-    name: 'horse', seat: [0, 1.84, 0.08], wide: 0.36, long: 1.3, high: 2.2, posts: [1.2, 0.45, -0.15, -0.85], post: 0.3,
+    name: 'horse', seat: [0, 1.84, 0.08], hip: 1.16, sinks: 0, wide: 0.36, long: 1.3, high: 2.2, posts: [1.2, 0.45, -0.15, -0.85], post: 0.3,
     body: [[-0.34, 0.85, -1.05, 0.34, 1.76, 1.02], [-0.3, 0, -0.82, 0.3, 0.9, -0.46], [-0.3, 0, 0.48, 0.3, 0.9, 0.86], [-0.2, 1.5, -1.95, 0.2, 2.5, -0.95]],
     top: 13.5, back: 1.6, go: 7.5, stop: 11, spin: 3, wheel: 1.35, jump: 8, flutter: 1, brave: 5, float: 1.3, swim: 4.6, mass: 5, toss: 5, fright: 'bolt', scared: 2, trot: 2.6, gallop: 6.5, coats: 6,
   },
   // Slow to get going, and then hard to stop.
   bison: {
-    name: 'bison', seat: [0, 1.76, 0.5], wide: 0.6, long: 1.5, high: 2.2, posts: [1.1, 0.3, -0.5, -0.95], post: 0.5,
+    name: 'bison', seat: [0, 1.76, 0.5], hip: 0.92, sinks: 0, wide: 0.6, long: 1.5, high: 2.2, posts: [1.1, 0.3, -0.5, -0.95], post: 0.5,
     body: [[-0.6, 0.75, -1.1, 0.6, 2.15, 0], [-0.5, 0.75, 0, 0.5, 1.72, 1.28], [-0.42, 0, -0.95, 0.42, 0.8, -0.5], [-0.42, 0, 0.62, 0.42, 0.8, 1.05], [-0.4, 0.55, -1.85, 0.4, 1.6, -1.05]],
     top: 11.5, back: 1, go: 2.7, stop: 3, spin: 1.5, wheel: 0.62, jump: 4.4, flutter: 1, brave: 9, float: 1.15, swim: 3.4, mass: 12, toss: 10, fright: 'charge', scared: 1.7, trot: 2.4, gallop: 6, coats: 2,
   },
   // The fastest thing on legs, and it knows.
   ostrich: {
-    name: 'ostrich', seat: [0, 1.62, 0.16], wide: 0.38, long: 0.75, high: 2.4, posts: [0.5, 0, -0.45], post: 0.32,
+    name: 'ostrich', seat: [0, 1.62, 0.16], hip: 1.06, sinks: 0, wide: 0.38, long: 0.75, high: 2.4, posts: [0.5, 0, -0.45], post: 0.32,
     body: [[-0.42, 1, -0.6, 0.42, 1.6, 0.62], [-0.26, 0, -0.16, 0.26, 1.05, 0.2], [-0.14, 1.4, -0.95, 0.14, 2.6, -0.5]],
     top: 16, back: 1.4, go: 11, stop: 13, spin: 4, wheel: 2.3, jump: 7.4, flutter: 0.32, brave: 30, float: 0.8, swim: 0, mass: 2, toss: 0, fright: 'dash', scared: 1.8, trot: 2.6, gallop: 7, coats: 2,
   },
   // A wall that walks.
   tortoise: {
-    name: 'giant tortoise', seat: [0, 1.62, 0.12], wide: 0.95, long: 1.35, high: 1.6, posts: [0.95, 0, -0.7], post: 0.72,
+    name: 'giant tortoise', seat: [0, 1.62, 0.12], hip: 0.52, sinks: 0.28, wide: 0.95, long: 1.35, high: 1.6, posts: [0.95, 0, -0.7], post: 0.72,
     body: [[-0.98, 0.3, -1.2, 0.98, 1.1, 1.25], [-0.72, 1.1, -0.9, 0.72, 1.56, 0.95], [-0.2, 0.55, -2.05, 0.2, 1.35, -1.2]],
     top: 1.9, back: 0.6, go: 2, stop: 4, spin: 0.75, wheel: 0.6, jump: 0, flutter: 1, brave: 1.4, float: 1.05, swim: 1.5, mass: 14, toss: 0, fright: 'tuck', scared: 2.6, trot: 99, gallop: 99, coats: 2,
   },
   // Water is nothing to it.
   moose: {
-    name: 'moose', seat: [0, 2.12, 0.2], wide: 0.42, long: 1.45, high: 2.7, posts: [1.2, 0.45, -0.2, -0.95], post: 0.34,
+    name: 'moose', seat: [0, 2.12, 0.2], hip: 1.3, sinks: 0.9, wide: 0.42, long: 1.45, high: 2.7, posts: [1.2, 0.45, -0.2, -0.95], post: 0.34,
     body: [[-0.4, 1.05, -0.98, 0.4, 2.12, 1.05], [-0.3, 0, -0.85, 0.3, 1.1, -0.5], [-0.3, 0, 0.6, 0.3, 1.1, 0.94], [-0.24, 1.5, -2.15, 0.24, 2.4, -0.98]],
     top: 9.6, back: 1.4, go: 5.5, stop: 8, spin: 2.4, wheel: 1.4, jump: 6.6, flutter: 1, brave: 4, float: 1.62, swim: 9.2, mass: 8, toss: 6, fright: 'sit', scared: 2.4, trot: 2.6, gallop: 6.6, coats: 1,
   },
   // Only out at sea.
   dolphin: {
-    name: 'dolphin', seat: [0, 0.24, 0.34], wide: 0.34, long: 1.3, high: 0.5, posts: [0.85, 0, -0.85], post: 0.3,
+    name: 'dolphin', seat: [0, 0.24, 0.34], hip: 0, sinks: 0, wide: 0.34, long: 1.3, high: 0.5, posts: [0.85, 0, -0.85], post: 0.3,
     body: [[-0.26, -0.28, -1.25, 0.26, 0.3, 1.3]],
     top: 14.5, back: 1.5, go: 8, stop: 4, spin: 2.8, wheel: 1.5, jump: 8, flutter: 1, brave: 99, float: 0, swim: 14.5, mass: 4, toss: 0, fright: 'dive', scared: 1.5, trot: 99, gallop: 99, coats: 1,
   },

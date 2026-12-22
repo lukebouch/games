@@ -1,6 +1,7 @@
 // What the server tells of the steeds, and what both sides work out from it in the same way.
 import { struck, type Pose } from '../fleet/solid.ts';
 import { KINDS, RAIL, SPEC } from './kinds.ts';
+import { TUCKED } from './move.ts';
 
 /** How many numbers each has in Told.steeds. */
 export const EACH = 8;
@@ -13,7 +14,7 @@ export type Told = {
   /** The paint on each: whose, and where on it, as wildlife/bones.ts coat has it. */
   steedCoats: number[][];
 };
-type Stands = Omit<Pose, 'roll'>;
+type Stands = Omit<Pose, 'roll'> & { /** The bits of Steed.on. */ on: number };
 const HITCH = [[-RAIL.long, 0, -0.1, RAIL.long, RAIL.high, 0.1]] as const;
 /** Whether a point is over one, where only whoever rides it can be, so that what they fire doesn't stop on their own side of it. */
 const over = (p: Stands, kind: number, x: number, y: number, z: number) => {
@@ -30,6 +31,11 @@ export function stopped(poses: Iterable<readonly [pose: Stands, kind: number, ri
     const far = 4 + Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
     if (Math.abs(p.x - ox) > far || Math.abs(p.z - oz) > far || Math.abs(p.y - oy) > far || ridden && over(p, kind, ox, oy, oz)) continue;
     level.x = p.x; level.y = p.y; level.z = p.z; level.yaw = p.yaw; level.pitch = p.pitch;
+    if (kind < KINDS.length) {
+      // It tips about its hips, not its feet.
+      const { hip, sinks } = SPEC[KINDS[kind]], lie = Math.sin(p.pitch) * hip;
+      level.x -= Math.sin(p.yaw) * lie; level.z -= Math.cos(p.yaw) * lie; level.y += hip * (1 - Math.cos(p.pitch)) - (p.on & TUCKED ? sinks : 0);
+    }
     const at = struck(level, kind < KINDS.length ? SPEC[KINDS[kind]].body : HITCH, ox, oy, oz, dx, dy, dz, 0.05);
     if (at !== null && (best === null || at < best)) { best = at; met.n = n; }
   }

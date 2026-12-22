@@ -7,8 +7,8 @@ import type { Jumper, Way } from '../jumper.ts';
 import { meet, out, waterAt } from '../fleet/solid.ts';
 import { breathe } from '../sea/swim.ts';
 import { HERD, shapeOf, type Herd } from './ground.ts';
-import { KINDS, SPEC, type Name } from './kinds.ts';
-import { ALOFT, moveOn, type Steed } from './move.ts';
+import { KINDS, SPEC } from './kinds.ts';
+import { ALOFT, TUCKED, moveOn, type Steed } from './move.ts';
 
 /** How far from the side of one they can still get on, in metres. */
 export const REACH = 1.7;
@@ -17,8 +17,17 @@ export const HIPS = 0.68;
 /** What throws a rider: this much more speed than their steed's, up or along, in metres a second, or water that runs this fast this deep. */
 const HARD = 3.5, RUNS = 6.5, DEEP = 0.9;
 
-/** Where the hips of whoever is on one are. */
-export const saddle = (q: { kind: Name; x: number; y: number; z: number; yaw: number; pitch: number }, to?: { x: number; y: number; z: number }) => out({ x: q.x, y: q.y, z: q.z, yaw: q.yaw, pitch: q.pitch, roll: 0 }, ...SPEC[q.kind].seat, to);
+const tips = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+/** Ticks one takes to sit down, and to get up again. */
+const SITS = 16;
+/** How far down it has sat, 0 to 1. */
+const sat = (q: Steed) => q.on & TUCKED ? Math.min(1, (SPEC[q.kind].scared / TICK - q.wild) / SITS, q.wild / SITS) : 0;
+/** Where the hips of whoever is on one are. It tips about its own, over feet that stay under it. */
+export function saddle(q: Steed, to?: { x: number; y: number; z: number }) {
+  const { seat: [x, y, z], hip, sinks } = SPEC[q.kind];
+  tips.x = q.x; tips.y = q.y + hip - sinks * Math.max(0, sat(q)); tips.z = q.z; tips.yaw = q.yaw; tips.pitch = q.pitch;
+  return out(tips, x, y - hip, z, to);
+}
 const at = { x: 0, y: 0, z: 0 };
 /** Puts someone in the saddle, going as it goes. */
 export function sit(b: Jumper, q: Steed, low = false) {

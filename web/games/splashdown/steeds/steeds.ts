@@ -279,7 +279,7 @@ export const steeds = (host: Host): Steeds => {
   /** Its coat keeps the paint, where it landed. */
   function stain(s: One, by: Player, x: number, y: number, z: number) {
     const q = s.at, { long, wide, high } = SPEC[q.kind], sn = Math.sin(q.yaw), cs = Math.cos(q.yaw), dx = x - q.x, dz = z - q.z;
-    const along = clamp((dx * sn + dz * cs) / (long * 2), -0.5, 0.5), across = clamp((dx * cs - dz * sn) / (wide * 2), -0.5, 0.5), up = clamp((y - q.y) / high - 0.5, -0.5, 0.5);
+    const along = clamp((dx * sn + dz * cs) / (long * 2), -0.5, 0.5), across = clamp((dx * cs - dz * sn) / (wide * 2), -0.5, 0.5), up = clamp((y - q.y) / high - (q.kind === 'dolphin' ? 0 : 0.5), -0.5, 0.5);
     const c = host.teams ? by.team : by.color, side = up > 0.4 ? 2 : Math.abs(along) > 0.46 ? along < 0 ? 4 : 3 : across < 0 ? 0 : 1, u = Math.round((along + 0.5) * 15), v = Math.round(((side === 2 ? across : up) + 0.5) * 15), n = c + 32 * (side + 8 * (u + 16 * v));
     s.paint = s.paint.length < COAT ? [...s.paint, n] : s.paint.with(Math.floor(rnd() * COAT), n);
   }

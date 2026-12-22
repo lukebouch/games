@@ -3,6 +3,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import { lerp } from '../../../kit/math.ts';
 import * as G from '../../paintball/rules.ts';
 import { lieAt, type World } from '../../paintball/world.ts';
+import { strungOver } from '../rides/lines.ts';
 
 type Vec = [x: number, y: number, z: number];
 
@@ -28,7 +29,7 @@ const ROUND = [185, 160] as const, PACE = 2.6, GAP = 62, OVER = 17, STEPS = 180;
 /** How high they go all along that way, worked out once for a world. */
 export type Route = Float64Array;
 export function routeOver(w: World): Route {
-  const under = Float64Array.from({ length: STEPS }, (_, i) => { const a = i / STEPS * Math.PI * 2; return Math.max(0, ...[-8, 0, 8].flatMap(d => [-8, 0, 8].map(e => lieAt(w, Math.cos(a) * ROUND[0] + d, Math.sin(a) * ROUND[1] + e)))); });
+  const under = Float64Array.from({ length: STEPS }, (_, i) => { const a = i / STEPS * Math.PI * 2; return Math.max(0, strungOver(w, Math.cos(a) * ROUND[0], Math.sin(a) * ROUND[1], 12), ...[-8, 0, 8].flatMap(d => [-8, 0, 8].map(e => lieAt(w, Math.cos(a) * ROUND[0] + d, Math.sin(a) * ROUND[1] + e)))); });
   // Over the highest there is a good way ahead and behind, so that they rise early and never run into a hill, and then evened out.
   const near = (l: Float64Array, i: number, n: number, f: (a: number, b: number) => number) => { let v = l[i]; for (let j = -n; j <= n; j++) v = f(v, l[(i + j + STEPS) % STEPS]); return v; };
   const high = under.map((_, i) => near(under, i, 6, Math.max));

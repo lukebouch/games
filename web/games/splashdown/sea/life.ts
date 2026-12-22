@@ -19,7 +19,7 @@ const PATCH = 24, NEAR = 64, GONE = 84;
 const HIGH = 45, THROUGH = 30;
 /** Goes at finding somewhere for each, one a frame, before they are given up on. */
 const GOES = 9;
-const { sin, cos, hypot, max, min, floor } = Math, TAU = Math.PI * 2;
+const { sin, cos, hypot, max, min, floor, abs } = Math, TAU = Math.PI * 2;
 type Place = { x: number; y: number; z: number; r: number; h: number; kind: Home };
 type Settled = { x: number; z: number; all: Dweller[] };
 
@@ -163,7 +163,7 @@ class Sea {
   private smoke(q: Place, t: number) {
     const { n, soft } = this; if (hypot(q.x - n.x, q.y - n.y, q.z - n.z) > 44 || !n.inView(q.x, q.y + 2.5, q.z, 4)) return;
     const high = min(5, -0.8 - q.y); this.lit4.set([0, 0, 0, 1]); soft.light = this.lit4;
-    for (let i = 0; i < 20; i++) { const u = (t * 0.2 + i / 20 + q.x * 0.37) % 1, a = i * 2.4 + t * 0.3, s = (0.45 + 1.6 * u) * q.r * 2.2 * min(1, u * 8) * (1 - u) ** 0.6; soft.rig.reset().move(q.x + 0.5 * u * sin(t * 0.5 + i * 2.4) + 1.1 * u * u, q.y + u * high, q.z + 0.5 * u * cos(t * 0.4 + i * 2.4)).ry(a).rx(a * 0.6).box(s, s, s, i % 3 ? '#17141d' : '#2b2633'); }
+    for (let i = 0; i < 20; i++) { const u = (t * 0.2 + i / 20 + abs(q.x) * 0.37) % 1, a = i * 2.4 + t * 0.3, s = (0.45 + 1.6 * u) * q.r * 2.2 * min(1, u * 8) * (1 - u) ** 0.6; soft.rig.reset().move(q.x + 0.5 * u * sin(t * 0.5 + i * 2.4) + 1.1 * u * u, q.y + u * high, q.z + 0.5 * u * cos(t * 0.4 + i * 2.4)).ry(a).rx(a * 0.6).box(s, s, s, i % 3 ? '#17141d' : '#2b2633'); }
   }
   /** Specks all about you. By day they only show how you move, and where it is dark they shine. */
   private drift(t: number) {

@@ -25,12 +25,13 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
-import { ABOVE, BELOW, type Flow, Sea, sea } from './sea.ts';
+import { ABOVE, BELOW, curtain, type Flow, FOOT, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
+import { Underwater } from './underwater.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
-import { skyBy, type Sky, thinWall } from './heavens.ts';
+import { skyBy, type Sky } from './heavens.ts';
 import { FAR_EYE, FAR_SKY, farMeshes, farSea } from './far/look.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
@@ -76,6 +77,8 @@ export class Field {
   readonly shades: Boxes;
   /** Heat seen through leaves with the binoculars, drawn over whatever is in front. */
   readonly ghosts: Boxes;
+  /** Paint spreading in deep water (spray.ts), where there is any. */
+  murk?: Boxes;
   private gl: WebGLRenderer;
   private scene = new Scene();
   private near = new Scene();
@@ -100,11 +103,17 @@ export class Field {
   private waterFast = water(this.time, this.ripples, this.bg, true);
   /** Deep water, on a map that has it. */
   private sea?: Sea;
+  private farSea?: { mesh: Mesh; material: Material; fast: Material };
   /** Whether the camera is under water. Not in a dry room down there. Known from `updateFrustum` on, before anything of the frame is drawn. */
   get under() { return !!this.sea?.under; }
+  /** What is wholly above the sea is drawn as on any map, by materials that know nothing of water. These are their twins that do, for what
+   * is in it, and for everything while the eye is under it or near enough to dip in. */
+  private wetOf = new Map<Material, Material>(); private dryOf = new Map<Material, Material>();
+  private wading?: boolean;
   /** The country, the clouds and the trees, which nobody under water can see, and the bed beyond the fence. */
   private ashore: Object3D[] = [];
   private bed?: Mesh;
+  private underwater?: Underwater;
   private land: Mesh[] = [];
   private landSolid: Mesh[] = [];
   private landGround: Mesh[] = [];
@@ -145,7 +154,7 @@ export class Field {
   private shadowR = 100;
   private appliedLevel: Level | null = null;
   /** Elimination's ring, as a wall from deep underground to high in the sky, scaled to its size each frame. */
-  private wall = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), sunk(new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false })));
+  private wall: Mesh<BufferGeometry, MeshBasicMaterial> = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), sunk(new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false })));
   /** Nothing of these is warm. */
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
@@ -198,14 +207,14 @@ export class Field {
     const check = () => !!signal?.aborted || this.lost;
     const setup = this.beginWorld(w, b, night, watching);
     const solidStep = Math.max(36, Math.ceil(Math.max(w.w, w.d) / 7));
-    const solid = patches(b, solidStep, false, setup.dayWorld);
+    const level = seaLevel(w), solid = patches(b, solidStep, false, setup.dayWorld, level);
     if (check()) { this.clearWorld(); return; }
     onProgress?.(0.2);
     await nextPaint();
     if (check()) { this.clearWorld(); return; }
 
-    const near = b.detailNear ? patches(b.detailNear, 36, false, setup.dayWorld) : [];
-    const mid = b.detailMid ? patches(b.detailMid, 40, false, setup.dayWorld) : [];
+    const near = b.detailNear ? patches(b.detailNear, 36, false, setup.dayWorld, level) : [];
+    const mid = b.detailMid ? patches(b.detailMid, 40, false, setup.dayWorld, level) : [];
     this.mountLand(solid, near, mid, b, night, setup.shows, setup.gStep);
     if (check()) { this.clearWorld(); return; }
     onProgress?.(0.4);
@@ -227,8 +236,8 @@ export class Field {
     // Apply the initial quality tier before compiling shaders once.
     const saver = saving();
     const setting = this.lighting === 'Ultra' ? 'High' : this.lighting;
-    const level: Level = saver ? 'Low' : setting === 'Auto' ? this.quality.start : setting;
-    this.applyQuality(level, saver);
+    const tier: Level = saver ? 'Low' : setting === 'Auto' ? this.quality.start : setting;
+    this.applyQuality(tier, saver);
     if (check()) { this.clearWorld(); return; }
     onProgress?.(0.84);
     await nextPaint();
@@ -243,8 +252,6 @@ export class Field {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
     this.flood(w);
-    const wall = this.wall.material as MeshBasicMaterial, thin = !!w.heavens;
-    if (wall.vertexColors !== thin) { this.wall.geometry.dispose(); this.wall.geometry = thin ? thinWall() : new CylinderGeometry(1, 1, 1, 160, 1, true); wall.vertexColors = thin; wall.needsUpdate = true; }
     this.daylightFile = night ? undefined : daylightUrl(w);
     this.outdoors = new Outdoors(w, b.wheels, this.ripples);
     if (!night && w.backdrop.land) {
@@ -263,17 +270,16 @@ export class Field {
       return { sun: w.sun, sunCol: [cSun.r, cSun.g, cSun.b], hemiSky: [cSky.r, cSky.g, cSky.b], hemiGround: [cGnd.r, cGnd.g, cGnd.b], bounce: true, shadows: true };
     })();
     this.dayWorld = dayWorld;
-    const stuff = night
-      ? nightStaticMat({ shadows: true, field: true, highLights: shows.length > 0 })
-      : dayStaticMat({ bounce: true, shadows: true, field: true });
-    this.matMain = stuff;
-    this.matMainLow = night ? nightLowMat({ highLights: shows.length > 0 }) : dayLowMat({ hasDir: true, sky: this.bg });
+    this.matMain = this.twofold(sea => night
+      ? nightStaticMat({ shadows: true, field: true, highLights: shows.length > 0, sea })
+      : dayStaticMat({ bounce: true, shadows: true, field: true, sea }));
+    this.matMainLow = this.twofold(sea => night ? nightLowMat({ highLights: shows.length > 0, sea }) : dayLowMat({ hasDir: true, sky: this.bg, sea }));
     seen.drift.value = seen.glow.value = seen.detail.value = 0;
     seen.breeze.value = 1;
     seen.sunColour.value.set(p.sun);
     seen.sun.value.set(...w.sun); this.nearSun.position.copy(seen.sun.value);
     seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
-    seen.sunk.value = w.heavens ? 1 : 0; seen.shaft.value.setRGB(1, .76, .47);
+    seen.sunk.value = w.heavens || this.sea ? 1 : 0; seen.shaft.value.setRGB(1, .76, .47);
     skyBy(w.sun[1], { warm: seen.warm.value, dusk: seen.dusk.value, ridge: seen.ridge.value, shade: seen.shade.value, cream: seen.cream.value, weather: seen.weather.value, bank: seen.bank.value });
     sea.uniforms.seaHorizon.value.set(night ? '#192648' : p.fog);
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
@@ -314,12 +320,11 @@ export class Field {
     this.land = [...this.landSolid];
     if (b.ground && b.ground.mesh.idx.length) {
       const gt = this.groundUniforms = this.makeGround(b.ground);
-      const gMat = night
-        ? nightStaticMat({ shadows: true, field: true, ground: gt })
-        : dayStaticMat({ bounce: true, shadows: true, field: true, ground: gt });
-      this.matGround = gMat;
-      this.matGroundLow = night ? nightLowMat({ ground: gt }) : dayLowMat({ ground: gt, sky: this.bg });
-      for (const g of patches(b.ground.mesh, gStep, true)) {
+      const gMat = this.matGround = this.twofold(sea => night
+        ? nightStaticMat({ shadows: true, field: true, ground: gt, sea })
+        : dayStaticMat({ bounce: true, shadows: true, field: true, ground: gt, sea }));
+      this.matGroundLow = this.twofold(sea => night ? nightLowMat({ ground: gt, sea }) : dayLowMat({ ground: gt, sky: this.bg, sea }));
+      for (const g of patches(b.ground.mesh, gStep, true, undefined, this.sea?.level)) {
         const m = new Mesh(g, gMat);
         this.landGround.push(m);
         this.land.push(m);
@@ -352,14 +357,14 @@ export class Field {
     }
     const level = seaLevel(w);
     for (const { y, patches: waterP } of waterPatches(w)) {
-      const clear = isSea(level, { y }), reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection, clear);
+      const clear = isSea(level, { y }), reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection, clear ? 'clear' : undefined);
       if (clear) material.side = DoubleSide;
       const meshes = waterP.map(g => {
         const m = new Mesh(g, material);
         m.receiveShadow = true; m.renderOrder = clear ? -1 : 1;
         return m;
       });
-      const fast = clear ? water(this.time, this.ripples, this.bg, true, undefined, true) : undefined;
+      const fast = clear ? water(this.time, this.ripples, this.bg, true, undefined, 'clear') : undefined;
       if (fast) fast.side = DoubleSide;
       this.waterPlanes.push({ y, meshes, reflection, material, ...(fast ? { fast } : {}) });
       this.waterMeshes.push(...meshes); this.extras.push(...meshes);
@@ -409,9 +414,11 @@ export class Field {
     }
     // A sky that changes shares its colours with the air, so that both change at once.
     const own = night ? undefined : w.heavens, horizon = own ? seen.air.value : new Color(night ? '#192648' : p.fog);
-    this.distant.push(skyDome(night ? NIGHT.sky : own ? this.bg : p.sky, horizon, night, p.disc, own ? own.polar : this.polar, night || own?.moon));
+    const dome = (wet: boolean) => skyDome(night ? NIGHT.sky : own ? this.bg : p.sky, horizon, night, p.disc, own ? own.polar : this.polar, night || own?.moon, wet), sky = dome(false);
+    if (this.sea) { const wet = dome(true); wet.geometry.dispose(); this.pair(sky.material as Material, wet.material as Material); }
+    this.distant.push(sky);
     if (own?.moon) this.distant.push(this.stars());
-    if (w.backdrop.land?.far) this.distant[0].scale.setScalar(FAR_SKY);
+    if (w.backdrop.land?.far) sky.scale.setScalar(FAR_SKY);
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
@@ -427,15 +434,18 @@ export class Field {
     }
     this.heavens.push(...this.distant);
     this.extras.push(...this.distant);
-    if (w.lamps.length) this.extras.push(halos(w, night || !!own?.moon));
+    if (w.lamps.length) this.extras.push(halos(w, night || !!own?.moon, !!this.sea));
     for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night || !!own?.moon));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     if (level !== undefined) {
+      this.murk = new Boxes(180, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.42, depthWrite: false })));
+      this.scene.add(this.murk.mesh);
       this.bed = new Mesh(seabed(w, level), lit(new MeshLambertMaterial({ vertexColors: true })));
       this.bed.frustumCulled = false; this.bed.renderOrder = 1; this.scene.add(this.bed);
+      this.underwater = new Underwater(w); this.scene.add(...this.underwater.parts);
       this.ashore = [...this.vistaNear, ...this.vistaMid, ...this.vistaFar, ...this.vistaTrees, ...this.cloudMeshes, ...this.moving.flatMap(m => m.mesh && !m.cast ? [m.mesh] : []), ...(this.neighbours ? [this.neighbours.mesh] : [])];
     }
-    this.reflectionSkip = [...this.adopted.map(b => b.mesh), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
+    this.reflectionSkip = [...this.adopted.map(b => b.mesh), ...(this.murk ? [this.murk.mesh] : []), ...(this.underwater?.parts ?? []), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
     if (w.undergrowth && b.ground) { this.undergrowth = new Undergrowth(w, b.ground); this.scene.add(this.undergrowth.group); this.reflectionSkip.push(this.undergrowth.group); }
     for (const p of this.waterPlanes) p.reflection.skip = this.reflectionSkip;
@@ -493,7 +503,12 @@ export class Field {
     // Night scopes and thermal binoculars bypass the composite. Queue their
     // canvas variant first so the ordinary view is ready for the opening frame.
     if (this.night && this.contactShading) tasks.push(this.gl.compileAsync(this.scene, this.cam));
-    this.compileField(() => { tasks.push(this.gl.compileAsync(this.scene, this.cam)); });
+    this.compileField(() => {
+      this.dress(false);
+      tasks.push(this.gl.compileAsync(this.scene, this.cam));
+      // And as it will be drawn under water, so that nobody's first dive stutters.
+      if (this.sea) { this.dress(true); tasks.push(this.gl.compileAsync(this.scene, this.cam)); this.dress(false); }
+    });
     if (this.contactShading) tasks.push(this.contactShading.compileAsync(this.gl));
     if (this.lighting === 'Ultra' && !saving()) tasks.push(this.loadUltra().then(() => this.ultra?.warm(this.scene, this.cam)));
     await Promise.all(tasks);
@@ -550,10 +565,10 @@ export class Field {
   private *vistaSteps(v: Shot['vista'], shadowR: number, night: boolean, dayWorld?: DayBake) {
     const dayNear = dayWorld ? { ...dayWorld, bounce: false, shadows: true } : undefined;
     const dayFar = dayWorld ? { ...dayWorld, bounce: false, shadows: false } : undefined;
-    const nearMat: Material = night ? nightStaticMat({ shadows: true }) : dayStaticMat({ bounce: false, shadows: true });
-    const farMat: Material = night ? nightStaticMat({ shadows: false }) : dayStaticMat({ bounce: false, shadows: false });
-    const nearLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: true, sky: this.bg });
-    const farLow: Material | null = night ? nightLowMat({}) : dayLowMat({ hasDir: false, sky: this.bg });
+    const nearMat: Material = this.twofold(sea => night ? nightStaticMat({ shadows: true, sea }) : dayStaticMat({ bounce: false, shadows: true, sea }));
+    const farMat: Material = this.twofold(sea => night ? nightStaticMat({ shadows: false, sea }) : dayStaticMat({ bounce: false, shadows: false, sea }));
+    const nearLow: Material | null = this.twofold(sea => night ? nightLowMat({ sea }) : dayLowMat({ hasDir: true, sky: this.bg, sea }));
+    const farLow: Material | null = this.twofold(sea => night ? nightLowMat({ sea }) : dayLowMat({ hasDir: false, sky: this.bg, sea }));
     let usedNear = false, usedFar = false;
     const midEnd = v.mid ?? v.parts.length;
     for (let i = 0; i < v.parts.length; i++) {
@@ -587,8 +602,13 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, v.far ? farSea(this.time, this.ripples, this.bg) : this.waterFast); m.renderOrder = 1; m.userData.openSea = true;
+      const m: Mesh = new Mesh(g, this.waterFast); m.renderOrder = 1; m.userData.openSea = true;
       this.extras.push(m);
+      // Unless there is a sea on both sides of the fence, which is all one, or islands far out in it.
+      if (v.far || this.sea) {
+        const make = (fast: boolean) => farSea(this.time, this.ripples, this.bg, fast), fast = make(true);
+        this.farSea = { mesh: m, fast, material: this.sea ? make(false) : fast }; m.material = this.farSea.material;
+      }
     }
     if (v.far) this.extras.push(...farMeshes(v.far, this.bg));
   }
@@ -750,6 +770,7 @@ void main() {
     const mats = new Set<Material>();
     for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); if (plane.fast) mats.add(plane.fast); }
     this.waterPlanes = [];
+    if (this.farSea) { mats.add(this.farSea.material); mats.add(this.farSea.fast); } this.farSea = undefined;
     this.reflectionSkip = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
@@ -758,12 +779,16 @@ void main() {
     for (const mat of [this.matMain, this.matMainLow, this.matGround, this.matGroundLow, this.matVistaNear, this.matVistaNearLow, this.matVistaFar, this.matVistaFarLow]) {
       if (mat) mats.add(mat);
     }
+    for (const [dry, wet] of this.wetOf) { mats.add(dry); mats.add(wet); }
+    this.wetOf.clear(); this.dryOf.clear(); this.wading = undefined;
     for (const mat of mats) mat.dispose();
     this.daylight?.dispose(); this.daylight = undefined; this.groundUniforms = undefined;
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
     this.neighbours?.dispose(); this.neighbours = undefined;
+    if (this.murk) { this.scene.remove(this.murk.mesh); this.murk.dispose(); this.murk = undefined; }
     if (this.bed) { this.scene.remove(this.bed); this.bed.geometry.dispose(); (this.bed.material as Material).dispose(); this.bed = undefined; }
+    if (this.underwater) { this.scene.remove(...this.underwater.parts); this.underwater.dispose(); this.underwater = undefined; }
     this.ashore = [];
     if (this.undergrowth) { this.scene.remove(this.undergrowth.group); this.undergrowth.dispose(); this.undergrowth = undefined; }
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
@@ -848,6 +873,7 @@ void main() {
     }
     const traced = wanted && !!this.daylight;
     if (this.appliedLevel === level && this.traced === traced) return;
+    this.wading = undefined;
     const low = level === 'Low' || saver;
     if (low || this.traced && !traced) {
       this.contactShading?.dispose(); this.contactShading = undefined;
@@ -855,7 +881,7 @@ void main() {
     }
     this.traced = traced;
     // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
-    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.world?.heavens);
+    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.world?.heavens, !!this.sea);
     this.appliedLevel = level;
     const skyNoise = this.polar || !this.night && !low;
     seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
@@ -880,6 +906,7 @@ void main() {
     for (const { material, meshes, fast } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? fast ?? this.waterFast : material; m.receiveShadow = !low;
     }
+    if (this.farSea) this.farSea.mesh.material = low ? this.farSea.fast : this.farSea.material;
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
     if (!low && !this.night) {
@@ -995,7 +1022,7 @@ void main() {
     const ultra = this.ultra;
     // Ultra has no water to look at from underneath, so WebGL draws that.
     if (ultra && this.lighting === 'Ultra' && !saver && this.vision === EYES && !ultra.failed && !(this.sea && sea.mode.value !== ABOVE)) {
-      this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
+      this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end(); this.murk?.end();
       for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
       this.paint.mesh.visible = !focus;
       if (!focus) this.paint.flush();
@@ -1017,7 +1044,7 @@ void main() {
     this.gl.info.reset();
     const composite = this.vision === EYES && this.contactShading;
     if (!composite) this.gl.clear(true, true, false);
-    this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
+    this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end(); this.murk?.end();
     for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
     this.paint.mesh.visible = !focus;
     if (!focus) this.paint.flush();
@@ -1049,6 +1076,21 @@ void main() {
     this.gl.render(this.near, this.nearCam);
     ctx.depthRange(0.0, 1.0);
   }
+  /** A material for dry land, whose twin knows of the sea if there is one. */
+  private twofold<T extends Material>(make: (sea: boolean) => T): T {
+    const dry = make(false);
+    if (this.sea) this.pair(dry, make(true));
+    return dry;
+  }
+  private pair(dry: Material, wet: Material) { this.wetOf.set(dry, wet); this.dryOf.set(wet, dry); }
+  /** Puts every part of the field in the one of the two it needs. Only when that changes. */
+  private dress(wading: boolean) {
+    if (!this.sea || this.wading === wading) return;
+    this.wading = wading;
+    const wear = (m: Mesh | Points, wet: boolean) => { const now = m.material as Material, dry = this.dryOf.get(now) ?? now; m.material = wet ? this.wetOf.get(dry) ?? dry : dry; };
+    for (const list of [this.land, this.detailNear, this.detailMid]) for (const m of list) wear(m, wading || m.geometry.boundingBox!.min.y < this.sea.level - 0.02);
+    for (const list of [this.vistaNear, this.vistaMid, this.vistaFar, this.vistaTrees, this.distant]) for (const m of list) wear(m, wading);
+  }
   /** Tells materials whether there is a sea to know about, before any of them is made or compiled. */
   private flood(w: World) {
     const level = seaLevel(w), on = level !== undefined;
@@ -1057,7 +1099,9 @@ void main() {
       for (const m of [this.waterFast, this.paint.mesh.material, this.things.mesh.material, this.hands.mesh.material, this.wildlife.mesh.material, this.smoke.mesh.material, this.streaks.mesh.material, this.shades.mesh.material, this.wall.material]) (m as Material).needsUpdate = true;
     }
     this.waterFast.side = on ? DoubleSide : FrontSide;
-    if (level !== undefined) this.sea = new Sea(w, level);
+    this.sea = level === undefined ? undefined : new Sea(w, level);
+    const { wall } = this;
+    if (on || wall.material.vertexColors) { wall.geometry.dispose(); wall.geometry = on ? curtain(level, -40, w.ceiling + 40) : new CylinderGeometry(1, 1, 1, 160, 1, true); wall.material.vertexColors = on; wall.material.needsUpdate = true; }
   }
   private readonly white = new Color(); private readonly open = new Color();
   private readonly air = { colour: new Color(), near: 0, far: 0, seen: [] as boolean[], away: false };
@@ -1067,15 +1111,22 @@ void main() {
     if (!s || !w) return;
     s.look(this.cam, this.time.value); s.lens(this.cam, this.gl.domElement.width || width, this.gl.domElement.height || height);
     // What a level white sheet out in the open sends back, of the sky and of the sun.
-    const { sun, sky, air } = this, u = sea.uniforms, { x: cover, y: beam, z: fill } = seen.weather.value;
+    const { sun, sky, air } = this, u = sea.uniforms, { x: cover, y: beam, z: fill } = seen.weather.value, moon = !!w.heavens?.moon;
     this.white.copy(sun.color).multiplyScalar(beam * sun.intensity * w.sun[1] / Math.PI).add(this.open.copy(sky.color).multiplyScalar(fill * sky.intensity / Math.PI));
     // The sun glares down there, the moon only gleams, and neither comes through thick cloud.
-    s.colour(seen.deep.value, seen.shallow.value, this.white, this.night ? 0 : Math.min(1, beam) * (w.heavens?.moon ? 0.15 : 1) * Math.max(0, 1 - 4 * Math.max(0, cover)));
+    s.colour(seen.deep.value, seen.shallow.value, this.white, this.night ? 0 : Math.min(1, beam) * (moon ? 0.15 : 1) * Math.max(0, 1 - 4 * Math.max(0, cover)), this.night || moon);
+    // While a game moves the sea it may be over anything, and leaves all it has been over wet.
+    const wading = sea.mode.value !== ABOVE || !!this.flow, at = this.cam.position;
+    this.dress(wading);
+    // Looking out so low across the water that it is all sky, nobody sees past the fence to the bed there.
+    if (this.bed) this.bed.visible = wading || Math.min(w.w / 2 - Math.abs(at.x), w.d / 2 - Math.abs(at.z)) < 30 + 6 * Math.max(0, at.y - s.level);
+    const level = this.quality.level;
+    this.underwater?.show((this.gl.domElement.height || height) / 2 * this.cam.projectionMatrix.elements[5], saving() || level === 'Low' ? 0.3 : level === 'Medium' ? 0.6 : 1);
     if (sea.mode.value !== BELOW) { u.seaOpen.value = 1; return; }
     const { x, y, z } = this.cam.position, glow = u.seaGlow.value, down = Math.max(0, s.level - y), fog = this.scene.fog as Fog;
     this.light(x, y, z, this.tmp);
-    // Darker in a cave or a wreck, where little of the glow gets in.
-    u.seaOpen.value += (0.3 + 0.7 * Math.min(1, this.tmp[3] * 1.4) - u.seaOpen.value) * Math.min(1, dt * 3);
+    // Darker in a cave or a wreck, where little of the glow gets in. Whoever looks out of a dry room sees water that is out in the open.
+    u.seaOpen.value += ((s.dry ? 1 : 0.3 + 0.7 * Math.min(1, this.tmp[3] * 1.4)) - u.seaOpen.value) * Math.min(1, dt * 3);
     air.away = true; air.seen.length = 0;
     for (const m of this.ashore) { air.seen.push(m.visible); m.visible = false; }
     // An idea of the water, for materials that know nothing of it.
@@ -1108,9 +1159,9 @@ void main() {
     m.visible = !!q && !!w && q.r > 0.05;
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
-    (m.material as MeshBasicMaterial).opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
-    if (w.heavens) { m.position.set(q.x, Math.min(this.cam.position.y, w.ceiling), q.z); m.scale.set(q.r, 1, q.r); return; }
-    const lo = this.sea ? -40 : -12, hi = w.ceiling + 40;
+    m.material.opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
+    if (this.sea) { m.material.opacity *= FOOT; m.position.set(q.x, 0, q.z); m.scale.set(q.r, 1, q.r); return; }
+    const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */

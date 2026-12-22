@@ -460,8 +460,8 @@ export function shape(b: Baked, day?: DayBake) {
   return g;
 }
 
-/** Splits a baked mesh into compact, frustum-cullable squares `step` metres wide. */
-export function patches(b: Baked, step: number, posOnly = false, day?: DayBake) {
+/** Splits a baked mesh into compact, frustum-cullable squares `step` metres wide. Where there is a sea, whatever is wholly above its `level` is kept apart from what reaches into it. */
+export function patches(b: Baked, step: number, posOnly = false, day?: DayBake, level?: number) {
   const { pos, idx } = b;
   const total = idx.length;
   if (!total) return [];
@@ -471,14 +471,15 @@ export function patches(b: Baked, step: number, posOnly = false, day?: DayBake) 
   if ((nVerts & 3) === 0 && total * 2 === nVerts * 3) {
     const numQ = nVerts >> 2;
     const qPatch = new Int32Array(numQ);
-    const gridMap = new Int32Array(32 * 32).fill(-1);
+    const gridMap = new Int32Array(32 * 32 * 2).fill(-1);
     const counts: number[] = [];
     let fallback = false;
     for (let q = 0; q < numQ; q++) {
       const v = q * 12;
       const gx = Math.floor(pos[v] * invStep) + 16, gz = Math.floor(pos[v + 2] * invStep) + 16;
       if ((gx | gz) < 0 || gx >= 32 || gz >= 32) { fallback = true; break; }
-      const cell = (gz << 5) | gx;
+      const wet = level !== undefined && Math.min(pos[v + 1], pos[v + 4], pos[v + 7], pos[v + 10]) < level - 0.02;
+      const cell = (wet ? 1024 : 0) | (gz << 5) | gx;
       let pid = gridMap[cell];
       if (pid < 0) { pid = counts.length; gridMap[cell] = pid; counts.push(0); }
       qPatch[q] = pid;

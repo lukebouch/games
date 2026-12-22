@@ -169,8 +169,8 @@ export function intoSky(m: Material, sky: Color) {
   return m;
 }
 /** The open sea as it is everywhere else (shading.ts `water`), out to islands kilometres off. */
-export function farSea(time: { value: number }, ripples: Ripples, sky: Color): Material {
-  const m = intoSky(water(time, ripples, sky, true), sky);
+export function farSea(time: { value: number }, ripples: Ripples, sky: Color, fast = true): Material {
+  const m = intoSky(water(time, ripples, sky, fast, undefined, 'far'), sky);
   if (sea.on) m.side = DoubleSide;
   return m;
 }

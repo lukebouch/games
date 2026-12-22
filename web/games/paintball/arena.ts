@@ -585,10 +585,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet || !live) return;
-    // Paint that got down to the bed of deep water only thuds there.
-    if (surface !== undefined) { if (surface - at[1] < 1.6) spray.splash(at[0], surface, at[2], 0.38); else sound(S.splat, ...at, 0.35); }
-    // One of many at once is only its share of the noise.
-    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(armOf(gun)?.land ?? S.splat, ...at, 0.8 * share); spray.burst(at, n, c, 12 * share); }
+    if (surface !== undefined && !spray.deep(at[1], surface)) spray.splash(at[0], surface, at[2], 0.38);
+    // Paint that got down to something in deep water only thuds there, and hangs as a cloud. One of many at once is only its share of the noise.
+    else { const share = gun !== undefined && G.specOf(gun).fan ? 0.3 : 1; sound(surface === undefined ? armOf(gun)?.land ?? S.splat : S.splat, ...at, (surface === undefined ? 0.8 : 0.35) * share); spray.burst(at, n, c, 12 * share); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
     switch (e.e) {

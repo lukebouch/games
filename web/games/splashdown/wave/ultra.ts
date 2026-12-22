@@ -58,7 +58,7 @@ export function moved(u: Uniforms, time: { value: number }, open: boolean, place
     vFoam.assign(vec4(rise.z.div(much).mul(all), max(0, deep), q, hard.mul(all)));
     vRun.assign(vec4(run.xy.div(much).mul(all), s, dot(p, side)));
     const over = clamp(deep.div(0.7), 0, 1);
-    vShallows.assign(over.oneMinus());
+    vShallows.assign(deep.max(0).div(0.7).oneMinus());
     rough.assign(over.mul(smoothstep(1, 4, spot.z).oneMinus()).mul(hard.mul(-0.7).add(1)));
     if (!open) {
       const bit = select(positionGeometry.x.lessThanEqual(0), float(1), select(positionGeometry.x.greaterThanEqual(EDGE), float(2), select(positionGeometry.z.lessThanEqual(0), float(4), float(8))));
@@ -95,8 +95,11 @@ export function moved(u: Uniforms, time: { value: number }, open: boolean, place
       const froth = mix(vec3(0.42, 0.62, 0.7), vec3(0.8, 0.88, 0.9), bands(f.y.mul(0.55).add(0.2).add(smoothstep(least, least.add(0.35), f.x).mul(0.55)), 4)).mul(mix(vec3(1), vec3(0.8, 0.97, 1), breaking.mul(steep)));
       diffuse.assign(mix(diffuse, froth, bands(clamp(cover, 0, 1), 4)));
       foam.assign(cover.mul(0.4));
-      // The mirror is of the sea at rest, and shows the wrong things on water that stands well above it, or that breaks.
-      return max(smoothstep(0.4, 1.8, world.y.sub(sea)), max(cover, breaking)).oneMinus().toVar();
+      return {
+        // The mirror is of the sea at rest, and shows the wrong things on water that stands well above it, or that breaks.
+        mirrors: max(smoothstep(0.4, 1.8, world.y.sub(sea)), max(cover, breaking)).oneMinus().toVar(),
+        hides: max(max(bands(clamp(cover, 0, 1), 4), face), max(mud.mul(0.6), breaking.mul(0.75))).toVar(),
+      };
     },
   };
 }

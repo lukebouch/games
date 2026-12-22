@@ -19,6 +19,7 @@ import { UP, balloonsOf, type One } from './balloons.ts';
 import { CEILING, fly, resting, type Balloon } from './fly.ts';
 import { courseTo, steer } from './helm.ts';
 import { berths, survey } from './place.ts';
+import { TOUCHES, newFoot, twisterOf } from '../tempest/wind.ts';
 import { BASKET, MIDDLE, SEATS } from './shape.ts';
 import { besideOf, type Aboard } from './step.ts';
 import { EACH, WHO, met, type Fat, type Stands } from './told.ts';
@@ -37,7 +38,7 @@ class Watched extends Splashdown {
   checked = 0;
   protected override move(p: Player, k: K.Control) {
     const b = p.alive && (p.body as Jumper).rail?.on === 'balloon' ? JSON.parse(JSON.stringify(p.body)) as Jumper : null, m = structuredClone(p.weapon), ball = super.move(p, k), now = p.body as Jumper;
-    if (b && now.rail?.on === 'balloon') { step(this.world, b, m, k, false); assert.deepEqual({ ...b, pack: 0 }, { ...JSON.parse(JSON.stringify(now)), pack: 0 }); this.checked++; }
+    if (b && now.rail?.on === 'balloon') { step(this.world, b, m, k, false); assert.deepEqual({ ...JSON.parse(JSON.stringify(b)), pack: 0 }, { ...JSON.parse(JSON.stringify(now)), pack: 0 }); this.checked++; }
     return ball;
   }
 }
@@ -118,6 +119,29 @@ test('the more holes the sooner it is down, never fast, and one without gas come
   const whole = lands(0), some = lands(8), many = lands(20);
   assert.ok(whole > 130 && some < whole * 0.75 && many < 45 && many > 10, `${whole}, ${some}, ${many}`);
   assert.ok(lands(0, 0) < 60);
+});
+test('a twister takes one round with it, well out from the middle, and throws it off', () => {
+  const w = island(), calm = blown(dealWinds(dice(5)), 1), f = newFoot();
+  let thrown = 0;
+  for (let id = 1; id < 9; id++) {
+    const t = twisterOf(w, id * 101), from = (TOUCHES + 8) / TICK;
+    t.at(from, f);
+    // One is still tied down.
+    let q: Balloon = { ...resting(0, f.x + 34, Math.max(0, groundAt(w, f.x + 34, f.z)) + (id % 4 ? 30 : 0), f.z, calm), ...(id % 4 && { tied: false, down: false, heat: 0.56 }) }, fast = 0, near = Infinity;
+    for (let i = from; i < from + 30 / TICK; i++) {
+      const was = q.reel, gale = { id: id * 101, t: i }, told = i % 97 ? '' : JSON.stringify(q);
+      q = fly(w, q, false, false, { gale }); if (told) assert.deepEqual(JSON.parse(JSON.stringify(fly(w, JSON.parse(told) as Balloon, false, false, { gale }))), JSON.parse(JSON.stringify(q)));
+      t.at(i, f); near = Math.min(near, Math.hypot(q.x - f.x, q.z - f.z)); fast = Math.max(fast, Math.hypot(q.vx, q.vz)); if (was >= 0 && q.reel < 0) thrown++;
+    }
+    assert.ok(fast > 9 && fast < 32, `${id} goes ${fast}`); assert.ok(near > 8, `${id} gets within ${near} of it`); assert.ok(!q.tied);
+  }
+  assert.ok(thrown > 1, `${thrown} are thrown off`);
+});
+test('snow that comes down round one lifts it, and never sets over it', () => {
+  const w = { ...cleared, high: cleared.terrain.h.map(h => h + 2) as Float64Array }, calm = blown(dealWinds(dice(5)), 1);
+  let q = resting(0, FARM[0], 4, FARM[1], calm);
+  for (let i = 0; i < 60; i++) q = fly(w, q, false, false);
+  assert.equal(q.y, 6);
 });
 test('there is always somewhere to tie them down, in the open and not near each other', () => {
   const w = island(), all = survey(w);
@@ -207,6 +231,18 @@ test('paint on the cloth makes a hole where it lands, and enough of them bring i
   balloonsOf.get((m as unknown as { land: World }).land)!.tear(0, 24);
   let v = 0; for (let i = 0; i < 90 && !c.at.down; i++) { go(1, { 1: { b: K.JUMP } }); v = Math.min(v, c.at.vy); }
   assert.ok(c.at.down && v > -4.2, `down at ${v}`); assert.ok(m.find(1)!.alive); assert.ok(on());
+});
+test('a twister leaves holes in one, and everyone who was in it alive', () => {
+  const { m, c, go, board, on, body } = setup(), f = newFoot(), t = (TOUCHES + 8) / TICK;
+  let holes = 0;
+  for (let id = 3; id < 7; id++) {
+    twisterOf(cleared, id).at(t, f); board();
+    const r = on()!, q = c.at = { ...r.q, x: f.x + 32, y: Math.max(0, groundAt(cleared, f.x + 32, f.z)) + 34, z: f.z, tied: false, down: false, heat: 0.56, holes: 0, reel: 0 };
+    body().rail = { ...r, q }; body().gale = { id, t };
+    go(26); assert.ok(m.find(1)!.alive); assert.ok(P.fits(cleared, body().x, body().y, body().z)); holes += c.at.holes;
+    delete body().gale; delete body().whirl; delete body().air; delete body().rail; go(0.1); Object.assign(c, { at: resting(0, FARM[0], 4, FARM[1], c.at.winds), torn: [], flat: 0, spent: 0 });
+  }
+  assert.ok(holes > 0);
 });
 test('with no gas left it comes down, and the air goes out of it', () => {
   const { c, go, board, told, on, tap } = setup();

@@ -14,6 +14,7 @@ import { basket, burner, guest, streamer, tethers, toy } from './basket.ts';
 import { FAR, bags, cloth, type Bag } from './cloth.ts';
 import { DESIGNS, GUESTS, fatOf } from './designs.ts';
 import { CLOTHS } from './looks.ts';
+import { newFoot, newWind, twisterOf, windAt } from '../tempest/wind.ts';
 import { BASKET, MIDDLE, NEAR, SEATS } from './shape.ts';
 import { PIECE, aloft, bump, burner as roar, creak, leak, letGo, sigh, tear, vent, whoomp } from './sounds.ts';
 import { besideOf, free, levelWith } from './step.ts';
@@ -30,8 +31,8 @@ const TAUGHT = 9;
 const LETS = 11, RISES = 2.4, POPS = 96;
 /** How long the line under it is, with a ribbon every so often, in metres, which shows how it blows lower down. */
 const LINE = 15, RIBBON = 3;
-/** How much of the little flame that is always lit shows in the cloth, by the hour. */
-const GLOWS: Partial<Record<Hour, number>> = { night: 0.42, dusk: 0.3, dawn: 0.08, golden: 0.06 };
+/** How much of the little flame that is always lit shows in the cloth, by the hour, and how much of the burner's. */
+const GLOWS: Record<Hour, readonly [number, number]> = { night: [0.42, 1], dusk: [0.3, 0.9], dawn: [0.08, 0.5], golden: [0.06, 0.45], day: [0, 0.32] };
 /** Shadow: how many spots of it there are each way, and how far apart. */
 const SPOTS = 3, SPREAD = 1.7;
 type Aboard = { id: number; r: number; d: number; at: Spot & { vx: number; vz: number } };
@@ -46,7 +47,7 @@ type Toy = Spot & { c: string; born: number };
 
 export const showBalloons: Show = stage => {
   const { field, me, myId, world, tell, sound, colour, say, signal } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], toys: Toy[] = [], ways: (readonly [Stands, Fat | null])[] = [];
-  const solid = new Boxes(1500, lit(new MeshLambertMaterial())), dark = new Boxes(90, shadow()), mat = cloth(), wind = { x: 0, z: 0 };
+  const solid = new Boxes(1500, lit(new MeshLambertMaterial())), dark = new Boxes(90, shadow()), mat = cloth(), wind = { x: 0, z: 0 }, foot = newFoot(), gust = newWind();
   solid.mesh.receiveShadow = true;
   let v: View | null = null, time = 0, added = false, was = -1, since = -9, hush = 0, warned = 0;
   function shadow() { const m = contact() as MeshBasicMaterial; m.opacity = 0.2; return m; }
@@ -114,14 +115,14 @@ export const showBalloons: Show = stage => {
   }
 
   /** Its cloth, over its basket: it leans with that, breathes with the flame, and once there is nothing in it lies down the way the wind goes. */
-  function hoist(s: Ship, idle: number) {
+  function hoist(s: Ship, [idle, lit]: readonly [number, number]) {
     const w = world(), d = how(s), near = d < FAR ? 0 : 1, bag = s.bag[near], out = d > 900 || !w;
     s.bag[1 - near].mesh.visible = false; bag.mesh.visible = !out;
     if (out) return;
     const torn = v!.torn[s.n] ?? [];
     if (s.torn !== torn) { s.torn = torn; for (const b of s.bag) b.paint(torn, colour); }
     // By day the flame hardly shows through it, and by night the whole of it is a lantern.
-    const flick = still() ? 0.95 : 0.88 + 0.12 * Math.sin(time * 27 + s.n) * Math.sin(time * 11.3), to = s.flat ? 0 : s.on & BURN ? 1 * flick : s.gas > 0 ? idle : 0;
+    const flick = still() ? 0.95 : 0.88 + 0.12 * Math.sin(time * 27 + s.n) * Math.sin(time * 11.3), to = s.flat ? 0 : s.on & BURN ? lit * flick : s.gas > 0 ? idle : 0;
     s.glow += (to - s.glow) * (s.on & BURN ? 0.4 : 0.1);
     bag.shine(s.light, Math.round(s.glow * 40) / 40);
     const e = bag.mesh.matrix.elements, c = Math.cos(s.yaw), n = Math.sin(s.yaw), slack = s.flat ? 1 : clamp(0.93 + s.heat * 0.12, 0.93, 1), u = 1 / Math.sqrt(1 + s.ax * s.ax + s.az * s.az);
@@ -158,8 +159,8 @@ export const showBalloons: Show = stage => {
   }
   /** Flags, a line under it with ribbons on, and the little balloons: all that shows how it blows, here and at other heights. */
   function breezes(s: Ship, far: 0 | 1 | 2) {
-    const r = solid.rig, w = v!.winds, t = still() ? 0 : time, c = CLOTHS[DESIGNS[s.design]];
-    const feels = (y: number) => { blowAt(w, y, wind); wind.x -= s.vx; wind.z -= s.vz; };
+    const r = solid.rig, w = v!.winds, t = still() ? 0 : time, c = CLOTHS[DESIGNS[s.design]], gale = me()?.gale, twist = gale && twisterOf(world()!, gale.id).at(gale.t, foot);
+    const feels = (y: number) => { blowAt(w, y, wind); if (twist) { windAt(twist, s.x, y, s.z, gust); wind.x += gust.x; wind.z += gust.z; } wind.x -= s.vx; wind.z -= s.vz; };
     feels(s.y + 3);
     for (const x of [-1, 1]) for (const z of [-1, 1]) { r.reset().move(s.x, s.y, s.z); r.move(x * 1.12 * Math.cos(s.yaw) + z * 1.12 * Math.sin(s.yaw), 2.6 - s.ax * x - s.az * z, z * 1.12 * Math.cos(s.yaw) - x * 1.12 * Math.sin(s.yaw)); streamer(r, wind.x, wind.z, 0.85, 0.13, x * z > 0 ? c[0] : c[1], t + x + z * 2, far ? 2 : 4); }
     const under = s.y - Math.max(-0.6, groundAt(world()!, s.x, s.z)) - 1, long = Math.min(LINE, under);
@@ -222,10 +223,10 @@ export const showBalloons: Show = stage => {
       solid.begin(); dark.begin();
       const w = world(), t = still() ? 0 : time, now = today(v);
       if (w && v) {
-        const night = now?.hour === 'night', idle = GLOWS[now?.hour ?? 'day'] ?? 0, sunny = !night && (now?.rain ?? 0) < 0.2 && (now?.snow ?? 0) < 0.2;
+        const night = now?.hour === 'night', glows = GLOWS[now?.hour ?? 'day'], sunny = !night && (now?.rain ?? 0) < 0.2 && (now?.snow ?? 0) < 0.2;
         for (const s of ships) {
           const d = how(s), far = d < FULL ? 0 : d < PART ? 1 : 2, c = CLOTHS[DESIGNS[s.design]], own = was === s.n;
-          hoist(s, idle); if (sunny && !s.flat) shades(s);
+          hoist(s, glows); if (sunny && !s.flat) shades(s);
           if (d > SEEN || !field.inView(s.x, s.y + (far < 2 ? 0 : 2), s.z, far < 2 ? 18 : 6)) continue;
           solid.light = s.light;
           const at = () => solid.rig.reset().move(s.x, s.y, s.z).rz(-Math.atan(s.ax)).rx(Math.atan(s.az)).ry(s.yaw);

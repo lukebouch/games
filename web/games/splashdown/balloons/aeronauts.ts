@@ -5,6 +5,7 @@ import type { Bait, Player } from '../../paintball/match.ts';
 import { nodeAt } from '../../paintball/nav.ts';
 import { jumper, type Host, type Spot } from '../parts.ts';
 import { ASHORE } from '../places.ts';
+import { nowOf } from '../tempest/sway.ts';
 import type { One } from './balloons.ts';
 import { courseTo, dry, steer, type Course } from './helm.ts';
 import { MIDDLE, SEATS } from './shape.ts';
@@ -53,7 +54,8 @@ export function aeronauts(host: Host, all: () => readonly One[], does: { board(p
     const g = host.guide, { x, y, z } = c.at;
     return !g || !dry(w, x, z) || nodeAt(g.nav, x, y, z, 5, g.good) >= 0;
   }
-  const open = (c: One) => !c.flat && c.at.holes < 6 && c.at.gas > 0.35 && c.at.down;
+  /** Nobody in their right mind goes up in one with a twister about. */
+  const blows = () => !!nowOf(w)?.gale, open = (c: One) => !blows() && !c.flat && c.at.holes < 6 && c.at.gas > 0.35 && c.at.down;
   /** Someone of theirs who has stood waiting in one, a person if there is one. */
   function hailed(p: Player): One | null {
     if (!host.teams) return null;
@@ -108,7 +110,7 @@ export function aeronauts(host: Host, all: () => readonly One[], does: { board(p
         r.does = 0;
         // The ring has got to where it was going, or it has taken long enough: down it goes, wherever that is.
         if (host.ticks % 120 === 0 && !f.course.lands && host.played && !host.inside(f.course.x, f.course.z, 25)) f.course = bound(c, null);
-        if (host.ticks > f.till && !f.course.lands) { f.course.lands = true; f.course.next = Infinity; }
+        if ((host.ticks > f.till || blows()) && !f.course.lands) { f.course.lands = true; f.course.next = Infinity; }
         // Caught outside the ring, they jump for it once that is quicker.
         const late = host.played > 0 && !host.inside(q.x, q.z, 0) && host.ticks % 30 === 0 && does.height(q) < 25;
         if (!q.down) f.flew = true;

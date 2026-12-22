@@ -25,7 +25,7 @@ export function stand(b: Jumper, { r, d, q }: Pick<Aboard, 'r' | 'd' | 'q'>) {
   b.x = q.x + x; b.y = q.y + BASKET.floor - q.ax * x - q.az * z; b.z = q.z + z;
 }
 /** Whether they are where they could climb into one at all. */
-export const free = (b: Jumper) => !b.rail && !b.mount && !b.aboard && !b.air && !b.drive && !b.seat && !b.ride && !b.tumble;
+export const free = (b: Jumper) => !b.rail && !b.mount && !b.aboard && !b.air && !b.drive && !b.seat && !b.ride && !b.tumble && !b.snow && !(b.whirl && b.whirl.t >= 0);
 /** How far a point is from the side of its basket, on the level: 0 inside it. */
 export function besideOf(q: { x: number; z: number; c: number; s: number }, x: number, z: number): number {
   const dx = x - q.x, dz = z - q.z, r = Math.max(0, Math.abs(dx * q.c - dz * q.s) - BASKET.half), d = Math.max(0, Math.abs(dx * q.s + dz * q.c) - BASKET.half);
@@ -56,7 +56,7 @@ export const ballooned: Way = (w, b, m, k) => {
   // What they would do on foot is down already when they are out of it again.
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   if (k.b & K.GADGET) b.gripped = true; else delete b.gripped;
-  const { pilot, does, q: was } = at, on = !pilot ? was.on : does ?? ((k.b & K.JUMP ? BURNS : 0) | (k.b & K.CROUCH ? VENTS : 0)), q = fly(w, was, !!(on & BURNS), !!(on & VENTS), b.tide);
+  const { pilot, does, q: was } = at, on = !pilot ? was.on : does ?? ((k.b & K.JUMP ? BURNS : 0) | (k.b & K.CROUCH ? VENTS : 0)), q = fly(w, was, !!(on & BURNS), !!(on & VENTS), b);
   // The crouch key is the vent for whoever has the burner, so only the others can duck.
   b.crouch = !pilot && !!(k.b & K.CROUCH);
   let { side, fwd } = k;

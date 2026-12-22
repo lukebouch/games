@@ -14,6 +14,7 @@ import { ASHORE } from '../places.ts';
 import { gushAt, ridesOf } from '../rides/lines.ts';
 import { boltAt } from '../skies/lightning.ts';
 import { dayAt, type Told as Sky } from '../skies/today.ts';
+import { nowOf } from '../tempest/sway.ts';
 import { DESIGNS, GUESTS, fatOf } from './designs.ts';
 import { BURNS, VENTS, fly, resting, type Balloon } from './fly.ts';
 import { courseTo, hold, steer, type Course } from './helm.ts';
@@ -28,8 +29,8 @@ import { GUSTY, blown, blowAt, dealWinds, type Winds } from './wind.ts';
 const MANY = [0.3, 0.45, 0.25], ADRIFT = 0.45, GUEST = 0.6, LURKS = 0.12;
 /** How high one that drifts goes, for how many seconds, and how much gas is left in it, at the least and the most. It uses none till somebody is in it. */
 const HEIGHT = [32, 62] as const, STAYS = [80, 190] as const, LEFT = [0.4, 0.6] as const;
-/** The most holes that count, how many a blast makes, and how near a bolt has to come down to one, in metres. */
-const HOLES = 30, BLAST = 5, BOLT = 7;
+/** The most holes that count, how many a blast makes and how many a twister, and how near a bolt has to come down to one, in metres. */
+const HOLES = 30, BLAST = 5, RIPS = 6, BOLT = 7;
 /** Seconds one stands there with no gas, or too many holes, before the air goes out of it, and that this takes. */
 const SPENT = 4, FALLS = 7;
 /** How high up a balloon is that somebody jumps out of rather than steps out of, in metres. */
@@ -43,6 +44,7 @@ export const UP = 40;
 export type One = {
   at: Balloon; readonly design: number; guest: number; /** Who is in it, whoever has the burner first. */ in: number[]; torn: number[];
   /** How far it has gone flat, and for how many ticks it has had nothing left to fly with. */ flat: number; spent: number; /** Ticks it has stood there with somebody in it. */ waits: number;
+  /** What its `reel` was the tick before. */ reeled: number;
   /** Where it was the last few ticks, oldest first. */ trail: Stands[]; now: Stands;
   /** Where it drifts to by itself, and until when it stays up. */ course: Course & { /** How high it keeps till then. */ up: number } | null; till: number;
   /** Where it keeps robots from walking, while it stands there. */ kept?: { x: number; z: number; free(): void };
@@ -63,7 +65,7 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
   // ---- Setting out
   const many = rnd(), n = many < MANY[0] ? 1 : many < MANY[0] + MANY[1] ? 2 : 3, looks = new Set<number>();
   const design = () => { let d; do d = Math.floor(rnd() * DESIGNS.length); while (looks.has(d)); looks.add(d); return d; }, guest = () => 1 + Math.floor(rnd() * (GUESTS.length - 1));
-  const add = (at: Balloon, who: number, course: One['course']): One => { const o: One = { at, design: design(), guest: who, in: [], torn: [], flat: 0, spent: 0, waits: 0, trail: [], now: { x: 0, y: 0, z: 0, yaw: 0, ax: 0, az: 0 }, course, till: 0 }; o.now = stands(at); all.push(o); return o; };
+  const add = (at: Balloon, who: number, course: One['course']): One => { const o: One = { at, design: design(), guest: who, in: [], torn: [], flat: 0, spent: 0, waits: 0, reeled: 0, trail: [], now: { x: 0, y: 0, z: 0, yaw: 0, ax: 0, az: 0 }, course, till: 0 }; o.now = stands(at); all.push(o); return o; };
   const drifts = rnd() < ADRIFT, spots = berths(w, drifts && !(meet && n < 2) ? n - 1 : n, rnd, clear, meet);
   for (const { x, y, z } of spots) { const a = rnd() * Math.PI * 2; add({ ...resting(all.length, x, y, z, winds), c: Math.cos(a), s: Math.sin(a) }, rnd() < LURKS ? guest() : 0, null); }
   if (drifts || !all.length) {
@@ -216,7 +218,10 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
         for (const id of [...c.in]) { const p = host.find(id); if (!p?.alive || jumper(p).rail?.on !== 'balloon') gone(id); }
         const p = c.in.length ? host.find(c.in[0]) : undefined;
         if (p) c.at = (jumper(p).rail as Aboard).q;
-        else { const does = c.course ? drift(c) : 0; const { gas } = c.at; c.at = fly(w, c.at, !!(does & BURNS), !!(does & VENTS), wave); if (c.course) c.at.gas = gas; }
+        else { const does = c.course ? drift(c) : 0; const { gas } = c.at; c.at = fly(w, c.at, !!(does & BURNS), !!(does & VENTS), { ...nowOf(w), tide: wave }); if (c.course) c.at.gas = gas; }
+        // It doesn't come out of a twister in one piece.
+        if (c.at.reel < 0 && c.reeled >= 0) for (let i = 0; i < RIPS; i++) tear(c, 0, Math.floor(rnd() * 512), 1);
+        c.reeled = c.at.reel;
         suffers(c);
         // Whoever only rides in it is put where it has got to.
         for (let i = 0; i < c.in.length; i++) seat(host.find(c.in[i])!, c, i === 0);

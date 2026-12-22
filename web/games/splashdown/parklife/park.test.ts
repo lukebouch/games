@@ -12,6 +12,7 @@ import type { Player } from '../../paintball/match.ts';
 import type { Host } from '../parts.ts';
 import { parklife } from './server.ts';
 import { CATCHES, bite, name } from './fish.ts';
+import { NONE } from '../twists/days.ts';
 import type { Water } from './ground.ts';
 import * as S from './stand.ts';
 import type { Kind } from './stand.ts';
@@ -20,7 +21,7 @@ const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (
 /** A match under way with everyone on the ground, `people` of them, and nobody near one another. */
 function setup(people = 1, settings: Partial<R.Settings> = {}, seed = 3) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>(), looks = new Map<number, [number, number]>();
+  const m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>(), looks = new Map<number, [number, number]>();
   const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => { for (let i = 0; i < Math.max(1, Math.round(seconds / TICK)); i++) { for (const p of all) { const n = (seq.get(p.id) ?? 0) + 1, [yaw, pitch] = looks.get(p.id) ?? [0, 0]; seq.set(p.id, n); m.input(p.id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, yaw, pitch, b: K.holding(m.find(p.id)!.weapon.gun), ...(p.id === id ? k : {}) }))] } as never); } m.tick(); } };
   go(G.COUNTDOWN + 0.2);
   const put = (id: number, x: number, y: number, z: number) => { const b = m.find(id)!.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); };

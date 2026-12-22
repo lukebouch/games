@@ -21,6 +21,8 @@ import { PIECE, bump, getIn, horn, land, motor, scrape, skid, slap } from './sou
 const SEEN = 170, SKY = 420, FULL = 20, PART = 55;
 /** How far off a motor is heard. */
 const HEARD = 46;
+/** Shares of its height that the camera tries, from the lowest. */
+const RISES = [0, 0.25, 0.6, 1];
 /** Where the camera is for whoever drives each: how far over their eye, and how far back, and further the faster it goes. */
 const CAMERA: Record<Craft, readonly [up: number, back: number]> = { cart: [1.3, 5.4], buggy: [1.4, 5.8], jetski: [1.4, 5.6], speedboat: [1.9, 8.2], sub: [2, 8.4], balloon: [1.6, 8.5], pedalo: [1.6, 6] };
 /** What lies behind one: foam or dust, a spot of it every so often, for so long. */
@@ -44,7 +46,7 @@ export const showFleet: Show = stage => {
   solid.mesh.receiveShadow = true; foam.mesh.renderOrder = 1;
   let v: View | null = null, time = 0, added = false;
   /** Where the camera has turned to with what they drive, which way they looked, how much of that was our doing, and when they last looked round for themselves. */
-  let round = 0, looked = 0, ours = 0, free = -9, since = -9, was = '';
+  let round = 0, looked = 0, ours = 0, free = -9, since = -9, was = '', high = 0, step = 0;
   /** Two, turn about, as the last one is compared with the next. */
   let camera = { yaw: 0, roll: 0, up: 0, back: 0 }, spare = { ...camera };
 
@@ -201,7 +203,7 @@ export const showFleet: Show = stage => {
       }
     },
     frame(dt, tick, part) {
-      time += dt;
+      time += dt; step = dt;
       if (!v || !hist.length) return;
       follow(tick);
       const own = mine();
@@ -238,9 +240,16 @@ export const showFleet: Show = stage => {
     air() {
       const own = mine(), w = world();
       if (!own || own[1] || !w) return null;
-      const [s] = own, [up, back] = CAMERA[s.kind], x = s.at[0].x, y = s.at[0].y + 1.65, z = s.at[0].z, roof = cast(w, x, y, z, 0, 1, 0, up + 0.4);
+      const [s] = own, [up, back] = CAMERA[s.kind], x = s.at[0].x, y = s.at[0].y + 1.65, z = s.at[0].z, roof = cast(w, x, y, z, 0, 1, 0, up + 0.4), far = back + Math.min(3, Math.abs(s.speed) * 0.09), look = field.cam.rotation.y;
+      // Coming out from under an awning it would look down on that, so it stays as low as it must to see them till it is out as well.
+      const over = roof ? Math.max(0, roof.dist - 0.4) : up;
+      let best = -1;
+      // Nor does it go up past the edge of it, only as far as all is clear on the way there.
+      for (const u of RISES) { const l = Math.hypot(far, u * over); if (!cast(w, x, y, z, Math.sin(look) * far / l, u * over / l, Math.cos(look) * far / l, l)) best = u * over; else if (best >= 0) break; }
+      if (best < 0) best = over;
+      high += (best - high) * (since === time ? 1 : 1 - Math.exp(-step * (best < high ? 14 : 3)));
       [camera, spare] = [spare, camera];
-      camera.yaw = round; camera.roll = still() ? 0 : s.roll * 0.3; camera.up = roof ? Math.max(0, roof.dist - 0.4) : up; camera.back = back + Math.min(3, Math.abs(s.speed) * 0.09);
+      camera.yaw = round; camera.roll = still() ? 0 : s.roll * 0.3; camera.up = Math.min(high, over); camera.back = far;
       return camera;
     },
     draw(now, light) {

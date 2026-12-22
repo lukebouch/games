@@ -6,9 +6,10 @@ import { TEAM_NAMES, isTeams } from '../../paintball/rules.ts';
 import { planeAt } from '../flight.ts';
 import type { Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
+import { today } from '../skies/today.ts';
 import { Outdoors } from './ambience.ts';
 import { closeness } from './closeness.ts';
-import { dayOf, FINE } from './day.ts';
+import { FINE, type Day } from './day.ts';
 import { unask, want } from './moments.ts';
 import { ears } from './player.ts';
 import { dark } from './wilds.ts';
@@ -23,12 +24,14 @@ const MOURN = 9;
 const WITH = 24;
 /** How fast they come down, in metres a second, when it is a dive, and when it no longer is. */
 const DIVE = 13, EASED = 9;
+/** Seconds between one look at the sky and the next. */
+const OFTEN = 1;
 /** Seconds under water before the music goes under too. It is muffled from the first. */
 const SOAKED = 1.2;
 
 export const showSound: Show = s => {
   const { signal, field, myId, world, left, me, view } = s, outdoors = new Outdoors(s);
-  let seen = 0, first = true, soaked = 0, played = false, mourning = 0, diving = false;
+  let seen = 0, first = true, soaked = 0, played = false, mourning = 0, diving = false, stale = 0, day: Day = FINE;
   unask(); Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, talk: false, won: null });
   signal.addEventListener('abort', () => { unask(); ears.known = false; ears.ring = ears.fight = ears.under = 0; ears.talk = false; });
   return {
@@ -47,7 +50,8 @@ export const showSound: Show = s => {
     frame(dt, tick) {
       const v = view();
       if (!v || !world()) return;
-      const cam = field.cam.position, m = me(), day = dayOf(v) ?? FINE;
+      const cam = field.cam.position, m = me();
+      if ((stale -= dt) <= 0) { stale = OFTEN; day = today(v) ?? FINE; }
       ears.known = true; ears.x = cam.x; ears.z = cam.z; ears.dark = dark(day); ears.snow = day.snow; ears.talk = !!s.radio();
       ears.fight = Math.max(0, ears.fight - dt * Math.max(0.05, ears.fight) / CALMS);
       ears.under = clamp(ears.under + (field.under ? dt : -dt) * 6, 0, 1); soaked = field.under ? soaked + dt : 0;

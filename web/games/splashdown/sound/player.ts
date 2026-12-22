@@ -6,7 +6,7 @@ import { LAP, fromClick } from './band.ts';
 import { RATE, type Instruments } from './bank.ts';
 import { Conductor, soon, type Now } from './conductor.ts';
 import { MOMENTS, wanted, type Moment } from './moments.ts';
-import { barSeconds, sayChords } from './music.ts';
+import { barSeconds, sayChords, setKey } from './music.ts';
 import { DISTRICTS } from './regions.ts';
 import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from './score.ts';
 import type { Ask, Played } from './worker.ts';
@@ -88,7 +88,7 @@ export class Playing implements Performer {
   private seed: number; private bar: number; private c: AudioContext; private now: () => Now | null; private bound: () => Scene[];
   /** `now` says nothing while it isn't known what to play, and `bound` is what else to have the instruments ready for, soonest first. */
   constructor(seed: number, c: AudioContext, into: AudioNode, now: () => Now | null, bound: () => Scene[]) {
-    this.seed = seed; this.bar = barSeconds(seed); this.c = c; this.now = now; this.bound = bound;
+    this.seed = seed; this.bar = barSeconds(seed); setKey(seed); this.c = c; this.now = now; this.bound = bound;
     this.murk = c.createBiquadFilter(); this.murk.type = 'lowpass'; this.murk.frequency.value = CLEAR; this.murk.Q.value = 0.4;
     this.hand = c.createGain(); this.hand.gain.value = LOUD; this.murk.connect(this.hand).connect(into);
     this.out = c.createGain(); this.out.connect(this.murk);

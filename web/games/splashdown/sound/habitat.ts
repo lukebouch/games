@@ -14,6 +14,11 @@ export type Things = { falls: Spot[]; geysers: Spot[]; fires: Spot[]; mills: Spo
 /** Further than anything here is heard. */
 const FAR = 999;
 
+/** What each world was before it was painted for its day, by its ground. */
+const plain = new WeakMap<World['terrain'], World>();
+/** Says that a world is another one in the colours of a season. What sort of country it is goes by the first, as there are still woods there under the snow. */
+export function painted(w: World, from: World) { plain.set(w.terrain, from); return w; }
+
 export class Habitat {
   readonly things: Things = { falls: [], geysers: [], fires: [], mills: [], carousels: [], coaster: null, parrots: [] };
   private readonly nx: number; private readonly nz: number; private readonly w: World;
@@ -35,8 +40,9 @@ export class Habitat {
     }
     for (const m of [this.sea, this.still, this.running]) this.spread(m);
     this.ground = Object.fromEntries(KINDS.map(k => [k, map(0)])) as Record<Kind, Float32Array>;
+    const { undergrowth, terrain: { cap } } = plain.get(w.terrain) ?? w;
     for (let z = 2; z < w.d; z += 4) for (let x = 2; x < w.w; x += 4) {
-      const kind = KIND[w.undergrowth?.[w.terrain.cap[z * w.w + x]] as keyof typeof KIND];
+      const kind = KIND[undergrowth?.[cap[z * w.w + x]] as keyof typeof KIND];
       if (kind) this.ground[kind][Math.floor(z / CELL) * nx + Math.floor(x / CELL)] += 16 / (CELL * CELL);
     }
     for (const k of KINDS) this.ground[k] = this.blur(this.blur(this.ground[k]));
@@ -65,7 +71,7 @@ export class Habitat {
       else if (b.axle?.kind === 'wheel' && Math.min(this.far('sea', x, z), this.far('still', x, z), this.far('running', x, z)) < 9) apart(things.mills, b.axle.x, b.axle.y, b.axle.z, 12);
       else if (b.axle?.kind === 'carousel' && b.axle.lit && b.axle.bob) apart(things.carousels, b.axle.x, b.axle.y + 2, b.axle.z, 12);
     }
-for (const c of w.coaster ?? []) if (!things.coaster || c.offset < things.coaster.offset) things.coaster = c;
+    for (const c of w.coaster ?? []) if (!things.coaster || c.offset < things.coaster.offset) things.coaster = c;
   }
   private at(m: Float32Array, x: number, z: number) {
     const { nx, nz } = this, u = clamp((x + this.w.w / 2) / CELL - 0.5, 0, nx - 1.001), v = clamp((z + this.w.d / 2) / CELL - 0.5, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;

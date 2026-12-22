@@ -18,7 +18,7 @@ import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { beside } from './watching.ts';
 import { gunModel } from './guns.ts';
-import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Pose } from './models.ts';
+import { BEACON, BEACON_RANK, LAMP, OUT_FOR, POSE, beacon, cloth, fighter, grenade, hands, muzzle, sentry, banner, torch, type Hold, type Outfit, type Pose } from './models.ts';
 import { Tension } from './tension.ts';
 import { Minimap, type Dot, type Frame, type Pin } from './minimap.ts';
 import { Predictor } from './predict.ts';
@@ -38,7 +38,7 @@ import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts
 import { levelOf } from './maps/fetch.ts';
 import { aheadOf, circleOf, fieldFor, isClosing } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, inZone, liftAt, sees, type Box, type World } from './world.ts';
+import { baseAt, cast, inZone, liftAt, murky, sees, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -66,15 +66,21 @@ export type Extra = {
   /** What its coaster is called. */
   coaster: string;
   level(): Promise<Level>;
+  /** The day this match is played on, from its first view, where not every match looks the same: a number of its own, and the world as it looks then, with everything that can be touched where it was. */
+  today?(v: K.View): { key: number; dress(w: World): World };
   step: typeof P.stepAndTrigger;
   /** How many guns each may carry. */
   slots: number;
+  /** Settings of its own, before the rest. */
+  options?: readonly Option[];
   open(t: { field: Field; /** Aborts as the game closes. */ signal: AbortSignal; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** What someone goes by. */ name(id: number): string;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
     /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
     /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
     view(v: K.View, o: K.Own, now: number): void;
+    /** The field as this match has it, with whatever it alone has put on it, or `w` as it is. The same world each time it is asked in one match. */
+    world?(w: World, v: K.View): World;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
     /** Where someone being carried is, you among them, or null if nothing carries them or your own controls already say. */
@@ -85,6 +91,8 @@ export type Extra = {
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
     air(): { yaw: number; roll: number; up: number; back: number } | null;
+    /** Clothes of their own, in place of those for their rank, or null. */
+    dress(id: number): Outfit | null;
     /** What else they wear, drawn from where they stand. */
     wear(id: number, r: Rig): void;
     /** Whether their wings are out. */
@@ -93,6 +101,8 @@ export type Extra = {
     worn(): string[];
     /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */
     finds(x: number, z: number): boolean;
+    /** Whether what a ball met there, that no paint sticks to, makes a noise of its own and needn't clang as well. */
+    soft(at: K.Vec): boolean;
     /** Whatever else is about, into field.things. `at` is where someone is drawn. */
     draw(now: number, light: Light, at: (id: number) => { x: number; y: number; z: number } | undefined): void;
     /** What there is to do here, the line at the top, and places by name for the map. */
@@ -122,7 +132,8 @@ export type Extra = {
   };
 };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
-export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean };
+export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean;
+  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number };
 /** A camera of its own, and how far over it leans. */
 export type Soul = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 /** How high their chest is over their feet. */
@@ -137,6 +148,12 @@ const HEAT_FAR = 90;
 const baked = new Map<number, Scene>();
 /** Finished maps, built once from their level. Never change one. */
 const worlds = new Map<number, World>();
+/** The one such world last dressed for its day. There are too many days to keep more than one, or more than its one bake. */
+let dressing: { key: number; w: World } | null = null;
+function dressed(key: number, w: World, today: { dress(w: World): World }) {
+  if (dressing?.key !== key) { if (dressing) baked.delete(dressing.key); dressing = { key, w: today.dress(w) }; }
+  return dressing.w;
+}
 /** In-progress bake shared between lobby pre-baking and match loading so a match picks up where the lobby left off. */
 type BakeJob = { key: number; it: Generator<number, Scene>; progress: number };
 let activeBake: BakeJob | null = null;
@@ -252,6 +269,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const blurLocked = () => still() ? 'Reduced motion is on' : saving() && 'Battery saver turns off motion blur';
   const blurAmount = () => blurLocked() ? 0 : input.prefs.blur;
   ctx.options([
+    ...(extra?.options ?? []),
     { kind: 'range', label: 'Look speed', min: SENS[0], max: SENS[1], step: 0.05, get: () => input.prefs.sens, set: sens => input.set({ sens }), shown: n => n.toFixed(2) },
     { kind: 'range', label: 'Field of view', min: FOV[0], max: FOV[1], step: 1, get: () => input.prefs.fov, set: fov => input.set({ fov }) },
     { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind paintballs.', locked: blurLocked,
@@ -302,6 +320,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   // ---- state ----
   const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]));
   const ahead = new Predictor(settings.elytra === 1, drops, extra?.step), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
+  /** The field as built, and as this match has it. */
+  let plain: World | null = null;
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
   const painted = new Set<number>();
@@ -356,7 +376,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
 
   // ---- from the server ----
   function view(v: K.View, o: K.Own) {
-    if (wanted !== v.map) { wanted = v.map; ctx.place(extra?.name ?? G.MAP_NAMES[v.map] ?? ''); world = null; queue = []; void build(v.map); }
+    if (wanted !== v.map) { wanted = v.map; ctx.place(extra?.name ?? G.MAP_NAMES[v.map] ?? ''); world = null; queue = []; void build(v.map, extra?.today?.(v)); }
     if (!world) {
       queue.push([v, o]);
       // While a level that didn't arrive waits to be tried again. Only what happened lately matters, but a whole view must not be lost.
@@ -368,7 +388,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let buildAbort: AbortController | null = null;
   signal.addEventListener('abort', () => { prebakeToken++; buildAbort?.abort(); });
   /** Bakes the map and prepares its graphics a slice at a time, so the page stays alive. */
-  async function build(map: number) {
+  async function build(map: number, today?: ReturnType<NonNullable<Extra['today']>>) {
     prebakeToken++;
     buildAbort?.abort();
     const abort = buildAbort = new AbortController();
@@ -380,7 +400,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       try { level = await (extra ? extra.level() : levelOf(map)); } catch (e) {
         console.error(e); reportError(`paintball level ${map}`, e);
         if (cancelled()) return;
-        if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map));
+        if (e instanceof Outdated) say('The field didn’t load. Reload the page to try again.'); else say('The field didn’t load. Check your connection.', () => void build(map, today));
         return;
       }
       if (cancelled()) return;
@@ -394,7 +414,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         await nextPaint();
         if (cancelled()) return;
       }
-      const key = map + (night ? G.MAP_NAMES.length : 0), w = fieldFor(night ? day : byDay(day), settings.mode);
+      const key = map + (night ? G.MAP_NAMES.length : 0) + (today ? 1000 * (1 + today.key) : 0), w = fieldFor(today ? dressed(key, day, today) : night ? day : byDay(day), settings.mode);
       let b = baked.get(key);
       const fromCache = !!b;
       if (!b) {
@@ -424,7 +444,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (cancelled()) return;
       await field.loadWorld(w, b, night, spectating, p => say(`Mowing the grass… ${Math.min(99, Math.round(base + p * span))}%`), abort.signal);
       if (cancelled()) return;
-      world = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
+      world = plain = w; ambience = new Ambience(w); bells = w.boxes.filter(box => box.emit === 'bell');
     } catch (e) { console.error(e); reportError(`paintball field ${map}${night ? ' night' : ''}`, e); if (!signal.aborted) say('The field couldn’t be drawn on this device.'); return; }
     say(null);
     const c = Math.max(w0().w, w0().d);
@@ -435,6 +455,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   const w0 = () => world!;
   function take(v: K.View, o: K.Own) {
+    if (more?.world) world = more.world(plain!, v);
     const now = performance.now() / 1000, was = snap, w = world!;
     snap = v; own = o; arrived = now; hud.know(v);
     playerMap.clear();
@@ -538,7 +559,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const rung = ambience?.ring(at, performance.now() / 1000);
     if (rung) voice(rung);
     if (quiet || !live) return;
-    if (surface !== undefined) spray.splash(at[0], surface, at[2], 0.38);
+    // Paint that got down to the bed of deep water only thuds there.
+    if (surface !== undefined) { if (surface - at[1] < 1.6) spray.splash(at[0], surface, at[2], 0.38); else sound(S.splat, ...at, 0.35); }
     else { sound(S.splat, ...at, 0.8); spray.burst(at, n, c, 12); }
   }
   function event(e: K.GameEvent, v: K.View, now: number) {
@@ -562,9 +584,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
+        const soft = more?.soft(e.at);
         spray.burst(e.at, e.n, ballColor(e.by), 6, 1, false);
-        sound(S.ding, ...e.at, 0.5);
-        if (e.by === myId) tell(S.safe);
+        sound(soft ? S.splat : S.ding, ...e.at, 0.5);
+        if (e.by === myId && !soft) tell(S.safe);
         break;
       }
       case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); spray.burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
@@ -1102,7 +1125,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
-      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.bare = !!(f & K.UNARMED); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1 || !!more?.wings(p.id);
+      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.wear = more?.dress(p.id); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.bare = !!(f & K.UNARMED); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1 || !!more?.wings(p.id);
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;
@@ -1111,8 +1134,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const dark = night && !warm && !spectating && other && !known(p, d);
       if (dark) { t.light = UNSEEN; t.shade = SHAPE; }
       // On wings, they lie along the way they go.
-      const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, stand = (down = 0) => hang ? r.reset().move(d.x, d.y + CHEST, d.z).ry(hang.yaw).rx(hang.pitch).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
-      pose.hands = hang?.hands; pose.sit = hang?.sit; if (hang) pose.pace = 0;
+      const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, swim = hang?.swim, tilt = !hang ? 0 : hang.pitch + (swim ? d.pitch * swim.follow : 0), stand = (down = 0) => hang ? r.reset().move(d.x, d.y + (hang.up ?? CHEST), d.z).ry(swim ? d.yaw : hang.yaw).rx(tilt).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
+      pose.hands = hang?.hands; pose.sit = hang?.sit; pose.swim = swim; if (hang) pose.pace = 0;
+      // They look and aim where they did, however they lie.
+      if (swim) pose.pitch = d.pitch - tilt;
       fighter(stand(), pose);
       if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;
@@ -1134,7 +1159,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (fallen?.body && field.inView(fallen.x, fallen.y + 1, fallen.z, 2.2)) {
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
-      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined;
+      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.wear = more?.dress(chased); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined; pose.swim = undefined;
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
     const k = clamp(acc / TICK, 0, 1);
@@ -1212,7 +1237,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const speed = m.ground && snap!.phase === 'play' ? Math.min(1, Math.hypot(m.vx, m.vz) / 6) : 0;
     sway += (speed - sway) * go;
     const calm = still();
-    hold.c = colorOf(player(myId)); hold.gold = !!m.gold; hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.aim = zoom; hold.kick = calm ? 0 : kick;
+    hold.c = colorOf(player(myId)); hold.gold = !!m.gold; hold.outfit = G.outfitOf(own.rank?.n ?? 1); hold.wear = more?.dress(myId); hold.ammo = m.ammo; hold.reload = m.reload ? 1 - m.reload / m.refill : -1; hold.item = P.isGun(input.item) ? m.gun : input.item; hold.aim = zoom; hold.kick = calm ? 0 : kick;
     hold.bobX = calm ? 0 : Math.sin(bob) * 0.014 * sway; hold.bobY = calm ? 0 : -Math.abs(Math.cos(bob)) * 0.014 * sway + 0.007 * sway; hold.lagX = calm ? 0 : lagX; hold.lagY = calm ? 0 : -lagY + clamp(m.vy * -0.005, -0.05, 0.05); hold.tall = field.cam.aspect < 1; hold.draw = calm ? 0 : draw;
     // Behind the scope there is only the scope.
     hold.torch = night && hold.item !== G.SNIPER;
@@ -1288,6 +1313,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
   /** Whether there is light enough to tell who somebody is. The binoculars only show that someone is there. */
   const known = (p: K.PlayerView, d: Body) => {
+    // Nor is anybody made out through deep water.
+    if (murky(world!, cam.x, cam.y, cam.z, d.x, d.y + (d.crouch > 0.5 ? G.EYE_LOW : G.EYE), d.z)) return false;
     if (!night) return true;
     if (peers()) return false;
     const y = d.y + (d.crouch > 0.5 ? 0.7 : 1.1);
@@ -1339,7 +1366,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
-    pins.push(...more?.pins() ?? []);
     const ring = v.ring;
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;

@@ -8,11 +8,13 @@ import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
 import { crate, smoke } from './drops/models.ts';
+import { FLEET, fleetCounts } from './fleet/shots.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
 import type { Shape } from './chute.ts';
 import { indexWorld } from '../paintball/world.ts';
+import { shots as wardrobe } from './wardrobe/page.ts';
 
 type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes) => void };
 const crowd = (b: Boxes) => STANDS.forEach(([x, z, yaw], i) => { b.rig.reset().move(x, 0, z).ry(yaw); fighter(b.rig, { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3 }); });
@@ -29,6 +31,7 @@ const FLAT = indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float32Array
 const loot = (gap: number, from = 0) => (b: Boxes) => KINDS.slice(from, from + 8).forEach((k, i) => find(b.rig.reset().move((3.5 - i) * gap, 0, 0), k, k === 'smock' ? 0.35 : 2.2 + i * 0.35));
 /** Everything there is a picture of. */
 const SHOTS: Record<string, Shot> = {
+  ...FLEET,
   plane: { eye: [27, 9, -31], to: [0, 2, 3], fov: 52, size: 40, ground: -60, draw: ride(0) },
   behind: { eye: [16, 6, 42], to: [0, 2, 6], fov: 48, size: 40, ground: -60, draw: ride(1) },
   below: { eye: [30, -44, -34], to: [0, 0, 3], fov: 42, size: 40, ground: -60, draw: ride(1) },
@@ -48,6 +51,7 @@ const SHOTS: Record<string, Shot> = {
   crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
   smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },
   smock: { eye: [1.1, 1.8, -5.4], to: [0, 0.95, 0], fov: 38, size: 5, ground: 0, draw: b => [[-1.95, 0.3, 0], [-0.65, 0.1, 1], [0.65, -0.1, 2], [1.95, 2.6, 1]].forEach(([x, yaw, outfit], i) => { b.rig.reset().move(x, 0, 0).ry(yaw); fighter(b.rig, { ...POSE, outfit, c: COLORS[i], team: i & 1 }); smock(b.rig.reset().move(x, 0, 0).ry(yaw)); }) },
+  ...wardrobe(FLAT),
 };
 const W = innerWidth, H = innerHeight, gl = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), scene = new Scene(), sun = new DirectionalLight('#fff3da', 2.6), boxes = new Boxes(5000, new MeshLambertMaterial());
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
@@ -70,7 +74,7 @@ function show(name: string) {
 /** How many boxes each model takes. */
 function counts() {
   const of = (draw: () => void) => { boxes.begin(); boxes.rig.reset(); draw(); return boxes.count; };
-  return { plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])) };
+  return { ...fleetCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])) };
 }
 /** One of how to play's pictures, by itself over everything, at a moment or at its still one. */
 function card(n: number, at?: number, party = 0) {

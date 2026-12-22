@@ -2,7 +2,7 @@
 import * as G from './rules.ts';
 import { fits, eyeOf, type Body } from './physics.ts';
 import { columnAt, guideOf, nodeAt, outwardSteps, pathSteps, scratch, type Guide, type Scratch, type Way } from './nav.ts';
-import { cast, isLarge, lieAt, sees } from './world.ts';
+import { AFLOAT, HIDDEN, cast, isLarge, lieAt, sees, sunk } from './world.ts';
 import { crowded, placeFor } from './gear.ts';
 import { Traffic } from './traffic.ts';
 import { SKILLS, STYLES, type Skill, type Style } from './temper.ts';
@@ -81,6 +81,7 @@ export class Crew {
   /** What a robot that has played is like and about, for the match's journal. */
   about(p: Player) { return this.robots.get(p.id); }
   hear(o: Player) {
+    if (sunk(this.m.world, o.body.x, eyeOf(o.body), o.body.z) > HIDDEN) return;
     for (const p of this.m.players) if (isRobot(p.id) && p !== o && p.alive && !(this.m.teams && p.team === o.team) && Math.hypot(p.body.x - o.body.x, p.body.y - o.body.y, p.body.z - o.body.z) < EARSHOT) this.robot(p).hear(p, o.body);
   }
   /** Paint from the other side landing within a couple of metres, or stopped by a shield or a base, fired from `from`. Whoever already felt it go past, in `felt`, doesn't feel it again. */
@@ -220,7 +221,7 @@ export class Crew {
     const l = Math.hypot(x, z);
     if (l < 0.05) return true;
     const px = b.x + x / l * 0.7, pz = b.z + z / l * 0.7;
-    return fits(this.m.world, px, b.y + 0.56, pz, G.LOW) && !fits(this.m.world, px, b.y - 0.7, pz, 0.6);
+    return fits(this.m.world, px, b.y + 0.56, pz, G.LOW) && !fits(this.m.world, px, b.y - 0.7, pz, 0.6) && sunk(this.m.world, px, b.y - 0.5, pz) < AFLOAT;
   }
   tick() {
     const m = this.m;

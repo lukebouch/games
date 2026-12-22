@@ -28,6 +28,8 @@ export class Paintwork {
   private get all() { return [this.pos, this.nor, this.col, this.lights, this.local, this.shape]; }
   readonly wet = { value: false };
   readonly elapsed = { value: 0 };
+  /** How much of it rain has washed out where it lies in the open, 0 to 1. */
+  readonly wash = { value: 0 };
   private cover = new Cover<Splat>();
   /** Oldest first. */
   private splats = new Set<Splat>();
@@ -45,7 +47,7 @@ export class Paintwork {
     m.userData.ultra = { kind: 'paint', paint: this };
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
-      s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet;
+      s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet; s.uniforms.wash = this.wash;
       // Flat, so the seed comes through exactly.
       const decl = `#include <common>
 varying vec2 vAt;
@@ -61,6 +63,7 @@ vShape = vec4(shape.x, elapsed - shape.y, shape.zw);`);
       // The snapped outline must agree with Cover on every setting.
       s.fragmentShader = s.fragmentShader.replace('#include <common>', decl + SHAPE + `
 uniform bool wet;
+uniform float wash;
 const float PX = ${PX};
 vec2 paintAt(vec2 p, float age) {
   return vFleck > 0.0 ? fleckAt(p, vFleck, age)
@@ -74,7 +77,12 @@ float gloss = 1. - smoothstep(.5, 6., age);
 if (found.x >= 0.0) discard;
 // Flecks are too small for an edge.
 if (vFleck == 0.0 && found.x > -PX * 0.75) diffuseColor.rgb *= 0.64;
-else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));`)
+else if (!wet && found.y < 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), mix(0.45, 0.9, 1.0 - smoothstep(0.5, 5.0, age)));
+if (wash > 0.0) {
+  // It pales as the rain runs over it, in streaks down a wall and all over on the flat.
+  float streak = abs((normal * mat3(viewMatrix)).y) > 0.5 ? 0.7 : 0.25 + 0.75 * step(0.55, fract(sin(floor(vAt.x / PX) * 12.9898 + mod(vShape.x, 97.0)) * 43758.5453));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.9), 0.55 * wash * streak * smoothstep(0.3, 0.7, vLight.a) * smoothstep(1.5, 30.0, age));
+}`)
         .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
 if (wet) {
   // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
@@ -99,7 +107,7 @@ if (wet) {
   }
   clear() {
     this.cover.clear(); this.splats.clear(); this.free = []; this.top = 0; this.active.fill(0); this.dirty.clear(); this.waiting = [];
-    this.elapsed.value = 0; this.geo.setDrawRange(0, 0);
+    this.elapsed.value = this.wash.value = 0; this.geo.setDrawRange(0, 0);
   }
   /** Rectangles of one splash, with how far it has to drip and, for a fleck, its width. `born` is on `elapsed`. */
   add(tiles: readonly Tile[], at: readonly number[], n: readonly number[], seed: number, drips: readonly number[], fleck: number, col: readonly number[], light: ArrayLike<number>, born: number) {

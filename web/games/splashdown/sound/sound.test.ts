@@ -2,11 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { cueAt, chordTone } from '../../../shared/music.ts';
+import { island } from '../island.ts';
 import { PLACES } from '../places.ts';
+import { DAYS } from '../skies/days.ts';
+import { dress } from '../skies/dress.ts';
 import { Band, LAP } from './band.ts';
 import { BANK, RATE } from './bank.ts';
 import { Conductor, PATIENCE, type Now } from './conductor.ts';
 import { FINE, type Day } from './day.ts';
+import { Habitat, KINDS, painted } from './habitat.ts';
 import { MOMENTS, unask, want, wanted } from './moments.ts';
 import { barSeconds, sayChords, tuningOf } from './music.ts';
 import { DISTRICTS, REGIONS, SLACK, distance, districtAt, nearness, type District } from './regions.ts';
@@ -159,4 +163,13 @@ test('birds hush in the rain and while there is shooting, and nothing is heard f
   assert.ok(n({ day: { ...FINE, weather: 'rain', rain: 1 } }) < n({}) / 3 && n({ fight: 1 }) === 0 && n({ up: 200 }) === 0);
   assert.ok(outdoors({ ...NOWHERE, under: 1 }) < 0.1 && outdoors({ ...NOWHERE, cave: true }) < 0.3 && outdoors(NOWHERE) === 1);
   for (const h of Object.values(HABITS)) assert.ok(h.every[0] < h.every[1] && h.loud > 0);
+});
+test('the woods are still woods under snow and fallen leaves, and whatever makes a noise is still there', () => {
+  const w = island(), bare = new Habitat(w);
+  assert.ok(PLACES.some(p => bare.of('woods', p.x, p.z) > 0.5) && bare.things.falls.length && bare.things.geysers.length && bare.things.carousels.length);
+  for (const day of [DAYS.find(d => d.season === 'winter' && d.white)!, DAYS.find(d => d.season === 'autumn')!]) {
+    const h = new Habitat(painted(dress(w, day), w));
+    for (const p of PLACES) for (const k of KINDS) assert.equal(h.of(k, p.x, p.z), bare.of(k, p.x, p.z), `${k} at ${p.name} on ${day.name}`);
+    assert.deepEqual(h.things, bare.things);
+  }
 });

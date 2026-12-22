@@ -16,6 +16,10 @@ export function tuningOf(seed: number): Tuning {
   }
   return t;
 }
+/** The keynote of the match being heard, as a MIDI note, for whatever else is to be in tune with its music. */
+let key = 48;
+export const keynote = () => key;
+export const setKey = (seed: number) => { key = tuningOf(seed).root; };
 export const barSeconds = (seed: number) => BEATS * 60 / tuningOf(seed).bpm;
 
 /** What is playing in this browser says which chord it is on, in steps of the scale, so that the game's own sounds stay in tune with it. */

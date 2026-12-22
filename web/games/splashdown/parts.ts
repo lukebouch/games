@@ -73,6 +73,8 @@ export type Shown = {
   pins?(): Pin[];
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;
+  /** Whether what a ball met there makes a noise of its own, and needn't clang as well. */ soft?(at: Vec): boolean;
   /** Something other than a gun has their hands. */ idle?(): boolean;
 };
 export type Show = (s: Stage) => Shown;

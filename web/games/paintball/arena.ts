@@ -92,6 +92,8 @@ export type Extra = {
     worn(): string[];
     /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */
     finds(x: number, z: number): boolean;
+    /** Whether what a ball met there, that no paint sticks to, makes a noise of its own and needn't clang as well. */
+    soft(at: K.Vec): boolean;
     /** Whatever else is about, into field.things. `at` is where someone is drawn. */
     draw(now: number, light: Light, at: (id: number) => { x: number; y: number; z: number } | undefined): void;
     /** What there is to do here, the line at the top, and places by name for the map. */
@@ -549,9 +551,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
         balls = balls.filter(b => b.b !== e.b);
+        const soft = more?.soft(e.at);
         spray.burst(e.at, e.n, ballColor(e.by), 6, 1, false);
-        sound(S.ding, ...e.at, 0.5);
-        if (e.by === myId) tell(S.safe);
+        sound(soft ? S.splat : S.ding, ...e.at, 0.5);
+        if (e.by === myId && !soft) tell(S.safe);
         break;
       }
       case 'wreck': sound(S.boom, e.at[0], e.at[1], e.at[2], 0.6); spray.burst([e.at[0], e.at[1] + 0.6, e.at[2]], [0, 1, 0], ballColor(e.of), 40, 2); break;
@@ -1318,7 +1321,6 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (hl) pins.push({ x: z.x, z: z.z, w: z.w, d: z.d, kind: 'hill', c: hl.state === 'contested' ? '#ffcf3f' : hl.by === null ? '#f4ecd6' : teams() ? G.TEAM_COLORS[hl.by] : colorOf(player(hl.by)) });
     if (v.flags) for (const t of world!.stands) pins.push({ x: t.x, z: t.z, kind: 'stand', c: G.TEAM_COLORS[t.side] });
     v.flags?.forEach((f, i) => { const d = f.by ? bodies.get(f.by) : undefined, [x, , fz] = d?.shown ? [d.x, d.y, d.z] : f.p; pins.push({ x, z: fz, kind: 'flag', c: G.TEAM_COLORS[i] }); });
-    pins.push(...more?.pins() ?? []);
     const ring = v.ring;
     const at = aiming && strike ? strike : null;
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;

@@ -92,6 +92,14 @@ test('wall climbing needs contact, stops on release and respects ceilings', () =
   run(w, edge, 100, k, () => assert.ok(!edge.climb));
 });
 
+test('sheer walls can only be jumped at, but ladders still climb', () => {
+  const w = { ...make(k => { k.box(4, 5, 4, '#fff', 4, 0, 0); k.box(4, 4, 4, '#fff', -6, 0, 0); k.ladder(-4, 0, 0, 4, 'e'); }), sheer: true as const };
+  const b = P.newBody(0, 0, 0); let top = 0;
+  run(w, b, 200, { yaw: E, fwd: 1, b: K.JUMP }, () => { assert.ok(!b.climb); top = Math.max(top, b.y); });
+  assert.ok(top > 0.5 && top < 2, `${top}`);
+  const l = run(w, P.newBody(-3, 0, 0), 60, { fwd: 1, yaw: -E }); assert.ok(l.climb && l.y > 1);
+});
+
 test('a ladder is climbed by walking at it, held on to, and climbed down', () => {
   const w = make(k => { k.box(4, 4, 4, '#fff', 4, 0, 0); k.ladder(2, 0, 0, 4, 'w'); }), b = P.newBody(0, 0, 0);
   run(w, b, 50, { fwd: 1, yaw: E }); assert.ok(b.climb && b.y > 1 && b.y < 3);

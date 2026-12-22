@@ -26,6 +26,8 @@ export type Level = {
   robots?: Crowds;
   /** Where Elimination's ring may finish besides somewhere random: half the matches pick one of these, each as likely, and the rest finish as on any map. Each needs room to stand. */
   ringEnds?: { x: number; z: number }[];
+  /** Walls can't be climbed by jumping at them, only ladders. */
+  sheer?: boolean;
   /** What grows on the ground, by its colour, with '' for the map's own grass: one of the habitats in undergrowth.ts. For looks only. */
   undergrowth?: Record<string, string>;
   /** Its sea goes down to its bed, to swim and dive in, where on every other map water is only ever waded. */
@@ -46,5 +48,6 @@ export function buildLevel(l: Level): World {
   for (const { p, q } of all) k.placed(p.x, standing(k, p, q), p.z, p.turn ?? 0, () => q.build(k, p.set));
   const w = k.done();
   if (l.ringEnds?.length) w.ringEnds = l.ringEnds.map(({ x, z }) => ({ x, z }));
+  if (l.sheer) w.sheer = true;
   return w;
 }

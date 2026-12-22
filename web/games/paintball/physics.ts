@@ -147,7 +147,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   hem(w, b);
 
   // Probe the solid face after sliding, so neither the map limit nor a base's invisible boundary gives a foothold.
-  if (!lift && !l && !b.crouch && (k.b & K.JUMP) && fwd > 0.3) {
+  if (!w.sheer && !lift && !l && !b.crouch && (k.b & K.JUMP) && fwd > 0.3) {
     const againstX = -s * dx > 0.15 && !fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h);
     const againstZ = -c * dz > 0.15 && !fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h);
     if (againstX || againstZ) { b.climb = true; b.vy = G.CLIMB; }

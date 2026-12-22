@@ -21,6 +21,7 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
+import { steeds } from './steeds/steeds.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
@@ -117,7 +118,7 @@ export class Splashdown extends PaintballMatch {
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
     this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
+    this.parts = [fleet(host), steeds(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -300,7 +301,7 @@ export class Splashdown extends PaintballMatch {
   }
   /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
   private spill(p: Player) {
-    const b = p.body as Jumper, w = this.world, y = b.swim ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
+    const b = p.body as Jumper, w = this.world, y = b.swim || b.mount ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
     const out = pocketOf(p);
     if (out) things.push([out.kind, out.n]);
     for (const kind of WORN) if (b[kind] && !DAYS[this.day].worn?.includes(kind)) things.push([kind]);

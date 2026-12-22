@@ -3,8 +3,8 @@
 export const BOTTLE = 0, PINNED = 1, CRAB = 2, KEPT = 3, LOOSE = 4;
 /** Numbers for each in Told.clues: its own number, which of those, x, y and z, and which way it faces, in hundredths. For KEPT that last is who has it, by place in FOLK, and for CRAB it is 1 while it runs. */
 export const CLUE = 6;
-/** Numbers for each in Told.holes: its own number, x, y and z, how many spadefuls are out of it, the tick of the last, and what came up, one more than its place in FINDS, or 0. The tick of the last is when that began to. */
-export const HOLE = 7;
+/** Numbers for each in Told.holes: its own number, x, y and z, how many spadefuls are out of it, the tick of the last, what came up, one more than its place in FINDS, or 0, and which way whoever dug it stood from there, in hundredths. The tick of the last is when what came up began to. */
+export const HOLE = 8;
 /** Spadefuls it takes, ticks to each, and how far into one the spade bites. */
 export const DIGS = 5, STROKE = 33, BITE = 17;
 /** Numbers for each in Told.spades: who, the tick this stroke began, and x and z of where they dig. */

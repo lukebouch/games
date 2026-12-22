@@ -23,8 +23,8 @@ const { pieces } = level as { pieces: Placed[] }, ticks = (seconds: number) => M
 /** Gets on with finding places worth a sketch on an island, for that many milliseconds, so that a match needn't. */
 export const scoutHunt = (w: World, ms: number) => scoutViews(w, pieces, ms);
 
-/** Where there is something to dig up. `leg` is 1 where a second sketch leads, `dug` how many spadefuls are out, `at` the tick of the last, and `what` its place in FINDS once it is up. */
-type Cache = { id: number; view: View; leg: 0 | 1; dug: number; at: number; what: number };
+/** Where there is something to dig up. `leg` is 1 where a second sketch leads, `dug` how many spadefuls are out, `at` the tick of the last, `what` its place in FINDS once it is up, and `yaw` the way from it to whoever dug last. */
+type Cache = { id: number; view: View; leg: 0 | 1; dug: number; at: number; what: number; yaw: number };
 type Clue = Lie & { id: number; how: number; /** What it is a sketch of, once somebody has had it in their hands. */ to: Cache | null; leg: 0 | 1; /** For a crab: where it lives, where it runs to, and until when it runs, or rests. */ crab?: { home: Spot; to: { x: number; z: number } | null; till: number } };
 /** `aim` is it as told to whoever has it. */
 type Held = { to: Cache | null; leg: 0 | 1; aim: readonly number[]; at: number };
@@ -37,8 +37,8 @@ const WARY = 6.5, SCUTTLES = 3.9, ROAMS = 13, RUN = 1.5, PUFFED = 1.1;
 const DOWN = 0.9, STRAY = 2.4, BLANK = 4;
 /** A mole or a main: seconds until it goes off, how hard it throws people, in metres a second, and how wide a main is. */
 const SURPRISE = 0.75, SHOVE = 5.5, SPOUT = 13, WIDE = 1.15;
-/** Views to have before anybody is sent to one, unless there are no more to come, and how near somebody is to a clue that they need finding for. */
-const ENOUGH = 14, SOON = 60;
+/** Views to have before anybody is sent to one, unless there are no more to come, how near somebody is to a clue that they need finding for, in metres, and milliseconds of a tick to look for them in while there aren't. */
+const ENOUGH = 14, SOON = 60, HURRY = 2;
 
 /** `about` is whatever else has been put about for this match and how much room it takes. `real` is the island as it was built, or null anywhere that isn't it, where there are no hunts. `only` is for a test that wants clues of these sorts. */
 export function hunt(h: Host, real: World | null, about: readonly { x: number; z: number; room: number }[] = [], locals: { view(): Folk } | null = null, only?: readonly number[]): Part & { readonly clues: readonly Clue[]; readonly caches: readonly Cache[] } {
@@ -54,7 +54,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
   const tell = () => {
     told = {
       clues: clues.flatMap(c => [c.id, c.how, r2(c.x), r2(c.y), r2(c.z), c.how === CRAB ? c.crab!.to ? 1 : 0 : c.how === KEPT ? c.yaw : Math.round(c.yaw * 100)]),
-      holes: caches.flatMap(c => (c.dug ? [c.id, c.view.cross.x, c.view.cross.y, c.view.cross.z, c.dug, c.at, c.what + 1] : [])),
+      holes: caches.flatMap(c => (c.dug ? [c.id, c.view.cross.x, c.view.cross.y, c.view.cross.z, c.dug, c.at, c.what + 1, Math.round(c.yaw * 100)] : [])),
       heaved: heaved.flatMap(o => o.kinds.flatMap((k, i) => [o.from.id, 1 + KINDS.indexOf(k), r2(o.to[i].x), r2(o.to[i].y), r2(o.to[i].z)])),
     };
   };
@@ -77,7 +77,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
   const kept = [...about, ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: 2 }] : []))];
   /** Whether somebody could dig there in this match, and one like it hasn't been drawn. */
   const spoken = ({ cross, of }: View) => caches.some(c => c.view.of === of || Math.hypot(c.view.cross.x - cross.x, c.view.cross.z - cross.z) < 12) || kept.some(o => Math.hypot(o.x - cross.x, o.z - cross.z) < o.room + 2.2);
-  const drawnOf = (v: View, leg: 0 | 1): Cache => { const c: Cache = { id: ++ids, view: v, leg, dug: 0, at: 0, what: -1 }; caches.push(c); return c; };
+  const drawnOf = (v: View, leg: 0 | 1): Cache => { const c: Cache = { id: ++ids, view: v, leg, dug: 0, at: 0, what: -1, yaw: 0 }; caches.push(c); return c; };
   const open = (c: Cache | null) => !!c && c.dug < DIGS && h.inside(c.view.cross.x, c.view.cross.z, 30);
   /** Whether there are places enough to choose from. */
   const ready = () => { const n = viewsOf(real!).length; return n >= ENOUGH || scoutHunt(real!, 0); };
@@ -146,7 +146,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
   const under = (p: Player, reach = REACH) => { const b = p.body; let best: Cache | null = null, near = reach; for (const c of caches) { const o = c.view.cross, d = Math.hypot(o.x - b.x, o.z - b.z); if (c.dug < DIGS && d < near && Math.abs(o.y - b.y) < 1.1) { near = d; best = c; } } return best; };
   function dig(p: Player, c: Cache) { const s = digging.get(p.id); if (s && s.to === c && h.ticks - s.at < STROKE) s.more = true; else digging.set(p.id, { to: c, at: h.ticks, more: false, bit: false }); }
   function bite(p: Player, c: Cache) {
-    c.dug++; c.at = h.ticks;
+    c.dug++; c.at = h.ticks; c.yaw = Math.atan2(p.body.x - c.view.cross.x, p.body.z - c.view.cross.z);
     if (c.dug === DIGS) up(p, c);
     tell();
   }
@@ -207,6 +207,8 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
       }
       for (const [id, s] of held) if (!s.to && now - s.at > ticks(BLANK)) held.delete(id);
       if (now % 2 === 0) for (const c of clues) if (c.crab) scuttle(c);
+      // On a server that has only just started, there may be nowhere to send anybody yet. Everybody being in the plane is a good time to look.
+      if (viewsOf(real!).length < ENOUGH && h.players.some(p => !isRobot(p.id) && p.alive && (jumper(p).aboard || clues.some(c => !c.to && Math.hypot(c.x - p.body.x, c.z - p.body.z) < SOON)))) scoutHunt(real!, HURRY);
       if (soaked >= 0 && now - soaked > ticks(14)) { soaked = -1; const at = wet.find(o => h.inside(o.x, o.z, 90)); wet = []; if (at) { put(BOTTLE, { ...at, yaw: r2(rnd() * 6.28) }); tell(); } }
       if (now % 60 === 0) for (const c of clues) if (c.how === KEPT) { const f = locals?.view().folk, i = f ? f.who.findIndex((n, j) => j % WHO === 0 && n === c.yaw) / WHO : -1; if (i < 0 || [OFF, GONE].includes(f!.acts[i][0])) { c.how = LOOSE; tell(); break; } }
       if (now % 6) return;

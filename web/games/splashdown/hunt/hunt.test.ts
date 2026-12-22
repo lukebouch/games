@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dice } from '../../../kit/testing/match.ts';
+import { Rig } from '../../../kit/three/rig.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
@@ -17,7 +18,9 @@ import { NONE } from '../twists/days.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { FINDS, dealFinds, numberOf } from './finds.ts';
 import { APART, choose } from './lie.ts';
+import * as M from './models.ts';
 import { sketch } from './pen.ts';
+import { rising } from './rising.ts';
 import { hunt, scoutHunt } from './server.ts';
 import { BOTTLE, CLUE, CRAB, DIGS, EMPTIED, HOLE, KEPT, LOOSE, PINNED, STROKE, type Mine, type Told } from './told.ts';
 import { diggable, onto, viewsOf } from './views.ts';
@@ -178,4 +181,18 @@ test('in a real match, somebody who picks one up and goes where it is drawn digs
   const { sketch: l } = m.viewFor(1); assert.ok(l?.length); const at = crossOf(l!); put(at.x, at.y + 0.02, at.z); assert.ok(m.viewFor(1).patch);
   for (let n = 0; n < DIGS; n++) { go(TICK, { b: K.DROP }); go(STROKE * TICK); }
   assert.equal(m.view().holes[4], DIGS); const lay = m.dropped.length; go(EMPTIED + 0.2); assert.ok(m.dropped.length > lay || m.view().dropped.length > 0 || (p.weapon.bag?.length ?? 0) > 1);
+});
+test('everything there is to come by, dig with or dig up can be drawn at any moment, out of not too many boxes, and comes to rest', () => {
+  let n = 0, all = ''; const r = new Rig((m, w, h, d, c) => { n++; assert.ok(m.every(Number.isFinite) && w >= 0 && h >= 0 && d >= 0 && /^#[0-9a-f]{3,6}$/.test(c), `${w} ${h} ${d} ${c}`); all += `${m[9].toFixed(2)} ${m[10].toFixed(2)} ${m[11].toFixed(2)};`; });
+  const count = (what: string, most: number, draw: () => void) => { n = 0; all = ''; r.reset(); draw(); assert.ok(n > 0 && n <= most, `${what}: ${n} boxes`); return all; };
+  FINDS.forEach((f, i) => {
+    const at = (t: number, clock = t) => count(f.id, 330, () => rising(r, i, { t, real: t, clock, n: 7, soil: M.EARTH, lit() {} }));
+    for (let t = 0; t < 30; t += 0.17) at(t + 0.01);
+    assert.equal(at(70, 1), at(90, 1), `${f.id} lies still in the end`);
+  });
+  for (let t = 0; t < 9; t += 0.37) for (const far of [0, 1, 2]) {
+    count('bottle', 80, () => M.bottle(r, t, far > 0, 3, far)); count('pinned', 40, () => M.pinned(r, t, 3, far)); count('loose', 40, () => M.loose(r, t, 4, false, far)); count('crab', 90, () => M.thief(r, t, 2, t % 2 > 1 ? 1 : 0, t, far));
+    count('hole', 90, () => M.hole(r, M.EARTH, 1 + Math.floor(t) % DIGS, 5, far)); count('hatchling', 50, () => M.hatchling(r, t, 1, t, 3));
+  }
+  for (let u = 0; u <= 1; u += 0.05) { const w = M.swing(u, -1, { hold: [0, 0, 0], tip: [0, 0, 0], lean: 0, load: 0 }); assert.ok(Math.abs(Math.hypot(...w.tip.map((v, i) => v - w.hold[i])) - 1.1) < 0.25, 'as long as a spade'); count('spade', 40, () => M.swung(r, w, M.EARTH)); }
 });

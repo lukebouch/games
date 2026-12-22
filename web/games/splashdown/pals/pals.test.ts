@@ -67,7 +67,7 @@ test('it turns as an animal does: its chest first and its hips after, neither of
 });
 test('it goes up steps and slopes after them without ever being in the air or in the ground', () => {
   // A hill in half metre terraces, as the island has them.
-  const hill = green([], (x, z) => 4 + Math.max(0, Math.min(8, Math.floor((10 - z) / 2)) * 0.5) + 0 * x);
+  const hill = green([], (_, z) => 4 + Math.max(0, Math.min(8, Math.floor((10 - z) / 2)) * 0.5));
   for (const i of [DOG, DUCK, FOX, PIGLET, KID]) {
     let top = 0;
     along(hill, i, 16, t => ({ x: 0, z: 14 - t * 2 }), (p, me, t) => { if (!p.leap) { const y = tread(hill, p.kind, p.x, p.z, p.y); assert.ok(Math.abs(y - p.y) < 1e-6); } if (t > 14) { top = p.y; assert.ok(off(p, me) < 6); } });

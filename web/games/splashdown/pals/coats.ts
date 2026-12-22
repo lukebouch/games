@@ -155,7 +155,7 @@ const pigOf = (k: Pig): Build => ({
     eyes(r, m, q, 0.27, 0.08, -0.156, 0.054); mouth(r, m, q, 0.13, 0.09, -0.055, -0.15, k.pink);
     for (const s of SIDES) { r.push().move(s * 0.095, 0.135, -0.03).rz(-s * (0.35 + m.flap * 0.4 + 0.3 * tick(q, 2.9 + s * 0.6, 0.3, s))).up(0.115, 0.09, 0.045, k.ear ?? k.c).move(0, 0.09, -0.005).rx(-0.95 - m.flap * 0.5 + 0.55 * Math.max(0, m.prick)).up(0.095, 0.085, 0.04, k.ear ?? k.c); if (!q.far) r.up(0.06, 0.07, 0.01, k.snout, 0, 0, 0.022); r.pop(); }
   },
-  tail(r, m, q) { if (q.far > 1) return; r.rz(m.beat * 0.0 + wags(m, 0.5)); const c = k.rump ?? k.c; r.box(0.035, 0.035, 0.07, c, 0, 0, 0.02).box(0.035, 0.075, 0.035, c, 0.02, 0.03, 0.055).box(0.065, 0.035, 0.035, c, -0.005, 0.062, 0.07).box(0.035, 0.05, 0.035, c, -0.03, 0.04, 0.085).box(0.04, 0.03, 0.04, k.snout, -0.012, 0.02, 0.1); },
+  tail(r, m, q) { if (q.far > 1) return; r.rz(wags(m, 0.5)); const c = k.rump ?? k.c; r.box(0.035, 0.035, 0.07, c, 0, 0, 0.02).box(0.035, 0.075, 0.035, c, 0.02, 0.03, 0.055).box(0.065, 0.035, 0.035, c, -0.005, 0.062, 0.07).box(0.035, 0.05, 0.035, c, -0.03, 0.04, 0.085).box(0.04, 0.03, 0.04, k.snout, -0.012, 0.02, 0.1); },
   tack(r, m, q) {
     if (k.stripes && !q.far) for (const s of [-0.09, 0, 0.09]) r.box(0.035, 0.31, 0.34, k.stripes, s, 0.004, 0);
     if (k.stripes && !q.far) for (const s of SIDES) r.box(0.334, 0.03, 0.36, k.stripes, 0, 0.05 * s + 0.02, 0);

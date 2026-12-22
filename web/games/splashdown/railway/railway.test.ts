@@ -4,6 +4,10 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import { overlaps } from '../../paintball/world.ts';
 import type { Ring } from '../../paintball/ring.ts';
+import { deal, make, sits } from '../band/places.ts';
+import { codeOf } from '../dress/deal.ts';
+import { PLACES as DRESSED } from '../dress/places.ts';
+import { withDress } from '../dress/world.ts';
 import { island } from '../island.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from '../parklife/stands.ts';
@@ -38,10 +42,10 @@ test('the line comes round to where it began, without a kink or a jolt', () => {
   assert.ok(Math.abs(Math.abs(turn) - 2 * Math.PI) < 0.1, `it goes round once, not ${turn / 2 / Math.PI} times`);
 });
 
-test('nothing on the island stands where the train goes', () => {
-  const hit = new Set<string>();
-  for (let s = 0; s < LENGTH; s += 0.4) for (const [off, low, high] of [[-1.42, 0.45, 3.3], [-1.1, 0.3, 3.5], [-0.6, 0.3, 3.7], [0, 0.3, 4.2], [0.6, 0.3, 3.7], [1.1, 0.3, 3.5], [1.42, 0.45, 3.3]]) {
-    const [x, y, z] = beside(s, off); if (overlaps(world, x - 0.12, y + low, z - 0.12, x + 0.12, y + high, z + 0.12)) hit.add(`${Math.round(s)}: ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}, ${off} off`);
+test('nothing on the island stands where the train goes, whatever state its places are found in', () => {
+  const hit = new Set<string>(), most = Math.max(...DRESSED.map(p => p.states.length)), worlds = [world, ...Array.from({ length: most }, (_, n) => withDress(world, codeOf(DRESSED.map(p => p.states[n] ? n + 1 : 0))))];
+  for (const w of worlds) for (let s = 0; s < LENGTH; s += 0.4) for (const [off, low, high] of [[-1.42, 0.45, 3.3], [-1.1, 0.3, 3.5], [-0.6, 0.3, 3.7], [0, 0.3, 4.2], [0.6, 0.3, 3.7], [1.1, 0.3, 3.5], [1.42, 0.45, 3.3]]) {
+    const [x, y, z] = beside(s, off); if (overlaps(w, x - 0.12, y + low, z - 0.12, x + 0.12, y + high, z + 0.12)) hit.add(`${Math.round(s)}: ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}, ${off} off`);
   }
   assert.deepEqual([...hit], []);
 });
@@ -50,6 +54,13 @@ test('nothing that the island deals out lies or stands where the train goes', ()
   for (const [what, all] of Object.entries({ LOOT, CLEARINGS, RODS, VIEWERS, FIRES, SPRINGS, STALLS, KITES })) for (const [x, y, z] of all) assert.ok(!inTheWay(x, y, z, 0.3), `${what} at ${x}, ${z}`);
   for (const m of world.marks ?? []) assert.ok(m.kind === 'railway' || !inTheWay(m.x, m.y, m.z, 0.5), `a ${m.kind} at ${m.x}, ${m.z}`);
   for (const g of GROUNDS) for (let a = -11; a <= 11; a++) for (let b = -11; b <= 11; b++) assert.ok(!inTheWay(g.x + a, g.y, g.z + b), `the show ground at ${g.x}, ${g.z}`);
+  for (const p of DRESSED) for (const q of p.states) for (const [x, y, z] of q.finds) assert.ok(!inTheWay(x, y, z, 0.3), `something of the ${q.id} at ${x}, ${z}`);
+  for (const q of sits(world)) assert.ok(!inTheWay(q.fx, q.fy, q.fz, 0.1), `a seat at ${q.x}, ${q.z}`);
+  for (let n = 1; n <= 40; n++) {
+    let r = n; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647, { made } = make(world, rnd);
+    for (const [, x, y, z] of made) assert.ok(!inTheWay(x, y, z, 1), `something to sit on at ${x}, ${z}`);
+    for (const q of deal(world, rnd)) assert.ok(!inTheWay(q.x, q.y, q.z, 0.3), `a ${q.kind} at ${q.x}, ${q.z}`);
+  }
 });
 
 test('there is floor all along the line, and somewhere to stand aside on every bridge and in every tunnel', () => {

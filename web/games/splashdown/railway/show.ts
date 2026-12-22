@@ -34,8 +34,8 @@ const FULL = 34, TURNS = 150, GATES = 110;
 const STROKE = Math.PI * BIG, RAIL = 11;
 /** How far off each of its noises is heard. Its whistle is heard all over the island. */
 const WHISTLED = 520, WORKED = 150, ROLLED = 60, RUNG = 130, WARNED = 80;
-/** Beyond this, in metres, a sound is made in your own ears, as those with a place of their own have faded away by 46 m. */
-const EARS = 28;
+/** Beyond this, in metres, a sound is made in your own ears, as those with a place of their own have faded away by PLACED (kit/three/sound.ts). */
+const EARS = 28, PLACED = 46;
 /** How fast its clock may be put right, as a share of how fast it goes, and by how many ticks at once it is only set. */
 const EASE = 0.35, SET = 45;
 /** The most paint kept on it, and seconds that a line about it stays up. */
@@ -66,11 +66,12 @@ export const showRailway: Show = stage => {
   let glowed = 0;
 
   const far = (x: number, y: number, z: number) => Math.hypot(x - cam.x, y - cam.y, z - cam.z);
-  /** At a place, or if it is too far off for that, faint and from its side. */
+  /** At a place, or if it is too far off for that, faint and from its side. It fades with how far off it is the same way on both sides of that. */
   function hear(s: Sound, at: Spot, loud: number, reach: number, follow = false) {
-    const d = far(at.x, at.y, at.z); if (d > reach) return;
-    if (d < EARS) sound(s, at.x, at.y, at.z, loud, follow ? { follow: () => at } : undefined);
-    else { const a = field.cam.rotation.y, side = ((at.x - cam.x) * Math.cos(a) - (at.z - cam.z) * Math.sin(a)) / d; tell(s, side * 0.8, loud * (1 - d / reach) ** 1.4 * 0.75); }
+    const d = far(at.x, at.y, at.z); if (d > Math.max(reach, PLACED)) return;
+    const near = Math.max(0, 1 - d / PLACED) ** 1.6, level = Math.max(near, 0.75 * Math.max(0, 1 - d / reach) ** 1.4);
+    if (d < EARS) sound(s, at.x, at.y, at.z, loud * level / near, follow ? { follow: () => at } : undefined);
+    else { const a = field.cam.rotation.y, side = ((at.x - cam.x) * Math.cos(a) - (at.z - cam.z) * Math.sin(a)) / d; tell(s, side * 0.8, loud * level); }
   }
   /** A place on a car that goes along with it. */
   const spots: { c: number; x: number; y: number; z: number; at: Spot }[] = [];

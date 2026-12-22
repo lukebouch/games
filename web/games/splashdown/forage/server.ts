@@ -12,7 +12,7 @@ import { landOf } from '../wildlife/land.ts';
 import { grazing, lures } from './beasts.ts';
 import { met } from './ball.ts';
 import { grown, sow, type Grown, type Taken } from './place.ts';
-import { GLOW, HOT, LUNGS, NAMELESS, ODD, PUFFBALL, SLOTS, plantOf, type Effect, type Id } from './plants.ts';
+import { GLOW, HOT, LUNGS, NAMELESS, ODD, PUFFBALL, plantOf, type Effect, type Id } from './plants.ts';
 import { eat } from './step.ts';
 
 export type Told = {
@@ -140,4 +140,3 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   };
 };
 const spot = ({ x, y, z }: Grown): Spot => ({ x, y, z });
-export const patchOf = (n: number) => Math.floor(n / SLOTS);

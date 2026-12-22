@@ -103,8 +103,6 @@ export const creak: Sound = k => { const hz = between(60, 84), s = shaped(k, [[0
 /** Going round and round, slower and slower, wanting oil. */
 export const squeal = (turns = 9): Sound => k => { let at = 0; for (let i = 0; i < turns; i++) { const f = 1500 - i * 46; k.tone({ wave: 'sine', from: f * 0.86, to: f, t: k.t + at, len: 0.1, vol: 0.09 * (1 - i / turns / 1.5), out: k.out }); k.tone({ wave: 'triangle', from: f * 1.5, to: f * 1.3, t: k.t + at + 0.05, len: 0.06, vol: 0.03, out: k.out }); at += 0.13 + i * 0.045; } };
 export const boing: Sound = ({ t, out, tone }) => { for (let i = 0; i < 7; i++) tone({ wave: 'triangle', from: 190 + i * 14, to: 430 - i * 26, t: t + i * 0.085, len: 0.1, vol: 0.3 * (1 - i / 8), out }); tone({ wave: 'sawtooth', from: 95, to: 260, t, len: 0.5, vol: 0.05, out }); };
-/** A long bendy thing let go. */
-export const twung: Sound = ({ t, out, tone }) => { for (let i = 0; i < 10; i++) tone({ wave: 'triangle', from: 128, to: 122, t: t + i * 0.055, len: 0.06, vol: 0.3 * (1 - i / 11), out }); };
 export const pop: Sound = ({ t, out, tone, hiss, noise, crunch }) => { hiss(crunch, t, 0.07, 0.8, out, ['lowpass', 5200, 900]); hiss(noise, t, 0.03, 0.6, out, ['highpass', 1800]); tone({ wave: 'sine', from: 620, to: 120, t, len: 0.06, vol: 0.4, out }); };
 export const poof: Sound = ({ t, out, hiss, noise, tone }) => { hiss(noise, t, 0.34, 0.5, out, ['lowpass', 1500, 240]); tone({ wave: 'sine', from: 300, to: 700, t: t + 0.02, len: 0.13, vol: 0.12, out }); };
 export const rustle: Sound = ({ t, out, hiss, noise }) => { for (let i = 0; i < 5; i++) hiss(noise, t + i * 0.05 + between(0, 0.03), between(0.06, 0.14), 0.24 * (1 - i / 7), out, ['bandpass', between(1800, 3800), 1100]); };

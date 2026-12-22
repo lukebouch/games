@@ -19,7 +19,6 @@ const THERE = 9, FOE = 26;
 const TRIES = [[0, 1], [-0.45, 1], [0.45, 1], [-1, 1], [1, 1], [-0.8, -1], [0.8, -1]] as const, AHEAD = 66, AGAIN = 14;
 
 type Trip = { to: Spot; /** Where they get in. */ by: Spot; /** Which one they are after or in. */ id: number; till: number; aboard: boolean; /** The nearest they have been, and when. */ best: number; at: number; /** What they do now, and the best so far of what they are thinking over. */ now: readonly [number, number]; next: readonly [number, number]; score: number };
-export type Chauffeur = ReturnType<typeof chauffeur>;
 
 /** `beside` is where to get in, `free` is where one stands if nobody has it, and `leave` gets them out. */
 export function chauffeur(host: Host, count: () => number, beside: (id: number) => Spot | null, free: (id: number) => Drive | null, leave: (p: Player) => void) {

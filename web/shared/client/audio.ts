@@ -1,14 +1,14 @@
 // Plays the shared soundtrack and the sound effects, locked to the server's clock.
 import * as M from '../music.ts';
 import { replaying } from './replay.ts';
-import { Stems, recordingOf } from './stems.ts';
+import { Stems, performerOf, recordingOf, type Performer } from './stems.ts';
 import { CHANNELS, gainOf, onVolume, volume, type Channel } from './volume.ts';
 
 const AHEAD = 0.3, HIDDEN_AHEAD = 2.5; // hidden tabs wake about once a second, so they queue further ahead
 let ctx: AudioContext | null = null, music: GainNode, fx: GainNode, room: DelayNode;
 let noise: AudioBuffer, crunch: AudioBuffer, waves: Record<string, PeriodicWave>;
 let cues: M.Cue[] = [];
-const buses = new Map<string, { cue: M.Cue; gain: GainNode; next: number; until: number; stems?: Stems }>();
+const buses = new Map<string, { cue: M.Cue; gain: GainNode; next: number; until: number; stems?: Performer }>();
 const key = (c: M.Cue) => `${c.mode},${c.seed},${c.start}`;
 // Separate from the music and fx gains, because ducking moves the music gain.
 const gates = {} as Record<Channel, GainNode>, inputs = {} as Record<Channel, GainNode>;
@@ -232,6 +232,7 @@ function pump() {
     // A game's recordings are known once it has loaded, which may be after its music has begun.
     const rec = b.stems ? undefined : recordingOf(cue);
     if (rec) b.stems = new Stems(ctx!, rec, b.gain, intensity);
+    b.stems ??= performerOf(cue)?.(cue, ctx!, b.gain);
     if (b.stems) { b.stems.keep(audioTime(cue.start)!, intensity, volume('music') > 0); return; }
     const step = M.stepLen(cue);
     // Long gaps (sleep, suspended audio) are skipped, never caught up.

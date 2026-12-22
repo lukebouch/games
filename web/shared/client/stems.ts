@@ -12,6 +12,13 @@ const recordings = new Map<Mode, (seed: number) => Recording | undefined>();
 export function record(mode: Mode, of: (seed: number) => Recording | undefined) { recordings.set(mode, of); }
 export const recordingOf = (c: Cue) => recordings.get(c.mode)?.(c.seed);
 
+/** Plays one cue. `keep` is called often: `zero` is the audio time the cue starts at, which may change as clocks are compared, `level` how intense the game says things are, and `wanted` is false while the music is off, when nothing should be fetched or worked out. */
+export interface Performer { keep(zero: number, level: number, wanted: boolean): void; stop(): void }
+const performers = new Map<Mode, (cue: Cue, c: AudioContext, into: AudioNode) => Performer>();
+/** For music that a game makes in the browser as it goes, by what is happening to whoever is listening. The mode itself is made with `register`, on both sides, with no notes. */
+export function perform(mode: Mode, by: (cue: Cue, c: AudioContext, into: AudioNode) => Performer) { performers.set(mode, by); }
+export const performerOf = (c: Cue) => performers.get(c.mode);
+
 /** How much of a layer is heard. */
 export function loudness({ from, to }: Pick<Layer, 'from' | 'to'>, intensity: number) {
   const x = to <= from ? +(intensity >= to) : Math.max(0, Math.min(1, (intensity - from) / (to - from)));
@@ -39,7 +46,7 @@ const RISE = 1.5, FALL = 2.5, RETRY = 5000, DRIFT = 0.12;
 type Voice = { layer: Layer; gain: GainNode; buffer: AudioBuffer | null; source: AudioBufferSourceNode | null; /** The audio time its beginning was, or would have been, at. */ zero: number };
 
 /** One cue's recording, playing. */
-export class Stems {
+export class Stems implements Performer {
   private voices: Voice[];
   private gone = false;
   private level: number;

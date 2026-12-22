@@ -30,6 +30,7 @@ import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
+import { FAR_EYE, FAR_SKY, farMeshes, farSea } from './far/look.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
@@ -270,6 +271,10 @@ export class Field {
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
     this.dayFogNear = w.backdrop.land ? 110 - mist * 24 : 60;
     this.dayFogFar = w.backdrop.land ? 1050 - mist * 260 : 190;
+    // Out where there are islands kilometres off, the air is clearer, and the eye sees them.
+    const far = w.backdrop.land?.far;
+    if (far) { this.dayFogNear = far.clear * 0.06; this.dayFogFar = seen.clear.value = far.clear; }
+    this.cam.far = far ? FAR_EYE : 1600; this.lastFov = 0;
     this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : new Fog(p.fog, this.dayFogNear, this.dayFogFar);
     seen.air.value = this.scene.fog.color;
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
@@ -393,6 +398,7 @@ export class Field {
     }
     const horizon = new Color(night ? '#192648' : p.fog);
     this.distant.push(skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar));
+    if (w.backdrop.land?.far) this.distant[0].scale.setScalar(FAR_SKY);
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
@@ -568,9 +574,10 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, this.waterFast); m.renderOrder = 1;
+      const m = new Mesh(g, v.far ? farSea(this.time, this.ripples, this.bg) : this.waterFast); m.renderOrder = 1;
       this.extras.push(m);
     }
+    if (v.far) this.extras.push(...farMeshes(v.far, this.bg));
   }
   /** Goes with the camera, so the sky is never any nearer. */
   private distant: (Mesh | Points)[] = [];

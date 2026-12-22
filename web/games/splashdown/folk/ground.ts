@@ -1,8 +1,9 @@
 // Where the island's people can walk: the floors as they really are, jetties, decks and doorsteps among them, a metre at a time and only as far as somebody asks.
 // The server finds the ways, and browsers stand feet on the same floors.
-import { cast, wadeDepth, type World } from '../../paintball/world.ts';
+import { cast, wadeDepth, type Post, type World } from '../../paintball/world.ts';
 import { fits } from '../../paintball/physics.ts';
 import type { Spot } from '../parts.ts';
+import { clear, strewn } from '../toys/toy.ts';
 
 /** How high a step they take, up or down, in metres. */
 export const STEP = 0.6;
@@ -60,16 +61,23 @@ export function patch(w: World, from: Spot, r: number, most = 900): Spot[] {
   return all;
 }
 
+/** How far from their middle they are kept from whatever else stands about for this match. */
+const CLEAR = 0.26;
+/** Whatever stands about that is in the way of somebody going from one of those places to the other: everything within reach, but for what they are in already or are going into, as a bed is. */
+const between = (w: World, a: Spot, b: Spot): readonly Post[] => strewn(w).filter(l => { const r = l.r + CLEAR; return Math.abs(l.x - a.x) < 70 && Math.abs(l.z - a.z) < 70 && (l.x - a.x) ** 2 + (l.z - a.z) ** 2 > r * r && (l.x - b.x) ** 2 + (l.z - b.z) ** 2 > r * r; });
+/** Whether something stands about there. */
+export const taken = (w: World, x: number, y: number, z: number, all = strewn(w)) => all.some(l => (l.x - x) ** 2 + (l.z - z) ** 2 < (l.r + CLEAR) ** 2 && y < l.y1 && y + 1.5 > l.y0) || !clear(w, x, z, CLEAR);
+
 /** How far apart a straight line is looked at, in metres. */
 const EVERY = 0.3;
 /** Whether they can walk straight there. The floors on the way go into `floors`, if that is given. */
-export function straight(w: World, a: Spot, b: Spot, floors?: number[]): boolean {
+export function straight(w: World, a: Spot, b: Spot, floors?: number[], about = between(w, a, b)): boolean {
   const dx = b.x - a.x, dz = b.z - a.z, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dz * dz) / EVERY));
   let y = a.y;
   if (floors) floors.length = 0;
   for (let i = 1; i <= n; i++) {
     const at = stand(w, a.x + dx * i / n, a.z + dz * i / n, y);
-    if (at === null) return false;
+    if (at === null || i < n && taken(w, a.x + dx * i / n, at, a.z + dz * i / n, about)) return false;
     y = at; floors?.push(y);
   }
   return Math.abs(y - b.y) < STEP;
@@ -79,8 +87,8 @@ type Node = { x: number; y: number; z: number; from: Node | null; cost: number; 
 
 /** The corners of a way there on foot, the last of them the place itself, or null if there is none within `most` metres looked at. Between two of them the floor is never far from a straight line, so whoever is told only the corners knows how high it is. */
 export function way(w: World, from: Spot, to: Spot, most = 2400): Spot[] | null {
-  const floors: number[] = [];
-  if (straight(w, from, to)) return corners([from, to]);
+  const floors: number[] = [], about = between(w, from, to);
+  if (straight(w, from, to, undefined, about)) return corners([from, to]);
   const nodes = new Map<number, Node>(), heap: Node[] = [], gx = mid(to.x), gz = mid(to.z);
   const left = (x: number, z: number) => { const i = Math.abs(x - gx), k = Math.abs(z - gz); return Math.max(i, k) + 0.42 * Math.min(i, k); };
   const push = (n: Node) => { let a = heap.push(n) - 1; while (a) { const p = a - 1 >> 1; if (heap[p].rank <= n.rank) break; heap[a] = heap[p]; a = p; } heap[a] = n; };
@@ -99,7 +107,7 @@ export function way(w: World, from: Spot, to: Spot, most = 2400): Spot[] | null 
       const cost = n.cost + far, known = nodes.get(keyOf(w, n.x + i, n.z + k, n.y));
       if (known && known.cost <= cost) continue;
       const y = over(w, n.x, n.y, n.z, i, k);
-      if (y === null) continue;
+      if (y === null || (n.x + i !== gx || n.z + k !== gz) && taken(w, n.x + i, y, n.z + k, about)) continue;
       const key = keyOf(w, n.x + i, n.z + k, y), was = nodes.get(key);
       if (was && was.cost <= cost) continue;
       const next: Node = { x: n.x + i, y, z: n.z + k, from: n, cost, rank: cost + left(n.x + i, n.z + k), done: false };
@@ -115,7 +123,7 @@ export function way(w: World, from: Spot, to: Spot, most = 2400): Spot[] | null 
   const tight: Spot[] = [back[0]];
   for (let i = 0; i < back.length - 1;) {
     let next = i + 1;
-    for (let far = Math.min(back.length - 1, i + 24); far > next; far -= far - next > 8 ? 4 : 1) if (straight(w, back[i], back[far])) { next = far; break; }
+    for (let far = Math.min(back.length - 1, i + 24); far > next; far -= far - next > 8 ? 4 : 1) if (straight(w, back[i], back[far], undefined, about)) { next = far; break; }
     tight.push(back[next]); i = next;
   }
   return corners(tight);
@@ -125,7 +133,7 @@ export function way(w: World, from: Spot, to: Spot, most = 2400): Spot[] | null 
     for (let i = 1; i < all.length; i++) {
       let a = all[i - 1];
       const b = all[i];
-      if (straight(w, a, b, floors)) {
+      if (straight(w, a, b, floors, about)) {
         const n = floors.length, x0 = a.x, z0 = a.z, dx = b.x - x0, dz = b.z - z0;
         for (let j = 0, was = 0; j < n - 1; j++) {
           // Whether going straight on from the last corner past here strays too far from any floor there has been.

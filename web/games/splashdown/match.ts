@@ -117,8 +117,9 @@ export class Splashdown extends PaintballMatch {
     if (sky.wind) this.flight.wind = sky.wind;
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
-    this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), folk(host, sky.view().sky, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room + 1 })))];
+    const locals = folk(host, sky.view().sky, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room + 1 })));
+    this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys), ...locals.posts];
+    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), locals];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

@@ -8,16 +8,17 @@ import { GADGET, type Vec } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
 import { roundsOf, GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
-import { sees } from '../../paintball/world.ts';
+import { sees, type Post } from '../../paintball/world.ts';
 import { ROOM, standsOf } from '../parklife/stand.ts';
 import { CLEARINGS, LOOT, PLACES } from '../places.ts';
 import { dayAt } from '../skies/today.ts';
-import { fieldOf } from '../toys/toy.ts';
+import { fieldOf, strew, strewn } from '../toys/toy.ts';
 import { CROSS, DANCE, DOWN, DOWNS, DUCK, GIVE, GONE, HABIT, HAIL, HOVER, HURRY, IDLE, NAP, OFF, PACK, POINT as POINTS, RISE, RUN, SAIL, SULK, Trail, UPS, WALK, WATCH, WORK, crew, dm, here, lasts, newAt, there, where, type Act, type At } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT, type Favour } from './favours.ts';
-import { open, stand, straight, way } from './ground.ts';
+import { open, stand, straight, taken, way } from './ground.ts';
 import { settle, type Busy, type Site } from './homes.ts';
 import * as L from './lines.ts';
+import { lumpsOf, strikes } from './lumps.ts';
 import { APART, FOLK, MANY, type Person } from './people.ts';
 import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TALK, TODO, stain } from './told.ts';
 
@@ -56,7 +57,7 @@ type Folk = {
 };
 
 /** `only` is for a page or a test that wants somebody of its own, in some home of theirs. */
-export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: readonly Busy[] = [], only?: readonly number[]): Part & { readonly folk: readonly Folk[] } {
+export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: readonly Busy[] = [], only?: readonly number[]): Part & { readonly folk: readonly Folk[]; readonly posts: readonly Post[] } {
   // From where the toys have come to stand, which is never the same twice. Not a roll of the match's own dice, so whatever else those are for comes out as it would without them.
   const rnd = seeded(room.reduce((a, b) => (a * 31 + Math.round(b.x * 10) * 7 + Math.round(b.z * 10)) % 2147483647, 7) + 2147483647), w = h.world, span = (a: number, b: number) => a + rnd() * (b - a), some = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)];
   const all: Folk[] = [], errands = new Map<number, Errand>(), gripped = new Set<number>(), spot = newAt();
@@ -83,8 +84,12 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     }
     const at = (p: Spot & { yaw: number }) => [dm(p.x), dm(p.y), dm(p.z), Math.round(p.yaw * 100)];
     who = all.flatMap(f => [f.p, ...at(f.home.work), ...at(f.home.crate), ...at(f.home.bed), EXITS.indexOf(f.home.how), ...at(f.home.out)]);
+    litter();
+    for (const f of all) f.home.yard = f.home.yard.filter(q => !taken(w, q.x, q.y, q.z));
     for (const f of all) offer(f);
   })();
+  /** Sets out what of theirs is in the way. */
+  function litter() { strew(w, lumpsOf(who, night, i => all[i].act[0] === RISE || all[i].act[0] === GONE)); }
 
   // ---- What they would like done
   /** Something new, for whoever comes by: a favour if there is one to be done from here, or else a swap. */
@@ -102,7 +107,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     const { work } = f.home, dry = (p: { x: number; z: number }) => h.inside(p.x, p.z, 90);
     if (v.sort === POSE) return { at: work, on: -1 };
     if (v.sort === FETCH) {
-      const near = [...LOOT, ...CLEARINGS].map(([x, y, z]) => ({ x, y, z })).filter(p => { const d = off(p, work); return d > 20 && d < 58 && Math.abs(p.y - work.y) < 12 && dry(p) && stand(w, p.x, p.z, p.y) !== null && open(w, p, 5, 0.4); });
+      const near = [...LOOT, ...CLEARINGS].map(([x, y, z]) => ({ x, y, z })).filter(p => { const d = off(p, work); return d > 20 && d < 58 && Math.abs(p.y - work.y) < 12 && dry(p) && !taken(w, p.x, p.y, p.z) && stand(w, p.x, p.z, p.y) !== null && open(w, p, 5, 0.4); });
       return near.length ? { at: some(near), on: -1 } : null;
     }
     if (v.sort === SPLAT) { const near = (fieldOf(w)?.toys ?? []).filter(t => v.toys!.includes(t.k.name) && off(t, work) < 75 && Math.abs(t.y - work.y) < 22 && dry(t)), t = near.length ? some(near) : null; return t && { at: { x: t.x, y: t.y, z: t.z }, on: t.i }; }
@@ -166,7 +171,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   const told = (f: Folk, tick: number) => (tick < f.act[1] ? f.was : f.act);
   /** Where they will be once word of what is next is everywhere, and that tick. */
   function from(f: Folk): number { const t = h.ticks + REACT; where(w, f.k.pace, told(f, t), t, spot); return t; }
-  function begin(f: Folk, act: Act, stays: number) { f.was = told(f, h.ticks); f.act = act; f.until = act[1] + ticks(lasts(f.k.pace, act) + stays); }
+  function begin(f: Folk, act: Act, stays: number) { f.was = told(f, h.ticks); f.act = act; f.until = act[1] + ticks(lasts(f.k.pace, act) + stays); if (act[0] === RISE || act[0] === GONE) litter(); }
   /** Something to do right there. */
   function stop(f: Folk, what: number, yaw: number, stays: number) { const t = from(f); begin(f, here(what, t, spot, yaw), stays); }
   /** Something to do over there, if there is a way. */
@@ -375,7 +380,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     return f <= 1 && y > -BALL_R && y < tall + BALL_R ? f : null;
   }
   return {
-    folk: all,
+    folk: all, get posts() { return strewn(w); },
     moved(p, k) {
       const press_ = !!(k.b & GADGET), was = gripped.has(p.id);
       if (press_ === was) return;
@@ -403,7 +408,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       if (t && TUNES.includes(t.k.name)) for (const f of all) if (off(f.at, t) < 30 && !away(f) && !f.fled && !asleep(f) && f.act[0] !== DANCE && f.act[0] !== DUCK && f.at.rest >= 0 && !f.gift) { stop(f, DANCE, f.at.yaw, 9); if (rnd() < 0.7) say(f, L.TUNE); }
     },
     blocks(ox, oy, oz, dx, dy, dz) {
-      let near: number | null = null;
+      let near = strikes(strewn(w), BALL_R, ox, oy, oz, dx, dy, dz);
+      met = null;
       for (const f of all) {
         if (f.act[0] === GONE || f.act[0] === DOWN && f.at.rest > 2 || Math.abs(f.at.x - ox) > 12 || Math.abs(f.at.z - oz) > 12) continue;
         const { wide, tall } = f.k, low = f.act[0] === NAP ? 0.5 : f.act[0] === DUCK && f.at.rest >= 0 ? 0.62 : 1;

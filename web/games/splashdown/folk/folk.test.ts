@@ -12,7 +12,7 @@ import type { World } from '../../paintball/world.ts';
 import type { Host, Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
-import { fieldOf } from '../toys/toy.ts';
+import { fieldOf, strewn } from '../toys/toy.ts';
 import { KINDS as TOYS } from '../toys/table.ts';
 import { NONE } from '../twists/days.ts';
 import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK } from './act.ts';
@@ -111,9 +111,9 @@ test('a ball stops at them and leaves its paint, they stay in, and will not talk
   const { part, f, m, go, meet, press, errand, ask, me } = setup([DOLLY], { people: 2 });
   ask(favour(FETCH, DOLLY), { x: 0, y: 0, z: 0 });
   go(2); meet(); meet(2, f, 2.2); go(0.2);
-  const way = [f.at.x, f.at.y + 1, f.at.z + 0.9, 0, 0, -1] as const, along = part.blocks!(...way);
+  const way = [f.at.x, f.at.y + 1, f.at.z + 0.9, 0, 0, -1] as const, over = part.blocks!(f.at.x, f.at.y + 2.7, f.at.z + 2, 0, 0, -4), along = part.blocks!(...way);
+  assert.equal(over, null, 'or goes over their head');
   assert.ok(along !== null && along < 1);
-  assert.equal(part.blocks!(f.at.x + 1.5, f.at.y + 1, f.at.z + 2, 0, 0, -4), null);
   part.hit!(me, [f.at.x, f.at.y + 1, f.at.z + 0.3]); go(0.3);
   assert.equal(m.view().folk!.coats[0].length, 1); assert.equal(f.act[0], CROSS);
   go(4); press(); assert.equal(errand(), undefined); go(0.4); assert.equal(f.act[0], SULK);
@@ -244,4 +244,33 @@ test('hardly anything is sent about them, and there are words for all of it', ()
   assert.ok(sent < 3500, `${sent} in a minute`);
   FOLK.forEach((k, p) => { for (let cue = 0; cue < 18; cue++) if (cue !== 1 && cue !== 2) for (const l of linesOf(p, cue)) assert.ok(l.length < 74, `${k.name}: ${l}`); for (const sort of [3, 4, 7, 9, 10, 11, 12, 13, 14]) assert.ok(linesOf(p, sort).length || sort === 9, `${k.name} says nothing for ${sort}`); assert.ok(FAVOURS.some(v => v.who === p), k.name); });
   for (const v of FAVOURS) for (const name of v.toys ?? []) assert.ok(TOYS.some(t => t.name === name), name);
+});
+
+test('nobody walks through what they have pitched, and paint stops at it', () => {
+  const { h: { world: w }, part, f, go, put, body } = setup([PLUM]), hut = strewn(w).reduce((a, l) => (l.y1 - l.y0 > a.y1 - a.y0 ? l : a));
+  let tried = 0;
+  for (let i = 0; i < 8; i++) {
+    const s = Math.sin(i * 0.785), c = Math.cos(i * 0.785), at = { x: hut.x + s * 3, z: hut.z + c * 3 }, y = stand(w, at.x, at.z, hut.y0);
+    if (y === null || [0.5, 1, 1.5, 2].some(d => stand(w, hut.x + s * d, hut.z + c * d, y) === null)) continue;
+    tried++; put(1, at.x, y, at.z);
+    for (let n = 0; n < 40; n++) { go(TICK * 3, { fwd: 1, yaw: i * 0.785 }); assert.ok(near(body, hut) > hut.r, 'they are never in it'); }
+    const met = part.blocks!(at.x, y + 1.2, at.z, -s * 3, 0, -c * 3);
+    assert.ok(met !== null && met * 3 < 3 - hut.r + 0.1, `paint got ${met}`);
+  }
+  assert.ok(tried > 1); assert.ok(f.home.yard.every(p => near(p, hut) > hut.r));
+});
+
+test('they go round what stands about, their own things and the toys', () => {
+  const { h: { world: w }, part, go } = setup([DOLLY, HETTY, GUS], { seed: 5 });
+  let walked = 0;
+  for (let i = 0; i < 90; i++) {
+    go(1);
+    for (const f of part.folk) {
+      if (f.at.v < 0.1 || f.act[1] < 0) continue;
+      const goal = { x: f.act[f.act.length - 3] / 10, z: f.act[f.act.length - 1] / 10 };
+      walked++;
+      for (const l of strewn(w)) assert.ok(near(l, f.at) > l.r || near(l, goal) < l.r + 0.3 || near(l, { x: f.act[4] / 10, z: f.act[6] / 10 }) < l.r + 0.3, `${f.k.name} walked through something at ${l.x}, ${l.z}`);
+    }
+  }
+  assert.ok(walked > 10, `${walked}`);
 });

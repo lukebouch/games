@@ -10,14 +10,14 @@ import { ALIVE } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
 import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
-import { groundAt, waterAt, type World } from '../../paintball/world.ts';
+import { groundAt, waterAt, type Post, type World } from '../../paintball/world.ts';
 import { KINDS, NAMES, kindOf } from '../gear.ts';
 import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
 import { creak } from '../toys/sounds.ts';
-import { fieldOf } from '../toys/toy.ts';
+import { fieldOf, strew, strewn } from '../toys/toy.ts';
 import { cluck } from '../wildlife/sounds.ts';
 import { BOARDS, CROSS, DANCE, DOWN, DUCK, FILLS, GONE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, OPENS, PACK, RISE, RUN, SAIL, SULK, Trail, UNDER, WORK, crew, newAt, where, type Act, type At } from './act.ts';
 import { ACROSS, Canvas, DOWN as LONG, type Sitter } from './canvas.ts';
@@ -26,6 +26,7 @@ import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
 import { CASTS, open } from './ground.ts';
 import type { Place } from './homes.ts';
 import * as L from './lines.ts';
+import { lumpsOf, strikes } from './lumps.ts';
 import { LOOKS } from './looks.ts';
 import { DOLLY, FOLK, GUS, HETTY, NELL, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK, type Person } from './people.ts';
 import { balloon, bed, boat, bunch, camp, easel, hatch, lie, line, onEasel, props, snores, type Setting } from './props.ts';
@@ -67,7 +68,8 @@ export const showFolk: Show = s => {
   field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: One[] = [], who: readonly number[] | null = null, wares: readonly number[] | null = null, says: readonly number[] | null = null, mode = 0, tick = 0, time = 0, since = 0, turn = 0, hour = 'day', rain = 0, cold = false;
   let errand: readonly [number, number] | null = null, loud = -CALM, bar = 0, over = false;
-  let places: ((id: number) => Spot | undefined) | null = null;
+  /** What of theirs is in the way, and what it was worked out for: whoever is about, and how many balloons have gone. */
+  let litter: readonly Post[] = [], strewnFor: readonly number[] | null = null, left = 0, places: ((id: number) => Spot | undefined) | null = null;
   const LOST = new Float32Array(4), paint = (c: number) => paintColor(mode, c), sitters: Sitter[] = [], point = new Vector3();
   /** The light on whatever is being drawn now, for when it stops shining. */
   let lamp: Light = MARK;
@@ -76,13 +78,15 @@ export const showFolk: Show = s => {
   // ---- What is said, over whoever says it
   const bubble = document.createElement('div'), by = document.createElement('b'), words = document.createElement('span');
   bubble.className = 'sd-said'; bubble.append(by, words); s.hud.append(bubble);
-  let speaker: One | null = null, wide = 0, tall = 0, across = 1, down = 1;
+  let speaker: One | null = null, wide = 0, tall = 0, across = 1, down = 1, roof = 0, looked = 0;
+  /** How far down what is always said at the top of the screen comes. The radio is only there while it is on. */
+  const above = () => { looked = time; roof = down * 0.13; for (const e of s.hud.querySelectorAll<HTMLElement>('.pb-radio')) if (e.offsetHeight) roof = Math.max(roof, e.offsetTop + e.offsetHeight + 8); };
   function show(o: One | null) {
     if (o === speaker && (!o || words.textContent === o.words)) return;
     speaker = o; bubble.classList.toggle('on', !!o);
     if (!o) return;
     by.textContent = o.k.name; words.textContent = o.words;
-    wide = bubble.offsetWidth; tall = bubble.offsetHeight; across = s.hud.clientWidth; down = s.hud.clientHeight;
+    wide = bubble.offsetWidth; tall = bubble.offsetHeight; across = s.hud.clientWidth; down = s.hud.clientHeight; above();
   }
   /** Over their head, wherever that is on the screen, but never over what you are aiming at. */
   function hang(o: One) {
@@ -90,7 +94,8 @@ export const showFolk: Show = s => {
     point.set(b.x, b.y + o.k.tall + 0.35, b.z).project(field.cam);
     const x = (point.x + 1) / 2 * across, y = Math.min((1 - point.y) / 2 * down, down / 2 - Math.min(70, down * 0.1)) - 12;
     if (point.z > 1 || x < -wide / 3 || x > across + wide / 3) { bubble.style.visibility = 'hidden'; return; }
-    const left = clamp(x - wide / 2, 8, Math.max(8, across - wide - 8)), top = Math.max(down * 0.13, y - tall);
+    if (time - looked > 0.4) above();
+    const left = clamp(x - wide / 2, 8, Math.max(8, across - wide - 8)), top = Math.max(roof, y - tall);
     bubble.style.visibility = ''; bubble.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
     bubble.style.setProperty('--to', `${Math.round(clamp(x - left - wide / 2, 18 - wide / 2, wide / 2 - 18))}px`);
   }
@@ -308,6 +313,8 @@ export const showFolk: Show = s => {
     lamp = boxes.light = MARK; r.reset().move(ware.x, ware.y + (lies ? v.thing === 'scout' ? 1.45 : 1.05 : 3.4), ware.z).scale(mine ? Math.min(3, 1 + d / 45) : 0.8); sign(r, t, mine ? WANTS : '#fff6e0', false);
   }
 
+  const flown = (o: One) => o.act[0] === RISE || o.act[0] === GONE;
+
   // ---- What you can do about one of them
   const onFoot = (m: Mine | null): m is Mine => !!m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride;
   /** Whoever E would reach, by the server's own rule (server.ts by). */
@@ -378,6 +385,9 @@ export const showFolk: Show = s => {
       const w = s.world();
       if (!v?.folk || !w) return;
       time += dt; since += dt; tick += dt / TICK; turn++;
+      const away = all.reduce((a, o) => a + +flown(o), 0);
+      if (strewnFor !== who || left !== away) { strewnFor = who; left = away; litter = lumpsOf(who!, hour === 'night', i => flown(all[i])); }
+      if (strewn(w) !== litter) strew(w, litter);
       for (const o of all) step(o, dt, w);
       const b = Math.floor(time / S.BAR);
       if (b !== bar) { bar = b; const o = all.find(o => o.p === OOMPAH); if (o && offTo(o.at) < 46 && (o.set.busy || o.act[0] === HABIT && o.at.rest >= 0) && !dozing(o)) play(o, S.oompah(b, o.ware.f >= 0 && FAVOURS[o.ware.f].thing === 'drumstick'), 0.5); }
@@ -404,7 +414,7 @@ export const showFolk: Show = s => {
       return out;
     },
     blocks(ox, oy, oz, dx, dy, dz) {
-      let near: number | null = null;
+      let near = strikes(litter, BALL_R, ox, oy, oz, dx, dy, dz);
       for (const o of all) {
         const what = o.act[0];
         if (what === GONE || what === DOWN && o.at.rest > 2 || Math.abs(o.at.x - ox) > 12 || Math.abs(o.at.z - oz) > 12) continue;

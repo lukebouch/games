@@ -30,7 +30,7 @@ import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
-import { skyBy, type Sky } from './heavens.ts';
+import { skyBy, thinWall, type Sky } from './heavens.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
@@ -240,6 +240,8 @@ export class Field {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
     this.flood(w);
+    const wall = this.wall.material as MeshBasicMaterial, thin = !!w.heavens;
+    if (wall.vertexColors !== thin) { this.wall.geometry.dispose(); this.wall.geometry = thin ? thinWall() : new CylinderGeometry(1, 1, 1, 160, 1, true); wall.vertexColors = thin; wall.needsUpdate = true; }
     this.daylightFile = night ? undefined : daylightUrl(w);
     this.outdoors = new Outdoors(w, b.wheels, this.ripples);
     if (!night && w.backdrop.land) {
@@ -1089,6 +1091,7 @@ void main() {
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
     (m.material as MeshBasicMaterial).opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
+    if (w.heavens) { m.position.set(q.x, Math.min(this.cam.position.y, w.ceiling), q.z); m.scale.set(q.r, 1, q.r); return; }
     const lo = this.sea ? -40 : -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }

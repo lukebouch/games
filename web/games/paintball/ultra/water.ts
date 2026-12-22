@@ -11,13 +11,14 @@ import { kept, type Ctx, type Frame, type Maker, type Place } from './context.ts
 import { cloudLight } from './common.ts';
 import { litFog, shadeLit } from './field.ts';
 import { lit, skyLight, spotAt, SPOTS } from './light.ts';
+import { gradient, halo } from './sky.ts';
 import { state, u } from './uniforms.ts';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
-type Recipe = { kind: string; fast: boolean; /** The sea, whose bed shows in the shallows. */ clear?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
+type Recipe = { kind: string; fast: boolean; /** The sea, whose bed shows in the shallows. */ clear?: boolean; /** And the rest of it, out to the horizon. */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -207,7 +208,7 @@ class MirrorNode extends Node {
 
 /** Water in play: the swell, ripples, rings, foam, mirror and sunlight (water.ts WATER_LIGHT and WATER_FINISH). */
 function fullWater(r: Recipe, material: Material, ctx: Ctx) {
-  const m = base();
+  const m = base(), open = r.clear || r.far;
   const time = reference('value', 'float', r.time), sky = reference('sky', 'color', r) as unknown as V3;
   const ripples = r.ripples;
   const ringData = Array.from({ length: MAX_RINGS }, () => new Vector4());
@@ -239,8 +240,8 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const stream = pixel(vChannel.xy).sub(vec2(time.mul(1.65), 0));
     // On the sea the crests bend this way and that, and come in gusts (shading.ts `water`).
     const roam = p.yx.mul(vec2(.171, .137)).add(vec2(.4, 2.1)).sin().mul(2.3).add(p.yx.mul(vec2(-.43, .39)).add(p.mul(.11)).sin().mul(.9));
-    const gust = r.clear ? smoothstep(-.5, 1.3, p.dot(vec2(.13, .05)).add(p.y.mul(.09).sin().mul(2)).add(time.mul(.11)).sin().add(p.dot(vec2(-.06, .17)).add(p.x.mul(.07).sin().mul(2)).sin().mul(.8))) : float(1);
-    const q = r.clear ? p.add(roam) : p;
+    const gust = open ? smoothstep(-.5, 1.3, p.dot(vec2(.13, .05)).add(p.y.mul(.09).sin().mul(2)).add(time.mul(.11)).sin().add(p.dot(vec2(-.06, .17)).add(p.x.mul(.07).sin().mul(2)).sin().mul(.8))) : float(1);
+    const q = open ? p.add(roam) : p;
     const wind = q.sub(vec2(.78, .19).mul(time));
     const uv = mix(wind, stream, river);
     const bend = uv.dot(vec2(1.7, 3.8)).add(time.mul(.8)).sin().toVar();
@@ -275,7 +276,7 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const tone = bands(band.mul(.08).add(.92).add(wave.mul(.065).mul(fine)), 10);
     const diffuse = mix(lagoon(shore, tone, grazing, sky), vec3(.78, .96, 1), bands(clamp(foam, 0, 1), 5).mul(fine)).toVar();
     foam.mulAssign(fine);
-    const s = shadeLit(ctx.lights, diffuse, up, light, null);
+    const s = shadeLit(ctx.lights, diffuse, up, light, null, open ? .25 : 1);
     const directDiffuse = diffuse.mul(s.direct);
     const out = diffuse.mul(s.indirect).add(directDiffuse).toVar();
     if (mirror && mirrorNode) {
@@ -291,6 +292,11 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
         out.assign(mirrorWater(out, reflected, g2, shore));
         out.addAssign(vec3(.35, .46, .5).mul(foam));
       });
+    }
+    // No mirror is drawn for the far sea, only what would mostly be in it.
+    if (r.far) {
+      const night = !!ctx.place?.night, off = reflect(eye.negate(), up).toVar();
+      out.assign(mirrorWater(out, gradient(off, u.sun, u.air, sky, night).add(halo(off, u.sun, night)), g2, shore));
     }
     // Light on the water after the mirror. The direct term already knows about roofs, bridges and passing clouds.
     If(isDay().and(directDiffuse.g.greaterThan(.001)), () => {

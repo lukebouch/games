@@ -159,7 +159,7 @@ export type LitOptions = { bounce?: boolean; fog?: boolean; transparent?: boolea
 export type Shade = { diffuse: V3; n: V3; world: V3; light: Node<'vec4'>; direct: V3; indirect: V3 };
 
 /** Light reaching a Lambert surface of colour `diffuse` facing `n`, both world space. Fragment stage. */
-export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bounce: V3 | null): Shade {
+export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bounce: V3 | null, clouds = 1): Shade {
   const world = u.eye.add(positionWorld.sub(cameraPosition));
   // Three divides the sky's light by π; the lamps and bounce are added after, as they are (shading.ts \`lit\`).
   const indirect = skyLight(n).mul(light.a).div(PI).add(light.rgb.mul(mix(float(1), u.lamps, step(.02, light.a)).mul(2))).toVar();
@@ -168,7 +168,7 @@ export function shadeLit(l: Lights, diffuse: V3, n: V3, light: Node<'vec4'>, bou
   const sun = lit.sun.mul(dotNL).toVar();
   If(u.mainView.and(dotNL.greaterThan(0)).and(lit.shadowed.greaterThan(.5)), () => { sun.mulAssign(l.sunShadow); });
   // Clouds cross the sun only by day.
-  If(u.day.greaterThan(.5), () => { sun.mulAssign(cloudLight(world, u.sun)); });
+  If(u.day.greaterThan(.5), () => { sun.mulAssign(clouds === 1 ? cloudLight(world, u.sun) : mix(float(1), cloudLight(world, u.sun), clouds)); });
   const direct = sun.mul(light.a.mul(1.15).min(1).mul(.2).add(.8)).toVar();
   If(u.mainView.and(lit.spots), () => {
     for (let i = 0; i < SPOTS; i++) {

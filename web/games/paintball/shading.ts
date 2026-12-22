@@ -1093,11 +1093,12 @@ void main() {
   });
 }
 /** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality.
- * `clear` is for the sea inside the fence, which shows what is under it. */
-export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection, clear = false) {
+ * `part` is for the sea: inside the fence, where it shows what is under it, or what goes on from there to the horizon. */
+export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection, part?: 'clear' | 'far') {
+  const clear = part === 'clear';
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => (fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water') + (clear ? 'clear' : '') + seaKey();
-  m.userData.ultra = { kind: 'water', fast, reflection, time, ripples, sky, clear };
+  m.customProgramCacheKey = () => (fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water') + (part ?? '') + seaKey();
+  m.userData.ultra = { kind: 'water', fast, reflection, time, ripples, sky, clear, far: part === 'far' };
   // One draw for both sides, before anything else see-through: it hides from above whatever is in the water, and from below what is in the air.
   if (clear) { m.transparent = true; m.forceSinglePass = true; }
   m.onBeforeCompile = (s, gl) => {
@@ -1151,12 +1152,15 @@ if (seaIn) {
 }`).replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + CEILING);
     // A pond's crests and pools of light come round again every few metres, which from a parachute over the open sea is a grid. Out here they
     // bend this way and that and come in gusts, and the bed has its own net of light.
-    if (clear && !fast) s.fragmentShader = s.fragmentShader
+    if (part && !fast) s.fragmentShader = s.fragmentShader
       .replace('vec2 wind = p -', 'vec2 roam = 2.3 * sin(p.yx * vec2(.171, .137) + vec2(.4, 2.1)) + .9 * sin(p.yx * vec2(-.43, .39) + p * .11);\nfloat gust = seaBeam(p * .55 + 40.);\nvec2 wind = p + roam -')
       .replace('foam = 0.48 *', 'foam = (.12 + .5 * gust) *')
       .replace('float crest = smoothstep(0.65, 1.48, wave) * fine;', 'float crest = smoothstep(0.65, 1.48, wave) * fine * (.25 + .9 * gust);')
       .replace('vec2 tile = p *', 'vec2 tile = (p + roam) *')
       .replace('(0.15 + 0.24 * shore));', '(0.15 + 0.24 * shore) * (.12 + .6 * gust));');
+    // The shadow of a cloud on the sky's own light is hardly there: on the open sea it would be a dark blotch.
+    s.fragmentShader = s.fragmentShader.replace('*= cloudLight(world, sun)', '*= mix(1., cloudLight(world, sun), abs(vWater.y - seaLevel) < .3 ? .25 : 1.)');
+    if (!clear && (fast || part)) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if (abs(vWater.y - seaLevel) < .1) outgoingLight = seaBeyond(outgoingLight, vWater.xyz, g2);\n#include <opaque_fragment>');
     // Look down into it and it is clear, out across it and it is all sky. What shines on it shows whatever is below.
     if (clear) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float seaDepth = (1. - vWater.w) * .7;
 float solid = mix(.12, .46, smoothstep(.3, 10., seaDepth));
@@ -1168,14 +1172,15 @@ diffuseColor.a = solid;
   return m;
 }
 
-/** The square sun or moon, its halo and the gradient down to the horizon in one draw. */
-export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false, wet = false) {
+/** The square sun or moon, its halo and the gradient down to the horizon in one draw. Over a sea it goes on below that as the haze the water ends in,
+ * and `wet` is for whoever is in the water. */
+export function skyDome(high: string, horizon: Color, night: boolean, disc = 1, polar = false, ocean = false, wet = false) {
   const east = new Vector3(seen.sun.value.z, 0, -seen.sun.value.x).normalize();
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false,
-    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(wet ? { SEA: 1 } : {}) },
+    defines: { ...(night && polar ? { AURORA: 1 } : {}), ...(ocean ? { OCEAN: 1 } : {}), ...(wet ? { SEA: 1 } : {}) },
     uniforms: {
-      ...(wet ? sea.uniforms : {}),
+      ...(wet ? sea.uniforms : {}), ...(ocean ? { airColour: seen.air } : {}),
       aurora: seen.aurora, drift: seen.drift, weatherMap: seen.weatherMap, high: { value: new Color(high) }, horizon: { value: horizon },
       sun: seen.sun, bloom: seen.glow, sunlight: seen.sunColour, east: { value: east }, night: { value: night }, wide: { value: disc },
     },
@@ -1195,6 +1200,9 @@ ${AURORA}
 ${GRADIENT}
 #ifdef SEA
 ${SEA}
+#endif
+#ifdef OCEAN
+uniform vec3 airColour;
 #endif
 void main() {
   vec3 dir = normalize(ray);
@@ -1219,11 +1227,14 @@ void main() {
     vec3 disc = night ? vec3(0.67, 0.78, 1.0) : vec3(1.0, 1.0, 0.88);
     sky = mix(disc, sky, smoothstep(size - .0018, size + .0018, box));
   }
+  #ifdef OCEAN
+    sky = mix(airColour, sky, smoothstep(-.05, 0., dir.y));
+  #endif
   gl_FragColor = vec4(sky, 1.0);
   #include <colorspace_fragment>
 }`,
   });
-  material.userData.ultra = { kind: 'sky', high: new Color(high), horizon, night, disc, east, polar };
+  material.userData.ultra = { kind: 'sky', high: new Color(high), horizon, night, disc, east, polar, ocean };
   const dome = new Mesh(new SphereGeometry(1500, 24, 16), material);
   dome.renderOrder = 2; dome.frustumCulled = false;
   return dome;

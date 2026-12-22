@@ -97,6 +97,7 @@ export class Field {
   private waterFast = water(this.time, this.ripples, this.bg, true);
   /** Deep water, on a map that has it. */
   private sea?: Sea;
+  private farSea?: { mesh: Mesh; material: Material };
   /** Whether the camera is under water. Not in a dry room down there. Known from `updateFrustum` on, before anything of the frame is drawn. */
   get under() { return !!this.sea?.under; }
   /** What is wholly above the sea is drawn as on any map, by materials that know nothing of water. These are their twins that do, for what
@@ -341,14 +342,14 @@ export class Field {
     }
     const level = seaLevel(w);
     for (const { y, patches: waterP } of waterPatches(w)) {
-      const clear = isSea(level, { y }), reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection, clear);
+      const clear = isSea(level, { y }), reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection, clear ? 'clear' : undefined);
       if (clear) material.side = DoubleSide;
       const meshes = waterP.map(g => {
         const m = new Mesh(g, material);
         m.receiveShadow = true; m.renderOrder = clear ? -1 : 1;
         return m;
       });
-      const fast = clear ? water(this.time, this.ripples, this.bg, true, undefined, true) : undefined;
+      const fast = clear ? water(this.time, this.ripples, this.bg, true, undefined, 'clear') : undefined;
       if (fast) fast.side = DoubleSide;
       this.waterPlanes.push({ y, meshes, reflection, material, ...(fast ? { fast } : {}) });
       this.waterMeshes.push(...meshes); this.extras.push(...meshes);
@@ -397,8 +398,8 @@ export class Field {
       }
     }
     const horizon = new Color(night ? '#192648' : p.fog);
-    const dome = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar);
-    if (this.sea) { const wet = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar, true); wet.geometry.dispose(); this.pair(dome.material as Material, wet.material as Material); }
+    const dome = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar, !!this.sea);
+    if (this.sea) { const wet = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar, true, true); wet.geometry.dispose(); this.pair(dome.material as Material, wet.material as Material); }
     this.distant.push(dome);
     if (night) {
       this.distant.push(this.stars());
@@ -549,8 +550,10 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, this.waterFast); m.renderOrder = 1;
+      const m: Mesh = new Mesh(g, this.waterFast); m.renderOrder = 1;
       this.extras.push(m);
+      // Unless there is a sea on both sides of the fence, which is all one.
+      if (this.sea) { this.farSea = { mesh: m, material: water(this.time, this.ripples, this.bg, false, undefined, 'far') }; m.material = this.farSea.material; }
     }
   }
   /** Goes with the camera, so the sky is never any nearer. */
@@ -677,6 +680,7 @@ void main() {
     const mats = new Set<Material>();
     for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); if (plane.fast) mats.add(plane.fast); }
     this.waterPlanes = [];
+    if (this.farSea) mats.add(this.farSea.material); this.farSea = undefined;
     this.reflectionSkip = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
@@ -808,6 +812,7 @@ void main() {
     for (const { material, meshes, fast } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? fast ?? this.waterFast : material; m.receiveShadow = !low;
     }
+    if (this.farSea) this.farSea.mesh.material = low ? this.waterFast : this.farSea.material;
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
     if (!low && !this.night) {

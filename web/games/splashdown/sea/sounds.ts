@@ -1,5 +1,6 @@
 // Going in, coming up, swimming and breathing. Under water everything is dulled on its way out (paintball/spatial.ts), so what is heard there is loud and low.
 import type { Sound } from '../../paintball/sounds.ts';
+import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 type Kit = Parameters<Sound>[0];
@@ -47,10 +48,8 @@ export const heart = (near: number): Sound => ({ t, out, tone }) => {
 };
 /** The deep itself, in pieces laid half over each other, `PIECE` seconds each. */
 export const PIECE = 3;
-export const deep: Sound = ({ t, out, tone, hiss, crunch }) => {
-  const g = out.context.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + PIECE / 2); g.gain.linearRampToValueAtTime(0, t + PIECE);
-  g.connect(out);
+export const deep: Sound = k => {
+  const { t, tone, hiss, crunch } = k, g = swell(k, 0.5, PIECE);
   hiss(crunch, t, PIECE * 9, 0.22, g, ['lowpass', 210]);
   for (const hz of [49, 73.4]) tone({ wave: 'sine', from: hz, t, len: PIECE, vol: 0.09, out: g, hold: true });
 };

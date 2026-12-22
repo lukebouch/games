@@ -1,18 +1,12 @@
 // Rain, wind and thunder.
 import type { Sound } from '../../paintball/sounds.ts';
 import { PIECE } from '../sounds.ts';
+import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
-/** As in ../sounds.ts: pieces laid half over each other are as loud all through. */
-function swell({ t, out }: Parameters<Sound>[0], vol: number) {
-  const g = out.context.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + PIECE / 2); g.gain.linearRampToValueAtTime(0, t + PIECE);
-  g.connect(out);
-  return g;
-}
 /** Rain, `hard` from 0 to 1, heard out in it or, dull and drumming, from `under` a roof. */
 export const raining = (hard: number, under: boolean): Sound => k => {
-  const out = swell(k, (under ? 0.5 : 0.34) * (0.35 + 0.65 * hard));
+  const out = swell(k, (under ? 0.5 : 0.34) * (0.35 + 0.65 * hard), PIECE);
   k.hiss(k.noise, k.t, PIECE * 9, 0.5, out, ['bandpass', under ? 620 : 2600]);
   k.hiss(k.crunch, k.t, PIECE * 9, under ? 0.4 : 0.16, out, ['lowpass', under ? 480 : 900]);
   // A few drops near enough to be heard one by one.
@@ -20,7 +14,7 @@ export const raining = (hard: number, under: boolean): Sound => k => {
 };
 /** Wind that blows `wind` times as hard as a breeze. It rises and falls a little with each piece. */
 export const blowing = (wind: number): Sound => k => {
-  const f = Math.min(1, (wind - 1) / 2.4), out = swell(k, 0.05 + 0.3 * f);
+  const f = Math.min(1, (wind - 1) / 2.4), out = swell(k, 0.05 + 0.3 * f, PIECE);
   k.hiss(k.noise, k.t, PIECE * 9, 0.6, out, ['bandpass', between(240, 420) + 260 * f]);
   k.hiss(k.crunch, k.t, PIECE * 9, 0.4, out, ['lowpass', 220]);
   if (f > 0.5) k.hiss(k.noise, k.t, PIECE * 9, 0.09 * f, out, ['bandpass', between(900, 1300)]);

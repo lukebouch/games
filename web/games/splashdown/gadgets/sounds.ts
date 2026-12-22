@@ -1,5 +1,6 @@
 // The jetpack's roar, and the hook thrown, caught, wound in and let go.
 import type { Sound } from '../../paintball/sounds.ts';
+import { swell } from '../swell.ts';
 
 /** Seconds that one piece of the roar lasts, and one of the winding in. The next starts halfway, and the two fade into each other. */
 export const PIECE = 0.5, WIND = 0.3;
@@ -11,10 +12,8 @@ export const ignite: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   hiss(crunch, t, 0.24, 0.5, out, ['lowpass', 320, 1300]); hiss(noise, t + 0.02, 0.3, 0.22, out, ['bandpass', 700, 2300]);
 };
 /** Burning, higher as the fuel goes: `left` is how much there is of it. */
-export const roar = (left: number): Sound => ({ t, out, tone, hiss, noise, crunch }) => {
-  const g = out.context.createGain(), up = 1 + (1 - left) * 0.35;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + PIECE / 2); g.gain.linearRampToValueAtTime(0, t + PIECE);
-  g.connect(out);
+export const roar = (left: number): Sound => k => {
+  const { t, tone, hiss, noise, crunch } = k, g = swell(k, 0.8, PIECE), up = 1 + (1 - left) * 0.35;
   hiss(crunch, t, PIECE * 9, 0.55, g, ['lowpass', 520 * up]); hiss(noise, t, PIECE * 9, 0.2, g, ['bandpass', 1500 * up]);
   for (const hz of [62, 93.5]) tone({ wave: 'sawtooth', from: hz * up, t, len: PIECE, vol: 0.06, out: g, hold: true });
 };

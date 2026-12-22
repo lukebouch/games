@@ -1,5 +1,6 @@
 // A chest: how it hums, creaks open and what it plays then, and what hops out coming down.
 import type { Sound } from '../../paintball/sounds.ts';
+import { swell } from '../swell.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
@@ -7,8 +8,7 @@ const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 export const HUM = 1.6;
 /** Soft voices on an open fifth: low and woody, or high and shimmering for a gilded one. */
 export const hum = (gilded: boolean): Sound => k => {
-  const { t, tone } = k, out = k.out.context.createGain();
-  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + HUM / 2); out.gain.linearRampToValueAtTime(0, t + HUM); out.connect(k.out);
+  const { t, tone } = k, out = swell(k, 1, HUM);
   for (const [n, vol] of gilded ? [[62, 0.1], [69, 0.1], [74, 0.07], [78, 0.05]] as const : [[50, 0.1], [57, 0.07]] as const) {
     tone({ wave: 'sine', from: midi(n) * 1.003, t, len: HUM, vol, out, hold: true }); tone({ wave: 'triangle', from: midi(n) * 0.997, t, len: HUM, vol: vol * 0.45, out, hold: true });
   }

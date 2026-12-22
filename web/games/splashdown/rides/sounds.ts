@@ -1,20 +1,13 @@
 // What the rides sound like. Those that go on are made in pieces, PIECE seconds long, each laid half over the last.
 import type { Sound } from '../../paintball/sounds.ts';
+import { swell } from '../swell.ts';
 
 /** How long each piece of a noise that goes on is. The next starts halfway through it. */
 export const PIECE = 0.6;
 const between = (low: number, high: number) => low + Math.random() * (high - low);
-type Args = Parameters<Sound>[0];
-/** Swells and fades, so that pieces laid half over each other are as loud all through. */
-function swell({ t, out }: Args, vol: number, len = PIECE) {
-  const g = out.context.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len / 2); g.gain.linearRampToValueAtTime(0, t + len);
-  g.connect(out);
-  return g;
-}
 /** Wheels singing along a zip line's cable at `v` metres a second: higher the faster, with a tick for each strand. */
 export const whirr = (v: number): Sound => k => {
-  const f = Math.min(1, v / 18), hz = 150 + 520 * f, out = swell(k, 0.25 + 0.5 * f);
+  const f = Math.min(1, v / 18), hz = 150 + 520 * f, out = swell(k, 0.25 + 0.5 * f, PIECE);
   k.tone({ wave: 'sawtooth', from: hz, t: k.t, len: PIECE, vol: 0.045, out, hold: true });
   k.tone({ wave: 'triangle', from: hz * 2.01, t: k.t, len: PIECE, vol: 0.09, out, hold: true });
   k.tone({ wave: 'sine', from: hz * 3.02 + 14, t: k.t, len: PIECE, vol: 0.05 * f, out, hold: true });
@@ -38,7 +31,7 @@ export const twang: Sound = ({ t, out, tone, hiss, noise }) => {
 };
 /** A cable car going along at `v` metres a second, wheels over rope. */
 export const hum = (v: number): Sound => k => {
-  const f = Math.min(1, v / 9), out = swell(k, 0.25 + 0.5 * f), hz = 62 + 60 * f;
+  const f = Math.min(1, v / 9), out = swell(k, 0.25 + 0.5 * f, PIECE), hz = 62 + 60 * f;
   for (const m of [1, 1.503, 2.01]) k.tone({ wave: 'triangle', from: hz * m, t: k.t, len: PIECE, vol: 0.12 / m, out, hold: true });
   k.hiss(k.crunch, k.t, PIECE * 9, 0.16, out, ['lowpass', 260 + 300 * f]);
   k.hiss(k.noise, k.t, PIECE * 9, 0.05 * f, out, ['bandpass', 1700]);
@@ -81,7 +74,7 @@ export const boing = (k: number): Sound => ({ t, out, tone, hiss, crunch }) => {
 };
 /** Deep under the ground, `f` of the way to going off, with a bubble now and then. */
 export const rumble = (f: number): Sound => k => {
-  const out = swell(k, 0.35 + 0.65 * f);
+  const out = swell(k, 0.35 + 0.65 * f, PIECE);
   k.tone({ wave: 'sine', from: 34 + 14 * f, t: k.t, len: PIECE, vol: 0.4, out, hold: true }); k.tone({ wave: 'triangle', from: 51 + 20 * f + between(-2, 2), t: k.t, len: PIECE, vol: 0.2, out, hold: true });
   k.hiss(k.crunch, k.t, PIECE * 9, 0.4, out, ['lowpass', 130 + 170 * f]);
   for (let i = 0; i < 2 + 5 * f; i++) { const hz = between(170, 420); k.tone({ wave: 'sine', from: hz, to: hz * 1.9, t: k.t + between(0, PIECE * 0.8), len: 0.07, vol: 0.12, out }); }
@@ -90,6 +83,6 @@ export const rumble = (f: number): Sound => k => {
 export const whoosh: Sound = ({ t, out, tone, hiss, noise, crunch }) => { tone({ wave: 'sine', from: 85, to: 30, t, len: 0.8, vol: 0.7, out }); hiss(crunch, t, 1.1, 0.8, out, ['lowpass', 500, 1600]); hiss(noise, t, 1.4, 0.5, out, ['bandpass', 500, 3200]); };
 /** A column of water and steam standing in the air, `f` of its full height. */
 export const gush = (f: number): Sound => k => {
-  const out = swell(k, 0.25 + 0.55 * f);
+  const out = swell(k, 0.25 + 0.55 * f, PIECE);
   k.hiss(k.noise, k.t, PIECE * 9, 0.42, out, ['lowpass', 1500 + 2200 * f]); k.hiss(k.noise, k.t, PIECE * 9, 0.25, out, ['bandpass', 3300]); k.hiss(k.crunch, k.t, PIECE * 9, 0.5, out, ['lowpass', 220]);
 };

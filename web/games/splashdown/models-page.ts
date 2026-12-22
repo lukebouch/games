@@ -1,13 +1,15 @@
 // A bare page that draws the models for scripts/splashdown-models.ts, lit much as on the field.
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
-import { POSE, fighter } from '../paintball/models.ts';
+import { BACK, FEET, POSE, fighter } from '../paintball/models.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
 import { crate, smoke } from './drops/models.ts';
+import { flames, grapnel, wornHook, wornJets, wornKey } from './gadgets/models.ts';
+import { worn, wornFin } from './sea/models.ts';
 import { FLEET, fleetCounts } from './fleet/shots.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
@@ -29,6 +31,16 @@ const jumper = (b: Boxes, i: number, x: number, y: number, z: number, a: Partial
 const FLAT = indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float32Array(64 * 64) }, boxes: [], ladders: [], water: [], lamps: [], flags: [], palette: { azimuth: 0, elevation: 45 } } as never);
 /** Eight of them in a row. */
 const loot = (gap: number, from = 0) => (b: Boxes) => KINDS.slice(from, from + 8).forEach((k, i) => find(b.rig.reset().move((3.5 - i) * gap, 0, 0), k, k === 'smock' ? 0.35 : 2.2 + i * 0.35));
+/** What is worn or carried, on whoever has it. */
+const wearing = (b: Boxes, yaw: number) => [0, 1, 2, 3, 4].forEach(i => {
+  const r = b.rig, on = (f: () => void) => { r.m.set(BACK); f(); };
+  fighter(r.reset().move((2 - i) * 1.7, i === 1 ? 0.5 : 0, 0).ry(yaw + 0.35), { ...POSE, c: COLORS[i], outfit: i % 3, team: -1, air: i === 1 });
+  if (i === 0 || i === 2) { on(() => worn(r)); for (const f of FEET) { r.m.set(f); wornFin(r); } }
+  if (i === 1 || i === 2) on(() => wornJets(r, i === 2));
+  if (i === 1) on(() => flames(r, false, 1, 1));
+  if (i === 3) { on(() => wornHook(r, false)); grapnel(r.reset().move(-1.7 - 0.85, 2.1, 0).ry(1)); }
+  if (i === 4) on(() => wornKey(r, 0));
+});
 /** Everything there is a picture of. */
 const SHOTS: Record<string, Shot> = {
   ...FLEET,
@@ -47,6 +59,10 @@ const SHOTS: Record<string, Shot> = {
   settling: { eye: [9, 5, 9], to: [0, 2.5, -2], fov: 60, size: 14, ground: 0, draw: b => { for (const [i, t] of [0.5, 1, 1.5].entries()) lying(b.rig, heap(FLAT, { by: i + 1, p: [(i - 1) * 9, 0, 0], yaw: 0 }, null), COLORS[i], t); } },
   loot: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75) },
   gear: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 8) },
+  gadgets: { eye: [0, 2.4, -8.4], to: [0, 1, 0], fov: 46, size: 7, ground: 0, draw: b => KINDS.slice(16).forEach((k, i) => find(b.rig.reset().move((2 - i) * 1.75, 0, 0), k, 2 + i * 0.4)) },
+  // From behind and from in front: a tank and fins, a jetpack, both, a hook, and a key.
+  wearing: { eye: [0, 2.2, -8.6], to: [0, 1, 0], fov: 50, size: 7, ground: 0, draw: b => wearing(b, 0) },
+  'wearing-behind': { eye: [0, 2.2, -8.6], to: [0, 1, 0], fov: 50, size: 7, ground: 0, draw: b => wearing(b, Math.PI) },
   'loot-25m': { eye: [0, 1.65, -25], to: [0, 0.8, 0], fov: 40, size: 14, ground: 0, grass: true, draw: loot(3, 8) },
   crate: { eye: [7, 5, -11], to: [0, 3.6, 0], fov: 60, size: 14, ground: 0, draw: b => { const a = { open: 1, head: 0.4, nose: 0, bank: 0.1, left: 0, right: 0 }; canopy(hung(b.rig, -4, 3.6, 0, a).scale(1.5), a, '#ff8a1f', 1); crate(hung(b.rig, -4, 3.6, 0, a).move(0, -1.6, 0), false); crate(b.rig.reset().move(3, 0, 0), true); (['goldRifle', 'smock', 'paint', 'boots'] as const).forEach((k, i) => find(b.rig.reset().move(3 + [1.5, 0, -1.5, 0][i], 0, [0, 1.5, 0, -1.5][i]), k, 1)); } },
   smoke: { eye: [10, 2, -75], to: [6, 22, 0], fov: 50, size: 60, ground: 0, draw: b => { smoke(b.rig.reset(), 3); crate(b.rig.reset(), true); } },

@@ -131,7 +131,8 @@ export type Extra = {
 };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
 export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean; /** What their left hand holds on to, with their gun in the other. */ grip?: Pose['grip'];
-  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number };
+  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number;
+  /** Their gun points where they look, however far over they lean. */ aims?: boolean };
 /** A camera of its own, and how far over it leans. */
 export type Soul = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 /** How high their chest is over their feet. */
@@ -1129,7 +1130,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, swim = hang?.swim, tilt = !hang ? 0 : hang.pitch + (swim ? d.pitch * swim.follow : 0), stand = (down = 0) => hang ? r.reset().move(d.x, d.y + (hang.up ?? CHEST), d.z).ry(swim ? d.yaw : hang.yaw).rx(tilt).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
       pose.hands = hang?.hands; pose.sit = hang?.sit; pose.swim = swim; pose.grip = hang?.grip; if (hang) pose.pace = 0;
       // They look and aim where they did, however they lie.
-      if (swim) pose.pitch = d.pitch - tilt;
+      if (swim || hang?.aims) pose.pitch = d.pitch - tilt;
       fighter(stand(), pose);
       if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;

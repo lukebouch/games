@@ -1,11 +1,9 @@
 // Treasure, and the places people left it on Splashdown's island.
 import { C, hash, type Kit } from '../kit.ts';
-import { both, letters } from './parts.ts';
+import { both, chestAt, letters } from './parts.ts';
 import { choice, num, piece } from './piece.ts';
 
 const TAU = Math.PI * 2;
-/** A chest at a spot, its lid to the south: something solid to walk up to. The game draws it, as it opens. */
-export function chestAt(k: Kit, x: number, y: number, z: number, is: 'wood' | 'gilded') { k.off(1.3, 0.8, 0.8, '#8f5642', x, y, z, { hide: true }); k.mark('chest', x, y, z, { is }); }
 piece('Gameplay markers', 'ground', 'Pirate chest', { look: choice('wood', 'wood', 'gilded') }, (k, { look }) => chestAt(k, 0, 0, 0, look));
 
 // ---- Gold

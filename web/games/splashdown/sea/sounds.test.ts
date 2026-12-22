@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from './sounds.ts';
+import * as T from '../gadgets/sounds.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 
 /** How long a sound goes on and how loud its loudest part is, checking that a browser would take every number in it. */
@@ -12,8 +13,8 @@ function measure(s: Sound) {
     hiss: (_: unknown, at: number, len: number, vol: number, _out: unknown, [, a, b]: [string, number, number?]) => { assert.ok(a > 20 && (b ?? 30) > 20); part(at, len, vol); } } as never);
   return { ends, loudest };
 }
-test('every sound of the sea can be played, and none goes on for long or drowns the rest out', () => {
-  for (const [name, s] of Object.entries({ step: S.plunge(0.15), dive: S.plunge(1), surface: S.surface, gasp: S.gasp, top: S.stroke(false), under: S.stroke(true), bubbles: S.bubbles, regulator: S.regulator, heart: S.heart(0), last: S.heart(1), deep: S.deep })) {
+test('every sound of the sea and of the gadgets can be played, and none goes on for long or drowns the rest out', () => {
+  for (const [name, s] of Object.entries({ step: S.plunge(0.15), dive: S.plunge(1), surface: S.surface, gasp: S.gasp, top: S.stroke(false), under: S.stroke(true), bubbles: S.bubbles, regulator: S.regulator, heart: S.heart(0), last: S.heart(1), deep: S.deep, ignite: T.ignite, full: T.roar(1), empty: T.roar(0), splutter: T.splutter, boil: T.boil, thrown: T.thrown, caught: T.caught, wind: T.wind, loosed: T.loosed })) {
     const { ends, loudest } = measure(s); assert.ok(ends < 4.1 && ends > 0.1, `${name} ${ends}`); assert.ok(loudest <= 0.9 && loudest > 0.05, `${name} ${loudest}`);
   }
 });

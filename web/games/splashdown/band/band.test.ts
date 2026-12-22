@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isRobot } from '../../../kit/robots.ts';
 import { seeded } from '../../../kit/math.ts';
+import { Rig } from '../../../kit/three/rig.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import * as G from '../../paintball/rules.ts';
 import * as K from '../../paintball/protocol.ts';
 import { bagOf, fits } from '../../paintball/physics.ts';
-import { cast, type World } from '../../paintball/world.ts';
+import { cast, groundAt, type World } from '../../paintball/world.ts';
 import type { Player } from '../../paintball/match.ts';
 import { step, type Jumper } from '../drop.ts';
 import { SLOTS, gunWith } from '../gear.ts';
@@ -15,9 +16,11 @@ import { Splashdown } from '../match.ts';
 import type { Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
+import type { wildlife } from '../wildlife/wildlife.ts';
 import { MADE, PLAYS, POSES, SET, SITS, bands, turnOf, type One } from './company.ts';
 import { KINDS } from './kinds.ts';
 import { deal, make, sits, type Left, type Sit } from './places.ts';
+import { newPosed, playing, rest } from './poses.ts';
 import type { band } from './server.ts';
 
 const world = island();
@@ -53,6 +56,15 @@ test('every match leaves its instruments somewhere else, all of them on the floo
     if (all.some(q => all.filter(o => Math.hypot(o.x - q.x, o.z - q.z) < 14).length > 2)) bandsOf++;
   }
   assert.equal(seen.size, 10); assert.equal(bandsOf, 10);
+});
+test('whoever plays the alphorn that is part of the island sits behind it, with their mouth to it and both hands on it', () => {
+  const q = deal(world, seeded(7)).find(q => q.look < 0)!, p = newPosed(), at = { x: 0, y: 0, z: 0 }, r = new Rig(() => {}); assert.ok(q);
+  playing(p, q.kind, { look: q.look, beat: 2.3, busy: 1, flash: 0, far: false }, 1); rest(p, at, q.x, q.y, q.z, q.yaw);
+  const body = () => r.reset().move(at.x, at.y + p.up, at.z).ry(p.yaw).rx(p.pitch).rz(-p.roll).move(0, -1.25, 0).scale(0.94), horn = world.boxes.filter(b => Math.hypot((b.x0 + b.x1) / 2 - q.x, (b.z0 + b.z1) / 2 - q.z) < 3 && b.y0 > q.y + 0.4 && b.y1 < q.y + 0.65);
+  const off = () => Math.min(...horn.map(b => Math.hypot(Math.max(b.x0 - r.m[9], 0, r.m[9] - b.x1), Math.max(b.y0 - r.m[10], 0, r.m[10] - b.y1), Math.max(b.z0 - r.m[11], 0, r.m[11] - b.z1))));
+  body().move(0, 1.34, 0).rx(-p.nod).move(0, 0.1, -0.27); assert.ok(off() < 0.12, `their mouth is ${off().toFixed(2)} m off`);
+  for (const h of p.hands) { body().move(0, 0.67, 0).move(h[0], h[1], h[2]); assert.ok(off() < 0.05, `a hand is ${off().toFixed(2)} m off`); }
+  body().move(0, 0.72, 0); assert.ok(r.m[10] - q.y < 0.25, 'they are not sitting down');
 });
 test('there is somewhere to sit of every sort, on something, with room to be there, and nobody hangs their feet over dry land', () => {
   const all = [...sits(world), ...make(world, seeded(3)).sits]; assert.ok(all.length > 150); assert.deepEqual([...new Set(all.map(s => s.pose))].sort((a, b) => a - b), POSES.map((_, i) => i));
@@ -115,6 +127,15 @@ test('who plays with whom goes by who can hear whom, and those who take the tune
   const one = (id: number, kind: (typeof KINDS)[number], x: number, since = id): One => ({ id, kind: KINDS.indexOf(kind), x, z: 0, since });
   const all = bands([one(3, 'fiddle', 24), one(1, 'guitar', 0), one(2, 'accordion', 12), one(4, 'pan', 80)]); assert.deepEqual(all.map(b => b.map(o => o.id)), [[1, 2, 3], [4]]);
   assert.deepEqual(turnOf(all[0], 1, 0), { leads: 2, turn: 0 }); assert.notEqual(turnOf(all[0], 2, 0).turn, turnOf(all[0], 3, 0).turn); assert.notEqual(turnOf(all[0], 2, 0).turn, turnOf(all[0], 2, 1).turn);
+});
+test('animals come to listen to whoever plays, and don’t mind somebody sitting by', () => {
+  const s = setup(2), { herds } = s.m.parts.find((p): p is ReturnType<typeof wildlife> => 'herds' in p)!, cows = herds.all.filter(a => a.k.name === 'cow'), at = cows[0].at, q = s.part.left[0] as { x: number; y: number; z: number };
+  // As if it had been left a little way off from them.
+  const spot = Array.from({ length: 16 }, (_, i) => ({ x: at.x + Math.sin(i * Math.PI / 8) * 26, z: at.z + Math.cos(i * Math.PI / 8) * 26 })).map(p => ({ ...p, y: groundAt(world, p.x, p.z) })).find(p => Math.abs(p.y - at.y) < 2 && fits(world, p.x, p.y + 0.05, p.z) && fits(world, p.x + 2, groundAt(world, p.x + 2, p.z) + 0.05, p.z))!;
+  Object.assign(q, spot); for (const id of [1, 2]) s.put(id, spot.x, spot.y + 0.05, spot.z); s.part.put(s.m.find(1)!, s.part.left[0]); const x = spot.x + 2, y = groundAt(world, x, spot.z), z = spot.z;
+  s.part.put(s.m.find(2)!, { pose: 0, x, y: y + 0.5, z, yaw: 0, fx: x, fy: y, fz: z, of: 0 });
+  const near = () => herds.all.filter(a => Math.hypot(a.at.x - spot.x, a.at.z - spot.z) < 16).length, was = near(); let most = 0; for (let i = 0; i < 50 && most < was + 3; i++) { s.go(1); most = Math.max(most, near()); }
+  assert.ok(s.body(1).perch && s.body(2).perch); assert.ok(most >= was + 3, `${was} at first, and ${most} at the most`);
 });
 test('robots play and sit when they have nothing better to do, and are up and off when somebody comes', () => {
   const s = setup(1, { fill: 2 } as never), all = s.m.players.filter(p => isRobot(p.id)), team = all[0].team, bots = all.filter(p => p.team === team).slice(0, 5), clear = ['aboard', 'air', 'laid', 'ride', 'rail', 'drive', 'seat', 'swim', 'line', 'glide', 'breath', 'tumble', 'mount'] as const;

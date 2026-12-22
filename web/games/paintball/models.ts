@@ -275,8 +275,8 @@ export function fighter(r: Rig, p: Pose) {
     if (wide) r.rx(-thigh).rz(-s * wide * 0.9).rx(thigh);
     r.rx(knee);
     o.shin(r, c, s);
-    // A swimmer's toes point.
-    r.rx(swim && !dead ? -0.5 - 0.7 * swim.flat : -(thigh + knee) * (dead ? 0 : 0.8));
+    // A swimmer's toes point, and where a leg is held just so its foot goes with it.
+    r.rx(swim && !dead ? -0.5 - 0.7 * swim.flat : -(thigh + knee) * (dead || held ? 0 : 0.8));
     FEET[s < 0 ? 0 : 1].set(r.m);
     o.foot(r, c, s);
     r.pop();

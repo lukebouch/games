@@ -217,7 +217,7 @@ export class Herds {
 
   tick() {
     const now = this.host.ticks;
-    this.people = this.host.players.filter(p => { const b = jumper(p); return p.alive && !b.aboard && !(b.perch && b.perch.i >= 0) && (!b.air || b.y - floorAt(this.land, b.x, b.z) < 14); });
+    this.people = this.host.players.filter(p => { const b = jumper(p); return p.alive && !b.aboard && !b.perch && (!b.air || b.y - floorAt(this.land, b.x, b.z) < 14); });
     for (const a of this.all) { this.place(a, now); if (a.act[0] === HIDE && a.at.rest > 0) a.under = true; }
     this.listen(now);
     for (let i = now % THINK; i < this.herds.length; i += THINK) this.think(this.herds[i], now);

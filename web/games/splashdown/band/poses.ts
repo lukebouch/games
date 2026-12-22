@@ -12,9 +12,16 @@ export type Posed = Hang & { hands: [Three, Three]; legs: [[number, number], [nu
 export const newPosed = (): Posed => ({ yaw: 0, pitch: 0, roll: 0, up: CHEST, hands: [[0, 0, 0], [0, 0, 0]], legs: [[0, 0], [0, 0]], nod: 0, turn: 0, ahead: 0, rise: 0 });
 /** From their feet to where they turn about when they lean (arena.ts), and to the joint of their hips, at the size they are drawn. */
 const CHEST = 1.25, HIP = 0.677;
+/** The size they are drawn at, and how high the middle of their hips is before that (paintball/models.ts). */
+const SIZE = 0.94, MIDDLE = 0.67;
 /** How far their hips are over what they sit on, and how long a shin is with the foot on it, and a thigh. */
 export const OVER = 0.1; const SHIN = 0.376, THIGH = 0.3;
 const hand = (p: Posed, s: number, x: number, y: number, z: number) => { const h = p.hands[s < 0 ? 0 : 1]; h[0] = x; h[1] = y; h[2] = z; };
+/** Puts a hand on something that stands by itself, that far from where their feet are, however they lean. Only once the rest of them is where it should be. */
+function onto(p: Posed, s: number, x: number, y: number, z: number) {
+  const c = Math.cos(p.pitch), n = Math.sin(p.pitch), C = Math.cos(p.roll), N = Math.sin(p.roll), over = CHEST - HIP, up = y - (HIP + p.rise + over * c), back = z - (over * n - p.ahead), high = up * c + back * n;
+  hand(p, s, (x * C - high * N) / SIZE, (x * N + high * C + CHEST) / SIZE - MIDDLE, (back * c - up * n) / SIZE);
+}
 const leg = (p: Posed, s: number, thigh: number, knee: number) => { const l = p.legs[s < 0 ? 0 : 1]; l[0] = thigh; l[1] = knee; };
 /** Sat with their hips that far over the floor, and their feet on it if they reach. */
 const seated = (p: Posed, hip: number) => { const bend = Math.acos(clamp((hip - SHIN) / THIGH, 0.25, 0.8)); for (const s of both) leg(p, s, bend, -bend); p.rise = hip - HIP; };
@@ -47,7 +54,10 @@ export function playing(p: Posed, kind: Kind, o: Drawn, lively: number) {
     }
     case 'fiddle': { const [x, y, z] = bowing(o); hand(p, -1, -0.42, 0.61, -0.56); hand(p, 1, x, y, z); p.turn = 0.32; p.nod = 0.06 + 0.05 * on; p.roll -= 0.04; break; }
     case 'accordion': { const out = 0.08 + drawn(o) * 0.15 + 0.13; for (const s of both) hand(p, s, s * out, 0.31, -0.33); p.pitch += 0.05; break; }
-    case 'alphorn': hand(p, -1, -0.07, 0.62, -0.52); hand(p, 1, 0.07, 0.66, -0.44); p.nod = -0.02; p.roll *= 0.4; p.pitch *= 0.4; leg(p, -1, 0.1, 0); leg(p, 1, -0.12, 0); break;
+    case 'alphorn':
+      // The island's own lies low, so they sit down behind it with a leg to either side and bend to it.
+      if (o.look < 0) { p.pitch = -0.72; p.roll = 0; p.nod = -0.3; p.rise = 0.13 - HIP; p.ahead = -0.4; for (const s of both) leg(p, s, 2.33, -0.1); p.legs[1][1] += 0.1 * tap; onto(p, -1, -0.09, 0.53, -0.54); onto(p, 1, 0.09, 0.5, -0.45); break; }
+      hand(p, -1, -0.07, 0.62, -0.52); hand(p, 1, 0.07, 0.66, -0.44); p.nod = -0.02; p.roll *= 0.4; p.pitch *= 0.4; leg(p, -1, 0.1, 0); leg(p, 1, -0.12, 0); break;
     case 'conch': for (const s of both) hand(p, s, s * (s > 0 ? 0.13 : 0.16), 0.68 + flash * 0.05, s > 0 ? -0.42 : -0.55); p.nod = -0.12 - 0.12 * flash; p.pitch += 0.06; break;
     case 'organ': {
       seated(p, 0.52 + OVER);
@@ -69,13 +79,13 @@ export function held(r: Rig, kind: Kind, o: Drawn, p: Posed) {
     case 'accordion': lap(r).move(0, 0.31, -0.34); accordion(r, o, drawn(o)); break;
     case 'conch': lap(r).move(0, 0.79, -0.31).rx(0.12 + o.flash * 0.15); conch(r, o); break;
     case 'pan': case 'drums': lap(r); for (const s of both) { const [x, y, z] = p.hands[s < 0 ? 0 : 1]; r.push().move(x, y + 0.02, z - 0.03).ry(kind === 'drums' ? -s * (Math.abs(x) > 0.3 ? 0.35 : -0.1) : s * 0.2).rx(-0.2 - (0.55 - y) * 2.2); mallet(r, kind === 'pan' ? RED : CREAM); r.pop(); } break;
-    case 'alphorn': if (o.look < 0) r.limb(0, 1.33, -0.29, 0, 0.62, -0.62, 0.05, '#5a3a24'); break;
+    case 'alphorn': break;
     case 'organ': break;
   }
   r.pop();
 }
 /** What of it isn't in their hands and doesn't go with them, for as long as they play. */
-export function planted(r: Rig, kind: Kind, o: Drawn) { if (kind === 'alphorn') alphorn(r, o, 1.36, -0.3); }
+export function planted(r: Rig, kind: Kind, o: Drawn) { if (kind !== 'alphorn') return; if (o.look < 0) r.limb(0, 0.585, -0.29, 0, 0.51, -0.36, 0.055, '#3a2417'); else alphorn(r, o, 1.36, -0.3); }
 
 /** In a seat. `t` is seconds, `n` a number that is theirs, `turn` how far to the left of the way they face they look, and `tip` how far whatever they are on leans back with them: a swing, a rocking chair or a seesaw. `far` is how far down their end of a seesaw is, from -1 to 1. */
 export function sitting(p: Posed, pose: PoseName, t: number, n: number, turn: number, tip = 0, far = 0) {

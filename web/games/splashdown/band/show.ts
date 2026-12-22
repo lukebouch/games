@@ -126,6 +126,8 @@ export const showBand: Show = s => {
       else if (q.make === 'seesaw') { const to = near && far && calm() ? 0 : on ? teeter(clock * TICK - q.since * TICK, near, far) * 0.22 : Math.sign(q.tilt || 1) * 0.22; q.tilt += (to - q.tilt) * (calm() ? 1 : 1 - Math.exp(-dt * (near && far ? 9 : 5))); }
     }
   }
+  /** So that what they see is seen from where their eyes are, however tall they stand. */
+  const lower = (p: Player, down: number) => { p.at.y -= down; p.p.up += down; };
   /** Works out how they hold themselves and where that puts them. */
   function hold(p: Player, dt: number) {
     const d = offTo(p.x, p.y, p.z), me = p.id === myId, k = calm() ? 1 : 1 - Math.exp(-dt * 9), looks = me ? s.yaw() : v?.players.find(q => q.id === p.id)?.p?.[3] ?? p.yaw;
@@ -135,8 +137,9 @@ export const showBand: Show = s => {
     if (p.i >= 0) {
       const t = things[p.i], o = t.drawn; o.beat = beat; o.busy = p.busy; o.flash = p.flash; o.far = d > FULL;
       playing(p.p, t.kind, o, calm() ? 0 : 1); rest(p.p, p.at, p.x, p.y, p.z, p.yaw);
-      // Not where it was they stood, but no more than a nod toward wherever they look.
-      p.p.turn += clamp(turn(p.look - p.yaw), -0.4, 0.4) * 0.5;
+      // Not where it was they stood, but no more than a nod toward wherever they look, and not even that with their mouth to something.
+      if (t.kind !== 'alphorn' && t.kind !== 'conch') p.p.turn += clamp(turn(p.look - p.yaw), -0.4, 0.4) * 0.5;
+      if (me && o.look < 0) lower(p, 0.3);
     } else {
       const pose = POSES[p.pose], q = seats[p.of]; let x = p.x, y = p.y, z = p.z, tip = 0, low = 0, ahead = 0;
       if (pose === 'swing') { const a = 0.22 * Math.sin(1.5 * field.clock), L = 4.1 - OVER; tip = -a; ahead = -L * Math.sin(a); y += L * (1 - Math.cos(a)); }
@@ -146,8 +149,7 @@ export const showBand: Show = s => {
       sitting(p.p, pose, calm() ? 0 : time, p.id, turn(p.look - p.yaw), tip, low);
       if (ahead) { x -= Math.sin(p.yaw) * ahead; z -= Math.cos(p.yaw) * ahead; }
       rest(p.p, p.at, x, y, z, p.yaw);
-      // So that what they see is seen from where their eyes are, however tall they stand.
-      const down = me && !mine()?.low ? 0.68 : 0.08; p.at.y -= down; p.p.up += down;
+      lower(p, me && !mine()?.low ? 0.68 : 0.08);
     }
     if (p.in < 1 && !Number.isNaN(p.from.x)) { const k = p.in * p.in * (3 - 2 * p.in); if (Math.hypot(p.from.x - p.at.x, p.from.z - p.at.z) < 4) { p.at.x = p.from.x + (p.at.x - p.from.x) * k; p.at.y = p.from.y + (p.at.y - p.from.y) * k; p.at.z = p.from.z + (p.at.z - p.from.z) * k; } }
   }
@@ -260,7 +262,7 @@ export const showBand: Show = s => {
           if (d > SEEN || !field.inView(t.x, t.y + 1, t.z, t.kind === 'alphorn' ? 4 : 1.8)) continue;
           const p = t.by && about(t.by.id); o.far = d > FULL; if (!p) o.flash = 0;
           boxes.light = t.light; const put = () => r.reset().move(t.x, t.y, t.z).ry(t.yaw);
-          if (o.look >= 0) { stands(put(), t.kind, o); if (!p) { o.beat = 0; left(put(), t.kind, o); } else planted(put(), t.kind, o); }
+          if (o.look >= 0) { stands(put(), t.kind, o); if (!p) { o.beat = 0; left(put(), t.kind, o); } } if (p) planted(put(), t.kind, o);
           if (o.look >= 0 && d < SHADED) field.shades.rig.reset().move(t.x, t.y + 0.012, t.z).ry(t.yaw).box(t.kind === 'drums' ? 1.9 : 0.9, 0.004, t.kind === 'drums' ? 1.1 : 0.7, '#000', 0, 0, t.kind === 'guitar' ? -0.1 : -0.65);
         }
         for (const q of seats) {

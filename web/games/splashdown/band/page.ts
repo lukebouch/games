@@ -1,7 +1,9 @@
 // A bare page that draws the band for scripts/splashdown-band-looks.ts, to be judged: every instrument as it was left and as it is played, and every way there is to sit. Lit much as on the island.
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
+import { Kit } from '../../paintball/kit.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
+import { pieceOf } from '../../paintball/pieces/index.ts';
 import { POSES, type PoseName } from './company.ts';
 import { KINDS } from './kinds.ts';
 import { left, rocker, seesaw, stands, throne, type Drawn } from './models.ts';
@@ -23,12 +25,18 @@ function body(n: number, x: number, y: number, z: number, yaw: number, wear?: ()
   fighter(stand(), { ...POSE, team: -1, c: COATS[n % 5], outfit: n % 3, hands: p.hands, legs: p.legs, nod: p.nod, turn: p.turn });
   stand(); wear?.();
 }
+/** The alphorn that is part of the island, as whoever plays it has it before them (places.ts deal). */
+function own() {
+  const k = new Kit({ name: OWN, w: 20, d: 20 }); pieceOf('alphorn').build(k, {}); r.reset().ry(Math.PI / 2).move(2.15, 0, 0);
+  for (const b of k.boxes) r.push().move((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).ry(b.ry ?? 0).rx(b.rx ?? 0).rz(b.rz ?? 0).box(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, b.c).pop();
+}
+const OWN = 'own-alphorn';
 /** What is drawn in each cell: an instrument left and played, or somebody sitting. Gives how many boxes the first of them takes. */
 function cell(what: string, how: number, far: boolean): void {
-  const kind = KINDS.find(k => k === what), o: Drawn = { look: how & 3, beat: [0, 4.02, 9.6, 14.3][how & 3], busy: [0, 1, 2, 1][how & 3], flash: (how & 3) === 3 ? 0.8 : 0, far };
+  const kind = what === OWN ? 'alphorn' : KINDS.find(k => k === what), o: Drawn = { look: what === OWN ? -1 : how & 3, beat: [0, 4.02, 9.6, 14.3][how & 3], busy: [0, 1, 2, 1][how & 3], flash: (how & 3) === 3 ? 0.8 : 0, far };
   if (kind) {
-    r.reset(); stands(r, kind, o);
-    if (!how) { left(r, kind, o); return; }
+    r.reset(); if (what === OWN) own(); else stands(r, kind, o);
+    if (!how) { if (what !== OWN) left(r, kind, o); return; }
     playing(p, kind, o, 1); planted(r.reset(), kind, o); body(how, 0, 0, 0, 0, () => held(r, kind, o, p)); return;
   }
   const pose = what as PoseName, t = how * 1.7, WOOD = '#b98352';
@@ -47,8 +55,8 @@ function sheet(what: string[], across: number, { turn = 0.5, near = 4.4, far = f
   const cells = what.flatMap(w => Array.from({ length: ways }, (_, i) => [w, i] as const)), w = Math.floor(W / across), h = Math.floor(H / Math.ceil(cells.length / across)), n: Record<string, number> = {};
   cells.forEach(([name, how], i) => {
     boxes.begin(); cell(name, how, far); if (how < 2) n[`${name}${how ? ' played' : ''}`] = boxes.count; boxes.end();
-    cam.aspect = w / h; cam.updateProjectionMatrix(); const x = i % across * w, y = H - (Math.floor(i / across) + 1) * h, d = near * (name === 'alphorn' || name === 'organ' || name === 'seesaw' ? 1.35 : 1);
-    cam.position.set(Math.sin(turn) * d, 1.5 + d * 0.16, -Math.cos(turn) * d); cam.lookAt(0, name === 'organ' ? 1 : 0.8, name === 'alphorn' ? -0.9 : -0.1);
+    cam.aspect = w / h; cam.updateProjectionMatrix(); const x = i % across * w, y = H - (Math.floor(i / across) + 1) * h, d = near * (name === 'alphorn' || name === OWN || name === 'organ' || name === 'seesaw' ? 1.35 : 1);
+    cam.position.set(Math.sin(turn) * d, 1.5 + d * 0.16, -Math.cos(turn) * d); cam.lookAt(0, name === 'organ' ? 1 : 0.8, name === 'alphorn' || name === OWN ? -0.9 : -0.1);
     gl.setViewport(x, y, w - 3, h - 3); gl.setScissor(x, y, w - 3, h - 3); gl.setScissorTest(true); gl.render(scene, cam);
   });
   return n;

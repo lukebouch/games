@@ -19,19 +19,28 @@ function boxes(draw: (r: Rig) => void) {
 const ways: Drawn[] = [0, 1, 2].flatMap(busy => Array.from({ length: 24 }, (_, i) => ({ look: i & 3, beat: i * 0.37 + busy, busy, flash: i % 5 ? 0 : 0.8, far: false })));
 /** How far a hand is from its shoulder, on a body whose arms are about 0.67 long. */
 const arm = (p: Posed, s: 0 | 1) => { const [x, y, z] = p.hands[s]; return Math.hypot(x - (s ? 0.4 : -0.4), y - 0.58, z); };
+/** Somebody as the arena stands them (paintball/arena.ts), at the size they are drawn, for whoever is at the rig. */
+function stand(r: Rig, p: Posed) { const at = { x: 0, y: 0, z: 0 }; rest(p, at, 0, 0, 0, 0); return r.reset().move(at.x, at.y + p.up, at.z).ry(p.yaw).rx(p.pitch).rz(-p.roll).move(0, -1.25, 0); }
+const spot = (r: Rig): Three => [r.m[9], r.m[10], r.m[11]], still = new Rig(() => {});
+const palm = (p: Posed, s: 0 | 1) => spot(stand(still, p).scale(0.94).move(0, 0.67, 0).move(p.hands[s][0], p.hands[s][1], p.hands[s][2]));
+/** The front of their face where their lips are (paintball/models.ts OUTFITS). */
+const lips = (p: Posed) => spot(stand(still, p).scale(0.94).move(0, 1.34, 0).ry(p.turn).rx(-p.nod).move(0, 0.1, -0.27));
 const whole = (p: Posed) => assert.ok([p.yaw, p.pitch, p.roll, p.up, p.nod, p.turn, p.ahead, p.rise, ...p.hands.flat(), ...p.legs.flat()].every(Number.isFinite));
 
 test('both hands of whoever plays are on what they play, and no further than arms go', () => {
   const p = newPosed();
   for (const kind of KINDS) for (const o of ways) {
     playing(p, kind, o, 1); whole(p);
-    const there = [...boxes(r => held(r, kind, o, p)), ...boxes(r => stands(r, kind, o)), ...boxes(r => planted(r, kind, o))];
+    const there = [...boxes(r => held(stand(r, p), kind, o, p)), ...boxes(r => stands(r, kind, o)), ...boxes(r => planted(r, kind, o))];
     for (const s of [0, 1] as const) {
       assert.ok(arm(p, s) < 0.74, `${kind}: a hand ${arm(p, s).toFixed(2)} m from its shoulder`);
-      const [x, y, z] = p.hands[s], hand = [x * 0.94, (y + 0.67) * 0.94, z * 0.94] as const, off = Math.min(...there.map(b => b(hand)));
-      assert.ok(off < 0.2, `${kind}: a hand ${off.toFixed(2)} m off it, on beat ${o.beat}`);
+      const off = Math.min(...there.map(b => b(palm(p, s)))); assert.ok(off < 0.2, `${kind}: a hand ${off.toFixed(2)} m off it, on beat ${o.beat}`);
     }
   }
+});
+test('whoever blows a horn or a shell has their mouth to it', () => {
+  const p = newPosed();
+  for (const kind of ['alphorn', 'conch'] as const) for (const o of ways) { playing(p, kind, o, 1); const off = Math.min(...[...boxes(r => held(stand(r, p), kind, o, p)), ...boxes(r => planted(r, kind, o))].map(b => b(lips(p)))); assert.ok(off < 0.05, `${kind}: ${off.toFixed(2)} m off, on beat ${o.beat}`); }
 });
 test('those who asked for less motion are still while they play, but for their hands', () => {
   const a = newPosed(), b = newPosed();

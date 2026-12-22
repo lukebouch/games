@@ -42,7 +42,8 @@ async function draw({ from: [x, y, z], to, fov = 50, day, turned, tick = 0, ligh
   const from: Point = [x, y ?? groundAt(field(day) && plain!, x, z) + 1.65, z], high = from[1] > 200, f = field(day), cam = f.cam, dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
   f.lighting = lighting;
   for (const m of (f as unknown as { cloudMeshes: Mesh[] }).cloudMeshes) m.layers.set(high && day === undefined ? 1 : 0);
-  cam.far = 2600; cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.rotation.order = 'YXZ';
+  // As far as the game itself sees, or the sky, which stands beyond the far islands, would be cut off.
+  cam.far = Math.max(cam.far, 2600); cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.rotation.order = 'YXZ';
   cam.position.set(...from);
   cam.rotation.set(Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dx, -dz), 0);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld();

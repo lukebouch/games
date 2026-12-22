@@ -10,7 +10,7 @@ import * as P from '../paintball/physics.ts';
 import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { read, type Input } from '../paintball/wire.ts';
-import { lieAt, sees, type World } from '../paintball/world.ts';
+import { AFLOAT, lieAt, sees, sunk, type World } from '../paintball/world.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { chests } from './chests/chests.ts';
 import { diving } from './sea/diving.ts';
@@ -233,24 +233,24 @@ export class Splashdown extends PaintballMatch {
     this.dropped = [...this.dropped, { id: ++this.finds, kind, p: [K.mm(p[0]), K.mm(p[1]), K.mm(p[2])] as [number, number, number], ...(n === undefined ? {} : { n }) }].slice(-LITTER);
     return this.finds;
   }
-  /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. */
+  /** Leaves everything they had round where they stand, each in a place of its own where there is floor for it. What a swimmer had sinks to the bed right under them. */
   private spill(p: Player) {
-    const b = p.body as Jumper, w = this.world, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
+    const b = p.body as Jumper, w = this.world, y = b.swim ? b.y + 0.1 - heightOver(w, b) : b.y, things: [Kind, number?][] = P.bagOf(p.weapon).filter(h => inAll(h) && (h.gun !== G.PISTOL || h.gold)).map(h => [kindOf(h), inAll(h)]);
     for (let n = p.grenades; n > 1; n -= 2) things.push(['grenades']);
     if (p.sentries) things.push(['sentry']);
     for (const kind of WORN) if (b[kind]) things.push([kind]);
     things.forEach(([kind, n], i) => {
       const a = i * 2.4, d = i ? 1.1 + i * 0.12 : 0, x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d;
-      const clear = P.fits(w, x, b.y + 0.02, z) && !P.fits(w, x, b.y - 0.3, z, 0.4) && sees(w, b.x, b.y + 1, b.z, x, b.y + 1, z);
-      this.lay(kind, clear ? [x, b.y, z] : [b.x, b.y, b.z], n);
+      const clear = P.fits(w, x, y + 0.02, z) && !P.fits(w, x, y - 0.3, z, 0.4) && sees(w, b.x, y + 1, b.z, x, y + 1, z);
+      this.lay(kind, clear ? [x, y, z] : [b.x, y, b.z], n);
     });
   }
-  /** The nearest thing a robot wants, if the ring leaves it time. */
+  /** The nearest thing a robot wants, if the ring leaves it time and it needn't dive. */
   private quest(p: Player): Spot | null {
     let best: Spot | null = null, near = P.bagOf(p.weapon).some(inAll) ? NOTICE : DRY;
     for (const f of this.lying()) {
       const d = Math.hypot(f.p[0] - p.body.x, f.p[2] - p.body.z) + 3 * Math.abs(f.p[1] - p.body.y);
-      if (d < near && this.wants(p, f) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; }
+      if (d < near && this.wants(p, f) && inRing(this.ring!, this.phase.left * TICK - 20, f.p[0], f.p[2]) && !sunk(this.world, f.p[0], f.p[1] + AFLOAT, f.p[2])) { near = d; best = { x: f.p[0], y: f.p[1], z: f.p[2] }; }
     }
     if (best) return best;
     for (const q of this.parts) { const to = q.quest?.(p); if (to) return to; }
@@ -267,7 +267,7 @@ export class Splashdown extends PaintballMatch {
     this.smocks.delete(p.id);
     if (!this.ready || fate === 'late') return;
     const b = p.body as Jumper;
-    if (b.ground && !b.aboard) this.spill(p);
+    if ((b.ground || b.swim) && !b.aboard) this.spill(p);
     if (b.air) this.layChute(p, [b.x, b.y - heightOver(this.world, b) + 0.1, b.z, b.air.head]);
     for (const q of this.parts) q.out?.(p);
     delete b.aboard; delete b.air; for (const kind of WORN) delete b[kind];
@@ -277,7 +277,7 @@ export class Splashdown extends PaintballMatch {
     super.tick();
     if (!this.phase.is('play')) return;
     this.aloft++;
-    if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && p.body.ground && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
+    if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
     for (const p of this.players) (p.body as Jumper).pack = weightOf(...Array<Kind>(p.grenades).fill('grenades'), ...(p.sentries ? ['sentry' as const] : []), ...(this.smocks.has(p.id) ? ['smock' as const] : []));
     for (const q of this.parts) q.tick?.();
     // With only robots left in, the rest goes by fast.

@@ -55,6 +55,27 @@ export function diggable(w: World, l: Land, x: number, z: number): boolean {
   return LOOT.every(q => Math.abs(q[0] - x) > LEFT || Math.abs(q[2] - z) > LEFT) && !w.marks?.some(m => Math.abs(m.x - x) < USED && Math.abs(m.z - z) < USED && Math.abs(m.y - l.y[c]) < 12);
 }
 
+/** What can be seen of whatever was put up for one match, four numbers a box: its middle, and how far from there its corners are. */
+const news = new WeakMap<World['boxes'], Float32Array>();
+function freshOf(w: World): Float32Array {
+  let l = news.get(w.boxes);
+  if (!l) news.set(w.boxes, l = Float32Array.from(w.boxes.slice(w.under?.boxes.length ?? w.boxes.length).filter(b => !b.hide).flatMap(b => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2])));
+  return l;
+}
+/** Whether something that isn't there on the island as built comes within `r` metres of anywhere from one place straight to another, even if it is only to be looked at. */
+function across(w: World, x: number, y: number, z: number, X: number, Y: number, Z: number, r: number): boolean {
+  const l = freshOf(w), dx = X - x, dy = Y - y, dz = Z - z, long = dx * dx + dy * dy + dz * dz || 1;
+  for (let i = 0; i < l.length; i += 4) {
+    const a = l[i] - x, b = l[i + 1] - y, c = l[i + 2] - z, t = Math.max(0, Math.min(1, (a * dx + b * dy + c * dz) / long)), p = a - dx * t, q = b - dy * t, s = c - dz * t, near = l[i + 3] + r;
+    if (p * p + q * q + s * s < near * near) return true;
+  }
+  return false;
+}
+/** Whether something put up for this match stands within `r` metres of a place on the ground, or over it as high as somebody is. */
+export const dressed = (w: World, x: number, y: number, z: number, r: number) => across(w, x, y + 0.2, z, x, y + 1.8, z, r);
+/** Whether a view found on the island as built will still do in a match: its cross can be dug at with whatever has been put up since, and none of that is in the way of whoever draws it, or in front of the cross. Otherwise a place may look as it likes, as the sketch is drawn of it as it is. */
+export const stands = (w: World, l: Land, { x, y, z, cross: c }: View): boolean => diggable(w, l, c.x, c.z) && !dressed(w, c.x, c.y, c.z, 1) && !across(w, x, y, z, x, y, z, 3) && !across(w, x, y, z, c.x, c.y + 0.3, c.z, 0.7);
+
 /** Where to stand to draw something with the cross in front of it, or null if it couldn't be got into one picture from there. */
 function framed(l: Land, w: World, t: Thing, x: number, z: number, rnd: () => number): Aim | null {
   const y = groundAt(w, x, z), back = Math.atan2(x - t.x, z - t.z) + (rnd() - 0.5) * 1.7, off = 8.5 + rnd() * 8, ex = x + Math.sin(back) * off, ez = z + Math.cos(back) * off, c = cellAt(l, ex, ez);

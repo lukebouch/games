@@ -8,6 +8,9 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
 import { groundAt, segment, waterAt } from '../../paintball/world.ts';
+import { codeOf, named } from '../dress/deal.ts';
+import { PLACES } from '../dress/places.ts';
+import { withDress } from '../dress/world.ts';
 import { GIVE } from '../folk/act.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
@@ -19,11 +22,11 @@ import { cellAt, landOf } from '../wildlife/land.ts';
 import { FINDS, dealFinds, numberOf } from './finds.ts';
 import { APART, choose } from './lie.ts';
 import * as M from './models.ts';
-import { sketch } from './pen.ts';
+import { LAND, plot, sketch } from './pen.ts';
 import { rising } from './rising.ts';
 import { hunt, scoutHunt } from './server.ts';
 import { BOTTLE, CLUE, CRAB, DIGS, EMPTIED, HOLE, KEPT, LOOSE, PINNED, STROKE, type Mine, type Told } from './told.ts';
-import { diggable, onto, viewsOf } from './views.ts';
+import { diggable, dressed, onto, stands, viewsOf } from './views.ts';
 
 const world = island(), land = landOf(world);
 scoutHunt(world, Infinity);
@@ -31,9 +34,9 @@ const views = viewsOf(world), robot = -1;
 const someone = (id: number, x = 0, y = 500, z = 0) => ({ id, team: -1, alive: true, away: false, yaw: 0, pitch: 0, near: new Map(), weapon: P.newWeapon(G.PISTOL), body: { ...P.newBody(x, y, z), ground: true } }) as unknown as Player & { body: Jumper };
 /** Somebody who lives there, whose crate is at `x`, `z`. */
 const local = (who: number, x: number, z: number) => { const l = Array<number>(18).fill(0); l[0] = who; l[5] = x * 10; l[6] = groundAt(world, x, z) * 10; l[7] = z * 10; const f = { who: l, acts: [[0, 0]] }; return { f, view: () => ({ folk: f }) as never }; };
-function match({ only = undefined as number[] | undefined, people = [someone(1)], seed = 3, folk = null as ReturnType<typeof local> | null, inside = () => true as boolean } = {}) {
+function match({ only = undefined as number[] | undefined, people = [someone(1)], seed = 3, folk = null as ReturnType<typeof local> | null, inside = () => true as boolean, on = world } = {}) {
   const deeds: [number, string, number][] = [], laid: { kind: string; at: readonly number[] }[] = [];
-  const h = { world, players: people, rnd: dice(seed), ticks: 100, played: 200, over: false, ring: null, inside, reached: () => [], find: (id: number) => people.find(p => p.id === id), did: (p: Player, what: string, n: number) => { deeds.push([p.id, what, n]); }, lay: (kind: string, at: readonly number[]) => laid.push({ kind, at }) };
+  const h = { world: on, players: people, rnd: dice(seed), ticks: 100, played: 200, over: false, ring: null, inside, reached: () => [], find: (id: number) => people.find(p => p.id === id), did: (p: Player, what: string, n: number) => { deeds.push([p.id, what, n]); }, lay: (kind: string, at: readonly number[]) => laid.push({ kind, at }) };
   const part = hunt(h as unknown as Host, world, [{ x: seed, z: 0, room: 1 }], folk, only), told = () => part.view() as Told, own = (id = 1) => part.own!(id) as Mine;
   return {
     h, part, deeds, laid, people, me: people[0], told, own,
@@ -61,6 +64,31 @@ test('a sketch comes out the same every time, a little at a time, with ink on it
   const [x, y] = onto(v, v.cross, 330, 240), i = (Math.round(y) * 330 + Math.round(x)) * 4; assert.ok(a.p.data[i] > 150 && a.p.data[i + 1] < 90, 'red there');
   let dark = 0; for (let o = 0; o < a.p.data.length; o += 4) if (a.p.data[o + 3] > 200 && a.p.data[o] < 130 && a.p.data[o + 2] > 40) dark++;
   assert.ok(dark > 1500, `${dark} dots of ink`);
+});
+/** The island with every place that can be found in another state in one, for as many states as any has. */
+const others = [1, 2, 3].map(n => codeOf(PLACES.map(p => (p.states[n - 1] ? n : 0)))).filter(Boolean).map(code => withDress(world, code));
+test('wherever a place is found in another state, nobody is sent to dig under what is there now, or given a sketch with it in the way', () => {
+  let less = 0;
+  for (const w of others) {
+    const l = landOf(w), will = views.filter(v => stands(w, l, v)); less += views.length - will.length;
+    assert.ok(will.length >= views.length * 0.8, `${will.length} of ${views.length} will do`);
+    for (const v of will) {
+      const what = `${v.of} at ${v.cross.x}, ${v.cross.z}`, [x, y, far] = onto(v, v.cross, 96, 70), draw = plot(w, v, 96, 70, { shaded: false, far: 60 });
+      assert.ok(P.fits(w, v.cross.x, v.cross.y + 0.02, v.cross.z) && groundAt(w, v.cross.x, v.cross.z) === v.cross.y, what); assert.equal(waterAt(w, v.cross.x, v.cross.y + 0.1, v.cross.z), undefined, what);
+      let q = draw.next(); while (!q.done) q = draw.next();
+      let fresh = 0; for (const p of q.value.page.part) if (p > world.boxes.length) fresh++;
+      assert.ok(fresh < 96 * 70 * 0.2, `${what} has ${fresh} dots of what is new in it`);
+      for (const [i, k] of [[0, 0], [-4, 0], [4, 0], [0, -2], [0, 2]]) { const o = Math.round(y + k) * 96 + Math.round(x + i); assert.ok(q.value.page.kind[o] === LAND && Math.abs(1 / q.value.page.near[o] - far) < 5.6, `${what} is hidden`); }
+    }
+    for (let seed = 1; seed <= 12; seed++) {
+      const m = match({ on: w, only: [BOTTLE, PINNED, CRAB], seed }); assert.ok(m.part.clues.length >= 2);
+      for (const c of m.part.clues) assert.ok(!dressed(w, c.x, c.y, c.z, 0.3), `clue ${c.how} at ${c.x}, ${c.z}`);
+      m.take(m.me); const { x, z } = crossOf(m.own().sketch!); assert.ok(will.some(v => v.cross.x === x && v.cross.z === z), `sent to ${x}, ${z}`);
+    }
+  }
+  assert.ok(less >= 6, `${less} left out`);
+  // Ice over a lake is no place to dig, though there is a floor to stand on, and nor is a crate.
+  const ice = withDress(world, named(['frozen'])), f = ice.floors![0]; assert.ok(!diggable(ice, landOf(ice), (f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2));
 });
 test('over many matches there are two to four clues, well apart, of all sorts, each somewhere it would be', () => {
   const sorts = new Map<number, number>(), many = new Set<number>(), places = new Set<string>();

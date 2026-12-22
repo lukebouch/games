@@ -1575,25 +1575,29 @@ function* floodSteps(n: Nav, from: number[], back = false): Generator<void, Uint
   return it;
 }
 const overs = new WeakMap<World, Guide>();
+/** How far under a floor laid for one match the ground may be for it to be what they walk on instead, in metres. */
+const UNDER = 2.2;
 /** The guide to a map with more on it for one match. All it has of its own is which places are built over, so that robots go round and between. They don't climb on any of it. */
 function over(w: World, g: Guide): Guide {
-  const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice();
+  const n = g.nav, { start, ids, b } = w.grid, new0 = w.under!.boxes.length, shut = new Uint8Array(n.x.length), good = g.good.slice(), off = n.off.slice(), y = w.floors ? n.y.slice() : n.y, wet = w.floors ? n.wet.slice() : n.wet;
   const ox = -(n.nx - 1) * n.cell / 2, oz = -(n.nz - 1) * n.cell / 2, seen = new Set<number>();
   const close = (q: number) => { shut[q] = off[q] = 1; good[q] = 0; };
+  // What there was to stand on under a new floor is on it now, and out of bounds where there is a hole in it.
+  for (const f of w.floors ?? []) for (let q = 0; q < y.length; q++) if (n.x[q] > f.x0 && n.x[q] < f.x1 && n.z[q] > f.z0 && n.z[q] < f.z1 && y[q] > f.y0 - UNDER && y[q] < f.y1) { y[q] = f.y1; wet[q] = 0; if (!overlaps(w, n.x[q] - R, f.y1 - 0.1, n.z[q] - R, n.x[q] + R, f.y1, n.z[q] + R)) close(q); }
   for (let c = 0; c < w.w * w.d; c++) for (let j = start[c + 1] - 1; j >= start[c] && ids[j] >= new0; j--) seen.add(ids[j]);
   for (const id of seen) {
     const o = id * 6, i1 = Math.min(n.nx - 1, Math.floor((b[o + 3] + R - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((b[o + 5] + R - oz) / n.cell));
     for (let k = Math.max(0, Math.ceil((b[o + 2] - R - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((b[o] - R - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
-      if (shut[q] || overlaps(w, n.x[q] - R, n.y[q], n.z[q] - R, n.x[q] + R, n.y[q] + G.TALL, n.z[q] + R)) close(q);
+      if (shut[q] || overlaps(w, n.x[q] - R, y[q], n.z[q] - R, n.x[q] + R, y[q] + G.TALL, n.z[q] + R)) close(q);
     }
   }
   for (const p of w.posts ?? []) {
     const r = p.r + R, i1 = Math.min(n.nx - 1, Math.floor((p.x + r - ox) / n.cell)), k1 = Math.min(n.nz - 1, Math.floor((p.z + r - oz) / n.cell));
     for (let k = Math.max(0, Math.ceil((p.z - r - oz) / n.cell)); k <= k1; k++) for (let i = Math.max(0, Math.ceil((p.x - r - ox) / n.cell)); i <= i1; i++) for (let q = n.column[k * n.nx + i]; q < n.column[k * n.nx + i + 1]; q++) {
-      if (Math.hypot(n.x[q] - p.x, n.z[q] - p.z) < r && n.y[q] < p.y1 && n.y[q] + G.TALL > p.y0) close(q);
+      if (Math.hypot(n.x[q] - p.x, n.z[q] - p.z) < r && y[q] < p.y1 && y[q] + G.TALL > p.y0) close(q);
     }
   }
-  return { ...g, nav: { ...n, world: w, off, of: n, shut }, good, was: g.good };
+  return { ...g, nav: { ...n, y, wet, world: w, off, of: n, shut }, good, was: g.good };
 }
 /** Keeps the robots of one match, whose own `g` is, out of wherever between `x0`, `z0` and `x1`, `z1` `fills` says something has come to stand, and gives back what lets them in again once it has gone. */
 export function block({ nav: n, good, was }: Guide, x0: number, z0: number, x1: number, z1: number, fills: (x: number, y: number, z: number) => boolean): () => void {

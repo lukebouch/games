@@ -23,7 +23,7 @@ const PATIENCE = 120, TRY = 40;
 const LOOK = 9, LOWER = 0.2, HOP = 0.6;
 
 /** Which way from there is the shortest to where the floor is lower, such as out of the door of a trailer, or null if there is none that way or another. */
-function wayDown(w: World, x: number, from: number, z: number): number | null {
+export function wayDown(w: World, x: number, from: number, z: number): number | null {
   let y = from, best: number | null = null, near = LOOK;
   // It may be in the middle of a jump.
   while (y > from - 1.5 && fits(w, x, y - 0.1, z)) y -= 0.1;

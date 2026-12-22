@@ -18,7 +18,7 @@ import { SAND, cellAt, depthAt, landOf } from '../wildlife/land.ts';
 import { AGAIN, FINDS, dealFinds, numberOf } from './finds.ts';
 import { adrift, beach, choose, pinned, seaOf, type Lie } from './lie.ts';
 import { BITE, BOTTLE, CRAB, DIGS, EMPTIED, KEPT, LOOKS, LOOSE, PINNED, REACH, RUNS, STROKE, TOUCH, met, type Mine, type Told } from './told.ts';
-import { scoutViews, viewsOf, type View } from './views.ts';
+import { scoutViews, stands, viewsOf, type View } from './views.ts';
 
 const { pieces } = level as { pieces: Placed[] }, ticks = (seconds: number) => Math.round(seconds / TICK), r2 = (n: number) => Math.round(n * 100) / 100;
 /** Gets on with finding places worth a sketch on an island, for that many milliseconds, so that a match needn't. */
@@ -76,8 +76,10 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
 
   // ---- What they are sketches of
   const kept = [...about, ...(h.world.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(h.world).flatMap(s => (s ? [{ x: s.x, z: s.z, room: 2 }] : []))];
-  /** Whether somebody could dig there in this match, and one like it hasn't been drawn. */
-  const spoken = ({ cross, of }: View) => caches.some(c => c.view.of === of || Math.hypot(c.view.cross.x - cross.x, c.view.cross.z - cross.z) < 12) || kept.some(o => Math.hypot(o.x - cross.x, o.z - cross.z) < o.room + 2.2);
+  /** Which of the views will do with what has been put up on the island for this match, as far as anyone has asked. */
+  const good = new Map<View, boolean>(), will = (v: View) => { let ok = good.get(v); if (ok === undefined) good.set(v, ok = stands(h.world, l!, v)); return ok; };
+  /** Whether nobody can dig there in this match, or one like it has been drawn already. */
+  const spoken = (v: View) => caches.some(c => c.view.of === v.of || Math.hypot(c.view.cross.x - v.cross.x, c.view.cross.z - v.cross.z) < 12) || kept.some(o => Math.hypot(o.x - v.cross.x, o.z - v.cross.z) < o.room + 2.2) || !will(v);
   const drawnOf = (v: View, leg: 0 | 1): Cache => { const c: Cache = { id: ++ids, view: v, leg, dug: 0, at: 0, what: -1, yaw: 0 }; caches.push(c); return c; };
   const open = (c: Cache | null) => !!c && c.dug < DIGS && h.inside(c.view.cross.x, c.view.cross.z, 30);
   /** Whether there are places enough to choose from. */

@@ -3,7 +3,7 @@ import type { Placed } from '../../paintball/level.ts';
 import { fits } from '../../paintball/physics.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { SAND, cellAt, depthAt, type Land } from '../wildlife/land.ts';
-import type { View } from './views.ts';
+import { dressed, type View } from './views.ts';
 
 export type Lie = { x: number; y: number; z: number; yaw: number };
 /** Metres between two clues at the least, and how far over the ground one is pinned. */
@@ -22,7 +22,7 @@ export function adrift(w: World, l: Land, rnd: () => number, not: readonly { x: 
     const c = Math.floor(rnd() * l.y.length), deep = sea - l.y[c];
     if (Math.abs(l.water[c] - sea) > 0.05 || deep < 0.35 || deep > 1.15 || l.head[c] < 60) continue;
     const x = c % l.w + 0.5 - l.w / 2, z = Math.floor(c / l.w) + 0.5 - l.d / 2;
-    if (Math.abs(x) > l.w / 2 - 6 || Math.abs(z) > l.d / 2 - 6 || !clear(x, z, not) || !(round(l, c, 2, dry) || round(l, c, 3, dry))) continue;
+    if (Math.abs(x) > l.w / 2 - 6 || Math.abs(z) > l.d / 2 - 6 || !clear(x, z, not) || !(round(l, c, 2, dry) || round(l, c, 3, dry)) || dressed(w, x, sea - 0.3, z, 0.8)) continue;
     return { x, y: sea, z, yaw: r2(rnd() * 6.28) };
   }
   return null;
@@ -35,7 +35,7 @@ export function beach(w: World, l: Land, rnd: () => number, not: readonly { x: n
     const c = Math.floor(rnd() * l.y.length);
     if (l.of[c] !== SAND || depthAt(l, c) > 0 || l.wide[c] < 3 || l.head[c] !== 255 || l.y[c] - sea > 2.5 || !(round(l, c, 5, wet) || round(l, c, 9, wet))) continue;
     const x = c % l.w + 0.5 - l.w / 2, z = Math.floor(c / l.w) + 0.5 - l.d / 2;
-    if (clear(x, z, not)) return { x, y: l.y[c], z, yaw: 0 };
+    if (clear(x, z, not) && !dressed(w, x, l.y[c], z, 0.8)) return { x, y: l.y[c], z, yaw: 0 };
   }
   return null;
 }
@@ -49,7 +49,7 @@ export function pinned(w: World, l: Land, pieces: readonly Placed[], rnd: () => 
     const fx = x + nx * 1, fz = z + nz * 1, foot = groundAt(w, fx, fz);
     if (Math.abs(foot - y) > 0.55 || ![0.9, 1, 1.1].every(d => fits(w, x + nx * d, foot + 0.02, z + nz * d))) continue;
     const hit = cast(w, x + nx * 1.6, y + PIN, z + nz * 1.6, -nx, 0, -nz, 1.7);
-    if (hit && hit.dist > 1.35 && hit.dist < 1.6) return { x: r2(x + nx * (1.61 - hit.dist)), y: r2(y + PIN), z: r2(z + nz * (1.61 - hit.dist)), yaw: r2(yaw) };
+    if (hit && hit.dist > 1.35 && hit.dist < 1.6 && !dressed(w, x + nx * 0.9, y, z + nz * 0.9, 0.7)) return { x: r2(x + nx * (1.61 - hit.dist)), y: r2(y + PIN), z: r2(z + nz * (1.61 - hit.dist)), yaw: r2(yaw) };
   }
   return null;
 }
@@ -61,7 +61,7 @@ export function choose(views: readonly View[], from: { x: number; z: number }, i
   let best: View | null = null, most = -Infinity;
   for (const v of views) {
     const { x, z } = v.cross, d = Math.hypot(x - from.x, z - from.z);
-    if (not(v) || d < 30 || !inside(x, z, d / PACE + FINDING)) continue;
+    if (d < 30 || !inside(x, z, d / PACE + FINDING) || not(v)) continue;
     const near = robot ? 40 : NEAR, far = robot ? 130 : FAR, wrong = d < near ? (near - d) / 25 : d > far ? (d - far) / 60 : 0, score = v.worth * 0.7 + rnd() - wrong * 1.5;
     if (score > most) { most = score; best = v; }
   }

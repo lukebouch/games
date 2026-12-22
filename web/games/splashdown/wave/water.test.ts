@@ -117,3 +117,23 @@ test('Whoever asks about the same tick is told the same, however far ahead it ha
   assert.deepEqual(at(2, 2823), said);
   forget(w, 1); forget(w, 2);
 });
+
+test('A step done a share at a time comes to the very same water, and nothing sleeps that has reason to move', () => {
+  const b = bedOf(island()), { nx, nz, high, still } = b, s = new Surge(b, 3, 1), bits = new Surge(b, 3, 1);
+  for (let n = 1; n <= 450; n++) {
+    s.step(); while (!bits.water.ahead(0.3)); bits.step();
+    if (n % 150) continue;
+    assert.equal(print(bits.water), print(s.water));
+    const { deep, east, south, awake } = s.water, up = new Uint8Array(nx * nz);
+    for (let a = 0; a < awake.length; a += 4) for (let k = awake[a]; k < awake[a + 1]; k++) for (let i = awake[a + 2]; i < awake[a + 3]; i++) up[k * nx + i] = 1;
+    let asleep = 0;
+    for (let k = 1; k < nz - 1; k++) for (let i = 1; i < nx - 1; i++) {
+      const c = k * nx + i, f = c + k;
+      if (up[c]) continue;
+      asleep++;
+      assert(deep[c] === Math.max(0, still[c]) && !east[f] && !east[f + 1] && !south[c] && !south[c + nx]);
+      for (const o of [c - 1, c + 1, c - nx, c + nx]) if (deep[o] > 0) assert(high[o] + deep[o] < high[c] + deep[c] + 1e-5, `step ${n}, cell ${c}`);
+    }
+    assert(asleep > 5000, `${asleep}`);
+  }
+});

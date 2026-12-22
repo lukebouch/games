@@ -95,6 +95,8 @@ export function moved(u: Uniforms, time: { value: number }, open: boolean, place
       const froth = mix(vec3(0.42, 0.62, 0.7), vec3(0.8, 0.88, 0.9), bands(f.y.mul(0.55).add(0.2).add(smoothstep(least, least.add(0.35), f.x).mul(0.55)), 4)).mul(mix(vec3(1), vec3(0.8, 0.97, 1), breaking.mul(steep)));
       diffuse.assign(mix(diffuse, froth, bands(clamp(cover, 0, 1), 4)));
       foam.assign(cover.mul(0.4));
+      // The mirror is of the sea at rest, and shows the wrong things on water that stands well above it, or that breaks.
+      return max(smoothstep(0.4, 1.8, world.y.sub(sea)), max(cover, breaking)).oneMinus().toVar();
     },
   };
 }

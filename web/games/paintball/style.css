@@ -32,7 +32,7 @@
 .pb-tags{inset:0}.pb-tags span{position:absolute;left:0;top:0;background:#20283acc;padding:0 .45em;font-size:clamp(.72rem,2cqh,1.05rem);white-space:nowrap;line-height:1.35;will-change:transform}.pb-tags .pb-badge{margin-right:.3em}
 .pb-mark{left:0;top:0;width:0;height:0;will-change:transform;z-index:1}.pb-mark i{position:absolute;left:-13px;top:-26px;width:26px;height:26px;background:var(--c);border:4px solid var(--ink);rotate:45deg;translate:0 -10px}.pb-mark span{position:absolute;left:-3rem;width:6rem;top:2px;text-align:center;font-size:.85rem;text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink)}.pb-mark.edge i{border-style:dashed}
 .pb-splash{inset:0;width:100%!important;height:100%!important;image-rendering:pixelated;opacity:0}.pb-splash.full{opacity:.97;animation:pb-splash .32s cubic-bezier(.3,1.8,.6,1) backwards,pb-slide 9s .45s cubic-bezier(.45,0,.9,.55) forwards}.pb-splash.off{opacity:0;transition:opacity .35s}@keyframes pb-splash{from{scale:.25;opacity:0}}@keyframes pb-slide{to{translate:0 14%}}@media(prefers-reduced-motion:reduce){.pb-splash.full{animation:none}}
-.pb-bar{left:50%;bottom:3.3%;translate:-50% 0;display:flex;gap:.3rem;font-size:clamp(.75rem,2.2cqh,1.1rem)}.pb-bar div{position:relative;background:#20283acc;border:3px solid var(--ink);padding:.85em .5em .25em;min-width:4.6em;text-align:center;white-space:nowrap}.pb-bar .on{border-color:#ffcf3f;background:var(--ink)}.pb-bar .none{opacity:.5}.pb-bar .gold{color:#ffcf3f}.pb-bar small{display:block;font:700 .8em/1.3 var(--body);font-variant-numeric:tabular-nums;color:#f4ecd6}.pb-bar .worn{position:absolute;left:50%;translate:-50% 0;bottom:calc(100% + .4rem);margin:0;display:flex;gap:.3rem}.pb-bar .worn span{background:#ffcf3f;color:var(--ink);padding:.1em .55em;font-size:.85em;white-space:nowrap}.pb-bar b{font-weight:400;color:#ffcf3f;margin-left:.25em}.pb-bar kbd{position:absolute;left:.35em;top:.1em;font:inherit;font-size:.75em;opacity:.8}.pb-bar .rank{position:absolute;left:50%;translate:-50% 0;bottom:calc(100% + .45rem);margin:0;display:flex;align-items:center;gap:.5em;color:#f4ecd6;white-space:nowrap;text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink)}
+.pb-bar{left:50%;bottom:3.3%;translate:-50% 0;display:flex;gap:.3rem;font-size:clamp(.75rem,2.2cqh,1.1rem)}.pb-bar div{position:relative;background:#20283acc;border:3px solid var(--ink);padding:.85em .5em .25em;min-width:4.6em;text-align:center;white-space:nowrap}.pb-bar .on{border-color:#ffcf3f;background:var(--ink)}.pb-bar .none{opacity:.5}.pb-bar b{font-weight:400;color:#ffcf3f;margin-left:.25em}.pb-bar kbd{position:absolute;left:.35em;top:.1em;font:inherit;font-size:.75em;opacity:.8}.pb-bar .rank{position:absolute;left:50%;translate:-50% 0;bottom:calc(100% + .45rem);margin:0;display:flex;align-items:center;gap:.5em;color:#f4ecd6;white-space:nowrap;text-shadow:0 2px 0 var(--ink),0 0 4px var(--ink)}
 /* The way to the next rank. A mark is hollow until it is reached, and the end is bigger than the grenades on the way. */
 .pb-bar .rank svg{display:block;width:1em;height:1em;fill:currentColor}.pb-bar .track{position:relative;width:11em;height:.7em;border:2px solid var(--ink);background:linear-gradient(90deg,#ffcf3f calc(var(--n) * 100%),#20283acc 0)}
 .pb-bar .track i{position:absolute;left:calc(var(--at) * 100%);top:50%;translate:-50% -50%;padding:.15em;background:var(--ink);border:2px solid #8e97aa;color:#c3c9d6;font-size:.85em}.pb-bar .track .got{background:#ffcf3f;border-color:var(--ink);color:var(--ink)}
@@ -125,9 +125,6 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .pb-bar{gap:4px;font-size:12px;flex-wrap:wrap;justify-content:center}
   & .pb-bar div{pointer-events:auto;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 9px;border:2px solid transparent;border-radius:9px}
   & .pb-bar .on{border-color:#ffcf3f}
-  /* Guns that show their own paint need no count beside them. */
-  & .pb-bar div:has(small){flex-direction:column;line-height:1.1}
-  & .pb-loadout:has(.pb-bar small) .pb-ammo{display:none}
   & .pb-hud:has(.pb-pick:not([hidden])) .pb-bar:not([hidden]){display:flex!important}
   & .pb-feed{top:6px;font-size:.72rem}
   /* Leave one line below the score for the mode or safe-zone notice. */
@@ -148,14 +145,13 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
     & .pb-pick button{font-size:12px;padding:0 6px}
     & .pb-loadout{bottom:234px;max-width:96%}
     & .pb-note{top:auto;bottom:322px}
-    & .pb-hud:has(.pb-bar small) .pb-note{bottom:360px}
     & .pb-feed{top:calc(2.3% + clamp(24px,4cqh,37px) + 72px)}
     & .pb-view{left:auto;right:8px}
   }
 }
 .touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){& #bar{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem .4rem}& #mark,& #clock{display:none}& #place{font-size:.85rem}& #place:before{content:none}& #tools{flex-wrap:nowrap;gap:.3rem}& #tools button{padding:.2em .5em;font-size:.8rem;min-height:2rem;white-space:nowrap}& #game{padding:0}}
 @media(max-height:500px){.touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){& #bar{position:absolute;right:env(safe-area-inset-right);bottom:0;z-index:8;padding:0}& .pb-keys{display:none}& .pb-menu{top:calc(50% - 1.5rem);max-height:calc(100% - 3.4rem)}& .pb-menu h2{font-size:1.2rem}}}
-@container(max-width:1300px){.pb-bar:has(>:nth-child(5)){bottom:calc(3.3% + 3.4rem)}.pb-hud:has(.pb-bar>:nth-child(5)) .pb-ask{bottom:calc(3.3% + 9.2rem)}.pb-hud:has(.pb-bar>.worn) .pb-ask{bottom:calc(3.3% + 10.6rem)}}
+@container(max-width:1300px){.pb-bar:has(>:nth-child(5)){bottom:calc(3.3% + 3.4rem)}.pb-hud:has(.pb-bar>:nth-child(5)) .pb-ask{bottom:calc(3.3% + 9.2rem)}}
 @container(max-width:900px){.pb-bar{bottom:calc(3.3% + 3.4rem)}.pb-ask{bottom:calc(3.3% + 9.2rem)}}
 @media(max-width:600px){.pb-top{width:9rem;left:50%}.pb-feed{top:calc(5% + 2.8rem)}.pb-status{font-size:.8rem}.pb-ammo i{width:6px;border-width:1px}.pb-ammo div{gap:2px}}
 /* ---- the map, over a darkened game ---- */
@@ -170,3 +166,51 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-card li{display:grid;grid-template-columns:1.15em 1fr auto;gap:.35em;font:600 1em/1.2 var(--body)}.pb-card li::before{content:'';width:.75em;height:.75em;margin-top:.15em;border:2px solid var(--ink);background:#fff}
 .pb-card li.done{opacity:.6;text-decoration:line-through}.pb-card li.done::before{background:#4fbf4a}.pb-card li i{font-style:normal;font-variant-numeric:tabular-nums;opacity:.75}.pb-card small{display:block;margin-top:.3em;font:600 .85em var(--body);opacity:.65}
 .touch:not(.pad) .pb-card{top:max(9%,54px);font-size:11px;max-width:min(12.5rem,22cqw)}
+
+/* ---- the bar of slots somebody puts in order themselves, in a game with one (hotbar.ts) ---- */
+/* How big a slot is, how far up the bar is, and how much is over it: the name of what is in hand, and then what they wear. The rest goes by these to keep clear of it. */
+.pb-hud{--s:clamp(48px,8.2cqh,68px);--up:0rem;--worn:0rem}
+.pb-hud>*{--over:calc(3.3% + var(--up) + var(--s) + 1.9rem + var(--worn))}
+.pb-hud:has(.pb-hotbar .worn:not([hidden])){--worn:1.75rem}
+@container(max-width:1000px){.pb-hud>*{--up:3.4rem}}
+.pb-hotbar{left:50%;bottom:calc(3.3% + var(--up));translate:-50% 0;z-index:2;font-size:max(10.5px,calc(var(--s) * .19))}
+.pb-hotbar ol{display:flex;gap:4px;margin:0;padding:0;list-style:none}
+.pb-hotbar li{position:relative;box-sizing:border-box;width:var(--s);height:var(--s);border:3px solid var(--ink);background:#20283ab8;text-shadow:0 1px 0 var(--ink),0 0 3px var(--ink),0 0 3px var(--ink)}
+/* A gun's slot is as full of water as the gun is. */
+.pb-hotbar li::before{content:'';position:absolute;inset:calc((1 - var(--n)) * 100%) 0 0;background:#2b9fdc59;border-top:2px solid #8fdcff}.pb-hotbar li:is(.none,[style*='--n: 0;'])::before{display:none}
+.pb-hotbar canvas{position:absolute;inset:0;width:100%;height:100%}
+.pb-hotbar kbd{position:absolute;left:.3em;top:.05em;font:inherit;opacity:.85}
+.pb-hotbar :is(small,em){position:absolute;bottom:0;font:700 1em/1.35 var(--body);font-variant-numeric:tabular-nums}.pb-hotbar small{left:.28em}.pb-hotbar em{right:.28em;color:#ffcf3f}
+.pb-hotbar .none{border-color:#20283a99;background:#20283a5c}.pb-hotbar .none kbd{opacity:.55}
+.pb-hotbar .low small{color:#ff9d8f}
+.pb-hotbar .on{border-color:#ffcf3f;background:#20283ae6;box-shadow:0 0 0 2px var(--ink)}
+.pb-hotbar li b{display:none;position:absolute;left:50%;bottom:calc(100% + 7px);translate:-50% 0;background:var(--ink);padding:.08em .55em .12em;font-weight:400;font-size:1.3em;line-height:1.3;white-space:nowrap;text-shadow:none}.pb-hotbar .on b{display:block}.pb-hotbar .on.gold b{color:#ffcf3f}
+.pb-hotbar :is(.worn,.tip){position:absolute;left:50%;translate:-50% 0;margin:0;white-space:nowrap;width:max-content}
+.pb-hotbar .worn{bottom:calc(100% + 1.95rem);display:flex;gap:.3rem;font-size:clamp(.7rem,1.9cqh,.95rem)}.pb-hotbar .worn span{background:#ffcf3f;color:var(--ink);padding:.1em .55em}
+.pb-hotbar .tip{bottom:calc(100% + 1.95rem + var(--worn));background:#f4ecd6;color:var(--ink);border:3px solid var(--ink);padding:.15em .7em;font-size:clamp(.8rem,2.2cqh,1.05rem)}
+.pb-hotbar .dot{position:absolute;left:0;top:0;width:22px;height:26px;z-index:5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 26'%3E%3Cpath d='M2 2v19l5-4.4 3.4 7.4 3.8-1.8-3.4-7.2 6.7-.6z' fill='%23fff' stroke='%2320283a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")}
+/* While they look at what they have, whatever is in a slot can be taken hold of. It lifts, and what it is over goes to where it came from. */
+.pb-hotbar.sort{z-index:5}
+.pb-hotbar.sort li:not(.none){cursor:grab;pointer-events:auto;border-bottom-width:6px;margin-top:-3px;height:calc(var(--s) + 3px)}
+.pb-hotbar li:is(.near:not(.none),.sort li:hover:not(.none)){border-color:#f4ecd6}
+.pb-hotbar li.up{z-index:4;scale:1.14;border-color:#ffcf3f;box-shadow:0 10px 18px #0009;cursor:grabbing}.pb-hotbar .up b,.pb-hotbar li:is(.up,.room) kbd{display:none}
+.pb-hotbar li.room{border-color:#ffcf3f}
+@media(prefers-reduced-motion:no-preference){.pb-hotbar li{transition:scale .1s}.pb-hotbar.drag li:not(.up){transition:translate .13s ease-out}}
+/* With a controller, what is in hand can go either way. */
+.pb-hotbar.pad .on::after{content:'◂ ▸';position:absolute;left:-.62em;right:-.62em;top:50%;translate:0 -50%;font-size:1.7em;line-height:1;text-align-last:justify;color:#ffcf3f}
+.pb-hud:has(.pb-pick:not([hidden])) .pb-hotbar{display:none!important}
+/* The map and the scores leave room for it. */
+.pb-hud:has(.pb-hotbar:not([hidden])) .pb-board{translate:-50% -54%}
+.pb-hud:has(.pb-hotbar:not([hidden])) .pb-map{padding-bottom:calc(3.3cqh + var(--up) + var(--s) + 2.4rem)}
+.touch:not(.pad){
+  & .pb-hud{--s:48px}
+  & .pb-hotbar{position:relative;left:auto;bottom:auto;translate:none}
+  & .pb-hotbar li{pointer-events:auto;touch-action:none;border-width:2px;border-radius:8px;overflow:visible}
+  & .pb-hotbar li::before{border-radius:0 0 6px 6px}
+  & .pb-hotbar.sort li:not(.none){border-bottom-width:2px;margin:0;height:var(--s)}
+  & .pb-hotbar kbd{display:none}
+  & .pb-hotbar li b{border-radius:6px;bottom:calc(100% + 4px);font-size:12px}
+  & .pb-hotbar li.up{translate:0 -10px}
+  & .pb-loadout:has(.pb-hotbar:not([hidden])) .pb-ammo{display:none}
+  @container(max-width:540px){& .pb-hud:has(.pb-hotbar:not([hidden])) .pb-note{bottom:calc(234px + 48px + 2.2rem + var(--worn))}}
+}

@@ -34,7 +34,7 @@ export const SUNK = [
   sunk('sunken-submarine', 200, -14, 1, undefined, 7, 32, -14, 2),
   vents(203, -46, 0, 11), vents(211, -25, 0, 12), vents(215, -4, 1, 13), vents(218, 15, 0, 14), vents(229, 33, 0, 15), vents(247, 49, 0, 16), vents(269, 61, 0, 17), vents(291, 70, 0, 18), vents(310, 77, 0, 20), arch(213, -13, 0, 13, 9, 4), arch(236, 40, 1, 14, 9, 7), clam(222, 25, 0, 22), clam(281, 67, 1, 26),
   // Sea mounts with gardens on them, up in the light
-  coral(146, -62, 9, 'bright', 27), coral(147, 82, 8, 'pale', 31), coral(208, 92, 9, 'bright', 33), coral(236, -16, 7, 'pale', 36), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 7, 12), clam(160, 100, 0, 41),
+  coral(146, -62, 9, 'bright', 27), coral(147, 82, 8, 'pale', 31), coral(208, 92, 9, 'bright', 33), coral(236, -16, 7, 'pale', 36), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 4.5, 12), clam(160, 100, 0, 41),
   // ---- The west cove: the kelp, with an air vent in a glade of it
   kelp(-236, 114, 34, 26, 10, 3), kelp(-268, 121, 20, 30, 6, 11), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 103, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-198, 146, 7, 'bright', 45), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
   // ---- The northeast corner: the blue hole, a bomber off the guns that were meant for it, and coral round the rim

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { FAR, setOff } from '../../scripts/splashdown-island/drives.ts';
 import { breath, footing, missed, shores, snags, Swum } from '../../scripts/splashdown-island/reach.ts';
 import { buildLevel, type Level } from '../paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
@@ -155,6 +156,13 @@ test('boats float, and wheels and the balloon stand on dry ground with room to s
     const y = waterAt(world, m.x, m.y - 0.3, m.z), deep = y === undefined ? 0 : y - groundAt(world, m.x, m.z);
     if (['jetski', 'speedboat', 'sub', 'pedalo'].includes(m.is!)) assert.ok(deep >= (m.is === 'sub' ? 2.4 : 0.8), `the ${name(m)} is aground in ${deep.toFixed(1)} m`); else assert.equal(y, undefined, `the ${name(m)} is in the water`);
     if (m.is === 'balloon') assert.ok(!overlaps(world, m.x - 3.4, m.y + 4, m.z - 3.4, m.x + 3.4, m.y + 40, m.z + 3.4), `the ${name(m)} can't go up`);
+  }
+});
+
+test('whatever there is to drive has room where it waits, and gets clean away', () => {
+  for (const m of marksOf('craft')) {
+    const s = setOff(world, m); assert.ok(s.fits, `the ${name(m)} has no room`); assert.ok(s.slid < 0.3, `the ${name(m)} slides ${s.slid.toFixed(1)} m by itself`);
+    assert.ok(s.went > FAR[m.is as keyof typeof FAR], `the ${name(m)} gets no further than ${s.went.toFixed(1)} m, to ${at([s.at.x, s.at.y, s.at.z])}`);
   }
 });
 

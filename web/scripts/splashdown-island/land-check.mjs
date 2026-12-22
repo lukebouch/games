@@ -5,6 +5,7 @@ import { faults } from '../../games/paintball/faults.ts';
 import { buildLevel } from '../../games/paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
 import { groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
+import { FAR, setOff, tour } from './drives.ts';
 import { Swum, breath, footing, missed, shores, snags } from './reach.ts';
 
 const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
@@ -42,6 +43,11 @@ for (const m of w.marks) {
   }
 }
 for (const [kind, l] of Object.entries(buried)) console.log('IN SOMETHING', kind, some(l));
+// Driven with the game's own wheels: everything straight off from where it waits, and a cart and a buggy along every road, there and back.
+for (const m of w.marks.filter(m => m.kind === 'craft')) { const s = setOff(w, m); if (!s.fits || s.slid > 0.3 || s.went < FAR[m.is]) console.log('BOXED IN', m.is, tell(m), `slides ${s.slid.toFixed(1)} m${s.fits ? '' : ', has no room'} and gets ${s.went.toFixed(0)} m, to`, tell(s.at)); }
+for (const r of roads) if (r.kind === 'road' || r.kind === 'dirt') for (const is of ['cart', 'buggy']) {
+  for (const line of [r.line, [...r.line].reverse()]) { const s = tour(w, is, line, line[0][2]); if (s) console.log('STUCK', is, 'on the', r.kind, 'from', line[0].slice(0, 2).map(Math.round).join(), 'at', tell(s), `${(s.of * 100).toFixed(0)}% of the way`); }
+}
 // How steep the ways a cart takes are, over some six metres of each, bridges and all.
 for (const r of roads) if (r.kind === 'road' || r.kind === 'dirt') {
   let worst = 0, where = '', y = null; const ys = r.line.map(([x, z]) => { const q = nodeAt(n, x, y ?? lieAt(w, x, z), z, 1); return y = q < 0 ? y : n.y[q]; });

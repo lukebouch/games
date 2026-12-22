@@ -1,0 +1,29 @@
+// Whether what waits on Splashdown's island to be driven gets away from where it waits, and how far along the roads: driven with the game's own wheels and hulls. For the scripts that lay the island out and the test that guards it.
+import * as K from '../../games/paintball/protocol.ts';
+import type { Mark, World } from '../../games/paintball/world.ts';
+import { coast, moveOn, parked, type Craft, type Drive } from '../../games/splashdown/fleet/drive.ts';
+import { room } from '../../games/splashdown/fleet/solid.ts';
+import type { Spot } from './reach.ts';
+
+const ahead = { ...K.IDLE, fwd: 1 }, SECOND = 60;
+/** Left alone for a second and a half and then driven straight on for three: how far it slid, whether it has room to stand, and how far it got. The balloon goes up instead. */
+export function setOff(w: World, m: Mark, secs = 3) {
+  let q = parked(0, m.is as Craft, m.x, m.y, m.z, m.yaw); for (let i = 0; i < 1.5 * SECOND; i++) q = coast(w, q);
+  const from = q, fits = room(w, q.kind, q.x, q.y, q.z, q.yaw); if (q.kind === 'balloon') secs = 8;
+  for (let i = 0; i < secs * SECOND; i++) q = moveOn(w, q, q.kind === 'balloon' ? { ...K.IDLE, b: K.JUMP } : ahead);
+  return { slid: Math.hypot(from.x - m.x, from.z - m.z), fits, went: q.kind === 'balloon' ? q.y - from.y : Math.hypot(q.x - from.x, q.z - from.z), at: q as Spot };
+}
+/** How far each should get in that time, with something to spare. */
+export const FAR: Record<Craft, number> = { buggy: 14, cart: 12, jetski: 14, speedboat: 12, sub: 7, pedalo: 4, balloon: 15 };
+
+/** Drives along a line of points as anybody would, slowing for the bends. Says where it was when it had got no further for six seconds, or nothing if it got there. */
+export function tour(w: World, kind: Craft, line: readonly (readonly number[])[], y: number): { x: number; y: number; z: number; of: number } | undefined {
+  const turned = (i: number) => Math.atan2(-(line[i][0] - q.x), -(line[i][1] - q.z));
+  let q: Drive = parked(0, kind, line[0][0], y + 0.1, line[0][1], Math.atan2(-(line[Math.min(5, line.length - 1)][0] - line[0][0]), -(line[Math.min(5, line.length - 1)][1] - line[0][1]))), to = 1, since = 0;
+  while (to < line.length) {
+    if (Math.hypot(line[to][0] - q.x, line[to][1] - q.z) < 3.2) { to++; since = 0; continue; }
+    if (++since > 6 * SECOND) return { x: q.x, y: q.y, z: q.z, of: to / line.length };
+    const off = turned(to) - q.yaw, e = Math.atan2(Math.sin(off), Math.cos(off));
+    q = moveOn(w, q, { ...K.IDLE, side: Math.max(-1, Math.min(1, -e * 2.5)), fwd: Math.hypot(q.vx, q.vz) < 3 ? 1 : Math.abs(e) > 0.9 ? 0.35 : Math.hypot(q.vx, q.vz) > 9 ? 0.2 : 0.85 });
+  }
+}

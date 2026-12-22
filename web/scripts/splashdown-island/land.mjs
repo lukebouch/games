@@ -249,13 +249,13 @@ const ROADS = [
   // up the river to the springs and round the lake,
   { kind: 'road', w: 7, pts: [[40, 64], [22, 62], [-6, 62], [-26, 48], [-46, 34], [-66, 30], [-88, 32], [-112, 34], [-136, 40], [-160, 40], [-176, 20]] },
   // and over the river by the lake to the bay again, with a branch up the back of the dome to the pass.
-  { kind: 'road', w: 7, pts: [[-46, 34], [-44, 22], [-42, 9], [-40, -6], [-34, -22], [-26, -42], [0, -54], [26, -52], [48, -56], [72, -62], [94, -56]] },
-  { kind: 'road', w: 6, pts: [[-26, -42], [-40, -60], [-56, -78], [-76, -97], [-82, -116], [-98, -134], [-120, -144], [-140, -152], [-156, -158], [-166, -157]] },
-  // Dirt: down to the north cove, up the granite valley, round the lake's north shore, and through the grove to the lookout.
+  { kind: 'road', w: 7, pts: [[-46, 34], [-44, 22], [-41, 10], [-35, -4], [-32, -20], [-26, -42], [0, -54], [26, -52], [48, -56], [72, -62], [94, -56]] },
+  { kind: 'road', w: 6, pts: [[-26, -42], [-40, -60], [-56, -78], [-76, -97], [-82, -116], [-98, -134], [-120, -144], [-140, -152], [-156, -158]] },
+  // Dirt: down to the north cove, up the granite valley, round the lake's north shore, and through the grove, and through one of its trees, to the lookout.
   { kind: 'dirt', w: 3, even: true, pts: [[-168, -162], [-173, -170], [-146, -182], [-170, -192], [-142, -200], [-152, -214]] },
   { kind: 'dirt', w: 4, pts: [[-176, 20], [-180, -10], [-170, -36], [-160, -52], [-158, -66], [-162, -84], [-142, -100], [-144, -116], [-142, -126]] },
   { kind: 'dirt', w: 3, pts: [[-34, -30], [-56, -46], [-84, -62], [-110, -66], [-128, -62], [-146, -60], [-160, -52]] },
-  { kind: 'dirt', w: 3, pts: [[-180, -10], [-194, -8], [-206, 8], [-214, 22], [-228, 12], [-218, -8], [-222, -28], [-216, -44], [-228, -54], [-238, -60]] }, { kind: 'dirt', w: 3, pts: [[-214, 22], [-208, 34], [-190, 36], [-176, 20]] },
+  { kind: 'dirt', w: 3, pts: [[-180, -10], [-190, -8], [-199, -9], [-202, -4], [-202, 2], [-202, 8], [-214, 22], [-228, 12], [-218, -8], [-222, -28], [-216, -44], [-228, -54], [-238, -60]] }, { kind: 'dirt', w: 3, pts: [[-214, 22], [-208, 34], [-190, 36], [-176, 20]] },
   // The dry side's track, from the park to the mine, the south beach and the wreck.
   { kind: 'dirt', w: 4, pts: [[122, 204], [98, 212], [72, 202], [46, 196], [18, 202], [-12, 200], [-40, 192], [-66, 194], [-96, 194], [-126, 196], [-156, 190], [-188, 196], [-216, 204], [-236, 196], [-252, 190], [-266, 176]] },
   // The park's walk, along the beach.
@@ -281,7 +281,7 @@ const over = []; // Where one crosses water, and needs a bridge.
 const trail = new Uint8Array(N), KIND = { road: 1, dirt: 2, walk: 3, rail: 4, trail: 5 };
 for (const r of ROADS) {
   r.line = curve(r.pts); const n = r.line.length, wide = r.kind === 'rail' ? 22 : 14;
-  const wet = r.line.map(([x, z]) => { for (const b of r.kind === 'trail' ? [] : [RIVER, BECK, WASH, RIO]) { const m = along(b, x, z); if (m.off < m.w + 1.5 && lakeOff[cellOf(x, z)] > 2) return b.level(m.s); } return null; });
+  const wet = r.line.map(([x, z]) => { for (const b of r.kind === 'trail' ? [] : [RIVER, BECK, WASH, RIO]) { const m = along(b, x, z); if (m.off < m.w + 1.5 && lakeOff[cellOf(x, z)] > 0) return b.level(m.s); } return null; });
   let y = r.line.map(([x, z], i) => wet[i] === null ? H[cellOf(x, z)] : wet[i] + 1.6);
   // The railroad goes straight over the canyon, on a trestle.
   if (r.kind === 'rail') { const g = r.line.map(([x, z]) => !!red[cellOf(x, z)]), a = g.indexOf(true) - 1, b = g.lastIndexOf(true) + 1, top = Math.min(y[a], y[b]); for (let i = a; i <= b; i++) { y[i] = top; wet[i] = null; } r.gap = [a, b]; }
@@ -559,6 +559,10 @@ for (const s of SITES) for (const [i, side] of ['s', 'west', 'n', 'e'].entries()
   // From the wall out through its porch, and three metres on.
   const [ux, uz] = spin(0, 1, i + s.turn), out = Math.max(...[[s.foot[0], s.foot[1]], [s.foot[2], s.foot[3]]].map(([x, z]) => (x - s.x) * ux + (z - s.z) * uz)), along = i % 2 ? [0, at] : [at, 0], [ox, oz] = spin(...along, s.turn); for (let d = 1; d < out + 3; d++) stand(s.x + ox + ux * d, s.z + oz + uz * d, w / 2 + 0.4);
 }
+// Nor in front of a shed or a stand, or whatever is in it is boxed in.
+// Trees lower down the slope would hang over a track that goes back and forth across it.
+for (const r of ROADS) if (r.even) for (const [x, z] of r.line) stand(x, z, 4);
+for (const s of SITES) if (s.piece === 'golf-cart-stand' || s.piece === 'buggy-shed') { const [ux, uz] = spin(0, 1, s.turn); for (let d = 4; d < 20; d += 2) stand(s.x + ux * d, s.z + uz * d, 3.6); }
 for (const s of SITES) if (s.piece === 'cable-station') { const [ux, uz] = spin(0, 1, s.turn); for (const way of [-1, 1]) for (let d = 4; d < 17; d += 2) stand(s.x + ux * d * way, s.z + uz * d * way, 3.6); }
 // Caves, each to somewhere else. A floor of null is the ground's own at that mouth. Nothing grows in a mouth, nor where one is open to the sky.
 const CAVES = [
@@ -628,7 +632,7 @@ for (const [r, side, from, to] of [[ROADS[0], -1, 6, 0.62], [ROADS[1], -1, 8, 1]
   counts.ivy = n;
 }
 let seed = 5; const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + seed / 2147483647 * (b - a); };
-for (const [i, [x, z]] of GROVE.entries()) { P('sequoia', x, z, { h: [34, 30, 32, 28, 31, 29, 33][i % 7], ...(i > 4 && i % 3 === 0 ? { through: true } : {}), ...(i === 5 || i === 9 ? { deck: true } : {}) }, i % 2 ? 1 : 0); stand(x, z, 4.6); }
+for (const [i, [x, z]] of GROVE.entries()) { P('sequoia', x, z, { h: [34, 30, 32, 28, 31, 29, 33][i % 7], ...(i > 4 && i % 3 === 0 || i === 7 ? { through: true } : {}), ...(i === 5 || i === 9 ? { deck: true } : {}) }, i % 2 && i !== 7 ? 1 : 0); stand(x, z, 4.6); }
 for (let i = 0, got = 0; i < 700 && got < 34; i++) { const a = rnd(0, 6.283), l = Math.sqrt(rnd()) * 22, x = Math.round(AMPHI[0] + Math.cos(a) * l), z = Math.round(AMPHI[1] + Math.sin(a) * l), c = cellOf(x, z); if (roadOff[c] < 2.5 || red[c] || !free(x, z, 2.2, 2) || !under(x, z, 12)) continue; P('hoodoo', x, z, { h: r1(rnd(4.5, 11)), seed: Math.floor(rnd(0, 99)) }); stand(x, z, 1.6); got++; }
 const ARCHES = [[-84, 178, 14, 9, 0], [-54, 193, 10, 7, 1], [-61, 92, 11, 7, 0], [246, -80, 14, 9, 0, 'grey']];
 for (const [x, z, w, h, t, look] of ARCHES) { P('rock-arch', x, z, { w, h, ...(look ? { look } : {}) }, t); stand(x, z, w / 2 + 2); }
@@ -798,7 +802,7 @@ if (process.env.GRID) writeFileSync(process.env.GRID, JSON.stringify({ Y: [...Y]
 const text = JSON.stringify(map);
 writeFileSync(new URL('island.json', out), text);
 const at = ({ far, ...p }) => ({ ...p, y: Y[cellOf(p.x, p.z)] / 2 });
-writeFileSync(new URL('places.json', out), JSON.stringify({ bare: map.pieces.length, sites: SITES.filter(s => s.parts.length > 3).map(s => ({ name: s.set?.sign ?? s.piece, x: s.x, z: s.z, foot: s.foot })),  places: PLACES.map(at), stops: STOPS.map(at), roads: ROADS.map(r => ({ kind: r.kind, pts: r.pts, line: r.line.map(p => p.slice(0, 2).map(r2)) })), bridges: over }, null, 1));
+writeFileSync(new URL('places.json', out), JSON.stringify({ bare: map.pieces.length, sites: SITES.filter(s => s.parts.length > 3).map(s => ({ name: s.set?.sign ?? s.piece, x: s.x, z: s.z, foot: s.foot })),  places: PLACES.map(at), stops: STOPS.map(at), roads: ROADS.map(r => ({ kind: r.kind, pts: r.pts, line: r.line.map(([x, z], i) => [x, z, r.y[i]].map(r2)) })), bridges: over }, null, 1));
 const t = performance.now(), world = buildLevel(JSON.parse(text)), ms = Math.round(performance.now() - t);
 let land = 0, top = 0; for (let c = 0; c < N; c++) { if (inland[c] > 0) land++; top = Math.max(top, Y[c] / 2); }
 console.log({ land, share: +(land / N).toFixed(2), top, kb: Math.round(text.length / 1024), landKb: Math.round(JSON.stringify(map.pieces[0]).length / 1024), pieces: map.pieces.length, spawns, water: water.length, falls: falls.length, boxes: world.boxes.length, solid: world.boxes.filter(b => !b.deco).length, build: ms, counts });

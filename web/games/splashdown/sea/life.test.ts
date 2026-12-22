@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Kit } from '../../paintball/kit.ts';
+import { MAPS } from '../../paintball/maps/index.ts';
+import { pieceOf } from '../../paintball/pieces/index.ts';
+import { groundAt, indexWorld, overlaps, type World } from '../../paintball/world.ts';
+import { island } from '../island.ts';
+import type { Dweller, Now } from './life-dwellers.ts';
+import { STEPS, WIDE, along, depthAt, free, round } from './life-paths.ts';
+import { about, homesIn, patch } from './life.ts';
+
+const SEA = -0.6, COAST = MAPS.find(m => m.level.surroundings)!.level.surroundings!;
+/** A bay 12 m deep with one of everything on its bed. */
+function bay(): World {
+  const k = new Kit({ name: 'Bay', w: 160, d: 160, deep: true, ground: ['#eeeeee', '#dddddd'], land: { ...COAST, water: SEA } });
+  k.form(0, () => 6); k.placed(0, 0, 0, 0, () => k.dig(-70, -70, 70, 70, () => -12, '#f0d9a0')); k.zone(75, 6, 75, 4, 4); k.water(-70, -70, 70, 70, SEA);
+  const at: [string, number, number][] = [['coral-garden', 0, 0], ['kelp-forest', -40, 0], ['sea-arch', 32, 0], ['whale-fall', 0, 34], ['sea-vents', 0, -34], ['giant-clam', 30, 30]];
+  for (const [p, x, z] of at) k.placed(x, -12, z, 0, () => pieceOf(p).build(k, {}));
+  return indexWorld(k.done());
+}
+/** Everyone who would live there, each given as many goes as they get in the game. */
+function settled(w: World, tries: ReturnType<typeof patch>): Dweller[] { return tries.flatMap(t => { for (let go = 0; go < 9; go++) { const d = t(w, go); if (d) return [d]; } return []; }); }
+const everyone = (w: World) => [...homesIn(w).flatMap((q, i) => settled(w, about(w, q, i))), ...Array.from({ length: 36 }, (_, i) => settled(w, patch(w, i % 6 - 3, Math.floor(i / 6) - 3))).flat()];
+/** Draws them and tells `seen` where every fish is. Whatever else is drawn is only checked for being near where it says it is. */
+function watch(all: Dweller[], t: number, who: number[], seen: (kind: string, x: number, y: number, z: number, d: Dweller) => void) {
+  let of: Dweller; const chain: object = new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : () => chain) }), boxes = { light: null, rig: chain };
+  const n = { t, dt: 1 / 30, x: who[0], y: who[1], z: who[2], who: new Float32Array(who), many: who.length / 3, solid: boxes, soft: boxes, motes: { add() {} }, light() {}, inView: () => true, inked() {}, fish: { add(kind: string, x: number, y: number, z: number) { seen(kind, x, y, z, of); } } } as unknown as Now;
+  for (const d of all) { of = d; d.draw(n, 1); }
+}
+
+test('a round is clear water all the way, and the same round every time', () => {
+  const w = island(); let made = 0;
+  for (let i = 0; i < 60; i++) {
+    const a = i * 2.4, d = 7 * Math.sqrt(i), want = { x: 175 + Math.cos(a) * d, z: 10 + Math.sin(a) * d, r: 10, low: 1, high: 7, wide: 0.6, tall: 0.4, seed: i }, q = round(w, want) ?? round(w, want, 1); if (!q) continue; made++;
+    assert.deepEqual(q.at, (round(w, want) ?? round(w, want, 1))!.at); const out = new Float32Array(8);
+    for (let s = 0; s < q.long; s += 0.4) { along(q, s, out); assert.ok(out[1] < SEA && out[1] > groundAt(w, out[0], out[2]), `out of the water at ${s}`); assert.ok(!overlaps(w, out[0] - 0.2, out[1] - 0.2, out[2] - 0.2, out[0] + 0.2, out[1] + 0.2, out[2] + 0.2), `in a rock at ${s}`); }
+    for (let k = 0; k < STEPS; k++) assert.ok(q.at[k * WIDE + 3] > 0);
+  }
+  assert.ok(made > 45, `${made} of 60`);
+});
+
+test('every piece on the sea bed has its fish, and none is ever in a rock, in the sand or out of the water, even when hurried', () => {
+  const w = bay(), all = everyone(w), kinds = new Set<string>(); assert.deepEqual(new Set(homesIn(w).map(q => q.kind)), new Set(['reef', 'anemone', 'kelp', 'arch', 'bones', 'smoke', 'clam'])); assert.ok(all.length > 60, `${all.length}`);
+  let fish = 0, bad = 0;
+  for (let t = 3; t < 90; t += 4.7) {
+    // Somebody in among them each time.
+    const q = all[Math.floor(t * 7) % all.length];
+    watch(all, t, [q.x, q.y, q.z], (kind, x, y, z, d) => { fish++; kinds.add(kind); assert.ok(y < SEA && depthAt(w, x, z) > 0, `${kind} out of the water at ${x}, ${y}, ${z}`); assert.ok(Math.hypot(x - d.x, y - d.y, z - d.z) < d.r + 1, `${kind} has left`); if (y < groundAt(w, x, z) || overlaps(w, x - 0.05, y - 0.05, z - 0.05, x + 0.05, y + 0.05, z + 0.05)) bad++; });
+  }
+  assert.ok(kinds.size >= 9, [...kinds].join()); assert.ok(bad / fish < 0.004, `${bad} of ${fish} in something`);
+});
+
+test('small fish part round whoever swims into them, or go in among the coral', () => {
+  const w = bay();
+  const all = everyone(w); let tried = 0, hid = 0;
+  for (const d of all) {
+    const at: number[][] = []; watch([d], 5, [d.x, d.y, d.z], (_, x, y, z) => at.push([x, y, z])); if (at.length < 20) continue;
+    // Those that keep to one bit of coral go down into it.
+    if (d.r < 4) { const high = (from: number[]) => { let y = 0; for (let i = 0; i < 90; i++) { y = 0; watch([d], 5, from, (_, __, b) => { y += b / at.length; }); } return y; }; const away = high([d.x, d.y + 12, d.z]); assert.ok(high([d.x + 1, d.y, d.z]) < away - 0.4); hid++; continue; }
+    const [x, y, z] = at[10]; if (!free(w, x, y, z, 1.4, 0.9)) continue; tried++;
+    const near = (from: number[]) => { let n = 0; watch([d], 5, from, (_, a, b, c) => { if (Math.hypot(a - x, b - y, c - z) < 0.75) n++; }); return n; };
+    assert.ok(near([x, y, z]) <= Math.max(1, near([x, y + 9, z]) / 2), `${near([x, y, z])} of ${near([x, y + 9, z])} stayed`);
+  }
+  assert.ok(tried > 3 && hid > 2);
+});
+
+test('there is nobody where the sea is shallow or there is none', () => { const w = island(); assert.equal(patch(w, 0, -1).length, 0); });

@@ -147,6 +147,8 @@ export const showSwimmers: Show = stage => {
     },
     frame(dt) { time += dt; step = dt; count++; },
     hang(id) { const q = all.get(id); return q && q.seen >= count - 1 ? q.hang : null; },
+    // The tank, or their gun while both hands swim.
+    back(id) { const q = all.get(id); return !!((gear.get(id) ?? 0) & TANK_ON) || !!q?.hang.hands && q.seen >= count - 1; },
     wear(id, r) {
       const g = gear.get(id) ?? 0, q = all.get(id), pv = players.get(id);
       if (g & TANK_ON) { r.m.set(BACK); worn(r); }

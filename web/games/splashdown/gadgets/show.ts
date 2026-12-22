@@ -140,6 +140,7 @@ export const showGadgets: Show = stage => {
     },
     frame(dt, _tick, part) { time += dt; step = dt; count++; within = part; },
     hang(id) { const q = all.get(id); return q && q.seen >= count - 1 && (q.jet || q.line && q.on) ? q.hang : null; },
+    back: id => !!((kit.get(id) ?? 0) & JETS_ON),
     wear(id, r) {
       const g = kit.get(id) ?? 0, q = all.get(id), tanked = tanks.has(id);
       if (!g && !q) return;

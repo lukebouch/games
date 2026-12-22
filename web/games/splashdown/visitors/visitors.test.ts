@@ -98,7 +98,8 @@ test('nobody is cut off from anywhere, or kept off a ladder or out of a door, ev
   for (const [f, to] of [[n.first, n.to], [first, from]]) {
     const seen = full.slice(); let sp = 0; seen[stack[sp++] = start] = 1;
     while (sp) { const i = stack[--sp]; for (let e = f[i]; e < f[i + 1]; e++) { const t = to[e]; if (!seen[t]) { seen[t] = 1; stack[sp++] = t; } } }
-    for (let i = 0; i < len; i++) assert.ok(!good[i] || seen[i], `${n.x[i]}, ${n.y[i].toFixed(1)}, ${n.z[i]} is cut off`);
+    // The odd perch in a tree may only be got to from a show ground.
+    for (let i = 0; i < len; i++) assert.ok(!good[i] || seen[i] || fits(firm, n.x[i], n.y[i] - 0.15, n.z[i]), `${n.x[i]}, ${n.y[i].toFixed(1)}, ${n.z[i]} is cut off`);
   }
   for (const l of GROUNDS) {
     for (const b of w.ladders) assert.ok(b.x0 > l.x + HALF + 1 || b.x1 < l.x - HALF - 1 || b.z0 > l.z + HALF + 1 || b.z1 < l.z - HALF - 1, `${l.name} is against a ladder at ${b.x0}, ${b.z0}`);

@@ -7,14 +7,14 @@ import { cup } from './wee.ts';
 
 type Spot = readonly [x: number, y: number, z: number, yaw: number];
 /** Where in its scene each waits, by kind, to the right, up and behind, and which way it faces there. */
-export const SEATS: readonly Spot[] = [[-0.35, 0, -0.5, 0], [0.1, 0, 0.1, 1.45], [0, 2.32, 0.02, 0.3], [0, 0.07, 0.05, 0.35], [0, 0.36, 0.1, 0], [0.1, 0, 0.62, 0], [0, 1.72, 0.12, 0.2], [0.32, 0.02, -0.2, 0.3]];
+export const SEATS: readonly Spot[] = [[-0.35, 0, -0.5, 0], [0.1, 0, 0.1, 1.45], [0, 2.32, 0.02, 0.3], [0, 0.07, 0.05, 0.35], [0, 0.5, 0.1, 0], [0.1, 0, 0.62, 0], [0, 1.72, 0.12, 0.2], [0.32, 0.02, -0.2, 0.3]];
 /** What of it is in people's way: to the right of the middle and behind, how wide to either side, and how tall. */
 const SOLID: readonly (readonly (readonly [right: number, back: number, r: number, tall: number])[])[] = [
   [[1.35, -0.75, 0.42, 0.62], [1.45, 0.05, 0.52, 0.62], [1.55, 0.85, 0.46, 0.62]], [[1.5, 0.35, 0.1, 1.5]], [[0, 0, 0.12, 2.2]], [], [[0, 0, 0.36, 0.8]],
   [[-0.8, 0, 0.13, 1.15], [1, 0, 0.13, 1.15], [-1.35, 0, 0.13, 0.9], [1.55, 0, 0.13, 0.9]], [[0, 0.05, 0.72, 1.6]], [[-0.95, 0.75, 0.06, 2]],
 ];
 /** How much room each takes to stand in, in metres all round. */
-export const ROOM = [2.4, 1.9, 1.2, 1.5, 1.4, 2.1, 1.6, 1.6] as const;
+export const ROOM = [2.4, 1.9, 1.2, 1.3, 1.4, 2.1, 1.6, 1.6] as const;
 const turned = (right: number, back: number, yaw: number): readonly [number, number] => [right * Math.cos(yaw) + back * Math.sin(yaw), back * Math.cos(yaw) - right * Math.sin(yaw)];
 /** Everything of one in people's way, its middle being at `x`, `y`, `z`. */
 export const postsAt = (kind: number, x: number, y: number, z: number, yaw: number): Post[] => SOLID[kind].map(([right, back, r, tall]) => { const [a, b] = turned(right, back, yaw); return { x: x + a, z: z + b, r, y0: y, y1: y + tall }; });

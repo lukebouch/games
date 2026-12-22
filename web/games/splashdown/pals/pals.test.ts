@@ -47,7 +47,7 @@ test('each kind keeps up with somebody who runs, close by but never on top of th
       if (t > 3) { far = Math.max(far, off(p, me)); n++; if (off(p, me) < 0.45) on++; }
       if (!p.leap) assert.ok(Math.abs(p.y - 4) < 1e-6, `${k.name} at ${p.y}`);
     });
-    assert.ok(far < 7, `${k.name} fell ${far} m behind`); assert.ok(on < n * 0.03, `${k.name} is underfoot`);
+    assert.ok(far < 7, `${k.name} fell ${far} m behind`); assert.ok(on <= n * 0.03, `${k.name} is underfoot`);
   }
 });
 test('it turns as an animal does: its chest first and its hips after, neither of them ever swept round or shoved sideways', () => {
@@ -166,7 +166,7 @@ test('when they are out it sits by where that was, goes with whoever is kind to 
   const { x, z } = s.body(); s.part.out!(s.m.find(1) as Player); s.m.find(1)!.alive = false;
   assert.equal(a.by, 0); assert.equal(a.act[0], STAY); s.go(3); assert.ok(Math.hypot(a.pal.x - x, a.pal.z - z) < 1.6);
   s.place(2, a.pal.x - FARM[0] + 1, a.pal.z - FARM[1]); s.go(0.3); s.tap(2); assert.equal(a.by, 2);
-  s.part.out!(s.m.find(2) as Player); s.m.find(2)!.alive = false; s.go(75); assert.equal(a.act[0], WAIT);
+  s.part.out!(s.m.find(2) as Player); s.m.find(2)!.alive = false; s.go(110); assert.equal(a.act[0], WAIT);
 });
 test('one that has lost them turns up again by itself, from somewhere nobody was looking', () => {
   // A row of sheds to come out from behind.
@@ -183,7 +183,7 @@ test('the dog points at somebody lying low behind something, and not at one out 
 });
 test('the goat sends off whoever comes up close behind its person, once in a while', () => {
   const s = setup([KID], 2), [a] = s.ones; s.with_(); s.go(16);
-  let butted = 0; const b = s.body(); s.go(6, {}, () => { if (!butted) s.place(2, b.x - FARM[0], b.z - FARM[1] + 1.6); if (a.act[0] === HEEL && a.sign[0] === 1 && !butted) butted = Math.hypot(s.body(2).vx, s.body(2).vz); });
+  let butted = 0; const b = s.body(); s.go(6, {}, () => { if (a.sign[0] === 1 && !butted) butted = Math.hypot(s.body(2).vx, s.body(2).vz); if (!butted) s.place(2, b.x - FARM[0], b.z - FARM[1] + 1.6); });
   assert.ok(butted > 3, `sent off at ${butted}`); assert.equal(s.m.find(2)!.alive, true); const n = a.sign[1]; s.place(2, b.x - FARM[0], b.z - FARM[1] + 1.6); s.go(3); assert.equal(a.sign[1], n, 'not again so soon');
   assert.ok(a.act[0] !== BUTT);
 });

@@ -25,8 +25,8 @@ const GLADS = 1.7, PATTED = 1.3;
 const MOURNS = [28, 40] as const, HOMEWARD = 9;
 /** How far off one that has lost its person turns up again, in metres, how long that takes at the least, in seconds, and how long it looks for somewhere nobody sees before it settles for far away. */
 const TURNS_UP = [13, 28] as const, LOST = 2.2, SETTLES = 14, FAR = 44;
-/** As far as anybody would notice one coming or going, in metres. */
-const NOTICED = 66;
+/** As far as anybody would notice one coming or going, and how near one behind them has to be for that, in metres. */
+const NOTICED = 66, BACKS = 11;
 /** The most of them that robots have between them, how near one has to come by, in metres, and how likely it is to stop for one each second then. */
 const ROBOTS = 2, PASSES = 3.4, FANCIES = 0.2;
 /** The dog: how near somebody or something hidden is, in metres, how long before it is sure of them, how long it points, and how long until the next time, in seconds. */
@@ -74,8 +74,12 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
 
   // ---- Who sees what
   const eye = (p: Player) => p.body.y + (p.body.crouch ? 1.1 : 1.65);
-  /** Whether anybody at all would see it there. Robots don't mind where a dog comes from. */
-  const seen = (x: number, y: number, z: number) => h.players.some(p => !isRobot(p.id) && Math.hypot(p.body.x - x, p.body.z - z) < NOTICED && (Math.hypot(p.body.x - x, p.body.z - z) < 4 || sees(w, p.body.x, eye(p), p.body.z, x, y + 0.45, z)));
+  /** Whether anybody at all would see it there, which nobody does well behind their own back. Robots don't mind where a dog comes from. */
+  const seen = (x: number, y: number, z: number) => h.players.some(p => {
+    if (isRobot(p.id)) return false;
+    const { body: b, yaw } = p, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz);
+    return d < 4 || d < NOTICED && (d < BACKS || -(Math.sin(yaw) * dx + Math.cos(yaw) * dz) > d * 0.15) && sees(w, b.x, eye(p), b.z, x, y + 0.45, z);
+  });
   const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !b.whirl && !b.perch; };
   const foe = (p: Player, o: Player) => o.id !== p.id && o.alive && !(h.teams && o.team === p.team);
 

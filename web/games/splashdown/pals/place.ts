@@ -15,11 +15,13 @@ export type Dealt = { kind: number; look: number; x: number; y: number; z: numbe
 /** How many kinds there are in a match, how far apart they are, in metres, and how likely the look hardly anybody sees is. */
 const MANY = 6, APART = 60, ODD = 0.07;
 /** Tries at finding somewhere for a kind, and how far from where people go it may be, in metres. */
-const TRIES = 900, NEAR = 5, FAR = 24;
+const TRIES = 6000, NEAR = 5, FAR = 24;
 /** Metres kept, besides its own room, from anything to pick up, and from rides and the like. */
 const LOOSE = 0.7, MARK = 2.6;
 /** Somebody on foot. */
 const FEET: Needs = { wide: 0, tall: 19, step: 0.62, wade: 0.4 };
+/** Where the ground is looked at round a spot people go to, in metres, to see whether there is any of the right sort there. */
+const ABOUT = [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]] as const;
 const EIGHT = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4);
 
 /** Metres to open water that way, or Infinity if there is none within `most`. */
@@ -58,7 +60,7 @@ export function deal(w: World, rnd: () => number, taken: readonly Taken[] = [], 
   const busy: Taken[] = [...taken, ...strewn(w).map(({ x, z, r }) => ({ x, z, room: r })), ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })), ...standsOf(w).flatMap(s => s ? [{ x: s.x, z: s.z, room: 2.2 }] : []), ...(w.marks ?? []).map(({ x, z }) => ({ x, z, room: MARK })), ...LOOT.map(([x, , z]) => ({ x, z, room: LOOSE }))];
   for (const kind of kinds) {
     if (out.length >= MANY) break;
-    const k = KINDS[kind], round = k.near ? PLACES.filter(p => k.near!.includes(p.name)) : null, spots = round ? from.filter(([x, , z]) => round.some(p => Math.hypot(p.x - x, p.z - z) < p.r)) : from;
+    const k = KINDS[kind], round = k.near ? PLACES.filter(p => k.near!.includes(p.name)) : null, spots = from.filter(([x, , z]) => (round ? round.some(p => Math.hypot(p.x - x, p.z - z) < p.r) : ABOUT.some(([a, b]) => k.on.includes(l.of[cellAt(l, x + a, z + b)]))));
     for (let i = 0; i < TRIES && spots.length; i++) {
       const [sx, sy, sz] = spots[Math.floor(rnd() * spots.length)], a = rnd() * 6.283, d = NEAR + rnd() * (FAR - NEAR), x = Math.floor(sx + Math.sin(a) * d) + 0.5, z = Math.floor(sz + Math.cos(a) * d) + 0.5, c = cellAt(l, x, z);
       if (c < 0 || Math.abs(l.y[c] - sy) > 6 || Math.abs(x) > w.w / 2 - 8 || Math.abs(z) > w.d / 2 - 8) continue;

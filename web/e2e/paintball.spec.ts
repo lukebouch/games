@@ -1,6 +1,6 @@
 // Choosing a gun, as a mouse and keyboard player does.
 import { MAP_NAMES } from '../games/paintball/rules.ts';
-import { create, expect, join, painted, pick, settings, start, test, told, type Guest } from './kit.ts';
+import { create, expect, hold, join, painted, pick, settings, start, test, told, until, type Guest } from './kit.ts';
 
 // Wait for the new lighting to draw. The fixture catches shader compiler errors, but
 // WebGL can reject a draw (e.g. sampling an attached texture) with only a warning.
@@ -41,7 +41,12 @@ test('paintball takes the gun clicked in the menu before play, and E puts the gu
   await checkFrame(g);
   // Still where they began, so the guns are a key away and not in the way.
   const cards = g.page.locator('.pb-pick');
+  // Someone new is told how to move first, and never again once they have.
+  await expect(g.page.locator('.pb-ask')).toHaveText('W A S D to move, mouse to look');
+  await until(g, () => g.last?.view.phase === 'play', async () => {});
+  await hold(g, ['KeyS', 'KeyA'], 600);
   await expect(g.page.getByText('Press E to change your gun')).toBeVisible();
+  expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('paintball:learned')!))).toContain('move');
   await expect(cards).toBeHidden();
   await g.page.keyboard.press('KeyE');
   await expect(cards).toBeVisible();

@@ -13,6 +13,7 @@ import { bake, type Scene } from './bake.ts';
 import { Hud } from './hud.ts';
 import { BEHIND as THIRD, INSIDE, FACING, FIRST, VIEWS, aimedAt, place, roomFor } from './behind.ts';
 import { FOV, Input, SENS } from './input.ts';
+import { Lessons, climbable, lessonsIn, type Climbable, type Lesson } from './lessons.ts';
 import { LIGHTING, lighting, type Lighting } from './lighting.ts';
 import { colorOf, paintColor } from './look.ts';
 import { marker } from './markers.ts';
@@ -33,7 +34,7 @@ import { byDay, falls, glows, lampsIn, shineOf, throughLeaves } from './night.ts
 import { levelOf } from './maps/fetch.ts';
 import { fieldFor, radiusOf } from './ring.ts';
 import { buildLevel, type Level } from './level.ts';
-import { baseAt, cast, liftAt, sees, type Box, type World } from './world.ts';
+import { baseAt, cast, inZone, liftAt, sees, type Box, type World } from './world.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { replay, replaying } from '../../shared/client/replay.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -44,6 +45,7 @@ import { onKey } from '../../kit/input/guard.ts';
 import { button, drawn, el, show } from '../../kit/ui/dom.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
+import { preference } from '../../kit/input/store.ts';
 import { clamp, lerp as mix, angle as turn } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { still } from '../../kit/canvas/motion.ts';
@@ -56,6 +58,8 @@ import { effect, setIntensity } from '../../shared/client/audio.ts';
 
 /** What each gun sounds like. */
 const SOUND: Record<G.Gun, S.Sound> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle, [G.RPG]: S.launch };
+/** What they have learned by playing, so that it is never asked again. */
+const learned = preference<Lesson[]>('paintball:learned', [], lessonsIn);
 /** How far off the binoculars feel someone's warmth just out of view. */
 const HEAT_FAR = 90;
 /** Baked maps, kept for rematches. Those after the last are the same ones by night. */
@@ -217,6 +221,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- state ----
+  const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]));
   const ahead = new Predictor(settings.elytra === 1, drops), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   let world: World | null = null, wanted = -1, snap: K.View | null = null, own: K.Own = { ack: 0 }, arrived = 0, offset = Infinity, seen = 0, acc = 0, beeped = 9, dead = false;
   let balls: Ball[] = [], queue: [K.View, K.Own][] = [];
@@ -455,8 +460,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
         paint(e, false, b?.prediction);
         break;
       }
-      case 'toss': sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
-      case 'placed': sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
+      case 'toss': if (e.by === myId) lessons.did('grenade'); sound(S.toss, e.at[0], e.at[1], e.at[2], 0.8); break;
+      case 'placed': if (e.by === myId) lessons.did('sentry'); sound(S.placed, e.at[0], e.at[1], e.at[2], 0.8); break;
       case 'boom': sound(S.boom, e.at[0], e.at[1], e.at[2], e.rocket ? 1.5 : 1.2); spray.burst(e.at, [0, 1, 0], ballColor(e.by), e.rocket ? 140 : 90, (e.rocket ? G.ROCKET_BLAST : G.BLAST) * 0.8); break;
       case 'gone': balls = balls.filter(b => b.b !== e.b); break;
       case 'ding': {
@@ -595,6 +600,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const ball = ahead.tick(world, c, snap.phase === 'play', myId), i = ahead.take(shownTick());
     if (i) ctx.send(i);
     if (!m || snap.phase !== 'play') return;
+    lessons.watch(c, m, !!ball, could);
     if (ball) {
       const b = add({ b: 0, by: myId, seq: ahead.seq, ball, c: ballColor(myId), dx: 0, dy: 0, dz: 0, age: 0, px: ball.x, py: ball.y, pz: ball.z, spent: false, seed: ahead.seq, gun: m.gun, mine: true });
       if (outside()) {
@@ -1196,6 +1202,21 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const aim = at && m ? { x: at.x, z: at.z, from: { x: m.x, z: m.z }, reach: G.ROCKET_REACH, blast: G.ROCKET_BLAST, ok: !!strikeAim(m, at), ready: !m.reload && !m.down && m.ammo > 0, say: forDevice({ keys: 'Move the mouse to aim · Click to fire · Right-click to close', pad: 'Right stick to aim · RT to fire · LT to close', touch: 'Drag to aim · Fire to launch · Map to close' }, device()) } : undefined;
     minimap.draw(world!, { dots, pins, ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, ringLeft()) } } : {}), ...(aim ? { aim } : {}) });
   }
+  /** What is in front of them, looked up a few times a second. */
+  let near: Climbable | null = null, room = false, nextLook = 0;
+  /** What a new player is to try next, while they can and nothing else needs the space or their attention. `taken` is something else to say there. */
+  function lesson(now: number, taken: boolean, choosing: boolean): string | null {
+    const m = ahead.me, v = snap!;
+    if (!m || spectating || taken || v.phase !== 'play' || !input.active || input.scores || boardOn || hud.saying || !minimap.root.hidden || own.outside !== undefined
+      || pickable() && device() !== 'keys') return lessons.ask(null, device(), now);
+    if (now >= nextLook) {
+      nextLook = now + 0.25;
+      near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
+      room = !lessons.has('sentry') && kit.sentries > 0 && typeof site(m, input.yaw) !== 'string';
+    }
+    return lessons.ask({ gun: m.gun, item: input.item, ammo: m.ammo, hopper: m.hopper, reload: m.reload, safe: !!baseAt(world!, m.x, m.y, m.z), choosing, grenades: kit.grenades, sentries: kit.sentries, room, near,
+      onHill: !!v.hill && inZone(world!.zone, m.x, m.y, m.z), contested: v.hill?.state === 'contested' }, device(), now);
+  }
   function overlay(now: number, w: number, h: number) {
     const m = ahead.me, mine = me0(snap!), alive = !!m;
     // From outside, the crosshair goes where a ball would. Facing yourself there is nothing to aim at.
@@ -1258,7 +1279,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       coaster = m.waiting ? `${arrival} · Walk away to cancel` : 'Crouch here to ride the Canyon Coaster';
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
-    hud.update({ bare, coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change: device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift: alive && !!m && !!liftAt(world!, m.x, m.y, m.z), pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = device() === 'keys' && pickable() && !input.picking && !input.menu && alive ? 'E' : null;
+    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster, v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: pickable() && !input.menu && (input.picking || device() !== 'keys') ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

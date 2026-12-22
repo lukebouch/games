@@ -38,6 +38,8 @@ const NIGH = 0.8, ROOF = 7, ASIDE = 16;
 const NEXT = [35, 60] as const;
 /** Paint kept on each of them. */
 const COAT = 10;
+/** How far off they hear somebody play, in metres. */
+const EARSHOT = 60;
 /** Toys with a tune in them. */
 const TUNES = ['bell', 'gong', 'chimes', 'piano', 'jukebox', 'cuckoo'];
 
@@ -332,6 +334,19 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     if (now > f.until) pass(f);
   }
 
+  /** Whoever hears a tune and has nothing better to do. */
+  function dance(by: Spot, talk: number) { for (const f of all) if (off(f.at, by) < 30 && !away(f) && !f.fled && !asleep(f) && f.act[0] !== DANCE && f.act[0] !== DUCK && f.at.rest >= 0 && !f.gift) { stop(f, DANCE, f.at.yaw, 9); if (rnd() < talk) say(f, L.TUNE); } }
+  /** Whoever is about when somebody plays (band/) comes over and dances, for as long as it goes on. */
+  function gather({ body: b }: Player) {
+    for (const f of all) {
+      const d = off(f.at, b);
+      if (d > EARSHOT || away(f) || f.fled || asleep(f) || f.act[0] === DUCK || f.at.rest < 0 || f.gift) continue;
+      if (f.act[0] === DANCE && d < 9) { f.until = Math.max(f.until, h.ticks + ticks(11)); continue; }
+      const a = yawTo(f.at, b) + (rnd() - 0.5) * 1.4, x = b.x + Math.sin(a) * 5.5, z = b.z + Math.cos(a) * 5.5, y = stand(w, x, z, b.y);
+      if (d < 7 || y === null || !go(f, DANCE, d > 20 ? HURRY : WALK, { x, y, z }, a, 11)) stop(f, DANCE, yawTo(f.at, b), 11);
+      if (rnd() < 0.4) say(f, L.TUNE);
+    }
+  }
   // ---- What people do about them
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride; };
   /** Whoever of them is most plainly in front of somebody there, and where the one of theirs is that is. */
@@ -430,10 +445,11 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       people(now);
     },
     did(p, what, which) {
+      if (what === 'tune') { gather(p); return; }
       if (what !== 'toy') return;
       const e = errands.get(p.id), t = fieldOf(w)?.toys[which];
       if (e?.stage === TODO && FAVOURS[e.o.f].sort === SPLAT && e.o.on === which) e.stage = DONE;
-      if (t && TUNES.includes(t.k.name)) for (const f of all) if (off(f.at, t) < 30 && !away(f) && !f.fled && !asleep(f) && f.act[0] !== DANCE && f.act[0] !== DUCK && f.at.rest >= 0 && !f.gift) { stop(f, DANCE, f.at.yaw, 9); if (rnd() < 0.7) say(f, L.TUNE); }
+      if (t && TUNES.includes(t.k.name)) dance(t, 0.7);
     },
     blocks(ox, oy, oz, dx, dy, dz) {
       let near = strikes(strewn(w), BALL_R, ox, oy, oz, dx, dy, dz);

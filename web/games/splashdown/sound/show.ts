@@ -32,8 +32,8 @@ const SOAKED = 1.2;
 export const showSound: Show = s => {
   const { signal, field, myId, world, left, me, view } = s, outdoors = new Outdoors(s);
   let seen = 0, first = true, soaked = 0, played = false, mourning = 0, diving = false, stale = 0, day: Day = FINE;
-  unask(); Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, talk: false, won: null });
-  signal.addEventListener('abort', () => { unask(); ears.known = false; ears.ring = ears.fight = ears.under = 0; ears.talk = false; });
+  unask(); Object.assign(ears, { known: false, ring: 0, fight: 0, under: 0, talk: false, guest: 0, solo: 0, won: null });
+  signal.addEventListener('abort', () => { unask(); ears.known = false; ears.ring = ears.fight = ears.under = ears.guest = ears.solo = 0; ears.talk = false; });
   return {
     view(v, o) {
       const cam = field.cam.position;

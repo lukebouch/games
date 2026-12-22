@@ -18,8 +18,8 @@ const SPENT = 3, HEARD = 160;
 /** What each of BALLOONS is called. */
 const CALLED = ['bison', 'trout', 'duck', 'bear', 'hot dog', 'beaver'];
 
-export const showTwist: Show = ({ field, myId, world, left, tell, say, sound, burst, view, now }) => {
-  let v: View | null = null, told = false, called = false, wanted = 0, tick = 0, route: Route | null = null;
+export const showTwist: Show = ({ field, myId, world, left, tell, say, news, name, sound, burst, view, now }) => {
+  let v: View | null = null, called = false, wanted = 0, tick = 0, route: Route | null = null;
   let hits: number[] = [];
   /** When each balloon was last hit, by the clock that everything moves by. */
   const hitAt = BALLOONS.map(() => -9);
@@ -32,11 +32,9 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, sound, bu
       const first = !v;
       v = next;
       if (v.phase !== 'play') return;
-      const { name, about } = DAYS[v.day] ?? DAYS[0];
-      if (!told && v.day) say(`${name}! ${about}`, true);
-      told = true;
       const who = v.wanted ?? 0;
-      if (who !== wanted && who) say(who === myId ? 'You are Most Wanted! Everyone can see where you are' : `${mates(who) ? 'One of yours' : 'Someone'} is Most Wanted, and on your map`, true);
+      if (who !== wanted && who === myId) say('You are Most Wanted! Everyone can see where you are', true);
+      else if (who !== wanted && who) news(`${name(who)} is Most Wanted, and on ${mates(who) ? 'your side' : 'your map'}.`, true);
       wanted = who;
       const l = v.balloons ?? [];
       l.forEach((n, i) => {
@@ -47,7 +45,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, sound, bu
         hitAt[i] = now();
         const b = route && balloonAt(route, i, v!.tick);
         if (b && n) sound(squeak, b.x, b.y, b.z);
-        if (!n && q && !gone.has(i)) { gone.add(i); sound(deflate, ...q.from, 1); for (const c of FEST) burst([q.from[0], q.from[1] + 4, q.from[2]], [0, 1, 0], c, 16, 1); say(`The ${CALLED[i]} has burst! Its prize is on your map`, true); }
+        if (!n && q && !gone.has(i)) { gone.add(i); sound(deflate, ...q.from, 1); for (const c of FEST) burst([q.from[0], q.from[1] + 4, q.from[2]], [0, 1, 0], c, 16, 1); news(`The ${CALLED[i]} has burst. Its prize is on your map.`, true); }
       });
       hits = l;
     },
@@ -55,7 +53,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, sound, bu
       tick = at + part;
       const w = world();
       if (v?.balloons && w) route ??= routeOver(w);
-      if (v?.phase === 'play' && DAYS[v.day]?.goes === 'rollcall') { const on = isCalled(left()); if (on && !called) say('Roll call! Everyone is on the map', true); called = on; }
+      if (v?.phase === 'play' && DAYS[v.day]?.goes === 'rollcall') { const on = isCalled(left()); if (on && !called) news('Roll call! Everyone is on the map.', true); called = on; }
       for (const s of v?.stars ?? []) {
         const { x, y, z, far } = starAt(s, tick);
         if (!heard.has(s.id) && s.at - tick < 200) { heard.add(s.id); if (far) sound(falling, ...s.p, 1); }

@@ -59,6 +59,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** The latest view, null until there is one. */ view(): View | null;
   /** You, as predicted, or null while you are out or only watching. */ me(): Mine | null;
   /** The colour someone wears. */ colour(id: number): string;
+  /** Tells everyone's radio something about the island as a whole, in a sentence or two. It waits its turn, though what is `urgent` cuts in. `say` is for what is only about them. */ news(words: string, urgent?: boolean): void;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */

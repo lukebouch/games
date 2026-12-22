@@ -24,11 +24,11 @@ export class Scout {
   get done() { return this.surge.n >= LOOKS; }
   /** Goes on by so many steps, or for about `ms` milliseconds if that is less. Whether it is done. */
   go(steps: number, ms = Infinity) {
-    const { surge, bed: { high, still }, top, when, bare, from } = this, until = ms === Infinity ? ms : performance.now() + ms;
+    const { surge, bed: { nx, high, still }, top, when, bare, from } = this, until = ms === Infinity ? ms : performance.now() + ms;
     for (let i = 0; i < steps && !this.done; i++) {
       surge.step();
-      const { deep } = surge.water, n = surge.n;
-      for (let c = 0; c < deep.length; c++) {
+      const { water: { deep, awake }, n } = surge;
+      for (let b = 0; b < awake.length; b += 4) for (let k = awake[b]; k < awake[b + 1]; k++) for (let c = k * nx + awake[b + 2], to = k * nx + awake[b + 3]; c < to; c++) {
         const d = deep[c];
         if (still[c] > 0) { if (d <= FILM * 5 && still[c] > 0.3) { bare[c]++; if (from[c] < 0) from[c] = n; } continue; }
         if (d < MATTERS) continue;
@@ -38,6 +38,13 @@ export class Scout {
       if (ms !== Infinity && performance.now() > until) break;
     }
     return this.done;
+  }
+  /** Goes on by `share` of a step, or by what is left of one. Whether it is done. */
+  some(share: number) {
+    if (this.done) return true;
+    if (this.surge.water.ready) return this.go(1);
+    this.surge.water.ahead(share);
+    return false;
   }
   /** Which cell a spot is in, or -1 off the grid. */
   cell(x: number, z: number) {

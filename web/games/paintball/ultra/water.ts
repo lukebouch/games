@@ -19,7 +19,7 @@ type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
 /** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours. */
-export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): void };
+export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; /** Paints what lies on it, and gives how much of the mirror shows there. */ cover(diffuse: V3, foam: F, up: V3, at: V3): F };
 type Recipe = { kind: string; fast: boolean; /** Past it lie islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved; /** The level it is mirrored at, for that. */ y?: number };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
@@ -275,7 +275,7 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const tone = bands(band.mul(.08).add(.92).add(wave.mul(.065).mul(fine)), 10);
     const diffuse = mix(lagoon(shore, tone, grazing, sky), vec3(.78, .96, 1), bands(clamp(foam, 0, 1), 5).mul(fine)).toVar();
     foam.mulAssign(fine);
-    moved?.cover(diffuse, foam, up, at);
+    const mirrors = moved?.cover(diffuse, foam, up, at);
     const s = shadeLit(ctx.lights, diffuse, up, light, null);
     const directDiffuse = diffuse.mul(s.direct);
     const out = diffuse.mul(s.indirect).add(directDiffuse).toVar();
@@ -289,7 +289,8 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
         // Render targets are read top down.
         const screen = ndc.mul(.5).add(.5).add(shift);
         const reflected = texture(mirror.target.texture, clamp(vec2(screen.x, screen.y.oneMinus()), .001, .999)).rgb;
-        out.assign(mirrorWater(out, reflected, g2, shore));
+        const shown = mirrorWater(out, reflected, g2, shore);
+        out.assign(mirrors ? mix(out, shown, mirrors) : shown);
         out.addAssign(vec3(.35, .46, .5).mul(foam));
       });
     }

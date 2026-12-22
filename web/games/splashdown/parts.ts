@@ -20,7 +20,7 @@ import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
 /** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
-export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'forage';
+export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour' | 'forage';
 
 // ---- On the server
 /** What the match lets its parts do. */
@@ -45,6 +45,7 @@ export type Host = {
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** Everything that G would be for, for them, but for whatever has no `reach` (Part): where each is. */ reached(p: Player): Spot[];
   /** They did something, to whichever of its sort `which` says. */ did(p: Player, what: Deed, which: number): void;
   /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
@@ -53,6 +54,7 @@ export const jumper = (p: Player) => p.body as Jumper;
 export type Part = {
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
   /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
+  /** What that would be for just now, if it were for this part: where it is, or where they are themselves if they are already at it, or null. */ reach?(p: Player): Spot | null;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;

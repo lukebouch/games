@@ -7,7 +7,6 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
 import { overlaps, waterAt } from '../../paintball/world.ts';
-import { GUN_OF, type Kind } from '../gear.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
@@ -26,10 +25,10 @@ import { eat } from './step.ts';
 
 const world = island(), land = landOf(world);
 const NOBODY = { herds: [], all: [] } as unknown as Herds;
-const someone = (id: number, x: number, y: number, z: number) => ({ id, team: -1, alive: true, away: false, yaw: 0, near: new Map(), weapon: P.newWeapon(0), body: { ...P.newBody(x, y, z), ground: true } }) as unknown as Player & { body: Jumper };
+const someone = (id: number, x: number, y: number, z: number) => ({ id, team: -1, alive: true, away: false, yaw: 0, near: new Map(), body: { ...P.newBody(x, y, z), ground: true } }) as unknown as Player & { body: Jumper };
 /** The island with nothing on it but what grows, or only those kinds, and these people. */
 function wild({ season = 'summer' as (typeof SEASONS)[number], only = undefined as Id[] | undefined, people = [someone(1, 0, 500, 0)], seed = 3, herds = NOBODY } = {}) {
-  const deeds: [number, string, number][] = [], lying: { kind: Kind; n: number; p: [number, number, number]; take(): void }[] = [], h = { world, players: people, rnd: dice(seed), ticks: 100, finds: () => lying, inside: () => true, find: (id: number) => people.find(p => p.id === id), did: (p: Player, what: string, which: number) => { deeds.push([p.id, what, which]); } };
+  const deeds: [number, string, number][] = [], lying: { x: number; y: number; z: number }[] = [], h = { world, players: people, rnd: dice(seed), ticks: 100, reached: (p: Player) => [...lying, ...[part.reach!(p) ?? []].flat()], inside: () => true, find: (id: number) => people.find(p => p.id === id), did: (p: Player, what: string, which: number) => { deeds.push([p.id, what, which]); } };
   const part = forage(h as unknown as Host, season, herds, [], only);
   return {
     h, part, deeds, lying, all: part.plants, by: people[0],
@@ -66,13 +65,12 @@ test('somebody beside something ripe eats it with a press, is told of it once, a
   w.beside(w.by, b); w.press(w.by); assert.equal(w.by.body.ate!.k, LIGHT); assert.deepEqual(w.deeds.map(d => d[2]), [numberOf('garlic'), numberOf('clock')]);
   w.part.out!(w.by); assert.equal(w.by.body.ate, undefined); assert.deepEqual(told(w).ate, []);
 });
-test('a press is for what is ahead before what is behind, and for a gun that is nearer than anything to eat', () => {
+test('a press is for what is ahead before what is behind, and for anything else that is nearer than something to eat', () => {
   const w = wild({ only: ['garlic'], season: 'spring' }), near = (g: { x: number; z: number }) => w.all.filter(o => o.ripe && Math.hypot(o.x - g.x, o.z - g.z) < 1.3), g = w.all.find(g => g.ripe && near(g).length > 1)!, o = near(g).find(o => o !== g)!, b = w.by.body;
   const stand = (to: typeof g) => { Object.assign(b, { x: (g.x + o.x) / 2, y: g.y, z: (g.z + o.z) / 2 }); w.by.yaw = Math.atan2(b.x - to.x, b.z - to.z); w.wait(0.2); return w.part.own!(1).eats; };
   assert.equal(stand(o), o.n); assert.equal(stand(g), g.n);
-  w.lying.push({ kind: 'rifle', n: 30, p: [b.x, b.y, b.z], take() {} }); assert.equal(stand(g), undefined); assert.equal(w.press(w.by), false, 'the gun at their feet is nearer');
-  w.by.weapon.bag = [{ gun: GUN_OF.rifle!, ammo: 1, spare: 0 }] as never; assert.equal(stand(g), g.n, 'though not one they have');
-  delete w.by.weapon.bag; w.lying[0].p = [2 * b.x - g.x, b.y, 2 * b.z - g.z]; assert.equal(stand(g), g.n, 'nor one behind them');
+  w.lying.push({ x: b.x, y: b.y, z: b.z }); assert.equal(stand(g), undefined); assert.equal(w.press(w.by), false, 'what is at their feet is nearer'); assert.equal(w.part.reach!(w.by), g, 'though this is still there to be had');
+  w.lying[0] = { x: 2 * b.x - g.x, y: b.y, z: 2 * b.z - g.z }; assert.equal(stand(g), g.n, 'and not what is behind them');
 });
 test('nothing grows where a press would be for a chest or a boat', () => {
   const w = wild({ season: 'autumn' }), marks = world.marks!.filter(m => m.kind === 'chest' || m.kind === 'craft'); assert.ok(marks.length > 5);
@@ -123,5 +121,9 @@ test('in a real match G eats what is ripe, E goes on throwing the hook, and ever
   go(Math.round((G.COUNTDOWN + 0.2) / TICK));
   const p = m.find(1)!, b = p.body as Jumper, part = (m.parts as Part[]).find(q => 'plants' in q) as ReturnType<typeof forage>, g = part.plants.find(g => g.ripe && plantOf(g.kind).does && !['seabed', 'pond', 'trunk'].includes(plantOf(g.kind).haunt))!;
   delete b.aboard; delete b.air; Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z, vx: 0, vy: 0, vz: 0, ground: true, hook: true }); go(8);
+  // One of the island's people, to the other side of them: G is for whichever they look at, and for one of the two.
+  const { folk } = (m.parts as Part[]).find(q => 'folk' in q) as unknown as { folk: { at: { x: number; y: number; z: number } }[] }, f = folk[0], was = { ...f.at }, beside = (yaw: number) => { Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z + 1, vx: 0, vy: 0, vz: 0, ground: true }); Object.assign(f.at, { x: g.x, y: g.y, z: g.z + 2 }); go(8, { yaw }); return m.viewFor(1); };
+  const north = beside(0); assert.equal(north.eats, g.n); assert.equal(north.talk, undefined); const south = beside(Math.PI); assert.equal(south.talk, 0); go(1, { yaw: Math.PI, b: K.DROP }); assert.equal(b.ate, undefined, 'that was said to somebody'); Object.assign(f.at, was);
+  Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z }); go(8);
   assert.equal(m.viewFor(1).eats, g.n); go(1, { b: K.GADGET }); assert.equal(b.ate, undefined); go(1, { b: K.DROP }); assert.deepEqual(m.view().ate.slice(0, 2), [1, (p.body as Jumper).ate?.k]);
 });

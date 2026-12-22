@@ -5,8 +5,6 @@ import { DAYS } from './days.ts';
 import type { Flight } from '../flight.ts';
 import { DOWNWIND, dayAt, type Told } from './today.ts';
 
-/** The setting for a day nobody chose. */
-export const ANY = -1;
 /** What a room's last match was played on. The music is the one thing that is the same for all of a room's matches. */
 const last = new WeakMap<object, number>();
 /** Which of DAYS to play on: the one asked for, or any but the last. */

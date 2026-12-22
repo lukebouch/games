@@ -43,7 +43,7 @@ test('snow lies on open ground, and not under a roof', () => {
 });
 
 test('the host can choose the day, and left to chance a room never has the same one twice running', () => {
-  DAYS.forEach((_, n) => assert.equal(match({ day: n }).view().sky[0], n));
+  DAYS.forEach((_, n) => assert.equal(match({ sky: n }).view().sky[0], n));
   const music = room(), days = Array.from({ length: 120 }, () => pick(-1, Math.random, music));
   assert.ok(days.every((d, i) => DAYS[d] && d !== days[i - 1]));
   assert.ok(new Set(days).size > DAYS.length * 0.8);
@@ -52,7 +52,7 @@ test('the host can choose the day, and left to chance a room never has the same 
 });
 test('the weather turns once, part of the way through, and stays turned', () => {
   for (const [n, day] of DAYS.entries()) for (const minutes of [6, 8, 12]) {
-    const { sky } = match({ day: n, minutes }).view(), whole = minutes * 60;
+    const { sky } = match({ sky: n, minutes }).view(), whole = minutes * 60;
     if (!day.turns) { assert.equal(sky[1], 0); assert.equal(dayAt(sky, 1).turned, 0); continue; }
     assert.ok(sky[1] < whole * 0.8 && sky[1] - day.turns.over > whole * 0.3, `${day.name} turns at ${sky[1]} s`);
     let was = 0;
@@ -90,7 +90,7 @@ test('a canopy is carried downwind on a day that blows, and as ever on one that 
   assert.ok(blown.x > 25 && blown.x < 100, `carried ${blown.x} m in ${blown.t} s`);
   assert.ok(Math.abs(blown.t - calm.t) < 1, 'and comes down no faster');
   // Whoever jumps is told of it, so that their own browser flies them the same.
-  const m = match({ day: named('Leaves flying'), fill: 0 }), b = m.find(1)!.body as Jumper;
+  const m = match({ sky: named('Leaves flying'), fill: 0 }), b = m.find(1)!.body as Jumper;
   assert.deepEqual(b.aboard!.f.wind, windOf(named('Leaves flying')));
 });
 

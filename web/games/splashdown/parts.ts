@@ -1,7 +1,7 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
 import type { Extra, Hang } from '../paintball/arena.ts';
-import type { Meter } from '../paintball/hud.ts';
+import type { Card, Meter } from '../paintball/hud.ts';
 import type { Pin } from '../paintball/minimap.ts';
 import type { Player } from '../paintball/match.ts';
 import type { Weapon } from '../paintball/physics.ts';
@@ -22,6 +22,7 @@ export type Host = {
   readonly world: World; readonly players: readonly Player[]; readonly teams: boolean;
   /** Counts up from the start, countdown and all. */ readonly ticks: number;
   /** Seconds of play so far, and until the end. */ readonly played: number; readonly left: number;
+  /** It has been won, and only the scores are up. */ readonly over: boolean;
   rnd(): number;
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
@@ -71,9 +72,11 @@ export type Shown = {
   ask?(): string | null;
   worn?(): string[];
   meters?(): Meter[];
+  card?(open: boolean): Card | null;
   pins?(): Pin[];
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** Something of theirs to show with the final scores, the same each time it is asked. */ keepsake?(): HTMLElement | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
 };
 export type Show = (s: Stage) => Shown;

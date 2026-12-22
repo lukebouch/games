@@ -14,6 +14,8 @@ const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / (l.length || 1), at = (l: number[], q: number) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))] ?? 0;
 const count = (l: Iterable<string>) => { const n = new Map<string, number>(); for (const k of l) n.set(k, (n.get(k) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '); };
 const MINUTE = 60 / TICK;
+/** Milliseconds of work done by this thread, so that whatever else the machine is at doesn't count. */
+const cpu = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
 type Told = { line: string; lasted: number; alive: number[]; fates: string[]; when: number[]; guns: string[]; carried: number[]; stuck: string[]; ticks: number[]; bytes: number[] };
 
 function match(seed: number, party: number, minutes: number): Told {
@@ -23,7 +25,7 @@ function match(seed: number, party: number, minutes: number): Told {
   let end = 'never ended';
   try {
     while (!m.result && m.ticks < (minutes + 3) * MINUTE) {
-      const t = performance.now(); m.tick(); told.ticks.push(performance.now() - t);
+      const t = cpu(); m.tick(); told.ticks.push(cpu() - t);
       if (m.ticks % 2 === 0) told.bytes.push(sent.update(m.view())?.length ?? 0);
       if (!m.phase.is('play')) continue;
       if (m.ticks % MINUTE === 0) told.alive.push(m.players.filter(p => !p.fate).length);

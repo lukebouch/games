@@ -28,6 +28,8 @@ export type Where = {
   hung?: number;
   /** On a piece that is already part of the island, and where on it: every one of them, or `n` if there are more. */
   on?: string; off?: Hold | readonly [x: number, y: number, z: number];
+  /** That piece stands on legs which can be of any length, and are this long where it doesn't say, in metres. How long they are is what `is` says. */
+  legs?: number;
   /** Only on the ground of these colours, by their names in place.ts. */
   ground?: readonly string[];
   /** How many ways one may come, dealt at the start: `is` on the toy. */
@@ -36,7 +38,7 @@ export type Where = {
 
 /** One of them. The first line never changes unless it gets up and goes. */
 export type Toy = {
-  readonly i: number; readonly k: Kind; x: number; y: number; z: number; yaw: number; /** Which way it came, or how long its rope is in tenths of a metre. */ is: number;
+  readonly i: number; readonly k: Kind; x: number; y: number; z: number; yaw: number; /** Which way it came, or how long its rope or the legs under it are in tenths of a metre. */ is: number;
   /** How far on it is, the tick it was last splatted or 0, by whom, and which of its holds. */
   n: number; t: number; by: number; on: number;
   /** The sine and cosine of its yaw, and what of it stands in people's way, in the world's metres. */

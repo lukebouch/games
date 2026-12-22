@@ -13,6 +13,7 @@ import { lieAt, sees, type World, AFLOAT, sunk } from '../paintball/world.ts';
 import './sound/music.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { arms } from './arms/arms.ts';
+import { soaking, type Soaking } from './soak/server.ts';
 import { suits } from './arms/guns.ts';
 import { hasRoom, pocket, pocketOf } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
@@ -99,6 +100,7 @@ export class Splashdown extends PaintballMatch {
   readonly parts: readonly Part[];
   private readonly town: ReturnType<typeof visitors>;
   private readonly clothes: Wardrobe;
+  private readonly soak: Soaking;
   /** Whichever of them a ball last met. */
   private met: Part | null = null;
 
@@ -117,7 +119,7 @@ export class Splashdown extends PaintballMatch {
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
     this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
+    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), this.soak = soaking(host, this.smocks)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -330,10 +332,11 @@ export class Splashdown extends PaintballMatch {
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
-    if (!this.parts.some(q => q.spared?.(p)) && !this.smocks.delete(p.id)) return false;
+    if (!this.parts.some(q => q.spared?.(p))) return false;
     p.shield = R.SAVED;
     return true;
   }
+  protected override withstood(p: Player, gun: G.Gun | undefined) { return this.soak.douse(p, gun); }
   /** What they had is left where they fell. */
   protected override eliminate(p: Player, fate: K.Fate) {
     super.eliminate(p, fate);

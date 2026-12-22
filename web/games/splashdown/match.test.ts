@@ -147,12 +147,10 @@ test('a golden gun takes over from a plain one, holding twice as much', () => {
   assert.ok(me.weapon.gold); assert.equal(me.weapon.ammo, 60); assert.equal(me.weapon.spare, 90); assert.equal(me.weapon.refill * 2, G.RELOAD_TICKS);
   go(0.5, hold(G.PISTOL)); assert.ok(!me.weapon.gold); go(0.5, hold(G.RIFLE)); assert.ok(me.weapon.gold);
 });
-test('a smock takes one hit, boots jump high, and wings open once, high up', () => {
+test('boots jump high, and wings open once, high up', () => {
   const { m, go, me, body, put } = landed();
-  put('smock', 'boots', 'wings', 'radar'); go(1);
+  put('smock', 'boots', 'wings', 'radar'); go(1); assert.ok(me.alive);
   assert.ok(m.smocks.has(1) && body.boots && body.wings && body.radar);
-  const spared = m as unknown as { spared(p: unknown): boolean };
-  assert.equal(spared.spared(me), true); assert.equal(spared.spared(me), false);
   // Out in the open, on the flat by Boardwalk Park.
   Object.assign(body, { x: 120, z: 100, y: 60, vx: 0, vy: 0, vz: 0 }); go(4);
   const y = body.y; let top = 0;

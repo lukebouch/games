@@ -27,6 +27,8 @@ export const wardrobe = (h: Host): Wardrobe => {
   /** Where each person last put on a hat, until they have been away from it, so that they don't swap back and forth on the spot. */
   const from = new Map<number, readonly [number, number, number]>();
   const dealt = new Map<number, number>();
+  /** The hat each last asked for. */
+  const asked = new Map<number, number>();
   const own = (id: number) => { let hat = dealt.get(id); if (hat === undefined) dealt.set(id, hat = lookOf(outfits, id).hat); return hat; };
   const wears = (id: number) => hats.get(id) ?? own(id);
   const flat = (m: Map<number, number>) => [...m].flat();
@@ -55,8 +57,9 @@ export const wardrobe = (h: Host): Wardrobe => {
         return;
       }
     },
+    /** Both are asked for together, and again whenever they come back, so a hat they found stays on until they ask for another than last time. */
     wish(p, { hat, canopy }) {
-      if (hat < 0 || hat === own(p.id)) hats.delete(p.id); else hats.set(p.id, hat);
+      if (hat !== (asked.get(p.id) ?? -1)) { asked.set(p.id, hat); if (hat < 0 || hat === own(p.id)) hats.delete(p.id); else hats.set(p.id, hat); }
       if (canopy < 0) cloths.delete(p.id); else cloths.set(p.id, canopy);
     },
     view: () => ({ outfits, stands, racks, strewn, hats: flat(hats), cloths: flat(cloths) }),

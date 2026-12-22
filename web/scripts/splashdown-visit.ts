@@ -42,7 +42,8 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     if (this.phase.is('ready')) this.phase.left = Math.min(this.phase.left, 30);
     // Nobody splats them, and the ring keeps off, so that a visit lasts as long as it needs to.
     if (this.phase.is('play')) { this.phase.left = Math.max(this.phase.left, 27000); p.shield = 600; }
-    for (const { id, code } of todo.splice(0)) new Async('m', 'p', 'b', 'gear', 'world', 'P', 'pocket', code)(this, p, p.body, gear, world, P, pocket).then(value => process.send({ id, value: value ?? null }), e => process.send({ id, error: String(e?.stack ?? e) }));
+    // Code that cannot even be read fails like code that throws, or the match would stop there and the plan wait for good.
+    for (const { id, code } of todo.splice(0)) (async () => new Async('m', 'p', 'b', 'gear', 'world', 'P', 'pocket', code)(this, p, p.body, gear, world, P, pocket))().then(value => process.send({ id, value: value ?? null }), e => process.send({ id, error: String(e?.stack ?? e) }));
   };
   process.on('message', q => todo.push(q));`);
 const server = spawn(process.execPath, ['--import', PATCH, 'shared/server/main.ts'], { cwd: root, env: { ...process.env, PORT: port, TUNNEL_HOST: '' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });

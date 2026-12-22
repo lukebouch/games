@@ -5,7 +5,11 @@ import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
 import { ABOVE, apart, BELOW, CROSSING, Sea, sea, surfaceAt } from './sea.ts';
 import { seabed } from './seabed.ts';
+import { pools } from './underwater.ts';
 import { waterPatches } from './water.ts';
+import { patches } from './patches.ts';
+import { Spray } from './spray.ts';
+import type { Field } from './scene.ts';
 import type { Bounds, World } from './world.ts';
 
 const run = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
@@ -80,4 +84,49 @@ test('the bed goes on beyond the fence from where it is at it, under the water a
     out = Math.max(out, far);
   }
   assert.ok(out > 60);
+});
+
+test('land is parted at the surface of the sea, without losing any of it, and not at all without a sea', () => {
+  const b = run(bake(pit(true), true)), quads = (l: { index: { count: number } | null }[]) => l.reduce((n, g) => n + g.index!.count, 0);
+  const all = patches(b, 36), parted = patches(b, 36, false, undefined, -0.6);
+  assert.equal(quads(parted), quads(all)); assert.equal(quads(all), b.idx.length);
+  const low = (g: (typeof all)[number]) => { g.computeBoundingBox(); return g.boundingBox!.min.y; };
+  const dry = parted.filter(g => low(g) >= -0.62), wet = parted.filter(g => low(g) < -0.62);
+  assert.ok(dry.length && wet.length); assert.equal(parted.length, dry.length + wet.length); assert.ok(parted.length > all.length);
+});
+
+test('a dry room has a pool wherever only the sea is under it, and none over its floor', () => {
+  const room = (floor: boolean) => {
+    const k = new Kit({ name: 'Pit', w: 32, d: 32 });
+    k.zone(12, 0, 12, 2, 2); k.dig(-8, -8, 8, 8, -14); k.water(-8, -8, 8, 8, -0.6);
+    if (floor) { k.off(4, 0.4, 6, '#fff', -1, -9.4, 0); k.off(2, 0.4, 4, '#fff', 2, -9.4, -1); }
+    const w = k.done(); w.water[0].deep = true; w.airs = [{ x0: -3, y0: -9.1, z0: -3, x1: 3, y1: -6, z1: 3 }];
+    const p = pools(w)!.getAttribute('position'), x = [], z = [];
+    for (let i = 0; i < p.count; i++) { assert.ok(Math.abs(p.getY(i) + 9.1) < 1e-4); x.push(p.getX(i)); z.push(p.getZ(i)); }
+    return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)];
+  };
+  // With half a cell over the edge all round.
+  assert.deepEqual(room(false), [-3.125, 3.125, -3.125, 3.125]); assert.deepEqual(room(true), [0.875, 3.125, 0.875, 3.125]);
+  const { airs: _, ...dry } = pit(true); assert.equal(pools(dry), null);
+});
+
+/** A shot into the water at this height, and what comes of it. */
+function shot(deep: boolean, y: number, frames = 20) {
+  const w = pit(deep), rings: number[][] = [], sounds: number[] = [], boxes: number[] = [];
+  const rig = { reset: () => rig, move: () => rig, ry: () => rig, rx: () => rig, box: (s: number) => { boxes.push(s); return rig; } };
+  const field = { ripples: { add: (...q: number[]) => rings.push(q) }, inView: () => true, murk: { begin: () => { boxes.length = 0; }, rig }, splat: () => undefined } as unknown as Field;
+  const s = new Spray(field, { x: 0, z: 0 }, () => w, (_, _x, at) => sounds.push(at));
+  s.burst([6, y, 5], [0, 1, 0], '#ff0000', 14);
+  const drawn: number[] = [];
+  for (let i = 0; i < frames; i++) { s.draw(w, 1 / 30, rig as never); drawn.push(boxes.length); }
+  return { s, rings, sounds, drawn };
+}
+test('paint that hits something deep in the sea hangs there as a cloud, and does nothing to the surface', () => {
+  const { s, rings, sounds, drawn } = shot(true, -9);
+  assert.equal(rings.length + sounds.length, 0); assert.ok(drawn.every(n => n > 5));
+  for (const p of s.puffs) assert.ok(Math.hypot(p.x - 6, p.y + 9, p.z - 5) < 1.5);
+  assert.equal(shot(true, -9, 120).s.puffs.length, 0);
+});
+test('paint that hits the water itself, or anything in a pond, still splashes', () => {
+  for (const [deep, y] of [[true, -0.7], [false, -0.7], [false, -2]] as const) { const { s, rings, sounds } = shot(deep, y); assert.equal(s.puffs.length, 0, `${deep} ${y}`); assert.equal(rings.length, 1); assert.deepEqual(sounds, [-0.6]); }
 });

@@ -7,7 +7,8 @@ import { waves } from './water.ts';
 
 /** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
 export const ABOVE = 0, BELOW = 1, CROSSING = 2;
-const ROOMS = 6;
+/** How many dry rooms the graphics card is told of at a time. */
+const ROOMS = 10;
 /** How far ahead of the eye the lens is that the surface cuts across, and how near the surface that can happen, in metres. */
 const LENS = 0.22, NEAR = 0.42;
 
@@ -101,6 +102,8 @@ export class Sea {
   readonly level: number;
   /** Whether the camera is in the water: not in a room of air under it. */
   under = false;
+  /** Whether it is in one of those. */
+  dry = false;
   private w: World;
   private wet: DataTexture;
   private net = causticNet();
@@ -125,9 +128,10 @@ export class Sea {
     const over = this.covers(x, z) ? y - surfaceAt(x, z) : Infinity;
     const dry = this.airs.some(a => x > a.x0 && x < a.x1 && y > a.y0 && y < a.y1 && z > a.z0 && z < a.z1);
     this.under = over < 0 && !dry;
+    this.dry = over < 0 && dry;
     u.seaMode.value = !dry && Math.abs(over) < NEAR ? CROSSING : over < 0 ? BELOW : ABOVE;
     if (u.seaMode.value === ABOVE) return;
-    this.rooms(x, y, z);
+    this.rooms(cam);
   }
   /** From a pixel to the point of the lens it looks through, from the eye. */
   lens(cam: PerspectiveCamera, width: number, height: number) {
@@ -135,10 +139,13 @@ export class Sea {
     const ax = LENS / p[0], ay = LENS / p[5], sx = 2 * ax / width, sy = 2 * ay / height;
     for (let i = 0; i < 3; i++) { e[i] = m[i] * sx; e[3 + i] = m[4 + i] * sy; e[6 + i] = -m[i] * ax - m[4 + i] * ay - m[8 + i] * LENS; }
   }
-  private rooms(x: number, y: number, z: number) {
-    const { airs, far } = this, u = uniforms;
+  /** The nearest rooms, but for those wholly behind the eye, which no line of sight goes through. */
+  private rooms(cam: PerspectiveCamera) {
+    const { airs, far } = this, u = uniforms, { x, y, z } = cam.position, m = cam.matrixWorld.elements, ax = -m[8], ay = -m[9], az = -m[10];
     for (let i = 0; i < airs.length; i++) {
-      const a = airs[i], dx = Math.max(a.x0 - x, 0, x - a.x1), dy = Math.max(a.y0 - y, 0, y - a.y1), dz = Math.max(a.z0 - z, 0, z - a.z1);
+      const a = airs[i];
+      if (ax * ((ax > 0 ? a.x1 : a.x0) - x) + ay * ((ay > 0 ? a.y1 : a.y0) - y) + az * ((az > 0 ? a.z1 : a.z0) - z) <= 0) { far[i] = Infinity; continue; }
+      const dx = Math.max(a.x0 - x, 0, x - a.x1), dy = Math.max(a.y0 - y, 0, y - a.y1), dz = Math.max(a.z0 - z, 0, z - a.z1);
       far[i] = dx * dx + dy * dy + dz * dz;
     }
     let n = 0;
@@ -153,8 +160,8 @@ export class Sea {
   }
   /** How the water is coloured and lit. `light` is what daylight on a level white sheet comes to. */
   colour(deep: Color, shallow: Color, light: Color, day: boolean) {
-    const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3);
-    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r'), glow('g'), glow('b')); u.seaDay.value = day ? 1 : 0;
+    const u = uniforms, mix = (t: number) => (k: 'r' | 'g' | 'b') => (deep[k] + (shallow[k] - deep[k]) * t) * light[k], body = mix(0.11), bank = mix(0.55), glow = mix(0.3), own = day ? NONE : SHINES;
+    u.seaBody.value.set(body('r'), body('g'), body('b')); u.seaBank.value.set(bank('r'), bank('g'), bank('b')); u.seaGlow.value.set(glow('r') + own[0], glow('g') + own[1], glow('b') + own[2]); u.seaDay.value = day ? 1 : 0;
   }
   dispose() {
     this.wet.dispose(); this.net.dispose();
@@ -162,50 +169,69 @@ export class Sea {
   }
 }
 
+/** By night the water has a faint light of its own, or nobody would find their way. */
+const SHINES = [0.003, 0.0185, 0.031], NONE = [0, 0, 0];
+
 const vec = (...n: number[]) => `vec3(${n.map(v => v.toFixed(4)).join(', ')})`;
 /** What a metre of water takes of each colour: sideways to whoever is in it, from the light coming down, and of the bed seen from above. */
 const TAKES = vec(0.098, 0.066, 0.056), DIMS = vec(0.052, 0.026, 0.017), HIDES = vec(0.46, 0.105, 0.08);
 
-/**
- * For the fragment shader of anything that can be under water, or seen from there. In its `main`:
- *   bool below = seaBelow();                       // this pixel looks out from under water
- *   if (seaWets(p + normal * .3)) seaLit(p, beam, fill);   // sun and sky on it, dimmed, with the net of light
- *   col = seaSeen(col, p, below);                  // linear colour, seen through whatever water is between
- */
-export const SEA = `
+/** Where the water is, for either shader. */
+export const SEA_WHERE = `
 uniform highp float seaLevel, seaTime, seaOpen, seaDay;
-uniform int seaMode, seaRooms;
+uniform highp int seaMode, seaRooms;
 uniform highp vec3 seaEye, seaSun;
-uniform vec3 seaBody, seaBank, seaGlow;
+uniform highp vec3 seaBody, seaBank, seaGlow;
 uniform highp vec3 seaRoomLo[${ROOMS}], seaRoomHi[${ROOMS}];
-uniform highp mat3 seaLens;
 uniform highp vec4 seaMap;
 uniform sampler2D seaWet, seaNet;
 float seaTop(vec2 p) {
   p += .67 * sin(p.yx * vec2(.52, .43) + p * vec2(.17, -.21));
   return seaLevel + ${waves.map(([h, x, z, speed]) => `${h} * sin(dot(p, vec2(${x}, ${z})) - seaTime * ${speed})`).join(' + ')};
 }
+bool seaCovers(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.).r > .5; }
+bool seaInRoom(vec3 p) {
+  for (int i = 0; i < seaRooms; i++) if (all(greaterThan(p, seaRoomLo[i])) && all(lessThan(p, seaRoomHi[i]))) return true;
+  return false;
+}
+`;
+/**
+ * For the fragment shader of anything that can be under water, or seen from there. In its `main`:
+ *   bool below = seaBelow();                       // this pixel looks out from under water
+ *   if (seaWets(p + normal * .3)) seaLit(p, beam, fill);   // sun and sky on it, dimmed, with the net of light
+ *   col = seaSeen(col, p, below);                  // linear colour, seen through whatever water is between
+ */
+export const SEA = `${SEA_WHERE}
+uniform highp mat3 seaLens;
 bool seaBelow() {
   if (seaMode != ${CROSSING}) return seaMode == ${BELOW};
   vec3 p = seaEye + seaLens * vec3(gl_FragCoord.xy, 1.);
   return p.y < seaTop(p.xz);
 }
-bool seaCovers(vec2 p) { return textureLod(seaWet, (p + seaMap.xy) * seaMap.zw, 0.).r > .5; }
 bool seaWets(vec3 p) { return p.y < seaLevel && seaCovers(p.xz); }
 // Two nets drift across each other. Only where both are bright is there a line, so they flicker and join as real ones do.
 float seaNetAt(vec2 p) {
   float a = texture2D(seaNet, p * .13 + seaTime * vec2(.013, .009)).r, b = texture2D(seaNet, p.yx * vec2(-.117, .117) + seaTime * vec2(-.011, .014)).r;
   return min(a, b) * 5.;
 }
+// The same water lets the light through in broad beams, that shift slowly.
+float seaBeam(vec2 p) {
+  float a = textureLod(seaNet, p * .037 + seaTime * vec2(.0021, .0014), 2.).r, b = textureLod(seaNet, p.yx * vec2(-.031, .031) + seaTime * vec2(-.0017, .0023), 2.).r;
+  return smoothstep(.6, 1.5, (a + b) * 2.5);
+}
 void seaLit(vec3 p, inout vec3 beam, inout vec3 fill) {
   float down = max(0., seaLevel - p.y);
   vec3 dim = exp(-down * ${DIMS});
   // Sharp a little way down, and lost in the blur of the water further on.
   float sharp = smoothstep(0., .9, down) * (1. - .8 * smoothstep(5., 17., down));
-  float net = seaNetAt(p.xz + seaSun.xz / max(.3, seaSun.y) * down);
+  vec2 from = p.xz + seaSun.xz / max(.3, seaSun.y) * down;
+  float net = seaNetAt(from);
   beam *= dim * mix(1., .55 + 1.3 * net, sharp);
+  if (seaMode == ${BELOW}) beam *= mix(1., .78 + .75 * seaBeam(from), smoothstep(1., 4., down));
   // The water glows as well, from every side, so what the sun can't reach is never black, and colours show.
   fill *= mix(dim, vec3(1., 1.16, 1.6), .5) * (1. + .35 * smoothstep(1., 8., down));
+  // The moon hardly reaches the bed, but its net does, on the water's own light.
+  if (seaDay < .5) fill += seaGlow * (.3 + .7 * dim) * (1.5 + 1.5 * net * sharp);
 }
 // Light through \`run\` metres of water along \`ray\` from the eye, and the glow of the water itself, brighter towards the surface and the sun.
 vec3 seaThrough(vec3 col, vec3 ray, float run) {
@@ -216,7 +242,7 @@ vec3 seaThrough(vec3 col, vec3 ray, float run) {
   float ahead = max(0., dot(ray, seaSun));
   float sun = ahead * ahead; sun *= sun; sun = .55 * sun + 1.1 * sun * sun * sun;
   vec3 glow = seaGlow * exp(-down * ${DIMS}) * (gone / fall) * (1. - exp(-fall * run));
-  return col * exp(-gone * run) + glow * seaOpen * (.86 + sun * seaDay * exp(-down * .05));
+  return col * exp(-gone * run) + glow * seaOpen * (.86 + sun * (.35 + .65 * seaDay) * exp(-down * .05));
 }
 // How much of the way to a point is water, not rooms of air.
 float seaRun(vec3 ray, float far) {
@@ -232,6 +258,11 @@ float seaRun(vec3 ray, float far) {
 bool seaLost(vec3 p) {
   vec3 ray = p - seaEye;
   return dot(ray, ray) > 9000. || seaMode == ${BELOW} && p.y > seaLevel + .15 && seaCovers(seaEye.xz + ray.xz * ((seaLevel - seaEye.y) / ray.y));
+}
+// Seen across the surface so flat that it is all sky. No use in lighting the bed there.
+bool seaHidden(vec3 p) {
+  vec3 ray = p - seaEye;
+  return p.y < seaLevel - .02 && seaEye.y > seaLevel && ray.y * ray.y < .0081 * dot(ray, ray) && seaCovers(p.xz - ray.xz * ((seaLevel - p.y) / -ray.y));
 }
 vec3 seaSeen(vec3 col, vec3 p, bool below) {
   vec3 ray = p - seaEye;

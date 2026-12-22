@@ -9,6 +9,8 @@ import { countryOf, groundColour, vistaOf, type Vista } from './land.ts';
 
 /** World-space pivot and local axis of a moving decoration. */
 export type Motion = Mechanism | ({ x: number; y: number; z: number; yaw: number } & ({ kind: 'sails' | 'boat' | 'balloon' } | { kind: 'car'; lane: number } | { kind: 'freight'; l: number }));
+/** How far down the sides of the sea bed are the colour of its top, in metres. Enough that a step of half a metre is all sand: its foot in brown soil would draw the bed as a map draws hills. */
+const SAND = 0.75;
 /** Ready for the graphics card. Light is red, green, blue from lamps (halved) and then daylight, 0 to 255. `bounce`, on the map itself, is red, green, blue of sunlight off what is near (halved). */
 export type Baked = { pos: Float32Array; nor: Int8Array; col: Uint16Array; light: Uint8Array; bounce?: Uint8Array; idx: Uint32Array };
 export type Moving = Baked & { motion: Motion };
@@ -2089,9 +2091,9 @@ class Baker {
       if (rawLow >= y) { flushCap(); flushTurf(); flushSoil(); continue; }
       const low = wy > -1e8 ? (rawLow > wy - 0.05 ? rawLow : wy - 0.05) : rawLow;
       if (low >= y - 1e-4) { flushCap(); flushTurf(); flushSoil(); continue; }
-      const green = turf?.[c];
+      const green = turf?.[c], cap = this.outToSea(y) ? SAND : CAP;
       // Band 0: cap
-      const a0 = low > y - CAP ? low : y - CAP;
+      const a0 = low > y - cap ? low : y - cap;
       if (y - a0 > 1e-4) {
         const col = topColors[c], hb0 = oBoxMax > a0;
         if (cu0 >= 0 && cu1 === idx && ca0 === a0 && cb0 === y && Math.abs(col[0] - cCol![0]) <= 0.018 && Math.abs(col[1] - cCol![1]) <= 0.018 && Math.abs(col[2] - cCol![2]) <= 0.018) {
@@ -2104,7 +2106,7 @@ class Baker {
       // Band 1: turf
       if (green) {
         const a1 = low > y - TURF ? low : y - TURF;
-        const b1 = low > y - CAP ? low : y - CAP;
+        const b1 = low > y - cap ? low : y - cap;
         if (b1 - a1 > 1e-4) {
           const hb1 = oBoxMax > a1;
           if (tu0 >= 0 && tu1 === idx && ta0 === a1 && tb0 === b1 && tKey === green) {
@@ -2117,7 +2119,7 @@ class Baker {
       } else flushTurf();
       // Band 2: soil
       const a2 = low > this.floor ? low : this.floor;
-      const b2 = low > y - (green ? TURF : CAP) ? low : y - (green ? TURF : CAP);
+      const b2 = low > y - Math.max(cap, green ? TURF : CAP) ? low : y - Math.max(cap, green ? TURF : CAP);
       if (b2 - a2 > 1e-4) {
         const sk = soil[c], hb2 = oBoxMax > a2;
         if (su0 >= 0 && su1 === idx && sa0 === a2 && sb0 === b2 && sKey === sk) {

@@ -27,6 +27,7 @@ import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
 import { ABOVE, BELOW, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
+import { Underwater } from './underwater.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
@@ -105,6 +106,7 @@ export class Field {
   /** The country, the clouds and the trees, which nobody under water can see, and the bed beyond the fence. */
   private ashore: Object3D[] = [];
   private bed?: Mesh;
+  private underwater?: Underwater;
   private land: Mesh[] = [];
   private landSolid: Mesh[] = [];
   private landGround: Mesh[] = [];
@@ -413,7 +415,7 @@ export class Field {
     }
     this.heavens.push(...this.distant);
     this.extras.push(...this.distant);
-    if (w.lamps.length) this.extras.push(halos(w, night));
+    if (w.lamps.length) this.extras.push(halos(w, night, !!this.sea));
     for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
     if (level !== undefined) {
@@ -421,9 +423,10 @@ export class Field {
       this.scene.add(this.murk.mesh);
       this.bed = new Mesh(seabed(w, level), lit(new MeshLambertMaterial({ vertexColors: true })));
       this.bed.frustumCulled = false; this.bed.renderOrder = 1; this.scene.add(this.bed);
+      this.underwater = new Underwater(w); this.scene.add(...this.underwater.parts);
       this.ashore = [...this.vistaNear, ...this.vistaMid, ...this.vistaFar, ...this.vistaTrees, ...this.cloudMeshes, ...this.moving.flatMap(m => m.mesh && !m.cast ? [m.mesh] : []), ...(this.neighbours ? [this.neighbours.mesh] : [])];
     }
-    this.reflectionSkip = [...(this.murk ? [this.murk.mesh] : []), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
+    this.reflectionSkip = [...(this.murk ? [this.murk.mesh] : []), ...(this.underwater?.parts ?? []), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
     if (w.undergrowth && b.ground) { this.undergrowth = new Undergrowth(w, b.ground); this.scene.add(this.undergrowth.group); this.reflectionSkip.push(this.undergrowth.group); }
     for (const p of this.waterPlanes) p.reflection.skip = this.reflectionSkip;
@@ -691,6 +694,7 @@ void main() {
     this.neighbours?.dispose(); this.neighbours = undefined;
     if (this.murk) { this.scene.remove(this.murk.mesh); this.murk.dispose(); this.murk = undefined; }
     if (this.bed) { this.scene.remove(this.bed); this.bed.geometry.dispose(); (this.bed.material as Material).dispose(); this.bed = undefined; }
+    if (this.underwater) { this.scene.remove(...this.underwater.parts); this.underwater.dispose(); this.underwater = undefined; }
     this.ashore = [];
     if (this.undergrowth) { this.scene.remove(this.undergrowth.group); this.undergrowth.dispose(); this.undergrowth = undefined; }
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
@@ -779,7 +783,7 @@ void main() {
     }
     this.traced = traced;
     // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
-    if (!low) this.contactShading ??= new ContactShading(this.night);
+    if (!low) this.contactShading ??= new ContactShading(this.night, !!this.sea);
     this.appliedLevel = level;
     const skyNoise = this.polar || !this.night && !low;
     seen.weatherMap.value = skyNoise ? this.cloudShade ??= cloudNoise() : null;
@@ -1012,11 +1016,13 @@ void main() {
     this.dress(wading);
     // Looking out so low across the water that it is all sky, nobody sees past the fence to the bed there.
     if (this.bed) this.bed.visible = wading || Math.min(w.w / 2 - Math.abs(at.x), w.d / 2 - Math.abs(at.z)) < 30 + 6 * Math.max(0, at.y - s.level);
+    const level = this.quality.level;
+    this.underwater?.show((this.gl.domElement.height || height) / 2 * this.cam.projectionMatrix.elements[5], saving() || level === 'Low' ? 0.3 : level === 'Medium' ? 0.6 : 1);
     if (sea.mode.value !== BELOW) { u.seaOpen.value = 1; return; }
     const { x, y, z } = this.cam.position, glow = u.seaGlow.value, down = Math.max(0, s.level - y), fog = this.scene.fog as Fog;
     this.light(x, y, z, this.tmp);
-    // Darker in a cave or a wreck, where little of the glow gets in.
-    u.seaOpen.value += (0.3 + 0.7 * Math.min(1, this.tmp[3] * 1.4) - u.seaOpen.value) * Math.min(1, dt * 3);
+    // Darker in a cave or a wreck, where little of the glow gets in. Whoever looks out of a dry room sees water that is out in the open.
+    u.seaOpen.value += ((s.dry ? 1 : 0.3 + 0.7 * Math.min(1, this.tmp[3] * 1.4)) - u.seaOpen.value) * Math.min(1, dt * 3);
     air.away = true; air.seen.length = 0;
     for (const m of this.ashore) { air.seen.push(m.visible); m.visible = false; }
     // An idea of the water, for materials that know nothing of it.

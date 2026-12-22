@@ -14,6 +14,7 @@ import { TORN } from './swept.ts';
 import { forget, runOf, sample, surgeOf, type Run } from './tide.ts';
 import { CELL } from './water.ts';
 import { EVERY, LASTS, STEPS, WAYS } from './wave.ts';
+import { claim, isFirst, release } from '../tempest/great.ts';
 
 export type Told = {
   /** The wave that is about, or none: its number, the tick it set off, which way it goes, and its size. */
@@ -46,7 +47,7 @@ type Adrift = { id: number; kind: Kind; n: number; x: number; z: number; since: 
 type Refuge = { to: Spot; till: number; been: Spot[] };
 
 export const coming = (host: Host): Part & { send(from: number, size: number): void } => {
-  const w = host.world, plan: number[] = [];
+  const w = host.world, plan: number[] = [], self = {};
   let next: { from: number; size: number; scout: Scout } | null = null, on: { id: number; start: number; tide: Tide; run: Run; scout: Scout } | null = null;
   let floated = 0, adrift: Adrift[] = [], treasure: { x: number; y: number; z: number; at: number; kind: Kind }[] = [];
   const refuges = new Map<number, Refuge>(), between = ([a, b]: readonly [number, number]) => a + host.rnd() * (b - a);
@@ -61,6 +62,7 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     return open.findIndex(n => n > best * 0.6 && (pick -= n) <= 0);
   }
   function begin(from: number, size: number, scout: Scout) {
+    claim(w, self);
     const tide = { id: 1 + Math.floor(host.rnd() * 1e9), from, size, t: 0 };
     // A match cut short may have left one by the same number.
     forget(w, tide.id);
@@ -69,7 +71,7 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
   }
   function end() {
     if (!on) return;
-    forget(w, on.id); host.surge(undefined);
+    forget(w, on.id); host.surge(undefined); release(w, self);
     for (const a of adrift) settle(a);
     adrift = []; treasure = []; refuges.clear(); on = null;
     for (const p of host.players) delete jumper(p).tide;
@@ -145,14 +147,15 @@ export const coming = (host: Host): Part & { send(from: number, size: number): v
     tick() {
       if (!plan.length && host.played < 1) {
         const all = host.played + host.left;
-        plan.push(all * between(FIRST)); if (all >= LONG_ONE && host.rnd() < AGAIN) plan.push(all * between(SECOND));
+        // Where there is a twister, that comes first instead.
+        if (!isFirst(w)) plan.push(all * between(FIRST)); if (all >= LONG_ONE && host.rnd() < AGAIN) plan.push(all * between(SECOND));
       }
       if (!on && !next && plan.length && host.played > plan[0] - AHEAD) {
         const from = side();
         if (from < 0) plan.shift(); else { const size = Math.round((0.9 + host.rnd() * 0.25) * 100) / 100; next = { from, size, scout: new Scout(w, from, size) }; }
       }
       // Four ticks to a step, which is done just before it is due.
-      if (next?.scout.some(LOOKING) && host.played >= plan[0]) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }
+      if (next?.scout.some(LOOKING) && host.played >= plan[0] && claim(w, self)) { const { from, size, scout } = next; next = null; plan.shift(); begin(from, size, scout); hide(scout); }
       if (!on) return;
       const t = host.ticks - on.start, n = Math.floor(t / EVERY);
       if (t * TICK >= LASTS) { end(); return; }

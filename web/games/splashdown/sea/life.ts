@@ -123,8 +123,8 @@ class Sea {
     const { s, hush } = this, any = (a: number, b: number) => a + Math.random() * (b - a), t = Math.random() * TAU;
     for (const k of ['vent', 'reef', 'clicks', 'song'] as const) hush[k] -= dt;
     if (hush.vent <= 0) { hush.vent = 1; for (const v of this.vents) if (hypot(v.x - x, v.z - z) < 24) s.sound(bubbling, v.x, min(v.top, max(v.y, y)), v.z, 0.5); }
-    if (hush.reef <= 0) { hush.reef = any(1.2, 3); const q = this.homes.find(o => (o.kind === 'reef' || o.kind === 'bones') && hypot(o.x - x, o.z - z) < o.r + 9); if (q) s.tell(snaps, any(-0.9, 0.9), any(0.12, 0.3)); }
-    if (hush.clicks <= 0) { hush.clicks = any(22, 50); s.sound(clicks, x + cos(t) * 26, y, z + sin(t) * 26, 0.6); }
+    if (hush.reef <= 0) { hush.reef = any(1.2, 3); const q = this.homes.find(o => (o.kind === 'reef' || o.kind === 'bones') && hypot(o.x - x, o.z - z) < o.r + 9); if (q) s.tell(snaps, any(-0.9, 0.9), any(0.4, 0.8)); }
+    if (hush.clicks <= 0) { hush.clicks = any(22, 50); s.sound(clicks, x + cos(t) * 26, y, z + sin(t) * 26, 1.8); }
     if (hush.song <= 0) { hush.song = any(50, 95); s.tell(song, any(-0.8, 0.8), 0.5); }
   }
   draw(time: number, at: (id: number) => { x: number; y: number; z: number } | undefined) {
@@ -147,7 +147,7 @@ class Sea {
         if (under) { this.drift(time); this.giants(time); }
       }
       for (const v of this.vents) this.column(v, time);
-      this.dolphins(time);
+      this.dolphins(time, s.me() ? at(s.myId) : undefined);
     }
     fish.end(); this.solid.end(); this.soft.end(); this.bubbles.end();
   }
@@ -190,14 +190,14 @@ class Sea {
     if (depthAt(w, g.x, g.z) < 6) { g.left = 0; return; }
     this.lit4.set([0, 0, 0, 0.7]); this.solid.light = this.lit4; whale(this.solid.rig.reset().move(g.x, g.y + 0.5 * sin(t * 0.3), g.z).ry(Math.atan2(-g.dx, -g.dz)).scale(min(1, g.left / 3, (30 - g.left) / 3)), '#1d3a54', '#39607c', t);
   }
-  /** Two or three dolphins come up beside anyone going fast over deep water, and leap for as long as they do. */
-  private dolphins(t: number) {
-    const { n, pod: p, w, s } = this, { x, y, z } = n, dt = max(n.dt, 1e-3), top = { y: 0 }, deep = depthAt(w, x, z, top);
+  /** Two or three dolphins come up beside anyone going fast over deep water, and leap for as long as they do. They keep to `me`, not to where it is seen from, which may be from behind or from the side. */
+  private dolphins(t: number, me: { x: number; y: number; z: number } | undefined) {
+    const { n, pod: p, w, s } = this, { x, y, z } = me ?? n, dt = max(n.dt, 1e-3), top = { y: 0 }, deep = depthAt(w, x, z, top);
     if (!Number.isNaN(p.lx)) { const vx = (x - p.lx) / dt, vz = (z - p.lz) / dt; if (hypot(vx, vz) < 60) { p.vx += (vx - p.vx) * min(1, dt * 3); p.vz += (vz - p.vz) * min(1, dt * 3); } } p.lx = x; p.lz = z;
-    const v = hypot(p.vx, p.vz), fast = v > 8.5 && deep > 4 && y > top.y && y < top.y + 7 && s.now() > 0; p.fast = fast ? min(4, p.fast + dt) : max(0, p.fast - dt * 2); p.up += ((p.fast > 1.4 ? 1 : 0) - p.up) * min(1, dt * 0.9); if (p.up < 0.02) { if (!p.fast) p.t = 0; return; }
+    const v = hypot(p.vx, p.vz), fast = v > 8.5 && deep > 4 && y > top.y - 1 && y < top.y + 7 && s.now() > 0; p.fast = fast ? min(4, p.fast + dt) : max(0, p.fast - dt * 2); p.up += ((p.fast > 1.4 ? 1 : 0) - p.up) * min(1, dt * 0.9); if (p.up < 0.02) { if (!p.fast) p.t = 0; return; }
     p.t += dt; const ux = p.vx / (v || 1), uz = p.vz / (v || 1); s.field.light(x, y, z, this.lit4); this.solid.light = this.lit4;
     for (let i = 0; i < 3; i++) {
-      const side = i === 1 ? -1 : 1, ahead = (1 - p.up) * -26 + 7 + 3.5 * i, X = x + ux * ahead - uz * side * (5 + i * 1.1), Z = z + uz * ahead + ux * side * (5 + i * 1.1); if (depthAt(w, X, Z) < 2.2) { p.was[i] = 0; continue; }
+      const side = i === 1 ? -1 : 1, ahead = (1 - p.up) * -26 + 3 + 3.5 * i, X = x + ux * ahead - uz * side * (5 + i * 1.1), Z = z + uz * ahead + ux * side * (5 + i * 1.1); if (depthAt(w, X, Z) < 2.2) { p.was[i] = 0; continue; }
       const u = (p.t / 2.3 + i * 0.37) % 1, air = u < 0.42, a = air ? u / 0.42 : (u - 0.42) / 0.58, h = air ? 1.7 * sin(a * Math.PI) : -1.3 * sin(a * Math.PI), climb = (air ? 1.7 / 0.42 : -1.3 / 0.58) * cos(a * Math.PI) * Math.PI / 2.3, Y = top.y + h - 0.2;
       if (p.was[i] && (p.was[i] > 0) !== air) s.splash(X, top.y, Z, air ? 0.45 : 0.75); p.was[i] = air ? 1 : -1;
       if (h > -0.9 || this.under) dolphin(this.solid.rig.reset().move(X, Y, Z).ry(Math.atan2(-ux, -uz)).rx(Math.atan2(climb, max(5, v)) * 1.5).scale(0.92 + 0.1 * i), t + i, -Math.sign(h) * sin(a * Math.PI) * 1.6);

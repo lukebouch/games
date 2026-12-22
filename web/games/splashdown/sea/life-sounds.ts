@@ -1,4 +1,5 @@
 // What there is to hear under water: air coming up, shrimps snapping on the reef, and far off, dolphins and a whale.
+// Little above 620 Hz is heard down there (paintball/spatial.ts), so all of it is lower than it would be, and what is highest is loud.
 import type { Sound } from '../../paintball/sounds.ts';
 
 const between = (low: number, high: number) => low + Math.random() * (high - low);
@@ -9,11 +10,11 @@ export const bubbling: Sound = ({ t, out, tone, hiss, crunch }) => {
   hiss(crunch, t, 1.5, 0.11, out, ['lowpass', 420, 300]);
 };
 /** Shrimps, cracking like a pan of hot fat. */
-export const snaps: Sound = ({ t, out, hiss, noise }) => { let at = t; for (let i = 0; i < 12; i++) { at += between(0.02, 0.16); hiss(noise, at, 0.012, between(0.05, 0.2), out, ['bandpass', between(2600, 5200), 2400]); } };
+export const snaps: Sound = ({ t, out, hiss, noise }) => { let at = t; for (let i = 0; i < 12; i++) { at += between(0.02, 0.16); hiss(noise, at, 0.022, between(0.3, 0.85), out, ['bandpass', between(800, 1500), 700]); } };
 /** A dolphin looking about by ear, faster as it finds something, and then a whistle to the others. */
 export const clicks: Sound = ({ t, out, tone, hiss, noise }) => {
-  let at = t; for (let i = 0; i < 22; i++) { at += 0.085 * 0.91 ** i + 0.012; hiss(noise, at, 0.008, 0.16, out, ['bandpass', 3400, 2800]); }
-  const f = between(1500, 2000); tone({ wave: 'sine', from: f, to: f * 1.7, t: at + 0.12, len: 0.22, vol: 0.05, out }); tone({ wave: 'sine', from: f * 1.7, to: f * 1.2, t: at + 0.32, len: 0.3, vol: 0.045, out });
+  let at = t; for (let i = 0; i < 22; i++) { at += 0.085 * 0.91 ** i + 0.012; hiss(noise, at, 0.016, 0.6, out, ['bandpass', 1100, 850]); }
+  const f = between(520, 660); tone({ wave: 'sine', from: f, to: f * 1.7, t: at + 0.12, len: 0.22, vol: 0.2, out }); tone({ wave: 'sine', from: f * 1.7, to: f * 1.2, t: at + 0.32, len: 0.3, vol: 0.18, out });
 };
 /** Three or four long notes that slide, from a very long way off. */
 export const song: Sound = ({ t, out, tone, hiss, crunch }) => {

@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Euler, Matrix4, Quaternion, Scene, Vector3 } from 'three';
 import { Kit } from '../../paintball/kit.ts';
 import { MAPS } from '../../paintball/maps/index.ts';
 import { pieceOf } from '../../paintball/pieces/index.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paintball/world.ts';
 import { island } from '../island.ts';
 import { glider, type Dweller, type Now } from './life-dwellers.ts';
+import { LENGTH, partsOf, type FishKind } from './life-fish.ts';
 import { STEPS, WIDE, along, depthAt, free, roofed, round } from './life-paths.ts';
-import { about, homesIn, patch } from './life.ts';
+import { about, homesIn, patch, showLife } from './life.ts';
 import { seaAt } from './surface.ts';
 
 const SEA = -0.6, COAST = MAPS.find(m => m.level.surroundings)!.level.surroundings!;
@@ -52,6 +54,16 @@ test('every piece on the sea bed has its fish, and none is ever in a rock, in th
   assert.ok(kinds.size >= 9, [...kinds].join()); assert.ok(bad / fish < 0.004, `${bad} of ${fish} in something`);
 });
 
+test('every fish is all in one piece', () => {
+  const one = new Vector3(1, 1, 1);
+  for (const kind of Object.keys(LENGTH) as FishKind[]) {
+    const all = partsOf(kind).map(([w, h, d, , x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0]) => { const m = new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), one); return { half: [w / 2, h / 2, d / 2], m, back: m.clone().invert() }; });
+    // Whether any point of one box, on a fine grid, is within half a centimetre of the other.
+    const p = new Vector3(), into = (a: typeof all[0], b: typeof all[0]) => { for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) for (let k = -12; k <= 12; k++) { p.set(a.half[0] * i / 6, a.half[1] * j / 6, a.half[2] * k / 12).applyMatrix4(a.m).applyMatrix4(b.back); if (Math.abs(p.x) < b.half[0] + 0.005 && Math.abs(p.y) < b.half[1] + 0.005 && Math.abs(p.z) < b.half[2] + 0.005) return true; } return false; };
+    const joined = new Set([0]); for (const i of joined) all.forEach((b, j) => { if (!joined.has(j) && (into(b, all[i]) || into(all[i], b))) joined.add(j); });
+    assert.deepEqual(all.flatMap((_, i) => joined.has(i) ? [] : [i]), [], `${kind} has loose parts`);
+  }
+});
 test('small fish part round whoever swims into them, or go in among the coral', () => {
   const w = bay();
   const all = everyone(w); let tried = 0, hid = 0;
@@ -76,6 +88,20 @@ test('a ray goes round whoever is in its way, and never into the sand to do it',
 
 test('there is nobody where the sea is shallow or there is none', () => { const w = island(); assert.equal(patch(w, 0, -1).length, 0); });
 
+test('dolphins leap beside the boat, wherever it is looked at from', () => {
+  const w = island(), leaps: [number, number][] = [], me = { x: 0, y: 0, z: 0 }, eye = new Vector3(), top = { y: 0 }, speed = 15; let t = 0;
+  // Somewhere with 90 m of deep water ahead and room on either side.
+  const start = (() => { for (let z = -240; z < 240; z += 10) for (let x = -290; x < 190; x += 10) { let d = 0; while (d < 90 && [-9, 0, 9].every(o => depthAt(w, x + d, z + o) > 4.5)) d += 3; if (d >= 90) return { x, z }; } throw new Error('no open water'); })();
+  const field = { cam: { position: eye }, stage: new Scene(), under: false, light: () => {}, inView: () => true };
+  const shown = showLife({ field, world: () => w, view: () => null, me: () => me, myId: 1, now: () => t, sound() {}, tell() {}, splash: (x: number, _: number, z: number) => leaps.push([x - me.x, z - me.z]) } as never)!;
+  for (let i = 0; i < 60 * 6; i++) {
+    t = i / 60; me.x = start.x + speed * t; me.z = start.z; depthAt(w, me.x, me.z, top); me.y = top.y + 0.3;
+    // Seen from nine metres off, and from all round.
+    eye.set(me.x + 9 * Math.cos(t), me.y + 4, me.z + 9 * Math.sin(t)); shown.frame!(1 / 60, 0, 0); shown.draw!(t, null as never, () => me);
+  }
+  assert.ok(leaps.length > 3, `${leaps.length} splashes`); for (const [x, z] of leaps) assert.ok(Math.abs(z) > 4 && Math.abs(z) < 9, `one splashed ${x.toFixed(1)} m ahead and ${z.toFixed(1)} m to the side`);
+  assert.ok(leaps.some(q => q[1] > 0) && leaps.some(q => q[1] < 0));
+});
 test('in a sea cave the swimmers and the paint are told of the same water, and its fish keep to it', () => {
   const k = new Kit({ name: 'Cave', w: 120, d: 120, deep: true, ground: ['#eeeeee', '#dddddd'], land: { ...COAST, water: SEA } }), keys = [[-15, 0.5, -10, 6, 4.5], [-12, 1, -24, 6, 4.5], [-4, 2, -34, 11, 5, 1], [4, 2, -34, 11, 5, 1], [12, 1, -24, 6, 4.5], [15, 0.5, -10, 6, 4.5]];
   k.form(0, () => 6); k.placed(0, 0, 0, 0, () => k.dig(-60, -10, 60, 60, () => -12, '#f0d9a0')); k.zone(50, -12, 50, 4, 4); k.water(-60, -10, 60, 60, SEA); k.placed(0, -12, 0, 0, () => pieceOf('sea-cave').build(k, { keys, sea: 11.4 }));

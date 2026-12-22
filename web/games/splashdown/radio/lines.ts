@@ -65,6 +65,10 @@ export const HINTS: readonly string[] = [
   'Orange smoke is a supply drop. Everyone else can see it as well.',
   'Gulls eat fries. If you are out, consider being a gull.',
   'Crouching is quieter than running. The squirrels never learned this.',
+  'If every goose in a field goes up at once, somebody is standing in the geese.',
+  'A bison pawing the ground is not waving at you. Step to one side.',
+  'Raccoons take things. Splat one and it will give them back.',
+  'If every animal on the shore is running uphill, run uphill.',
 ];
 /** What to say when nothing is going on, all match, in an order of its own: a joke or two for each hint. */
 export function chatter(rnd: Rnd): string[] {

@@ -87,6 +87,7 @@ export class Splashdown extends PaintballMatch {
   private got = new Map<number, NonNullable<Own['got']>>();
   /** Set once everything here is, as Paintball's own constructor places everyone first. */
   private aloft = 0;
+  private since = 0;
   private readonly ready: boolean;
   /** Asked in this order whenever only one of them can answer. */
   readonly parts: readonly Part[];
@@ -334,7 +335,7 @@ export class Splashdown extends PaintballMatch {
   override tick() {
     super.tick();
     if (!this.phase.is('play')) return;
-    this.aloft++;
+    if (!this.aloft++) this.since = this.ticks - 1;
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
     for (const p of this.players) { const had = pocketOf(p); (p.body as Jumper).pack = weightOf(...(had ? Array<Kind>(had.n).fill(had.kind) : []), ...(this.smocks.has(p.id) ? ['smock' as const] : [])); }
     for (const q of this.parts) q.tick?.();
@@ -350,7 +351,7 @@ export class Splashdown extends PaintballMatch {
       else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
       else if (b.glide) gliding.push(p.id);
     }
-    return Object.assign({ ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
+    return Object.assign({ ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), since: this.since, aboard, air, chutes: this.chutes, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped }, ...this.parts.map(q => q.view())) as View;
   }
 }
 

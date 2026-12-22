@@ -162,7 +162,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
       if (!v) return;
       if (still()) { t = was = 0; return; }
       // From when the plane set off, by the moment everyone is drawn at: before that it counts up to it.
-      const to = v.phase === 'ready' ? -v.left : (v.aloft - (v.tick - tick) + part) * TICK;
+      const to = v.phase === 'ready' ? -v.left : (tick - v.since + part) * TICK;
       was = t; t = Math.abs(to - t) > 1 ? to : t + dt + (to - t - dt) * min(1, dt * 3);
       seed = floor(hash(Math.round(v.flight.x0), Math.round(v.flight.z0), 400) * 997);
     },

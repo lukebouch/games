@@ -50,7 +50,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
       if (v?.phase !== 'play') return;
       since += dt; last = me();
       if (since < OFTEN || !last) return;
-      since = 0; note(trip, last, v.aloft * TICK);
+      since = 0; note(trip, last, (v.tick - v.since) * TICK);
     },
     keepsake: () => (v?.phase === 'over' ? made ??= make(v) : null),
   };

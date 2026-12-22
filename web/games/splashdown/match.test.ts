@@ -216,6 +216,12 @@ test('robots find their way round the cable cars\' pylons and every toy with som
   }
   assert.ok(tried > 20, `${tried} to walk round`); assert.deepEqual(stuck, []);
 });
+test('browsers know how long it is since the plane set off all match long, for all that goes on out at sea', () => {
+  const { m, go } = setup({ fill: 0 }); let was = -1;
+  go(G.COUNTDOWN + 0.5);
+  for (let i = 0; i < 12; i++) { const v = m.view(), t = (v.tick - v.since) * TICK; assert.ok(t > 0 && (was < 0 || Math.abs(t - was - 10) < 0.05), `${t} s, 10 s after ${was}`); assert.equal(v.aloft < 60 * 45 ? v.aloft : v.tick - v.since, v.tick - v.since); was = t; go(10); }
+  assert.ok(was > 100);
+});
 test('robots wedged between the ore train and the rail beside it jump out', { timeout: 120_000 }, () => {
   const { m, go } = setup({ fill: 3 });
   while (!guideOf(m.world, 50));

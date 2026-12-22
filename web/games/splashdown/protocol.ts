@@ -26,8 +26,10 @@ export const AIR = 7, ABOARD = 4;
 export type Chute = { by: number; p: [x: number, y: number, z: number]; yaw: number };
 export type View = K.View & Sea & Tools & Fleet & Rides & Chests & Drops & Wave & Twist & Visitors & Awards & Gulls & Wardrobe & Toys & Skies & Arms & Wildlife & Park & {
   flight: Flight;
-  /** Ticks since the plane set off. */
+  /** Ticks since the plane set off, up to a while after it has gone. */
   aloft: number;
+  /** The tick the plane set off at, for whatever goes by the time since then all match long. */
+  since: number;
   /** Everyone still in the plane, ABOARD numbers each: their id, then where they are in its hold. */
   aboard: number[];
   /** Everyone coming down, AIR numbers each: their id, then canopy.ts Air's `open`, `head`, `nose`, `bank`, `left` and `right`. */

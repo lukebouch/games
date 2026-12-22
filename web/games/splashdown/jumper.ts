@@ -10,13 +10,14 @@ import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
+import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Worn } from './gear.ts';
 
 /** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
 export type Jumper = P.Body & { [K in Worn]?: true } & {
   aboard?: Aboard; air?: Air; laid?: readonly [x: number, y: number, z: number, yaw: number];
-  /** What the grenades, sentry and smock they have weigh, which only the server knows. See gear.ts. */ pack?: number;
+  /** What the smock they wear and what is in their pocket weigh, which only the server knows. See gear.ts. */ pack?: number;
   /** While they are out of their depth. */ swim?: Swim;
   /** Ticks of breath left. Left out while they have all of it. */ breath?: number;
   /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
@@ -24,6 +25,8 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail;
+  /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
+  /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
   /** The great wave, while there is one, for sea/surface.ts seaAt. */ tide?: Tide;
 };
 /**

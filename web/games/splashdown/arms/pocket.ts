@@ -1,20 +1,49 @@
-// The one pocket for whatever is thrown or set down, which holds one kind at a time. Grenades and sentries are counted where Paintball counts them, and the rest on the body, so that their browser has it too.
+// What somebody carries to throw or set down, any number of kinds of it, and the slot that each of those and each gun of theirs is in. Grenades and sentries are counted where Paintball counts them, and the rest on the body, so that their browser has it too.
 import type { Player } from '../../paintball/match.ts';
-import { POCKET, type Pocketed, type Thing } from '../gear.ts';
+import { isGun } from '../../paintball/physics.ts';
+import { GRENADE, SENTRY, type Item } from '../../paintball/rules.ts';
+import { POCKET, SLOTS, type Pocketed, type Thing } from '../gear.ts';
 import type { Jumper } from '../jumper.ts';
+import { NONE, itemOf, thingIn } from '../slots.ts';
+import { THINGS } from './rules.ts';
 
-/** What of Splashdown's own is in it, and how many. */
-export type Pocket = { kind: Thing; n: number };
+/** How many they have of each kind of Splashdown's own, with none left out. */
+export type Things = { readonly [K in Thing]?: number };
 
-export function pocketOf(p: Player): { kind: Pocketed; n: number } | null {
-  return p.grenades ? { kind: 'grenades', n: p.grenades } : p.sentries ? { kind: 'sentry', n: p.sentries } : (p.body as Jumper).pocket ?? null;
-}
-/** Puts `n` of a kind in it, in place of whatever was there. */
+/** How many of a kind they have. */
+export const manyOf = (p: Player, kind: Pocketed) => (kind === 'grenades' ? p.grenades : kind === 'sentry' ? p.sentries : (p.body as Jumper).things?.[kind] ?? 0);
+/** Has them carry `n` of a kind, however many they had. */
 export function pocket(p: Player, kind: Pocketed, n: number) {
-  const b = p.body as Jumper;
-  p.grenades = p.sentries = 0; delete b.pocket;
-  if (n <= 0) return;
-  if (kind === 'grenades') p.grenades = n; else if (kind === 'sentry') p.sentries = n; else b.pocket = { kind, n };
+  if (kind === 'grenades') { p.grenades = n; return; }
+  if (kind === 'sentry') { p.sentries = n; return; }
+  const b = p.body as Jumper, { [kind]: _, ...rest } = b.things ?? {}, things: Things = n > 0 ? { ...rest, [kind]: n } : rest;
+  if (Object.keys(things).length) b.things = things; else delete b.things;
 }
-/** Whether there is room in it for one more of a kind, with nothing of another in the way. */
-export function hasRoom(p: Player, kind: Pocketed) { const had = pocketOf(p); return !had || had.kind === kind && had.n < POCKET[kind].most; }
+/** Every kind of them they have some of. */
+export const kindsOf = (p: Player): Pocketed[] => (Object.keys(POCKET) as Pocketed[]).filter(k => manyOf(p, k) > 0);
+const guns = (p: Player) => p.weapon.bag?.length ?? 1;
+/** How many slots what they carry takes. */
+export const taken = (p: Player) => guns(p) + kindsOf(p).length;
+/** Whether they have room for one more of a kind: on top of those they have, or in a slot of its own. */
+export function hasRoom(p: Player, kind: Pocketed) { const n = manyOf(p, kind); return n ? n < POCKET[kind].most : taken(p) < SLOTS; }
+
+const has = (p: Player, i: Item) => (isGun(i) ? p.weapon.bag ? p.weapon.bag.some(h => h.gun === i) : p.weapon.gun === i : i === GRENADE ? p.grenades > 0 : i === SENTRY ? p.sentries > 0 : ((k: Thing | null) => !!k && !!(p.body as Jumper).things?.[k])(thingIn(i)));
+/**
+ * Puts what they carry in their slots, whatever came to it or went from it since: what is gone leaves a gap, nothing else moves, and what is new goes in the first that is empty.
+ * So what took the place of something, with every slot full, is in the very slot that was in.
+ */
+export function settle(p: Player) {
+  const b = p.body as Jumper, was = b.slots ?? NONE;
+  let now: (Item | null)[] | null = b.slots ? null : [...NONE];
+  for (let i = 0; i < SLOTS; i++) { const at = was[i]; if (at !== null && !has(p, at)) (now ??= [...was])[i] = null; }
+  const put = (i: Item) => {
+    if ((now ?? was).includes(i)) return;
+    const at = (now ??= [...was]).indexOf(null);
+    if (at >= 0) now[at] = i;
+  };
+  if (p.weapon.bag) for (const h of p.weapon.bag) put(h.gun); else put(p.weapon.gun);
+  if (p.grenades > 0) put(GRENADE);
+  if (p.sentries > 0) put(SENTRY);
+  if (b.things) for (const k of THINGS) if (b.things[k]) put(itemOf(k));
+  if (now) b.slots = now;
+}

@@ -15,7 +15,8 @@ import { NONE } from '../twists/days.ts';
 import { waterAt } from '../fleet/solid.ts';
 import { KINDS, SPEC, type Name } from './kinds.ts';
 import { TUCKED, UNDER, WILD } from './move.ts';
-import { SLOTS, gunWith } from '../gear.ts';
+import { gunWith } from '../gear.ts';
+import { pocket } from '../arms/pocket.ts';
 import { besideOf } from './step.ts';
 import type { Steeds } from './steeds.ts';
 
@@ -78,7 +79,7 @@ test('between a horse and a cart, or with a gun at their feet, the button goes t
   s = setup([['horse', x + 3, z]]); { const c = s.m.view().fleet; s.put(1, c[1] + 1, c[3]); } s.go(0.1); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive, 'against the cart');
   const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
   for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
-    s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns.slice(0, SLOTS); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
+    s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns; for (const k of ['duck', 'tent', 'smoke'] as const) pocket(p, k, 1); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
     s.go(0.1, { 1: { yaw: -yaw } }); assert.equal(s.m.viewFor(1).steed, rides ? 0 : undefined, 'which is what they are told'); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
   }
 });

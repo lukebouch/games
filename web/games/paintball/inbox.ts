@@ -1,7 +1,7 @@
 // The server's side of a player's controls: used in order and at real speed, however unevenly they arrive.
 // Not the kit's Inbox: controls come in batches, a gap is made up for with a burst rather than skipped, and a body that falls
 // behind is run without its player. The browser's prediction (predict.ts) is built around all three.
-import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, ZOOM, type Control } from './protocol.ts';
+import { IDLE, MAX_BATCH, unpack, BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, MOVE, ZOOM, type Control } from './protocol.ts';
 
 /** `seq` is 0 for a tick made up because nothing arrived, and `t` as in Input. */
 export type Step = { seq: number; k: Control; t?: number | null };
@@ -32,7 +32,11 @@ export class Inbox {
       this.queue.push({ ...c, t });
     }
     // After a long gap only the newest can still be run in time.
-    if (this.queue.length > 2 * SLACK) this.queue.splice(0, this.queue.length - SLACK);
+    if (this.queue.length > 2 * SLACK) this.skip(this.queue.length - SLACK);
+  }
+  /** Lets go of the oldest few. Where something of theirs was moved to still counts, as their browser has it there from then on. */
+  private skip(n: number) {
+    for (const { k: { b } } of this.queue.splice(0, n)) if (b & MOVE) { const next = this.queue.find(s => !(s.k.b & MOVE)); if (next) next.k = { ...next.k, b: next.k.b | b & MOVE }; }
   }
   /** What to run this tick: usually one, none in a short gap, a few just after it. Never more than one a tick on the whole. */
   next(): Step[] {
@@ -52,7 +56,7 @@ export class Inbox {
     // Controls that keep waiting are only delay, as when a browser's clock is a little fast.
     this.least = Math.min(this.least, this.queue.length);
     if (++this.span >= SPAN) {
-      if (this.least > 2) this.queue.splice(0, this.least - 1);
+      if (this.least > 2) this.skip(this.least - 1);
       this.span = 0; this.least = Infinity;
     }
     return out;

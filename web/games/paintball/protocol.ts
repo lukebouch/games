@@ -8,9 +8,12 @@ import { BROUGHT, LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Brought, typ
 // ---- Browser to server
 
 /** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is what that is, three bits of it and then two more for what another game on this engine brings: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, BUTTONS = 16777215;
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, MOVE = 1056964608, BUTTONS = 1073741823;
 export const holding = (item: Item) => (item & 7) << 4 | item >> 3 << 22;
 export const itemOf = (k: { b: number }) => (k.b >> 4 & 7 | (k.b >> 22 & 3) << 3) as Item;
+/** In a game where what they carry has places they choose themselves: what is in one of them changes places with what is in another, once for each control that has it, both counted from 0, below 8. The same one twice moves nothing. */
+export const moving = (from: number, to: number) => from << 24 | to << 27;
+export const moveOf = (k: { b: number }): readonly [from: number, to: number] | null => { const from = k.b >> 24 & 7, to = k.b >> 27 & 7; return from === to ? null : [from, to]; };
 export const bright = (level: number) => level << 13 & BRIGHT;
 export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
@@ -18,7 +21,7 @@ export const brightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & BRIGHT
 export const gunBrightOf = (k: { b: number }) => Math.min(LEVELS - 1, (k.b & GUN_BRIGHT) >> 17);
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
-  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET. */
+  /** Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP | GADGET | MOVE. */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */
   side: number; fwd: number;

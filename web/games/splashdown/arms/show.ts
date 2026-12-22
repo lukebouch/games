@@ -2,13 +2,14 @@
 import { still } from '../../../kit/canvas/motion.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { quack, toss } from '../../paintball/sounds.ts';
-import { GRENADE, SENTRY, THING } from '../../paintball/rules.ts';
+import { GRENADE, SENTRY } from '../../paintball/rules.ts';
 import type { Pocket } from '../../paintball/arena.ts';
 import type { Nade } from '../../paintball/gear.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
 import { CROUCHED } from '../../paintball/protocol.ts';
 import { NAMES, type Thing } from '../gear.ts';
+import { itemOf, thingIn } from '../slots.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { RADAR } from '../rules.ts';
@@ -173,15 +174,16 @@ export const showArms: Show = s => {
     },
     wear(id, r) { if (leafy.has(id)) sprigs(r); },
     worn: () => (s.me()?.bush ? ['Bush'] : []),
-    pocket() {
-      const m = s.me();
-      if (!m) return null;
-      if (kit.grenades) return { item: GRENADE, name: NAMES.grenades, n: kit.grenades, act: 'Throw' };
-      if (kit.sentries) return { item: SENTRY, name: NAMES.sentry, n: kit.sentries, act: 'Place' };
-      return m.pocket ? { item: THING, name: NAMES[m.pocket.kind], n: m.pocket.n, act: isThrown(m.pocket.kind) ? 'Throw' : 'Place', hold: HOLDS[m.pocket.kind] } : null;
+    things() {
+      const m = s.me(), out: Pocket[] = [];
+      if (!m) return out;
+      if (kit.grenades) out.push({ item: GRENADE, name: NAMES.grenades, n: kit.grenades, act: 'Throw' });
+      if (kit.sentries) out.push({ item: SENTRY, name: NAMES.sentry, n: kit.sentries, act: 'Place' });
+      if (m.things) for (const kind of THINGS) { const n = m.things[kind]; if (n) out.push({ item: itemOf(kind), name: NAMES[kind], n, act: isThrown(kind) ? 'Throw' : 'Place', hold: HOLDS[kind] }); }
+      return out;
     },
     used() {
-      const m = s.me(), w = world(), kind = m?.pocket?.kind;
+      const m = s.me(), w = world(), kind = inHand();
       if (m && w && kind && !isThrown(kind) && !spotFor(w, m, s.yaw(), kind)) say('No room for it here', false);
     },
     veils: (...way) => { for (const { p } of out.values()) if (p.kind === 'smoke' ? here(p) && clouds(p, tick, ...way) : p.kind === 'tent' && cloth(p, way[0], way[1], way[2], way[3] - way[0], way[4] - way[1], way[5] - way[2]) !== null) return true; return false; },
@@ -205,10 +207,12 @@ export const showArms: Show = s => {
       r.reset().move(c.x, c.y, c.z).ry(a.y).rx(a.x).move(Math.cos(q) * wide * 0.72, Math.sin(q) * 0.46 + Math.sin(t * 1.3 + i) * 0.012, -0.6).rz(q + 0.5).ry(0.4 + i).box(0.22 + 0.05 * (i % 3), 0.17, 0.03, ['#3f9148', '#4faa52', '#66bd5c'][i % 3]);
     }
   }
+  /** The kind of Splashdown's own that is in hand, if they have any left. */
+  function inHand() { const kind = thingIn(s.holding()); return kind && s.me()?.things?.[kind] ? kind : null; }
   /** Where what is in hand would stand, if it is set down. */
   function ghost() {
-    const m = s.me(), w = world(), kind = m?.pocket?.kind;
-    if (!m || !w || !kind || s.holding() !== THING || isThrown(kind) || v!.phase !== 'play') return;
+    const m = s.me(), w = world(), kind = inHand();
+    if (!m || !w || !kind || isThrown(kind) || v!.phase !== 'play') return;
     const p = spotFor(w, m, s.yaw(), kind);
     if (!p) return;
     const r = field.things.rig.reset().move(p.x, p.y, p.z).ry(s.yaw()), c = s.colour(myId);

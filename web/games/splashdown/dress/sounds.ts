@@ -43,3 +43,9 @@ export const grumble: Sound = ({ t, out, tone, hiss, crunch }) => { for (let i =
 export const giggle: Sound = ({ t, out, tone }) => { const hz = between(520, 720), n = 4 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const f = hz * (1 + 0.12 * Math.sin(i * 1.7)); for (const [k, vol] of [[1, 0.09], [2, 0.03]]) tone({ wave: 'triangle', from: f * k * 1.18, to: f * k * 0.92, t: t + i * 0.115, len: 0.075, vol, out }); } };
 /** Something thrown into a full tin. */
 export const splosh: Sound = ({ t, out, tone, hiss, crunch, noise }) => { tone({ wave: 'sine', from: 190, to: 70, t, len: 0.22, vol: 0.3, out }); hiss(crunch, t, 0.3, 0.3, out, ['lowpass', 1500]); hiss(noise, t + 0.32, 0.25, 0.08, out, ['bandpass', 1900]); };
+/** A sheep, with an opinion. */
+export const bleat: Sound = ({ t, out, tone }) => { const hz = between(290, 360); for (let i = 0; i < 9; i++) tone({ wave: 'sawtooth', from: hz * (1.06 - i * 0.012), to: hz * (0.95 - i * 0.012), t: t + i * 0.055, len: 0.05, vol: 0.09, out }); };
+/** A large clock, one second of it. */
+export const tick: Sound = ({ t, out, tone, hiss, noise }) => { hiss(noise, t, 0.012, 0.16, out, ['bandpass', 2300]); tone({ wave: 'square', from: 1250, to: 900, t, len: 0.018, vol: 0.05, out }); hiss(noise, t + 0.5, 0.012, 0.1, out, ['bandpass', 1600]); };
+/** Clockwork, let go of: its spring, and the wheels it turns. */
+export const ratchet: Sound = ({ t, out, tone, hiss, noise }) => { for (let i = 0; i < 22; i++) { const at = t + i * 0.035 + i * i * 0.0011; hiss(noise, at, 0.012, 0.13, out, ['bandpass', 3000 - i * 60]); tone({ wave: 'square', from: 420 + (i % 4) * 60, to: 380, t: at, len: 0.014, vol: 0.035, out }); } tone({ wave: 'triangle', from: 160, to: 520, t, len: 0.3, vol: 0.14, out }); };

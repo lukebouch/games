@@ -1,9 +1,11 @@
 // The places that aren't always as you left them, and how else each may be found. Where in the lists everything is says which it is in the view, so add to the ends.
 import type { State } from './state.ts';
 import { circles } from './states/circles.ts';
+import { duel } from './states/duel.ts';
 import { frozen } from './states/frozen.ts';
 import { octopus } from './states/octopus.ts';
 import { pumpkin } from './states/pumpkin.ts';
+import { scarf } from './states/scarf.ts';
 import { suds } from './states/suds.ts';
 import { tea } from './states/tea.ts';
 import { washing } from './states/washing.ts';
@@ -17,5 +19,6 @@ export const PLACES: readonly { name: string; states: readonly State[] }[] = [
   { name: 'Geyser Basin', states: [suds] },
   { name: 'Mirror Lake', states: [frozen] },
   { name: 'Smugglers’ Cove', states: [octopus] },
-  { name: 'Lighthouse Point', states: [whales] },
+  { name: 'Lighthouse Point', states: [whales, scarf] },
+  { name: 'Dry Gulch', states: [duel] },
 ];

@@ -28,42 +28,82 @@ function setup(change: Partial<G.Settings> = {}, n = 2) {
   return { m, go, put, splat, t };
 }
 
-test('splats earn match points and ranks that being splatted keeps, and each rank costs more than the last', () => {
-  for (let r = 2; r < G.RANKS.length; r++) assert.ok(G.RANKS[r] - G.RANKS[r - 1] > G.RANKS[r - 1] - G.RANKS[r - 2]);
+const has = (p: { rank: number; grenades: number; sentries: number }) => [p.rank, p.grenades, p.sentries];
+
+test('every 30 points earn a grenade, and every 120 the next rank and a sentry instead, on and on', () => {
   const { m, splat } = setup();
-  splat(1, 2);
-  const rank = () => { const r = m.viewFor(1).rank!; return [r.n, r.points]; };
-  assert.deepEqual(rank(), [1, G.POINTS.splat]);
-  m.find(1)!.points = G.RANKS[1] - G.POINTS.splat;
-  splat(1, 2);
-  assert.deepEqual(rank(), [2, G.RANKS[1]]);
-  splat(2, 1);
-  assert.deepEqual([rank(), m.viewFor(1).kit!.streak], [[2, G.RANKS[1]], 0]);
-  // Everyone sees it, on what they wear, and nothing is sent at the first rank.
+  const p = m.find(1)!, seen: number[][] = [];
+  assert.deepEqual(has(p), [1, 1, 0]);
+  for (let i = 1; i <= 60; i++) { splat(1, 2); assert.equal(p.points, i * G.POINTS.splat); if (i % 3 === 0) seen.push(has(p)); }
+  assert.deepEqual(seen.slice(0, 5), [[1, 2, 0], [1, 3, 0], [1, 4, 0], [2, 4, 1], [2, 5, 1]]);
+  // Past the last costume it goes on at the same rate.
+  assert.deepEqual(seen.at(-1), [6, 1 + 15, 5]);
+  assert.deepEqual(m.viewFor(1).rank, { n: 6, points: 600 });
+  // Everyone sees the rank, and nothing is sent at the first.
   const v = K.wire.unpack(JSON.parse(JSON.stringify(K.wire.pack(m.view()))));
-  assert.deepEqual(v.players.map(p => p.rank), [2, undefined]);
+  assert.deepEqual(v.players.map(p => p.rank), [6, undefined]);
 });
 
-test('rank 2 comes back with a grenade, rank 3 comes back sooner, rank 4 with two grenades, from the moment they reach it', () => {
+test('points that pass several rewards at once earn each of them, and only once', () => {
+  assert.deepEqual(G.rewards(0, 29.5), { grenades: 0, sentries: 0 });
+  assert.deepEqual(G.rewards(25, 100), { grenades: 3, sentries: 0 });
+  assert.deepEqual(G.rewards(85, 245), { grenades: 4, sentries: 2 });
+  // However the points come, in sixtieths or in halves, they earn the same.
+  for (const step of [1 / 60, 1.5 / 60, 7.5, 15, 90]) {
+    let points = 0, grenades = 0, sentries = 0;
+    for (let i = 0; i < Math.round(720 / step); i++) { const got = G.rewards(points, points += step); grenades += got.grenades; sentries += got.sentries; }
+    assert.deepEqual([grenades, sentries, G.rankOf(points)], [18, 6, 7], String(step));
+  }
+});
+
+test('being splatted costs nothing but the streak, brings nothing on coming back, and lasts as long at any rank', () => {
   const { m, go, splat } = setup();
   const p = m.find(1)!;
-  p.points = G.RANKS[1] - G.POINTS.splat;
-  splat(1, 2);
-  assert.deepEqual([p.rank, p.grenades], [2, 1]);
-  p.grenades = 0;
-  splat(2, 1);
-  const out = (s: number) => p.back <= G.ticks(s) && p.back > G.ticks(s) - 20;
-  assert.ok(out(G.RESPAWN));
-  go({}, p.back);
-  assert.deepEqual([p.alive, p.grenades], [true, 1]);
-  // Not three in a row, which would earn one of its own.
-  p.points = G.RANKS[G.SOON_RANK - 1] - G.POINTS.splat; p.streak = 0;
-  splat(1, 2);
-  splat(2, 1);
-  assert.ok(p.rank === 3 && out(G.SOON));
-  p.points = G.RANKS[3] - G.POINTS.splat; p.streak = 0;
-  splat(1, 2);
-  assert.deepEqual([p.rank, p.grenades], [4, 2]);
+  m.sentries.push({ id: 900, by: 1, x: -20, y: 0, z: 20, yaw: 0, aim: 0, pitch: 0, cool: 0, hp: G.SENTRY_HP });
+  for (const [rank, points, grenades, sentries] of [[1, 45, 0, 0], [5, 500, 3, 2]]) {
+    Object.assign(p, { rank, points, grenades, sentries, streak: 4 });
+    splat(2, 1);
+    assert.ok(!p.alive && p.back > G.ticks(G.RESPAWN) - 20);
+    go({}, p.back);
+    assert.deepEqual([p.alive, p.points, ...has(p), p.streak, m.sentries.length], [true, points, rank, grenades, sentries, 0, 1]);
+  }
+});
+
+test('a sentry’s splats score but earn nothing, for its owner or as an assist', () => {
+  const { m, put, go } = setup({}, 3);
+  const p = put(1, -20, 20), points = () => m.players.map(q => q.points);
+  const sentry = (x: number, z: number, on: number) => {
+    const b = P.shot(x, 1.65, z, E, 0, 1, 1, G.RIFLE);
+    m.balls.push({ ...b, view: { b: 9000 + on, by: 1, seq: 0, tick: m.ticks, at: [x, 1.65, z], v: [0, 0, 0], gun: G.RIFLE, sentry: 1 }, team: p.team, c: p.color, rewind: REWIND });
+    go({}, 12);
+  };
+  put(2, 13, 0); sentry(10, 0, 2);
+  assert.deepEqual([m.find(2)!.alive, p.splats, p.streak, points()], [false, 1, 0, [0, 0, 0]]);
+  // A near miss of a sentry's, and then someone else splats them.
+  put(2, 13, 0); sentry(10, 1, 2);
+  assert.ok(m.find(2)!.alive);
+  const q = put(3, 10, 0); q.marker = P.newMarker(); go({ 3: { b: K.FIRE, yaw: E } }); go({}, 12);
+  assert.ok(!m.find(2)!.alive);
+  assert.deepEqual(points(), [0, 0, G.POINTS.splat]);
+});
+
+test('coming back after losing the connection neither loses nor repeats what was earned', () => {
+  const { m, t, go, splat } = setup();
+  const p = m.find(1)!;
+  for (let i = 0; i < 13; i++) splat(1, 2);
+  const had = [p.points, ...has(p)];
+  assert.deepEqual(had, [130, 2, 4, 1]);
+  t.leave(1); go({}, G.GRACE + G.ticks(G.RESPAWN) + 10); t.join(1); go({}, 10);
+  assert.ok(p.alive && m.find(1) === p);
+  assert.deepEqual([p.points, ...has(p)], had);
+});
+
+test('a new match starts everyone from nothing but their grenade', () => {
+  const { m, t, splat } = setup();
+  for (let i = 0; i < 13; i++) splat(1, 2);
+  assert.equal(m.find(1)!.rank, 2);
+  const again = testMatch(paintball, 2, { map: 0, fill: 0 }, { music: t.music }).m as PaintballMatch;
+  assert.deepEqual(again.players.map(p => [p.points, ...has(p)]), [[0, 1, 1, 0], [0, 1, 1, 0]]);
 });
 
 test('with the elytra on, anyone flies where they look from a double tap of jump until they land, shots only kick while flying, and only downward shots give lift, including on prediction replay', () => {
@@ -219,15 +259,15 @@ test('the hill pays points for each second held', () => {
 test('in Last One Standing a rank still comes within the one life', () => {
   const { m, splat } = setup({ mode: G.ELIMINATION }, 4);
   const p = m.find(1)!;
-  p.points = G.RANKS[1] - 2 * G.POINTS.splat;
+  p.points = G.RANK_POINTS - 2 * G.POINTS.splat;
   splat(1, 2); splat(1, 3);
-  assert.deepEqual([p.alive, p.rank, p.grenades], [true, 2, 1]);
+  assert.deepEqual([p.alive, p.rank, p.sentries], [true, 2, 1]);
 });
 
 test('robots rank up the same way', () => {
   const { m, put, go } = setup({ fill: 1, teams: 1 }, 1);
   const r = m.players.find(p => p.bot)!, me = m.find(1)!;
-  r.points = G.RANKS[1] - 2 * G.POINTS.splat;
+  r.points = G.RANK_POINTS - 2 * G.POINTS.splat;
   for (let i = 0; i < 2; i++) {
     put(1, 13, 0);
     const b = P.shot(10, 1.65, 0, E, 0, r.id, 1, G.RIFLE);
@@ -236,34 +276,32 @@ test('robots rank up the same way', () => {
     assert.ok(!me.alive);
     go({}, G.ticks(G.RESPAWN) + 1);
   }
-  assert.equal(r.rank, 2);
-  Object.assign(r, { alive: false, back: 1 }); go({}, 2);
-  assert.deepEqual([r.alive, r.grenades], [true, 1]);
+  assert.deepEqual([r.rank, r.sentries], [2, 1]);
 });
 
-test('someone joining late starts at the lowest rank on their side, or without teams the lowest anyone has', () => {
+test('someone joining late starts at the lowest rank on their side, or without teams the lowest anyone has, with only the grenade everyone starts with', () => {
   for (const teams of [1, 0]) {
     const { m, t, go } = setup({ teams }, 3);
     go({}, 10);
     const [a, b, c] = m.players;
-    Object.assign(a, { rank: 4, points: G.RANKS[3] }); Object.assign(b, { rank: 3, points: G.RANKS[2] }); Object.assign(c, { rank: 2, points: G.RANKS[1] });
+    Object.assign(a, { rank: 6, points: G.rankStart(6) + 50 }); Object.assign(b, { rank: 3, points: G.rankStart(3) + 50 }); Object.assign(c, { rank: 2, points: G.rankStart(2) + 50 });
     t.join(9, 8);
     const p = m.find(9)!, want = Math.min(...m.players.filter(q => q !== p && (!teams || q.team === p.team)).map(q => q.rank));
-    assert.deepEqual([p.rank, p.points], [want, G.RANKS[want - 1]]);
+    assert.deepEqual([p.points, ...has(p)], [G.rankStart(want), want, 1, 0]);
     if (!teams) assert.equal(p.rank, 2);
   }
 });
 
-test('an admin can put anyone at any rank, with its perks, and nobody else can', () => {
+test('an admin can put anyone at any rank, which earns them nothing, and nobody else can', () => {
   const t = testMatch({ ...paintball, start: ctx => new PaintballMatch({ ...ctx, settings: ctx.settings as G.Settings, admin: id => id === 1 }, yard(), () => 0.4) }, 2, { map: 0, mode: G.TEAM_BATTLE, teams: 0, fill: 0 }), { m } = t;
   while (m.phase.is('ready')) t.tick();
   const rank = (id: number) => m.viewFor(id).rank!;
   m.input(2, { a: 'rank', id: 2, n: 4 });
   assert.equal(rank(2).n, 1);
   m.input(1, { a: 'rank', id: 2, n: 4 });
-  assert.deepEqual([rank(2).n, rank(2).points, m.find(2)!.grenades], [4, G.RANKS[3], G.LIFE_NADES[3]]);
+  assert.deepEqual([rank(2).points, ...has(m.find(2)!)], [G.rankStart(4), 4, 1, 0]);
   m.input(1, { a: 'rank', id: 2, n: 2 });
-  assert.deepEqual([rank(2).n, rank(2).points], [2, G.RANKS[1]]);
+  assert.deepEqual([rank(2).n, rank(2).points], [2, G.rankStart(2)]);
   // Read from what a browser sends, which only says ranks there are.
   for (const n of [0, 5, 1.5]) assert.equal(paintball.parse({ a: 'rank', id: 2, n }), null);
 });

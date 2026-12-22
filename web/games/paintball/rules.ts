@@ -159,25 +159,29 @@ export type Item = Gun | typeof GRENADE | typeof SENTRY | typeof THERMAL;
 export const ITEMS = ['Rifle', 'Sniper', 'Pistol', 'Machine Gun', 'RPG', 'Grenade', 'Sentry', 'Thermal'] as const;
 /** The hotbar slot an item is in, which is its number key. */
 export const slotOf = (i: Item) => i < GRENADE ? 1 : i - GRENADE + 2;
-/** Splats in a row, without being splatted, that earn one of each. Every time, so twice as many earn two. */
-export const GRENADE_STREAK = 3, SENTRY_STREAK = 10;
 
 /** Match points for a splat, an assist, a second on the hill, bringing a flag home and returning your own. They are kept through being splatted, for the whole match. */
-export const POINTS = { splat: 10, assist: 5, held: 2, cap: 100 } as const;
-/** The points each rank starts at, from rank 1. Each costs more than the last. */
-export const RANKS = [0, 100, 300, 600];
-/** What reaching each rank from 2 brings, for the rest of the match. None of it is to the gun. */
-export const PERKS = ['A grenade each life', 'Back sooner', 'Two grenades each life'];
-/** The least grenades they come back in with at each rank, from rank 1. */
-export const LIFE_NADES = [0, 1, 1, 2];
-/** From this rank they are out this many seconds after a splat rather than RESPAWN. */
-export const SOON_RANK = 3, SOON = 3.5;
+export const POINTS = { splat: 10, assist: 5, held: 1, cap: 60 } as const;
+/** Every REWARD_POINTS match points earn a grenade, except that every RANK_POINTS, a whole number of those, earn the next rank and a sentry instead. Ranks never run out. */
+export const REWARD_POINTS = 30, RANK_POINTS = 120;
+/** Grenades everyone has when they come into the match. */
+export const START_NADES = 1;
 /** How much faster those behind earn: a team behind on score, or without teams anyone with less than half the leader's points. */
 export const CATCH_UP = 1.5;
 /** An assist is paint of someone else's that hit or went within ASSIST_NEAR metres of whoever is splatted, in the ASSIST seconds before. */
 export const ASSIST = 4, ASSIST_NEAR = 1.5;
-/** The rank `points` reach. */
-export const rankOf = (points: number) => RANKS.filter(n => points >= n).length;
+/** How many times `points` go into `n`. Points add up from sixtieths and halves, so a hair short counts. */
+const times = (points: number, n: number) => Math.floor((points + 1e-6) / n);
+/** The rank `points` reach, from 1, and the points that rank `n` starts at. */
+export const rankOf = (points: number) => 1 + times(points, RANK_POINTS);
+export const rankStart = (n: number) => (n - 1) * RANK_POINTS;
+/** What going from `was` points to `now` earns: each reward passed on the way, once. */
+export const rewards = (was: number, now: number) => {
+  const sentries = times(now, RANK_POINTS) - times(was, RANK_POINTS);
+  return { grenades: times(now, REWARD_POINTS) - times(was, REWARD_POINTS) - sentries, sentries };
+};
+/** The highest rank an admin may put someone at, by which all that shows of a rank shows. */
+export const SET_RANKS = 4;
 
 /** Ticks between two uses. */
 export const USE_TICKS = ticks(0.6);

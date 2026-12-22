@@ -36,7 +36,7 @@ export type Packed = [seq: number, b: number, side: number, fwd: number, yaw: nu
 /** Controls in order, oldest first, usually one. `seq` starts at 1 each time the game opens (the server forgets it on join()) and goes up by 1 a tick, during the countdown and while out too. `t` is the server tick others were drawn at. */
 export type Run = { a: 'run'; k: Packed[]; t?: number };
 export type Input = Run | SetRank;
-/** An admin puts player `id` at rank `n` (rules.ts RANKS, from 1). Anyone else's is ignored. */
+/** An admin puts player `id` at rank `n` (from 1 to rules.ts SET_RANKS). Anyone else's is ignored. */
 export type SetRank = { a: 'rank'; id: number; n: number };
 export const MAX_BATCH = 12;
 /** `k` must be tidy. */
@@ -236,7 +236,7 @@ export type Own = {
   life?: number;
   /** Splats since they were last out, and what they carry. */
   kit?: { streak: number; grenades: number; sentries: number };
-  /** Their match rank (rules.ts RANKS) and whole match points, which last the whole match. */
+  /** Their match rank (rules.ts rankOf) and whole match points, which last the whole match. */
   rank?: { n: number; points: number };
   /** Ticks of protection left. */
   shield?: number;

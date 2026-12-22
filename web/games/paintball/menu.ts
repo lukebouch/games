@@ -70,7 +70,8 @@ export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, 
     h('h3', null, 'Admin · Ranks'),
     ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
       h('span', { style: { '--c': r.c } }, r.name),
-      G.RANKS.map((_, i) => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))));
+      // Past the last that can be set, theirs shows after them.
+      [...Array(G.SET_RANKS).keys(), ...(r.n > G.SET_RANKS ? [r.n - 1] : [])].map(i => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, disabled: i >= G.SET_RANKS, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))));
   const action = watching ? 'watch' : 'play';
   const footer = h('footer', null,
     !arrival && h('span', null, pick !== null && G.GUNS[pick].name),

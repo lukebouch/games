@@ -26,8 +26,19 @@ type Score = { score: number; team: number; color: string };
 const Score = ({ cls, side: s }: { cls: string; side: Score | null }) =>
   s && h('span', { class: cls, style: { background: s.color, color: s.team < 0 ? (dark(s.color) ? '#fff' : '#20283a') : undefined }, 'aria-label': G.TEAM_NAMES[s.team] }, h(Badge, { team: s.team }), s.team < 0 ? s.score : h('em', null, s.score));
 type Slot = { item: G.Item; key: number; name: string; n: number | null; on: boolean };
-/** `rank` is their match rank, and `next` how far they are to the one after, 0 to 1, or null at the top. */
-type Bar = { slots: Slot[]; streak: number; light: boolean | null; rank: number | null; next: number | null };
+/** Their match rank, and the match points they have toward the one after. */
+type Rank = { n: number; points: number };
+type Bar = { slots: Slot[]; light: boolean | null; rank: Rank | null };
+const icon = (d: string) => h('svg', { viewBox: '0 0 10 10' }, h('path', { d }));
+const NADE = 'M4 0h4v1H6v1h1v1h1v1h1v4H8v1H7v1H3V9H2V8H1V4h1V3h1V2h1z', TURRET = 'M0 2h5V1h4v4H7v1l3 4H8L6 7l-2 3H2l3-4V4H0z';
+/** The stretch from their rank to the next: a small mark for each grenade on the way, and the next rank and its sentry at the end. */
+const Progress = ({ n, points }: Rank) => {
+  const small = G.RANK_POINTS / G.REWARD_POINTS - 1, passed = Math.floor(points / G.REWARD_POINTS), left = (passed + 1) * G.REWARD_POINTS - points;
+  return h('p', { class: 'rank', role: 'progressbar', 'aria-label': `Rank ${n}`, 'aria-valuemin': 0, 'aria-valuemax': G.RANK_POINTS, 'aria-valuenow': points, 'aria-valuetext': `${points} of ${G.RANK_POINTS} points. ${passed < small ? 'A grenade' : `Rank ${n + 1} and a sentry`} in ${left} more` },
+    `Rank ${n}`,
+    h('span', { class: 'track', style: { '--n': (points / G.RANK_POINTS).toFixed(3) } }, Array.from({ length: small }, (_, i) => h('i', { key: i, class: i < passed ? 'got' : '', style: { '--at': (i + 1) / (small + 1) } }, icon(NADE)))),
+    h('span', { class: 'end' }, icon(TURRET), `Rank ${n + 1}`));
+};
 type Board = { groups: { label: string; color?: string; rows: (Who & { id: number; me: boolean; away: boolean; style?: string; nums: (string | number)[] })[] }[]; /** What heads the points, where they aren't splats. */ points: string | null };
 /** Both teams in one table, so that their columns line up. */
 const Table = ({ groups, points }: Board) => h('table', null, groups.map((g, i) => h('tbody', { key: i },
@@ -184,8 +195,7 @@ export class Hud {
     this.bar = this.part<Bar>('pb-bar', m => [
       m.slots.map((s, i) => h('div', { key: i, class: `${s.on ? 'on ' : ''}${s.n === 0 ? 'none' : ''}`, onPointerDown: () => use(s.item) }, h('kbd', null, s.key), s.name, s.n ? h('b', null, `×${s.n}`) : null)),
       m.light !== null && h('div', { key: 'light', class: m.light ? 'on' : '', onPointerDown: () => use('light') }, h('kbd', null, 'T'), m.light ? 'Light on' : 'Light off'),
-      h('p', { key: 'streak' }, m.streak ? `${m.streak} in a row` : ''),
-      m.rank !== null && h('p', { key: 'rank', class: 'rank' }, `Rank ${m.rank}`, m.next !== null && h('i', { style: { '--n': m.next.toFixed(2) } })),
+      m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
@@ -295,8 +305,8 @@ export class Hud {
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show(this.line(s, me) || null);
     this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
-    const kit = own.kit ?? { streak: 0, grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, from = G.RANKS[rank.n - 1], to = G.RANKS[rank.n], count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, streak: kit.streak, rank: explore ? null : rank.n, next: to === undefined ? null : (rank.points - from) / (to - from) } : null);
+    const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, rank: explore ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

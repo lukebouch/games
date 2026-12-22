@@ -1,4 +1,4 @@
-// What a streak of splats earns: grenades and sentries. The server runs these, and browsers draw what it says.
+// What match points earn: grenades and sentries. The server runs these, and browsers draw what it says.
 import * as G from './rules.ts';
 import type * as K from './protocol.ts';
 import * as P from './physics.ts';

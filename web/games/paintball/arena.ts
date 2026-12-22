@@ -410,19 +410,19 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let held: G.Gun | null = null;
   /** The cards came up by themselves in a countdown. */
   let prompted = false;
-  let kit = { streak: 0, grenades: 0, sentries: 0 }, rank = 0;
+  /** What they carry, and their rank, or 0 until they are first told it. */
+  let kit = { grenades: 0, sentries: 0 }, rank = 0;
   function earned(o: K.Own, tells: boolean, now: number) {
     if (!o.kit) return;
-    // Only a streak earns these: a grenade from rank comes with coming back in.
-    const got = o.kit.streak <= kit.streak ? '' : o.kit.sentries > kit.sentries ? 'Sentry' : o.kit.grenades > kit.grenades ? 'Grenade' : '';
-    const up = !!rank && !!o.rank && o.rank.n > rank;
-    if (up && tells && !replaying()) {
-      const { n } = o.rank!;
-      hud.say(settings.mode === G.ATTACK_DEFEND && n === G.SOON_RANK ? `Rank ${n}!` : `Rank ${n} · ${G.PERKS[n - 2]}!`, now);
+    const n = o.rank?.n ?? rank, count = (more: number, one: string) => more > 1 ? `${more} ${one}s` : more > 0 ? one : '';
+    // An admin's rank earns nothing, so it is only named.
+    const got = [count(o.kit.sentries - kit.sentries, 'sentry'), count(o.kit.grenades - kit.grenades, 'grenade')].filter(Boolean).join(' and ');
+    const up = n > rank && [`Rank ${n}`, G.outfitOf(n) !== G.outfitOf(rank) && G.OUTFIT_NAMES[G.outfitOf(n)]];
+    if (rank && tells && !replaying() && (up || got)) {
+      hud.say([...(up || []), got && `${got[0].toUpperCase()}${got.slice(1)} earned`].filter(Boolean).join(' · ') + '!', now, up ? 2.4 : undefined);
       tell(S.earn);
     }
-    else if (got && tells && !replaying()) { hud.say(`${o.kit.streak} in a row: ${got} earned!`, now); tell(S.earn); }
-    kit = o.kit; rank = o.rank?.n ?? rank;
+    kit = o.kit; rank = n;
     input.carry(kit.grenades, kit.sentries);
   }
   const me0 = (v: K.View) => v.players.find(p => p.id === myId);

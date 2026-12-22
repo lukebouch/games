@@ -36,20 +36,6 @@ test('the sniper is faster, flatter and slower to fire, and a gun is for life', 
   assert.deepEqual([m.gun, at[1] - at[0], m.ammo], [G.SNIPER, G.GUNS[G.SNIPER].fire, 3]);
 });
 
-test('three in a row earn a grenade, ten a sentry, and being splatted costs only the streak', () => {
-  const { m, go, put } = setup();
-  // Kept at the first rank, which brings no grenades of its own (ranks.test.ts).
-  const splat = (a: number, b: number) => { const p = put(a, 10, 0); p.marker = P.newMarker(); p.points = 0; put(b, 13, 0); go({ [a]: { b: K.FIRE, yaw: E } }); go({}, 12); };
-  for (let i = 0; i < 2; i++) splat(1, 2);
-  assert.deepEqual(m.viewFor(1).kit, { streak: 2, grenades: 0, sentries: 0 });
-  for (let i = 0; i < 7; i++) splat(1, 2);
-  assert.deepEqual(m.viewFor(1).kit, { streak: 9, grenades: 3, sentries: 0 });
-  for (let i = 0; i < 11; i++) splat(1, 2);
-  assert.deepEqual(m.viewFor(1).kit, { streak: 20, grenades: 6, sentries: 2 });
-  splat(2, 1);
-  assert.deepEqual(m.viewFor(1).kit, { streak: 0, grenades: 6, sentries: 2 });
-});
-
 test('a grenade splats everyone near it who is in the open, and not its thrower', () => {
   const { m, go, put } = setup({}, yard(k => k.box(0.4, 3, 6, '#fff', 14, 0, 0)), 3);
   const p = put(1, 4, 0); put(2, 12, 2); put(3, 15.5, 0); p.grenades = 1;

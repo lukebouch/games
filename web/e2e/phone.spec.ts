@@ -68,7 +68,7 @@ test('Paintball keeps the field and touch controls clear on a phone', async ({ v
     await g.page.screenshot({ path: info.outputPath(`play-${width}.png`) });
     await expect(g.page.locator('#bar')).toBeHidden();
     expect(await box(g, '.pb-box')).toMatchObject({ l: 0, r: width });
-    const controls = await g.page.locator('.pb-gear,.pb-touch:not(.move,.look),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-pick:not([hidden]),.stick,.pb-cross:visible').evaluateAll(nodes => nodes.map(e => {
+    const controls = await g.page.locator('.pb-gear,.pb-touch:not(.move,.look),.pb-top,.pb-status:not([hidden]),.pb-loadout,.pb-bar .rank,.pb-pick:not([hidden]),.stick,.pb-cross:visible').evaluateAll(nodes => nodes.map(e => {
       const { left, top, right, bottom } = e.getBoundingClientRect();
       return { name: e.className, left, top, right, bottom };
     }));

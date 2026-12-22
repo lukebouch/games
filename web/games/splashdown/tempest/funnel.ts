@@ -156,7 +156,10 @@ vec4 veil(vec3 eye, vec3 way, float far, float dither) {
         vec3 funnel = pale * folds * mix(1.02, .62, smoothstep(.45, 1.05, u));
         // What it throws up is of its own colour, but in the same light as the rest, and there is air between.
         vec3 falls = mix(shade.xyz * 1.2, cream.xyz * 1.15, clamp(.16 + .78 * side, 0., 1.));
-        vec3 skirt = mix(dust.xyz * falls * 1.4, pale, .2) * (.32 + 1.1 * s.w) * mix(.75, 1.15, clamp(h / 20., 0., 1.));
+        // Grey light leaves earth its colour: only light with a colour of its own, as at dusk, changes that.
+        float grey = dot(falls, vec3(.3, .55, .15));
+        falls = mix(vec3(grey * 1.05, grey, grey * .94), falls, .3 + .7 * smoothstep(0., .2, cream.x - cream.z));
+        vec3 skirt = mix(dust.xyz * falls * 1.5, pale, .1) * (.32 + 1.1 * s.w) * mix(.75, 1.15, clamp(h / 20., 0., 1.));
         // The cloud is dark underneath and light on top.
         float up = clamp((p.y - hangs(length(p.xz - foot.xz - lean.xy))) / 48., 0., 1.);
         vec3 over = mix(shade.xyz * .56, cream.xyz, up * up * .85 + .12) * (.55 + .8 * s.w);

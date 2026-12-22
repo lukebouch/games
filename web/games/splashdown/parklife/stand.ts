@@ -11,6 +11,8 @@ export type Stand = { kind: Kind; x: number; y: number; z: number; yaw: number; 
 export const SHARE: Record<Kind, number> = { rod: 0.7, viewer: 0.72, fire: 0.75, spring: 0.7, stall: 0.6, kite: 0.6 };
 /** How near they have to be to use one, in metres, and how far they can shift about at it before they have left it. */
 export const REACH: Record<Kind, number> = { rod: 1.7, viewer: 1.5, fire: 2.4, spring: 2, stall: 2, kite: 1.7 }, STRAY = 0.9;
+/** How much room each takes up, in metres round where they stand to use it. */
+export const ROOM: Record<Kind, number> = { rod: 1.4, viewer: 1.5, fire: 2.4, spring: 2.5, stall: 2, kite: 1.6 };
 /** Only one at a time can use these. */
 export const ALONE: readonly Kind[] = ['rod', 'viewer', 'kite'];
 

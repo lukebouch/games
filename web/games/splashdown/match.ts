@@ -95,7 +95,9 @@ export class Splashdown extends PaintballMatch {
     const host = this.host();
     const sky = skies(host, ctx.settings.sky, ctx.settings.minutes * 60, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), parklife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky];
+    // The toys find their places first, and what there is to do in the park keeps clear of them.
+    const play = toys(host);
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

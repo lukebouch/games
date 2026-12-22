@@ -17,11 +17,13 @@ import type { Water } from './ground.ts';
 import * as S from './stand.ts';
 import type { Kind } from './stand.ts';
 
+/** The day in skies/days.ts DAYS on which everything can be seen from afar. */
+const NOON = 3;
 const seeded = (seed: number) => { let r = seed * 7919 + 1; return () => { r = (r + 0x6d2b79f5) | 0; let n = r; n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
 /** A match under way with everyone on the ground, `people` of them, and nobody near one another. */
 function setup(people = 1, settings: Partial<R.Settings> = {}, seed = 3) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>(), looks = new Map<number, [number, number]>();
+  const m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky: NOON, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>(), looks = new Map<number, [number, number]>();
   const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => { for (let i = 0; i < Math.max(1, Math.round(seconds / TICK)); i++) { for (const p of all) { const n = (seq.get(p.id) ?? 0) + 1, [yaw, pitch] = looks.get(p.id) ?? [0, 0]; seq.set(p.id, n); m.input(p.id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, yaw, pitch, b: K.holding(m.find(p.id)!.weapon.gun), ...(p.id === id ? k : {}) }))] } as never); } m.tick(); } };
   go(G.COUNTDOWN + 0.2);
   const put = (id: number, x: number, y: number, z: number) => { const b = m.find(id)!.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); };
@@ -40,6 +42,10 @@ test('the island still has room for nearly everything there is to do on it', () 
   const all = S.standsOf(island());
   assert.ok(all.filter(s => s).length >= all.length * 0.9, `${all.filter(s => !s).length} of ${all.length} have been built over`);
   for (const kind of ['rod', 'viewer', 'fire', 'spring', 'stall', 'kite'] as const) assert.ok(all.filter(s => s?.kind === kind).length >= 5, kind);
+});
+test('nothing is set out where something else has been put for the match', () => {
+  const { host, stands } = alone(4), all = stands.flatMap(s => s ?? []), toy = { x: all[40].x + 1, z: all[40].z, room: 1 };
+  for (let i = 0; i < 12; i++) for (const n of parklife(host as unknown as Host, [toy]).view().park!) assert.ok(Math.hypot(stands[n]!.x - toy.x, stands[n]!.z - toy.z) > 2, `${stands[n]!.kind} ${n}`);
 });
 test('something different bites in each water, and every catch can be had somewhere', () => {
   const waters: Water[] = ['sea', 'deep', 'marsh', 'lake', 'river', 'pond', 'hot'], had = new Set<number>();
@@ -83,10 +89,10 @@ test('whoever is in the middle of a viewfinder shows to its side alone, for a wh
     if (y === undefined) continue;
     it.put(foe.id, x, y, z);
     it.looks.set(1, [yaw, Math.atan2(y + 1.1 - s.y - G.EYE, d)]);
-    it.press(); it.go(1); found = !!it.m.viewFor(1).spied?.includes(foe.id); if (it.doing()) it.press();
+    it.press(); it.go(1); found = !!it.m.viewFor(1).spotted?.includes(foe.id); if (it.doing()) it.press();
   }
-  assert.ok(found); assert.deepEqual(it.m.viewFor(mate.id).spied, [foe.id]); assert.equal(it.m.viewFor(foe.id).spied, undefined);
-  it.go(S.MARKED + 1); assert.equal(it.m.viewFor(1).spied, undefined);
+  assert.ok(found); assert.deepEqual(it.m.viewFor(mate.id).spotted, [foe.id]); assert.equal(it.m.viewFor(foe.id).spotted, undefined);
+  it.go(S.MARKED + 1); assert.equal(it.m.viewFor(1).spotted, undefined);
 });
 test('a fire is lit, a marshmallow toasted, and their aim is steadier for a while', () => {
   const it = setup(), { n } = it.at('fire'); it.press(); assert.equal(it.doing()?.what, S.LIGHT); assert.deepEqual(it.m.view().lit, []);
@@ -113,7 +119,7 @@ test('lemonade makes them quicker for a while, and a jug runs out', () => {
 });
 test('a kite shows whoever is about out in the open near by', () => {
   const it = setup(2), { s } = it.at('kite'); it.put(2, s.x + 3, s.y, s.z + 3); it.press(); assert.equal(it.doing()?.what, S.FLY);
-  it.go(S.KITE.rise + 1); assert.deepEqual(it.m.viewFor(1).spied, [2]);
+  it.go(S.KITE.rise + 1); assert.deepEqual(it.m.viewFor(1).spotted, [2]);
 });
 /** The part by itself with one robot and one of the other side, as robots in a whole match go by how fast the machine finds them a way. */
 function alone(seed: number) {

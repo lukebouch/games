@@ -86,7 +86,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     if (is.zip > had.zip + 1) say('Lemonade! You run quicker for a while', true);
     if (!is.clean && had.clean > 1 && me()) { say('The paint slid right off you', true); tell(N.fresh); }
     had = is;
-    const seen = new Set(o.spied ?? []), more = [...seen].filter(id => !spied.has(id)).length;
+    const seen = new Set(o.spotted ?? []), more = [...seen].filter(id => !spied.has(id)).length;
     if (more && me()) { tell(N.spotted, 0, 0.8); if (!spied.size) say(`Spotted ${more === 1 ? 'someone' : more}: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows where`, false); }
     spied = seen;
     // The nearest gold to where the bottle came up, or whatever else is worth going for.

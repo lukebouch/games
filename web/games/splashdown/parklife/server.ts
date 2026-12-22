@@ -26,7 +26,7 @@ export type Told = {
 };
 export type ToldOne = {
   /** Who their side has spotted from afar, by id. Left out while there is nobody. */
-  spied?: number[];
+  spotted?: number[];
   /** Seconds left of steady hands, of paint sliding off, and of lemonade. Each is left out when there is none. */
   steady?: number; clean?: number; zip?: number;
   /** Which rods brought them up a bottle with a map in it. */
@@ -40,7 +40,8 @@ const FANCY = [35, 130] as const, STROLL = 65, WARY = 42, TRY = 40;
 /** Ticks between looks through a viewfinder or down from a kite. */
 const LOOKS = 8;
 
-export const parklife = (h: Host): Part => {
+/** `there` is whatever else has been put about the island for this match, and how much room it takes. */
+export const parklife = (h: Host, there: readonly { x: number; z: number; room: number }[] = []): Part => {
   const stands = S.standsOf(h.world), using = new Map<number, Use>(), lit = new Map<number, number>(), jugs = new Map<number, number>();
   const steady = new Map<number, number>(), clean = new Map<number, number>(), zip = new Map<number, number>(), charts = new Map<number, number[]>();
   /** Whoever each side has spotted, and until when. A side is a team, or whoever is on their own. */
@@ -48,7 +49,7 @@ export const parklife = (h: Host): Part => {
   /** Where each robot is off to, or when it next fancies something. */
   const plans = new Map<number, { n: number; till: number }>();
   const kinds = [...new Set(stands.flatMap(s => s?.kind ?? []))], out = new Set<number>();
-  for (const kind of kinds) { const all = stands.flatMap((s, i) => (s?.kind === kind ? [i] : [])); for (const i of shuffle(all, h.rnd).slice(0, Math.ceil(all.length * S.SHARE[kind]))) out.add(i); }
+  for (const kind of kinds) { const all = stands.flatMap((s, i) => (s?.kind === kind && there.every(o => Math.hypot(o.x - s.x, o.z - s.z) > o.room + S.ROOM[kind]) ? [i] : [])); for (const i of shuffle(all, h.rnd).slice(0, Math.ceil(all.length * S.SHARE[kind]))) out.add(i); }
   const park = [...out].sort((a, b) => a - b), ticks = (seconds: number) => Math.round(seconds / TICK), later = (from: number, to: number) => ticks(from + h.rnd() * (to - from));
   const side = (p: Player) => (h.teams ? p.team : 1000 + p.id), foe = (p: Player, o: Player) => o !== p && o.alive && !(h.teams && o.team === p.team);
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.seat && !b.rail && !b.ride && !b.glide && !b.line; };
@@ -210,7 +211,7 @@ export const parklife = (h: Host): Part => {
       const p = h.find(id), left = (all: Map<number, number>) => { const till = all.get(id); return till === undefined ? undefined : Math.ceil((till - h.ticks) * TICK); };
       if (!p) return {};
       const o: ToldOne = {}, seen = spied.get(side(p)), a = left(steady), b = left(clean), c = left(zip), d = charts.get(id);
-      if (seen?.size) o.spied = [...seen.keys()];
+      if (seen?.size) o.spotted = [...seen.keys()];
       if (a !== undefined) o.steady = a; if (b !== undefined) o.clean = b; if (c !== undefined) o.zip = c;
       if (d) o.charts = d;
       return o;

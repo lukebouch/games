@@ -10,6 +10,8 @@ import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
+import type { Herd } from './steeds/ground.ts';
+import type { Steed } from './steeds/move.ts';
 import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
@@ -28,6 +30,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** E was down last tick, so that holding it is one press. */ gripped?: true;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
+  /** The animal they ride, as it moves, and those about them. */ mount?: Steed; herd?: Herd;
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];

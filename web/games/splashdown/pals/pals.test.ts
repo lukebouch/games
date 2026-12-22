@@ -115,7 +115,6 @@ test('a few kinds are dealt to a match, well apart, differently each time, on gr
 test('the look hardly anybody sees is the last coat of each kind', () => { for (const [i, k] of KINDS.entries()) for (let c = 0; c < k.coats; c++) assert.equal(isOdd(lookOf(i, c, 0, 0)), c === k.coats - 1); });
 
 // ---- In a match
-type Pals = ReturnType<typeof pals>;
 /** A match on the green, with `people` in it, and one of each of `kinds` put down there, waiting. */
 function setup(kinds: readonly number[], people = 1, world: World = flat, dealt = false) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));

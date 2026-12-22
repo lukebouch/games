@@ -6,6 +6,7 @@ import { spatialAudio } from '../../../kit/three/sound.ts';
 import { effect } from '../../../shared/client/audio.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { buildLevel, type Level } from '../../paintball/level.ts';
+import { streakMaterial } from '../../paintball/motion-blur.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
 import type { Player } from '../../paintball/match.ts';
 import type { Sound } from '../../paintball/sounds.ts';
@@ -20,11 +21,13 @@ import { toys } from './toys.ts';
 
 /** Metres across the rows, and the colours of the two people about. */
 const WIDE = 56, COLOURS = ['#f4ecd6', '#f0503c', '#2f7de0'];
-const roomOf = (k: Kind) => Math.max(4.6, (k.size ?? 1.5) * 2 + 1.8);
+/** Those that are nothing by themselves. */
+const MANY: Record<string, number> = { totem: 5, 'phone box': 2, 'buried treasure': 3 };
+const roomOf = (k: Kind) => Math.max(k.where[0].on ? 13 : 4.6, (k.size ?? 1.5) * 2 + 1.8);
 // Each in a place of its own, a row at a time, on whatever piece of the island it belongs to.
 const spots: { k: Kind; x: number; z: number }[] = [], pieces: Level['pieces'] = [];
 let along = 0, back = 0, deep = 0;
-for (const k of KINDS) { const w = roomOf(k); if (along + w > WIDE) { along = 0; back += deep; deep = 0; } spots.push({ k, x: Math.round(along + w / 2 - WIDE / 2), z: -Math.round(back) }); along += w; deep = Math.max(deep, Math.min(w, 7)); }
+for (const k of KINDS.flatMap(k => Array<Kind>(MANY[k.name] ?? 1).fill(k))) { const w = roomOf(k); if (along + w > WIDE) { along = 0; back += deep; deep = 0; } spots.push({ k, x: Math.round(along + w / 2 - WIDE / 2), z: -Math.round(back) }); along += w; deep = Math.max(deep, Math.min(w, k.where[0].on ? 13 : 7)); }
 for (const q of spots) { q.z += Math.round(back / 2); const on = q.k.where[0].on; if (on) pieces.push({ piece: on, x: q.x, z: q.z }); }
 // Every map has a hill, and this one's is out of the way.
 pieces.push({ piece: 'hill-zone', x: 0, z: Math.round(back / 2) + 14 });
@@ -37,15 +40,16 @@ paint.onBeforeCompile = m => {
   m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 light; varying float vShine;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = light.x;');
   m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShine;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vShine * 1.7;');
 };
-const ground = new Boxes(world.boxes.length + 200, new MeshLambertMaterial()), things = new Boxes(9000, paint), shades = new Boxes(40, new MeshLambertMaterial({ transparent: true, opacity: 0.2 })), cam = new PerspectiveCamera(42, W / H, 0.1, 900);
+const ground = new Boxes(world.boxes.length + 200, new MeshLambertMaterial()), things = new Boxes(9000, paint), shades = new Boxes(40, new MeshLambertMaterial({ transparent: true, opacity: 0.2 })), streaks = new Boxes(220, streakMaterial()), cam = new PerspectiveCamera(42, W / H, 0.1, 900);
 gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; document.body.append(gl.domElement);
 scene.background = new Color('#8fd6f4'); ground.mesh.castShadow = ground.mesh.receiveShadow = things.mesh.castShadow = things.mesh.receiveShadow = true;
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.position.set(30, 52, 40);
 { const c = sun.shadow.camera; c.left = c.bottom = -48; c.right = c.top = 48; c.far = 200; c.updateProjectionMatrix(); }
-scene.add(ground.mesh, things.mesh, shades.mesh, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
+scene.add(ground.mesh, things.mesh, shades.mesh, streaks.mesh, sun, sun.target, new HemisphereLight('#cfeaff', '#8fae6a', 1.5), new AmbientLight('#fff', 0.35));
 ground.begin();
 ground.rig.reset().box(world.w, 1, world.d, '#86c553', 0, -0.5, 0);
 for (const b of world.boxes) if (!b.hide) ground.rig.reset().move((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2).rz(b.rz ?? 0).ry(b.ry ?? 0).rx(b.rx ?? 0).box(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, b.c);
+for (const q of spots) if (q.k.where[0].by === 'cliff') ground.rig.reset().move(q.x, 0, q.z - 2.9).up(6, 5, 3, '#c8663c').up(6.2, 0.4, 3.2, '#8fcb57', 0, 5, 0);
 for (const q of spots) if (q.k.where[0].by === 'sea') ground.rig.reset().move(q.x, 0, q.z).box(4.2, 0.03, 4.2, '#3aa3dc');
 ground.end();
 
@@ -62,7 +66,7 @@ const host = {
   lay(kind: Find, at: readonly [number, number, number]) { laid.push({ id: laid.length + 1, kind, at }); return laid.length; },
 } as unknown as Host;
 const part = toys(host, KINDS, only), ear = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, ears = spatialAudio(ear), clock = () => performance.now() / 1000;
-const field = { things, shades, cam, light: (_: number, __: number, ___: number, o: Float32Array) => { o.set([0, 0, 0, 1]); }, inView: () => true };
+const field = { things, shades, streaks, cam, light: (_: number, __: number, ___: number, o: Float32Array) => { o.set([0, 0, 0, 1]); }, inView: () => true };
 const motes: { x: number; y: number; z: number; vx: number; vy: number; vz: number; c: string; t: number }[] = [];
 const throwUp = (x: number, y: number, z: number, c: string, n: number, wide: number) => { for (let i = 0; i < n; i++) motes.push({ x, y, z, vx: (rnd() - 0.5) * 4 * wide, vy: 1.5 + rnd() * 3, vz: (rnd() - 0.5) * 4 * wide, c, t: 0 }); };
 const stage = {
@@ -84,13 +88,13 @@ function tick() {
   show.frame!(TICK, ticks, 0);
 }
 function draw() {
-  things.begin(); shades.begin();
+  things.begin(); shades.begin(); streaks.begin();
   show.draw!(ticks * TICK, [0, 0, 0, 1], id => people.find(p => p.id === id)?.body);
   things.light = [0, 0, 0, 1];
   for (const p of people) fighter(things.rig.reset().move(p.body.x, p.body.y, p.body.z).ry(p.yaw), { ...POSE, c: COLOURS[p.id], team: -1, outfit: p.id });
   for (const l of laid) find(things.rig.reset().move(...l.at), l.kind, ticks * TICK);
   for (const m of motes) { const k = 0.09 * (1 - m.t / 1.6); if (k > 0) things.rig.reset().box(k, k, k, m.c, m.x, m.y, m.z); }
-  things.end(); shades.end();
+  things.end(); shades.end(); streaks.end();
 }
 /** Splats whatever a line meets first, a few metres at a time, as a ball does. */
 function shoot(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) {
@@ -158,5 +162,18 @@ function counts() {
   for (const t of only) { const keep = KINDS.filter(k => k !== t.k), was = keep.map(k => k.seen); keep.forEach(k => { k.seen = 0; }); things.begin(); show.draw!(0, [0, 0, 0, 1], () => undefined); n[t.k.name] = things.count; keep.forEach((k, i) => { k.seen = was[i]; }); }
   return n;
 }
-declare global { interface Window { toys?: { names: string[]; sheet: typeof sheet; whole: typeof whole; counts: typeof counts } } }
-window.toys = { names: only.map(t => t.k.name), sheet, whole, counts };
+/** Splats one of a kind on one of its holds, or sets something off beside it. */
+function act(name: string, which = 0, on = 0, bang = false) {
+  const t = part.toys.filter(t => t.k.name === name)[which], h = typeof t.k.holds === 'function' ? t.k.holds(t, ticks * TICK) : t.k.holds, p = h[on];
+  if (bang) part.boom!(people[0], [t.x, t.y + 0.3, t.z + 0.6], 5);
+  else if (p) shoot({ x: t.x + p[0], y: t.y + p[1], z: t.z + p[2] + p[5] / 2 + 0.6 }, { x: 0, y: 0, z: -1 });
+  return { n: t.n, on: t.on, is: t.is, mind: t.mind };
+}
+const pass = (seconds: number) => { still = true; for (let i = 0; i < seconds / TICK; i++) tick(); };
+/** One of a kind by itself, from `far` metres off, turned `yaw` and looking down by `pitch`, with its middle `up` metres over its feet. */
+function look(name: string, which = 0, far = 8, up = 1.2, yaw = 0.45, pitch = 0.25) {
+  const t = part.toys.filter(t => t.k.name === name)[which]; still = true; names.style.display = 'none'; cam.aspect = W / H; cam.fov = 40; cam.updateProjectionMatrix();
+  cam.position.set(t.x + Math.sin(yaw) * Math.cos(pitch) * far, t.y + up + Math.sin(pitch) * far, t.z + Math.cos(yaw) * Math.cos(pitch) * far); cam.lookAt(t.x, t.y + up, t.z); cam.updateMatrixWorld(); draw(); gl.setScissorTest(false); gl.setViewport(0, 0, W, H); gl.render(scene, cam);
+}
+declare global { interface Window { toys?: { act: typeof act; pass: typeof pass; look: typeof look; names: string[]; sheet: typeof sheet; whole: typeof whole; counts: typeof counts } } }
+window.toys = { names: [...new Set(only.map(t => t.k.name))], sheet, whole, counts, act, pass, look };

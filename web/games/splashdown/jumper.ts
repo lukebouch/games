@@ -14,6 +14,7 @@ import type { Swim } from './sea/swim.ts';
 import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
 import type { Tumble } from './wave/swept.ts';
+import type { Ate } from './forage/step.ts';
 import type { Worn } from './gear.ts';
 
 /** `air` is how they are coming down, from jumping until they land, and `laid` where their canopy came down with them: feet, then the way they faced. What they wear is a flag each (gear.ts WORN). */
@@ -33,6 +34,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
   /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What they have eaten that is still doing something to them. */ ate?: Ate;
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.

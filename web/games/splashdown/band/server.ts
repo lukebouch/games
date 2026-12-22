@@ -9,7 +9,7 @@ import { sees, type Post } from '../../paintball/world.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { strew } from '../toys/toy.ts';
 import { ABOUT, KINDS, WAYS, highOf } from './kinds.ts';
-import { MAKES, POSES, bands, type One } from './company.ts';
+import { POSES, type One } from './company.ts';
 import { plays, sat } from './perch.ts';
 import { deal, make, sits, type Left, type Sit } from './places.ts';
 import { lumps } from './solid.ts';

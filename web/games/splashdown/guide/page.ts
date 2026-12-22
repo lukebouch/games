@@ -16,6 +16,7 @@ export type Page = {
   /** One dry, true-sounding line. */ line: string;
   /** What is said of it before anybody has seen it. */ hint: string;
   /** Where it may be, for the page of what is about here: middles and how far out, in metres. */ homes?: readonly (readonly [x: number, z: number, r: number])[];
+  /** Rooted under water, though it isn't in the chapter of what lives there: it is only seen from in the water. */ under?: true;
   /** What it stands on in its picture (grounds.ts), and how far it is turned from side on, in radians: over 0 it comes toward whoever looks. */ on: Ground; turn?: number;
   /** How much of the picture it fills, 1 being as much as most, and how far it is tipped over to show its back, in radians. */ fill?: number; tip?: number;
   /** Draws it as it is in its picture, standing at the rig with its nose toward -z, in metres. `more` is one of `more` below, to draw it as that. */ draw(r: Rig, more?: string): void;

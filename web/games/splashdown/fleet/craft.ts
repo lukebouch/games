@@ -52,7 +52,7 @@ export const SPEC: Record<Craft, Spec> = {
     body: [[-0.92, -0.3, -1.4, 0.92, 0.42, 1.6], [-0.2, 0.4, -1.65, 0.2, 2.2, -1.1], [-0.8, 0.4, 0.75, 0.8, 0.95, 1.05]],
   },
   sub: {
-    name: 'submarine', seats: [[-0.36, -0.98, -0.45], [0.36, -0.98, -0.45]],
+    name: 'submarine', seats: [[-0.36, -0.7, -0.4], [0.36, -0.7, -0.4]],
     wide: 1.1, long: 2.35, low: -1, high: 1.3, posts: [1.35, 0, -1.35], post: 0.92, top: 8, back: 3.5, go: 4.5, boost: 1, mass: 3,
     // The bubble is thick enough to stop paint too, as nobody shoots through the water into it.
     body: [[-1, -1, -1.7, 1, 0.35, 2], [-0.95, 0.35, -1.45, 0.95, 1.25, 0.55]],

@@ -13,7 +13,7 @@ import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { SPEC, isBoat, most } from './craft.ts';
 import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
-import { EACH } from './fleet.ts';
+import { EACH } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
 
 type Spot = [is: Craft, x: number, z: number, yaw?: number];

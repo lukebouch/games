@@ -141,18 +141,18 @@ export function wheel(w: World, q: Drive, k: K.Control, tide: Tide | undefined, 
   }
   const fast = Math.hypot(q.vx, q.vz), limit = s.top * s.boost * 1.12 + (sea ? Math.hypot(sea.vx, sea.vz) : 0);
   if (fast > limit) { q.vx *= limit / fast; q.vz *= limit / fast; }
-  // Out of the water it can haul itself up a bank it couldn't climb on land.
-  const climb = (wet > 0.3 && sea ? Math.max(CLIMB, sea.y + 1.15 - q.y) : CLIMB) + jammed(q, k, manned), rise = Math.sin(q.pitch), tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise, climb), fits = tilted(rise);
+  // Out of the water it can haul itself up a bank it couldn't climb on land, but not up through a roof.
+  const more = jammed(q, k, manned), built = CLIMB + more, climb = (wet > 0.3 && sea ? Math.max(CLIMB, sea.y + 1.15 - q.y) : CLIMB) + more, rise = Math.sin(q.pitch), tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise, climb, built), fits = tilted(rise);
   round(q, q.turn * TICK, fits, near);
   along(q, fits, near);
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);
-  const lean = Math.sin(q.roll), at = (x: number, f: number) => under(w, q.x + fx * f - fz * x, q.z + fz * f + fx * x, q.y + rise * f - lean * x, climb);
+  const lean = Math.sin(q.roll), at = (x: number, f: number) => under(w, q.x + fx * f - fz * x, q.z + fz * f + fx * x, q.y + rise * f - lean * x, climb, built);
   const a = at(-t, front), b = at(t, front), c = at(-t, back), d = at(t, back), was = q.y - q.up;
   let on = (a + b + c + d) / 4;
   const here = waterAt(w, q.x, q.z, tide, true), floats = !!here && here.y - 0.62 > on;
   if (floats) on = here.y - 0.62;
   // Nor does its belly go through what is between its wheels.
-  for (const p of s.posts) on = Math.max(on, under(w, q.x + fx * p, q.z + fz * p, q.y + rise * p, climb) - rise * p - 0.12);
+  for (const p of s.posts) on = Math.max(on, under(w, q.x + fx * p, q.z + fz * p, q.y + rise * p, climb, built) - rise * p - 0.12);
   ride(q, on, clamp((on - was) / TICK, -fast - 1, fast * 0.75 + 1), floats ? 5 : 11, 0.62, floats ? 0.5 : 0.2);
   if (q.up > 0.3) q.on |= ALOFT;
   const g = clamp(q.up / 0.3, 0, 1), e = g < 1 ? ease(13 - 11 * g) : ease(1.6);

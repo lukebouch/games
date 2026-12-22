@@ -93,7 +93,8 @@ for (const which of ['strike', 'crack'] as const) test(`a browser that runs the 
     const k = K.tidy({ ...K.IDLE, b: K.holding(me.weapon.gun) | (i % 70 < 3 ? K.JUMP : 0), side: Math.sin(i / 50), fwd: Math.cos(i / 80), yaw: i / 300 });
     step(land, copy, gun, k, false); go(TICK, k);
     if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length) Object.assign(gun, structuredClone(me.weapon));
-    for (const n of ['pace', 'pack', 'near'] as const) if (body[n] === undefined) delete copy[n]; else copy[n] = body[n] as never;
+    // What only the match can tell them, such as that the train has come near.
+    for (const n of ['pace', 'pack', 'near', 'train'] as const) if (body[n] === undefined) delete copy[n]; else copy[n] = body[n] as never;
     had ||= whirling(copy) || sliding(copy);
     assert.deepEqual(copy, body, `tick ${i}`);
   }

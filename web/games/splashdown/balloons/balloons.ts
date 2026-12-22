@@ -68,7 +68,7 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
   const many = rnd(), n = many < MANY[0] ? 1 : many < MANY[0] + MANY[1] ? 2 : 3, looks = new Set<number>();
   const design = () => { let d; do d = Math.floor(rnd() * DESIGNS.length); while (looks.has(d)); looks.add(d); return d; }, guest = () => 1 + Math.floor(rnd() * (GUESTS.length - 1));
   const add = (at: Balloon, who: number, course: One['course']): One => { const o: One = { at, design: design(), guest: who, in: [], torn: [], flat: 0, spent: 0, waits: 0, reeled: 0, trail: [], now: { x: 0, y: 0, z: 0, yaw: 0, ax: 0, az: 0 }, course, till: 0 }; o.now = stands(at); all.push(o); return o; };
-  const drifts = rnd() < ADRIFT, spots = berths(w, drifts && !(meet && n < 2) ? n - 1 : n, rnd, clear, meet);
+  const drifts = rnd() < ADRIFT, spots = berths(w, drifts ? Math.max(1, n - 1) : n, rnd, clear, meet);
   for (const { x, y, z } of spots) { const a = rnd() * Math.PI * 2; add({ ...resting(all.length, x, y, z, winds), c: Math.cos(a), s: Math.sin(a) }, rnd() < LURKS ? guest() : 0, null); }
   if (drifts || !all.length) {
     // Up already, a good way upwind of somewhere, so that it comes over the island.

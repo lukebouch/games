@@ -11,7 +11,7 @@ import { animal } from '../wildlife/models.ts';
 import { BALL, BOLT, CALM, CHARGE, FLY, HIDE, LEAP, PERCH, SLEEP, SWARM, WARN } from '../wildlife/way.ts';
 import { IDS, pageOf } from './book.ts';
 import { bare, deal, dull, shine, wear, type Coat } from './coats.ts';
-import { glimpse } from './glimpse.ts';
+import { facing, glimpse } from './glimpse.ts';
 
 type Told = readonly [id: string, when: (p: Pose) => boolean];
 const young = (p: Pose) => p.look === YOUNG, grown = (p: Pose) => p.look !== YOUNG, flies = (p: Pose) => p.act === FLY && p.spread > 0.5, runs = (p: Pose) => (p.act === BOLT || p.act === CHARGE) && p.go > 0.6 && p.look !== YOUNG;
@@ -57,7 +57,7 @@ export const shops = (n: number, tick: number) => (tick * TICK + n * 47) % OUT <
 
 /** Draws one of the animals where the rig is, as wildlife/show.ts has it, and lets the guide know what there is to see of it. `x`, `y` and `z` are its feet. */
 export function wildly(boxes: { rig: Rig; light: Light }, name: Name, p: Pose, x: number, y: number, z: number, tick: number) {
-  const r = boxes.rig, coat = p.look === YOUNG ? undefined : coats.get(p.n), eyes = dark && p.far < 2 ? EYES[name] : undefined;
+  const r = boxes.rig, coat = p.look === YOUNG ? undefined : coats.get(p.n), eyes = dark && p.far < 2 ? EYES[name] : undefined, at = !!eyes && facing(x, z, -r.m[6], -r.m[8]) > 0.5;
   if (coat) wear(r, coat); else if (eyes) shine(r, boxes);
   animal(r, name, p);
   if (coat) bare(r); else if (eyes) dull(r);
@@ -67,8 +67,8 @@ export function wildly(boxes: { rig: Rig; light: Light }, name: Name, p: Pose, x
   const all = SHOWS[name];
   if (all) for (let i = 0; i < all.length; i++) if (all[i][1](p)) glimpse(all[i][0], x, mid, z, size);
   if (coat) glimpse(coat, x, mid, z, size);
-  // Only when it looks this way, or near enough: it is asleep or grazing otherwise.
-  if (eyes && !coat && p.lie < 0.5 && p.down < 0.5) glimpse(eyes, x, mid, z, size);
+  // Only when it looks this way, with its head up.
+  if (eyes && at && !coat && p.lie < 0.5 && p.down < 0.5) glimpse(eyes, x, mid, z, size);
 }
 
 // ---- Everybody else, each with a line where they are drawn

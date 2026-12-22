@@ -13,6 +13,8 @@ const eye = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, zoom: 1 }, all = new Map<s
 let frame = 0, awake = false, done: ReadonlySet<string> = new Set();
 /** From where, and which way, whoever is playing looks this frame. `zoom` is how many times nearer things are brought. */
 export function look(x: number, y: number, z: number, dx: number, dy: number, dz: number, zoom: number) { eye.x = x; eye.y = y; eye.z = z; eye.dx = dx; eye.dy = dy; eye.dz = dz; eye.zoom = zoom; frame++; awake = true; }
+/** How squarely something at a place that faces along `dx`, `dz` faces whoever is playing: 1 is right at them, and -1 the other way. */
+export function facing(x: number, z: number, dx: number, dz: number) { const ax = eye.x - x, az = eye.z - z; return (ax * dx + az * dz) / (Math.hypot(ax, az) * Math.hypot(dx, dz) || 1); }
 /** Nobody is looking: they are out, or it is somebody else's view. */
 export function shut() { awake = false; frame++; }
 /** What is in the guide already, and needn't be looked into again. */

@@ -18,7 +18,9 @@ import { dress } from './wild.ts';
 import './guide.css';
 
 /** Seconds between looks into whether anything is in the way, that something must be looked at for, that a slip stays up, that one waits after any paint flies nearby, and a slip must have been up for not to come again after a fight breaks it off. */
-const LOOK = 0.15, LONG = 0.75, UP = 4.2, CALM = 5, READ = 1.4;
+const LOOK = 0.15, LONG = 0.75, UP = 4, CALM = 5, READ = 1.4;
+/** Seconds it stays up while more are waiting. */
+const BRISK = 2.2;
 /** Paint that flies or lands nearer than this is a fight, in metres. The explorer's log has the same. */
 const NEAR = 24;
 /** How far into the fog something can still be told from a shadow. */
@@ -66,10 +68,12 @@ export const showGuide: Show = s => {
   let step = 0, looking: World | null = null;
   const watch = (q: Sight) => { if (since <= 0 && looking) q.clear = clear(looking, q); q.looked = q.clear ? q.looked + step : 0; if (q.looked > LONG) see(q); };
   function tell(id: string) {
+    // An animal, and a thing about it, seen for the first time together are one piece of news: the thing.
+    const fresh = pageOf(id)!.id === id, also = fresh ? queue.findIndex(q => q.startsWith(`${id}/`)) : -1; if (also >= 0) [id] = queue.splice(also, 1);
     const page = pageOf(id)!, more = page.more?.find(m => `${page.id}/${m.id}` === id);
     up = id; from = time;
     hang(art, page, true, more?.id);
-    what.textContent = more ? `${page.name}, noted` : 'Seen, and noted'; name.textContent = more?.name ?? page.name; tally.textContent = more ? '' : `${count(open())} of ${ALL.length}`;
+    what.textContent = more ? `${page.name}, noted` : 'Seen, and noted'; name.textContent = more?.name ?? page.name; tally.textContent = fresh ? `${count(open())} of ${ALL.length}` : '';
     slip.classList.toggle('rare', !!more?.rare); slip.classList.add('on'); s.tell(noted(!!more?.rare), 0.2, 0.7);
   }
   function hide() { up = null; slip.classList.remove('on'); }
@@ -111,9 +115,11 @@ export const showGuide: Show = s => {
         if (of !== w) { of = w; perched = w.boxes.filter(b => b.emit === 'gulls' || b.emit === 'macaws').map(b => ({ id: b.emit === 'gulls' ? 'gull' : 'macaw', x: (b.x0 + b.x1) / 2, y: b.y1 + 0.3, z: (b.z0 + b.z1) / 2 })); }
         for (const b of perched) glimpse(b.id, b.x, b.y, b.z, 1);
       }
-      const calm = !over && !outside && time - loud > CALM && map?.hidden !== false && !s.hud.querySelector('.sd-stamp.on');
-      if (up && (!calm && time - from > 0.4 || time - from > UP)) { if (!calm && time - from < READ) queue.unshift(up); hide(); from = time; }
-      else if (!up && calm && queue.length && time - from > 0.5) tell(queue.shift()!);
+      if (up || queue.length) {
+        const calm = !over && !outside && time - loud > CALM && map?.hidden !== false && !s.hud.querySelector('.sd-stamp.on');
+        if (up && (!calm && time - from > 0.4 || time - from > (queue.length ? BRISK : UP))) { if (!calm && time - from < READ) queue.unshift(up); hide(); from = time; }
+        else if (!up && calm && time - from > 0.5) tell(queue.shift()!);
+      }
       if (map && !map.hidden && (again -= dt) <= 0) { again = AGAIN; round(); } else if (map?.hidden !== false) again = 0;
       if (busy() && !reading()) work(1.5);
     },

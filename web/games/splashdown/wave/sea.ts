@@ -170,7 +170,7 @@ function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean) {
   m.side = DoubleSide;
   m.customProgramCacheKey = () => `${key}-wave${open ? '-open' : ''}`;
   // What Ultra needs is fetched when it is first drawn with that (`Sea.ultra`).
-  if (!fast) m.userData.ultra = { ...m.userData.ultra, kind: 'hide', open };
+  if (!fast) m.userData.ultra = { ...m.userData.ultra, kind: 'hide', open, y: u.sea.value, ...(open ? { reflection: undefined } : {}) };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);
     Object.assign(s.uniforms, u, { time: stuff.time });
@@ -181,7 +181,7 @@ function skin(stuff: Stuff, u: Uniforms, fast: boolean, open: boolean) {
     s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D lace;\nuniform vec4 grid;\nvarying vec4 vFoam, vRun;\nvoid main() {${open ? `
 vec2 inside = abs(vWater.xz - grid.xy - .5 * grid.zw) - .5 * grid.zw + 6.;
 if (max(inside.x, inside.y) < 0.) discard;` : ''}`)
-      .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;' : ''}float solid = 0.;${COVER}\n#include <normal_fragment_maps>`)
+      .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;\nvec3 up = normalize(cross(dFdx(vWater.xyz), dFdy(vWater.xyz)));\nif (up.y < 0.) up = -up;' : ''}\nfloat solid = 0.;${COVER}\n#include <normal_fragment_maps>`)
       .replace('float solid = mix(', 'float hidden = solid;\nsolid = mix(').replace('diffuseColor.a = solid;', 'diffuseColor.a = max(solid, hidden);');
   };
   return m;

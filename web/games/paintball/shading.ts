@@ -675,8 +675,8 @@ void main() {
     // The sun and sky are one colour by now, so say it was half and half.
     vec3 side = normalize(cross(dFdx(vSeaAt), dFdy(vSeaAt)));
     if (seaWets(vSeaAt + side * .3)) { vec3 beam = col * .55, fill = col * .45; seaLit(vSeaAt, beam, fill); col = beam + fill; }
-    if (below || vSeaAt.y < seaLevel) {
-      col = seaSeen(highlights(col), vSeaAt, below);
+    if (below || vSeaAt.y < seaHigh) {
+      col = seaSeen(highlights(seaDamp(col, vSeaAt + side * .1, side.y)), vSeaAt, below);
       gl_FragColor = vec4(below ? col : mix(col, vFog.rgb, vFog.a), 1.);
       #include <colorspace_fragment>
       return;

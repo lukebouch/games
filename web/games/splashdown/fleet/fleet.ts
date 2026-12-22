@@ -11,6 +11,7 @@ import { jumper, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
+import { chauffeur } from './chauffeur.ts';
 import { meet, out, room, clear, waterAt, type Pose } from './solid.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
@@ -24,16 +25,16 @@ const SETTLE = 30, TOOT = 5;
 const CHUTE = 9;
 /** Robots get in with someone of theirs who stops within this many metres of them, for this many ticks, and out again so many after nobody drives. */
 const HAIL = 22, WAIT = 25, LEFT = 60;
-type One = { at: Drive; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number };
+type One = { at: Drive; /** Whose each seat is, or 0. */ seats: number[]; awake: boolean; still: number; /** Where it was the last few ticks, oldest first, while it moves. */ trail: Pose[]; vx: number; vz: number; toot: number; /** Ticks it has stood with someone at the wheel, and with nobody. */ stood: number; empty: number; /** Held at a berth under the sea until somebody takes it, or it would come up. */ moored: boolean };
 
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
   for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
-    const kind = m.is as Craft;
-    all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: true, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0 });
+    const kind = m.is as Craft, moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
+    all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored });
   }
   const fits = (q: Drive, x: number, z: number) => q.kind === 'sub' || q.kind === 'balloon' ? clear(w, q.kind, x, q.y, z, q.yaw) : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
-  const wake = (c: One) => { c.awake = true; c.still = 0; };
+  const wake = (c: One) => { c.awake = true; c.still = 0; c.moored = false; };
   /** Which one someone is in, and in which of its seats. */
   const seatOf = (p: Player): [One, number] | null => { const b = jumper(p), c = all[b.drive?.id ?? b.seat?.id ?? -1], n = c?.seats.indexOf(p.id) ?? -1; return n < 0 ? null : [c, n]; };
 
@@ -132,6 +133,8 @@ export const fleet = (host: Host): Part => {
     put(b, { ...q, ...moved(q, share - 1), vx: vbx, vz: vbz, turn: q.turn + spin * (1 - share) });
   }
 
+  const drives = chauffeur(host, () => all.length, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
+
   return {
     press(p) {
       const at = seatOf(p);
@@ -141,7 +144,9 @@ export const fleet = (host: Host): Part => {
       if (n && !c.seats[0]) { c.seats[n] = 0; take(p, c, 0); } else getOut(p);
       return true;
     },
-    out: let_go,
+    out(p) { drives.out(p); let_go(p); },
+    heed: drives.heed,
+    steps: drives.steps,
     tick() {
       if (!all.length) return;
       const wave = tide();
@@ -155,7 +160,7 @@ export const fleet = (host: Host): Part => {
         const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at;
         c.vx = was.vx; c.vz = was.vz;
         if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; }
-        else if (c.awake || wave) {
+        else if (!c.moored && (c.awake || wave)) {
           c.at = coast(w, was, wave, near(was.x, was.y, was.z, FAR, c));
           if (!resting(was, c.at)) c.still = 0; else if (++c.still > SETTLE) { c.awake = false; c.at = { ...c.at, vx: 0, vy: 0, vz: 0, turn: 0, steer: 0, gas: 0 }; c.trail.length = 0; }
         }
@@ -173,8 +178,12 @@ export const fleet = (host: Host): Part => {
         if (same(b.near, to)) continue;
         if (to) b.near = to; else delete b.near;
       }
-      if (host.teams && host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
-        const b = jumper(p), c = !b.seat && !b.rail && !b.aboard && !b.air && hailed(p);
+      if (host.ticks % 10 === 0) for (const p of host.players) if (p.alive && isRobot(p.id)) {
+        const b = jumper(p);
+        if (b.drive || b.seat || b.rail || b.aboard || b.air) continue;
+        const mine = all[drives.wants(p)];
+        if (mine && !mine.seats.some(Boolean) && besideOf(mine.at, b.x, b.z) < REACH && levelWith(mine.at, b.y)) { take(p, mine, 0); drives.set(p); continue; }
+        const c = host.teams && hailed(p);
         if (c && besideOf(c.at, b.x, b.z) < REACH + 0.6 && levelWith(c.at, b.y)) take(p, c, c.seats.indexOf(0, 1));
       }
     },

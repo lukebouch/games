@@ -100,13 +100,13 @@ function full(w: World, x0: number, z0: number, x1: number, z1: number, earth: n
   return false;
 }
 /** Whether its posts have room there: over whatever each stands on and could climb, and under `high` over its own feet. `rise` is how much higher each metre ahead is. */
-export function room(w: World, kind: Craft, x: number, y: number, z: number, yaw: number, rise = 0, climb = CLIMB, boxes = climb): boolean {
+export function room(w: World, kind: Craft, x: number, y: number, z: number, yaw: number, rise = 0, climb = CLIMB, boxes = climb, high = SPEC[kind].high): boolean {
   const s = SPEC[kind], r = s.post, fx = -Math.sin(yaw), fz = -Math.cos(yaw), ex = w.w / 2 - 1.5, ez = w.d / 2 - 1.5;
   for (const a of s.posts) {
     const px = x + fx * a, pz = z + fz * a, at = y + rise * a;
     if (Math.abs(px) > ex || Math.abs(pz) > ez) return false;
     const from = Math.max(at, under(w, px, pz, at, climb, boxes)) + 0.02;
-    if (full(w, px - r, pz - r, px + r, pz + r, from + climb, from + boxes, Math.max(from + boxes + 0.5, at + s.high))) return false;
+    if (full(w, px - r, pz - r, px + r, pz + r, from + climb, from + boxes, Math.max(from + boxes + 0.5, at + high))) return false;
   }
   return true;
 }

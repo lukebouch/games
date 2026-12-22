@@ -16,6 +16,7 @@ import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Driv
 import { EACH } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
 import { bare } from '../bare.ts';
+import type { coming } from '../wave/coming.ts';
 
 type Spot = [is: Craft, x: number, z: number, yaw?: number];
 /** A field and a deep bay on the island, levelled and cleared here so that these go on working as the island changes. */
@@ -36,10 +37,10 @@ class Watched extends Splashdown {
     return ball;
   }
 }
-function setup(world: World, people = 1, settings: Partial<R.Settings> = {}) {
+function setup(world: World, people = 1, settings: Partial<R.Settings> = {}, keep?: 'send') {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   let r = 77;
-  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world)), seq = new Map<number, number>();
+  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), keep), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}) => { for (let i = 0; i < seconds / TICK; i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper;
@@ -194,4 +195,55 @@ test('the horn is heard while it is held, and a boat full of robots makes room f
   go(3, { 1: { fwd: 1 } }); const r = m.find(riders[0])!;
   assert.ok(Math.hypot(r.body.x - body().x, r.body.z - body().z) < 1.6, 'and ride along');
   tap(1, K.DROP); go(8); assert.ok(fleet().slice(10).every(id => id !== riders[0]), 'and get out again');
+});
+
+test('a boat, its driver and its passenger ride the great wave together, whether it lies still or makes for it', { timeout: 60_000 }, () => {
+  // Off the beach in the south, where the wave comes in from the open sea.
+  const w: World = { ...island(), marks: [{ kind: 'craft', is: 'speedboat', x: -60, y: -0.6, z: 262, yaw: Math.PI }, { kind: 'craft', is: 'jetski', x: -20, y: -0.6, z: 262, yaw: Math.PI }] };
+  for (const [i, k] of [[0, {}], [1, { fwd: 1, b: K.JUMP }]] as [number, Partial<K.Control>][]) {
+    const { m, go, body, put, tap, fleet } = setup(w, 2, {}, 'send'), at = w.marks![i];
+    for (const id of [1, 2]) { put(id, at.x - 1.9, at.z, -1.7); go(0.1); tap(id, K.DROP); }
+    assert.ok(body().drive && body(2).seat, 'both get in from the water');
+    const wave = m.parts.find(p => 'send' in p) as ReturnType<typeof coming>;
+    wave.send(8, 1); let high = -9, fast = 0;
+    for (let t = 0; t < 95 / TICK; t++) {
+      const was = { ...body() }; go(TICK, { 1: t > 34 / TICK ? k : {} });
+      const b = body(), p = body(2), q = b.drive;
+      assert.ok(q && p.seat && m.find(1)!.alive && m.find(2)!.alive, `both are still in it after ${t} ticks`);
+      assert.ok(Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) < 2.6, 'and together');
+      assert.ok(Math.hypot(b.x - was.x, b.y - was.y, b.z - was.z) < 0.9, `nobody is flung, at ${b.x}, ${b.y}, ${b.z}`);
+      assert.ok(q.y > groundAt(w, q.x, q.z) - 0.6, `it is not driven under, at ${q.x}, ${q.y}, ${q.z}`);
+      high = Math.max(high, q.y); fast = Math.max(fast, speed(q));
+    }
+    assert.ok(high > 0.8, `the wave lifts it, to ${high}`); assert.ok(fast < 30, `it goes ${fast}`);
+    tap(1, K.DROP); const b = body(); assert.ok(!b.drive && P.fits(w, b.x, b.y, b.z), 'and they can get out');
+    assert.equal(fleet(i)[11], 2, 'the passenger stays'); tap(2, K.DROP); assert.ok(body(2).drive, 'and takes the wheel');
+  }
+});
+test('a robot bound for somewhere far off takes a cart that stands by its way, drives there and gets out', () => {
+  const w: World = { ...island(), marks: island().marks!.filter(m => m.kind === 'craft' && m.is === 'cart') }, { m, go, put } = setup(w, 1, { fill: 1 }), at = w.marks![0], far = { x: -111, z: -78 };
+  const r = m.players.find(p => isRobot(p.id))!, part = m.parts.find(p => p.heed && p.blocks)!, b = () => r.body as Jumper, left = () => Math.hypot(b().x - far.x, b().z - far.z);
+  // It takes a fancy to one only now and then, so it is asked about somewhere a little different each time.
+  Object.assign((m as unknown as { crew: object }).crew, { quest: (p: Player) => p === r ? part.heed!(p, { x: far.x, y: 19, z: far.z - m.ticks % 7 * 2 }) : null });
+  put(1, 283, 40); put(r.id, at.x - 6, at.z - 6); const from = left();
+  let drove = 0; for (let t = 0; t < 45 && (!drove || b().drive); t++) { go(1); if (b().drive) drove++; }
+  assert.ok(drove > 5, `it drove for ${drove} s`); assert.ok(from - left() > 60, `it got ${from - left()} m nearer`);
+  assert.ok(!b().drive && r.alive && P.fits(w, b().x, b().y, b().z), 'and is on its feet again');
+});
+test('a jet ski leaps off the ramp out at sea and comes down on the water', () => {
+  const w = island(), ramp = [266, -231]; let q = parked(0, 'jetski', ramp[0] - 40, -0.6, ramp[1], -Math.PI / 2), high = -9, air = 0;
+  for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1 }); high = Math.max(high, q.y); if (q.y > 1 && q.x > ramp[0] + 4) air++; }
+  assert.ok(high > 2.5 && air > 20, `up to ${high}, for ${air} ticks`); assert.ok(q.x > ramp[0] + 20 && Math.abs(q.y + 0.6) < 0.6, `it goes on, at ${q.x}, ${q.y}`);
+});
+test('a submarine waits at its berth deep under the sea until somebody takes it, and none climbs out onto a dock', () => {
+  const w = island(), marks = w.marks!.filter(m => m.kind === 'craft' && m.is === 'sub' && m.y < -8); assert.ok(marks.length, 'the lab has one');
+  const { m, go, body, put, tap, fleet } = setup({ ...w, marks }, 1, {}, 'send'), at = marks[0];
+  (m.parts.find(p => 'send' in p) as ReturnType<typeof coming>).send(8, 1); go(50);
+  assert.ok(Math.hypot(fleet()[1] - at.x, fleet()[2] - at.y, fleet()[3] - at.z) < 0.1, `it is at ${fleet().slice(1, 4)}, wave or no wave`);
+  put(1, at.x + Math.cos(at.yaw) * 2.1, at.z - Math.sin(at.yaw) * 2.1, at.y + 0.3); go(0.1); tap(1, K.DROP); assert.ok(body().drive, 'a diver gets in');
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, dock = [107, 44];
+  for (let run = 0; run < 60; run++) {
+    const a = rnd() * 6.28, x = dock[0] + Math.cos(a) * 14, z = dock[1] + Math.sin(a) * 14, yaw = Math.atan2(x - dock[0], z - dock[1]) + rnd() - 0.5; if (!waterAt(w, x, z) || !clear(w, 'sub', x, -0.35, z, yaw)) continue;
+    let q = parked(0, 'sub', x, -0.35, z, yaw); for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1, b: K.JUMP }); assert.ok(q.y < -0.1, `it is up at ${q.x}, ${q.y}, ${q.z}`); }
+  }
 });

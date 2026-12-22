@@ -38,8 +38,11 @@ const LEAPING = 3;
 /** A kick up, for a better look or a shot over something. */
 const KICK = 3.6;
 /** How high over the water something may be for them to get up onto it, how fast they do, and how long they try. */
-export const REACH = 1.05;
+export const REACH = 1.2;
 const UP = 4.2, TRY = G.ticks(1.6);
+
+/** What everyone is told of who wears a tank and who wears fins. */
+export const TANK_ON = 1, FIN_ON = 2;
 
 /** Ticks of breath, how much of it comes back a tick, and how many ticks they last without any. */
 export const BREATH = G.ticks(30), LAST = G.ticks(8);
@@ -65,11 +68,6 @@ export function surfaceOver(w: World, b: Jumper): Surface | null {
 /** Whether they can breathe where they are, with their eyes under water. */
 export const vented = (w: World, b: Jumper) => !!w.marks?.some(m => m.kind === 'vent' && Math.hypot(m.x - b.x, m.z - b.z) < VENT && Math.abs(m.y - b.y) < VENT + 1.5);
 
-/** Whether a wall is right in front of them, as physics.ts goes by to climb one. */
-function against(w: World, b: Jumper, k: K.Control, dx: number, dz: number) {
-  const s = Math.sin(k.yaw), c = Math.cos(k.yaw), h = P.heightOf(b);
-  return -s * dx > 0.15 && !P.fits(w, b.x + Math.sign(dx) * 0.001, b.y, b.z, h) || -c * dz > 0.15 && !P.fits(w, b.x, b.y, b.z + Math.sign(dz) * 0.001, h);
-}
 /** How high the bed lies just ahead, where it is shallow enough to wade, or -Infinity. */
 function shelf(w: World, b: Jumper, y: number, dx: number, dz: number) {
   const from = y - 0.1, x = b.x + dx * 0.75, z = b.z + dz * 0.75, most = from - b.y;
@@ -105,7 +103,12 @@ export const swim: Way = (w, b, m, k) => {
   let s = b.swim;
   const deep = top ? top.y - b.y : 0;
   if (s?.out) return getOut(w, b, m, k, s, top?.y ?? -Infinity);
-  if (!top || (s ? deep < 0.4 : deep <= AFLOAT)) return s || b.breath !== undefined ? ashore(b) : null;
+  if (!top || (s ? deep < 0.4 : deep <= AFLOAT)) {
+    // Standing in the shallows, a bank that they could swim up to and climb is no higher than it was.
+    const bank = !s && top && b.ground && deep > 0.3 ? bankAt(w, b, k, top.y) : null;
+    if (bank) { b.swim = { t: 0, out: bank, left: TRY }; return getOut(w, b, m, k, b.swim, top!.y); }
+    return s || b.breath !== undefined ? ashore(b) : null;
+  }
   if (!s) {
     s = { t: 0, ...(b.vy < -3 ? { rise: true as const } : {}) };
     // The sea is the end of a flight on wings.
@@ -113,8 +116,6 @@ export const swim: Way = (w, b, m, k) => {
   }
   const [dx, dz, push] = heading(k), into = push ? ladderAt(w, b.x, b.y, b.z, G.HALF) : null;
   if (into && -(dx * into.nx + dz * into.nz) > 0.3) return ashore(b);
-  // Up a wall too tall to get onto, as on foot.
-  if (!s.under && k.b & K.JUMP && k.fwd > 0.3 && !b.crouch && against(w, b, k, dx, dz) && !edges(w, b, top.y, dx, dz)) return ashore(b);
   const press = !!(k.b & K.JUMP) && !b.jumping, duck = !!(k.b & K.CROUCH);
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   b.ground = b.climb = b.wade = false; delete b.ride; delete b.tap;
@@ -163,6 +164,12 @@ export const swim: Way = (w, b, m, k) => {
   b.swim = { t: s.t + 1, ...(under ? { under } : {}), ...(under && rise ? { rise } : {}), ...(out ? { out, left: TRY } : {}) };
   return shoot(b, m, k);
 };
+/** The same for whoever is wading right up against it, if it is more than a step up. */
+function bankAt(w: World, b: Jumper, k: K.Control, y: number): Edge | null {
+  const [dx, dz] = heading(k), touch = (axis: 0 | 2, d: number) => Math.abs(d) > 0.35 && Math.abs(room(w, b, axis, Math.sign(d) * 0.05)) < 0.04;
+  const shut = (touch(0, dx) ? ACROSS : 0) | (touch(2, dz) ? ALONG : 0), at = shut ? edges(w, b, y, dx, dz, shut) : null;
+  return at && at[0] > b.y + G.STEP_UP ? at : null;
+}
 /** Something they are pushing at and could get out onto. */
 function edges(w: World, b: Jumper, y: number, dx: number, dz: number, shut = ACROSS | ALONG): Edge | null {
   const x = shut & ACROSS && Math.abs(dx) > 0.35, z = shut & ALONG && Math.abs(dz) > 0.35, first = x && (!z || Math.abs(dx) >= Math.abs(dz));

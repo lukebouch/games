@@ -69,13 +69,17 @@ test('a beach takes them off their feet and gives them back with no jolt', () =>
   go(w, b, 0.6, { fwd: 1, yaw: W }); go(w, b, 5.4, { fwd: 1, yaw: W }, each);
   assert.ok(!b.swim && b.ground && b.x < -21, `${b.x}, ${b.y}`); assert.ok(worst < 0.1, `${worst} m in a tick`); assert.ok(still < 3, `held up for ${still} ticks`);
 });
-test('they climb out onto a dock, a rock or the side of a boat up to a metre over the water, and up a wall with Jump', () => {
-  for (const top of [0.1, 0.4, 0.95]) {
+test('they climb out onto a dock, a rock or the side of a boat up to a metre over the water, and no higher', () => {
+  for (const top of [0.1, 0.4, 0.95, 1.1]) {
     const w = sea(k => k.box(12, 1, 4, '#a86', 18, SEA + top - 1, 0)), b = put(8, SEA - 1.3); go(w, b, 4, { fwd: 1, yaw: E });
     near(b.y, SEA + top, 0.01, `onto ${top}`); assert.ok(b.ground && !b.swim);
   }
   const thin = sea(k => k.box(12, 0.2, 4, '#a86', 18, SEA + 0.8, 0)), under = put(8, SEA - 1.3); let up = false; go(thin, under, 4, { fwd: 1, yaw: E, b: K.JUMP }, () => { up ||= under.ground && Math.abs(under.y - SEA - 1) < 0.01; }); assert.ok(up, 'onto a thin one, with Jump');
-  const w = sea(), b = put(20, SEA - 1.3); go(w, b, 3, { fwd: 1, yaw: E }); assert.ok(b.swim && b.x < 24, 'too tall to get onto'); go(w, b, 3, { fwd: 1, yaw: E, b: K.JUMP }); assert.ok(b.y > 2.3 && b.x > 24, `${b.x}, ${b.y}`);
+  const w = sea(), b = put(20, SEA - 1.3); for (const jump of [0, K.JUMP]) { go(w, b, 4, { fwd: 1, yaw: E, b: jump }); assert.ok(b.swim && !b.swim.under && b.x < 24, 'a quay needs a ladder'); }
+});
+test('a bank by the shallows is no harder to get up once they stand', () => {
+  const w = sea(k => k.dig(-19, -20, -17, 20, 0.5)), b = put(-14, SEA - 1.3); go(w, b, 5, { fwd: 1, yaw: W });
+  assert.ok(b.x < -17 && b.y > -0.7, `${b.x}, ${b.y}`);
 });
 test('a ladder takes them up out of the water', () => {
   const w = sea(k => k.ladder(23.8, 0, -3, 2.4, 'w')), b = put(20, SEA - 1.3); go(w, b, 4, { fwd: 1, yaw: E });

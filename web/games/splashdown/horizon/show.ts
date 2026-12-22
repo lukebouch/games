@@ -8,6 +8,7 @@ import { outfall } from '../../paintball/far/isles.ts';
 import { farMat } from '../../paintball/far/look.ts';
 import { STACK_LAMP } from '../../paintball/far/works.ts';
 import { hash } from '../../paintball/kit.ts';
+import { BELOW, sea as deep } from '../../paintball/sea.ts';
 import type { Sight } from '../../paintball/surroundings.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Show } from '../parts.ts';
@@ -170,7 +171,7 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
       if (w && (w !== drawn || land.length && !land[0].parent)) begin(w);
       const b = boxes; if (!w || !b) return;
       // From under the water there is only water.
-      const under = field.cam.position.y < sea; b.mesh.visible = !under; for (const m of land) m.visible = !under;
+      const under = deep.mode.value === BELOW; b.mesh.visible = !under; for (const m of land) m.visible = !under;
       b.begin();
       if (!under) {
         lanes(); whales();

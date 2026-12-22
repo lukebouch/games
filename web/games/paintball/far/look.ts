@@ -1,7 +1,8 @@
 // How the far scenery (far.ts) is drawn: in the field's own sunlight, with a haze of its own that lets a mountain show kilometres after the sea round it is lost.
 // The colour it goes to is the sky's behind it, so it is never cut out of it, and it goes sooner by the water, so that everything stands in the mist at its feet.
-import { BufferAttribute, BufferGeometry, type Color, type Material, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import { BufferAttribute, BufferGeometry, type Color, DoubleSide, type Material, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import { HIGHLIGHTS } from '../exposure.ts';
+import { SEA, sea, seaKey } from '../sea.ts';
 import { GRADIENT, seen, water } from '../shading.ts';
 import type { Ripples } from '../water.ts';
 import { CLOUDS } from '../weather.ts';
@@ -30,9 +31,9 @@ export function farShape(b: Far) {
 /** For the meshes from `farShape`, or for kit/three's Boxes, whose light is then what a face is made of (sheet.ts), how open it is, how much sun it gets, and how solid it is. `sky` is the sky's colour overhead, and `boxes` whether it is for those. */
 export function farMat(sky: Color, boxes = false) {
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
-  Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear });
+  Object.assign(uniforms, { sun: seen.sun, day: seen.day, drift: seen.drift, airColour: seen.air, weatherMap: seen.weatherMap, skyTop: { value: sky }, clear: seen.clear }, sea.on ? sea.uniforms : {});
   const m = new ShaderMaterial({
-    lights: true, fog: true, uniforms,
+    lights: true, fog: true, uniforms, defines: sea.on ? { SEA: '' } : {},
     vertexShader: `#include <common>
 #include <lights_pars_begin>
 attribute vec4 light;
@@ -72,6 +73,9 @@ uniform bool day;
 varying vec3 vCol, vFill, vBeam, vWorld;
 flat varying vec3 vFace;
 flat varying float vKind;
+#ifdef SEA
+${SEA}
+#endif
 ${CLOUDS}
 ${HIGHLIGHTS}
 ${BEHIND}
@@ -79,6 +83,14 @@ float chance(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.
 /** How much of a pattern with \`rate\` of its cells to a pixel is left to see: none by the time they are as small as pixels. */
 float plain(vec2 p) { vec2 w = fwidth(p); return 1. - smoothstep(.28, .8, max(w.x, w.y)); }
 void main() {
+  #ifdef SEA
+    // With the eye half under, there is only water below the line.
+    if (seaBelow()) {
+      gl_FragColor = vec4(seaSeen(vec3(0.), vWorld, true), 1.);
+      #include <colorspace_fragment>
+      return;
+    }
+  #endif
   vec3 toEye = cameraPosition - vWorld;
   float dist = length(toEye);
   vec3 dir = -toEye / max(.01, dist);
@@ -141,7 +153,8 @@ void main() {
 /** The open sea as it is everywhere else (shading.ts `water`), but into the colour of the sky by the time it gets there. */
 export function farSea(time: { value: number }, ripples: Ripples, sky: Color): Material {
   const m = water(time, ripples, sky, true), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'farWater';
+  m.customProgramCacheKey = () => 'farWater' + seaKey();
+  if (sea.on) m.side = DoubleSide;
   m.userData.ultra = { ...m.userData.ultra, far: true };
   m.onBeforeCompile = (s, gl) => {
     before.call(m, s, gl);

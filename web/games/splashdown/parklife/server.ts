@@ -9,6 +9,7 @@ import { sees } from '../../paintball/world.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
 import { CATCHES, bite } from './fish.ts';
+import { afloat } from './ground.ts';
 import * as S from './stand.ts';
 import type { Doing, Kind, Stand } from './stand.ts';
 
@@ -55,8 +56,10 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.swim && !b.drive && !b.seat && !b.rail && !b.ride && !b.glide && !b.line; };
   const taken = (n: number, by: number) => S.ALONE.includes(stands[n]!.kind) && [...using].some(([id, u]) => id !== by && u.n === n);
   const near = (p: Player, s: Stand) => Math.abs(p.body.y - s.y) < 1.3 && Math.hypot(p.body.x - s.x, p.body.z - s.z) < S.REACH[s.kind];
+  /** Whether the sea has gone out from under its float. */
+  const dry = (n: number) => { const f = stands[n]!.float; return !!f && afloat(h.world, f) === undefined; };
   /** Whether there is anything to do at one now. */
-  const works = (p: Player, n: number) => !taken(n, p.id) && (stands[n]!.kind !== 'stall' || (jugs.get(n) ?? S.CUPS) > 0 && !zip.has(p.id)) && (stands[n]!.kind !== 'spring' || !clean.has(p.id));
+  const works = (p: Player, n: number) => !taken(n, p.id) && !dry(n) && (stands[n]!.kind !== 'stall' || (jugs.get(n) ?? S.CUPS) > 0 && !zip.has(p.id)) && (stands[n]!.kind !== 'spring' || !clean.has(p.id));
   /** Where they go to do it, if there is room: right up to it, onto a log by the fire, or in round the edge of the pool. */
   function settle(p: Player, n: number, what: Doing) {
     const s = stands[n]!, b = p.body, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), spots: [number, number][] = [];
@@ -113,13 +116,13 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
     for (const o of h.players) {
       if (!foe(p, o) || jumper(o).aboard) continue;
       const x = o.body.x - b.x, u = o.body.y + 1.1 - y, z = o.body.z - b.z, l = Math.hypot(x, u, z);
-      if (l > 4 && l < S.FAR * h.sight && (x * dx + u * dy + z * dz) / l > Math.cos(S.SPOTTED) && sees(h.world, b.x, y, b.z, o.body.x, o.body.y + 1.1, o.body.z)) mark(p, o);
+      if (l > 4 && l < S.FAR * h.sight && (x * dx + u * dy + z * dz) / l > Math.cos(S.SPOTTED) && sees(h.world, b.x, y, b.z, o.body.x, o.body.y + 1.1, o.body.z) && !h.hid(p, { x: b.x, y, z: b.z }, o)) mark(p, o);
     }
   }
   /** Whoever is about under a kite, and can be seen from it. */
   function watch(p: Player) {
     const b = p.body, x = b.x + DOWNWIND[0] * S.KITE.back, z = b.z + DOWNWIND[1] * S.KITE.back;
-    for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, x, b.y + S.KITE.up, z, o.body.x, o.body.y + 1.6, o.body.z)) mark(p, o);
+    for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, x, b.y + S.KITE.up, z, o.body.x, o.body.y + 1.6, o.body.z) && !h.hid(p, { x, y: b.y + S.KITE.up, z }, o)) mark(p, o);
   }
   const press = (p: Player): boolean => {
     const u = using.get(p.id);
@@ -155,6 +158,7 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
         if (h.ticks >= u.till) next(p, u);
         else if (u.what === S.HOLD && !u.given && h.ticks >= u.at + S.GIFT) gift(p, u);
         if ((h.ticks + id) % LOOKS) continue;
+        if (u.what < S.REEL && dry(u.n)) { stop(id); continue; }
         if (u.what === S.LOOK && h.ticks - u.at > 30) look(p);
         if (u.what === S.FLY && h.ticks - u.at > ticks(S.KITE.rise)) watch(p);
       }

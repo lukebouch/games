@@ -27,6 +27,8 @@ export function floats(w: World, { x, y, z, yaw, out }: Cast): Float | null {
   for (const [i, j] of [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]) if (waterAt(w, fx + i, groundAt(w, fx + i, fz + j) + 0.02, fz + j) !== top) return null;
   return { x: fx, y: top, z: fz, deep: top - bed, water: waterOf(w, fx, top, fz) };
 }
+/** How high the water under a float stands now, which a wave changes, or undefined while there is none. */
+export const afloat = (w: World, f: Float) => waterAt(w, f.x, f.y - f.deep + 0.02, f.z);
 /** Whether they can stand there and throw it that far, right at the edge and with nothing in its way, over their head or on the water. */
 export function castable(w: World, c: Cast): boolean {
   const f = floats(w, c), { x, y, z, yaw } = c, s = Math.sin(yaw), q = Math.cos(yaw);

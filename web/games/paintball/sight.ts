@@ -12,7 +12,7 @@ const TORCH = 18;
 /** How far off by moonlight alone they make out someone on the move, and someone keeping still. Crouched, a little nearer than that. */
 const MOON = 16, STILL = 11;
 /** Whether someone is in plain sight, whichever way they are facing. */
-export const plain = (m: PaintballMatch, p: Player, o: Player) => !murky(m.world, p.body.x, eyeOf(p.body), p.body.z, o.body.x, eyeOf(o.body), o.body.z) && !baseAt(m.world, p.body.x, p.body.y, p.body.z) && !baseAt(m.world, o.body.x, o.body.y, o.body.z) && [1.5, 0.9].some(h => sees(m.world, p.body.x, eyeOf(p.body), p.body.z, o.body.x, o.body.y + (o.body.crouch ? h * 0.66 : h), o.body.z));
+export const plain = (m: PaintballMatch, p: Player, o: Player) => !murky(m.world, p.body.x, eyeOf(p.body), p.body.z, o.body.x, eyeOf(o.body), o.body.z) && !m.hides(o, p) && !m.veils(p.body.x, eyeOf(p.body), p.body.z, o.body.x, o.body.y + 1, o.body.z) && !baseAt(m.world, p.body.x, p.body.y, p.body.z) && !baseAt(m.world, o.body.x, o.body.y, o.body.z) && [1.5, 0.9].some(h => sees(m.world, p.body.x, eyeOf(p.body), p.body.z, o.body.x, o.body.y + (o.body.crouch ? h * 0.66 : h), o.body.z));
 export const toward = (from: Spot, to: Spot) => Math.atan2(from.x - to.x, from.z - to.z);
 /** How far to the right of someone facing `yaw` a spot is. */
 export const across = (b: Spot, yaw: number, s: Spot) => (s.x - b.x) * Math.cos(yaw) - (s.z - b.z) * Math.sin(yaw);

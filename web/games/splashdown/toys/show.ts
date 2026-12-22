@@ -112,7 +112,7 @@ export const showToys: Show = s => {
       const r = field.things.rig; let shadows = 0;
       for (const a of near) {
         q = a; const { t } = a, wide = t.k.shade ?? 1;
-        look.lit(false); t.k.look(r.reset().move(t.x, t.y, t.z).ry(t.yaw), look);
+        look.lit(false); t.k.look(r.reset().move(t.x, t.y + (t.k.where.some(w => w.by === 'sea') ? s.heave(t.x, t.z) : 0), t.z).ry(t.yaw), look);
         if (wide && a.d < NEAR && shadows < SHADOWS) { shadows++; field.shades.rig.reset().move(t.x, t.y + 0.012, t.z).ry(t.yaw).box(wide, 0.004, wide * 0.9, '#000'); }
       }
       for (const a of all) {

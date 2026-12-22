@@ -21,11 +21,15 @@ const known = new WeakMap<World, (Stand | null)[]>();
 export function standsOf(w: World): (Stand | null)[] {
   let all = known.get(w);
   if (all) return all;
+  // By the sea at rest, even for someone who joins as a wave is going by.
+  const { surge } = w;
+  w.surge = undefined;
   const at = (kind: Kind, list: readonly (readonly [number, number, number, number])[], r: number) => list.map(([x, y, z, yaw]) => (level(w, { x, y, z }, r) ? { kind, x, y, z, yaw } : null));
   all = [
     ...RODS.map(([x, y, z, yaw, , out]) => { const c = { x, y, z, yaw, out }, float = castable(w, c) && floats(w, c); return float ? { kind: 'rod' as const, x, y, z, yaw, float } : null; }),
     ...VIEWERS.map(([x, y, z, yaw]) => (lookout(w, { x, y, z, yaw }) ? { kind: 'viewer' as const, x, y, z, yaw } : null)), ...at('fire', FIRES, 1.6), ...at('spring', SPRINGS, 2), ...at('stall', STALLS, 1.2), ...at('kite', KITES, 0.6),
   ];
+  w.surge = surge;
   known.set(w, all);
   return all;
 }

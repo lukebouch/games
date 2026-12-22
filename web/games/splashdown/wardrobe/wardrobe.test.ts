@@ -103,7 +103,7 @@ test('people come in the hat and canopy they asked for, but nobody can ask for a
 });
 test('a hat somebody found stays on when they change their canopy or come back, until they ask for another', () => {
   const { m, put, wait, at, on } = match(), chef = hatNamed('Chef’s hat'), cap = hatNamed('Cap');
-  m.input(1, { a: 'wear', hat: chef }); put(1, ...at(0)); wait(0.5);
+  m.input(1, { a: 'wear', hat: chef }); put(1, ...at(m.view().racks.findIndex(h => h !== chef))); wait(0.5);
   const found = on(1); assert.notEqual(found, chef);
   m.input(1, { a: 'wear', hat: chef, canopy: 2 }); assert.equal(on(1), found); assert.deepEqual(m.view().cloths, [1, 2]);
   m.input(1, { a: 'wear', hat: cap === found ? chef + 1 : cap, canopy: 2 }); assert.notEqual(on(1), found);

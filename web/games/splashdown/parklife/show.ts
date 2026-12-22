@@ -14,7 +14,7 @@ import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
 import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
 import { GLOWS, catching } from './fishes.ts';
-import { POST } from './ground.ts';
+import { POST, afloat } from './ground.ts';
 import * as M from './models.ts';
 import * as N from './sounds.ts';
 import * as S from './stand.ts';
@@ -46,7 +46,7 @@ const toward = (s: Stand, p: Spot) => Math.atan2(p.x - s.x, p.z - s.z);
 
 export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: whose, sound, splash, now }) => {
   let v: View | null = null, own: Own = { ack: 0 }, clock = 0, crackled = 0, bubbled = 0, ticked = 0, near = 0;
-  const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 };
+  const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 }, water: Spot = { x: 0, y: 0, z: 0 };
   /** How the camera stands while you are at something: how far it has turned you to face it, of how far it means to. */
   const view = { yaw: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
   let facing = 0, seen = false;
@@ -96,10 +96,12 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     }
     charted = o.charts?.length ?? 0;
   }
+  /** Where its float lies on the water as that stands now, or null while there is none. */
+  function lying(s: Stand): Spot | null { const w = world(), y = w ? afloat(w, s.float!) : undefined; if (y === undefined) return null; water.x = s.float!.x; water.y = y; water.z = s.float!.z; return water; }
   /** Where the float is, and a fish on its way up out of the water to whoever hooked it. */
   function onLine(u: Use, s: Stand, r: Rig, t: number) {
-    const f = s.float!, at = since(u), T = S.THROW * TICK, calm = still();
-    if (u.what === S.HOLD || !u.tip.y) return;
+    const f = lying(s), at = since(u), T = S.THROW * TICK, calm = still();
+    if (!f || u.what === S.HOLD || !u.tip.y) return;
     if (u.what === S.WAIT && at < T) {
       const k = clamp((at / T - 0.45) / 0.55, 0, 1);
       if (k <= 0) return;
@@ -144,7 +146,8 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
     if (s.kind === 'rod') {
       const free = !u; M.pitch(place(), n, free, idleTip);
       shade(1.7, 1.5);
-      if (free && far < 60) { const f = s.float!, y = f.y + (still() ? 0 : Math.sin(t * 2 + n) * 0.025); M.line(r, idleTip, { x: f.x, y: y + 0.3, z: f.z }, 0.5); M.bobber(r.reset().move(f.x, y, f.z).ry(n).rz(still() ? 0 : Math.sin(t * 1.3 + n) * 0.1)); }
+      const f = free && far < 60 ? lying(s) : null;
+      if (f) { const y = f.y + (still() ? 0 : Math.sin(t * 2 + n) * 0.025); M.line(r, idleTip, { x: f.x, y: y + 0.3, z: f.z }, 0.5); M.bobber(r.reset().move(f.x, y, f.z).ry(n).rz(still() ? 0 : Math.sin(t * 1.3 + n) * 0.1)); }
     } else if (s.kind === 'viewer') {
       // Not while it is all they see.
       if (u?.id === myId) return;
@@ -297,7 +300,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: 
       for (const n of v.park) { const s = all[n]; if (!s) continue; const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < close && d < S.REACH[s.kind] && Math.abs(s.y - m.y) < 1.3) { best = n; close = d; } }
       const s = all[best];
       if (!s) return null;
-      if (S.ALONE.includes(s.kind) && by(best)) return null;
+      if (S.ALONE.includes(s.kind) && by(best) || s.float && !lying(s)) return null;
       if (s.kind === 'stall') { if (of(v.jugs, JUG, best) === 0) return 'The jug is empty'; if (own.zip) return null; }
       if (s.kind === 'spring' && own.clean) return null;
       if (s.kind === 'fire' && of(v.lit, FIRE, best) !== undefined) return `${press()} to toast a marshmallow`;

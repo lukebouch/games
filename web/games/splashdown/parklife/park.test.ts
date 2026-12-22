@@ -9,6 +9,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Player } from '../../paintball/match.ts';
+import type { World } from '../../paintball/world.ts';
 import type { Host } from '../parts.ts';
 import { parklife } from './server.ts';
 import { CATCHES, bite, name } from './fish.ts';
@@ -74,6 +75,14 @@ test('left too long it gets away, and pressed too early there is nothing on it',
   assert.ok(it.until(S.BITE)); it.go(S.DIP * TICK + 0.1); assert.equal(it.doing()?.what, S.WAIT);
   it.press(); assert.equal(it.doing(), null); assert.equal(it.m.dropped.length, lay);
 });
+test('nobody fishes where a wave has drawn the sea off, until it is back', () => {
+  const { part, bot, host, stands } = alone(4), n = part.view().park!.find(n => stands[n]!.float?.water === 'sea')!, s = stands[n]!, w = host.world as World;
+  Object.assign(bot.body, { x: s.x, y: s.y, z: s.z });
+  const wait = () => { for (let i = 0; i < 20; i++) { host.ticks++; part.tick!(); } return part.view().using!.length > 0; };
+  assert.ok(part.press!(bot)); assert.ok(wait());
+  try { w.surge = () => null; assert.ok(!wait()); assert.ok(!part.press!(bot)); } finally { w.surge = undefined; }
+  assert.ok(part.press!(bot)); assert.ok(wait());
+});
 test('walking off, firing or being splatted ends whatever they were at, and only one fishes at a rod', () => {
   const it = setup(2); it.at('rod'); it.press(); assert.ok(it.doing());
   const s = it.stands[it.doing()!.n]!; it.put(2, s.x + 0.5, s.y, s.z + 0.5); it.go(0.05); it.press(2); assert.equal(it.doing(2), null);
@@ -127,7 +136,7 @@ test('a kite shows whoever is about out in the open near by', () => {
 function alone(seed: number) {
   const w = island(), rnd = seeded(seed), body = (x: number, y: number, z: number) => ({ ...P.newBody(x, y, z), ground: true });
   const made = (id: number, x: number, z: number) => ({ id, team: -1, alive: true, yaw: 0, pitch: 0, near: new Map<number, number>(), weapon: P.newWeapon(G.PISTOL), body: body(x, 100, z) }) as unknown as Player;
-  const bot = made(-1, 0, 0), foe = made(1, 300, 260), players = [bot, foe], host = { world: w, players, teams: false, ticks: 1000, played: 0, left: 400, sight: 1, rnd, lying: [], find: (id: number) => players.find(p => p.id === id), inside: () => true, lay: () => 1, wants: () => true, disarm: () => null, drown() {} };
+  const bot = made(-1, 0, 0), foe = made(1, 300, 260), players = [bot, foe], host = { world: w, players, teams: false, ticks: 1000, played: 0, left: 400, sight: 1, hid: () => false, rnd, lying: [], find: (id: number) => players.find(p => p.id === id), inside: () => true, lay: () => 1, wants: () => true, disarm: () => null, drown() {} };
   return { host, bot, foe, part: parklife(host as unknown as Host), stands: S.standsOf(w) };
 }
 test('a robot with time on its hands goes to something near, does it for a while and moves on', () => {

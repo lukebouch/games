@@ -6,8 +6,8 @@ import * as M from '../music.ts';
 import '../../games/repo-derby/music.ts';
 import '../../games/hung-out-to-dry/music.ts';
 
-// Recorded scores have no notes.
-type Recorded = 'skirmish' | 'skirmishEnd' | 'smash' | 'smashEnd' | 'tideSignal' | 'tide' | 'tideVictory' | 'tideDraw';
+// Recorded scores have no notes, and the island's are up to each browser.
+type Recorded = 'island' | 'islandEnd' | 'skirmish' | 'skirmishEnd' | 'smash' | 'smashEnd' | 'tideSignal' | 'tide' | 'tideVictory' | 'tideDraw';
 const GOLDEN: Record<Exclude<M.Mode, Recorded>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',

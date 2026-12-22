@@ -11,6 +11,7 @@ import { bagOf } from '../paintball/physics.ts';
 import { colorOf } from '../paintball/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, over } from './drop.ts';
+import { showArms } from './arms/show.ts';
 import { showChests } from './chests/show.ts';
 import { showFleet } from './fleet/show.ts';
 import { showGadgets } from './gadgets/show.ts';
@@ -19,10 +20,11 @@ import { showLife } from './sea/life.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
+import { showWave } from './wave/show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
-import { GUN_OF, KINDS, NAMES, SLOTS, inAll, isGold, kindOf, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, NAMES, ODD_GUNS, SLOTS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
 import { find, plane, smock } from './models.ts';
 import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
@@ -41,6 +43,7 @@ import { Air } from './radio/air.ts';
 import { showRadio } from './radio/show.ts';
 import { voice } from './radio/sounds.ts';
 import { showGulls } from './gull/show.ts';
+import { showSound } from './sound/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
@@ -65,10 +68,13 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
   boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
   scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: 'Golden key: it opens a gilded chest',
   jets: `Jetpack: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} in the air to fly`, hook: `Grappling hook: ${forDevice({ keys: 'press E', pad: 'press RB', touch: 'tap Hook' })} to throw it at a wall and be pulled there`,
+  blunderbuss: 'Blunderbuss: get close', bouncer: 'Bouncer: shoot it round corners', bubbles: 'Bubble Blower: leave some where they will walk', slingshot: 'Slingshot: nobody hears it',
+  smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops paint for a while', sprinkler: 'Sprinkler: set it down and stand back',
+  bush: 'Bush: keep still and you are one',
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
-const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
+const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -90,10 +96,11 @@ export const ride: Extra['open'] = given => {
   let got: number | null = null;
   const mine = () => me() as Mine | null;
   const air = new Air();
-  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
+  const held = () => first(p => p.pocket?.());
   function wings(id: number) { const m = id === myId ? mine() : null; return m ? !!m.glide : !!v?.gliding.includes(id); }
   const cloth = (id: number) => first(p => p.cloth?.(id)) ?? undefined;
   /** Eases how someone is drawn toward how they are, `k` of the way. */
@@ -221,10 +228,11 @@ export const ride: Extra['open'] = given => {
       }
       let here = first(p => p.ask?.());
       if (here) return here;
-      const bag = bagOf(m);
+      const bag = bagOf(m), had = held();
       each((kind, x, y, z) => {
-        const gun = GUN_OF[kind];
-        if (Math.abs(x - m.x) < REACH && Math.abs(z - m.z) < REACH && Math.abs(y - m.y) < 1.3 && gun !== undefined && bag.length >= SLOTS && !bag.some(h => h.gun === gun)) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[kindOf(m)]} for the ${NAMES[kind]}`;
+        if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
+        const gun = GUN_OF[kind], mine = gun !== undefined ? bag.length >= SLOTS && !bag.some(h => h.gun === gun) ? NAMES[kindOf(m)] : null : isPocketed(kind) && had && had.name !== NAMES[kind] ? had.name : null;
+        if (mine) here = `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${mine} for the ${NAMES[kind]}`;
       });
       if (here || inAll(m)) return here;
       return bag.some(inAll) ? forDevice({ keys: 'Out of paint: press Q for another gun', pad: 'Out of paint: press LB for another gun', touch: 'Out of paint: tap another gun' }) : 'Out of paint: find a paint tin or another gun';
@@ -244,8 +252,14 @@ export const ride: Extra['open'] = given => {
     card: open => first(p => p.card?.(open)),
     radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
+    flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
     lens: () => first(p => p.lens?.()),
+    pocket: held,
+    used() { for (const p of parts) p.used?.(); },
+    veils: (...way) => parts.some(p => p.veils?.(...way)),
+    hides: id => parts.some(p => p.hides?.(id)),
+    dots: () => parts.flatMap(p => p.dots?.() ?? []),
     after: (k, seq) => parts.some(p => p.after?.(k, seq)),
     soul: dt => first(p => p.soul?.(dt)),
     turns: parts.find(p => p.turns)?.turns ?? null,

@@ -77,7 +77,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, ch
       [...Array(G.SET_RANKS).keys(), ...(r.n > G.SET_RANKS ? [r.n - 1] : [])].map(i => h('button', { key: i, class: i + 1 === r.n ? 'on' : '', 'aria-pressed': i + 1 === r.n, disabled: i >= G.SET_RANKS, title: `Rank ${i + 1}`, onClick: () => rank(r.id, i + 1) }, String(i + 1))))));
   const action = watching ? 'watch' : 'play';
   const footer = h('footer', null,
-    !arrival && h('span', null, pick !== null && G.GUNS[pick].name),
+    !arrival && h('span', null, pick !== null && G.specOf(pick).name),
     h(Button, { cls: 'pb-options', act: options, children: 'Settings' }),
     h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: `Click to ${action}`, pad: `Press A to ${action}`, touch: `Tap to ${action}` }, d) }));
   if (arrival) return [

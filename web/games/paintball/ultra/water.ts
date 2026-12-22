@@ -17,7 +17,9 @@ type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
-type Recipe = { kind: string; fast: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color };
+/** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours. */
+export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): void };
+type Recipe = { kind: string; fast: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -215,9 +217,9 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
   const fishData = Array.from({ length: MAX_FISH }, () => new Vector4());
   const fishes = uniformArray(fishData, 'vec4').onRenderUpdate(() => { fishData.forEach((v, i) => v.fromArray(ripples.fishShadows.value, i * 4)); });
   const ringCount = reference('value', 'int', ripples.count);
-  const channel = attribute('channel', 'vec4');
-  m.positionNode = positionLocal.add(vec3(0, swell(positionLocal.xz, time).mul(channel.w), 0));
-  const shallows = varying(attribute('shallows', 'float')), vChannel = varying(channel.xyz), light = varying(attribute('light', 'vec4'));
+  const moved = r.moved?.(ctx.place), channel = moved?.channel ?? attribute('channel', 'vec4'), from = moved?.at ?? positionLocal;
+  m.positionNode = moved ? Fn(() => { const p = vec3(from).toVar(); p.y.addAssign(swell(p.xz, time).mul(channel.w)); return p; })() : positionLocal.add(vec3(0, swell(positionLocal.xz, time).mul(channel.w), 0));
+  const shallows = moved?.shallows ?? varying(attribute('shallows', 'float')), vChannel = moved ? vec3(0) : varying(channel.xyz), light = moved ? vec4(0, 0, 0, 1) : varying(attribute('light', 'vec4'));
   let mirror: Mirror | undefined, mirrorNode: MirrorNode | undefined;
   if (r.reflection && ctx.place) {
     const all = mirrorsOf(ctx.place);
@@ -269,6 +271,7 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const tone = bands(band.mul(.08).add(.92).add(wave.mul(.065).mul(fine)), 10);
     const diffuse = mix(lagoon(shore, tone, grazing, sky), vec3(.78, .96, 1), bands(clamp(foam, 0, 1), 5).mul(fine)).toVar();
     foam.mulAssign(fine);
+    moved?.cover(diffuse, foam, up, at);
     const s = shadeLit(ctx.lights, diffuse, up, light, null);
     const directDiffuse = diffuse.mul(s.direct);
     const out = diffuse.mul(s.indirect).add(directDiffuse).toVar();

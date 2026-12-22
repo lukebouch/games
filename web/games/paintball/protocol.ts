@@ -3,14 +3,14 @@
 import type { Wire } from '../../shared/protocol.ts';
 import type { Body, Weapon } from './physics.ts';
 import type { Ring } from './ring.ts';
-import { LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Gun, type Item } from './rules.ts';
+import { BROUGHT, LEVELS, MACHINE, PISTOL, RPG, SNIPER, RIFLE, type Brought, type Gun, type Item } from './rules.ts';
 
 // ---- Browser to server
 
-/** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is three bits that say what that is: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
-export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 112, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, BUTTONS = 4194303;
-export const holding = (item: Item) => item << 4;
-export const itemOf = (k: { b: number }) => (k.b & ITEM) >> 4 as Item;
+/** USE throws or places what is in hand, once for each control that has it, and DROP likewise puts down or picks up their gun, in Capture the Flag. ITEM is what that is, three bits of it and then two more for what another game on this engine brings: not a press, so that a lost control can't lose a choice. ZOOM is held while they look down their gun or through their binoculars, LIGHT while their flashlight is on, and GUN_LIGHT while the light on their gun is, which shines only while they look down it. BRIGHT and GUN_BRIGHT are three bits each for how bright the flashlight and the gun's light are, of LEVELS. */
+export const JUMP = 1, CROUCH = 2, FIRE = 4, RELOAD = 8, ITEM = 12583024, USE = 128, ZOOM = 256, LIGHT = 512, BRIGHT = 57344, GUN_LIGHT = 65536, GUN_BRIGHT = 917504, DROP = 1048576, GADGET = 2097152, BUTTONS = 16777215;
+export const holding = (item: Item) => (item & 7) << 4 | item >> 3 << 22;
+export const itemOf = (k: { b: number }) => (k.b >> 4 & 7 | (k.b >> 22 & 3) << 3) as Item;
 export const bright = (level: number) => level << 13 & BRIGHT;
 export const gunBright = (level: number) => level << 17 & GUN_BRIGHT;
 /** Untrusted: past the brightest is the brightest. */
@@ -58,17 +58,17 @@ export const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** ready: the countdown, frozen. play. over: final scores, frozen, for OVER seconds before the match has a result. */
 export type Phase = 'ready' | 'play' | 'over';
 
-/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. */
-export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304;
+/** Bits of PlayerView.f. SNIPING and PISTOLING say which gun they carry, both being the Machine Gun and neither the Rifle, unless ROCKETING says it is the RPG. FIRING is set for views in which they fired. SHINING is their flashlight being on, GUNLIT the light on the gun they look down, and PEERING is holding up their binoculars, all only at night. UNARMED is having put their gun down. GLARE and GUN_GLARE are three bits each for how bright those lights are. BRINGING is three more for a gun another game brings, counted from 1, or 0 for one of Paintball's own. */
+export const ALIVE = 1, CROUCHED = 2, RELOADING = 4, SHIELDED = 8, GROUNDED = 16, CLIMBING = 32, AWAY = 64, FIRING = 128, WADING = 256, SNIPING = 512, RESPAWNING = 1024, SHINING = 2048, PEERING = 4096, UNARMED = 8192, PISTOLING = 16384, GUNLIT = 32768, GLARE = 458752, GUN_GLARE = 3670016, ROCKETING = 4194304, BRINGING = 58720256;
 /** Either light of theirs is on. */
 export const LIT = SHINING | GUNLIT;
 export const glare = (level: number) => level << 16 & GLARE;
 export const glareOf = (f: number) => Math.min(LEVELS - 1, (f & GLARE) >> 16);
 export const gunGlare = (level: number) => level << 19 & GUN_GLARE;
 export const gunGlareOf = (f: number) => Math.min(LEVELS - 1, (f & GUN_GLARE) >> 19);
-export const GUN_BITS = SNIPING | PISTOLING | ROCKETING;
-export const gunBits = (g: Gun) => g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
-export const gunOf = (f: number): Gun => f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
+export const GUN_BITS = SNIPING | PISTOLING | ROCKETING | BRINGING;
+export const gunBits = (g: Gun) => g >= BROUGHT ? g - BROUGHT + 1 << 23 : g === SNIPER ? SNIPING : g === PISTOL ? PISTOLING : g === MACHINE ? SNIPING | PISTOLING : g === RPG ? ROCKETING : 0;
+export const gunOf = (f: number): Gun => f & BRINGING ? ((f & BRINGING) >> 23) + BROUGHT - 1 as Gun : f & ROCKETING ? RPG : (f & (SNIPING | PISTOLING)) === (SNIPING | PISTOLING) ? MACHINE : f & SNIPING ? SNIPER : f & PISTOLING ? PISTOL : RIFLE;
 export type PlayerView = {
   car?: number;
   /** Below 0 for a robot, which also has its name here. */
@@ -93,7 +93,7 @@ export type PlayerView = {
 /** A paintball in flight. `at` and `v` are as fired, at the end of server tick `tick`. It flies exactly as physics.ts stepBall does. */
 export type BallView = { b: number; by: number; seq: number; tick: number; at: Vec; v: Vec; gun: Gun; /** A sentry's of theirs fired it, so no control of theirs did. */ sentry?: 1 };
 /** A mark left on the world. `by` gives the colour, and `c` is that colour's index: team in team modes, else room colour, so it outlives a player who left. */
-export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec };
+export type Paint = { b: number; by: number; c: number; at: Vec; n: Vec; /** From a gun that leaves a mark of its own (rules.ts GunSpec `leaves`). */ gun?: Brought };
 export type Splat = { by: number; on: number; /** Caught outside Elimination's ring, so `by` is themselves. */ ring?: 1; /** Ran out of breath under water, likewise. */ sea?: 1 };
 /** How someone went out for good, in Elimination or in overtime: splatted, caught outside the ring, out of breath under water, away too long, or they came after it began. */
 export type Fate = 'splat' | 'ring' | 'sea' | 'away' | 'late';
@@ -105,8 +105,8 @@ export type GameEvent = { id: number } & (
   /** Ball `b` hit the world. Water splashes instead of keeping paint. `n` is the face's normal. Draw it here even if your own copy of the ball hit something else. */
   | ({ e: 'paint'; /** Part of a blast, which makes its own noise. */ quiet?: 1 } & Paint)
   | { e: 'toss'; by: number; at: Vec }
-  /** A grenade went off, or with `rocket` an RPG's rocket, whose blast is smaller. What it painted and hit have events of their own. */
-  | { e: 'boom'; by: number; at: Vec; rocket?: 1 }
+  /** A grenade went off, or with `rocket` an RPG's rocket, whose blast is smaller, or what `gun` fires. What it painted and hit have events of their own. */
+  | { e: 'boom'; by: number; at: Vec; rocket?: 1; gun?: Brought }
   | { e: 'placed'; by: number; at: Vec }
   /** Ball `b` hit a player. `n` faces back along its flight. An `out` follows, unless it is `safe`: their shield, a base or friendly fire rules stopped it counting. */
   | { e: 'hit'; b: number; by: number; on: number; at: Vec; n: Vec; safe?: 1 }

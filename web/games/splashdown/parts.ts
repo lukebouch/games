@@ -145,3 +145,9 @@ export type Shown = {
   /** What someone who is out can turn into. */ turns?: string;
 };
 export type Show = (s: Stage) => Shown;
+/** Pins for the nearest of each kind within `far` metres, saying what it is: a map with one for everything can't be read, and one that doesn't say what it is for is no use. */
+export function nearby<T extends { x: number; z: number; kind: string }>(all: readonly T[], me: { x: number; z: number }, far: number, name: (o: T) => string, colour: (o: T) => string): Pin[] {
+  const best = new Map<string, [number, T]>();
+  for (const o of all) { const d = Math.hypot(o.x - me.x, o.z - me.z); if (d < far && d < (best.get(o.kind)?.[0] ?? Infinity)) best.set(o.kind, [d, o]); }
+  return [...best.values()].map(([, o]) => { const n = name(o); return { x: o.x, z: o.z, c: colour(o), kind: 'spot', name: n[0].toUpperCase() + n.slice(1) }; });
+}

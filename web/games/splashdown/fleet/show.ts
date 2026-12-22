@@ -9,7 +9,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Hang } from '../../paintball/arena.ts';
 import { lit } from '../../paintball/shading.ts';
 import { cast } from '../../paintball/world.ts';
-import type { Show, Spot } from '../parts.ts';
+import { nearby, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { SPEC, WHEELS, isBoat } from './craft.ts';
 import { AGROUND, ALOFT, BOOST, CRAFT, HORN, SKID, type Craft } from './drive.ts';
@@ -287,8 +287,8 @@ export const showFleet: Show = stage => {
     gadget: () => { const own = mine(); return own && !own[1] ? 'Horn' : null; },
     idle: () => { const own = mine(); return !!own && !own[1]; },
     meters() { const d = me()?.drive; return !d ? [] : SPEC[d.kind].boost > 1 && d.fuel < 0.995 ? [{ label: 'Boost', n: d.fuel, c: '#ffd23f', low: d.fuel < 0.1 }] : []; },
-    /** Only empty ones, and only near by. */
-    pins() { const m = me(), own = mine(); return !m || m.aboard ? [] : ships.filter(s => s !== own?.[0] && !s.seats.some(Boolean) && Math.hypot(s.x - m.x, s.z - m.z) < 110).map(s => ({ x: s.x, z: s.z, c: colourOf(s.kind, s.n), kind: 'spot' as const })); },
+    /** Only empty ones. */
+    pins() { const m = me(), own = mine(); return !m || m.aboard ? [] : nearby(ships.filter(s => s !== own?.[0] && !s.seats.some(Boolean)), m, 110, s => SPEC[s.kind].name, s => colourOf(s.kind, s.n)); },
     blocks(...way) { poses.length = 0; for (const s of ships) poses.push([s, s.kind]); return stopped(poses, ...way); },
   };
 };

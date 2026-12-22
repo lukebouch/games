@@ -12,7 +12,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { under, waterAt } from '../fleet/solid.ts';
 import { glimpse } from '../guide/glimpse.ts';
-import type { Show, Spot } from '../parts.ts';
+import { nearby, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { nowAndThen, strideOf } from '../wildlife/bones.ts';
 import { DESERT, GRASS, ROCK, SAND, SNOW, WOODS, cellAt, landOf } from '../wildlife/land.ts';
@@ -363,8 +363,8 @@ export const showSteeds: Show = stage => {
         tortoise: ['Its shell stops water'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
       }[b.kind], `${forDevice({ keys: 'G', pad: 'Left', touch: 'Take' })} to get off`].filter(Boolean).join(' · ');
     },
-    /** Only those nobody is on, and only near by. */
-    pins() { const m = me(); return !m || m.aboard ? [] : all.filter(b => !b.rider && b.id !== ride && Math.hypot(b.x - m.x, b.z - m.z) < 100).map(b => ({ x: b.x, z: b.z, c: PIN[b.kind], kind: 'spot' as const })); },
+    /** Only those nobody is on. */
+    pins() { const m = me(); return !m || m.aboard ? [] : nearby(all.filter(b => !b.rider && b.id !== ride), m, 100, b => SPEC[b.kind].name, b => PIN[b.kind]); },
     blocks(...way) { poses.length = 0; for (const b of all) poses.push([b, KINDS.indexOf(b.kind), b.rider > 0]); if (hitch.has) poses.push([hitch as unknown as Beast, KINDS.length, false]); return stopped(poses, ...way); },
   };
   function seen(at: Spot) { eye.x = at.x; eye.y = at.y + 1.65; eye.z = at.z; return at; }

@@ -133,7 +133,7 @@ try {
   await page.waitForTimeout(800);
   await page.locator('#start').click();
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
-  await go.waitFor({ timeout: 60_000 }); await go.click(); await page.waitForTimeout(1500);
+  await go.waitFor({ timeout: 60_000 }); await (by === 'touch' ? go.tap() : go.click()); await page.waitForTimeout(1500);
   const t = visit(page);
   if (!robots) await t.server('for (const q of m.players) if (q !== p && q.alive) { q.alive = false; }');
   const { default: follow } = await import(pathToFileURL(resolve(plan)).href) as { default: (t: Visit) => Promise<void> };

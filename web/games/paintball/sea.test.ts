@@ -3,7 +3,7 @@ import test from 'node:test';
 import { PerspectiveCamera } from 'three';
 import { bake, isSea, seaLevel, type Baked } from './bake.ts';
 import { Kit } from './kit.ts';
-import { ABOVE, apart, BELOW, CROSSING, Sea, sea, surfaceAt } from './sea.ts';
+import { ABOVE, apart, BELOW, CROSSING, curtain, FOOT, Sea, sea, surfaceAt } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { pools } from './underwater.ts';
 import { waterPatches } from './water.ts';
@@ -129,4 +129,13 @@ test('paint that hits something deep in the sea hangs there as a cloud, and does
 });
 test('paint that hits the water itself, or anything in a pond, still splashes', () => {
   for (const [deep, y] of [[true, -0.7], [false, -0.7], [false, -2]] as const) { const { s, rings, sounds } = shot(deep, y); assert.equal(s.puffs.length, 0, `${deep} ${y}`); assert.equal(rings.length, 1); assert.deepEqual(sounds, [-0.6]); }
+});
+test('the ring over a sea is as solid as on any map wherever anyone stands, with a foot along the water that stands out', () => {
+  const g = curtain(-0.6, -40, 140), pos = g.getAttribute('position'), tint = g.getAttribute('color'), rows = new Map<number, number[]>();
+  for (let i = 0; i < pos.count; i++) { const y = Math.round(pos.getY(i) * 10) / 10; if (!rows.has(y)) rows.set(y, []); if (i % 161 < 160) rows.get(y)!.push(tint.getW(i) * FOOT); }
+  const mean = (y: number) => { const l = rows.get(y)!; return l.reduce((a, b) => a + b, 0) / l.length; };
+  for (const y of [-40, 1.3, 33.4]) assert.ok(Math.abs(mean(y) - 1) < 0.02, `${y} ${mean(y)}`);
+  assert.ok(mean(0.8) > 2); assert.ok(mean(140) < 0.5);
+  // The scene is as solid as the material says times FOOT, so nothing here may be more than whole.
+  for (let i = 0; i < tint.count; i++) assert.ok(tint.getW(i) <= 1);
 });

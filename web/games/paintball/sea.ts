@@ -2,7 +2,7 @@
 // Only a world with deep water turns any of this on. All it needs of where the surface is comes from `sea.level` and the swell (water.ts).
 import { isSea } from './bake.ts';
 import type { Bounds, World } from './world.ts';
-import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix3, NearestFilter, type PerspectiveCamera, RedFormat, RepeatWrapping, Vector3, Vector4 } from 'three';
 import { waves } from './water.ts';
 
 /** The eye is above the water, below it (or in a room of air down there), or so near the surface that each pixel must ask. */
@@ -39,6 +39,25 @@ export function swellAt(x: number, z: number, t: number) {
 }
 /** Where the surface is just now over open water. */
 export const surfaceAt = (x: number, z: number) => uniforms.seaLevel.value + swellAt(x, z, uniforms.seaTime.value);
+
+/** By how much more solid the foot of `curtain` is than the rest. */
+export const FOOT = 2.5;
+/** The ring's wall over a sea, a metre across and as tall as it is. Seen through from the air an even tint is only a sea of another colour, so it hangs in folds,
+ * thins out above where anyone stands, and has a bright foot along the water. */
+export function curtain(level: number, lo: number, hi: number) {
+  const rows = [[lo, 1], [level - 0.9, 1], [level - 0.6, FOOT], [level + 1.4, FOOT], [level + 1.9, 1], [level + 34, 1], [level + 95, 0.45], [hi, 0.3]], n = 160;
+  const pos = new Float32Array(rows.length * (n + 1) * 3), tint = new Float32Array(rows.length * (n + 1) * 4).fill(1), idx: number[] = [];
+  rows.forEach(([y, k], j) => {
+    for (let i = 0; i <= n; i++) {
+      const o = j * (n + 1) + i, a = i / n * Math.PI * 2;
+      pos.set([Math.sin(a), y, Math.cos(a)], o * 3); tint[o * 4 + 3] = Math.min(1, k * (i % 2 ? 1.3 : 0.7) / FOOT);
+      if (i < n && j < rows.length - 1) idx.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1);
+    }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(tint, 4)); g.setIndex(idx);
+  return g;
+}
 
 /** One texel to a metre: nothing where no sea covers it, or else how deep it is there, in tenths of a metre and one over. */
 function wetMap(w: World, level: number) {

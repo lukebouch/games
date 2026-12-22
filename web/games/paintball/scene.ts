@@ -25,7 +25,7 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
-import { ABOVE, BELOW, Sea, sea } from './sea.ts';
+import { ABOVE, BELOW, curtain, FOOT, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { Underwater } from './underwater.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
@@ -149,7 +149,7 @@ export class Field {
   private shadowR = 100;
   private appliedLevel: Level | null = null;
   /** Elimination's ring, as a wall from deep underground to high in the sky, scaled to its size each frame. */
-  private wall = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), sunk(new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false })));
+  private wall: Mesh<BufferGeometry, MeshBasicMaterial> = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), sunk(new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false })));
   /** Nothing of these is warm. */
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
@@ -1050,6 +1050,8 @@ void main() {
     }
     this.waterFast.side = on ? DoubleSide : FrontSide;
     this.sea = level === undefined ? undefined : new Sea(w, level);
+    const { wall } = this;
+    if (on || wall.material.vertexColors) { wall.geometry.dispose(); wall.geometry = on ? curtain(level, -40, w.ceiling + 40) : new CylinderGeometry(1, 1, 1, 160, 1, true); wall.material.vertexColors = on; wall.material.needsUpdate = true; }
   }
   private readonly white = new Color(); private readonly open = new Color();
   private readonly air = { colour: new Color(), near: 0, far: 0, seen: [] as boolean[], away: false };
@@ -1105,8 +1107,9 @@ void main() {
     m.visible = !!q && !!w && q.r > 0.05;
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
-    (m.material as MeshBasicMaterial).opacity = q.closing ? 0.3 : 0.1;
-    const lo = this.sea ? -40 : -12, hi = w.ceiling + 40;
+    m.material.opacity = q.closing ? 0.3 : 0.1;
+    if (this.sea) { m.material.opacity *= FOOT; m.position.set(q.x, 0, q.z); m.scale.set(q.r, 1, q.r); return; }
+    const lo = -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */

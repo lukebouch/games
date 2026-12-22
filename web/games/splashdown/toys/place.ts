@@ -6,6 +6,7 @@ import { spin } from '../../paintball/kit.ts';
 import { cast, groundAt, overlaps, waterAt, type World } from '../../paintball/world.ts';
 import type { Placed } from '../../paintball/level.ts';
 import { LOOT, PLACES } from '../places.ts';
+import { inTheWay } from '../railway/line.ts';
 import { newToy, type Kind, type Toy, type Where } from './toy.ts';
 
 /** What the ground is made of, by the colours scripts/splashdown-island/land.mjs paints it. */
@@ -29,7 +30,7 @@ type Spot = { x: number; y: number; z: number };
 function clear(w: World, x: number, z: number, { room, tall, ground, hung }: Where): number | null {
   if (!inside(w, x, z)) return null;
   const y = groundAt(w, x, z), r = room + 0.25;
-  if (waterAt(w, x, y + 0.02, z) !== undefined || y < SEA + 0.4) return null;
+  if (waterAt(w, x, y + 0.02, z) !== undefined || y < SEA + 0.4 || inTheWay(x, y, z, r)) return null;
   if (ground && !ground.some(g => GROUND[g].includes(capAt(w, x, z)))) return null;
   // Every metre column under it is as high, and none of them is road.
   for (let a = Math.floor(x - r); a <= Math.floor(x + r); a++) for (let b = Math.floor(z - r); b <= Math.floor(z + r); b++) if (groundAt(w, a + 0.5, b + 0.5) !== y || isRoad(w, a + 0.5, b + 0.5)) return null;

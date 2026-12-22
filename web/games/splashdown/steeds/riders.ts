@@ -25,7 +25,6 @@ const FAN = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.3, -2.3];
 export const rides = (kind: Name) => kind !== 'tortoise' && kind !== 'dolphin';
 
 type Trip = { to: Spot; /** Which one they are after or on. */ id: number; till: number; on: boolean; /** The nearest they have been, and when. */ best: number; at: number; way: number[]; plan: number };
-export type Riders = ReturnType<typeof riders>;
 
 /** `ones` are those there are, `free` whether one would have them, and `leave` gets them off. */
 export function riders(host: Host, land: () => Land, needs: (kind: Name) => Needs, ones: () => readonly Steed[], free: (id: number) => boolean, leave: (p: Player) => void) {

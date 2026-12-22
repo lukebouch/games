@@ -252,7 +252,6 @@ export const HATS = [
   } },
 ] as const satisfies readonly Hat[];
 
-export const HAT_COUNT = HATS.length;
 export const hatOf = (n: number): Hat => HATS[n] ?? HATS[0];
 export type HatName = (typeof HATS)[number]['name'];
 export const hatNamed = (name: HatName) => HATS.findIndex(h => h.name === name);

@@ -6,8 +6,9 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { meet, out, waterAt } from '../fleet/solid.ts';
 import { breathe } from '../sea/swim.ts';
+import { struck } from '../railway/shunt.ts';
+import { HERD, LOW, TALL, shapeOf, type Herd } from './ground.ts';
 import { whirling } from '../tempest/whirled.ts';
-import { HERD, shapeOf, type Herd } from './ground.ts';
 import { KINDS, SPEC } from './kinds.ts';
 import { ALOFT, TUCKED, moveOn, type Steed } from './move.ts';
 
@@ -97,7 +98,7 @@ export const mounted: Way = (w, b, m, k) => {
   delete b.swim; delete b.glide; delete b.line; delete b.jet;
   // A dolphin knows when somebody needs air better than they do.
   const up = q.kind === 'dolphin' && b.breath !== undefined && b.breath < SHORT;
-  const to = moveOn(w, q, up ? { ...k, b: k.b & ~K.CROUCH } : k, b.tide, b.herd, b.near);
+  const on = moveOn(w, q, up ? { ...k, b: k.b & ~K.CROUCH } : k, b.tide, b.herd, b.near), to = struck(w, on, b.train?.t, k.b & K.CROUCH ? LOW : TALL) ?? on;
   b.mount = to;
   sit(b, to, !!(k.b & K.CROUCH) && to.kind !== 'dolphin');
   const top = to.kind === 'dolphin' ? waterAt(w, b.x, b.z, b.tide) : sea;

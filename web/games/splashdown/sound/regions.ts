@@ -48,5 +48,3 @@ export function districtAt(x: number, z: number, was?: District | null): Distric
 }
 /** How much of a district's music there is somewhere: 1 in its regions, down to 0 well outside them. */
 export const nearness = (is: District, x: number, z: number) => clamp(1 - distance(is, x, z) / FADE, 0, 1);
-/** Every district, the nearest first. */
-export const byDistance = (x: number, z: number) => [...DISTRICTS].sort((a, b) => distance(a, x, z) - distance(b, x, z));

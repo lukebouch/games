@@ -101,15 +101,15 @@ test('a gilded chest stays shut without a key, keeps the key that opens it, and 
   assert.equal(m.view().chests[gilded], 1); assert.ok(!body(1).key);
   stand(1, 0, -4); go(EMPTIED + 0.1); const by = m.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12); assert.equal(by.length, 3); assert.ok(by.some(d => isGold(d.kind)));
 });
-test('G opens a chest from a step away, and does not swap a gun lying by it', () => {
+test('G opens a chest from a step away, and does not swap a gun lying behind them', () => {
   const { m, go, body, stand } = landed(), p = m.find(1)!;
   stand(1, 8, -6.2); go(0.2); assert.equal(m.view().chests[wooden], 0);
-  p.weapon.bag = undefined; m.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
+  p.weapon.bag = undefined; m.dropped = [{ id: 1, kind: 'rpg', p: [body(1).x, body(1).y, body(1).z + 1] }]; const gun = p.weapon.gun; stand(1, 8, -6.2);
   go(TICK, { b: K.DROP }); assert.equal(m.view().chests[wooden], 1); assert.equal(p.weapon.gun, gun);
 });
 test('a find of the sea bed is taken like any other, but no robot goes after one', () => {
-  const { m, go, body, stand } = landed(1), i = marksOf(world, 'loot').findIndex(c => c.x === 4 && c.z === -8), part = m.parts.find(q => q.lies)!;
-  const lie = () => [...part.lies!()].find(f => f.p[0] === 4 && f.p[2] === -8)!;
+  const { m, go, body, stand } = landed(1), i = marksOf(world, 'loot').findIndex(c => c.x === 4 && c.z === -8);
+  const lie = () => m.parts.flatMap(q => (q.lies ? [...q.lies()] : [])).find(f => f.p[0] === 4 && f.p[2] === -8)!;
   assert.ok(m.view().sunk[i] > 0); assert.ok(lie().far);
   const wants = m as unknown as { wants(p: unknown, f: unknown): boolean }, bot = { ...m.find(1)!, id: -5 };
   assert.ok(isRobot(bot.id)); assert.equal(wants.wants(bot, { kind: 'smock', n: 0, far: true }), false); assert.equal(wants.wants(bot, { kind: 'smock', n: 0 }), true);
@@ -125,7 +125,7 @@ test('there is a key for each gilded chest, and none in the place of what somewh
   }
 });
 test('on a day when every gun is a sniper or a pistol, so are those in chests and on the sea bed', () => {
-  const { m, go, body, stand } = landed(1, 3, DAYS.findIndex(d => d.name === 'Sharpshooters’ Day')), seen: Kind[] = [...m.parts.find(q => q.lies)!.lies!()].map(f => f.kind);
+  const { m, go, body, stand } = landed(1, 3, DAYS.findIndex(d => d.name === 'Sharpshooters’ Day')), seen: Kind[] = m.parts.flatMap(q => (q.lies ? [...q.lies()] : [])).map(f => f.kind);
   body(1).key = true; stand(1, 12, -7.2); go(0.2); stand(1, 0, -4); go(EMPTIED + 0.1); seen.push(...m.dropped.map(d => d.kind));
   assert.equal(m.dropped.length, 3); assert.ok(seen.every(k => GUN_OF[k] === undefined || /sniper|pistol/i.test(k)), seen.join());
 });

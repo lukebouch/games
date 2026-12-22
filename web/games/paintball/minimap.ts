@@ -6,14 +6,14 @@ import type { World } from './world.ts';
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = { x: number; z: number; yaw: number; c: string; kind: 'me' | 'mate' | 'foe'; name?: string; /** 0 to 1, as a sighting fades. */ a?: number };
 /** `stand` is where a side's flag belongs. */
-export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'spot' | 'crate' | 'cross'; /** The hill's size. */ w?: number; d?: number; /** What a spot is called, if it says. */ name?: string };
+export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'hill' | 'spot' | 'crate' | 'cross' | 'line'; /** The hill's size. */ w?: number; d?: number; /** What a spot is called, if it says. */ name?: string; /** A line across the field, such as a railway, in metres, how wide it is drawn and, if it is broken, how. It lies under everything else. */ path?: Path2D; wide?: number; dash?: readonly number[] };
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now, and `next` the circle it closes to, if that is known. A name's `note` goes under it. */
 export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; next?: { x: number; z: number; r: number } | null; aim?: Aim; /** Laid over the whole field, under all else. */ flood?: CanvasImageSource | null; /** Places by name. */ names?: readonly { x: number; z: number; name: string; note?: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
-const UNDER: Pin['kind'][] = ['hill', 'stand', 'spot', 'crate', 'cross', 'flag'];
+const UNDER: Pin['kind'][] = ['line', 'hill', 'stand', 'spot', 'crate', 'cross', 'flag'];
 
 export class Minimap {
   readonly root: HTMLDivElement;
@@ -118,6 +118,10 @@ export class Minimap {
       }
       g.restore();
     };
+    for (const p of pins) if (p.path) {
+      const wide = (p.wide ?? 3) * k / s, dash = p.dash?.map(n => n * k / s) ?? [];
+      g.save(); g.setTransform(s, 0, 0, s, px(0), pz(0)); g.lineWidth = wide + 2.4 * k / s; g.strokeStyle = INK; g.stroke(p.path); g.setLineDash(dash); g.lineWidth = wide; g.strokeStyle = p.c; g.stroke(p.path); g.restore();
+    }
     if (f.ring) {
       // Shade all that is outside it, and draw its edge.
       const r = f.ring, x = px(r.x), y = pz(r.z), rr = Math.max(0, r.r * s);
@@ -145,7 +149,7 @@ export class Minimap {
       f.names.forEach((n, i) => { if (n.note && put[i].note) { g.strokeText(n.note, put[i].x, put[i].y + 12 * k); g.fillText(n.note, put[i].x, put[i].y + 12 * k); } });
       g.restore();
     }
-    for (const p of pins) if (p.kind !== 'flag') pin(p);
+    for (const p of pins) if (p.kind !== 'flag' && p.kind !== 'line') pin(p);
     // You on top of everyone else.
     for (const d of [...f.dots].sort((a, b) => +(a.kind === 'me') - +(b.kind === 'me'))) {
       g.save(); g.translate(px(d.x), pz(d.z)); g.scale(u, u); g.globalAlpha = d.a ?? 1;

@@ -32,6 +32,8 @@ export const NAMES: Record<Kind, string> = { rifle: 'Soaker', sniper: 'Long Jet'
 /** Something lying there, in metres, `y` being the ground under it. `n` is how many balls a gun someone left has in all, or how many there are of what is thrown or set down. */
 export type Find = { id: number; kind: Kind; p: [x: number, y: number, z: number]; n?: number };
 
+/** What spring boots add to a jump, in metres a second: up onto what takes others a climb. */
+export const SPRING = 3.6;
 /** How many slots anyone has for what they carry, a gun or a kind of thing in each. */
 export const SLOTS = 6;
 /** The most guns a robot carries, and kinds of things, which is about what it finds a use for. */

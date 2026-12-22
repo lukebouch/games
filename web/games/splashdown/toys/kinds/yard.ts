@@ -2,7 +2,7 @@
 import { elsewhere } from '../place.ts';
 import * as S from '../sounds.ts';
 import type { Kind } from '../toy.ts';
-import { BLUE, BOARD, BRASS, CREAM, DARK, GOLD, GREEN, INK, IRON, LEAF, MOSS, ORANGE, PARTY, PINK, PURPLE, RED, SKIN, STEEL, STONE, TAU, TEAL, WHITE, WOOD, YELLOW, ball, both, clamp, disc, drum, during, ease, hash, hop, picture, spring, sway, word } from '../craft.ts';
+import { BLUE, BOARD, BRASS, CREAM, DARK, GOLD, GREEN, INK, IRON, LEAF, MOSS, ORANGE, PARTY, PINK, PURPLE, RED, SKIN, STEEL, STONE, TAU, TEAL, WET, WHITE, WOOD, YELLOW, ball, both, clamp, disc, drum, during, ease, hash, hop, picture, spring, sway, word } from '../craft.ts';
 
 const HATS = [RED, BLUE, PURPLE, TEAL, ORANGE, PINK], COATS = [BLUE, GREEN, YELLOW, RED, PURPLE, TEAL];
 /** Splats a gnome puts up with before it hands something over and gives up gnoming. */
@@ -42,7 +42,7 @@ export const gnome: Kind = {
     else { for (const x of both) r.push().move(x * 0.24, 0.32, 0.02).rz(x * 2.5).box(0.09, 0.24, 0.1, coat, 0, 0.08, 0).pop(); }
     r.pop();
   },
-  hear(s, fx) { fx.play(s.n >= PATIENCE ? S.grumble : S.giggle, 1, 46); fx.burst(0, 0.6, 0, s.c, 5, 0.5); },
+  hear(s, fx) { fx.play(s.n >= PATIENCE ? S.grumble : S.giggle, 1, 46); fx.burst(0, 0.6, 0, WET, 5, 0.5); },
 };
 
 export const scarecrow: Kind = {
@@ -64,7 +64,7 @@ export const scarecrow: Kind = {
     const long = 1.7, up = during(s.age, 0, long) ? 4 * (s.age / long) * (1 - s.age / long) : 0;
     r.push().move(up * 0.25, h + 0.21 + up * 2.6, 0).rz(up * 0.6).ry(up ? s.age * 13 : 0); drum(r, 0.42, 0.05, '#c89a4a'); drum(r, 0.22, 0.2, '#d8ab58', 0.04); drum(r, 0.23, 0.06, RED, 0.06); r.push().move(0.2, 0.16, 0).rz(-0.5).up(0.03, 0.24, 0.07, TEAL).pop().pop().pop();
   },
-  hear(s, fx) { fx.play(S.after([0, S.rustle], [0.05, S.boing]), 1, 60); fx.burst(0, 1.7, 0, '#e8c45a', 12, 1.3); fx.burst(0, 1.4, 0, s.c, 5, 0.8); },
+  hear(s, fx) { fx.play(S.after([0, S.rustle], [0.05, S.boing]), 1, 60); fx.burst(0, 1.7, 0, '#e8c45a', 12, 1.3); fx.burst(0, 1.4, 0, WET, 5, 0.8); },
 };
 
 /** How many tins a machine holds, and how many splats it takes to be rid of them. */
@@ -107,15 +107,15 @@ export const hydrant: Kind = {
   runs(s, fx) { if (s.age < JET) fx.wet(0, 0, 0, 0.5); },
 };
 
-/** Lamps down the street, already part of the island. They keep the colour of whoever splatted them last, so a street can be read. */
+/** Lamps down the street, already part of the island. They glow blue once they are wet, so that anybody can see that somebody has been by. */
 export const lamp: Kind = {
   name: 'street lamp', where: [{ n: 60, on: 'street-lamp', room: 0, tall: 0 }],
   holds: [[0, 3.4, 0, 0.62, 0.62, 0.62]], rest: 0.1, size: 0.6, shade: 0, seen: 130, clean: true,
   look(r, s) {
     if (!s.n) return;
-    const k = 1 + sway(s.age, 3, 3) * 0.12; s.lit(true).box(0.56 * k, 0.44 * k, 0.56 * k, s.c, 0, 3.4, 0);
+    const k = 1 + sway(s.age, 3, 3) * 0.12; s.lit(true).box(0.56 * k, 0.44 * k, 0.56 * k, WET, 0, 3.4, 0);
     // A pool of it on the pavement, and moths of light about it.
-    if (s.far < 70) { r.box(2.2, 0.012, 2.2, s.c, 0, 0.012, 0).box(1.6, 0.014, 2.9, s.c, 0, 0.012, 0).box(2.9, 0.014, 1.6, s.c, 0, 0.012, 0); } s.lit(false);
+    if (s.far < 70) { r.box(2.2, 0.012, 2.2, WET, 0, 0.012, 0).box(1.6, 0.014, 2.9, WET, 0, 0.012, 0).box(2.9, 0.014, 1.6, WET, 0, 0.012, 0); } s.lit(false);
   },
   hear: (s, fx) => fx.play(S.after([0, S.ding(s.i % 5 + 2)], [0.02, S.tin]), 0.7, 46),
 };
@@ -157,7 +157,7 @@ export const snowman: Kind = {
     else if (hat === 2) { r.up(0.3, 0.26, 0.3, STEEL, 0, 0, 0).up(0.34, 0.04, 0.34, IRON, 0, 0, 0); r.push().move(0.2, 0.12, 0).rz(-1).box(0.02, 0.24, 0.02, IRON).pop(); } else { drum(r, 0.34, 0.05, '#c89a4a'); drum(r, 0.2, 0.15, '#d8ab58', 0.03); }
     r.pop().pop().pop();
   },
-  hear(s, fx) { fx.play(S.after([0, S.poof], [0.05, S.boing], [1.05, S.thud]), 0.9, 55); fx.burst(0, 1.2, 0, '#f7fbff', 16, 1.1); fx.burst(0, 1.2, 0, s.c, 5, 0.8); },
+  hear(s, fx) { fx.play(S.after([0, S.poof], [0.05, S.boing], [1.05, S.thud]), 0.9, 55); fx.burst(0, 1.2, 0, '#f7fbff', 16, 1.1); fx.burst(0, 1.2, 0, WET, 5, 0.8); },
 };
 
 export const outhouse: Kind = {
@@ -194,7 +194,7 @@ export const mailbox: Kind = {
     // Out come the letters.
     if (s.n && s.age < 6) for (let i = 0; i < 7; i++) { const a = (hash(i, s.n) - 0.5) * 1.6, v = 1.2 + hash(i, 5) * 1.5, t = Math.min(s.age, 0.55 + hash(i, 3) * 0.35), y = Math.max(0.02, 1.08 + t * 1.6 - t * t * 4.2), k = 1 - ease(s.age, 0.5, 5.4); r.push().move(Math.sin(a) * v * t, y, 0.35 + Math.cos(a) * v * t).ry(a * 3 + t * 5).rx(y > 0.03 ? t * 9 : 0).box(0.22 * k, 0.015, 0.15 * k, i % 3 ? WHITE : '#ffd9e4').box(0.05 * k, 0.018, 0.05 * k, PARTY[i], 0.06, 0, -0.03).pop(); }
   },
-  hear(s, fx) { fx.play(S.after([0, S.tin], [0.05, S.squeal(2)], [0.1, S.rustle]), 0.9, 40); fx.burst(0, 1.1, 0.4, s.c, 4, 0.5); },
+  hear(s, fx) { fx.play(S.after([0, S.tin], [0.05, S.squeal(2)], [0.1, S.rustle]), 0.9, 40); fx.burst(0, 1.1, 0.4, WET, 4, 0.5); },
 };
 
 /** Phones that are part of the island. Splat one and another, somewhere else, rings. */

@@ -7,7 +7,7 @@ import { block } from '../../paintball/nav.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { bulky } from '../fleet/fleet.ts';
-import { CRAFT } from '../fleet/drive.ts';
+import { BASKET_AT } from '../fleet/drive.ts';
 import { waterAt } from '../fleet/solid.ts';
 import { AGAINST, jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { ASHORE } from '../places.ts';
@@ -187,14 +187,14 @@ export function balloons(host: Host, sky: Sky['sky'], there: readonly { x: numbe
 
   const robots = aeronauts(host, () => all, { board, getOut, height });
   /** Every basket, for whoever walks or drives into one. */
-  const bulk = () => all.flatMap(({ at: q, now }) => [CRAFT.indexOf('balloon'), K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(now.yaw), K.mm(q.vx), K.mm(q.vz)]);
+  const bulk = () => all.flatMap(({ at: q, now }) => [BASKET_AT, K.mm(q.x), K.mm(q.y), K.mm(q.z), K.mm(now.yaw), K.mm(q.vx), K.mm(q.vz)]);
   let baskets = bulk();
   bulky.set(w, () => baskets);
   balloonsOf.set(w, { all: () => all.map(c => c.at), push: (id, vx, vy, vz) => { const c = all[id]; put(c, { ...c.at, vx, vy, vz, tied: false, down: false }); }, tear: (id, holes) => { for (let i = 0; i < holes; i++) tear(all[id], 0, Math.floor(rnd() * 512), 1); } });
   const highest = new Map<number, number>();
   const shape = (c: One): Fat | null => c.flat > 0.15 ? null : fatOf(c.design);
   return {
-    balloons: all,
+    is: 'balloon', balloons: all,
     press(p) {
       if (inside(p)) { getOut(p); return true; }
       const c = handy(p);

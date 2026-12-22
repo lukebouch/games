@@ -2,7 +2,7 @@ import type { ServerContext } from '../../kit/game.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { PaintballMatch, type Player } from '../paintball/match.ts';
+import { PaintballMatch, type Player, type Seen } from '../paintball/match.ts';
 import type { Step } from '../paintball/inbox.ts';
 import { guideOf } from '../paintball/nav.ts';
 import { fieldFor, inRing } from '../paintball/ring.ts';
@@ -23,6 +23,8 @@ import { fleet } from './fleet/fleet.ts';
 import { balloons } from './balloons/balloons.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
+import { railway } from './railway/railway.ts';
+import { broughtOn } from './railway/step.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
@@ -30,7 +32,7 @@ import { tempest } from './tempest/tempest.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
 import { band } from './band/server.ts';
-import type { Host, Part } from './parts.ts';
+import { plainly, type Host, type Part } from './parts.ts';
 import { pick as pickSky, skies } from './skies/skies.ts';
 import { steeds } from './steeds/steeds.ts';
 import { steer } from './pilot.ts';
@@ -59,7 +61,7 @@ import { gulls } from './gull/server.ts';
 import { folk } from './folk/server.ts';
 import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
 import { read, type Input } from './wardrobe/wish.ts';
-import type { Chute, Own, View } from './protocol.ts';
+import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import * as R from './rules.ts';
 import { kindIn } from './slots.ts';
 
@@ -104,6 +106,8 @@ export class Splashdown extends PaintballMatch {
   private finds = 0;
   /** The last thing each person picked up. */
   private got = new Map<number, NonNullable<Own['got']>>();
+  /** What a press of G would go to for each person, as `Own.use` tells them, looked into every few ticks. */
+  private readonly meant = new Map<number, string>();
   /** Set once everything here is, as Paintball's own constructor places everyone first. */
   private aloft = 0;
   private since = 0;
@@ -141,7 +145,7 @@ export class Splashdown extends PaintballMatch {
     const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
     let wild: ReturnType<typeof wildlife>;
     let herd: ReturnType<typeof steeds>, plants: ReturnType<typeof forage>;
-    const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks), tunes];
+    const parts = [locals, railway(host, DAYS[this.day]), herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), this.dressed = dress(host, states), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks), tunes];
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
     const up = balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 })), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground);
     const kept = [...about, ...statesOf(states).flatMap(s => s.finds.map(([x, , z]) => ({ x, z, room: 0 }))), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : [])), ...tunes.posts.map(({ x, z }) => ({ x, z, room: 1.5 })), ...up.balloons.map(({ at: { x, z } }) => ({ x, z, room: 4 }))];
@@ -193,15 +197,23 @@ export class Splashdown extends PaintballMatch {
   /** There are no ranks: what anyone has, they found. */
   protected override earn() {}
   protected override rankAs() {}
-  override viewFor(id: number): Own { const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); return Object.assign({ ...own, ...(got ? { got } : {}) }, ...this.parts.map(q => q.own?.(id))); }
+  override viewFor(id: number): Own { const { rank: _, ...own } = super.viewFor(id), got = this.got.get(id); const use = this.meant.get(id); return Object.assign({ ...own, ...(got ? { got } : {}), ...(use === undefined ? {} : { use }) }, ...this.parts.map(q => q.own?.(id))); }
 
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air && b.laid) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
-    if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, k);
+    if (!up && k.b & K.DROP && !this.parts.some(q => !q.reach && q.press?.(p))) for (const q of this.uses(p, k)) if (q ? q.press!(p) : this.take(p, k)) break;
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
+  }
+  /** Everything a press of G could go to, for them, the plainest first: a part, or null for what lies at their feet. */
+  private uses(p: Player, k?: K.Control): (Part | null)[] {
+    const all: [number, Part | null][] = [];
+    for (const q of this.parts) { const at = q.reach?.(p); if (at) all.push([plainly(p, at), q]); }
+    const [find] = this.swaps(p, k);
+    if (find) all.push([plainly(p, { x: find.p[0], z: find.p[2] }), null]);
+    return all.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   }
   /** Where they last came down, as a cannon or a geyser has them do it again. */
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
@@ -213,6 +225,7 @@ export class Splashdown extends PaintballMatch {
     for (const q of this.parts) { const at = q.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
     return near;
   }
+  protected override asShown(by: number, p: Player, at: Seen, back: number) { return broughtOn(this.land, this.find(by)?.body, p.body, at, this.ticks, back); }
   protected override struck(p: Player, at: K.Vec) { this.met?.hit?.(p, at); }
   protected override painted(by: number, at: K.Vec, n: K.Vec) { for (const q of this.parts) q.painted?.(by, at, n); }
   protected override boomed(p: Player, at: K.Vec, reach: number) { for (const q of this.parts) q.boom?.(p, at, reach); }
@@ -288,10 +301,12 @@ export class Splashdown extends PaintballMatch {
       yield f;
     }
   }
-  /** Picks up the first of those. `k` is their control, when they asked. */
-  private take(p: Player, k?: K.Control) {
+  /** What at their feet they would only take if asked, the plainest first. */
+  private swaps(p: Player, k?: K.Control) { return [...this.takes(p, true, k)].sort((a, b) => plainly(p, { x: a.p[0], z: a.p[2] }) - plainly(p, { x: b.p[0], z: b.p[2] })); }
+  /** Picks up the first of those, or of what they want. `k` is their control, when they asked. Whether there was anything. */
+  private take(p: Player, k?: K.Control): boolean {
     const b = p.body as Jumper;
-    for (const f of this.takes(p, !!k, k)) {
+    for (const f of k ? this.swaps(p, k) : this.takes(p, false)) {
       const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun);
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
@@ -308,8 +323,9 @@ export class Splashdown extends PaintballMatch {
       }
       else if (isWorn(kind)) b[kind] = true;
       if (!isRobot(p.id)) this.got.set(p.id, { n: (this.got.get(p.id)?.n ?? 0) + 1, kind, ...(more ? { more: 1 as const } : {}) });
-      return;
+      return true;
     }
+    return false;
   }
   /** `draws` has it in hand at once, for what was. */
   private takeGun(p: Player, gun: G.Gun, gold: boolean, n: number, at: readonly [number, number, number], draws: boolean) {
@@ -399,6 +415,7 @@ export class Splashdown extends PaintballMatch {
     if (!this.phase.is('play')) return;
     if (!this.aloft++) this.since = this.ticks - 1;
     if (this.ticks % 6 === 0) for (const p of this.players) if (p.alive && (p.body.ground || (p.body as Jumper).swim) && !(p.body as Jumper).aboard) { this.take(p); if (isRobot(p.id)) this.crew!.robot(p).gun = this.pick(p); }
+    for (const p of this.players) if (!isRobot(p.id) && (this.ticks + p.id) % 3 === 0) { const b = p.body as Jumper, [to] = p.alive && !b.aboard && !b.air ? this.uses(p) : []; if (to === undefined) this.meant.delete(p.id); else this.meant.set(p.id, to ? to.is ?? USE_ELSE : USE_FIND); }
     for (const p of this.players) { let pack = this.smocks.has(p.id) ? weightOf('smock') : 0; for (const kind of kindsOf(p)) pack += weightOf(kind) * manyOf(p, kind); (p.body as Jumper).pack = pack; }
     for (const q of this.parts) q.tick?.();
     for (const p of this.players) if (p.alive) settle(p);

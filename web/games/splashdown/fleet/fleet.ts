@@ -7,8 +7,8 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
-import { opening } from '../canopy.ts';
 import { AGAINST, jumper, type Host, type Part } from '../parts.ts';
+import { shunted } from '../railway/shunt.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
@@ -23,8 +23,6 @@ export type { Told };
 const FAR = 16, CLOSE = 4;
 /** Ticks at rest before one is left alone, and that a horn is heard for at the least. */
 const SETTLE = 30, TOOT = 5;
-/** How high over the ground a parachute opens for whoever jumps from the balloon. */
-const CHUTE = 9;
 /** Robots get in with someone of theirs who stops within this many metres of them, for this many ticks, and out again so many after nobody drives. */
 const HAIL = 22, WAIT = 25, LEFT = 60;
 /** How near the middle of a robot may come to the side of one that stands there, in metres: a little over half its own width. */
@@ -37,11 +35,11 @@ export const craftOf = new WeakMap<World, { all(): readonly Drive[]; push(id: nu
 export const bulky = new WeakMap<World, () => readonly number[]>();
 export const fleet = (host: Host): Part => {
   const w = host.world, all: One[] = [];
-  for (const m of w.marks ?? []) if (m.kind === 'craft' && m.is !== 'balloon' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
+  for (const m of w.marks ?? []) if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) {
     const kind = m.is as Craft, moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
     all.push({ at: parked(all.length, kind, m.x, m.y, m.z, m.yaw), seats: SPEC[kind].seats.map(() => 0), awake: !moored, still: 0, trail: [], vx: 0, vz: 0, toot: 0, stood: 0, empty: 0, moored });
   }
-  const fits = (q: Drive, x: number, z: number) => q.kind === 'sub' || q.kind === 'balloon' ? clear(w, q.kind, x, q.y, z, q.yaw) : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
+  const fits = (q: Drive, x: number, z: number) => q.kind === 'sub' ? clear(w, q.kind, x, q.y, z, q.yaw) : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
   const wake = (c: One) => { c.awake = true; c.still = 0; c.moored = false; };
   /** Which one someone is in, and in which of its seats. */
   const seatOf = (p: Player): [One, number] | null => { const b = jumper(p), c = all[b.drive?.id ?? b.seat?.id ?? -1], n = c?.seats.indexOf(p.id) ?? -1; return n < 0 ? null : [c, n]; };
@@ -99,16 +97,10 @@ export const fleet = (host: Host): Part => {
     if (!at) { let_go(p); return; }
     const [c, n] = at;
     if (!n && b.drive) c.at = b.drive;
-    const q = c.at, spot = besides(c, n, true) ?? besides(c, n, false), high = q.kind === 'balloon' && (cast(w, q.x, q.y - 0.05, q.z, 0, -1, 0, 60)?.dist ?? 60);
+    const q = c.at, spot = besides(c, n, true) ?? besides(c, n, false);
     let_go(p);
     b.ground = false; b.vx = q.vx * 0.6; b.vz = q.vz * 0.6; b.vy = Math.min(0, q.vy);
-    if (high && high > 2) {
-      // Over the side of the basket, with a parachute if there is height enough for it to open.
-      const o = out(q, SPEC.balloon.wide + 0.6, 0, 0);
-      if (P.fits(w, o.x, q.y, o.z)) { b.x = o.x; b.z = o.z; }
-      b.y = q.y;
-      if (high > CHUTE) { b.air = opening(p.yaw); delete b.laid; }
-    } else if (spot) { b.x = spot.x; b.y = spot.y; b.z = spot.z; if (!spot.afloat) b.vx = b.vz = 0; }
+    if (spot) { b.x = spot.x; b.y = spot.y; b.z = spot.z; if (!spot.afloat) b.vx = b.vz = 0; }
     else { b.x = q.x; b.y = q.y + SPEC[q.kind].high + 0.05; b.z = q.z; }
     if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);
   }
@@ -158,6 +150,7 @@ export const fleet = (host: Host): Part => {
 
   craftOf.set(w, { all: () => all.map(c => c.at), push(id, vx, vz) { const c = all[id]; if (SPEC[c.at.kind].seats.length && !c.moored) put(c, { ...c.at, vx, vz }); } });
   return {
+    is: 'craft',
     press(p) {
       const at = seatOf(p);
       if (!at) return getIn(p);
@@ -200,6 +193,7 @@ export const fleet = (host: Host): Part => {
         c.stood = p && slow ? c.stood + 1 : 0; c.empty = p ? 0 : c.empty + 1;
       }
       for (let i = 0; i < all.length; i++) if (all[i].awake) for (let j = 0; j < all.length; j++) if (j !== i && (j > i || !all[j].awake)) bump(all[i], all[j]);
+      for (const c of all) { const to = shunted(w, host.ticks, c.at, SPEC[c.at.kind], (x, z) => fits(c.at, x, z)); if (to) put(c, to); }
       for (const c of all) {
         keep(c);
         if (c.awake) { c.trail.push(c.at); if (c.trail.length > REWIND + 1) c.trail.shift(); }
@@ -234,7 +228,7 @@ export const fleet = (host: Host): Part => {
   function hailed(p: Player): One | null {
     const b: Jumper = jumper(p);
     for (const c of all) {
-      if (c.stood < WAIT || c.at.kind === 'jetski' || c.at.kind === 'balloon' || c.seats.indexOf(0, 1) < 0 || Math.hypot(c.at.x - b.x, c.at.z - b.z) > HAIL || Math.abs(c.at.y - b.y) > 4) continue;
+      if (c.stood < WAIT || c.at.kind === 'jetski' || c.seats.indexOf(0, 1) < 0 || Math.hypot(c.at.x - b.x, c.at.z - b.z) > HAIL || Math.abs(c.at.y - b.y) > 4) continue;
       const d = host.find(c.seats[0]);
       if (d && !isRobot(d.id) && d.team === p.team) return c;
     }

@@ -102,7 +102,7 @@ export type Extra = {
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
-    air(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
+    air(): { yaw: number; roll: number; up: number; back: number; pitch?: number; /** It only turns the view round with it, and leaves the camera where it is. */ only?: boolean } | null;
     /** Clothes of their own, in place of those for their rank, or null. */
     dress(id: number): Outfit | null;
     /** What else they wear, drawn from where they stand. */
@@ -122,6 +122,8 @@ export type Extra = {
     status(): string;
     /** Whether there is nothing to do with a gun for now, so neither it nor its cards are shown. */
     idle(): boolean;
+    /** Whether they get about some other way than on foot, which what a new player is told doesn't go for. */ carried(): boolean;
+    /** Which way it is to where they should be, once they are outside the ring. */ way(): string;
     names: Frame['names'];
     /** What of theirs runs down, such as breath. */
     meters(): Meter[];
@@ -323,12 +325,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     ...(extra?.options ?? []),
     { kind: 'range', label: 'Look speed', min: SENS[0], max: SENS[1], step: 0.05, get: () => input.prefs.sens, set: sens => input.set({ sens }), shown: n => n.toFixed(2) },
     { kind: 'range', label: 'Field of view', min: FOV[0], max: FOV[1], step: 1, get: () => input.prefs.fov, set: fov => input.set({ fov }) },
-    { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind paintballs.', locked: blurLocked,
+    { kind: 'range', label: 'Motion blur', min: 0, max: 100, step: 5, title: 'Blur the edges on quick turns and leave short streaks behind ' + (extra?.water ? 'water balloons.' : 'paintballs.'), locked: blurLocked,
       get: blurAmount, set: blur => input.set({ blur }), shown: n => n ? n + '%' : 'Off' },
     toggle('Turn up and down over', 'invert'),
     toggle('Raw mouse', 'raw', { title: 'Ignore the system’s mouse speed and acceleration', hidden: () => device() !== 'keys' }),
     toggle('Scroll up for a brighter light', 'wheelUp', { hidden: () => !night || device() !== 'keys' }),
-    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight, reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.', locked: () => saving() && 'Battery saver uses low lighting',
+    { kind: 'choice', label: 'Lighting', choices: LIGHTING, title: 'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight'
+      + (extra ? ' and reflections. Ultra adds volumetric clouds, rolling mist and windblown grass.' : ', reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.'), locked: () => saving() && 'Battery saver uses low lighting',
       get: () => (saving() ? 'Low' : field.lighting), set: l => { field.lighting = l as Lighting; lighting.set(field.lighting); } },
   ]);
   let soundedSens = input.prefs.sens, shownView = input.prefs.view;
@@ -369,7 +372,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   // ---- state ----
-  const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]));
+  const lessons = new Lessons(learned.get(), done => learned.set([...new Set([...learned.get(), ...done])]), extra ? 1 : Infinity);
   const ahead = new Predictor(settings.elytra === 1, drops, extra?.step), past = new Timeline<Seen>(), bodies = new Map<number, Body>();
   /** The field as built, and as this match has it. */
   let plain: World | null = null;
@@ -968,7 +971,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (flying && flown) { input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw)); input.pitch = clamp(input.pitch + (flying.pitch ?? 0) - (flown.pitch ?? 0), -K.MAX_PITCH, K.MAX_PITCH); }
     if (flying) swung = flying; else behind = true;
     flown = flying;
-    aloft += ((flying && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));
+    aloft += ((flying && !flying.only && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));
     if (aloft < 0.01) aloft = 0;
     if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
     if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }
@@ -1502,7 +1505,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function lesson(now: number, taken: boolean, choosing: boolean): string | null {
     const m = ahead.me, v = snap!;
     if (!m || spectating || taken || v.phase !== 'play' || !input.active || input.scores || boardOn || hud.saying || !minimap.root.hidden || own.outside !== undefined
-      || cardsUp() || more?.idle()) return lessons.ask(null, device(), now);
+      || cardsUp() || more?.idle() || more?.carried()) return lessons.ask(null, device(), now);
     if (now >= nextLook) {
       nextLook = now + 0.25;
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);
@@ -1591,7 +1594,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     }
     const bare = alive && m?.down ? P.reaches(m, m) ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Pick up' }, device())} to pick up your gun` : 'No gun: you run twice as fast. Go back to it or to your base for one' : null;
     const lift = alive && !!liftAt(world!, m.x, m.y, m.z), change = alive && pickable() && !input.menu && !cardsUp() ? forDevice({ keys: 'Press E to change your gun', pad: 'Press LB to change your gun', touch: 'Tap your gun to change it' }, device()) : null;
-    hud.update({ bare, lesson: lesson(now, !!coaster || !!bare || lift, !!change), coaster: coaster ?? more?.ask() ?? null, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), title: extra!.name, idle: more.idle(), unranked: true, carried: carried(now), meters: more.meters(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
+    const here = coaster ?? more?.ask() ?? null;
+    hud.update({ bare, lesson: lesson(now, !!here || !!bare || lift, !!change), coaster: here, ...(more ? { status: snap!.phase === 'over' ? '' : more.status(), way: more.way(), title: extra!.name, idle: more.idle(), unranked: true, carried: carried(now), meters: more.meters(), card: more.card(input.prefs.map), radio: more.radio() } : {}), v: snap!, gap, aim, own, now, myId, spectating, gun: m?.gun ?? G.RIFLE, item: input.item, scoped: alive && throughScope(), wide: rifleScoped(), thermal: alive && peers(), heat: alive ? heat() : null, light: night ? litUp() : null, ammo: m?.ammo ?? 0, spare: m?.spare, reload: m?.reload ?? 0, hopper: m?.hopper ?? G.GUNS[G.RIFLE].hopper, refill: m?.refill ?? 1, alive, watching, auto, scores: input.scores || boardOn, cam: !!chased, watch: choosing() ? { id: chased === myId ? 0 : chased, more: !!nextUp(chased), turns: more?.turns ?? null } : null, soul: !!soul, change, safe: !!m && !!baseAt(world!, m.x, m.y, m.z), lift, pick: cardsUp() ? { on: input.gun, keys: input.picking, c: colorOf(snap!.players.find(p => p.id === myId)) } : null, settings });
     if (spectating) {
       const flying = !watching, choose = !auto && flying;
       ctx.hint(`${watching ? `Watching ${hud.name(watching)}` : 'Flying over the field'}. ${forDevice({

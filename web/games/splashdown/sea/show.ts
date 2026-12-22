@@ -192,8 +192,8 @@ export const showSwimmers: Show = stage => {
     },
     worn() { const m = me(); return [m?.scuba && 'Scuba tank', m?.fins && 'Fins'].filter(s => typeof s === 'string'); },
     meters() { const m = me(); return m?.breath === undefined || !m.swim && m.breath > BREATH * 0.9 ? [] : [{ label: 'Breath', n: Math.round(Math.max(0, m.breath) / BREATH * 50) / 50, c: '#6fdcff', low: m.breath < BREATH * LOW }]; },
+    warn: () => (low ? forDevice({ keys: 'Nearly out of breath: Space to come up', pad: 'Nearly out of breath: A to come up', touch: 'Nearly out of breath: hold Jump to come up' }) : null),
     ask() {
-      if (low) return forDevice({ keys: 'Nearly out of breath: Space to come up', pad: 'Nearly out of breath: A to come up', touch: 'Nearly out of breath: hold Jump to come up' });
       return me()?.swim && swam < TAUGHT ? forDevice({ keys: 'Look down and swim, or hold C, to dive', pad: 'Look down and swim, or hold B, to dive', touch: 'Look down and swim, or hold Crouch, to dive' }) : null;
     },
   };

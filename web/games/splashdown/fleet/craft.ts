@@ -8,7 +8,7 @@ export type Part = readonly [x0: number, y0: number, z0: number, x1: number, y1:
 export type Spec = {
   name: string;
   /** Where the feet of whoever is in each seat are, the driver's first. Sat down, their hips are 0.68 over that. */
-  seats: readonly Point[]; /** They stand in it. */ stands?: true;
+  seats: readonly Point[];
   /** Half its width and half its length, and its bottom and top, for meeting people and other craft. */
   wide: number; long: number; low: number; high: number;
   /** What of it stops paint. */ body: readonly Part[];
@@ -57,15 +57,8 @@ export const SPEC: Record<Craft, Spec> = {
     // The bubble is thick enough to stop paint too, as nobody shoots through the water into it.
     body: [[-1, -1, -1.7, 1, 0.35, 2], [-0.95, 0.35, -1.45, 0.95, 1.25, 0.55]],
   },
-  balloon: {
-    name: 'hot-air balloon', stands: true, seats: [[-0.46, 0.18, -0.46], [0.46, 0.18, -0.46], [-0.46, 0.18, 0.46], [0.46, 0.18, 0.46]],
-    wide: 1.15, long: 1.15, low: 0, high: 1.3, posts: [0], post: 0.95, top: 6, back: 6, go: 1.6, boost: 1, mass: 2,
-    body: [[-0.95, 0, -0.95, 0.95, 1.12, 0.95], [-3.2, 6, -3.2, 3.2, 14, 3.2]],
-  },
 };
-/** The balloon's bag against cliffs and trees: half its width, its bottom and its top. */
-export const BAG = { half: 2.6, low: 6.2, high: 14.5 } as const;
-/** How high it goes over the sea, in metres. */
+/** How high whatever is stuck looks for room, over the sea, in metres. */
 export const CEILING = 95;
 /** The most anything ever does along the ground, however it is helped: a boost down a hill, or the sea carrying it. */
 export const most = (k: Craft) => SPEC[k].top * SPEC[k].boost * 1.12;

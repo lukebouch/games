@@ -12,7 +12,7 @@ import { landOf } from '../wildlife/land.ts';
 import { grazing, lures } from './beasts.ts';
 import { met } from './ball.ts';
 import { grown, sow, type Grown, type Taken } from './place.ts';
-import { GLOW, HOT, LUNGS, NAMELESS, ODD, PUFFBALL, SLOTS, plantOf, type Effect, type Id } from './plants.ts';
+import { GLOW, HOT, LUNGS, NAMELESS, ODD, PUFFBALL, plantOf, type Effect, type Id } from './plants.ts';
 import { eat } from './step.ts';
 
 export type Told = {
@@ -55,15 +55,13 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   /** Whether they have their hands and mouth free: on their feet, or swimming. */
   const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !whirling(b); };
   const touches = (p: Player, g: Grown, more = 0) => { const b = p.body, up = g.y - b.y; return up > -2.1 && up < 1.5 && Math.hypot(g.x - b.x, g.z - b.z) < plantOf(g.kind).reach + more; };
-  /** How far off something is, counting twice as far to the side of where they look, and three times behind them. */
-  const off = (p: Player, o: Spot) => { const dx = o.x - p.body.x, dz = o.z - p.body.z; return 2 * Math.hypot(dx, dz) + dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw); };
   function nearest(p: Player, more = 0): Grown | null {
     let best: Grown | null = null, near = Infinity;
-    for (const g of food) { if (Math.abs(g.x - p.body.x) > 4 || Math.abs(g.z - p.body.z) > 4 || gone.has(g.n) || !touches(p, g, more)) continue; const d = off(p, g); if (d < near) { near = d; best = g; } }
+    for (const g of food) { if (Math.abs(g.x - p.body.x) > 4 || Math.abs(g.z - p.body.z) > 4 || gone.has(g.n) || !touches(p, g, more)) continue; const d = plainly(p, g); if (d < near) { near = d; best = g; } }
     return best;
   }
   const reach = (p: Player) => (free(p) ? nearest(p) : null);
-  /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. Boats, chests and the like have been asked already, and nothing grows by those. */
+  /** What G is for now, if it is for something to eat, and not more plainly for something else in reach. */
   function meant(p: Player): Grown | null {
     const g = reach(p);
     return g && h.reached(p).some(o => o !== g && plainly(p, o) < plainly(p, g)) ? null : g;
@@ -95,7 +93,7 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
     return !b.ate && h.rnd() < TASTE[id] * (plantOf(g.kind).does === GLOW && !b.swim ? 0.7 : 1) && !(plantOf(g.kind).does === HOT && b.y > 14);
   }
   return {
-    plants, eats,
+    is: 'plant', plants, eats,
     reach, press(p) { const g = meant(p); if (g) eats(p, g); return !!g; },
     tick() {
       const now = h.ticks;
@@ -142,4 +140,3 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   };
 };
 const spot = ({ x, y, z }: Grown): Spot => ({ x, y, z });
-export const patchOf = (n: number) => Math.floor(n / SLOTS);

@@ -31,7 +31,6 @@ const MARKS: readonly [name: string, svg: string][] = [
 let it: ReturnType<typeof bind> | null = null;
 /** Whether it is open. */
 export const reading = () => !!it?.dialog.open;
-export const closeGuide = () => it?.dialog.close();
 /** Whoever is playing, for the title page and for how it sounds, kept from when their match began. */
 let reader: From | null = null;
 export const lend = (to: From) => { reader = to; };

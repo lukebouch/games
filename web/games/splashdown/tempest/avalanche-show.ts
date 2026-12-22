@@ -6,6 +6,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Show } from '../parts.ts';
 import { nearest } from '../radio/lines.ts';
+import { ploughed } from '../railway/weather.ts';
 import { want } from '../sound/moments.ts';
 import { Lumps } from '../wave/spray.ts';
 import { Ahead } from './ahead.ts';
@@ -88,6 +89,7 @@ export const showAvalanche: Show = stage => {
       if (start && t < LASTS) { o.ahead.look(STEPS, AHEAD); if (o.ahead.done && !o.map) o.map = pathOf(w, o.ahead); }
       if (!ready || !a) return;
       follow(w, o, step);
+      if (start && t >= LASTS && ploughed(w, o.high, start + LASTS, Math.floor(start + t))) o.drift.stir();
       o.drift.draw(dt, t, a, b, Math.min(1, Math.max(0, (t - CRACK) / EVERY - step)), o.high, calm);
       const sees = (x: number, y: number, z: number, r: number) => field.inView(x, y, z, r), eye = field.cam.position, fog = field.stage.fog as unknown as { near: number; far: number };
       if (powder) {
@@ -133,7 +135,7 @@ export const showAvalanche: Show = stage => {
       if (still()) return { yaw: who, pitch: -0.9, roll: 0 };
       return { yaw: spin * 1.8 + who, pitch: -0.8 + Math.sin(spin * 3.7 + who) * 0.7, roll: Math.sin(spin * 4.3 + who * 2) * 0.8, hands: [[-0.6, 1 + 0.35 * Math.sin(spin * 10), -0.3], [0.6, 1 + 0.35 * Math.cos(spin * 9), -0.3]] };
     },
-    ask() {
+    warn() {
       const m = stage.me(), v = stage.view();
       if (!on || !m || m.aboard || !v?.slide[2]) return null;
       const jump = forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' });

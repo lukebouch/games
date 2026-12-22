@@ -35,7 +35,7 @@ const within = (p: Pose, kind: Craft, x: number, y: number, z: number) => {
 export function stopped(poses: Iterable<readonly [Pose, Craft]>, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
   let best: number | null = null;
   for (const [p, kind] of poses) {
-    const far = (kind === 'balloon' ? 16 : 4) + Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+    const far = 4 + Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
     if (Math.abs(p.x - ox) > far || Math.abs(p.z - oz) > far || Math.abs(p.y - oy) > far || within(p, kind, ox, oy, oz)) continue;
     const at = struck(p, SPEC[kind].body, ox, oy, oz, dx, dy, dz, 0.05);
     if (at !== null && (best === null || at < best)) best = at;

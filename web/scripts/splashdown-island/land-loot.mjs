@@ -28,7 +28,9 @@ const to = flood(n, [start]), from = flood(n, [start], { back: true }), { start:
 const roof = (x, y, z) => { const c = Math.floor(z + w.d / 2) * w.w + Math.floor(x + w.w / 2); for (let i = first[c]; i < first[c + 1]; i++) { const b = w.boxes[ids[i]]; if (!b.breeze && !b.hide && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y0 > y + 1.9 && b.y0 < y + 5 && b.x1 - b.x0 > 1.5 && b.z1 - b.z0 > 1.5) return true; } return false; };
 /** Not in the way of what is there already: a chest, a boat, the end of a ride. */
 const apart = (x, y, z) => w.marks.every(m => m.kind === 'secret' || Math.hypot(m.x - x, (m.y - y) * 0.5, m.z - z) > (m.kind === 'chest' ? 3 : 2.5) && (!m.to || Math.hypot(m.to[0] - x, m.to[2] - z) > 3));
-const clear = (x, y, z) => apart(x, y, z) && !overlaps(w, x - 0.62, y + 0.05, z - 0.62, x + 0.62, y + 1.8, z + 0.62) && fits(w, x, y + 0.01, z) && [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].every(([a, b]) => { const q = nodeAt(n, x + a, y, z + b, 0.3); return q >= 0 && Math.abs(n.y[q] - y) < 0.06; }) && waterAt(w, x, y - 0.5, z) === undefined;
+/** Nor anywhere a train goes. */
+const rails = level.pieces.find(p => p.piece === 'railway').set.keys, offLine = (x, y, z) => rails.every(([ax, ay, az], i) => { const [bx, , bz] = rails[(i + 1) % rails.length], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z) > 3 || Math.abs(y - ay) > 3; });
+const clear = (x, y, z) => apart(x, y, z) && offLine(x, y, z) && !overlaps(w, x - 0.62, y + 0.05, z - 0.62, x + 0.62, y + 1.8, z + 0.62) && fits(w, x, y + 0.01, z) && [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]].every(([a, b]) => { const q = nodeAt(n, x + a, y, z + b, 0.3); return q >= 0 && Math.abs(n.y[q] - y) < 0.06; }) && waterAt(w, x, y - 0.5, z) === undefined;
 const cand = [], open = [];
 for (let i = 0; i < n.x.length; i++) {
   if (!to[i] || !from[i] || n.low[i] || n.off[i] || n.wet[i]) continue;

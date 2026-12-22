@@ -40,11 +40,13 @@ const TURN = 12, READ = 6, REST = 0.8;
 export class Lessons {
   private done: Set<Lesson>;
   private save: (done: Lesson[]) => void;
+  private readonly most: number;
   private shown = new Map<Lesson, number>();
   private up: Lesson | null = null;
   private at = 0; private rest = 0; private cleared = false;
   private moved = 0; private climbed = 0;
-  constructor(done: Iterable<Lesson>, save: (done: Lesson[]) => void) { this.done = new Set(done); this.save = save; }
+  /** `most` is how many turns each gets, for a game with plenty else to say. */
+  constructor(done: Iterable<Lesson>, save: (done: Lesson[]) => void, most = Infinity) { this.done = new Set(done); this.save = save; this.most = most; }
 
   has(l: Lesson) { return this.done.has(l); }
   /** They have done it, whether or not they were asked. */
@@ -88,7 +90,7 @@ export class Lessons {
     const read = this.shown.get('hill') ?? 0;
     if (read >= READ || read && s.onHill && !s.contested) { this.did('hill'); this.cleared = false; }
     if (time < this.rest) return null;
-    let turns = Infinity;
+    let turns = this.most;
     for (const l of LESSONS) {
       if (this.done.has(l) || !this.applies(l, s)) continue;
       const n = Math.floor((this.shown.get(l) ?? 0) / TURN);

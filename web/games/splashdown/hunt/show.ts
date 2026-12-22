@@ -223,6 +223,7 @@ export const showHunt: Show = s => {
       return HUNG;
     },
     air() { if (diggers.get(myId)?.done !== false || !s.me()) return null; given.reverse(); return Object.assign(given[0], view); },
+    is: 'hunt',
     idle: () => diggers.get(myId)?.done === false,
     wear(id, r) { const q = diggers.get(id); if (q && !q.done) M.swung(r, swinging(q), q.soil); if (v?.sketched.includes(id)) M.carried(r); },
     draw(now, light, at) {

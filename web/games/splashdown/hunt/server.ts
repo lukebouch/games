@@ -181,7 +181,7 @@ export function hunt(h: Host, real: World | null, about: readonly { x: number; z
   const rest = (p: Player, seconds: number) => { plans.set(p.id, { to: p.body, clue: 0, till: h.ticks + ticks(seconds) }); };
 
   return {
-    clues, caches,
+    is: 'hunt', clues, caches,
     press(p) {
       const s = digging.get(p.id);
       if (s && s.to.dug < DIGS) { dig(p, s.to); return true; }

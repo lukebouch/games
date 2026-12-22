@@ -1,5 +1,6 @@
 // The whole field from above, over a darkened game: you, your teammates by name, the flags and where they belong, and the hill.
 import { drawWorld, flagGlyph, INK } from './from-above.ts';
+import { spread, type Put } from './labels.ts';
 import type { World } from './world.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
@@ -20,6 +21,7 @@ export class Minimap {
   private g = this.canvas.getContext('2d')!;
   private base: HTMLCanvasElement | null = null; private baseOf: World | null = null;
   private lastDraw = 0;
+  private laid: readonly Put[] = []; private laidFor = '';
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -42,6 +44,17 @@ export class Minimap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.base = c; this.baseOf = w;
     return c;
+  }
+
+  /** Where each name goes, worked out again only when the map's size or what else is written on it has changed. */
+  private lay(names: NonNullable<Frame['names']>, pins: readonly Pin[], big: number, small: number, k: number, ox: number, oz: number, w: number, h: number, px: (x: number) => number, pz: (z: number) => number): readonly Put[] {
+    const spots = pins.filter(p => p.kind === 'spot'), key = [big, w, h, ox, oz, names.length, ...spots.map(p => `${p.name} ${Math.round(px(p.x) / 4)} ${Math.round(pz(p.z) / 4)}`)].join();
+    if (key === this.laidFor) return this.laid;
+    const g = this.g, wide = (text: string | undefined, font: number) => { if (!text) return 0; g.font = `800 ${font}px sans-serif`; return g.measureText(text).width + font * 0.4; };
+    const fixed = spots.flatMap(p => { const x = px(p.x) - ox, y = pz(p.z) - oz, n = wide(p.name, 9 * k); return [{ x, y, w: 14 * k, h: 16 * k }, ...(n ? [{ x, y: y + 13.5 * k, w: n, h: 10 * k }] : [])]; });
+    this.laidFor = key;
+    this.laid = spread(names.map(n => ({ x: px(n.x) - ox, y: pz(n.z) - oz, w: wide(n.name, big), h: big * 1.15, nw: wide(n.note, small), nh: n.note ? small * 1.15 : 0 })), fixed, w, h).map(p => ({ ...p, x: p.x + ox, y: p.y + oz }));
+    return this.laid;
   }
 
   draw(w: World, f: Frame) {
@@ -73,6 +86,8 @@ export class Minimap {
     if (f.flood) { g.globalAlpha = 0.72 + 0.28 * Math.sin(now / 260); g.drawImage(f.flood, ox, oz, w.w * s, w.d * s); g.globalAlpha = 1; }
     // Glyphs keep their size whatever the scale.
     const u = dpr * 1.5;
+    // Names and what they are of are smaller on a small map that has many, though never too small to read.
+    const k = f.names ? Math.max(0.55, Math.min(1, w.w * s / dpr / 660)) * u : u;
     const pins = [...f.pins].sort((a, b) => UNDER.indexOf(a.kind) - UNDER.indexOf(b.kind)), pin = (p: Pin) => {
       const x = px(p.x), y = pz(p.z);
       g.save();
@@ -86,7 +101,7 @@ export class Minimap {
         g.translate(x, y); g.scale(u, u);
         g.beginPath(); g.arc(0, 0, 9, 0, Math.PI * 2); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2; g.strokeStyle = p.c; g.stroke();
       } else if (p.kind === 'spot') {
-        g.translate(x, y); g.scale(u, u);
+        g.translate(x, y); g.scale(k, k);
         g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fillStyle = p.c; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
         if (p.name) { g.font = '800 9px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeText(p.name, 0, 9); g.fillStyle = '#fff'; g.fillText(p.name, 0, 9); }
       } else if (p.kind === 'cross') {
@@ -123,12 +138,11 @@ export class Minimap {
       g.restore();
     }
     if (f.names) {
-      g.save(); g.font = `800 ${Math.round(12 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * u; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
-      // Kept on the field, whatever is beside it.
-      const mid = (n: { x: number; name: string }) => { const half = g.measureText(n.name).width / 2 + 5 * u; return Math.max(ox + half, Math.min(ox + w.w * s - half, px(n.x))); }, at = f.names.map(mid);
-      f.names.forEach((n, i) => { g.strokeText(n.name, at[i], pz(n.z)); g.fillText(n.name, at[i], pz(n.z)); });
-      g.font = `800 ${Math.round(9 * u)}px sans-serif`; g.lineWidth = 3 * u; g.fillStyle = '#ffcf3f';
-      f.names.forEach((n, i) => { if (n.note) { g.strokeText(n.note, at[i], pz(n.z) + 12 * u); g.fillText(n.note, at[i], pz(n.z) + 12 * u); } });
+      const big = Math.round(12 * k), small = Math.round(9 * k), put = this.lay(f.names, pins, big, small, k, ox, oz, w.w * s, w.d * s, px, pz);
+      g.save(); g.font = `800 ${big}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * k; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
+      f.names.forEach((n, i) => { g.strokeText(n.name, put[i].x, put[i].y); g.fillText(n.name, put[i].x, put[i].y); });
+      g.font = `800 ${small}px sans-serif`; g.lineWidth = 3 * k; g.fillStyle = '#ffcf3f';
+      f.names.forEach((n, i) => { if (n.note && put[i].note) { g.strokeText(n.note, put[i].x, put[i].y + 12 * k); g.fillText(n.note, put[i].x, put[i].y + 12 * k); } });
       g.restore();
     }
     for (const p of pins) if (p.kind !== 'flag') pin(p);

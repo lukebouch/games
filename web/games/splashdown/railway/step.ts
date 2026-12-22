@@ -1,0 +1,131 @@
+// Getting on the train, walking about in it while it goes, getting off, and getting out of its way, a tick at a time. The server and browsers both run it.
+import * as K from '../../paintball/protocol.ts';
+import * as P from '../../paintball/physics.ts';
+import * as G from '../../paintball/rules.ts';
+import { ladderAt, slide, type World } from '../../paintball/world.ts';
+import type { Jumper, Way } from '../jumper.ts';
+import { BOARD, CARS, FLOOR, SIDE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
+import type { Plan } from './plan.ts';
+
+/** Kept while they are near the train, which goes by the match's clock, and browsers aren't given that: the tick of their last control. `on` is which car they are in and how they stand in it, as if it were the ground (hold.ts does the same for the plane). */
+export type Riding = { t: number; /** When the cowcatcher last had them, for a moment after. */ hit?: number; on?: { c: number; at: P.Body } };
+/** The train in one match: when it is where, and its cars as they are today. */
+export type Rails = { plan: Plan; in: readonly World[] };
+const rails = new WeakMap<World, Rails>();
+/** Has a train go round in a world, for whoever moves about in it. */
+export function lay(w: World, plan: Plan): Rails { const had = rails.get(w); if (had?.plan === plan) return had; const q = { plan, in: insides(plan.seed) }; rails.set(w, q); return q; }
+export const railsOf = (w: World) => rails.get(w);
+
+const R = G.HALF, sq = Math.sqrt;
+/** How near the middle of the train anyone has to be to be told the time, in metres. It is told in good time, as browsers hear of it late. */
+const NEAR = 52;
+/** The fastest it may go by someone and still be got onto from beside it, in metres a second: with a run up, so that whoever only stands there is brushed aside. */
+const CATCH = 5.6;
+/** How far ahead of the train they duck for whatever is low over the roof, in seconds. */
+const DUCK = 0.35;
+/** What the cowcatcher does to whoever it catches: how hard it throws them to the side, and up. */
+const TOSS = 5.6, HOP = 4.6, DAZED = 60;
+/** How high a step up they try, highest first, as a doorway leaves no room for the most. */
+const UPS = [G.STEP_UP, 0.28, 0.12], NONE = [0.02];
+const p: Spot = { x: 0, y: 0, z: 0 }, q: Spot = { x: 0, y: 0, z: 0 };
+
+/** From the middle of a car to where the next one has whoever walks on. */
+const reach = CARS.map((c, i) => ({ fore: i ? c.half + (CARS[i - 1].ahead - CARS[i - 1].half - c.ahead - c.half) / 2 : 4.2 + R + 0.02, aft: i < CARS.length - 1 ? c.half + (c.ahead - c.half - CARS[i + 1].ahead - CARS[i + 1].half) / 2 : c.half + R + 0.02 }));
+/** The way a car faces, as a yaw. */
+export const headOf = (f: Frame) => Math.atan2(-f.fx, -f.fz);
+const across = (f: Frame, x: number, z: number) => z * f.fx - x * f.fz, back = (f: Frame, x: number, z: number) => -(x * f.fx + z * f.fz);
+
+/** Lets go of them, with the train's own speed. */
+function off(b: Jumper, f: Frame, t: number) {
+  const { vx, vy, vz } = b.train!.on!.at; b.vx = -f.fz * vx - f.fx * vz + f.fx * f.v; b.vz = f.fx * vx - f.fz * vz + f.fz * f.v; b.vy = vy + f.up * f.v;
+  b.ground = b.climb = false; b.train = { t };
+}
+function ride(w: World, all: Rails, t: Train, b: Jumper, m: P.Weapon, k: K.Control): boolean {
+  let { c } = b.train!.on!, f = t.cars[c]; const was = b.train!.on!.at, at: P.Body = { ...was, pace: b.pace };
+  // They duck by themselves for a tunnel, or whatever else is too low for them on the roof.
+  outOf(f, at.x, at.y, at.z, p); const far = f.v * DUCK, low = !P.fits(w, p.x, p.y, p.z) || !P.fits(w, p.x + f.fx * far, p.y + f.up * far, p.z + f.fz * far);
+  P.step(all.in[c], at, K.tidy({ ...k, b: low ? k.b | K.CROUCH : k.b, yaw: k.yaw - headOf(f) }), null);
+  // From one car into the next, which on a bend faces another way.
+  const n = at.z < -reach[c].fore && c > 0 ? c - 1 : at.z > reach[c].aft && c < CARS.length - 1 ? c + 1 : c;
+  if (n !== c) {
+    const g = t.cars[n], vx = -f.fz * at.vx - f.fx * at.vz, vz = f.fx * at.vx - f.fz * at.vz; outOf(f, at.x, at.y, at.z, p); into(g, p.x, p.y, p.z, q);
+    at.x = q.x; at.z = q.z; at.y = at.ground ? Math.max(q.y, at.y) : q.y; at.vx = across(g, vx, vz); at.vz = back(g, vx, vz); c = n; f = g;
+  }
+  const side = at.x > 0 ? 1 : -1, tall = P.heightOf(at);
+  outOf(f, at.x, at.y, at.z, p);
+  if (!P.fits(w, p.x, p.y, p.z, tall)) {
+    // The island is in the way: they stop short of it in the car, or are pushed further in, or get swept off.
+    const ways: readonly (readonly [number, number, number])[] = [[at.x, was.y, at.z], [was.x, was.y, was.z], [side * Math.max(0, side * at.x - 0.3), at.y, at.z], [side * 0.9, Math.max(at.y, FLOOR + 0.01), at.z], [0, at.y, at.z]];
+    const clear = n === b.train!.on!.c && ways.find(([x, y, z]) => { outOf(f, x, y, z, p); return P.fits(w, p.x, p.y, p.z, G.LOW) && P.fits(all.in[c], x, y, z, G.LOW); });
+    // Over a platform they only walk on, at the height they were.
+    if (clear === ways[0]) { at.vy = 0; at.ground ||= was.ground; } else at.vx = at.vy = at.vz = 0;
+    if (clear) { [at.x, at.y, at.z] = clear; outOf(f, at.x, at.y, at.z, p); if (!P.fits(w, p.x, p.y, p.z, tall)) at.crouch = true; }
+    else outOf(f, at.x, at.y, at.z, p);
+  }
+  b.train = { t: t.tick, on: { c, at } };
+  b.x = p.x; b.y = p.y; b.z = p.z; b.vx = -f.fz * at.vx - f.fx * at.vz; b.vz = f.fx * at.vx - f.fz * at.vz; b.vy = at.vy;
+  b.ground = at.ground; b.crouch = at.crouch; b.climb = at.climb; b.wade = false; if (at.jumping) b.jumping = true; else delete b.jumping;
+  const ball = P.trigger(m, k, b);
+  if (Math.abs(at.x) > BOARD + R + 0.02 || at.y < 0.2 && !at.ground || at.z < -reach[c].fore || at.z > reach[c].aft || at.y > 9) { off(b, f, t.tick); if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b); }
+  return ball;
+}
+
+/** Lands them in a car, or has them step up into it. */
+function aboard(b: Jumper, f: Frame, c: number, y: number, t: number) {
+  const vx = b.vx - f.fx * f.v, vz = b.vz - f.fz * f.v;
+  b.train = { t, on: { c, at: { x: p.x, y, z: p.z, vx: across(f, vx, vz), vy: 0, vz: back(f, vx, vz), crouch: b.crouch, ground: true, climb: false, wade: false, side: G.SOLO, ...(b.jumping ? { jumping: true as const } : {}) } } };
+  delete b.glide; delete b.line; delete b.rail; delete b.swim;
+}
+/** Out of the way of a car that is where they are: beside it if there is room, or up on a platform. */
+function aside(w: World, f: Frame, inside: World, b: Jumper) {
+  const s = p.x < 0 ? -1 : 1, y = p.y, z = p.z;
+  for (const [way, up] of [[s, 0], [s, 0.6], [s, 1.12], [-s, 0], [-s, 1.12]]) for (let x = way === s ? Math.max(0.9, Math.abs(p.x)) : 1.6; x < 2.2; x += 0.06) {
+    if (!P.fits(inside, way * x, y + up, z)) continue; outOf(f, way * x, y + up, z, q); if (!P.fits(w, q.x, q.y, q.z)) continue;
+    b.x = q.x; b.y = q.y; b.z = q.z;
+    // No longer walking into it, and never dragged along.
+    const out = across(f, b.vx, b.vz) * way, add = Math.max(0, 1.2 - out) * way; b.vx -= f.fz * add; b.vz += f.fx * add; return;
+  }
+}
+/** Someone on foot who is where the train is: they step up into it, land on it, or are put out of its way. */
+function meet(w: World, all: Rails, t: Train, b: Jumper, k: K.Control): boolean {
+  const s = Math.sin(k.yaw), e = Math.cos(k.yaw), gx = e * k.side - s * k.fwd, gz = -s * k.side - e * k.fwd;
+  for (let c = 0; c < CARS.length; c++) {
+    const f = t.cars[c]; into(f, b.x, b.y, b.z, p);
+    if (p.x > 2 || p.x < -2 || p.y < -1.9 || p.y > 5 || p.z < -reach[c].fore - 0.4 || p.z > reach[c].aft + 0.4) continue;
+    const inside = all.in[c], hit = !P.fits(inside, p.x, p.y, p.z), dvx = b.vx - f.fx * f.v, dvz = b.vz - f.fz * f.v, by = b.train!.hit === undefined ? Math.abs(back(f, dvx, dvz)) : Infinity;
+    // Whatever is right under their feet, or no higher than a step up.
+    // Whoever only stands there isn't scooped up as it goes by.
+    const sure = by < CATCH && (across(f, gx, gz) * (p.x < 0 ? -1 : 1) < -0.3 || !b.ground || by < 1 && gx * gx + gz * gz > 0.1);
+    if (b.vy < 3.2 && (!hit || sure)) for (const up of hit ? UPS : NONE) if (P.fits(inside, p.x, p.y + up, p.z)) {
+      const down = up + (b.ground ? 0.02 : 0.14), d = slide(inside, 1, -down, p.x - R, p.y + up, p.z - R, p.x + R, p.y + up + G.TALL, p.z + R); if (d > -down + 1e-9) { aboard(b, f, c, p.y + up + d, t.tick); return true; }
+    }
+    // Rungs, for whoever goes at them.
+    const l = ladderAt(inside, p.x, p.y, p.z, R);
+    if (l && !hit && by < CATCH && -(across(f, gx, gz) * l.nx + back(f, gx, gz) * l.nz) > 0.3) { aboard(b, f, c, p.y, t.tick); return true; }
+    if (!hit) continue;
+    const front = c === 0 && f.v > 0.6 && p.z < -2.9, rear = c === CARS.length - 1 && f.v < -0.6 && p.z > 2.6;
+    if ((front || rear) && Math.abs(p.x) < SIDE + R) {
+      // The cowcatcher puts them off to the side they are nearer, ahead of the wheels, or to the other if that one is walled in.
+      const y = p.y + 0.1, z = front ? -4.2 - R - 0.02 : 3 + R + 0.02, v = f.v * 1.05, near = p.x < 0 ? -1 : 1, open = (s: number) => { outOf(f, s * 2.1, y + 0.4, z - v * 0.2, q); return P.fits(w, q.x, q.y, q.z); }, s = !open(near) && open(-near) ? -near : near; outOf(f, p.x, y, z, q);
+      if (P.fits(w, q.x, q.y, q.z)) { b.x = q.x; b.y = q.y; b.z = q.z; b.vx = f.fx * v - f.fz * s * TOSS; b.vz = f.fz * v + f.fx * s * TOSS; b.vy = HOP; b.ground = b.climb = false; b.train = { t: t.tick, hit: t.tick }; return false; }
+    }
+    aside(w, f, inside, b);
+  }
+  return false;
+}
+
+/** On the train, or near enough it to get on, or to be in its way. */
+export const trained: Way = (w, b, m, k, tick) => {
+  const all = rails.get(w), r = b.train, now = tick ?? (r ? r.t + 1 : undefined);
+  if (!all || now === undefined) { if (r) delete b.train; return null; }
+  const t = trainAt(all.plan, now), mid = t.cars[3], x = b.x - mid.x, z = b.z - mid.z;
+  // Whatever else had them in the meantime has them off it.
+  const on = r?.on && now - r.t < 4 && !b.rail ? r.on : undefined;
+  if (!on && x * x + z * z > NEAR * NEAR) { if (r) delete b.train; return null; }
+  b.train = on ? { t: now, on } : r?.hit !== undefined && now - r.hit < DAZED ? { t: now, hit: r.hit } : { t: now };
+  if (on || !b.rail && meet(w, all, t, b, k)) return ride(w, all, t, b, m, k);
+  return null;
+};
+/** How far off that is from the middle of the train, squared. */
+export const farOff = (t: Train, x: number, z: number) => { const f = t.cars[3]; return (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z); };
+export const speedOf = (f: Frame) => sq(f.v * f.v);

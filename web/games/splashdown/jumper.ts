@@ -9,6 +9,7 @@ import type { Drive, Seat } from './fleet/drive.ts';
 import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
+import type { Riding } from './railway/step.ts';
 import type { Swim } from './sea/swim.ts';
 import type { Pocket } from './arms/pocket.ts';
 import type { Tide } from './sea/surface.ts';
@@ -30,7 +31,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;
   /** What they have to throw or set down, besides grenades and sentries. */ pocket?: Pocket;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
-  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By; /** While they are near the train, or on it. */ train?: Riding;
 };
 /**
  * One way to get about other than on foot, for one control. The server and browsers both run it, on a tidy control, so it must come out the same and may only look at the world and at what it is given.

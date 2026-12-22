@@ -35,7 +35,7 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
   const by = (s: number, off: number, up = 0): [number, number, number] => { const p = on(s); return [p.x - p.dz * off, p.y + up, p.z + p.dx * off]; }, turned = (s: number): number => { const p = on(s); return Math.atan2(-p.dz, p.dx); };
   /** A box that goes along with the line: how long, high and wide, how far to the right and how high its foot is over the bed. */
   const put = (l: number, h: number, w: number, c: string, s: number, off: number, up: number, f?: Flags) => { const [x, y, z] = by(s, off, up); k.deco(l, h, w, c, x, y, z, { ry: turned(s), ...f }); };
-  const bridge = (s: number) => bridges.find(q => within(s, q)), tunnel = (s: number) => tunnels.find(q => within(s, q)), bay = (s: number, off: number) => refuges.some(([a, side]) => Math.min(wrap(s - a), wrap(a - s)) < 1.15 && off * side > 0);
+  const bridge = (s: number) => bridges.find(q => within(s, q)), tunnel = (s: number) => tunnels.find(q => within(s, q)), bay = (s: number, off: number) => refuges.some(([a, side]) => Math.min(wrap(s - a), wrap(a - s)) < 1.4 && off * side > 0);
 
   // Every column near it, how far along it is and how far to the right.
   const cells = new Map<string, Cell>(), cell = (x: number, z: number) => cells.get(`${x},${z}`), R = 6.6;
@@ -75,7 +75,7 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
       for (let z = 0; z < d; z++) for (const q of row(c.z + z)) done.add(q!); const h = low(c.s); k.box(w, h, d, BALLAST, c.x + w / 2, c.y - h, c.z + d / 2, { hide: true });
     }
     // Round the bays, so that nobody steps back out of one.
-    for (const c of deck) if (Math.abs(c.off) > DECK) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = cell(c.x + i, c.z + j); if (!q || !deck.includes(q)) k.barrier(i ? 0.1 : 1, 1, j ? 0.1 : 1, c.x + 0.5 + i * 0.45, c.y, c.z + 0.5 + j * 0.45); }
+    for (const c of deck) if (Math.abs(c.off) > DECK + 0.4) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = cell(c.x + i, c.z + j); if (!q || !deck.includes(q)) k.barrier(i ? 0.1 : 1, 1, j ? 0.1 : 1, c.x + 0.5 + i * 0.45, c.y, c.z + 0.5 + j * 0.45); }
     /** How low the ground is under a leg, over the bed there. */
     const foot = (s: number, off: number) => { const [x, y, z] = by(s, off); return k.surface(Math.floor(x), Math.floor(z)) - y; };
     if (wood) {
@@ -154,7 +154,7 @@ piece('Underground', 'both', 'Railway', { keys: data(), bridges: data(), legs: d
     // Timber sets, a lantern on every third, and a board over each hole in the wall to stand in.
     for (let s = 2.5, m = 0; s < l - 1; s += 4, m++) {
       for (const e of both) { if (refuges.some(q => Math.min(wrap(q[0] - a - s), wrap(a + s - q[0])) < 1.8 && q[1] === e)) continue; put(0.3, 3.9, 0.3, P[0], a + s, e * 2.62, 0); beam(k, by(a + s, e * 2.6, 3.2), by(a + s, e * 1.5, 4.6), 0.22, 0.22, P[1]); }
-      put(0.32, 0.34, 5.3, P[2], a + s, 0, 4.55);
+      put(0.32, 0.32, 5.3, P[2], a + s, 0, 4.7);
       if (m % 3 === 1) { const e = m % 2 ? 1 : -1, [x, y, z] = by(a + s, e * 2.3, 3); put(0.24, 0.3, 0.24, LANTERN, a + s, e * 2.3, 2.9, { glow: true }); put(0.3, 0.08, 0.3, IRON, a + s, e * 2.3, 3.2); k.lamps.push({ x, y, z, i: 7 }); }
     }
     for (const [s, e] of refuges) if (within(s, [a, l])) { put(2.5, 0.3, 0.2, P[2], s, e * 3, 2.45); for (const o of both) put(0.22, 2.5, 0.22, P[0], s + o * 1.15, e * 3, 0); put(0.18, 0.22, 0.18, '#e2483d', s, e * 2.86, 2.5, { glow: true }); }
@@ -208,9 +208,9 @@ piece('Buildings', 'ground', 'Railway station', { name: choice('MIRROR LAKE', 'M
   // The house stands at the back, open to the line, with a bench in it and what there is to read.
   const hw = 3.1, back = z0 + 0.2, front = z0 + 2.1, top = HIGH + 2.7;
   k.wall('x', 0, back, hw * 2, 2.7, [[0, 1.6, 1.1, 2]], H.wall, HIGH, 0.3, H.trim); for (const s of both) { k.wall('z', s * (hw - 0.15), (back + front) / 2 + 0.1, front - back + 0.1, 2.7, [], H.wall, HIGH, 0.3, H.trim); k.off(0.24, 2.7, 0.24, H.post, s * (hw - 0.12), HIGH, front + 0.9); k.deco(0.14, 0.14, 1, H.post, s * (hw - 0.12), top - 0.5, front + 0.45, { rx: -0.6 }); }
-  if (look === 'adobe' || look === 'fort') { k.off(hw * 2 + 0.6, 0.35, 3.7, H.roof, 0, top, mid + 0.35); for (let i = -3; i <= 3; i++) if (look === 'fort') { k.off(0.6, 0.45, 0.4, H.wall, i * 0.98, top + 0.35, back); k.off(0.6, 0.45, 0.4, H.wall, i * 0.98, top + 0.35, back + 3.4); } else k.deco(0.2, 0.2, 4.3, H.post, i * 0.9, top - 0.12, mid + 0.35); }
-  else for (let i = 0; i < 4; i++) { k.off(hw * 2 + 1.2, 0.3, 4.4 - i * 1.05, i % 2 ? H.trim : H.roof, 0, top + i * 0.3, mid + 0.25); }
-  if (look !== 'adobe' && look !== 'fort') for (let i = 0; i < 13; i++) k.deco(0.34, 0.24, 0.06, i % 2 ? H.roof : WHITE, -hw - 0.35 + i * 0.57, top - 0.2, mid + 2.47);
+  if (look === 'adobe' || look === 'fort') { k.off(hw * 2 + 0.6, 0.35, 3.7, H.roof, 0, top, mid + 0.12); for (let i = -3; i <= 3; i++) if (look === 'fort') { k.off(0.6, 0.45, 0.4, H.wall, i * 0.98, top + 0.35, back); k.off(0.6, 0.45, 0.4, H.wall, i * 0.98, top + 0.35, back + 3.4); } else k.deco(0.2, 0.2, 3.9, H.post, i * 0.9, top - 0.12, mid + 0.08); }
+  else for (let i = 0; i < 4; i++) { k.off(hw * 2 + 1.2, 0.3, 3.9 - i * 0.95, i % 2 ? H.trim : H.roof, 0, top + i * 0.3, mid + 0.05); }
+  if (look !== 'adobe' && look !== 'fort') for (let i = 0; i < 13; i++) k.deco(0.34, 0.24, 0.06, i % 2 ? H.roof : WHITE, -hw - 0.35 + i * 0.57, top - 0.2, mid + 1.98);
   k.off(3.6, 0.12, 0.55, H.post, 0, HIGH + 0.42, back + 0.5); for (const s of both) k.off(0.14, 0.42, 0.5, H.post, s * 1.5, HIGH, back + 0.5); k.deco(3.6, 0.4, 0.08, H.post, 0, HIGH + 0.7, back + 0.24);
   k.deco(0.9, 1.1, 0.06, WHITE, 2.2, HIGH + 1, back + 0.19); for (let i = 0; i < 6; i++) k.deco(0.7, 0.06, 0.03, i ? '#6d7280' : '#e2483d', 2.2, HIGH + 1.9 - i * 0.15, back + 0.23); k.deco(0.9, 1.1, 0.06, c, -2.2, HIGH + 1, back + 0.19); k.deco(0.6, 0.5, 0.03, '#8fcb57', -2.2, HIGH + 1.15, back + 0.23); k.deco(0.6, 0.28, 0.03, '#8fd0f0', -2.2, HIGH + 1.65, back + 0.23);
   k.deco(0.3, 0.3, 0.3, LANTERN, 0, top - 0.45, mid, { glow: true }); k.lamps.push({ x: 0, y: top - 0.6, z: mid, i: 7 });

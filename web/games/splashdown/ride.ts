@@ -88,7 +88,7 @@ export const ride: Extra['open'] = given => {
   let got: number | null = null;
   const mine = () => me() as Mine | null;
   const air = new Air();
-  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };

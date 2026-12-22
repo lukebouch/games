@@ -66,6 +66,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** The colour someone wears. */ colour(id: number): string;
   /** Tells everyone's radio something about the island as a whole, in a sentence or two. It waits its turn, though what is `urgent` cuts in. `say` is for what is only about them. */ news(words: string, urgent?: boolean): void;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
+  /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
@@ -87,6 +88,7 @@ export type Shown = {
   card?(open: boolean): Card | null;
   pins?(): Pin[];
   flood?(): CanvasImageSource | null;
+  heave?(x: number, z: number): number | null;
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;

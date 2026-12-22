@@ -18,3 +18,24 @@
 @media(prefers-reduced-motion:no-preference){.pb-meters .low{animation:pb-low .5s steps(2,jump-none) infinite}@keyframes pb-low{to{background:#a5262b}}}
 body.touch:not(.pad) .pb-meters{position:static;translate:none;flex-direction:column;gap:3px;font-size:11px}
 body.touch:not(.pad) .pb-meters i{width:5em}
+
+/* The postcard home and what people did best, beside the podium where there is room and under it where there isn't. */
+.sd-keep{display:flex;flex-direction:column;align-items:center;gap:.7rem;width:min(100%,37rem);margin:auto}
+.sd-keep figure{margin:0;display:grid;gap:.5rem;justify-items:end}
+.sd-keep canvas,#stage .sd-keep canvas{display:block;width:100%;height:auto;rotate:-1.2deg;box-shadow:0 .5rem 0 #0003,0 0 0 4px var(--ink)}
+.sd-keep button{padding:.3em .8em;font-size:.85rem}
+.sd-awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.35rem;width:100%}
+.sd-awards li{display:grid!important;grid-template-columns:1fr auto;gap:0 .5em!important;text-align:left;border-left-color:#ffcf3f!important;font-size:.85rem!important}
+.sd-awards li b{grid-column:1/-1;margin:0!important;font-size:.78em}.sd-awards li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sd-awards li i{opacity:.85!important;margin:0!important}
+@container (min-width:900px){
+  .pb-end section:has(.sd-keep){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,37rem);column-gap:1.5rem;padding-inline:2rem}
+  .pb-end section:has(.sd-keep) :is(header,ol){grid-column:1/-1;margin-inline:auto}
+  .pb-end section:has(.sd-keep) .steps{align-self:end}
+  .pb-end section:has(.sd-keep) h2{font-size:clamp(2.2rem,8cqh,5rem)}
+}
+@media(prefers-reduced-motion:no-preference){.sd-keep figure{animation:sd-post .5s .35s cubic-bezier(.2,1.3,.4,1) both}@keyframes sd-post{from{translate:0 40%;rotate:9deg;opacity:0}}}
+/* The radio, in the colours of a park's own signs. */
+.pb-radio{left:50%;top:calc(2.3% + clamp(1.5rem,4cqh,2.3rem) + clamp(1.7rem,4.1cqh,2.6rem));translate:-50% 0;display:flex;align-items:center;gap:.6em;width:max-content;max-width:min(34rem,46cqw);box-sizing:border-box;background:#5a3a22;color:#fff0cf;border:3px solid var(--ink);box-shadow:inset 0 0 0 2px #ffcf3f66;padding:.38em .8em .42em .65em;font:600 clamp(.74rem,2cqh,1.05rem)/1.28 var(--body);animation:pb-in .22s;z-index:1}
+.pb-radio i{flex:none;position:relative;align-self:center;width:1.3em;height:1.95em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' shape-rendering='crispEdges'%3E%3Cpath fill='%2320283a' d='M1 0h2v5H1zM0 5h12v13H0z'/%3E%3Cpath fill='%2346526b' d='M2 11h8v1H2zM2 13h8v1H2zM2 15h8v1H2z'/%3E%3Cpath fill='%23ffcf3f' d='M2 7h5v2H2z'/%3E%3Cpath fill='%23ff5a48' d='M9 7h1v2H9z'/%3E%3C/svg%3E") 0/100% 100% no-repeat}.pb-radio i::after{content:'';position:absolute;left:.42em;top:-.1em;width:.55em;height:.55em;box-sizing:border-box;border:.13em solid #ffcf3f;border-left-color:#0000;border-bottom-color:#0000;border-radius:0 100% 0 0;animation:sd-on-air .9s steps(2) infinite}
+@keyframes sd-on-air{to{opacity:0}}@media(prefers-reduced-motion:reduce){.pb-radio,.pb-radio i::after{animation:none}}
+.touch:not(.pad) .pb-radio{max-width:52cqw;font-size:11px}@media(max-width:600px){.pb-radio{max-width:90cqw;font-size:.72rem}}

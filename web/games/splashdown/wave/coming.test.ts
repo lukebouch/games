@@ -70,6 +70,8 @@ test('a browser that runs the same controls has them end up in the very same pla
     // Only the server tears a gun away or picks one up, and says so, along with how fast that leaves them.
     if (gun.gun !== me.weapon.gun || P.bagOf(gun).length !== P.bagOf(me.weapon).length) { Object.assign(gun, structuredClone(me.weapon)); copy.pace = body.pace; }
     rolled ||= (copy.tumble?.t ?? -1) >= 0;
+    // Nor does a browser know what there is to drive nearby but from the server.
+    if (body.near) copy.near = body.near; else delete copy.near;
     const { pack: _, ...a } = copy, { pack: __, ...b } = body;
     assert.deepEqual(a, b, `tick ${i}`);
   }

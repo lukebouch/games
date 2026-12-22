@@ -6,6 +6,7 @@ import { airy, slide, type World } from '../../paintball/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from '../sea/surface.ts';
+import { breathe } from '../sea/swim.ts';
 import { LASTS } from './wave.ts';
 
 /** Off their feet, for `t` ticks so far. Below nothing, that long after it, in which nothing takes them off their feet again. */
@@ -71,7 +72,7 @@ export const swept: Way = (w, b, m, k) => {
   b.vy += Math.max(-G.GRAVITY, Math.min(16, (rest - b.y) * 14 - b.vy * 6)) * TICK;
   P.carried(w, b);
   // Held under, or as good as.
-  if (!b.scuba && t < HELD) b.breath = Math.max(-LAST, (b.breath ?? BREATH) - GULP);
+  if (t < HELD) for (let i = 0; i < GULP; i++) breathe(b, true); else breathe(b, P.eyeOf(b) < s.y);
   P.trigger(m, { ...k, b: k.b & ~(K.FIRE | K.USE | K.ZOOM) }, b);
   t++;
   // Washed up against something they are left there, rather than rolled about for as long as it lasts.
@@ -84,5 +85,3 @@ function push(w: World, b: Jumper, x: number, z: number) {
   if (x) b.x += slide(w, 0, x, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);
   if (z) b.z += slide(w, 2, z, b.x - r, y, b.z - r, b.x + r, y + h - 0.04, b.z + r);
 }
-/** As in sea/swim.ts. */
-const BREATH = G.ticks(30), LAST = G.ticks(8);

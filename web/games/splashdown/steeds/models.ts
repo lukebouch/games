@@ -117,6 +117,9 @@ function ostrich(r: Rig, p: Look) {
     const s = SIDES[i], x = s * 0.17, f = stride(p, LEGS, x, 0.02, beat > 1 ? i * 2 : i, beat, beat > 1 ? 0.52 : 0.34);
     let fy = f.y + f.up, fz = 0.02 + f.z;
     if (air) { fy = 0.34 + i * 0.16; fz = i ? 0.42 : -0.3; }
+    // No further than its leg is long.
+    const most = LEGS * 1.03, far = Math.hypot(y + 0.06 - fy - 0.09, fz - 0.02);
+    if (far > most) { fy = y - 0.03 + (fy + 0.03 - y) * most / far; fz = 0.02 + (fz - 0.02) * most / far; }
     if (p.far > 1) { r.limb(x, y, 0, x, fy, fz, 0.12, q.skin); continue; }
     // Thighs like drumsticks, and below them hardly anything.
     leg(r, x, y + 0.06, 0.02, fy + 0.09, fz, LEGS * 1.04, 1, 0.15, 0.075, q.skin, q.skin, 0.46, q.bald, 1.7);

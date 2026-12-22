@@ -28,11 +28,13 @@ const SEEN = 230, FULL = 24, PART = 62;
 /** How far off their feet are heard, and what they say. */
 const HEARD = 48, SAID = 60;
 /** Where the camera is for whoever rides each: how far over their eye, and how far back. */
-const CAMERA: Record<Name, readonly [up: number, back: number]> = { horse: [0.75, 5.2], bison: [0.95, 6], ostrich: [0.75, 5.2], tortoise: [0.9, 5], moose: [0.85, 6], dolphin: [1, 5.6] };
+const CAMERA: Record<Name, readonly [up: number, back: number]> = { horse: [0.95, 6], bison: [1.05, 6.7], ostrich: [0.95, 5.9], tortoise: [1.05, 5.8], moose: [1.05, 6.9], dolphin: [1.25, 6.2] };
 /** Seconds that getting on and off takes to look at, and how high over the straight way they swing their leg. */
 const MOUNTS = 0.34, OVER = 0.3;
 /** Seconds that how to ride it stays up. */
 const TAUGHT = 6;
+/** How far each lowers its head for whoever looks out over it with their own eyes, so that it isn't in the way of their aim. */
+const BOWS: Record<Name, number> = { horse: 0.29, bison: 0, ostrich: 0.42, tortoise: 0, moose: 0.24, dolphin: 0 };
 /** Colours for the map. */
 const PIN: Record<Name, string> = { horse: '#a5612f', bison: '#7a4b2c', ostrich: '#f0a58c', tortoise: '#8c9c4e', moose: '#5d4133', dolphin: '#6f8ba6' };
 /** At what shares of a stride its feet are heard, at a walk, a trot and a gallop, two at once where the last says so. */
@@ -43,8 +45,8 @@ type Beast = {
   /** As told or worked out, and as drawn, which differs for a moment after it changes from one to the other. */ to: { x: number; y: number; z: number; yaw: number; pitch: number }; x: number; y: number; z: number; yaw: number; pitch: number; slip: { x: number; y: number; z: number; yaw: number };
   vx: number; vy: number; vz: number; /** How fast it goes the way it faces, and turns. */ v: number; turn: number;
   /** Strides it has taken, and which gait it is in. */ strides: number; gait: number; go: number; fell: number; aloft: number;
-  /** When it last took to balking or was frightened, and what of that is eased, 0 to 1. */ since: number; down: number; alert: number; warn: number; spread: number; tucked: number; looks: number; lean: number; flex: number; clock: number;
-  coat: readonly number[]; light: Float32Array; lit: number; said: number; rush: number; dust: number; wet: boolean; far: number;
+  /** When it last took to balking or was frightened, and what of that is eased, 0 to 1. */ since: number; down: number; alert: number; warn: number; spread: number; tucked: number; looks: number; lean: number; flex: number; bows: number; clock: number;
+  coat: readonly number[]; light: Float32Array; lit: number; said: number; rush: number; dust: number; wet: boolean; /** How high the water stands where it is, while it swims. */ sea: number | null; far: number;
   at: Spot; hang: Hang | null;
 };
 /** Somebody on their way up into the saddle, or down from it: since when, and from how far off. */
@@ -80,7 +82,7 @@ export const showSteeds: Show = stage => {
     whose = b; under_ = world(); sin = Math.sin(b.yaw); cos = Math.cos(b.yaw);
     p.n = b.id * 3 + 1; p.t = b.kind === 'dolphin' ? b.clock : t; p.act = b.kind === 'horse' && balks ? 4 : 0; p.rest = time - b.since;
     p.gait = b.gait; p.v = fast / k; p.s = b.strides * strideOf(hip / k, p.v, b.gait); p.go = b.go; p.off = b.aloft > 0.03 ? 1 : 0; p.tilt = b.pitch;
-    p.down = b.down; p.alert = b.alert; p.warn = b.kind === 'horse' ? 0 : b.warn; p.spread = b.spread; p.tucked = b.tucked; p.turn = b.looks; p.lean = b.lean; p.flex = b.flex;
+    p.down = Math.max(b.down, b.bows * BOWS[b.kind]); p.alert = b.alert; p.warn = b.kind === 'horse' ? 0 : b.warn; p.spread = b.spread; p.tucked = b.tucked; p.turn = b.looks; p.lean = b.lean; p.flex = b.flex;
     p.fur = b.fur; p.coat = b.coat; p.ridden = b.rider > 0; p.far = b.far; p.lie = 0; p.wet = b.wet ? 0.3 : 0;
     return p;
   }
@@ -88,7 +90,7 @@ export const showSteeds: Show = stage => {
   // ---- Where each is
   const make = (id: number, f: readonly number[], o: number): Beast => {
     const at = { x: f[o + 1], y: f[o + 2], z: f[o + 3], yaw: f[o + 4], pitch: f[o + 5] };
-    return { id, kind: KINDS[f[o] >> 3], fur: f[o] & 7, on: f[o + 6], rider: 0, to: { ...at }, ...at, slip: { x: 0, y: 0, z: 0, yaw: 0 }, vx: 0, vy: 0, vz: 0, v: 0, turn: 0, strides: id * 0.37, gait: 0, go: 0, fell: 0, aloft: 0, since: -99, down: 0, alert: 0, warn: 0, spread: 0, tucked: 0, looks: 0, lean: 0, flex: 0, clock: id, coat: [], light: new Float32Array([0.5, 0.5, 0.5, 1]), lit: -9, said: 0, rush: 0, dust: 0, wet: false, far: 2, at: { x: 0, y: 0, z: 0 }, hang: null };
+    return { id, kind: KINDS[f[o] >> 3], fur: f[o] & 7, on: f[o + 6], rider: 0, to: { ...at }, ...at, slip: { x: 0, y: 0, z: 0, yaw: 0 }, vx: 0, vy: 0, vz: 0, v: 0, turn: 0, strides: id * 0.37, gait: 0, go: 0, fell: 0, aloft: 0, since: -99, down: 0, alert: 0, warn: 0, spread: 0, tucked: 0, looks: 0, lean: 0, flex: 0, bows: 0, clock: id, coat: [], light: new Float32Array([0.5, 0.5, 0.5, 1]), lit: -9, said: 0, rush: 0, dust: 0, wet: false, sea: null, far: 2, at: { x: 0, y: 0, z: 0 }, hang: null };
   };
   /** Where everyone else's are: between the two views either side of the moment drawn. */
   function follow(tick: number) {
@@ -174,11 +176,12 @@ export const showSteeds: Show = stage => {
     if (rests && b.down < 0.4) { const n = nearest(b); look = n ?? Math.sin(t * 0.6 + b.id * 2.3) * 0.5; } else if (balks && b.rider) look = Math.sin(time * 16) * 0.35;
     b.looks += (look - b.looks) * ease(4); b.lean += (clamp(b.turn * fast * (b.kind === 'dolphin' ? 0.02 : 0.011), -0.26, 0.26) - b.lean) * ease(7);
     if (b.kind === 'dolphin') { b.clock += quiet ? 0 : dt * (0.35 + fast * 0.13); b.flex += ((aloft ? clamp(b.vy * 0.2, -1.5, 1.5) : clamp(b.vy * -0.12, -0.8, 0.8)) - b.flex) * ease(8); }
-    b.far = d < FULL ? 0 : d < PART ? 1 : 2;
+    b.bows += ((b.id === ride && !outside() ? 1 : 0) - b.bows) * ease(8); b.far = d < FULL ? 0 : d < PART ? 1 : 2;
     if (!w || d > SEEN) return;
     if (time - b.lit > 0.22 && (b.id + turned) % 3 === 0) { b.lit = time; field.light(x, y + Math.max(0.4, s.high * 0.55), z, b.light); }
     const sea = waterAt(w, x, z, me()?.tide, true), wet = !!sea && !aloft && sea.y > y + (b.kind === 'dolphin' ? -0.15 : 0.12);
     if (wet !== b.wet) { b.wet = wet; if (d < 90 && sea && (fast > 2 || Math.abs(b.vy) > 2)) { const strong = clamp(0.3 + Math.abs(b.vy) * 0.06 + fast * 0.025, 0.3, 1.1); stage.splash(x, sea.y, z, strong); } }
+    b.sea = sea && (swims || b.kind === 'dolphin') && !aloft && !(b.on & UNDER) ? sea.y : null;
     noises(w, b, d, dt, before, fast, aloft, sea?.y ?? null);
   }
   /** Their feet, what those throw up, water going by, and coming down after a jump. */
@@ -214,6 +217,20 @@ export const showSteeds: Show = stage => {
     let best = 9, to: number | null = null;
     for (const at of were.values()) { const d = Math.hypot(at.x - b.x, at.z - b.z); if (d < best && Math.abs(at.y - b.y) < 4) { best = d; to = clamp(angle(Math.atan2(b.x - at.x, b.z - at.z) - b.yaw), -1.1, 1.1); } }
     return to;
+  }
+
+  /** Water thrown up either side of whatever swims by, and what it leaves behind it. */
+  function foam(b: Beast, d: number) {
+    const f = clamp((Math.abs(b.v) - 1.5) / 11, 0, 1), { wide, long } = SPEC[b.kind];
+    if (b.sea === null || !f || d > PART * 1.5) return;
+    const r = boxes.rig.reset().move(b.x, b.sea, b.z).ry(b.yaw), n = d < FULL ? 8 : 4, way = b.v < 0 ? -1 : 1, t = still() ? 0.3 : time;
+    boxes.light = b.light;
+    for (let i = 0; i < n; i++) for (const e of [-1, 1]) {
+      const a = (t * 2.3 + i / n + (e > 0 ? 0.06 : 0)) % 1, q = (0.17 - a * 0.1) * (0.6 + f * 0.8);
+      r.box(q, q, q * 1.4, i & 1 ? '#ffffff' : '#cdf3fb', e * (wide * 0.85 + a * (0.45 + f * 0.8)), a * (1 - a) * (0.7 + f * 1.9) * (0.7 + i * 7 % 5 * 0.12), way * (-long * 0.62 + a * (1.2 + f * 2)) + i % 3 * 0.15);
+    }
+    // Two lines of it that spread and thin out.
+    for (let i = 0; i < n; i++) for (const e of [-1, 1]) { const a = (t * 0.9 + (i + (e > 0 ? 0.5 : 0)) / n) % 1, q = (0.42 - a * 0.36) * (0.5 + f * 0.5); r.box(q, 0.03, q * 1.3, i & 1 ? '#e6fbff' : '#ffffff', e * (wide * 0.5 + a * (0.8 + f)) + Math.sin(i * 2.7) * 0.12, 0.015, way * (long * 0.7 + a * (1.4 + f * 5))); }
   }
 
   // ---- In the saddle
@@ -304,6 +321,7 @@ export const showSteeds: Show = stage => {
         if (d > SEEN || !field.inView(b.x, b.y + s.high / 2, b.z, s.long * 1.5 + 0.6)) continue;
         boxes.light = b.light; b.far = d < FULL ? 0 : d < PART ? 1 : 2;
         steed(r.reset().move(b.x, b.y, b.z).ry(b.yaw), b.kind, pose(b));
+        foam(b, d);
         if (d > PART || b.kind === 'dolphin' || b.on & AFLOAT) continue;
         const y = b.on & ALOFT ? under(w, b.x, b.z, b.y, 0) : b.y, small = 1 - clamp((b.y - y) / 5, 0, 0.7);
         field.shades.rig.reset().move(b.x, y + 0.02, b.z).ry(b.yaw).rx(b.on & ALOFT ? 0 : b.pitch).box(s.wide * 2.2 * small, 0.004, s.long * 1.75 * small, '#000');

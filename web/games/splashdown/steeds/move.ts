@@ -202,7 +202,7 @@ function fence(w: World, q: Steed, v: number, tilt: number, rider: number): bool
 
 // ---- With fins
 /** How far under the surface its middle is as it goes along at the top, and the least water it needs. */
-const RIDES = 0.12, LEAST = 0.95;
+const RIDES = 0.02, LEAST = 0.95;
 function fin(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tide | undefined, herd: Herd | undefined, craft: Near | undefined, manned: boolean) {
   const s = SPEC.dolphin, sea = waterAt(w, q.x, q.z, tide), wet = !!sea && q.y < sea.y + 0.12, rider = manned ? TALL : 0, run = sea ?? { vx: 0, vz: 0 };
   ask(q, k);

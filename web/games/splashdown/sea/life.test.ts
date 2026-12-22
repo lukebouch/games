@@ -6,7 +6,7 @@ import { pieceOf } from '../../paintball/pieces/index.ts';
 import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paintball/world.ts';
 import { island } from '../island.ts';
 import { glider, type Dweller, type Now } from './life-dwellers.ts';
-import { STEPS, WIDE, along, depthAt, free, round } from './life-paths.ts';
+import { STEPS, WIDE, along, depthAt, free, roofed, round } from './life-paths.ts';
 import { about, homesIn, patch } from './life.ts';
 import { seaAt } from './surface.ts';
 
@@ -79,7 +79,9 @@ test('in a sea cave the swimmers and the paint are told of the same water, and i
   const k = new Kit({ name: 'Cave', w: 120, d: 120, deep: true, ground: ['#eeeeee', '#dddddd'], land: { ...COAST, water: SEA } }), keys = [[-15, 0.5, -10, 6, 4.5], [-12, 1, -24, 6, 4.5], [-4, 2, -34, 11, 5, 1], [4, 2, -34, 11, 5, 1], [12, 1, -24, 6, 4.5], [15, 0.5, -10, 6, 4.5]];
   k.form(0, () => 6); k.placed(0, 0, 0, 0, () => k.dig(-60, -10, 60, 60, () => -12, '#f0d9a0')); k.zone(50, -12, 50, 4, 4); k.water(-60, -10, 60, 60, SEA); k.placed(0, -12, 0, 0, () => pieceOf('sea-cave').build(k, { keys, sea: 11.4 }));
   const w = indexWorld(k.done()); let wet = 0;
-  for (let x = -20.5; x < 21; x++) for (let z = -42.5; z < 5; z++) { const y = seaAt(w, x, z)?.y, under = waterAt(w, x, SEA - 0.05, z); assert.equal(y, under, `${x}, ${z}`); if (y !== undefined && z < -10) wet++; }
+  for (let x = -20.5; x < 21; x++) for (let z = -42.5; z < 5; z++) { const y = seaAt(w, x, z)?.y, under = waterAt(w, x, SEA - 0.05, z); assert.equal(y, under, `${x}, ${z}`); if (y !== undefined && z < -10) { wet++; assert.ok(z > -12 || roofed(w, x, z), `open at ${x}, ${z}`); } }
+  // Nobody from the open sea moves in there.
+  assert.ok(!roofed(w, 40, 40));
   assert.ok(wet > 250, `${wet}`);
   const all = homesIn(w).filter(q => q.kind === 'cave').flatMap((q, i) => settled(w, about(w, q, i))); assert.ok(all.length > 1); let fish = 0;
   for (let t = 0; t < 60; t += 3) watch(all, t, [0, 0, 0], (_, x, y, z) => { fish++; assert.ok(waterAt(w, x, y, z) !== undefined && !overlaps(w, x - 0.05, y - 0.05, z - 0.05, x + 0.05, y + 0.05, z + 0.05), `${x}, ${y}, ${z}`); }); assert.ok(fish > 100);

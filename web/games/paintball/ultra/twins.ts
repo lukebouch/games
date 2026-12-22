@@ -46,6 +46,8 @@ export function twinOf(m: Material, ctx: Ctx): Material | null | undefined {
   const r = m.userData.ultra as Recipe | undefined;
   if (!r) return m.onBeforeCompile === plain && !(m as { isShaderMaterial?: boolean }).isShaderMaterial ? m : undefined;
   if (r.kind === 'hide') return null;
+  // Only WebGL has anything to add to it, for under water, which Ultra leaves to WebGL.
+  if (r.kind === 'plain') return m;
   const make = makers[r.kind];
   if (!make) return undefined;
   const twin = make(m, r, ctx);

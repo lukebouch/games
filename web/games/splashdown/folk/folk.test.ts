@@ -29,7 +29,7 @@ const NOON = 3, NIGHT = DAYS.findIndex(d => d.hour === 'night');
 /** A match with only these people living in it, and `people` in play, well away from any of them. */
 function setup(who: readonly number[], { people = 1, sky = NOON, seed = 3, keep, host: change }: { people?: number; sky?: number; seed?: number; keep?: 'toys'; host?: (h: Host) => Host } = {}) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const m = bare(new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), keep);
+  const m = bare(new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE, sky }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed), undefined, undefined, 0), keep);
   const h = (m as unknown as { host(): Host }).host(), part = folk(change ? change(h) : h, [sky, 0], [{ x: seed, z: 0, r: 0 }], who), seq = new Map<number, number>();
   (m.parts as unknown[]).push(part);
   const go = (seconds: number, k: Partial<K.Control> = {}, id = 1) => { for (let i = 0; i < Math.max(1, Math.round(seconds / TICK)); i++) { for (const p of all) { const n = (seq.get(p.id) ?? 0) + 1; seq.set(p.id, n); m.input(p.id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, b: K.holding(m.find(p.id)!.weapon.gun), ...(p.id === id ? k : {}) }))] }); } m.tick(); } };
@@ -53,7 +53,7 @@ const near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 test('a few different people live on the island each match, well apart, on ground they can stand on', () => {
   const met = new Set<number>();
   for (let seed = 1; seed <= 8; seed++) {
-    const { m } = { m: new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE }, players: () => [], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)) };
+    const { m } = { m: new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SOLO, twist: NONE }, players: () => [], music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed), undefined, undefined, 0) };
     const { folk: all } = m.parts.find(p => 'folk' in p) as ReturnType<typeof folk>;
     assert.ok(all.length >= MANY[0] && all.length <= MANY[1], `${all.length} of them`);
     for (const f of all) {

@@ -20,7 +20,7 @@ const SEA = -0.6, BAY = { x: 175, z: 10 };
 function setup(settings: Partial<R.Settings> = {}, people = 1) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   const ctx = { settings: { ...R.defaults(), ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
-  let r = 77; const m = new Splashdown(ctx, () => ((r = Math.imul(r ^ r >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0) >>> 0) / 2 ** 32), seq = new Map<number, number>();
+  let r = 77; const m = new Splashdown(ctx, () => ((r = Math.imul(r ^ r >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0) >>> 0) / 2 ** 32, undefined, undefined, 0), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { for (const p of all) press(p.id, k); m.tick(); } };
   go(G.COUNTDOWN + 0.1);

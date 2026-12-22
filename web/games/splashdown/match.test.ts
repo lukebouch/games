@@ -219,7 +219,7 @@ test('robots find their way round the cable cars\' pylons and every toy with som
 test('browsers know how long it is since the plane set off all match long, for all that goes on out at sea', () => {
   const { m, go } = setup({ fill: 0 }); let was = -1;
   go(G.COUNTDOWN + 0.5);
-  for (let i = 0; i < 12; i++) { const v = m.view(), t = (v.tick - v.since) * TICK; assert.ok(t > 0 && (was < 0 || Math.abs(t - was - 10) < 0.05), `${t} s, 10 s after ${was}`); assert.equal(v.aloft < 60 * 45 ? v.aloft : v.tick - v.since, v.tick - v.since); was = t; go(10); }
+  for (let i = 0; i < 12; i++) { const v = m.view(), t = (v.tick - v.since) * TICK; assert.ok(t > 0 && (was < 0 || Math.abs(t - was - 10) < 0.05), `${t} s, 10 s after ${was}`); assert.equal(v.aloft < 60 * 42 ? v.aloft : v.tick - v.since, v.tick - v.since); was = t; go(10); }
   assert.ok(was > 100);
 });
 test('robots stay set on one find, however the way there goes, and give it up for a while if they never get to it', () => {

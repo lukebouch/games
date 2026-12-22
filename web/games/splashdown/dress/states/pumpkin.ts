@@ -27,8 +27,8 @@ function build(k: Kit) {
   }
   // It sits on a narrower foot, and swells out over that.
   for (const [w, d, holes] of [[4.2, 7.9, [...FRONT, ...BACK]], [7.9, 4.2, []], [6.4, 6.4, [...FRONT, ...BACK]]] as const) for (const s of both) {
-    if (w < d || w === d) for (const [x0, y0, x1, y1] of cut([-w / 2, 0, w / 2, 0.6], holes as Rect[])) k.span(X + x0, G + y0, Z + s * (d / 2 - 0.45) - 0.45, X + x1, G + y1, Z + s * (d / 2 - 0.45) + 0.45, SKIN[1], { off: true });
-    if (w > d || w === d) k.off(0.9, 0.6, d, SKIN[1], X + s * (w / 2 - 0.45), G, Z);
+    if (w <= d) for (const [x0, y0, x1, y1] of cut([-w / 2, 0, w / 2, 0.6], holes as Rect[])) k.span(X + x0, G + y0, Z + s * (d / 2 - 0.45) - 0.45, X + x1, G + y1, Z + s * (d / 2 - 0.45) + 0.45, SKIN[1], { off: true });
+    if (w >= d) k.off(0.9, 0.6, d, SKIN[1], X + s * (w / 2 - 0.45), G, Z);
   }
   k.deco(6.4, 0.05, 6.4, '#f0a848', X, G, Z);
   // Its flesh, round all that has been cut. The candle is behind it after dark.

@@ -7,7 +7,9 @@ import type { Ring } from '../../paintball/ring.ts';
 import { island } from '../island.ts';
 import { CLEARINGS, LOOT } from '../places.ts';
 import { FIRES, KITES, RODS, SPRINGS, STALLS, VIEWERS } from '../parklife/stands.ts';
+import { RAIL } from '../steeds/kinds.ts';
 import { GROUNDS } from '../visitors/grounds.ts';
+import { can, cellAt, landOf, route } from '../wildlife/land.ts';
 import type { Jumper } from '../jumper.ts';
 import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, into, outOf, trainAt } from './cars.ts';
 import { CROSSES, LENGTH, STANDS, between, beside as by, inTheWay, inTunnel, legFrom, limit, nearest, newOn, on, wrap } from './line.ts';
@@ -164,4 +166,15 @@ test('what is beside the line is known at once, and what is well off it left alo
     assert.equal(inTheWay(x, y, z), Math.abs(off) <= 2); assert.ok(!inTheWay(x, y + 9, z));
   }
   assert.equal(by(0, 0), null); assert.equal(by(-900, 40), null);
+});
+
+test('someone on a horse finds a way over at every level crossing, and an animal by itself never sets foot on the line', () => {
+  const land = landOf(world), horse = { wide: 1, tall: 24, step: 0.56, wade: 0.7 };
+  for (const { at: s, on: q } of CROSSES) {
+    const [ax, , az] = beside(s, 5), [bx, , bz] = beside(s, -5), way = route(land, { ...horse, rails: true }, ax, az, bx, bz), alone = route(land, horse, ax, az, bx, bz) ?? [];
+    assert.ok(way, `there is no way over at ${s}`); let x = ax, z = az;
+    for (let i = 0; i < alone.length; i += 2) { for (let k = 0; k <= 20; k++) { const u = x + (alone[i] - x) * k / 20, v = z + (alone[i + 1] - z) * k / 20; assert.ok(!inTheWay(u, land.y[cellAt(land, u, v)], v), `one goes over by itself at ${s}`); } x = alone[i]; z = alone[i + 1]; }
+    assert.ok(!can(land, horse, cellAt(land, q.x, q.z)));
+  }
+  assert.ok(!inTheWay(RAIL.x, world.terrain.h[cellAt(land, RAIL.x, RAIL.z)], RAIL.z, 3), 'horses are hitched on the line');
 });

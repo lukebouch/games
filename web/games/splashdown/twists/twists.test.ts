@@ -55,10 +55,11 @@ test('a falling star is seen coming, lands where it said it would, throws whoeve
   for (let i = 0; i < 120 && !m.view().stars!.length; i++) { m.phase.left = Math.max(m.phase.left, 20_000); go(0.5); }
   const s = m.view().stars![0]; assert.ok(s);
   const far = starAt(s, m.ticks); assert.ok(far.y > s.p[1] + 100); assert.ok(s.at - m.ticks > COMING * 0.8);
-  const b = put(1, s.p[0] + 2, s.p[1], s.p[2]), lying = m.dropped.length;
+  // Only by where it lands: the animals and the shows leave things elsewhere on the island meanwhile.
+  const by = () => m.dropped.filter(d => Math.hypot(d.p[0] - s.p[0], d.p[2] - s.p[2]) < 6).length, b = put(1, s.p[0] + 2, s.p[1], s.p[2]), lying = by();
   while (m.ticks < s.at) { Object.assign(b, { x: s.p[0] + 2, y: s.p[1], z: s.p[2], vx: 0, vy: 0, vz: 0 }); m.tick(); }
   assert.ok(b.vy > 3 && b.vx > 0, `${b.vx} ${b.vy}`);
-  assert.equal(m.dropped.length, lying + 3); assert.equal(starAt(s, m.ticks).far, 0);
+  assert.equal(by(), lying + 3); assert.equal(starAt(s, m.ticks).far, 0);
 });
 
 test('the parade’s balloons clear everything under them, and one hit often enough bursts and lets its prize down', () => {

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { FAR, setOff } from '../../scripts/splashdown-island/drives.ts';
-import { breath, footing, missed, shores, snags, Swum } from '../../scripts/splashdown-island/reach.ts';
+import { breath, footing, missed, rideAt, shores, snags, Swum } from '../../scripts/splashdown-island/reach.ts';
 import { buildLevel, type Level } from '../paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
 import { unpack } from '../paintball/pieces/country.ts';
@@ -77,7 +77,7 @@ test('supply drops land on level ground under open sky that can be walked to and
   assert.ok(CLEARINGS.length >= 90);
   for (const l of CLEARINGS) {
     const p: Crate['p'] = [...l];
-    assert.ok(isClear(world, p), `no room, or something over ${at(l)}`);
+    assert.ok(isClear(world, p), `no room, or something over ${at(l)}`); assert.equal(rideAt(world, p[0], p[2]), null, `in the way at ${at(l)}`);
     for (const [x, y, z] of [p, ...layout(p)]) {
       const q = nodeAt(nav, x, y, z, 0.75);
       assert.equal(waterAt(world, x, y + 0.05, z), undefined, `under water at ${at(l)}`);

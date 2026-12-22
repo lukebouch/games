@@ -39,7 +39,7 @@ export const SUNK = [
   // Sea mounts with gardens on them, up in the light
   coral(143, -58, 5, 'bright', 27), coral(149, -65, 5, 'bright', 28), coral(147, 82, 8, 'pale', 31), coral(204, 89, 5, 'bright', 33), coral(212, 94, 5, 'pale', 34), coral(230, 0, 7, 'pale', 36, -9), kelp(190, -72, 20, 12, 4, 6), arch(240, 14, 1, 12, 4.5, 12), clam(160, 100, 0, 41),
   // ---- The west cove: the kelp, with an air vent in a glade of it
-  kelp(-236, 114, 34, 26, 10, 3), kelp(-268, 121, 20, 30, 6, 11), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 93, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-201, 143, 5, 'bright', 45), coral(-193, 149, 4, 'pale', 46), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
+  kelp(-268, 121, 20, 30, 6, 11), kelp(-236, 114, 34, 26, 10, 3), kelp(-203, 118, 22, 24, 9, 17), vents(-216, 134, 0, 19), clam(-222, 93, 2, 44), arch(-184, 116, 0, 14, 7, 21), coral(-201, 143, 5, 'bright', 45), coral(-193, 149, 4, 'pale', 46), sunk('boat', -248, 96, 1, { l: 8, c: '#7d8a78' }, 4, 9),
   // ---- The northeast corner: the blue hole, a bomber off the guns that were meant for it, and coral round the rim
   vents(HOLE.x + 5, HOLE.z + 4, 0, 23), vents(HOLE.x - 5.5, HOLE.z - 6, 2, 25), coral(250, -221, 8, 'bright', 51), coral(263, -264, 8, 'bright', 53), coral(300, -201, 7, 'pale', 57), coral(306, -264, 7, 'bright', 59), clam(266, -254, 1, 58), sunk('sunken-bomber', 206, -226, 1, undefined, 20, 24, undefined, 6), coral(222, -200, 8, 'deep', 61), vents(226, -240, 0, 24), arch(170, -222, 0, 14, 8, 28),
   // ---- The southeast corner, under the rig

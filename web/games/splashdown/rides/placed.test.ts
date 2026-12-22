@@ -73,8 +73,7 @@ test('the great wave takes whoever it reaches on a zip line, instead of going th
 });
 test('no line crosses the cable car, nor any flight or geyser', () => {
   const spots: { what: string; x: number; y0: number; y1: number; z: number; r: number }[] = [], hang = { x: 0, y: 0, z: 0 };
-  // This one does, until its tower is moved.
-  for (const q of all.zips) if (q.x0 > -205 || q.z0 > -150) for (let d = 1; d < q.l; d += 0.8) { hangAt(q, d / q.l, hang); spots.push({ what: `the line at ${q.x0}, ${q.z0}`, x: hang.x, z: hang.z, y0: hang.y, y1: hang.y + HANG + 0.7, r: 0.5 }); }
+  for (const q of all.zips) for (let d = 1; d < q.l; d += 0.8) { hangAt(q, d / q.l, hang); spots.push({ what: `the line at ${q.x0}, ${q.z0}`, x: hang.x, z: hang.z, y0: hang.y, y1: hang.y + HANG + 0.7, r: 0.5 }); }
   for (const c of all.cannons) { const v = { ...c.v }, p = { ...c.from }; for (let i = 0; i < c.ticks; i++) { v.y -= 14 / 60; p.x += v.x / 60; p.y += v.y / 60; p.z += v.z / 60; if (i > 12 && i % 3 === 0) spots.push({ what: `the cannon at ${c.at.x}, ${c.at.z}`, x: p.x, z: p.z, y0: p.y, y1: p.y + 1.8, r: 0.5 }); if (i > 12 && i < c.ticks - 14) assert.ok(clear(p), `the cannon at ${c.at.x}, ${c.at.z} shoots through something at ${at(p)}`); } }
   for (const g of all.geysers) spots.push({ what: `the geyser at ${g.x}, ${g.z}`, x: g.x, z: g.z, y0: g.y, y1: g.y + g.up, r: 1.9 });
   for (const c of all.cables) for (const s of spots) {

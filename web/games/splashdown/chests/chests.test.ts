@@ -99,7 +99,7 @@ test('a gilded chest stays shut without a key, keeps the key that opens it, and 
   stand(1, 12, -7.2); go(1, { b: K.DROP }); assert.equal(m.view().chests[gilded], 0);
   body(1).key = true; stand(1, 12, -7.2); go(0.2);
   assert.equal(m.view().chests[gilded], 1); assert.ok(!body(1).key);
-  stand(1, 0, -4); go(EMPTIED + 0.1); assert.equal(m.dropped.length, 3); assert.ok(m.dropped.some(d => isGold(d.kind)));
+  stand(1, 0, -4); go(EMPTIED + 0.1); const by = m.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12); assert.equal(by.length, 3); assert.ok(by.some(d => isGold(d.kind)));
 });
 test('G opens a chest from a step away, and does not swap a gun lying by it', () => {
   const { m, go, body, stand } = landed(), p = m.find(1)!;

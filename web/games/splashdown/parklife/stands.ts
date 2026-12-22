@@ -15,8 +15,8 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [245, 0.5, -18, 3.142, 'deep', 7], // Sunken City
   [-189, 0.5, -255, 5.105, 'deep', 7], // Smugglers’ Cove
   [258, 0.5, 16, 2.749, 'deep', 7], // Lighthouse Point
-  [299, 3.5, -15, 4.32, 'deep', 7], // Lighthouse Point
   [-288, 0.5, -70, 0.393, 'deep', 7], // Lost Temple
+  [67, 0.5, -216, 4.32, 'deep', 7], // Sea Fort
   [-32, 5, 137, 0.393, 'river', 7], // Red Canyon
   [-145, 11, -61, 0.393, 'river', 7], // Granite Valley
   [45, 1.5, 15, 2.356, 'river', 7], // Harvest Farm
@@ -39,29 +39,29 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [-95, 0.9, 207, 3.927, 'marsh', 7], // Stilt Town
 ];
 export const VIEWERS: readonly Row[] = [
-  [10, 19, 96, 5.498], // Red Canyon
-  [-94, 37, -100, 5.105], // Mirror Lake
-  [72, 13, 64, 1.178], // Sunken City
-  [156, 7.5, 154, 1.571], // Boardwalk Park
+  [154, 9, -122, 2.749], // Maple Mill
+  [2, 19, 96, 0.393], // Red Canyon
+  [-106, 51.5, -84, 3.927], // Mirror Lake
+  [72, 13, 66, 0.393], // Sunken City
+  [224, 5.37, -66, 1.963], // Sunken City
+  [154, 7.5, 144, 1.178], // Boardwalk Park
+  [216, 7.5, 144, 0.393], // Boardwalk Park
+  [-42, 11, 8, 4.712], // Mirror Lake
+  [-120, 10, 20, 1.178], // Geyser Basin
+  [-142, 13.6, 178, 0.785], // Stilt Town
   [-74, 18.5, 94, 1.571], // Geyser Basin
-  [-150, 17.37, 58, 5.105], // Geyser Basin
-  [126, 16, -130, 1.963], // Maple Mill
-  [-140, 13.6, 168, 0.785], // Stilt Town
   [-2, 23.5, 174, 0], // Red Canyon
   [290, 20.5, 16, 1.571], // Lighthouse Point
-  [224, 5.37, -60, 1.963], // Sunken City
-  [-42, 11, 10, 5.89], // Mirror Lake
-  [218, 7.5, 150, 1.963], // Boardwalk Park
-  [-242, 18.19, 30, 5.498], // Giant Grove
+  [-208, 57, -150, 4.32], // Thunder Peaks
 ];
 export const FIRES: readonly Row[] = [
-  [-106, 10.5, 67, -2.29], // Geyser Basin
+  [-111, 10.5, 72, -2.33], // Geyser Basin
   [-87, 10.5, 20, 0.25], // Geyser Basin
-  [-45, 10.5, -57, -1.69], // Mirror Lake
   [-166, 10.5, -67, -2.83], // Granite Valley
   [32, 8.5, -84, -2.99], // Harvest Farm
+  [-64, 10.5, -57, -2.06], // Mirror Lake
   [156, 12.5, -150, -1.03], // Maple Mill
-  [6, 10, -108, 2.47], // Mirror Lake
+  [-69, 6.5, 146, -3], // Red Canyon
   [-258, 10, 36, 2.52], // Giant Grove
   [-9, 5, 150, 2.87], // Red Canyon
   [48, 9, -151, -1.91], // Fern Gorge
@@ -69,15 +69,15 @@ export const FIRES: readonly Row[] = [
   [85, 3.5, 134, -2.82], // Boardwalk Park
 ];
 export const SPRINGS: readonly Row[] = [
+  [-107, 10.5, 29, 2.56], // Geyser Basin
   [-122, 10.5, 42, -2.93], // Geyser Basin
   [-93, 10.5, 52, 1.27], // Geyser Basin
-  [-105, 10.5, 31, -3], // Geyser Basin
   [-82, 10, 35, -2.27], // Geyser Basin
   [-112, 10.5, 61, -2.04], // Geyser Basin
+  [-145, 11.5, -110, 2.6], // Granite Valley
   [-177, 11, -12, 2.8], // Giant Grove
   [55, 9, -154, 3], // Fern Gorge
   [-119, 10.5, -66, 2], // Mirror Lake
-  [-149, 11.5, -114, -0.09], // Granite Valley
   [103, 13.5, -153, 0.9], // Fern Gorge
 ];
 export const STALLS: readonly Row[] = [
@@ -93,13 +93,13 @@ export const STALLS: readonly Row[] = [
   [66, 9, -144, -1.571], // Fern Gorge
 ];
 export const KITES: readonly Row[] = [
-  [-139, 13.6, 183, 2.95], // Stilt Town
-  [-21, 18, 104, 2.47], // Red Canyon
+  [-138, 13.6, 183, -0.1], // Stilt Town
   [-124, 42, -99, -2.24], // Granite Valley
-  [257, 1, 100, 1.86], // Boardwalk Park
-  [-302, 0.5, 171, -3], // Kelp Forest
+  [252, 1, 96, 0.98], // Boardwalk Park
   [170, 7.5, 144, -2.69], // Boardwalk Park
-  [282, 16, -33, 2.84], // Lighthouse Point
-  [81, 9, -90, -1.35], // Fern Gorge
-  [160, 1, 244, -1.4], // Boardwalk Park
+  [79, 2, 0, -2.76], // Sunken City
+  [159, 1, 244, 2.41], // Boardwalk Park
+  [-290, 0.5, 181, 2.98], // Kelp Forest
+  [74, 10.5, 95, -1.21], // Red Canyon
+  [20, 18, 171, 2.37], // Dry Gulch
 ];

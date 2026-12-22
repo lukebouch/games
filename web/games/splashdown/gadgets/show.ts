@@ -189,6 +189,6 @@ export const showGadgets: Show = stage => {
     },
     worn() { const m = me(); return [m?.jets && 'Jetpack', m?.hook && 'Grappling hook'].filter(s => typeof s === 'string'); },
     meters() { const m = me(); return !m?.jets || m.fuel === undefined ? [] : [{ label: 'Fuel', n: Math.round(m.fuel / FUEL * 50) / 50, c: '#ffb52e', low: spent || m.fuel < FUEL * 0.2 }]; },
-    gadget() { const m = me(); return m?.hook && !m.drive && !m.seat && !held(m) ? 'Hook' : null; },
+    gadget() { const m = me(); return m?.hook && !m.ripe && !m.drive && !m.seat && !held(m) ? 'Hook' : null; },
   };
 };

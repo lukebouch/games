@@ -25,7 +25,6 @@ export type Told = {
   /** The same for animals: see beasts.ts GRAZED. */
   grazed: number[];
 };
-export const PUFF = 2, ATE = 4;
 
 /** How near somebody's feet have to come to a puffball for it to go off, and paint or another puffball, in metres, and how many ticks later the next one does. */
 const TREAD = 0.75, SPLAT = 1.25, CHAIN = 3.1, FUSE = [9, 22] as const;

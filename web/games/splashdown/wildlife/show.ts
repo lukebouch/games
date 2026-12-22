@@ -8,6 +8,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { KINDS as FINDS } from '../gear.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { honks, lifted } from '../forage/beasts.ts';
 import { newDrawn, pose, settle, type Drawn } from './drawn.ts';
 import { legendShow } from './legend-show.ts';
 import { LEADER, YOUNG, kindOf, type Kind, type Name } from './kinds.ts';
@@ -29,7 +30,7 @@ const VOICE: Partial<Record<Name, readonly [idle: Sound | null, wary: Sound | nu
   fox: [S.yelp, null, S.yelp], marmot: [null, S.whistle, S.whistle], raccoon: [S.chitter, null, S.chitter], beaver: [null, S.slap, S.slap], roadrunner: [S.beep, S.beep, S.beep], hen: [S.cluck, S.cluck, S.cluck],
   crab: [null, S.click, S.click], seal: [S.bark, S.bark, S.bark], duck: [S.quack, S.quack, S.quack], goose: [S.honk, S.honk, S.honk], crow: [S.caw, S.caw, S.caw], pelican: [S.croak, null, S.croak], macaw: [S.squawk, S.squawk, S.squawk], eagle: [S.scream, null, null], bat: [null, null, S.squeal], rabbit: [null, null, S.squeal], armadillo: [null, null, S.squeal],
 };
-type Beast = { k: Kind; look: number; act: Act; at: At; d: Drawn; light: Float32Array; lit: number; size: number; coat: readonly number[]; load: number; /** When it was last heard, and whom it last sent flying. */ said: number; struck: number; wet: boolean };
+type Beast = { k: Kind; look: number; act: Act; at: At; d: Drawn; light: Float32Array; lit: number; size: number; coat: readonly number[]; load: number; /** When it was last heard, and whom it last sent flying. */ said: number; struck: number; wet: boolean; /** How far off the ground something it ate has it (forage/). */ up: number };
 
 export const showWildlife: Show = s => {
   const { field } = s, boxes = new Boxes(MOST, lit(new MeshLambertMaterial())), shades = new Boxes(SHADES, contact()), r = boxes.rig;
@@ -43,7 +44,7 @@ export const showWildlife: Show = s => {
 
   function meet(next: View) {
     kinds = next.wild.kinds; tick = next.tick;
-    all = kinds.map((n, i) => ({ k: kindOf(n >> 2), look: n & 3, act: next.wild.acts[i], at: newAt(), d: newDrawn(), light: new Float32Array([0.5, 0.5, 0.5, 1]), lit: -1, size: (n & 3) === YOUNG ? 0.6 : 1, coat: [], load: 0, said: 0, struck: 0, wet: false }));
+    all = kinds.map((n, i) => ({ k: kindOf(n >> 2), look: n & 3, act: next.wild.acts[i], at: newAt(), d: newDrawn(), light: new Float32Array([0.5, 0.5, 0.5, 1]), lit: -1, size: (n & 3) === YOUNG ? 0.6 : 1, coat: [], load: 0, said: 0, struck: 0, wet: false, up: 0 }));
   }
   const speak = (b: Beast, sound: Sound | null | undefined, loud: number) => { if (sound && now - b.said > 0.7) { b.said = now; s.sound(sound, b.at.x, b.at.y + b.k.size[2] * 0.7, b.at.z, loud); } };
   /** It has just made up its mind to do something else. */
@@ -111,12 +112,12 @@ export const showWildlife: Show = s => {
       if (!v || !w) return;
       land = landOf(w); legend.frame(dt, land); now += dt; tick += dt / TICK; turn++;
       since += dt;
-      for (let i = 0; i < all.length; i++) { const b = all[i]; where(land, b.k.needs, b.k.pace, b.act, i, tick + AHEAD, b.at); stir(b, dt); }
+      for (let i = 0; i < all.length; i++) { const b = all[i]; where(land, b.k.needs, b.k.pace, b.act, i, tick + AHEAD, b.at); stir(b, dt); b.at.y += b.up = v.grazed.length ? lifted(v.grazed, i, tick + AHEAD) : 0; }
       // One of those near by has something to say for itself.
       if ((chat -= dt) < 0 && all.length) {
         chat = 1.6 + Math.random() * 3.4;
         const c = field.cam.position, near = all.filter(b => Math.hypot(b.at.x - c.x, b.at.z - c.z) < 55 && (b.act[0] < BOLT || b.act[0] === SOAR || b.act[0] === GO)), b = near[Math.floor(Math.random() * near.length)];
-        if (b) speak(b, b.k.name === 'hen' && b.look === LEADER ? S.crow : b.look === YOUNG ? null : VOICE[b.k.name as Name]?.[0], b.k.life === 'soar' ? 1 : 0.55);
+        if (b) speak(b, honks(v.grazed, all.indexOf(b)) ? S.honk : b.k.name === 'hen' && b.look === LEADER ? S.crow : b.look === YOUNG ? null : VOICE[b.k.name as Name]?.[0], b.k.life === 'soar' ? 1 : 0.55);
       }
     },
     draw(_, __, at) {
@@ -128,7 +129,9 @@ export const showWildlife: Show = s => {
           strike(b, at);
           const dx = b.at.x - c.x, dz = b.at.z - c.z;
           if (dx * dx + dz * dz > (FLOCK / zoom) ** 2) continue;
-          settle(b.d, land, b.k, b.at, b.act, i, b.look, t, since);
+          settle(b.d, b.up ? null : land, b.k, b.at, b.act, i, b.look, t, since);
+          // Nothing under it, it goes on walking.
+          if (b.up > 0.3) { pose.go = 0.55; pose.gait = 0; pose.s = t * 0.8 + i; }
           draw(b, i, c, zoom);
         }
         since = 0;

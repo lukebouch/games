@@ -99,6 +99,7 @@ export type Shown = {
   air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
   wear?(id: number, r: Rig): void;
   /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
+  /** Those same clothes with something of this part's done to them, or null for as they are. */ alter?(id: number, o: Outfit | null): Outfit | null;
   cloth?(id: number): Cloth | null;
   /** Whether something of this part's is on their back. */ back?(id: number): boolean;
   draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;

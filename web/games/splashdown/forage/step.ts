@@ -33,7 +33,8 @@ const OVER = 0.02, FORMS = 0.62, BREAKS = 1.2;
 /** Ticks they can stand still before an itch gets the better of them, and ticks to each side of the jig. */
 const BEAR = 36, JIG = 9;
 /** Ticks between hiccups, and how hard one is. */
-const HIC = 104, JOLT = 3.1;
+export const HIC = 104;
+const JOLT = 3.1;
 
 export const ateIs = (b: Jumper, k: Effect) => b.ate?.k === k;
 /** They eat something. Whatever they had before is over. */
@@ -53,7 +54,7 @@ export function digest(w: World, b: Jumper, k: K.Control) {
 }
 
 /** The top of the ice that would bear them there, or null. `from` is how high their feet have been. */
-function icy(w: World, b: Jumper, from: number): number | null {
+export function icy(w: World, b: Pick<Jumper, 'x' | 'z' | 'tide'>, from: number): number | null {
   const s = seaAt(w, b.x, b.z, b.tide);
   let y = s && s.vx * s.vx + s.vz * s.vz < BREAKS * BREAKS ? s.y : -Infinity;
   if (!s && b.tide) return null;

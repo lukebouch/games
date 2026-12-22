@@ -62,3 +62,5 @@ export const ODD: readonly (readonly [Effect, string])[] = [
 export const SLOTS = 16;
 /** How many numbers each patch is sent as: which of PLANTS, x and z of its middle in metres, the seed it is laid out by, and which of its places have a plant and which of those are ripe, a bit each. */
 export const PATCH = 6;
+/** The same for a cloud of spores, the puffball it came out of and the tick it did; and for someone with something at work in them, their id, its effect, the tick it began and which of PLANTS it was. */
+export const PUFF = 2, ATE = 4;

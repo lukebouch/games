@@ -136,3 +136,26 @@ test('a dolphin keeps its rider up, leaps clear of the water at speed, dives whi
   const beach = field((_x, z) => (z < 0 ? 1 : -9)), w = Object.assign(beach, { water: [...beach.water, { x0: FIELD[0] - 60, x1: FIELD[0] + 60, z0: FIELD[1], z1: FIELD[1] + 60, y: 0, deep: true }] });
   const q = run(w, { ...at('dolphin', 0, 40), y: -0.2 }, 6, { fwd: 1 }, q => assert.ok(q.z > FIELD[1])); assert.ok(q.z < FIELD[1] + 4);
 });
+test('down an alley too narrow to turn round in, one asked to come back backs out and then turns', () => {
+  const wall = (x0: number, z0: number, x1: number, z1: number) => ({ x0: FIELD[0] + x0, x1: FIELD[0] + x1, y0: 4, y1: 8, z0: FIELD[1] + z0, z1: FIELD[1] + z1 });
+  const w = field(undefined, [wall(-1.6, -3, -1.1, 2), wall(1.1, -3, 1.6, 2), wall(-1.6, -3.5, 1.6, -3)]);
+  for (const kind of LEGS) {
+    const q = run(w, run(w, at(kind, 0, 6), kind === 'tortoise' ? 6 : 3, { fwd: 1 }), kind === 'tortoise' ? 20 : 10, { fwd: 1, yaw: 3.1 });
+    assert.ok(q.z > FIELD[1] + 5 && Math.cos(q.yaw) < -0.9, `${kind} at ${q.z - FIELD[1]}, facing ${q.yaw}`);
+  }
+});
+test('a dolphin flops back off a pier it came down on, and ducks under one that is in its way', () => {
+  const pier = (y0: number, y1: number) => field(undefined, [{ x0: BAY[0] - 20, x1: BAY[0] + 20, y0, y1, z0: BAY[1] - 2, z1: BAY[1] + 2 }]);
+  const on = pier(-2, 0), lies = run(on, { ...out(), y: 1.2, z: BAY[1] }, 0.6, {});
+  assert.ok(lies.y > 0 && !(lies.on & AFLOAT)); const back = run(on, lies, 5, { fwd: 1 }); assert.ok(back.on & AFLOAT && back.z < BAY[1] - 2, `${back.y} ${back.z}`);
+  const past = run(pier(-0.3, 0.2), out(), 9, { fwd: 1 }); assert.ok(past.z < BAY[1] - 3 && !(past.on & UNDER), `${past.y} ${past.z}`);
+});
+test('shut in where it can’t turn, one is let out in a while, onto open ground, and pushing at a wall never puts it through that', () => {
+  const wall = (x0: number, z0: number, x1: number, z1: number) => ({ x0: FIELD[0] + x0, x1: FIELD[0] + x1, y0: 4, y1: 9, z0: FIELD[1] + z0, z1: FIELD[1] + z1 });
+  const pen = field(undefined, [wall(-2, -2.6, -1.5, 2.6), wall(1.5, -2.6, 2, 2.6), wall(-2, -2.6, 2, -2.1), wall(-2, 2.1, 2, 2.6)]), long = field(undefined, [wall(-30, -4, 30, -3)]);
+  for (const kind of LEGS) {
+    let q = at(kind); for (let i = 0; i < 12; i++) q = run(pen, q, 1, { fwd: 1, yaw: i * 2.4 });
+    assert.ok(Math.max(Math.abs(q.x - FIELD[0]), Math.abs(q.z - FIELD[1])) > 2.6 && room(pen, kind, q.x, q.y, q.z, q.yaw, 0, 0.6, TALL) && Math.abs(q.y - 4) < 0.1, `${kind} at ${q.x - FIELD[0]}, ${q.z - FIELD[1]}`);
+    q = at(kind); for (let i = 0; i < 24; i++) q = run(long, q, 0.5, { fwd: 1, yaw: i % 2 ? 0.7 : -0.7 }, q => assert.ok(q.z > FIELD[1] - 3, `${kind} through the wall`));
+  }
+});

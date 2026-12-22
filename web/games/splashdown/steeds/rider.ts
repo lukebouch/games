@@ -16,6 +16,8 @@ const LOOSES = 1.05, TURNS = 2.5;
 const CHEST = 1.25, HIPS = 0.68;
 /** How much of what it leans and rocks they take up with their own back. */
 const GIVES = 0.62;
+/** How far they lie forward along a dolphin's back as it gathers speed, in radians, their legs trailing behind them. */
+const LIES = 0.6;
 const lean = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }, by = { x: 0, y: 0, z: 0 };
 
 /** How far its back has gone up and tipped with its stride, now, into `rocking`. */
@@ -31,7 +33,7 @@ export function seated(kind: Name, s: { x: number; y: number; z: number; yaw: nu
   const { seat: [x, y, z], hip, sinks } = SPEC[kind], { y: up, back } = rocked(kind, p), pitch = p.tilt + back, twist = clamp(angle(look - s.yaw), -TURNS, TURNS), held = HOLD[kind];
   lean.x = s.x; lean.y = s.y + hip - sinks * p.tucked + up; lean.z = s.z; lean.yaw = s.yaw; lean.pitch = pitch; lean.roll = -p.lean;
   out(lean, x, y - hip, z, at);
-  lean.pitch = pitch * GIVES; lean.roll = -p.lean * GIVES; lean.x = lean.y = lean.z = 0;
+  lean.pitch = pitch * GIVES - (kind === 'dolphin' ? LIES * clamp(p.v / 7, 0, 1) : 0); lean.roll = -p.lean * GIVES; lean.x = lean.y = lean.z = 0;
   // Their hips in the saddle, whatever they are turned about.
   out(lean, 0, CHEST - HIPS, 0, by);
   at.x += by.x; at.y += by.y - CHEST; at.z += by.z;

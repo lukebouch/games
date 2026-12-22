@@ -1003,7 +1003,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (m && !spectating) {
       eyeY += ((m.crouch ? G.EYE_LOW : G.EYE) - eyeY) * Math.min(1, dt * 16);
       const v = m.ground && snap!.phase === 'play' ? Math.hypot(m.vx, m.vz) : 0;
-      bob += Math.min(v, 9) * dt * 1.55;
+      bob += (more ? Math.min(v, 9) : v) * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
       const view = lens || flown && !behind ? FIRST : input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);

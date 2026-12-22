@@ -121,6 +121,8 @@ test('a dolphin comes over to whoever is in the water, dives with them, and its 
   const s = setup([['dolphin', BAY[0], BAY[1]]]); s.put(1, BAY[0] + 16, BAY[1], -1.4); s.go(6);
   const q = s.at(), b = s.body(); assert.ok(Math.hypot(q.x - b.x, q.z - b.z) < 3.2, `${Math.hypot(q.x - b.x, q.z - b.z)}`); s.tap(1, K.GADGET); assert.ok(s.body().mount);
   s.go(1.5, { 1: { fwd: 1, b: K.CROUCH } }); assert.ok(s.at().on & UNDER && s.body().breath !== undefined && s.body().y + 1.6 < waterAt(flat, b.x, b.z)!.y); s.go(4, { 1: { fwd: 1 } }); assert.equal(s.body().breath, undefined);
+  // Kept down until they have next to no breath left, they are taken up for some.
+  s.go(1, { 1: { b: K.CROUCH } }); s.body().breath = 170; let least = 170; s.go(5, { 1: { b: K.CROUCH } }, () => { least = Math.min(least, s.body().breath ?? least); }); assert.ok(least > 0 && s.m.find(1)!.alive);
 });
 test('every match has some out, on their feet somewhere with room, and not the same ones each time', () => {
   const w = island(), seen = new Set<string>(), kinds = new Set<string>();

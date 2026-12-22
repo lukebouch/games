@@ -7,7 +7,7 @@ import type { Name } from './kinds.ts';
 /** What a foot comes down on. */
 export type Under = 'turf' | 'earth' | 'sand' | 'rock' | 'snow' | 'boards' | 'water';
 /** How heavy each comes down, how high that sounds, and how hard its feet are. */
-const FEET: Record<Name, readonly [heavy: number, high: number, hard: number]> = { horse: [0.62, 1, 1], bison: [1, 0.66, 0.7], ostrich: [0.4, 1.25, 0.25], tortoise: [0.8, 0.55, 0.1], moose: [0.8, 0.8, 0.9], dolphin: [0, 1, 0] };
+const FEET: Record<Name, readonly [heavy: number, high: number, hard: number]> = { horse: [0.62, 1, 1], bison: [1.35, 0.8, 0.7], ostrich: [0.4, 1.25, 0.25], tortoise: [0.8, 0.55, 0.1], moose: [0.8, 0.8, 0.9], dolphin: [0, 1, 0] };
 /** One foot coming down, `late` seconds from now. */
 function foot(k: Kit, kind: Name, on: Under, loud: number, late: number) {
   const [heavy, high, hard] = FEET[kind], t = k.t + late, v = loud * between(0.85, 1.1), f = high * between(0.93, 1.07), { out, tone, hiss, noise, crunch } = k;
@@ -18,7 +18,7 @@ function foot(k: Kit, kind: Name, on: Under, loud: number, late: number) {
   else if (on === 'sand') hiss(noise, t, 0.12, 0.2 * v, out, ['bandpass', 1500 * f, 620]);
   else if (on === 'snow') { hiss(crunch, t, 0.13, 0.42 * v, out, ['bandpass', 1900 * f, 900]); hiss(noise, t + 0.03, 0.07, 0.1 * v, out, ['bandpass', 3600, 2400]); }
   else if (on === 'water') { hiss(noise, t, 0.16, 0.34 * v, out, ['bandpass', 1300 * f, 480]); hiss(crunch, t + 0.02, 0.2, 0.26 * v, out, ['lowpass', 700, 200]); }
-  else { hiss(crunch, t, 0.06, 0.34 * v, out, ['lowpass', (on === 'earth' ? 760 : 520) * f, 170]); if (on === 'earth') tone({ wave: 'triangle', from: 260 * f, to: 150 * f, t, len: 0.05, vol: 0.24 * hard * v, out }); }
+  else { hiss(crunch, t, 0.06, (0.2 + 0.24 * heavy) * v, out, ['lowpass', (on === 'earth' ? 760 : 520) * f, 170]); if (on === 'earth') tone({ wave: 'triangle', from: 260 * f, to: 150 * f, t, len: 0.05, vol: 0.24 * hard * v, out }); }
 }
 /** One foot, or at a gallop two close together. */
 export const hoof = (kind: Name, on: Under, loud: number, gap = 0): Sound => k => { foot(k, kind, on, loud, 0); if (gap) foot(k, kind, on, loud * 0.8, gap); };

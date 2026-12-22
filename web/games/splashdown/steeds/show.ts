@@ -342,11 +342,12 @@ export const showSteeds: Show = stage => {
         return s.on & (BALKS | WILD) || time - s.since < 2 ? `The ${SPEC[s.kind].name} won't have you just now` : `${forDevice({ keys: 'Press E', pad: 'Press RB', touch: 'Tap Ride' })} to ride the ${SPEC[s.kind].name}`;
       }
       if (time - since > TAUGHT) return null;
-      const off = `${forDevice({ keys: 'E', pad: 'RB', touch: 'Get off' })} to get off`, jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' });
-      return {
-        horse: `It takes low fences by itself · ${jump} to jump · ${off}`, bison: `Give it room to stop · ${off}`, ostrich: `Hold ${jump} to come down slowly · ${off}`,
-        tortoise: `Its shell stops paint · ${off}`, moose: `It swims as fast as it runs · ${off}`, dolphin: `${jump} to leap · ${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive · ${off}`,
-      }[b.kind];
+      // The buttons on a phone say for themselves how to jump and get off.
+      const jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' }), leap = forDevice({ keys: `${jump} to jump`, pad: `${jump} to jump`, touch: '' });
+      return [...{
+        horse: ['It takes low fences by itself', leap], bison: ['Give it room to stop'], ostrich: [`Hold ${jump} to come down slowly`],
+        tortoise: ['Its shell stops paint'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
+      }[b.kind], forDevice({ keys: 'E to get off', pad: 'RB to get off', touch: '' })].filter(Boolean).join(' · ');
     },
     gadget: () => (rides() ? 'Get off' : offered() ? 'Ride' : null),
     /** Only those nobody is on, and only near by. */

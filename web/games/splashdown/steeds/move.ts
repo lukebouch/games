@@ -16,13 +16,14 @@ export type Steed = {
   /** `pitch` lifts its nose, and `turn` is how fast it turns to its left, in radians a second. */ yaw: number; pitch: number; turn: number;
   /** How far it is over what would hold it up, in metres. */ up: number;
   /** Ticks it has pushed at something and got nowhere, after which it scrambles up over what it otherwise couldn't, so that no hole holds it. */ jam: number;
+  /** Where it was when it last got anywhere, how many ticks it has been up against things about there since, and which ways it tried, an eighth of a turn to a bit. */ px: number; pz: number; held: number; ways: number;
   /** Ticks of fright it has left, and which way it means to go meanwhile. */ wild: number; flee: number;
   /** ALOFT, AFLOAT and the rest, added up. */ on: number;
 };
-/** Off the ground, swimming, sitting or drawn into its shell, refusing to go on, frightened, head down in the grass, asleep, under water; and Jump was down last tick. */
-export const ALOFT = 1, AFLOAT = 2, TUCKED = 4, BALKS = 8, WILD = 16, GRAZES = 32, SLEEPS = 64, UNDER = 128, HELD = 256;
+/** Off the ground, swimming, sitting or drawn into its shell, refusing to go on, frightened, head down in the grass, asleep, under water; and Jump was down last tick, and it steps back to have room to turn. */
+export const ALOFT = 1, AFLOAT = 2, TUCKED = 4, BALKS = 8, WILD = 16, GRAZES = 32, SLEEPS = 64, UNDER = 128, HELD = 256, BACKS = 512;
 
-export const standing = (id: number, kind: Name, x: number, y: number, z: number, yaw: number): Steed => ({ id, kind, x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, turn: 0, up: 0, jam: 0, wild: 0, flee: 0, on: 0 });
+export const standing = (id: number, kind: Name, x: number, y: number, z: number, yaw: number): Steed => ({ id, kind, x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, turn: 0, up: 0, jam: 0, px: x, pz: z, held: 0, ways: 0, wild: 0, flee: 0, on: 0 });
 
 const GRAVITY = 20, FALL = 28;
 /** The furthest anything goes at once, in metres, so that nothing is ever skipped over. */
@@ -33,6 +34,8 @@ const LIFT = 0.28, HAULS = 0.08, REACH = 0.42;
 const FENCE = 1.45, SEES = 0.24;
 /** The most it is pushed out of something in a tick. */
 const PUSH = 0.16;
+/** How far round it has yet to go, in radians, for it to be worth stepping back when there is no room to turn. */
+const COMES_ABOUT = 0.5;
 const ease = (rate: number) => 1 - Math.exp(-rate * TICK);
 const near0 = (v: number, by: number) => (v > by ? v - by : v < -by ? v + by : 0);
 type Fits = (x: number, y: number, z: number, yaw: number) => boolean;
@@ -42,6 +45,7 @@ export function moveOn(w: World, at: Steed, k: K.Control, tide?: Tide, herd?: He
   const q = { ...at };
   q.on = (k.b & K.JUMP ? HELD : 0) | (q.on & (GRAZES | SLEEPS)) | (q.wild > 0 ? WILD : 0);
   if (q.wild > 0) q.wild--;
+  bumped = false;
   if (q.kind === 'dolphin') fin(w, q, at, k, tide, herd, craft, manned); else legs(w, q, at, k, tide, herd, craft, manned);
   return q;
 }
@@ -68,8 +72,10 @@ function paced(v: number, go: number, top: number, back: number, s: { go: number
   // It sets off with a will, and gains the last of its speed slowly.
   return v + Math.sign(go) * Math.min(Math.abs(want - v), s.go * TICK * (1.15 - 0.85 * (v / (go > 0 ? top : back)) ** 2));
 }
+/** Whether it has come up against anything this tick. */
+let bumped = false;
 /** Brings its head round, at up to `rate`, and its body if there is room for that. */
-function round(w: World, q: Steed, rate: number, hold: number, fits: Fits, herd: Herd | undefined, craft: Near | undefined) {
+function round(w: World, q: Steed, from: Readonly<Steed>, rate: number, hold: number, fits: Fits, herd: Herd | undefined, craft: Near | undefined) {
   const off = angle(asked.to - q.yaw), want = clamp(off * 5, -rate, rate) * asked.sharp;
   q.turn += (want - q.turn) * ease(9 * hold + 0.5);
   if (Math.abs(q.turn) < 1e-4) { q.turn = 0; return; }
@@ -81,8 +87,12 @@ function round(w: World, q: Steed, rate: number, hold: number, fits: Fits, herd:
     q.x = x; q.z = z; q.yaw = yaw;
     return;
   }
-  q.turn *= 0.3;
+  q.turn *= 0.3; bumped = true;
+  // It sets about stepping back afresh, however long it has pushed at something, and by turns with scrambling if neither helps.
+  if (Math.abs(off) > COMES_ABOUT) { if (!(from.on & BACKS) || q.jam >= 130) q.jam = 0; q.on |= BACKS; }
 }
+/** Whether it goes backward now, as it had no room to come about, until it faces the way it is asked to or has nothing behind it but a wall. */
+const backs = (q: Steed, from: Readonly<Steed>, go: number, v: number, off: number) => !!(from.on & BACKS) && go > 0 && v < 1.2 && off > COMES_ABOUT && q.jam < 50;
 /** Takes it along as far as there is room, and slides it along what is in the way. */
 function along(w: World, q: Steed, fits: Fits, herd: Herd | undefined, craft: Near | undefined) {
   const far = Math.max(Math.abs(q.vx), Math.abs(q.vz)) * TICK, n = Math.ceil(far / BIT), { mass } = SPEC[q.kind];
@@ -93,6 +103,7 @@ function along(w: World, q: Steed, fits: Fits, herd: Herd | undefined, craft: Ne
   for (let i = 0; i < n; i++) {
     was = against(w, q.kind, q.x, q.y, q.z, q.yaw, herd, craft);
     if (ok(q.x + ix, q.z + iz)) { q.x += ix; q.z += iz; continue; }
+    bumped = true;
     if (against(w, q.kind, q.x + ix, q.y, q.z + iz, q.yaw, herd, craft) > 0.005) {
       const into = (q.vx - met.vx) * met.x + (q.vz - met.vz) * met.z;
       // The heavier it is beside what it has met, the less that takes off it.
@@ -125,6 +136,27 @@ function free(q: Steed, fits: Fits) {
   }
   for (let y = Math.ceil(q.y); y < 120; y++) if (fits(q.x, y, q.z, q.yaw)) { q.y = y; q.vx = q.vy = q.vz = 0; return; }
 }
+/** Ticks it tries to be off from about one place, each that it is up against something there counting as BUMP, and how many ways it has tried by then, before it is taken to be shut in there; how far off it is once it has got away; and how far it may be put to be out of that. */
+const SHUT_IN = 540, BUMP = 3, TRIED = 4, AWAY = 4, OUT = 8;
+const HEADINGS = [0, 1, -1, 2, -2, 3, -3, 4].map(n => n * Math.PI / 4), EIGHTS = [0, 1, 2, 3, 4, 5, 6, 7];
+/** Should it have got itself into a place that it can't turn round in or back out of, it is let out of there at last, the nearest way to the one it is asked to go. */
+function letOut(w: World, q: Steed, fits: (x: number, y: number, z: number, yaw: number) => boolean, floor: (x: number, z: number) => number) {
+  if (Math.hypot(q.x - q.px, q.z - q.pz) > AWAY) { q.px = q.x; q.pz = q.z; q.held = q.ways = 0; return; }
+  if (!bumped && !q.held || Math.abs(asked.go) < 0.3) return;
+  q.held += bumped ? BUMP : 1; q.ways |= 1 << (Math.round(asked.to / (Math.PI / 4)) & 7);
+  if (q.held < SHUT_IN || EIGHTS.filter(n => q.ways >> n & 1).length < TRIED) return;
+  q.held = 0;
+  const ok = (x: number, z: number, yaw: number) => { const y = floor(x, z); return Math.abs(y - q.y) < 3 && fits(x, y + 0.02, z, yaw); };
+  const goes = (x: number, z: number, yaw: number) => [1.5, 3, 4.5].every(d => ok(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, yaw));
+  // Often it only has to be turned round where it is.
+  for (let far = 0; far <= OUT; far += 0.5) for (const a of HEADINGS) {
+    const yaw = angle(asked.to + a), x = q.x - Math.sin(yaw) * far, z = q.z - Math.cos(yaw) * far;
+    // Somewhere it can go on from, straight ahead and at least one other way.
+    if (!ok(x, z, yaw) || !goes(x, z, yaw) || HEADINGS.filter(b => goes(x, z, yaw + b)).length < 2) continue;
+    q.x = q.px = x; q.y = floor(x, z) + 0.02; q.z = q.pz = z; q.yaw = yaw; q.vx = q.vy = q.vz = q.turn = q.pitch = 0; q.jam = q.ways = 0;
+    return;
+  }
+}
 
 // ---- On legs
 function legs(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tide | undefined, herd: Herd | undefined, craft: Near | undefined, manned: boolean) {
@@ -137,6 +169,7 @@ function legs(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tid
   const off = Math.abs(angle(asked.to - q.yaw)), top = lerp(s.top * (q.wild && s.fright !== 'sit' && s.fright !== 'tuck' ? 1.12 : 1), Math.max(1.2, s.swim), wet), jam = clamp((q.jam - 50) / 60, 0, 1);
   // It lifts its feet round to face the other way before it is off again.
   let go = asked.go > 0 ? asked.go * (off > 0.7 ? clamp(1.35 - off * 0.55, 0.1, 1) : 1) : asked.go;
+  if (backs(q, from, go, v, off)) { go = -0.7; q.on |= BACKS; }
   const floor = (f: number) => under(w, q.x + fx * f, q.z + fz * f, q.y, STEP), brave = s.brave + jam * 40;
   /** Whether it would come down further there than it likes. Water breaks a fall. */
   const sheer = (f: number) => { const y = floor(f); if (q.y - y <= brave) return false; const sea = waterAt(w, q.x + fx * f, q.z + fz * f, tide, true); return !sea || sea.y - y < 1.2 || q.y - sea.y > brave * 2; };
@@ -155,15 +188,16 @@ function legs(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tid
     if (run > 0.3) { const e = ease(2.6 * clamp((deep - 0.3) / 0.5, 0, 1)); q.vx += (sea.vx - q.vx) * e; q.vz += (sea.vz - q.vz) * e; }
   }
   // Having got nowhere for a while it scrambles, and out of the water it can haul itself up a bank.
-  q.jam = Math.abs(asked.go) > 0.3 && Math.hypot(q.vx, q.vz) < 0.6 && !(q.on & TUCKED) ? Math.min(130, q.jam + 1) : Math.max(0, q.jam - 2);
+  q.jam = Math.abs(asked.go) > 0.3 && Math.hypot(q.vx, q.vz) < Math.min(0.6, s.top * 0.08) && !(q.on & TUCKED) ? Math.min(130, q.jam + 1) : Math.max(0, q.jam - 2);
   const climb = Math.max(STEP, wet > 0.3 && sea ? sea.y + 1.15 - q.y : 0) + jam * 1.3, tilt = Math.sin(q.pitch);
   const leant = (tilt: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, tilt, climb, rider), fits = leant(tilt);
   if (!fits(q.x, q.y, q.z, q.yaw)) free(q, fits);
-  round(w, q, lerp(s.spin, s.wheel, clamp(Math.abs(v) / s.top, 0, 1)), Math.max(hold, wet), fits, herd, craft);
+  round(w, q, from, lerp(s.spin, s.wheel, clamp(Math.abs(v) / s.top, 0, 1)), Math.max(hold, wet), fits, herd, craft);
   // Up over a fence that comes up before it, or whenever it is asked to.
   const jump = ground && deep < 0.7 && s.jump && !(q.on & TUCKED) && (k.b & K.JUMP && !(from.on & HELD) || go > 0.5 && v > 5.5 && s.jump > 6 && fence(w, q, v, tilt, rider));
   aside(w, q, fits, herd, craft);
   along(w, q, fits, herd, craft);
+  if (ground && manned) letOut(w, q, (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, 0, STEP, rider), (x, z) => under(w, x, z, q.y, 1.5));
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);
   // What it stands on, as its feet feel it, or the water once that is deep enough.
   const fore = s.posts[0] * 0.6, hind = s.posts[s.posts.length - 1] * 0.8, a = under(w, q.x + fx * fore, q.z + fz * fore, q.y + tilt * fore, climb), b = under(w, q.x + fx * hind, q.z + fz * hind, q.y + tilt * hind, climb);
@@ -203,22 +237,31 @@ function fence(w: World, q: Steed, v: number, tilt: number, rider: number): bool
 // ---- With fins
 /** How far under the surface its middle is as it goes along at the top, and the least water it needs. */
 const RIDES = 0.02, LEAST = 0.95;
+/** How far down it ducks to get under something, in metres. */
+const DUCKS = 1.3;
 function fin(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tide | undefined, herd: Herd | undefined, craft: Near | undefined, manned: boolean) {
   const s = SPEC.dolphin, sea = waterAt(w, q.x, q.z, tide), wet = !!sea && q.y < sea.y + 0.12, rider = manned ? TALL : 0, run = sea ?? { vx: 0, vz: 0 };
   ask(q, k);
   let fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), v = (q.vx - run.vx) * fx + (q.vz - run.vz) * fz, side = (q.vx - run.vx) * -fz + (q.vz - run.vz) * fx;
-  const off = Math.abs(angle(asked.to - q.yaw)), dives = q.wild > 0 || manned && !!(k.b & K.CROUCH), go = asked.go > 0 ? asked.go * (off > 0.9 ? clamp(1.5 - off * 0.55, 0.15, 1) : 1) : asked.go;
+  const off = Math.abs(angle(asked.to - q.yaw)), resting = !wet && from.vy === 0;
+  let go = asked.go > 0 ? asked.go * (off > 0.9 ? clamp(1.5 - off * 0.55, 0.15, 1) : 1) : asked.go;
+  if (wet && backs(q, from, go, v, off)) { go = -0.7; q.on |= BACKS; }
+  /** Whether whoever is on it would hit their head, or it its nose, and a dive would take them under that. */
+  const low = (f: number) => !clear(w, 'dolphin', q.x + fx * f, q.y, q.z + fz * f, q.yaw, rider) && clear(w, 'dolphin', q.x + fx * f, q.y - DUCKS, q.z + fz * f, q.yaw, rider);
+  const dives = q.wild > 0 || manned && (!!(k.b & K.CROUCH) || wet && go > 0 && low(0.4 + Math.max(0, v) * 0.2));
   if (wet) { v = paced(v, go, s.top * (q.wild ? 1.1 : 1), s.back, s); side *= Math.exp(-4.5 * TICK); }
-  else if (!sea) { v = near0(v, 7 * TICK); side = near0(side, 7 * TICK); if (go > 0) v = Math.max(v, 0.9); }
+  // Come down on a beach or a pier, it flops along until it is off that.
+  else if (!sea || resting) { v = near0(v, 7 * TICK); side = near0(side, 7 * TICK); if (go > 0) v = Math.max(v, 1.4); }
   q.vx = fx * v - fz * side + run.vx; q.vz = fz * v + fx * side + run.vz;
   const bed = (x: number, z: number) => under(w, x, z, q.y - 0.3, 0.3);
   /** Only where there is water enough, or it would lie on a beach; but never held where there is none. */
   const swims = (x: number, z: number) => { const o = waterAt(w, x, z, tide); return !!o && o.y - Math.max(bed(x, z), groundAt(w, x, z)) > LEAST; };
   const ashore = !swims(q.x + fx * 0.9, q.z + fz * 0.9), fits: Fits = (x, y, z, yaw) => clear(w, 'dolphin', x, y, z, yaw, rider) && (ashore || swims(x - Math.sin(yaw) * 0.9, z - Math.cos(yaw) * 0.9)) && !airy(w, x, y, z);
   if (!clear(w, 'dolphin', q.x, q.y, q.z, q.yaw, rider)) free(q, (x, y, z, yaw) => clear(w, 'dolphin', x, y, z, yaw, rider));
-  round(w, q, lerp(s.spin, s.wheel, clamp(Math.abs(v) / s.top, 0, 1)), wet ? 1 : 0.15, fits, herd, craft);
+  round(w, q, from, lerp(s.spin, s.wheel, clamp(Math.abs(v) / s.top, 0, 1)), wet ? 1 : 0.15, fits, herd, craft);
   aside(w, q, fits, herd, craft);
   along(w, q, fits, herd, craft);
+  if (manned && (wet || resting)) letOut(w, q, (x, y, z, yaw) => clear(w, 'dolphin', x, y, z, yaw, rider) && swims(x, z), () => q.y);
   fx = -Math.sin(q.yaw); fz = -Math.cos(q.yaw);
   const here = waterAt(w, q.x, q.z, tide), top = here ? here.y - RIDES : -Infinity;
   if (here && q.y < here.y + 0.12) {
@@ -232,6 +275,7 @@ function fin(w: World, q: Steed, from: Readonly<Steed>, k: K.Control, tide: Tide
     if (q.y < top - 0.45) q.on |= UNDER;
     q.on |= AFLOAT;
   } else q.vy = Math.max(-FALL, q.vy - 17 * TICK);
+  q.jam = Math.abs(asked.go) > 0.3 && Math.hypot(q.vx, q.vz) < 0.6 ? Math.min(130, q.jam + 1) : Math.max(0, q.jam - 2);
   let left = q.vy * TICK;
   for (let n = 0; Math.abs(left) > 1e-7 && n < 8; n++) {
     const by = clamp(left, -0.2, 0.2);

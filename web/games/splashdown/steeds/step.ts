@@ -57,6 +57,8 @@ export function within(b: Jumper, herd: Herd | undefined): number {
 
 /** The most they are pushed out of one in a tick, and how far they slip along its side as they walk into it. */
 const SHOVE = 0.15, SLIP = 0.035;
+/** Ticks of breath whoever is on a dolphin has left when it takes them up. */
+const SHORT = 150;
 const n = { x: 0, z: 0 };
 /** On foot nobody walks through one, and one that is heavy and going fast throws them. It never splats anyone. */
 function clearOf(w: World, b: Jumper, herd: Herd) {
@@ -99,7 +101,9 @@ export const mounted: Way = (w, b, m, k) => {
   if (press) b.asks = true;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   delete b.swim; delete b.glide; delete b.line; delete b.jet;
-  const to = moveOn(w, q, k, b.tide, b.herd, b.near);
+  // A dolphin knows when somebody needs air better than they do.
+  const up = q.kind === 'dolphin' && b.breath !== undefined && b.breath < SHORT;
+  const to = moveOn(w, q, up ? { ...k, b: k.b & ~K.CROUCH } : k, b.tide, b.herd, b.near);
   b.mount = to;
   sit(b, to, !!(k.b & K.CROUCH) && to.kind !== 'dolphin');
   const top = to.kind === 'dolphin' ? waterAt(w, b.x, b.z, b.tide) : sea;

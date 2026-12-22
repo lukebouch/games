@@ -8,7 +8,7 @@ import * as P from '../../paintball/physics.ts';
 import { block } from '../../paintball/nav.ts';
 import { AFLOAT, cast, segment, type World } from '../../paintball/world.ts';
 import { opening } from '../canopy.ts';
-import { jumper, type Host, type Part } from '../parts.ts';
+import { jumper, meant, type Host, type Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
@@ -50,15 +50,20 @@ export const fleet = (host: Host): Part => {
     if (n) b.seat = { id: c.at.id, n }; else { b.drive = c.at; wake(c); }
     sit(b, c.at, n);
   }
-  function getIn(p: Player): boolean {
+  /** The nearest with a place for them. */
+  function handy(p: Player): One | null {
     const b = jumper(p);
-    if (b.rail) return false;
+    if (b.rail || b.mount) return null;
     let best: One | null = null, near = REACH;
     for (const c of all) {
       if (!levelWith(c.at, b.y)) continue;
       const d = besideOf(c.at, b.x, b.z);
       if (d < near && (c.seats.includes(0) || c.seats.some(isRobot))) { near = d; best = c; }
     }
+    return best;
+  }
+  function getIn(p: Player): boolean {
+    const best = handy(p);
     if (!best) return false;
     let n = best.seats.indexOf(0);
     // A robot gives up its seat to a person.
@@ -148,6 +153,7 @@ export const fleet = (host: Host): Part => {
   const drives = chauffeur(host, () => all.length, id => { const at = besides(all[id], 0, true); return at && { x: at.x, y: at.y, z: at.z }; }, id => { const c = all[id]; return c && !c.seats.some(Boolean) && Math.hypot(c.at.vx, c.at.vz) < 0.5 ? c.at : null; }, getOut);
 
   return {
+    means(p) { if (seatOf(p)) return 0; const b = p.body, c = handy(p)?.at; return c ? meant(b, p.yaw, c.x, c.z, besideOf(c, b.x, b.z)) : null; },
     press(p) {
       const at = seatOf(p);
       if (!at) return getIn(p);

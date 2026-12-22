@@ -79,6 +79,7 @@ export type Extra = {
   options?: readonly Option[];
   /** Guns of its own. */
   arms?: Partial<Record<G.Brought, Arm>>;
+  /** Something of its own to read, from the menu over the game: what the button says, and what opens it. */ book?: { says(): string; open(): void };
   open(t: { field: Field; /** Aborts as the game closes. */ signal: AbortSignal; myId: number; /** What lies over the picture, for a game to add to. */ hud: HTMLElement; /** What they have in hand. */ holding(): G.Item; /** Which way they look. */ yaw(): number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
     /** What someone goes by. */ name(id: number): string;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
@@ -263,7 +264,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };
   const menu = mount<Menu>(ctx.stage, signal, pauseMenu({
     ...(extra ? { name: extra.name } : {}), quick: ctx.quick,
-    night, exploring, drops, play, choose: g => choose(g), options: () => ctx.openOptions(),
+    night, exploring, drops, play, choose: g => choose(g), options: () => ctx.openOptions(), ...(extra?.book ? { book: extra.book } : {}),
     rank: (id, n) => ctx.send({ a: 'rank', id, n }),
   }), { cls: 'pb-menu' });
   menu.root.hidden = true;

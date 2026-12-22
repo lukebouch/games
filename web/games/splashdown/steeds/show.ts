@@ -11,7 +11,7 @@ import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { cast, groundAt, type World } from '../../paintball/world.ts';
 import { under, waterAt } from '../fleet/solid.ts';
-import type { Show, Spot } from '../parts.ts';
+import { meant, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { nowAndThen, strideOf } from '../wildlife/bones.ts';
 import { DESERT, GRASS, ROCK, SAND, SNOW, WOODS, cellAt, landOf } from '../wildlife/land.ts';
@@ -20,7 +20,7 @@ import { SIZE, rail, steed, type Look } from './models.ts';
 import { AFLOAT, ALOFT, BALKS, GRAZES, TUCKED, UNDER, WILD } from './move.ts';
 import { seated } from './rider.ts';
 import * as S from './sounds.ts';
-import { within } from './step.ts';
+import { besideOf, within } from './step.ts';
 import { EACH, stopped } from './told.ts';
 
 /** How far off they are drawn at all, in metres, and within what they are drawn in full and in part. */
@@ -339,17 +339,17 @@ export const showSteeds: Show = stage => {
       if (!b) {
         const s = offered();
         if (!s) return null;
-        return s.on & (BALKS | WILD) || time - s.since < 2 ? `The ${SPEC[s.kind].name} won't have you just now` : `${forDevice({ keys: 'Press E', pad: 'Press RB', touch: 'Tap Ride' })} to ride the ${SPEC[s.kind].name}`;
+        return s.on & (BALKS | WILD) || time - s.since < 2 ? `The ${SPEC[s.kind].name} won't have you just now` : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to ride the ${SPEC[s.kind].name}`;
       }
       if (time - since > TAUGHT) return null;
-      // The buttons on a phone say for themselves how to jump and get off.
-      const jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' }), leap = forDevice({ keys: `${jump} to jump`, pad: `${jump} to jump`, touch: '' });
+      const jump = forDevice({ keys: 'Space', pad: 'A', touch: 'Jump' }), leap = forDevice({ keys: 'Space to jump', pad: 'A to jump', touch: '' });
       return [...{
         horse: ['It takes low fences by itself', leap], bison: ['Give it room to stop'], ostrich: [`Hold ${jump} to come down slowly`],
         tortoise: ['Its shell stops paint'], moose: ['It swims as fast as it runs'], dolphin: [`${jump} to leap`, `${forDevice({ keys: 'C', pad: 'B', touch: 'Crouch' })} to dive`],
-      }[b.kind], forDevice({ keys: 'E to get off', pad: 'RB to get off', touch: '' })].filter(Boolean).join(' · ');
+      }[b.kind], `${forDevice({ keys: 'G', pad: 'Left', touch: 'Take' })} to get off`].filter(Boolean).join(' · ');
     },
-    gadget: () => (rides() ? 'Get off' : offered() ? 'Ride' : null),
+    yields: true,
+    means() { const m = me(), q = offered(); return m?.mount ? 0 : m && q ? meant(m, field.cam.rotation.y, q.x, q.z, besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, m.x, m.z)) : null; },
     /** Only those nobody is on, and only near by. */
     pins() { const m = me(); return !m || m.aboard ? [] : all.filter(b => !b.rider && b.id !== ride && Math.hypot(b.x - m.x, b.z - m.z) < 100).map(b => ({ x: b.x, z: b.z, c: PIN[b.kind], kind: 'spot' as const })); },
     blocks(...way) { poses.length = 0; for (const b of all) poses.push([b, KINDS.indexOf(b.kind), b.rider > 0]); if (hitch.has) poses.push([hitch as unknown as Beast, KINDS.length, false]); return stopped(poses, ...way); },

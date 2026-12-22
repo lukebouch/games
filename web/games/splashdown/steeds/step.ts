@@ -82,14 +82,7 @@ function clearOf(w: World, b: Jumper, herd: Herd) {
 }
 
 export const mounted: Way = (w, b, m, k) => {
-  const e = !!(k.b & K.GADGET), press = e && !b.gripped;
-  if (!b.mount) {
-    if (!b.herd) return null;
-    // One press does one thing: whoever gets on with it doesn't throw their hook as well.
-    if (press && within(b, b.herd) >= 0) { b.gripped = true; b.asks = true; }
-    if (free(b)) clearOf(w, b, b.herd);
-    return null;
-  }
+  if (!b.mount) { if (b.herd && free(b)) clearOf(w, b, b.herd); return null; }
   const q = b.mount, sea = q.kind === 'dolphin' ? null : waterAt(w, b.x, b.z, b.tide);
   // Something has flung them off: a bull that charged, a legend, or the great wave.
   if (b.vy - q.vy > HARD || Math.hypot(b.vx - q.vx, b.vz - q.vz) > HARD + 1 || sea && sea.y - q.y > DEEP && Math.hypot(sea.vx, sea.vz) > RUNS) {
@@ -97,8 +90,8 @@ export const mounted: Way = (w, b, m, k) => {
     if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);
     return null;
   }
-  if (e) b.gripped = true; else delete b.gripped;
-  if (press) b.asks = true;
+  // Their hook stays on their belt, and isn't thrown the moment they are down either.
+  if (k.b & K.GADGET) b.gripped = true; else delete b.gripped;
   if (k.b & K.JUMP) b.jumping = true; else delete b.jumping;
   delete b.swim; delete b.glide; delete b.line; delete b.jet;
   // A dolphin knows when somebody needs air better than they do.

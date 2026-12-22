@@ -9,7 +9,7 @@ import * as P from '../../paintball/physics.ts';
 import { AFLOAT as FLOATS, cast, segment } from '../../paintball/world.ts';
 import { craftOf } from '../fleet/fleet.ts';
 import { meet, waterAt } from '../fleet/solid.ts';
-import { jumper, type Host, type Part } from '../parts.ts';
+import { jumper, meant, type Host, type Part } from '../parts.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import { spouting } from '../rides/lines.ts';
@@ -300,13 +300,16 @@ export const steeds = (host: Host): Steeds => {
     all,
     only(these) { all.length = 0; hitch = null; for (const [kind, x, z] of these) add(kind, x, z, 0, [x, z, STRAYS]); },
     leave: off,
-    /** G does what E does, as it is what gets people in and out of everything else. */
     press(p) {
       const b = jumper(p);
       if (b.mount) { off(p); return true; }
-      return !b.near && getOn(p, within(b, b.herd));
+      const id = within(b, b.herd);
+      if (id < 0) return false;
+      // Whether it will have them or not, that was what they asked.
+      getOn(p, id); return true;
     },
-    moved(p) { const b = jumper(p); if (!b.asks) return; delete b.asks; if (b.mount) off(p); else getOn(p, within(b, b.herd)); },
+    yields: true,
+    means(p) { const b = jumper(p), q = b.mount ? undefined : all[within(b, b.herd)]?.at; return b.mount ? 0 : q ? meant(b, p.yaw, q.x, q.z, besideOf(KINDS.indexOf(q.kind), q.x, q.z, q.yaw, b.x, b.z)) : null; },
     out(p) { saddled.out(p); const s = mine(p); if (s) { s.at = jumper(p).mount!; loose(s); } delete jumper(p).mount; },
     heed: saddled.heed,
     steps: saddled.steps,

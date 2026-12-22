@@ -5,8 +5,8 @@ import type { Part } from './parts.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { Field, furnish } from './toys/toy.ts';
 
-/** What each of those parts has that no other does: the toys, the animals and the great wave. */
-const CHANCE = ['toys', 'herds', 'send'] as const;
+/** What each of those parts has that no other does: the toys, the wild animals, those to ride and the great wave. */
+const CHANCE = ['toys', 'herds', 'only', 'send'] as const;
 /** `keep` is any of them to leave in. */
 export function bare<M extends Splashdown>(m: M, keep?: typeof CHANCE[number]): M {
   const parts = m.parts as Part[];

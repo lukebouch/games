@@ -27,7 +27,7 @@ import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
-import type { Host, Part } from './parts.ts';
+import { meant, type Host, type Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
@@ -169,9 +169,18 @@ export class Splashdown extends PaintballMatch {
   protected override move(p: Player, k: K.Control): boolean {
     const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.land, b, p.weapon, k, false, this.ticks, false);
     if (up && !b.aboard && !b.air) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
-    if (!up && k.b & K.DROP && !this.parts.some(q => q.press?.(p))) this.take(p, true);
+    if (!up && k.b & K.DROP) this.useWhatIsMeant(p);
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
+  }
+  /** They pressed G: it goes to whatever they most likely mean, and if that has no use for it, to each part in turn and then to what lies at their feet. */
+  private useWhatIsMeant(p: Player) {
+    const b = p.body as Jumper;
+    let best: Part | null = null, near = Infinity;
+    for (const q of this.parts) { const d = q.means?.(p) ?? null; if (d !== null && d < near) { near = d; best = q; } }
+    if (best?.yields) for (const f of this.lying()) if (this.reaches(b, f) && this.swaps(p, f.kind) && meant(b, p.yaw, f.p[0], f.p[2]) < near) return this.take(p, true);
+    if (best?.press?.(p)) return;
+    if (!this.parts.some(q => q !== best && q.press?.(p))) this.take(p, true);
   }
   /** Where they last came down, as a cannon or a geyser has them do it again. */
   private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
@@ -243,14 +252,17 @@ export class Splashdown extends PaintballMatch {
     if (kind === 'smock') return !this.smocks.has(p.id);
     return !bot && isWorn(kind) && !b[kind];
   }
+  private reaches(b: Jumper, f: { p: readonly [number, number, number] }) { return Math.abs(f.p[0] - b.x) <= R.REACH && Math.abs(f.p[2] - b.z) <= R.REACH && Math.abs(f.p[1] - b.y) <= 1.3; }
+  /** Whether it is something they would only take for something of theirs, and so have to ask for. */
+  private swaps(p: Player, kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? isPocketed(kind) && pocketOf(p)?.kind !== kind : !P.bagOf(p.weapon).some(h => h.gun === gun); }
   /** Picks up what is at their feet: when `asked`, a gun they lack or another kind of thing for their pocket, in place of the gun in hand or what is in the pocket if there is no room, else whatever they want. */
   private take(p: Player, asked = false) {
     const b = p.body as Jumper;
     for (const f of this.lying()) {
-      if (Math.abs(f.p[0] - b.x) > R.REACH || Math.abs(f.p[2] - b.z) > R.REACH || Math.abs(f.p[1] - b.y) > 1.3) continue;
+      if (!this.reaches(b, f)) continue;
       const { kind } = f, gun = GUN_OF[kind], had = P.bagOf(p.weapon).some(h => h.gun === gun);
       const inPocket = isPocketed(kind) ? pocketOf(p) : null;
-      if (asked ? gun === undefined ? !isPocketed(kind) || inPocket?.kind === kind : had : !this.wants(p, f)) continue;
+      if (asked ? !this.swaps(p, kind) : !this.wants(p, f)) continue;
       const more = had && (!isGold(kind) || P.bagOf(p.weapon).some(h => h.gun === gun && h.gold));
       f.take();
       if (gun !== undefined) this.takeGun(p, gun, isGold(kind), f.n, f.p);

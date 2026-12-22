@@ -50,9 +50,13 @@ export type Host = {
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
+/** How likely something at `x`, `z` is to be what somebody means to use: how far off they are from it, `beside`, and up to two metres more the further it is from where they look. The least is likeliest. */
+export const meant = (b: { x: number; z: number }, yaw: number, x: number, z: number, beside = Math.hypot(x - b.x, z - b.z)) => beside + 1 - Math.cos(Math.atan2(b.x - x, b.z - z) - yaw);
 export type Part = {
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
-  /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
+  /** They pressed G. True if that was for this part, so that nothing else takes it. Asked first of whichever `means` says they most likely want, and then of each part in turn. */ press?(p: Player): boolean;
+  /** What lies at their feet may be what they mean instead, by where they look. Anything else is seen to before that. */ readonly yields?: true;
+  /** How likely what G would do here is to be what they want, as `meant` has it, or null where it does nothing. What they have hold of already is 0. */ means?(p: Player): number | null;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
@@ -87,6 +91,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** What the radio is saying, or null. */ radio(): string | null;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
   /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
+  /** Whether smoke, or something of the kind, hides one spot from another when nothing of the island does. */ veiled(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */
@@ -103,6 +108,7 @@ export type Shown = {
   /** Whether something of this part's is on their back. */ back?(id: number): boolean;
   draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;
   ask?(): string | null;
+  /** As Part has them, for whoever is playing. */ means?(): number | null; readonly yields?: true;
   worn?(): string[];
   meters?(): Meter[];
   card?(open: boolean): Card | null;

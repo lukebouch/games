@@ -15,6 +15,7 @@ import { NONE } from '../twists/days.ts';
 import { waterAt } from '../fleet/solid.ts';
 import { KINDS, SPEC, type Name } from './kinds.ts';
 import { TUCKED, UNDER, WILD } from './move.ts';
+import { SLOTS, gunWith } from '../gear.ts';
 import { besideOf } from './step.ts';
 import type { Steeds } from './steeds.ts';
 
@@ -29,14 +30,14 @@ class Watched extends Splashdown {
   checked = 0;
   protected override move(p: Player, k: K.Control) {
     const b = structuredClone(p.body) as Jumper, m = structuredClone(p.weapon), ball = super.move(p, k), now = p.body as Jumper;
-    if (b.mount && now.mount) { step(this.world, b, m, k, false); assert.deepEqual({ ...b, pack: 0, asks: 0 }, { ...now, pack: 0, asks: 0 }); this.checked++; }
+    if (b.mount && now.mount) { step(this.world, b, m, k, false); assert.deepEqual({ ...b, pack: 0 }, { ...now, pack: 0 }); this.checked++; }
     return ball;
   }
 }
 function setup(these: readonly (readonly [Name, number, number])[], people = 1, world: World = flat) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   let r = 77;
-  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, party: people > 1 ? R.SOLO : R.defaults().party }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world)), seq = new Map<number, number>();
+  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, twist: NONE, party: people > 1 ? R.SOLO : R.defaults().party }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), 'only'), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}, each?: () => void) => { for (let i = 0; i < seconds / TICK; i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); each?.(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper, part = m.parts.find((p): p is Steeds => 'only' in p)!;
@@ -45,29 +46,39 @@ function setup(these: readonly (readonly [Name, number, number])[], people = 1, 
   part.only(these);
   const tap = (id: number, b: number, k: Partial<K.Control> = {}) => { go(TICK, { [id]: { ...k, b } }); go(4 * TICK, { [id]: k }); };
   /** Beside the first of them, and up. */
-  const up = (id = 1, n = 0) => { const q = part.all[n].at; put(id, q.x + SPEC[q.kind].wide + 0.8, q.z); go(3 * TICK); tap(id, K.GADGET); };
+  const up = (id = 1, n = 0) => { const q = part.all[n].at; put(id, q.x + SPEC[q.kind].wide + 0.8, q.z); go(3 * TICK); tap(id, K.DROP); };
   return { m, go, body, put, tap, up, part, at: (n = 0) => part.all[n].at };
 }
 const fast = (b: { vx: number; vz: number }) => Math.hypot(b.vx, b.vz), HERE = [FARM[0], FARM[1] + 10] as const;
 
-test('one press of E gets them on each kind and another off again, beside it and on their feet, and their browser has the same of every tick between', () => {
+test('one press of G gets them on each kind and another off again, beside it and on their feet, and their browser has the same of every tick between', () => {
   for (const kind of KINDS) {
     const sea = kind === 'dolphin', s = setup([[kind, sea ? BAY[0] : HERE[0], sea ? BAY[1] : HERE[1]]]);
-    if (sea) { s.put(1, s.at().x + 1, s.at().z, -1.4); s.go(0.3); s.tap(1, K.GADGET); } else s.up();
+    if (sea) { s.put(1, s.at().x + 1, s.at().z, -1.4); s.go(0.3); s.tap(1, K.DROP); } else s.up();
     assert.equal(s.body().mount?.kind, kind); assert.equal(s.part.all[0].rider, 1);
     s.go(1.5, { 1: { fwd: 1, side: 0.3, yaw: 0.4 } }); s.go(0.5, { 1: { fwd: 1, b: K.JUMP } }); s.go(1, { 1: { fwd: -1, yaw: 0.5 } }); s.go(1);
     assert.ok(s.m.checked > 200); assert.ok(s.body().y > s.at().y + (sea ? -1 : 0.7), 'up in the saddle');
-    s.tap(1, K.GADGET);
+    s.tap(1, K.DROP);
     const b = s.body(), q = s.at(); assert.equal(b.mount, undefined); assert.equal(s.part.all[0].rider, 0);
     if (!sea) { assert.ok(b.ground && Math.abs(b.y - 4) < 0.05 && P.fits(flat, b.x, b.y, b.z), `${kind} ${b.y}`); assert.ok(besideOf(KINDS.indexOf(kind), q.x, q.z, q.yaw, b.x, b.z) > 0.2, 'not in it'); } else assert.ok(b.swim, 'in the water');
   }
 });
-test('holding E is one press, nobody gets on what has a rider or is out of reach, and a hook isn’t thrown by getting on', () => {
-  const s = setup([['horse', ...HERE]], 2);
-  s.put(1, HERE[0] + 1, HERE[1]); s.body(1).hook = true; s.go(0.1); s.go(1, { 1: { b: K.GADGET } }); assert.ok(s.body(1).mount); assert.equal(s.body(1).line, undefined);
-  s.put(2, HERE[0] - 1.2, HERE[1]); s.go(0.1); s.tap(2, K.GADGET); assert.equal(s.body(2).mount, undefined);
-  s.tap(1, K.GADGET); assert.equal(s.body(1).mount, undefined);
-  s.put(1, HERE[0] + 9, HERE[1]); s.go(0.1); s.tap(1, K.GADGET); assert.equal(s.body(1).mount, undefined); assert.ok(s.body(1).line, 'and out here it is thrown');
+test('nobody gets on what has a rider or is out of reach, and E is only ever for a hook, which stays on their belt in the saddle', () => {
+  const s = setup([['horse', ...HERE]], 2); s.body(1).hook = true;
+  s.up(); assert.ok(s.body(1).mount); s.go(1, { 1: { b: K.GADGET, fwd: 1 } }); assert.ok(s.body(1).mount); assert.equal(s.body(1).line, undefined); s.go(1);
+  s.put(2, s.at().x - 1.2, s.at().z); s.go(0.1); s.tap(2, K.DROP); assert.equal(s.body(2).mount, undefined);
+  s.tap(1, K.DROP); assert.equal(s.body(1).mount, undefined); s.go(0.1); s.tap(1, K.GADGET); assert.equal(s.body(1).mount, undefined); assert.ok(s.body(1).line, 'thrown right beside it');
+  delete s.body(1).line; s.put(1, HERE[0] + 9, HERE[1] + 9); s.go(0.1); s.tap(1, K.DROP); assert.equal(s.body(1).mount, undefined);
+});
+test('between a horse and a cart, or with a gun at their feet, the button goes to whichever they look at', () => {
+  const [x, z] = [FARM[0], FARM[1] - 30], east = -Math.PI / 2, stand = () => { const s = setup([['horse', x + 4, z]]); s.put(1, x + 2.3, z); s.go(0.1); return s; };
+  let s = stand(); s.tap(1, K.DROP, { yaw: east }); assert.ok(s.body().mount && !s.body().drive); s.tap(1, K.DROP, { yaw: -east }); assert.ok(!s.body().mount && !s.body().drive, 'off again, whatever is about');
+  s = stand(); s.tap(1, K.DROP, { yaw: -east }); assert.ok(s.body().drive && !s.body().mount);
+  const guns = ([G.PISTOL, G.RIFLE, G.SNIPER] as const).map(gun => gunWith(gun, false));
+  for (const [yaw, rides] of [[east, true], [-east, false]] as const) {
+    s = setup([['horse', ...HERE]]); s.put(1, HERE[0] + 1.6, HERE[1]); const p = s.m.find(1)!; p.weapon.bag = guns.slice(0, SLOTS); (s.m as unknown as { lay(kind: string, at: number[], n: number): void }).lay('rpg', [HERE[0] + 2.2, 4, HERE[1]], 2);
+    s.go(0.1); s.tap(1, K.DROP, { yaw: -yaw }); assert.equal(!!s.body().mount, rides); assert.equal(P.bagOf(p.weapon).some(h => h.gun === G.RPG), !rides);
+  }
 });
 test('they shoot from the saddle and never hit what they ride, and are splatted in it, which lets it go', () => {
   const s = setup([['horse', ...HERE]], 3); s.up();
@@ -112,14 +123,14 @@ test('whatever flings them throws them off, and it runs from that', () => {
   assert.equal(s.body().mount, undefined); assert.ok(!s.body().ground && s.body().y > 5); assert.equal(s.part.all[0].rider, 0); assert.ok(s.at().on & WILD); s.go(4); assert.ok(s.body().ground);
 });
 test('left alone it wanders off to graze near by and stays about there', () => {
-  const s = setup([['horse', ...HERE], ['tortoise', HERE[0] + 20, HERE[1]]]); s.up(); s.go(2, { 1: { fwd: 1, yaw: 1 } }); s.go(1.5); s.tap(1, K.GADGET); s.put(1, FARM[0] - 40, FARM[1] - 40);
+  const s = setup([['horse', ...HERE], ['tortoise', HERE[0] + 20, HERE[1]]]); s.up(); s.go(2, { 1: { fwd: 1, yaw: 1 } }); s.go(1.5); s.tap(1, K.DROP); s.put(1, FARM[0] - 40, FARM[1] - 40);
   const { x, z } = s.at(); let far = 0, most = 0;
   s.go(90, {}, () => { const q = s.at(); far = Math.max(far, Math.hypot(q.x - x, q.z - z)); most = Math.max(most, fast(q)); assert.ok(!overlaps(flat, q.x - 0.2, q.y + 0.7, q.z - 0.2, q.x + 0.2, q.y + 1.5, q.z + 0.2)); });
   assert.ok(far > 1.5 && far < 60, `${far}`); assert.ok(most < 4, `${most}`);
 });
 test('a dolphin comes over to whoever is in the water, dives with them, and its rider runs short of breath only under there', () => {
   const s = setup([['dolphin', BAY[0], BAY[1]]]); s.put(1, BAY[0] + 16, BAY[1], -1.4); s.go(6);
-  const q = s.at(), b = s.body(); assert.ok(Math.hypot(q.x - b.x, q.z - b.z) < 3.2, `${Math.hypot(q.x - b.x, q.z - b.z)}`); s.tap(1, K.GADGET); assert.ok(s.body().mount);
+  const q = s.at(), b = s.body(); assert.ok(Math.hypot(q.x - b.x, q.z - b.z) < 3.2, `${Math.hypot(q.x - b.x, q.z - b.z)}`); s.tap(1, K.DROP); assert.ok(s.body().mount);
   s.go(1.5, { 1: { fwd: 1, b: K.CROUCH } }); assert.ok(s.at().on & UNDER && s.body().breath !== undefined && s.body().y + 1.6 < waterAt(flat, b.x, b.z)!.y); s.go(4, { 1: { fwd: 1 } }); assert.equal(s.body().breath, undefined);
   // Kept down until they have next to no breath left, they are taken up for some.
   s.go(1, { 1: { b: K.CROUCH } }); s.body().breath = 170; let least = 170; s.go(5, { 1: { b: K.CROUCH } }, () => { least = Math.min(least, s.body().breath ?? least); }); assert.ok(least > 0 && s.m.find(1)!.alive);

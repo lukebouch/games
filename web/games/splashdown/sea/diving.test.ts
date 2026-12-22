@@ -12,7 +12,7 @@ import type { Player } from '../../paintball/match.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper } from '../jumper.ts';
-import { ashoreOf, towards } from './ashore.ts';
+import { ashoreOf, stranded, towards } from './ashore.ts';
 import { BREATH, LAST } from './swim.ts';
 
 const SEA = -0.6, BAY = { x: 175, z: 10 };
@@ -85,6 +85,16 @@ test('robots standing in shallows below a bank too high to walk up climb out ont
   const from = bots.map((p, k) => { const i = low[Math.floor((k + 0.5) / bots.length * low.length)]; put(p, nav.x[i], nav.y[i], nav.z[i], { ground: true }); (p as { shield: number }).shield = 1e6; return [nav.x[i], nav.z[i]]; });
   for (let s = 0; s < 60 && out.size < bots.length; s++) { go(1); for (const p of bots) if (!p.alive || p.body.ground && p.body.y > SEA) out.add(p.id); }
   assert.deepEqual(from.filter((_, i) => !out.has(bots[i].id)), []); assert.ok(bots.every(p => p.alive || p.fate !== 'sea'));
+});
+test('robots at the very edge of such shallows, with their middle out over deeper water, still know to swim for it', () => {
+  const { m } = setup({ fill: 1 }), w = m.world; while (!guideOf(w, 50));
+  const guide = guideOf(w, 0)!, { nav } = guide, sea = ashoreOf(w, guide); let edges = 0;
+  for (let i = 0; i < nav.x.length; i++) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = Math.floor(nav.x[i]) + 0.5, z = Math.floor(nav.z[i]) + 0.5;
+    if (!nav.wet[i] || !stranded(w, sea, x, z) || groundAt(w, x + dx, z + dz) > SEA - 1.3) continue;
+    edges++; assert.ok(stranded(w, sea, x + dx * 0.6, z + dz * 0.6), `${x} ${z}`);
+  }
+  assert.ok(edges > 200, `${edges}`);
 });
 for (const [how, breath] of [['', BREATH], [', even with hardly any breath left', 30]] as const) test(`robots beneath a dock, with boats moored at it, find their way out from under it${how}`, { timeout: 120_000 }, () => {
   const { m, go } = setup({ fill: 3 }), w = m.world, bots = m.players.filter(p => isRobot(p.id)), docks = [[107, 44], [152, -80], [110, -192], [-139, -240], [-60, 222], [206, 111]] as const;

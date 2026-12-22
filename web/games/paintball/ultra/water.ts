@@ -18,8 +18,8 @@ type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
-/** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours, which comes back as how much that hides of what is under it. */
-export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): F };
+/** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours, which gives how much of the mirror shows there, and how much it hides of what is under it. */
+export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): { mirrors: F; hides: F } };
 type Recipe = { kind: string; fast: boolean; /** The sea, whose bed shows in the shallows. */ clear?: boolean; /** The rest of it, out to islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved; /** The level it is mirrored at, for that. */ y?: number };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
@@ -283,7 +283,7 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const tone = bands(band.mul(.08).add(.92).add(wave.mul(.065).mul(fine)), 10);
     const diffuse = mix(lagoon(shore, tone, grazing, sky), vec3(.78, .96, 1), bands(clamp(foam, 0, 1), 5).mul(fine)).toVar();
     foam.mulAssign(fine);
-    const hides = moved?.cover(diffuse, foam, up, at).toVar();
+    const { mirrors, hides } = moved?.cover(diffuse, foam, up, at) ?? {};
     // One cloud's shadow is hardly there on the open sea, but a sky full of them is another matter.
     const s = shadeLit(ctx.lights, diffuse, up, light, null, open ? mix(float(.25), float(1), smoothstep(0, .2, u.weather.x)) : undefined);
     const directDiffuse = diffuse.mul(s.direct);
@@ -298,9 +298,9 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
         // Render targets are read top down.
         const screen = ndc.mul(.5).add(.5).add(shift);
         const reflected = texture(mirror.target.texture, clamp(vec2(screen.x, screen.y.oneMinus()), .001, .999)).rgb;
-        // Foam and a wall of breaking water are no mirror.
-        const mirrored = mirrorWater(out, reflected, g2, shore).add(vec3(.35, .46, .5).mul(foam));
-        out.assign(hides ? mix(mirrored, out, hides) : mirrored);
+        const shown = mirrorWater(out, reflected, g2, shore);
+        out.assign(mirrors ? mix(out, shown, mirrors) : shown);
+        out.addAssign(vec3(.35, .46, .5).mul(foam));
       });
     }
     // No mirror is drawn for the far sea, only what would mostly be in it.

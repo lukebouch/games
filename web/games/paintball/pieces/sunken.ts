@@ -1,6 +1,6 @@
 // What went down off Splashdown's island, to swim round, into and through: a drowned temple, the town about it and its giant. All of it stands on the sea bed, at 0. The ships and aeroplane are in wrecks.ts and the laboratory in sea-lab.ts.
 import { cut, hash, type Kit, type Opening, type Rect } from '../kit.ts';
-import { both } from './parts.ts';
+import { both, chestAt } from './parts.ts';
 import { num, piece } from './piece.ts';
 import { CORAL, PATINA, STONE, TAU, WORN, barnacles, beam, cleared, column, coral, courses, crystals, drift, fallen, hanging, jar, log, pool, posed, round, weed } from './growth.ts';
 
@@ -113,7 +113,7 @@ piece('Landmarks', 'ground', 'Drowned temple', {}, k => {
   drift(k, -12.4, 5, 3, 8, 1.2, 1); drift(k, 9.4, -17.2, 7, 2.6, 1, 2); drift(k, -8.4, 16, 4, 2.4, 0.8, 3); for (let i = 0; i < 22; i++) { const s = hash(i, 1, 243) * 4 | 0, u = hash(i, 2, 243) - 0.5, x = s < 2 ? (s ? 12.7 : -12.7) : u * 24, z = s < 2 ? -3 + u * 27 : s === 2 ? -17 : 11.6; if (s === 3 && Math.abs(x) < 6.2 || s === 1 && Math.abs(z) < 2 || s === 2 && x > -8 && x < -4) continue; if (i % 3) weed(k, x, 0.3, z, 1 + 1.6 * hash(i, 3, 243), i); else coral(k, x, 0.4, z, 0.7 + 0.5 * hash(i, 4, 243), i); }
   coral(k, -5.3, 1.04, 13.4, 0.8, 4); coral(k, 5.4, 0.5, 15.4, 0.9, 7); coral(k, -5, P, 9.9, 0.7, 1); weed(k, -3.6, P, 8.6, 1.4, 14); hanging(k, 's', 10.3, -7.6, 3, T + 0.4, 1.3, 22); hanging(k, 'w', 11.4, -4, 4, T + 0.4, 1.7, 23); hanging(k, 'e', 11.4, -9, 3.4, T + 0.4, 1.5, 24); for (const [x, z] of [[-3.7, 9.9], [8.7, 8.4]]) jar(k, x, P, z, Math.round(x + 9), true);
   k.lamps.push({ x: 0, y: 1.4, z: 0.4, i: 3.4 }, { x: -5.9, y: 1.4, z: -5.4, i: 2.4 });
-  k.mark('chest', 0, P + 0.3, -9.6, { is: 'gilded' }); k.mark('loot', 5.8, P, -4.6); k.mark('loot', -5.9, P, -2.6); k.mark('loot', 5.6, P, 2.4); k.mark('loot', -5.9, P, -9.8);
+  chestAt(k, 0, P + 0.3, -9.6, 'gilded'); k.mark('loot', 5.8, P, -4.6); k.mark('loot', -5.9, P, -2.6); k.mark('loot', 5.6, P, 2.4); k.mark('loot', -5.9, P, -9.8);
 });
 /** Two pillars and a round arch of cut stones between them, `w` wide inside and `h` high. `ax` is the way it stands. */
 function arch(k: Kit, x: number, y: number, z: number, w: number, h: number, along: boolean, seed: number, t = 1) {

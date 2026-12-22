@@ -69,6 +69,8 @@ for (const id of PIECES) test(`${id}: rooms of air have walls, and whatever is i
   for (const a of (w.airs ?? []).filter(a => !w.airs!.some(o => o.y0 < a.y0 && o.y1 >= a.y0 && o.x0 < a.x1 && o.x1 > a.x0 && o.z0 < a.z1 && o.z1 > a.z0))) { let any = false; for (let x = a.x0 + 0.5; x < a.x1; x += 0.5) for (let z = a.z0 + 0.5; z < a.z1; z += 0.5) any ||= all.near(x, a.y0 + 0.5, z); assert.ok(any, `no way into the air at ${a.x0}, ${a.z0}`); }
   for (const m of w.marks!) {
     if (m.kind === 'craft') continue;
+    // A chest is solid, so they stand before its lid.
+    if (m.kind === 'chest') { const away = 0.45 + HALF, yaw = m.yaw ?? 0, x = m.x + Math.sin(yaw) * away, z = m.z + Math.cos(yaw) * away; assert.ok(overlaps(w, m.x - 0.1, m.y + 0.1, m.z - 0.1, m.x + 0.1, m.y + 0.5, m.z + 0.1), 'it is solid'); assert.ok(fits(w, x, m.y + 0.02, z) && all.near(x, m.y, z), `no way to stand before the chest at ${m.x}, ${m.y}, ${m.z}`); continue; }
     assert.ok(fits(w, m.x, m.y + 0.02, m.z), `no room for ${m.kind} at ${m.x}, ${m.y}, ${m.z}`);
     assert.ok(overlaps(w, m.x - 0.2, m.y - 0.12, m.z - 0.2, m.x + 0.2, m.y - 0.01, m.z + 0.2), `no floor under ${m.kind} at ${m.x}, ${m.y}, ${m.z}`);
     assert.ok(all.near(m.x, m.y, m.z), `no way to ${m.kind} at ${m.x}, ${m.y}, ${m.z}`);

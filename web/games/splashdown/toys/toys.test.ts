@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dice } from '../../../kit/testing/match.ts';
 import { TICK } from '../../../shared/protocol.ts';
+import type { Placed } from '../../paintball/level.ts';
 import type { Player } from '../../paintball/match.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
@@ -10,6 +11,7 @@ import { groundAt, indexWorld, overlaps, waterAt, type World } from '../../paint
 import { step } from '../drop.ts';
 import type { Kind as Find } from '../gear.ts';
 import { island } from '../island.ts';
+import level from '../levels/island.json' with { type: 'json' };
 import type { Jumper } from '../jumper.ts';
 import type { Host } from '../parts.ts';
 import { deal, withTown } from '../visitors/town.ts';
@@ -25,7 +27,7 @@ const someone = (id: number, x = 0, z = 20) => ({ id, team: -1, alive: true, awa
 /** A match with nothing in it but these toys and people. `luck` is what every roll comes to, or a seed's worth of them. */
 function yard(stand: { k: Kind; x?: number; z?: number; is?: number }[], { people = [someone(1)], luck = dice(3), world = flat() }: { people?: Player[]; luck?: () => number; world?: World } = {}) {
   const laid: { kind: Find; at: readonly [number, number, number] }[] = [], disarmed: number[] = [], h = {
-    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, disarm: (p: Player): { kind: Find; n: number } | null => { disarmed.push(p.id); return { kind: 'rifle', n: 9 }; }, drown() {},
+    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, did() {}, disarm: (p: Player): { kind: Find; n: number } | null => { disarmed.push(p.id); return { kind: 'rifle', n: 9 }; }, drown() {},
     lay(k: Find, at: readonly [number, number, number]) { laid.push({ kind: k, at }); return laid.length; },
   };
   const part = toys(h as unknown as Host, KINDS, stand.map(({ k, x = 0, z = 0, is = 0 }, i) => newToy(i, k, { x, y: 0, z }, 0, is)));
@@ -158,6 +160,10 @@ test('the water tower knocks the gun from the hands of whoever is under it', () 
   for (let i = 0; i < 3; i++) { it.splat(t); it.wait(0.5); } assert.deepEqual(it.disarmed, []);
   it.splat(t); assert.equal(it.splat(t), null, 'there is nothing left in it'); it.wait(1); assert.deepEqual(it.disarmed, [2]);
   it.wait(80); assert.equal(t.n, 0, 'and it fills up again');
+});
+test('it is splatted on its tank, however long the legs of the tower are, and soaks whoever is on the ground beneath', () => {
+  const world = { ...island() }, all = placeAll(KINDS, world, level.pieces as Placed[], dice(4)), t = all.find(t => t.k.name === 'water tower')!, [q] = holdsOf(t, 0), near = [0.4, -0.4].flatMap(d => [q[1] - q[4] / 2 + 0.3, q[1] + q[4] / 2 - 0.3].map(y => overlaps(world, t.x + d, t.y + y, t.z - 1.5, t.x + d + 0.1, t.y + y + 0.1, t.z + 1.5)));
+  assert.equal(t.y, groundAt(world, t.x, t.z)); assert.ok(near.every(Boolean)); assert.ok(!overlaps(world, t.x - 1, t.y + 0.3, t.z - 1, t.x + 1, t.y + q[1] - q[4] / 2 - 0.4, t.z + 1), 'nothing but legs under it');
 });
 test('a rockfall comes down once, on whoever is under it, and something with it', () => {
   const it = yard([{ k: kind('rockfall') }], { people: [someone(1, 0, 20), someone(2, 0, 1.5)] }), [t] = it.all;

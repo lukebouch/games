@@ -1,6 +1,6 @@
 // Three wrecks on the bed off Splashdown's island, to swim into: a galleon, a bomber and a submarine. They stand at 0 on level sand.
 import { cut, hash, type Kit, type Opening, type Rect, type Side } from '../kit.ts';
-import { barrel, both, word } from './parts.ts';
+import { barrel, both, chestAt, word } from './parts.ts';
 import { piece } from './piece.ts';
 import { type At, CORAL, PATINA, RUST, TAU, WEED, barnacles, beam, cleared, coral, crystals, drift, drum, hanging, jar, log, pane, pool, round, weed } from './growth.ts';
 
@@ -88,7 +88,7 @@ piece('Landmarks', 'ground', 'Sunken galleon', {}, k => {
   // Sand and growth.
   drift(k, -9.5, 4.8, 6, 2, 0.8, 1); drift(k, -7, -4.7, 9, 2, 0.7, 2); drift(k, 6, -4.2, 5, 1.8, 0.8, 3); for (const [x, z, h] of [[-13, 4.8, 2.4], [-3.4, 4.7, 1.6], [-14.6, -4.7, 2.8], [-4, -4.8, 2], [3.4, 4.9, 1.5], [9, 5, 2.6], [10.6, -3.4, 2.4], [12.6, 3.1, 1.6], [2.6, -4.6, 1.8]]) weed(k, x, 0, z, h, Math.round(x * 3 + 70)); for (const [x, y, z] of [[-9.8, D, -3.2], [-3.2, D, 2.8], [-12, R + 0.25, 2.4], [5, 3.26, 2.6], [12, 4.8, 0.6]]) weed(k, x, y, z, 1.3, Math.round(x + 40), 3);
   for (const [x, y, z, s] of [[-2.4, D, -3, 0.8], [-6.6, D, 3.1, 0.7], [-15, R + 0.25, -2.2, 0.9], [4.2, 3.1, -1.6, 0.8], [11, 0, 4.4, 1], [-1.2, 0, -4.4, 0.9], [-16.2, 0, 3.8, 1], [8.6, 0, -3.8, 0.9], [3, 0.2, 0.4, 0.6]]) coral(k, x, y, z, s, Math.round(x * 5 + z * 3 + 120)); for (const [s, v, u, y] of [['s', W, -12, 1.2], ['n', W, -9.2, 1.4], ['s', W + Z, 5, 1], ['n', 3.4, 5.8, 1.2], ['n', W, -2.6, 1.8]] as const) barnacles(k, s, v, u, y, 0.8, 8, Math.round(u + 30)); hanging(k, 's', W, -9, 2.6, D + 0.2, 1.1, 41); hanging(k, 'n', W, -13.4, 3, P, 1.3, 42); hanging(k, 's', 4, -14, 2.4, R + 0.2, 1, 43); hanging(k, 'n', 0, X + 0.4, 0.8, 7.7, 1.2, 44);
-  k.mark('chest', -13.6, D, -2.4, { is: 'wood' }); k.mark('loot', -12.4, P, 1.6); k.mark('loot', -8.2, F, 0.3); k.mark('loot', 9.6, 0.74, Z); k.mark('loot', 1, 0, -0.4);
+  chestAt(k, -13.6, D, -2.4, 'wood'); k.mark('loot', -12.4, P, 1.6); k.mark('loot', -8.2, F, 0.3); k.mark('loot', 9.6, 0.74, Z); k.mark('loot', 1, 0, -0.4);
 });
 const OLIVE = ['#93a274', '#82925f', '#a3b183'], BELLY = '#cfd6cf', ZINC = '#c3cf8e', INNER = '#a9b878', TYRE = '#3a3f4a';
 /** Draws something that faces south, or north, and turns it to face east, or west. Only for what stands square. */
@@ -260,5 +260,5 @@ piece('Landmarks', 'ground', 'Sunken submarine', {}, k => {
   for (const [x, z, h] of [[-12.6, 3.6, 2.4], [-9, 4.1, 1.5], [-2.6, 3.9, 1.7], [1.8, 4.2, 2.2], [7.2, 3.8, 1.5], [12.6, 3.3, 2.4], [6, -3.9, 1.8], [-1, -4.2, 2.2], [-8, -4, 2.8], [13.4, -3, 1.5]]) weed(k, x, 0, z, h, Math.round(x * 3 + 90));
   for (const [x, y, z, s] of [[-9, 6.2, -0.7, 0.8], [-3.4, 6.24, -0.2, 0.9], [11.6, 6.2, -0.6, 0.7], [0.6, 0, 4, 1], [-4.8, 0, 4.3, 0.8], [9.6, 0, 4, 0.9], [-11, 0, -3.8, 1], [3, 0, -4, 0.8], [7, 0, -4.3, 0.7], [-0.8, 6.24, -0.8, 0.6]]) coral(k, x, y, z, s, Math.round(x * 5 + z * 3 + 130));
   for (const [s, v, u, y] of [['s', 3.24, -2, 2.2], ['s', 3.24, 3.4, 3], ['s', 3.1, 10.8, 1.8], ['n', 3.24, -5, 2.4], ['n', 3.24, 2, 2.8], ['s', 3.24, -10, 2.6]] as const) barnacles(k, s, v, u, y, 0.8, 9, Math.round(u + 60)); hanging(k, 's', 0.75, -8, 3, 6.2, 1, 61); hanging(k, 's', 0.75, 10.6, 2.6, 6.2, 1.1, 62); hanging(k, 'n', 1.6, -4.4, 3.4, 6.2, 1.2, 63); hanging(k, 's', 0.9, 1.4, 1.8, 7.7, 1.4, 64); hanging(k, 'n', 1.8, 4.2, 1.8, 8.2, 1.2, 65);
-  k.mark('chest', -11.55, U, 0, { yaw: Math.PI / 2, is: 'wood' }); k.mark('loot', -5.4, U, 0.9); k.mark('loot', 3.6, U, 1.2); k.mark('loot', 11.1, F, -0.7); k.mark('loot', 0.6, F, -1.2);
+  chestAt(k, -11.55, U, 0, 'wood', true); k.mark('loot', -5.4, U, 0.9); k.mark('loot', 3.6, U, 1.2); k.mark('loot', 11.1, F, -0.7); k.mark('loot', 0.6, F, -1.2);
 });

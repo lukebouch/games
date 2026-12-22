@@ -101,7 +101,9 @@ function visit(page: Page) {
       }), ms), path = join(out, `${name}.webm`);
       writeFileSync(path, Buffer.from(got, 'base64')); console.log(path);
     },
-    rate: (ms = 1500) => page.evaluate(ms => new Promise<{ fps: number; slowest: number }>(done => {
+    rate: (ms = 1500) => page.evaluate(ms => new Promise<{ fps: number; slowest: number }>((done, fail) => {
+      // Now and then this browser stops drawing for good, though the game in it goes on.
+      setTimeout(() => fail(new Error('The browser has stopped drawing. Run this visit again.')), ms * 4 + 5000);
       let n = 0, was = performance.now(), slowest = 0; const t = was;
       const f = () => { const now = performance.now(); n++; slowest = Math.max(slowest, now - was); was = now; if (now - t > ms) done({ fps: Math.round(n * 1000 / (now - t)), slowest: Math.round(slowest) }); else requestAnimationFrame(f); };
       requestAnimationFrame(f);

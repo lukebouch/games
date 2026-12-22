@@ -62,7 +62,7 @@ let ticks = 60;
 const host = {
   world, teams: false, players: people, rnd, find: (id: number) => people.find(p => p.id === id), lying: [],
   get ticks() { return ticks; }, get played() { return ticks * TICK; }, get left() { return 200; },
-  inside: () => true, wants: () => false, disarm: () => null, drown() {},
+  inside: () => true, wants: () => false, disarm: () => null, drown() {}, did() {},
   lay(kind: Find, at: readonly [number, number, number]) { laid.push({ id: laid.length + 1, kind, at }); return laid.length; },
 } as unknown as Host;
 const part = toys(host, KINDS, only), ear = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, ears = spatialAudio(ear), clock = () => performance.now() / 1000;

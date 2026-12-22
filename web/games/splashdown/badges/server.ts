@@ -6,12 +6,12 @@ import { PLACES } from '../places.ts';
 import { LAND, TASKS, WALK, dealTasks, isDone, rewards, type Task } from './tasks.ts';
 
 export type Told = { /** Their three, however far they are with each. */ badges?: Task[] };
-type Had = { tasks: Task[]; x: number; z: number; down: boolean };
+type Had = { tasks: Task[]; x: number; z: number; down: boolean; /** What they have done, each thing once. */ did: Set<string> };
 
 export const badges = (h: Host): Part => {
   const all = new Map<number, Had>();
   /** Robots have none: they'd never tell. */
-  const of = (p: Player) => { let q = all.get(p.id); if (!q && !isRobot(p.id)) all.set(p.id, q = { tasks: dealTasks(h.rnd), x: NaN, z: NaN, down: false }); return q; };
+  const of = (p: Player) => { let q = all.get(p.id); if (!q && !isRobot(p.id)) all.set(p.id, q = { tasks: dealTasks(h.world, h.rnd), x: NaN, z: NaN, down: false, did: new Set() }); return q; };
   function got(p: Player, q: Had, i: number, n: number) {
     const t = q.tasks[i];
     if (isDone(t) || n === t[3]) return;
@@ -41,6 +41,11 @@ export const badges = (h: Host): Part => {
       if (!by || !q || !by.alive) return;
       const far = Math.hypot(by.body.x - p.body.x, by.body.y - p.body.y, by.body.z - p.body.z);
       q.tasks.forEach((t, i) => got(by, q, i, TASKS[t[0]].splat?.(t[3], far, jumper(by)) ?? t[3]));
+    },
+    did(p, what, which) {
+      const q = of(p), one = `${what} ${which}`;
+      if (!q || q.did.has(one)) return;
+      q.did.add(one); q.tasks.forEach((t, i) => { if (TASKS[t[0]].deed === what) got(p, q, i, t[3] + 1); });
     },
     view: () => ({}),
     own(id) { const p = h.find(id), q = p && of(p); return q ? { badges: q.tasks } : {}; },

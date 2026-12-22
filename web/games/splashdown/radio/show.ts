@@ -3,6 +3,7 @@ import { ALIVE } from '../../paintball/protocol.ts';
 import { aheadOf } from '../../paintball/ring.ts';
 import type { Show } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { DAYS as SKIES } from '../skies/days.ts';
 import { DAYS } from '../twists/days.ts';
 import type { Air } from './air.ts';
 import { LEFT, chatter, firstOut, hello, moving, rampage, rolls } from './lines.ts';
@@ -22,9 +23,9 @@ export const showRadio = (air: Air): Show => ({ left, news, name }) => {
       const here = v.players.filter(p => p.f & ALIVE).length, ring = aheadOf(v.ring!, v.left);
       if (!was || was.phase !== 'play') {
         rnd = rolls(Math.round(Math.abs(v.flight.x0 * 37 + v.flight.z0 * 101)) + v.players.length); chat = chatter(rnd);
-        const day = v.day ? DAYS[v.day] : null;
+        const day = v.day ? DAYS[v.day] : null, sky = SKIES[v.sky[0]];
         // Only to those who were there for it.
-        if (was) news(`${hello(rnd)} ${day ? `Today: ${day.name}. ${day.about}.` : 'An ordinary day today, for once.'}`);
+        if (was) news(`${hello(rnd, sky.hour)} ${sky.says}${day ? ` Today: ${day.name}. ${day.about}.` : ''}`);
         circle = ring?.n ?? 0; alive = here; top = Math.max(0, ...MANY.filter(n => v!.players.some(p => p.splats >= n)));
         return;
       }

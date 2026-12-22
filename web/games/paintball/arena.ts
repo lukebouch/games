@@ -125,6 +125,8 @@ export type Extra = {
     radio(): string | null;
     /** What else to put on the map. */
     pins(): Pin[];
+    /** What they look through that is fixed to the ground, or null: they see out of it with their own eyes. */
+    lens(): Lens | null;
     /** A picture of the ground that water will come over, laid over the whole map, or null. */
     flood(): CanvasImageSource | null;
     /** Each control once you are out for good: whether it was for this, rather than for choosing whom to watch. */
@@ -148,9 +150,12 @@ export type Extra = {
     dots(): Dot[];
   };
 };
+/** How many times nearer it brings things, and how far it turns from `yaw`, in radians: to either side, down and up. */
+export type Lens = { near: number; yaw: number; wide: number; low: number; high: number };
 /** Which way up someone in the air or in something is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are, if not on their gun, and whether they sit. */
 export type Hang = { yaw: number; pitch: number; roll: number; hands?: Pose['hands']; sit?: boolean; /** What their left hand holds on to, with their gun in the other. */ grip?: Pose['grip'];
-  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number };
+  /** Swimming, when they face the way they look, and `follow` is how much of the way that looks up or down they take on. */ swim?: NonNullable<Pose['swim']> & { readonly follow: number }; /** How high over their feet they are turned about, if not their chest. */ up?: number;
+  /** Their gun points where they look, however far over they lean. */ aims?: boolean };
 /** A camera of its own, and how far over it leans. */
 export type Soul = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 /** How high their chest is over their feet. */
@@ -982,7 +987,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     const up = !!m && !spectating && input.zoom && (input.item === G.THERMAL || (!m.reload || linger > 0) && m.gun === input.item && !m.down) && snap!.phase !== 'over';
     zoom = still() ? +up : clamp(zoom + (up ? dt : -dt) * 7, 0, 1);
     if (input.item !== eyed) { eyed = input.item; if (!up) zoom = 0; }
-    const near = 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.specOf(m?.gun ?? G.RIFLE).zoom) - 1) * zoom;
+    const lens = m && !spectating ? more?.lens() ?? null : null;
+    if (lens) { input.yaw = turn(lens.yaw + clamp(turn(input.yaw - lens.yaw), -lens.wide, lens.wide)); input.pitch = clamp(input.pitch, lens.low, lens.high); }
+    const near = lens?.near ?? 1 + ((input.item === G.THERMAL ? G.THERMAL_ZOOM : G.specOf(m?.gun ?? G.RIFLE).zoom) - 1) * zoom;
     input.scale = 1 / near;
     field.cam.fov = Math.atan(Math.tan(input.prefs.fov * Math.PI / 360) / near) * 360 / Math.PI;
     // The aim is thrown up at once, then eases part of the way back down.
@@ -999,7 +1006,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       bob += v * dt * 1.55;
       eye.x = me.x; eye.y = me.y + eyeY + climb.at(clamp(acc / TICK, 0, 1)) + dip; eye.z = me.z; eye.yaw = input.yaw; eye.pitch = input.pitch;
       // Down the gun, or through the binoculars, it is always your own eye. Walls push the camera in at once, and it eases out again.
-      const view = input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
+      const view = lens ? FIRST : input.prefs.view, walls = more?.around() ?? w, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(walls, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
       place(walls, eye, how === FACING ? FACING : THIRD, back, c);
       if (aloft) {
@@ -1173,7 +1180,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const lean = more?.wings(p.id) ? -0.95 : 0, hang = d.out < 0 ? more?.hang(p.id) : null, swim = hang?.swim, tilt = !hang ? 0 : hang.pitch + (swim ? d.pitch * swim.follow : 0), stand = (down = 0) => hang ? r.reset().move(d.x, d.y + (hang.up ?? CHEST), d.z).ry(swim ? d.yaw : hang.yaw).rx(tilt).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw).rx(lean);
       pose.hands = hang?.hands; pose.sit = hang?.sit; pose.swim = swim; pose.grip = hang?.grip; if (hang) pose.pace = 0;
       // They look and aim where they did, however they lie.
-      if (swim) pose.pitch = d.pitch - tilt;
+      if (swim || hang?.aims) pose.pitch = d.pitch - tilt;
       fighter(stand(), pose);
       if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;

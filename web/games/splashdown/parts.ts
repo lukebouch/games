@@ -1,6 +1,6 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
-import type { Extra, Hang, Pocket, Soul } from '../paintball/arena.ts';
+import type { Extra, Hang, Lens, Pocket, Soul } from '../paintball/arena.ts';
 import type { Card, Meter } from '../paintball/hud.ts';
 import type { Dot, Pin } from '../paintball/minimap.ts';
 import type { Bait, Player } from '../paintball/match.ts';
@@ -18,6 +18,8 @@ import type { Jumper } from './jumper.ts';
 import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
+/** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
+export type Deed = 'chest' | 'toy' | 'fish' | 'animal';
 
 // ---- On the server
 /** What the match lets its parts do. */
@@ -26,6 +28,8 @@ export type Host = {
   /** Counts up from the start, countdown and all. */ readonly ticks: number;
   /** Seconds of play so far, and until the end. */ readonly played: number; readonly left: number;
   /** It has been won, and only the scores are up. */ readonly over: boolean;
+  /** How far off anyone can be made out now, as a share of how far on a clear day. */ readonly sight: number;
+  /** Whether smoke or a disguise keeps `p` from making `o` out from there, when nothing of the island is in the way. */ hid(p: Player, from: Spot, o: Player): boolean;
   rnd(): number;
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
@@ -34,10 +38,12 @@ export type Host = {
   /** Leaves something lying there, and gives its Find's id. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): number;
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
+  /** Everything there is to pick up, dealt or dropped, how many balls are in it, where it lies, and a way to take it away. */ finds(): Iterable<{ kind: Kind; n: number; p: readonly [x: number, y: number, z: number]; take(): void }>;
   /** Takes away everything lying where `covered` says, and says what it was. */ sweep(covered: (x: number, y: number, z: number) => boolean): { kind: Kind; n: number; p: readonly [x: number, y: number, z: number] }[];
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** They did something, to whichever of its sort `which` says. */ did(p: Player, what: Deed, which: number): void;
   /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
@@ -51,8 +57,10 @@ export type Part = {
   /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
   /** Where a robot off somewhere, or nowhere, should go instead, whatever it was after. */ heed?(p: Player, to: Spot | null): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
+  /** Paint that would have splatted them doesn't, as something of this part's saves them. Asked only once nothing else does, so it may use that up. */ spared?(p: Player): boolean;
   /** How far off anyone can be made out now, as a share of how far on a clear day. */ sight?(): number;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
+  /** What Host.did was told. */ did?(p: Player, what: Deed, which: number): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** What lies about that this part looks after, to be picked up like the rest. `far` is where robots can't get. */ lies?(): Iterable<{ kind: Kind; p: readonly [x: number, y: number, z: number]; far?: true; take(): void }>;
   /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
@@ -100,6 +108,7 @@ export type Shown = {
   flood?(): CanvasImageSource | null;
   heave?(x: number, z: number): number | null;
   gadget?(): string | null;
+  lens?(): Lens | null;
   /** Everything this part has lying about, for ride.ts to draw with the rest. */ lies?(f: (kind: Kind, x: number, y: number, z: number) => void): void;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   /** Whether someone at `x`, `z` whom they can't see shows on their map all the same. */ finds?(x: number, z: number): boolean;

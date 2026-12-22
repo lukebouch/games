@@ -445,7 +445,7 @@ export class Field {
       this.underwater = new Underwater(w); this.scene.add(...this.underwater.parts);
       this.ashore = [...this.vistaNear, ...this.vistaMid, ...this.vistaFar, ...this.vistaTrees, ...this.cloudMeshes, ...this.moving.flatMap(m => m.mesh && !m.cast ? [m.mesh] : []), ...(this.neighbours ? [this.neighbours.mesh] : [])];
     }
-    this.reflectionSkip = [...(this.murk ? [this.murk.mesh] : []), ...(this.underwater?.parts ?? []), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
+    this.reflectionSkip = [...this.adopted.map(b => b.mesh), ...(this.murk ? [this.murk.mesh] : []), ...(this.underwater?.parts ?? []), this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
     if (w.undergrowth && b.ground) { this.undergrowth = new Undergrowth(w, b.ground); this.scene.add(this.undergrowth.group); this.reflectionSkip.push(this.undergrowth.group); }
     for (const p of this.waterPlanes) p.reflection.skip = this.reflectionSkip;
@@ -743,6 +743,9 @@ void main() {
     this.testSphere.center.set(x, y, z); this.testSphere.radius = r;
     return this.frustum.intersectsSphere(this.testSphere);
   }
+  /** Takes in a batch of boxes that another game on this engine fills by itself. It goes when the field does. */
+  adopt(b: Boxes) { this.adopted.push(b); this.scene.add(b.mesh); this.reflectionSkip.push(b.mesh); }
+  private adopted: Boxes[] = [];
   /** Every light that is on. */
   shine(all: readonly Beam[]) {
     if (this.world && this.beams) {
@@ -827,6 +830,8 @@ void main() {
     this.paint.add(tiles, at, n, seed, drips, fleck, col, this.tmp, born);
   }
   /** Light where something is, for drawing it. */
+  /** What it draws on, for a game that lays something over it. */
+  get canvas() { return this.gl.domElement; }
   light(x: number, y: number, z: number, out: Float32Array) { if (!this.world) return; lightAt(this.world, x, y, z, out); for (let i = 0; i < 3; i++) out[i] *= 0.5; }
   private sunshine = 1;
   /** Play starts with the local lighting. The offline picture renderer can wait for the bake. */
@@ -1173,7 +1178,7 @@ void main() {
     this.wall.geometry.dispose(); (this.wall.material as Material).dispose();
     this.wildlife.dispose(); this.smoke.dispose();
     this.turnBlur.dispose(); this.streaks.dispose();
-    this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.waterFast.dispose();
+    for (const b of this.adopted) b.dispose(); this.things.dispose(); this.hands.dispose(); this.shades.dispose(); this.ghosts.dispose(); this.paint.dispose(); this.waterFast.dispose();
     this.sun.dispose(); this.nearSun.dispose();
     this.ultra?.dispose(); this.ultra = undefined;
     this.gl.dispose(); this.gl.forceContextLoss();

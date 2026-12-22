@@ -28,6 +28,8 @@ export type Where = {
   hung?: number;
   /** On a piece that is already part of the island, and where on it: every one of them, or `n` if there are more. */
   on?: string; off?: Hold | readonly [x: number, y: number, z: number];
+  /** That piece stands on legs which can be of any length, and are this long where it doesn't say, in metres. How long they are is what `is` says. */
+  legs?: number;
   /** Only on the ground of these colours, by their names in place.ts. */
   ground?: readonly string[];
   /** How many ways one may come, dealt at the start: `is` on the toy. */
@@ -36,7 +38,7 @@ export type Where = {
 
 /** One of them. The first line never changes unless it gets up and goes. */
 export type Toy = {
-  readonly i: number; readonly k: Kind; x: number; y: number; z: number; yaw: number; /** Which way it came, or how long its rope is in tenths of a metre. */ is: number;
+  readonly i: number; readonly k: Kind; x: number; y: number; z: number; yaw: number; /** Which way it came, or how long its rope or the legs under it are in tenths of a metre. */ is: number;
   /** How far on it is, the tick it was last splatted or 0, by whom, and which of its holds. */
   n: number; t: number; by: number; on: number;
   /** The sine and cosine of its yaw, and what of it stands in people's way, in the world's metres. */
@@ -197,6 +199,14 @@ function meets(h: Hold, x: number, y: number, z: number, vx: number, vy: number,
 /** The toys of the match being played in a world: the server has a world of its own for each match, and a browser only ever plays one. */
 const fields = new WeakMap<World, Field>();
 export const furnish = (w: World, f: Field) => { fields.set(w, f); };
+export const fieldOf = (w: World): Field | undefined => fields.get(w);
+/** Whether no toy stands within `r` of here, for whatever anyone sets down. */
+export function clear(w: World, x: number, z: number, r: number): boolean {
+  const f = fields.get(w);
+  // Whatever is near enough is in the square of one of the corners.
+  for (let i = 0; f && i < 4; i++) for (const t of f.near(x + (i & 1 ? r : -r), z + (i & 2 ? r : -r)) ?? []) for (const [a, b, q] of t.rounds) if (Math.hypot(a - x, b - z) < q + r) return false;
+  return true;
+}
 /** How far a tick at most they are moved, a little faster than anyone runs, so that nobody is flung out of one. */
 const SHOVE = 0.2;
 /** And how much of that again goes sideways. */

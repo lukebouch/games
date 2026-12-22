@@ -29,12 +29,20 @@ export class Run {
     }
     return true;
   }
+  /** Does `share` of the work of the step after `step`, or what is left of it, so that `reach` finds it done. */
+  some(step: number, share: number) {
+    const { surge } = this;
+    if (surge.n > step || surge.n >= STEPS) return;
+    if (surge.water.ready) { surge.step(); this.keep(); } else surge.water.ahead(share);
+  }
   private keep() {
-    const { surge: { n, strip, water: { deep, east, south } }, bed: { nx, nz, high } } = this;
-    const s: Still = this.kept.length < KEPT ? { n, level: new Float32Array(nx * nz), vx: new Float32Array(nx * nz), vz: new Float32Array(nx * nz), open: new Float32Array(LONG), go: new Float32Array(LONG) } : this.kept.shift()!;
+    const { surge: { n, strip, water: { deep, east, south, awake } }, bed: { nx, nz, high } } = this, fresh = this.kept.length < KEPT;
+    // What is asleep is as it was the last time this was written to.
+    const all = fresh ? [0, nz, 0, nx] : awake;
+    const s: Still = fresh ? { n, level: new Float32Array(nx * nz), vx: new Float32Array(nx * nz), vz: new Float32Array(nx * nz), open: new Float32Array(LONG), go: new Float32Array(LONG) } : this.kept.shift()!;
     s.n = n; this.kept.push(s);
     for (let i = 0; i < LONG; i++) { s.open[i] = strip.bed[i] + strip.deep[i]; s.go[i] = (strip.east[i] + strip.east[i + 1]) / 2; }
-    for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
+    for (let b = 0; b < all.length; b += 4) for (let k = all[b]; k < all[b + 1]; k++) for (let i = all[b + 2]; i < all[b + 3]; i++) {
       const c = k * nx + i, f = c + k, d = deep[c];
       if (d <= FILM * 5) { s.level[c] = DRY; s.vx[c] = s.vz[c] = 0; continue; }
       s.level[c] = high[c] + d; s.vx[c] = (east[f] + east[f + 1]) / 2; s.vz[c] = (south[c] + south[c + nx]) / 2;

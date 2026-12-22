@@ -200,10 +200,12 @@ export const lens: Kind = {
 };
 
 // ---- The water tower
-const BURSTS = 4, REFILL = 75, POURS = 4;
+const BURSTS = 4, REFILL = 75, POURS = 4, LEGS = 2.3;
+/** How high up its tank is. The toy itself is on the ground, where the water ends up and whoever is under it stands. */
+const tankAt = (is: number) => is / 10 || LEGS;
 export const tower: Kind = {
-  name: 'water tower', big: true, where: [{ n: 9, on: 'water-tower', off: [0, 2.3, 0], room: 0, tall: 0 }],
-  holds: t => t.n >= BURSTS ? [] : [[0, 1.5, 0, 3.2, 3, 3.2]], rest: 0.35, size: 3, tall: 4, shade: 0, seen: 140, clean: true,
+  name: 'water tower', big: true, where: [{ n: 9, on: 'water-tower', legs: LEGS, room: 0, tall: 0 }],
+  holds: t => t.n >= BURSTS ? [] : [[0, tankAt(t.is) + 1.5, 0, 3.2, 3, 3.2]], rest: 0.35, size: 3, tall: 10, shade: 0, seen: 140, clean: true,
   does(t, _, __, w) {
     if (++t.n < BURSTS) return;
     t.mind[0] = w.host.ticks + REFILL / TICK;
@@ -211,7 +213,8 @@ export const tower: Kind = {
   },
   turn(t, w) { if (t.n >= BURSTS && w.host.ticks > t.mind[0]) { t.n = 0; w.tell(t); } },
   look(r, s) {
-    const dry = s.n >= BURSTS, left = dry ? 1 - ease(s.age, 2.4, 0.3) : 1 - s.n * 0.05;
+    const h = tankAt(s.is), dry = s.n >= BURSTS, left = dry ? 1 - ease(s.age, 2.4, 0.3) : 1 - s.n * 0.05;
+    r.push().move(0, h, 0);
     // A target on each side, and a gauge up two of them. There is a ladder up the middle of one.
     for (let i = 0; i < 4; i++) {
       r.push().ry(i * TAU / 4); r.push().move(-0.58, 1.5, 1.53); disc(r, 0.36, 0.05, WHITE); disc(r, 0.24, 0.07, '#4fc3f0'); disc(r, 0.1, 0.09, WHITE); r.pop();
@@ -220,15 +223,15 @@ export const tower: Kind = {
     }
     s.lit(true);
     // A leak for each splat, and then the bottom drops out of it.
-    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.6 + f * 1.3, q = 0.13 + f * 0.05; r.box(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * 3.4, Math.cos(a) * d); } }
-    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.box(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, -f * f * 2.3, Math.sin(a) * d); }
-      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.box(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, -2.25 + Math.sin(f * Math.PI) * 1.1, Math.sin(a) * d); } }
+    const leaks = dry ? s.age < 0.7 ? 3 : 0 : s.n; for (let i = 0; i < leaks; i++) { const a = i * 2.1 + 0.6; for (let j = 0; j < 12; j++) { const f = (j / 12 + s.now * 1.5) % 1, d = 1.6 + f * 1.3, q = 0.13 + f * 0.05; r.box(q, q * 1.5, q, j % 3 ? '#a8e6f8' : WHITE, Math.sin(a) * d, 1.1 - f * f * (1.1 + h), Math.cos(a) * d); } }
+    if (dry && during(s.age, 0.35, POURS + 0.6)) { const k = Math.min(1, (s.age - 0.35) * 4) * (1 - ease(s.age, 1.2, POURS - 0.6)); for (let i = 0; i < 40; i++) { const f = (hash(i) + s.age * 1.7) % 1, a = i * 2.4, d = hash(i, 1) * 1.1 + f * f * 0.5, q = (0.35 + hash(i, 2) * 0.4) * k; r.box(q, q * 2.2, q, i % 4 ? '#8fdcf6' : WHITE, Math.cos(a) * d, -f * f * h, Math.sin(a) * d); }
+      for (let i = 0; i < 34; i++) { const f = (hash(i, 5) + s.age * 1.1) % 1, a = i * 2.4 + 0.3, d = 1 + f * 4, q = 0.34 * (1 - f * 0.6) * k; r.box(q, q, q, i % 3 ? '#a8e6f8' : WHITE, Math.cos(a) * d, 0.05 - h + Math.sin(f * Math.PI) * 1.1, Math.sin(a) * d); } }
     s.lit(false);
-    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.box(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, -2.28 + i * 0.001, Math.sin(a) * d); } }
-    const flap = dry ? Math.min(1.7, spring(s.age, 1.6, 2, 0.3) * 1.5) * (1 - ease(s.age, 2, REFILL - 3)) : 0; r.push().move(-0.7, -0.14, 0).rz(-flap).box(1.4, 0.08, 1.4, IRON, 0.7, 0, 0).pop();
+    if (dry && s.age > 0.6 && s.age < 26) { const q = 4.6 * Math.min(1, s.age - 0.6) * (1 - ease(s.age, 14, 11)); for (let i = 0; i < 9; i++) { const a = i * TAU / 8, d = i === 8 ? 0 : q * 0.6; r.box(q * 0.8, 0.014, q * 0.8, '#7fcde6', Math.cos(a) * d, 0.02 - h + i * 0.001, Math.sin(a) * d); } }
+    const flap = dry ? Math.min(1.7, spring(s.age, 1.6, 2, 0.3) * 1.5) * (1 - ease(s.age, 2, REFILL - 3)) : 0; r.push().move(-0.7, -0.14, 0).rz(-flap).box(1.4, 0.08, 1.4, IRON, 0.7, 0, 0).pop().pop();
   },
   hear(s, fx) { if (s.n >= BURSTS) fx.play(S.after([0, S.creak], [0.35, S.deluge]), 1.7, 160); else fx.play(S.after([0, S.tin], [0.05, S.gush(1.2, 0.5)]), 1, 70); },
-  runs(s, fx) { if (s.n >= BURSTS && during(s.age, 0.8, POURS)) fx.wet((hash(Math.floor(s.age * 30)) - 0.5) * 4, -2.25, (hash(Math.floor(s.age * 30), 1) - 0.5) * 4, 0.8); },
+  runs(s, fx) { if (s.n >= BURSTS && during(s.age, 0.8, POURS)) fx.wet((hash(Math.floor(s.age * 30)) - 0.5) * 4, 0.05, (hash(Math.floor(s.age * 30), 1) - 0.5) * 4, 0.8); },
 };
 
 // ---- The rockfall

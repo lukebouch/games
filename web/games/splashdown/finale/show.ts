@@ -6,11 +6,12 @@ import { TEAM_NAMES } from '../../paintball/rules.ts';
 import { isGold } from '../gear.ts';
 import type { Mine, Show } from '../parts.ts';
 import type { Own, View } from '../protocol.ts';
+import { today as dayNow } from '../skies/today.ts';
 import { DAYS } from '../twists/days.ts';
 import { TASKS, isDone, type Task } from '../badges/tasks.ts';
 import type { Award } from './awards.ts';
 import { postcard } from './postcard.ts';
-import { newTrip, note, words } from './trip.ts';
+import { newTrip, note, sort, words } from './trip.ts';
 
 /** How often, in seconds, where they are is looked at. */
 const OFTEN = 0.25;
@@ -30,7 +31,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
     const won = (v.won ?? []).some(n => n === name(myId) || n === TEAM_NAMES[mine.team]), fate = own?.out ?? null;
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase(), day = v.day ? DAYS[v.day]?.name ?? null : null, n = Math.round(Math.abs(v.flight.x0 + v.flight.z0));
     let seed = n * 7919 + myId; const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
-    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day, gull }, rnd), `${name(myId)}`, { day, won, n, date: today, patches: badges.filter(isDone).map(([k]) => TASKS[k].patch) });
+    const card = postcard(w, trip, words(trip, { won, tied: won && v.won!.length > 1, fate, by: by ? name(by) : null, splats: mine.splats, finds, gold, day, sky: sort(dayNow(v)!), gull }, rnd), `${name(myId)}`, { day, won, n, date: today, patches: badges.filter(isDone).map(([k]) => TASKS[k].patch) });
     card.setAttribute('role', 'img'); card.ariaLabel = 'A postcard of your trip, with the way you went drawn on the island';
     const save = button('ghost', () => card.toBlob(b => {
       if (!b) return;

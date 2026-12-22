@@ -14,12 +14,13 @@ const SEEN = 230, BEFORE = 9, DURING = 3;
 /** How many seconds into the match the radio is told who is in town, so that its good morning comes first, and when it is too late to. */
 const TELL = 1.5, LATE = 40;
 
-/** Takes out what lies beyond the plot, and puts the rest where it stands. */
-function moved(b: Baked, x: number, y: number, z: number): Baked {
+/** Takes out what lies beyond the plot and what there is of its ground, since the island has its own there, and puts the rest where it stands. */
+export function moved(b: Baked, x: number, y: number, z: number): Baked {
   const { pos, idx } = b, far = (i: number) => Math.abs(pos[i * 3]) > PLOT / 2 || Math.abs(pos[i * 3 + 2]) > PLOT / 2;
+  const flat = (i: number) => Math.abs(pos[idx[i] * 3 + 1]) < 1e-3 && Math.abs(pos[idx[i + 1] * 3 + 1]) < 1e-3 && Math.abs(pos[idx[i + 2] * 3 + 1]) < 1e-3;
   let n = 0;
   const keep = new Uint32Array(idx.length);
-  for (let i = 0; i < idx.length; i += 3) if (!far(idx[i]) && !far(idx[i + 1]) && !far(idx[i + 2])) { keep[n++] = idx[i]; keep[n++] = idx[i + 1]; keep[n++] = idx[i + 2]; }
+  for (let i = 0; i < idx.length; i += 3) if (!far(idx[i]) && !far(idx[i + 1]) && !far(idx[i + 2]) && !flat(i)) { keep[n++] = idx[i]; keep[n++] = idx[i + 1]; keep[n++] = idx[i + 2]; }
   const at = pos.slice();
   for (let i = 0; i < at.length; i += 3) { at[i] += x; at[i + 1] += y; at[i + 2] += z; }
   return { ...b, pos: at, idx: keep.slice(0, n) };

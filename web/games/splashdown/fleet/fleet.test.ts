@@ -15,6 +15,7 @@ import { SPEC, isBoat, most } from './craft.ts';
 import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
 import { EACH } from './told.ts';
 import { clear, meet, room, waterAt } from './solid.ts';
+import { bare } from '../bare.ts';
 
 type Spot = [is: Craft, x: number, z: number, yaw?: number];
 /** A field and a deep bay on the island, levelled and cleared here so that these go on working as the island changes. */
@@ -38,7 +39,7 @@ class Watched extends Splashdown {
 function setup(world: World, people = 1, settings: Partial<R.Settings> = {}) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
   let r = 77;
-  const m = new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), seq = new Map<number, number>();
+  const m = bare(new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world)), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}) => { for (let i = 0; i < seconds / TICK; i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); } };
   const body = (id = 1) => m.find(id)!.body as Jumper;

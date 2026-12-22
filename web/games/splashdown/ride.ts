@@ -28,6 +28,10 @@ import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT } from './places.ts';
 import { NAMED } from './stock.ts';
 import { showDrops } from './drops/show.ts';
+import { DAYS, isCalled } from './twists/days.ts';
+import { showTwist } from './twists/show.ts';
+import { showTrip } from './finale/show.ts';
+import { showBadges } from './badges/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
@@ -55,7 +59,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showLog, showLife, showHorizon, showWardrobe];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showLife, showHorizon, showWardrobe];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -129,7 +133,7 @@ export const ride: Extra['open'] = given => {
       const m = mine();
       return !m ? [] : [v?.smocks.includes(myId) && 'Smock', m.wings && 'Wings', m.boots && 'Boots', m.radar && 'Radar', m.key && 'Golden key', ...parts.flatMap(p => p.worn?.() ?? [])].filter(s => typeof s === 'string');
     },
-    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR; },
+    finds(x, z) { const m = mine(); return !!m?.radar && Math.hypot(x - m.x, z - m.z) < RADAR || !!m && !!v && DAYS[v.day]?.goes === 'rollcall' && v.phase === 'play' && isCalled(left()); },
     wings,
     dress: id => first(p => p.dress?.(id)),
     frame(dt, tick, part) {
@@ -219,7 +223,7 @@ export const ride: Extra['open'] = given => {
     },
     status() {
       if (!v) return '';
-      if (v.phase === 'ready') return 'Pick a place to land';
+      if (v.phase === 'ready') return v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land';
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
       const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
@@ -229,8 +233,10 @@ export const ride: Extra['open'] = given => {
     idle() { const m = mine(); return !!m && (!!(m.aboard || m.air) || parts.some(p => p.idle?.())); },
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
+    card: open => first(p => p.card?.(open)),
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     gadget: () => first(p => p.gadget?.()),
+    keepsake: () => first(p => p.keepsake?.()),
     blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };
 };

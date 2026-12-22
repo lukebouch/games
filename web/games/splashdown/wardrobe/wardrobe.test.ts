@@ -10,6 +10,7 @@ import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import { LOOT } from '../places.ts';
 import * as R from '../rules.ts';
+import { NONE } from '../twists/days.ts';
 import { CLOTHS } from './canopies.ts';
 import { dressed, type State } from './clothes.ts';
 import { LAID, lookOf } from './deal.ts';
@@ -23,7 +24,7 @@ const AS_IS: State = { t: 0, bare: false, laden: false, covered: false }, FLAT =
 /** Two people and some robots, all put down on the ground at the first of the stands and out of each other's way. */
 function match(seed = 3) {
   const people = [1, 2].map((id, i) => ({ id, name: `P${id}`, color: i, connected: true }));
-  const m = new Splashdown({ settings: { ...R.defaults(), fill: 1 }, players: () => people, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(seed));
+  const m = new Splashdown({ settings: { ...R.defaults(), fill: 1, twist: NONE }, players: () => people, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(seed));
   const put = (id: number, x: number, y: number, z: number) => { const b = m.find(id)!.body as Jumper; for (const k of ['aboard', 'air', 'laid'] as const) delete b[k]; Object.assign(b, { x, y: y + 0.02, z, vx: 0, vy: 0, vz: 0, ground: true }); };
   const wait = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) m.tick(); };
   while (!m.phase.is('play')) m.tick();

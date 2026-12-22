@@ -19,7 +19,7 @@ import { BANKS, LEVEL, PIECES_A_BAR, crowd, flourish, lands, piece, played, type
 export type Musician = Hand & { id: number; kind: Kind | null; x: number; y: number; z: number; more: number };
 
 /** How loud they are beside the music, which only comes halfway as loud as it says. */
-const LOUD = 1.05;
+const LOUD = 1.5;
 /** Seconds ahead that each piece is asked for: as short as it can be, so that whatever they change is heard soon, and as long as it turns out to have to be. */
 const SOON = [0.16, 0.5] as const, SPARE = 0.03;
 /** Seconds the clocks may drift apart before somebody starts again from where they should be, and how much longer or shorter a piece may be to make up for less. */
@@ -83,8 +83,6 @@ export class Heard {
   private s: Stage; private bed: Bed | null = null; private house: House | null = null; private voices = new Map<number, Voice>(); private soon: number = SOON[0]; private idle = 0; private shows = 0;
   private ear = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }; private near: { m: Musician; g: number }[] = []; private wanted = new Set<Kind>();
   constructor(s: Stage) { this.s = s; s.signal.addEventListener('abort', () => { this.hush(); this.house?.leave(); this.house = null; }); }
-  /** How far into the match its music is, in beats, or null while nothing says. It goes by what comes out of the speakers, so hands and feet that go by it are in time to the ear. */
-  static beat(): number | null { const { c, seed, zero } = sheet; return !c || c.state !== 'running' ? null : Math.max(0, (c.currentTime - (c.outputLatency || 0) - zero) / barSeconds(seed) * BEATS); }
   private hush() { for (const v of this.voices.values()) if (this.house) v.stop(this.house); this.voices.clear(); ears.guest = ears.solo = 0; }
   /** Each frame, with everyone who plays, and the instruments that stand near whoever listens. */
   frame(dt: number, all: readonly Musician[], close: Iterable<Kind>) {

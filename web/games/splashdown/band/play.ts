@@ -273,9 +273,9 @@ export function flourish(kind: Kind, seed: number, n: number, s: Scene, h: Hand,
 export const BANKS: Record<Kind, readonly (Instrument | 'drums')[]> = { guitar: ['steel'], bass: ['bass', 'drums'], washboard: ['drums'], pan: ['steelpan'], fiddle: ['fiddle'], alphorn: ['horn'], organ: ['pipes'], drums: ['drums'], accordion: ['concertina'], conch: ['horn', 'trombone'] };
 export const leads = (kind: Kind) => ABOUT[kind].leads;
 
-/** A bar is asked of the band in this many pieces, so that whatever they change is heard at once, and how much each kind is turned up or down to come out as loud as the rest. */
+/** A bar is asked of the band in this many pieces, so that whatever they change is heard at once, and how much each kind is turned up or down to come out about as loud as the rest in the game, where the high ones lose the most on their way to the ear. */
 export const PIECES_A_BAR = 8;
-export const LEVEL: Record<Kind, number> = { guitar: 1.2, bass: 0.8, washboard: 2.1, pan: 1.05, fiddle: 1.4, alphorn: 0.8, organ: 1, drums: 0.62, accordion: 1.05, conch: 0.85 };
+export const LEVEL: Record<Kind, number> = { guitar: 1.2, bass: 0.8, washboard: 3.8, pan: 1.7, fiddle: 2, alphorn: 0.9, organ: 1, drums: 0.62, accordion: 1.25, conch: 0.85 };
 /** Those of a bar's notes that begin in piece `k` of it, counted from where that begins. */
 export function piece(notes: readonly Note[], k: number, level = 1): Note[] {
   const long = BEATS / PIECES_A_BAR, from = k * long, out: Note[] = [];

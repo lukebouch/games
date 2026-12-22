@@ -6,7 +6,7 @@ import { LAP, fromClick } from './band.ts';
 import { RATE, type Instruments } from './bank.ts';
 import { Conductor, soon, type Now } from './conductor.ts';
 import { MOMENTS, wanted, type Moment } from './moments.ts';
-import { barSeconds, sayChords, setKey } from './music.ts';
+import { BEATS, barSeconds, sayChords, setKey } from './music.ts';
 import { DISTRICTS } from './regions.ts';
 import { CALM, barOf, castOf, chordAt, chordOf, type Chord, type Scene } from './score.ts';
 import type { Ask, Played } from './worker.ts';
@@ -77,6 +77,8 @@ export class House {
 
 /** What is on the music stands, for whoever plays along: the match, the audio time it began at, and what each of the last few bars is of. It is kept up whether or not anyone has the music on. */
 export const sheet = { c: null as AudioContext | null, seed: 0, zero: 0, scenes: new Map<number, Scene>() };
+/** How far into the match its music is, in beats, or null while nothing says. It goes by what comes out of the speakers, so hands and feet that go by it are in time to the ear. */
+export function beatNow(): number | null { const { c, seed, zero } = sheet; return !c || c.state !== 'running' ? null : Math.max(0, (c.currentTime - (c.outputLatency || 0) - zero) / barSeconds(seed) * BEATS); }
 /** Which chord each of the last few bars is on, for effects to be in tune with. */
 const chords = new Map<string, Chord>();
 sayChords((seed, bar, beat) => chordAt(chords.get(`${seed},${bar}`) ?? 0, beat));

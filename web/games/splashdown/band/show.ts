@@ -15,6 +15,7 @@ import { strikes } from '../folk/lumps.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
+import { beatNow } from '../sound/player.ts';
 import { dark } from '../sound/wilds.ts';
 import { ball } from '../toys/craft.ts';
 import { creak } from '../toys/sounds.ts';
@@ -227,7 +228,7 @@ export const showBand: Show = s => {
       time += dt; clock = tick + part;
       if (strewn(w, 'band') !== posts) strew(w, posts, 'band');
       // By the music, or while there is none by the clock.
-      beat = calm() ? 0 : Heard.beat() ?? clock * TICK * 1.6;
+      beat = calm() ? 0 : beatNow() ?? clock * TICK * 1.6;
       const me = mine(), my = me && people.get(myId);
       if (my && my.i >= 0) { my.high = highOf(field.cam.rotation.x, my.high); my.busy = me.busy; shown(my, me.more, my.more === 0 && me.t < 5); view.yaw += (facing - view.yaw) * (calm() ? 1 : 1 - Math.exp(-dt * 3.5)); }
       rock(dt); for (const p of people.values()) hold(p, dt);

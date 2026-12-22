@@ -1,5 +1,6 @@
 // The browser's side of the people who live on the island: where each has got to and what they look like there, what stands about them, what they say, and what you have said you will do for one of them.
 import { MeshLambertMaterial, Vector3 } from 'three';
+import { still } from '../../../kit/canvas/motion.ts';
 import { forDevice } from '../../../kit/input/device.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { Boxes, type Light } from '../../../kit/three/boxes.ts';
@@ -17,12 +18,13 @@ import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
+import { beatNow } from '../sound/player.ts';
 import { creak } from '../toys/sounds.ts';
 import { fieldOf, strew, strewn } from '../toys/toy.ts';
 import { cluck } from '../wildlife/sounds.ts';
 import { BOARDS, CROSS, DANCE, DOWN, DUCK, FILLS, GONE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, OPENS, PACK, RISE, SAIL, SULK, Trail, UNDER, WORK, crew, newAt, where, type Act, type At } from './act.ts';
 import { ACROSS, Canvas, DOWN as LONG, type Sitter } from './canvas.ts';
-import { HEAD, JOINTS, NOD, TURN, doll, newPose, settle, strike, type Joints, type Look, type Pose } from './doll.ts';
+import { HEAD, HOP, JOINTS, NOD, TURN, doll, newPose, settle, strike, type Joints, type Look, type Pose } from './doll.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
 import { CASTS, open } from './ground.ts';
 import type { Place } from './homes.ts';
@@ -158,7 +160,7 @@ export const showFolk: Show = s => {
     const t = tick + AHEAD, act = t < o.act[1] ? o.was : o.act, { at } = o;
     where(w, o.k.pace, act, t, at);
     if (o.k.with) { o.trail.add(at); crew(o.k.with, !!o.k.beside, o.trail, at, o.crew); }
-    const off = offTo(at), what = act[0], sail = what === SAIL, ease = 1 - Math.exp(-dt * 11), still_ = s.now();
+    const off = offTo(at), what = act[0], sail = what === SAIL, ease = 1 - Math.exp(-dt * 11), still_ = s.now(), beat = what === DANCE && !still() ? beatNow() : null;
     for (let n = 0; n < o.bodies.length; n++) {
       const b = o.bodies[n], q = n ? o.crew[n - 1] : at, { pose } = b;
       if (!q) continue;
@@ -168,7 +170,7 @@ export const showFolk: Show = s => {
       const going = q.v > 0.05 && !sail && what !== HOVER && what !== RISE;
       pose.pace += ((going ? 0.42 + 0.58 * Math.min(1, q.v / 4.2) : 0) - pose.pace) * (1 - Math.exp(-dt * 9));
       pose.step += (going ? q.v * (q.v > 2 ? 3.3 : 4.8) : 0) * dt * (n ? 1.25 : 1); if (!going && pose.pace < 0.05) pose.step = 0;
-      pose.act = what; pose.rest = at.rest; pose.t = still_ + o.p * 3.1; pose.coat = o.coat; pose.talk = n && o.p !== OTTERS ? 9 : time - o.spoke;
+      pose.act = what; pose.rest = at.rest; pose.t = what === DANCE && beat !== null ? beat * HOP : still_ + o.p * 3.1; pose.coat = o.coat; pose.talk = n && o.p !== OTTERS ? 9 : time - o.spoke;
       pose.cross = what === CROSS || what === SULK || time - o.hurt < 9; pose.wet = rain > 0.25 && o.bare; pose.cold = cold; pose.dark = hour === 'night';
       pose.shut = what === NAP && at.rest >= 0 || (still_ + o.p * 1.7 + n * 0.9) % 3.7 < 0.12;
       const v = o.ware.f >= 0 ? FAVOURS[o.ware.f] : null;

@@ -2,6 +2,8 @@
 import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { hash } from '../../paintball/kit.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
+import { glimpse } from '../guide/glimpse.ts';
+import { isDark } from '../guide/wild.ts';
 import { LENGTH, type FishKind, type Shoals } from './life-fish.ts';
 import type { Motes } from './life-motes.ts';
 import { RAYS, angler, bell, crab, eel, octopus, puffer, pulse, ray, seahorse, trails, turtle } from './life-models.ts';
@@ -38,7 +40,7 @@ export const shoal = (o: Shoal): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null;
   const { kind, n: many, speed, long, tight, size = 1, ball = false } = o, far = o.far ?? 34, light = lights(), l = LENGTH[kind] * size, r = Float32Array.from({ length: many * 5 }, (_, i) => hash(i, o.seed, 311)), start = hash(o.seed, 5, 311) * q.long;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 3, far, light, draw(n, k) {
-    const lead = start + n.t * speed;
+    const lead = start + n.t * speed; if (ball) { along(q, lead, at); glimpse(BALL, at[0], at[1], at[2], 1.5); }
     for (let i = 0; i < many; i++) {
       const a = r[i * 5], b = r[i * 5 + 1], c = r[i * 5 + 2], e = r[i * 5 + 3], s = lead - a * long - 0.3 * sin(n.t * 0.5 + e * TAU); along(q, s, at);
       let hx = at[5], hz = at[6], climb = at[7] * 0.7, roll = 0; const side = at[3], up = at[4], px = at[0], py = at[1], pz = at[2], ring = Math.sqrt(b); let u: number, v: number, w2 = 0;
@@ -96,19 +98,20 @@ function ride(n: Now, q: Round, s: number, size: number, lean: number, light: Fl
   off[o] += (x - off[o]) * ease; off[o + 1] += (y - off[o + 1]) * ease; off[o + 2] += (z - off[o + 2]) * ease; at[0] += off[o]; at[1] += off[o + 1]; at[2] += off[o + 2];
   n.solid.light = light; return n.solid.rig.reset().move(at[0], at[1], at[2]).ry(Math.atan2(-at[5], -at[6])).rx(pitch()).rz(clamp(-turn * lean, -0.7, 0.7)).scale(size);
 }
+const BALL = 'reef:silver/ball', GLIDES = { sting: 'sting', eagle: 'eagle-ray', manta: 'manta' } as const;
 export const glider = (o: Want & { is: keyof typeof RAYS; size: number; speed: number; n?: number; far?: number }): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), many = o.n ?? 1, off = new Float32Array(many * 3), start = hash(o.seed, 9, 331) * q.long;
-  return { x: q.x, y: q.y, z: q.z, r: q.r + o.size * 1.5, far: o.far ?? 40, light, draw(n, k) { for (let i = 0; i < many; i++) { const r = ride(n, q, start + n.t * o.speed - i * o.size * 2.4, o.size * k * (1 - 0.08 * i), 2.6, light, off, i); ray(r, RAYS[o.is], n.t * (o.is === 'manta' ? 0.45 : 0.8) + i * 0.7 + o.seed, o.is === 'manta'); } } };
+  return { x: q.x, y: q.y, z: q.z, r: q.r + o.size * 1.5, far: o.far ?? 40, light, draw(n, k) { for (let i = 0; i < many; i++) { const r = ride(n, q, start + n.t * o.speed - i * o.size * 2.4, o.size * k * (1 - 0.08 * i), 2.6, light, off, i); ray(r, RAYS[o.is], n.t * (o.is === 'manta' ? 0.45 : 0.8) + i * 0.7 + o.seed, o.is === 'manta'); glimpse(GLIDES[o.is], at[0], at[1], at[2], 1.8 * o.size); } } };
 };
 export const paddler = (o: Want & { size: number; speed: number }): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 332) * q.long;
-  return { x: q.x, y: q.y, z: q.z, r: q.r + 1.5, far: 38, light, draw(n, k) { turtle(ride(n, q, start + n.t * o.speed, o.size * k, 2, light, off), n.t + o.seed); } };
+  return { x: q.x, y: q.y, z: q.z, r: q.r + 1.5, far: 38, light, draw(n, k) { turtle(ride(n, q, start + n.t * o.speed, o.size * k, 2, light, off), n.t + o.seed); glimpse('turtle', at[0], at[1], at[2], o.size); } };
 };
 /** From somewhere dark, with its lamp out in front. */
 export const lamplit = (o: Want & { speed: number }): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 333) * q.long;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 1, far: 28, light, draw(n, k) {
-    const d = nearest(n, q.x, q.y, q.z), s = start + n.t * o.speed; angler(ride(n, q, s, k, 2, light, off), n.t, d < q.r + 3 ? 0.8 : 0.2 + 0.2 * sin(n.t * 0.8));
+    const d = nearest(n, q.x, q.y, q.z), s = start + n.t * o.speed; angler(ride(n, q, s, k, 2, light, off), n.t, d < q.r + 3 ? 0.8 : 0.2 + 0.2 * sin(n.t * 0.8)); glimpse('angler', at[0], at[1], at[2], 1.2);
     // The lamp is on the end of the rod, whichever way that tips.
     const p = pitch(), out = (0.64 * cos(p) - 0.55 * sin(p)) * k, x = at[0] + at[5] * out, y = at[1] + (0.64 * sin(p) + 0.55 * cos(p)) * k, z = at[2] + at[6] * out; n.motes.add(x, y, z, 0.11 * k, 0.11 * k, 0.75, 1, 0.86, 0.5 + 0.12 * sin(n.t * 3), 0); n.motes.add(x, y, z, 0.26 * k, 0.26 * k, 0.2, 0.75, 0.6, 0.4, 0);
   } };
@@ -117,7 +120,7 @@ export const worrier = (o: Want): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 334) * q.long; let big = 0, s = start, was = 0;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 1, far: 24, light, draw(n, k) {
     along(q, s, at); const d = nearest(n, at[0], at[1], at[2]), want = d < 2.8 ? 1 : 0; big += (want - big) * Math.min(1, n.dt * (want ? 9 : 0.5)); s += (n.t - was) * 0.5 * (1 - big) * (was ? 1 : 0); was = n.t;
-    puffer(ride(n, q, s, k, 1, light, off).rz(big * 0.25 * sin(n.t * 3)), n.t, big);
+    puffer(ride(n, q, s, k, 1, light, off).rz(big * 0.25 * sin(n.t * 3)), n.t, big); if (glimpse('puffer', at[0], at[1], at[2], 0.6) && big > 0.6) glimpse('puffer/big', at[0], at[1], at[2], 0.6);
   } };
 };
 
@@ -134,7 +137,7 @@ export const jellies = (o: { x: number; z: number; r: number; n: number; seed: n
       // Whoever swims up to one washes it aside.
       if (shy(n, x, yy - 0.5 * size, z, 1.5 + size)) { const f = Math.min(room[i / 5], 1.7 * push[3]) / Math.max(Math.hypot(push[0], push[2]), 0.35 * push[3]); x += push[0] * f; z += push[2] * f; }
       n.soft.light = glow; bell(n.soft.rig.reset().move(x, yy, z).ry(id * 9 + n.t * 0.1).rz(0.12 * sin(n.t * 0.3 + id * 5)).scale(s), c[0], c[1], shut);
-      n.solid.light = core; trails(n.solid.rig.reset().move(x, yy, z).ry(id * 9 + n.t * 0.1).rz(0.12 * sin(n.t * 0.3 + id * 5)).scale(s), c[1], c[2], n.t + id * 30, shut, d < 18 ? 8 : 4);
+      n.solid.light = core; trails(n.solid.rig.reset().move(x, yy, z).ry(id * 9 + n.t * 0.1).rz(0.12 * sin(n.t * 0.3 + id * 5)).scale(s), c[1], c[2], n.t + id * 30, shut, d < 18 ? 8 : 4); if (glimpse('jelly', x, yy, z, size) && isDark()) glimpse('jelly/night', x, yy, z, size);
     }
   } };
 };
@@ -145,7 +148,7 @@ export const steeds = (o: { x: number; z: number; r: number; n: number; seed: nu
   const all: number[] = [], h = (i: number) => hash(i, o.seed + go * 31, 351);
   for (let i = 0; i < o.n * 3 && all.length < o.n * 5; i++) { const a = h(i) * TAU, d = o.r * Math.sqrt(h(i + 40)), x = o.x + cos(a) * d, z = o.z + sin(a) * d, y = groundAt(w, x, z) + 0.8 + 1.1 * h(i + 80); if (depthAt(w, x, z) > 2.8 && free(w, x, y, z, 0.35, 0.5)) all.push(x, y, z, h(i + 120), 0.9 + 0.5 * h(i + 160)); }
   if (!all.length) return null; const light = lights();
-  return { x: o.x, y: all[1], z: o.z, r: o.r + 1.5, far: 20, light, draw(n, k) { n.solid.light = light; for (let i = 0; i < all.length; i += 5) { const id = all[i + 3], c = STEEDS[Math.floor(id * 4)]; seahorse(n.solid.rig.reset().move(all[i] + 0.12 * sin(n.t * 0.5 + id * 9), all[i + 1] + 0.14 * sin(n.t * 0.8 + id * 7), all[i + 2]).ry(id * TAU + 0.5 * sin(n.t * 0.2 + id * 5)).scale(all[i + 4] * k), c[0], c[1], n.t + id * 9); } } };
+  return { x: o.x, y: all[1], z: o.z, r: o.r + 1.5, far: 20, light, draw(n, k) { n.solid.light = light; for (let i = 0; i < all.length; i += 5) { const id = all[i + 3], c = STEEDS[Math.floor(id * 4)]; seahorse(n.solid.rig.reset().move(all[i] + 0.12 * sin(n.t * 0.5 + id * 9), all[i + 1] + 0.14 * sin(n.t * 0.8 + id * 7), all[i + 2]).ry(id * TAU + 0.5 * sin(n.t * 0.2 + id * 5)).scale(all[i + 4] * k), c[0], c[1], n.t + id * 9); glimpse('seahorse', all[i], all[i + 1], all[i + 2], 0.6); } } };
 };
 
 /** Eels standing up out of the sand in a crowd, all facing the flow. They go down into it as you come. */
@@ -155,7 +158,7 @@ export const eels = (o: { x: number; z: number; seed: number }): Try => (w, go) 
   if (all.length < 48) return null; const light = lights(), up = new Float32Array(all.length / 4), face = h(202) * TAU, y = all[1] + 0.4;
   return { x: X, y, z: Z, r: 3.4, far: 24, light, draw(n, k) {
     n.solid.light = light;
-    for (let i = 0; i < up.length; i++) { const id = all[i * 4 + 3], d = nearest(n, all[i * 4], y, all[i * 4 + 2]), want = d < 3.6 + 2 * id ? 0 : 0.5 + 0.45 * id; up[i] += (want - up[i]) * Math.min(1, n.dt * (want ? 0.7 + id : 7)); eel(n.solid.rig.reset().move(all[i * 4], all[i * 4 + 1] - 0.03, all[i * 4 + 2]).ry(face), id > 0.5 ? '#e0a94a' : '#6f7f8a', up[i] * k, n.t, id * 5); }
+    for (let i = 0; i < up.length; i++) { const id = all[i * 4 + 3], d = nearest(n, all[i * 4], y, all[i * 4 + 2]), want = d < 3.6 + 2 * id ? 0 : 0.5 + 0.45 * id; up[i] += (want - up[i]) * Math.min(1, n.dt * (want ? 0.7 + id : 7)); eel(n.solid.rig.reset().move(all[i * 4], all[i * 4 + 1] - 0.03, all[i * 4 + 2]).ry(face), id > 0.5 ? '#e0a94a' : '#6f7f8a', up[i] * k, n.t, id * 5); if (up[i] > 0.25) glimpse('garden', all[i * 4], all[i * 4 + 1] + 0.4, all[i * 4 + 2], 0.7); }
   } };
 };
 
@@ -168,7 +171,7 @@ export const scuttler = (o: { x: number; z: number; r: number; seed: number; pal
   return { x, y: y + 0.3, z, r: l + 0.6, far: 22, light, draw(n, k) {
     // Off for a bit, still for a bit, and back.
     const u = n.t * 0.16 + id * 9, i = Math.floor(u), f = clamp((u - i) * 2.4, 0, 1), go2 = f * f * (3 - 2 * f), s = l * ((i & 1 ? 1 - go2 : go2) * 2 - 1), near = nearest(n, x + dx * s, y, z + dz * s) < 2.6 ? 1 : 0; up += (near - up) * Math.min(1, n.dt * 7);
-    n.solid.light = light; crab(n.solid.rig.reset().move(x + dx * s, y + 0.02, z + dz * s).ry(-b).scale(size * k), c[0], c[1], f < 1 ? s * 11 : 0, 0.15 + 0.75 * up + (f >= 1 ? 0.2 * Math.max(0, sin(n.t * 3 + id * 9)) : 0));
+    n.solid.light = light; crab(n.solid.rig.reset().move(x + dx * s, y + 0.02, z + dz * s).ry(-b).scale(size * k), c[0], c[1], f < 1 ? s * 11 : 0, 0.15 + 0.75 * up + (f >= 1 ? 0.2 * Math.max(0, sin(n.t * 3 + id * 9)) : 0)); if (glimpse('reef-crab', x + dx * s, y + 0.3, z + dz * s, size) && o.pale) glimpse('reef-crab/pale', x + dx * s, y + 0.3, z + dz * s, size);
   } };
 };
 
@@ -184,10 +187,10 @@ export const lurker = (o: { x: number; z: number; r: number; seed: number }): Tr
     }
     if (gone >= 0) {
       gone += n.dt; const u = gone / 1.1, e = 1 - (1 - Math.min(1, u)) ** 3;
-      if (u < 1) { n.solid.light = light; octopus(n.solid.rig.reset().move(x + dir.x * dir.l * e, y + dir.y * dir.l * e, z + dir.z * dir.l * e).ry(Math.atan2(dir.x, dir.z)).scale(size * k * clamp((1 - u) * 3, 0, 1)), c[1], '#fff1e6', n.t + gone * 5, Math.min(1, gone * 6)); }
+      if (u < 1) { n.solid.light = light; octopus(n.solid.rig.reset().move(x + dir.x * dir.l * e, y + dir.y * dir.l * e, z + dir.z * dir.l * e).ry(Math.atan2(dir.x, dir.z)).scale(size * k * clamp((1 - u) * 3, 0, 1)), c[1], '#fff1e6', n.t + gone * 5, Math.min(1, gone * 6)); glimpse('octopus/ink', x + dir.x * dir.l * e, y + 0.4 + dir.y * dir.l * e, z + dir.z * dir.l * e, 1.4); }
       // The cloud spreads and thins.
       if (gone < 5) { n.soft.light = light; const v = gone / 5; for (let i = 0; i < 16; i++) { const a = i * 2.4 + gone * 0.2, q = 1 - 2 * (i + 0.5) / 16, m = Math.sqrt(1 - q * q), R = (0.35 + 1.7 * Math.sqrt(v)) * (0.6 + 0.4 * h(i + 20)), s = (0.5 + 0.9 * h(i + 40)) * Math.min(1, gone * 6) * (1 - v) ** 0.7 * k; n.soft.rig.reset().move(x + dir.x * 0.8 + cos(a) * m * R, y + 0.8 + q * R * 0.6 + v * 0.5, z + dir.z * 0.8 + sin(a) * m * R).ry(a).rx(a * 0.7).box(s, s, s, i % 3 ? '#231c33' : '#3a2d52'); } }
       if (gone > 14 && near > 9) { gone = -1; back = 0; }
-    } else { back = Math.min(1, back + n.dt * 0.8); n.solid.light = light; octopus(n.solid.rig.reset().move(x, y, z).ry(face + 0.3 * sin(n.t * 0.2)).scale(size * k * back), c[0], c[1], n.t + o.seed, 0); }
+    } else { back = Math.min(1, back + n.dt * 0.8); n.solid.light = light; octopus(n.solid.rig.reset().move(x, y, z).ry(face + 0.3 * sin(n.t * 0.2)).scale(size * k * back), c[0], c[1], n.t + o.seed, 0); glimpse('octopus', x, y + 0.45, z, size); }
   } };
 };

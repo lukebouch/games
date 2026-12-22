@@ -22,11 +22,11 @@ export const siren = (near: number): Sound => k => {
     k.tone({ wave: 'sawtooth', from: high, to: low * 0.8, t: k.t + 5, len: 3.4, vol, out });
   }
 };
-/** A few gulls crying out as they go over. */
+/** A few gulls crying out as they go over, as loud as any gull near by, as they are the first to know. */
 export const cries: Sound = ({ t, out, tone }) => {
   for (let i = 0, at = t; i < 4; i++) {
     const f = between(1250, 1600), n = 2 + Math.floor(Math.random() * 4);
-    for (let j = 0; j < n; j++) { const len = between(0.13, 0.2); tone({ wave: 'triangle', from: f * 1.35, to: f * 0.86, t: at, len, vol: 0.085, out }); tone({ wave: 'p25', from: f * 1.35, to: f * 0.86, t: at, len, vol: 0.02, out }); at += len + between(0.02, 0.07); }
+    for (let j = 0; j < n; j++) { const len = between(0.13, 0.2); tone({ wave: 'triangle', from: f * 1.35, to: f * 0.86, t: at, len, vol: 0.26, out }); tone({ wave: 'p25', from: f * 1.35, to: f * 0.86, t: at, len, vol: 0.06, out }); at += len + between(0.02, 0.07); }
     at += between(0.1, 0.5);
   }
 };

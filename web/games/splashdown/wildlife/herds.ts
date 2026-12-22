@@ -30,6 +30,7 @@ const WAKE = 45;
 
 export type Animal = {
   i: number; k: Kind; h: Herd; look: number; act: Act; at: At;
+  /** What it was at before that, and still is until shortly before that begins. */ was: Act;
   /** When it has got there and had enough of it. */ until: number;
   /** How long somebody has been too near it, in ticks, when it will next put up with that, and whom it is about to go for, when, and how often it has. */ crowded: number; calm: number; mad: { p: Player; at: number; went: number } | null;
   /** What it carries off, and what it is after. */ load: { kind: Find; n: number } | null; quest: Place | null;
@@ -120,7 +121,7 @@ export class Herds {
     const young = k.young ? Math.round(this.span(0, Math.min(k.young, many - 1))) : 0;
     acts.forEach((act, j) => {
       const look = j === 0 && k.led ? LEADER : j >= many - young ? YOUNG : PLAIN;
-      const a: Animal = { i: this.all.length, k, h, look, act, at: newAt(), until: ticks(this.span(2, 14)), crowded: 0, calm: 0, mad: null, load: null, quest: null, under: false, ...extra[j] };
+      const a: Animal = { i: this.all.length, k, h, look, act, was: act, at: newAt(), until: ticks(this.span(2, 14)), crowded: 0, calm: 0, mad: null, load: null, quest: null, under: false, ...extra[j] };
       this.all.push(a); h.all.push(a); this.coat.push([]); this.place(a, 0);
     });
     this.herds.push(h);
@@ -128,17 +129,29 @@ export class Herds {
   }
 
   // ---- Doing things
-  private place(a: Animal, tick: number) { where(this.land, a.k.needs, a.k.pace, a.act, a.i, tick, a.at); onto(this.host.world, a.at); }
+  /** What everybody is told it is doing. What it has a mind to do later is kept until just before it begins, or it would be seen to skip ahead to where that sets off from. */
+  told(a: Animal): Act { return this.host.ticks < a.act[1] - REACT ? a.was : a.act; }
+  private place(a: Animal, tick: number) {
+    const { needs, pace } = a.k, told = this.told(a);
+    where(this.land, needs, pace, a.act, a.i, tick, a.at);
+    if (told !== a.act) {
+      // It is where it was going, but has yet to get to what it has a mind to.
+      const { rest } = a.at;
+      where(this.land, needs, pace, told, a.i, tick, a.at).rest = rest;
+    }
+    onto(this.host.world, a.at);
+  }
   /** Works out where it will be when it begins on whatever is next, `late` ticks after everyone has had word of it, and gives that tick. */
   private from(a: Animal, late = 0): number {
     const t = this.host.ticks + REACT + Math.round(late);
-    where(this.land, a.k.needs, a.k.pace, a.act, a.i, t, spot); onto(this.host.world, spot);
+    where(this.land, a.k.needs, a.k.pace, this.told(a), a.i, t, spot); onto(this.host.world, spot);
     spot.x = tenths(spot.x) / 10; spot.z = tenths(spot.z) / 10;
     return t;
   }
   /** Sets it doing something from where it is then, `more` being what follows in the act, and `stays` how many seconds it is content with that once there. */
   private set(a: Animal, act: number, more: readonly number[], stays: number, late = 0) {
     const t = this.from(a, late);
+    a.was = this.told(a);
     a.act = [act, t, tenths(spot.x), tenths(spot.z), ...more];
     a.until = t + ticks(lasts(a.k.pace, a.act) + stays);
     a.under = false;
@@ -383,7 +396,7 @@ export class Herds {
       // Up again once it has been quiet a while.
       const quiet = a.under && this.people.every(p => Math.hypot(p.body.x - a.at.x, p.body.z - a.at.z) > k.wary * 0.7);
       if (!quiet) a.until = Math.max(a.until, now + ticks(this.span(3, 7)));
-      else if (now > a.until) { const p = beside(this.land, k.needs, a.at, 3, this.rnd, 1.2) ?? a.at; this.set(a, CALM, [tenths(p.x), tenths(p.z)], this.span(3, 8)); }
+      else if (now > a.until) { const p = beside(this.land, k.needs, a.at, 3, this.rnd, 1.2), stays = this.span(3, 8); if (!p || !this.dash(a, CALM, p.x, p.z, stays)) this.set(a, CALM, [], stays); }
     }
     if (!t || t.d >= k.flee) return hid && h.all.every(a => a.under);
     if (now < h.calm) return true;

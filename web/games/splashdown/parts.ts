@@ -88,6 +88,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** What the radio is saying, or null. */ radio(): string | null;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
   /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
+  /** Whether smoke, or something of the kind, hides one spot from another when nothing of the island does. */ veiled(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */

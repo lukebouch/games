@@ -26,6 +26,7 @@ import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
 import { postsOf } from './toys/toy.ts';
 import { scoutToys, toys } from './toys/toys.ts';
+import { band } from './band/server.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
 import { steer } from './pilot.ts';
@@ -118,8 +119,9 @@ export class Splashdown extends PaintballMatch {
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
     const locals = folk(host, sky.view().sky, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room + 1 })));
+    const tunes = band(host, play.toys.map(({ x, z, k }) => ({ x, z, r: k.where[0].room })));
     this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys), ...locals.posts];
-    this.parts = [locals, fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
+    this.parts = [locals, fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), tunes];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -136,6 +138,7 @@ export class Splashdown extends PaintballMatch {
       lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), hid: (p, from, o) => this.hides(o, p) || this.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z), dab: (by, at, n, on) => this.dab(by, at, n, on), finds: () => this.lying(),
       sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
       reached: p => [...this.parts.flatMap(q => q.reach?.(p) ?? []), ...[...this.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z }))],
+      loud: (p, far) => { this.crew?.hear(p, far); },
       did: (p, what, which) => { for (const o of this.parts) o.did?.(p, what, which); },
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };

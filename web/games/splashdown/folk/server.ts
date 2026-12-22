@@ -310,6 +310,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     if (now > f.until) pass(f);
   }
 
+  /** Whoever hears a tune and has nothing better to do. */
+  function dance(by: Spot, talk: number) { for (const f of all) if (off(f.at, by) < 30 && !away(f) && !f.fled && !asleep(f) && f.act[0] !== DANCE && f.act[0] !== DUCK && f.at.rest >= 0 && !f.gift) { stop(f, DANCE, f.at.yaw, 9); if (rnd() < talk) say(f, L.TUNE); } }
   // ---- What people do about them
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride; };
   /** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
@@ -404,10 +406,11 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
       people(now);
     },
     did(p, what, which) {
+      if (what === 'tune') { dance(p.body, 0.4); return; }
       if (what !== 'toy') return;
       const e = errands.get(p.id), t = fieldOf(w)?.toys[which];
       if (e?.stage === TODO && FAVOURS[e.o.f].sort === SPLAT && e.o.on === which) e.stage = DONE;
-      if (t && TUNES.includes(t.k.name)) for (const f of all) if (off(f.at, t) < 30 && !away(f) && !f.fled && !asleep(f) && f.act[0] !== DANCE && f.act[0] !== DUCK && f.at.rest >= 0 && !f.gift) { stop(f, DANCE, f.at.yaw, 9); if (rnd() < 0.7) say(f, L.TUNE); }
+      if (t && TUNES.includes(t.k.name)) dance(t, 0.7);
     },
     blocks(ox, oy, oz, dx, dy, dz) {
       let near = strikes(strewn(w), BALL_R, ox, oy, oz, dx, dy, dz);

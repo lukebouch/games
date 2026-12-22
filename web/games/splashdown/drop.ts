@@ -9,6 +9,7 @@ import { fly, opening } from './canopy.ts';
 import { BEYOND, LIP, PACE, STANDS, fromHold, headingOf, rampAt, secondsOf, type Flight } from './flight.ts';
 import { WORN, kindOf, weightOf } from './gear.ts';
 import { sprung } from './arms/rules.ts';
+import { perched } from './band/perch.ts';
 import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
@@ -31,7 +32,7 @@ const BARE = 1.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
 const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - (b.pack ?? 0) - weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k])));
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
-const WAYS: readonly Way[] = [swept, drive, ridden, swim, gadgets];
+const WAYS: readonly Way[] = [swept, perched, drive, ridden, swim, gadgets];
 
 /** Whoever is still in goes out this far before the far shore, in metres, as they need a moment to get to the back. */
 const LAST = 150;

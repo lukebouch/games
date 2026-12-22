@@ -23,6 +23,8 @@ const COAT = 14, FEW = 7;
 const NOSE = 36, HOARD = 6;
 /** How high up a herd is safe from the great wave (wave/), in metres, how many seconds after that sets off they know of it, which is well before it gets here, and how long they stay off low ground. */
 const HIGH = 9, KNOW = [5, 15] as const, KEEP_OFF = 95;
+/** How far off they hear somebody playing, in metres. */
+const LISTEN = 60;
 /** Seconds condors stay over where somebody went out. */
 const WAKE = 45;
 
@@ -204,7 +206,7 @@ export class Herds {
 
   tick() {
     const now = this.host.ticks;
-    this.people = this.host.players.filter(p => { const b = jumper(p); return p.alive && !b.aboard && (!b.air || b.y - floorAt(this.land, b.x, b.z) < 14); });
+    this.people = this.host.players.filter(p => { const b = jumper(p); return p.alive && !b.aboard && !(b.perch && b.perch.i >= 0) && (!b.air || b.y - floorAt(this.land, b.x, b.z) < 14); });
     for (const a of this.all) { this.place(a, now); if (a.act[0] === HIDE && a.at.rest > 0) a.under = true; }
     this.listen(now);
     for (let i = now % THINK; i < this.herds.length; i += THINK) this.think(this.herds[i], now);
@@ -330,6 +332,23 @@ export class Herds {
       if (k.lies && u < 0.16 && a.act[0] !== SLEEP) { const p = beside(l, k.needs, a.at, 3, rnd, 1); if (p) this.dash(a, SLEEP, p.x, p.z, this.span(20, 50)); }
       else if (u < 0.72) { const p = beside(l, k.needs, { x: h.x, z: h.z }, r, rnd); if (p && walks(l, k.needs, a.at.x, a.at.z, p.x, p.z) === 1) { const d = Math.hypot(p.x - a.at.x, p.z - a.at.z), f = Math.min(1, k.size[0] * 2.4 / d); this.dash(a, k.pace.trot > 6 && rnd() < 0.5 ? GO : CALM, a.at.x + (p.x - a.at.x) * f, a.at.z + (p.z - a.at.z) * f, this.span(4, 13)); } }
       if (a.until <= now) a.until = now + ticks(this.span(3, 8));
+    }
+  }
+
+  /** Somebody is playing (band/): those within earshot who have nothing to run from come and stand about to listen, not too near. Nobody minds whoever plays. */
+  lure(x: number, z: number) {
+    const now = this.host.ticks, { land: l, rnd } = this;
+    for (const h of this.herds) {
+      const { k } = h;
+      if (['soar', 'cave', 'crag', 'shore', 'perch'].includes(k.life) || k.needs.float !== undefined || h.heed || h.low || now < h.calm || Math.hypot(h.x - x, h.z - z) > LISTEN) continue;
+      h.all.forEach((a, i) => {
+        if (this.away(a) || a.mad || a.load || a.quest || a.under || a.act[0] === BOLT || a.act[0] === HIDE || a.act[0] === BALL) return;
+        const d = Math.hypot(a.at.x - x, a.at.z - z);
+        if (d < 13) { this.face(a, LOOK, x, z, this.span(8, 11), i % 5 * 5); return; }
+        const way = Math.atan2(a.at.x - x, a.at.z - z) + (rnd() - 0.5) * 1.2, p = beside(l, k.needs, { x: x + Math.sin(way) * 9, z: z + Math.cos(way) * 9 }, 3, rnd, 0);
+        if (p) this.send(a, CALM, p, this.span(6, 10), i * 14 + rnd() * 10);
+      });
+      h.x = x + (h.x - x) * 0.4; h.z = z + (h.z - z) * 0.4; h.move = now + ticks(30);
     }
   }
 

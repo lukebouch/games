@@ -282,7 +282,7 @@ export const showFleet: Show = stage => {
       if (s.kind === 'balloon') return `${forDevice({ keys: 'Hold Space to rise · C to sink', pad: 'Hold A to rise · B to sink', touch: 'Hold Jump to rise · Crouch to sink' })} · ${off}`;
       if (s.kind === 'sub') return `${forDevice({ keys: 'C dives · Space comes up', pad: 'B dives · A comes up', touch: 'Crouch dives · Jump comes up' })} · ${off}`;
       if (SPEC[s.kind].boost > 1) return `${forDevice({ keys: 'Hold Space', pad: 'Hold A', touch: 'Hold Jump' })} for a boost · ${off}`;
-      return `${forDevice({ keys: 'E', pad: 'RB', touch: 'Horn' })} for the horn · ${off}`;
+      return forDevice({ keys: `E for the horn · ${off}`, pad: `RB for the horn · ${off}`, touch: 'Tap Take to get out' });
     },
     gadget: () => { const own = mine(); return own && !own[1] ? 'Horn' : null; },
     idle: () => { const own = mine(); return !!own && !own[1]; },

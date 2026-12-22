@@ -7,18 +7,20 @@ import type { Outfit } from '../../paintball/models.ts';
 import { ALIVE, GROUNDED } from '../../paintball/protocol.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Light } from '../../../kit/three/boxes.ts';
-import { cloudAt, clouds, type Prop } from '../arms/rules.ts';
+import { CLOUD, cloudAt, clouds, type Prop } from '../arms/rules.ts';
 import { haze, smoke } from '../arms/things.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { DAYS } from '../skies/days.ts';
 import { DOWNWIND, today } from '../skies/today.ts';
 import { landOf } from '../wildlife/land.ts';
+import { glimpse } from '../guide/glimpse.ts';
 import { met } from './ball.ts';
 import { Bed } from './bed.ts';
 import { BOW, Bits, HONEY, ICE, SCORCH, SKID } from './bits.ts';
 import { grown, type Grown } from './place.ts';
-import { ATE, EFFECTS, FROG, FROST, GLOW, HEAD, HICCUP, HONK, HOP, HOT, ITCH, LIGHT, LUNGS, NAMELESS, ODD, PUFF, PUFFBALL, RAINBOW, REEK, SEASONS, SLIP, STUCK, lasting, plantOf, type Effect, type Id } from './plants.ts';
+import { SPORES, eatenOf, pageOf } from './pages.ts';
+import { ATE, EFFECTS, FROG, FROST, GLOW, HEAD, HICCUP, HONK, HOP, HOT, ITCH, LIGHT, LUNGS, NAMELESS, ODD, PLANTS, PUFF, PUFFBALL, RAINBOW, REEK, SEASONS, SLIP, STUCK, lasting, plantOf, type Effect, type Id } from './plants.ts';
 import * as S from './sounds.ts';
 import { HIC, icy } from './step.ts';
 import { altered, bee, hue, type Worn } from './worn.ts';
@@ -26,12 +28,12 @@ import './style.css';
 
 /** How far off what comes off people is bothered with, in metres, and off the plants themselves. */
 const SEEN = 70, STIRS = 17;
-/** What spores look like. */
-const SPORES = '#a37a3a';
 /** Seconds after a bite that it starts to work, and how many before its end that there is word of it. */
 const BITE = 0.5, WARN = 2.5;
 /** Seconds each piece of the bees is, and ticks between two honks. */
 const HUM = 1, HONKS = 230;
+/** For the field guide, by their place in PLANTS: the page each has, what is on it for whoever has eaten one, how high its middle is, and how large it counts as. */
+const NOTES = PLANTS.map(p => ({ page: pageOf(p.id), eaten: eatenOf(p.id), up: p.haunt === 'trunk' ? 1.5 : p.tall / 2, size: Math.max(0.9, Math.min(1.2, p.tall)) }));
 /** Metres to a step. */
 const STEP = 0.72;
 /** How each sounds as it starts to work, and as it is over. */
@@ -47,8 +49,8 @@ const GLOWS: [number, number, number, number] = [0, 0, 0, 0], GREENISH = [0.42, 
 
 export const showForage: Show = s => {
   const { field, myId, tell, say, burst } = s, bed = new Bed(field), bits = new Bits(), people = new Map<number, Eater>(), gone = new Set<number>();
-  let v: View | null = null, sown: number[] | null = null, plants: Grown[] = [], food: Grown[] = [], balls: Grown[] = [], near: Grown[] = [], from: World | null = null;
-  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, trod = false, ateAt = -Infinity, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
+  let v: View | null = null, sown: number[] | null = null, plants: Grown[] = [], ripe: Grown[] = [], food: Grown[] = [], balls: Grown[] = [], near: Grown[] = [], from: World | null = null;
+  let time = 0, step = 0, tick = 0, looked = 0, crowd = 0, trod = false, eats = -1, was: { ate: number[] | null; puffs: number[] | null; foraged: number[] | null } = { ate: null, puffs: null, foraged: null };
   let puffs: { prop: Prop; popped: boolean; sneeze: number }[] = [], lit: { w: World | null; light: Light } | null = null;
   const wind: [number, number] = [2, 0.7], later: { at: number; go(): void }[] = [], glare = new Float32Array(4);
   /** Over the picture and under everything that is written on it: the dark made light, and the edges of their sight. */
@@ -69,7 +71,7 @@ export const showForage: Show = s => {
     const [crisp, c] = BITES[plantOf(plant).id as Id];
     // Where they are isn't known until they are next drawn.
     later.push({ at: time + 0.02, go() { heard(q, S.crunch(crisp), 0.9); if (q.placed) burst([q.x, q.y + 1.5, q.z], [0, 0.6, 0], c, 9, 0.5, false); } }, { at: q.began, go() { if (people.get(id) === q) { heard(q, STARTS[k], 1); poof(q, 14); } } });
-    if (id === myId) { ateAt = time; say(plant === NAMELESS ? ODD.find(o => o[0] === k)![1] : plantOf(plant).line, plant === NAMELESS); }
+    if (id === myId) say(plant === NAMELESS ? ODD.find(o => o[0] === k)![1] : plantOf(plant).line, plant === NAMELESS);
   }
   function over(q: Eater) {
     const p = v!.players.find(p => p.id === q.id);
@@ -177,19 +179,13 @@ export const showForage: Show = s => {
     if (Math.abs(k - bright) > 0.004 || to === 1 && bright !== 1) { bright = Math.abs(k - to) < 0.01 ? to : k; air.style.backdropFilter = bright > 1.01 ? `brightness(${bright.toFixed(2)}) saturate(.85)` : ''; air.style.visibility = bright > 1.01 ? 'visible' : 'hidden'; }
   }
   const { world } = s;
-  /** Whatever they have in reach, though only the server says when it is. */
-  function reached(): Grown | null {
-    const m = s.me(); let best: Grown | null = null, least = 9;
-    if (m) for (const g of food) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < least && Math.abs(g.y - m.y) < 2.4 && !gone.has(g.n)) { least = d; best = g; } }
-    return best;
-  }
   return {
-    view(next) {
-      const fresh = !v; v = next;
+    view(next, own) {
+      const fresh = !v; v = next; eats = own.eats ?? -1;
       const w = world();
       if (w && (sown !== v.forage || from !== w)) {
         // The island as it is with the day's visitors on it is another world, though nothing grows elsewhere for it.
-        sown = v.forage; from = w; plants = grown(landOf(w), sown); food = plants.filter(g => g.ripe && g.kind !== PUFFBALL); balls = plants.filter(g => g.ripe && g.kind === PUFFBALL);
+        sown = v.forage; from = w; plants = grown(landOf(w), sown); ripe = plants.filter(g => g.ripe); food = ripe.filter(g => g.kind !== PUFFBALL); balls = ripe.filter(g => g.kind === PUFFBALL);
         bed.sow(plants); gone.clear(); was.foraged = null; near = [];
       }
       if (was.foraged !== v.foraged) {
@@ -253,6 +249,9 @@ export const showForage: Show = s => {
       }
       if (dt > 0) stirs(dt);
       bits.draw(field, dt, light, wind);
+      // What there is of all this for the field guide to know of.
+      for (const g of ripe) if (!gone.has(g.n)) { const n = NOTES[g.kind]; glimpse(n.page, g.x + Math.sin(g.yaw) * 0.3, g.y + n.up, g.z + Math.cos(g.yaw) * 0.3, n.size); }
+      const fed = people.get(myId); if (fed && fed.on > 0) glimpse(NOTES[fed.plant].eaten, cam.position.x, cam.position.y, cam.position.z, 1, true);
       if (puffs.length) {
         if (lit?.w !== w) lit = { w, light: haze(w) };
         things.light = film.light = lit!.light;
@@ -261,6 +260,8 @@ export const showForage: Show = s => {
           if (tick < p.prop.at) continue;
           const c = cloudAt(p.prop, tick);
           if (c.k > 0.03 && field.inView(c.x, c.y, c.z, 6)) smoke(things.rig.reset().move(c.x, c.y, c.z), film.rig.reset().move(c.x, c.y, c.z), SPORES, c.k, s.now(), e.x - c.x, e.y - c.y, e.z - c.z, cam.rotation.y, cam.rotation.x, high * cam.aspect, high);
+          // It is seen from its own edge, or from wherever in it they are, as nothing can be seen through it.
+          if (c.k > 0.5) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z, d = Math.hypot(dx, dy, dz), k = Math.min(1, (CLOUD.tall * c.k * 0.92 - 0.8) / d); glimpse(NOTES[PUFFBALL].eaten, c.x + dx * k, c.y + dy * k, c.z + dz * k, 2, k === 1); }
           // Nobody can stand in it for long and keep it to themselves.
           if (p.sneeze > 0 || c.k < 0.5) continue;
           p.sneeze = 1.3 + Math.random() * 1.9;
@@ -280,13 +281,10 @@ export const showForage: Show = s => {
       return q.wears;
     },
     ask() {
-      const m = s.me();
-      if (!m?.ripe) return null;
-      const g = reached(), name = !g ? 'it' : g.kind === NAMELESS ? 'the berry' : `the ${plantOf(g.kind).name}`;
-      return `${forDevice({ keys: 'Press E', pad: 'Press RB', touch: 'Tap Eat' })} to eat ${name}`;
+      // Only the server says what is in reach, and that a press would be for it.
+      const g = eats < 0 || !s.me() || gone.has(eats) ? undefined : food.find(g => g.n === eats);
+      return g ? `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to eat ${g.kind === NAMELESS ? 'the berry' : `the ${plantOf(g.kind).name}`}` : null;
     },
-    // For a moment after it as well, or whoever is slow to let go of RB, which otherwise fires, would.
-    gadget: () => (s.me()?.ripe || time - ateAt < 0.7 ? 'Eat' : null),
     meters(): Meter[] { const a = s.me()?.ate; return a ? [{ label: EFFECTS[a.k].label, n: Math.ceil(a.t / a.of * 50) / 50, c: a.k === RAINBOW && !still() ? hue(time * 2) : EFFECTS[a.k].c, low: a.t * TICK < WARN + 0.5 }] : []; },
     blocks: (ox, oy, oz, dx, dy, dz) => met(balls, gone, ox, oy, oz, dx, dy, dz)?.f ?? null,
     soft: at => balls.some(g => Math.abs(g.x - at[0]) < 0.6 && Math.abs(g.y + 0.3 - at[1]) < 0.6 && Math.abs(g.z - at[2]) < 0.6),

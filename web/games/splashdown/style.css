@@ -30,7 +30,9 @@ body:not(.touch:not(.pad)) .pb-hud:has(.pb-bar:not([hidden])>.worn){
   &:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 9rem)}
   @container(max-width:1300px){&:not(.idle) .pb-meters{bottom:calc(3.3% + 10rem)}&:not(.idle):has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(3.3% + 12.4rem)}}
 }
-body.touch:not(.pad) .pb-meters{position:static;translate:none;flex-direction:column;gap:3px;font-size:11px}
+/* On a phone, over the guns. */
+body.touch:not(.pad) .pb-meters{bottom:62px;flex-direction:column;gap:3px;font-size:11px}
+@container(max-width:540px){body.touch:not(.pad) .pb-meters{bottom:288px}}
 body.touch:not(.pad) .pb-meters i{width:5em}
 
 /* The postcard home and what people did best, beside the podium where there is room and under it where there isn't. */

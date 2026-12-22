@@ -20,7 +20,7 @@ import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
 /** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
-export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour';
+export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'favour' | 'forage';
 
 // ---- On the server
 /** What the match lets its parts do. */
@@ -102,6 +102,7 @@ export type Shown = {
   air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
   wear?(id: number, r: Rig): void;
   /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
+  /** Those same clothes with something of this part's done to them, or null for as they are. */ alter?(id: number, o: Outfit | null): Outfit | null;
   cloth?(id: number): Cloth | null;
   /** Whether something of this part's is on their back. */ back?(id: number): boolean;
   draw?(now: number, light: Light, at: (id: number) => Spot | undefined): void;

@@ -9,6 +9,7 @@ import { BURROW, LODGE, STUMP } from './dens.ts';
 import { KINDS, LEADER, MOST, PLAIN, YOUNG, type Home, type Kind } from './kinds.ts';
 import { beside, brink, cave, ledges, pasture, perches, shores, springs, summit, type Perch, type Place } from './haunts.ts';
 import { meets } from './meets.ts';
+import { REEK, STUCK } from '../forage/plants.ts';
 import { BALL, BOLT, CALM, CHARGE, DRINK, FLY, GO, HIDE, LEAP, LOOK, PERCH, SLEEP, SOAR, SWARM, WARN, lasts, newAt, where, type Act, type At } from './way.ts';
 
 /** Ticks before anything an animal decides begins, so that word of it is everywhere by then. */
@@ -127,15 +128,22 @@ export class Herds {
   }
 
   // ---- Doing things
+  /** How far off the ground something it ate has one of them (forage/beasts.ts), in metres. */
+  lift: (i: number, tick: number) => number = () => 0;
+  /** Sends one over to something it would like, if there is a way there and nothing is bothering it. */
+  treat(a: Animal, to: Place): boolean { return !this.away(a) && !a.mad && !a.load && !a.quest && this.send(a, CALM, to, 6); }
   /** What everybody is told it is doing. What it has a mind to do later is kept until just before it begins, or it would be seen to skip ahead to where that sets off from. */
   told(a: Animal): Act { return this.host.ticks < a.act[1] - REACT ? a.was : a.act; }
   private place(a: Animal, tick: number) {
     const { needs, pace } = a.k, told = this.told(a);
     where(this.land, needs, pace, a.act, a.i, tick, a.at);
-    if (told === a.act) return;
-    // It is where it was going, but has yet to get to what it has a mind to.
-    const { rest } = a.at;
-    where(this.land, needs, pace, told, a.i, tick, a.at).rest = rest;
+    if (told !== a.act) {
+      // It is where it was going, but has yet to get to what it has a mind to.
+      const { rest } = a.at;
+      where(this.land, needs, pace, told, a.i, tick, a.at).rest = rest;
+    }
+    const up = this.lift(a.i, tick);
+    if (up) { a.at.y += up; a.at.off = 1; }
   }
   /** Works out where it will be when it begins on whatever is next, `late` ticks after everyone has had word of it, and gives that tick. */
   private from(a: Animal, late = 0): number {
@@ -192,7 +200,7 @@ export class Herds {
       const b = jumper(p);
       if (Math.abs(b.x - h.x) > 90 || Math.abs(b.z - h.z) > 90) continue;
       // Creeping up on them works, and driving up to them doesn't.
-      const loud = b.drive ? 0.6 : b.crouch ? 2 : b.vx * b.vx + b.vz * b.vz < 0.5 ? 1.25 : 1;
+      const loud = b.ate?.k === REEK ? 0.45 : b.drive ? 0.6 : b.crouch ? 2 : b.vx * b.vx + b.vz * b.vz < 0.5 ? 1.25 : 1;
       for (const a of h.all) {
         if (a.under) continue;
         const dx = b.x - a.at.x, dz = b.z - a.at.z, dy = (b.y - a.at.y) * 0.8, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * loud;
@@ -480,7 +488,7 @@ export class Herds {
   private crowd(a: Animal, now: number) {
     if (!a.k.temper || a.look === YOUNG || a.mad || now < a.calm || this.away(a) || a.act[0] === CHARGE && a.at.rest < 0) return;
     let who: Player | null = null, near = a.k.temper.near;
-    for (const p of this.people) { const b = p.body, d = Math.hypot(b.x - a.at.x, b.z - a.at.z); if (d < near && Math.abs(b.y - a.at.y) < 3 && !jumper(p).air) { near = d; who = p; } }
+    for (const p of this.people) { const b = p.body, d = Math.hypot(b.x - a.at.x, b.z - a.at.z); if (d < near && Math.abs(b.y - a.at.y) < 3 && !jumper(p).air && jumper(p).ate?.k !== REEK) { near = d; who = p; } }
     a.crowded = who ? a.crowded + THINK : Math.max(0, a.crowded - THINK);
     if (who && a.crowded >= 40) this.warn(a, who);
   }
@@ -504,7 +512,7 @@ export class Herds {
     }
     if (now < m.at) return;
     a.mad = null; a.calm = now + ticks(3);
-    if (!m.p.alive || d > 34 || d < 0.3 || jumper(m.p).air) { a.until = now; return; }
+    if (!m.p.alive || d > 34 || d < 0.3 || jumper(m.p).air || jumper(m.p).ate?.k === REEK) { a.until = now; return; }
     // Straight at where they are now and on past it, as it can't stop.
     this.from(a);
     const far = d + 7, end = this.straight({ ...a.k.needs, wide: 0 }, spot.x, spot.z, spot.x + dx / d * far, spot.z + dz / d * far);
@@ -523,7 +531,7 @@ export class Herds {
     }
   }
   /** Whether they can be thrown: on their own two feet, and not still flying from the last time. */
-  loose(p: Player): boolean { const b = jumper(p); return p.alive && this.host.ticks >= (this.thrown.get(p.id) ?? 0) && !b.air && !b.ride && !b.rail && !b.seat && !b.drive && !b.swim; }
+  loose(p: Player): boolean { const b = jumper(p); return p.alive && this.host.ticks >= (this.thrown.get(p.id) ?? 0) && !b.air && !b.ride && !b.rail && !b.seat && !b.drive && !b.swim && b.ate?.k !== STUCK; }
   /** Up and away, at `out` metres a second that way and `up` up. */
   fling(p: Player, dx: number, dz: number, out: number, up: number) {
     const b = p.body;

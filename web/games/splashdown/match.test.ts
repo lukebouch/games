@@ -167,7 +167,9 @@ test('prediction replays changing guns, reloading from what is left, and wings e
     const k = K.tidy({ ...K.IDLE, b: K.holding(i % 300 < 150 ? G.RIFLE : G.PISTOL) | (i % 7 ? K.FIRE : 0) | (i % 90 === 20 ? K.JUMP : 0), fwd: 1, yaw: i / 200, pitch: -0.3 });
     step(m.world, copy, copy, k, false, undefined, false); go(TICK, k);
   }
-  assert.deepEqual(copy, { ...body, ...me.weapon }); assert.deepEqual(sent, kept);
+  // A great wave may have set off meanwhile, which a browser is told of.
+  const { tide: _, ...now } = body;
+  assert.deepEqual(copy, { ...now, ...me.weapon }); assert.deepEqual(sent, kept);
 });
 test('no gun is quicker to run with than another, and each thing carried slows them a little', () => {
   const { go, me, body, put, hold } = landed();

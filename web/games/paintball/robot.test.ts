@@ -49,7 +49,7 @@ test('how many robots play', () => {
   const large = { few: 6, normal: 12, lots: 24 };
   assert.equal(G.robotsFor({ ...s, fill: 2 }, 1, large, G.MOST_LARGE), 11);
   assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, G.MOST_LARGE), 23);
-  assert.equal(G.robotsFor({ ...s, fill: 3, mode: G.FREE_FOR_ALL }, 1, large, G.MOST_LARGE), 7);
+  assert.equal(G.robotsFor({ ...s, fill: 3, mode: G.FREE_FOR_ALL }, 1, large, G.mostFor(G.MOST_LARGE, G.FREE_FOR_ALL)), 7);
   assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, 16), 15);
   assert.equal(G.robotsFor({ ...s, fill: 3 }, 1, large, G.MOST), 7);
 });

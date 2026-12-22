@@ -10,9 +10,10 @@ export class Seats<S extends Seat> {
   private room: Room;
   private make: (id: number, color: number) => S;
   private names: readonly string[];
+  private colors: number;
   private made = 0;
-  /** `names` are the robots', if they go by their ids. */
-  constructor(room: Room, make: (id: number, color: number) => S, names: readonly string[] = []) { this.room = room; this.make = make; this.names = names; }
+  /** `names` are the robots', if they go by their ids. `colors` is how many of COLORS robots choose from, for a match of more than SEATS. */
+  constructor(room: Room, make: (id: number, color: number) => S, names: readonly string[] = [], colors = SEATS) { this.room = room; this.make = make; this.names = names; this.colors = colors; }
 
   find(id: number) { return this.list.find(s => s.id === id); }
   get people() { return this.list.filter(s => !isRobot(s.id)); }
@@ -24,7 +25,7 @@ export class Seats<S extends Seat> {
   /** What to call them, or '' for someone who has left the room. */
   name(id: number) { return isRobot(id) ? (this.names.length ? robotName(this.names, id) : '') : this.person(id)?.name ?? ''; }
   /** A color worn by nobody in the match or the room, or -1. `but` is about to give theirs up, and `not` is spoken for. */
-  spare({ not = -1, but, from = [...Array(SEATS).keys()] }: { not?: number; but?: S; from?: readonly number[] } = {}) {
+  spare({ not = -1, but, from = [...Array(this.colors).keys()] }: { not?: number; but?: S; from?: readonly number[] } = {}) {
     const people = this.room.players();
     return from.find(c => c !== not && !this.list.some(s => s !== but && s.color === c) && !people.some(p => p.color === c)) ?? -1;
   }

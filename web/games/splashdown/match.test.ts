@@ -9,7 +9,7 @@ import { LOOT } from './places.ts';
 import { placeFor } from '../paintball/gear.ts';
 import { KINDS, deal } from './gear.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { TICK } from '../../shared/protocol.ts';
+import { TICK, seatsFor } from '../../shared/protocol.ts';
 
 const seeded = (n: number) => () => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
 function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5) {
@@ -28,6 +28,24 @@ test('everyone starts in the balloon with a pistol, and nobody shares a stand', 
   assert.equal(new Set(v.aboard).size, 24); assert.ok(!v.aboard.includes(0));
   assert.ok(m.players.every(p => p.weapon.gun === G.PISTOL && p.grenades === 0));
   assert.equal(new Set(m.players.filter(p => !isRobot(p.id)).map(p => p.team)).size, 1);
+});
+test('every man standing seats 24, each alone in a colour of their own, robots giving up places to people', () => {
+  assert.equal(seatsFor(splashdown.info, { ...R.defaults(), party: R.SOLO }), 24);
+  for (const people of [1, 12, 24]) {
+    const { m } = setup({ party: R.SOLO, fill: 3 }, people), v = m.view();
+    assert.equal(m.players.length, 24); assert.equal(m.players.filter(p => isRobot(p.id)).length, 24 - people);
+    assert.ok(m.players.every(p => p.team === G.SOLO));
+    assert.equal(new Set(m.players.map(p => p.color)).size, 24); assert.equal(new Set(v.aboard).size, 24);
+  }
+  const { m } = setup({ party: R.SOLO, fill: 3 }, 1);
+  m.join(2, 20);
+  assert.equal(m.players.length, 24); assert.equal(m.find(2)!.color, 20); assert.equal(new Set(m.players.map(p => p.color)).size, 24);
+});
+test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
+  const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
+  go(G.COUNTDOWN + 6 * 60 + 60);
+  assert.ok(m.result, m.phase.name);
+  assert.equal(m.view().won?.length, 1);
 });
 test('a jump takes them out, wings carry them, and landing ends it, with no shot fired on the way', () => {
   const { go, body, me } = setup({ fill: 0 });

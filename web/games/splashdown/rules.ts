@@ -10,7 +10,7 @@ export const NAME = 'Splashdown Island';
 export const MAP = 100, SONG = 5;
 export const TOGETHER = 0, SIDES = 1, SOLO = 2;
 export const SETTINGS = {
-  party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Everyone alone', G.MOST]] },
+  party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Every man standing']] },
   minutes: { label: 'Match length', value: 8, options: [[6, '6 min'], [8, '8 min'], [12, '12 min']] },
   fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
   skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
@@ -39,6 +39,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Cross a big island by balloon, jump when you like and glide down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or everyone alone.',
+  about: 'Cross a big island by balloon, jump when you like and glide down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

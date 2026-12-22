@@ -86,7 +86,7 @@ export function surprise(s: G.Settings, people: number, rnd: () => number): numb
   return some[Math.floor(rnd() * some.length)].i;
 }
 
-/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, and the song, by its place in SONGS. */
+/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, and the song, by its place in SONGS. */
 export type Venue = { map: number; world: World; crowds: G.Crowds; seats: number; song: number };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
@@ -134,7 +134,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private outs: (Past & { tick: number })[] = []; private used: (Past & { tick: number })[] = [];
   protected ctx: ServerContext<G.Settings>;
   protected rnd: () => number;
-  /** The most it seats with teams. */
+  /** The most it seats, in the mode played. */
   private readonly most: number;
 
   constructor(ctx: ServerContext<G.Settings>, world?: World, rnd: () => number = Math.random, venue?: Venue) {
@@ -143,7 +143,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const crowd = ctx.players().filter(p => p.connected).length;
     this.map = venue ? venue.map : this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
     this.world = fieldFor(venue?.world ?? world ?? worldOf(this.map), this.settings.mode);
-    this.most = venue?.seats ?? G.SEATS[this.map] ?? G.MOST;
+    this.most = venue?.seats ?? G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
     this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
     this.exploring = this.settings.mode === G.EXPLORE;
     this.teams = G.isTeams(this.settings.mode);
@@ -154,7 +154,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.onHill = G.isHill(this.settings.mode) || !!this.round;
     this.night = G.isNight(this.settings);
     this.flags = G.isFlag(this.settings.mode) ? new Flags(this.world, h => this.say({ e: 'flag', ...h })) : null;
-    this.seats = new Seats(ctx, make);
+    this.seats = new Seats(ctx, make, [], this.teams ? undefined : this.most);
     this.seats.addPeople();
     const who = this.seats.people, order = shuffle([...who.keys()], rnd);
     const first = rnd() < 0.5 ? 0 : 1;
@@ -213,7 +213,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
    * With people together on side `ours`, one of ours if there is one, so the robots' side stays as it is.
    */
   private seat(ours?: number): Player | undefined {
-    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, room = this.players.length < G.mostFor(this.most, this.settings.mode);
+    const n = (t: number, of = this.players) => of.filter(p => p.team === t).length, room = this.players.length < this.most;
     const { people, robots } = this.seats;
     if (ours !== undefined) {
       const mine = robots.filter(p => p.team === ours);

@@ -9,8 +9,9 @@ import { Sketch } from '../../kit/three/sketch.ts';
 import { mmss } from '../../kit/format.ts';
 import { placeOf, ranked } from '../../kit/match/standings.ts';
 import { el, replay, show, text } from '../../kit/ui/dom.ts';
+import { device, forDevice } from '../../kit/input/device.ts';
 import { mount } from '../../kit/ui/mount.ts';
-import { h, type ComponentChild } from '../../kit/ui/parts.ts';
+import { Button, h, type ComponentChild } from '../../kit/ui/parts.ts';
 import type { Person } from '../../shared/protocol.ts';
 
 const css = (e: HTMLElement, k: string, v: string) => { if (e.style.getPropertyValue(k) !== v) e.style.setProperty(k, v); };
@@ -73,6 +74,8 @@ export type State = {
   coaster: string | null;
   /** Out, and watching whoever did it. */
   cam: boolean;
+  /** Out for good: who they watch, or 0 for where they fell themselves, and whether there is anyone else to change to. */
+  watch: { id: number; more: boolean } | null;
   /** How to change guns, while there is a choice and the cards aren't up. */
   change: string | null;
   /** Their gun lies where they put it down, and what to tell them about getting it back. */
@@ -184,9 +187,9 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private end;
-  /** `use` is told which item, or the light, was tapped in the bar. */
-  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void) {
+  private picks; private top; private status; private feed; private bar; private big; private sub; private note; private board; private ask; private watch; private end;
+  /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
+  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
@@ -209,6 +212,11 @@ export class Hud {
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));
+    this.watch = this.part<{ who: Who | null; more: boolean; how: string }>('pb-watch', ({ who, more, how }) => [
+      more && h(Button, { key: 'l', label: 'Watch the one before', act: () => turn(-1), children: '‹' }),
+      h('p', { key: 'who' }, who ? ['Watching ', h(Who, who)] : 'You’re out', more && h('small', null, how)),
+      more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
+    ]);
     this.end = this.part<End>('pb-end', m => h(End, m));
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
@@ -300,7 +308,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -337,6 +345,7 @@ export class Hud {
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
+    this.watch.show(s.watch ? { who: s.watch.id ? this.who(v, s.watch.id) : null, more: s.watch.more, how: forDevice({ keys: 'A and D, or click, to change', pad: 'Left and right to change', touch: 'Tap the arrows to change' }) } : null);
     this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
     this.end.show(!explore && v.phase === 'over' ? this.ending(s, me) : null);
   }

@@ -138,7 +138,7 @@ export function tutorial(s: Settings): Tutorial {
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
         ['Throw a grenade', by('[2], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Look down to drop fast, or ahead to glide far.', 'Each kind of find has its own colour, so you can tell them apart from afar.', 'Whoever goes out leaves what they had where they fell.'],
+      tips: ['Look down to drop fast, or ahead to glide far.', 'Each kind of find has its own colour, so you can tell them apart from afar.', 'Whoever goes out leaves what they had where they fell.', `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

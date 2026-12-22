@@ -62,10 +62,10 @@ export const FILLS = ['few', 'normal', 'lots'] as const;
 export type Crowds = Record<(typeof FILLS)[number], number>;
 /** For a level that doesn't say. */
 export const CROWDS: Crowds = { few: 2, normal: 6, lots: MOST };
-/** How many robots play when a match starts with this many people, on a map that wants these crowds. */
-export const robotsFor = (s: Settings, people: number, crowds: Crowds, seats: number) => {
+/** How many robots play when a match starts with this many people, on a map that wants these crowds, where `most` may play in all. */
+export const robotsFor = (s: Settings, people: number, crowds: Crowds, most: number) => {
   if (!s.fill) return 0;
-  const most = mostFor(seats, s.mode), want = Math.max(0, Math.min(most, crowds[FILLS[s.fill - 1]]) - people);
+  const want = Math.max(0, Math.min(most, crowds[FILLS[s.fill - 1]]) - people);
   // People all on one side want as many robots on the other, as far as there is room.
   return together(s) ? Math.max(want, Math.min(people, most - people)) : want;
 };

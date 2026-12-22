@@ -48,6 +48,7 @@ import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 import { forage } from './forage/server.ts';
+import { pals } from './pals/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
 import { gulls } from './gull/server.ts';
@@ -134,6 +135,8 @@ export class Splashdown extends PaintballMatch {
     const parts = [locals, herd = steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), plants = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), ...tempest(host, sky), this.soak = soaking(host, this.smocks)];
     // The balloons keep clear of all that, and whoever is in one gets out before anything else is asked.
     this.parts = [balloons(host, sky.view().sky!, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 1.5 }))], wild.legend, parties(town).find(p => p.visitor.id === 'balloons')?.ground), ...parts];
+    // The small animals that take to people find room among everything else, and are the last that G is for.
+    this.parts = [...this.parts, pals(host, [...about, ...herd.all.map(({ at: { x, z } }) => ({ x, z, room: 2.5 })), ...plants.plants.map(({ x, z }) => ({ x, z, room: 0.6 }))], wild.herds)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

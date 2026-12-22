@@ -15,11 +15,16 @@ export type Told = { pals?: {
   /** These never change. */ who: number[];
   /** Whom each is with, by id, or 0. */ with: number[];
   acts: Act[];
-  /** Two numbers each: something it shows, by kind, and the tick it began to. What a parrot says (heard.ts), one more than the way a fox's ears are turned in sixteenths, and one more than what a raccoon carries by its place in KINDS. */ signs: number[];
-  /** The paint on each: its colour, and where it landed (wildlife/bones.ts coat). */ coats: (readonly number[])[];
+  /** Two numbers each: something it shows, by kind, and the tick it began to. What a parrot says, below, which way a fox's ears are turned, in sixteenths from 1, which of its things a raccoon carries, from 1, or 1 for a goat that has just sent somebody flying. */ signs: number[];
+  /** The tick each was last soaked at, or 0. */ wets: number[];
+  /** 1 for each that somebody has been kind to this match, whose scene shows it. */ met: number[];
 } };
 /** What G would do about one of them now: one more than which would like it, or below 0 for your own, to be patted. Left out when there is nothing. */
 export type ToldOne = { pal?: number };
 export const tenth = (n: number) => Math.round(n * 10);
 /** How near G reaches one that is waiting, and your own, in metres. */
 export const REACH = 2.3, PATS = 1.9;
+/** What a parrot can say: three things of its own from 1, what an animal said (VOICES), a grenade, the lid of a chest, or a shot of any gun, by its number. */
+export const VOICES = ['bison', 'moose', 'elk', 'cow', 'hen', 'duck', 'goose', 'crow', 'seal', 'goat', 'raccoon', 'fox', 'roadrunner', 'pelican', 'macaw', 'eagle'] as const;
+export const VOICE = 4, BOOM = 30, CREAK = 31, SHOT = 40;
+export const voiceOf = (name: string) => { const i = (VOICES as readonly string[]).indexOf(name); return i < 0 ? 0 : VOICE + i; };

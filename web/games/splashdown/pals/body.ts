@@ -1,6 +1,6 @@
 // Draws a small animal on four legs from how it holds itself (moves.ts): a chest and a rump that turn one after the other with a belly between, legs that end where its feet are, a neck, a head that looks at things and a tail. What each kind and coat is made of is in coats.ts.
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GLINT, INK, SIDES, blocks, clamp01, coat, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
 import type { Pal } from './go.ts';
 import { ABOARD } from './go.ts';
 import { frame, framed, type Moves } from './moves.ts';
@@ -9,19 +9,20 @@ import { frame, framed, type Moves } from './moves.ts';
 export type Look = {
   /** Its number, and seconds, for whatever only has to go on moving. */ n: number; t: number;
   /** 0 near by, 1 a way off, 2 far away. */ far: number;
-  /** The paint on it, ahead of its middle and behind that (wildlife/bones.ts coat), and the colour of each number. */ front: readonly number[]; back: readonly number[]; paint(c: number): string;
+  /** How wet it is, 0 to 1: its coat goes flat. */ damp: number;
   /** The colour of what it wears, and what it has in its mouth. */ trim: string; brings?(r: Rig): void;
-  /** One of its ears is turned that way, in radians from ahead. */ hark: number | null;
+  /** Its ears are turned that way, in radians from ahead. */ hark: number | null;
+  /** Nobody has given it anything to wear yet. */ bare?: boolean;
 };
 export type Build = {
   /** How long its legs are, how far out they stand, how thick they are above and below, and its paws: high and long. */ hip: number; out: number; thick: number; thin: number; paw: readonly [h: number, d: number];
   /** The colours of its front legs above and below, and of its paws, and the same behind. */ fore: readonly [string, string, string]; hind: readonly [string, string, string];
-  /** What a ball meets: blocks about its shoulders, and about its hips. */ chest: readonly Block[]; rump: readonly Block[]; /** Between those two: wide and high, how far up from its hips, and its colour, above and below. */ belly: readonly [w: number, h: number, y: number, c: string, under: string];
+  /** Blocks about its shoulders, and about its hips. */ chest: readonly Block[]; rump: readonly Block[]; /** Between those two: wide and high, how far up from its hips, and its colour, above and below. */ belly: readonly [w: number, h: number, y: number, c: string, under: string];
   /** Where its neck leaves its shoulders, how long it is and how steeply it holds it, and how thick and what colour it is. */ neck: { y: number; z: number; long: number; up: number; w: number; h: number; c: string };
   head(r: Rig, m: Moves, q: Look): void;
   /** From where it joins on, at the back of its rump. */ tail(r: Rig, m: Moves, q: Look): void; tailAt: readonly [y: number, z: number];
   /** What it wears about its neck, `long` ahead of the rig, on its back between its hips, and on each foot. */ collar?(r: Rig, long: number, m: Moves, q: Look): void; tack?(r: Rig, m: Moves, q: Look): void; boot?(r: Rig, q: Look): void;
-  /** How big a splat of paint is on it. */ blob: number; /** What is on its skin besides, only seen from near. */ marks?: { chest?: readonly Block[]; rump?: readonly Block[] };
+  /** What is on its skin besides, only seen from near. */ marks?: { chest?: readonly Block[]; rump?: readonly Block[] };
 };
 /** A stick from one point to another, square on to whatever it is on whichever way it leans. */
 export function bar(r: Rig, ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, d: number, c: string) {
@@ -43,8 +44,6 @@ function leg(r: Rig, ax: number, ay: number, az: number, fx: number, fy: number,
   bar(r, ax, ay, az, jx, jy, jz, b.thick, b.thick, c[0]); bar(r, jx, jy, jz, end.x, end.y, end.z, b.thin, b.thin, c[1]);
   if (thigh) bar(r, ax, ay + long * 0.1, az - long * 0.03, mix(ax, jx, 0.6), mix(ay, jy, 0.6), mix(az, jz, 0.35), b.thick * 1.25, b.thick * 2, c[0]);
 }
-const POSE = { n: 0, far: 0, coat: [] as readonly number[], paint: (_: number) => '#fff' } as unknown as Pose;
-const painted = (r: Rig, q: Look, l: readonly number[], skin: readonly Block[], b: Build, base: number) => { if (!l.length) return; POSE.far = q.far; POSE.coat = l; POSE.paint = q.paint; coat(r, POSE, skin, base, [0.42, skin[0][0], skin[0][1] + skin[0][5] + base], b.blob); };
 /** Shaking itself dry, as it goes from its nose to its tail. */
 const twist = (m: Moves, q: Look, along: number) => m.shake > 0.02 ? Math.sin(q.t * 36 - along * 2.4) * 0.42 * m.shake : 0;
 
@@ -84,20 +83,20 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
     // A foot that is up hangs from its ankle.
     const lifted = Math.max(foot.up / (hip * 0.3), m.air, m.swim, m.beg * (hind ? 0 : 1), m.roll, m.point * (i === (q.n & 1) ? 1 : 0));
     r.push().move(end.x, end.y - b.paw[0] * 0.5, end.z).ry(hind ? 0 : off * 0.55).rx(-0.75 * Math.min(1, lifted) * (1 - m.beg * 0.4)).up(b.thin * 1.36, b.paw[0], b.paw[1], c[2], 0, 0, -b.paw[1] * 0.16);
-    if (b.boot) b.boot(r, q);
+    if (b.boot && !q.bare) b.boot(r, q);
     r.pop();
   }
   // ---- The rest of it, back to front
-  const swell = 1 + breath / hip * 1.4;
+  const swell = 1 + breath / hip * 1.4 - 0.16 * q.damp;
   r.push().move(0, (cy + ry) / 2 + b.belly[2], (cz + rz) / 2).rx(pitch).rz((twist(m, q, 0) + twist(m, q, 1)) / 2);
   r.box(b.belly[0] * swell, b.belly[1], flat / Math.max(0.3, Math.cos(pitch)) * 0.86, b.belly[3]); if (q.far < 2) r.box(b.belly[0] * 0.86 * swell, 0.05, long * 0.84, b.belly[4], 0, -b.belly[1] / 2, 0);
   if (b.tack) b.tack(r, m, q);
   r.pop();
   r.push().move(0, ry, rz).ry(-off * 0.16).rx(pitch * (1 - 0.35 * m.sit) - m.bow * 0.1).rz(twist(m, q, 1) + (m.gait < 2 ? Math.sin(turns) * 0.045 * m.go : 0) + m.curl * 0.2 * (q.n & 1 ? 1 : -1));
-  blocks(r, b.rump, q.far); if (b.marks?.rump && q.far < 2) blocks(r, b.marks.rump, q.far); painted(r, q, q.back, b.rump, b, hip * 0.55);
+  blocks(r, b.rump, q.far); if (b.marks?.rump && q.far < 2) blocks(r, b.marks.rump, q.far);
   r.push().move(0, b.tailAt[0], b.tailAt[1]).ry(m.drag); b.tail(r, m, q); r.pop().pop();
   r.push().move(0, cy, cz).ry(off * 0.55).rx(pitch * (1 - 0.3 * m.beg) + m.bow * 0.12).rz(twist(m, q, 0) - (m.gait < 2 ? Math.sin(turns) * 0.03 * m.go : 0));
-  blocks(r, b.chest, q.far); if (b.marks?.chest && q.far < 2) blocks(r, b.marks.chest, q.far); painted(r, q, q.front, b.chest, b, hip * 0.55);
+  blocks(r, b.chest, q.far); if (b.marks?.chest && q.far < 2) blocks(r, b.marks.chest, q.far);
   // ---- Its neck, up or along, or down until its nose is on the ground.
   const n = b.neck, side = q.n & 1 ? 1 : -1, rests = Math.max(m.down, m.sad * m.lie, m.curl), high = cy - f + n.y * Math.cos(pitch) + n.z * -Math.sin(pitch), floor = -Math.asin(Math.max(-0.3, Math.min(0.96, (high - n.h * (0.55 + 0.35 * m.curl)) / (n.long + n.h * 0.9))));
   const nod = Math.sin(turns * (m.gait > 1 ? 1 : 2) + 1) * 0.06 * m.go, sniffs = m.down > 0.6 && m.go < 0.3 ? Math.sin(t * 8) * 0.05 : 0;
@@ -105,7 +104,7 @@ export function body(r: Rig, m: Moves, p: Pal, q: Look, b: Build) {
   const turn = Math.max(-1.7, Math.min(1.7, (m.turn + off * 0.45) * (1 - m.curl) + m.curl * side * 2 + m.scratch * side * 0.5));
   r.push().move(0, n.y, n.z).ry(turn * 0.5).rx(held - pitch * (1 - 0.3 * m.beg));
   r.box(n.w, n.h, n.long + n.h * 0.5, n.c, 0, 0, -n.long / 2 + n.h * 0.12);
-  if (b.collar) b.collar(r, n.long, m, q);
+  if (b.collar && !q.bare) b.collar(r, n.long, m, q);
   r.move(0, 0, -n.long).rx(-held + mix(m.tilt * 0.75, m.curl > m.down ? -0.1 : -0.85, Math.max(m.down, m.curl)) - m.butt * 0.9 + m.scratch * 0.2).ry(turn * 0.5).rz(m.cock + m.scratch * side * 0.5 + twist(m, q, -1) * 1.2 + (m.curl > 0.5 ? side * 0.25 : 0));
   b.head(r, m, q);
   if (q.brings) q.brings(r);

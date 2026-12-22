@@ -4,7 +4,7 @@ import { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../../paintball/models.ts';
 import { BEG, DIG, GREET, KINDS, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH, lookOf } from './kinds.ts';
-import { GLADLY, GOING, MOPES, POINTS, newPal, put, type Pal } from './go.ts';
+import { GLADLY, GOING, MOPES, POINTS, SHAKES, newPal, put, type Pal } from './go.ts';
 import { drawPal, newDrawn, settlePal, type Drawn } from './drawn.ts';
 import type { About } from './moves.ts';
 import { scene as set } from './scenes.ts';
@@ -20,19 +20,17 @@ stage.add(boxes.mesh, land, sun, sun.target, new HemisphereLight('#cfeaff', '#8f
 let stairs = 0;
 const floor = (_: number, z: number) => stairs ? Math.max(0, Math.ceil(-z / 0.32) * stairs) : 0;
 const about: About = { t: 0, look: null, joy: 1, floor, far: false };
-type Do = { d: number; at: number; v?: number; turns?: number; look?: { x: number; y: number; z: number }; paint?: number; wet?: true; leap?: number };
-const paint = (c: number) => COLORS[c % COLORS.length];
+type Do = { d: number; at: number; v?: number; turns?: number; look?: { x: number; y: number; z: number }; damp?: number; leap?: number };
 /** Plays one through whatever that is, up to `at` seconds, and leaves it as it is then. */
 function play(kind: number, coat: number, q: Do, n: number): [Pal, Drawn] {
   const p = newPal(KINDS[kind], n), d = newDrawn(), { long } = p.kind;
-  put(p, 0, 0, 0, 0); p.act = [2, 0]; p.doing = q.d;
+  put(p, 0, 0, 0, 0); p.act = [2, 0]; p.doing = q.d; p.damp = q.damp ?? 0;
   for (let s = 0; s < q.at; s += 1 / 60) {
     p.since = q.v ? 0 : s; p.v = q.v ?? 0; p.still = q.v ? 0 : s; about.t = 20 + n * 3.1 + s; about.look = q.look ?? null;
     if (q.v) { p.yaw += (q.turns ?? 0) / 60; p.x -= Math.sin(p.yaw) * p.v / 60; p.z -= Math.cos(p.yaw) * p.v / 60; const dx = p.hx - p.x, dz = p.hz - p.z, l = Math.hypot(dx, dz); p.hx = p.x + dx / l * long; p.hz = p.z + dz / l * long; p.y = floor(p.x, p.z); p.hy = floor(p.hx, p.hz); }
     if (q.leap !== undefined) { p.leap = { t: 0.5 * q.leap, long: 0.5, up: 0.3, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: -2, to: 0 }; p.y = p.hy = 4 * 0.4 * q.leap * (1 - q.leap); p.v = 4; }
     settlePal(d, p, about, 1 / 60, lookOf(kind, coat, n % 6, 0));
   }
-  if (q.paint) d.coat = Array.from({ length: q.paint }, (_, j) => (j < q.paint! * 0.6 ? 0 : 5) + 32 * ([1, 1, 0, 2, 1, 3, 1][j % 7] + 8 * ((j * 5 + 2) % 16 + 16 * (4 + j * 7 % 11))));
   return [p, d];
 }
 function one(kind: number, coat: number, q: Do, n: number, x: number, z: number, yaw: number, detail = 0) {
@@ -40,7 +38,7 @@ function one(kind: number, coat: number, q: Do, n: number, x: number, z: number,
   boxes.rig.reset().move(x, 0, z).ry(yaw - (q.v ? p.yaw : 0));
   if (stairs) { boxes.rig.move(0, 0, 0); for (let i = Math.floor(-p.z / 0.32) - 4; i < Math.floor(-p.z / 0.32) + 5; i++) if (i > 0) boxes.rig.up(0.7, i * stairs, 0.32, i & 1 ? '#c9b392' : '#d8c4a2', 0, 0, -i * 0.32 + 0.16 - p.z); }
   boxes.rig.move(0, p.y, 0);
-  drawPal(boxes.rig, d, p, about, lookOf(kind, coat, n % 6, 0), detail, about.t, paint, null, null);
+  drawPal(boxes.rig, d, p, about, lookOf(kind, coat, n % 6, 0), detail, about.t, null, null);
   return boxes.count - from;
 }
 function look(eye: readonly number[], to: readonly number[], fov: number, size: number) {
@@ -61,11 +59,11 @@ function coats(kind: number) {
 /** Everything it does, in two rows. */
 const DOES: Do[] = [
   { d: GOING, at: 1.6, v: 1.4 }, { d: GOING, at: 1.63, v: 3.4 }, { d: GOING, at: 1.5, v: 8 }, { d: GOING, at: 1.57, v: 8 }, { d: GOING, at: 1.6, v: 2, turns: 3.4 }, { d: LOOK, at: 1.4, look: { x: 2, y: 1.6, z: 1.2 } }, { d: SIT, at: 1.6, look: AT_YOU }, { d: LIE, at: 2, look: AT_YOU }, { d: SLEEP, at: 4 }, { d: GOING, at: 0.5, leap: 0.3 },
-  { d: SCRATCH, at: 1.9 }, { d: ROLL, at: 2.6 }, { d: STRETCH, at: 1.7 }, { d: BEG, at: 1.8, look: AT_YOU }, { d: SNIFF, at: 0.9 }, { d: DIG, at: 1.7 }, { d: POINTS, at: 1.5, look: { x: 0, y: 0.4, z: -4 } }, { d: MOPES, at: 6 }, { d: GLADLY, at: 0.8, look: AT_YOU }, { d: GREET, at: 2.6, look: { x: 0, y: 0.4, z: -0.8 } }, { d: GOING, at: 0.5, leap: 0.8 },
+  { d: SCRATCH, at: 1.9 }, { d: ROLL, at: 2.6 }, { d: STRETCH, at: 1.7 }, { d: BEG, at: 1.8, look: AT_YOU }, { d: SNIFF, at: 0.9 }, { d: DIG, at: 1.7 }, { d: POINTS, at: 1.5, look: { x: 0, y: 0.4, z: -4 } }, { d: MOPES, at: 6 }, { d: GLADLY, at: 0.8, look: AT_YOU }, { d: GREET, at: 2.6, look: { x: 0, y: 0.4, z: -0.8 } }, { d: SHAKES, at: 0.62, damp: 1 }, { d: GOING, at: 0.5, leap: 0.8 },
 ];
-function acts(kind: number, coat = 0, detail = 0, paints = 0) {
+function acts(kind: number, coat = 0, detail = 0) {
   boxes.begin(); stairs = 0; const half = Math.ceil(DOES.length / 2);
-  DOES.forEach((q, i) => { const row = i < half ? 0 : 1; one(kind, coat, { ...q, paint: paints }, i, ((half - 1) / 2 - (row ? i - half : i)) * 1.3, row ? -1.7 : 0, 1.05, detail); });
+  DOES.forEach((q, i) => { const row = i < half ? 0 : 1; one(kind, coat, q, i, ((half - 1) / 2 - (row ? i - half : i)) * 1.3, row ? -1.7 : 0, 1.05, detail); });
   look([0, 3, -8.4], [0, 0.25, -0.8], 42, 8);
 }
 /** One stride at each pace, from left to right, seen from the side, and then up a flight of steps. */

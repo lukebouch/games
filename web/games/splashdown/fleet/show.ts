@@ -41,10 +41,14 @@ type Ship = Pose & Look & {
   at: Spot[]; hang: Hang & { yaw: number };
 };
 
+/** Every one of them as it was last drawn, for whatever else is in one. */
+export const drawnFleet: { all: readonly (Pose & { kind: Craft })[] } = { all: [] };
+
 export const showFleet: Show = stage => {
   const { field, me, myId, world, tell, sound } = stage, ships: Ship[] = [], hist: { tick: number; f: number[] }[] = [], poses: [Pose, Craft][] = [];
   const solid = new Boxes(4200, lit(new MeshLambertMaterial())), foam = new Boxes(900, lit(new MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false })));
   solid.mesh.receiveShadow = true; foam.mesh.renderOrder = 1;
+  drawnFleet.all = ships;
   let v: View | null = null, time = 0, added = false;
   /** Where the camera has turned to with what they drive, which way they looked, how much of that was our doing, and when they last looked round for themselves. */
   let round = 0, looked = 0, ours = 0, free = -9, since = -9, was = '', high = 0, step = 0;

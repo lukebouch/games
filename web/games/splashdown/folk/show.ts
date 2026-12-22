@@ -18,7 +18,7 @@ import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { today } from '../skies/today.ts';
 import { creak } from '../toys/sounds.ts';
-import { fieldOf, strew, strewn } from '../toys/toy.ts';
+import { fieldOf, strew } from '../toys/toy.ts';
 import { cluck } from '../wildlife/sounds.ts';
 import { BOARDS, CROSS, DANCE, DOWN, DUCK, FILLS, GONE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, OPENS, PACK, RISE, SAIL, SULK, Trail, UNDER, WORK, crew, newAt, where, type Act, type At } from './act.ts';
 import { ACROSS, Canvas, DOWN as LONG, type Sitter } from './canvas.ts';
@@ -379,7 +379,7 @@ export const showFolk: Show = s => {
       time += dt; since += dt; tick += dt / TICK; turn++;
       const away = all.reduce((a, o) => a + +flown(o), 0);
       if (strewnFor !== who || left !== away) { strewnFor = who; left = away; litter = lumpsOf(who!, hour === 'night', i => flown(all[i])); }
-      if (strewn(w) !== litter) strew(w, litter);
+      strew(w, litter);
       for (const o of all) step(o, dt, w);
       const b = Math.floor(time / S.BAR);
       if (b !== bar) { bar = b; const o = all.find(o => o.p === OOMPAH); if (o && offTo(o.at) < 46 && (o.set.busy || o.act[0] === HABIT && o.at.rest >= 0) && !dozing(o)) play(o, S.oompah(b, o.ware.f >= 0 && FAVOURS[o.ware.f].thing === 'drumstick'), 0.5); }

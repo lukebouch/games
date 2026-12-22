@@ -23,7 +23,7 @@ export function seatIn(kind: number, x: number, y: number, z: number, yaw: numbe
 const WOOD = '#a9764a', PALE = '#c9955f', DARK = '#6f4c33', WHITE = '#fbfaf6', IRON = '#8b94a5', SHADE = '#6b7484', RED = '#e2473f';
 /** A few things strewn about, the same each time. */
 const some = (n: number, i: number) => ((Math.sin(n * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1;
-const SCENES: readonly ((r: Rig, n: number, done: number, far: number, t: number) => void)[] = [];
+const SCENES: ((r: Rig, n: number, done: number, far: number, t: number) => void)[] = [];
 
 /** Drawn up on the sand, and nobody in it. */
 SCENES[DOG] = (r, n, _, far) => {

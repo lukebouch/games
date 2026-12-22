@@ -1,5 +1,5 @@
 // How a small animal gets about: led by its chest, its hips coming after as a trailer does, so that it turns as an animal turns. And how one goes along with somebody: beside them where there is room, along their own tracks where there isn't, a jump up or down where they made one, and about its own affairs while they stand still.
-// The server and every browser run this for themselves from where its person is, and never tell each other how it came out. None of it matters to the inch: nothing collides with one, and paint goes through it.
+// The server and every browser run this for themselves from where its person is, and never tell each other how it came out. None of it matters to the inch: nothing collides with one, and water goes through it, though not without wetting it.
 import { TICK } from '../../../shared/protocol.ts';
 import { cast, type World } from '../../paintball/world.ts';
 import { hash } from '../../paintball/kit.ts';
@@ -13,8 +13,10 @@ export type Lead = { x: number; y: number; z: number; vx: number; vz: number; v:
 export type Spot = { x: number; y: number; z: number };
 /** Where it is: on its own feet, on a shoulder, or in something of the fleet's. */
 export const GROUND = 0, SHOULDER = 1, ABOARD = 2;
-/** What it is at besides what kinds.ts says: going somewhere, holding still at something it has noticed, being glad, and missing somebody. */
-export const GOING = -1, POINTS = -2, GLADLY = -3, MOPES = -4, ROOTS = -5;
+/** What it is at besides what kinds.ts says: going somewhere, holding still at something it has noticed, being glad, missing somebody, rooting for something, and shaking itself. */
+export const GOING = -1, POINTS = -2, GLADLY = -3, MOPES = -4, ROOTS = -5, SHAKES = -6;
+/** Seconds from getting out of the water, or being soaked, until it shakes itself, how long that takes, and how long it is damp after. */
+const DRIPS = 1.1, SHAKING = 1.15, DAMP = 16;
 type Leap = Spot & { t: number; long: number; up: number; tx: number; ty: number; tz: number; to: number };
 /** Tracks that are kept, and metres between two of them. */
 const TRACKS = 128, APART = 0.55;
@@ -28,12 +30,25 @@ export type Pal = {
   /** Where it is off to, whether it has that in sight, whom it turns to face there, and until when it leaves off thinking of it again. */ gx: number; gz: number; direct: boolean; fx: number; fz: number; faces: boolean; turning: boolean; think: number;
   /** Its person's tracks, round and round, how many there have been, and which it is at. */ track: Float32Array; made: number; at: number;
   stuck: number; /** It has lost them. */ lost: boolean;
+  /** How wet it is, 0 to 1, how long until it is done shaking, or 0, and when it was last soaked. */ damp: number; due: number; soaked: number;
   act: Act; leg: number; /** It is somewhere, rather than nowhere at all. */ here: boolean; /** Seconds it has gone about. */ t: number;
 };
 export const newPal = (kind: Kind, n: number): Pal => ({
   kind, n, x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, yaw: 0, v: 0, wet: 0, swims: false, place: GROUND, leap: null, doing: SIT, since: 0, still: 0, epoch: -1, mate: -1, gx: 0, gz: 0, direct: true, fx: 0, fz: 0, faces: false, turning: false, think: 0,
-  track: new Float32Array(TRACKS * 3), made: 0, at: 0, stuck: 0, lost: false, act: [AWAY, 0], leg: 0, here: false, t: n * 3.7,
+  track: new Float32Array(TRACKS * 3), made: 0, at: 0, stuck: 0, lost: false, damp: 0, due: 0, soaked: 0, act: [AWAY, 0], leg: 0, here: false, t: n * 3.7,
 });
+
+export const newLead = (): Lead => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, v: 0, head: 0, yaw: 0, on: false, afoot: false, crouch: false });
+/** Keeps up with where they are and how they go, `dt` seconds since the last time. Whether they walk, ride or fly comes of how far off the ground they are, which everybody knows. */
+export function follows(l: Lead, w: World, k: Kind, x: number, y: number, z: number, yaw: number, crouch: boolean, dt: number, tide?: Tide) {
+  const jumped = Math.abs(x - l.x) + Math.abs(z - l.z) > 9, ease = 1 - Math.exp(-dt * 14);
+  if (jumped || dt <= 0) { if (jumped) l.vx = l.vz = 0; } else { l.vx += ((x - l.x) / dt - l.vx) * ease; l.vz += ((z - l.z) / dt - l.vz) * ease; }
+  l.x = x; l.z = z; l.v = Math.sqrt(l.vx * l.vx + l.vz * l.vz); if (l.v > 0.8) l.head = Math.atan2(-l.vx, -l.vz);
+  l.yaw = yaw; l.crouch = crouch;
+  // Swimming, their feet are a good way under the top.
+  const floor = tread(w, k, x, z, y + 0.1, tide), under = y - floor;
+  l.on = under < 0.4 && under > (found.swims ? -2.2 : -0.5); l.afoot = under < 1.7 && under > -2.2; l.y = l.on ? floor : y;
+}
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (n: number, a: number, b: number) => n < a ? a : n > b ? b : n;
 /** The way it lies, from its hips to its chest. */
@@ -249,12 +264,25 @@ function goes(w: World, p: Pal, dt: number, x: number, z: number, near: number, 
   if (p.v < 0.05) p.since += dt;
   return p.v < 0.05;
 }
+/** Wet through, it goes on for a moment, and then it has to stop and shake itself from its nose to its tail, whatever is going on. True while it does. */
+function shakes(w: World, p: Pal, dt: number, tide?: Tide): boolean {
+  if (p.swims) { p.damp = 1; p.due = DRIPS + SHAKING; return false; }
+  if (p.due <= 0 || p.leap || p.place === GROUND && p.wet > p.kind.hip * 0.5) return false;
+  const was = p.due; p.due -= dt;
+  if (p.due > SHAKING) return false;
+  if (was > SHAKING || p.doing !== SHAKES) { p.doing = SHAKES; p.since = 0; p.epoch = -1; }
+  p.since += dt; p.damp = Math.max(0.4, p.damp - dt * 0.55);
+  if (p.place === GROUND) walk(w, p, dt, 0, 0, tide);
+  return p.due > 0;
+}
 /** With its person, wherever they are off to. */
 function heels(w: World, p: Pal, l: Lead, dt: number, tick: number, others: readonly Pal[], fire: Spot | null, tide?: Tide) {
   const k = p.kind, far = Math.hypot(l.x - p.x, l.z - p.z);
   tracks(p, l);
   p.still = l.v > 0.7 || !l.afoot ? 0 : p.still + dt;
-  if (k.shoulder && rides(w, p, l, dt, tick, others, fire, tide)) return;
+  const shaking = shakes(w, p, dt, tide);
+  if (k.shoulder && rides(w, p, l, dt, tick, others, fire, tide)) { if (shaking) p.doing = SHAKES; return; }
+  if (shaking) return;
   if (leaps(w, p, dt, null, l.yaw, tide)) return;
   if ((p.think -= dt) <= 0) { p.think = 0.1; thinks(w, p, l, tick, others, fire, tide); if (p.leap) return; }
   if (far > LOSES || p.stuck > GIVES_UP) p.lost = true; else if (p.direct) p.lost = false;
@@ -290,10 +318,11 @@ function rides(w: World, p: Pal, l: Lead, dt: number, tick: number, others: read
   return false;
 }
 
-/** What it is about this moment, one step of it, `dt` seconds. `seat` is where its place is in whatever of the fleet's it is in, `foe` whoever it has had enough of, and `fire` one that is lit, close by its person. */
-export function go(w: World, p: Pal, act: Act, l: Lead | null, dt: number, tick: number, others: readonly Pal[], seat: (Spot & { yaw: number }) | null, foe: Spot | null, fire: Spot | null, tide?: Tide) {
+/** What it is about this moment, one step of it, `dt` seconds. `wet` is the tick it was last soaked at, `seat` where its place is in whatever of the fleet's it is in, `foe` whoever it has had enough of, and `fire` one that is lit, close by its person. */
+export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: number, tick: number, others: readonly Pal[], seat: (Spot & { yaw: number }) | null, foe: Spot | null, fire: Spot | null, tide?: Tide) {
   const k = p.kind, what = act[0];
-  p.t += dt;
+  p.t += dt; p.damp = Math.max(0, p.damp - dt / DAMP);
+  if (wet !== p.soaked) { p.soaked = wet; if (wet && tick - wet < 240) { p.damp = 1; p.due = DRIPS + SHAKING; } }
   if (act !== p.act) {
     p.act = act; p.leg = 0; p.think = 0;
     if (what === WAY && (!p.here || Math.hypot(p.x - act[2] / 10, p.z - act[3] / 10) > 8)) { const x = act[2] / 10, z = act[3] / 10, l = landOf(w), c = cellAt(l, x, z); put(p, x, c < 0 ? 0 : Math.max(l.y[c], tide ? -99 : l.water[c] - (k.float ?? 0)), z, act.length > 5 ? Math.atan2(act[2] - act[4], act[3] - act[5]) : 0); }

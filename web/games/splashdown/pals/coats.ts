@@ -21,7 +21,7 @@ type Dog = {
 function dogOf(d: Dog): Build {
   const w = d.w ?? 1, hip = d.hip ?? 0.4, over = d.jumper?.[0] ?? d.c, chest: Block[] = [[0.29 * w, 0.32, 0.33, over, 0, 0.05, -0.02]], rump: Block[] = [[0.27 * w, 0.28, 0.3, d.rump ?? d.c, 0, 0.05, 0.02]];
   return {
-    hip, out: 0.1 * w, thick: 0.105, thin: 0.082, paw: [0.055, 0.15], fore: [d.c, d.leg, d.paw], hind: [d.rump ?? d.c, d.hind ?? d.leg, d.paw], blob: 0.17,
+    hip, out: 0.1 * w, thick: 0.105, thin: 0.082, paw: [0.055, 0.15], fore: [d.c, d.leg, d.paw], hind: [d.rump ?? d.c, d.hind ?? d.leg, d.paw],
     chest, rump, belly: [0.25 * w, 0.24, 0.055, d.jumper ? d.jumper[1] : d.saddle ?? d.c, d.under],
     marks: { chest: [[0.21 * w, 0.2, 0.05, d.ruff ?? d.under, 0, 0.02, -0.185], ...(d.ruff ? [[0.33 * w, 0.24, 0.12, d.ruff, 0, 0.09, -0.12] as Block] : []), ...(d.saddle ? [[0.3 * w, 0.12, 0.3, d.saddle, 0, 0.165, 0.02] as Block] : []), ...(d.jumper ? [[0.3 * w, 0.33, 0.06, d.jumper[1], 0, 0.05, 0.02] as Block, [0.3 * w, 0.33, 0.05, d.jumper[1], 0, 0.05, -0.12] as Block] : []), ...(d.marks?.chest ?? [])], rump: [...(d.saddle ? [[0.28 * w, 0.1, 0.24, d.saddle, 0, 0.15, -0.03] as Block] : []), ...(d.marks?.rump ?? [])] },
     neck: { y: 0.16, z: -0.09, long: 0.17, up: 0.95, w: 0.2 * w, h: 0.2, c: d.ruff ?? d.c }, collar: band(0.235 * w, 0.235, 0.42, tag), tailAt: [0.15, 0.15],
@@ -73,7 +73,7 @@ const DOGS = [
 // ---- Foxes
 type Fox = { c: string; under: string; leg: string; ear: string; tip: string; big?: number; inner?: string; tails?: 2; eye?: string; mark?: string; back?: string };
 const foxOf = (f: Fox): Build => ({
-  hip: 0.31, out: 0.08, thick: 0.08, thin: 0.06, paw: [0.045, 0.115], fore: [f.c, f.leg, f.leg], hind: [f.c, f.leg, f.leg], blob: 0.13,
+  hip: 0.31, out: 0.08, thick: 0.08, thin: 0.06, paw: [0.045, 0.115], fore: [f.c, f.leg, f.leg], hind: [f.c, f.leg, f.leg],
   chest: [[0.21, 0.23, 0.27, f.c, 0, 0.035, -0.02]], rump: [[0.21, 0.21, 0.25, f.c, 0, 0.03, 0.02]], belly: [0.185, 0.18, 0.04, f.c, f.under],
   marks: { chest: [[0.16, 0.17, 0.05, f.under, 0, -0.005, -0.15], ...(f.back ? [[0.215, 0.05, 0.27, f.back, 0, 0.13, 0.01] as Block] : [])], rump: f.back ? [[0.215, 0.05, 0.24, f.back, 0, 0.115, 0]] : [] },
   neck: { y: 0.11, z: -0.08, long: 0.14, up: 0.85, w: 0.155, h: 0.155, c: f.c },
@@ -96,13 +96,13 @@ const foxOf = (f: Fox): Build => ({
     const k = f.big ?? 1; for (const s of SIDES) pricked(r, m, q, s, 0.078 + (k - 1) * 0.02, 0.12, -0.01, 0.1 * k, 0.17 * k, 0.045, f.c, f.inner ?? CREAM, f.ear, 0.14 + (k - 1) * 0.35);
   },
   tail(r, m, q) {
-    // Nearly as long as the rest of it, and it goes to sleep under that.
-    const side = q.n & 1 ? 1 : -1, few = q.far > 1;
+    // Nearly as long as the rest of it, and it goes to sleep under that. Wet, there is hardly anything to it.
+    const side = q.n & 1 ? 1 : -1, few = q.far > 1, w = 1 - 0.5 * q.damp;
     for (let i = 0; i < (f.tails ?? 1); i++) {
       const lean = f.tails ? (i ? 0.42 : -0.42) : 0;
-      r.push().rx(-0.55 + 0.75 * m.tail + 0.25 * m.go - 0.2 * m.lie).ry(wags(m, 0) * 0.6 + lean + side * m.curl * 0.9 + 0.12 * Math.sin(q.t * 1.7 + q.n + i)).box(0.09, 0.09, 0.14, f.c, 0, 0, 0.05).move(0, 0, 0.11).ry(wags(m, 0.4) * 0.5 + lean * 0.3 + side * m.curl * 0.8).rx(0.05 + 0.12 * Math.sin(q.t * 2.1 + i)).box(0.15, 0.15, 0.18, f.c, 0, 0, 0.07);
+      r.push().rx(-0.55 + 0.75 * m.tail + 0.25 * m.go - 0.2 * m.lie).ry(wags(m, 0) * 0.6 + lean + side * m.curl * 0.9 + 0.12 * Math.sin(q.t * 1.7 + q.n + i)).box(0.09, 0.09, 0.14, f.c, 0, 0, 0.05).move(0, 0, 0.11).ry(wags(m, 0.4) * 0.5 + lean * 0.3 + side * m.curl * 0.8).rx(0.05 + 0.12 * Math.sin(q.t * 2.1 + i)).box(0.15 * w, 0.15 * w, 0.18, f.c, 0, 0, 0.07);
       if (few) { r.box(0.14, 0.14, 0.24, f.c, 0, 0, 0.24).pop(); continue; }
-      r.move(0, 0, 0.15).ry(wags(m, 0.8) * 0.5 + side * m.curl * 0.8).rx(0.1).box(0.18, 0.18, 0.2, f.c, 0, 0, 0.07).move(0, 0, 0.16).ry(side * m.curl * 0.7).rx(0.12).box(0.15, 0.15, 0.14, f.tip, 0, 0, 0.05).box(0.09, 0.09, 0.08, f.tip, 0, 0, 0.14).pop();
+      r.move(0, 0, 0.15).ry(wags(m, 0.8) * 0.5 + side * m.curl * 0.8).rx(0.1).box(0.18 * w, 0.18 * w, 0.2, f.c, 0, 0, 0.07).move(0, 0, 0.16).ry(side * m.curl * 0.7).rx(0.12).box(0.15 * w, 0.15 * w, 0.14, f.tip, 0, 0, 0.05).box(0.09, 0.09, 0.08, f.tip, 0, 0, 0.14).pop();
     }
   },
 });
@@ -115,7 +115,7 @@ const FOXES = [
 // ---- Raccoons
 type Coon = { c: string; dark: string; pale: string; belly: string; ring: string; legs?: string; panda?: true };
 const coonOf = (k: Coon): Build => ({
-  hip: 0.25, out: 0.105, thick: 0.1, thin: 0.075, paw: [0.045, 0.13], fore: [k.legs ?? k.c, k.dark, k.dark], hind: [k.legs ?? k.c, k.dark, k.dark], blob: 0.14,
+  hip: 0.25, out: 0.105, thick: 0.1, thin: 0.075, paw: [0.045, 0.13], fore: [k.legs ?? k.c, k.dark, k.dark], hind: [k.legs ?? k.c, k.dark, k.dark],
   chest: [[0.27, 0.25, 0.28, k.c, 0, 0.055, -0.01]], rump: [[0.32, 0.31, 0.32, k.c, 0, 0.08, 0.03]], belly: [0.29, 0.26, 0.07, k.c, k.belly], marks: { rump: [[0.2, 0.04, 0.3, k.panda ? k.c : k.belly, 0, 0.235, 0]] },
   neck: { y: 0.12, z: -0.1, long: 0.09, up: 0.6, w: 0.19, h: 0.19, c: k.c }, collar: kerchief(0.225, 0.225), tailAt: [0.1, 0.16],
   head(r, m, q) {
@@ -141,7 +141,7 @@ const COONS = [
 // ---- Piglets
 type Pig = { c: string; pink: string; snout: string; rump?: string; belly?: string; ear?: string; marks?: Build['marks']; stripes?: string; wings?: true; leg?: string };
 const pigOf = (k: Pig): Build => ({
-  hip: 0.2, out: 0.1, thick: 0.095, thin: 0.082, paw: [0.05, 0.105], fore: [k.c, k.leg ?? k.pink, '#7a5a58'], hind: [k.rump ?? k.c, k.leg ?? k.rump ?? k.c, '#7a5a58'], blob: 0.14,
+  hip: 0.2, out: 0.1, thick: 0.095, thin: 0.082, paw: [0.05, 0.105], fore: [k.c, k.leg ?? k.pink, '#7a5a58'], hind: [k.rump ?? k.c, k.leg ?? k.rump ?? k.c, '#7a5a58'],
   chest: [[0.31, 0.29, 0.3, k.c, 0, 0.065, -0.01]], rump: [[0.33, 0.31, 0.3, k.rump ?? k.c, 0, 0.07, 0.02]], belly: [0.325, 0.3, 0.065, k.belly ?? k.c, k.pink],
   marks: { chest: k.marks?.chest, rump: k.marks?.rump }, neck: { y: 0.1, z: -0.13, long: 0.05, up: 0.35, w: 0.24, h: 0.23, c: k.c }, tailAt: [0.13, 0.17],
   // Four little rubber boots, for the mud.
@@ -174,7 +174,7 @@ const PINK = '#f7b3b0', PIGS = [
 // ---- Little goats
 type Kid = { c: string; under: string; leg: string; hoof: string; head: string; ear: string; blaze?: string; horn?: string; rump?: string; back?: string; marks?: Build['marks']; daisies?: true };
 const kidOf = (k: Kid): Build => ({
-  hip: 0.36, out: 0.08, thick: 0.08, thin: 0.058, paw: [0.05, 0.075], fore: [k.c, k.leg, k.hoof], hind: [k.rump ?? k.c, k.leg, k.hoof], blob: 0.13,
+  hip: 0.36, out: 0.08, thick: 0.08, thin: 0.058, paw: [0.05, 0.075], fore: [k.c, k.leg, k.hoof], hind: [k.rump ?? k.c, k.leg, k.hoof],
   chest: [[0.21, 0.23, 0.24, k.c, 0, 0.03, 0]], rump: [[0.21, 0.22, 0.24, k.rump ?? k.c, 0, 0.035, 0.01]], belly: [0.205, 0.2, 0.03, k.rump ?? k.c, k.under],
   marks: { chest: [[0.13, 0.12, 0.03, k.under, 0, -0.02, -0.12], ...(k.back ? [[0.06, 0.03, 0.24, k.back, 0, 0.145, 0] as Block] : []), ...(k.marks?.chest ?? [])], rump: [...(k.back ? [[0.06, 0.03, 0.24, k.back, 0, 0.145, 0] as Block] : []), ...(k.marks?.rump ?? [])] },
   neck: { y: 0.12, z: -0.07, long: 0.17, up: 1.05, w: 0.115, h: 0.13, c: k.head },

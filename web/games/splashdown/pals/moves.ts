@@ -2,7 +2,7 @@
 import { angle } from '../../../kit/math.ts';
 import { clamp01, mix, nowAndThen as every } from '../wildlife/bones.ts';
 import { BEG, DIG, GREET, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, STRETCH } from './kinds.ts';
-import { ABOARD, GLADLY, GOING, MOPES, POINTS, ROOTS, SHOULDER, lies, type Pal } from './go.ts';
+import { ABOARD, GLADLY, GOING, MOPES, POINTS, ROOTS, SHAKES, SHOULDER, lies, type Pal } from './go.ts';
 
 /** One foot, from where the animal is drawn from, in metres: where it is, and where it was picked up while it is off the ground, `up` that high. `u` is how much of a step it has done, or -1 while it is down, and `long` how many seconds that takes, or 0 while it is the stride that says. */
 type Foot = { x: number; y: number; z: number; sx: number; sy: number; sz: number; ty: number; up: number; u: number; long: number; /** Where its hip was last, over the ground, and how fast that goes. */ jx: number; jz: number; vx: number; vz: number };
@@ -16,12 +16,12 @@ export type Moves = {
   /** Its tail: how much it wags, how high it is held, how far it hangs to one side, and where in a wag it is. */ wag: number; tail: number; drag: number; beat: number;
   /** Its ears: pricked, or laid back below 0, how they flap as it runs, in radians, and how fast they do. */ prick: number; flap: number; flying: number;
   mouth: number; shut: number; sad: number; /** How far it leans into a turn, in radians, and its nose up as it jumps. */ lean: number; climb: number;
-  /** When it was last out of the water, by its own clock, while it has still to shake. */ wet: number; soaked: number; yaw: number; vy: number; y: number; spun: number;
+  yaw: number; vy: number; y: number; spun: number;
 };
 const foot = (): Foot => ({ x: 0, y: 0, z: 0, sx: 0, sy: 0, sz: 0, ty: 0, up: 0, u: -1, long: 0, jx: 0, jz: 0, vx: 0, vz: 0 });
 export const newMoves = (): Moves => ({
   feet: [foot(), foot(), foot(), foot()], round: 0, gait: 0, fresh: true, front: 0, back: 0, sit: 0, lie: 0, curl: 0, bow: 0, beg: 0, roll: 0, shake: 0, scratch: 0, dig: 0, down: 0, point: 0, butt: 0, air: 0, swim: 0, go: 0,
-  turn: 0, tilt: 0, cock: 0, wag: 0, tail: 0.5, drag: 0, beat: 0, prick: 0.3, flap: 0, flying: 0, mouth: 0, shut: 0, sad: 0, lean: 0, climb: 0, wet: 0, soaked: 0, yaw: 0, vy: 0, y: 0, spun: 0,
+  turn: 0, tilt: 0, cock: 0, wag: 0, tail: 0.5, drag: 0, beat: 0, prick: 0.3, flap: 0, flying: 0, mouth: 0, shut: 0, sad: 0, lean: 0, climb: 0, yaw: 0, vy: 0, y: 0, spun: 0,
 });
 /** What else there is to know of one just now, from whoever draws it. */
 export type About = {
@@ -40,10 +40,8 @@ function holds(m: Moves, p: Pal, about: About, dt: number) {
   const { doing: d, kind: k } = p, { t, joy } = about, at = p.place === SHOULDER || p.place === ABOARD ? 0 : 1, still = p.v < 0.25 && !p.leap, on = still ? 1 : 0, me = { t, n: p.n };
   const to = (of: 'sit' | 'lie' | 'curl' | 'bow' | 'beg' | 'roll' | 'shake' | 'scratch' | 'dig' | 'down' | 'point' | 'butt' | 'air' | 'swim' | 'wag' | 'tail' | 'prick' | 'mouth' | 'shut' | 'sad' | 'lean' | 'climb' | 'turn' | 'tilt' | 'cock', v: number, rate: number) => { m[of] += (v - m[of]) * (m.fresh ? 1 : 1 - Math.exp(-dt * rate)); };
   const goat = k.name === 'kid', afloat = p.swims, glad = d === GLADLY ? 1 : 0;
-  // Out of the water, it waits until it is well out, and shakes from its nose to its tail.
-  if (afloat) { m.wet = 1.5; m.soaked = 1; } else if (m.wet > 0 && !p.leap && p.wet < k.hip * 0.4) m.wet -= dt * (still ? 1 : 0.45);
-  const shakes = m.wet > 0 && m.wet < 1 && !afloat || d === ROLL && p.since > 4 && p.since < 4.9;
-  to('shake', shakes ? 1 : 0, 16); m.soaked = Math.max(0, m.soaked - dt * (shakes ? 0.7 : 0.03));
+  const shakes = d === SHAKES && p.since > 0.12 && p.since < 1 || d === ROLL && p.since > 4 && p.since < 4.9;
+  to('shake', shakes ? 1 : 0, 16);
   const down = d === LIE || d === MOPES && p.since > 3;
   to('sit', on * at * (d === SIT || d === SCRATCH || d === BEG || d === ROLL && p.since > 5 || glad && p.since > 1.2 ? 1 : 0), 5.5);
   if (p.place === ABOARD) m.sit += (1 - m.sit) * Math.min(1, dt * 5);

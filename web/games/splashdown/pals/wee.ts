@@ -1,10 +1,10 @@
 // The pals that don't go on four legs: a duck with her ducklings in a row behind her, a parrot, and a crab that lives in a teacup. The birds are wildlife's own (wildlife/fowl.ts), dressed up a little.
 import { angle } from '../../../kit/math.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
-import { GLINT, INK, SIDES, blocks, clamp01, coat, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
+import { GLINT, INK, SIDES, blocks, clamp01, mix, nowAndThen, type Block, type Pose } from '../wildlife/bones.ts';
 import { bird, chickOf, duckOf, macawOf, type Bird } from '../wildlife/fowl.ts';
 import type { Look } from './body.ts';
-import { GLADLY, MOPES, SHOULDER, type Pal } from './go.ts';
+import { GLADLY, MOPES, SHAKES, SHOULDER, type Pal } from './go.ts';
 import { DUCK, HOP, KINDS, LIE, LOOK, PARROT, SIT, SLEEP, SNIFF, SPIN } from './kinds.ts';
 import type { About } from './moves.ts';
 
@@ -40,7 +40,7 @@ const TALKERS = PARROTS.map(b => back(b, (r, p) => { if (talk > 0.05 && !p.far) 
 // ---- What they do with themselves
 let ground: About | null = null, who: Pal, sin = 0, cos = 1, high = 0, ox = 0, oz = 0, k = 1;
 const POSE = {
-  n: 0, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [] as readonly number[], paint: (_: number): string => '#fff', load: null, far: 0,
+  n: 0, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [] as readonly number[], paint: () => '#fff', load: null, far: 0,
   floor(x: number, z: number) { if (!ground || who.place !== 0 || who.leap || POSE.far) return 0; const y = ground.floor(ox + (x * cos + z * sin) * k, oz + (z * cos - x * sin) * k, high + 0.05) - high; return Math.abs(y) > 0.5 ? 0 : y / k; },
 } satisfies Pose as Pose;
 /** Eases one toward what it is at, `dt` seconds on, and its ducklings along behind it. */
@@ -48,7 +48,7 @@ export function fusses(d: Wee, p: Pal, about: About, dt: number) {
   const { doing: a, kind } = p, ease = (rate: number) => d.fresh ? 1 : 1 - Math.exp(-dt * rate), to = (of: 'go' | 'spread' | 'down' | 'lie' | 'alert' | 'turn' | 'lean' | 'climb' | 'tilt' | 'says', v: number, rate: number) => { d[of] += (v - d[of]) * ease(rate); };
   const still = p.v < 0.2 && !p.leap, up = p.place === SHOULDER, flies = !!p.leap && kind.flies, runs = p.v > kind.trot * 1.5 && !p.leap && kind === KINDS[DUCK], bobs = Math.sin(about.t * 1.9 + p.n);
   d.v += (p.v - d.v) * ease(12); d.s += p.v * dt;
-  to('go', still || p.leap ? 0 : clamp01(p.v / (kind.walk * 0.6)), 12); to('spread', flies || p.leap && kind !== KINDS[7] ? 1 : runs ? 0.62 : a === GLADLY ? 0.6 * Math.max(0, Math.sin(p.since * 9)) : up && nowAndThen(POSE, 11, 0.8, p.n) > 0 ? 0.35 : 0, 11);
+  to('go', still || p.leap ? 0 : clamp01(p.v / (kind.walk * 0.6)), 12); to('spread', flies || p.leap && kind !== KINDS[7] ? 1 : runs ? 0.62 : a === SHAKES && p.since > 0.15 ? 0.5 + 0.3 * Math.sin(about.t * 40) : a === GLADLY ? 0.6 * Math.max(0, Math.sin(p.since * 9)) : up && nowAndThen(POSE, 11, 0.8, p.n) > 0 ? 0.35 : 0, 11);
   to('down', still && a === SNIFF && !up ? bobs > -0.3 ? 1 : 0 : 0, 6); to('lie', still && !up && p.since > 0.6 && (a === SIT || a === LIE || a === SLEEP || a === MOPES) ? 0.9 : 0, 4); to('alert', a === LOOK || a === GLADLY || d.says > 0.2 ? 1 : 0, 6);
   let turn = Math.sin(about.t * 0.7 + p.n * 2.3) * 0.7, tilt = 0; const o = about.look;
   if (o) { const l = Math.hypot(o.x, o.z); if (l > 0.05) turn = Math.max(-1.7, Math.min(1.7, angle(Math.atan2(-o.x, -o.z) - p.yaw))); tilt = Math.max(-0.6, Math.min(0.7, Math.atan2(o.y - 0.3, Math.max(0.3, l)))); }
@@ -81,7 +81,7 @@ function follows(d: Wee, p: Pal, about: About, dt: number) {
 export function wee(r: Rig, d: Wee, p: Pal, q: Look, about: About, look: number) {
   const kind = KINDS.indexOf(p.kind), coat = Math.min(look, p.kind.coats - 1);
   ground = about; who = p;
-  POSE.n = q.n; POSE.t = q.t; POSE.far = q.far; POSE.paint = q.paint; POSE.coat = q.front.length ? q.front : q.back; POSE.v = d.v; POSE.s = d.s; POSE.go = d.go; POSE.gait = p.v > p.kind.trot ? 1 : 0;
+  POSE.n = q.n; POSE.t = q.t; POSE.far = q.far; POSE.v = d.v; POSE.s = d.s; POSE.go = d.go; POSE.gait = p.v > p.kind.trot ? 1 : 0;
   POSE.off = p.leap ? 1 : 0; POSE.spread = d.spread; POSE.down = d.down; POSE.lie = d.lie; POSE.alert = d.alert; POSE.turn = d.turn; POSE.lean = d.lean; POSE.climb = d.climb; POSE.wet = p.swims ? 0.2 : 0; talk = d.says * (0.4 + 0.6 * Math.abs(Math.sin(q.t * 17)));
   if (kind !== DUCK && kind !== PARROT) { crab(r, d, p, q, CUPS[coat]); return; }
   const mx = (p.hx - p.x) / 2, mz = (p.hz - p.z) / 2, yaw = Math.atan2(p.hx - p.x, p.hz - p.z);
@@ -91,7 +91,7 @@ export function wee(r: Rig, d: Wee, p: Pal, q: Look, about: About, look: number)
     if (d.spread > 0.05 && !p.leap) POSE.off = 0;
     bird(r.scale(k), POSE, DUCKS[coat]); r.pop();
     const n = BROOD[coat] ?? 4, chick = coat === 0 || coat === 3 ? BROWN : coat === 2 ? DARK : YELLOW;
-    POSE.coat = []; POSE.spread = 0; POSE.lean = POSE.climb = POSE.off = 0; POSE.alert = 0;
+    POSE.spread = 0; POSE.lean = POSE.climb = POSE.off = 0; POSE.alert = 0;
     for (let i = 0; i < n; i++) {
       const c = d.brood[i], odd = coat === 4 && i === n - 1, u = c.hop, y = c.hop >= 1 ? c.y : mix(c.from, c.y, u) + 4 * (0.12 + Math.max(0, c.y - c.from) * 0.35) * u * (1 - u);
       POSE.n = q.n + 3 * i + 1; POSE.s = c.s; POSE.v = c.v; POSE.go = clamp01(c.v / 0.5); POSE.gait = c.v > 1.6 ? 1 : 0; POSE.wet = p.swims ? 0.2 : 0; POSE.turn = 0.7 * nowAndThen(POSE, 3.7, 1.2); POSE.down = c.v < 0.1 ? clamp01(nowAndThen(POSE, 5.3, 1.4) * 2) : 0; POSE.lie = c.v < 0.05 && d.lie > 0.8 ? 0.8 : 0;
@@ -142,6 +142,5 @@ function crab(r: Rig, d: Wee, p: Pal, q: Look, c: Cup) {
   if (q.far < 2) for (const s of SIDES) { const peep = 1 - 0.55 * hid; r.push().move(s * 0.05, 0.11 + 0.02 * hid, -0.105).rz(-s * (0.14 + 0.25 * nowAndThen(POSE, 3 + s, 0.6, s))).rx(-d.tilt * 0.5).up(0.022, 0.09 * peep, 0.022, c.shell).box(0.062, 0.062, 0.062, GLINT, 0, 0.115 * peep, 0).box(0.036, 0.042, 0.02, INK, -Math.sin(d.turn) * 0.016, 0.115 * peep, -0.028).pop(); }
   // Leant back on it as it goes, and down over it like a lid when it has had enough.
   r.push().move(0, 0.135 + 0.055 * hid, 0.075 - 0.075 * hid).rx(-mix(1.95 + 0.06 * Math.sin(busy) * walks, Math.PI, hid)).move(0, -0.11, 0); cup(r, c, q.far); r.pop();
-  if (POSE.coat.length) { POSE.far = q.far; coat(r, POSE, [[0.24, 0.2, 0.22, c.c, 0, 0.17, 0.07]], 0, [0.3, 0.26, 0.3], 0.09); }
   r.pop();
 }

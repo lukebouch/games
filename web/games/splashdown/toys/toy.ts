@@ -216,9 +216,14 @@ const STEP = 0.55;
 /** How wide someone is, as good as round. */
 const WIDE = 0.34;
 /** What else stands about for the match, which some other part has set out and people are kept out of just as they are of toys. */
-const lumps = new WeakMap<World, readonly Post[]>();
-export const strew = (w: World, all: readonly Post[]) => { lumps.set(w, all); };
-export const strewn = (w: World): readonly Post[] => lumps.get(w) ?? [];
+const lumps = new WeakMap<World, { by: Map<string, readonly Post[]>; all: readonly Post[] }>();
+/** `by` is whose they are, each part having its own. */
+export function strew(w: World, some: readonly Post[], by = 'folk') {
+  let l = lumps.get(w);
+  if (!l) lumps.set(w, l = { by: new Map(), all: [] });
+  if (l.by.get(by) !== some) { l.by.set(by, some); l.all = [...l.by.values()].flat(); }
+}
+export const strewn = (w: World): readonly Post[] => lumps.get(w)?.all ?? [];
 /** Moves someone who has walked into a toy back out of it, the way they came in or round it, so that nobody is ever stuck on one. The server and browsers both run it after every step on foot. */
 export function keepOut(w: World, b: Jumper): void {
   for (const t of fields.get(w)?.near(b.x, b.z) ?? []) for (const [x, z, r, tall] of t.rounds) shove(w, b, x, z, r, t.y, t.y + tall, t);

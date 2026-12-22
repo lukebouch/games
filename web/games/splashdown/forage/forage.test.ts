@@ -115,15 +115,17 @@ test('animals keep off whoever reeks of garlic, and cannot throw whoever is stuc
   go(); assert.ok(mad); for (const o of herds.all) o.mad = null; eat(p.body, REEK, 0); go(); assert.ok(!mad);
   assert.ok(herds.loose(p) || h.ticks); delete p.body.ate; h.ticks += 1000; assert.ok(herds.loose(p)); eat(p.body, STUCK, 0); assert.ok(!herds.loose(p));
 });
-test('in a real match G eats what is ripe, E goes on throwing the hook, and everyone else is told', () => {
+test('in a real match G eats what is ripe, or is for whoever they look at instead, E goes on throwing the hook, and everyone else is told', () => {
   const people = [1, 2].map(id => ({ id, name: `P${id}`, color: id, connected: true })), m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SIDES, twist: NONE }, players: () => people, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, dice(4));
   let seq = 0; const go = (ticks: number, k: Partial<K.Control> = {}) => { for (let i = 0; i < ticks; i++) { seq++; for (const p of m.players) m.input(p.id, { a: 'run', k: [K.pack(seq, K.tidy({ ...K.IDLE, ...(p.id === 1 ? k : {}) }))] } as never); m.tick(); } };
   go(Math.round((G.COUNTDOWN + 0.2) / TICK));
   const p = m.find(1)!, b = p.body as Jumper, part = (m.parts as Part[]).find(q => 'plants' in q) as ReturnType<typeof forage>, g = part.plants.find(g => g.ripe && plantOf(g.kind).does && !['seabed', 'pond', 'trunk'].includes(plantOf(g.kind).haunt))!;
   delete b.aboard; delete b.air; Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z, vx: 0, vy: 0, vz: 0, ground: true, hook: true }); go(8);
-  // One of the island's people, to the other side of them: G is for whichever they look at, and for one of the two.
-  const { folk } = (m.parts as Part[]).find(q => 'folk' in q) as unknown as { folk: { at: { x: number; y: number; z: number } }[] }, f = folk[0], was = { ...f.at }, beside = (yaw: number) => { Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z + 1, vx: 0, vy: 0, vz: 0, ground: true }); Object.assign(f.at, { x: g.x, y: g.y, z: g.z + 2 }); go(8, { yaw }); return m.viewFor(1); };
-  const north = beside(0); assert.equal(north.eats, g.n); assert.equal(north.talk, undefined); const south = beside(Math.PI); assert.equal(south.talk, 0); go(1, { yaw: Math.PI, b: K.DROP }); assert.equal(b.ate, undefined, 'that was said to somebody'); Object.assign(f.at, was);
-  Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z }); go(8);
+  // Between one of the island's people and that plant, G is for whichever they look at.
+  const { folk } = (m.parts as Part[]).find(q => 'folk' in q) as unknown as { folk: { at: { x: number; y: number; z: number } }[] }, was = { x: g.x, y: g.y, z: g.z };
+  const between = (yaw: number) => { const { x, y, z } = folk[0].at; Object.assign(g, { x: x + 2, y, z }); for (let i = 0; i < 8; i++) { Object.assign(b, { x: x + 1, y, z, vx: 0, vy: 0, vz: 0, ground: true }); go(1, { yaw }); } return m.viewFor(1); };
+  const plant = between(-Math.PI / 2); assert.equal(plant.eats, g.n); assert.equal(plant.talk, undefined);
+  assert.equal(between(Math.PI / 2).talk, 0); go(1, { yaw: Math.PI / 2, b: K.DROP }); assert.equal(b.ate, undefined, 'that was said to somebody'); Object.assign(g, was);
+  Object.assign(b, { x: g.x, y: g.y + 0.02, z: g.z, vx: 0, vy: 0, vz: 0, ground: true }); go(8);
   assert.equal(m.viewFor(1).eats, g.n); go(1, { b: K.GADGET }); assert.equal(b.ate, undefined); go(1, { b: K.DROP }); assert.deepEqual(m.view().ate.slice(0, 2), [1, (p.body as Jumper).ate?.k]);
 });

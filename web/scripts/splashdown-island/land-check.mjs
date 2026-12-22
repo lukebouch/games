@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { faults } from '../../games/paintball/faults.ts';
 import { buildLevel } from '../../games/paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
-import { cast, groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
+import { groundAt, lieAt, overlaps, waterAt } from '../../games/paintball/world.ts';
 import { Swum, breath, footing, missed, shores, snags } from './reach.ts';
 
 const dir = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url), read = f => JSON.parse(readFileSync(new URL(f, dir), 'utf8'));

@@ -164,7 +164,7 @@ test('a diver is never far from a breath, up, at a vent or in a room of air', ()
 });
 
 test('nobody falls into deep water off a beach', () => {
-  const land = level.pieces[0].set as { heights: string; cover: string; w: number; colours: string[] }, Y = unpack(land.heights, land.w), cover = unpack(land.cover, land.w), sands = new Set(['#f0d9a0', '#e6cb8e'].map(c => land.colours.indexOf(c) + 1));
+  const land = level.pieces[0].set as { heights: string[]; cover: string[]; w: number; colours: string[] }, Y = unpack(land.heights, land.w), cover = unpack(land.cover, land.w), sands = new Set(['#f0d9a0', '#e6cb8e'].map(c => land.colours.indexOf(c) + 1));
   const docks = level.pieces.filter(p => p.piece === 'boat-dock'), bad: string[] = [];
   for (let i = 6; i < land.w - 6; i++) for (let k = 6; k < level.d - 6; k++) {
     const c = k * land.w + i, x = i - land.w / 2, z = k - level.d / 2; if (Y[c] > 1 || Y[c] < 0 || !sands.has(cover[c]) || docks.some(d => Math.hypot(d.x - x, d.z - z) < 22)) continue;

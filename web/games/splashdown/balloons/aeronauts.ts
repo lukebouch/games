@@ -28,7 +28,6 @@ const RIDDLED = 14, STILL = 20, HEATS = 16;
 const LOW = 3;
 
 type Trip = { id: number; to: Spot; till: number };
-export type Aeronauts = ReturnType<typeof aeronauts>;
 
 export function aeronauts(host: Host, all: () => readonly One[], does: { board(p: Player, c: One): void; getOut(p: Player): void; height(q: One['at']): number }) {
   const w = host.world, trips = new Map<number, Trip>(), tired = new Map<number, number>(), asked = new Map<number, Spot>();

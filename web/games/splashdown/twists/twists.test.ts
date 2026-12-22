@@ -80,7 +80,7 @@ test('the parade’s balloons clear everything under them, and one hit often eno
   const t = meets(at(), at().x, at().y + 20, at().z, 0, -40, 0)!; assert.ok(Math.abs(20 - SIZE[1] - 40 * t) < 0.01);
   assert.equal(meets(at(), at().x + 20, at().y, at().z + 20, 0, -40, 0), null);
   for (let i = 0; i < TOUGH; i++) { assert.equal(m.view().prizes!.length, 0); for (const p of parts) p.hit?.(by, [at().x, at().y, at().z] as K.Vec); }
-  assert.deepEqual(m.view().balloons, BALLOONS.map((_, i) => i === 2 ? 0 : TOUGH));
+  assert.deepEqual(m.view().parade, BALLOONS.map((_, i) => i === 2 ? 0 : TOUGH));
   // Only by where it comes down, as the animals and the shows leave things elsewhere on the island meanwhile.
   const [x, , z] = m.view().prizes![0].p, near = () => m.dropped.filter(d => Math.hypot(d.p[0] - x, d.p[2] - z) < 6).length, lying = near(); m.phase.left = 20_000; go(FLOAT * TICK + 0.1); assert.equal(near(), lying + 4);
 });
@@ -100,4 +100,14 @@ test('on Airmail Day there are more supply drops than on another', () => {
   for (const p of m.players) p.shield = 1e9;
   for (let i = 0; i < 150; i++) { go(1); for (const p of m.players) Object.assign(p.body, { x: m.ring!.x, z: m.ring!.z }); }
   assert.ok(m.view().crates.length >= 4, `${m.view().crates.length}`);
+});
+
+test('no two parts tell the same thing by one name, on any sort of day', () => {
+  for (const { name } of DAYS.slice(1)) {
+    const { m, go } = setup(name); go(0.2);
+    for (const what of ['view', 'own'] as const) {
+      const all = m.parts.flatMap(q => Object.keys((what === 'view' ? q.view?.() : q.own?.(1)) ?? {})), twice = all.filter((k, i) => all.indexOf(k) !== i);
+      assert.deepEqual(twice, [], `${what} on ${name}`);
+    }
+  }
 });

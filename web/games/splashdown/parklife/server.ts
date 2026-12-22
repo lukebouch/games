@@ -148,7 +148,7 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
   const worried = (p: Player, since: number) => [...p.near.values()].some(t => t >= since) || h.players.some(o => foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - p.body.x, o.body.z - p.body.z) < WARY && sees(h.world, p.body.x, P.eyeOf(p.body), p.body.z, o.body.x, P.eyeOf(o.body), o.body.z));
   const rest = (p: Player) => { plans.set(p.id, { n: -1, till: h.ticks + later(...FANCY) }); };
   return {
-    press,
+    is: 'camp', press,
     reach: p => (using.has(p.id) ? p.body : stands[handy(p)] ?? null),
     moved(p, k) {
       const u = using.get(p.id);

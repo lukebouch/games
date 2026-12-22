@@ -8,8 +8,8 @@ import { angle, clamp, lerp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Hang } from '../../paintball/arena.ts';
 import { lit } from '../../paintball/shading.ts';
-import { cast, groundAt } from '../../paintball/world.ts';
-import type { Show, Spot } from '../parts.ts';
+import { cast } from '../../paintball/world.ts';
+import { nearby, type Show, type Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
 import { SPEC, WHEELS, isBoat } from './craft.ts';
 import { AGROUND, ALOFT, BOOST, CRAFT, HORN, SKID, type Craft } from './drive.ts';
@@ -18,14 +18,14 @@ import { into, loose, out, seatAt, under, type Pose } from './solid.ts';
 import { EACH, REACH, SEATS, besideOf, levelWith, stopped, unhelm } from './told.ts';
 import { PIECE, bump, getIn, horn, land, motor, scrape, skid, slap } from './sounds.ts';
 
-/** How far off they are drawn at all, and the balloon, in metres, and within what they are drawn in full and in part. */
-const SEEN = 170, SKY = 420, FULL = 20, PART = 55;
+/** How far off they are drawn at all, in metres, and within what they are drawn in full and in part. */
+const SEEN = 170, FULL = 20, PART = 55;
 /** How far off a motor is heard. */
 const HEARD = 46;
 /** Shares of its height that the camera tries, from the lowest. */
 const RISES = [0, 0.25, 0.6, 1];
 /** Where the camera is for whoever drives each: how far over their eye, and how far back, and further the faster it goes. */
-const CAMERA: Record<Craft, readonly [up: number, back: number]> = { cart: [1.3, 5.4], buggy: [1.4, 5.8], jetski: [1.4, 5.6], speedboat: [1.9, 8.2], sub: [2, 8.4], balloon: [1.6, 8.5], pedalo: [1.6, 6] };
+const CAMERA: Record<Craft, readonly [up: number, back: number]> = { cart: [1.3, 5.4], buggy: [1.4, 5.8], jetski: [1.4, 5.6], speedboat: [1.9, 8.2], sub: [2, 8.4], pedalo: [1.6, 6] };
 /** What lies behind one: foam or dust, a spot of it every so often, for so long. */
 const TRAIL = 28, EVERY = 0.09, LASTS = 2.4;
 /** The most paint kept on one. */
@@ -107,7 +107,7 @@ export const showFleet: Show = stage => {
     const lost = Math.abs(s.speed) - Math.abs(s.raw);
     if (d < HEARD) {
       const play = (f: Parameters<typeof sound>[0], loud: number, goes = false) => own ? tell(f, 0, loud * 0.55) : sound(f, s.x, s.y + 0.6, s.z, loud, goes ? { follow: () => s } : undefined);
-      if (s.manned && s.hum <= 0) { const rev = clamp(Math.abs(s.raw) / top + (aloft && !own ? 0.1 : 0) + (s.on & BOOST ? 0.12 : 0) + Math.abs(s.gas) * 0.08, 0, 1.25); s.hum = PIECE / 2; play(motor(s.kind, s.rev, rev, s.kind === 'balloon' ? s.on & BOOST ? 1 : 0 : Math.abs(s.gas)), 0.9, true); s.rev = rev; }
+      if (s.manned && s.hum <= 0) { const rev = clamp(Math.abs(s.raw) / top + (aloft && !own ? 0.1 : 0) + (s.on & BOOST ? 0.12 : 0) + Math.abs(s.gas) * 0.08, 0, 1.25); s.hum = PIECE / 2; play(motor(s.kind, s.rev, rev, Math.abs(s.gas)), 0.9, true); s.rev = rev; }
       if (s.rub <= 0) { if (s.on & SKID && wheels) { s.rub = PIECE / 2; play(skid(clamp(Math.abs(s.raw) / 10, 0.3, 1)), 0.7, true); } else if (s.on & AGROUND && boat && Math.abs(s.raw) > 0.4) { s.rub = PIECE / 2; play(scrape, 0.6, true); } }
       if (s.on & HORN) { if (s.toot <= 0) { s.toot = 0.85; play(horn(s.kind), 1, true); } } else s.toot = Math.min(s.toot, 0.2);
       if (aloft) s.fell = Math.min(s.fell, s.vy);
@@ -190,13 +190,14 @@ export const showFleet: Show = stage => {
   const G = () => forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' });
 
   return {
+    is: 'craft',
     view(next) {
       v = next;
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push({ tick: next.tick, f: next.fleet });
       if (hist.length > 40) hist.shift();
       for (const e of next.events) if (e.e === 'ding') for (const s of ships) {
         const p = into(s, e.at[0] - s.x, e.at[1] - s.y, e.at[2] - s.z), q = SPEC[s.kind];
-        if (Math.abs(p.x) > q.wide + 0.5 && s.kind !== 'balloon' || Math.abs(p.z) > q.long + 0.6 && s.kind !== 'balloon' || p.y < q.low - 0.3 || p.y > (s.kind === 'balloon' ? 15 : q.high + 0.4) || Math.hypot(p.x, p.z) > 5 || s.marks.some(m => m.b === e.b)) continue;
+        if (Math.abs(p.x) > q.wide + 0.5 || Math.abs(p.z) > q.long + 0.6 || p.y < q.low - 0.3 || p.y > q.high + 0.4 || Math.hypot(p.x, p.z) > 5 || s.marks.some(m => m.b === e.b)) continue;
         const n = into(s, e.n[0], e.n[1], e.n[2]);
         s.marks.push({ ...p, b: e.b, c: SOAKED, nx: n.x, ny: n.y, nz: n.z, s: 0.26 + e.b % 5 * 0.035 });
         if (s.marks.length > MARKS) s.marks.shift();
@@ -221,7 +222,7 @@ export const showFleet: Show = stage => {
       const look = field.cam.rotation.y, s = own?.[1] === 0 ? own[0] : null;
       if (!s) { ours = 0; free = -9; } else {
         if (Math.abs(angle(look - looked - ours)) > 0.006 && time - since > 0.2) free = time;
-        const e = clamp((time - free - 0.8) / 0.7, 0, 1), rate = s.kind === 'balloon' ? 0 : (still() ? 9 : 3.4) * clamp(Math.abs(s.speed) / 3 + (time - since < 1.2 ? 1 : 0), 0, 1) * e;
+        const e = clamp((time - free - 0.8) / 0.7, 0, 1), rate = (still() ? 9 : 3.4) * clamp(Math.abs(s.speed) / 3 + (time - since < 1.2 ? 1 : 0), 0, 1) * e;
         ours = angle(s.yaw - look) * (1 - Math.exp(-dt * rate));
         round = angle(round + ours);
       }
@@ -231,7 +232,7 @@ export const showFleet: Show = stage => {
     hang(id) {
       let s: Ship | undefined, n = 0;
       if (id === myId) { const own = mine(); if (own) [s, n] = own; } else for (const o of ships) { const i = o.seats.indexOf(id); if (i >= 0) { s = o; n = i; break; } }
-      if (!s || s.kind === 'balloon') return null;
+      if (!s) return null;
       const h: Hang = { yaw: s.yaw, pitch: s.pitch, roll: s.roll, sit: true }, hands = n ? null : handsOn(s.kind, s.steer);
       if (hands) return { ...h, hands };
       // A passenger turns in their seat toward what they aim at.
@@ -257,17 +258,16 @@ export const showFleet: Show = stage => {
       if (!added) { added = true; field.things.mesh.parent?.add(solid.mesh, foam.mesh); }
       const c = field.cam.position; solid.begin(); foam.begin(); foam.light = light;
       for (const s of ships) {
-        const d = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z), sky = s.kind === 'balloon';
-        if (d > (sky ? SKY : SEEN)) continue;
-        if (d < SEEN && !sky && field.inView(s.x, s.y, s.z, 16)) { behind(s); if (isBoat(s.kind)) spray(s); }
-        if (!field.inView(s.x, s.y + (sky ? 7 : 0.8), s.z, sky ? 9 : 3.6)) continue;
-        solid.light = d < SEEN ? s.light : light;
+        const d = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z);
+        if (d > SEEN) continue;
+        if (field.inView(s.x, s.y, s.z, 16)) { behind(s); if (isBoat(s.kind)) spray(s); }
+        if (!field.inView(s.x, s.y + 0.8, s.z, 3.6)) continue;
+        solid.light = s.light;
         const at = (r: typeof solid.rig) => r.reset().move(s.x, s.y, s.z).ry(s.yaw).rx(s.pitch).rz(-s.roll);
         craft(at(solid.rig), s.kind, s, s.kind === 'sub' ? at(foam.rig) : null);
         if (s.marks.length && s.far < 2) paint(s);
         const w = world();
         if (w && s.kind in WHEELS && s.far < 2 && !(s.on & ALOFT)) field.shades.rig.reset().move(s.x, s.y + 0.015, s.z).ry(s.yaw).rx(s.pitch).rz(-s.roll).box(SPEC[s.kind].wide * 2.3, 0.004, SPEC[s.kind].long * 2.2, '#000');
-        else if (w && sky && s.far < 2) { const g = groundAt(w, s.x, s.z); if (s.y - g < 5) field.shades.rig.reset().move(s.x, g + 0.015, s.z).box(2.4, 0.004, 2.4, '#000'); }
       }
       solid.end(); foam.end();
     },
@@ -275,21 +275,20 @@ export const showFleet: Show = stage => {
       const m = me();
       if (!m || v?.phase !== 'play') return null;
       const own = mine();
-      if (!own) { const s = nearest(); return s ? `${G()} to ${s.seats[0] ? 'ride in' : s.kind === 'balloon' ? 'fly' : 'drive'} the ${SPEC[s.kind].name}` : null; }
+      if (!own) { const s = nearest(); return s ? `${G()} to ${s.seats[0] ? 'ride in' : 'drive'} the ${SPEC[s.kind].name}` : null; }
       const [s, n] = own;
       if (n) return !s.seats[0] ? `${G()} to take the wheel` : time - since < TAUGHT ? `${G()} to get out` : null;
       if (time - since > TAUGHT) return null;
       const off = `${forDevice({ keys: 'G', pad: 'Left', touch: 'Take' })} to get out`;
-      if (s.kind === 'balloon') return `${forDevice({ keys: 'Hold Space to rise · C to sink', pad: 'Hold A to rise · B to sink', touch: 'Hold Jump to rise · Crouch to sink' })} · ${off}`;
       if (s.kind === 'sub') return `${forDevice({ keys: 'C dives · Space comes up', pad: 'B dives · A comes up', touch: 'Crouch dives · Jump comes up' })} · ${off}`;
       if (SPEC[s.kind].boost > 1) return `${forDevice({ keys: 'Hold Space', pad: 'Hold A', touch: 'Hold Jump' })} for a boost · ${off}`;
       return forDevice({ keys: `E for the horn · ${off}`, pad: `RB for the horn · ${off}`, touch: 'Tap Take to get out' });
     },
     gadget: () => { const own = mine(); return own && !own[1] ? 'Horn' : null; },
     idle: () => { const own = mine(); return !!own && !own[1]; },
-    meters() { const d = me()?.drive; return !d ? [] : d.kind === 'balloon' ? [{ label: 'Heat', n: d.fuel, c: '#ff8a1f' }] : SPEC[d.kind].boost > 1 && d.fuel < 0.995 ? [{ label: 'Boost', n: d.fuel, c: '#ffd23f', low: d.fuel < 0.1 }] : []; },
-    /** Only empty ones, and only near by. */
-    pins() { const m = me(), own = mine(); return !m || m.aboard ? [] : ships.filter(s => s !== own?.[0] && !s.seats.some(Boolean) && Math.hypot(s.x - m.x, s.z - m.z) < 110).map(s => ({ x: s.x, z: s.z, c: colourOf(s.kind, s.n), kind: 'spot' as const })); },
+    meters() { const d = me()?.drive; return !d ? [] : SPEC[d.kind].boost > 1 && d.fuel < 0.995 ? [{ label: 'Boost', n: d.fuel, c: '#ffd23f', low: d.fuel < 0.1 }] : []; },
+    /** Only empty ones. */
+    pins() { const m = me(), own = mine(); return !m || m.aboard ? [] : nearby(ships.filter(s => s !== own?.[0] && !s.seats.some(Boolean)), m, 110, s => SPEC[s.kind].name, s => colourOf(s.kind, s.n)); },
     blocks(...way) { poses.length = 0; for (const s of ships) poses.push([s, s.kind]); return stopped(poses, ...way); },
   };
 };

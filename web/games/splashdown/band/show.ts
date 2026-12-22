@@ -166,7 +166,7 @@ export const showBand: Show = s => {
       if (g.length < OCCASION) continue;
       const lead = g[0].id; musicians.push({ id: crowdOf(lead), kind: null, x, y: y + 0.5, z, high: 0, busy: 1, more: 0, salt: 5, leads: 1, turn: 0, many: g.length });
       const had = parties.get(lead) ?? { x, y, z, from: time, until: 0, many: 0, said: first }; had.x = x; had.y = y; had.z = z; had.until = time; had.many = g.length; parties.set(lead, had);
-      if (!had.said && time - had.from > SPREADS) { had.said = true; if (time - spoke > AGAIN && v?.phase === 'play') { spoke = time; s.news(`There is a band playing ${whereabouts(x, z)}, and ${g.length === 3 ? 'three' : g.length === 4 ? 'four' : 'more than four'} of them in it.`); } }
+      if (!had.said && time - had.from > SPREADS) { had.said = true; if (time - spoke > AGAIN && v?.phase === 'play') { spoke = time; s.news(`There is ${g.length === 3 ? 'a band of three' : g.length === 4 ? 'a band of four' : 'quite a band'} playing ${whereabouts(x, z)}.`); } }
     }
   }
 
@@ -219,6 +219,7 @@ export const showBand: Show = s => {
     return t ? `${press()} to play ${ABOUT[t.kind].name}` : offer < 0 ? `${press()} ${SITS_FOR[POSES[-1 - offer]] ?? 'to sit down'}` : null;
   }
   return {
+    is: 'band',
     view(next, own) {
       v = next; const b = next.band; if (!b) return;
       if (b.set !== set || b.made !== made) if (set && set.length === b.set.length && set.every((n, i) => n === b.set[i])) { set = b.set; made = b.made; } else place(b.set, b.made);

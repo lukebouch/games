@@ -1,11 +1,11 @@
-// How each kind of craft goes: on wheels, on the water, under it and in the air. Each changes the Drive it is given, which is a copy, by one tick.
+// How each kind of craft goes: on wheels, on the water and under it. Each changes the Drive it is given, which is a copy, by one tick.
 // The server and browsers both run it, so it goes only by the world, the craft and the control.
 import * as K from '../../paintball/protocol.ts';
-import { airy, groundAt, slide, type World } from '../../paintball/world.ts';
+import { airy, groundAt, type World } from '../../paintball/world.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Tide } from '../sea/surface.ts';
-import { BAG, CEILING, DRAFT, SPEC, WHEELS } from './craft.ts';
+import { CEILING, DRAFT, SPEC, WHEELS } from './craft.ts';
 import { AGROUND, ALOFT, BOOST, SKID, type Drive } from './drive.ts';
 import { CLIMB, against, clear, loose, room, under, waterAt, type Near } from './solid.ts';
 
@@ -290,56 +290,4 @@ export function dive(w: World, q: Drive, k: K.Control, tide: Tide | undefined, n
   if (!wet) q.on |= q.up ? ALOFT : AGROUND;
   q.pitch += (clamp(q.vy * 0.085 + q.gas * 0.02, -0.4, 0.4) * (wet ? 1 : 0) - q.pitch) * ease(3);
   q.roll += (-q.turn * v * 0.022 - q.roll) * ease(3);
-}
-
-// ---- In the air
-/** The wind so high over the sea, in metres a second: out from the west down low, and backing round as it goes up, so that where to go is a matter of how high. */
-export function wind(y: number): { x: number; z: number } {
-  const h = clamp(y, 0, CEILING), a = 0.35 + h * 0.055, f = 0.9 + h * 0.03;
-  return { x: Math.cos(a) * f, z: Math.sin(a) * f };
-}
-export function fly(w: World, q: Drive, k: K.Control, tide: Tide | undefined, near: Near | undefined, manned: boolean) {
-  const s = SPEC.balloon, r = s.wide, sea = waterAt(w, q.x, q.z, tide, true), landed = q.up < 0.06;
-  const burn = manned && !!(k.b & K.JUMP), vent = manned && !!(k.b & K.CROUCH);
-  // Left alone it cools and comes slowly down. The burner lifts it, and letting air out drops it.
-  q.fuel = clamp(q.fuel + (burn ? 0.75 : vent ? -0.8 : q.fuel > 0.45 ? -0.16 : manned ? -0.012 : -0.09) * TICK, 0, 1);
-  if (burn) q.on |= BOOST;
-  q.gas = burn ? 1 : vent ? -1 : 0;
-  const lift = clamp((q.fuel - 0.42) * 9, -3.4, 4.6);
-  q.vy += ((landed && lift < 0 ? 0 : lift) - q.vy) * ease(1.1);
-  if (q.y > CEILING - 6 && q.vy > 0) q.vy *= clamp((CEILING - q.y) / 6, 0, 1);
-  const { x: ax, z: az } = landed && lift < 0.4 ? { x: 0, z: 0 } : wind(q.y), sn = Math.sin(k.yaw), cs = Math.cos(k.yaw), help = manned && !landed ? 4.2 : 0;
-  // A small fan pushes it the way they lean on the stick, from where they look.
-  const tx = ax + (-sn * k.fwd + cs * k.side) * help, tz = az + (-cs * k.fwd - sn * k.side) * help, e = ease(landed && lift < 0.4 ? 5 : 0.75);
-  q.vx += (tx - q.vx) * e; q.vz += (tz - q.vz) * e;
-  if (sea && landed && q.y < sea.y + 0.3) { q.vx += (sea.vx - q.vx) * ease(3); q.vz += (sea.vz - q.vz) * ease(3); }
-  q.turn += ((landed ? 0 : 0.07 * Math.sin(q.y * 0.21)) - q.turn) * ease(0.8);
-  q.yaw = angle(q.yaw + q.turn * TICK);
-  // The basket and the bag over it each go only as far as both can.
-  const go = (axis: 0 | 1 | 2, d: number) => {
-    const by = slide(w, axis, d, q.x - r, q.y + 0.02, q.z - r, q.x + r, q.y + 1.3, q.z + r);
-    const bag = slide(w, axis, by, q.x - BAG.half, q.y + BAG.low, q.z - BAG.half, q.x + BAG.half, q.y + BAG.high, q.z + BAG.half);
-    return Math.abs(bag) < Math.abs(by) ? bag : by;
-  };
-  const edge = 4, side = { x: 0, z: 0, vx: 0, vz: 0 };
-  let dx = go(0, clamp(q.x + q.vx * TICK, edge - w.w / 2, w.w / 2 - edge) - q.x);
-  if (against('balloon', q.x + dx, q.y, q.z, q.yaw, near) > Math.max(0.005, against('balloon', q.x, q.y, q.z, q.yaw, near))) dx = 0;
-  if (Math.abs(dx - q.vx * TICK) > 1e-6) q.vx *= -BOUNCE;
-  q.x += dx;
-  let dz = go(2, clamp(q.z + q.vz * TICK, edge - w.d / 2, w.d / 2 - edge) - q.z);
-  if (against('balloon', q.x, q.y, q.z + dz, q.yaw, near, side) > Math.max(0.005, against('balloon', q.x, q.y, q.z, q.yaw, near))) dz = 0;
-  if (Math.abs(dz - q.vz * TICK) > 1e-6) q.vz *= -BOUNCE;
-  q.z += dz;
-  const dy = q.vy * TICK, floor = sea ? sea.y - 0.12 : -Infinity;
-  let got = go(1, dy);
-  if (q.y + got < floor) got = Math.min(floor - q.y, 2 * TICK);
-  q.y += got;
-  const down = dy < 0 && got > dy + 1e-7 || sea && q.y <= floor + 0.02;
-  if (Math.abs(got - dy) > 1e-7) q.vy = down && q.vy < -1.4 ? -q.vy * 0.18 : 0;
-  q.up = down ? 0 : landed && Math.abs(q.vy) < 0.05 ? q.up : 1;
-  if (q.up) q.on |= ALOFT;
-  // It swings a little under its bag as it picks up speed.
-  const fwd = -Math.sin(q.yaw) * (tx - q.vx) - Math.cos(q.yaw) * (tz - q.vz), across = Math.cos(q.yaw) * (tx - q.vx) - Math.sin(q.yaw) * (tz - q.vz);
-  q.pitch += ((landed ? 0 : clamp(-fwd * 0.03, -0.12, 0.12)) - q.pitch) * ease(1.5);
-  q.roll += ((landed ? 0 : clamp(across * 0.03, -0.12, 0.12)) - q.roll) * ease(1.5);
 }

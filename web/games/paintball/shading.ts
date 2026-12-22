@@ -27,6 +27,8 @@ export const seen = {
   lift: { value: 0 },
   sun: { value: new Vector3() }, deep: { value: new Color() }, shallow: { value: new Color() },
   vision: { value: EYES as number }, lamps: { value: 1 }, grain: { value: 0 }, grainy: { value: 0 }, mist: { value: 0 }, day: { value: true },
+  /** How far off the open sea is lost in the haze, where there is anything beyond it (far/). */
+  clear: { value: 1000 },
 };
 /** How much of the sunlight baked as thrown back off what is near (bake.ts) shows. */
 const BOUNCE = 0.85;
@@ -426,7 +428,7 @@ void main() {
     bool below = seaBelow();
     vec3 seaAt = cameraPosition - vView.xyz;
     if (below ? seaLost(seaAt) : seaHidden(seaAt)) {
-      gl_FragColor = vec4(seaSeen(below ? vec3(0.) : seaBody, seaAt, below), 1.);
+      gl_FragColor = vec4(below ? seaSeen(vec3(0.), seaAt, true) : mix(seaBody, airColour, smoothstep(fogNear, fogFar, distance(seaAt, seaEye))), 1.);
       #include <colorspace_fragment>
       return;
     }
@@ -534,7 +536,7 @@ void main() {
 }
 // The exact same sky as the dome at the far clip, including on battery saver.
 // Compute this per vertex on Low, where the fog sometimes cuts across a peak.
-const GRADIENT = `
+export const GRADIENT = `
 vec3 gradient(vec3 dir, vec3 sun, vec3 horizon, vec3 high, bool night) {
   float up = max(0., dir.y);
   vec3 sky = mix(horizon, high, smoothstep(0.0, 0.52, up));
@@ -641,7 +643,7 @@ void main() {
     bool below = seaBelow();
     vec3 seaAt = vSeaAt;
     if (below ? seaLost(seaAt) : seaHidden(seaAt)) {
-      gl_FragColor = vec4(seaSeen(below ? vec3(0.) : seaBody, seaAt, below), 1.);
+      gl_FragColor = vec4(below ? seaSeen(vec3(0.), seaAt, true) : mix(seaBody, airColour, smoothstep(fogNear, fogFar, distance(seaAt, seaEye))), 1.);
       #include <colorspace_fragment>
       return;
     }
@@ -805,7 +807,7 @@ void main() {
     bool below = seaBelow();
     vec3 seaAt = cameraPosition + vMvPos * mat3(viewMatrix);
     if (below ? seaLost(seaAt) : seaHidden(seaAt)) {
-      gl_FragColor = vec4(seaSeen(below ? vec3(0.) : seaBody, seaAt, below), 1.);
+      gl_FragColor = vec4(below ? seaSeen(vec3(0.), seaAt, true) : mix(seaBody, airColour, smoothstep(fogNear, fogFar, distance(seaAt, seaEye))), 1.);
       #include <colorspace_fragment>
       return;
     }
@@ -1012,7 +1014,7 @@ void main() {
     bool below = seaBelow();
     vec3 seaAt = cameraPosition + vMvPos * mat3(viewMatrix);
     if (below ? seaLost(seaAt) : seaHidden(seaAt)) {
-      gl_FragColor = vec4(seaSeen(below ? vec3(0.) : seaBody, seaAt, below), 1.);
+      gl_FragColor = vec4(below ? seaSeen(vec3(0.), seaAt, true) : mix(seaBody, airColour, smoothstep(fogNear, fogFar, distance(seaAt, seaEye))), 1.);
       #include <colorspace_fragment>
       return;
     }
@@ -1095,7 +1097,8 @@ void main() {
 /** The same sky, shadows, lamps and night vision as the banks. `fast` uses a cheaper shader for distant vista water and Low quality.
  * `part` is for the sea: inside the fence, where it shows what is under it, or what goes on from there to the horizon. */
 export function water(time: { value: number }, ripples: Ripples, sky: Color, fast = false, reflection?: Reflection, part?: 'clear' | 'far') {
-  const clear = part === 'clear';
+  // It lies still along the fence, and out from there.
+  const clear = part === 'clear', flat = part === 'far' || fast && !clear;
   const m = lit(new MeshLambertMaterial()), before = m.onBeforeCompile;
   m.customProgramCacheKey = () => (fast ? 'distantWater' : reflection ? 'mirroredWater' : 'water') + (part ?? '') + seaKey();
   m.userData.ultra = { kind: 'water', fast, reflection, time, ripples, sky, clear, far: part === 'far' };
@@ -1113,12 +1116,12 @@ export function water(time: { value: number }, ripples: Ripples, sky: Color, fas
     s.uniforms.fishShadows = ripples.fishShadows;
     s.uniforms.rings = ripples.rings; s.uniforms.ringCount = ripples.count;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-${fast && !clear ? '' : SWELL}
+${flat ? '' : SWELL}
 attribute float shallows;
 attribute vec4 channel;
 varying vec4 vWater;
 varying vec3 vChannel;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-${fast && !clear ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
+${flat ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
 vWater = vec4(transformed, shallows);
 vChannel = channel.xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WATER_PARS + (reflection ? `
@@ -1228,7 +1231,7 @@ void main() {
     sky = mix(disc, sky, smoothstep(size - .0018, size + .0018, box));
   }
   #ifdef OCEAN
-    sky = mix(airColour, sky, smoothstep(-.05, 0., dir.y));
+    sky = mix(airColour, sky, smoothstep(-.05, -.02, dir.y));
   #endif
   gl_FragColor = vec4(sky, 1.0);
   #include <colorspace_fragment>

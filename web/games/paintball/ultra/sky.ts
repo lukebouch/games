@@ -26,13 +26,6 @@ export function gradient(dir: V3, sun: V3, horizon: V3, high: V3, night: boolean
   return sky;
 }
 
-/** What the sun or moon adds to the sky round about it. */
-export function halo(dir: V3, sun: V3, night: boolean) {
-  const d = dir.dot(sun).oneMinus().max(0);
-  const glow = (night ? vec3(.04, .08, .16) : vec3(1.07, .69, .23)).mul(smoothstep(0, .6, d).oneMinus().div(d.mul(42).add(1)));
-  return night ? glow : glow.add(u.sunColour.mul(u.glow.mul(.21).div(d.mul(78).add(1))));
-}
-
 function density(p: V3) {
   const h = p.y.sub(CLOUD_BASE).div(32);
   const uv = weatherUV(p.xz);
@@ -97,14 +90,16 @@ export function skyMaterial(o: { high: Color; horizon: Color; night: boolean; di
     const sky = gradient(dir, sun, horizon, high, o.night).toVar();
     if (aurora) sky.addAssign(aurora(dir));
     If(d.lessThan(.6), () => {
-      sky.addAssign(halo(dir, sun, o.night));
+      const glow = smoothstep(0, .6, d).oneMinus().div(d.mul(42).add(1));
+      sky.addAssign((o.night ? vec3(.04, .08, .16) : vec3(1.07, .69, .23)).mul(glow));
+      if (!o.night) sky.addAssign(u.sunColour.mul(u.glow.mul(.21).div(d.mul(78).add(1))));
       const box = max(dir.dot(east).abs(), dir.dot(sun.cross(east)).abs());
       const size = (o.night ? .039 : .063) * o.disc;
       const disc = o.night ? vec3(.67 * 1.4, .78 * 1.4, 1.4) : vec3(4.5, 4.5, .88 * 4.5);
       sky.assign(mix(disc, sky, smoothstep(size - .0018, size + .0018, box)));
     });
     // Over a sea it goes on below the horizon as the haze the water ends in.
-    if (o.ocean) sky.assign(mix(u.air, sky, smoothstep(-.05, 0, dir.y)));
+    if (o.ocean) sky.assign(mix(u.air, sky, smoothstep(-.05, -.02, dir.y)));
     return vec4(o.night ? sky : cloudSky(sky, dir, sun, vec3(u.sunColour)), 1);
   })();
   return m;

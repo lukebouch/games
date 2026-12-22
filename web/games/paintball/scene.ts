@@ -31,6 +31,7 @@ import { Underwater } from './underwater.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
+import { FAR_EYE, FAR_SKY, farMeshes, farSea } from './far/look.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
@@ -97,7 +98,7 @@ export class Field {
   private waterFast = water(this.time, this.ripples, this.bg, true);
   /** Deep water, on a map that has it. */
   private sea?: Sea;
-  private farSea?: { mesh: Mesh; material: Material };
+  private farSea?: { mesh: Mesh; material: Material; fast: Material };
   /** Whether the camera is under water. Not in a dry room down there. Known from `updateFrustum` on, before anything of the frame is drawn. */
   get under() { return !!this.sea?.under; }
   /** What is wholly above the sea is drawn as on any map, by materials that know nothing of water. These are their twins that do, for what
@@ -176,8 +177,8 @@ export class Field {
     const size = this.gl.capabilities.maxTextureSize;
     if (size < 2048) s.shadow.mapSize.set(size, size);
     this.scene.add(s, s.target, this.sky, this.paint.mesh);
-    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other.
-    this.things = new Boxes(5000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
+    // Each fighter is up to 117 with a light, so 25 of them (with someone lying splatted) 2925, then 220 balls, 260 drops, 54 for 6 flags, 24 for two to carry, 16 for each grenade and 36 for each sentry, with room for two dozen of the one and a dozen and a half of the other. Splashdown's 24 are up to 5200 all in the air together, dressed and under their canopies, besides its plane and finds.
+    this.things = new Boxes(9000, lit(new MeshLambertMaterial())); this.things.mesh.receiveShadow = true;
     // Up to 56, midway through a reload.
     this.hands = new Boxes(HAND_BOXES, gunFinish(lit(new MeshLambertMaterial())));
     this.shades = new Boxes(40, contact());
@@ -262,6 +263,7 @@ export class Field {
       const cGnd = new Color(p.hemiGround).multiplyScalar(LIT.day[0]);
       return { sun: w.sun, sunCol: [cSun.r, cSun.g, cSun.b], hemiSky: [cSky.r, cSky.g, cSky.b], hemiGround: [cGnd.r, cGnd.g, cGnd.b], bounce: true, shadows: true };
     })();
+    this.dayWorld = dayWorld;
     this.matMain = this.twofold(sea => night
       ? nightStaticMat({ shadows: true, field: true, highLights: shows.length > 0, sea })
       : dayStaticMat({ bounce: true, shadows: true, field: true, sea }));
@@ -277,6 +279,10 @@ export class Field {
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
     this.dayFogNear = w.backdrop.land ? 110 - mist * 24 : 60;
     this.dayFogFar = w.backdrop.land ? 1050 - mist * 260 : 190;
+    // Out where there are islands kilometres off, the air is clearer, and the eye sees them.
+    const far = w.backdrop.land?.far;
+    if (far) { this.dayFogNear = far.clear * 0.06; this.dayFogFar = seen.clear.value = far.clear; }
+    this.cam.far = far ? FAR_EYE : 1600; this.lastFov = 0;
     this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : new Fog(p.fog, this.dayFogNear, this.dayFogFar);
     seen.air.value = this.scene.fog.color;
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
@@ -401,6 +407,7 @@ export class Field {
     const dome = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar, !!this.sea);
     if (this.sea) { const wet = skyDome(night ? NIGHT.sky : p.sky, horizon, night, p.disc, this.polar, true, true); wet.geometry.dispose(); this.pair(dome.material as Material, wet.material as Material); }
     this.distant.push(dome);
+    if (w.backdrop.land?.far) dome.scale.setScalar(FAR_SKY);
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
@@ -435,6 +442,40 @@ export class Field {
     this.sunlight();
     this.clearPaint();
     this.ultra?.setWorld(w, night, this.casters());
+  }
+  private dayWorld: DayBake | undefined;
+  private guest: Mesh[] = [];
+  /** What stands on the field for one match only: `w` is the world with it, and each of `shots` some of it, baked by itself where it stands. Whatever stood there before is taken away. */
+  guests(w: World, shots: readonly Shot[]) {
+    const stuff = this.matMain;
+    if (!stuff) return;
+    const gone = new Set(this.guest), stay = <T extends Mesh | Points>(l: T[]) => l.filter(m => !gone.has(m as Mesh));
+    for (const m of gone) { this.scene.remove(m); m.geometry.dispose(); }
+    this.moving = this.moving.filter(m => !m.mesh || !gone.has(m.mesh));
+    this.land = stay(this.land); this.landSolid = stay(this.landSolid); this.detailNear = stay(this.detailNear); this.detailMid = stay(this.detailMid); this.extras = stay(this.extras); this.fogCull = stay(this.fogCull);
+    this.guest = [];
+    this.world = w; this.deco = decoNear(w);
+    const add = (g: BufferGeometry, material: Material, cast: boolean) => {
+      const m = new Mesh(g, material);
+      m.castShadow = cast; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
+      this.guest.push(m); this.scene.add(m);
+      return m;
+    };
+    let ride: Material | undefined;
+    for (const b of shots) {
+      const parts = (q: Shot['detailNear'], cast: boolean) => (q?.idx.length ? patches(q, 40, false, this.dayWorld) : []).map(g => { g.setAttribute('surface', g.getAttribute('normal')); return add(g, stuff, cast); });
+      const solid = parts(b, true);
+      this.landSolid.push(...solid); this.land.push(...solid); this.fogCull.push(...solid); for (const m of solid) this.fogCullSet.add(m);
+      this.detailNear.push(...parts(b.detailNear, false)); this.detailMid.push(...parts(b.detailMid, false));
+      for (const part of b.wheels) {
+        const m = add(shape(part), ride ??= lit(new MeshLambertMaterial({ vertexColors: true })), false), way = part.motion, pose = animate(m, way);
+        this.extras.push(m); this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r: sweepRadius(m, way) });
+      }
+    }
+    // Drawn at the quality in use from the next frame, with the sun's shadows done again.
+    this.appliedLevel = null;
+    this.sunlight();
+    this.ultra?.setWorld(w, this.night, this.casters());
   }
   /** The arena's large moving parts, which cast moving shadows on Ultra by day. */
   private casters() { return this.moving.flatMap(m => m.cast && m.mesh && !this.heavens.includes(m.mesh) ? [m.mesh] : []); }
@@ -552,9 +593,13 @@ export class Field {
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
       const m: Mesh = new Mesh(g, this.waterFast); m.renderOrder = 1;
       this.extras.push(m);
-      // Unless there is a sea on both sides of the fence, which is all one.
-      if (this.sea) { this.farSea = { mesh: m, material: water(this.time, this.ripples, this.bg, false, undefined, 'far') }; m.material = this.farSea.material; }
+      // Unless there is a sea on both sides of the fence, which is all one, or islands far out in it.
+      if (v.far || this.sea) {
+        const make = (fast: boolean) => farSea(this.time, this.ripples, this.bg, fast), fast = make(true);
+        this.farSea = { mesh: m, fast, material: this.sea ? make(false) : fast }; m.material = this.farSea.material;
+      }
     }
+    if (v.far) this.extras.push(...farMeshes(v.far, this.bg));
   }
   /** Goes with the camera, so the sky is never any nearer. */
   private distant: (Mesh | Points)[] = [];
@@ -680,7 +725,7 @@ void main() {
     const mats = new Set<Material>();
     for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); if (plane.fast) mats.add(plane.fast); }
     this.waterPlanes = [];
-    if (this.farSea) mats.add(this.farSea.material); this.farSea = undefined;
+    if (this.farSea) { mats.add(this.farSea.material); mats.add(this.farSea.fast); } this.farSea = undefined;
     this.reflectionSkip = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
       this.scene.remove(m); m.geometry.dispose();
@@ -705,7 +750,7 @@ void main() {
     this.waterMeshes = []; this.vistaNear = []; this.vistaMid = []; this.vistaFar = []; this.vistaTrees = []; this.cloudMeshes = [];
     this.matMain = this.matMainLow = this.matGround = this.matGroundLow = null;
     this.matVistaNear = this.matVistaNearLow = this.matVistaFar = this.matVistaFarLow = null;
-    this.extras = []; this.distant = []; this.country = null;
+    this.extras = []; this.distant = []; this.country = null; this.guest = [];
     this.appliedLevel = null;
   }
   clearPaint() { this.paint.clear(); this.ripples.clear(); }
@@ -812,7 +857,7 @@ void main() {
     for (const { material, meshes, fast } of this.waterPlanes) for (const m of meshes) {
       m.material = low ? fast ?? this.waterFast : material; m.receiveShadow = !low;
     }
-    if (this.farSea) this.farSea.mesh.material = low ? this.waterFast : this.farSea.material;
+    if (this.farSea) this.farSea.mesh.material = low ? this.farSea.fast : this.farSea.material;
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
     if (!low && !this.night) {

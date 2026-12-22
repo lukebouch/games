@@ -5,7 +5,11 @@ import * as R from './rules.ts';
 import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { step, type Jumper } from './drop.ts';
-import { LOOT } from './places.ts';
+import { CLEARINGS, LOOT, PLACES } from './places.ts';
+import { KNOWN, stock } from './stock.ts';
+import { CRATES, HIGH, SINK, dueAt, overGround } from './drops/supply.ts';
+import { HOLD_L, HOLD_W, LIP, headingOf } from './flight.ts';
+import { ABOARD } from './protocol.ts';
 import { placeFor } from '../paintball/gear.ts';
 import { GUN_OF, KINDS, deal, most, type Kind } from './gear.ts';
 import * as P from '../paintball/physics.ts';
@@ -23,10 +27,16 @@ function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5) {
   return { m, go, press, me: m.find(1)!, body: m.find(1)!.body as Jumper };
 }
 
+/** How many places in the plane have someone in them. */
+const stands = (v: { aboard: number[] }) => new Set(Array.from({ length: v.aboard.length / ABOARD }, (_, i) => v.aboard.slice(i * ABOARD + 1, (i + 1) * ABOARD).join())).size;
+/** Until they are down, or a few minutes at the most. */
+const down = (it: ReturnType<typeof setup>, k: Partial<K.Control> = {}) => { for (let i = 0; i < 400 && (it.body.aboard || it.body.air); i++) it.go(0.5, k); };
+const back = (it: ReturnType<typeof setup>) => ({ fwd: 1, yaw: K.tidy({ ...K.IDLE, yaw: headingOf(it.m.flight) + Math.PI }).yaw });
+
 test('everyone starts in the plane with a pistol, and nobody shares a stand', () => {
   const { m } = setup({ fill: 3 }, 3), v = m.view();
   assert.equal(m.players.length, 24);
-  assert.equal(new Set(v.aboard).size, 24); assert.ok(!v.aboard.includes(0));
+  assert.equal(stands(v), 24);
   assert.ok(m.players.every(p => p.weapon.gun === G.PISTOL && p.grenades === 0));
   assert.equal(new Set(m.players.filter(p => !isRobot(p.id)).map(p => p.team)).size, 1);
 });
@@ -36,7 +46,7 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
     const { m } = setup({ party: R.SOLO, fill: 3 }, people), v = m.view();
     assert.equal(m.players.length, 24); assert.equal(m.players.filter(p => isRobot(p.id)).length, 24 - people);
     assert.ok(m.players.every(p => p.team === G.SOLO));
-    assert.equal(new Set(m.players.map(p => p.color)).size, 24); assert.equal(new Set(v.aboard).size, 24);
+    assert.equal(new Set(m.players.map(p => p.color)).size, 24); assert.equal(stands(v), 24);
   }
   const { m } = setup({ party: R.SOLO, fill: 3 }, 1);
   m.join(2, 20);
@@ -45,57 +55,59 @@ test('every man standing seats 24, each alone in a colour of their own, robots g
 test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
   const { m, go } = setup({ party: R.SOLO, fill: 3, minutes: 6 }, 1, 9);
   go(G.COUNTDOWN + 6 * 60 + 60);
-  assert.ok(m.result, m.phase.name);
+  assert.match(m.result ?? m.phase.name, /at Splashdown!$/);
   assert.equal(m.view().won?.length, 1);
 });
-test('a jump takes them out, a press opens their parachute, and landing ends it and leaves it there, with no shot fired on the way', () => {
-  const { m, go, body, me } = setup({ fill: 0 });
-  go(G.COUNTDOWN + 0.2);
-  go(0.2, { b: K.JUMP }); assert.ok(body.aboard, 'not before the shore'); go(5);
-  go(0.1, { b: K.JUMP });
-  assert.ok(!body.aboard && body.air && !body.air.open && body.y > 150);
-  go(1.5); assert.ok(!body.air.open && body.vy < -10, 'falling');
-  go(0.1, { b: K.JUMP }); assert.ok(body.air.open);
+test('they walk about in the plane, which carries them along, and its walls and shut ramp keep them in', () => {
+  const it = setup({ fill: 0 }), { go, body } = it, h = headingOf(it.m.flight);
+  go(G.COUNTDOWN + 0.1); const from = { ...body.aboard!.at };
+  go(0.5, { fwd: 1, yaw: h }); const at = body.aboard!.at;
+  assert.ok(at.z < from.z - 1.5 && Math.abs(at.x - from.x) < 0.1, 'forward, up the hold');
+  go(0.2, { b: K.JUMP }); assert.ok(body.aboard!.at.y > 0.3, 'and a jump is only a hop'); go(0.6);
+  go(1, { side: 1, yaw: h }); assert.ok(body.aboard!.at.x > 1.8 && body.aboard!.at.x < HOLD_W / 2);
+  const shut = setup({ fill: 0 }); shut.go(G.COUNTDOWN + 2.5, back(shut));
+  assert.ok(shut.body.aboard && shut.body.aboard.at.z < HOLD_L / 2);
+});
+test('running off the ramp opens their parachute at once, and landing ends it and leaves it there, with no shot fired on the way', () => {
+  const it = setup({ fill: 0 }), { m, go, body, me } = it;
+  go(G.COUNTDOWN + 6); assert.ok(body.aboard);
+  for (let i = 0; i < 300 && body.aboard; i++) go(TICK, back(it));
+  assert.ok(!body.aboard && body.air && body.air.open > 0 && body.y > 225);
+  go(2); assert.equal(body.air!.open, 1);
   go(8); const y = body.y, x = body.x, z = body.z;
   go(4, { b: K.FIRE | K.holding(G.PISTOL) });
   assert.equal(me.weapon.ammo, me.weapon.hopper);
   assert.ok(Math.hypot(body.x - x, body.z - z) > 35 && y - body.y < 30, 'it glides');
   assert.equal(m.chutes.length, 0);
-  for (let i = 0; i < 160 && body.air; i++) go(0.5);
+  down(it);
   assert.ok(!body.air && me.alive);
   assert.equal(m.chutes.length, 1); assert.equal(m.chutes[0].by, 1); const { p } = m.chutes[0];
   assert.ok(Math.hypot(p[0] - body.x, p[2] - body.z) < 8);
   go(20, { fwd: 1 }); assert.deepEqual(m.view().chutes, [{ ...m.chutes[0], p }], 'it stays where it came down');
 });
-test('a parachute opens by itself in time, wherever they jump', () => {
-  for (const wait of [4, 6, 8, 10, 12, 14]) for (const seed of [1, 2, 3]) {
-    const { go, body } = setup({ fill: 0 }, 1, seed);
-    go(G.COUNTDOWN + wait); go(0.1, { b: K.JUMP });
-    let vy = 0; for (let i = 0; i < 6000 && body.air; i++) { vy = body.vy; go(TICK); }
-    assert.ok(vy > -11, `down at ${vy} m/s after ${wait} s`);
+test('whoever stays in is hurried out of the back over the island, from anywhere in the hold', () => {
+  for (let seed = 1; seed < 7; seed++) {
+    const { m, go, body } = setup({ fill: 0 }, 1, seed), k = { fwd: 1, yaw: K.tidy({ ...K.IDLE, yaw: headingOf(m.flight) }).yaw };
+    let z = 0; for (let i = 0; i < 6000 && body.aboard; i++) { z = body.aboard.at.z; go(TICK, k); }
+    assert.ok(!body.aboard && z > LIP - 0.5, 'off the ramp'); assert.ok(Math.abs(body.x) < m.world.w / 2 - 2 && Math.abs(body.z) < m.world.d / 2 - 2);
   }
-});
-test('whoever stays in is sent out before the far shore', () => {
-  const { m, go, body } = setup({ fill: 0 });
-  go(70);
-  assert.ok(!body.aboard);
-  assert.ok(Math.abs(body.x) <= m.world.w / 2 && Math.abs(body.z) <= m.world.d / 2);
 });
 test('prediction replays the ride and the way down exactly', () => {
   const { m, go, body, me } = setup({ fill: 0 });
-  go(G.COUNTDOWN + 6);
+  go(G.COUNTDOWN + 1);
   const copy = structuredClone(body), gun = structuredClone(me.weapon);
   for (let i = 0; i < 1500; i++) {
-    const k = K.tidy({ ...K.IDLE, b: i === 5 || i === 90 ? K.JUMP : 0, side: Math.sin(i / 90), fwd: Math.cos(i / 130), yaw: i / 900, pitch: -0.3 });
+    // About the hold for a while, and then out.
+    const k = K.tidy({ ...K.IDLE, b: i % 90 === 5 ? K.JUMP : i % 200 > 170 ? K.CROUCH : 0, ...(i > 400 && i < 800 ? { fwd: 1, yaw: headingOf(m.flight) + Math.PI } : { side: Math.sin(i / 90), fwd: Math.cos(i / 130), yaw: i / 900 }), pitch: -0.3 });
     step(m.world, copy, gun, k, false); go(TICK, k);
   }
-  assert.ok(body.air?.open);
+  assert.equal(body.air?.open, 1);
   assert.deepEqual(copy, body);
 });
 /** Someone down on the island by themselves, with a way to put finds at their feet. */
 function landed() {
-  const it = setup({ fill: 0 }), { m, go, body } = it, at = LOOT[0];
-  go(75, { pitch: -1 });
+  const it = setup({ fill: 0 }), { m, body } = it, at = LOOT[0];
+  down(it, { pitch: -1 });
   const put = (...kinds: Kind[]) => { m.loot.fill(0); m.dropped = kinds.map((kind, i) => ({ id: 1000 + i, kind, p: [...at] as [number, number, number] })); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 }); };
   const bag = () => P.bagOf(it.me.weapon).map(h => [h.gun, h.ammo, h.spare]), hold = (g: G.Gun) => ({ b: K.holding(g) });
   return { ...it, put, bag, hold, lies: () => m.dropped.map(d => d.kind) };
@@ -201,10 +213,10 @@ test('there are no ranks: splats earn nothing, and nobody is told of a rank', ()
 });
 
 test('a sentry is rare, one is carried at a time, and it stands where it is set down', () => {
-  const { m, go, me, body } = setup({ fill: 0 }, 1), dealt = deal(20_000, seeded(3)), share = dealt.filter(n => KINDS[n - 1] === 'sentry').length / dealt.length;
+  const it = setup({ fill: 0 }, 1), { m, go, me, body } = it, dealt = deal(20_000, seeded(3)), share = dealt.filter(n => KINDS[n - 1] === 'sentry').length / dealt.length;
   assert.ok(share > 0.01 && share < 0.05, `${share}`);
-  go(200); assert.ok(body.ground && !body.air);
-  const at = LOOT.find(([x, y, z]) => placeFor(m.world, { ...body, x, y, z }, 0))!; m.loot.fill(0); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 });
+  down(it, { pitch: -1 }); assert.ok(!body.aboard && !body.air);
+  const at = LOOT.find(([x, y, z]) => placeFor(m.world, { ...body, x, y, z, ground: true }, 0))!; m.loot.fill(0); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0, wade: false });
   m.dropped = [1, 2].map(id => ({ id, kind: 'sentry' as const, p: [...at] as [number, number, number] }));
   go(0.5); assert.equal(me.sentries, 1); assert.equal(m.dropped.length, 1); m.dropped = [];
   go(0.2, { b: K.holding(G.SENTRY), pitch: -0.4 }); go(0.2, { b: K.holding(G.SENTRY) | K.USE, pitch: -0.4 });
@@ -219,8 +231,8 @@ test('the ring always leaves time to land and look around', () => {
 });
 
 test('the Comet takes whoever crouches at its gate round the park, and the ring still catches a rider', () => {
-  const { m, go, me, body } = setup({ fill: 0 }, 1);
-  go(75, { pitch: -1 }); assert.ok(!body.aboard && !body.air);
+  const it = setup({ fill: 0 }, 1), { m, go, me, body } = it;
+  down(it, { pitch: -1 }); assert.ok(!body.aboard && !body.air);
   const gate = m.world.coaster![0];
   Object.assign(body, { x: gate.x + 1, y: gate.y - 10, z: gate.z + 4, vx: 0, vy: 0, vz: 0, wade: false });
   for (let i = 0; i < 60 && !body.ride; i++) go(1, { b: K.CROUCH });
@@ -228,6 +240,41 @@ test('the Comet takes whoever crouches at its gate round the park, and the ring 
   const { x, z } = body; let far = 0;
   for (let i = 0; i < 18; i++) { go(1); far = Math.max(far, Math.hypot(body.x - x, body.z - z)); }
   assert.ok(body.ride && far > 40, `${far}`);
-  Object.assign(m.ring!, { x: -280, z: -240, r: 50, s: 1 });
+  Object.assign(m.ring!, { x: -280, z: -240, r: 50, s: 1, stages: undefined });
   go(6); assert.ok(!me.alive); assert.equal(me.fate, 'ring');
+});
+
+test('supply drops come down inside the next circle, a golden gun in each, and are done once it is taken', () => {
+  const { m, go, body, me } = setup({ fill: 0, minutes: 6 }, 1, 3), { stages } = m.ring!;
+  const until = (left: number) => { while (m.phase.left * TICK > left) go(0.5, { pitch: -1 }); };
+  go(G.COUNTDOWN + 1); until(dueAt(stages!, 0) + 1); assert.equal(m.view().crates.length, 0);
+  until(dueAt(stages!, 0) - 1); assert.equal(m.view().crates.length, 1);
+  const [c] = m.view().crates, s = stages![1];
+  assert.ok(Math.hypot(c.p[0] - s.x, c.p[2] - s.z) < s.r);
+  assert.ok(overGround(c, m.ticks) > 100); const lay = m.dropped.length;
+  go(HIGH / SINK); assert.equal(overGround(c, m.ticks), 0);
+  const fell = m.dropped.slice(lay); assert.equal(fell.length, 4); assert.ok(fell[0].kind.startsWith('gold')); assert.ok(!m.view().crates[0].done);
+  assert.ok(fell.every(f => Math.hypot(f.p[0] - c.p[0], f.p[2] - c.p[2]) < 1.6));
+  Object.assign(body, { x: fell[0].p[0], y: fell[0].p[1], z: fell[0].p[2], vx: 0, vy: 0, vz: 0 }); go(0.5);
+  assert.ok(P.bagOf(me.weapon).some(h => h.gold)); assert.equal(m.view().crates[0].done, 1);
+});
+test('all the supply drops of a match come, apart from each other, before the last of the ring', { timeout: 120_000 }, () => {
+  for (const seed of [2, 5, 8]) {
+    const { m, me, go } = setup({ fill: 0, minutes: 6 }, 1, seed);
+    for (let i = 0; i < 6 * 60 - 45; i++) { Object.assign(me.body, { x: m.ring!.x, z: m.ring!.z }); me.outside = 0; go(1); }
+    assert.equal(m.view().crates.length, CRATES);
+    for (const c of m.view().crates) assert.ok(CLEARINGS.some(p => p.every((n, i) => n === c.p[i])));
+    assert.ok(m.view().crates.every((c, i) => m.view().crates.slice(i + 1).every(o => Math.hypot(c.p[0] - o.p[0], c.p[2] - o.p[2]) > 30)));
+  }
+});
+test('each place has what it is known for, every match', () => {
+  for (let seed = 1; seed < 20; seed++) {
+    const loot = stock(deal(LOOT.length, seeded(seed)), seeded(seed + 50));
+    assert.equal(loot.length, LOOT.length);
+    for (const [name, { n, kinds }] of Object.entries(KNOWN)) {
+      const p = PLACES.find(p => p.name === name); assert.ok(p, `there is no ${name}`);
+      const has = LOOT.filter(([x, , z], i) => Math.hypot(x - p.x, z - p.z) <= p.r && kinds.includes(KINDS[loot[i] - 1])).length;
+      assert.ok(has >= n, `${name} has ${has}`);
+    }
+  }
 });

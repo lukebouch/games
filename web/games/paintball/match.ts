@@ -86,13 +86,14 @@ export function surprise(s: G.Settings, people: number, rnd: () => number): numb
   return some[Math.floor(rnd() * some.length)].i;
 }
 
-/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, and the song, by its place in SONGS. */
-export type Venue = { map: number; world: World; crowds: G.Crowds; seats: number; song: number };
+/** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, the song, by its place in SONGS, and the game's name. */
+export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; song: number; /** Its own way for Elimination's ring to close. */ ring?: (w: World, rnd: () => number) => Ring };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
   readonly settings: G.Settings;
   readonly map: number;
+  private readonly name: string;
   private readonly song: number;
   readonly world: World;
   readonly teams: boolean;
@@ -142,9 +143,10 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.settings = G.played(ctx.settings);
     const crowd = ctx.players().filter(p => p.connected).length;
     this.map = venue ? venue.map : this.settings.map >= 0 ? this.settings.map : surprise(this.settings, crowd, rnd);
+    this.name = venue?.name ?? G.INFO.name;
     this.world = fieldFor(venue?.world ?? world ?? worldOf(this.map), this.settings.mode);
     this.most = venue?.seats ?? G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
-    this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
+    this.ring = G.isElimination(this.settings.mode) ? venue?.ring?.(this.world, rnd) ?? ringFor(this.world, this.settings.minutes, rnd) : null;
     this.exploring = this.settings.mode === G.EXPLORE;
     this.teams = G.isTeams(this.settings.mode);
     if (this.settings.mode === G.ATTACK_DEFEND) {
@@ -425,6 +427,12 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** How far along a ball's way this tick, 0 to 1, something of this game's own is in it, or null. */
   protected blocks(_ox: number, _oy: number, _oz: number, _dx: number, _dy: number, _dz: number): number | null { return null; }
+  /** A ball of theirs has stopped on what `blocks` last answered for. Rockets go off there instead. */
+  protected struck(_p: Player, _at: K.Vec) {}
+  /** Paint of theirs has landed on the map itself, from a ball or thrown out by a grenade or rocket. */
+  protected painted(_by: number, _at: K.Vec, _n: K.Vec) {}
+  /** A grenade or rocket of theirs has gone off, painting what is within `reach` metres in its sight. */
+  protected boomed(_p: Player, _at: K.Vec, _reach: number) {}
   /** Out for the rest of the match, in Elimination or in overtime. */
   protected eliminate(p: Player, fate: K.Fate) { p.fate = fate; p.lasted = this.ticks; p.back = 0; p.outside = 0; }
   /** A side: a team, or without teams a player. */
@@ -467,6 +475,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
     }
     for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
+    this.boomed(p, at, reach);
   }
   /** A rocket going off where it stopped, a little back along its way so that it isn't inside what it hit. */
   private rocket(b: Flying, x: number, y: number, z: number, spared?: number) {
@@ -477,6 +486,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.burst(p, { x: x - b.vx / l * 0.15, y: y - b.vy / l * 0.15, z: z - b.vz / l * 0.15 }, G.ROCKET_BLAST, b.rewind, spared, true);
   }
   private mark(paint: K.Paint, quiet = false) {
+    this.painted(paint.by, paint.at, paint.n);
     // A water hit still reaches everyone now, but has no mark for someone joining later.
     if (waterOnFace(this.world, paint.at, paint.n) === undefined) {
       this.paint.push(paint); this.newPaint++;
@@ -503,7 +513,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {
         const x = ox + (b.x - ox) * along, y = oy + (b.y - oy) * along, z = oz + (b.z - oz) * along, l = Math.hypot(b.vx, b.vy, b.vz) || 1;
         if (b.view.gun === G.RPG) this.rocket(b, x, y, z);
-        else this.say({ e: 'ding', b: b.view.b, by: b.view.by, at: [K.mm(x), K.mm(y), K.mm(z)], n: [K.mm(-b.vx / l), K.mm(-b.vy / l), K.mm(-b.vz / l)] });
+        else {
+          const by = this.find(b.view.by), at: K.Vec = [K.mm(x), K.mm(y), K.mm(z)];
+          this.say({ e: 'ding', b: b.view.b, by: b.view.by, at, n: [K.mm(-b.vx / l), K.mm(-b.vy / l), K.mm(-b.vz / l)] });
+          if (by) this.struck(by, at);
+        }
         continue;
       }
       // A sentry of the other side in the way this tick, before whatever else it met, takes the hit.
@@ -671,7 +685,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const b of this.balls) this.say({ e: 'gone', b: b.view.b });
     this.balls = []; this.nades = []; this.sentries = [];
     const won = this.won = this.exploring ? [] : this.winners();
-    this.headline = outcome(won, { win: a => `${a} wins at Paintball!`, pair: (a, b) => `${a} and ${b} share the win at Paintball!`, none: 'Nobody is left.' });
+    this.headline = outcome(won, { win: a => `${a} wins at ${this.name}!`, pair: (a, b) => `${a} and ${b} share the win at ${this.name}!`, none: 'Nobody is left.' });
     this.diary?.end(this.headline, won);
     endMusic(this.ctx, 'skirmishEnd', { seed: this.song, fanfare: G.OVER });
   }
@@ -699,7 +713,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;
     if (this.overtime && this.phase.is('play')) view.overtime = 1;
-    if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s) };
+    if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s), ...(this.ring.stages ? { stages: this.ring.stages } : {}) };
     if (this.phase.is('over')) view.won = this.won;
     if (this.nades.length) view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
     if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}) }));

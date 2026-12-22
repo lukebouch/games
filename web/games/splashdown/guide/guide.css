@@ -10,10 +10,10 @@
 .sd-book::after{content:"";position:absolute;z-index:4;inset:.75em 0 .85em;margin:auto;width:3.2em;pointer-events:none;background:linear-gradient(90deg,#0000,#6b50201f 38%,#5a401b52 49%,#fff8 51%,#6b50200f 64%,#0000)}
 .sd-leaf{position:relative;box-sizing:border-box;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--faint) #0000;padding:1.35em 2em 1em 1.7em;background:var(--paper);
   background-image:radial-gradient(circle at 0 0,#d8c08a66,#0000 7em),radial-gradient(circle at 100% 100%,#d8c08a55,#0000 9em)}
+/* Somebody put a cup down on it. */
+.sd-index{background-image:radial-gradient(circle at calc(100% - 1.9em) calc(100% - 2.3em),#0000 3.55em,#a4723a1f 3.58em 3.65em,#0000 3.68em 4.06em,#a4723a26 4.1em 4.48em,#0000 4.52em),radial-gradient(circle at 0 0,#d8c08a66,#0000 7em),radial-gradient(circle at 100% 100%,#d8c08a55,#0000 9em)}
 .sd-index{border-radius:.5em 0 0 .5em;box-shadow:-.18em .18em 0 #e8d9b2,-.34em .34em 0 #d9c897}
 .sd-page{border-radius:0 .5em .5em 0;box-shadow:.18em .18em 0 #e8d9b2,.34em .34em 0 #d9c897;padding:1.35em 1.7em 1em 2.2em}
-/* Somebody put a cup down on it. */
-.sd-index::before{content:"";position:absolute;right:-2.6em;bottom:-2.2em;width:9em;height:9em;box-sizing:border-box;border:.42em solid #a4723a26;border-radius:50%;outline:.1em solid #a4723a1f;outline-offset:-.85em;pointer-events:none}
 .sd-guide :is(h2,h4){margin:0;font-weight:400;font-family:var(--display);letter-spacing:0}
 .sd-guide :where(p,ul,dl,dd,figure){margin:0;padding:0}
 .sd-guide button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:#0000}
@@ -24,8 +24,13 @@
 .sd-leaf>header i{color:var(--soft);font-size:.98em;text-align:right;text-wrap:balance}
 .sd-about{padding:.45em 0 .5em;color:var(--soft)}
 /* ---- the tabs along the top ---- */
-.sd-tabs{position:absolute;z-index:0;left:1.8em;right:4em;bottom:calc(100% - .8em);display:flex;gap:.35em;align-items:flex-end}
-.sd-guide .sd-tab{--c:#e8d9b2;padding:.42em .95em 1.1em;border-radius:.55em .55em 0 0;background:var(--c);color:#fff;font:700 1.02em/1.2 var(--body);white-space:nowrap;translate:0 .5em;transition:translate .15s;text-shadow:0 .06em .1em #0006}
+/* They never reach the way out of the book. Where there isn't room for them all they slide, and fade into an arrow at whichever end there are more. */
+.sd-tabs{--l:0em;--r:0em;position:absolute;z-index:0;left:1.5em;right:4em;bottom:calc(100% - 1.3em)}
+.sd-row{display:flex;gap:.35em;align-items:flex-end;overflow:auto hidden;overscroll-behavior:contain;scrollbar-width:none;padding:.35em .3em .5em;-webkit-mask:linear-gradient(90deg,#0000 calc(var(--l)*.35),#000 var(--l),#000 calc(100% - var(--r)),#0000 calc(100% - var(--r)*.35));mask:linear-gradient(90deg,#0000 calc(var(--l)*.35),#000 var(--l),#000 calc(100% - var(--r)),#0000 calc(100% - var(--r)*.35))}
+.sd-tabs.before{--l:3em}.sd-tabs.after{--r:3em}
+.sd-tabs::before,.sd-tabs::after{position:absolute;z-index:1;bottom:.92em;font:400 1.8em/1 var(--display);color:var(--paper);pointer-events:none}
+.sd-tabs.before::before{content:"‹";left:0}.sd-tabs.after::after{content:"›";right:0}
+.sd-guide .sd-tab{--c:#e8d9b2;flex:none;padding:.42em .95em 1.1em;border-radius:.55em .55em 0 0;background:var(--c);color:#fff;font:700 1.02em/1.2 var(--body);white-space:nowrap;translate:0 .5em;transition:translate .15s;text-shadow:0 .06em .1em #0006}
 .sd-guide .sd-tab:first-child{color:var(--ink);text-shadow:none}
 .sd-guide .sd-tab:is(.at,:hover){translate:0 0}
 .sd-guide .sd-shut{position:absolute;z-index:6;right:.7em;top:-2.35em;width:2.3em;height:2.3em;display:grid;place-items:center;border-radius:50%;background:var(--paper);color:var(--ink)}
@@ -34,6 +39,7 @@
 .sd-guide .sd-turn{position:absolute;z-index:6;top:50%;width:2.4em;height:3.6em;margin-top:-1.8em;display:grid;place-items:center;border-radius:.6em;background:#fff6e0;color:var(--ink);font:400 2em/1 var(--display);font-size:1.7em;box-shadow:0 .14em 0 #0004}
 .sd-turn.prev{left:-1.55em}.sd-turn.next{right:-1.55em}
 .sd-guide .sd-turn:disabled{opacity:0;pointer-events:none}
+.sd-place{display:none}
 .sd-turning{position:absolute;z-index:3;top:.75em;bottom:.85em;overflow:hidden;pointer-events:none;backface-visibility:hidden}
 .sd-turning.sd-page{right:.8em;width:calc(50% - .8em);transform-origin:0 50%}
 .sd-turning.fore{animation:sd-fore .42s ease-in both}.sd-turning.aft{animation:sd-aft .3s ease-in both}
@@ -84,21 +90,24 @@
 .sd-leaf>footer{margin-top:auto;padding-top:.5em;text-align:center;color:var(--soft);font-size:.86em}
 /* ---- a phone turned on its side: the picture beside the words ---- */
 @media(max-height:480px){
-  .sd-guide{font-size:clamp(10.5px,1.5vw,13px)}
-  .sd-book{width:min(100vw - 5em,70em);height:calc(100dvh - 3.6em);margin-top:2.2em}.sd-keys{display:none}
+  .sd-guide{font-size:clamp(11.5px,1.5vw,13px)}
+  .sd-book{width:min(100vw - 5.4em - 2*max(env(safe-area-inset-left),env(safe-area-inset-right)),70em);height:calc(100dvh - 3.6em);margin-top:2.2em}.sd-keys{display:none}
   .sd-page figure{flex:none;height:13em}.sd-index .sd-grid{flex:none;grid-auto-rows:6.6em}
-  .sd-guide .sd-tab,.sd-guide .sd-shut{min-height:2.6em}
+  .sd-guide .sd-tab{min-height:2.6em}.sd-guide .sd-shut{top:-2.75em;width:3em;height:3em}
+  .sd-leaf>.sd-title h2{font-size:2.9em}.sd-title small{text-wrap:balance}.sd-index figure{min-height:6em}.sd-owner{padding:.4em 0 0}
 }
 /* ---- a phone held upright: a page at a time ---- */
 @media(max-width:700px) and (orientation:portrait){
-  .sd-page{--alone:1}
+  /* The pages are turned from a strip of the binding, under the page. */
+  .sd-page{--alone:1}.sd-book{--strip:calc(4.1em + env(safe-area-inset-bottom))}
   .sd-guide{font-size:clamp(13.5px,3.9vw,19px)}.sd-guide[open]{place-content:end center;gap:0}
-  .sd-book{grid-template-columns:1fr;width:100vw;height:calc(100dvh - 4.2em - env(safe-area-inset-top));margin:0;padding:.5em .5em calc(.6em + env(safe-area-inset-bottom));border-radius:.9em .9em 0 0}
+  .sd-book{grid-template-columns:1fr;width:100vw;height:calc(100dvh - 4.2em - env(safe-area-inset-top));margin:0;padding:.5em .5em var(--strip);border-radius:.9em .9em 0 0}
   .sd-book::after,.sd-keys,.sd-book:not(.one) .sd-page,.sd-book.one .sd-index{display:none}
-  .sd-leaf,.sd-turning.sd-page{border-radius:.5em;padding:1.1em 1.1em 3.6em}.sd-turning,.sd-turning.sd-page{inset:.5em .5em calc(.6em + env(safe-area-inset-bottom));width:auto}
-  .sd-tabs{left:.6em;right:0;overflow:auto hidden;scrollbar-width:none;padding:0 3.6em .5em 0;margin-bottom:-.5em}.sd-guide .sd-tab{flex:none;padding-top:.6em;font-size:.95em}
-  .sd-guide .sd-shut{right:.5em;top:-2.9em;width:2.6em;height:2.6em;box-shadow:0 0 0 .3em #0c1a1e}
-  .sd-guide .sd-turn{top:auto;bottom:calc(.75em + env(safe-area-inset-bottom));margin:0;width:3em;height:1.75em;box-shadow:inset 0 0 0 .1em var(--faint)}.sd-turn.prev{left:.6em}.sd-turn.next{right:.6em}
+  .sd-leaf,.sd-turning.sd-page{border-radius:.5em;padding:1.1em}.sd-turning,.sd-turning.sd-page{inset:.5em .5em var(--strip);width:auto}
+  .sd-tabs{left:.3em;right:4em}.sd-guide .sd-tab{padding-top:.6em;font-size:.95em}
+  .sd-guide .sd-shut{right:.5em;top:-3.3em;width:3.1em;height:3.1em}
+  .sd-guide .sd-turn{top:auto;bottom:calc(.29em + env(safe-area-inset-bottom));margin:0;width:3.4em;height:1.88em}.sd-turn.prev{left:.3em}.sd-turn.next{right:.3em}
+  .sd-guide .sd-place{display:block;position:absolute;left:0;right:0;bottom:calc(1.4em + env(safe-area-inset-bottom));text-align:center;color:#fff6e0;font-weight:800}
   .sd-grid,.sd-grid[style*="25"],.sd-grid[style*=": 6"],.sd-grid[style*=":6"]{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:6.9em}
   .sd-page figure{flex:none;height:auto;aspect-ratio:1.28}.sd-more{grid-template-columns:1fr}
   .sd-leaf>footer{display:none}
@@ -129,6 +138,8 @@
 .sd-here canvas{flex:1;min-width:0;width:100%;object-fit:contain}
 .sd-guide-open{display:none}
 .touch:not(.pad) .sd-log.out+.sd-guide-open{display:block;position:absolute;left:8px;top:300px;width:232px;box-sizing:border-box;padding:9px 10px;border:3px solid #20283a;border-radius:0;background:#fff6e0;color:#20283a;font:700 15px/1 var(--body);text-align:center;pointer-events:auto;z-index:2}
+/* On the smallest phones on their side the log goes nearly to the bottom, so it is across from it. */
+@container(max-height:350px){.touch:not(.pad) .sd-log.out+.sd-guide-open{left:auto;right:8px;top:104px;width:auto}}
 /* ---- the ways in ---- */
-.pb-menu .pb-options+.pb-options{margin-left:0}@media(max-width:760px){.pb-menu footer:has(.pb-options+.pb-options){flex-wrap:wrap;justify-content:flex-end}}
+.pb-menu .pb-options+.pb-options{margin-left:0}@media(max-width:760px){.pb-menu footer:has(.pb-options+.pb-options){flex-wrap:wrap;justify-content:flex-end;gap:.5rem;& .pb-options{font-size:1rem;padding:.5em .8em}}}
 .sd-keep-do{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}.sd-guide-n{margin-left:.55em;opacity:.75;font-weight:600}

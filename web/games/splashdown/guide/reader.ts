@@ -41,17 +41,22 @@ export const guideButton = () => { const b = open(); return button('ghost', open
 
 /** Makes the book. There is only ever one, and it keeps its place. */
 function bind() {
-  const dialog = el('dialog', 'sd-guide'), book = el('div', 'sd-book'), left = el('section', 'sd-leaf sd-index'), right = el('section', 'sd-leaf sd-page'), tabs = el('nav', 'sd-tabs');
+  const dialog = el('dialog', 'sd-guide'), book = el('div', 'sd-book'), left = el('section', 'sd-leaf sd-index'), right = el('section', 'sd-leaf sd-page'), tabs = el('div', 'sd-row'), shelf = el('nav', 'sd-tabs', tabs);
   const back = button('sd-turn prev', () => leaf(-1), '‹'), on = button('sd-turn next', () => leaf(1), '›'), shut = button('sd-shut', () => dialog.close(), drawn('', '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" d="M5 5l14 14M19 5L5 19"/></svg>', 'Close the guide'));
-  const keys = el('p', 'sd-keys');
+  const keys = el('p', 'sd-keys'), place = el('p', 'sd-place');
   back.ariaLabel = 'The page before'; on.ariaLabel = 'The next page'; dialog.ariaLabel = 'Field guide';
-  book.append(tabs, left, right, back, on, shut); dialog.append(book, keys);
+  book.append(shelf, left, right, back, place, on, shut); dialog.append(book, keys);
   let chapter: Chapter | null = null, page: Page | null = null, part: string | undefined, stale = true;
   const wide = () => getComputedStyle(right).getPropertyValue('--alone') !== '1';
   const pad = padReader({ dialogs: true }), tell = () => reader?.tell(turned, 0, 0.7);
 
   const cover = button('sd-tab', () => go(null, null), el('span', '', 'Cover')); tabs.append(cover);
   const marks = CHAPTERS.map(c => { const b = button('sd-tab', () => go(c, null), el('span', '', c.name)); b.style.setProperty('--c', c.c); tabs.append(b); return b; });
+
+  /** Says at either end of the tabs whether there are more that way. */
+  const ends = () => { shelf.classList.toggle('before', tabs.scrollLeft > 3); shelf.classList.toggle('after', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 3); };
+  tabs.addEventListener('scroll', ends, { passive: true }); new ResizeObserver(ends).observe(tabs);
+  tabs.addEventListener('wheel', e => { if (!e.deltaX) tabs.scrollLeft += e.deltaY; }, { passive: true });
 
   /** The title page: whose it is, and a picture of whoever went into it last. */
   function front(): Node[] {
@@ -102,8 +107,9 @@ function bind() {
     right.replaceChildren(...(chapter && page ? entry(chapter, page) : wide() ? contents() : [])); right.scrollTop = 0;
     book.classList.toggle('one', !!page); book.style.setProperty('--c', chapter?.c ?? '#7a6a45'); right.dataset.id = page?.id ?? '';
     cover.classList.toggle('at', !chapter); marks.forEach((m, i) => { m.classList.toggle('at', CHAPTERS[i] === chapter); m.ariaCurrent = String(CHAPTERS[i] === chapter); });
+    place.textContent = page && chapter ? `${chapter.pages.indexOf(page) + 1} of ${chapter.pages.length}` : '';
     // On a phone there are more of them than there is room for.
-    const tab = chapter ? marks[CHAPTERS.indexOf(chapter)] : cover; tabs.scrollTo({ left: tab.offsetLeft - tabs.clientWidth * 0.3, behavior: still() ? 'auto' : 'smooth' });
+    const tab = chapter ? marks[CHAPTERS.indexOf(chapter)] : cover; tabs.scrollTo({ left: tab.offsetLeft - tabs.clientWidth * 0.3, behavior: still() ? 'auto' : 'smooth' }); ends();
     back.disabled = !chapter; on.disabled = chapter === CHAPTERS.at(-1) && page === chapter?.pages.at(-1);
     keys.textContent = forDevice({ keys: 'Arrow keys turn the page · Esc closes it', pad: 'LB and RB turn the page · B closes it', touch: '' });
   }
@@ -111,7 +117,7 @@ function bind() {
   function go(c: Chapter | null, p: Page | null) {
     if (c && !p && wide()) p = c.pages.find(q => open()[q.id]) ?? c.pages[0];
     if (c === chapter && p === page) return;
-    const place = (a: Chapter | null, b: Page | null) => (a ? (CHAPTERS.indexOf(a) + 1) * 1000 + (b ? a.pages.indexOf(b) + 1 : 0) : 0), fore = place(c, p) > place(chapter, page), had = book.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.id : undefined;
+    const rank = (a: Chapter | null, b: Page | null) => (a ? (CHAPTERS.indexOf(a) + 1) * 1000 + (b ? a.pages.indexOf(b) + 1 : 0) : 0), fore = rank(c, p) > rank(chapter, page), had = book.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.id : undefined;
     const old = still() ? null : (wide() ? right : page ? right : left).cloneNode(true) as HTMLElement;
     if (old) for (const [i, a] of [...(wide() ? right : page ? right : left).querySelectorAll('canvas')].entries()) { const b = old.querySelectorAll('canvas')[i]; b.width = a.width; b.height = a.height; b.getContext('2d')!.drawImage(a, 0, 0); }
     chapter = c; page = p; part = undefined; lay();

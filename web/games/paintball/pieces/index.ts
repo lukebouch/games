@@ -36,6 +36,7 @@ import './sunken.ts';
 import './wrecks.ts';
 import './sea-lab.ts';
 import './reef.ts';
+import './seabed.ts';
 import './moorings.ts';
 import './thrills.ts';
 import './hoards.ts';

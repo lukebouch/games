@@ -25,6 +25,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** Their jetpack is burning. */ jet?: true;
   /** The line of the hook they threw, while it is out. */ line?: Line;
   /** E was down last tick, so that holding it is one press. */ gripped?: true;
+  /** Somebody who lives here is near enough to talk to (folk/), so E is for them. */ talk?: true;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
   /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** The great wave, while there is one, for sea/surface.ts seaAt, and once it has them off their feet. */ tide?: Tide; tumble?: Tumble;

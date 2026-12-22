@@ -21,13 +21,14 @@ import './models.ts';
 import { showArms } from './show.ts';
 import { inHand } from './things.ts';
 import { BUSH, CLOUD, DUCK, PAD, PROP, SPRINKLER, TENT, THINGS, cloth, clouds, flies, rests, thrown, type Prop, type Tossed } from './rules.ts';
+import { bare } from '../bare.ts';
 
 const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 /** People down on the flat at Harvest Farm, a few metres apart along x, with nothing lying about. The odd ones are on one side and the even ones on the other. */
 const FLAT = [8, -2] as const;
 function yard(people = 2, seed = 4) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const m = new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SIDES, twist: NONE }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed)), seq = new Map<number, number>();
+  const m = bare(new Splashdown({ settings: { ...R.defaults(), fill: 0, party: R.SIDES, twist: NONE }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, seeded(seed))), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
   /** Everyone's controls for a while, by id. Whoever isn't given any stands still with a gun. */
   const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}) => { for (let i = 0; i < Math.round(seconds / TICK); i++) { for (const p of m.players) press(p.id, ks[p.id] ?? { b: K.holding(p.weapon.gun) }); m.tick(); } };

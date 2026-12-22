@@ -23,8 +23,8 @@ export type Thing = (typeof THROWN)[number] | (typeof SET_DOWN)[number];
 export const POCKET = { grenades: { n: 2, most: 6 }, sentry: { n: 1, most: 1 }, smoke: { n: 2, most: 4 }, duck: { n: 2, most: 4 }, pad: { n: 2, most: 4 }, tent: { n: 1, most: 2 }, sprinkler: { n: 1, most: 2 } } as const satisfies Partial<Record<Kind, { n: number; most: number }>>;
 export type Pocketed = keyof typeof POCKET;
 export const isPocketed = (k: Kind): k is Pocketed => k in POCKET;
-/** How often each is dealt, out of their sum. Pistols only lie where they were left. */
-const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 3, jets: 3, hook: 4, key: 1.5, blunderbuss: 2.6, bouncer: 2.6, bubbles: 2.4, slingshot: 2.6, smoke: 2.8, duck: 2.6, pad: 2.4, tent: 2.8, sprinkler: 2.4, bush: 2.4 };
+/** How often each is dealt, out of their sum. Pistols only lie where they were left, and keys are counted out, one for each gilded chest. */
+const ODDS: Record<Kind, number> = { rifle: 20, sniper: 9, machine: 12, rpg: 4, pistol: 0, goldRifle: 1.2, goldSniper: 1.2, goldMachine: 1.2, goldPistol: 1.2, paint: 28, grenades: 15, smock: 11, sentry: 3, wings: 5, boots: 5, radar: 4, scuba: 4, fins: 2.5, jets: 3, hook: 4, key: 0, blunderbuss: 2.6, bouncer: 2.6, bubbles: 2.4, slingshot: 2.6, smoke: 2.8, duck: 2.6, pad: 2.4, tent: 2.8, sprinkler: 2.4, bush: 2.4 };
 export const GUN_OF: Partial<Record<Kind, Gun>> = { rifle: RIFLE, sniper: SNIPER, machine: MACHINE, rpg: RPG, pistol: PISTOL, goldRifle: RIFLE, goldSniper: SNIPER, goldMachine: MACHINE, goldPistol: PISTOL, blunderbuss: BLUNDERBUSS, bouncer: BOUNCER, bubbles: BUBBLES, slingshot: SLINGSHOT };
 export const isGold = (k: Kind) => k.startsWith('gold');
 export const kindOf = (h: { gun: Gun; gold?: true }) => KINDS.find(k => GUN_OF[k] === h.gun && isGold(k) === !!h.gold) ?? 'pistol';
@@ -58,3 +58,9 @@ export const deal = (n: number, rnd: () => number): number[] => Array.from({ len
   let u = rnd() * KINDS.reduce((a, k) => a + ODDS[k], 0);
   return 1 + KINDS.findIndex(k => (u -= ODDS[k]) < 0);
 });
+/** Puts `n` golden keys about in one of those, where there was only a tin of paint or nothing, so that no place loses what it is known for. */
+export function hideKeys(loot: number[], n: number, rnd: () => number): number[] {
+  const out = [...loot], plain = out.flatMap((k, i) => !k || KINDS[k - 1] === 'paint' ? [i] : []);
+  for (; n > 0 && plain.length; n--) out[plain.splice(Math.floor(rnd() * plain.length), 1)[0]] = 1 + KINDS.indexOf('key');
+  return out;
+}

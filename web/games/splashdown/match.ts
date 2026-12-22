@@ -16,16 +16,18 @@ import { arms } from './arms/arms.ts';
 import { suits } from './arms/guns.ts';
 import { hasRoom, pocket, pocketOf } from './arms/pocket.ts';
 import { chests } from './chests/chests.ts';
+import { isGilded, marksOf } from './chests/hoard.ts';
 import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { rides } from './rides/rides.ts';
 import { tools } from './gadgets/tools.ts';
-import { toys } from './toys/toys.ts';
+import { coming } from './wave/coming.ts';
+import { scoutToys, toys } from './toys/toys.ts';
 import type { Host, Part } from './parts.ts';
 import { skies } from './skies/skies.ts';
 import { steer } from './pilot.ts';
 import { BEYOND, LIP, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
-import { GUN_OF, KINDS, LOAD, POCKET, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind } from './gear.ts';
+import { GUN_OF, KINDS, LOAD, POCKET, SLOTS, WORN, deal, gunWith, inAll, isGold, isPocketed, isWorn, kindOf, most, roundsOf, weightOf, type Find, type Kind, hideKeys } from './gear.ts';
 import { island, isIsland } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
 import { closingRing } from './closing.ts';
@@ -94,15 +96,15 @@ export class Splashdown extends PaintballMatch {
     this.long = ticksOf(this.flight);
     this.day = dayFor(ctx.settings.twist, rnd);
     const { swap } = DAYS[this.day];
-    this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
+    this.loot = hideKeys(stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n), marksOf(this.world, 'chest').filter(isGilded).length, rnd);
     const host = this.host();
     const sky = skies(host, ctx.settings.sky, ctx.settings.minutes * 60, ctx.music);
     if (sky.wind) this.flight.wind = sky.wind;
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), arms(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky];
+    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), toys(host), sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
-    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
+    if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.parts.reduce<Spot | null>((to, q) => q.heed ? q.heed(p, to) : to, this.quest(p)); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return this.parts.reduce((far, q) => far * (q.sight?.() ?? 1), lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1))); }; }
   }
   override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
@@ -112,7 +114,8 @@ export class Splashdown extends PaintballMatch {
       world: this.land, teams: this.teams, rnd: this.rnd, find: id => this.find(id),
       get players() { return players(); }, get ticks() { return ticks(); }, get played() { return played(); }, get left() { return left(); }, get lying() { return lying(); }, get ring() { return ring(); }, get over() { return over(); },
       inside: (x, z, seconds) => inRing(this.ring!, left() - seconds, x, z),
-      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
+      lay: (kind, at, n) => this.lay(kind, at, n), wants: (p, f) => this.wants(p, { kind: f.kind, n: f.n ?? this.loaded(f.kind) }), disarm: p => this.disarm(p), wash: (wet, rough) => { this.wash(wet, rough); for (const q of this.parts) q.soaked?.(rough); }, surge: top => { this.world.surge = this.land.surge = top; }, drown: p => this.lose(p, 'sea'), dab: (by, at, n, on) => this.dab(by, at, n, on),
+      sweep: covered => [...this.lying()].filter(f => covered(...f.p)).map(f => { f.take(); return { kind: f.kind, n: f.n, p: f.p }; }),
       squirt: (by, x, y, z, yaw, pitch, gun) => { this.balls.push(...this.fired(by, P.shot(x, y, z, yaw, pitch, by.id, this.ticks, gun), 0, gun, true)); },
     };
   }
@@ -150,7 +153,8 @@ export class Splashdown extends PaintballMatch {
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
   }
-  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { this.chutes.push({ by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }); }
+  /** Where they last came down, as a cannon or a geyser has them do it again. */
+  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
   protected override after(p: Player, k: K.Control) { for (const q of this.parts) q.after?.(p, k); }
   /** Nobody is splatted on the way down. */
   protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.parts.some(q => q.safe?.(p)) || super.safe(p, rewind); }
@@ -197,16 +201,18 @@ export class Splashdown extends PaintballMatch {
   // ---- finds ----
   /** How many balls a gun nobody has had yet comes with, or how many there are of what goes in a pocket. */
   private loaded(kind: Kind) { const gun = GUN_OF[kind]; return gun === undefined ? isPocketed(kind) ? POCKET[kind].n : 0 : roundsOf(gun, isGold(kind)); }
-  private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; take(): void }> {
+  private *lying(): Generator<{ kind: Kind; n: number; p: readonly [number, number, number]; far?: true; take(): void }> {
     for (let i = 0; i < this.loot.length; i++) if (this.loot[i]) { const kind = KINDS[this.loot[i] - 1]; yield { kind, n: this.loaded(kind), p: LOOT[i], take: () => { this.loot[i] = 0; } }; }
     for (const f of this.dropped) yield { kind: f.kind, n: f.n ?? this.loaded(f.kind), p: f.p, take: () => { this.dropped = this.dropped.filter(o => o !== f); } };
+    for (const q of this.parts) for (const f of q.lies?.() ?? []) yield { ...f, n: this.loaded(f.kind) };
   }
   /**
    * Whether they'd have it without being asked: a gun there is room for, paint a gun of theirs has room for, and any gear they lack.
    * Robots fill up only once they run low, and leave what they can't use: the RPG, which is aimed on the map, bounce pads, and what is only for getting about or finding people.
    */
-  private wants(p: Player, { kind, n }: { kind: Kind; n: number }) {
+  private wants(p: Player, { kind, n, far }: { kind: Kind; n: number; far?: true }) {
     const bot = isRobot(p.id), b = p.body as Jumper, bag = P.bagOf(p.weapon), gun = GUN_OF[kind];
+    if (bot && far) return false;
     if (gun !== undefined) {
       const h = bag.find(h => h.gun === gun);
       if (!n || bot && gun === G.RPG) return false;
@@ -338,6 +344,6 @@ export class Splashdown extends PaintballMatch {
 
 export const splashdown = R.GAME.server({
   input: read, start: ctx => new Splashdown(ctx), wire: K.wire as never,
-  prepare: s => { if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
+  prepare: s => { scoutToys(island(), 1.5); if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
 });
 export type { Input };

@@ -25,12 +25,13 @@ import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
-import { ABOVE, BELOW, Sea, sea } from './sea.ts';
+import { ABOVE, BELOW, type Flow, Sea, sea } from './sea.ts';
 import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
-import { skyBy, type Sky } from './heavens.ts';
+import { skyBy, type Sky, thinWall } from './heavens.ts';
+import { FAR_EYE, FAR_SKY, farMeshes, farSea } from './far/look.ts';
 import { gunFinish } from './gun-finish.ts';
 import { DRY, Paintwork } from './paintwork.ts';
 import type { UltraView } from './ultra/view.ts';
@@ -56,9 +57,13 @@ type Mover = {
   x?: number; y?: number; z?: number; r?: number;
   /** Small local prop (cow tail, swinging sign, door) that can be distance-culled when far away. */
   small?: boolean;
+  /** It floats on the sea, and goes up and down with it when a game moves that. */
+  floats?: boolean;
   /** Large arena mover inside the sun shadow frustum that casts a dynamic shadow on Ultra. */
   cast?: boolean;
 };
+/** How far off things are lost on a clear day, and on one so thick that nothing past the shore shows, in metres. */
+const FINE = 1050, THICK = 560;
 
 export class Field {
   readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, 1600);
@@ -238,6 +243,8 @@ export class Field {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
     this.flood(w);
+    const wall = this.wall.material as MeshBasicMaterial, thin = !!w.heavens;
+    if (wall.vertexColors !== thin) { this.wall.geometry.dispose(); this.wall.geometry = thin ? thinWall() : new CylinderGeometry(1, 1, 1, 160, 1, true); wall.vertexColors = thin; wall.needsUpdate = true; }
     this.daylightFile = night ? undefined : daylightUrl(w);
     this.outdoors = new Outdoors(w, b.wheels, this.ripples);
     if (!night && w.backdrop.land) {
@@ -274,6 +281,11 @@ export class Field {
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
     this.dayFogNear = w.backdrop.land ? 110 - mist * 24 : 60;
     this.dayFogFar = w.backdrop.land ? 1050 - mist * 260 : 190;
+    // Out where there are islands kilometres off, the air is clearer, and the eye sees them.
+    const far = w.backdrop.land?.far;
+    if (far) { this.dayFogNear = far.clear * 0.06; this.dayFogFar = seen.clear.value = far.clear; }
+    seen.moon.value = night || !!w.heavens?.moon;
+    this.cam.far = far ? FAR_EYE : 1600; this.lastFov = 0;
     this.scene.fog = night ? new Fog(NIGHT.sky, 25, 130) : new Fog(p.fog, this.dayFogNear, this.dayFogFar);
     seen.air.value = this.scene.fog.color;
     this.sun.color.set(p.sun); this.sky.color.set(p.hemiSky); this.sky.groundColor.set(p.hemiGround);
@@ -388,7 +400,7 @@ export class Field {
           this.moving.push({ mesh: m, pose, cast: inArena });
         } else if (way.kind === 'rock' || way.kind === 'wheel' || way.kind === 'sails' || way.kind === 'boat' || way.kind === 'carousel' || way.kind === 'clock' || (way.kind === 'train' && way.track.miniature)) {
           const r = sweepRadius(m, way), small = way.kind === 'train' || (way.kind === 'rock' && r < 3.5);
-          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, cast: inArena && !small && way.kind !== 'clock' });
+          this.moving.push({ mesh: m, pose, x: way.x, y: way.y, z: way.z, r, small, floats: way.kind === 'boat', cast: inArena && !small && way.kind !== 'clock' });
         } else {
           this.moving.push({ mesh: m, pose, cast: inArena });
         }
@@ -399,6 +411,7 @@ export class Field {
     const own = night ? undefined : w.heavens, horizon = own ? seen.air.value : new Color(night ? '#192648' : p.fog);
     this.distant.push(skyDome(night ? NIGHT.sky : own ? this.bg : p.sky, horizon, night, p.disc, own ? own.polar : this.polar, night || own?.moon));
     if (own?.moon) this.distant.push(this.stars());
+    if (w.backdrop.land?.far) this.distant[0].scale.setScalar(FAR_SKY);
     if (night) {
       this.distant.push(this.stars());
       for (const box of w.boxes) if (box.emit === 'meteors') { const sky = meteors(box); this.distant.push(sky.mesh); this.moving.push({ pose: sky.pose }); }
@@ -574,9 +587,10 @@ export class Field {
       for (let i = 0; i < n; i++) nor[i * 4 + 1] = 127, light[i * 4 + 3] = 255;
       g.setAttribute('position', new BufferAttribute(v.water.pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setAttribute('light', new BufferAttribute(light, 4, true)); g.setIndex(new BufferAttribute(n <= 65535 ? new Uint16Array(v.water.idx) : v.water.idx, 1));
       // Distant vista ocean/lake has no ripples or shadows, so always use the lightweight water shader.
-      const m = new Mesh(g, this.waterFast); m.renderOrder = 1;
+      const m = new Mesh(g, v.far ? farSea(this.time, this.ripples, this.bg) : this.waterFast); m.renderOrder = 1; m.userData.openSea = true;
       this.extras.push(m);
     }
+    if (v.far) this.extras.push(...farMeshes(v.far, this.bg));
   }
   /** Goes with the camera, so the sky is never any nearer. */
   private distant: (Mesh | Points)[] = [];
@@ -626,6 +640,19 @@ void main() {
     stars.renderOrder = 3;
     return stars;
   }
+  /** What the water at that height is made of, for a game that draws its own there for a while, whether everything is drawn the plain way just now, and how light it is out there, about 1.4 being a fine noon. */
+  waterAt(y: number) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01);
+    return { time: this.time, ripples: this.ripples, sky: this.bg, reflection: plane?.reflection, clear: !!plane?.fast, far: !!this.world?.backdrop.land?.far, light: this.white.g, plain: this.appliedLevel === 'Low' || saving() };
+  }
+  private flow: Flow | null = null;
+  /** Leaves out the water at that height and the open sea, for a game that says where they are instead, or shows them again. */
+  moveWater(y: number, flow: Flow | null) {
+    const plane = this.waterPlanes.find(p => Math.abs(p.y - y) < 0.01), hidden = !!flow;
+    if (this.sea?.level === y) this.sea.flow(this.flow = flow);
+    // Whether each is drawn at all is for the quality to say.
+    for (const m of [...plane?.meshes ?? [], ...this.extras]) if (plane?.meshes.includes(m as Mesh) || m.userData.openSea) m.layers.set(hidden ? 31 : 0);
+  }
   /** The sky and the air as they are now, in a world with heavens of its own, and how much of the paint out in the open the rain has washed out, 0 to 1. Everything drawn from now on goes by it. */
   skies(s: Sky, wash = 0) {
     const fog = this.scene.fog as Fog | null;
@@ -637,9 +664,12 @@ void main() {
     sea.uniforms.seaHorizon.value.copy(s.air);
     // Moonlight between the trees is faint, and there is none of either under thick cloud.
     seen.shaft.value.setRGB(1, .76, .47).lerp(seen.sunColour.value, .5).multiplyScalar((this.world.heavens.moon ? .1 : 1) * Math.min(1, s.weather.y) * Math.max(0, 1 - 4 * Math.max(0, s.weather.x)));
-    this.dayFogNear = s.near; this.dayFogFar = s.far;
+    // Islands kilometres off are there to be seen on a clear day, and lost like everything else on a thick one.
+    const far = this.world.backdrop.land?.far, fine = Math.min(1, Math.max(0, (s.far - THICK) / (FINE - THICK)));
+    this.dayFogNear = s.near; this.dayFogFar = s.far * (far ? 1 + (far.clear / FINE - 1) * fine * fine : 1);
+    if (far) seen.clear.value = this.dayFogFar;
     // On Low, render() draws them in as far as the device needs.
-    if (this.appliedLevel !== 'Low') { fog.near = s.near; fog.far = s.far; }
+    if (this.appliedLevel !== 'Low') { fog.near = this.dayFogNear; fog.far = this.dayFogFar; }
   }
   /** Changes what it is looked at with. By day it is always bare eyes. */
   look(v: Vision, postcard = false) {
@@ -706,7 +736,7 @@ void main() {
   private torch = false;
   private clearWorld() {
     this.ultra?.setWorld(null);
-    this.sea?.dispose(); this.sea = undefined;
+    this.sea?.dispose(); this.sea = undefined; this.flow = null;
     this.request?.abort(); this.request = undefined;
     this.traced = this.paint.wet.value = false;
     seen.weatherMap.value = null;
@@ -740,6 +770,8 @@ void main() {
     this.extras = []; this.distant = []; this.country = null; this.guest = [];
     this.appliedLevel = null;
   }
+  /** Takes off the paint where `wet` says. */
+  rinse(wet: (x: number, y: number, z: number) => boolean) { this.paint.rinse(wet); }
   clearPaint() { this.paint.clear(); this.ripples.clear(); }
   /** Gold motes off a bell just found. Not for anyone who asked for less motion, or while saving power: the scenery stands still then. */
   sparkle(bell: Box) { if (!still() && !saving()) this.outdoors?.sparkle(bell, seen.drift.value); }
@@ -898,6 +930,7 @@ void main() {
         if (!mv.mesh.visible) continue;
       }
       mv.pose(seen.drift.value, coasterTime);
+      if (this.flow && mv.floats && mv.mesh) { mv.mesh.position.y += this.flow.rise(mv.x!, mv.z!); mv.mesh.updateMatrix(); }
     }
     this.wildlife.begin(); this.smoke.begin();
     const lively = !low && !calm && !scoped && this.vision === EYES;
@@ -1071,6 +1104,7 @@ void main() {
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
     (m.material as MeshBasicMaterial).opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
+    if (w.heavens) { m.position.set(q.x, Math.min(this.cam.position.y, w.ceiling), q.z); m.scale.set(q.r, 1, q.r); return; }
     const lo = this.sea ? -40 : -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }

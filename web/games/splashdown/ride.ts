@@ -20,6 +20,7 @@ import { showLife } from './sea/life.ts';
 import { showLog } from './log/show.ts';
 import { showRides } from './rides/show.ts';
 import { showSwimmers } from './sea/show.ts';
+import { showWave } from './wave/show.ts';
 import { showToys } from './toys/show.ts';
 import type { Mine, Shown, Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
@@ -64,7 +65,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
   paint: 'Paint tin: more for every gun you carry', smock: 'Paint smock: it takes one hit for you',
   wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
   boots: 'Spring boots: you jump more than twice as high', radar: `Radar: ${forDevice({ keys: 'your map (Y)', pad: 'your map', touch: 'your map' })} shows everyone within ${RADAR} m`,
-  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: 'Golden key: it opens a gilded chest',
+  scuba: 'Scuba tank: stay under water as long as you like', fins: 'Fins: you swim nearly twice as fast', key: `Golden key: ${forDevice({ keys: 'your map (Y) shows what it opens', pad: 'your map shows what it opens', touch: 'it opens a gilded chest' })}`,
   jets: `Jetpack: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} in the air to fly`, hook: `Grappling hook: ${forDevice({ keys: 'press E', pad: 'press RB', touch: 'tap Hook' })} to throw it at a wall and be pulled there`,
   blunderbuss: 'Blunderbuss: get close', bouncer: 'Bouncer: shoot it round corners', bubbles: 'Bubble Blower: leave some where they will walk', slingshot: 'Slingshot: nobody hears it',
   smoke: 'Smoke pots: nobody sees through the cloud', duck: 'Decoy ducks: robots and radars take one for you', pad: 'Bounce pads: they throw whoever steps on them', tent: 'Pop-up tent: it stops paint for a while', sprinkler: 'Sprinkler: set it down and stand back',
@@ -72,7 +73,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showArms, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound];
+const shows = (air: Air) => [showRadio(air), showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showVisitors, showBadges, showLog, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showArms];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -94,7 +95,7 @@ export const ride: Extra['open'] = given => {
   let got: number | null = null;
   const mine = () => me() as Mine | null;
   const air = new Air();
-  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), laden: id => wings(id) || parts.some(p => p.back?.(id)) };
+  const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
   const parts: Shown[] = shows(air).map(open => open(stage));
   /** The first answer any of them has. */
   const first = <T>(ask: (p: Shown) => T | null | undefined): T | null => { for (const p of parts) { const a = ask(p); if (a !== null && a !== undefined) return a; } return null; };
@@ -112,7 +113,8 @@ export const ride: Extra['open'] = given => {
   /** Down where they landed. It falls if they were seen coming down, and otherwise has been there a while. */
   function lay(c: Chute) {
     const w = world();
-    if (heaps.has(c.by) || !w) return;
+    const had = heaps.get(c.by);
+    if (!w || had && Math.hypot(had.x - c.p[0], had.z - c.p[2]) < 0.5) return;
     const from = flyers.get(c.by);
     heaps.set(c.by, { ...heap(w, c, from ? { ...from } : null), at: from && !still() ? time : -Infinity });
     if (c.by === myId && from) tell(crumple, 0, 0.8);
@@ -128,6 +130,7 @@ export const ride: Extra['open'] = given => {
   const each = (f: (kind: Kind, x: number, y: number, z: number) => void) => {
     v!.loot.forEach((n, i) => { if (n) f(KINDS[n - 1], ...LOOT[i] as [number, number, number]); });
     for (const d of v!.dropped) f(d.kind, ...d.p);
+    for (const p of parts) p.lies?.(f);
   };
   return {
     world: (w, next) => parts.reduce((a, p) => p.world?.(a, next as View) ?? a, w),
@@ -164,7 +167,7 @@ export const ride: Extra['open'] = given => {
         ease(myId, m.air, 1 - Math.exp(-dt * 28));
         if (was !== undefined) round += turn(flyers.get(myId)!.head - was);
       }
-      for (const c of v.chutes) lay(c);
+      for (const c of v.chutes) if (c.by !== myId || !m?.laid) lay(c);
       // Yours is down as soon as you are, without waiting for word of it.
       if (m?.laid) lay({ by: myId, p: [m.laid[0], m.laid[1], m.laid[2]], yaw: m.laid[3] });
       for (const all of [flyers, riders]) for (const [id, f] of all) if (f.seen < time - 0.5) all.delete(id);
@@ -250,6 +253,7 @@ export const ride: Extra['open'] = given => {
     card: open => first(p => p.card?.(open)),
     radio: () => air.on,
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
+    flood: () => first(p => p.flood?.()),
     gadget: () => first(p => p.gadget?.()),
     pocket: held,
     used() { for (const p of parts) p.used?.(); },

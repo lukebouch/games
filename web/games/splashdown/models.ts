@@ -8,6 +8,7 @@ import { MACHINE, PISTOL, RIFLE, RPG, SNIPER } from '../paintball/rules.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
 import { lying as thing } from './arms/things.ts';
 import './arms/models.ts';
+import { key } from './chests/model.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
@@ -185,6 +186,7 @@ export function floating(r: Rig, kind: Kind, t: number) {
   } else if (kind === 'paint') tin(r.move(0, -0.3, 0).rz(0.12));
   else if (kind === 'wings') pack(r);
   else if (kind === 'boots') { for (const s of [-1, 1]) { r.push().move(s * 0.24, -0.35 + s * 0.05, 0); boot(r); r.pop(); } }
+  else if (kind === 'key') key(r.move(0, 0.05, 0), 0.95);
   else if (kind === 'radar') radar(r.move(0, -0.25, 0), t);
   else if (kind === 'bush' || isPocketed(kind)) thing(r, kind, c, t);
   else {

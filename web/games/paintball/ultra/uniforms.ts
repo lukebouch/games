@@ -37,6 +37,7 @@ export const u = {
   warm: reference('value', 'vec4', seen.warm), dusk: reference('value', 'vec4', seen.dusk), sunk: reference('value', 'float', seen.sunk),
   shaft: colour(seen.shaft), ridge: colour(seen.ridge), shade: colour(seen.shade), cream: colour(seen.cream),
   weather: reference('value', 'vec4', seen.weather), bank: reference('value', 'vec4', seen.bank),
+  clear: reference('value', 'float', seen.clear),
   fogNear: reference('fogNear', 'float', state),
   fogFar: reference('fogFar', 'float', state),
   mainView: reference('mirroring', 'float', state).lessThan(.5),

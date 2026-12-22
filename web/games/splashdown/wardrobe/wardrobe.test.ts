@@ -13,10 +13,11 @@ import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { CLOTHS } from './canopies.ts';
 import { dressed, type State } from './clothes.ts';
-import { LAID, lookOf } from './deal.ts';
+import { LAID, REACH, lookOf } from './deal.ts';
 import { RARE, setOut } from './homes.ts';
 import { COMMON, HATS, hatNamed, hatOf } from './hats.ts';
 import { MARK, WAYS, seenFrom } from './seen.ts';
+import { showWardrobe } from './show.ts';
 import { read } from './wish.ts';
 
 const dice = (seed: number) => { let s = seed * 7919 + 1; return () => { s = (s + 0x6d2b79f5) | 0; let n = Math.imul(s ^ s >>> 15, s | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; }; };
@@ -107,4 +108,13 @@ test('a hat somebody found stays on when they change their canopy or come back, 
   const found = on(1); assert.notEqual(found, chef);
   m.input(1, { a: 'wear', hat: chef, canopy: 2 }); assert.equal(on(1), found); assert.deepEqual(m.view().cloths, [1, 2]);
   m.input(1, { a: 'wear', hat: cap === found ? chef + 1 : cap, canopy: 2 }); assert.notEqual(on(1), found);
+});
+
+test('the hat left on a stand is not in the eyes of whoever has just put on the one that was there', () => {
+  let boxes = 0;
+  const rig: object = new Proxy({}, { get: (_, k) => () => { if (k === 'box' || k === 'up') boxes++; return rig; } }), eye = { x: 0, y: 1.6, z: 0 };
+  const show = showWardrobe({ field: { things: { rig }, cam: { position: eye }, inView: () => true }, myId: 1, me: () => null, now: () => 0 } as never);
+  show.view!({ outfits: 1, hats: [], cloths: [], strewn: [], stands: [5, 0, 5], racks: [hatNamed('Top hat')], players: [], phase: 'play', smocks: [] } as never, null as never);
+  const seen = (far: number) => { boxes = 0; Object.assign(eye, { x: 5 + far * 0.6, z: 5 + far * 0.8 }); show.draw!(0, null as never, () => undefined); return boxes > 0; };
+  assert.ok(seen(1.4) && seen(4)); assert.ok(!seen(REACH) && !seen(0.9) && !seen(0));
 });

@@ -94,7 +94,7 @@ export const showFolk: Show = s => {
     point.set(b.x, b.y + o.k.tall + 0.35, b.z).project(field.cam);
     const x = (point.x + 1) / 2 * across, y = Math.min((1 - point.y) / 2 * down, down / 2 - Math.min(70, down * 0.1)) - 12;
     if (point.z > 1 || x < -wide / 3 || x > across + wide / 3) { bubble.style.visibility = 'hidden'; return; }
-    if (time - looked > 0.4) above();
+    if (time - looked > 0.15) above();
     const edge = across > 900 ? across * 0.225 : 8, left = clamp(x - wide / 2, edge, Math.max(edge, across - wide - edge)), top = Math.max(roof, y - tall);
     bubble.style.visibility = ''; bubble.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
     bubble.style.setProperty('--to', `${Math.round(clamp(x - left - wide / 2, 18 - wide / 2, wide / 2 - 18))}px`);

@@ -84,7 +84,7 @@ function ways() {
   for (const [i, k] of THINGS.entries()) thing(r.reset().move(-6 + i * 1.15, 0, -5.2).ry(0.3), k, [2, 9, 8, 5, 2, 4, 0, 1, 6, 10, 7, 8][i], 0.4);
   look([0, 5.4, -15.5], [0, 1.7, 0], 42, 15);
 }
-const lying = (who: number) => { boxes.begin(); const r = boxes.rig; bed(r.reset(), who, setting(0, true), true, who === 3); LOOKS[who].forEach((k, n) => { const p = Object.assign(newPose(), { act: NAP, rest: 2, shut: true, n, less: 'hat' }); strike(k, p, p.j); doll(lie(r.reset(), n), k, p); }); look([-2.6, 3, -3.4], [0.3, 0.6, 0], 36, 5); };
+const lying = (who: number) => { boxes.begin(); const r = boxes.rig; bed(r.reset(), who, setting(0, true), true, who === 3); LOOKS[who].forEach((k, n) => { const p = Object.assign(newPose(), { act: NAP, rest: 2, shut: true, n, less: 'hat' }); strike(k, p, p.j); doll(lie(r.reset(), n), k, p); }); look([-1.3, 1.65, -3.6], [0.3, 0.7, 0], 40, 5); };
 const counts = () => FOLK.map((k, who) => `${k.name}: ${LOOKS[who].map((_, n) => [0, 1, 2].map(f => { boxes.begin(); return one(who, n, { act: WORK, t: 1 }, 0, 0, 0, f); }).join('/')).join(', ')}`);
 declare global { interface Window { folk?: { sheet: typeof sheet; parade: typeof parade; close: typeof close; home: typeof home; ways: typeof ways; lying: typeof lying; counts: typeof counts; who: string[] } } }
 window.folk = { sheet, parade, close, home, ways, lying, counts, who: LOOKS.flatMap((l, i) => l.map((_, n) => `${i}.${n}`)) };

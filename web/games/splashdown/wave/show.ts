@@ -53,7 +53,7 @@ type Float = { kind: number; x: number; z: number; tx: number; tz: number; seen:
 /** Which way it comes from, in words. `way` is where it goes, x to the east and z to the south. */
 function whence([x, z]: readonly [number, number]) {
   const ns = z < -0.4 ? 'south' : z > 0.4 ? 'north' : '', ew = x < -0.4 ? 'east' : x > 0.4 ? 'west' : '';
-  return ns + ew;
+  return ns && ew ? `${ns}-${ew}` : ns || ew;
 }
 /** The same numbers in every browser. */
 const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imul(n ^ n >>> 15, n | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };

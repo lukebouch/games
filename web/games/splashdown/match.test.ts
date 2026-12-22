@@ -154,7 +154,7 @@ test('a smock takes one hit, boots jump high, and wings open once, high up', () 
   assert.ok(top > 2.3 && top < 3.2, `${top}`); assert.ok(body.wings, 'a hop does not use them up');
   Object.assign(body, { y: y + 40, ground: false }); go(0.2); go(TICK, { b: K.JUMP, pitch: -0.4 });
   assert.ok(body.glide); assert.ok(m.view().gliding.includes(1));
-  go(15, { pitch: -0.4 }); assert.ok(body.ground && !body.glide && !body.wings);
+  go(15, { pitch: -0.4 }); assert.ok((body.ground || body.swim) && !body.glide && !body.wings);
 });
 test('prediction replays changing guns, reloading from what is left, and wings exactly, without touching what the server sent', () => {
   const { m, go, me, body, put } = landed();

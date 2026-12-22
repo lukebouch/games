@@ -125,7 +125,7 @@ export const showFolk: Show = s => {
   /** Somebody has opened their mouth. */
   function speak(o: One, words: string, cue: number) {
     o.words = words; o.spoke = time; o.stays = Math.min(7, 2.3 + words.length * 0.05);
-    if (words && offTo(o.at) < HEARD) play(o, S.murmur(o.k.voice, words, cue === L.HIT || cue === L.DUCKS || cue === L.WAVE || cue === L.CART ? 1 : cue === L.WOKEN ? -0.6 : 0), 0.9);
+    if (words && offTo(o.at) < HEARD) play(o, S.murmur(o.k.voice, words, cue === L.HIT || cue === L.DUCKS || cue === L.WAVE || cue === L.CART || cue === L.TWISTER || cue === L.SLIDE ? 1 : cue === L.WOKEN ? -0.6 : 0), 0.9);
   }
   /** What they have just begun. */
   function changed(o: One, act: Act) {

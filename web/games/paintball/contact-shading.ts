@@ -296,6 +296,9 @@ void main() {
     this.target.texture.magFilter = LinearFilter;
   }
 
+  /** How far off everything drawn last is, for what is drawn over it. */
+  get depths() { return this.target.depthTexture!; }
+
   draw(gl: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, focus = 0) {
     const { width, height } = gl.domElement;
     const scale = Math.min(0.5, 448 / width);

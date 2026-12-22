@@ -13,6 +13,7 @@ import type { Jumper } from '../jumper.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, HORN, coast, parked, resting, sit, type Craft, type Drive } from './drive.ts';
 import { chauffeur } from './chauffeur.ts';
+import { nowOf, stirs, sway, torn } from '../tempest/sway.ts';
 import { meet, out, room, clear, waterAt, type Pose } from './solid.ts';
 import { REACH, SEATS, besideOf, helm, levelWith, stopped, type Told } from './told.ts';
 
@@ -181,11 +182,13 @@ export const fleet = (host: Host): Part => {
       }
       for (const c of all) {
         for (let i = 0; i < c.seats.length; i++) if (c.seats[i]) { const p = host.find(c.seats[i]); if (!p?.alive || !(i ? jumper(p).seat : jumper(p).drive)) { c.seats[i] = 0; wake(c); } }
-        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at;
+        if (c.seats.some(Boolean) && torn(w, c.at)) for (const id of [...c.seats]) { const p = id && host.find(id); if (p) getOut(p); }
+        const p = c.seats[0] ? host.find(c.seats[0]) : undefined, was = c.at, nature = nowOf(w);
         c.vx = was.vx; c.vz = was.vz;
         if (p) { c.at = jumper(p).drive!; c.awake = true; c.still = 0; }
-        else if (!c.moored && (c.awake || wave)) {
-          c.at = coast(w, was, wave, near(was.x, was.y, was.z, FAR, c));
+        else if (!c.moored && (c.awake || wave || nature && stirs(w, was))) {
+          c.awake = true;
+          c.at = sway(w, coast(w, was, wave, near(was.x, was.y, was.z, FAR, c)), nature?.gale, nature?.slip);
           if (!resting(was, c.at)) c.still = 0; else if (++c.still > SETTLE) { c.awake = false; c.at = { ...c.at, vx: 0, vy: 0, vz: 0, turn: 0, steer: 0, gas: 0 }; c.trail.length = 0; }
         }
         if (c.at.on & HORN) c.toot = host.ticks + TOOT;

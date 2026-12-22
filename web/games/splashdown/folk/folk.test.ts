@@ -8,14 +8,15 @@ import { seeded } from '../../../kit/math.ts';
 import { bare } from '../bare.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
-import type { World } from '../../paintball/world.ts';
+import { lieAt, type World } from '../../paintball/world.ts';
 import type { Host, Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { DAYS } from '../skies/days.ts';
+import { dread } from '../tempest/great.ts';
 import { fieldOf, strewn } from '../toys/toy.ts';
 import { KINDS as TOYS } from '../toys/table.ts';
 import { NONE } from '../twists/days.ts';
-import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK } from './act.ts';
+import { CROSS, DANCE, DOWN, DUCK, GONE, HOVER, NAP, RISE, SAIL, SULK, WATCH } from './act.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
 import { stand } from './ground.ts';
 import { overgrown } from './homes.ts';
@@ -98,6 +99,32 @@ test('those on low ground are well above the great wave while it lasts, and home
   for (const f of low) assert.ok(f.at.y >= 8.9, `${f.k.name} is at ${f.at.y}`);
   h.surge(undefined); go(60);
   for (const f of low) assert.ok(f.at.up === 0 && near(f.at, f.home.work) < 40 && f.act[0] !== HOVER, `${f.k.name} is doing ${f.act[0]}`);
+});
+
+test('from a twister they get under a roof or down a hatch, and are up and about again once it has gone over', () => {
+  for (const who of [PLUM, GUS, DOLLY, NELL]) {
+    const { part, f, go, h } = setup([who, HETTY]), w = h.world, hid = (q = f) => q.act[0] === DOWN && q.at.rest > 2.6 || q.act[0] === DUCK, does = () => `${f.k.name} does ${f.act[0]} for ${f.at.rest} s`;
+    go(2); dread(w, { x: f.at.x + 40, z: f.at.z, r: 75 }); go(5);
+    assert.ok(hid(), does()); if (part.folk[1] && near(part.folk[1].at, f.at) > 120) assert.ok(!hid(part.folk[1]), 'nobody else minds');
+    go(12); assert.ok(hid(), does());
+    dread(w, null); go(8); assert.ok(![DOWN, DUCK, GONE].includes(f.act[0]) && f.at.up === 0, does());
+    // The ring doesn't bring anybody up into it: they are out of its way already.
+    dread(w, { x: f.at.x + 40, z: f.at.z, r: 75 }); go(5); if (f.act[0] !== DOWN) continue;
+    Object.assign(h, { inside: () => false }); go(1); assert.equal(f.act[0], GONE);
+  }
+});
+test('from an avalanche they get off to one side of it if there is time, or else down there too, and come up on top of it', () => {
+  let ran = 0, dug = 0;
+  for (const who of [PLUM, GUS, DOLLY, NELL]) for (const wide of [4, 400]) {
+    const { f, go, h } = setup([who]), w = h.world; go(2);
+    // All of what is to the west of here is under snow in seven seconds.
+    const { x, y } = f.at; let left = 7; const until = (a: number) => (a < x + wide ? left : Infinity);
+    for (let i = 0; i < 14; i++) { dread(w, { x, z: f.at.z, r: 52, until }); left -= 0.5; go(0.5); }
+    if (f.act[0] === WATCH) { ran++; assert.ok(f.at.x >= x + wide - 0.1); } else { dug++; assert.ok(f.act[0] === DOWN && f.at.rest > 2.6, `${f.k.name} does ${f.act[0]}`); }
+    h.nature({ high: w.terrain.h.map(g => g + 1) }); go(2); dread(w, null); go(8);
+    const now = f.act.at(0); assert.ok(now !== DOWN && now !== GONE); if (wide === 400 && Math.abs(y - lieAt({ ...w, high: undefined }, x, f.at.z)) < 0.1) assert.ok(f.at.y > y + 0.4, `${f.k.name} is up at ${f.at.y}, from ${y}`);
+  }
+  assert.ok(ran > 0 && dug > 3, `${ran} ran and ${dug} went down`);
 });
 
 test('paint near them has them down with their hands over their heads, and more of it has them run', () => {

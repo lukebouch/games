@@ -354,6 +354,7 @@ export function stepBall(w: World, b: Ball, targets: Iterable<Target> = []): Imp
   if (w.deeps) soak(w, b);
   const ox = b.x, oy = b.y, oz = b.z, drift = b.as?.drift, size = b.as?.size;
   b.vy -= b.g * TICK;
+  w.gale?.(b);
   if (drift) { const { by, to } = drift; b.vx += (to[0] - b.vx) * by; b.vy += (to[1] - b.vy) * by; b.vz += (to[2] - b.vz) * by; }
   b.x += b.vx * TICK; b.y += b.vy * TICK; b.z += b.vz * TICK;
   const dx = b.x - ox, dy = b.y - oy, dz = b.z - oz, l = Math.sqrt(dx * dx + dy * dy + dz * dz), hit = segment(w, ox, oy, oz, b.x, b.y, b.z);

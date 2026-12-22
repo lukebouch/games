@@ -107,7 +107,7 @@ type Veils = { start: Int32Array; ids: Int32Array };
 /** Something round that stands there for one match without being among the boxes, as whatever game put it there keeps people out of it in its own way: its middle, how wide it is, and from how low to how high. */
 export type Post = { x: number; z: number; r: number; y0: number; y1: number };
 export type Floor = Bounds & { slick?: number };
-export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; /** For robots to go round, along with whatever else is only there for that match. */ posts?: readonly Post[]; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; /** Laid for that match over ground there is a way across, so that robots go over them instead (nav.ts over), and how much of the usual grip each gives, if not all of it. */ floors?: readonly Floor[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; /** For robots to go round, along with whatever else is only there for that match. */ posts?: readonly Post[]; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; /** How high the deep water stands at a spot while a game has it on the move: null where it is dry, and undefined where it lies as ever. For balls, eyes and ears, and not for how people move, which must come out the same on the server and in browsers. */ surge?: (x: number, z: number) => number | null | undefined; /** The height of each square metre of ground as it stands now, in place of the terrain's own, where a game lays something on it that is ground while it lies there. */ high?: Float64Array; /** Changes the speed of a ball where it is, for a game with wind to bend its way. */ gale?: (b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) => void; /** Laid for that match over ground there is a way across, so that robots go over them instead (nav.ts over), and how much of the usual grip each gives, if not all of it. */ floors?: readonly Floor[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -161,7 +161,7 @@ export function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
 /** Height of the bare ground, ignoring boxes. Flat at 0 outside. */
 export function groundAt(w: World, x: number, z: number): number {
   const i = Math.floor(x + w.w / 2), k = Math.floor(z + w.d / 2);
-  return i < 0 || k < 0 || i >= w.w || k >= w.d ? 0 : w.terrain.h[k * w.w + i];
+  return i < 0 || k < 0 || i >= w.w || k >= w.d ? 0 : (w.high ?? w.terrain.h)[k * w.w + i];
 }
 
 /** How the land lies there, whatever is dug in it. What is upstairs or underground is so by this. */
@@ -175,7 +175,7 @@ export const isLarge = (w: { w: number; d: number }) => w.w * w.d > 40_000;
 /** Whether anything that stops players reaches into this box. Touching doesn't count. */
 export function overlaps(w: World, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
   x0 += EPS; y0 += EPS; z0 += EPS; x1 -= EPS; y1 -= EPS; z1 -= EPS;
-  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.terrain.h;
+  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.high ?? w.terrain.h;
   const i0 = lim(Math.floor(x0 + hw), w.w - 1), i1 = lim(Math.floor(x1 + hw), w.w - 1), k0 = lim(Math.floor(z0 + hd), w.d - 1), k1 = lim(Math.floor(z1 + hd), w.d - 1);
   for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
     const c = k * w.w + i;
@@ -191,7 +191,7 @@ export function overlaps(w: World, x0: number, y0: number, z0: number, x1: numbe
 /** How far a box can slide along an axis (0 x, 1 y, 2 z) before something that stops players is in the way. Whatever it is already inside is ignored. */
 export function slide(w: World, axis: 0 | 1 | 2, d: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number {
   if (!d) return 0;
-  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.terrain.h;
+  const { start, ids, b } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.high ?? w.terrain.h;
   const lo = axis === 0 ? x0 : axis === 1 ? y0 : z0, hi = axis === 0 ? x1 : axis === 1 ? y1 : z1;
   const i0 = lim(Math.floor(x0 + hw + (axis === 0 ? Math.min(d, 0) : 0)), w.w - 1), i1 = lim(Math.floor(x1 + hw + (axis === 0 ? Math.max(d, 0) : 0)), w.w - 1);
   const k0 = lim(Math.floor(z0 + hd + (axis === 2 ? Math.min(d, 0) : 0)), w.d - 1), k1 = lim(Math.floor(z1 + hd + (axis === 2 ? Math.max(d, 0) : 0)), w.d - 1);
@@ -217,7 +217,7 @@ export type Hit = { x: number; y: number; z: number; nx: number; ny: number; nz:
 
 /** The first thing that stops balls and sight along a ray, whose direction must be of length 1. */
 export function cast(w: World, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): Hit | null {
-  const { start, ids, b, see } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.terrain.h;
+  const { start, ids, b, see } = w.grid, hw = w.w / 2, hd = w.d / 2, h = w.high ?? w.terrain.h;
   let best = max, axis = -1, sign = 0, box = -2;
   // Where it enters and leaves the map.
   let t = 0, end = max, face = -1;

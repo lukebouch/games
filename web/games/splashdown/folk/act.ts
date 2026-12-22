@@ -4,6 +4,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { World } from '../../paintball/world.ts';
 import type { Spot } from '../parts.ts';
 import { DOWNWIND } from '../skies/today.ts';
+import { onto } from '../tempest/slide.ts';
 import { footing } from './ground.ts';
 
 /**
@@ -12,7 +13,7 @@ import { footing } from './ground.ts';
  * - DUCK has their hands over their head, CROSS shakes a fist, SULK has their back turned, DANCE, HAIL waves, GIVE holds something out, WATCH shades their eyes to look a long way off.
  * - POINT has an arm out the way they face.
  * - PACK is getting their things into a suitcase, and OFF going, suitcase in hand.
- * - RISE goes up in a balloon and away, and HOVER up and stays there until the tick that comes last, or for good while that is 0. SAIL goes off in a boat, the way that comes last. DOWN climbs into a cellar. GONE is gone.
+ * - RISE goes up in a balloon and away, and HOVER up and stays there until the tick that comes last, or for good while that is 0. SAIL goes off in a boat, the way that comes last. DOWN climbs into a cellar, and out again just before the tick that comes last, if there is one and that isn't 0. GONE is gone.
  */
 export const IDLE = 0, WORK = 1, HABIT = 2, NAP = 3, DUCK = 4, CROSS = 5, SULK = 6, DANCE = 7, HAIL = 8, GIVE = 9, WATCH = 10, PACK = 11, OFF = 12, RISE = 13, HOVER = 14, SAIL = 15, DOWN = 16, GONE = 17, POINT = 18;
 /** Paces: a walk, in a hurry, and as fast as they can. */
@@ -54,6 +55,8 @@ export const OPENS = 0.9, UNDER = 2.6;
 /** How far something has got that takes `up` seconds to go at `v`. */
 const along = (t: number, v: number, up: number) => (t <= 0 ? 0 : t < up ? v * t * t / (2 * up) : v * (t - up / 2));
 
+/** Down to the floor there, or up onto whatever snow has come down on it. */
+function level(w: World, o: At, x = o.x, z = o.z) { o.y = footing(w, x, z, o.y); onto(w, o); }
 /** Where somebody is at a tick, on the floors of `w` if there is one. */
 export function where(w: World | null, p: Paces, a: Act, tick: number, o: At): At {
   const t = (tick - a[1]) * TICK, what = a[0];
@@ -64,7 +67,7 @@ export function where(w: World | null, p: Paces, a: Act, tick: number, o: At): A
     o.up = along(t - FILLS, CLIMBS, GATHERS);
     if (what === HOVER) o.up = Math.min(o.up, HIGH, ...(down ? [Math.max(0, along(left, CLIMBS, GATHERS))] : []));
     else { const off = Math.max(0, o.up - HIGH) / CLIMBS * DRIFT; o.x += off * DOWNWIND[0]; o.z += off * DOWNWIND[1]; }
-    if (w) o.y = footing(w, a[HEAD] / 10, a[HEAD + 2] / 10, o.y);
+    if (w) level(w, o, a[HEAD] / 10, a[HEAD + 2] / 10);
     o.y += o.up;
     return o;
   }
@@ -81,11 +84,13 @@ export function where(w: World | null, p: Paces, a: Act, tick: number, o: At): A
     const f = left / d;
     o.x = (a[i] + dx * f) / 10; o.y = (a[i + 1] + (a[i + 4] - a[i + 1]) * f) / 10; o.z = (a[i + 2] + dz * f) / 10;
     o.yaw = Math.atan2(-dx, -dz); o.v = v; o.s = (all + left) / 10; o.rest = Math.min(0, t - lasts(p, a));
-    if (w) o.y = footing(w, o.x, o.z, o.y);
+    if (w) level(w, o);
     return o;
   }
   o.s = all / 10; o.rest = left / 10 / v;
-  if (w) o.y = footing(w, o.x, o.z, o.y);
+  // Whoever comes up again does it all the other way round.
+  if (what === DOWN && a[HEAD + 3]) o.rest = Math.min(o.rest, Math.max(0, (a[HEAD + 3] - tick) * TICK));
+  if (w) level(w, o);
   return o;
 }
 

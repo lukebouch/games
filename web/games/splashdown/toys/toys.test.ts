@@ -12,6 +12,7 @@ import type { Kind as Find } from '../gear.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Host } from '../parts.ts';
+import { GOOD } from './kinds/big.ts';
 import { KINDS } from './table.ts';
 import { Field, furnish, holdsOf, newToy, out, settle, type Kind, type Toy } from './toy.ts';
 import { toys } from './toys.ts';
@@ -21,17 +22,18 @@ const kind = (name: string) => KINDS.find(k => k.name === name)!;
 const someone = (id: number, x = 0, z = 20) => ({ id, team: -1, alive: true, away: false, yaw: 0, body: { ...P.newBody(x, 0, z), ground: true } }) as unknown as Player;
 /** A match with nothing in it but these toys and people. `luck` is what every roll comes to, or a seed's worth of them. */
 function yard(stand: { k: Kind; x?: number; z?: number; is?: number }[], { people = [someone(1)], luck = dice(3), world = flat() }: { people?: Player[]; luck?: () => number; world?: World } = {}) {
-  const laid: { kind: Find; at: readonly [number, number, number] }[] = [], h = {
-    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, disarm: () => null, drown() {},
+  const laid: { kind: Find; at: readonly [number, number, number] }[] = [], disarmed: number[] = [], h = {
+    world, teams: false, players: people, rnd: luck, ticks: 100, played: 0, left: 300, lying: [], inside: () => true, find: (id: number) => people.find(p => p.id === id), wants: () => false, disarm: (p: Player): { kind: Find; n: number } | null => { disarmed.push(p.id); return { kind: 'rifle', n: 9 }; }, drown() {},
     lay(k: Find, at: readonly [number, number, number]) { laid.push({ kind: k, at }); return laid.length; },
   };
   const part = toys(h as unknown as Host, KINDS, stand.map(({ k, x = 0, z = 0, is = 0 }, i) => newToy(i, k, { x, y: 0, z }, 0, is)));
   return {
-    h, laid, part, all: part.toys, by: people[0],
+    h, laid, disarmed, part, all: part.toys, by: people[0],
     wait(seconds: number) { for (let i = 0; i < seconds / TICK; i++) { h.ticks++; part.tick!(); } },
-    /** A ball at the middle of one of its holds, from in front of it. */
+    /** A ball at the middle of one of its holds, from in front of it. Null if it met nothing, or there is nothing left to meet. */
     splat(t: Toy, on = 0, by = people[0]) {
-      const q = holdsOf(t, h.ticks * TICK)[on], p = out(t, q[0], q[1], q[2] + q[5] / 2 + 0.5), to = out(t, q[0], q[1], q[2]), way = [p.x, p.y, p.z, to.x - p.x, to.y - p.y, to.z - p.z] as const, f = part.blocks!(...way);
+      const q = holdsOf(t, h.ticks * TICK)[on]; if (!q || !q[3]) return null;
+      const p = out(t, q[0], q[1], q[2] + q[5] / 2 + 0.5), to = out(t, q[0], q[1], q[2]), way = [p.x, p.y, p.z, to.x - p.x, to.y - p.y, to.z - p.z] as const, f = part.blocks!(...way);
       if (f !== null) part.hit!(by, [p.x, p.y, p.z]);
       return f;
     },
@@ -109,6 +111,99 @@ test('a splatted phone makes another ring, and whoever answers that gets somethi
 test('bees go for whoever is nearest, not whoever woke them', () => {
   const it = yard([{ k: kind('beehive') }], { people: [someone(1, 0, 22), someone(2, 3, 4)] });
   it.splat(it.all[0]); assert.equal(it.all[0].on, 2);
+});
+
+// ---- The bigger things
+const finds = (it: ReturnType<typeof yard>) => it.laid.map(l => l.kind);
+test('the gallery pays for all nine ducks in one go, and puts them up again for whoever is too slow', () => {
+  const it = yard([{ k: kind('shooting gallery') }]), [t] = it.all;
+  for (let i = 0; i < 8; i++) { it.splat(t, i); it.wait(0.2); }
+  it.wait(17); assert.equal(t.n, 0); assert.deepEqual(finds(it), []);
+  for (let i = 0; i < 9; i++) { it.splat(t, i); it.wait(0.2); }
+  const first = it.laid.length; assert.ok(first >= 2); assert.ok(it.laid.some(l => GOOD.includes(l.kind)));
+  it.wait(10); for (let i = 0; i < 9; i++) { it.splat(t, i); it.wait(0.2); }
+  assert.equal(it.laid.length, first + 1, 'less for doing it again');
+});
+test('the striker rings only for whoever times it', () => {
+  const it = yard([{ k: kind('high striker') }]), [t] = it.all, got = new Set<number>();
+  for (let i = 0; i < 24; i++) { it.splat(t); got.add(t.on); const good = it.laid.some(l => GOOD.includes(l.kind)); it.wait(0.7); if (t.on < 10) assert.equal(it.laid.some(l => GOOD.includes(l.kind)), good); it.wait(1.63); }
+  assert.ok(got.has(10) && got.size > 4, [...got].join()); assert.equal(it.laid.filter(l => GOOD.includes(l.kind)).length, 1);
+});
+test('the dish shows whoever set it going where everyone is, for a while', () => {
+  const it = yard([{ k: kind('dish') }], { people: [someone(1), someone(2)] });
+  it.splat(it.all[0]); assert.ok(it.part.own!(1).sweep! > it.h.ticks); assert.equal(it.part.own!(2).sweep, undefined);
+  it.wait(9); assert.equal(it.part.own!(1).sweep, undefined);
+});
+test('the lighthouse shows whom its beam goes over, and nobody else', () => {
+  const it = yard([{ k: kind('lighthouse lens') }], { people: [someone(1, 0, 30), someone(2, 20, 20), someone(3, 900, 900)] }), seen = new Set<number>();
+  it.splat(it.all[0]); for (let i = 0; i < 40; i++) { it.wait(0.25); for (const id of it.part.own!(1).spied ?? []) seen.add(id); assert.equal(it.part.own!(2).spied, undefined); }
+  assert.deepEqual([...seen], [2]); it.wait(20); assert.equal(it.part.own!(1).spied, undefined);
+});
+test('the water tower knocks the gun from the hands of whoever is under it', () => {
+  const it = yard([{ k: kind('water tower') }], { people: [someone(1, 0, 20), someone(2, 1, 1), someone(3, 0, 9)] }), [t] = it.all;
+  for (let i = 0; i < 3; i++) { it.splat(t); it.wait(0.5); } assert.deepEqual(it.disarmed, []);
+  it.splat(t); assert.equal(it.splat(t), null, 'there is nothing left in it'); it.wait(1); assert.deepEqual(it.disarmed, [2]);
+  it.wait(80); assert.equal(t.n, 0, 'and it fills up again');
+});
+test('a rockfall comes down once, on whoever is under it, and something with it', () => {
+  const it = yard([{ k: kind('rockfall') }], { people: [someone(1, 0, 20), someone(2, 0, 1.5)] }), [t] = it.all;
+  it.splat(t, 1); it.wait(3); assert.deepEqual(it.disarmed, [2]); assert.ok(it.laid.length >= 2); assert.ok(t.rounds.length > 0); assert.equal(it.splat({ ...t, n: 0 } as Toy, 1), null);
+});
+test('a grenade among the skittles is a strike, and one ball is one skittle', () => {
+  const it = yard([{ k: kind('skittles') }]), [t] = it.all;
+  it.splat(t, 2); assert.equal(t.n, 4); it.wait(9); assert.equal(t.n, 0);
+  it.part.boom!(it.by, [0, 0.3, 0], 5); assert.equal(t.on, 20); assert.ok(it.laid.length >= 2);
+});
+
+// ---- The secrets
+const totems = (n: number) => Array.from({ length: n }, (_, i) => ({ k: kind('totem'), x: 10 + i * 4 }));
+test('the vault opens once all five totems are awake, in any order and whoever wakes them', () => {
+  const it = yard([{ k: kind('vault') }, ...totems(5)], { people: [someone(1), someone(2), someone(3)] }), [v, ...l] = it.all;
+  assert.deepEqual(l.map(t => t.is), [0, 1, 2, 3, 4]);
+  for (const i of [3, 0, 4, 1]) { it.splat(l[i], 0, it.h.players[i % 2]); it.wait(1); }
+  it.wait(8); assert.equal(it.laid.length, 0); assert.equal(it.part.own!(1).learnt, undefined);
+  it.splat(l[2]); it.wait(8); assert.ok(finds(it).some(k => k.startsWith('gold')));
+  assert.deepEqual([1, 2, 3].map(id => it.part.own!(id).learnt), [['vault'], ['vault'], undefined]);
+  const of = it.laid.length; it.splat(l[2]); it.splat(v); it.wait(8); assert.equal(it.laid.length, of);
+});
+test('a bottle puts a cross on the map of whoever walks into it, where something is buried, until it is dug up', () => {
+  const people = [someone(1), someone(2, 30, 30)], it = yard([{ k: kind('bottle') }, { k: kind('buried treasure'), x: 20, z: -12 }], { people }), [b, t] = it.all;
+  it.wait(1); assert.equal(it.part.own!(1).cross, undefined);
+  Object.assign(people[0].body, { x: 0.5, z: 0.5 }); it.wait(1);
+  assert.deepEqual(it.part.own!(1).cross, [20, -12]); assert.equal(it.part.own!(2).cross, undefined); assert.equal(it.splat(b), null, 'it is gone');
+  // Whoever gets there first may have it.
+  for (let i = 0; i < 4; i++) { it.splat(t, 0, people[1]); it.wait(1); }
+  it.wait(2); assert.ok(it.laid.length >= 3); assert.equal(it.part.own!(1).cross, undefined); assert.deepEqual(it.part.own!(2).learnt, ['treasure']); assert.equal(it.splat(t), null);
+});
+test('the bird’s tune, played back on the chimes, is worth having, and any other is only a tune', () => {
+  const it = yard([{ k: kind('chimes') }, { k: kind('chimes'), x: 12 }]), [t, other] = it.all, tune = [0, 1, 2, 3].map(i => Math.floor((t.is - 1) / 5 ** i) % 5);
+  assert.ok(t.is > 0); assert.equal(other.is, 0, 'one bird is enough');
+  const play = (o: Toy, l: number[]) => { for (const n of l) { it.splat(o, n); it.wait(0.3); } it.wait(2); };
+  play(t, tune.map(n => (n + 1) % 5)); play(other, tune); assert.equal(it.laid.length, 0);
+  play(t, tune); assert.ok(it.laid.length >= 2); assert.deepEqual(it.part.own!(1).learnt, ['tune']);
+  const of = it.laid.length; play(t, tune); assert.equal(it.laid.length, of);
+});
+test('the odd door opens only while its lamp is the colour of what is painted on it', () => {
+  for (const is of [0, 1, 2, 3, 4, 5]) {
+    const it = yard([{ k: kind('odd door'), is }]), [t] = it.all; assert.notEqual(t.n, is, 'never open to begin with');
+    for (let i = 0; i < 6 && t.n !== is; i++) { it.splat(t, 1); it.wait(1.5); assert.equal(it.laid.length, 0); it.splat(t, 0); it.wait(0.5); }
+    it.splat(t, 1); it.wait(1.5); assert.ok(it.laid.length >= 2); assert.deepEqual(it.part.own!(1).learnt, ['door']); assert.equal(it.splat(t, 1), null, 'and there is a way through');
+  }
+});
+test('the stone heads give up what is on their table once all three can see it', () => {
+  const it = yard([{ k: kind('stone heads') }]), [t] = it.all; let turns = 0;
+  for (const i of [0, 1, 2]) { assert.ok(t.n >> i * 2 & 3, 'each is looking away at first'); while (t.n < 64 && t.n >> i * 2 & 3) { assert.equal(it.laid.length, 0); it.splat(t, i); it.wait(0.7); turns++; } }
+  it.wait(3); assert.ok(turns <= 9 && it.laid.length >= 2); assert.deepEqual(it.part.own!(1).learnt, ['heads']);
+});
+test('the wishing well keeps what is thrown in, unless it goes off', () => {
+  const it = yard([{ k: kind('wishing well') }]), [t] = it.all;
+  it.splat(t); it.wait(2); assert.equal(it.laid.length, 0);
+  it.part.boom!(it.by, [6, 0.3, 0], 5); it.wait(2); assert.equal(it.laid.length, 0, 'not from beside it');
+  it.part.boom!(it.by, [0.4, 0.3, 0.2], 5); it.wait(2); assert.ok(it.laid.length >= 2); assert.deepEqual(it.part.own!(1).learnt, ['well']);
+});
+test('no two matches have the same answers', () => {
+  const world = { ...island() }, answers = [1, 2, 3].map(seed => { const l = toys({ world, players: [], rnd: dice(seed), ticks: 0 } as unknown as Host).toys, of = (name: string) => l.filter(t => t.k.name === name); return { tune: of('chimes').map(t => t.is).join(), heads: of('stone heads')[0].n, totems: of('totem').map(t => t.x).join(), buried: of('buried treasure').map(t => t.x).join() }; });
+  for (const what of ['tune', 'totems', 'buried'] as const) assert.equal(new Set(answers.map(a => a[what])).size, 3, what);
 });
 
 const run = (w: World, b: Jumper, m: P.Weapon, yaw: number, ticks: number) => { for (let i = 0; i < ticks; i++) step(w, b, m, K.tidy({ ...K.IDLE, fwd: 1, yaw }), false, i, false); };

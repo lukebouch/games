@@ -1,4 +1,4 @@
-// What each of the island's people would like done, and what they say about it. All of it is on somebody's way, and none of it needs more than walking there, a splat, or E.
+// What each of the island's people would like done, and what they say about it. All of it is on somebody's way, and none of it needs more than walking there, a splat, or G.
 import { DOLLY, FINCHES, GUS, HETTY, NELL, NORMAN, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK } from './people.ts';
 
 /** Something of theirs to bring back. Each has its look in things.ts. */
@@ -6,7 +6,7 @@ export const THINGS = ['hat', 'hen', 'scout', 'boot', 'loaf', 'brush', 'broom', 
 export type Thing = (typeof THINGS)[number];
 /**
  * FETCH: it lies about somewhere, for whoever walks into it. SPLAT: one of the odd things about the island (toys/), to be splatted. POSE: keep still where the painter can see you.
- * CARRY: something to take to somebody else who lives here. POINT: look the way of some place, and press E.
+ * CARRY: something to take to somebody else who lives here. POINT: look the way of some place, and press G.
  */
 export const FETCH = 0, SPLAT = 1, POSE = 2, CARRY = 3, POINT = 4;
 export type Favour = {

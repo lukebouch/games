@@ -45,6 +45,7 @@ export type Host = {
   /** Has balls, eyes and ears go by where this says the sea stands (world.ts World.surge), or by the sea at rest again. */ surge(top: World['surge']): void;
   /** Washes off the paint where `wet` says, and breaks the sentries, and whatever else is set down, where `rough` does. */ wash(wet: (x: number, y: number, z: number) => boolean, rough: (x: number, y: number, z: number) => boolean): void;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** Everything that G would be for, for them, but for whatever has no `reach` (Part): where each is. */ reached(p: Player): Spot[];
   /** They did something, to whichever of its sort `which` says. */ did(p: Player, what: Deed, which: number): void;
   /** Fires a ball of that gun's from somewhere they aren't, which splats whoever it meets as theirs. */ squirt(by: Player, x: number, y: number, z: number, yaw: number, pitch: number, gun: Gun): void;
   /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
@@ -53,6 +54,7 @@ export const jumper = (p: Player) => p.body as Jumper;
 export type Part = {
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
   /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
+  /** What that would be for just now, if it were for this part: where it is, or where they are themselves if they are already at it, or null. */ reach?(p: Player): Spot | null;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
   /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
@@ -87,6 +89,7 @@ export type Stage = Omit<Parameters<Extra['open']>[0], 'me'> & {
   /** What the radio is saying, or null. */ radio(): string | null;
   /** Whether some part has put something on their back, so that nothing else goes there. */ laden(id: number): boolean;
   /** How far whatever floats there stands above or below where it would on the sea at rest, in metres, on the bed at the lowest. */ heave(x: number, z: number): number;
+  /** Whether smoke, or something of the kind, hides one spot from another when nothing of the island does. */ veiled(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean;
   /** Seconds, for whatever only has to go on moving. It stands still for those who asked for less motion. */ now(): number;
 };
 /** Everything is optional. What answers for one person, or with one thing, is asked of each part in turn until one does. See arena.ts Extra for what each is for. */

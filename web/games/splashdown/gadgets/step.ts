@@ -98,7 +98,7 @@ export const pulled = (b: Jumper) => !!b.line?.on && b.line.t >= b.line.n;
 
 /** Throws, lets go and pulls. Null unless it moved them, and otherwise whether a ball left their gun. */
 export function hook(w: World, b: Jumper, m: P.Weapon, k: K.Control): boolean | null {
-  const press = !!(k.b & K.GADGET) && !b.gripped && !b.talk;
+  const press = !!(k.b & K.GADGET) && !b.gripped;
   if (k.b & K.GADGET) b.gripped = true; else delete b.gripped;
   if (!b.hook) { delete b.line; return null; }
   if (press) { if (b.line) delete b.line; else b.line = throwOf(w, b, k); }

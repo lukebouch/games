@@ -4,7 +4,7 @@ import { seeded, shuffle } from '../../../kit/math.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../../paintball/match.ts';
-import { GADGET, type Vec } from '../../paintball/protocol.ts';
+import type { Vec } from '../../paintball/protocol.ts';
 import { BALL_R } from '../../paintball/rules.ts';
 import { roundsOf, GUN_OF, KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
@@ -26,6 +26,8 @@ import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TALK, TODO, stain } from 
 const REACT = 6, THINK = 10;
 /** Metres: how near thanks are given, somebody is spoken to, and somebody is asked from. */
 const THANKS = 3.2, CLOSE = 4.4, HAILS = 9;
+/** What G does goes to whatever is nearest, and something right behind counts as twice this many metres further off than it is. */
+const SQUARELY = 2;
 /** Seconds before the ring that they get ready to go, that somebody they were cross with is not spoken to, between two times they call out, and that paint stays on them, dry and in the rain. */
 const GOES = 48, HUFFS = 22, CALLS = 40, DRIES = 16, RAINS = 5;
 /** How near paint has to land to matter to them, how high up they are safe from the great wave, and how far they will run to be. */
@@ -60,7 +62,7 @@ type Folk = {
 export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: readonly Busy[] = [], only?: readonly number[]): Part & { readonly folk: readonly Folk[]; readonly posts: readonly Post[] } {
   // From where the toys have come to stand, which is never the same twice. Not a roll of the match's own dice, so whatever else those are for comes out as it would without them.
   const rnd = seeded(room.reduce((a, b) => (a * 31 + Math.round(b.x * 10) * 7 + Math.round(b.z * 10)) % 2147483647, 7) + 2147483647), w = h.world, span = (a: number, b: number) => a + rnd() * (b - a), some = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)];
-  const all: Folk[] = [], errands = new Map<number, Errand>(), gripped = new Set<number>(), spot = newAt();
+  const all: Folk[] = [], errands = new Map<number, Errand>(), near = new Map<number, number>(), spot = newAt();
   const day = () => dayAt([...sky] as [number, number], h.left), night = day().hour === 'night';
   let who: number[] = [], met: { f: Folk; n: number } | null = null, wave = false;
 
@@ -308,16 +310,21 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
 
   // ---- What people do about them
   const onFoot = (p: Player) => { const b = jumper(p); return p.alive && !p.away && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride; };
-  /** Whoever of them somebody could talk to from there. */
-  function by(b: Spot, reach = TALK): Folk | null {
-    let best: Folk | null = null, near = reach;
+  /** How plainly a press of G is for something there: how far off it is, and more so the further round from where they look. The least is the plainest. */
+  function cost({ body: b, yaw }: Player, o: Spot): number {
+    const d = off(b, o);
+    return d < 0.3 ? d : d + SQUARELY * (1 + (Math.sin(yaw) * (o.x - b.x) + Math.cos(yaw) * (o.z - b.z)) / d);
+  }
+  /** Whoever of them G is for, for somebody there, unless it is more plainly for something else. */
+  function by(p: Player): Folk | null {
+    const b = p.body;
+    let best: Folk | null = null, least = Infinity;
+    if (isRobot(p.id) || !onFoot(p)) return null;
     for (const f of all) {
-      if (!here_(f) || Math.abs(f.at.y - b.y) > 1.8) continue;
-      let d = off(f.at, b);
-      for (const c of f.crew) d = Math.min(d, off(c, b));
-      if (d < near) { near = d; best = f; }
+      if (Math.abs(f.at.x - b.x) > 9 || Math.abs(f.at.z - b.z) > 9 || Math.abs(f.at.y - b.y) > 1.8 || !here_(f)) continue;
+      for (let n = 0; n <= f.crew.length; n++) { const q = n ? f.crew[n - 1] : f.at, c = off(q, b) < TALK ? cost(p, q) : Infinity; if (c < least) { least = c; best = f; } }
     }
-    return best;
+    return best && h.reached(p).some(o => cost(p, o) < least) ? null : best;
   }
   function press(p: Player, f: Folk, yaw: number) {
     const now = h.ticks, b = p.body, e = errands.get(p.id), o = f.offer, face = yawTo(f.at, b);
@@ -349,8 +356,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   function people(now: number) {
     for (const p of h.players) {
       if (isRobot(p.id)) continue;
-      const b = jumper(p), foot = onFoot(p), e = errands.get(p.id);
-      if (foot && by(b)) b.talk = true; else delete b.talk;
+      const b = p.body, foot = onFoot(p), e = errands.get(p.id), talks = by(p);
+      if (talks) near.set(p.id, talks.i); else near.delete(p.id);
       if (e && e.stage >= OVER) { if (now > e.till) errands.delete(p.id); }
       if (!foot) continue;
       // Whoever walks into something that somebody wants back has it, asked or not.
@@ -381,14 +388,7 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
   }
   return {
     folk: all, get posts() { return strewn(w); },
-    moved(p, k) {
-      const press_ = !!(k.b & GADGET), was = gripped.has(p.id);
-      if (press_ === was) return;
-      if (!press_) { gripped.delete(p.id); return; }
-      gripped.add(p.id);
-      const b = jumper(p), f = onFoot(p) && !isRobot(p.id) ? by(b) : null;
-      if (f) press(p, f, k.yaw);
-    },
+    press(p) { const f = by(p); if (f) press(p, f, p.yaw); return !!f; },
     tick() {
       const now = h.ticks, on = !!w.surge;
       if (on !== wave) wave = on;
@@ -436,8 +436,8 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     },
     painted(id, at) { for (const f of all) if (Math.abs(at[0] - f.at.x) < NEAR && Math.abs(at[2] - f.at.z) < NEAR && Math.abs(at[1] - f.at.y - 1) < 4) scare(f, at[0], at[2], h.find(id)); },
     boom(p, at: Vec, reach) { for (const f of all) if (off({ x: at[0], z: at[2] }, f.at) < reach + 7 && Math.abs(at[1] - f.at.y) < 12) scare(f, at[0], at[2], p); },
-    out(p) { drop(p.id); errands.delete(p.id); gripped.delete(p.id); delete jumper(p).talk; },
+    out(p) { drop(p.id); errands.delete(p.id); near.delete(p.id); },
     view: () => ({ folk: { who, acts: all.map(f => f.act), coats: all.map(f => f.coat), wares: all.flatMap(({ offer: o }) => (o ? [o.f, KINDS.indexOf(o.kind), dm(o.at.x), dm(o.at.y), dm(o.at.z), o.on, o.has] : [NONE, -1, 0, 0, 0, -1, 0])), says: all.flatMap(f => f.line) } }),
-    own(id) { const e = errands.get(id); return e ? { errand: [e.f.i, e.stage] } : {}; },
+    own(id) { const e = errands.get(id), talk = near.get(id); return { ...(e ? { errand: [e.f.i, e.stage] } : {}), ...(talk === undefined ? {} : { talk }) }; },
   };
 }

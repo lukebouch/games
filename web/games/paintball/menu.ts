@@ -40,7 +40,7 @@ export function matchStatus(view: View | null, own: Own) {
 }
 
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
-type Actions = { /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
+type Actions = { /** Something of that game's to read. */ book?: { says(): string; open(): void }; /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
 export type Menu = { /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
 type Pages = { guns: ComponentChild; controls: ComponentChild; admin: ComponentChild; footer: ComponentChild };
@@ -59,7 +59,7 @@ function Playbook({ fresh, guns, controls, admin, footer }: Pages & { fresh: boo
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, choose, options }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
+export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, choose, options, book }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
@@ -78,6 +78,7 @@ export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, ch
   const action = watching ? 'watch' : 'play';
   const footer = h('footer', null,
     !arrival && h('span', null, pick !== null && G.specOf(pick).name),
+    book && h(Button, { cls: 'pb-options', act: book.open, children: book.says() }),
     h(Button, { cls: 'pb-options', act: options, children: 'Settings' }),
     h(Button, { cls: 'go', act: play, children: waiting ? 'One moment…' : forDevice({ keys: `Click to ${action}`, pad: `Press A to ${action}`, touch: `Tap to ${action}` }, d) }));
   if (arrival) return [

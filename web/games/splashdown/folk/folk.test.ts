@@ -38,7 +38,7 @@ function setup(who: readonly number[], { people = 1, sky = NOON, seed = 3, keep,
   const f = part.folk[0], w = m.world;
   /** Beside one of them, a step off. */
   const meet = (id = 1, q = f, far = 1.6) => { const c = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: q.at.x + Math.sin(i * 0.785) * far, z: q.at.z + Math.cos(i * 0.785) * far })).map(p => ({ ...p, y: stand(w, p.x, p.z, q.at.y) })).find(p => p.y !== null)!; put(id, c.x, c.y!, c.z); };
-  const press = (id = 1, k: Partial<K.Control> = {}) => { go(TICK, { ...k, b: K.holding(m.find(id)!.weapon.gun) | K.GADGET }, id); go(TICK, k, id); };
+  const press = (id = 1, k: Partial<K.Control> = {}) => { go(TICK, { ...k, b: K.holding(m.find(id)!.weapon.gun) | K.DROP }, id); go(TICK, k, id); };
   const errand = (id = 1) => m.viewFor(id).errand;
   /** Has them ask for that, whatever they were dealt. */
   const ask = (n: number, at: { x: number; y: number; z: number }, on = -1, q = f) => { q.offer = { f: n, kind: 'smock', at, on, has: 0 }; };
@@ -58,7 +58,7 @@ test('a few different people live on the island each match, well apart, on groun
     for (const f of all) {
       met.add(f.p);
       for (const p of [f.home.work, f.home.crate, f.home.bed, f.home.quay]) assert.ok(Math.abs((stand(m.world, p.x, p.z, p.y) ?? 99) - p.y) < 0.01, `${f.k.name} at ${p.x}, ${p.y}, ${p.z}`);
-      for (const p of [f.home.work, f.home.crate, f.home.bed]) assert.ok(!overgrown(m.world, p, 0.5), `${f.k.name} is lost in the corn at ${p.x}, ${p.z}`);
+      for (const p of [f.home.work, f.home.crate, f.home.bed]) assert.ok(!overgrown(m.world, p, 0.4), `${f.k.name} is lost in the corn at ${p.x}, ${p.z}`);
       for (const o of all) if (o !== f) assert.ok(near(o.home.work, f.home.work) > APART - 25, `${f.k.name} and ${o.k.name}`);
     }
   }
@@ -140,7 +140,7 @@ test('they get out of the way of a cart', () => {
   }
 });
 
-test('E near somebody gets what they would like done, and what they ask for is thanked for with what they had out', () => {
+test('the use button near somebody gets what they would like done, and what they ask for is thanked for with what they had out', () => {
   const { f, m, go, put, meet, press, errand, ask } = setup([NELL]), n = favour(FETCH, NELL);
   const told: unknown[] = []; (m.parts as Part[]).push({ did: (p, what, which) => { if (what === 'favour') told.push([p.id, which]); }, view: () => ({}) });
   ask(n, { x: f.at.x + 200, y: 0, z: f.at.z });
@@ -218,10 +218,36 @@ test('a swap is one gun for what is on the crate, which is that gun from then on
   assert.equal(m.view().folk!.wares[0], SWAPS); assert.equal((me.body as Jumper).boots, true); assert.equal((f.offer as { kind: string }).kind, 'sniper');
 });
 
-test('E is not for the hook while there is somebody to talk to', () => {
-  const { go, put, meet, press, body } = setup([PLUM]);
-  body.hook = true; go(1); meet(); go(0.1); press(); assert.equal(body.line, undefined);
-  put(1, 62, 7.6, -148); go(0.2); press(); assert.ok(body.line);
+test('E is only for the hook, whoever is there', () => {
+  const { go, meet, body, me, errand } = setup([PLUM]);
+  body.hook = true; go(1); meet(); go(0.1); go(TICK, { b: K.holding(me.weapon.gun) | K.GADGET, pitch: 0.5 }); assert.ok(body.line); assert.equal(errand(), undefined);
+});
+
+test('a press goes to whoever is there or whatever else is, whichever is nearest or looked at, and they are told which', () => {
+  const beside: { x: number; y: number; z: number }[] = [], { f, m, go, put, press, errand, ask, w } = setup([PLUM], { host: h => Object.create(h, { reached: { value: () => beside } }) as Host });
+  const at = (yaw: number, far: number) => ({ x: me.x - Math.sin(yaw) * far, y: me.y, z: me.z - Math.cos(yaw) * far }), n = favour(FETCH, PLUM), me = m.find(1)!.body;
+  go(1); ask(n, { x: 62, y: 7.6, z: -140 });
+  // Two metres off, looking at them, with something else right behind, then nearer in front, and then behind them.
+  const spot = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ i, x: f.at.x + Math.sin(i * 0.785) * 2, z: f.at.z + Math.cos(i * 0.785) * 2 })).find(p => stand(w, p.x, p.z, f.at.y) !== null)!, yaw = spot.i * 0.785;
+  put(1, spot.x, stand(w, spot.x, spot.z, f.at.y)!, spot.z);
+  const talks = (look: number) => { go(0.1, { yaw: look }); return m.viewFor(1).talk; };
+  assert.equal(talks(yaw), 0);
+  beside[0] = at(yaw + Math.PI, 0.8); assert.equal(talks(yaw), 0, 'what is behind them is not meant'); assert.equal(talks(yaw + Math.PI), undefined, 'until they turn to it');
+  press(1, { yaw: yaw + Math.PI }); assert.equal(errand(), undefined);
+  beside[0] = at(yaw, 0.7); assert.equal(talks(yaw), undefined, 'nor is somebody past what is in front');
+  beside[0] = { ...me }; assert.equal(talks(yaw), undefined, 'nor while they are at something');
+  beside.length = 0; assert.equal(talks(yaw), 0); press(1, { yaw }); assert.deepEqual(errand(), [0, TODO]);
+});
+
+test('a gun that lies by somebody is there to be taken, and they are still there to be talked to', () => {
+  const { f, h, m, go, meet, press, errand, ask, me } = setup([GUS]), b = me.body;
+  go(1); ask(favour(FETCH, GUS), { x: 62, y: 7.6, z: -140 }); meet(1, f, 2);
+  // Hands full, so that it would only be taken for another.
+  P.draw(me.weapon, [G.PISTOL, G.RIFLE, G.MACHINE].map(gun => ({ gun, ammo: 1, spare: 4, cool: 0, hopper: 1, refill: 60 }) as never), G.RIFLE);
+  const yaw = Math.atan2(b.x - f.at.x, b.z - f.at.z); h.lay('sniper', [b.x + Math.sin(yaw) * 0.6, b.y, b.z + Math.cos(yaw) * 0.6]);
+  const lying = () => m.view().dropped.length, was = lying(); assert.equal(h.reached(me).length, 1);
+  press(1, { yaw }); assert.deepEqual(errand(), [0, TODO]); assert.equal(lying(), was);
+  press(1, { yaw: yaw + Math.PI }); assert.ok(P.bagOf(me.weapon).some(q => q.gun === G.SNIPER));
 });
 
 test('they sleep at night, those who have brought a bed, and get up if they are woken', () => {

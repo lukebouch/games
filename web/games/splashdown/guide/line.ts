@@ -1,0 +1,26 @@
+// The fourth chapter: what comes up on a line, seen when you land one or stand by somebody who does.
+import { either } from './land.ts';
+import type { Chapter, Page } from './page.ts';
+import { caught } from './poses.ts';
+
+const BIG = { id: 'big', name: 'A whopper', hint: 'They run a good deal bigger than that.', fill: 1.3 } as const;
+const landed = (id: string, p: Omit<Page, 'id' | 'draw' | 'on'> & Partial<Pick<Page, 'on' | 'draw'>>): Page => ({ id: `line:${id}`, on: 'line', turn: 0.3, draw: either(caught(id), { big: caught(id, 1) }), ...p });
+const PAGES: readonly Page[] = [
+  landed('trout', { name: 'Rainbow trout', latin: 'Oncorhynchus mykiss', where: 'Mirror Lake and the rivers.', when: 'It bites when you look away.', line: 'Every one that got away was larger. This is a law of physics.', hint: 'The first thing most people catch, after a cold.' }),
+  landed('sunfish', { name: 'Sunfish', latin: 'Lepomis gibbosus', where: 'Ponds, and Mirror Lake.', when: 'All day.', line: 'Small, bright and furious. It is guarding some gravel.', hint: 'Try a pond.', fill: 0.92 }),
+  landed('perch', { name: 'Yellow perch', latin: 'Perca flavescens', where: 'Any fresh water.', when: 'All day.', line: 'Named after the thing birds sit on. Birds have been told.', hint: 'Striped, with a mohican.', fill: 0.95 }),
+  landed('pike', { name: 'Pike', latin: 'Esox lucius', where: 'Mirror Lake, rivers, and ponds that have gone quiet.', when: 'When there are no more ducklings.', line: 'Seven hundred teeth, all pointing backwards. Unhook it with somebody else’s fingers.', hint: 'Why has the pond gone quiet?', fill: 1.06, more: [BIG] }),
+  landed('salmon', { name: 'Sockeye salmon', latin: 'Oncorhynchus nerka', where: 'Rivers, going the hard way.', when: 'When it ought to be at sea.', line: 'Swims a thousand miles uphill to the stream it was born in. You could ring.', hint: 'Fish where the water is in a hurry.', more: [BIG] }),
+  landed('catfish', { name: 'Catfish', latin: 'Ictalurus punctatus', where: 'Marsh and muddy ponds.', when: 'All day. It cannot see you either.', line: 'Tastes with its whole skin. Think about that next time you are in a pond.', hint: 'Whiskers, in the mud.', fill: 1, more: [BIG] }),
+  landed('eel', { name: 'Electric eel', latin: 'Electrophorus electricus', where: 'The marsh, mostly.', when: 'All day, at six hundred volts.', line: 'Not an eel. It is prepared to discuss it if you hold this end.', hint: 'Your hair will tell you.', fill: 1.05 }),
+  landed('mackerel', { name: 'Mackerel', latin: 'Scomber scombrus', where: 'The sea, from any pier or boat.', when: 'All day, in numbers.', line: 'Has to keep swimming or it sinks. Many people work like this.', hint: 'Fish in the sea. Wait a moment.' }),
+  landed('snapper', { name: 'Red snapper', latin: 'Lutjanus campechanus', where: 'The sea, and the marsh.', when: 'All day.', line: 'It is red, and it snaps. Whoever named it went home early.', hint: 'Red. Snaps.', fill: 0.95, more: [BIG] }),
+  landed('flyer', { name: 'Flying fish', latin: 'Exocoetus volitans', where: 'The open sea, and briefly over it.', when: 'When something large is after it.', line: 'Can stay up for forty seconds, which is longer than most people manage here.', hint: 'Not a bird. Do look again.', fill: 1.05 }),
+  landed('swordfish', { name: 'Swordfish', latin: 'Xiphias gladius', where: 'Deep water.', when: 'When you are not ready.', line: 'The fastest thing on the island without a licence.', hint: 'Fish where it is deep. Hold on to the boat.', fill: 1.12, more: [BIG] }),
+  landed('lobster', { name: 'Lobster', latin: 'Homarus americanus', where: 'The hot springs at Geyser Basin.', when: 'Ready when you are.', line: 'Blue in the sea and red in a hot spring. The springs are ninety degrees.', hint: 'Try fishing in something that is boiling.', on: 'water', turn: 0.9, tip: 0.2, fill: 0.95, draw: either(caught('lobster', 0.4, 0.12, 0.1)) }),
+  landed('poached', { name: 'Poached trout', latin: 'Oncorhynchus mykiss au citron', where: 'The hot springs at Geyser Basin.', when: 'Four minutes each side.', line: 'Poaching is against park rules. Nobody has worked out who to charge.', hint: 'Trout, but further along.' }),
+  landed('golden', { name: 'The golden carp', latin: 'Cyprinus carpio aureus', where: 'Any water at all.', when: 'Hardly ever.', line: 'The ranger has sat by that water for eleven years. Do not wave it about.', hint: 'It is in there. It has always been in there.', fill: 0.98 }),
+  landed('duck', { name: 'Rubber duck', latin: 'Anas elastica', where: 'Hot springs, ponds and baths.', when: 'At bath time.', line: 'Twenty-eight thousand fell off a ship in 1992. Some are still on their way.', hint: 'It squeaks.', on: 'water', turn: 0.6, fill: 0.85, draw: either(caught('duck', 0.4, 0, 0.1)) }),
+  landed('boot', { name: 'Old boot', latin: 'Caliga vetus', where: 'Anywhere people have been.', when: 'Whenever you were hoping for a trout.', line: 'Not strictly wildlife. Something has been living in it, though, and that will be in the next edition.', hint: 'Size nine.', on: 'bed', turn: 0.4, fill: 0.88, draw: either(caught('boot', 0.4, 0, 0.26)) }),
+];
+export const LINE: Chapter = { id: 'line', name: 'On a line', about: 'Seen in the hand, and then usually let go.', c: '#d98a34', pages: PAGES };

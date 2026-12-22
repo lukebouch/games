@@ -12,6 +12,7 @@ import { contact, lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { groundAt, waterAt, type Post, type World } from '../../paintball/world.ts';
 import { KINDS, NAMES, kindOf } from '../gear.ts';
+import { glimpse } from '../guide/glimpse.ts';
 import { find } from '../models.ts';
 import type { Mine, Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
@@ -19,7 +20,7 @@ import { today } from '../skies/today.ts';
 import { creak } from '../toys/sounds.ts';
 import { fieldOf, strew, strewn } from '../toys/toy.ts';
 import { cluck } from '../wildlife/sounds.ts';
-import { BOARDS, CROSS, DANCE, DOWN, DUCK, FILLS, GONE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, OPENS, PACK, RISE, RUN, SAIL, SULK, Trail, UNDER, WORK, crew, newAt, where, type Act, type At } from './act.ts';
+import { BOARDS, CROSS, DANCE, DOWN, DUCK, FILLS, GONE, HABIT, HAIL, HOVER, IDLE, NAP, OFF, OPENS, PACK, RISE, SAIL, SULK, Trail, UNDER, WORK, crew, newAt, where, type Act, type At } from './act.ts';
 import { ACROSS, Canvas, DOWN as LONG, type Sitter } from './canvas.ts';
 import { HEAD, JOINTS, NOD, TURN, doll, newPose, settle, strike, type Joints, type Look, type Pose } from './doll.ts';
 import { CARRY, FAVOURS, FETCH, POINT, POSE, SPLAT } from './favours.ts';
@@ -28,11 +29,12 @@ import type { Place } from './homes.ts';
 import * as L from './lines.ts';
 import { lumpsOf, strikes } from './lumps.ts';
 import { LOOKS } from './looks.ts';
+import { IDS } from './pages.ts';
 import { DOLLY, FOLK, GUS, HETTY, NELL, OOMPAH, OTTERS, OTTOLINE, PLUM, WICK, type Person } from './people.ts';
 import { balloon, bed, boat, bunch, camp, easel, hatch, lie, line, onEasel, props, snores, type Setting } from './props.ts';
 import * as S from './sounds.ts';
 import { crate, isWorn, sign, suitcase, thing } from './things.ts';
-import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TALK, TODO, WARE, WHO } from './told.ts';
+import { BEATEN, DONE, EXITS, LEFT, NONE, OVER, SWAPS, TODO, WARE, WHO } from './told.ts';
 import { placeOf, saying, type Ware } from './words.ts';
 import './style.css';
 
@@ -67,7 +69,7 @@ export const showFolk: Show = s => {
   boxes.mesh.receiveShadow = true;
   field.adopt(boxes); field.adopt(shades);
   let v: View | null = null, all: One[] = [], who: readonly number[] | null = null, wares: readonly number[] | null = null, says: readonly number[] | null = null, mode = 0, tick = 0, time = 0, since = 0, turn = 0, hour = 'day', rain = 0, cold = false;
-  let errand: readonly [number, number] | null = null, loud = -CALM, bar = 0, over = false;
+  let errand: readonly [number, number] | null = null, talk: number | undefined, loud = -CALM, bar = 0, over = false;
   /** What of theirs is in the way, and what it was worked out for: whoever is about, and how many balloons have gone. */
   let litter: readonly Post[] = [], strewnFor: readonly number[] | null = null, left = 0, places: ((id: number) => Spot | undefined) | null = null;
   const LOST = new Float32Array(4), paint = (c: number) => paintColor(mode, c), sitters: Sitter[] = [], point = new Vector3();
@@ -245,6 +247,8 @@ export const showFolk: Show = s => {
       const b = o.bodies[n], { pose: p } = b;
       if (!field.inView(b.x, b.y + 1, b.z, 1.7)) { b.seen = false; continue; }
       pose(b, dt);
+      // For the field guide.
+      if (!n && glimpse(IDS[o.p].id, b.x, b.y + o.k.tall / 2, b.z, o.k.tall)) { if (what === DANCE) glimpse(IDS[o.p].dance, b.x, b.y + o.k.tall / 2, b.z, o.k.tall); else if (night && (o.k.night === 'lantern' || what === NAP && at.rest >= 0)) glimpse(IDS[o.p].night, b.x, b.y + o.k.tall / 2, b.z, o.k.tall); }
       p.far = dist < NEAR ? 0 : dist < MID ? 1 : 2;
       let sunk = 0;
       if (what === DOWN) { const u = clamp((at.rest - OPENS) / (UNDER - OPENS), 0, 1); if (u >= 1) continue; sunk = u * u * (3 - 2 * u) * (o.k.tall + 0.3); }
@@ -317,29 +321,17 @@ export const showFolk: Show = s => {
 
   // ---- What you can do about one of them
   const onFoot = (m: Mine | null): m is Mine => !!m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride;
-  /** Whoever E would reach, by the server's own rule (server.ts by). */
-  function reached(): One | null {
-    const m = s.me();
-    if (!onFoot(m) || over) return null;
-    let best: One | null = null, near = TALK;
-    for (const o of all) {
-      const what = (tick + AHEAD < o.act[1] ? o.was : o.act)[0];
-      if (what >= PACK && what <= GONE || what === DUCK || o.act[2] === RUN && o.at.rest < 0 || Math.abs(o.at.y - m.y) > 1.8) continue;
-      let d = Math.hypot(o.at.x - m.x, o.at.z - m.z);
-      for (const q of o.crew) d = Math.min(d, Math.hypot(q.x - m.x, q.z - m.z));
-      if (d < near) { near = d; best = o; }
-    }
-    return best;
-  }
+  /** Whoever G is for, as the server has it, so that what is said is what it does. */
+  const reached = () => (talk === undefined || over || !onFoot(s.me()) ? null : all[talk] ?? null);
   const sorry = (o: One) => o.act[0] === SULK, dozing = (o: One) => o.act[0] === NAP && o.at.rest >= 0;
-  /** What E would do there, in a word for a button and in a few for everyone else. */
-  function would(o: One): readonly [string, string] {
+  /** What that would do, in a few words. */
+  function would(o: One): string {
     const { ware, k: { short } } = o, m = s.me(), mine = errand && errand[1] < OVER ? errand : null, i = all.indexOf(o);
-    if (dozing(o)) return ['Wake', `to wake ${short}`];
-    if (sorry(o)) return ['Sorry', `to say sorry to ${short}`];
-    if (mine && mine[0] === i && mine[1] === TODO && FAVOURS[ware.f]?.sort === POINT) return ['This way', `while you look toward ${placeOf(ware.on)}`];
-    if (ware.f === SWAPS && ware.kind >= 0 && m?.bag && m.bag.length > 1) return ['Swap', `to swap your ${NAMES[kindOf(m)]} for the ${NAMES[KINDS[ware.kind]]}`];
-    return ['Talk', `to talk to ${short}`];
+    if (dozing(o)) return `to wake ${short}`;
+    if (sorry(o)) return `to say sorry to ${short}`;
+    if (mine && mine[0] === i && mine[1] === TODO && FAVOURS[ware.f]?.sort === POINT) return `while you look toward ${placeOf(ware.on)}`;
+    if (ware.f === SWAPS && ware.kind >= 0 && m?.bag && m.bag.length > 1) return `to swap your ${NAMES[kindOf(m)]} for the ${NAMES[KINDS[ware.kind]]}`;
+    return `to talk to ${short}`;
   }
   function meets(at: At, wide: number, tall: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null {
     const x = ox - at.x, z = oz - at.z, a = dx * dx + dz * dz, c = x * x + z * z - wide * wide, m = x * dx + z * dz;
@@ -373,7 +365,7 @@ export const showFolk: Show = s => {
           if (next.tick - at < 1.5 / TICK) speak(o, saying(o.p, line, o.ware, o.at, all.map(q => q.p), toy), Math.floor(line / 64));
         });
       }
-      told(own.errand ?? null);
+      told(own.errand ?? null); talk = own.talk;
       // Paint that flies near you and isn't yours is no time for reading.
       for (const e of next.events) {
         if (e.e === 'reload' || e.e === 'back' || e.e === 'gone' || e.e === 'flag' || e.e === 'hill') continue;
@@ -405,8 +397,7 @@ export const showFolk: Show = s => {
     wear(id, rig) {
       for (const o of all) if (o.ware.has === id && o.ware.f >= 0 && FAVOURS[o.ware.f].thing) { const k = FAVOURS[o.ware.f].thing!; if (isWorn(k)) rig.move(0, 2.02, 0); else rig.move(0.1, 1.15, 0.36).rz(1.1); thing(rig.scale(k === 'scout' || k === 'hen' ? 0.95 : 0.9), k, o.p, s.now()); return; }
     },
-    ask() { const o = reached(); return o && `${forDevice({ keys: 'Press E', pad: 'Press RB', touch: `Tap ${would(o)[0]}` })} ${would(o)[1]}`; },
-    gadget() { const o = reached(); return o && would(o)[0]; },
+    ask() { const o = reached(); return o && `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} ${would(o)}`; },
     pins() {
       const o = errand && errand[1] < OVER ? all[errand[0]] : null, f = o && o.ware.f >= 0 ? FAVOURS[o.ware.f] : null, out: Pin[] = [];
       if (!o || !f) return out;

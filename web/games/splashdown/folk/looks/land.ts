@@ -89,6 +89,7 @@ export const hetty: Look = {
     if (p.far < 2) { r.up(0.54, 0.28, 0.3, CORN, 0, 0.16, 0.1).box(0.46, 0.08, 0.06, CORN, 0, 0.42, -0.23); for (const s of [-1, 1]) r.push().move(s * 0.27, 0.18, -0.04).rz(s * (0.2 + Math.abs(Math.sin(p.step)) * p.pace * 0.3)).box(0.13, 0.13, 0.13, CORN, 0, -0.04, 0).box(0.12, 0.12, 0.12, tint(CORN, 0.9), 0, -0.15, 0).box(0.13, 0.12, 0.13, CORN, 0, -0.26, 0).box(0.14, 0.05, 0.14, CHECK, 0, -0.34, 0).box(0.1, 0.1, 0.1, CORN, 0, -0.41, 0).pop(); }
     face(r, p, { skin: FARM, at: 0.28, front: 0.235, brow: '#a8823c', cheeks: '#d47f68', nose: '#d18f6e', mouth: 0.1 });
     if (!p.far) { r.push().move(0.07, 0.1, -0.26).rz(-0.5).rx(0.3).box(0.02, 0.02, 0.26, HAY, 0, 0, -0.1).box(0.05, 0.04, 0.08, HAY, 0, 0, -0.24).pop(); for (const s of [-1, 1]) for (const x of [0.13, 0.17, 0.21]) r.box(0.022, 0.022, 0.02, '#b97a55', s * x, 0.2 - (x > 0.15 && x < 0.2 ? 0.03 : 0), -0.232); }
+    if (p.less === 'hat') { r.up(0.5, 0.1, 0.48, CORN, 0, 0.45, 0.02); return; }
     // Something has had a bite out of it. Something has denied it.
     brim(r, 1.08, 0.05, HAY, 0.47).up(0.5, 0.09, 0.48, CHECK, 0, 0.48, 0).up(0.48, 0.16, 0.46, HAY, 0, 0.56, 0).up(0.36, 0.06, 0.34, HAY, 0, 0.71, 0);
     if (!p.far) r.box(0.9, 0.02, 0.9, tint(HAY, 0.85), 0, 0.44, 0).box(0.02, 0.24, 0.04, HAY, -0.35, 0.56, 0.3).box(0.02, 0.18, 0.02, HAY, 0.3, 0.55, 0.36).box(0.1, 0.1, 0.03, '#f3efe2', 0.17, 0.53, -0.25).box(0.04, 0.04, 0.04, BRASS, 0.17, 0.53, -0.26);

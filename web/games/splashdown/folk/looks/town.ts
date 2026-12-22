@@ -67,6 +67,7 @@ export const ottoline: Look = {
     if (p.far < 2) { r.up(0.54, 0.42, 0.36, BOB, 0, 0.06, 0.1).box(0.5, 0.12, 0.08, BOB, 0, 0.42, -0.22); for (const s of [-1, 1]) r.box(0.08, 0.36, 0.3, BOB, s * 0.25, 0.26, -0.05); }
     face(r, p, { skin: IVORY, at: 0.29, front: 0.225, brow: BOB, cheeks: '#e9a596', snout: 0.075, mouth: null });
     if (!p.far) { const say = p.talk < 1.6 ? Math.abs(Math.sin(p.talk * 17)) * 0.08 : 0; r.box(0.1, 0.045 + say, 0.02, '#b8323a', 0, 0.115, -0.226); for (const s of [-1, 1]) r.box(0.03, 0.1, 0.1, '#e0b03c', s * 0.3, 0.12, -0.08); r.box(0.06, 0.05, 0.02, '#3f8fa8', -0.15, 0.2, -0.228); }
+    if (p.less === 'hat') { r.up(0.52, 0.1, 0.5, BOB, 0, 0.45, 0.02); return; }
     // As flat as a plate, and over one ear.
     r.push().move(0.06, 0.5, 0.02).rz(-0.24).box(0.5, 0.08, 0.48, '#2f2a38', -0.05, -0.02, 0).box(0.82, 0.13, 0.7, '#2f2a38', 0.08, 0.07, 0).box(0.66, 0.13, 0.84, '#2f2a38', 0.08, 0.07, 0).box(0.56, 0.07, 0.56, '#2f2a38', 0.1, 0.16, 0).box(0.04, 0.1, 0.04, '#2f2a38', 0.1, 0.24, 0).pop();
   },

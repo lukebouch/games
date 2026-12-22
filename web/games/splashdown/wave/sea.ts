@@ -1,5 +1,6 @@
 // The sea while a great wave is about, in place of the still one: the water round and over the island from the simulation, and the open sea out to the horizon with the same wave coming in over it.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RepeatWrapping, RGBAFormat, Vector2, Vector4, type Color, type Material, type Vector3 } from 'three';
+import { intoSky } from '../../paintball/far/look.ts';
 import { water } from '../../paintball/shading.ts';
 import type { Place } from '../../paintball/ultra/context.ts';
 import type { Reflection } from '../../paintball/reflection.ts';
@@ -10,7 +11,7 @@ import type { Frame } from './look.ts';
 import { BACK, LONG } from './wave.ts';
 
 /** What the still sea is made of, so that this one matches it. */
-export type Stuff = { time: { value: number }; ripples: Ripples; sky: Color; reflection?: Reflection; /** Whether what is under it shows through. */ clear: boolean };
+export type Stuff = { time: { value: number }; ripples: Ripples; sky: Color; reflection?: Reflection; /** Whether what is under it shows through. */ clear: boolean; /** Whether there are islands kilometres off past the open sea. */ far: boolean };
 /** Cells across a patch, and how far off each fineness is drawn, in metres, with the size of its squares. The finest is only for where it breaks. */
 const PATCH = 10, FINE = [[0.5, 60], [1, 130], [2, 300], [4, Infinity]] as const;
 /** How long a patch is, in metres. */
@@ -184,7 +185,7 @@ if (max(inside.x, inside.y) < 0.) discard;` : ''}`)
       .replace('#include <normal_fragment_maps>', `${fast ? 'float foam = 0.;' : ''}float solid = 0.;${COVER}\n#include <normal_fragment_maps>`)
       .replace('float solid = mix(', 'float hidden = solid;\nsolid = mix(').replace('diffuseColor.a = solid;', 'diffuseColor.a = max(solid, hidden);');
   };
-  return m;
+  return open && stuff.far ? intoSky(m, stuff.sky) : m;
 }
 
 /** A square of patches' worth of water, `step` metres to a square, with a skirt to let down from any of its edges to hide the join with a coarser one. `spot` has where it goes, how big its squares are, and which edges: 1 west, 2 east, 4 north, 8 south. */

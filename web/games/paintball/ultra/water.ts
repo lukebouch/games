@@ -9,6 +9,7 @@ import { visibleWater, type Reflection } from '../reflection.ts';
 import { LIFETIME, MAX_FISH, MAX_RINGS, waves, type Ripples } from '../water.ts';
 import { kept, type Ctx, type Frame, type Maker, type Place } from './context.ts';
 import { cloudLight } from './common.ts';
+import { intoSky } from './far.ts';
 import { litFog, shadeLit } from './field.ts';
 import { lit, skyLight, spotAt, SPOTS } from './light.ts';
 import { state, u } from './uniforms.ts';
@@ -19,7 +20,7 @@ type V3 = Node<'vec3'>;
 
 /** Water that a game moves itself: where each spot of its mesh is, what stands in for what the still water's mesh says there, and what lies over its colours. */
 export type Moved = { at: V3; shallows: F; channel: Node<'vec4'>; cover(diffuse: V3, foam: F, up: V3, at: V3): void };
-type Recipe = { kind: string; fast: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved };
+type Recipe = { kind: string; fast: boolean; /** Past it lie islands kilometres off (far/look.ts `farSea`). */ far?: boolean; reflection?: Reflection; time: { value: number }; ripples: Ripples; sky: Color; moved?: (place?: Place) => Moved };
 
 /** Keep the pixels on the world grid as the camera and the water move. */
 const pixel = (p: V2) => floor(p.mul(6)).add(.5).div(6);
@@ -56,7 +57,7 @@ function base() {
 }
 
 /** Distant vista water, without swell, ripples or mirror (water.ts WATER_LIGHT_FAST). Its mesh takes no shadows. */
-function fastWater(r: Recipe) {
+function fastWater(r: Recipe, night: boolean, moon: boolean) {
   const m = base();
   const time = reference('value', 'float', r.time), sky = reference('sky', 'color', r) as unknown as V3;
   const shallows = varying(attribute('shallows', 'float')), light = varying(attribute('light', 'vec4'));
@@ -78,8 +79,8 @@ function fastWater(r: Recipe) {
     If(u.mainView.and(lit.spots), () => {
       for (let i = 0; i < SPOTS; i++) direct.addAssign(spotAt(i, at, up));
     });
-    const col = diffuse.mul(indirect.add(direct.div(Math.PI)));
-    return vec4(litFog(col, at), 1);
+    const col = litFog(diffuse.mul(indirect.add(direct.div(Math.PI))), at);
+    return vec4(r.far ? intoSky(col, at, sky, night, moon) : col, 1);
   })();
   return m;
 }
@@ -317,14 +318,17 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
       const shade = smoothstep(0, 1, local.dot(local)).oneMinus().mul(fish.w.mul(-.18).add(.42));
       out.mulAssign(vec3(1).sub(vec3(1, .85, .68).mul(shade)));
     });
-    return vec4(litFog(out, s.world), 1);
+    const seen = litFog(out, s.world), night = ctx.place?.night ?? false;
+    return vec4(r.far ? intoSky(seen, s.world, sky, night, moonlit(ctx)) : seen, 1);
   })();
   return m;
 }
 
+const moonlit = ({ place }: Ctx) => !!(place?.night || place?.w.heavens?.moon);
+
 export const makers: Record<string, Maker> = {
   water: (material, r, ctx) => {
     const recipe = r as unknown as Recipe;
-    return recipe.fast ? fastWater(recipe) : fullWater(recipe, material, ctx);
+    return recipe.fast ? fastWater(recipe, ctx.place?.night ?? false, moonlit(ctx)) : fullWater(recipe, material, ctx);
   },
 };

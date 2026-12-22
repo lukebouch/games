@@ -235,7 +235,7 @@ test('paint on the cloth makes a hole where it lands, and enough of them bring i
 test('a twister leaves holes in one, and everyone who was in it alive', () => {
   const { m, c, go, board, on, body } = setup(), f = newFoot(), t = (TOUCHES + 8) / TICK;
   let holes = 0;
-  for (let id = 3; id < 7; id++) {
+  for (const id of [1, 2, 6, 8, 11, 13]) {
     twisterOf(cleared, id).at(t, f); board();
     const r = on()!, q = c.at = { ...r.q, x: f.x + 32, y: Math.max(0, groundAt(cleared, f.x + 32, f.z)) + 34, z: f.z, tied: false, down: false, heat: 0.56, holes: 0, reel: 0 };
     body().rail = { ...r, q }; body().gale = { id, t };

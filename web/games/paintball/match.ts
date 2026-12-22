@@ -314,6 +314,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   protected move(p: Player, k: K.Control): boolean { return P.stepAndTrigger(this.world, p.body, p.weapon, k, this.settings.elytra === 1, this.ticks, !!this.flags); }
   /** Whether paint that would have splatted them doesn't. Asked only once nothing else stops it, so it may use up whatever saves them. */
   protected spared(_p: Player): boolean { return false; }
+  /** Whether a hit that would have got them out has only got them wetter, in a game where it takes more than one. `gun` is what it came from, or undefined for a grenade. */
+  protected withstood(_p: Player, _gun: G.Gun | undefined): boolean { return false; }
   /** One control of someone who is out for good. */
   protected after(_p: Player, _k: K.Control) {}
   private run(p: Player, shots: Flying[]) {
@@ -494,7 +496,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     // Grenades are drawn as far behind as everyone else, so lag makes no difference, and a rocket goes off on them as whoever fired it saw them.
     for (const o of this.players) {
       const s = ago(o.trail, rewind);
-      if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
+      if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, gun, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
     }
     for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
     this.boomed(p, at, reach);
@@ -570,7 +572,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       if (!hit) { still.push(b); continue; }
       // A rocket goes off on whatever it meets, or at the end of its flight, though not at the edge of a base.
       if (blastOf(b.view.gun) && (hit !== 'gone' || b.t <= 0)) {
-        if (hit !== 'gone' && hit.on !== null) this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2] } }, this.find(hit.on)!, [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)]);
+        if (hit !== 'gone' && hit.on !== null) this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, gun: b.view.gun, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2] } }, this.find(hit.on)!, [K.mm(hit.x), K.mm(hit.y), K.mm(hit.z)], [K.mm(hit.nx), K.mm(hit.ny), K.mm(hit.nz)]);
         this.rocket(b, b.x, b.y, b.z, hit !== 'gone' && hit.on !== null ? hit.on : undefined);
         continue;
       }
@@ -581,18 +583,18 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
         this.mark(paint);
         // Robots notice paint landing close by, as people do.
         this.crew?.paint(at, this.find(b.view.by), { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry }, b.felt);
-      } else this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, sentry: !!b.view.sentry, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry } }, this.find(hit.on)!, at, n);
+      } else this.strike({ b: b.view.b, rewind: b.rewind, by: b.view.by, team: b.team, gun: b.view.gun, sentry: !!b.view.sentry, from: { x: b.view.at[0], y: b.view.at[1], z: b.view.at[2], sentry: !!b.view.sentry } }, this.find(hit.on)!, at, n);
     }
     this.balls = still;
   }
-  private strike(b: { b: number; by: number; team: number; rewind?: number; sentry?: boolean; /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean } }, p: Player, at: K.Vec, n: K.Vec) {
+  private strike(b: { b: number; by: number; team: number; rewind?: number; sentry?: boolean; gun?: G.Gun; /** Where it came from, for robots to turn to. */ from: { x: number; y: number; z: number; sentry?: boolean } }, p: Player, at: K.Vec, n: K.Vec) {
     const { rewind = REWIND } = b;
     // A shield that only lag shows still counts, as it looked to whoever fired.
     const mate = this.exploring || this.teams && b.team === p.team, safe = p.shield > 0 || rewind > REWIND && ago(p.trail, rewind)!.shield || this.safe(p, rewind) || mate || this.spared(p);
-    const by = b.by;
-    this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : {}) });
+    const by = b.by, wet = !safe && this.withstood(p, b.gun);
+    this.say({ e: 'hit', b: b.b, by, on: p.id, at, n, ...(safe ? { safe: 1 as const } : wet ? { wet: 1 as const } : {}) });
     // Robots feel paint that a shield stops too, as people do.
-    if (safe) { this.crew?.paint(at, this.find(by), b.from); return; }
+    if (safe || wet) { this.crew?.paint(at, this.find(by), b.from); return; }
     p.alive = false; p.outs++; p.streak = 0; p.by = by;
     const helped = [...p.near].filter(([id, t]) => id !== by && this.ticks - t <= G.ticks(G.ASSIST)).map(([id]) => id);
     p.near.clear();

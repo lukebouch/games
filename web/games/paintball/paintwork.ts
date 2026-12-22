@@ -1,4 +1,4 @@
-// Paint on the field: every splash's rectangles in one mesh, with what newer paint hides taken away.
+// Paint on the field: every splash's rectangles in one mesh, with what newer paint hides taken away. Or water, for a game played with that: the same splashes as dark wet patches that dry.
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, type Material } from 'three';
 import { PAINT_KEPT } from './rules.ts';
 import { plane, PX, seedOf, SHAPE, type Tile } from './splat.ts';
@@ -12,6 +12,33 @@ const SQUARES = PAINT_KEPT * 8;
 const SETTLE = 2;
 /** The deepest part of a fresh splat has lost its sheen by this age. */
 export const DRY = 15;
+/** Seconds until a wet patch has dried and is gone, and until one is as wide as it gets. */
+export const WET_FOR = 20, SETTLED = 0.9;
+/** Which pixels are still wet, and how much. All of it is dry by the same age, or an older patch would show again where a newer one had gone. */
+const WET_SHAPE = /* glsl */ `#include <normal_fragment_begin>
+float age = vShape.y;
+vec2 at = (floor(vAt / PX) + 0.5) * PX;
+vec2 found = paintAt(at, age);
+if (found.x >= 0.0) discard;
+float left = 1.0 - smoothstep(mix(8.0, 13.0, smoothstep(0.0, 0.12, -found.x)), ${WET_FOR.toFixed(1)}, age);
+if (left <= 0.0) discard;
+// Lit as if it were white, to know how much light there is to shine.
+diffuseColor.rgb = vec3(1.0);`;
+/** Darkens what is under it, and shines for a moment. */
+const WET_LIGHT = /* glsl */ `{
+  // By what really falls here, as a midnight with a sky of its own is still lit the way a day is.
+  vec3 here = clamp(outgoingLight, vec3(0.02), vec3(1.1));
+  float fresh = 1.0 - smoothstep(0.2, 3.0, age), edge = vFleck == 0.0 && found.x > -PX * 0.75 ? 1.0 : 0.0, dark = 0.42 * left;
+  vec3 eye = normalize(vViewPosition);
+  float bright = fresh * (edge * 0.24 + 0.5 * pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 3.0));
+  vec3 shine = vec3(0.45, 0.82, 1.0);
+  if (found.y < 0.0) { bright = max(bright, 0.75 * fresh); shine = vec3(0.86, 0.97, 1.0); }
+  if (wet) bright += fresh * 0.8 * pow(max(0.0, dot(normal, normalize(mat3(viewMatrix) * sun + eye))), 40.0);
+  bright = min(bright, 0.85);
+  diffuseColor.a = dark + bright - dark * bright;
+  outgoingLight = here * (vec3(0.02, 0.10, 0.20) * dark * (1.0 - bright) + shine * bright) / max(diffuseColor.a, 0.001);
+}
+#include <opaque_fragment>`;
 /** How to draw a splash's rectangles again when they are cut down or moved to another depth. */
 type Splat = { face: ReturnType<typeof plane>; centre: number[]; col: readonly number[]; light: number[]; shape: number[]; radius: number; settled: number; slots: Map<Part, number[]>; entry?: Entry<Splat> };
 export class Paintwork {
@@ -37,14 +64,33 @@ export class Paintwork {
   private dirty = new Set<number>();
   /** What a splash hid, to take away or cut down once it has settled. */
   private waiting: { at: number; gone: Splat[]; cut: Part[] }[] = [];
-  constructor() {
+  readonly watery: boolean;
+  private readonly settle: number;
+  /** Everything it is drawn with. */
+  readonly materials: Material[];
+  constructor(watery = false) {
+    this.watery = watery; this.settle = watery ? SETTLED : SETTLE;
     const idx = new Uint32Array(SQUARES * 6);
     for (let i = 0; i < SQUARES; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     this.geo.setIndex(new BufferAttribute(idx, 1));
     this.geo.setAttribute('position', this.pos); this.geo.setAttribute('normal', this.nor); this.geo.setAttribute('color', this.col); this.geo.setAttribute('light', this.lights);
     this.geo.setAttribute('local', this.local); this.geo.setAttribute('shape', this.shape);
+    const m = this.material();
+    this.mesh = new Mesh(this.geo, m); this.materials = [m];
+    this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
+    if (watery) {
+      // Only the newest patch at each spot shows, so that where a stream plays is one wet place and not a pile of darker and darker ones. Depth is laid down for them all first, before anything else that can be seen through.
+      m.transparent = true; m.depthWrite = false;
+      const first = this.material(true), under = new Mesh(this.geo, first);
+      first.transparent = true; first.colorWrite = false;
+      under.frustumCulled = false; under.renderOrder = -2; this.mesh.renderOrder = -1;
+      this.mesh.add(under); this.materials.push(first);
+    }
+    this.geo.setDrawRange(0, 0);
+  }
+  private material(under = false) {
     const m = lit(new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), before = m.onBeforeCompile;
-    m.userData.ultra = { kind: 'paint', paint: this };
+    m.userData.ultra = { kind: 'paint', paint: this, under };
     m.onBeforeCompile = (s, gl) => {
       before.call(m, s, gl);
       s.uniforms.elapsed = this.elapsed; s.uniforms.wet = this.wet; s.uniforms.wash = this.wash;
@@ -69,7 +115,7 @@ vec2 paintAt(vec2 p, float age) {
   return vFleck > 0.0 ? fleckAt(p, vFleck, age)
     : shapeAt(p, uint(vShape.x + 0.5), age, vShape.zw);
 }`)
-        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        .replace('#include <normal_fragment_begin>', this.watery ? WET_SHAPE : `#include <normal_fragment_begin>
 float age = vShape.y;
 vec2 at = (floor(vAt / PX) + 0.5) * PX;
 vec2 found = paintAt(at, age);
@@ -83,7 +129,7 @@ if (wash > 0.0) {
   float streak = abs((normal * mat3(viewMatrix)).y) > 0.5 ? 0.7 : 0.25 + 0.75 * step(0.55, fract(sin(floor(vAt.x / PX) * 12.9898 + mod(vShape.x, 97.0)) * 43758.5453));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.86, 0.9), 0.55 * wash * streak * smoothstep(0.3, 0.7, vLight.a) * smoothstep(1.5, 30.0, age));
 }`)
-        .replace('#include <opaque_fragment>', `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
+        .replace('#include <opaque_fragment>', this.watery ? WET_LIGHT : `outgoingLight = day ? mix(outgoingLight, diffuseColor.rgb, 0.85) : max(outgoingLight, diffuseColor.rgb * 0.1);
 if (wet) {
   // A raised meniscus around each splat. The glint follows the eye and fades as paint dries.
   vec3 eye = normalize(vViewPosition);
@@ -101,9 +147,7 @@ if (wet) {
 }
 #include <opaque_fragment>`);
     };
-    this.mesh = new Mesh(this.geo, m);
-    this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 1;
-    this.geo.setDrawRange(0, 0);
+    return m;
   }
   clear() {
     this.cover.clear(); this.splats.clear(); this.free = []; this.top = 0; this.active.fill(0); this.dirty.clear(); this.waiting = [];
@@ -112,7 +156,7 @@ if (wet) {
   /** Rectangles of one splash, with how far it has to drip and, for a fleck, its width. `born` is on `elapsed`. */
   add(tiles: readonly Tile[], at: readonly number[], n: readonly number[], seed: number, drips: readonly number[], fleck: number, col: readonly number[], light: ArrayLike<number>, born: number) {
     while (this.room() < tiles.length && this.splats.size) this.remove(this.splats.values().next().value!);
-    const face = plane(n), s: Splat = { face, centre: centreOf(tiles, at, face, fleck), col, light: Array.from(light), shape: [seedOf(seed), born, drips[0], drips[1]], radius: fleck / 2, settled: born + SETTLE, slots: new Map() };
+    const face = plane(n), s: Splat = { face, centre: centreOf(tiles, at, face, fleck), col, light: Array.from(light), shape: [seedOf(seed), born, drips[0], drips[1]], radius: fleck / 2, settled: born + this.settle, slots: new Map() };
     const { entry, buried, shrunk, moved } = this.cover.add(s, { tiles, at, n, seed, drips, fleck });
     s.entry = entry; this.splats.add(s);
     for (const part of entry.parts) this.place(s, part, part.tiles);
@@ -122,6 +166,8 @@ if (wet) {
   /** Takes away and cuts down what settled paint hides. */
   tidy() {
     const now = this.elapsed.value;
+    // Oldest first, so the first that is still wet is where to stop.
+    if (this.watery) for (const s of this.splats) { if (s.shape[1] + WET_FOR > now) break; this.remove(s); }
     if (!this.waiting.some(w => w.at <= now)) return;
     const due = this.waiting.filter(w => w.at <= now);
     this.waiting = this.waiting.filter(w => w.at > now);
@@ -201,5 +247,5 @@ if (wet) {
   }
   /** Once the card has them. */
   sent() { for (const q of this.all) q.clearUpdateRanges(); }
-  dispose() { this.geo.dispose(); (this.mesh.material as Material).dispose(); }
+  dispose() { this.geo.dispose(); for (const m of this.materials) m.dispose(); }
 }

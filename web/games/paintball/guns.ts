@@ -107,10 +107,20 @@ function launcher(r: Rig, c: string, loaded: boolean, kick: number) {
   r.box(0.25, 0.25, 0.1, brass, 0, 0.03, 0.54 + kick * 0.03);
 }
 
+/** How Paintball's own guns look in a game that has others in their place, with what fills them in place of paint, and what is thrown in place of a grenade. */
+export type Skin = Partial<Record<Gun, Model>> & { filling?: string; grenade?(r: Rig, c: string): void };
+let worn: Skin | null = null;
+/** Has every gun drawn from now on look as `skin` says, or as Paintball's do again. Gives back what it was. */
+export function skin(next: Skin | null) { const was = worn; worn = next; return was; }
+/** The one that is on. */
+export const skinned = () => worn;
+
 /** `ammo` is what is left in it, or full without. `kick` is 0 to 1, just fired. */
 export function gunModel(r: Rig, gun: Gun, c: string, ammo: number = specOf(gun).hopper, kick = 0) {
   const fill = ammo / specOf(gun).hopper;
-  if (isBrought(gun)) BROUGHT_MODELS.get(gun)?.(r, c, fill, ammo, kick);
+  const other = worn?.[gun];
+  if (other) other(r, c, fill, ammo, kick);
+  else if (isBrought(gun)) BROUGHT_MODELS.get(gun)?.(r, c, fill, ammo, kick);
   else if (gun === RIFLE) rifle(r, c, fill, kick);
   else if (gun === SNIPER) sniper(r, c, ammo, kick);
   else if (gun === PISTOL) pistol(r, c, fill, kick);

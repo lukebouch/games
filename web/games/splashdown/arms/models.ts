@@ -4,6 +4,7 @@ import { IRON, STEEL, bringModel } from '../../paintball/guns.ts';
 import { tint } from '../../paintball/models.ts';
 import type { Rig } from '../../../kit/three/rig.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './guns.ts';
+import { CLEAR, GLEAM, WATER } from './soakers.ts';
 
 const { ink, cream, yellow } = C;
 const wood = '#b0764a', dark = '#7a5232', brass = '#d9a441', glint = '#f3cf7a', rubber = '#e2483d', bark = '#8a5a34', cut = '#e3c08d', mint = '#8fe0cf', pink = '#ffa9c9', sky = '#a9ddff';
@@ -19,7 +20,7 @@ function drum(r: Rig, w: number, d: number, c: string, y: number, z: number) {
 }
 function trigger(r: Rig) { r.box(0.03, 0.03, 0.16, brass, 0, -0.15, 0.02).box(0.03, 0.08, 0.03, brass, 0, -0.11, -0.05).box(0.025, 0.06, 0.03, IRON, 0, -0.1, 0.03); }
 
-/** Short, fat and brass, opening out like a horn, with a flintlock on its side and the next two charges of paint in a rack on top. */
+/** Short, fat and brass, opening out like a horn, with a flintlock on its side and the next two charges of water, in corked bottles, in a rack on top. */
 function blunderbuss(r: Rig, c: string, _fill: number, left: number, kick: number) {
   // The horn: each step wider than the last, with the dark of the bore inside its lip.
   [[0.15, 0.24, -0.33, brass], [0.19, 0.12, -0.5, brass], [0.25, 0.09, -0.6, brass], [0.33, 0.07, -0.68, glint]].forEach(([w, d, z, k]) => { drum(r, w as number, d as number, k as string, 0.03, z as number); });
@@ -32,14 +33,14 @@ function blunderbuss(r: Rig, c: string, _fill: number, left: number, kick: numbe
   // The lock: a plate, a pan, and a hammer that falls as it fires.
   r.box(0.02, 0.11, 0.24, STEEL, 0.085, 0.01, 0.03).box(0.05, 0.03, 0.08, brass, 0.1, 0.06, -0.05);
   r.push().move(0.11, 0.03, 0.09).rx(0.5 - kick * 0.9).box(0.03, 0.14, 0.04, STEEL, 0, 0.07, 0).box(0.03, 0.04, 0.09, STEEL, 0, 0.14, -0.03).pop();
-  for (let i = 0; i < Math.min(2, left); i++) { r.up(0.11, 0.1, 0.11, c, 0, 0.125, 0.12 - i * 0.14).up(0.05, 0.04, 0.05, cream, 0, 0.225, 0.12 - i * 0.14); }
+  for (let i = 0; i < Math.min(2, left); i++) { const z = 0.12 - i * 0.14; r.up(0.11, 0.08, 0.11, WATER, 0, 0.125, z).up(0.106, 0.025, 0.106, CLEAR, 0, 0.205, z).up(0.05, 0.04, 0.05, cut, 0, 0.23, z); }
   trigger(r);
   // A curved stock that drops to a brass butt.
   r.push().move(0, -0.02, 0.2).rx(-0.32).box(0.11, 0.13, 0.2, wood, 0, -0.02, 0.09).pop();
   r.push().move(0, -0.1, 0.37).rx(-0.12).box(0.12, 0.2, 0.2, wood, 0, -0.02, 0.07).box(0.13, 0.23, 0.05, brass, 0, -0.02, 0.19).pop();
 }
 
-/** A rubber nose on a big steel spring, and balls showing through the bars of a hopper on top. */
+/** A rubber nose on a big steel spring, and balls of water showing through the bars of a hopper on top. */
 function bouncer(r: Rig, c: string, fill: number, _left: number, kick: number) {
   const back = kick * 0.09;
   // The spring squashes up as it fires. Every other turn leans the other way.
@@ -53,7 +54,7 @@ function bouncer(r: Rig, c: string, fill: number, _left: number, kick: number) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) r.up(0.022, 0.2, 0.022, ink, x * 0.11, 0.12, z * 0.16);
   hoopFlat(r, 0.24, 0.34, 0.022, ink, 0.31);
   const n = Math.min(10, Math.ceil(fill * 10));
-  for (let i = 0; i < n; i++) { const k = i % 6, up = i < 6 ? 0 : 1; r.push().move(up ? (k & 1 ? 0.04 : -0.04) : (k % 2 - 0.5) * 0.11, 0.16 + up * 0.08, up ? (Math.floor(k / 2) - 0.5) * 0.11 : (Math.floor(k / 2) - 1) * 0.105).ry(i * 1.3).box(0.078, 0.078, 0.078, [c, cream, tint(c, 1.4)][i % 3]).pop(); }
+  for (let i = 0; i < n; i++) { const k = i % 6, up = i < 6 ? 0 : 1; r.push().move(up ? (k & 1 ? 0.04 : -0.04) : (k % 2 - 0.5) * 0.11, 0.16 + up * 0.08, up ? (Math.floor(k / 2) - 0.5) * 0.11 : (Math.floor(k / 2) - 1) * 0.105).ry(i * 1.3).box(0.078, 0.078, 0.078, [WATER, GLEAM, c][i % 3]).pop(); }
   trigger(r);
   r.push().move(0, -0.055, 0.15).rx(-0.23).box(0.1, 0.26, 0.12, rubber, 0, -0.13).box(0.11, 0.03, 0.13, cream, 0, -0.2).pop();
   // A rubber heel on a short rod, for the shoulder.
@@ -64,7 +65,7 @@ function hoopFlat(r: Rig, w: number, d: number, t: number, c: string, y: number)
   for (const s of [-1, 1]) r.box(w, t, t, c, 0, y, s * (d - t) / 2).box(t, t, d, c, s * (w - t) / 2, y, 0);
 }
 
-/** A toy: a round body with a fan in its back, a bottle of soap below, and a ring out in front with a film of it across. */
+/** A toy: a round body with a fan in its back, a bottle of soapy water below, and a ring out in front with a film of it across. */
 function bubbles(r: Rig, c: string, fill: number, _left: number, kick: number) {
   drum(r, 0.26, 0.24, mint, 0.03, 0.02); drum(r, 0.28, 0.05, cream, 0.03, -0.1); drum(r, 0.21, 0.08, cream, 0.03, -0.17);
   r.box(0.05, 0.05, 0.2, pink, 0, 0.03, -0.3);
@@ -80,7 +81,7 @@ function bubbles(r: Rig, c: string, fill: number, _left: number, kick: number) {
   // The bottle hangs under it, in front of the hand, and what is in it goes down.
   const h = 0.17, wet = h * Math.min(1, fill);
   r.up(0.1, 0.05, 0.1, cream, 0, -0.16, -0.12);
-  if (wet > 0) r.up(0.17, wet, 0.17, c, 0, -0.33, -0.12);
+  if (wet > 0) r.up(0.17, wet, 0.17, WATER, 0, -0.33, -0.12).up(0.174, Math.min(0.02, wet), 0.174, '#fff', 0, -0.33 + wet - Math.min(0.02, wet), -0.12);
   if (wet < h) r.up(0.166, h - wet, 0.166, '#e6f6f4', 0, -0.33 + wet, -0.12);
   r.up(0.18, 0.03, 0.18, pink, 0, -0.355, -0.12).box(0.1, 0.09, 0.008, cream, 0, -0.25, -0.208).box(0.05, 0.05, 0.01, c, 0, -0.25, -0.21);
   r.push().move(0, -0.08, 0.1).rx(-0.2).box(0.1, 0.27, 0.11, pink, 0, -0.12).box(0.108, 0.03, 0.12, cream, 0, -0.22).pop();
@@ -114,14 +115,14 @@ bringModel(SLINGSHOT, { barrel: 0.5, grip: [0, -0.02, 0.24], fore: [0, -0.26, -0
 
 /** One of each gun's in the air, from its middle, with -z the way it is going. `age` is in seconds. */
 export const FLYING: Record<OddGun, (r: Rig, c: string, age: number, seed: number, film: Rig) => void> = {
-  [BLUNDERBUSS]: (r, c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.box(s, s, s * 2.2, c); },
-  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed).box(0.2, 0.14, 0.14, c).box(0.14, 0.2, 0.14, c).box(0.14, 0.14, 0.2, c).box(0.215, 0.05, 0.05, cream).box(0.05, 0.215, 0.05, cream).box(0.05, 0.05, 0.215, cream); },
+  [BLUNDERBUSS]: (r, _c, _age, seed) => { const s = 0.075 + seed % 4 * 0.012; r.box(s, s, s * 2.2, seed % 3 ? WATER : GLEAM); },
+  [BOUNCER]: (r, c, age, seed) => { r.rx(-age * 13).rz(seed).box(0.2, 0.14, 0.14, WATER).box(0.14, 0.2, 0.14, WATER).box(0.14, 0.14, 0.2, WATER).box(0.215, 0.05, 0.05, c).box(0.05, 0.215, 0.05, c).box(0.05, 0.05, 0.215, c); },
   [BUBBLES]: bubble,
   [SLINGSHOT]: (r, c, age) => { const w = Math.sin(age * 26) * 0.1; r.rx(-age * 2); balloon(r.push().scale(1.35 + w * 0.3), c).pop(); },
 };
 /** Eighteen panes of film, six square and twelve between them, that wobble as it goes, with a shine on top. It grows as it leaves the ring. */
-function bubble(r: Rig, c: string, age: number, seed: number, film: Rig) {
-  const k = Math.min(1, 0.35 + age * 3.2), wob = Math.sin(age * 5 + seed) * 0.035, a = 0.34, w = 0.3, n = 0.21, soap = tint(c, 1.55);
+function bubble(r: Rig, _c: string, age: number, seed: number, film: Rig) {
+  const k = Math.min(1, 0.35 + age * 3.2), wob = Math.sin(age * 5 + seed) * 0.035, a = 0.34, w = 0.3, n = 0.21, c = WATER, soap = GLEAM;
   for (const q of [r, film]) q.ry(seed * 1.3 + age * 0.5).rz(0.2 + wob * 3).scale(k);
   for (let i = 0; i < 4; i++) {
     film.push().ry(i * Math.PI / 2).box(w, w, 0.03, c, 0, 0, -a + (i & 1 ? wob : -wob));

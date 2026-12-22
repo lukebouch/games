@@ -1,4 +1,4 @@
-// The people who live on Paintball Island and are nothing to do with the match: who each of them is, where they may be found, and how they get about.
+// The people who live on Splashdown Island and are nothing to do with the match: who each of them is, where they may be found, and how they get about.
 // How they look is in looks.ts, what they say in lines.ts, and what they would like done in favours.ts.
 import type { Kind } from '../gear.ts';
 import type { Paces } from './act.ts';
@@ -45,7 +45,7 @@ export const FOLK: readonly Person[] = [
     homes: [GROVE, GORGE, SWAMP, WEST, LAKE], pace: [0.9, 1.9, 3.2], night: 'bed', leaves: 'balloon', gives: ['bush', 'sniper', 'wings', 'radar'], wide: 0.4, tall: 1.95, with: [1], beside: true,
     voice: { hz: 214, sing: 0.2, quick: 5, reed: 'sine', breath: 0.2 },
   }, {
-    name: 'Ottoline Daub', short: 'Ottoline', about: 'Paints what is in front of her. Lately that has been paint.',
+    name: 'Ottoline Daub', short: 'Ottoline', about: 'Paints what is in front of her. Lately that has been wet.',
     homes: [LAKE, CANYON, CHAPEL, TEMPLE, EAST], pace: [1.2, 2.4, 4], night: 'bed', leaves: 'balloon', gives: ['paint', 'smock', 'rifle', 'smoke'], wide: 0.42, tall: 2.05,
     voice: { hz: 236, sing: 0.36, quick: 4.4, reed: 'triangle', breath: 0.16 },
   }, {

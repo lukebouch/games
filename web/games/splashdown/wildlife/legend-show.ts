@@ -4,7 +4,7 @@ import { still } from '../../../kit/canvas/motion.ts';
 import { angle, clamp } from '../../../kit/math.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { paintColor } from '../../paintball/look.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import type { Pin } from '../../paintball/minimap.ts';
 import type { Sound } from '../../paintball/sounds.ts';
 import { crate } from '../drops/models.ts';
@@ -39,12 +39,12 @@ type Fall = { x: number; y: number; z: number; at: number; from: [number, number
 
 export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
   const { field } = s, r = boxes.rig, at = newAt(), light = new Float32Array([0.5, 0.5, 0.5, 1]);
-  let told: Told | null = null, land: Land | null = null, tick = 0, now = 0, mode = 0, since = 0, rumoured = false, stirred = false, aloft = 0, called = -1, act: readonly number[] = [], lit = -9, sore = 0, landed = false, dread = false;
+  let told: Told | null = null, land: Land | null = null, tick = 0, now = 0, since = 0, rumoured = false, stirred = false, aloft = 0, called = -1, act: readonly number[] = [], lit = -9, sore = 0, landed = false, dread = false;
   /** Where it is drawn, eased from one thing it does to the next. */
   const d = { x: 0, y: 0, z: 0, yaw: 0, go: 0, turn: 0, lean: 0, climb: 0, gait: 0, seen: false };
   let prints: Print[] = [], falls: Fall[] = [], last: { x: number; z: number; n: number } | null = null, men: Print[] = [], left: { x: number; y: number; z: number; yaw: number; at: number } | null = null, loose: [number, number, number] | null = null;
   const pose: Big = {
-    n: 1, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [], paint: c => paintColor(mode, c), load: null, far: 0, at: 0, hurt: 0, cross: 0, over: false,
+    n: 1, look: 0, act: 0, rest: 0, v: 0, s: 0, off: 0, t: 0, gait: 0, go: 0, down: 0, lie: 0, alert: 0, warn: 0, spread: 0, turn: 0, lean: 0, climb: 0, wet: 0, coat: [], paint: () => SOAKED, load: null, far: 0, at: 0, hurt: 0, cross: 0, over: false,
     floor(x, z) { if (!land || !told) return 0; const { big, needs } = LEGENDS[told.kind], sin = Math.sin(d.yaw) * big, cos = Math.cos(d.yaw) * big, y = restAt(land, needs, d.x + x * cos + z * sin, d.z + z * cos - x * sin) - d.y; return Math.abs(y) > 1.6 ? 0 : y / big; },
   };
   const burst = (x: number, y: number, z: number, c: string, n: number, wide: number) => s.burst([x, y, z], [0, 1, 0], c, n, wide, false);
@@ -207,7 +207,6 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     view(next: View) {
       const t = next.legend;
       if (!t) return;
-      mode = next.mode;
       const out = next.tick - tick; tick += Math.abs(out) > 30 ? out : out * 0.12;
       // Another match, and another legend.
       if (next.aloft < aloft) { told = land = left = loose = last = null; prints = []; men = []; falls = []; act = []; rumoured = stirred = landed = dread = false; called = -1; lit = sore = -9; tick = next.tick; }

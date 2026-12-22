@@ -8,7 +8,7 @@ import { LOOKS } from './looks.ts';
 import { FINCHES, FOLK, OTTERS } from './people.ts';
 import { bed, lie, type Setting } from './props.ts';
 
-const DANCING: More = { id: 'dance', name: 'Dancing', hint: 'Splat something with a tune in it, near them.' };
+const DANCING: More = { id: 'dance', name: 'Dancing', hint: 'Soak something with a tune in it, near them.' };
 const ASLEEP: More = { id: 'night', name: 'Asleep', hint: 'After dark. Do not wake them. All right, wake them.' }, LANTERN: More = { id: 'night', name: 'By lantern', hint: 'After dark, when sensible people are in bed.', night: true };
 const setting: Setting = { far: 0, t: 1.2, turn: 0, busy: false, dark: false, less: '', glow() {} };
 /** Everyone there is of one of them, as they stand about, or as `more` has them. */

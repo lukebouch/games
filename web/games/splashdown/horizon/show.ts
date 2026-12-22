@@ -128,10 +128,10 @@ export const showHorizon: Show = ({ field, world, view, tell }) => {
     }
     for (let i = 0; i < 44; i++) {
       const a = e - i * 0.27, life = 46 + 12 * hash(i, 5, 408); if (a < 0 || a > life) continue;
-      const high = 1 - exp(-a / 6.5), y = (240 + 190 * (1 - i / 44)) * high, cap = max(0, y / 430 - 0.45), wide = mouth * (0.35 + 0.5 * high + 3.4 * cap), s = mouth * (0.55 + 1.05 * high + 0.8 * cap) * min(1, (life - a) / 14);
-      // It comes out alight, and is soot before it is halfway up.
+      const high = 1 - exp(-a / 6.5), y = (240 + 190 * (1 - i / 44)) * high, cap = max(0, y / 430 - 0.45), wide = mouth * (0.35 + 0.5 * high + 3.4 * cap), s = mouth * (0.45 + 0.8 * high + 0.7 * cap) * (0.7 + 0.6 * hash(i, 7, 408)) * min(1, (life - a) / 14);
+      // It comes out alight, and is soot before it is halfway up. No two puffs side by side are quite one grey, or they would run together into a slab.
       const lit = a < 2.6; b.light = lit ? GLOW : SOFT;
-      r.reset().move(f.x + sin(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.94, top + y - a * 0.7, f.z + cos(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.33).ry(i * 1.7 + a * 0.05).box(s, s * 0.86, s, lit ? (a < 1.2 ? '#ffa02e' : '#f0601c') : shade(ASH, (a - 2.6) / 34));
+      r.reset().move(f.x + sin(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.94, top + y - a * 0.7, f.z + cos(i * 2.4) * wide * (0.5 + 0.5 * hash(i, 6, 408)) + a * wind * 0.33).ry(i * 1.7 + a * 0.05).box(s, s * 0.86, s, lit ? (a < 1.2 ? '#ffa02e' : '#f0601c') : shade(ASH, (a - 2.6) / 34 + hash(i, 8, 408) * 0.42));
     }
   }
 

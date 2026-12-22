@@ -1,0 +1,44 @@
+import { defineGame } from '../../kit/game.ts';
+import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
+import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
+import * as G from '../paintball/rules.ts';
+import type { Input } from '../paintball/wire.ts';
+import type { Own, View } from './protocol.ts';
+
+export const NAME = 'Splashdown Island';
+/** The island, in place of one of Paintball's maps, and the song it borrows (its place in Paintball's SONGS). */
+export const MAP = 100, SONG = 5;
+export const TOGETHER = 0, SIDES = 1, SOLO = 2;
+export const SETTINGS = {
+  party: { label: 'Sides', value: TOGETHER, options: [[TOGETHER, 'Friends on one side'], [SIDES, 'Friends split in two'], [SOLO, 'Everyone alone', G.MOST]] },
+  minutes: { label: 'Match length', value: 8, options: [[6, '6 min'], [8, '8 min'], [12, '12 min']] },
+  fill: { label: 'Robots', value: 2, options: [[0, 'None'], [1, 'Few'], [2, 'Normal'], [3, 'Lots']] },
+  skill: { label: 'Robots are', value: 1, options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']] },
+  ...PROXIMITY,
+  carry: { ...PROXIMITY.carry, liveOnly: true },
+  radio: { ...TEAM_RADIO.radio, label: 'Team radio, on teams' },
+} satisfies Record<string, Setting>;
+export type Settings = Record<keyof typeof SETTINGS, number>;
+export const defaults = () => defaultsOf(SETTINGS) as Settings;
+/** The same in Paintball's words, which its engine goes by: one life each inside a closing ring. */
+export const asPaintball = (s: Settings): G.Settings => ({ ...G.defaults(), ...s, map: 0, time: 0, elytra: 0, mode: G.ELIMINATION, teams: s.party === SOLO ? 0 : 1, together: s.party === TOGETHER ? 1 : 0 });
+/** How many play, robots included, for each Robots setting. */
+export const CROWDS: G.Crowds = { few: 8, normal: 18, lots: 24 };
+
+/** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
+export const QUIET = 0.3;
+/** How far off robots notice anyone until then, as a share of how far they do after. */
+export const CALM = 0.35;
+/** How near a find is picked up, in metres. */
+export const REACH = 1.4;
+/** Ticks of safety on landing, and once a smock has taken a hit. */
+export const LANDED = G.ticks(2), SAVED = G.ticks(0.6);
+/** How many times faster the clock runs once no people are left in, so nobody waits long for the robots to finish. */
+export const HURRY = 8;
+
+export const INFO: GameInfo = {
+  id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
+  tagline: 'Jump in, gear up, last side dry wins.',
+  about: 'Cross a big island by balloon, jump when you like and glide down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or everyone alone.',
+};
+export const GAME = defineGame<Settings, View, Own, Input>(INFO);

@@ -96,6 +96,11 @@ export const PLANS: Plan[] = [
     script: paintballer,
   },
   {
+    game: 'splashdown', settings: { fill: 3 }, people: 4,
+    how: '4 people with scripted browsers (jump out about halfway, then run about) and 20 robots: all 24 seats, friends on one side.',
+    script: r => { const m = wander(r, 2); return every(phase('play'), seq => { const { dx, dy } = m(); return { a: 'run', k: [PB.pack(seq, PB.tidy({ b: PB.holding(RIFLE) | (seq % 1200 > 1190 ? PB.JUMP : 0), side: dx, fwd: dy, yaw: seq / 300, pitch: -0.2 }))] }; }); },
+  },
+  {
     game: 'night-shift', settings: {}, people: 8,
     how: '8 people with scripted browsers (wander, grab, pose and light switches): Night Shift has no robot thieves, only a robot guard for a guard who is away. The first person in turn is the guard.',
     script: r => { const m = wander(r), a = sometimes(r, 0.15, 30), b = sometimes(r, 0.03, 10), c = sometimes(r, 0.005, 2); let aim = 0; const s: Script = every(phase('play'), seq => ({ seq, ...m(), a: a(), b: b(), c: c(), aim: guard ? aim += (r() - 0.5) * 0.2 : null })); let guard = false; return { ...s, view: (_c, _v, own) => { guard = own?.role === 'guard'; } }; },

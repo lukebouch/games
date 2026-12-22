@@ -1,7 +1,7 @@
-[data-screen=game][data-game=paintball]{--bg:#20283a;--text:#f4ecd6;--deep:#161c29;--card:#f4ecd6;--card-ink:#20283a;--edge:#c9a468;--go:#ffcf3f;--go-edge:#b98a12;--go-ink:#20283a;background-image:none}
+[data-screen=game]:is([data-game=paintball],[data-game=splashdown]){--bg:#20283a;--text:#f4ecd6;--deep:#161c29;--card:#f4ecd6;--card-ink:#20283a;--edge:#c9a468;--go:#ffcf3f;--go-edge:#b98a12;--go-ink:#20283a;background-image:none}
 /* Scores are in the game, so it gets the whole width. */
-[data-game=paintball] #game{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:0 .5rem .5rem;gap:.2rem}[data-game=paintball] #game aside{display:none}[data-game=paintball] #hint{grid-row:2}[data-game=paintball]:not([data-watching]) #hint{display:none}
-[data-game=paintball] #bar{padding-block:.45rem}[data-game=paintball] #banner{z-index:6}[data-game=paintball] #end{z-index:7}
+:is([data-game=paintball],[data-game=splashdown]) #game{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:0 .5rem .5rem;gap:.2rem}:is([data-game=paintball],[data-game=splashdown]) #game aside{display:none}:is([data-game=paintball],[data-game=splashdown]) #hint{grid-row:2}:is([data-game=paintball],[data-game=splashdown]):not([data-watching]) #hint{display:none}
+:is([data-game=paintball],[data-game=splashdown]) #bar{padding-block:.45rem}:is([data-game=paintball],[data-game=splashdown]) #banner{z-index:6}:is([data-game=paintball],[data-game=splashdown]) #end{z-index:7}
 .pb-box,.pb-hud{position:absolute;inset:0;overflow:hidden}.pb-box{background:#7fd0f2}.pb-box canvas{touch-action:none;outline:0}
 .pb-hud{--ink:#20283a;font-family:var(--display);color:#fff;pointer-events:none;-webkit-user-select:none;user-select:none;container-type:size}.pb-hud>*{position:absolute}.pb-hud [hidden]{display:none}
 .pb-top{left:50%;top:1.5%;translate:-50% 0;display:flex;width:clamp(8.5rem,15cqw,14rem);height:clamp(1.5rem,4cqh,2.3rem);font-size:clamp(.8rem,2.2cqh,1.25rem);opacity:.88;pointer-events:auto;z-index:2}
@@ -68,17 +68,17 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-end ol{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;max-width:min(64rem,96%)}
 .pb-end li{display:flex;align-items:center;gap:.35em;background:var(--ink);padding:.25em .7em;font:700 .95rem var(--body);border-left:.4em solid var(--c)}.pb-end li i{font-style:normal;opacity:.6;margin-right:.2em}.pb-end li b{margin-left:.4em;color:#ffcf3f}.pb-end li.me{outline:3px solid #ffcf3f}.pb-end li.away{opacity:.55}
 /* A match the host ended early has no end screen, and keeps the usual box. */
-[data-phase=ended][data-game=paintball]:has(.pb-end:not([hidden])) #end{inset:auto 0 var(--below,0px);translate:none;width:auto;max-width:none;margin:0;padding:clamp(.6rem,2cqh,.9rem) 1rem;border:0;border-radius:0;box-shadow:none;background:#20283af0;color:#f4ecd6;display:flex;justify-content:center;align-items:center}
-[data-game=paintball]:has(.pb-end:not([hidden])) #champ{display:none}[data-game=paintball]:has(.pb-end:not([hidden])) #endbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}[data-game=paintball]:has(.pb-end:not([hidden])) #endbtns .go{order:1}[data-game=paintball] #endbtns[hidden]{display:none}
+[data-phase=ended]:is([data-game=paintball],[data-game=splashdown]):has(.pb-end:not([hidden])) #end{inset:auto 0 var(--below,0px);translate:none;width:auto;max-width:none;margin:0;padding:clamp(.6rem,2cqh,.9rem) 1rem;border:0;border-radius:0;box-shadow:none;background:#20283af0;color:#f4ecd6;display:flex;justify-content:center;align-items:center}
+:is([data-game=paintball],[data-game=splashdown]):has(.pb-end:not([hidden])) #champ{display:none}:is([data-game=paintball],[data-game=splashdown]):has(.pb-end:not([hidden])) #endbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}:is([data-game=paintball],[data-game=splashdown]):has(.pb-end:not([hidden])) #endbtns .go{order:1}:is([data-game=paintball],[data-game=splashdown]) #endbtns[hidden]{display:none}
 /* A short screen keeps only the podium's blocks, above the room's bar where that comes down to the bottom. */
 @container (max-height:480px){.pb-end .step canvas,#stage .pb-end .step canvas{display:none}.pb-end :is(.s1,.s2,.s3) div{min-height:0}.pb-end .s1 div{padding-block:1rem}}
-@media(max-height:500px){.touch:not(.pad,[data-watching])[data-game=paintball]{--below:2.9rem}}
+@media(max-height:500px){.touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){--below:2.9rem}}
 [data-watching] .pb-ammo,[data-watching] .pb-cross{display:none}
 /* ---- touch ---- */
 .pb-touch{display:none}
-.pb-loadout{display:contents}
+.pb-loadout{display:contents}.pb-hud.idle :is(.pb-loadout,.pb-cross){display:none!important}
 .pb-loadout>*{position:absolute}
-.touch:not(.pad,[data-watching])[data-game=paintball][data-phase=match]{
+.touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown])[data-phase=match]{
   touch-action:none;
   --fire-size:clamp(68px,23cqh,84px);
   --fire-bottom:clamp(28px,12cqh,64px);
@@ -145,8 +145,8 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
     & .pb-view{left:auto;right:8px}
   }
 }
-.touch:not(.pad,[data-watching])[data-game=paintball]{& #bar{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem .4rem}& #mark,& #clock{display:none}& #place{font-size:.85rem}& #place:before{content:none}& #tools{flex-wrap:nowrap;gap:.3rem}& #tools button{padding:.2em .5em;font-size:.8rem;min-height:2rem;white-space:nowrap}& #game{padding:0}}
-@media(max-height:500px){.touch:not(.pad,[data-watching])[data-game=paintball]{& #bar{position:absolute;right:env(safe-area-inset-right);bottom:0;z-index:8;padding:0}& .pb-keys{display:none}& .pb-menu{top:calc(50% - 1.5rem);max-height:calc(100% - 3.4rem)}& .pb-menu h2{font-size:1.2rem}}}
+.touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){& #bar{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem .4rem}& #mark,& #clock{display:none}& #place{font-size:.85rem}& #place:before{content:none}& #tools{flex-wrap:nowrap;gap:.3rem}& #tools button{padding:.2em .5em;font-size:.8rem;min-height:2rem;white-space:nowrap}& #game{padding:0}}
+@media(max-height:500px){.touch:not(.pad,[data-watching]):is([data-game=paintball],[data-game=splashdown]){& #bar{position:absolute;right:env(safe-area-inset-right);bottom:0;z-index:8;padding:0}& .pb-keys{display:none}& .pb-menu{top:calc(50% - 1.5rem);max-height:calc(100% - 3.4rem)}& .pb-menu h2{font-size:1.2rem}}}
 @container(max-width:1300px){.pb-bar:has(>:nth-child(5)){bottom:calc(3.3% + 3.4rem)}.pb-hud:has(.pb-bar>:nth-child(5)) .pb-ask{bottom:calc(3.3% + 9.2rem)}}
 @container(max-width:900px){.pb-bar{bottom:calc(3.3% + 3.4rem)}.pb-ask{bottom:calc(3.3% + 9.2rem)}}
 @media(max-width:600px){.pb-top{width:9rem;left:50%}.pb-feed{top:calc(5% + 2.8rem)}.pb-status{font-size:.8rem}.pb-ammo i{width:6px;border-width:1px}.pb-ammo div{gap:2px}}

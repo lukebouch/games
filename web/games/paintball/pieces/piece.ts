@@ -14,7 +14,9 @@ export type Field =
   /** A line across the map. */
   | { kind: 'points'; is: [x: number, z: number][] }
   /** Round bumps in the ground, `h` high (or hollows, below 0), `r` from the middle to where they meet the ground round them. */
-  | { kind: 'dabs'; is: [x: number, z: number, r: number, h: number][] };
+  | { kind: 'dabs'; is: [x: number, z: number, r: number, h: number][] }
+  /** Written by a script, not by hand. */
+  | { kind: 'data'; is: readonly (string | readonly number[])[] };
 export const num = (is: number, min: number, max: number, step = 0.1) => ({ kind: 'number', is, min, max, step }) as { kind: 'number'; is: number; min: number; max: number; step: number };
 export const colour = (is: string) => ({ kind: 'colour', is }) as { kind: 'colour'; is: string };
 export const choice = <T extends string>(is: T, ...of: T[]) => ({ kind: 'choice', is, of }) as { kind: 'choice'; is: T; of: T[] };
@@ -23,6 +25,7 @@ export const openings = (...is: Opening[]) => ({ kind: 'openings', is }) as { ki
 export const upstairs = () => ({ kind: 'openings', is: null }) as { kind: 'openings'; is: Opening[] | null };
 export const gaps = (...is: [Side, number, number][]) => ({ kind: 'gaps', is }) as { kind: 'gaps'; is: [Side, number, number][] };
 export const dabs = (...is: [number, number, number, number][]) => ({ kind: 'dabs', is }) as { kind: 'dabs'; is: [number, number, number, number][] };
+export const data = () => ({ kind: 'data', is: [] }) as { kind: 'data'; is: readonly (string | readonly number[])[] };
 export const points = (...is: [number, number][]) => ({ kind: 'points', is }) as { kind: 'points'; is: [number, number][] };
 
 type Fields = Record<string, Field>;

@@ -21,6 +21,9 @@ const EXPLORE_CONTROLS = Object.fromEntries(Object.entries(CONTROLS).map(([d, ro
 /** What the night adds to them. */
 const AFTER_DARK = { keys: [['Flashlight', 'T'], ['Thermal', '4, then zoom']], pad: [['Flashlight', 'Up'], ['Thermal', 'LB, then LT']], touch: [['Flashlight', 'Tap Light at the bottom'], ['Thermal', 'Tap Thermal, then Zoom']] };
 
+/** Where guns are found lying about, and swapped for. */
+const FOUND: Record<Device, string[][]> = { keys: [['Swap gun', 'G']], pad: [['Swap gun', 'Left']], touch: [['Swap gun', 'Take']] };
+
 /** What Capture the Flag adds to them. */
 const FLAG_CONTROLS = { keys: [['Drop or pick up gun', 'G']], pad: [['Drop or pick up gun', 'Left']], touch: [['Drop or pick up gun', 'Drop']] };
 
@@ -37,7 +40,7 @@ export function matchStatus(view: View | null, own: Own) {
 }
 
 /** What the menu does. `options` opens the settings dialog, and `rank` sets a player's rank, for an admin. */
-type Actions = { quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
+type Actions = { /** Another game on this engine, where guns are found. */ name?: string; quick?: boolean; night: boolean; exploring: boolean; /** Capture the Flag, where a gun may be put down. */ drops: boolean; rank: (id: number, n: number) => void; play: () => void; choose: (g: G.Gun) => void; options: () => void };
 /** `ranks` is everyone in the match and their rank, for an admin to change. */
 export type Menu = { /** New, so no gun need be chosen yet. */ fresh: boolean; status: string; watching: boolean; arrival: { name: string; mode: string; light: string } | null; device: Device; waiting: boolean; people: number; robots: number; pick: G.Gun | null; c: string; team: number; ranks: { id: number; name: string; c: string; n: number }[] | null };
 type Pages = { guns: ComponentChild; controls: ComponentChild; admin: ComponentChild; footer: ComponentChild };
@@ -56,7 +59,7 @@ function Playbook({ fresh, guns, controls, admin, footer }: Pages & { fresh: boo
 }
 
 /** The first menu introduces the location. Pausing later keeps the player's own view. */
-export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, options }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
+export const pauseMenu = ({ name, quick, night, exploring, drops, rank, play, choose, options }: Actions) => ({ fresh, status, watching, arrival, device: d, waiting, people, robots, pick, c, ranks }: Menu) => {
   const note = quick ? `Quick Play · ${people} ${people === 1 ? 'person' : 'people'} · ${robots} ${robots === 1 ? 'robot' : 'robots'}`
     : exploring ? 'Explore at your own pace. Paint can’t splat anyone, and there’s no time limit.'
     : people === 1 ? robots ? `Practice against ${robots === 1 ? 'a robot' : `${robots} robots`}. Anyone who joins can play too.` : 'Practice alone. Look around and shoot anything.'
@@ -65,7 +68,7 @@ export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, 
   const guns = pick !== null && h(Guns, { on: pick, c, choose });
   const controls = h('div', { class: 'pb-keys' },
     !arrival && h('h3', null, 'Controls'),
-    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
+    h('dl', null, [...forDevice(exploring ? EXPLORE_CONTROLS : CONTROLS, d).filter(([a]) => !name || a !== 'Change gun'), ...(name ? forDevice(FOUND, d) : []), ...(night ? forDevice(AFTER_DARK, d) : []), ...(drops ? forDevice(FLAG_CONTROLS, d) : [])].map(([a, b]) => h('div', { key: a }, h('dt', null, a), h('dd', null, b)))));
   const admin = ranks && h('section', { class: 'pb-admin' },
     h('h3', null, 'Admin · Ranks'),
     ranks.map(r => h('div', { key: r.id, class: 'pb-rank' },
@@ -84,7 +87,7 @@ export const pauseMenu = ({ quick, night, exploring, drops, rank, play, choose, 
     h(Playbook, { fresh, guns, controls, admin, footer }),
   ];
   return [
-    h('header', null, h('h2', null, 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info),
+    h('header', null, h('h2', null, name ?? 'Paintball'), status && h('b', { class: 'pb-match-state' }, status), info),
     h('div', { class: 'pb-cols' },
       guns && h('section', null, h('h3', null, 'Gun'), guns),
       h('section', null, controls), admin),

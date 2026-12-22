@@ -22,4 +22,8 @@ import './alp.ts';
 import './pass.ts';
 import './old-town.ts';
 import './camp.ts';
+import './country.ts';
+import './parks.ts';
+import './boardwalk.ts';
+import './lodge.ts';
 export { PIECES, pieceOf, type Field, type Layer, type Piece } from './piece.ts';

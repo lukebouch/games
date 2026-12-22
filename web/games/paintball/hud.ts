@@ -79,6 +79,10 @@ export type State = {
   bare: string | null;
   /** What a new player is to try next (lessons.ts). */
   lesson: string | null;
+  /** What another game on this engine says at the top, in place of the mode's own line, and is called at the end. */
+  status?: string; title?: string; idle?: boolean;
+  /** No ranks here, nor what only they earn. */
+  unranked?: boolean;
   /** The gun chosen so far, while there is a choice, and whether 1 to 4 take them. */
   pick: { on: G.Gun; keys: boolean; /** Their colour, which the guns are painted in. */ c: string } | null;
   settings: G.Settings;
@@ -277,6 +281,7 @@ export class Hud {
     this.wide = Math.abs(dWide) < 0.05 ? s.gap : this.wide + dWide * 0.4;
     // Through the scope, its own lines are enough while the aim is true.
     css(this.cross, '--g', `${Math.max(2, this.wide).toFixed(1)}px`); this.cross.classList.toggle('true', this.wide < 3);
+    this.root.classList.toggle('idle', !!s.idle);
     show(this.ammo, mine && !s.bare);
     show(this.scope, mine && s.scoped); this.scope.classList.toggle('wide', s.wide); this.root.classList.toggle('scoped', mine && s.scoped);
     this.root.classList.toggle('cam', s.cam);
@@ -295,7 +300,7 @@ export class Hud {
       }
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
-    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -304,10 +309,10 @@ export class Hud {
     const [left, right] = teams ? mineFirst.map((t): Score => ({ score: v.teams?.[t] ?? 0, team: t, color: G.TEAM_COLORS[t] }))
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
-    this.status.show(this.line(s, me) || null);
+    this.status.show((s.status ?? this.line(s, me)) || null);
     this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
-    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i >= G.GRENADE || i === s.gun), light: s.light, rank: explore ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
+    this.bar.show(mine ? { slots: G.ITEMS.map((name, i) => ({ item: i as G.Item, name, n: count[i], on: i === s.item, key: G.slotOf(i as G.Item) })).filter((_, i) => i === G.THERMAL ? s.light !== null : i === G.SENTRY && s.unranked ? kit.sentries > 0 : i >= G.GRENADE || i === s.gun), light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;
@@ -385,7 +390,7 @@ export class Hud {
       ({ id: p.id, name: this.name(p.id), style: p.style, team: p.team, color: colorOf(p), me: p.id === myId, away: !!(p.f & K.AWAY), nums: [...(hill ? [`${p.score}s`] : flag ? [p.score] : []), p.splats, p.outs] })) });
     return { points: hill ? 'Hill' : flag ? 'Flags' : null, groups: G.isTeams(v.mode) ? [G.RED, G.BLUE].map(t => group(`${G.TEAM_NAMES[t]} ${v.teams?.[t] ?? 0}`, v.players.filter(p => p.team === t), G.TEAM_COLORS[t])) : [group(G.MODE_NAMES[v.mode], v.players)] };
   }
-  private ending({ v, myId, spectating, settings }: State, me: K.PlayerView | undefined): End {
+  private ending({ v, myId, spectating, settings, title }: State, me: K.PlayerView | undefined): End {
     const won = v.won ?? [], teams = G.isTeams(v.mode);
     // Last One Standing is won by lasting, not splats, so whoever did comes first.
     const lasted = (p: K.PlayerView) => (!teams && G.isElimination(v.mode) && won.includes(this.name(p.id)) ? 1 : 0);
@@ -398,7 +403,7 @@ export class Hud {
     return {
       headline: verdict(won), color, tally: teams ? v.teams ?? [0, 0] : null,
       you: mine === null ? null : !won.includes(mine) ? 'lost' : won.length > 1 ? 'tied' : 'won',
-      about: `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
+      about: title ?? `${G.MODE_NAMES[v.mode]} · ${G.MAP_NAMES[v.map] ?? ''}${G.isNight(settings) ? ' by night' : ''}`,
       players: order.map(p => ({ id: p.id, name: this.name(p.id), team: p.team, color: colorOf(p), outfit: G.outfitOf(p.rank ?? 1), place: placeOf(order, p, ...keys), points: points(p), short: G.isHill(v.mode) ? `${p.score}s` : String(G.isFlag(v.mode) ? p.score : p.splats), me: p.id === myId, away: !!(p.f & K.AWAY) })),
     };
   }

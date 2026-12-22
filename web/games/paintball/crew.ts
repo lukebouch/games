@@ -37,6 +37,10 @@ export class Crew {
   traffic: Traffic | null = null;
   /** The gun each robot takes, whatever its temper, for sim.ts to compare guns fairly. Real matches leave it unset. */
   arms: ((p: Player) => G.Gun) | null = null;
+  /** Somewhere a robot with nothing pressing would do well to go, in a game with things to find. */
+  quest: ((p: Player) => Spot | null) | null = null;
+  /** How far off they notice anyone, as a share of how far they could: less while there is something better to do than fight. */
+  keen: () => number = () => 1;
   private robots = new Map<number, Robot>();
   private search: { it: Generator<void, Way[] | null>; r: Robot; node: number; life: number } | null = null;
   /** In Elimination, how far out the way in to the ring's middle goes from each node, worked out a bit at a time once the map is learnt. */

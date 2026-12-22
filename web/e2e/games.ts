@@ -105,6 +105,21 @@ const ROWS: Row[] = [
     heard: (s, id, was) => { const p = by(s.view.players, id)?.p; return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was); },
   },
   {
+    id: 'splashdown', name: 'Splashdown', play: 'play', wait: 20, small: { width: 640, height: 420 },
+    ready: async (g, how) => {
+      const b = g.page.locator('#stage').getByRole('button', { name: /to play$/ });
+      // A finger plays straight away. A mouse has to be captured first.
+      if (how === 'touch') { await expect(g.page.locator('#stage').getByLabel('Move', { exact: true })).toBeVisible({ timeout: 30_000 }); return; }
+      await expect(b).toBeVisible({ timeout: 30_000 });
+      if (how === 'pad') { for (let i = 0; i < 12 && await b.isVisible(); i++) { await pad(g, ['A'], 120); await g.page.waitForTimeout(150); } }
+      else await b.click();
+      await expect(b).toBeHidden();
+    },
+    // The balloon carries them, so this looks for the jump out of it.
+    keys: g => hold(g, ['Space'], 200), touch: async g => { await g.page.locator('#stage').getByLabel('Jump', { exact: true }).tap(); }, pad: g => pad(g, ['A'], 200),
+    heard: (s, id) => acked(s) && s.view.phase === 'play' && !s.view.aboard.includes(id),
+  },
+  {
     id: 'hung-out-to-dry', name: 'Hung Out to Dry', play: 'play', wait: 12, small: { width: 640, height: 420 },
     keys: g => hold(g, [turn++ % 2 ? 'KeyA' : 'KeyD'], 400), touch: g => finger(g, [0.15, 0.75], [0.15 + (turn++ % 2 ? 0.12 : -0.12), 0.75], 400),
     pad: g => pad(g, [], 400, [turn++ % 2 ? -1 : 1, 0]),

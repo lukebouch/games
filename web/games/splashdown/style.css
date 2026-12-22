@@ -1,0 +1,12 @@
+/* The rest of the look is Paintball's (../paintball/style.css). Here the field fills the window, edge to edge, and the bar lies over it only while there is something to press. */
+[data-game=splashdown]:not([data-watching]){
+  & #game{padding:0;gap:0;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+}
+[data-game=splashdown]:not(.touch:not(.pad),[data-watching]){
+  & #bar{position:absolute;inset:0 0 auto;z-index:8;padding:.6rem .9rem 1.4rem;background:linear-gradient(#161c29d9,#161c2900);pointer-events:none}
+  & #bar button{pointer-events:auto;background:#20283acc}
+  & #full{display:inline-flex;align-items:center}
+  & .pb-menu{max-height:calc(100% - 7rem)}
+  &:has(.pb-menu:not([hidden])) :is(.pb-top,.pb-status,.pb-feed){display:none}
+  &[data-phase=match]:not(:has(.pb-menu:not([hidden]),.pb-load:not([hidden]),#stage>.loading,#asks,#asking,#net)) #bar{display:none}
+}

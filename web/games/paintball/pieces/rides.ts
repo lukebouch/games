@@ -7,14 +7,14 @@ const ivory = '#fff0ce', cherry = '#e42b47', navy = '#263859', gold = '#ffbd22',
 const colours = [cherry, '#ff7634', gold, '#8dce37', mint, '#2488ed', '#9252d7', '#f04a96'];
 const tau = 2 * Math.PI, glow = { glow: true };
 
-function beam(k: Kit, a: TrackPoint, b: TrackPoint, w: number, h: number, c: string, lit = false, lap = 0.05) {
+export function beam(k: Kit, a: TrackPoint, b: TrackPoint, w: number, h: number, c: string, lit = false, lap = 0.05) {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
   k.deco(Math.hypot(dx, dy, dz) + lap, h, w, c, a[0] + dx / 2, a[1] + (dy - h) / 2, a[2] + dz / 2,
     { ry: Math.atan2(-dz, dx), rz: Math.atan2(dy, Math.hypot(dx, dz)), glow: lit });
 }
 
 /** Sample a Catmull-Rom spline by arc length, so coupled cars stay a fixed distance apart through bends. */
-function curve(keys: TrackPoint[], spacing: number, loop: boolean) {
+export function curve(keys: TrackPoint[], spacing: number, loop: boolean) {
   const raw: TrackPoint[] = [], lengths = [0], n = keys.length;
   const key = (i: number) => keys[loop ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
   for (let i = 0; i < (loop ? n : n - 1); i++) {
@@ -45,7 +45,7 @@ function curve(keys: TrackPoint[], spacing: number, loop: boolean) {
 }
 
 /** Move sideways across a track, keeping the gauge constant through a turn. */
-function side([x, y, z]: TrackPoint, a: TrackPoint, b: TrackPoint, width: number, lift = 0): TrackPoint {
+export function side([x, y, z]: TrackPoint, a: TrackPoint, b: TrackPoint, width: number, lift = 0): TrackPoint {
   const dx = b[0] - a[0], dz = b[2] - a[2], scale = width / Math.hypot(dx, dz);
   return [x - dz * scale, y + lift, z + dx * scale];
 }

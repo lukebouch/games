@@ -1484,7 +1484,8 @@ const preparing = new Map<World, { it: Generator<void, Guide> | null; done: Guid
 function* guideSteps(w: World): Generator<void, Guide> {
   const nav = yield* navSteps(w), starts: number[] = [];
   yield;
-  for (const s of w.spawns) starts.push(nodeAt(nav, s.x, s.y, s.z));
+  // A field nobody starts on foot in has only places scattered over it.
+  for (const s of w.spawns.length ? w.spawns : w.scattered) starts.push(nodeAt(nav, s.x, s.y, s.z));
   const reach = yield* floodSteps(nav, starts), home = yield* floodSteps(nav, starts, true);
   if (nav.x.length >= REGION_MIN_NODES) yield* regionSteps(nav);
   const len = nav.x.length, nx = nav.x, ny = nav.y, nz = nav.z, off = nav.off, low = nav.low, wet = nav.wet;

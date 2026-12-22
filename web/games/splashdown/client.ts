@@ -1,0 +1,37 @@
+// Splashdown's screen: Paintball's field, with the balloon, the way down and the finds drawn into it.
+import { field, openField } from '../paintball/open.ts';
+import type { Level } from '../paintball/level.ts';
+import type { Input } from '../paintball/wire.ts';
+import { wire } from '../paintball/protocol.ts';
+import { Outdated } from '../../shared/client/load.ts';
+import type { Context, Screen } from '../../kit/game.ts';
+import type { Own, View } from './protocol.ts';
+import { asPaintball, GAME, NAME, SONG, type Settings } from './rules.ts';
+import { step } from './drop.ts';
+import { ride } from './ride.ts';
+import { tutorial } from './tutorial.ts';
+import art from './art.svg';
+import './style.css';
+
+
+const url = import.meta.glob<string>('./levels/island.json', { eager: true, import: 'default', query: '?url' })['./levels/island.json'];
+let got: Promise<Level> | null = null;
+/** The island. A fetch that failed can be tried again. */
+function level(): Promise<Level> {
+  got ??= (async () => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(90_000) });
+    if (r.status === 404) throw new Outdated(`${url} is gone`);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return await r.json() as Level;
+  })();
+  got.catch(() => { got = null; });
+  return got;
+}
+field.prefetch();
+
+function open(ctx: Context<Settings, Input>): Screen<View, Own> {
+  void level().catch(() => {});
+  const inner = Object.create(ctx, { settings: { get: () => asPaintball(ctx.settings) } }) as Parameters<typeof openField>[0];
+  return openField(inner, { name: NAME, song: SONG, coaster: 'Comet', level, step, open: ride }) as Screen<View, Own>;
+}
+export const splashdown = GAME.client({ art, tutorial, open, wire: wire as never });

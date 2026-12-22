@@ -298,7 +298,7 @@ export class Robot {
   /** With a flag to see to, or going for one: someone lost is no reason to stop. */
   private get busy() { return !!this.errand || this.role?.kind === 'lead'; }
   /** How far off they could see someone: further through a scope, and further still the flash of a Sniper going off. */
-  private far(p: Player, o: Player) { return this.skill.far * (p.weapon.gun === G.SNIPER ? SCOPE : 1) * (o.weapon.gun === G.SNIPER && o.weapon.cool > 0 ? FLASH : 1); }
+  private far(p: Player, o: Player) { return this.c.keen() * this.skill.far * (p.weapon.gun === G.SNIPER ? SCOPE : 1) * (o.weapon.gun === G.SNIPER && o.weapon.cool > 0 ? FLASH : 1); }
   private spots(p: Player, o: Player) {
     const b = p.body, dx = o.body.x - b.x, dz = o.body.z - b.z, d = Math.hypot(dx, dz);
     const sn = p.weapon.gun === G.SNIPER, far = this.far(p, o), off = Math.abs(spin(Math.atan2(-dx, -dz) - this.hand.yaw));
@@ -309,7 +309,7 @@ export class Robot {
   /** Who they see, and how far along they are with noticing each. Slower at the edge of sight and far off, for someone still or crouched; quicker close, in the middle, for someone moving or firing, or where they were expecting someone. */
   private look(p: Player) {
     const m = this.c.m, s = this.skill, t = this.temper, b = p.body, was = this.foe, zone = m.world.zone;
-    const far = s.far * (p.weapon.gun === G.SNIPER ? SCOPE : 1);
+    const far = this.c.keen() * s.far * (p.weapon.gun === G.SNIPER ? SCOPE : 1);
     let best: Player | null = null, score = Infinity, most = 0.3, many = 0, kept = false;
     const crowd = { n: 0, x: 0, y: 0, z: 0 }, seen: Spot[] = [];
     this.peer = null;
@@ -527,7 +527,7 @@ export class Robot {
     this.mood.tick(); this.mood.hot = Math.min(1, p.streak / 3);
     if (!m.exploring && (m.ticks + this.id * 5) % LOOK === 0) this.look(p);
     if (m.flags && (m.ticks + this.id * 5) % LOOK === 0) this.cast(p);
-    if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); this.off(was); }
+    if ((m.flags || m.ring) && (m.ticks + this.id * 5) % LOOK === 0) { const was = this.errand; this.errand = null; if (m.ring && c.guide) this.squeeze(p, was); if (!this.errand && m.flags) this.duty(p); if (!this.errand && c.quest) { const to = c.quest(p); if (to) this.errand = { what: 'find', to }; } this.off(was); }
     const foe = this.foe ? m.find(this.foe) : undefined, was = h.yaw;
     // Someone close in a fight is no time to be holding anything but the gun.
     const a0 = this.act;

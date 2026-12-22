@@ -1,5 +1,5 @@
 // A built World drawn from above, cut at a height like a floor plan: ground first, then boxes from lowest top to highest, with whatever the cut goes through darkened.
-import type { World } from './world.ts';
+import { groundAt, type World } from './world.ts';
 
 export const INK = '#12312b';
 const mixes = new Map<string, string>();
@@ -36,7 +36,22 @@ function prepare(w: World, cut: number, floor: number): Prepared {
       if (col !== colour) { if (colour) fills.push({ x0: start - hw, z0: z - hd, x1: x - hw, z1: z + 1 - hd, c: colour }); start = x; colour = col; }
     }
   }
-  for (const q of w.water) if (q.y < cut) fills.push({ ...q, c: dim('#4aa3d8', q.y) });
+  // A strip can run on under dry land, so only what lies over lower ground is drawn, a row at a time.
+  for (const q of w.water) if (q.y < cut) {
+    const c = dim('#4aa3d8', q.y);
+    for (let z0 = q.z0; z0 < q.z1;) {
+      const z1 = Math.min(q.z1, Math.floor(z0) + 1);
+      let from = NaN;
+      for (let x0 = q.x0; x0 < q.x1;) {
+        const x1 = Math.min(q.x1, Math.floor(x0) + 1), over = groundAt(w, (x0 + x1) / 2, (z0 + z1) / 2) < q.y;
+        if (over && Number.isNaN(from)) from = x0;
+        if (!over && !Number.isNaN(from)) { fills.push({ x0: from, z0, x1: x0, z1, c }); from = NaN; }
+        x0 = x1;
+      }
+      if (!Number.isNaN(from)) fills.push({ x0: from, z0, x1: q.x1, z1, c });
+      z0 = z1;
+    }
+  }
   const boxes = w.boxes.filter(b => !b.hide && b.y0 < cut).map(b => ({ b, top: Math.min(b.y1, cut) })).sort((p, q) => p.top - q.top || +!!p.b.deco - +!!q.b.deco);
   for (const { b, top } of boxes) fills.push({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, c: b.y1 > cut ? mix(b.c, INK, 0.55) : dim(top < 0 ? mix(b.c, '#000', Math.min(0.3, -top * 0.06)) : mix(b.c, '#fff', Math.min(0.25, top * 0.025)), top) });
   for (const l of w.ladders) if (l.y0 < cut) fills.push({ x0: l.x0, z0: l.z0, x1: l.x1, z1: l.z1, c: dim('#f4ecd6', l.y1) });

@@ -9,7 +9,7 @@ import { wire as repoDerby } from '../games/repo-derby/wire.ts';
 export { expect };
 type Seen = { view: any; own: any };
 /** The games whose views travel in another shape: what a guest has seen is as the game's screen is handed it. */
-const WIRES: Record<string, Wire> = { paintball, 'hung-out-to-dry': hungOutToDry, 'repo-derby': repoDerby };
+const WIRES: Record<string, Wire> = { paintball, splashdown: paintball, 'hung-out-to-dry': hungOutToDry, 'repo-derby': repoDerby };
 /** One person's browser. */
 export type Guest = {
   page: Page; ctx: BrowserContext; name: string;
@@ -175,7 +175,7 @@ export const painted = (g: Guest): Promise<number> => g.page.evaluate(() => new 
   for (let i = 0; i < d.length; i += 4) seen.add((d[i] >> 4 << 8) | (d[i + 1] >> 4 << 4) | d[i + 2] >> 4);
   done(seen.size);
 })));
-const WEBGL = ['iron-tide', 'paintball', 'hung-out-to-dry', 'jailbreak', 'crumple-zone'];
+const WEBGL = ['iron-tide', 'paintball', 'splashdown', 'hung-out-to-dry', 'jailbreak', 'crumple-zone'];
 /** The game is on screen: something drawn on a canvas, or a page with things on it. */
 export async function drawn(g: Guest) {
   const stage = g.page.locator('#stage');

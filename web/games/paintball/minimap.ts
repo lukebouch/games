@@ -9,7 +9,7 @@ export type Pin = { x: number; z: number; c: string; kind: 'flag' | 'stand' | 'h
 /** Where an RPG's rocket would come down, `from` where they stand, `reach` metres at most: `ok` if it reaches, and `ready` if it can fire now. `say` is how to work it. */
 export type Aim = { x: number; z: number; from: { x: number; z: number }; reach: number; blast: number; ok: boolean; ready: boolean; say: string };
 /** Elimination's ring, as it is now. */
-export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim };
+export type Frame = { dots: Dot[]; pins: Pin[]; ring?: { x: number; z: number; r: number }; aim?: Aim; /** Places by name. */ names?: readonly { x: number; z: number; name: string }[] };
 
 /** Pins drawn first lie under the rest. Flags go over everyone, so one being carried shows. */
 const UNDER: Pin['kind'][] = ['hill', 'stand', 'flag'];
@@ -98,6 +98,11 @@ export class Minimap {
       g.fillStyle = 'rgba(255, 61, 127, 0.3)'; g.fill('evenodd');
       g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2);
       g.lineWidth = 4 * u; g.strokeStyle = INK; g.stroke(); g.lineWidth = 2 * u; g.strokeStyle = '#ff3d7f'; g.stroke();
+      g.restore();
+    }
+    if (f.names) {
+      g.save(); g.font = `800 ${Math.round(12 * u)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4 * u; g.strokeStyle = INK; g.fillStyle = '#fff6e0';
+      for (const n of f.names) { g.strokeText(n.name, px(n.x), pz(n.z)); g.fillText(n.name, px(n.x), pz(n.z)); }
       g.restore();
     }
     for (const p of pins) if (p.kind !== 'flag') pin(p);

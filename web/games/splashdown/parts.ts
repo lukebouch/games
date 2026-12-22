@@ -5,7 +5,7 @@ import type { Meter } from '../paintball/hud.ts';
 import type { Pin } from '../paintball/minimap.ts';
 import type { Player } from '../paintball/match.ts';
 import type { Weapon } from '../paintball/physics.ts';
-import type { Control } from '../paintball/protocol.ts';
+import type { Control, Vec } from '../paintball/protocol.ts';
 import type { World } from '../paintball/world.ts';
 import type { Rig } from '../../kit/three/rig.ts';
 import type { Light } from '../../kit/three/boxes.ts';
@@ -25,6 +25,7 @@ export type Host = {
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
   /** Leaves something lying there. `n` is how many balls are in a gun. */ lay(kind: Kind, at: readonly [x: number, y: number, z: number], n?: number): void;
+  /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
@@ -36,6 +37,9 @@ export type Part = {
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
   /** They are out, or gone. What is theirs is let go. */ out?(p: Player): void;
   /** How far along a ball's way this tick, 0 to 1, something of this part is in it, or null. */ blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** A ball of theirs stopped on what `blocks` said was in its way. */ hit?(by: Player, at: Vec): void;
+  /** Paint has landed on the island itself: whose, where, and which way that surface faces. */ painted?(by: number, at: Vec, n: Vec): void;
+  /** A grenade or rocket of theirs went off, painting whatever is within `reach` metres in its sight. */ boom?(by: Player, at: Vec, reach: number): void;
   /** What everyone is told, 30 times a second: numbers rounded, in flat lists where there are many, as only what changed is sent. */ view(): Partial<View>;
   /** What only they are told. */ own?(id: number): Partial<Own>;
 };

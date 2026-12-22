@@ -20,7 +20,7 @@ import type { Own, View } from './protocol.ts';
 
 export type Spot = { x: number; y: number; z: number };
 /** Something someone did that is worth a ranger badge (badges/tasks.ts), told by whichever part it was done to. */
-export type Deed = 'chest' | 'toy' | 'fish' | 'animal';
+export type Deed = 'chest' | 'toy' | 'fish' | 'animal' | 'forage';
 
 // ---- On the server
 /** What the match lets its parts do. */

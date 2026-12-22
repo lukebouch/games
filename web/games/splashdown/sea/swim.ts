@@ -8,6 +8,7 @@ import { ACROSS, ALONG, drift, edgeAt, heading, mount, room, type Edge } from '.
 import { burn, hook, refuel } from '../gadgets/step.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt, type Surface } from './surface.ts';
+import { LUNGS } from '../forage/plants.ts';
 
 /** How they swim, while they are out of their depth. */
 export type Swim = {
@@ -54,7 +55,7 @@ const GASP = 12;
 export const VENT = 2.2;
 /** A tick of breath, used up while they are `under`, or else coming back. Below nothing it counts what they have left to live, down to -LAST. */
 export function breathe(b: Jumper, under: boolean) {
-  if (under && !b.scuba) b.breath = Math.max(-LAST, (b.breath ?? BREATH) - 1);
+  if (under && !b.scuba && b.ate?.k !== LUNGS) b.breath = Math.max(-LAST, (b.breath ?? BREATH) - 1);
   else if (b.breath !== undefined) { const n = Math.max(0, b.breath) + GASP; if (n >= BREATH) delete b.breath; else b.breath = n; }
 }
 /** The surface over whoever has their feet in deep water, or null for anyone who hasn't. In the way into a room of air it is level with the floor there. */

@@ -31,7 +31,7 @@ const PATCH = 'data:text/javascript,' + encodeURIComponent(`
     return { format: 'json', source: JSON.stringify(l), shortCircuit: true };
   } });
   const { Splashdown } = await import(${here('splashdown/match.ts')}), gear = await import(${here('splashdown/gear.ts')}), world = await import(${here('paintball/world.ts')}), P = await import(${here('paintball/physics.ts')});
-  (await import(${here('splashdown/rules.ts')})).SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)};
+  const { SETTINGS } = await import(${here('splashdown/rules.ts')}); SETTINGS.twist.value = ${Number(process.env.DAY ?? 0)}; if (${robots}) SETTINGS.fill.value = ${robots};
   let match = null; const todo = [], tick = Splashdown.prototype.tick, Async = (async () => {}).constructor;
   Splashdown.prototype.tick = function () {
     match = this; tick.call(this);

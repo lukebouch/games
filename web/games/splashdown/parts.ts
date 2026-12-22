@@ -1,7 +1,7 @@
 // What a part of Splashdown is: the sea, the boats and cars, the rides, the chests. Each has a server's side (match.ts runs them all) and a browser's (ride.ts does), and none knows of another.
 import type { Step } from '../paintball/inbox.ts';
-import type { Extra, Hang } from '../paintball/arena.ts';
-import type { Meter } from '../paintball/hud.ts';
+import type { Extra, Hang, Soul } from '../paintball/arena.ts';
+import type { Card, Meter } from '../paintball/hud.ts';
 import type { Pin } from '../paintball/minimap.ts';
 import type { Player } from '../paintball/match.ts';
 import type { Weapon } from '../paintball/physics.ts';
@@ -22,6 +22,7 @@ export type Host = {
   readonly world: World; readonly players: readonly Player[]; readonly teams: boolean;
   /** Counts up from the start, countdown and all. */ readonly ticks: number;
   /** Seconds of play so far, and until the end. */ readonly played: number; readonly left: number;
+  /** It has been won, and only the scores are up. */ readonly over: boolean;
   rnd(): number;
   find(id: number): Player | undefined;
   /** Whether the ring leaves a spot alone for that many seconds more. */ inside(x: number, z: number, seconds: number): boolean;
@@ -31,12 +32,14 @@ export type Host = {
   /** Whether they have a use for it: a gun they have room for, say. */ wants(p: Player, f: Find): boolean;
   /** Takes the gun out of their hands, unless it is their only one: what it was and how many balls were in it, for whatever took it to keep, carry off or lay down. */ disarm(p: Player): { kind: Kind; n: number } | null;
   /** They have run out of breath, and are out for the rest of the match. */ drown(p: Player): void;
+  /** Paint of theirs that hurts nobody, on the island or on someone. `n` is the way what it landed on faces. */ dab(by: Player, at: Vec, n: Vec, on?: Player): void;
 };
 export const jumper = (p: Player) => p.body as Jumper;
 export type Part = {
   /** Once a tick in play, after everyone has moved. */ tick?(): void;
   /** They pressed G. True if that was for this part, so that nothing else takes it. Asked of each part in turn. */ press?(p: Player): boolean;
   /** One control of theirs has just been run. */ moved?(p: Player, k: Control): void;
+  /** One control of someone's who is out for good. */ after?(p: Player, k: Control): void;
   /** What a robot does this tick instead of what it would on foot, or null. */ steps?(p: Player): Step[] | null;
   /** Somewhere of this part's worth a robot's while to go, once it has nothing nearer to do, or null. */ quest?(p: Player): Spot | null;
   /** Nothing can hurt them where they are. */ safe?(p: Player): boolean;
@@ -71,9 +74,14 @@ export type Shown = {
   ask?(): string | null;
   worn?(): string[];
   meters?(): Meter[];
+  card?(open: boolean): Card | null;
   pins?(): Pin[];
   gadget?(): string | null;
   blocks?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
+  /** Something of theirs to show with the final scores, the same each time it is asked. */ keepsake?(): HTMLElement | null;
   /** Something other than a gun has their hands. */ idle?(): boolean;
+  after?(k: Control, seq: number): boolean;
+  soul?(dt: number): Soul | null;
+  /** What someone who is out can turn into. */ turns?: string;
 };
 export type Show = (s: Stage) => Shown;

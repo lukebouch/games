@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Splashdown } from '../match.ts';
+import * as R from '../rules.ts';
+import { step, type Jumper } from '../drop.ts';
+import { island } from '../island.ts';
+import * as K from '../../paintball/protocol.ts';
+import * as G from '../../paintball/rules.ts';
+import * as P from '../../paintball/physics.ts';
+import type { Player } from '../../paintball/match.ts';
+import { groundAt, indexWorld, type World } from '../../paintball/world.ts';
+import { isRobot } from '../../../kit/robots.ts';
+import { TICK } from '../../../shared/protocol.ts';
+import { SPEC, isBoat, most } from './craft.ts';
+import { ALOFT, BOOST, CRAFT, HORN, coast, moveOn, parked, type Craft, type Drive } from './drive.ts';
+import { EACH } from './told.ts';
+import { clear, meet, room, waterAt } from './solid.ts';
+
+type Spot = [is: Craft, x: number, z: number, yaw?: number];
+/** A field and a deep bay on the island, levelled and cleared here so that these go on working as the island changes. */
+const FARM = [8, -21] as const, BAY = [175, 10] as const, ROOM = 24, DEEP = 40;
+const cleared = (() => {
+  const w = island(), h = w.terrain.h.slice(), on = (x: number, z: number, [cx, cz]: readonly [number, number], r: number) => Math.abs(x - cx) < r && Math.abs(z - cz) < r;
+  for (let i = 0; i < h.length; i++) { const x = i % w.w - w.w / 2 + 0.5, z = Math.floor(i / w.w) - w.d / 2 + 0.5; if (on(x, z, FARM, ROOM)) h[i] = 4; else if (on(x, z, BAY, DEEP)) h[i] = -13; }
+  return indexWorld({ ...w, terrain: { ...w.terrain, h }, water: w.water.filter(q => q.deep), boxes: w.boxes.filter(b => !on((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, FARM, ROOM + 4) && !on((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, BAY, DEEP + 4)) });
+})();
+/** With something to drive at each spot: on the ground there, or on the water. */
+const withCraft = (...spots: Spot[]): World => ({ ...cleared, marks: spots.map(([is, x, z, yaw = 0]) => ({ kind: 'craft', is, x, y: waterAt(cleared, x, z)?.y ?? groundAt(cleared, x, z), z, yaw })) });
+/** Works out every control again as its driver's browser would, from the same body, and checks that it comes to the same. */
+class Watched extends Splashdown {
+  checked = 0;
+  protected override move(p: Player, k: K.Control) {
+    const b = structuredClone(p.body) as Jumper, m = structuredClone(p.weapon), ball = super.move(p, k), now = p.body as Jumper;
+    if (b.drive && now.drive) { step(this.world, b, m, k, false); assert.deepEqual({ ...b, pack: 0 }, { ...now, pack: 0 }); this.checked++; }
+    return ball;
+  }
+}
+function setup(world: World, people = 1, settings: Partial<R.Settings> = {}) {
+  const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
+  let r = 77;
+  const m = new Watched({ settings: { ...R.defaults(), fill: 0, party: people > 1 ? R.SOLO : R.defaults().party, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never, () => (r = (r * 16807) % 2147483647) / 2147483647, world), seq = new Map<number, number>();
+  const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
+  const go = (seconds: number, ks: Record<number, Partial<K.Control>> = {}) => { for (let i = 0; i < seconds / TICK; i++) { for (const p of all) press(p.id, ks[p.id]); m.tick(); } };
+  const body = (id = 1) => m.find(id)!.body as Jumper;
+  const put = (id: number, x: number, z: number, y = groundAt(world, x, z)) => { const b = body(id); delete b.aboard; delete b.air; Object.assign(b, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); };
+  go(G.COUNTDOWN + 0.2);
+  return { m, go, body, put, tap: (id: number, b: number) => { go(TICK, { [id]: { b } }); go(4 * TICK); }, fleet: (i = 0) => m.view().fleet.slice(i * EACH, (i + 1) * EACH) };
+}
+const speed = (b: { vx: number; vz: number }) => Math.hypot(b.vx, b.vz);
+
+test('thousands of random turns over the real island leave every craft on it, in the open, whole and no faster than it goes', () => {
+  const w = island(); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const kind of CRAFT) for (let run = 0; run < 14; run++) {
+    let q: Drive | null = null;
+    while (!q) {
+      const x = (rnd() - 0.5) * (w.w - 20), z = (rnd() - 0.5) * (w.d - 20), yaw = rnd() * 6.2, sea = waterAt(w, x, z), y = sea?.y ?? groundAt(w, x, z), wants = isBoat(kind) || kind === 'sub';
+      if (wants === !!sea && (!wants || y - groundAt(w, x, z) > (kind === 'sub' ? 3 : 0.8)) && (kind === 'sub' || kind === 'balloon' ? clear : room)(w, kind, x, y, z, yaw)) q = parked(0, kind, x, y, z, yaw);
+    }
+    let k = K.IDLE;
+    for (let t = 0; t < 1200; t++) {
+      if (t % 40 === 0) k = K.tidy({ b: (rnd() < 0.3 ? K.JUMP : 0) | (rnd() < 0.2 ? K.CROUCH : 0), fwd: rnd() < 0.7 ? 1 : -1, side: rnd() < 0.4 ? 0 : rnd() * 2 - 1, yaw: rnd() * 6, pitch: 0 });
+      const was: Drive = q, told = JSON.stringify(was);
+      q = moveOn(w, was, k);
+      assert.equal(JSON.stringify(was), told, 'what it was is not changed');
+      const at = `${kind} at ${q.x.toFixed(1)}, ${q.y.toFixed(1)}, ${q.z.toFixed(1)}`;
+      for (const n of Object.values(q)) assert.ok(typeof n !== 'number' || Number.isFinite(n), at);
+      assert.ok(speed(q) <= most(kind) + 0.01, `${at} goes ${speed(q)}`);
+      assert.ok(Math.abs(q.x) < w.w / 2 && Math.abs(q.z) < w.d / 2, at);
+      assert.ok(q.y + (kind === 'sub' ? 1 : 0.9) > groundAt(w, q.x, q.z), `${at} is in the ground`);
+      // The same from what its driver's browser is sent.
+      if (t % 97 === 0) assert.deepEqual(JSON.parse(JSON.stringify(moveOn(w, JSON.parse(told) as Drive, k))), JSON.parse(JSON.stringify(q)));
+    }
+  }
+});
+test('each goes about as fast as it should on its own ground, and a boost makes the quick ones quicker', () => {
+  const w = cleared;
+  for (const kind of ['speedboat', 'jetski', 'pedalo'] as const) {
+    let q = parked(0, kind, BAY[0] - 34, -0.6, BAY[1], -Math.PI / 2);
+    for (let i = 0; i < 210; i++) q = moveOn(w, q, { ...K.IDLE, fwd: 1 });
+    assert.ok(speed(q) > SPEC[kind].top * 0.85 && speed(q) < SPEC[kind].top * 1.05, `${kind} ${speed(q)}`);
+    const on = moveOn(w, q, { ...K.IDLE, fwd: 1, b: K.JUMP });
+    assert.equal(!!(on.on & BOOST), SPEC[kind].boost > 1, kind);
+  }
+});
+test('a submarine dives and comes up again, and nobody in it can sink it out of the water', () => {
+  const w = cleared; let q = parked(0, 'sub', BAY[0], -0.6, BAY[1], 0);
+  for (let i = 0; i < 180; i++) q = moveOn(w, q, { ...K.IDLE, b: K.CROUCH });
+  assert.ok(q.y < -6 && q.y > groundAt(w, q.x, q.z) + 0.9, `down to ${q.y}`);
+  for (let i = 0; i < 420; i++) q = moveOn(w, q, { ...K.IDLE, b: K.JUMP });
+  // Up means its back is out of the water and its belly isn't, with the sea at -0.6.
+  assert.ok(q.y > -0.6 && q.y < -0.2, `up to ${q.y}`);
+});
+test('a balloon rises while it burns, drifts on the wind and settles back on the ground by itself', () => {
+  const w = cleared; let q = parked(0, 'balloon', FARM[0], groundAt(w, ...FARM), FARM[1], 0); const { x, y, z } = q;
+  for (let i = 0; i < 480; i++) q = moveOn(w, q, { ...K.IDLE, b: K.JUMP });
+  assert.ok(q.y > y + 15 && q.on & ALOFT && Math.hypot(q.x - x, q.z - z) > 3);
+  for (let i = 0; i < 60 * 90; i++) q = coast(w, q);
+  assert.ok(!(q.on & ALOFT) && speed(q) < 0.05);
+});
+test('a craft with nobody at the wheel goes where a great wave takes it, and stops once it has gone', () => {
+  const w = cleared;
+  for (const kind of ['speedboat', 'cart'] as const) {
+    let q = parked(0, kind, ...[BAY[0], -0.6, BAY[1]] as const, 0);
+    const from = q.x;
+    // Any water that runs will do, so give the bay a current by hand.
+    for (let i = 0; i < 120; i++) q = coast(w, { ...q, vx: q.vx + 0.2 });
+    assert.ok(q.x > from + 3, kind);
+    for (let i = 0; i < 900; i++) q = coast(w, q);
+    assert.ok(speed(q) < 0.1, `${kind} stops`);
+  }
+});
+
+test('G gets them in at the wheel, W drives it off, and G gets them out beside it with room to stand', () => {
+  const w = withCraft(['cart', ...FARM]), { go, body, put, tap, fleet } = setup(w);
+  put(1, FARM[0] - 1.6, FARM[1]); go(0.2);
+  tap(1, K.DROP); assert.ok(body().drive); assert.equal(fleet()[10], 1);
+  go(2, { 1: { fwd: 1 } });
+  assert.ok(speed(body()) > 6 && body().z < FARM[1] - 7, 'off to the north');
+  assert.ok(Math.hypot(fleet()[1] - body().x, fleet()[3] - body().z) < 0.6, 'and they are in it');
+  tap(1, K.DROP); const b = body();
+  assert.ok(!b.drive && !b.seat && P.fits(w, b.x, b.y, b.z)); assert.equal(fleet()[10], 0);
+  go(3); const left = fleet(); go(1); assert.deepEqual(fleet(), left, 'it rolls to a stop, and a still one sends nothing new');
+  assert.ok(Math.hypot(b.x - left[1], b.z - left[3]) > 0.6);
+});
+test('what a browser works out for its driver is what the server did', () => {
+  const w = withCraft(['buggy', ...FARM], ['speedboat', ...BAY]), it = setup(w, 2);
+  it.put(1, FARM[0] - 1.8, FARM[1]); it.put(2, BAY[0] - 1.9, BAY[1], -1.7); it.go(0.1);
+  for (const id of [1, 2]) it.tap(id, K.DROP);
+  for (let i = 0; i < 90; i++) { const k = K.tidy({ ...K.IDLE, fwd: 1, side: Math.sin(i / 9), b: i % 40 < 12 ? K.JUMP : 0 }); it.go(TICK, { 1: k, 2: k }); }
+  assert.ok(it.m.checked > 170 && speed(it.body(1)) > 3 && speed(it.body(2)) > 3);
+});
+test('a passenger goes along in their own seat, can shoot and be splatted, and takes the wheel once it is free', () => {
+  const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 2);
+  put(1, FARM[0] - 1.6, FARM[1]); put(2, FARM[0] + 1.6, FARM[1]); go(0.1);
+  tap(1, K.DROP); tap(2, K.DROP);
+  assert.deepEqual(body(2).seat, { id: 0, n: 1 });
+  go(1.5, { 1: { fwd: 1 } });
+  assert.ok(Math.hypot(body(1).x - body(2).x, body(1).z - body(2).z) < 0.9 && speed(body(2)) > 5);
+  const before = m.find(2)!.weapon.ammo; go(0.2, { 1: { fwd: 1, b: K.FIRE }, 2: { b: K.FIRE | K.holding(G.PISTOL) } });
+  assert.ok(m.find(2)!.weapon.ammo < before, 'they can shoot'); assert.equal(m.find(1)!.weapon.ammo, m.find(1)!.weapon.hopper, 'but whoever drives can not');
+  tap(1, K.DROP); tap(2, K.DROP);
+  assert.ok(body(2).drive); assert.equal(fleet()[10], 2);
+});
+test('getting out in deep water leaves them afloat beside the boat, and out of a high balloon under a parachute', () => {
+  const w = withCraft(['speedboat', ...BAY], ['balloon', ...FARM]), { go, body, put, tap } = setup(w, 2);
+  put(1, BAY[0] - 1.9, BAY[1], -1.7); put(2, FARM[0] - 1.6, FARM[1]); go(0.1); tap(1, K.DROP); tap(2, K.DROP);
+  assert.ok(body(1).drive && body(2).drive);
+  go(7, { 2: { b: K.JUMP } });
+  tap(1, K.DROP); tap(2, K.DROP);
+  assert.ok(body(1).y < -1.6 && body(1).y > -3 && Math.abs(body(1).x - BAY[0]) < 3);
+  assert.ok(body(2).air, `from ${body(2).y}`);
+});
+test('its body stops paint, whoever is at the wheel can be splatted over it, and then it coasts to a stop with the seat free', () => {
+  const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 2);
+  put(1, FARM[0] - 1.6, FARM[1]); put(2, FARM[0] - 9, FARM[1]); go(0.1); tap(1, K.DROP); go(2.5);
+  const way = [FARM[0] - 9, 0, FARM[1], 18, 0, 0] as const, y = fleet()[2];
+  const over = (h: number) => m.parts[0].blocks!(way[0], y + h, way[2], way[3], 0, 0);
+  assert.ok(over(0.4)! > 0.4 && over(0.4)! < 0.5, 'low down it is in the way'); assert.equal(over(1.5), null, 'and over its side it is open');
+  const at = body(1), dx = at.x - body(2).x, dy = at.y + 1.4 - P.eyeOf(body(2)), aim = { yaw: -Math.PI / 2, pitch: Math.atan2(dy, dx), b: K.FIRE | K.holding(G.PISTOL) };
+  for (let i = 0; i < 40 && m.find(1)!.alive; i++) { go(0.05, { 1: {}, 2: aim }); go(0.3, { 2: { ...aim, b: K.holding(G.PISTOL) } }); }
+  assert.equal(m.find(1)!.alive, false); go(0.1); assert.equal(fleet()[10], 0);
+});
+test('two never end up inside each other, and one that is hit is knocked on', () => {
+  const w = withCraft(['buggy', FARM[0], FARM[1] + 14], ['cart', FARM[0], FARM[1]]), { go, body, put, tap, fleet } = setup(w);
+  put(1, FARM[0] - 1.7, FARM[1] + 14); go(0.1); tap(1, K.DROP);
+  const from = fleet(1)[3];
+  for (let i = 0; i < 240; i++) {
+    go(TICK, { 1: { fwd: 1 } });
+    const [a, b] = [fleet(0), fleet(1)];
+    assert.ok(meet(a[1], a[3], a[4], SPEC.buggy.wide, SPEC.buggy.long, b[1], b[3], b[4], SPEC.cart.wide, SPEC.cart.long) < 0.15);
+  }
+  assert.ok(fleet(1)[3] < from - 1.5, 'on it goes'); assert.ok(body().drive);
+});
+test('nobody walks through one, and one going fast shoves them aside without splatting them', () => {
+  const w = withCraft(['buggy', FARM[0], FARM[1] + 12], ['cart', FARM[0] + 12, FARM[1]]), { m, go, body, put, tap, fleet } = setup(w, 2);
+  put(2, FARM[0] + 9, FARM[1]); go(0.1); go(1.2, { 2: { fwd: 1, yaw: -Math.PI / 2 } });
+  const c = fleet(1);
+  assert.equal(meet(body(2).x, body(2).z, 0, 0.2, 0.2, c[1], c[3], c[4], SPEC.cart.wide, SPEC.cart.long), 0);
+  put(1, FARM[0] - 1.7, FARM[1] + 12); put(2, FARM[0] + 0.2, FARM[1]); go(0.1); tap(1, K.DROP);
+  let shoved = 0;
+  for (let i = 0; i < 150; i++) { go(TICK, { 1: { fwd: 1 } }); shoved = Math.max(shoved, speed(body(2))); }
+  assert.ok(shoved > 5 && m.find(2)!.alive);
+});
+test('the horn is heard while it is held, and a boat full of robots makes room for a person', () => {
+  const w = withCraft(['cart', ...FARM]), { m, go, body, put, tap, fleet } = setup(w, 1, { fill: 3 });
+  put(1, FARM[0] - 1.6, FARM[1]); go(0.1); tap(1, K.DROP);
+  go(0.1, { 1: { b: K.GADGET } }); assert.ok(fleet()[9] & HORN); go(0.3); assert.ok(!(fleet()[9] & HORN));
+  const mates = m.players.filter(p => isRobot(p.id) && p.team === m.find(1)!.team);
+  assert.ok(mates.length);
+  mates.forEach((p, i) => { const b = p.body as Jumper; delete b.aboard; delete b.air; Object.assign(b, { x: FARM[0] + 1.5 + i, y: groundAt(w, FARM[0], FARM[1]), z: FARM[1], vx: 0, vy: 0, vz: 0 }); });
+  go(3); const riders = fleet().slice(11).filter(Boolean);
+  assert.ok(riders.length && riders.every(isRobot), 'they get in with whoever waits');
+  go(3, { 1: { fwd: 1 } }); const r = m.find(riders[0])!;
+  assert.ok(Math.hypot(r.body.x - body().x, r.body.z - body().z) < 1.6, 'and ride along');
+  tap(1, K.DROP); go(8); assert.ok(fleet().slice(10).every(id => id !== riders[0]), 'and get out again');
+});

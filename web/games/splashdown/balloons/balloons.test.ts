@@ -251,6 +251,13 @@ test('with no gas left it comes down, and the air goes out of it', () => {
   go(60); assert.ok(c.at.down); go(14); assert.equal(told()[11], 1); assert.ok(on(), 'nobody is thrown out');
   tap(1); assert.equal(on(), null); tap(1); assert.equal(on(), null, 'nobody gets in again');
 });
+test('one that drifts about with nobody in it comes down once its time is up, wherever the wind has it', () => {
+  for (const [x, z] of [[-190, 0], [60, -120], [120, 120]]) {
+    const { c, go } = setup();
+    c.course = { ...courseTo(-x, -z, 45), up: 45 }; c.till = 0; c.at = { ...resting(0, x, 60, z, c.at.winds), tied: false, down: false, heat: 0.58, gas: 0.5 };
+    go(200); assert.ok(c.at.down, `from ${x}, ${z} it is still at ${c.at.x}, ${c.at.y}, ${c.at.z}`); assert.equal(c.at.gas, 0.5);
+  }
+});
 test('somebody a good way up in one has done something worth a badge, once', () => {
   const { m, c, go, board } = setup(); const did: string[] = [];
   (m.parts as unknown as { did?: unknown }[]).push({ did: (p: Player, what: string) => did.push(`${p.id} ${what}`), view: () => ({}) } as never);

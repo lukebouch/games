@@ -143,7 +143,8 @@ export class Splashdown extends PaintballMatch {
     for (const q of this.parts) q.moved?.(p, k);
     return ball;
   }
-  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { this.chutes.push({ by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }); }
+  /** Where they last came down, as a cannon or a geyser has them do it again. */
+  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { const n = this.chutes.findIndex(c => c.by === p.id); this.chutes[n < 0 ? this.chutes.length : n] = { by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }; }
   protected override after(p: Player, k: K.Control) { for (const q of this.parts) q.after?.(p, k); }
   /** Nobody is splatted on the way down. */
   protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || this.ready && this.parts.some(q => q.safe?.(p)) || super.safe(p, rewind); }

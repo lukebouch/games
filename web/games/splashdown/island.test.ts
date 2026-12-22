@@ -7,6 +7,7 @@ import { buildLevel, type Level } from '../paintball/level.ts';
 import { buildNav, flood, nodeAt } from '../paintball/nav.ts';
 import { fits } from '../paintball/physics.ts';
 import { isClear, layout, type Crate } from './drops/supply.ts';
+import { cleared } from './visitors/grounds.ts';
 import { HALF } from '../paintball/rules.ts';
 import { groundAt, overlaps, waterAt } from '../paintball/world.ts';
 
@@ -14,7 +15,7 @@ import { groundAt, overlaps, waterAt } from '../paintball/world.ts';
 const draft = process.env.ISLAND, from = (file: string, live: string) => draft ? pathToFileURL(resolve(draft, file)) : new URL(live, import.meta.url);
 const { CLEARINGS, LOOT, PLACES } = await import(from('places.ts', './places.ts').href) as typeof import('./places.ts');
 
-const level = JSON.parse(readFileSync(from('island.json', './levels/island.json'), 'utf8')) as Level;
+const level = cleared(JSON.parse(readFileSync(from('island.json', './levels/island.json'), 'utf8')) as Level);
 const world = buildLevel(level), nav = buildNav(world);
 const at = ([x, y, z]: readonly [number, number, number]) => `${x}, ${y}, ${z}`;
 /** Whether feet there have a floor under them. */

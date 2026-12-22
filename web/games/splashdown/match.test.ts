@@ -6,6 +6,7 @@ import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { step, type Jumper } from './drop.ts';
 import { CLEARINGS, LOOT, PLACES } from './places.ts';
+import { NONE } from './twists/days.ts';
 import { KNOWN, stock } from './stock.ts';
 import { CRATES, HIGH, SINK, dueAt, overGround } from './drops/supply.ts';
 import { HOLD_L, HOLD_W, LIP, headingOf } from './flight.ts';
@@ -19,7 +20,7 @@ import { TICK, seatsFor } from '../../shared/protocol.ts';
 const seeded = (n: number) => () => { n = Math.imul(n ^ n >>> 15, n | 1); n ^= n + Math.imul(n ^ n >>> 7, n | 61); return ((n ^ n >>> 14) >>> 0) / 4294967296; };
 function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5) {
   const all = Array.from({ length: people }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, color: i, connected: true }));
-  const ctx = { settings: { ...R.defaults(), ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
+  const ctx = { settings: { ...R.defaults(), twist: NONE, ...settings }, players: () => all, music: { cue: () => ({ start: 0, seed: 1 }), now: () => 0 } } as never;
   let r = seed * 7919 + 1;
   const m = new Splashdown(ctx, () => { r = (r + 0x6d2b79f5) | 0; return seeded(r)(); }), seq = new Map<number, number>();
   const press = (id: number, k: Partial<K.Control> = {}) => { const n = (seq.get(id) ?? 0) + 1; seq.set(id, n); m.input(id, { a: 'run', k: [K.pack(n, K.tidy({ ...K.IDLE, ...k }))] } as never); };
@@ -108,6 +109,8 @@ test('prediction replays the ride and the way down exactly', () => {
 function landed() {
   const it = setup({ fill: 0 }), { m, body } = it, at = LOOT[0];
   down(it, { pitch: -1 });
+  // Their badges are all earned already, so that none hands them anything in the middle of a test.
+  for (const t of m.viewFor(1).badges ?? []) t[3] = Infinity;
   const put = (...kinds: Kind[]) => { m.loot.fill(0); m.dropped = kinds.map((kind, i) => ({ id: 1000 + i, kind, p: [...at] as [number, number, number] })); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 }); };
   const bag = () => P.bagOf(it.me.weapon).map(h => [h.gun, h.ammo, h.spare]), hold = (g: G.Gun) => ({ b: K.holding(g) });
   return { ...it, put, bag, hold, lies: () => m.dropped.map(d => d.kind) };
@@ -154,7 +157,7 @@ test('a smock takes one hit, boots jump high, and wings open once, high up', () 
   assert.ok(top > 2.3 && top < 3.2, `${top}`); assert.ok(body.wings, 'a hop does not use them up');
   Object.assign(body, { y: y + 40, ground: false }); go(0.2); go(TICK, { b: K.JUMP, pitch: -0.4 });
   assert.ok(body.glide); assert.ok(m.view().gliding.includes(1));
-  go(15, { pitch: -0.4 }); assert.ok(body.ground && !body.glide && !body.wings);
+  go(15, { pitch: -0.4 }); assert.ok((body.ground || body.swim) && !body.glide && !body.wings);
 });
 test('prediction replays changing guns, reloading from what is left, and wings exactly, without touching what the server sent', () => {
   const { m, go, me, body, put } = landed();

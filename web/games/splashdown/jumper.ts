@@ -6,6 +6,7 @@ import type { World } from '../paintball/world.ts';
 import type { Aboard } from './drop.ts';
 import type { Air } from './canopy.ts';
 import type { Drive, Seat } from './fleet/drive.ts';
+import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
 import type { Swim } from './sea/swim.ts';
@@ -21,6 +22,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** Ticks of jetpack fuel left. Left out while it is full. */ fuel?: number;
   /** The line of the hook they threw, while it is out. */ line?: Line;
   /** What they are driving, or riding in as a passenger. The one who drives has how it moves here, for their browser to carry on from. */ drive?: Drive; seat?: Seat;
+  /** What there is to drive close by, to be pushed aside by or bump into. See fleet/solid.ts Near. */ near?: Near;
   /** What carries them along: a zip line, a cable car, a cannon's shot. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
   /** The great wave, while there is one, for sea/surface.ts seaAt. */ tide?: Tide;
 };

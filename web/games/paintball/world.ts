@@ -97,7 +97,7 @@ type Grid = { start: Int32Array; ids: Int32Array; b: Float64Array; see: Uint8Arr
 export type Car = Extract<Mechanism, { kind: 'train' }>;
 /** The boxes to hide in by the one metre column they touch, as in `Grid`. */
 type Veils = { start: Int32Array; ids: Int32Array };
-export type World = WorldData & { coaster?: Car[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
+export type World = WorldData & { /** For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in this one's (splashdown/visitors/over.ts). */ under?: World; coaster?: Car[]; /** Only the deep water, where there is any. */ deeps?: Water[]; grid: Grid; veils?: Veils; sun: readonly [number, number, number] };
 
 const EPS = 1e-6;
 const lim = (n: number, hi: number) => (n < 0 ? 0 : n > hi ? hi : n);
@@ -126,8 +126,8 @@ export function indexWorld(data: WorldData): World {
   const a = data.palette.azimuth * Math.PI / 180, e = data.palette.elevation * Math.PI / 180;
   const cars = new Set<Car>();
   for (const { axle } of boxes) if (axle?.kind === 'train' && axle.track.coaster) cars.add(axle);
-  const veils = veilsOf(boxes, w, d);
-  return { ...data, ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
+  const veils = veilsOf(boxes, w, d), deeps = data.water.filter(q => q.deep);
+  return { ...data, ...(deeps.length ? { deeps } : {}), ...(cars.size ? { coaster: [...cars] } : {}), ...(veils ? { veils } : {}), grid: { start, ids, b, see }, sun: [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)] };
 }
 
 function veilsOf(boxes: Box[], w: number, d: number): Veils | undefined {
@@ -296,7 +296,22 @@ export const AFLOAT = 1.15;
 const wet = (w: World, q: Water, x: number, y: number, z: number) =>
   x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1 && y <= q.y && (q.deep ? !airy(w, x, y, z) : y > q.y - 1.5) && groundAt(w, x, z) < q.y;
 /** Whether a point is in one of the rooms of air under deep water. */
-export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 && y < a.y1);
+export const airy = (w: World, x: number, y: number, z: number) => !!w.airs?.some(a => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 - SKIN && y < a.y1);
+/** Feet flat on the floor of a room of air are in it, not in the water under it. */
+const SKIN = 0.02;
+/** How far under deep water a point is, or 0 if it isn't. It is the sea at rest, and next to nothing to ask above it. */
+export function sunk(w: World, x: number, y: number, z: number): number {
+  if (w.deeps) for (const q of w.deeps) if (y < q.y && wet(w, q, x, y, z)) return q.y - y;
+  return 0;
+}
+/** How deep someone has to be to be hidden from above, and how far anyone sees under water, in metres. */
+export const HIDDEN = 2.5, MURK = 30;
+/** Whether there is too much water between two eyes for either to see the other. */
+export function murky(w: World, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+  if (!w.deeps) return false;
+  const a = sunk(w, ax, ay, az), b = sunk(w, bx, by, bz);
+  return a && b ? Math.hypot(bx - ax, by - ay, bz - az) > MURK : Math.max(a, b) > HIDDEN;
+}
 /** The visible surface at or above a hit. At the mouth of a mill race the upper surface hides the creek. */
 export function waterAt(w: World, x: number, y: number, z: number): number | undefined {
   let top: number | undefined;

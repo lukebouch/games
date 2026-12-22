@@ -82,7 +82,8 @@ export type State = {
   /** Out, and watching whoever did it. */
   cam: boolean;
   /** Out for good: who they watch, or 0 for where they fell themselves, and whether there is anyone else to change to. */
-  watch: { id: number; more: boolean } | null;
+  watch: { id: number; more: boolean; /** What Jump would turn them into. */ turns: string | null } | null;
+  /** Whether they are something else by now, having gone out. */ soul: boolean;
   /** How to change guns, while there is a choice and the cards aren't up. */
   change: string | null;
   /** Their gun lies where they put it down, and what to tell them about getting it back. */
@@ -200,7 +201,7 @@ export class Hud {
   /** In the order they are drawn over each other. */
   private picks; private top; private status; private feed; private bar; private meters; private card; private big; private sub; private note; private board; private ask; private watch; private end;
   /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
-  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1) => void) {
+  constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1 | 0) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
     this.splash.className = 'pb-splash'; this.splash.hidden = true;
     for (const e of [this.scope, this.lenses, this.splash, this.cross, this.tagBox, ...this.marks]) e.ariaHidden = 'true';
@@ -226,10 +227,11 @@ export class Hud {
     this.note = this.part<string>('pb-note', s => s);
     this.board = this.part<Board>('pb-board', m => h(Table, m));
     this.ask = this.part<string>('pb-ask', m => h('p', null, m));
-    this.watch = this.part<{ who: Who | null; more: boolean; how: string }>('pb-watch', ({ who, more, how }) => [
+    this.watch = this.part<{ who: Who | null; more: boolean; how: string; turns: string | null }>('pb-watch', ({ who, more, how, turns }) => [
       more && h(Button, { key: 'l', label: 'Watch the one before', act: () => turn(-1), children: '‹' }),
       h('p', { key: 'who' }, who ? ['Watching ', h(Who, who)] : 'You’re out', more && h('small', null, how)),
       more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
+      turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, forDevice({ keys: h('br', null), pad: h('br', null), touch: null }), forDevice({ keys: 'Space', pad: 'A', touch: null })) }),
     ]);
     this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
@@ -323,7 +325,7 @@ export class Hud {
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
     const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -333,7 +335,7 @@ export class Hud {
       : [first, solo.find(p => p !== first)].map((p): Score | null => p ? { score: p.score, team: -1, color: colorOf(p) } : null);
     this.top.show(explore ? null : { left, right, time: v.phase === 'ready' ? mmss(G.playSeconds(s.settings)) : v.phase === 'over' ? '0:00' : mmss(v.left), hurry: v.phase === 'play' && v.left <= 30, extra: v.phase === 'play' && !!v.overtime });
     this.status.show((s.status ?? this.line(s, me)) || null);
-    this.ask.show(mine && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
+    this.ask.show((mine || s.soul && v.phase === 'play') && s.coaster ? s.coaster : mine && s.bare ? s.bare : mine && s.lesson ? s.lesson : mine && s.change ? s.change : mine && s.lift ? 'Elevator: jump to go up, crouch to go down' : null);
     const kit = own.kit ?? { grenades: 0, sentries: 0 }, rank = own.rank ?? { n: 1, points: 0 }, count: (number | null)[] = G.ITEMS.map((_, i) => i === G.GRENADE ? kit.grenades : i === G.SENTRY ? kit.sentries : null);
     const slots = s.slots ?? 1, bag = s.bag && Array.from({ length: slots }, (_, i): Slot => {
       const b = s.bag![i];
@@ -363,11 +365,13 @@ export class Hud {
       big = `Back in ${Math.max(1, Math.ceil(own.back! / 60))}`;
       sub = !own.by ? { words: 'You were away too long' } : own.by === s.myId ? { words: 'Your own paint!' } : { words: 'Splatted by ', by: this.who(v, own.by!) };
     } else if (v.left > G.playSeconds(s.settings) - 0.9) big = 'Go!';
+    // Whoever is something else by now has long since heard.
+    if (s.soul && v.phase === 'play') { big = ''; sub.words = ''; }
     this.big.show(big || null);
     this.big.root.className = `pb-big ${v.phase}${!s.alive && v.phase === 'play' ? ' back' : own.outside && s.alive ? ' warn' : ''}`;
     this.sub.show(sub.words ? sub : null);
     this.picks.show(!s.spectating && v.phase !== 'over' ? s.pick : null);
-    this.watch.show(s.watch ? { who: s.watch.id ? this.who(v, s.watch.id) : null, more: s.watch.more, how: forDevice({ keys: 'A and D, or click, to change', pad: 'Left and right to change', touch: 'Tap the arrows to change' }) } : null);
+    this.watch.show(s.watch ? { who: s.watch.id ? this.who(v, s.watch.id) : null, more: s.watch.more, turns: s.watch.turns, how: forDevice({ keys: 'A and D, or click, to change', pad: 'Left and right to change', touch: 'Tap the arrows to change' }) } : null);
     this.board.show(!explore && s.scores && v.phase !== 'over' ? this.rows(s) : null);
     this.end.show(!explore && v.phase === 'over' ? this.ending(s, me) : null);
   }

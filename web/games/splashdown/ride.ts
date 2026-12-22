@@ -32,6 +32,7 @@ import { DAYS, isCalled } from './twists/days.ts';
 import { showTwist } from './twists/show.ts';
 import { showTrip } from './finale/show.ts';
 import { showBadges } from './badges/show.ts';
+import { showGulls } from './gull/show.ts';
 import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 
@@ -58,7 +59,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showLife, showHorizon];
+const SHOWS = [showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showTwist, showBadges, showLog, showTrip, showGulls, showLife, showHorizon];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -200,7 +201,8 @@ export const ride: Extra['open'] = given => {
     },
     ask() {
       const m = mine();
-      if (!v || !m || v.phase === 'over') return null;
+      if (!v || v.phase === 'over') return null;
+      if (!m) return first(p => p.ask?.());
       if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
         const w = world();
@@ -232,6 +234,9 @@ export const ride: Extra['open'] = given => {
     card: open => first(p => p.card?.(open)),
     pins: () => parts.flatMap(p => p.pins?.() ?? []),
     gadget: () => first(p => p.gadget?.()),
+    after: (k, seq) => parts.some(p => p.after?.(k, seq)),
+    soul: dt => first(p => p.soul?.(dt)),
+    turns: parts.find(p => p.turns)?.turns ?? null,
     keepsake: () => first(p => p.keepsake?.()),
     blocks: (...way) => { let near: number | null = null; for (const p of parts) { const at = p.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) near = at; } return near; },
   };

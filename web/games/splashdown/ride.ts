@@ -34,7 +34,7 @@ import { showWave } from './wave/show.ts';
 import { showAvalanche } from './tempest/avalanche-show.ts';
 import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
-import type { Mine, Shown, Stage } from './parts.ts';
+import { plainly, type Mine, type Shown, type Stage } from './parts.ts';
 import { fromHold, planeAt, headingOf, rampAt, secondsOf } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, ODD_GUNS, inAll, isGold, isPocketed, kindOf, type Kind } from './gear.ts';
 import { around } from './hold.ts';
@@ -58,11 +58,13 @@ import { voice } from './radio/sounds.ts';
 import { showGulls } from './gull/show.ts';
 import { showSound } from './sound/show.ts';
 import { showWardrobe } from './wardrobe/show.ts';
-import { ABOARD, AIR, type Chute, type Own, type View } from './protocol.ts';
+import { ABOARD, AIR, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
 import { RADAR, REACH } from './rules.ts';
 import { itemOf, kindIn } from './slots.ts';
 import { like, likes } from './order.ts';
 
+/** Each eighth of a turn, from straight ahead round to the right: an arrow for it, and words. */
+const WAYS = [['↑', 'straight ahead'], ['↗', 'ahead, to your right'], ['→', 'to your right'], ['↘', 'behind you, to your right'], ['↓', 'right behind you'], ['↙', 'behind you, to your left'], ['←', 'to your left'], ['↖', 'ahead, to your left']];
 /** How far off finds are drawn, in metres, and the most at once. */
 const SEEN = 75, MOST = 28;
 /** Seconds the plane goes on past the far shore before it is gone. */
@@ -92,7 +94,7 @@ const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'rada
 const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showRailway, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showDress, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage, showSoak, showBand, showHunt];
 
 export const ride: Extra['open'] = given => {
-  const { field, me, myId, world, left, tell, say } = given;
+  const { field, me, myId, world, left, tell, say, yaw, holding } = given;
   let v: View | null = null, t = 0, time = 0;
   const riders = new Map<number, Rider>(), flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
   /** When the next piece of each noise that goes on is due, and when your canopy opened. */
@@ -109,6 +111,8 @@ export const ride: Extra['open'] = given => {
   let round = 0;
   /** How many finds they had when last told. */
   let got: number | null = null;
+  /** What the server says a press of G is for (protocol.ts Own). */
+  let use: string | undefined;
   const mine = () => me() as Mine | null;
   const air = new Air();
   const stage: Stage = { ...given, news: (words, urgent) => air.news(words, urgent), radio: () => air.on, me: mine, view: () => v, colour: id => colours.get(id) ?? '#f4ecd6', now: () => (still() ? 0 : time), veiled: (...way) => parts.some(p => p.veils?.(...way)), heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0, laden: id => wings(id) || parts.some(p => p.back?.(id)) };
@@ -141,6 +145,25 @@ export const ride: Extra['open'] = given => {
     if (m?.air && blow <= 0) { blow = PIECE / 2; tell(rush(Math.hypot(m.vx, m.vy, m.vz)), clamp(m.air.bank * 0.4, -0.4, 0.4), 0.8); }
     if (m?.air?.open && !openedAt) { openedAt = time; tell(unfurl); } else if (!m?.air) openedAt = 0;
   }
+  /** What lies at their feet that they would have to put something down for. */
+  function swap(m: Mine): string | null {
+    // Anything there is room for is theirs already.
+    if (m.mount || !m.slots || m.slots.includes(null)) return null;
+    const bag = bagOf(m), kind = kindIn(holding()), hand = kind && m.slots.includes(holding()) ? kind : null, eyes = { body: m, yaw: yaw() };
+    let best: string | null = null, least = Infinity;
+    each((kind, x, y, z) => {
+      if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
+      // Their only gun is never put down for something to throw, so any gun lying there comes before that.
+      const gun = GUN_OF[kind], stuck = gun === undefined && !hand && bag.length < 2, d = plainly(eyes, { x, z }) + (stuck ? 100 : 0);
+      if (d >= least || (gun !== undefined ? bag.some(h => h.gun === gun) : !isPocketed(kind) || m.slots!.includes(itemOf(kind)))) return;
+      least = d;
+      best = stuck ? `Hold something else to swap it for the ${NAMES[kind]}`
+        : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
+    });
+    return best;
+  }
+  /** Which way a place is from the way they look, in eighths of a turn to the right, from 0 to 7. */
+  const bearing = (m: Mine, x: number, z: number) => { const dx = x - m.x, dz = z - m.z, c = Math.cos(yaw()), s = Math.sin(yaw()); return (Math.round(Math.atan2(dx * c - dz * s, -dx * s - dz * c) / (Math.PI / 4)) + 8) % 8; };
   const near: { d: number; kind: Kind; x: number; y: number; z: number }[] = [];
   /** Everything lying about. */
   const each = (f: (kind: Kind, x: number, y: number, z: number) => void) => {
@@ -155,7 +178,7 @@ export const ride: Extra['open'] = given => {
       for (const p of v.players) colours.set(p.id, colorOf(p));
       const last = (o as Own).got, n = last?.n ?? 0;
       if (last && got !== null && n > got) { const gun = GUN_OF[last.kind]; if (last.more && gun !== undefined) say(`More water for your ${NAMES[last.kind]}`, false); else say(does(last.kind), isGold(last.kind) || RARE.includes(last.kind)); }
-      got = n;
+      got = n; use = (o as Own).use;
       for (const p of parts) p.view?.(v, o as Own);
     },
     worn() {
@@ -240,22 +263,14 @@ export const ride: Extra['open'] = given => {
       if (m.aboard) return v.phase !== 'play' || !canJump(m.aboard) ? 'Walk about: the ramp comes down over the island' : over(m.aboard) ? 'Everybody out!' : 'Run off the ramp at the back to jump';
       if (m.air) {
         const w = world();
-        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to nose up and land softly`;
-        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W noses down · S noses up', pad: 'Left stick steers · Push to nose down · Pull to nose up', touch: 'Drag on the left to steer · Up noses down · Down noses up' }) : null;
+        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to land softly`;
+        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W dives · S slows', pad: 'Left stick steers · Push to dive · Pull to slow', touch: 'Drag on the left to steer · Up dives · Down slows' }) : null;
       }
-      let here = first(p => p.ask?.());
-      if (here) return here;
-      const bag = bagOf(m), full = !!m.slots && !m.slots.includes(null), kind = kindIn(given.holding()), hand = kind && m.slots?.includes(given.holding()) ? kind : null;
-      if (!m.mount) each((kind, x, y, z) => {
-        if (Math.abs(x - m.x) > REACH || Math.abs(z - m.z) > REACH || Math.abs(y - m.y) > 1.3) return;
-        // Anything there is room for is theirs already.
-        if (!full) return;
-        const gun = GUN_OF[kind];
-        if (gun !== undefined ? bag.some(h => h.gun === gun) : !isPocketed(kind) || m.slots!.includes(itemOf(kind))) return;
-        here = gun === undefined && !hand && bag.length < 2 ? `Hold something else to swap it for the ${NAMES[kind]}`
-          : `${forDevice({ keys: 'Press G', pad: 'Press Left', touch: 'Tap Take' })} to swap your ${NAMES[hand ?? kindOf(m)]} for the ${NAMES[kind]}`;
-      });
-      if (here || inAll(m)) return here;
+      const warning = first(p => p.warn?.());
+      if (warning) return warning;
+      // Until the server has said what G is for, each part says what it makes of it, and from then on only the one it would go to.
+      const bag = bagOf(m), here = use && first(p => (p.is === use ? p.ask?.() : null)) || use === USE_FIND && swap(m) || first(p => (use && p.is && p.is !== use ? null : p.ask?.())) || !use && swap(m);
+      if (here || inAll(m)) return here || null;
       return bag.some(inAll) ? forDevice({ keys: 'Out of water: stand in some, or press Q for another gun', pad: 'Out of water: stand in some, or press LB for another gun', touch: 'Out of water: stand in some, or tap another gun' }) : 'Out of water: stand in some, or find a jug or another gun';
     },
     status() {
@@ -265,9 +280,11 @@ export const ride: Extra['open'] = given => {
       const m = mine(), w = world(), high = (m?.air || m?.rail?.on === 'balloon' && !m.rail.q.down) && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
       const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
-      return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;
+      return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in ${WAYS[bearing(m!, next!.x, next!.z)][0]}` : ''}`;
     },
+    way() { const m = mine(), ring = v?.ring, to = ring && (aheadOf(ring, left()) ?? circleOf(ring, left())); return m && to ? `It is ${WAYS[bearing(m, to.x, to.z)][1]}` : ''; },
     idle() { const m = mine(); return !!m && (!!(m.aboard || m.air) || parts.some(p => p.idle?.())); },
+    carried() { const m = mine(); return !!m && !!(m.drive || m.seat || m.rail || m.mount || m.swim || m.glide || m.tumble || m.whirl || m.snow || m.line); },
     names: NAMED,
     meters: () => parts.flatMap(p => p.meters?.() ?? []),
     card: open => first(p => p.card?.(open)),

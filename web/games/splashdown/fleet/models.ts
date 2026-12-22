@@ -1,8 +1,8 @@
-// What there is to drive, out of boxes like the rest: carts, buggies, boats, a submarine and a balloon. Each is drawn about its middle on the ground or the waterline, looking along -z.
+// What there is to drive, out of boxes like the rest: carts, buggies, boats and a submarine. Each is drawn about its middle on the ground or the waterline, looking along -z.
 import type { Rig } from '../../../kit/three/rig.ts';
 import { STEEL } from '../../paintball/guns.ts';
 import { C } from '../../paintball/look.ts';
-import { SPEC, WHEELS } from './craft.ts';
+import { WHEELS } from './craft.ts';
 import { AGROUND, BOOST, HORN, type Craft } from './drive.ts';
 
 const { ink, cream, yellow } = C;
@@ -15,7 +15,7 @@ export type Look = {
   /** Which of its colours it wears. */ n: number; /** 0 near to, 1 further off, 2 far away. */ far: 0 | 1 | 2; /** Whether anyone is at the wheel. */ manned: boolean;
 };
 const COLOURS: Record<Craft, readonly string[]> = {
-  cart: ['#5fc36b', RED, BLUE, yellow], buggy: [ORANGE, TEAL, RED, '#8f5be8'], jetski: [yellow, PINK, TEAL, RED], speedboat: [RED, BLUE, TEAL, ORANGE], sub: ['#ffc21f'], balloon: [RED, BLUE, '#8f5be8'], pedalo: [WHITE, PINK, WHITE],
+  cart: ['#5fc36b', RED, BLUE, yellow], buggy: [ORANGE, TEAL, RED, '#8f5be8'], jetski: [yellow, PINK, TEAL, RED], speedboat: [RED, BLUE, TEAL, ORANGE], sub: ['#ffc21f'], pedalo: [WHITE, PINK, WHITE],
 };
 export const colourOf = (k: Craft, n: number) => COLOURS[k][n % COLOURS[k].length];
 
@@ -254,52 +254,11 @@ function sub(r: Rig, l: Look, c: string, glass: Rig | null) {
   r.push().move(-0.5, 0.2, 1.5); flag(r, 0.7, RED, l.speed, l.t); r.pop();
 }
 
-// ---- Hot-air balloon
-/** The bag from its mouth up: how wide and how high each band of it starts. */
-const BANDS = [[0.8, 6.1], [1.5, 6.8], [2.25, 7.8], [2.9, 9], [3.2, 10.3], [3.1, 11.6], [2.6, 12.8], [1.7, 13.8], [0.7, 14.4]] as const;
-function balloon(r: Rig, l: Look, c: string) {
-  const { far } = l, S = SPEC.balloon.wide, burn = !!(l.on & BOOST), sway = Math.sin(l.t * 0.8) * 0.012, twin = c === RED ? yellow : c === BLUE ? ORANGE : PINK, all = far > 1 ? 8 : 12;
-  // A wicker basket, woven in two browns, with a leather rim and bags of sand.
-  for (const s of [-1, 1]) {
-    const rows = far ? 1 : 5;
-    for (let i = 0; i < rows; i++) { const h = 1 / rows, b = i & 1 ? '#a97a45' : '#c4955a'; r.up(S * 2, h, 0.09, b, 0, 0.06 + i * h, s * (S - 0.04)).up(0.09, h, S * 2 - 0.16, b, s * (S - 0.04), 0.06 + i * h, 0); }
-    r.up(S * 2 + 0.06, 0.12, 0.17, '#7a4526', 0, 1.04, s * (S - 0.04)).up(0.17, 0.12, S * 2 - 0.1, '#7a4526', s * (S - 0.04), 1.04, 0);
-    for (const e of [-1, 1]) {
-      r.up(0.13, 1.14, 0.13, '#7a4526', s * (S - 0.03), 0, e * (S - 0.03));
-      if (far < 2) r.limb(s * (S - 0.08), 1.1, e * (S - 0.08), s * 0.6, 2.5, e * 0.6, 0.06, '#7a4526');
-      r.limb(s * 0.6, 2.5, e * 0.6, s * BANDS[0][0] * 0.95, BANDS[0][1] + 0.1, e * BANDS[0][0] * 0.95, far > 1 ? 0.06 : 0.035, ink);
-      if (!far) r.up(0.2, 0.34, 0.2, '#e0cf9f', s * (S + 0.08), 0.42, e * 0.42).up(0.1, 0.08, 0.1, '#b89a60', s * (S + 0.08), 0.76, e * 0.42).up(0.03, 0.3, 0.03, cream, s * (S + 0.08), 0.8, e * 0.42);
-    }
-  }
-  r.up(S * 2 - 0.1, 0.07, S * 2 - 0.1, '#8a5a33', 0, 0.02, 0);
-  // The burner on its frame, and its flame.
-  for (const s of [-1, 1]) r.box(1.28, 0.06, 0.06, STEEL, 0, 2.5, s * 0.6).box(0.06, 0.06, 1.28, STEEL, s * 0.6, 2.5, 0).box(0.26, 0.24, 0.26, GREY, s * 0.2, 2.6, 0).box(0.2, 0.05, 0.2, ink, s * 0.2, 2.74, 0);
-  r.box(1.2, 0.05, 0.05, STEEL, 0, 2.5, 0);
-  if (burn) for (const s of [-1, 1]) { const f = 0.85 + Math.sin(l.t * 47 + s) * 0.2; r.up(0.3, 1.5 * f, 0.3, ORANGE, s * 0.2, 2.76, 0).up(0.2, 2 * f, 0.2, yellow, s * 0.2, 2.76, 0).up(0.1, 1.1 * f, 0.1, WHITE, s * 0.2, 2.76, 0); }
-  else if (!far && l.manned) for (const s of [-1, 1]) r.up(0.07, 0.12, 0.07, BLUE, s * 0.2, 2.76, 0);
-  // The bag: bands of panels round and round, each leaning in to the next, in stripes with a zigzag about its middle.
-  r.push().move(0, BANDS[0][1], 0).rz(sway).rx(sway * 0.7).move(0, -BANDS[0][1], 0);
-  for (let i = 0; i < BANDS.length - 1; i++) {
-    // Where it draws in fast, in thinner rows, so that their corners don't stick out.
-    const [a0, y0] = BANDS[i], [b0, y1] = BANDS[i + 1], rows = far > 1 ? 1 : Math.max(1, Math.round(Math.abs(b0 - a0) / (far ? 0.5 : 0.2))), lean = Math.atan2(b0 - a0, y1 - y0), tall = Math.hypot(y1 - y0, b0 - a0) / rows;
-    for (let u = 0; u < rows; u++) {
-      const a = a0 + (b0 - a0) * u / rows, b = a0 + (b0 - a0) * (u + 1) / rows, y = y0 + (y1 - y0) * (u + 0.5) / rows, wide = 2 * Math.max(a, b) * Math.tan(Math.PI / all) + 0.03;
-      for (let j = 0; j < all; j++) {
-        const band = i === 3 || i === 4, col = band ? (j + i & 1 ? WHITE : twin) : j & 1 ? WHITE : c;
-        r.push().ry(j * Math.PI * 2 / all).move(0, y, -(a + b) / 2).rx(-lean).box(wide, tall + 0.04, 0.1, burn && i < 3 ? warm(col) : col).pop();
-      }
-    }
-  }
-  r.up(1.5, 0.12, 1.5, twin, 0, 14.38, 0).up(0.5, 0.2, 0.5, c, 0, 14.46, 0).pop();
-}
-/** Lit from within. */
-const warm = (c: string) => c === WHITE ? '#ffe9a8' : c === RED ? '#ff7a48' : c === BLUE ? '#6aa0ea' : c;
-
 /** Draws one about the rig, and what of it is see-through with `glass`, if there is room for that. */
 export function craft(r: Rig, kind: Craft, l: Look, glass: Rig | null = null) {
   const c = colourOf(kind, l.n);
   if (kind === 'cart') cart(r, l, c); else if (kind === 'buggy') buggy(r, l, c); else if (kind === 'speedboat') speedboat(r, l, c); else if (kind === 'jetski') jetski(r, l, c);
-  else if (kind === 'pedalo') pedalo(r, l, c, l.n); else if (kind === 'sub') sub(r, l, c, glass); else balloon(r, l, c);
+  else if (kind === 'pedalo') pedalo(r, l, c, l.n); else sub(r, l, c, glass);
 }
 /** Where whoever drives has their hands, from the middle of their hips, or null for on their gun. */
 export function handsOn(kind: Craft, steer: number): readonly [readonly [number, number, number], readonly [number, number, number]] | null {

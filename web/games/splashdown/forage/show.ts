@@ -180,6 +180,7 @@ export const showForage: Show = s => {
   }
   const { world } = s;
   return {
+    is: 'plant',
     view(next, own) {
       const fresh = !v; v = next; eats = own.eats ?? -1;
       const w = world();

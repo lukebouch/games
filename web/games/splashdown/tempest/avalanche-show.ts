@@ -135,7 +135,7 @@ export const showAvalanche: Show = stage => {
       if (still()) return { yaw: who, pitch: -0.9, roll: 0 };
       return { yaw: spin * 1.8 + who, pitch: -0.8 + Math.sin(spin * 3.7 + who) * 0.7, roll: Math.sin(spin * 4.3 + who * 2) * 0.8, hands: [[-0.6, 1 + 0.35 * Math.sin(spin * 10), -0.3], [0.6, 1 + 0.35 * Math.cos(spin * 9), -0.3]] };
     },
-    ask() {
+    warn() {
       const m = stage.me(), v = stage.view();
       if (!on || !m || m.aboard || !v?.slide[2]) return null;
       const jump = forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' });

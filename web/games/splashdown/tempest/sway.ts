@@ -44,8 +44,8 @@ export function sway(w: World, q: Drive, gale?: Gale, slip?: Slip): Drive {
         q.vx += (-uz * ROUND + ux * in_ - q.vx) * e; q.vz += (ux * ROUND + uz * in_ - q.vz) * e; q.vy += (RISES + 3 - q.vy) * e;
         q.turn += (3.2 - q.turn) * 2 * TICK;
       } else {
-        // The balloon goes where the air does, and what has wheels or a keel only gives way to it.
-        const e = Math.min(1, (q.kind === 'balloon' ? 1.6 : Math.min(1, o.v / 24) * 2.2 / mass) * TICK);
+        // What has wheels or a keel only gives way to it.
+        const e = Math.min(1, Math.min(1, o.v / 24) * 2.2 / mass * TICK);
         q.vx += (o.x - q.vx) * e; q.vz += (o.z - q.vz) * e;
       }
     }

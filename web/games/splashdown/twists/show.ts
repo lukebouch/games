@@ -39,7 +39,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
       if (who !== wanted && who === myId) say('You are Most Wanted! Everyone can see where you are', true);
       else if (who !== wanted && who) news(`${name(who)} is Most Wanted, and on ${mates(who) ? 'your side' : 'your map'}.`, true);
       wanted = who;
-      const l = v.balloons ?? [];
+      const l = v.parade ?? [];
       l.forEach((n, i) => {
         const q = v!.prizes?.find(q => q.id === i + 1);
         // Not what had already been done to it before they came.
@@ -55,7 +55,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
     frame(_dt, at, part) {
       tick = at + part;
       const w = world();
-      if (v?.balloons && w) route ??= routeOver(w);
+      if (v?.parade && w) route ??= routeOver(w);
       if (v?.phase === 'play' && DAYS[v.day]?.goes === 'rollcall') { const on = isCalled(left()); if (on && !called) news('Roll call! Everyone is on the map.', true); called = on; }
       for (const s of v?.stars ?? []) {
         const { x, y, z, far } = starAt(s, tick);
@@ -85,14 +85,14 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
         }
         things.light = light;
       }
-      if (route && v.balloons) for (let i = 0; i < BALLOONS.length; i++) {
+      if (route && v.parade) for (let i = 0; i < BALLOONS.length; i++) {
         const q = v.prizes?.find(q => q.id === i + 1);
-        if (v.balloons[i]) {
+        if (v.parade[i]) {
           const b = balloonAt(route, i, tick), d = now() - hitAt[i], shake = d < 1 ? Math.sin(d * 26) * (1 - d) * 0.16 : 0;
           if (from(b.x, b.y, b.z) < MERRY) want('surprise');
           if (!field.inView(b.x, b.y - 2, b.z, 11)) continue;
           r.reset().move(b.x, b.y, b.z).ry(b.yaw).rz(shake + Math.sin(clock * 0.6 + i) * 0.05).rx(Math.sin(clock * 0.45 + i * 2) * 0.05);
-          balloon(r, BALLOONS[i], clock + i, v.balloons[i] / TOUGH);
+          balloon(r, BALLOONS[i], clock + i, v.parade[i] / TOUGH);
           if (Math.hypot(b.x - c.x, b.z - c.z) < 200) crate(r.move(0, -UNDER, 0).scale(0.9), false);
         } else if (q) {
           // It blows itself about until there is nothing left of it.
@@ -109,7 +109,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
     },
     /** So that paint stops on a balloon as the server has it do. */
     blocks(...way) {
-      const n = v?.balloons, at = view()?.tick;
+      const n = v?.parade, at = view()?.tick;
       if (!n || !route || at === undefined) return null;
       let near: number | null = null;
       for (let i = 0; i < n.length; i++) { const t = n[i] ? meets(balloonAt(route, i, at), ...way) : null; if (t !== null && (near === null || t < near)) near = t; }
@@ -120,7 +120,7 @@ export const showTwist: Show = ({ field, myId, world, left, tell, say, news, nam
       const at = tick, w = v.wanted && v.wanted !== myId ? v.players.find(p => p.id === v!.wanted)?.p : undefined;
       return [
         ...(v.stars ?? []).filter(s => at < s.at + 1800).map(s => ({ x: s.p[0], z: s.p[2], c: EMBER, kind: 'spot' as const, ...(at < s.at ? { name: 'Star' } : {}) })),
-        ...(v.balloons ?? []).flatMap((n, i) => { const b = n && route ? balloonAt(route, i, at) : null; return b ? [{ x: b.x, z: b.z, c: FEST[i % 4], kind: 'spot' as const }] : []; }),
+        ...(v.parade ?? []).flatMap((n, i) => { const b = n && route ? balloonAt(route, i, at) : null; return b ? [{ x: b.x, z: b.z, c: FEST[i % 4], kind: 'spot' as const }] : []; }),
         ...(v.prizes ?? []).filter(q => at < q.at + 2400).map(q => ({ x: q.p[0], z: q.p[2], c: GOLD, kind: 'crate' as const })),
         ...(w ? [{ x: w[0], z: w[2], c: GOLD, kind: 'spot' as const, name: 'Wanted' }] : []),
       ];

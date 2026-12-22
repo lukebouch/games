@@ -11,6 +11,7 @@ import type { View } from '../protocol.ts';
 import { lookOf } from '../wardrobe/deal.ts';
 import { hatOf } from '../wardrobe/hats.ts';
 import { fly, type Gull } from './fly.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import { bandana, drip, fries } from './models.ts';
 import { DIZZIED, DOWN, FALL, FLAPPING, GULL } from './server.ts';
 import { flap, munch, plip, squark, squawk } from './sounds.ts';
@@ -119,7 +120,7 @@ export const showGulls: Show = ({ field, myId, world, colour, tell, say, sound }
       }
       for (const d of v.dabs ?? []) {
         const a = Math.max(0, shown - d.t) * TICK, x = d.p[0] + d.v[0] * a, y = d.p[1] + d.v[1] * a - FALL / 2 * a * a, z = d.p[2] + d.v[2] * a;
-        if (field.inView(x, y, z, 0.5)) drip(r.reset().move(x, y, z), colour(d.by));
+        if (field.inView(x, y, z, 0.5)) drip(r.reset().move(x, y, z), SOAKED);
       }
       // Only gulls care where there are fries.
       if (mine) for (let i = 0, f = v.fries ?? []; i < f.length; i += 3) if (field.inView(f[i], f[i + 1] + 0.6, f[i + 2], 2)) { fries(r.reset().move(f[i], f[i + 1], f[i + 2]), t + i); beam(f[i], f[i + 1], f[i + 2]); }

@@ -59,7 +59,9 @@ function mooring(w: World, p: Spot): Place | null {
 /** Somewhere for one of them in one of their homes, or null if there is none that is clear of everything else. */
 export function settle(w: World, k: Person, [hx, hz, hr]: Home, busy: readonly Busy[], rnd: () => number): Site | null {
   const from = shuffle([...LOOT, ...CLEARINGS].filter(([x, , z]) => (x - hx) ** 2 + (z - hz) ** 2 < hr * hr), rnd).slice(0, k.water ? TRIES * 2 : TRIES);
-  const free = (p: Spot, r: number) => busy.every(b => off(b, p) > b.r + r) && LOOT.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) && !isRoad(w, p.x, p.z) && !overgrown(w, p, r);
+  // Only what is anywhere near is asked after, as this is asked of thousands of spots while the server stands still.
+  const far = hr + YARD * 2 + 12, about = busy.filter(b => Math.abs(b.x - hx) < far + b.r && Math.abs(b.z - hz) < far + b.r), loot = LOOT.filter(l => Math.abs(l[0] - hx) < far && Math.abs(l[2] - hz) < far);
+  const free = (p: Spot, r: number) => about.every(b => off(b, p) > b.r + r) && loot.every(l => Math.abs(l[1] - p.y) > 2 || Math.abs(l[0] - p.x) > r + 0.5 || Math.abs(l[2] - p.z) > r + 0.5) && !isRoad(w, p.x, p.z) && !overgrown(w, p, r);
   for (const [x, y, z] of from) {
     const near = patch(w, { x, y, z }, YARD + 6);
     if (near.length < LEAST) continue;

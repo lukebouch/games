@@ -47,5 +47,3 @@ export function blowOver(w: Winds, x: number, y: number, z: number, hw: number, 
   out.x += offSea(x, hw); out.z += offSea(z, hd);
   return out;
 }
-/** Which layer a height is in. */
-export const layerAt = (w: Winds, y: number) => { let i = 0; while (i < LAYERS - 1 && y > (w[i * EACH] + w[i * EACH + EACH]) / 2) i++; return i; };

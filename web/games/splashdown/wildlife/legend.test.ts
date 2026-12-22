@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { TICK } from '../../../shared/protocol.ts';
 import { cast } from '../../paintball/world.ts';
 import { isGold } from '../gear.ts';
+import type { Stage } from '../parts.ts';
+import { unask, wanted } from '../sound/moments.ts';
 import { REACT } from './herds.ts';
+import { legendShow } from './legend-show.ts';
 import { Fable } from './legend.ts';
 import { LEGENDS, RING, WIND } from './legends.ts';
 import { can, cellAt, floorAt } from './land.ts';
@@ -131,4 +134,37 @@ test('nothing it is told to do starts before word of it can be everywhere, and i
     });
   }
   assert.equal(HIDE, 11);
+});
+/** One legend as a browser has it, whose eyes are wherever `eyes` puts them, that many metres off to one side: what music it asks for. */
+function hears(kind: number) {
+  const it = meet(kind, 2), { f, state } = it, quiet = () => {}, position = { x: 0, y: 0, z: 0 }, now = { phase: 'play' };
+  const s = { field: { cam: { position }, light: quiet, inView: () => false }, view: () => now, sound: quiet, burst: quiet, splash: quiet, news: quiet, now: () => 0 } as unknown as Stage, boxes = { rig: null, light: null } as never;
+  const show = legendShow(s, boxes, boxes);
+  /** How much of it there is at each tick of the next so many seconds. */
+  const eyes = (d: number, seconds = 1) => {
+    const all: number[] = [];
+    it.go(seconds, () => { Object.assign(position, { x: f.at.x + d, y: f.at.y, z: f.at.z }); show.view({ legend: f.told(), mode: 0, tick: state.ticks, aloft: 0 } as never); unask(); show.frame(TICK, L); const w = wanted(); assert.ok(!w || w.moment === 'beast'); all.push(w ? w.level : -1); });
+    unask(); return all;
+  };
+  eyes(200);
+  return { ...it, now, eyes };
+}
+const none = (l: number[]) => l.every(v => v < 0), all = (l: number[]) => l.length > 0 && l.every(v => v >= 0);
+test('a legend has the music for whoever is close by, a little of it, and nobody further off', () => {
+  for (const { k, i } of FIGHTS) { const { eyes } = hears(i); assert.ok(none(eyes(60)), k.name); const near = eyes(12); assert.ok(all(near) && Math.max(...near) < 0.5, k.name); assert.ok(none(eyes(60)), k.name); }
+});
+test('one that is cross has more of it, the nearer the more, as far off as it can get at anybody and not from across the island', () => {
+  for (const { k, i } of FIGHTS) {
+    const { eyes, stand, splat } = hears(i); stand(10); splat(1); eyes(200, 0.2);
+    const far = eyes(k.reach - 4, 0.3), near = eyes(8, 0.3);
+    assert.ok(all(far) && all(near), k.name); assert.ok(Math.min(...far) > 0.5 && Math.min(...near) > Math.max(...far) && Math.max(...near) <= 1, k.name); assert.ok(none(eyes(150)), k.name);
+  }
+});
+test('walking about at the edge of where it is heard does not turn the music back and forth', () => {
+  const { eyes } = hears(1); assert.ok(none(eyes(28, 0.2))); assert.ok(all(eyes(25, 0.2))); assert.ok(all(eyes(30, 0.2))); assert.ok(none(eyes(40, 0.2)));
+});
+test('its music stops once it has had enough, and once the match is over, and the one that only runs away has none', () => {
+  const fight = hears(2); assert.ok(all(fight.eyes(8))); fight.splat(LEGENDS[2].tough); assert.ok(none(fight.eyes(8)));
+  const done = hears(1); assert.ok(all(done.eyes(8))); done.now.phase = 'over'; assert.ok(none(done.eyes(8)));
+  const hare = hears(5); hare.splat(1); assert.ok(none(hare.eyes(5)));
 });

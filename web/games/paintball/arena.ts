@@ -96,7 +96,7 @@ export type Extra = {
     /** How someone in the air is held, or null if they are on their feet. */
     hang(id: number): Hang | null;
     /** The camera while you are in the air or in something, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
-    air(): { yaw: number; roll: number; up: number; back: number } | null;
+    air(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
     /** Clothes of their own, in place of those for their rank, or null. */
     dress(id: number): Outfit | null;
     /** What else they wear, drawn from where they stand. */
@@ -917,7 +917,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     more?.frame(dt, mix(a.time, b.time, f) / TICK, clamp(acc / TICK, 0, 1));
     const flying = !spectating && ahead.me ? more?.air() ?? null : null;
     // They look about from under it, so it takes the view round with it.
-    if (flying && flown) input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw));
+    if (flying && flown) { input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw)); input.pitch = clamp(input.pitch + (flying.pitch ?? 0) - (flown.pitch ?? 0), -K.MAX_PITCH, K.MAX_PITCH); }
     if (flying) swung = flying; else behind = true;
     flown = flying;
     aloft += ((flying && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));

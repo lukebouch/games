@@ -817,7 +817,7 @@ const rows = a => Array.from({ length: D }, (_, k) => a.subarray(k * W, k * W + 
 const map = {
   name: 'Splashdown Island', w: W, d: D, ground: ['#84c050', '#8dc958'], soil: '#8f8f90', turf: '#6fa04c',
   palette: { sky: '#3f94e8', fog: '#cdeafb', sun: '#fff0cb', hemiSky: '#b9deff', hemiGround: '#c9b0a0', azimuth: 145, elevation: 46, deep: '#0f7fb8', shallow: '#45dfd4', disc: 1 },
-  robots: { few: 8, normal: 16, lots: 24 },
+  robots: { few: 8, normal: 16, lots: 24 }, sheer: true,
   undergrowth: Object.fromEntries([['', 'meadow'], ...Object.entries(GROWS).flatMap(([h, l]) => l.map(n => [COLOURS[n], h]))]),
   deep: true, surroundings: horizon(SEA),
   pieces: [{ piece: 'drawn-land', x: 0, z: 0, set: { w: W, heights: pack(rows(Y)), cover: pack(rows(cover)), colours: NAMES.map(n => COLOURS[n]), water, falls, rock: pack(rows(strata)), strata: ['#b4552f', '#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443', '#a84a2c', '#d98c5a', '#f0cfa6', '#c2623a'], stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'] } }, ...green.filter(p => !LEFT_OUT.has(`${p.piece} ${p.x} ${p.z}`)).map(({ foot, ...p }) => p)],

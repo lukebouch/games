@@ -96,7 +96,7 @@ export type Shown = {
   frame?(dt: number, tick: number, part: number): void;
   seat?(id: number): Spot | null;
   hang?(id: number): Hang | null;
-  air?(): { yaw: number; roll: number; up: number; back: number } | null;
+  air?(): { yaw: number; roll: number; up: number; back: number; pitch?: number } | null;
   wear?(id: number, r: Rig): void;
   /** The clothes they have on, and what their canopy is sewn from. */ dress?(id: number): Outfit | null;
   cloth?(id: number): Cloth | null;

@@ -4,6 +4,7 @@ import { Splashdown } from '../match.ts';
 import * as R from '../rules.ts';
 import { step, type Jumper } from '../drop.ts';
 import { island } from '../island.ts';
+import { guideOf } from '../../paintball/nav.ts';
 import * as K from '../../paintball/protocol.ts';
 import * as G from '../../paintball/rules.ts';
 import * as P from '../../paintball/physics.ts';
@@ -223,6 +224,8 @@ test('a boat, its driver and its passenger ride the great wave together, whether
 test('a robot bound for somewhere far off takes a cart that stands by its way, drives there and gets out', () => {
   const w: World = { ...island(), marks: island().marks!.filter(m => m.kind === 'craft' && m.is === 'cart') }, { m, go, put } = setup(w, 1, { fill: 1 }), at = w.marks![0], far = { x: -111, z: -78 };
   const r = m.players.find(p => isRobot(p.id))!, part = m.parts.find(p => p.heed && p.blocks)!, b = () => r.body as Jumper, left = () => Math.hypot(b().x - far.x, b().z - far.z);
+  // However busy the machine is, it knows its way about from the start.
+  while (!guideOf(w, 50));
   // It takes a fancy to one only now and then, so it is asked about somewhere a little different each time.
   Object.assign((m as unknown as { crew: object }).crew, { quest: (p: Player) => p === r ? part.heed!(p, { x: far.x, y: 19, z: far.z - m.ticks % 7 * 2 }) : null });
   put(1, 283, 40); put(r.id, at.x - 6, at.z - 6); const from = left();

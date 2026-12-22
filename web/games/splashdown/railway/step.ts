@@ -59,10 +59,11 @@ function ride(w: World, all: Rails, t: Train, b: Jumper, m: P.Weapon, k: K.Contr
   outOf(f, at.x, at.y, at.z, p);
   if (!P.fits(w, p.x, p.y, p.z, tall)) {
     // The island is in the way: they stop short of it in the car, or are pushed further in, or get swept off.
-    const ways: readonly (readonly [number, number, number])[] = [[at.x, was.y, at.z], [was.x, was.y, was.z], [side * Math.max(0, side * at.x - 0.3), at.y, at.z], [side * 0.9, Math.max(at.y, FLOOR + 0.01), at.z], [0, at.y, at.z]];
+    const ways: readonly (readonly [number, number, number])[] = [[at.x, was.y, at.z], [was.x, at.y, was.z], [was.x, was.y, was.z], [side * Math.max(0, side * at.x - 0.3), at.y, at.z], [side * 0.9, Math.max(at.y, FLOOR + 0.01), at.z], [0, at.y, at.z]];
     const clear = n === b.train!.on!.c && ways.find(([x, y, z]) => { outOf(f, x, y, z, p); return P.fits(w, p.x, p.y, p.z, G.LOW) && P.fits(all.in[c], x, y, z, G.LOW); });
-    // Over a platform they only walk on, at the height they were.
-    if (clear === ways[0]) { at.vy = 0; at.ground ||= was.ground; } else at.vx = at.vy = at.vz = 0;
+    // Over a platform they only walk on, at the height they were, and whoever comes down on the island beside it stands there. With something in front of them they still fall.
+    const lands = at.vy < 0;
+    if (clear === ways[0]) { at.vy = 0; at.ground ||= was.ground || lands; } else { at.vx = at.vz = 0; if (clear !== ways[1]) { at.vy = 0; at.ground ||= clear === ways[2] && lands; } }
     if (clear) { [at.x, at.y, at.z] = clear; outOf(f, at.x, at.y, at.z, p); if (!P.fits(w, p.x, p.y, p.z, tall)) at.crouch = true; }
     else outOf(f, at.x, at.y, at.z, p);
   }

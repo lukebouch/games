@@ -21,6 +21,8 @@ export const DOORS = [[2, 3.9], [4, 0], [3, 2.75], [2, -3.9], [3, -2.75]] as con
 const NEAR = 75, MOST = 5, WAIT = 18;
 /** Seconds before one that has been, or thought better of it, thinks of it again. */
 const ENOUGH = 50, UNDECIDED = 15;
+/** Seconds they try to get off on one side of it before they try the other, as a station may have something right up against it there. */
+const TRIES = 5;
 /** How near one of the other side in sight makes them forget about trains, in metres. */
 const FOE = 40;
 /** How long before it gets there they leave the line, and won't step onto it, in seconds. */
@@ -29,7 +31,7 @@ const SOON = 3.4;
 const CLEAR = 2.2;
 /** Where it stands when it has stopped between two stations. */
 const OUT = 99;
-type Trip = { at: number; c: number; z: number; spot: Spot; /** Stations left to ride to, and the last they were at. */ stops: number; last: number; till: number };
+type Trip = { at: number; c: number; z: number; spot: Spot; /** Stations left to ride to, and the last they were at. */ stops: number; last: number; till: number; /** Since when they have been getting off, by the match's ticks. */ off?: number };
 
 export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
   const w = host.world, trips = new Map<number, Trip>(), tired = new Map<number, number>(), held = new Map<number, number>(), busy = new Map<number, number>(), here = newOn(), at: Spot = { x: 0, y: 0, z: 0 }, f = newFrame();
@@ -73,11 +75,14 @@ export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
   /** The next step on the way out of a car from where they are in it, to its right if `side` is 1. */
   function wayOut(c: number, x: number, y: number, z: number, side: number): [x: number, z: number] {
     const e = z < 0 ? -1 : 1;
-    if (y > 2.6 || c === 1) return [side * 2.7, z];
+    // From a roof, from the coal, or once they are out of it on that side.
+    if (y > 2.6 || c === 1 || x * side > 1.35) return [side * 2.7, z];
+    // Ahead of the cab, the boiler is between them and the other side, and the cab's front between them and its doorways.
+    if (c === 0 && z < 1.3) return [x < 0 ? -2.7 : 2.7, z];
     if (c === 0) return Math.abs(z - 2.8) > 0.35 ? [x, 2.8] : [side * 2.7, 2.8];
     const deck = [0, 0, 3.9, 2.75, 0, 2.45][c], wall = [0, 0, 3.3, 2.3, 0.5, 1.95][c];
-    // By the big doors of the freight car, or by the platform at an end.
-    if (c === 4) return Math.abs(z) < 0.5 || Math.abs(z) > 3.2 ? [side * 2.7, z] : [0, 0];
+    // By the big doors of the freight car, straight in from the doorway at an end.
+    if (c === 4) return Math.abs(z) < 0.5 ? [side * 2.7, z] : Math.abs(z) > 2.8 && Math.abs(x) > 0.15 ? [0, z] : [0, 0];
     if (c === 3 && Math.abs(z) < wall) return [x, e * deck];
     if (Math.abs(z) >= wall && (c < 5 || z > 0)) return [side * 2.7, e * deck];
     return Math.abs(x) > 0.2 && Math.abs(z) < wall - 0.35 ? [0, z] : [0, (c === 5 ? 1 : e) * deck];
@@ -94,7 +99,8 @@ export function passengers(host: Host, plan: () => Plan, rails: () => Rails) {
     if (n.at >= 0 && n.at !== trip.last) { trip.last = n.at; trip.stops--; }
     const left = n.leaves - host.ticks, over = !host.inside(b.x, b.z, 2), off = n.at >= 0 && left > 40 && (trip.stops <= 0 || left === Infinity) || over;
     if (!off && pressed(p)) return null;
-    const slow = q.vx * q.vx + q.vz * q.vz < 0.25, [x, z] = off ? wayOut(c, q.x, q.y, q.z, n.at >= 0 ? STATIONS[n.at].side : p.id & 1 ? 1 : -1) : inside(p, c, q.x, q.z);
+    if (!off) delete trip.off; else trip.off ??= host.ticks;
+    const slow = q.vx * q.vx + q.vz * q.vz < 0.25, near = n.at >= 0 ? STATIONS[n.at].side : p.id & 1 ? 1 : -1, other = off && Math.floor((host.ticks - trip.off!) / 60 / TRIES) % 2, [x, z] = off ? wayOut(c, q.x, q.y, q.z, other ? -near : near) : inside(p, c, q.x, q.z);
     if (off || Math.abs(x - q.x) + Math.abs(z - q.z) > 0.3 && q.y < 2.6) return across(p, t, c, q.x, q.z, x, z, slow);
     // Looking out at what goes by, this way and that.
     return stand(p, headOf(t.cars[c]) + (p.id & 1 ? 1 : -1) * 1.5 + Math.sin(host.ticks / 160 + p.id) * 0.7);

@@ -49,7 +49,7 @@ const GROUNDS: Record<string, Grounds> = {
   summer: {},
   parched: { meadow: ['#d9c26a', 'dry'], lush: ['#b4bb5c', 'dry'], woods: ['#98a050', 'woods'], heath: ['#c9ac62', 'heath'], dune: ['#dccb86', 'dune'], dry: ['#e0c474', 'dry'], pads: ['#b4a878', 'pads'] },
   autumn: { meadow: ['#c2b250', 'fallen'], lush: ['#aaa648', 'fallen'], woods: ['#a5713a', 'fallen'], needles: ['#8d6440', 'needles'], heath: ['#a3744e', 'heath'], dune: ['#cdb870', 'dune'], dry: ['#cba65a', 'dry'] },
-  winter: { meadow: ['#a9a274', 'frost'], lush: ['#969a6a', 'frost'], woods: ['#8d7a5e', 'frost'], needles: ['#80664c', 'needles'], heath: ['#97846c', 'frost'], dune: ['#c6bc94', 'frost'], dry: ['#bcab78', 'frost'], sand: ['#e2d6b8', 'sand'], path: ['#b8a384', 'path'], pads: ['#a09c84', 'pads'] },
+  winter: { meadow: ['#a9a274', 'frost'], lush: ['#969a6a', 'frost'], woods: ['#8d7a5e', 'frost'], needles: ['#80664c', 'needles'], heath: ['#97846c', 'frost'], dune: ['#c6bc94', 'frost'], dry: ['#bcab78', 'frost'], sand: ['#e2d6b8', 'sand'], path: ['#b8a384', 'path'], pads: ['#a09c84', 'pads'], lawn: ['#a3ab72', 'lawn'] },
 };
 /** How bright each kind of ground is as the level paints it, which its lighter and darker metres are measured from. */
 const MIDDLE: Readonly<Record<string, number>> = { meadow: 0.68, lush: 0.59, woods: 0.52, needles: 0.46, heath: 0.61, dune: 0.7, dry: 0.7, sand: 0.87, path: 0.66, pads: 0.62 };
@@ -227,11 +227,13 @@ function grounds(w: World, day: Day, under: Uint16Array, fell: readonly string[]
       const settles = (SETTLES[kind ?? 'path'] ?? 1) * white, drift = 0.55 * lumps(x, z, 11, 431) + 0.25 * lumps(x, z, 3.5, 432) + 0.2 * hash(x, z, 433);
       const covered = !!roof && roof[i] > y + 1.8;
       if (wet(i) || covered || drift > settles * 1.12 + (white === 1 ? 0.06 : -0.06)) return of(c);
+      // Trodden flat where visitors set up, with no lumps to come up through their floors.
+      if (kind === 'lawn') return hash(x, z, 435) < 0.5 ? '#e4ecf5' : '#eaf0f8';
       const to = lumps(x, z, 6, 434) > 0.5 ? SNOW : hash(x, z, 435) < 0.5 ? '#e8eff8' : '#edf3fb';
       undergrowth[to] = 'snow';
       return to;
     }
-    if (under[i] && kind && kind !== 'pads' && kind !== 'stones') {
+    if (under[i] && kind && kind !== 'pads' && kind !== 'stones' && kind !== 'lawn') {
       const to = shaded(fell[under[i] - 1], hash(x, z, 436) < 0.5 ? '#808080' : '#909090', 0.55, 0.12);
       undergrowth[to] = season === 'autumn' ? 'fallen' : 'bloom';
       return to;

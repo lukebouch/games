@@ -12,6 +12,8 @@ import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
 import type { Host } from '../parts.ts';
 import * as R from '../rules.ts';
+import { DAYS as SKIES } from '../skies/days.ts';
+import { dress } from '../skies/dress.ts';
 import { NONE } from '../twists/days.ts';
 import { GROUNDS, LOOSE, WIDE, cleared } from './grounds.ts';
 import { over } from './over.ts';
@@ -166,6 +168,14 @@ test('a robot that comes down on top of something gets off it by itself', () => 
     assert.ok(on(), p.visitor.id);
     let t = 0; while (on() && t < 60 * 60) { m.tick(); t++; }
     assert.ok(!on(), `${p.visitor.id}: still at ${b.x - g.x}, ${b.y - g.y}, ${b.z - g.z}`);
+  }
+});
+
+test('snow lies evenly on a mown show ground, with nothing growing in it', () => {
+  const w = island(), d = dress(w, SKIES.find(s => s.name === 'Fresh powder')!), W = w.w;
+  for (const g of GROUNDS) if (!g.bare) for (let z = g.z - HALF; z < g.z + HALF; z++) for (let x = g.x - HALF; x < g.x + HALF; x++) {
+    const c = d.terrain.cap[(z + w.d / 2) * W + x + W / 2];
+    assert.ok(parseInt(c.slice(1, 3), 16) > 220 && !d.undergrowth![c], `${g.name} is ${c} at ${x}, ${z}`);
   }
 });
 

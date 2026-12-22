@@ -27,7 +27,8 @@ export const LOOPING: Record<Loop, (a: Around) => number> = {
   // It is a long way off that it is first heard, and by its foot there is little else.
   falls: a => 0.4 * near(a.falls, 85) ** 2.2,
   geyser: a => 0.26 * near(a.geyser, 62) ** 1.8,
-  crowd: a => 0.12 * near(a.fair, 95) ** 1.3 * (1 - 0.7 * wet(a.day)),
+  crowd: a => 0.17 * near(a.fair, 95) ** 1.3 * (1 - 0.7 * wet(a.day)),
+  chorus: a => 0.04 * clamp(a.woods + 0.6 * a.open + 0.6 * a.in('lake') + 0.5 * a.in('temple') + 0.3 * a.in('swamp'), 0, 1) * lively(a) * (a.day.hour === 'dawn' ? 1.5 : 1),
   crickets: a => 0.045 * clamp(a.open + 0.6 * a.woods + a.marsh + 0.6 * a.in('swamp'), 0, 1) * Math.max(dark(a.day), a.day.hour === 'golden' ? 0.35 : 0) * (1 - wet(a.day)) * (1 - cold(a.day)),
   cicadas: a => 0.035 * clamp(a.dry + 0.35 * a.open + 0.3 * a.in('swamp'), 0, 1) * (a.day.hour === 'day' || a.day.hour === 'golden' ? 1 : 0) * (a.day.season === 'summer' ? 1 : 0) * (1 - wet(a.day)),
   drips: a => (a.cave ? 0.24 : 0),
@@ -50,7 +51,7 @@ type Habit = {
 };
 const lively = (a: Around) => light(a.day) * (1 - 0.85 * wet(a.day)) * (1 - 0.6 * cold(a.day)) * (1 - a.fight);
 export const HABITS: Record<Exclude<Call, 'whee'> | Synth, Habit> = {
-  bird: { every: [3, 9], when: a => clamp(a.woods + 0.55 * a.open + 0.35 * a.in('lake'), 0, 1) * lively(a) * (a.day.hour === 'dawn' ? 1 : 0.75), off: [9, 26], up: [3, 9], loud: 0.3 },
+  bird: { every: [2.5, 7], when: a => clamp(a.woods + 0.55 * a.open + 0.35 * a.in('lake'), 0, 1) * lively(a) * (a.day.hour === 'dawn' ? 1 : 0.75), off: [9, 26], up: [3, 9], loud: 0.3 },
   woodpecker: { every: [22, 55], when: a => a.woods * lively(a), off: [14, 30], up: [4, 10], loud: 0.34 },
   loon: { every: [30, 70], when: a => a.in('lake') * near(a.still, 60) * (light(a.day) < 1 || a.day.hour === 'dawn' ? 1 : 0.4) * (1 - wet(a.day)) * (1 - a.fight), loud: 0.13 },
   gull: { every: [8, 22], when: a => near(a.sea, 80) * lively(a) * (1 - 0.7 * a.woods), off: [14, 32], up: [8, 16], loud: 0.32 },

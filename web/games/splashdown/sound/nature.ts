@@ -152,6 +152,12 @@ const LOOP = {
     for (let k = 0; k < 2; k++) wrap(x, sing(0.7, along(520, 900, 780, 620), [1, 0.4, 0.2], bow(0.3)), r() * long, 0.22);
     return x;
   },
+  /** Birds a good way off, all through the trees and over the meadows: none to be picked out, but the place is never dead. */
+  chorus(r: Luck) {
+    const long = 17, x = tape(long);
+    for (let i = 0; i < 17; i++) wrap(x, CALL.bird(r, Math.floor(r() * 6)), i + r(), from(r, 0.12, 1) ** 2);
+    return filter(x, 'low', 3000);
+  },
   /** Crickets in the grass by night, each keeping its own time. */
   crickets(r: Luck) {
     const long = 12, x = tape(long);

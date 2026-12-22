@@ -302,3 +302,12 @@ test('they go round what stands about, their own things and the toys', () => {
   }
   assert.ok(walked > 10, `${walked}`);
 });
+
+test('what they ask for is dealt before play begins, when the ring has yet to be anywhere, and somebody always asks', () => {
+  let asked = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { part } = setup([PLUM, DOLLY, NORMAN, GUS, HETTY], { seed }), n = part.folk.filter(f => f.offer && f.offer.f !== SWAPS).length;
+    assert.ok(n > 0, `nobody wants anything done with seed ${seed}`); asked += n;
+  }
+  assert.ok(asked >= 12, `${asked} of 30 want something done`);
+});

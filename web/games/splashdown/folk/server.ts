@@ -89,24 +89,26 @@ export function folk(h: Host, sky: readonly [number, number] = [0, 0], room: rea
     litter();
     for (const f of all) f.home.yard = f.home.yard.filter(q => !taken(w, q.x, q.y, q.z));
     for (const f of all) offer(f);
+    // Somebody always has something they would like done.
+    for (const f of all) if (!all.some(o => o.offer && o.offer.f !== SWAPS)) offer(f, 1);
   })();
   /** Sets out what of theirs is in the way. */
   function litter() { strew(w, lumpsOf(who, night, i => all[i].act[0] === RISE || all[i].act[0] === GONE)); }
 
   // ---- What they would like done
   /** Something new, for whoever comes by: a favour if there is one to be done from here, or else a swap. */
-  function offer(f: Folk) {
+  function offer(f: Folk, likely = 0.62) {
     const { work } = f.home, kind = some(f.k.gives);
     f.offer = null;
-    if (rnd() < 0.62) for (const n of shuffle(FAVOURS.flatMap((v, i) => (v.who === f.p ? [i] : [])), rnd)) {
+    if (rnd() < likely) for (const n of shuffle(FAVOURS.flatMap((v, i) => (v.who === f.p ? [i] : [])), rnd)) {
       const about = aim(f, FAVOURS[n]);
       if (about) { f.offer = { f: n, kind, has: 0, ...about }; return; }
     }
     f.offer = { f: SWAPS, kind, at: work, on: -1, has: 0 };
   }
-  /** What a favour would be about just now, and where that is, or null if there is no doing it. */
+  /** What a favour would be about just now, and where that is, or null if there is no doing it. Before play begins the ring has yet to be anywhere, and what time is left is only the countdown's. */
   function aim(f: Folk, v: Favour): { at: Spot; on: number } | null {
-    const { work } = f.home, dry = (p: { x: number; z: number }) => h.inside(p.x, p.z, 90);
+    const { work } = f.home, dry = (p: { x: number; z: number }) => !h.played || h.inside(p.x, p.z, 90);
     if (v.sort === POSE) return { at: work, on: -1 };
     if (v.sort === FETCH) {
       const near = [...LOOT, ...CLEARINGS].map(([x, y, z]) => ({ x, y, z })).filter(p => { const d = off(p, work); return d > 20 && d < 58 && Math.abs(p.y - work.y) < 12 && dry(p) && !taken(w, p.x, p.y, p.z) && stand(w, p.x, p.z, p.y) !== null && open(w, p, 5, 0.4); });

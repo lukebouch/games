@@ -1,6 +1,6 @@
 // Draws the field with three.js: one mesh for the map, one for everything that moves, one for paint.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
-import { decoNear, rgb, lightAt, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, BoxGeometry, Color, CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, Fog, FrontSide, Frustum, HemisphereLight, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, type Object3D, PCFShadowMap, PerspectiveCamera, Points, ShaderMaterial, RGBAFormat, SRGBColorSpace, Scene, Sphere, Vector2, type Vector3, WebGLRenderer, type Material } from 'three';
+import { decoNear, isSea, rgb, lightAt, seaLevel, sunny, type GroundTex, type Scene as Shot } from './bake.ts';
 import { countryOf, freight, type Country } from './land.ts';
 import { HAND_BOXES } from './guns.ts';
 import { handFov } from './models.ts';
@@ -20,11 +20,13 @@ import { Quality, type Level } from '../../kit/three/quality.ts';
 import { Ripples, waterPatches } from './water.ts';
 import { saving } from '../../kit/canvas/battery.ts';
 import { patches, shape, type DayBake } from './patches.ts';
-import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, SCOPE, seen, skyDome, THERMAL, type Vision, water } from './shading.ts';
+import { contact, dayLowMat, dayStaticMat, EYES, type GroundUniforms, halos, lit, nightLowMat, nightStaticMat, SCOPE, seen, skyDome, sunk, THERMAL, type Vision, water } from './shading.ts';
 import { type Beam, Beams } from './beams.ts';
 import { fieldParts } from './daylight.ts';
 import { daylightUrl, loadDaylight } from './ultra.ts';
 import { Reflection, type WaterPlane } from './reflection.ts';
+import { ABOVE, BELOW, Sea, sea } from './sea.ts';
+import { seabed } from './seabed.ts';
 import { streakMaterial, TurnBlur } from './motion-blur.ts';
 import { ContactShading } from './contact-shading.ts';
 import { cloudBank, cloudNoise } from './weather.ts';
@@ -36,6 +38,9 @@ import type { UltraView } from './ultra/view.ts';
 const NIGHT = { sky: '#05070e', moon: '#9db4e8', high: '#8ea6dc', low: '#3a4560' };
 /** By how much the field is lit: the sky all round, and the sun or moon. */
 const LIT = { day: [1.95, 3.7], night: [0.036, 0.07], scope: [1.1, 0.7], watching: [0.3, 0.35], postcard: [.38, .56] } as const;
+
+/** Nothing further off than this shows through the water, in metres. */
+const SEEN = 68;
 
 /** Yields long enough for the browser to paint, without stalling in a background tab. */
 export const nextPaint = () => new Promise<void>(resolve => {
@@ -79,7 +84,7 @@ export class Field {
   readonly ripples = new Ripples();
   private bg = new Color();
   private contactShading?: ContactShading;
-  private waterPlanes: (WaterPlane & { reflection: Reflection; material: Material })[] = [];
+  private waterPlanes: (WaterPlane & { reflection: Reflection; material: Material; /** For Low, where it isn't `waterFast`. */ fast?: Material })[] = [];
   private reflectionSkip: Object3D[] = [];
   private groundUniforms?: GroundUniforms;
   private daylight?: Awaited<ReturnType<typeof loadDaylight>>;
@@ -88,6 +93,13 @@ export class Field {
   private traced = false;
   private cloudShade?: DataTexture;
   private waterFast = water(this.time, this.ripples, this.bg, true);
+  /** Deep water, on a map that has it. */
+  private sea?: Sea;
+  /** Whether the camera is under water. Not in a dry room down there. Known from `updateFrustum` on, before anything of the frame is drawn. */
+  get under() { return !!this.sea?.under; }
+  /** The country, the clouds and the trees, which nobody under water can see, and the bed beyond the fence. */
+  private ashore: Object3D[] = [];
+  private bed?: Mesh;
   private land: Mesh[] = [];
   private landSolid: Mesh[] = [];
   private landGround: Mesh[] = [];
@@ -128,7 +140,7 @@ export class Field {
   private shadowR = 100;
   private appliedLevel: Level | null = null;
   /** Elimination's ring, as a wall from deep underground to high in the sky, scaled to its size each frame. */
-  private wall = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false }));
+  private wall = new Mesh(new CylinderGeometry(1, 1, 1, 160, 1, true), sunk(new MeshBasicMaterial({ color: '#ff3d7f', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false, fog: false })));
   /** Nothing of these is warm. */
   private heavens: (Mesh | Points)[] = [];
   private world: World | null = null;
@@ -225,6 +237,7 @@ export class Field {
   private beginWorld(w: World, b: Shot, night: boolean, watching: boolean) {
     this.clearWorld();
     this.world = w; this.deco = decoNear(w);
+    this.flood(w);
     this.daylightFile = night ? undefined : daylightUrl(w);
     this.outdoors = new Outdoors(w, b.wheels, this.ripples);
     if (!night && w.backdrop.land) {
@@ -254,6 +267,7 @@ export class Field {
     seen.deep.value.set(p.deep); seen.shallow.value.set(p.shallow);
     seen.sunk.value = w.heavens ? 1 : 0; seen.shaft.value.setRGB(1, .76, .47);
     skyBy(w.sun[1], { warm: seen.warm.value, dusk: seen.dusk.value, ridge: seen.ridge.value, shade: seen.shade.value, cream: seen.cream.value, weather: seen.weather.value, bank: seen.bank.value });
+    sea.uniforms.seaHorizon.value.set(night ? '#192648' : p.fog);
     const mist = night ? 0 : w.backdrop.land?.mist ?? 0;
     seen.mist.value = mist; seen.day.value = !night; seen.grainy.value = w.undergrowth ? 1 : 0;
     this.bg.set(night ? NIGHT.sky : p.sky); this.gl.setClearColor(this.bg);
@@ -323,14 +337,18 @@ export class Field {
       const m = new Mesh(new BoxGeometry(q.x1 - q.x0, q.y1 - q.y0 - 0.04, q.z1 - q.z0), new MeshBasicMaterial({ color: TEAM_COLORS[q.side], transparent: true, opacity: night ? 0.05 : 0.2, side: DoubleSide, depthWrite: false }));
       m.position.set((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2); m.renderOrder = 2; this.extras.push(m);
     }
+    const level = seaLevel(w);
     for (const { y, patches: waterP } of waterPatches(w)) {
-      const reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection);
+      const clear = isSea(level, { y }), reflection = new Reflection(), material = water(this.time, this.ripples, this.bg, false, reflection, clear);
+      if (clear) material.side = DoubleSide;
       const meshes = waterP.map(g => {
         const m = new Mesh(g, material);
-        m.receiveShadow = true; m.renderOrder = 1;
+        m.receiveShadow = true; m.renderOrder = clear ? -1 : 1;
         return m;
       });
-      this.waterPlanes.push({ y, meshes, reflection, material });
+      const fast = clear ? water(this.time, this.ripples, this.bg, true, undefined, true) : undefined;
+      if (fast) fast.side = DoubleSide;
+      this.waterPlanes.push({ y, meshes, reflection, material, ...(fast ? { fast } : {}) });
       this.waterMeshes.push(...meshes); this.extras.push(...meshes);
     }
     const white = new MeshBasicMaterial({ color: night ? '#0d1220' : '#fff', fog: false });
@@ -398,6 +416,11 @@ export class Field {
     if (w.lamps.length) this.extras.push(halos(w, night || !!own?.moon));
     for (const b of w.boxes) if (b.emit === 'sweep') this.extras.push(lighthouse(b, night || !!own?.moon));
     for (const m of this.extras) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); }
+    if (level !== undefined) {
+      this.bed = new Mesh(seabed(w, level), lit(new MeshLambertMaterial({ vertexColors: true })));
+      this.bed.frustumCulled = false; this.bed.renderOrder = 1; this.scene.add(this.bed);
+      this.ashore = [...this.vistaNear, ...this.vistaMid, ...this.vistaFar, ...this.vistaTrees, ...this.cloudMeshes, ...this.moving.flatMap(m => m.mesh && !m.cast ? [m.mesh] : []), ...(this.neighbours ? [this.neighbours.mesh] : [])];
+    }
     this.reflectionSkip = [this.things.mesh, this.streaks.mesh, this.ghosts.mesh, this.shades.mesh, this.wall, this.paint.mesh, this.wildlife.mesh, this.smoke.mesh, ...this.detailNear, ...this.detailMid, ...this.vistaTrees, ...(this.beams?.reflectionSkip ?? [])];
     if (this.neighbours) this.reflectionSkip.push(this.neighbours.mesh);
     if (w.undergrowth && b.ground) { this.undergrowth = new Undergrowth(w, b.ground); this.scene.add(this.undergrowth.group); this.reflectionSkip.push(this.undergrowth.group); }
@@ -576,6 +599,7 @@ void main() {
     this.bg.copy(s.high); this.gl.setClearColor(this.bg); fog.color.copy(s.air);
     for (const k of ['warm', 'dusk', 'weather', 'bank'] as const) seen[k].value.copy(s[k]);
     for (const k of ['ridge', 'shade', 'cream'] as const) seen[k].value.copy(s[k]);
+    sea.uniforms.seaHorizon.value.copy(s.air);
     // Moonlight between the trees is faint, and there is none of either under thick cloud.
     seen.shaft.value.setRGB(1, .76, .47).lerp(seen.sunColour.value, .5).multiplyScalar((this.world.heavens.moon ? .1 : 1) * Math.min(1, s.weather.y) * Math.max(0, 1 - 4 * Math.max(0, s.weather.x)));
     this.dayFogNear = s.near; this.dayFogFar = s.far;
@@ -619,9 +643,14 @@ void main() {
     this.cam.updateMatrixWorld();
     this.projScreen.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
+    this.sea?.look(this.cam, this.time.value);
   }
   /** Whether a bounding sphere is inside the camera view and visible through night fog. */
   inView(x: number, y: number, z: number, r: number): boolean {
+    if (this.sea && sea.mode.value === BELOW) {
+      const far = SEEN + r, p = this.cam.position;
+      if ((x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2 > far * far) return false;
+    }
     if (this.night && this.vision === EYES) {
       const far = (this.scene.fog as Fog).far + r, dx = x - this.cam.position.x, dy = y - this.cam.position.y, dz = z - this.cam.position.z;
       if (dx * dx + dy * dy + dz * dz > far * far) return false;
@@ -642,6 +671,7 @@ void main() {
   private torch = false;
   private clearWorld() {
     this.ultra?.setWorld(null);
+    this.sea?.dispose(); this.sea = undefined;
     this.request?.abort(); this.request = undefined;
     this.traced = this.paint.wet.value = false;
     seen.weatherMap.value = null;
@@ -650,7 +680,7 @@ void main() {
     this.beams?.dispose(this.scene); this.beams = null; this.heavens = []; this.fogCull = []; this.fogCullSet.clear();
     seen.castSpots.value = 0; seen.ownSpot.value = 0;
     const mats = new Set<Material>();
-    for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); }
+    for (const plane of this.waterPlanes) { plane.reflection.dispose(); mats.add(plane.material); if (plane.fast) mats.add(plane.fast); }
     this.waterPlanes = [];
     this.reflectionSkip = [];
     for (const m of [...this.land, ...this.detailNear, ...this.detailMid, ...this.extras]) {
@@ -665,6 +695,8 @@ void main() {
     for (const t of this.groundTex) t.dispose();
     this.groundTex = [];
     this.neighbours?.dispose(); this.neighbours = undefined;
+    if (this.bed) { this.scene.remove(this.bed); this.bed.geometry.dispose(); (this.bed.material as Material).dispose(); this.bed = undefined; }
+    this.ashore = [];
     if (this.undergrowth) { this.scene.remove(this.undergrowth.group); this.undergrowth.dispose(); this.undergrowth = undefined; }
     this.outdoors = undefined; this.moving = []; this.land = []; this.landSolid = []; this.landGround = []; this.detailNear = []; this.detailMid = [];
     this.waterMeshes = []; this.vistaNear = []; this.vistaMid = []; this.vistaFar = []; this.vistaTrees = []; this.cloudMeshes = [];
@@ -773,8 +805,8 @@ void main() {
     const mVF = low && this.matVistaFarLow ? this.matVistaFarLow : this.matVistaFar;
     if (mVF) for (const m of this.vistaMid) m.material = mVF;
     if (!this.night) for (const m of this.cloudMeshes) m.visible = !low;
-    for (const { material, meshes } of this.waterPlanes) for (const m of meshes) {
-      m.material = low ? this.waterFast : material; m.receiveShadow = !low;
+    for (const { material, meshes, fast } of this.waterPlanes) for (const m of meshes) {
+      m.material = low ? fast ?? this.waterFast : material; m.receiveShadow = !low;
     }
     for (const m of this.vistaFar) m.visible = !low;
     for (const m of this.vistaTrees) m.visible = !low;
@@ -886,8 +918,10 @@ void main() {
       if (m.visible) m.renderOrder = -20 + Math.min(19, Math.floor(dist / 20));
     }
     seen.grain.value = calm ? 0 : Math.floor(performance.now() / 50) % 97;
+    this.dive(dt, width, height);
     const ultra = this.ultra;
-    if (ultra && this.lighting === 'Ultra' && !saver && this.vision === EYES && !ultra.failed) {
+    // Ultra has no water to look at from underneath, so WebGL draws that.
+    if (ultra && this.lighting === 'Ultra' && !saver && this.vision === EYES && !ultra.failed && !(this.sea && sea.mode.value !== ABOVE)) {
       this.things.end(); this.streaks.end(); this.shades.end(); this.ghosts.end();
       for (const m of this.distant) { m.position.copy(pos); m.updateMatrix(); }
       this.paint.mesh.visible = !focus;
@@ -929,6 +963,7 @@ void main() {
     }
     if (composite) composite.draw(this.gl, this.scene, this.cam, this.sun, focus);
     else this.gl.render(this.scene, this.cam);
+    this.surfaced();
     this.turnBlur.draw(this.gl);
     if (!focus) this.paint.sent();
     if (!showHands) return;
@@ -940,6 +975,46 @@ void main() {
     ctx.depthRange(0.0, 0.05);
     this.gl.render(this.near, this.nearCam);
     ctx.depthRange(0.0, 1.0);
+  }
+  /** Tells materials whether there is a sea to know about, before any of them is made or compiled. */
+  private flood(w: World) {
+    const level = seaLevel(w), on = level !== undefined;
+    if (sea.on !== on) {
+      sea.on = on;
+      for (const m of [this.waterFast, this.paint.mesh.material, this.things.mesh.material, this.hands.mesh.material, this.wildlife.mesh.material, this.smoke.mesh.material, this.streaks.mesh.material, this.shades.mesh.material, this.wall.material]) (m as Material).needsUpdate = true;
+    }
+    this.waterFast.side = on ? DoubleSide : FrontSide;
+    if (level !== undefined) this.sea = new Sea(w, level);
+  }
+  private readonly white = new Color(); private readonly open = new Color();
+  private readonly air = { colour: new Color(), near: 0, far: 0, seen: [] as boolean[], away: false };
+  /** Under water: how it is lit there, and what needn't be drawn. `surfaced` puts back all it changes, once the frame is drawn. */
+  private dive(dt: number, width: number, height: number) {
+    const s = this.sea, w = this.world;
+    if (!s || !w) return;
+    s.look(this.cam, this.time.value); s.lens(this.cam, this.gl.domElement.width || width, this.gl.domElement.height || height);
+    // What a level white sheet out in the open sends back, of the sky and of the sun.
+    const { sun, sky, air } = this, u = sea.uniforms, { x: cover, y: beam, z: fill } = seen.weather.value;
+    this.white.copy(sun.color).multiplyScalar(beam * sun.intensity * w.sun[1] / Math.PI).add(this.open.copy(sky.color).multiplyScalar(fill * sky.intensity / Math.PI));
+    // The sun glares down there, the moon only gleams, and neither comes through thick cloud.
+    s.colour(seen.deep.value, seen.shallow.value, this.white, this.night ? 0 : Math.min(1, beam) * (w.heavens?.moon ? 0.15 : 1) * Math.max(0, 1 - 4 * Math.max(0, cover)));
+    if (sea.mode.value !== BELOW) { u.seaOpen.value = 1; return; }
+    const { x, y, z } = this.cam.position, glow = u.seaGlow.value, down = Math.max(0, s.level - y), fog = this.scene.fog as Fog;
+    this.light(x, y, z, this.tmp);
+    // Darker in a cave or a wreck, where little of the glow gets in.
+    u.seaOpen.value += (0.3 + 0.7 * Math.min(1, this.tmp[3] * 1.4) - u.seaOpen.value) * Math.min(1, dt * 3);
+    air.away = true; air.seen.length = 0;
+    for (const m of this.ashore) { air.seen.push(m.visible); m.visible = false; }
+    // An idea of the water, for materials that know nothing of it.
+    air.colour.copy(fog.color); air.near = fog.near; air.far = fog.far;
+    fog.color.setRGB(glow.x * Math.exp(-down * 0.085), glow.y * Math.exp(-down * 0.034), glow.z * Math.exp(-down * 0.022)); fog.near = 4; fog.far = SEEN;
+  }
+  private surfaced() {
+    const { air } = this, fog = this.scene.fog as Fog;
+    if (!air.away) return;
+    air.away = false;
+    this.ashore.forEach((m, i) => { m.visible = air.seen[i]; });
+    fog.color.copy(air.colour); fog.near = air.near; fog.far = air.far;
   }
   /** The light on your own hands: the sun when you stand in it. */
   private handLight(dt: number, pos: Vector3) {
@@ -961,7 +1036,7 @@ void main() {
     if (!m.visible || !q || !w) return;
     // Faint while it holds still, so it doesn't colour the whole sky for most of the match.
     (m.material as MeshBasicMaterial).opacity = (q.closing ? 0.3 : 0.1) * (w.heavens?.moon ? 0.5 : 1);
-    const lo = -12, hi = w.ceiling + 40;
+    const lo = this.sea ? -40 : -12, hi = w.ceiling + 40;
     m.position.set(q.x, (lo + hi) / 2, q.z); m.scale.set(q.r, hi - lo, q.r);
   }
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */

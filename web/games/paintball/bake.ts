@@ -1,5 +1,5 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
-import { BEDROCK, CAP, TURF, groundAt, type Mechanism, type Box, type World } from './world.ts';
+import { BEDROCK, CAP, TURF, groundAt, type Mechanism, type Box, type Water, type World } from './world.ts';
 import { EARTH, markFinish } from './finish.ts';
 import { POLE } from './models.ts';
 import { C } from './look.ts';
@@ -658,6 +658,10 @@ function lamplight(lg: LampGrid, g: BakeGrid, x: number, y: number, z: number, f
   }
   return lit;
 }
+/** The height of the deep water, if there is any. */
+export const seaLevel = (w: World) => w.water.find(q => q.deep)?.y;
+/** Whether a strip is part of the sea: the streams that run out into it are, once they are down at its level. */
+export const isSea = (level: number | undefined, q: Pick<Water, 'y'>) => level !== undefined && Math.abs(q.y - level) < 0.001;
 /** The light in the open air: daylight last. */
 export function lightAt(w: World, x: number, y: number, z: number, out: Float32Array | number[]) {
   const g = gridOf(w), lg = lampGridOf(w);
@@ -1168,6 +1172,9 @@ class Baker {
   readonly wheels = new Map<Mechanism, MeshOut>();
   readonly topColors: (readonly number[])[];
   readonly waterY: Float32Array;
+  /** The height of deep water, if there is any, and how far down the soil is drawn: to the bottom of it. */
+  private sea?: number;
+  private floor = BEDROCK;
   readonly groundData: Uint8Array | null;
   readonly lightData: Uint8Array | null;
   readonly bounceData: Uint8Array | null;
@@ -1268,10 +1275,12 @@ class Baker {
     this.tL = new Uint32Array(textured ? this.W * this.D * 4 : 0);
     this.tO = new Uint32Array(textured ? this.W * this.D * 4 : 0);
 
-    // Water is opaque, so ground tops and cliff sections completely beneath it are never seen.
+    // Water is opaque, so ground tops and cliff sections completely beneath it are never seen. Not so the sea, which anyone can dive in.
     const waterY = this.waterY = new Float32Array(this.W * this.D).fill(-1e9);
-    const hw = this.hw, hd = this.hd, W = this.W, D = this.D, h = w.terrain.h;
+    const hw = this.hw, hd = this.hd, W = this.W, D = this.D, h = w.terrain.h, sea = this.sea = seaLevel(w);
+    this.floor = sea === undefined ? BEDROCK : Math.min(BEDROCK, h.reduce((low, y) => Math.min(low, y), 0));
     for (const q of w.water) {
+      if (isSea(sea, q)) continue;
       const i0 = Math.max(0, Math.ceil(q.x0 + hw)), i1 = Math.min(W, Math.floor(q.x1 + hw));
       const k0 = Math.max(0, Math.ceil(q.z0 + hd)), k1 = Math.min(D, Math.floor(q.z1 + hd));
       for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) { const c = k * W + i; if (q.y > waterY[c]) waterY[c] = q.y; }
@@ -1303,6 +1312,8 @@ class Baker {
 
   private rgbCached(s: string) { let r = this.soilCache.get(s); if (!r) this.soilCache.set(s, r = rgb(s)); return r; }
   private boxColor(s: string) { let r = this.colCache.get(s); if (!r) this.colCache.set(s, r = groundColour(s, this.w.backdrop.ground)); return r; }
+  /** The bed goes on under the fence (seabed.ts), whatever the country out there says. */
+  private outToSea(y: number) { return this.sea !== undefined && y < this.sea; }
   private beyond(x: number, z: number) { return this.country ? this.country.block(x, z, 1) : 0; }
 
   private cacheSetFast(k: number, val: number) {
@@ -2065,7 +2076,8 @@ class Baker {
       const c = isX ? idx * W + fixedIdx : fixedIdx * W + idx;
       const y = h[c];
       let rawLow: number, wy = -1e9, oBoxMax = -1e9;
-      if (borderO) {
+      if (borderO && this.outToSea(y)) rawLow = y;
+      else if (borderO) {
         rawLow = isX ? this.beyond(bxFixed, idx - hd + 0.5) : this.beyond(idx - hw + 0.5, bzFixed);
         oBoxMax = 1e9;
       } else {
@@ -2104,7 +2116,7 @@ class Baker {
         } else flushTurf();
       } else flushTurf();
       // Band 2: soil
-      const a2 = low > BEDROCK ? low : BEDROCK;
+      const a2 = low > this.floor ? low : this.floor;
       const b2 = low > y - (green ? TURF : CAP) ? low : y - (green ? TURF : CAP);
       if (b2 - a2 > 1e-4) {
         const sk = soil[c], hb2 = oBoxMax > a2;
@@ -2136,6 +2148,7 @@ class Baker {
       const z = k - hd;
       for (const i of [0, W - 1]) {
         const c = k * W + i, y = h[c], x = i - hw;
+        if (this.outToSea(y)) continue;
         let top = 0;
         if (!i && (top = this.beyond(x - 0.5, z + 0.5)) > y) this.face(0, x, y, z, top, z + 1, this.rgbCached(soil[c]), null, -1, false, 1.1);
         if (i === W - 1 && (top = this.beyond(x + 1.5, z + 0.5)) > y) this.face(1, x + 1, y, z, top, z + 1, this.rgbCached(soil[c]), null, -1, false, 1.1);
@@ -2145,6 +2158,7 @@ class Baker {
       const x = i - hw;
       for (const k of [0, D - 1]) {
         const c = k * W + i, y = h[c], z = k - hd;
+        if (this.outToSea(y)) continue;
         let top = 0;
         if (!k && (top = this.beyond(x + 0.5, z - 0.5)) > y) this.face(4, z, x, y, x + 1, top, this.rgbCached(soil[c]), null, -1, false, 1.1);
         if (k === D - 1 && (top = this.beyond(x + 0.5, z + 1.5)) > y) this.face(5, z + 1, x, y, x + 1, top, this.rgbCached(soil[c]), null, -1, false, 1.1);

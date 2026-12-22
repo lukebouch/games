@@ -12,6 +12,7 @@ import { colorOf } from '../paintball/look.ts';
 import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
 import { canJump, heightOver, over } from './drop.ts';
 import { showArms } from './arms/show.ts';
+import { showBalloons } from './balloons/show.ts';
 import { showChests } from './chests/show.ts';
 import { showFleet } from './fleet/show.ts';
 import { showFolk } from './folk/show.ts';
@@ -81,7 +82,7 @@ const does = (kind: Kind): string => isGold(kind) ? `${NAMES[kind]}! It holds tw
 } as Partial<Record<Kind, string>>)[kind] ?? NAMES[kind];
 const RARE: readonly Kind[] = ['rpg', 'smock', 'sentry', 'wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'key', ...ODD_GUNS, 'smoke', 'duck', 'pad', 'tent', 'sprinkler', 'bush'];
 /** In the order each is asked, whenever only one can answer: match.ts has the same parts in the same order. Those only for looks come last. */
-const shows = (air: Air) => [showRadio(air), showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage];
+const shows = (air: Air) => [showRadio(air), showBalloons, showFolk, showSteeds, showFleet, showRides, showChests, showDrops, showSwimmers, showGadgets, showPark, showWildlife, showTwist, showVisitors, showBadges, showLog, showGuide, showTrip, showGulls, showLife, showHorizon, showWardrobe, showToys, showSkies, showSound, showWave, showTwister, showAvalanche, showArms, showForage];
 
 export const ride: Extra['open'] = given => {
   const { field, me, myId, world, left, tell, say } = given;
@@ -250,7 +251,7 @@ export const ride: Extra['open'] = given => {
       if (!v) return '';
       if (v.phase === 'ready') return `${SKIES[v.sky[0]].name} · ${v.day ? `Today: ${DAYS[v.day]?.name}` : 'Pick a place to land'}`;
       const alive = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!, sec = left(), next = aheadOf(ring, sec);
-      const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
+      const m = mine(), w = world(), high = (m?.air || m?.rail?.on === 'balloon' && !m.rail.q.down) && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
       // How far they have to go to be inside the circle it closes to. The last is only a point, which nobody can be inside.
       const go = m && next?.r ? Math.ceil(Math.hypot(m.x - next.x, m.z - next.z) - next.r) : 0;
       return `${high}${alive} left · ${isClosing(ring, sec) || !circleOf(ring, sec).r ? 'The ring is closing' : `The ring closes in ${mmss(next ? next.wait : sec - ring.s)}`}${go > 0 ? ` · Get ${go} m further in` : ''}`;

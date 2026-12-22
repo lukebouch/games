@@ -53,7 +53,8 @@ export function sit(b: Jumper, q: Drive, n: number) {
   b.x = at.x; b.y = at.y; b.z = at.z; b.vx = q.vx; b.vy = q.vy; b.vz = q.vz;
   b.ground = true; b.crouch = b.climb = b.wade = false;
 }
-const PUSH = 0.16;
+/** The most they are pushed out of one in a tick, and how far they slip along its side as they walk into it, so that whoever only means to go on gets round it. */
+const PUSH = 0.16, SLIP = 0.035;
 /** On foot, nobody walks through one: they are pushed out of its side, and knocked aside by one going fast. */
 function clearOf(w: World, b: Jumper, near: Near) {
   const h = P.heightOf(b), n = { x: 0, z: 0 };
@@ -63,8 +64,9 @@ function clearOf(w: World, b: Jumper, near: Near) {
     const deep = meet(b.x, b.z, 0, 0.3, 0.3, x, z, near[i + 4], s.wide, s.long, n);
     if (!deep) continue;
     const hit = (vx - b.vx) * n.x + (vz - b.vz) * n.z, go = Math.min(deep, PUSH + Math.max(0, hit) * TICK);
-    b.x += slide(w, 0, n.x * go, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
-    b.z += slide(w, 2, n.z * go, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
+    const slip = b.vx * n.x + b.vz * n.z < -1 ? (n.x * (b.z - z) - n.z * (b.x - x) < 0 ? -SLIP : SLIP) : 0;
+    b.x += slide(w, 0, n.x * go - n.z * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
+    b.z += slide(w, 2, n.z * go + n.x * slip, b.x - 0.3, b.y + 0.05, b.z - 0.3, b.x + 0.3, b.y + h, b.z + 0.3);
     if (hit > 2.5) {
       b.vx = vx * 0.8 + n.x * 4; b.vz = vz * 0.8 + n.z * 4;
       if (b.ground) { b.vy = Math.min(5, 2.5 + hit * 0.15); b.ground = false; }

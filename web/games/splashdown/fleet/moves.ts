@@ -78,13 +78,15 @@ function jammed(q: Drive, k: K.Control, manned: boolean) {
   q.jam = manned && Math.abs(k.fwd) > 0.3 && Math.hypot(q.vx, q.vz) < 0.7 ? Math.min(130, q.jam + 1) : Math.max(0, q.jam - 2);
   return clamp((q.jam - 50) / 60, 0, 1) * 1.3;
 }
-/** Lets it come to rest at its new height and tilt if it has room there, and otherwise as it was. */
-function settle(w: World, q: Drive, y: number, nose: number, fits: Fits, tilted: (rise: number) => Fits) {
+/** Lets it come to rest at its new height and tilt if it has room there, or else as high as it was, or where it was. `on` is what would hold it up here. */
+function settle(q: Drive, was: Readonly<Drive>, on: number, nose: number, fits: Fits, tilted: (rise: number) => Fits) {
   if (!fits(q.x, q.y, q.z, q.yaw)) {
-    // Something under or over its middle holds it where it was.
+    // Something under or over its middle is in the way.
     const to = q.y;
-    q.y = y; q.up = Math.min(q.up, 0.1);
-    if (!fits(q.x, y, q.z, q.yaw)) { q.y = to; free(q, fits); } else q.vy = 0;
+    q.y = was.y; q.up = Math.min(q.up, 0.1);
+    if (on - q.y < 0.4 && fits(q.x, q.y, q.z, q.yaw)) q.vy = 0;
+    else if (fits(was.x, was.y, was.z, was.yaw)) { q.x = was.x; q.z = was.z; q.yaw = was.yaw; q.vx *= -BOUNCE; q.vz *= -BOUNCE; q.vy = 0; q.turn = 0; }
+    else { q.y = to; free(q, fits); }
   }
   if (tilted(Math.sin(nose))(q.x, q.y, q.z, q.yaw)) q.pitch = nose;
 }
@@ -108,7 +110,7 @@ function ride(q: Drive, on: number, rise: number, stiff: number, damp: number, g
 
 // ---- On wheels
 export function wheel(w: World, q: Drive, k: K.Control, tide: Tide | undefined, near: Near | undefined, manned: boolean) {
-  const s = SPEC[q.kind], [track, front, back] = WHEELS[q.kind]!, buggy = q.kind === 'buggy', t = Math.min(track, s.post - 0.06);
+  const from = { ...q }, s = SPEC[q.kind], [track, front, back] = WHEELS[q.kind]!, buggy = q.kind === 'buggy', t = Math.min(track, s.post - 0.06);
   const sea = waterAt(w, q.x, q.z, tide, true), deep = sea ? sea.y - q.y : 0;
   // Up to its axles it only slows. Then the water has it, and it floats, low, paddling along with its wheels.
   const wet = clamp((deep - 0.35) / 0.4, 0, 1), hold = q.up < 0.14 ? 1 : 1 - clamp((q.up - 0.14) / 0.35, 0, 1);
@@ -147,7 +149,7 @@ export function wheel(w: World, q: Drive, k: K.Control, tide: Tide | undefined, 
   const lean = Math.sin(q.roll), at = (x: number, f: number) => under(w, q.x + fx * f - fz * x, q.z + fz * f + fx * x, q.y + rise * f - lean * x, climb);
   const a = at(-t, front), b = at(t, front), c = at(-t, back), d = at(t, back), was = q.y - q.up;
   let on = (a + b + c + d) / 4;
-  const here = waterAt(w, q.x, q.z, tide, true), floats = !!here && here.y - 0.62 > on, y = q.y;
+  const here = waterAt(w, q.x, q.z, tide, true), floats = !!here && here.y - 0.62 > on;
   if (floats) on = here.y - 0.62;
   // Nor does its belly go through what is between its wheels.
   for (const p of s.posts) on = Math.max(on, under(w, q.x + fx * p, q.z + fz * p, q.y + rise * p, climb) - rise * p - 0.12);
@@ -156,7 +158,7 @@ export function wheel(w: World, q: Drive, k: K.Control, tide: Tide | undefined, 
   const g = clamp(q.up / 0.3, 0, 1), e = g < 1 ? ease(13 - 11 * g) : ease(1.6);
   const nose = g < 1 && !floats ? Math.atan2(a + b - c - d, 2 * (front - back)) : floats ? 0.05 * q.gas : Math.atan2(q.vy, Math.max(6, fast)) * 0.8;
   const over = g < 1 && !floats ? Math.atan2(a + c - b - d, 4 * t) + clamp(q.turn * v * (buggy ? 0.0075 : 0.011), -0.13, 0.13) : 0;
-  settle(w, q, y, q.pitch + (clamp(nose, -0.7, 0.7) - q.pitch) * e, fits, tilted);
+  settle(q, from, on, q.pitch + (clamp(nose, -0.7, 0.7) - q.pitch) * e, fits, tilted);
   q.roll += (clamp(over, -0.5, 0.5) - q.roll) * e;
 }
 
@@ -172,7 +174,7 @@ const chop = (x: number, z: number) => 0.17 * Math.sin(x * 0.42 + z * 0.19) + 0.
 /** How high a step out of the water a hull slides up, of the shore and of anything built: not onto a dock. */
 const SHORE = 0.62, DOCK = 0.44;
 export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined, near: Near | undefined, manned: boolean) {
-  const s = SPEC[q.kind], h = HULL[q.kind as keyof typeof HULL], keel = DRAFT[q.kind]! * 0.8;
+  const from = { ...q }, s = SPEC[q.kind], h = HULL[q.kind as keyof typeof HULL], keel = DRAFT[q.kind]! * 0.8;
   const sea = waterAt(w, q.x, q.z, tide), wet = !!sea && q.up < 0.3, hold = wet ? 1 : q.up < 0.3 ? 0.35 : 0.06, ground = !!(q.on & AGROUND);
   let fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw);
   const boost = boosting(q, k, s.boost > 1 && wet), run = sea ?? { vx: 0, vz: 0 }, wx = q.vx - run.vx, wz = q.vz - run.vz;
@@ -217,7 +219,7 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
     q.on |= AGROUND;
   }
   // Going fast it comes up onto the water and skims.
-  const skim = wet && !ground ? clamp(fast / s.top, 0, 1.2) * (q.kind === 'pedalo' ? 0 : 0.14) : 0, y = q.y;
+  const skim = wet && !ground ? clamp(fast / s.top, 0, 1.2) * (q.kind === 'pedalo' ? 0 : 0.14) : 0;
   let on = (a + b + c + d) / 4 + skim;
   for (const p of s.posts) on = Math.max(on, under(w, q.x + fx * p, q.z + fz * p, q.y + rise * 0.6 * p, shore, dock) - rise * 0.6 * p);
   ride(q, on, clamp((on - was) / TICK, -fast * 0.5 - 1, fast * 0.4 + 1) * (0.55 + 0.45 * wide / 4), dry > 1 ? 10 : h.bob, h.damp, 0.42);
@@ -225,7 +227,7 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   const g = clamp(q.up / 0.4, 0, 1), hump = fast / s.top, plane = hump * Math.exp(1 - hump * 2.4) * 1.6;
   const nose = g < 1 ? Math.atan2(a - b, 2 * long) + (wet && v > 0 ? h.bow * (plane + Math.max(0, q.gas) * 0.25) : 0) : Math.atan2(q.vy, Math.max(8, fast)) * 0.8;
   const over = Math.atan2(c - d, 2 * half) * (1 - g) - clamp(q.turn * v * h.lean, -0.42, 0.42) * (dry ? 0.2 : 1);
-  settle(w, q, y, q.pitch + (clamp(nose, -0.5, 0.55) - q.pitch) * ease(g < 1 ? 7 : 2.5), fits, tilted);
+  settle(q, from, on, q.pitch + (clamp(nose, -0.5, 0.55) - q.pitch) * ease(g < 1 ? 7 : 2.5), fits, tilted);
   q.roll += (clamp(over, -0.5, 0.5) - q.roll) * ease(6);
 }
 
@@ -322,7 +324,7 @@ export function fly(w: World, q: Drive, k: K.Control, tide: Tide | undefined, ne
   const down = dy < 0 && got > dy + 1e-7 || sea && q.y <= floor + 0.02;
   if (Math.abs(got - dy) > 1e-7) q.vy = down && q.vy < -1.4 ? -q.vy * 0.18 : 0;
   q.up = down ? 0 : landed && Math.abs(q.vy) < 0.05 ? q.up : 1;
-  if (!down) q.on |= ALOFT;
+  if (q.up) q.on |= ALOFT;
   // It swings a little under its bag as it picks up speed.
   const fwd = -Math.sin(q.yaw) * (tx - q.vx) - Math.cos(q.yaw) * (tz - q.vz), across = Math.cos(q.yaw) * (tx - q.vx) - Math.sin(q.yaw) * (tz - q.vz);
   q.pitch += ((landed ? 0 : clamp(-fwd * 0.03, -0.12, 0.12)) - q.pitch) * ease(1.5);

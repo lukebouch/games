@@ -87,7 +87,7 @@ export function surprise(s: G.Settings, people: number, rnd: () => number): numb
 }
 
 /** What another game played on this engine brings in place of one of Paintball's maps: the field, how many robots and people it takes, with teams or without, the song, by its place in SONGS, and the game's name. */
-export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; song: number };
+export type Venue = { name: string; map: number; world: World; crowds: G.Crowds; seats: number; song: number; /** Its own way for Elimination's ring to close. */ ring?: (w: World, rnd: () => number) => Ring };
 
 export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   readonly seats: Seats<Player>;
@@ -146,7 +146,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     this.name = venue?.name ?? G.INFO.name;
     this.world = fieldFor(venue?.world ?? world ?? worldOf(this.map), this.settings.mode);
     this.most = venue?.seats ?? G.mostFor(G.SEATS[this.map] ?? G.MOST, this.settings.mode);
-    this.ring = G.isElimination(this.settings.mode) ? ringFor(this.world, this.settings.minutes, rnd) : null;
+    this.ring = G.isElimination(this.settings.mode) ? venue?.ring?.(this.world, rnd) ?? ringFor(this.world, this.settings.minutes, rnd) : null;
     this.exploring = this.settings.mode === G.EXPLORE;
     this.teams = G.isTeams(this.settings.mode);
     if (this.settings.mode === G.ATTACK_DEFEND) {
@@ -713,7 +713,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const view: K.View = { tick: this.ticks, clock: this.ctx.music.now(), phase: this.phase.name, left: K.mm(this.phase.left * TICK), map: this.map, mode: this.settings.mode, players, events: [] };
     if (this.teams) view.teams = this.teamScores;
     if (this.overtime && this.phase.is('play')) view.overtime = 1;
-    if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s) };
+    if (this.ring) view.ring = { x: K.mm(this.ring.x), z: K.mm(this.ring.z), r: K.mm(this.ring.r), s: K.mm(this.ring.s), ...(this.ring.stages ? { stages: this.ring.stages } : {}) };
     if (this.phase.is('over')) view.won = this.won;
     if (this.nades.length) view.nades = this.nades.map(n => ({ id: n.id, by: n.by, p: [K.mm(n.x), K.mm(n.y), K.mm(n.z)] }));
     if (this.sentries.length) view.sentries = this.sentries.map(s => ({ id: s.id, by: s.by, p: [K.mm(s.x), K.mm(s.y), K.mm(s.z)], yaw: K.mm(s.yaw), aim: K.mm(s.aim), pitch: K.mm(s.pitch), ...(s.hp <= G.SENTRY_WORN ? { end: 1 as const } : {}) }));

@@ -62,16 +62,17 @@ try {
   await go.waitFor({ timeout: 40_000 }); say('field ready');
   await go.click();
   await page.waitForTimeout(1200); await shot('2-plane');
-  await look(200, 260); await page.waitForTimeout(3000); await shot('3-over-the-side');
-  await page.waitForFunction(() => /to jump out/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.waitForTimeout(2500);
-  await press('Space', 120); await page.waitForTimeout(400); await shot('4-jump');
-  await look(0, -150); await page.waitForTimeout(1300); await shot('5-falling');
-  await press('Space', 120); await page.waitForTimeout(500); await shot('5-opening'); await page.waitForTimeout(3500); await shot('6-canopy');
+  await page.waitForTimeout(2200); await press('KeyA', 500); await shot('3-walked'); await page.keyboard.press('KeyV'); await page.waitForTimeout(500); await shot('3-third-person'); await page.keyboard.press('KeyV'); await page.keyboard.press('KeyV'); await press('KeyD', 300);
+  await page.waitForFunction(() => /off the ramp/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await shot('3-ramp-down');
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(1100); await shot('4-running');
+  await page.waitForFunction(() => /m up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.keyboard.up('KeyW'); await shot('4-out');
+  await page.waitForTimeout(400); await shot('5-opening'); await look(1430, 0); await shot('5-plane-behind'); await look(-1430, 0); await page.waitForTimeout(2500); await shot('6-canopy');
   await page.keyboard.down('KeyD'); await page.waitForTimeout(1600); await shot('6-bank-right'); await page.keyboard.up('KeyD');
   await page.keyboard.down('KeyA'); await page.waitForTimeout(2200); await shot('6-bank-left'); await page.keyboard.up('KeyA');
   await page.keyboard.press('KeyV'); await page.waitForTimeout(900); await shot('6-own-eyes'); await look(0, -500); await shot('6-look-up'); await look(0, 500); await page.keyboard.press('KeyV');
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-dive'); await page.keyboard.up('KeyW');
-  await page.waitForFunction(() => /to flare/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 90_000 }); await shot('7-low');
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-nose-down'); await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyS'); await page.waitForTimeout(1500); await shot('7-nose-up'); await page.keyboard.up('KeyS');
+  await page.waitForFunction(() => /to nose up/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 90_000 }); await shot('7-low');
   await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
   await page.waitForTimeout(500); await shot('8-landed'); await page.waitForTimeout(700); await shot('8-settling'); await page.waitForTimeout(1500); await shot('8-chute'); await look(700, 200); await shot('8-round'); await look(-700, -200); await page.waitForTimeout(4000);
   if (process.env.TOUR) {

@@ -33,6 +33,22 @@ const feature = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal(['farm', 'windmill', 'cableway', 'lighthouse', 'castle', 'water-tower', 'headframe', 'lodge', 'lookout']), ...at }),
 ]);
 
+// What stands kilometres off across open sea, for looks (far/). Each faces the middle of the map, or is turned from that by `turn` radians, and paints itself. Distances are in metres.
+const off = { x: z.number(), z: z.number(), turn: z.number().optional() };
+const sight = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal(['volcano', 'snow']), ...off, r: size, h: size }),
+  z.strictObject({ kind: z.literal('berg'), ...off, r: size, h: size, arch: z.boolean().optional() }),
+  z.strictObject({ kind: z.literal('jungle'), ...off, l: size, w: size, h: size }),
+  z.strictObject({ kind: z.literal('karst'), ...off, r: size, h: size, n: z.int().positive() }),
+  z.strictObject({ kind: z.literal('floating'), ...off, r: size, y: size }),
+  z.strictObject({ kind: z.literal(['desert', 'giant', 'range', 'viaduct']), ...off, l: size, h: size }),
+  z.strictObject({ kind: z.literal('city'), ...off, l: size, tall: size }),
+  z.strictObject({ kind: z.literal(['statue', 'abbey']), ...off, k: size }),
+  z.strictObject({ kind: z.literal('stack'), ...off, h: size }),
+  z.strictObject({ kind: z.literal('atoll'), ...off, r: size }),
+  z.strictObject({ kind: z.literal('isle'), ...off, r: size, h: size, tree: z.enum(['pine', 'palm', 'leafy']) }),
+  z.strictObject({ kind: z.literal('castaway'), ...off }),
+]);
 export const surroundings = z.strictObject({
   base: z.enum(['valley', 'alpine', 'canyon', 'coast', 'city']),
   island: z.boolean().optional(),
@@ -42,6 +58,8 @@ export const surroundings = z.strictObject({
   fence: z.strictObject({ post: size, thick: size, rails: z.array(z.number()), c: colour, wood: colour }),
   models: z.record(z.string(), model).optional(),
   features: z.array(feature),
+  /** What is out at sea beyond all that, and how far you can see on the day: the sea itself is lost in the haze at `clear`. */
+  far: z.strictObject({ clear: size, seen: z.array(sight) }).optional(),
 }).superRefine(({ features, models }, ctx) => {
   features.forEach((f, i) => {
     if (f.kind === 'landmark' && !Object.hasOwn(models ?? {}, f.model)) {
@@ -51,4 +69,5 @@ export const surroundings = z.strictObject({
 });
 export type Surroundings = z.infer<typeof surroundings>;
 export type Feature = z.infer<typeof feature>;
+export type Sight = z.infer<typeof sight>;
 export type Tree = z.infer<typeof tree>;

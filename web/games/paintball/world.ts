@@ -1,4 +1,5 @@
 // A map as plain data, and fast questions about it for both the server and the browser. x is east, y up, z south.
+import type { Heavens } from './heavens.ts';
 import type { Surroundings } from './surroundings.ts';
 
 /** Pivot and radius of a decorative water wheel. */
@@ -18,6 +19,8 @@ export type Bounds = { x0: number; y0: number; z0: number; x1: number; y1: numbe
 /** An axis-aligned box. Unless flagged it stops players, balls and sight. */
 export type Box = Bounds & {
   c: string;
+  /** What lies on it, such as snow, as the colour of its top. For looks only. */
+  top?: string;
   /** Original surface before cutting openings, shared by the remaining pieces. */
   panel?: Bounds;
   /** Only drawn: nothing touches it. */
@@ -89,6 +92,8 @@ export type WorldData = {
   /** Rooms full of air under deep water. */
   airs?: Bounds[];
   marks?: Mark[];
+  /** A sky, and an hour and a season, other than Paintball's (heavens.ts). For looks only. */
+  heavens?: Heavens;
   /** Where the level says Elimination's ring may finish, besides somewhere random. Left out on most maps. */
   ringEnds?: { x: number; z: number }[];
 };

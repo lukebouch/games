@@ -2,7 +2,7 @@
 // the soft footprint under players and the night's stars. Each follows the GLSL of the WebGL material it stands in for.
 import {
   attribute, cameraPosition, cross, dFdx, dFdy, diffuseColor, Discard, exp, float, Fn, fwidth, If, materialOpacity, mix, modelWorldMatrix,
-  normalGeometry, normalWorld, PI, positionGeometry, positionLocal, positionView, positionWorld, reference, reflect, select, smoothstep, uint,
+  normalGeometry, normalWorld, PI, positionGeometry, positionLocal, positionView, positionWorld, reference, reflect, select, smoothstep, step, uint,
   varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, PointsNodeMaterial, ReferenceAttributeNode, type MeshLambertMaterial, type Node } from 'three/webgpu';
@@ -120,7 +120,7 @@ function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters
   const l = ctx.lights, o = litOptions(m, { kind: 'paint' });
   const t = new MeshBasicNodeMaterial({ fog: false, vertexColors: true });
   if (o.polygonOffset) { t.polygonOffset = true; t.polygonOffsetFactor = o.polygonOffset[0]; t.polygonOffsetUnits = o.polygonOffset[1]; }
-  const elapsed = reference('value', 'float', paint.elapsed);
+  const elapsed = reference('value', 'float', paint.elapsed), wash = reference('value', 'float', paint.wash);
   const local = attribute('local', 'vec3'), shape = attribute('shape', 'vec4');
   const vAt = varying(local.xy);
   // Flat, so the seed comes through exactly.
@@ -165,6 +165,10 @@ function paintMaterial(m: MeshLambertMaterial, paint: Paintwork, ctx: Parameters
     const diff = diffuseColor.rgb.toVar();
     // Flecks are too small for an edge. Ultra always draws the paint wet (`wet` in paintwork.ts), so the shine is left to the reflection.
     If(vFleck.equal(0).and(found.x.greaterThan(-PX * .75)), () => { diff.mulAssign(.64); });
+    If(wash.greaterThan(0), () => {
+      const streak = select(n0.y.abs().greaterThan(.5), float(.7), step(.55, vAt.x.div(PX).floor().mul(12.9898).add(vShape.x.mod(97)).sin().mul(43758.5453).fract()).mul(.75).add(.25));
+      diff.assign(mix(diff, vec3(.8, .86, .9), wash.mul(.55).mul(streak).mul(smoothstep(.3, .7, light.a)).mul(smoothstep(1.5, 30, age))));
+    });
     const s = shadeLit(l, diff, n, light, null);
     const day = u.day.greaterThan(.5);
     const lambert = diff.mul(s.indirect.add(s.direct));

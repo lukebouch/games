@@ -17,6 +17,8 @@ export type Air = {
   head: number; nose: number; bank: number; nosing: number; rolling: number;
   /** How far down each brake is pulled, 0 to 1, and how far they tip it: from -1, nose down, to 1, nose up. */
   left: number; right: number; tilt: number;
+  /** The wind they came down in, along the field's axes in metres a second, on a day that has any. */
+  wind?: readonly [x: number, z: number];
 };
 /** What they ask for: to the right, and forward, which is nose down. */
 export type Pull = { side: number; fwd: number };
@@ -38,15 +40,16 @@ const UP = 0.14, DOWN = 0.15;
 const SHORE = 40, GALE = 20;
 
 /** Just out of the plane, looking along `yaw`, with their canopy starting to open. */
-export const opening = (yaw: number): Air => ({ open: 1e-3, head: yaw, nose: -0.25, bank: 0, nosing: 0, rolling: 0, left: 0, right: 0, tilt: 0 });
+export const opening = (yaw: number, wind?: Air['wind']): Air => ({ open: 1e-3, head: yaw, nose: -0.25, bank: 0, nosing: 0, rolling: 0, left: 0, right: 0, tilt: 0, ...(wind ? { wind } : {}) });
 
+const STILL = [0, 0] as const;
 const toward = (at: number, to: number, by: number) => at + clamp(to - at, -by, by);
 /** The wind at a place, along one side of a map that reaches `half` either way. */
 export const windAt = (at: number, half: number) => { const in_ = Math.max(0, 1 - (half - Math.abs(at)) / SHORE); return in_ && -Math.sign(at) * GALE * in_ * in_; };
 
 /** One tick in a field that reaches `hw` and `hd` from its middle. Changes how fast `b` goes, but does not move it. */
 export function fly(b: P.Body, a: Air, pull: Pull, hw: number, hd: number): Air {
-  const wx = windAt(b.x, hw), wz = windAt(b.z, hd);
+  const [x, z] = a.wind ?? STILL, wx = windAt(b.x, hw) + x, wz = windAt(b.z, hd) + z;
   b.vx -= wx; b.vz -= wz;
   const next = glide(b, a, pull);
   b.vx += wx; b.vz += wz;
@@ -98,6 +101,6 @@ function glide(b: P.Body, a: Air, { side, fwd }: Pull): Air {
   // It heads round as its lift carries it round, and noses into any slip.
   const round = (lx * ch - lz * sh) / Math.max(5, v) + (1.3 * Math.min(1, flies) * slip / v + 0.25 * steer * area) * TICK;
   return {
-    open: Math.min(1, a.open + TICK / FILL), head: turn(a.head - round), nose: clamp(a.nose + nosing * TICK, -1.3, 0.9), bank: a.bank + rolling * TICK, nosing, rolling, left, right, tilt,
+    open: Math.min(1, a.open + TICK / FILL), head: turn(a.head - round), nose: clamp(a.nose + nosing * TICK, -1.3, 0.9), bank: a.bank + rolling * TICK, nosing, rolling, left, right, tilt, ...(a.wind ? { wind: a.wind } : {}),
   };
 }

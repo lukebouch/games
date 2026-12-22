@@ -3,6 +3,7 @@
 import { cast, wadeDepth, type Post, type World } from '../../paintball/world.ts';
 import { fits } from '../../paintball/physics.ts';
 import type { Spot } from '../parts.ts';
+import { inTheWay } from '../railway/line.ts';
 import { clear, strewn } from '../toys/toy.ts';
 
 /** How high a step they take, up or down, in metres. */
@@ -19,11 +20,11 @@ export function footing(w: World, x: number, z: number, y: number): number {
   const h = cast(w, x, y + 0.8, z, 0, -1, 0, 1.7);
   return h && h.dist > 1e-6 ? h.y : y;
 }
-/** The floor to stand on there, a step or less from `y`, or null where there is none, no room over it, or water. */
+/** The floor to stand on there, a step or less from `y`, or null where there is none, no room over it, water, or a train to come. */
 export function stand(w: World, x: number, z: number, y: number): number | null {
   if (Math.abs(x) > w.w / 2 - 2 || Math.abs(z) > w.d / 2 - 2) return null;
   const h = cast(w, x, y + STEP + 0.02, z, 0, -1, 0, STEP * 2 + 0.04);
-  if (!h || h.dist < 1e-6 || !fits(w, x, h.y + LITTLE, z, ROOM) || wadeDepth(w, x, h.y + 0.01, z) > WET) return null;
+  if (!h || h.dist < 1e-6 || !fits(w, x, h.y + LITTLE, z, ROOM) || wadeDepth(w, x, h.y + 0.01, z) > WET || inTheWay(x, h.y, z, -0.2)) return null;
   return h.y;
 }
 /** Nothing at all over a spot for that far up, for a metre and a half round it. */

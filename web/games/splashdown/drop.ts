@@ -7,13 +7,14 @@ import { clamp } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { opening } from './canopy.ts';
 import { BEYOND, LIP, PACE, STANDS, fromHold, headingOf, rampAt, secondsOf, type Flight } from './flight.ts';
-import { WORN, kindOf, weightOf } from './gear.ts';
+import { SPRING, WORN, kindOf, weightOf } from './gear.ts';
 import { sprung } from './arms/rules.ts';
 import { perched } from './band/perch.ts';
 import { grip } from './dress/step.ts';
 import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
+import { laidOff, onTime, touchdown, trained } from './railway/step.ts';
 import { swim } from './sea/swim.ts';
 import { mounted } from './steeds/step.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
@@ -30,8 +31,6 @@ import type { Jumper, Way } from './jumper.ts';
 export type Aboard = { f: Flight; /** Ticks since it set off. */ t: number; at: P.Body };
 export type { Jumper };
 
-/** What spring boots add to a jump, in metres a second: up onto what takes others a climb. */
-const SPRING = 3.6;
 /** How far off the ground wings open, in metres, so that a hop doesn't waste them. */
 const HIGH = 3;
 /** How fast they run with nothing on them, as a share of Paintball's own. */
@@ -41,7 +40,7 @@ const LADEN = 0.2;
 /** Which gun is in hand makes no difference: only how much they carry. */
 const paceOf = (b: Jumper, m: P.Weapon) => BARE * (1 - Math.min(LADEN, (b.pack ?? 0) + weightOf(...P.bagOf(m).map(kindOf), ...WORN.filter(k => b[k]))));
 /** Every way to get about once they are down, each asked in turn whether it is how they do now. Whatever none of them takes is done on foot. */
-const WAYS: readonly Way[] = [whirled, snowed, ballooned, mounted, swept, perched, drive, ridden, swim, gadgets];
+const WAYS: readonly Way[] = [whirled, snowed, ballooned, mounted, swept, perched, drive, ridden, trained, swim, gadgets];
 
 /** Whoever is still in goes out this far before the far shore, in metres, as they need a moment to get to the back. */
 const LAST = 150;
@@ -78,7 +77,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m); if (w.floors) grip(w, b);
-  onward(b); blowsOn(b); slidesOn(b); digest(w, b, k);
+  onward(b); blowsOn(b); slidesOn(b); digest(w, b, k); onTime(w, b, tick);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
     // With a tide, the sea isn't where it was.
@@ -98,9 +97,10 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   }
   b.air = sailed(w, b, k);
   P.carried(w, b);
+  touchdown(w, b);
   // Nobody fires on the way down, with both hands on the brakes.
   P.trigger(m, { ...k, b: k.b & ~(K.FIRE | K.USE | K.ZOOM) }, b);
-  if (!b.air) delete b.air; else if (b.ground || b.wade) { b.laid = [b.x, b.y, b.z, b.air.head]; delete b.air; }
+  if (!b.air) delete b.air; else if (b.ground || b.wade) { b.laid = laidOff(w, b.x, b.y, b.z, b.air.head); delete b.air; }
   return false;
 };
 /** With their feet on the ground, or flying on wings they found, which are gone once they land. */

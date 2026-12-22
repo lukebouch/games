@@ -38,7 +38,8 @@ class Watched extends Splashdown {
   checked = 0;
   protected override move(p: Player, k: K.Control) {
     const b = p.alive && (p.body as Jumper).rail?.on === 'balloon' ? JSON.parse(JSON.stringify(p.body)) as Jumper : null, m = structuredClone(p.weapon), ball = super.move(p, k), now = p.body as Jumper;
-    if (b && now.rail?.on === 'balloon') { step(this.world, b, m, k, false); assert.deepEqual({ ...JSON.parse(JSON.stringify(b)), pack: 0 }, { ...JSON.parse(JSON.stringify(now)), pack: 0 }); this.checked++; }
+    // How near the train is only the server says.
+    if (b && now.rail?.on === 'balloon') { step(this.world, b, m, k, false); assert.deepEqual({ ...JSON.parse(JSON.stringify(b)), pack: 0, train: 0 }, { ...JSON.parse(JSON.stringify(now)), pack: 0, train: 0 }); this.checked++; }
     return ball;
   }
 }

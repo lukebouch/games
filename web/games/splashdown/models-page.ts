@@ -24,6 +24,7 @@ import * as Park from './parklife/models.ts';
 import { CATCHES } from './parklife/fish.ts';
 import { catching } from './parklife/fishes.ts';
 import { FLEET, fleetCounts } from './fleet/shots.ts';
+import { RAILWAY, railwayCounts } from './railway/shots.ts';
 import { defaults } from './rules.ts';
 import { tutorial } from './tutorial.ts';
 import { KINDS } from './gear.ts';
@@ -64,6 +65,7 @@ const wearing = (b: Boxes, yaw: number) => [0, 1, 2, 3, 4].forEach(i => {
 /** Everything there is a picture of. */
 const SHOTS: Record<string, Shot> = {
   ...FLEET,
+  ...RAILWAY,
   plane: { eye: [27, 9, -31], to: [0, 2, 3], fov: 52, size: 40, ground: -60, draw: ride(0) },
   behind: { eye: [16, 6, 42], to: [0, 2, 6], fov: 48, size: 40, ground: -60, draw: ride(1) },
   below: { eye: [30, -44, -34], to: [0, 0, 3], fov: 42, size: 40, ground: -60, draw: ride(1) },
@@ -134,7 +136,7 @@ function show(name: string) {
 /** How many boxes each model takes. */
 function counts() {
   const of = (draw: () => void) => { boxes.begin(); boxes.rig.reset(); draw(); return boxes.count; };
-  return { ...fleetCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])), out: { tent: of(() => tent(boxes.rig, COLORS[0], 1, 0, 10)), duck: of(() => duck(boxes.rig, COLORS[0])), pad: of(() => pad(boxes.rig, COLORS[0])), sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])), bush: of(() => bush(boxes.rig, 1, 0)), fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0, 0, 0, 1.2, 0.75)), 'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0, 0, 0, 1.2, 0.75)), bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)), hands: ODD.map(item => of(() => held([{ item }])(boxes))), 'hands on things': THINGS.map(k => of(() => held([{ item: itemOf(k), thing: (r, c) => inHand(r, k, c) }])(boxes))) } };
+  return { ...fleetCounts(boxes), ...railwayCounts(boxes), plane: of(() => plane(boxes.rig, 1, 1)), canopy: of(() => canopy(boxes.rig, { open: 1, head: 0, nose: 0, bank: 0, left: 0, right: 0 }, COLORS[0], 1)), worn: of(() => smock(boxes.rig)), ...Object.fromEntries(KINDS.map(k => [k, of(() => find(boxes.rig, k, 1))])), out: { tent: of(() => tent(boxes.rig, COLORS[0], 1, 0, 10)), duck: of(() => duck(boxes.rig, COLORS[0])), pad: of(() => pad(boxes.rig, COLORS[0])), sprinkler: of(() => sprinkler(boxes.rig, COLORS[0])), bush: of(() => bush(boxes.rig, 1, 0)), fog: of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 0, 0, 0, 0, 0, 1.2, 0.75)), 'fog far': of(() => fog(boxes.rig, boxes.rig, COLORS[0], 1, 0, 30, 0, 0, 0, 0, 1.2, 0.75)), bubble: of(() => FLYING[BUBBLES](boxes.rig, COLORS[0], 1, 1, boxes.rig)), hands: ODD.map(item => of(() => held([{ item }])(boxes))), 'hands on things': THINGS.map(k => of(() => held([{ item: itemOf(k), thing: (r, c) => inHand(r, k, c) }])(boxes))) } };
 }
 /** One of how to play's pictures, by itself over everything, at a moment or at its still one. */
 function card(n: number, at?: number, party = 0) {

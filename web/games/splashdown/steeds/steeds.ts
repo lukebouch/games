@@ -14,6 +14,8 @@ import { dreadOf } from '../tempest/great.ts';
 import { onto } from '../tempest/slide.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks, type Land, type Needs } from '../wildlife/land.ts';
+import { inTheWay } from '../railway/line.ts';
+import { struck } from '../railway/shunt.ts';
 import { spouting } from '../rides/lines.ts';
 import { against, listed, met as into } from './ground.ts';
 import { KINDS, LIVES, RAIL, SPEC, type Home, type Name } from './kinds.ts';
@@ -46,6 +48,8 @@ const NEEDS: Record<Name, Needs> = {
   horse: { wide: 1, tall: 24, step: 0.56, wade: 0.7 }, bison: { wide: 1, tall: 24, step: 0.56, wade: 0.6 }, ostrich: { wide: 1, tall: 27, step: 0.56, wade: 0.4 },
   tortoise: { wide: 1, tall: 20, step: 0.56, wade: 0.4 }, moose: { wide: 1, tall: 28, step: 0.56, wade: 9 }, dolphin: { wide: 1, tall: 12, step: 9, wade: 99, float: 0.1, least: 1.6 },
 };
+/** The same with somebody on its back, or when it only wants to be off the railway: over the line it goes. */
+const OVER = Object.fromEntries(KINDS.map(k => [k, { ...NEEDS[k], rails: true }])) as Record<Name, Needs>;
 const LIKES: Record<Name, readonly number[]> = { horse: [GRASS, DESERT, SAND], bison: [GRASS], ostrich: [DESERT, SAND, GRASS], tortoise: [SAND, GRASS], moose: [GRASS, WOODS, SAND], dolphin: [] };
 /** How fast each goes about by itself, in metres a second. */
 const STROLL: Record<Name, number> = { horse: 1.5, bison: 1.1, ostrich: 1.7, tortoise: 0.55, moose: 1.2, dolphin: 4.5 };
@@ -90,7 +94,7 @@ export const steeds = (host: Host): Steeds => {
     const fx = -Math.sin(RAIL.yaw), fz = -Math.cos(RAIL.yaw), back = SPEC.horse.long + 0.55, stalls = [-0.95, 0.95].map(a => ({ x: RAIL.x - fx * back + fz * a, z: RAIL.z - fz * back - fx * a }));
     if (stalls.every(s => likes('horse', s.x, s.z))) {
       hitch = standing(0, 'horse', RAIL.x, floorAt(land(), RAIL.x, RAIL.z), RAIL.z, RAIL.yaw);
-      for (const s of rnd() < 0.6 ? stalls : [stalls[rnd() < 0.5 ? 0 : 1]]) add('horse', s.x, s.z, RAIL.yaw, [s.x, s.z + 6, STRAYS], true);
+      for (const s of rnd() < 0.6 ? stalls : [stalls[rnd() < 0.5 ? 0 : 1]]) add('horse', s.x, s.z, RAIL.yaw, [s.x - fx * 6, s.z - fz * 6, STRAYS], true);
     }
     for (const kind of KINDS) {
       const { n: [least, most], often, homes } = LIVES[kind], left = [...homes];
@@ -119,8 +123,10 @@ export const steeds = (host: Host): Steeds => {
   /** Lets go of one that somebody was on. It looks about for somewhere near by to graze. */
   function loose(s: One) {
     s.rider = 0; s.way = []; s.until = host.ticks + seconds(span(3, 6)); wake(s);
-    const { x, z, kind } = s.at, near = spot(kind, [x, z, LOOKS], 40), way = near && (kind === 'dolphin' || !!route(land(), NEEDS[kind], x, z, near.x, near.z));
-    s.home = way ? [near.x, near.z, STRAYS] : [x, z, 6];
+    const { x, y, z, kind } = s.at, near = spot(kind, [x, z, LOOKS], 40), way = near && (kind === 'dolphin' ? [] : route(land(), OVER[kind], x, z, near.x, near.z));
+    s.home = near && way ? [near.x, near.z, STRAYS] : [x, z, 6];
+    // Left on the railway, it doesn't stay to graze.
+    if (way && inTheWay(x, y, z, 1)) { s.way = way; s.till = host.ticks + seconds(12); }
   }
   /** Somewhere to stand beside one, or to swim: in sight of it, with room, and not in another. `dry` is only on their feet, and about level with it. */
   function besides(q: Steed, dry: boolean, look: number): { x: number; y: number; z: number } | null {
@@ -219,8 +225,8 @@ export const steeds = (host: Host): Steeds => {
       else return { ...K.IDLE, yaw: Math.atan2(q.x - x, q.z - z), fwd: Math.min(1, STROLL[kind] * (now < s.balks + 60 ? 2 : 1) / SPEC[kind].top) };
     } else if (now > s.until && !s.hitched) {
       s.until = now + seconds(span(6, 14));
-      const [x, z, r] = s.home, far = Math.hypot(x - q.x, z - q.z), to = far > r + 6 ? { x, z } : beside(land(), NEEDS[kind], q, 9, rnd, 3);
-      if (to && (far > r + 6 || Math.hypot(to.x - x, to.z - z) < r + 2)) { const way = route(land(), NEEDS[kind], q.x, q.z, to.x, to.z, 10); if (way) { s.way = way; s.till = now + seconds(10 + far / STROLL[kind] * 1.6); } else if (far > r + 6) s.home = [q.x, q.z, 6]; }
+      const [x, z, r] = s.home, needs = (inTheWay(q.x, q.y, q.z, 1) ? OVER : NEEDS)[kind], far = Math.hypot(x - q.x, z - q.z), to = far > r + 6 ? { x, z } : beside(land(), needs, q, 9, rnd, 3);
+      if (to && (far > r + 6 || Math.hypot(to.x - x, to.z - z) < r + 2)) { const way = route(land(), needs, q.x, q.z, to.x, to.z, 10); if (way) { s.way = way; s.till = now + seconds(10 + far / STROLL[kind] * 1.6); } else if (far > r + 6) s.home = [q.x, q.z, 6]; }
       else s.at = { ...q, on: q.on & ~GRAZES | (rnd() < 0.75 ? GRAZES : 0) };
     }
     return { ...K.IDLE, yaw: q.yaw };
@@ -283,7 +289,7 @@ export const steeds = (host: Host): Steeds => {
     const { x, y, z } = hitch, r = RAIL.long + 0.4;
     block(host.guide, x - r, z - r, x + r, z + r, (px, py, pz) => py < y + 1 && py + 1.8 > y && meet(px, pz, 0, 0.36, 0.36, x, z, RAIL.yaw, RAIL.long, 0.12) > 0);
   }
-  const saddled = riders(host, land, kind => NEEDS[kind], () => all.map(s => s.at), id => { const s = all[id]; return !!s && !s.rider && s.at.wild <= 0 && host.ticks > s.sulks && Math.hypot(s.at.vx, s.at.vz) < 4; }, off);
+  const saddled = riders(host, land, kind => OVER[kind], () => all.map(s => s.at), id => { const s = all[id]; return !!s && !s.rider && s.at.wild <= 0 && host.ticks > s.sulks && Math.hypot(s.at.vx, s.at.vz) < 4; }, off);
 
   // ---- Paint
   let hitOne: One | null = null;
@@ -359,6 +365,8 @@ export const steeds = (host: Host): Steeds => {
         if (s.rider) { s.at = jumper(p!).mount!; wake(s); }
         else {
           minds(s);
+          // The train puts one that is in its way out of it, and it goes on by itself from there.
+          const hit = struck(w, s.at, host.ticks, 0); if (hit) { put(s, hit); scare(s, hit.x - hit.vx, hit.z - hit.vz, 0.6); }
           const was = s.at, k = mind(s), moves = !!k.fwd || !!k.b || was.wild > 0;
           if (moves || wave || was !== s.at) wake(s);
           if (s.awake) {

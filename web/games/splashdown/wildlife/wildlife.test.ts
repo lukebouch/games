@@ -100,7 +100,7 @@ test('no way there is has a higher step in it than whoever is to walk it can tak
 });
 test('a way that ends on the very line where a bank begins doesn\'t get there', () => {
   // Flat, with a bank a metre high along the south of it.
-  const N = 24, all = N * N, l = { w: N, d: N, y: Float32Array.from({ length: all }, (_, c) => (c >= 18 * N ? 1 : 0)), head: new Uint8Array(all).fill(255), wide: new Uint8Array(all).fill(6), water: new Float32Array(all).fill(-1000), of: new Uint8Array(all), thick: new Uint8Array(all) };
+  const N = 24, all = N * N, l = { w: N, d: N, y: Float32Array.from({ length: all }, (_, c) => (c >= 18 * N ? 1 : 0)), head: new Uint8Array(all).fill(255), wide: new Uint8Array(all).fill(6), open: new Uint8Array(all).fill(6), water: new Float32Array(all).fill(-1000), of: new Uint8Array(all), thick: new Uint8Array(all) };
   const n = { wide: 0, tall: 8, step: 0.56, wade: 0.5 };
   for (let x = 0; x < 40; x++) for (let z = 0; z < 40; z++) assert.ok(walks(l, n, x / 10 - 4, z / 10 - 4, 3.2, 6) < 1, `from ${x / 10 - 4}, ${z / 10 - 4}`);
 });

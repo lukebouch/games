@@ -31,6 +31,7 @@ import './outposts.ts';
 import './roadside.ts';
 import './finds.ts';
 import './caves.ts';
+import './railway.ts';
 import './marks.ts';
 import './sunken.ts';
 import './wrecks.ts';

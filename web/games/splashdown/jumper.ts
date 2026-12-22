@@ -10,6 +10,7 @@ import type { Near } from './fleet/solid.ts';
 import type { Line } from './gadgets/step.ts';
 import type { By, Rail } from './rides/step.ts';
 import type { Perch } from './band/perch.ts';
+import type { Riding } from './railway/step.ts';
 import type { Swim } from './sea/swim.ts';
 import type { Herd } from './steeds/ground.ts';
 import type { Steed } from './steeds/move.ts';
@@ -43,7 +44,7 @@ export type Jumper = P.Body & { [K in Worn]?: true } & {
   /** What they have to throw or set down, besides grenades and sentries. */ things?: Things;
   /** What is in each slot of theirs. */ slots?: Row;
   /** Where the bounce pads about them are, x, y and z of each. */ pads?: readonly number[];
-  /** What carries them along: a zip line, a cable car, a cannon's shot, a balloon. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By;
+  /** What carries them along: a zip line, a cable car, a cannon's shot, a balloon. */ rail?: Rail; /** While they are near a ride that keeps time. */ by?: By; /** While they are near the train, or on it. */ train?: Riding;
   /** What they have eaten that is still doing something to them. */ ate?: Ate;
 };
 /**

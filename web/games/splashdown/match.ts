@@ -45,6 +45,7 @@ import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 import { forage } from './forage/server.ts';
+import { hunt, scoutHunt } from './hunt/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
 import { gulls } from './gull/server.ts';
@@ -125,8 +126,8 @@ export class Splashdown extends PaintballMatch {
     // The craft are out before the animals to ride, which keep clear of them, but are asked after them.
     const craft = fleet(host);
     const about = play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }));
-    let wild: ReturnType<typeof wildlife>;
-    this.parts = [locals, steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about)];
+    let wild: ReturnType<typeof wildlife>, grows: ReturnType<typeof forage>;
+    this.parts = [locals, steeds(host), craft, rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, about), wild = wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host), grows = forage(host, SKIES[sky.view().sky![0]].season, wild.herds, about), hunt(host, isIsland(field) ? field : null, [...about, ...grows.plants.map(({ x, z }) => ({ x, z, room: 1 })), ...wild.herds.herds.flatMap(({ den: d }) => (d ? [{ x: d.x, z: d.z, room: 3 }] : []))], locals)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -387,6 +388,6 @@ export class Splashdown extends PaintballMatch {
 
 export const splashdown = R.GAME.server({
   input: read, start: ctx => new Splashdown(ctx), wire: K.wire as never,
-  prepare: s => { scoutToys(island(), 1.5); if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
+  prepare: s => { scoutToys(island(), 1.5); scoutHunt(island(), 1.5); if (s.fill) guideOf(fieldFor(island(), G.ELIMINATION), 2); },
 });
 export type { Input };

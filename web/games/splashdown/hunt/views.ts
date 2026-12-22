@@ -24,7 +24,7 @@ const WALKER: Needs = { wide: 1, tall: 22, step: 0.6, wade: 0.5 };
 /** How big the picture is that a view is judged by, in dots, and how far off anything in it matters. */
 const W = 96, H = 70, FAR = 170;
 /** Views to find of each thing, how many are tried for each, how many of those are drawn, and how far apart two crosses are, in metres. */
-const EACH = 4, TRIES = 400, DRAWN = 9, APART = 11;
+const EACH = 3, TRIES = 400, DRAWN = 9, APART = 11;
 /** How far beyond the edge of a thing its cross may be, in metres, how much of the picture the thing fills at the least, and a view good enough to look no further. */
 const BY = 30, SMALL = 0.035, FINE = 0.85;
 /** Metres kept from whatever has a use of its own, and from anything to pick up. */

@@ -41,6 +41,8 @@ body.touch:not(.pad) .pb-meters i{width:5em}
     & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:86px}
     & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:108px}
   }
+  /* The badges reach as far as the radio does, so that they are done above the buttons on the left. */
+  @container(min-width:541px){& .pb-card{max-width:min(13.5rem,25.5cqw)}}
   /* There is nothing to fire while their hands are full. */
   &:has(.pb-hud.idle) :is(.fire,.shoot,.zoom,.reload){display:none}
   /* The menu's name is where the scores are. */

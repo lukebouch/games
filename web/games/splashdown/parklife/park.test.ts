@@ -8,6 +8,9 @@ import * as P from '../../paintball/physics.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
+import type { Player } from '../../paintball/match.ts';
+import type { Host } from '../parts.ts';
+import { parklife } from './server.ts';
 import { CATCHES, bite, name } from './fish.ts';
 import type { Water } from './ground.ts';
 import * as S from './stand.ts';
@@ -111,13 +114,34 @@ test('a kite shows whoever is about out in the open near by', () => {
   const it = setup(2), { s } = it.at('kite'); it.put(2, s.x + 3, s.y, s.z + 3); it.press(); assert.equal(it.doing()?.what, S.FLY);
   it.go(S.KITE.rise + 1); assert.deepEqual(it.m.viewFor(1).spied, [2]);
 });
-test('robots stop to do these things now and then, and fight when there is someone to fight', { timeout: 120_000 }, () => {
-  const it = setup(1, { fill: 3, party: R.SOLO, minutes: 8 }, 11), seen = new Set<string>();
-  it.me.body.x = 0; let longest = 0; const from = new Map<number, number>();
-  for (let t = 0; t < 200 && it.m.phase.is('play'); t += 0.1) {
-    it.go(0.1); const { using } = it.m.view(), on = new Set<number>();
-    for (let i = 0; i < using.length; i += S.USE) { const id = using[i]; on.add(id); seen.add(`${it.stands[using[i + 1]]!.kind}`); if (!from.has(id)) from.set(id, t); longest = Math.max(longest, t - from.get(id)!); }
-    for (const id of from.keys()) if (!on.has(id)) from.delete(id);
+/** The part by itself with one robot and one of the other side, as robots in a whole match go by how fast the machine finds them a way. */
+function alone(seed: number) {
+  const w = island(), rnd = seeded(seed), body = (x: number, y: number, z: number) => ({ ...P.newBody(x, y, z), ground: true });
+  const made = (id: number, x: number, z: number) => ({ id, team: -1, alive: true, yaw: 0, pitch: 0, near: new Map<number, number>(), weapon: P.newWeapon(G.PISTOL), body: body(x, 100, z) }) as unknown as Player;
+  const bot = made(-1, 0, 0), foe = made(1, 300, 260), players = [bot, foe], host = { world: w, players, teams: false, ticks: 1000, played: 0, left: 400, rnd, lying: [], find: (id: number) => players.find(p => p.id === id), inside: () => true, lay: () => 1, wants: () => true, disarm: () => null, drown() {} };
+  return { host, bot, foe, part: parklife(host as unknown as Host), stands: S.standsOf(w) };
+}
+test('a robot with time on its hands goes to something near, does it for a while and moves on', () => {
+  for (const kind of ['rod', 'viewer', 'fire', 'spring', 'stall', 'kite'] as const) {
+    const it = alone(4), n = it.part.view().park!.find(n => it.stands[n]!.kind === kind)!, s = it.stands[n]!, using = () => it.part.view().using!;
+    Object.assign(it.bot.body, { x: s.x + 1, y: s.y, z: s.z });
+    let to: { x: number; z: number } | null = null, began = 0, ended = 0;
+    for (let t = 0; t < 200 / TICK && !ended; t++) {
+      it.host.ticks++; to ??= it.part.quest!(it.bot);
+      it.part.steps!(it.bot); it.part.tick!();
+      if (using().length && !began) began = it.host.ticks;
+      if (began && !using().length) ended = it.host.ticks;
+    }
+    assert.ok(to && Math.hypot(to.x - s.x, to.z - s.z) < 65, kind); assert.ok(began, `${kind} was begun`); assert.ok(ended, `${kind} was left again`);
   }
-  assert.ok(seen.size >= 3, [...seen].join()); assert.ok(longest < 70, `${longest}`);
+});
+test('a robot leaves off as soon as someone comes near enough to see, or paint goes by it', () => {
+  for (const scare of [(it: ReturnType<typeof alone>) => { Object.assign(it.foe.body, { ...it.bot.body, x: it.bot.body.x + 1.5 }); }, (it: ReturnType<typeof alone>) => { it.bot.near.set(1, it.host.ticks); }]) {
+    const it = alone(4), s = it.stands[it.part.view().park!.find(n => it.stands[n]!.kind === 'rod')!]!;
+    Object.assign(it.bot.body, { x: s.x + 0.5, y: s.y, z: s.z });
+    for (let t = 0; t < 150 / TICK && !it.part.view().using!.length; t++) { it.host.ticks++; it.part.quest!(it.bot); it.part.steps!(it.bot); it.part.tick!(); }
+    assert.ok(it.part.view().using!.length); scare(it);
+    for (let t = 0; t < 14; t++) { it.host.ticks++; it.part.steps!(it.bot); it.part.tick!(); }
+    assert.deepEqual(it.part.view().using, []);
+  }
 });

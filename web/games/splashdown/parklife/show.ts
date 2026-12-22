@@ -42,7 +42,7 @@ const toward = (s: Stand, p: Spot) => Math.atan2(p.x - s.x, p.z - s.z);
 export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splash, now }) => {
   let v: View | null = null, own: Own = { ack: 0 }, clock = 0, crackled = 0, bubbled = 0, ticked = 0, near = 0;
   const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 };
-  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number }[] = [], charted = 0;
+  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0;
   const stands = () => { const w = world(); return w ? S.standsOf(w) : []; }, mine = () => using.get(myId), since = (u: Use) => (clock - u.at) * TICK;
   // What is seen through a viewfinder, over the field and under everything that is said.
   const mask = document.createElement('div');
@@ -263,7 +263,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
       if (own.zip) out.push({ label: 'Quick feet', n: own.zip / S.ZIP, c: '#ffe14a' });
       return out;
     },
-    pins: () => charts.map(({ x, z }): Pin => ({ x, z, c: '#ffc21a', kind: 'spot', name: 'Rare find' })),
+    pins: () => charts.filter(c => v?.loot[c.i]).map(({ x, z }): Pin => ({ x, z, c: '#ffc21a', kind: 'spot', name: 'Rare find' })),
     ask() {
       const m = me(), u = mine();
       if (!v || !m) return null;

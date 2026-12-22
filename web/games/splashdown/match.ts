@@ -258,7 +258,7 @@ export class Splashdown extends PaintballMatch {
     return this.roams.next(p, this.players, this.ring!, this.phase.left * TICK, this.ticks, this.rnd, i => !!this.loot[i]);
   }
   protected override spared(p: Player) {
-    if (!this.smocks.delete(p.id) && !this.parts.some(q => q.spared?.(p))) return false;
+    if (!this.parts.some(q => q.spared?.(p)) && !this.smocks.delete(p.id)) return false;
     p.shield = R.SAVED;
     return true;
   }

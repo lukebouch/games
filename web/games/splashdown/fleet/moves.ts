@@ -267,11 +267,11 @@ export function dive(w: World, q: Drive, k: K.Control, tide: Tide | undefined, n
   if (wet) {
     // No further up than it floats, however long that is held.
     const up = manned && k.b & K.JUMP ? clamp((top - q.y) * 3, 0, 3.4) : manned && k.b & K.CROUCH ? -3.4 : 0;
-    // It keeps off the bottom, and climbs what comes up ahead of it before it gets there.
+    // It keeps off the bottom, and climbs what comes up ahead of it before it gets there, but not out of the water: it would lie there on a dock for good.
     let bed = -Infinity;
     const ahead = v >= 0 ? 1 : -1;
     for (const f of [0, 1.6, 3.2]) bed = Math.max(bed, under(w, q.x + fx * f * ahead, q.z + fz * f * ahead, q.y + s.low, 1.2));
-    const low = bed - s.low + 0.25, want = q.y < low ? Math.min(4.5, (low - q.y) * 5) : low + 0.5 > q.y ? Math.max(up, (low - q.y) * 4) : up;
+    const low = Math.min(top, bed - s.low + 0.25), want = q.y < low ? Math.min(4.5, (low - q.y) * 5) : low + 0.5 > q.y ? Math.max(up, (low - q.y) * 4) : up;
     q.vy += (want - q.vy) * ease(3.4);
     // Nobody at the wheel, it comes back up.
     if (!manned) q.vy += (0.8 - q.vy) * ease(1.5);

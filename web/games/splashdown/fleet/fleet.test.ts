@@ -235,3 +235,15 @@ test('a jet ski leaps off the ramp out at sea and comes down on the water', () =
   for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1 }); high = Math.max(high, q.y); if (q.y > 1 && q.x > ramp[0] + 4) air++; }
   assert.ok(high > 2.5 && air > 20, `up to ${high}, for ${air} ticks`); assert.ok(q.x > ramp[0] + 20 && Math.abs(q.y + 0.6) < 0.6, `it goes on, at ${q.x}, ${q.y}`);
 });
+test('a submarine waits at its berth deep under the sea until somebody takes it, and none climbs out onto a dock', () => {
+  const w = island(), marks = w.marks!.filter(m => m.kind === 'craft' && m.is === 'sub' && m.y < -8); assert.ok(marks.length, 'the lab has one');
+  const { m, go, body, put, tap, fleet } = setup({ ...w, marks }, 1, {}, 'send'), at = marks[0];
+  (m.parts.find(p => 'send' in p) as ReturnType<typeof coming>).send(8, 1); go(50);
+  assert.ok(Math.hypot(fleet()[1] - at.x, fleet()[2] - at.y, fleet()[3] - at.z) < 0.1, `it is at ${fleet().slice(1, 4)}, wave or no wave`);
+  put(1, at.x + Math.cos(at.yaw) * 2.1, at.z - Math.sin(at.yaw) * 2.1, at.y + 0.3); go(0.1); tap(1, K.DROP); assert.ok(body().drive, 'a diver gets in');
+  let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, dock = [107, 44];
+  for (let run = 0; run < 60; run++) {
+    const a = rnd() * 6.28, x = dock[0] + Math.cos(a) * 14, z = dock[1] + Math.sin(a) * 14, yaw = Math.atan2(x - dock[0], z - dock[1]) + rnd() - 0.5; if (!waterAt(w, x, z) || !clear(w, 'sub', x, -0.35, z, yaw)) continue;
+    let q = parked(0, 'sub', x, -0.35, z, yaw); for (let i = 0; i < 300; i++) { q = moveOn(w, q, { ...K.IDLE, fwd: 1, b: K.JUMP }); assert.ok(q.y < -0.1, `it is up at ${q.x}, ${q.y}, ${q.z}`); }
+  }
+});

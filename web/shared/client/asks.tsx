@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { forDevice } from '../../kit/input/device.ts';
 import { COLORS, type Person } from '../protocol.ts';
 import { PHONE } from './call.tsx';
-import { isHost } from './facts.ts';
+import { runs } from './facts.ts';
 import { Icon } from './icon.tsx';
 import { outside } from './lobby.tsx';
 import { $ } from './page.ts';
@@ -13,10 +13,10 @@ export const ANSWER_KEY = 'KeyL';
 const dialog = $<HTMLDialogElement>('letin');
 let session: Session | null = null;
 
-/** Who is asking to join the call, if this page's player is the host, to answer them. */
+/** Who is asking to join the call, if this page's player may answer them. */
 export function askers(s: Session): Person[] {
   const { room } = s;
-  return room && !s.spectating && isHost({ room, id: s.id }) ? room.players.filter(p => p.asking) : [];
+  return room && !s.spectating && runs({ room, id: s.id, admin: s.admin }) ? room.players.filter(p => p.asking) : [];
 }
 /** How to answer, on whatever they play with now. */
 export const howToAnswer = () => forDevice({ keys: 'Press L to answer.', pad: 'Press View to answer.', touch: 'Tap the call button at the top to answer.' });
@@ -32,7 +32,7 @@ export function openAsks(s: Session) {
     dialog.showModal();
   }
 }
-/** Up to date with the room, and gone once nobody is asking or they aren't the host. */
+/** Up to date with the room, and gone once nobody is asking or they may no longer answer. */
 export function drawAsks(s: Session) {
   session = s;
   if (!dialog.open) return;

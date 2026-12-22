@@ -1,8 +1,9 @@
 // What follows from what the server says about a room.
 import type { GameInfo, RoomView } from '../protocol.ts';
 
-type In = { room: RoomView; id: number };
-export const isHost = ({ room, id }: In) => room.host === id;
+type In = { room: RoomView; id: number; admin: boolean };
+/** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play, which has no host. */
+export const runs = ({ room, id, admin }: In) => !!room.host && (room.host === id || admin);
 export const hostName = (r: RoomView) => r.players.find(p => p.id === r.host)?.name ?? 'the host';
 export const headcount = (r: RoomView) => r.players.filter(p => p.connected).length;
 /** Why this many people can't play it, if they can't. Once it is the room's game, a choice in its settings may seat fewer. */
@@ -24,8 +25,8 @@ export const range = ([a, b]: GameInfo['players']) => (a === b ? `${a}` : `${a}â
 export const crowd = (r: RoomView) => (r.spectators ? `${r.spectators} spectating` : '');
 const inLobby = (r: RoomView) => r.phase === 'pick' || r.phase === 'setup';
 export const inGame = (r: RoomView) => r.phase === 'match' || r.phase === 'ended';
-/** Who could take over as host, whether or not they are here now. */
-export const heirs = ({ room, id }: In) => room.players.filter(p => p.id !== id);
-export const canHandOver = (o: In) => inLobby(o.room) && isHost(o) && heirs(o).some(p => p.connected);
+/** Who could take over as host, whether or not they are here now. For an admin, that includes themselves. */
+export const heirs = (r: RoomView) => r.players.filter(p => p.id !== r.host);
+export const canHandOver = (o: In) => inLobby(o.room) && runs(o) && heirs(o.room).some(p => p.connected);
 /** Whether the room went on to something else, such as a match or another game. */
 export const moved = (was: RoomView | null, now: RoomView) => was?.phase !== now.phase || was.matches !== now.matches || was.game !== now.game;

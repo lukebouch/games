@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../client/session.ts';
 import type { Socket } from '../client/connection.ts';
-import { blocked, canHandOver, moved, range } from '../client/facts.ts';
+import { blocked, canHandOver, heirs, moved, range, runs } from '../client/facts.ts';
 import { SPECTATOR, type ClientMsg, type RoomView, type ServerMsg } from '../protocol.ts';
 
 type Fake = Socket & { said: ClientMsg[]; closed: boolean; opens(): void; hears(m: ServerMsg): void; dies(code?: number): void };
@@ -263,8 +263,11 @@ test('what follows from a room', () => {
   const r = room({ players: [person(1), person(2), person(3, false)] });
   assert.deepEqual([blocked(r, info(3, 8)), blocked(r, info(1, 1)), blocked(r, info(2, 2)), blocked(r, undefined)], ['Needs 3 players', 'Only fits 1 players', '', '']);
   assert.deepEqual([range([1, 1]), range([2, 2]), range([1, 8])], ['1 player', '2 players', '1–8 players']);
-  assert.ok(canHandOver({ room: r, id: 1 }) && !canHandOver({ room: r, id: 2 }) && !canHandOver({ room: { ...r, phase: 'match' }, id: 1 }));
-  assert.ok(!canHandOver({ room: room({ players: [person(1), person(2, false)] }), id: 1 }));
+  assert.ok(canHandOver({ room: r, id: 1, admin: false }) && !canHandOver({ room: r, id: 2, admin: false }) && !canHandOver({ room: { ...r, phase: 'match' }, id: 1, admin: false }));
+  assert.ok(!canHandOver({ room: room({ players: [person(1), person(2, false)] }), id: 1, admin: false }));
+  // An admin may do what the host can, and take the role themselves. Quick Play has no host, so nobody runs it.
+  assert.ok(runs({ room: r, id: 2, admin: true }) && !runs({ room: r, id: 2, admin: false }) && !runs({ room: { ...r, host: 0 }, id: 2, admin: true }));
+  assert.ok(canHandOver({ room: r, id: 2, admin: true })); assert.deepEqual(heirs(r).map(p => p.id), [2, 3]);
   assert.ok(moved(null, r) && !moved(r, { ...r, spectators: 3 }) && moved(r, { ...r, matches: 1 }) && moved(r, { ...r, phase: 'setup' }) && moved(r, { ...r, game: 'x' }));
 });
 test('a TV asks for its old code, shows rooms it is sent, and never gives up on the server', () => {

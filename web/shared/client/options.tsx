@@ -6,7 +6,7 @@ import { CAPS, capped, saving, save, setCap } from '../../kit/canvas/battery.ts'
 import { liveOf } from '../protocol.ts';
 import { click, startAudio } from './audio.ts';
 import { TalkMark } from './call.tsx';
-import { inGame, isHost } from './facts.ts';
+import { inGame, runs } from './facts.ts';
 import { fpsShown, onFps, toggleFps } from './fps.ts';
 import type { Option } from './game.ts';
 import { gameOf } from './games.ts';
@@ -39,7 +39,7 @@ export function gameOptions(name: string, list: readonly Option[], signal: Abort
 /** Whether this player can change any setting of the match on now. */
 export function canTweak(s: Session) {
   const { room } = s, g = room && gameOf(room.game);
-  return !!g && !s.spectating && isHost({ room, id: s.id }) && inGame(room) && liveOf(g.info.settings).length > 0;
+  return !!g && !s.spectating && runs({ room, id: s.id, admin: s.admin }) && inGame(room) && liveOf(g.info.settings).length > 0;
 }
 /** What the button that opens it says besides, so that M and N can be seen to work. Empty while both are on. */
 export function muteLabel() {

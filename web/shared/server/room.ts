@@ -9,7 +9,7 @@ import { errorOf, quiet, type Log } from './log.ts';
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole instead.
  * `trusted` is that a host let them into the voice call, or that they were the host in it: they may join it again without asking.
  * `wait` is the tick before which they may not ask again, and `noes` how often the host said no.
- * `admin` is that their connection came from someone signed in to the admin page. It is never shown to anyone.
+ * `admin` is that their connection came from someone signed in to the admin page. They may do all the host can, without being it. It is never shown to anyone.
  */
 export type Player = Person & { token: string; send: ((s: string) => void) | null; gone: number; slow?: () => boolean; trusted?: boolean; wait?: number; noes?: number; admin?: boolean; ua?: string };
 export type Spectator = { send: (s: string) => void; close: () => void; slow?: () => boolean };
@@ -121,6 +121,8 @@ export class Room {
   private keep: (game: string, text: string) => string;
   /** The last match's journal, if it kept one. */
   private journal: string | null = null;
+  /** Who last changed a setting. */
+  private setBy = 0;
   constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep: (game: string, text: string) => string = () => '') {
     this.code = code; this.games = games; this.log = log; this.keep = keep; this.music = new Music(now); this.music.cue('lobby');
   }
@@ -209,9 +211,12 @@ export class Room {
     if (sent.count + 1 - r.asked >= RESYNC) { r.asked = sent.count + 1; r.at = -1; r.waits = false; } else r.waits = true;
   }
 
-  /** `picks` are the host's remembered settings, used the first time this room opens the game. */
+  /** Whether they may do what the host can: the host, and any admin playing. Nobody runs Quick Play. */
+  private runs(p: Player) { return !this.playlist && (p.id === this.host || !!p.admin); }
+
+  /** `picks` are the remembered settings of whoever picks it, used the first time this room opens the game. */
   pick(p: Player, id: unknown, picks?: unknown) {
-    if (p.id !== this.host || this.phase === 'match') return;
+    if (!this.runs(p) || this.phase === 'match') return;
     const game = this.games.find(g => g.info.id === id);
     if (!game && id !== '') return;
     this.game = game ?? null; this.match = this.sent = null; this.phase = game ? 'setup' : 'pick';
@@ -221,10 +226,10 @@ export class Room {
 
   /** During setup, or a `live` one partway through, so the rules of a match never change unless the game says they may. */
   configure(p: Player, key: unknown, value: unknown) {
-    if (p.id !== this.host || this.phase === 'pick' || !allowed(this.game!.info.settings, key, value)) return;
+    if (!this.runs(p) || this.phase === 'pick' || !allowed(this.game!.info.settings, key, value)) return;
     if (this.phase !== 'setup' && !this.game!.info.settings[key].live) return;
     if (this.settings[key] === value) return;
-    this.settings[key] = value as number;
+    this.settings[key] = value as number; this.setBy = p.id;
     this.dirty = true;
     if (this.phase === 'match') {
       this.match!.configure?.({ ...this.settings });
@@ -232,13 +237,13 @@ export class Room {
     }
   }
   reset(p: Player) {
-    if (p.id !== this.host || this.phase !== 'setup') return;
+    if (!this.runs(p) || this.phase !== 'setup') return;
     Object.assign(this.settings, defaultsOf(this.game!.info.settings));
     this.dirty = true;
   }
 
   start(p: Player) {
-    if (p.id !== this.host || (this.phase !== 'setup' && this.phase !== 'ended')) return;
+    if (!this.runs(p) || (this.phase !== 'setup' && this.phase !== 'ended')) return;
     this.begin();
   }
   private begin() {
@@ -276,7 +281,7 @@ export class Room {
 
   /** After a match, or partway through to end it early for everyone. */
   toSetup(p: Player) {
-    if (p.id !== this.host || (this.phase !== 'match' && this.phase !== 'ended')) return;
+    if (!this.runs(p) || (this.phase !== 'match' && this.phase !== 'ended')) return;
     if (this.phase === 'match') { this.music.cue('lobby'); this.log('info', 'match.end', { ...this.facts(), early: true }); this.write(); } // once ended, lobby music is already on
     this.phase = 'setup'; this.match = this.sent = null;
     this.dirty = true;
@@ -284,7 +289,7 @@ export class Room {
 
   /** Only in the lobby, never during a match or on its result. Nobody away can be made host. */
   handOver(p: Player, id: unknown) {
-    if (p.id !== this.host || (this.phase !== 'pick' && this.phase !== 'setup') || id === p.id) return;
+    if (!this.runs(p) || (this.phase !== 'pick' && this.phase !== 'setup') || id === this.host) return;
     this.makeHost(id);
   }
 
@@ -302,7 +307,7 @@ export class Room {
 
   /**
    * The voice call. Browsers talk to each other, so the room only keeps who is in it. It goes on from match to match.
-   * The host is let in at once, and so is anyone let in before while they have been in the room. Anyone else asks, and is
+   * The host is let in at once, as is an admin, and so is anyone let in before while they have been in the room. Anyone else asks, and is
    * in only once the host says yes: until then nobody is told of them, and nothing of theirs is passed on.
    */
   call(p: Player, on: boolean, muted: boolean) {
@@ -314,7 +319,7 @@ export class Room {
       p.voice = 0; p.asking = undefined;
       return;
     }
-    if (p.voice || p.id === this.host || p.trusted) return this.enter(p);
+    if (p.voice || this.runs(p) || p.trusted) return this.enter(p);
     if (p.asking) return;
     const wait = Math.ceil(((p.wait ?? 0) - this.ticks) * TICK);
     if (wait > 0) return this.say(p, { t: 'nocall', refused: !!p.noes, wait });
@@ -323,7 +328,7 @@ export class Room {
   /** The host lets someone asking into the call, or says no. Someone told no can't ask again for a while, longer each time. */
   answer(p: Player, id: unknown, yes: boolean) {
     const q = this.players.find(q => q.id === id && q.asking);
-    if (p.id !== this.host || !q) return;
+    if (!this.runs(p) || !q) return;
     this.dirty = true;
     if (yes) return this.enter(q);
     q.asking = undefined; q.noes = (q.noes ?? 0) + 1;
@@ -383,9 +388,8 @@ export class Room {
       this.host = (all.find(p => p.connected && p.trusted) ?? all.find(p => p.trusted) ?? all.find(p => p.connected) ?? all[0]).id;
       this.dirty = true;
     }
-    // The host is always let in, so whoever becomes it while asking is.
-    const host = this.players.find(p => p.id === this.host);
-    if (host?.asking) this.enter(host);
+    // The host and admins are always let in, so whoever becomes one while asking is.
+    for (const p of this.players) if (p.asking && this.runs(p)) this.enter(p);
 
     if (this.next && this.population) {
       if (--this.countdown <= 0) {
@@ -437,7 +441,7 @@ export class Room {
     if (this.dirty || this.music.dirty) {
       const msg = JSON.stringify({
         t: 'room', room: {
-          spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, host: this.host, matches: this.matches,
+          spectators: this.spectators.size, phase: this.phase, game: this.game?.info.id ?? '', settings: this.settings, host: this.host, matches: this.matches, ...(this.setBy && { setBy: this.setBy }),
           result: this.match?.result ?? null, music: this.music.cues, clock: this.music.now(),
           players: this.players.map(({ id, name, color, connected, voice, muted, asking }) => ({ id, name, color, connected, ...(voice && { voice, muted }), ...(asking && { asking }) })),
           ...(this.match && { seated: [...this.seated] }),

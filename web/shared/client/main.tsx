@@ -83,7 +83,7 @@ function update(room: RoomView, was: RoomView | null) {
   // The game's levels while it is played; the lobby's from its result screen on.
   useVolume(room.phase === 'match' ? room.game : LOBBY);
   if (!s.quick) voice.saw(room, s.id);
-  // The host hears of each new person asking to join the call, wherever they are.
+  // The host, or an admin, hears of each new person asking to join the call, wherever they are.
   const asking = askers(s).filter(p => !was?.players.some(q => q.id === p.id && q.asking));
   if (asking.length) {
     A.effect(A.joinSound, room.clock);
@@ -106,7 +106,8 @@ function update(room: RoomView, was: RoomView | null) {
   if (playing && was && inGame(was) && was.matches === room.matches) for (const [k, { label, options }] of liveOf(g.info.settings)) {
     if (was.settings[k] === room.settings[k]) continue;
     const words = options.find(o => o[0] === room.settings[k])?.[1];
-    if (words) play.feed(`${room.host === s.id ? 'You' : hostName(room)} set ${label} to ${words}`);
+    const by = room.setBy ?? room.host;
+    if (words) play.feed(`${by === s.id ? 'You' : room.players.find(p => p.id === by)?.name ?? hostName(room)} set ${label} to ${words}`);
   }
   play.saw(room);
   if (!playing) play.close();

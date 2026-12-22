@@ -32,6 +32,6 @@ export default defineConfig({
     stdout: 'ignore', stderr: 'pipe',
     gracefulShutdown: { signal: 'SIGTERM', timeout: 2000 },
     // The real limits apply. Each browser says it comes from a house of its own (see `visit` in e2e/kit.ts), as if through a proxy.
-    env: { PORT: port, TRUST_PROXY: '1', TUNNEL_HOST: '' },
+    env: { PORT: port, TRUST_PROXY: '1', TUNNEL_HOST: '', ADMIN_PASSWORD: 'e2e' },
   },
 });

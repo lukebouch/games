@@ -198,17 +198,16 @@ piece('Nature and rock', 'ground', 'Kelp forest', { w: num(20, 6, 60, 1), d: num
     for (const p of plants) { k.veil(1.2, p.h * 0.94, 1.2, KELP[0], p.x, p.g, p.z, { hide: true }); for (let i = 0; i < 3; i++) stick(k, p.x, p.g + 0.25, p.z, i * 2.1 + p.x, 1.1, 0.55, 0.13, '#5b5a2c'); }
     k.moving({ kind: 'rock', axis: 'along', x: 0, y: plants.reduce((a, p) => a + p.g, 0) / plants.length, z: z0, yaw: 0, swing: Math.min(0.08, 0.5 / h), rate: 0.62, phase: j * 0.55 }, () => {
       for (const p of plants) {
-        const n = Math.max(3, Math.min(small ? 9 : 7, Math.round(p.h / 0.95))), bend = 0.5 * (p.r(1) - 0.5);
+        const n = Math.max(3, Math.min(small ? 9 : 7, Math.round(p.h / 0.95))), bend = 0.5 * (p.r(1) - 0.5), flow = seed * 1.7 + 0.5 * (p.r(3) - 0.5);
         for (let i = 0; i < 2; i++) k.deco(0.13, p.h / 2 + 0.2, 0.13, STEM, p.x + bend * (i - 0.2), p.g - 0.1 + i * p.h / 2, p.z, { rz: (i ? -1 : 1) * bend * 0.4 / p.h, ry: p.r(2) });
         for (let i = 0; i < n; i++) {
-          // Each blade leaves its bladder upwards and then hangs over at the tip, longest half way up.
-          const u = (i + 0.5) / n, a = i * 2.4 + p.r(3) * TAU, l = (0.62 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.1))) * (1 + 0.03 * h), lean = 0.7 + 0.5 * p.r(i + 4), over = lean + 1.05, y = p.g + p.h * u, x = p.x + bend * u, c = pick(KELP, p.r(i + 20)), ca = Math.cos(a), sa = Math.sin(a), e = Math.sin(lean) * l;
+          // The blades grow to one side and the other, and all stream off the way the water goes: narrow where each leaves its bladder, widest in the middle, and bowing over to a thin tip. Longest half way up.
+          const u = (i + 0.5) / n, a = flow + (i % 2 ? 1 : -1) * (0.35 + 0.95 * p.r(i + 4)), l = (0.95 + 0.75 * Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.1))) * (1 + 0.03 * h), x = p.x + bend * u, c = pick(KELP, p.r(i + 20)), ca = Math.cos(a), sa = Math.sin(a); let lean = 0.45 + 0.4 * p.r(i + 30), out = 0.05, y = p.g + p.h * u;
           if (i % 2) k.deco(0.17, 0.2, 0.17, '#f0d56a', x + ca * 0.12, y - 0.1, p.z + sa * 0.12, { ry: a });
-          k.deco(0.06, l, 0.42, c, x + ca * e / 2, y + Math.cos(lean) * l / 2 - l / 2, p.z + sa * e / 2, { ry: -a, rz: -lean });
-          const m = l * 0.9, o = e + Math.sin(over) * m / 2, up = y + Math.cos(lean) * l + Math.cos(over) * m / 2; k.deco(0.05, m, 0.3, KELP[(i + 1) % 5], x + ca * o, up - m / 2, p.z + sa * o, { ry: -a, rz: -over });
+          for (const [long, wide] of [[0.34, 0.17], [0.62, 0.3], [0.56, 0.15]]) { const m = l * long, o = out + Math.sin(lean) * m / 2; k.deco(wide * 0.2, m + 0.03, wide, c, x + ca * o, y + Math.cos(lean) * m / 2 - m / 2, p.z + sa * o, { ry: -a, rz: -lean }); out += Math.sin(lean) * m; y += Math.cos(lean) * m; lean += 0.5; }
         }
         // A crown spread out flat, as it is under the surface.
-        for (let i = 0; i < 3; i++) { const a = i * 2.1 + p.r(9) * 3; k.deco(1.3, 0.05, 0.4, pick(KELP, p.r(i + 40)), p.x + bend + 0.5 * Math.cos(a), p.g + p.h - 0.05 + i * 0.07, p.z + 0.5 * Math.sin(a), { ry: -a, rz: -0.15 }); }
+        for (let i = 0; i < 3; i++) { const a = flow + (i - 1) * 0.8; k.deco(1.3, 0.05, 0.26, pick(KELP, p.r(i + 40)), p.x + bend + 0.55 * Math.cos(a), p.g + p.h - 0.05 + i * 0.07, p.z + 0.55 * Math.sin(a), { ry: -a, rz: -0.15 }); }
       }
     });
   }

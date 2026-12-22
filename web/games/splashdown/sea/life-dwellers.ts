@@ -5,7 +5,7 @@ import type { Boxes } from '../../../kit/three/boxes.ts';
 import { LENGTH, type FishKind, type Shoals } from './life-fish.ts';
 import type { Motes } from './life-motes.ts';
 import { RAYS, angler, bell, crab, eel, octopus, puffer, pulse, ray, seahorse, trails, turtle } from './life-models.ts';
-import { along, depthAt, free, round, type Round, type Want } from './life-paths.ts';
+import { along, depthAt, free, roofed, round, type Round, type Want } from './life-paths.ts';
 
 /** What everything here is drawn with, and who is about to be kept clear of: one of these, changed in place every frame. */
 export type Now = {
@@ -83,6 +83,8 @@ export const cloud = (o: { kind: FishKind; n: number; x: number; z: number; r: n
 
 // ---- The bigger ones
 
+/** How far the nose is up or down there: some of how steeply the round climbs, or a fat fish would stand on its head. */
+const pitch = () => clamp(Math.atan(at[7]) * 0.8, -0.5, 0.5);
 /** Sets the pencil down where a round has got to, nose along it, leaning into its turns, and gives the light there. `off` is how far it has gone round whoever is in its way, kept from frame to frame so that it does so smoothly, three numbers for each that goes. */
 function ride(n: Now, q: Round, s: number, size: number, lean: number, light: Float32Array, off: Float32Array, i = 0) {
   along(q, s + 1.2, at); const nx = at[5], nz = at[6]; along(q, s, at); const turn = at[5] * nz - at[6] * nx, reach = 1.6 + 1.5 * size, o = i * 3, ease = Math.min(1, n.dt * 3.5); let x = 0, y = 0, z = 0;
@@ -92,7 +94,7 @@ function ride(n: Now, q: Round, s: number, size: number, lean: number, light: Fl
     if (!n.clear(at[0] + x, at[1] + y, at[2] + z, 0.5 * size, 0.25 * size)) { const m = Math.min(1, at[3] / (Math.hypot(x, z) || 1)); x *= m; z *= m; y = clamp(y, -at[4], at[4]); }
   }
   off[o] += (x - off[o]) * ease; off[o + 1] += (y - off[o + 1]) * ease; off[o + 2] += (z - off[o + 2]) * ease; at[0] += off[o]; at[1] += off[o + 1]; at[2] += off[o + 2];
-  n.solid.light = light; return n.solid.rig.reset().move(at[0], at[1], at[2]).ry(Math.atan2(-at[5], -at[6])).rx(Math.atan(at[7]) * 0.8).rz(clamp(-turn * lean, -0.7, 0.7)).scale(size);
+  n.solid.light = light; return n.solid.rig.reset().move(at[0], at[1], at[2]).ry(Math.atan2(-at[5], -at[6])).rx(pitch()).rz(clamp(-turn * lean, -0.7, 0.7)).scale(size);
 }
 export const glider = (o: Want & { is: keyof typeof RAYS; size: number; speed: number; n?: number; far?: number }): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), many = o.n ?? 1, off = new Float32Array(many * 3), start = hash(o.seed, 9, 331) * q.long;
@@ -107,7 +109,8 @@ export const lamplit = (o: Want & { speed: number }): Try => (w, go) => {
   const q = round(w, o, go); if (!q) return null; const light = lights(), off = new Float32Array(3), start = hash(o.seed, 9, 333) * q.long;
   return { x: q.x, y: q.y, z: q.z, r: q.r + 1, far: 28, light, draw(n, k) {
     const d = nearest(n, q.x, q.y, q.z), s = start + n.t * o.speed; angler(ride(n, q, s, k, 2, light, off), n.t, d < q.r + 3 ? 0.8 : 0.2 + 0.2 * sin(n.t * 0.8));
-    n.motes.add(at[0] + at[5] * 0.66 * k, at[1] + 0.55 * k, at[2] + at[6] * 0.66 * k, 0.17 * k, 0.17 * k, 0.75, 1, 0.86, 0.5 + 0.12 * sin(n.t * 3), 0); n.motes.add(at[0] + at[5] * 0.66 * k, at[1] + 0.55 * k, at[2] + at[6] * 0.66 * k, 0.42 * k, 0.42 * k, 0.2, 0.75, 0.6, 0.4, 0);
+    // The lamp is on the end of the rod, whichever way that tips.
+    const p = pitch(), out = (0.64 * cos(p) - 0.55 * sin(p)) * k, x = at[0] + at[5] * out, y = at[1] + (0.64 * sin(p) + 0.55 * cos(p)) * k, z = at[2] + at[6] * out; n.motes.add(x, y, z, 0.11 * k, 0.11 * k, 0.75, 1, 0.86, 0.5 + 0.12 * sin(n.t * 3), 0); n.motes.add(x, y, z, 0.26 * k, 0.26 * k, 0.2, 0.75, 0.6, 0.4, 0);
   } };
 };
 export const worrier = (o: Want): Try => (w, go) => {
@@ -120,14 +123,16 @@ export const worrier = (o: Want): Try => (w, go) => {
 
 const JELLIES: [string, string, string][] = [['#ff9fd8', '#ff5fb4', '#ffd6f2'], ['#8fd3ff', '#4a9dff', '#d8f4ff'], ['#c8a2ff', '#8f5cff', '#f0dcff'], ['#8ffff0', '#2fd9c4', '#dcfff8']];
 /** Jellyfish hung in the water, each going up as it squeezes and sinking again, with a light in it. */
-export const jellies = (o: { x: number; z: number; r: number; n: number; seed: number; size?: number; low?: number }): Try => (w, go) => {
-  const all: number[] = [], h = (i: number) => hash(i, o.seed + go * 31, 341);
-  for (let i = 0; i < o.n * 2 && all.length < o.n * 5; i++) { const a = h(i) * TAU, d = o.r * Math.sqrt(h(i + 40)), x = o.x + cos(a) * d, z = o.z + sin(a) * d, deep = depthAt(w, x, z), size = (o.size ?? 1) * (0.55 + 0.75 * h(i + 80)); if (deep < 3.5 * size + 0.8) continue; const y = groundAt(w, x, z) + (o.low ?? 2.4) * size + (deep - 3.4 * size - 0.6) * h(i + 120) * 0.85; if (free(w, x, y - 0.4 * size, z, 0.7 * size, 1.5 * size)) all.push(x, y, z, size, h(i + 160)); }
+export const jellies = (o: { x: number; z: number; r: number; n: number; seed: number; size?: number; low?: number; /** Only where there is nothing overhead. */ open?: boolean }): Try => (w, go) => {
+  const all: number[] = [], /** How far aside each can be washed. */ room: number[] = [], h = (i: number) => hash(i, o.seed + go * 31, 341);
+  for (let i = 0; i < o.n * 2 && all.length < o.n * 5; i++) { const a = h(i) * TAU, d = o.r * Math.sqrt(h(i + 40)), x = o.x + cos(a) * d, z = o.z + sin(a) * d, deep = depthAt(w, x, z), size = (o.size ?? 1) * (0.55 + 0.75 * h(i + 80)); if (deep < 3.5 * size + 0.8 || (o.open && roofed(w, x, z))) continue; const y = groundAt(w, x, z) + (o.low ?? 2.4) * size + (deep - 3.4 * size - 0.6) * h(i + 120) * 0.85; if (free(w, x, y - 0.4 * size, z, 0.7 * size, 1.5 * size)) { all.push(x, y, z, size, h(i + 160)); room.push(free(w, x, y - 0.4 * size, z, 0.7 * size + 1.3, 1.5 * size) ? 1.3 : 0.25); } }
   if (all.length < 5) return null;
   const c = JELLIES[Math.floor(hash(o.seed, 1, 342) * 4)], y = all.reduce((a, q, i) => a + (i % 5 === 1 ? q : 0), 0) / (all.length / 5), light = lights(), glow = new Float32Array([0.42, 0.42, 0.42, 0.25]), core = new Float32Array([0.5, 0.5, 0.5, 0]);
   return { x: o.x, y, z: o.z, r: o.r + 3, far: 40, light, draw(n, k) {
     for (let i = 0; i < all.length; i += 5) {
-      const id = all[i + 4], size = all[i + 3], t = n.t * (0.34 + 0.16 * id) / Math.sqrt(size) + id * 7, shut = pulse(t), x = all[i] + 0.3 * sin(n.t * 0.2 + id * 9), z = all[i + 2] + 0.3 * cos(n.t * 0.17 + id * 7), yy = all[i + 1] + 0.35 * size * sin(n.t * 0.21 + id * 20) + 0.12 * size * shut, d = Math.hypot(x - n.x, yy - n.y, z - n.z), s = size * k * clamp((38 - d) / 6, 0, 1); if (s < 0.03) continue;
+      const id = all[i + 4], size = all[i + 3], t = n.t * (0.34 + 0.16 * id) / Math.sqrt(size) + id * 7, shut = pulse(t); let x = all[i] + 0.3 * sin(n.t * 0.2 + id * 9), z = all[i + 2] + 0.3 * cos(n.t * 0.17 + id * 7); const yy = all[i + 1] + 0.35 * size * sin(n.t * 0.21 + id * 20) + 0.12 * size * shut, d = Math.hypot(x - n.x, yy - n.y, z - n.z), s = size * k * clamp((38 - d) / 6, 0, 1); if (s < 0.03) continue;
+      // Whoever swims up to one washes it aside.
+      if (shy(n, x, yy - 0.5 * size, z, 1.5 + size)) { const f = Math.min(room[i / 5], 1.7 * push[3]) / Math.max(Math.hypot(push[0], push[2]), 0.35 * push[3]); x += push[0] * f; z += push[2] * f; }
       n.soft.light = glow; bell(n.soft.rig.reset().move(x, yy, z).ry(id * 9 + n.t * 0.1).rz(0.12 * sin(n.t * 0.3 + id * 5)).scale(s), c[0], c[1], shut);
       n.solid.light = core; trails(n.solid.rig.reset().move(x, yy, z).ry(id * 9 + n.t * 0.1).rz(0.12 * sin(n.t * 0.3 + id * 5)).scale(s), c[1], c[2], n.t + id * 30, shut, d < 18 ? 8 : 4);
     }
@@ -146,7 +151,7 @@ export const steeds = (o: { x: number; z: number; r: number; n: number; seed: nu
 /** Eels standing up out of the sand in a crowd, all facing the flow. They go down into it as you come. */
 export const eels = (o: { x: number; z: number; seed: number }): Try => (w, go) => {
   const all: number[] = [], h = (i: number) => hash(i, o.seed + go * 31, 361), X = o.x + (h(200) - 0.5) * 12, Z = o.z + (h(201) - 0.5) * 12;
-  for (let i = 0; i < 22; i++) { const a = i * 2.4, d = 0.55 * Math.sqrt(i + 0.4), x = X + cos(a) * d + 0.2 * (h(i) - 0.5), z = Z + sin(a) * d + 0.2 * (h(i + 40) - 0.5), y = groundAt(w, x, z); if (depthAt(w, x, z) > 2.5 && free(w, x, y + 0.6, z, 0.12, 0.5)) all.push(x, y, z, h(i + 80)); }
+  for (let i = 0; i < 22; i++) { const a = i * 2.4, d = 0.55 * Math.sqrt(i + 0.4), x = X + cos(a) * d + 0.2 * (h(i) - 0.5), z = Z + sin(a) * d + 0.2 * (h(i + 40) - 0.5), y = groundAt(w, x, z); if (depthAt(w, x, z) > 2.5 && free(w, x, y + 0.6, z, 0.12, 0.5) && !roofed(w, x, z)) all.push(x, y, z, h(i + 80)); }
   if (all.length < 48) return null; const light = lights(), up = new Float32Array(all.length / 4), face = h(202) * TAU, y = all[1] + 0.4;
   return { x: X, y, z: Z, r: 3.4, far: 24, light, draw(n, k) {
     n.solid.light = light;

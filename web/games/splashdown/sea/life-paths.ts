@@ -24,6 +24,9 @@ export function free(w: World, x: number, y: number, z: number, r: number, h: nu
   return !overlaps(w, x - r, y - h, z - r, x + r, y + h, z + r) && !airy(w, x, y, z);
 }
 
+/** Whether there is rock, or anything else built, over this spot: a cave or a wreck, which has its own inhabitants and none from the open sea. */
+export const roofed = (w: World, x: number, z: number) => { const top = { y: 0 }, d = depthAt(w, x, z, top); return d > 0 && overlaps(w, x - 0.2, top.y - d + Math.min(1.8, d * 0.8), z - 0.2, x + 0.2, top.y + 14, z + 0.2); };
+
 export type Want = { x: number; z: number; /** How far from the middle it goes. */ r: number; /** How high over the bed it keeps, from and to. */ low: number; high: number; /** How much room it needs to a side, and up and down. */ wide: number; tall: number; seed: number; /** Hangs from the surface by this rather than keeping over the bed. */ under?: number; /** Somewhere it goes by on its way. */ by?: readonly [x: number, y: number, z: number] };
 
 const cubic = (a: number, b: number, c: number, d: number, t: number) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));

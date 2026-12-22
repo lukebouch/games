@@ -10,7 +10,7 @@ import { cloud, eels, glider, jellies, lamplit, lurker, paddler, scuttler, shoal
 import { Shoals } from './life-fish.ts';
 import { dolphin, whale } from './life-models.ts';
 import { Motes } from './life-motes.ts';
-import { depthAt, free } from './life-paths.ts';
+import { depthAt, free, roofed } from './life-paths.ts';
 import { bubbling, clicks, ink, snaps, song } from './life-sounds.ts';
 
 /** How wide a patch of open sea is that has its own inhabitants, how near one has to be for them to be settled, and how far off they are forgotten again. */
@@ -26,7 +26,7 @@ type Settled = { x: number; z: number; all: Dweller[] };
 /** Everyone who lives in a patch of open sea: what there is depends on how deep it is, and chance. */
 export function patch(w: World, i: number, j: number): Try[] {
   const r = (n: number) => hash(i * 7 + n, j, 401), seed = floor(r(0) * 9000), x = (i + 0.2 + 0.6 * r(1)) * PATCH, z = (j + 0.2 + 0.6 * r(2)) * PATCH, d = depthAt(w, x, z), all: Try[] = [], at = { x, z, seed };
-  if (d < 1.2) return all;
+  if (d < 1.2 || roofed(w, x, z)) return all;
   if (r(3) < 0.5) all.push(scuttler({ ...at, r: 8 }));
   if (d < 2.4) return all;
   if (r(4) < 0.5) all.push(eels(at));
@@ -40,7 +40,7 @@ export function patch(w: World, i: number, j: number): Try[] {
     if (r(8) < 0.18) all.push(paddler({ ...at, seed: seed + 4, size: 1.1, speed: 0.8, r: 12, low: 1.2, high: 9, wide: 0.9, tall: 0.5 }));
     if (r(9) < 0.12) all.push(worrier({ ...at, seed: seed + 5, r: 5, low: 0.7, high: 2.5, wide: 0.45, tall: 0.35 }));
   }
-  if (d > 8 && r(10) < 0.4) all.push(jellies({ ...at, seed: seed + 6, r: 6, n: 6, size: 1.15 }));
+  if (d > 8 && r(10) < 0.4) all.push(jellies({ ...at, seed: seed + 6, r: 6, n: 6, size: 1.15, open: true }));
   if (d > 9.5 && r(11) < 0.14) all.push(glider({ ...at, seed: seed + 7, is: 'manta', size: 2.5, speed: 1.6, r: 18, low: 3.4, high: 9, wide: 2, tall: 0.8, far: 60 }));
   return all;
 }

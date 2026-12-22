@@ -46,7 +46,7 @@ export const VIEWERS: readonly Row[] = [
   [72, 13, 64, 1.178], // Sunken City
   [224, 5.37, -66, 1.963], // Sunken City
   [216, 7.5, 144, 0.393], // Boardwalk Park
-  [-42, 11, 8, 5.498], // Mirror Lake
+  [-44, 11, 12, 5.89], // Mirror Lake
   [-74, 18.5, 94, 1.571], // Red Canyon
   [-120, 10, 20, 1.178], // Geyser Basin
   [-134, 15.2, 178, 1.178], // Stilt Town

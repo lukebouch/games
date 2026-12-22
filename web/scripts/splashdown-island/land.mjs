@@ -14,7 +14,7 @@ import { LOOSE as LIGHT } from '../../games/splashdown/visitors/grounds.ts';
 import { GREENS, onGreen } from './greens.ts';
 import { inLane } from './lanes.ts';
 import { hanging } from './reach.ts';
-import { LOOSE, SITES } from './sites.mjs';
+import { LEFT_OUT, LOOSE, SITES } from './sites.mjs';
 import { clamp, curve, fbm, hash, lerp, near, noise, smooth } from './sums.mjs';
 
 const W = 640, D = 560, HW = W / 2, HD = D / 2, N = W * D, SEA = -0.6;
@@ -820,7 +820,7 @@ const map = {
   robots: { few: 8, normal: 16, lots: 24 },
   undergrowth: Object.fromEntries([['', 'meadow'], ...Object.entries(GROWS).flatMap(([h, l]) => l.map(n => [COLOURS[n], h]))]),
   deep: true, surroundings: horizon(SEA),
-  pieces: [{ piece: 'drawn-land', x: 0, z: 0, set: { w: W, heights: pack(rows(Y)), cover: pack(rows(cover)), colours: NAMES.map(n => COLOURS[n]), water, falls, rock: pack(rows(strata)), strata: ['#b4552f', '#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443', '#a84a2c', '#d98c5a', '#f0cfa6', '#c2623a'], stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'] } }, ...green.map(({ foot, ...p }) => p)],
+  pieces: [{ piece: 'drawn-land', x: 0, z: 0, set: { w: W, heights: pack(rows(Y)), cover: pack(rows(cover)), colours: NAMES.map(n => COLOURS[n]), water, falls, rock: pack(rows(strata)), strata: ['#b4552f', '#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443', '#a84a2c', '#d98c5a', '#f0cfa6', '#c2623a'], stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'] } }, ...green.filter(p => !LEFT_OUT.has(`${p.piece} ${p.x} ${p.z}`)).map(({ foot, ...p }) => p)],
 };
 mkdirSync(out, { recursive: true });
 if (process.env.GRID) writeFileSync(process.env.GRID, JSON.stringify({ Y: [...Y], cover: [...cover], colours: NAMES.map(n => COLOURS[n]), trail: [...trail], built: [...built].map((b, c) => b || set[c]), crag: [...crag], wet: [...wet].map(v => Number.isNaN(v) ? 0 : 1), pieces: green }));

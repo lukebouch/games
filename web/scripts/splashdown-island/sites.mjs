@@ -4,6 +4,9 @@
 const site = (piece, x, z, turn = 0, set, more) => ({ piece, x, z, turn, ...(set ? { set } : {}), ...more });
 const door = (at = 0, w = 1.7, h = 2.3) => [at, w, 0, h], win = (at = 0, w = 1.5) => [at, w, 1.1, 2.2];
 
+/** Stood here before there were live ones, and now would be right beside them, never moving. They still take up their room while the island is laid out, as everything that grows finds its place round what is there and would all come out elsewhere, and are left out of what is written. */
+export const LEFT_OUT = new Set(['chickens 8 -30', 'chickens -170 233', 'cow -20 -40', 'cow -24 -37', 'cow -22 -19.5', 'cow -30 -46', 'beaver -14 26', 'beaver 4 41', 'marmot -206 -66', 'marmot -128 -152']);
+
 /** The Comet runs out along the ocean side of the sands and back behind the boardwalk, each point an x, a height over the hall's floor and a z. */
 const COMET = [
   [160, 10, 212], [171, 10, 212], [184, 16, 213], [197, 23, 211], [207, 25, 204], [217, 9, 194], [225, 4, 185], [233, 11, 177], [238.5, 8, 168], [237, 9, 160.5], [231, 10.5, 159], [224.5, 9.5, 164], [218.5, 8, 174], [211, 11, 185], [200, 7, 190.5], [188, 12, 191], [174, 6.5, 190.5],

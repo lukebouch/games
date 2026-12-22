@@ -14,6 +14,7 @@ import { LOOSE as LIGHT } from '../../games/splashdown/visitors/grounds.ts';
 import { GREENS, onGreen } from './greens.ts';
 import { inLane } from './lanes.ts';
 import { hanging } from './reach.ts';
+import { BED, BORE, DITCH, HEADROOM, MOVED, OVER, TRACKS, WORKINGS, railway } from './railway.mjs';
 import { LEFT_OUT, LOOSE, SITES } from './sites.mjs';
 import { clamp, curve, fbm, hash, lerp, near, noise, smooth } from './sums.mjs';
 
@@ -786,11 +787,73 @@ for (const r of ROADS) {
   console.log('cover added', put, 'further than 12.5 m from any', (open / all * 100).toFixed(2) + '%', [...where].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e.join(':')).join('  '));
 }
 
+// ---- The railway. The land is fitted to it once everything else is there, so that whatever it doesn't touch stays as it was.
+const RAIL = railway(), beside = new Float32Array(N).fill(99); // How far the line is from each column.
+/** How far round it each thing that grows or stands about reaches. Whatever isn't here stays where it is, as a bridge does. */
+const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['boulder-pile', 4.6], ['climbable-butte', 4], ['hollow-log', 5.6], ['sagebrush', 1.4], ['bush', 1.4], ['cactus', 1], ['cottonwood', 1.6], ['coconut-palm', 1], ['hoodoo', 1.6], ['hedge', 2.2], ['beach-umbrella', 1.5], ['crate-stack', 1.5], ['barrel-store', 1.5], ['beach-huts', 3.8], ['boat', 3.4], ['street-lamp', 0.8], ['bench', 1.2], ['midway-planter', 2.4], ['road-sign', 0.8], ['flower-meadow', 2.5], ['drystone-wall', 5]]);
+{
+  const gone = [], clearOff = (what, away) => { for (let i = green.length - 1; i >= 0; i--) { const p = green[i]; if (!p.foot && WIDE.has(p.piece) && away(p, WIDE.get(p.piece))) gone.push(...green.splice(i, 1).map(q => `${q.piece} ${q.x},${q.z}`)); } };
+  // What stood in its way is set down where it goes now, on ground levelled for it.
+  for (const [piece, x, z, X, Z, turn] of MOVED) {
+    const s = SITES.find(q => q.piece === piece && q.x === x && q.z === z), p = green.find(q => q.foot && q.piece === piece && q.x === x && q.z === z); if (!s || !p) throw new Error(`There is no ${piece} at ${x}, ${z} to move out of the railway's way`);
+    for (const [c] of cells(s.foot)) set[c] = built[c] = 0;
+    const [a, b, c, d] = s.foot, w = (c - a) / 2, l = (d - b) / 2, cross = turn !== undefined && (turn - s.turn) % 2, [ox, oz] = cross ? [0, 0] : [(a + c) / 2 - x, (b + d) / 2 - z], [hw, hl] = cross ? [l, w] : [w, l];
+    s.foot = p.foot = [X + ox - hw, Z + oz - hl, X + ox + hw, Z + oz + hl].map(Math.round); s.parts = s.parts.map(q => [q[0] + X - x, q[1] + Z - z, q[2] + X - x, q[3] + Z - z, q[4]]);
+    s.x = p.x = X; s.z = p.z = Z; if (turn !== undefined) { s.turn = turn; if (turn) p.turn = turn; else delete p.turn; } if (s.deck !== undefined) { delete s.deck; delete p.y; }
+    if (s.flat) { const lie = []; for (const [n] of cells(s.foot)) lie.push(Y[n]); lie.sort((p, q) => p - q); level(s.foot, lie[lie.length >> 1], 12); }
+    clearOff('moved', (q, r) => q.x > s.foot[0] - r && q.x < s.foot[2] + r && q.z > s.foot[1] - r && q.z < s.foot[3] + r);
+  }
+  // The tracks it cut off, first grown over where they went and then laid where they go.
+  const natural = (x, z, c) => dry[c] > 0.3 ? noise(x / 6, z / 6, 211) > 0.55 ? id.straw : id.redsand : inland[c] < 24 && rocky[c] < 0.4 && Y[c] < 7 ? id.sand : noise(x / 7, z / 7, 211) > 0.6 ? id.lush : id.meadow;
+  const layTrack = (r, pts) => {
+    const was = r.line; r.pts = pts; r.line = curve(pts); const n = r.line.length; let y = r.line.map(([x, z]) => { const q = RAIL.near(x, z); return q.off < 4 ? q.y : Y[cellOf(x, z)] / 2; }); const pin = r.line.map(([x, z]) => RAIL.near(x, z).off < 4);
+    for (let t = 0; t < 30; t++) y = y.map((v, i) => i && i < n - 1 && !pin[i] ? (y[i - 1] + v * 2 + y[i + 1]) / 4 : v); r.y = y;
+    for (const [c, x, z] of cells(boxOf(was, 4))) if (trail[c] === 2 && near(was, x, z).off < r.w / 2 + 0.6 && near(r.line, x, z).off > r.w / 2) { trail[c] = 0; cover[c] = natural(x, z, c); }
+    const line = r.line.map((p, i) => [p[0], p[1], y[i]]);
+    for (const [c, x, z] of cells(boxOf(line, r.w / 2 + 6))) { if (set[c] || trail[c] === 1) continue; const m = near(line, x, z), out = Math.max(0, m.off - r.w / 2), to = lerp(m.p[2], m.q[2], m.u) * 2; if (out > 6) continue; Y[c] = Math.round(clamp(Y[c], to - out, to + out)); if (!out) { trail[c] = 2; crag[c] = steep[c] = 0; cover[c] = noise(x / 2, z / 2, 131) > 0.66 ? id.dirt2 : id.dirt; } }
+  };
+  for (const { from, pts } of TRACKS) layTrack(ROADS.find(r => r.kind === 'dirt' && r.pts[0][0] === from[0] && r.pts[0][1] === from[1]), pts);
+  // Banks and cuttings. A bank is a slope of grass to walk up. A deep cutting goes through rock, in steps as high as anyone can jump.
+  const { line: L } = RAIL, WAY = [], box = [Math.min(...L.map(p => p[0])) - 24, Math.min(...L.map(p => p[2])) - 24, Math.max(...L.map(p => p[0])) + 24, Math.max(...L.map(p => p[2])) + 24];
+  for (const [c, x, z] of cells(box)) { const n = RAIL.near(x, z); if (n.off < 24) { beside[c] = n.off; WAY.push([c, x, z, n]); } }
+  let earth = 0;
+  // A platform's own ground is on the level of the line, with room behind it to walk.
+  const PLATFORM = 7.2; for (const [c, , , { at, off, y, side }] of WAY) if (off > BED && off < PLATFORM && RAIL.station(at, side) && !RAIL.bridge(at)) { earth += Math.abs(Math.round(2 * y) - Y[c]); Y[c] = Math.round(2 * y); set[c] = 1; crag[c] = steep[c] = red[c] = 0; if (!trail[c]) cover[c] = id.gravel; }
+  for (const [c, x, z, { at, off, y, side }] of WAY) {
+    if (RAIL.bridge(at)) { if (off < BED + 1 && !set[c] && trail[c] !== 1 && Y[c] > 2 * (y - 1)) Y[c] = Math.floor(2 * (y - 1)); continue; }
+    if (RAIL.tunnel(at)) { const top = Math.ceil(2 * (y + HEADROOM + OVER)) + Math.round(3 * hash(Math.floor(x / 2), Math.floor(z / 2), 213)) - Math.max(0, Math.round((off - BORE - 1.5) * 3)); if (off < BORE + 7 && Y[c] < top && !set[c]) { earth += top - Y[c]; Y[c] = top; crag[c] = dry[c] > 0.3 ? 2 : 1; } continue; }
+    const road = trail[c] >= 1 && trail[c] <= 3 && RAIL.crossings.some(q => Math.hypot(q.x - x, q.z - z) < 24), rock = Y[c] > 2 * y + 5, half = RAIL.station(at, side) ? PLATFORM : Y[c] > 2 * y + 1 ? DITCH : BED, out = Math.max(0, off - half) * (road ? 0.3 : rock ? 2 : 1), to = clamp(Y[c], 2 * y - out, 2 * y + out);
+    if (set[c] && off > BED || inland[c] <= 0 && off > BED) continue; const h = Math.round(to); if (h === Y[c] && off > BED) continue;
+    earth += Math.abs(h - Y[c]); const moved = Math.abs(h - Y[c]) > 0; Y[c] = h; if (off <= half) crag[c] = steep[c] = red[c] = 0; else if (rock && h > 2 * y + 1) { crag[c] = dry[c] > 0.3 ? 2 : 1; continue; } else if (moved) crag[c] = steep[c] = 0;
+    if (off < BED && !(trail[c] >= 1 && trail[c] <= 3)) { trail[c] = 6; cover[c] = id.ballast; } else if (moved && !trail[c] && Number.isNaN(wet[c])) cover[c] = off < DITCH ? id.gravel : natural(x, z, c);
+  }
+  console.log(`railway ${L.length} m, ${Math.round(earth / 2)} m3 of earth moved`);
+  // The rocks its cuttings and tunnels go through are bare.
+  for (const [c, x, z, { off }] of WAY) if (crag[c] && off < 16 && Number.isNaN(wet[c]) && !trail[c] && ![id.rock, id.rock2, id.scree2, id.redrock, id.redrock2].includes(cover[c])) cover[c] = crag[c] === 2 ? noise(x / 5, z / 5, 159) > 0.55 ? id.redrock2 : id.redrock : [id.rock, id.rock2, id.scree2, id.rock][Math.floor(hash(Math.floor(x / 2), Math.floor(z / 2), 119) * 4)];
+  for (let t = 0; t < 12; t++) { const did = stepUp(); console.log('along the railway', did, 'hollows raised', fillHollows()); if (did.startsWith('0 ')) break; }
+  // Nothing grows on it, or stands so near that a train would brush it, and wires and rails keep off it.
+  const offLine = (x, z) => RAIL.near(x, z);
+  clearOff('on the line', (p, r) => { const n = offLine(p.x, p.z); return n.off < (RAIL.tunnel(n.at) ? 0 : RAIL.station(n.at, n.side) ? 7 : 2.9) + r + (p.piece in TALL ? 1 : 0); });
+  for (const p of green) if (p.piece === 'pole-line' || p.piece === 'guard-rail') p.set = { ...p.set, keys: p.set.keys.filter(([x, z]) => { const n = offLine(p.x + x, p.z + z); return n.off > 4.5 || !!RAIL.tunnel(n.at); }) };
+  for (let i = green.length - 1; i >= 0; i--) { const p = green[i]; if ((p.piece === 'pole-line' || p.piece === 'guard-rail') && p.set.keys.length < 2 || p.piece === 'canyon-trestle' || p.piece === 'ivy' && offLine(p.x, p.z).off < 4) green.splice(i, 1); }
+  // What is left of the mine's own railroad: a siding behind the diner, and the end by the mine.
+  for (const p of green) if (p.piece === 'railroad') p.set = { keys: p.set.keys.filter(([x, z]) => { const X = p.x + x, Z = p.z + z; return Z < 150 ? X > 4 : Z > 178; }) };
+  // The old workings are cut in two by the tunnel, and open into it from either side.
+  const cave = green.findIndex(p => p.piece === 'cave' && p.set.seed === WORKINGS.seed), old = green[cave], { at } = RAIL.near(...WORKINGS.meet), [dx, dz] = RAIL.way(at), [mx, my, mz] = RAIL.line[at], i = old.set.keys.findIndex(q => (q[0] - mx) * -dz + (q[2] - mz) * dx < 0), mouth = (s, along) => [r2(mx - dz * s * (BORE - 0.6) + dx * along), Math.floor(2 * my) / 2, r2(mz + dx * s * (BORE - 0.6) + dz * along), 3.6, 3.2];
+  green.splice(cave, 1, { ...old, set: { ...old.set, keys: [...old.set.keys.slice(0, i - 1), mouth(1, -2)] } }, { ...old, set: { ...old.set, seed: 6, keys: [mouth(-1, 2), ...old.set.keys.slice(i)] } }); console.log('old workings', JSON.stringify(green.slice(cave, cave + 2).map(p => p.set.keys)));
+  // The line itself, and a station at each place it stops.
+  const legs = RAIL.legs((_, x, z) => { for (const [c, X, Z] of cells([x - 3.5, z - 3.5, x + 3.5, z + 3.5])) if (trail[c] >= 1 && trail[c] <= 5 && Math.hypot(X - x, Z - z) < 3.4) return false; return true; }), here = -Y[cellOf(0.01, 0.01)] / 2;
+  P('railway', 0, 0, { keys: L.filter((_, i) => i % 2 === 0).map(p => p.map(v => Math.round(v * 1000) / 1000)), bridges: RAIL.bridges.map(b => [b.a, b.l, ['stone', 'timber', 'pile', 'iron'].indexOf(b.look)]), legs: legs.map(s => [s]), tunnels: RAIL.tunnels.map(t => [t.a, t.l]), refuges: RAIL.refuges, crossings: RAIL.crossings.map(q => [q.at, q.w, q.gate ? 1 : 0]) }, 0, here);
+  for (const s of RAIL.stations) { const [dx, dz] = RAIL.way(s.at), turn = [0, 1, 2, 3].find(t => { const [a, b] = spin(0, -1, t); return a * -dz * s.side + b * dx * s.side > 0.9; }), y = L[s.at][1]; green.push({ piece: 'railway-station', x: s.x, z: s.z, y: r2(y - Y[cellOf(s.x + 0.01, s.z + 0.01)] / 2), ...(turn ? { turn } : {}), set: { name: s.name.toUpperCase(), look: s.look, c: s.c } }); }
+  for (const [c, , , { off, at: k }] of WAY) if (off < 5 && !RAIL.tunnel(k)) stood[c] = 1;
+  for (const p of green) if (!p.foot && !['cave', 'sea-cave', 'pole-line', 'guard-rail', 'railroad', 'railway', 'railway-station'].includes(p.piece) && offLine(p.x, p.z).off < 3 && !RAIL.tunnel(offLine(p.x, p.z).at)) console.log('ON THE LINE', p.piece, p.x, p.z);
+  for (const s of SITES) if (Number.isFinite(s.foot[0])) { let m = 99, k = 0; for (let i = 0; i < RAIL.n; i++) { const [x, , z] = L[i], d = Math.hypot(Math.max(s.foot[0] - x, 0, x - s.foot[2]), Math.max(s.foot[1] - z, 0, z - s.foot[3])); if (d < m) { m = d; k = i; } } if (m < 2.3 && !RAIL.tunnel(k)) console.log('CLOSE TO THE LINE', s.set?.sign ?? s.piece, s.x, s.z, m.toFixed(1), RAIL.bridge(k) ? 'bridge' : ''); }
+  console.log('out of the way of the railway', gone.length, gone.join('; '));
+}
+
 // ---- Nothing in the way of whoever drives at a ramp, or comes down off one. It is taken out last, so that the rest of the island grows as it would have.
 {
   const ramps = SITES.filter(s => s.piece === 'stunt-ramp'), gone = [];
-  // How far each reaches round it. Whatever isn't here stays, as a bridge does.
-  const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['boulder-pile', 4.6], ['climbable-butte', 4], ['hollow-log', 5.6], ['sagebrush', 1.4], ['bush', 1.4], ['cactus', 1], ['cottonwood', 1.6], ['coconut-palm', 1], ['hoodoo', 1.6], ['hedge', 2.2], ['beach-umbrella', 1.5], ['crate-stack', 1.5], ['barrel-store', 1.5], ['beach-huts', 3.8], ['boat', 3.4], ['street-lamp', 0.8], ['bench', 1.2], ['midway-planter', 2.4], ['road-sign', 0.8]]);
   for (let i = green.length - 1; i >= 0; i--) { const p = green[i]; if (!p.foot && WIDE.has(p.piece) && ramps.some(r => inLane(r, p.x, p.z, WIDE.get(p.piece)))) gone.push(...green.splice(i, 1)); }
   console.log('out of the way of the ramps', gone.length, gone.map(p => `${p.piece} ${p.x},${p.z}`).join('; '));
 }

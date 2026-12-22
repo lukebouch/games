@@ -819,14 +819,14 @@ const WIDE = new Map([...Object.values(T).map(([piece, r]) => [piece, r]), ['bou
   // Banks and cuttings. A bank is a slope of grass to walk up. A deep cutting goes through rock, in steps as high as anyone can jump.
   const { line: L } = RAIL, WAY = [], box = [Math.min(...L.map(p => p[0])) - 24, Math.min(...L.map(p => p[2])) - 24, Math.max(...L.map(p => p[0])) + 24, Math.max(...L.map(p => p[2])) + 24];
   for (const [c, x, z] of cells(box)) { const n = RAIL.near(x, z); if (n.off < 24) { beside[c] = n.off; WAY.push([c, x, z, n]); } }
-  let earth = 0;
+  let earth = 0; const landings = SITES.filter(q => q.to).map(q => q.to); // Where a ride sets people down is left as it was.
   // A platform's own ground is on the level of the line, with room behind it to walk.
   const PLATFORM = 7.2; for (const [c, , , { at, off, y, side }] of WAY) if (off > BED && off < PLATFORM && RAIL.station(at, side) && !RAIL.bridge(at)) { earth += Math.abs(Math.round(2 * y) - Y[c]); Y[c] = Math.round(2 * y); set[c] = 1; crag[c] = steep[c] = red[c] = 0; if (!trail[c]) cover[c] = id.gravel; }
   for (const [c, x, z, { at, off, y, side }] of WAY) {
     if (RAIL.bridge(at)) { if (off < BED + 1 && !set[c] && trail[c] !== 1 && Y[c] > 2 * (y - 1)) Y[c] = Math.floor(2 * (y - 1)); if (trail[c] === 1 && RAIL.bridge(at).look !== 'stone') Y[c] = Math.min(Y[c], Math.floor(2 * (y - 3.3) + 0.5 * Math.max(0, off - 2))); continue; }
     if (RAIL.tunnel(at)) { const top = Math.ceil(2 * (y + HEADROOM + OVER)) + Math.round(3 * hash(Math.floor(x / 2), Math.floor(z / 2), 213)) - Math.max(0, Math.round((off - BORE - 1.5) * 3)); if (off < BORE + 7 && Y[c] < top && !set[c]) { earth += top - Y[c]; Y[c] = top; crag[c] = dry[c] > 0.3 ? 2 : 1; } continue; }
     if (laid[c] && off > BED || trail[c] === 1 && off > BED && !RAIL.crossings.some(q => q.gate && Math.hypot(q.x - x, q.z - z) < 24)) continue; const road = trail[c] === 1 || trail[c] === 3 && RAIL.crossings.some(q => Math.hypot(q.x - x, q.z - z) < 24), rock = Y[c] > 2 * y + 5, half = RAIL.station(at, side) ? PLATFORM : Y[c] > 2 * y + 1 ? DITCH : BED, past = Math.max(0, off - half), out = past * (road ? 0.3 : rock ? 2 : 1), to = clamp(Y[c], 2 * y - (inland[c] < 18 && !road ? past * 2 : out), 2 * y + out); // Down to the shore it is steeper, and leaves the shore as it was.
-    if (set[c] && off > BED || inland[c] <= 0 && off > BED) continue; const h = Math.round(to); if (h === Y[c] && off > BED) continue;
+    if (off > BED && (set[c] || inland[c] <= 0 || landings.some(q => Math.hypot(q[0] - x, q[1] - z) < 3.5))) continue; const h = Math.round(to); if (h === Y[c] && off > BED) continue;
     earth += Math.abs(h - Y[c]); const moved = Math.abs(h - Y[c]) > 0; Y[c] = h; if (off <= half) crag[c] = steep[c] = red[c] = 0; else if (rock && h > 2 * y + 1) { crag[c] = dry[c] > 0.3 ? 2 : 1; continue; } else if (moved) crag[c] = steep[c] = 0;
     if (off < BED && !(trail[c] >= 1 && trail[c] <= 3)) { trail[c] = 6; cover[c] = id.ballast; } else if (moved && !trail[c] && Number.isNaN(wet[c])) cover[c] = off < DITCH ? id.gravel : natural(x, z, c);
   }

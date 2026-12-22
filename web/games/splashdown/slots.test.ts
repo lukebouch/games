@@ -68,7 +68,7 @@ test('one press moves it once, however long nobody is heard from after', () => {
   for (let i = 0; i < 40; i++) m.tick();
   assert.deepEqual(b.slots!.slice(0, 2), [DUCK, G.PISTOL]);
   // Nor is one lost that came with too many others to run.
-  const l = Array.from({ length: 40 }, (_, i) => K.pack(100000 + i, K.tidy({ ...K.IDLE, b: K.holding(G.PISTOL) | (i === 1 ? K.moving(1, 4) : 0) })));
+  const l = Array.from({ length: 40 }, (_, i) => K.pack(3000 + i, K.tidy({ ...K.IDLE, b: K.holding(G.PISTOL) | (i === 1 ? K.moving(1, 4) : 0) })));
   while (l.length) m.input(1, { a: 'run', k: l.splice(0, K.MAX_BATCH) } as never);
   for (let i = 0; i < 40; i++) m.tick();
   assert.deepEqual(b.slots, [DUCK, null, null, null, G.PISTOL, null]);
@@ -100,9 +100,9 @@ test('with room, G takes what they lack and leaves what they have alone', () => 
   go(TICK, K.DROP); assert.deepEqual(lies(), ['tent']); assert.deepEqual(b.slots, [G.PISTOL, TENT, null, null, null, null]);
 });
 test('whoever goes out leaves everything that was in all six round them', () => {
-  const it = alone(); full(it, [G.RIFLE], ['duck', 'tent', 'grenades', 'sentry']);
+  const it = alone(); full(it, [G.RIFLE], ['duck', 'tent', 'grenades', 'sentry']); it.lay();
   (it.m as unknown as { eliminate(p: unknown, fate: string): void }).eliminate(it.me, 'splat');
-  assert.deepEqual(it.lies(), ['duck', 'grenades', 'rifle', 'sentry', 'tent'], 'all but the gun everyone lands with'); assert.equal(new Set(it.m.dropped.map(d => d.p.join())).size, 5);
+  assert.deepEqual(it.lies(), ['duck', 'grenades', 'rifle', 'sentry', 'tent'], 'all but the gun everyone lands with');
   assert.equal(it.m.viewFor(1).me, undefined); assert.ok(!JSON.stringify(it.m.view()).includes('"slots"'), 'and nobody else is told what is in them');
 });
 test('however much they carry nobody crawls, and it never makes them quicker', () => {

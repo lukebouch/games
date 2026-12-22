@@ -181,6 +181,8 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
 .pb-hotbar canvas{position:absolute;inset:0;width:100%;height:100%}
 .pb-hotbar kbd{position:absolute;left:.3em;top:.05em;font:inherit;opacity:.85}
 .pb-hotbar :is(small,em){position:absolute;bottom:0;font:700 1em/1.35 var(--body);font-variant-numeric:tabular-nums}.pb-hotbar small{left:.28em}.pb-hotbar em{right:.28em;color:#ffcf3f}
+/* A gun's other tanks are up out of the way of how full it is, as a small slot has no room for both side by side. */
+.pb-hotbar small:not(:empty)+em{top:0;bottom:auto}
 .pb-hotbar .none{border-color:#20283a99;background:#20283a5c}.pb-hotbar .none kbd{opacity:.55}
 .pb-hotbar .low small{color:#ff9d8f}
 .pb-hotbar .on{border-color:#ffcf3f;background:#20283ae6;box-shadow:0 0 0 2px var(--ink)}
@@ -208,7 +210,7 @@ body:not(.touch,.pad) .pb-gear,body:is(.pad,:not(.touch)) .pb-view{display:none}
   & .pb-hotbar li{pointer-events:auto;touch-action:none;border-width:2px;border-radius:8px;overflow:visible}
   & .pb-hotbar li::before{border-radius:0 0 6px 6px}
   & .pb-hotbar.sort li:not(.none){border-bottom-width:2px;margin:0;height:var(--s)}
-  & .pb-hotbar kbd{display:none}
+  & .pb-hotbar kbd{display:none}& .pb-hotbar .none{display:block}
   & .pb-hotbar li b{border-radius:6px;bottom:calc(100% + 4px);font-size:12px}
   & .pb-hotbar li.up{translate:0 -10px}
   & .pb-loadout:has(.pb-hotbar:not([hidden])) .pb-ammo{display:none}

@@ -41,10 +41,11 @@ function yard(people = 2, seed = 4) {
   m.players.forEach((p, i) => { p.team = i % 2; put(p.id, i * 6); p.shield = 0; });
   go(0.3); for (const p of m.players) p.shield = 0;
   const who = (id: number) => m.find(id)!, body = (id: number) => who(id).body as Jumper;
-  const give = (id: number, kind: Kind) => { const p = who(id), gun = GUN_OF[kind]; if (gun !== undefined) { p.weapon.bag = [...P.bagOf(p.weapon), gunWith(gun)]; } else pocket(p, kind as Thing, POCKET[kind as Thing].most); };
+  let given: Thing = 'smoke';
+  const give = (id: number, kind: Kind) => { const p = who(id), gun = GUN_OF[kind]; if (gun !== undefined) { p.weapon.bag = [...P.bagOf(p.weapon), gunWith(gun)]; } else { pocket(p, kind as Thing, POCKET[kind as Thing].most); given = kind as Thing; } };
   const props = (kind?: Thing) => { const l = m.view().props, out: Prop[] = []; for (let i = 0; i < l.length; i += PROP) out.push({ id: l[i], kind: THINGS[l[i + 1]], by: l[i + 2], at: l[i + 3], x: l[i + 4], y: l[i + 5], z: l[i + 6], yaw: l[i + 7], n: l[i + 8] }); return kind ? out.filter(p => p.kind === kind) : out; };
-  /** Uses the first kind of thing they have once, looking that way. */
-  const use = (id: number, yaw = 0, pitch = 0) => { const b = K.holding(itemOf(kindsOf(who(id))[0] ?? 'smoke')); go(0.7, { [id]: { b, yaw, pitch } }); go(TICK, { [id]: { b: b | K.USE, yaw, pitch } }); };
+  /** Uses the kind of thing that was given last once, looking that way. */
+  const use = (id: number, yaw = 0, pitch = 0) => { const b = K.holding(itemOf(given)); go(0.7, { [id]: { b, yaw, pitch } }); go(TICK, { [id]: { b: b | K.USE, yaw, pitch } }); };
   return { m, go, put, who, body, give, props, use };
 }
 /** The yaw to look at `b` from `a`. */

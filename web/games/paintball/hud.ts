@@ -84,6 +84,7 @@ export type State = {
   /** Out for good: who they watch, or 0 for where they fell themselves, and whether there is anyone else to change to. */
   watch: { id: number; more: boolean; /** What Jump would turn them into. */ turns: string | null } | null;
   /** Whether they are something else by now, having gone out. */ soul: boolean;
+  /** What is being said on the radio, where there is one. */ radio?: string | null;
   /** How to change guns, while there is a choice and the cards aren't up. */
   change: string | null;
   /** Their gun lies where they put it down, and what to tell them about getting it back. */
@@ -199,7 +200,7 @@ export class Hud {
   private signal: AbortSignal;
   private myId: number;
   /** In the order they are drawn over each other. */
-  private picks; private top; private status; private feed; private bar; private meters; private card; private big; private sub; private note; private board; private ask; private watch; private end;
+  private picks; private top; private status; private feed; private bar; private meters; private card; private radio; private big; private sub; private note; private board; private ask; private watch; private end;
   /** `use` is told which item, or the light, was tapped in the bar, and `turn` which way to change who is watched. */
   constructor(stage: HTMLElement, signal: AbortSignal, people: () => readonly Person[], myId: number, choose: (g: G.Gun) => void, use: (i: G.Item | 'light') => void, turn: (by: 1 | -1 | 0) => void) {
     this.people = people; this.myId = myId; this.signal = signal;
@@ -219,6 +220,7 @@ export class Hud {
       m.rank && h(Progress, { key: 'rank', ...m.rank }),
     ]);
     this.card = this.part<Card>('pb-card', c => [h('b', null, c.title), h('ul', null, c.lines.map(l => h('li', { key: l.say, class: l.done ? 'done' : '' }, l.say, l.how && h('i', null, l.how)))), c.note && h('small', null, c.note)]);
+    this.radio = this.part<string>('pb-radio', s => [h('i', null), h('span', { key: s }, s)]);
     this.meters = this.part<Meter[]>('pb-meters', l => l.map(m => h('div', { key: m.label, class: m.low ? 'low' : '', style: { '--n': m.n, '--m': m.c } }, h('span', null, m.label), h('i', { role: 'progressbar', 'aria-label': m.label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(m.n * 100) }))));
     this.root.append(el('div', 'pb-loadout', this.bar.root, this.ammo));
     this.big = this.part<string>('pb-big', s => s);
@@ -234,7 +236,7 @@ export class Hud {
       turns && h(Button, { key: 't', label: turns, act: () => turn(0), children: h('small', null, turns, forDevice({ keys: h('br', null), pad: h('br', null), touch: null }), forDevice({ keys: 'Space', pad: 'A', touch: null })) }),
     ]);
     this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
-    this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
+    this.status.root.role = this.radio.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
     for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });
   }
@@ -325,7 +327,7 @@ export class Hud {
     }
     // Preact panels only need to refresh when the view, own state, or discrete HUD state changes.
     const guns = s.bag?.map(b => `${b.gun},${b.ammo},${b.spare},${+!!b.gold}`).join(' ') ?? '';
-    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
+    const stateKey = `${guns}|${s.worn?.join() ?? ''}|${s.meters?.map(m => `${m.label}${m.n}${+!!m.low}`).join() ?? ''}|${s.card?.lines.map(l => `${l.how}${+l.done}`).join() ?? ''}|${s.card?.note ?? ''}|${s.gun}|${s.item}|${+s.alive}|${+s.scores}|${+s.safe}|${+s.lift}|${s.coaster}|${s.light}|${s.change ?? ''}|${s.bare ?? ''}|${s.lesson ?? ''}|${s.status ?? ''}|${s.watching}|${s.watch ? `${s.watch.id},${+s.watch.more},${device()}` : ''}|${+s.auto}|${+s.soul}|${s.radio ?? ''}|${s.pick ? `${s.pick.on},${+s.pick.keys},${s.pick.c}` : ''}`;
     if (v === this.lastV && own === this.lastOwn && stateKey === this.lastStateKey) return;
     this.lastV = v; this.lastOwn = own; this.lastStateKey = stateKey;
     const teams = G.isTeams(v.mode), hill = G.isHill(v.mode);
@@ -345,6 +347,7 @@ export class Hud {
     this.bar.show(mine ? { slots: [...(bag ?? []), ...rest], worn: s.worn ?? [], light: s.light, rank: explore || s.unranked ? null : { n: rank.n, points: rank.points - G.rankStart(rank.n) } } : null);
     this.meters.show(mine && s.meters?.length ? s.meters : null);
     this.card.show(mine && s.card ? s.card : null);
+    this.radio.show(v.phase === 'play' && s.radio || null);
     // The middle of the screen.
     let big = '', sub: { words: string; by?: Who } = { words: '' };
     const out = !s.spectating && own.back !== undefined, gone = !s.spectating ? own.out : undefined;

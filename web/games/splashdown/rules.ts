@@ -2,7 +2,7 @@ import { defineGame } from '../../kit/game.ts';
 import { PROXIMITY, TEAM_RADIO } from '../../kit/proximity.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import * as G from '../paintball/rules.ts';
-import type { Input } from '../paintball/wire.ts';
+import type { Input } from './wardrobe/wish.ts';
 import type { Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 

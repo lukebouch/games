@@ -1,7 +1,8 @@
 // Splashdown's screen: Paintball's field, with the plane, the way down and the finds drawn into it.
 import { field, openField } from '../paintball/open.ts';
 import type { Level } from '../paintball/level.ts';
-import type { Input } from '../paintball/wire.ts';
+import type { Input } from './wardrobe/wish.ts';
+import { favourites } from './wardrobe/favourites.ts';
 import { wire } from '../paintball/protocol.ts';
 import { Outdated } from '../../shared/client/load.ts';
 import type { Context, Screen } from '../../kit/game.ts';
@@ -34,6 +35,6 @@ field.prefetch();
 function open(ctx: Context<Settings, Input>): Screen<View, Own> {
   void level().catch(() => {});
   const inner = Object.create(ctx, { settings: { get: () => asPaintball(ctx.settings) } }) as Parameters<typeof openField>[0];
-  return openField(inner, { name: NAME, song: SONG, coaster: 'Comet', slots: SLOTS, level, step, open: ride }) as Screen<View, Own>;
+  return openField(inner, { name: NAME, song: SONG, coaster: 'Comet', slots: SLOTS, level, step, open: ride, ...(ctx.spectating ? {} : { options: favourites(ctx.send) }) }) as Screen<View, Own>;
 }
 export const splashdown = GAME.client({ art, tutorial, open, wire: wire as never });

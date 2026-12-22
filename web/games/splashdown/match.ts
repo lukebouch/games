@@ -9,7 +9,6 @@ import { fieldFor, inRing } from '../paintball/ring.ts';
 import * as P from '../paintball/physics.ts';
 import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
-import { read, type Input } from '../paintball/wire.ts';
 import { lieAt, sees, type World } from '../paintball/world.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import { chests } from './chests/chests.ts';
@@ -34,6 +33,8 @@ import { twist } from './twists/server.ts';
 import { awards } from './finale/awards.ts';
 import { badges } from './badges/server.ts';
 import { gulls } from './gull/server.ts';
+import { wardrobe, type Wardrobe } from './wardrobe/server.ts';
+import { read, type Input } from './wardrobe/wish.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -73,6 +74,7 @@ export class Splashdown extends PaintballMatch {
   /** Asked in this order whenever only one of them can answer. */
   readonly parts: readonly Part[];
   private readonly town: ReturnType<typeof visitors>;
+  private readonly clothes: Wardrobe;
   /** Whichever of them a ball last met. */
   private met: Part | null = null;
 
@@ -85,12 +87,13 @@ export class Splashdown extends PaintballMatch {
     const { swap } = DAYS[this.day];
     this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
     if (this.crew) { this.crew.arms = p => this.pick(p); this.crew.quest = p => this.quest(p); this.crew.keen = () => { const whole = ctx.settings.minutes * 60; return lerp(R.CALM, 1, clamp((1 - this.phase.left * TICK / whole - R.EARLY) / (R.BOLD - R.EARLY), 0, 1)); }; }
   }
+  override input(id: number, i: Input) { if (i.a !== 'wear') return super.input(id, i); const p = this.find(id); if (p) this.clothes.wish(p, { hat: i.hat ?? -1, canopy: i.canopy ?? -1 }); }
   private host(): Host {
     // Inside its getters `this` is the host itself.
     const players = () => this.players, ticks = () => this.ticks, played = () => (this.phase.is('play') ? this.phase.t * TICK : 0), left = () => this.phase.left * TICK, lying = () => this.dropped, ring = () => this.ring!, over = () => this.phase.is('over');

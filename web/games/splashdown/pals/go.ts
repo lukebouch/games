@@ -110,8 +110,8 @@ function walk(w: World, p: Pal, dt: number, vx: number, vz: number, tide?: Tide)
     const dx = -Math.sin(p.yaw) * p.v * dt, dz = -Math.cos(p.yaw) * p.v * dt;
     let hit = true;
     // Along whatever is in the way, if not straight on.
-    for (const [x, z] of [[dx, dz], [dx, 0], [0, dz]]) {
-      const y = tread(w, p.kind, p.x + x, p.z + z, p.y, tide);
+    for (let i = 0; i < 3; i++) {
+      const x = i < 2 ? dx : 0, z = i === 1 ? 0 : dz, y = tread(w, p.kind, p.x + x, p.z + z, p.y, tide);
       if (!(y - p.y <= STEP) || found.swims && !p.swims && p.kind.float === undefined) continue;
       if (p.y - y > STEP) { leapTo(p, p.x + x * 5, y, p.z + z * 5); return; }
       p.x += x; p.z += z; p.y = y; p.wet = found.wet; p.swims = found.swims; hit = x !== dx || z !== dz; break;

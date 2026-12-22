@@ -16,6 +16,7 @@ import { swim } from './sea/swim.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
 import { slidesOn, snowed } from './tempest/snowed.ts';
 import { blowsOn, sailed, whirled } from './tempest/whirled.ts';
+import { digest, fed } from './forage/step.ts';
 import { keepOut } from './toys/toy.ts';
 import { holdAt } from './hold.ts';
 import type { Jumper, Way } from './jumper.ts';
@@ -69,11 +70,11 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   // The gun they hold out is the one they want in hand, if they carry it.
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m);
-  onward(b); blowsOn(b); slidesOn(b);
+  onward(b); blowsOn(b); slidesOn(b); digest(w, b, k);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
     // With a tide, the sea isn't where it was.
-    const ball = afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops);
+    const go = (k: K.Control) => afoot(b.tide ? drained(w) : w, b, m, k, wings, tick, drops), ball = b.ate ? fed(w, b, k, go) : go(k);
     if (b.tide) b.wade ||= wading(w, b);
     keepOut(w, b);
     return ball;

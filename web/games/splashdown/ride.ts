@@ -1,27 +1,65 @@
 // What Splashdown draws into Paintball's field and says over it.
-import type { Extra } from '../paintball/arena.ts';
+import type { Extra, Hang } from '../paintball/arena.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { still } from '../../kit/canvas/motion.ts';
 import { forDevice } from '../../kit/input/device.ts';
 import { mmss } from '../../kit/format.ts';
+import { clamp, lerp, angle as turn } from '../../kit/math.ts';
 import { ALIVE } from '../paintball/protocol.ts';
 import type { Weapon } from '../paintball/physics.ts';
 import { PISTOL } from '../paintball/rules.ts';
-import { canJump, type Jumper } from './drop.ts';
-import { balloonAt, headingOf, secondsOf, standAt } from './flight.ts';
+import { colorOf } from '../paintball/look.ts';
+import { canopy, heap, hung, lying, type Heap, type Shape } from './chute.ts';
+import { canJump, heightOver, type Jumper } from './drop.ts';
+import { BEYOND, PACE, planeAt, headingOf, secondsOf, standAt } from './flight.ts';
 import { GUN_OF, KINDS, NAMES, type Kind } from './gear.ts';
-import { balloon, find, smock } from './models.ts';
+import { find, plane, smock } from './models.ts';
+import { PIECE, crumple, engines, rush, unfurl } from './sounds.ts';
 import { LOOT, PLACES } from './places.ts';
-import type { View } from './protocol.ts';
+import { AIR, type Chute, type View } from './protocol.ts';
 import { REACH } from './rules.ts';
 
 /** How far off finds are drawn, in metres, and the most at once. */
 const SEEN = 75, MOST = 28;
-/** Seconds the balloon goes on past the far shore before it is gone. */
-const GONE = 14;
+/** Seconds the plane goes on past the far shore before it is gone. */
+const GONE = 9;
+/** Seconds that how to fly stays up once a canopy is open, and how low it says to flare, in metres. */
+const TAUGHT = 9, FLARE = 16;
+/** How far up over the jumper the camera looks from, and how far back: falling, then under a canopy. */
+const CLOSE = { up: 0.5, back: 4.5 }, WIDE = { up: 2.6, back: 10.5 };
+/** Someone in the air as drawn: eased from one view to the next. */
+type Flyer = Shape & { seen: number };
 
-export const ride: Extra['open'] = ({ field, me }) => {
-  let v: View | null = null, t = 0, burn = 0;
+export const ride: Extra['open'] = ({ field, me, myId, world, tell }) => {
+  let v: View | null = null, t = 0, time = 0;
+  const flyers = new Map<number, Flyer>(), heaps = new Map<number, Heap & { at: number }>(), colours = new Map<number, string>();
+  /** When the next piece of each noise that goes on is due, and when your canopy opened. */
+  let hum = 0, blow = 0, openedAt = 0;
+  /** How far round your canopy has taken you. */
+  let round = 0;
+  const mine = () => me() as (Jumper & Weapon) | null;
+  /** Eases how someone is drawn toward how they are, `k` of the way. */
+  function ease(id: number, a: Shape, k: number) {
+    let f = flyers.get(id);
+    if (!f) flyers.set(id, f = { ...a, seen: time });
+    f.seen = time;
+    f.head = turn(f.head + turn(a.head - f.head) * k);
+    for (const n of ['open', 'nose', 'bank', 'left', 'right'] as const) f[n] += (a[n] - f[n]) * k;
+  }
+  /** Down where they landed. It falls if they were seen coming down, and otherwise has been there a while. */
+  function lay(c: Chute) {
+    const w = world();
+    if (heaps.has(c.by) || !w) return;
+    const from = flyers.get(c.by);
+    heaps.set(c.by, { ...heap(w, c, from ? { ...from } : null), at: from && !still() ? time : -Infinity });
+    if (c.by === myId && from) tell(crumple, 0, 0.8);
+  }
+  function noises(dt: number, m: Jumper | null) {
+    hum -= dt; blow -= dt;
+    if (m?.aboard && hum <= 0) { hum = PIECE / 2; tell(engines, 0, 0.5); }
+    if (m?.air && blow <= 0) { blow = PIECE / 2; tell(rush(Math.hypot(m.vx, m.vy, m.vz)), clamp(m.air.bank * 0.4, -0.4, 0.4), 0.8); }
+    if (m?.air?.open && !openedAt) { openedAt = time; tell(unfurl); } else if (!m?.air) openedAt = 0;
+  }
   const near: { d: number; kind: Kind; x: number; y: number; z: number }[] = [];
   /** Everything lying about. */
   const each = (f: (kind: Kind, x: number, y: number, z: number) => void) => {
@@ -29,32 +67,61 @@ export const ride: Extra['open'] = ({ field, me }) => {
     for (const d of v!.dropped) f(d.kind, ...d.p);
   };
   return {
-    view(next) { v = next as View; },
+    view(next) { v = next as View; for (const p of v.players) colours.set(p.id, colorOf(p)); },
     frame(dt, tick, part) {
       if (!v) return;
-      const a = (me() as Jumper | null)?.aboard;
-      // Aboard, it goes by your own controls. Otherwise by the moment everyone else is drawn at. Easing between the two, it never jumps.
-      const to = a ? Math.max(0, a.t - 1 + part) * TICK : Math.max(0, v.aloft - (v.tick - tick)) * TICK;
-      t = v.phase === 'ready' ? 0 : Math.abs(to - t) > 1 ? to : t + dt + (to - t - dt) * (a ? 1 : Math.min(1, dt * 3));
-      // A puff on the burner now and then.
-      burn += ((!still() && t % 7 < 1.6 ? 1 : 0.12) - burn) * Math.min(1, dt * 6);
+      time += dt;
+      const m = mine(), a = m?.aboard;
+      // Aboard, it goes by your own controls, otherwise by the moment everyone else is drawn at, and in the countdown it is on its way in. Easing between them, it never jumps.
+      const to = v.phase === 'ready' ? -v.left : a ? (a.t - 1 + part) * TICK : Math.max(0, v.aloft - (v.tick - tick)) * TICK;
+      t = Math.abs(to - t) > 1 ? to : t + dt + (to - t - dt) * (a && v.phase !== 'ready' ? 1 : Math.min(1, dt * 3));
+      for (let i = 0; i < v.air.length; i += AIR) {
+        const [id, open, head, nose, bank, left, right] = v.air.slice(i, i + AIR);
+        if (id !== myId || !m) ease(id, { open, head, nose, bank, left, right }, 1 - Math.exp(-dt * 11));
+      }
+      if (m?.air) {
+        const was = flyers.get(myId)?.head;
+        ease(myId, m.air, 1 - Math.exp(-dt * 28));
+        // Falling, they turn to face the way they look, so only a canopy takes the view round with it.
+        if (m.air.open && was !== undefined) round += turn(flyers.get(myId)!.head - was);
+      }
+      for (const c of v.chutes) lay(c);
+      // Yours is down as soon as you are, without waiting for word of it.
+      if (m?.laid) lay({ by: myId, p: [m.laid[0], m.laid[1], m.laid[2]], yaw: m.laid[3] });
+      for (const [id, f] of flyers) if (f.seen < time - 0.5) flyers.delete(id);
+      noises(dt, v.phase === 'over' ? null : m);
     },
     seat(id) {
       const n = v?.aboard.indexOf(id) ?? -1;
       return n < 0 ? null : standAt(v!.flight, n, t);
     },
-    wings: id => !!v?.gliding.includes(id),
+    hang(id) {
+      const f = flyers.get(id);
+      if (!f || f.seen < time) return null;
+      // Flat on their front, arms out, until the canopy pulls them upright.
+      const flat = 1 - clamp(f.open * 2.2, 0, 1), reach = (s: -1 | 1, pulled: number) => [s * lerp(0.36, 0.72, flat), lerp(1.12 - 0.72 * pulled, 0.72, flat), lerp(-0.12, -0.2, flat)] as const;
+      return { yaw: f.head, pitch: f.nose - 1.35 * flat, roll: f.bank, hands: [reach(-1, f.left), reach(1, f.right)] } satisfies Hang;
+    },
+    air() {
+      const f = flyers.get(myId);
+      if (!mine()?.air || !f) return null;
+      return { yaw: round, roll: f.open ? f.bank : 0, up: lerp(CLOSE.up, WIDE.up, f.open), back: lerp(CLOSE.back, WIDE.back, f.open) };
+    },
     wear(id, r) { if (v?.smocks.includes(id)) smock(r); },
-    draw(now, light) {
+    draw(now, light, at) {
       if (!v) return;
       const things = field.things, r = things.rig, c = field.cam.position;
+      things.light = light;
       if (t < secondsOf(v.flight) + GONE) {
-        const b = balloonAt(v.flight, t);
-        if (field.inView(b.x, b.y + 16, b.z, 26)) {
-          things.light = light;
-          balloon(r.reset().move(b.x, b.y, b.z).ry(headingOf(v.flight)), still() ? 0 : now, burn);
-        }
+        const p = planeAt(v.flight, t);
+        if (field.inView(p.x, p.y + 2, p.z, 18)) plane(r.reset().move(p.x, p.y, p.z).ry(headingOf(v.flight)), still() ? 0.02 : now, v.phase === 'play' && t * PACE > BEYOND);
       }
+      for (const [id, f] of flyers) {
+        if (!f.open || f.seen < time) continue;
+        const p = at(id);
+        if (p && field.inView(p.x, p.y + 4, p.z, 7)) canopy(hung(r, p.x, p.y + 1.25, p.z, f), f, colours.get(id) ?? '#f4ecd6', still() ? 0 : now);
+      }
+      for (const [id, q] of heaps) if (field.inView(q.x, q.y + 2, q.z, 9)) lying(r, q, colours.get(id) ?? '#f4ecd6', time - q.at);
       near.length = 0;
       each((kind, x, y, z) => { const d = Math.hypot(x - c.x, y - c.y, z - c.z); if (d < SEEN && field.inView(x, y + 0.7, z, 1.2)) near.push({ d, kind, x, y, z }); });
       near.sort((p, q) => p.d - q.d);
@@ -62,10 +129,15 @@ export const ride: Extra['open'] = ({ field, me }) => {
       for (const f of near.slice(0, MOST)) find(r.reset().move(f.x, f.y, f.z), f.kind, still() ? 0 : now);
     },
     ask() {
-      const m = me() as (Jumper & Weapon) | null;
+      const m = mine();
       if (!v || !m || v.phase === 'over') return null;
       if (m.aboard) return canJump(m.aboard) && v.phase === 'play' ? `${forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' })} to jump out` : 'Jumping starts over the island';
-      if (m.drop) return 'Look where you want to land: down to dive, up to glide';
+      if (m.air) {
+        if (!m.air.open) return `${forDevice({ keys: 'Press Space', pad: 'Press A', touch: 'Tap Jump' })} to open your parachute`;
+        const w = world();
+        if (w && m.vy < 0 && heightOver(w, m, FLARE) < FLARE) return `${forDevice({ keys: 'Hold S', pad: 'Pull the left stick back', touch: 'Drag back on the left' })} to flare and land softly`;
+        return time - openedAt < TAUGHT ? forDevice({ keys: 'A and D steer · W dives · S brakes', pad: 'Left stick steers · Up dives · Down brakes', touch: 'Drag on the left to steer · Up dives · Down brakes' }) : null;
+      }
       let here: string | null = null;
       each((kind, x, y, z) => {
         const gun = GUN_OF[kind];
@@ -77,9 +149,10 @@ export const ride: Extra['open'] = ({ field, me }) => {
       if (!v) return '';
       if (v.phase === 'ready') return 'Pick a place to land';
       const left = v.players.filter(p => p.f & ALIVE).length, ring = v.ring!;
-      return `${left} left · ${v.left <= ring.s ? 'The ring is closing' : `The ring closes in ${mmss(v.left - ring.s)}`}`;
+      const m = mine(), w = world(), high = m?.air && w ? `${Math.round(heightOver(w, m))} m up · ` : '';
+      return `${high}${left} left · ${v.left <= ring.s ? 'The ring is closing' : `The ring closes in ${mmss(v.left - ring.s)}`}`;
     },
-    idle() { const m = me() as Jumper | null; return !!m && !!(m.aboard || m.drop); },
+    idle() { const m = mine(); return !!m && !!(m.aboard || m.air); },
     names: PLACES,
   };
 };

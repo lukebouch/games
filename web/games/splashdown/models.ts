@@ -1,6 +1,6 @@
-// The balloon everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
+// The plane everyone comes in on, what lies about to be found, and the smock, out of boxes like the rest of Paintball.
 import { GUN_OF, type Kind } from './gear.ts';
-import { BASKET_L, BASKET_W, RIM } from './flight.ts';
+import { HOLD_L, HOLD_W } from './flight.ts';
 import { C } from '../paintball/look.ts';
 import { STEEL, gunModel } from '../paintball/guns.ts';
 import { grenade, sentry } from '../paintball/models.ts';
@@ -8,113 +8,70 @@ import type { Rig } from '../../kit/three/rig.ts';
 
 const { ink, cream, yellow } = C;
 const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', ORANGE = '#ff8a1f', PURPLE = '#8f5be8';
-const CANE = '#d79b56', REED = '#b87a3d', SHADE = '#8a5630', BOARD = '#c08a52', HIDE = '#7a4526', ROPE = '#e6d3a3', SACK = '#cdb487', TIE = '#a3875a', FIRE = '#ffb52e', HOT = '#ffe680';
+const HIDE = '#7a4526', SHELL = '#f4ecd6', SHADE = '#d3c5a4', DECK = '#5b6478', RIB = '#8d97ab', GLASS = '#2b4a6b';
 const Q = Math.PI / 4;
 
-// ---- The balloon
+// ---- The plane
 
-/** How many strips of cloth go round it, and how far one is turned from the next. */
-const GORES = 24, TURN = Math.PI * 2 / GORES, HALF = Math.tan(TURN / 2) * 2;
-/** Its envelope from the mouth up, in rings: how far out each is, how high its foot, and how tall it is. */
-const RINGS: readonly (readonly [r: number, y: number, h: number])[] = [
-  [3.3, 6.7, 1.3], [4.7, 8, 1.6], [6.5, 9.6, 1.8], [8.2, 11.4, 2], [9.6, 13.4, 2.2], [10.6, 15.6, 2.4], [11, 18, 2.6],
-  [10.8, 20.6, 2.4], [10.2, 23, 2.2], [9.2, 25.2, 2], [7.8, 27.2, 1.8], [6, 29, 1.5], [3.9, 30.5, 1.2],
-];
-/** Each ring is thick enough to reach in behind the ones beside it, so no daylight shows through the steps. */
-const THICK = RINGS.map(([r], i) => r - Math.min(r, RINGS[i - 1]?.[0] ?? r, RINGS[i + 1]?.[0] ?? 3) + 0.4);
-/** Ring by ring, the colour of each strip: red and blue between cream, with a belt of yellow checks round the middle. */
-const CLOTH = RINGS.map((_, i) => Array.from({ length: GORES }, (_, g) =>
-  i === 0 ? (g & 1 ? ORANGE : yellow) : i === 6 ? (g & 1 ? yellow : cream) : g & 1 ? cream : g & 2 ? BLUE : RED));
-/** Paint that has hit it: on which strip, how high, how far out and how big. */
-const SPLATS: readonly (readonly [g: number, y: number, r: number, k: number, c: string])[] = [
-  [1, 24.6, 10.2, 1, TEAL], [5, 14.9, 9.75, 1.1, PURPLE], [11, 25, 10.1, 1.1, ORANGE], [15, 15.2, 9.8, 1, TEAL], [19, 24.4, 10.2, 1.05, PURPLE], [21, 14.6, 9.7, 0.9, ORANGE],
-];
-const FLAGS = [RED, yellow, BLUE, TEAL, ORANGE] as const;
-/** The walls stand outside the floor, so all of it is there to stand on. */
-const X = BASKET_W / 2, Z = BASKET_L / 2, WALL = 0.16;
+const X = HOLD_W / 2, Z = HOLD_L / 2, TOP = 2.75;
+/** Where the engines hang under the wing. */
+const ENGINES = [-5.6, 5.6];
 
-function envelope(r: Rig) {
-  for (let g = 0; g < GORES; g++) {
-    // Every other strip is set in and up a little, so they look puffed up, and never share a face.
-    const odd = g & 1, inset = odd * 0.28, lift = odd * 0.12;
-    r.push().ry(g * TURN);
-    for (let i = 0; i < RINGS.length; i++) { const [out, y, h] = RINGS[i], d = THICK[i]; r.up((out - inset) * HALF + 0.04, h, d, CLOTH[i][g], 0, y + lift, d / 2 + inset - out); }
+function hull(r: Rig) {
+  // The belly, under a floor people stand on, with a painted edge to mind.
+  r.up(HOLD_W, 0.14, HOLD_L, DECK, 0, -0.14, 0).up(HOLD_W + 0.24, 0.3, HOLD_L, RED, 0, -0.44, 0).up(HOLD_W - 0.7, 0.45, HOLD_L + 1, SHELL, 0, -0.86, 0).up(HOLD_W - 2, 0.2, HOLD_L, SHADE, 0, -1.04, 0);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) r.up(0.2, 0.03, HOLD_L / 12, i & 1 ? ink : yellow, s * (X - 0.1), 0, (i + 0.5) * HOLD_L / 12 - Z);
+  for (let i = -2; i <= 2; i++) r.up(0.05, 0.02, HOLD_L - 0.6, RIB, i * 0.7, 0, 0);
+  // The roof, and the ribs that hold it up beside the open sides.
+  r.up(HOLD_W + 0.24, 0.42, HOLD_L, SHELL, 0, TOP, 0).up(HOLD_W - 0.6, 0.3, HOLD_L, SHELL, 0, TOP + 0.42, 0).up(HOLD_W + 0.28, 0.14, HOLD_L, BLUE, 0, TOP + 0.05, 0);
+  for (const s of [-1, 1]) for (const z of [-Z + 0.12, -Z / 3, Z / 3, Z - 0.12]) r.up(0.2, TOP, 0.24, SHELL, s * (X + 0.02), 0, z).up(0.08, TOP, 0.3, RIB, s * (X - 0.1), 0, z);
+  for (let i = 0; i < 5; i++) r.up(HOLD_W, 0.1, 0.12, RIB, 0, TOP - 0.1, (i - 2) * 2.4);
+  // A cable down the middle with straps to hold.
+  r.up(0.05, 0.05, HOLD_L, STEEL, 0, TOP - 0.3, 0);
+  for (let i = 0; i < 9; i++) r.up(0.06, 0.34, 0.03, yellow, 0, TOP - 0.62, (i - 4) * 1.3).up(0.2, 0.05, 0.05, yellow, 0, TOP - 0.66, (i - 4) * 1.3);
+}
+function nose(r: Rig) {
+  // A wall behind the pilots, then the front of it narrowing in steps.
+  r.up(HOLD_W, TOP, 0.16, RIB, 0, 0, -Z - 0.06).up(1, 2, 0.06, HIDE, 0, 0, -Z + 0.04);
+  for (const [w, y, h, d, z, c] of [[5.1, -0.8, 4, 1.7, 0.95, SHELL], [4.5, -0.7, 3.4, 1.3, 2.4, SHELL], [3.7, -0.6, 2.4, 1.1, 3.55, SHELL], [2.7, -0.45, 1.8, 0.8, 4.45, SHELL], [1.6, -0.2, 1.1, 0.5, 5.05, RED]] as const) r.up(w, h, d, c, 0, y, -Z - z);
+  r.up(4.54, 0.3, 1.34, RED, 0, -0.1, -Z - 2.4).up(5.14, 0.3, 1.74, RED, 0, -0.1, -Z - 0.95).up(3.74, 0.3, 1.14, RED, 0, -0.1, -Z - 3.55);
+  r.up(3.9, 0.85, 0.2, GLASS, 0, 1.7, -Z - 3.02).up(4.56, 0.8, 0.8, GLASS, 0, 1.72, -Z - 2.45).up(0.14, 0.9, 0.24, SHELL, 0, 1.68, -Z - 3.03);
+}
+function tail(r: Rig) {
+  // It rises to a point over the ramp, which is let down behind.
+  for (const [w, y, h, d, z] of [[4.9, 2.55, 1.05, 2.4, 1.2], [4, 2.7, 1.05, 2.4, 3.6], [3, 2.9, 0.95, 2.2, 5.9], [1.9, 3.1, 0.8, 2, 8]] as const) r.up(w, h, d, SHELL, 0, y, Z + z).up(w + 0.04, 0.14, d, BLUE, 0, y + 0.18, Z + z);
+  for (const s of [-1, 1]) r.push().move(s * (X - 0.1), 1.6, Z + 1).rx(-0.5).box(0.16, 1.7, 2.5, SHELL).pop();
+  r.push().move(0, -0.14, Z).rx(-0.42).box(HOLD_W - 0.8, 0.16, 3.4, DECK, 0, 0, 1.7);
+  for (let i = 0; i < 5; i++) r.box(HOLD_W - 1.2, 0.04, 0.1, i & 1 ? ink : yellow, 0, 0.1, 0.5 + i * 0.6);
+  r.pop();
+  // The fin, with the badge on it, and the little wing on top.
+  for (const [h, d, y, z] of [[1.6, 3.6, 3.7, 7.4], [1.6, 3, 5.3, 8], [1.4, 2.4, 6.9, 8.6]] as const) r.up(0.3, h, d, BLUE, 0, y, Z + z);
+  for (const s of [-1, 1]) r.push().move(s * 0.17, 5.5, Z + 7.8).box(0.05, 1.1, 1.3, yellow).box(0.05, 1.6, 0.7, yellow).box(0.05, 0.4, 1.9, yellow, 0, 0.1, 0).box(0.05, 0.9, 0.24, yellow, 0, -0.9, 0.3).box(0.08, 0.5, 0.6, RED).pop();
+  r.up(9.6, 0.24, 1.9, SHELL, 0, 8.3, Z + 8.9).up(9.64, 0.26, 0.4, RED, 0, 8.29, Z + 8.1);
+}
+function wing(r: Rig, t: number) {
+  r.up(5, 0.5, 4.4, SHELL, 0, TOP + 0.6, -1.6);
+  for (const s of [-1, 1]) {
+    r.push().move(s * 2.4, TOP + 0.85, -1.6).rz(s * 0.035);
+    r.box(6, 0.42, 3.8, SHELL, s * 3, 0, 0).box(5, 0.32, 3.1, SHELL, s * 8.4, 0, -0.1).box(3, 0.24, 2.5, RED, s * 12.3, 0, -0.2).box(8, 0.12, 0.7, SHADE, s * 5.4, -0.04, 1.75);
+    r.box(0.24, 0.24, 0.4, s < 0 ? RED : '#4fd06a', s * 13.9, 0, -0.4).pop();
+  }
+  for (const [i, x] of ENGINES.entries()) {
+    r.up(1.2, 1.15, 3.4, SHELL, x, TOP + 0.05, -3.2).up(1.24, 0.26, 3.44, BLUE, x, TOP + 0.5, -3.2).up(0.9, 0.85, 0.5, ink, x, TOP + 0.2, -5.1).box(0.42, 0.42, 0.6, yellow, x, TOP + 0.62, -5.5);
+    // Turning too fast to follow, so a frame shows them anywhere round.
+    r.push().move(x, TOP + 0.62, -5.55).rz((i ? -1 : 1) * t * 23);
+    for (let k = 0; k < 2; k++) r.push().rz(k * Math.PI / 2).box(0.26, 4.1, 0.07, ink).box(0.27, 0.4, 0.08, yellow, 0, 1.86, 0).box(0.27, 0.4, 0.08, yellow, 0, -1.86, 0).pop();
     r.pop();
   }
-  for (let i = 0; i < 3; i++) r.push().ry(i * Math.PI / 6).up(6.1, 1.7, 6.1, yellow, 0, 30.9 + i * 0.01, 0).up(3.2, 0.7, 3.2, RED, 0, 32.4 + i * 0.01, 0).pop();
-  r.up(0.5, 0.7, 0.5, cream, 0, 33, 0);
-  for (const [g, y, out, k, c] of SPLATS) {
-    r.push().ry(g * TURN).move(0, y, -out).scale(k);
-    r.box(1.5, 1.3, 0.5, c).box(0.9, 1.9, 0.44, c, 0.1, 0, 0).box(2.1, 0.6, 0.4, c, 0, 0.12, 0).box(0.3, 1.5, 0.4, c, -0.45, -1.1, 0).box(0.4, 0.4, 0.42, c, 0.85, 1, 0);
-    r.pop();
-  }
+  // Wheels, which stay out.
+  for (const s of [-1, 1]) r.up(0.8, 0.9, 2.8, SHELL, s * (X + 0.1), -1.2, 1.2).box(0.34, 1, 1, ink, s * (X + 0.2), -1.4, 0.7).box(0.34, 1, 1, ink, s * (X + 0.2), -1.4, 1.8);
+  r.box(0.3, 0.8, 0.8, ink, 0, -1.4, -Z - 2.2);
 }
-/** One side of the basket, `l` long, from its middle at the rig and facing out along -z, woven of `n` across. */
-function side(r: Rig, l: number, n: number) {
-  const w = l / n, h = (RIM - 0.1) / 4;
-  r.up(l, RIM + 0.05, WALL - 0.08, SHADE, 0, -0.13, -WALL / 2);
-  for (let row = 0; row < 4; row++) for (let i = row & 1; i < n; i += 2) r.up(w + 0.05, h - 0.03, WALL, row & 1 ? REED : CANE, (i + 0.5) * w - l / 2, row * h + 0.015, -WALL / 2);
-}
-/** The front and right of the basket once more, for a drawing seen from there to paint over whoever is inside. */
-export function nearSides(r: Rig) {
-  r.push().move(0, 0, -Z); side(r, BASKET_W, 7); r.pop();
-  r.push().ry(-Math.PI / 2).move(0, 0, -X); side(r, BASKET_L, 11); r.pop();
-  r.up(0.3, 0.17, BASKET_L + 0.6, HIDE, X + 0.15, RIM - 0.17, 0).up(BASKET_W, 0.17, 0.3, HIDE, 0, RIM - 0.17, -Z - 0.15).up(0.24, 3.4, 0.24, SHADE, X + 0.16, -0.28, -Z - 0.16);
-}
-function basket(r: Rig) {
-  for (let i = 0; i < 6; i++) r.up(BASKET_W / 6, 0.12, BASKET_L, i & 1 ? BOARD : CANE, (i + 0.5) * BASKET_W / 6 - X, -0.12, 0);
-  r.up(BASKET_W + WALL * 2, 0.16, BASKET_L + WALL * 2, HIDE, 0, -0.28, 0);
-  for (const s of [-1, 1]) r.up(0.3, 0.16, BASKET_L + 0.9, SHADE, s * 2.3, -0.44, 0);
-  // Paint has hit it from below, for whoever looks up.
-  r.up(2.2, 0.06, 2.6, yellow, 0, -0.33, 0.4).up(3, 0.05, 1.3, yellow, 0.2, -0.32, 0.7).up(1.1, 0.05, 4.4, yellow, -0.3, -0.325, 0.3).up(0.8, 0.05, 0.8, yellow, 1.1, -0.32, -1.7).up(1, 0.08, 1, RED, 0, -0.35, 0.4);
-  for (const s of [-1, 1]) {
-    r.push().ry(s > 0 ? 0 : Math.PI).move(0, 0, -Z); side(r, BASKET_W, 7); r.pop();
-    r.push().ry(s * Math.PI / 2).move(0, 0, -X); side(r, BASKET_L, 11); r.pop();
-    // A padded rail along the top, no nearer than the walls.
-    r.up(0.3, 0.17, BASKET_L + 0.6, HIDE, s * (X + 0.15), RIM - 0.17, 0).up(BASKET_W, 0.17, 0.3, HIDE, 0, RIM - 0.17, s * (Z + 0.15));
-    // The badge on each side: a splat of yellow with a drip.
-    r.push().ry(s * Math.PI / 2).move(0, 0.44, -X - WALL - 0.02).box(0.95, 0.5, 0.08, yellow).box(0.5, 0.68, 0.07, yellow).box(1.3, 0.2, 0.07, yellow, 0, 0.04, 0).box(0.14, 0.5, 0.07, yellow, -0.3, -0.36, 0).box(0.4, 0.26, 0.1, RED).pop();
-  }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (X + 0.16), z = sz * (Z + 0.16);
-    r.up(0.24, 3.4, 0.24, SHADE, x, -0.28, z).up(0.34, 0.2, 0.34, yellow, x, 3.05, z);
-    // From each corner up to the mouth, one to each side of it.
-    r.limb(x, 3.2, z, sx * 1.1, 6.9, sz * 3, 0.07, ROPE).limb(x, 3.2, z, sx * 3, 6.9, sz * 1.1, 0.07, ROPE);
-    // Sandbags over the side.
-    for (const at of [1.6, 3.6]) r.box(0.05, 0.4, 0.05, ROPE, sx * (X + 0.33), 0.75, sz * at).up(0.34, 0.5, 0.44, SACK, sx * (X + 0.36), 0.08, sz * at).box(0.22, 0.1, 0.3, TIE, sx * (X + 0.36), 0.62, sz * at);
-  }
-}
-/** Little flags on a line that sags, `n` of them over `l`, from its middle at the rig. */
-function bunting(r: Rig, l: number, n: number, t: number) {
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n * 2 - 1, y = (u * u - 1) * 0.3;
-    r.push().move(u * l / 2, y, 0).rx(Math.sin(t * 2.6 + i * 1.3) * 0.22);
-    r.box(l / n, 0.03, 0.03, ROPE).box(0.34, 0.18, 0.03, FLAGS[i % 5], 0, -0.1, 0).box(0.2, 0.14, 0.03, FLAGS[i % 5], 0, -0.25, 0);
-    r.pop();
-  }
-}
-function burner(r: Rig, t: number, burn: number) {
-  for (const s of [-1, 1]) {
-    r.box(0.12, 0.12, BASKET_L + 0.3, STEEL, s * (X + 0.16), 3.1, 0).box(BASKET_W + 0.3, 0.12, 0.12, STEEL, 0, 3.1, s * (Z + 0.16));
-    r.box(BASKET_W + 0.3, 0.12, 0.14, STEEL, 0, 3.12, s * 0.5);
-    r.up(0.34, 0.8, 0.34, RED, s * 0.62, 3.18, 0).up(0.36, 0.12, 0.36, cream, s * 0.62, 3.5, 0).up(0.14, 0.12, 0.14, ink, s * 0.62, 3.98, 0);
-  }
-  r.up(0.8, 0.3, 1.2, ink, 0, 3.18, 0);
-  for (let i = 0; i < 2; i++) r.push().ry(i * Q).up(0.62, 0.62, 0.62, STEEL, 0, 3.48, 0).up(0.8, 0.12, 0.8, yellow, 0, 4.05 + i * 0.005, 0).pop();
-  // A pilot light, and up to a roar that reaches the mouth.
-  const k = Math.max(0, Math.min(1, burn)), f = 1 + Math.sin(t * 31) * 0.07 + Math.sin(t * 47) * 0.05, h = (0.35 + 3.9 * k) * f, w = 0.26 + 0.5 * k;
-  r.push().move(0, 4.14, 0).ry(t * 2.3).up(w, h * 0.3, w, ORANGE).ry(Q).up(w * 1.25, h * 0.16, w * 1.25, ORANGE).up(w * 0.98, h * 0.4, w * 0.98, FIRE);
-  r.ry(0.5).up(w * 0.72, h * 0.62, w * 0.72, FIRE).ry(0.6).up(w * 0.5, h * 0.82, w * 0.5, HOT).up(w * 0.26, h, w * 0.26, '#fffbe6').pop();
-}
-/** From the middle of its basket's floor, heading along -z. `burn` is how hard its burner roars, 0 to 1. */
-export function balloon(r: Rig, t: number, burn: number) {
-  envelope(r);
-  basket(r);
-  for (const s of [-1, 1]) {
-    r.push().move(0, 3.05, s * (Z + 0.16)); bunting(r, BASKET_W, 8, t); r.pop();
-    r.push().move(s * (X + 0.16), 3.05, 0).ry(Math.PI / 2); bunting(r, BASKET_L, 13, t + 2); r.pop();
-  }
-  burner(r, t, burn);
+/** From the middle of its hold's floor, heading along -z. `go` is whether the light by each way out is green. */
+export function plane(r: Rig, t: number, go: boolean) {
+  hull(r); nose(r); tail(r); wing(r, t);
+  for (const s of [-1, 1]) r.box(0.16, 0.34, 0.2, ink, s * (X - 0.2), 2.3, -Z / 3).box(0.08, 0.22, 0.12, go ? '#6cf08a' : '#ff5a48', s * (X - 0.3), 2.3, -Z / 3);
+  r.box(0.4, 0.2, 0.14, ink, 0, 2.5, Z - 0.1).box(0.26, 0.12, 0.08, go ? '#6cf08a' : '#ff5a48', 0, 2.5, Z - 0.2);
 }
 
 // ---- What lies about

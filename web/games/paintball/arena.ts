@@ -67,17 +67,20 @@ export type Extra = {
   coaster: string;
   level(): Promise<Level>;
   step: typeof P.stepAndTrigger;
-  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null }): {
+  open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void }): {
     view(v: K.View, o: K.Own, now: number): void;
     /** Before anyone is placed, each frame. `tick` is the one others are drawn at, and `part` how far into this tick it is. */
     frame(dt: number, tick: number, part: number): void;
     /** Where someone being carried is, or null if nothing carries them. */
     seat(id: number): { x: number; y: number; z: number } | null;
-    /** Whether their wings are out, and what else they wear, drawn from where they stand. */
-    wings(id: number): boolean;
+    /** How someone in the air is held, or null if they are on their feet. */
+    hang(id: number): Hang | null;
+    /** The camera while you are in the air, or null: it is turned as `yaw` turns, leans over by `roll`, and stands `back` from a spot `up` over your eye. */
+    air(): { yaw: number; roll: number; up: number; back: number } | null;
+    /** What else they wear, drawn from where they stand. */
     wear(id: number, r: Rig): void;
-    /** Whatever else is about, into field.things. */
-    draw(now: number, light: Light): void;
+    /** Whatever else is about, into field.things. `at` is where someone is drawn. */
+    draw(now: number, light: Light, at: (id: number) => { x: number; y: number; z: number } | undefined): void;
     /** What there is to do here, the line at the top, and places by name for the map. */
     ask(): string | null;
     status(): string;
@@ -86,6 +89,10 @@ export type Extra = {
     names: readonly { x: number; z: number; name: string }[];
   };
 };
+/** Which way up someone in the air is, turned about their chest: a yaw, then nose up and over to the right. And where their hands are. */
+export type Hang = { yaw: number; pitch: number; roll: number; hands: NonNullable<Pose['hands']> };
+/** How high their chest is over their feet. */
+const CHEST = 1.25;
 /** What each gun sounds like. */
 const SOUND: Record<G.Gun, S.Sound> = { [G.RIFLE]: S.shot, [G.SNIPER]: S.snipe, [G.PISTOL]: S.pop, [G.MACHINE]: S.rattle, [G.RPG]: S.launch };
 /** What they have learned by playing, so that it is never asked again. */
@@ -631,7 +638,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   }
 
   /** What this game adds, if it isn't Paintball itself. */
-  const more = extra?.open({ field, myId, me: () => ahead.me }) ?? null;
+  const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, tell }) ?? null;
+  /** The camera while in the air: how far it has gone from your own eye to behind you, 0 to 1, whether it is to go there, and what it last went by. */
+  let aloft = 0, behind = true, flown: ReturnType<NonNullable<typeof more>['air']> = null, swung = { up: 0, back: 0 };
+  input.viewing = () => { if (!flown) return false; behind = !behind; hud.say(VIEWS[behind ? THIRD : FIRST], performance.now() / 1000); return true; };
 
   // ---- every tick ----
   let watching = 0, auto = true, watched = 0, focusAt = 0, hopAt = 0;
@@ -789,6 +799,13 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       coasterTime = mix(a.time, b.time, f);
     }
     more?.frame(dt, mix(a.time, b.time, f) / TICK, clamp(acc / TICK, 0, 1));
+    const flying = !spectating && ahead.me ? more?.air() ?? null : null;
+    // They look about from under it, so it takes the view round with it.
+    if (flying && flown) input.yaw = turn(input.yaw + turn(flying.yaw - flown.yaw));
+    if (flying) swung = flying; else behind = true;
+    flown = flying;
+    aloft += ((flying && behind ? 1 : 0) - aloft) * (still() ? 1 : 1 - Math.exp(-dt * (flying ? 3 : 6)));
+    if (aloft < 0.01) aloft = 0;
     if (a.v !== lastA) { lastA = a.v; aPlayers.clear(); for (const q of a.v.players) aPlayers.set(q.id, q); }
     if (b.v !== lastB) { lastB = b.v; bPlayers.clear(); for (const q of b.v.players) bPlayers.set(q.id, q); }
     for (const p of snap!.players) {
@@ -799,6 +816,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (p.id === myId && ahead.me) {
         if (riding) { me.x = riding.x; me.y = riding.y; me.z = riding.z; }
         else ahead.at(clamp(acc / TICK, 0, 1), me);
+        // Nobody moves in the countdown, but what they are in may.
+        const seated = snap!.phase === 'ready' && more?.seat(myId);
+        if (seated) { me.x = seated.x; me.y = seated.y; me.z = seated.z; }
         myself(d, p, ahead.me, dt);
         continue;
       }
@@ -869,6 +889,12 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       const view = input.prefs.view, most = view === FIRST || view === FACING && zoom > 0 ? 0 : roomFor(w, eye, view), how = view === FACING && most <= INSIDE ? FIRST : view, room = how === FIRST ? 0 : most * (1 - zoom);
       back = room < back || still() || how === FACING ? room : Math.min(room, back + dt * 9);
       place(w, eye, how === FACING ? FACING : THIRD, back, c);
+      if (aloft) {
+        // Straight behind and above, so all of the canopy is in sight.
+        const s = Math.sin(eye.yaw), q = Math.cos(eye.yaw), cp = Math.cos(eye.pitch), sp = Math.sin(eye.pitch), y = eye.y + swung.up, h = cast(w, eye.x, y, eye.z, s * cp, -sp, q * cp, swung.back + 0.4), far = h ? Math.max(0, h.dist - 0.4) : swung.back;
+        c.x = mix(c.x, eye.x + s * cp * far, aloft); c.y = mix(c.y, y - sp * far, aloft); c.z = mix(c.z, eye.z + q * cp * far, aloft); back = mix(back, far, aloft);
+        if (flown) { c.yaw = eye.yaw; c.pitch = eye.pitch; }
+      }
       body(myId).shown = outside();
     } else if (!spectating && dead && chase(now, dt)) {
       // Watching whoever did it.
@@ -887,7 +913,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     } else watch(now, dt);
     // Firing jolts the view, harder the heavier the gun; mostly up, as the barrel climbs. Down a scope it is magnified, so it is cut back, though not all the way.
     const j = m && !spectating ? shake / Math.sqrt(near) : 0;
-    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2));
+    field.cam.position.set(c.x, c.y, c.z); field.cam.rotation.set(c.pitch + j * (0.7 + 0.3 * Math.sin(now * 97)), c.yaw + j * 0.6 * Math.sin(now * 83 + 1), j * 0.8 * Math.sin(now * 71 + 2) - (flown && m && !spectating && !still() ? flown.roll * mix(0.85, 0.4, aloft) : 0));
   }
   /** Once you have fallen, behind whoever splatted you, or over where they fell. False if it isn't time yet, or there is nobody to watch. */
   function chase(now: number, dt: number) {
@@ -1021,7 +1047,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       if (now > d.next && turnLight < 3) { d.next = now + 0.12; turnLight++; field.light(d.x, d.y + 1, d.z, scratch); for (let i = 0; i < 4; i++) d.light[i] += (scratch[i] - d.light[i]) * 0.6; }
       t.light = d.light;
       const f = d.out >= 0 ? 0 : d.f;
-      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.bare = !!(f & K.UNARMED); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1 || !!more?.wings(p.id);
+      pose.c = colorOf(p); pose.team = p.team; pose.outfit = G.outfitOf(p.rank ?? 1); pose.stride = d.stride; pose.pace = d.pace; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = !!(f & K.CLIMBING); pose.air = !!f && !(f & (K.GROUNDED | K.CLIMBING)); pose.reload = d.load; pose.kick = d.kick; pose.out = d.out; pose.paint = d.paint; pose.gun = K.gunOf(d.f); pose.bare = !!(f & K.UNARMED); pose.peer = !!(f & K.PEERING); pose.rank = p.rank ?? 1; pose.wings = settings.elytra === 1;
       if (warm) t.light = HOT;
       // Someone just back blinks until they can be hit.
       if (d.f & K.SHIELDED && d.out < 0 && Math.sin(now * 22) > 0.45) t.light = warm ? HOT : SHIELD;
@@ -1029,10 +1055,10 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       // In the dark, without light enough to tell who they are, only a shape.
       const dark = night && !warm && !spectating && other && !known(p, d);
       if (dark) { t.light = UNSEEN; t.shade = SHAPE; }
-      // Gliding, they lie along the way they go.
-      const lean = more?.wings(p.id) ? -0.95 : 0;
-      fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw).rx(lean), pose);
-      if (more && d.out < 0) more.wear(p.id, r.reset().move(d.x, d.y - 0.45 * d.crouch, d.z).ry(d.yaw).rx(lean));
+      const hang = d.out < 0 ? more?.hang(p.id) : null, stand = (down = 0) => hang ? r.reset().move(d.x, d.y + CHEST, d.z).ry(hang.yaw).rx(hang.pitch).rz(-hang.roll).move(0, -CHEST, 0) : r.reset().move(d.x, d.y - down, d.z).ry(d.yaw);
+      pose.hands = hang?.hands; if (hang) pose.pace = 0;
+      fighter(stand(), pose);
+      if (more && d.out < 0) more.wear(p.id, stand(0.45 * d.crouch));
       t.shade = null;
       // A high rank's beacon glows, by day or night, though not to give away someone the dark hides. Your own would be in the way of your aim from behind.
       if (pose.rank >= BEACON_RANK && d.out < 0 && !dark && !warm && !(p.id === myId && !spectating && input.prefs.view !== FACING)) { r.m.set(BEACON); t.light = LENS; beacon(r); }
@@ -1052,7 +1078,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
     if (fallen?.body && field.inView(fallen.x, fallen.y + 1, fallen.z, 2.2)) {
       const d = fallen;
       field.light(d.x, d.y + 1, d.z, scratch); t.light = warm ? HOT : scratch;
-      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false;
+      pose.peer = false; pose.rank = 1; pose.c = d.c; pose.team = d.team; pose.outfit = G.outfitOf(d.rank); pose.stride = 0; pose.pace = 0; pose.crouch = d.crouch; pose.pitch = d.pitch; pose.climb = pose.air = false; pose.reload = -1; pose.kick = 0; pose.out = d.at; pose.paint = d.paint; pose.gun = G.RIFLE; pose.bare = false; pose.hands = undefined;
       fighter(r.reset().move(d.x, d.y, d.z).ry(d.yaw), pose);
     }
     const k = clamp(acc / TICK, 0, 1);
@@ -1090,7 +1116,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
       else r.reset().move(x, y, z).ry(b.seed * 1.7 + b.age * 9).rx(b.age * 7).box(0.14, 0.14, 0.14, b.c);
     }
     t.light = AIR;
-    more?.draw(now, AIR);
+    more?.draw(now, AIR, id => (id === myId && ahead.me && !spectating ? me : bodies.get(id)));
     kits(now);
     spray.draw(w, dt, r);
     t.light = AIR;
@@ -1232,9 +1258,9 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   /** Onto the screen, in pixels. False if it is behind. */
   function project(x: number, y: number, z: number, w: number, h: number, out: { x: number; y: number; z: number }) {
     const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
-    const rx = dx * cy - dz * sy, f0 = -dx * sy - dz * cy, f = f0 * cp + dy * sp, u = dy * cp - f0 * sp, k = h / 2 / Math.tan(field.cam.fov * Math.PI / 360);
+    const rx = dx * cy - dz * sy, f0 = -dx * sy - dz * cy, f = f0 * cp + dy * sp, u = dy * cp - f0 * sp, lean = field.cam.rotation.z, cr = Math.cos(lean), sr = Math.sin(lean), k = h / 2 / Math.tan(field.cam.fov * Math.PI / 360);
     out.z = f; const q = k / Math.max(0.05, f);
-    out.x = w / 2 + rx * q; out.y = h / 2 - u * q;
+    out.x = w / 2 + (rx * cr + u * sr) * q; out.y = h / 2 - (u * cr - rx * sr) * q;
     return f > 0.1;
   }
   /** When each of the other side was last in plain sight. */
@@ -1267,7 +1293,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   function lesson(now: number, taken: boolean, choosing: boolean): string | null {
     const m = ahead.me, v = snap!;
     if (!m || spectating || taken || v.phase !== 'play' || !input.active || input.scores || boardOn || hud.saying || !minimap.root.hidden || own.outside !== undefined
-      || cardsUp()) return lessons.ask(null, device(), now);
+      || cardsUp() || more?.idle()) return lessons.ask(null, device(), now);
     if (now >= nextLook) {
       nextLook = now + 0.25;
       near = lessons.has('climb') ? null : climbable(world!, m, input.yaw);

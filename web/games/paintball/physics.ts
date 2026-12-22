@@ -126,9 +126,7 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   const steps = b.climb || lift ? 'up' : was && !jumped ? 'both' : false;
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
-  const ex = w.w / 2 - G.EDGE, ez = w.d / 2 - G.EDGE;
-  if (Math.abs(b.x) > ex) { b.x = Math.sign(b.x) * ex; b.vx = 0; }
-  if (Math.abs(b.z) > ez) { b.z = Math.sign(b.z) * ez; b.vz = 0; }
+  hem(w, b);
 
   // Probe the solid face after sliding, so neither the map limit nor a base's invisible boundary gives a foothold.
   if (!lift && !l && !b.crouch && (k.b & K.JUMP) && fwd > 0.3) {
@@ -153,6 +151,25 @@ export function step(w: World, b: Body, k: K.Control, gun: G.Gun | null = G.RIFL
   if (b.y < -30) { b.y = groundAt(w, b.x, b.z); b.vy = 0; }
 }
 
+/** Moves a body in the air one tick by its own speed alone, for whatever else works that out. It stops at what it meets, and stands on what is under it. */
+export function carried(w: World, b: Body): void {
+  b.crouch = b.climb = false;
+  if (!fits(w, b.x, b.y, b.z)) unstick(w, b);
+  walk(w, b, 0, b.vx * TICK, G.TALL, false);
+  walk(w, b, 2, b.vz * TICK, G.TALL, false);
+  hem(w, b);
+  const dy = b.vy * TICK, got = move(w, b, 1, dy, G.TALL);
+  b.y += got;
+  b.ground = dy < 0 && got !== dy;
+  if (got !== dy) b.vy = 0;
+  b.wade = wadeDepth(w, b.x, b.y, b.z) > 0.1;
+}
+/** Keeps them on the map. */
+function hem(w: World, b: Body) {
+  const ex = w.w / 2 - G.EDGE, ez = w.d / 2 - G.EDGE;
+  if (Math.abs(b.x) > ex) { b.x = Math.sign(b.x) * ex; b.vx = 0; }
+  if (Math.abs(b.z) > ez) { b.z = Math.sign(b.z) * ez; b.vz = 0; }
+}
 
 /**
  * Elytra flight, a tick at a time, as a wing facing where they look. Gravity pulls as on foot. Moving forward through

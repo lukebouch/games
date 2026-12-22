@@ -39,6 +39,6 @@ export const HURRY = 8;
 export const INFO: GameInfo = {
   id: 'splashdown', name: 'Splashdown', players: [1, G.MOST_LARGE], settings: SETTINGS,
   tagline: 'Jump in, gear up, last side dry wins.',
-  about: 'Cross a big island by balloon, jump when you like and glide down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
+  about: 'Fly over a big island, jump out of the plane when you like and steer your parachute down. Find guns, grenades and smocks, then keep inside the ring as it closes. One life each, with friends on one side against robots, split in two, or every man standing: everyone alone, and the last one in wins.',
 };
 export const GAME = defineGame<Settings, View, Own, Input>(INFO);

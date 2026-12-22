@@ -10,7 +10,7 @@ const Q = Math.PI / 4;
 
 const tints = new Map<string, string>();
 /** Darker below 1, and nearer to white above it. */
-function tint(c: string, k: number) {
+export function tint(c: string, k: number) {
   const key = c + k;
   let t = tints.get(key);
   if (!t) tints.set(key, t = '#' + [1, 3, 5].map(i => { const n = parseInt(c.slice(i, i + 2), 16); return Math.round(k < 1 ? n * k : n + (255 - n) * (k - 1)).toString(16).padStart(2, '0'); }).join(''));
@@ -204,7 +204,10 @@ export type Pose = {
   rank?: number;
   /** Wearing the elytra, which the match's settings give everyone or no one. */
   wings?: boolean;
+  /** Where their left and right hands are, from the middle of their hips, with no gun in them. */
+  hands?: readonly [left: Point, right: Point];
 };
+type Point = readonly [x: number, y: number, z: number];
 export const POSE: Pose = { c: '#f0503c', team: RED, outfit: 0, stride: 0, pace: 0, crouch: 0, pitch: 0, climb: false, air: false, reload: -1, kick: 0, out: -1, paint: '#2f7de0', gun: RIFLE };
 /** How long a splatted fighter stays. */
 export const OUT_FOR = 1.5;
@@ -268,6 +271,7 @@ export function fighter(r: Rig, p: Pose) {
   if (dead) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.72, top + 0.3, -0.12, s, a, bands);
   else if (p.climb) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.26, top + 0.25 + Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * 0.2, -0.36, s, a, bands);
   else if (p.peer) for (const s of [-1, 1]) arm(r, s * sx, sy, 0, s * 0.2, top + o.eyes + 0.02, -0.4, s, a, bands);
+  else if (p.hands) for (const s of [-1, 1]) { const [x, y, z] = p.hands[s < 0 ? 0 : 1]; arm(r, s * sx, sy, 0, x, y, z, s, a, bands); }
   // Running empty-handed, each arm swings against its leg.
   else if (p.bare) for (const s of [-1, 1]) { const go = Math.sin(p.stride + (s > 0 ? Math.PI : 0)) * (p.air ? 0.3 : p.pace); arm(r, s * sx, sy, 0, s * 0.44, top - 0.5 + Math.abs(go) * 0.12, -go * 0.32, s, a, bands); }
   else {

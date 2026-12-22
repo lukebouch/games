@@ -22,7 +22,7 @@ function setup(settings: Partial<R.Settings> = {}, people = 1, seed = 5) {
   return { m, go, press, me: m.find(1)!, body: m.find(1)!.body as Jumper };
 }
 
-test('everyone starts in the balloon with a pistol, and nobody shares a stand', () => {
+test('everyone starts in the plane with a pistol, and nobody shares a stand', () => {
   const { m } = setup({ fill: 3 }, 3), v = m.view();
   assert.equal(m.players.length, 24);
   assert.equal(new Set(v.aboard).size, 24); assert.ok(!v.aboard.includes(0));
@@ -47,22 +47,34 @@ test('every man standing plays out to one winner', { timeout: 120_000 }, () => {
   assert.ok(m.result, m.phase.name);
   assert.equal(m.view().won?.length, 1);
 });
-test('a jump takes them out, wings carry them, and landing ends it, with no shot fired on the way', () => {
-  const { go, body, me } = setup({ fill: 0 });
+test('a jump takes them out, a press opens their parachute, and landing ends it and leaves it there, with no shot fired on the way', () => {
+  const { m, go, body, me } = setup({ fill: 0 });
   go(G.COUNTDOWN + 0.2);
-  go(0.2, { b: K.JUMP }); assert.ok(body.aboard, 'not before the shore'); go(12);
+  go(0.2, { b: K.JUMP }); assert.ok(body.aboard, 'not before the shore'); go(5);
   go(0.1, { b: K.JUMP });
-  assert.ok(!body.aboard && body.drop && body.y > 100);
-  const x = body.x, z = body.z;
-  go(4, { b: K.FIRE | K.holding(G.PISTOL), pitch: -0.1 });
+  assert.ok(!body.aboard && body.air && !body.air.open && body.y > 150);
+  go(1.5); assert.ok(!body.air.open && body.vy < -10, 'falling');
+  go(0.1, { b: K.JUMP }); assert.ok(body.air.open);
+  go(8); const y = body.y, x = body.x, z = body.z;
+  go(4, { b: K.FIRE | K.holding(G.PISTOL) });
   assert.equal(me.weapon.ammo, me.weapon.hopper);
-  assert.ok(Math.hypot(body.x - x, body.z - z) > 30 && body.y > 40);
-  for (let i = 0; i < 60 && body.drop; i++) go(0.5, { pitch: -0.5 });
-  assert.ok(!body.drop && !body.glide && me.alive);
-  const y = body.y; go(0.2, { b: K.JUMP }); go(0.2); go(0.3, { b: K.JUMP }); go(1.5);
-  assert.ok(!body.glide && Math.abs(body.y - y) < 4, 'no wings from the ground');
+  assert.ok(Math.hypot(body.x - x, body.z - z) > 35 && y - body.y < 30, 'it glides');
+  assert.equal(m.chutes.length, 0);
+  for (let i = 0; i < 160 && body.air; i++) go(0.5);
+  assert.ok(!body.air && me.alive);
+  assert.equal(m.chutes.length, 1); assert.equal(m.chutes[0].by, 1); const { p } = m.chutes[0];
+  assert.ok(Math.hypot(p[0] - body.x, p[2] - body.z) < 8);
+  go(20, { fwd: 1 }); assert.deepEqual(m.view().chutes, [{ ...m.chutes[0], p }], 'it stays where it came down');
 });
-test('whoever stays in is tipped out before the far shore', () => {
+test('a parachute opens by itself in time, wherever they jump', () => {
+  for (const wait of [4, 6, 8, 10, 12, 14]) for (const seed of [1, 2, 3]) {
+    const { go, body } = setup({ fill: 0 }, 1, seed);
+    go(G.COUNTDOWN + wait); go(0.1, { b: K.JUMP });
+    let vy = 0; for (let i = 0; i < 6000 && body.air; i++) { vy = body.vy; go(TICK); }
+    assert.ok(vy > -11, `down at ${vy} m/s after ${wait} s`);
+  }
+});
+test('whoever stays in is sent out before the far shore', () => {
   const { m, go, body } = setup({ fill: 0 });
   go(70);
   assert.ok(!body.aboard);
@@ -70,12 +82,13 @@ test('whoever stays in is tipped out before the far shore', () => {
 });
 test('prediction replays the ride and the way down exactly', () => {
   const { m, go, body, me } = setup({ fill: 0 });
-  go(G.COUNTDOWN + 13);
+  go(G.COUNTDOWN + 6);
   const copy = structuredClone(body), gun = structuredClone(me.weapon);
-  for (let i = 0; i < 400; i++) {
-    const k = K.tidy({ ...K.IDLE, b: i === 5 ? K.JUMP : 0, yaw: i / 200, pitch: -0.3 });
+  for (let i = 0; i < 1500; i++) {
+    const k = K.tidy({ ...K.IDLE, b: i === 5 || i === 90 ? K.JUMP : 0, side: Math.sin(i / 90), fwd: Math.cos(i / 130), yaw: i / 900, pitch: -0.3 });
     step(m.world, copy, gun, k, false); go(TICK, k);
   }
+  assert.ok(body.air?.open);
   assert.deepEqual(copy, body);
 });
 test('finds: a gun replaces the pistol, G swaps it, and a smock takes one hit', () => {
@@ -93,7 +106,7 @@ test('robots land all over, find better guns and play it out to a result', { tim
   const { m, go } = setup({ minutes: 6 }, 1, 9);
   go(75, { pitch: -0.4 });
   const bots = m.players.filter(p => isRobot(p.id));
-  assert.ok(bots.every(p => !(p.body as Jumper).aboard && !(p.body as Jumper).drop));
+  assert.ok(bots.every(p => !(p.body as Jumper).aboard && !(p.body as Jumper).air));
   const xs = bots.map(p => p.body.x); assert.ok(Math.max(...xs) - Math.min(...xs) > 150);
   go(60);
   const armed = bots.filter(p => p.weapon.gun !== G.PISTOL).length;
@@ -114,7 +127,7 @@ test('there are no ranks: splats earn nothing, and nobody is told of a rank', ()
 test('a sentry is rare, one is carried at a time, and it stands where it is set down', () => {
   const { m, go, me, body } = setup({ fill: 0 }, 1), dealt = deal(20_000, seeded(3)), share = dealt.filter(n => KINDS[n - 1] === 'sentry').length / dealt.length;
   assert.ok(share > 0.01 && share < 0.05, `${share}`);
-  go(200); assert.ok(body.ground && !body.drop);
+  go(200); assert.ok(body.ground && !body.air);
   const at = LOOT.find(([x, y, z]) => placeFor(m.world, { ...body, x, y, z }, 0))!; m.loot.fill(0); Object.assign(body, { x: at[0], y: at[1], z: at[2], vx: 0, vy: 0, vz: 0 });
   m.dropped = [1, 2].map(id => ({ id, kind: 'sentry' as const, p: [...at] as [number, number, number] }));
   go(0.5); assert.equal(me.sentries, 1); assert.equal(m.dropped.length, 1); m.dropped = [];
@@ -131,7 +144,7 @@ test('the ring always leaves time to land and look around', () => {
 
 test('the Comet takes whoever crouches at its gate round the park, and the ring still catches a rider', () => {
   const { m, go, me, body } = setup({ fill: 0 }, 1);
-  go(75, { pitch: -1 }); assert.ok(!body.aboard && !body.drop);
+  go(75, { pitch: -1 }); assert.ok(!body.aboard && !body.air);
   const gate = m.world.coaster![0];
   Object.assign(body, { x: gate.x + 1, y: gate.y - 10, z: gate.z + 4, vx: 0, vy: 0, vz: 0, wade: false });
   for (let i = 0; i < 60 && !body.ride; i++) go(1, { b: K.CROUCH });

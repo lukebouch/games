@@ -11,17 +11,18 @@ import * as K from '../paintball/protocol.ts';
 import * as G from '../paintball/rules.ts';
 import { read, type Input } from '../paintball/wire.ts';
 import { lieAt, type World } from '../paintball/world.ts';
-import { board, canJump, step, type Jumper } from './drop.ts';
-import { PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
+import { board, canJump, heightOver, step, type Jumper } from './drop.ts';
+import { steer, throwOf } from './pilot.ts';
+import { BEYOND, PACE, STANDS, flightOver, headingOf, ticksOf, type Flight } from './flight.ts';
 import { GUN_OF, KINDS, deal, kindOf, type Find, type Kind } from './gear.ts';
 import { island } from './island.ts';
 import { LOOT, PLACES } from './places.ts';
-import type { View } from './protocol.ts';
+import type { Chute, View } from './protocol.ts';
 import * as R from './rules.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 40;
-/** How far off robots notice finds, in metres, and how far from the balloon's line they pick somewhere to land. */
+/** How far off robots notice finds, in metres, and how far from the plane's line they pick somewhere to land. */
 const NOTICE = 80, STRAY = 190;
 /** Far enough from the other side's robots to land, in metres. */
 const SPREAD = 110;
@@ -35,6 +36,8 @@ export class Splashdown extends PaintballMatch {
   readonly flight: Flight;
   readonly loot: number[];
   dropped: Find[] = [];
+  /** Canopies on the ground, where each came down. They stay all match. */
+  readonly chutes: Chute[] = [];
   readonly smocks = new Set<number>();
   /** Where each robot means to come down. */
   private aims = new Map<number, Aim>();
@@ -62,7 +65,7 @@ export class Splashdown extends PaintballMatch {
     p.yaw = board(p.body, this.flight, Math.max(0, n));
     if (isRobot(p.id)) this.aims.set(p.id, this.aim(p));
   }
-  /** Only until they are put in the balloon. */
+  /** Only until they are put in the plane. */
   protected override startAt() { return { x: 0, y: 0, z: 0, yaw: 0 }; }
   protected override spawn(p: Player) {
     super.spawn(p);
@@ -77,31 +80,28 @@ export class Splashdown extends PaintballMatch {
 
   // ---- coming down ----
   protected override move(p: Player, k: K.Control): boolean {
-    const b = p.body as Jumper, up = !!(b.aboard || b.drop), ball = step(this.world, b, p.weapon, k, false, this.ticks, false);
-    if (up && !b.aboard && !b.drop) p.shield = R.LANDED;
+    const b = p.body as Jumper, up = !!(b.aboard || b.air), ball = step(this.world, b, p.weapon, k, false, this.ticks, false);
+    if (up && !b.aboard && !b.air) { p.shield = R.LANDED; this.layChute(p, b.laid!); }
     if (!up && k.b & K.DROP) this.take(p, true);
     return ball;
   }
+  private layChute(p: Player, [x, y, z, yaw]: NonNullable<Jumper['laid']>) { this.chutes.push({ by: p.id, p: [K.mm(x), K.mm(y), K.mm(z)], yaw: K.mm(yaw) }); }
   /** Nobody is splatted on the way down. */
-  protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.drop || super.safe(p, rewind); }
+  protected override safe(p: Player, rewind?: number) { const b = p.body as Jumper; return !!b.aboard || !!b.air || super.safe(p, rewind); }
   protected override outside(p: Player) { return !(p.body as Jumper).aboard && super.outside(p); }
   protected override robotSteps(p: Player): Step[] {
     const b = p.body as Jumper;
-    if (!b.aboard && !b.drop) return super.robotSteps(p);
-    const a = this.aims.get(p.id)!, dx = a.to.x - b.x, dz = a.to.z - b.z, d = Math.hypot(dx, dz), yaw = Math.atan2(-dx, -dz);
-    if (b.aboard) {
-      const go = b.aboard.t >= a.at && canJump(b.aboard);
-      return [{ seq: 1, k: K.tidy({ ...K.IDLE, b: K.holding(p.weapon.gun) | (go ? K.JUMP : 0), yaw: go ? yaw : p.yaw }) }];
-    }
-    // Flat while there is far to go, then down on it.
-    const pitch = clamp(-Math.atan2(Math.max(0, b.y - a.to.y), Math.max(1, d)), -1.2, -0.1);
-    return [{ seq: 1, k: K.tidy({ ...K.IDLE, b: K.holding(p.weapon.gun), yaw, pitch }) }];
+    if (!b.aboard && !b.air) return super.robotSteps(p);
+    const { to, at } = this.aims.get(p.id)!, hold = K.holding(p.weapon.gun);
+    if (b.aboard) return [{ seq: 1, k: K.tidy({ ...K.IDLE, b: hold | (b.aboard.t >= at && canJump(b.aboard) ? K.JUMP : 0), yaw: p.yaw }) }];
+    const { pull, ...on } = steer(b, b.air!, to);
+    return [{ seq: 1, k: K.tidy({ ...K.IDLE, ...on, b: hold | (pull ? K.JUMP : 0) }) }];
   }
-  /** Somewhere with something to find, near enough the balloon's way and as far as can be from where the other side's robots are coming down, and when to jump for it. */
+  /** Somewhere with something to find, near enough the plane's way and as far as can be from where the other side's robots are coming down, and when to jump for it. */
   private aim(p: Player): Aim {
     const f = this.flight, h = headingOf(f), dx = -Math.sin(h), dz = -Math.cos(h);
     const foes = this.players.filter(q => q !== p && (!this.teams || q.team !== p.team)).flatMap(q => this.aims.get(q.id)?.to ?? []);
-    let to: Spot = { x: 0, y: 0, z: 0 }, along = 0, best = -Infinity;
+    let to: Spot = { x: 0, y: 0, z: 0 }, along = BEYOND, best = -Infinity;
     for (let i = 0; i < 40; i++) {
       const { x, z } = PLACES[Math.floor(this.rnd() * PLACES.length)], near = LOOT[Math.floor(this.rnd() * LOOT.length)];
       const at = near ? { x: near[0], y: near[1], z: near[2] } : { x, y: lieAt(this.world, x, z), z };
@@ -111,7 +111,8 @@ export class Splashdown extends PaintballMatch {
       best = score; to = at; along = (at.x - f.x0) * dx + (at.z - f.z0) * dz;
       if (score >= SPREAD) break;
     }
-    return { to, at: clamp((along - 40 - this.rnd() * 90) / PACE / TICK, 0, this.long) };
+    // They carry on the way it was going as they fall.
+    return { to, at: clamp((along - throwOf(f.y - to.y) - this.rnd() * 60) / PACE / TICK, 0, this.long) };
   }
 
   // ---- finds ----
@@ -165,7 +166,8 @@ export class Splashdown extends PaintballMatch {
     if (!this.ready || fate === 'late') return;
     const b = p.body as Jumper;
     if (b.ground && !b.aboard) { this.leaveGun(p.weapon.gun, [b.x, b.y, b.z]); if (p.grenades > 1) this.lay('grenades', [b.x + 0.8, b.y, b.z]); if (p.sentries) this.lay('sentry', [b.x - 0.8, b.y, b.z]); }
-    delete b.aboard; delete b.drop;
+    if (b.air?.open) this.layChute(p, [b.x, b.y - heightOver(this.world, b) + 0.1, b.z, b.air.head]);
+    delete b.aboard; delete b.air;
   }
 
   override tick() {
@@ -178,9 +180,13 @@ export class Splashdown extends PaintballMatch {
     if (people.length && people.every(p => p.fate)) this.phase.left = Math.max(0, this.phase.left - (R.HURRY - 1));
   }
   override view(): View {
-    const aboard: number[] = new Array(STANDS.length).fill(0), gliding: number[] = [];
-    for (const p of this.players) if (p.alive) { const b = p.body as Jumper; if (b.aboard) aboard[b.aboard.n] = p.id; else if (b.drop) gliding.push(p.id); }
-    return { ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), aboard, gliding, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped };
+    const aboard: number[] = new Array(STANDS.length).fill(0), air: number[] = [], r = (n: number) => Math.round(n * 100) / 100;
+    for (const p of this.players) if (p.alive) {
+      const b = p.body as Jumper, a = b.air;
+      if (b.aboard) aboard[b.aboard.n] = p.id;
+      else if (a) air.push(p.id, r(a.open), r(a.head), r(a.nose), r(a.bank), r(a.left), r(a.right));
+    }
+    return { ...super.view(), flight: this.flight, aloft: Math.min(this.aloft, this.long + 1200), aboard, air, chutes: this.chutes, smocks: [...this.smocks], loot: [...this.loot], dropped: this.dropped };
   }
 }
 

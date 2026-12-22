@@ -5,7 +5,8 @@ import { Sketch } from '../../kit/three/sketch.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { along, ramp, type Kit, type Lessons, type Picture, type Step, type Tutorial } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
-import { TINTS, balloon, floating, nearSides, smock } from './models.ts';
+import { canopy, hung, type Shape } from './chute.ts';
+import { TINTS, floating, plane, smock } from './models.ts';
 import { SOLO, type Settings } from './rules.ts';
 import type { Kind } from './gear.ts';
 
@@ -29,25 +30,44 @@ const lawn = (s: Sketch) => {
 const press = (k: Kit, keys: string, pad: string, touch: string, down: boolean) => k.key({ keys, pad, touch }[device()], 130, 495, down);
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 
-/** The balloon drifts over the island, and someone goes over its rim and away on their wings. */
-const jump = pic(6, 3.2, (k, s, t) => {
-  const go = 1.5, u = t - go, drift = (t - 3) * 0.7;
-  s.look(12, 11.4, -17, 1.2, 7.6, 0, 54);
+/** The island from high up, `by` metres further on, with its houses and trees. */
+const island = (s: Sketch, by: number) => {
   s.layer = 0; s.flat(-900, -30, 900, 900, -70, SEA); s.paint();
-  s.layer = 0; s.flat(-105, 60, 75, 190, -69, SAND); s.paint(); s.layer = 0; s.flat(-95, 70, 65, 180, -68, GRASS[0]); s.paint();
-  for (const [x, z, c] of [[-50, 100, RED], [-15, 92, BLUE], [30, 105, C.yellow]] as const) { s.rig.reset().up(14, 9, 11, C.cream, x, -68, z).up(17, 5, 14, c, x, -59, z); }
-  for (const [x, z] of [[-75, 90], [-34, 84], [8, 82], [48, 88], [-62, 130], [10, 140]]) tree(s, x, -68, z, 3);
+  s.layer = 0; s.flat(-105, 60 + by, 75, 190 + by, -69, SAND); s.paint(); s.layer = 0; s.flat(-95, 70 + by, 65, 180 + by, -68, GRASS[0]); s.paint();
+  for (const [x, z, c] of [[-50, 100, RED], [-15, 92, BLUE], [30, 105, C.yellow]] as const) { s.rig.reset().up(14, 9, 11, C.cream, x, -68, z + by).up(17, 5, 14, c, x, -59, z + by); }
+  for (const [x, z] of [[-75, 90], [-34, 84], [8, 82], [48, 88], [-62, 130], [10, 140]]) tree(s, x, -68, z + by, 3);
   s.paint();
-  s.rig.reset().move(5.5 - drift, 7, 3).ry(0.5); balloon(s.rig, t, 0.35 + 0.65 * ramp(Math.sin(t * 1.5), 0, 0.4)); s.paint();
-  const at = (n: number): [number, number, number, number] => { const [x, z, yaw] = STANDS[n], c = Math.cos(0.5), d = Math.sin(0.5); return [5.5 - drift + x * c + z * d, 7, 3 - x * d + z * c, 0.5 + yaw]; };
-  for (const [i, n] of [16, 18, 20, 22, 0, 2, 4, 6, 8, 10].entries()) { const [x, y, z, yaw] = at(n); if (n !== 16 || u < 0) man(s, x, y, z, yaw, { c: ['#f0503c', '#8f5be8', '#12b5b0', '#ff8a1f', '#ffcf3f', '#2f7de0'][i % 6], outfit: i % 3, team: -1 }); }
-  s.paint(); s.rig.reset().move(5.5 - drift, 7, 3).ry(0.5); s.stacked = true; nearSides(s.rig); s.paint();
+};
+/** Someone under their canopy, or falling on their front while it is still packed. */
+const jumper = (s: Sketch, x: number, y: number, z: number, a: Shape, c: string, t: number) => {
+  const flat = 1 - Math.min(1, a.open * 2.2), hand = (e: -1 | 1, pulled: number) => [e * lerp(0.36, 0.72, flat), lerp(1.12 - 0.72 * pulled, 0.72, flat), -0.15] as const;
+  if (a.open) { canopy(hung(s.rig, x, y, z, a), a, c, t); s.paint(); }
+  fighter(hung(s.rig, x, y, z, { ...a, nose: a.nose - 1.35 * flat }).move(0, -1.25, 0), { ...POSE, outfit: 1, c, team: -1, air: true, hands: [hand(-1, a.left), hand(1, a.right)] });
+  s.paint();
+};
+const CREW = ['#f0503c', '#8f5be8', '#12b5b0', '#ff8a1f', '#ffcf3f', '#2f7de0'];
+/** The plane crosses the island, and someone goes out of its side, falls and opens their parachute. */
+const jump = pic(6, 3.1, (k, s, t) => {
+  const go = 1.3, u = t - go, x = 7 - t * 1.1, yaw = 1.15, c = Math.cos(yaw), d = Math.sin(yaw), at = (n: number) => { const [i, j, turned] = STANDS[n]; return [x + i * c + j * d, 7.4, 6 - i * d + j * c, yaw + turned] as const; };
+  s.look(12, 9, -19, 1.2, 6.6, 0, 54);
+  island(s, 0);
+  plane(s.rig.reset().move(x, 7.4, 6).ry(yaw), t, t > 0.7); s.paint();
+  for (let n = 0; n < 20; n += 2) if (n !== 4 || u < 0) { const [px, py, pz, w] = at(n); man(s, px, py, pz, w, { c: CREW[(n / 2) % 6], outfit: n % 3, team: -1 }); }
+  s.paint();
   if (u >= 0) {
-    const [x, y, z] = at(16), f = Math.min(1, u / 4.2), hop = Math.min(1, u / 0.5);
-    man(s, x + u * 1.1 - f * 2, y + Math.sin(hop * Math.PI * 0.75) * 1.7 - f * f * 5.5, z - u * 2.9, 0.15 - f * 0.45, { c: RED, team: -1, air: true, wings: true, bare: true, pitch: 0.4 }, -0.95 * hop);
-    s.paint();
+    const [px, py, pz] = at(4), open = ramp(u, 1.5, 2.5), fell = Math.min(u, 1.7), sank = Math.max(0, u - 1.7);
+    jumper(s, px + u * 0.3, py + 1.2 - fell * fell * 2.5 - sank * 0.75, pz - 1.5 * Math.min(1, u * 2) - u * 1.3, { open, head: 0.5, nose: -0.1, bank: 0, left: 0, right: 0 }, RED, t);
   }
-  press(k, 'Space', 'A', 'Jump', t > go - 0.2 && t < go + 0.25);
+  press(k, 'Space', 'A', 'Jump', t > go - 0.2 && t < go + 0.2 || u > 1.3 && u < 1.7);
+});
+/** Seen from behind, they pull one brake, lean into the turn, and then the other. */
+const steer = pic(6, 1.5, (k, s, t) => {
+  const w = t * Math.PI / 3, pull = Math.sin(w), bank = 0.75 * Math.sin(w - 0.5), side = -Math.cos(w - 0.9);
+  s.look(0, 9.5, -14, 0, 5.6, 0, 58);
+  island(s, 0);
+  jumper(s, -side * 3.2, 4 + Math.abs(bank) * -0.5, 0, { open: 1, head: Math.PI - bank * 0.5, nose: -0.15, bank, left: Math.max(0, -pull), right: Math.max(0, pull) }, RED, t);
+  const left = pull < -0.25, right = pull > 0.25;
+  if (device() === 'keys') { k.key('A', 110, 495, left); k.key('D', 230, 495, right); } else k.key(left ? '←' : '→', 130, 495, left || right);
 });
 /** A find on its pad, which is flat shapes here, as its boxes run through each other. */
 const lying = (k: Kit, s: Sketch, x: number, z: number, kind: Kind, t: number) => {
@@ -96,12 +116,12 @@ const ring = pic(6, 2.6, (k, s, t) => {
   wall(k, s, 0, 0, r, -Math.PI / 2, Math.PI / 2);
   if (late) { const q = s.at(x, 4.6, z); k.say('!', q.x, q.y, { size: 9, color: PINK }); }
 });
-/** One hit and the last of the others is out, and there is dancing under the balloon. */
+/** One hit and the last of the others is out, and there is dancing as the plane goes over. */
 const last = (alone: boolean) => pic(4.5, 2.6, (k, s, t) => {
   const hit = t > 1, up = (i: number) => t > 1.6 ? Math.abs(Math.sin((t + i * 0.23) * 6)) * 0.55 : 0;
   s.look(-1, 2.2, 7, 0.4, 1.75, -1, 48);
   lawn(s); s.paint();
-  s.rig.reset().move(46, 15, -96).ry(0.6); balloon(s.rig, t, 0.6); s.paint();
+  plane(s.rig.reset().move(34 - t * 3, 15, -62).ry(1.2), t, true); s.paint();
   hut(s, -8.5, 0, -10, C.yellow); tree(s, -14, 0, -13, 1.4); s.paint();
   if (t < 2.4) man(s, 3, 0, -3.4, 0.7, { c: RED, team: -1, outfit: 2, ...(hit ? { out: t - 1, paint: BLUE } : {}) });
   if (t > 0.75 && !hit) { const u = (t - 0.75) / 0.25; s.rig.reset().box(0.15, 0.15, 0.15, BLUE, lerp(-0.6, 2.9, u), 1.2, lerp(-0.4, -3.2, u)); }
@@ -117,7 +137,8 @@ const SOLE = last(true), SIDE = last(false);
 export function tutorial(s: Settings): Tutorial {
   const solo = s.party === SOLO, take = by('press [G]', 'press [Left]', 'tap [Take]');
   const steps: Step[] = [
-    { title: 'Jump when you like', text: `${by('Press [Space]', 'Press [A]', 'Tap [Jump]')} to leave the balloon anywhere over the island. Your wings open by themselves, and you glide **where you look**.`, picture: jump },
+    { title: 'Jump when you like', text: `${by('Press [Space]', 'Press [A]', 'Tap [Jump]')} to jump out of the plane anywhere over the island. You fall fast: press it again to open your **parachute**, or wait and it opens by itself.`, picture: jump },
+    { title: 'Fly your parachute', text: `${by('[A] and [D] pull', 'The left stick pulls', 'Dragging on the left pulls')} a brake, and you **bank into the turn**. ${by('[W] dives', 'Push up to dive', 'Drag up to dive')}. ${by('[S] slows you down', 'Pull down to slow', 'Drag down to slow')}: do it just above the ground to **flare** and land softly.`, picture: steer },
     { title: 'Find your gear', text: `You land with only a pistol. Walk over guns, grenades and smocks to pick them up. To swap a gun you found for another, stand by it and ${take}. A **paint smock** takes one hit for you, and a rare **sentry** guards wherever you set it down.`, picture: loot },
     { title: 'Stay inside the ring', text: `A pink wall closes in across the island. Outside it for **${G.RING_OUT / 60} seconds**, you are out.`, picture: ring },
     solo ? { title: 'Be the last one in', text: 'You have **one life**, and one hit puts you out. The last one still in wins.', picture: SOLE }
@@ -128,7 +149,7 @@ export function tutorial(s: Settings): Tutorial {
     [['Move', 'Left stick'], ['Look', 'Right stick'], ['Fire', '[RT]'], ['Jump', '[A]'], ['Swap guns', '[Left]']],
     [['Move', 'Drag on the left'], ['Look', 'Drag on the right'], ['Fire', 'A crosshair button, on either side'], ['Jump', '[Jump]'], ['Swap guns', '[Take]']]);
   return {
-    goal: `Ride the balloon over the island, jump, gear up, and be the last ${solo ? 'one' : 'side'} still in.`,
+    goal: `Fly over the island, parachute in, gear up, and be the last ${solo ? 'one' : 'side'} still in.`,
     controls, chapters: [{ title: 'The basics', steps }], tips: [],
     more: {
       about: 'Other controls and tips', chapters: [],
@@ -138,7 +159,7 @@ export function tutorial(s: Settings): Tutorial {
         ['Zoom', by('Right-click, or [F]', '[LT]', '[Zoom]')],
         ['Throw a grenade', by('[2], then click', '[LB] until it is out, then [RT]', 'Tap it at the bottom, then [Throw]')],
       ],
-      tips: ['Look down to drop fast, or ahead to glide far.', 'Each kind of find has its own colour, so you can tell them apart from afar.', 'Whoever goes out leaves what they had where they fell.', `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
+      tips: ['Open high to glide far, or fall as long as you dare to be first to the guns.', 'You carry on the way the plane was going, so jump a little early.', 'A dive builds speed. Let go and it turns into a long, flat glide.', 'Each kind of find has its own colour, so you can tell them apart from afar.', 'Whoever goes out leaves what they had where they fell.', `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`],
     },
   };
 }

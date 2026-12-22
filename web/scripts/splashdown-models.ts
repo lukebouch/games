@@ -1,5 +1,5 @@
 // node scripts/splashdown-models.ts, or node scripts/splashdown-models.ts loot smock cards for only those pictures
-// Draws Splashdown's balloon, loot, smock and how to play with games/splashdown/models-page.ts, to look at after changing them. The pictures go in node_modules/.cache/splashdown.
+// Draws Splashdown's plane, parachutes, loot, smock and how to play with games/splashdown/models-page.ts, to look at after changing them. The pictures go in node_modules/.cache/splashdown.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ try {
     await page.locator('canvas').screenshot({ path });
     console.log(path);
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     if (only.length && !only.includes('cards')) continue;
     await page.evaluate(n => window.models!.card(n), i);
     const path = join(out, `models-card-${i + 1}.png`);

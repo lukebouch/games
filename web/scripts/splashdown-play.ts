@@ -1,5 +1,5 @@
 // node scripts/splashdown-play.ts <folder>
-// Run npm run build first. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the basket, the way down, the landing and the map.
+// Run npm run build first. With TOUR=1 it goes round every place instead, says how many frames a second each is drawn at, and rides the Comet. Plays Splashdown for about a minute in a real browser against the real server, and saves a picture of each part: the plane, the way down, the landing and the map.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = process.argv[2] ?? join(root, 'node_modules/.cache/splashdown'), port = String(21000 + process.pid % 9000);
 mkdirSync(out, { recursive: true });
-/** On landing, the first player is put beside some guns, as walking there blind would take luck. Only in this script's own server. */
+/** Partway down the first player is put low over the meadow, and a while after landing beside some guns, as flying and walking there blind would take luck. Only in this script's own server. */
 const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   const { Splashdown } = await import(${JSON.stringify(new URL('../games/splashdown/match.ts', import.meta.url).href)});
   const { LOOT } = await import(${JSON.stringify(new URL('../games/splashdown/places.ts', import.meta.url).href)});
@@ -19,7 +19,8 @@ const BESIDE = 'data:text/javascript,' + encodeURIComponent(`
   Splashdown.prototype.tick = function () {
     tick.call(this);
     const p = this.players.find(p => p.id === 1), b = p?.body;
-    if (!b?.ground && !b?.ride || b.aboard || b.drop) return;
+    if (b?.air?.open && b.y < 40 && !this.over) { this.over = true; b.x = 40; b.z = -60; }
+    if (!b?.ground && !b?.ride || b.aboard || b.air || !${!!process.env.TOUR} && (this.down = (this.down ?? 0) + 1) < 420) return;
     if (${!!process.env.TOUR}) {
       this.phase.left = Math.max(this.phase.left, 25000); p.shield = 600;
       if ((this.toured ??= 0) >= globalThis.stop.n || b.ride) return;
@@ -57,15 +58,19 @@ try {
   const go = page.locator('#stage').getByRole('button', { name: /to play$/ });
   await go.waitFor({ timeout: 40_000 }); say('field ready');
   await go.click();
-  await page.waitForTimeout(1200); await shot('2-basket');
-  await look(200, 260); await page.waitForTimeout(6500); await shot('3-over-the-rim');
-  await page.waitForTimeout(6500);
-  await press('Space', 120); await page.waitForTimeout(500); await shot('4-jump');
-  await look(0, -150); await page.waitForTimeout(2200); await shot('5-glide');
-  await page.keyboard.press('KeyV'); await page.waitForTimeout(700); await shot('6-wings');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('KeyV');
-  await look(0, 180); await page.waitForTimeout(5000); await shot('7-low');
-  await look(0, -250); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.waitForTimeout(400); await shot('8-landed');
+  await page.waitForTimeout(1200); await shot('2-plane');
+  await look(200, 260); await page.waitForTimeout(3000); await shot('3-over-the-side');
+  await page.waitForFunction(() => /to jump out/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 20_000 }); await page.waitForTimeout(2500);
+  await press('Space', 120); await page.waitForTimeout(400); await shot('4-jump');
+  await look(0, -150); await page.waitForTimeout(1300); await shot('5-falling');
+  await press('Space', 120); await page.waitForTimeout(500); await shot('5-opening'); await page.waitForTimeout(3500); await shot('6-canopy');
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(1600); await shot('6-bank-right'); await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyA'); await page.waitForTimeout(2200); await shot('6-bank-left'); await page.keyboard.up('KeyA');
+  await page.keyboard.press('KeyV'); await page.waitForTimeout(900); await shot('6-own-eyes'); await look(0, -500); await shot('6-look-up'); await look(0, 500); await page.keyboard.press('KeyV');
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await shot('7-dive'); await page.keyboard.up('KeyW');
+  await page.waitForFunction(() => /to flare/.test(document.querySelector('.pb-hud')?.textContent ?? ''), null, { timeout: 90_000 }); await shot('7-low');
+  await page.keyboard.down('KeyS'); await page.waitForFunction(() => !document.querySelector('.pb-hud')?.classList.contains('idle'), null, { timeout: 60_000 }); await page.keyboard.up('KeyS');
+  await page.waitForTimeout(500); await shot('8-landed'); await page.waitForTimeout(700); await shot('8-settling'); await page.waitForTimeout(1500); await shot('8-chute'); await look(700, 200); await shot('8-round'); await look(-700, -200); await page.waitForTimeout(4000);
   if (process.env.TOUR) {
     let n = 0;
     // Feet on the ground, or `y` up. Each is looked at both ways.

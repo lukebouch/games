@@ -115,7 +115,7 @@ const ROWS: Row[] = [
       else await b.click();
       await expect(b).toBeHidden();
     },
-    // The balloon carries them, so this looks for the jump out of it.
+    // The plane carries them, so this looks for the jump out of it.
     keys: g => hold(g, ['Space'], 200), touch: async g => { await g.page.locator('#stage').getByLabel('Jump', { exact: true }).tap(); }, pad: g => pad(g, ['A'], 200),
     heard: (s, id) => acked(s) && s.view.phase === 'play' && !s.view.aboard.includes(id),
   },

@@ -1,4 +1,4 @@
-// Splashdown's screen: Paintball's field, with the balloon, the way down and the finds drawn into it.
+// Splashdown's screen: Paintball's field, with the plane, the way down and the finds drawn into it.
 import { field, openField } from '../paintball/open.ts';
 import type { Level } from '../paintball/level.ts';
 import type { Input } from '../paintball/wire.ts';

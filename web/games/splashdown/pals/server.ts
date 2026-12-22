@@ -8,6 +8,7 @@ import { marksOf } from '../chests/hoard.ts';
 import { CRAFT, type Drive } from '../fleet/drive.ts';
 import type { Kind as Find } from '../gear.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
+import { dreadOf } from '../tempest/great.ts';
 import type { Herds } from '../wildlife/herds.ts';
 import { strew } from '../toys/toy.ts';
 import { cellAt, can, landOf, route, type Needs } from '../wildlife/land.ts';
@@ -16,7 +17,7 @@ import { CRAB, DOG, FOX, KID, KINDS, PARROT, PIGLET, RACCOON } from './kinds.ts'
 import { deal, type Dealt, type Taken } from './place.ts';
 import { postsAt, seatIn } from './scenes.ts';
 import { rideIn, ridesIn } from './seats.ts';
-import { AWAY, BUTT, GLAD, HEEL, PATS, POINT, REACH, RIDE, ROOT, STAY, WAIT, WAY, tenth, voiceOf, SHOT, BOOM, CREAK, type Act, type Told } from './told.ts';
+import { AWAY, BUTT, COWER, GLAD, HEEL, PATS, POINT, REACH, RIDE, ROOT, STAY, WAIT, WAY, tenth, voiceOf, SHOT, BOOM, CREAK, type Act, type Told } from './told.ts';
 
 /** Seconds it is glad for, once it has somebody, and once it has been patted. */
 const GLADS = 1.7, PATTED = 1.3;
@@ -40,6 +41,8 @@ const HEARS = 24, LOUD = 3.4;
 const ERRANDS = [65, 105] as const, BRINGS: readonly (readonly [Find, number])[] = [['paint', 7], ['grenades', 1.2], ['smoke', 1], ['duck', 1], ['pad', 0.8], ['slingshot', 0.5], ['boots', 0.5], ['smock', 0.5]];
 /** The parrot: how far off it hears, how long it remembers, and how long between saying it and saying it again. */
 const EARSHOT = 42, REMEMBERS = 45, REPEATS = [8, 15] as const;
+/** How near a twister or an avalanche has to be for one to lie down flat, if nobody it knows is running from it, in metres. */
+const FEARS = 26;
 /** What one needs of the ground to come and go by itself. */
 const FEET: Needs = { wide: 0, tall: 8, step: 0.62, wade: 0.3 }, FINS: Needs = { ...FEET, float: 0.4 };
 
@@ -224,6 +227,7 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     for (const q of h.players) { const d = jumper(q).drive; if (d && d.id === b.seat.id) return d; }
     return null;
   }
+  const dreads = ({ x, z }: Spot) => { const d = dreadOf(w); return !!d && Math.hypot(x - d.x, z - d.z) < Math.min(FEARS, d.r); };
   const dt = 2 * TICK;
   /** One step for one of them, every other tick. */
   function step(o: One) {
@@ -265,8 +269,10 @@ export const pals = (h: Host, taken: readonly Taken[] = [], wild?: Herds, only?:
     }
     if (what === RIDE) { const d = craftOf(p); if (!d || d.id !== o.act[2]) act(o, HEEL); return; }
     if (what === BUTT) { butts(o); if (o.act[0] === BUTT && now > o.till) act(o, HEEL); return; }
+    if (what === COWER) { if (now % 20 < 2 && (!dreads(pal) || lead!.on && lead!.v > 2)) act(o, HEEL); return; }
     if (what === POINT || what === ROOT) { if (now > o.till || Math.hypot(b.x - pal.x, b.z - pal.z) > 17 || what === ROOT && Math.hypot(b.x - o.act[2] / 10, b.z - o.act[3] / 10) < 1.3) act(o, HEEL); return; }
     // ---- Along with them
+    if (now % 20 < 2 && pal.place === GROUND && !pal.leap && !pal.swims && !(lead!.on && lead!.v > 2) && dreads(pal)) { act(o, COWER); return; }
     const c = craftOf(p);
     if (c && now % 10 < 2) {
       const n = CRAFT.indexOf(c.kind), at = Math.hypot(c.x - pal.x, c.z - pal.z) < 7 || pal.place !== GROUND ? ridesIn(n) : 0, free = Array.from({ length: at }, (_, i) => i).find(i => !all.some(q => q !== o && q.act[0] === RIDE && q.act[2] === c.id && q.act[3] === i));

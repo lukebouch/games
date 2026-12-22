@@ -78,6 +78,12 @@ function parade() {
   KINDS.forEach((_, i) => { one(i, 1, { d: GOING, at: 1.5 + i * 0.11, v: 1.1 }, i, (3.5 - i) * 1.25, 0, 0.95); one(i, KINDS[i].coats - 1, { d: SIT, at: 2, look: AT_YOU }, i, (3.5 - i) * 1.25, 1.7, 0.5); });
   man(-5.6, 0.8, Math.PI * 0.9); look([0, 2.3, -7.6], [0, 0.45, 0.6], 46, 9);
 }
+/** Their faces, near to: from straight ahead, and from a little to the side. */
+function faces(coat: number) {
+  boxes.begin(); stairs = 0;
+  KINDS.forEach((k, i) => { const c = Math.min(coat, k.coats - 1), x = (3.5 - i) * 0.62; one(i, c, { d: LOOK, at: 1.2 }, 2 + i, x, 0, 0); one(i, c, { d: SIT, at: 2 }, 2 + i, x, 1.9, 0.7); });
+  look([0, 1.15, -3.1], [0, 0.42, 0.6], 40, 4);
+}
 /** The scenes they wait in, `was` before anybody has come and after. */
 function scenes(which: readonly number[], done: number) {
   boxes.begin(); stairs = 0;
@@ -86,5 +92,5 @@ function scenes(which: readonly number[], done: number) {
 }
 /** How many boxes each takes, near by, a way off and far away. */
 const counts = () => KINDS.map((k, i) => { boxes.begin(); stairs = 0; return [k.name, ...[0, 1, 2].map(f => one(i, 0, { d: GOING, at: 1, v: 1.2 }, 1, 0, 0, 0, f))].join(' '); });
-declare global { interface Window { pals?: { coats: typeof coats; acts: typeof acts; gaits: typeof gaits; parade: typeof parade; scenes: typeof scenes; counts: typeof counts } } }
-window.pals = { coats, acts, gaits, parade, scenes, counts };
+declare global { interface Window { pals?: { coats: typeof coats; acts: typeof acts; gaits: typeof gaits; parade: typeof parade; scenes: typeof scenes; faces: typeof faces; counts: typeof counts } } }
+window.pals = { coats, acts, gaits, parade, scenes, faces, counts };

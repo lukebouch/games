@@ -141,6 +141,8 @@ export const showPals: Show = s => {
     else if (d === GOING && (time + o.n * 3.1) % 5.5 < 1.5) to(person.x, person.y + 1.4, person.z);
   }
 
+  /** How wet they are, in hundredths. */
+  const wetness = (id: number) => { for (let i = 0; i < v!.soaks.length; i += 2) if (v!.soaks[i] === id) return v!.soaks[i + 1]; return 0; };
   function draws(o: One, zoom: number) {
     const { pal } = o, size = pal.kind.size, seen = off(pal.x, pal.y, pal.z) * zoom, shoulder = pal.place === SHOULDER && o.by === myId;
     if (!pal.here || seen > SEEN || !field.inView(pal.x, pal.y + size[2] / 2, pal.z, o.kind === DUCK ? 3 : 1)) return;
@@ -206,8 +208,8 @@ export const showPals: Show = s => {
           else {
             const ship = what === RIDE ? drawnFleet.all[o.act[2]] : undefined, foe = what === BUTT ? at(o.act[2]) ?? null : null;
             go(w, pal, o.act, o.wet, person || o.by ? lead : null, dt, tick - (mine ? 0 : LATE), movers, ship ? rideIn(ship, CRAFT.indexOf(ship.kind), o.act[3]) : null, foe, near_ < 60 ? fireBy(w, lead) : null, tide);
-            // Everybody dances with whoever has won.
-            if (over && what === HEEL && pal.doing !== GOING && !pal.leap) { if (pal.doing !== GLADLY) pal.since = 0; pal.doing = GLADLY; pal.since = pal.since % 1.6 + dt; }
+            // Everybody dances with whoever has won, and a duck is never happier than when its person is soaked.
+            if ((over || o.kind === DUCK && (wetness(o.by) > 25)) && what === HEEL && pal.doing !== GOING && !pal.leap) { if (pal.doing !== GLADLY) pal.since = 0; pal.doing = GLADLY; pal.since = pal.since % 1.6 + dt; }
           }
           if (!pal.here) { o.was = GOING; continue; }
           if (pal.doing !== o.was) { o.was = pal.doing; if (near_ < 50) begins(o); }

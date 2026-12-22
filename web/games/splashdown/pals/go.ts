@@ -6,7 +6,7 @@ import { hash } from '../../paintball/kit.ts';
 import { seaAt, type Tide } from '../sea/surface.ts';
 import { cellAt, landOf } from '../wildlife/land.ts';
 import { BEG, DIG, GREET, HOP, LIE, LOOK, ROLL, SCRATCH, SIT, SLEEP, SNIFF, SPIN, STRETCH, type Doing, type Kind } from './kinds.ts';
-import { AWAY, BUTT, GLAD, HEEL, POINT, RIDE, ROOT, STAY, WAIT, WAY, type Act } from './told.ts';
+import { AWAY, BUTT, COWER, GLAD, HEEL, POINT, RIDE, ROOT, STAY, WAIT, WAY, type Act } from './told.ts';
 
 /** Its person, as whoever runs this knows them. `v` is how fast they go over the ground and `head` the way they do, `on` whether there is something under their feet or they swim at the top, and `afoot` whether nothing carries them. */
 export type Lead = { x: number; y: number; z: number; vx: number; vz: number; v: number; head: number; yaw: number; on: boolean; afoot: boolean; crouch: boolean };
@@ -195,13 +195,15 @@ function idles(w: World, p: Pal, l: Lead, e: number, others: readonly Pal[], fir
   p.doing = SIT;
   for (const [d, n] of k.idles) { sum += n; if (at < sum) { p.doing = d; break; } }
   if (p.still > DOZES && !k.shoulder) p.doing = SLEEP;
+  if (k.climbs && !fire && p.doing !== SLEEP && roll(p, e, 5) < 0.4 && high(w, p, e)) { p.doing = LOOK; leapTo(p, here.x, here.y, here.z); p.gx = here.x; p.gz = here.z; return; }
   const wide = p.doing === SNIFF || p.doing === DIG ? 3.6 : 2.2;
   for (let i = 0; i < 4; i++) {
     const a = roll(p, e, 4 + i) * 6.283, d = 1.2 + roll(p, e, 8 + i) * (wide - 1.2), by = fire && p.doing !== DIG ? fire : l, r = by === fire ? 1.35 : d, x = by.x + Math.sin(a) * r, z = by.z + Math.cos(a) * r;
     if (k.flies || clear(w, p, x, z, tide) && !found.swims) { p.gx = x; p.gz = z; break; }
     p.gx = p.x; p.gz = p.z;
   }
-  if (fire && p.doing !== DIG) { p.doing = k.shoulder ? SIT : p.still > 8 ? SLEEP : LIE; p.fx = fire.x; p.fz = fire.z; p.faces = p.doing !== SLEEP; }
+  // By a fire it hopes for some of whatever that is, and then lies down, and that is the last anybody hears of it.
+  if (fire && p.doing !== DIG) { p.doing = k.shoulder ? SIT : p.still > 16 ? SLEEP : p.still > 8 ? LIE : k.long < 0.3 ? SIT : BEG; p.fx = fire.x; p.fz = fire.z; p.faces = p.doing !== SLEEP; }
   else if (p.doing === SIT || p.doing === BEG) { p.fx = l.x; p.fz = l.z; p.faces = true; }
   else if (p.doing === LOOK) { p.fx = p.gx * 2 - l.x; p.fz = p.gz * 2 - l.z; p.faces = true; }
 }
@@ -248,6 +250,35 @@ function thinks(w: World, p: Pal, l: Lead, tick: number, others: readonly Pal[],
     leapTo(p, here.x, y, here.z); p.at = i + 1; p.stuck = 0; return;
   }
   crumb(p, p.at, here); p.gx = here.x; p.gz = here.z; p.stuck += 0.1;
+}
+/** Somewhere near by to get up on, for one that would sooner stand on something: `here` is filled in with where. */
+function high(w: World, p: Pal, e: number): boolean {
+  for (let i = 0; i < 9; i++) {
+    const a = roll(p, e, 30 + i) * 6.283, d = 1.1 + roll(p, e, 40 + i) * 2.1, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, h = cast(w, x, p.y + 1.8, z, 0, -1, 0, 1.45);
+    if (!h || h.dist < 0.05) continue;
+    const mid = (q: number) => cast(w, p.x + (x - p.x) * q, h.y + 0.75, p.z + (z - p.z) * q, 0, -1, 0, 0.55);
+    // With room for all four feet, and nothing between here and there that is higher.
+    const flat = (dx: number, dz: number) => { const g = cast(w, x + dx, h.y + 0.3, z + dz, 0, -1, 0, 0.5); return !!g && Math.abs(g.y - h.y) < 0.06; };
+    if (flat(0.17, 0) && flat(-0.17, 0) && flat(0, 0.17) && flat(0, -0.17) && !mid(0.35) && !mid(0.65)) { here.x = x; here.y = h.y; here.z = z; return true; }
+  }
+  return false;
+}
+/** Seconds from one leap for joy to the next, and how long it goes on with that, or with going round after its own tail. */
+const BOUNCES = 0.7, CAPERS = 3.6, ROUND = 2.8;
+/** Leaps about for no reason at all, or goes round after its own tail. True while it does. */
+function capers(w: World, p: Pal, dt: number, tide?: Tide): boolean {
+  if (p.since <= 0 || p.kind.long < 0.3) return false;
+  if (p.doing === SPIN && p.since < ROUND) { const a = p.yaw + (p.n & 1 ? 1.2 : -1.2); walk(w, p, dt, -Math.sin(a) * 0.95, -Math.cos(a) * 0.95, tide); p.gx = p.x; p.gz = p.z; p.since += dt; return true; }
+  if (p.doing !== HOP || p.since > CAPERS) return false;
+  const was = Math.floor(p.since / BOUNCES); p.since += dt; walk(w, p, dt, 0, 0, tide);
+  if (Math.floor(p.since / BOUNCES) === was) return true;
+  // A fox comes down on whatever it heard under the grass, and the rest only like to be in the air.
+  const e = p.epoch * 8 + was, pounce = p.kind.hip < 0.34 && p.kind.long > 0.4, a = p.yaw + (roll(p, e, 50) - 0.5) * (pounce ? 1.2 : 4), d = pounce ? 1.3 : 0.3 + roll(p, e, 51) * 0.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d;
+  if (pounce && was % 2) return true;
+  if (!clear(w, p, x, z, tide) || found.swims) return true;
+  leapTo(p, x, tread(w, p.kind, x, z, p.y, tide), z); if (p.leap) p.leap.up += pounce ? 0.42 : 0.1 + roll(p, e, 52) * 0.16;
+  p.gx = x; p.gz = z;
+  return true;
 }
 /** Goes after `x`, `z`, no faster than `most`, and stands there facing what it is to face. True once it does. */
 function goes(w: World, p: Pal, dt: number, x: number, z: number, near: number, most: number, tide?: Tide): boolean {
@@ -296,6 +327,7 @@ function heels(w: World, p: Pal, l: Lead, dt: number, tick: number, others: read
     } else { const v = clamp(Math.max(l.v * 1.2, far * 1.5), k.trot, k.run); if (d > 0.1) walk(w, p, dt, dx / d * v, dz / d * v, tide); else walk(w, p, dt, 0, 0, tide); }
     return;
   }
+  if (capers(w, p, dt, tide)) return;
   const d = Math.hypot(p.gx - p.x, p.gz - p.z);
   goes(w, p, dt, p.gx, p.gz, 0.25, p.direct ? d > 5 ? k.run * 0.7 : d > 2.4 ? k.trot : k.walk : k.trot, tide);
 }
@@ -318,6 +350,13 @@ function rides(w: World, p: Pal, l: Lead, dt: number, tick: number, others: read
   return false;
 }
 
+/** Down to them, off whatever it was up on, or out of whatever it was in. */
+function down(w: World, p: Pal, l: Lead, tide?: Tide) {
+  const dx = p.x - l.x, dz = p.z - l.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+  if (!p.here || p.place !== GROUND || p.leap || d > 3.5 || Math.abs(p.y - l.y) < 0.3 && clear(w, p, l.x + dx / d * 0.7, l.z + dz / d * 0.7, tide)) return;
+  const x = l.x + dx / d * 0.75, z = l.z + dz / d * 0.75, y = tread(w, p.kind, x, z, l.y, tide);
+  if (!Number.isNaN(y)) leapTo(p, x, y, z);
+}
 /** What it is about this moment, one step of it, `dt` seconds. `wet` is the tick it was last soaked at, `seat` where its place is in whatever of the fleet's it is in, `foe` whoever it has had enough of, and `fire` one that is lit, close by its person. */
 export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: number, tick: number, others: readonly Pal[], seat: (Spot & { yaw: number }) | null, foe: Spot | null, fire: Spot | null, tide?: Tide) {
   const k = p.kind, what = act[0];
@@ -328,6 +367,7 @@ export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: 
     if (what === WAY && (!p.here || Math.hypot(p.x - act[2] / 10, p.z - act[3] / 10) > 8)) { const x = act[2] / 10, z = act[3] / 10, l = landOf(w), c = cellAt(l, x, z); put(p, x, c < 0 ? 0 : Math.max(l.y[c], tide ? -99 : l.water[c] - (k.float ?? 0)), z, act.length > 5 ? Math.atan2(act[2] - act[4], act[3] - act[5]) : 0); }
     if (what === HEEL || what === GLAD) { p.lost = false; p.stuck = 0; }
     if (what !== HEEL && what !== GLAD) p.still = 0;
+    if (what === GLAD && l) down(w, p, l, tide);
   }
   if (what === AWAY) { p.here = false; return; }
   if (what === WAIT) return;
@@ -356,6 +396,8 @@ export function go(w: World, p: Pal, act: Act, wet: number, l: Lead | null, dt: 
   if (what === GLAD) { p.doing = GLADLY; if (l) { p.fx = l.x; p.fz = l.z; p.faces = true; } goes(w, p, dt, p.x, p.z, 0.5, 0, tide); p.since += dt; return; }
   if (what === POINT) { p.doing = POINTS; p.fx = act[2] / 10; p.fz = act[3] / 10; p.faces = true; goes(w, p, dt, p.x, p.z, 0.5, 0, tide); return; }
   if (what === ROOT) { p.doing = ROOTS; p.fx = act[2] / 10; p.fz = act[3] / 10; p.faces = true; goes(w, p, dt, p.fx, p.fz, 0.42, k.trot, tide); return; }
+  // Flat on the ground, until it has gone by.
+  if (what === COWER) { p.doing = MOPES; p.faces = false; goes(w, p, dt, p.x, p.z, 0.5, 0, tide); return; }
   if (what === STAY) { p.doing = MOPES; p.fx = act[2] / 10; p.fz = act[3] / 10; p.faces = true; const d = Math.hypot(p.fx - p.x, p.fz - p.z); goes(w, p, dt, p.fx, p.fz, 0.95, d > 5 ? k.run * 0.8 : k.trot, tide); return; }
   if (what === BUTT) {
     p.doing = GOING;

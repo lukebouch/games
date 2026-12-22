@@ -4,10 +4,10 @@
  * - WAIT: it is in the scene it was found in, waiting for somebody. GLAD: somebody has just been kind to it. HEEL: it goes along with whoever it is with. AWAY: it is nowhere to be seen.
  * - POINT: x and z of what it has noticed, for the dog. ROOT: x and z of what it has smelt, for the piglet. BUTT: the id of whoever the goat has had enough of.
  * - STAY: x and z of where its person was put out, or went where it can't. WAY: each corner of a way it goes by itself, off home or back to its person, the first being where it starts from.
- * - RIDE: which of the fleet it is in, and which place in that.
+ * - RIDE: which of the fleet it is in, and which place in that. COWER: it lies flat until something dreadful has gone by.
  * Places are in tenths of a metre.
  */
-export const WAIT = 0, GLAD = 1, HEEL = 2, AWAY = 3, POINT = 4, ROOT = 5, BUTT = 6, STAY = 7, WAY = 8, RIDE = 9;
+export const WAIT = 0, GLAD = 1, HEEL = 2, AWAY = 3, POINT = 4, ROOT = 5, BUTT = 6, STAY = 7, WAY = 8, RIDE = 9, COWER = 10;
 export type Act = readonly number[];
 /** Numbers for each in Told.pals: how it looks and what it is called (kinds.ts lookOf), where its scene stands, x, y and z in tenths of a metre, and which way that faces, in hundredths of a radian. */
 export const EACH = 5;

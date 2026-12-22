@@ -11,7 +11,7 @@ export type Kind = {
   /** How far its chest is from its hips and how high those are, in metres, and how long, wide and high it is to paint. */ long: number; hip: number; size: readonly [l: number, w: number, h: number];
   /** Metres a second at a walk, at a trot, and flat out. */ walk: number; trot: number; run: number;
   /** How much of it is under water when it swims, in metres. Left out for one that won't. */ float?: number;
-  /** It rides on a shoulder, that side of their neck, for as long as they are going anywhere, and flies or scuttles about when they aren't. */ shoulder?: -1 | 1; flies?: true;
+  /** It rides on a shoulder, that side of their neck, for as long as they are going anywhere, and flies or scuttles about when they aren't. */ shoulder?: -1 | 1; flies?: true; /** It would sooner be up on something. */ climbs?: true;
   /** Where it goes along beside whoever it is with, in metres to the side and ahead of them, and how far it strays from that. */ heel: readonly [side: number, ahead: number, strays: number];
   /** What it does with itself, each as often as the number after it says. */ idles: readonly (readonly [Doing, number])[];
   /** How many coats it comes in, the last of them hardly ever, and how many colours of collar, scarf or cup. */ coats: number; trims: number;
@@ -53,7 +53,7 @@ export const KINDS: readonly Kind[] = [
     names: ['Truffle', 'Dumpling', 'Hamish', 'Peaches', 'Lady Trotter', 'Button'], kind: 'open the gate for the piglet', pat: 'scratch', scene: 'gate', on: [GRASS],
   },
   {
-    name: 'kid', long: 0.38, hip: 0.36, size: [0.8, 0.34, 0.75], walk: 1.5, trot: 3.2, run: 10, heel: [1.2, -1, 0.8], coats: 6, trims: 6,
+    name: 'kid', long: 0.38, hip: 0.36, size: [0.8, 0.34, 0.75], walk: 1.5, trot: 3.2, run: 10, climbs: true, heel: [1.2, -1, 0.8], coats: 6, trims: 6,
     idles: [[HOP, 5], [SIT, 1], [LIE, 2], [SCRATCH, 1], [SPIN, 1.4], [SNIFF, 3], [LOOK, 2], [STRETCH, 1]],
     names: ['Clover', 'Bramble', 'Heidi', 'Nibs', 'Thistle', 'Popcorn'], kind: 'lift the little goat down', pat: 'pat', scene: 'rock', on: [GRASS, ROCK],
   },

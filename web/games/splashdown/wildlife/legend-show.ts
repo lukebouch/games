@@ -9,6 +9,7 @@ import type { Sound } from '../../paintball/sounds.ts';
 import { crate } from '../drops/models.ts';
 import type { Stage } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { want } from '../sound/moments.ts';
 import { warning } from '../twists/models.ts';
 import { clamp01, mix } from './bones.ts';
 import { giant, hut, log, print, snowball, snowman, type Big } from './giants.ts';
@@ -22,6 +23,8 @@ import { BOLT, CALM, CHARGE, GO, HIDE, HURL, LOOK, SPOUT, STAMP, WARN, YIELD, ne
 const MOSSY = 0, BIGFOOT = 1, YETI = 2, HERMIT = 3, BIRD = 4, HARE = 5;
 /** Seconds between its calls while nobody bothers it, and how loud they are: they are heard from most of the way across the island. */
 const EVERY = 27, LOUD = 4.5;
+/** How near one that nobody has upset has music of its own, in metres, and how much further off it has to be before that stops. One that is cross has it as far as it can get at anybody. */
+const CLOSE = 26, BEYOND = 10;
 /** Footprints kept, how far apart each leaves them, and how far off they are drawn. */
 const PRINTS = 110, STRIDE = [1.5, 1.6, 1.5, 2.1, 9, 0.9], PRINTED = 62;
 /** Ticks its prize stays on the map. */
@@ -35,7 +38,7 @@ type Fall = { x: number; y: number; z: number; at: number; from: [number, number
 
 export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
   const { field } = s, r = boxes.rig, at = newAt(), light = new Float32Array([0.5, 0.5, 0.5, 1]);
-  let told: Told | null = null, land: Land | null = null, tick = 0, now = 0, mode = 0, since = 0, rumoured = false, stirred = false, aloft = 0, called = -1, act: readonly number[] = [], lit = -9, sore = 0, landed = false;
+  let told: Told | null = null, land: Land | null = null, tick = 0, now = 0, mode = 0, since = 0, rumoured = false, stirred = false, aloft = 0, called = -1, act: readonly number[] = [], lit = -9, sore = 0, landed = false, dread = false;
   /** Where it is drawn, eased from one thing it does to the next. */
   const d = { x: 0, y: 0, z: 0, yaw: 0, go: 0, turn: 0, lean: 0, climb: 0, gait: 0, seen: false };
   let prints: Print[] = [], falls: Fall[] = [], last: { x: number; z: number; n: number } | null = null, men: Print[] = [], left: { x: number; y: number; z: number; yaw: number; at: number } | null = null, loose: [number, number, number] | null = null;
@@ -105,6 +108,12 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
     // It calls, now and then, and whoever hears it knows which way it is.
     const turn = Math.floor(tick * TICK / EVERY);
     if (turn !== called) { if (called >= 0 && !t.cross && t.hurt < 100 && (what === CALM || what === LOOK || what === GO || t.kind === BIRD)) say(H.CALLS[t.kind], t.kind === HARE ? 1.5 : LOUD); called = turn; }
+  }
+  /** Its music, for whoever is near it, by the camera as all the music goes. None for the one that only ever runs away, nor once it has had enough. */
+  function loom(t: Told) {
+    const k = LEGENDS[t.kind], c = field.cam.position, d = Math.hypot(at.x - c.x, at.y - c.y, at.z - c.z), far = t.cross ? k.reach : CLOSE;
+    dread = !k.shy && t.hurt < 100 && s.view()?.phase === 'play' && d < far + (dread ? BEYOND : 0);
+    if (dread) { const near = clamp01(1 - d / far); want('beast', t.cross ? 0.55 + 0.45 * near : 0.4 * near); }
   }
   /** Things on their way down, and down. */
   function fall(t: Told) {
@@ -200,7 +209,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
       mode = next.mode;
       const out = next.tick - tick; tick += Math.abs(out) > 30 ? out : out * 0.12;
       // Another match, and another legend.
-      if (next.aloft < aloft) { told = land = left = loose = last = null; prints = []; men = []; falls = []; act = []; rumoured = stirred = landed = false; called = -1; lit = sore = -9; tick = next.tick; }
+      if (next.aloft < aloft) { told = land = left = loose = last = null; prints = []; men = []; falls = []; act = []; rumoured = stirred = landed = dread = false; called = -1; lit = sore = -9; tick = next.tick; }
       aloft = next.aloft;
       const first = !told, was = told;
       told = t;
@@ -220,6 +229,7 @@ export function legendShow(s: Stage, boxes: Boxes, shades: Boxes) {
         const k = LEGENDS[told.kind];
         where(land, k.needs, k.pace, act, 0, tick, at);
         stir(told, dt, (tick - act[1]) * TICK);
+        loom(told);
       }
       fall(told);
       const q = told.prize;

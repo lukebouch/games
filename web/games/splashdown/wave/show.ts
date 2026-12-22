@@ -10,9 +10,11 @@ import type { Flow } from '../../paintball/sea.ts';
 import type { Show } from '../parts.ts';
 import { PLACES } from '../places.ts';
 import { seaAt, type Tide } from '../sea/surface.ts';
+import { want } from '../sound/moments.ts';
 import { flood } from './flood.ts';
 import { Gulls } from './gulls.ts';
 import { Look, frame, type Frame } from './look.ts';
+import { peril } from './peril.ts';
 import { Scout, shoreOf } from './scout.ts';
 import { Sea } from './sea.ts';
 import * as S from './sounds.ts';
@@ -34,6 +36,8 @@ const DRIES = 50, AIRS = 18;
 const SOAKS = 0.08;
 /** Seconds after which there is no more danger, and when the radio says so. */
 const PAST = 90, CLEAR = 97;
+/** How much of a threat it has to be before it has the music (peril.ts), seconds that takes to die away from its height, so that a lull between two waves doesn't end it, and how far eyes are above feet. */
+const FEARED = 0.08, CALMS = 9, EYES = 1.6;
 const LIGHT = PLACES.find(p => p.name === 'Lighthouse Point')!;
 
 type On = {
@@ -54,7 +58,7 @@ const seeded = (n: number) => () => { n = (n + 0x6d2b79f5) | 0; let t = Math.imu
 
 export const showWave: Show = stage => {
   const { field, tell, news, sound } = stage;
-  let on: On | null = null, left: Wrack | null = null, time = 0, next = 0, low = 0, loud = 0, side = 0, wash = 0, spin = 0, washed = 0;
+  let on: On | null = null, left: Wrack | null = null, time = 0, next = 0, low = 0, loud = 0, side = 0, wash = 0, spin = 0, washed = 0, fear = 0;
   const adrift = new Map<number, Float>();
   function begin(tide: Tide, start: number, t: number) {
     const w = stage.world();
@@ -67,7 +71,7 @@ export const showWave: Show = stage => {
       damp: new Float32Array(cells), mark: new Float32Array(cells),
       flow: { map: sea.map, x: bed.x0, z: bed.z0, w: bed.nx * CELL, d: bed.nz * CELL, high: bed.sea, top: (x, z) => { const s = on && on.run.after(on.n); return s ? sample(bed, s, x, z)?.y ?? null : null; }, rise },
     };
-    left = null; washed = 0;
+    left = null; washed = fear = 0;
     field.stage.add(...sea.meshes, on.lumps.mesh);
     if (on.told) news(`A great wave is coming for the ${whence(way)} shore. Off the beach, everybody, and up somewhere high.`, true);
   }
@@ -185,10 +189,14 @@ export const showWave: Show = stage => {
       if (time > next && v?.phase === 'play') {
         next = time + S.PIECE / 2;
         noises(on, far);
+        const { x, y, z } = field.cam.position;
+        fear = Math.max(on.map && t * TICK < PAST ? peril(on.scout, s, t, x, y - EYES, z) : 0, fear - S.PIECE / 2 / CALMS);
         if (low > 0.03) tell(S.rumble, 0, low);
         if (loud > 0.03) tell(S.roar(loud), side, 0.25 + 0.75 * loud);
         if (wash > 0.04) tell(S.drain, 0, wash);
       }
+      // By the camera, as all the music goes, so that whoever watches someone hears what is coming for them.
+      if (fear > FEARED && v?.phase === 'play') want('wave', fear);
     },
     air() {
       const m = mine(), w = stage.world();

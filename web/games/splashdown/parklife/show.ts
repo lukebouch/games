@@ -10,8 +10,9 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import { KINDS, isGold } from '../gear.ts';
 import { LOOT } from '../places.ts';
 import type { Show, Spot } from '../parts.ts';
+import { DOWNWIND } from '../skies/today.ts';
 import type { Own, View } from '../protocol.ts';
-import { CATCHES, name, sizeOf } from './fish.ts';
+import { CATCHES, GRAND, boast, name, sizeOf, weigh } from './fish.ts';
 import { GLOWS, catching } from './fishes.ts';
 import { POST } from './ground.ts';
 import * as M from './models.ts';
@@ -43,13 +44,13 @@ const DO: Record<Kind, string> = { rod: 'to fish', viewer: 'to look through the 
 /** Which way someone at a fire or in a pool faces: its middle. */
 const toward = (s: Stand, p: Spot) => Math.atan2(p.x - s.x, p.z - s.z);
 
-export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splash, now }) => {
+export const showPark: Show = ({ field, myId, me, world, tell, say, news, name: whose, sound, splash, now }) => {
   let v: View | null = null, own: Own = { ack: 0 }, clock = 0, crackled = 0, bubbled = 0, ticked = 0, near = 0;
   const using = new Map<number, Use>(), where = new Map<number, { x: number; z: number }>(), lights = new Map<number, Float32Array>(), idleTip: Spot = { x: 0, y: 0, z: 0 };
   /** How the camera stands while you are at something: how far it has turned you to face it, of how far it means to. */
   const view = { yaw: 0, roll: 0, up: 0, back: 0 }, given = [{ ...view }, { ...view }];
   let facing = 0, seen = false;
-  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0;
+  let spied = new Set<number>(), had = { steady: 0, clean: 0, zip: 0 }, charts: { x: number; z: number; /** Which of LOOT. */ i: number }[] = [], charted = 0, record = GRAND;
   const stands = () => { const w = world(); return w ? S.standsOf(w) : []; }, mine = () => using.get(myId), since = (u: Use) => (clock - u.at) * TICK;
   // What is seen through a viewfinder, over the field and under everything that is said.
   const mask = document.createElement('div');
@@ -60,7 +61,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
   /** Which way you are turned to see it all, a little to one side so that you are not in the way yourself. */
   function faces(s: Stand) {
     const m = me();
-    return s.kind === 'kite' ? Math.atan2(-S.WIND.x, -S.WIND.z) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + 0.42;
+    return s.kind === 'kite' ? Math.atan2(-DOWNWIND[0], -DOWNWIND[1]) + 0.12 : (m && (s.kind === 'fire' || s.kind === 'spring') ? toward(s, m) : s.yaw) + 0.42;
   }
   /** Told of what someone has just begun. */
   function begun(u: Use, was: Doing | null, fresh: boolean) {
@@ -71,7 +72,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
     if (u.what === S.WAIT) { if (was === S.BITE) { if (my) { tell(N.away); say('It got away. Wait for it to dip again', false); } } else if (fresh) sound(N.cast, s.x, y, s.z, 0.7); }
     else if (u.what === S.BITE) { const f = s.float!; splash(f.x, f.y, f.z, 0.35); if (my) tell(N.dip); else sound(N.plop, f.x, f.y, f.z, 0.8); }
     else if (u.what === S.REEL) sound(N.haul, s.x, y, s.z, 0.9);
-    else if (u.what === S.HOLD) { const grand = !!CATCHES[u.fish] && (GLOWS.has(CATCHES[u.fish].id) || sizeOf(u.at) > 0.7); if (my) say(name(u.fish, u.at), true); else sound(N.tada(grand), s.x, y, s.z, 0.8); }
+    else if (u.what === S.HOLD) { const grand = !!CATCHES[u.fish] && (GLOWS.has(CATCHES[u.fish].id) || sizeOf(u.at) > 0.7); if (my) say(name(u.fish, u.at), true); else sound(N.tada(grand), s.x, y, s.z, 0.8); const kg = weigh(u.fish, u.at), gold = CATCHES[u.fish]?.id === 'golden'; if (fresh && (gold || kg > record)) news(boast(whose(u.id), u.fish, u.at)); record = Math.max(record, kg); }
     else if (u.what === S.LOOK) { if (my) tell(N.coin); else sound(N.coin, s.x, y, s.z, 0.6); }
     else if (u.what === S.LIGHT) sound(N.strike, s.x, s.y + 0.3, s.z, 0.9);
     else if (u.what === S.DRINK) sound(N.pour, s.x, y, s.z, 0.9);
@@ -133,7 +134,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
   /** Where a kite flies, `t` seconds after it was let go. */
   function aloft(s: Stand, at: number, t: number) {
     const up = smooth(at / S.KITE.rise), calm = still(), sway = calm ? 0 : Math.sin(t * 0.7 + s.x) * 2.4;
-    return { x: s.x + S.KITE.back * S.WIND.x * up + sway * 0.3, y: s.y + 1.6 + (S.KITE.up - 1.6) * up + (calm ? 0 : Math.sin(t * 1.1 + s.z) * 0.9), z: s.z + S.KITE.back * S.WIND.z * up + sway, up };
+    return { x: s.x + S.KITE.back * DOWNWIND[0] * up + sway * 0.3, y: s.y + 1.6 + (S.KITE.up - 1.6) * up + (calm ? 0 : Math.sin(t * 1.1 + s.z) * 0.9), z: s.z + S.KITE.back * DOWNWIND[1] * up + sway, up };
   }
   /** Whose is it, if anybody has it. */
   const by = (n: number) => { for (const u of using.values()) if (u.n === n) return u; return null; };
@@ -156,7 +157,7 @@ export const showPark: Show = ({ field, myId, me, world, tell, say, sound, splas
     } else if (s.kind === 'spring') { shade(4.3, 4.3); M.spring(place(), n, t); field.things.light = LIT; M.steam(r.reset().move(s.x, s.y, s.z), n, t); }
     else if (s.kind === 'stall') { M.stall(place(), of(v!.jugs, JUG, n) ?? S.CUPS, S.CUPS, t); shade(2.4, 1.4, -0.75); }
     else {
-      if (far < RANGE.kite) { M.mast(place(), n, t, !u, Math.atan2(S.WIND.x, S.WIND.z) - s.yaw); shade(0.8, 0.8); }
+      if (far < RANGE.kite) { M.mast(place(), n, t, !u, Math.atan2(DOWNWIND[0], DOWNWIND[1]) - s.yaw); shade(0.8, 0.8); }
       if (!u) return;
       const k = aloft(s, since(u), t);
       if (u.tip.y && field.inView((k.x + s.x) / 2, k.y / 2 + s.y / 2, (k.z + s.z) / 2, 20)) { const c = field.cam.position; M.line(r, u.tip, k, 2.2 * k.up, 0.014 + 0.0016 * Math.hypot(k.x - c.x, k.y - c.y, k.z - c.z)); }

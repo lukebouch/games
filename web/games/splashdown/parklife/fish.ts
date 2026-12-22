@@ -39,10 +39,19 @@ export function bite(water: Water, rnd: () => number): number {
 }
 /** 0 to 1 for how big one is, which everyone works out alike from the tick it came up. Most are small. */
 export const sizeOf = (tick: number) => { const u = tick * 0.6180339887 % 1; return u * u; };
+/** What one weighs, in kilograms, or 0 for what isn't a fish. */
+export const weigh = (i: number, tick: number) => { const kg = CATCHES[i]?.kg; return kg ? kg[0] + (kg[1] - kg[0]) * sizeOf(tick) : 0; };
 /** What it is, as whoever caught it is told. */
 export function name(i: number, tick: number): string {
-  const { say, kg } = CATCHES[i];
+  const { say, kg } = CATCHES[i], w = weigh(i, tick);
   if (!kg) return say;
-  const w = kg[0] + (kg[1] - kg[0]) * sizeOf(tick);
   return `${say} ${say.endsWith('!') ? '' : 'of '}${w < 10 ? w.toFixed(1) : Math.round(w)} kg`.replace('! ', ', ').replace(/kg$/, say.endsWith('!') ? 'kg!' : 'kg');
+}
+/** The least a fish weighs to be news, in kilograms. */
+export const GRAND = 9;
+/** What the radio says of the biggest fish anyone has caught so far, or of the golden one. */
+export function boast(who: string, i: number, tick: number): string {
+  const { id, say } = CATCHES[i], what = say.split(/[,!]/)[0], fish = what[0].toLowerCase() + what.slice(1), w = Math.round(weigh(i, tick));
+  if (id === 'golden') return `${who} has caught ${fish}. I have sat by that water for eleven years.`;
+  return [`${who} has landed ${fish} of ${w} kg, the biggest catch of the day.`, `The biggest fish so far is ${fish} of ${w} kg. Well done, ${who}, and mind your fingers.`][tick % 2];
 }

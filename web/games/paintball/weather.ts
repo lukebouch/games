@@ -80,6 +80,8 @@ export function weatherGround(w: World) {
 export const CLOUDS = `
 uniform sampler2D weatherMap;
 uniform float drift;
+// More cloud, less sun, less sky and more wind than on a fine day (heavens.ts).
+uniform vec4 weather;
 const float cloudBase = 96.;
 vec2 weatherUV(vec2 p) {
   return (p - vec2(2.3, .82) * drift) / 680.;
@@ -87,7 +89,7 @@ vec2 weatherUV(vec2 p) {
 // Project to the bulk of the layer. A soft penumbra leaves sky light in the shade.
 float cloudCover(vec3 p, vec3 light) {
   vec2 uv = weatherUV(p.xz + (cloudBase + 10. - p.y) * light.xz / max(.1, light.y));
-  return smoothstep(.455, .655, textureLod(weatherMap, uv, 0.).r);
+  return smoothstep(.455, .655, textureLod(weatherMap, uv, 0.).r + weather.x);
 }
 // A large softbox overhead. Direct light comes and goes, bounced light stays.
 float cloudLight(vec3 p, vec3 light) {
@@ -97,7 +99,7 @@ float cloudLight(vec3 p, vec3 light) {
 /** Stepped cumulus for the presets below volumetric sky. Each bank is one draw.
  * Stack a few unequal puffs over a common base. Face and height give each one a
  * cool belly, a sunlit side and a pale cap even as the bank circles the valley. */
-export function cloudBank(sun: Vector3, horizon: Color, seed: number, count: number, low: boolean) {
+export function cloudBank(sun: Vector3, horizon: Color, seed: number, count: number, low: boolean, tints: { shade: { value: Color }; cream: { value: Color } }) {
   const random = randomSequence(413 + seed * 71 + (low ? 31 : 0));
   const pos: number[] = [], nor: number[] = [], level: number[] = [], idx: number[] = [];
   const cube = new BoxGeometry(), v = cube.getAttribute('position'), n = cube.getAttribute('normal');
@@ -144,20 +146,17 @@ export function cloudBank(sun: Vector3, horizon: Color, seed: number, count: num
     // Ultra draws volumetric clouds instead.
     userData: { ultra: { kind: 'hide' } },
     transparent: low, depthWrite: !low,
-    uniforms: { horizon: { value: horizon }, sun: { value: sun }, opacity: { value: low ? .19 : 1 } },
+    uniforms: { shade: tints.shade, cream: tints.cream, horizon: { value: horizon }, sun: { value: sun }, opacity: { value: low ? .19 : 1 } },
     vertexShader: `
 attribute float loft;
-uniform vec3 horizon, sun;
+uniform vec3 horizon, sun, shade, cream;
 varying vec3 tint;
 void main() {
   vec3 world = (modelMatrix * vec4(position, 1.)).xyz;
   vec3 dir = normalize(world - cameraPosition);
   vec3 face = mat3(modelMatrix) * normal;
-  float sunset = 1. - smoothstep(.28, .7, sun.y);
   float halo = pow(max(0., dot(dir, sun)), 4.);
   float sunward = smoothstep(-.42, .72, dot(face, sun));
-  vec3 shade = mix(vec3(.51, .68, .9), vec3(.51, .39, .61), sunset);
-  vec3 cream = mix(vec3(1., .98, .89), vec3(1., .68, .46), sunset);
   float lit = clamp(.3 * loft + .18 + .58 * sunward + .17 * face.y, 0., 1.);
   tint = mix(shade, cream, lit) + halo * (cream * .45 + .12);
   tint = mix(tint, horizon, .08 + .48 * smoothstep(460., 1050., length(world)));

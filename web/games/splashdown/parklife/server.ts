@@ -7,6 +7,7 @@ import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import { sees } from '../../paintball/world.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
+import { DOWNWIND } from '../skies/today.ts';
 import { CATCHES, bite } from './fish.ts';
 import * as S from './stand.ts';
 import type { Doing, Kind, Stand } from './stand.ts';
@@ -111,12 +112,12 @@ export const parklife = (h: Host): Part => {
     for (const o of h.players) {
       if (!foe(p, o) || jumper(o).aboard) continue;
       const x = o.body.x - b.x, u = o.body.y + 1.1 - y, z = o.body.z - b.z, l = Math.hypot(x, u, z);
-      if (l > 4 && l < S.FAR && (x * dx + u * dy + z * dz) / l > Math.cos(S.SPOTTED) && sees(h.world, b.x, y, b.z, o.body.x, o.body.y + 1.1, o.body.z)) mark(p, o);
+      if (l > 4 && l < S.FAR * h.sight && (x * dx + u * dy + z * dz) / l > Math.cos(S.SPOTTED) && sees(h.world, b.x, y, b.z, o.body.x, o.body.y + 1.1, o.body.z)) mark(p, o);
     }
   }
   /** Whoever is about under a kite, and can be seen from it. */
   function watch(p: Player) {
-    const b = p.body, x = b.x + S.WIND.x * S.KITE.back, z = b.z + S.WIND.z * S.KITE.back;
+    const b = p.body, x = b.x + DOWNWIND[0] * S.KITE.back, z = b.z + DOWNWIND[1] * S.KITE.back;
     for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, x, b.y + S.KITE.up, z, o.body.x, o.body.y + 1.6, o.body.z)) mark(p, o);
   }
   const press = (p: Player): boolean => {

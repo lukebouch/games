@@ -33,6 +33,10 @@ export const u = {
   lamps: reference('value', 'float', seen.lamps),
   mist: reference('value', 'float', seen.mist),
   aurora: reference('value', 'vec3', seen.aurora),
+  /** The sky's own colours, and the weather (heavens.ts Sky). */
+  warm: reference('value', 'vec4', seen.warm), dusk: reference('value', 'vec4', seen.dusk), sunk: reference('value', 'float', seen.sunk),
+  shaft: colour(seen.shaft), ridge: colour(seen.ridge), shade: colour(seen.shade), cream: colour(seen.cream),
+  weather: reference('value', 'vec4', seen.weather), bank: reference('value', 'vec4', seen.bank),
   fogNear: reference('fogNear', 'float', state),
   fogFar: reference('fogFar', 'float', state),
   mainView: reference('mirroring', 'float', state).lessThan(.5),

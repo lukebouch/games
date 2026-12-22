@@ -119,7 +119,7 @@ test('a kite shows whoever is about out in the open near by', () => {
 function alone(seed: number) {
   const w = island(), rnd = seeded(seed), body = (x: number, y: number, z: number) => ({ ...P.newBody(x, y, z), ground: true });
   const made = (id: number, x: number, z: number) => ({ id, team: -1, alive: true, yaw: 0, pitch: 0, near: new Map<number, number>(), weapon: P.newWeapon(G.PISTOL), body: body(x, 100, z) }) as unknown as Player;
-  const bot = made(-1, 0, 0), foe = made(1, 300, 260), players = [bot, foe], host = { world: w, players, teams: false, ticks: 1000, played: 0, left: 400, rnd, lying: [], find: (id: number) => players.find(p => p.id === id), inside: () => true, lay: () => 1, wants: () => true, disarm: () => null, drown() {} };
+  const bot = made(-1, 0, 0), foe = made(1, 300, 260), players = [bot, foe], host = { world: w, players, teams: false, ticks: 1000, played: 0, left: 400, sight: 1, rnd, lying: [], find: (id: number) => players.find(p => p.id === id), inside: () => true, lay: () => 1, wants: () => true, disarm: () => null, drown() {} };
   return { host, bot, foe, part: parklife(host as unknown as Host), stands: S.standsOf(w) };
 }
 test('a robot with time on its hands goes to something near, does it for a while and moves on', () => {

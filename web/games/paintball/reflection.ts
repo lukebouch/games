@@ -1,4 +1,5 @@
 import { type Frustum, Matrix4, type Mesh, type Object3D, PerspectiveCamera, Plane, type Scene, Sphere, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget } from 'three';
+import { ABOVE, sea } from './sea.ts';
 import { seen } from './shading.ts';
 import { sees, type World } from './world.ts';
 
@@ -86,8 +87,9 @@ export class Reflection {
     // Keep opponents and their shadows out of reflections, including those behind the viewer.
     for (const group of [water, actors]) for (const m of group) if (m.visible) { m.visible = false; this.hidden.push(m); }
     const previous = gl.getRenderTarget();
-    const prevShadow = seen.shadowMode.value, prevDetail = seen.detail.value, prevFinish = seen.finish.value;
+    const prevShadow = seen.shadowMode.value, prevDetail = seen.detail.value, prevFinish = seen.finish.value, prevSea = sea.mode.value;
     try {
+      sea.mode.value = ABOVE;
       seen.shadowMode.value = 0;
       seen.detail.value = 0;
       seen.finish.value = 0;
@@ -96,6 +98,7 @@ export class Reflection {
       gl.render(scene, cam);
       this.enabled.value = true;
     } finally {
+      sea.mode.value = prevSea;
       seen.shadowMode.value = prevShadow;
       seen.detail.value = prevDetail;
       seen.finish.value = prevFinish;

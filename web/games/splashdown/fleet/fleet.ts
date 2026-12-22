@@ -48,15 +48,20 @@ export const fleet = (host: Host): Part => {
     if (n) b.seat = { id: c.at.id, n }; else { b.drive = c.at; wake(c); }
     sit(b, c.at, n);
   }
-  function getIn(p: Player): boolean {
+  /** The nearest they could get into from there. */
+  function handy(p: Player): One | null {
     const b = jumper(p);
-    if (b.rail) return false;
+    if (b.rail) return null;
     let best: One | null = null, near = REACH;
     for (const c of all) {
       if (!levelWith(c.at, b.y)) continue;
       const d = besideOf(c.at, b.x, b.z);
       if (d < near && (c.seats.includes(0) || c.seats.some(isRobot))) { near = d; best = c; }
     }
+    return best;
+  }
+  function getIn(p: Player): boolean {
+    const best = handy(p);
     if (!best) return false;
     let n = best.seats.indexOf(0);
     // A robot gives up its seat to a person.
@@ -152,6 +157,13 @@ export const fleet = (host: Host): Part => {
       // With nobody at the wheel, a passenger takes it first.
       if (n && !c.seats[0]) { c.seats[n] = 0; take(p, c, 0); } else getOut(p);
       return true;
+    },
+    reach(p) {
+      const { x, y, z } = p.body, c = seatOf(p) ? null : handy(p)?.at;
+      if (!c) return seatOf(p) ? p.body : null;
+      // The nearest side of it, more or less, as some of them are long.
+      const k = besideOf(c, x, z) / (Math.hypot(c.x - x, c.z - z) || 1);
+      return { x: x + (c.x - x) * k, y, z: z + (c.z - z) * k };
     },
     out(p) { drives.out(p); let_go(p); },
     heed: drives.heed,

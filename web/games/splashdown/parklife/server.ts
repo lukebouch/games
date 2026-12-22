@@ -124,6 +124,12 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
     const b = p.body, x = b.x + DOWNWIND[0] * S.KITE.back, z = b.z + DOWNWIND[1] * S.KITE.back;
     for (const o of h.players) if (foe(p, o) && !jumper(o).aboard && Math.hypot(o.body.x - b.x, o.body.z - b.z) < S.KITE.sees && sees(h.world, x, b.y + S.KITE.up, z, o.body.x, o.body.y + 1.6, o.body.z) && !h.hid(p, { x, y: b.y + S.KITE.up, z }, o)) mark(p, o);
   }
+  /** Whatever is nearest to do from there, or -1. */
+  function handy(p: Player): number {
+    let best = -1, close = Infinity;
+    if (onFoot(p) && p.body.ground) for (const n of park) { const s = stands[n]!, d = Math.hypot(s.x - p.body.x, s.z - p.body.z); if (d < close && near(p, s) && works(p, n)) { best = n; close = d; } }
+    return best;
+  }
   const press = (p: Player): boolean => {
     const u = using.get(p.id);
     if (u) {
@@ -133,9 +139,7 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
       else if (u.what !== S.REEL) stop(p.id);
       return true;
     }
-    if (!onFoot(p) || !p.body.ground) return false;
-    let best = -1, close = Infinity;
-    for (const n of park) { const s = stands[n]!, d = Math.hypot(s.x - p.body.x, s.z - p.body.z); if (d < close && near(p, s) && works(p, n)) { best = n; close = d; } }
+    const best = handy(p);
     if (best < 0) return false;
     start[stands[best]!.kind](p, best);
     return true;
@@ -145,6 +149,7 @@ export const parklife = (h: Host, there: readonly { x: number; z: number; room: 
   const rest = (p: Player) => { plans.set(p.id, { n: -1, till: h.ticks + later(...FANCY) }); };
   return {
     press,
+    reach: p => (using.has(p.id) ? p.body : stands[handy(p)] ?? null),
     moved(p, k) {
       const u = using.get(p.id);
       if (u && (k.b & (K.FIRE | K.USE | K.JUMP) || u.what !== S.HOLD && k.b & K.GADGET)) stop(p.id);

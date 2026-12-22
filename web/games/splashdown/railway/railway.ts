@@ -9,7 +9,8 @@ import { SPEC } from '../fleet/craft.ts';
 import { meet } from '../fleet/solid.ts';
 import { KINDS, type Kind } from '../gear.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
-import { CARS, ROOF, SEEDS, SIDE, SOLID, STOWED, into, outOf, trainAt, type Spot } from './cars.ts';
+import { CARS, NOSE, ROOF, SEEDS, SIDE, SOLID, STOWED, TAIL, ahead, into, outOf, trainAt, type Spot } from './cars.ts';
+import { inTheWay, nearest } from './line.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
 import { headOf, inWay, lay, railsOf, trained } from './step.ts';
@@ -50,6 +51,8 @@ export function railway(host: Host): Part & { readonly plan: Plan } {
       // Someone whose controls are late is still carried on.
       for (const p of host.players) if (p.alive) { const q = jumper(p); if (q.train?.on && q.train.t < host.ticks) { q.train = { ...q.train, t: host.ticks }; trained(host.world, q, { ...p.weapon }, still(p)); } }
       robots.tick();
+      // Sentries, tents and the like that somebody has set down on the line go the way of anything left there.
+      const { now: n } = now(); if (n.v && host.ticks % 6 === 0) host.wash(() => false, (x, y, z) => { if (!inTheWay(x, y + 0.5, z, -0.4)) return false; const gap = ahead(n, nearest(x, z).s); return gap < 0.6 && gap > -NOSE - TAIL; });
     },
     steps: robots.steps, quest: robots.quest,
     out(p) { delete jumper(p).train; robots.out(p); },

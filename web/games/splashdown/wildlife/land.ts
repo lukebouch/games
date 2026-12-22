@@ -1,6 +1,7 @@
 // The island as an animal knows it, a metre at a time: how high the ground is, how much room there is over and around it, what grows on it and where water stands.
 // The server finds ways over it and browsers stand feet on it, from the same world, so both know the same ground. Made once for each world.
 import type { World } from '../../paintball/world.ts';
+import { inTheWay } from '../railway/line.ts';
 
 /** What the ground is made of. */
 export const OTHER = 0, GRASS = 1, WOODS = 2, ROCK = 3, SNOW = 4, SAND = 5, DESERT = 6;
@@ -62,7 +63,7 @@ function survey(w: World): Land {
     const c = z * W + x;
     // Under water a drop is only deeper water.
     const edge = (o: number) => Math.abs(y[o] - y[c]) > EDGE && !(water[c] > y[c] && water[o] > y[o]);
-    if (x === 0 || z === 0 || x === W - 1 || z === D - 1 || head[c] < 22 || edge(c - 1) || edge(c + 1) || edge(c - W) || edge(c + W)) wide[c] = 0;
+    if (x === 0 || z === 0 || x === W - 1 || z === D - 1 || head[c] < 22 || edge(c - 1) || edge(c + 1) || edge(c - W) || edge(c + W) || inTheWay(x + 0.5 - W / 2, y[c], z + 0.5 - D / 2)) wide[c] = 0;
   }
   // Down and back up again, each metre one further from the nearest thing than its nearest neighbour.
   const near = (c: number, o: number) => { if (wide[o] + 1 < wide[c]) wide[c] = wide[o] + 1; };

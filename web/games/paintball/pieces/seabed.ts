@@ -123,12 +123,12 @@ piece('Underground', 'underground', 'Sea cave', { keys: data(), sea: num(-0.6, -
     for (let i = 1; i < keys.length; i++) { const [ax, , az] = keys[i - 1], [bx, , bz] = keys[i], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, t = clamp(((X - ax) * dx + (Z - az) * dz) / (l * l), 0, 1), e = Math.hypot(X - ax - dx * t, Z - az - dz * t); if (e < off) { off = e; u = run[i - 1] + t * l; across = ((X - ax) * dz - (Z - az) * dx) / l * side; } }
     const [, y, , w, h, air] = along(u), wild = Math.min(1, Math.min(u, all - u) / 5), r = w / 2 + wild * (hash(Math.floor(x / 2), Math.floor(z / 2), seed) - 0.35); if (off > r) continue;
     const top = k.surface(x, z), airy = air > 0.45; let floor = Math.round(y * 2) / 2, beach = false;
-    // The beach shelves up out of the water to the wall on one side, and leaves room to swim by.
-    if (airy) { const up = shore - Math.max(0, Math.round(w / 2 - 2 - across)) * 0.5; if (up > floor && up > sea - 1.7 && across > 2.6 - r) { floor = up; beach = true; } }
+    // The beach shelves up out of the water to the wall on one side. The middle and the other side are left deep, to swim by.
+    if (airy) { const up = shore - Math.max(0, Math.round(w / 2 - 1.6 - across)) * 0.5; if (up > floor && up > sea - 1.3 && across > 1.1) { floor = up; beach = true; } }
     if (top <= floor) continue;
     let to = floor + Math.max(2.5, Math.round(h * (1 - 0.32 * (off / r) ** 2) * 2) / 2);
     if (airy) to = Math.max(to, shore + 2.3, Math.min(top - 0.6, shore + 2.5 + Math.round(3.2 * (1 - (off / r) ** 2)) / 2));
-    cells.set(`${x},${z}`, { x, z, y: floor, to, off, r, u, roofed: top - to >= 0.6, airy, beach });
+    cells.set(`${x},${z}`, { x, z, y: floor, to, off, r, u, roofed: top - to > 0.59, airy, beach });
   }
   // No roof over a corner of a cutting, nor a slit in a roof.
   for (const c of cells.values()) { const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => at(c.x + a, c.z + b)).filter(q => q); if (n.length > 2 && n.every(q => q!.roofed !== c.roofed) && k.surface(c.x, c.z) - c.y > 3.1) c.roofed = !c.roofed; }

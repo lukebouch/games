@@ -7,10 +7,10 @@ import { HOMES } from './homes.ts';
 import { pieceOf } from './index.ts';
 
 const SEA = -0.6, COAST = MAPS.find(m => m.level.surroundings)!.level.surroundings!;
-/** A sea 12 m deep with pieces on its bed, and land 6 m high to the north of z = `shore` if that is given. */
-function sea(pieces: { p: string; x?: number; z?: number; set?: Record<string, unknown> }[], shore?: number): World {
+/** A sea 12 m deep with pieces on its bed, and land `land` metres high to the north of z = `shore` if that is given. */
+function sea(pieces: { p: string; x?: number; z?: number; set?: Record<string, unknown> }[], shore?: number, land = 6): World {
   const k = new Kit({ name: 'Sea', w: 120, d: 120, deep: true, ground: ['#eeeeee', '#dddddd'], land: { ...COAST, water: SEA } });
-  k.form(0, () => 6); k.placed(0, 0, 0, 0, () => k.dig(-60, shore ?? -60, 60, 60, () => -12, '#f0d9a0')); k.zone(50, -12, 50, 4, 4);
+  k.form(0, () => land); k.placed(0, 0, 0, 0, () => k.dig(-60, shore ?? -60, 60, 60, () => -12, '#f0d9a0')); k.zone(50, -12, 50, 4, 4);
   k.water(-60, shore ?? -60, 60, 60, SEA);
   for (const q of [...pieces].sort((a, b) => pieceOf(a.p).phase - pieceOf(b.p).phase)) k.placed(q.x ?? 0, -12, q.z ?? 0, 0, () => pieceOf(q.p).build(k, q.set));
   return indexWorld(k.done());
@@ -58,12 +58,20 @@ test('a sea cave is full of water from mouth to mouth, but for a chamber with ai
   const under = (x: number, y: number, z: number) => waterAt(w, x, y, z) !== undefined;
   for (let i = 1; i < keys.length; i++) for (let t = 0; t <= 1; t += 0.1) {
     const [x, y, z] = keys[i].slice(0, 3).map((a, n) => keys[i - 1][n] + (a - keys[i - 1][n]) * t);
-    assert.ok(under(x, y - 11, z), `dry at ${x}, ${z}`); assert.ok(clear(w, x, y - 11.4, z) , `shut at ${x}, ${z}`);
+    assert.ok(under(x, y - 11, z), `dry at ${x}, ${z}`); assert.ok(groundAt(w, x, z) < y - 11, `shallow at ${x}, ${z}`); assert.ok(clear(w, x, y - 11.4, z) , `shut at ${x}, ${z}`);
   }
   // Over the pool there is room for a head, under a roof, and beside it dry sand to walk up on in steps.
   assert.ok(!under(0, SEA + 0.3, -34)); assert.ok(w.boxes.some(b => !b.deco && b.y0 > SEA + 1.8 && b.y0 < 6 && 0.5 > b.x0 && 0.5 < b.x1 && -33.5 > b.z0 && -33.5 < b.z1));
   const beach = Array.from({ length: 14 }, (_, i) => groundAt(w, 0.5, -40.5 + i)), side = beach[2] > beach[10] ? beach : beach.toReversed(), dry = side.filter(y => y > SEA && y < 2);
-  assert.ok(dry.length >= 2, side.join()); const from = side.lastIndexOf(dry[dry.length - 1]); assert.ok(side[from] - side[from + 1] <= 0.5 && side[from + 1] - side[from + 2] <= 0.5, side.join());
+  assert.ok(dry.length >= 2, side.join()); const sand = side.filter(y => y > SEA - 1.3 && y < 2); assert.ok(sand.length > dry.length && sand.every((y, i) => !i || Math.abs(y - sand[i - 1]) <= 0.5), side.join());
   // And nothing floods the land beside it.
   assert.ok(!under(0, 5.9, -20));
+});
+
+test('a chamber keeps its roof under land with only just room for one', () => {
+  const keys = [[-15, 0.5, -10, 6, 4.5], [-4, 2, -34, 11, 5, 1], [4, 2, -34, 11, 5, 1], [15, 0.5, -10, 6, 4.5]];
+  for (const land of [3, 3.5, 4, 4.5]) {
+    const w = sea([{ p: 'sea-cave', set: { keys, sea: 11.4 } }], -10, land);
+    for (let x = -3.5; x < 4; x++) assert.ok(w.boxes.some(b => !b.deco && b.y0 > SEA + 1.8 && x > b.x0 && x < b.x1 && -34.5 > b.z0 && -34.5 < b.z1), `open at ${x} under ${land} m`);
+  }
 });

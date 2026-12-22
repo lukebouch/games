@@ -192,7 +192,7 @@ export function afloat(w: World, q: Drive, k: K.Control, tide: Tide | undefined,
   const push = Math.abs(v) / h.tight + (manned ? Math.abs(k.fwd) * 0.35 : 0) + (q.kind === 'pedalo' ? 0.5 : 0.12);
   q.turn += (-q.steer * Math.min(h.spin, push) * (v < -0.4 ? -1 : 1) - q.turn) * ease(5) * hold;
   q.vx = fx * v - fz * side + run.vx; q.vz = fz * v + fx * side + run.vz;
-  const rise = Math.sin(q.pitch), more = jammed(q, k, manned), shore = SHORE + more, dock = DOCK + more;
+  const rise = Math.sin(q.pitch), shore = SHORE + jammed(q, k, manned), dock = DOCK;
   const tilted = (rise: number): Fits => (x, y, z, yaw) => room(w, q.kind, x, y, z, yaw, rise * 0.6, shore, dock), fits = tilted(rise);
   let fast = Math.hypot(q.vx, q.vz);
   const limit = s.top * s.boost * 1.12 + Math.hypot(run.vx, run.vz);

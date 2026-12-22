@@ -70,6 +70,7 @@ export type Extra = {
   /** How many guns each may carry. */
   slots: number;
   open(t: { field: Field; myId: number; me(): (P.Body & P.Weapon) | null; world(): World | null; /** Seconds of the match left. */ left(): number; /** Plays a sound in your own ears. */ tell(s: S.Sound, side?: number, loud?: number): void; /** Says something for a moment, with a sound: a fanfare if it is `rare`. */ say(words: string, rare: boolean): void;
+    /** What someone goes by. */ name(id: number): string;
     /** Plays a sound at a place. `follow` is where it has got to, for one that moves. */ sound(s: S.Sound, x: number, y: number, z: number, loud?: number, motion?: Motion): void;
     /** Water thrown up from its surface, from about 0.2 for a pebble to 1 or more. */ splash(x: number, y: number, z: number, strength: number): void;
     /** Drops of a colour thrown out from a place, the way of `n`. */ burst(at: readonly number[], n: readonly number[], c: string, count: number, wide?: number, stain?: boolean): void }): {
@@ -108,6 +109,8 @@ export type Extra = {
     pins(): Pin[];
     /** What E would do now, in a word or two for the button on a touch screen, or null for nothing. */
     gadget(): string | null;
+    /** Something of theirs to show with the final scores, or null. The same each time it is asked. */
+    keepsake(): HTMLElement | null;
     /** How far along a ball's way this tick, 0 to 1, something else is in it, or null. */
     blocks(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number | null;
   };
@@ -675,7 +678,8 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   let told = 0;
   /** What this game adds, if it isn't Paintball itself. */
   const more = extra?.open({ field, myId, me: () => ahead.me, world: () => world, left: () => ringLeft(), tell, say(words, rare) { const now = performance.now() / 1000; if (rare || now > told) hud.say(words, now, rare ? 3.2 : 1.8); if (rare) told = now + 3.2; tell(rare ? S.earn : S.pocket, 0.16); },
-    sound: (s, x, y, z, loud, motion) => { if (world) sound(s, x, y, z, loud, motion); }, splash: (x, y, z, k) => spray.splash(x, y, z, k), burst: (at, n, c, count, wide, stain) => spray.burst(at, n, c, count, wide, stain) }) ?? null;
+    name: id => hud.name(id), sound: (s, x, y, z, loud, motion) => { if (world) sound(s, x, y, z, loud, motion); }, splash: (x, y, z, k) => spray.splash(x, y, z, k), burst: (at, n, c, count, wide, stain) => spray.burst(at, n, c, count, wide, stain) }) ?? null;
+  if (more) hud.keep = more.keepsake;
   /** The camera while in the air: how far it has gone from your own eye to behind you, 0 to 1, whether it is to go there, and what it last went by. */
   let aloft = 0, behind = true, flown: ReturnType<NonNullable<typeof more>['air']> = null, swung = { up: 0, back: 0 };
   input.viewing = () => { if (!flown) return false; behind = !behind; hud.say(VIEWS[behind ? THIRD : FIRST], performance.now() / 1000); return true; };

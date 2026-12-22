@@ -153,7 +153,7 @@ const Step = ({ p, rank }: { p: Finisher; rank: number }) => h('div', { class: `
   h('canvas', { width: 160, height: 200, 'aria-hidden': 'true', ref: (e: HTMLCanvasElement | null) => portrait(e, p.outfit, p.color, p.team) }),
   h('div', { style: { background: p.color, color: dark(p.color) ? '#fff' : '#20283a' } }, h('b', null, ordinal(p.place)), h('span', null, h(Badge, { team: p.team }), p.name), h('small', null, p.points)));
 /** The end of the match, over the whole screen: who won, the best three on a podium, and everyone else after them. */
-const End = (m: End) => {
+const End = ({ m, keep }: { m: End; keep: (() => HTMLElement | null) | null }) => {
   const [first, second, third] = m.players, rest = m.players.slice(3);
   return h('section', { style: { '--w': m.color }, 'aria-label': 'Final scores' },
     h('header', null,
@@ -162,6 +162,7 @@ const End = (m: End) => {
       m.tally && h('p', { class: 'tally' }, m.tally.map((n, t) => h('b', { key: t, style: { color: G.TEAM_COLORS[t] } }, n))),
       h('p', { class: 'about' }, m.about)),
     h('div', { class: 'steps' }, second && h(Step, { p: second, rank: 2 }), first && h(Step, { p: first, rank: 1 }), third && h(Step, { p: third, rank: 3 })),
+    keep && h('div', { class: 'pb-keep', ref: (e: HTMLElement | null) => { const it = e && keep(); if (it && it.parentNode !== e) e.replaceChildren(it); } }),
     rest.length > 0 && h('ol', null, rest.map(p => h('li', { key: p.id, class: `${p.me ? 'me ' : ''}${p.away ? 'away' : ''}`, style: { '--c': p.color } }, h('i', null, p.place), h(Badge, { team: p.team }), p.name, h('b', null, p.short)))));
 };
 
@@ -188,6 +189,9 @@ export class Hud {
   private peopleNames = new Map<number, string>();
   private lastV: K.View | null = null; private lastOwn: K.Own | null = null; private lastStateKey = '';
   private lastCross = ''; private lastAmmoKey = ''; private lastMarks = ['', ''];
+
+  /** Something of theirs to show with the final scores, from a game that has it. */
+  keep: (() => HTMLElement | null) | null = null;
 
   private signal: AbortSignal;
   private myId: number;
@@ -224,7 +228,7 @@ export class Hud {
       h('p', { key: 'who' }, who ? ['Watching ', h(Who, who)] : 'You’re out', more && h('small', null, how)),
       more && h(Button, { key: 'r', label: 'Watch the next one', act: () => turn(1), children: '›' }),
     ]);
-    this.end = this.part<End>('pb-end', m => h(End, m));
+    this.end = this.part<End>('pb-end', m => h(End, { m, keep: this.keep }));
     this.status.root.role = 'status'; this.feed.root.ariaLive = 'off';
     // A marker that has played, or was cut short by the crosshair hiding, must not play again when it shows.
     for (const t of ['animationend', 'animationcancel']) this.cross.addEventListener(t, () => this.cross.classList.remove('out', 'safe'), { signal });

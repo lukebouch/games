@@ -82,7 +82,7 @@ test('there is something on every platform and in the freight car, dealt afresh,
   put(me, ...PLATFORM[2] as [number, number, number]); go(0.5); assert.equal(said(line).goods[STOWED.length + 2], 0); assert.equal(said(line).goods.filter(Boolean).length, GOODS - 1);
 });
 
-test('people see the train where the server has it, and paint on its bell and whistle sounds them', () => {
+test('people see the train where the server has it, and water on its bell and whistle sounds them', () => {
   const { m, line, train } = setup(), f = train().cars[0], shot = (q: { x: number; y: number; z: number }) => { const a = outOf(f, q.x + 6, q.y, q.z, spot()), b = outOf(f, q.x - 6, q.y, q.z, spot()); const h = line.blocks!(a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z); if (h !== null) line.hit!(m.find(1)!, [a.x, a.y, a.z]); return h; };
   assert.deepEqual(said(line).rails.slice(0, 1), [line.plan.since]);
   assert.ok(shot(BELL) !== null); assert.deepEqual(said(line).knocks, [1, 0, 0]); assert.ok(shot(WHISTLE) !== null); assert.deepEqual(said(line).knocks, [1, 1, 0]);

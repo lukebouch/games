@@ -6,13 +6,13 @@ import { LOOT, PLACES } from './places.ts';
 /** By the place's name: what the map says under it, how many of its spots have one, and which kinds those are, each as likely. */
 export const KNOWN: Readonly<Record<string, { note: string; n: number; kinds: readonly Kind[] }>> = {
   'Lost Temple': { note: 'Golden guns', n: 2, kinds: ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'] },
-  'Lighthouse Point': { note: 'Snipers', n: 4, kinds: ['sniper'] },
-  'Sea Fort': { note: 'Machine guns', n: 5, kinds: ['machine'] },
+  'Lighthouse Point': { note: 'Long Jets', n: 4, kinds: ['sniper'] },
+  'Sea Fort': { note: 'Drenchers', n: 5, kinds: ['machine'] },
   'Thunder Peaks': { note: 'Wings', n: 4, kinds: ['wings'] },
   'Geyser Basin': { note: 'Spring boots', n: 4, kinds: ['boots'] },
   'Stilt Town': { note: 'Radars', n: 4, kinds: ['radar'] },
-  'Maple Mill': { note: 'Paint smocks', n: 4, kinds: ['smock'] },
-  'Smugglers’ Cove': { note: 'Grenades', n: 5, kinds: ['grenades'] },
+  'Maple Mill': { note: 'Raincoats', n: 4, kinds: ['smock'] },
+  'Smugglers’ Cove': { note: 'Water balloons', n: 5, kinds: ['grenades'] },
   'The Maze': { note: 'Bouncers', n: 3, kinds: ['bouncer'] },
   'Harvest Farm': { note: 'Sprinklers', n: 3, kinds: ['sprinkler'] },
   'Mirror Lake': { note: 'Tents', n: 3, kinds: ['tent'] },

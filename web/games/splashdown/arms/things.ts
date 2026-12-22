@@ -7,9 +7,10 @@ import type { Rig } from '../../../kit/three/rig.ts';
 import type { Thing } from '../gear.ts';
 import { roll } from '../../paintball/splat.ts';
 import { CLOUD, PAD, SPRINKLER, TENT } from './rules.ts';
+import { GLEAM, WATER } from './soakers.ts';
 
 const { ink, cream, yellow } = C;
-const RED = '#f0503c', BLUE = '#2f7de0', TEAL = '#12b5b0', PURPLE = '#8f5be8', ORANGE = '#ff8a1f', PINK = '#ff5fa2', HIDE = '#7a4526', WOOD = '#b0764a';
+const RED = '#f0503c', PINK = '#ff5fa2', HIDE = '#7a4526', WOOD = '#b0764a';
 const LEAF = ['#3f9148', '#4faa52', '#66bd5c'] as const;
 const Q = Math.PI / 4;
 /** Eight sides from four boxes laid across each other, standing at `y`. */
@@ -57,7 +58,7 @@ export function pad(r: Rig, c: string, press = 0, worn = 0) {
   for (let i = 0; i < Math.floor(worn * 5); i++) r.push().move(0.3 - 0.6 * roll(i, 3), y + 0.032 + i * 0.002, 0.3 - 0.6 * roll(i, 5)).ry(i * 1.9).box(0.34, 0.012, 0.09, cream).box(0.09, 0.012, 0.34, cream).pop();
 }
 
-/** A tent of striped cloth with a flag on it, its doorway toward +z. `up` is how much of its height it stands to, `lean` how far it hangs over, and `hits` how much paint is on it. */
+/** A tent of striped cloth with a flag on it, its doorway toward +z. `up` is how much of its height it stands to, `lean` how far it hangs over, and `hits` how much water has hit it. */
 export function tent(r: Rig, c: string, up = 1, lean = 0, hits = 0, t = 0) {
   const { w, d, door, high } = TENT, wall = TENT.wall * up, top = TENT.top * up, t2 = 0.06, n = 5, s = d / n, a = Math.atan2(top - wall, w / 2), l = Math.hypot(top - wall, w / 2) + 0.12;
   const cloth = (i: number) => (i & 1 ? cream : c);
@@ -92,8 +93,8 @@ export function tent(r: Rig, c: string, up = 1, lean = 0, hits = 0, t = 0) {
   for (const e of [-1, 1]) for (const f of [-1, 1]) if (up > 0.5) r.limb(e * w / 2, wall, f * (d / 2 - 0.1), e * (w / 2 + 0.55), 0.03, f * (d / 2 + 0.35), 0.022, cream).up(0.06, 0.12, 0.06, ink, e * (w / 2 + 0.55), 0, f * (d / 2 + 0.35));
   // What has hit it, more and more of it, mostly on the back.
   for (let i = 0; i < hits; i++) {
-    const k = [RED, TEAL, PURPLE, ORANGE, BLUE][i % 5], q = 0.2 + 0.16 * roll(i, 2), u = roll(i, 7) - 0.5, v = roll(i, 9);
-    if (i % 3) r.box(q, q, 0.02, k, u * (w - 0.7), 0.2 + v * (top * 0.62), -d / 2 - 0.032 - i * 0.002).box(q * 0.4, q * 1.5, 0.016, k, u * (w - 0.7) + q * 0.2, 0.1 + v * (top * 0.62), -d / 2 - 0.031 - i * 0.002);
+    const k = [tint(WATER, 0.7), WATER, GLEAM][i % 3], q = 0.2 + 0.16 * roll(i, 2), u = roll(i, 7) - 0.5, v = roll(i, 9);
+    if (i % 4) r.box(q, q, 0.02, k, u * (w - 0.7), 0.2 + v * (top * 0.62), -d / 2 - 0.032 - i * 0.002).box(q * 0.4, q * 1.5, 0.016, k, u * (w - 0.7) + q * 0.2, 0.1 + v * (top * 0.62), -d / 2 - 0.031 - i * 0.002);
     else { const e = i % 2 ? 1 : -1; r.push().move(0, top, u * (d - 0.4)).rz(-e * a).box(q * 1.2, 0.02, q * 1.2, k, e * (0.35 + v * (l - 0.7)), 0.012, 0).pop(); }
   }
   r.pop();
@@ -106,17 +107,17 @@ function bag(r: Rig, c: string) {
   for (const [y, z] of [[0.04, 0.05], [-0.04, 0.02], [0.02, -0.05]]) r.box(0.98, 0.035, 0.035, STEEL, 0, y, z);
 }
 
-/** A tub of paint on three legs under a pair of spinning arms, turned to `aim`. `hits` is how battered it is, 0 to 1. */
+/** A tub of water on three legs under a pair of spinning arms, turned to `aim`. `hits` is how battered it is, 0 to 1. */
 export function sprinkler(r: Rig, c: string, aim = 0, hits = 0, spray = false) {
   const { out, up } = SPRINKLER, y = up - 0.02;
   r.push().rz(hits * 0.22).rx(hits * 0.1);
   for (let i = 0; i < 3; i++) r.push().ry(i * Math.PI * 2 / 3).limb(0, 0.42, 0, 0, 0.03, -0.42, 0.07, STEEL).box(0.13, 0.04, 0.17, ink, 0, 0.02, -0.43).pop();
   post(r, 0.34, 0.34, cream, 0.33); post(r, 0.355, 0.17, c, 0.36); post(r, 0.38, 0.05, ink, 0.66); post(r, 0.38, 0.05, ink, 0.3); post(r, 0.12, 0.24, STEEL, 0.7);
-  r.box(0.05, 0.22, 0.03, c, 0.08, 0.38, -0.19).box(0.05, 0.14, 0.03, c, -0.06, 0.42, -0.19);
+  r.box(0.05, 0.22, 0.03, WATER, 0.08, 0.38, -0.19).box(0.05, 0.14, 0.03, WATER, -0.06, 0.42, -0.19);
   r.push().move(0, y, 0).ry(aim);
   post(r, 0.17, 0.12, RED, -0.07);
   r.box(0.07, 0.07, out * 2 - 0.1, '#d9a441').box(0.03, 0.09, 0.3, RED, 0, 0.09, 0);
-  for (const s of [-1, 1]) { r.push().move(0, 0, s * (out - 0.07)).rx(s * 0.5).box(0.12, 0.12, 0.16, '#d9a441').box(0.09, 0.09, 0.04, ink, 0, 0, s * 0.09); if (spray) for (let i = 0; i < 3; i++) r.box(0.05, 0.05, 0.05, c, (roll(Math.floor(aim * 8) + i, 1) - 0.5) * 0.2, (roll(Math.floor(aim * 8) + i, 2) - 0.5) * 0.2, s * (0.18 + i * 0.1)); r.pop(); }
+  for (const s of [-1, 1]) { r.push().move(0, 0, s * (out - 0.07)).rx(s * 0.5).box(0.12, 0.12, 0.16, '#d9a441').box(0.09, 0.09, 0.04, ink, 0, 0, s * 0.09); if (spray) for (let i = 0; i < 3; i++) r.box(0.05, 0.05, 0.05, i ? WATER : GLEAM, (roll(Math.floor(aim * 8) + i, 1) - 0.5) * 0.2, (roll(Math.floor(aim * 8) + i, 2) - 0.5) * 0.2, s * (0.18 + i * 0.1)); r.pop(); }
   r.pop(); r.pop();
 }
 

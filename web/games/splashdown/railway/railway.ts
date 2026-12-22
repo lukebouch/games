@@ -1,4 +1,4 @@
-// The server's side of the railway: when it sets off, who is on it, what lies in it and at its stations, and what paint that hits it does. Where the train is follows from the match's ticks (plan.ts).
+// The server's side of the railway: when it sets off, who is on it, what lies in it and at its stations, and what water that hits it does. Where the train is follows from the match's ticks (plan.ts).
 import { TICK } from '../../../shared/protocol.ts';
 import { pick } from '../../../kit/math.ts';
 import * as K from '../../paintball/protocol.ts';

@@ -4,6 +4,47 @@ import type { Sound } from '../../paintball/sounds.ts';
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 
 // ---- Guns
+/** The Soaker: a pump's worth of water let go at once. */
+export const squirt: Sound = ({ t, out, tone, hiss, noise }) => {
+  const size = between(0.92, 1.09);
+  hiss(noise, t, 0.17, 0.54, out, ['bandpass', 3100 * size, 1250]);
+  hiss(noise, t + 0.012, 0.13, 0.15, out, ['highpass', 4600, 2800]);
+  tone({ wave: 'sine', from: 330 * size, to: 720 * size, t: t + 0.006, len: 0.06, vol: 0.3, out });
+  tone({ wave: 'sine', from: 170 * size, to: 85, t, len: 0.13, vol: 0.42, out });
+};
+/** The Long Jet: a thump of pressure, a long hard hiss, and the last of it dribbling out. */
+export const jet: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+  const size = between(0.94, 1.06);
+  tone({ wave: 'sine', from: 210 * size, to: 48, t, len: 0.24, vol: 0.5, out });
+  hiss(crunch, t, 0.1, 0.24, out, ['lowpass', 1700 * size, 420]);
+  hiss(noise, t, 0.55, 0.42, out, ['bandpass', 4200 * size, 1000]);
+  hiss(noise, t + 0.03, 0.4, 0.13, out, ['highpass', 5200, 2600]);
+  for (let i = 0; i < 4; i++) { const f = between(520, 900); tone({ wave: 'sine', from: f, to: f * 1.6, t: t + 0.3 + i * 0.055, len: 0.035, vol: 0.09 * (1 - i * 0.18), out }); }
+};
+/** The Squirter: a finger on a small plastic trigger, and a bright little spit. */
+export const squish: Sound = ({ t, out, tone, hiss, noise }) => {
+  const size = between(0.92, 1.1);
+  tone({ wave: 'triangle', from: 900 * size, to: 420, t, len: 0.018, vol: 0.2, out });
+  hiss(noise, t + 0.006, 0.13, 0.44, out, ['bandpass', 2300 * size, 4300]);
+  tone({ wave: 'sine', from: 520 * size, to: 1150 * size, t: t + 0.008, len: 0.07, vol: 0.27, out });
+  tone({ wave: 'sine', from: 210 * size, to: 110, t, len: 0.12, vol: 0.38, out });
+};
+/** The Drencher, fifteen times a second: over well before the next one, and never twice quite the same, so that a burst of them is a hose and not a buzz. */
+export const patter: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+  const size = between(0.86, 1.16);
+  hiss(noise, t, 0.064, 0.4, out, ['bandpass', 2500 * size, 1300]);
+  hiss(crunch, t, 0.03, 0.13, out, ['lowpass', 1300 * size, 400]);
+  tone({ wave: 'sine', from: 240 * size, to: 110, t, len: 0.055, vol: 0.33, out });
+  tone({ wave: 'sine', from: 560 * size, to: 900 * size, t: t + 0.008, len: 0.026, vol: 0.13, out });
+};
+/** The Balloon Launcher: a hollow thoop, and a wobbling skin of water on its way. */
+export const lob: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
+  const size = between(0.93, 1.07);
+  tone({ wave: 'sine', from: 95 * size, to: 260 * size, t, len: 0.18, vol: 0.58, out });
+  hiss(crunch, t, 0.12, 0.42, out, ['lowpass', 900 * size, 220]);
+  hiss(noise, t + 0.02, 0.3, 0.3, out, ['bandpass', 700, 2100]);
+  for (let i = 0; i < 5; i++) tone({ wave: 'sine', from: (300 - i * 18) * size, to: (400 - i * 22) * size, t: t + 0.12 + i * 0.06, len: 0.06, vol: 0.15 * (1 - i * 0.15), out });
+};
 /** A great cough of black powder, with bits rattling out after it. */
 export const blast: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   const size = between(0.93, 1.07);
@@ -95,7 +136,7 @@ export const pitch: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   tone({ wave: 'sine', from: 170, to: 62, t: t + 0.1, len: 0.17, vol: 0.4, out });
   for (const late of [0.2, 0.27]) hiss(noise, t + late, 0.04, 0.24, out, ['bandpass', 1900, 900]);
 };
-/** Paint on tight cloth. */
+/** Water on tight cloth. */
 export const thwap: Sound = ({ t, out, tone, hiss, noise, crunch }) => {
   tone({ wave: 'sine', from: between(170, 200), to: 80, t, len: 0.1, vol: 0.34, out });
   hiss(crunch, t, 0.07, 0.34, out, ['lowpass', 1100, 300]); hiss(noise, t, 0.03, 0.16, out, ['bandpass', 2100, 900]);

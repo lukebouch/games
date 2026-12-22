@@ -77,7 +77,7 @@ export const vending: Kind = {
     const c = [RED, TEAL, PURPLE][s.is % 3], out = s.n > TINS, k = during(s.age, 0, 0.85) ? Math.sin(s.age * 60) * 0.014 : 0;
     r.push().move(k, 0, 0).rz(sway(s.age, 5, 6) * 0.03);
     r.up(1.02, 1.88, 0.76, c, 0, 0.08, 0).up(0.94, 0.08, 0.7, INK).up(1.06, 0.06, 0.8, WHITE, 0, 1.93, 0).box(1.03, 0.09, 0.78, WHITE, 0, 0.66, 0);
-    s.lit(!out); r.box(0.9, 0.24, 0.05, out ? '#8a8f9a' : WHITE, 0, 1.78, 0.38); s.lit(false); word(r, out ? 'EMPTY' : 'PAINT', 0, 1.78, 0.41, 0.034, out ? CREAM : c);
+    s.lit(!out); r.box(0.9, 0.24, 0.05, out ? '#8a8f9a' : WHITE, 0, 1.78, 0.38); s.lit(false); word(r, out ? 'EMPTY' : 'WATER', 0, 1.78, 0.41, 0.034, out ? CREAM : c);
     // Rows of tins behind the glass, fewer as they go.
     r.box(0.66, 0.92, 0.04, '#26303f', -0.13, 1.2, 0.375); s.lit(!out).box(0.62, 0.03, 0.05, out ? '#5b6478' : '#fff0c0', -0.13, 1.63, 0.385); s.lit(false);
     for (let j = 0; j < 3; j++) { r.box(0.62, 0.025, 0.05, STEEL, -0.13, 0.83 + j * 0.28, 0.4); for (let i = 0; i < 4; i++) if (!out && j * 4 + i >= Math.min(s.n, TINS) * 3) r.box(0.1, 0.16, 0.05, PARTY[(i + j * 3 + s.is) % 8], -0.34 + i * 0.14, 0.93 + j * 0.28, 0.4).box(0.105, 0.03, 0.055, WHITE, -0.34 + i * 0.14, 0.93 + j * 0.28, 0.4); }

@@ -1,4 +1,5 @@
 // A bare page that draws the island's people for scripts/splashdown-folk.ts, each at everything they do, side by side and to scale, to be judged. Lit much as on the island.
+import { SOAKED } from '../../paintball/streams.ts';
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../../kit/three/boxes.ts';
 import { COLORS } from '../../../shared/protocol.ts';
@@ -26,7 +27,7 @@ const DOINGS: readonly Doing[] = [
   { act: CROSS, t: 1.05, cross: true, coats: 6, talk: 0.2 }, { act: SULK, t: 2, cross: true, coats: 9 }, { act: DUCK, t: 1 }, { act: DANCE, t: 1.3 }, { act: IDLE, t: 1.6, cold: true }, { act: IDLE, t: 1.6, wet: true, dark: true }, { act: OFF, rest: -1, pace: 0.9, step: 2, t: 1 },
 ];
 const one = (who: number, n: number, q: Doing, x: number, z: number, yaw: number, far = 0) => {
-  const k = LOOKS[who][n], p: Pose = Object.assign(newPose(), { n, far, paint: (c: number) => COLORS[c % COLORS.length], rest: 3 }, q), to = p.j.slice(), was = boxes.count;
+  const k = LOOKS[who][n], p: Pose = Object.assign(newPose(), { n, far, paint: () => SOAKED, rest: 3 }, q), to = p.j.slice(), was = boxes.count;
   strike(k, p, to); settle(p.j, to, 1);
   p.coat = Array.from({ length: q.coats ?? 0 }, (_, i) => stain(i % 3 ? 0 : 5, n, [0, 1, 7, 0, 2, 4, 0, 6, 1][i], [8, 6, 10, 13, 7, 9, 3, 8, 11][i]));
   doll(boxes.rig.reset().move(x, 0, z).ry(yaw), k, p);

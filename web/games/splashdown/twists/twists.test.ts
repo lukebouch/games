@@ -40,7 +40,7 @@ test('what everyone has on a day is on them from the start, and isn’t left lyi
     (m as unknown as { eliminate(p: unknown, fate: string): void }).eliminate(m.find(1), 'splat');
     assert.ok(!m.dropped.some(f => f.kind === worn), name);
   }
-  assert.ok(setup('Food Fight').m.players.every(p => p.grenades === 6));
+  assert.ok(setup('Balloon Fight').m.players.every(p => p.grenades === 6));
 });
 
 test('what lies about goes by the day', () => {

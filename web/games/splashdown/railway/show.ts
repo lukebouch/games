@@ -7,6 +7,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Pin } from '../../paintball/minimap.ts';
 import { lit } from '../../paintball/shading.ts';
 import type { Sound } from '../../paintball/sounds.ts';
+import { SOAKED } from '../../paintball/streams.ts';
 import { cast, groundAt, overlaps, type World } from '../../paintball/world.ts';
 import { KINDS } from '../gear.ts';
 import { glimpse } from '../guide/glimpse.ts';
@@ -38,17 +39,17 @@ const WHISTLED = 520, WORKED = 150, ROLLED = 60, RUNG = 130, WARNED = 80;
 const EARS = 28, PLACED = 46;
 /** How fast its clock may be put right, as a share of how fast it goes, and by how many ticks at once it is only set. */
 const EASE = 0.35, SET = 45;
-/** The most paint kept on it, and seconds that a line about it stays up. */
-const MARKS = 70, SAID = 5;
+/** The most wet marks on it, how many seconds one takes to dry and after how many it begins to, and how long a line about it stays up. */
+const MARKS = 70, DRY = 20, DRIES = 8, SAID = 5;
 const SMOKE = ['#e9e4db', '#f2eee6', '#dcd6cc', '#f7f4ee'], STEAM = ['#ffffff', '#f3f6f7'], SNOW = ['#f6f9fd', '#dbe7f3'];
 
 type Rider = { c: number; x: number; y: number; z: number; /** How fast they walk about, by the car. */ vx: number; vz: number; on: boolean; /** Since when they have been on, or off, by `time`. */ since: number; /** What is left of the step between where they were drawn and where they are. */ ox: number; oy: number; oz: number; at: Spot & { vx: number; vz: number }; seen: number };
-type Mark = Spot & { car: number; nx: number; ny: number; nz: number; c: string; s: number; b: number };
+type Mark = Spot & { car: number; nx: number; ny: number; nz: number; s: number; b: number; /** Since when it has been there, by `time`. */ at: number };
 type Arm = { x: number; y: number; z: number; ry: number; /** The way its arm lies, over the road. */ dx: number; dz: number; give: number; light: Float32Array };
 type Cross = { s: number; x: number; y: number; z: number; arms: Arm[]; down: number; shut: boolean; ding: number; toll: number };
 
 export const showRailway: Show = stage => {
-  const { field, me, myId, world, tell, sound, burst, colour, news } = stage;
+  const { field, me, myId, world, tell, sound, burst, news } = stage;
   let v: View | null = null, plan: Plan | null = null, all: Rails | null = null, key = '', cars: Cars | null = null, live: Boxes | null = null, air: Boxes | null = null, w: World | null = null;
   const hist: View[] = [], frames = CARS.map(newFrame), was = CARS.map(() => 0), smoke = new Smoke(), now = newNow(), before = newNow(), riders = new Map<number, Rider>(), marks: Mark[] = [], later: { at: number; f(): void }[] = [];
   /** The match's tick as the train is drawn, and seconds that only go on. */
@@ -200,8 +201,8 @@ export const showRailway: Show = stage => {
     }
   }
 
-  // ---- Paint
-  function paint(next: View) {
+  // ---- Water
+  function wets(next: View) {
     if (!all || !plan) return;
     for (const e of next.events) {
       if (e.e !== 'ding' || marks.some(m => m.b === e.b)) continue;
@@ -210,7 +211,7 @@ export const showRailway: Show = stage => {
         const f = t.cars[c]; into(f, e.at[0], e.at[1], e.at[2], p); if (Math.abs(p.x) > 1.9 || Math.abs(p.z) > CARS[c].half + 0.8 || p.y < 0 || p.y > 4.6) continue;
         // Back along the way it came, onto whatever of the car is there.
         const nx = e.n[2] * f.fx - e.n[0] * f.fz, nz = -(e.n[0] * f.fx + e.n[2] * f.fz), h = cast(all.in[c], p.x + nx * 0.7, p.y + e.n[1] * 0.7, p.z + nz * 0.7, -nx, -e.n[1], -nz, 1.6); if (!h || h.box < 0) continue;
-        marks.push({ car: c, x: p.x + nx * (0.7 - h.dist), y: p.y + e.n[1] * (0.7 - h.dist), z: p.z + nz * (0.7 - h.dist), nx: h.nx, ny: h.ny, nz: h.nz, c: colour(e.by), s: 0.26 + e.b % 5 * 0.035, b: e.b }); if (marks.length > MARKS) marks.shift(); break;
+        marks.push({ car: c, x: p.x + nx * (0.7 - h.dist), y: p.y + e.n[1] * (0.7 - h.dist), z: p.z + nz * (0.7 - h.dist), nx: h.nx, ny: h.ny, nz: h.nz, s: 0.26 + e.b % 5 * 0.035, b: e.b, at: time }); if (marks.length > MARKS) marks.shift(); break;
       }
     }
   }
@@ -218,7 +219,7 @@ export const showRailway: Show = stage => {
     if (knocks && plan) {
       const { load } = today(plan.seed), is = LOADS[load].is;
       if (k[0] !== knocks[0]) { swing = 1; hear(S.clang(1), aboard(0, BELL.x, BELL.y, BELL.z), 1, RUNG, true); }
-      if (k[1] !== knocks[1]) blow('splat');
+      if (k[1] !== knocks[1]) blow('hit');
       if (k[2] !== knocks[2]) { fret = 1; const at = aboard(3, 0, 1.6, 0); hear(is === 'cow' ? moo : is === 'circus' ? roar : S.KNOCKED[is], at, 1, 60, true); if (is === 'hay') burst([at.x, at.y + 0.8, at.z], [0, 1, 0], '#e2bd55', 16, 1.3); }
     }
     knocks = k;
@@ -235,7 +236,7 @@ export const showRailway: Show = stage => {
       if (is !== key || !plan) { key = is; const had = plan; plan = new Plan(rails[0], rails[1], rails[2], next.ring ?? null, rails.slice(3)); if (had?.since !== plan.since || had.seed !== plan.seed || had.whole !== plan.whole) clock = -1; }
       const at = world(); if (at) { all = lay(at, plan); if (at !== w || !gates.length) open(at); }
       if (!hist.length || next.tick > hist[hist.length - 1].tick) hist.push(next); if (hist.length > 40) hist.shift();
-      paint(next); if (!knocks || next.knocks.some((n, i) => n !== knocks![i])) knocked(next.knocks);
+      wets(next); if (!knocks || next.knocks.some((n, i) => n !== knocks![i])) knocked(next.knocks);
     },
     frame(dt, tick, part) {
       time += dt; if (!plan || !v || !hist.length) return;
@@ -246,6 +247,7 @@ export const showRailway: Show = stage => {
       follow(tick, dt); myself(part); if (mine.t >= 0) turned = angle(turned + was[mine.c]);
       if (time - looked > 1) { looked = time; const day = dayOf(v); if (day) { dark = darkness(day); wind = day.wind; } }
       for (let i = later.length - 1; i >= 0; i--) if (later[i].at <= time) later.splice(i, 1)[0].f();
+      while (marks.length && time - marks[0].at > DRY) marks.shift();
       runs(dt); smoke.tick(dt, wind); crossings(dt);
       if (mine.t >= 0 && Math.abs(now.v) > 1) want('train', Math.abs(now.v) / TOP);
       if (v.phase === 'play' && now.v) ran = true; if (!closed && ran && v.phase === 'play' && now.leaves === Infinity && now.at >= 0) { closed = true; news('The railway has shut for the day. The ring got to the line first.'); }
@@ -277,7 +279,7 @@ export const showRailway: Show = stage => {
         const r = live!.rig.reset(), a = r.m; a[0] = -f.fz; a[1] = 0; a[2] = f.fx; a[3] = 0; a[4] = 1; a[5] = 0; a[6] = -f.fx; a[7] = -f.up; a[8] = -f.fz; a[9] = f.x; a[10] = f.y; a[11] = f.z; live!.light = glow; const near = d < FULL;
         if (i) wheels(live!, CARS[i].kind, gone / BIG, near); else engineLive(live!, l, gone / BIG, swing * Math.sin(phase), fired ? 0.4 + 0.6 * clamp(Math.abs(now.v) / 4, 0, 1) : 0, flicker, near);
         if (i === 3) { lodger(live!, LOADS[load].is, t, fret, near); if (d < 60) { outOf(f, 0, 2.1, 0, p); if (LOADS[load].is === 'cow') glimpse('cow', p.x, p.y, p.z, 2.4); else if (LOADS[load].is === 'circus') glimpse('bear', p.x, p.y, p.z, 1.8); } }
-        for (const m of marks) if (m.car === i && d < 70) { r.push().move(m.x, m.y, m.z); if (Math.abs(m.ny) > 0.5) r.rx(Math.PI / 2); else if (Math.abs(m.nx) > 0.5) r.ry(Math.PI / 2); r.rz(m.b * 1.7).box(m.s, m.s * 0.8, 0.045, m.c).box(m.s * 0.55, m.s * 1.25, 0.05, m.c); if (near) r.box(m.s * 0.3, m.s * 0.3, 0.045, m.c, m.s * 0.78, m.s * 0.4, 0); r.pop(); }
+        for (const m of marks) if (m.car === i && d < 70) { const s = m.s * clamp((DRY - time + m.at) / (DRY - DRIES), 0, 1); r.push().move(m.x, m.y, m.z); if (Math.abs(m.ny) > 0.5) r.rx(Math.PI / 2); else if (Math.abs(m.nx) > 0.5) r.ry(Math.PI / 2); r.rz(m.b * 1.7).box(s, s * 0.8, 0.045, SOAKED).box(s * 0.55, s * 1.25, 0.05, SOAKED); if (near) r.box(s * 0.3, s * 0.3, 0.045, SOAKED, s * 0.78, s * 0.4, 0); r.pop(); }
         if (d < 80) { const s = field.shades.rig.reset(), b = s.m; b.set(a); s.box(2.5, 0.004, CARS[i].half * 2, '#000', 0, 0.2, 0); }
       }
       const flash = still() ? 3 : Math.floor(time * 2.4) % 2 + 1;

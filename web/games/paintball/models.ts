@@ -1,7 +1,7 @@
 // The fighters, what they carry and the flags, out of boxes.
 import { BLUE, GRENADE, RED, SENTRY, RIFLE, THERMAL, THING, specOf, type Gun, type Item } from './rules.ts';
 import { isGun } from './physics.ts';
-import { HELD, gunModel, STEEL } from './guns.ts';
+import { HELD, gunModel, skinned, STEEL } from './guns.ts';
 import { C, GOLD } from './look.ts';
 import type { Frame, Rig } from '../../kit/three/rig.ts';
 
@@ -32,6 +32,8 @@ const UNDER = [0, -0.13, -0.36] as const;
 
 /** A ball of paint with a fuse, about its middle. */
 export function grenade(r: Rig, c: string) {
+  const other = skinned()?.grenade;
+  if (other) { other(r, c); return; }
   r.box(0.23, 0.14, 0.14, c).box(0.14, 0.23, 0.14, c).box(0.14, 0.14, 0.23, c).box(0.18, 0.18, 0.18, c);
   r.box(0.235, 0.04, 0.145, ink).box(0.145, 0.04, 0.235, ink).box(0.185, 0.04, 0.185, ink);
   r.box(0.08, 0.06, 0.08, STEEL, 0, 0.14, 0).limb(0, 0.17, 0, 0.05, 0.25, 0.02, 0.022, cream).box(0.045, 0.045, 0.045, yellow, 0.06, 0.27, 0.025);
@@ -249,7 +251,7 @@ function elytra(r: Rig, c: string, open: boolean) {
 
 /** Feet at the rig, looking along -z. */
 export function fighter(r: Rig, p: Pose) {
-  const { c, swim } = p, crouch = swim ? 0 : p.crouch, o = p.wear ?? outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
+  const { c, swim } = p, crouch = swim ? 0 : p.crouch, o = p.wear ?? outfitOf(p.outfit), dead = p.out >= 0, fall = dead ? Math.min(1, p.out / 0.35) : 0, a = o.sleeve(c), paint = skinned()?.filling ?? p.paint, rank = p.rank ?? 1, bands = rank >= 3 ? 2 : rank >= 2 ? 1 : 0;
   r.push().scale(0.94);
   if (dead) {
     // Thrown back onto the grass, then gone.
@@ -285,7 +287,7 @@ export function fighter(r: Rig, p: Pose) {
   r.push().move(0, 0.34, 0.2); BACK.set(r.m); r.pop();
   // A big blocky splat, like the ones on the walls: a dark edge, fingers with balls on the end, a dot, a drip and a shine. It follows the jersey even when the player was crouching.
   if (dead) {
-    const z = o.chest ?? (p.outfit === TROOPER ? -0.25 : -0.21), c = p.paint, edge = tint(c, 0.64);
+    const z = o.chest ?? (p.outfit === TROOPER ? -0.25 : -0.21), c = paint, edge = tint(c, 0.64);
     r.box(0.34, 0.3, 0.06, edge, 0, 0.42, z + 0.005).box(0.3, 0.26, 0.066, c, 0, 0.42, z);
     r.box(0.06, 0.12, 0.066, c, 0.12, 0.58, z).box(0.12, 0.12, 0.072, c, 0.15, 0.66, z);
     r.box(0.14, 0.07, 0.066, c, -0.2, 0.48, z).box(0.1, 0.1, 0.072, c, -0.28, 0.48, z);
@@ -307,7 +309,7 @@ export function fighter(r: Rig, p: Pose) {
     if (!p.grip) arm(r, -sx, 0.04, 0, g.fore[0] * G - 0.02, gy + g.fore[1] * G + re * 0.3, Math.max(-0.5, gz + g.fore[2] * G) + re * 0.14, -1, a, bands);
     r.push().move(0, gy, gz).scale(G); gunModel(r, p.gun, c, undefined, p.kick); r.move(...UNDER); LAMP.set(r.m); r.pop();
     arm(r, sx, 0.04, 0, g.grip[0] * G + 0.02, gy + g.grip[1] * G + 0.03, gz + g.grip[2] * G, 1, a, bands);
-    if (re > 0.2) r.box(0.12, 0.2, 0.12, c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
+    if (re > 0.2) r.box(0.12, 0.2, 0.12, skinned()?.filling ?? c, -0.02, gy + 0.36 + (1 - re) * 0.2, gz + 0.02);
     r.pop();
     if (p.grip) arm(r, -sx, sy, 0, p.grip[0], p.grip[1], p.grip[2], -1, a, bands);
   }
@@ -317,9 +319,9 @@ export function fighter(r: Rig, p: Pose) {
   if (p.peer) { r.push().move(0, o.eyes, -0.42); binoculars(r, c); r.pop(); }
   if (dead) {
     const z = o.face ?? (p.outfit === PRO ? -0.3 : -0.28);
-    r.box(0.22, 0.18, 0.06, tint(p.paint, 0.64), -0.08, o.eyes, z + 0.005).box(0.19, 0.15, 0.066, p.paint, -0.08, o.eyes, z);
-    r.box(0.09, 0.09, 0.066, p.paint, 0.1, o.eyes + 0.04, z).box(0.06, 0.12, 0.066, p.paint, -0.03, o.eyes - 0.1, z);
-    r.box(0.06, 0.03, 0.012, tint(p.paint, 1.8), -0.12, o.eyes + 0.035, z - 0.035);
+    r.box(0.22, 0.18, 0.06, tint(paint, 0.64), -0.08, o.eyes, z + 0.005).box(0.19, 0.15, 0.066, paint, -0.08, o.eyes, z);
+    r.box(0.09, 0.09, 0.066, paint, 0.1, o.eyes + 0.04, z).box(0.06, 0.12, 0.066, paint, -0.03, o.eyes - 0.1, z);
+    r.box(0.06, 0.03, 0.012, tint(paint, 1.8), -0.12, o.eyes + 0.035, z - 0.035);
   }
   r.pop();
   r.pop();
@@ -366,12 +368,12 @@ export function hands(r: Rig, h: Hold) {
   if (h.torch) torch(r.push().move(...UNDER)).pop();
   gunModel(r, gun, h.gold ? GOLD : c, u < 0 ? h.ammo : Math.max(h.ammo, Math.floor(Math.max(0, (u - 0.3) / 0.5) * specOf(gun).hopper)), h.kick);
   if (u >= 0) {
-    // The left hand tips a pod of paint over the hopper.
-    const tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);
+    // The left hand tips a pod of paint over the hopper, or a bottle of whatever else the guns hold.
+    const fluid = skinned()?.filling, tip = Math.min(1, Math.max(0, (u - 0.16) / 0.14)) * Math.min(1, (1 - u) / 0.2);
     r.push().move(-0.17 - (1 - tip) * 0.35, 0.5 - (1 - tip) * 0.5, 0).rz(-2 * tip);
-    r.box(0.15, 0.34, 0.15, ink).box(0.17, 0.05, 0.17, yellow, 0, 0.16, 0).box(0.21, 0.16, 0.21, a.glove, 0, -0.06, 0); r.pop();
+    r.box(0.15, 0.34, 0.15, fluid ?? ink).box(0.17, 0.05, 0.17, yellow, 0, 0.16, 0).box(0.21, 0.16, 0.21, a.glove, 0, -0.06, 0); r.pop();
     r.limb(-0.25 - (1 - tip) * 0.35, 0.44 - (1 - tip) * 0.45, 0.02, -1, -0.28, 0.05, 0.16, a.fore);
-    if (tip > 0.8) for (let i = 0; i < 3; i++) { const f = (u * 9 + i / 3) % 1; r.box(0.055, 0.055, 0.055, i ? c : alt, 0.02 + i * 0.012, 0.46 - f * 0.2, -0.04 + i * 0.07); }
+    if (tip > 0.8) for (let i = 0; i < 3; i++) { const f = (u * 9 + i / 3) % 1; r.box(0.055, 0.055, 0.055, fluid ? (i ? fluid : lens) : i ? c : alt, 0.02 + i * 0.012, 0.46 - f * 0.2, -0.04 + i * 0.07); }
   }
   r.box(0.2, 0.17, 0.2, a.glove, g.grip[0], g.grip[1] + 0.02, g.grip[2] - 0.02).box(0.21, 0.21, 0.8, a.fore, 0.08, -0.22, 0.62);
   r.pop();

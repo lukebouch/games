@@ -1,4 +1,4 @@
-// What the railway sounds like: an engine at work, its whistle and its bell, wheels over the joints, brakes, a crossing's warning, and whatever the wagon carries when it is splatted.
+// What the railway sounds like: an engine at work, its whistle and its bell, wheels over the joints, brakes, a crossing's warning, and whatever the wagon carries when it is hit.
 import type { Sound } from '../../paintball/sounds.ts';
 import { swell } from '../swell.ts';
 
@@ -36,7 +36,7 @@ export const lift: Sound = k => { const out = swell(k, 0.8, 2.6); k.hiss(k.noise
 /** What its whistle can say, as when each blast begins and how long it is, in seconds. */
 export const CALLS = {
   /** For a level crossing: long, long, short, long. */ crossing: [[0, 1.25], [1.65, 1.25], [3.25, 0.35], [3.95, 1.9]], /** For somewhere that only needs a warning, such as a tunnel. */ long: [[0, 1.6]], /** Setting off. */ off: [[0, 0.32], [0.55, 0.5]],
-  /** For whoever is on the line. */ look: [[0, 0.16], [0.26, 0.16], [0.52, 0.16], [0.78, 0.42]], /** Somebody splatted it. */ splat: [[0, 0.7]],
+  /** For whoever is on the line. */ look: [[0, 0.16], [0.26, 0.16], [0.52, 0.16], [0.78, 0.42]], /** Somebody hit it. */ hit: [[0, 0.7]],
 } as const satisfies Record<string, readonly (readonly [number, number])[]>;
 export type Call = keyof typeof CALLS;
 /** Four pipes blown at once, that take a moment to get up to their notes and sag as they are let go. */
@@ -55,7 +55,7 @@ export const warning: Sound = ({ t, out, tone, hiss, crunch }) => { hiss(crunch,
 /** A gate comes down, or goes up. */
 export const arm: Sound = ({ t, out, tone, hiss, crunch }) => { for (let i = 0; i < 7; i++) hiss(crunch, t + i * 0.13, 0.03, 0.16, out, ['bandpass', 1500 - i * 60]); tone({ wave: 'triangle', from: 150, to: 84, t: t + 0.95, len: 0.12, vol: 0.3, out }); };
 
-/** What is on the wagon, when it is splatted. The animals speak for themselves. */
+/** What is on the wagon, when it is hit. The animals speak for themselves. */
 export const KNOCKED: Record<string, Sound> = {
   hay: ({ t, out, hiss, noise }) => { hiss(noise, t, 0.24, 0.3, out, ['bandpass', 1500, 600]); for (let i = 0; i < 5; i++) hiss(noise, t + 0.05 + i * 0.05, 0.03, 0.12, out, ['bandpass', between(2200, 3800)]); },
   logs: ({ t, out, tone, hiss, crunch }) => { [262, 196, 233].forEach((f, i) => { tone({ wave: 'triangle', from: f, to: f * 0.8, t: t + i * 0.09, len: 0.11, vol: 0.34 - i * 0.08, out }); hiss(crunch, t + i * 0.09, 0.03, 0.3, out, ['bandpass', 900]); }); },

@@ -2,7 +2,8 @@
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
 import { POSE, fighter, hands, type Hold, BACK, FEET } from '../paintball/models.ts';
-import { THING, type Gun } from '../paintball/rules.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, THING, specOf, type Gun } from '../paintball/rules.ts';
+import { GOLD } from '../paintball/look.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
 import { FLYING } from './arms/models.ts';
 import { bush, duck, inHand, pad, pot, smoke as fog, sprigs, sprinkler, tent } from './arms/things.ts';
@@ -12,7 +13,8 @@ import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
-import { gunModel } from '../paintball/guns.ts';
+import { gunModel, skin } from '../paintball/guns.ts';
+import { SOAKERS } from './arms/soakers.ts';
 import { streakMaterial } from '../paintball/motion-blur.ts';
 import { crate, smoke } from './drops/models.ts';
 import { flames, grapnel, wornHook, wornJets, wornKey } from './gadgets/models.ts';
@@ -29,6 +31,8 @@ import type { Shape } from './chute.ts';
 import { indexWorld } from '../paintball/world.ts';
 import { shots as wardrobe } from './wardrobe/page.ts';
 
+skin(SOAKERS);
+
 type Shot = { eye: [number, number, number]; to: [number, number, number]; fov?: number; size?: number; ground?: number; grass?: boolean; draw: (b: Boxes, film: Boxes) => void };
 const crowd = (b: Boxes) => STANDS.forEach(([x, z, yaw], i) => { b.rig.reset().move(x, 0, z).ry(yaw); fighter(b.rig, { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3 }); });
 const ride = (down: number, full = true) => (b: Boxes) => { plane(b.rig.reset(), 1.3, down); if (full) crowd(b); };
@@ -42,7 +46,7 @@ const jumper = (b: Boxes, i: number, x: number, y: number, z: number, a: Partial
 const FLAT = indexWorld({ name: '', w: 64, d: 64, terrain: { h: new Float32Array(64 * 64) }, boxes: [], ladders: [], water: [], lamps: [], flags: [], palette: { azimuth: 0, elevation: 45 } } as never);
 /** Eight of them in a row. */
 const loot = (gap: number, from = 0) => (b: Boxes) => KINDS.slice(from, from + 8).forEach((k, i) => find(b.rig.reset().move((3.5 - i) * gap, 0, 0), k, k === 'smock' ? 0.35 : 2.2 + i * 0.35));
-const ODD: readonly OddGun[] = [BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT];
+const SOAK = [RIFLE, SNIPER, PISTOL, MACHINE, RPG] as const, ODD: readonly OddGun[] = [BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT];
 /** Someone holding a gun of these, `yaw` round. */
 const armed = (b: Boxes, x: number, z: number, yaw: number, gun: Gun, i: number, more = {}) => fighter(b.rig.reset().move(x, 0, z).ry(yaw), { ...POSE, c: COLORS[i % COLORS.length], team: -1, outfit: i % 3, gun, ...more });
 /** What someone sees of their own hands, looking along -z from the middle, eight at once in a grid. */
@@ -78,6 +82,11 @@ const SHOTS: Record<string, Shot> = {
   gear: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 8) },
   arms: { eye: [0, 2.6, -11], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: loot(1.75, 21) },
   'arms-2': { eye: [0, 2.4, -7], to: [0, 0.9, 0], fov: 46, size: 8, ground: 0, draw: b => (['pad', 'tent', 'sprinkler', 'bush'] as const).forEach((k, i) => find(b.rig.reset().move((1.5 - i) * 1.8, 0, 0), k, 2.2 + i)) },
+  // The five water guns: as they are, half empty and in gold, then in the hands, with a grenade and midway through filling up.
+  soakers: { eye: [-3.4, 0.8, -1.3], to: [0, 0.15, 0], fov: 46, size: 4, ground: -9, draw: b => [COLORS[0], GOLD].forEach((c, k) => SOAK.forEach((g, i) => gunModel(b.rig.reset().move(0, 1.25 - Math.floor(i / 2) * 0.46 - k * 1.4, (0.5 - i % 2) * 2 + 0.2).scale(0.72), g, k ? c : COLORS[i % 4], specOf(g).hopper * (k ? 1 : 0.6), 0))) },
+  'soaker-hands': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held([...SOAK.map(item => ({ item, ammo: specOf(item).hopper * 0.7 })), { item: GRENADE }]) },
+  'soaker-refill': { eye: [0, 0, 1.4], to: [0, 0, 0], fov: 68, size: 6, ground: -9, draw: held([...SOAK.map(item => ({ item, ammo: 0, reload: 0.6 })), { item: RIFLE, gold: true, ammo: 12 }]) },
+  soaking: { eye: [-1.5, 2, -6.2], to: [0, 1, 0], fov: 44, size: 6, ground: 0, draw: b => { SOAK.forEach((g, i) => armed(b, (2 - i) * 1.4, 0, 0.5, g, i, i === 4 ? {} : { reload: i === 2 ? 0.5 : -1 })); armed(b, -4, 1, 0, RIFLE, 1, { out: 0.2, paint: COLORS[0] }); } },
   'odd-guns': { eye: [-1.5, 2, -5.4], to: [0, 1, 0], fov: 44, size: 6, ground: 0, draw: b => ODD.forEach((g, i) => armed(b, (1.5 - i) * 1.45, 0, 0.5, g, i)) },
   'odd-side': { eye: [-7, 1.6, -0.6], to: [0, 1.15, -0.6], fov: 42, size: 6, ground: 0, draw: b => ODD.forEach((g, i) => armed(b, i * 0.02, (1.5 - i) * 1.6 - 0.2, 0, g, i, { reload: -1 })) },
   'odd-close': { eye: [-2.6, 0.8, -1.1], to: [0, 0, 0], fov: 46, size: 4, ground: -9, draw: b => ODD.forEach((g, i) => gunModel(b.rig.reset().move(0, 0.55 - Math.floor(i / 2) * 1.05, (0.5 - i % 2) * 1.6 + 0.1).scale(1.05), g, COLORS[i], 9, 0)) },

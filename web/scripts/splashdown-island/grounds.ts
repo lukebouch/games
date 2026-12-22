@@ -1,0 +1,74 @@
+// node scripts/splashdown-island/grounds.ts
+// Picks the show grounds, where visitors set up, and writes them into games/splashdown/visitors/grounds.ts as GROUNDS. Run it after changing the island, then clearings.ts.
+// Each is on a slope gentle enough to level, with nothing on it but what grows and lies about, and well away from every road, path, building, water and find. Whoever wants to can walk to it and away again.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { Kit } from '../../games/paintball/kit.ts';
+import { buildLevel, kitOptions, standing, type Level } from '../../games/paintball/level.ts';
+import { pieceOf } from '../../games/paintball/pieces/index.ts';
+import { buildNav, flood, nodeAt } from '../../games/paintball/nav.ts';
+import { lieAt } from '../../games/paintball/world.ts';
+import { LOOT, PLACES } from '../../games/splashdown/places.ts';
+import { LOOSE, WIDE, beyond, cleared, eased, type Ground } from '../../games/splashdown/visitors/grounds.ts';
+
+/** How many, how far apart at least, how far one may be from level before, in metres, and how much overhead must be clear. */
+const MOST = 14, APART = 56, SLOPE = 8, HEAD = 20, RIM = 7;
+const NAMES = ['Bison Meadow', 'Larkspur Meadow', 'Huckleberry Flat', 'Elk Glade', 'Cricket Green', 'Foxglove Bank', 'Juniper Flat', 'Marmot Green', 'Bluebell Clearing', 'Quail Hollow', 'Thistle Field', 'Badger Green'], SHORES = ['Sandpiper Strand', 'Pelican Sands', 'Driftwood Strand', 'Tern Beach'];
+const level = JSON.parse(readFileSync(new URL('../../games/splashdown/levels/island.json', import.meta.url), 'utf8')) as Level;
+const k = new Kit(kitOptions(level)), whose: number[] = [], all = level.pieces.map(p => ({ p, q: pieceOf(p.piece) })).sort((a, b) => a.q.phase - b.q.phase);
+all.forEach(({ p, q }, n) => { const from = k.boxes.length; k.placed(p.x, standing(k, p, q), p.z, p.turn ?? 0, () => q.build(k, p.set)); for (let i = from; i < k.boxes.length; i++) whose[i] = n; });
+const w = k.done(), W = w.w, D = w.d, { h, cap, lie } = w.terrain, at = (x: number, z: number) => (z + D / 2) * W + x + W / 2;
+/** Colours of open ground: not a road, a path, bare rock or a floor. */
+const natural = new Set([...level.ground ?? [], ...Object.entries(level.undergrowth ?? {}).filter(([c, v]) => c && !['path', 'pads', 'stones'].includes(v)).map(([c]) => c)]), sandy = new Set(Object.entries(level.undergrowth ?? {}).filter(([, v]) => v === 'sand' || v === 'dune').map(([c]) => c));
+/** Columns that must be left as they are, and what loose pieces reach into each. */
+const kept = new Uint8Array(W * D), loose = new Map<number, Set<number>>();
+for (let c = 0; c < W * D; c++) if (!natural.has(cap[c]) || lie && Math.abs(lie[c] - h[c]) > 0.01) kept[c] = 1;
+for (const q of w.water) for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) if (h[at(Math.floor(x), Math.floor(z))] < q.y + 0.3) kept[at(Math.floor(x), Math.floor(z))] = 1;
+w.boxes.forEach((b, i) => {
+  const n = whose[i], piece = n === undefined ? '' : all[n].p.piece;
+  if (piece === 'drawn-land') return;
+  for (let z = Math.max(-D / 2, Math.floor(b.z0)); z <= Math.min(D / 2 - 1, Math.ceil(b.z1) - 1); z++) for (let x = Math.max(-W / 2, Math.floor(b.x0)); x <= Math.min(W / 2 - 1, Math.ceil(b.x1) - 1); x++) {
+    const c = at(x, z);
+    if (b.y0 > h[c] + HEAD) continue;
+    if (!LOOSE.has(piece)) kept[c] = 1; else { const s = loose.get(c); if (s) s.add(n); else loose.set(c, new Set([n])); }
+  }
+});
+for (const [x, y, z] of LOOT) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const c = at(Math.floor(x) + i, Math.floor(z) + j); if (y > h[c] - 3) kept[c] = 1; }
+
+/** Levels a square to the height that moves the least earth, and eases the land round it as far as it can without touching what must be kept. */
+function level_(x: number, z: number): (Ground & { cost: number }) | null {
+  const ys: number[] = [], r = WIDE / 2; let sand = 0;
+  for (let j = z - r; j < z + r; j++) for (let i = x - r; i < x + r; i++) { const c = at(i, j); if (kept[c]) return null; ys.push(h[c]); if (sandy.has(cap[c])) sand++; }
+  ys.sort((a, b) => a - b);
+  if (ys.at(-1)! - ys[0] > SLOPE) return null;
+  const y = ys[Math.floor(ys.length / 2)];
+  // As wide a rim on each side as moves nothing that must be kept, then its corners.
+  const rim: [number, number, number, number] = [0, 0, 0, 0], moves = (c: number, d: number) => d > 0 && d < Infinity && eased(h[c] * 2, y * 2, d) !== h[c] * 2;
+  const around = (f: (c: number, d: number) => void, m = Math.max(...rim)) => { for (let j = z - r - m; j < z + r + m; j++) for (let i = x - r - m; i < x + r + m; i++) { const d = beyond({ x, z, rim }, i, j); if (d < Infinity) f(at(i, j), d); } };
+  const spoils = () => { let bad = false; around((c, d) => { if (kept[c] && moves(c, d)) bad = true; }); return bad; };
+  for (let s = 0; s < 4; s++) while (rim[s] < RIM) { rim[s]++; if (spoils()) { rim[s]--; break; } }
+  const off = new Set<number>(); let steep = 0;
+  // Trees in the rim whose ground moves are cleared too, or they would stand in the air or be buried.
+  around((c, d) => { if (!d || d === 1 || moves(c, d)) for (const n of loose.get(c) ?? []) off.add(n); });
+  // How high a bank is left past the rim, along each side.
+  for (let i = -r; i < r; i++) for (const [a, b, n] of [[x + i, z - r - rim[0] - 1, 0], [x + r + rim[1], z + i, 1], [x + i, z + r + rim[2], 2], [x - r - rim[3] - 1, z + i, 3]]) steep += Math.max(0, Math.abs(h[at(a, b)] - y) - (rim[n] + 1) / 2) / (4 * 2 * r);
+  return { name: '', x, z, y, rim, ...(sand > ys.length / 2 ? { bare: 'sand' } : {}), cleared: [...off].map(n => [all[n].p.x, all[n].p.z] as const), cost: ys.at(-1)! - ys[0] + steep * 6 };
+}
+const found: (Ground & { cost: number })[] = [];
+for (let z = -D / 2 + 20; z < D / 2 - 20; z++) for (let x = -W / 2 + 20; x < W / 2 - 20; x++) { const g = level_(x, z); if (g) found.push(g); }
+found.sort((a, b) => a.cost - b.cost);
+const grounds: Ground[] = [];
+for (const { cost, ...g } of found) {
+  if (grounds.length >= MOST || !grounds.every(o => Math.hypot(o.x - g.x, o.z - g.z) >= APART)) continue;
+  // Somewhere that can be walked to from the middle of the island and away again, once it is there.
+  g.name = g.bare ? SHORES[grounds.filter(o => o.bare).length] : NAMES[grounds.filter(o => !o.bare).length];
+  grounds.push(g);
+  console.log(`${g.name} ${g.x}, ${g.z} at ${g.y}, rim ${g.rim.join(' ')}, ${g.cleared.length} cleared, ${cost.toFixed(1)}: ${Math.round(Math.min(...PLACES.map(p => Math.hypot(p.x - g.x, p.z - g.z))))} m from ${[...PLACES].sort((a, b) => Math.hypot(a.x - g.x, a.z - g.z) - Math.hypot(b.x - g.x, b.z - g.z))[0].name}`);
+}
+const made = buildLevel(cleared(level, grounds)), nav = buildNav(made), farm = PLACES.find(p => p.name === 'Harvest Farm')!;
+let from = -1;
+for (let r = 0; r < 40 && from < 0; r += 0.5) for (let a = 0; a < 6.28 && from < 0; a += 0.4) { const x = farm.x + r * Math.cos(a), z = farm.z + r * Math.sin(a), q = nodeAt(nav, x, lieAt(made, x, z), z, 0.75); if (q >= 0 && !nav.off[q] && !nav.wet[q]) from = q; }
+const there = flood(nav, [from]), back = flood(nav, [from], { back: true }), good = grounds.filter(g => { const q = nodeAt(nav, g.x, g.y, g.z), ok = q >= 0 && there[q] && back[q]; if (!ok) console.log(`${g.name} is cut off`); return ok; });
+for (const [x, y, z] of LOOT) { const q = nodeAt(nav, x, y, z, 0.75); if (q < 0 || !there[q] || !back[q]) console.log(`The find at ${x}, ${y}, ${z} can no longer be got to`); }
+const file = new URL('../../games/splashdown/visitors/grounds.ts', import.meta.url), text = readFileSync(file, 'utf8'), start = text.indexOf('[\n', text.indexOf('export const GROUNDS')), end = text.indexOf('];', start);
+const q = (s: string) => `'${s.replaceAll("'", '’')}'`;
+writeFileSync(file, `${text.slice(0, start)}[\n${good.map(g => `  { name: ${q(g.name)}, x: ${g.x}, z: ${g.z}, y: ${g.y}, rim: [${g.rim.join(', ')}],${g.bare ? ` bare: ${q(g.bare)},` : ''} cleared: [${g.cleared.map(p => `[${p.join(', ')}]`).join(', ')}] },\n`).join('')}${text.slice(end)}`);

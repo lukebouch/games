@@ -31,6 +31,7 @@ import { drops } from './drops/server.ts';
 import { DAYS, dayFor } from './twists/days.ts';
 import { twist } from './twists/server.ts';
 import { awards } from './finale/awards.ts';
+import { badges } from './badges/server.ts';
 import type { Chute, Own, View } from './protocol.ts';
 import * as R from './rules.ts';
 
@@ -83,7 +84,7 @@ export class Splashdown extends PaintballMatch {
     const { swap } = DAYS[this.day];
     this.loot = stock(deal(LOOT.length, rnd), rnd).map(n => n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n);
     const host = this.host();
-    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), toys(host)];
+    this.parts = [fleet(host), rides(host), chests(host), drops(host, DAYS[this.day]), diving(host), tools(host), twist(host, this.day), awards(host), toys(host), badges(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);

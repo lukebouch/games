@@ -10,7 +10,7 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [108, 0, 44, 5.498, 'sea', 7], // Sunken City
   [205, 0, 113, 0.393, 'sea', 7], // Boardwalk Park
   [167, 1, 113, 0.785, 'sea', 7], // Boardwalk Park
-  [108, 2.71, 82, 4.712, 'sea', 7], // Sunken City
+  [234, 0.8, 200, 3.534, 'sea', 7], // Boardwalk Park
   [-139, 0, -236, 5.498, 'deep', 7], // Smugglers’ Cove
   [245, 0.5, -18, 3.142, 'deep', 7], // Sunken City
   [-189, 0.5, -255, 5.105, 'deep', 7], // Smugglers’ Cove
@@ -39,20 +39,20 @@ export const RODS: readonly (readonly [...Row, water: Water, out: number])[] = [
   [-95, 0.9, 207, 3.927, 'marsh', 7], // Stilt Town
 ];
 export const VIEWERS: readonly Row[] = [
-  [-18, 13.72, 86, 0], // Red Canyon
+  [6, 19, 96, 0.393], // Red Canyon
   [-106, 51.5, -84, 3.927], // Mirror Lake
   [72, 13, 64, 1.178], // Sunken City
   [154, 7.5, 144, 1.178], // Boardwalk Park
-  [142, 5.73, -102, 3.534], // Maple Mill
+  [122, 16, -130, 2.749], // Fern Gorge
   [224, 5.37, -66, 1.963], // Sunken City
   [78, 9, 186, 5.105], // Boardwalk Park
+  [-58, 18.5, 102, 2.749], // Red Canyon
   [216, 7.5, 144, 0.393], // Boardwalk Park
   [-32, 10.5, 4, 5.105], // Mirror Lake
   [-2, 23.5, 174, 0], // Dry Gulch
   [-120, 10, 20, 1.178], // Geyser Basin
   [-134, 15.2, 178, 1.178], // Stilt Town
   [-122, 10.5, 110, 3.142], // Geyser Basin
-  [-208, 57, -150, 4.32], // Thunder Peaks
 ];
 export const FIRES: readonly Row[] = [
   [-111, 10.5, 72, -2.33], // Geyser Basin
@@ -93,13 +93,13 @@ export const STALLS: readonly Row[] = [
   [66, 9, -144, -1.571], // Fern Gorge
 ];
 export const KITES: readonly Row[] = [
-  [7, 19, 96, -2.81], // Red Canyon
   [-139, 13.6, 183, 2.95], // Stilt Town
   [-124, 42, -99, -2.24], // Granite Valley
-  [106, 4, 26, 1.4], // Sunken City
   [256, 1, 98, -1.48], // Boardwalk Park
   [170, 7.5, 144, -2.69], // Boardwalk Park
+  [20, 18, 171, 2.37], // Dry Gulch
   [-301, 0.5, 171, -0.53], // Kelp Forest
   [159, 1, 244, 2.41], // Boardwalk Park
+  [80, 13, 67, -2.83], // Sunken City
   [133, 14, -143, -2.17], // Maple Mill
 ];

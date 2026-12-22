@@ -36,8 +36,8 @@ function lying(k: Kit) {
   for (let i = 0; i < n; i++) {
     const r = bit((i + 0.5) / n), x = BX - LONG / 2 + (i + 0.5) * L, c = GAY[i % 6], gap = i === 7;
     // Each ring sags to the ground on both sides, as cloth does.
-    for (const s of both) { if (!(gap && s > 0)) k.off(L, r * 0.86, 0.22, c, x, 0, BZ + s * (r - 0.1)); k.off(L, 0.22, 0.6, c, x, r * 0.86, BZ + s * (r - 0.34), gap && s > 0 ? {} : {}); k.off(L, 0.22, 0.75, c, x, r * 1.06, BZ + s * (r - 0.85)); k.deco(L, r * 0.3, 0.16, c, x, 0, BZ + s * (r + 0.08), { rx: s * -0.3 }); }
-    k.off(L, 0.22, Math.max(0.3, 2 * (r - 1.1)), c, x, r * 1.2, BZ); k.deco(L + 0.02, 0.03, r * 1.86, i % 2 ? '#e9dcc0' : '#dfd0b0', x, 0, BZ);
+    for (const s of both) { if (!(gap && s > 0)) k.off(L, r * 0.86, 0.22, c, x, 0, BZ + s * (r - 0.1)); k.off(L, r * 0.2 + 0.06, 0.6, c, x, r * 0.86, BZ + s * (r - 0.36)); k.off(L, r * 0.14 + 0.06, 0.8, c, x, r * 1.06, BZ + s * (r - 0.9)); k.deco(L, r * 0.3, 0.16, c, x, 0, BZ + s * (r + 0.08), { rx: s * -0.3 }); }
+    k.off(L, 0.24, Math.max(0.4, 2 * (r - 0.9)), c, x, r * 1.18, BZ); k.deco(L + 0.02, 0.03, r * 1.86, i % 2 ? '#e9dcc0' : '#dfd0b0', x, 0, BZ);
     if (gap) for (const e of both) k.deco(0.18, r * 0.8, 0.2, WHITE, x + e * L / 2, 0, BZ + r - 0.02, { rz: e * -0.12 });
   }
   k.off(0.22, bit(1) * 1.1, bit(1) * 2 - 0.3, GAY[3], BX + LONG / 2, 0, BZ);

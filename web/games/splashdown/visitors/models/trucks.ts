@@ -23,7 +23,7 @@ function truck(k: Kit, x: number, z: number, turn: number, c: string, trim: stri
     // Its kitchen.
     k.off(2.2, 0.9, 0.5, STEEL, -0.2, FLOOR, -0.8); k.deco(0.8, 0.05, 0.4, INK, -0.6, FLOOR + 0.9, -0.8); k.deco(0.34, 0.24, 0.34, trim, 0.4, FLOOR + 0.9, -0.8);
     k.box(0.5, 0.25, 1.3, PLANK, -2.75, 0, 0);
-    if (ladder) k.ladder(0.4, -1.25, 0, ROOF, 'n', GOLD);
+    if (ladder) k.ladder(1, -1.25, 0, ROOF, 'n', GOLD);
     top(k, ROOF);
   });
 }
@@ -43,7 +43,7 @@ const taco: Top = (k, y) => {
   for (const s of both) for (let i = 0; i < 4; i++) { const w = 3.6 * Math.sqrt(1 - (i / 4.3) ** 2); k.off(w, 0.42, 0.2, '#f0c04e', -0.5, y + 0.1 + i * 0.42, s * (0.3 + i * 0.12)); if (!(i % 2)) k.deco(w * 0.8, 0.1, 0.03, '#d9a436', -0.5, y + 0.3 + i * 0.42, s * (0.42 + i * 0.12)); }
   for (let i = 0; i < 7; i++) { const x = -1.9 + i * 0.47, h = 1.5 * Math.sqrt(1 - ((x + 0.5) / 1.8) ** 2) + 0.35; k.deco(0.5, 0.3, 0.8, i % 2 ? '#6fbf4a' : '#5aa83c', x, y + h, 0, { rz: i * 0.7 }); k.deco(0.3, 0.26, 0.5, i % 2 ? RED : '#8a4b2c', x + 0.2, y + h + 0.12, 0.1, { ry: i }); }
 };
-const burger: Top = (k, y) => { turned(k, -0.5, y, 0, [[1.15, 0.4, BUN], [1.3, 0.14, '#6fbf4a'], [1.18, 0.34, '#6b3d26'], [1.26, 0.1, '#ffc83d'], [1.12, 0.16, '#e2483d'], [1.22, 0.34, BUN], [1.05, 0.26, BUN], [0.7, 0.18, BUN]], BUN); for (const [a, b] of [[-0.4, 0.3], [0.3, 0.4], [0, -0.3], [0.5, -0.3], [-0.6, -0.35], [0.1, 0.05]]) k.deco(0.16, 0.06, 0.1, CREAM, -0.5 + a, y + (Math.hypot(a, b) < 0.5 ? 1.92 : 1.74), b, { ry: a * 5 }); k.deco(0.5, 0.05, 0.5, '#ffc83d', 0.5, y + 0.85, 0.75, { ry: 0.8, rx: 0.3 }); };
+const burger: Top = (k, y) => { turned(k, -1.25, y, 0, [[1.15, 0.4, BUN], [1.3, 0.14, '#6fbf4a'], [1.18, 0.34, '#6b3d26'], [1.26, 0.1, '#ffc83d'], [1.12, 0.16, '#e2483d'], [1.22, 0.34, BUN], [1.05, 0.26, BUN], [0.7, 0.18, BUN]], BUN); for (const [a, b] of [[-0.4, 0.3], [0.3, 0.4], [0, -0.3], [0.5, -0.3], [-0.6, -0.35], [0.1, 0.05]]) k.deco(0.16, 0.06, 0.1, CREAM, -1.25 + a, y + (Math.hypot(a, b) < 0.5 ? 1.92 : 1.74), b, { ry: a * 5 }); k.deco(0.5, 0.05, 0.5, '#ffc83d', -0.25, y + 0.85, 0.75, { ry: 0.8, rx: 0.3 }); };
 const cup: Top = (k, y) => { turned(k, -0.5, y, 0, [[0.62, 0.5, WHITE], [0.72, 0.5, WHITE], [0.84, 0.7, '#8a5a34'], [0.88, 0.4, WHITE], [1.02, 0.18, INK], [0.86, 0.2, INK]], WHITE); k.deco(0.5, 0.5, 0.06, CREAM, -0.5, y + 1.1, 0.86); k.deco(0.26, 0.26, 0.08, '#8a5a34', -0.5, y + 1.22, 0.88, { rz: 0.78 }); };
 /** One lettuce. It has made an effort. */
 const salad: Top = (k, y) => {
@@ -61,12 +61,12 @@ export const trucks: Visitor = {
   id: 'trucks', name: 'Food Trucks', says: 'The food trucks are at', c: '#f58fa6',
   build(k) {
     truck(k, -7, -8.8, 0, '#e2483d', GOLD, 'HOT DOGS', 0.066, hotdog); truck(k, 0.5, -9.2, 0, '#7fc8e8', PINK, 'ICES', 0.1, cone); truck(k, 7.8, -8.8, 0, '#3f9148', '#f0c04e', 'TACOS', 0.1, taco, false);
-    truck(k, -9.4, 0.8, 3, '#ffb03a', RED, 'BURGERS', 0.075, burger, true); truck(k, 9.4, 1.2, 1, '#5a4536', CREAM, 'COFFEE', 0.085, cup); truck(k, -7.4, 9, 2, '#dfe9d2', '#6fb23f', 'SALAD', 0.1, salad);
+    truck(k, -8.5, 0.8, 3, '#ffb03a', RED, 'BURGERS', 0.075, burger, true); truck(k, 9.4, 1.2, 1, '#5a4536', CREAM, 'COFFEE', 0.085, cup); truck(k, -7.4, 9, 2, '#dfe9d2', '#6fb23f', 'SALAD', 0.1, salad);
     // Everybody else has a queue. The salad has a chair, a book, and a cobweb.
     k.off(0.5, 0.45, 0.5, PLANK, -4.6, 0, 6.6); k.deco(0.5, 0.6, 0.08, PLANK, -4.6, 0.45, 6.84); k.deco(0.3, 0.06, 0.22, SKY, -4.6, 0.46, 6.6, { ry: 0.4 }); for (const a of [0, 0.5, 1]) k.deco(0.7, 0.02, 0.02, WHITE, -5.7, 2.2, 7.5, { rz: a });
     for (const [x, z] of [[-6.9, -6], [-5.9, -5.8], [-4.9, -5.7], [0.2, -6.4], [1.2, -6.2], [2.2, -6.1], [3.2, -6.1]]) { disc(k, x, 0, z, 0.3, 0.02, '#8f949c', { deco: true }); k.deco(0.14, 0.03, 0.3, INK, x - 0.1, 0, z); k.deco(0.14, 0.03, 0.3, INK, x + 0.12, 0, z); }
     // Lights, from the pole in the middle to every roof.
-    k.off(0.24, POLE, 0.24, WHITE, 0, 0, 0); disc(k, 0, 0, 0, 0.9, 0.45, PLANK, {}); for (const [x, z, y] of [[-7, -7.6, 2.9], [0.5, -8, 2.9], [7, -7.6, 2.9], [-8.1, 1, 2.9], [8.1, 1, 2.9], [-6, 7.8, 2.9], [6, 8.4, 3.4]]) bulbs(k, [0, POLE - 0.3, 0], [x, y, z], 0.7, 1.1);
+    k.off(0.24, POLE, 0.24, WHITE, 0, 0, 0); disc(k, 0, 0, 0, 0.9, 0.45, PLANK, {}); for (const [x, z, y] of [[-7, -7.6, 2.9], [0.5, -8, 2.9], [7, -7.6, 2.9], [-7.4, 1, 2.9], [8.1, 1, 2.9], [-6, 7.8, 2.9], [6, 8.4, 3.4]]) bulbs(k, [0, POLE - 0.3, 0], [x, y, z], 0.7, 1.1);
     k.off(0.18, 3.4, 0.18, WHITE, 6, 0, 8.4);
     for (const [x, z, t, c] of [[-3.6, -2.6, 0, RED], [3.6, -2.6, 1, SKY], [-3.4, 3, 1, GOLD], [3.4, 3.2, 0, TEAL], [0, 5.4, 0, PINK]] as const) { picnic(k, x, z, t, PLANK, c); k.deco(0.2, 0.05, 0.2, WHITE, x + 0.3, 0.87, z); k.deco(0.12, 0.26, 0.12, c, x - 0.3, 0.87, z + 0.1); }
     // Parasols over two of them.
@@ -78,7 +78,7 @@ export const trucks: Visitor = {
     k.off(2.8, 1.8, 0.14, INK, 7.6, 0.5, 9.4); k.deco(3, 0.14, 0.3, TIMBER, 7.6, 2.3, 9.4); for (const s of both) k.off(0.16, 2.4, 0.2, TIMBER, 7.6 + s * 1.4, 0, 9.4); word(k, 'TODAY', 7.6, 1.9, 9.5, 0.08, GOLD); word(k, 'CHIPS', 7.6, 1.4, 9.5, 0.06, WHITE); word(k, 'MORE CHIPS', 7.6, 0.96, 9.5, 0.055, WHITE);
     columns(k, 6.4, 0.8, (x, z) => { const d = Math.hypot(x, z); return d > 6.2 ? null : [(Math.floor(x / 0.8) + Math.floor(z / 0.8)) & 1 ? '#cbb894' : '#d6c4a2', 0, 0.025]; }, { deco: true });
   },
-  finds: [[-9.4, ROOF, -0.9, ['goldMachine', 'goldRifle']], [0.2, FLOOR, -9, ['smock', 'boots']], [-6.6, FLOOR, 9, ['radar', 'hook']], [3, 0, 0.4, ['paint', 'grenades']]],
+  finds: [[-8.5, ROOF, 0, ['goldMachine', 'goldRifle']], [0.2, FLOOR, -9, ['smock', 'boots']], [-6.6, FLOOR, 9, ['radar', 'hook']], [3, 0, 0.4, ['paint', 'grenades']]],
   answers: [{ at: ICE, r: 2.6, sound: 'jingle' }, { at: DOG, r: 2.3, sound: 'squeak' }],
   draw(r, t, since) {
     // A doughnut that turns over the pole, and says there is food here to all of the island.

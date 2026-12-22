@@ -28,7 +28,7 @@ function street(k: Kit) {
   // Swing doors that swing.
   for (const s of both) k.moving({ kind: 'rock', axis: 'up', swing: 0.34 * s, rate: 1.9, x: -3.2 + s * 0.76, y: 1.2, z: FZ, yaw: 0 }, () => { k.deco(0.72, 1.1, 0.08, '#8a4b32', -3.2 + s * 0.4, 0.75, FZ); for (let i = 0; i < 4; i++) k.deco(0.56, 0.07, 0.12, '#b26a47', -3.2 + s * 0.4, 0.9 + i * 0.22, FZ); });
   // Behind it all: bare timber, held up with props and bags of sand, and a walk along the upper windows.
-  k.box(14.4, 0.2, 1.7, PLANK, -3.3, WALK - 0.2, FZ - 1.15); k.rail('x', -3.3, WALK, FZ - 1.95, 14.4, [], 0.75, TIMBER, 0.1);
+  k.box(14.4, 0.2, 1.7, PLANK, -3.3, WALK - 0.2, FZ - 1.15); k.rail('x', -3.3, WALK, FZ - 1.95, 14.4, [[-3.3, 1.2]], 0.75, TIMBER, 0.1);
   for (let i = 0; i < 6; i++) {
     const x = -10.2 + i * 2.76;
     k.off(0.16, WALK - 0.2, 0.16, TIMBER, x, 0, FZ - 1.9); rod(k, [x, 5.8, FZ - 0.2], [x, 0.1, FZ - 3.4], 0.14, STRAW); k.deco(0.16, 6, 0.14, STRAW, x, 0, FZ - 0.24);
@@ -47,9 +47,9 @@ function foot(k: Kit) {
   // The sole and instep, then the leg as far as they built it.
   columns(k, 3, 0.5, (x, z) => { const f = Math.hypot(x / 1.75, (z - 0.2) / 2.1); return f > 1 ? null : [skin(x, z), 0, z > 1 ? 1 : z > 0.3 ? 1.5 : 2]; }, { off: true }, MX, MZ);
   for (const [y, r, dz] of [[2, 1.5, -0.5], [3, 1.35, -0.6], [4, 1.5, -0.6], [5, 1.7, -0.6]] as const) columns(k, 2, 0.5, (x, z) => { const d = Math.hypot(x, z); return d > r ? null : d < r - 0.75 && y === 5 ? ['#f2e2a0', y, y + 0.7] : [skin(x + y, z - y), y, y + 1]; }, { off: true }, MX, MZ + dz);
-  for (let y = 0.6; y < 5.6; y += 0.7) k.deco(1.1 - (y > 3 && y < 4.4 ? 0.2 : 0), 0.36, 0.12, BELLY, MX, y + 1, MZ + (y < 1 ? 0.95 : 0.92));
+  for (let y = 1.5; y < 5.4; y += 0.62) k.deco(1.2 - (y > 3 && y < 4.4 ? 0.2 : 0), 0.44, 0.16, BELLY, MX, y, MZ + (y < 2 ? 1.02 : y < 3 ? 0.95 : y < 4 ? 0.9 : 1.02));
   // Three toes with claws, and a spur.
-  for (const [i, dx] of [[-1, -1.25], [0, 0], [1, 1.25]]) { k.off(1.05, 0.95, 1.5, i ? GREEN : DEEP, MX + dx, 0, MZ + 2.5 - Math.abs(i) * 0.4); k.deco(0.8, 0.3, 1, DEEP, MX + dx, 0.95, MZ + 2.3 - Math.abs(i) * 0.4); k.deco(0.6, 0.62, 0.5, WHITE, MX + dx, 0.02, MZ + 3.45 - Math.abs(i) * 0.4); k.deco(0.36, 0.34, 0.4, CREAM, MX + dx, 0.02, MZ + 3.85 - Math.abs(i) * 0.4); }
+  for (const [i, dx] of [[-1, -1.35], [0, 0], [1, 1.35]]) { const z = MZ + 2.7 - Math.abs(i) * 0.5, x = MX + dx; k.off(1.2, 1.05, 2, GREEN, x, 0, z); k.off(1.06, 0.4, 1.2, DEEP, x, 1.05, z - 0.3); k.deco(1.24, 0.12, 0.3, DEEP, x, 0.7, z + 0.3); k.deco(1.24, 0.12, 0.3, DEEP, x, 0.7, z - 0.4); k.deco(0.86, 0.66, 0.6, CREAM, x, 0.06, z + 1.2); k.deco(0.62, 0.46, 0.5, WHITE, x, 0.03, z + 1.65); k.deco(0.34, 0.26, 0.4, WHITE, x, 0, z + 2); }
   // What is left of a wagon.
   k.deco(3.4, 0.16, 0.9, TIMBER, MX + 1.9, 0.05, MZ + 0.4, { ry: 0.3 }); k.deco(0.12, 0.9, 0.7, PLANK, MX + 2.5, 0, MZ - 0.6, { rz: 0.5, ry: 0.4 }); wheel(k, MX + 2.7, 0, MZ + 1.5, 0.5, DARK, PLANK, 'x', 0.12); k.deco(1.2, 0.08, 0.12, PLANK, MX + 2.4, 0.18, MZ + 0.9, { ry: -0.7 });
   // The tower that holds it.
@@ -146,7 +146,7 @@ export const film: Visitor = {
     r.push().move(3.24, 2.72, 10.4).rz(0.42 * (1 - shut)); for (let i = 0; i < 6; i++) r.box(0.56, 0.28, 0.2, i % 2 ? WHITE : INK, 0.26 + i * 0.567, 0.15, 0); r.pop();
     // Its toes curl, when it is tickled.
     const q = since(0), curl = q < 1.4 ? Math.sin(q * 18) * (1 - q / 1.4) : 0;
-    if (curl) for (const [i, dx] of [[-1, -1.25], [0, 0], [1, 1.25]]) r.push().move(MX + dx, 0.95, MZ + 2.1 - Math.abs(i) * 0.4).rx(-0.3 - curl * 0.3).box(1, 0.6, 1.5, GREEN, 0, 0.1, 0.5).box(0.5, 0.4, 0.5, WHITE, 0, 0, 1.4).pop();
+    if (curl) for (const [i, dx] of [[-1, -1.35], [0, 0], [1, 1.35]]) r.push().move(MX + dx, 0.95, MZ + 2.2 - Math.abs(i) * 0.5).rx(-0.35 - curl * 0.35).box(1.22, 0.7, 1.9, GREEN, 0, 0.1, 0.5).box(0.7, 0.5, 0.6, CREAM, 0, 0, 1.6).pop();
     // Tumbleweed on a wire, there and back.
     const x = -3.2 + 6.6 * Math.sin(t * 0.32), a = -6.6 * Math.sin(t * 0.32) / 0.42;
     r.push().move(x, 0.45, 0.4).rz(a); for (let i = 0; i < 5; i++) r.push().rz(i * 0.63).ry(i * 1.1).box(0.8, 0.09, 0.5, i & 1 ? '#c9a45c' : '#b08a48').pop(); r.pop();

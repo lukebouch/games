@@ -82,7 +82,11 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
 
 test('people can get to all there is to find at each, and off again from wherever they climb', () => {
   for (const v of VISITORS) {
-    const w = plot(island(), v, 0, '#86c353'), nav = buildNav(w), edge = nodeAt(nav, -18, 0, -18, 0.75), there = flood(nav, [edge]), back = flood(nav, [edge], { back: true });
+    // As if there were a cliff all round, since one side or another of a show ground may have a bank.
+    const w = plot(island(), v, 0, '#86c353'), { h } = w.terrain, N = w.w;
+    for (let c = 0; c < h.length; c++) if (Math.max(Math.abs(c % N + 0.5 - N / 2), Math.abs(Math.floor(c / N) + 0.5 - N / 2)) > HALF) h[c] = 4;
+    const nav = buildNav(w), size = (q: number) => q < 0 || nav.y[q] > 0.5 ? 0 : flood(nav, [q]).reduce((a, b) => a + b, 0), [edge] = Array.from({ length: 11 }, (_, i) => nodeAt(nav, i * 2 - 10, 0, HALF - 0.5, 0.75)).sort((a, b) => size(b) - size(a));
+    const there = flood(nav, [edge]), back = flood(nav, [edge], { back: true });
     assert.ok(v.finds.length >= 2 && v.finds.length <= 4, `${v.id} has ${v.finds.length} finds`);
     for (const [x, y, z] of v.finds) {
       const q = nodeAt(nav, x, y, z, 0.75), at = `${v.id} ${x.toFixed(1)}, ${y}, ${z.toFixed(1)}`;

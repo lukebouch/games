@@ -6,6 +6,9 @@ import { circus } from './models/circus.ts';
 import { dig } from './models/dig.ts';
 import { fair } from './models/fair.ts';
 import { film } from './models/film.ts';
+import { lumber } from './models/lumber.ts';
+import { pirates } from './models/pirates.ts';
+import { saucer } from './models/saucer.ts';
 import { trucks } from './models/trucks.ts';
 
-export const VISITORS: readonly Visitor[] = [circus, film, dig, chess, balloons, trucks, fair];
+export const VISITORS: readonly Visitor[] = [circus, film, dig, chess, balloons, trucks, fair, lumber, saucer, pirates];

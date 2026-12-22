@@ -22,6 +22,8 @@ const LOST = 0.12, BEND = 0.006;
 const KEEP = 20;
 /** How far off a district's instruments are fetched, in metres. */
 const NEAR = 150;
+/** How much louder the band is played than it comes, which leaves the calm of it about where Paintball's songs are at their calmest and no moment louder than those at their height. */
+const LOUD = 1.6;
 /** Hertz that get through under water, and out of it. */
 const MURK = 520, CLEAR = 15000;
 /** Seconds before a fetch that failed is tried again. */
@@ -86,7 +88,7 @@ export class Playing implements Performer {
   constructor(seed: number, c: AudioContext, into: AudioNode, now: () => Now | null, bound: () => Scene[]) {
     this.seed = seed; this.bar = barSeconds(seed); this.c = c; this.now = now; this.bound = bound;
     this.murk = c.createBiquadFilter(); this.murk.type = 'lowpass'; this.murk.frequency.value = CLEAR; this.murk.Q.value = 0.4;
-    this.hand = c.createGain(); this.murk.connect(this.hand).connect(into);
+    this.hand = c.createGain(); this.hand.gain.value = LOUD; this.murk.connect(this.hand).connect(into);
     this.out = c.createGain(); this.out.connect(this.murk);
   }
   keep(zero: number, _level: number, wanted: boolean) {
@@ -125,7 +127,7 @@ export class Playing implements Performer {
   }
   /** What is there at once, without waiting for a bar line. Told only what has changed, so as not to fill the timeline. */
   private steer(now: number, { fight }: Now) {
-    const under = Math.round(ears.under * 20) / 20, hand = Math.round((1 - 0.35 * fight) * 20) / 20, { sent } = this;
+    const under = Math.round(ears.under * 20) / 20, hand = Math.round(LOUD * (1 - 0.35 * fight) * 20) / 20, { sent } = this;
     if (under !== sent.under) { sent.under = under; this.murk.frequency.setTargetAtTime(CLEAR * (MURK / CLEAR) ** under, now, 0.09); }
     if (hand !== sent.hand) { this.hand.gain.setTargetAtTime(hand, now, hand < sent.hand ? 0.12 : 1.2); sent.hand = hand; }
   }

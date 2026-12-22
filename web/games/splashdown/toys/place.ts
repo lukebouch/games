@@ -21,8 +21,8 @@ const isRoad = (w: World, x: number, z: number) => road.has(capAt(w, x, z));
 const inside = (w: World, x: number, z: number, edge = 12) => Math.abs(x) < w.w / 2 - edge && Math.abs(z) < w.d / 2 - edge;
 /** How high the sea stands. */
 const SEA = -0.6;
-/** Metres kept between toys, and from anything to pick up. */
-const APART = 7, LEFT = 1.6;
+/** Metres kept between toys, from anything to pick up, and from the middle of a ride. */
+const APART = 7, LEFT = 1.6, RIDE = 3;
 
 type Spot = { x: number; y: number; z: number };
 /** Level, clear and dry for `room` metres round, with nobody's doorway or path squeezed by it, and open overhead. */
@@ -127,8 +127,8 @@ function *foot(w: World, p: { x: number; z: number; r: number }, rnd: () => numb
   }
   return l;
 }
-/** Clear of whatever there is to pick up. */
-const offLoot = (x: number, z: number, room: number) => LOOT.every(l => Math.abs(l[0] - x) > LEFT + room || Math.abs(l[2] - z) > LEFT + room);
+/** Clear of whatever there is to pick up, and of whatever throws people about or picks them up, which works from a spot that nothing is built on. */
+const unclaimed = (w: World, x: number, z: number, room: number) => LOOT.every(l => Math.abs(l[0] - x) > LEFT + room || Math.abs(l[2] - z) > LEFT + room) && !w.marks?.some(m => Math.hypot(m.x - x, m.z - z) < RIDE + room);
 /** One attempt from somewhere people get to. */
 function attempt(w: World, q: Where, s: Spot, rnd: () => number): Site | null {
   const a = rnd() * Math.PI * 2;
@@ -140,7 +140,7 @@ function attempt(w: World, q: Where, s: Spot, rnd: () => number): Site | null {
     const hit = cast(w, ox, y + 1.2, oz, dx, 0, dz, 12);
     if (!hit || hit.box < (cliff ? -1 : 0) || hit.dist < q.room + 1.4) return null;
     const x = hit.x - dx * (q.room + 0.04), z = hit.z - dz * (q.room + 0.04), g = groundAt(w, x, z), side = q.room + (cliff ? 0.2 : 0.75);
-    if (g !== y || waterAt(w, x, g, z) !== undefined || isRoad(w, x, z) || !offLoot(x, z, q.room)) return null;
+    if (g !== y || waterAt(w, x, g, z) !== undefined || isRoad(w, x, z) || !unclaimed(w, x, z, q.room)) return null;
     // The wall goes on far enough either side, high and low, that this is no doorway or window.
     for (const u of [-side, 0, side]) for (const v of cliff ? [0.4, 1.5, q.tall * 0.4, q.tall * 0.75] : [0.4, 1.2, Math.min(q.tall, 2.4)]) { const at = cast(w, x + dz * u, g + v, z + dx * u, dx, 0, dz, q.room + (cliff ? 0.8 : 0.2)); if (!at || at.box < (cliff ? -1 : 0) || at.dist < q.room - 0.1) return null; }
     for (const u of [-side, 0, side]) for (const v of cliff ? [0, 0.8, 2, 2.8] : [0.8]) if (groundAt(w, x + dz * u - dx * v, z + dx * u - dz * v) !== g) return null;
@@ -150,7 +150,7 @@ function attempt(w: World, q: Where, s: Spot, rnd: () => number): Site | null {
     return { x, y: g, z, yaw: Math.atan2(-dx, -dz), rope: 0 };
   }
   const far = 2 + rnd() * (q.by === 'woods' ? 26 : 15), x = s.x + Math.cos(a) * far, z = s.z + Math.sin(a) * far, y = clear(w, x, z, q);
-  if (y === null || !offLoot(x, z, q.room)) return null;
+  if (y === null || !unclaimed(w, x, z, q.room)) return null;
   if (q.by === 'road') { let by = false; for (let i = 0; i < 16 && !by; i++) by = isRoad(w, x + Math.cos(i * 0.39) * (q.room + 2.5), z + Math.sin(i * 0.39) * (q.room + 2.5)); if (!by) return null; }
   if (!walkable(w, s, x, z)) return null;
   if (q.hung) {

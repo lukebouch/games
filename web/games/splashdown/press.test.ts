@@ -22,7 +22,7 @@ registerHooks({ load(url, context, next) {
   const got = next(url, context);
   return url.endsWith('splashdown/sound/player.ts') ? { ...got, source: String(got.source).replaceAll('import.meta.glob', '(() => ({}))') } : got;
 } });
-const page = { document: any, window: globalThis, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame: () => 0, getComputedStyle: () => any, MutationObserver: class { observe() {} disconnect() {} }, Worker: any, Image: any, OffscreenCanvas: any, AudioNode: any };
+const page = { document: any, window: globalThis, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, localStorage: { getItem: () => null, setItem() {} }, requestAnimationFrame: () => 0, getComputedStyle: () => any, MutationObserver: class { observe() {} disconnect() {} }, Worker: any, Image: any, OffscreenCanvas: any, ImageData: any, AudioNode: any };
 for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
 const { ride } = await import('./ride.ts');
 

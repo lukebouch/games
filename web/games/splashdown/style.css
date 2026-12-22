@@ -28,6 +28,8 @@ body.touch:not(.pad) .pb-meters i{width:5em}
     & .pb-hud:has(.pb-meters:not([hidden])) .pb-ask{bottom:calc(32px + var(--s) + 1.6rem + var(--worn))}
     & .pb-hud:has(.pb-meters:not([hidden])>:nth-child(2)) .pb-ask{bottom:calc(54px + var(--s) + 1.6rem + var(--worn))}
   }
+  /* Upright, what is said of the ring runs under the buttons at the top. */
+  @container(max-width:540px){& .pb-status{top:52px}}
   /* The badges reach as far as the radio does. */
   @container(min-width:541px){& .pb-card{max-width:min(13.5rem,25.5cqw)}}
   /* Under what is left of the time, which is nearer the top here than on a desktop. */

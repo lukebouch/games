@@ -102,5 +102,4 @@ test('Splashdown opens its map on a phone held either way, and never takes the c
     await g.page.getByLabel('Close the map').tap();
     await expect($('.pb-map')).toBeHidden(); await expect($('.pb-touch.jump')).toBeVisible();
   }
-  await endMatch(g);
 });

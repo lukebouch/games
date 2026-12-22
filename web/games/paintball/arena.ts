@@ -277,6 +277,7 @@ export function arena(ctx: Context<G.Settings, Sent>, say: (text: string | null,
   viewer.ariaLabel = 'Change how you see yourself';
   // Only where the map is worth a button: Paintball's fields are small enough to do without it on a phone.
   const chart = extra ? button('pb-gear pb-view pb-chart', () => input.turnMap(), 'Map') : null;
+  if (chart) chart.ariaLabel = 'Open the map';
   if (!spectating) ctx.stage.append(...Object.values(zones), gear, viewer, ...(chart ? [chart] : []));
   // ---- the menu over the game ----
   const play = () => { input.resume(); canvas.focus({ preventScroll: true }); };

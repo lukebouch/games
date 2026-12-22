@@ -1,6 +1,6 @@
 // node scripts/splashdown-island/land-picture.mjs [names… | name=x,y,z,lookX,lookY,lookZ[,fov[,seconds]] | name=@x,z,lookX,lookZ[,up]]
 // With an @ it is what someone standing at x, z sees, looking `up` metres above their own eyes as far off as the point they look at.
-// LIGHT=Ultra or LIGHT=Low draws them as that setting does, and NIGHT=1 after dark.
+// DRY=1 takes the sea away, to see how its bed lies. LIGHT=Ultra or LIGHT=Low draws them as that setting does, and NIGHT=1 after dark.
 // Draws the draft land.mjs wrote, as the game draws it, into the same folder. `plan` is the top view with each place marked.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import { groundAt } from '../../games/paintball/world.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)), dir = process.env.DRAFT ?? join(root, 'node_modules/.cache/splashdown/draft'), only = process.argv.slice(2);
 const level = JSON.parse(readFileSync(join(dir, 'island.json'), 'utf8')), { places, stops } = JSON.parse(readFileSync(join(dir, 'places.json'), 'utf8'));
+if (process.env.DRY) { const land = level.pieces[0].set; land.water = land.water.filter(q => Math.abs(q[4] + 0.6) > 0.01); level.deep = false; level.surroundings.water = -40; }
 const TOP = { from: [0, 690, 1], to: [0, 0, 0], fov: 50 };
 const VIEWS = {
   top: TOP, plan: TOP, whole: { from: [60, 400, 480], to: [0, 0, 20], fov: 50 },
@@ -35,7 +36,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   page.on('pageerror', e => console.error(e));
   const url = vite.resolvedUrls.local[0] + 'splashdown-land';
-  await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden"><script type="module" src="/@fs${join(root, 'scripts/splashdown-island/land-view.ts')}"></script>` }));
+  await page.route(url, r => r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;overflow:hidden">${process.env.DRY ? '<script>DRY = 1</script>' : ''}<script type="module" src="/@fs${join(root, 'scripts/splashdown-island/land-view.ts')}"></script>` }));
   await page.goto(url);
   await page.waitForFunction('!!window.openLand', null, { timeout: 120_000 });
   console.log('light and mesh', await page.evaluate(([l, light, night]) => window.openLand(l, light, night), [level, process.env.LIGHT, !!process.env.NIGHT]), 'ms');
@@ -47,7 +48,7 @@ try {
       const say = (p, size) => `<text x="${X(p.x)}" y="${Z(p.z) + size / 3}" font-size="${size}">${p.name}</text>`;
       document.body.insertAdjacentHTML('beforeend', `<svg id="plan" width="${innerWidth}" height="${innerHeight}" style="position:fixed;inset:0;font:800 18px sans-serif" text-anchor="middle">${places.map(p => poly(p, p.big ? '#e8402c' : '#2458d8')).join('')}${stops.map(p => poly(p, '#ffd23c')).join('')}<g fill="#fff" stroke="#1d2433" stroke-width="4" paint-order="stroke">${stops.map(p => say(p, 11)).join('')}${places.map(p => say(p, 17)).join('')}</g></svg>`);
     }, { places, stops });
-    const path = join(dir, `island-${name}${process.env.LIGHT ? '-' + process.env.LIGHT.toLowerCase() : ''}${process.env.NIGHT ? '-night' : ''}.png`);
+    const path = join(dir, `island-${name}${process.env.LIGHT ? '-' + process.env.LIGHT.toLowerCase() : ''}${process.env.NIGHT ? '-night' : ''}${process.env.DRY ? '-dry' : ''}.png`);
     await page.screenshot({ path, timeout: 120_000 });
     if (name === 'plan') await page.evaluate(() => document.getElementById('plan').remove());
     console.log(path);

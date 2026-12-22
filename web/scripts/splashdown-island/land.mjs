@@ -9,37 +9,13 @@ import { Kit, spin } from '../../games/paintball/kit.ts';
 import { pieceOf } from '../../games/paintball/pieces/index.ts';
 import { pack } from '../../games/paintball/pieces/country.ts';
 import { horizon } from './horizon.mjs';
+import { ISLETS, bedCover, seaBed } from './sea.mjs';
 import { SITES } from './sites.mjs';
+import { clamp, curve, fbm, hash, lerp, near, noise, smooth } from './sums.mjs';
 
 const W = 640, D = 560, HW = W / 2, HD = D / 2, N = W * D, SEA = -0.6;
 const out = new URL('../../node_modules/.cache/splashdown/draft/', import.meta.url);
 
-// ---- Sums
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const hash = (x, z, s = 0) => { let n = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s | 0, 982451653)) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
-function noise(x, z, s) { const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return lerp(lerp(hash(i, k, s), hash(i + 1, k, s), a), lerp(hash(i, k + 1, s), hash(i + 1, k + 1, s), a), b); }
-/** From -1 to 1, in lumps `size` metres across. */
-const fbm = (x, z, size, s, n = 3) => { let sum = 0, of = 0; for (let i = 0, a = 1, f = 1 / size; i < n; i++, a *= 0.5, f *= 2.03) { sum += a * noise(x * f + i * 17.3, z * f - i * 9.1, s + i); of += a; } return sum / of * 2 - 1; };
-/** A smooth line through points, each with any more numbers of its own, about a point a metre. */
-function curve(p, closed = false) {
-  const res = [], n = p.length, at = i => closed ? p[(i + n) % n] : p[clamp(i, 0, n - 1)];
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], m = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.5));
-    for (let j = 0; j < m; j++) { const t = j / m; res.push(b.map((_, q) => q < 2 ? 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3) : lerp(b[q], c[q], t))); }
-  }
-  if (!closed) res.push(p[n - 1]);
-  return res;
-}
-/** How far off a line somewhere is, how far along it, and the line's own numbers there. */
-function near(line, x, z) {
-  let best = Infinity, at = 0, u = 0;
-  for (let i = 1; i < line.length; i++) {
-    const p = line[i - 1], q = line[i], dx = q[0] - p[0], dz = q[1] - p[1], t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), e = (x - p[0] - dx * t) ** 2 + (z - p[1] - dz * t) ** 2;
-    if (e < best) { best = e; at = i - 1; u = t; }
-  }
-  return { off: Math.sqrt(best), i: at + u, p: line[at], q: line[at + 1], u };
-}
 const boxOf = (line, pad) => [Math.min(...line.map(p => p[0])) - pad, Math.min(...line.map(p => p[1])) - pad, Math.max(...line.map(p => p[0])) + pad, Math.max(...line.map(p => p[1])) + pad];
 function* cells([x0, z0, x1, z1] = [-HW, -HD, HW, HD]) { for (let k = Math.max(0, Math.floor(z0 + HD)); k < Math.min(D, z1 + HD); k++) for (let i = Math.max(0, Math.floor(x0 + HW)); i < Math.min(W, x1 + HW); i++) yield [k * W + i, i + 0.5 - HW, k + 0.5 - HD]; }
 const cellOf = (x, z) => clamp(Math.floor(z + HD), 0, D - 1) * W + clamp(Math.floor(x + HW), 0, W - 1);
@@ -75,7 +51,11 @@ const inland = new Float32Array(N), rocky = new Float32Array(N);
   const bar = curve([[-236, 196], [-252, 190], [-266, 176]]);
   for (const [c, x, z] of cells(boxOf(bar, 20))) { const q = 5.5 - near(bar, x, z).off + 1.5 * fbm(x, z, 9, 29); if (q > inland[c]) { inland[c] = q; rocky[c] = 0; } }
   for (const [x, z, a, b] of [[-272, -238, 9, 6], [-262, -250, 5, 5], [70, -246, 8, 6], [82, -252, 5, 4], [286, -110, 6, 9], [293, -94, 5, 4], [303, 62, 7, 5], [-308, 6, 5, 8], [-22, 262, 8, 5], [238, 56, 7, 5]]) add(x, z, a, b, 1);
+  for (const i of ISLETS) add(i.x, i.z, i.a, i.b, i.r);
 }
+/** On one of the islets, by its place in ISLETS and 1. */
+const isle = new Uint8Array(N);
+for (const [n, i] of ISLETS.entries()) for (const [c, x, z] of cells([i.x - i.a - 3, i.z - i.b - 3, i.x + i.a + 3, i.z + i.b + 3])) if (inland[c] > 0 && Math.hypot((x - i.x) / i.a, (z - i.z) / i.b) < 1.35) isle[c] = n + 1;
 
 // ---- The high ground: ridges, each point with its height and how far out it comes down.
 const RIDGES = [
@@ -112,7 +92,7 @@ const H = new Float32Array(N), dry = new Float32Array(N);
     // A beach shelves up over twenty metres or so. A cliff goes up at once.
     const beach = d < 20 ? 0.1 + d * 0.065 : 1.4 + (d - 20) * 0.3, cliff = d < 1.6 + 2.2 * noise(x / 6, z / 6, 51) ? 0.6 : 3.6 + 3.4 * noise(x / 26, z / 26, 53) + 5.5 * dry[c] + (d - 2) * 0.44;
     h = Math.min(Math.max(h, 0.8), lerp(beach, cliff, r));
-    H[c] = h;
+    H[c] = h + (isle[c] ? ISLETS[isle[c] - 1].up * smooth(3, 9, d) : 0);
   }
 }
 
@@ -385,17 +365,10 @@ for (const o of over) {
 // The biggest first, and whatever stands about near them where they leave it.
 for (const s of [...SITES].sort((a, b) => (b.foot[2] - b.foot[0]) * (b.foot[3] - b.foot[1]) - (a.foot[2] - a.foot[0]) * (a.foot[3] - a.foot[1]))) if (s.flat) { const lie = []; for (const [n] of cells(s.foot)) if (!trail[n]) lie.push(Y[n]); lie.sort((p, q) => p - q); level(s.foot, s.at ? s.at * 2 : lie.length ? lie[lie.length >> 1] : Y[cellOf(s.x, s.z)]); }
 // ---- Water. The lake, the rivers and the pools are shallow enough to wade, and so is the sea along the shore. Farther out it goes down to a bed to dive to.
-/** Where the sea stays shallow however far out: about Stilt Town, and the bar to the wreck. */
-const SHALLOWS = [[-94, 220, 52], [-266, 178, 34]];
-/** How deep the sea is there, in metres. */
-const fathoms = (c, x, z) => {
-  const d = -inland[c], shore = clamp(0.7 + d * (rocky[c] > 0.5 ? 0.12 : 0.045) + 0.25 * fbm(x, z, 18, 101), 0.7, 1.4), out = Math.max(0, d - (rocky[c] > 0.5 ? 2 : 9));
-  let deep = Math.min(10.5, out * 0.3) + 0.9 * fbm(x, z, 24, 102) * smooth(4, 20, out); for (const [a, b, r] of SHALLOWS) deep *= smooth(r * 0.7, r, Math.hypot(x - a, z - b));
-  return shore + Math.max(0, deep);
-};
+const bed = seaBed(inland, rocky, cellOf);
 const wet = new Float32Array(N).fill(NaN), flow = new Uint8Array(N), DIR = [null, [0.316, 0.949], [0.87, 0.493], [-0.6, 0.8], [-0.96, -0.28], [0.316, -0.949]];
 for (const [c, x, z] of cells()) {
-  if (inland[c] <= 0) { Y[c] = Math.min(-2, -Math.round(2 * (fathoms(c, x, z) - SEA))); wet[c] = SEA; }
+  if (inland[c] <= 0) { Y[c] = Math.round(2 * bed.at(x, z)); wet[c] = SEA; }
   if (lakeOff[c] < 0) { const i = isletIn(x, z); if (i > 0) Y[c] = Math.round(2 * Math.min(LAKE + 5.6, LAKE - 0.4 + i * 0.5)); else Y[c] = Math.round(2 * (LAKE - clamp(0.6 - lakeOff[c] * 0.14, 0.6, 1.4))); if (Y[c] / 2 < LAKE) wet[c] = LAKE; }
 }
 for (const [sx, sz, r] of SPRINGS) for (const [c, x, z] of cells([sx - r, sz - r, sx + r, sz + r])) if (Math.hypot(x - sx, z - sz) + 0.6 * fbm(x, z, 5, 157) < r * 0.5) { Y[c] = 20; wet[c] = 10.3; }
@@ -414,18 +387,20 @@ for (const [b, f] of [[RIVER, 2], [BECK, 1], [WASH, 3], [RIO, 4], [BROOK, 5]]) f
 // The bank never stands below the water, nor more than a step above its bed.
 for (let c = W; c < N - W; c++) if (Number.isNaN(wet[c]) && inland[c] > 0) for (const n of [c - 1, c + 1, c - W, c + W]) if (wet[n] > SEA && Y[c] / 2 < wet[n]) Y[c] = Math.ceil(wet[n] * 2);
 for (let t = 0; t < 60; t++) { let moved = false; for (let c = W; c < N - W; c++) if (Number.isNaN(wet[c]) && !cliffy(c) && !set[c]) for (const n of [c - 1, c + 1, c - W, c + W]) if (Y[c] > Y[n] + 1 && !cliffy(n) && !(wet[c] > SEA) && Math.ceil((wet[n] || -9) * 2) <= Y[n] + 1) { Y[c] = Y[n] + 1; moved = true; } if (!moved) break; }
+/** How high whoever goes there is: in the sea they swim. */
+const lie = c => inland[c] <= 0 ? -2 : Y[c];
 // Nowhere to be stuck: from any hollow in the rocks there is a way out no higher than a jump.
 const fillHollows = () => {
-  const seen = new Uint8Array(N), bins = []; let b = 0; const push = c => { const at = Y[c] + 10; (bins[at] ??= []).push(c); if (at < b) b = at; };
+  const seen = new Uint8Array(N), bins = []; let b = 0; const push = c => { const at = lie(c) + 10; (bins[at] ??= []).push(c); if (at < b) b = at; };
   for (let i = 0; i < W; i++) for (const c of [i, N - 1 - i]) if (!seen[c]) { seen[c] = 1; push(c); }
   let raised = 0;
-  for (; b < bins.length;) { const c = bins[b]?.pop(); if (c === undefined) { b++; continue; } for (const n of [c - 1, c + 1, c - W, c + W]) { if (n < 0 || n >= N || seen[n]) continue; seen[n] = 1; if (Y[n] < Y[c] - (crag[n] ? 1 : 2) && Number.isNaN(wet[n]) && !set[n]) { Y[n] = Y[c] - (crag[n] ? 1 : 2); raised++; } push(n); } }
+  for (; b < bins.length;) { const c = bins[b]?.pop(); if (c === undefined) { b++; continue; } for (const n of [c - 1, c + 1, c - W, c + W]) { if (n < 0 || n >= N || seen[n]) continue; seen[n] = 1; if (Y[n] < lie(c) - (crag[n] ? 1 : 2) && Number.isNaN(wet[n]) && !set[n]) { Y[n] = lie(c) - (crag[n] ? 1 : 2); raised++; } push(n); } }
   return raised;
 };
 /** Every top a way up: where a crag, a mesa or a ledge can't be walked to, the rocks beside it are built up into steps, by the way that takes least. */
 function stepUp() {
   const reached = new Uint8Array(N), queue = [cellOf(76, 84)], bw = W / 2, bn = N / 4, first = b => Math.floor(b / bw) * 2 * W + b % bw * 2, four = b => { const c = first(b); return [c, c + 1, c + W, c + W + 1]; }; reached[queue[0]] = 1;
-  const flood = () => { for (let i = 0; i < queue.length; i++) { const c = queue[i]; for (const n of [c - 1, c + 1, c - W, c + W]) if (n >= 0 && n < N && !reached[n] && Math.abs(n % W - c % W) < 2 && Y[n] <= Y[c] + 2) { reached[n] = 1; queue.push(n); } } queue.length = 0; };
+  const flood = () => { for (let i = 0; i < queue.length; i++) { const c = queue[i]; for (const n of [c - 1, c + 1, c - W, c + W]) if (n >= 0 && n < N && !reached[n] && Math.abs(n % W - c % W) < 2 && lie(n) <= lie(c) + 2) { reached[n] = 1; queue.push(n); } } queue.length = 0; };
   const high = b => Math.max(...four(b).map(c => Y[c])), fixed = b => four(b).some(c => trail[c] || set[c] || !Number.isNaN(wet[c]) || inland[c] < 1);
   flood(); let ways = 0, built = 0, cut = 0;
   const todo = []; for (let c = 0; c < N; c++) if (!reached[c] && inland[c] > 0 && Number.isNaN(wet[c])) todo.push(c);
@@ -440,7 +415,7 @@ function stepUp() {
       const x = e.b % bw; for (const [n, ok] of [[e.b - 1, x > 0], [e.b + 1, x < bw - 1], [e.b - bw, true], [e.b + bw, true]]) { if (!ok || n < 0 || n >= bn) continue; const h = high(n), need = Math.max(h, e.need - 2); if (h > e.need + 2 && !four(n).some(c => reached[c])) continue; if (fixed(n) && four(n).some(c => Y[c] < need)) continue; add(e.cost + 1 + (need - h) * (four(n).some(c => crag[c]) ? 5 : 8), n, need, e); }
     }
     // Where there is no room for any, as on a rock in the sea, it is cut down to a step over what is beside it.
-    if (!found) { let m = -99; for (const n of [low - 1, low + 1, low - W, low + W]) if (reached[n]) m = Math.max(m, Y[n]); if (m > -99) { Y[low] = Math.min(Y[low], m + 2); reached[low] = 1; queue.push(low); cut++; flood(); } continue; }
+    if (!found) { let m = -99; for (const n of [low - 1, low + 1, low - W, low + W]) if (reached[n]) m = Math.max(m, lie(n)); if (m > -99) { Y[low] = Math.min(Y[low], m + 2); reached[low] = 1; queue.push(low); cut++; flood(); } continue; }
     ways++; queue.push(...four(found.b).filter(c => reached[c] && Y[c] >= found.need)); for (let e = found; e; e = e.from) for (const c of four(e.b)) if (Y[c] < e.need) { Y[c] = e.need; reached[c] = 0; if (!crag[c] && !red[c]) crag[c] = dry[c] > 0.3 ? 2 : 1; built++; }
     flood();
   }
@@ -451,7 +426,8 @@ const noPools = () => { for (let c = W; c < N - W; c++) if (flow[c] && [c - 1, c
 console.log('hollows raised', fillHollows()); for (let t = 0; t < 12; t++) { const did = stepUp(); noPools(); console.log(did, 'hollows raised', fillHollows()); if (did.startsWith('0 ')) break; }
 
 // ---- What the ground is covered with, by height and water, running into one another over tens of metres
-const COLOURS = { bed: '#d8c08a', sand: '#f0d9a0', sand2: '#e6cb8e', dune: '#b9c572', meadow: '#8fcb57', lush: '#74b54c', wood: '#6fa24c', wood2: '#628f48', heath: '#97b565', scree: '#9a9ea8', scree2: '#8e929c', rock: '#787d89', rock2: '#6c717c', snow: '#f4f8fc', snow2: '#dfe9f3', gravel: '#b9b4a8', dirt: '#c9a468', dirt2: '#bd9759', asphalt: '#666b76', line: '#f0c94a', earth: '#a77a4c', corn: '#c9b24a', granite: '#c6c4be', granite2: '#b4b2ae', pale: '#d6d3cb', pave: '#d9d2c4', pave2: '#c9c1b2', floor: '#efcb98', redrock: '#bd6038', redrock2: '#cb7246', redsand: '#e2a86a', sage: '#b9b56c', straw: '#cdbd72', duff: '#8f6b45', sinter: '#ece6d8', ring1: '#c8562c', ring2: '#e88f2e', ring3: '#f2cc45', ring4: '#6fbf6a', blue: '#1f8fd0', plank: '#c08d58', plank2: '#b27f4c', ballast: '#8b8580', lakebed: '#a8a67c', mud: '#6d6244', moss: '#7d9a4a' };
+const COLOURS = { bed: '#d8c08a', sand: '#f0d9a0', sand2: '#e6cb8e', dune: '#b9c572', meadow: '#8fcb57', lush: '#74b54c', wood: '#6fa24c', wood2: '#628f48', heath: '#97b565', scree: '#9a9ea8', scree2: '#8e929c', rock: '#787d89', rock2: '#6c717c', snow: '#f4f8fc', snow2: '#dfe9f3', gravel: '#b9b4a8', dirt: '#c9a468', dirt2: '#bd9759', asphalt: '#666b76', line: '#f0c94a', earth: '#a77a4c', corn: '#c9b24a', granite: '#c6c4be', granite2: '#b4b2ae', pale: '#d6d3cb', pave: '#d9d2c4', pave2: '#c9c1b2', floor: '#efcb98', redrock: '#bd6038', redrock2: '#cb7246', redsand: '#e2a86a', sage: '#b9b56c', straw: '#cdbd72', duff: '#8f6b45', sinter: '#ece6d8', ring1: '#c8562c', ring2: '#e88f2e', ring3: '#f2cc45', ring4: '#6fbf6a', blue: '#1f8fd0', plank: '#c08d58', plank2: '#b27f4c', ballast: '#8b8580', lakebed: '#a8a67c', mud: '#6d6244', moss: '#7d9a4a',
+  sand3: '#cdbb8a', deepsand: '#b0a585', ooze: '#8f9484', abyss: '#5d6872', abyss2: '#6b7780', searock: '#7f8790', searock2: '#6d7480', coralsand: '#f1e4bd', weed: '#7f9a62', street: '#c3bfa9', street2: '#aeab98', cross: '#b8322a' };
 /** What comes up on each of them, as in games/paintball/undergrowth.ts. Nothing does on the rest. */
 const GROWS = { meadow: ['meadow'], lush: ['lush'], woods: ['wood', 'wood2', 'moss'], needles: ['duff'], heath: ['heath'], dune: ['dune'], sand: ['sand', 'sand2'], dry: ['straw', 'sage'], desert: ['redsand', 'floor', 'redrock', 'redrock2'], stones: ['scree', 'scree2', 'rock', 'gravel'], snow: ['snow', 'snow2'], path: ['dirt', 'dirt2'], pads: ['lakebed'] };
 const NAMES = Object.keys(COLOURS), id = Object.fromEntries(NAMES.map((n, i) => [n, i + 1])), cover = new Uint8Array(N), wood = new Float32Array(N);
@@ -481,7 +457,7 @@ for (const [c, x, z] of cells()) {
   const D2 = dry[c] + 0.16 * ragged, town = 1 - smooth(30, 90, Math.hypot((x - 50) / 1.4, z - 50)), bay = 1 - smooth(30, 70, d);
   wood[c] = clamp(pines * (1 - open) + 0.35 * fbm(x, z, 38, 117) + 0.12 - 0.55 * town - (walls[c] === 1 ? 0.4 : 0) + (walls[c] === 3 ? 0.5 : 0) - 1.5 * smooth(0.05, 0.4, dry[c]) - (r < 0.4 ? 0.6 * bay : 0), 0, 1);
   let k = 0;
-  if (!Number.isNaN(wet[c])) k = pool[c] ? noise(x / 3, z / 3, 189) > 0.4 ? id.lakebed : id.mud : flow[c] ? flow[c] === 5 ? id.moss : id.gravel : lakeOff[c] < 0 ? lakeOff[c] > -5 ? id.bed : id.lakebed : r > 0.6 && d > -6 ? id.scree2 : id.bed;
+  if (!Number.isNaN(wet[c])) k = pool[c] ? noise(x / 3, z / 3, 189) > 0.4 ? id.lakebed : id.mud : flow[c] ? flow[c] === 5 ? id.moss : id.gravel : lakeOff[c] < 0 ? lakeOff[c] > -5 ? id.bed : id.lakebed : d > 0 ? id.bed : id[bedCover(x, z, y, Math.max(...[c - 1, c + 1, c - W, c + W].map(n => n < 0 || n >= N || inland[n] > 0 ? 0 : (Y[n] - Y[c]) / -2)), r)];
   else if (crag[c] === 2 || red[c]) k = red[c] === 2 ? q < 3 + 4 * ragged ? id.lush : ragged > 0.1 ? id.redsand : id.floor : noise(x / 5, z / 5, 159) > 0.55 ? id.redrock2 : id.redrock;
   else if (crag[c]) { const s = hash(Math.floor(x / 2), Math.floor(z / 2), 119), n = y + 19 * fbm(x, z, 12, 121) + 5 * s; k = n > 42 ? s < 0.25 ? id.snow2 : id.snow : n > 38 && s > 0.5 ? id.snow2 : [id.rock, id.rock2, id.scree2, id.rock][Math.floor(s * 4)]; }
   else if (walls[c] === 3) k = noise(x / 3, z / 3, 191) > 0.6 ? id.wood2 : id.moss;
@@ -752,10 +728,13 @@ for (const r of ROADS) {
   console.log('cover added', put, 'further than 12.5 m from any', (open / all * 100).toFixed(2) + '%', [...where].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e.join(':')).join('  '));
 }
 
+// ---- On the bed of the sea
+for (const s of bed.flats) P(s.piece, s.x, s.z, s.set, s.turn, s.y - Y[cellOf(s.x + 0.01, s.z + 0.01)] / 2 || undefined);
+
 // ---- Where people start without the balloon, and the hill every level must have
 let spawns = 0;
 for (let z = -240; z <= 240; z += 40) for (let x = -290; x <= 290; x += 41) for (let i = 0; i < 160; i++) {
-  const X = Math.round(x + rnd(-18, 18)), Z = Math.round(z + rnd(-18, 18)), c = cellOf(X + 0.01, Z + 0.01); if (inland[c] < 9 || near8[c] < 4) continue;
+  const X = Math.round(x + rnd(-18, 18)), Z = Math.round(z + rnd(-18, 18)), c = cellOf(X + 0.01, Z + 0.01); if (inland[c] < 9 || near8[c] < 4 || isle[c]) continue;
   let ok = true; for (const [n] of cells([X - 2, Z - 2, X + 2, Z + 2])) if (Y[n] !== Y[c] || stood[n] || !Number.isNaN(wet[n]) || crag[n] || steep[n]) { ok = false; break; } if (!ok) continue;
   P('free-for-all-spawn', X, Z, undefined, Math.floor(rnd(0, 4))); stand(X, Z, 2); spawns++; break;
 }
@@ -773,7 +752,7 @@ const map = {
   pieces: [{ piece: 'drawn-land', x: 0, z: 0, set: { w: W, heights: pack(rows(Y)), cover: pack(rows(cover)), colours: NAMES.map(n => COLOURS[n]), water, falls, rock: pack(rows(strata)), strata: ['#b4552f', '#c8663c', '#d9854f', '#b85732', '#e6ab78', '#cf7443', '#a84a2c', '#d98c5a', '#f0cfa6', '#c2623a'], stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'] } }, ...green.map(({ foot, ...p }) => p)],
 };
 mkdirSync(out, { recursive: true });
-if (process.env.GRID) writeFileSync(process.env.GRID, JSON.stringify({ Y: [...Y], cover: [...cover], colours: NAMES.map(n => COLOURS[n]), trail: [...trail], wet: [...wet].map(v => Number.isNaN(v) ? 0 : 1), pieces: green }));
+if (process.env.GRID) writeFileSync(process.env.GRID, JSON.stringify({ Y: [...Y], cover: [...cover], colours: NAMES.map(n => COLOURS[n]), trail: [...trail], built: [...built].map((b, c) => b || set[c]), crag: [...crag], wet: [...wet].map(v => Number.isNaN(v) ? 0 : 1), pieces: green }));
 const text = JSON.stringify(map);
 writeFileSync(new URL('island.json', out), text);
 const at = ({ far, ...p }) => ({ ...p, y: Y[cellOf(p.x, p.z)] / 2 });

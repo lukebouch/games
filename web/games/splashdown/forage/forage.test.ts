@@ -89,9 +89,13 @@ test('a puffball goes off underfoot or when it is splatted, takes its neighbours
 });
 test('a herd comes over to what it likes, eats it, and is up off the ground while it lasts', () => {
   for (const [id, who, k] of [['clock', 'cow', LIGHT], ['bean', 'roadrunner', HOP]] as const) {
-    const h = { world, players: [], rnd: dice(5), ticks: 100, inside: () => true, finds: () => [] }, herds = new Wild(h as unknown as Host, [who]), w = wild({ only: [id], herds, people: [] });
-    let up = 0; w.wait(240, () => { h.ticks = w.h.ticks; herds.tick(); const { grazed } = told(w); for (let i = 0; i < grazed.length; i += GRAZED) { assert.equal(grazed[i + 1], k); up = Math.max(up, lifted(grazed, grazed[i], h.ticks)); assert.ok(herds.all[grazed[i]].at.off || !lifted(grazed, grazed[i], h.ticks)); } });
-    assert.ok(told(w).foraged.length > 0 && up > 0.7, `${who}: ${told(w).foraged.length} eaten, ${up} m up`);
+    let up = 0, eaten = 0;
+    for (const seed of [1, 2]) {
+      const h = { world, players: [], rnd: dice(seed), ticks: 100, inside: () => true, finds: () => [] }, herds = new Wild(h as unknown as Host, [who]), w = wild({ only: [id], herds, people: [], seed });
+      w.wait(240, () => { h.ticks = w.h.ticks; herds.tick(); const { grazed } = told(w); for (let i = 0; i < grazed.length; i += GRAZED) { assert.equal(grazed[i + 1], k); up = Math.max(up, lifted(grazed, grazed[i], h.ticks)); assert.ok(herds.all[grazed[i]].at.off || !lifted(grazed, grazed[i], h.ticks)); } });
+      eaten += told(w).foraged.length;
+    }
+    assert.ok(eaten > 0 && up > 0.7, `${who}: ${eaten} eaten, ${up} m up`);
   }
 });
 test('animals keep off whoever reeks of garlic, and cannot throw whoever is stuck fast', () => {

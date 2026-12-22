@@ -17,7 +17,7 @@ export const LASTS: Partial<Record<Effect, number>> = { [LIGHT]: 22, [HOP]: 18, 
 /** How many numbers each animal that has eaten something is sent as: which it is, the effect, and the tick it began. */
 export const GRAZED = 3;
 /** How far off a herd gets wind of something it likes, in metres, how long one of them has to get there and how long it is before another tries, in seconds. */
-const NOSE = 48, TRY = 25, AGAIN = [22, 60] as const;
+const NOSE = 48, TRY = 45, AGAIN = [22, 60] as const;
 /** Seconds to float up and as long to come down, how high, how far it bobs, and how long and high one hop is. */
 const RISE = 4, HIGH = 2.7, BOB = 0.28, HOPS = 0.58, SPRUNG = 0.85;
 

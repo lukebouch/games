@@ -2,9 +2,11 @@
 import * as K from '../../paintball/protocol.ts';
 import * as P from '../../paintball/physics.ts';
 import * as G from '../../paintball/rules.ts';
-import { ladderAt, slide, type World } from '../../paintball/world.ts';
+import { groundAt, ladderAt, slide, type World } from '../../paintball/world.ts';
+import { SPRING } from '../gear.ts';
 import type { Jumper, Way } from '../jumper.ts';
-import { BOARD, CARS, FLOOR, SIDE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
+import { BOARD, CARS, FLOOR, ROOF, SIDE, insides, into, outOf, trainAt, type Frame, type Spot, type Train } from './cars.ts';
+import { beside, inTheWay, newOn, on } from './line.ts';
 import type { Plan } from './plan.ts';
 
 /** Kept while they are near the train, which goes by the match's clock, and browsers aren't given that: the tick of their last control. `on` is which car they are in and how they stand in it, as if it were the ground (hold.ts does the same for the plane). */
@@ -16,7 +18,7 @@ const rails = new WeakMap<World, Rails>();
 export function lay(w: World, plan: Plan): Rails { const had = rails.get(w); if (had?.plan === plan) return had; const q = { plan, in: insides(plan.seed) }; rails.set(w, q); return q; }
 export const railsOf = (w: World) => rails.get(w);
 
-const R = G.HALF, sq = Math.sqrt;
+const R = G.HALF;
 /** How near the middle of the train anyone has to be to be told the time, in metres. It is told in good time, as browsers hear of it late. */
 const NEAR = 52;
 /** The fastest it may go by someone and still be got onto from beside it, in metres a second: with a run up, so that whoever only stands there is brushed aside. */
@@ -45,6 +47,7 @@ function ride(w: World, all: Rails, t: Train, b: Jumper, m: P.Weapon, k: K.Contr
   // They duck by themselves for a tunnel, or whatever else is too low for them on the roof.
   outOf(f, at.x, at.y, at.z, p); const far = f.v * DUCK, low = !P.fits(w, p.x, p.y, p.z) || !P.fits(w, p.x + f.fx * far, p.y + f.up * far, p.z + f.fz * far);
   P.step(all.in[c], at, K.tidy({ ...k, b: low ? k.b | K.CROUCH : k.b, yaw: k.yaw - headOf(f) }), null);
+  if (b.boots && was.ground && !at.ground && k.b & K.JUMP && at.vy > G.JUMP - 1) at.vy += SPRING;
   // From one car into the next, which on a bend faces another way.
   const n = at.z < -reach[c].fore && c > 0 ? c - 1 : at.z > reach[c].aft && c < CARS.length - 1 ? c + 1 : c;
   if (n !== c) {
@@ -114,18 +117,47 @@ function meet(w: World, all: Rails, t: Train, b: Jumper, k: K.Control): boolean 
   return false;
 }
 
-/** On the train, or near enough it to get on, or to be in its way. */
-export const trained: Way = (w, b, m, k, tick) => {
+/** Tells whoever is near the train the time, whatever they are up to, before anything has them for this tick. */
+export function onTime(w: World, b: Jumper, tick?: number): void {
   const all = rails.get(w), r = b.train, now = tick ?? (r ? r.t + 1 : undefined);
-  if (!all || now === undefined) { if (r) delete b.train; return null; }
-  const t = trainAt(all.plan, now), mid = t.cars[3], x = b.x - mid.x, z = b.z - mid.z;
-  // Whatever else had them in the meantime has them off it.
-  const on = r?.on && now - r.t < 4 && !b.rail ? r.on : undefined;
-  if (!on && x * x + z * z > NEAR * NEAR) { if (r) delete b.train; return null; }
+  if (!all || now === undefined) { if (r) delete b.train; return; }
+  const mid = trainAt(all.plan, now).cars[3], x = b.x - mid.x, z = b.z - mid.z;
+  // Whatever else has them now has them off it.
+  const on = r?.on && now - r.t < 4 && !b.rail && !b.drive && !b.seat && !b.swim && !b.tumble && !b.air && !b.line ? r.on : undefined;
+  if (!on && x * x + z * z > NEAR * NEAR) { if (r) delete b.train; return; }
   b.train = on ? { t: now, on } : r?.hit !== undefined && now - r.hit < DAZED ? { t: now, hit: r.hit } : { t: now };
-  if (on || !b.rail && meet(w, all, t, b, k)) return ride(w, all, t, b, m, k);
-  return null;
+}
+/** On the train, or near enough it to get on, or to be in its way. */
+export const trained: Way = (w, b, m, k) => {
+  const all = rails.get(w), r = b.train; if (!all || !r || b.rail) return null;
+  const t = trainAt(all.plan, r.t);
+  if (r.on) {
+    // Thrown out of it by something, or off by themselves on a jetpack, on wings or on their hook's line.
+    const { c, at } = r.on, f = t.cars[c]; into(f, b.x, b.y, b.z, p);
+    if (Math.abs(p.x - at.x) + Math.abs(p.y - at.y) + Math.abs(p.z - at.z) > 1.6) b.train = { t: r.t };
+    else if (b.jets && k.b & K.JUMP && !b.jumping && !at.ground || b.wings && k.b & K.JUMP && !b.jumping && !at.ground && at.y > ROOF || b.hook && k.b & K.GADGET && !b.gripped) { off(b, f, r.t); return null; }
+    else return ride(w, all, t, b, m, k);
+  }
+  return !b.line && meet(w, all, t, b, k) ? ride(w, all, t, b, m, k) : null;
 };
-/** How far off that is from the middle of the train, squared. */
-export const farOff = (t: Train, x: number, z: number) => { const f = t.cars[3]; return (x - f.x) * (x - f.x) + (z - f.z) * (z - f.z); };
-export const speedOf = (f: Frame) => sq(f.v * f.v);
+/** Whoever comes down under a canopy onto the train lands on it. */
+export function touchdown(w: World, b: Jumper): void {
+  const all = rails.get(w), r = b.train; if (!all || !r || b.ground) return;
+  const t = trainAt(all.plan, r.t);
+  for (let c = 0; c < CARS.length; c++) {
+    const f = t.cars[c]; into(f, b.x, b.y, b.z, p);
+    if (p.x > SIDE + R || p.x < -SIDE - R || p.y < 0 || p.y > 5 || p.z < -CARS[c].half - R || p.z > CARS[c].half + R || P.fits(all.in[c], p.x, p.y, p.z)) continue;
+    for (let up = 0.1; up < 0.75; up += 0.1) if (P.fits(all.in[c], p.x, p.y + up, p.z)) { aboard(b, f, c, p.y + up, r.t); b.ground = true; return; }
+  }
+}
+/** Where a canopy lies that came down there: beside the line, if that was on it. */
+export function laidOff(w: World, x: number, y: number, z: number, yaw: number): [x: number, y: number, z: number, yaw: number] {
+  const q = inTheWay(x, y, z, 1.6) && beside(x, z); if (!q) return [x, y, z, yaw];
+  on(q.s, here); const o = q.off < 0 ? -5.2 : 5.2, a = here.x - here.dz * o, b = here.z + here.dx * o; return [a, groundAt(w, a, b), b, yaw];
+}
+const here = newOn();
+/** Where someone was `back` ticks ago, as whoever is near the train was shown them. A browser draws the train where it is by its own player's clock, and everyone on it along with it. */
+export function broughtOn<T extends Spot>(w: World, by: P.Body | undefined, b: P.Body, at: T, tick: number, back: number): T {
+  const all = rails.get(w), on = (b as Jumper).train?.on; if (!all || !on || !back || !(by as Jumper | undefined)?.train) return at;
+  into(trainAt(all.plan, tick - back).cars[on.c], at.x, at.y, at.z, p); outOf(trainAt(all.plan, tick).cars[on.c], p.x, p.y, p.z, q); return { ...at, x: q.x, y: q.y, z: q.z };
+}

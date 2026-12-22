@@ -7,10 +7,10 @@ import type { Ring } from '../../paintball/ring.ts';
 import { island } from '../island.ts';
 import type { Jumper } from '../jumper.ts';
 import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, into, outOf, trainAt } from './cars.ts';
-import { CROSSES, LENGTH, STANDS, between, inTunnel, legFrom, limit, nearest, newOn, on, wrap } from './line.ts';
+import { CROSSES, LENGTH, STANDS, between, beside as by, inTheWay, inTunnel, legFrom, limit, nearest, newOn, on, wrap } from './line.ts';
 import { STOP, Plan, newNow } from './plan.ts';
 import { CROSSINGS, REFUGES, STATIONS } from './route.ts';
-import { lay, trained } from './step.ts';
+import { lay, onTime, trained } from './step.ts';
 
 const world = { ...island() }, plan = new Plan(100, 60 * 480, 0, null), rails = lay(world, plan), still: K.Control = { ...K.IDLE };
 const at = newOn(), spot = { x: 0, y: 0, z: 0 };
@@ -18,7 +18,7 @@ const at = newOn(), spot = { x: 0, y: 0, z: 0 };
 const beside = (s: number, off: number, up = 0) => { on(s, at); return [at.x - at.dz * off, at.y + up, at.z + at.dx * off] as const; };
 const someone = (x: number, y: number, z: number, more: Partial<Jumper> = {}): Jumper => ({ ...P.newBody(x, y, z), ...more });
 /** One control, the way the match does it. */
-const go = (b: Jumper, k: K.Control, tick: number) => { if (trained(world, b, P.newWeapon(), k, tick) === null) P.step(world, b, k, null); };
+const go = (b: Jumper, k: K.Control, tick: number) => { onTime(world, b, tick); if (trained(world, b, P.newWeapon(), k, tick) === null) P.step(world, b, k, null); };
 const local = (b: Jumper, c: number, tick: number) => into(trainAt(plan, tick).cars[c], b.x, b.y, b.z, { x: 0, y: 0, z: 0 });
 /** In a car from the start of the match on. */
 const standing = (c: number, x: number, y: number, z: number, tick: number) => { const p = outOf(trainAt(plan, tick).cars[c], x, y, z, { ...spot }); return someone(p.x, p.y, p.z, { ground: true }); };
@@ -148,3 +148,11 @@ test('nothing in a car is inside another thing, and every load leaves room to ge
 });
 
 test('the nearest place on the line is found from beside it', () => { for (let s = 3; s < LENGTH; s += 41) { const [x, , z] = beside(s, 2), q = nearest(x, z); assert.ok(Math.abs(between(s, q.s)) < 0.3 && Math.abs(q.off - 2) < 0.1, `${s}: ${JSON.stringify(q)}`); } });
+
+test('what is beside the line is known at once, and what is well off it left alone', () => {
+  for (let s = 1; s < LENGTH; s += 13) for (const off of [-7, -1.7, 0, 3, 7]) {
+    const [x, y, z] = beside(s, off), q = by(x, z), far = nearest(x, z); assert.ok(q && Math.abs(between(q.s, far.s)) < 0.4 && Math.abs(q.off - far.off) < 0.1, `${s}, ${off}: ${JSON.stringify(q)} but ${JSON.stringify(far)}`);
+    assert.equal(inTheWay(x, y, z), Math.abs(off) <= 2); assert.ok(!inTheWay(x, y + 9, z));
+  }
+  assert.equal(by(0, 0), null); assert.equal(by(-900, 40), null);
+});

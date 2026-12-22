@@ -2,7 +2,7 @@ import type { ServerContext } from '../../kit/game.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { TICK } from '../../shared/protocol.ts';
-import { PaintballMatch, type Player } from '../paintball/match.ts';
+import { PaintballMatch, type Player, type Seen } from '../paintball/match.ts';
 import type { Step } from '../paintball/inbox.ts';
 import { guideOf } from '../paintball/nav.ts';
 import { fieldFor, inRing } from '../paintball/ring.ts';
@@ -21,6 +21,8 @@ import { diving } from './sea/diving.ts';
 import { fleet } from './fleet/fleet.ts';
 import { pylonsOf } from './rides/lines.ts';
 import { rides } from './rides/rides.ts';
+import { railway } from './railway/railway.ts';
+import { broughtOn } from './railway/step.ts';
 import { tools } from './gadgets/tools.ts';
 import { wildlife } from './wildlife/wildlife.ts';
 import { coming } from './wave/coming.ts';
@@ -117,7 +119,7 @@ export class Splashdown extends PaintballMatch {
     // The toys find their places first, and what there is to do in the park keeps clear of them.
     const play = toys(host);
     this.world.posts = this.land.posts = [...pylonsOf(this.land), ...postsOf(play.toys)];
-    this.parts = [fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
+    this.parts = [railway(host), fleet(host), rides(host), chests(host, DAYS[this.day]), drops(host, DAYS[this.day]), diving(host), tools(host), coming(host), parklife(host, play.toys.map(({ x, z, k }) => ({ x, z, room: k.where[0].room }))), wildlife(host), twist(host, this.day), this.town = visitors(host, town), awards(host), badges(host), gulls(host), this.clothes = wardrobe(host), play, sky, arms(host)];
     this.ready = true;
     const all = shuffle([...this.players], rnd);
     for (const p of all) this.takeOff(p);
@@ -182,6 +184,7 @@ export class Splashdown extends PaintballMatch {
     for (const q of this.parts) { const at = q.blocks?.(...way) ?? null; if (at !== null && (near === null || at < near)) { near = at; this.met = q; } }
     return near;
   }
+  protected override asShown(by: number, p: Player, at: Seen, back: number) { return broughtOn(this.land, this.find(by)?.body, p.body, at, this.ticks, back); }
   protected override struck(p: Player, at: K.Vec) { this.met?.hit?.(p, at); }
   protected override painted(by: number, at: K.Vec, n: K.Vec) { for (const q of this.parts) q.painted?.(by, at, n); }
   protected override boomed(p: Player, at: K.Vec, reach: number) { for (const q of this.parts) q.boom?.(p, at, reach); }

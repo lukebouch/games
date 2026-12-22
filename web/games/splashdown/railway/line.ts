@@ -31,6 +31,27 @@ export function nearest(x: number, z: number): { s: number; off: number; y: numb
   for (let i = 0; i < 3; i++) { on(s, p); s += (x - p.x) * p.dx + (z - p.z) * p.dz; }
   on(s, p); return { s: wrap(s), off: (z - p.z) * p.dx - (x - p.x) * p.dz, y: p.y };
 }
+/** For each CELL metres of the island, one past the nearest of the line's points if that is anywhere near, else 0. */
+const CELL = 4, WIDE = 132, BESIDE = 9;
+let cells: Uint16Array | null = null;
+function grid(): Uint16Array {
+  const g = new Uint16Array(WIDE * WIDE), near = new Float32Array(WIDE * WIDE).fill(Infinity), far = BESIDE + CELL;
+  for (let i = 0; i < N; i++) {
+    const x = LINE[i * 3], z = LINE[i * 3 + 2], a = Math.floor(x / CELL) + WIDE / 2, b = Math.floor(z / CELL) + WIDE / 2;
+    for (let k = b - 4; k <= b + 4; k++) for (let j = a - 4; j <= a + 4; j++) { const e = ((j + 0.5 - WIDE / 2) * CELL - x) ** 2 + ((k + 0.5 - WIDE / 2) * CELL - z) ** 2, c = k * WIDE + j; if (e < far * far && e < near[c]) { near[c] = e; g[c] = i + 1; } }
+  }
+  return g;
+}
+export type Beside = { s: number; off: number; y: number };
+/** The same for wherever is within BESIDE metres of it, and null for anywhere else, at next to no cost. */
+export function beside(x: number, z: number, to: Beside = { s: 0, off: 0, y: 0 }): Beside | null {
+  const a = Math.floor(x / CELL) + WIDE / 2, b = Math.floor(z / CELL) + WIDE / 2, i = a < 0 || b < 0 || a >= WIDE || b >= WIDE ? 0 : (cells ??= grid())[b * WIDE + a]; if (!i) return null;
+  let s = (i - 1) * 2; for (let n = 0; n < 4; n++) { on(s, here); s += (x - here.x) * here.dx + (z - here.z) * here.dz; }
+  on(s, here); to.s = wrap(s); to.off = (z - here.z) * here.dx - (x - here.x) * here.dz; to.y = here.y; return to.off < BESIDE && to.off > -BESIDE ? to : null;
+}
+const here = newOn(), found: Beside = { s: 0, off: 0, y: 0 };
+/** Whether something `room` metres across the middle would stand in the train's way there, at about the height of its bed. */
+export function inTheWay(x: number, y: number, z: number, room = 0): boolean { const q = beside(x, z, found); return !!q && q.off < room + 2 && q.off > -room - 2 && y > q.y - 2.2 && y < q.y + 4.4; }
 export const inTunnel = (s: number) => TUNNELS.some(([a, l]) => wrap(s - a) < l);
 
 /** The fastest it goes, and the slowest it is on the way up anything, in metres a second. Nobody on foot keeps up with it on the flat, and anyone can catch it uphill or on a tight bend. */

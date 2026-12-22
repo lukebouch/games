@@ -39,7 +39,7 @@ export const MOST_REWIND = G.ticks(0.25);
 /** How far one control can move a player's rewind, in ticks. They say what it should be, so it only follows slowly: what they say with a shot hardly counts for that shot, and one late control doesn't throw the rest out. From least to most takes 3 seconds, as long as the countdown. */
 export const FOLLOW = 0.05;
 
-type Spot = { x: number; y: number; z: number; crouch: boolean; shield: boolean };
+export type Seen = { x: number; y: number; z: number; crouch: boolean; shield: boolean };
 const ago = <T>(trail: readonly T[], ticks: number): T | undefined => trail[Math.max(0, trail.length - 1 - ticks)];
 export type Player = {
   id: number; color: number; /** A robot's name, or ''. */ bot: string; team: number; splats: number; outs: number;
@@ -52,7 +52,7 @@ export type Player = {
   body: P.Body; weapon: P.Weapon; inbox: Inbox;
   yaw: number; pitch: number;
   /** Where they were at the end of the last few ticks of this life, latest last. */
-  trail: Spot[];
+  trail: Seen[];
   /** Ticks between when they saw what they shoot at and when the server gets their controls. Between REWIND, as robots' always is, and MOST_REWIND. */
   rewind: number;
   fired: boolean;
@@ -438,6 +438,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** How far along a ball's way this tick, 0 to 1, something of this game's own is in it, or null. */
   protected blocks(_ox: number, _oy: number, _oz: number, _dx: number, _dy: number, _dz: number): number | null { return null; }
+  /** Where someone was `back` ticks ago as `by` was shown them, for a game that draws what carries them nearer to now than people on foot. */
+  protected asShown(_by: number, _p: Player, at: Seen, _back: number): Seen { return at; }
   /** A ball of theirs has stopped on what `blocks` last answered for. Rockets go off there instead. */
   protected struck(_p: Player, _at: K.Vec) {}
   /** Paint of theirs has landed on the map itself, from a ball or thrown out by a grenade or rocket. */
@@ -493,7 +495,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     for (const h of Gear.sprayed(this.world, n, reach, gun === undefined ? undefined : blastOf(gun)!.marks)) this.mark({ b: ++this.ballId, by: p.id, c: this.teams ? p.team : p.color, at: [K.mm(h.x), K.mm(h.y), K.mm(h.z)], n: [K.mm(h.nx), K.mm(h.ny), K.mm(h.nz)] }, true);
     // Grenades are drawn as far behind as everyone else, so lag makes no difference, and a rocket goes off on them as whoever fired it saw them.
     for (const o of this.players) {
-      const s = ago(o.trail, rewind);
+      const at = ago(o.trail, rewind), s = at && this.asShown(p.id, o, at, rewind);
       if (s && o !== p && o.id !== spared && o.alive && !baseAt(this.world, n.x, n.y, n.z) && Gear.blasts(this.world, n, P.targetOf(o.id, s), reach)) this.strike({ b: ++this.ballId, by: p.id, team: p.team, rewind, from: n }, o, [K.mm(s.x), K.mm(s.y + 1), K.mm(s.z)], [0, 1, 0]);
     }
     for (const s of this.sentries) if (this.against(p, s) && Math.hypot(s.x - n.x, s.y + 0.6 - n.y, s.z - n.z) < reach && sees(this.world, n.x, n.y + 0.3, n.z, s.x, s.y + 0.6, s.z)) this.dent(s, p.id, G.SENTRY_BLAST);
@@ -537,7 +539,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     const still: Flying[] = [];
     for (const b of this.balls) {
       // A trail is only of this life, so there is nowhere earlier to be hit. On teams, paint goes through its own side, so no teammate soaks up a shot.
-      const targets = this.players.filter(p => p.alive && p.id !== b.view.by && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, ago(p.trail, b.rewind)!));
+      const targets = this.players.filter(p => p.alive && p.id !== b.view.by && !(this.teams && p.team === b.team)).map(p => P.targetOf(p.id, this.asShown(b.view.by, p, ago(p.trail, b.rewind)!, b.rewind)));
       const ox = b.x, oy = b.y, oz = b.z, hit = P.stepBall(this.world, b, targets);
       const along = this.blocks(ox, oy, oz, b.x - ox, b.y - oy, b.z - oz);
       if (along !== null && !(hit && hit !== 'gone' && hit.on !== null)) {

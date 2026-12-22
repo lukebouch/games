@@ -7,12 +7,12 @@ import { clamp } from '../../kit/math.ts';
 import { TICK } from '../../shared/protocol.ts';
 import { fly, opening } from './canopy.ts';
 import { BEYOND, LIP, PACE, STANDS, fromHold, headingOf, rampAt, secondsOf, type Flight } from './flight.ts';
-import { WORN, kindOf, weightOf } from './gear.ts';
+import { SPRING, WORN, kindOf, weightOf } from './gear.ts';
 import { sprung } from './arms/rules.ts';
 import { drive } from './fleet/drive.ts';
 import { gadgets } from './gadgets/step.ts';
 import { ridden } from './rides/step.ts';
-import { trained } from './railway/step.ts';
+import { laidOff, onTime, touchdown, trained } from './railway/step.ts';
 import { swim } from './sea/swim.ts';
 import { drained, onward, swept, wading } from './wave/swept.ts';
 import { keepOut } from './toys/toy.ts';
@@ -23,8 +23,6 @@ import type { Jumper, Way } from './jumper.ts';
 export type Aboard = { f: Flight; /** Ticks since it set off. */ t: number; at: P.Body };
 export type { Jumper };
 
-/** What spring boots add to a jump, in metres a second: up onto what takes others a climb. */
-const SPRING = 3.6;
 /** How far off the ground wings open, in metres, so that a hop doesn't waste them. */
 const HIGH = 3;
 /** How fast they run with nothing on them, as a share of Paintball's own. */
@@ -69,6 +67,7 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   if (P.isGun(item) && item !== m.gun && m.bag?.some(h => h.gun === item)) P.draw(m, P.bagOf(m), item);
   b.pace = paceOf(b, m);
   onward(b);
+  onTime(w, b, tick);
   if (!b.aboard && !b.air) {
     for (const way of WAYS) { const ball = way(w, b, m, k, tick); if (ball !== null) return ball; }
     // With a tide, the sea isn't where it was.
@@ -88,9 +87,10 @@ export const step: typeof P.stepAndTrigger = (w, body, m, k, wings, tick, drops)
   }
   b.air = fly(b, b.air!, k, w.w / 2, w.d / 2);
   P.carried(w, b);
+  touchdown(w, b);
   // Nobody fires on the way down, with both hands on the brakes.
   P.trigger(m, { ...k, b: k.b & ~(K.FIRE | K.USE | K.ZOOM) }, b);
-  if (b.ground || b.wade) { b.laid = [b.x, b.y, b.z, b.air.head]; delete b.air; }
+  if (b.ground || b.wade) { b.laid = laidOff(w, b.x, b.y, b.z, b.air.head); delete b.air; }
   return false;
 };
 /** With their feet on the ground, or flying on wings they found, which are gone once they land. */

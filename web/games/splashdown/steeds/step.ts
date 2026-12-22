@@ -6,6 +6,7 @@ import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { meet, out, waterAt } from '../fleet/solid.ts';
 import { breathe } from '../sea/swim.ts';
+import { whirling } from '../tempest/whirled.ts';
 import { HERD, shapeOf, type Herd } from './ground.ts';
 import { KINDS, SPEC } from './kinds.ts';
 import { ALOFT, TUCKED, moveOn, type Steed } from './move.ts';
@@ -42,7 +43,7 @@ export function besideOf(kind: number, qx: number, qz: number, yaw: number, x: n
   return Math.hypot(Math.max(0, Math.abs(dx * cs - dz * sn) - s.wide), Math.max(0, Math.abs(dx * sn + dz * cs) - s.long));
 }
 /** Whether they are where they could get on at all, whatever they stand on, hang from or fly with. */
-export const free = (b: Jumper) => !b.mount && !b.aboard && !b.air && !b.rail && !b.drive && !b.seat && !b.ride && !b.tumble;
+export const free = (b: Jumper) => !b.mount && !b.aboard && !b.air && !b.rail && !b.drive && !b.seat && !b.ride && !b.tumble && !b.snow && !whirling(b);
 /** Which of those near somebody they would get on, by its id, or -1. From above too: anyone can drop into a saddle. */
 export function within(b: Jumper, herd: Herd | undefined): number {
   if (!herd || !free(b)) return -1;

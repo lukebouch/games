@@ -12,6 +12,7 @@ import { KINDS } from '../gear.ts';
 import { find, floating } from '../models.ts';
 import type { Show, Spot } from '../parts.ts';
 import type { View } from '../protocol.ts';
+import { whirling } from '../tempest/whirled.ts';
 import { DESERT, SAND, SNOW, cellAt, landOf } from '../wildlife/land.ts';
 import { Easel } from './easel.ts';
 import { FINDS, numberOf } from './finds.ts';
@@ -70,7 +71,7 @@ export const showHunt: Show = s => {
   }
   /** Seconds since a hole was last dug in, or since what is in it began to come up. */
   const since = (h: Hole) => (tick - h.at) * TICK;
-  const free = () => { const m = s.me(); return m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride && !m.mount && !m.glide && !m.tumble ? m : null; };
+  const free = () => { const m = s.me(); return m && !m.aboard && !m.air && !m.drive && !m.seat && !m.rail && !m.ride && !m.mount && !m.glide && !m.tumble && !m.snow && !whirling(m) ? m : null; };
 
   // ---- What the server says
   function readClues(l: readonly number[], w: World, first: boolean) {

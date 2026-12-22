@@ -6,6 +6,7 @@ import { CLOUD, clouds, type Prop } from '../arms/rules.ts';
 import { HULL, REACH as BY, standsOf } from '../parklife/stand.ts';
 import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import type { Season } from '../skies/days.ts';
+import { whirling } from '../tempest/whirled.ts';
 import type { Herds } from '../wildlife/herds.ts';
 import { landOf } from '../wildlife/land.ts';
 import { grazing, lures } from './beasts.ts';
@@ -52,7 +53,7 @@ export const forage = (h: Host, season: Season, wild: Herds, taken: readonly Tak
   const tell = () => { told = [...eaters].flatMap(([id, e]) => [id, e.k, e.at, e.plant]); };
   const pick = (n: number) => { if (gone.has(n)) return false; gone.add(n); foraged = [...foraged, n]; return true; };
   /** Whether they have their hands and mouth free: on their feet, or swimming. */
-  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble; };
+  const free = (p: Player) => { const b = jumper(p); return p.alive && !b.aboard && !b.air && !b.drive && !b.seat && !b.rail && !b.ride && !b.mount && !b.glide && !b.tumble && !b.snow && !whirling(b); };
   const touches = (p: Player, g: Grown, more = 0) => { const b = p.body, up = g.y - b.y; return up > -2.1 && up < 1.5 && Math.hypot(g.x - b.x, g.z - b.z) < plantOf(g.kind).reach + more; };
   /** How far off something is, counting twice as far to the side of where they look, and three times behind them. */
   const off = (p: Player, o: Spot) => { const dx = o.x - p.body.x, dz = o.z - p.body.z; return 2 * Math.hypot(dx, dz) + dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw); };

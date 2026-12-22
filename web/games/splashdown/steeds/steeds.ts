@@ -10,6 +10,8 @@ import { AFLOAT as FLOATS, cast, segment } from '../../paintball/world.ts';
 import { craftOf } from '../fleet/fleet.ts';
 import { meet, waterAt } from '../fleet/solid.ts';
 import { AGAINST, jumper, plainly, type Host, type Part, type Spot } from '../parts.ts';
+import { dreadOf } from '../tempest/great.ts';
+import { onto } from '../tempest/slide.ts';
 import { beside } from '../wildlife/haunts.ts';
 import { DESERT, GRASS, SAND, WOODS, can, cellAt, floorAt, landOf, route, walks, type Land, type Needs } from '../wildlife/land.ts';
 import { spouting } from '../rides/lines.ts';
@@ -197,6 +199,15 @@ export const steeds = (host: Host): Steeds => {
   }
 
   // ---- Left to itself
+  /** Off, away from a twister or an avalanche, and up onto whatever snow has set where it stands. */
+  function minds(s: One) {
+    const { x, y, z, id, kind } = s.at, d = dreadOf(w), up = { x, y, z };
+    if (kind === 'dolphin') return;
+    if (d && (host.ticks + id) % 20 === 0 && Math.hypot(x - d.x, z - d.z) < d.r) scare(s, d.x, d.z);
+    onto(w, up);
+    // Snow that still comes may go from under it as well.
+    if (up.y > y) put(s, { ...s.at, y: up.y }); else if (d?.until) wake(s);
+  }
   /** What it does by itself this tick, as if somebody had the reins. */
   function mind(s: One): K.Control {
     const q = s.at, now = host.ticks, { kind } = q;
@@ -347,6 +358,7 @@ export const steeds = (host: Host): Steeds => {
         if (s.rider && !(p?.alive && jumper(p).mount)) { loose(s); if (p?.alive) scare(s, p.body.x, p.body.z); }
         if (s.rider) { s.at = jumper(p!).mount!; wake(s); }
         else {
+          minds(s);
           const was = s.at, k = mind(s), moves = !!k.fwd || !!k.b || was.wild > 0;
           if (moves || wave || was !== s.at) wake(s);
           if (s.awake) {

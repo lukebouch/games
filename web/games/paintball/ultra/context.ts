@@ -1,5 +1,6 @@
 // What Ultra's materials and passes can reach while they are made and drawn: the lights, and the map being played.
 import type { Material, NodeMaterial, Object3D, PerspectiveCamera, Scene, TextureNode } from 'three/webgpu';
+import type { Veil } from '../veil.ts';
 import type { World } from '../world.ts';
 import type { Lights } from './light.ts';
 
@@ -25,6 +26,8 @@ export type Place = {
   after: (() => void)[];
   /** Called when the map closes. */
   dispose: (() => void)[];
+  /** Something in the air with no surface to it (../veil.ts), if the game has one. */
+  veil?: Veil;
   /** Anything a module keeps for the map, by its own key. */
   keep: Map<string, unknown>;
   /** Lamplight on the field's finish by night (night.ts). */
